@@ -229,8 +229,8 @@ const tighterBound = (bounds: {
   readonly next: Bound
   readonly prefer: typeof Num.isGreaterThan
 }): O.Option<Bound> =>
-  O.some(
-    O.match(bounds.kept, {
+  bounds.kept.pipe(
+    O.match({
       onNone: () => bounds.next,
       onSome: (kept) => {
         if (kept.value === bounds.next.value) {
@@ -238,7 +238,8 @@ const tighterBound = (bounds: {
         }
         return bounds.prefer(kept.value, bounds.next.value) ? kept : bounds.next
       }
-    })
+    }),
+    O.some
   )
 
 /** Where a filter's payload is read: the payload, and the key of the number wanted. */
@@ -283,14 +284,14 @@ const withMaximum = withBound("maximum")
 const fewest = (lengths: { readonly kept: O.Option<number>; readonly next: O.Option<number> }): O.Option<number> =>
   O.match(lengths.next, {
     onNone: () => lengths.kept,
-    onSome: (next) => O.some(O.match(lengths.kept, { onNone: () => next, onSome: (kept) => Math.max(kept, next) }))
+    onSome: (next) => lengths.kept.pipe(O.match({ onNone: () => next, onSome: (kept) => Math.max(kept, next) }), O.some)
   })
 
 /** The less of two most lengths: a text must keep within both. */
 const most = (lengths: { readonly kept: O.Option<number>; readonly next: O.Option<number> }): O.Option<number> =>
   O.match(lengths.next, {
     onNone: () => lengths.kept,
-    onSome: (next) => O.some(O.match(lengths.kept, { onNone: () => next, onSome: (kept) => Math.min(kept, next) }))
+    onSome: (next) => lengths.kept.pipe(O.match({ onNone: () => next, onSome: (kept) => Math.min(kept, next) }), O.some)
   })
 
 /** The rule with a length's ends, each the tighter of it and the one it had. */
@@ -368,10 +369,13 @@ const tightened = (step: { readonly rule: ValueRule; readonly filter: SchemaAST.
   O.match(O.fromNullishOr(step.filter.annotations?.representation), {
     onNone: () => step.rule,
     onSome: ({ id, payload }) =>
-      O.match(HashMap.get(known, id), {
-        onNone: () => step.rule,
-        onSome: (tighten) => tighten({ rule: step.rule, payload })
-      })
+      known.pipe(
+        HashMap.get(id),
+        O.match({
+          onNone: () => step.rule,
+          onSome: (tighten) => tighten({ rule: step.rule, payload })
+        })
+      )
   })
 
 /** The rule a node's filters make of `start`. */
@@ -500,8 +504,14 @@ const rangeParts = (ends: {
   readonly maximum: O.Option<Bound>
 }): ReadonlyArray<SQL> =>
   A.appendAll(
-    O.toArray(O.map(ends.minimum, (bound) => endOf({ column: ends.column, bound, above: true }))),
-    O.toArray(O.map(ends.maximum, (bound) => endOf({ column: ends.column, bound, above: false })))
+    ends.minimum.pipe(
+      O.map((bound) => endOf({ column: ends.column, bound, above: true })),
+      O.toArray
+    ),
+    ends.maximum.pipe(
+      O.map((bound) => endOf({ column: ends.column, bound, above: false })),
+      O.toArray
+    )
   )
 
 /** A length's ends as comparisons, the fewest first; a fewest of 0 says nothing. */
@@ -511,18 +521,21 @@ const lengthParts = (ends: {
   readonly maxLength: O.Option<number>
 }): ReadonlyArray<SQL> =>
   A.appendAll(
-    O.toArray(
-      O.flatMap(
-        O.filter(ends.minLength, (fewest) => fewest > 0),
-        (fewest) =>
-          O.some(
-            fewest === 1
-              ? sql`${ends.column} <> ''`
-              : sql`length(CAST(${ends.column} AS BLOB)) >= ${sql.raw(`${fewest}`)}`
-          )
-      )
+    ends.minLength.pipe(
+      O.filter((fewest) => fewest > 0),
+      O.flatMap((fewest) =>
+        O.some(
+          fewest === 1
+            ? sql`${ends.column} <> ''`
+            : sql`length(CAST(${ends.column} AS BLOB)) >= ${sql.raw(`${fewest}`)}`
+        )
+      ),
+      O.toArray
     ),
-    O.toArray(O.map(ends.maxLength, (most) => sql`length(${ends.column}) <= ${sql.raw(`${most}`)}`))
+    ends.maxLength.pipe(
+      O.map((most) => sql`length(${ends.column}) <= ${sql.raw(`${most}`)}`),
+      O.toArray
+    )
   )
 
 /** SQLite's rules for a column's affinity, in their order: the first whose words the declared type holds wins. */
@@ -575,9 +588,10 @@ const storedOn = (guard: {
   readonly types: A.NonEmptyReadonlyArray<StoredType>
 }): Stored => {
   const types = A.dedupe(guard.types)
-  return O.match(
-    O.filter(HashMap.get(integerStoredAs, affinityOf(guard.column)), () => A.contains(types, "integer")),
-    {
+  return integerStoredAs.pipe(
+    HashMap.get(affinityOf(guard.column)),
+    O.filter(() => A.contains(types, "integer")),
+    O.match({
       onNone: (): Stored => ({ types, whole: false }),
       onSome: (asReal): Stored => ({
         types: A.dedupe(
@@ -585,7 +599,7 @@ const storedOn = (guard: {
         ),
         whole: !A.contains(types, "real")
       })
-    }
+    })
   )
 }
 
@@ -662,7 +676,10 @@ const valueHolds = (value: { readonly column: AnySQLiteColumn; readonly rule: Va
   const { column, rule } = value
   return [
     ...guardParts({ column, types: rule.types, listed: O.isSome(rule.oneOf) }),
-    ...O.toArray(O.map(rule.oneOf, (list) => literalsIn({ column, literals: list }))),
+    ...rule.oneOf.pipe(
+      O.map((list) => literalsIn({ column, literals: list })),
+      O.toArray
+    ),
     ...rangeParts({ column, minimum: rule.minimum, maximum: rule.maximum }),
     ...lengthParts({ column, minLength: rule.minLength, maxLength: rule.maxLength })
   ]
@@ -712,7 +729,10 @@ export const holds = (written: { readonly column: AnySQLiteColumn; readonly rule
  * @category converting
  */
 export const derived = (column: { readonly column: AnySQLiteColumn; readonly schema: S.Top }): O.Option<SQL> =>
-  O.map(ruleOf(column.schema), (rule) => holds({ column: column.column, rule }))
+  column.schema.pipe(
+    ruleOf,
+    O.map((rule) => holds({ column: column.column, rule }))
+  )
 
 /**
  * Several rules that must all hold, each in parentheses: a derived rule and a hand-written one folded into a column's
@@ -750,4 +770,7 @@ export const derivedCheck = <const N extends string>(named: {
   readonly column: AnySQLiteColumn
   readonly schema: S.Top
 }): ReadonlyArray<CheckBuilder> =>
-  O.toArray(O.map(derived({ column: named.column, schema: named.schema }), (value) => check(named.name, value)))
+  derived({ column: named.column, schema: named.schema }).pipe(
+    O.map((value) => check(named.name, value)),
+    O.toArray
+  )

@@ -558,8 +558,8 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
     const pinned = A.filterMap(
       entries,
       Filter.fromPredicateOption(([name, value]) =>
-        O.orElse(
-          O.flatMap(exactGroupOf(name.value), (group) =>
+        exactGroupOf(name.value).pipe(
+          O.flatMap((group) =>
             O.map(
               A.findFirst(group.dependencies, (pattern) => fits(pattern)(name.value)),
               (pattern) => ({
@@ -569,7 +569,7 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
               })
             )
           ),
-          () =>
+          O.orElse(() =>
             A.contains(heldNames, name.value)
               ? O.some({
                   name,
@@ -577,6 +577,7 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
                   why: "config-sync holds it exact, as one of a pair written at one version (docs/standards/tables.md, TB-1)"
                 })
               : O.none()
+          )
         )
       )
     )
@@ -690,8 +691,8 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
       const dir = repo.dirname(at.absolute)
       if (yield* repo.exists(repo.resolve(dir, found.value))) return agreed
       const fromRoot = repo.join(repo.root, anchorless(found.value))
-      // Only a path that climbs (`../`) or names an installed file can have the wrong depth; `./x` names the folder
-      // the file is in, so when nothing is there, the file was moved or renamed, and the root's file of that name is
+      // Only a path that climbs to a parent folder or names an installed file can have the wrong depth; a path from
+      // the file's own folder names that folder, so when nothing is there, the file was moved or renamed, and the root's file of that name is
       // another file.
       const climbs = Str.startsWith("../")(found.value) || Str.startsWith("node_modules/")(found.value)
       if (!climbs || !(yield* repo.exists(fromRoot))) {
@@ -845,7 +846,10 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
     ): Effect.fn.Return<Plan, RepoError> {
       const block = arrayOf("references")(at.text)
       if (O.isNone(block)) return nothing
-      const written = A.map(O.getOrElse(config.references, A.empty), (reference) => reference.path)
+      const written = config.references.pipe(
+        O.getOrElse(A.empty),
+        A.map((reference) => reference.path)
+      )
       const resolving = yield* Effect.filter(written, (path) => repo.exists(repo.resolve(dir, path)), {
         concurrency: 1
       })

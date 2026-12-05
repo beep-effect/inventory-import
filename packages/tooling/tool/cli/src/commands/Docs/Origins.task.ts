@@ -52,10 +52,7 @@ const receipt = [
 /** The original documents with an origin to change, in a repeatable order. */
 const originals = (graph: DocumentGraph) =>
   A.flatMap(
-    A.sort(
-      HashMap.toValues(graph.documents),
-      Order.mapInput(Order.String, (doc: Document) => doc.path)
-    ),
+    graph.documents.pipe(HashMap.toValues, A.sort(Order.mapInput(Order.String, (doc: Document) => doc.path))),
     (doc: Document) => {
       const mapping = doc.frontmatter
       if (!Frontmatter.guards.Mapping(mapping) || !R.has(mapping.fields, "from")) return []

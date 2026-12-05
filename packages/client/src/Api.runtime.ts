@@ -732,14 +732,17 @@ export const makeApiAtoms = <Id, Client>(tag: Context.Key<Id, Client>): ApiAtoms
     } = dual(
       3,
       (registry: AtomRegistry.AtomRegistry, member: O.Option<MemberKey>, of: O.Option<Atom.Atom<unknown>>): void =>
-        O.match(HashMap.get(registry.get(givenHeld), member), {
-          onNone: () => {},
-          onSome: (hold) => {
-            if (O.exists(of, (of) => hold.beside !== of)) return
-            registry.update(givenHeld, HashMap.remove(member))
-            hold.release()
-          }
-        })
+        registry.get(givenHeld).pipe(
+          HashMap.get(member),
+          O.match({
+            onNone: () => {},
+            onSome: (hold) => {
+              if (O.exists(of, (of) => hold.beside !== of)) return
+              registry.update(givenHeld, HashMap.remove(member))
+              hold.release()
+            }
+          })
+        )
     )
     const make = (member: O.Option<MemberKey>): PerMember<A, E> => {
       const beside = Atom.make<Beside<A>>({ newer: 0, given: O.none() })
@@ -793,9 +796,9 @@ export const makeApiAtoms = <Id, Client>(tag: Context.Key<Id, Client>): ApiAtoms
             Effect.map((answer) => {
               // The same answer as the one on screen keeps the object on screen, whether the request or a screen
               // gave it.
-              const shown = O.orElse(
-                O.map(registry.get(beside).given, (given) => given.answer),
-                () => heldSuccess(get.self<AsyncResult.AsyncResult<A, E>>())
+              const shown = registry.get(beside).given.pipe(
+                O.map((given) => given.answer),
+                O.orElse(() => heldSuccess(get.self<AsyncResult.AsyncResult<A, E>>()))
               )
               const landedAt = registry.get(beside)
               // Something newer was learned while it was out (an answer a screen gave, or a write this answer may not
@@ -835,7 +838,12 @@ export const makeApiAtoms = <Id, Client>(tag: Context.Key<Id, Client>): ApiAtoms
         MutableRef.increment(holders)
         get.addFinalizer(() => {
           if (MutableRef.decrementAndGet(holders) > 0) return
-          if (O.exists(MutableHashMap.get(reads, member), (entry) => entry.held === held)) {
+          if (
+            reads.pipe(
+              MutableHashMap.get(member),
+              O.exists((entry) => entry.held === held)
+            )
+          ) {
             MutableHashMap.remove(reads, member)
           }
         })
@@ -875,14 +883,17 @@ export const makeApiAtoms = <Id, Client>(tag: Context.Key<Id, Client>): ApiAtoms
       }
     }
     const forMember = (member: O.Option<MemberKey>): PerMember<A, E> =>
-      O.match(MutableHashMap.get(reads, member), {
-        onSome: (read) => read,
-        onNone: () => {
-          const made = make(member)
-          MutableHashMap.set(reads, member, made)
-          return made
-        }
-      })
+      reads.pipe(
+        MutableHashMap.get(member),
+        O.match({
+          onSome: (read) => read,
+          onNone: () => {
+            const made = make(member)
+            MutableHashMap.set(reads, member, made)
+            return made
+          }
+        })
+      )
     // The reads nobody looks at in each registry, by member, each kept by a hold this module has on it there for
     // the duration specified by the query's keeping mode: one registry's leave never lets go of another's hold. A sign-out lets go of every one.
     const keptIn = Atom.readable((get): MutableHashMap.MutableHashMap<O.Option<MemberKey>, Keep> => {
@@ -941,7 +952,12 @@ export const makeApiAtoms = <Id, Client>(tag: Context.Key<Id, Client>): ApiAtoms
         // unless the read itself was let go meanwhile (what it showed is gone on the server): then nothing is.
         stopKeeping(get.registry, member)
         get.addFinalizer(() => {
-          if (O.exists(MutableHashMap.get(reads, member), (now) => now === entry)) {
+          if (
+            reads.pipe(
+              MutableHashMap.get(member),
+              O.exists((now) => now === entry)
+            )
+          ) {
             if (get.registry.getNodes().has(entry.held)) startKeeping(get.registry, member, entry)
             else if (MutableRef.get(entry.holders) === 0) MutableHashMap.remove(reads, member)
           }
@@ -954,7 +970,12 @@ export const makeApiAtoms = <Id, Client>(tag: Context.Key<Id, Client>): ApiAtoms
         const member = ctx.get(memberKey)
         const { beside } = forMember(member)
         const registry = ctx.get(registryOf)
-        if (!O.exists(HashMap.get(registry.get(givenHeld), member), (hold) => hold.beside === beside)) {
+        if (
+          !registry.get(givenHeld).pipe(
+            HashMap.get(member),
+            O.exists((hold) => hold.beside === beside)
+          )
+        ) {
           letGiven(registry, member, O.none())
           const release = registry.mount(beside)
           const hold: GivenHold = { beside, release }
@@ -974,28 +995,34 @@ export const makeApiAtoms = <Id, Client>(tag: Context.Key<Id, Client>): ApiAtoms
         registry.update(letGoes, (count) => count + 1)
       },
       peek: (registry: AtomRegistry.AtomRegistry): O.Option<A> =>
-        O.flatMap(MutableHashMap.get(reads, registry.get(memberKey)), (per) => {
-          // Only what the registry already holds is looked at: looking at a read it does not hold would ask the server.
-          const nodes = registry.getNodes()
-          return O.orElse(
-            nodes.has(per.beside) ? O.map(registry.get(per.beside).given, (given) => given.answer) : O.none(),
-            () => (nodes.has(per.held) ? AsyncResult.value(registry.get(per.held)) : O.none())
-          )
-        }),
+        reads.pipe(
+          MutableHashMap.get(registry.get(memberKey)),
+          O.flatMap((per) => {
+            // Only what the registry already holds is looked at: looking at a read it does not hold would ask the server.
+            const nodes = registry.getNodes()
+            return O.orElse(
+              nodes.has(per.beside) ? O.map(registry.get(per.beside).given, (given) => given.answer) : O.none(),
+              () => (nodes.has(per.held) ? AsyncResult.value(registry.get(per.held)) : O.none())
+            )
+          })
+        ),
       askAgain: dual<
         (since: O.Option<DateTime.Utc>) => (self: AtomRegistry.AtomRegistry) => void,
         (self: AtomRegistry.AtomRegistry, since: O.Option<DateTime.Utc>) => void
       >(2, (self: AtomRegistry.AtomRegistry, since: O.Option<DateTime.Utc>) => {
-        O.map(MutableHashMap.get(reads, self.get(memberKey)), (per) =>
-          O.match(self.getNodes().has(per.out) ? self.get(per.out) : O.none(), {
-            onNone: () => self.refresh(per.read),
-            onSome: (request) => {
-              if (O.exists(since, (since) => DateTime.isGreaterThan(request.at, since))) return
-              if (self.getNodes().has(per.beside)) {
-                self.update(per.beside, (now) => ({ ...now, newer: now.newer + 1 }))
+        reads.pipe(
+          MutableHashMap.get(self.get(memberKey)),
+          O.map((per) =>
+            O.match(self.getNodes().has(per.out) ? self.get(per.out) : O.none(), {
+              onNone: () => self.refresh(per.read),
+              onSome: (request) => {
+                if (O.exists(since, (since) => DateTime.isGreaterThan(request.at, since))) return
+                if (self.getNodes().has(per.beside)) {
+                  self.update(per.beside, (now) => ({ ...now, newer: now.newer + 1 }))
+                }
               }
-            }
-          })
+            })
+          )
         )
       })
     })
@@ -1036,7 +1063,7 @@ export const makeApiAtoms = <Id, Client>(tag: Context.Key<Id, Client>): ApiAtoms
         )
     )
   function ask<A, E>(use: (client: Client) => Effect.Effect<A, E>): Effect.Effect<A, E | NotSentElsewhere, Id> {
-    return asPressed(Effect.flatMap(client, use))
+    return client.pipe(Effect.flatMap(use), asPressed)
   }
   return { query, write, send, ask }
 }

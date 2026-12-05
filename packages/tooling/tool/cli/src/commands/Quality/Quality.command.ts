@@ -41,7 +41,7 @@ const all = Flag.Boolean("all").pipe(
  * @category programs
  */
 export const strictCommand = Command.make("strict", { ceilingFile, all }, (flags) =>
-  Effect.flatMap(strict(flags.ceilingFile, flags.all), emit(strictSentence))
+  flags.ceilingFile.pipe(strict(flags.all), Effect.flatMap(emit(strictSentence)))
 ).pipe(
   Command.withDescription(
     "The package in this folder has the root's plugin options, and exactly the style findings its ceiling records"

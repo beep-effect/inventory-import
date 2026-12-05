@@ -24,6 +24,7 @@ import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import type * as Scope from "effect/Scope"
@@ -270,22 +271,21 @@ describe("ItemRows, one organization's batch of several items", () => {
     "one batch of 70 items' creates is one write of the store, and stores 70 rows",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const writes = yield* Ref.make(0)
-      const counted = Layer.effect(
-        ItemRowStore,
-        Effect.map(Effect.service(ItemRowStore), (inner) =>
+      const counted = ItemRowStore.pipe(
+        Effect.service,
+        Effect.map((inner) =>
           ItemRowStore.of({
             ...inner,
             write: dual(
               2,
               (self: ReadonlyArray<ItemRowWrite>, organizationId: string): Effect.Effect<void, StorageUnavailable> =>
-                Effect.andThen(
-                  Ref.update(writes, (n) => n + 1),
-                  inner.write(self, organizationId)
-                )
+                writes.pipe(Ref.update(Num.increment), Effect.andThen(inner.write(self, organizationId)))
             )
           })
-        )
-      ).pipe(Layer.provideMerge(itemRowsMemory))
+        ),
+        Layer.effect(ItemRowStore),
+        Layer.provideMerge(itemRowsMemory)
+      )
       const built = yield* Layer.build(ItemRowsLive.pipe(Layer.provideMerge(counted)))
       const runtime = yield* Layer.build(RuntimeContext.phantom)
       const batch = A.makeBy(70, (index) => {
@@ -321,7 +321,7 @@ describe("ItemRows, one organization's batch of several items", () => {
  * events, then answers what the twin holds.
  */
 const hosted = Effect.gen(function* () {
-  const rows = yield* Layer.build(Layer.provideMerge(HeldItemsMemory, itemRowsMemory))
+  const rows = yield* HeldItemsMemory.pipe(Layer.provideMerge(itemRowsMemory), Layer.build)
   const memory = yield* memoryOnTestClock
   const model = yield* Layer.build(
     Catalog.layer(CatalogHandlers).pipe(

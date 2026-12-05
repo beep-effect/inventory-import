@@ -1022,9 +1022,9 @@ const pinnedJava = Effect.fnUntraced(function* (
   const machine = yield* Machine
   const found = yield* machine.javas
   const pinned = A.findFirst(found, (java) =>
-    O.map(
-      O.filter(java.version, (version) => O.contains(version.major, pin.javaMajor)),
-      (version) => ({ where: java.where, version: version.text })
+    java.version.pipe(
+      O.filter((version) => O.contains(version.major, pin.javaMajor)),
+      O.map((version) => ({ where: java.where, version: version.text }))
     )
   )
   if (O.isNone(pinned)) {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
-import { join } from "node:path"
-import { Project, ts } from "ts-morph"
+import * as A from "effect/Array"
+import { join } from "@beep/utils/Path"
+import { Project } from "ts-morph"
 
 const root = join(import.meta.dirname, "..", "..", "..")
 
@@ -20,7 +21,7 @@ describe("node format", () => {
         return source.impliedNodeFormat === undefined ? "none" : String(source.impliedNodeFormat)
       }
       const codes = (file: string) =>
-        program.getSemanticDiagnostics(program.getSourceFile(join(root, file))).map((diagnostic) => diagnostic.code)
+        A.map(program.getSemanticDiagnostics(program.getSourceFile(join(root, file))), (diagnostic) => diagnostic.code)
       expect(format(flaggedFile)).toBe("none")
       expect(format(otherFile)).toBe("none")
       expect(codes(flaggedFile)).toContain(1470)

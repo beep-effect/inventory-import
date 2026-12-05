@@ -11,6 +11,7 @@ import * as Effect from "effect/Effect"
 import type * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import type * as PlatformError from "effect/PlatformError"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
@@ -33,7 +34,7 @@ const operatorEmail = "operator@example.test"
 const memberEmail = "member@example.test"
 const password = "a-password-for-the-recovery-fixture"
 const operationId = "a55d7f83-59d6-463f-9542-41db49c7c575"
-const encode = S.encodeSync(S.fromJsonString(S.Json))
+const jsonText = (value: S.Json) => S.encodeEffect(S.fromJsonString(S.Json))(value).pipe(Effect.orDie)
 
 // Only account creation uses the setup API. Every browser session is issued by the trial handler.
 const createAccountOn = (pool: Pool) => {
@@ -52,28 +53,32 @@ const createAccountOn = (pool: Pool) => {
 
 const trialBrowser = (auth: BetterAuthShape) => {
   const jar = new Headers({ origin: testOrigin, "content-type": "application/json" })
-  const send = (path: string, init: RequestInit) =>
+  const send = (request: { readonly path: string; readonly init: RequestInit }) =>
     auth
-      .handle(new Request(testOrigin + "/api/auth/" + path, { ...init, headers: jar }))
+      .handle(new Request(testOrigin + "/api/auth/" + request.path, { ...request.init, headers: jar }))
       .pipe(Effect.tap((response) => Effect.sync(() => applySetCookies(jar, response.headers.getSetCookie()))))
+  const post = (request: { readonly path: string; readonly body: S.Json }) =>
+    jsonText(request.body).pipe(
+      Effect.flatMap((text) => send({ path: request.path, init: { method: "POST", body: text } }))
+    )
   const signIn = (email: string) =>
-    send("sign-in/email", { method: "POST", body: encode({ email, password }) }).pipe(
+    post({ path: "sign-in/email", body: { email, password } }).pipe(
       Effect.map((response) => {
         expect(response.status).toBe(200)
         const cookie = jar.get("cookie")
-        assert.isString(cookie)
+        assert.isNotNull(cookie, "signing in set no session cookie")
         return cookie
       })
     )
   const list = () =>
-    send("browser-accounts/list", { method: "GET" }).pipe(
+    send({ path: "browser-accounts/list", init: { method: "GET" } }).pipe(
       Effect.tap((response) => Effect.sync(() => expect(response.status).toBe(200))),
       Effect.flatMap((response) =>
         Effect.promise(() => response.text()).pipe(Effect.flatMap(S.decodeUnknownEffect(S.fromJsonString(S.Json))))
       )
     )
   const select = (input: { readonly current: string; readonly account: string }) =>
-    send("browser-accounts/select", { method: "POST", body: encode(input) })
+    post({ path: "browser-accounts/select", body: input })
   return { signIn, list, select }
 }
 
@@ -87,12 +92,16 @@ const requests = (auth: BetterAuthShape) => ({
       })
     ),
   review: (input: { readonly email: string; readonly cookie: string }) =>
-    auth.handle(
-      new Request(testOrigin + "/api/auth/account-recovery/review", {
-        method: "POST",
-        headers: { origin: testOrigin, cookie: input.cookie, "content-type": "application/json" },
-        body: encode({ email: input.email })
-      })
+    jsonText({ email: input.email }).pipe(
+      Effect.flatMap((body) =>
+        auth.handle(
+          new Request(testOrigin + "/api/auth/account-recovery/review", {
+            method: "POST",
+            headers: { origin: testOrigin, cookie: input.cookie, "content-type": "application/json" },
+            body
+          })
+        )
+      )
     ),
   reset: (input: {
     readonly target: string
@@ -101,99 +110,135 @@ const requests = (auth: BetterAuthShape) => ({
     readonly factorId: string
     readonly operationId: string
   }) =>
-    auth.handle(
-      new Request(testOrigin + "/api/auth/account-recovery/reset", {
-        method: "POST",
-        headers: { origin: testOrigin, cookie: input.cookie, "content-type": "application/json" },
-        body: encode({
-          target: input.target,
-          operationId: input.operationId,
-          factorId: input.factorId,
-          identityVerified: input.identityVerified
-        })
-      })
-    )
-})
-
-const fixtureFor = (operatorEmails: string) =>
-  Effect.gen(function* () {
-    const d1 = yield* D1Binding
-    const pool = yield* temporaryPostgres
-    yield* applyTrialMigrations(pool)
-    const create = createAccountOn(pool)
-    const operator = yield* create({ name: "Trial Operator", email: operatorEmail })
-    const member = yield* create({ name: "Trial Member", email: memberEmail })
-    const other = yield* create({ name: "Other Member", email: "other@example.test" })
-    const layer = trialSignIn({
-      connection: Effect.succeed(pool),
-      d1,
-      production: false,
-      credential: Redacted.make("fixture-directory"),
-      delivery: O.none(),
-      challenge: O.none()
-    })
-    const context = yield* Layer.build(
-      layer.pipe(
-        Layer.provide(
-          settingsLayer({
-            ...testSettings,
-            BETTER_AUTH_URL: testOrigin,
-            AUTH_OPERATOR_EMAILS: operatorEmails
+    jsonText({
+      target: input.target,
+      operationId: input.operationId,
+      factorId: input.factorId,
+      identityVerified: input.identityVerified
+    }).pipe(
+      Effect.flatMap((body) =>
+        auth.handle(
+          new Request(testOrigin + "/api/auth/account-recovery/reset", {
+            method: "POST",
+            headers: { origin: testOrigin, cookie: input.cookie, "content-type": "application/json" },
+            body
           })
         )
       )
     )
-    const auth = Context.get(context, BetterAuth)
-    const shared = trialBrowser(auth)
-    const independent = trialBrowser(auth)
-    const first = yield* shared.signIn(memberEmail)
-    const second = yield* independent.signIn(memberEmail)
-    const operatorCookie = yield* trialBrowser(auth).signIn(operatorEmail)
-    const otherCookie = yield* shared.signIn("other@example.test")
-    yield* Effect.promise(() =>
-      pool.query('UPDATE "user" SET "emailVerified"=true, "twoFactorEnabled"=true WHERE id IN ($1,$2,$3)', [
-        operator,
-        member,
-        other
-      ])
-    )
-    yield* Effect.promise(() =>
-      pool.query(`INSERT INTO "twoFactor"(id,secret,"backupCodes","userId") SELECT 'factor-'||id,id,id,id FROM "user"`)
-    )
-    yield* Effect.promise(() =>
-      pool.query(
-        `INSERT INTO verification (id,identifier,value,"expiresAt","createdAt","updatedAt")
-     SELECT id,'trust-device-'||id,id,now()+interval '1 day',now(),now() FROM "user"`
+})
+
+type TrialBrowser = ReturnType<typeof trialBrowser>
+type Requests = ReturnType<typeof requests>
+
+/** Three accounts, each enrolled and trusted, with their sessions and the requests that read and reset them. */
+interface Fixture extends Requests {
+  readonly pool: Pool
+  readonly shared: TrialBrowser
+  readonly freshBrowser: () => TrialBrowser
+  readonly operator: string
+  readonly member: string
+  readonly other: string
+  readonly first: string
+  readonly second: string
+  readonly otherCookie: string
+  readonly operatorCookie: string
+}
+
+const fixtureFor = Effect.fn("fixtureFor")(function* (
+  operatorEmails: string
+): Effect.fn.Return<
+  Fixture,
+  | Effect.Error<typeof temporaryPostgres>
+  | PlatformError.PlatformError
+  | S.SchemaError
+  | Layer.Error<ReturnType<typeof trialSignIn>>
+  | Effect.Error<ReturnType<BetterAuthShape["handle"]>>,
+  D1Binding | FileSystem.FileSystem | Scope.Scope
+> {
+  const d1 = yield* D1Binding
+  const pool = yield* temporaryPostgres
+  yield* applyTrialMigrations(pool)
+  const create = createAccountOn(pool)
+  const operator = yield* create({ name: "Trial Operator", email: operatorEmail })
+  const member = yield* create({ name: "Trial Member", email: memberEmail })
+  const other = yield* create({ name: "Other Member", email: "other@example.test" })
+  const layer = trialSignIn({
+    connection: Effect.succeed(pool),
+    d1,
+    production: false,
+    credential: Redacted.make("fixture-directory"),
+    delivery: O.none(),
+    challenge: O.none()
+  })
+  const context = yield* Layer.build(
+    layer.pipe(
+      Layer.provide(
+        settingsLayer({
+          ...testSettings,
+          BETTER_AUTH_URL: testOrigin,
+          AUTH_OPERATOR_EMAILS: operatorEmails
+        })
       )
     )
-    yield* Effect.promise(() =>
-      pool.query(
-        `INSERT INTO verification (id,identifier,value,"expiresAt","createdAt","updatedAt")
+  )
+  const auth = Context.get(context, BetterAuth)
+  const shared = trialBrowser(auth)
+  const independent = trialBrowser(auth)
+  const first = yield* shared.signIn(memberEmail)
+  const second = yield* independent.signIn(memberEmail)
+  const operatorCookie = yield* trialBrowser(auth).signIn(operatorEmail)
+  const otherCookie = yield* shared.signIn("other@example.test")
+  yield* Effect.promise(() =>
+    pool.query('UPDATE "user" SET "emailVerified"=true, "twoFactorEnabled"=true WHERE id IN ($1,$2,$3)', [
+      operator,
+      member,
+      other
+    ])
+  )
+  yield* Effect.promise(() =>
+    pool.query(`INSERT INTO "twoFactor"(id,secret,"backupCodes","userId") SELECT 'factor-'||id,id,id,id FROM "user"`)
+  )
+  yield* Effect.promise(() =>
+    pool.query(
+      `INSERT INTO verification (id,identifier,value,"expiresAt","createdAt","updatedAt")
+     SELECT id,'trust-device-'||id,id,now()+interval '1 day',now(),now() FROM "user"`
+    )
+  )
+  yield* Effect.promise(() =>
+    pool.query(
+      `INSERT INTO verification (id,identifier,value,"expiresAt","createdAt","updatedAt")
        SELECT prefix||u.id,prefix||u.id,CASE WHEN prefix='2fa-' THEN u.id ELSE '0' END,
          now()+interval '10 minutes',now(),now() FROM "user" u
          CROSS JOIN unnest(ARRAY['2fa-','2fa-attempts-2fa-','2fa-otp-2fa-']) AS prefixes(prefix)`
-      )
     )
-    return {
-      pool,
-      shared,
-      freshBrowser: () => trialBrowser(auth),
-      ...requests(auth),
-      operator,
-      member,
-      other,
-      first,
-      second,
-      otherCookie,
-      operatorCookie
-    }
-  })
+  )
+  return {
+    pool,
+    shared,
+    freshBrowser: () => trialBrowser(auth),
+    ...requests(auth),
+    operator,
+    member,
+    other,
+    first,
+    second,
+    otherCookie,
+    operatorCookie
+  }
+})
 
 const fixture = fixtureFor(operatorEmail)
 
 const securityState = (input: { readonly pool: Pool; readonly target: string }) =>
   Effect.promise(() =>
-    input.pool.query<{ enabled: boolean; factor: boolean; trust: boolean; sessions: boolean; challenges: number }>(
+    input.pool.query<{
+      readonly enabled: boolean
+      readonly factor: boolean
+      readonly trust: boolean
+      readonly sessions: boolean
+      readonly challenges: number
+    }>(
       `SELECT u."twoFactorEnabled" AS enabled,
          EXISTS(SELECT 1 FROM "twoFactor" t WHERE t."userId"=u.id) AS factor,
          EXISTS(SELECT 1 FROM verification v WHERE v.value=u.id AND v.identifier='trust-device-'||u.id) AS trust,

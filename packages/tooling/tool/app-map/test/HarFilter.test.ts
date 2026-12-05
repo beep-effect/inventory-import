@@ -5,6 +5,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertNone } from "@effect/vitest/utils"
 import * as O from "effect/Option"
 
 import { harUrlFilter } from "../src/Har.rules.ts"
@@ -17,7 +18,7 @@ const policy = {
 
 describe("HAR selection", () => {
   it("keeps a legacy target closed until its recording hosts are named", () => {
-    expect(O.isNone(harUrlFilter(policy))).toBe(true)
+    assertNone(harUrlFilter(policy))
   })
   it("matches allowed authorities and treats denied paths as route subtrees", () => {
     const filter = harUrlFilter({

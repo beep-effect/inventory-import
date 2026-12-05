@@ -68,7 +68,8 @@ export const asAgent: {
    * const run = AgentRun.make({ agent: "Assistant", maxRole: "viewer" })
    * const maxRole = Effect.map(CurrentAgent, (agent) => agent.maxRole)
    *
-   * Effect.runSync(asAgent(maxRole, run))
+   * const asMax = asAgent(maxRole, run)
+   * Effect.runSync(asMax)
    * // => "viewer"
    * ```
    */

@@ -292,8 +292,10 @@ export const withPrivateClipboard =
           const browser = yield* disposableBrowser({ source: url, env })
           return yield* Effect.raceFirst(paste, Effect.raceFirst(stopped(browser), stopped(server)))
         }
-        return yield* withAgentBrowser({ source: url, display: env.DISPLAY, directory })(
-          Effect.raceFirst(paste, stopped(server))
-        ).pipe(Effect.tap(() => server.kill({ forceKillAfter: "2 seconds" }).pipe(secretFailure(cleanupFailure))))
+        return yield* paste.pipe(
+          Effect.raceFirst(stopped(server)),
+          withAgentBrowser({ source: url, display: env.DISPLAY, directory }),
+          Effect.tap(() => server.kill({ forceKillAfter: "2 seconds" }).pipe(secretFailure(cleanupFailure)))
+        )
       })
     )

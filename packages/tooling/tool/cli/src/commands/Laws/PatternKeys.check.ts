@@ -502,11 +502,13 @@ export const patternKeys = Effect.fn("PatternKeys.patternKeys")(function* (): Ef
     { concurrency: 1 }
   )
   const cleared = A.flatMap(listedStill, (file): ReadonlyArray<PatternKeysFinding> =>
-    A.filterMap(
-      O.toArray(standingOf(ledger.success, { file, now: 0 })),
-      Filter.fromPredicateOption((standing) =>
-        O.map(standingWords(standing, partOf(file)), (words) =>
-          PatternKeysFinding.cases.Standing.make({ file, words, standing })
+    standingOf(ledger.success, { file, now: 0 }).pipe(
+      O.toArray,
+      A.filterMap(
+        Filter.fromPredicateOption((standing) =>
+          O.map(standingWords(standing, partOf(file)), (words) =>
+            PatternKeysFinding.cases.Standing.make({ file, words, standing })
+          )
         )
       )
     )

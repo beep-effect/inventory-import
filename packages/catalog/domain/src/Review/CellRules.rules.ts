@@ -186,9 +186,9 @@ export const filledAt: {
    */
   (row: StagedRow, index: number): O.Option<string>
 } = dual(2, (row: StagedRow, index: number): O.Option<string> =>
-  O.filter(
-    O.map(cellAt(row, index), (cell) => Str.trim(shownText(cell))),
-    Str.isNonEmpty
+  cellAt(row, index).pipe(
+    O.map((cell) => Str.trim(shownText(cell))),
+    O.filter(Str.isNonEmpty)
   )
 )
 
@@ -271,12 +271,10 @@ export const reviewText: {
    */
   (cell: O.Option<StagedCell>, field: Field): string
 } = dual(2, (cell: O.Option<StagedCell>, field: Field): string =>
-  O.match(
-    O.filter(
-      O.map(cell, (found) => (A.contains(storedTextFields, field) ? found.text : shownText(found))),
-      (text) => !isBlank(text)
-    ),
-    { onNone: () => emptyText, onSome: identity }
+  cell.pipe(
+    O.map((found) => (A.contains(storedTextFields, field) ? found.text : shownText(found))),
+    O.filter((text) => !isBlank(text)),
+    O.match({ onNone: () => emptyText, onSome: identity })
   )
 )
 

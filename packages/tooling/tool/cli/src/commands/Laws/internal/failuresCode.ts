@@ -95,7 +95,7 @@ const isMemberNamed: {
  * const file = "reader.ts"
  * const source = "Cause.squash(cause)"
  * const { program, comments } = parsedAs({ file, source })
- * squashes(O.getOrThrow(program), { file, source, comments })
+ * program.pipe(O.getOrThrow, squashes({ file, source, comments }))
  * // => [0]
  * ```
  *
@@ -199,7 +199,7 @@ const globalRunners: ReadonlyArray<string> = [
  * const file = "apps/store/src/web/page.ts"
  * const source = "Effect.runFork(work)"
  * const { program, comments } = parsedAs({ file, source })
- * globalRuns(O.getOrThrow(program), { file, source, comments })
+ * program.pipe(O.getOrThrow, globalRuns({ file, source, comments }))
  * // => [0]
  * ```
  *
@@ -280,7 +280,7 @@ const mergesWithExisting = (value: unknown): boolean =>
  * const file = "reader.ts"
  * const source = "Logger.layer([])"
  * const { program, comments } = parsedAs({ file, source })
- * replacedLoggers(O.getOrThrow(program), { file, source, comments })
+ * program.pipe(O.getOrThrow, replacedLoggers({ file, source, comments }))
  * // => [0]
  * ```
  *
@@ -357,7 +357,7 @@ const namesAttributes = namesKey("attributes")
  * const file = "reader.ts"
  * const source = "Effect.annotateCurrentSpan(\"answer\", 1)"
  * const { program, comments } = parsedAs({ file, source })
- * handWrittenAttributes(O.getOrThrow(program), { file, source, comments })
+ * program.pipe(O.getOrThrow, handWrittenAttributes({ file, source, comments }))
  * // => [0]
  * ```
  *
@@ -428,7 +428,7 @@ const MeterHelpers = S.Literal("packages/foundation/primitive/observability/src/
  * const file = "reader.ts"
  * const source = "Metric.counter(\"rows\")"
  * const { program, comments } = parsedAs({ file, source })
- * strayMetrics(O.getOrThrow(program), { file, source, comments })
+ * program.pipe(O.getOrThrow, strayMetrics({ file, source, comments }))
  * // => [0]
  * ```
  *
@@ -500,7 +500,7 @@ const importsEffectScope = (program: Node): boolean =>
  * const file = "reader.ts"
  * const source = "import * as Scope from \"effect/Scope\"; Scope.make()"
  * const { program, comments } = parsedAs({ file, source })
- * openScopes(O.getOrThrow(program), { file, source, comments })
+ * program.pipe(O.getOrThrow, openScopes({ file, source, comments }))
  * // => [39]
  * ```
  *
@@ -541,7 +541,7 @@ export const openScopes = sourceOffsets((program) => {
  * const file = "reader.ts"
  * const source = "String(cause)"
  * const { program, comments } = parsedAs({ file, source })
- * causeStrings(O.getOrThrow(program), { file, source, comments })
+ * program.pipe(O.getOrThrow, causeStrings({ file, source, comments }))
  * // => [0]
  * ```
  *
@@ -608,7 +608,7 @@ const doesNothing = (value: unknown): boolean => {
  * const file = "reader.ts"
  * const source = "Effect.ignore(work)"
  * const { program, comments } = parsedAs({ file, source })
- * swallows(O.getOrThrow(program), { file, source, comments })
+ * program.pipe(O.getOrThrow, swallows({ file, source, comments }))
  * // => [0]
  * ```
  *
@@ -729,7 +729,7 @@ export const levelFor = (status: number): ReportLevel => (status === 409 || stat
  * const file = "reader.ts"
  * const source = "class Busy extends S.TaggedError()(\"Busy\", {}, { httpApiStatus: 409 }) {}"
  * const { program, comments } = parsedAs({ file, source })
- * undeclaredRefusals(O.getOrThrow(program), { file, source, comments })
+ * program.pipe(O.getOrThrow, undeclaredRefusals({ file, source, comments }))
  * // => [0]
  * ```
  *

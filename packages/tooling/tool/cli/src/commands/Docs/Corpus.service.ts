@@ -98,12 +98,14 @@ export const CorpusLive: Layer.Layer<Corpus, never, Repo> = Layer.effect(
       const results = yield* Effect.forEach(
         paths,
         (path) =>
-          Effect.map(
-            Effect.result(repo.text(repo.join(repo.root, path))),
-            Result.match({
-              onFailure: (error) => Result.fail(UnreadDocument.make({ path, reason: error.message })),
-              onSuccess: (text) => Result.succeed(documentOf({ path, text, known }))
-            })
+          repo.text(repo.join(repo.root, path)).pipe(
+            Effect.result,
+            Effect.map(
+              Result.match({
+                onFailure: (error) => Result.fail(UnreadDocument.make({ path, reason: error.message })),
+                onSuccess: (text) => Result.succeed(documentOf({ path, text, known }))
+              })
+            )
           ),
         { concurrency: 16 }
       )

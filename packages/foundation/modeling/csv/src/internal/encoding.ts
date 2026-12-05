@@ -7,6 +7,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 
 import type { CsvEncodingName } from "../CsvOptions.schema.ts"
@@ -48,7 +49,7 @@ export const firstInvalidUtf8 = (bytes: Uint8Array): O.Option<number> => {
     const width = sequenceWidth(lead)
     if (width < 2) return width
     const second = byteAt(start + 1)
-    if (second < minSecondByte(lead) || second > maxSecondByte(lead)) return 0
+    if (!Num.between(second, { minimum: minSecondByte(lead), maximum: maxSecondByte(lead) })) return 0
     for (let offset = 2; offset < width; offset += 1) {
       if ((byteAt(start + offset) & 0xc0) !== 0x80) return 0
     }

@@ -292,7 +292,10 @@ export const readUnions = (input: { readonly file: string; readonly source: stri
       return Result.succeed({
         line: lineAt(node.start),
         form: UnionsForm.Enum.Compare,
-        words: A.fromOption(O.orElse(wordOf(node["right"]), () => wordOf(node["left"])))
+        words: wordOf(node["right"]).pipe(
+          O.orElse(() => wordOf(node["left"])),
+          A.fromOption
+        )
       })
     if (
       node.type === "CallExpression" &&

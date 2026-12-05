@@ -955,15 +955,18 @@ export const DraftStoreD1 = Layer.effect(
       })
       const draftLines = DraftWrite.linesOf(input)
       yield* batch([
-        ...A.map(A.fromOption(start), (one) =>
-          startDraft({
-            at,
-            now,
-            by: one.activity.by,
-            fileName: one.fileName,
-            needsAtStart: one.needsAtStart,
-            activity: one.activity
-          })
+        ...start.pipe(
+          A.fromOption,
+          A.map((one) =>
+            startDraft({
+              at,
+              now,
+              by: one.activity.by,
+              fileName: one.fileName,
+              needsAtStart: one.needsAtStart,
+              activity: one.activity
+            })
+          )
         ),
         ...A.map(draftLines, line),
         ...A.map(input.matched, (matched) =>

@@ -173,8 +173,9 @@ const claimStateLock = Effect.fn("IdiomHook.claimStateLock")(function* (
   const info = yield* Effect.option(fs.stat(lock))
   if (O.isNone(info)) return O.none()
   const now = yield* DateTime.now
-  const stale = O.exists(O.flatMap(info.value.mtime, S.decodeOption(S.DateTimeUtcFromDate)), (since) =>
-    Duration.isGreaterThan(DateTime.distance(since, now), LOCK_STALE)
+  const stale = info.value.mtime.pipe(
+    O.flatMap(S.decodeOption(S.DateTimeUtcFromDate)),
+    O.exists((since) => since.pipe(DateTime.distance(now), Duration.isGreaterThan(LOCK_STALE)))
   )
   if (stale) {
     yield* fs
@@ -432,7 +433,7 @@ export const idiomHookMain: {
    *   return yield* fixture.output
    * })
    * const isolated = Effect.gen(function* () {
-   *   const services = yield* Layer.build(Layer.merge(HookIO.layer, Digest.layerWebCrypto))
+   *   const services = yield* HookIO.layer.pipe(Layer.merge(Digest.layerWebCrypto), Layer.build)
    *   return yield* Effect.provideContext(run, services)
    * })
    * const printed = await Effect.runPromise(inTree({}, isolated))
@@ -470,7 +471,7 @@ export const idiomHookMain: {
    *   return yield* fixture.output
    * })
    * const isolated = Effect.gen(function* () {
-   *   const services = yield* Layer.build(Layer.merge(HookIO.layer, Digest.layerWebCrypto))
+   *   const services = yield* HookIO.layer.pipe(Layer.merge(Digest.layerWebCrypto), Layer.build)
    *   return yield* Effect.provideContext(run, services)
    * })
    * const printed = await Effect.runPromise(inTree({ "Wire.ts": text }, isolated))

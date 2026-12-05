@@ -839,7 +839,7 @@ const moduleDeclarations = (node: Node): ReadonlyArray<Node> =>
 
 /** `declare module "x"`: the one statement of a script that declares nothing global. */
 const namesAModule = (statement: Node): boolean =>
-  statement.type === "TSModuleDeclaration" && O.isSome(O.flatMap(child(statement, "id"), stringValueOf))
+  statement.type === "TSModuleDeclaration" && child(statement, "id").pipe(O.flatMap(stringValueOf), O.isSome)
 
 /** `/ <reference path="x" />`: a line comment's text after its two slashes. */
 const referencePattern = /^\/\s*<reference\s+path\s*=\s*["']([^"']+)["']\s*\/>\s*$/
@@ -1097,33 +1097,41 @@ const kindOf = (workspace: Workspace): Result.Result<WorkspaceKind, Unknown> => 
     O.isSome(layer)
       ? Result.fail(Unknown.Layer({ family: named, word: layer, accepted: [] }))
       : Result.succeed(WorkspaceKind.cases.Plain.make({ family: named }))
-  return O.match(O.filter(family, S.is(FamilyName)), {
-    onNone: () => Result.fail(Unknown.Family({ word: family })),
-    onSome: (named) =>
-      FamilyName.match(named, {
-        app: () => Result.succeed(WorkspaceKind.cases.App.make({})),
-        context: () =>
-          O.match(O.filter(layer, S.is(ContextLayer)), {
-            onNone: () => Result.fail(Unknown.Layer({ family: named, word: layer, accepted: ContextLayer.literals })),
-            onSome: (contextLayer) => Result.succeed(WorkspaceKind.cases.Context.make({ context, layer: contextLayer }))
-          }),
-        "ui-system": () =>
-          O.match(layer, {
-            onNone: () => Result.succeed(WorkspaceKind.cases.UiSystem.make({ layer: O.none() })),
-            onSome: (word) =>
-              S.is(UiSystemLayer)(word)
-                ? Result.succeed(WorkspaceKind.cases.UiSystem.make({ layer: O.some(word) }))
-                : Result.fail(Unknown.Layer({ family: named, word: layer, accepted: UiSystemLayer.literals }))
-          }),
-        foundation: () => plainOf("foundation"),
-        kernel: () => plainOf("kernel"),
-        drivers: () => plainOf("drivers"),
-        "web-kit": () => plainOf("web-kit"),
-        tooling: () => plainOf("tooling"),
-        infra: () => plainOf("infra"),
-        ontology: () => plainOf("ontology")
-      })
-  })
+  return family.pipe(
+    O.filter(S.is(FamilyName)),
+    O.match({
+      onNone: () => Result.fail(Unknown.Family({ word: family })),
+      onSome: (named) =>
+        FamilyName.match(named, {
+          app: () => Result.succeed(WorkspaceKind.cases.App.make({})),
+          context: () =>
+            layer.pipe(
+              O.filter(S.is(ContextLayer)),
+              O.match({
+                onNone: () =>
+                  Result.fail(Unknown.Layer({ family: named, word: layer, accepted: ContextLayer.literals })),
+                onSome: (contextLayer) =>
+                  Result.succeed(WorkspaceKind.cases.Context.make({ context, layer: contextLayer }))
+              })
+            ),
+          "ui-system": () =>
+            O.match(layer, {
+              onNone: () => Result.succeed(WorkspaceKind.cases.UiSystem.make({ layer: O.none() })),
+              onSome: (word) =>
+                S.is(UiSystemLayer)(word)
+                  ? Result.succeed(WorkspaceKind.cases.UiSystem.make({ layer: O.some(word) }))
+                  : Result.fail(Unknown.Layer({ family: named, word: layer, accepted: UiSystemLayer.literals }))
+            }),
+          foundation: () => plainOf("foundation"),
+          kernel: () => plainOf("kernel"),
+          drivers: () => plainOf("drivers"),
+          "web-kit": () => plainOf("web-kit"),
+          tooling: () => plainOf("tooling"),
+          infra: () => plainOf("infra"),
+          ontology: () => plainOf("ontology")
+        })
+    })
+  )
 }
 
 /** The finding a workspace's unknown word gives, under its name. */
@@ -1298,9 +1306,11 @@ export const drizzleEntries: ReadonlyArray<string> = [
  * @category getters
  */
 export const drizzleNamed = (specifier: string): O.Option<string> =>
-  O.orElse(
-    O.filter(packageNameOf(specifier), (name) => A.contains(drizzlePackages, name)),
-    () => A.findFirst(drizzleEntries, (entry) => specifier === entry || Str.startsWith(`${entry}/`)(specifier))
+  packageNameOf(specifier).pipe(
+    O.filter((name) => A.contains(drizzlePackages, name)),
+    O.orElse(() =>
+      A.findFirst(drizzleEntries, (entry) => specifier === entry || Str.startsWith(`${entry}/`)(specifier))
+    )
   )
 
 /**
@@ -1447,15 +1457,14 @@ export const resolveExport = ({
         A.filterMap(
           R.toEntries(exports),
           Filter.fromPredicateOption(([key, target]) =>
-            O.map(
+            patternOf(key).pipe(
               O.filter(
-                patternOf(key),
                 ({ prefix, suffix }) =>
                   Str.startsWith(prefix)(subpath) &&
                   Str.endsWith(suffix)(subpath) &&
                   Str.length(subpath) > Str.length(prefix) + Str.length(suffix)
               ),
-              ({ prefix, suffix }) => ({
+              O.map(({ prefix, suffix }) => ({
                 prefix,
                 target: P.isString(target)
                   ? Str.replaceAll(
@@ -1463,7 +1472,7 @@ export const resolveExport = ({
                       Str.slice(Str.length(prefix), Str.length(subpath) - Str.length(suffix))(subpath)
                     )(target)
                   : target
-              })
+              }))
             )
           )
         ),
@@ -1724,7 +1733,7 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
         readonly specifier: string
       }): O.Option<string> =>
         R.get(byName, imported).pipe(
-          O.filter((other) => O.exists(Result.getSuccess(kindOf(other)), WorkspaceKind.guards.Context)),
+          O.filter((other) => kindOf(other).pipe(Result.getSuccess, O.exists(WorkspaceKind.guards.Context))),
           O.flatMap((other) =>
             resolveExport({
               exports: { ...other.manifest.exports },
@@ -1810,12 +1819,10 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
         readonly where: string
       }): O.Option<BoundariesFinding> =>
         O.exists(kind, WorkspaceKind.guards.App) && O.exists(kindIn(imported), isHost) && !drizzleHere(file)
-          ? O.map(
-              O.filter(
-                O.flatMap(contextTarget({ imported, specifier }), endingOf),
-                (ending) => ending === tablesOnly || ending === "relations"
-              ),
-              (ending) => BoundariesFinding.cases.TableOutside.make({ where, specifier, ending })
+          ? contextTarget({ imported, specifier }).pipe(
+              O.flatMap(endingOf),
+              O.filter((ending) => ending === tablesOnly || ending === "relations"),
+              O.map((ending) => BoundariesFinding.cases.TableOutside.make({ where, specifier, ending }))
             )
           : O.none()
       // A web package takes only a Drizzle driver's browser half.
@@ -1963,15 +1970,18 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
       )
       const manifestText = yield* repo.text(manifestFile)
       const fromImportsMap = mappedInto(manifestFile, manifestText)
-      const fromExports = O.match(O.flatMap(kind, contextLayerOf), {
-        onNone: () => A.empty<BoundariesFinding>(),
-        onSome: (layer) =>
-          keysAgainstKinds({
-            where: repo.relative(manifestFile, repo.root),
-            layer,
-            exports: { ...workspace.manifest.exports }
-          })
-      })
+      const fromExports = kind.pipe(
+        O.flatMap(contextLayerOf),
+        O.match({
+          onNone: () => A.empty<BoundariesFinding>(),
+          onSome: (layer) =>
+            keysAgainstKinds({
+              where: repo.relative(manifestFile, repo.root),
+              layer,
+              exports: { ...workspace.manifest.exports }
+            })
+        })
+      )
       // What the source and the tests declare for the whole program: one program type-checks the two together, so a
       // test declares no global and no module by name, and a pattern only a test declares types no import of src.
       const testDir = repo.join(workspace.dir, "test")

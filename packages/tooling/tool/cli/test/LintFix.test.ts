@@ -21,6 +21,7 @@ describe("lint:fix plan", () => {
   it("lints only code files, formats every file, and runs oxfmt last", () => {
     const { steps } = plan({ files: ["src/a.ts", "README.md", "src/b.tsx", "src/a.ts"] })
     expect(A.map(steps, (step) => step.label)).toEqual([
+      "Effect pipe suggestions",
       "oxlint --fix (each package's lint)",
       "oxlint --fix (type-imports)",
       "oxlint --fix (sort-imports)",
@@ -31,7 +32,7 @@ describe("lint:fix plan", () => {
       ["src/a.ts", "src/b.tsx"],
       ["src/a.ts", "src/b.tsx"]
     ])
-    const [, typeImports, sortImports, oxfmt] = steps
+    const [, , typeImports, sortImports, oxfmt] = steps
     expect(A.takeRight(oxfmt?.args ?? [], 3)).toEqual(["src/a.ts", "README.md", "src/b.tsx"])
     expect(typeImports?.args).toContain(".oxlintrc.type-imports.jsonc")
     expect(sortImports?.args).toContain(".oxlintrc.sort-imports.jsonc")
@@ -46,7 +47,7 @@ describe("lint:fix plan", () => {
   it("splits a long list into batches of at most 400 files", () => {
     const files = A.makeBy(1000, (n) => `src/f${n}.ts`)
     const { steps, sentence } = plan({ files, full: true })
-    expect(steps.length).toBe(12)
+    expect(steps.length).toBe(15)
     expect(A.every(steps, (step) => A.filter(step.args, Str.endsWith(".ts")).length <= 400)).toBe(true)
     expect(sentence).toBe("lint:fix: every file git knows: 1000 files, 1000 of them linted.")
   })
@@ -92,9 +93,9 @@ describe("lint:fix", () => {
         expect(Exit.isFailure(exit)).toBe(true)
         const written = yield* repo.text(repo.join(repo.root, "calls.txt"))
         const calls = A.filter(Str.split("\n")(written), Str.isNonEmpty)
-        expect(calls.length).toBe(4)
+        expect(calls.length).toBe(5)
         expect(A.every(calls, (call) => Str.endsWith("src/edited.ts src/new.ts")(call))).toBe(true)
-        expect(calls[3]).toBe("oxfmt --no-error-on-unmatched-pattern src/edited.ts src/new.ts")
+        expect(calls[4]).toBe("oxfmt --no-error-on-unmatched-pattern src/edited.ts src/new.ts")
       })
     )
   )
