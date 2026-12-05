@@ -1020,6 +1020,82 @@ changed:
 
 The tab keeps saying in its note above the table that it is a held list, not the Items page.
 
+## Build 3 step A, "Move, pin and resize a column"
+
+### What was built
+
+- The view keeps its columns grouped by pin, start then none then end (`groupByPin`), so one array is the drawn order
+  of the headings, the View list and the cards. `table/TableView.rules.ts` adds `moveColumn`, `reorderColumns`,
+  `pinColumn`, `unpinColumn`, `resizeColumn`, `resetWidth`, `widthRange`, `widthForEdge`, `drawnEdge` and
+  `inViewOrder`. A move swaps a column with its nearest shown neighbour in its own pin group; Unpin puts a column back
+  in its defined place among the unpinned ones, so pin then unpin gives the view back.
+- The address gains `order=` (every column, only when the order is not what the definition and the pins give) and
+  `width=<column>.<px>` (only the columns sized apart from how they opened); `pin=` keeps its reading. An address
+  written before this step reads as it did; an unknown column, a column twice, a width outside 48 to 800 and a second
+  width are refused with why (`table/TableAddress.rules.ts`).
+- A heading's menu lists Move left, Move right and Pin to start or Unpin after Group by, decided by `headingEntries`
+  over four new `HeadingFacts`. The Sort, Filter and Group menus and the View list read the columns in the view's
+  order (`inViewOrder`).
+- Each column of the view has a resize handle on its heading's trailing edge (`DataTableResizeHandle`): a 6 px strip,
+  transparent at rest, in the ring colour on hover, focus or drag. It is a separator named "Resize Unit cost" whose
+  value is "104 pixels". It is not a Tab stop: F2 on the heading's menu button reaches it, F2 or Escape leave it.
+  While a drag or an arrow key lasts, the width is a draft in an atom (`primitives/ColumnResize.atoms.ts`); the view
+  and the address take it once, when the gesture ends, and only if it changed.
+- In a table narrower than its frame, the browser stretches every column in proportion (`table-fixed`, `w-full`), so
+  while one column is dragged the others widen or narrow with it. That is the browser's stretch, not a fault. The
+  drag sets the width that puts the drawn edge under the pointer (`widthForEdge` solves the stretch back).
+- The View list gives each column a grip from the sort list's parts. The grip sits outside the item and is
+  transparent until the item is hovered or the grip focused, so the list reads as it did. Space lifts a column, the
+  arrows move it, Space drops it, Escape puts it back without closing the list.
+- The cards follow the table's order; their heading stays the title column.
+- Tests: `table/TableView.moves.test.ts`, `table/TableAddress.moves.test.ts`, `primitives/ColumnResize.test.ts`, and
+  `table/ViewGestures.property.test.ts`, which runs gesture sequences (moves, the View list's reorder, pins, hides,
+  widths) on both tables. A move never loses or repeats a column, the view stays grouped by pin, a definition-pinned
+  column keeps its place, and every width is whole and from 48 to 800. Pin then Unpin moves only its column, and the
+  address reads every view back. A drag's edge lands within 1 px of the pointer over any row the screen draws.
+
+### Seen on screen, 2026-12-05 (`.scratch/shots/build3-A-*`)
+
+- At rest, 1440x900 light: the headings, set widths (200, 104, 136, 84, 104, 136, 98, 232) and drawn widths, the first
+  row, the totals row, the View list's entries and the document's Tab order through the toolbar and the table were
+  the same as the record taken before the step. With every column shown, the set widths read 200, 104, 136, 84,
+  104, 136, 116, 98, 122, 150, 124, 124, 176, 232, 180. At 390 the first three cards read as before. Each heading
+  menu lists its old entries first: Name has Asc, Desc, Group by, Move right, Pin to start. Unit cost has Asc, Desc,
+  Hide, Format, Group by, Move left, Move right, Pin to start.
+- SKU's menu, Move right: the headings read Name, Category, SKU, UoM; the focus stayed on SKU's heading; the address
+  gained `order=`; a reload kept it; the View list read Category, SKU, UoM. Move left: Name, SKU, Category, and no
+  key.
+- Every column shown, Unit cost's menu, Pin to start: Unit cost first and sticky, `pin=unitCost.start`. With the
+  frame scrolled 600 px, Unit cost stayed at its start edge and Name was drawn at -495 px. Its menu then listed Asc,
+  Desc, Hide, Format, Group by, Unpin. Unpin put it back between UoM and Qty on hand and wrote no key.
+- Unit cost's handle: opacity 0 at rest, 1 on hover with a resize cursor. A drag of 40 px gave 144 px and
+  `width=unitCost.144`; a click on the handle with no movement wrote nothing and opened no menu; a double click gave
+  104 and no key. F2 on its heading's menu put the focus on "Resize Unit cost". Right three times read 128 px and
+  `width=unitCost.128`, Left 120, Enter 104 with no key, and Escape returned to the menu button. A click on the
+  heading's arrow of Unit cost, Qty on hand and Name still opened the menu (each arrow ends 2 px before the strip).
+- At the default view, which is stretched, a drag of Unit cost's edge by 30, 60 and -20 px kept the edge within
+  0.2 px of the pointer. At -45 px the width stopped at 48.
+- The View list, with Tags shown: its grip was transparent and showed on hover. On the grip: Space, then Up six times,
+  then Space put Tags after Category in the list and in the headings, with the list still open. A mouse drag below
+  Added put it last.
+- Every type: String (pinned by its definition) lists Asc, Desc, Group by and no Move or Pin; Boolean lists Move
+  right but no Move left; the end's Blanks has no handle.
+- 390x844: `?order=sku,name,uom,category` keeps "Brass Washer M6" as the card's heading, then SKU, UoM, Category.
+  `?pin=unitCost.start` puts the Unit cost line first under the same heading.
+- Dark: the menu's Move left, Move right and Pin to start line up with Hide, with their icons. The focused handle is
+  a ring-coloured line on Unit cost's trailing edge.
+
+### Differences left, each explained
+
+- The group's button and the totals' row count stay in the first drawn column, as before. With Active moved first
+  (122 px) and the rows grouped by Category, the group's name is cut to nothing and the row reads "· 29 items"; the
+  button's name still says "Category: components · 29 items". With Sum chosen under a pinned Unit cost, the count
+  "155 items" gives way to the sum, as it does under Name. Handed up, not changed.
+- Each heading holds a separator now, so a screen reader in browse mode meets "Resize <label>" in every heading.
+  It is not a Tab stop and not drawn, so the Tab order and the look at rest are unchanged.
+- The View list's grips are buttons inside the popover, so Tab inside the open list now stops on them. The list's
+  own items and their order are unchanged.
+
 ## Still provisional
 
 Every rule of the experiment that still carries a PROVISIONAL marker, after Benjamin's answers of 2026-12-04. No
@@ -1053,6 +1129,19 @@ decision settles what each assumes; each is one named place, so an answer is a s
   column problem says why), or as "not shown", until the cells' step. That the column is reported is decided
   (`explorations/data-table/decisions/2026-12-04-a-nested-value-keeps-its-identity-and-is-reported.md`); the drawing
   is not. Not asked yet: the decision leaves it to the cells' step.
+- A column the definition pins (`heldByDefinition`, `table/TableView.rules.ts`): stays as defined, offering no Pin,
+  Unpin or Move, and no column moves past it. Handed up by build 3 step A.
+- Which headings move and pin, and which columns size (`movesWithItsMenu` and `resizable`,
+  `primitives/HeadingMenu.rules.ts`): Move and Pin only on a heading that already has a menu (Tags, Dimensions and
+  Vendors move from the View list); every column of the view sizes. Handed up by build 3 step A.
+- "A pinned column never covers a value" (`leavesRoom`, `table/TableView.rules.ts`): the pinned widths and the widest
+  unpinned column fit the frame together; Pin to start is not offered past that, and a width is capped by it. A
+  frame that narrows after pinning is not checked again. Handed up by build 3 step A.
+- The keyboard's step (`widthStep`, `table/TableView.rules.ts`): 8 px. Reaching the handle and resetting it
+  (`resizeKey`, `primitives/ColumnResize.rules.ts`): F2 from the heading's menu button, Enter or a double click
+  resets. Handed up by build 3 step A, to be read again with build B's keyboard grid.
+- A card's heading (the card builder, `DataTable.screen.tsx`): the title column whatever was moved or pinned; the
+  other lines follow the table's order. Handed up by build 3 step A.
 
 Open too, with no marker in the code: R19, R20, R21, R29, the `aria-sort` rule and the range's two ends (see "Choices
 of slice 2"), a missing required value's words (see "Choices of slice 1"), and whether a number box reads "1,000"

@@ -225,6 +225,22 @@ ranges and the median as built. Seen at 1440x900 and 390x844, light and dark, on
 | N3 | Relative date ranges (C19) | Same, plus | Today counts; This month and This year are the whole month and year. Decided as built: `decisions/2026-12-04-a-quick-range-counts-today-and-the-whole-month.md`. Only its comment changed; not looked at again. |
 | N4 | The median of an even count (B2) | Same, plus | The mean of the middle two, of days the earlier; an instant still has no median (PT7). Decided as built: `decisions/2026-12-04-the-median-of-an-even-count.md`. Only its comment changed; not looked at again. |
 
+## Rows build 3 step A adds
+
+Moving, pinning and sizing a column, built on `data-table/slice-5-handled` (the brief's slice 5). With nothing moved,
+pinned or sized, the "Derived" tab reads as before: heading order, set and drawn widths, first row, totals row, the
+View list, the document's Tab order and the first three cards at 390 matched the record taken before the step, and
+each heading menu lists today's entries first. Seen at 1440x900 light and dark and at 390x844 light.
+
+| # | Feature | State | Note |
+| --- | --- | --- | --- |
+| G1 | Move left and Move right | Same, plus | After Group by in a heading's menu, each only where its column can move: never across a pinned boundary, never past a column the definition pins (Every type's String; PROVISIONAL `heldByDefinition`), and only on a heading that has a menu (PROVISIONAL `movesWithItsMenu`). The Sort, Filter and Group menus and the View list list the columns in the table's order. Kept as `order=` only when it differs from the definition. Seen: Move right on SKU gave Name, Category, SKU; reload kept it; Move left wrote no key. |
+| G2 | Pin to start and Unpin | Same, plus | A person pins a column to the start (never the end); it sticks as a definition-pinned column does; Unpin puts it back in its defined place, so pin then unpin writes no key. Not offered where pinning would leave no room to scroll every value clear (PROVISIONAL `leavesRoom`). Kept as `pin=<column>.start`. Seen: with every column shown, Unit cost pinned stayed at the frame's start while it scrolled 600 px. |
+| G3 | A column's resize handle | Same, plus | On every column of the view, drawn only on hover, focus or drag in the ring colour; a separator "Resize Unit cost" valued "104 pixels", 48 to 800 (less while a column is pinned). A drag keeps the drawn edge under the pointer in a stretched table; F2 on the heading's menu reaches it, Left and Right step 8 px, Enter or a double click return the defined width (PROVISIONAL `widthStep`, `resizeKey`). Not a Tab stop. Kept as `width=<column>.<px>`. Seen: drag +40 to 144, keys to 128, Enter to 104 and no key. |
+| G4 | Moving a column with no menu | Same, plus | The View list's grip (drawn on hover or focus, outside the item, so the list reads as today's) drags a column, or lifts it with Space and moves it with the arrows; a move across a pinned boundary is refused. Seen: Tags lifted up six places and dragged below Added. |
+| G5 | Cards | Same, plus | A card's lines follow the table's order; its heading stays the title column (PROVISIONAL, the card builder in `DataTable.screen.tsx`). Cards never move, pin or size. Seen at 390. |
+| G6 | The first drawn column | Changed | The group's button and the totals' row count stay in the first drawn column, as before; a moved or pinned narrow column there now holds them. At 122 px (Active moved first) the group's name is cut to nothing ("· 29 items"), and the count gives way to a calculation chosen under that column. Handed up, not changed. Seen. |
+
 ## Rows slice 4 adds or changes
 
 Three more answers of 2026-12-04, built on `data-table/slice-4-headings-and-answers`. Read from the source and its
