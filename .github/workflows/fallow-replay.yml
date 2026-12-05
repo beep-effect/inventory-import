@@ -1,4 +1,4 @@
-name: Compare review history and flagged-row rendering
+name: Compare phone queue and table layouts on matched review tests
 on:
   push:
     branches: [fallow-burndown/attribution-replay]
@@ -16,11 +16,11 @@ jobs:
       matrix:
         include:
           - owner: packages/review
-            name: review-history-before
-            source: f84715520162a904a299dc4eba45f67e7345dca4
+            name: review-layout-before
+            source: fcac4784aec256dbde7df799a410b296b62badeb
           - owner: packages/review
-            name: review-history-after
-            source: 34c53cc361eea7db3608214cf51b893efba92261
+            name: review-layout-after
+            source: e8ff6502fae71a4aff85cb971e79fb4f8f640b90
     steps:
       - uses: actions/checkout@v4
         with:
