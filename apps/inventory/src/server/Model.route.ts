@@ -93,7 +93,7 @@ const forward = (models: Models["Service"]) =>
   ): Effect.fn.Return<HttpServerResponse.HttpServerResponse, never, HttpServerRequest.HttpServerRequest> {
     const request = yield* HttpServerRequest.HttpServerRequest
     const upgrade = isUpgrade(request)
-    if (!upgrade && request.method !== "POST") return HttpServerResponse.empty({ status: 405 })
+    if (request.method !== (upgrade ? "GET" : "POST")) return HttpServerResponse.empty({ status: 405 })
     const source = requestSourceOf({ request, asWrite: true })
     if (!RequestSource.allows(source)) {
       yield* logRefused(source)

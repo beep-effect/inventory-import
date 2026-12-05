@@ -172,13 +172,17 @@ export const infraExportCommand = Command.make(
       Flag.withDescription("Print the steps and the commands a run would start, and start nothing"),
       Flag.withDefault(false)
     ),
-    previewProfile: flags.previewProfile,
+    previewProfile: flags.previewProfile.pipe(
+      Flag.withDescription(
+        "The Alchemy preview profile; for legacy staging exports this names the local state authentication cache"
+      )
+    ),
     legacyStaging: Flag.Boolean("legacy-staging").pipe(
-      Flag.withDescription("Read staging from the legacy preview account using --preview-profile"),
+      Flag.withDescription("Use the preview account ID and token to read the legacy staging database"),
       Flag.withDefault(false)
     ),
     stagingProfile: Flag.String("staging-profile").pipe(
-      Flag.withDescription("The Alchemy profile for the isolated staging account"),
+      Flag.withDescription("The local Alchemy state authentication cache name for isolated staging exports"),
       Flag.withDefault("inventory-staging")
     ),
     productionProfile: flags.productionProfile
@@ -205,7 +209,7 @@ export const infraExportCommand = Command.make(
     "Dump one stage's database into a private file under ~/inventory-dumps. Production export requires Benjamin's approval"
   ),
   Command.withDescription(
-    "Dump one stage's rows into a private file under `~/inventory-dumps`. Use `--legacy-staging` to select the pre-cutover staging source. Production export requires Benjamin's approval. Use `--dry-run` to print the steps without starting tools or writing files."
+    "Dump one stage's rows into a private file under `~/inventory-dumps`. Staging uses the named staging account and token. Use `--legacy-staging` to read the old stage using the preview account and token. The staging export profile names its local state authentication cache. Production export requires Benjamin's approval. Use `--dry-run` to print the steps without starting tools or writing files."
   ),
   example({
     words: "--stage staging --dry-run",

@@ -8,6 +8,7 @@ import { expect, layer } from "@effect/vitest"
 import { assertFailure } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -87,7 +88,7 @@ const fixture = (options: {
   readonly protectModel: boolean
   readonly offerModelAdoption: boolean
   readonly observe: (event: string) => Effect.Effect<void>
-  readonly workerIdentityChanged?: boolean
+  readonly workerRefusal: O.Option<Provider.ProviderError>
   readonly workerCannotVerify?: boolean
 }) => {
   const reconcile = ({ fqn, retainPhysical }: { readonly fqn: string; readonly retainPhysical?: boolean }) =>
@@ -97,9 +98,10 @@ const fixture = (options: {
     )
   const verifyPhysicalRetention = (output: Attr) => options.observe(`verify ${output.id}`)
   const verifyWorker = (output: Attr) =>
-    options.workerIdentityChanged === true
-      ? Effect.fail(new UserInputError({ message: "The synthetic Worker's identity has changed" }))
-      : verifyPhysicalRetention(output)
+    O.match(options.workerRefusal, {
+      onNone: () => verifyPhysicalRetention(output),
+      onSome: Effect.fail
+    })
   const read = ({ output }: { readonly output: Attr | undefined }) => Effect.succeed(output)
   const readModel = options.offerModelAdoption ? () => Effect.succeed({ id: "ModelWorker" }) : read
   const remove = () => unexpected("A protected resource was removed")
@@ -127,6 +129,11 @@ const fixture = (options: {
     })
   )
 }
+
+const knownRetentionRefusal = (reason: ConstructorParameters<typeof Provider.PhysicalRetentionError>[0]["reason"]) =>
+  "PhysicalRetentionError" in Provider
+    ? new Provider.PhysicalRetentionError({ reason })
+    : new UserInputError({ message: "The provider has no physical retention error class" })
 
 const run = Command.runWith(deployCommand, { version: "0.0.0", renderErrors: false })
 type Run = ReturnType<typeof run>
@@ -158,6 +165,7 @@ layer(services)("retention on the applied Alchemy plan", (it) => {
               retainModel: true,
               protectModel: true,
               offerModelAdoption: false,
+              workerRefusal: O.none(),
               observe: (event) => Ref.update(events, (seen) => [...seen, event])
             })
           })
@@ -172,6 +180,7 @@ layer(services)("retention on the applied Alchemy plan", (it) => {
   )
 
   const requiredWorker = "ModelWorker=Cloudflare.Worker"
+  const privateProviderMessage = "synthetic credentials must not be rendered"
   const base = {
     retainModel: true,
     protectModel: true,
@@ -179,6 +188,7 @@ layer(services)("retention on the applied Alchemy plan", (it) => {
     required: requiredWorker,
     extra: [],
     observe: () => Effect.void,
+    workerRefusal: O.none<Provider.ProviderError>(),
     refusal: "The deploy plan must keep the existing protected resource"
   }
   it.effect.each([
@@ -194,8 +204,28 @@ layer(services)("retention on the applied Alchemy plan", (it) => {
     {
       ...base,
       description: "an unchanged Worker whose physical identity has changed",
-      workerIdentityChanged: true,
-      refusal: "Cannot verify the existing physical resource 'ModelWorker'"
+      workerRefusal: O.some(knownRetentionRefusal("identityChanged")),
+      refusal:
+        "Cannot verify the existing physical resource 'ModelWorker'. The retained resource's physical identity has changed."
+    },
+    {
+      ...base,
+      description: "an unchanged Worker with a missing script",
+      workerRefusal: O.some(knownRetentionRefusal("resourceMissing")),
+      refusal: "Cannot verify the existing physical resource 'ModelWorker'. The retained resource is missing."
+    },
+    {
+      ...base,
+      description: "an unchanged Worker with unverifiable namespace IDs",
+      workerRefusal: O.some(knownRetentionRefusal("namespacesUnverified")),
+      refusal:
+        "Cannot verify the existing physical resource 'ModelWorker'. The retained storage namespace identities could not be verified."
+    },
+    {
+      ...base,
+      description: "an unknown provider error using its tag alone",
+      workerRefusal: O.some(new UserInputError({ message: privateProviderMessage })),
+      refusal: "Cannot verify the existing physical resource 'ModelWorker'. UserInputError Nothing was applied."
     },
     {
       ...base,
@@ -230,7 +260,13 @@ layer(services)("retention on the applied Alchemy plan", (it) => {
         Effect.result
       )
       assertFailure(
-        Result.mapError(result, (error) => error instanceof UserInputError && Str.includes(refusal)(error.message)),
+        Result.mapError(
+          result,
+          (error) =>
+            error instanceof UserInputError &&
+            Str.includes(refusal)(error.message) &&
+            !Str.includes(privateProviderMessage)(error.message)
+        ),
         true
       )
       const applied = yield* Ref.get(reconciled)

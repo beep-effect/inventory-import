@@ -2,37 +2,27 @@ Package: @alchemy.run/cloudflare
 Applies-to: vendor/alchemy/alchemy.run-cloudflare-480c28e.tgz
 Upstream: not yet reported
 Why: A guarded deploy must identify the D1 database by its saved UUID and the Worker by its saved script
- tag and Durable Object namespace IDs. The pinned providers recover missing resources by name or create.
-Remove-when: The pinned providers verify the stored identities on guarded inspection and update, refuse
- missing or changed storage before any name fallback or upsert, and the omission proof passes without this patch.
+ and Durable Object namespace IDs. The pinned providers recover missing resources by name or create.
+ Guarded updates must keep namespace topology fixed and reject a peer's transfer from a retained source.
+Remove-when: The pinned providers verify stored identities, reject guarded topology changes and peer
+ transfers, and refuse missing or changed storage before any fallback or retried upsert.
 Test: test/alchemy-cloudflare/01-verify-retained-storage/VerifyRetainedStorage.test.ts
 
 diff --git a/lib/D1/Database.js b/lib/D1/Database.js
-index 827c7d4..48b9b61 100644
+index 827c7d4..0d3a0f5 100644
 --- a/lib/D1/Database.js
 +++ b/lib/D1/Database.js
-@@ -9,4 +9,5 @@ import * as Provider from "alchemy/Provider";
- import { isResourceOfType, Resource } from "alchemy/Resource";
- import { recordsEqual } from "alchemy/Util/equal";
-+import * as Data from "effect/Data";
- import * as Effect from "effect/Effect";
- import * as HttpClient from "effect/http/HttpClient";
-@@ -188,6 +189,23 @@ export const Database = Resource("Cloudflare.D1Database");
+@@ -188,6 +188,18 @@ export const Database = Resource("Cloudflare.D1Database");
   */
  const resolveObservedD1ReadReplication = (observed, persisted) => (observed?.mode ?? "disabled") === (persisted?.mode ?? "disabled") ? persisted : observed;
-+class D1PhysicalRetentionError extends Data.TaggedError("D1PhysicalRetentionError") {
-+}
 +const readRetainedDatabase = Effect.fn(function* (output) {
 +    const { accountId } = yield* yield* CloudflareEnvironment;
-+    const failure = new D1PhysicalRetentionError({
-+        message: "The retained D1 database UUID, account, or name could not be verified.",
-+    });
 +    if (!output?.databaseId || output.accountId !== accountId || !output.databaseName) {
-+        return yield* failure;
++        return yield* new Provider.PhysicalRetentionError({ reason: "identityUnavailable" });
 +    }
-+    const observed = yield* d1.getDatabase({ accountId, databaseId: output.databaseId }).pipe(Effect.catchTag("DatabaseNotFound", () => Effect.fail(failure)));
++    const observed = yield* d1.getDatabase({ accountId, databaseId: output.databaseId }).pipe(Effect.catchTag("DatabaseNotFound", () => Effect.fail(new Provider.PhysicalRetentionError({ reason: "resourceMissing" }))));
 +    if (observed.uuid !== output.databaseId || observed.name !== output.databaseName) {
-+        return yield* failure;
++        return yield* new Provider.PhysicalRetentionError({ reason: "identityChanged" });
 +    }
 +    return observed;
 +});
@@ -41,14 +31,14 @@ index 827c7d4..48b9b61 100644
 +    verifyPhysicalRetention: (output) => Effect.asVoid(readRetainedDatabase(output)),
      diff: Effect.fn(function* ({ id, olds = {}, news = {}, output }) {
          const { accountId } = yield* yield* CloudflareEnvironment;
-@@ -314,5 +332,5 @@ export const ProviderLive = () => Provider.succeed(Database, {
+@@ -314,5 +326,5 @@ export const ProviderLive = () => Provider.succeed(Database, {
          return undefined;
      }),
 -    reconcile: Effect.fn(function* ({ id, news = {}, output }) {
 +    reconcile: Effect.fn(function* ({ id, news = {}, output, retainPhysical }) {
          const { accountId } = yield* yield* CloudflareEnvironment;
          const name = yield* createDatabaseName(id, news.name);
-@@ -324,5 +342,8 @@ export const ProviderLive = () => Provider.succeed(Database, {
+@@ -324,5 +336,8 @@ export const ProviderLive = () => Provider.succeed(Database, {
          // the database but lost the result before persist).
          let observed;
 -        if (output?.databaseId) {
@@ -58,18 +48,16 @@ index 827c7d4..48b9b61 100644
 +        else if (output?.databaseId) {
              observed = yield* d1
                  .getDatabase({ accountId: acct, databaseId: output.databaseId })
-@@ -373,4 +394,9 @@ export const ProviderLive = () => Provider.succeed(Database, {
+@@ -373,4 +388,7 @@ export const ProviderLive = () => Provider.succeed(Database, {
                  readReplication: { mode: desiredReplicationMode },
              });
 +            if (retainPhysical && updated.uuid != null && updated.uuid !== databaseId) {
-+                return yield* new D1PhysicalRetentionError({
-+                    message: "Cloudflare reported a different UUID while updating the retained D1 database.",
-+                });
++                return yield* new Provider.PhysicalRetentionError({ reason: "identityChanged" });
 +            }
              databaseId = updated.uuid ?? databaseId;
              databaseName = updated.name ?? databaseName;
 diff --git a/lib/Workers/WorkerProvider.js b/lib/Workers/WorkerProvider.js
-index 3de377a..c801cf9 100644
+index 3de377a..b0e34eb 100644
 --- a/lib/Workers/WorkerProvider.js
 +++ b/lib/Workers/WorkerProvider.js
 @@ -1,3 +1,4 @@
@@ -84,7 +72,52 @@ index 3de377a..c801cf9 100644
 +}
  export class WorkerIdNotFound extends Data.TaggedError("WorkerIdNotFound") {
  }
-@@ -1737,4 +1740,42 @@ export const LiveWorkerProvider = () => Provider.effect(Worker, Effect.gen(funct
+@@ -1614,4 +1617,30 @@ export const LiveWorkerProvider = () => Provider.effect(Worker, Effect.gen(funct
+         return createAlchemyWorkerTags(id).every((tag) => actualTags.has(tag));
+     };
++    const retainedWorkerSources = Effect.fn(function* (accountId) {
++        const retained = yield* Provider.RetainedPhysicalResources;
++        return retained.flatMap(({ type, logicalId, attributes }) => type === Worker.Type &&
++            "accountId" in attributes && attributes.accountId === accountId &&
++            "workerName" in attributes && typeof attributes.workerName === "string"
++            ? [{ logicalId, script: attributes.workerName }]
++            : []);
++    });
++    const assertTransferSourcesAllowed = Effect.fn(function* (params) {
++        const retained = yield* retainedWorkerSources(params.accountId);
++        if (retained.length === 0)
++            return;
++        for (const { data } of params.bindings) {
++            for (const binding of data.bindings ?? []) {
++                if (binding.type !== "durable_object_namespace" || binding.transferredFrom === undefined)
++                    continue;
++                if (!isResolved(binding.transferredFrom)) {
++                    return yield* retentionError("The Durable Object transfer source must resolve before a guarded apply writes a Worker. Use an authorized migration.");
++                }
++                const sources = normalizeTransferSources(binding.transferredFrom, params.workerName);
++                if (retained.some(({ logicalId, script }) => sources.includes(logicalId) || sources.includes(script))) {
++                    return yield* retentionError("A guarded apply cannot transfer a Durable Object from a retained Worker. Use an authorized migration.");
++                }
++            }
++        }
++    });
+     /**
+      * Resolve the source script of a declared Durable Object transfer for
+@@ -1651,4 +1680,5 @@ export const LiveWorkerProvider = () => Provider.effect(Worker, Effect.gen(funct
+             ...params.observedNamespaces.flatMap((ns) => ns.class === params.className ? [ns.script] : []),
+         ]);
++        const retained = yield* retainedWorkerSources(params.accountId);
+         const matched = [];
+         for (const script of candidates) {
+@@ -1718,4 +1748,7 @@ export const LiveWorkerProvider = () => Provider.effect(Worker, Effect.gen(funct
+             }
+             if (namespace?.script === script && namespace.class === params.className) {
++                if (retained.some((source) => source.script === script)) {
++                    return yield* retentionError("A guarded apply cannot transfer a Durable Object from a retained Worker. Use an authorized migration.");
++                }
+                 matched.push(script);
+             }
+@@ -1737,4 +1770,51 @@ export const LiveWorkerProvider = () => Provider.effect(Worker, Effect.gen(funct
          return namespaces;
      };
 +    const retentionError = (message) => new WorkerPhysicalRetentionError({ message });
@@ -97,15 +130,16 @@ index 3de377a..c801cf9 100644
 +            output.previewOf !== undefined ||
 +            output.versionOf !== undefined ||
 +            !output.durableObjectNamespaces) {
-+            return yield* retentionError("The retained Worker has no verifiable account-level script identity.");
++            return yield* new Provider.PhysicalRetentionError({ reason: "identityUnavailable" });
 +        }
 +        const name = output.workerName;
 +        const settings = yield* getScriptSettings(accountId, name, undefined).pipe(Effect.catchTags({
-+            WorkerNotFound: () => Effect.fail(retentionError("The retained Worker is missing.")),
-+            WorkerHasNoVersions: () => Effect.fail(retentionError("The retained Worker has no versions.")),
++            WorkerNotFound: () => Effect.fail(new Provider.PhysicalRetentionError({ reason: "resourceMissing" })),
++            WorkerHasNoVersions: () => Effect.fail(new Provider.PhysicalRetentionError({ reason: "versionMissing" })),
 +        }));
-+        if ((yield* findWorkerId(accountId, name)) !== output.workerId) {
-+            return yield* retentionError("The retained Worker's immutable script ID has changed.");
++        const workerId = yield* findWorkerId(accountId, name).pipe(Effect.catchTag("WorkerIdNotFound", () => Effect.fail(new Provider.PhysicalRetentionError({ reason: "identityUnavailable" }))));
++        if (workerId !== output.workerId) {
++            return yield* new Provider.PhysicalRetentionError({ reason: "identityChanged" });
 +        }
 +        const saved = output.durableObjectNamespaces;
 +        const observed = getDurableObjects(settings.bindings);
@@ -121,42 +155,188 @@ index 3de377a..c801cf9 100644
 +            (settings.bindings ?? []).some((binding) => binding.type === "durable_object_namespace" &&
 +                (binding.scriptName == null || binding.scriptName === name) &&
 +                (!binding.className || !binding.namespaceId || !own.some((namespace) => namespace.class === binding.className && namespace.id === binding.namespaceId)))) {
-+            return yield* retentionError("The retained Worker's Durable Object namespace identities could not be verified.");
++            return yield* new Provider.PhysicalRetentionError({ reason: "namespacesUnverified" });
 +        }
 +        return settings;
 +    });
++    const namespaceTargets = (bindings, workerName) => new Set(bindings.flatMap((binding) => binding.type === "durable_object_namespace"
++        ? [JSON.stringify([
++                binding.className,
++                binding.scriptName ?? workerName,
++                binding.dispatchNamespace ?? "",
++                binding.environment ?? "",
++            ])]
++        : []));
      const isSecretBinding = (binding) => binding.type === "secret_text" || binding.type === "secret_key";
      const getSecretNames = (bindings) => (bindings ?? [])
-@@ -2621,5 +2662,5 @@ export const LiveWorkerProvider = () => Provider.effect(Worker, Effect.gen(funct
+@@ -2621,5 +2701,5 @@ export const LiveWorkerProvider = () => Provider.effect(Worker, Effect.gen(funct
       * unchanged Worker then plans no update.
       */
 -    declared = bindings) {
 +    declared = bindings, retainPhysical) {
          news = newsWithBoundEnv(news, bindings).news;
          const { accountId } = yield* yield* CloudflareEnvironment;
-@@ -3129,4 +3170,14 @@ export const LiveWorkerProvider = () => Provider.effect(Worker, Effect.gen(funct
+@@ -2632,4 +2712,5 @@ export const LiveWorkerProvider = () => Provider.effect(Worker, Effect.gen(funct
+         // the subdomain / custom-domain / cron reconciliation is skipped.
+         const dispatchNamespace = resolveNamespaceName(news?.namespace);
++        yield* assertTransferSourcesAllowed({ accountId, workerName: name, bindings });
+         yield* validateTraffic(news.version?.traffic);
+         if (news.version !== undefined && dispatchNamespace) {
+@@ -2834,5 +2915,5 @@ export const LiveWorkerProvider = () => Provider.effect(Worker, Effect.gen(funct
+             currentDoBindings.length > 0 ||
+             hostedDurableObjectsBefore
+-            ? yield* listDurableObjectNamespaces(accountId, dispatchNamespace)
++            ? yield* listDurableObjectNamespaces(accountId, dispatchNamespace, !retainPhysical)
+             : []).filter((ns) => !(ns.script === name && gone?.has(ns.class)));
+         const hosts = (namespaces, scriptName, className) => namespaces.some((ns) => ns.script === scriptName && ns.class === className);
+@@ -2925,59 +3006,4 @@ export const LiveWorkerProvider = () => Provider.effect(Worker, Effect.gen(funct
+             });
+         }
+-        let metadataAssets;
+-        let keepAssets = false;
+-        if (prebuiltAssets?.skip) {
+-            // Hash matched what's already on Cloudflare: keep the
+-            // existing asset manifest and skip the upload session.
+-            yield* Effect.logInfo(`Cloudflare Worker update: assets unchanged for ${name}, keeping existing`);
+-            keepAssets = true;
+-            // `keepAssets` only preserves the uploaded files — the PUT
+-            // replaces the asset config wholesale. The skip path never
+-            // walked the directory, so read just `_headers`/`_redirects`
+-            // here or a no-op deploy would wipe their rules.
+-            metadataAssets = {
+-                config: mergeAssetsConfigFiles(prebuiltAssets.config, yield* readAssetsConfigFiles(prebuiltAssets.directory)),
+-            };
+-            metadataBindings.push({ type: "assets", name: "ASSETS" });
+-        }
+-        else if (assets) {
+-            // We had to read the directory. Even after the read, the
+-            // computed hash may match what's already deployed (e.g.
+-            // legacy `string` / `AssetsProps` shapes that don't carry a
+-            // precomputed hash, or a precomputed hash that disagreed with
+-            // disk). In that case still keep the existing manifest and
+-            // skip the upload session — Cloudflare's content-addressed
+-            // session would no-op on every byte anyway.
+-            if (assets.hash === prebuiltAssets?.hash) {
+-                yield* Effect.logInfo(`Cloudflare Worker update: assets unchanged for ${name}, keeping existing`);
+-                keepAssets = true;
+-                // Fold the build-emitted `_headers`/`_redirects` into the PUT
+-                // config: source providers (Astro/SvelteKit/Waku/Nuxt) hash the
+-                // files and carry them on the read result, but only `readAssets`
+-                // pre-merges them — without this, framework header/redirect
+-                // rules never reach Cloudflare. Idempotent for pre-merged
+-                // configs (explicit config wins).
+-                metadataAssets = { config: mergeAssetsConfigFiles(assets.config, assets) };
+-            }
+-            else {
+-                yield* Effect.logInfo(`Cloudflare Worker ${olds ? "update" : "create"}: uploading assets for ${name}`);
+-                const { jwt } = yield* uploadAssets(accountId, name, assets, session, dispatchNamespace);
+-                metadataAssets = {
+-                    jwt,
+-                    // Same `_headers`/`_redirects` fold as the keep path above.
+-                    config: mergeAssetsConfigFiles(assets.config, assets),
+-                };
+-            }
+-            metadataBindings.push({ type: "assets", name: "ASSETS" });
+-        }
+-        appendAlchemyAndEnvBindings(metadataBindings, news, accountId, name);
+-        yield* Effect.logInfo(`Cloudflare Worker ${olds ? "update" : "create"}: uploading script for ${name}`);
+-        const size = bundle.files
+-            ?.filter((file) => !file.name.endsWith(".map"))
+-            .reduce((acc, file) => acc + file.size, 0) ?? 0;
+-        const sizeKB = size / 1024;
+-        const sizeMB = sizeKB / 1024;
+-        const bundleSize = `${sizeKB > 1024 ? `${sizeMB.toFixed(2)} MB` : `${sizeKB.toFixed(2)} KB`}`;
+-        yield* session.note(`Uploading worker (${bundleSize}) ...`, { kind: "status" });
+         // Collect container-backed classes so we can send container metadata.
+         // A Durable Object-managed class merges the images of every bound
+@@ -3129,4 +3155,79 @@ export const LiveWorkerProvider = () => Provider.effect(Worker, Effect.gen(funct
              });
          }
 +        if (retainPhysical) {
-+            if (deletedClasses.length > 0 || renamedClasses.length > 0 || transferredClasses.length > 0 || mayTransferIn) {
-+                return yield* retentionError("A guarded Worker update cannot remove, rename, or transfer Durable Object namespaces.");
-+            }
-+            if (Object.keys(output?.durableObjectNamespaces ?? {}).some((className) => !metadataBindings.some((binding) => binding.type === "durable_object_namespace" &&
-+                binding.className === className &&
-+                (!hostedBefore.has(className) || binding.scriptName === undefined || binding.scriptName === name)))) {
-+                return yield* retentionError("A guarded Worker update must keep every stored Durable Object binding class.");
++            const observedTargets = namespaceTargets(oldBindings, name);
++            const desiredTargets = namespaceTargets(metadataBindings, name);
++            const changedNamespaceId = metadataBindings.some((binding) => binding.type === "durable_object_namespace" &&
++                binding.namespaceId !== undefined &&
++                binding.namespaceId !== output?.durableObjectNamespaces[binding.className]);
++            const changedStorage = currentDoBindings.some((binding) => {
++                if (binding.storage === undefined)
++                    return false;
++                const actual = observedNamespaces.find((ns) => ns.script === name && ns.class === binding.className);
++                return actual?.useSqlite !== undefined && (binding.storage === "sqlite") !== actual.useSqlite;
++            });
++            if (newClasses.length > 0 || newSqliteClasses.length > 0 ||
++                deletedClasses.length > 0 || renamedClasses.length > 0 ||
++                transferredClasses.length > 0 || mayTransferIn || changedNamespaceId || changedStorage ||
++                desiredTargets.size !== observedTargets.size ||
++                [...desiredTargets].some((target) => !observedTargets.has(target))) {
++                return yield* retentionError("A guarded Worker update cannot change Durable Object namespace topology. Use an authorized migration.");
 +            }
 +        }
++        let metadataAssets;
++        let keepAssets = false;
++        if (prebuiltAssets?.skip) {
++            // Hash matched what's already on Cloudflare: keep the
++            // existing asset manifest and skip the upload session.
++            yield* Effect.logInfo(`Cloudflare Worker update: assets unchanged for ${name}, keeping existing`);
++            keepAssets = true;
++            // `keepAssets` only preserves the uploaded files — the PUT
++            // replaces the asset config wholesale. The skip path never
++            // walked the directory, so read just `_headers`/`_redirects`
++            // here or a no-op deploy would wipe their rules.
++            metadataAssets = {
++                config: mergeAssetsConfigFiles(prebuiltAssets.config, yield* readAssetsConfigFiles(prebuiltAssets.directory)),
++            };
++            metadataBindings.push({ type: "assets", name: "ASSETS" });
++        }
++        else if (assets) {
++            // We had to read the directory. Even after the read, the
++            // computed hash may match what's already deployed (e.g.
++            // legacy `string` / `AssetsProps` shapes that don't carry a
++            // precomputed hash, or a precomputed hash that disagreed with
++            // disk). In that case still keep the existing manifest and
++            // skip the upload session — Cloudflare's content-addressed
++            // session would no-op on every byte anyway.
++            if (assets.hash === prebuiltAssets?.hash) {
++                yield* Effect.logInfo(`Cloudflare Worker update: assets unchanged for ${name}, keeping existing`);
++                keepAssets = true;
++                // Fold the build-emitted `_headers`/`_redirects` into the PUT
++                // config: source providers (Astro/SvelteKit/Waku/Nuxt) hash the
++                // files and carry them on the read result, but only `readAssets`
++                // pre-merges them — without this, framework header/redirect
++                // rules never reach Cloudflare. Idempotent for pre-merged
++                // configs (explicit config wins).
++                metadataAssets = { config: mergeAssetsConfigFiles(assets.config, assets) };
++            }
++            else {
++                yield* Effect.logInfo(`Cloudflare Worker ${olds ? "update" : "create"}: uploading assets for ${name}`);
++                const { jwt } = yield* uploadAssets(accountId, name, assets, session, dispatchNamespace);
++                metadataAssets = {
++                    jwt,
++                    // Same `_headers`/`_redirects` fold as the keep path above.
++                    config: mergeAssetsConfigFiles(assets.config, assets),
++                };
++            }
++            metadataBindings.push({ type: "assets", name: "ASSETS" });
++        }
++        appendAlchemyAndEnvBindings(metadataBindings, news, accountId, name);
++        yield* Effect.logInfo(`Cloudflare Worker ${olds ? "update" : "create"}: uploading script for ${name}`);
++        const size = bundle.files
++            ?.filter((file) => !file.name.endsWith(".map"))
++            .reduce((acc, file) => acc + file.size, 0) ?? 0;
++        const sizeKB = size / 1024;
++        const sizeMB = sizeKB / 1024;
++        const bundleSize = `${sizeKB > 1024 ? `${sizeMB.toFixed(2)} MB` : `${sizeKB.toFixed(2)} KB`}`;
++        yield* session.note(`Uploading worker (${bundleSize}) ...`, { kind: "status" });
          const transferringIn = new Set(transferredClasses.map((transfer) => transfer.to));
          const metadataContainers = containerClasses;
-@@ -3301,5 +3352,5 @@ export const LiveWorkerProvider = () => Provider.effect(Worker, Effect.gen(funct
+@@ -3301,5 +3402,5 @@ export const LiveWorkerProvider = () => Provider.effect(Worker, Effect.gen(funct
                  }
              }
 -            worker = yield* putWorkerScript({
 +            const upload = {
                  accountId,
                  scriptName: name,
-@@ -3310,7 +3361,19 @@ export const LiveWorkerProvider = () => Provider.effect(Worker, Effect.gen(funct
+@@ -3310,7 +3411,19 @@ export const LiveWorkerProvider = () => Provider.effect(Worker, Effect.gen(funct
                  },
                  files: bundle.files,
 -            });
@@ -177,7 +357,13 @@ index 3de377a..c801cf9 100644
 +        }
          // Workers for Platforms user workers are invoked via dynamic dispatch,
          // never routed directly — they have no workers.dev subdomain, custom
-@@ -4567,5 +4630,13 @@ export const LiveWorkerProvider = () => Provider.effect(Worker, Effect.gen(funct
+@@ -4135,4 +4248,5 @@ export const LiveWorkerProvider = () => Provider.effect(Worker, Effect.gen(funct
+             }
+             const dispatchNamespace = resolveNamespaceName(news.namespace);
++            yield* assertTransferSourcesAllowed({ accountId, workerName: name, bindings: declared });
+             // Retiring classes the script doesn't have are left out, as reconcile
+             // leaves them out: a placeholder that declared them would create them.
+@@ -4567,5 +4681,13 @@ export const LiveWorkerProvider = () => Provider.effect(Worker, Effect.gen(funct
              WorkerHasNoVersions: () => Effect.undefined,
          }))),
 -        reconcile: Effect.fn(function* ({ id, fqn, news, olds, bindings, output, session, protected: protectedFromDeletion, }) {
@@ -192,7 +378,7 @@ index 3de377a..c801cf9 100644
 +            }
              yield* assertCloudflareTelemetryCompatibility(news, bindings);
              if (news.preview?.of != null && news.version?.parent != null) {
-@@ -4594,28 +4665,30 @@ export const LiveWorkerProvider = () => Provider.effect(Worker, Effect.gen(funct
+@@ -4594,28 +4716,30 @@ export const LiveWorkerProvider = () => Provider.effect(Worker, Effect.gen(funct
              // reconciler converge whether the worker is brand-new, adopted, or
              // an in-place update.
 -            const existingSettings = yield* getScriptSettings(accountId, name, dispatchNamespace).pipe(
@@ -247,18 +433,18 @@ index 3de377a..c801cf9 100644
 +                }));
              yield* Effect.logInfo(`Cloudflare Worker reconcile: existing durable object tags ${JSON.stringify((existingSettings?.tags ?? []).filter(isDurableObjectTag))}`);
              yield* Effect.logInfo(`Cloudflare Worker reconcile: previous durable object tags ${JSON.stringify((output?.tags ?? []).filter(isDurableObjectTag))}`);
-@@ -4623,5 +4696,5 @@ export const LiveWorkerProvider = () => Provider.effect(Worker, Effect.gen(funct
+@@ -4623,5 +4747,5 @@ export const LiveWorkerProvider = () => Provider.effect(Worker, Effect.gen(funct
              const retiring = bindings.flatMap((binding) => binding.data.retiringClasses ?? []);
              if (retiring.length === 0)
 -                return yield* putWorker(id, fqn, news, bindings, olds, output, session, existingSettings, undefined, protection(new Set()));
 +                return yield* putWorker(id, fqn, news, bindings, olds, output, session, existingSettings, undefined, protection(new Set()), bindings, retainPhysical);
              /** The classes the script has, as its settings read before any upload. */
              const had = hostedClasses(existingSettings?.bindings, [], name);
-@@ -4910,8 +4983,11 @@ const LIST_NAMESPACES_PAGE_SIZE = 1000;
+@@ -4910,8 +5034,11 @@ const LIST_NAMESPACES_PAGE_SIZE = 1000;
   * are inconclusive because pagination is not an atomic account snapshot.
   */
 -const listDurableObjectNamespaces = (accountId, dispatchNamespace) => durableObjectsApi.listNamespaces.items({ accountId, perPage: LIST_NAMESPACES_PAGE_SIZE }).pipe(Stream.runCollect, Effect.map((namespaces) => Array.from(namespaces).flatMap((ns) => 
-+const listDurableObjectNamespaces = (accountId, dispatchNamespace, includePreviews = true) => durableObjectsApi.listNamespaces.items({ accountId, perPage: LIST_NAMESPACES_PAGE_SIZE }).pipe(Stream.runCollect, Effect.map((namespaces) => Array.from(namespaces).flatMap((ns) => 
++const listDurableObjectNamespaces = (accountId, dispatchNamespace, includePreviews = true) => durableObjectsApi.listNamespaces.items({ accountId, perPage: LIST_NAMESPACES_PAGE_SIZE }).pipe(Stream.runCollect, Effect.map((namespaces) => Array.from(namespaces).flatMap((ns) =>
  // Only namespaces in the caller's context: an account-level script
  // and a dispatch-namespace script may share a name.
 -ns.script && ns.class && (ns.dispatchNamespace ?? undefined) === dispatchNamespace
@@ -269,35 +455,24 @@ index 3de377a..c801cf9 100644
      ? [
          {
 diff --git a/src/D1/Database.ts b/src/D1/Database.ts
-index 9dee86a..5c49801 100644
+index 9dee86a..be364cb 100644
 --- a/src/D1/Database.ts
 +++ b/src/D1/Database.ts
-@@ -17,4 +17,5 @@ import * as Provider from "alchemy/Provider";
- import { isResourceOfType, Resource } from "alchemy/Resource";
- import { recordsEqual } from "alchemy/Util/equal";
-+import * as Data from "effect/Data";
- import * as Effect from "effect/Effect";
- import * as HttpClient from "effect/http/HttpClient";
-@@ -332,7 +333,29 @@ const resolveObservedD1ReadReplication = (
+@@ -332,7 +332,24 @@ const resolveObservedD1ReadReplication = (
    (observed?.mode ?? "disabled") === (persisted?.mode ?? "disabled") ? persisted : observed;
 
-+class D1PhysicalRetentionError extends Data.TaggedError("D1PhysicalRetentionError")<{
-+  message: string;
-+}> {}
-+
 +const readRetainedDatabase = Effect.fn(function* (output: Database["Attributes"] | undefined) {
 +  const { accountId } = yield* yield* CloudflareEnvironment;
-+  const failure = new D1PhysicalRetentionError({
-+    message: "The retained D1 database UUID, account, or name could not be verified.",
-+  });
 +  if (!output?.databaseId || output.accountId !== accountId || !output.databaseName) {
-+    return yield* failure;
++    return yield* new Provider.PhysicalRetentionError({ reason: "identityUnavailable" });
 +  }
 +  const observed = yield* d1.getDatabase({ accountId, databaseId: output.databaseId }).pipe(
-+    Effect.catchTag("DatabaseNotFound", () => Effect.fail(failure)),
++    Effect.catchTag("DatabaseNotFound", () =>
++      Effect.fail(new Provider.PhysicalRetentionError({ reason: "resourceMissing" })),
++    ),
 +  );
 +  if (observed.uuid !== output.databaseId || observed.name !== output.databaseName) {
-+    return yield* failure;
++    return yield* new Provider.PhysicalRetentionError({ reason: "identityChanged" });
 +  }
 +  return observed;
 +});
@@ -308,14 +483,14 @@ index 9dee86a..5c49801 100644
 +    verifyPhysicalRetention: (output) => Effect.asVoid(readRetainedDatabase(output)),
      diff: Effect.fn(function* ({ id, olds = {}, news = {}, output }) {
        const { accountId } = yield* yield* CloudflareEnvironment;
-@@ -485,5 +508,5 @@ export const ProviderLive = () =>
+@@ -485,5 +502,5 @@ export const ProviderLive = () =>
        return undefined;
      }),
 -    reconcile: Effect.fn(function* ({ id, news = {}, output }) {
 +    reconcile: Effect.fn(function* ({ id, news = {}, output, retainPhysical }) {
        const { accountId } = yield* yield* CloudflareEnvironment;
        const name = yield* createDatabaseName(id, news.name);
-@@ -503,5 +526,7 @@ export const ProviderLive = () =>
+@@ -503,5 +520,7 @@ export const ProviderLive = () =>
            }
          | undefined;
 -      if (output?.databaseId) {
@@ -324,18 +499,16 @@ index 9dee86a..5c49801 100644
 +      } else if (output?.databaseId) {
          observed = yield* d1
            .getDatabase({ accountId: acct, databaseId: output.databaseId })
-@@ -569,4 +594,9 @@ export const ProviderLive = () =>
+@@ -569,4 +588,7 @@ export const ProviderLive = () =>
            readReplication: { mode: desiredReplicationMode },
          });
 +        if (retainPhysical && updated.uuid != null && updated.uuid !== databaseId) {
-+          return yield* new D1PhysicalRetentionError({
-+            message: "Cloudflare reported a different UUID while updating the retained D1 database.",
-+          });
++          return yield* new Provider.PhysicalRetentionError({ reason: "identityChanged" });
 +        }
          databaseId = updated.uuid ?? databaseId;
          databaseName = updated.name ?? databaseName;
 diff --git a/src/Workers/WorkerProvider.ts b/src/Workers/WorkerProvider.ts
-index e9f32a0..674f816 100644
+index e9f32a0..7acc10a 100644
 --- a/src/Workers/WorkerProvider.ts
 +++ b/src/Workers/WorkerProvider.ts
 @@ -1,3 +1,4 @@
@@ -352,7 +525,58 @@ index e9f32a0..674f816 100644
 +
  export class WorkerIdNotFound extends Data.TaggedError("WorkerIdNotFound")<{
    scriptName: string;
-@@ -2377,4 +2382,56 @@ export const LiveWorkerProvider = () =>
+@@ -2207,4 +2212,36 @@ export const LiveWorkerProvider = () =>
+       };
+
++      const retainedWorkerSources = Effect.fn(function* (accountId: string) {
++        const retained = yield* Provider.RetainedPhysicalResources;
++        return retained.flatMap(({ type, logicalId, attributes }) =>
++          type === Worker.Type &&
++          "accountId" in attributes && attributes.accountId === accountId &&
++          "workerName" in attributes && typeof attributes.workerName === "string"
++            ? [{ logicalId, script: attributes.workerName }]
++            : [],
++        );
++      });
++
++      const assertTransferSourcesAllowed = Effect.fn(function* (params: {
++        accountId: string;
++        workerName: string;
++        bindings: readonly ResourceBinding<Worker["Binding"]>[];
++      }) {
++        const retained = yield* retainedWorkerSources(params.accountId);
++        if (retained.length === 0) return;
++        for (const { data } of params.bindings) {
++          for (const binding of data.bindings ?? []) {
++            if (binding.type !== "durable_object_namespace" || binding.transferredFrom === undefined) continue;
++            if (!isResolved(binding.transferredFrom)) {
++              return yield* retentionError("The Durable Object transfer source must resolve before a guarded apply writes a Worker. Use an authorized migration.");
++            }
++            const sources = normalizeTransferSources(binding.transferredFrom, params.workerName);
++            if (retained.some(({ logicalId, script }) => sources.includes(logicalId) || sources.includes(script))) {
++              return yield* retentionError("A guarded apply cannot transfer a Durable Object from a retained Worker. Use an authorized migration.");
++            }
++          }
++        }
++      });
++
+       /**
+        * Resolve the source script of a declared Durable Object transfer for
+@@ -2261,4 +2298,5 @@ export const LiveWorkerProvider = () =>
+           ),
+         ]);
++        const retained = yield* retainedWorkerSources(params.accountId);
+         const matched: string[] = [];
+         for (const script of candidates) {
+@@ -2352,4 +2390,7 @@ export const LiveWorkerProvider = () =>
+           }
+           if (namespace?.script === script && namespace.class === params.className) {
++            if (retained.some((source) => source.script === script)) {
++              return yield* retentionError("A guarded apply cannot transfer a Durable Object from a retained Worker. Use an authorized migration.");
++            }
+             matched.push(script);
+           }
+@@ -2377,4 +2418,75 @@ export const LiveWorkerProvider = () =>
        };
 
 +      const retentionError = (message: string) => new WorkerPhysicalRetentionError({ message });
@@ -367,17 +591,22 @@ index e9f32a0..674f816 100644
 +          output.versionOf !== undefined ||
 +          !output.durableObjectNamespaces
 +        ) {
-+          return yield* retentionError("The retained Worker has no verifiable account-level script identity.");
++          return yield* new Provider.PhysicalRetentionError({ reason: "identityUnavailable" });
 +        }
 +        const name = output.workerName;
 +        const settings = yield* getScriptSettings(accountId, name, undefined).pipe(
 +          Effect.catchTags({
-+            WorkerNotFound: () => Effect.fail(retentionError("The retained Worker is missing.")),
-+            WorkerHasNoVersions: () => Effect.fail(retentionError("The retained Worker has no versions.")),
++            WorkerNotFound: () => Effect.fail(new Provider.PhysicalRetentionError({ reason: "resourceMissing" })),
++            WorkerHasNoVersions: () => Effect.fail(new Provider.PhysicalRetentionError({ reason: "versionMissing" })),
 +          }),
 +        );
-+        if ((yield* findWorkerId(accountId, name)) !== output.workerId) {
-+          return yield* retentionError("The retained Worker's immutable script ID has changed.");
++        const workerId = yield* findWorkerId(accountId, name).pipe(
++          Effect.catchTag("WorkerIdNotFound", () =>
++            Effect.fail(new Provider.PhysicalRetentionError({ reason: "identityUnavailable" })),
++          ),
++        );
++        if (workerId !== output.workerId) {
++          return yield* new Provider.PhysicalRetentionError({ reason: "identityChanged" });
 +        }
 +
 +        const saved = output.durableObjectNamespaces;
@@ -402,46 +631,232 @@ index e9f32a0..674f816 100644
 +            ))
 +          )
 +        ) {
-+          return yield* retentionError("The retained Worker's Durable Object namespace identities could not be verified.");
++          return yield* new Provider.PhysicalRetentionError({ reason: "namespacesUnverified" });
 +        }
 +        return settings;
 +      });
 +
++      const namespaceTargets = (
++        bindings: readonly (WorkerSettingsBinding | WireWorkerBinding)[],
++        workerName: string,
++      ) => new Set(bindings.flatMap((binding) =>
++        binding.type === "durable_object_namespace"
++          ? [JSON.stringify([
++              binding.className,
++              binding.scriptName ?? workerName,
++              binding.dispatchNamespace ?? "",
++              binding.environment ?? "",
++            ])]
++          : [],
++      ));
++
        const isSecretBinding = (binding: { type: string }) =>
          binding.type === "secret_text" || binding.type === "secret_key";
-@@ -3478,4 +3535,5 @@ export const LiveWorkerProvider = () =>
+@@ -3478,4 +3590,5 @@ export const LiveWorkerProvider = () =>
           */
          declared: ResourceBinding<Worker["Binding"]>[] = bindings,
 +        retainPhysical?: boolean,
        ) {
          news = newsWithBoundEnv(news, bindings).news;
-@@ -4110,4 +4168,18 @@ export const LiveWorkerProvider = () =>
+@@ -3489,4 +3602,5 @@ export const LiveWorkerProvider = () =>
+         // the subdomain / custom-domain / cron reconciliation is skipped.
+         const dispatchNamespace = resolveNamespaceName(news?.namespace);
++        yield* assertTransferSourcesAllowed({ accountId, workerName: name, bindings });
+         yield* validateTraffic(news.version?.traffic);
+         if (news.version !== undefined && dispatchNamespace) {
+@@ -3740,5 +3854,5 @@ export const LiveWorkerProvider = () =>
+           currentDoBindings.length > 0 ||
+           hostedDurableObjectsBefore
+-            ? yield* listDurableObjectNamespaces(accountId, dispatchNamespace)
++            ? yield* listDurableObjectNamespaces(accountId, dispatchNamespace, !retainPhysical)
+             : []
+         ).filter((ns) => !(ns.script === name && gone?.has(ns.class)));
+@@ -3857,76 +3971,4 @@ export const LiveWorkerProvider = () =>
+         }
+
+-        let metadataAssets: workers.PutScriptRequest["metadata"]["assets"] | undefined;
+-        let keepAssets = false;
+-        if (prebuiltAssets?.skip) {
+-          // Hash matched what's already on Cloudflare: keep the
+-          // existing asset manifest and skip the upload session.
+-          yield* Effect.logInfo(
+-            `Cloudflare Worker update: assets unchanged for ${name}, keeping existing`,
+-          );
+-          keepAssets = true;
+-          // `keepAssets` only preserves the uploaded files — the PUT
+-          // replaces the asset config wholesale. The skip path never
+-          // walked the directory, so read just `_headers`/`_redirects`
+-          // here or a no-op deploy would wipe their rules.
+-          metadataAssets = {
+-            config: mergeAssetsConfigFiles(
+-              prebuiltAssets.config,
+-              yield* readAssetsConfigFiles(prebuiltAssets.directory),
+-            ),
+-          };
+-          metadataBindings.push({ type: "assets", name: "ASSETS" });
+-        } else if (assets) {
+-          // We had to read the directory. Even after the read, the
+-          // computed hash may match what's already deployed (e.g.
+-          // legacy `string` / `AssetsProps` shapes that don't carry a
+-          // precomputed hash, or a precomputed hash that disagreed with
+-          // disk). In that case still keep the existing manifest and
+-          // skip the upload session — Cloudflare's content-addressed
+-          // session would no-op on every byte anyway.
+-          if (assets.hash === prebuiltAssets?.hash) {
+-            yield* Effect.logInfo(
+-              `Cloudflare Worker update: assets unchanged for ${name}, keeping existing`,
+-            );
+-            keepAssets = true;
+-            // Fold the build-emitted `_headers`/`_redirects` into the PUT
+-            // config: source providers (Astro/SvelteKit/Waku/Nuxt) hash the
+-            // files and carry them on the read result, but only `readAssets`
+-            // pre-merges them — without this, framework header/redirect
+-            // rules never reach Cloudflare. Idempotent for pre-merged
+-            // configs (explicit config wins).
+-            metadataAssets = { config: mergeAssetsConfigFiles(assets.config, assets) };
+-          } else {
+-            yield* Effect.logInfo(
+-              `Cloudflare Worker ${olds ? "update" : "create"}: uploading assets for ${name}`,
+-            );
+-            const { jwt } = yield* uploadAssets(
+-              accountId,
+-              name,
+-              assets,
+-              session,
+-              dispatchNamespace,
+-            );
+-            metadataAssets = {
+-              jwt,
+-              // Same `_headers`/`_redirects` fold as the keep path above.
+-              config: mergeAssetsConfigFiles(assets.config, assets),
+-            };
+-          }
+-          metadataBindings.push({ type: "assets", name: "ASSETS" });
+-        }
+-        appendAlchemyAndEnvBindings(metadataBindings, news, accountId, name);
+-        yield* Effect.logInfo(
+-          `Cloudflare Worker ${olds ? "update" : "create"}: uploading script for ${name}`,
+-        );
+-        const size =
+-          bundle.files
+-            ?.filter((file) => !file.name.endsWith(".map"))
+-            .reduce((acc, file) => acc + file.size, 0) ?? 0;
+-        const sizeKB = size / 1024;
+-        const sizeMB = sizeKB / 1024;
+-        const bundleSize = `${sizeKB > 1024 ? `${sizeMB.toFixed(2)} MB` : `${sizeKB.toFixed(2)} KB`}`;
+-        yield* session.note(`Uploading worker (${bundleSize}) ...`, { kind: "status" });
+-
+         // Collect container-backed classes so we can send container metadata.
+         // A Durable Object-managed class merges the images of every bound
+@@ -4110,4 +4152,100 @@ export const LiveWorkerProvider = () =>
            });
          }
 +        if (retainPhysical) {
-+          if (deletedClasses.length > 0 || renamedClasses.length > 0 || transferredClasses.length > 0 || mayTransferIn) {
-+            return yield* retentionError("A guarded Worker update cannot remove, rename, or transfer Durable Object namespaces.");
-+          }
-+          if (Object.keys(output?.durableObjectNamespaces ?? {}).some((className) =>
-+            !metadataBindings.some((binding) =>
-+              binding.type === "durable_object_namespace" &&
-+              binding.className === className &&
-+              (!hostedBefore.has(className) || binding.scriptName === undefined || binding.scriptName === name)
-+            )
-+          )) {
-+            return yield* retentionError("A guarded Worker update must keep every stored Durable Object binding class.");
++          const observedTargets = namespaceTargets(oldBindings, name);
++          const desiredTargets = namespaceTargets(metadataBindings, name);
++          const changedNamespaceId = metadataBindings.some((binding) =>
++            binding.type === "durable_object_namespace" &&
++            binding.namespaceId !== undefined &&
++            binding.namespaceId !== output?.durableObjectNamespaces[binding.className],
++          );
++          const changedStorage = currentDoBindings.some((binding) => {
++            if (binding.storage === undefined) return false;
++            const actual = observedNamespaces.find((ns) => ns.script === name && ns.class === binding.className);
++            return actual?.useSqlite !== undefined && (binding.storage === "sqlite") !== actual.useSqlite;
++          });
++          if (
++            newClasses.length > 0 || newSqliteClasses.length > 0 ||
++            deletedClasses.length > 0 || renamedClasses.length > 0 ||
++            transferredClasses.length > 0 || mayTransferIn || changedNamespaceId || changedStorage ||
++            desiredTargets.size !== observedTargets.size ||
++            [...desiredTargets].some((target) => !observedTargets.has(target))
++          ) {
++            return yield* retentionError("A guarded Worker update cannot change Durable Object namespace topology. Use an authorized migration.");
 +          }
 +        }
++
++        let metadataAssets: workers.PutScriptRequest["metadata"]["assets"] | undefined;
++        let keepAssets = false;
++        if (prebuiltAssets?.skip) {
++          // Hash matched what's already on Cloudflare: keep the
++          // existing asset manifest and skip the upload session.
++          yield* Effect.logInfo(
++            `Cloudflare Worker update: assets unchanged for ${name}, keeping existing`,
++          );
++          keepAssets = true;
++          // `keepAssets` only preserves the uploaded files — the PUT
++          // replaces the asset config wholesale. The skip path never
++          // walked the directory, so read just `_headers`/`_redirects`
++          // here or a no-op deploy would wipe their rules.
++          metadataAssets = {
++            config: mergeAssetsConfigFiles(
++              prebuiltAssets.config,
++              yield* readAssetsConfigFiles(prebuiltAssets.directory),
++            ),
++          };
++          metadataBindings.push({ type: "assets", name: "ASSETS" });
++        } else if (assets) {
++          // We had to read the directory. Even after the read, the
++          // computed hash may match what's already deployed (e.g.
++          // legacy `string` / `AssetsProps` shapes that don't carry a
++          // precomputed hash, or a precomputed hash that disagreed with
++          // disk). In that case still keep the existing manifest and
++          // skip the upload session — Cloudflare's content-addressed
++          // session would no-op on every byte anyway.
++          if (assets.hash === prebuiltAssets?.hash) {
++            yield* Effect.logInfo(
++              `Cloudflare Worker update: assets unchanged for ${name}, keeping existing`,
++            );
++            keepAssets = true;
++            // Fold the build-emitted `_headers`/`_redirects` into the PUT
++            // config: source providers (Astro/SvelteKit/Waku/Nuxt) hash the
++            // files and carry them on the read result, but only `readAssets`
++            // pre-merges them — without this, framework header/redirect
++            // rules never reach Cloudflare. Idempotent for pre-merged
++            // configs (explicit config wins).
++            metadataAssets = { config: mergeAssetsConfigFiles(assets.config, assets) };
++          } else {
++            yield* Effect.logInfo(
++              `Cloudflare Worker ${olds ? "update" : "create"}: uploading assets for ${name}`,
++            );
++            const { jwt } = yield* uploadAssets(
++              accountId,
++              name,
++              assets,
++              session,
++              dispatchNamespace,
++            );
++            metadataAssets = {
++              jwt,
++              // Same `_headers`/`_redirects` fold as the keep path above.
++              config: mergeAssetsConfigFiles(assets.config, assets),
++            };
++          }
++          metadataBindings.push({ type: "assets", name: "ASSETS" });
++        }
++        appendAlchemyAndEnvBindings(metadataBindings, news, accountId, name);
++        yield* Effect.logInfo(
++          `Cloudflare Worker ${olds ? "update" : "create"}: uploading script for ${name}`,
++        );
++        const size =
++          bundle.files
++            ?.filter((file) => !file.name.endsWith(".map"))
++            .reduce((acc, file) => acc + file.size, 0) ?? 0;
++        const sizeKB = size / 1024;
++        const sizeMB = sizeKB / 1024;
++        const bundleSize = `${sizeKB > 1024 ? `${sizeMB.toFixed(2)} MB` : `${sizeKB.toFixed(2)} KB`}`;
++        yield* session.note(`Uploading worker (${bundleSize}) ...`, { kind: "status" });
++
          const transferringIn = new Set(transferredClasses.map((transfer) => transfer.to));
 
-@@ -4304,5 +4376,5 @@ export const LiveWorkerProvider = () =>
+@@ -4304,5 +4442,5 @@ export const LiveWorkerProvider = () =>
              }
            }
 -          worker = yield* putWorkerScript({
 +          const upload = {
              accountId,
              scriptName: name,
-@@ -4313,5 +4385,11 @@ export const LiveWorkerProvider = () =>
+@@ -4313,5 +4451,11 @@ export const LiveWorkerProvider = () =>
              },
              files: bundle.files,
 -          });
@@ -454,7 +869,7 @@ index e9f32a0..674f816 100644
 +          }
          }
 
-@@ -4321,4 +4399,13 @@ export const LiveWorkerProvider = () =>
+@@ -4321,4 +4465,13 @@ export const LiveWorkerProvider = () =>
            dispatchNamespace,
          );
 +        if (
@@ -468,13 +883,19 @@ index e9f32a0..674f816 100644
 +        }
          // Workers for Platforms user workers are invoked via dynamic dispatch,
          // never routed directly — they have no workers.dev subdomain, custom
-@@ -5761,4 +5848,5 @@ export const LiveWorkerProvider = () =>
+@@ -5250,4 +5403,5 @@ export const LiveWorkerProvider = () =>
+           }
+           const dispatchNamespace = resolveNamespaceName(news.namespace);
++          yield* assertTransferSourcesAllowed({ accountId, workerName: name, bindings: declared });
+           // Retiring classes the script doesn't have are left out, as reconcile
+           // leaves them out: a placeholder that declared them would create them.
+@@ -5761,4 +5915,5 @@ export const LiveWorkerProvider = () =>
              ),
          ),
 +        verifyPhysicalRetention: (output) => Effect.asVoid(readRetainedWorker(output)),
          reconcile: Effect.fn(function* ({
            id,
-@@ -5770,5 +5858,15 @@ export const LiveWorkerProvider = () =>
+@@ -5770,5 +5925,15 @@ export const LiveWorkerProvider = () =>
            session,
            protected: protectedFromDeletion,
 +          retainPhysical,
@@ -490,7 +911,7 @@ index e9f32a0..674f816 100644
 +          }
            yield* assertCloudflareTelemetryCompatibility(news, bindings);
            if (news.preview?.of != null && news.version?.parent != null) {
-@@ -5810,5 +5908,7 @@ export const LiveWorkerProvider = () =>
+@@ -5810,5 +5975,7 @@ export const LiveWorkerProvider = () =>
            // reconciler converge whether the worker is brand-new, adopted, or
            // an in-place update.
 -          const existingSettings = yield* getScriptSettings(
@@ -499,14 +920,14 @@ index e9f32a0..674f816 100644
 +            : yield* getScriptSettings(
              accountId,
              name,
-@@ -5867,4 +5967,6 @@ export const LiveWorkerProvider = () =>
+@@ -5867,4 +6034,6 @@ export const LiveWorkerProvider = () =>
                undefined,
                protection(new Set()),
 +              bindings,
 +              retainPhysical,
              );
 
-@@ -6238,5 +6340,9 @@ const LIST_NAMESPACES_PAGE_SIZE = 1000;
+@@ -6238,5 +6407,9 @@ const LIST_NAMESPACES_PAGE_SIZE = 1000;
   * are inconclusive because pagination is not an atomic account snapshot.
   */
 -const listDurableObjectNamespaces = (accountId: string, dispatchNamespace?: string) =>
@@ -517,7 +938,7 @@ index e9f32a0..674f816 100644
 +) =>
    durableObjectsApi.listNamespaces.items({ accountId, perPage: LIST_NAMESPACES_PAGE_SIZE }).pipe(
      Stream.runCollect,
-@@ -6245,5 +6351,8 @@ const listDurableObjectNamespaces = (accountId: string, dispatchNamespace?: stri
+@@ -6245,5 +6418,8 @@ const listDurableObjectNamespaces = (accountId: string, dispatchNamespace?: stri
          // Only namespaces in the caller's context: an account-level script
          // and a dispatch-namespace script may share a name.
 -        ns.script && ns.class && (ns.dispatchNamespace ?? undefined) === dispatchNamespace

@@ -24,6 +24,7 @@ import * as References from "effect/References"
 import * as S from "effect/Schema"
 import * as Tracer from "effect/Tracer"
 import * as Headers from "effect/http/Headers"
+import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as TestConsole from "effect/testing/TestConsole"
 
 import type { Expiry } from "@alchemy.run/domain/RequestContext"
@@ -41,7 +42,13 @@ import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { CurrentActor } from "@inventory/usage-domain/Actor/Actor.context"
 
 import { addressedMemberHeader } from "../src/HostedModel.schema.ts"
-import { asCatalogMember, asCatalogServerCall, asSessionMember, verdictOn } from "../src/Session.layer.ts"
+import {
+  asCatalogMember,
+  asCatalogServerCall,
+  asSessionMember,
+  serveMemberRequest,
+  verdictOn
+} from "../src/Session.layer.ts"
 import { ModelLogging } from "../src/Telemetry.layer.ts"
 
 const ana = Member.make({
@@ -62,6 +69,13 @@ const vic = Member.make({
   organizationId: OrganizationId.make("org_harbor"),
   organizationName: "Harbor Supply (test)"
 })
+
+const upgradeFor = (member: Member) =>
+  HttpServerRequest.fromWeb(
+    new Request("https://model.test/usage/member", {
+      headers: { upgrade: "websocket", [addressedMemberHeader]: member.id }
+    })
+  )
 
 /** An effect run on a lookup whose verdict on every call is `member`, until a minute on. */
 const judging = (member: Member) =>
@@ -128,20 +142,42 @@ layer(anaUntilAMinuteOn)("the usage model's Session on the one session lookup", 
     "refuses a live read whose address belongs to a different membership before setting the expiry",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, NotSignedIn | StorageUnavailable, SessionLookup> {
       const expiry: Expiry = { at: undefined }
-      const address = Headers.fromInput({ [addressedMemberHeader]: vic.id })
+      const different = Effect.provideService(HttpServerRequest.HttpServerRequest, upgradeFor(vic))
       const expected = O.some(
         NotSignedIn.make({ detail: AccessReason.cases.AnotherMember.make({}), cause: "AnotherMember" })
       )
-      const usage = yield* Effect.exit(asSessionMember(Effect.succeed("read"), address))
-      const catalog = yield* Effect.exit(asCatalogMember(Effect.succeed("read"), address))
+      const usage = yield* serveMemberRequest(asSessionMember(Effect.succeed("read"), Headers.empty)).pipe(
+        different,
+        Effect.exit
+      )
+      const catalog = yield* serveMemberRequest(asCatalogMember(Effect.succeed("read"), Headers.empty)).pipe(
+        different,
+        Effect.exit
+      )
       expect([Exit.findErrorOption(usage), Exit.findErrorOption(catalog)]).toEqual([expected, expected])
-      const judged = yield* verdictOn(address).pipe(Effect.provideService(CurrentExpiry, expiry), Effect.exit)
+      const judged = yield* serveMemberRequest(verdictOn(Headers.empty)).pipe(
+        different,
+        Effect.provideService(CurrentExpiry, expiry),
+        Effect.exit
+      )
       expect(Exit.findErrorOption(judged)).toEqual(expected)
       expect(expiry.at).toBeUndefined()
-      const ownAddress = Headers.fromInput({ [addressedMemberHeader]: ana.id })
-      const ownUsage = yield* asSessionMember(Effect.succeed("read"), ownAddress)
-      const ownCatalog = yield* asCatalogMember(Effect.succeed("read"), ownAddress)
+      const same = Effect.provideService(HttpServerRequest.HttpServerRequest, upgradeFor(ana))
+      const ownUsage = yield* serveMemberRequest(asSessionMember(Effect.succeed("read"), Headers.empty)).pipe(same)
+      const ownCatalog = yield* serveMemberRequest(asCatalogMember(Effect.succeed("read"), Headers.empty)).pipe(same)
       expect([ownUsage, ownCatalog]).toEqual(["read", "read"])
+    })
+  )
+
+  it.effect(
+    "uses only session and page-member checks for an ordinary member call",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, NotSignedIn | StorageUnavailable, SessionLookup> {
+      const rpcHeaders = Headers.fromInput({ [addressedMemberHeader]: vic.id })
+      const request = HttpServerRequest.fromWeb(new Request("https://model.test/usage/member", { method: "POST" }))
+      const verdict = yield* serveMemberRequest(verdictOn(rpcHeaders)).pipe(
+        Effect.provideService(HttpServerRequest.HttpServerRequest, request)
+      )
+      expect(verdict.member).toEqual(ana)
     })
   )
 
@@ -176,7 +212,8 @@ layer(sessionLogging)("model session refusal telemetry", (it) => {
           return span
         }
       })
-      const refused = yield* verdictOn(Headers.fromInput({ [addressedMemberHeader]: vic.id })).pipe(
+      const refused = yield* serveMemberRequest(verdictOn(Headers.empty)).pipe(
+        Effect.provideService(HttpServerRequest.HttpServerRequest, upgradeFor(vic)),
         Effect.provideService(Tracer.Tracer, tracer),
         Effect.exit
       )
@@ -184,17 +221,20 @@ layer(sessionLogging)("model session refusal telemetry", (it) => {
         NotSignedIn.makeOption({ detail: AccessReason.cases.AnotherMember.make({}), cause: "AnotherMember" })
       )
       const verdict = A.findFirst(spans, (span) => span.name === "Usage.verdictOn")
+      const who = { "actor.id": ana.id, "actor.role": ana.role, "organization.id": ana.organizationId }
       expect(O.map(verdict, (span) => R.fromEntries(span.attributes))).toMatchObject(
-        O.some({ "app.outcome": "Refused", "error.type": "NotSignedIn" })
+        O.some({ ...who, "app.outcome": "Refused", "error.type": "NotSignedIn" })
       )
       const lines = yield* TestConsole.logLines
       expect(lines).toHaveLength(1)
       const line = yield* S.decodeUnknownEffect(S.fromJsonString(S.Unknown))(lines[0])
       expect(line).toMatchObject({
         level: "INFO",
-        message: "Refused: NotSignedIn",
-        annotations: { "app.not_signed_in.cause": "another member", "error.kind": "failure" }
+        message: "Refused GET /usage/member: NotSignedIn",
+        annotations: { ...who, "app.not_signed_in.cause": "another member", "error.kind": "failure" }
       })
+      expect(lines[0]).not.toContain(vic.id)
+      expect(lines[0]).not.toContain(ana.name)
     })
   )
 })

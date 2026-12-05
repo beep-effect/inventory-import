@@ -145,8 +145,13 @@ layer(App)("the route a page reaches the models by", (it) => {
       // The server Api has no address here, and a plain GET is no call.
       const server = yield* sent("/api/model/usage/server", { method: "POST", headers: from("Own") })
       const plainGet = yield* sent("/api/model/usage/member", { method: "GET", headers: from("Own") })
+      const upgradePost = yield* sent("/api/model/usage/member/mem_dana", {
+        method: "POST",
+        headers: { ...from("Own"), ...upgrade }
+      })
       expect([server.status, server.forwarded]).toEqual([404, []])
       expect([plainGet.status, plainGet.forwarded]).toEqual([405, []])
+      expect([upgradePost.status, upgradePost.forwarded]).toEqual([405, []])
     })
   )
 

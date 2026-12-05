@@ -204,23 +204,43 @@ Package: alchemy
 Applies-to: vendor/alchemy/alchemy-480c28e.tgz
 Upstream: not yet reported
 Why: A separate inspection can approve a different plan, and a retained plan row alone cannot prove its
- physical resource still exists. Require retained protected nodes and live provider verification on the
- exact plan that is applied, and carry the retention requirement into reconcile.
-Remove-when: The pinned CLI checks the applied plan and verifies physical identity for guarded noop and
- update nodes before apply, then carries a fail-closed retention requirement through updates and convergence.
+ physical resource still exists. Require protected nodes and live provider checks on the exact plan that
+ is applied. Carry the verified identities through apply so providers can protect them from peer updates.
+Remove-when: The pinned CLI verifies the applied plan and physical identities for guarded noop and update
+ nodes, preserves non-sensitive refusal reasons, and passes verified identities to every lifecycle operation.
 Test: test/alchemy/02-retain-protected-resources-in-apply-plan/RetainProtectedResources.test.ts
 
 diff --git a/lib/Apply.js b/lib/Apply.js
-index 1c7b7ed..eba9512 100644
+index 1c7b7ed..7c48e06 100644
 --- a/lib/Apply.js
 +++ b/lib/Apply.js
-@@ -756,4 +756,5 @@ const executeNode = (fqn, node, tracker, outputs, ready, readyStable, terminalSt
+@@ -16,5 +16,5 @@ import { generateInstanceId } from "./InstanceId.js";
+ import * as Output from "./Output.js";
+ import {} from "./Plan.js";
+-import { findProviderByType, missingProviderError, tryFindProviderByType, } from "./Provider.js";
++import { RetainedPhysicalResources, findProviderByType, missingProviderError, tryFindProviderByType, } from "./Provider.js";
+ import { stampedMode } from "./ProviderMode.js";
+ import { resourceSession } from "./Report.js";
+@@ -240,5 +240,11 @@ export const apply = (plan) => Effect.gen(function* () {
+     yield* state.setOutput({ stack: stackName, stage, value: resolved });
+     return resolved;
+-}).pipe(ensureArtifactStore, Effect.withSpan("apply", {
++}).pipe(Effect.provideService(RetainedPhysicalResources, Object.values(plan.resources).flatMap((node) => (node.action === "noop" || node.action === "update") && node.retainPhysical && node.state.attr !== undefined
++    ? [{
++            type: node.resource.Type,
++            logicalId: node.resource.LogicalId,
++            attributes: node.state.attr,
++        }]
++    : [])), ensureArtifactStore, Effect.withSpan("apply", {
+     attributes: {
+         "alchemy.resources.count": Object.keys(plan.resources).length,
+@@ -756,4 +762,5 @@ const executeNode = (fqn, node, tracker, outputs, ready, readyStable, terminalSt
              output: node.state.attr,
              protected: node.resource.RemovalPolicy === "protect",
 +            ...(node.retainPhysical ? { retainPhysical: true } : {}),
          })
              .pipe(instrumentLifecycle("update", fqn, node.resource.Type, logicalId, instanceId));
-@@ -1304,4 +1305,5 @@ const converge = Effect.fn(function* (plan, tracker, outputs, terminalStatuses,
+@@ -1304,4 +1311,5 @@ const converge = Effect.fn(function* (plan, tracker, outputs, terminalStatuses,
                  output: tracker[fqn].output,
                  protected: node.resource.RemovalPolicy === "protect",
 +                ...(node.retainPhysical ? { retainPhysical: true } : {}),
@@ -237,17 +257,22 @@ index 1590269..655e69d 100644
  }, {}, import("../../Auth/AuthProvider.ts").AuthError | import("effect/Config").ConfigError | import("../../Auth/Demand.ts").CredentialsRequired | import("../../Apply.ts").DestroyError | import("../../Output.ts").InvalidReferenceError | import("../../Output.ts").MissingSourceError | import("../../Auth/AuthProvider.ts").NeedsReauth | Interaction.NonInteractiveTerminal | import("effect/PlatformError").PlatformError | Alchemist.StackEntrypointError | import("../../State/State.ts").StateStoreError | import("./errors.ts").UserInputError, import("../../AlchemyContext.ts").AlchemyContext | import("effect/process/ChildProcessSpawner").ChildProcessSpawner | Cli | import("../../Auth/Credentials.ts").CredentialsStore | import("effect/crypto/Digest").Digest | import("effect/FileSystem").FileSystem | import("effect/http/HttpClient").HttpClient | Interaction.Interaction | import("effect/Path").Path | import("../../Auth/Profile.ts").ProfileStore | import("effect/Scope").Scope | import("effect/crypto/SecureRandom").SecureRandom>;
  export declare const destroyCommand: Command.Command<"destroy", {
 diff --git a/lib/Cli/commands/deploy.js b/lib/Cli/commands/deploy.js
-index f2b2cd8..4b0015f 100644
+index f2b2cd8..83a1f63 100644
 --- a/lib/Cli/commands/deploy.js
 +++ b/lib/Cli/commands/deploy.js
-@@ -9,5 +9,5 @@ import { renderApply } from "../../Report.js";
+@@ -5,9 +5,10 @@ import * as Option from "effect/Option";
+ import * as Alchemist from "../../Alchemist/index.js";
+ import * as Interaction from "../../Interaction.js";
++import { PhysicalRetentionError } from "../../Provider.js";
+ import { Cli } from "../../Report.js";
+ import { renderApply } from "../../Report.js";
  import { planDecisionScreen } from "../components/view/PlanDecision.js";
  import { stackOutputsView } from "../components/view/StackOutputs.js";
 -import { exitDeclined } from "./errors.js";
 +import { exitDeclined, UserInputError } from "./errors.js";
  import { configPath, dryRun as dryRunFlag, envFile, force, include, exclude, validateSelectionOptions, optionalConfig, profile, resolveStackArgs, stage, yes, } from "./flags.js";
  import { instrumentCommand } from "./instrument.js";
-@@ -28,4 +28,48 @@ const adopt = Flag.Boolean("adopt").pipe(Flag.withDescription("Adopt pre-existin
+@@ -28,4 +29,53 @@ const adopt = Flag.Boolean("adopt").pipe(Flag.withDescription("Adopt pre-existin
  const detailed = Flag.Boolean("detailed").pipe(Flag.withDescription("Show declared resource properties as YAML"), Flag.withDefault(false));
  const detectDrift = Flag.Boolean("detect-drift").pipe(Flag.withDescription("Detect infrastructure drift and offer to repair it before deploying"), Flag.withDefault(false));
 +const retainProtectedResource = Flag.String("retain-protected-resource").pipe(Flag.withDescription("Require an existing protected resource in the applied plan, as an exact FQN=type (repeatable)"), Flag.atLeast(0));
@@ -288,15 +313,20 @@ index f2b2cd8..4b0015f 100644
 +                message: `The provider cannot verify physical retention of '${fqn}'. Nothing was applied.`,
 +            });
 +        }
-+        yield* verify(node.state.attr).pipe(Effect.provide(snapshot.context), Effect.mapError((error) => new UserInputError({
-+            message: `Cannot verify the existing physical resource '${fqn}' (${error._tag}). Nothing was applied.`,
-+        })));
++        yield* verify(node.state.attr).pipe(Effect.provide(snapshot.context), Effect.mapError((error) => {
++            const detail = error instanceof PhysicalRetentionError
++                ? error.message
++                : /^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(error._tag) ? error._tag : "ProviderError";
++            return new UserInputError({
++                message: `Cannot verify the existing physical resource '${fqn}'. ${detail} Nothing was applied.`,
++            });
++        }));
 +        node.retainPhysical = true;
 +    }
 +});
  const detectAndMaybeRepairDrift = Effect.fn(function* (scanDrift, options) {
      const cli = yield* Cli;
-@@ -89,4 +133,9 @@ const detectAndMaybeRepairDrift = Effect.fn(function* (scanDrift, options) {
+@@ -89,4 +139,9 @@ const detectAndMaybeRepairDrift = Effect.fn(function* (scanDrift, options) {
  const runStack = Effect.fn(function* (options) {
      yield* validateSelectionOptions(options);
 +    if (options.detectDrift && options.retainProtectedResource?.length) {
@@ -306,20 +336,20 @@ index f2b2cd8..4b0015f 100644
 +    }
      const cli = yield* Cli;
      const display = { detailed: options.detailed, stage: options.stage };
-@@ -125,4 +174,6 @@ const runStack = Effect.fn(function* (options) {
+@@ -125,4 +180,6 @@ const runStack = Effect.fn(function* (options) {
              exclude: options.exclude,
          })).pipe(withPlanningProgress);
 +    const verifyRetention = retainProtectedResources(snapshot, options.retainProtectedResource ?? []).pipe(Effect.tapError(() => cli.displayPlan(snapshot.native, display)));
 +    yield* verifyRetention;
      if (options.dryRun) {
          return yield* cli.displayPlan(snapshot.native, display);
-@@ -132,4 +183,5 @@ const runStack = Effect.fn(function* (options) {
+@@ -132,4 +189,5 @@ const runStack = Effect.fn(function* (options) {
          if (!approved)
              return yield* exitDeclined;
 +        yield* verifyRetention;
      }
      const result = yield* Alchemist.apply(snapshot).pipe(renderApply(snapshot.native, display));
-@@ -153,4 +205,5 @@ export const deployCommand = Command.make("deploy", {
+@@ -153,4 +211,5 @@ export const deployCommand = Command.make("deploy", {
      detailed,
      detectDrift,
 +    retainProtectedResource,
@@ -337,57 +367,136 @@ index 281da2c..ba6c80a 100644
      /** Cloud attribute drift attached to synthetic drift-repair plans. */
      drift?: {
 diff --git a/lib/Provider.d.ts b/lib/Provider.d.ts
-index e432792..ebbd50d 100644
+index e432792..273fa11 100644
 --- a/lib/Provider.d.ts
 +++ b/lib/Provider.d.ts
-@@ -298,4 +298,6 @@ export interface ProviderService<Res extends ResourceLike = ResourceLike, ReadRe
+@@ -40,4 +40,27 @@ export type ProviderError = {
+     readonly message?: string;
+ };
++/** Physical identities verified for this apply, including protected resources whose plan action is noop. */
++export interface RetainedPhysicalResource {
++    readonly type: string;
++    readonly logicalId: string;
++    readonly attributes: object;
++}
++export declare const RetainedPhysicalResources: Context.Reference<readonly RetainedPhysicalResource[]>;
++declare const physicalRetentionMessages: {
++    readonly identityUnavailable: "The stored physical identity could not be verified in the selected account.";
++    readonly resourceMissing: "The retained resource is missing.";
++    readonly identityChanged: "The retained resource's physical identity has changed.";
++    readonly versionMissing: "The retained resource has no versions.";
++    readonly namespacesUnverified: "The retained storage namespace identities could not be verified.";
++};
++declare const PhysicalRetentionError_base: new <A extends Record<string, any> = {}>(args: import("effect/Types").VoidIfEmpty<{ readonly [P in keyof A as P extends "_tag" ? never : P]: A[P]; }>) => import("effect/Cause").YieldableError & {
++    readonly _tag: "PhysicalRetentionError";
++} & Readonly<A>;
++/** A locally classified identity refusal with a fixed, non-sensitive diagnostic. */
++export declare class PhysicalRetentionError extends PhysicalRetentionError_base<{
++    readonly reason: keyof typeof physicalRetentionMessages;
++}> {
++    get message(): string;
++}
+ export interface LogLine {
+     timestamp: Date;
+@@ -298,4 +321,6 @@ export interface ProviderService<Res extends ResourceLike = ResourceLike, ReadRe
          bindings: BindingData<Res>;
      }): Effect.Effect<Res["Attributes"], ProviderError, PrecreateReq>;
 +    /** Confirm the live physical identity against the attributes of a retained state row. */
 +    verifyPhysicalRetention?(output: Res["Attributes"]): Effect.Effect<void, ProviderError, ReadReq>;
      /**
       * Reconciles the desired state of a Resource with the live cloud state.
-@@ -339,4 +341,6 @@ export interface ProviderService<Res extends ResourceLike = ResourceLike, ReadRe
+@@ -339,4 +364,6 @@ export interface ProviderService<Res extends ResourceLike = ResourceLike, ReadRe
           */
          protected?: boolean;
 +        /** Refuse a fallback that creates or adopts storage during a guarded deploy. */
 +        retainPhysical?: boolean;
      }): Effect.Effect<Res["Attributes"], ProviderError, ReconcileReq>;
      /** Idempotent; fail with {@link DeleteInProgress} when the cloud cannot finish the delete yet. */
+diff --git a/lib/Provider.js b/lib/Provider.js
+index 3ac63f7..447bfd0 100644
+--- a/lib/Provider.js
++++ b/lib/Provider.js
+@@ -7,4 +7,18 @@ import * as Predicate from "effect/Predicate";
+ import { defaultProviderMode } from "./ProviderMode.js";
+ export const Provider = (type) => Context.Service()(type);
++export const RetainedPhysicalResources = Context.Reference("alchemy/Provider/RetainedPhysicalResources", { defaultValue: () => [] });
++const physicalRetentionMessages = {
++    identityUnavailable: "The stored physical identity could not be verified in the selected account.",
++    resourceMissing: "The retained resource is missing.",
++    identityChanged: "The retained resource's physical identity has changed.",
++    versionMissing: "The retained resource has no versions.",
++    namespacesUnverified: "The retained storage namespace identities could not be verified.",
++};
++/** A locally classified identity refusal with a fixed, non-sensitive diagnostic. */
++export class PhysicalRetentionError extends Data.TaggedError("PhysicalRetentionError") {
++    get message() {
++        return physicalRetentionMessages[this.reason];
++    }
++}
+ const withDefaultList = (service) => service.list ? service : { ...service, list: () => Effect.succeed([]) };
+ export const effect = (cls, eff) => Layer.effect(
 diff --git a/src/Apply.ts b/src/Apply.ts
-index 1864853..2b5a19e 100644
+index 1864853..27190e8 100644
 --- a/src/Apply.ts
 +++ b/src/Apply.ts
-@@ -1128,4 +1128,5 @@ const executeNode = (
+@@ -41,4 +41,5 @@ import {
+   type DeleteInProgress,
+   type ProviderService,
++  RetainedPhysicalResources,
+   findProviderByType,
+   missingProviderError,
+@@ -430,4 +431,16 @@ export const apply = <P extends Plan>(
+     return resolved;
+   }).pipe(
++    Effect.provideService(
++      RetainedPhysicalResources,
++      Object.values(plan.resources).flatMap((node) =>
++        (node.action === "noop" || node.action === "update") && node.retainPhysical && node.state.attr !== undefined
++          ? [{
++              type: node.resource.Type,
++              logicalId: node.resource.LogicalId,
++              attributes: node.state.attr,
++            }]
++          : [],
++      ),
++    ),
+     ensureArtifactStore,
+     Effect.withSpan("apply", {
+@@ -1128,4 +1141,5 @@ const executeNode = (
            output: node.state.attr,
            protected: node.resource.RemovalPolicy === "protect",
 +          ...(node.retainPhysical ? { retainPhysical: true } : {}),
          })
          .pipe(instrumentLifecycle("update", fqn, node.resource.Type, logicalId, instanceId));
-@@ -1825,4 +1826,5 @@ const converge = Effect.fn(function* (
+@@ -1825,4 +1839,5 @@ const converge = Effect.fn(function* (
            output: tracker[fqn].output,
            protected: node.resource.RemovalPolicy === "protect",
 +          ...(node.retainPhysical ? { retainPhysical: true } : {}),
          })
          .pipe(instrumentLifecycle("update", fqn, node.resource.Type, logicalId, instanceId));
 diff --git a/src/Cli/commands/deploy.ts b/src/Cli/commands/deploy.ts
-index ab4dc4e..032ec38 100644
+index ab4dc4e..08a5b4c 100644
 --- a/src/Cli/commands/deploy.ts
 +++ b/src/Cli/commands/deploy.ts
-@@ -9,5 +9,5 @@ import { renderApply } from "../../Report.ts";
+@@ -5,9 +5,10 @@ import * as Option from "effect/Option";
+ import * as Alchemist from "../../Alchemist/index.ts";
+ import * as Interaction from "../../Interaction.ts";
++import { PhysicalRetentionError } from "../../Provider.ts";
+ import { Cli } from "../../Report.ts";
+ import { renderApply } from "../../Report.ts";
  import { planDecisionScreen } from "../components/view/PlanDecision.tsx";
  import { stackOutputsView } from "../components/view/StackOutputs.tsx";
 -import { exitDeclined } from "./errors.ts";
 +import { exitDeclined, UserInputError } from "./errors.ts";
  import {
    configPath,
-@@ -41,4 +41,5 @@ interface StackCommandOptions {
+@@ -41,4 +42,5 @@ interface StackCommandOptions {
    readonly detailed?: boolean;
    readonly detectDrift?: boolean;
 +  readonly retainProtectedResource?: ReadonlyArray<string>;
  }
 
-@@ -73,4 +74,62 @@ const detectDrift = Flag.Boolean("detect-drift").pipe(
+@@ -73,4 +75,67 @@ const detectDrift = Flag.Boolean("detect-drift").pipe(
  );
 
 +const retainProtectedResource = Flag.String("retain-protected-resource").pipe(
@@ -440,9 +549,14 @@ index ab4dc4e..032ec38 100644
 +      }
 +      yield* verify(node.state.attr).pipe(
 +        Effect.provide(snapshot.context),
-+        Effect.mapError((error) => new UserInputError({
-+          message: `Cannot verify the existing physical resource '${fqn}' (${error._tag}). Nothing was applied.`,
-+        })),
++        Effect.mapError((error) => {
++          const detail = error instanceof PhysicalRetentionError
++            ? error.message
++            : /^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(error._tag) ? error._tag : "ProviderError";
++          return new UserInputError({
++            message: `Cannot verify the existing physical resource '${fqn}'. ${detail} Nothing was applied.`,
++          });
++        }),
 +      );
 +      node.retainPhysical = true;
 +    }
@@ -450,7 +564,7 @@ index ab4dc4e..032ec38 100644
 +
  const detectAndMaybeRepairDrift = Effect.fn(function* <E, R>(
    scanDrift: Effect.Effect<Alchemist.Drift.DriftScan, E, R>,
-@@ -152,4 +211,9 @@ const detectAndMaybeRepairDrift = Effect.fn(function* <E, R>(
+@@ -152,4 +217,9 @@ const detectAndMaybeRepairDrift = Effect.fn(function* <E, R>(
  const runStack = Effect.fn(function* (options: StackCommandOptions) {
    yield* validateSelectionOptions(options);
 +  if (options.detectDrift && options.retainProtectedResource?.length) {
@@ -460,7 +574,7 @@ index ab4dc4e..032ec38 100644
 +  }
    const cli = yield* Cli;
    const display = { detailed: options.detailed, stage: options.stage };
-@@ -199,4 +263,9 @@ const runStack = Effect.fn(function* (options: StackCommandOptions) {
+@@ -199,4 +269,9 @@ const runStack = Effect.fn(function* (options: StackCommandOptions) {
    ).pipe(withPlanningProgress);
 
 +  const verifyRetention = retainProtectedResources(snapshot, options.retainProtectedResource ?? []).pipe(
@@ -470,13 +584,13 @@ index ab4dc4e..032ec38 100644
 +
    if (options.dryRun) {
      return yield* cli.displayPlan(snapshot.native, display);
-@@ -215,4 +284,5 @@ const runStack = Effect.fn(function* (options: StackCommandOptions) {
+@@ -215,4 +290,5 @@ const runStack = Effect.fn(function* (options: StackCommandOptions) {
      );
      if (!approved) return yield* exitDeclined;
 +    yield* verifyRetention;
    }
 
-@@ -240,4 +310,5 @@ export const deployCommand = Command.make(
+@@ -240,4 +316,5 @@ export const deployCommand = Command.make(
      detailed,
      detectDrift,
 +    retainProtectedResource,
@@ -494,17 +608,52 @@ index 18f860d..890080b 100644
    /** Cloud attribute drift attached to synthetic drift-repair plans. */
    drift?: {
 diff --git a/src/Provider.ts b/src/Provider.ts
-index 9f894b1..0758556 100644
+index 9f894b1..3e9999a 100644
 --- a/src/Provider.ts
 +++ b/src/Provider.ts
-@@ -382,4 +382,6 @@ export interface ProviderService<
+@@ -98,4 +98,34 @@ type Props<Res extends ResourceLike> = keyof Res["Props"] extends never
+ export type ProviderError = { readonly _tag: string; readonly message?: string };
+
++/** Physical identities verified for this apply, including protected resources whose plan action is noop. */
++export interface RetainedPhysicalResource {
++  readonly type: string;
++  readonly logicalId: string;
++  readonly attributes: object;
++}
++
++export const RetainedPhysicalResources = Context.Reference<readonly RetainedPhysicalResource[]>(
++  "alchemy/Provider/RetainedPhysicalResources",
++  { defaultValue: () => [] },
++);
++
++const physicalRetentionMessages = {
++  identityUnavailable: "The stored physical identity could not be verified in the selected account.",
++  resourceMissing: "The retained resource is missing.",
++  identityChanged: "The retained resource's physical identity has changed.",
++  versionMissing: "The retained resource has no versions.",
++  namespacesUnverified: "The retained storage namespace identities could not be verified.",
++} as const;
++
++/** A locally classified identity refusal with a fixed, non-sensitive diagnostic. */
++export class PhysicalRetentionError extends Data.TaggedError("PhysicalRetentionError")<{
++  readonly reason: keyof typeof physicalRetentionMessages;
++}> {
++  override get message(): string {
++    return physicalRetentionMessages[this.reason];
++  }
++}
++
++
+ export interface LogLine {
+   timestamp: Date;
+@@ -382,4 +412,6 @@ export interface ProviderService<
      bindings: BindingData<Res>;
    }): Effect.Effect<Res["Attributes"], ProviderError, PrecreateReq>;
 +  /** Confirm the live physical identity against the attributes of a retained state row. */
 +  verifyPhysicalRetention?(output: Res["Attributes"]): Effect.Effect<void, ProviderError, ReadReq>;
    /**
     * Reconciles the desired state of a Resource with the live cloud state.
-@@ -423,4 +425,6 @@ export interface ProviderService<
+@@ -423,4 +455,6 @@ export interface ProviderService<
       */
      protected?: boolean;
 +    /** Refuse a fallback that creates or adopts storage during a guarded deploy. */

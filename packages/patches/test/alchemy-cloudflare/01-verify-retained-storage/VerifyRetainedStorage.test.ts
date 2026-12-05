@@ -22,10 +22,17 @@ import * as Cloudflare from "@alchemy.run/cloudflare"
 import * as D1 from "@alchemy.run/cloudflare/D1"
 import * as Workers from "@alchemy.run/cloudflare/Workers"
 import * as Credentials from "@distilled.cloud/cloudflare/Credentials"
+import { Retry } from "@distilled.cloud/cloudflare/Retry"
+import * as Alchemy from "alchemy"
+import * as Apply from "alchemy/Apply"
+import * as DeployRetry from "alchemy/DeployRetry"
+import * as Plan from "alchemy/Plan"
 import * as Provider from "alchemy/Provider"
 import { noopSession } from "alchemy/Report"
 import { Stack } from "alchemy/Stack"
 import { Stage } from "alchemy/Stage"
+import * as State from "alchemy/State"
+import type { CreatedResourceState } from "alchemy/State/ResourceState"
 import * as Platform from "alchemy/Util/PlatformServices"
 
 const accountId = "10000000000000000000000000000000"
@@ -37,7 +44,6 @@ const workerId = "20000000000000000000000000000001"
 const replacementWorkerId = "20000000000000000000000000000002"
 const namespaceId = "30000000000000000000000000000001"
 const replacementNamespaceId = "30000000000000000000000000000002"
-const addedNamespaceId = "30000000000000000000000000000003"
 
 const database = {
   databaseId,
@@ -86,9 +92,14 @@ const services = Layer.mergeAll(
       Effect.succeed(HttpClientResponse.fromWeb(request, new Response(null, { status: 404 })))
     )
   ),
+  Layer.succeedContext(Context.make(Retry, DeployRetry.policy)),
+  State.inMemoryState(),
   Platform.PlatformServices
 )
-const providers = Layer.mergeAll(D1.ProviderLive(), Workers.LiveWorkerProvider()).pipe(Layer.provideMerge(services))
+const providers = Layer.effect(Cloudflare.Providers, Provider.collection([Workers.Worker])).pipe(
+  Layer.provideMerge(Layer.mergeAll(D1.ProviderLive(), Workers.LiveWorkerProvider())),
+  Layer.provideMerge(services)
+)
 const databaseProvider = Provider.Provider<D1.Database>(D1.Database.Type)
 const workerProvider = Provider.Provider<Workers.Worker>(Workers.Worker.Type)
 
@@ -143,9 +154,34 @@ const reconcileDatabase = {
   retainPhysical: true
 }
 
+const priorWorker = ({
+  logicalId,
+  props,
+  attributes,
+  protect
+}: {
+  readonly logicalId: string
+  readonly props: Workers.Worker["Props"]
+  readonly attributes: Workers.Worker["Attributes"]
+  readonly protect: boolean
+}): CreatedResourceState => ({
+  fqn: logicalId,
+  logicalId,
+  resourceType: Workers.Worker.Type,
+  instanceId: logicalId,
+  providerVersion: 0,
+  status: "created",
+  namespace: undefined,
+  downstream: [],
+  bindings: [],
+  removalPolicy: protect ? "protect" : "destroy",
+  props,
+  attr: attributes
+})
+
 type TestServices = Layer.Success<typeof providers>
 
-layer(providers)("the pinned Cloudflare storage providers", (it) => {
+layer(providers, { excludeTestServices: true })("the pinned Cloudflare storage providers", (it) => {
   it.effect(
     "accepts the exact retained D1 UUID on inspection and update",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Provider.ProviderError, TestServices> {
@@ -164,15 +200,25 @@ layer(providers)("the pinned Cloudflare storage providers", (it) => {
   )
 
   it.effect.each([
-    { description: "missing", observed: () => missing(7404) },
-    { description: "replaced", observed: () => success(d1(replacementDatabaseId)) },
-    { description: "unidentified", observed: () => success({ name: databaseName }) }
+    { description: "missing", observed: () => missing(7404), reason: "The retained resource is missing." },
+    {
+      description: "replaced",
+      observed: () => success(d1(replacementDatabaseId)),
+      reason: "The retained resource's physical identity has changed."
+    },
+    {
+      description: "unidentified",
+      observed: () => success({ name: databaseName }),
+      reason: "The retained resource's physical identity has changed."
+    }
   ])(
     "refuses a $description retained D1 database before any name lookup or create",
     Effect.fnUntraced(function* ({
-      observed
+      observed,
+      reason
     }: {
       readonly observed: () => Response
+      readonly reason: string
     }): Effect.fn.Return<void, never, TestServices> {
       const seen = yield* Ref.make<ReadonlyArray<string>>([])
       const provider = yield* databaseProvider
@@ -191,7 +237,7 @@ layer(providers)("the pinned Cloudflare storage providers", (it) => {
       )
       assertFailure(
         Result.mapError(result, (error) => error.message),
-        "The retained D1 database UUID, account, or name could not be verified."
+        reason
       )
       const requests = yield* Ref.get(seen)
       expect(requests).toEqual([d1Read])
@@ -287,28 +333,42 @@ layer(providers)("the pinned Cloudflare storage providers", (it) => {
         assertFailure(
           Result.mapError(result, (error) => error.message),
           tag === workerId
-            ? "The retained Worker's Durable Object namespace identities could not be verified."
-            : "The retained Worker's immutable script ID has changed."
+            ? "The retained storage namespace identities could not be verified."
+            : "The retained resource's physical identity has changed."
         )
     })
   )
 
   it.effect.each([
-    { description: "writes one update when the retained identities match", displaced: false, additive: false },
-    { description: "adds a class while retaining the original namespace identity", displaced: false, additive: true },
+    {
+      description: "writes one update when the retained identities match",
+      displaced: false,
+      additive: false,
+      ambiguous: false
+    },
+    { description: "refuses a namespace addition before PUT", displaced: false, additive: true, ambiguous: false },
     {
       description: "refuses a replacement that appears during reconcile before the upload",
       displaced: true,
-      additive: false
+      additive: false,
+      ambiguous: false
+    },
+    {
+      description: "attempts an ambiguous retryable PUT exactly once",
+      displaced: false,
+      additive: false,
+      ambiguous: true
     }
   ])(
     "$description",
     Effect.fnUntraced(function* ({
       displaced,
-      additive
+      additive,
+      ambiguous
     }: {
       readonly displaced: boolean
       readonly additive: boolean
+      readonly ambiguous: boolean
     }): Effect.fn.Return<void, never, TestServices> {
       const seen = yield* Ref.make<ReadonlyArray<string>>([])
       const provider = yield* workerProvider
@@ -356,25 +416,7 @@ layer(providers)("the pinned Cloudflare storage providers", (it) => {
             client({
               seen,
               replies: {
-                [workerRead]: (preceding) =>
-                  additive && A.contains(preceding, workerPut)
-                    ? success({
-                        bindings: [
-                          {
-                            type: "durable_object_namespace",
-                            name: "ISLAND",
-                            class_name: "Island",
-                            namespace_id: namespaceId
-                          },
-                          {
-                            type: "durable_object_namespace",
-                            name: "EXTRA",
-                            class_name: "Extra",
-                            namespace_id: addedNamespaceId
-                          }
-                        ]
-                      })
-                    : settings(namespaceId),
+                [workerRead]: () => settings(namespaceId),
                 [workerList]: (preceding) =>
                   success([
                     {
@@ -383,7 +425,13 @@ layer(providers)("the pinned Cloudflare storage providers", (it) => {
                     }
                   ]),
                 [namespaceList]: () => scopes(namespaceId),
-                [workerPut]: () => success({ id: workerName, tag: workerId }),
+                [workerPut]: (preceding) =>
+                  ambiguous && !A.contains(preceding, workerPut)
+                    ? Response.json(
+                        { success: false, errors: [{ code: 0, message: "Ambiguous upload" }], messages: [] },
+                        { status: 503 }
+                      )
+                    : success({ id: workerName, tag: workerId }),
                 [subdomain]: () => success({ enabled: false, previews_enabled: false }),
                 [deployments]: () => success({ deployments: [] })
               }
@@ -395,15 +443,33 @@ layer(providers)("the pinned Cloudflare storage providers", (it) => {
       if (displaced) {
         assertFailure(
           Result.mapError(result, (error) => error.message),
-          "The retained Worker's immutable script ID has changed."
+          "The retained resource's physical identity has changed."
         )
         expect(requests).toEqual([workerRead, workerList, namespaceList, namespaceList, workerRead, workerList])
+      } else if (additive) {
+        assertFailure(
+          Result.mapError(result, (error) => error.message),
+          "A guarded Worker update cannot change Durable Object namespace topology. Use an authorized migration."
+        )
+        expect(requests).toEqual([workerRead, workerList, namespaceList, namespaceList])
+      } else if (ambiguous) {
+        assertFailure(Result.mapError(result, DeployRetry.isTransient), true)
+        expect(requests).toEqual([
+          workerRead,
+          workerList,
+          namespaceList,
+          namespaceList,
+          workerRead,
+          workerList,
+          namespaceList,
+          workerPut
+        ])
       } else {
         assertSuccess(
           Result.map(result, ({ workerId, durableObjectNamespaces }) => ({ workerId, durableObjectNamespaces })),
           {
             workerId,
-            durableObjectNamespaces: { Island: namespaceId, ...(additive ? { Extra: addedNamespaceId } : {}) }
+            durableObjectNamespaces: { Island: namespaceId }
           }
         )
         expect(requests).toEqual([
@@ -424,12 +490,140 @@ layer(providers)("the pinned Cloudflare storage providers", (it) => {
   )
 
   it.effect.each([
+    { description: "blocks a peer transfer by physical source name", guarded: true, sourceId: workerName },
+    { description: "blocks a peer transfer by its logical source ID", guarded: true, sourceId: "ModelWorker" },
+    { description: "completes the same transfer in an ordinary apply", guarded: false, sourceId: "ModelWorker" }
+  ])(
+    "$description",
+    Effect.fnUntraced(function* ({
+      guarded,
+      sourceId
+    }: {
+      readonly guarded: boolean
+      readonly sourceId: string
+    }): Effect.fn.Return<void, never, TestServices> {
+      const seen = yield* Ref.make<ReadonlyArray<string>>([])
+      const provider = yield* workerProvider
+      const peerName = "inventory-staging-peer"
+      const peerId = "20000000000000000000000000000003"
+      const sourceProps = { name: workerName, workersDev: false }
+      const peerProps = {
+        name: peerName,
+        workersDev: false,
+        script: "export class Island {}\nexport default { fetch: () => new Response('fixture') };"
+      }
+      const resource = Alchemy.Resource<Workers.Worker>(Workers.Worker.Type)
+      const source = yield* resource("ModelWorker", sourceProps).pipe(Alchemy.RemovalPolicy.protect())
+      const peer = yield* resource("PeerWorker", peerProps)
+      const sourceState = priorWorker({
+        logicalId: "ModelWorker",
+        props: sourceProps,
+        attributes: worker,
+        protect: true
+      })
+      const peerState = priorWorker({
+        logicalId: "PeerWorker",
+        props: peerProps,
+        attributes: { ...worker, workerName: peerName, workerId: peerId, tags: [], durableObjectNamespaces: {} },
+        protect: false
+      })
+      const empty = yield* Plan.destroy({ name: stack.name, stage: stack.stage })
+      const native = {
+        resources: {
+          ModelWorker: {
+            action: "noop",
+            retainPhysical: guarded,
+            resource: source,
+            state: sourceState,
+            provider,
+            mode: undefined,
+            downstream: [],
+            bindings: []
+          },
+          PeerWorker: {
+            action: "update",
+            resource: peer,
+            state: peerState,
+            provider,
+            mode: undefined,
+            props: peerProps,
+            downstream: [],
+            bindings: [
+              {
+                action: "create",
+                sid: "island",
+                data: {
+                  bindings: [
+                    { type: "durable_object_namespace", name: "ISLAND", className: "Island", transferredFrom: sourceId }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        actions: {},
+        deletions: {},
+        actionDeletions: {},
+        cycleMembers: empty.cycleMembers,
+        output: undefined
+      } satisfies Plan.Plan
+      const peerGet = `GET ${scriptPath}/${peerName}/settings`
+      const peerPut = `PUT ${scriptPath}/${peerName}`
+      const sourcePatch = `PATCH ${scriptPath}/${workerName}/settings`
+      const result = yield* Apply.apply(native).pipe(
+        Effect.provideService(
+          HttpClient.HttpClient,
+          client({
+            seen,
+            replies: {
+              [peerGet]: (preceding) =>
+                A.contains(preceding, peerPut) ? settings(namespaceId) : success({ bindings: [] }),
+              [namespaceList]: () => scopes(namespaceId),
+              [workerList]: () =>
+                success([
+                  {
+                    id: workerName,
+                    tag: workerId,
+                    tags: ["alchemy:stack:inventory", "alchemy:stage:staging", "alchemy:id:ModelWorker"]
+                  },
+                  { id: peerName, tag: peerId }
+                ]),
+              [`GET ${scriptPath}/ModelWorker/settings`]: () => missing(10007),
+              [workerRead]: () => settings(namespaceId),
+              [peerPut]: () => success({ id: peerName, tag: peerId }),
+              [sourcePatch]: () => success({}),
+              [`GET ${scriptPath}/${peerName}/subdomain`]: () => success({ enabled: false, previews_enabled: false }),
+              [`GET ${scriptPath}/${peerName}/deployments`]: () => success({ deployments: [] })
+            }
+          })
+        ),
+        Effect.result
+      )
+      const requests = yield* Ref.get(seen)
+      const writes = A.filter(
+        requests,
+        (request) => Str.startsWith("PUT ")(request) || Str.startsWith("PATCH ")(request)
+      )
+      if (guarded) {
+        assertFailure(
+          Result.mapError(result, (error) => error.message),
+          "A guarded apply cannot transfer a Durable Object from a retained Worker. Use an authorized migration."
+        )
+        expect(writes).toEqual([])
+      } else {
+        assertSuccess(result, undefined)
+        expect(writes).toEqual([peerPut, sourcePatch, peerPut])
+      }
+    })
+  )
+
+  it.effect.each([
     {
       absent: false,
       description: "a same-name replacement",
-      reason: "The retained Worker's immutable script ID has changed."
+      reason: "The retained resource's physical identity has changed."
     },
-    { absent: true, description: "a missing script", reason: "The retained Worker is missing." }
+    { absent: true, description: "a missing script", reason: "The retained resource is missing." }
   ])(
     "refuses $description before preparing or uploading a bundle",
     Effect.fnUntraced(function* ({

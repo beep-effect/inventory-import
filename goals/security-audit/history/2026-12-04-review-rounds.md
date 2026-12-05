@@ -88,3 +88,24 @@ The runtime reviewer found zero schema, domain, error-boundary and observability
 The repaired exporter passed 42 local tests. Both staging sources reject duplicate or malformed account IDs and a state record from the wrong account before Wrangler reads D1. The stage password change passed all 198 infrastructure tests. Fallow attributed no new or worsened findings to the integrated stack after the repair.
 
 The guarded deploy verified the saved D1 UUID, Worker script ID and Durable Object namespace IDs against synthetic provider responses for unchanged and updating resources. A guarded Worker update retained its original namespace and added a new one. A same-name replacement detected at the last read stopped the upload. The frozen install, patch type-check, lint and all 75 passing patch tests succeeded, with one existing test skipped. Removing each patch triggered its regression tests in all 14 omission proofs. Direct provider edits must be paused while deploying because the final Worker upload has no identity precondition. The audit left the live staging database and model namespaces in place.
+
+## Round 6
+
+The ten reviewer roles examined `11aef5f1a` against `0e89bae39`. Its changed and full checks both passed all 432 tasks. The dependency audit reported zero advisories across 745 packages.
+
+| Finding | Evidence and required repair |
+| --- | --- |
+| An interrupted Worker update could add a namespace before Alchemy recorded its ID. | A later guarded apply would see an extra namespace with no saved identity. Reserve namespace topology changes for an authorized migration and refuse an addition before upload. |
+| A peer Worker could transfer storage from a retained Worker in the same deployment. | The transfer code can update another script directly. Carry the protected source identity through the apply and refuse the transfer before a write. |
+| The synthetic success test counted one PUT but did not exercise the retry policy after failure. | Test an ambiguous retryable response with retry enabled and require exactly one guarded write. |
+| The CLI discarded distinct, safe physical-retention failure reasons. | Preserve bounded operator diagnostics for known refusal reasons and keep arbitrary provider response bodies out of the output. Remove the added trailing space in the generated provider patch. |
+| The refusal log omitted the authenticated member's IDs and role. | The verdict already identifies the actor at this point. Record only the verified identifiers and role when reporting the mismatch. |
+| Reviewers questioned whether ordinary model RPC propagated untrusted envelope trace parents. | The pinned HTTP protocol declares `supportsSpanPropagation: false`, and the RPC server disables propagation for this protocol. The proposed defect was ruled out. Add a focused HTTP regression test for the existing boundary. |
+| The addressed-member assertion could also be supplied in ordinary RPC message metadata. | Bind that assertion to the actual HTTP upgrade, while preserving ordinary session and page membership checks. The serialized header could refuse a request but could not confer another identity. |
+| The export help implied that the profile chose the staging account. | The selected account ID and token choose the account. The profile names the local Alchemy state authentication cache during staging export. |
+| The credential replacement guide omitted the account resource-scope check. | Before replacing either deploy credential, verify every allow policy's resources using account administration metadata. Setup checks activity and preview permission names. |
+| The operations and release guides allowed automatic drift repair on staging. | Drift repair can recreate missing resources independently of the guarded deploy. Inspect staging drift and send protected resource discrepancies through the authorized restore procedure. |
+
+The runtime repair passed 24 focused model tests, 40 inventory tests and a local Workerd test of matching and mismatched upgrades. The in-process HTTP test confirmed that serialized message headers do not set the addressed member, and that the HTTP server's trace remains independent of trace metadata in an RPC envelope. The verified actor and organization appear on the single refusal line, with no rejected member ID. The rendered export help, generated commands guide and operations guide now agree about account selection.
+
+An offline two-Worker apply allowed an ordinary transfer and refused transfers from the protected source named by either its logical ID or its physical script name before a provider write. The guarded update also refused a new class before uploading. With the deploy retry policy active, an ambiguous PUT was attempted once. Removing the single-write override made that regression fail. All 14 patch omission proofs passed, with 82 patch tests passing and one pre-existing skip.

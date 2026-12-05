@@ -106,7 +106,7 @@ import { StorageUnavailable } from "@inventory/kernel/Storage"
 import { CatalogStoresD1 } from "@inventory/model-app/CatalogHost"
 import type { HostedModel } from "@inventory/model-app/HostedModel"
 import { addressedMemberHeader, memberPathOf, serverPathOf } from "@inventory/model-app/HostedModel"
-import { HostedModels, modelsOn } from "@inventory/model-app/Models"
+import { HostedModels, modelsOn, serveMemberRequest } from "@inventory/model-app/Models"
 import type { ModelAllowanceGatewayShape } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
 import {
   ModelAllowanceGateway,
@@ -347,7 +347,7 @@ export class Models extends Context.Service<Models, ModelsShape>()($I.id("Models
             onNone: () => Headers.remove(request.headers, addressedMemberHeader),
             onSome: (id) => Headers.set(request.headers, addressedMemberHeader, id)
           })
-          return yield* members[model].fetch.pipe(
+          return yield* serveMemberRequest(members[model].fetch).pipe(
             Effect.provideService(HttpServerRequest.HttpServerRequest, request.modify({ headers })),
             Effect.scoped,
             Effect.catch(() =>

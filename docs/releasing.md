@@ -228,9 +228,17 @@ The flags make Alchemy check the plan it will apply under the stage's lease. The
 their existing protected resources. The providers compare the saved D1 UUID, Worker identity and Durable Object namespace IDs with Cloudflare.
 Keep dashboard, Wrangler and other direct provider writes to these resources paused throughout cutover and deployment.
 Cloudflare's Worker upload can recreate a script if another writer removes it between the identity check and upload.
-See the [provider retention checks](patches.md). Use `alchemy drift` separately if you need to inspect or repair drift. The
+See the [provider retention checks](patches.md). For staging drift, inspect and choose **Cancel** at the repair prompt.
+Omit `--repair`, `--yes` and deploy's `--detect-drift`. If protected storage differs, stop deployment and use the
+[staging restore and state reconciliation procedure](../goals/security-audit/PLAN.md#staging-cutover). The
 workflow also shows a dry-run plan earlier in the job. An intentional migration and adoption before activation
 uses the separate cutover procedure.
 
 
 To configure the three GitHub environments, place separate `op://` references for `STAGING_CLOUDFLARE_ACCOUNT_ID`, `STAGING_CLOUDFLARE_API_TOKEN` and `STAGING_TEST_ACCOUNT_PASSWORD` in the ignored `packages/infra/env/op.env.local`. Use `bun run beep infra setup --staging --dry-run` to preview the setup steps. Review the actual Alchemy plan at the confirmation prompt when running authorized interactive setup. Setup leaves activation to the migration operator. Confirm the protected staging environment contains the new settings and has removed the previous generic deploy credentials before permitting deployment.
+
+When rotating or replacing a preview or staging credential, inspect its token policies with the account administrator
+before applying the new secret to GitHub. Verify that every allow policy restricts its resources to the intended account.
+Reject wildcard account grants and any grant that includes another environment. Confirm that the token has the required
+deploy permissions and that the preview, staging and production IDs remain distinct. Setup checks token activity and
+reads the preview permission-group names when available. The administrator's resource-scope check is a separate step.

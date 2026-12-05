@@ -19,6 +19,7 @@
  * @packageDocumentation
  */
 
+import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
@@ -26,6 +27,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Headers from "effect/http/Headers"
+import * as HttpServerRequest from "effect/http/HttpServerRequest"
 
 import * as Domain from "@alchemy.run/domain"
 
@@ -44,6 +46,26 @@ import { Actor, CurrentActor } from "@inventory/usage-domain/Actor/Actor.context
 import { Session } from "@inventory/usage-domain/Actor/Session.middleware"
 
 import { addressedMemberHeader } from "./HostedModel.schema.ts"
+import { $I } from "./internal/identity.ts"
+
+const AddressedMember = Context.Reference<O.Option<string>>($I.id("AddressedMember"), { defaultValue: O.none })
+
+/**
+ * Run a member API request with the model gateway's assertion from the WebSocket upgrade.
+ * Ordinary RPC calls can carry their own message headers, so those headers never supply this assertion.
+ *
+ * @category combinators
+ */
+export const serveMemberRequest = Effect.fnUntraced(function* <A, E, R>(
+  self: Effect.Effect<A, E, R>
+): Effect.fn.Return<A, E, R | HttpServerRequest.HttpServerRequest> {
+  const request = yield* HttpServerRequest.HttpServerRequest
+  const address =
+    request.method === "GET" && O.exists(Headers.get(request.headers, "upgrade"), (value) => /^websocket$/i.test(value))
+      ? Headers.get(request.headers, addressedMemberHeader)
+      : O.none()
+  return yield* Effect.provideService(self, AddressedMember, address)
+})
 
 /**
  * The verdict on a call's headers, its end set as the call's expiry: a pushed read is closed at `until` and judged
@@ -57,10 +79,13 @@ export const verdictOn = Effect.fn("Usage.verdictOn")(function* (
 ): Effect.fn.Return<SessionVerdict, NotSignedIn | StorageUnavailable, SessionLookup> {
   const sessions = yield* SessionLookup
   const verdict = yield* sessions.verdictOf(headers)
-  const addressed = Headers.get(headers, addressedMemberHeader)
+  const addressed = yield* AddressedMember
   if (O.isSome(addressed) && !O.contains(MemberId.makeOption(addressed.value), verdict.member.id)) {
+    const who = SessionVerdict.annotations(verdict)
+    yield* Span.note(who)
     return yield* NotSignedIn.make({ detail: AccessReason.cases.AnotherMember.make({}), cause: "AnotherMember" }).pipe(
-      Effect.withErrorReporting({})
+      Effect.withErrorReporting({}),
+      Span.logAnnotations(who)
     )
   }
   yield* Domain.setExpiry(verdict.until.pipe(DateTime.toEpochMillis))

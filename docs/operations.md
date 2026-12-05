@@ -202,8 +202,10 @@ read back (the database, the minted secret, the Worker), so none is skipped.
 | --- | --- |
 | 0 | Nothing differs |
 | 2 | Something differs and was left as it is |
-| 3 | Nothing differs, but a resource could not be checked: an earlier deploy stopped half way. A deploy recovers it |
+| 3 | Nothing differs, but a resource could not be checked: an earlier deploy stopped half way. Inspect the interrupted operation before recovery |
 | 1 | The check itself failed |
+
+For staging, use drift inspection only. Choose **Cancel** if offered a repair. Omit `--repair`, `--yes` and deploy's `--detect-drift`. Drift repair can recreate missing storage. If D1 or a model namespace differs, pause deployment and follow the [staging restore and state reconciliation procedure](../goals/security-audit/PLAN.md#staging-cutover).
 
 At a terminal it asks "Repair" or "Cancel" when something differs, with Cancel chosen. `--repair` or `--yes` repairs
 without asking: that is a change to the account, and it is never passed without having read the drift first.
@@ -261,7 +263,8 @@ op run --env-file packages/infra/env/op.env.local -- bun run beep infra export -
 ```
 
 This exports legacy staging from the preview account. Omit `--legacy-staging` to export from the isolated staging account.
-`--preview-profile` and `--staging-profile` select Alchemy profile names independently of that choice. Unset generic
+During either staging export, the named account ID and token select the account. `--preview-profile` (legacy) and
+`--staging-profile` (isolated) name the local Alchemy state authentication cache. Unset generic
 Cloudflare credentials, including the deprecated `CF_*` aliases, in the shell and active root dotenv files.
 The export maps the selected pair into both tools' environments and compares the state record with the expected
 account before reading tables. The isolated Alchemy profile can be empty. The token stays in 1Password. This command
