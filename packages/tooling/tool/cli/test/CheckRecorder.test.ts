@@ -426,7 +426,7 @@ describe("the check recorder", () => {
               const recording = yield* CurrentRecording
               const answer = yield* runPrePushStep({
                 cwd: repo.root,
-                tmp: repo.join(repo.root, ".scratch/tmp"),
+                tmp: repo.root,
                 step: {
                   name: "Shows its environment",
                   args: ["-e", "console.log(`${process.env.BEEP_CHECK_RECORDED_BY} ${process.env.HOME}`)"]
@@ -454,7 +454,7 @@ describe("the check recorder", () => {
         // No recording is open: the push was turned off, ran without a recorder, or could not write its start.
         const answer = yield* runPrePushStep({
           cwd: repo.root,
-          tmp: repo.join(repo.root, ".scratch/tmp"),
+          tmp: repo.root,
           step: {
             name: "Shows its environment",
             args: [
@@ -559,7 +559,7 @@ describe("the check recorder", () => {
               cwd: repo.root,
               root: repo.root,
               head: "abc",
-              tmp: repo.join(repo.root, ".scratch/tmp"),
+              tmp: repo.root,
               steps: [
                 {
                   name: "Writes two summaries",
@@ -617,7 +617,7 @@ describe("the check recorder", () => {
               cwd: repo.root,
               root: repo.root,
               head: "abc",
-              tmp: repo.join(repo.root, ".scratch/tmp"),
+              tmp: repo.root,
               steps: [
                 // The records file is read-only after this step, so the next step's Started line cannot be written.
                 { name: "Locks the records", args: ["-e", `require("fs").chmodSync(${records},0o444)`] },

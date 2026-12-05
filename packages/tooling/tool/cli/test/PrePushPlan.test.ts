@@ -376,7 +376,7 @@ describe("a step's environment", () => {
           const path = yield* Config.String("PATH")
           const answer = yield* runPrePushStep({
             cwd: repo.root,
-            tmp: repo.join(repo.root, ".scratch/tmp"),
+            tmp: repo.root,
             step: {
               name: "Shows its environment",
               args: ["-e", showsEnvironment],
@@ -450,7 +450,7 @@ describe("a step's first line", () => {
           const mark = yield* consoleMark
           yield* runPrePushStep({
             cwd: repo.root,
-            tmp: repo.join(repo.root, ".scratch/tmp"),
+            tmp: repo.root,
             step: { name: "Says nothing", args: ["-e", "0"] },
             capture: true
           }).pipe(Effect.provideService(CurrentPush, pushAt(runFile)), withEnvironment({ PATH: path }))

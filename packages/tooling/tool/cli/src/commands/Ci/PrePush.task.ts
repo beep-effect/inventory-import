@@ -39,7 +39,7 @@ import { CheckRunFailed } from "../Check/CheckSummary.schema.ts"
 import { Width, hostVariables } from "../Check/HostBudget.schema.ts"
 import type { HostBudget } from "../Check/HostBudget.service.ts"
 import type { HeldLease } from "./PrePushLeases.schema.ts"
-import { checkoutOf } from "./PrePushLeases.schema.ts"
+import { checkoutOf, sweepLines } from "./PrePushLeases.schema.ts"
 import { PrePushLeases } from "./PrePushLeases.service.ts"
 import type { PrePushStep } from "./PrePushPlan.task.ts"
 import { asPush, prePushPlan, runPrePushStep, verifyPrePushWorkflows } from "./PrePushPlan.task.ts"
@@ -167,19 +167,17 @@ const clonedInto = Effect.fnUntraced(function* (input: {
 
 /**
  * The sweep of leases whose process is gone, then this run's lease, before anything else of the run: the CLEANED line
- * when the sweep removed anything, a KEPT line when it kept leases it could not prove gone, and the LEASE line.
+ * when the sweep removed anything, a KEPT line naming each lease it could not prove gone or could not remove, and the
+ * LEASE line.
  */
 const leased = Effect.fnUntraced(function* (): Effect.fn.Return<HeldLease, RepoError, PrePushLeases | Scope.Scope> {
   const leases = yield* PrePushLeases
   const swept = yield* leases.sweep
-  if (swept.leftovers > 0)
-    yield* Console.log(
-      `CLEANED ${swept.leftovers} leftovers of pushes whose process is gone: ${swept.folders} folders, ${swept.refs} refs`
-    )
-  if (A.isReadonlyArrayNonEmpty(swept.kept))
-    yield* Console.log(
-      `KEPT ${swept.kept.length} leftovers that could not be proved gone or removed: bun run beep ci leftovers lists them`
-    )
+  yield* Effect.forEach(
+    sweepLines({ report: swept, what: "leftovers of pushes whose process is gone" }),
+    (line) => Console.log(line),
+    { concurrency: 1, discard: true }
+  )
   const lease = yield* leases.open
   yield* Console.log(
     `LEASE ${lease.name} in ${lease.folder} (${O.getOrElse(lease.fileSystem, () => "file system not read")})`

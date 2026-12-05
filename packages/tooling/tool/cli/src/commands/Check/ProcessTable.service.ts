@@ -1,7 +1,8 @@
 /**
  * The one reader of `/proc` for processes: every process's stat, one process's stat, memory, command line and
  * working folder, whether a pid is gone, the host's memory and load, this process's own stat, boot and PID namespace,
- * and the mount table. What the text means is `ProcessTable.schema.ts`'s; this only reads it.
+ * whether it ignores a hangup, and the mount table. What the text means is `ProcessTable.schema.ts`'s; this only
+ * reads it.
  *
  * **Details**
  *
@@ -30,6 +31,7 @@ import {
   ProcMemory,
   ProcStat,
   bootTagOf,
+  hangupIgnoredOf,
   hostSampleOf,
   mountsOf,
   pidNamespaceOf,
@@ -98,6 +100,8 @@ export interface ProcessTableShape {
   readonly workingFolder: (pid: number) => Effect.Effect<O.Option<string>>
   /** The mounted file systems, from `/proc/self/mountinfo`; none where it cannot be read. */
   readonly mounts: Effect.Effect<O.Option<ReadonlyArray<MountEntry>>>
+  /** Whether this process ignores SIGHUP (`SigIgn` of its status), as under `nohup`; false where it cannot be read. */
+  readonly hangupIgnored: Effect.Effect<boolean>
 }
 
 /** A whole number of at least one, as a folder of `/proc` is named for a process. */
@@ -172,7 +176,25 @@ const tableAt = Effect.fnUntraced(function* (input: {
 
   const mounts: ProcessTableShape["mounts"] = Effect.map(read("self", "mountinfo"), O.map(mountsOf))
 
-  return { stats, stat, memory, commandLine, host, self, boot, pidNamespace, gone, workingFolder, mounts }
+  const hangupIgnored: ProcessTableShape["hangupIgnored"] = Effect.map(
+    read(`${input.self}`, "status"),
+    O.exists(hangupIgnoredOf)
+  )
+
+  return {
+    stats,
+    stat,
+    memory,
+    commandLine,
+    host,
+    self,
+    boot,
+    pidNamespace,
+    gone,
+    workingFolder,
+    mounts,
+    hangupIgnored
+  }
 })
 
 /**

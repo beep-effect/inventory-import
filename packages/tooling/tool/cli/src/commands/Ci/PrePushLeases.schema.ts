@@ -6,9 +6,9 @@
  * **Details**
  *
  * The one thing not to break: nothing is removed unless these rules prove it may be. A name that does not decode as a
- * lease is never a lease; an owner is gone only when another boot, a missing pid or another start time proves it; an
- * old folder goes only when it proves it is this repository's hook's, no process works inside it, and it has not
- * changed for two hours.
+ * lease is never a lease; an owner is gone only when an earlier boot of this machine, a missing pid or another start
+ * time proves it; an old folder goes only when it proves it is this repository's hook's, the processes are read and
+ * none works inside it, no other hook runs, and it has not changed for two hours.
  *
  * @packageDocumentation
  */
@@ -195,8 +195,11 @@ export declare namespace LeaseVerdict {
  *
  * `here` is this process's boot and PID namespace, none where `/proc` cannot be read. `owner` is the stat of the
  * lease's pid now, none when it could not be read, and `gone` is true only when `/proc` was listed and holds no
- * folder for that pid. Dead needs a proof: another boot, no process with the pid, or a process with the pid that
- * started at another tick. An owner in another PID namespace, or a pid that could not be read, is Unknown.
+ * folder for that pid. `local` is true only when the lease's folder is in this machine's lease home, whose name
+ * holds this machine's id. Dead needs a proof: an earlier boot of this machine, no process with the pid, or a process
+ * with the pid that started at another tick. An owner in another PID namespace, a pid that could not be read, or
+ * another boot whose lease has no folder in this machine's home (it may be another machine's, sharing the repository
+ * or the home) is Unknown.
  *
  * @category getters
  */
@@ -205,6 +208,7 @@ export const leaseVerdictOf = (input: {
   readonly here: O.Option<{ readonly boot: BootTag; readonly namespace: number }>
   readonly owner: O.Option<ProcStat>
   readonly gone: boolean
+  readonly local: boolean
 }): LeaseVerdict => {
   const { lease } = input
   if (O.isNone(input.here))
@@ -218,7 +222,12 @@ export const leaseVerdictOf = (input: {
       reason: `its owner ran in another PID namespace (${lease.namespace}), whose processes this one cannot see`
     })
   if (input.here.value.boot !== lease.boot)
-    return LeaseVerdict.make({ state: "Dead", reason: `its owner ran in another boot (${lease.boot})` })
+    return input.local
+      ? LeaseVerdict.make({ state: "Dead", reason: `its owner ran in an earlier boot of this machine (${lease.boot})` })
+      : LeaseVerdict.make({
+          state: "Unknown",
+          reason: `its owner ran in another boot (${lease.boot}) and it has no folder in this machine's lease home, so it may be another machine's`
+        })
   return O.match(input.owner, {
     onNone: () =>
       input.gone
@@ -422,7 +431,10 @@ export declare namespace LegacyRef {
 export class Leftovers extends S.Opaque<Leftovers, { readonly brand: unique symbol }>()(
   S.Struct({
     blind: S.Option(S.String).pipe(
-      S.annotateKey({ description: "Why no owner can be proved gone on this host; none where /proc is read" })
+      S.annotateKey({
+        description:
+          "Why nothing can be proved gone or unused on this host; none where /proc and its processes are read"
+      })
     ),
     leases: S.Array(LeaseLeftover).pipe(S.annotateKey({ description: "The leases, live and dead" })),
     strays: S.Array(Stray).pipe(S.annotateKey({ description: "What is no lease, never removed" })),
@@ -585,7 +597,9 @@ const tooRecent = (input: { readonly modified: O.Option<DateTime.Utc>; readonly 
  * **Details**
  *
  * It may only when it proves it is this repository's hook's, no process works inside it, and it has not changed for
- * two hours. A base folder is empty all its hook's life, so it is also kept while another pre-push hook runs (`hooks`).
+ * two hours. Every one is kept while `blind` says why the processes cannot be read, so none is proved out of use, and
+ * while another pre-push hook runs (`hooks`): a base folder stays empty all its hook's life, and a checkout is idle
+ * while its draft's baseline, which borrows its objects, runs.
  *
  * @category getters
  */
@@ -593,18 +607,21 @@ export const legacyKeptFor = (input: {
   readonly entry: LegacyFolder
   readonly now: DateTime.Utc
   readonly hooks: ReadonlyArray<number>
+  readonly blind: O.Option<string>
 }): O.Option<string> => {
   const { entry } = input
+  if (O.isSome(input.blind)) return input.blind
   if (!entry.ours) return O.some("it does not prove it is this repository's hook's")
   if (entry.inUse) return O.some("a process works inside it")
-  if (LegacyKind.is.Base(entry.kind) && A.isReadonlyArrayNonEmpty(input.hooks))
+  if (A.isReadonlyArrayNonEmpty(input.hooks))
     return O.some(`a pre-push hook is running (pid ${A.join(A.map(input.hooks, String), ", ")})`)
   return tooRecent({ modified: entry.modified, now: input.now })
 }
 
 /**
- * Why an old base ref is kept, none when `ci leftovers --remove` may delete it: while another pre-push hook runs,
- * while its base folder is kept, or until it has been left alone two hours.
+ * Why an old base ref is kept, none when `ci leftovers --remove` may delete it: while the processes cannot be read
+ * (`blind`), while another pre-push hook runs, while its base folder is kept, or until it has been left alone two
+ * hours.
  *
  * @category getters
  */
@@ -613,7 +630,9 @@ export const legacyRefKeptFor = (input: {
   readonly now: DateTime.Utc
   readonly hooks: ReadonlyArray<number>
   readonly folderKept: boolean
+  readonly blind: O.Option<string>
 }): O.Option<string> => {
+  if (O.isSome(input.blind)) return input.blind
   if (A.isReadonlyArrayNonEmpty(input.hooks))
     return O.some(`a pre-push hook is running (pid ${A.join(A.map(input.hooks, String), ", ")})`)
   if (input.folderKept) return O.some("its base folder is kept")

@@ -326,6 +326,21 @@ export const pidNamespaceOf = (link: string): O.Option<number> =>
     (digits) => O.filter(decimal(digits), (inode) => inode >= 1)
   )
 
+/** The hex digits whose lowest bit is set: a mask ending in one of them has bit 0, SIGHUP's, set. */
+const oddHexDigits = ["1", "3", "5", "7", "9", "b", "d", "f"]
+
+/**
+ * Whether a process's `/proc/<pid>/status` says it ignores SIGHUP, as `nohup` leaves it: bit 0 of its `SigIgn` mask.
+ * False when the status holds no such line.
+ *
+ * @category predicates
+ */
+export const hangupIgnoredOf = (status: string): boolean =>
+  O.exists(
+    O.flatMap(Str.match(/^SigIgn:\s*([0-9a-fA-F]+)\s*$/m)(status), (found) => A.get(found, 1)),
+    (mask) => A.contains(oddHexDigits, Str.toLowerCase(Str.slice(-1)(mask)))
+  )
+
 /**
  * A mounted file system: where it is mounted and its type
  *

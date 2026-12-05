@@ -36,6 +36,7 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { $I } from "../../internal/identity.ts"
+import type { ProcStat } from "../Check/ProcessTable.schema.ts"
 import { fileSystemAt, isMemoryFileSystem } from "../Check/ProcessTable.schema.ts"
 import { ProcessTable } from "../Check/ProcessTable.service.ts"
 import {
@@ -73,9 +74,10 @@ const refFolder = "refs/beep/pre-push/"
 export interface PrePushLeasesShape {
   /**
    * The folder this repository's leases live in: `${XDG_CACHE_HOME or HOME/.cache}/beep/pre-push/<key>`, the key the
-   * first 16 hex digits of the SHA-256 of the repository's common git folder, so every worktree of one clone shares it
-   * and no other repository's leases are in it. A `RepoError` when it would be on a tmpfs or a ramfs, before anything
-   * is made there.
+   * first 16 hex digits of the SHA-256 of this machine's id and the repository's common git folder, so every worktree
+   * of one clone shares it and no other repository's or machine's leases are in it. Made when missing; a `RepoError`
+   * when it would be on a tmpfs or a ramfs, before anything is made there. The sweep and the listing read the same
+   * folder without refusing a tmpfs and without making it.
    */
   readonly home: Effect.Effect<LeaseHome, RepoError>
   /**
@@ -144,9 +146,21 @@ interface RefOutcome {
   readonly kept: O.Option<string>
 }
 
+/** The lease home as it is, neither refused nor made, and whether this machine's id is in its key. */
+interface Located {
+  readonly home: LeaseHome
+  readonly machine: boolean
+}
+
 const decodeLeaseName = S.decodeOption(PrePushLeaseName)
 
-const make = Effect.gen(function* () {
+const make = Effect.fnUntraced(function* (input: {
+  readonly machineId: string
+}): Effect.fn.Return<
+  PrePushLeasesShape,
+  never,
+  Repo | ProcessTable | FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner
+> {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   const repo = yield* Repo
@@ -204,7 +218,13 @@ const make = Effect.gen(function* () {
     return yield* fs.realPath(here).pipe(Effect.mapError(failed(here)))
   })
 
-  const home: PrePushLeasesShape["home"] = Effect.gen(function* () {
+  /** This machine's id, none where its file cannot be read: a home shared by machines holds one key for each. */
+  const machineId = fs
+    .readFileString(input.machineId)
+    .pipe(Effect.map(Str.trim), Effect.option, Effect.map(O.filter(Str.isNonEmpty)))
+
+  /** The lease home and the file system it is on, as they are: nothing is refused or made here. */
+  const locate: Effect.Effect<Located, RepoError> = Effect.gen(function* () {
     const named = yield* Config.all({
       cache: Config.option(Config.String("XDG_CACHE_HOME")),
       home: Config.option(Config.String("HOME"))
@@ -219,13 +239,23 @@ const make = Effect.gen(function* () {
         message: "Neither XDG_CACHE_HOME nor HOME names a folder, so the hook has no folder on disk for its checkouts."
       })
     const common = yield* commonDir
-    const digest = yield* repo.sha256(new TextEncoder().encode(common))
+    const machine = yield* machineId
+    const keyed = O.match(machine, { onNone: () => common, onSome: (id) => `${id}\n${common}` })
+    const digest = yield* repo.sha256(new TextEncoder().encode(keyed))
     const key = Str.slice(0, 16)(digest)
     const folder = path.join(cache.value, "beep", "pre-push", key)
-    // The file system is read before anything is made, from the nearest folder that already exists.
+    // The file system is read from the nearest folder that already exists, before anything is made.
     const above = yield* nearestExisting(folder)
     const mounts = yield* table.mounts
     const fileSystem = O.flatMap(mounts, (each) => fileSystemAt({ mounts: each, path: above }))
+    const there = yield* isFolder(folder)
+    const real = there ? yield* fs.realPath(folder).pipe(Effect.mapError(failed(folder))) : folder
+    return { home: LeaseHome.make({ folder: real, fileSystem }), machine: O.isSome(machine) }
+  })
+
+  const home: PrePushLeasesShape["home"] = Effect.gen(function* () {
+    const { home: found } = yield* locate
+    const { folder, fileSystem } = found
     if (O.exists(fileSystem, isMemoryFileSystem))
       return yield* RepoError.make({
         path: folder,
@@ -383,22 +413,32 @@ const make = Effect.gen(function* () {
     }
   })
 
-  /** Each lease found, with what this process can prove of its owner. */
-  const judged = Effect.fnUntraced(function* (
-    leases: ReadonlyArray<FoundLease>
-  ): Effect.fn.Return<ReadonlyArray<LeaseLeftover>> {
+  /**
+   * Each lease found, with what this process can prove of its owner; `machine` says the home's key holds this
+   * machine's id, so a folder found in it is this machine's.
+   */
+  const judged = Effect.fnUntraced(function* (input: {
+    readonly leases: ReadonlyArray<FoundLease>
+    readonly machine: boolean
+  }): Effect.fn.Return<ReadonlyArray<LeaseLeftover>> {
     const boot = yield* table.boot
     const namespace = yield* table.pidNamespace
     const here = O.all({ boot, namespace })
     return yield* Effect.forEach(
-      leases,
+      input.leases,
       Effect.fnUntraced(function* (found: FoundLease): Effect.fn.Return<LeaseLeftover> {
         const owner = yield* table.stat(found.lease.pid)
         const gone = yield* table.gone(found.lease.pid)
         return LeaseLeftover.make({
           name: found.name,
           lease: found.lease,
-          verdict: leaseVerdictOf({ lease: found.lease, here, owner, gone }),
+          verdict: leaseVerdictOf({
+            lease: found.lease,
+            here,
+            owner,
+            gone,
+            local: input.machine && O.isSome(found.folder)
+          }),
           folder: found.folder,
           ref: found.ref
         })
@@ -408,9 +448,10 @@ const make = Effect.gen(function* () {
   })
 
   const sweep: PrePushLeasesShape["sweep"] = Effect.gen(function* () {
-    const where = yield* home
+    const located = yield* locate
+    const where = located.home
     const found = yield* scan(where.folder)
-    const leases = yield* judged(found.leases)
+    const leases = yield* judged({ leases: found.leases, machine: located.machine })
     const outcomes = yield* Effect.forEach(
       leases,
       Effect.fnUntraced(function* (leftover: LeaseLeftover): Effect.fn.Return<SweepOutcome> {
@@ -452,31 +493,42 @@ const make = Effect.gen(function* () {
     )
   })
 
+  /** Whether `objects` is the `.git/objects` of a checkout the hook made before leases, a `beep-pre-push-` folder. */
+  const isOldCheckoutObjects = (objects: string) =>
+    path.basename(objects) === "objects" &&
+    path.basename(path.dirname(objects)) === ".git" &&
+    O.exists(legacyKindOf(path.basename(path.dirname(path.dirname(objects)))), LegacyKind.is.Clone)
+
   /**
-   * Whether a clone's objects folder borrows this repository's objects (`ours`): directly, as the hook's checkout
-   * does, or through the one clone it borrows from, as a draft's baseline, cloned from the checkout, does.
+   * Whether an old folder's objects folder borrows this repository's objects (`ours`). A checkout must name them
+   * itself, as the hook's checkout did. Only a draft's baseline may reach them through one more folder, and that folder
+   * must be a checkout of the hook's, which the baseline was cloned from.
    */
   const borrowsOurs = Effect.fnUntraced(function* (input: {
     readonly objects: string
     readonly ours: string
+    readonly kind: LegacyKind
   }): Effect.fn.Return<boolean> {
     const direct = yield* alternatesOf(input.objects)
     if (A.contains(direct, input.ours)) return true
-    const further = yield* Effect.forEach(direct, alternatesOf, { concurrency: 1 })
+    if (!LegacyKind.is.Baseline(input.kind)) return false
+    const further = yield* Effect.forEach(A.filter(direct, isOldCheckoutObjects), alternatesOf, { concurrency: 1 })
     return A.some(further, (each) => A.contains(each, input.ours))
   })
 
-  /** The working folder of every process this user may read. */
-  const workingFolders = Effect.gen(function* () {
-    const stats = yield* table.stats.pipe(Effect.orElseSucceed(() => []))
+  /** The working folder of every process in `stats` this user may read. */
+  const workingFolders = Effect.fnUntraced(function* (
+    stats: ReadonlyArray<ProcStat>
+  ): Effect.fn.Return<ReadonlyArray<string>> {
     const folders = yield* Effect.forEach(stats, (stat) => table.workingFolder(stat.pid), { concurrency: 16 })
     return A.getSomes(folders)
   })
 
-  /** The pids of other pre-push hooks running now, by their command lines. */
-  const runningHooks = Effect.gen(function* () {
+  /** The pids of other pre-push hooks among `stats`, by their command lines. */
+  const runningHooks = Effect.fnUntraced(function* (
+    stats: ReadonlyArray<ProcStat>
+  ): Effect.fn.Return<ReadonlyArray<number>> {
     const self = yield* Effect.option(table.self)
-    const stats = yield* table.stats.pipe(Effect.orElseSucceed(() => []))
     const others = A.filter(stats, (stat) => !O.exists(self, (own) => own.pid === stat.pid))
     const hooks = yield* Effect.filter(
       others,
@@ -502,16 +554,21 @@ const make = Effect.gen(function* () {
     readonly legacyIn: ReadonlyArray<string>
     readonly measure: boolean
   }): Effect.fn.Return<Leftovers, RepoError> {
-    const where = yield* home
-    const found = yield* scan(where.folder)
-    const leases = yield* judged(found.leases)
+    const located = yield* locate
+    const found = yield* scan(located.home.folder)
+    const leases = yield* judged({ leases: found.leases, machine: located.machine })
     const boot = yield* table.boot
-    const blind = O.isSome(boot)
-      ? O.none<string>()
-      : O.some("/proc cannot be read here, so no owner can be proved gone and nothing is swept")
+    // No process proved gone or out of use without both the boot and the list of processes.
+    const listed = yield* Effect.option(table.stats)
+    const blind = O.isNone(boot)
+      ? O.some("/proc cannot be read here, so no owner can be proved gone and nothing is swept")
+      : O.isNone(listed)
+        ? O.some("the processes in /proc cannot be listed here, so no folder can be proved unused and nothing is swept")
+        : O.none<string>()
+    const stats = O.getOrElse(listed, A.empty<ProcStat>)
     const common = yield* commonDir
     const ours = yield* fs.realPath(path.join(common, "objects")).pipe(Effect.mapError(failed(common)))
-    const cwds = yield* workingFolders
+    const cwds = yield* workingFolders(stats)
     const dirs = A.dedupe(input.legacyIn)
     const candidates = yield* Effect.forEach(
       dirs,
@@ -550,7 +607,7 @@ const make = Effect.gen(function* () {
         )
         const owned = base
           ? A.contains(found.baseRefs, `${refFolder}${candidate.name}`)
-          : yield* borrowsOurs({ objects: path.join(folder, ".git", "objects"), ours })
+          : yield* borrowsOurs({ objects: path.join(folder, ".git", "objects"), ours, kind })
         const kib = input.measure ? yield* sizeOf(folder) : O.none<number>()
         return O.some(
           LegacyFolder.make({
@@ -586,7 +643,7 @@ const make = Effect.gen(function* () {
         LeaseState.is.Live(leftover.verdict.state) ? O.some(leftover.lease.pid) : O.none()
       )
     )
-    const running = yield* runningHooks
+    const running = yield* runningHooks(stats)
     const hooks = A.filter(running, (pid) => !A.contains(liveOwners, pid))
     return Leftovers.make({
       blind,
@@ -606,7 +663,7 @@ const make = Effect.gen(function* () {
     const folders = yield* Effect.forEach(
       found.legacy,
       Effect.fnUntraced(function* (entry: LegacyFolder): Effect.fn.Return<FolderOutcome> {
-        const keptFor = legacyKeptFor({ entry, now, hooks: found.hooks })
+        const keptFor = legacyKeptFor({ entry, now, hooks: found.hooks, blind: found.blind })
         if (O.isSome(keptFor))
           return { folder: entry.folder, removed: false, kept: O.some(`${entry.folder}: ${keptFor.value}`) }
         const notRemoved = yield* removeFolder({
@@ -623,7 +680,7 @@ const make = Effect.gen(function* () {
         const folderKept = O.exists(ref.folder, (folder) =>
           A.some(folders, (each) => each.folder === folder && !each.removed)
         )
-        const keptFor = legacyRefKeptFor({ ref, now, hooks: found.hooks, folderKept })
+        const keptFor = legacyRefKeptFor({ ref, now, hooks: found.hooks, folderKept, blind: found.blind })
         if (O.isSome(keptFor)) return { removed: false, kept: O.some(`${ref.ref}: ${keptFor.value}`) }
         const notDeleted = yield* deleteRef(ref.ref)
         return { removed: O.isNone(notDeleted), kept: notDeleted }
@@ -651,7 +708,8 @@ const make = Effect.gen(function* () {
  */
 export class PrePushLeases extends Context.Service<PrePushLeases, PrePushLeasesShape>()($I.id("PrePushLeases")) {
   /**
-   * The leases of the repository `Repo` names, read through the process table.
+   * The leases of the repository `Repo` names, read through the process table, keyed by this machine's
+   * `/etc/machine-id`.
    *
    * @category layers
    */
@@ -659,13 +717,27 @@ export class PrePushLeases extends Context.Service<PrePushLeases, PrePushLeasesS
     PrePushLeases,
     never,
     Repo | ProcessTable | FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner
-  > = Layer.effect(PrePushLeases, make)
+  > = Layer.effect(PrePushLeases, make({ machineId: "/etc/machine-id" }))
+
+  /**
+   * The leases keyed by the machine id in the file at `machineId`: for a test, a file of its fixture.
+   *
+   * @category layers
+   */
+  static readonly layerAt = (input: {
+    readonly machineId: string
+  }): Layer.Layer<
+    PrePushLeases,
+    never,
+    Repo | ProcessTable | FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner
+  > => Layer.effect(PrePushLeases, make(input))
 }
 
 /**
- * `ci leftovers`: lists every leftover of the pre-push hook and always succeeds. With `remove` it then runs the sweep
- * the hook runs at its start, and removes the hook's old folders in `legacyIn` (with the temporary folder and /tmp)
- * and its old base refs that may go.
+ * `ci leftovers`: lists every leftover of the pre-push hook, a lease home on a tmpfs included; it fails only when git
+ * cannot read the repository. With `remove` it then runs the sweep the hook runs at its start, and removes the hook's
+ * old folders in `legacyIn` (with the temporary folder and /tmp) and its old base refs that may go; where the processes
+ * cannot be read it removes nothing and says so.
  *
  * @category programs
  */
@@ -680,19 +752,16 @@ export const ciLeftovers = Effect.fn("PrePushLeases.ciLeftovers")(function* (inp
   const now = yield* DateTime.now
   yield* Effect.forEach(leftoverLines({ found, now }), (line) => Console.log(line), { concurrency: 1, discard: true })
   if (!input.remove) return
-  if (O.isSome(found.blind)) {
-    yield* Console.log(`NOTHING SWEPT  ${found.blind.value}`)
-  } else {
-    const swept = yield* leases.sweep
-    yield* Effect.forEach(
-      sweepLines({ report: swept, what: "leftovers of pushes whose process is gone" }),
-      (line) => Console.log(line),
-      {
-        concurrency: 1,
-        discard: true
-      }
-    )
-  }
+  if (O.isSome(found.blind)) return yield* Console.log(`NOTHING SWEPT  ${found.blind.value}`)
+  const swept = yield* leases.sweep
+  yield* Effect.forEach(
+    sweepLines({ report: swept, what: "leftovers of pushes whose process is gone" }),
+    (line) => Console.log(line),
+    {
+      concurrency: 1,
+      discard: true
+    }
+  )
   const removed = yield* leases.removeLegacy({ legacyIn })
   yield* Effect.forEach(
     sweepLines({ report: removed, what: "leftovers of the hook before leases" }),

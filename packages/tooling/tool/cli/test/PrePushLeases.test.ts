@@ -28,10 +28,11 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as TestClock from "effect/testing/TestClock"
 
 import { Repo } from "../src/Repo.service.ts"
 import type { ProcStat } from "../src/commands/Check/ProcessTable.schema.ts"
-import { fileSystemAt, mountsOf, procStatOf } from "../src/commands/Check/ProcessTable.schema.ts"
+import { fileSystemAt, hangupIgnoredOf, mountsOf, procStatOf } from "../src/commands/Check/ProcessTable.schema.ts"
 import { ProcessTable } from "../src/commands/Check/ProcessTable.service.ts"
 import { passLine } from "../src/commands/Ci/PrePush.task.ts"
 import {
@@ -59,13 +60,13 @@ const statOf = (input: { readonly pid: number; readonly start: number }): ProcSt
   O.getOrThrow(procStatOf(statLine({ pid: input.pid, name: "bun", ppid: 1, start: input.start })))
 
 const decodeName = S.decodeOption(PrePushLeaseName)
-const encodeName = S.encodeSync(PrePushLeaseName)
+const encodeName = S.encodeOption(PrePushLeaseName)
 
 describe("a lease's name", () => {
   it("round-trips its owner, and nothing else is taken for a lease", () => {
     const lease = O.getOrThrow(decodeName("a9c2f0cf-4026531836-1234-98765-k3"))
     expect(lease).toEqual(PrePushLease.make({ boot, namespace, pid: 1234, startTicks: 98765, nonce: "k3" }))
-    expect(encodeName(lease)).toBe("a9c2f0cf-4026531836-1234-98765-k3")
+    expect(encodeName(lease)).toEqual(O.some("a9c2f0cf-4026531836-1234-98765-k3"))
     expect(
       A.map(
         [
@@ -90,7 +91,7 @@ describe("a lease's owner", () => {
 
   it("is alive only while its pid has the start time it was stamped with, on the same boot and namespace", () => {
     const verdict = (input: { readonly owner: O.Option<ProcStat>; readonly gone: boolean }) =>
-      leaseVerdictOf({ lease, here, owner: input.owner, gone: input.gone }).state
+      leaseVerdictOf({ lease, here, owner: input.owner, gone: input.gone, local: true }).state
     expect(verdict({ owner: O.some(statOf({ pid: 200, start: 7000 })), gone: false })).toBe("Live")
     expect(verdict({ owner: O.some(statOf({ pid: 200, start: 9000 })), gone: false })).toBe("Dead")
     expect(verdict({ owner: O.none(), gone: true })).toBe("Dead")
@@ -98,15 +99,26 @@ describe("a lease's owner", () => {
     expect(verdict({ owner: O.none(), gone: false })).toBe("Unknown")
   })
 
-  it("is gone when it ran in another boot, and doubted in another namespace or without /proc", () => {
+  it("is gone when it ran in an earlier boot of this machine, and doubted in another namespace or without /proc", () => {
     const live = O.some(statOf({ pid: 200, start: 7000 }))
+    const laterBoot = O.some({ boot: "0badbeef", namespace })
+    expect(leaseVerdictOf({ lease, here: laterBoot, owner: live, gone: false, local: true }).state).toBe("Dead")
     expect(
-      leaseVerdictOf({ lease, here: O.some({ boot: "0badbeef", namespace }), owner: live, gone: false }).state
-    ).toBe("Dead")
-    expect(
-      leaseVerdictOf({ lease, here: O.some({ boot, namespace: 4026532000 }), owner: O.none(), gone: true }).state
+      leaseVerdictOf({
+        lease,
+        here: O.some({ boot, namespace: 4026532000 }),
+        owner: O.none(),
+        gone: true,
+        local: true
+      }).state
     ).toBe("Unknown")
-    expect(leaseVerdictOf({ lease, here: O.none(), owner: O.none(), gone: true }).state).toBe("Unknown")
+    expect(leaseVerdictOf({ lease, here: O.none(), owner: O.none(), gone: true, local: true }).state).toBe("Unknown")
+  })
+
+  it("is doubted when it ran in another boot and has no folder in this machine's lease home", () => {
+    // Every machine's first PID namespace has the same inode, so only the home's machine key tells two machines apart.
+    const laterBoot = O.some({ boot: "0badbeef", namespace })
+    expect(leaseVerdictOf({ lease, here: laterBoot, owner: O.none(), gone: true, local: false }).state).toBe("Unknown")
   })
 })
 
@@ -157,19 +169,41 @@ describe("the hook's old folders", () => {
   })
 
   it("go only when they are this repository's hook's, no process works inside, and two hours passed", () => {
-    expect(legacyKeptFor({ entry: clone, now, hooks: [] })).toEqual(O.none())
-    expect(O.isSome(legacyKeptFor({ entry: LegacyFolder.make({ ...clone, ours: false }), now, hooks: [] }))).toBe(true)
-    expect(O.isSome(legacyKeptFor({ entry: LegacyFolder.make({ ...clone, inUse: true }), now, hooks: [] }))).toBe(true)
+    expect(legacyKeptFor({ entry: clone, now, hooks: [], blind: O.none() })).toEqual(O.none())
     expect(
-      O.isSome(legacyKeptFor({ entry: LegacyFolder.make({ ...clone, modified: hoursAgo(1) }), now, hooks: [] }))
+      O.isSome(legacyKeptFor({ entry: LegacyFolder.make({ ...clone, ours: false }), now, hooks: [], blind: O.none() }))
     ).toBe(true)
     expect(
-      O.isSome(legacyKeptFor({ entry: LegacyFolder.make({ ...clone, modified: O.none() }), now, hooks: [] }))
+      O.isSome(legacyKeptFor({ entry: LegacyFolder.make({ ...clone, inUse: true }), now, hooks: [], blind: O.none() }))
+    ).toBe(true)
+    expect(
+      O.isSome(
+        legacyKeptFor({
+          entry: LegacyFolder.make({ ...clone, modified: hoursAgo(1) }),
+          now,
+          hooks: [],
+          blind: O.none()
+        })
+      )
+    ).toBe(true)
+    expect(
+      O.isSome(
+        legacyKeptFor({ entry: LegacyFolder.make({ ...clone, modified: O.none() }), now, hooks: [], blind: O.none() })
+      )
     ).toBe(true)
     // An empty base folder is kept while any hook runs: nothing works inside it even while its hook lives.
     const base = LegacyFolder.make({ ...clone, kind: "Base", folder: "/work/tmp/beep-base-3F6hYV" })
-    expect(O.isSome(legacyKeptFor({ entry: base, now, hooks: [4242] }))).toBe(true)
-    expect(legacyKeptFor({ entry: base, now, hooks: [] })).toEqual(O.none())
+    expect(O.isSome(legacyKeptFor({ entry: base, now, hooks: [4242], blind: O.none() }))).toBe(true)
+    expect(legacyKeptFor({ entry: base, now, hooks: [], blind: O.none() })).toEqual(O.none())
+    // So is a checkout: idle in its own folder while its draft's baseline, which borrows its objects, runs.
+    expect(O.isSome(legacyKeptFor({ entry: clone, now, hooks: [4242], blind: O.none() }))).toBe(true)
+  })
+
+  it("all stay where the processes cannot be read, since none is then proved out of use", () => {
+    const blind = O.some("the processes in /proc cannot be listed here")
+    expect(legacyKeptFor({ entry: clone, now, hooks: [], blind })).toEqual(blind)
+    const ref = LegacyRef.make({ ref: "refs/beep/pre-push/beep-base-3F6hYV", folder: O.none(), modified: hoursAgo(5) })
+    expect(legacyRefKeptFor({ ref, now, hooks: [], folderKept: false, blind })).toEqual(blind)
   })
 
   it("leave their base ref while a hook runs, while the base folder is kept, or for two hours", () => {
@@ -178,12 +212,18 @@ describe("the hook's old folders", () => {
       folder: O.none(),
       modified: hoursAgo(5)
     })
-    expect(legacyRefKeptFor({ ref, now, hooks: [], folderKept: false })).toEqual(O.none())
-    expect(O.isSome(legacyRefKeptFor({ ref, now, hooks: [4242], folderKept: false }))).toBe(true)
-    expect(O.isSome(legacyRefKeptFor({ ref, now, hooks: [], folderKept: true }))).toBe(true)
+    expect(legacyRefKeptFor({ ref, now, hooks: [], folderKept: false, blind: O.none() })).toEqual(O.none())
+    expect(O.isSome(legacyRefKeptFor({ ref, now, hooks: [4242], folderKept: false, blind: O.none() }))).toBe(true)
+    expect(O.isSome(legacyRefKeptFor({ ref, now, hooks: [], folderKept: true, blind: O.none() }))).toBe(true)
     expect(
       O.isSome(
-        legacyRefKeptFor({ ref: LegacyRef.make({ ...ref, modified: hoursAgo(1) }), now, hooks: [], folderKept: false })
+        legacyRefKeptFor({
+          ref: LegacyRef.make({ ...ref, modified: hoursAgo(1) }),
+          now,
+          hooks: [],
+          folderKept: false,
+          blind: O.none()
+        })
       )
     ).toBe(true)
   })
@@ -198,6 +238,16 @@ describe("the hook's old folders", () => {
     expect(isPushHook(line(["bun", "src/bin.main.ts", "ci", "preflight", "HEAD"]))).toBe(true)
     expect(isPushHook(line(["bun", "src/bin.main.ts", "ci", "leftovers"]))).toBe(false)
     expect(isPushHook(line(["bun", "src/bin.main.ts", "check", "run", "--", "turbo", "run", "pre-push"]))).toBe(false)
+  })
+})
+
+describe("a hangup", () => {
+  it("is ignored only when bit 0 of the status's SigIgn mask is set, as nohup leaves it", () => {
+    const status = (mask: string) =>
+      `Name:\tbun\nSigBlk:\t0000000000000000\nSigIgn:\t${mask}\nSigCgt:\t0000000180004a02\n`
+    const masks = ["0000000000000001", "0000000000000003", "000000000000000F", "0000000000001000", "0000000000000000"]
+    expect(A.map(masks, (mask) => hangupIgnoredOf(status(mask)))).toEqual([true, true, true, false, false])
+    expect(hangupIgnoredOf("Name:\tbun\n")).toBe(false)
   })
 })
 
@@ -239,11 +289,13 @@ interface Fixture {
 }
 
 /**
- * Runs `body` in a git repository of its own with a fixture `/proc`, a cache in the fixture (on a tmpfs when
- * `memoryCache`, on one disk with everything else otherwise), and the leases over them; nothing of the host is read.
+ * Runs `body` in a git repository of its own with a fixture `/proc` (with no boot id when `blind`), a machine id, a
+ * cache in the fixture (on a tmpfs when `memoryCache`, on one disk with everything else otherwise), and the leases
+ * over them; nothing of the host is read.
  */
 const withLeases = <A, E>(input: {
   readonly memoryCache: boolean
+  readonly blind?: boolean
   readonly body: (fixture: Fixture) => Effect.Effect<A, E, Needs>
 }) =>
   inGitTree(
@@ -257,13 +309,15 @@ const withLeases = <A, E>(input: {
       const root = yield* fs.realPath(repo.root)
       const proc = path.join(root, ".fixture-proc")
       const cache = path.join(root, ".fixture-cache")
+      const machineId = path.join(root, ".fixture-machine-id")
       yield* fs.makeDirectory(cache, { recursive: true })
+      yield* fs.writeFileString(machineId, "0123456789abcdef0123456789abcdef\n")
       yield* writeProc({
         root: proc,
         files: R.union(
           procFiles({ processes }),
           {
-            "sys/kernel/random/boot_id": `${boot}-1111-2222-3333-444455556666\n`,
+            ...(input.blind === true ? {} : { "sys/kernel/random/boot_id": `${boot}-1111-2222-3333-444455556666\n` }),
             "self/mountinfo": input.memoryCache ? `${onDisk}40 22 0:40 / ${cache} rw - tmpfs tmpfs rw\n` : onDisk
           },
           (_, given) => given
@@ -273,7 +327,9 @@ const withLeases = <A, E>(input: {
       yield* fs.symlink(`pid:[${namespace}]`, path.join(proc, "self", "ns", "pid"))
       const git = (args: ReadonlyArray<string>) =>
         repo.run("git", args).pipe(Effect.map((answer) => Str.trim(answer.stdout)))
-      const leases = PrePushLeases.layer.pipe(Layer.provide(ProcessTable.layerAt({ procRoot: proc, self: 100 })))
+      const leases = PrePushLeases.layerAt({ machineId }).pipe(
+        Layer.provide(ProcessTable.layerAt({ procRoot: proc, self: 100 }))
+      )
       return yield* input.body({ root, cache, git }).pipe(
         Effect.provide(leases),
         Effect.provideService(
@@ -303,14 +359,16 @@ describe("the sweep at a hook's start", () => {
           const gone = `${boot}-${namespace}-300-5555-aa`
           const reused = `${boot}-${namespace}-400-1234-bb`
           const earlierBoot = `0badbeef-${namespace}-200-7000-cc`
+          // Another boot with no folder in this machine's home: it may be another machine's, sharing the repository.
+          const otherMachine = `0badbeef-${namespace}-300-5555-ee`
           const elsewhere = `${boot}-4026532000-300-5555-dd`
           yield* Effect.forEach(
-            [live, gone, reused, elsewhere, "beep-pre-push-AbC123"],
+            [live, gone, reused, earlierBoot, elsewhere, "beep-pre-push-AbC123"],
             (name) => fs.makeDirectory(path.join(home.folder, name, "tmp"), { recursive: true }),
             { concurrency: 1, discard: true }
           )
           yield* Effect.forEach(
-            [live, gone, earlierBoot, "beep-base-Xy12Ab"],
+            [live, gone, earlierBoot, otherMachine, "beep-base-Xy12Ab"],
             (name) => git(["update-ref", `refs/beep/pre-push/${name}`, "HEAD"]),
             { concurrency: 1, discard: true }
           )
@@ -319,12 +377,13 @@ describe("the sweep at a hook's start", () => {
           const refs = yield* git(["for-each-ref", "--format=%(refname)", "refs/beep/pre-push/"])
           expect({ leftovers: report.leftovers, folders: report.folders, refs: report.refs }).toEqual({
             leftovers: 3,
-            folders: 2,
+            folders: 3,
             refs: 2
           })
-          expect(report.kept).toHaveLength(1)
+          expect(report.kept).toHaveLength(2)
           expect(A.sort(left, Order.String)).toEqual(A.sort([live, elsewhere, "beep-pre-push-AbC123"], Order.String))
           expect(Str.split("\n")(refs)).toEqual([
+            `refs/beep/pre-push/${otherMachine}`,
             "refs/beep/pre-push/a9c2f0cf-4026531836-200-7000-k3",
             "refs/beep/pre-push/beep-base-Xy12Ab"
           ])
@@ -342,6 +401,21 @@ describe("a lease's folder", () => {
         const refused = yield* Effect.flip(leases.home)
         expect(refused.message).toContain("is on a tmpfs, where a checkout is held in memory")
         expect(refused.message).toContain("Set XDG_CACHE_HOME to a folder on disk")
+      })
+    })
+  )
+
+  it.effect("on a tmpfs is still listed and swept, and neither makes it", () =>
+    withLeases({
+      memoryCache: true,
+      body: Effect.fnUntraced(function* ({ cache }: Fixture): Effect.fn.Return<void, unknown, Needs> {
+        const fs = yield* FileSystem.FileSystem
+        const path = yield* Path.Path
+        const leases = yield* PrePushLeases
+        const found = yield* leases.leftovers({ legacyIn: [], measure: false })
+        const swept = yield* leases.sweep
+        const made = yield* fs.exists(path.join(cache, "beep"))
+        expect([found.leases, swept.leftovers, made]).toEqual([[], 0, false])
       })
     })
   )
@@ -398,6 +472,16 @@ describe("the listing of leftovers", () => {
             )
         yield* alternates({ folder: "beep-pre-push-AbC123", names: `${objects}\n` })
         yield* alternates({ folder: "beep-pre-push-Zz9999", names: "/work/other/.git/objects\n" })
+        // Through one more folder: a baseline through the hook's checkout is ours; a checkout, or a baseline through
+        // any other clone, is not.
+        const checkoutObjects = path.join(temporary, "beep-pre-push-AbC123", ".git", "objects")
+        yield* alternates({ folder: "beep-pre-push-Two222", names: `${checkoutObjects}\n` })
+        yield* alternates({ folder: "beep-baseline-Bb1111", names: `${checkoutObjects}\n` })
+        yield* alternates({ folder: "other-clone", names: `${objects}\n` })
+        yield* alternates({
+          folder: "beep-baseline-Cc2222",
+          names: `${path.join(temporary, "other-clone", ".git", "objects")}\n`
+        })
         yield* fs.makeDirectory(path.join(temporary, "beep-base-Xy12Ab"))
         yield* git(["update-ref", "refs/beep/pre-push/beep-base-Xy12Ab", "HEAD"])
         const found = yield* leases.leftovers({ legacyIn: [temporary], measure: false })
@@ -407,10 +491,64 @@ describe("the listing of leftovers", () => {
           )
         expect(byFolder("beep-pre-push-AbC123")).toEqual(O.some(["Clone", true]))
         expect(byFolder("beep-pre-push-Zz9999")).toEqual(O.some(["Clone", false]))
+        expect(byFolder("beep-pre-push-Two222")).toEqual(O.some(["Clone", false]))
+        expect(byFolder("beep-baseline-Bb1111")).toEqual(O.some(["Baseline", true]))
+        expect(byFolder("beep-baseline-Cc2222")).toEqual(O.some(["Baseline", false]))
+        expect(byFolder("other-clone")).toEqual(O.none())
         expect(byFolder("beep-base-Xy12Ab")).toEqual(O.some(["Base", true]))
         expect(A.map(found.legacyRefs, (each) => [each.ref, each.folder])).toEqual([
           ["refs/beep/pre-push/beep-base-Xy12Ab", O.some(path.join(temporary, "beep-base-Xy12Ab"))]
         ])
+      })
+    })
+  )
+})
+
+/** An old checkout of this repository in the fixture's temporary folder, last changed at 00:00, and the clock at 03:00. */
+const oldCheckout = Effect.fnUntraced(function* (input: {
+  readonly root: string
+}): Effect.fn.Return<string, unknown, FileSystem.FileSystem | Path.Path> {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const temporary = path.join(input.root, ".fixture-tmp")
+  const folder = path.join(temporary, "beep-pre-push-Old111")
+  const objects = yield* fs.realPath(path.join(input.root, ".git", "objects"))
+  yield* fs.makeDirectory(path.join(folder, ".git", "objects", "info"), { recursive: true })
+  yield* fs.writeFileString(path.join(folder, ".git", "objects", "info", "alternates"), `${objects}\n`)
+  const midnight = DateTime.makeUnsafe("2020-01-01T00:00:00Z").pipe(DateTime.toEpochMillis) / 1000
+  yield* fs.utimes(path.join(folder, ".git"), midnight, midnight)
+  yield* fs.utimes(folder, midnight, midnight)
+  yield* DateTime.makeUnsafe("2020-01-01T03:00:00Z").pipe(DateTime.toEpochMillis, TestClock.setTime)
+  return temporary
+})
+
+describe("the removal of the hook's old folders", () => {
+  it.effect("takes an old checkout of this repository that nothing works in, three hours untouched", () =>
+    withLeases({
+      memoryCache: false,
+      body: Effect.fnUntraced(function* ({ root }: Fixture): Effect.fn.Return<void, unknown, Needs> {
+        const leases = yield* PrePushLeases
+        const temporary = yield* oldCheckout({ root })
+        const report = yield* leases.removeLegacy({ legacyIn: [temporary] })
+        expect([report.folders, report.kept]).toEqual([1, []])
+      })
+    })
+  )
+
+  it.effect("removes nothing where the processes cannot be read, and says why", () =>
+    withLeases({
+      memoryCache: false,
+      blind: true,
+      body: Effect.fnUntraced(function* ({ root }: Fixture): Effect.fn.Return<void, unknown, Needs> {
+        const fs = yield* FileSystem.FileSystem
+        const path = yield* Path.Path
+        const leases = yield* PrePushLeases
+        const temporary = yield* oldCheckout({ root })
+        const report = yield* leases.removeLegacy({ legacyIn: [temporary] })
+        const left = yield* fs.exists(path.join(temporary, "beep-pre-push-Old111"))
+        expect([report.folders, left]).toEqual([0, true])
+        expect(report.kept).toHaveLength(1)
+        expect(A.join(report.kept, " ")).toContain("/proc cannot be read here")
       })
     })
   )

@@ -193,6 +193,7 @@ export const tableInMemory = (listings: Ref.Ref<number>): Layer.Layer<ProcessTab
       return yield* Effect.succeedNone
     })
     const mounts: ProcessTableShape["mounts"] = Effect.succeedNone
+    const hangupIgnored: ProcessTableShape["hangupIgnored"] = Effect.succeed(false)
     return ProcessTable.of({
       stats,
       stat,
@@ -204,6 +205,7 @@ export const tableInMemory = (listings: Ref.Ref<number>): Layer.Layer<ProcessTab
       pidNamespace,
       gone,
       workingFolder,
-      mounts
+      mounts,
+      hangupIgnored
     })
   })
