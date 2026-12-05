@@ -6,8 +6,8 @@
  * **Details**
  *
  * A module's summary is the first sentence of the leading documentation
- * comment of its installed `src/` file. A package entry whose `src/index.ts`
- * has no prose falls back to its `package.json` description; a module with
+ * comment in its installed source. A package whose entry module has no prose
+ * falls back to its manifest description; a module with
  * neither has no summary. Nothing is read from the reference checkout.
  *
  * @packageDocumentation
@@ -140,7 +140,7 @@ const patternTarget: {
  *
  * `exportsMap` — A package `exports` map whose targets are paths or blocked.
  *
- * `subpath` — The subpath to resolve, such as `./Schedule`.
+ * `subpath` — The relative export key to resolve in the package manifest.
  *
  * Returns the target path, or none when no key matches or the target is `null`.
  *

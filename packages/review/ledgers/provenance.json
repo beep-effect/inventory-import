@@ -1,9 +1,0 @@
-{
-  "packages/review/src/Draft/Act.rules.ts": 1,
-  "packages/review/src/Draft/DraftWords.rules.ts": 6,
-  "packages/review/src/Draft/HeldCsv.rules.ts": 1,
-  "packages/review/src/Draft/Standing.rules.ts": 3,
-  "packages/review/src/Draft/values/UndoStep.value.ts": 1,
-  "packages/review/src/Region/values/SaidText.value.ts": 2,
-  "packages/review/test/Draft/Review.test.ts": 1
-}

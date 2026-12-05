@@ -120,7 +120,8 @@ const toFix: {
     label: ProblemKindId.is.Spaces(proposal.kind) ? O.some(words.say(c.TrimValue.make({}), reviewScreen)) : O.none(),
     why: {
       basis: words.say(proposal.basis, proposalEvidence),
-      // What each value means, when the values do not speak for themselves ("2024-04-06 (month first)"): the words on
+      // What each value means, when the values do not speak for themselves (for example, which part of an ambiguous
+      // date is the month): the words on
       // the buttons that take them.
       ...(A.isReadonlyArrayEmpty(labels) ? {} : { labels: A.map(labels, words.say(proposalEvidence)) }),
       ...(A.isReadonlyArrayEmpty(alternatives) ? {} : { alternatives: alternatives }),
@@ -131,7 +132,7 @@ const toFix: {
   })
 })
 
-/** The most fields a keep-or-replace button names; the row's question names every one (decision 2026-12-01). */
+/** The most fields a keep-or-replace button names; the row's question names every one. */
 const fieldsOnAButton = 3
 
 type StoredDifferenceSide = keyof Omit<StoredDifference.Encoded, "field">
@@ -301,9 +302,9 @@ export const readerRegionProblem = (options: ReaderProblemDisplay): RegionProble
     tone: O.some(Problem.match(problem, { Blocker: () => regionTone.Blocker, Decision: () => regionTone.Decision })),
     reason: O.some(words.say(problem.reason, rowReasons)),
     answer,
-    ask: pick.pipe(
-      O.map((pick) => pick.ask),
-      O.orElse(() => askFor(problem, words))
+    ask: O.orElse(
+      O.map(pick, (pick) => pick.ask),
+      () => askFor(problem, words)
     ),
     note: O.map(problem.note, (note) => {
       if (words.tag === englishWords.tag) return note
@@ -478,8 +479,8 @@ const toRegionRow: {
     open,
     (open) => hasKeep(decided) || A.some(open.rivals, (id) => R.has(decisionOfRow(decisions, id).edits, "sku"))
   )
-  const problem = open.pipe(
-    O.map((open) =>
+  const problem = O.orElse(
+    O.map(open, (open) =>
       RegionProblem.make({
         ...readerRegionProblem({
           problem: open,
@@ -490,16 +491,14 @@ const toRegionRow: {
         reason: O.some(reasonShownFor(words.say(open.reason, rowReasons), row.reasons.length, words))
       })
     ),
-    O.orElse(
-      // What such a row still offers (Benjamin, 2026-11-29: "Type another SKU, see row N"): the kept row side by
-      // side, and another SKU, which makes it its own row again. The region does not ask it or count it.
-      () => O.map(row.leftOutFor, leftOutOfferFor(words))
-    )
+    // What such a row still offers: the kept row side by
+    // side, and another SKU, which makes it its own row again. The region does not ask it or count it.
+    () => O.map(row.leftOutFor, leftOutOfferFor(words))
   )
-  const standing = row.leftOutFor.pipe(
+  const standing = O.match(
     // Left out because another row with its SKU was kept: the review's own sentence, which names the kept row.
-    O.flatMap(() => row.reason),
-    O.match({
+    O.flatMap(row.leftOutFor, () => row.reason),
+    {
       onSome: (reason): RowStanding => ({ kind: "LeftOut", reason: words.say(reason, rowReasons), problem }),
       onNone: () =>
         O.match(problem, {
@@ -514,7 +513,7 @@ const toRegionRow: {
               : O.none()
           })
         })
-    })
+    }
   )
   return ReviewRow.make({
     ...where,
@@ -599,20 +598,17 @@ export const toRegionRows: {
 export const toServerDecision = (decision: ReviewDecision): RowDecision => {
   // Decode the review library's encoded flags once, so edited fields are required from here on.
   const row = decisionFromFlags(toFlags(decision))
-  return R.get(decision.edits, storedChoice).pipe(
-    O.filter(isStoredAnswer),
-    O.match({
-      onNone: () => row,
-      onSome: (answer) => ({
-        ...row,
-        edits: R.remove(row.edits, storedChoice),
-        stored: StoredAnswer.match(answer, {
-          Keep: (): StoredChoice => StoredChoice.cases.Keep.make({}),
-          Replace: (): StoredChoice => StoredChoice.cases.Replace.make({})
-        })
+  return O.match(O.filter(R.get(decision.edits, storedChoice), isStoredAnswer), {
+    onNone: () => row,
+    onSome: (answer) => ({
+      ...row,
+      edits: R.remove(row.edits, storedChoice),
+      stored: StoredAnswer.match(answer, {
+        Keep: (): StoredChoice => StoredChoice.cases.Keep.make({}),
+        Replace: (): StoredChoice => StoredChoice.cases.Replace.make({})
       })
     })
-  )
+  })
 }
 
 /**
@@ -780,15 +776,15 @@ const itemColumns: {
         id: field,
         label: fieldLabels[field],
         ...layout[field],
-        match: column.pipe(
-          O.map((column) =>
+        match: O.orElse(
+          O.map(column, (column) =>
             RegionColumnMatch.cases.Matched.make({
               source: column.header,
               by: "Name",
               samples: column.examples
             })
           ),
-          O.orElse(() =>
+          () =>
             missing
               ? RegionColumnMatch.cases.Unmatched.makeOption({
                   candidates: A.map(unused, (column) => ({
@@ -797,7 +793,6 @@ const itemColumns: {
                   }))
                 })
               : O.none()
-          )
         )
       })
     })

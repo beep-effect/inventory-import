@@ -92,7 +92,7 @@ export const costUnread =
   "Unit cost is not an amount in dollars with up to 4 decimals. Write it as digits, for example 12.50."
 
 /**
- * What the quantity box says when it is empty: it is never read as 0 (Benjamin, 2026-11-26).
+ * What the quantity box says when it is empty: it is never read as 0.
  *
  * @category constants
  */

@@ -1,10 +1,7 @@
 /**
- * The definition of done for moving workbook reading onto @beep/xlsx: the reader gives exactly the table (cells with
- * their type, text, displayed text and formula, row numbers, Notes, the sheet list and the sheet chosen) or exactly
- * the problem the SheetJS reader gave, for every workbook fixture and every sheet of it, and for files built by
- * hand. The SheetJS reader's results were recorded in test/fixtures/xlsx-expected/ while it was still installed;
- * the comparison reads those. `bun cli/src/bin.main.ts parity record xlsx` (from apps/inventory) writes current-reader
- * snapshots only for an intentional change of the table's wire shape.
+ * Compares each workbook sheet and hand-built case with recorded SheetJS results. The comparison covers cell type,
+ * raw and displayed text, formulas, row numbers, notes, sheet selection and reader failures. The inventory CLI’s
+ * `parity record xlsx` command updates snapshots for an intended format change.
  *
  * @packageDocumentation
  */

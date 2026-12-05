@@ -128,6 +128,7 @@
       "outputs": []
     },
     "@inventory/app#check": {
+      "passThroughEnv": ["RAYON_NUM_THREADS"],
       "dependsOn": ["transit", "@beep/repo-cli#transit", "encoded:write", "db:check"],
       "outputs": []
     },
@@ -140,6 +141,7 @@
     // and the kit it is built on, reach its hash through the CLI's own `transit`. The root has no dependency on the
     // CLI, which would put its source into every task's hash (goals/ci-speed).
     "@inventory/ui#check": {
+      "passThroughEnv": ["RAYON_NUM_THREADS"],
       "dependsOn": ["transit", "@beep/repo-cli#transit", "encoded:write", "examples:write"],
       "outputs": []
     },
@@ -151,6 +153,7 @@
     // Its `tsc -b` type-checks the tests too, so like `check` it waits for the package's `encoded:write`: the drift
     // test is git-ignored, and one left by another branch would otherwise be checked as it stands.
     "build": {
+      "passThroughEnv": ["RAYON_NUM_THREADS"],
       "dependsOn": ["transit", "encoded:write", "examples:write"],
       "env": ["CLOUDFLARE_ENV", "BUNDLE_REPORT", "ALCHEMY_CLOUDFLARE_VITE_INJECTED"],
       "outputs": ["dist/**", "!dist/**/.dev.vars", "!dist/**/.dev.vars.*", "!dist/**/.env", "!dist/**/.env.*"]
@@ -164,6 +167,7 @@
     // It waits for the package's drift test of its written-out Encoded types (`encoded:write`, below), which git
     // ignores: the type-check of that file is the drift's one gate (goals/merge-conflicts, step 3).
     "check": {
+      "passThroughEnv": ["RAYON_NUM_THREADS"],
       "dependsOn": ["transit", "encoded:write", "examples:write"],
       "outputs": []
     },

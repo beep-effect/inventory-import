@@ -8,7 +8,7 @@
  *
  * **Details**
  *
- * Measured on local workerd (`bun run dev`), 2026-11-17, with a stand-in DevTools server counting what arrived:
+ * A local workerd run measured delivery to a stand-in DevTools server:
  * - one Effect DevTools client for the isolate: connected during the first request, then delivered nothing
  *   (0 spans of 8 requests and of 6 in two runs; in a third it stopped after 4 of 7);
  * - one client per request, as here: 8 requests of 8 each delivered every span (12 or 16 span messages, a start and
@@ -143,7 +143,7 @@ export class RequestTelemetry extends Context.Service<RequestTelemetry, RequestT
     RequestTelemetry,
     Effect.gen(function* () {
       // `import.meta.env.DEV` first, here and where the client is built below: a production build folds both to
-      // false and leaves the DevTools client out of the Worker (checked 2026-11-17: no `DevToolsClient` in `dist/`).
+      // false, so the bundled Worker excludes the DevTools client.
       const devTools = import.meta.env.DEV ? yield* devToolsSettings : O.none<URL>()
       const collector = yield* Collector
       if (O.isNone(devTools) && O.isNone(collector)) {

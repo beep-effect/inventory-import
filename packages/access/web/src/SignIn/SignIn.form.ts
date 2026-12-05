@@ -183,7 +183,7 @@ const NewPasswordField = S.RedactedFromValue(
 )
 
 /**
- * The sign-in form's validated identifier and password
+ * The sign-in form's validated email or username and password
  *
  * **Details**
  *

@@ -29,7 +29,7 @@ import {
 } from "./support/app.ts"
 import { tom } from "./support/members.ts"
 
-// A collector that cannot be reached (src/server/Telemetry.layer.ts): its exporters retry each batch for seconds under
+// When the collector cannot be reached, the exporters retry each batch for seconds under
 // `waitUntil`. The first failed connection marks a miss, and for thirty seconds after it nothing is built for the
 // collector, so later requests stop paying for it. The stand-in at http://collector.test refuses every connection: the
 // app's HTTP client, answered in Effect. The exporters' retry delays and the cooldown share the test clock.

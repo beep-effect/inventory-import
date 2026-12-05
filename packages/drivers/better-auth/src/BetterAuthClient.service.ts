@@ -289,7 +289,7 @@ const decodePasskeys = S.decodeUnknownEffect(
 /**
  * Add, list and remove the current member's passkeys, or initiate a WebAuthn sign-in on this origin.
  *
- * @category instances
+ * @category programs
  */
 export const memberPasskeys = {
   add: (name: string) => browserModule.pipe(Effect.flatMap(({ passkeys }) => asked(() => passkeys.add(name)))),

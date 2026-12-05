@@ -5,7 +5,7 @@
  * and when and no count while the items' counts are not written; asked with the receipt of `ItemsWritten`, it waits
  * for them, then answers counts that add up to the file's 200 rows. And a confirm whose counts' write fails stays
  * confirmed: the write is tried again and lands (decision 19). The one thing not to break: nothing is counted before
- * it is stored (Benjamin, 2026-11-29, "No counts until written").
+ * the projection has stored it.
  *
  * Said plainly: tests on D1, not a proof. The same 155 and 200 read by polling, and compared row by row with today's
  * tables, are `ImportBatchesHosted.slow.test.ts`'s; a write handed twice, `ImportBatchStore.slow.test.ts`'s.

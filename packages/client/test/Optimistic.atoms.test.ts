@@ -1,13 +1,13 @@
 /**
- * Two edits of one item in flight, the second answered first: the screen shows both at once, ends with both after the
- * server has answered, and reads the item again once, not twice (goals/atoms/PLAN.md, "two writes in flight"). A
- * refused edit is taken back the moment it is refused while the other keeps showing (Benjamin: "Take it back at
- * once"), and the screen ends at the server's word; two refused edits end where the screen started, unread.
+ * Checks overlapping edits to one item when the second answer arrives first. Both edits appear immediately.
+ * Refusing either edit removes just that change. Once both writes settle, accepted edits trigger one fresh read.
+ * If both are refused, the screen returns to its starting value without another read.
  *
- * On the test's clock (`./TestWorld.fixture`): the server answers when the test says so, and what a write starts runs
- * with time standing still (`settle`). One test crosses a time a library reads from the wall clock: the registry's
- * idle sweep (`setTimeout` and `Date.now()` in `effect/reactivity/AtomRegistry.ts`), which lets the write of a row that
- * left the screen go. It fakes that clock with vi for its own run (`libraryClockFaked`) and moves it by hand.
+ * **Details**
+ *
+ * The test chooses when each answer arrives and uses `settle` to run pending work without advancing time.
+ * The case where a row leaves the screen also advances the registry's wall clock with `libraryClockFaked`
+ * so its idle sweep releases the write.
  *
  * @packageDocumentation
  */

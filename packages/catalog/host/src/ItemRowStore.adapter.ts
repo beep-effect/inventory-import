@@ -1,11 +1,13 @@
 /**
- * The ItemRows projection on D1. One call writes one organization's writes, of one item or several, as one atomic
- * batch, each write's statements
- * conditional on the absence of its event's marker and the marker inserted after them, so a write handed twice,
- * whole or in part, writes once (decision 18). It writes `itemRow` and `itemRowCopy`, its own tables, never today's
- * `item` or `importReplaced`, until move 4 (decision of 2026-11-29, "Own tables until move 4"). Every statement names
- * the organization the call is for first: `ItemRows` is keyed by it (decision of 2026-12-03, "ItemRows is keyed by the
- * organization").
+ * Writes one organization's ItemRows changes for one or more items in one atomic D1 batch. Each write
+ * checks for its event marker and inserts that marker last, so replaying an event writes its rows once.
+ * The projection owns `itemRow` and `itemRowCopy`. Each statement scopes its rows to the organization first.
+ *
+ * **Details**
+ *
+ * decision: 2026-11-29-move-3-which-tables-item-rows-writes
+ *
+ * decision: 2026-12-03-item-rows-is-keyed-by-the-organization
  *
  * @packageDocumentation
  */

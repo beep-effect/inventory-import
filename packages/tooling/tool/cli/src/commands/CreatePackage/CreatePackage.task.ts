@@ -1,9 +1,8 @@
 /**
- * `create-package`: an empty package of a family, written with its root registration, or only said on a dry run
- * (goals/create-package, step 4). Everything that can refuse the request is checked before the first write, so a
- * refused run writes nothing: the request itself (`targetOf`), a name or a folder already taken, and a root file whose
- * list it must add to and cannot find. Then the package's files, the root edits, the formatter on what it wrote,
- * `config-sync`, and the install; what it leaves to a person is printed as next steps, not edited.
+ * Plans the package files and their workspace registrations. A dry run prints the plan. Before writing, the
+ * command validates the request, checks for name and folder collisions, and locates each registration list.
+ * It then writes and formats the files, synchronizes configuration, installs dependencies and reports the
+ * remaining wiring for the caller.
  *
  * @packageDocumentation
  */

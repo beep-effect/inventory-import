@@ -734,6 +734,29 @@ const removeTagRange =
     return [start - gap, end]
   }
 
+const closingDelimiterLine =
+  (raw: string) =>
+  ([start, end]: readonly [number, number]): string => {
+    if (/[\r\n]/.test(Str.slice(end - 1, end)(raw)) || !/^[ \t]*\*\/$/.test(Str.slice(end)(raw))) return ""
+    return /(\r\n|\r|\n)[^\r\n]*$/.exec(Str.slice(start, end)(raw))?.[1] ?? ""
+  }
+
+const replaceCategory = ({
+  raw,
+  tag,
+  role
+}: {
+  readonly raw: string
+  readonly tag: BlockTag
+  readonly role: string
+}): string => {
+  if (tag.value === role) return raw
+  const start = tag.range[0]
+  const end = tag.valueEnd
+  const newline = closingDelimiterLine(raw)([start, end])
+  return Str.slice(0, start)(raw) + `@category ${role}` + newline + Str.slice(end)(raw)
+}
+
 /**
  * Rewrites the first category and removes any duplicates. With no role, removes all categories.
  * The tag's source range leaves neighboring tags, headings and fences intact.
@@ -750,16 +773,9 @@ export const rewriteCategories =
     const first = tags[0]
     return O.some(
       A.reduceRight(tags, raw, (text, tag) => {
-        const replaced = role !== null && tag === first
-        if (replaced && tag.value === role) return text
-        const [start, end] = replaced ? [tag.range[0], tag.valueEnd] : removeTagRange(text)(tag)
-        const replacement = replaced ? `@category ${role}` : ""
-        // A continuation on the closing line leaves that line's close on its own line.
-        const newline =
-          replaced && /^[ \t]*\*\/$/.test(Str.slice(end)(text))
-            ? (/(\r\n|\r|\n)[^\r\n]*$/.exec(Str.slice(start, end)(text))?.[1] ?? "")
-            : ""
-        return Str.slice(0, start)(text) + replacement + newline + Str.slice(end)(text)
+        if (role !== null && tag === first) return replaceCategory({ raw: text, tag, role })
+        const [start, end] = removeTagRange(text)(tag)
+        return Str.slice(0, start)(text) + Str.slice(end)(text)
       })
     )
   }
@@ -790,13 +806,6 @@ const trimTrailingTagGap = (raw: string): string => {
   if (gap === null || A.some(markdownCodeRanges(rawLines(raw)), ([, end]) => end > gap.index)) return raw
   return Str.slice(0, gap.index)(raw) + Str.slice(gap.index + gap[0].length)(raw)
 }
-
-const closingDelimiterLine =
-  (raw: string) =>
-  ([start, end]: readonly [number, number]): string => {
-    if (/[\r\n]/.test(Str.slice(end - 1, end)(raw)) || !/^[ \t]*\*\/$/.test(Str.slice(end)(raw))) return ""
-    return /(\r\n|\r|\n)[^\r\n]*$/.exec(Str.slice(start, end)(raw))?.[1] ?? ""
-  }
 
 /**
  * Removes refused tag entries while preserving the rest of the block's source spelling.

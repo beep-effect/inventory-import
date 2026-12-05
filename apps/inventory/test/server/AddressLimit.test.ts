@@ -38,7 +38,7 @@ const WranglerLimits = S.fromJsonString(
   })
 )
 
-// The coarse limit in front of sign-in, sign-up and the model's endpoints (src/server/AddressLimit.service.ts), through the
+// The coarse limit in front of sign-in, sign-up and the model's endpoints, through the
 // Worker's own fetch on in-memory storage. The counter here is a stand-in that lets two requests of a key through
 // and refuses the third: what Cloudflare's binding does at 30 is the binding's, and is not counted to 30 here.
 // Sign-in's own routes are not in the in-memory app: AddressLimit.slow.test.ts holds the limit in front of them.

@@ -15,6 +15,7 @@ import { RepoError } from "./Cli.errors.ts"
 import { Repo } from "./Repo.service.ts"
 import type { ToolRun } from "./Tool.schema.ts"
 import { ToolFailed } from "./Tool.schema.ts"
+import { toolThreadArgs } from "./internal/toolThreads.ts"
 
 /**
  * Runs one tool and waits for it: 0 ends well, any other code fails with `ToolFailed`, which prints nothing more. The
@@ -35,7 +36,7 @@ export const runTool = Effect.fn("Tool.run")(function* (
   const program = (yield* repo.exists(installed)) ? installed : run.tool
   const handle = yield* spawner
     .spawn(
-      ChildProcess.make(program, run.args, {
+      ChildProcess.make(program, yield* toolThreadArgs(run), {
         cwd: repo.join(repo.root, run.folder),
         env: { ...run.env },
         stdin: "inherit",

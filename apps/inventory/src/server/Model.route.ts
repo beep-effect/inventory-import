@@ -132,7 +132,7 @@ const forward = (models: Models["Service"]) =>
     return yield* models.member({ model, request, addressedMember: member })
   })
 
-// Named so the linter does not read it as a React hook (pattern 6 in docs/patterns.md).
+// The alias distinguishes router registration from a React hook.
 const withRouter = HttpRouter.use
 
 /**

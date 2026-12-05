@@ -1,9 +1,12 @@
 /**
- * The catalog's database failures as the person's refusal, `StorageUnavailable` (decision of 2026-12-01, "a storage
- * failure is one kernel refusal"), as the access context says them. Reads of versioned records decode their stored
- * rows separately, so an unreadable record can fail as a read. A malformed request the code built and a count that
- * answered no row are invariant defects. The log names the driver's error type and the operation. A refusal an
- * inner read already made passes through as it was made.
+ * Reports database failures as `StorageUnavailable`, preserving a refusal already raised by an inner read.
+ * Versioned records are decoded separately so unreadable stored data can fail the read. A malformed request
+ * built by the adapter or a count query that returns no row is an invariant defect. The log records the
+ * driver's error type and the operation.
+ *
+ * **Details**
+ *
+ * decision: 2026-12-01-a-storage-failure-is-one-kernel-refusal
  *
  * @packageDocumentation
  */

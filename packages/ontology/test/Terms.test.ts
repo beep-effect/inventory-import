@@ -1,8 +1,11 @@
 /**
- * The vocabulary literal decodes strictly through `Vocabulary`, and gate 4's rules find nothing in it when the
- * exception list holds `Role` (decision 97) and `Party` (decision 176) and the decision log answers 97, 111 and 176.
- * Gate 4's own test reads the real log and the committed list; this test holds the literal itself: the thread's terms
- * with the party slice's steps 9 to 12 (goals/party-slice PLAN), at version 0.2.0 (decision 144).
+ * Checks that the vocabulary decodes strictly and passes coherence with its ratified exceptions. The test supplies
+ * the accepted parentless classes and decision numbers explicitly. The coherence suite reads the committed log
+ * and exception list directly.
+ *
+ * **Details**
+ *
+ * decision: 2026-11-26-accept-the-party-vocabulary
  *
  * @packageDocumentation
  */

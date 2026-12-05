@@ -1,11 +1,11 @@
 /**
- * A confirm names the revision of the draft its screen showed, and the server writes it only while the draft is
- * still at that revision (DECISIONS.md: "Refuse, show, confirm again"). What must not break: a confirm made on an
- * older picture writes nothing at all, not an item and not the confirming person's own unsent rows, so nothing is
- * imported that was not on screen and nobody's decision is overwritten. Of two presses on one picture, only the
- * press the model recorded is written in D1; the other, refused there (`NotOpen`), is answered as already imported
- * (Benjamin, 2026-11-30). The model's half alone is the story "two presses of Confirm on the same picture" in
- * `Review.story.test.ts`. On the real handlers and SQL, a fresh D1.
+ * Checks that a stale Confirm writes neither items nor the reviewer's pending row changes. When two presses
+ * name the same revision, D1 writes only the press the model recorded. The other press receives the
+ * already-imported response. Each case exercises the handlers and SQL against a fresh D1 database.
+ *
+ * **Details**
+ *
+ * decision: 2026-11-30-of-two-confirms-at-once-only-the-model-s-press-is-written
  *
  * @packageDocumentation
  */

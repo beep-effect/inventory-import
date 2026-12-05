@@ -1,7 +1,6 @@
 /**
- * Whether a change can reach a job's subjects: a file of one of the named workspaces, of a workspace they depend on
- * at any depth, or a path on the always-run list (`CheckProfile.schema.ts`; goals/repository-acceptance, step 4;
- * Benjamin, 2026-11-29: "On relevant pull requests").
+ * Determines whether a change affects a job. A change to a selected workspace, any transitive dependency
+ * or an always-run path selects that job.
  *
  * @packageDocumentation
  */

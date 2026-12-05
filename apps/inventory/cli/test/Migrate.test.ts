@@ -1,12 +1,8 @@
 /**
- * The `db` group run through the app's command line (`Command.runWith`, read through `TestConsole`), for the cases
- * step 2's proof compared: `db migrate` on a fresh state, a second run, a blank secret, a `.dev.vars` with no last
- * line break and a database made by earlier migrations; the ledger's twin rows, added before anything is applied and
- * again after (goals/drizzle, step 2); `db reset`; and `db accounts`. `db migrate`'s decision of
- * what to apply. Wrangler is a stand-in that answers from what the test gives it and
- * writes down each run it was asked for, so these show what the command runs, in which order, what it stops on and
- * what it prints, never that wrangler does what its help says (the old script and the command were compared on a real
- * local database: goals/commands-only/PLAN.md, "Step 2, as built").
+ * Records the Wrangler calls issued by the database commands. Cases cover fresh and existing state, repeated
+ * migrations, blank secrets and environment files without a trailing newline. The ledger reconciliation runs
+ * before and after migration. The tests also cover reset and account seeding and check where a refusal stops
+ * the command. A separate slow suite exercises the migration ledger with real Wrangler.
  *
  * @packageDocumentation
  */

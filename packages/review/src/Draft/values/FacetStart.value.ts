@@ -1,6 +1,6 @@
 /**
- * One newly met facet spelling group, before rows have been counted. Its spellings are tallied in a hash map of its
- * own (`Region/ReviewRegion.runtime.ts`), never a plain record a spelling `__proto__` would miss. Its identity is the one it had in `internal/CountStart.schema.ts`.
+ * Starts the count for a new facet group. A hash map counts literal spellings such as `__proto__` as ordinary
+ * values.
  *
  * @packageDocumentation
  */

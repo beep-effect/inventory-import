@@ -18,6 +18,7 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import { CheckFailed, RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { readEntries } from "../../Text.schema.ts"
+import { toolThreadArgs } from "../../internal/toolThreads.ts"
 import type { LintFixStep } from "./LintFix.schema.ts"
 import { LintFixInput, lintFixPlan } from "./LintFix.schema.ts"
 
@@ -65,7 +66,7 @@ const runStep = Effect.fn("LintFix.step")(function* (
     return yield* RepoError.make({ path: tool, message: `${step.tool} is not installed. Run \`bun install\`.` })
   const handle = yield* spawner
     .spawn(
-      ChildProcess.make(tool, step.args, {
+      ChildProcess.make(tool, yield* toolThreadArgs(step), {
         cwd: repo.root,
         stdin: "ignore",
         stdout: "inherit",

@@ -89,7 +89,8 @@ const machine = Effect.gen(function* () {
   // Where a Java is asked its version: the folder the command runs in, which is there. The jar's folder may not be yet.
   const here = path.resolve(".")
   // A relative setting is read from the folder the command runs in, as a person typing it means it, so the jar ROBOT
-  // is given from its temporary folder is the one read here (decision of 2026-12-01, "relative paths resolved").
+  // opens from its temporary folder is the same file read here.
+  // decision: 2026-12-01-the-repo-cli-and-ontology-gate-findings-are-fixed-one-pr-each
   const folder = path.resolve(here, cache, "inventory-import", "robot", pin.release)
   const jarFile = path.join(folder, pin.file)
 

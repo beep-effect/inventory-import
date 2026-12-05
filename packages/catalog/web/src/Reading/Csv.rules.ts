@@ -1,8 +1,6 @@
 /**
- * CSV bytes -> a grid of text cells, with the CSV reader. The upload screen runs this inside its own module worker
- * (packages/catalog/web/src/Reading/Reader.main.ts). A CSV has no types, so every cell is text or empty; the app
- * decides what "12" or "03/04/2026" means. The reader's findings become the same Notes and problems the person saw
- * before.
+ * Reads CSV bytes as a grid of text cells in the upload screen's worker. Empty cells stay empty.
+ * The app decides whether text represents a number or date. Reader findings become notes and problems on the screen.
  *
  * @packageDocumentation
  */

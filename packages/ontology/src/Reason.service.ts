@@ -1,7 +1,7 @@
 /**
  * Gate 9, the reasoner (report 14 section 6.9; decisions 112, 113 and 121): the pin of the two tools it needs, the
  * runs, and what each run must come to: the thread's five, and one for each hand-written fixture of the party slice
- * with the refusal of decision 34 (PLAN step 13). The machine it runs on is a port, `Machine`, so the checks that come
+ * with the refusal of decision 34. The machine it runs on is a port, `Machine`, so the checks that come
  * before a run are tested with no Java and no jar: `ReasonMachine.service.ts` gives the real one.
  *
  * **Details**
@@ -59,8 +59,11 @@ const decodeUrl = S.decodeUnknownOption(S.URLFromString)
 /**
  * An address the fetch asks for as it is written: one that URL parsing reads back unchanged. A `.` or `..` step, or a
  * raw backslash, is rewritten before the request, so the jar fetched would not be the one the pin names. The pin's
- * pattern holds the asset's shape; this holds what the pattern cannot (decision of 2026-12-01, "the repo-cli and
- * ontology gate findings are fixed one PR each").
+ * pattern checks the asset URL’s shape. The parser also checks that normalization leaves its spelling unchanged.
+ *
+ * **Details**
+ *
+ * decision: 2026-12-01-the-repo-cli-and-ontology-gate-findings-are-fixed-one-pr-each
  */
 const parsesAsWritten = S.makeFilter(
   (address: string) => O.exists(decodeUrl(address), (parsed) => parsed.href === address),
@@ -80,7 +83,11 @@ const decodeSemVer = S.decodeUnknownOption(S.SemVerFromString)
 /**
  * A release as its tag is written: `v` and a semantic version in its one spelling, with no leading zero. The same text
  * names the jar's cache folder and is printed in the report, so `v01.9.11` would look for the jar of `v1.9.11` in
- * another folder and print a release that is not the tag (decision of 2026-12-01, "canonical pins only").
+ * another folder and print a release different from the tag.
+ *
+ * **Details**
+ *
+ * decision: 2026-12-01-the-repo-cli-and-ontology-gate-findings-are-fixed-one-pr-each
  */
 const Release = S.String.check(
   S.isPattern(/^v\d+\.\d+\.\d+$/),
@@ -94,8 +101,12 @@ const Release = S.String.check(
  *
  * **Details**
  *
- * The pin Benjamin approved (decisions 112 and 113): one release of ROBOT by the address, size and sha256 of its
- * jar, and Java by its major version. `robot.lock.json` is its one copy.
+ * The lock file identifies the ROBOT jar by its download address, byte count and SHA-256 digest. It identifies Java
+ * by major version so patch releases can differ across machines.
+ *
+ * decision: 2026-11-23-reasoner-uses-the-verified-robot-jar
+ *
+ * decision: 2026-11-23-reasoner-pins-the-java-major
  *
  * @category models
  */
@@ -898,7 +909,7 @@ export const packetFolder = "explorations/erp-ontology/assets/requirements/cq/"
 /**
  * The runs. First the thread's five (the goal's forbidden conclusions 1 and 2): two that must be consistent and three
  * that must not, each the generated ontology and the thread's graph, the three refusals and one near miss with one
- * file more. Then the party slice's eleven (PLAN step 13): each hand-written fixture with the generated ontology and
+ * file more. Then the eleven party checks: each hand-written fixture with the generated ontology and
  * nothing else, the closure decision 28 names, CQ-P05's beside CQ-P04's as its question reads it; and decision 34's
  * refusal, a tenant's record also typed an organization, beside CQ-P01's fixture, whose own run is its near miss.
  *

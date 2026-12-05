@@ -1,11 +1,12 @@
 /**
- * The models' Workers failing under the person's work, through the real handlers and SQL (decisions of 2026-12-01,
- * "the model Worker's faults are the records not reached" and "when the AI calls cannot be counted, the rules
- * answer"): a Confirm or a Take back whose send to the catalog model's Worker fails is refused as nothing saved, and
- * leaves its "ImportFailed" or "TakeBackFailed" line; the check that the
- * key works, when the usage model's Worker cannot count the call, is refused with the sentence that says so. Each
- * Worker fails as an RPC client does when the Worker cannot be reached: the models are the in-memory ones, with the one
- * call the test arms failing before it is sent.
+ * Exercises model Worker failures through the handlers and SQL by failing one in-memory RPC call before dispatch.
+ * Confirm and Take back must report that nothing was saved and retain the corresponding failure record.
+ * If the usage Worker cannot count a key check, the check must return the allowance refusal.
+ *
+ * **Details**
+ *
+ * decision: 2026-12-01-the-model-workers-faults-are-the-records-not-reached
+ * decision: 2026-12-01-when-the-ai-calls-cannot-be-counted-the-rules-answer
  *
  * @packageDocumentation
  */

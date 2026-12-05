@@ -55,6 +55,7 @@ import {
   widthsSentence
 } from "../src/commands/Check/HostBudget.schema.ts"
 import { HostBudget } from "../src/commands/Check/HostBudget.service.ts"
+import { toolThreadArgs } from "../src/internal/toolThreads.ts"
 import { consoleMark, linesSince } from "./support/console.ts"
 import { workflowsFolder } from "./support/rootSources.ts"
 import { inTree, json, testHost } from "./support/tree.ts"
@@ -671,6 +672,7 @@ const dispatched = (input: {
   readonly args: ReadonlyArray<string>
   readonly host: HostReadings
   readonly token?: string
+  readonly pool?: string
   readonly runs?: number
 }) =>
   inTree(
@@ -681,7 +683,8 @@ const dispatched = (input: {
           "#!/bin/sh",
           "printf '%s' \"$TURBO_TOKEN\" > token.txt",
           "printf '%s\\n' \"$@\" > words.txt",
-          "printf '%s' \"${VITEST_MAX_WORKERS-unset}\" > workers.txt"
+          "printf '%s' \"${VITEST_MAX_WORKERS-unset}\" > workers.txt",
+          "printf '%s' \"${RAYON_NUM_THREADS-unset}\" > pool.txt"
         ],
         "\n"
       )
@@ -694,6 +697,7 @@ const dispatched = (input: {
       yield* Effect.acquireUseRelease(
         Effect.sync(() => {
           vi.stubEnv("TURBO_TOKEN", input.token)
+          vi.stubEnv("RAYON_NUM_THREADS", input.pool)
           vi.stubEnv("PATH", `${bin}:${oldPath}`)
           vi.stubEnv(
             "VITEST_MAX_WORKERS",
@@ -704,7 +708,7 @@ const dispatched = (input: {
           checkRun(["turbo", ...input.args]).pipe(
             Effect.provideService(
               ConfigProvider.ConfigProvider,
-              ConfigProvider.fromUnknown({ TURBO_TOKEN: input.token })
+              ConfigProvider.fromUnknown({ TURBO_TOKEN: input.token, RAYON_NUM_THREADS: input.pool })
             ),
             Effect.provideService(
               HostBudget,
@@ -725,7 +729,8 @@ const dispatched = (input: {
       const words = Str.split("\n")(Str.trim(written))
       const workers = yield* repo.text(repo.join(repo.root, "workers.txt"))
       const token = yield* repo.text(repo.join(repo.root, "token.txt"))
-      return { words, workers, token }
+      const pool = yield* repo.text(repo.join(repo.root, "pool.txt"))
+      return { words, workers, token, pool }
     })
   )
 
@@ -744,9 +749,23 @@ describe("the check runner's cache token", () => {
 
 describe("the check runner's widths", () => {
   it.effect(
+    "adds the worker share only to oxlint commands without their own thread flag",
+    Effect.fnUntraced(function* () {
+      const width = ConfigProvider.fromUnknown({ RAYON_NUM_THREADS: "2" })
+      const argsFor = (tool: string, args: ReadonlyArray<string>) =>
+        toolThreadArgs({ tool, args }).pipe(Effect.provideService(ConfigProvider.ConfigProvider, width))
+      expect(yield* argsFor("oxlint", ["src"])).toEqual(["--threads=2", "src"])
+      expect(yield* argsFor("oxlint", ["--threads", "1", "src"])).toEqual(["--threads", "1", "src"])
+      expect(yield* argsFor("oxlint", ["--threads=1", "src"])).toEqual(["--threads=1", "src"])
+      expect(yield* argsFor("oxfmt", ["src"])).toEqual(["src"])
+    })
+  )
+
+  it.effect(
     "hands turbo the host's width and every task the host's vitest workers",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | CheckRunFailed | Config.ConfigError> {
-      const { words, workers } = yield* dispatched({ args: ["run", "check"], host: twelve })
+      const { words, workers, pool } = yield* dispatched({ args: ["run", "check"], host: twelve })
+      expect(pool).toBe("3")
       expect(A.filter(words, Str.startsWith("--concurrency"))).toEqual(["--concurrency=3"])
       expect(workers).toBe("3")
     })
@@ -756,9 +775,22 @@ describe("the check runner's widths", () => {
     "hands a run that starts beside three others its part of the host's widths",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | CheckRunFailed | Config.ConfigError> {
       const host = HostReadings.make({ ...twelve, turboVariable: O.some("3"), vitestVariable: O.some("3") })
-      const { words, workers } = yield* dispatched({ args: ["run", "check"], host, runs: 4 })
+      const { words, workers, pool } = yield* dispatched({ args: ["run", "check"], host, runs: 4, pool: "8" })
+      expect(pool).toBe("1")
       expect(A.filter(words, Str.startsWith("--concurrency"))).toEqual(["--concurrency=2"])
       expect(workers).toBe("1")
+    })
+  )
+
+  it.effect(
+    "retains a smaller compiler pool and only sets a hosted pool for a pre-push step",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | CheckRunFailed | Config.ConfigError> {
+      const args = ["run", "check"]
+      expect((yield* dispatched({ args, host: twelve, pool: "1" })).pool).toBe("1")
+      const ci = HostReadings.make({ ...twelve, ci: true })
+      expect((yield* dispatched({ args, host: ci })).pool).toBe("unset")
+      const step = HostReadings.make({ ...ci, pushStep: true })
+      expect((yield* dispatched({ args, host: step })).pool).toBe("3")
     })
   )
 

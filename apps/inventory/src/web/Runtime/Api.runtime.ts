@@ -32,7 +32,7 @@ import { CatalogClientLive, UsageClientLive, catalogLiveReads } from "./Models.r
 import { ofThisPage } from "./OfThisPage.rules.ts"
 
 /**
- * A client derived from the API contract. Methods, payloads and errors are all typed from src/api/v1/Api.contract.ts.
+ * A client derived from the API contract. Its methods, payloads and errors use the same definition as the server.
  *
  * @category models
  */
@@ -88,9 +88,9 @@ class ApiClient extends Context.Service<ApiClient, ApiClientShape>()($I.id("ApiC
 }
 
 /**
- * The browser's one runtime: the API client, each model's member client and, in development when `VITE_EFFECT_DEVTOOLS=true`, Effect DevTools
- * (`../Telemetry/DevTools.layer.ts`). Reading a file and restoring saved progress run here too (`catalogRuntime()`, the catalog screens' binding of it),
- * so DevTools has one connection and a Cancel anywhere interrupts the fiber it started.
+ * Shares one browser runtime across the API client, model member clients and catalog screens. Reading a file,
+ * restoring progress and canceling an operation all use that runtime. In development, enabling
+ * `VITE_EFFECT_DEVTOOLS` connects DevTools once for all of them.
  *
  * @category constructors
  */

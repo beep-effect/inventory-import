@@ -35,7 +35,7 @@ const refused = <A, R>(statement: Effect.Effect<A, SqlError.SqlError, R>) =>
 // shadow tables (the index rows carry organizationId and are only ever queried with it).
 const notTenantData = ["organization", "user", "session", "account", "verification", "invitation", "rateLimit"]
 // The one index of a tenant table that does not start with organizationId: Better Auth finds a person's memberships
-// before any organization is known (migrations/20261118191225_0001_init/migration.sql, part 2).
+// before any organization is known.
 const crossTenantIndexes = ["member_userId_idx", "member_userId_createdAt_idx"]
 
 layer(TestDatabase)("tenancy in the database", (it) => {

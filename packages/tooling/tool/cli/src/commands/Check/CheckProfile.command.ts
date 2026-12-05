@@ -1,8 +1,7 @@
 /**
- * `bun run beep check profile <job> <base>`: what the change since `base` is, and whether the job's own work runs.
- * Prints the sentence, then `documents=true` or `documents=false`, then `run=true` or `run=false` on the last line;
- * a workflow appends the last two to `$GITHUB_OUTPUT`. A change that cannot be read runs the job and says why; only
- * the command failing is a failure (goals/change-classification: "Unreadable runs everything; a crash is red").
+ * Determines whether a job should run for changes since a base revision. The command prints a reason, then
+ * `documents` and `run` booleans for GitHub Actions. An unreadable change selects the job and explains why.
+ * A command error fails the workflow.
  *
  * @packageDocumentation
  */
@@ -131,7 +130,7 @@ const taskReadsOf = Effect.fn("Check.profile.taskReads")(function* (): Effect.fn
     workspaces,
     Effect.fnUntraced(function* ({ dir, manifest }): Effect.fn.Return<ReadonlyArray<TaskRead>, RepoError> {
       const turbo = yield* read(repo.join(dir, "turbo.json"))
-      // The tooling package's laws run on every change too, as the root's did before they moved (goals/root-scripts).
+      // Tooling-package laws also run on documentation-only changes.
       const laws = O.contains(manifest.name, lawPackage)
         ? lawsOf({ root: R.keys(rootTurbo.tasks), own: R.keys(turbo.tasks) })
         : A.empty<string>()

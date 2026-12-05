@@ -268,8 +268,7 @@ describe("gate 8, the questions", () => {
         [n.works, n.person, "", n.raviWorks, raviEmail, n.admin],
         [n.second, n.person, "", n.raviSecond, raviEmail, n.viewer]
       ])
-      // The rejected reading, the name required as step 11 built it: the same graph loses both members. The near miss,
-      // the committed graph with its name, gives the same rows either way.
+      // Requiring a name drops both memberships on the nameless graph. The named graph returns both either way.
       const required = Str.replace("OPTIONAL { ?person inv:name ?name }", "?person inv:name ?name .")(membersAndRoles)
       expect(required).not.toBe(membersAndRoles)
       const lost = yield* asked(nameless, required, membersVariables)
@@ -2299,10 +2298,7 @@ describe("gate 8, the guards on the fixture's two parts", () => {
     })
   )
 
-  // The forward plant of step 5 (PLAN, Steps 9 to 12): the party fixtures state forty-six properties no other text
-  // states, so guard 3 fed CQ-P06's text alone, as before step 5, reports them; CQ-P04's fixture alone states the six
-  // of step 10, CQ-P07's and model-call.ttl the four of step 11, and CQ-P03's and sutton-party.ttl twenty-seven of step
-  // 12's twenty-nine, so with one left out guard 3 reports its own.
+  // Removing one fixture at a time isolates the properties for which it supplies the only evidence.
   it.effect(
     "guard 3 reads every hand-written fixture text: with CQ-P06's alone or left out, a property is unshown",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | LiftRefused | TurtleRefused> {
@@ -2397,9 +2393,8 @@ describe("gate 8, the guards on the fixture's two parts", () => {
         "eventTime",
         "evidenceText"
       ])
-      // Step 11's two fixtures: CQ-P07's states the stage, as sutton-party.ttl does from step 12 for the Sutton member
-      // (report 18 section 4.1), so with both left out guard 3 reports it, and with CQ-P07's alone left out nothing;
-      // model-call.ttl alone states the model call's three.
+      // Both the stewardship and Sutton fixtures state membership status. Only the model-call fixture supplies
+      // the three model-call properties.
       const notStewardship = A.filter(texts, ({ name }) => name !== "CQ-P07.fixture.ttl")
       const withoutStewardship = A.flatMap(notStewardship, ({ graph }) => graph)
       expect(withoutStewardship).not.toStrictEqual([])
@@ -2418,8 +2413,8 @@ describe("gate 8, the guards on the fixture's two parts", () => {
       const withoutCalls = A.flatMap(notCalls, ({ graph }) => graph)
       expect(withoutCalls).not.toStrictEqual([])
       expect(unshown(context.vocabulary, withoutCalls)).toStrictEqual(["callPurpose", "calledFor", "calledAt"])
-      // Step 12's two fixtures: CQ-P03's alone states the assignment's four, and sutton-party.ttl alone the coverage's
-      // twenty-three; the point a record gives and its text both state.
+      // The contacts fixture supplies the four assignment properties. The Sutton fixture supplies the coverage
+      // properties. Both demonstrate the contact point.
       const notContacts = A.filter(texts, ({ name }) => name !== "CQ-P03.fixture.ttl")
       const withoutContacts = A.flatMap(notContacts, ({ graph }) => graph)
       expect(withoutContacts).not.toStrictEqual([])

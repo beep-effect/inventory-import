@@ -9,9 +9,8 @@
  * Must not break: a plan it cannot read is refused, never passed. A deploy that goes ahead because the printed plan
  * changed its shape is the failure this file exists to stop.
  *
- * The lines are Alchemy's plain renderer's (`Cli/LoggingCli.ts`, `formatPlanLines`): a summary that starts `Plan:`,
- * then one `[<resource>] <action>` for each resource, each behind a time and a level. The test holds them as that
- * function printed them at the commit `vendor/alchemy` keeps.
+ * Alchemy’s plain renderer emits a summary beginning with `Plan:`, then a timestamped log line for each
+ * resource and action. The parser fixtures follow the format emitted by the pinned Alchemy version.
  *
  * @packageDocumentation
  */
@@ -37,18 +36,16 @@ import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 
 /**
- * The stack's name for the app's one database (`Cloudflare.D1.Database("Database", ...)` in
- * `packages/infra/src/Inventory.stack.ts`). The test reads that file, so a rename there fails here.
+ * Identifies the inventory database in the deployment plan. The test compares this name with the stack
+ * declaration so a resource rename also requires updating the guard.
  *
  * @category constants
  */
 export const databaseResource = "Database"
 
 /**
- * The stack's name for the model's Worker (`Cloudflare.Worker<ModelWorker>()("ModelWorker", ...)` in
- * `apps/model/src/ModelWorker.main.ts`, which the stack yields): the Worker whose Durable Objects hold every hosted model's
- * events. The test reads that file, so a rename there fails here. A model's backfill run
- * (`<Model>.DomainBackfillRun`) is a resource of its own, and the guard lets a plan do anything to it.
+ * Identifies the Worker whose Durable Objects hold the hosted models’ events. Its name is checked against
+ * the Worker declaration. Model backfills are separate resources and may change independently.
  *
  * @category constants
  */

@@ -486,6 +486,12 @@ jobs:
           bun run --cwd apps/inventory two-reviewers -- --expect chosen
         env:
           CHROME_PATH: /usr/bin/google-chrome
+      - name: Send a read from each development API reference document
+        if: ${{ steps.profile.outputs.run != 'false' }}
+        run: bun run beep app journey api-reference
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+
       - name: Switch and sign out two accounts on one browser
         if: ${{ steps.profile.outputs.run != 'false' }}
         run: bun run beep app journey browser-accounts

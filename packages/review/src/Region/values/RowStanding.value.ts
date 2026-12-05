@@ -1,5 +1,5 @@
 /**
- * `RowStanding`, as `ReviewRegion.schema.ts` and `internal/schema/vocabulary.ts` first wrote it.
+ * Describes the status supplied for a row before the person makes a review decision.
  *
  * @packageDocumentation
  */

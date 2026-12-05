@@ -2,8 +2,7 @@
  * A screen whose code is its own chunk, fetched when it is first drawn: while it is on its way the nearest `Suspense`
  * shows its fallback, as `React.lazy` does, and when the browser could not fetch it (a deploy replaced it) the screen's
  * place shows `NewerVersion` instead of a blank page. The one thing a reader must not break: a chunk that did not load
- * is said, with a Reload button, and the page never reloads by itself (decision "lazy-screen-missing-chunk" in
- * `explorations/observability/decisions/`).
+ * is said, with a Reload button, and the page never reloads by itself.
  *
  * **Details**
  *
@@ -11,6 +10,8 @@
  * `@inventory/ui` (the alert); the app's pages take it from here. The filters inside the kit and the review
  * package's phone drawer cannot, and stay `React.lazy`. Where one slot draws one screen or another (the workspace's
  * pages), each `LazyScreen` there takes a `key` of its own, so a switch starts the other screen afresh.
+ *
+ * decision: 2026-11-29-lazy-screen-missing-chunk
  *
  * @packageDocumentation
  */

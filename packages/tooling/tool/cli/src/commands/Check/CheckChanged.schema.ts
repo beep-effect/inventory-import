@@ -1,5 +1,5 @@
 /**
- * A commit checks dependents' types and lint, but only changed packages' own tests (Benjamin, 2026-11-26).
+ * Selects type and lint checks for changed packages and their dependents. Tests run for the changed packages.
  *
  * @packageDocumentation
  */

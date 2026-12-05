@@ -3,6 +3,8 @@ type: Decision
 title: "a law keeps drizzle out of contract, domain, kernel and web"
 date: 2026-12-03
 state: answered
+governs:
+  - packages/tooling/tool/cli/src/commands/Laws/Boundaries.check.ts#drizzlePackages
 ---
 
 Raised by [goals/drizzle](../../../goals/drizzle/SPEC.md). The boundaries law checks only that a third-party import is declared. He was asked by dialog, with the recommended option

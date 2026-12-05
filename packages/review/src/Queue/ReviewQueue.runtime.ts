@@ -1,6 +1,6 @@
 /**
- * One phone queue's runtime: the decisions it goes through, the column labels, the card on screen and where focus
- * goes after a decision, made in the atom that holds the queue. Moved from `internal/ReviewQueue.tsx`.
+ * Builds the phone queue’s decisions, column labels and current card, and chooses where focus goes after a
+ * decision.
  *
  * @packageDocumentation
  */

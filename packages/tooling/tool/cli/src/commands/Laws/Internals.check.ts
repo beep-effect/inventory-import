@@ -1,12 +1,7 @@
 /**
- * `laws internals`: the reader of the public surface. It reads every workspace's `exports`, every file under its
- * `src/` and `test/` (and an app's `cli/src/` and `cli/test/`) and what each imports, and reports each place that
- * breaks a rule of docs/standards/internals.md (PS-1 to PS-14) by rule, package, file and line, vendored files
- * included: their breaks go into the upstream note. Owned breaks fail the command.
- *
- * **Details**
- *
- * The judging is `internal/internalsCode.ts`; this file reads the folders and counts.
+ * Checks workspace exports and imports against public-surface rules PS-1 through PS-14. It reads package
+ * source and tests, including an app’s CLI, and reports the rule, package, file and line for each finding.
+ * Findings in owned code fail the command. Findings in vendored code go into the upstream report.
  *
  * @packageDocumentation
  */

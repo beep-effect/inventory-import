@@ -1,34 +1,18 @@
 /**
- * A package with module folders lists them, and every file sits in one: a web package has module folders named for
- * what the person sees; review and the app get module folders, the client and the kit stay flat; only the context's
- * own files sit at a module package's root; every test of a module package sits in a module's folder, and a flat
- * package's tests stay flat. The law reads paths and `package.json` files alone, never a file's text:
+ * Web packages, the review region and the app's browser code declare their module names in the manifest under
+ * `beep.modules`. An empty list is valid. The client, kit and form package stay flat.
  *
  * **Details**
  *
- * 1. A package with module folders is a slice's web package (layer `web`), the review region (layer `review`) and the
- *    app's `src/web/` (`internal/uiPackages.ts` says which workspaces those are). Each lists its modules in its
- *    `package.json` as `"beep": { "modules": ["Notices", …] }`, an empty list while it has none; a list missing there
- *    is refused, and so is a list on any other package: the client, the kit and the form package stay flat, and no
- *    file or test of theirs is read.
- * 2. Every source file (a package's `src/`, the app's `src/web/`) sits in a listed module's folder
- *    (`<Module>/<Stem>.<kind>.<ext>`, `<Module>/values/<Name>.value.ts`), or at the root when its stem is the
- *    package's context (`beep.context`: `Catalog.runtime.ts`) or it is the app's entry (`web.main.tsx`, `index.css`);
- *    a folder that is no listed module (the package's own `values/` included) is refused, as is a file deeper than
- *    that.
- * 3. Every test (`*.test.ts`, `*.test.tsx`) sits in `test/<Module>/` (the app's `test/web/<Module>/`) of a listed
- *    module; a file under `test/` that is no `*.test.ts(x)` (in `test/support/`, `test/fixtures/`, a helper) is no
- *    test and not read, nor is the drift test each package's `encoded:write` writes at `test/Encoded.types.test.ts`,
- *    nor the app's `test/` outside `test/web/`.
+ * Each source belongs directly to a declared module, with one additional folder for that module's values.
+ * The context's own files can sit at the root, as can the app's browser entry and stylesheet. Module tests use
+ * the same module name in the test tree. Fixtures, support files, the generated encoded-type drift test and
+ * the app's non-browser tests fall outside this rule. The block-files law handles internal files.
  *
- * A file under an `internal/` folder is block-files' (`src/internal/` holds `identity.ts` and nothing else) and is not
- * read here, so no file is in two ledgers for one reason. The rule is read from paths alone (`internal/
- * moduleFoldersCode.ts`), so it cannot say which module a file belongs to: a sentence names the folder when the
- * file's stem starts with a listed module's name, and otherwise says to choose the module that shows it.
- *
- * `ledgers/module-folders.json`, in each package, names the files that sat out of place when the law came, each at 1;
- * it only shrinks (`internal/ledger.ts`, compared with the ledger where the branch left main), and a file's line
- * comes off in the commit that moves it into its module. A file moved to another wrong place takes its line along.
+ * The check reads manifests and filenames. When a misplaced file's stem starts with a declared module name,
+ * the diagnostic suggests that module. Otherwise the person moving it chooses the module that shows it.
+ * Each misplaced file has one ledger entry. Moving it to another invalid location carries the allowance along.
+ * moving it into its module removes it.
  *
  * @packageDocumentation
  */

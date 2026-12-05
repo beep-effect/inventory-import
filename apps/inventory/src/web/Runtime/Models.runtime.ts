@@ -47,12 +47,10 @@ import { pageMemberNow, withReaderHeaders } from "./OfThisPage.rules.ts"
 const onOwnOrigin = (path: string): string => `${globalThis.location.origin}${modelRoutePrefix}${path}`
 
 /**
- * The page's member header on every model call. A command goes
- * as the member who pressed it or not at all where its atom sends it (`asPressed`, in the kit's `send`), since this
- * middleware can fail with `NotSignedIn` only. It sees the sending of a call only, never its answer
- * (node_modules/effect/src/rpc/RpcClient.ts, `onEffectRequest`: `next` is the send to the protocol), so a refusal for
- * want of a member is taken where the answer is read, by the kit's model atoms (`readAsPageMember`,
- * `sentAsPageMember` in `@inventory/client/Member.runtime`), as `ofThisPage` takes a 401.
+ * Adds the page member's header when the RPC protocol dispatches a call. The model atoms send a command as
+ * the member who pressed it or cancel it before dispatch. This middleware can refuse with `NotSignedIn`.
+ * A refusal returned by the server arrives later, so `readAsPageMember` and `sentAsPageMember` handle it
+ * when they read the answer.
  */
 const pageHeaders = (headers: Headers.Headers): Effect.Effect<Headers.Headers> =>
   Effect.map(

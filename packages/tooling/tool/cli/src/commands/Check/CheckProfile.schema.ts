@@ -1,7 +1,6 @@
 /**
- * What a change is, for the checks: the one list of paths that make every job run, the one table that says what a
- * document is, and the profile a job is given (goals/change-classification; Benjamin, 2026-11-29: "One shared table,
- * the same commands"). `check changed`, `check affects` and `check profile` read these and define none of their own.
+ * Defines the shared change-classification rules for `check changed`, `check affects` and `check profile`.
+ * The rules identify documents and always-run paths and describe which changes reach each job.
  *
  * @packageDocumentation
  */

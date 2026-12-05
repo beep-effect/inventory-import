@@ -4,11 +4,11 @@
  *
  * **Details**
  *
- * Static files get their headers from public/_headers, with the same cross-origin policies.
+ * Static hosting applies the same cross-origin policies to files served outside the Worker.
  *
  * - An API response is data, never a document, so its content security policy allows nothing at all.
  * - CORS: no response carries `Access-Control-Allow-Origin`, so a page on another origin cannot read any answer.
- *   Nothing here adds one; adding a CORS layer would only widen access (test/server/Security.test.ts holds this).
+ *   Adding a CORS layer here would widen access to the API.
  * - `Cache-Control: no-store`: answers are per person and per organization, and nothing shared may keep them.
  * - Cross-origin isolation: COOP same-origin, COEP require-corp and CORP same-origin, so no other origin can embed,
  *   open or read these responses.

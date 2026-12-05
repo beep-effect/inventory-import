@@ -1,6 +1,5 @@
 /**
- * The census's rules, pure: the kind of each conflicted file, and the report of a set of replayed merges, by kind of
- * file, as research 01 (explorations/merge-conflicts) wrote it.
+ * Classifies conflicted files and summarizes how often each kind appears in replayed merges.
  *
  * @packageDocumentation
  */
@@ -153,9 +152,12 @@ export const censusLines: {
 })
 
 /**
- * The goal's count (explorations/merge-conflicts, decision "the census is a command"): of the first `limit` merges
- * after `after`, oldest first, each that conflicted in bookkeeping only, which the goal is done when there is none of.
- * Fewer merges than `limit` so far is said, and is no failure.
+ * Reports merges whose conflicts were confined to bookkeeping files. The sample starts immediately after the
+ * baseline and counts the oldest merges first. The report includes how many merges remain to reach the limit.
+ *
+ * **Details**
+ *
+ * decision: 2026-11-29-census-command-and-target
  *
  * @category formatting
  */

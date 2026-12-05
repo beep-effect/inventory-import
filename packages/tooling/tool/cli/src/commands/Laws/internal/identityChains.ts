@@ -44,10 +44,7 @@ export const preservesName = (at: {
 }): boolean => {
   const callee = O.map(bareAt(at.node, "callee"), at.bindings.resolve)
   const receiver = O.flatMap(callee, (c) => (c.type === "MemberExpression" ? bareAt(c, "object") : O.some(c)))
-  const entry = receiver.pipe(
-    O.flatMap(at.bindings.unboundName),
-    O.flatMap((name) => HashMap.get(at.imports, name))
-  )
+  const entry = O.flatMap(O.flatMap(receiver, at.bindings.unboundName), (name) => HashMap.get(at.imports, name))
   if (O.isNone(entry) || O.isNone(callee)) return false
   const name =
     callee.value.type === "MemberExpression"
@@ -300,20 +297,16 @@ export const describedIn = (record: O.Option<Node>): Described =>
  * @category getters
  */
 export const recordSlot = (record: Node): Slot =>
-  propertyIn(record, "identifier").pipe(
-    O.flatMap(bareAt("value")),
-    O.flatMap(textOf),
-    O.match({
-      onNone: () => ({ ...unnamed, described: describedIn(O.some(record)) }),
-      onSome: (text) => ({
-        naming: "Literal",
-        given: O.some(lastSegment(text)),
-        node: O.some(record),
-        nameNode: O.flatMap(propertyIn(record, "identifier"), bareAt("value")),
-        described: describedIn(O.some(record))
-      })
+  O.match(O.flatMap(O.flatMap(propertyIn(record, "identifier"), bareAt("value")), textOf), {
+    onNone: () => ({ ...unnamed, described: describedIn(O.some(record)) }),
+    onSome: (text) => ({
+      naming: "Literal",
+      given: O.some(lastSegment(text)),
+      node: O.some(record),
+      nameNode: O.flatMap(propertyIn(record, "identifier"), bareAt("value")),
+      described: describedIn(O.some(record))
     })
-  )
+  })
 
 /**
  * The parts of the file a slot is read against: which names are the composer, the modules, the imports.
@@ -374,10 +367,7 @@ export const moduleOf: {
    */
   (name: string, context: Context): O.Option<string>
 } = dual(2, (name: string, context: Context): O.Option<string> =>
-  context.imports.pipe(
-    HashMap.get(name),
-    O.map((imported) => imported.module)
-  )
+  O.map(HashMap.get(context.imports, name), (imported) => imported.module)
 )
 
 /**
@@ -427,9 +417,9 @@ export const isModule: {
    */
   (name: string, modules: ReadonlyArray<string>, context: Context): boolean
 } = dual(3, (name: string, modules: ReadonlyArray<string>, context: Context): boolean =>
-  context.imports.pipe(
-    HashMap.get(name),
-    O.exists((imported) => O.isNone(imported.imported) && A.contains(modules, imported.module))
+  O.exists(
+    HashMap.get(context.imports, name),
+    (imported) => O.isNone(imported.imported) && A.contains(modules, imported.module)
   )
 )
 
@@ -496,7 +486,7 @@ export const composerVerb: {
    * import { composerVerb } from "./identityChains.ts"
    * import { parseFile } from "./effectImportsCode.ts"
    * import { list } from "./identitySyntax.ts"
-   * import { child as field } from "./tryCode.ts"
+   * import { child } from "./tryCode.ts"
    * import * as O from "effect/Option"
    * import * as HashMap from "effect/HashMap"
    * import type { Context } from "./identityChains.ts"
@@ -508,7 +498,7 @@ export const composerVerb: {
    * const expression = (source: string) => {
    *   const program = O.getOrThrow(parseFile("example.ts", source).program)
    *   const statement = O.getOrThrow(O.fromUndefinedOr(list(program, "body")[0]))
-   *   return O.getOrThrow(field(statement, "expression"))
+   *   return O.getOrThrow(child(statement, "expression"))
    * }
    *
    * O.isNone(composerVerb(context)(expression('other.id("Item")'))) // => true
@@ -524,7 +514,7 @@ export const composerVerb: {
    * import { composerVerb } from "./identityChains.ts"
    * import { parseFile } from "./effectImportsCode.ts"
    * import { list } from "./identitySyntax.ts"
-   * import { child as field } from "./tryCode.ts"
+   * import { child } from "./tryCode.ts"
    * import * as O from "effect/Option"
    * import * as HashMap from "effect/HashMap"
    * import type { Context } from "./identityChains.ts"
@@ -536,7 +526,7 @@ export const composerVerb: {
    * const expression = (source: string) => {
    *   const program = O.getOrThrow(parseFile("example.ts", source).program)
    *   const statement = O.getOrThrow(O.fromUndefinedOr(list(program, "body")[0]))
-   *   return O.getOrThrow(field(statement, "expression"))
+   *   return O.getOrThrow(child(statement, "expression"))
    * }
    *
    * composerVerb(expression('$I.id("Item")'), context) // => O.some("id")
@@ -546,11 +536,8 @@ export const composerVerb: {
 } = dual(2, (node: Node, context: Context): O.Option<string> => {
   const call = bare(node)
   if (call.type !== "CallExpression") return O.none()
-  return bareAt(call, "callee").pipe(
-    O.flatMap(memberNames),
-    O.flatMap(({ object, property }) =>
-      isComposer(object, context) && A.contains(["id", "annotate", "named"], property) ? O.some(property) : O.none()
-    )
+  return O.flatMap(O.flatMap(bareAt(call, "callee"), memberNames), ({ object, property }) =>
+    isComposer(object, context) && A.contains(["id", "annotate", "named"], property) ? O.some(property) : O.none()
   )
 })
 
@@ -569,7 +556,7 @@ export const namedApplication: {
    * import { namedApplication } from "./identityChains.ts"
    * import { parseFile } from "./effectImportsCode.ts"
    * import { list } from "./identitySyntax.ts"
-   * import { child as field } from "./tryCode.ts"
+   * import { child } from "./tryCode.ts"
    * import * as O from "effect/Option"
    * import * as HashMap from "effect/HashMap"
    * import type { Context } from "./identityChains.ts"
@@ -581,7 +568,7 @@ export const namedApplication: {
    * const expression = (source: string) => {
    *   const program = O.getOrThrow(parseFile("example.ts", source).program)
    *   const statement = O.getOrThrow(O.fromUndefinedOr(list(program, "body")[0]))
-   *   return O.getOrThrow(field(statement, "expression"))
+   *   return O.getOrThrow(child(statement, "expression"))
    * }
    *
    * O.isNone(namedApplication(context)(expression('$I.named("Row")'))) // => true
@@ -597,7 +584,7 @@ export const namedApplication: {
    * import { namedApplication } from "./identityChains.ts"
    * import { parseFile } from "./effectImportsCode.ts"
    * import { list } from "./identitySyntax.ts"
-   * import { child as field } from "./tryCode.ts"
+   * import { child } from "./tryCode.ts"
    * import * as O from "effect/Option"
    * import * as HashMap from "effect/HashMap"
    * import type { Context } from "./identityChains.ts"
@@ -609,7 +596,7 @@ export const namedApplication: {
    * const expression = (source: string) => {
    *   const program = O.getOrThrow(parseFile("example.ts", source).program)
    *   const statement = O.getOrThrow(O.fromUndefinedOr(list(program, "body")[0]))
-   *   return O.getOrThrow(field(statement, "expression"))
+   *   return O.getOrThrow(child(statement, "expression"))
    * }
    *
    * O.isSome(namedApplication(expression('$I.named({ description: "A row" })("Row")'), context)) // => true
@@ -656,7 +643,7 @@ export const slotOf: {
    * import { slotOf } from "./identityChains.ts"
    * import { parseFile } from "./effectImportsCode.ts"
    * import { list } from "./identitySyntax.ts"
-   * import { child as field } from "./tryCode.ts"
+   * import { child } from "./tryCode.ts"
    * import * as O from "effect/Option"
    * import * as HashMap from "effect/HashMap"
    * import type { Context } from "./identityChains.ts"
@@ -668,7 +655,7 @@ export const slotOf: {
    * const expression = (source: string) => {
    *   const program = O.getOrThrow(parseFile("example.ts", source).program)
    *   const statement = O.getOrThrow(O.fromUndefinedOr(list(program, "body")[0]))
-   *   return O.getOrThrow(field(statement, "expression"))
+   *   return O.getOrThrow(child(statement, "expression"))
    * }
    *
    * slotOf(context)(expression("item")).naming // => "None"
@@ -684,7 +671,7 @@ export const slotOf: {
    * import { slotOf } from "./identityChains.ts"
    * import { parseFile } from "./effectImportsCode.ts"
    * import { list } from "./identitySyntax.ts"
-   * import { child as field } from "./tryCode.ts"
+   * import { child } from "./tryCode.ts"
    * import * as O from "effect/Option"
    * import * as HashMap from "effect/HashMap"
    * import type { Context } from "./identityChains.ts"
@@ -696,7 +683,7 @@ export const slotOf: {
    * const expression = (source: string) => {
    *   const program = O.getOrThrow(parseFile("example.ts", source).program)
    *   const statement = O.getOrThrow(O.fromUndefinedOr(list(program, "body")[0]))
-   *   return O.getOrThrow(field(statement, "expression"))
+   *   return O.getOrThrow(child(statement, "expression"))
    * }
    *
    * slotOf(expression('$I.id("Item")'), context).given // => O.some("Item")
@@ -778,9 +765,11 @@ export interface Step {
 export const stepName = (step: Node): string => {
   const at = bare(step)
   if (at.type !== "CallExpression") return at.type
-  return bareAt(at, "callee").pipe(
-    O.flatMap((callee) => (callee.type === "MemberExpression" ? propertyOf(callee) : identifierOf(callee))),
-    O.getOrElse(() => "call")
+  return O.getOrElse(
+    O.flatMap(bareAt(at, "callee"), (callee) =>
+      callee.type === "MemberExpression" ? propertyOf(callee) : identifierOf(callee)
+    ),
+    () => "call"
   )
 }
 
@@ -824,7 +813,7 @@ export const chainOf: {
    * import { chainOf } from "./identityChains.ts"
    * import { parseFile } from "./effectImportsCode.ts"
    * import { list } from "./identitySyntax.ts"
-   * import { child as field } from "./tryCode.ts"
+   * import { child } from "./tryCode.ts"
    * import * as O from "effect/Option"
    * import * as HashMap from "effect/HashMap"
    * import type { Context } from "./identityChains.ts"
@@ -836,7 +825,7 @@ export const chainOf: {
    * const expression = (source: string) => {
    *   const program = O.getOrThrow(parseFile("example.ts", source).program)
    *   const statement = O.getOrThrow(O.fromUndefinedOr(list(program, "body")[0]))
-   *   return O.getOrThrow(field(statement, "expression"))
+   *   return O.getOrThrow(child(statement, "expression"))
    * }
    *
    * chainOf(context)(expression("item.pipe(first, second)")).steps.length // => 2
@@ -852,7 +841,7 @@ export const chainOf: {
    * import { chainOf } from "./identityChains.ts"
    * import { parseFile } from "./effectImportsCode.ts"
    * import { list } from "./identitySyntax.ts"
-   * import { child as field } from "./tryCode.ts"
+   * import { child } from "./tryCode.ts"
    * import * as O from "effect/Option"
    * import * as HashMap from "effect/HashMap"
    * import type { Context } from "./identityChains.ts"
@@ -864,7 +853,7 @@ export const chainOf: {
    * const expression = (source: string) => {
    *   const program = O.getOrThrow(parseFile("example.ts", source).program)
    *   const statement = O.getOrThrow(O.fromUndefinedOr(list(program, "body")[0]))
-   *   return O.getOrThrow(field(statement, "expression"))
+   *   return O.getOrThrow(child(statement, "expression"))
    * }
    *
    * chainOf(expression("item.pipe(check)"), context).base.type // => "Identifier"
@@ -892,19 +881,11 @@ export const chainOf: {
   // `pipe(schema, ...steps)` from effect/Function.
   if (
     O.exists(identifierOf(callee), (name) =>
-      context.imports.pipe(
-        HashMap.get(name),
-        O.exists((imported) => imported.module === functionModule)
-      )
+      O.exists(HashMap.get(context.imports, name), (imported) => imported.module === functionModule)
     ) &&
     O.exists(
       identifierOf(callee),
-      (name) =>
-        name === "pipe" ||
-        context.imports.pipe(
-          HashMap.get(name),
-          O.exists((i) => O.contains(i.imported, "pipe"))
-        )
+      (name) => name === "pipe" || O.exists(HashMap.get(context.imports, name), (i) => O.contains(i.imported, "pipe"))
     )
   )
     return O.match(A.head(args), {
@@ -921,10 +902,7 @@ export const chainOf: {
   const onModule = O.exists(
     identifierOf(object),
     (name) =>
-      context.imports.pipe(
-        HashMap.get(name),
-        O.exists((imported) => imported.namespace)
-      ) || isComposer(name, context)
+      O.exists(HashMap.get(context.imports, name), (imported) => imported.namespace) || isComposer(name, context)
   )
   if (onModule) return { base: at, steps: [] }
   const inner = object.type === syntaxNodeTypes.Identifier ? { base: object, steps: [] } : chainOf(object, context)
@@ -957,7 +935,7 @@ export const isSchemaValue: {
    * import { isSchemaValue } from "./identityChains.ts"
    * import { parseFile } from "./effectImportsCode.ts"
    * import { list } from "./identitySyntax.ts"
-   * import { child as field } from "./tryCode.ts"
+   * import { child } from "./tryCode.ts"
    * import * as O from "effect/Option"
    * import * as HashMap from "effect/HashMap"
    * import type { Context } from "./identityChains.ts"
@@ -969,7 +947,7 @@ export const isSchemaValue: {
    * const expression = (source: string) => {
    *   const program = O.getOrThrow(parseFile("example.ts", source).program)
    *   const statement = O.getOrThrow(O.fromUndefinedOr(list(program, "body")[0]))
-   *   return O.getOrThrow(field(statement, "expression"))
+   *   return O.getOrThrow(child(statement, "expression"))
    * }
    *
    * isSchemaValue(context)(expression('"SKU"')) // => false
@@ -985,7 +963,7 @@ export const isSchemaValue: {
    * import { isSchemaValue } from "./identityChains.ts"
    * import { parseFile } from "./effectImportsCode.ts"
    * import { list } from "./identitySyntax.ts"
-   * import { child as field } from "./tryCode.ts"
+   * import { child } from "./tryCode.ts"
    * import * as O from "effect/Option"
    * import * as HashMap from "effect/HashMap"
    * import type { Context } from "./identityChains.ts"
@@ -997,7 +975,7 @@ export const isSchemaValue: {
    * const expression = (source: string) => {
    *   const program = O.getOrThrow(parseFile("example.ts", source).program)
    *   const statement = O.getOrThrow(O.fromUndefinedOr(list(program, "body")[0]))
-   *   return O.getOrThrow(field(statement, "expression"))
+   *   return O.getOrThrow(child(statement, "expression"))
    * }
    *
    * isSchemaValue(expression("S.Struct({})"), context) // => true
@@ -1014,16 +992,15 @@ export const isSchemaValue: {
   )
   const literalKit =
     chain.base.type === "CallExpression" &&
-    bareAt(chain.base, "callee").pipe(
-      O.flatMap(identifierOf),
-      O.exists((name) => name === "LiteralKit")
-    )
+    O.exists(O.flatMap(bareAt(chain.base, "callee"), identifierOf), (name) => name === "LiteralKit")
   const named = A.some(chain.steps, (step) => step.slot.naming !== "None")
   const schemaStep = A.some(chain.steps, (step) =>
-    bareAt(step.node, "callee").pipe(
-      O.orElse(() => O.some(step.node)),
-      O.flatMap(memberNames),
-      O.exists(({ object }) => isModule(object, [schemaModule], context))
+    O.exists(
+      O.flatMap(
+        O.orElse(bareAt(step.node, "callee"), () => O.some(step.node)),
+        memberNames
+      ),
+      ({ object }) => isModule(object, [schemaModule], context)
     )
   )
   // A method only a schema has here: `.annotate({ ... })` with a record, `.mapFields`, `.mapMembers`, `.check`.
@@ -1091,9 +1068,9 @@ export const namedIn = (chain: Chain): { readonly slot: Slot; readonly after: Re
       after: []
     }),
     onSome: (at) => ({
-      slot: A.get(chain.steps, at).pipe(
-        O.map((step) => step.slot),
-        O.getOrElse(() => unnamed)
+      slot: O.getOrElse(
+        O.map(A.get(chain.steps, at), (step) => step.slot),
+        () => unnamed
       ),
       after: A.drop(chain.steps, at + 1)
     })

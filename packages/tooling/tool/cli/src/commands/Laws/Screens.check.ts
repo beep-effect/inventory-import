@@ -1,10 +1,9 @@
 /**
- * Every package with screens the app mounts must be in the two lists Tailwind reads class names from, or the classes
- * only its screens use are missing from the stylesheet and nothing else fails: every text is right and the layout is
- * wrong. The two lists are the `@source` lines of `apps/inventory/src/web/index.css` (development) and
- * `screenPackages` in `apps/inventory/vite.config.ts` (the production build narrows the sources to the files the
- * entry reaches in them). A package has screens when it has a `.tsx` file under `src`; it is the app's when the app
- * declares it.
+ * Checks that Tailwind can find classes used by every screen package the app declares as a dependency.
+ * A package qualifies when its source contains a TSX file. Its source directory must appear in the development
+ * stylesheet's `@source` directives, and its package directory must appear under its name in `screenPackages`
+ * for the production build. Production narrows the scan to files reachable from the entry. Missing a package
+ * can leave a screen's text intact while the styles used only by that screen disappear.
  *
  * @packageDocumentation
  */
@@ -279,14 +278,14 @@ export const screens = Effect.fn("Screens.screens")(function* (): Effect.fn.Retu
     { concurrency: 1 }
   )
 
-  // `@source "../../../../packages/x/src";` lines, as folders.
+  // Tailwind resolves each source directory relative to the stylesheet.
   const cssText = yield* repo.text(css)
   const sources = A.dedupe(
     A.map(A.fromIterable(Str.matchAll(/^@source "([^"]+)";/gm)(cssText)), (match) =>
       repo.resolve(repo.dirname(css), match[1] ?? "")
     )
   )
-  // The entries of `screenPackages`: `"@scope/name": fileURLToPath(new URL("../../packages/x", import.meta.url))`.
+  // Vite resolves each package directory relative to the configuration module.
   const viteText = yield* repo.text(vite)
   const block = O.fromNullishOr(/const screenPackages = \{([\s\S]*?)\n\}/.exec(viteText))
   const listed = block.pipe(

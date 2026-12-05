@@ -220,7 +220,7 @@ const openForm = (registry: AtomRegistry.AtomRegistry) => {
   return { form, name }
 }
 
-// The idle sweep uses Date.now and setTimeout in effect/reactivity/AtomRegistry.ts:681,688.
+// The atom registry schedules its idle sweep against the wall clock with Date.now and setTimeout.
 const afterIdle = libraryTimePasses("80 millis")
 
 it.effect(

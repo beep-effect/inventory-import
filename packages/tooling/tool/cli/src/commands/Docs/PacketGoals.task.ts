@@ -367,6 +367,74 @@ const retireTableProse = ({
   return after
 }
 
+/** Check the new history's location even on a preview, before the first edit can be installed. */
+const checkPacketHistory = Effect.fn("Docs.checkPacketHistory")(function* (
+  root: string
+): Effect.fn.Return<void, RepoError | PlatformError.PlatformError, Repo | FileSystem.FileSystem> {
+  const repo = yield* Repo
+  const fs = yield* FileSystem.FileSystem
+  const file = repo.join(root, packetSweepHistory)
+  const parent = repo.dirname(file)
+  const existing = yield* fs.lstat(file).pipe(Effect.option)
+  if ((yield* fs.realPath(parent)) !== parent || O.isSome(existing))
+    return yield* problem(packetSweepHistory + ": cannot create the migration history in its regular directory")
+  const ignored = yield* repo.run("git", ["check-ignore", "-q", "--", packetSweepHistory])
+  if (ignored.code !== 1) return yield* problem(packetSweepHistory + ": the history must belong to the Git corpus")
+})
+
+/** Check all originals first, then recheck each before replacing it. Publish the history after the edits. */
+const writePacketEdits = Effect.fn("Docs.writePacketEdits")(function* ({
+  root,
+  edits,
+  close
+}: {
+  readonly root: string
+  readonly edits: ReadonlyArray<Edit>
+  readonly close: boolean
+}): Effect.fn.Return<void, RepoError | PlatformError.PlatformError, Repo | FileSystem.FileSystem | Scope.Scope> {
+  const repo = yield* Repo
+  const fs = yield* FileSystem.FileSystem
+  const encoder = new TextEncoder()
+  const checkOriginal = Effect.fnUntraced(function* ({
+    edit,
+    absolute,
+    message
+  }: {
+    readonly edit: Edit
+    readonly absolute: string
+    readonly message: string
+  }): Effect.fn.Return<void, RepoError | PlatformError.PlatformError> {
+    const bytes = yield* fs.readFile(absolute)
+    if ((yield* fs.realPath(absolute)) !== absolute || !Eq.equals(bytes, encoder.encode(edit.before)))
+      return yield* problem(edit.path + ": " + message)
+  })
+  for (const edit of edits) {
+    yield* checkOriginal({
+      edit,
+      absolute: repo.join(root, edit.path),
+      message: "document changed during migration; rerun"
+    })
+  }
+  for (const edit of edits) {
+    const absolute = repo.join(root, edit.path)
+    const temp = yield* fs.makeTempFileScoped({ directory: repo.dirname(absolute), prefix: ".packet-goals-" })
+    yield* fs.writeFileString(temp, edit.after)
+    yield* fs.chmod(temp, (yield* fs.stat(absolute)).mode)
+    yield* checkOriginal({ edit, absolute, message: "document changed before write; rerun" })
+    yield* fs.rename(temp, absolute)
+  }
+  if (close) {
+    const file = repo.join(root, packetSweepHistory)
+    const parent = repo.dirname(file)
+    if ((yield* fs.realPath(parent)) !== parent)
+      return yield* problem(packetSweepHistory + ": expected a regular history directory")
+    const temp = yield* fs.makeTempFileScoped({ directory: parent, prefix: ".packet-goals-" })
+    yield* fs.writeFileString(temp, receiptText)
+    yield* fs.chmod(temp, 0o644)
+    yield* fs.link(temp, file)
+  }
+})
+
 /**
  * Build the complete rewrite before applying any edits.
  *
@@ -558,50 +626,11 @@ export const docsMigratePacketGoals = Effect.fn("Docs.migratePacketGoals")(funct
   )
   const edits = [...orderedEdits(planned.specs), ...orderedEdits(planned.readmes)]
   const close = HashMap.has(graph.documents, packetCommandHistory) && !HashMap.has(graph.documents, packetSweepHistory)
-  if (close) {
-    const file = repo.join(root, packetSweepHistory)
-    const parent = repo.dirname(file)
-    const existing = yield* fs.lstat(file).pipe(Effect.option)
-    if ((yield* fs.realPath(parent)) !== parent || O.isSome(existing))
-      return yield* problem(packetSweepHistory + ": cannot create the migration history in its regular directory")
-    const ignored = yield* repo.run("git", ["check-ignore", "-q", "--", packetSweepHistory])
-    if (ignored.code !== 1) return yield* problem(packetSweepHistory + ": the history must belong to the Git corpus")
-  }
-  if (write) {
-    for (const edit of edits) {
-      const absolute = repo.join(root, edit.path)
-      const bytes = yield* fs.readFile(absolute)
-      if ((yield* fs.realPath(absolute)) !== absolute || !Eq.equals(bytes, new TextEncoder().encode(edit.before)))
-        return yield* problem(edit.path + ": document changed during migration; rerun")
-    }
-    for (const edit of edits) {
-      const absolute = repo.join(root, edit.path)
-      const temp = yield* fs.makeTempFileScoped({ directory: repo.dirname(absolute), prefix: ".packet-goals-" })
-      yield* fs.writeFileString(temp, edit.after)
-      yield* fs.chmod(temp, (yield* fs.stat(absolute)).mode)
-      const bytes = yield* fs.readFile(absolute)
-      if ((yield* fs.realPath(absolute)) !== absolute || !Eq.equals(bytes, new TextEncoder().encode(edit.before)))
-        return yield* problem(edit.path + ": document changed before write; rerun")
-      yield* fs.rename(temp, absolute)
-    }
-    if (close) {
-      const file = repo.join(root, packetSweepHistory)
-      const parent = repo.dirname(file)
-      if ((yield* fs.realPath(parent)) !== parent)
-        return yield* problem(packetSweepHistory + ": expected a regular history directory")
-      const temp = yield* fs.makeTempFileScoped({ directory: parent, prefix: ".packet-goals-" })
-      yield* fs.writeFileString(temp, receiptText)
-      yield* fs.chmod(temp, 0o644)
-      yield* fs.link(temp, file)
-    }
-  }
+  if (close) yield* checkPacketHistory(root)
+  if (write) yield* writePacketEdits({ root, edits, close })
+  const paths = [...A.map(edits, (edit) => edit.path), ...(close ? [packetSweepHistory] : [])]
   return [
-    ...A.map(edits, (edit) => out(edit.path)),
-    ...(close ? [out(packetSweepHistory)] : []),
-    out(
-      "docs migrate-packet-goals  " +
-        (edits.length + (close ? 1 : 0)) +
-        (write ? " documents changed" : " documents would change")
-    )
+    ...A.map(paths, out),
+    out("docs migrate-packet-goals  " + paths.length + (write ? " documents changed" : " documents would change"))
   ]
 }, Effect.scoped)

@@ -601,7 +601,7 @@ describe("a model's call that failed before its handler answered", () => {
   })
 
   // A 5xx does not say whether a command was stored before its answer was lost, so its words never promise that
-  // nothing changed (Benjamin, 2026-11-27): they say to reload and look before pressing again.
+  // nothing changed: they say to reload and look before pressing again.
   it("never says nothing was changed for a server error, of the app's request or a model's call", () => {
     vi.spyOn(console, "log").mockImplementation(() => undefined)
     for (const error of [answered(500), answered(503), rpcOver(answered(502))]) {

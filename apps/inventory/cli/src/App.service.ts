@@ -1,5 +1,5 @@
 /**
- * The app as its commands see it: its folder (`apps/inventory`), a file of an installed package, and the tools a
+ * The app as its commands see it: its root folder, a file of an installed package, and the tools a
  * command runs, either read to the end or attached to the terminal. Every command reaches the tree and its tools
  * through this one service, so a test can point it at a folder it wrote.
  *
@@ -53,7 +53,7 @@ export interface ToolAnswer {
  * @category services
  */
 export interface AppShape {
-  /** The app's folder, absolute: `apps/inventory`. */
+  /** Absolute path to the inventory app's root folder. */
   readonly dir: string
   /** A path inside the app's folder. */
   readonly file: (...segments: ReadonlyArray<string>) => string
@@ -82,7 +82,7 @@ export interface AppShape {
   readonly writeErr: (text: string) => Effect.Effect<void, CommandFailed>
 }
 
-/** The app's folder, from this file's address: two folders up from `cli/src`. */
+/** Resolves the app root relative to this module, independently of the working directory. */
 const here = Effect.gen(function* () {
   const path = yield* Path.Path
   // This module's own address is a file's: it cannot fail.
@@ -168,9 +168,10 @@ const make = Effect.fnUntraced(function* (
   const attach: AppShape["attach"] = Effect.fn("App.attach")(function* (
     tool: ToolRun
   ): Effect.fn.Return<number, ToolUnstarted> {
-    return yield* spawned({ tool, streams: { stdin: "inherit", stdout: "inherit", stderr: "inherit" } }).pipe(
-      Effect.flatMap((handle) => handle.exitCode.pipe(Effect.mapError(unstarted(tool)))),
-      Effect.scoped
+    return yield* Effect.scoped(
+      Effect.flatMap(spawned({ tool, streams: { stdin: "inherit", stdout: "inherit", stderr: "inherit" } }), (handle) =>
+        handle.exitCode.pipe(Effect.mapError(unstarted(tool)))
+      )
     )
   })
 
@@ -216,8 +217,8 @@ const make = Effect.fnUntraced(function* (
  * @category services
  */
 export class App extends Context.Service<App, AppShape>()($I.id("App")) {
-  /** The app around this file: two folders up from `cli/src`. */
-  static readonly layer = here.pipe(Effect.flatMap(make), Layer.effect(App))
+  /** Uses this module's location to select the inventory app. */
+  static readonly layer = Layer.effect(App, Effect.flatMap(here, make))
 
   /** The app as if it were the folder `dir`: a test's planted tree. */
   static readonly inFolder = (dir: string) => Layer.effect(App, make(dir))

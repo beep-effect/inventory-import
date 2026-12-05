@@ -34,14 +34,16 @@ const verify = "/two-factor/verify-totp"
 const recovery = "/two-factor/verify-backup-code"
 const enrollment = { "x-inventory-authenticator": "enroll" }
 
+const encodeBody = S.encodeEffect(S.fromJsonString(S.Record(S.String, S.Union([S.String, S.Boolean]))))
+
 const browser = (auth: Pick<ReturnType<typeof betterAuth>, "handler">) => {
   let jar = Cookies.empty
   return Effect.fnUntraced(function* (input: {
     readonly path: string
     readonly body: Record<string, string | boolean>
     readonly headers?: Readonly<Record<string, string>>
-  }): Effect.fn.Return<Response> {
-    const body = yield* S.encodeEffect(S.fromJsonString(S.Unknown))(input.body).pipe(Effect.orDie)
+  }): Effect.fn.Return<Response, S.SchemaError> {
+    const body = yield* encodeBody(input.body)
     const request = new Request(origin + "/api/auth" + input.path, {
       method: "POST",
       headers: { origin, cookie: Cookies.toCookieHeader(jar), "content-type": "application/json", ...input.headers },
@@ -63,8 +65,8 @@ const fixture = () => {
         name: "Ana",
         emailVerified: true,
         twoFactorEnabled: false,
-        createdAt: DateTime.makeUnsafe(0).pipe(DateTime.toDateUtc),
-        updatedAt: DateTime.makeUnsafe(0).pipe(DateTime.toDateUtc)
+        createdAt: DateTime.toDateUtc(DateTime.makeUnsafe(0)),
+        updatedAt: DateTime.toDateUtc(DateTime.makeUnsafe(0))
       }
     ],
     account: [],
@@ -173,7 +175,7 @@ it.effect(
 
 it.effect(
   "enrollment is bound to the verified address and the browser that requested the fresh code",
-  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
     const app = fixture()
     const member = app.browser()
     const other = app.browser()
@@ -200,7 +202,7 @@ it.effect(
 
 it.effect(
   "an expired enrollment confirmation cannot create an authenticator",
-  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
     const app = fixture()
     const member = app.browser()
     const request = { path: send, body: { email, type: "sign-in" } }
@@ -208,14 +210,12 @@ it.effect(
     yield* member({ path: confirm, body: { email, otp: app.code() } })
     yield* member({ ...request, headers: enrollment })
     yield* member({ path: confirm, body: { email, otp: app.code() }, headers: enrollment })
-    const verification = app.db["verification"]
-    assert.isDefined(verification)
     const proof = A.findFirst(
-      verification,
-      (row) => typeof row["identifier"] === "string" && Str.startsWith("authenticator-confirmed-")(row["identifier"])
+      app.db["verification"] ?? [],
+      (row) => typeof row["identifier"] === "string" && Str.startsWith(row["identifier"], "authenticator-confirmed-")
     )
-    const confirmed = O.getOrThrow(proof)
-    confirmed["expiresAt"] = DateTime.makeUnsafe(0).pipe(DateTime.toDateUtc)
+    if (O.isNone(proof)) return assert.fail("Expected a verification row for the confirmed enrollment")
+    proof.value["expiresAt"] = DateTime.toDateUtc(DateTime.makeUnsafe(0))
     const expired = yield* member({ path: enable, body: {} })
     expect(expired.status).toBe(403)
     expect(app.db["twoFactor"]).toEqual([])
@@ -236,14 +236,11 @@ it.effect(
       expect(granted.status).toBe(200)
     }
 
-    const trusted = () => {
-      const verification = app.db["verification"]
-      assert.isDefined(verification)
-      return A.filter(
-        verification,
-        (row) => typeof row["identifier"] === "string" && Str.startsWith("trust-device-")(row["identifier"])
+    const trusted = () =>
+      A.filter(
+        app.db["verification"] ?? [],
+        (row) => typeof row["identifier"] === "string" && Str.startsWith(row["identifier"], "trust-device-")
       )
-    }
     expect(trusted()).toHaveLength(2)
     const out = yield* shared({ path: "/sign-out", body: {} })
     expect(out.status).toBe(200)
