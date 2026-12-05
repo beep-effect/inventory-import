@@ -1,6 +1,6 @@
 /**
- * Local change: its native Map and Set moved to Effect's collections (collections:check, 2026-11-29); no longer as its
- * registry has it.
+ * Reads and writes the sort and filter values in a table address. Stable filter keys let callers compare two
+ * filter selections without depending on object identity.
  *
  * @packageDocumentation
  */
@@ -15,7 +15,6 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-// Local change: the kit's Json is a rules file and is read by its kind (goals/ui-grammar, step 8).
 import { stringify } from "@inventory/ui/Json.rules"
 import { createParser, parseAsNativeArrayOf } from "@inventory/ui/components/data-table/data-table-state"
 import type {

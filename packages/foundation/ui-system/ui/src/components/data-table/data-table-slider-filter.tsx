@@ -1,5 +1,5 @@
 /**
- * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 1); no longer as its registry has it.
+ * Filters a numeric column by selecting bounds on a slider.
  *
  * @packageDocumentation
  */

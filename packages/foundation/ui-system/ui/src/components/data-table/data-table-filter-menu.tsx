@@ -1,5 +1,6 @@
 /**
- * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 1); no longer as its registry has it.
+ * Edits the active table filters. Each condition uses a column, an operator supported by that column and the
+ * value that operator requires.
  *
  * @packageDocumentation
  */
