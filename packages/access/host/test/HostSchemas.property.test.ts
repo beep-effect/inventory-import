@@ -192,7 +192,8 @@ describe("the sign-in rows' boundary values", () => {
         role: null,
         banned: null,
         banReason: null,
-        banExpires: null
+        banExpires: null,
+        stripeCustomerId: null
       })
       expect(Redacted.value(user.email)).toBe("sam@hidden.test")
       const printedUser = yield* printed(user)

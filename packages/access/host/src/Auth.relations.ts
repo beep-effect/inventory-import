@@ -21,6 +21,7 @@ import { organization } from "./Organization.table.ts"
 import { organizationRole } from "./OrganizationRole.table.ts"
 import { rateLimit } from "./RateLimit.table.ts"
 import { session } from "./Session.table.ts"
+import { subscription } from "./Subscription.table.ts"
 import { team } from "./Team.table.ts"
 import { teamMember } from "./TeamMember.table.ts"
 import { user } from "./User.table.ts"
@@ -35,6 +36,7 @@ import { groupRelations } from "./internal/groupRelations.ts"
 export const authTables = {
   user,
   session,
+  subscription,
   account,
   verification,
   organization,

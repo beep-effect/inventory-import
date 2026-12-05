@@ -36,7 +36,8 @@ export const user = pgTable("user", {
   role: text("role"),
   banned: boolean("banned").default(false),
   banReason: text("banReason"),
-  banExpires: timestamp("banExpires")
+  banExpires: timestamp("banExpires"),
+  stripeCustomerId: text("stripeCustomerId")
 })
 
 /**
@@ -208,10 +209,38 @@ export const organization = pgTable(
     logo: text("logo"),
     createdAt: timestamp("createdAt").notNull(),
     metadata: text("metadata"),
-    defaultLanguage: text("defaultLanguage", { enum: Shipped.literals })
+    defaultLanguage: text("defaultLanguage", { enum: Shipped.literals }),
+    stripeCustomerId: text("stripeCustomerId")
   },
   (table) => [uniqueIndex("organization_slug_uidx").on(table.slug)]
 )
+
+/**
+ * The organization's subscription, recorded from Stripe's webhook.
+ *
+ * @category constants
+ */
+export const subscription = pgTable("subscription", {
+  id: text("id").primaryKey(),
+  plan: text("plan").notNull(),
+  referenceId: text("referenceId").notNull(),
+  stripeCustomerId: text("stripeCustomerId"),
+  stripeSubscriptionId: text("stripeSubscriptionId"),
+  status: text("status").notNull().default("incomplete"),
+  periodStart: timestamp("periodStart"),
+  periodEnd: timestamp("periodEnd"),
+  trialStart: timestamp("trialStart"),
+  trialEnd: timestamp("trialEnd"),
+  cancelAtPeriodEnd: boolean("cancelAtPeriodEnd").notNull().default(false),
+  cancelAt: timestamp("cancelAt"),
+  canceledAt: timestamp("canceledAt"),
+  endedAt: timestamp("endedAt"),
+  seats: integer("seats"),
+  billingInterval: text("billingInterval"),
+  stripeScheduleId: text("stripeScheduleId"),
+  createdAt: timestamp("createdAt"),
+  updatedAt: timestamp("updatedAt")
+})
 
 /**
  * The membership model expected by the pinned auth adapter. D1 owns product grants.
@@ -598,7 +627,7 @@ export const oauthClientResource = pgTable(
   (table) => [
     index("oauthClientResource_clientId_idx").on(table.clientId),
     index("oauthClientResource_resourceId_idx").on(table.resourceId),
-    uniqueIndex("oauthClientResource_clientId_resourceId_uidx").on(table.clientId, t.resourceId)
+    uniqueIndex("oauthClientResource_clientId_resourceId_uidx").on(table.clientId, table.resourceId)
   ]
 )
 

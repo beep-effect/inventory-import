@@ -54,7 +54,8 @@ export class OrganizationRow extends S.Opaque<OrganizationRow, { readonly brand:
     logo: optionalText("The plugin's logo address, or none"),
     createdAt: D1Instant.pipe(S.annotateKey({ description: "When the organization was made" })),
     metadata: optionalText("The plugin's metadata as JSON text, or none"),
-    defaultLanguage: optionalText("The language its people read in when they have chosen none, or none")
+    defaultLanguage: optionalText("The language its people read in when they have chosen none, or none"),
+    stripeCustomerId: optionalText("The organization's Stripe customer, or none")
   }).pipe($I.annotate("OrganizationRow", { description: "One organization row as D1 stores it" }))
 ) {}
 
@@ -72,6 +73,7 @@ export declare namespace OrganizationRow {
     readonly createdAt: D1Instant.Encoded
     readonly metadata: string | null
     readonly defaultLanguage: string | null
+    readonly stripeCustomerId: string | null
   }
 }
 
@@ -144,7 +146,8 @@ export class UserRow extends S.Opaque<UserRow, { readonly brand: unique symbol }
     role: optionalText("Better Auth's account role. None: an ordinary account. An organization role never fills it"),
     banned: optionalBit("Whether a named operator has banned the account. None: not banned"),
     banReason: optionalText("Why the account was banned, or none"),
-    banExpires: optionalMoment("When a ban ends. None: the ban does not expire, or the account is not banned")
+    banExpires: optionalMoment("When a ban ends. None: the ban does not expire, or the account is not banned"),
+    stripeCustomerId: optionalText("A Stripe customer on the account, or none. The organization is the customer")
   }).pipe($I.annotate("UserRow", { description: "One user row as D1 stores it" }))
 ) {}
 
@@ -169,6 +172,7 @@ export declare namespace UserRow {
     readonly banned: 0 | 1 | null
     readonly banReason: string | null
     readonly banExpires: D1Instant.Encoded | null
+    readonly stripeCustomerId: string | null
   }
 }
 
@@ -479,6 +483,96 @@ export declare namespace OrganizationRoleRow {
     readonly permission: string
     readonly base: Role.Encoded
     readonly createdAt: D1Instant.Encoded
+    readonly updatedAt: D1Instant.Encoded | null
+  }
+}
+
+const SubscriptionStatus = S.Literals([
+  "active",
+  "canceled",
+  "incomplete",
+  "incomplete_expired",
+  "past_due",
+  "paused",
+  "trialing",
+  "unpaid"
+])
+
+const BillingInterval = S.Literals(["day", "week", "month", "year"])
+
+const optionalCount = (description: string) => Count.pipe(S.annotateKey({ description }), S.OptionFromNullOr)
+
+/**
+ * One organization subscription row as D1 stores it
+ *
+ * **Details**
+ *
+ * One `subscription` row: the plan state Stripe's webhook recorded for an organization.
+ *
+ * @category models
+ */
+export class SubscriptionRow extends S.Opaque<SubscriptionRow, { readonly brand: unique symbol }>()(
+  S.Struct({
+    id: S.String.pipe(S.annotateKey({ description: "The subscription row's id" })),
+    plan: S.String.pipe(S.annotateKey({ description: "The plan name recorded for the organization" })),
+    referenceId: OrganizationId.pipe(S.annotateKey({ description: "The organization the subscription belongs to" })),
+    stripeCustomerId: optionalText("The organization's Stripe customer, or none"),
+    stripeSubscriptionId: optionalText("The Stripe subscription, or none"),
+    status: SubscriptionStatus.pipe(S.annotateKey({ description: "The subscription's state" })),
+    periodStart: optionalMoment("When the current billing period started, or none"),
+    periodEnd: optionalMoment("When the current billing period ends, or none"),
+    trialStart: optionalMoment("When a trial started, or none"),
+    trialEnd: optionalMoment("When a trial ends, or none"),
+    cancelAtPeriodEnd: S.BooleanFromBit.pipe(
+      S.annotateKey({ description: "Whether the subscription ends at the period's end, 1 or 0" })
+    ),
+    cancelAt: optionalMoment("When a scheduled cancellation takes effect, or none"),
+    canceledAt: optionalMoment("When the cancellation was requested, or none"),
+    endedAt: optionalMoment("When the subscription ended, or none"),
+    seats: optionalCount("The number of seats, or none"),
+    billingInterval: BillingInterval.pipe(
+      S.annotateKey({ description: "How often the subscription is billed, or none" }),
+      S.OptionFromNullOr
+    ),
+    stripeScheduleId: optionalText("A pending Stripe schedule, or none"),
+    createdAt: optionalMoment("When the row was recorded, or none"),
+    updatedAt: optionalMoment("When the row last changed, or none")
+  }).pipe($I.annotate("SubscriptionRow", { description: "One organization subscription row as D1 stores it" }))
+) {}
+
+export declare namespace SubscriptionRow {
+  /**
+   * The subscription columns as read from D1.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly id: string
+    readonly plan: string
+    readonly referenceId: OrganizationId.Encoded
+    readonly stripeCustomerId: string | null
+    readonly stripeSubscriptionId: string | null
+    readonly status:
+      | "active"
+      | "canceled"
+      | "incomplete"
+      | "incomplete_expired"
+      | "past_due"
+      | "paused"
+      | "trialing"
+      | "unpaid"
+    readonly periodStart: D1Instant.Encoded | null
+    readonly periodEnd: D1Instant.Encoded | null
+    readonly trialStart: D1Instant.Encoded | null
+    readonly trialEnd: D1Instant.Encoded | null
+    readonly cancelAtPeriodEnd: 0 | 1
+    readonly cancelAt: D1Instant.Encoded | null
+    readonly canceledAt: D1Instant.Encoded | null
+    readonly endedAt: D1Instant.Encoded | null
+    readonly seats: number | null
+    readonly billingInterval: "day" | "week" | "month" | "year" | null
+    readonly stripeScheduleId: string | null
+    readonly createdAt: D1Instant.Encoded | null
     readonly updatedAt: D1Instant.Encoded | null
   }
 }

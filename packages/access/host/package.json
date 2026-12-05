@@ -40,6 +40,7 @@
     "./RateLimit.table": "./src/RateLimit.table.ts",
     "./OrganizationRole.table": "./src/OrganizationRole.table.ts",
     "./Session.table": "./src/Session.table.ts",
+    "./Subscription.table": "./src/Subscription.table.ts",
     "./Team.table": "./src/Team.table.ts",
     "./TeamMember.table": "./src/TeamMember.table.ts",
     "./User.table": "./src/User.table.ts",

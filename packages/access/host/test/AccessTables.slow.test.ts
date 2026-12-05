@@ -232,7 +232,8 @@ const organizationRow = OrganizationRow.make({
   logo: O.none(),
   createdAt: DateTime.makeUnsafe(at),
   metadata: O.some('{"plan":"test"}'),
-  defaultLanguage: O.some(readerTags.mexicanSpanish)
+  defaultLanguage: O.some(readerTags.mexicanSpanish),
+  stripeCustomerId: O.none()
 })
 const userRow = UserRow.make({
   id: UserId.make("usr_round"),
@@ -248,7 +249,8 @@ const userRow = UserRow.make({
   role: O.none(),
   banned: O.none(),
   banReason: O.none(),
-  banExpires: O.none()
+  banExpires: O.none(),
+  stripeCustomerId: O.none()
 })
 const memberRow = MemberRow.make({
   id: MemberId.make("mem_round"),
