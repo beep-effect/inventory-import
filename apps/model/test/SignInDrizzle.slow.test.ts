@@ -35,7 +35,13 @@ layer(database, { timeout: "60 seconds" })("shared auth database", (it) => {
         D1Binding | Scope.Scope
       > {
         const binding = yield* D1Binding
-        const site = signIn({ database: binding, production: false, rateLimit: false, backgroundTasks: O.none() })
+        const site = signIn({
+          database: binding,
+          production: false,
+          rateLimit: false,
+          backgroundTasks: O.none(),
+          signInCodes: O.none()
+        })
         const model = ModelSignIn({ secureCookies: false }).pipe(
           Layer.provide(authDatabaseOver(Effect.succeed(binding)))
         )

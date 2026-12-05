@@ -45,13 +45,7 @@ layer(here)("on this repository", (it) => {
       expect(A.isReadonlyArrayNonEmpty(laws)).toBe(true)
       const atRoot = A.filter(laws, Str.startsWith("//#"))
       const inPackage = A.filter(laws, Str.startsWith(`${lawPackage}#`))
-      const findings = [
-        "doc-blocks:check",
-        "doc-layout:check",
-        "doc-links:check",
-        "doc-overloads:check",
-        "doc-tags:check"
-      ]
+      const findings = ["doc-findings", "doc-inputs"]
       expect(A.filter(inPackage, Str.startsWith(`${lawPackage}#doc-`))).toEqual([`${lawPackage}#doc-ledgers:check`])
       expect(R.get(own.scripts, "doc-ledgers:check")).toEqual(O.some("beep-cli laws doc-ledgers"))
       expect(atRoot.length + inPackage.length).toBe(laws.length)

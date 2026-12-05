@@ -21,7 +21,6 @@ import { onTestFinished, vi } from "vitest"
 import { throwInTest } from "@beep/test-throw"
 
 import { emptyConversation } from "@inventory/catalog-web/Assistant/values/Conversation.value"
-import { takeUpGoneTabs } from "@inventory/catalog-web/Draft/Draft.runtime"
 import { askBeforeLeaving } from "@inventory/catalog-web/Draft/Leaving.atoms"
 import { MemberRef } from "@inventory/catalog-web/Draft/values/MemberRef.value"
 import { notices } from "@inventory/catalog-web/Notices/Notices.atoms"
@@ -106,7 +105,7 @@ describe.each(windows)("when %s", (_, { storage }) => {
   })
 
   it.live(
-    "no gone tab's rows are taken up, and the question before leaving counts none",
+    "the question before leaving counts none",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const leave = inWindow(storage)
       const registry = yield* registryFor({
@@ -114,9 +113,6 @@ describe.each(windows)("when %s", (_, { storage }) => {
         endpoints: {},
         signedIn: dana.pipe((who) => Atom.make(who), O.some)
       })
-      const taken: Array<unknown> = []
-      takeUpGoneTabs({ registry, id: importId, take: (kept) => taken.push(kept) })
-      expect(taken).toEqual([])
       registry.mount(askBeforeLeaving)
       // The page is left with nothing unsent: the question is asked by its listener, and it does not ask.
       const preventDefault = vi.fn()

@@ -51,6 +51,9 @@ const choicesOf = <Row>(
 
 const keptItems = keptView(itemsKeep, openedView, choicesOf(itemsTable))
 
+/** The view the items table opened with: what a moved, pinned or sized column is undone back to. */
+export const tableOpened: Atom.Atom<TableView> = openedView
+
 /** How the table is laid out: the view it opened with, as a heading's Hide and the View list change it. */
 export const tableView = keptItems.view
 
@@ -64,6 +67,9 @@ export const tableSummary = summaryOf(tableView)
 const everyTypeOpened = Atom.keepAlive(
   Atom.make((get): TableView => initialView(everyTypeLayout, get.once(contentWidth), everyTypeAround))
 )
+
+/** The view the "Every type" table opened with. */
+export const everyTypeOpenedView: Atom.Atom<TableView> = everyTypeOpened
 
 /** How the "Every type" table is laid out, kept in its own atoms. */
 export const everyTypeView = keptView(everyTypeKeep, everyTypeOpened, choicesOf(everyTypeTable)).view

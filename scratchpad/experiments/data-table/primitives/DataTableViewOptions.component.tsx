@@ -1,15 +1,27 @@
 /**
  * Today's View list (`data-table-view-options.tsx`), carried over the table's own view: every column that can be
- * hidden, ticked while shown, searched by its name; after them, apart, the coverage line's switch.
+ * hidden, in the table's order, ticked while shown, searched by its name; after them, apart, the coverage line's
+ * switch and the headings' type icons' switch. Given a reorder, each column also has a grip, made of the sort list's
+ * parts, that moves it in the list and so in the table: not drawn until its item is hovered, so the list reads as today's when it opens. The grips are no
+ * Tab stop: the list keeps today's one stop, its search box, and the arrows through the options; Ctrl+Up and Ctrl+Down
+ * move the highlighted column a place. A column moves only within its run (pinned, not pinned), and each move, or
+ * a refusal, is said by the column's label in a live region. Once a column was moved, pinned or sized, the list ends
+ * with "Reset columns", apart, drawn as the faceted list's own footer action (Clear filters) is; at rest it is not
+ * there, and the list is today's. Chosen, it empties the search, leaves the first column highlighted and says the reset
+ * in the live region. A search ranks the list as today's does; emptied, the list is in the table's order again.
  *
  * @packageDocumentation
  */
+import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
+import * as O from "effect/Option"
 
-import { Settings2 } from "lucide-react"
+import { GripVertical, Settings2 } from "lucide-react"
+import type * as React from "react"
 
 import { Button } from "@inventory/ui/components/button"
 import { useDirection } from "@inventory/ui/components/direction"
+import { Sortable, SortableContent, SortableItem, SortableItemHandle, SortableOverlay } from "@inventory/ui/components/sortable"
 import {
   Faceted,
   FacetedContent,
@@ -23,6 +35,13 @@ import {
   FacetedTrigger
 } from "@inventory/ui/components/faceted"
 
+import type { ColumnRun } from "../table/TableView.ts"
+import { stepInList } from "../table/TableView.rules.ts"
+import { columnWords } from "./ColumnWords.data.ts"
+import { movingSentence, reorderSentence } from "./ColumnWords.rules.ts"
+import { viewListSaid, viewListSearch } from "./ViewList.atoms.ts"
+import { rankedBySearch } from "./ViewList.rules.ts"
+
 /**
  * One column the View list offers.
  *
@@ -32,6 +51,8 @@ export interface ViewColumn {
   readonly id: string
   readonly label: string
   readonly shown: boolean
+  /** The run it moves within: a column moves only among the columns of its own run. */
+  readonly run: ColumnRun
 }
 
 /**
@@ -42,12 +63,22 @@ export interface ViewColumn {
 export interface DataTableViewOptionsProps {
   readonly columns: ReadonlyArray<ViewColumn>
   readonly onToggle: (id: string) => void
+  /** The listed columns in a new order, as a grip's drag or keys leave them; none offers no grip. */
+  readonly onReorder?: (order: ReadonlyArray<string>) => void
   /** The coverage line under the headings: its words, whether it is on, and its switch; none offers no switch. */
   readonly coverage?: {
     readonly label: string
     readonly on: boolean
     readonly onSwitch: () => void
   }
+  /** The headings' type icons: its words, whether they are on, and its switch, under Coverage; none offers none. */
+  readonly typeIcons?: {
+    readonly label: string
+    readonly on: boolean
+    readonly onSwitch: () => void
+  }
+  /** "Reset columns": the table's defined order, widths and pins; none offers no entry (nothing was moved, pinned or sized). */
+  readonly onReset?: () => void
   /** Today's word overrides. */
   readonly labels?: {
     readonly view: string
@@ -55,6 +86,7 @@ export interface DataTableViewOptionsProps {
     readonly dialog: string
     readonly search: string
     readonly empty: string
+    readonly reset: string
   }
 }
 
@@ -63,7 +95,199 @@ const english = {
   trigger: "View columns",
   dialog: "Columns",
   search: "Search columns...",
-  empty: "No columns found."
+  empty: "No columns found.",
+  reset: "Reset columns"
+}
+
+// The switch's value and the reset's in the list: no column's name is written this way.
+const coverageValue = "\u0000coverage"
+const typeIconsValue = "\u0000typeIcons"
+const resetValue = "\u0000reset"
+
+// The keys a grip keeps from the list around it: the list would otherwise move its highlight or tick its item. While
+// a column is lifted they are marked handled, so the list leaves them and the drag (listening on the window) takes
+// them; before, Space and Enter stop at the grip, since the drag starts only on a key nobody handled yet. A grip is no
+// Tab stop, but a click focuses it, and Space then lifts its column.
+const gripKeys: ReadonlyArray<string> = [" ", "Enter", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Escape", "Home", "End"]
+
+const keepFromList = (event: React.KeyboardEvent<HTMLButtonElement>) => {
+  const lifted = event.currentTarget.hasAttribute("data-dragging")
+  if (!A.contains(gripKeys, event.key)) return
+  if (lifted || !(event.key === " " || event.key === "Enter")) event.preventDefault()
+  else event.stopPropagation()
+}
+
+// Escape on a lifted column puts it back and leaves the list open: only the drag hears it.
+const keepListOpen = (event: KeyboardEvent) => {
+  if (event.target instanceof HTMLElement && event.target.hasAttribute("data-dragging")) event.preventDefault()
+}
+
+// A column's label and its place among the listed columns, by its id.
+const placeOf = (columns: ReadonlyArray<ViewColumn>, id: string) =>
+  O.map(A.findFirstIndex(columns, (column) => column.id === id), (index) => ({
+    label: columns[index]!.label,
+    place: index + 1,
+    of: columns.length
+  }))
+
+const sayOf = (
+  columns: ReadonlyArray<ViewColumn>,
+  id: string,
+  step: "lifted" | "over" | "dropped" | "putBack"
+): string =>
+  O.getOrElse(
+    O.map(placeOf(columns, id), (at) => movingSentence({ ...at, step })),
+    () => ""
+  )
+
+// The drag's words by the columns' labels and places in the whole list: dnd-kit's own say a column's id and count
+// only the columns of the drag's own run.
+const announcementsOf = (columns: ReadonlyArray<ViewColumn>) => ({
+  onDragStart: ({ active }: { readonly active: { readonly id: string | number } }) =>
+    sayOf(columns, String(active.id), "lifted"),
+  // Over its own place (as a drag begins, right after it is picked up) nothing is said, so the pick-up's words stand.
+  onDragOver: ({ active, over }: { readonly active: { readonly id: string | number }; readonly over: { readonly id: string | number } | null }) =>
+    over === null || over.id === active.id
+      ? undefined
+      : O.getOrElse(
+          O.map(O.all([placeOf(columns, String(active.id)), placeOf(columns, String(over.id))]), ([moving, at]) =>
+            movingSentence({ label: moving.label, step: "over", place: at.place, of: at.of })
+          ),
+          () => undefined
+        ),
+  onDragEnd: ({ active, over }: { readonly active: { readonly id: string | number }; readonly over: { readonly id: string | number } | null }) =>
+    over === null
+      ? sayOf(columns, String(active.id), "putBack")
+      : O.getOrElse(
+          O.map(O.all([placeOf(columns, String(active.id)), placeOf(columns, String(over.id))]), ([moving, at]) =>
+            movingSentence({ label: moving.label, step: "dropped", place: at.place, of: at.of })
+          ),
+          () => undefined
+        ),
+  onDragCancel: ({ active }: { readonly active: { readonly id: string | number } }) =>
+    sayOf(columns, String(active.id), "putBack")
+})
+
+// The listed columns cut into their runs, in order: each run is its own sortable, so a drag never leaves its run.
+const runsOf = (columns: ReadonlyArray<ViewColumn>): ReadonlyArray<ReadonlyArray<ViewColumn>> =>
+  A.reduce(columns, [] as ReadonlyArray<ReadonlyArray<ViewColumn>>, (runs, column) =>
+    O.match(A.last(runs), {
+      onNone: () => [[column]],
+      onSome: (last) =>
+        last[0]!.run === column.run && column.run !== "Held"
+          ? A.append(A.dropRight(runs, 1), A.append(last, column))
+          : A.append(runs, [column])
+    })
+  )
+
+// One run of columns with a grip each: dragged, or lifted with Space and moved with the arrows, a column moves in the
+// run and the list's new order is handed up; the grip is beside its item, so a click on it ticks nothing.
+const ReorderedRun = (props: {
+  readonly run: ReadonlyArray<ViewColumn>
+  readonly columns: ReadonlyArray<ViewColumn>
+  readonly onToggle: (id: string) => void
+  readonly onReorder: (order: ReadonlyArray<string>) => void
+}) => (
+  <Sortable<ViewColumn>
+    value={A.fromIterable(props.run)}
+    getItemValue={(column: ViewColumn) => column.id}
+    accessibility={{ announcements: announcementsOf(props.columns) }}
+    // The move is read from the drop itself: the list's own hand-over skips a drag begun from the keyboard (the key
+    // that lifts a column is marked handled by the drag, and the list reads that as a drag it must leave alone).
+    onDragEnd={(event) => {
+      const ids = A.map(props.columns, (column) => column.id)
+      const from = A.findFirstIndex(ids, (id) => id === String(event.active.id))
+      const to = A.findFirstIndex(ids, (id) => event.over !== null && id === String(event.over.id))
+      const moved = O.flatMap(O.all([from, to]), ([start, end]) =>
+        start === end
+          ? O.none()
+          : O.flatMap(A.get(ids, start), (id) => A.insertAt(A.remove(ids, start), end, id))
+      )
+      O.map(moved, props.onReorder)
+    }}
+  >
+    <SortableContent withoutSlot>
+      {A.map(props.run, (column) => (
+        // The grip sits beside the item, not in it: the item takes the pointer for its list, and an option holds
+        // no button. The item is today's, so the list reads as today's.
+        <SortableItem key={column.id} value={column.id} className="group/reorder relative">
+          <FacetedItem value={column.id} data-column={column.id} onSelect={() => props.onToggle(column.id)}>
+            <bdi className="truncate">{column.label}</bdi>
+            <FacetedItemIndicator />
+          </FacetedItem>
+          {column.run === "Held" ? null : (
+            <SortableItemHandle aria-label={reorderSentence(column.label)} asChild>
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                tabIndex={-1}
+                className="absolute end-7 top-1/2 -translate-y-1/2 opacity-0 group-hover/reorder:opacity-100 focus-visible:opacity-100 data-dragging:opacity-100"
+                onKeyDown={keepFromList}
+              >
+                <GripVertical />
+              </Button>
+            </SortableItemHandle>
+          )}
+        </SortableItem>
+      ))}
+    </SortableContent>
+    <SortableOverlay>
+      <div className="h-7 w-40 rounded-md bg-primary/10" />
+    </SortableOverlay>
+  </Sortable>
+)
+
+const ReorderedColumns = (props: {
+  readonly columns: ReadonlyArray<ViewColumn>
+  readonly onToggle: (id: string) => void
+  readonly onReorder: (order: ReadonlyArray<string>) => void
+}) => (
+  <FacetedGroup>
+    {A.map(runsOf(props.columns), (run) => (
+      <ReorderedRun
+        key={run[0]!.id}
+        run={run}
+        columns={props.columns}
+        onToggle={props.onToggle}
+        onReorder={props.onReorder}
+      />
+    ))}
+  </FacetedGroup>
+)
+
+// Ctrl+Up and Ctrl+Down in the search box move the highlighted column a place within its run, or say why it stays.
+const stepKey = (
+  event: React.KeyboardEvent<HTMLInputElement>,
+  columns: ReadonlyArray<ViewColumn>,
+  onReorder: (order: ReadonlyArray<string>) => void,
+  say: (text: string) => void
+) => {
+  if (!event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return
+  if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return
+  event.preventDefault()
+  const highlighted = event.currentTarget.closest("[cmdk-root]")?.querySelector('[cmdk-item][aria-selected="true"]')
+  // The list highlights by an option's words; the option carries its column's id.
+  const id = highlighted?.getAttribute("data-column") ?? ""
+  const by = event.key === "ArrowUp" ? -1 : 1
+  O.map(
+    O.flatMap(A.findFirst(columns, (column) => column.id === id), (column) =>
+      O.map(placeOf(columns, column.id), (at) => [column, at] as const)
+    ),
+    ([column, at]) =>
+      O.match(stepInList(columns, column.id, by), {
+        onNone: () =>
+          // At the list's own end there is no why to give; elsewhere the column's run, or its being held, is it.
+          say(
+            at.place + by < 1 || at.place + by > at.of
+              ? movingSentence({ ...at, step: "stays" })
+              : movingSentence({ ...at, step: "stays", why: column.run })
+          ),
+        onSome: (order) => {
+          onReorder(order)
+          say(movingSentence({ ...at, place: at.place + by, step: "moved" }))
+        }
+      })
+  )
 }
 
 /**
@@ -71,49 +295,107 @@ const english = {
  *
  * @category components
  */
-// The switch's value in the list: no column's name is written this way.
-const coverageValue = "\u0000coverage"
-
 export const DataTableViewOptions = (props: DataTableViewOptionsProps) => {
   const dir = useDirection()
+  const said = useAtomValue(viewListSaid)
+  const say = useAtomSet(viewListSaid)
+  const search = useAtomValue(viewListSearch)
+  const setSearch = useAtomSet(viewListSearch)
   const words = props.labels ?? english
   const coverage = props.coverage
+  const typeIcons = props.typeIcons
   const shown = A.map(
     A.filter(props.columns, (column) => column.shown),
     (column) => column.id
   )
   return (
-  <Faceted multiple value={coverage?.on === true ? A.append(shown, coverageValue) : shown}>
+  <Faceted
+    multiple
+    value={A.appendAll(
+      shown,
+      A.appendAll(coverage?.on === true ? [coverageValue] : [], typeIcons?.on === true ? [typeIconsValue] : [])
+    )}
+    // Each opening starts with an empty search box, as the list did when it held its own.
+    onOpenChange={() => setSearch("")}
+  >
     <FacetedTrigger asChild>
       <Button aria-label={words.trigger} variant="outline" className="ms-auto">
         <Settings2 className="text-muted-foreground" />
         {words.view}
       </Button>
     </FacetedTrigger>
-    <FacetedContent aria-label={words.dialog} dir={dir} align="end" className="w-44">
-      <FacetedInput placeholder={words.search} />
-      <FacetedList>
+    <FacetedContent aria-label={words.dialog} dir={dir} align="end" className="w-44" onEscapeKeyDown={keepListOpen}>
+      <FacetedInput
+        placeholder={words.search}
+        value={search}
+        onValueChange={setSearch}
+        onKeyDown={(event) => {
+          if (props.onReorder !== undefined) stepKey(event, props.columns, props.onReorder, say)
+        }}
+      />
+      {/* A search ranks the list by moving its options; emptying the box does not move them back, so the list is drawn
+          afresh then, in the table's order, and the option next to a column is the one Ctrl+Up or Ctrl+Down steps past. */}
+      <FacetedList key={rankedBySearch(search) ? "ranked" : "in-order"}>
         <FacetedEmpty>{words.empty}</FacetedEmpty>
-        <FacetedGroup>
-          {A.map(props.columns, (column) => (
-            <FacetedItem key={column.id} value={column.id} onSelect={() => props.onToggle(column.id)}>
-              <bdi className="truncate">{column.label}</bdi>
-              <FacetedItemIndicator />
-            </FacetedItem>
-          ))}
-        </FacetedGroup>
-        {coverage === undefined ? null : (
+        {props.onReorder === undefined ? (
+          <FacetedGroup>
+            {A.map(props.columns, (column) => (
+              <FacetedItem key={column.id} value={column.id} onSelect={() => props.onToggle(column.id)}>
+                <bdi className="truncate">{column.label}</bdi>
+                <FacetedItemIndicator />
+              </FacetedItem>
+            ))}
+          </FacetedGroup>
+        ) : (
+          <ReorderedColumns columns={props.columns} onToggle={props.onToggle} onReorder={props.onReorder} />
+        )}
+        {coverage === undefined && typeIcons === undefined ? null : (
           <>
             <FacetedSeparator />
             <FacetedGroup>
-              <FacetedItem value={coverageValue} keywords={[coverage.label]} onSelect={coverage.onSwitch}>
-                {coverage.label}
-                <FacetedItemIndicator />
+              {coverage === undefined ? null : (
+                <FacetedItem value={coverageValue} keywords={[coverage.label]} onSelect={coverage.onSwitch}>
+                  {coverage.label}
+                  <FacetedItemIndicator />
+                </FacetedItem>
+              )}
+              {typeIcons === undefined ? null : (
+                <FacetedItem value={typeIconsValue} keywords={[typeIcons.label]} onSelect={typeIcons.onSwitch}>
+                  {typeIcons.label}
+                  <FacetedItemIndicator />
+                </FacetedItem>
+              )}
+            </FacetedGroup>
+          </>
+        )}
+        {props.onReset === undefined ? null : (
+          // The list's footer action, composed as `FacetedClear` draws Clear filters: apart, centred, and an action,
+          // so it says no ticked state.
+          <>
+            <FacetedSeparator />
+            <FacetedGroup>
+              <FacetedItem
+                value={resetValue}
+                keywords={[words.reset]}
+                // The entry leaves the list once the columns are back: the search is emptied, so the list shows every
+                // column with the first highlighted, and the live region says what happened.
+                onSelect={() => {
+                  setSearch("")
+                  say(columnWords.reset)
+                  props.onReset?.()
+                }}
+                aria-checked={undefined}
+                className="justify-center text-center"
+              >
+                {words.reset}
               </FacetedItem>
             </FacetedGroup>
           </>
         )}
       </FacetedList>
+      <div aria-live="polite" className="sr-only">
+        {said}
+      </div>
     </FacetedContent>
   </Faceted>
   )

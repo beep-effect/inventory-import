@@ -10,12 +10,14 @@ import * as BigDecimal from "effect/BigDecimal"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as Result from "effect/Result"
 import * as Stream from "effect/Stream"
 
 import { itemsMetadata, itemsSearch, itemsTable, itemsWords } from "./DataTable.data.tsx"
 import { itemsDerived } from "./ItemsDerived.data.ts"
 import { PropertyApiName } from "./core/Identifier/Identifier.model.ts"
+import { PropertyOrdering } from "./core/Ordering/Ordering.model.ts"
 import { ScratchItemsApi, scratchItemsLayer } from "./source/ScratchItems.layer.ts"
 import { ItemSample } from "./source/ScratchItems.query.ts"
 import { GroupLevel } from "./table/Group.ts"
@@ -225,9 +227,10 @@ layer(scratchItemsLayer)("the groups against the oracle", (it) => {
         TableQuery.make({}),
         summaryRequestOf(groupedBy(["isActive"], [column("name", O.none())]), table.columns)
       )
+      // Grouped by a yes or no, the Yes group comes first (decision a-yes-group-comes-first-and-a-sort-puts-no-first).
       expect(A.map(active.groups, (group) => [groupedValueText(group.key), group.count])).toEqual([
-        ["false", 14],
-        ["true", 141]
+        ["true", 141],
+        ["false", 14]
       ])
     })
   )
@@ -252,6 +255,72 @@ layer(scratchItemsLayer)("the groups against the oracle", (it) => {
       }
       // The view never asks it: a column that may not group is left out of the request.
       expect(summaryRequestOf(groupedBy(["tags"], [column("name", O.none())]), table.columns).groupBy).toEqual([])
+    })
+  )
+
+  it.effect(
+    "grouped and sorted by Active, the Yes group comes first and a sort ascending puts No first inside a group",
+    Effect.fnUntraced(function* () {
+      const rows = yield* messyRows
+      const source = TableSource.held(rows, metadata, options)
+      const sortedBy = (direction: "Asc" | "Desc") =>
+        TableQuery.make({
+          orderBy: [
+            PropertyOrdering.make({ property: PropertyApiName.make("isActive"), direction: O.some(direction) })
+          ]
+        })
+      const readerNamed = (name: string) => O.getOrThrow(A.findFirst(metadata.ordered, (reader) => reader.name === name))
+      const keyOf = (row: Parameters<ReturnType<typeof readerNamed>["value"]>[0]) =>
+        String(O.getOrThrow(readerNamed("id").value(row)))
+      const activeOf = (key: string) =>
+        O.getOrThrow(
+          O.flatMap(
+            A.findFirst(rows, (row) => keyOf(row) === key),
+            (row) => readerNamed("isActive").value(row)
+          )
+        )
+      // Whether a list reads in an order: each one not before the one ahead of it.
+      const inOrder = (values: ReadonlyArray<unknown>, order: Order.Order<boolean>) =>
+        A.every(A.zip(values, A.drop(values, 1)), ([self, that]) => order(self === true, that === true) <= 0)
+      for (const direction of ["Asc", "Desc"] as const) {
+        // The groups' order is the group rule's whichever way the rows sort.
+        const byActive = yield* source.summary(
+          sortedBy(direction),
+          summaryRequestOf(groupedBy(["isActive"], [column("name", O.none())]), table.columns)
+        )
+        expect(A.map(byActive.groups, (group) => groupedValueText(group.key))).toEqual(["true", "false"])
+      }
+      // Grouped by Category and sorted by Active, each group's rows read in the query's order, as the screen draws
+      // them: No first ascending, Yes first descending.
+      const inGroups = Effect.fnUntraced(function* (direction: "Asc" | "Desc") {
+          const sorted = yield* source.rows(sortedBy(direction))
+          const keys = A.map(sorted.rows, keyOf)
+          const summary = yield* source.summary(
+            sortedBy(direction),
+            summaryRequestOf(groupedBy(["category"], [column("name", O.none())]), table.columns)
+          )
+          return A.map(summary.groups, (group) =>
+            A.map(
+              A.sort(
+                group.rows,
+                Order.mapInput(Order.Number, (key: string) =>
+                  O.getOrElse(
+                    A.findFirstIndex(keys, (found) => found === key),
+                    () => -1
+                  )
+                )
+              ),
+              activeOf
+            )
+          )
+        })
+      const ascending = yield* inGroups("Asc")
+      const descending = yield* inGroups("Desc")
+      expect(A.every(ascending, (actives) => inOrder(actives, Order.Boolean))).toBe(true)
+      expect(A.every(descending, (actives) => inOrder(actives, Order.flip(Order.Boolean)))).toBe(true)
+      // Some group holds both, so the order inside it is seen.
+      expect(A.some(ascending, (actives) => A.contains(actives, false) && A.contains(actives, true))).toBe(true)
+      expect(A.map(ascending, (actives) => actives[0])).not.toEqual(A.map(descending, (actives) => actives[0]))
     })
   )
 })

@@ -391,7 +391,7 @@ describe("the plan of a stage", () => {
     const refused = kindOf("live_ben")
     assertFailure(refused, UnknownStage.make({ stage: "live_ben" }))
     expect(refused.failure.message).toBe(
-      '"live_ben" is not a stage of this app. Name one with --stage: prod, staging, auth-integration, pr-<number>, test_<user> or dev_<user>.'
+      '"live_ben" is not a stage of this app. Name one with --stage: prod, staging, auth-access, auth-integration, pr-<number>, test_<user> or dev_<user>.'
     )
   })
 
@@ -428,7 +428,10 @@ describe("the plan of a stage", () => {
   it.prop("every plan the schema allows is the one its stage name gives", [Arbitrary.schema(StagePlan)], ([value]) => {
     expect(planFor(value.stage)).toEqual(Result.succeed(value))
     expect(testPasswordOf(value) === "None").toBe(
-      value.kind === "Production" || value.kind === "Personal" || value.kind === "AuthIntegration"
+      value.kind === "Production" ||
+        value.kind === "Personal" ||
+        value.kind === "AuthIntegration" ||
+        value.kind === "AuthAccess"
     )
   })
 

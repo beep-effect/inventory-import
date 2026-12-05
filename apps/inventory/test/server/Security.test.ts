@@ -66,6 +66,9 @@ class OpenApiDocument extends S.Opaque<OpenApiDocument, { readonly brand: unique
 // A request to the table assistant: a POST any member may send, so it stands for every write in these tests.
 const view = viewRequest
 
+/** What a confirm sends besides its rows, valid: the tests below are about the rows alone. */
+const confirmPress = { commandId: "0b5d3c0e-6a4c-4f8e-9a3e-2f6f1b7c9d10", seen: 0, shown: "", revision: 0 }
+
 layer(App)("the API over HTTP", (it) => {
   it.effect(
     "grants no other origin access, and every answer carries the security headers",
@@ -314,11 +317,11 @@ layer(App)("the API over HTTP", (it) => {
     "names a row submitted in both decision lists",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
       const response = yield* send({
-        method: "PUT",
+        method: "POST",
         actingAs: O.none(),
         headers: {},
-        path: "/api/v1/imports/3dfafecd-4546-4708-926d-80af2cacfc92/decisions",
-        body: O.some({ set: { "row-7": {} }, clear: ["row-7"], madeOn: {} })
+        path: "/api/v1/imports/3dfafecd-4546-4708-926d-80af2cacfc92/commit",
+        body: O.some({ ...confirmPress, set: { "row-7": {} }, clear: ["row-7"], madeOn: {} })
       })
       expect(response.status).toBe(400)
       expect(response.json).toMatchObject({
@@ -337,11 +340,11 @@ layer(App)("the API over HTTP", (it) => {
     "bounds validation by issue count and UTF-8 response size",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, TestFetch> {
       const response = yield* send({
-        method: "PUT",
+        method: "POST",
         actingAs: O.none(),
         headers: {},
-        path: "/api/v1/imports/3dfafecd-4546-4708-926d-80af2cacfc92/decisions",
-        body: O.some({ set: {}, clear: A.makeBy(200, (index) => index), madeOn: {} })
+        path: "/api/v1/imports/3dfafecd-4546-4708-926d-80af2cacfc92/commit",
+        body: O.some({ ...confirmPress, set: {}, clear: A.makeBy(200, (index) => index), madeOn: {} })
       })
       expect(response.status).toBe(400)
       const problem = yield* S.decodeUnknownEffect(RequestRejected)(response.json)
@@ -357,11 +360,11 @@ layer(App)("the API over HTTP", (it) => {
       const clear = A.makeBy(200, (index) => `row-${index + 1}`)
       const set = R.fromEntries(A.map(clear, (row) => [row, {}] as const))
       const response = yield* send({
-        method: "PUT",
+        method: "POST",
         actingAs: O.none(),
         headers: {},
-        path: "/api/v1/imports/3dfafecd-4546-4708-926d-80af2cacfc92/decisions",
-        body: O.some({ set, clear, madeOn: {} })
+        path: "/api/v1/imports/3dfafecd-4546-4708-926d-80af2cacfc92/commit",
+        body: O.some({ ...confirmPress, set, clear, madeOn: {} })
       })
       expect(response.status).toBe(400)
       const problem = yield* S.decodeUnknownEffect(RequestRejected)(response.json)

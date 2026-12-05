@@ -20,7 +20,7 @@ import * as SchemaIssue from "effect/SchemaIssue"
 import * as Str from "effect/String"
 import * as TestSchema from "effect/testing/TestSchema"
 
-import { ConfirmRequest, SaveRequest, rowId } from "@inventory/catalog-contract/Import/Decision.payload"
+import { ConfirmRequest, rowId } from "@inventory/catalog-contract/Import/Decision.payload"
 import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
 import {
   RowDecision,
@@ -266,10 +266,10 @@ describe("the decisions of a draft", () => {
   )
 
   it.prop(
-    "a save names its rows and their revisions by row ids, each spelling its row's number and part",
-    [Arbitrary.schema(SaveRequest)],
-    ([save]) => {
-      for (const key of [...save.clear, ...R.keys(save.set), ...R.keys(save.madeOn), ...R.keys(save.over)]) {
+    "a confirm names its rows and their revisions by row ids, each spelling its row's number and part",
+    [Arbitrary.schema(ConfirmRequest)],
+    ([confirm]) => {
+      for (const key of [...confirm.clear, ...R.keys(confirm.set), ...R.keys(confirm.madeOn)]) {
         expect(respelled(key)).toBe(key)
       }
     },
@@ -278,7 +278,6 @@ describe("the decisions of a draft", () => {
 
   // Each is generated valid, then given a row it also sets to clear, or a row it already clears to clear again.
   for (const [name, schema] of [
-    ["a save", SaveRequest],
     ["a change of decisions", DecisionDelta],
     ["a confirm", ConfirmRequest]
   ] as const) {
@@ -307,7 +306,6 @@ describe("the decisions of a draft", () => {
   const clearId = RowId.make("row-8")
   const decision = decisionOf({ accepted: ["uom"] })
   for (const [name, schema] of [
-    ["a save", SaveRequest],
     ["a change of decisions", DecisionDelta],
     ["a confirm", ConfirmRequest]
   ] as const) {
@@ -315,7 +313,7 @@ describe("the decisions of a draft", () => {
       `${name} refuses a row cleared twice or also set`,
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
-        S.SchemaError | SchemaIssue.Issue | ConfirmRequest | DecisionDelta | SaveRequest
+        S.SchemaError | SchemaIssue.Issue | ConfirmRequest | DecisionDelta
       > {
         const wire = yield* S.encodeEffect(RowDecision)(decision)
         // A confirm's press (its id and what its screen named) rides along; the others do not read it.
@@ -346,9 +344,4 @@ describe("the decisions of a draft", () => {
       })
     )
   }
-})
-
-// A save is generated whole: each decision of a row that waited is drawn as one a person can make, never thrown away.
-describe("a save", () => {
-  it.effect("is sent and read back as itself", () => new TestSchema.Asserts(SaveRequest).verifyRoundTripEffect())
 })

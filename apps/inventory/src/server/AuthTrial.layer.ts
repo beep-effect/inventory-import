@@ -1,0 +1,78 @@
+/**
+ * Access and sign-in services for a website with the dedicated trial's Hyperdrive binding.
+ *
+ * @packageDocumentation
+ */
+
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+import * as Redacted from "effect/Redacted"
+import * as S from "effect/Schema"
+import type * as HttpClient from "effect/http/HttpClient"
+
+import { BetterAuth } from "@beep/better-auth/BetterAuth"
+
+import { trialDirectory } from "@inventory/access-host/DirectoryHandoff"
+import type { AccessLive } from "@inventory/access-host/Host"
+import { AccessAdaptersD1, accessServices } from "@inventory/access-host/Host"
+import { trialConnection } from "@inventory/access-host/TrialPostgres"
+import { trialSignIn } from "@inventory/access-host/TrialSignIn"
+import { Invariant } from "@inventory/kernel/Invariant"
+
+import { trialMail } from "./SignInCodeDelivery.layer.ts"
+
+const hasText = S.is(S.NonEmptyString)
+
+/**
+ * Builds the site's directory and sign-in layers from the trial bindings. Hyperdrive supplies its connection
+ * string inside the request that opens the pool.
+ *
+ * @category layers
+ */
+export const trialSite = ({
+  bindings,
+  hyperdrive,
+  http
+}: {
+  readonly bindings: Pick<
+    Env,
+    | "DB"
+    | "AUTH_EMAIL"
+    | "AUTH_EMAIL_FROM"
+    | "AUTH_RESEND_KEY"
+    | "AUTH_RESEND_TO"
+    | "AUTH_SCIM_TOKEN"
+    | "AUTH_TRIAL_ACCESS_ONLY"
+  >
+  readonly http: HttpClient.HttpClient
+  readonly hyperdrive: Hyperdrive
+}) => {
+  const connection = trialConnection(Effect.sync(() => hyperdrive.connectionString))
+  const { ready, delivery } = trialMail({
+    accessOnly: bindings.AUTH_TRIAL_ACCESS_ONLY === "true",
+    binding: bindings.AUTH_EMAIL,
+    from: bindings.AUTH_EMAIL_FROM,
+    resendKey: bindings.AUTH_RESEND_KEY,
+    recipient: bindings.AUTH_RESEND_TO,
+    http
+  })
+  const auth =
+    ready && hasText(bindings.AUTH_SCIM_TOKEN)
+      ? trialSignIn({
+          connection,
+          d1: bindings.DB,
+          production: import.meta.env.PROD,
+          credential: Redacted.make(bindings.AUTH_SCIM_TOKEN),
+          delivery
+        })
+      : Layer.effect(
+          BetterAuth,
+          Effect.die(Invariant.make({ message: "The authentication trial is missing a required binding." }))
+        )
+  const access: typeof AccessLive = (build) =>
+    accessServices({ ...build, emailCode: O.isSome(delivery) }).pipe(
+      Layer.provideMerge(Layer.merge(AccessAdaptersD1, trialDirectory(connection)))
+    )
+  return { auth, access }
+}
