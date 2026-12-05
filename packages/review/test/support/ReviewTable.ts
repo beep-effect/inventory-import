@@ -9,8 +9,11 @@ import { renderPhaseReactivity } from "@tanstack/table-core/reactivity"
 import * as English from "@beep/locale/English"
 
 import { proposing } from "@inventory/review/Draft/DraftStart.rules"
+import { HistoryStep, type HistoryPress } from "@inventory/review/Draft/values/HistoryStep.value"
+import { ReviewHistory } from "@inventory/review/Draft/values/ReviewHistory.value"
 import type { RowView } from "@inventory/review/Draft/values/RowView.value"
 import type { RegionReader } from "@inventory/review/Region/RegionReader.atoms"
+import { regionTable } from "@inventory/review/Region/RegionTable.atoms"
 import {
   deciding,
   noActs,
@@ -53,4 +56,24 @@ export const reviewTableInput = (registry: AtomRegistry.AtomRegistry, ids: Reado
     getRowId: (view) => view.row.id
   })
   return { region: model, table, reader: Atom.make<RegionReader>(English) }
+}
+
+/** Gives the table a caller-owned Undo step and records the presses it sends while the region is present. */
+export const tableWithUndo = (registry: AtomRegistry.AtomRegistry, present: boolean) => {
+  const input = reviewTableInput(registry, ["brass"])
+  const presses: Array<HistoryPress> = []
+  const step = HistoryStep.make({ step: "edit-price", change: 1, label: "Edit price", kind: "Row", rows: ["brass"] })
+  const stacks = Atom.make(ReviewHistory.make({ undo: [step], redo: [] }))
+  const onPress = Atom.writable(
+    () => undefined,
+    (_ctx, press: HistoryPress) => {
+      presses.push(press)
+    }
+  )
+  const region = {
+    ...input.region,
+    present: Atom.make(present),
+    input: { ...input.region.input, history: O.some({ stacks, onPress }) }
+  }
+  return { table: registry.get(regionTable({ ...input, region })), presses }
 }
