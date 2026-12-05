@@ -1,17 +1,13 @@
 /**
- * `auth schema`: finds the tables and columns Better Auth still needs after the existing D1 migrations. The one thing
- * a reader must not break: use the same auth options as the Worker when generating the SQL.
+ * Finds tables and columns the Worker needs after applying the inventory migrations. Use the Worker's Better Auth
+ * options so the generated SQL matches the schema used at sign-in.
  *
- * `bun run beep app auth schema` prints the SQL for the next migration, or "nothing missing".
- * `bun run beep app auth schema --check` exits 1 when anything is missing. AuthSchema.slow.test.ts checks the same on D1 in
- * `bun run check:full`.
+ * `bun run beep app auth schema` prints the missing SQL or "nothing missing". Add `--check` to exit with status 1
+ * when the schema differs. The full test suite also checks against D1.
  *
- * Better Auth's own CLI cannot reach D1 (D1 lives in workerd), so this command does what its `generate` command does,
- * against a stand-in: every migrations/<14 digits>_<name>/migration.sql applied in name order to an in-memory
- * `node:sqlite` database (bun has the
- * module), then Better Auth's `getMigrations` with this app's own options (`@inventory/access-host/AuthOptions`).
- * Review the output before saving it: a required column on a table that already has rows is listed as "unsafe" and
- * has to be written by hand: nullable, then filled in for the rows already there.
+ * Better Auth's generator cannot open D1 directly. The command applies the timestamped migrations in name order
+ * to an in-memory SQLite database, then calls `getMigrations` with the app's auth options. Review any required
+ * column marked unsafe on a populated table. Add it as nullable first and backfill the existing rows.
  *
  * @packageDocumentation
  */

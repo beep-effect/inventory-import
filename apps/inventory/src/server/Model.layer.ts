@@ -22,9 +22,12 @@ import { AiRoute, AiStatus } from "../api/v1/Api.contract.ts"
 import { aiSettings } from "./Settings.config.ts"
 
 /**
- * The model from the settings (Settings.config.ts), over a given HTTP client: the Worker's is `fetch` (`ModelLive`); a test
- * passes a scripted one. A production build never logs the provider's own error text, which can quote a row of the
- * person's file (Benjamin, 2026-11-29, "the provider's text is logged in development only").
+ * Builds the model client from its settings and the supplied HTTP client. Production uses fetch and suppresses
+ * provider error text because it can quote a row from the uploaded file. Tests can supply scripted replies.
+ *
+ * **Details**
+ *
+ * decision: 2026-11-29-ai-detail-development-only
  *
  * @category layers
  */

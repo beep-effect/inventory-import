@@ -1,9 +1,7 @@
 /**
- * `lighthouse` run through the app's command line (`Command.runWith`, read through `TestConsole`), with Vite, its
- * preview, Lighthouse and the preview's address stood in for, for the cases step 2's proof compared: `LH_PORT=4291`,
- * mobile then desktop, each preset's report summed up and the reports' line last (exit 0), and `CHROME_PATH` naming no
- * file, which is handed on to Lighthouse as it is (Lighthouse finds Chromium anyway: exit 0 in the proof). The stand-in
- * Lighthouse writes a small report of its own; the real scores move between runs, and are not a test's to read.
+ * Exercises the mobile and desktop Lighthouse runs using a fixture preview server and reports. The assertions cover
+ * port selection, forwarding the configured browser path, and the order of the printed summaries. Scores come
+ * from the fixture so changes in machine performance cannot affect the expected output.
  *
  * @packageDocumentation
  */

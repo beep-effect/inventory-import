@@ -29,12 +29,14 @@ import { TestAccountsCard } from "./TestAccountsCard.component.tsx"
 import { TurnstileChallenge } from "./TurnstileChallenge.component.tsx"
 import { ShownForm } from "./values/ShownForm.value.ts"
 
+type SignInFormsProps = SignInProps
+
 /**
  * Show the credential forms and additional methods offered by this site.
  *
  * @category constructors
  */
-export function SignInForms(props: SignInProps) {
+export function SignInForms(props: SignInFormsProps) {
   const { signInForm, signUpForm } = useAtomValue(readerSignInForms)
   const [current, setShown] = useAtom(shownForm)
   const signInBoxes = signInForm.useForm({ initial: {}, problems: noProblems })

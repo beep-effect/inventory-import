@@ -296,8 +296,8 @@ export declare namespace Enrolment {
  *
  * **Details**
  *
- * The rules gate 5 runs, by their names in report 14 section 6.5, P14 for report 05's V14 (party slice, step 3) and P15
- * for an export enrolled as standing for no term (step 7).
+ * P14 flags references to retired vocabulary terms. P15 flags an annotated field on a schema explicitly enrolled
+ * as standing for no term.
  *
  * @category models
  */

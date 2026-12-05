@@ -365,7 +365,7 @@ layer(App)("a confirm that writes every row of a file of 50,000", (it) => {
       const held = yield* savedFor(id)
       expect(held).toEqual([[maxStagedRows, 0]])
     }),
-    // The whole file is reviewed and written, and the slow suite runs beside it. Measured on 2026-12-01: 56 to 59 s alone
+    // The whole file is reviewed and written, and the slow suite runs beside it. Measured runtimes were 56 to 59 s alone
     // on 64 cores, and 59 to 119 s in 41 passing CI runs, the whole file slower or faster together with the runner;
     // two runs timed out at the old 120 s, after 121.1 and 122.6 s. Twice the slowest pass (decision of that night).
     240_000

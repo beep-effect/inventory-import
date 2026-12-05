@@ -1,7 +1,6 @@
 /**
  * Text that says something: a caller's reason or help with at least one character that is not a space. A blank one
- * is absent, so the Reason cell falls back to the status word or the kind's label and is never empty (Benjamin,
- * 2026-12-01).
+ * is absent, so the Reason cell falls back to the status word or the kind's label and is never empty.
  *
  * @packageDocumentation
  */

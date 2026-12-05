@@ -1,6 +1,9 @@
 /**
- * beep's door: what a person types from the repository's root to reach its root command, and the example helpers bound
- * to it (explorations/ideal-architecture/decisions/2026-12-03-a-clis-help-is-read-through-a-shared-package.md).
+ * Defines the root invocation used in CLI help and binds the example formatters to it.
+ *
+ * **Details**
+ *
+ * decision: 2026-12-03-a-clis-help-is-read-through-a-shared-package
  *
  * @packageDocumentation
  */

@@ -1,5 +1,5 @@
 /**
- * The toasts, stubbed for every web test that imports this module (support/page.ts does): `toast` and its variants
+ * Toast stubs shared by the page fixture: `toast` and its variants
  * answer and show nothing, and `Toaster` draws nothing. A test that reads what was toasted stubs it itself.
  *
  * @packageDocumentation

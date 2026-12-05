@@ -1,9 +1,7 @@
 /**
- * The walk that picks the production stylesheet's sources (src/build/ReachableSources.service.ts) reads a package's
- * exports as Node does: an exact key, and a pattern key such as `@inventory/review`'s `"./fixtures/*"`, which the
- * gallery imports its fixtures through (docs/standards/imports.md, IM-6). The one thing not to break: an import that
- * leads nowhere, a specifier the package does not export or a local file that is not there, stops the walk with its
- * words, so the build fails on it.
+ * Checks package export resolution for production stylesheet discovery. Both exact exports and wildcard
+ * fixture exports must resolve to reachable source files. An unexported specifier or a missing local file
+ * must stop the walk with a diagnostic so the build cannot silently omit a component's styles.
  *
  * @packageDocumentation
  */

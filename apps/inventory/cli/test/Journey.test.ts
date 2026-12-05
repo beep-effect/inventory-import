@@ -1,9 +1,7 @@
 /**
- * `journey grid-keys` and `journey two-reviewers` run through the app's command line (`Command.runWith`, read through
- * `TestConsole`), on the real `Journey` service, for the cases step 3's proof compared that need no browser:
- * `CHROME_PATH=/nope` for each (exit 1 with the sentence, nothing typed, nothing run) and `--expect bogus` (the flag's
- * own words, and the help). A run that plays the app needs Chromium and a development server; those cases (96 `ok`
- * lines, 4 planted wrong, `--expect chosen` on the local two-Worker stack) are the journeys' CI jobs, not a test.
+ * Exercises journey command refusals before launching a browser. Both journeys report a missing Chrome executable
+ * and the reviewer journey rejects an unknown expectation. Hosted browser jobs cover grid input and concurrent
+ * reviewers on the running app.
  *
  * @packageDocumentation
  */

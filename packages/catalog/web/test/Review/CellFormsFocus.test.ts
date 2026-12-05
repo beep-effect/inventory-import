@@ -1,6 +1,6 @@
 /**
- * Where focus goes when the Dimensions or the Vendors popover refuses a Save (Benjamin, 2026-11-29, "where focus goes
- * when a form refuses a save"): to the first marked box, in the order the popover draws its boxes, a box of a vendor
+ * Where focus goes when the Dimensions or the Vendors popover refuses a Save: to the first marked box, in the order
+ * the popover draws its boxes, a box of a vendor
  * line included. Each form is opened with the handlers `useForm` gives (`saving`, with the panel's `save` as
  * `onDone`) and Save is pressed through the definition's `press` atom, as the popover's `useSave` presses it. Node has
  * no document, so where the popover is drawn is a stand-in: its first marked box is the first box in drawing order

@@ -22,8 +22,7 @@ import type { FileMoved } from "@inventory/client/File.browser"
 import { sayError } from "@inventory/client/SayError.rules"
 import { Invariant } from "@inventory/kernel/Invariant"
 
-// Reads real files from test/fixtures/spreadsheet (generated outside the repo; invented fabrication-shop stock) and
-// public/samples through the same entry point the browser uses. Each case is listed in docs/patterns.md section 7.
+// Exercises the browser reader with sample files and externally generated workbooks containing fictional stock.
 import { readBytes } from "../support/fixture.ts"
 
 const bytesOf = (path: string): Uint8Array<ArrayBuffer> => readBytes(new URL(`../${path}`, import.meta.url))

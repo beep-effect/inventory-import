@@ -33,9 +33,8 @@
  *
  * What never follows the test's clock, because a library reads the wall clock there, not ours:
  *
- * - the registry's idle sweep (`idleTTL` here, `defaultIdleTTL`, `Atom.setIdleTTL`): `setTimeout` and `Date.now()` in
- *   `effect/reactivity/AtomRegistry.ts`;
- * - `Atom.swr`'s staleness (a read's `freshEnough`, one second): `Date.now()` in `effect/reactivity/Atom.ts`, against the
+ * - the registry's idle sweep (`idleTTL` here, `defaultIdleTTL`, `Atom.setIdleTTL`): `setTimeout` and `Date.now()` in the atom registry;
+ * - `Atom.swr`'s staleness (a read's `freshEnough`, one second): `Date.now()`, against the
  *   answer's `AsyncResult` timestamp, itself `Date.now()` for a request's answer. An answer a screen gave a read is
  *   stamped from the runtime's clock, so on the test's clock it reads as long stale to `Atom.swr`;
  * - `Atom.debounce`: `setTimeout`;
@@ -44,8 +43,9 @@
  *
  * A test that crosses the idle sweep or `Atom.swr`'s freshness fakes the library's wall clock with vi, scoped to the
  * test: `yield* libraryClockFaked` first, then `yield* libraryTimePasses("300 millis")` where the library's time has to
- * pass (`explorations/effect-test-services/decisions/2026-11-29-vi-timers-for-the-idle-sweep-only.md`, widened by
- * `2026-11-29-the-law-has-named-exceptions.md`). No test sleeps for real.
+ * pass. No test sleeps for real.
+ * decision: 2026-11-29-vi-timers-for-the-idle-sweep-only
+ * decision: 2026-11-29-the-law-has-named-exceptions
  *
  * @packageDocumentation
  */
@@ -126,8 +126,8 @@ export const settle: Effect.Effect<void> = Effect.replicateEffect(Effect.yieldNo
 /**
  * The library's wall clock faked for the rest of the test's scope, then put back: vi's fake `setTimeout`,
  * `clearTimeout` and `Date`, for the two places in `effect/reactivity` that read the wall clock and no `Clock`: the
- * registry's idle sweep (`setTimeout` and `Date.now()` in `effect/reactivity/AtomRegistry.ts`) and `Atom.swr`'s
- * freshness (`Date.now()` in `effect/reactivity/Atom.ts`, against the `Date.now()` stamp `AsyncResult` puts on an
+ * registry's idle sweep (`setTimeout` and `Date.now()`) and `Atom.swr`'s
+ * freshness (`Date.now()`, against the `Date.now()` stamp `AsyncResult` puts on an
  * answer). Yield it first in the test, before the registry is built, so every timer the sweep sets is a fake one.
  * Effect's own scheduler turns on `setImmediate`, which is left real, and the test's `TestClock` is not touched: the
  * two clocks move apart, each only when the test moves it (`TestClock.adjust` for ours, `libraryTimePasses` for the

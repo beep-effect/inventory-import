@@ -200,28 +200,54 @@ const historicalBaseline = (input: {
   const headOf = (graph: ReadonlyArray<ReadonlyArray<string>>): ReadonlyArray<string> =>
     O.toArray(O.flatMap(A.head(graph), A.head))
   let staged = O.none<MutableHashMap.MutableHashMap<string, string>>()
+  const fileAtHead = Effect.fn("Docs.fileAtHead")(function* (file: string): Effect.fn.Return<string, RepoError> {
+    if (O.isNone(staged)) {
+      staged = O.some(
+        yield* movesOf(["diff", "--cached", "--find-renames", "--name-status", "-z", head, "--", pkg.dir])
+      )
+    }
+    return O.getOrElse(O.flatMap(staged, (paths) => MutableHashMap.get(paths, file)), () => file)
+  })
+  // File-limited history ends at a rename. Continue from its old path in the parent tree.
+  const beforeRename = Effect.fn("Docs.beforeRename")(function* (tip: {
+    readonly commit: string
+    readonly file: string
+  }): Effect.fn.Return<O.Option<{ readonly start: string; readonly file: string }>, RepoError> {
+    const previous = yield* repo.run("git", ["rev-parse", "--verify", "--quiet", `${tip.commit}^`])
+    if (previous.code !== 0) return O.none()
+    const start = Str.trim(previous.stdout)
+    const moves = yield* movesOf([
+      "diff-tree",
+      "--no-commit-id",
+      "-r",
+      "--find-renames",
+      "--name-status",
+      "-z",
+      start,
+      tip.commit,
+      "--",
+      pkg.dir
+    ])
+    return O.map(MutableHashMap.get(moves, tip.file), (file) => ({ start, file }))
+  })
   return Effect.fn("Docs.historicalBaseline")(function* (input: {
     readonly source: FingerprintSource
     readonly savedAt: (file: string) => O.Option<string>
   }): Effect.fn.Return<O.Option<string>, RepoError> {
     const { source, savedAt } = input
     if (O.isNone(source.block)) return O.none()
-    if (O.isNone(staged)) {
-      const moves = yield* movesOf(["diff", "--cached", "--find-renames", "--name-status", "-z", head, "--", pkg.dir])
-      staged = O.some(moves)
-    }
-    let file = O.getOrElse(
-      O.flatMap(staged, (paths) => MutableHashMap.get(paths, source.file)),
-      () => source.file
-    )
+    const blockText = source.block.value.text
+    let file = yield* fileAtHead(source.file)
     let graph = yield* readGraph({ start: head, file })
     let pending = headOf(graph)
     let baseline = O.none<string>()
     while (A.isReadonlyArrayNonEmpty(pending)) {
       const [commit, ...rest] = pending
       const snapshot = yield* readSnapshot({ commit, at: file, current: source.file })
-      const found = A.findFirst(snapshot, sameExport(source))
-      if (O.isNone(found) || O.isNone(found.value.block) || found.value.block.value.text !== source.block.value.text) {
+      const found = O.filter(A.findFirst(snapshot, sameExport(source)), (candidate) =>
+        O.exists(candidate.block, (block) => block.text === blockText)
+      )
+      if (O.isNone(found)) {
         pending = rest
         continue
       }
@@ -232,28 +258,12 @@ const historicalBaseline = (input: {
       baseline = O.some(found.value.code)
       const node = A.findFirst(graph, (row) => row[0] === commit)
       pending = O.getOrElse(O.map(node, A.drop(1)), A.empty<string>)
-      if (A.isReadonlyArrayEmpty(pending)) {
-        const previous = yield* repo.run("git", ["rev-parse", "--verify", "--quiet", `${commit}^`])
-        if (previous.code !== 0) break
-        const parent = Str.trim(previous.stdout)
-        const moves = yield* movesOf([
-          "diff-tree",
-          "--no-commit-id",
-          "-r",
-          "--find-renames",
-          "--name-status",
-          "-z",
-          parent,
-          commit,
-          "--",
-          pkg.dir
-        ])
-        const old = MutableHashMap.get(moves, file)
-        if (O.isNone(old)) break
-        file = old.value
-        graph = yield* readGraph({ start: parent, file })
-        pending = headOf(graph)
-      }
+      if (A.isReadonlyArrayNonEmpty(pending)) continue
+      const old = yield* beforeRename({ commit, file })
+      if (O.isNone(old)) break
+      file = old.value.file
+      graph = yield* readGraph(old.value)
+      pending = headOf(graph)
     }
     return yield* O.match(baseline, {
       onNone: () => Effect.succeed(O.none<string>()),
@@ -402,6 +412,25 @@ export const stalePackage = Effect.fn("Docs.stalePackage")(function* (
   )
 })
 
+/** Resolve a package name or directory to one queue. With no selector, visit every package. */
+const queuePackages = Effect.fn("Docs.queuePackages")(function* (
+  asked: O.Option<string>
+): Effect.fn.Return<ReadonlyArray<DocPackage>, RepoError, Repo | DocExtractor> {
+  const extractor = yield* DocExtractor
+  const packages = yield* extractor.packages
+  if (O.isNone(asked)) return packages
+
+  const repo = yield* Repo
+  const name = asked.value
+  const path = repo.relative(repo.resolve(name), repo.root)
+  const chosen = A.filter(packages, (pkg) => pkg.dir === path || pkg.dir === name || pkg.name === name)
+  if (chosen.length === 1) return chosen
+  return yield* RepoError.make({
+    path: name,
+    message: "give the folder or name of one package under apps/ or packages/"
+  })
+})
+
 /**
  * Runs the documentation queue for one package or every package, with writes explicitly scoped to a review.
  *
@@ -419,21 +448,7 @@ export const docsStale = Effect.fn("Docs.stale")(function* (input: {
       path: "docs stale",
       message: "--write needs --package and cannot be combined with --seed. --reviewed needs --write."
     })
-  const repo = yield* Repo
-  const extractor = yield* DocExtractor
-  const packages = yield* extractor.packages
-  const chosen = O.match(asked, {
-    onNone: () => packages,
-    onSome: (name) => {
-      const path = repo.relative(repo.resolve(name), repo.root)
-      return A.filter(packages, (pkg) => pkg.dir === path || pkg.dir === name || pkg.name === name)
-    }
-  })
-  if (O.isSome(asked) && A.length(chosen) !== 1)
-    return yield* RepoError.make({
-      path: asked.value,
-      message: "give the folder or name of one package under apps/ or packages/"
-    })
+  const chosen = yield* queuePackages(asked)
   const queue = yield* Effect.forEach(chosen, (pkg) => stalePackage({ pkg, seed, write, reviewed }), { concurrency: 1 })
   const lines = A.flatMap(queue, (pkg) => [
     ...(pkg.written ? [out(`docs stale  wrote ${pkg.output}`)] : []),

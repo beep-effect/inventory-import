@@ -6,13 +6,14 @@
 import * as Fs from "node:fs/promises"
 import * as Path from "node:path"
 
-import { describe, expect, it } from "@effect/vitest"
+import * as NodeServices from "@effect/platform-node/NodeServices"
+import { expect, layer } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 
 import { requestCleanup, serveCleanup } from "../src/CleanupControl.task.ts"
 import { Target } from "../src/Target.schema.ts"
 
-describe("cleanup session control", () => {
+layer(NodeServices.layer)("cleanup session control", (it) => {
   it.effect("rejects another policy on the same journal and releases the socket when the owner exits", () =>
     Effect.gen(function* () {
       const directory = yield* Effect.acquireRelease(

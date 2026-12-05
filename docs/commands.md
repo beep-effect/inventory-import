@@ -654,6 +654,8 @@ Sign-in's tables
 | --- | --- |
 | `bun run beep app auth schema` | Print the SQL Better Auth still needs after migrations/, or say that nothing is missing |
 | `bun run beep app auth trial` | Verify the deployed integration hostname, both Worker bindings and the trial branch. |
+| `bun run beep app auth trial-available` | Verify that the authentication trial can reserve its own Alchemy stage |
+| `bun run beep app auth trial-challenge` | Verify missing and invalid Turnstile responses and the trial’s closed account routes |
 | `bun run beep app auth trial-inbox` | Verify the controlled inbox domain and record Resend account usage. |
 | `bun run beep app auth trial-outputs` | Read the authentication trial's identifiers from the deployed Alchemy stage |
 | `bun run beep app auth trial-providers` | Check the configured preview Cloudflare account and free Neon organization. |
@@ -713,6 +715,7 @@ The app played in a real browser
 
 | Command | What it does |
 | --- | --- |
+| `bun run beep app journey api-reference` | Read the signed-in member and database health from the two API reference documents |
 | `bun run beep app journey browser-handoff` | Hand an Inventory session to another browser and verify that reuse is refused |
 | `bun run beep app journey browser-accounts` | Switch between two accounts and sign out of the shared browser |
 | `bun run beep app journey grid-keys` | Type on every data grid editor in Chromium and read back what it stored (needs CHROME_PATH) |
@@ -726,13 +729,13 @@ Guard application mapping requests and scrub captures
 
 | Command | What it does |
 | --- | --- |
-| `bun run beep map capture` | Own the mapping browser and its target lock |
+| `bun run beep map capture` | Verify the signed-in landing after restart and record the guarded browser until Enter or EOF |
 | `bun run beep map cleanup` | Reconcile records from the target's exclusive capture session |
 | `bun run beep map scrub` | Read har, streams and secrets from stdin. With --manifest, read only {"secrets":[...]} from stdin and verify the saved files before printing the scrubbed bundle. |
 
 ### `bun run beep map capture`
 
-Own the mapping browser and its target lock
+Verify the signed-in landing after restart and record the guarded browser until Enter or EOF
 
 | Command | What it does |
 | --- | --- |

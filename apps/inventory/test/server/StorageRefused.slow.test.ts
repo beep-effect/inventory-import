@@ -1,8 +1,10 @@
 /**
- * The records not reached through a catalog endpoint (decision of 2026-12-01, "a storage failure is one kernel
- * refusal"): the real D1 import store over a database that fails every statement answers the import list's request
- * with the kernel's `StorageUnavailable`, a read, carried to the wire by the `/api/v1` identity's declared 503, and
- * nothing of the database's error in it.
+ * Runs the import-list handler against a database that fails every statement. The HTTP response must carry
+ * the kernel's `StorageUnavailable` read refusal with status 503 while keeping the database error private.
+ *
+ * **Details**
+ *
+ * decision: 2026-12-01-a-storage-failure-is-one-kernel-refusal
  *
  * @packageDocumentation
  */
