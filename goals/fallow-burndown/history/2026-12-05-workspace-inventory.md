@@ -94,6 +94,14 @@ The next scan, on `b1a0e9fa2`, counted 150 findings against 155 on `4a96c84a8`. 
 
 The two remaining unused exports were `runsOf` and `removePress` in catalog domain test support. The two unreachable modules were the catalog web tests' `TabIdentity` schema and Web Locks adapter. All four native traces found no consumers or re-exports. Neither package publishes its test directory. The adapter appeared by path in the defaults and Promise laws as an allowed exception, so its two exceptions were removed with it. The public `EditForm` trace found three live consumers. [Four removal traces and live form consumers](https://github.com/beep-effect/inventory-import/actions/runs/47504147634/artifacts/15926710901)
 
+### Encoded types and export aliases
+
+All 130 namespace-member rows in the native report name `Encoded`. Across 85 files, each named parent has both an exported schema value and an exported namespace declaring the reported type. The schema standard requires this encoded type on every exported schema. Keep all 130. The report names the file, parent, member and finding identifier for each one. [Per-symbol report](https://github.com/beep-effect/inventory-import/actions/runs/47504147634/artifacts/15926710901) and [schema type contract](../../../docs/standards/schema-first.md).
+
+For 116 rows, the owning package's generated `Encoded.types.test.ts` also imports the reported module and compares that exact namespace member with the schema's inferred encoded type. The remaining 14 declarations are outside the generator's package-root `src/` selection. They still have the exported-schema contract. The nested inventory CLI owns eight tagged errors and the `Expectation` literal kit. Test support owns `AuthCallFailed`, `SubmitFailed`, `DigestFailed`, `ModuleNotLoaded` and the `Sent` union. [Drift-test file selection](../../../packages/tooling/tool/cli/src/commands/Laws/Encoded.check.ts).
+
+The three duplicate-export aliases each have a module contract. The data-table toolbar imports the named date and slider filter types and loads their modules through the default component export. The UI package publishes both modules. The review package publishes the named `PhoneDrawer` component through its component subpath, and its lazy loader takes the default export. Keep both names in all three modules. [Toolbar](../../../packages/foundation/ui-system/ui/src/components/data-table/data-table-toolbar.tsx), [UI exports](../../../packages/foundation/ui-system/ui/package.json), [drawer loader](../../../packages/review/src/Region/PhoneDrawerLazy.component.tsx) and [review exports](../../../packages/review/package.json).
+
 ## CSV byte decoding
 
 [PR 1249](https://github.com/beep-effect/inventory-import/pull/1249) changed the CSV decoder at `e517e3834`.
@@ -111,3 +119,7 @@ measured 6 cyclomatic, 5 cognitive and 6.0 CRAP. Sequence validation at the curr
 The artifacts include each suite's Istanbul map and Fallow's per-function report.
 [Base measurements](https://github.com/beep-effect/inventory-import/actions/runs/47502898469/artifacts/15925966180)
 and [changed measurements](https://github.com/beep-effect/inventory-import/actions/runs/47503074716/artifacts/15925238191).
+
+## XLSX writer
+
+The XLSX package passed 209 tests at both revisions. Vitest's V8 provider produced the Istanbul maps for the writer. From `4a96c84a8` to `e7b5f2cef`, `escaped` fell from 27 cyclomatic and 27 cognitive to 3 and 2. Its measured CRAP fell from 27.0 to 3.0. The package parts reader `partsOf` fell from 7/12 to 3/2 and from 7.0 to 3.0 measured CRAP. The native audit of PR 1250 also passed against the first parent of the tested merge, with zero introduced findings. [Base report](https://github.com/beep-effect/inventory-import/actions/runs/47503653399/artifacts/15926092242), [changed report](https://github.com/beep-effect/inventory-import/actions/runs/47503653399/artifacts/15925654199) and [first-parent audit](https://github.com/beep-effect/inventory-import/actions/runs/47503689651/artifacts/15925413627).
