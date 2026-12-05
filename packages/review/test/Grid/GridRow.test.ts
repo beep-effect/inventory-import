@@ -33,19 +33,20 @@ const code = ReviewColumn.make({ id: "code", label: "Part code", display: identi
 const unit = ReviewColumn.make({ id: "unit", label: "Unit", display: identity })
 const allColumns = [name, code, unit]
 const noop = () => undefined
+const ignorePair = dual(2, (_id: string, _value: string): void => undefined)
 const actions: GridRowProps["actions"] = {
   accept: noop,
   keep: noop,
   leaveOut: noop,
   putBack: noop,
-  edit: dual(3, noop),
-  undoFix: dual(2, noop),
+  edit: dual(3, (_rowId: string, _column: string, _value: string): void => undefined),
+  undoFix: ignorePair,
   reject: O.none(),
   peek: () => O.none()
 }
 const groupActions: GridRowProps["groupActions"] = {
   accept: noop,
-  choose: dual(2, noop),
+  choose: ignorePair,
   toggle: noop,
   acceptRows: noop,
   fold: noop,
