@@ -9,6 +9,7 @@ import * as Os from "node:os"
 import * as A from "effect/Array"
 import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
+import * as Equal from "effect/Equal"
 import * as Exit from "effect/Exit"
 import * as FileSystem from "effect/FileSystem"
 import { dual } from "effect/Function"
@@ -268,7 +269,8 @@ export const serveCleanup = Effect.fn("Map.serveCleanup")(function* <E, R>(input
   const queue = yield* Queue.make<Net.Socket>({ capacity: 1 })
   const connections = MutableHashSet.empty<Net.Socket>()
   const server = Net.createServer((socket) => {
-    MutableHashSet.add(connections, socket)
+    // A socket is a class instance, which Effect would hash and compare field by field.
+    MutableHashSet.add(connections, Equal.byReferenceUnsafe(socket))
     socket.once("close", () => MutableHashSet.remove(connections, socket))
     socket.on("error", () => socket.destroy())
     let buffered = ""
