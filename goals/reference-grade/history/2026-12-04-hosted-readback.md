@@ -394,7 +394,7 @@ failed with `could not read Username for 'https://github.com'`. The CLI told the
 changes even though the trial branch did not yet exist on GitHub. The evaluator configured the GitHub CLI
 credential helper in the clone and successfully repeated the push. [PR #1220](https://github.com/beep-effect/inventory-import/pull/1220)
 adds the two configuration commands to the refusal and covers the initial lookup, push and verification.
-The root laws required the helper to support both call forms. After that change, the [hosted CI run](https://github.com/beep-effect/inventory-import/actions/runs/47494723017) passed at `af28991b`. The queue merged that head as [`ac2d537a`](https://github.com/beep-effect/inventory-import/commit/ac2d537a0ba055c0327e90053f97476a8fe7eb2e). A fresh trial on a promoted reference containing the fix still needs to exercise the guidance.
+The root laws required the helper to support both call forms. After that change, the [hosted CI run](https://github.com/beep-effect/inventory-import/actions/runs/47494723017) passed at `af28991b`. The queue merged that head as [`ac2d537a`](https://github.com/beep-effect/inventory-import/commit/ac2d537a0ba055c0327e90053f97476a8fe7eb2e). The [resulting main push](https://github.com/beep-effect/inventory-import/actions/runs/47497740071) passed and the reference reached that exact commit. A fresh trial still needs to exercise the guidance.
 
 The [run at `a6576a62`](https://github.com/beep-effect/inventory-import/actions/runs/47492673933) reported failures
 in the documentation laws and the slow tests. The evaluator then pushed [`6be106a7`](https://github.com/beep-effect/inventory-import/commit/6be106a799bdfd1182c9b7ca5f103f00eeb22e0b)
