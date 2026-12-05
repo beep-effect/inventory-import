@@ -12,8 +12,8 @@ import { Reader } from "@beep/locale/Reader"
 import { UnitCost } from "@inventory/catalog-contract/Item/values/UnitCost.value"
 
 import { formatMoney } from "../primitives/CellFormat.rules.ts"
+import { CalendarDay } from "@beep/schema/LocalDate"
 import { PropertyApiName } from "@beep/table-schema/Identifier"
-import { Day } from "@beep/table-schema/Value"
 import type { FormatContext, FormatInput as FormatInputType } from "@beep/table-schema/ValueFormatBehavior"
 import type { NumberFormat as NumberFormatType } from "@beep/table-schema/ValueFormat"
 import { Affix, DatetimeFormat, DatetimeTimezone, DurationFormatStyle, NumberFormat, NumberFormatOptions, PropertyOrConstant, ValueFormat } from "@beep/table-schema/ValueFormat"
@@ -37,7 +37,7 @@ const lookup = (name: PropertyApiName) => PropertyOrConstant.cases.PropertyType.
 const printed = (input: FormatInputType, rule: ValueFormat, at: FormatContext = context) =>
   Result.getOrElse(formatValue(input, rule, at), (refusal) => `refused ${refusal.reason} ${refusal.text}`)
 
-const day = (text: string): FormatInputType => FormatInput.cases.Day.make({ value: O.getOrThrow(S.decodeOption(Day)(text)) })
+const day = (text: string): FormatInputType => FormatInput.cases.Day.make({ value: O.getOrThrow(S.decodeOption(CalendarDay)(text)) })
 const instant = (text: string): FormatInputType => FormatInput.cases.Instant.make({ value: DateTime.makeUnsafe(text) })
 const onDay = (format: DatetimeFormat) => ValueFormat.cases.Date.make({ format })
 const preset = (name: Parameters<typeof DatetimeFormat.cases.LocalizedFormat.make>[0]["preset"]) =>

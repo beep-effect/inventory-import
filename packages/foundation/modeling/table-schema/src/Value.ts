@@ -533,33 +533,6 @@ export declare namespace StringValue {
   export type Encoded = string
 }
 
-// The calendar day's brand is this package's own for now: `CalendarDay` of `@beep/schema` is a plain string until it
-// carries the brand itself (decision the-day-brand-moves-into-beep-schema), and then this `Day` goes.
-/**
- * A day on the calendar, written year-month-day
- *
- * **Details**
- *
- * The repository's `CalendarDay` with a brand.
- *
- * @category models
- */
-export const Day = CalendarDay.pipe(
-  S.brand("Day"),
-  $I.annotate("Day", { description: "A day on the calendar, written year-month-day" })
-)
-
-export type Day = typeof Day.Type
-
-export declare namespace Day {
-  /**
-   * `Day` on the wire.
-   *
-   * @category models
-   */
-  export type Encoded = string
-}
-
 /**
  * Value of a date property: a calendar day, written year-month-day on both sides.
  *
@@ -583,7 +556,7 @@ export declare namespace Day {
  *
  * @category models
  */
-export const DateValue = Day.pipe(
+export const DateValue = CalendarDay.pipe(
   $I.annotate("DateValue", {
     description: "Value of a date property: a calendar day, written year-month-day on both sides."
   })

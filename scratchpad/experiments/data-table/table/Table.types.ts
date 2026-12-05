@@ -19,6 +19,7 @@ import { Stocking } from "@inventory/catalog-contract/Item/values/Stocking.value
 import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import type { Vendor } from "@inventory/catalog-contract/Item/values/Vendor.value"
 
+import { CalendarDay } from "@beep/schema/LocalDate"
 import type { PropertyTypeKind } from "@beep/table-schema/DataTypeValues"
 import type { DecodedValue } from "@beep/table-schema/ValueBehavior"
 import { isValue } from "@beep/table-schema/ValueBehavior"
@@ -34,8 +35,6 @@ import { NamedCell } from "./NamedCell.ts"
 import { Table } from "./Table.ts"
 import { asANumber } from "./FormatChoice.rules.ts"
 import { resolve } from "./Resolve.ts"
-import type { Day } from "@beep/table-schema/Value"
-import { Day as CalendarDay } from "@beep/table-schema/Value"
 import type { Cents, Sku as SkuValue } from "./Table.fixture.ts"
 import {
   catalogKit,
@@ -62,7 +61,7 @@ declare const dynamic: Metadata<DynamicRow>
 declare const catalogMetadata: Metadata<StoredItem>
 const cellKit = Kit.withCells(experimentKit, {
   Whole: NamedCell.of(S.Int, Whole),
-  DayText: NamedCell.of(CalendarDay, (props: CellProps<Day>) => props.value),
+  DayText: NamedCell.of(CalendarDay, (props: CellProps<CalendarDay>) => props.value),
   SkuOnly: NamedCell.of(Sku, (props) => props.value)
 })
 declare const namesAsList: A.NonEmptyReadonlyArray<"sku" | "name">

@@ -17,10 +17,11 @@ import * as Str from "effect/String"
 
 import { fieldCodec } from "@inventory/form/Form.rules"
 
+import { CalendarDay } from "@beep/schema/LocalDate"
 import { PropertyTypeKind } from "@beep/table-schema/DataTypeValues"
 import { Presence, PropertyType } from "@beep/table-schema/Property"
 import { isValue } from "@beep/table-schema/ValueBehavior"
-import { DecimalText, Day, formatPlainDecimal } from "@beep/table-schema/Value"
+import { DecimalText, formatPlainDecimal } from "@beep/table-schema/Value"
 import { belowZeroWords, emptyWords, unreadWords } from "../primitives/EditWords.data.ts"
 import { EditValue } from "@beep/table-schema/Edit"
 import { editorOf } from "./Edit.policy.ts"
@@ -172,7 +173,7 @@ const orBlank =
   }
 
 const decodeDecimal = S.decodeUnknownOption(DecimalText)
-const decodeDay = S.decodeUnknownOption(Day)
+const decodeDay = S.decodeUnknownOption(CalendarDay)
 
 const showFloor = (held: unknown): string => (isValue.Decimal(held) ? formatPlainDecimal(held) : String(held))
 

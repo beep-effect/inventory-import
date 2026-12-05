@@ -17,6 +17,8 @@ here under the same name and the same export subpaths, and is replaced by the pu
   listed under `local` in `vendor.json`. `bun run beep vendor sync` keeps it, its export and its `local` entry.
 - `src/internal/identity.ts`, is not copied: it is inventory-import's own file,
   listed under `local` in `vendor.json`. `bun run beep vendor sync` keeps it, its export and its `local` entry.
+- `test/LocalDate.calendarDay.types.ts`, is not copied: it is inventory-import's own file,
+  listed under `local` in `vendor.json`. `bun run beep vendor sync` keeps it, its export and its `local` entry.
 - `test/Wire.openapi.test.ts`, is not copied: it is inventory-import's own file,
   listed under `local` in `vendor.json`. `bun run beep vendor sync` keeps it, its export and its `local` entry.
 - `test/Wire.test.ts`, is not copied: it is inventory-import's own file,

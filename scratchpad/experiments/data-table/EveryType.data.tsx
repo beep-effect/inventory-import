@@ -14,8 +14,8 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
 import { itemsAround } from "./DataTable.data.tsx"
+import { CalendarDay } from "@beep/schema/LocalDate"
 import { PropertyApiName } from "@beep/table-schema/Identifier"
-import { Day } from "@beep/table-schema/Value"
 import { Affix, PropertyOrConstant } from "@beep/table-schema/ValueFormat"
 import { $I } from "./internal/identity.ts"
 import { floorKit } from "./kit/ExperimentKit.data.ts"
@@ -132,7 +132,7 @@ const everyTypeFields = S.Struct({
   float: FloatValue.pipe(annotateOptionalColumn(everyTypeColumn("Float", {}, everyTypeFormats.float))),
   double: S.Finite.pipe(annotateOptionalColumn(everyTypeColumn("Double", {}, everyTypeFormats.double))),
   decimal: S.BigDecimal.pipe(annotateOptionalColumn(everyTypeColumn("Decimal", {}, everyTypeFormats.decimal))),
-  day: Day.pipe(annotateOptionalColumn(everyTypeColumn("Date", { listed: true }, everyTypeFormats.day))),
+  day: CalendarDay.pipe(annotateOptionalColumn(everyTypeColumn("Date", { listed: true }, everyTypeFormats.day))),
   instant: S.DateTimeUtcFromString.pipe(
     annotateOptionalColumn(everyTypeColumn("Timestamp", { width: O.some(200) }, everyTypeFormats.instant))
   ),

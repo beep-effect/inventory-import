@@ -18,7 +18,7 @@ import { when } from "@inventory/ui/Dates.rules"
 import { NotSet } from "@inventory/ui/NotSet.component"
 import { Badge } from "@inventory/ui/components/badge"
 
-import type { Day } from "@beep/table-schema/Value"
+import type { CalendarDay } from "@beep/schema/LocalDate"
 import type { FormatRefusedReason } from "@beep/table-schema/ValueFormatBehavior"
 import type { CellProps } from "../table/Kit.ts"
 import { defaultLabel } from "../table/Label.rules.ts"
@@ -41,7 +41,7 @@ const DecimalCell = (props: CellProps<BigDecimal.BigDecimal>) => <TitledText tex
 
 // A day reads as written, year-month-day, in figures that line up (and with no hover title, as today's Items day
 // cells), as decisions/2026-12-04-a-day-in-a-table-reads-as-written.md says.
-const DateCell = (props: CellProps<Day>) => <span className="tabular-nums">{props.value}</span>
+const DateCell = (props: CellProps<CalendarDay>) => <span className="tabular-nums">{props.value}</span>
 
 const TimestampCell = (props: CellProps<DateTime.Utc>) => when(props.value)
 

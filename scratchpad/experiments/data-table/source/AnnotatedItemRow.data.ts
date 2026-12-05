@@ -14,7 +14,7 @@ import { labels } from "@inventory/catalog-web/Items/ItemColumnLayout.data"
 
 import { PropertyApiName } from "@beep/table-schema/Identifier"
 import { PropertyOrdering } from "@beep/table-schema/Ordering"
-import { Day } from "@beep/table-schema/Value"
+import { CalendarDay } from "@beep/schema/LocalDate"
 import { $I } from "../internal/identity.ts"
 import { annotateOptionalColumn, ColumnAnnotation, tableAnnotationFor } from "@beep/table-schema/TableAnnotations"
 import { CellName, ColumnDrawing, ColumnOpening, TableOpening } from "@beep/table-schema/TableDefinition"
@@ -55,7 +55,7 @@ const fields = S.Struct({
     itemColumn("tags", { plainHeading: true, listed: true }, { drawing: cell("CommaList") })
   ),
   firstReceivedOn: StoredItem.fields.firstReceivedOn.annotateKey(itemColumn("firstReceivedOn")),
-  discontinuedOn: Day.pipe(
+  discontinuedOn: CalendarDay.pipe(
     annotateOptionalColumn(itemColumn("discontinuedOn", { plainHeading: true }))
   ),
   dimensions: StoredItem.fields.dimensions.annotateKey(itemColumn("dimensions", { plainHeading: true })),
@@ -92,6 +92,6 @@ export declare namespace AnnotatedItemRow {
   /** A stored item with the augmented view fields. */
   export interface Encoded extends StoredItem.Encoded {
     readonly isActive: boolean
-    readonly discontinuedOn?: Day.Encoded
+    readonly discontinuedOn?: CalendarDay.Encoded
   }
 }

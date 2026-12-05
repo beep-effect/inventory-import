@@ -8,11 +8,11 @@ import * as BigDecimal from "effect/BigDecimal"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
+import { CalendarDay } from "@beep/schema/LocalDate"
 import { DateType, DecimalType, DoubleType, FloatType, IntegerType, LongType, StringType } from "@beep/table-schema/DataType"
 import { StructFieldApiName } from "@beep/table-schema/Identifier"
 import { ArrayType, StructFieldType, StructType } from "@beep/table-schema/Property"
 import type { PropertyType } from "@beep/table-schema/Property"
-import { Day } from "@beep/table-schema/Value"
 import { calculate, coverageOf, likeWithLike } from "./Calculate.rules.ts"
 import type { TotalCell, TotalColumn } from "./Calculate.rules.ts"
 import { TotalValue } from "@beep/table-schema/Totals"
@@ -23,7 +23,7 @@ const cells = (values: ReadonlyArray<unknown>): ReadonlyArray<TotalCell> =>
 const inUnits = (pairs: ReadonlyArray<readonly [unknown, string | undefined]>): ReadonlyArray<TotalCell> =>
   A.map(pairs, ([value, unit]) => ({ value: O.fromUndefinedOr(value), unit: O.fromUndefinedOr(unit) }))
 const decimal = (digits: string) => O.getOrThrow(BigDecimal.fromString(digits))
-const day = (text: string): Day => O.getOrThrow(S.decodeOption(Day)(text))
+const day = (text: string): CalendarDay => O.getOrThrow(S.decodeOption(CalendarDay)(text))
 
 // A value result's digits, as text, for a comparison that reads like the screen's number.
 const digitsOf = (result: TotalValue): string => {

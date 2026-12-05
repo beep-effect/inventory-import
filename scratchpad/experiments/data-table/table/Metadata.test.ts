@@ -16,7 +16,6 @@ import { UnitCost } from "@inventory/catalog-contract/Item/values/UnitCost.value
 
 import type { PropertyType } from "@beep/table-schema/Property"
 import { PropertyDefinition } from "@beep/table-schema/Property"
-import { Day } from "@beep/table-schema/Value"
 import { catalogValueTypes } from "../kit/CatalogValueTypes.data.ts"
 import { ScratchItems } from "../source/ScratchItems.query.ts"
 import type { DeriveOptions } from "./Metadata.ts"
@@ -86,8 +85,7 @@ describe("the adapter's mapping", () => {
     { name: "DateTimeUtc", field: S.DateTimeUtc, type: "Timestamp" },
     { name: "DateTimeUtcFromString", field: S.DateTimeUtcFromString, type: "Timestamp" },
     { name: "BigDecimal", field: S.BigDecimal, type: "Decimal" },
-    { name: "CalendarDay", field: CalendarDay, type: "Date" },
-    { name: "Day", field: Day, type: "Date" }
+    { name: "CalendarDay", field: CalendarDay, type: "Date" }
   ])("gives $name the data type $type, Required", ({ field, type }) => {
     const definition = fieldOf(field)
     expect([definition.dataType.type, definition.presence, O.isNone(definition.options)]).toEqual([

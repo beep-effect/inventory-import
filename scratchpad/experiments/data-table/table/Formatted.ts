@@ -18,8 +18,8 @@ import * as Formatters from "@beep/locale/Formatters"
 import { Reader } from "@beep/locale/Reader"
 import * as React from "react"
 
+import { CalendarDay } from "@beep/schema/LocalDate"
 import type { PropertyTypeKind } from "@beep/table-schema/DataTypeValues"
-import { Day } from "@beep/table-schema/Value"
 import type { FormatContext } from "@beep/table-schema/ValueFormatBehavior"
 import { FormatInput, FormatRefused, formatValue } from "@beep/table-schema/ValueFormatBehavior"
 import { NumberFormat, NumberFormatOptions, ValueFormat } from "@beep/table-schema/ValueFormat"
@@ -57,7 +57,7 @@ export const formatInputOf: {
     case "Decimal":
       return BigDecimal.isBigDecimal(value) ? pipe(value, O.some, number) : O.none()
     case "Date":
-      return O.map(S.decodeUnknownOption(Day)(value), (day) => FormatInput.cases.Day.make({ value: day }))
+      return O.map(S.decodeUnknownOption(CalendarDay)(value), (day) => FormatInput.cases.Day.make({ value: day }))
     case "Timestamp":
       return DateTime.isDateTime(value)
         ? O.some(FormatInput.cases.Instant.make({ value: DateTime.toUtc(value) }))

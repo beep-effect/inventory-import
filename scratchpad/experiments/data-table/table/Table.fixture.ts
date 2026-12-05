@@ -10,8 +10,7 @@ import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import type { Day } from "@beep/table-schema/Value"
-import { Day as DaySchema } from "@beep/table-schema/Value"
+import { CalendarDay } from "@beep/schema/LocalDate"
 import { $I } from "../internal/identity.ts"
 import type { CellProps } from "./Kit.ts"
 import { Kit } from "./Kit.ts"
@@ -61,7 +60,7 @@ const Uom = LiteralKit(["EA", "BX", "KG", "M", "L"]).pipe(
 )
 
 class Active extends S.Opaque<Active, { readonly brand: unique symbol }>()(
-  S.Struct({ _tag: S.tag("Active"), since: DaySchema }).pipe($I.annotate("Active", { description: "Stocked" }))
+  S.Struct({ _tag: S.tag("Active"), since: CalendarDay }).pipe($I.annotate("Active", { description: "Stocked" }))
 ) {}
 
 class Retired extends S.Opaque<Retired, { readonly brand: unique symbol }>()(
@@ -86,7 +85,7 @@ export class ItemRow extends S.Opaque<ItemRow, { readonly brand: unique symbol }
     unitCost: Cents.pipe(S.annotateKey({ description: "What one costs, in cents" })),
     updatedAt: S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "When it last changed" })),
     reorderPoint: S.Int.pipe(S.annotateKey({ description: "Order more below this" }), S.optionalKey),
-    firstReceivedOn: DaySchema.pipe(S.annotateKey({ description: "The day it first came in" }), S.OptionFromOptionalKey),
+    firstReceivedOn: CalendarDay.pipe(S.annotateKey({ description: "The day it first came in" }), S.OptionFromOptionalKey),
     stocking: S.Union([Active, Retired]).pipe(S.annotateKey({ description: "Whether it is stocked" }))
   }).pipe($I.annotate("ItemRow", { description: "An item as a list shows it" }))
 ) {}
@@ -108,7 +107,7 @@ export const Whole = (props: CellProps<number>) => props.value.toFixed(0)
 const Real = (props: CellProps<number>) => props.value.toString()
 const Big = (props: CellProps<bigint>) => props.value.toString()
 const Decimal = (props: CellProps<BigDecimal.BigDecimal>) => BigDecimal.format(props.value)
-const OnDay = (props: CellProps<Day>) => props.value
+const OnDay = (props: CellProps<CalendarDay>) => props.value
 const Instant = (props: CellProps<DateTime.Utc>) => DateTime.formatIso(props.value)
 const YesNo = (props: CellProps<boolean>) => (props.value ? "Yes" : "No")
 const List = (props: CellProps<ReadonlyArray<unknown>>) => props.value.length

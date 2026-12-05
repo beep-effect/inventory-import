@@ -135,7 +135,7 @@
     {
       "path": "src/LocalDate/LocalDate.calendarDay.ts",
       "sourceSha256": "0a3480ff5056346da4b5c70d40cc439c52c94a6c10cc4ba206476108061fccc6",
-      "sha256": "01733453c11137ebc2b7853f68d4c57c672b5258cbf8c5d3b53ac08ec0e074a6",
+      "sha256": "a1d7ea6c0a8f0baa2758b1700ead766729fc5e752fa1c8b8e8286bc3021b125e",
       "rewrites": [],
       "patches": [
         {
@@ -157,13 +157,29 @@
         {
           "change": "  $I.annoteSchema(\"CalendarDay\", {\n ->   $I.annotate(\"CalendarDay\", {\n",
           "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": " * A day on the calendar, written year-month-day, as one pattern and as a plain\n * string schema drawn from it. ->  * A day on the calendar, written year-month-day, as one pattern and as a\n * branded string schema drawn from it.",
+          "reason": "CalendarDay carries a brand, so a plain string is refused where a day is asked and the repository has one branded day (Benjamin, 2026-12-05: explorations/data-table/decisions/2026-12-05-the-day-brand-moves-into-beep-schema). Unnecessary once beep-effect's CalendarDay is branded itself."
+        },
+        {
+          "change": " * The value stays a plain string, the form a database column or a wire\n * payload holds. Its arbitrary is drawn from {@link calendarDayPattern}, so\n * every drawn value is a real day. ->  * The decoded value is a string branded `CalendarDay`, so a plain string is\n * refused where a day is asked: decode it, or build it from its parts with\n * {@link calendarDayFromParts}. The encoded value stays a plain string, the\n * form a database column or a wire payload holds. Its arbitrary is drawn from\n * {@link calendarDayPattern}, so every drawn value is a real day.",
+          "reason": "CalendarDay carries a brand, so a plain string is refused where a day is asked and the repository has one branded day (Benjamin, 2026-12-05: explorations/data-table/decisions/2026-12-05-the-day-brand-moves-into-beep-schema). Unnecessary once beep-effect's CalendarDay is branded itself."
+        },
+        {
+          "change": " * isCalendarDay(\"2024-2-3\") // => false\n * ```\n ->  * isCalendarDay(\"2024-2-3\") // => false\n * ```\n *\n * **Example** (Decode a written day to the branded day)\n *\n * ```ts import.meta.vitest name=\"Decode a written day to the branded day\"\n * import * as O from \"effect/Option\"\n * import * as S from \"effect/Schema\"\n * import { CalendarDay } from \"@beep/schema/LocalDate\"\n *\n * const day: O.Option<CalendarDay> = S.decodeOption(CalendarDay)(\"2024-02-29\")\n *\n * day // => O.some(\"2024-02-29\")\n * O.isNone(S.decodeOption(CalendarDay)(\"2024-02-30\")) // => true\n * ```\n",
+          "reason": "CalendarDay carries a brand, so a plain string is refused where a day is asked and the repository has one branded day (Benjamin, 2026-12-05: explorations/data-table/decisions/2026-12-05-the-day-brand-moves-into-beep-schema). Unnecessary once beep-effect's CalendarDay is branded itself."
+        },
+        {
+          "change": "  )\n).pipe(\n ->   )\n).pipe(\n  S.brand(\"CalendarDay\"),\n",
+          "reason": "CalendarDay carries a brand, so a plain string is refused where a day is asked and the repository has one branded day (Benjamin, 2026-12-05: explorations/data-table/decisions/2026-12-05-the-day-brand-moves-into-beep-schema). Unnecessary once beep-effect's CalendarDay is branded itself."
         }
       ]
     },
     {
       "path": "src/LocalDate/LocalDate.schema.ts",
       "sourceSha256": "85bfb9ff8187aa405170a9f0e8637c9c1c4bcae7b79e63a65877838935a3b446",
-      "sha256": "d7f31db17f1c78af33550cc18fda5a0e8538a5a0be0434ec6a6e959d65bd0de9",
+      "sha256": "339f4a2bc7f72600873501eadf59deabcca27ee1575f49cbf4a5a422cee95dbc",
       "rewrites": [],
       "patches": [
         {
@@ -201,6 +217,10 @@
         {
           "change": "import { Str } from \"@beep/utils\"; -> import * as Str from \"@beep/utils/Str\";",
           "reason": "As LiteralKit.schema.ts: the @beep/utils root brings Node types into the type-check of the screens and the Worker, which reach LocalDate through catalog-contract's IsoDate. Unnecessary once beep-effect's LocalDate.schema.ts imports @beep/utils/Str itself."
+        },
+        {
+          "change": "    encode: SchemaGetter.transform(encodeLocalDateFromString), ->     encode: SchemaGetter.transformEffect((localDate) => CalendarDay.makeEffect(encodeLocalDateFromString(localDate))),",
+          "reason": "CalendarDay carries a brand, so a plain string is refused where a day is asked and the repository has one branded day (Benjamin, 2026-12-05: explorations/data-table/decisions/2026-12-05-the-day-brand-moves-into-beep-schema). Unnecessary once beep-effect's CalendarDay is branded itself. LocalDateFromString's encoded side is CalendarDay, so the written day is made through it; a LocalDate is always on the calendar, so the string written is the same."
         }
       ]
     },
@@ -400,10 +420,16 @@
     {
       "path": "test/LocalDate.calendarDay.test.ts",
       "sourceSha256": "ce12665b9991b1ce7331cc45fa1857d5ae3d95ddf92c73c3f8b72c5614efe349",
-      "sha256": "84d30278c38f8c2a775b7e08c35b51ea6be3be345e7707fd8b14d9050b2354de",
+      "sha256": "2870c00dca2e6936e507852fc6759d1980955498c48d70e82980413c13b413b2",
       "rewrites": [
         "@beep/test-runner -> @effect/vitest",
         "@beep/fc-runs -> ./support/fcRuns.ts"
+      ],
+      "patches": [
+        {
+          "change": "    assertSome(calendarDayFromParts({ year: 4, month: 2, day: 29 }), \"0004-02-29\");\n    assertSome(calendarDayFromParts({ year: 2024, month: 3, day: 4 }), \"2024-03-04\"); ->     assertSome(calendarDayFromParts({ year: 4, month: 2, day: 29 }), CalendarDay.make(\"0004-02-29\"));\n    assertSome(calendarDayFromParts({ year: 2024, month: 3, day: 4 }), CalendarDay.make(\"2024-03-04\"));",
+          "reason": "CalendarDay carries a brand, so a plain string is refused where a day is asked and the repository has one branded day (Benjamin, 2026-12-05: explorations/data-table/decisions/2026-12-05-the-day-brand-moves-into-beep-schema). Unnecessary once beep-effect's CalendarDay is branded itself. The expected days are made through the schema, since a plain string is no longer a CalendarDay."
+        }
       ]
     },
     {
@@ -436,6 +462,7 @@
   "local": [
     "src/Wire.schema.ts",
     "src/internal/identity.ts",
+    "test/LocalDate.calendarDay.types.ts",
     "test/Wire.openapi.test.ts",
     "test/Wire.test.ts",
     "test/support/fcRuns.ts"

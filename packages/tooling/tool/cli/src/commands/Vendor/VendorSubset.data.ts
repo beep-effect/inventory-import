@@ -124,6 +124,10 @@ const statement = "import"
 // And `try` statements, which this repository bans: kept apart for the same reason, so the text is not taken for one.
 const keyword = "try"
 
+// The reason every patch that brands the calendar day gives.
+const calendarDayBrandReason =
+  "CalendarDay carries a brand, so a plain string is refused where a day is asked and the repository has one branded day (Benjamin, 2026-12-05: explorations/data-table/decisions/2026-12-05-the-day-brand-moves-into-beep-schema). Unnecessary once beep-effect's CalendarDay is branded itself."
+
 /**
  * Deliberate, minimal patches to vendored source and test files (a test's after its import rewrites), each with the
  * reason it exists and what would make it unnecessary upstream. A patch replaces exact text; a refresh fails when the text is gone, so a patch that upstream
@@ -173,6 +177,80 @@ export const sourcePatches: ReadonlyArray<{
     to: `${statement} * as Str from "@beep/utils/Str";`,
     reason:
       "As LiteralKit.schema.ts: the @beep/utils root brings Node types into the type-check of the screens and the Worker, which reach LocalDate through catalog-contract's IsoDate. Unnecessary once beep-effect's LocalDate.schema.ts imports @beep/utils/Str itself."
+  },
+  {
+    pkg: "@beep/schema",
+    file: "src/LocalDate/LocalDate.calendarDay.ts",
+    from: ` * A day on the calendar, written year-month-day, as one pattern and as a plain
+ * string schema drawn from it.`,
+    to: ` * A day on the calendar, written year-month-day, as one pattern and as a
+ * branded string schema drawn from it.`,
+    reason: calendarDayBrandReason
+  },
+  {
+    pkg: "@beep/schema",
+    file: "src/LocalDate/LocalDate.calendarDay.ts",
+    from: ` * The value stays a plain string, the form a database column or a wire
+ * payload holds. Its arbitrary is drawn from {@link calendarDayPattern}, so
+ * every drawn value is a real day.`,
+    to: ` * The decoded value is a string branded \`CalendarDay\`, so a plain string is
+ * refused where a day is asked: decode it, or build it from its parts with
+ * {@link calendarDayFromParts}. The encoded value stays a plain string, the
+ * form a database column or a wire payload holds. Its arbitrary is drawn from
+ * {@link calendarDayPattern}, so every drawn value is a real day.`,
+    reason: calendarDayBrandReason
+  },
+  {
+    pkg: "@beep/schema",
+    file: "src/LocalDate/LocalDate.calendarDay.ts",
+    from: ` * isCalendarDay("2024-2-3") // => false
+ * \`\`\`
+`,
+    to: ` * isCalendarDay("2024-2-3") // => false
+ * \`\`\`
+ *
+ * **Example** (Decode a written day to the branded day)
+ *
+ * \`\`\`ts import.meta.vitest name="Decode a written day to the branded day"
+ * import * as O from "effect/Option"
+ * import * as S from "effect/Schema"
+ * import { CalendarDay } from "@beep/schema/LocalDate"
+ *
+ * const day: O.Option<CalendarDay> = S.decodeOption(CalendarDay)("2024-02-29")
+ *
+ * day // => O.some("2024-02-29")
+ * O.isNone(S.decodeOption(CalendarDay)("2024-02-30")) // => true
+ * \`\`\`
+`,
+    reason: calendarDayBrandReason
+  },
+  {
+    pkg: "@beep/schema",
+    file: "src/LocalDate/LocalDate.calendarDay.ts",
+    from: `  )
+).pipe(
+`,
+    to: `  )
+).pipe(
+  S.brand("CalendarDay"),
+`,
+    reason: calendarDayBrandReason
+  },
+  {
+    pkg: "@beep/schema",
+    file: "src/LocalDate/LocalDate.schema.ts",
+    from: `    encode: SchemaGetter.transform(encodeLocalDateFromString),`,
+    to: `    encode: SchemaGetter.transformEffect((localDate) => CalendarDay.makeEffect(encodeLocalDateFromString(localDate))),`,
+    reason: `${calendarDayBrandReason} LocalDateFromString's encoded side is CalendarDay, so the written day is made through it; a LocalDate is always on the calendar, so the string written is the same.`
+  },
+  {
+    pkg: "@beep/schema",
+    file: "test/LocalDate.calendarDay.test.ts",
+    from: `    assertSome(calendarDayFromParts({ year: 4, month: 2, day: 29 }), "0004-02-29");
+    assertSome(calendarDayFromParts({ year: 2024, month: 3, day: 4 }), "2024-03-04");`,
+    to: `    assertSome(calendarDayFromParts({ year: 4, month: 2, day: 29 }), CalendarDay.make("0004-02-29"));
+    assertSome(calendarDayFromParts({ year: 2024, month: 3, day: 4 }), CalendarDay.make("2024-03-04"));`,
+    reason: `${calendarDayBrandReason} The expected days are made through the schema, since a plain string is no longer a CalendarDay.`
   },
   {
     pkg: "@beep/schema",

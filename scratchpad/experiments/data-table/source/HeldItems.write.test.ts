@@ -18,7 +18,7 @@ import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredI
 
 import { itemsTable } from "../DataTable.data.tsx"
 import { PropertyApiName } from "@beep/table-schema/Identifier"
-import { Day } from "@beep/table-schema/Value"
+import { CalendarDay } from "@beep/schema/LocalDate"
 import { CellAt, CellEdit, EditValue, RecordKey } from "@beep/table-schema/Edit"
 import { SaveRefused } from "../table/TableWrite.ts"
 import { HeldItems } from "./HeldItems.service.ts"
@@ -79,7 +79,7 @@ layer(sampleItemsLayer)("the held items' one writer", (it) => {
       expect(BigDecimal.equals(costed.unitCost, cost)).toBe(true)
       const blank = yield* write.save(editOf(costed, "reorderPoint", EditValue.cases.Blank.make({})))
       expect(blank.reorderPoint).toEqual(O.none())
-      const day = Result.getOrThrow(S.decodeResult(Day)("2024-06-19"))
+      const day = Result.getOrThrow(S.decodeResult(CalendarDay)("2024-06-19"))
       const dated = yield* write.save(editOf(blank, "firstReceivedOn", EditValue.cases.Date.make({ value: day })))
       expect(O.map(dated.firstReceivedOn, DateTime.formatIsoDateUtc)).toEqual(O.some("2024-06-19"))
       expect(dated.revision).toBe(first.revision + 3)

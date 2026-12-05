@@ -95,7 +95,12 @@ export const CivilDay = CalendarDay.pipe(
         }
       )
     ),
-    SchemaTransformation.transform({ decode: DateTime.makeUnsafe, encode: DateTime.formatIsoDateUtc })
+    SchemaTransformation.makeTransformation({
+      decode: SchemaGetter.transform(DateTime.makeUnsafe),
+      encode: SchemaGetter.transformEffect((value: DateTime.Utc) =>
+        value.pipe(DateTime.formatIsoDateUtc, (day) => CalendarDay.makeEffect(day))
+      )
+    })
   ),
   $I.annotate("CivilDay", { description: "A calendar day at UTC midnight." })
 )

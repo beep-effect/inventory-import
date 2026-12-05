@@ -9,9 +9,10 @@ import * as Str from "effect/String"
 
 import { itemsTable } from "../DataTable.data.tsx"
 import { everyTypeTable } from "../EveryType.data.tsx"
+import { CalendarDay } from "@beep/schema/LocalDate"
 import type { PropertyTypeKind } from "@beep/table-schema/DataTypeValues"
 import { sharedCodec } from "@beep/table-schema/ValueBehavior"
-import { DecimalText, Day } from "@beep/table-schema/Value"
+import { DecimalText } from "@beep/table-schema/Value"
 import { itemFormWords, itemReadingOf } from "../source/ItemReadings.data.ts"
 import { EditValue } from "@beep/table-schema/Edit"
 import { floorReading, readingOf } from "./EditReading.rules.ts"
@@ -92,7 +93,7 @@ describe("how a cell's box reads what is typed", () => {
     expect(read("quantityOnHand", "0")).toEqual(EditValue.cases.Integer.make({ value: 0 }))
     expect(read("reorderPoint", "")).toEqual(EditValue.cases.Blank.make({}))
     expect(read("firstReceivedOn", "")).toEqual(EditValue.cases.Blank.make({}))
-    const day = Result.getOrThrow(S.decodeResult(Day)("2024-06-19"))
+    const day = Result.getOrThrow(S.decodeResult(CalendarDay)("2024-06-19"))
     expect(read("firstReceivedOn", "2024-06-19")).toEqual(EditValue.cases.Date.make({ value: day }))
   })
 

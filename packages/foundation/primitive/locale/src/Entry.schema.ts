@@ -78,6 +78,10 @@ export const sourceHashOf = (english: string): SourceHash =>
   SourceHash.make(bytesToHex(sha256(utf8ToBytes(Str.normalize("NFC")(english)))))
 
 const fromDayText = (day: string): DateTime.Utc => DateTime.makeUnsafe(`${day}T00:00:00.000Z`)
+// The day an instant at midnight UTC falls on, made through `CalendarDay`, so the written day carries its brand.
+const dayTextOf = SchemaGetter.transformEffect((at: DateTime.Utc) =>
+  at.pipe(DateTime.formatIsoDateUtc, (day) => CalendarDay.makeEffect(day))
+)
 const utcDay = S.DateTimeUtc.check(
   S.makeFilter(
     (at) =>
@@ -88,16 +92,16 @@ const utcDay = S.DateTimeUtc.check(
   toCodecArbitrary: () =>
     S.link<DateTime.Utc>()(CalendarDay, {
       decode: SchemaGetter.transform(fromDayText),
-      encode: SchemaGetter.transform(DateTime.formatIsoDateUtc)
+      encode: dayTextOf
     })
 })
 
 const authoringDay = CalendarDay.pipe(
   S.decodeTo(
     utcDay,
-    SchemaTransformation.transform({
-      decode: fromDayText,
-      encode: DateTime.formatIsoDateUtc
+    SchemaTransformation.makeTransformation({
+      decode: SchemaGetter.transform(fromDayText),
+      encode: dayTextOf
     })
   )
 )

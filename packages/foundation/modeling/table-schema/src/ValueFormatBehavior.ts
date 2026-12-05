@@ -19,9 +19,9 @@ import * as Tuple from "effect/Tuple"
 
 import * as Formatters from "@beep/locale/Formatters"
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { CalendarDay } from "@beep/schema/LocalDate"
 
 import type { PropertyApiName } from "./Identifier.ts"
-import { Day } from "./Value.ts"
 import type { NumberFormatDuration, NumberFormatOptions, ValueFormat } from "./ValueFormat.ts"
 import {
   DatetimeFormat,
@@ -76,7 +76,7 @@ export declare namespace NumberInput {
 export class DayInput extends S.Opaque<DayInput, { readonly brand: unique symbol }>()(
   S.Struct({
     type: S.tag("Day"),
-    value: Day.annotateKey({ description: "The day, year-month-day." })
+    value: CalendarDay.annotateKey({ description: "The day, year-month-day." })
   }).pipe($I.annotate("DayInput", { description: "A day on the calendar to print." }))
 ) {}
 
@@ -631,7 +631,7 @@ const byPattern: {
 )
 
 // A day is written year-month-day, the month and the day two digits each, so they are read from its end.
-const dayMoment = (day: Day): Moment => ({
+const dayMoment = (day: CalendarDay): Moment => ({
   year: Str.slice(0, -6)(day),
   month: Str.slice(-5, -3)(day),
   day: Str.slice(-2)(day),
@@ -665,35 +665,38 @@ const zonedMoment: {
 const dayMs = 86_400_000
 
 const formatDay: {
-  (context: FormatContext, day: Day, format: DatetimeFormat): Result.Result<string, FormatRefused>
-  (day: Day, format: DatetimeFormat): (context: FormatContext) => Result.Result<string, FormatRefused>
-} = dual(3, (context: FormatContext, day: Day, format: DatetimeFormat): Result.Result<string, FormatRefused> => {
-  if (DatetimeFormat.guards.StringFormat(format)) return Result.succeed(byPattern(format.pattern, dayMoment(day)))
-  const preset: DatetimePreset = format.preset
-  return DatetimePreset.matchOrElse(
-    preset,
-    {
-      DateFormatDate: () => Result.succeed(context.formatters.dateIn(dayInstant(day), utc, "Day")),
-      DateFormatYearAndMonth: () => Result.succeed(context.formatters.dateIn(dayInstant(day), utc, "YearAndMonth")),
-      // Within a day of today (in the reader's zone): "yesterday", "today", "tomorrow"; else the day written out.
-      DateFormatRelativeToNow: () => {
-        const today = zonedMoment(context.now, context.formatters.reader.zone)
-        const days = Math.round(
-          (DateTime.toEpochMillis(dayInstant(day)) -
-            DateTime.toEpochMillis(dayInstant(`${today.year}-${today.month}-${today.day}`))) /
-            dayMs
-        )
-        return Result.succeed(
-          Math.abs(days) <= 1
-            ? context.formatters.relative(days, "Day")
-            : context.formatters.dateIn(dayInstant(day), utc, "Day")
-        )
-      }
-    },
-    // A day has no time of day: the policy offers none of these on a day.
-    () => refused("NotItsValue", day)
-  )
-})
+  (context: FormatContext, day: CalendarDay, format: DatetimeFormat): Result.Result<string, FormatRefused>
+  (day: CalendarDay, format: DatetimeFormat): (context: FormatContext) => Result.Result<string, FormatRefused>
+} = dual(
+  3,
+  (context: FormatContext, day: CalendarDay, format: DatetimeFormat): Result.Result<string, FormatRefused> => {
+    if (DatetimeFormat.guards.StringFormat(format)) return Result.succeed(byPattern(format.pattern, dayMoment(day)))
+    const preset: DatetimePreset = format.preset
+    return DatetimePreset.matchOrElse(
+      preset,
+      {
+        DateFormatDate: () => Result.succeed(context.formatters.dateIn(dayInstant(day), utc, "Day")),
+        DateFormatYearAndMonth: () => Result.succeed(context.formatters.dateIn(dayInstant(day), utc, "YearAndMonth")),
+        // Within a day of today (in the reader's zone): "yesterday", "today", "tomorrow"; else the day written out.
+        DateFormatRelativeToNow: () => {
+          const today = zonedMoment(context.now, context.formatters.reader.zone)
+          const days = Math.round(
+            (DateTime.toEpochMillis(dayInstant(day)) -
+              DateTime.toEpochMillis(dayInstant(`${today.year}-${today.month}-${today.day}`))) /
+              dayMs
+          )
+          return Result.succeed(
+            Math.abs(days) <= 1
+              ? context.formatters.relative(days, "Day")
+              : context.formatters.dateIn(dayInstant(day), utc, "Day")
+          )
+        }
+      },
+      // A day has no time of day: the policy offers none of these on a day.
+      () => refused("NotItsValue", day)
+    )
+  }
+)
 
 // The zone a rule fixes: a static zone's text read as a zone, none for the reader's own (or a sibling that holds no
 // zone). A text that names no zone is refused.
