@@ -243,15 +243,43 @@ const stackLeftover = (input: { readonly snapshot: LeftoverSnapshot; readonly ro
 export const devStackLeftovers = (snapshot: LeftoverSnapshot): ReadonlyArray<Leftover> =>
   A.map(stackRoots(snapshot.processes), (root) => stackLeftover({ snapshot, root }))
 
-/** The processes that work in a folder or name a file in it, the command reading the host left out. */
-const usersOf = (input: { readonly snapshot: LeftoverSnapshot; readonly folder: string }): ReadonlyArray<SeenProcess> =>
-  A.filter(
+/**
+ * The command reading the host and every process it descends from: the `bun run` that started it and the shell that
+ * was typed into. Each carries the command's own words, so a worktree named for removal is on their command lines.
+ */
+const startersOf = (snapshot: LeftoverSnapshot): ReadonlyArray<number> => {
+  const parents = HashMap.fromIterable(
+    A.map(snapshot.processes, (process) => [process.stat.pid, process.stat.ppid] as const)
+  )
+  const climb = (pid: number, seen: ReadonlyArray<number>): ReadonlyArray<number> =>
+    A.contains(seen, pid)
+      ? seen
+      : O.match(HashMap.get(parents, pid), {
+          onNone: () => A.append(seen, pid),
+          onSome: (parent) => climb(parent, A.append(seen, pid))
+        })
+  return climb(snapshot.self, [])
+}
+
+/**
+ * The processes that work in a folder or name a file in it. The command reading the host is left out, and so are the
+ * words of the processes that started it: naming a worktree to remove is not a use of it. A starter that works in
+ * the folder still counts.
+ */
+const usersOf = (input: {
+  readonly snapshot: LeftoverSnapshot
+  readonly folder: string
+}): ReadonlyArray<SeenProcess> => {
+  const starters = startersOf(input.snapshot)
+  return A.filter(
     input.snapshot.processes,
     (process) =>
       process.stat.pid !== input.snapshot.self &&
       (O.exists(process.cwd, (cwd) => isWithin({ path: cwd, folder: input.folder })) ||
-        A.some(process.args, (arg) => isWithin({ path: arg, folder: input.folder })))
+        (!A.contains(starters, process.stat.pid) &&
+          A.some(process.args, (arg) => isWithin({ path: arg, folder: input.folder }))))
   )
+}
 
 /** Why a merged worktree is kept, or none when removal on request may take it. */
 const keptBecause = (input: { readonly snapshot: LeftoverSnapshot; readonly worktree: SeenWorktree }) => {
