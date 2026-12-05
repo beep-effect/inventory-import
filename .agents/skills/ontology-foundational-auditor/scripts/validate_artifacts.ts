@@ -1,4 +1,9 @@
 #!/usr/bin/env bun
+import * as R from "effect/Record";
+import * as DateTime from "effect/DateTime";
+import * as Num from "effect/Number";
+import { dual } from "effect/Function";
+import * as Str from "effect/String";
 import * as A from "effect/Array";
 import * as O from "effect/Option";
 import * as S from "effect/Schema";
@@ -6,10 +11,12 @@ import * as S from "effect/Schema";
  * Run with bun; The local semantics namespace preserves dynamic YAML and regex behavior.
  * Source provenance: validate_artifacts.py at the parent commit; all former self-tests are retained.
  */
-import * as RuntimeFs from "node:fs";
+import * as Fs from "@beep/utils/FileSystem";
+import type * as FileSystem from "effect/FileSystem";
+import type * as PlatformError from "effect/PlatformError";
+import * as Result from "effect/Result";
 import * as RuntimeOs from "node:os";
-import * as RuntimeCrypto from "node:crypto";
-import { spawnSync as runtimeSpawnSync } from "node:child_process";
+import * as Order from "effect/Order";
 import * as RuntimePath from "effect/Path";
 import * as RuntimeEffect from "effect/Effect";
 import * as RuntimeYAML from "yaml";
@@ -35,7 +42,10 @@ export interface ArgumentBoundaryHandlers {
  * **Example** (Missing operand)
  * A trailing --repo returns status 2 through writeUsage and never calls validate.
  */
-export function runArgumentBoundary(
+export const runArgumentBoundary: {
+  (usage: string, handlers: ArgumentBoundaryHandlers): (args: readonly string[]) => number | undefined;
+  (args: readonly string[], usage: string, handlers: ArgumentBoundaryHandlers): number | undefined;
+} = dual(3, function(
   args: readonly string[],
   usage: string,
   handlers: ArgumentBoundaryHandlers
@@ -73,7 +83,7 @@ export function runArgumentBoundary(
       return undefined;
     },
   });
-}
+});
 
 /** Escape C0/C1 authority controls while preserving ordinary and already-escaped text.
  * **Example** (Terminal controls)
@@ -82,8 +92,8 @@ export function runArgumentBoundary(
 export const escapeAuthorityText = (value: string): string =>
   A.join(
     A.map(A.fromIterable(value), (character) => {
-      const code = character.codePointAt(0) ?? 0;
-      return code >= 0x20 && !(code >= 0x7f && code <= 0x9f) ? character : `\\x${code.toString(16).padStart(2, "0")}`;
+      const code = O.getOrUndefined(Str.codePointAt(character, 0)) ?? 0;
+      return code >= 0x20 && !(Num.between(code, { minimum: 0x7f, maximum: 0x9f })) ? character : `\\x${Str.padStart(code.toString(16), 2, "0")}`;
     }),
     ""
   );
@@ -96,18 +106,24 @@ export const renderUnreadableManifest = (value: string): string =>
   `refusing: manifest unreadable (${escapeAuthorityText(value)})`;
 
 /** Write the escaped read failure to the stderr channel of an injected sink. */
-export function reportUnreadableManifest(value: string, write: (message: string, stderr: boolean) => void): void {
+export const reportUnreadableManifest: {
+  (write: ArgumentBoundaryHandlers["writeUsage"]): (value: string) => void;
+  (value: string, write: ArgumentBoundaryHandlers["writeUsage"]): void;
+} = dual(2, (value: string, write: ArgumentBoundaryHandlers["writeUsage"]): void => {
   write(renderUnreadableManifest(value), true);
-}
+});
+
+const runFileOperationWithErrno = <A>(operation: RuntimeEffect.Effect<A, PlatformError.PlatformError>): A => {
+  const result = operation.pipe(RuntimeEffect.result, RuntimeEffect.runSync);
+  if (Result.isFailure(result)) throw result.failure.reason.cause ?? result.failure;
+  return result.success;
+};
 
 namespace rt {
-  const Fs = RuntimeFs;
   const Os = RuntimeOs;
-  const Crypto = RuntimeCrypto;
   const Path = RuntimePath;
   const Effect = RuntimeEffect;
   const YAML = RuntimeYAML;
-  const spawnSync = runtimeSpawnSync;
   /** Data semantics for the direct TypeScript artifact-contract port.
    * Values remain unknown until the corresponding original contract checks their shape.
    * This module does not evaluate source code or invoke Python.
@@ -143,19 +159,19 @@ namespace rt {
       for (const [key, value] of pairs) this.put(key, value);
     }
     get(key: unknown, fallback: unknown = null): unknown {
-      const pair = this.pairs.find(([k]) => equal(k, key));
-      return pair ? pair[1] : fallback;
+      const pair = O.getOrUndefined(A.findFirst(this.pairs, ([k]) => equal(k, key)));
+      return pair !== undefined ? pair[1] : fallback;
     }
     has(key: unknown) {
-      return this.pairs.some(([k]) => equal(k, key));
+      return A.some(this.pairs, ([k]) => equal(k, key));
     }
     put(key: unknown, value: unknown) {
-      const i = this.pairs.findIndex(([k]) => equal(k, key));
+      const i = O.getOrElse(A.findFirstIndex(this.pairs, ([k]) => equal(k, key)), () => -1);
       if (i < 0) this.pairs.push([key, value]);
       else this.pairs[i] = [key, value];
     }
     delete(key: unknown) {
-      const i = this.pairs.findIndex(([k]) => equal(k, key));
+      const i = O.getOrElse(A.findFirstIndex(this.pairs, ([k]) => equal(k, key)), () => -1);
       if (i >= 0) this.pairs.splice(i, 1);
     }
   }
@@ -168,12 +184,12 @@ namespace rt {
       if (!this.has(x)) this.values.push(x);
     }
     has(x: unknown) {
-      return this.values.some((y) => equal(x, y));
+      return A.some(this.values, (y) => equal(x, y));
     }
   }
   function lexicalPath(value: string): string {
-    const parts = value.split("/").filter((p) => p !== "" && p !== ".");
-    return (value.startsWith("/") ? "/" : "") + parts.join("/") || ".";
+    const parts = A.filter(Str.split(value, "/"), (p) => p !== "" && p !== ".");
+    return (Str.startsWith(value, "/") ? "/" : "") + A.join(parts, "/") || ".";
   }
   class FilePath {
     readonly value: string;
@@ -194,7 +210,7 @@ namespace rt {
     constructor(readonly found: RegExpExecArray) {}
   }
   class Hash {
-    constructor(readonly value: RuntimeCrypto.Hash) {}
+    constructor(readonly value: Bun.CryptoHasher) {}
   }
   class Capture {
     value = "";
@@ -215,14 +231,7 @@ namespace rt {
       readonly stderr: unknown
     ) {}
   }
-  class PythonError extends Error {
-    constructor(
-      readonly category: string,
-      message: string
-    ) {
-      super(message);
-    }
-  }
+  class PythonError extends S.TaggedError<PythonError, { readonly brand: unique symbol }>()("PythonError", { category: S.String, message: S.String }) {}
   class SystemExit {
     constructor(readonly code: unknown) {}
   }
@@ -255,8 +264,8 @@ namespace rt {
     return fail("TypeError", `not callable: ${repr(value)}`);
   }
   export function iter(value: unknown): unknown[] {
-    if (Array.isArray(value)) return value;
-    if (value instanceof Dict) return value.pairs.map(([k]) => k);
+    if (A.isArray(value)) return value;
+    if (value instanceof Dict) return A.map(value.pairs, ([k]) => k);
     if (value instanceof ValueSet) return value.values;
     if (typeof value === "string") return [...value];
     if (Buffer.isBuffer(value)) return [...value];
@@ -264,7 +273,7 @@ namespace rt {
     return fail("TypeError", `not iterable: ${repr(value)}`);
   }
   export function comprehend(value: unknown, visit: (item: unknown) => unknown): unknown[] {
-    return iter(value).flatMap((x) => {
+    return A.flatMap(iter(value), (x) => {
       const result = visit(x);
       return result === skip ? [] : [result];
     });
@@ -272,7 +281,7 @@ namespace rt {
   export function truth(value: unknown): boolean {
     if (value instanceof FloatValue) return value.value !== 0;
     if (value === null || value === undefined || value === false || value === 0 || value === "") return false;
-    if (Array.isArray(value) || Buffer.isBuffer(value)) return value.length > 0;
+    if (A.isArray(value) || Buffer.isBuffer(value)) return value.length > 0;
     if (value instanceof Dict) return value.pairs.length > 0;
     if (value instanceof ValueSet) return value.values.length > 0;
     return true;
@@ -281,12 +290,13 @@ namespace rt {
   export const or = (value: unknown, next: () => unknown) => (truth(value) ? value : next());
   export const neg = (value: unknown) => -number(value);
   function decimalText(value: string): string {
-    return value.replace(/\p{Nd}/gu, (character) => {
-      const code = character.codePointAt(0) ?? 0;
+    return A.join(A.map([...value], (character) => {
+      if (!/\p{Nd}/u.test(character)) return character;
+      const code = O.getOrUndefined(Str.codePointAt(character, 0)) ?? 0;
       let start = code;
       while (start > 0 && /\p{Nd}/u.test(String.fromCodePoint(start - 1))) start--;
       return `${(code - start) % 10}`;
-    });
+    }), "");
   }
   function number(value: unknown): number {
     if (value instanceof FloatValue) return value.value;
@@ -314,7 +324,7 @@ namespace rt {
           EISDIR: [21, "Is a directory"],
         };
         const known = codes[String(value.code)];
-        if (known) return `[Errno ${known[0]}] ${known[1]}: ${pyString(value.path)}`;
+        if (known !== undefined) return `[Errno ${known[0]}] ${known[1]}: ${pyString(value.path)}`;
       }
       return value.message;
     }
@@ -323,11 +333,10 @@ namespace rt {
   }
   function pyString(value: string) {
     let quote = "'";
-    if (value.includes("'") && !value.includes('"')) quote = '"';
+    if (Str.includes(value, "'") && !Str.includes(value, '"')) quote = '"';
     return (
       quote +
-      [...value]
-        .map((c) =>
+      A.join(A.map([...value], (c) =>
           c === quote
             ? "\\" + c
             : c === "\\"
@@ -338,11 +347,9 @@ namespace rt {
                   ? "\\r"
                   : c === "\t"
                     ? "\\t"
-                    : c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127
-                      ? `\\x${c.charCodeAt(0).toString(16).padStart(2, "0")}`
-                      : c
-        )
-        .join("") +
+                    : O.getOrElse(Str.charCodeAt(c, 0), () => NaN) < 32 || O.getOrElse(Str.charCodeAt(c, 0), () => NaN) === 127
+                      ? `\\x${Str.padStart(O.getOrElse(Str.charCodeAt(c, 0), () => NaN).toString(16), 2, "0")}`
+                      : c), "") +
       quote
     );
   }
@@ -365,10 +372,10 @@ namespace rt {
     if (typeof value === "string") return pyString(value);
     if (typeof value === "number") return `${value}`;
     if (typeof value === "boolean") return value ? "True" : "False";
-    if (value instanceof Tuple) return `(${value.map(descend).join(", ")}${value.length === 1 ? "," : ""})`;
-    if (Array.isArray(value)) return `[${value.map(descend).join(", ")}]`;
-    if (value instanceof Dict) return `{${value.pairs.map(([k, v]) => `${descend(k)}: ${descend(v)}`).join(", ")}}`;
-    if (value instanceof ValueSet) return value.values.length ? `{${value.values.map(descend).join(", ")}}` : "set()";
+    if (value instanceof Tuple) return `(${A.join(A.map(value, descend), ", ")}${value.length === 1 ? "," : ""})`;
+    if (A.isArray(value)) return `[${A.join(A.map(value, descend), ", ")}]`;
+    if (value instanceof Dict) return `{${A.join(A.map(value.pairs, ([k, v]) => `${descend(k)}: ${descend(v)}`), ", ")}}`;
+    if (value instanceof ValueSet) return value.values.length > 0 ? `{${A.join(A.map(value.values, descend), ", ")}}` : "set()";
     if (value instanceof FilePath) return `PosixPath(${pyString(value.value)})`;
     if (Buffer.isBuffer(value)) return "b" + pyString(value.toString("latin1"));
     if (value instanceof IsoDate) return value.value;
@@ -383,7 +390,7 @@ namespace rt {
           EISDIR: [21, "Is a directory"],
         };
         const known = codes[String(value.code)];
-        if (known) return `[Errno ${known[0]}] ${known[1]}: ${pyString(value.path)}`;
+        if (known !== undefined) return `[Errno ${known[0]}] ${known[1]}: ${pyString(value.path)}`;
       }
       return value.message;
     }
@@ -392,7 +399,7 @@ namespace rt {
     return String(value);
   }
   export function format(value: unknown, conversion: unknown, spec: unknown): string {
-    if (spec === "02x") return number(value).toString(16).padStart(2, "0");
+    if (spec === "02x") return Str.padStart(number(value).toString(16), 2, "0");
     return conversion === 114 ? repr(value) : text(value);
   }
   function equal(a: unknown, b: unknown): boolean {
@@ -411,12 +418,12 @@ namespace rt {
     )
       return true;
     if ((a === null || a === undefined) && (b === null || b === undefined)) return true;
-    if (Array.isArray(a) && Array.isArray(b))
-      return a instanceof Tuple === b instanceof Tuple && a.length === b.length && a.every((x, i) => equal(x, b[i]));
+    if (A.isArray(a) && A.isArray(b))
+      return a instanceof Tuple === b instanceof Tuple && a.length === b.length && A.every(a, (x, i) => equal(x, b[i]));
     if (a instanceof Dict && b instanceof Dict)
-      return a.pairs.length === b.pairs.length && a.pairs.every(([k, v]) => b.has(k) && equal(v, b.get(k)));
+      return a.pairs.length === b.pairs.length && A.every(a.pairs, ([k, v]) => b.has(k) && equal(v, b.get(k)));
     if (a instanceof ValueSet && b instanceof ValueSet)
-      return a.values.length === b.values.length && a.values.every((x) => b.has(x));
+      return a.values.length === b.values.length && A.every(a.values, (x) => b.has(x));
     if (a instanceof FilePath && b instanceof FilePath) return a.value === b.value;
     if (Buffer.isBuffer(a) && Buffer.isBuffer(b)) return a.equals(b);
     return false;
@@ -424,26 +431,27 @@ namespace rt {
   function contains(container: unknown, value: unknown): boolean {
     if (container instanceof Dict) return container.has(value);
     if (container instanceof ValueSet) return container.has(value);
-    if (typeof container === "string") return container.includes(text(value));
-    return iter(container).some((x) => equal(x, value));
+    if (typeof container === "string") return Str.includes(container, text(value));
+    return A.some(iter(container), (x) => equal(x, value));
   }
   function ordering(a: unknown, b: unknown): number {
-    if (Array.isArray(a) && Array.isArray(b)) {
+    if (A.isArray(a) && A.isArray(b)) {
       for (let i = 0; i < Math.min(a.length, b.length); i++) {
         const result = ordering(a[i], b[i]);
-        if (result) return result;
+        if (result !== 0) return result;
       }
       return a.length - b.length;
     }
-    if (a instanceof FilePath && b instanceof FilePath) return ordering(a.value.split("/"), b.value.split("/"));
+    if (a instanceof FilePath && b instanceof FilePath) return ordering(Str.split(a.value, "/"), Str.split(b.value, "/"));
     if (a instanceof IsoDate && b instanceof IsoDate) return ordering(a.value, b.value);
     if ((typeof a === "number" || a instanceof FloatValue) && (typeof b === "number" || b instanceof FloatValue))
       return number(a) - number(b);
     const left = [...text(a)],
       right = [...text(b)];
     for (let i = 0; i < Math.min(left.length, right.length); i++) {
-      const delta = (left[i]?.codePointAt(0) ?? 0) - (right[i]?.codePointAt(0) ?? 0);
-      if (delta) return delta;
+      const code = (chars: string[]) => O.getOrElse(Str.codePointAt(chars[i] ?? "", 0), () => 0);
+      const delta = code(left) - code(right);
+      if (delta !== 0) return delta;
     }
     return left.length - right.length;
   }
@@ -464,17 +472,21 @@ namespace rt {
   }
   export function op(operator: string, a: unknown, b: unknown): unknown {
     if (operator === "div" && a instanceof FilePath)
-      return new FilePath(path.isAbsolute(text(b)) ? text(b) : a.value.replace(/\/$/, "") + "/" + text(b));
+      return new FilePath(path.isAbsolute(text(b)) ? text(b) : Str.replace(a.value, /\/$/, "") + "/" + text(b));
     if (operator === "union") return new ValueSet([...iter(a), ...iter(b)]);
-    if (operator === "sub" && a instanceof ValueSet) return new ValueSet(a.values.filter((x) => !contains(b, x)));
+    if (operator === "sub" && a instanceof ValueSet) return new ValueSet(A.filter(a.values, (x) => !contains(b, x)));
     if (operator === "mul") {
-      if (typeof a === "string") return a.repeat(number(b));
-      if (Array.isArray(a)) return Array.from({ length: number(b) }, () => a).flat();
+      if (typeof a === "string") {
+        const times = Math.trunc(number(b));
+        if (times < 0 || times === Infinity) throw new RangeError("Invalid count value");
+        return Str.repeat(a, times);
+      }
+      if (A.isArray(a)) return Array.from({ length: number(b) }, () => a).flat();
       return number(a) * number(b);
     }
     if (operator === "add") {
       if (typeof a === "string" || typeof b === "string") return text(a) + text(b);
-      if (Array.isArray(a) && Array.isArray(b)) return [...a, ...b];
+      if (A.isArray(a) && A.isArray(b)) return [...a, ...b];
       if (Buffer.isBuffer(a) && Buffer.isBuffer(b)) return Buffer.concat([a, b]);
       return number(a) + number(b);
     }
@@ -491,9 +503,9 @@ namespace rt {
         end = key.end === undefined || key.end === null ? undefined : number(key.end);
       const result = values.slice(start, end);
       return typeof value === "string"
-        ? result.join("")
+        ? A.join(A.map(result, text), "")
         : Buffer.isBuffer(value)
-          ? Buffer.from(result.map(number))
+          ? Buffer.from(A.map(result, number))
           : value instanceof Tuple
             ? tuple(result)
             : result;
@@ -509,7 +521,7 @@ namespace rt {
       value.put(key, next);
       return;
     }
-    if (Array.isArray(value)) {
+    if (A.isArray(value)) {
       if (key instanceof Slice) {
         const start = key.start == null ? 0 : number(key.start);
         const end = key.end == null ? value.length : number(key.end);
@@ -527,7 +539,7 @@ namespace rt {
       value.delete(key);
       return;
     }
-    if (Array.isArray(value)) {
+    if (A.isArray(value)) {
       if (key instanceof Slice) {
         const start = key.start == null ? 0 : number(key.start);
         const end = key.end == null ? value.length : number(key.end);
@@ -538,16 +550,16 @@ namespace rt {
     fail("TypeError", "item deletion unsupported");
   }
   function fail(category: string, message: string): never {
-    throw new PythonError(category, message);
+    throw PythonError.make({ category, message });
   }
   export function assert(value: unknown, message: unknown) {
     if (!truth(value)) fail("AssertionError", text(message));
   }
   export function catches(error: unknown, types: unknown): boolean {
-    if (Array.isArray(types)) return types.some((t) => catches(error, t));
+    if (A.isArray(types)) return A.some(types, (t) => catches(error, t));
     const name = types instanceof TypeToken ? types.name : types instanceof Callable ? types.name : text(types);
     if (name === "Exception") return !(error instanceof SystemExit);
-    if (error instanceof PythonError)
+    if (S.is(PythonError)(error))
       return (
         error.category === name || (name === "OSError" && ["FileNotFoundError", "OSError"].includes(error.category))
       );
@@ -567,24 +579,24 @@ namespace rt {
       const leading = new RegExp(`^${whitespace}+`, "u"),
         trailing = new RegExp(`${whitespace}+$`, "u");
       return side === "left"
-        ? value.replace(leading, "")
+        ? Str.replace(value, leading, "")
         : side === "right"
-          ? value.replace(trailing, "")
-          : value.replace(leading, "").replace(trailing, "");
+          ? Str.replace(value, trailing, "")
+          : Str.replace(Str.replace(value, leading, ""), trailing, "");
     }
     const allowed = new Set([...text(chars)]);
     let start = 0,
       end = value.length;
     if (side !== "right") while (start < end && allowed.has(value[start] ?? "")) start++;
     if (side !== "left") while (end > start && allowed.has(value[end - 1] ?? "")) end--;
-    return value.slice(start, end);
+    return Str.slice(value, start, end);
   }
   function regex(source: unknown, flags = 0, mode = "search") {
     let pattern = source instanceof Pattern ? source.source : text(source);
     flags |= source instanceof Pattern ? source.flags : 0;
-    if (pattern.startsWith("(?i)")) {
+    if (Str.startsWith(pattern, "(?i)")) {
       flags |= 2;
-      pattern = pattern.slice(4);
+      pattern = Str.slice(pattern, 4);
     }
     if (mode === "match") pattern = `^(?:${pattern})`;
     if (mode === "fullmatch") pattern = `^(?:${pattern})(?![^])`;
@@ -609,25 +621,25 @@ namespace rt {
         translated += c;
       }
     }
-    return new RegExp(translated, "u" + (flags & 2 ? "i" : "") + (flags & 8 ? "m" : "") + (flags & 16 ? "s" : ""));
+    return new RegExp(translated, "u" + ((flags & 2) !== 0 ? "i" : "") + ((flags & 8) !== 0 ? "m" : "") + ((flags & 16) !== 0 ? "s" : ""));
   }
   function match(source: unknown, value: unknown, flags = 0, mode = "search") {
     const result = regex(source, flags, mode).exec(text(value));
-    return result ? new RegexMatch(result) : null;
+    return result !== null ? new RegexMatch(result) : null;
   }
   function clone(value: unknown): unknown {
-    if (value instanceof Dict) return new Dict(value.pairs.map(([k, v]) => [clone(k), clone(v)]));
-    if (value instanceof ValueSet) return new ValueSet(value.values.map(clone));
-    if (value instanceof Tuple) return tuple(value.map(clone));
-    if (Array.isArray(value)) return value.map(clone);
+    if (value instanceof Dict) return new Dict(A.map(value.pairs, ([k, v]) => [clone(k), clone(v)]));
+    if (value instanceof ValueSet) return new ValueSet(A.map(value.values, clone));
+    if (value instanceof Tuple) return tuple(A.map(value, clone));
+    if (A.isArray(value)) return A.map(value, clone);
     if (Buffer.isBuffer(value)) return Buffer.from(value);
     return value;
   }
   function fromNative(value: unknown, memo = new Map<object, unknown>()): unknown {
     if (value instanceof FloatValue || value instanceof IsoDate) return value;
-    if (value && typeof value === "object") {
+    if (value !== null && typeof value === "object") {
       if (memo.has(value)) return memo.get(value);
-      if (Array.isArray(value)) {
+      if (A.isArray(value)) {
         const out: unknown[] = [];
         memo.set(value, out);
         for (const item of value) out.push(fromNative(item, memo));
@@ -636,7 +648,7 @@ namespace rt {
       if (value instanceof Date) return new IsoDate(value.toISOString());
       const out = new Dict();
       memo.set(value, out);
-      for (const [key, item] of Object.entries(value)) out.put(key, fromNative(item, memo));
+      for (const [key, item] of R.toEntries(value)) out.put(key, fromNative(item, memo));
       return out;
     }
     return value;
@@ -644,10 +656,10 @@ namespace rt {
   function toNative(value: unknown, sort = false): unknown {
     if (value instanceof FloatValue) return value.value;
     if (value instanceof Dict) {
-      const pairs = sort ? value.pairs.toSorted(([a], [b]) => ordering(a, b)) : value.pairs;
-      return Object.fromEntries(pairs.map(([k, v]) => [text(k), toNative(v, sort)]));
+      const pairs = sort ? A.sort(value.pairs, Order.make<[unknown, unknown]>(([a], [b]) => Num.Order(ordering(a, b), 0))) : value.pairs;
+      return R.fromEntries(A.map(pairs, ([k, v]) => [text(k), toNative(v, sort)]));
     }
-    if (Array.isArray(value)) return value.map((v) => toNative(v, sort));
+    if (A.isArray(value)) return A.map(value, (v) => toNative(v, sort));
     return value;
   }
   const scalarBool = /^(?:yes|Yes|YES|no|No|NO|true|True|TRUE|false|False|FALSE|on|On|ON|off|Off|OFF)$/;
@@ -656,13 +668,13 @@ namespace rt {
   const scalarFloat =
     /^(?:[-+]?(?:[0-9][0-9_]*)\.[0-9_]*(?:[eE][-+][0-9]+)?|\.[0-9][0-9_]*(?:[eE][-+][0-9]+)?|[-+]?[0-9][0-9_]*(?::[0-5]?[0-9])+\.[0-9_]*|[-+]?\.(?:inf|Inf|INF)|\.(?:nan|NaN|NAN))$/;
   function numericScalar(source: string, floating: boolean): unknown {
-    let raw = source.replaceAll("_", "").toLowerCase();
-    const sign = raw.startsWith("-") ? -1 : 1;
-    raw = raw.replace(/^[+-]/, "");
+    let raw: string = Str.toLowerCase(Str.replaceAll(source, "_", ""));
+    const sign = Str.startsWith(raw, "-") ? -1 : 1;
+    raw = Str.replace(raw, /^[+-]/, "");
     let value: number;
     if (raw === ".inf") value = sign * Infinity;
     else if (raw === ".nan") value = NaN;
-    else if (raw.includes(":")) value = sign * raw.split(":").reduce((total, part) => total * 60 + Number(part), 0);
+    else if (Str.includes(raw, ":")) value = sign * A.reduce(Str.split(raw, ":"), 0, (total, part) => total * 60 + Number(part));
     else if (!floating && /^0[0-7]+$/.test(raw)) value = sign * Number.parseInt(raw, 8);
     else value = sign * Number(raw);
     if (Number.isNaN(value) && raw !== ".nan") return fail("ValueError", `invalid numeric scalar ${repr(source)}`);
@@ -671,23 +683,23 @@ namespace rt {
   function yamlLoad(value: unknown): unknown {
     const data = Buffer.isBuffer(value) ? new TextDecoder("utf-8", { fatal: true }).decode(value) : text(value);
     const doc = YAML.parseDocument(data, { schema: "yaml-1.1", uniqueKeys: false });
-    if (doc.errors.length) fail("ValueError", doc.errors.map((e) => e.message).join("\n"));
+    if (doc.errors.length > 0) fail("ValueError", A.join(A.map(doc.errors, (e) => e.message), "\n"));
     const visited = new Set<unknown>();
     const visit = (node: unknown): void => {
-      if (!node || visited.has(node)) return;
+      if (node == null || visited.has(node)) return;
       visited.add(node);
-      if (YAML.isMap(node) && node.tag && !["tag:yaml.org,2002:map", "tag:yaml.org,2002:set"].includes(node.tag))
+      if (YAML.isMap(node) && node.tag !== undefined && node.tag !== "" && !["tag:yaml.org,2002:map", "tag:yaml.org,2002:set"].includes(node.tag))
         fail("ValueError", `could not determine a mapping constructor for ${repr(node.tag)}`);
       if (
         YAML.isSeq(node) &&
-        node.tag &&
+        node.tag !== undefined && node.tag !== "" &&
         !["tag:yaml.org,2002:seq", "tag:yaml.org,2002:omap", "tag:yaml.org,2002:pairs"].includes(node.tag)
       )
         fail("ValueError", `could not determine a sequence constructor for ${repr(node.tag)}`);
       if (YAML.isScalar(node)) {
         const raw = node.source ?? text(node.value),
-          tag = node.tag?.replace("tag:yaml.org,2002:", "");
-        if (tag && !["str", "bool", "null", "int", "float", "timestamp", "binary"].includes(tag))
+          tag = node.tag === undefined ? undefined : Str.replace(node.tag, "tag:yaml.org,2002:", "");
+        if (tag !== undefined && tag !== "" && !["str", "bool", "null", "int", "float", "timestamp", "binary"].includes(tag))
           fail("ValueError", `could not determine a constructor for the tag ${repr(node.tag)}`);
         if (tag === "str") {
           node.value = raw;
@@ -708,12 +720,12 @@ namespace rt {
         }
         if (tag === "bool") {
           if (!scalarBool.test(raw)) fail("ValueError", `invalid boolean scalar ${repr(raw)}`);
-          node.value = ["true", "yes", "on"].includes(raw.toLowerCase());
+          node.value = ["true", "yes", "on"].includes(Str.toLowerCase(raw));
           return;
         }
-        if (node.type !== "PLAIN" || tag) return;
+        if (node.type !== "PLAIN" || (tag !== undefined && tag !== "")) return;
         if (/^(?:~|null|Null|NULL|)$/.test(raw)) node.value = null;
-        else if (scalarBool.test(raw)) node.value = ["true", "yes", "on"].includes(raw.toLowerCase());
+        else if (scalarBool.test(raw)) node.value = ["true", "yes", "on"].includes(Str.toLowerCase(raw));
         else if (scalarInt.test(raw)) node.value = numericScalar(raw, false);
         else if (scalarFloat.test(raw)) node.value = numericScalar(raw, true);
         else if (!(node.value instanceof Date)) node.value = raw;
@@ -724,11 +736,11 @@ namespace rt {
             fail("ValueError", "could not determine a constructor for the tag 'tag:yaml.org,2002:merge'");
           const keyNode = YAML.isAlias(pair.key) ? pair.key.resolve(doc) : pair.key;
           visit(keyNode);
-          if (keyNode && !YAML.isScalar(keyNode)) fail("TypeError", "found unhashable key");
+          if (keyNode != null && !YAML.isScalar(keyNode)) fail("TypeError", "found unhashable key");
           const key = YAML.isScalar(keyNode) ? keyNode.value : null;
           if (seen.has(key)) {
             const offset = node.range?.[0] ?? 0,
-              line = data.slice(0, offset).split("\n").length;
+              line = Str.split(Str.slice(data, 0, offset), "\n").length;
             fail(
               "_DupKeyError",
               `duplicate mapping key ${repr(key)} (line ${line}) — last-wins YAML lets two verdicts share one file; refused`
@@ -751,12 +763,12 @@ namespace rt {
     const calendar = /^(\d{4})(?:-(\d{2})-(\d{2})|(\d{2})(\d{2}))/.exec(input);
     const week = /^(\d{4})(?:-W(\d{2})(?:-(\d))?|W(\d{2})(\d)?)/.exec(input);
     const makeDate = (y: number, m: number, d: number) => {
-      const result = new Date(0);
+      const result = DateTime.toDateUtc(DateTime.makeUnsafe(0));
       result.setUTCFullYear(y, m - 1, d);
       result.setUTCHours(0, 0, 0, 0);
       return result;
     };
-    if (calendar) {
+    if (calendar !== null) {
       dateLength = calendar[0].length;
       year = Number(calendar[1]);
       month = Number(calendar[2] ?? calendar[4]);
@@ -764,51 +776,50 @@ namespace rt {
       const date = makeDate(year, month, day);
       if (year < 1 || date.getUTCMonth() + 1 !== month || date.getUTCDate() !== day)
         fail("ValueError", "date/time value out of range");
-    } else if (week) {
+    } else if (week !== null) {
       dateLength = week[0].length;
       year = Number(week[1]);
       const w = Number(week[2] ?? week[4]),
         d = Number(week[3] ?? week[5] ?? 1),
         jan4 = makeDate(year, 1, 4),
         weekday = jan4.getUTCDay() || 7;
-      const result = new Date(jan4.getTime() + ((w - 1) * 7 + d - weekday) * 86400000);
-      const check = new Date(result.getTime() + (4 - (result.getUTCDay() || 7)) * 86400000);
+      const result = DateTime.toDateUtc(DateTime.makeUnsafe(jan4.getTime() + ((w - 1) * 7 + d - weekday) * 86400000));
+      const check = DateTime.toDateUtc(DateTime.makeUnsafe(result.getTime() + (4 - (result.getUTCDay() || 7)) * 86400000));
       if (year < 1 || w < 1 || w > 53 || d < 1 || d > 7 || check.getUTCFullYear() !== year)
         fail("ValueError", "Invalid week date");
       month = result.getUTCMonth() + 1;
       day = result.getUTCDate();
     } else return fail("ValueError", `Invalid isoformat string: ${repr(input)}`);
-    const rest = input.slice(dateLength);
-    if (!rest) return new IsoDate(input);
+    const rest = Str.slice(input, dateLength);
+    if (rest === "") return new IsoDate(input);
     if (dateOnly) return fail("ValueError", `Invalid isoformat string: ${repr(input)}`);
-    const time = [...rest].slice(1).join("");
-    const zoneIndex = time.search(/[Z+-]/),
-      clock = zoneIndex < 0 ? time : time.slice(0, zoneIndex),
-      zone = zoneIndex < 0 ? "" : time.slice(zoneIndex);
+    const time = A.join([...rest].slice(1), "");
+    const zoneIndex = O.getOrElse(Str.search(time, /[Z+-]/), () => -1),
+      clock = zoneIndex < 0 ? time : Str.slice(time, 0, zoneIndex),
+      zone = zoneIndex < 0 ? "" : Str.slice(time, zoneIndex);
     const validClock = (raw: string) => {
-      const split = raw.split(/[.,]/);
+      const split = Str.split(raw, /[.,]/);
       if (split.length > 2 || (split[1] !== undefined && !/^\d+$/.test(split[1]))) return false;
       const base = split[0] ?? "",
-        parts = base.includes(":") ? base.split(":") : (base.match(/.{1,2}/g) ?? []);
+        parts = Str.includes(base, ":") ? Str.split(base, ":") : (O.getOrNull(Str.match(base, /.{1,2}/g)) ?? []);
       return (
-        parts.length >= 1 &&
-        parts.length <= 3 &&
-        parts.every((p) => /^\d{2}$/.test(p)) &&
+        Num.between(parts.length, { minimum: 1, maximum: 3 }) &&
+        A.every(parts, (p) => /^\d{2}$/.test(p)) &&
         Number(parts[0]) < 24 &&
         Number(parts[1] ?? 0) < 60 &&
         Number(parts[2] ?? 0) < 60
       );
     };
-    if (!validClock(clock) || (zone && zone !== "Z" && (!/^[+-]/.test(zone) || !validClock(zone.slice(1)))))
+    if (!validClock(clock) || (zone !== "" && zone !== "Z" && (!/^[+-]/.test(zone) || !validClock(Str.slice(zone, 1)))))
       return fail("ValueError", "date/time value out of range");
     return new IsoDate(input);
   }
   function resolveFile(input: string, strict = false): string {
     const absolute = path.isAbsolute(input) ? input : process.cwd() + "/" + input,
-      parts = absolute.split("/").filter(Boolean);
+      parts = A.filter(Str.split(absolute, "/"), Boolean);
     let current = "/",
       links = 0;
-    while (parts.length) {
+    while (parts.length > 0) {
       const part = parts.shift() ?? "";
       if (part === ".") continue;
       if (part === "..") {
@@ -816,9 +827,9 @@ namespace rt {
         continue;
       }
       const next = path.join(current, part);
-      let stat: RuntimeFs.Stats | undefined;
+      let stat: FileSystem.File.Info;
       try {
-        stat = Fs.lstatSync(next);
+        stat = runFileOperationWithErrno(Fs.lstatSync(next));
       } catch (e) {
         if (e instanceof Error && "code" in e && e.code === "ENOENT" && !strict) {
           current = next;
@@ -826,48 +837,55 @@ namespace rt {
         }
         throw e;
       }
-      if (stat?.isSymbolicLink()) {
+      if (stat.type === "SymbolicLink") {
         if (++links > 40) fail("OSError", "Too many levels of symbolic links");
-        const target = Fs.readlinkSync(next);
-        if (target.startsWith("/")) current = "/";
-        parts.unshift(...target.split("/").filter(Boolean));
+        const target = runFileOperationWithErrno(Fs.readlinkSync(next));
+        if (Str.startsWith(target, "/")) current = "/";
+        parts.unshift(...A.filter(Str.split(target, "/"), Boolean));
       } else current = next;
     }
     return current;
+  }
+  function hasFileType(path: string, type: FileSystem.File.Type): boolean {
+    try {
+      const stat = type === "SymbolicLink" ? Fs.lstatSync(path) : Fs.statSync(path);
+      return runFileOperationWithErrno(stat).type === type;
+    } catch (error) {
+      if (error instanceof Error && "code" in error && error.code === "ENOENT") return false;
+      throw error;
+    }
   }
   function pathCall(file: FilePath, name: string, args: readonly unknown[], kw: Kwargs): unknown {
     const value = file.value;
     if (name === "resolve") return new FilePath(resolveFile(value, truth(kw.strict)));
     if (name === "relative_to") {
       const rel = path.relative(text(args[0]), value);
-      if (rel.startsWith("../") || path.isAbsolute(rel)) fail("ValueError", "path is not in the subpath");
+      if (Str.startsWith(rel, "../") || path.isAbsolute(rel)) fail("ValueError", "path is not in the subpath");
       return new FilePath(rel);
     }
-    if (name === "is_symlink") return Fs.lstatSync(value, { throwIfNoEntry: false })?.isSymbolicLink() ?? false;
-    if (name === "is_file") return Fs.statSync(value, { throwIfNoEntry: false })?.isFile() ?? false;
-    if (name === "is_dir") return Fs.statSync(value, { throwIfNoEntry: false })?.isDirectory() ?? false;
-    if (name === "read_bytes") return Fs.readFileSync(value);
-    if (name === "read_text") return new TextDecoder("utf-8", { fatal: true }).decode(Fs.readFileSync(value));
+    if (name === "is_symlink") return hasFileType(value, "SymbolicLink");
+    if (name === "is_file") return hasFileType(value, "File");
+    if (name === "is_dir") return hasFileType(value, "Directory");
+    if (name === "read_bytes") return runFileOperationWithErrno(Fs.readFileSync(value));
+    if (name === "read_text") return new TextDecoder("utf-8", { fatal: true }).decode(runFileOperationWithErrno(Fs.readFileSync(value)));
     if (name === "write_text" || name === "write_bytes") {
       const bytes = Buffer.isBuffer(args[0]) ? args[0] : text(args[0]);
-      Fs.writeFileSync(value, bytes);
+      runFileOperationWithErrno(Fs.writeFileSync(value, bytes));
       return Buffer.byteLength(bytes);
     }
     if (name === "mkdir") {
-      Fs.mkdirSync(value, { recursive: truth(kw.parents) });
+      runFileOperationWithErrno(Fs.mkdirSync(value, truth(kw.parents)));
       return null;
     }
     if (name === "symlink_to") {
-      Fs.symlinkSync(text(args[0]), value);
+      runFileOperationWithErrno(Fs.symlinkSync(value, text(args[0])));
       return null;
     }
     if (name === "glob" || name === "rglob") {
-      if (!Fs.existsSync(value)) return [];
+      if (!runFileOperationWithErrno(Fs.existsSync(value))) return [];
       const pattern = text(args[0]),
         glob = new Bun.Glob(name === "rglob" ? `**/${pattern}` : pattern);
-      return [...glob.scanSync({ cwd: value, onlyFiles: false, dot: true, followSymlinks: false })].map(
-        (p) => new FilePath(path.join(value, p))
-      );
+      return A.map([...glob.scanSync({ cwd: value, onlyFiles: false, dot: true, followSymlinks: false })], (p) => new FilePath(path.join(value, p)));
     }
     return fail("AttributeError", `Path.${name}`);
   }
@@ -887,7 +905,7 @@ namespace rt {
         return parents;
       }
       if (name === "parts")
-        return tuple((value.value.startsWith("/") ? ["/"] : []).concat(value.value.split("/").filter(Boolean)));
+        return tuple((Str.startsWith(value.value, "/") ? ["/"] : []).concat(A.filter(Str.split(value.value, "/"), Boolean)));
       return fn(name, (args, kw) => pathCall(value, name, args, kw));
     }
     if (value instanceof Status) {
@@ -915,11 +933,11 @@ namespace rt {
           if (!value.has(args[0])) value.put(args[0], args.length > 1 ? args[1] : null);
           return value.get(args[0]);
         });
-      if (name === "items") return fn(name, () => value.pairs.map((pair) => [...pair]));
-      if (name === "values") return fn(name, () => value.pairs.map(([, v]) => v));
+      if (name === "items") return fn(name, () => A.map(value.pairs, (pair) => [...pair]));
+      if (name === "values") return fn(name, () => A.map(value.pairs, ([, v]) => v));
       if (name === "update")
         return fn(name, (args) => {
-          for (const pair of args[0] instanceof Dict ? args[0].pairs : iter(args[0]).map(iter)) {
+          for (const pair of args[0] instanceof Dict ? args[0].pairs : A.map(iter(args[0]), iter)) {
             value.put(pair[0], pair[1]);
           }
           return null;
@@ -943,8 +961,8 @@ namespace rt {
           return null;
         });
     }
-    if (Array.isArray(value)) {
-      if (name === "count") return fn(name, (args) => value.filter((x) => equal(x, args[0])).length);
+    if (A.isArray(value)) {
+      if (name === "count") return fn(name, (args) => A.filter(value, (x) => equal(x, args[0])).length);
       if (name === "append")
         return fn(name, (args) => {
           value.push(args[0]);
@@ -957,7 +975,7 @@ namespace rt {
         });
       if (name === "index")
         return fn(name, (args) => {
-          const i = value.findIndex((x) => equal(x, args[0]));
+          const i = O.getOrElse(A.findFirstIndex(value, (x) => equal(x, args[0])), () => -1);
           return i < 0 ? fail("ValueError", "not in list") : i;
         });
     }
@@ -1001,49 +1019,44 @@ namespace rt {
         return fn(name, (args) =>
           trim(value, args[0], name === "lstrip" ? "left" : name === "rstrip" ? "right" : "both")
         );
-      if (name === "lower") return fn(name, () => value.toLowerCase());
+      if (name === "lower") return fn(name, () => Str.toLowerCase(value));
       if (name === "encode") return fn(name, () => Buffer.from(value, "utf8"));
       if (name === "startswith" || name === "endswith")
         return fn(name, (args) =>
-          (Array.isArray(args[0]) ? args[0] : [args[0]]).some((x) =>
-            name === "startswith" ? value.startsWith(text(x)) : value.endsWith(text(x))
-          )
+          A.some((A.isArray(args[0]) ? args[0] : [args[0]]), (x) =>
+            name === "startswith" ? Str.startsWith(value, text(x)) : Str.endsWith(value, text(x)))
         );
-      if (name === "replace") return fn(name, (args) => value.replaceAll(text(args[0]), text(args[1])));
-      if (name === "count") return fn(name, (args) => value.split(text(args[0])).length - 1);
+      if (name === "replace") return fn(name, (args) => Str.replaceAll(value, text(args[0]), text(args[1])));
+      if (name === "count") return fn(name, (args) => Str.split(value, text(args[0])).length - 1);
       if (name === "partition")
         return fn(name, (args) => {
           const sep = text(args[0]),
-            i = value.indexOf(sep);
-          return i < 0 ? [value, "", ""] : [value.slice(0, i), sep, value.slice(i + sep.length)];
+            i = O.getOrElse(Str.indexOf(value, sep), () => -1);
+          return i < 0 ? [value, "", ""] : [Str.slice(value, 0, i), sep, Str.slice(value, i + sep.length)];
         });
       if (name === "splitlines")
-        return fn(name, (_args, kw) =>
-          truth(kw.keepends)
-            ? (value.match(/[^\r\n]*(?:\r\n|\r|\n|$)/g) ?? []).filter(Boolean)
-            : value
-                .split(/\r\n|[\n\r\v\f\x1c-\x1e\x85\u2028\u2029]/)
-                .filter((line, i, all) => i < all.length - 1 || line !== "")
-        );
+        return fn(name, (_args, kw) => {
+          if (truth(kw.keepends)) return Str.match(value, /[^\r\n]*(?:\r\n|\r|\n|$)/g).pipe(O.getOrElse(A.empty<string>), A.filter(Str.isNonEmpty));
+          const lines = Str.split(value, /\r\n|[\n\r\v\f\x1c-\x1e\x85\u2028\u2029]/);
+          return A.lastNonEmpty(lines) === "" ? A.dropRight(lines, 1) : lines;
+        });
       if (name === "split" || name === "rsplit")
         return fn(name, (args) => {
           const sep = args[0],
             maxsplit = args.length > 1 ? number(args[1]) : -1;
           const parts =
             sep == null
-              ? trim(value, null, "both")
-                  .split(new RegExp(`${whitespace}+`, "u"))
-                  .filter(Boolean)
-              : value.split(text(sep));
+              ? A.filter(Str.split(trim(value, null, "both"), new RegExp(`${whitespace}+`, "u")), Boolean)
+              : Str.split(value, text(sep));
           if (maxsplit < 0 || parts.length <= maxsplit + 1) return parts;
           if (name === "rsplit")
-            return [parts.slice(0, parts.length - maxsplit).join(text(sep)), ...parts.slice(-maxsplit)];
-          return [...parts.slice(0, maxsplit), parts.slice(maxsplit).join(text(sep))];
+            return [A.join(parts.slice(0, parts.length - maxsplit), text(sep)), ...parts.slice(-maxsplit)];
+          return [...parts.slice(0, maxsplit), A.join(parts.slice(maxsplit), text(sep))];
         });
-      if (name === "join") return fn(name, (args) => iter(args[0]).map(text).join(value));
+      if (name === "join") return fn(name, (args) => A.join(A.map(iter(args[0]), text), value));
       if (name === "index")
         return fn(name, (args) => {
-          const i = value.indexOf(text(args[0]));
+          const i = O.getOrElse(Str.indexOf(value, text(args[0])), () => -1);
           return i < 0 ? fail("ValueError", "substring not found") : i;
         });
     }
@@ -1057,18 +1070,18 @@ namespace rt {
     if (typeof value === "number") return Number.isInteger(value) ? "int" : "float";
     if (value instanceof Dict) return "dict";
     if (value instanceof Tuple) return "tuple";
-    if (Array.isArray(value)) return "list";
+    if (A.isArray(value)) return "list";
     if (value instanceof ValueSet) return "set";
     if (value instanceof FilePath) return "Path";
     if (Buffer.isBuffer(value)) return "bytes";
     return "object";
   }
   function instance(value: unknown, kind: unknown): boolean {
-    if (Array.isArray(kind)) return kind.some((k) => instance(value, k));
+    if (A.isArray(kind)) return A.some(kind, (k) => instance(value, k));
     const name = kind instanceof Callable ? kind.name : kind instanceof TypeToken ? kind.name : "";
     return (
       typeName(value) === name ||
-      (name === "tuple" && Array.isArray(value)) ||
+      (name === "tuple" && A.isArray(value)) ||
       (name === "int" && typeof value === "boolean")
     );
   }
@@ -1083,12 +1096,12 @@ namespace rt {
       if (name === "len") return x instanceof Dict ? x.pairs.length : iter(x).length;
       if (name === "bool") return truth(x);
       if (name === "int") {
-        if (!args.length) return 0;
+        if (args.length === 0) return 0;
         if (typeof x === "string") {
-          const digits = decimalText(x.trim());
+          const digits = decimalText(Str.trim(x));
           if (!/^[+-]?\d+(?:_\d+)*$/.test(digits))
             return fail("ValueError", `invalid literal for int() with base 10: ${repr(x)}`);
-          return Number(digits.replaceAll("_", ""));
+          return Number(Str.replaceAll(digits, "_", ""));
         }
         if (typeof x !== "number" && typeof x !== "boolean")
           return fail("TypeError", "int() argument must be a string or a number");
@@ -1098,7 +1111,7 @@ namespace rt {
       if (name === "float") return number(x);
       if (name === "dict") {
         const result = x == null ? new Dict() : x instanceof Dict ? new Dict(x.pairs) : dict(x);
-        if (result instanceof Dict) for (const [k, v] of Object.entries(kw)) result.put(k, v);
+        if (result instanceof Dict) for (const [k, v] of R.toEntries(kw)) result.put(k, v);
         return result;
       }
       if (name === "list" || name === "tuple")
@@ -1106,19 +1119,23 @@ namespace rt {
       if (name === "set") return new ValueSet(x == null ? [] : iter(x));
       if (name === "sorted") {
         const key = kw.key;
-        return [...iter(x)].toSorted((a, b) => ordering(key ? call(key, [a]) : a, key ? call(key, [b]) : b));
+        return A.sort(iter(x), Order.make((a, b) => Num.Order(ordering(key !== undefined ? call(key, [a]) : a, key !== undefined ? call(key, [b]) : b), 0)));
       }
       if (name === "next") return iter(x)[0] ?? args[1] ?? fail("StopIteration", "");
-      if (name === "any") return iter(x).some(truth);
-      if (name === "all") return iter(x).every(truth);
-      if (name === "sum") return iter(x).reduce<number>((sum, v) => sum + number(v), 0);
-      if (name === "max") return iter(x).reduce((a, b) => (ordering(a, b) > 0 ? a : b));
+      if (name === "any") return A.some(iter(x), truth);
+      if (name === "all") return A.every(iter(x), truth);
+      if (name === "sum") return A.reduce(iter(x), 0, (sum, v) => sum + number(v));
+      if (name === "max") {
+        const values = iter(x);
+        if (!A.isArrayNonEmpty(values)) return fail("ValueError", "max() arg is an empty sequence");
+        return A.reduce(A.tailNonEmpty(values), A.headNonEmpty(values), (a, b) => ordering(a, b) > 0 ? a : b);
+      }
       if (name === "range") {
         const start = args.length > 1 ? number(x) : 0,
           end = number(args.length > 1 ? args[1] : x);
         return Array.from({ length: Math.max(0, end - start) }, (_, i) => start + i);
       }
-      if (name === "enumerate") return iter(x).map((value, i) => [i + number(args[1] ?? 0), value]);
+      if (name === "enumerate") return A.map(iter(x), (value, i) => [i + number(args[1] ?? 0), value]);
       if (name === "getattr") {
         try {
           return attr(x, text(args[1]));
@@ -1126,14 +1143,14 @@ namespace rt {
           return args[2] ?? null;
         }
       }
-      if (name === "ord") return text(x).codePointAt(0) ?? 0;
-      if (name === "bytes") return Buffer.isBuffer(x) ? Buffer.from(x) : Buffer.from(iter(x).map(number));
+      if (name === "ord") return O.getOrUndefined(Str.codePointAt(text(x), 0)) ?? 0;
+      if (name === "bytes") return Buffer.isBuffer(x) ? Buffer.from(x) : Buffer.from(A.map(iter(x), number));
       if (name === "Path") return new FilePath(x);
       if (name === "print") {
-        const line = args.map(text).join(" ") + text(kw.end ?? "\n");
+        const line = A.join(A.map(args, text), " ") + text(kw.end ?? "\n");
         const capture = captures.at(-1);
         if (kw.file === stderr) process.stderr.write(line);
-        else if (capture) capture.value += line;
+        else if (capture !== undefined) capture.value += line;
         else process.stdout.write(line);
         return null;
       }
@@ -1163,12 +1180,12 @@ namespace rt {
       if (key === "S") return 16;
       return fn(key, (args, kw) => {
         if (key === "compile") return new Pattern(text(args[0]), number(args[1] ?? 0));
-        if (key === "escape") return text(args[0]).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        if (key === "escape") return Str.replace(text(args[0]), /[.*+?^${}()|[\]\\]/g, "\\$&");
         const flags = number(kw.flags ?? args[key === "sub" ? 3 : 2] ?? 0);
         if (key === "sub") {
           const re = regex(args[0], flags);
           const global = new RegExp(re.source, re.flags + "g");
-          return text(args[2]).replace(global, text(args[1]).replace(/\\(\d+)/g, "$$$1"));
+          return Str.replace(text(args[2]), global, Str.replace(text(args[1]), /\\(\d+)/g, "$$$1"));
         }
         if (key === "match" || key === "fullmatch" || key === "search") return match(args[0], args[1], flags, key);
         return fail("AttributeError", `re.${key}`);
@@ -1176,15 +1193,15 @@ namespace rt {
     }
     if (name === "hashlib" && key === "sha256")
       return fn(key, (args) => {
-        const hash = Crypto.createHash("sha256");
-        if (args.length) hash.update(Buffer.isBuffer(args[0]) ? args[0] : text(args[0]));
+        const hash = new Bun.CryptoHasher("sha256");
+        if (args.length > 0) hash.update(Buffer.isBuffer(args[0]) ? args[0] : text(args[0]));
         return new Hash(hash);
       });
     if (name === "json" && key === "dumps")
       return fn(key, (args, kw) => {
         const compact = truth(kw.separators);
-        const result = JSON.stringify(toNative(args[0], truth(kw.sort_keys)));
-        return compact ? result : result.replace(/[:,]/g, (c) => c + " ");
+        const result = S.encodeUnknownOption(S.fromJsonString(S.Unknown))(toNative(args[0], truth(kw.sort_keys))).pipe(O.getOrElse(() => fail("TypeError", "value cannot be encoded as JSON")));
+        return compact ? result : Str.replace(result, /[:,]/g, "$& ");
       });
     if (name === "copy" && key === "deepcopy") return fn(key, (args) => clone(args[0]));
     if (name === "posixpath" && key === "normpath") return fn(key, (args) => path.normalize(text(args[0])));
@@ -1194,11 +1211,11 @@ namespace rt {
     if ((name === "datetime" && key === "datetime") || (name === "datetime" && key === "date")) return new Module(key);
     if ((name === "datetime" || name === "date") && key === "fromisoformat")
       return fn(key, (args) => iso(args[0], name === "date"));
-    if (name === "date" && key === "today") return fn(key, () => new IsoDate(new Date().toLocaleDateString("en-CA")));
+    if (name === "date" && key === "today") return fn(key, () => new IsoDate(DateTime.toDateUtc(DateTime.nowUnsafe()).toLocaleDateString("en-CA")));
     if (name === "tempfile" && key === "TemporaryDirectory")
       return fn(key, () => {
-        const dir = Fs.mkdtempSync(path.join(Os.tmpdir(), "artifact-test-"));
-        return new Context(dir, () => Fs.rmSync(dir, { recursive: true, force: true }));
+        const dir = runFileOperationWithErrno(Fs.mkdtempSync(path.join(Os.tmpdir(), "artifact-test-")));
+        return new Context(dir, () => runFileOperationWithErrno(Fs.rmSync(dir, Fs.RmSyncOptions.make({ recursive: true, force: true }))));
       });
     if (name === "io" && key === "StringIO") return fn(key, () => new Capture());
     if (name === "contextlib" && key === "redirect_stdout")
@@ -1213,32 +1230,27 @@ namespace rt {
     if (name === "subprocess" && key === "TimeoutExpired") return new TypeToken("TimeoutExpired");
     if (name === "subprocess" && key === "run")
       return fn(key, (args, kw) => {
-        const argv = iter(args[0]).map(text),
+        const argv = A.map(iter(args[0]), text),
           [command, ...rest] = argv;
-        if (!command) return fail("OSError", "missing command");
-        const result = spawnSync(command, rest, {
-          encoding: undefined,
-          env: kw.env
-            ? Object.fromEntries(
-                iter(kw.env instanceof Dict ? kw.env.pairs : []).map((pair) => {
+        if (command === undefined || command === "") return fail("OSError", "missing command");
+        const result = Bun.spawnSync([command, ...rest], {
+          stdin: "ignore",
+          stdout: "pipe",
+          stderr: "pipe",
+          ...(truth(kw.env) ? { env: R.fromEntries(A.map(iter(kw.env instanceof Dict ? kw.env.pairs : []), (pair) => {
                   const [k, v] = iter(pair);
                   return [text(k), text(v)];
-                })
-              )
-            : undefined,
-          timeout: kw.timeout ? number(kw.timeout) * 1000 : undefined,
+                })) } : {}),
+          ...(truth(kw.timeout) ? { timeout: number(kw.timeout) * 1000 } : {}),
           maxBuffer: 64 * 1024 * 1024,
         });
-        if (result.error) {
-          if ("code" in result.error && result.error.code === "ETIMEDOUT")
-            return fail("TimeoutExpired", "command timed out");
-          throw result.error;
-        }
+        if (result.exitedDueToTimeout === true) return fail("TimeoutExpired", "command timed out");
+        if (result.exitedDueToMaxBuffer === true) return fail("OSError", "command output exceeded maxBuffer");
         const stdout = result.stdout ?? Buffer.alloc(0),
           stderr = result.stderr ?? Buffer.alloc(0);
         return new Status(
           truth(kw.text) ? stdout.toString("utf8") : stdout,
-          result.status ?? 1,
+          result.signalCode === undefined ? result.exitCode : 1,
           truth(kw.text) ? stderr.toString("utf8") : stderr
         );
       });
@@ -1257,7 +1269,7 @@ namespace rt {
       if (e instanceof SystemExit) {
         if (typeof e.code === "number") process.exitCode = e.code;
         else {
-          console.error(text(e.code));
+          process.stderr.write(text(e.code) + "\n");
           process.exitCode = 1;
         }
       } else throw e;
@@ -1515,7 +1527,7 @@ err = rt.fn("err", (args, kwargs) => {
   let path: unknown;
   path = rt.argument(args, kwargs, 0, "path", undefined);
   msg = rt.argument(args, kwargs, 1, "msg", undefined);
-  rt.method(errors, "append", [rt.format(path, -1, null), ": ", rt.format(msg, -1, null)].join(""));
+  rt.method(errors, "append", A.join([rt.format(path, -1, null), ": ", rt.format(msg, -1, null)], ""));
   return null;
 });
 get = rt.fn("get", (args, kwargs) => {
@@ -1552,7 +1564,7 @@ need = rt.fn("need", (args, kwargs) => {
         )
       )
     ) {
-      rt.invoke(err, path, ["missing/empty required field ", rt.format(k, -1, null)].join(""));
+      rt.invoke(err, path, A.join(["missing/empty required field ", rt.format(k, -1, null)], ""));
     }
   }
   return null;
@@ -1570,7 +1582,7 @@ record = rt.fn("record", (args, kwargs) => {
       rt.invoke(
         err,
         p,
-        ["record must be a mapping, got ", rt.format(rt.attr(rt.invoke(type, d), "__name__"), -1, null)].join("")
+        A.join(["record must be a mapping, got ", rt.format(rt.attr(rt.invoke(type, d), "__name__"), -1, null)], "")
       );
       return undefined;
     }
@@ -1596,11 +1608,11 @@ dicts = rt.fn("dicts", (args, kwargs) => {
     rt.invoke(
       err,
       path,
-      [
+      A.join([
         rt.format(what, -1, null),
         " must be a list, got ",
         rt.format(rt.attr(rt.invoke(type, seq), "__name__"), -1, null),
-      ].join("")
+      ], "")
     );
     return yielded;
   }
@@ -1612,7 +1624,7 @@ dicts = rt.fn("dicts", (args, kwargs) => {
       rt.invoke(
         err,
         path,
-        [rt.format(what, -1, null), " entry ", rt.format(x, 114, null), " is not a mapping"].join("")
+        A.join([rt.format(what, -1, null), " entry ", rt.format(x, 114, null), " is not a mapping"], "")
       );
     }
   }
@@ -1651,12 +1663,12 @@ need_bool = rt.fn("need_bool", (args, kwargs) => {
     rt.invoke(
       err,
       path,
-      [
+      A.join([
         rt.format(key, -1, null),
         " must be a BOOLEAN (yaml true/false), got ",
         rt.format(v, 114, null),
         " — integers and strings that compare equal to a boolean are not booleans",
-      ].join("")
+      ], "")
     );
   }
   return rt.truth(rt.compare("is", rt.invoke(type, v), bool)) ? v : null;
@@ -1687,10 +1699,10 @@ need_str = rt.fn("need_str", (args, kwargs) => {
         "add",
         rt.op(
           "add",
-          [rt.format(key, -1, null), " must be a non-blank STRING"].join(""),
-          rt.truth(rt.compare("gt", minlen, 1)) ? [" (>= ", rt.format(minlen, -1, null), " chars)"].join("") : ""
+          A.join([rt.format(key, -1, null), " must be a non-blank STRING"], ""),
+          rt.truth(rt.compare("gt", minlen, 1)) ? A.join([" (>= ", rt.format(minlen, -1, null), " chars)"], "") : ""
         ),
-        [", got ", rt.format(v, 114, null)].join("")
+        A.join([", got ", rt.format(v, 114, null)], "")
       )
     );
     return null;
@@ -1720,12 +1732,12 @@ closed_keys = rt.fn("closed_keys", (args, kwargs) => {
       rt.invoke(
         err,
         path,
-        [
+        A.join([
           rt.format(label, -1, null),
           ": unknown key(s) ",
           rt.format(rt.invoke(sorted, unknown), -1, null),
           " — key sets are CLOSED at every level; extra fields are where interpretation smuggles in",
-        ].join("")
+        ], "")
       );
     }
   }
@@ -1785,7 +1797,7 @@ need_hex = rt.fn("need_hex", (args, kwargs) => {
   v = rt.invoke(get, d, key);
   if (rt.truth(rt.compare("is", v, null))) {
     if (rt.truth(required)) {
-      rt.invoke(err, path, [rt.format(key, -1, null), " is required (", rt.format(n, -1, null), " hex)"].join(""));
+      rt.invoke(err, path, A.join([rt.format(key, -1, null), " is required (", rt.format(n, -1, null), " hex)"], ""));
     }
     return null;
   }
@@ -1793,21 +1805,21 @@ need_hex = rt.fn("need_hex", (args, kwargs) => {
     rt.truth(
       rt.or(
         rt.compare("isnot", rt.invoke(type, v), str),
-        () => !rt.truth(rt.method(re, "fullmatch", ["[0-9a-f]{", rt.format(n, -1, null), "}"].join(""), v))
+        () => !rt.truth(rt.method(re, "fullmatch", A.join(["[0-9a-f]{", rt.format(n, -1, null), "}"], ""), v))
       )
     )
   ) {
     rt.invoke(
       err,
       path,
-      [
+      A.join([
         rt.format(key, -1, null),
         " must be a lowercase ",
         rt.format(n, -1, null),
         "-hex STRING, got ",
         rt.format(v, 114, null),
         " — a numeric scalar that stringifies to decimal digits is not a digest",
-      ].join("")
+      ], "")
     );
     return null;
   }
@@ -1835,12 +1847,12 @@ join_key = rt.fn("join_key", (args, kwargs) => {
   rt.invoke(
     err,
     path,
-    [
+    A.join([
       rt.format(what, -1, null),
       " must be a STRING id, got ",
       rt.format(x, 114, null),
       " — malformed authority is quarantined from joins, never hashed",
-    ].join("")
+    ], "")
   );
   return null;
   return null;
@@ -1891,7 +1903,7 @@ lexical_symlink_violations = rt.fn("lexical_symlink_violations", (args, kwargs) 
   } catch (caught) {
     if (rt.catches(caught, rt.tuple([OSError, RuntimeError]))) {
       ex = caught;
-      rt.method(bad, "append", ["<unexaminable: ", rt.format(ex, -1, null), ">"].join(""));
+      rt.method(bad, "append", A.join(["<unexaminable: ", rt.format(ex, -1, null), ">"], ""));
     } else {
       throw caught;
     }
@@ -1955,7 +1967,7 @@ canonical_obs_id = rt.fn("canonical_obs_id", (args, kwargs) => {
     ),
     "hexdigest"
   );
-  return [rt.format(kind, -1, null), ":sha256:", rt.format(digest, -1, null)].join("");
+  return A.join([rt.format(kind, -1, null), ":sha256:", rt.format(digest, -1, null)], "");
   return null;
 });
 strip_comments = rt.fn("strip_comments", (args, kwargs) => {
@@ -2032,7 +2044,7 @@ occurs = rt.fn("occurs", (args, kwargs) => {
     rt.method(
       re,
       "search",
-      ["(?<![\\w$#])", rt.format(rt.method(re, "escape", rt.invoke(str, probe)), -1, null), "(?![\\w$#])"].join(""),
+      A.join(["(?<![\\w$#])", rt.format(rt.method(re, "escape", rt.invoke(str, probe)), -1, null), "(?![\\w$#])"], ""),
       text
     ),
     null
@@ -2071,7 +2083,7 @@ config_pair_occurs = rt.fn("config_pair_occurs", (args, kwargs) => {
   );
   post = "(?=[ \\t]*(?:[\\r\\n,}}\\])>/;#]|$))";
   unq_end = "(?=[ \\t]*(?:\\r?\\n(?:[ \\t]*\\r?\\n)*(?:(?![ \\t\\r\\n])|\\Z)|\\Z))";
-  q_val = [
+  q_val = A.join([
     '(?:\\"',
     rt.format(v, -1, null),
     '\\"',
@@ -2081,42 +2093,40 @@ config_pair_occurs = rt.fn("config_pair_occurs", (args, kwargs) => {
     "'",
     rt.format(post, -1, null),
     ")",
-  ].join("");
+  ], "");
   quote_initial = rt.compare("in", rt.item(rt.invoke(str, val), rt.slice(undefined, 1, undefined)), "\"'");
   any_val = rt.truth(quote_initial)
     ? q_val
-    : ["(?:", rt.format(q_val, -1, null), "|", rt.format(v, -1, null), rt.format(unq_end, -1, null), ")"].join("");
+    : A.join(["(?:", rt.format(q_val, -1, null), "|", rt.format(v, -1, null), rt.format(unq_end, -1, null), ")"], "");
   sep = "[ \\t]*[:=][ \\t]*";
   lower = rt.method(rt.invoke(str, path), "lower");
   if (rt.truth(rt.method(lower, "endswith", rt.tuple([".ini", ".properties"])))) {
     arms = [
-      [
+      A.join([
         "^[ \\t]*",
         rt.format(k, -1, null),
         rt.format(sep, -1, null),
         rt.format(v, -1, null),
         rt.format(unq_end, -1, null),
-      ].join(""),
+      ], ""),
     ];
   } else {
     arms = [
-      ["^[ \\t]*", rt.format(k, -1, null), rt.format(sep, -1, null), rt.format(any_val, -1, null)].join(""),
-      [
+      A.join(["^[ \\t]*", rt.format(k, -1, null), rt.format(sep, -1, null), rt.format(any_val, -1, null)], ""),
+      A.join([
         '(?:^|[ \\t{,\\[])\\"',
         rt.format(k, -1, null),
         '\\"',
         rt.format(sep, -1, null),
         rt.format(any_val, -1, null),
-      ].join(""),
-      ["(?:^|[ \\t{,\\[])'", rt.format(k, -1, null), "'", rt.format(sep, -1, null), rt.format(any_val, -1, null)].join(
-        ""
-      ),
+      ], ""),
+      A.join(["(?:^|[ \\t{,\\[])'", rt.format(k, -1, null), "'", rt.format(sep, -1, null), rt.format(any_val, -1, null)], ""),
     ];
     if (rt.truth(rt.method(lower, "endswith", rt.tuple([".xml", ".html", ".xhtml", ".svg"])))) {
       rt.method(
         arms,
         "append",
-        ["(?:^|[ \\t])", rt.format(k, -1, null), "[ \\t]*=[ \\t]*", rt.format(q_val, -1, null)].join("")
+        A.join(["(?:^|[ \\t])", rt.format(k, -1, null), "[ \\t]*=[ \\t]*", rt.format(q_val, -1, null)], "")
       );
     }
   }
@@ -2149,7 +2159,7 @@ check_kind_id = rt.fn("check_kind_id", (args, kwargs) => {
     rt.invoke(
       err,
       p,
-      [
+      A.join([
         "id ",
         rt.format(rt.get(d, "id"), 114, null),
         " does not match the ",
@@ -2157,7 +2167,7 @@ check_kind_id = rt.fn("check_kind_id", (args, kwargs) => {
         ": id grammar (",
         rt.format(rt.item(ID_GRAMMAR, kind), -1, null),
         ")",
-      ].join("")
+      ], "")
     );
   }
   return null;
@@ -2225,7 +2235,7 @@ check_so = rt.call(record, [
       rt.invoke(
         err,
         p,
-        ["schema_version must be the integer 1, got ", rt.format(rt.get(d, "schema_version"), 114, null)].join("")
+        A.join(["schema_version must be the integer 1, got ", rt.format(rt.get(d, "schema_version"), 114, null)], "")
       );
     }
     for (const loop5 of rt.iter(
@@ -2278,7 +2288,7 @@ check_so = rt.call(record, [
       rt.invoke(
         err,
         p,
-        ["source_excerpt must be a STRING, got ", rt.format(rt.get(d, "source_excerpt"), 114, null)].join("")
+        A.join(["source_excerpt must be a STRING, got ", rt.format(rt.get(d, "source_excerpt"), 114, null)], "")
       );
     }
     preds = rt.invoke(set);
@@ -2292,7 +2302,7 @@ check_so = rt.call(record, [
         rt.invoke(
           err,
           p,
-          ["predicate ", rt.format(pred, 114, null), " outside the closed syntactic vocabulary"].join("")
+          A.join(["predicate ", rt.format(pred, 114, null), " outside the closed syntactic vocabulary"], "")
         );
         continue;
       }
@@ -2300,11 +2310,11 @@ check_so = rt.call(record, [
         rt.invoke(
           err,
           p,
-          [
+          A.join([
             rt.format(pred, -1, null),
             ": object must be a non-empty STRING (a YAML integer is not a syntactic token), got ",
             rt.format(obj, 114, null),
-          ].join("")
+          ], "")
         );
         continue;
       }
@@ -2314,7 +2324,7 @@ check_so = rt.call(record, [
           rt.invoke(
             err,
             p,
-            [rt.format(pred, -1, null), ": object ", rt.format(obj, 114, null), " is prose, not an identifier"].join("")
+            A.join([rt.format(pred, -1, null), ": object ", rt.format(obj, 114, null), " is prose, not an identifier"], "")
           );
         }
       } else {
@@ -2323,18 +2333,18 @@ check_so = rt.call(record, [
             rt.invoke(
               err,
               p,
-              [
+              A.join([
                 "config_key_value: object must be '<key>=<value>' with a NON-EMPTY value, got ",
                 rt.format(obj, 114, null),
                 " — an empty value collapses pairing to key-only occurrence",
-              ].join("")
+              ], "")
             );
           }
           if (rt.truth(!rt.truth(rt.method(path, "endswith", CONFIG_EXTS)))) {
             rt.invoke(
               err,
               p,
-              ["config_key_value is only legal for config-file paths, not ", rt.format(path, 114, null)].join("")
+              A.join(["config_key_value is only legal for config-file paths, not ", rt.format(path, 114, null)], "")
             );
           }
         }
@@ -2434,7 +2444,7 @@ check_po = rt.call(record, [
       rt.invoke(
         err,
         p,
-        ["schema_version must be the integer 1, got ", rt.format(rt.get(d, "schema_version"), 114, null)].join("")
+        A.join(["schema_version must be the integer 1, got ", rt.format(rt.get(d, "schema_version"), 114, null)], "")
       );
     }
     for (const loop8 of rt.iter(rt.tuple(["repository.commit", "repository.path"]))) {
@@ -2498,11 +2508,11 @@ check_dh = rt.call(record, [
       rt.invoke(
         err,
         p,
-        [
+        A.join([
           "proposed_referent must be a MAPPING, got ",
           rt.format(pr_ref, 114, null),
           " — a scalar here would crash the membership check, and malformed input is a violation, never a crash",
-        ].join("")
+        ], "")
       );
     } else {
       if (
@@ -2533,10 +2543,10 @@ check_dh = rt.call(record, [
       rt.invoke(
         err,
         p,
-        [
+        A.join([
           "observation_refs must be a list, got ",
           rt.format(rt.attr(rt.invoke(type, rt.get(d, "observation_refs")), "__name__"), -1, null),
-        ].join("")
+        ], "")
       );
     }
     if (rt.truth(rt.compare("isnot", rt.get(d, "cq_warrants"), null))) {
@@ -2544,22 +2554,22 @@ check_dh = rt.call(record, [
         rt.invoke(
           err,
           p,
-          [
+          A.join([
             "cq_warrants must be a list, got ",
             rt.format(rt.attr(rt.invoke(type, rt.get(d, "cq_warrants")), "__name__"), -1, null),
-          ].join("")
+          ], "")
         );
       }
       for (const loop9 of rt.iter(rt.invoke(aslist, rt.get(d, "cq_warrants")))) {
         c = loop9;
         if (rt.truth(!rt.truth(rt.method(re, "fullmatch", "CQ-[\\w-]+", rt.invoke(str, c))))) {
-          rt.invoke(err, p, ["cq_warrants entry ", rt.format(c, 114, null), " is not a CQ id"].join(""));
+          rt.invoke(err, p, A.join(["cq_warrants entry ", rt.format(c, 114, null), " is not a CQ id"], ""));
         }
       }
     }
     nhv = rt.invoke(get, d, "null_hypothesis.rejected");
     if (rt.truth(rt.and(rt.compare("isnot", nhv, null), () => rt.compare("isnot", rt.invoke(type, nhv), bool)))) {
-      rt.invoke(err, p, ["null_hypothesis.rejected must be a BOOLEAN, got ", rt.format(nhv, 114, null)].join(""));
+      rt.invoke(err, p, A.join(["null_hypothesis.rejected must be a BOOLEAN, got ", rt.format(nhv, 114, null)], ""));
     }
     if (rt.truth(rt.compare("notin", rt.get(d, "epistemic_status"), rt.tuple([null, "proposed"])))) {
       rt.invoke(err, p, "DenotationHypothesis epistemic_status must be proposed");
@@ -2572,7 +2582,7 @@ check_dh = rt.call(record, [
         rt.invoke(
           err,
           p,
-          ["alternatives.label must be a STRING, got ", rt.format(rt.get(a, "label"), 114, null)].join("")
+          A.join(["alternatives.label must be a STRING, got ", rt.format(rt.get(a, "label"), 114, null)], "")
         );
       }
       if (
@@ -2585,11 +2595,11 @@ check_dh = rt.call(record, [
         rt.invoke(
           err,
           p,
-          [
+          A.join([
             "alternatives.representation_status ",
             rt.format(rt.get(a, "representation_status"), 114, null),
             " invalid",
-          ].join("")
+          ], "")
         );
       }
       if (
@@ -2602,21 +2612,21 @@ check_dh = rt.call(record, [
         rt.invoke(
           err,
           p,
-          ["alternatives.plausibility ", rt.format(rt.get(a, "plausibility"), 114, null), " invalid"].join("")
+          A.join(["alternatives.plausibility ", rt.format(rt.get(a, "plausibility"), 114, null), " invalid"], "")
         );
       }
     }
     for (const loop11 of rt.iter(rt.invoke(aslist, rt.get(d, "observation_refs")))) {
       ref = loop11;
       if (rt.truth(!rt.truth(rt.method(re, "match", "^(so|po):sha256:[0-9a-f]{64}$", rt.invoke(str, ref))))) {
-        rt.invoke(err, p, ["observation_refs entry ", rt.format(ref, 114, null), " is not a full so:/po: id"].join(""));
+        rt.invoke(err, p, A.join(["observation_refs entry ", rt.format(ref, 114, null), " is not a full so:/po: id"], ""));
       }
     }
     if (rt.truth(rt.compare("notin", rt.get(d, "representation_status"), REPR))) {
       rt.invoke(
         err,
         p,
-        ["representation_status ", rt.format(rt.get(d, "representation_status"), 114, null), " invalid"].join("")
+        A.join(["representation_status ", rt.format(rt.get(d, "representation_status"), 114, null), " invalid"], "")
       );
     }
     nh = rt.truth(rt.invoke(isinstance, rt.get(d, "null_hypothesis"), dict))
@@ -2637,11 +2647,11 @@ check_dh = rt.call(record, [
         rt.invoke(
           err,
           p,
-          [
+          A.join([
             "null_hypothesis.discriminator must be a STRING, got ",
             rt.format(rt.get(nh, "discriminator"), 114, null),
             " — a stringified number is not an observation-backed fact",
-          ].join("")
+          ], "")
         );
       }
       disc = rt.truth(rt.invoke(isinstance, rt.get(nh, "discriminator"), str))
@@ -2660,13 +2670,13 @@ check_dh = rt.call(record, [
           rt.invoke(
             err,
             p,
-            ["discriminator too thin (", rt.format(rt.invoke(len, disc), -1, null), " chars)"].join("")
+            A.join(["discriminator too thin (", rt.format(rt.invoke(len, disc), -1, null), " chars)"], "")
           );
         }
         for (const loop12 of rt.iter(DISC_DENYLIST)) {
           pat = loop12;
           if (rt.truth(rt.method(re, "search", pat, disc, rt.attr(re, "I")))) {
-            rt.invoke(err, p, ["discriminator matches denylist pattern ", rt.format(pat, 114, null)].join(""));
+            rt.invoke(err, p, A.join(["discriminator matches denylist pattern ", rt.format(pat, 114, null)], ""));
           }
         }
         if (
@@ -2711,7 +2721,7 @@ check_dh = rt.call(record, [
         rt.invoke(
           err,
           p,
-          ["confidence.value must be a number in [0,1], got ", rt.format(rt.get(conf, "value"), 114, null)].join("")
+          A.join(["confidence.value must be a number in [0,1], got ", rt.format(rt.get(conf, "value"), 114, null)], "")
         );
       }
     }
@@ -2758,7 +2768,7 @@ check_ic = rt.call(record, [
     }
     crit = rt.invoke(get, d, "identity.identity_criterion");
     if (rt.truth(!rt.truth(rt.invoke(isinstance, crit, str)))) {
-      rt.invoke(err, p, ["identity_criterion must be a STRING, got ", rt.format(crit, 114, null)].join(""));
+      rt.invoke(err, p, A.join(["identity_criterion must be a STRING, got ", rt.format(crit, 114, null)], ""));
       crit = "";
     }
     if (rt.truth(rt.compare("lt", rt.invoke(len, rt.method(crit, "strip")), 20))) {
@@ -2781,7 +2791,7 @@ check_ic = rt.call(record, [
     }
     oc = rt.truth(rt.invoke(isinstance, rt.get(d, "ontoclean"), dict)) ? rt.get(d, "ontoclean") : rt.dict([]);
     if (rt.truth(rt.compare("notin", rt.get(oc, "rigidity"), RIGIDITY))) {
-      rt.invoke(err, p, ["ontoclean.rigidity ", rt.format(rt.get(oc, "rigidity"), 114, null), " invalid"].join(""));
+      rt.invoke(err, p, A.join(["ontoclean.rigidity ", rt.format(rt.get(oc, "rigidity"), 114, null), " invalid"], ""));
     }
     for (const loop13 of rt.iter(rt.tuple(["carries_identity", "supplies_identity"]))) {
       k = loop13;
@@ -2789,13 +2799,13 @@ check_ic = rt.call(record, [
         rt.invoke(
           err,
           p,
-          [
+          A.join([
             "ontoclean.",
             rt.format(k, -1, null),
             " must be BOOLEAN true|false or 'unresolved' (got ",
             rt.format(rt.get(oc, k), 114, null),
             " — integers are neither)",
-          ].join("")
+          ], "")
         );
       }
     }
@@ -2819,12 +2829,12 @@ check_ic = rt.call(record, [
         rt.invoke(
           err,
           p,
-          ["ontoclean.unity must be a STRING, got ", rt.format(rt.get(oc, "unity"), 114, null)].join("")
+          A.join(["ontoclean.unity must be a STRING, got ", rt.format(rt.get(oc, "unity"), 114, null)], "")
         );
       }
     }
     if (rt.truth(rt.compare("notin", rt.get(oc, "dependence"), DEPENDENCE))) {
-      rt.invoke(err, p, ["ontoclean.dependence ", rt.format(rt.get(oc, "dependence"), 114, null), " invalid"].join(""));
+      rt.invoke(err, p, A.join(["ontoclean.dependence ", rt.format(rt.get(oc, "dependence"), 114, null), " invalid"], ""));
     }
     if (rt.truth(rt.compare("notin", rt.invoke(get, d, "ufo_analysis.candidate_category"), CATEGORY))) {
       rt.invoke(err, p, "ufo_analysis.candidate_category invalid");
@@ -2836,7 +2846,7 @@ check_ic = rt.call(record, [
         rt.invoke(
           err,
           p,
-          ["temporality.", rt.format(k, -1, null), " must be BOOLEAN true|false or 'unresolved'"].join("")
+          A.join(["temporality.", rt.format(k, -1, null), " must be BOOLEAN true|false or 'unresolved'"], "")
         );
       }
     }
@@ -2861,11 +2871,11 @@ check_ic = rt.call(record, [
         rt.invoke(
           err,
           p,
-          [
+          A.join([
             rt.format(k, -1, null),
             " must be a list, got ",
             rt.format(rt.attr(rt.invoke(type, v), "__name__"), -1, null),
-          ].join("")
+          ], "")
         );
       }
     }
@@ -2879,9 +2889,7 @@ check_ic = rt.call(record, [
         rt.invoke(
           err,
           p,
-          ["counterexample.description must be a STRING, got ", rt.format(rt.get(ce, "description"), 114, null)].join(
-            ""
-          )
+          A.join(["counterexample.description must be a STRING, got ", rt.format(rt.get(ce, "description"), 114, null)], "")
         );
         continue;
       }
@@ -2918,16 +2926,16 @@ check_fa = rt.call(record, [
       v = rt.get(tests, t);
       if (rt.truth(rt.compare("eq", t, "context_reification_needed"))) {
         if (rt.truth(!rt.truth(rt.invoke(is_tri, v)))) {
-          rt.invoke(err, p, ["tests.", rt.format(t, -1, null), " must be BOOLEAN true|false or 'unresolved'"].join(""));
+          rt.invoke(err, p, A.join(["tests.", rt.format(t, -1, null), " must be BOOLEAN true|false or 'unresolved'"], ""));
         }
       } else {
         if (rt.truth(rt.compare("notin", v, TEST_VALUES))) {
-          rt.invoke(err, p, ["tests.", rt.format(t, -1, null), " missing/invalid"].join(""));
+          rt.invoke(err, p, A.join(["tests.", rt.format(t, -1, null), " missing/invalid"], ""));
         }
       }
     }
     if (rt.truth(rt.compare("notin", rt.get(d, "verdict"), VERDICT))) {
-      rt.invoke(err, p, ["verdict ", rt.format(rt.get(d, "verdict"), 114, null), " invalid"].join(""));
+      rt.invoke(err, p, A.join(["verdict ", rt.format(rt.get(d, "verdict"), 114, null), " invalid"], ""));
     }
     if (
       rt.truth(
@@ -2940,11 +2948,11 @@ check_fa = rt.call(record, [
       rt.invoke(
         err,
         p,
-        [
+        A.join([
           "needed_evidence must be a STRING, got ",
           rt.format(rt.get(d, "needed_evidence"), 114, null),
           " — it is printed as operative steward-facing text",
-        ].join("")
+        ], "")
       );
     }
     if (
@@ -2967,7 +2975,7 @@ check_fa = rt.call(record, [
       rt.invoke(
         err,
         p,
-        ["rival_models must be a list, got ", rt.format(rt.attr(rt.invoke(type, rm), "__name__"), -1, null)].join("")
+        A.join(["rival_models must be a list, got ", rt.format(rt.attr(rt.invoke(type, rm), "__name__"), -1, null)], "")
       );
     }
     for (const loop19 of rt.iter(rt.invoke(dicts, rm, p, "rival_models"))) {
@@ -2983,7 +2991,7 @@ check_fa = rt.call(record, [
         rt.invoke(
           err,
           p,
-          ["rival_models.label must be a non-blank STRING, got ", rt.format(rt.get(r, "label"), 114, null)].join("")
+          A.join(["rival_models.label must be a non-blank STRING, got ", rt.format(rt.get(r, "label"), 114, null)], "")
         );
       }
       if (rt.truth(rt.compare("notin", "still_viable", r))) {
@@ -2997,11 +3005,11 @@ check_fa = rt.call(record, [
           rt.invoke(
             err,
             p,
-            [
+            A.join([
               "rival_models.still_viable must be a BOOLEAN, got ",
               rt.format(rt.get(r, "still_viable"), 114, null),
               " — strings AND integers that compare equal to a boolean are not booleans",
-            ].join("")
+            ], "")
           );
         }
       }
@@ -3117,11 +3125,11 @@ check_otp = rt.call(record, [
       rt.invoke(
         err,
         p,
-        [
+        A.join([
           "reuse.exact_reuse_found must be a BOOLEAN, got ",
           rt.format(rt.get(reuse, "exact_reuse_found"), 114, null),
           " — a string 'true' silently skips the mapping-evidence branch",
-        ].join("")
+        ], "")
       );
     }
     if (
@@ -3137,11 +3145,11 @@ check_otp = rt.call(record, [
       rt.invoke(
         err,
         p,
-        [
+        A.join([
           "reuse.mappings must be a list, got ",
           rt.format(rt.attr(rt.invoke(type, rt.get(reuse, "mappings")), "__name__"), -1, null),
           " — the shape contract does not depend on which branch exact_reuse_found took",
-        ].join("")
+        ], "")
       );
     }
     if (
@@ -3178,18 +3186,18 @@ check_otp = rt.call(record, [
       pc = loop21;
       parent = rt.get(pc, "parent");
       if (rt.truth(rt.or(!rt.truth(rt.invoke(isinstance, parent, str)), () => !rt.truth(parent)))) {
-        rt.invoke(err, p, ["parents.parent must be a non-blank STRING, got ", rt.format(parent, 114, null)].join(""));
+        rt.invoke(err, p, A.join(["parents.parent must be a non-blank STRING, got ", rt.format(parent, 114, null)], ""));
         continue;
       } else {
         if (rt.truth(rt.method(re, "search", "[\\s/]", rt.method(re, "sub", "<[^<>]*>", "", parent)))) {
           rt.invoke(
             err,
             p,
-            [
+            A.join([
               "parents.parent ",
               rt.format(parent, 114, null),
               " is prose, not a term identifier — a subsumption edge is a commitment, not a sentence",
-            ].join("")
+            ], "")
           );
         }
       }
@@ -3257,11 +3265,11 @@ check_otp = rt.call(record, [
         rt.invoke(
           err,
           p,
-          [
+          A.join([
             "missing/empty required field ",
             rt.format(k, -1, null),
             " — the proposal DERIVES its OntoClean block from its identity card; omitting it is not agreement",
-          ].join("")
+          ], "")
         );
       }
     }
@@ -3277,11 +3285,11 @@ check_otp = rt.call(record, [
       rt.invoke(
         err,
         p,
-        [
+        A.join([
           "ontoclean.identity must be supplies|carries|none|unresolved, got ",
           rt.format(rt.invoke(get, d, "ontoclean.identity"), 114, null),
           " — free prose lets 'does not supply' pass a substring test; a closed enum cannot lie by phrasing",
-        ].join("")
+        ], "")
       );
     }
     ds = rt.invoke(get, d, "definition.source");
@@ -3293,9 +3301,7 @@ check_otp = rt.call(record, [
       rt.invoke(
         err,
         p,
-        ["definition.source must be a list, got ", rt.format(rt.attr(rt.invoke(type, ds), "__name__"), -1, null)].join(
-          ""
-        )
+        A.join(["definition.source must be a list, got ", rt.format(rt.attr(rt.invoke(type, ds), "__name__"), -1, null)], "")
       );
     }
     for (const loop24 of rt.iter(
@@ -3337,12 +3343,12 @@ check_otp = rt.call(record, [
         rt.invoke(
           err,
           p,
-          [
+          A.join([
             rt.format(k, -1, null),
             " must be a list, got ",
             rt.format(rt.attr(rt.invoke(type, v), "__name__"), -1, null),
             " — a scalar edge silently erased by list-coercion is an authority edge erased",
-          ].join("")
+          ], "")
         );
       }
     }
@@ -3366,7 +3372,7 @@ check_otp = rt.call(record, [
       rt.invoke(
         err,
         p,
-        ["term.owl_entity_kind ", rt.format(rt.invoke(get, d, "term.owl_entity_kind"), 114, null), " invalid"].join("")
+        A.join(["term.owl_entity_kind ", rt.format(rt.invoke(get, d, "term.owl_entity_kind"), 114, null), " invalid"], "")
       );
     }
     if (rt.truth(rt.compare("in", "review", d))) {
@@ -3375,11 +3381,11 @@ check_otp = rt.call(record, [
         rt.invoke(
           err,
           p,
-          [
+          A.join([
             "review must be a MAPPING of stage -> status, got ",
             rt.format(rv, 114, null),
             " — the schema publishes this progress block as a mapping (authority still lives in .review.yaml + ratifications)",
-          ].join("")
+          ], "")
         );
       } else {
         for (const loop26 of rt.iter(rt.method(rv, "items"))) {
@@ -3389,12 +3395,12 @@ check_otp = rt.call(record, [
             rt.invoke(
               err,
               p,
-              [
+              A.join([
                 "review.",
                 rt.format(rk, -1, null),
                 " must be a non-blank STRING status, got ",
                 rt.format(rvv, 114, null),
-              ].join("")
+              ], "")
             );
           }
         }
@@ -3429,7 +3435,7 @@ check_otp = rt.call(record, [
         rt.invoke(
           err,
           p,
-          ["competency_questions entry ", rt.format(c, 114, null), " is not a non-blank CQ id"].join("")
+          A.join(["competency_questions entry ", rt.format(c, 114, null), " is not a non-blank CQ id"], "")
         );
       }
     }
@@ -3442,9 +3448,7 @@ check_otp = rt.call(record, [
         rt.invoke(
           err,
           p,
-          ["semantic_support_for entry ", rt.format(s, 114, null), " must be an otp: id or a ratified term IRI"].join(
-            ""
-          )
+          A.join(["semantic_support_for entry ", rt.format(s, 114, null), " must be an otp: id or a ratified term IRI"], "")
         );
       }
       if (
@@ -3492,11 +3496,11 @@ check_rat = rt.call(record, [
       rt.invoke(
         err,
         p,
-        [
+        A.join([
           "ratification filename ",
           rt.format(fname, 114, null),
           " must be rat-<nnn>.yaml — a non-numeric authority filename escapes the numbering lifecycle",
-        ].join("")
+        ], "")
       );
     }
     if (
@@ -3505,7 +3509,7 @@ check_rat = rt.call(record, [
           rt.compare(
             "ne",
             rt.invoke(str, rt.get(d, "id")),
-            ["rat:", rt.format(rt.invoke(int, rt.method(m, "group", 1)), -1, null)].join("")
+            A.join(["rat:", rt.format(rt.invoke(int, rt.method(m, "group", 1)), -1, null)], "")
           )
         )
       )
@@ -3513,13 +3517,13 @@ check_rat = rt.call(record, [
       rt.invoke(
         err,
         p,
-        [
+        A.join([
           "file ",
           rt.format(fname, -1, null),
           " carries id ",
           rt.format(rt.get(d, "id"), 114, null),
           " — the filename number and record id must agree or numbering games hide decisions",
-        ].join("")
+        ], "")
       );
     }
     if (
@@ -3537,13 +3541,13 @@ check_rat = rt.call(record, [
       );
     }
     if (rt.truth(rt.compare("notin", rt.get(d, "decision"), DECISION))) {
-      rt.invoke(err, p, ["decision ", rt.format(rt.get(d, "decision"), 114, null), " invalid"].join(""));
+      rt.invoke(err, p, A.join(["decision ", rt.format(rt.get(d, "decision"), 114, null), " invalid"], ""));
     }
     if (rt.truth(!rt.truth(rt.invoke(isinstance, rt.get(d, "decided_at"), str)))) {
       rt.invoke(
         err,
         p,
-        ["decided_at must be a STRING timestamp, got ", rt.format(rt.get(d, "decided_at"), 114, null)].join("")
+        A.join(["decided_at must be a STRING timestamp, got ", rt.format(rt.get(d, "decided_at"), 114, null)], "")
       );
     }
     ts = rt.invoke(
@@ -3573,11 +3577,11 @@ check_rat = rt.call(record, [
       rt.invoke(
         err,
         p,
-        [
+        A.join([
           "rationale must be a STRING, got ",
           rt.format(rt.get(d, "rationale"), 114, null),
           " — authority prose is text, not a stringified scalar",
-        ].join("")
+        ], "")
       );
     }
     if (
@@ -3607,7 +3611,7 @@ check_rej = rt.call(record, [
     fname = rt.invoke(str, rt.invoke(getattr, p, "name", ""));
     m = rt.method(re, "match", "^rej-0*(\\d+)\\.yaml$", fname);
     if (rt.truth(rt.and(rt.method(fname, "startswith", "rej-"), () => !rt.truth(m)))) {
-      rt.invoke(err, p, ["rejection filename ", rt.format(fname, 114, null), " must be rej-<nnn>.yaml"].join(""));
+      rt.invoke(err, p, A.join(["rejection filename ", rt.format(fname, 114, null), " must be rej-<nnn>.yaml"], ""));
     }
     if (
       rt.truth(
@@ -3615,7 +3619,7 @@ check_rej = rt.call(record, [
           rt.compare(
             "ne",
             rt.invoke(str, rt.get(d, "id")),
-            ["rej:", rt.format(rt.invoke(int, rt.method(m, "group", 1)), -1, null)].join("")
+            A.join(["rej:", rt.format(rt.invoke(int, rt.method(m, "group", 1)), -1, null)], "")
           )
         )
       )
@@ -3623,13 +3627,13 @@ check_rej = rt.call(record, [
       rt.invoke(
         err,
         p,
-        [
+        A.join([
           "file ",
           rt.format(fname, -1, null),
           " carries id ",
           rt.format(rt.get(d, "id"), 114, null),
           " — filename number and record id must agree",
-        ].join("")
+        ], "")
       );
     }
     if (
@@ -3701,10 +3705,10 @@ check_review = rt.call(record, [
         rt.invoke(
           err,
           p,
-          [
+          A.join([
             rt.format(k, -1, null),
             " must be 64 hex (target = proposal file bytes; chain = FRAMED sha256 over the OTP+IC+FA+DH files plus the cited SO/PO records, sorted by filename — filename+length+bytes per member, then the CQ-suite digest as a virtual member)",
-          ].join("")
+          ], "")
         );
       }
     }
@@ -3712,7 +3716,7 @@ check_review = rt.call(record, [
       rt.invoke(err, p, "review dispositions are the ADVERSARY seat's artifact");
     }
     if (rt.truth(rt.compare("notin", rt.get(d, "verdict"), REVIEW_VERDICT))) {
-      rt.invoke(err, p, ["verdict ", rt.format(rt.get(d, "verdict"), 114, null), " invalid"].join(""));
+      rt.invoke(err, p, A.join(["verdict ", rt.format(rt.get(d, "verdict"), 114, null), " invalid"], ""));
     }
     if (
       rt.truth(
@@ -3725,11 +3729,11 @@ check_review = rt.call(record, [
       rt.invoke(
         err,
         p,
-        [
+        A.join([
           "needed_evidence must be a STRING, got ",
           rt.format(rt.get(d, "needed_evidence"), 114, null),
           " — it is printed as operative FLAGGED text at the gate",
-        ].join("")
+        ], "")
       );
     }
     if (
@@ -3773,11 +3777,11 @@ check_review = rt.call(record, [
       s = loop30;
       v = rt.get(surf, s);
       if (rt.truth(rt.compare("notin", v, rt.tuple(["attacked", "no_surface"])))) {
-        rt.invoke(err, p, ["surfaces.", rt.format(s, -1, null), " must be attacked|no_surface"].join(""));
+        rt.invoke(err, p, A.join(["surfaces.", rt.format(s, -1, null), " must be attacked|no_surface"], ""));
       } else {
         if (rt.truth(rt.compare("eq", v, "no_surface"))) {
           if (rt.truth(rt.compare("in", s, ALWAYS_PRESENT_SURFACES))) {
-            rt.invoke(err, p, ["surfaces.", rt.format(s, -1, null), " cannot be no_surface"].join(""));
+            rt.invoke(err, p, A.join(["surfaces.", rt.format(s, -1, null), " cannot be no_surface"], ""));
           } else {
             if (
               rt.truth(
@@ -3789,11 +3793,11 @@ check_review = rt.call(record, [
               rt.invoke(
                 err,
                 p,
-                [
+                A.join([
                   "surfaces.",
                   rt.format(s, -1, null),
                   ": no_surface requires a concrete STRING reason (a stringified scalar is not a reason)",
-                ].join("")
+                ], "")
               );
             }
           }
@@ -3815,12 +3819,12 @@ check_review = rt.call(record, [
             rt.invoke(
               err,
               p,
-              [
+              A.join([
                 "surfaces.",
                 rt.format(s, -1, null),
                 " claims attacked but no attack row carries surface: ",
                 rt.format(s, -1, null),
-              ].join("")
+              ], "")
             );
           }
         }
@@ -3829,10 +3833,10 @@ check_review = rt.call(record, [
     for (const loop31 of rt.iter(attacks)) {
       a = loop31;
       if (rt.truth(rt.compare("notin", rt.get(a, "outcome"), rt.tuple(["landed", "survived"])))) {
-        rt.invoke(err, p, ["attack outcome ", rt.format(rt.get(a, "outcome"), 114, null), " invalid"].join(""));
+        rt.invoke(err, p, A.join(["attack outcome ", rt.format(rt.get(a, "outcome"), 114, null), " invalid"], ""));
       }
       if (rt.truth(rt.compare("notin", rt.get(a, "surface"), SURFACES))) {
-        rt.invoke(err, p, ["attack surface ", rt.format(rt.get(a, "surface"), 114, null), " invalid"].join(""));
+        rt.invoke(err, p, A.join(["attack surface ", rt.format(rt.get(a, "surface"), 114, null), " invalid"], ""));
       }
       if (
         rt.truth(
@@ -3875,11 +3879,11 @@ check_review = rt.call(record, [
         rt.invoke(
           err,
           p,
-          [
+          A.join([
             "revision_requests must be a LIST of non-blank strings, got ",
             rt.format(rt.attr(rt.invoke(type, rr), "__name__"), -1, null),
             " — it is the adversary's ONLY legal repair channel",
-          ].join("")
+          ], "")
         );
       } else {
         for (const loop32 of rt.iter(rr)) {
@@ -3888,7 +3892,7 @@ check_review = rt.call(record, [
             rt.invoke(
               err,
               p,
-              ["revision_requests entry ", rt.format(x, 114, null), " is not a non-blank STRING"].join("")
+              A.join(["revision_requests entry ", rt.format(x, 114, null), " is not a non-blank STRING"], "")
             );
           }
         }
@@ -3906,7 +3910,7 @@ check_review = rt.call(record, [
         rt.invoke(
           err,
           p,
-          ["evidence entry ", rt.format(e, 114, null), " is not a full observation id or CQ id"].join("")
+          A.join(["evidence entry ", rt.format(e, 114, null), " is not a full observation id or CQ id"], "")
         );
       }
     }
@@ -3968,11 +3972,11 @@ check_manifest = rt.call(record, [
       rt.invoke(
         err,
         p,
-        [
+        A.join([
           "repository.pin_waived must be a BOOLEAN, got ",
           rt.format(pw, 114, null),
           " — neither a string that says 'no' nor an integer may read as a waiver state",
-        ].join("")
+        ], "")
       );
       pw = null;
     }
@@ -4007,13 +4011,13 @@ check_manifest = rt.call(record, [
           rt.invoke(
             err,
             p,
-            [
+            A.join([
               "adapters entry ",
               rt.format(k, -1, null),
               " must be a non-blank STRING, got ",
               rt.format(rt.get(a, k), 114, null),
               " — a YAML integer joins nothing; the extractor tuple is text",
-            ].join("")
+            ], "")
           );
         }
       }
@@ -4035,12 +4039,12 @@ check_manifest = rt.call(record, [
         rt.invoke(
           err,
           p,
-          [
+          A.join([
             "agents.",
             rt.format(role, -1, null),
             ".model must be a non-blank STRING, got ",
             rt.format(rt.get(a, "model"), 114, null),
-          ].join("")
+          ], "")
         );
       }
       if (
@@ -4054,25 +4058,25 @@ check_manifest = rt.call(record, [
         rt.invoke(
           err,
           p,
-          [
+          A.join([
             "agents.",
             rt.format(role, -1, null),
             ".effort must be a non-blank STRING naming the launched reasoning-effort setting (default for a model without an effort control), got ",
             rt.format(rt.get(a, "effort"), 114, null),
-          ].join("")
+          ], "")
         );
       }
       if (rt.truth(rt.compare("ne", rt.get(a, "prompt"), expected_prompt))) {
         rt.invoke(
           err,
           p,
-          [
+          A.join([
             "agents.",
             rt.format(role, -1, null),
             ".prompt must be ",
             rt.format(expected_prompt, 114, null),
             " — the role-to-prompt binding is fixed; an omitted or swapped prompt path makes the digest lock meaningless",
-          ].join("")
+          ], "")
         );
       } else {
         f = rt.op("div", SKILL_DIR, expected_prompt);
@@ -4080,21 +4084,19 @@ check_manifest = rt.call(record, [
           rt.invoke(
             err,
             p,
-            [
+            A.join([
               "agents.",
               rt.format(role, -1, null),
               ": shipped prompt missing at ",
               rt.format(expected_prompt, -1, null),
-            ].join("")
+            ], "")
           );
         } else {
           if (rt.truth(rt.compare("ne", rt.invoke(sha12, rt.method(f, "read_bytes")), rt.get(a, "prompt_sha256_12")))) {
             rt.invoke(
               err,
               p,
-              ["agents.", rt.format(role, -1, null), ".prompt_sha256_12 does not match the shipped prompt bytes"].join(
-                ""
-              )
+              A.join(["agents.", rt.format(role, -1, null), ".prompt_sha256_12 does not match the shipped prompt bytes"], "")
             );
           }
         }
@@ -4147,12 +4149,12 @@ check_manifest = rt.call(record, [
         hc,
         "update",
         rt.method(
-          [
+          A.join([
             rt.format(rt.method(cf, "relative_to", rt.attr(SKILL_DIR, "parent")), -1, null),
             "\n",
             rt.format(rt.invoke(len, data), -1, null),
             "\n",
-          ].join(""),
+          ], ""),
           "encode"
         )
       );
@@ -4163,22 +4165,22 @@ check_manifest = rt.call(record, [
       rt.invoke(
         err,
         p,
-        [
+        A.join([
           "engine.validator_sha256_12 must equal the digest of the validator that judges this run (",
           rt.format(want_val, -1, null),
           ") — a manifest that cannot name its engine reconstructs nothing",
-        ].join("")
+        ], "")
       );
     }
     if (rt.truth(rt.compare("ne", rt.get(eng, "contracts_sha256_12"), want_con))) {
       rt.invoke(
         err,
         p,
-        [
+        A.join([
           "engine.contracts_sha256_12 must equal the framed digest of the FULL contract closure — shared schemas, rules, references, the namespace map, and the skill templates (",
           rt.format(want_con, -1, null),
           ")",
-        ].join("")
+        ], "")
       );
     }
     if (
@@ -4219,11 +4221,11 @@ check_manifest = rt.call(record, [
         rt.invoke(
           err,
           p,
-          [
+          A.join([
             "prior_index ",
             rt.format(pi, 114, null),
             " must be an ARCHIVED index (runs/<run_id>.index.yaml) — the current canonical index or any other live path is not a predecessor",
-          ].join("")
+          ], "")
         );
       }
       if (rt.truth(rt.compare("is", rt.invoke(need_hex, d, "prior_index_sha256_12", p, 12), null))) {
@@ -4246,7 +4248,7 @@ check_manifest = rt.call(record, [
           )
         )
       ) {
-        rt.invoke(err, p, [rt.format(k, -1, null), " must be a substantive reason (>=20 chars)"].join(""));
+        rt.invoke(err, p, A.join([rt.format(k, -1, null), " must be a substantive reason (>=20 chars)"], ""));
       }
     }
     return null;
@@ -4323,24 +4325,24 @@ cross_check_chain = rt.fn("cross_check_chain", (args, kwargs) => {
         rt.method(
           out,
           "append",
-          [
+          A.join([
             rt.format(p, -1, null),
             ": observation_refs entry ",
             rt.format(ref, 114, null),
             " is not a STRING id — quarantined from the join",
-          ].join("")
+          ], "")
         );
       } else {
         if (rt.truth(rt.compare("notin", ref, obs_ids))) {
           rt.method(
             out,
             "append",
-            [
+            A.join([
               rt.format(p, -1, null),
               ": observation_refs ",
               rt.format(ref, 114, null),
               " matches no scanned observation",
-            ].join("")
+            ], "")
           );
         }
       }
@@ -4354,24 +4356,24 @@ cross_check_chain = rt.fn("cross_check_chain", (args, kwargs) => {
       rt.method(
         out,
         "append",
-        [
+        A.join([
           rt.format(p, -1, null),
           ": identity_card_ref ",
           rt.format(rt.get(d, "identity_card_ref"), 114, null),
           " resolves to no IdentityCard",
-        ].join("")
+        ], "")
       );
     } else {
       if (rt.truth(rt.compare("ne", rt.get(ic, "hypothesis_ref"), rt.get(d, "hypothesis_ref")))) {
         rt.method(
           out,
           "append",
-          [
+          A.join([
             rt.format(p, -1, null),
             ": joins an IdentityCard of a DIFFERENT hypothesis (",
             rt.format(rt.get(ic, "hypothesis_ref"), 114, null),
             ") — cross-wired records are not an analysis",
-          ].join("")
+          ], "")
         );
       }
     }
@@ -4392,12 +4394,12 @@ cross_check_chain = rt.fn("cross_check_chain", (args, kwargs) => {
       rt.method(
         out,
         "append",
-        [
+        A.join([
           rt.format(p, -1, null),
           ": hypothesis_ref ",
           rt.format(hyp, 114, null),
           " resolves to no DenotationHypothesis",
-        ].join("")
+        ], "")
       );
     } else {
       nh = rt.truth(rt.invoke(isinstance, rt.get(dh, "null_hypothesis"), dict))
@@ -4417,7 +4419,7 @@ cross_check_chain = rt.fn("cross_check_chain", (args, kwargs) => {
         rt.method(
           out,
           "append",
-          [rt.format(p, -1, null), ": hypothesis ", rt.format(hyp, 114, null), " did NOT survive"].join("")
+          A.join([rt.format(p, -1, null), ": hypothesis ", rt.format(hyp, 114, null), " did NOT survive"], "")
         );
       }
     }
@@ -4426,19 +4428,19 @@ cross_check_chain = rt.fn("cross_check_chain", (args, kwargs) => {
       rt.method(
         out,
         "append",
-        [
+        A.join([
           rt.format(p, -1, null),
           ": identity_card_ref ",
           rt.format(icr, 114, null),
           " resolves to no IdentityCard",
-        ].join("")
+        ], "")
       );
     } else {
       if (rt.truth(rt.compare("ne", rt.get(ic, "hypothesis_ref"), hyp))) {
         rt.method(
           out,
           "append",
-          [
+          A.join([
             rt.format(p, -1, null),
             ": identity card ",
             rt.format(icr, 114, null),
@@ -4447,7 +4449,7 @@ cross_check_chain = rt.fn("cross_check_chain", (args, kwargs) => {
             ", not this proposal's ",
             rt.format(hyp, 114, null),
             " — an OTP may not borrow another referent's identity analysis",
-          ].join("")
+          ], "")
         );
       }
     }
@@ -4456,35 +4458,35 @@ cross_check_chain = rt.fn("cross_check_chain", (args, kwargs) => {
       rt.method(
         out,
         "append",
-        [rt.format(p, -1, null), ": no FoundationalAnalysis covers hypothesis ", rt.format(hyp, 114, null)].join("")
+        A.join([rt.format(p, -1, null), ": no FoundationalAnalysis covers hypothesis ", rt.format(hyp, 114, null)], "")
       );
     } else {
       if (rt.truth(rt.compare("ne", rt.get(fa, "identity_card_ref"), icr))) {
         rt.method(
           out,
           "append",
-          [
+          A.join([
             rt.format(p, -1, null),
             ": its FoundationalAnalysis joins card ",
             rt.format(rt.get(fa, "identity_card_ref"), 114, null),
             ", the proposal joins ",
             rt.format(icr, 114, null),
             " — the closure must be ONE card",
-          ].join("")
+          ], "")
         );
       }
       if (rt.truth(rt.compare("ne", rt.get(fa, "verdict"), rt.get(d, "foundational_status")))) {
         rt.method(
           out,
           "append",
-          [
+          A.join([
             rt.format(p, -1, null),
             ": foundational_status ",
             rt.format(rt.get(d, "foundational_status"), 114, null),
             " contradicts the analysis verdict ",
             rt.format(rt.get(fa, "verdict"), 114, null),
             " — the proposal does not get to relabel the analysis",
-          ].join("")
+          ], "")
         );
       }
       if (
@@ -4524,10 +4526,10 @@ cross_check_chain = rt.fn("cross_check_chain", (args, kwargs) => {
           rt.method(
             out,
             "append",
-            [
+            A.join([
               rt.format(p, -1, null),
               ": the analysis lists a still-viable rival model but there is ONE proposal and no open_issues entry — the forbidden silent merge",
-            ].join("")
+            ], "")
           );
         }
       }
@@ -4593,7 +4595,7 @@ cross_check_support_graph = rt.fn("cross_check_support_graph", (args, kwargs) =>
           rt.method(
             out,
             "append",
-            [rt.format(p, -1, null), ": semantic_support_for ", rt.format(s, 114, null), " does not resolve"].join("")
+            A.join([rt.format(p, -1, null), ": semantic_support_for ", rt.format(s, 114, null), " does not resolve"], "")
           );
         } else {
           if (
@@ -4604,12 +4606,12 @@ cross_check_support_graph = rt.fn("cross_check_support_graph", (args, kwargs) =>
             rt.method(
               out,
               "append",
-              [
+              A.join([
                 rt.format(p, -1, null),
                 ": semantic_support_for ",
                 rt.format(s, 114, null),
                 " targets a term with no decision-CQ warrant",
-              ].join("")
+              ], "")
             );
           }
         }
@@ -4618,12 +4620,12 @@ cross_check_support_graph = rt.fn("cross_check_support_graph", (args, kwargs) =>
           rt.method(
             out,
             "append",
-            [
+            A.join([
               rt.format(p, -1, null),
               ": semantic_support_for IRI ",
               rt.format(s, 114, null),
               " matches no DIGEST-FRESH steward-accepted proposal — a mutated or unratified IRI is not a ratified term",
-            ].join("")
+            ], "")
           );
         }
       }
@@ -4686,14 +4688,14 @@ cross_check_rats = rt.fn("cross_check_rats", (args, kwargs) => {
       rt.method(
         out,
         "append",
-        [
+        A.join([
           rt.format(p, -1, null),
           ": second ratification for ",
           rt.format(ref, -1, null),
           " (first: ",
           rt.format(rt.item(seen_ref, ref), -1, null),
           ")",
-        ].join("")
+        ], "")
       );
     }
     rt.setItem(seen_ref, ref, rt.invoke(str, p));
@@ -4702,19 +4704,17 @@ cross_check_rats = rt.fn("cross_check_rats", (args, kwargs) => {
       rt.method(
         out,
         "append",
-        [rt.format(p, -1, null), ": proposal_ref ", rt.format(ref, 114, null), " does not resolve to a proposal"].join(
-          ""
-        )
+        A.join([rt.format(p, -1, null), ": proposal_ref ", rt.format(ref, 114, null), " does not resolve to a proposal"], "")
       );
     } else {
       if (rt.truth(rt.compare("ne", rt.get(d, "proposal_sha256"), rt.get(otp_digests, ref)))) {
         rt.method(
           out,
           "append",
-          [
+          A.join([
             rt.format(p, -1, null),
             ": STALE ratification — the proposal's bytes changed after the steward decided; the decision authorizes the bytes the steward saw, nothing later",
-          ].join("")
+          ], "")
         );
       }
       local = rt.invoke(
@@ -4734,11 +4734,11 @@ cross_check_rats = rt.fn("cross_check_rats", (args, kwargs) => {
           rt.method(
             out,
             "append",
-            [
+            A.join([
               rt.format(p, -1, null),
               ": term name too short — the verbatim must contain the full proposal id ",
               rt.format(ref, 114, null),
-            ].join("")
+            ], "")
           );
         }
       } else {
@@ -4753,7 +4753,7 @@ cross_check_rats = rt.fn("cross_check_rats", (args, kwargs) => {
                   return rt.method(
                     re,
                     "search",
-                    ["\\b", rt.format(rt.method(re, "escape", n), -1, null), "\\b"].join(""),
+                    A.join(["\\b", rt.format(rt.method(re, "escape", n), -1, null), "\\b"], ""),
                     verb,
                     rt.attr(re, "I")
                   );
@@ -4765,12 +4765,12 @@ cross_check_rats = rt.fn("cross_check_rats", (args, kwargs) => {
           rt.method(
             out,
             "append",
-            [
+            A.join([
               rt.format(p, -1, null),
               ": verbatim_decision does not name this proposal (",
               rt.format(local, 114, null),
               ")",
-            ].join("")
+            ], "")
           );
         }
       }
@@ -4780,11 +4780,11 @@ cross_check_rats = rt.fn("cross_check_rats", (args, kwargs) => {
       rt.method(
         out,
         "append",
-        [
+        A.join([
           rt.format(p, -1, null),
           ": verbatim_decision is byte-identical to ",
           rt.format(rt.item(seen_verbatim, key), -1, null),
-        ].join("")
+        ], "")
       );
     } else {
       rt.setItem(seen_verbatim, key, rt.invoke(str, p));
@@ -4814,7 +4814,7 @@ check_prior_rows = rt.fn("check_prior_rows", (args, kwargs) => {
   for (const loop48 of rt.iter(rt.or(rows, () => []))) {
     r = loop48;
     if (rt.truth(!rt.truth(rt.invoke(isinstance, r, dict)))) {
-      rt.method(out, "append", ["prior_index row ", rt.format(r, 114, null), " is not a mapping"].join(""));
+      rt.method(out, "append", A.join(["prior_index row ", rt.format(r, 114, null), " is not a mapping"], ""));
       continue;
     }
     obs = rt.get(r, "observation");
@@ -4822,7 +4822,7 @@ check_prior_rows = rt.fn("check_prior_rows", (args, kwargs) => {
       rt.method(
         out,
         "append",
-        ["prior_index row observation ", rt.format(obs, 114, null), " is not a STRING id"].join("")
+        A.join(["prior_index row observation ", rt.format(obs, 114, null), " is not a STRING id"], "")
       );
       continue;
     }
@@ -4830,22 +4830,22 @@ check_prior_rows = rt.fn("check_prior_rows", (args, kwargs) => {
       rt.method(
         out,
         "append",
-        [
+        A.join([
           "prior_index row observation ",
           rt.format(obs, 114, null),
           " does not match the (so|po):sha256:<64hex> id grammar",
-        ].join("")
+        ], "")
       );
     }
     if (rt.truth(rt.compare("in", obs, seen))) {
       rt.method(
         out,
         "append",
-        [
+        A.join([
           "prior_index DUPLICATE row for ",
           rt.format(obs, -1, null),
           " — last-wins lookup would suppress the re-park refusal",
-        ].join("")
+        ], "")
       );
     }
     rt.method(seen, "add", obs);
@@ -4854,12 +4854,12 @@ check_prior_rows = rt.fn("check_prior_rows", (args, kwargs) => {
       rt.method(
         out,
         "append",
-        [
+        A.join([
           "prior_index row ",
           rt.format(obs, -1, null),
           ": invalid/missing outcome ",
           rt.format(outcome, 114, null),
-        ].join("")
+        ], "")
       );
     }
     cfp = rt.get(r, "carried_from_prior");
@@ -4867,12 +4867,12 @@ check_prior_rows = rt.fn("check_prior_rows", (args, kwargs) => {
       rt.method(
         out,
         "append",
-        [
+        A.join([
           "prior_index row ",
           rt.format(obs, -1, null),
           ": carried_from_prior must be a BOOLEAN, got ",
           rt.format(cfp, 114, null),
-        ].join("")
+        ], "")
       );
     }
     if (
@@ -4883,13 +4883,13 @@ check_prior_rows = rt.fn("check_prior_rows", (args, kwargs) => {
       rt.method(
         out,
         "append",
-        [
+        A.join([
           "prior_index row ",
           rt.format(obs, -1, null),
           ": carried row cannot be ",
           rt.format(outcome, 114, null),
           " — nothing observed in that run supports it",
-        ].join("")
+        ], "")
       );
     }
     if (rt.truth(rt.compare("eq", outcome, "irrelevant"))) {
@@ -4904,11 +4904,11 @@ check_prior_rows = rt.fn("check_prior_rows", (args, kwargs) => {
         rt.method(
           out,
           "append",
-          [
+          A.join([
             "prior_index row ",
             rt.format(obs, -1, null),
             ": irrelevant needs a concrete reason (same meter as the live index)",
-          ].join("")
+          ], "")
         );
       }
     }
@@ -4918,14 +4918,14 @@ check_prior_rows = rt.fn("check_prior_rows", (args, kwargs) => {
         rt.method(
           out,
           "append",
-          [
+          A.join([
             "prior_index row ",
             rt.format(obs, -1, null),
             ": ",
             rt.format(k, -1, null),
             " must be a STRING, got ",
             rt.format(rt.get(r, k), 114, null),
-          ].join("")
+          ], "")
         );
       }
     }
@@ -4940,7 +4940,7 @@ check_prior_rows = rt.fn("check_prior_rows", (args, kwargs) => {
         rt.method(
           out,
           "append",
-          ["prior_index row ", rt.format(obs, -1, null), ": unresolved requires needed_evidence"].join("")
+          A.join(["prior_index row ", rt.format(obs, -1, null), ": unresolved requires needed_evidence"], "")
         );
       }
       since = rt.get(r, "since");
@@ -4955,7 +4955,7 @@ check_prior_rows = rt.fn("check_prior_rows", (args, kwargs) => {
         rt.method(
           out,
           "append",
-          ["prior_index row ", rt.format(obs, -1, null), ": since must be EXACTLY YYYY-MM-DD"].join("")
+          A.join(["prior_index row ", rt.format(obs, -1, null), ": since must be EXACTLY YYYY-MM-DD"], "")
         );
       } else {
         date = rt.attr(rt.module("datetime"), "date");
@@ -4964,7 +4964,7 @@ check_prior_rows = rt.fn("check_prior_rows", (args, kwargs) => {
             rt.method(
               out,
               "append",
-              ["prior_index row ", rt.format(obs, -1, null), ": since is in the future"].join("")
+              A.join(["prior_index row ", rt.format(obs, -1, null), ": since is in the future"], "")
             );
           }
         } catch (caught) {
@@ -4972,7 +4972,7 @@ check_prior_rows = rt.fn("check_prior_rows", (args, kwargs) => {
             rt.method(
               out,
               "append",
-              ["prior_index row ", rt.format(obs, -1, null), ": since is not a real date"].join("")
+              A.join(["prior_index row ", rt.format(obs, -1, null), ": since is not a real date"], "")
             );
           } else {
             throw caught;
@@ -4986,7 +4986,7 @@ check_prior_rows = rt.fn("check_prior_rows", (args, kwargs) => {
         rt.method(
           out,
           "append",
-          [
+          A.join([
             "prior_index row ",
             rt.format(obs, -1, null),
             ": ",
@@ -4994,7 +4994,7 @@ check_prior_rows = rt.fn("check_prior_rows", (args, kwargs) => {
             " ref ",
             rt.format(ref, 114, null),
             " is not a non-blank STRING",
-          ].join("")
+          ], "")
         );
       }
     }
@@ -5050,7 +5050,7 @@ cross_check_rejections = rt.fn("cross_check_rejections", (args, kwargs) => {
         )
       )
     ) {
-      rt.method(out, "append", [rt.format(p, -1, null), ": reject decision with no rejection-ledger record"].join(""));
+      rt.method(out, "append", A.join([rt.format(p, -1, null), ": reject decision with no rejection-ledger record"], ""));
     }
   }
   seen_rej = rt.dict([]);
@@ -5062,14 +5062,14 @@ cross_check_rejections = rt.fn("cross_check_rejections", (args, kwargs) => {
       rt.method(
         out,
         "append",
-        [
+        A.join([
           rt.format(p, -1, null),
           ": DUPLICATE rejection-ledger row for ",
           rt.format(ref, -1, null),
           " (also ",
           rt.format(rt.item(seen_rej, ref), -1, null),
           ") — one ledger entry per proposal",
-        ].join("")
+        ], "")
       );
     }
     rt.setItem(seen_rej, ref, rt.invoke(str, p));
@@ -5077,24 +5077,24 @@ cross_check_rejections = rt.fn("cross_check_rejections", (args, kwargs) => {
       rt.method(
         out,
         "append",
-        [
+        A.join([
           rt.format(p, -1, null),
           ": rejection ledger names ",
           rt.format(ref, 114, null),
           " but no such proposal is in the scan — a ledger row for a ghost proposal suppresses future proposals nobody rejected",
-        ].join("")
+        ], "")
       );
     }
     if (rt.truth(rt.compare("notin", ref, reject_rats))) {
       rt.method(
         out,
         "append",
-        [
+        A.join([
           rt.format(p, -1, null),
           ": rejection ledger row for ",
           rt.format(ref, -1, null),
           " has NO decision: reject ratification — the ledger records a steward rejection; without the ratification it is authority nobody authored",
-        ].join("")
+        ], "")
       );
     } else {
       rat_rationale = rt.item(reject_rats, ref);
@@ -5111,12 +5111,12 @@ cross_check_rejections = rt.fn("cross_check_rejections", (args, kwargs) => {
         rt.method(
           out,
           "append",
-          [
+          A.join([
             rt.format(p, -1, null),
             ": rejection-ledger rationale for ",
             rt.format(ref, -1, null),
             " is NOT the ratification's rationale — the ledger must carry the steward's OWN reason; a substituted reason suppresses future proposals on authority the steward never gave",
-          ].join("")
+          ], "")
         );
       }
     }
@@ -5209,12 +5209,12 @@ cross_check_review_binding = rt.fn("cross_check_review_binding", (args, kwargs) 
       rt.method(
         out,
         "append",
-        [
+        A.join([
           rt.format(p, -1, null),
           ": review target ",
           rt.format(tgt, 114, null),
           " resolves to NO scanned proposal — an orphan review is authority bound to nothing, and pre-planted history for a future id",
-        ].join("")
+        ], "")
       );
     }
   }
@@ -5291,7 +5291,7 @@ cross_check_review_binding = rt.fn("cross_check_review_binding", (args, kwargs) 
       rt.method(
         out,
         "append",
-        [
+        A.join([
           rt.format(p, -1, null),
           ": SECOND review at round ",
           rt.format(r, -1, null),
@@ -5300,7 +5300,7 @@ cross_check_review_binding = rt.fn("cross_check_review_binding", (args, kwargs) 
           " (first: ",
           rt.format(rt.item(prev, r), -1, null),
           ") — two files cannot both be one round; history is a sequence, not a pile",
-        ].join("")
+        ], "")
       );
     }
     rt.setItem(prev, r, rt.invoke(str, p));
@@ -5337,12 +5337,12 @@ cross_check_review_binding = rt.fn("cross_check_review_binding", (args, kwargs) 
           rt.method(
             out,
             "append",
-            [
+            A.join([
               rt.format(p, -1, null),
               ": INDETERMINATE on the SAME proposal bytes a FAIL already judged (",
               rt.format(tgt, -1, null),
               ") — an abstention does not retire a FAIL; only CHANGED bytes with revision_log coverage do",
-            ].join("")
+            ], "")
           );
         }
         rt.method(
@@ -5364,12 +5364,12 @@ cross_check_review_binding = rt.fn("cross_check_review_binding", (args, kwargs) 
             rt.method(
               out,
               "append",
-              [
+              A.join([
                 rt.format(p, -1, null),
                 ": PASS on the SAME proposal bytes a FAIL (or a landed-attack INDETERMINATE) already judged (",
                 rt.format(tgt, -1, null),
                 ") — revision means the bytes change, not the verdict",
-              ].join("")
+              ], "")
             );
           } else {
             if (rt.truth(rt.get(failed, tgt))) {
@@ -5397,12 +5397,12 @@ cross_check_review_binding = rt.fn("cross_check_review_binding", (args, kwargs) 
                   rt.method(
                     out,
                     "append",
-                    [
+                    A.join([
                       rt.format(p, -1, null),
                       ": PASS after FAIL without a revision_log entry naming failed digest ",
                       rt.format(rt.item(fd, rt.slice(undefined, 12, undefined)), -1, null),
                       "…",
-                    ].join("")
+                    ], "")
                   );
                 } else {
                   unanswered = rt.op(
@@ -5414,14 +5414,14 @@ cross_check_review_binding = rt.fn("cross_check_review_binding", (args, kwargs) 
                     rt.method(
                       out,
                       "append",
-                      [
+                      A.join([
                         rt.format(p, -1, null),
                         ": revision_log for failed digest ",
                         rt.format(rt.item(fd, rt.slice(undefined, 12, undefined)), -1, null),
                         "… does not address the FAIL's landed attack rule(s) ",
                         rt.format(rt.invoke(sorted, unanswered), -1, null),
                         " — a log entry that answers none of the attacks that landed is a guestbook signature, not a revision",
-                      ].join("")
+                      ], "")
                     );
                   }
                 }
@@ -5443,13 +5443,13 @@ cross_check_review_binding = rt.fn("cross_check_review_binding", (args, kwargs) 
       rt.method(
         out,
         "append",
-        [
+        A.join([
           "reviews for ",
           rt.format(tgt, -1, null),
           ": rounds ",
           rt.format(rt.invoke(sorted, rs), -1, null),
           " are non-contiguous — a deleted or skipped round is deleted history",
-        ].join("")
+        ], "")
       );
     }
   }
@@ -5563,11 +5563,11 @@ cross_check_index = rt.fn("cross_check_index", (args, kwargs) => {
     rt.method(
       out,
       "append",
-      [
+      A.join([
         rt.format(idx_path, -1, null),
         ": index must be a LIST of rows, got ",
         rt.format(rt.attr(rt.invoke(type, rows), "__name__"), -1, null),
-      ].join("")
+      ], "")
     );
     return out;
   }
@@ -5577,7 +5577,7 @@ cross_check_index = rt.fn("cross_check_index", (args, kwargs) => {
       rt.method(
         out,
         "append",
-        [rt.format(idx_path, -1, null), ": row ", rt.format(r, 114, null), " is not a mapping"].join("")
+        A.join([rt.format(idx_path, -1, null), ": row ", rt.format(r, 114, null), " is not a mapping"], "")
       );
       continue;
     }
@@ -5587,12 +5587,12 @@ cross_check_index = rt.fn("cross_check_index", (args, kwargs) => {
       rt.method(
         out,
         "append",
-        [
+        A.join([
           rt.format(idx_path, -1, null),
           ": row observation ",
           rt.format(obs, 114, null),
           " is not a STRING id — malformed authority is quarantined from joins, never hashed",
-        ].join("")
+        ], "")
       );
       continue;
     }
@@ -5600,7 +5600,7 @@ cross_check_index = rt.fn("cross_check_index", (args, kwargs) => {
       rt.method(
         out,
         "append",
-        [rt.format(idx_path, -1, null), ": duplicate row for ", rt.format(obs, -1, null)].join("")
+        A.join([rt.format(idx_path, -1, null), ": duplicate row for ", rt.format(obs, -1, null)], "")
       );
     }
     rt.method(indexed, "add", obs);
@@ -5609,13 +5609,13 @@ cross_check_index = rt.fn("cross_check_index", (args, kwargs) => {
       rt.method(
         out,
         "append",
-        [
+        A.join([
           rt.format(idx_path, -1, null),
           ": row ",
           rt.format(obs, -1, null),
           ": carried_from_prior must be a BOOLEAN, got ",
           rt.format(cfp, 114, null),
-        ].join("")
+        ], "")
       );
     }
     carried = rt.compare("is", cfp, true);
@@ -5624,38 +5624,38 @@ cross_check_index = rt.fn("cross_check_index", (args, kwargs) => {
         rt.method(
           out,
           "append",
-          [
+          A.join([
             rt.format(idx_path, -1, null),
             ": row ",
             rt.format(obs, -1, null),
             ": carried_from_prior but the id is NOT in the prior index — carrying an invented ghost is denominator padding, not drift accounting",
-          ].join("")
+          ], "")
         );
       }
       if (rt.truth(rt.compare("in", obs, seen_obs))) {
         rt.method(
           out,
           "append",
-          [
+          A.join([
             rt.format(idx_path, -1, null),
             ": row ",
             rt.format(obs, -1, null),
             ": carried_from_prior on an observation THIS run emitted — carried means the parser no longer produces it; a live observation marked carried is a denominator bypass",
-          ].join("")
+          ], "")
         );
       }
       if (rt.truth(rt.compare("notin", outcome, rt.tuple(["irrelevant", "unresolved"])))) {
         rt.method(
           out,
           "append",
-          [
+          A.join([
             rt.format(idx_path, -1, null),
             ": row ",
             rt.format(obs, -1, null),
             ": a carried (retired/parked) observation cannot be ",
             rt.format(outcome, 114, null),
             " — nothing observed THIS run supports it",
-          ].join("")
+          ], "")
         );
       }
     } else {
@@ -5663,9 +5663,7 @@ cross_check_index = rt.fn("cross_check_index", (args, kwargs) => {
         rt.method(
           out,
           "append",
-          [rt.format(idx_path, -1, null), ": row ", rt.format(obs, -1, null), " matches no scanned observation"].join(
-            ""
-          )
+          A.join([rt.format(idx_path, -1, null), ": row ", rt.format(obs, -1, null), " matches no scanned observation"], "")
         );
       }
     }
@@ -5674,7 +5672,7 @@ cross_check_index = rt.fn("cross_check_index", (args, kwargs) => {
       rt.method(
         flags,
         "append",
-        [
+        A.join([
           rt.format(idx_path, -1, null),
           ": row ",
           rt.format(obs, -1, null),
@@ -5690,7 +5688,7 @@ cross_check_index = rt.fn("cross_check_index", (args, kwargs) => {
             null
           ),
           ") — the steward judges whether it is truthful",
-        ].join("")
+        ], "")
       );
     } else {
       if (
@@ -5705,14 +5703,14 @@ cross_check_index = rt.fn("cross_check_index", (args, kwargs) => {
         rt.method(
           flags,
           "append",
-          [
+          A.join([
             rt.format(idx_path, -1, null),
             ": row ",
             rt.format(obs, -1, null),
             ": prior-UNRESOLVED row re-dispositioned IRRELEVANT (",
             rt.format(rt.invoke(str, rt.get(r, "reason")), 114, null),
             ") — the steward judges whether this retirement is truthful",
-          ].join("")
+          ], "")
         );
       }
     }
@@ -5720,13 +5718,13 @@ cross_check_index = rt.fn("cross_check_index", (args, kwargs) => {
       rt.method(
         out,
         "append",
-        [
+        A.join([
           rt.format(idx_path, -1, null),
           ": row ",
           rt.format(obs, -1, null),
           ": invalid outcome ",
           rt.format(outcome, 114, null),
-        ].join("")
+        ], "")
       );
       continue;
     }
@@ -5736,14 +5734,14 @@ cross_check_index = rt.fn("cross_check_index", (args, kwargs) => {
       rt.method(
         out,
         "append",
-        [
+        A.join([
           rt.format(idx_path, -1, null),
           ": row ",
           rt.format(obs, -1, null),
           ": reason must be a STRING, got ",
           rt.format(rt.get(r, "reason"), 114, null),
           " — steward-facing prose is text",
-        ].join("")
+        ], "")
       );
     }
     if (
@@ -5757,13 +5755,13 @@ cross_check_index = rt.fn("cross_check_index", (args, kwargs) => {
       rt.method(
         out,
         "append",
-        [
+        A.join([
           rt.format(idx_path, -1, null),
           ": row ",
           rt.format(obs, -1, null),
           ": needed_evidence must be a STRING, got ",
           rt.format(rt.get(r, "needed_evidence"), 114, null),
-        ].join("")
+        ], "")
       );
     }
     if (rt.truth(rt.compare("eq", outcome, "irrelevant"))) {
@@ -5786,12 +5784,12 @@ cross_check_index = rt.fn("cross_check_index", (args, kwargs) => {
         rt.method(
           out,
           "append",
-          [
+          A.join([
             rt.format(idx_path, -1, null),
             ": row ",
             rt.format(obs, -1, null),
             ": irrelevant needs a concrete reason",
-          ].join("")
+          ], "")
         );
       }
     } else {
@@ -5805,7 +5803,7 @@ cross_check_index = rt.fn("cross_check_index", (args, kwargs) => {
           rt.method(
             out,
             "append",
-            [
+            A.join([
               rt.format(idx_path, -1, null),
               ": row ",
               rt.format(obs, -1, null),
@@ -5814,7 +5812,7 @@ cross_check_index = rt.fn("cross_check_index", (args, kwargs) => {
               " ref ",
               rt.format(ref, 114, null),
               " must resolve",
-            ].join("")
+            ], "")
           );
         } else {
           if (
@@ -5827,12 +5825,12 @@ cross_check_index = rt.fn("cross_check_index", (args, kwargs) => {
             rt.method(
               out,
               "append",
-              [
+              A.join([
                 rt.format(idx_path, -1, null),
                 ": row ",
                 rt.format(obs, -1, null),
                 ": mapped ref is not a reuse proposal",
-              ].join("")
+              ], "")
             );
           }
           dh = rt.or(rt.get(dh_by, rt.invoke(skey, rt.get(tgt, "hypothesis_ref"))), () => rt.dict([]));
@@ -5840,14 +5838,14 @@ cross_check_index = rt.fn("cross_check_index", (args, kwargs) => {
             rt.method(
               out,
               "append",
-              [
+              A.join([
                 rt.format(idx_path, -1, null),
                 ": row ",
                 rt.format(obs, -1, null),
                 ": proposal ",
                 rt.format(ref, 114, null),
                 " does not cite this observation in its hypothesis evidence — closing an observation with someone else's proposal skips its analysis",
-              ].join("")
+              ], "")
             );
           }
         }
@@ -5865,12 +5863,12 @@ cross_check_index = rt.fn("cross_check_index", (args, kwargs) => {
           rt.method(
             out,
             "append",
-            [
+            A.join([
               rt.format(idx_path, -1, null),
               ": row ",
               rt.format(obs, -1, null),
               ": unresolved requires needed_evidence",
-            ].join("")
+            ], "")
           );
         }
         since = rt.invoke(
@@ -5881,12 +5879,12 @@ cross_check_index = rt.fn("cross_check_index", (args, kwargs) => {
           rt.method(
             out,
             "append",
-            [
+            A.join([
               rt.format(idx_path, -1, null),
               ": row ",
               rt.format(obs, -1, null),
               ": since must be EXACTLY YYYY-MM-DD",
-            ].join("")
+            ], "")
           );
         } else {
           try {
@@ -5894,7 +5892,7 @@ cross_check_index = rt.fn("cross_check_index", (args, kwargs) => {
               rt.method(
                 out,
                 "append",
-                [rt.format(idx_path, -1, null), ": row ", rt.format(obs, -1, null), ": since is in the future"].join("")
+                A.join([rt.format(idx_path, -1, null), ": row ", rt.format(obs, -1, null), ": since is in the future"], "")
               );
             }
           } catch (caught) {
@@ -5902,9 +5900,7 @@ cross_check_index = rt.fn("cross_check_index", (args, kwargs) => {
               rt.method(
                 out,
                 "append",
-                [rt.format(idx_path, -1, null), ": row ", rt.format(obs, -1, null), ": since is not a real date"].join(
-                  ""
-                )
+                A.join([rt.format(idx_path, -1, null), ": row ", rt.format(obs, -1, null), ": since is not a real date"], "")
               );
             } else {
               throw caught;
@@ -5934,12 +5930,12 @@ cross_check_index = rt.fn("cross_check_index", (args, kwargs) => {
           rt.method(
             out,
             "append",
-            [
+            A.join([
               rt.format(idx_path, -1, null),
               ": row ",
               rt.format(obs, -1, null),
               ": re-parked VERBATIM from the prior run",
-            ].join("")
+            ], "")
           );
         }
       }
@@ -5952,12 +5948,12 @@ cross_check_index = rt.fn("cross_check_index", (args, kwargs) => {
       rt.method(
         out,
         "append",
-        [
+        A.join([
           rt.format(idx_path, -1, null),
           ": row ",
           rt.format(obs, -1, null),
           ": unrepresentable_construct observations may only be unresolved or irrelevant",
-        ].join("")
+        ], "")
       );
     }
   }
@@ -5966,7 +5962,7 @@ cross_check_index = rt.fn("cross_check_index", (args, kwargs) => {
     rt.method(
       out,
       "append",
-      [
+      A.join([
         rt.format(idx_path, -1, null),
         ": ",
         rt.format(rt.invoke(len, missing), -1, null),
@@ -5986,7 +5982,7 @@ cross_check_index = rt.fn("cross_check_index", (args, kwargs) => {
           -1,
           null
         ),
-      ].join("")
+      ], "")
     );
   }
   return out;
@@ -6016,12 +6012,12 @@ safe_join = rt.fn("safe_join", (args, kwargs) => {
     rt.invoke(
       err,
       p,
-      [
+      A.join([
         rt.format(what, -1, null),
         " ",
         rt.format(rel, 114, null),
         " is absolute — pinned paths are relative to the root",
-      ].join("")
+      ], "")
     );
     return null;
   }
@@ -6042,14 +6038,14 @@ safe_join = rt.fn("safe_join", (args, kwargs) => {
       rt.invoke(
         err,
         p,
-        [
+        A.join([
           rt.format(what, -1, null),
           " ",
           rt.format(rel, 114, null),
           " cannot be resolved (",
           rt.format(ex, -1, null),
           ") — fails CLOSED as a violation, never a crash",
-        ].join("")
+        ], "")
       );
       return null;
     } else {
@@ -6064,7 +6060,7 @@ safe_join = rt.fn("safe_join", (args, kwargs) => {
       )
     )
   ) {
-    rt.invoke(err, p, [rt.format(what, -1, null), " ", rt.format(rel, 114, null), " escapes the pinned root"].join(""));
+    rt.invoke(err, p, A.join([rt.format(what, -1, null), " ", rt.format(rel, 114, null), " escapes the pinned root"], ""));
     return null;
   }
   return target;
@@ -6100,12 +6096,12 @@ make_pinned_reader = rt.fn("make_pinned_reader", (args, kwargs) => {
       rt.method(
         out,
         "append",
-        [
+        A.join([
           rt.format(where, -1, null),
           ": consumed path ",
           rt.format(raw, 114, null),
           " contains a raw '..' component — parent traversal is rejected BEFORE normalization, in-repo cancellation included",
-        ].join("")
+        ], "")
       );
       return null;
     }
@@ -6125,7 +6121,7 @@ make_pinned_reader = rt.fn("make_pinned_reader", (args, kwargs) => {
       rt.method(
         out,
         "append",
-        [rt.format(where, -1, null), ": consumed path ", rt.format(rel, 114, null), " is absolute/empty"].join("")
+        A.join([rt.format(where, -1, null), ": consumed path ", rt.format(rel, 114, null), " is absolute/empty"], "")
       );
       return null;
     }
@@ -6133,7 +6129,7 @@ make_pinned_reader = rt.fn("make_pinned_reader", (args, kwargs) => {
       rt.method(
         out,
         "append",
-        [rt.format(where, -1, null), ": consumed path ", rt.format(rel, 114, null), " escapes the pinned root"].join("")
+        A.join([rt.format(where, -1, null), ": consumed path ", rt.format(rel, 114, null), " escapes the pinned root"], "")
       );
       return null;
     }
@@ -6152,12 +6148,12 @@ make_pinned_reader = rt.fn("make_pinned_reader", (args, kwargs) => {
         rt.method(
           out,
           "append",
-          [
+          A.join([
             rt.format(where, -1, null),
             ": git ls-files for ",
             rt.format(rel_n, 114, null),
             " TIMED OUT — fails CLOSED as a violation, never a crash",
-          ].join("")
+          ], "")
         );
         return null;
       } else {
@@ -6175,12 +6171,12 @@ make_pinned_reader = rt.fn("make_pinned_reader", (args, kwargs) => {
       rt.method(
         out,
         "append",
-        [
+        A.join([
           rt.format(where, -1, null),
           ": consumed path ",
           rt.format(rel_n, 114, null),
           " is NOT tracked at the pinned commit — untracked bytes are not pinned evidence",
-        ].join("")
+        ], "")
       );
       return null;
     }
@@ -6189,14 +6185,14 @@ make_pinned_reader = rt.fn("make_pinned_reader", (args, kwargs) => {
       rt.method(
         out,
         "append",
-        [
+        A.join([
           rt.format(where, -1, null),
           ": consumed path ",
           rt.format(rel_n, 114, null),
           " is a symlink/submodule (mode ",
           rt.format(mode, -1, null),
           ") — evidence is a blob, not a pointer to bytes outside the pin",
-        ].join("")
+        ], "")
       );
       return null;
     }
@@ -6204,7 +6200,7 @@ make_pinned_reader = rt.fn("make_pinned_reader", (args, kwargs) => {
       try {
         typ = rt.call(
           rt.attr(subprocess, "run"),
-          [["git", "-C", rt.invoke(str, repo_root), "cat-file", "-t", ["HEAD:", rt.format(rel_n, -1, null)].join("")]],
+          [["git", "-C", rt.invoke(str, repo_root), "cat-file", "-t", A.join(["HEAD:", rt.format(rel_n, -1, null)], "")]],
           { capture_output: true, text: true, timeout: 10 }
         );
         if (
@@ -6217,14 +6213,14 @@ make_pinned_reader = rt.fn("make_pinned_reader", (args, kwargs) => {
           rt.method(
             out,
             "append",
-            [
+            A.join([
               rt.format(where, -1, null),
               ": HEAD:",
               rt.format(rel_n, -1, null),
               " is ",
               rt.format(rt.method(rt.attr(typ, "stdout"), "strip"), 114, null),
               ", not a blob — the dirty waiver reads worktree bytes but does not waive object-type authentication",
-            ].join("")
+            ], "")
           );
           return null;
         }
@@ -6233,12 +6229,12 @@ make_pinned_reader = rt.fn("make_pinned_reader", (args, kwargs) => {
           rt.method(
             out,
             "append",
-            [
+            A.join([
               rt.format(where, -1, null),
               ": git cat-file for ",
               rt.format(rel_n, 114, null),
               " TIMED OUT — fails CLOSED",
-            ].join("")
+            ], "")
           );
           return null;
         } else {
@@ -6253,14 +6249,14 @@ make_pinned_reader = rt.fn("make_pinned_reader", (args, kwargs) => {
           rt.method(
             out,
             "append",
-            [
+            A.join([
               rt.format(where, -1, null),
               ": cannot read ",
               rt.format(rel_n, 114, null),
               " (",
               rt.format(ex, -1, null),
               ")",
-            ].join("")
+            ], "")
           );
           return null;
         } else {
@@ -6271,7 +6267,7 @@ make_pinned_reader = rt.fn("make_pinned_reader", (args, kwargs) => {
     try {
       typ = rt.call(
         rt.attr(subprocess, "run"),
-        [["git", "-C", rt.invoke(str, repo_root), "cat-file", "-t", ["HEAD:", rt.format(rel_n, -1, null)].join("")]],
+        [["git", "-C", rt.invoke(str, repo_root), "cat-file", "-t", A.join(["HEAD:", rt.format(rel_n, -1, null)], "")]],
         {
           capture_output: true,
           text: true,
@@ -6288,7 +6284,7 @@ make_pinned_reader = rt.fn("make_pinned_reader", (args, kwargs) => {
         rt.method(
           out,
           "append",
-          [
+          A.join([
             rt.format(where, -1, null),
             ": HEAD:",
             rt.format(rel_n, -1, null),
@@ -6299,13 +6295,13 @@ make_pinned_reader = rt.fn("make_pinned_reader", (args, kwargs) => {
               null
             ),
             ", not a blob — a directory listing is not evidence",
-          ].join("")
+          ], "")
         );
         return null;
       }
       show = rt.call(
         rt.attr(subprocess, "run"),
-        [["git", "-C", rt.invoke(str, repo_root), "show", ["HEAD:", rt.format(rel_n, -1, null)].join("")]],
+        [["git", "-C", rt.invoke(str, repo_root), "show", A.join(["HEAD:", rt.format(rel_n, -1, null)], "")]],
         {
           capture_output: true,
           timeout: 15,
@@ -6315,12 +6311,12 @@ make_pinned_reader = rt.fn("make_pinned_reader", (args, kwargs) => {
         rt.method(
           out,
           "append",
-          [
+          A.join([
             rt.format(where, -1, null),
             ": git show HEAD:",
             rt.format(rel_n, -1, null),
             " FAILED — pinned-blob verification fails CLOSED",
-          ].join("")
+          ], "")
         );
         return null;
       }
@@ -6330,9 +6326,7 @@ make_pinned_reader = rt.fn("make_pinned_reader", (args, kwargs) => {
         rt.method(
           out,
           "append",
-          [rt.format(where, -1, null), ": git read of ", rt.format(rel_n, 114, null), " TIMED OUT — fails CLOSED"].join(
-            ""
-          )
+          A.join([rt.format(where, -1, null), ": git read of ", rt.format(rel_n, 114, null), " TIMED OUT — fails CLOSED"], "")
         );
         return null;
       } else {
@@ -6444,10 +6438,10 @@ repo_fidelity = rt.fn("repo_fidelity", (args, kwargs) => {
       rt.method(
         out,
         "append",
-        [
+        A.join([
           rt.format(repo_root, -1, null),
           ": cannot resolve git HEAD — an unpinnable tree must use an explicit pin waiver, not silence",
-        ].join("")
+        ], "")
       );
     } else {
       if (
@@ -6460,7 +6454,7 @@ repo_fidelity = rt.fn("repo_fidelity", (args, kwargs) => {
         rt.method(
           out,
           "append",
-          [
+          A.join([
             rt.format(repo_root, -1, null),
             ": manifest commit ",
             rt.format(rt.item(rt.invoke(str, man_commit), rt.slice(undefined, 12, undefined)), -1, null),
@@ -6471,7 +6465,7 @@ repo_fidelity = rt.fn("repo_fidelity", (args, kwargs) => {
               null
             ),
             " — the pin names a tree that is not the one being read",
-          ].join("")
+          ], "")
         );
       }
       status = rt.call(
@@ -6487,12 +6481,12 @@ repo_fidelity = rt.fn("repo_fidelity", (args, kwargs) => {
         rt.method(
           out,
           "append",
-          [
+          A.join([
             rt.format(repo_root, -1, null),
             ": git status FAILED (rc=",
             rt.format(rt.attr(status, "returncode"), -1, null),
             ") — dirty-state verification fails CLOSED, never open",
-          ].join("")
+          ], "")
         );
       } else {
         if (
@@ -6511,10 +6505,10 @@ repo_fidelity = rt.fn("repo_fidelity", (args, kwargs) => {
           rt.method(
             out,
             "append",
-            [
+            A.join([
               rt.format(repo_root, -1, null),
               ": the working tree has TRACKED modifications but the manifest asserts dirty: false",
-            ].join("")
+            ], "")
           );
         }
       }
@@ -6525,7 +6519,7 @@ repo_fidelity = rt.fn("repo_fidelity", (args, kwargs) => {
       rt.method(
         out,
         "append",
-        [rt.format(repo_root, -1, null), ": cannot verify commit against git (", rt.format(ex, -1, null), ")"].join("")
+        A.join([rt.format(repo_root, -1, null), ": cannot verify commit against git (", rt.format(ex, -1, null), ")"], "")
       );
     } else {
       throw caught;
@@ -6535,7 +6529,7 @@ repo_fidelity = rt.fn("repo_fidelity", (args, kwargs) => {
     p = rt.item(loop62, 0);
     d = rt.item(loop62, 1);
     if (rt.truth(rt.and(man_commit, () => rt.compare("ne", rt.invoke(get, d, "repository.commit"), man_commit)))) {
-      rt.method(out, "append", [rt.format(p, -1, null), ": observation commit differs from the manifest pin"].join(""));
+      rt.method(out, "append", A.join([rt.format(p, -1, null), ": observation commit differs from the manifest pin"], ""));
     }
     blob = rt.invoke(pinned_read, rt.invoke(get, d, "repository.path"), p);
     if (rt.truth(rt.compare("is", blob, null))) {
@@ -6567,10 +6561,10 @@ repo_fidelity = rt.fn("repo_fidelity", (args, kwargs) => {
         rt.method(
           out,
           "append",
-          [
+          A.join([
             rt.format(p, -1, null),
             ": source_span.content_sha256 does not match the PINNED BLOB (git show HEAD:path) — working-tree bytes are not the pin",
-          ].join("")
+          ], "")
         );
       }
       stripped = rt.invoke(strip_comments, span_text, rt.invoke(get, d, "repository.path"));
@@ -6580,12 +6574,12 @@ repo_fidelity = rt.fn("repo_fidelity", (args, kwargs) => {
         rt.method(
           out,
           "append",
-          [
+          A.join([
             rt.format(p, -1, null),
             ": symbol ",
             rt.format(lex, 114, null),
             " does not occur (token-bounded, comments stripped) in its own span",
-          ].join("")
+          ], "")
         );
       }
       for (const loop63 of rt.iter(rt.invoke(aslist, rt.get(d, "observed_facts")))) {
@@ -6628,14 +6622,14 @@ repo_fidelity = rt.fn("repo_fidelity", (args, kwargs) => {
             rt.method(
               out,
               "append",
-              [
+              A.join([
                 rt.format(p, -1, null),
                 ": config pair ",
                 rt.format(key, 114, null),
                 "=",
                 rt.format(val, 114, null),
                 " does not occur AS A PAIRING in the span — key and value found on different keys authenticate a pairing that is not in the file",
-              ].join("")
+              ], "")
             );
           }
         } else {
@@ -6643,12 +6637,12 @@ repo_fidelity = rt.fn("repo_fidelity", (args, kwargs) => {
             rt.method(
               out,
               "append",
-              [
+              A.join([
                 rt.format(p, -1, null),
                 ": fact object ",
                 rt.format(obj, 114, null),
                 " does not occur token-bounded in the comment-stripped span — substring shadows (id⊂override) and comment mentions are not declarations",
-              ].join("")
+              ], "")
             );
           }
         }
@@ -6659,7 +6653,7 @@ repo_fidelity = rt.fn("repo_fidelity", (args, kwargs) => {
         rt.method(
           out,
           "append",
-          [rt.format(p, -1, null), ": cannot verify span against repo (", rt.format(ex, -1, null), ")"].join("")
+          A.join([rt.format(p, -1, null), ": cannot verify span against repo (", rt.format(ex, -1, null), ")"], "")
         );
       } else {
         throw caught;
@@ -6670,7 +6664,7 @@ repo_fidelity = rt.fn("repo_fidelity", (args, kwargs) => {
     p = rt.item(loop64, 0);
     d = rt.item(loop64, 1);
     if (rt.truth(rt.and(man_commit, () => rt.compare("ne", rt.invoke(get, d, "repository.commit"), man_commit)))) {
-      rt.method(out, "append", [rt.format(p, -1, null), ": observation commit differs from the manifest pin"].join(""));
+      rt.method(out, "append", A.join([rt.format(p, -1, null), ": observation commit differs from the manifest pin"], ""));
     }
     blob = rt.invoke(pinned_read, rt.invoke(get, d, "repository.path"), p);
     if (rt.truth(rt.compare("is", blob, null))) {
@@ -6705,7 +6699,7 @@ repo_fidelity = rt.fn("repo_fidelity", (args, kwargs) => {
       );
       norm_span = rt.method(re, "sub", "\\s+", " ", span_text);
       if (rt.truth(rt.or(!rt.truth(quote), () => rt.compare("notin", quote, norm_span)))) {
-        rt.method(out, "append", [rt.format(p, -1, null), ": quote does not occur verbatim in its span"].join(""));
+        rt.method(out, "append", A.join([rt.format(p, -1, null), ": quote does not occur verbatim in its span"], ""));
       }
     } catch (caught) {
       if (rt.catches(caught, Exception)) {
@@ -6713,7 +6707,7 @@ repo_fidelity = rt.fn("repo_fidelity", (args, kwargs) => {
         rt.method(
           out,
           "append",
-          [rt.format(p, -1, null), ": cannot verify quote against repo (", rt.format(ex, -1, null), ")"].join("")
+          A.join([rt.format(p, -1, null), ": cannot verify quote against repo (", rt.format(ex, -1, null), ")"], "")
         );
       } else {
         throw caught;
@@ -6742,20 +6736,20 @@ repo_fidelity = rt.fn("repo_fidelity", (args, kwargs) => {
         rt.method(
           out,
           "append",
-          [rt.format(mp, -1, null), ": ", rt.format(label, -1, null), ".sha256_12 missing"].join("")
+          A.join([rt.format(mp, -1, null), ": ", rt.format(label, -1, null), ".sha256_12 missing"], "")
         );
       } else {
         if (rt.truth(rt.compare("ne", rt.invoke(sha12, data), want))) {
           rt.method(
             out,
             "append",
-            [
+            A.join([
               rt.format(mp, -1, null),
               ": ",
               rt.format(label, -1, null),
               ".sha256_12 does not match the pinned ",
               rt.format(rel, -1, null),
-            ].join("")
+            ], "")
           );
         }
       }
@@ -6788,13 +6782,13 @@ repo_fidelity = rt.fn("repo_fidelity", (args, kwargs) => {
             rt.method(
               out,
               "append",
-              [
+              A.join([
                 rt.format(mp, -1, null),
                 ": ",
                 rt.format(label, -1, null),
                 " digest does not match the pinned ",
                 rt.format(rel, -1, null),
-              ].join("")
+              ], "")
             );
           }
         } else {
@@ -6811,14 +6805,14 @@ repo_fidelity = rt.fn("repo_fidelity", (args, kwargs) => {
             rt.method(
               out,
               "append",
-              [
+              A.join([
                 rt.format(mp, -1, null),
                 ": ",
                 rt.format(label, -1, null),
                 " ",
                 rt.format(rel_n, 114, null),
                 " is not a LITERAL repository-relative path — pathspec magic (:(exclude)…) and globs would let the manifest select members the fixture never named",
-              ].join("")
+              ], "")
             );
             continue;
           }
@@ -6838,12 +6832,12 @@ repo_fidelity = rt.fn("repo_fidelity", (args, kwargs) => {
               rt.method(
                 out,
                 "append",
-                [
+                A.join([
                   rt.format(mp, -1, null),
                   ": git ls-files for ",
                   rt.format(label, -1, null),
                   " TIMED OUT — fails CLOSED",
-                ].join("")
+                ], "")
               );
               continue;
             } else {
@@ -6861,14 +6855,14 @@ repo_fidelity = rt.fn("repo_fidelity", (args, kwargs) => {
             rt.method(
               out,
               "append",
-              [
+              A.join([
                 rt.format(mp, -1, null),
                 ": ",
                 rt.format(label, -1, null),
                 " ",
                 rt.format(rel_n, 114, null),
                 " has no tracked files at the pinned commit",
-              ].join("")
+              ], "")
             );
             continue;
           }
@@ -6887,12 +6881,12 @@ repo_fidelity = rt.fn("repo_fidelity", (args, kwargs) => {
               rt.method(
                 out,
                 "append",
-                [
+                A.join([
                   rt.format(mp, -1, null),
                   ": git status on ",
                   rt.format(label, -1, null),
                   " TIMED OUT — fails CLOSED",
-                ].join("")
+                ], "")
               );
               continue;
             } else {
@@ -6903,23 +6897,21 @@ repo_fidelity = rt.fn("repo_fidelity", (args, kwargs) => {
             rt.method(
               out,
               "append",
-              [rt.format(mp, -1, null), ": git status on ", rt.format(label, -1, null), " FAILED — fails CLOSED"].join(
-                ""
-              )
+              A.join([rt.format(mp, -1, null), ": git status on ", rt.format(label, -1, null), " FAILED — fails CLOSED"], "")
             );
           } else {
             if (rt.truth(rt.and(rt.method(rt.attr(st, "stdout"), "strip"), () => !rt.truth(dirty_waived)))) {
               rt.method(
                 out,
                 "append",
-                [
+                A.join([
                   rt.format(mp, -1, null),
                   ": ",
                   rt.format(label, -1, null),
                   " ",
                   rt.format(rel_n, 114, null),
                   " contains modified/untracked/ignored files — a fixture suite with unpinned members is unpinned",
-                ].join("")
+                ], "")
               );
             }
           }
@@ -6950,14 +6942,14 @@ repo_fidelity = rt.fn("repo_fidelity", (args, kwargs) => {
               rt.method(
                 out,
                 "append",
-                [
+                A.join([
                   rt.format(mp, -1, null),
                   ": ",
                   rt.format(label, -1, null),
                   " ls-files row ",
                   rt.format(brow, 114, null),
                   " unparseable — fails CLOSED",
-                ].join("")
+                ], "")
               );
               continue;
             }
@@ -6966,7 +6958,7 @@ repo_fidelity = rt.fn("repo_fidelity", (args, kwargs) => {
               rt.method(
                 out,
                 "append",
-                [
+                A.join([
                   rt.format(mp, -1, null),
                   ": ",
                   rt.format(label, -1, null),
@@ -6975,7 +6967,7 @@ repo_fidelity = rt.fn("repo_fidelity", (args, kwargs) => {
                   " is a symlink/submodule (mode ",
                   rt.format(gmode, -1, null),
                   ") — fixture evidence is blobs, not pointers",
-                ].join("")
+                ], "")
               );
               continue;
             }
@@ -6989,7 +6981,7 @@ repo_fidelity = rt.fn("repo_fidelity", (args, kwargs) => {
                     rt.invoke(str, repo_root),
                     "cat-file",
                     "-t",
-                    ["HEAD:", rt.format(member, -1, null)].join(""),
+                    A.join(["HEAD:", rt.format(member, -1, null)], ""),
                   ],
                 ],
                 { capture_output: true, timeout: 10 }
@@ -6999,7 +6991,7 @@ repo_fidelity = rt.fn("repo_fidelity", (args, kwargs) => {
                 rt.method(
                   out,
                   "append",
-                  [rt.format(mp, -1, null), ": cat-file for ", rt.format(member, 114, null), " TIMED OUT"].join("")
+                  A.join([rt.format(mp, -1, null), ": cat-file for ", rt.format(member, 114, null), " TIMED OUT"], "")
                 );
                 continue;
               } else {
@@ -7016,7 +7008,7 @@ repo_fidelity = rt.fn("repo_fidelity", (args, kwargs) => {
                 rt.method(
                   out,
                   "append",
-                  [
+                  A.join([
                     rt.format(mp, -1, null),
                     ": ",
                     rt.format(label, -1, null),
@@ -7025,7 +7017,7 @@ repo_fidelity = rt.fn("repo_fidelity", (args, kwargs) => {
                     " is ",
                     rt.format(typ_out, 114, null),
                     " at HEAD, not a blob — the dirty waiver does not waive object-type authentication",
-                  ].join("")
+                  ], "")
                 );
               }
               continue;
@@ -7036,7 +7028,7 @@ repo_fidelity = rt.fn("repo_fidelity", (args, kwargs) => {
               rt.method(
                 out,
                 "append",
-                [
+                A.join([
                   rt.format(mp, -1, null),
                   ": ",
                   rt.format(label, -1, null),
@@ -7049,14 +7041,14 @@ repo_fidelity = rt.fn("repo_fidelity", (args, kwargs) => {
                     null
                   ),
                   " at HEAD, not a blob — a stage mode that says file over a tree object is a forged entry",
-                ].join("")
+                ], "")
               );
               continue;
             }
             try {
               show = rt.call(
                 rt.attr(subprocess, "run"),
-                [["git", "-C", rt.invoke(str, repo_root), "show", ["HEAD:", rt.format(member, -1, null)].join("")]],
+                [["git", "-C", rt.invoke(str, repo_root), "show", A.join(["HEAD:", rt.format(member, -1, null)], "")]],
                 {
                   capture_output: true,
                   timeout: 15,
@@ -7067,7 +7059,7 @@ repo_fidelity = rt.fn("repo_fidelity", (args, kwargs) => {
                 rt.method(
                   out,
                   "append",
-                  [rt.format(mp, -1, null), ": git show for ", rt.format(member, 114, null), " TIMED OUT"].join("")
+                  A.join([rt.format(mp, -1, null), ": git show for ", rt.format(member, 114, null), " TIMED OUT"], "")
                 );
                 continue;
               } else {
@@ -7093,14 +7085,14 @@ repo_fidelity = rt.fn("repo_fidelity", (args, kwargs) => {
               rt.method(
                 out,
                 "append",
-                [
+                A.join([
                   rt.format(mp, -1, null),
                   ": ",
                   rt.format(label, -1, null),
                   " member ",
                   rt.format(member, 114, null),
                   " worktree bytes do not equal the pinned blob — a skip-worktree/assume-unchanged fixture is unpinned evidence the self-check will read",
-                ].join("")
+                ], "")
               );
             }
           }
@@ -7122,18 +7114,18 @@ repo_fidelity = rt.fn("repo_fidelity", (args, kwargs) => {
           }
         }
         if (rt.truth(rt.compare("is", entries, null))) {
-          rt.method(out, "append", [rt.format(mp, -1, null), ": CQ file shape unrecognized — fails closed"].join(""));
+          rt.method(out, "append", A.join([rt.format(mp, -1, null), ": CQ file shape unrecognized — fails closed"], ""));
         } else {
           if (rt.truth(rt.compare("ne", rt.invoke(len, entries), rt.invoke(get, md, "cq_suite.cq_count")))) {
             rt.method(
               out,
               "append",
-              [
+              A.join([
                 rt.format(mp, -1, null),
                 ": cq_count mismatch (",
                 rt.format(rt.invoke(len, entries), -1, null),
                 " in file)",
-              ].join("")
+              ], "")
             );
           }
           cq_ids = rt.item(rt.tuple([rt.invoke(set), rt.invoke(set)]), 0);
@@ -7153,12 +7145,12 @@ repo_fidelity = rt.fn("repo_fidelity", (args, kwargs) => {
                 rt.method(
                   out,
                   "append",
-                  [
+                  A.join([
                     rt.format(mp, -1, null),
                     ": CQ entry with malformed/missing id ",
                     rt.format(cid, 114, null),
                     " — a null id stringifies into a citable ghost",
-                  ].join("")
+                  ], "")
                 );
                 continue;
               }
@@ -7166,7 +7158,7 @@ repo_fidelity = rt.fn("repo_fidelity", (args, kwargs) => {
                 rt.method(
                   out,
                   "append",
-                  [rt.format(mp, -1, null), ": duplicate CQ id ", rt.format(cid, 114, null)].join("")
+                  A.join([rt.format(mp, -1, null), ": duplicate CQ id ", rt.format(cid, 114, null)], "")
                 );
               }
               rt.method(cq_ids, "add", cid);
@@ -7184,7 +7176,7 @@ repo_fidelity = rt.fn("repo_fidelity", (args, kwargs) => {
                 rt.method(
                   out,
                   "append",
-                  [rt.format(mp, -1, null), ": CQ entry ", rt.format(e, 114, null), " is not a CQ"].join("")
+                  A.join([rt.format(mp, -1, null), ": CQ entry ", rt.format(e, 114, null), " is not a CQ"], "")
                 );
               }
             }
@@ -7201,25 +7193,25 @@ repo_fidelity = rt.fn("repo_fidelity", (args, kwargs) => {
                 rt.method(
                   out,
                   "append",
-                  [
+                  A.join([
                     rt.format(p, -1, null),
                     ": cited CQ ",
                     rt.format(c, 114, null),
                     " does not exist in ",
                     rt.format(cq_rel, -1, null),
-                  ].join("")
+                  ], "")
                 );
               } else {
                 if (rt.truth(rt.compare("in", c, excluded))) {
                   rt.method(
                     out,
                     "append",
-                    [
+                    A.join([
                       rt.format(p, -1, null),
                       ": cited CQ ",
                       rt.format(c, 114, null),
                       " has a non-Must/Should priority — admission is warranted by Must/Should CQs only (unknown values fail closed)",
-                    ].join("")
+                    ], "")
                   );
                 }
               }
@@ -7236,12 +7228,12 @@ repo_fidelity = rt.fn("repo_fidelity", (args, kwargs) => {
                 rt.method(
                   out,
                   "append",
-                  [
+                  A.join([
                     rt.format(p, -1, null),
                     ": definition.source CQ ",
                     rt.format(c, 114, null),
                     " does not exist in the suite",
-                  ].join("")
+                  ], "")
                 );
               }
             }
@@ -7261,12 +7253,12 @@ repo_fidelity = rt.fn("repo_fidelity", (args, kwargs) => {
                 rt.method(
                   out,
                   "append",
-                  [
+                  A.join([
                     rt.format(rp, -1, null),
                     ": evidence CQ ",
                     rt.format(e, 114, null),
                     " does not exist in the suite — a verdict cannot stand on a ghost warrant",
-                  ].join("")
+                  ], "")
                 );
               }
             }
@@ -7280,12 +7272,12 @@ repo_fidelity = rt.fn("repo_fidelity", (args, kwargs) => {
                 rt.method(
                   out,
                   "append",
-                  [
+                  A.join([
                     rt.format(dp, -1, null),
                     ": cq_warrants ",
                     rt.format(c, 114, null),
                     " does not exist in the suite",
-                  ].join("")
+                  ], "")
                 );
               }
             }
@@ -7297,7 +7289,7 @@ repo_fidelity = rt.fn("repo_fidelity", (args, kwargs) => {
           rt.method(
             out,
             "append",
-            [rt.format(mp, -1, null), ": cannot verify CQ suite (", rt.format(ex, -1, null), ")"].join("")
+            A.join([rt.format(mp, -1, null), ": cannot verify CQ suite (", rt.format(ex, -1, null), ")"], "")
           );
         } else {
           throw caught;
@@ -7453,7 +7445,7 @@ validate_dir = rt.fn("validate_dir", (args, kwargs) => {
     } catch (caught) {
       if (rt.catches(caught, Exception)) {
         ex = caught;
-        rt.invoke(err, f, ["unparseable: ", rt.format(ex, -1, null)].join(""));
+        rt.invoke(err, f, A.join(["unparseable: ", rt.format(ex, -1, null)], ""));
         continue;
       } else {
         throw caught;
@@ -7472,11 +7464,11 @@ validate_dir = rt.fn("validate_dir", (args, kwargs) => {
         rt.invoke(
           err,
           f,
-          [
+          A.join([
             "SECOND run manifest (first: ",
             rt.format(rt.item(manifest, 0), -1, null),
             ") — the provenance record is a singleton, not a last-wins pile",
-          ].join("")
+          ], "")
         );
         continue;
       }
@@ -7498,7 +7490,7 @@ validate_dir = rt.fn("validate_dir", (args, kwargs) => {
           rt.invoke(
             err,
             f,
-            ["SECOND dispositions index (first: ", rt.format(rt.item(index, 0), -1, null), ")"].join("")
+            A.join(["SECOND dispositions index (first: ", rt.format(rt.item(index, 0), -1, null), ")"], "")
           );
           continue;
         }
@@ -7536,7 +7528,7 @@ validate_dir = rt.fn("validate_dir", (args, kwargs) => {
                 rt.invoke(
                   err,
                   f,
-                  [
+                  A.join([
                     "review filename ",
                     rt.format(rt.method(m, "group", 1), 114, null),
                     " does not correspond to its target ",
@@ -7544,7 +7536,7 @@ validate_dir = rt.fn("validate_dir", (args, kwargs) => {
                     " (expected ",
                     rt.format(expected, 114, null),
                     ") — a review filed under another proposal's name hides its history",
-                  ].join("")
+                  ], "")
                 );
               }
             }
@@ -7593,12 +7585,12 @@ validate_dir = rt.fn("validate_dir", (args, kwargs) => {
                   rt.invoke(
                     err,
                     f,
-                    [
+                    A.join([
                       rt.format(jk, -1, null),
                       " ",
                       rt.format(rt.get(d, jk), 114, null),
                       " is not a STRING — quarantined from every join",
-                    ].join("")
+                    ], "")
                   );
                   rt.setItem(d, jk, null);
                 }
@@ -7622,7 +7614,7 @@ validate_dir = rt.fn("validate_dir", (args, kwargs) => {
                   rt.invoke(
                     err,
                     f,
-                    [rt.format(lk, -1, null), " carries non-STRING entries — quarantined from every join"].join("")
+                    A.join([rt.format(lk, -1, null), " carries non-STRING entries — quarantined from every join"], "")
                   );
                   rt.setItem(
                     d,
@@ -7642,13 +7634,13 @@ validate_dir = rt.fn("validate_dir", (args, kwargs) => {
                   rt.invoke(
                     err,
                     f,
-                    [
+                    A.join([
                       "duplicate id ",
                       rt.format(rid, 114, null),
                       " (also in ",
                       rt.format(rt.item(ids_seen, rt.tuple([key, rid])), -1, null),
                       ")",
-                    ].join("")
+                    ], "")
                   );
                 }
                 rt.setItem(ids_seen, rt.tuple([key, rid]), rt.invoke(str, f));
@@ -7672,13 +7664,13 @@ validate_dir = rt.fn("validate_dir", (args, kwargs) => {
       rt.invoke(
         err,
         rt.item(manifest, 0),
-        [
+        A.join([
           "ontology.name ",
           rt.format(declared, 114, null),
           " does not match the ontology root directory ",
           rt.format(rt.attr(root, "name"), 114, null),
           " — every documented path derives from this name; an unbound name unbinds them all",
-        ].join("")
+        ], "")
       );
     }
   }
@@ -7790,7 +7782,7 @@ validate_dir = rt.fn("validate_dir", (args, kwargs) => {
         rt.invoke(
           err,
           p,
-          ["hypothesis_ref ", rt.format(h, 114, null), " is not a STRING — quarantined from the seat join"].join("")
+          A.join(["hypothesis_ref ", rt.format(h, 114, null), " is not a STRING — quarantined from the seat join"], "")
         );
         continue;
       }
@@ -7798,7 +7790,7 @@ validate_dir = rt.fn("validate_dir", (args, kwargs) => {
         rt.invoke(
           err,
           p,
-          [
+          A.join([
             "second primary ",
             rt.format(label, -1, null),
             " for ",
@@ -7806,7 +7798,7 @@ validate_dir = rt.fn("validate_dir", (args, kwargs) => {
             " (first: ",
             rt.format(rt.item(seen_hyp, h), -1, null),
             ") — one analysis per hypothesis; a duplicate is a shadow-ruling injection point",
-          ].join("")
+          ], "")
         );
       }
       rt.setItem(seen_hyp, h, rt.invoke(str, p));
@@ -7838,11 +7830,11 @@ validate_dir = rt.fn("validate_dir", (args, kwargs) => {
         rt.invoke(
           err,
           p,
-          [
+          A.join([
             "extractor ",
             rt.format(tup, -1, null),
             " matches no adapter pinned in the manifest — observations from an unrecorded extractor are unpinned evidence",
-          ].join("")
+          ], "")
         );
       }
     }
@@ -7893,11 +7885,11 @@ validate_dir = rt.fn("validate_dir", (args, kwargs) => {
       rt.invoke(
         err,
         root,
-        [
+        A.join([
           "observation ",
           rt.format(missing, -1, null),
           " was never cited by any DenotationHypothesis — the denotation stage is mandatory for every observation; rejecting without hypothesizing is the skipped-null-hypothesis hard blocker",
-        ].join("")
+        ], "")
       );
     }
   }
@@ -7939,22 +7931,22 @@ validate_dir = rt.fn("validate_dir", (args, kwargs) => {
           rt.invoke(
             err,
             rp,
-            [
+            A.join([
               "evidence ",
               rt.format(rt.item(e, rt.slice(undefined, 24, undefined)), -1, null),
               "… matches no scanned observation — ghost evidence in ANY review manufactures history",
-            ].join("")
+            ], "")
           );
         } else {
           if (rt.truth(rt.and(closure_ids, () => rt.compare("notin", e, closure_ids)))) {
             rt.invoke(
               err,
               rp,
-              [
+              A.join([
                 "evidence ",
                 rt.format(rt.item(e, rt.slice(undefined, 24, undefined)), -1, null),
                 "… is outside the target hypothesis's observations",
-              ].join("")
+              ], "")
             );
           }
         }
@@ -7993,11 +7985,11 @@ validate_dir = rt.fn("validate_dir", (args, kwargs) => {
       rt.invoke(
         err,
         p,
-        [
+        A.join([
           "alternative hypothesis_ref ",
           rt.format(h, 114, null),
           " is not a STRING — quarantined from the seat join",
-        ].join("")
+        ], "")
       );
       continue;
     }
@@ -8005,11 +7997,11 @@ validate_dir = rt.fn("validate_dir", (args, kwargs) => {
       rt.invoke(
         err,
         p,
-        [
+        A.join([
           "second alternative IdentityCard for ",
           rt.format(h, 114, null),
           " — one pair per hypothesis; ambiguous seats are no seat",
-        ].join("")
+        ], "")
       );
     }
     rt.setItem(alt_ic_by_hyp, h, d);
@@ -8022,16 +8014,16 @@ validate_dir = rt.fn("validate_dir", (args, kwargs) => {
       rt.invoke(
         err,
         p,
-        [
+        A.join([
           "alternative hypothesis_ref ",
           rt.format(h, 114, null),
           " is not a STRING — quarantined from the seat join",
-        ].join("")
+        ], "")
       );
       continue;
     }
     if (rt.truth(rt.compare("in", h, alt_fa_by_hyp))) {
-      rt.invoke(err, p, ["second alternative FoundationalAnalysis for ", rt.format(h, 114, null)].join(""));
+      rt.invoke(err, p, A.join(["second alternative FoundationalAnalysis for ", rt.format(h, 114, null)], ""));
     }
     rt.setItem(alt_fa_by_hyp, h, d);
     ic = rt.get(alt_ic_by_hyp, h);
@@ -8053,11 +8045,11 @@ validate_dir = rt.fn("validate_dir", (args, kwargs) => {
       rt.invoke(
         err,
         rt.item(manifest, 0),
-        [
+        A.join([
           "prior_index component ",
           rt.format(comp, 114, null),
           " is a SYMLINK at its lexical path — an aliased predecessor (or an archive reached through an aliased directory) is not an archived one (resolve() must never run before this check)",
-        ].join("")
+        ], "")
       );
     }
     prior = rt.truth(lex_bad)
@@ -8074,11 +8066,11 @@ validate_dir = rt.fn("validate_dir", (args, kwargs) => {
         rt.invoke(
           err,
           rt.item(manifest, 0),
-          [
+          A.join([
             "prior_index ",
             rt.format(prior, -1, null),
             " is a SYMLINK — an aliased predecessor is not an archived one",
-          ].join("")
+          ], "")
         );
         prior = null;
       }
@@ -8109,7 +8101,7 @@ validate_dir = rt.fn("validate_dir", (args, kwargs) => {
       } catch (caught) {
         if (rt.catches(caught, Exception)) {
           ex = caught;
-          rt.invoke(err, rt.item(manifest, 0), ["prior_index unreadable: ", rt.format(ex, -1, null)].join(""));
+          rt.invoke(err, rt.item(manifest, 0), A.join(["prior_index unreadable: ", rt.format(ex, -1, null)], ""));
           prior_rows = [];
         } else {
           throw caught;
@@ -8146,11 +8138,11 @@ validate_dir = rt.fn("validate_dir", (args, kwargs) => {
           rt.invoke(
             err,
             rt.item(manifest, 0),
-            [
+            A.join([
               "prior unresolved observation ",
               rt.format(rt.get(r, "observation"), -1, null),
               " has NO row in this run's index",
-            ].join("")
+            ], "")
           );
         }
       }
@@ -8275,13 +8267,13 @@ ontoclean_category_gate = rt.fn("ontoclean_category_gate", (args, kwargs) => {
       rt.invoke(
         err,
         p,
-        [
+        A.join([
           "GATE: OntoClean BLOCK — ",
           rt.format(cat, -1, null),
           " requires rigidity: rigid (got ",
           rt.format(rig, 114, null),
           ")",
-        ].join("")
+        ], "")
       );
     }
     if (
@@ -8368,11 +8360,11 @@ ontoclean_category_gate = rt.fn("ontoclean_category_gate", (args, kwargs) => {
     rt.invoke(
       err,
       p,
-      [
+      A.join([
         "GATE: OntoClean BLOCK — a ",
         rt.format(cat, -1, null),
         " is a non-sortal and supplies no identity; BOTH provider fields must say false",
-      ].join("")
+      ], "")
     );
   }
   return null;
@@ -8469,11 +8461,11 @@ run_gate = rt.fn("run_gate", (args, kwargs) => {
       "append",
       rt.op(
         "add",
-        [
+        A.join([
           rt.format(root, -1, null),
           ": PIN WAIVED: ",
           rt.format(rt.invoke(get, rt.item(manifest, 1), "repository.waiver_reason"), 114, null),
-        ].join(""),
+        ], ""),
         rt.truth(repo_supplied) ? "" : " — fidelity NOT verified (no --repo)"
       )
     );
@@ -8482,11 +8474,11 @@ run_gate = rt.fn("run_gate", (args, kwargs) => {
     rt.method(
       flags,
       "append",
-      [
+      A.join([
         rt.format(root, -1, null),
         ": EMPTY CORPUS declared: ",
         rt.format(rt.invoke(get, rt.item(manifest, 1), "empty_corpus_reason"), 114, null),
-      ].join("")
+      ], "")
     );
   }
   if (
@@ -8589,11 +8581,11 @@ run_gate = rt.fn("run_gate", (args, kwargs) => {
         rt.invoke(
           err,
           p,
-          [
+          A.join([
             "GATE: latest review ",
             rt.format(rt.item(rev, 0), -1, null),
             " is bound to DIFFERENT proposal bytes — re-review",
-          ].join("")
+          ], "")
         );
       }
       chain_files = [p];
@@ -8645,12 +8637,12 @@ run_gate = rt.fn("run_gate", (args, kwargs) => {
             h,
             "update",
             rt.method(
-              [
+              A.join([
                 rt.format(rt.attr(rt.invoke(Path, cf), "name"), -1, null),
                 "\n",
                 rt.format(rt.invoke(len, data), -1, null),
                 "\n",
-              ].join(""),
+              ], ""),
               "encode"
             )
           );
@@ -8661,13 +8653,13 @@ run_gate = rt.fn("run_gate", (args, kwargs) => {
             rt.invoke(
               err,
               p,
-              [
+              A.join([
                 "GATE: closure member ",
                 rt.format(rt.attr(rt.invoke(Path, cf), "name"), 114, null),
                 " cannot be read (",
                 rt.format(ex, -1, null),
                 ") — a review digest over a TRUNCATED closure binds nothing; submission refused",
-              ].join("")
+              ], "")
             );
           } else {
             throw caught;
@@ -8678,11 +8670,11 @@ run_gate = rt.fn("run_gate", (args, kwargs) => {
         h,
         "update",
         rt.method(
-          [
+          A.join([
             "cq:",
             rt.format(rt.truth(manifest) ? rt.invoke(get, rt.item(manifest, 1), "cq_suite.sha256_12") : "", -1, null),
             "\n",
-          ].join(""),
+          ], ""),
           "encode"
         )
       );
@@ -8690,16 +8682,16 @@ run_gate = rt.fn("run_gate", (args, kwargs) => {
         rt.invoke(
           err,
           p,
-          [
+          A.join([
             "GATE: latest review ",
             rt.format(rt.item(rev, 0), -1, null),
             " chain_sha256 does not match the current FULL closure (OTP+IC+FA+DH + every cited SO/PO record + the CQ-suite digest) — something the review stands on changed after review; re-review the revised closure",
-          ].join("")
+          ], "")
         );
       }
       rt.method(verdicts, "append", rt.get(rt.item(rev, 1), "verdict"));
       if (rt.truth(rt.compare("eq", rt.get(rt.item(rev, 1), "verdict"), "FAIL"))) {
-        rt.invoke(err, p, ["GATE: BLOCKED by ", rt.format(rt.item(rev, 0), -1, null), " (FAIL)"].join(""));
+        rt.invoke(err, p, A.join(["GATE: BLOCKED by ", rt.format(rt.item(rev, 0), -1, null), " (FAIL)"], ""));
       } else {
         unlogged = rt.get(rt.get(failed_map, "prior", rt.dict([])), oid, rt.invoke(set));
         logged = rt.dict([]);
@@ -8723,11 +8715,11 @@ run_gate = rt.fn("run_gate", (args, kwargs) => {
             rt.invoke(
               err,
               p,
-              [
+              A.join([
                 "GATE: a FAIL was judged at digest ",
                 rt.format(rt.item(fd, rt.slice(undefined, 12, undefined)), -1, null),
                 "… and the proposal's revision_log does not cover it — a FAIL is retired only by changed bytes WITH revision_log coverage; an abstention or byte tweak alone does not retire it",
-              ].join("")
+              ], "")
             );
           } else {
             unanswered = rt.op(
@@ -8739,13 +8731,13 @@ run_gate = rt.fn("run_gate", (args, kwargs) => {
               rt.invoke(
                 err,
                 p,
-                [
+                A.join([
                   "GATE: revision_log for failed digest ",
                   rt.format(rt.item(fd, rt.slice(undefined, 12, undefined)), -1, null),
                   "… does not address the landed attack rule(s) ",
                   rt.format(rt.invoke(sorted, unanswered), -1, null),
                   " — naming the digest while answering none of its attacks is a guestbook signature, whatever the verdict that follows",
-                ].join("")
+                ], "")
               );
             }
           }
@@ -8754,11 +8746,11 @@ run_gate = rt.fn("run_gate", (args, kwargs) => {
           rt.method(
             flags,
             "append",
-            [
+            A.join([
               rt.format(p, -1, null),
               ": submits FLAGGED (INDETERMINATE): ",
               rt.format(rt.get(rt.item(rev, 1), "needed_evidence"), -1, null),
-            ].join("")
+            ], "")
           );
         }
       }
@@ -8779,7 +8771,7 @@ run_gate = rt.fn("run_gate", (args, kwargs) => {
         rt.method(
           flags,
           "append",
-          [rt.format(p, -1, null), ": DISPUTED — the review lists still-viable rivals"].join("")
+          A.join([rt.format(p, -1, null), ": DISPUTED — the review lists still-viable rivals"], "")
         );
       }
     }
@@ -8813,11 +8805,11 @@ run_gate = rt.fn("run_gate", (args, kwargs) => {
           rt.invoke(
             err,
             p,
-            [
+            A.join([
               "GATE: review evidence ",
               rt.format(rt.item(e, rt.slice(undefined, 24, undefined)), -1, null),
               "… is not among the target hypothesis's observations — evidence outside the reviewed closure is unbound by its digest and cannot ground this verdict",
-            ].join("")
+            ], "")
           );
         }
       }
@@ -8833,18 +8825,18 @@ run_gate = rt.fn("run_gate", (args, kwargs) => {
         rt.invoke(
           err,
           p,
-          [
+          A.join([
             "GATE: definition.source ",
             rt.format(rt.item(s, rt.slice(undefined, 24, undefined)), -1, null),
             "… is not among the proposal's own hypothesis observations",
-          ].join("")
+          ], "")
         );
       } else {
         if (rt.truth(!rt.truth(rt.method(s, "startswith", rt.tuple(["so:", "po:", "CQ-"]))))) {
           rt.invoke(
             err,
             p,
-            ["GATE: definition.source entry ", rt.format(s, 114, null), " is not an observation/CQ id"].join("")
+            A.join(["GATE: definition.source entry ", rt.format(s, 114, null), " is not an observation/CQ id"], "")
           );
         }
       }
@@ -8875,14 +8867,14 @@ run_gate = rt.fn("run_gate", (args, kwargs) => {
         rt.method(
           flags,
           "append",
-          [
+          A.join([
             rt.format(p, -1, null),
             ": DISPUTED — alternative seat says ",
             rt.format(ca, 114, null),
             ", primary says ",
             rt.format(cb, 114, null),
             "; steward chooses",
-          ].join("")
+          ], "")
         );
       }
     }
@@ -8893,13 +8885,13 @@ run_gate = rt.fn("run_gate", (args, kwargs) => {
       rt.invoke(
         err,
         p,
-        [
+        A.join([
           "GATE: the proposal claims category ",
           rt.format(otp_cat, 114, null),
           " but its identity card rules ",
           rt.format(ic_cat, 114, null),
           " — a proposal may not out-claim its analysis",
-        ].join("")
+        ], "")
       );
     }
     for (const loop102 of rt.iter(
@@ -8908,18 +8900,18 @@ run_gate = rt.fn("run_gate", (args, kwargs) => {
       field = rt.item(loop102, 0);
       ic_key = rt.item(loop102, 1);
       ov = rt.item(
-        rt.tuple([rt.invoke(get, d, ["ontoclean.", rt.format(field, -1, null)].join("")), rt.invoke(get, ic, ic_key)]),
+        rt.tuple([rt.invoke(get, d, A.join(["ontoclean.", rt.format(field, -1, null)], "")), rt.invoke(get, ic, ic_key)]),
         0
       );
       iv = rt.item(
-        rt.tuple([rt.invoke(get, d, ["ontoclean.", rt.format(field, -1, null)].join("")), rt.invoke(get, ic, ic_key)]),
+        rt.tuple([rt.invoke(get, d, A.join(["ontoclean.", rt.format(field, -1, null)], "")), rt.invoke(get, ic, ic_key)]),
         1
       );
       if (rt.truth(rt.and(ov, () => rt.and(iv, () => rt.compare("ne", rt.invoke(str, ov), rt.invoke(str, iv)))))) {
         rt.invoke(
           err,
           p,
-          [
+          A.join([
             "GATE: the proposal's ontoclean.",
             rt.format(field, -1, null),
             " ",
@@ -8927,7 +8919,7 @@ run_gate = rt.fn("run_gate", (args, kwargs) => {
             " contradicts its identity card's ",
             rt.format(iv, 114, null),
             " — the proposal DERIVES these fields from its analysis; it may not re-decide them",
-          ].join("")
+          ], "")
         );
       }
     }
@@ -8947,13 +8939,13 @@ run_gate = rt.fn("run_gate", (args, kwargs) => {
       rt.invoke(
         err,
         p,
-        [
+        A.join([
           "GATE: the identity card rules ",
           rt.format(want, 114, null),
           " but the proposal's ontoclean.identity claims ",
           rt.format(oid_claim, 114, null),
           " — the proposal derives this field; it may not re-decide it",
-        ].join("")
+        ], "")
       );
     }
     cat = rt.or(otp_cat, () => ic_cat);
@@ -8964,11 +8956,11 @@ run_gate = rt.fn("run_gate", (args, kwargs) => {
       rt.method(
         flags,
         "append",
-        [
+        A.join([
           rt.format(p, -1, null),
           ": submits FLAGGED (explicitly_deferred): ",
           rt.format(rt.get(fa, "needed_evidence", "needed_evidence MISSING"), -1, null),
-        ].join("")
+        ], "")
       );
     }
   }
@@ -8981,13 +8973,13 @@ run_gate = rt.fn("run_gate", (args, kwargs) => {
     rt.invoke(
       err,
       root,
-      [
+      A.join([
         "GATE: ",
         rt.format(n_indet, -1, null),
         "/",
         rt.format(rt.invoke(len, verdicts), -1, null),
         " verdicts are INDETERMINATE — verdict-flooding (two or more abstentions covering half the proposals is a disengaged adversary; a SINGLE substantive abstention always submits FLAGGED as documented)",
-      ].join("")
+      ], "")
     );
   }
   if (rt.truth(rt.and(rt.compare("isnot", index, null), () => rt.invoke(isinstance, rt.item(index, 1), list)))) {
@@ -9024,15 +9016,15 @@ run_gate = rt.fn("run_gate", (args, kwargs) => {
       frac = rt.op("div", rt.invoke(len, unres), rt.invoke(len, nonirr));
       rt.invoke(
         print,
-        [
+        A.join([
           "GATE: unresolved fraction ",
           rt.format(rt.invoke(len, unres), -1, null),
           "/",
           rt.format(rt.invoke(len, nonirr), -1, null),
           " = ",
-          rt.format(frac, -1, [".0%"].join("")),
+          rt.format(frac, -1, A.join([".0%"], "")),
           " (carried rows excluded from arithmetic)",
-        ].join("")
+        ], "")
       );
       w = rt.truth(manifest) ? rt.invoke(get, rt.item(manifest, 1), "unresolved_fraction_waiver") : null;
       if (rt.truth(rt.compare("gt", frac, 0.5))) {
@@ -9040,23 +9032,23 @@ run_gate = rt.fn("run_gate", (args, kwargs) => {
           rt.method(
             flags,
             "append",
-            [
+            A.join([
               rt.format(rt.item(index, 0), -1, null),
               ": unresolved ",
-              rt.format(frac, -1, [".0%"].join("")),
+              rt.format(frac, -1, A.join([".0%"], "")),
               " WAIVED: ",
               rt.format(w, 114, null),
-            ].join("")
+            ], "")
           );
         } else {
           rt.invoke(
             err,
             rt.item(index, 0),
-            [
+            A.join([
               "GATE: ",
-              rt.format(frac, -1, [".0%"].join("")),
+              rt.format(frac, -1, A.join([".0%"], "")),
               " of non-irrelevant observations are unresolved — a parked run",
-            ].join("")
+            ], "")
           );
         }
       } else {
@@ -9064,13 +9056,13 @@ run_gate = rt.fn("run_gate", (args, kwargs) => {
           rt.method(
             flags,
             "append",
-            [
+            A.join([
               rt.format(rt.item(index, 0), -1, null),
               ": unresolved_fraction_waiver DECLARED but not invoked (fraction ",
-              rt.format(frac, -1, [".0%"].join("")),
+              rt.format(frac, -1, A.join([".0%"], "")),
               "): ",
               rt.format(rt.invoke(safe_text, rt.invoke(str, w)), 114, null),
-            ].join("")
+            ], "")
           );
         }
       }
@@ -9083,7 +9075,7 @@ run_gate = rt.fn("run_gate", (args, kwargs) => {
       d = rt.item(loop103, 1);
       rt.invoke(
         print,
-        [
+        A.join([
           "  ",
           rt.format(rt.invoke(safe_text, rt.invoke(str, rt.get(d, "proposal_ref"))), -1, null),
           ": ",
@@ -9093,7 +9085,7 @@ run_gate = rt.fn("run_gate", (args, kwargs) => {
           ' — "',
           rt.format(rt.invoke(safe_text, rt.invoke(str, rt.get(d, "verbatim_decision"))), -1, null),
           '"',
-        ].join("")
+        ], "")
       );
     }
   }
@@ -9109,7 +9101,7 @@ expect_err = rt.fn("expect_err", (args, kwargs) => {
   rt.invoke(fn, ...rt.iter(args));
   rt.assert(
     rt.compare("gt", rt.invoke(len, errors), n),
-    [rt.format(label, -1, null), ": rule failed to fire"].join("")
+    A.join([rt.format(label, -1, null), ": rule failed to fire"], "")
   );
   rt.deleteItem(errors, rt.slice(n, undefined, undefined));
   return null;
@@ -9131,7 +9123,7 @@ expect_out = rt.fn("expect_out", (args, kwargs) => {
         return rt.compare("in", needle, m);
       })
     ),
-    [rt.format(label, -1, null), ": rule failed to fire"].join("")
+    A.join([rt.format(label, -1, null), ": rule failed to fire"], "")
   );
   return null;
 });
@@ -9142,11 +9134,11 @@ expect_silent = rt.fn("expect_silent", (args, kwargs) => {
   out = rt.argument(args, kwargs, 1, "out", undefined);
   rt.assert(
     !rt.truth(out),
-    [
+    A.join([
       rt.format(label, -1, null),
       ": unexpected errors ",
       rt.format(rt.item(out, rt.slice(undefined, 2, undefined)), -1, null),
-    ].join("")
+    ], "")
   );
   return null;
 });
@@ -9240,7 +9232,7 @@ self_test = rt.fn("self_test", (args, kwargs) => {
           return rt.compare("in", needle, e);
         })
       ),
-      [
+      A.join([
         rt.format(label, -1, null),
         ": expected ",
         rt.format(needle, 114, null),
@@ -9250,7 +9242,7 @@ self_test = rt.fn("self_test", (args, kwargs) => {
           -1,
           null
         ),
-      ].join("")
+      ], "")
     );
     rt.deleteItem(errors, rt.slice(n, undefined, undefined));
     return null;
@@ -9344,12 +9336,12 @@ self_test = rt.fn("self_test", (args, kwargs) => {
       hc,
       "update",
       rt.method(
-        [
+        A.join([
           rt.format(rt.method(cf, "relative_to", rt.attr(SKILL_DIR, "parent")), -1, null),
           "\n",
           rt.format(rt.invoke(len, data), -1, null),
           "\n",
-        ].join(""),
+        ], ""),
         "encode"
       )
     );
@@ -9367,7 +9359,7 @@ self_test = rt.fn("self_test", (args, kwargs) => {
     ])
   );
   rt.invoke(check_manifest, rt.method(copy, "deepcopy", good_manifest), "self:good_manifest");
-  rt.assert(!rt.truth(errors), ["good manifest should pass: ", rt.format(errors, -1, null)].join(""));
+  rt.assert(!rt.truth(errors), A.join(["good manifest should pass: ", rt.format(errors, -1, null)], ""));
   so = rt.dict([
     ["id", ""],
     ["schema_version", 1],
@@ -9416,7 +9408,7 @@ self_test = rt.fn("self_test", (args, kwargs) => {
   ]);
   rt.setItem(so, "id", rt.invoke(canonical_obs_id, "so", so));
   rt.invoke(check_so, rt.method(copy, "deepcopy", so), "self:good_so");
-  rt.assert(!rt.truth(errors), ["good_so should pass: ", rt.format(errors, -1, null)].join(""));
+  rt.assert(!rt.truth(errors), A.join(["good_so should pass: ", rt.format(errors, -1, null)], ""));
   b = rt.method(copy, "deepcopy", so);
   rt.setItem(b, "id", rt.op("add", "so:sha256:", rt.op("mul", "a", 64)));
   rt.invoke(expect_err, "canonical SO id", check_so, b, "self:handtyped_id_so");
@@ -9463,7 +9455,7 @@ self_test = rt.fn("self_test", (args, kwargs) => {
     ],
   ]);
   rt.invoke(check_dh, rt.method(copy, "deepcopy", good_dh), "self:good_dh");
-  rt.assert(!rt.truth(errors), ["good_dh should pass: ", rt.format(errors, -1, null)].join(""));
+  rt.assert(!rt.truth(errors), A.join(["good_dh should pass: ", rt.format(errors, -1, null)], ""));
   b = rt.method(copy, "deepcopy", good_dh);
   rt.setItem(rt.item(b, "null_hypothesis"), "discriminator", "it is a named type with an id field padded");
   rt.invoke(expect_err, "discriminator denylist", check_dh, b, "self:denylist_dh");
@@ -9502,7 +9494,7 @@ self_test = rt.fn("self_test", (args, kwargs) => {
     ["status", "proposed"],
   ]);
   rt.invoke(check_otp, rt.method(copy, "deepcopy", good_otp), "self:good_otp");
-  rt.assert(!rt.truth(errors), ["good_otp should pass: ", rt.format(errors, -1, null)].join(""));
+  rt.assert(!rt.truth(errors), A.join(["good_otp should pass: ", rt.format(errors, -1, null)], ""));
   b = rt.method(copy, "deepcopy", good_otp);
   rt.deleteItem(b, "foundational");
   rt.invoke(expect_err, "ufo_category required", check_otp, b, "self:nocat_otp");
@@ -9548,7 +9540,7 @@ self_test = rt.fn("self_test", (args, kwargs) => {
     ["verbatim_decision", "I accept the Lease proposal."],
   ]);
   rt.invoke(check_rat, rt.method(copy, "deepcopy", rat), "self:good_rat");
-  rt.assert(!rt.truth(errors), ["good_rat should pass: ", rt.format(errors, -1, null)].join(""));
+  rt.assert(!rt.truth(errors), A.join(["good_rat should pass: ", rt.format(errors, -1, null)], ""));
   b = rt.method(copy, "deepcopy", rat);
   rt.deleteItem(b, "proposal_sha256");
   rt.invoke(expect_err, "rat content binding", check_rat, b, "self:unbound_rat");
@@ -9608,7 +9600,7 @@ self_test = rt.fn("self_test", (args, kwargs) => {
     ],
   ]);
   rt.invoke(check_review, rt.method(copy, "deepcopy", rev), "self:good_review");
-  rt.assert(!rt.truth(errors), ["good review should pass: ", rt.format(errors, -1, null)].join(""));
+  rt.assert(!rt.truth(errors), A.join(["good review should pass: ", rt.format(errors, -1, null)], ""));
   b = rt.method(copy, "deepcopy", rev);
   rt.setItem(b, "target", "edge: Child -> Parent");
   rt.invoke(expect_err, "edge target rejected", check_review, b, "self:edge_review");
@@ -9857,7 +9849,7 @@ self_test = rt.fn("self_test", (args, kwargs) => {
   const expect_gate = (label: string, p: string, gate_cat: unknown, card: unknown) => {
     const before = rt.invoke(len, errors);
     rt.invoke(ontoclean_category_gate, p, gate_cat, card);
-    rt.assert(rt.compare("gt", rt.invoke(len, errors), before), [label, ": rule failed to fire"].join(""));
+    rt.assert(rt.compare("gt", rt.invoke(len, errors), before), A.join([label, ": rule failed to fire"], ""));
     rt.deleteItem(errors, rt.slice(before, undefined, undefined));
   };
   for (const loop_nsg of rt.iter(
@@ -9875,7 +9867,7 @@ self_test = rt.fn("self_test", (args, kwargs) => {
     rt.setItem(rt.item(ns_good, "ontoclean"), "supplies_identity", false);
     rt.setItem(rt.item(ns_good, "identity"), "supplies_identity", false);
     rt.invoke(ontoclean_category_gate, "self:ns_good", ns_cat, ns_good);
-    rt.assert(!rt.truth(errors), ["non-sortal gate should pass: ", rt.format(errors, -1, null)].join(""));
+    rt.assert(!rt.truth(errors), A.join(["non-sortal gate should pass: ", rt.format(errors, -1, null)], ""));
     const ns_rigidity = rt.method(copy, "deepcopy", ns_good);
     rt.setItem(
       rt.item(ns_rigidity, "ontoclean"),
@@ -9900,7 +9892,7 @@ self_test = rt.fn("self_test", (args, kwargs) => {
   );
   rt.setItem(rt.item(b, "identity"), "supplies_identity", true);
   rt.invoke(check_ic, b, "self:negation_ic");
-  rt.assert(!rt.truth(errors), ["negation-context criterion should pass: ", rt.format(errors, -1, null)].join(""));
+  rt.assert(!rt.truth(errors), A.join(["negation-context criterion should pass: ", rt.format(errors, -1, null)], ""));
   b = rt.method(copy, "deepcopy", b);
   rt.setItem(rt.item(b, "ontoclean"), "supplies_identity", false);
   rt.invoke(expect_err, "provider fields agree", check_ic, b, "self:disagree_ic");
@@ -10627,7 +10619,7 @@ self_test = rt.fn("self_test", (args, kwargs) => {
   rt.invoke(check_otp, b, "self:unresolved_id_otp");
   rt.assert(
     !rt.truth(errors),
-    ["unresolved identity should be legal at record level: ", rt.format(errors, -1, null)].join("")
+    A.join(["unresolved identity should be legal at record level: ", rt.format(errors, -1, null)], "")
   );
   rt.assert(
     !rt.truth(
@@ -10952,11 +10944,11 @@ self_test = rt.fn("self_test", (args, kwargs) => {
     rt.setItem(rt.item(rt.item(man_ad, "adapters"), 0), field, 71);
     rt.invoke(
       expect_msg,
-      ["manifest numeric adapter ", rt.format(field, -1, null)].join(""),
-      ["adapters entry ", rt.format(field, -1, null), " must be a non-blank STRING"].join(""),
+      A.join(["manifest numeric adapter ", rt.format(field, -1, null)], ""),
+      A.join(["adapters entry ", rt.format(field, -1, null), " must be a non-blank STRING"], ""),
       check_manifest,
       man_ad,
-      ["self:intadapter_", rt.format(field, -1, null), "_man"].join("")
+      A.join(["self:intadapter_", rt.format(field, -1, null), "_man"], "")
     );
   }
   b = rt.method(copy, "deepcopy", good_otp);
@@ -11256,10 +11248,10 @@ self_test = rt.fn("self_test", (args, kwargs) => {
     glued = loop108;
     rt.assert(
       !rt.truth(rt.invoke(config_pair_occurs, "mode", "safe", glued)),
-      [
+      A.join([
         "glued opener must not authenticate: ",
         rt.format(rt.item(glued, rt.slice(undefined, 12, undefined)), 114, null),
-      ].join("")
+      ], "")
     );
   }
   rt.assert(
@@ -11853,10 +11845,10 @@ self_test = rt.fn("self_test", (args, kwargs) => {
   rt.invoke(check_review, b, "self:rrok_review");
   rt.assert(
     !rt.truth(rt.item(errors, rt.slice(n, undefined, undefined))),
-    [
+    A.join([
       "legal revision_requests must pass: ",
       rt.format(rt.item(errors, rt.slice(n, undefined, undefined)), -1, null),
-    ].join("")
+    ], "")
   );
   out = rt.call(
     cross_check_rejections,
@@ -12019,7 +12011,7 @@ self_test = rt.fn("self_test", (args, kwargs) => {
     rt.invoke(
       expect_msg,
       "seat-effort provenance missing",
-      ["agents.", rt.format(role, -1, null), ".effort"].join(""),
+      A.join(["agents.", rt.format(role, -1, null), ".effort"], ""),
       check_manifest,
       b,
       "self:missingeffort_man"
@@ -12031,7 +12023,7 @@ self_test = rt.fn("self_test", (args, kwargs) => {
       rt.invoke(
         expect_msg,
         "seat-effort provenance invalid",
-        ["agents.", rt.format(role, -1, null), ".effort"].join(""),
+        A.join(["agents.", rt.format(role, -1, null), ".effort"], ""),
         check_manifest,
         b,
         "self:badeffort_man"
@@ -12045,9 +12037,7 @@ self_test = rt.fn("self_test", (args, kwargs) => {
       rt.invoke(check_manifest, b, "self:goodeffort_man");
       rt.assert(
         !rt.truth(rt.item(errors, rt.slice(n, undefined, undefined))),
-        ["legal seat effort must pass: ", rt.format(rt.item(errors, rt.slice(n, undefined, undefined)), -1, null)].join(
-          ""
-        )
+        A.join(["legal seat effort must pass: ", rt.format(rt.item(errors, rt.slice(n, undefined, undefined)), -1, null)], "")
       );
       rt.deleteItem(errors, rt.slice(n, undefined, undefined));
     }
@@ -12084,11 +12074,11 @@ print_run_id = rt.fn("print_run_id", (args, kwargs) => {
     rt.call(
       print,
       [
-        [
+        A.join([
           "refusing: run_id ",
           rt.format(rid, 114, null),
           " does not match the closed shared grammar orun-YYYY-MM-DDTHH:MM:SS[.f][Z|±HH:MM]",
-        ].join(""),
+        ], ""),
       ],
       { file: rt.attr(sys, "stderr") }
     );
@@ -12101,9 +12091,10 @@ print_run_id = rt.fn("print_run_id", (args, kwargs) => {
 rt.boundary(() => {
   if (import.meta.main) {
     // The contracts live in the _shared folder beside the skill; without it every check would crash.
-    const contractDir = `${RuntimeFs.realpathSync(new URL("..", import.meta.url))}/../_shared`;
+    const here = RuntimeEffect.runSync(RuntimePath.Path.use((path) => path.fromFileUrl(new URL("..", import.meta.url))).pipe(RuntimeEffect.provide(RuntimePath.layer)));
+    const contractDir = `${runFileOperationWithErrno(Fs.realpathSync(here))}/../_shared`;
     const mode = process.argv[2];
-    if (mode !== undefined && mode !== "--print-run-id" && !RuntimeFs.existsSync(`${contractDir}/schemas`)) {
+    if (mode !== undefined && mode !== "--print-run-id" && !runFileOperationWithErrno(Fs.existsSync(`${contractDir}/schemas`))) {
       process.stderr.write(
         `refusing: contract directory missing: ${contractDir} (the _shared folder must sit beside this skill's directory)\n`
       );

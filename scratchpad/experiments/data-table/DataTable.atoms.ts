@@ -4,15 +4,23 @@
  */
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
+import * as SubscriptionRef from "effect/SubscriptionRef"
 import * as Atom from "effect/reactivity/Atom"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { itemsSearch, itemsTable, itemsWords } from "./DataTable.data.tsx"
 import { itemsDerived } from "./ItemsDerived.data.ts"
+import { $I } from "./internal/identity.ts"
 import { readerLocale } from "./primitives/ReaderLocale.atoms.ts"
+import { HeldItems } from "./source/HeldItems.service.ts"
+import { heldItemsWrite } from "./source/HeldItems.write.ts"
 import { ItemsSource } from "./source/ItemsSource.service.ts"
+import { ItemsWrite, itemsWriteLayer } from "./source/ItemsWrite.service.ts"
 import { ScratchItemsApi, scratchItemsLayer } from "./source/ScratchItems.layer.ts"
 import { ItemSample } from "./source/ScratchItems.query.ts"
 import { TableKeep } from "./table/TableAddress.ts"
@@ -27,13 +35,72 @@ import { SummaryRequest } from "./table/Totals.ts"
 /** The sample the screen reads, initially the messy file. */
 export const selectedSample = Atom.make<ItemSample>(ItemSample.Enum.Messy)
 
-const runtime = Atom.runtime(scratchItemsLayer)
+// The held items with their one writer beside them: the write side reads the same held items the source does.
+const runtime = Atom.runtime(itemsWriteLayer.pipe(Layer.provideMerge(scratchItemsLayer)))
 
-/** Collect every query page so the row count covers the selected file. */
+/**
+ * Who the harness plays: an editor, given the items' write side, or a viewer, who is not.
+ *
+ * @category models
+ */
+export const HarnessRole = LiteralKit(["Editor", "Viewer"]).pipe(
+  $I.annotate("HarnessRole", { description: "Who the harness plays: an editor or a viewer." })
+)
+
+/**
+ * Runtime type of {@link HarnessRole}.
+ *
+ * @category models
+ */
+export type HarnessRole = typeof HarnessRole.Type
+
+/**
+ * Companion namespace for {@link HarnessRole}.
+ *
+ * @category type-level
+ */
+export declare namespace HarnessRole {
+  /**
+   * Encoded form of {@link HarnessRole}.
+   *
+   * @category type-level
+   */
+  export type Encoded = "Editor" | "Viewer"
+}
+
+/** Who the harness plays, initially an editor. */
+export const harnessRole = Atom.make<HarnessRole>(HarnessRole.Enum.Editor).pipe(Atom.keepAlive)
+
+/**
+ * The items' write side as the screen is given it: the service for an editor, none for a viewer, whose screen reads
+ * only. Read through the tag, as an app's composition would provide it or not.
+ */
+export const itemsWrite = runtime.atom((get) =>
+  get(harnessRole) === HarnessRole.Enum.Editor ? Effect.serviceOption(ItemsWrite) : Effect.succeedNone
+)
+
+/** The harness's hands on the held items as someone else: a save of theirs, and an item removed. */
+export const itemsMeddle = runtime.atom(
+  Effect.fromResult(itemsTable).pipe(
+    Effect.flatMap(heldItemsWrite),
+    Effect.map(({ meddle }) => meddle)
+  )
+)
+
+/**
+ * Collect every query page so the row count covers the selected file, and again each time the held items change: the
+ * store starts the stream with what it holds, and a save is what the next collection reads. Read only: the write
+ * service is the store's one writer.
+ */
 export const sampleRows = runtime.atom((get) => {
   const sample = get(selectedSample)
-  return ScratchItemsApi.clientInProcess.pipe(
-    Effect.flatMap((client) => Stream.runCollect(client.ScratchItems.entries({ sample })))
+  return Stream.unwrap(HeldItems.pipe(Effect.map(SubscriptionRef.changes))).pipe(
+    Stream.mapEffect(() =>
+      ScratchItemsApi.clientInProcess.pipe(
+        Effect.flatMap((client) => Stream.runCollect(client.ScratchItems.entries({ sample }))),
+        Effect.scoped
+      )
+    )
   )
 })
 

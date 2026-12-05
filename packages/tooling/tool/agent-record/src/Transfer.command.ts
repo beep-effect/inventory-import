@@ -138,7 +138,10 @@ export const enrollCommand = Command.make(
           })
         )
       : undefined
-    const url = yield* urlOf(O.getOrElse(args.worker, () => fallback))
+    const url = yield* args.worker.pipe(
+      O.getOrElse(() => fallback),
+      urlOf
+    )
     const local = yield* S.decodeUnknownEffect(LocalEnrollment)({
       person: args.person,
       machine: args.machine,

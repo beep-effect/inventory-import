@@ -244,9 +244,9 @@ const unparsedOf = (document: Document): O.Option<GraphFinding> =>
  * @category getters
  */
 export const graphFindings = (graph: DocumentGraph): ReadonlyArray<GraphFinding> => {
-  const documents = A.sort(
-    HashMap.toValues(graph.documents),
-    Order.mapInput(Order.String, (document: Document) => document.path)
+  const documents = graph.documents.pipe(
+    HashMap.toValues,
+    A.sort(Order.mapInput(Order.String, (document: Document) => document.path))
   )
   const links = A.flatMap(documents, (document) => A.map(document.links, (link) => ({ document, link })))
   const count = (holds: (target: LinkTarget) => boolean): number =>

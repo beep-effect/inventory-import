@@ -146,12 +146,12 @@ export const matchColumns = (input: {
     return O.match(choice, {
       // A person's choice of no column, or of one the file no longer has, leaves the field unmatched.
       onSome: ({ column }) =>
-        O.match(
-          O.flatMap(column, (index) => A.findFirst(table.columns, (candidate) => candidate.index === index)),
-          {
+        column.pipe(
+          O.flatMap((index) => A.findFirst(table.columns, (candidate) => candidate.index === index)),
+          O.match({
             onNone: () => Picked.Unmatched({ field }),
             onSome: (found) => Picked.ByPerson({ field, column: found })
-          }
+          })
         ),
       onNone: () =>
         O.match(byName, {

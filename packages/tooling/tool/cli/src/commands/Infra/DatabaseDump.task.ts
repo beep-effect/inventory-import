@@ -1,6 +1,6 @@
 /**
  * `infra export --stage <name>`: a dump of one stage's database into a file readable only by the workstation
- * account taking it. Production export requires Benjamin's approval. With `--dry-run` the command prints its
+ * account taking it. Production export requires the repository owner's approval. With `--dry-run` the command prints its
  * steps without starting tools or writing files.
  *
  * **Details**

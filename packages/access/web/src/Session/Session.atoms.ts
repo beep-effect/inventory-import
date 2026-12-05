@@ -109,7 +109,10 @@ const isChosen = (input: {
   readonly to: O.Option<string>
 }): boolean =>
   O.exists(input.to, (to) => O.exists(actorOfSession(input.answer), (actor) => actor.organizationId === to)) &&
-  O.exists(O.flatMap(input.before, emailOf), (email) => O.contains(emailOf(input.answer), email))
+  input.before.pipe(
+    O.flatMap(emailOf),
+    O.exists((email) => O.contains(emailOf(input.answer), email))
+  )
 /**
  * Who is signed in, and as whom they act: one request (`GET /api/v1/identity/session`, always a 200), kept all tab.
  * Asked again while the page is a member's, an unexpected session change shows a stale-page notice. The page stays open and offers Reload as a
@@ -246,7 +249,10 @@ const some = <A>(value: A): O.Some<A> => {
  * @category getters
  */
 export const sessionView: Atom.Atom<SessionView> = Atom.map(session, (result): SessionView => {
-  const shown = O.filter(AsyncResult.value(result), (answer) => !result.waiting || SessionState.guards.Ready(answer))
+  const shown = result.pipe(
+    AsyncResult.value,
+    O.filter((answer) => !result.waiting || SessionState.guards.Ready(answer))
+  )
   const error = AsyncResult.isFailure(result) && !result.waiting ? failureOf(result.cause) : O.none()
   if (O.isNone(shown)) {
     return SessionView.cases.Loading.make({

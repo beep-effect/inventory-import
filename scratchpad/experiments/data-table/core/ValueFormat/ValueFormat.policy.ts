@@ -453,20 +453,17 @@ export const checkFormat: {
             })
           ]
         : []
-    const preset: ReadonlyArray<FormatViolation> = O.match(
-      O.filter(presetOf(rule), (found) => A.contains(kinds, rule.type) && !A.contains(allowedDatetimePresets[tag], found)),
-      {
-        onNone: () => [],
-        onSome: (found) => [
-          PresetNotAllowed.make({
+    const preset: ReadonlyArray<FormatViolation> = presetOf(rule).pipe(O.filter(found => A.contains(kinds, rule.type) && !A.contains(allowedDatetimePresets[tag], found)), O.match({
+    onNone: () => [],
+    onSome: found => [
+        PresetNotAllowed.make({
             property: property.name,
             preset: found,
             propertyType: tag,
             allowed: allowedDatetimePresets[tag]
-          })
-        ]
-      }
-    )
+        })
+    ]
+}))
     return A.flatten([kind, number, preset, A.flatMap(siblingsOf(rule), checkFormatSibling(property.name, properties))])
   }
 )

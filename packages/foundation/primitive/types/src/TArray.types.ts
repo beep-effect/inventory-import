@@ -1,4 +1,4 @@
-// Vendored from beep-effect ca239781a910:packages/foundation/primitive/types/src/TArray.types.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
+// Vendored from beep-effect aad74bf165be:packages/foundation/primitive/types/src/TArray.types.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
 /**
  * Array utility types for `@beep/types`.
  *

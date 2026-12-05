@@ -52,7 +52,10 @@ export const dismissNotice = Atom.writable(
   (): void => undefined,
   (ctx, notice: Notice) => {
     O.map(ctx.get(noticesHere), (key) => {
-      const left = A.filter(listOf(ctx.get(noticesOf(key))), (one) => !sameNotice(one, notice))
+      const left = ctx.get(noticesOf(key)).pipe(
+        listOf,
+        A.filter((one) => !sameNotice(one, notice))
+      )
       ctx.set(noticesOf(key), A.isReadonlyArrayNonEmpty(left) ? O.some(left) : O.none())
     })
   }

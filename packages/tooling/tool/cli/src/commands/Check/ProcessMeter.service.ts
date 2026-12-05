@@ -186,10 +186,13 @@ const foldSample: {
         HashMap.set(
           programs,
           program,
-          O.match(HashMap.get(programs, program), {
-            onNone: () => at,
-            onSome: (seen) => programMost({ left: seen, right: at })
-          })
+          programs.pipe(
+            HashMap.get(program),
+            O.match({
+              onNone: () => at,
+              onSome: (seen) => programMost({ left: seen, right: at })
+            })
+          )
         )
       ),
       leastAvailableKib: least({
@@ -240,13 +243,18 @@ const readingOf = (input: {
         time: Duration.millis((Math.max(0, ticks - input.ticksAtOpen) * 1000) / clockTicksPerSecond)
       })
   })
-  const heaviest = A.map(A.take(A.sort(HashMap.toEntries(peaks.programs), byLargest), heaviestKept), ([program, at]) =>
-    ProgramPeak.make({
-      program,
-      processesMost: at.processes,
-      largestProcess: ByteSize.kibibytes(at.largestKib),
-      threadsMost: at.threads
-    })
+  const heaviest = peaks.programs.pipe(
+    HashMap.toEntries,
+    A.sort(byLargest),
+    A.take(heaviestKept),
+    A.map(([program, at]) =>
+      ProgramPeak.make({
+        program,
+        processesMost: at.processes,
+        largestProcess: ByteSize.kibibytes(at.largestKib),
+        threadsMost: at.threads
+      })
+    )
   )
   const memory = O.match(peaks.failure, {
     onSome: (reason) => MemoryUsage.cases.NotMeasured.make({ reason }),
@@ -354,18 +362,21 @@ const meterEvery = Effect.fnUntraced(function* (
     )
     const programsAt = A.reduce(members, HashMap.empty<string, ProgramAt>(), (all, member) =>
       HashMap.set(all, member.program, {
-        processes: O.match(HashMap.get(all, member.program), { onNone: () => 1, onSome: (at) => at.processes + 1 }),
+        processes: all.pipe(
+          HashMap.get(member.program),
+          O.match({ onNone: () => 1, onSome: (at) => at.processes + 1 })
+        ),
         largestKib: Math.max(
           member.held.peakKib,
-          O.match(HashMap.get(all, member.program), { onNone: () => 0, onSome: (at) => at.largestKib })
+          all.pipe(HashMap.get(member.program), O.match({ onNone: () => 0, onSome: (at) => at.largestKib }))
         ),
         threads: Math.max(
           member.stat.threads,
-          O.match(HashMap.get(all, member.program), { onNone: () => 0, onSome: (at) => at.threads })
+          all.pipe(HashMap.get(member.program), O.match({ onNone: () => 0, onSome: (at) => at.threads }))
         )
       })
     )
-    const count = yield* Ref.getAndUpdate(sampleCount, (n) => n + 1)
+    const count = yield* Ref.getAndUpdate(sampleCount, Num.increment)
     const beside = count % besideEverySamples === 0 ? yield* Effect.asSome(budget.others) : O.none<number>()
     const host = yield* table.host
     return Result.succeed({
@@ -404,7 +415,7 @@ const meterEvery = Effect.fnUntraced(function* (
     }
     const root = atOpen.success.pid
     const ticksAtOpen = ticksOf(atOpen.success)
-    const id = yield* Ref.getAndUpdate(nextWindow, (n) => n + 1)
+    const id = yield* Ref.getAndUpdate(nextWindow, Num.increment)
     yield* Semaphore.withPermit(
       lock,
       Effect.gen(function* () {
@@ -417,7 +428,7 @@ const meterEvery = Effect.fnUntraced(function* (
         }
       })
     )
-    yield* Effect.addFinalizer(() => Semaphore.withPermit(lock, Effect.andThen(takeOut(id), stopWhenIdle)))
+    yield* Effect.addFinalizer(() => takeOut(id).pipe(Effect.andThen(stopWhenIdle), Semaphore.withPermit(lock)))
     const end = yield* Effect.cached(
       Effect.gen(function* () {
         const peaks = yield* Semaphore.withPermit(
@@ -469,9 +480,10 @@ export class ProcessMeter extends Context.Service<ProcessMeter, ProcessMeterShap
    *
    * @category layers
    */
-  static readonly layer: Layer.Layer<ProcessMeter, never, ProcessTable | HostBudget> = Layer.effect(
-    ProcessMeter,
-    Effect.map(meterEvery(sampleEvery), ProcessMeter.of)
+  static readonly layer: Layer.Layer<ProcessMeter, never, ProcessTable | HostBudget> = sampleEvery.pipe(
+    meterEvery,
+    Effect.map(ProcessMeter.of),
+    Layer.effect(ProcessMeter)
   )
 
   /**
@@ -482,7 +494,7 @@ export class ProcessMeter extends Context.Service<ProcessMeter, ProcessMeterShap
   static readonly layerEvery = (
     every: Duration.Duration
   ): Layer.Layer<ProcessMeter, never, ProcessTable | HostBudget> =>
-    Layer.effect(ProcessMeter, Effect.map(meterEvery(every), ProcessMeter.of))
+    every.pipe(meterEvery, Effect.map(ProcessMeter.of), Layer.effect(ProcessMeter))
 
   /**
    * Measures nothing: every window ends not measured, "not measured in a test", and the host is none.

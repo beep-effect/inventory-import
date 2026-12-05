@@ -20,7 +20,9 @@ import type { SavedProgress } from "./values/SavedProgress.value.ts"
 
 function useProgress(scope: O.Option<ProgressScope>, browserRuntime: ManagedRuntime.ManagedRuntime<never, never>) {
   const at = progressOf(scope)
-  const [fileKeeping, setKeeping] = useAtom(fileKeepingOf(O.match(scope, { onNone: () => "", onSome: progressKey })))
+  const [fileKeeping, setKeeping] = useAtom(
+    scope.pipe(O.match({ onNone: () => "", onSome: progressKey }), fileKeepingOf)
+  )
   const kept = useAtomValue(at)
   const saved = kept
   // Given a function, the setter works the change out from the progress as it stands when written, so two changes in

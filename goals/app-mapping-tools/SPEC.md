@@ -69,8 +69,8 @@ Pull request 1b:
 
 - [ ] `goals/app-mapping-tools/history/` holds trial 4's record: every event and frame of the streaming fixture
       captured, each worker's socket seen by the guard or the session refused, and the scrub check clean.
-- [ ] `packages/tooling/tool/app-map/test/Watchdog.slow.test.ts` passes: it kills the guard's process and finds
-      the browser dead.
+- [x] `packages/tooling/tool/app-map/test/Watchdog.slow.test.ts` passes: it kills the guard's process and finds
+      the browser dead. [Hosted on `main` at `f2888a7f0`](https://github.com/beep-effect/inventory-import/actions/runs/47530071747).
 - [x] `bun run beep map cleanup --target <own-app target>` leaves no listed record, and leaves a record a test
       edited after the agent did. [Two disposable Inventory runs](history/2026-12-05-cleanup-inspection.md#own-app-cleanup-command).
 

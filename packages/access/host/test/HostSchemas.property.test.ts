@@ -155,7 +155,9 @@ describe("the sign-in rows' boundary values", () => {
         ipAddress: null,
         userAgent: null,
         userId: "usr_secret",
-        activeOrganizationId: null
+        activeOrganizationId: null,
+        impersonatedBy: null,
+        impersonatorName: null
       })
       expect(Redacted.value(session.token)).toBe("token-hidden")
       expect(String(session.token)).not.toMatch(/hidden/)
@@ -185,7 +187,11 @@ describe("the sign-in rows' boundary values", () => {
         createdAt: "2026-11-13T00:00:00.000Z",
         updatedAt: "2026-11-13T00:00:00.000Z",
         language: null,
-        timeZone: null
+        timeZone: null,
+        role: null,
+        banned: null,
+        banReason: null,
+        banExpires: null
       })
       expect(Redacted.value(user.email)).toBe("sam@hidden.test")
       const printedUser = yield* printed(user)

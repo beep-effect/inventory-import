@@ -11,7 +11,8 @@ reach: kit
   repository's component I named, then a registry component (`bunx shadcn@latest add`). Never hand-roll a component
   a primitive already covers; hand-build only when none fits, and say why in the write-up. Check: each new file in
   `packages/foundation/ui-system/ui/src/components` (`@inventory/ui`) came from a registry, and `bun run check` passes (its lint rejects a hand-rolled button,
-  input, select, textarea, label or table).
+  input, select, textarea, label or table). When feature markup passes lint but recreates a kit component, review it
+  against [compose-installed-ui-primitives](../../.agents/traits/compose-installed-ui-primitives.md).
 - **Every table is tablecn's `DataTable`** (a list to read; the Records and People pages) or the `ReviewRegion` (rows to
   decide on). Check: no screen renders a table of records with anything else.
 - **The look is Benjamin's brand, laid out like the product it will sit in.** Colours and type come from the tokens

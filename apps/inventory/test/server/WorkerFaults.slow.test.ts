@@ -70,7 +70,7 @@ const arm = (call: Armed): Effect.Effect<void> => Effect.sync(() => MutableRef.s
 
 /** Whether `call` is armed; disarms it if so, as each fails once. */
 const fires = (call: Armed): boolean => {
-  const now = O.contains(MutableRef.get(armed), call)
+  const now = armed.pipe(MutableRef.get, O.contains(call))
   if (now) MutableRef.set(armed, O.none())
   return now
 }

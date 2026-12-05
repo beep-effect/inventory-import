@@ -1,11 +1,13 @@
-// Vendored from beep-effect ca239781a910:packages/foundation/modeling/utils/src/DrainableWorker.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
+// Vendored from beep-effect aad74bf165be:packages/foundation/modeling/utils/src/DrainableWorker.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
 /**
  * Scoped queue worker utilities with drain tracking.
  *
  * @packageDocumentation
  * @since 0.0.0
  */
+
 import * as Effect from "effect/Effect";
+import * as Num from "effect/Number";
 import * as TxQueue from "effect/TxQueue";
 import * as TxRef from "effect/TxRef";
 import type * as Scope from "effect/Scope";
@@ -87,12 +89,7 @@ export const makeDrainableWorker = Effect.fn("makeDrainableWorker")(function* <A
   const outstanding = yield* TxRef.make(0);
 
   yield* TxQueue.take(queue).pipe(
-    Effect.tap((a) =>
-      Effect.ensuring(
-        process(a),
-        TxRef.update(outstanding, (n) => n - 1)
-      )
-    ),
+    Effect.tap((a) => Effect.ensuring(process(a), TxRef.update(outstanding, Num.decrement))),
     Effect.forever,
     Effect.forkScoped
   );
@@ -104,7 +101,7 @@ export const makeDrainableWorker = Effect.fn("makeDrainableWorker")(function* <A
 
   const enqueue = (element: A): Effect.Effect<boolean, never, never> =>
     TxQueue.offer(queue, element).pipe(
-      Effect.tap(() => TxRef.update(outstanding, (n) => n + 1)),
+      Effect.tap(() => TxRef.update(outstanding, Num.increment)),
       Effect.tx
     );
 

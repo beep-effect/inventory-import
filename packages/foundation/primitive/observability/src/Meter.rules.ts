@@ -36,10 +36,10 @@ export const put: {
    *
    * const other = Metric.counter("docs_meter_other_rows", { incremental: true })
    * const countBatch = Meter.put(labels, 12)
-   * const before = Effect.runSync(Meter.read(other, labels))
+   * const before = other.pipe(Meter.read(labels), Effect.runSync)
    * rows.pipe(countBatch, Effect.runSync)
    * other.pipe(countBatch, Effect.runSync)
-   * const after = Effect.runSync(Meter.read(other, labels))
+   * const after = other.pipe(Meter.read(labels), Effect.runSync)
    *
    * after.count - before.count
    * // => 12
@@ -61,9 +61,10 @@ export const put: {
    * const labels = { "import.row.outcome": "ready" } as const
    *
    *
-   * const before = Effect.runSync(Meter.read(rows, labels))
-   * Effect.runSync(Meter.put(rows, labels, 155))
-   * const after = Effect.runSync(Meter.read(rows, labels))
+   * const before = rows.pipe(Meter.read(labels), Effect.runSync)
+   * const put = Meter.put(rows, labels, 155)
+   * Effect.runSync(put)
+   * const after = rows.pipe(Meter.read(labels), Effect.runSync)
    *
    * after.count - before.count
    * // => 155
@@ -73,7 +74,7 @@ export const put: {
 } = dual(
   3,
   <Input, State>(self: Metric.Metric<Input, State>, labels: MetricLabels, value: Input): Effect.Effect<void> =>
-    Metric.update(Metric.withAttributes(self, labels), value)
+    self.pipe(Metric.withAttributes(labels), Metric.update(value))
 )
 
 /**
@@ -100,7 +101,7 @@ export const read: {
    *
    * const ready = Meter.read(labels)
    * const before = rows.pipe(ready, Effect.runSync)
-   * Effect.runSync(Meter.put(rows, labels, 12))
+   * rows.pipe(Meter.put(labels, 12), Effect.runSync)
    * const after = rows.pipe(ready, Effect.runSync)
    *
    * after.count - before.count
@@ -124,9 +125,10 @@ export const read: {
    *
    *
    * const leftOut = { "import.row.outcome": "left_out" } as const
-   * const before = Effect.runSync(Meter.read(rows, leftOut))
-   * Effect.runSync(Meter.put(rows, labels, 155))
-   * const after = Effect.runSync(Meter.read(rows, leftOut))
+   * const reading = Meter.read(rows, leftOut)
+   * const before = Effect.runSync(reading)
+   * rows.pipe(Meter.put(labels, 155), Effect.runSync)
+   * const after = Effect.runSync(reading)
    *
    * after.count - before.count
    * // => 0
@@ -134,5 +136,5 @@ export const read: {
    */
   <Input, State>(self: Metric.Metric<Input, State>, labels: MetricLabels): Effect.Effect<State>
 } = dual(2, <Input, State>(self: Metric.Metric<Input, State>, labels: MetricLabels): Effect.Effect<State> =>
-  Metric.value(Metric.withAttributes(self, labels))
+  self.pipe(Metric.withAttributes(labels), Metric.value)
 )

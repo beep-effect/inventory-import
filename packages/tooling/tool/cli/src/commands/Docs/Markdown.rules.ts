@@ -273,7 +273,13 @@ const codePieces = function* (text: string): Iterable<string> {
   // searched for again, so a block of many unclosed runs is read once.
   const unclosedFrom = MutableHashMap.empty<number, number>()
   const closingRun = (input: { readonly from: number; readonly run: string }): O.Option<number> => {
-    if (O.exists(MutableHashMap.get(unclosedFrom, input.run.length), (from) => from <= input.from)) return O.none()
+    if (
+      unclosedFrom.pipe(
+        MutableHashMap.get(input.run.length),
+        O.exists((from) => from <= input.from)
+      )
+    )
+      return O.none()
     let from = input.from
     while (from < text.length) {
       const found = nextMatch({ pattern: backticks, text, from })
@@ -289,7 +295,7 @@ const codePieces = function* (text: string): Iterable<string> {
     if (Str.startsWith("`")(match)) return closingRun({ from: start + match.length, run: match })
     // An unclosed HTML comment runs to the end of the block.
     const end = nextMatch({ pattern: /-->/g, text, from: start + 4 })
-    return O.some(O.match(end, { onNone: () => text.length, onSome: ({ at }) => at + 3 }))
+    return end.pipe(O.match({ onNone: () => text.length, onSome: ({ at }) => at + 3 }), O.some)
   }
   let copied = 0
   let at = 0
@@ -397,17 +403,16 @@ const linkOpener = /[\\<[]/g
  * names (an e-mail address with `mailto:` before it, as CommonMark reads it).
  */
 const autolinkOf = (text: string): O.Option<{ readonly length: number; readonly destination: string }> =>
-  O.orElse(
-    O.flatMap(Str.match(/^<([A-Za-z][A-Za-z0-9+.-]{1,31}:[^\s<>]*)>/)(text), (found) =>
-      O.map(A.get(found, 1), (address) => ({ length: found[0].length, destination: address }))
-    ),
-    () =>
+  Str.match(/^<([A-Za-z][A-Za-z0-9+.-]{1,31}:[^\s<>]*)>/)(text).pipe(
+    O.flatMap((found) => O.map(A.get(found, 1), (address) => ({ length: found[0].length, destination: address }))),
+    O.orElse(() =>
       O.flatMap(
         Str.match(
           /^<([A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*)>/
         )(text),
         (found) => O.map(A.get(found, 1), (address) => ({ length: found[0].length, destination: `mailto:${address}` }))
       )
+    )
   )
 
 /**
@@ -428,14 +433,12 @@ const definitionOf = (text: string): O.Option<{ readonly label: string; readonly
           ? O.none()
           : O.some({
               label: labelOf(label),
-              destination: unescaped(
-                O.getOrElse(
-                  // A group that took no part in the match is in the array as undefined.
-                  O.orElse(O.flatMap(A.get(found, 2), O.fromNullishOr), () =>
-                    O.flatMap(A.get(found, 3), O.fromNullishOr)
-                  ),
-                  () => ""
-                )
+              destination: A.get(found, 2).pipe(
+                O.flatMap(O.fromNullishOr),
+                // A group that took no part in the match is in the array as undefined.
+                O.orElse(() => O.flatMap(A.get(found, 3), O.fromNullishOr)),
+                O.getOrElse(() => ""),
+                unescaped
               )
             })
       )
@@ -514,8 +517,9 @@ const linksOfBlock = (input: {
   const lineAt = lineFinder(block)
   const pairs = HashMap.fromIterable(closedBrackets(text))
   const referenced = (label: string): O.Option<WrittenLink> =>
-    O.map(HashMap.get(definitions, labelOf(label)), (definition) =>
-      WrittenLink.make({ line: definition.line, destination: definition.destination })
+    definitions.pipe(
+      HashMap.get(labelOf(label)),
+      O.map((definition) => WrittenLink.make({ line: definition.line, destination: definition.destination }))
     )
   const lastClose = Str.lastIndexOf(")")(text).pipe(O.getOrElse(() => -1))
   // The links from `from` up to `until`, `depth` brackets in, each construct read once: past it when it is a link.
@@ -566,10 +570,16 @@ const linksOfBlock = (input: {
               inline.end + 1
             ])
           : after === "["
-            ? O.flatMap(HashMap.get(pairs, close.value + 1), (second) => {
-                const written = Str.slice(close.value + 2, second)(text)
-                return O.map(referenced(Str.isEmpty(labelOf(written)) ? label : written), (link) => [link, second + 1])
-              })
+            ? pairs.pipe(
+                HashMap.get(close.value + 1),
+                O.flatMap((second) => {
+                  const written = Str.slice(close.value + 2, second)(text)
+                  return O.map(referenced(Str.isEmpty(labelOf(written)) ? label : written), (link) => [
+                    link,
+                    second + 1
+                  ])
+                })
+              )
             : O.map(referenced(label), (link) => [link, close.value + 1])
       if (O.isSome(found) && (isImage || !A.some(inner, (held) => held.nests))) {
         yield { link: found.value[0], nests: !isImage }

@@ -167,18 +167,27 @@ const showing: {
   (registry: AtomRegistry.AtomRegistry, counter: CounterId): O.Option<Showing>
 } = dual(2, (registry: AtomRegistry.AtomRegistry, counter: CounterId): O.Option<Showing> => {
   const now = registry.get(totals.shown(counter))
-  return O.map(AsyncResult.value(now), (snapshot: Snapshot<{ readonly total: number }>) => ({
-    total: O.match(O.fromNullOr(snapshot.state), {
-      onNone: () => {
-        const initial = CounterTotal.definition.initial
-        assertDefined(initial)
-        return initial.total
-      },
-      onSome: (state) => state.total
-    }),
-    pending: registry.get(totals.pending(counter)).length,
-    waiting: now.waiting
-  }))
+  return now.pipe(
+    AsyncResult.value,
+    O.map(
+      (
+        snapshot: Snapshot<{
+          readonly total: number
+        }>
+      ) => ({
+        total: O.match(O.fromNullOr(snapshot.state), {
+          onNone: () => {
+            const initial = CounterTotal.definition.initial
+            assertDefined(initial)
+            return initial.total
+          },
+          onSome: (state) => state.total
+        }),
+        pending: registry.get(totals.pending(counter)).length,
+        waiting: now.waiting
+      })
+    )
+  )
 })
 
 /** The screen once it shows `expected` of its counter. */
@@ -374,7 +383,13 @@ it.effect(
     registry.mount(press)
     const seen = () => {
       const result = registry.get(shown)
-      return [O.map(AsyncResult.value(result), (snapshot) => snapshot.state), result.waiting]
+      return [
+        result.pipe(
+          AsyncResult.value,
+          O.map((snapshot) => snapshot.state)
+        ),
+        result.waiting
+      ]
     }
     yield* Queue.offer(snapshots, { state: 0, cursor: 0, position: null })
     yield* Queue.offerAll(

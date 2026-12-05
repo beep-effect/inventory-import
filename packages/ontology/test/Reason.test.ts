@@ -176,15 +176,23 @@ const fixtureLayer = Layer.effect(Fixture)(
 const fakeMachine = Layer.effect(Machine)(
   Effect.gen(function* () {
     const { data, answer, defect, calls, fetches } = yield* Fixture
-    const javas: MachineShape["javas"] = Effect.flatMap(
-      Ref.get(defect),
-      O.match({
-        onNone: () => Effect.map(Ref.get(data), (given) => given.javas),
-        onSome: Effect.die
-      })
+    const javas: MachineShape["javas"] = defect.pipe(
+      Ref.get,
+      Effect.flatMap(
+        O.match({
+          onNone: () =>
+            data.pipe(
+              Ref.get,
+              Effect.map((given) => given.javas)
+            ),
+          onSome: Effect.die
+        })
+      )
     )
-    const jar: MachineShape["jar"] = Effect.map(Effect.zip(Ref.get(fetches), Ref.get(data)), ([made, given]) =>
-      A.isReadonlyArrayEmpty(made) ? given.jar : given.fetched
+    const jar: MachineShape["jar"] = fetches.pipe(
+      Ref.get,
+      Effect.zip(Ref.get(data)),
+      Effect.map(([made, given]) => (A.isReadonlyArrayEmpty(made) ? given.jar : given.fetched))
     )
     const fetch: MachineShape["fetch"] = Effect.fnUntraced(function* (url): Effect.fn.Return<void, JarNotFetched> {
       const { fetchFails } = yield* Ref.get(data)

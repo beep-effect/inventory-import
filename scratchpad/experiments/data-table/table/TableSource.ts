@@ -89,11 +89,7 @@ export const TableSource = {
         })),
       summary: (query, request) =>
         Effect.flatMap(resolved(query), (found) =>
-          Effect.fromResult(
-            Result.mapError(summarize({ rows, metadata, options }, found, request), (reasons) =>
-              QueryRefused.make({ reasons })
-            )
-          )
+          summarize({ rows, metadata, options }, found, request).pipe(Result.mapError(reasons => QueryRefused.make({ reasons })), Effect.fromResult)
         )
     }
   }

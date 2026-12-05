@@ -19,9 +19,11 @@ import type * as React from "react"
 import type { PropertyApiName } from "./core/Identifier/Identifier.model.ts"
 import type { PropertyOrdering } from "./core/Ordering/Ordering.model.ts"
 import { $I } from "./internal/identity.ts"
+import type { CellEditKit } from "./primitives/CellEdit.atoms.ts"
 import { alignsRight } from "./primitives/CellFormat.rules.ts"
 import type { ConditionKind } from "./table/Condition.ts"
 import type { Facet } from "./table/Facet.ts"
+import type { Held } from "./table/HoldInPlace.rules.ts"
 import type { TableRows } from "./table/Interpret.rules.ts"
 import type { Metadata } from "./table/Metadata.ts"
 import type { ResolvedColumn } from "./table/Resolve.ts"
@@ -125,6 +127,10 @@ export interface TableBinding<Row> extends MenuBinding {
   /** The row's title, whole, for the title cell's hover when it is cut short. */
   readonly titleOf: (row: Row) => string
   readonly display: ReadonlyArray<DisplayColumn<Row>>
+  /** Editing in the cells, for a table that offers it: none draws every cell as it reads. */
+  readonly edit: O.Option<Atom.Atom<CellEditKit<Row>>>
+  /** The edited row held in its place while focus is in it: none while no row is held. */
+  readonly hold: Atom.Writable<O.Option<Held<Row>>>
   readonly words: {
     /** What one row and several rows are called in the count ("item", "items"). */
     readonly noun: CountNoun
@@ -146,10 +152,7 @@ export const openingOf = <Row>(table: DefinedTable<Row>) => {
   const heading = (plain: boolean, numeric: boolean): HeadingMode => plain ? "Label" : numeric ? "MenuEnd" : "Menu"
   const propertyText = (name: string) => {
     const reader = A.findFirst(metadata.ordered, (column) => column.name === name)
-    return (row: Row): string => O.getOrElse(
-      O.filter(O.flatMap(reader, (found) => found.value(row)), P.isString),
-      () => ""
-    )
+    return (row: Row): string => reader.pipe(O.flatMap(found => found.value(row)), O.filter(P.isString), O.getOrElse(() => ""))
   }
   return {
     quickFacets: definition.opening.quickFacets,

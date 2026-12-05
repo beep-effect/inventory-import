@@ -62,13 +62,14 @@ const atomsOptions = textOf(atomsProfileSource).pipe(
 
 /** The files and options of a package's override. */
 const overrideOf = (file: string) =>
-  Effect.map(
-    Effect.flatMap(textOf(file), (text) => decodeJsonc(PackageProfile)(file, text)),
-    (profile) =>
+  textOf(file).pipe(
+    Effect.flatMap((text) => decodeJsonc(PackageProfile)(file, text)),
+    Effect.map((profile) =>
       A.map(profile.overrides, (override) => ({
         files: override.files,
         options: override.rules["no-restricted-imports"]
       }))
+    )
   )
 
 layer(here)("the atoms rule's two exceptions", (it) => {

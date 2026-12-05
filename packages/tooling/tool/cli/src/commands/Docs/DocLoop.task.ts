@@ -95,7 +95,10 @@ const proseTargets = Effect.fn("Docs.loopProseTargets")(function* (
   return yield* Stream.fromIterable(prose).pipe(
     Stream.mapAccumEffect(HashMap.empty<string, number>, (occurrences, comment) => {
       const key = `${comment.text}\u0000${comment.fingerprint}`
-      const ordinal = O.getOrElse(HashMap.get(occurrences, key), () => 0)
+      const ordinal = occurrences.pipe(
+        HashMap.get(key),
+        O.getOrElse(() => 0)
+      )
       return Effect.map(
         repo.sha256(encoder.encode(`${file}\u0000${key}\u0000${ordinal}`)),
         (id) =>
@@ -154,12 +157,14 @@ const fixesFor = Effect.fn("Docs.loopFixesFor")(function* (
   batch: ReadonlyArray<FindingWithVerdict>
 ): Effect.fn.Return<
   ReadonlyArray<ConfirmedCommentEdit & { readonly file: string }>,
-  RepoError,
-  Repo | FileSystem.FileSystem
+  RepoError | Config.ConfigError,
+  Repo | ChildProcessSpawner.ChildProcessSpawner
 > {
+  const repo = yield* Repo
   const confirmed = A.filter(batch, ({ verdict }) => verdict.decision === "Confirmed")
-  const replacements = yield* proposeDocFixes(
-    A.map(confirmed, ({ target, finding, verdict }) => ({
+  const replacements = yield* proposeDocFixes({
+    cwd: repo.root,
+    findings: A.map(confirmed, ({ target, finding, verdict }) => ({
       id: finding.id,
       text: target.text,
       code: target.code,
@@ -168,7 +173,7 @@ const fixesFor = Effect.fn("Docs.loopFixesFor")(function* (
       reason: finding.reason,
       verification: verdict.reason
     }))
-  )
+  })
   return yield* Effect.forEach(
     confirmed,
     Effect.fnUntraced(function* ({
@@ -511,9 +516,9 @@ export const runDocLoop = Effect.fn("Docs.runLoop")(function* (input: {
   )
   const sourceEdits = A.map(edits, ({ file, next }) => ({
     file,
-    before: O.getOrElse(
-      O.map(R.get(sources, file), (module) => module.source),
-      () => ""
+    before: R.get(sources, file).pipe(
+      O.map((module) => module.source),
+      O.getOrElse(() => "")
     ),
     content: next
   }))

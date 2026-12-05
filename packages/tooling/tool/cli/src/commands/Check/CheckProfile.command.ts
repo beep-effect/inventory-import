@@ -179,7 +179,7 @@ const profileOf = Effect.fn("Check.profile.read")(function* (options: {
         Effect.map(O.map((answer) => answer.stdout))
       )
   const merge = yield* git(["merge-base", "HEAD", base])
-  const line = yield* Effect.transposeOption(O.map(merge, readLine))
+  const line = yield* merge.pipe(O.map(readLine), Effect.transposeOption)
   const from = O.filter(line, Str.isNonEmpty)
   if (O.isNone(from)) return unreadableProfile({ job, why: `HEAD has no merge base with ${base}` })
   const changed = yield* changedSince(from.value).pipe(Effect.option)

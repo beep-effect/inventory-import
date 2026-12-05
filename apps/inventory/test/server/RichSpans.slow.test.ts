@@ -13,6 +13,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Formatter from "effect/Formatter"
 import * as Layer from "effect/Layer"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
@@ -64,7 +65,11 @@ const linesOf = (name: string): ReadonlyArray<readonly [string, Record<string, u
 /** What the row counter holds for each of the five outcome words, in the order the screens say them. */
 const rowsCounted = Effect.forEach(
   ["ready", "needs_a_decision", "cannot_import", "left_out", "already_there"],
-  (outcome) => Effect.map(Meter.read(importRows, { "import.row.outcome": outcome }), (state) => state.count),
+  (outcome) =>
+    importRows.pipe(
+      Meter.read({ "import.row.outcome": outcome }),
+      Effect.map((state) => state.count)
+    ),
   { concurrency: 1 }
 )
 
@@ -160,7 +165,7 @@ layer(TypedApp.pipe(Layer.provideMerge(recording.layer), Layer.provideMerge(Reda
           count(confirm["import.rows.left_out"]),
           0
         ])
-        expect(A.reduce(counted, 0, (total, rows) => total + rows)).toBe(200)
+        expect(Num.sumAll(counted)).toBe(200)
         // The same outcome is one log line, by ids and counts: what a person asking "did my import go in?" is found by.
         expect(linesOf("Imports.commit")).toMatchObject([
           [

@@ -76,7 +76,7 @@ export const todaysColumns: ReadonlyArray<ListColumn<StoredItem>> = [
   }),
   // As today's Items cell: the held instant (midnight UTC) written as its UTC day.
   column("firstReceivedOn", {
-    value: O.some((row) => O.getOrElse(O.map(row.firstReceivedOn, DateTime.formatIsoDateUtc), () => "")),
+    value: O.some((row) => row.firstReceivedOn.pipe(O.map(DateTime.formatIsoDateUtc), O.getOrElse(() => ""))),
     blank: (row) => O.isNone(row.firstReceivedOn),
     cell: O.some((row) =>
       O.match(row.firstReceivedOn, {
@@ -87,7 +87,7 @@ export const todaysColumns: ReadonlyArray<ListColumn<StoredItem>> = [
     title: O.none()
   }),
   column("discontinuedOn", {
-    value: O.some((row) => O.getOrElse(O.map(discontinuedOn(row.stocking), DateTime.formatIsoDateUtc), () => "")),
+    value: O.some((row) => discontinuedOn(row.stocking).pipe(O.map(DateTime.formatIsoDateUtc), O.getOrElse(() => ""))),
     blank: (row) => O.isNone(discontinuedOn(row.stocking)),
     cell: O.some((row) =>
       O.match(discontinuedOn(row.stocking), {

@@ -77,9 +77,9 @@ export const trialSite = ({
           challenge: widget.success,
           delivery
         })
-      : Layer.effect(
-          BetterAuth,
-          Effect.die(Invariant.make({ message: "The authentication trial is missing a required binding." }))
+      : Invariant.make({ message: "The authentication trial is missing a required binding." }).pipe(
+          Effect.die,
+          Layer.effect(BetterAuth)
         )
   const access: typeof AccessLive = (build) =>
     accessServices({

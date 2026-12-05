@@ -356,7 +356,7 @@ export const importsEndpoints = Effect.gen(function* () {
   // it only while nothing the attempt sent is stored. The failure goes on to the person and to the log as it was:
   // the line never replaces it, and a line that cannot be written is logged at Warn and let go.
   const failedOnOurSide = <E>(cause: Cause.Cause<E>): boolean =>
-    Cause.hasDies(cause) || O.exists(Cause.findErrorOption(cause), S.is(StorageUnavailable))
+    Cause.hasDies(cause) || cause.pipe(Cause.findErrorOption, O.exists(S.is(StorageUnavailable)))
   /** Writes a failed write's audit line on its own; a line that cannot be written is logged at Warn and let go. */
   const sayFailed = (failure: {
     readonly actor: Member
@@ -1333,12 +1333,15 @@ export const importsEndpoints = Effect.gen(function* () {
     // The line carries the press's id as its own, so a later press can know this one failed and nothing of it was
     // written.
     const failedConfirm = (line: Activity): Effect.Effect<FailedWrite> =>
-      Effect.map(Ref.get(tried), (confirms) =>
-        FailedWrite.cases.Confirm.make({
-          draft: params.id,
-          confirms,
-          line: Activity.make({ ...line, id: ActivityId.make(payload.commandId) })
-        })
+      tried.pipe(
+        Ref.get,
+        Effect.map((confirms) =>
+          FailedWrite.cases.Confirm.make({
+            draft: params.id,
+            confirms,
+            line: Activity.make({ ...line, id: ActivityId.make(payload.commandId) })
+          })
+        )
       )
     const press = { importId: params.id, actor, commandId: payload.commandId, seen: payload.seen, shown: payload.shown }
     return yield* Effect.gen(function* () {
@@ -1378,11 +1381,12 @@ export const importsEndpoints = Effect.gen(function* () {
             // The import is at the revision the screen showed (checked before this is sent), so what changed is a
             // stored item it compares with: the refusal names what the server knows of it.
             NotWhatWasShown: () =>
-              Effect.fail(
-                O.match(itemsChanged, {
+              itemsChanged.pipe(
+                O.match({
                   onNone: () => moved(draft.revision),
                   onSome: (detail) => DraftMoved.make({ detail, revision: draft.revision })
-                })
+                }),
+                Effect.fail
               ),
             PlanBehind: () => Effect.fail(moved(draft.revision)),
             ReviewMovedOn: () => Effect.fail(moved(draft.revision))
@@ -1411,10 +1415,13 @@ export const importsEndpoints = Effect.gen(function* () {
         // says this one was tried and nothing changed. Refused before the model took it, nothing was sent (`tried` is
         // empty) and nothing is said.
         Effect.tapError((refused) =>
-          Effect.flatMap(Ref.get(tried), (confirms) =>
-            A.isReadonlyArrayNonEmpty(confirms) && (S.is(DraftMoved)(refused) || S.is(DraftBusy)(refused))
-              ? sayFailed({ actor, kind: "Confirm", write: failedConfirm })
-              : Effect.void
+          tried.pipe(
+            Ref.get,
+            Effect.flatMap((confirms) =>
+              A.isReadonlyArrayNonEmpty(confirms) && (S.is(DraftMoved)(refused) || S.is(DraftBusy)(refused))
+                ? sayFailed({ actor, kind: "Confirm", write: failedConfirm })
+                : Effect.void
+            )
           )
         )
       )
