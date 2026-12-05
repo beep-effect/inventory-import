@@ -11,6 +11,7 @@ import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -93,11 +94,16 @@ const capturedEnvelopes = ({ target, har }: { readonly target: Target; readonly 
 
 const literal = /"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`/g
 const escapes: Readonly<Record<string, string>> = { n: "\n", t: "\t", r: "\r" }
+const pieces = /\\(.)|[^\\]+/gs
+const unescaped = (piece: RegExpMatchArray): string => {
+  const char = piece[1]
+  return char === undefined ? piece[0] : (escapes[char] ?? char)
+}
 
 const unquote = (raw: string): string => {
   const inner = Str.slice(1, -1)(raw)
   const plain = Str.startsWith("`")(raw) ? Str.replace(/\$\{[^}]*\}/g, "")(inner) : inner
-  return plain.replace(/\\(.)/g, (_, char: string) => escapes[char] ?? char)
+  return A.join(A.map(A.fromIterable(Str.matchAll(pieces)(plain)), unescaped), "")
 }
 
 const isDocument = (candidate: string): boolean =>
@@ -322,7 +328,7 @@ export const operationsReport = (input: {
     type === null || type === undefined
       ? []
       : A.filter(
-          A.map(Object.keys(type.getFields()), (field) => kind + "." + field),
+          A.map(R.keys({ ...type.getFields() }), (field) => kind + "." + field),
           (name) => !HashSet.has(used, name)
         )
   )

@@ -9,6 +9,7 @@ import { homedir } from "node:os"
 
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -29,14 +30,12 @@ import type * as HttpClient from "effect/http/HttpClient"
 import type * as HttpServerError from "effect/http/HttpServerError"
 
 import { introspectCommand } from "../src/Introspect.command.ts"
-import type { IntrospectError } from "../src/Introspect.task.ts"
-import { introspect } from "../src/Introspect.task.ts"
+import { IntrospectError, introspect } from "../src/Introspect.task.ts"
 import { clientSchema } from "../src/Introspection.rules.ts"
 import { IntrospectionFile, IntrospectionRecord } from "../src/Introspection.schema.ts"
 import { makeRawFolder } from "../src/RawFolder.task.ts"
 import { SecretReader, SecretReaderError } from "../src/SecretReader.service.ts"
 import { Target } from "../src/Target.schema.ts"
-import type { IntrospectionMode } from "./fixtures/Records.fixture.ts"
 import { recordsServer } from "./fixtures/Records.fixture.ts"
 
 type Failure =
@@ -54,7 +53,9 @@ const run = Command.runWith(introspectCommand, { version: "0.0.0" })
 const fails = (args: ReadonlyArray<string>) => run(args).pipe(Effect.result, Effect.map(Result.isFailure))
 
 /** A served fixture, an owner-only raw folder outside the repository and a target file inside it. */
-const trial = Effect.fnUntraced(function* (mode: IntrospectionMode): Effect.fn.Return<
+const trial = Effect.fnUntraced(function* (
+  mode: Parameters<typeof recordsServer>[0]["introspection"]
+): Effect.fn.Return<
   {
     readonly origin: string
     readonly arrivals: ReadonlyArray<{ readonly body: string; readonly authorization: string }>
@@ -105,10 +106,12 @@ const dated = (record: IntrospectionRecord) => O.isSome(DateTime.make(record.dat
 
 const fakeReader = Layer.succeed(SecretReader)(
   SecretReader.of({
-    read: (asked) =>
-      asked === reference
-        ? Effect.succeed(Redacted.make(token))
-        : Effect.fail(SecretReaderError.make({ message: "The test lists no other reference" }))
+    read: Effect.fn("SecretReader.read")(function* (
+      asked: string
+    ): Effect.fn.Return<Redacted.Redacted<string>, SecretReaderError> {
+      if (asked !== reference) return yield* SecretReaderError.make({ message: "The test lists no other reference" })
+      return Redacted.make(token)
+    })
   })
 )
 
@@ -122,13 +125,12 @@ layer(Layer.mergeAll(NodeServices.layer, FetchHttpClient.layer, fakeReader))("ma
       expect(arrivals).toHaveLength(1)
       expect(A.map(arrivals, (arrival) => Str.includes("__schema")(arrival.body))).toEqual([true])
       const first = yield* kept(raw)
-      expect(first.record._tag).toBe("Kept")
+      assertTrue(IntrospectionRecord.guards.Kept(first.record))
       expect(first.record.endpoint).toBe(endpoint)
       expect(dated(first.record)).toBe(true)
       if (IntrospectionRecord.guards.Kept(first.record)) {
-        const schema = clientSchema(first.record.schema)
-        expect(Result.isSuccess(schema)).toBe(true)
-        if (Result.isSuccess(schema)) expect(schema.success.getType("Record")?.name).toBe("Record")
+        const schema = yield* Effect.fromResult(clientSchema(first.record.schema))
+        expect(schema.getType("Record")?.name).toBe("Record")
       }
 
       const second = yield* fails(["--target", file, "--endpoint", endpoint])
@@ -150,7 +152,7 @@ layer(Layer.mergeAll(NodeServices.layer, FetchHttpClient.layer, fakeReader))("ma
         expect(refused).toBe(true)
         expect(arrivals).toHaveLength(1)
         const first = yield* kept(raw)
-        expect(first.record._tag).toBe("Refused")
+        assertTrue(IntrospectionRecord.guards.Refused(first.record))
         expect(dated(first.record)).toBe(true)
         if (IntrospectionRecord.guards.Refused(first.record)) {
           expect(first.record.status).toBe(mode === "Unauthorized" ? 401 : 200)
@@ -176,12 +178,13 @@ layer(Layer.mergeAll(NodeServices.layer, FetchHttpClient.layer, fakeReader))("ma
         targetDirectory: paths.dirname(file),
         endpoint: O.some(origin + "/graphql"),
         token: O.some("op://fixture-vault/other-item/token")
-      }).pipe(Effect.result)
-      expect(Result.isFailure(unlisted)).toBe(true)
-      if (Result.isFailure(unlisted)) {
-        const said: IntrospectError.Encoded = { _tag: unlisted.failure._tag, message: unlisted.failure.message }
-        expect(said.message).toContain("not one of the target's secrets")
-      }
+      }).pipe(
+        Effect.flip,
+        Effect.mapError(() => "The unlisted reference was accepted")
+      )
+      assertTrue(S.is(IntrospectError)(unlisted))
+      const said: IntrospectError.Encoded = yield* S.encodeEffect(IntrospectError)(unlisted)
+      expect(said.message).toContain("not one of the target's secrets")
       expect(arrivals).toHaveLength(0)
 
       const result = yield* introspect({
@@ -190,7 +193,7 @@ layer(Layer.mergeAll(NodeServices.layer, FetchHttpClient.layer, fakeReader))("ma
         endpoint: O.some(origin + "/graphql"),
         token: O.some(reference)
       })
-      expect(result.record._tag).toBe("Kept")
+      assertTrue(IntrospectionRecord.guards.Kept(result.record))
       expect(A.map(arrivals, (arrival) => arrival.authorization)).toEqual(["Bearer " + token])
       const { text } = yield* kept(raw)
       expect(Str.includes(token)(text)).toBe(false)

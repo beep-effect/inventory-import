@@ -45,7 +45,12 @@ export type IntrospectionRecord = typeof IntrospectionRecord.Type
  *
  * @category models
  */
-export const IntrospectionFile = S.fromJsonString(IntrospectionRecord)
+export const IntrospectionFile = S.fromJsonString(IntrospectionRecord).pipe(
+  $I.annotate("IntrospectionFile", {
+    description: "The record file that keeps one introspection answer or its refusal"
+  })
+)
+export type IntrospectionFile = typeof IntrospectionFile.Type
 
 export declare namespace IntrospectionRecord {
   /**

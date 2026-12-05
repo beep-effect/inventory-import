@@ -17,7 +17,7 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import { $I } from "./internal/identity.ts"
 
 /**
- * A secret could not be read; the message names the reference, never a value.
+ * A secret could not be read; the message names the reference, never a value
  *
  * @category errors
  */

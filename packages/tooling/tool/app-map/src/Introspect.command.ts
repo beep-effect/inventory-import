@@ -17,7 +17,7 @@ import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { examplesAt } from "@beep/cli-help/Mount"
 
-import { IntrospectError, introspect } from "./Introspect.task.ts"
+import { IntrospectError, introspect, recordKind } from "./Introspect.task.ts"
 import { IntrospectionRecord } from "./Introspection.schema.ts"
 import { SecretReader } from "./SecretReader.service.ts"
 import { readTarget } from "./TargetFile.task.ts"
@@ -64,7 +64,7 @@ export const introspectCommand = Command.make(
     )
     const said = yield* S.encodeEffect(summary)({
       file: kept.file,
-      outcome: kept.record._tag,
+      outcome: recordKind(kept.record),
       date: kept.record.date
     })
     yield* Console.log(said)

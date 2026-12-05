@@ -49,7 +49,7 @@ export const recordsSdl = `
 export const recordsSchema = G.buildSchema(recordsSdl)
 
 /** How the fixture answers an introspection query. */
-export type IntrospectionMode = "Open" | "Unauthorized" | "Disabled"
+const introspectionModes = ["Open", "Unauthorized", "Disabled"] as const
 
 /** One request or frame that reached the fixture. */
 export interface Arrival {
@@ -159,7 +159,7 @@ const answerGraphql = ({
 }: {
   readonly store: Store
   readonly body: string
-  readonly mode: IntrospectionMode
+  readonly mode: (typeof introspectionModes)[number]
 }) => {
   const envelope = O.getOrUndefined(json(body))
   if (Str.includes("__schema")(text(field("query")(envelope)))) {
@@ -258,11 +258,11 @@ const answerRest = ({
 const serveSocket = Effect.fnUntraced(function* ({
   request,
   store,
-  arrivals
+  arrive
 }: {
   readonly request: HttpServerRequest.HttpServerRequest
   readonly store: Store
-  readonly arrivals: Array<Arrival>
+  readonly arrive: (arrival: Arrival) => void
 }): Effect.fn.Return<
   HttpServerResponse.HttpServerResponse,
   HttpServerError.HttpServerError | Socket.SocketError | S.SchemaError,
@@ -275,7 +275,7 @@ const serveSocket = Effect.fnUntraced(function* ({
     const frames = yield* reader.pull
     for (const frame of frames) {
       const body = P.isString(frame) ? frame : new TextDecoder().decode(frame)
-      arrivals.push({ transport: "Socket", method: "FRAME", path: "/graphql", body, authorization: "" })
+      arrive({ transport: "Socket", method: "FRAME", path: "/graphql", body, authorization: "" })
       const message = O.getOrUndefined(json(body))
       const id = text(field("id")(message))
       if (field("type")(message) !== "subscribe") continue
@@ -303,7 +303,7 @@ const isSocket = (request: HttpServerRequest.HttpServerRequest) =>
  * @category constructors
  */
 export const recordsServer = Effect.fn("Fixture.recordsServer")(function* (options: {
-  readonly introspection: IntrospectionMode
+  readonly introspection: (typeof introspectionModes)[number]
 }): Effect.fn.Return<
   { readonly origin: string; readonly arrivals: ReadonlyArray<Arrival>; readonly store: Store },
   HttpServerError.ServeError,
@@ -315,7 +315,7 @@ export const recordsServer = Effect.fn("Fixture.recordsServer")(function* (optio
     Effect.gen(function* () {
       const request = yield* HttpServerRequest.HttpServerRequest
       const path = pathOf(request)
-      if (isSocket(request)) return yield* serveSocket({ request, store, arrivals })
+      if (isSocket(request)) return yield* serveSocket({ request, store, arrive: (arrival) => arrivals.push(arrival) })
       const body = yield* request.text
       arrivals.push({
         transport: "Http",

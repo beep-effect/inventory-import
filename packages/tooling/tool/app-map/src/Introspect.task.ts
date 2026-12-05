@@ -25,7 +25,7 @@ import type { Target } from "./Target.schema.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
- * Introspection was not attempted, or its record could not be kept; the message holds no secret.
+ * Introspection was not attempted, or its record could not be kept; the message holds no secret
  *
  * @category errors
  */
@@ -38,6 +38,18 @@ export class IntrospectError extends S.TaggedError<IntrospectError, { readonly b
 ) {}
 
 const failure = (message: string) => IntrospectError.make({ message })
+
+/**
+ * The kind of a kept record, in the words the command prints.
+ *
+ * @category getters
+ */
+export const recordKind: (record: IntrospectionRecord) => string = IntrospectionRecord.match({
+  Sent: () => "Sent",
+  Kept: () => "Kept",
+  Refused: () => "Refused",
+  Unanswered: () => "Unanswered"
+})
 const body = S.fromJsonString(S.Struct({ query: S.String }))
 const answer = S.fromJsonString(
   S.Struct({
@@ -81,7 +93,10 @@ export const keptIntrospection = Effect.fn("Map.keptIntrospection")(function* (i
 })
 
 /** The schema in a successful answer, or the GraphQL errors that refused it. */
-const answeredSchema = (decoded: typeof answer.Type): Result.Result<S.JsonObject, ReadonlyArray<string>> => {
+const answeredSchema = (decoded: {
+  readonly data?: S.JsonObject | null
+  readonly errors?: ReadonlyArray<{ readonly message: string }>
+}): Result.Result<S.JsonObject, ReadonlyArray<string>> => {
   const errors = A.map(decoded.errors ?? [], (error) => error.message)
   if (A.isReadonlyArrayNonEmpty(errors)) return Result.fail(errors)
   const data = O.fromNullishOr(decoded.data)
@@ -141,7 +156,7 @@ export const introspect = Effect.fn("Map.introspect")(function* (input: {
   if (O.isSome(kept))
     return yield* failure(
       "An introspection record (" +
-        kept.value.record._tag +
+        recordKind(kept.value.record) +
         ", " +
         kept.value.record.date +
         ") is kept at " +
