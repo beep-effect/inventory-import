@@ -11,8 +11,7 @@ description: The steps of the app-mapping-tools goal in seven pull requests and 
 `done` or `dropped`.
 
 Steps 1 to 5 have landed. On December 5 Benjamin authorized the browser and local server work required by this goal.
-Routine validation runs on hosted CI. The capture and session-lifetime proofs are in progress; the
-[own-app capture](history/2026-12-05-own-app-capture.md) serves steps 6 and 7.
+Routine validation runs on hosted CI. The capture and session-lifetime proofs are in progress.
 
 | # | Step | PR | Waits on | Status |
 | --- | --- | --- | --- | --- |
