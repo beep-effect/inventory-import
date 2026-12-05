@@ -4,7 +4,9 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 
 import { APIError } from "better-auth/api"
 import type { Pool } from "pg"
@@ -128,10 +130,10 @@ export const reviewRecoveryAccount = Effect.fn("AccountRecovery.review")(functio
       ),
     catch: unavailable
   })
-  const [target] = found.rows
-  if (found.rowCount !== 1 || target === undefined || target.id === input.actor.userId)
+  const target = A.head(found.rows)
+  if (found.rowCount !== 1 || O.isNone(target) || target.value.id === input.actor.userId)
     return yield* Effect.fail(denied("No other account is available for review at that address."))
-  return target
+  return target.value
 })
 
 interface AccountActivity {
