@@ -74,7 +74,9 @@ export const makeWorkerApp = (afterAnswer: (work: Effect.Effect<void>) => void) 
         production: import.meta.env.PROD,
         backgroundTasks: O.some(waitUntil),
         rateLimit: true,
-        signInCodes: O.none()
+        signInCodes: O.none(),
+        // Better Auth's OpenAPI document, beside the API reference page: where that page is, in development only.
+        apiReference: import.meta.env.DEV
       }),
     onSome: (site) => Layer.unwrap(Effect.map(site, ({ auth }) => auth)).pipe(Layer.provide(FetchHttpClient.layer))
   })

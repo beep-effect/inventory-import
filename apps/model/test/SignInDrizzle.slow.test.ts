@@ -40,7 +40,8 @@ layer(database, { timeout: "60 seconds" })("shared auth database", (it) => {
           production: false,
           rateLimit: false,
           backgroundTasks: O.none(),
-          signInCodes: O.none()
+          signInCodes: O.none(),
+          apiReference: false
         })
         const model = ModelSignIn({ secureCookies: false }).pipe(
           Layer.provide(authDatabaseOver(Effect.succeed(binding)))

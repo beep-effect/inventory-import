@@ -146,7 +146,9 @@ export const TestAuth = (options: { readonly rateLimit: boolean; readonly produc
         database: yield* D1Binding,
         production: options.production,
         rateLimit: options.rateLimit,
-        signInCodes: O.none()
+        signInCodes: O.none(),
+        // Served where a development build serves it: Better Auth's document beside the reference page.
+        apiReference: !options.production
       })
     })
   ).pipe(Layer.provide(TestDatabase))
@@ -666,7 +668,7 @@ export const SeededAccounts = D1Test.seed(new URL("../../../seeds/accounts.sql",
 )
 
 /** Starting sign-in app settings for a fixture. */
-export const signInStart = { settings: {}, production: false, limit: AddressLimit.open }
+export const signInStart = { settings: {}, production: false, limit: AddressLimit.open, docs: false }
 
 /**
  * Sign-in end to end: the app exactly as the Worker builds it (the session identity, Better Auth's routes beside the
@@ -678,6 +680,8 @@ export const signInApp = (options: {
   readonly production: boolean
   /** The coarse limit's counter: none in `signInStart`; a test about the limit supplies its own. */
   readonly limit: Layer.Layer<AddressLimit>
+  /** The API reference page at /api/v1/docs, as a development build mounts it: off in `signInStart`. */
+  readonly docs: boolean
 }) =>
   TestFetch.layer(
     // One layer, so the database, Better Auth and the seeding share one test database.
@@ -688,7 +692,7 @@ export const signInApp = (options: {
         identity: SessionIdentityLive,
         auth: TestAuth({ ...authStart, rateLimit: true, production: options.production }),
         production: options.production,
-        docs: false,
+        docs: options.docs,
         http: noNetwork,
         limit: options.limit,
         models: ModelsInMemory,

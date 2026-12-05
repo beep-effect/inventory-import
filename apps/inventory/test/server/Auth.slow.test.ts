@@ -696,7 +696,8 @@ layer(settingsLayer({ ...testSettings, BETTER_AUTH_SECRET: "" }), { timeout: "60
             production: true,
             backgroundTasks: O.none(),
             rateLimit: true,
-            signInCodes: O.none()
+            signInCodes: O.none(),
+            apiReference: false
           })
         }).pipe(Layer.unwrap, Layer.provide(TestDatabase), Layer.build, Effect.scoped, Effect.exit)
         assertTrue(Exit.isFailure(started), "expected failureCause to be present")

@@ -133,7 +133,8 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
                 production: false,
                 backgroundTasks: O.none(),
                 signInCodes: O.none(),
-                rateLimit: false
+                rateLimit: false,
+                apiReference: false
               })
             }).pipe(Layer.provide(settings))
           )
