@@ -450,5 +450,6 @@ operation after restoration. [Branch rules](https://api.github.com/repos/beep-ef
 
 At 02:30:40 UTC GitHub admitted #1148 again at head `502332fb`. The live queue placed it first and
 created merge group `43fd1e549d0bebf34647487890a3cf34a0b63d32`. #1153 was second when read back.
-The restored queue had started CI, with the first post-restoration merge still pending.
+The merge-group run passed on its first attempt. The queue removed #1148 with reason `merged` at
+02:40:52 UTC, and GitHub reported the merge at the tested group SHA.
 [#1148 timeline](https://github.com/beep-effect/inventory-import/pull/1148) · [Merge-group CI](https://github.com/beep-effect/inventory-import/actions/runs/47467996951)
