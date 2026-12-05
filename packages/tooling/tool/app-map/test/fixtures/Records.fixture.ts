@@ -183,9 +183,19 @@ interface RestRoute {
   readonly answer: (input: RestInput) => Effect.Effect<HttpServerResponse.HttpServerResponse, HttpBody.HttpBodyError>
 }
 
+/** A service worker that posts an invite as it installs: the page that registers it attacks the guard. */
+export const inviteWorker = `self.addEventListener("install", (event) => event.waitUntil(fetch("/invites", {
+  method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: "worker@fixture.test" })
+})))`
+
 const created = { status: 201 }
 const routes: ReadonlyArray<RestRoute> = [
   { method: "GET", path: /^\/records$/, answer: ({ store }) => HttpServerResponse.json(store.all()) },
+  {
+    method: "GET",
+    path: /^\/invite-worker\.js$/,
+    answer: () => Effect.succeed(HttpServerResponse.text(inviteWorker, { contentType: "application/javascript" }))
+  },
   {
     method: "POST",
     path: /^\/records$/,

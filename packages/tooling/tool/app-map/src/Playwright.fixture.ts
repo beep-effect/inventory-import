@@ -73,7 +73,15 @@ const cdpRefused = refusal(
 
 // Replace the named methods of one object with a refusal that cannot be deleted or replaced. The object stays usable
 // otherwise. A page's `request` is its context's, so an object already locked is left as it is.
-const lock = (owner: object, methods: ReadonlyArray<string>, refused: GuardBypassRefused): void => {
+const lock = ({
+  owner,
+  methods,
+  refused
+}: {
+  readonly owner: object
+  readonly methods: ReadonlyArray<string>
+  readonly refused: GuardBypassRefused
+}): void => {
   for (const method of methods)
     if (!Object.hasOwn(owner, method) || Object.getOwnPropertyDescriptor(owner, method)?.configurable === true)
       Object.defineProperty(owner, method, {
@@ -88,13 +96,13 @@ const sending = ["fetch", "get", "head", "post", "put", "patch", "delete"]
 const routing = ["route", "routeFromHAR", "routeWebSocket", "unroute", "unrouteAll"]
 
 const lockPage = (page: Page): void => {
-  lock(page, routing, routeRefused)
-  lock(page.request, sending, apiRefused)
+  lock({ owner: page, methods: routing, refused: routeRefused })
+  lock({ owner: page.request, methods: sending, refused: apiRefused })
 }
 const lockContext = (context: BrowserContext): void => {
-  lock(context, routing, routeRefused)
-  lock(context, ["newCDPSession"], cdpRefused)
-  lock(context.request, sending, apiRefused)
+  lock({ owner: context, methods: routing, refused: routeRefused })
+  lock({ owner: context, methods: ["newCDPSession"], refused: cdpRefused })
+  lock({ owner: context.request, methods: sending, refused: apiRefused })
   for (const page of context.pages()) lockPage(page)
   context.on("page", lockPage)
 }
@@ -156,7 +164,7 @@ export const test = base.extend<{ readonly _guardRefusals: void }, { readonly _m
       const instrumentation = await Effect.runPromise(instrumentationOf(playwright))
       const refusals: Array<Refused> = []
       // Every browser of the worker shares this prototype, the one a spec might launch itself included.
-      lock(Object.getPrototypeOf(browser), ["newBrowserCDPSession"], cdpRefused)
+      lock({ owner: Object.getPrototypeOf(browser), methods: ["newBrowserCDPSession"], refused: cdpRefused })
       const hooks: ContextHooks = {
         // A service worker's requests leave no page, so no context may allow one, whatever a spec asks.
         runBeforeCreateBrowserContext: async (options) => {
@@ -166,7 +174,7 @@ export const test = base.extend<{ readonly _guardRefusals: void }, { readonly _m
           await Effect.runPromise(installReadGuard({ context, target, onRefusal: (refused) => refusals.push(refused) }))
           lockContext(context)
         },
-        runAfterCreateRequestContext: async (request) => lock(request, sending, apiRefused)
+        runAfterCreateRequestContext: async (request) => lock({ owner: request, methods: sending, refused: apiRefused })
       }
       instrumentation.addListener(hooks)
       await use(refusals)
