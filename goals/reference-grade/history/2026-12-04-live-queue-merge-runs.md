@@ -447,3 +447,8 @@ The repository reported public visibility again at 02:26 UTC. The `main` branch 
 `merge_queue` from ruleset `28105025`, while GitHub’s `repository.mergeQueue(branch: "main")` returned
 `null` and #1148 had no queue entry. A new queue admission and merge-group run are needed to verify
 operation after restoration. [Branch rules](https://api.github.com/repos/beep-effect/inventory-import/rules/branches/main)
+
+At 02:30:40 UTC GitHub admitted #1148 again at head `502332fb`. The live queue placed it first and
+created merge group `43fd1e549d0bebf34647487890a3cf34a0b63d32`. #1153 was second when read back.
+The restored queue had started CI, with the first post-restoration merge still pending.
+[#1148 timeline](https://github.com/beep-effect/inventory-import/pull/1148) · [Merge-group CI](https://github.com/beep-effect/inventory-import/actions/runs/47467996951)
