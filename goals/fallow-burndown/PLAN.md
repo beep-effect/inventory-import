@@ -10,7 +10,7 @@ description: Measure the starting point, agree limits and scope, and reduce conf
 | --- | --- | --- |
 | 1 | Measure dead code, duplicate groups, cyclomatic and cognitive complexity, and estimated CRAP on a named main commit | done [baseline](history/2026-12-04-baseline.md) |
 | 2 | Settle the per-function limits, cleanup scope, coverage evidence and PR enforcement with Benjamin | done |
-| 3 | Reconcile scan exclusions and coverage inputs, then rank findings by risk and owning package | doing |
+| 3 | Reconcile scan exclusions and coverage inputs, then rank findings by risk and owning package | doing [merged measurements](history/2026-12-05-merged-main-measurements.md) |
 | 4 | Trace inherited dead-code findings and remove confirmed unused code in the agreed scope | doing |
 | 5 | Trace clone groups, verify shared behavior and consolidate the confirmed duplicates | doing |
 | 6 | Reduce functions above the agreed limits, starting with the highest risk, and exercise the affected paths | doing [CSV byte decoding](history/2026-12-05-csv-encoding.md) |
