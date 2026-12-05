@@ -21,7 +21,7 @@
     "examples:write": "beep-cli docs examples --write --package .",
     "lint": "oxlint --quiet src test",
     "test": "vitest run --project fast",
-    "test:slow": "vitest run --project slow"
+    "test:slow": "vitest run --project slow --no-file-parallelism"
   },
   "dependencies": {
     "@beep/cli-help": "workspace:*",
