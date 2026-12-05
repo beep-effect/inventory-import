@@ -13,7 +13,7 @@
     // the identity kit's bring what the package is built on.
     "mutants:sample": {
       "dependsOn": [
-        "@beep/repo-cli#patches:installed",
+        "@inventory/patches#patches:installed",
         "@inventory/kernel#transit",
         "@inventory/access-contract#transit",
         "@beep/schema#transit",
@@ -39,7 +39,7 @@
     },
     "mutants": {
       "dependsOn": [
-        "@beep/repo-cli#patches:installed",
+        "@inventory/patches#patches:installed",
         "@inventory/kernel#transit",
         "@inventory/access-contract#transit",
         "@beep/schema#transit",

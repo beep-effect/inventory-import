@@ -26,7 +26,6 @@
     "RootDeclaration:Type:@inventory/app/server/RequestTelemetry.service.RequestExports": "f0dd5a0d1a16e6843d519cc151c542fae401ba712fe81e0b9287d0d973a1d0ff:acfeb4df8561813e7c32c00837c73e58093dd96522a3cc3fb47cbf6f51f15ca4",
     "RootDeclaration:Type:@inventory/app/server/RequestTelemetry.service.RequestScope": "b7c945fa59cdbf3ffb4362b411836d3c4cd25f77b71157dd16969b3fa9208403:424480f86ef8e31142c66b60aa91702f1cb39e8d7eb1cd5b04a3959a1ec89920",
     "RootDeclaration:Type:@inventory/app/server/RequestTelemetry.service.RequestTelemetryShape": "7f84ab88dc907b06a445b12c59dda2aa36fb2cd6c64e9105eed78a2d788a1c4a:9846e4a2cee95aaa35421e527f983cbf02ddc3e2c94ff586a52004774fb0d28a",
-    "RootDeclaration:Type:@inventory/app/server/Settings.config.AiSettings": "0dfc234657bb4d24e670b01e72321a7b0f332372458880b7673f512b985e52b7:283580961abcb8cc8ad6eaaae48ce496df582df27d852d769dff19403a0b3eec",
     "RootDeclaration:Type:@inventory/app/web/Workspace.component.AppPath": "cf4619d275926e2092cc3ee1bbbba5592284b87b7242b4ed4b948ec731576ae7:87e351265f3b91b17650179aa567594db93f8cadc71e4645f7366b4dd234642e",
     "RootDeclaration:Type:@inventory/app/web/components/app/AppSidebar.component.AppPage": "58b8fd7a8517c2d8ae619987443170aedbca3e6b71c8108524db5ec3638a2de4:7f871f6a72835ee0437b67bb86471803df969aa64dad2bb29d334efa5efc9df6",
     "RootDeclaration:Type:@inventory/app/web/lib/Api.runtime.ApiClientShape": "72a414c7baad0be30bb31dc558df16d91efaaba2526e7b5f3938af58a92fea39:50e2deae14f5d28d371c153975434a78ae0f4048de0ef2a9038a63c5b136eda2",
