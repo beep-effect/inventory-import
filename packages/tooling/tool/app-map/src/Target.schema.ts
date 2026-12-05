@@ -37,6 +37,40 @@ const action = S.TaggedUnion({
   Call: {}
 })
 
+const bodyKey = text.check(S.isPattern(/^(?!__proto__$|constructor$|prototype$)[A-Za-z_][A-Za-z0-9_]*$/))
+const httpCleanup = S.Struct({
+  operations: S.NonEmptyArray(text).pipe(
+    S.annotateKey({ description: "Journal operations that identify this record type" })
+  ),
+  origin: text.pipe(S.annotateKey({ description: "Exact origin of the target API" })),
+  route: path.pipe(S.annotateKey({ description: "Read and atomic DELETE route ending in /:id" })),
+  id: field.pipe(S.annotateKey({ description: "Identifier field in the live read" })),
+  name: field.pipe(S.annotateKey({ description: "Stored name field in the live read" })),
+  version: field.pipe(S.annotateKey({ description: "Concurrency token field in the live read" })),
+  versionType: S.Literals(["integer", "string"]).pipe(
+    S.annotateKey({ description: "Type of the server's version precondition" })
+  ),
+  versionKey: bodyKey.pipe(S.annotateKey({ description: "DELETE body key for the atomic version precondition" })),
+  commandKey: S.optionalKey(bodyKey).pipe(S.annotateKey({ description: "DELETE body key carrying the attempt UUID" })),
+  lookup: S.optionalKey(
+    S.Struct({
+      route: path.pipe(S.annotateKey({ description: "Exact-name HTTP search for the original record type" })),
+      queryKey: bodyKey.pipe(S.annotateKey({ description: "Query key for the complete journaled name" })),
+      items: field.pipe(S.annotateKey({ description: "Array of matching records in the response" })),
+      remaining: field.pipe(S.annotateKey({ description: "Number of additional records omitted by the search" })),
+      createdVersion: field.pipe(
+        S.annotateKey({ description: "Immutable version attributable to creation in each result" })
+      )
+    })
+  ).pipe(S.annotateKey({ description: "Optional exhaustive search that establishes the creation version" })),
+  requires: S.Array(
+    S.Struct({
+      field,
+      value: S.Union([S.String, S.Null, S.Boolean, S.Tuple([])])
+    })
+  ).pipe(S.annotateKey({ description: "Exact required values in the live record before removal" }))
+})
+
 const entry = S.TaggedUnion({
   Pending: {
     requestId: text.pipe(S.annotateKey({ description: "Request correlation identifier" })),
@@ -83,6 +117,9 @@ export class Target extends S.Opaque<Target, { readonly brand: unique symbol }>(
         fields: S.Array(field).pipe(S.annotateKey({ description: "Permitted scalar argument paths" }))
       })
     ).pipe(S.annotateKey({ description: "Explicitly authorized operations" })),
+    httpCleanup: S.optionalKey(S.Array(httpCleanup)).pipe(
+      S.annotateKey({ description: "Version-conditional HTTP cleanup adapters" })
+    ),
     prefix: S.optionalKey(text.check(S.isPattern(/^[A-Za-z0-9]{7,}[-_:]$/))).pipe(
       S.annotateKey({ description: "Required start of each new record name" })
     ),
@@ -197,6 +234,28 @@ export declare namespace Target {
         | { readonly _tag: "Call" }
       readonly idFields: ReadonlyArray<string>
       readonly fields: ReadonlyArray<string>
+    }>
+    readonly httpCleanup?: ReadonlyArray<{
+      readonly operations: readonly [string, ...ReadonlyArray<string>]
+      readonly origin: string
+      readonly route: string
+      readonly id: string
+      readonly name: string
+      readonly version: string
+      readonly versionType: "integer" | "string"
+      readonly versionKey: string
+      readonly commandKey?: string
+      readonly lookup?: {
+        readonly route: string
+        readonly queryKey: string
+        readonly items: string
+        readonly remaining: string
+        readonly createdVersion: string
+      }
+      readonly requires: ReadonlyArray<{
+        readonly field: string
+        readonly value: string | null | boolean | readonly []
+      }>
     }>
     readonly prefix?: string
     readonly pace: { readonly requestsPerMinute: number; readonly actionIntervalMs: number }
