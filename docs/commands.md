@@ -246,9 +246,8 @@ The workflows' steps that were inline shell or script, as commands (`goals/comma
 | `bun run beep ci security` | `fallow.yml`, job `audit`: fallow's security candidates on the lines changed since a commit (`fallow security --changed-since <base>`), as a Markdown table in the run's summary and, with a pull request, in its sticky comment (the one that starts `<!-- fallow-security -->`, edited, or added). Advisory: a finding never fails it. |
 | `bun run beep ci fallow-tests` | Fails when an introduced test function exceeds a cyclomatic or cognitive limit in the native Fallow audit report. Lists each blocking function with its measured scores and limits. |
 | `bun run beep ci nightly-failed` | `proofs-nightly.yml`, each job after a failure: comments `<sentence>: <the run's address>` on the open issue labelled `proofs-nightly`, or opens "The nightly proofs failed" with it, through `gh api` (`GH_TOKEN`). The address is built from `GITHUB_SERVER_URL`, `GITHUB_REPOSITORY` and `GITHUB_RUN_ID`, which the runner sets; one unset is a failure that names it. |
-| `bun run beep ci pre-push` | Called by Lefthook with Git's pre-push arguments and standard input. Checks the prospective merge of every pushed feature-branch commit with freshly fetched main, in clones in one lease folder on disk (`~/.cache/beep/pre-push/<repository>/<lease>`, never on a tmpfs). Its install and steps keep the host's TMPDIR. It first removes the leases whose process is gone, and its own lease is removed when it ends. |
-| `bun run beep ci preflight` | Run the same offline checks as the pre-push hook in a clone in its lease folder on disk. Prints the leases it removed, its lease, the tested commit, base, tree, job selections, steps that require Actions or Cloudflare, and how many minutes it took. |
-| `bun run beep ci leftovers` | Lists the publication check's leases in `~/.cache/beep/pre-push/<repository>/` and under `refs/beep/pre-push/` (LIVE, DEAD, or DOUBT when the owner cannot be proved gone), names that are no lease (STRAY, never removed), and the hook's old unmarked leftovers: `beep-pre-push-*`, `beep-base-*` and `beep-baseline-*` folders in TMPDIR, /tmp and each `--legacy-in` folder, with size and age, and `refs/beep/pre-push/beep-base-*` refs. Exits 0 whenever git can read the repository, a lease folder on a tmpfs included. With `--remove` it runs the sweep a push runs at its start, then removes the old folders and refs that prove they are this repository's hook's, that no process has open, while no other pre-push hook (`pr ready` included) runs, and in which nothing was touched for two hours. Nothing is deleted without the flag, and nothing is removed where /proc or its processes cannot be read or from inside a PID namespace of its own. |
+| `bun run beep ci pre-push` | Called by Lefthook with Git's pre-push arguments and standard input. Checks the prospective merge of every pushed feature-branch commit with freshly fetched main. |
+| `bun run beep ci preflight` | Run the same offline checks as the pre-push hook in a temporary clone. Prints the tested commit, base, tree, job selections and steps that require Actions or Cloudflare. |
 
 ### `bun run beep conflicts`
 
@@ -347,8 +346,8 @@ What is deployed: the owner's setup before a first deploy, the guard on a plan, 
 | Command | What it does |
 | --- | --- |
 | `bun run beep infra setup` | Set up deployment from a workstation terminal outside CI. The PATH `op` shim finds or creates the 1Password item and setup writes its reference. Setup checks Cloudflare accounts and Alchemy profiles, bootstraps the state store, then shows the plan for confirmation. `--test-stage` deploys a test stage, `--staging` sets up the GitHub environments, and `--production` deploys production with Benjamin’s approval. `--dry-run` prints the steps without running them (`goals/infra/PLAN.md`). |
-| `bun run beep infra plan-check` | Check that a printed plan keeps the database and model Worker. Use `--require-existing-data` for staging to verify both resources remain managed by Alchemy. |
-| `bun run beep infra export` | Dump one stage's rows into a private file under `~/inventory-dumps`. Staging uses the named staging account and token. Use `--legacy-staging` to read the old stage using the preview account and token. The staging export profile names its local state authentication cache. Production export requires Benjamin's approval. Use `--dry-run` to print the steps without starting tools or writing files. |
+| `bun run beep infra plan-check` | Whether a printed plan keeps the database's rows: a plan that deletes or replaces the database, or that cannot be read, is refused |
+| `bun run beep infra export` | A dump of one stage's rows, on the owner's workstation, into `~/inventory-dumps`, readable by him alone, which he deletes when it has served: Benjamin's to run at his own terminal, never an agent's. Never run by CI; an agent may run it only with `--dry-run` (`docs/operations.md`, "A dump of a stage's database") |
 | `bun run beep infra dev` | The app's Dev stack on Alchemy's local providers (packages/infra/src/InventoryDev.stack.ts), the same stack as `bun run dev`, empty on every start: its state is in memory and it reads no `.dev.vars`; it reaches no account. `bun run two-reviewers -- --expect chosen` starts it. What its trial showed is in `goals/alchemy-uptake/PLAN.md` |
 
 ### `bun run beep laws`
@@ -481,7 +480,7 @@ Run a domain package's mutants, from its `mutants/mutants.json`, each one change
 
 | Command | What it does |
 | --- | --- |
-| `bun run beep mutants patches` | Run each mutation registered in a dependency patch's `mutants.json` against that patch's tests in a copy of the installed package. Use `--list` to see the available keys or `--only <keys>` to select mutations. Exit 1 means a mutation passed the tests. Exit 2 means the unchanged copy failed. See `docs/patches.md`. |
+| `bun run beep mutants patches` | Run the mutants of the patches that teach the prover something (`packages/patches`, `docs/patches.md`): each wrong reading in its `mutants.json`, run against its patch's test in a copy of the installed package; `--only <keys>`, `--list`. The package's `mutants` line runs it (`bun run --cwd packages/patches mutants`). Exit 1 when one is not held, 2 when an unchanged copy does not pass |
 
 ### `bun run beep patches`
 
@@ -653,6 +652,7 @@ Sign-in's tables
 | --- | --- |
 | `bun run beep app auth schema` | Print the SQL Better Auth still needs after migrations/, or say that nothing is missing |
 | `bun run beep app auth trial` | Verify the deployed integration hostname, both Worker bindings and the trial branch. |
+| `bun run beep app auth trial-outputs` | Read the authentication trial's identifiers from the deployed Alchemy stage |
 | `bun run beep app auth trial-providers` | Check the configured preview Cloudflare account and free Neon organization. |
 
 ### `bun run beep app dev`
