@@ -348,7 +348,7 @@ export interface RepoShape {
      *
      * const task = Effect.gen(function* () {
      *   const repo: RepoShape = yield* Repo
-     *   const answer = yield* repo.run(["-e", "process.stdout.write('ready')"])(process.execPath)
+     *   const answer = yield* repo.run(["-e", "process.stdout.write('ready')"], { cwd: repo.root })(process.execPath)
      *   return answer.stdout
      * })
      * const result = await Effect.runPromise(inTree({}, task))
@@ -368,7 +368,7 @@ export interface RepoShape {
      *
      * const task = Effect.gen(function* () {
      *   const repo: RepoShape = yield* Repo
-     *   const answer = yield* repo.run(process.execPath, ["-e", "process.exit(3)"])
+     *   const answer = yield* repo.run(process.execPath, ["-e", "process.exit(3)"], { cwd: repo.root })
      *   return Number(answer.code)
      * })
      * const result = await Effect.runPromise(inTree({}, task))
