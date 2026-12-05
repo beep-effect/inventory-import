@@ -11,7 +11,9 @@ import * as Exit from "effect/Exit"
 import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
+import type * as PlatformError from "effect/PlatformError"
 import * as Schedule from "effect/Schedule"
+import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 import * as ChildProcess from "effect/process/ChildProcess"
@@ -95,8 +97,16 @@ const xAuthority = () => {
   return new Uint8Array([255, 255, 0, 0, 0, 0, 0, protocol.length, ...protocol, 0, cookie.length, ...cookie])
 }
 
-const privateDisplay = (directory: string) =>
-  Effect.gen(function* () {
+type DisplayEnvironment = Readonly<Record<string, string>> & { readonly HOME: string; readonly DISPLAY: string }
+
+const privateDisplay = Effect.fn("privateDisplay")(
+  function* (
+    directory: string
+  ): Effect.fn.Return<
+    { readonly env: DisplayEnvironment; readonly server: ChildProcessSpawner.ChildProcessHandle },
+    PlatformError.PlatformError | RepoError,
+    FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope
+  > {
     const fs = yield* FileSystem.FileSystem
     const path = yield* Path.Path
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
@@ -128,40 +138,46 @@ const privateDisplay = (directory: string) =>
       PATH: "/usr/bin:/bin"
     }
     return { env, server }
-  }).pipe(Effect.timeout("8 seconds"), secretFailure(failure))
+  },
+  Effect.timeout("8 seconds"),
+  secretFailure(failure)
+)
 
-const disposableBrowser = (request: {
+const disposableBrowser = Effect.fn("disposableBrowser")(function* (request: {
   readonly source: URL
-  readonly env: Readonly<Record<string, string>> & { readonly HOME: string }
-}) =>
-  Effect.gen(function* () {
-    const path = yield* Path.Path
-    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
-    return yield* spawner.spawn(
-      ChildProcess.make(
-        "google-chrome-stable",
-        [
-          "--ozone-platform=x11",
-          "--no-first-run",
-          "--no-default-browser-check",
-          "--disable-background-networking",
-          "--disable-sync",
-          "--disable-extensions",
-          "--password-store=basic",
-          "--user-data-dir=" + path.join(request.env.HOME, "chrome"),
-          request.source.href
-        ],
-        {
-          env: request.env,
-          extendEnv: false,
-          stdin: "ignore",
-          stdout: "ignore",
-          stderr: "ignore",
-          forceKillAfter: "2 seconds"
-        }
-      )
+  readonly env: DisplayEnvironment
+}): Effect.fn.Return<
+  ChildProcessSpawner.ChildProcessHandle,
+  PlatformError.PlatformError,
+  ChildProcessSpawner.ChildProcessSpawner | Path.Path | Scope.Scope
+> {
+  const path = yield* Path.Path
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+  return yield* spawner.spawn(
+    ChildProcess.make(
+      "google-chrome-stable",
+      [
+        "--ozone-platform=x11",
+        "--no-first-run",
+        "--no-default-browser-check",
+        "--disable-background-networking",
+        "--disable-sync",
+        "--disable-extensions",
+        "--password-store=basic",
+        "--user-data-dir=" + path.join(request.env.HOME, "chrome"),
+        request.source.href
+      ],
+      {
+        env: request.env,
+        extendEnv: false,
+        stdin: "ignore",
+        stdout: "ignore",
+        stderr: "ignore",
+        forceKillAfter: "2 seconds"
+      }
     )
-  }).pipe(secretFailure(failure))
+  )
+}, secretFailure(failure))
 
 const withAgentBrowser =
   ({ source, display, directory }: { readonly source: URL; readonly display: string; readonly directory: string }) =>
@@ -181,7 +197,13 @@ const withAgentBrowser =
         .writeFileString(path.join(directory, "close-request"), '{"id":1,"method":"Browser.close"}\0', { mode: 0o600 })
         .pipe(secretFailure(agentUnavailable))
       yield* spawner
-        .exitCode(ChildProcess.make("/usr/bin/mkfifo", ["--mode=0600", path.join(directory, "close")]))
+        .exitCode(
+          ChildProcess.make("/usr/bin/mkfifo", ["--mode=0600", path.join(directory, "close")], {
+            stdin: "ignore",
+            stdout: "ignore",
+            stderr: "ignore"
+          })
+        )
         .pipe(
           Effect.filterOrFail(
             (code) => code === 0,

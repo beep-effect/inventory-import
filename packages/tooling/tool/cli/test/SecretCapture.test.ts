@@ -363,8 +363,9 @@ it.effect.each([
       verifyCode: 0,
       agentService: { leased },
       program: importLocalSecret({ ...input, source: pasteSource, reuseAgentProfile: true }).pipe(
-        Effect.provide(
-          ConfigProvider.layer(ConfigProvider.fromUnknown({ HOME: "/fixture-home", XDG_RUNTIME_DIR: "/tmp" }))
+        Effect.provideService(
+          ConfigProvider.ConfigProvider,
+          ConfigProvider.fromUnknown({ HOME: "/fixture-home", XDG_RUNTIME_DIR: "/tmp" })
         )
       )
     })
