@@ -790,8 +790,7 @@ const downloadDump = Effect.fn("Infra.downloadDump")(function* ({
           removed: `wrangler ended with ${code} and the unfinished file was removed. No dump was taken.`,
           why: `wrangler ended with ${code}`
         })
-      }),
-      unfinished
+      })
     )
   }
 })
