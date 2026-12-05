@@ -53,11 +53,11 @@ const insideStep = ({ at, place, char, next }: Cursor & { readonly char: string;
 
 /** Each character with its SQLite quoting or comment context. Doubled quotes share that context. */
 const readOf = (sql: string): ReadonlyArray<Read> => {
-  const chars = A.fromIterable(sql)
+  const chars = A.fromIterable(Iterable.append(sql, ""))
   const spans = Iterable.unfold<Cursor, ReadonlyArray<Read>>({ at: 0, place: "Code" }, ({ at, place }) => {
-    const char = chars[at]
-    if (char === undefined) return O.none()
-    const next = chars[at + 1] ?? ""
+    if (at >= chars.length - 1) return O.none()
+    const char = A.getUnsafe(chars, at)
+    const next = A.getUnsafe(chars, at + 1)
     const context = place === "Code" ? openingPlace(char + next) : place
     const cursor = place === "Code" ? { at: at + 1, place: context } : insideStep({ at, place, char, next })
     const span =
@@ -119,12 +119,12 @@ export const sqlText: {
 } = dual(2, (sql: string, columns: ReadonlyArray<string>): string => {
   const read = withoutComments(sql)
   const tokens = Iterable.unfold(0, (at): O.Option<readonly [Read, number]> => {
-    const here = read[at]
-    if (here === undefined) return O.none()
+    if (at >= read.length) return O.none()
+    const here = A.getUnsafe(read, at)
     if (here.place !== "Identifier") return O.some([here, at + 1] as const)
     let end = at + 1
     while (read[end]?.place === "Identifier") end += 1
-    const quoted = textOf(read.slice(at, end))
+    const quoted = textOf(A.makeBy(end - at, (offset) => A.getUnsafe(read, at + offset)))
     const name = Str.slice(quoted, 1, -1)
     const char = /^[A-Za-z_][A-Za-z0-9_]*$/u.test(name) && A.contains(columns, name) ? name : quoted
     return O.some([{ char, place: here.place }, end] as const)

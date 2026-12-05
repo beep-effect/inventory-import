@@ -24,6 +24,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import type * as FileSystem from "effect/FileSystem"
 import { pipe } from "effect/Function"
@@ -47,6 +48,14 @@ import { inventory } from "./Decisions.check.ts"
 import { isDecisionFile } from "./Decisions.rules.ts"
 import { ChoiceKey, DecisionState, FreezeFinding, LinkKey, MaskedBody, UnfrozenKey } from "./Decisions.schema.ts"
 import { entryOf, idOf, referencesOf, stateOf } from "./Supersession.rules.ts"
+
+type DecisionRead = Data.TaggedEnum<{
+  readonly Skipped: {}
+  readonly Added: { readonly file: string; readonly after: string }
+  readonly Missing: { readonly file: string; readonly before: string }
+  readonly Compared: { readonly heldAnswer: boolean; readonly findings: ReadonlyArray<FreezeFinding> }
+}>
+const DecisionRead = Data.taggedEnum<DecisionRead>()
 
 /** How a frozen decision is changed instead, said after every refusal: put back as it was where the branch left main. */
 const instead = (input: { readonly file: string; readonly base: string }): string => {
@@ -344,19 +353,13 @@ export const compareDecisions = Effect.fn("Decisions.compareDecisions")(function
   const visible = HashSet.fromIterable(files)
   const checked = yield* Effect.forEach(
     A.sort(A.filter(found.changed, isDecisionFile), Order.String),
-    Effect.fnUntraced(function* (file): Effect.fn.Return<
-      | { readonly kind: "Skipped" }
-      | { readonly kind: "Added"; readonly file: string; readonly after: string }
-      | { readonly kind: "Missing"; readonly file: string; readonly before: string }
-      | { readonly kind: "Compared"; readonly heldAnswer: boolean; readonly findings: ReadonlyArray<FreezeFinding> },
-      RepoError | MainBase.Uncompared
-    > {
+    Effect.fnUntraced(function* (file): Effect.fn.Return<DecisionRead, RepoError | MainBase.Uncompared> {
       const path = repo.join(repo.root, file)
       const exists = HashSet.has(visible, file)
       if (!HashSet.has(held, file)) {
-        if (!exists) return { kind: "Skipped" } as const
+        if (!exists) return DecisionRead.Skipped()
         const after = yield* repo.text(path)
-        return { kind: "Added", file, after } as const
+        return DecisionRead.Added({ file, after })
       }
       const shown = yield* repo.run("git", ["show", `${base}:${file}`])
       if (shown.code !== 0) return yield* Effect.fail(MainBase.cases.Uncompared.make({ problem: shown.stderr }))
@@ -364,20 +367,19 @@ export const compareDecisions = Effect.fn("Decisions.compareDecisions")(function
       const heldAnswer = O.exists(mappingOf(before), (main) => isHeld(main.fields))
       if (exists) {
         const after = yield* repo.text(path)
-        return { kind: "Compared", heldAnswer, findings: decisionAgainstMain({ file, base, before, after }) } as const
+        return DecisionRead.Compared({ heldAnswer, findings: decisionAgainstMain({ file, base, before, after }) })
       }
-      return heldAnswer ? ({ kind: "Missing", file, before } as const) : ({ kind: "Skipped" } as const)
+      return heldAnswer ? DecisionRead.Missing({ file, before }) : DecisionRead.Skipped()
     }),
     { concurrency: 1 }
   ).pipe(Effect.catchTag("Uncompared", (main) => Effect.succeed(main)))
   if (MainBase.guards.Uncompared(checked)) return uncompared(checked)
-  const added = R.fromEntries(
-    A.flatMap(checked, (one) => (one.kind === "Added" ? [[one.file, one.after] as const] : []))
-  )
-  const missing = R.fromEntries(
-    A.flatMap(checked, (one) => (one.kind === "Missing" ? [[one.file, one.before] as const] : []))
-  )
-  const compared = A.countBy(checked, (one) => one.kind === "Missing" || (one.kind === "Compared" && one.heldAnswer))
+  const isAdded = DecisionRead.$is("Added")
+  const isMissing = DecisionRead.$is("Missing")
+  const isCompared = DecisionRead.$is("Compared")
+  const added = R.fromEntries(A.flatMap(checked, (one) => (isAdded(one) ? [[one.file, one.after] as const] : [])))
+  const missing = R.fromEntries(A.flatMap(checked, (one) => (isMissing(one) ? [[one.file, one.before] as const] : [])))
+  const compared = A.countBy(checked, (one) => isMissing(one) || (isCompared(one) && one.heldAnswer))
   const matches = R.map(missing, (before) =>
     R.keys(
       R.filter(
@@ -401,7 +403,7 @@ export const compareDecisions = Effect.fn("Decisions.compareDecisions")(function
     destinations
   )
   const findings = A.appendAll(
-    A.flatMap(checked, (one) => (one.kind === "Compared" ? one.findings : [])),
+    A.flatMap(checked, (one) => (isCompared(one) ? one.findings : [])),
     A.map(removed, ([file, paths]) => FreezeFinding.cases.Removed.make({ file, base, matches: paths }))
   )
   const frozen = A.isReadonlyArrayNonEmpty(findings)

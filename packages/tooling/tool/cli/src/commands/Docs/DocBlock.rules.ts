@@ -20,7 +20,7 @@
 
 import * as A from "effect/Array"
 import * as Chunk from "effect/Chunk"
-import { pipe } from "effect/Function"
+import { dual, pipe } from "effect/Function"
 import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -492,17 +492,22 @@ const descriptionOf = (
     )
   }
   type ParseState = typeof initial
-  const addProblem = (state: ParseState, finding: LineProblem): ParseState => ({
+  const addProblem: {
+    (finding: LineProblem): (state: ParseState) => ParseState
+    (state: ParseState, finding: LineProblem): ParseState
+  } = dual(2, (state: ParseState, finding: LineProblem): ParseState => ({
     ...state,
     problems: Chunk.append(state.problems, finding)
-  })
+  }))
   const isBlankLine = blankAt(lines)
-  const pastLines = (start: number, include: (index: number) => boolean): number => {
-    let cursor = start
-    while (cursor < lines.length && include(cursor)) cursor += 1
-    return cursor
-  }
-  const pastParagraph = (start: number): number => pastLines(start, (index) => !isBlankLine(index))
+  const pastLines =
+    (include: (index: number) => boolean) =>
+    (start: number): number => {
+      let cursor = start
+      while (cursor < lines.length && include(cursor)) cursor += 1
+      return cursor
+    }
+  const pastParagraph = (start: number): number => pastLines((index) => !isBlankLine(index))(start)
   const badDescription = (index: number) =>
     problem(index)("invalid-description")("JSDoc description content must appear under a standard section heading")
   const badSpacing = (index: number) =>
@@ -511,7 +516,7 @@ const descriptionOf = (
   const afterSpacing = (state: ParseState): Result.Result<ParseState, ParseState> => {
     const { index } = state
     if (isBlankLine(index)) {
-      const next = pastLines(index + 1, isBlankLine)
+      const next = pastLines(isBlankLine)(index + 1)
       const checked = next > index + 1 ? addProblem(state, badSpacing(index)) : state
       const spaced = { ...checked, index: next }
       return next >= lines.length ? Result.fail(spaced) : Result.succeed(spaced)
@@ -541,7 +546,7 @@ const descriptionOf = (
       : next
     return { ...checked, examples: Chunk.append(state.examples, example) }
   }
-  const readSection = (state: ParseState, heading: string): ParseState => {
+  const readSection = ({ state, heading }: { readonly state: ParseState; readonly heading: string }): ParseState => {
     const { index, order } = state
     const afterExamples = state.examplesStarted
       ? addProblem(state, problem(index)("section-after-example")(`${heading} must appear before examples`))
@@ -570,7 +575,7 @@ const descriptionOf = (
       whenToUseIndex: key === "whenToUse" ? index : state.whenToUseIndex
     }
   }
-  const headingProblem = (trimmed: string, index: number): LineProblem => {
+  const headingProblem = ({ trimmed, index }: { readonly trimmed: string; readonly index: number }): LineProblem => {
     if (isNearMissHeading(trimmed))
       return problem(index)("invalid-heading")(`Invalid JSDoc section heading: ${trimmed}`)
     if (isBoldOnlyLine(trimmed)) return problem(index)("unknown-heading")(`Unknown JSDoc section heading: ${trimmed}`)
@@ -578,14 +583,14 @@ const descriptionOf = (
       return problem(index)("invalid-heading")("Markdown headings are not allowed in JSDoc descriptions")
     return badDescription(index)
   }
-  const readOther = (state: ParseState, trimmed: string): ParseState => {
+  const readOther = ({ state, trimmed }: { readonly state: ParseState; readonly trimmed: string }): ParseState => {
     let { index } = state
     if (isFenceLine(trimmed)) {
       index += 1
       while (index < lines.length && !O.exists(line(index), isFenceClose)) index += 1
       return { ...state, index: index + 1 }
     }
-    return { ...addProblem(state, headingProblem(trimmed, index)), index: pastParagraph(index) }
+    return { ...addProblem(state, headingProblem({ trimmed, index })), index: pastParagraph(index) }
   }
   const parsed = A.reduce(lines, initial, (state, _, at) => {
     if (at !== state.index) return state
@@ -594,8 +599,8 @@ const descriptionOf = (
     const next = spaced.success
     const trimmed = O.getOrElse(O.map(line(next.index), Str.trim), () => "")
     if (isExampleLine(trimmed)) return readExample(next)
-    if (isStandardHeading(trimmed)) return readSection(next, trimmed)
-    return readOther(next, trimmed)
+    if (isStandardHeading(trimmed)) return readSection({ state: next, heading: trimmed })
+    return readOther({ state: next, trimmed })
   })
   const { sections, examples, exampleFences, whenToUseIndex, problems } = parsed
   const whenToUse = sections.whenToUse
@@ -768,10 +773,12 @@ const trimTrailingTagGap = (raw: string): string => {
   return Str.slice(0, gap.index)(raw) + Str.slice(gap.index + gap[0].length)(raw)
 }
 
-const closingDelimiterLine = (raw: string, start: number, end: number): string => {
-  if (/[\r\n]/.test(Str.slice(end - 1, end)(raw)) || !/^[ \t]*\*\/$/.test(Str.slice(end)(raw))) return ""
-  return /(\r\n|\r|\n)[^\r\n]*$/.exec(Str.slice(start, end)(raw))?.[1] ?? ""
-}
+const closingDelimiterLine =
+  (raw: string) =>
+  ([start, end]: readonly [number, number]): string => {
+    if (/[\r\n]/.test(Str.slice(end - 1, end)(raw)) || !/^[ \t]*\*\/$/.test(Str.slice(end)(raw))) return ""
+    return /(\r\n|\r|\n)[^\r\n]*$/.exec(Str.slice(start, end)(raw))?.[1] ?? ""
+  }
 
 /**
  * Removes refused tag entries while preserving the rest of the block's source spelling.
@@ -812,7 +819,7 @@ export const removeRefusedTags = ({
       if (start < cursor && !isBlank(Str.slice(start, cursor)(raw))) return Result.fail("Refused tag removals overlap")
       const before = Str.slice(cursor, Math.max(start, cursor))(raw)
       // Keep the closing delimiter on its own line when the final tag spanned into that line.
-      const newline = closingDelimiterLine(raw, start, end)
+      const newline = closingDelimiterLine(raw)(range.value)
       return Result.succeed({ parts: Chunk.append(parts, before + newline), cursor: Math.max(end, cursor) })
     })()
     return O.some([next, { result: next, index: index + 1 }])

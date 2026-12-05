@@ -125,7 +125,8 @@ const mayUseIndex = (reader: Argument | undefined): boolean =>
 // The parser's visitor keys give the same child order as Visitor, including type arguments.
 const syntaxChildren = (node: Node): Iterable<Node> =>
   Iterable.flatMap(visitorKeys[node.type] ?? [], (key) => {
-    const value: unknown = node[key as keyof Node]
+    if (!P.hasProperty(node, key)) return []
+    const value: unknown = node[key]
     const isSyntaxNode = (value: unknown): value is Node => isNode(value)
     return A.isArray(value) ? Iterable.filter(value, isSyntaxNode) : isSyntaxNode(value) ? [value] : []
   })

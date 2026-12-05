@@ -136,12 +136,12 @@ const namesInNow = (pattern: Node): ReadonlyArray<{ readonly name: string; reado
 const ownNodes: {
   (keep: (node: Node) => boolean): (body: Node) => ReadonlyArray<Node>
   (body: Node, keep: (node: Node) => boolean): ReadonlyArray<Node>
-} = dual(2, (body: Node, keep: (node: Node) => boolean): ReadonlyArray<Node> => {
-  return A.filter(
+} = dual(2, (body: Node, keep: (node: Node) => boolean): ReadonlyArray<Node> =>
+  A.filter(
     Iterable.takeWhile(functionBodyNodes(body), (node) => tick({ count: 1, at: node.start })),
     keep
   )
-})
+)
 
 /** Every declaration a function's body holds, not looking inside the functions written in it. */
 const declarationsIn = (body: Node): ReadonlyArray<Node> =>

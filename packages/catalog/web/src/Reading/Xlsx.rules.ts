@@ -189,13 +189,10 @@ export const readXlsx = Effect.fn("Spreadsheet.readXlsx")(function* (input: {
       input.onProgress({ rowsRead: total, rowsAbout: total, exact: true })
       // The grid runs from A1 to the last cell the sheet writes, whatever extent the file declares for itself.
       const extent = A.reduce(kept, { row: 0, column: -1 }, (extent, row) =>
-        O.getOrElse(
-          O.map(A.last(row.cells), (last) => ({
-            row: Math.max(extent.row, row.number),
-            column: Math.max(extent.column, last.column)
-          })),
-          () => extent
-        )
+        O.match(A.last(row.cells), {
+          onNone: () => extent,
+          onSome: (last) => ({ row: Math.max(extent.row, row.number), column: Math.max(extent.column, last.column) })
+        })
       )
       const width = extent.column + 1
       const first = A.reduce(kept, HashMap.empty<number, number>(), (rows, row, index) =>
@@ -264,7 +261,7 @@ export const readXlsx = Effect.fn("Spreadsheet.readXlsx")(function* (input: {
           ]
         }),
         ...A.map(Chunk.toReadonlyArray(formats.codes), (code) => {
-          const cells = O.getOrElse(HashMap.get(formats.counts, code), () => 0)
+          const cells = HashMap.getUnsafe(formats.counts, code)
           return Note.make({
             kind: "FormatNotShown",
             level: "Info",

@@ -358,7 +358,9 @@ const lineage: {
   (function* (): Generator<string> {
     const pending = [key]
     const seen = MutableHashSet.empty<string>()
-    for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
+    while (A.isArrayNonEmpty(pending)) {
+      const next = A.lastNonEmpty(pending)
+      pending.pop()
       if (MutableHashSet.has(seen, next)) continue
       MutableHashSet.add(seen, next)
       yield next

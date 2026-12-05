@@ -106,7 +106,7 @@ export const variantsOf = (
   froms: ReadonlyArray<string>
 ): ReadonlyArray<{ readonly from: string; readonly count: number }> => {
   const tally = A.reduce(froms, HashMap.empty<string, number>(), (counts, from) =>
-    HashMap.modifyAt(counts, from, (count) => O.some(O.getOrElse(count, () => 0) + 1))
+    HashMap.modifyAt(counts, from, (count) => O.some(O.isSome(count) ? count.value + 1 : 1))
   )
   const unique = A.dedupe(froms)
   return pipe(

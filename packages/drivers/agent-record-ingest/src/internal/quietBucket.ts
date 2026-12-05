@@ -111,7 +111,7 @@ const arrivals = Effect.fnUntraced(function* ({
   })
   const stamp = (object: R2Object) => object.customMetadata?.receivedAt
   const newest = Order.flip(Order.mapInput(Order.String, (object: R2Object) => String(stamp(object))))
-  const { found } = yield* Stream.fromIterable(A.sort(objects, newest)).pipe(
+  const found = yield* Stream.fromIterable(A.sort(objects, newest)).pipe(
     Stream.scanEffect(
       () => ({ missing, found: Chunk.empty<Arrival>() }),
       Effect.fnUntraced(function* (state, object): Effect.fn.Return<
@@ -146,7 +146,7 @@ const arrivals = Effect.fnUntraced(function* ({
     ),
     Stream.takeUntil((state) => HashSet.size(state.missing) === 0),
     Stream.runLast,
-    Effect.map(O.getOrElse(() => ({ missing, found: Chunk.empty<Arrival>() })))
+    Effect.map(O.match({ onNone: Chunk.empty<Arrival>, onSome: (state) => state.found }))
   )
   return A.fromIterable(found)
 })

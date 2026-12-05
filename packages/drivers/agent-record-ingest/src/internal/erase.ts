@@ -128,12 +128,13 @@ export const eraseHandlers = (env: IngestBindings) => {
     const prefix = `${loopPrefix}candidates/`
     if (Erased.guards.Session(batch.erased)) {
       yield* put({ key: erasedSessionMark(batch.erased), text: batch.operation })
-      return A.filter(yield* listAll(prefix), Str.endsWith(`/${sessionName(batch.erased)}.json`))
+      const keys = yield* listAll(prefix)
+      return A.filter(keys, Str.endsWith(`/${sessionName(batch.erased)}.json`))
     }
     const deleted = A.filterMap(
       batch.edits,
       Filter.fromPredicateOption((edit) =>
-        edit.retained === undefined
+        O.isNone(O.fromUndefinedOr(edit.retained))
           ? Str.match(deletedSegment)(edit.key).pipe(O.flatMap((hit) => O.fromUndefinedOr(hit[1])))
           : O.none()
       )

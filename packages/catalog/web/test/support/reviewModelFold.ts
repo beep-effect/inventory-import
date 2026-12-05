@@ -1737,7 +1737,8 @@ export const screenReads = Effect.fnUntraced(function* (input: {
   const screen = yield* world.memberAs(owner)
   const colleague = yield* world.memberAs(other)
   const { pressed, readings } = input.side
-  const checkpoint = input.pick % (pressed.length + 1)
+  const pickedCheckpoint = input.pick % (pressed.length + 1)
+  const checkpoint = Number.isInteger(pickedCheckpoint) && pickedCheckpoint > 0 ? pickedCheckpoint : 0
   const entriesAfter = Effect.fnUntraced(function* (after: number): Effect.fn.Return<StreamEntries> {
     const page = yield* screen.ImportActs.list(importId, { after, take: 10_000 }).pipe(Effect.orDie)
     expect(page.cursor).toBeNull()
@@ -1784,10 +1785,12 @@ export const screenReads = Effect.fnUntraced(function* (input: {
     }),
     { concurrency: 1 }
   )
-  const { snapshot, cursor } = A.get(replay, checkpoint - 1).pipe(
-    O.flatMap(({ saved }) => saved),
-    O.getOrElse(() => ({ snapshot: initialSnapshot, cursor: 0 }))
-  )
+  const saved =
+    checkpoint === 0
+      ? O.some({ snapshot: initialSnapshot, cursor: 0 })
+      : O.flatMap(A.get(replay, checkpoint - 1), ({ saved }) => saved)
+  assertTrue(O.isSome(saved), "replay records the requested checkpoint")
+  const { snapshot, cursor } = saved.value
   const apart = A.flatMap(replay, ({ apart }) => apart)
 
   const tail = yield* entriesAfter(cursor)
@@ -2137,7 +2140,10 @@ export const walk: {
       notYourStep: 0
     }
     type WalkTally = typeof startTally
-    const countTaken = (tally: WalkTally, { kind, sent, answer }: Pressed): WalkTally => {
+    const countTaken: {
+      (result: Pressed): (tally: WalkTally) => WalkTally
+      (tally: WalkTally, result: Pressed): WalkTally
+    } = dual(2, (tally: WalkTally, { kind, sent, answer }: Pressed): WalkTally => {
       const increments = (applies: boolean) =>
         applies
           ? { acts: Number(kind !== "Undo"), undos: Number(kind === "Undo"), redos: Number(kind === "Redo") }
@@ -2162,8 +2168,11 @@ export const walk: {
         deepest: Math.max(tally.deepest, depth.deepest),
         stacked: A.union(tally.stacked, depth.stacked)
       }
-    }
-    const countPress = (tally: WalkTally, actorId: string, result: Pressed): WalkTally => {
+    })
+    const countPress: {
+      (actorId: string, result: Pressed): (tally: WalkTally) => WalkTally
+      (tally: WalkTally, actorId: string, result: Pressed): WalkTally
+    } = dual(3, (tally: WalkTally, actorId: string, result: Pressed): WalkTally => {
       const { rows, kind, answer, undid } = result
       const counted = {
         ...tally,
@@ -2176,7 +2185,7 @@ export const walk: {
         notYourStep: tally.notYourStep + Number(Undid.is.NotYourStep(undid))
       }
       return undid === "Taken" ? countTaken(counted, result) : counted
-    }
+    })
     const {
       last: _last,
       refusals,
@@ -2193,13 +2202,13 @@ export const walk: {
         const following = people === "Two" && tally.last.by !== actor.memberId && Math.floor(pick / 100_000) % 5 < 2
         const shown = live.look()
         const press = pressFor(pick, live.history(actor), shown.views, following ? tally.last.rows : [])
-        if (O.isNone(press)) return tally
-        const result = yield* live.press(actor, {
-          shown,
-          action: press.value,
-          how: howFor(pick, people)
+        return yield* O.match(press, {
+          onNone: () => Effect.succeed(tally),
+          onSome: (action) =>
+            Effect.map(live.press(actor, { shown, action, how: howFor(pick, people) }), (result) =>
+              countPress(tally, actor.memberId, result)
+            )
         })
-        return countPress(tally, actor.memberId, result)
       })
     )
     const refused = A.reverse(

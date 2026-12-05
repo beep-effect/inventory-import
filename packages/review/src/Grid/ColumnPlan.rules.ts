@@ -93,9 +93,9 @@ export function planColumns(input: {
   )
   const empty = HashSet.empty<string>()
   const folds = Iterable.unfold({ index: 0, folded: empty }, ({ index, folded }) => {
-    const candidate = candidates[index]
-    if (candidate === undefined || total(folded) <= room) return O.none()
-    const next = HashSet.add(folded, candidate.column.id)
+    const candidate = A.get(candidates, index)
+    if (O.isNone(candidate) || total(folded) <= room) return O.none()
+    const next = HashSet.add(folded, candidate.value.column.id)
     return O.some([next, { index: index + 1, folded: next }])
   })
   const folded = Iterable.reduce(folds, empty, (_, next) => next)

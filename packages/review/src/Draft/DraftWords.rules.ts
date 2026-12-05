@@ -89,8 +89,10 @@ export const importSummaryFor =
     const c = RegionControl.cases
     const tally = A.reduce(views, { Accepted: 0, Kept: 0, Edited: 0, Auto: 0, Plain: 0 }, (counts, view) => {
       if (!RowView.guards.Ready(view)) return counts
-      const kind = O.getOrElse(view.decided, (): "Plain" => "Plain")
-      return { ...counts, [kind]: counts[kind] + 1 }
+      return O.match(view.decided, {
+        onNone: () => ({ ...counts, Plain: counts.Plain + 1 }),
+        onSome: (kind) => ({ ...counts, [kind]: counts[kind] + 1 })
+      })
     })
     return A.filter(
       [

@@ -42,7 +42,7 @@ Baseline locations refer to the commit in the [plan](../PLAN.md). Each row names
 ## Effect Array research
 
 Reviewed the local reference at `0b60d24d11`,
-`/home/elpresidank/YeeBois/references/effect/effect/packages/effect/src/Array.ts`, against the installed
+`<effect-checkout>/packages/effect/src/Array.ts`, against the installed
 `node_modules/effect/src/Array.ts` and the workspace's Effect pin `4.2.0`. In the table, locations give the
 reference first and the installed source second. The two files contain different revisions and line numbers.
 

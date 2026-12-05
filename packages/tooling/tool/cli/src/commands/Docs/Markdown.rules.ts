@@ -282,7 +282,7 @@ const codePieces = function* (text: string): Iterable<string> {
     MutableHashMap.set(unclosedFrom, input.run.length, input.from)
     return O.none()
   }
-  const blankThrough = (start: number, match: string): O.Option<number> => {
+  const blankThrough = ({ at: start, match }: { readonly at: number; readonly match: string }): O.Option<number> => {
     if (match === "\\") return O.none()
     if (Str.startsWith("`")(match)) return closingRun({ from: start + match.length, run: match })
     // An unclosed HTML comment runs to the end of the block.
@@ -295,7 +295,7 @@ const codePieces = function* (text: string): Iterable<string> {
     const found = nextMatch({ pattern: opener, text, from: at })
     if (O.isNone(found)) break
     const { at: start, match } = found.value
-    const close = blankThrough(start, match)
+    const close = blankThrough(found.value)
     at = O.getOrElse(close, () => start + (match === "\\" ? 2 : match.length))
     if (O.isNone(close)) continue
     yield Str.slice(copied, start)(text)

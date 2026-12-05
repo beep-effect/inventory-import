@@ -95,7 +95,7 @@ export const goalTables = (text: string): ReadonlyArray<GoalTable> => {
       0,
       (section, heading) => (/^goals$/i.test(heading.text) ? heading.level : section >= heading.level ? 0 : section)
     ) > 0
-  const holdsGoalLinks = (first: number, end: number): boolean =>
+  const holdsGoalLinks = ({ first, end }: { readonly first: number; readonly end: number }): boolean =>
     A.some(
       markdown.links,
       (link) =>
@@ -103,9 +103,9 @@ export const goalTables = (text: string): ReadonlyArray<GoalTable> => {
         link.line <= end &&
         /(?:^|\/)goals\/[a-z0-9-]+\/SPEC\.md(?:#[^ ]*)?$/.test(link.destination)
     )
-  const belongsToGoals = (header: ReadonlyArray<string>, first: number, end: number): boolean => {
+  const belongsToGoals = ({ header, first, end }: Pick<GoalTable, "header" | "first" | "end">): boolean => {
     const named = A.some(header, (cell) => /^goals?$/i.test(cell))
-    const links = holdsGoalLinks(first + 2, end)
+    const links = holdsGoalLinks({ first: first + 2, end })
     return (inGoalsSection(first) && (named || links)) || (named && (links || A.contains(header, "Opened from")))
   }
   const tableEnd = (start: number): number => {
@@ -121,7 +121,7 @@ export const goalTables = (text: string): ReadonlyArray<GoalTable> => {
       if (divider.length !== header.length || !A.every(divider, (cell) => /^:?-{3,}:?$/.test(cell))) continue
       const end = tableEnd(first + 2)
       index = end - 1
-      if (!belongsToGoals(header, first + offset + 1, end + offset)) continue
+      if (!belongsToGoals({ header, first: first + offset + 1, end: end + offset })) continue
       yield {
         first: first + offset,
         end: end + offset,

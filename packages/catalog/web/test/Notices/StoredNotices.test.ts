@@ -11,7 +11,6 @@ import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
-import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Scope from "effect/Scope"
@@ -144,7 +143,7 @@ describe("a notice left for another tab", () => {
           const keys = function* (): IterableIterator<string> {
             for (const key in kept) yield key
           }
-          return O.getOrNull(Iterable.findFirst(keys(), (_, at) => at === index))
+          return StorageTwin.key(keys(), index)
         },
         get length() {
           return R.keys(kept).length

@@ -343,19 +343,16 @@ layer(here)("turbo's results, shared between machines", (it) => {
       const cli = "packages/tooling/tool/cli"
       // The files the writer reaches by relative imports, itself first, and the workspace packages they name.
       const initial: ReadonlyArray<string> = A.of(`${cli}/${writer}`)
+      const initialPackages: ReadonlyArray<string> = A.empty()
       const waves = Stream.unfold(
-        { seen: initial, frontier: initial, packages: A.empty<string>() },
-        Effect.fnUntraced(function* ({
-          seen,
-          frontier,
-          packages
-        }): Effect.fn.Return<
+        { seen: initial, frontier: initial, packages: initialPackages },
+        Effect.fnUntraced(function* ({ seen, frontier, packages }): Effect.fn.Return<
           | readonly [
-              { readonly seen: ReadonlyArray<string>; readonly packages: Array<string> },
+              { readonly seen: ReadonlyArray<string>; readonly packages: ReadonlyArray<string> },
               {
                 readonly seen: ReadonlyArray<string>
                 readonly frontier: ReadonlyArray<string>
-                readonly packages: Array<string>
+                readonly packages: ReadonlyArray<string>
               }
             ]
           | undefined,

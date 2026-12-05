@@ -132,7 +132,9 @@ const longest: {
     const slot = A.reduce(top, { at: 0, shortest: 0 }, (slot, kept, index) =>
       index === 0 || kept.length < slot.shortest ? { at: index, shortest: kept.length } : slot
     )
-    return value.length > slot.shortest ? O.getOrElse(A.replace(top, slot.at, value), () => A.of(value)) : top
+    if (value.length <= slot.shortest) return top
+    if (A.isReadonlyArrayEmpty(top)) return A.of(value)
+    return A.map(top, (kept, index) => (index === slot.at ? value : kept))
   })
 )
 

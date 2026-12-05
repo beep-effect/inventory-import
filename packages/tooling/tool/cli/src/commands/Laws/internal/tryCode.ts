@@ -149,10 +149,34 @@ export type TryRead = StatementsRead<TryForm>
  *
  * @category getters
  */
-export function* preorder<Item>(
-  roots: Iterable<Item>,
-  childrenOf: (node: Item) => Iterable<Item>
-): IterableIterator<Item> {
+export const preorder: {
+  /**
+   * The data-last form supplies the children reader before the roots.
+   *
+   * **Example** (Visiting leaves)
+   *
+   * ```ts
+   * import { preorder } from "./tryCode.ts"
+   *
+   * preorder((n: number) => n > 0 ? [n - 1] : [])([2])
+   * ```
+   */
+  <Item>(childrenOf: (node: Item) => Iterable<Item>): (roots: Iterable<Item>) => IterableIterator<Item>
+  /**
+   * The data-first form takes the roots followed by their children reader.
+   *
+   * **Example** (Walking down from a root)
+   *
+   * ```ts
+   * import { preorder } from "./tryCode.ts"
+   *
+   * preorder([2], (n) => n > 0 ? [n - 1] : [])
+   * ```
+   */
+  <Item>(roots: Iterable<Item>, childrenOf: (node: Item) => Iterable<Item>): IterableIterator<Item>
+} = dual(2, function* <
+  Item
+>(roots: Iterable<Item>, childrenOf: (node: Item) => Iterable<Item>): IterableIterator<Item> {
   const pending = [roots[Symbol.iterator]()]
   while (A.isArrayNonEmpty(pending)) {
     const current = A.lastNonEmpty(pending).next()
@@ -163,7 +187,7 @@ export function* preorder<Item>(
       pending.push(childrenOf(current.value)[Symbol.iterator]())
     }
   }
-}
+})
 
 /** A declaration or expression that opens a function's scope.
  *

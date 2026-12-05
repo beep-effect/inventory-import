@@ -247,11 +247,15 @@ export interface DocFixInput {
   readonly records: ReadonlyArray<DocApi>
 }
 
-const verifiedLead = (
-  apiFqn: string,
-  description: string,
-  replaceLead: (lead: string) => string
-): Result.Result<string, string> => {
+const verifiedLead = ({
+  apiFqn,
+  description,
+  replaceLead
+}: {
+  readonly apiFqn: string
+  readonly description: string
+  readonly replaceLead: (lead: string) => string
+}): Result.Result<string, string> => {
   const lead = docWords(description)
   const next = replaceLead(lead)
   const written = readBlock(next).description.lead
@@ -291,7 +295,11 @@ export const fixSource = (input: DocFixInput) => {
             annotationLead
           )
           if (O.isNone(description)) return { edit: O.none<Edit>(), twins: [] }
-          const next = yield* verifiedLead(api.apiFqn, description.value, (lead) => withLead(layout)(lead)(raw))
+          const next = yield* verifiedLead({
+            apiFqn: api.apiFqn,
+            description: description.value,
+            replaceLead: (lead) => withLead(layout)(lead)(raw)
+          })
           return { edit: finish(next), twins: [] }
         }
         const blocksByTwin = yield* Result.all(

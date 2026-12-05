@@ -176,40 +176,46 @@ const unreadModule = (file: string): ModuleParts => ({
   links: []
 })
 
-const existingConfig = (seen: HashSet.HashSet<string>, config: string): boolean =>
-  !HashSet.has(seen, config) && ts.sys.fileExists(config)
+const existingConfig =
+  (seen: HashSet.HashSet<string>) =>
+  (config: string): boolean =>
+    !HashSet.has(seen, config) && ts.sys.fileExists(config)
 
 // TypeScript config references are relative to the config that names them.
-const referencedConfig = (config: string, reference: unknown): O.Option<string> =>
-  O.map(S.decodeUnknownOption(S.Struct({ path: S.String }))(reference), ({ path }) => {
-    const target = ts.sys.resolvePath(`${Str.replace(/\/[^/]*$/, "")(config)}/${path}`)
-    return Str.endsWith(".json")(target) ? target : `${target}/tsconfig.json`
-  })
+const referencedConfig =
+  (config: string) =>
+  (reference: unknown): O.Option<string> =>
+    O.map(S.decodeUnknownOption(S.Struct({ path: S.String }))(reference), ({ path }) => {
+      const target = ts.sys.resolvePath(`${Str.replace(/\/[^/]*$/, "")(config)}/${path}`)
+      return Str.endsWith(".json")(target) ? target : `${target}/tsconfig.json`
+    })
 
 // A config and every config it references, depth first, each once: the programs a package's file may be in.
 const configsOf = (first: string): ReadonlyArray<string> => {
   let seen = HashSet.empty<string>()
   const visit = function* (config: string): Iterable<string> {
-    if (!existingConfig(seen, config)) return
+    if (!existingConfig(seen)(config)) return
     seen = HashSet.add(seen, config)
     yield config
     const read = ts.readConfigFile(config, ts.sys.readFile)
     const references: unknown = read.config?.references
     for (const reference of A.isArray(references) ? references : []) {
-      const target = referencedConfig(config, reference)
+      const target = referencedConfig(config)(reference)
       if (O.isSome(target)) yield* visit(target.value)
     }
   }
   return A.fromIterable(visit(first))
 }
 
-const extendedConfig = (config: string, path: string): O.Option<string> => {
-  if (!/^[./]/.test(path)) return O.none()
-  const resolved = ts.sys.resolvePath(
-    Str.startsWith("/")(path) ? path : `${Str.replace(/\/[^/]*$/, "")(config)}/${path}`
-  )
-  return O.some(Str.endsWith(".json")(resolved) ? resolved : `${resolved}.json`)
-}
+const extendedConfig =
+  (config: string) =>
+  (path: string): O.Option<string> => {
+    if (!/^[./]/.test(path)) return O.none()
+    const resolved = ts.sys.resolvePath(
+      Str.startsWith("/")(path) ? path : `${Str.replace(/\/[^/]*$/, "")(config)}/${path}`
+    )
+    return O.some(Str.endsWith(".json")(resolved) ? resolved : `${resolved}.json`)
+  }
 
 // The configs a config extends, nearest first, each once: those written as a path (a package's config is in the
 // lockfile's keeping).
@@ -220,7 +226,7 @@ const extendedOf = (first: string): ReadonlyArray<string> => {
     const written: unknown = read.config?.extends
     const named = A.filter(A.isArray(written) ? written : [written], P.isString)
     for (const path of named) {
-      const target = O.filter(extendedConfig(config, path), (file) => existingConfig(seen, file))
+      const target = O.filter(extendedConfig(config)(path), existingConfig(seen))
       if (O.isNone(target)) continue
       seen = HashSet.add(seen, target.value)
       yield target.value

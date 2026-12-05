@@ -681,14 +681,15 @@ export function makeRows(input: {
   let withEvidence = rows
   if (A.isReadonlyArrayNonEmpty(guessed)) {
     const categories = A.dedupe(A.map(guessed, (row) => row.cells.category))
-    const { m, pcs } = A.reduce(rows, { m: 0, pcs: 0 }, (tally, row) => {
+    const comparable = Iterable.filter(
+      rows,
+      (row) =>
+        O.isNone(ReviewRow.problemOf(row)) &&
+        A.isReadonlyArrayEmpty(row.applied) &&
+        A.contains(categories, row.cells.category)
+    )
+    const { m, pcs } = Iterable.reduce(comparable, { m: 0, pcs: 0 }, (tally, row) => {
       const unit = row.cells.unit
-      if (
-        O.isSome(ReviewRow.problemOf(row)) ||
-        A.isReadonlyArrayNonEmpty(row.applied) ||
-        !A.contains(categories, row.cells.category)
-      )
-        return tally
       if (unit === "m") return { ...tally, m: tally.m + 1 }
       if (unit === "pcs") return { ...tally, pcs: tally.pcs + 1 }
       return tally

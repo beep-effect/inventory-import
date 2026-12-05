@@ -40,7 +40,7 @@ Baseline locations refer to the commit in the [plan](../PLAN.md). Each row names
 
 ## API and source
 
-The local reference is `/home/elpresidank/YeeBois/references/effect/effect/packages/effect/src/Iterable.ts` at
+The local reference is `<effect-checkout>/packages/effect/src/Iterable.ts` at
 `0b60d24d116849917a0c10af76f05045e72d5470`. The installed package reports `4.2.0` in
 `node_modules/effect/package.json`. The table gives export lines in the reference and the installed
 `node_modules/effect/src/Iterable.ts` respectively. The installed copy includes additional overload documentation.

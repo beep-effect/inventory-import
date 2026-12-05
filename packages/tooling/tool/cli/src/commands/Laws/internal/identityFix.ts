@@ -656,6 +656,8 @@ export const fixIdentity = (input: FixInput): FixOutput => {
     })
   }
 
+  type FinishRewrite = (edit: { readonly what: string; readonly edits: ReadonlyArray<Edit> }) => Finding
+
   const oldAnnotation = ({
     node,
     parent,
@@ -667,7 +669,7 @@ export const fixIdentity = (input: FixInput): FixOutput => {
     readonly parent: O.Option<Node>
     readonly callee: Node
     readonly first: O.Option<Node>
-    readonly done: (what: string, edits: ReadonlyArray<Edit>) => Finding
+    readonly done: FinishRewrite
   }): Finding | undefined => {
     // annote and annoteError outside a class's record: `.annotate(old)` is `.pipe($I.annotate(...))`, `S.annotate(old)`
     // is `$I.annotate(...)`, and anything else takes the record `$I.named` makes.
@@ -689,10 +691,13 @@ export const fixIdentity = (input: FixInput): FixOutput => {
       return O.match(holder, {
         onNone: () => undefined,
         onSome: (above) =>
-          done("$I.annotate", [
-            { start: above.start, end: O.getOrElse(first, () => node).start, text: "$I.annotate(" },
-            { start: node.end, end: above.end, text: "" }
-          ])
+          done({
+            what: "$I.annotate",
+            edits: [
+              { start: above.start, end: O.getOrElse(first, () => node).start, text: "$I.annotate(" },
+              { start: node.end, end: above.end, text: "" }
+            ]
+          })
       })
     if (O.exists(holderCallee, (c) => c.type === "MemberExpression" && O.contains(propertyOf(c), "annotate")))
       return O.match(
@@ -700,16 +705,15 @@ export const fixIdentity = (input: FixInput): FixOutput => {
         {
           onNone: () => undefined,
           onSome: (property) =>
-            done(".pipe($I.annotate)", [
-              replace(property, "pipe"),
-              replace(callee, "$I.annotate"),
-              ...typeArgumentsGone(node)
-            ])
+            done({
+              what: ".pipe($I.annotate)",
+              edits: [replace(property, "pipe"), replace(callee, "$I.annotate"), ...typeArgumentsGone(node)]
+            })
         }
       )
     if (!O.exists(parent, (holder) => isBlockCall(holder) || stepName(holder) === "annotateEncoded"))
       return leave({ node, reason: "the record has no naming position: a person decides where the name belongs" })
-    return done("$I.named", [replace(callee, "$I.named"), ...typeArgumentsGone(node)])
+    return done({ what: "$I.named", edits: [replace(callee, "$I.named"), ...typeArgumentsGone(node)] })
   }
 
   const rewriteOldAnnotation = ({
@@ -727,10 +731,10 @@ export const fixIdentity = (input: FixInput): FixOutput => {
     readonly first: O.Option<Node>
     readonly record: Node
     readonly verb: string
-    readonly done: (what: string, edits: ReadonlyArray<Edit>) => Finding
+    readonly done: FinishRewrite
   }): Finding | undefined => {
     if (verb === "annoteSchema")
-      return done("$I.annotate", [replace(callee, "$I.annotate"), ...typeArgumentsGone(node)])
+      return done({ what: "$I.annotate", edits: [replace(callee, "$I.annotate"), ...typeArgumentsGone(node)] })
     if (verb === "annoteKey")
       return O.match(schemaName, {
         onNone: () =>
@@ -738,7 +742,8 @@ export const fixIdentity = (input: FixInput): FixOutput => {
             node,
             reason: "annoteKey becomes S.annotateKey, and the file does not import effect/Schema whole"
           }),
-        onSome: ([s]) => done("S.annotateKey", [{ start: node.start, end: record.start, text: `${s}.annotateKey(` }])
+        onSome: ([s]) =>
+          done({ what: "S.annotateKey", edits: [{ start: node.start, end: record.start, text: `${s}.annotateKey(` }] })
       })
     return oldAnnotation({ node, parent, callee, first, done })
   }
@@ -759,21 +764,18 @@ export const fixIdentity = (input: FixInput): FixOutput => {
     const args = argumentsOf(node)
     if (!A.contains(oldVerbs, verb))
       return leave({ node, reason: `the old composer's ${verb} has no counterpart: a person rewrites it` })
-    const done: {
-      (edits: ReadonlyArray<Edit>): (what: string) => Finding
-      (what: string, edits: ReadonlyArray<Edit>): Finding
-    } = dual(2, (what: string, edits: ReadonlyArray<Edit>): Finding => {
+    const done: FinishRewrite = ({ what, edits }) => {
       MutableHashSet.add(rootsDone, root.start)
       return rewrite({ node, what, edits })
-    })
+    }
     if (verb === "make")
       return O.match(A.head(args), {
         onNone: () => leave({ node, reason: "make with no name" }),
-        onSome: (name) => done("$I.id", [replace(node, `$I.id(${sourceOf(name)})`)])
+        onSome: (name) => done({ what: "$I.id", edits: [replace(node, `$I.id(${sourceOf(name)})`)] })
       })
     if (A.length(args) < 2) return leave({ node, reason: `${verb} with no record: a person writes the description` })
     const record = A.getUnsafe(args, 1)
-    if (O.exists(parent, isCheck)) return done("plain check record", [replace(node, sourceOf(record))])
+    if (O.exists(parent, isCheck)) return done({ what: "plain check record", edits: [replace(node, sourceOf(record))] })
     if (verb !== "annoteKey" && describedIn(O.some(record)) !== "Literal")
       return leave({
         node: record,
@@ -804,7 +806,15 @@ export const fixIdentity = (input: FixInput): FixOutput => {
     return O.exists(O.flatMap(callee, bareAt("object")), (object) => O.isSome(createRoot(object, oldNames)))
   }
 
-  const annotatePlacement = (call: Node, callee: Node, name: string): O.Option<"module" | "method"> => {
+  const annotatePlacement = ({
+    call,
+    callee,
+    name
+  }: {
+    readonly call: Node
+    readonly callee: Node
+    readonly name: string
+  }): O.Option<"module" | "method"> => {
     if (name !== "annotate" || A.length(argumentsOf(call)) !== 1) return O.none()
     if (O.exists(memberNames(callee), ({ object }) => isModule({ name: object, modules: [schemaModule] })))
       return O.some("module")
@@ -830,7 +840,7 @@ export const fixIdentity = (input: FixInput): FixOutput => {
     const calleeNode = O.getOrElse(bareAt(above, "callee"), () => above)
     if (calleeName === "annotateKey")
       return leave({ node, reason: `a key's record names ${name}: a key takes no identifier, a person decides` })
-    const placement = annotatePlacement(above, calleeNode, calleeName)
+    const placement = annotatePlacement({ call: above, callee: calleeNode, name: calleeName })
     if (O.isSome(placement)) {
       markMake()
       return rewrite(
@@ -857,10 +867,17 @@ export const fixIdentity = (input: FixInput): FixOutput => {
     })
   }
 
-  const annotationTarget = (call: O.Option<Node>, name: string, check: boolean): boolean =>
-    annotationCallee.test(name) || check || O.exists(call, isBlockCall)
+  const annotationTarget = ({
+    call,
+    name,
+    check
+  }: {
+    readonly call: O.Option<Node>
+    readonly name: string
+    readonly check: boolean
+  }): boolean => annotationCallee.test(name) || check || O.exists(call, isBlockCall)
 
-  const recordIdentifier = (node: Node, parent: O.Option<Node>) => {
+  const recordIdentifier = ({ node, parent }: { readonly node: Node; readonly parent: O.Option<Node> }) => {
     if (MutableHashSet.has(taken, node.start) || node.type !== "ObjectExpression") return O.none()
     if (
       O.exists(parent, (call) =>
@@ -898,13 +915,13 @@ export const fixIdentity = (input: FixInput): FixOutput => {
     readonly node: Node
     readonly parent: O.Option<Node>
   }): Finding | undefined => {
-    const named = recordIdentifier(node, parent)
+    const named = recordIdentifier({ node, parent })
     if (O.isNone(named)) return undefined
     const { property, name, oldMake } = named.value
     const call = O.filter(parent, (above) => above.type === "CallExpression")
     const calleeName = O.getOrElse(O.map(call, stepName), () => "")
     const check = O.exists(call, isCheck)
-    if (!annotationTarget(call, calleeName, check)) return undefined
+    if (!annotationTarget({ call, name: calleeName, check })) return undefined
     if (O.exists(call, importedReceiver))
       return leave({
         node,
@@ -1071,12 +1088,12 @@ export const fixIdentity = (input: FixInput): FixOutput => {
     )
   }
 
-  const schemaClassMaker = (object: string, property: string): boolean => {
+  const schemaClassMaker = ({ object, property }: { readonly object: string; readonly property: string }): boolean => {
     if (isModule({ name: object, modules: [schemaModule] })) return R.has(classMakers, property)
     return property === "extend" || (property === "Class" && isModule({ name: object, modules: [modelModule] }))
   }
 
-  const composerClassOnly = (outer: Node, property: string): boolean => {
+  const composerClassOnly = ({ outer, property }: { readonly outer: Node; readonly property: string }): boolean => {
     const index = O.getOrElse(
       O.map(R.get(classMakers, property), (maker) => maker.record),
       () => 1
@@ -1084,7 +1101,7 @@ export const fixIdentity = (input: FixInput): FixOutput => {
     return O.exists(A.get(argumentsOf(outer), index), (record) => O.exists(rootOf(record), isOld))
   }
 
-  const classHeritage = (node: Node, scope: Scope) => {
+  const classHeritage = ({ node, scope }: { readonly node: Node; readonly scope: Scope }) => {
     const call = (node: Node) => node.type === "CallExpression"
     const outer = O.filter(bareAt(node, "superClass"), call)
     const first = O.filter(O.flatMap(outer, bareAt("callee")), call)
@@ -1144,16 +1161,12 @@ export const fixIdentity = (input: FixInput): FixOutput => {
 
   /** A class: a schema class, an `S.Opaque`, a service, a middleware or a request context. */
   function* classRule({ node, scope }: { readonly node: Node; readonly scope: Scope }): Generator<Finding> {
-    const heritage = classHeritage(node, scope)
+    const heritage = classHeritage({ node, scope })
     if (O.isNone(heritage)) return
-    const {
-      className,
-      outer,
-      first,
-      maker: { object, property }
-    } = heritage.value
-    const isSchemaClass = schemaClassMaker(object, property)
-    if (input.tests === true && !(isSchemaClass && composerClassOnly(outer, property))) return
+    const { className, outer, first, maker } = heritage.value
+    const { object, property } = maker
+    const isSchemaClass = schemaClassMaker(maker)
+    if (input.tests === true && !(isSchemaClass && composerClassOnly({ outer, property }))) return
 
     if (isSchemaClass) {
       yield* schemaClassFindings({ node, scope, first, outer, property, className })
@@ -1326,7 +1339,7 @@ export const fixIdentity = (input: FixInput): FixOutput => {
     "VariableDeclaration",
     "ExportDefaultDeclaration"
   ]
-  const scopeForChildren = (node: Node, scope: Scope): Scope => {
+  const scopeForChildren = ({ node, scope }: Location): Scope => {
     if (node.type === "Program") return { ...scope, top: true }
     if (A.contains(preservedScopeNodes, node.type) || A.contains(wrappers, node.type)) return scope
     const inner: Scope = {
@@ -1377,12 +1390,12 @@ export const fixIdentity = (input: FixInput): FixOutput => {
     return O.flatMap(name, (name) => HashMap.get(conflicts, name))
   }
 
-  function* visit(): Generator<Finding> {
+  function* visit(root: Node): Generator<Finding> {
     const pending: Array<Location> = [
-      { node: program, parent: O.none(), scope: { top: true, inFunction: false, binding: O.none() } }
+      { node: root, parent: O.none(), scope: { top: true, inFunction: false, binding: O.none() } }
     ]
     for (let current = pending.pop(); current !== undefined; current = pending.pop()) {
-      const { node, scope } = current
+      const { node } = current
       if (node.type === "ImportDeclaration" || HashSet.has(aliasStatements, node.start)) continue
       const reason = conflictAt(node)
       if (O.isSome(reason)) {
@@ -1390,12 +1403,12 @@ export const fixIdentity = (input: FixInput): FixOutput => {
         continue
       }
       yield* rulesAt(current)
-      const nextScope = scopeForChildren(node, scope)
+      const nextScope = scopeForChildren(current)
       const parent = O.some(bare(node))
       for (const child of A.reverse(children(node))) pending.push({ node: child, parent, scope: nextScope })
     }
   }
-  const findings = A.fromIterable(visit())
+  const findings = A.fromIterable(visit(program))
   const rewrites = A.flatMap(findings, (found) => ("rewrite" in found ? [found.rewrite] : []))
 
   // -------------------------------------------------------------------------------------------------------------

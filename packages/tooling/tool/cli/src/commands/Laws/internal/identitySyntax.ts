@@ -230,22 +230,22 @@ export const bindingsOf = (program: Node) => {
         yield { name: name.value, node: target.value, pick: { object, property: property.value } }
     }
   }
-  function* variableBindings(
-    node: Node,
-    local: Frame
-  ): Generator<{ readonly kind: "pick"; readonly node: Node; readonly pick: Pick }> {
+  function* variableBindings({
+    node,
+    frame
+  }: Location): Generator<{ readonly kind: "pick"; readonly node: Node; readonly pick: Pick }> {
     for (const decl of list(node, "declarations")) {
       const pattern = field(decl, "id")
       const init = bareAt(decl, "init")
       const constant = node["kind"] === "const"
       if (constant && O.isSome(init) && O.isSome(pattern) && pattern.value.type === "ObjectPattern") {
         for (const entry of destructuredBindings({ pattern: pattern.value, object: init.value })) {
-          MutableHashMap.set(local.values, entry.name, entry.node)
+          MutableHashMap.set(frame.values, entry.name, entry.node)
           yield { kind: "pick", node: entry.node, pick: entry.pick }
         }
       }
       O.map(O.flatMap(pattern, identifierOf), (name) => {
-        MutableHashMap.set(local.values, name, constant ? O.getOrElse(init, () => decl) : decl)
+        MutableHashMap.set(frame.values, name, constant ? O.getOrElse(init, () => decl) : decl)
       })
     }
   }
@@ -268,8 +268,9 @@ export const bindingsOf = (program: Node) => {
     const locations = preorder([root], ({ node, frame }) =>
       Iterable.map(children(node), (child) => register({ node: child, frame }))
     )
-    for (const { node, frame } of locations) {
-      if (node.type === "VariableDeclaration") yield* variableBindings(node, frame)
+    for (const location of locations) {
+      const { node, frame } = location
+      if (node.type === "VariableDeclaration") yield* variableBindings(location)
       A.forEach(list(node, "params"), (param) =>
         O.map(identifierOf(param), (name) => MutableHashMap.set(frame.values, name, param))
       )

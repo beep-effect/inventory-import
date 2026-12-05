@@ -367,10 +367,8 @@ const layoutSheet = Effect.fn("SheetLayout.layoutSheet")(function* (input: {
   const width = lastColumn - firstColumn + 1
   const under = A.drop(grid.rows, start.value + 1)
   const tableStart = A.findFirstIndex(under, (row, index) => {
-    const previous = under[index - 1]
     return (
-      previous !== undefined
-      && isBlank(previous)
+      O.exists(A.get(under, index - 1), isBlank)
       && filledCount(row) >= 2
       && A.every(
         row.cells,
@@ -379,27 +377,31 @@ const layoutSheet = Effect.fn("SheetLayout.layoutSheet")(function* (input: {
     )
   })
   const secondTable = O.flatMap(tableStart, (index) =>
-    O.map(A.get(under, index), (row) => ({
-      first: row.rowNumber,
-      last: O.getOrElse(
+    O.flatMap(A.get(under, index), (row) =>
+      O.map(
         A.findLast(under, (other) => !isBlank(other)),
-        () => row
-      ).rowNumber,
-      names: listUpTo(
-        A.map(
-          A.filter(row.cells, (cell) => !CellType.is.Empty(cell.type)),
-          (cell) => quoteUpTo(cell.text, 30)
-        ),
-        4
+        (last) => ({
+          first: row.rowNumber,
+          last: last.rowNumber,
+          names: listUpTo(
+            A.map(
+              A.filter(row.cells, (cell) => !CellType.is.Empty(cell.type)),
+              (cell) => quoteUpTo(cell.text, 30)
+            ),
+            4
+          )
+        })
       )
-    }))
+    )
   )
   const firstTable = O.match(tableStart, { onNone: () => under, onSome: (index) => A.take(under, index) })
-  const lastFilled = O.getOrElse(
+  const body = O.match(
     A.findLastIndex(firstTable, (row) => !isBlank(row)),
-    () => -1
+    {
+      onNone: A.empty<GridRow>,
+      onSome: (last) => A.take(firstTable, last + 1)
+    }
   )
-  const body = A.take(firstTable, lastFilled + 1)
   const numbered = (keep: (row: GridRow) => boolean) =>
     A.filterMap(body, (row) => (keep(row) ? Result.succeed(row.rowNumber) : Result.failVoid))
   const blankInside = numbered(isBlank)
@@ -599,7 +601,10 @@ const layoutSheet = Effect.fn("SheetLayout.layoutSheet")(function* (input: {
       note({
         kind: "Dates",
         level: "Info",
-        message: `Dates in ${dateColumns.length === 1 ? "column" : "columns"} ${listOf(dateColumns)} were read from the date stored in the file, not from how it is displayed${O.match(dateShown, { onNone: () => "", onSome: (example) => ` (${example})` })}, so day and month are not guessed.`
+        message: `Dates in ${dateColumns.length === 1 ? "column" : "columns"} ${listOf(dateColumns)} were read from the date stored in the file, not from how it is displayed${A.join(
+          A.map(O.toArray(dateShown), (example) => ` (${example})`),
+          ""
+        )}, so day and month are not guessed.`
       })
     ),
     noteWhen(A.isReadonlyArrayNonEmpty(zeroCells), () =>

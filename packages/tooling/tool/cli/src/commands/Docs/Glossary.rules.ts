@@ -43,7 +43,13 @@ export const generatedGlossary = "<!-- Generated from the term files. -->"
 const slugOf = (title: string) =>
   pipe(title, Str.toLowerCase, Str.replace(/[^a-z0-9]+/g, "-"), Str.replace(/^-|-$/g, ""))
 
-const tradeEntry = (line: string, section: string): Result.Result<GlossaryEntry, string> => {
+const tradeEntry = ({
+  line,
+  section
+}: {
+  readonly line: string
+  readonly section: string
+}): Result.Result<GlossaryEntry, string> => {
   const parsed = /^- \*\*(.+?)\*\*(?:: (.+?)| (\(.+?\)\.)) Mistake: (.+)$/.exec(line)
   if (parsed === null || Str.isEmpty(section)) return Result.fail(`unrecognized glossary entry: ${line}`)
   const [, title, definition, parenthetical, mistake] = parsed
@@ -72,7 +78,7 @@ export const tradeEntries = (source: string): Result.Result<ReadonlyArray<Glossa
         section = Str.slice(3)(line)
         continue
       }
-      yield Result.flatMap(tradeEntry(line, section), (entry) => {
+      yield Result.flatMap(tradeEntry({ line, section }), (entry) => {
         if (Str.isEmpty(entry.slug) || MutableHashSet.has(slugs, entry.slug))
           return Result.fail(`duplicate or empty term identifier: ${entry.term.title}`)
         MutableHashSet.add(slugs, entry.slug)

@@ -131,16 +131,17 @@ export const fingerprintEdits = Effect.fn("erase.fingerprintEdits")(function* (i
     > {
       const aliases = A.groupBy(group, (range): string => `${range.from}:${range.to}:${range.object.digest}`)
       const ordered = A.sort(A.map(R.values(aliases), A.headNonEmpty), byOffset)
+      const initialSuffix: ReadonlyArray<{ readonly bytes: Uint8Array; readonly key: string }> = A.empty()
       const scanned = yield* Effect.reduce(
         ordered,
-        () => ({ to: 0, suffix: A.empty<{ readonly bytes: Uint8Array; readonly key: string }>(), joined }),
+        () => ({ to: 0, suffix: initialSuffix, joined }),
         Effect.fnUntraced(function* (
           { to, suffix, joined },
           range
         ): Effect.fn.Return<
           {
             readonly to: number
-            readonly suffix: Array<{ readonly bytes: Uint8Array; readonly key: string }>
+            readonly suffix: ReadonlyArray<{ readonly bytes: Uint8Array; readonly key: string }>
             readonly joined: HashSet.HashSet<string>
           },
           PlatformError.PlatformError | RebuildStopped,

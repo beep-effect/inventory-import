@@ -42,7 +42,7 @@ const browser = vi.hoisted(() => {
         removeItem: (key: string) => {
           delete kept[key]
         },
-        key: (index: number) => R.keys(kept)[index] ?? null,
+        key: (index: number) => StorageTwin.key(R.keys(kept), index),
         get length() {
           return R.size(kept)
         }

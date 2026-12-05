@@ -48,7 +48,7 @@ export function count(views: ReadonlyArray<RowView>): Counts {
           blocked: totals.blocked + (view.blocked ? 1 : 0),
           kinds: view.blocked
             ? totals.kinds
-            : HashMap.modifyAt(totals.kinds, view.problem.kind, (seen) => O.some(O.getOrElse(seen, () => 0) + 1))
+            : HashMap.modifyAt(totals.kinds, view.problem.kind, (seen) => O.some(O.isSome(seen) ? seen.value + 1 : 1))
         })
       })
     }

@@ -200,7 +200,8 @@ export const inventory = Effect.fn("Decisions.inventory")(function* (options?: {
     wanted === undefined ||
     A.some(wanted, (folder) => folder === file || Str.startsWith(`${file}/`)(folder) || folder === repo.dirname(file))
   const members = options?.members ?? (yield* corpusFiles())
-  const paths = Iterable.map(Iterable.filter(members, inScope), decisionPath)
+  const scoped = Iterable.filter<string>(members, inScope)
+  const paths = Iterable.map(scoped, decisionPath)
   const candidates = yield* Effect.filterMapEffect(
     Iterable.filter(paths, (kind) => kind.relevant),
     Effect.fnUntraced(function* (

@@ -36,13 +36,13 @@ const rewriteOutsideStrings = ({
   token
 }: {
   readonly text: string
-  readonly token: (char: string, start: number) => readonly [string, number]
+  readonly token: (at: { readonly char: string; readonly start: number }) => readonly [string, number]
 }): string =>
   Iterable.reduce(
     Iterable.unfold(0, (start) => {
       const char = text[start]
       if (char === undefined) return O.none()
-      if (char !== '"') return O.some(token(char, start))
+      if (char !== '"') return O.some(token({ char, start }))
       const end = quotedEnd(text, start, text.length)
       return O.some([Str.slice(start, end)(text), end] as const)
     }),
@@ -59,7 +59,7 @@ const rewriteOutsideStrings = ({
 export const blankComments = (text: string): string =>
   rewriteOutsideStrings({
     text,
-    token: (c, start) => {
+    token: ({ char: c, start }) => {
       if (c === "/" && text[start + 1] === "/") {
         const end = O.getOrElse(Str.indexOf(text, "\n", start + 2), () => text.length)
         return [Str.repeat(end - start)(" "), end]
@@ -88,7 +88,7 @@ const isJsonSpace = (c: string | undefined): boolean => c === " " || c === "\t" 
 export const dropTrailingCommas = (text: string): string =>
   rewriteOutsideStrings({
     text,
-    token: (c, start) => {
+    token: ({ char: c, start }) => {
       if (c === ",") {
         let next = start + 1
         while (next < text.length && isJsonSpace(text[next])) next += 1

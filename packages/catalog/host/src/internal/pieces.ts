@@ -72,7 +72,7 @@ export const jsonPieces: {
       // Carry the first value of the next piece so its encoded bytes are measured only once.
       return A.unfold({ start: 0, firstBytes: O.none<number>() }, ({ start, firstBytes }) => {
         if (start >= length) return O.none()
-        let weight = emptyWeight + O.getOrElse(firstBytes, () => utf8Bytes(A.getUnsafe(texts, start)))
+        let weight = emptyWeight + (O.isSome(firstBytes) ? firstBytes.value : utf8Bytes(A.getUnsafe(texts, start)))
         let end = start + 1
         for (; end < length; end += 1) {
           if (end - start >= cut.most) break

@@ -41,7 +41,7 @@ Baseline locations refer to the commit in the [plan](../PLAN.md). Each row names
 
 ## Effect Record
 
-The local reference is `/home/elpresidank/YeeBois/references/effect/effect` at `0b60d24d11`. The installed package reports version `4.2.0`. Both have the APIs below in `Record.ts`. Reference coordinates precede the installed coordinates.
+The local reference is `<effect-checkout>` at `0b60d24d11`. The installed package reports version `4.2.0`. Both have the APIs below in `Record.ts`. Reference coordinates precede the installed coordinates.
 
 | API | Reference / installed | Fit |
 | --- | --- | --- |
