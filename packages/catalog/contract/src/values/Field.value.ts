@@ -43,7 +43,11 @@ export const Field = LiteralKit([
   })
 )
 
-/** The fields of an item, in the order the screens list them. */
+/**
+ * The fields of an item, in the order the screens list them.
+ *
+ * @category constants
+ */
 export const fields = Field.literals
 
 export type Field = typeof Field.Type
@@ -157,6 +161,8 @@ export const fieldWords: Readonly<Record<Field, string>> = {
 /**
  * The registry of the fields: each field's label, its word in a sentence and whether it is required, written out so
  * no code changes a label's case. Every reason uses these, never the property name.
+ *
+ * @category getters
  */
 export const fieldInfo: (field: Field) => FieldInfo = Field.match({
   sku: () => FieldInfo.make({ label: fieldLabels.sku, word: fieldWords.sku, required: true }),
@@ -180,5 +186,9 @@ export const fieldInfo: (field: Field) => FieldInfo = Field.match({
   vendors: () => FieldInfo.make({ label: fieldLabels.vendors, word: fieldWords.vendors, required: false })
 })
 
-/** Fields an item must have, in the order the screens list them. A file with no column for one of these cannot produce a ready row. */
+/**
+ * Fields an item must have, in the order the screens list them. A file with no column for one of these cannot produce a ready row.
+ *
+ * @category constants
+ */
 export const requiredFields: ReadonlyArray<Field> = A.filter(fields, (field) => fieldInfo(field).required)

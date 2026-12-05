@@ -11,6 +11,8 @@ import { $I } from "../internal/identity.ts"
 /**
  * The highest row number a row id can carry (`row-9999999`): a staged row numbered past it could not be named by
  * the review, so it is refused as the request it is instead of failing the review later.
+ *
+ * @category constants
  */
 export const maxRowNumber = 9_999_999
 

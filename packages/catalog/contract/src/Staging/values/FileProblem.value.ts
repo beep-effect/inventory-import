@@ -98,6 +98,8 @@ export declare namespace FileProblem {
  *
  * fileProblemTitle("Empty", "invoices") // => "This file has no invoices"
  * ```
+ *
+ * @category formatting
  */
 export const fileProblemTitle: {
   /**
@@ -128,7 +130,11 @@ export const fileProblemTitle: {
   kind === "Empty" ? `This file has no ${noun}` : fileProblemTitles[kind]
 )
 
-/** The headings with no screen's noun: "rows" stands for what a row is. */
+/**
+ * The headings with no screen's noun: "rows" stands for what a row is.
+ *
+ * @category constants
+ */
 export const fileProblemTitles: Readonly<Record<FileProblemKind, string>> = {
   WrongType: "This file is not a spreadsheet",
   Empty: "This file has no rows",
@@ -231,6 +237,8 @@ class UnreadableInput extends S.Opaque<UnreadableInput, { readonly brand: unique
  * problem.kind // => "WrongType"
  * problem.problem // => '"stock.csv" is not a spreadsheet: it is a PDF.'
  * ```
+ *
+ * @category constructors
  */
 export const fileProblem = {
   /** Neither CSV nor .xlsx: `is` says what it is ("a PDF"), `todo` what to do when choosing again is not enough. */

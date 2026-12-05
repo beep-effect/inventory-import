@@ -157,19 +157,39 @@ export declare namespace Change {
     | { readonly how: "Typed"; readonly field: Field.Encoded; readonly from: string; readonly to: string }
 }
 
-/** Where the new value came from: a rule, a model's suggestion, or the person. */
+/**
+ * Where the new value came from: a rule, a model's suggestion, or the person.
+ *
+ * @category getters
+ */
 export const changeSource = Change.changeSource
 
-/** Who put the value in force: the rule that applied it, or the person who accepted or typed it. */
+/**
+ * Who put the value in force: the rule that applied it, or the person who accepted or typed it.
+ *
+ * @category getters
+ */
 export const changeDecidedBy = Change.changeDecidedBy
 
-/** What a proposal rested on; none for a value the person typed. */
+/**
+ * What a proposal rested on; none for a value the person typed.
+ *
+ * @category getters
+ */
 export const changeBasis = Change.changeBasis
 
-/** How sure a proposal's source was; none for a value the person typed. */
+/**
+ * How sure a proposal's source was; none for a value the person typed.
+ *
+ * @category getters
+ */
 export const changeConfidence = Change.changeConfidence
 
-/** The words Activity shows for each change without a basis. */
+/**
+ * The words Activity shows for each change without a basis.
+ *
+ * @category constants
+ */
 export const changeHowWords = {
   AppliedByRule: "applied by a rule",
   AcceptedProposal: "accepted a proposal",
@@ -190,11 +210,19 @@ export const ChangeHowWords = S.Literals([
 )
 export type ChangeHowWords = typeof ChangeHowWords.Type
 export declare namespace ChangeHowWords {
-  /** The historical wording retained for how a change was made. */
+  /**
+   * The historical wording retained for how a change was made.
+   *
+   * @category models
+   */
   export type Encoded = (typeof changeHowWords)[ChangeHow]
 }
 
-/** The wording shared by the activity view and the stored change. */
+/**
+ * The wording shared by the activity view and the stored change.
+ *
+ * @category constants
+ */
 export const changeHowBook = {
   cases: ChangeHow,
   en: changeHowWords,
@@ -223,6 +251,11 @@ export const changeHowBook = {
   },
   "es-MX": {}
 } satisfies Book<typeof ChangeHow>
+/**
+ * Render the change action for the English activity view.
+ *
+ * @category formatting
+ */
 export const sayChangeHow = English.words.say(changeHowBook)
 
 /**
@@ -253,7 +286,11 @@ const oldAction = {
   "accepted a proposal": "AcceptedProposal"
 } as const satisfies Record<ChangeHowWords, ChangeHow>
 
-/** The old action is an English label and its basis is always literal, even when it looks like JSON. */
+/**
+ * The old action is an English label and its basis is always literal, even when it looks like JSON.
+ *
+ * @category converting
+ */
 export const changeFromStored = (stored: StoredChange): Change => {
   const core = { field: stored.field, from: stored.from, to: stored.to }
   const { how: action } = stored
@@ -270,7 +307,11 @@ export const changeFromStored = (stored: StoredChange): Change => {
     : AcceptedProposal.make({ ...said, source: stored.source === "Model" ? "Model" : "Rule" })
 }
 
-/** A new change keeps its action code and its evidence parameters through the flat SQL columns. */
+/**
+ * A new change keeps its action code and its evidence parameters through the flat SQL columns.
+ *
+ * @category converting
+ */
 export const changeToStored = (change: Change) => ({
   field: change.field,
   from: change.from,

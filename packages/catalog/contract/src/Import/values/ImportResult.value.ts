@@ -30,6 +30,8 @@ const RowCount = S.Natural
  *
  * resultCounts([]) // => { created: 0, updated: 0, already: 0, notImported: 0, takenBack: 0 }
  * ```
+ *
+ * @category getters
  */
 export const resultCounts = (rows: ReadonlyArray<RowOutcome>) => ({
   created: A.countBy(rows, RowOutcome.isAnyOf(["Created"])),

@@ -83,7 +83,15 @@ export declare namespace SuggestionBy {
   export type Encoded = { readonly kind: "Model"; readonly model: string } | { readonly kind: "Rule" }
 }
 
-/** Suggested by `model`. */
+/**
+ * Suggested by `model`.
+ *
+ * @category constructors
+ */
 export const suggestedByModel = (model: string): SuggestionBy => SuggestedByModel.make({ model })
-/** Suggested by a rule. */
+/**
+ * Suggested by a rule.
+ *
+ * @category constants
+ */
 export const suggestedByRule: SuggestionBy = SuggestedByRule.make({})

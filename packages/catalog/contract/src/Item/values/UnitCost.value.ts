@@ -12,7 +12,11 @@ import * as Str from "effect/String"
 
 import { $I } from "../../internal/identity.ts"
 
-/** A cost as stored: digits, with up to four decimals, no sign, no exponent. */
+/**
+ * A cost as stored: digits, with up to four decimals, no sign, no exponent.
+ *
+ * @category constants
+ */
 export const decimalPattern = /^\d{1,12}(?:\.\d{1,4})?$/
 
 const CostDigits = S.String.check(S.isPattern(decimalPattern)).annotate({ examples: ["12.33"] })
@@ -104,6 +108,8 @@ export declare namespace UnitCost {
  *
  * costDigits(BigDecimal.fromStringUnsafe("12.50")) // => "12.5"
  * ```
+ *
+ * @category formatting
  */
 export const costDigits = (cost: UnitCost): string => BigDecimal.format(cost)
 
@@ -118,6 +124,8 @@ export const costDigits = (cost: UnitCost): string => BigDecimal.format(cost)
  *
  * decimalUnits(BigDecimal.fromStringUnsafe("12.5")) // => 125000n
  * ```
+ *
+ * @category converting
  */
 export const decimalUnits = (cost: UnitCost): bigint => BigDecimal.scale(cost, 4).value
 
@@ -131,6 +139,8 @@ export const decimalUnits = (cost: UnitCost): bigint => BigDecimal.scale(cost, 4
  *
  * unitsToDecimal(125000n) // => "12.50"
  * ```
+ *
+ * @category formatting
  */
 export const unitsToDecimal = (units: bigint): string => {
   const whole = units / 10000n

@@ -33,6 +33,8 @@ import type { SavedDecisions } from "./values/SavedDecisions.value.ts"
  * rowId({ rowNumber: 56, part: O.none() }) // => "row-56"
  * rowId({ rowNumber: 8, part: O.some(2) }) // => "row-8.2"
  * ```
+ *
+ * @category constructors
  */
 export const rowId = (input: { readonly rowNumber: number; readonly part: O.Option<number> }): RowId =>
   RowId.make(

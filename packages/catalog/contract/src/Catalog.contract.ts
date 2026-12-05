@@ -67,6 +67,8 @@ const importId = {
  * Bringing a file in: stage it, read it back, confirm it, and take it back. Reading needs membership of the organization.
  * Every write needs the editor role. The browser never sends an item: it sends the file's rows once, and the
  * server works out what to write from them.
+ *
+ * @category models
  */
 // literal-case: HttpApi accessor name
 export class ImportsApi extends HttpApiGroup.make("imports")
@@ -386,6 +388,8 @@ export declare namespace ItemQueryParams {
  * request's span keeps their names and writes `REDACTED` for what they hold (Benjamin, 2026-11-29, "a span never
  * carries what the person typed in search or filters"): the server gives these names to
  * `UrlParams.CurrentRedactedNames`. A new parameter a person types into is added here.
+ *
+ * @category constants
  */
 export const typedItemQueryParams: ReadonlyArray<keyof ItemQueryParams.Encoded> = ["search", "filters"]
 
@@ -487,6 +491,8 @@ export declare namespace EditRejection {
 /**
  * The items an organization has. Items are created by confirming an import; an editor can change one afterwards,
  * which also means the import that created it can no longer take it back.
+ *
+ * @category models
  */
 // literal-case: HttpApi accessor name
 export class ItemsApi extends HttpApiGroup.make("items")
@@ -544,7 +550,11 @@ export class ItemsApi extends HttpApiGroup.make("items")
 // signed-in member may use it, because it changes nothing stored; it is still a POST under the identity middleware,
 // so the session, the organization and the same-origin rule apply as everywhere else.
 
-/** The table assistant's endpoint. */
+/**
+ * The table assistant's endpoint.
+ *
+ * @category models
+ */
 // literal-case: HttpApi accessor name
 export class AssistantApi extends HttpApiGroup.make("assistant")
   .add(

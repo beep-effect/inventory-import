@@ -954,7 +954,11 @@ export declare namespace ProposalEvidence {
     | Legacy.Encoded
 }
 
-/** A recorded proposal keeps a bounded excerpt and original length for the cell values the reader sees clipped. */
+/**
+ * A recorded proposal keeps a bounded excerpt and original length for the cell values the reader sees clipped.
+ *
+ * @category converting
+ */
 export const recordedEvidence = (basis: ProposalEvidence): ProposalEvidence => ({
   ...basis,
   ...("written" in basis ? { written: storedText(basis.written) } : {}),

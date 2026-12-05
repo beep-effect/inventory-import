@@ -106,7 +106,11 @@ export declare namespace PressPicture {
  */
 const unnamed = PressPicture.make({ seen: 0, shown: "" })
 
-/** What a press sends, from the view the screen holds: the view's own, or `unnamed` when it named none. */
+/**
+ * What a press sends, from the view the screen holds: the view's own, or `unnamed` when it named none.
+ *
+ * @category getters
+ */
 export const pressOf = (press: O.Option<PressPicture>): PressPicture =>
   O.match(press, { onNone: () => unnamed, onSome: (named) => named })
 

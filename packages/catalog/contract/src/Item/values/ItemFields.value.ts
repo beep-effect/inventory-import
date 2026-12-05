@@ -23,7 +23,11 @@ import { UnitCost } from "./UnitCost.value.ts"
 import { Uom } from "./Uom.value.ts"
 import { Vendor } from "./Vendor.value.ts"
 
-/** The SKU's form: three capital letters, a hyphen, four digits. */
+/**
+ * The SKU's form: three capital letters, a hyphen, four digits.
+ *
+ * @category constants
+ */
 export const skuPattern = /^[A-Z]{3}-[0-9]{4}$/
 
 /**
@@ -64,6 +68,8 @@ const eachTagOnce = SchemaTransformation.transform({
 /**
  * At most one vendor of an item is preferred. Checked where an item is written (`toWrite`), not where one is read: an
  * item stored before the check that names two still opens (Benjamin, 2026-12-01: "Enforce on writes").
+ *
+ * @category predicates
  */
 export const onePreferredAtMost = S.makeFilter(
   (item: { readonly vendors: ReadonlyArray<Vendor> }) =>

@@ -29,6 +29,8 @@ export const maxStagedRows = 50000
 /**
  * The most items one row of a file can hold, and so the highest part a row id can carry (`row-7.9999`): the result
  * and the plan of a confirm number a row's items no higher.
+ *
+ * @category constants
  */
 export const maxPart = 9_999
 

@@ -8,7 +8,11 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../../internal/identity.ts"
 
-/** The columns the Items table can be sorted by, by the id the table gives each. */
+/**
+ * The columns the Items table can be sorted by, by the id the table gives each.
+ *
+ * @category constants
+ */
 export const itemSortColumns = [
   "name",
   "sku",

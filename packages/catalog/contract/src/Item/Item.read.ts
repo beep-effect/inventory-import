@@ -19,7 +19,11 @@ import { ItemFields } from "./values/ItemFields.value.ts"
 import { Stocking } from "./values/Stocking.value.ts"
 import { Uom } from "./values/Uom.value.ts"
 
-/** The longest description an item may be given by an edit, in characters. */
+/**
+ * The longest description an item may be given by an edit, in characters.
+ *
+ * @category constants
+ */
 export const maxDescriptionLength = 32_767
 
 /**

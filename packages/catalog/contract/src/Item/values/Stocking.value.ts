@@ -98,11 +98,23 @@ export declare namespace Stocking {
     | { readonly kind: "Discontinued"; readonly on: string }
 }
 
-/** In use. */
+/**
+ * In use.
+ *
+ * @category constants
+ */
 export const active: Stocking = Active.make({})
-/** Not in use, with no discontinued date. */
+/**
+ * Not in use, with no discontinued date.
+ *
+ * @category constants
+ */
 export const inactive: Stocking = Inactive.make({})
-/** No longer stocked since `on` (year-month-day). */
+/**
+ * No longer stocked since `on` (year-month-day).
+ *
+ * @category constructors
+ */
 export const discontinued = (on: IsoDate): Stocking => Discontinued.make({ on })
 
 /**
@@ -118,6 +130,8 @@ export const discontinued = (on: IsoDate): Stocking => Discontinued.make({ on })
  * const stocking = stockingOf({ isActive: false, discontinuedOn })
  * stocking.kind // => "Discontinued"
  * ```
+ *
+ * @category converting
  */
 export const stockingOf = (stored: {
   readonly isActive: boolean
@@ -128,8 +142,16 @@ export const stockingOf = (stored: {
     onSome: discontinued
   })
 
-/** True when the item is in use. */
+/**
+ * True when the item is in use.
+ *
+ * @category predicates
+ */
 export const isActive = Stocking.guards.Active
 
-/** The day the item stopped being stocked, when it did. */
+/**
+ * The day the item stopped being stocked, when it did.
+ *
+ * @category getters
+ */
 export const discontinuedOn = Stocking.discontinuedOn

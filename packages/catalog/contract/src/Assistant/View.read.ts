@@ -24,7 +24,11 @@ import { ViewChange } from "./values/ViewChange.value.ts"
  */
 export const maxPrompt = 300
 
-/** The closed set of comparisons per type of column, kept where the column that checks against it is. */
+/**
+ * The closed set of comparisons per type of column, kept where the column that checks against it is.
+ *
+ * @category constants
+ */
 export { operatorsFor } from "./values/CatalogColumn.value.ts"
 
 /**

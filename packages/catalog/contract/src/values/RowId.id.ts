@@ -9,7 +9,11 @@ import * as S from "effect/Schema"
 
 import { $I } from "../internal/identity.ts"
 
-/** A row id's form: `row-` and the row's number, then `.` and the part when the row holds several items. */
+/**
+ * A row id's form: `row-` and the row's number, then `.` and the part when the row holds several items.
+ *
+ * @category constants
+ */
 export const rowIdPattern = /^row-[1-9][0-9]{0,6}(\.[1-9][0-9]{0,3})?$/
 
 /**

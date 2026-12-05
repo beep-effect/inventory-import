@@ -15,6 +15,8 @@ import { ViewOperator } from "./ViewOperator.value.ts"
 /**
  * The closed set of comparisons per type of column. A catalog may allow fewer for a column, never more: a boolean is
  * only ever "is yes" or "is no", and a list column is compared only with its own values.
+ *
+ * @category constants
  */
 export const operatorsFor: Readonly<Record<ColumnType, ReadonlyArray<ViewOperator>>> = {
   Text: ["iLike", "notILike", "eq", "ne"],
@@ -26,6 +28,8 @@ export const operatorsFor: Readonly<Record<ColumnType, ReadonlyArray<ViewOperato
 /**
  * A column offers only the comparisons its type allows: a boolean column offering `gt` would offer the assistant a
  * filter it always refuses (decision 2026-12-01, schemas that admit states the code never builds are tightened).
+ *
+ * @category predicates
  */
 export const offersWhatItsTypeAllows = S.makeFilter(
   (column: { readonly type: ColumnType; readonly operators: ReadonlyArray<ViewOperator> }) =>
@@ -38,7 +42,11 @@ export const offersWhatItsTypeAllows = S.makeFilter(
   }
 )
 
-/** Only a select column has values to choose from: any other column sends `values: []`. */
+/**
+ * Only a select column has values to choose from: any other column sends `values: []`.
+ *
+ * @category predicates
+ */
 export const valuesOnlyOnSelect = S.makeFilter(
   (column: { readonly type: ColumnType; readonly values: ReadonlyArray<string> }) =>
     ColumnType.is.Select(column.type) || A.isReadonlyArrayEmpty(column.values),

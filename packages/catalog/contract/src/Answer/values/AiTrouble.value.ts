@@ -26,6 +26,11 @@ export const AiTrouble = LiteralKit(["NoKey", "Off", "Refused", "Busy", "BadAnsw
   })
 )
 
+/**
+ * The supported AI failure kinds in declaration order.
+ *
+ * @category constants
+ */
 export const aiTroubles = AiTrouble.literals
 
 /**

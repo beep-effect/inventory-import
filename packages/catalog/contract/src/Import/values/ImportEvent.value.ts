@@ -58,9 +58,17 @@ export const ImportEvent = S.TaggedUnion({
 }).pipe($I.annotate("ImportEvent", { description: "A confirm of an import, or the take-back of one" }))
 export type ImportEvent = typeof ImportEvent.Type
 export declare namespace ImportEvent {
-  /** A confirm, with what it did. */
+  /**
+   * A confirm, with what it did.
+   *
+   * @category models
+   */
   export type Confirmed = Extract<ImportEvent, { readonly _tag: "Confirmed" }>
-  /** A take-back of one or more confirms. */
+  /**
+   * A take-back of one or more confirms.
+   *
+   * @category models
+   */
   export type TakenBack = Extract<ImportEvent, { readonly _tag: "TakenBack" }>
   /**
    * The encoded form accepted by the `ImportEvent` schema.
@@ -68,6 +76,11 @@ export declare namespace ImportEvent {
    * @category models
    */
   export type Encoded = Confirmed.Encoded | TakenBack.Encoded
+  /**
+   * The recorded counts for a confirmed batch. See `Encoded` for the serialized fields.
+   *
+   * @category models
+   */
   export namespace Confirmed {
     /**
      * The `Confirmed` case of `ImportEvent` in its serialized form.
@@ -85,6 +98,11 @@ export declare namespace ImportEvent {
       readonly notImported: number
     }
   }
+  /**
+   * The counts of removed, restored, and retained items after a take-back. See `Encoded` for the serialized fields.
+   *
+   * @category models
+   */
   export namespace TakenBack {
     /**
      * The `TakenBack` case of `ImportEvent` in its serialized form.

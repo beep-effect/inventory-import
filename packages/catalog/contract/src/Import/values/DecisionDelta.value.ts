@@ -18,6 +18,8 @@ import { SavedDecisions } from "./SavedDecisions.value.ts"
 /**
  * A row is either decided again or taken back in one change, never both: the screens make a change from one record
  * of rows, so a row that is in both names two things at once.
+ *
+ * @category predicates
  */
 export const clearsNoRowItSets = S.makeFilter(
   (delta: { readonly set: SavedDecisions; readonly clear: ReadonlyArray<string> }, _ast, options) => {

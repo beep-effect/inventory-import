@@ -43,7 +43,11 @@ const editsByField = S.Record(fieldName, bounded(32767)).check(S.isMaxProperties
 // the key out otherwise, as it always has, so a draft saved by any build reads, and one saved now looks the same.
 const noFlag = { empty: false, isEmpty: (flag: boolean) => !flag }
 const noFields = { empty: [], isEmpty: A.isReadonlyArrayEmpty }
-/** A record says something only when it holds something: its stored form leaves the key out otherwise. */
+/**
+ * A record says something only when it holds something: its stored form leaves the key out otherwise.
+ *
+ * @category constants
+ */
 export const noEdits = { empty: {}, isEmpty: R.isEmptyRecord }
 
 // What the stored `stored` flag can say. Left out, the person has not said (`undecided`).
@@ -150,6 +154,8 @@ export declare namespace RowDecisionFlags {
  *
  * editsInFieldOrder({ unitCost: "4.58", name: "Steel Tube" }) // => [["name", "Steel Tube"], ["unitCost", "4.58"]]
  * ```
+ *
+ * @category getters
  */
 export const editsInFieldOrder = (edits: {
   readonly [field: string]: string
@@ -313,11 +319,17 @@ export declare namespace RowDecision {
  *
  * decisionOf({ accepted: ["uom"] }).place.kind // => "Open"
  * ```
+ *
+ * @category constructors
  */
 export const decisionOf = (parts: (typeof RowDecisionParts)["~type.make.in"]): RowDecision =>
   RowDecisionParts.make(parts)
 
-/** The decision of a row the person has said nothing about. */
+/**
+ * The decision of a row the person has said nothing about.
+ *
+ * @category constants
+ */
 export const nothingDecided: RowDecision = decisionOf({})
 
 /**
@@ -331,6 +343,8 @@ export const nothingDecided: RowDecision = decisionOf({})
  *
  * decisionToFlags(decisionOf({ accepted: ["uom"] })).accepted // => ["uom"]
  * ```
+ *
+ * @category converting
  */
 export const decisionToFlags = (decision: RowDecision): RowDecisionFlags => flagsOf(decision)
 
@@ -346,6 +360,8 @@ export const decisionToFlags = (decision: RowDecision): RowDecisionFlags => flag
  * const place = decisionFromFlags({ out: true, kept: true }).place
  * place.kind === "LeftOut" && place.wasKept // => true
  * ```
+ *
+ * @category converting
  */
 export const decisionFromFlags = (flags: (typeof RowDecisionFlags)["~type.make.in"]): RowDecision =>
   RowDecisionParts.make(partsOfFlags(RowDecisionFlags.make(flags)))

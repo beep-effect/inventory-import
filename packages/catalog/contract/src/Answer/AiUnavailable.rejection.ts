@@ -37,7 +37,11 @@ const englishTroubles = {
   Down: "The model is not answering right now. Try again later."
 } satisfies Catalog<typeof AiTrouble>
 
-/** The model troubles, rendered by the active reader. */
+/**
+ * The model troubles, rendered by the active reader.
+ *
+ * @category constants
+ */
 export const modelTroubles = {
   cases: AiTrouble,
   en: englishTroubles,
@@ -88,7 +92,11 @@ export const modelTroubles = {
   "es-MX": {}
 } satisfies Book<typeof AiTrouble>
 
-/** The same catalog words that the app supplies to its shared failure presenter. */
+/**
+ * The same catalog words that the app supplies to its shared failure presenter.
+ *
+ * @category constants
+ */
 export const modelSentences = R.map(englishTroubles, (_text, kind) => English.words.say(kind, modelTroubles))
 
 /**
@@ -142,6 +150,8 @@ export declare namespace AiUnavailable {
  *
  * aiUnavailable({ kind: "Busy", retryable: true }).reason // => "The model is busy right now. Try again in a minute."
  * ```
+ *
+ * @category constructors
  */
 export const aiUnavailable = (input: { readonly kind: AiTrouble; readonly retryable: boolean }): AiUnavailable =>
   AiUnavailable.make(input)

@@ -110,6 +110,8 @@ const decodeDay = S.decodeOption(IsoDate)
  * isoDate({ year: 2026, month: 2, day: 30 }) // => O.none()
  * isoDate({ year: 24, month: 3, day: 4 }) // => O.none()
  * ```
+ *
+ * @category constructors
  */
 export const isoDate = (input: {
   readonly year: number

@@ -42,6 +42,8 @@ const outcomeRow = {
  * The most characters a reason may have, counted in UTF-16 units as a store and Excel count them: what a confirm
  * plans, what the outcome rows store and what the result reads. One number for all three, so a reason written today
  * always reads back as written, and only one a past version wrote, quoting whole cells, is ever read shortened.
+ *
+ * @category constants
  */
 export { maxReason } from "../RowReason.catalog.ts"
 
@@ -80,7 +82,11 @@ export declare namespace OutcomeReason {
     | { readonly _tag: "RowReasons"; readonly reasons: ReadonlyArray<RowReason.Encoded> }
 }
 
-/** A row can carry old literal words, a write outcome, or the ordered reasons found in review. */
+/**
+ * A row can carry old literal words, a write outcome, or the ordered reasons found in review.
+ *
+ * @category formatting
+ */
 export const sayOutcomeReason =
   (words: WordsShape) =>
   (reason: OutcomeReason): string => {
@@ -90,7 +96,11 @@ export const sayOutcomeReason =
       : words.say(reason, reviewFailures)
   }
 
-/** Render a row outcome reason for a reader using the English catalog. */
+/**
+ * Render a row outcome reason for a reader using the English catalog.
+ *
+ * @category formatting
+ */
 export const englishOutcomeReason = (reason: OutcomeReason | string): string =>
   typeof reason === "string" ? reason : sayOutcomeReason(englishWords)(reason)
 
@@ -179,6 +189,11 @@ export declare namespace RowOutcome {
     readonly sku: string
     readonly name: string
   }
+  /**
+   * An imported row that created an item. See `Encoded` for the serialized fields.
+   *
+   * @category models
+   */
   export namespace Created {
     /**
      * The `Created` case of `RowOutcome` in its serialized form, with `outcome`.
@@ -189,6 +204,11 @@ export declare namespace RowOutcome {
       readonly outcome: "Created"
     }
   }
+  /**
+   * An imported row that changed a stored item. See `Encoded` for the serialized fields.
+   *
+   * @category models
+   */
   export namespace Updated {
     /**
      * The `Updated` case of `RowOutcome` in its serialized form, with `outcome`.
@@ -199,6 +219,11 @@ export declare namespace RowOutcome {
       readonly outcome: "Updated"
     }
   }
+  /**
+   * A row that already matched, together with its reason. See `Encoded` for the serialized fields.
+   *
+   * @category models
+   */
   export namespace Already {
     /**
      * The `Already` case of `RowOutcome` in its serialized form, with `outcome`, `reason`.
@@ -210,6 +235,11 @@ export declare namespace RowOutcome {
       readonly reason: OutcomeReason.Encoded
     }
   }
+  /**
+   * A skipped row with the reason and who made the decision. See `Encoded` for the serialized fields.
+   *
+   * @category models
+   */
   export namespace NotImported {
     /**
      * The `NotImported` case of `RowOutcome` in its serialized form, with `outcome`, `reason`, `decidedBy`.
@@ -222,6 +252,11 @@ export declare namespace RowOutcome {
       readonly decidedBy: DecidedBy.Encoded
     }
   }
+  /**
+   * A row whose import was reversed. See `Encoded` for the serialized fields.
+   *
+   * @category models
+   */
   export namespace TakenBack {
     /**
      * The `TakenBack` case of `RowOutcome` in its serialized form, with `outcome`.
@@ -234,12 +269,18 @@ export declare namespace RowOutcome {
   }
 }
 
-/** The row's reason, for the two outcomes that have one. */
+/**
+ * The row's reason, for the two outcomes that have one.
+ *
+ * @category getters
+ */
 export const outcomeReasonOf = RowOutcome.outcomeReasonOf
 
 /**
  * The outcome a stored row says, from the columns `importOutcome` keeps: every outcome has every column there, so
  * the reason and who decided are read only for the outcomes that have them.
+ *
+ * @category converting
  */
 export const outcomeOf = (stored: {
   readonly rowNumber: number

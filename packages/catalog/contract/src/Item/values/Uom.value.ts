@@ -25,7 +25,11 @@ export const Uom = LiteralKit(["EA", "BX", "KG", "M", "L"]).pipe(
   })
 )
 
-/** The units of measure an item may be counted in: the list the unit column is checked against. */
+/**
+ * The units of measure an item may be counted in: the list the unit column is checked against.
+ *
+ * @category constants
+ */
 export const uoms = Uom.literals
 
 export type Uom = typeof Uom.Type

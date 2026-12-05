@@ -155,6 +155,10 @@ export declare namespace ComparedValue {
   export type Encoded = Empty.Encoded | Yes.Encoded | No.Encoded | Text.Encoded | Quantity.Encoded | Dollars.Encoded
 }
 
-/** Keep the evidence shown for a compared cell when recording its outcome. */
+/**
+ * Keep the evidence shown for a compared cell when recording its outcome.
+ *
+ * @category converting
+ */
 export const recordedComparison = (value: ComparedValue): ComparedValue =>
   ComparedValue.guards.Text(value) ? ComparedValue.cases.Text.make({ text: storedText(value.text) }) : value

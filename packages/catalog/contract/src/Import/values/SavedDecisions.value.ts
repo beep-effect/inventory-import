@@ -47,6 +47,8 @@ export declare namespace SavedDecisions {
  *
  * decisionOfRow({}, "row-7").place.kind // => "Open"
  * ```
+ *
+ * @category getters
  */
 export const decisionOfRow: {
   /**

@@ -53,11 +53,19 @@ export const CaseText = S.Union([S.String, CellExcerpt]).pipe(
 )
 export type CaseText = typeof CaseText.Type
 export declare namespace CaseText {
-  /** A complete cell string or its stored excerpt. */
+  /**
+   * A complete cell string or its stored excerpt.
+   *
+   * @category models
+   */
   export type Encoded = string | CellExcerpt.Encoded
 }
 
-/** Preserve the complete short value, or the longest prefix through unit 80 that ends on a whole character. */
+/**
+ * Preserve the complete short value, or the longest prefix through unit 80 that ends on a whole character.
+ *
+ * @category converting
+ */
 export const storedText = (value: CaseText): CaseText => {
   if (typeof value !== "string" || value.length <= limit) return value
   const head = Str.takeLeft(limit)(value)

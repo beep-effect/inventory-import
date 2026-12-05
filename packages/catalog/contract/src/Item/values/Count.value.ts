@@ -8,7 +8,11 @@ import * as S from "effect/Schema"
 
 import { $I } from "../../internal/identity.ts"
 
-/** The most a stock number may be, so it stays an exact integer in JavaScript and SQLite. */
+/**
+ * The most a stock number may be, so it stays an exact integer in JavaScript and SQLite.
+ *
+ * @category constants
+ */
 export const maxCount = 999_999_999_999
 
 /**

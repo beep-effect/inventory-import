@@ -1,9 +1,0 @@
-{
-  "packages/catalog/contract/src/Answer/values/AiTrouble.value.ts": 1,
-  "packages/catalog/contract/src/Import/ReviewNotice.catalog.ts": 1,
-  "packages/catalog/contract/src/Import/values/Change.value.ts": 1,
-  "packages/catalog/contract/src/Import/values/ImportEvent.value.ts": 2,
-  "packages/catalog/contract/src/Import/values/RowOutcome.value.ts": 5,
-  "packages/catalog/contract/src/Import/values/RowReason.value.ts": 1,
-  "packages/catalog/contract/src/Suggestion/values/Suggestion.value.ts": 3
-}

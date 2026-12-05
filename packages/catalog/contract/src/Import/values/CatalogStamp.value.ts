@@ -65,5 +65,9 @@ export const importCatalogBooks = {
 
 const catalogHash = catalogEditionOf(importCatalogBooks)
 
-/** Pair the requested language with the hash of the current import catalogs. */
+/**
+ * Pair the requested language with the hash of the current import catalogs.
+ *
+ * @category constructors
+ */
 export const stampFor = (locale: LocaleTag): CatalogStamp => CatalogStamp.make({ locale, catalogHash })

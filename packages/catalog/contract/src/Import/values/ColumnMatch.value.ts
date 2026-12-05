@@ -107,5 +107,7 @@ export declare namespace ColumnMatch {
  * picked.header // => "Unit"
  * picked.examples // => ["EA", "BX"]
  * ```
+ *
+ * @category getters
  */
 export const matchedColumn = ColumnMatch.matchedColumn

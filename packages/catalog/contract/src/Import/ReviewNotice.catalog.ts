@@ -100,6 +100,11 @@ export declare namespace ReviewNotice {
     | { readonly _tag: "Undo"; readonly field: string; readonly row: string }
 }
 
+/**
+ * Review notification messages by locale and notice kind.
+ *
+ * @category constants
+ */
 export const reviewNotices = {
   cases: ReviewNotice,
   en: {
@@ -403,5 +408,9 @@ export const reviewNotices = {
   "es-MX": {}
 } satisfies Book<typeof ReviewNotice>
 
-/** The existing English reader of review notifications. */
+/**
+ * The existing English reader of review notifications.
+ *
+ * @category formatting
+ */
 export const sayNotice = English.words.say(reviewNotices)

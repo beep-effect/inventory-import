@@ -37,6 +37,8 @@ import { FileProblem } from "./values/FileProblem.value.ts"
  * const fileName = Result.match(read, { onSuccess: () => "", onFailure: (error) => error.fileName })
  * fileName // => "items.csv"
  * ```
+ *
+ * @category combinators
  */
 export const StagingOutcome = <S extends S.Top>(success: S) =>
   S.Result(success, FileProblem).annotate({

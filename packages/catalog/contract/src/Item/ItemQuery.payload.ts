@@ -34,6 +34,8 @@ import { Uom, uoms } from "./values/Uom.value.ts"
  * How each column that can be filtered is compared: `text` is searched, `select` is one of a fixed list, and
  * `number` is a number as the person types it; a unit cost is typed in dollars ("12.50"). Active and Lot tracked are
  * a select of two values, "true" and "false", which the screen words Yes and No.
+ *
+ * @category constants
  */
 export const itemFilterVariants = {
   name: "text",
@@ -47,7 +49,11 @@ export const itemFilterVariants = {
   unitCost: "number"
 } as const
 
-/** The page sizes the table offers. The largest is the most rows one answer carries. */
+/**
+ * The page sizes the table offers. The largest is the most rows one answer carries.
+ *
+ * @category constants
+ */
 export const itemPageSizes = [10, 20, 30, 40, 50] as const
 
 /**

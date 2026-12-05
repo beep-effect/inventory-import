@@ -15,7 +15,11 @@ import { $I } from "../../internal/identity.ts"
 import { ColumnId } from "./ColumnId.value.ts"
 import { ViewOperator } from "./ViewOperator.value.ts"
 
-/** Text of at most `max` characters: what a change and a command may carry. */
+/**
+ * Text of at most `max` characters: what a change and a command may carry.
+ *
+ * @category constructors
+ */
 export const Text = (max: number) => S.String.check(S.isMaxLength(max))
 
 /**

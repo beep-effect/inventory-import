@@ -13,6 +13,8 @@ import { CatalogColumn } from "./CatalogColumn.value.ts"
 /**
  * Each column is named once: with one id twice the assistant would read the first entry, so reordering the entries
  * would change what it allows for the same column.
+ *
+ * @category predicates
  */
 export const namesEachColumnOnce = S.makeFilter(
   (columns: ReadonlyArray<{ readonly id: string }>) =>

@@ -21,5 +21,7 @@ import * as Str from "effect/String"
  *
  * skuKey({ sku: "blt-0042 " }) // => "BLT-0042"
  * ```
+ *
+ * @category converting
  */
 export const skuKey = (input: { readonly sku: string }): string => Str.toUpperCase(Str.replace(/\s+/g, "")(input.sku))

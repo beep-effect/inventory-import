@@ -73,5 +73,9 @@ export declare namespace StoredItem {
   }
 }
 
-/** The item itself, without what storing it added (id, who, when, revision): what a file's row is compared with. */
+/**
+ * The item itself, without what storing it added (id, who, when, revision): what a file's row is compared with.
+ *
+ * @category getters
+ */
 export const fieldsOf = StoredItem.fieldsOf

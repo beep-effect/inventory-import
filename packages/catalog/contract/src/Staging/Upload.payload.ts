@@ -87,7 +87,11 @@ export declare namespace UploadDiscard {
   export type Encoded = { readonly kind: "Discarded" } | { readonly kind: "NothingToDiscard" }
 }
 
-/** What cancelling an upload came to, from whether one was deleted. */
+/**
+ * What cancelling an upload came to, from whether one was deleted.
+ *
+ * @category constructors
+ */
 export const uploadDiscard = (deleted: boolean): UploadDiscard =>
   deleted ? UploadDiscarded.make({}) : NothingToDiscard.make({})
 

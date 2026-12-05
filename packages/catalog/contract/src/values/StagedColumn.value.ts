@@ -10,7 +10,11 @@ import { MAX_COLUMN } from "@beep/xlsx/XlsxAddress"
 
 import { $I } from "../internal/identity.ts"
 
-/** Excel's last column, XFD, from 0: a column's place in a file is never past it. The workbook reader's own bound. */
+/**
+ * Excel's last column, XFD, from 0: a column's place in a file is never past it. The workbook reader's own bound.
+ *
+ * @category constants
+ */
 export const lastColumnIndex = MAX_COLUMN
 
 /**

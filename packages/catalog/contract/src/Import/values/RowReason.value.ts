@@ -924,6 +924,11 @@ export declare namespace RowReason {
    * @category models
    */
   export type StoredDiffers = Extract<RowReason, { readonly _tag: "StoredDiffers" }>
+  /**
+   * The SKU and field-by-field differences between stored and imported values. See `Encoded` for the serialized fields.
+   *
+   * @category models
+   */
   export namespace StoredDiffers {
     interface Difference {
       readonly field: Field.Encoded
@@ -1132,7 +1137,11 @@ export declare namespace RowReason {
 const recordedLocation = (place: RowLocation): RowLocation =>
   RowLocation.make({ rowNumber: place.rowNumber, label: O.map(place.label, storedText) })
 
-/** Bound the file text before a plan or an outcome is serialized. Live review cases retain the full cell. */
+/**
+ * Bound the file text before a plan or an outcome is serialized. Live review cases retain the full cell.
+ *
+ * @category converting
+ */
 export const recordedRowReason = (reason: RowReason): RowReason => ({
   ...reason,
   ...("kept" in reason ? { kept: recordedLocation(reason.kept) } : {}),
