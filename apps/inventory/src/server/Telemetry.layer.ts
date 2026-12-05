@@ -129,6 +129,13 @@ const boundMethodAttributes = (attributes: ReadonlyArray<OtlpResource.KeyValue>)
   }
 }
 
+/** A span can carry the HTTP method on itself, its recorded events and its links. */
+const boundSpanMethods = (span: OtlpTracer.ScopeSpan["spans"][number]): void => {
+  boundMethodAttributes(span.attributes)
+  for (const event of span.events) boundMethodAttributes(event.attributes)
+  for (const link of span.links) boundMethodAttributes(link.attributes)
+}
+
 /** Bound HTTP methods in exported spans and logs, and give cumulative metrics their registry's start time. */
 const siteOtlpJson = (startTimeUnixNano: string) =>
   Layer.effect(
@@ -137,11 +144,7 @@ const siteOtlpJson = (startTimeUnixNano: string) =>
       const traces = (batch: OtlpTracer.TraceData) => {
         for (const { scopeSpans } of batch.resourceSpans) {
           for (const { spans } of scopeSpans) {
-            for (const span of spans) {
-              boundMethodAttributes(span.attributes)
-              for (const { attributes } of span.events) boundMethodAttributes(attributes)
-              for (const { attributes } of span.links) boundMethodAttributes(attributes)
-            }
+            for (const span of spans) boundSpanMethods(span)
           }
         }
         return json.traces(batch)
