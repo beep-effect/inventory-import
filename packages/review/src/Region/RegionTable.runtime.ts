@@ -153,6 +153,7 @@ export interface RegionTable {
      * **Example** (Sending the recorded step back to the owner on Undo)
      *
      * ```ts
+     * import * as A from "effect/Array"
      * import * as O from "effect/Option"
      * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
      * import { onTestFinished, vi } from "vitest"
@@ -169,7 +170,7 @@ export interface RegionTable {
      * const fixture = tableWithUndo(registry, true)
      * const table: RegionTable = fixture.table
      * table.run(Action.cases.Undo.make({}), O.none())
-     * fixture.presses.map((press) => [press.direction, press.step.step]) // => [["Undo", "edit-price"]]
+     * A.map(fixture.presses, (press) => [press.direction, press.step.step]) // => [["Undo", "edit-price"]]
      * registry.dispose()
      * ```
      */
@@ -225,6 +226,7 @@ export const makeRegionTable: {
    * **Example** (Keeping the table row order for the review)
    *
    * ```ts
+   * import * as A from "effect/Array"
    * import * as Atom from "effect/reactivity/Atom"
    * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
    * import { onTestFinished, vi } from "vitest"
@@ -236,7 +238,7 @@ export const makeRegionTable: {
    * const registry = AtomRegistry.make()
    * const input = reviewTableInput(registry, ["brass", "steel"])
    * const table = registry.get(Atom.readable((ctx) => makeRegionTable(ctx)(input)))
-   * registry.get(table.ordered).map((view) => view.row.id) // => ["brass", "steel"]
+   * A.map(registry.get(table.ordered), (view) => view.row.id) // => ["brass", "steel"]
    * registry.dispose()
    * ```
    */

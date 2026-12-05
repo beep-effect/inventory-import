@@ -1,3 +1,4 @@
+import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
@@ -30,7 +31,7 @@ import type { RegionTableInput } from "../../src/Region/RegionTable.runtime.ts"
 
 /** A table with ready rows and no recorded decisions, backed by the review region's own atoms. */
 export const reviewTableInput = (registry: AtomRegistry.AtomRegistry, ids: ReadonlyArray<string>): RegionTableInput => {
-  const rows = ids.map((id, index) => ReviewRow.make({ id, line: index + 1, cells: {} }))
+  const rows = A.map(ids, (id, index) => ReviewRow.make({ id, line: index + 1, cells: {} }))
   const decisions = Atom.make(proposing(rows))
   const model = registry.get(
     region({
