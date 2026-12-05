@@ -293,9 +293,9 @@ export const readListed: {
  * @category constants
  */
 export const ledgerFindingLines = {
-  Standing: ({ file, words }: typeof ListedFinding.cases.Standing.Type) => err(`${file}  ${words}`),
-  Ledger: ({ said }: typeof ListedFinding.cases.Ledger.Type) => err(said),
-  Unread: ({ place, why }: typeof ListedFinding.cases.Unread.Type) => err(`${place}  ${why}`)
+  Standing: ({ file, words }: ListedFinding.Standing) => err(`${file}  ${words}`),
+  Ledger: ({ said }: ListedFinding.Ledger) => err(said),
+  Unread: ({ place, why }: ListedFinding.Unread) => err(`${place}  ${why}`)
 }
 
 /**
