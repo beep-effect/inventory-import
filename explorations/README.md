@@ -135,6 +135,9 @@ A decision reaching outside its own packet may name a goal, a numbered step or a
   so the history can be queried, fed to a knowledge base and read by a later change ontology. Opened on 2026-12-04;
   a census of `main`, two divergent runs and four decisions, answered.
 
+- [check-selection](check-selection/README.md): how a change comes to run only the checks it can fail, locally and
+  in CI. Opened on 2026-12-05; beep-effect's system read and this repository's runs measured, decisions being asked.
+
 An exploration that has graduated stays here, with its research and its decisions: the goals link to them, and
 nothing is deleted (Benjamin, 2026-11-29). `rg '^status:' explorations/*/README.md` lists where each stands.
 
