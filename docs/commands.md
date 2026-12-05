@@ -726,7 +726,7 @@ Guard application mapping requests and scrub captures
 
 | Command | What it does |
 | --- | --- |
-| `bun run beep map scrub` | Read a JSON object with har, streams and secrets from stdin. Print the checked bundle only after every file passes. |
+| `bun run beep map scrub` | Read har, streams and secrets from stdin. With --manifest, read only {"secrets":[...]} from stdin and verify the saved files before printing the scrubbed bundle. |
 
 ## `bun run beep ontology`
 

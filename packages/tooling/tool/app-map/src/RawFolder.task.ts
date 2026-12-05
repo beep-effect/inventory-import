@@ -12,7 +12,10 @@ import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as Str from "effect/String"
 
-const outsideGit = Effect.fn("Map.outsideGit")(function* (
+/** Check that a capture location has no repository ancestor.
+ * @category programs
+ */
+export const outsideGit = Effect.fn("Map.outsideGit")(function* (
   dir: string
 ): Effect.fn.Return<void, PlatformError.PlatformError | string, FileSystem.FileSystem | Path.Path> {
   const fs = yield* FileSystem.FileSystem
@@ -33,6 +36,20 @@ const outsideGit = Effect.fn("Map.outsideGit")(function* (
   }
 })
 
+/** Resolve the configured raw root against the target file and exclude repository paths.
+ * @category programs
+ */
+export const rawRoot = Effect.fn("Map.rawRoot")(function* (input: {
+  readonly raw: string
+  readonly targetDirectory: string
+}): Effect.fn.Return<string, PlatformError.PlatformError | string, FileSystem.FileSystem | Path.Path> {
+  const paths = yield* Path.Path
+  const configured = Str.startsWith(input.raw, "~/") ? paths.join(homedir(), Str.slice(input.raw, 2)) : input.raw
+  const root = paths.resolve(input.targetDirectory, configured)
+  yield* outsideGit(root)
+  return root
+})
+
 /**
  * Resolve the configured root and create one fresh owner-only run directory. Older runs retain their own paths.
  *
@@ -44,9 +61,7 @@ export const makeRawFolder = Effect.fn("Map.makeRawFolder")(function* (input: {
 }): Effect.fn.Return<string, PlatformError.PlatformError | string, FileSystem.FileSystem | Path.Path> {
   const fs = yield* FileSystem.FileSystem
   const paths = yield* Path.Path
-  const configured = Str.startsWith(input.raw, "~/") ? paths.join(homedir(), Str.slice(input.raw, 2)) : input.raw
-  const root = paths.resolve(input.targetDirectory, configured)
-  yield* outsideGit(root)
+  const root = yield* rawRoot(input)
   let existing = root
   while (!(yield* fs.exists(existing))) existing = paths.dirname(existing)
   const physicalParent = yield* fs.realPath(existing)

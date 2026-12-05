@@ -13,7 +13,6 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
-import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
@@ -27,8 +26,8 @@ import * as HttpServerResponse from "effect/http/HttpServerResponse"
 import type { Route } from "playwright-core"
 
 import { recordNetwork } from "../src/Har.task.ts"
+import { readManifestInput } from "../src/ManifestInput.task.ts"
 import type { ScrubHit } from "../src/Scrub.schema.ts"
-import { CaptureInput } from "../src/Scrub.schema.ts"
 import { scrub } from "../src/Scrub.task.ts"
 import { CaptureManifest, Target } from "../src/Target.schema.ts"
 import { fixtureBrowser } from "./fixtures/Browser.fixture.ts"
@@ -178,12 +177,28 @@ layer(NodeServices.layer)("recorded stream evidence", (it) => {
       )(savedHar)
       expect(savedHar).toContain(childUrl.origin + "/events")
       expect(savedHar).not.toContain(privateMarker)
-      const bundle = yield* scrub(CaptureInput.make({ har, streams: [saved], secrets: [Redacted.make(privateMarker)] }))
+      const source = {
+        target,
+        targetDirectory: homedir(),
+        manifestPath: paths.join(paths.dirname(entry.path), "manifest.json"),
+        inventory: yield* S.encodeEffect(S.fromJsonString(S.Json))({ secrets: [privateMarker] })
+      }
+      const verified = yield* readManifestInput(source)
+      expect(verified.har).toEqual(har)
+      expect(verified.streams).toEqual([saved])
+      const bundle = yield* scrub(verified)
       expect(bundle).toContain("subscribed")
       expect(saved).toContain("fixture-frame-token")
       expect(saved).toContain("fixture-signed-socket")
       expect(Str.includes(bundle, "fixture-frame-token")).toBe(false)
       expect(Str.includes(bundle, "fixture-signed-socket")).toBe(false)
+      const wrongTarget = yield* Effect.result(
+        readManifestInput({ ...source, target: Target.make({ ...target, id: "another-fixture" }) })
+      )
+      expect(wrongTarget).toEqual(Result.fail("Capture manifest belongs to another target."))
+      yield* fs.writeFileString(entry.path, saved + "changed after recording")
+      const changed = yield* Effect.result(readManifestInput(source))
+      expect(changed).toEqual(Result.fail("Capture artifact SHA-256 differs from the manifest."))
       const abortedRaw = paths.join(raw, "aborted")
       const interrupted = yield* Effect.result(
         recordNetwork({

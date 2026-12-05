@@ -33,3 +33,9 @@ The [write fixture](../../../packages/tooling/tool/app-map/test/RecordedWrite.sl
 Playwright records a locally fulfilled browser route and its API transport separately. The recorder applies the same URL filter to both, omits locally fulfilled browser entries and retains the transport's requests and responses in the finished HAR. The fixture decoded exactly one POST and compared its URL, transmitted body, status and response body with the server ledger. The capture-exclusion fixture also checked an outbound API-context read of an excluded path. All five slow cases on this branch passed with local Chromium.
 
 This closes the guard-sent write comparison on the loopback fixture. Dedicated and shared worker coverage and the full guarded capture command remain open.
+
+## Verify the saved files before scrubbing
+
+`bun run beep map scrub --target <target.json> --manifest <manifest.json>` reads the session's `{"secrets":[...]}` from stdin. It verifies the target, checks that both recorded files share a run directory inside the target's external raw folder, and hashes the bytes it will scrub. A copied manifest can refer back to the original files. The command decodes the HTTP archive and requires valid JSONL for the stream recording before emitting a bundle.
+
+The cross-site browser fixture reopened its saved manifest and scrubbed the two files through this path. A separate CLI run on synthetic data printed a scrubbed bundle for the valid capture. A changed stream, malformed JSONL with a matching digest, and a manifest for another target each returned exit code 1 with empty stdout. These checks depend on the caller supplying the session's secret inventory.
