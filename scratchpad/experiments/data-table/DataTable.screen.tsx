@@ -12,6 +12,7 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as HashMap from "effect/HashMap"
+import * as MutableHashMap from "effect/MutableHashMap"
 import * as N from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -901,14 +902,25 @@ const DerivedTable = <Row,>(props: {
         })}
       </DataTableRow>
     )
-  const entryAt = (index: number): O.Option<Entry<Row>> => A.get(entries, index)
+  // Each line's kind and key worked out once a draw, and each line drawn once: a long body drawn again as it scrolls
+  // gets the same element for a line it already drew, which React does not draw again.
+  const kinds = A.map(entries, (entry) => (entry.kind === "Group" ? ("Group" as const) : ("Item" as const)))
+  const keys = A.map(entries, lineOf)
+  const drawnLines = MutableHashMap.empty<number, React.ReactNode>()
   const lines: DataTableLines = {
     count: entries.length,
-    kindOf: (index) => (O.exists(entryAt(index), (entry) => entry.kind === "Group") ? "Group" : "Item"),
-    keyOf: (index) => O.match(entryAt(index), { onNone: () => "", onSome: lineOf }),
-    openOf: (index) => O.exists(entryAt(index), (entry) => entry.kind === "Group" && entry.open),
+    kindOf: (index) => kinds[index] ?? "Item",
+    keyOf: (index) => keys[index] ?? "",
+    openOf: (index) => O.exists(A.get(entries, index), (entry) => entry.kind === "Group" && entry.open),
     draw: (index, rowIndex) =>
-      O.match(entryAt(index), { onNone: () => null, onSome: (entry) => drawEntry(entry, rowIndex) })
+      O.getOrElse(MutableHashMap.get(drawnLines, index), () => {
+        const element = O.match(A.get(entries, index), {
+          onNone: () => null,
+          onSome: (entry) => drawEntry(entry, rowIndex)
+        })
+        MutableHashMap.set(drawnLines, index, element)
+        return element
+      })
   }
   if (narrow)
     return (
