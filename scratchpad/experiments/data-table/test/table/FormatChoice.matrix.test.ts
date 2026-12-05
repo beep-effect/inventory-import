@@ -236,6 +236,12 @@ const twinsOf: {
 // near today differently from the day written out.
 const now = Effect.runSync(DateTime.now)
 
+// Two instants at a month's turn in Asia/Tokyo, the zone the Timestamp column offers: half an hour before it, and the
+// moment of it. A reader in any zone but one at Tokyo's own offset reads one of them in another month than Tokyo does,
+// so "Year and month" and "Year and month, in Asia/Tokyo" are told apart wherever the test runs. The fixture's days
+// stop at the 27th, so without them the two read the same in UTC and in every zone east of it up to Tokyo.
+const monthTurn = ["2024-01-31T14:30:00.000Z", "2024-01-31T15:00:00.000Z"]
+
 describe("each column's format choices on the Every type table", () => {
   const fixture = Result.getOrThrow(everyTypeRows)
   it.effect.each(A.map(columns, (column) => [column.property.name, column] as const))(
@@ -247,7 +253,10 @@ describe("each column's format choices on the Every type table", () => {
         day: todayOf(now),
         instant: DateTime.formatIso(now)
       })
-      expect(twinsOf(column, A.append(fixture, today))).toEqual([])
+      const turns = yield* Effect.forEach(monthTurn, (instant) => S.decodeEffect(EveryTypeRow)({ ...first, instant }), {
+        concurrency: 1
+      })
+      expect(twinsOf(column, A.appendAll(A.append(fixture, today), turns))).toEqual([])
     })
   )
 })
