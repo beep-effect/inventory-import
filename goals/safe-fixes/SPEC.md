@@ -12,8 +12,7 @@ Graduated from [the codemods exploration](../../explorations/codemods/README.md)
 [the brief matches](../../explorations/codemods/decisions/2026-12-05-the-codemods-brief-matches.md). The sketch is
 its [brief](../../explorations/codemods/BRIEF.md); the research is
 [the census](../../explorations/codemods/research/01-law-census.md) and
-[engines and costs](../../explorations/codemods/research/02-engines-and-costs.md). It is written and not started:
-Benjamin starts it.
+[engines and costs](../../explorations/codemods/research/02-engines-and-costs.md). Benjamin started it on 2026-12-05.
 
 ## Objective
 

@@ -4,7 +4,7 @@ title: Codemods and deterministic fixes
 description: Which codemods and deterministic lint fixes to write so a refused change is repaired by a command, the ledgers empty by sweep, and the checks cost less to run.
 status: graduated
 stage: graduated
-next: nothing; the goal `safe-fixes` is written and not started, and Benjamin starts it
+next: nothing; the goal `safe-fixes` is being built
 ---
 
 # Codemods and deterministic fixes
@@ -21,7 +21,7 @@ make the quality checks cheaper ([capture](CAPTURE.md)). Graduated on 2026-12-05
 
 ## Decisions
 
-Fifteen, answered by Benjamin on 2026-12-05 in four rounds, each as recommended.
+Sixteen, answered by Benjamin on 2026-12-05, each as recommended.
 `bun run beep decisions list explorations/codemods` prints them.
 
 - [Repairs first, sweeps second, one engine later](decisions/2026-12-05-repairs-first-sweeps-second.md)
@@ -39,6 +39,7 @@ Fifteen, answered by Benjamin on 2026-12-05 in four rounds, each as recommended.
 - [The first goal is about a week of lanes](decisions/2026-12-05-the-first-goal-is-about-a-week-of-lanes.md)
 - [The hook records counts in a local file](decisions/2026-12-05-the-hook-records-counts-in-a-local-file.md)
 - [The brief matches](decisions/2026-12-05-the-codemods-brief-matches.md)
+- [The hook's timing is taken on the workstation](decisions/2026-12-05-the-hook-timing-is-taken-on-the-workstation.md)
 
 ## Deferred
 

@@ -9,15 +9,15 @@ description: The steps of the safe-fixes goal, their status, and what each waits
 [SPEC](SPEC.md) holds the objective, the constraints and acceptance; the
 [brief](../../explorations/codemods/BRIEF.md) holds the sketch. Status is `todo`, `doing`, `done` or `dropped`.
 
-Not started. Benjamin starts it. Each fix names its law's row in
+Started by Benjamin on 2026-12-05. Each fix names its law's row in
 [the census](../../explorations/codemods/research/01-law-census.md), which gives the rewrite; the census read some
 checks by their header alone, so each step first reads its law's check end to end and confirms the rewrite is safe.
 
 | # | Step | Waits on | Status |
 | --- | --- | --- | --- |
-| 1 | The schema of an edit and of a fix's result; the applier (overlaps refused, one oxfmt pass) and its tests | nothing | todo |
+| 1 | The schema of an edit and of a fix's result; the applier (overlaps refused, one oxfmt pass) and its tests | nothing | doing |
 | 2 | The one-parse runner: a file read and parsed once, given to every law that has a `fix` | 1 | todo |
-| 3 | Record the time of one call of today's four hooks on a fixed file | the compute limit | todo |
+| 3 | Record the time of one call of today's four hooks on a fixed file | the compute limit | done [the figures](history/2026-12-05-the-hooks-before-the-fold.md) |
 | 4 | The one hook: fix, format, then the findings of `defaults`, `shapes` and `idioms` from the same tree; `.claude/settings.json` names it | 2 | todo |
 | 5 | The hook carries `imports`, `sort-imports` and `type-imports`; seen in a real agent edit | 4 | todo |
 | 6 | The hook's record: one line a call in a git-ignored file | 4 | todo |
