@@ -104,10 +104,8 @@ const elsewhere = Effect.fn("EditOnce.elsewhere")(function* (input: {
  * What `hook edit` says for one payload, judged from `here`: the three hooks' refusals as one, or the idioms hint, or
  * none. None as well for a payload it cannot read, a file that is gone, outside a checkout or of an ending oxfmt does
  * not format, a file that changed under the hook, and any failure of the hook itself.
- *
- * @category programs
  */
-export const editHookAnswer = Effect.fn("EditOnce.editHookAnswer")(
+const editHookAnswer = Effect.fn("EditOnce.editHookAnswer")(
   function* (input: {
     readonly payload: string
     readonly here: string
