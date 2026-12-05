@@ -1,4 +1,4 @@
-name: Measure duplicated CLI law code on both revisions
+name: Measure the XLSX worksheet reader on both revisions
 on:
   push:
     branches: [fallow-burndown/attribution-replay]
@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        source: [986afdcc74d265a616fff4df99beb824b854548e, 28657ebd7be40f0c7e2b441984bb90ca81a21d87]
+        source: [5a3658dcf0f0819a1b199e230c023f47a1fa2f29, e0df8e82f6c1a43542abeb4a167d128201039065]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -27,13 +27,14 @@ jobs:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
       - run: bunx fallow --version
-      - run: bunx fallow dupes --no-cache --format json --quiet > "$RUNNER_TEMP/dupes.json" || test "$?" -eq 1
-      - run: bunx fallow health --complexity --max-cyclomatic 7 --max-cognitive 10 --max-crap 30 --no-cache --format json --quiet > "$RUNNER_TEMP/health.json" || test "$?" -eq 1
+      - run: bun add --dev --exact @vitest/coverage-v8@5.1.2
+      - working-directory: packages/foundation/modeling/xlsx
+        run: bun run test --coverage --coverage.reporter=json --coverage.include=src/internal/sheet.ts --coverage.reportsDirectory="$RUNNER_TEMP/xlsx"
+      - run: bunx fallow health --complexity --max-crap 0.1 --coverage "$RUNNER_TEMP/xlsx" --format json --quiet > "$RUNNER_TEMP/health.json" || test "$?" -eq 1
       - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
         with:
-          name: laws-${{ matrix.source }}
+          name: xlsx-${{ matrix.source }}
           path: |
-            ${{ runner.temp }}/dupes.json
             ${{ runner.temp }}/health.json
-      - working-directory: packages/tooling/tool/cli
-        run: bun run test test/AtomBuilds.test.ts test/AtomNames.test.ts test/ComponentNames.test.ts test/EventProps.test.ts test/LiteralCase.test.ts test/ModuleFolders.test.ts test/OrDie.test.ts test/Promises.test.ts test/PropsTypes.test.ts test/Try.test.ts test/Unchecked.test.ts test/Unions.test.ts test/Waits.test.ts test/Words.test.ts
+            ${{ runner.temp }}/xlsx/coverage-final.json
