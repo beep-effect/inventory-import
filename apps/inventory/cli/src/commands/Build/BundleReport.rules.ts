@@ -81,7 +81,7 @@ export const kb = (bytes: number): string => `${(bytes / 1024).toFixed(1)} kB`
  * **Details**
  *
  * A module under `node_modules` is grouped by its package, a scoped one such as `@tanstack/react-table` by both
- * parts. A module of the app's own source is grouped by its first two folders, such as `src/web/Activity`.
+ * parts. A module of the app's own source is grouped by its first two folders, such as the web's `Activity` folder.
  *
  * @category rules
  */
