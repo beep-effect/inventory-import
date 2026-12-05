@@ -11,6 +11,8 @@ import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { CurrentActor } from "../../Actor/Actor.context.ts"
 import { Session } from "../../Actor/Session.middleware.ts"
 import { commandText } from "../../CommandText.rules.ts"
@@ -97,6 +99,9 @@ export class Command extends Domain.Command(
     description: "Decide a group of rows as one act, from a screen that has every change of the import"
   })
 ) {
+  /** The rejection schemas this command declares, checked together at its caller. */
+  static readonly Rejection = S.Union(this.rejects).pipe(withStatics((schema) => ({ is: S.is(schema) })))
+
   static readonly is = S.is(this)
 }
 

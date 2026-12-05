@@ -36,11 +36,6 @@ export const sendQueuedReviewAct = ({ client, act }: { readonly client: Client; 
   )
 }
 
-const rowRefused = S.is(S.Union(DecideRow.Command.rejects))
-const rowUndoRefused = S.is(S.Union(UndoRowStep.Command.rejects))
-const groupRefused = S.is(S.Union(DecideGroup.Command.rejects))
-const groupUndoRefused = S.is(S.Union(UndoGroup.Command.rejects))
-
 /** A model refusal with the disposition for the act that produced it. */
 export class QueuedActRefused extends S.TaggedError<QueuedActRefused, { readonly brand: unique symbol }>(
   $I.id("QueuedActRefused")
@@ -71,19 +66,19 @@ export const attemptQueuedReviewAct = (input: Parameters<typeof sendQueuedReview
       Match.value(input.act.command).pipe(
         Match.tagsExhaustive({
           DecideRow: () =>
-            rowRefused(rejection)
+            DecideRow.Command.Rejection.is(rejection)
               ? QueuedActRefused.make({ outcome: outcomeOf("Row", rejection), rejection })
               : rejection,
           UndoRowStep: () =>
-            rowUndoRefused(rejection)
+            UndoRowStep.Command.Rejection.is(rejection)
               ? QueuedActRefused.make({ outcome: outcomeOf("RowUndo", rejection), rejection })
               : rejection,
           DecideGroup: () =>
-            groupRefused(rejection)
+            DecideGroup.Command.Rejection.is(rejection)
               ? QueuedActRefused.make({ outcome: outcomeOf("Group", rejection), rejection })
               : rejection,
           UndoGroup: () =>
-            groupUndoRefused(rejection)
+            UndoGroup.Command.Rejection.is(rejection)
               ? QueuedActRefused.make({ outcome: outcomeOf("GroupUndo", rejection), rejection })
               : rejection
         })

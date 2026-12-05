@@ -11,7 +11,7 @@ import * as Eq from "effect/Equal"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import * as S from "effect/Schema"
+import type * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
@@ -200,7 +200,7 @@ export const retryAfterRematch = ({
   readonly act: QueuedReviewAct
   readonly failure: O.Option<unknown>
 }): Effect.Effect<Retry> => {
-  const refused = O.filter(failure, S.is(QueuedActRefused))
+  const refused = O.filter(failure, QueuedActRefused.is)
   if (O.isNone(refused) || !Outcome.is.SentAgainWithout(refused.value.outcome)) return Effect.succeed(hold)
   return client.ImportReview({ importId: act.command.importId }).pipe(
     Effect.flatMap((read) => retryQueuedReviewAct({ client, act, refusal: refused.value, read })),

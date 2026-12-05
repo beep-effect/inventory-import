@@ -12,6 +12,8 @@ import * as Str from "effect/String"
 
 import * as Domain from "@alchemy.run/domain"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { CurrentActor } from "../../Actor/Actor.context.ts"
 import { Session } from "../../Actor/Session.middleware.ts"
 import { Import } from "../../Import/Import.aggregate.ts"
@@ -133,6 +135,9 @@ export class Command extends Domain.Command(
     description: "Take back the sender's own decision on one row, bringing the level it uncovers"
   })
 ) {
+  /** The rejection schemas this command declares, checked together at its caller. */
+  static readonly Rejection = S.Union(this.rejects).pipe(withStatics((schema) => ({ is: S.is(schema) })))
+
   static readonly is = S.is(this)
 }
 

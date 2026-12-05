@@ -51,8 +51,7 @@ export class LookupFailed extends S.TaggedError<LookupFailed, { readonly brand: 
   { description: "A source of a session's title, name or model could not be read" }
 ) {
   /** The first line of a source diagnosis. */
-  static readonly reasonLine = (text: string): string =>
-    O.getOrElse(A.head(Str.split("\n")(Str.trim(text))), () => "")
+  static readonly reasonLine = (text: string): string => O.getOrElse(A.head(Str.split("\n")(Str.trim(text))), () => "")
 
   /** Name the lookup and retain the diagnosis in one line. */
   static readonly fromError =
