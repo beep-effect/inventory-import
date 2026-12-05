@@ -136,3 +136,9 @@ and [changed measurements](https://github.com/beep-effect/inventory-import/actio
 ## XLSX writer
 
 The XLSX package passed 209 tests at both revisions. Vitest's V8 provider produced the Istanbul maps for the writer. From `4a96c84a8` to `e7b5f2cef`, `escaped` fell from 27 cyclomatic and 27 cognitive to 3 and 2. Its measured CRAP fell from 27.0 to 3.0. The package parts reader `partsOf` fell from 7/12 to 3/2 and from 7.0 to 3.0 measured CRAP. The native audit of PR 1250 also passed against the first parent of the tested merge, with zero introduced findings. [Base report](https://github.com/beep-effect/inventory-import/actions/runs/47503653399/artifacts/15926092242), [changed report](https://github.com/beep-effect/inventory-import/actions/runs/47503653399/artifacts/15925654199) and [first-parent audit](https://github.com/beep-effect/inventory-import/actions/runs/47503689651/artifacts/15925413627).
+
+## Fixture export verification
+
+The workspace dead-code scan on `b016d6bbd` measured 144 findings after both standalone fixture exports were made private. The comparable inventory started at 155. The remaining rows are 130 unused namespace members, 11 duplicate export names and three duplicate aliases. The two fixture suites passed on the same revision. [Native dead-code report](https://github.com/beep-effect/inventory-import/actions/runs/47506972669/artifacts/15926529356) and [fixture suite](https://github.com/beep-effect/inventory-import/actions/runs/47506972669/job/145633379493).
+
+The hosted documentation check counted one remaining noncanonical example tag and one missing category in the catalog's `internal/described.ts` after removal of the unused `instant` helper. Each corresponding ledger entry was reduced from two to one. [Documentation check](https://github.com/beep-effect/inventory-import/actions/runs/47506888311/job/145635177934).

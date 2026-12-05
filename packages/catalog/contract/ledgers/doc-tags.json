@@ -15,5 +15,5 @@
   "packages/catalog/contract/src/Staging/Upload.payload.ts#@example": 2,
   "packages/catalog/contract/src/Staging/values/FileProblem.value.ts#@example": 3,
   "packages/catalog/contract/src/Staging/values/StagedCell.value.ts#@example": 1,
-  "packages/catalog/contract/src/internal/described.ts#@example": 2
+  "packages/catalog/contract/src/internal/described.ts#@example": 1
 }

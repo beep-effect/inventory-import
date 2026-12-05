@@ -95,7 +95,7 @@
   "packages/catalog/contract/src/Suggestion/values/Suggestion.value.ts": 16,
   "packages/catalog/contract/src/Suggestion/values/SuggestionBy.value.ts": 7,
   "packages/catalog/contract/src/Suggestion/values/SuggestionKind.value.ts": 2,
-  "packages/catalog/contract/src/internal/described.ts": 2,
+  "packages/catalog/contract/src/internal/described.ts": 1,
   "packages/catalog/contract/src/values/AnsweredBy.value.ts": 8,
   "packages/catalog/contract/src/values/Category.value.ts": 5,
   "packages/catalog/contract/src/values/ConfirmId.id.ts": 1,
