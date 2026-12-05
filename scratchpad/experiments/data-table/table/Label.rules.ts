@@ -6,9 +6,9 @@
 import { pipe } from "effect/Function"
 import * as Str from "effect/String"
 
-// PROVISIONAL, not asked: where labels come from is deferred by the brief, to be asked when its step is reached. Until
-// then it assumes a label is the field's name in sentence case, and a column's override may relabel it. A different
-// source of labels replaces this one function.
+// A label made from a field's name is the name in sentence case; a field's title is shown as written and never passes
+// through here (explorations/data-table/decisions/2026-12-04-a-fields-title-is-shown-as-written.md: "SKU" stays
+// "SKU"). A column's override may relabel either.
 /**
  * A name in sentence case: `quantityOnHand` gives "Quantity on hand", `sku` gives "Sku", `StoredItem` gives
  * "Stored item".

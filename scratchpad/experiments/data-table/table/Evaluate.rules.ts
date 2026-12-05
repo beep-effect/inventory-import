@@ -138,10 +138,11 @@ const decodeOperands = (
   return A.isReadonlyArrayNonEmpty(refused) ? Result.fail(refused) : Result.succeed(A.getSuccesses(results))
 }
 
-// PROVISIONAL R13, not asked yet (how far text folds is one of the packet's open questions): it assumes the three
-// text leaves fold both sides (case and accents ignored, `fold`) and equality on text is exact (a code). The orderings
-// on text use the sort's collator: decisions/2026-12-04-text-sorts-in-the-persons-language.md decides the sort, and the
-// filter's orderings follow it (not asked).
+// The three text leaves fold both sides (capitals and accents ignored, `fold`) and "is" on text is exact (a code), as
+// decided (text-matches-with-capitals-and-accents-ignored). PROVISIONAL R13, the rest, not asked: the filter's
+// orderings on text (less than, greater than) use the sort's collator;
+// decisions/2026-12-04-text-sorts-in-the-persons-language.md decides the sort only, and the filter's orderings are
+// assumed to follow it.
 const textTest =
   (locale: string, test: (value: string, operand: string) => boolean) =>
   (candidate: unknown, operand: unknown): boolean =>

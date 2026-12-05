@@ -9,10 +9,6 @@ import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as Atom from "effect/reactivity/Atom"
 
-import { intlLocaleOf } from "@beep/locale/LocaleTag"
-
-import { readerLanguage } from "@inventory/client/Reader.atoms"
-
 import {
   itemsBoundedFacets,
   itemsDefaultOrder,
@@ -24,6 +20,7 @@ import {
   itemsWords
 } from "./DataTable.data.tsx"
 import { itemsDerived } from "./ItemsDerived.data.ts"
+import { readerLocale } from "./primitives/ReaderLocale.atoms.ts"
 import { ItemsMetadataRefused, ItemsSource } from "./source/ItemsSource.service.ts"
 import { ScratchItemsApi, scratchItemsLayer } from "./source/ScratchItems.layer.ts"
 import { ItemSample } from "./source/ScratchItems.query.ts"
@@ -75,9 +72,6 @@ export const tableQuery = keptItems.query
 
 /** What the address held for the query that could not be read, each with why. */
 export const tableQueryRefused = keptItems.refused
-
-/** The person's language as an Intl locale: text sorts and matches in it. "en" on the scratch page. */
-export const readerLocale = Atom.map(readerLanguage, intlLocaleOf)
 
 // The selected sample's rows held under the items source, through the tag only.
 const heldSource = runtime.atom(

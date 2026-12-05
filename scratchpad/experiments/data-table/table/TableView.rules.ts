@@ -130,6 +130,14 @@ export const chooseTotal: {
 export const switchCoverage = (view: TableView): TableView => TableView.make({ ...view, coverage: !view.coverage })
 
 /**
+ * Switches the headings' type icons on or off, as the View list's "Type icons" does (decision
+ * type-icons-are-off-until-switched-on-from-view).
+ *
+ * @category rules
+ */
+export const switchTypeIcons = (view: TableView): TableView => TableView.make({ ...view, typeIcons: !view.typeIcons })
+
+/**
  * Groups the rows by these columns, outermost first, as the Group menu sets them; every group opens again, since a path
  * names a group only under the grouping it was closed in. None: the rows are not grouped.
  *
@@ -211,8 +219,27 @@ export const shownColumns = (view: TableView): ReadonlyArray<ColumnView> =>
   A.filter(view.columns, (column) => !column.hidden)
 
 /**
+ * The room a heading's type icon takes beside its label, in pixels: the icon (16) and the gap after it (6).
+ *
+ * @category constants
+ */
+export const typeIconRoom = 22
+
+/**
+ * What the view adds to every column it draws: {@link typeIconRoom} while the View list's "Type icons" is on, so a
+ * label reads as whole beside its icon as it does without one (the rationale of decision
+ * type-icons-are-off-until-switched-on-from-view: shown icons widen columns so their labels still read whole); nothing
+ * at rest, so the table is drawn at its set widths.
+ * A width the view holds is always the column's own, without it.
+ *
+ * @category rules
+ */
+export const iconRoom = (view: TableView): number => (view.typeIcons ? typeIconRoom : 0)
+
+/**
  * Each shown column's width in pixels: its own, or, for a column with no width, the room the shown columns with a
- * width leave beside `around`, never less than {@link leastFlexible} (today's held list's flexible column).
+ * width leave beside `around`, never less than {@link leastFlexible} (today's held list's flexible column); each with
+ * the view's {@link iconRoom} added.
  *
  * @category rules
  */
@@ -221,9 +248,12 @@ export const shownWidths: {
   (view: TableView, room: number, around: number): ReadonlyArray<readonly [PropertyApiName, number]>
 } = dual(3, (view: TableView, room: number, around: number): ReadonlyArray<readonly [PropertyApiName, number]> => {
   const shown = shownColumns(view)
-  const fixed = A.reduce(shown, 0, (sum, column) => sum + O.getOrElse(column.width, () => 0))
-  const flexible = Num.max(leastFlexible, room - around - fixed)
-  return A.map(shown, (column) => [column.property, O.getOrElse(column.width, () => flexible)] as const)
+  const added = iconRoom(view)
+  const fixed = A.reduce(shown, 0, (sum, column) =>
+    sum + O.match(column.width, { onNone: () => 0, onSome: (width) => width + added }))
+  const flexible = Num.max(leastFlexible + added, room - around - fixed)
+  return A.map(shown, (column) =>
+    [column.property, O.match(column.width, { onNone: () => flexible, onSome: (width) => width + added })] as const)
 })
 
 /**
@@ -323,7 +353,8 @@ export const groupByPin = (view: TableView): TableView =>
 
 /**
  * Whether the table's definition holds a column (its pin in the view the table opened with is not None): it stays as
- * defined, offering no Pin to start, no Unpin and no Move, and no column moves past it.
+ * defined in the view, offering no Pin to start, no Unpin and no Move, and no column moves past it. A frame too narrow
+ * to hold it draws it scrolling with the rest ({@link heldInRoom}), which changes only the drawing, never the view.
  *
  * PROVISIONAL (build 3's rule 2): a column the definition pins is part of the table's design, as the end's row actions
  * are, so a person neither unpins nor moves it. Assumes a definition pins only what must stay (Every type's String).
@@ -480,21 +511,23 @@ export const stepInList: {
   )
 )
 
-// The width a column takes in the rules below: its own, else the least a flexible column gets.
-const setWidth = (column: ColumnView): number => O.getOrElse(column.width, () => leastFlexible)
+// The width a column is drawn at in the rules below: its own, else the least a flexible column gets, with the view's
+// icon room.
+const setWidth = (view: TableView, column: ColumnView): number =>
+  O.getOrElse(column.width, () => leastFlexible) + iconRoom(view)
 
 const heldTotal = (view: TableView): number =>
   A.reduce(
     A.filter(shownColumns(view), (column) => !ColumnPin.is.None(column.pin)),
     0,
-    (sum, column) => sum + setWidth(column)
+    (sum, column) => sum + setWidth(view, column)
   )
 
 const widestFree = (view: TableView): number =>
   A.reduce(
     A.filter(shownColumns(view), (column) => ColumnPin.is.None(column.pin)),
     0,
-    (widest, column) => Num.max(widest, setWidth(column))
+    (widest, column) => Num.max(widest, setWidth(view, column))
   )
 
 /**
@@ -515,15 +548,19 @@ export const leavesRoom: {
 )
 
 /**
- * The view as a frame of `room` pixels draws it: the columns a person held at the start, let go from the last one
- * back until {@link leavesRoom} holds, and the ones let go, in the order they were let go. The view itself (and so the
- * address) keeps them held; only the drawing scrolls them with the rest, and the screen says which.
+ * The view as a frame of `room` pixels draws it: its held columns let go one at a time until {@link leavesRoom} holds,
+ * first the ones a person held at the start, from the last one back, then the ones the definition holds, the last
+ * drawn first (one held at the end before those at the start); and the ones let go, in the order they were let go. The
+ * view itself (and so the address) keeps them held; only the drawing scrolls them with the rest, and the screen says
+ * which. With every column let go nothing is held, so the view drawn always leaves room.
  *
- * Decided (pins a narrower screen cannot hold scroll with the rest): a view held where it was made can open in a
- * narrower frame (a shared link, a phone turned, a window made smaller), where its held columns would cover every other
- * one. No value is ever covered and nothing the person chose is changed or dropped: the pins the frame cannot keep are
- * drawn as not held, stay in the link, are said by name, and come back once the frame is wide enough again. A column
- * the definition holds is never let go.
+ * Decided (pins a narrower screen cannot hold scroll with the rest; a column the definition pins scrolls too where a
+ * screen cannot hold it): a view held where it was made can open in a narrower frame (a shared link, a phone turned, a
+ * window made smaller), and a column can be sized wider than a narrower frame holds, where its held columns would cover
+ * every other one. No value is ever covered and nothing the person chose is changed or dropped: the pins the frame
+ * cannot keep are drawn as not held, stay in the view and the link, are said by name, and hold again once the frame is
+ * wide enough. A column the definition holds still offers no Pin, Unpin or Move while it is drawn as not held: the view
+ * has not changed, only its drawing.
  *
  * @category rules
  */
@@ -544,9 +581,12 @@ export const heldInRoom: {
     leavesRoom(drawn, room)
       ? { view: drawn, released }
       : O.match(
-          A.findLast(
-            drawn.columns,
-            (column) => ColumnPin.is.Start(column.pin) && !heldByDefinition(base, column.property)
+          O.orElse(
+            A.findLast(
+              drawn.columns,
+              (column) => ColumnPin.is.Start(column.pin) && !heldByDefinition(base, column.property)
+            ),
+            () => A.findLast(drawn.columns, (column) => !ColumnPin.is.None(column.pin))
           ),
           {
             onNone: () => ({ view: drawn, released }),
@@ -636,7 +676,8 @@ export const unpinColumn: {
 
 /**
  * The least and the most a column may be sized to in `room` pixels: 48 to 800 ({@link ColumnWidth}), and, while a
- * column is held, no wider than keeps every value clear of the held columns ({@link leavesRoom}), never below 48.
+ * column is held, no wider than keeps every value clear of the held columns ({@link leavesRoom}), never below 48. The
+ * range is of the column's own width; the view's {@link iconRoom} is drawn beside it.
  *
  * @category rules
  */
@@ -653,11 +694,13 @@ export const widthRange: {
   const held = A.some(view.columns, (column) => !ColumnPin.is.None(column.pin))
   const column = A.findFirst(view.columns, (found) => found.property === property)
   const pinned = O.exists(column, (found) => !ColumnPin.is.None(found.pin))
-  // The room the column may take: what the others need beside it, held or not, taken off the frame.
+  // The room the column may take: what the others need beside it, held or not, taken off the frame; the column's own
+  // width is that room less its icon room, which is drawn beside it.
+  const added = iconRoom(view)
   const others = pinned
-    ? heldTotal(without) - widthLeast + widestFree(without)
+    ? heldTotal(without) - (widthLeast + added) + widestFree(without)
     : heldTotal(without)
-  const most = held ? Num.min(widthMost, Num.max(widthLeast, Math.floor(room - others))) : widthMost
+  const most = held ? Num.min(widthMost, Num.max(widthLeast, Math.floor(room - others) - added)) : widthMost
   return [widthLeast, most] as const
 })
 
@@ -737,8 +780,8 @@ const layoutOf = (column: ColumnView) => `${column.property}|${column.pin}|${O.g
 
 /**
  * Whether the view's columns are laid out apart from the definition's: a column moved, pinned or unpinned, or sized,
- * against the view the table opened with. Which columns are shown, their formats and calculations, the coverage line
- * and the grouping are not the layout. While it holds, View offers "Reset columns" (decided: View offers Reset columns
+ * against the view the table opened with. Which columns are shown, their formats and calculations, the coverage line,
+ * the type icons and the grouping are not the layout. While it holds, View offers "Reset columns" (decided: View offers Reset columns
  * after a change); at rest it does not, and the View list is as it was.
  *
  * @category predicates
@@ -754,7 +797,7 @@ export const laidOutApart: {
 
 /**
  * "Reset columns": the definition's order, widths and pins, each column keeping whether it is shown, its format and
- * its calculation; the coverage line and the grouping stay. A column the view holds that the definition does not
+ * its calculation; the coverage line, the type icons and the grouping stay. A column the view holds that the definition does not
  * (none today) keeps its place after them.
  *
  * @category rules
@@ -805,7 +848,8 @@ export const drawnEdge = (frame: DragFrame): number => {
 /**
  * The width a column must be set to so that its trailing edge is drawn at `edge` pixels from the table's start: the
  * pointer's place during a drag. Where the table is spread to fill its frame, every column before it widens or
- * narrows with it, so the set width is worked back through {@link drawnEdge}; held to `range`.
+ * narrows with it, so the set width is worked back through {@link drawnEdge}; held to `range`, and of the whole widths
+ * either side of it, the one whose drawn edge is nearer the pointer.
  *
  * @category rules
  */
@@ -821,7 +865,13 @@ export const widthForEdge: {
     others + plain >= frame.frame || edge >= frame.frame
       ? plain
       : (edge * frame.after - frame.before * (frame.frame - edge)) / (frame.frame - edge)
-  return clampWidth(own, range)
+  // The drawn edge does not move in step with the width where the table is spread, so rounding the solved width can
+  // pick the farther of the two whole widths either side of it: each is drawn, and the nearer edge wins (the wider on
+  // a tie). The drawn edge grows with the width, so no other whole width in range is nearer.
+  const missBy = (width: number) => Math.abs(drawnEdge({ ...frame, own: width }) - edge)
+  const narrower = clampWidth(Math.floor(own), range)
+  const wider = clampWidth(Math.ceil(own), range)
+  return missBy(narrower) < missBy(wider) ? narrower : wider
 })
 
 /**
