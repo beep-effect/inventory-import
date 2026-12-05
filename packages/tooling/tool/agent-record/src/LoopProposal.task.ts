@@ -77,6 +77,57 @@ const sameSegments = (input: { readonly witnessed: ReadonlyArray<string>; readon
 const only = <T>(rows: ReadonlyArray<T>) => (rows.length === 1 ? A.head(rows) : O.none<T>())
 
 /**
+ * Whole elapsed days between the first and last witnessed dates.
+ *
+ * @category getters
+ */
+export const loopSpanDays = (dates: ReadonlyArray<DateTime.Utc>): number => {
+  const times = A.sort(dates, DateTime.Order)
+  return O.all({ first: A.head(times), last: A.last(times) }).pipe(
+    O.map(({ first, last }) => Math.floor(Duration.toDays(DateTime.distance(first, last)))),
+    O.getOrElse(() => 0)
+  )
+}
+
+/**
+ * Bind distinct replay candidates to current Witness rows with matching segment digests and usable dates.
+ *
+ * @category programs
+ */
+export const witnessedLoopCases = (input: {
+  readonly repository: RepositoryName
+  readonly sessions: ReadonlyArray<Pick<WitnessSession, "session" | "evidence" | "startedAt">>
+  readonly candidates: ReadonlyArray<ReplayCandidate>
+  readonly now: DateTime.Utc
+}) => {
+  const sessions = A.groupBy(input.sessions, (row) => sessionId(row.session))
+  const candidates = A.filter(input.candidates, (row) => row.repository === input.repository)
+  const bySession = A.groupBy(candidates, (row) => sessionId(row.session))
+  const byMerge = A.groupBy(candidates, (row) => row.merge)
+  const distinct = A.filter(
+    candidates,
+    (candidate) =>
+      O.isSome(O.flatMap(R.get(bySession, sessionId(candidate.session)), only)) &&
+      O.isSome(O.flatMap(R.get(byMerge, candidate.merge), only))
+  )
+  const witnessed = pipe(
+    distinct,
+    A.map((candidate) =>
+      O.flatMap(R.get(sessions, sessionId(candidate.session)), only).pipe(
+        O.filter(
+          ({ evidence, startedAt }) =>
+            sameSegments({ witnessed: evidence, stored: candidate.segments }) &&
+            DateTime.isLessThanOrEqualTo(startedAt, input.now)
+        ),
+        O.map(({ startedAt }) => ({ candidate, startedAt }))
+      )
+    ),
+    A.getSomes
+  )
+  return { witnessed, sessionsRead: R.keys(sessions).length, candidatesRead: candidates.length }
+}
+
+/**
  * Count one case per distinct session and merge, with a matching current Witness row and exactly one assessment.
  * The dates are the witnessed session start times. Sessions without usable assessments count as unjudged.
  *
@@ -89,53 +140,26 @@ export const assessLoop = (input: {
   readonly assessment: LoopAssessment
   readonly now: DateTime.Utc
 }) => {
-  const sessions = A.groupBy(input.sessions, (row) => sessionId(row.session))
-  const candidates = A.filter(input.candidates, (row) => row.repository === input.repository)
-  const bySession = A.groupBy(candidates, (row) => sessionId(row.session))
-  const byMerge = A.groupBy(candidates, (row) => row.merge)
+  const { witnessed, sessionsRead, candidatesRead } = witnessedLoopCases(input)
   const assessments = A.groupBy(input.assessment.cases, (row) => row.key)
-  const distinct = A.filter(
-    candidates,
-    (candidate) =>
-      R.get(bySession, sessionId(candidate.session)).pipe(O.flatMap(only), O.isSome) &&
-      R.get(byMerge, candidate.merge).pipe(O.flatMap(only), O.isSome)
-  )
   const assessed = pipe(
-    distinct,
-    A.map((candidate) => {
-      const key = sessionId(candidate.session)
-      const review = O.flatMap(R.get(assessments, candidateKey(candidate)), only)
-      const witness = O.flatMap(R.get(sessions, key), only).pipe(
-        O.filter(
-          ({ evidence, startedAt }) =>
-            sameSegments({ witnessed: evidence, stored: candidate.segments }) &&
-            DateTime.isLessThanOrEqualTo(startedAt, input.now)
-        )
+    witnessed,
+    A.map(({ candidate, startedAt }) =>
+      O.flatMap(R.get(assessments, candidateKey(candidate)), only).pipe(
+        O.map((review) => ({ pattern: review.pattern, failure: candidate.failure.kind, startedAt }))
       )
-      return O.all({ review, witness }).pipe(
-        O.map(({ review, witness }) => ({
-          pattern: review.pattern,
-          failure: candidate.failure.kind,
-          startedAt: witness.startedAt
-        }))
-      )
-    }),
+    ),
     A.getSomes
   )
   const groups = A.groupBy(assessed, (row) => row.pattern)
   const matching = R.get(groups, input.assessment.pattern).pipe(O.getOrElse(() => []))
-  const times = pipe(
+  const spanDays = pipe(
     matching,
     A.map((row) => row.startedAt),
-    A.sort(DateTime.Order)
-  )
-  const spanDays = O.all({ first: A.head(times), last: A.last(times) }).pipe(
-    O.map(({ first, last }) => Math.floor(first.pipe(DateTime.distance(last), Duration.toDays))),
-    O.getOrElse(() => 0)
+    loopSpanDays
   )
   const reworked = A.countBy(matching, (row) => row.failure === "Reworked")
   const reverted = matching.length - reworked
-  const sessionsRead = R.keys(sessions).length
   const notJudged = sessionsRead - assessed.length
   const { kind, path, pattern, expects } = input.assessment
   const proposal =
@@ -153,7 +177,7 @@ export const assessLoop = (input: {
           spanDays,
           settleBy: input.now.pipe(DateTime.addDuration(Duration.days(31)), DateTime.formatIsoDateUtc)
         })
-  return { sessionsRead, candidatesRead: candidates.length, reworked, reverted, notJudged, spanDays, proposal }
+  return { sessionsRead, candidatesRead, reworked, reverted, notJudged, spanDays, proposal }
 }
 
 /**
