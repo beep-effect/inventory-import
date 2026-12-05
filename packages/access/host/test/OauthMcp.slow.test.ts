@@ -34,6 +34,7 @@ import { authOptions } from "@inventory/access-host/AuthOptions"
 import { authPlugins } from "@inventory/access-host/AuthPlugins"
 import { itemsReadScope, loopbackIssuer, mcpResourceOf } from "@inventory/access-host/McpIssuer"
 import { McpItemSource, McpRefused, listGrantedItems } from "@inventory/access-host/McpItems"
+import { registrationRefusal } from "@inventory/access-host/McpRegistration"
 import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 
@@ -44,7 +45,18 @@ const asGrant = (auth: object) => auth as never
 const issuer = loopbackIssuer
 const resource = mcpResourceOf(issuer)
 const redirectUri = `${issuer}/callback`
+const clientFields = {
+  client_name: "Items reader",
+  redirect_uris: [redirectUri],
+  token_endpoint_auth_method: "none",
+  grant_types: ["authorization_code"],
+  response_types: ["code"],
+  require_pkce: true,
+  scope: itemsReadScope
+}
 const ana = { id: "user_ana", email: "ana@example.test", password: "ana-long-password" }
+const ed = { id: "user_ed", email: "ed@example.test" }
+const vie = { id: "user_vie", email: "vie@example.test" }
 const verifier = "a".repeat(48)
 
 const at = (millis: number) => new Date(millis)
@@ -60,18 +72,20 @@ const codeChallenge = Effect.tryPromise({
 const store = Effect.fnUntraced(function* () {
   const password = yield* Effect.tryPromise({ try: () => hashPassword(ana.password), catch: rejectedAuthCall })
   return {
-    user: [{ id: ana.id, name: "Ana", email: ana.email, emailVerified: true, createdAt: at(0), updatedAt: at(0) }],
-    account: [
-      {
-        id: "acct_ana",
-        userId: ana.id,
-        accountId: ana.id,
-        providerId: "credential",
-        password,
-        createdAt: at(0),
-        updatedAt: at(0)
-      }
+    user: [
+      { id: ana.id, name: "Ana", email: ana.email, emailVerified: true, createdAt: at(0), updatedAt: at(0) },
+      { id: ed.id, name: "Ed", email: ed.email, emailVerified: true, createdAt: at(0), updatedAt: at(0) },
+      { id: vie.id, name: "Vie", email: vie.email, emailVerified: true, createdAt: at(0), updatedAt: at(0) }
     ],
+    account: A.map([ana.id, ed.id, vie.id], (id) => ({
+      id: `acct_${id}`,
+      userId: id,
+      accountId: id,
+      providerId: "credential",
+      password,
+      createdAt: at(0),
+      updatedAt: at(0)
+    })),
     session: [],
     verification: [],
     organization: [
@@ -79,8 +93,10 @@ const store = Effect.fnUntraced(function* () {
       { id: "org_b", name: "B", slug: "b", createdAt: at(1) }
     ],
     member: [
-      { id: "mem_a", userId: ana.id, organizationId: "org_a", role: "editor", createdAt: at(0) },
-      { id: "mem_b", userId: ana.id, organizationId: "org_b", role: "editor", createdAt: at(1) }
+      { id: "mem_a", userId: ana.id, organizationId: "org_a", role: "admin", createdAt: at(0) },
+      { id: "mem_b", userId: ana.id, organizationId: "org_b", role: "editor", createdAt: at(1) },
+      { id: "mem_ed", userId: ed.id, organizationId: "org_a", role: "editor", createdAt: at(2) },
+      { id: "mem_vie", userId: vie.id, organizationId: "org_a", role: "viewer", createdAt: at(3) }
     ],
     jwks: [],
     oauthClient: [],
@@ -114,12 +130,16 @@ const withCookie = (jar: Cookies.Cookies, headers: Headers) => {
   return headers
 }
 
-const signIn = (auth: { handler: (request: Request) => Promise<Response> }, jar: { current: Cookies.Cookies }) => {
+const signIn = (
+  auth: { handler: (request: Request) => Promise<Response> },
+  jar: { current: Cookies.Cookies },
+  email: string
+) => {
   const headers = withCookie(jar.current, new Headers({ "content-type": "application/json", origin: issuer }))
   const request = new Request(`${issuer}/api/auth/sign-in/email`, {
     method: "POST",
     headers,
-    body: JSON.stringify({ email: ana.email, password: ana.password })
+    body: JSON.stringify({ email, password: ana.password })
   })
   return Effect.tryPromise({ try: () => auth.handler(request), catch: rejectedAuthCall }).pipe(
     Effect.tap((response) =>
@@ -142,15 +162,7 @@ const registerClient = (auth: { readonly api: object }, jar: Cookies.Cookies) =>
         }
       ).adminCreateOAuthClient({
         headers: withCookie(jar, new Headers({ origin: issuer })),
-        body: {
-          client_name: "Items reader",
-          redirect_uris: [redirectUri],
-          token_endpoint_auth_method: "none",
-          grant_types: ["authorization_code"],
-          response_types: ["code"],
-          require_pkce: true,
-          scope: itemsReadScope
-        }
+        body: clientFields
       }),
     catch: rejectedAuthCall
   })
@@ -263,6 +275,30 @@ const retire = (organizationId: string) =>
     yield* Ref.set(ref, AccessMemoryState.make({ accounts: state.accounts, memberships, lines: state.lines }))
   })
 
+const registerOverHttp = (auth: { handler: (request: Request) => Promise<Response> }, jar: Cookies.Cookies) => {
+  const headers = withCookie(jar, new Headers({ "content-type": "application/json", origin: issuer }))
+  return Effect.tryPromise({
+    try: () =>
+      auth.handler(
+        new Request(`${issuer}/api/auth/oauth2/create-client`, {
+          method: "POST",
+          headers,
+          body: JSON.stringify(clientFields)
+        })
+      ),
+    catch: rejectedAuthCall
+  })
+}
+
+const registrationAttempt = (auth: { handler: (request: Request) => Promise<Response> }, email: string) =>
+  Effect.gen(function* () {
+    const jar = { current: Cookies.empty }
+    yield* signIn(auth, jar, email)
+    const response = yield* registerOverHttp(auth, jar.current)
+    const text = yield* Effect.tryPromise({ try: () => response.text(), catch: rejectedAuthCall })
+    return { status: response.status, text }
+  })
+
 describe("OAuth and MCP", () => {
   it.effect("closes the session-token route", () =>
     Effect.gen(function* () {
@@ -276,11 +312,25 @@ describe("OAuth and MCP", () => {
     })
   )
 
+  it.effect("refuses an editor and a viewer, and lets an admin register a client", () =>
+    Effect.gen(function* () {
+      const auth = yield* openAuth()
+      const editor = yield* registrationAttempt(auth, ed.email)
+      expect(editor.status).toBe(403)
+      expect(editor.text).toContain(registrationRefusal)
+      const viewer = yield* registrationAttempt(auth, vie.email)
+      expect(viewer.status).toBe(403)
+      expect(viewer.text).toContain(registrationRefusal)
+      const admin = yield* registrationAttempt(auth, ana.email)
+      expect(admin.status).toBe(201)
+    })
+  )
+
   it.effect("gives no token when consent is denied", () =>
     Effect.gen(function* () {
       const auth = yield* openAuth()
       const jar = { current: Cookies.empty }
-      const signed = yield* signIn(auth, jar)
+      const signed = yield* signIn(auth, jar, ana.email)
       expect(signed.status).toBe(200)
       const client = yield* registerClient(auth, jar.current)
       const challenge = yield* codeChallenge
@@ -298,7 +348,7 @@ describe("OAuth and MCP", () => {
     Effect.gen(function* () {
       const auth = yield* openAuth()
       const jar = { current: Cookies.empty }
-      yield* signIn(auth, jar)
+      yield* signIn(auth, jar, ana.email)
       const client = yield* registerClient(auth, jar.current)
       const challenge = yield* codeChallenge
       const started = yield* authorize(auth, jar.current, client.client_id, challenge)

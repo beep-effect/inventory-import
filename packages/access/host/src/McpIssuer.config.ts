@@ -13,6 +13,7 @@ import { jwt } from "better-auth/plugins"
 
 import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
 import { PluginStores } from "./AuthComposition.config.ts"
+import { mcpRegistration } from "./McpRegistration.config.ts"
 
 /**
  * The issuer used when no public origin is configured. Loopback HTTP is the only non-HTTPS resource the MCP plugin
@@ -84,7 +85,7 @@ export const oauthAndMcp = (issuer: string): AuthPluginDeclaration => {
   return {
     id: "mcp",
     stores: PluginStores.Enum.Both,
-    plugins: [signing, provider],
+    plugins: [signing, provider, mcpRegistration],
     disabledPaths: ["/token"]
   }
 }
