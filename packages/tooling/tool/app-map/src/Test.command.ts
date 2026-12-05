@@ -24,6 +24,7 @@ import { findSystemChrome } from "@beep/system-chrome/SystemChrome"
 
 import { makeRawFolder, outsideGit } from "./RawFolder.task.ts"
 import { sessionLock } from "./SessionLock.task.ts"
+import { checkSpecFolder } from "./SpecCheck.task.ts"
 import { readTarget } from "./TargetFile.task.ts"
 import { TestRun, TestRunJson, testRunVariable } from "./TestRun.schema.ts"
 
@@ -74,6 +75,7 @@ export const guardedRun = Effect.fn("Map.guardedRun")(function* (input: {
   const paths = yield* Path.Path
   const { target, targetDirectory } = yield* readTarget(input.target)
   const specs = yield* specFolder({ specs: input.specs, targetDirectory })
+  yield* checkSpecFolder(specs)
   const lease = yield* sessionLock({ lock: target.folders.lock, targetDirectory })
   const output = yield* makeRawFolder({ raw: target.folders.raw, targetDirectory })
   const chrome = yield* findSystemChrome((file) => fs.exists(file).pipe(Effect.orElseSucceed(() => false)))

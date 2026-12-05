@@ -36,6 +36,7 @@
     "@playwright/test": "1.65.2",
     "effect": "catalog:",
     "graphql": "16.11.0",
+    "oxc-parser": "0.161.0",
     "playwright-core": "catalog:",
     "retire": "6.1.2",
     "third-party-web": "0.30.0"

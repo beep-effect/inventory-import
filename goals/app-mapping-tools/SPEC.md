@@ -49,6 +49,13 @@ decision file of their own in this repository.
   committed.
 - **Credentials.** A person signs in. No agent asks for, types or stores a target's credentials, and nothing
   recorded holds a password or a one-time code.
+- **Specs are checked, not sandboxed.** A spec `map test` replays is Node code beside the guard. `map test`, and each
+  worker as it loads the configuration, refuse a spec that imports anything but `@beep/app-map/playwright` or names
+  Node's network, modules, process or evaluator, and the fixture refuses Playwright's API requests, route changes
+  and CDP sessions
+  ([map test checks specs and guards request](../../explorations/app-mapping-tools/decisions/2026-12-05-map-test-checks-specs-and-guards-request.md)).
+  What is left: a static check is evaded by an author who means to (a name built from pieces at run time is not
+  seen). The check stops what a spec writer reaches for, not every way around it.
 - **This repository's own rules.** Everything run is a command (`docs/standards/commands-only.md`); schema, then
   service contract, then implementation; a tooling package imports only the foundation; a new package is made by
   `create-package`; versions are pinned exactly.
@@ -120,4 +127,5 @@ In [the exploration's decisions](../../explorations/app-mapping-tools/decisions/
 [the brief matches](../../explorations/app-mapping-tools/decisions/2026-12-04-the-app-mapping-tools-brief-matches.md),
 [Firecrawl is set up in the goal](../../explorations/app-mapping-tools/decisions/2026-12-04-firecrawl-is-set-up-in-the-goal.md),
 [the session check waits for the first real session](../../explorations/app-mapping-tools/decisions/2026-12-04-the-session-check-waits-for-the-first-real-session.md)
-and [the name](../../explorations/app-mapping-tools/decisions/2026-12-04-the-packet-and-goal-are-named-app-mapping-tools.md).
+[the name](../../explorations/app-mapping-tools/decisions/2026-12-04-the-packet-and-goal-are-named-app-mapping-tools.md)
+and [map test checks specs and guards request](../../explorations/app-mapping-tools/decisions/2026-12-05-map-test-checks-specs-and-guards-request.md).
