@@ -73,6 +73,7 @@ import { groupWords } from "./primitives/GroupWords.data.ts"
 import { queryWords } from "./primitives/QueryWords.data.ts"
 import type { CountNoun } from "./primitives/QueryWords.rules.ts"
 import { countSentence, itemsNoun } from "./primitives/QueryWords.rules.ts"
+import { heldLetGoSentence } from "./primitives/ColumnWords.rules.ts"
 import { RefusalNote } from "./primitives/RefusalNote.component.tsx"
 import { SearchScope } from "./primitives/Search.atoms.ts"
 import { TableSearch } from "./primitives/TableSearch.component.tsx"
@@ -107,6 +108,7 @@ import type { ResolvedColumn } from "./table/Resolve.ts"
 import {
   chooseFormat,
   chooseTotal,
+  heldInRoom,
   hideColumn,
   inViewOrder,
   isClosed,
@@ -353,11 +355,13 @@ type Entry<Row> =
 
 // The shown columns in their places: the view's at their widths, then the display-only ones, each held where it says.
 const useSlots = <Row,>(binding: TableBinding<Row>) => {
-  const view = useAtomValue(binding.view)
   const room = useAtomValue(contentWidth)
+  const displayWidth = A.reduce(binding.display, 0, (sum, display) => sum + display.width)
+  // The held columns this frame can keep: in a narrower frame than the view was made in, the last ones a person held
+  // scroll with the rest (`heldInRoom`, said by `HeldLetGo`).
+  const view = heldInRoom(useAtomValue(binding.view), useAtomValue(binding.opened), room - binding.around - displayWidth).view
   // A column being sized is drawn at its width now; the view takes it when the gesture ends.
   const draft = useAtomValue(resizeDraft(binding.id))
-  const displayWidth = A.reduce(binding.display, 0, (sum, display) => sum + display.width)
   const properties = A.filterMap(
     A.zip(shownWidths(view, room - displayWidth, binding.around), shownColumns(view)),
     ([[property, width], shown]) =>
@@ -969,6 +973,28 @@ const AddressRefused = (props: { readonly refused: Atom.Atom<ReadonlyArray<strin
   )
 }
 
+// The columns a person held at the start that this frame is too narrow to keep held: said by name, so a link opened
+// on a narrower screen never hides a column without a word.
+const HeldLetGo = <Row,>(props: { readonly binding: TableBinding<Row> }) => {
+  const binding = props.binding
+  const room =
+    useAtomValue(contentWidth) - binding.around - A.reduce(binding.display, 0, (sum, display) => sum + display.width)
+  const released = heldInRoom(useAtomValue(binding.view), useAtomValue(binding.opened), room).released
+  const narrow = useAtomValue(isNarrow)
+  return narrow || A.isReadonlyArrayEmpty(released) ? null : (
+    <p role="status" className="text-sm text-muted-foreground">
+      {heldLetGoSentence(
+        A.filterMap(released, (property) =>
+          Result.fromOption(
+            O.map(columnNamed(binding, property), (column) => column.label),
+            () => undefined
+          )
+        )
+      )}
+    </p>
+  )
+}
+
 // A derived table with its rows: the skeleton while they load, a refused query's note over every row, then the table.
 const BoundTable = <Row,>(props: {
   readonly binding: TableBinding<Row>
@@ -981,6 +1007,7 @@ const BoundTable = <Row,>(props: {
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
       <AddressRefused refused={binding.refused} />
+      <HeldLetGo binding={binding} />
       {AsyncResult.matchWithError(shown, {
         onInitial: () => <BoundSkeleton binding={binding} />,
         onError: (error) =>

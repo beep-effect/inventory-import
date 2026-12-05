@@ -512,6 +512,57 @@ export const leavesRoom: {
 )
 
 /**
+ * The view as a frame of `room` pixels draws it: the columns a person held at the start, let go from the last one
+ * back until {@link leavesRoom} holds, and the ones let go, in the order they were let go. The view itself (and so the
+ * address) keeps them held; only the drawing scrolls them with the rest, and the screen says which.
+ *
+ * PROVISIONAL (review of build 3, "an address opened on a narrower screen"): a view held where it was made can open
+ * in a narrower frame (a shared link, a phone turned, a window made smaller), where its held columns would cover every
+ * other one. Assumes the most conservative reading: no value is ever covered and nothing the person chose is changed
+ * or dropped, so the pins the frame cannot keep are drawn as not held, said by name, and come back once the frame is
+ * wide enough again. A column the definition holds is never let go.
+ *
+ * @category rules
+ */
+export const heldInRoom: {
+  (base: TableView, room: number): (view: TableView) => {
+    readonly view: TableView
+    readonly released: ReadonlyArray<PropertyApiName>
+  }
+  (view: TableView, base: TableView, room: number): {
+    readonly view: TableView
+    readonly released: ReadonlyArray<PropertyApiName>
+  }
+} = dual(3, (view: TableView, base: TableView, room: number) => {
+  const step = (
+    drawn: TableView,
+    released: ReadonlyArray<PropertyApiName>
+  ): { readonly view: TableView; readonly released: ReadonlyArray<PropertyApiName> } =>
+    leavesRoom(drawn, room)
+      ? { view: drawn, released }
+      : O.match(
+          A.findLast(
+            drawn.columns,
+            (column) => ColumnPin.is.Start(column.pin) && !heldByDefinition(base, column.property)
+          ),
+          {
+            onNone: () => ({ view: drawn, released }),
+            onSome: (last) =>
+              step(
+                withColumns(
+                  drawn,
+                  A.map(drawn.columns, (column) =>
+                    column.property === last.property ? ColumnView.make({ ...column, pin: "None" }) : column
+                  )
+                ),
+                A.append(released, last.property)
+              )
+          }
+        )
+  return step(view, [])
+})
+
+/**
  * A heading's "Pin to start": the column is held at the start, after the columns held there already. None when the
  * definition holds it, it is held already, it is hidden, or holding it would leave no room ({@link leavesRoom}). A
  * person never holds a column at the end: the end is the definition's place for a row's actions.

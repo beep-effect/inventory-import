@@ -3,7 +3,7 @@ import * as A from "effect/Array"
 import * as O from "effect/Option"
 
 import { resizeKey } from "./ColumnResize.rules.ts"
-import { movingSentence } from "./ColumnWords.rules.ts"
+import { heldLetGoSentence, movingSentence } from "./ColumnWords.rules.ts"
 
 describe("a resize handle's keys", () => {
   it("narrows and widens with the arrows, resets with Enter and leaves with F2 or Escape", () => {
@@ -38,6 +38,17 @@ describe("the View list's words for a move", () => {
     )
     expect(movingSentence({ label: "Tags", step: "lifted", place: 9, of: 14 })).toBe(
       "Tags picked up at position 9 of 14 columns. Up and Down move it, Space drops it, Escape puts it back."
+    )
+  })
+})
+
+describe("the note for held columns a frame cannot keep", () => {
+  it("names them by label, one or several", () => {
+    expect(heldLetGoSentence(["UoM"])).toBe(
+      "UoM scrolls with the other columns here: held at the start, it would leave no room to see the rest."
+    )
+    expect(heldLetGoSentence(["Unit cost", "UoM", "Name"])).toBe(
+      "Unit cost, UoM and Name scroll with the other columns here: held at the start, they would leave no room to see the rest."
     )
   })
 })

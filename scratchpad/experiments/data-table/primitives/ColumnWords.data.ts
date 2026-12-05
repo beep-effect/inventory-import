@@ -11,6 +11,11 @@
  * @category data
  */
 export const columnWords = {
+  /** The columns a frame too narrow cannot keep held at the start: "UoM and Name scroll with the other columns ...". */
+  letGo: {
+    one: "scrolls with the other columns here: held at the start, it would leave no room to see the rest.",
+    many: "scroll with the other columns here: held at the start, they would leave no room to see the rest."
+  },
   /** A heading menu's entries. */
   moveLeft: "Move left",
   moveRight: "Move right",

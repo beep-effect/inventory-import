@@ -55,3 +55,17 @@ export const movingSentence = (options: {
       : `${said}.`
     : `${said}: ${columnWords.moving.within[options.why]}.`
 }
+
+/**
+ * The columns a frame too narrow cannot keep held at the start, by label: "UoM and Name scroll with the other columns
+ * here: ...".
+ *
+ * @category rules
+ */
+export const heldLetGoSentence = (labels: ReadonlyArray<string>): string => {
+  const named =
+    labels.length <= 1
+      ? A.join(labels, "")
+      : `${A.join(A.dropRight(labels, 1), ", ")} and ${labels[labels.length - 1]!}`
+  return `${named} ${labels.length === 1 ? columnWords.letGo.one : columnWords.letGo.many}`
+}

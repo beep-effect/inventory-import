@@ -9,6 +9,7 @@ import {
   drawnEdge,
   groupByPin,
   heldByDefinition,
+  heldInRoom,
   hideColumn,
   initialView,
   inViewOrder,
@@ -197,5 +198,34 @@ describe("a step in the View list", () => {
         )
       )
     )
+  })
+})
+
+describe("held columns in a narrower frame", () => {
+  // As `?pin=uom.start,name.start&width=uom.800` reads: UoM at 800 px and Name held, made where the room was 1366.
+  const wideUom = resizeColumn(sure(pinColumn(items, items, name("uom"), room)), name("uom"), 800, room)
+  const both = sure(pinColumn(wideUom, items, name("name"), room))
+
+  it("draws every pin where the frame leaves room for the widest other column", () => {
+    expect(heldInRoom(both, items, room)).toEqual({ view: both, released: [] })
+  })
+
+  it("lets the last pins go, one at a time, until the widest other column fits beside the rest", () => {
+    // In 1,100 px, UoM's 800 and Name's 200 leave 100, less than the widest other column (Vendors, 232); with Name let
+    // go, 300 are left.
+    const drawn = heldInRoom(both, items, 1100)
+    expect(drawn.released).toEqual(["name"])
+    expect(pins(drawn.view).slice(0, 2)).toEqual(["uom.Start", "name.None"])
+    expect(leavesRoom(drawn.view, 1100)).toBe(true)
+    // At 1024 by 768 the room is about 950: both go; the view's order is unchanged.
+    const narrower = heldInRoom(both, items, 950)
+    expect(narrower.released).toEqual(["name", "uom"])
+    expect(order(narrower.view)).toEqual(order(both))
+  })
+
+  it("never lets a column the definition holds go", () => {
+    const drawn = heldInRoom(everyType, everyType, 10)
+    expect(drawn.released).toEqual([])
+    expect(drawn.view).toEqual(everyType)
   })
 })
