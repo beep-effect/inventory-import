@@ -5,26 +5,27 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import * as React from "react"
 import * as ReactDOMServer from "react-dom/server"
-import { expect, it, onTestFinished, vi } from "vitest"
+import { afterAll, expect, it, onTestFinished, vi } from "vitest"
 
 import { emptyState } from "@inventory/review/Draft/DraftStart.rules"
 import { ReviewRegion } from "@inventory/review/Region/ReviewRegion.component"
 import { LoadState, RegionMode } from "@inventory/review/Region/ReviewRegion.rules"
 import { TooltipProvider } from "@inventory/ui/components/tooltip"
 
-const h = React.createElement
-
-const draw = (load: LoadState) => {
+vi.hoisted(() => {
   vi.stubGlobal(
     "window",
     Object.assign(new EventTarget(), { innerWidth: 1600, location: new URL("https://example.test/review") })
   )
   vi.stubGlobal("document", Object.assign(new EventTarget(), { cookie: "" }))
+})
+vi.mock("sonner", () => ({ toast: vi.fn() }))
+afterAll(() => vi.unstubAllGlobals())
+
+const h = React.createElement
+const draw = (load: LoadState) => {
   const registry = AtomRegistry.make()
-  onTestFinished(() => {
-    registry.dispose()
-    vi.unstubAllGlobals()
-  })
+  onTestFinished(() => registry.dispose())
   const decisions = Atom.make(emptyState)
   const region = h(ReviewRegion, {
     title: "Order lines",
