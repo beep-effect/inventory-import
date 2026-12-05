@@ -311,7 +311,7 @@ const ChoiceEditor = <Row,>(
             tabIndex={-1}
             className="bg-transparent p-px outline-none"
             loop
-            {...O.match(opened, { onNone: () => ({}), onSome: (choice) => ({ defaultValue: choice.key }) })}
+            {...O.match(shown, { onNone: () => ({}), onSome: (key) => ({ value: key }) })}
             onValueChange={(value: string) => setHighlight(O.some(value))}
             onKeyDown={(event: React.KeyboardEvent<HTMLDivElement>) =>
               O.map(
