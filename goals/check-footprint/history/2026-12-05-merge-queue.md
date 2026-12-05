@@ -114,3 +114,29 @@ For each run, the numerator and denominator are the sums of the top-level Turbo 
 Each run contributes one fraction to the replay median. The wait uses the 13 directly scheduled CI jobs per run,
 with timestamps from GitHub's jobs API. The two aggregation jobs depend on other jobs and are excluded.
 Cancelled runs and runs still in progress have no complete observation here. This sample predates the final drain.
+
+## What the runner wait includes
+
+For each of those ten runs, take the shortest wait among its 13 directly scheduled jobs. Even the first job waited
+between 335 and 883 seconds. The median of the ten shortest waits was 653.5 seconds. A runner had yet to start any
+part of the run during that wait.
+
+Fourteen of the 130 jobs printed `run=false` after getting a runner. Those jobs together occupied runners for
+457 seconds, out of 30,696 seconds for all 130. The median wait among the other 116 jobs was 855 seconds. Moving the
+profile check earlier could save the time spent on those 14 jobs. These figures do not predict how GitHub would
+schedule the jobs under a different workflow.
+
+## A replaced group and its successor
+
+GitHub created a replacement group for #1213 at 08:30:23 UTC. Its predecessor's CI run ended as cancelled at
+08:31:54. The replacement passed at 08:52:29 on `88ebb4d2a`. Ten seconds later, GitHub merged that exact commit.
+The pull request stayed in the queue from 08:15:16 through the merge.
+[Replaced group](https://github.com/beep-effect/inventory-import/actions/runs/47498155139) ·
+[Replacement group](https://github.com/beep-effect/inventory-import/actions/runs/47499441704) ·
+[Pull request timeline](https://github.com/beep-effect/inventory-import/pull/1213)
+
+Of the 100 latest CI merge-group runs created that day through 12:45:04 UTC, 45 consecutive pairs for the same
+pull request had different heads and an older run whose last update was at or after the newer run's creation.
+All 45 older runs had a cancelled conclusion. The median interval from the newer run's creation to the older run's
+last update was one second, with 31 intervals under a minute and the longest 36 minutes 42 seconds.
+These are workflow timestamps. They do not measure the time individual runners took to free their slots.
