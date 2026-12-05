@@ -12,7 +12,7 @@
     "places": 1,
     "from": ["packages/catalog/web/src/ResultStep.screen.tsx"]
   },
-  "packages/catalog/web/src/Result/ResultStep.screen.tsx": 10,
+  "packages/catalog/web/src/Result/ResultStep.screen.tsx": 7,
   "packages/catalog/web/src/Upload/SheetChooser.component.tsx": {
     "places": 1,
     "from": ["packages/catalog/web/src/internal/SheetChooser.tsx"]
