@@ -51,8 +51,12 @@ export declare namespace FormatHookInput {
 
 const decodeHookInput = S.decodeUnknownOption(S.fromJsonString(FormatHookInput))
 
-/** The files oxfmt formats: code, JSON and CSS. A Markdown file is left as it is written. */
-const formatted = /\.(?:[cm]?[jt]sx?|jsonc?|css)$/
+/**
+ * The files oxfmt formats: code, JSON and CSS. A Markdown file is left as it is written.
+ *
+ * @category constants
+ */
+export const formatted = /\.(?:[cm]?[jt]sx?|jsonc?|css)$/
 
 /**
  * Formats the file one payload names, in its own checkout, with that checkout's oxfmt; says whether it ran.

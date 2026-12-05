@@ -15,12 +15,13 @@ import { $I } from "../../internal/identity.ts"
  *
  * **Details**
  *
- * A hook after an edit: three that run laws and refuse, and one that hints.
+ * A hook after an edit: the one that formats the file and runs the three that refuse, the three that run laws and
+ * refuse, and one that hints.
  *
  * @category models
  */
 // literal-case: typed on the command line (`beep hook <name>`, by the agent hook settings)
-export const EditHook = LiteralKit(["defaults", "shapes", "idioms", "schema-idiom"]).pipe(
+export const EditHook = LiteralKit(["edit", "defaults", "shapes", "idioms", "schema-idiom"]).pipe(
   $I.annotate("EditHook", { description: "A hook Claude Code runs after an edit, by its command's name" })
 )
 
@@ -28,11 +29,11 @@ export type EditHook = typeof EditHook.Type
 
 export declare namespace EditHook {
   /**
-   * `EditHook` encodes as `"defaults"`, `"shapes"`, `"idioms"`, or `"schema-idiom"`.
+   * `EditHook` encodes as `"edit"`, `"defaults"`, `"shapes"`, `"idioms"`, or `"schema-idiom"`.
    *
    * @category models
    */
-  export type Encoded = "defaults" | "shapes" | "idioms" | "schema-idiom"
+  export type Encoded = "edit" | "defaults" | "shapes" | "idioms" | "schema-idiom"
 }
 
 /**

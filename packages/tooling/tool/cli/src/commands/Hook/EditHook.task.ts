@@ -123,8 +123,12 @@ const entry = "packages/tooling/tool/cli/src/bin.main.ts"
 /** The file that makes the `hook` commands, from a checkout's root. */
 const hookCommands = "packages/tooling/tool/cli/src/commands/Hook/Hook.command.ts"
 
-/** The file an edit wrote, absolute, and the checkout it is in. */
-interface Edited {
+/**
+ * The file an edit wrote, absolute, and the checkout it is in.
+ *
+ * @category models
+ */
+export interface Edited {
   readonly file: string
   readonly root: string
 }
@@ -194,8 +198,12 @@ const lawWords = Effect.fn("EditHook.lawWords")(function* (input: {
 
 const encodeHint = S.encodeEffect(S.fromJsonString(IdiomHookOutput))
 
-/** Render syntax-based idiom suggestions as one edit-hook response. */
-const idiomAdvice = Effect.fn("EditHook.idiomAdvice")(function* (
+/**
+ * Render syntax-based idiom suggestions as one edit-hook response.
+ *
+ * @category programs
+ */
+export const idiomAdvice = Effect.fn("EditHook.idiomAdvice")(function* (
   edited: Edited
 ): Effect.fn.Return<string, RepoError | S.SchemaError, Repo> {
   const repo = yield* Repo
@@ -224,35 +232,99 @@ const idiomAdvice = Effect.fn("EditHook.idiomAdvice")(function* (
   )
 })
 
-/** A law hook's refusal from the edited file's checkout and any advisory hint from the invoking hook. */
-interface LawHookAnswer {
+/**
+ * A law hook's refusal from the edited file's checkout and any advisory hint from the invoking hook.
+ *
+ * @category models
+ */
+export interface LawHookAnswer {
   readonly refusal: O.Option<string>
   readonly hint: string
 }
+
+/** A law hook's refusal on a file, from the file's own checkout: this process, or that checkout's program. */
+const refusalOn = Effect.fn("EditHook.refusalOn")(function* (input: {
+  readonly hook: LawHook
+  readonly edited: Edited
+  readonly payload: string
+  readonly here: string
+}): Effect.fn.Return<O.Option<string>, RepoError | PlatformError.BadArgument, Repo | Platform> {
+  if (input.edited.root === input.here) {
+    const lines = yield* lawWords({ spec: lawHooks[input.hook], edited: input.edited })
+    return A.match(lines, { onEmpty: O.none, onNonEmpty: (said) => O.some(A.join(said, "\n")) })
+  }
+  const asked = yield* askItsCheckout({ hook: input.hook, root: input.edited.root, payload: input.payload })
+  return O.flatMap(asked, ({ code, stderr }) => (code === 2 && Str.isNonEmpty(stderr) ? O.some(stderr) : O.none()))
+})
+
+/**
+ * One law hook's answer on a file already found: none when the hook does not read its ending. The file's own
+ * checkout judges it, and `hook idioms` adds its hint when nothing refuses. `hook edit` asks the three hooks through
+ * it, so it and they say the same words.
+ */
+const lawHookAnswerOn = Effect.fn("EditHook.lawHookAnswerOn")(
+  function* (input: {
+    readonly hook: LawHook
+    readonly edited: Edited
+    readonly payload: string
+    readonly here: string
+  }): Effect.fn.Return<O.Option<LawHookAnswer>, RepoError | PlatformError.BadArgument, Repo | Platform> {
+    if (O.isNone(Str.match(lawHooks[input.hook].endings)(input.edited.file))) return O.none()
+    const refusal = yield* refusalOn(input)
+    if (O.isSome(refusal)) return O.some({ refusal, hint: "" })
+    if (input.hook !== "idioms") return O.none()
+    const hint = yield* idiomAdvice(input.edited).pipe(Effect.orElseSucceed(() => ""))
+    return O.some({ refusal, hint })
+  },
+  Effect.catchCause((cause) => Effect.logDebug("An edit hook failed", cause).pipe(Effect.as(O.none<LawHookAnswer>())))
+)
+
+/** The three law hooks in the order `hook edit` says their words. */
+const lawHookOrder: ReadonlyArray<LawHook> = A.make("defaults", "shapes", "idioms")
+
+/** The answers said as one: every refusal, as `refuse` prints each alone, in order; with none, the hints. */
+const saidAsOne = (answers: ReadonlyArray<LawHookAnswer>): O.Option<LawHookAnswer> => {
+  const refusals = A.map(A.getSomes(A.map(answers, ({ refusal }) => refusal)), (refusal) =>
+    Str.replace(/\n+$/, "")(refusal)
+  )
+  if (A.isReadonlyArrayNonEmpty(refusals)) return O.some({ refusal: O.some(A.join(refusals, "\n")), hint: "" })
+  const hints = A.filter(
+    A.map(answers, ({ hint }) => hint),
+    Str.isNonEmpty
+  )
+  return A.match(hints, {
+    onEmpty: O.none,
+    onNonEmpty: (said): O.Option<LawHookAnswer> => O.some({ refusal: O.none(), hint: A.join(said, "\n") })
+  })
+}
+
+/**
+ * The three law hooks' answers on one file, said as one: every refusal, in the order defaults, shapes, idioms, each
+ * as `refuse` would print it alone, so standard error holds what the three hooks wrote one after another; with no
+ * refusal, the idioms hint. Each hook is asked as it would be alone, and one that fails says nothing.
+ *
+ * @category programs
+ */
+export const lawHooksAnswerOn = Effect.fn("EditHook.lawHooksAnswerOn")(function* (input: {
+  readonly edited: Edited
+  readonly payload: string
+  readonly here: string
+}): Effect.fn.Return<O.Option<LawHookAnswer>, never, Repo | Platform> {
+  const answers = yield* Effect.forEach(lawHookOrder, (hook) => lawHookAnswerOn({ ...input, hook }), {
+    concurrency: 1
+  })
+  return saidAsOne(A.getSomes(answers))
+})
 
 const lawHookAnswer = Effect.fn("EditHook.lawHookAnswer")(
   function* (input: {
     readonly hook: LawHook
     readonly payload: string
     readonly here: string
-  }): Effect.fn.Return<O.Option<LawHookAnswer>, RepoError | PlatformError.BadArgument, Repo | Platform> {
-    const spec = lawHooks[input.hook]
-    const edited = yield* editedIn({ payload: input.payload, endings: spec.endings })
+  }): Effect.fn.Return<O.Option<LawHookAnswer>, RepoError, Repo | Platform> {
+    const edited = yield* editedIn({ payload: input.payload, endings: lawHooks[input.hook].endings })
     if (O.isNone(edited)) return O.none()
-    const refusal =
-      edited.value.root === input.here
-        ? yield* lawWords({ spec, edited: edited.value }).pipe(
-            Effect.map(A.match({ onEmpty: O.none, onNonEmpty: (lines) => O.some(A.join(lines, "\n")) }))
-          )
-        : yield* askItsCheckout({ hook: input.hook, root: edited.value.root, payload: input.payload }).pipe(
-            Effect.map(
-              O.flatMap(({ code, stderr }) => (code === 2 && Str.isNonEmpty(stderr) ? O.some(stderr) : O.none()))
-            )
-          )
-    if (O.isSome(refusal)) return O.some({ refusal, hint: "" })
-    if (input.hook !== "idioms") return O.none()
-    const hint = yield* idiomAdvice(edited.value).pipe(Effect.orElseSucceed(() => ""))
-    return O.some({ refusal, hint })
+    return yield* lawHookAnswerOn({ ...input, edited: edited.value })
   },
   Effect.catchCause((cause) => Effect.logDebug("An edit hook failed", cause).pipe(Effect.as(O.none<LawHookAnswer>())))
 )
@@ -278,8 +350,12 @@ const hereCheckout = Effect.fn("EditHook.hereCheckout")(function* (): Effect.fn.
   return yield* checkoutOf(repo.cwd)
 })
 
-/** Runs `says` from the checkout this program is in; none when it cannot tell which that is, or anything fails. */
-const fromHere = <Value, E>(
+/**
+ * Runs `says` from the checkout this program is in; none when it cannot tell which that is, or anything fails.
+ *
+ * @category programs
+ */
+export const fromHere = <Value, E>(
   says: (here: string) => Effect.Effect<O.Option<Value>, E, Repo | Platform>
 ): Effect.Effect<O.Option<Value>, never, Platform> =>
   Effect.flatMap(hereCheckout(), O.match({ onNone: () => Effect.succeedNone, onSome: says })).pipe(
@@ -292,15 +368,13 @@ const fromHere = <Value, E>(
   )
 
 /**
- * A hook emits a refusal on standard error with exit 2, an advisory on standard output, or nothing.
+ * Says a law hook's answer: the refusal on standard error with exit 2, else a hint on standard output, else nothing.
  *
  * @category programs
  */
-export const lawHookMain = Effect.fn("EditHook.lawHookMain")(function* (input: {
-  readonly hook: LawHook
-  readonly payload: string
-}): Effect.fn.Return<void, HookRefused, Platform | Stdio.Stdio> {
-  const answer = yield* fromHere((here) => lawHookAnswer({ ...input, here }))
+export const sayAnswer = Effect.fn("EditHook.sayAnswer")(function* (
+  answer: O.Option<LawHookAnswer>
+): Effect.fn.Return<void, HookRefused, Stdio.Stdio> {
   if (O.isNone(answer)) return
   const { refusal, hint } = answer.value
   if (O.isSome(refusal)) return yield* refuse(refusal.value)
@@ -310,6 +384,19 @@ export const lawHookMain = Effect.fn("EditHook.lawHookMain")(function* (input: {
       Effect.catchCause((cause) => Effect.logDebug("The idioms hint could not be printed", cause))
     )
   }
+})
+
+/**
+ * A hook emits a refusal on standard error with exit 2, an advisory on standard output, or nothing.
+ *
+ * @category programs
+ */
+export const lawHookMain = Effect.fn("EditHook.lawHookMain")(function* (input: {
+  readonly hook: LawHook
+  readonly payload: string
+}): Effect.fn.Return<void, HookRefused, Platform | Stdio.Stdio> {
+  const answer = yield* fromHere((here) => lawHookAnswer({ ...input, here }))
+  yield* sayAnswer(answer)
 })
 
 /** A variable of the environment, when it is set and not empty. */
