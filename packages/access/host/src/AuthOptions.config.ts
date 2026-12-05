@@ -62,6 +62,7 @@ import { Role } from "@inventory/kernel/Role"
 import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
 import { PluginStores, withDeclared } from "./AuthComposition.config.ts"
 import { definedRoleLimits } from "./DefinedRole.plugin.ts"
+import { type SocialProviders, socialAuthOptions } from "./SocialSignIn.config.ts"
 import { isHandoffSession } from "./internal/handoffSession.ts"
 import { $I } from "./internal/identity.ts"
 
@@ -375,6 +376,11 @@ type AuthOptionsInput = {
   readonly rateLimit: boolean
   /** The host runtime for the SDK’s bounded diagnostics. */
   readonly logContext: Context.Context<never>
+  /**
+   * Google and Microsoft, each only when its client id and secret are both set. Absent: neither provider is
+   * registered, which is how staging and tests run.
+   */
+  readonly providers?: SocialProviders
 }
 
 /**
@@ -424,6 +430,10 @@ export const authRules = (input: AuthRulesInput) => {
     backgroundTasks: O.map(settings.backgroundTasks, (handler) => ({ handler }))
   })
   const window = Duration.toSeconds(rateLimitWindow)
+  const providers = O.match(O.fromUndefinedOr(settings.providers), {
+    onNone: () => ({ google: O.none(), microsoft: O.none() }),
+    onSome: (configured) => configured
+  })
   return {
     appName: "Inventory",
     // SDK messages can embed an email, and their arguments can hold raw driver errors.
@@ -485,6 +495,7 @@ export const authRules = (input: AuthRulesInput) => {
     // OpenTelemetry instrumentation does nothing inside a Worker (the `workerd` build of @better-auth/core has no
     // tracer), so the spans the telemetry sees around sign-in are the app's own (`BetterAuth.handle`, `BetterAuth.session`).
     telemetry: { enabled: false },
+    ...socialAuthOptions(providers),
     emailAndPassword: {
       enabled: true,
       autoSignIn: true,

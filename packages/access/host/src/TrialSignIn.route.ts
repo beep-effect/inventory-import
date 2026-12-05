@@ -39,6 +39,7 @@ import { authOptions } from "./AuthOptions.config.ts"
 import { authPlugins } from "./AuthPlugins.config.ts"
 import { applyDirectoryIntent, directoryPlugins } from "./DirectoryHandoff.adapter.ts"
 import { mcpIssuer } from "./McpIssuer.config.ts"
+import { configuredProviders, googleOneTap } from "./SocialSignIn.config.ts"
 import { directoryAdapterOptions, trialBrowserDatabase, trialDatabase } from "./TrialPostgres.config.ts"
 
 /** Browser operations used by the existing-account trial. Access owns the product roster. */
@@ -48,6 +49,10 @@ const browserPaths = HashSet.fromIterable([
   "/api/auth/browser-handoff/redeem",
   "/api/auth/organization/set-active",
   "/api/auth/sign-in/email",
+  "/api/auth/sign-in/social",
+  "/api/auth/callback/google",
+  "/api/auth/callback/microsoft",
+  "/api/auth/one-tap/callback",
   "/api/auth/sign-in/username",
   "/api/auth/username/claim",
   "/api/auth/username/current",
@@ -103,6 +108,7 @@ export const trialSignIn = (input: {
       const registry = yield* Effect.serviceOption(UsernameDirectory)
       const operators = yield* namedOperators
       const settings = yield* authSettings({ production: input.production })
+      const providers = configuredProviders(settings)
       const keys = BetterAuthSettings.make({
         secret: settings.secret,
         publicUrl: settings.publicUrl,
@@ -126,7 +132,8 @@ export const trialSignIn = (input: {
             mayCreateAccount: O.some(() => false),
             passwordToVerify: O.none(),
             backgroundTasks: O.none(),
-            logContext
+            logContext,
+            providers
           })
           return composeAuth({
             rules,
@@ -139,7 +146,8 @@ export const trialSignIn = (input: {
               usernames: directory ? O.none() : O.map(registry, ({ client }) => client),
               signInCodes: directory ? O.none() : input.delivery,
               directory: directory ? input.credential.pipe(directoryPlugins, O.some) : O.none(),
-              issuer: mcpIssuer(resolved.baseURL)
+              issuer: mcpIssuer(resolved.baseURL),
+              oneTap: googleOneTap(providers.google)
             })
           })
         })

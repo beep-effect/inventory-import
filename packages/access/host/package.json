@@ -54,7 +54,8 @@
     "./Username": "./src/Username.config.ts",
     "./AccountRecovery": "./src/AccountRecovery.config.ts",
     "./Authenticator": "./src/Authenticator.config.ts",
-    "./Passkey": "./src/Passkey.config.ts"
+    "./Passkey": "./src/Passkey.config.ts",
+    "./SocialSignIn": "./src/SocialSignIn.config.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.test.json",
