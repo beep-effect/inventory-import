@@ -203,6 +203,42 @@ it.effect(
 )
 
 it.effect(
+  "a save first delivered after a reload is held when the new page already changed the same row",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const world = yield* staged
+    const oldPage = yield* world.memberAs(ana)
+    const original = QueuedReviewAct.make({ commandId: firstId, command: DecideRow.Command.make(press) })
+    const key = reviewQueueKey({ organizationId, memberId: ana.id, importId, tab: "tab-1" })
+    const inFlight = yield* claimReviewAct({
+      key,
+      storage: tabStorage(key),
+      queue: [ActWaiting.make({ act: original })]
+    }).pipe(Effect.flatMap(Effect.fromOption), Effect.orDie)
+
+    // Deliver the new page's request before the one already sent by the old page.
+    const newPage = yield* world.memberAs(ana)
+    const edits = { name: "New page edit" }
+    yield* newPage
+      .DecideRow({
+        ...press,
+        step: "rename-after-reload",
+        label: "Rename row 2",
+        flags: '{"edits":{"name":"New page edit"}}'
+      })
+      .pipe(Effect.orDie)
+    const late = yield* Effect.flip(attemptQueuedReviewAct({ client: oldPage, act: inFlight.act })).pipe(Effect.orDie)
+    assertTrue(S.is(QueuedActRefused)(late))
+    expect(late.outcome).toBe("Held")
+    assertTrue(S.is(DecideRow.DecidedSince)(late.rejection))
+    yield* world.drain
+    const stream = yield* newPage.ImportActs.list(importId).pipe(Effect.orDie)
+    expect(stream.entries).toHaveLength(1)
+    const after = yield* newPage.ImportReview({ importId }).pipe(Effect.orDie)
+    expect(after.decisions).toMatchObject([{ row: press.row, by: ana.id, decision: decisionFromFlags({ edits }) }])
+  })
+)
+
+it.effect(
   "two members see a real stale-decision rejection, and the winner's act stays in the stream",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
     const world = yield* staged
