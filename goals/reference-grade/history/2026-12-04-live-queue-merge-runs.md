@@ -453,3 +453,9 @@ created merge group `43fd1e549d0bebf34647487890a3cf34a0b63d32`. #1153 was second
 The merge-group run passed on its first attempt. The queue removed #1148 with reason `merged` at
 02:40:52 UTC, and GitHub reported the merge at the tested group SHA.
 [#1148 timeline](https://github.com/beep-effect/inventory-import/pull/1148) · [Merge-group CI](https://github.com/beep-effect/inventory-import/actions/runs/47467996951)
+
+During the interruption, #1134 merged at `13614ee19a941c6350fca40ad1b819fff0825ae9`. Its last queue removal
+preceded the merge and had reason `manual`. The first `main` push run was cancelled, including the root
+and documentation laws. This push is excluded from the queue streak. The root-law annotation says the
+operation was cancelled without giving a cause. [#1134 timeline](https://github.com/beep-effect/inventory-import/pull/1134) ·
+[Main-push CI](https://github.com/beep-effect/inventory-import/actions/runs/47467427114)
