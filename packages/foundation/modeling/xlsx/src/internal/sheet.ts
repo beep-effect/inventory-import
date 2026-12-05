@@ -614,9 +614,9 @@ export class SheetReader {
   private readonly displayStyle: {
     (style: StyleFormat): (value: XlsxValue) => StyleFormat
     (value: XlsxValue, style: StyleFormat): StyleFormat
-  } = dual(2, (value: XlsxValue, style: StyleFormat): StyleFormat => {
-    return this.cellType.current === "d" && XlsxValue.guards.Date(value) && !style.dated ? shortDate : style
-  })
+  } = dual(2, (value: XlsxValue, style: StyleFormat): StyleFormat =>
+    this.cellType.current === "d" && XlsxValue.guards.Date(value) && !style.dated ? shortDate : style
+  )
 
   private readonly readValue: {
     (style: StyleFormat, address: () => XlsxAddress): (raw: string) => XlsxValue
