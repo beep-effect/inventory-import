@@ -16,6 +16,7 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Model from "effect/schema/Model"
 
+import { ActingOperator } from "./Actor.context.ts"
 import { ActivityId, MemberId, OrganizationId, TraceId } from "./Ids.id.ts"
 import { aboutClass, aboutPath, aboutProperty, noTerm } from "./Terms.rules.ts"
 import { DisplayName } from "./Text.schema.ts"
@@ -31,6 +32,10 @@ const subjectMark = aboutClass("inv:AuditEntry")
 const agentMark = {
   description: "The agent that did this for the actor. None: the person did it themselves.",
   ...aboutPath([{ property: "inv:recordedAgentRun", node: "inv:AgentRun" }, { property: "inv:agentName" }])
+}
+const operatorMark = {
+  description: "The operator signed in as the person who did this. None: the person did it themselves.",
+  ...noTerm("Screen")
 }
 const atMark = aboutProperty("inv:recordedAt")
 // The reference of a failure on our side (decision "failed-confirm-in-activity" of the observability packet): it
@@ -130,6 +135,15 @@ export class Activity extends Model.Class<Activity>($I.id("Activity"))(
       jsonCreate: (s) => s.annotateKey(agentMark),
       jsonUpdate: (s) => s.annotateKey(agentMark)
     }),
+    // None unless the session is marked as an operator signed in as this person. Writers can leave it out.
+    operator: Model.fieldEvolve(Model.FieldOption(DisplayName), {
+      select: (s) => s.annotateKey(operatorMark).pipe(S.withConstructorDefault(Effect.succeedNone)),
+      insert: (s) => s.annotateKey(operatorMark).pipe(S.withConstructorDefault(Effect.succeedNone)),
+      update: (s) => s.annotateKey(operatorMark).pipe(S.withConstructorDefault(Effect.succeedNone)),
+      json: (s) => s.annotateKey(operatorMark),
+      jsonCreate: (s) => s.annotateKey(operatorMark),
+      jsonUpdate: (s) => s.annotateKey(operatorMark)
+    }),
     // Starts as None: only the line of a failed attempt has one, so the writers of every other line leave it out.
     reference: Model.fieldEvolve(Model.FieldOption(TraceId), {
       select: (s) => s.annotateKey(referenceMark).pipe(S.withConstructorDefault(Effect.succeedNone)),
@@ -154,6 +168,20 @@ export class Activity extends Model.Class<Activity>($I.id("Activity"))(
   static override readonly json = super.json.annotate({ title: "Activity.json" })
 }
 
+/**
+ * Name the operator on a line written while the session is marked. A line that already names one is left as it is.
+ *
+ * @category combinators
+ */
+export const withActingOperator = Effect.fn("Activity.withActingOperator")(function* (
+  line: Activity
+): Effect.fn.Return<Activity> {
+  if (O.isSome(line.operator)) return line
+  const acting = yield* Effect.serviceOption(ActingOperator)
+  if (O.isNone(acting)) return line
+  return Activity.make({ ...line, operator: O.some(acting.value.name) })
+})
+
 export declare namespace Activity {
   /**
    * The audit entry carried by Confirm and Take Back write commands.
@@ -169,6 +197,7 @@ export declare namespace Activity {
     readonly actionLabel?: string
     readonly detail: string
     readonly agent: string | null
+    readonly operator: string | null
     readonly reference: string | null
     readonly createdAt: string
   }

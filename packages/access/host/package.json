@@ -35,6 +35,7 @@
     "./Activity.table": "./src/Activity.table.ts",
     "./Invitation.table": "./src/Invitation.table.ts",
     "./Member.table": "./src/Member.table.ts",
+    "./OperatorActivity.table": "./src/OperatorActivity.table.ts",
     "./Organization.table": "./src/Organization.table.ts",
     "./RateLimit.table": "./src/RateLimit.table.ts",
     "./Session.table": "./src/Session.table.ts",

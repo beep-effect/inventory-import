@@ -14,6 +14,7 @@ import * as Struct from "effect/Struct"
 
 import { ObjectTypeApiName, PropertyApiName } from "../core/Identifier/Identifier.model.ts"
 import { $I } from "../internal/identity.ts"
+import { ColumnAccess } from "./Edit.ts"
 import type { ColumnName } from "./Metadata.ts"
 import type { TableKeep } from "./TableAddress.ts"
 import { ColumnDefinition, TableDefinition, TableOpening } from "./TableDefinition.ts"
@@ -49,19 +50,20 @@ export const annotateOptionalColumn = (
   S.OptionFromOptionalKey(field.annotateKey(annotations)).annotateKey(annotations)
 
 /**
- * A field's default column settings. The name is the field's and the label is its key title.
+ * A field's default column settings. The name is the field's and the label is its key title. A column read from an
+ * annotation reads: whether a value may be changed in its cell is said by a table's definition, never by the row.
  *
  * @category models
  */
 export class ColumnAnnotation extends S.Opaque<ColumnAnnotation, { readonly brand: unique symbol }>()(
-  S.Struct(pipe(ColumnDefinition.fields, Struct.omit(["property", "label"])))
+  S.Struct(pipe(ColumnDefinition.fields, Struct.omit(["property", "label", "access"])))
     .pipe($I.annotate("ColumnAnnotation", { description: "How a row's default table shows one field." }))
 ) {}
 
 /** Encoded forms of {@link ColumnAnnotation}. */
 export declare namespace ColumnAnnotation {
   /** Column settings with the row-supplied name and title omitted. */
-  export type Encoded = Omit<ColumnDefinition.Encoded, "property" | "label">
+  export type Encoded = Omit<ColumnDefinition.Encoded, "property" | "label" | "access">
 }
 
 /**
@@ -141,7 +143,7 @@ const readColumn = (fields: S.Struct.Fields, name: PropertyApiName): Result.Resu
     onSome: (field) => {
       const annotation = S.resolveAnnotationsKey(field)?.dataTableColumn
       return annotation === undefined || isColumnAnnotation(annotation)
-        ? Result.succeed(ColumnDefinition.make({ ...annotation, property: name }))
+        ? Result.succeed(ColumnDefinition.make({ ...annotation, property: name, access: ColumnAccess.Enum.Reads }))
         : Result.fail(problem.AnnotationNotRead.make({ field: name }))
     }
   })

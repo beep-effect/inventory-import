@@ -38,6 +38,7 @@ one you can run yourself, to put open decisions to him as questions.
 | Turborepo tasks, caching, `turbo.json` | `turborepo` | Reads the docs bundled in the installed `turbo` package |
 | OAuth callbacks on named local dev URLs | `oauth` | Provider-specific callback setup for Portless. Follow the origin rules in [auth.md](auth.md). |
 | Named local dev URLs | [portless](../.agents/skills/portless/SKILL.md) | Use the normal dev command and open its checkout-specific HTTPS URL. The [local development guide](local-development.md) covers workstation trust, route discovery and private telemetry. |
+| Naming a target app's stack from a saved capture | `stack-evidence` | Run `bun run beep map stack` on the saved capture, then the checklist of public records (headers, DNS, job posts, status pages); every finding cites its evidence and says Observed or Inferred, and lives in the target's map folder outside the repository |
 | Ontology work (classes, mappings, SPARQL) | the `ontology-*` skills, `sparql-expert` | For `explorations/erp-ontology` only, not the app. Each reads `.agents/skills/_shared/project-profile.md` first: it holds this repository's ontology decisions and wins over skill text |
 | Cutting filler from prose | `unslop` | On documents and messages, never on code |
 | A screen looks generic | `design-taste-frontend` | App screens only: read its `references/app-screens.md` and run `inspect.mjs --app`. Never its page build (pictures and fonts from the network; our policy blocks them). Where it and "UI" in [ui](ui.md) disagree, "UI" wins |
@@ -88,10 +89,11 @@ blocks were written or reviewed. This command reads source and Git history witho
 `bun run beep docs stale --seed --package <package>`.
 
 To review a package, fetch `origin/main` and start in a clean worktree at that commit. Run
-`bun run beep docs loop <package>` on the workstation with its Claude Code and Codex subscriptions. The
+`bun run beep docs loop <package>` on the workstation with its Claude Code subscription. The
 documentation lens reads the queued blocks and the package’s unreviewed prose comments. A separate Opus
-session verifies each finding against the source. Codex writes replacements for confirmed excerpts. Hazard
-comments and **Gotchas** sections stay protected.
+session verifies each finding against the source, and a third writes replacements for the confirmed excerpts
+([decision](../explorations/documentation/decisions/2026-12-05-the-loop-fixer-runs-on-opus-on-the-anthropic-subscription.md)).
+Hazard comments and **Gotchas** sections stay protected.
 
 The command checks the changes and opens one pull request for the package with the findings and their verdicts.
 It records the reviewed fingerprints alongside the edits. Run the same command again to check for fresh work.

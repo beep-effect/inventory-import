@@ -298,6 +298,7 @@ describe("Activity", () => {
     actorName: "Dana Whitfield",
     action: "Imported items",
     detail: "Created 11 items from items.csv",
+    operator: null,
     createdAt: "2026-11-18T09:30:00.000Z"
   }
   it.effect(

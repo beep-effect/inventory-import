@@ -45,3 +45,16 @@ The task is cached: it reads no git and no main. The hash experiment, both ways,
 The hook's clean-up of its clones, folders and refs, the clones on disk and never on a tmpfs, ending turbo's whole
 process group, and a passed push that lands. They wait for step 1's recorder and step 3, which change the same
 files.
+
+## The whole check refuses a stale fingerprint
+
+On December 5 a hosted run took main at `742e49ecc` and, on a commit `7d2d2ba05` that changed `ci.yml` and nothing
+else, ran the ordinary `bun run check --continue --summarize`. Turbo ran `@beep/repo-cli#workflow-fingerprints:check`
+as a cache miss, and the law printed FAIL, naming `.github/workflows/ci.yml`, the planned hash `0ea07cd6…` and the hash
+to write, `aa093e23…`, and exited 1; `bun run check` exited 2. The control on the unchanged main printed OK for the 7
+workflow files. [Hosted run](https://github.com/beep-effect/inventory-import/actions/runs/47526034605/job/145692675773)
+
+Not shown by that run: the job itself was marked failed, because its last step looked for the task in a run summary
+under the head's SHA and found none; the law's line and the check's exit are read from its log, kept with the run's
+artifacts. Nineteen other tasks failed in the same check, on the red main of that hour (`browserAccounts.ts` types and
+root laws), so this run shows the law failing the check, not a check that failed for it alone.

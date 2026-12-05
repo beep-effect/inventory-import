@@ -62,6 +62,7 @@ import { Member } from "@inventory/kernel/Member"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { item } from "./Item.table.ts"
+import { actingOperatorName, activityColumns } from "./internal/auditLine.ts"
 import { $I } from "./internal/identity.ts"
 import { StoredItemFromRow } from "./internal/itemRow.ts"
 import { itemSelection } from "./internal/itemSelection.ts"
@@ -312,6 +313,7 @@ export class EditRequest extends S.Opaque<EditRequest, { readonly brand: unique 
     id: S.String,
     activity: S.String,
     at: D1Instant,
+    operator: S.NullOr(S.String),
     edit: itemEditProjection
   }).pipe(
     $I.annotate("EditRequest", { description: "One edit of one item, by whom, with the revision it was made on" })
@@ -331,6 +333,7 @@ export declare namespace EditRequest {
     readonly id: string
     readonly activity: string
     readonly at: D1Instant.Encoded
+    readonly operator: string | null
     readonly edit: {
       readonly revision: ItemEdit.Encoded["revision"]
       readonly columns: {
@@ -894,18 +897,15 @@ export const ItemStoreD1 = Layer.effect(
       build: ({ request: r, db }) =>
         db.insert(activity).select(
           db
-            .select({
-              id: sql`${r.activity}`.as("id"),
-              organizationId: sql`${r.org}`.as("organizationId"),
-              actorId: sql`${r.actor}`.as("actorId"),
-              actorName: sql`${r.name}`.as("actorName"),
-              action: sql`'ItemEdited'`.as("action"),
-              detail: sql`''`.as("detail"),
-              createdAt: sql`${r.at}`.as("createdAt"),
-              fact: sql`json_object('_tag', 'ItemEdited', 'sku', ${item.sku}, 'name', ${r.edit.columns.name})`.as(
-                "fact"
-              )
-            })
+            .select(
+              activityColumns(r, {
+                action: sql`'ItemEdited'`.as("action"),
+                detail: sql`''`.as("detail"),
+                fact: sql`json_object('_tag', 'ItemEdited', 'sku', ${item.sku}, 'name', ${r.edit.columns.name})`.as(
+                  "fact"
+                )
+              })
+            )
             .from(item)
             .where(and(eq(item.organizationId, r.org), eq(item.id, r.id), editable({ db, r })))
         )
@@ -939,6 +939,7 @@ export const ItemStoreD1 = Layer.effect(
           const { actor, change } = options
           const at = yield* DateTime.now
           const activity = yield* random.uuidV4()
+          const operator = yield* actingOperatorName
           const request = EditRequest.make({
             org: actor.organizationId,
             actor: actor.id,
@@ -946,6 +947,7 @@ export const ItemStoreD1 = Layer.effect(
             id: self,
             activity,
             at,
+            operator,
             edit: change
           })
           const [, edited] = yield* batch([editedLine(request), editItem(request)])
