@@ -340,6 +340,15 @@ export const inMemoryApp = <E, R>(options: {
   readonly settings: Record<string, string>
 }) => inMemoryAppLimited({ ...options, limit: AddressLimit.open })
 
+/** The handlers behind the middleware every test app puts in front of them, the same as the app's own. */
+const guardedHandlers = Handlers.pipe(
+  Layer.provideMerge(HeaderIdentity),
+  Layer.provideMerge(readerMiddleware({ development: false })),
+  Layer.provideMerge(SameOriginLive),
+  Layer.provideMerge(RequestValidationLive),
+  Layer.provideMerge(HttpApiMiddleware.layerProblemDetails({ includeDetails: true }))
+)
+
 /** The handlers and every middleware they declare, on in-memory storage, for `HttpApiTest.groups` (a typed client). */
 export const inMemoryHandlers = <E, R>({
   ai,
@@ -350,12 +359,7 @@ export const inMemoryHandlers = <E, R>({
 }) => {
   const access = InMemoryAccess(member)
   const models = InMemoryModels.pipe(Layer.provide(access))
-  return Handlers.pipe(
-    Layer.provideMerge(HeaderIdentity),
-    Layer.provideMerge(readerMiddleware({ development: false })),
-    Layer.provideMerge(SameOriginLive),
-    Layer.provideMerge(RequestValidationLive),
-    Layer.provideMerge(HttpApiMiddleware.layerProblemDetails({ includeDetails: true })),
+  return guardedHandlers.pipe(
     Layer.provide(InMemoryStorage.pipe(Layer.provide(Layer.mergeAll(access, ai, models)))),
     Layer.provideMerge(models),
     Layer.provideMerge(access),
@@ -402,12 +406,7 @@ const handlersOn = <E, R, ME, MR>({ ai, around, models }: HandlersOptions<E, R, 
     models,
     sessions: HeaderSessions.pipe(Layer.provide(directoryFollowing(() => MutableRef.get(acting))))
   })
-  return Handlers.pipe(
-    Layer.provideMerge(HeaderIdentity),
-    Layer.provideMerge(readerMiddleware({ development: false })),
-    Layer.provideMerge(SameOriginLive),
-    Layer.provideMerge(RequestValidationLive),
-    Layer.provideMerge(HttpApiMiddleware.layerProblemDetails({ includeDetails: true })),
+  return guardedHandlers.pipe(
     // The header identity looks up whoever `as` named last, in the real `member` table.
     Layer.provide(directoryFollowing(() => MutableRef.get(acting))),
     Layer.provideMerge(
@@ -605,6 +604,14 @@ export const jsonOf = (response: Response): Effect.Effect<unknown> =>
     UnknownValue.FromJson.decodeUnknownEffect(text).pipe(Effect.orElseSucceed(() => text))
   )
 
+/** A response's body as text, and as JSON when it is JSON: its text when it is not, nothing when it is empty. */
+const answerOf = (response: Response): Effect.Effect<{ readonly text: string; readonly json: unknown }> =>
+  Effect.flatMap(textOf(response), (text) =>
+    Str.isEmpty(text)
+      ? Effect.succeed({ text, json: undefined })
+      : Effect.map(UnknownValue.FromJson.decodeUnknownEffect(text).pipe(Effect.orElseSucceed(() => text)), (json) => ({ text, json }))
+  )
+
 /**
  * What a request hands the platform after its answer, started at once as `waitUntil` starts it, and kept in `pending`
  * to be waited for by `settled`.
@@ -677,10 +684,7 @@ export const send = Effect.fn("test.send")(function* (options: {
       ...R.getSomes({ body })
     })
   )
-  const text = yield* textOf(response)
-  const json = Str.isEmpty(text)
-    ? undefined
-    : yield* UnknownValue.FromJson.decodeUnknownEffect(text).pipe(Effect.orElseSucceed(() => text))
+  const { text, json } = yield* answerOf(response)
   return { status: response.status, headers: response.headers, json, text }
 })
 
@@ -803,10 +807,7 @@ export const browser = (address: string) => {
           O.orElse(() => MutableRef.get(cookie))
         )
       )
-      const text = yield* textOf(response)
-      const json = Str.isEmpty(text)
-        ? undefined
-        : yield* UnknownValue.FromJson.decodeUnknownEffect(text).pipe(Effect.orElseSucceed(() => text))
+      const { json } = yield* answerOf(response)
       return { status: response.status, json, setCookie, headers: response.headers }
     })
   )
