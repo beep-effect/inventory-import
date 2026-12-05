@@ -2,12 +2,27 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
+import { dual } from "effect/Function"
+import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
-import { AppliedRewrite, FixEnd, FixFailure, FixOutcome, Rewrite, SpanEdit } from "../src/commands/Fix/Fix.schema.ts"
+import {
+  AppliedRewrite,
+  FixEnd,
+  FixFailure,
+  FixOutcome,
+  Rewrite,
+  RewriteDraft,
+  SpanEdit
+} from "../src/commands/Fix/Fix.schema.ts"
+import { SafeFixes } from "../src/commands/Fix/SafeFixes.service.ts"
+import { hazardsSpec } from "../src/commands/Laws/Comments.check.ts"
+import { testAssertsSpec } from "../src/commands/Laws/LoopLaws.check.ts"
 import { Unread } from "../src/commands/Laws/internal/budget.ts"
+import type { ListedSource, ListedSpec } from "../src/commands/Laws/internal/listed.ts"
+import type { Node } from "../src/commands/Laws/internal/tryCode.ts"
 import {
   safeFixFileOf,
   safeFixesLeftProblems,
@@ -15,8 +30,9 @@ import {
   safeFixesRun
 } from "../src/commands/Lint/LintFix.rules.ts"
 import { LintFixInput, SafeFixFile, lintFixPlan } from "../src/commands/Lint/LintFix.schema.ts"
-import { lintFix, lintFixStaged } from "../src/commands/Lint/LintFix.task.ts"
-import { inTree, onMain } from "./support/tree.ts"
+import { ledgerHolds, lintFix, lintFixStaged } from "../src/commands/Lint/LintFix.task.ts"
+import { fixedFile, fixedTestFile } from "./support/fixes.ts"
+import { inTree, json, ledgerOf, onMain } from "./support/tree.ts"
 
 const plan = (input: { readonly files: ReadonlyArray<string>; readonly full?: boolean }) =>
   lintFixPlan(LintFixInput.make({ files: input.files, scope: input.full === true ? "every" : "changed" }))
@@ -166,7 +182,7 @@ describe("lint:fix", () => {
         const repo = yield* Repo
         yield* executable()
         yield* onMain()
-        yield* lintFix(false)
+        yield* lintFix(false).pipe(Effect.provide(SafeFixes.layer))
         const called = yield* repo.exists(repo.join(repo.root, "calls.txt"))
         expect(called).toBe(false)
       })
@@ -184,7 +200,7 @@ describe("lint:fix", () => {
         yield* repo.write(repo.join(repo.root, "src/new.ts"), "export const n = 1\n")
         yield* repo.remove(repo.join(repo.root, "src/gone.ts"))
         yield* repo.write(repo.join(repo.root, "node_modules/.bin/oxlint"), fakeTool({ name: "oxlint", code: 1 }))
-        const exit = yield* Effect.exit(lintFix(false))
+        const exit = yield* Effect.exit(lintFix(false).pipe(Effect.provide(SafeFixes.layer)))
         expect(Exit.isFailure(exit)).toBe(true)
         const written = yield* repo.text(repo.join(repo.root, "calls.txt"))
         const calls = A.filter(Str.split("\n")(written), Str.isNonEmpty)
@@ -222,7 +238,7 @@ describe("lint:fix", () => {
           yield* repo.run("git", ["add", "src/whole.ts", "src/partial.ts"])
           yield* repo.write(repo.join(repo.root, "src/partial.ts"), "export const p = 3\n")
           // It never fails, so any failure here fails the test.
-          yield* lintFixStaged()
+          yield* lintFixStaged().pipe(Effect.provide(SafeFixes.layer))
           const written = yield* repo.text(repo.join(repo.root, "calls.txt"))
           const calls = A.filter(Str.split("\n")(written), Str.isNonEmpty)
           expect(A.every(calls, (call) => Str.endsWith(" src/whole.ts")(call))).toBe(true)
@@ -235,4 +251,150 @@ describe("lint:fix", () => {
         })
       )
   )
+})
+
+describe("lint:fix's safe fixes", () => {
+  const tools = {
+    "node_modules/.bin/oxlint": fakeTool({ name: "oxlint", code: 0 }),
+    "node_modules/.bin/oxfmt": fakeTool({ name: "oxfmt", code: 0 }),
+    ".gitignore": "node_modules/\ncalls.txt\n"
+  }
+  const executable = Effect.fn("executable")(function* (): Effect.fn.Return<void, RepoError, Repo> {
+    const repo = yield* Repo
+    yield* repo.run("chmod", ["+x", "node_modules/.bin/oxlint", "node_modules/.bin/oxfmt"])
+  })
+
+  /** `lines` as the body of a function, each line given as it stands in it. */
+  const inBody = (lines: string): string => `export const f = () => {\n${lines}\n  return 1\n}\n`
+  const marked = inBody("  // HAZARD - the cache is shared")
+  const fixedMark = inBody("  // hazard: the cache is shared")
+
+  /** The text of `file`, from the root. */
+  const textOf = Effect.fn("textOf")(function* (file: string): Effect.fn.Return<string, RepoError, Repo> {
+    const repo = yield* Repo
+    return yield* repo.text(repo.join(repo.root, file))
+  })
+
+  /** A law whose fix stops on every file it reads: its one edit runs backwards, which its schema refuses. */
+  const stopping: ListedSpec = {
+    ...hazardsSpec,
+    check: "stopping:check",
+    fix: dual(2, (_program: Node, _read: ListedSource): ReadonlyArray<RewriteDraft> =>
+      A.of(
+        RewriteDraft.make({
+          at: 0,
+          what: "an edit that runs backwards",
+          edits: [SpanEdit.make({ start: 3, end: 1, text: "" })]
+        })
+      )
+    )
+  }
+
+  it.effect("fixes a hazard's mark in a changed file, and a second run changes nothing", () =>
+    inTree(
+      tools,
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        yield* executable()
+        yield* onMain()
+        yield* repo.write(repo.join(repo.root, fixedFile), marked)
+        yield* lintFix(false).pipe(Effect.provide(SafeFixes.layer))
+        const fixed = yield* textOf(fixedFile)
+        expect(fixed).toBe(fixedMark)
+        yield* lintFix(false).pipe(Effect.provide(SafeFixes.layer))
+        const again = yield* textOf(fixedFile)
+        expect(again).toBe(fixedMark)
+      })
+    )
+  )
+
+  it.effect("fixes a hazard's mark in every file with --full, and a second run changes nothing", () =>
+    inTree(
+      { ...tools, [fixedFile]: marked },
+      Effect.gen(function* () {
+        yield* executable()
+        yield* onMain()
+        yield* lintFix(true).pipe(Effect.provide(SafeFixes.layer))
+        const fixed = yield* textOf(fixedFile)
+        expect(fixed).toBe(fixedMark)
+        yield* lintFix(true).pipe(Effect.provide(SafeFixes.layer))
+        const again = yield* textOf(fixedFile)
+        expect(again).toBe(fixedMark)
+      })
+    )
+  )
+
+  it.effect("--staged fixes a wholly staged file and adds the fix to the commit", () =>
+    inTree(
+      tools,
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        yield* executable()
+        yield* onMain()
+        yield* repo.write(repo.join(repo.root, fixedFile), marked)
+        yield* repo.run("git", ["add", fixedFile])
+        yield* lintFixStaged().pipe(Effect.provide(SafeFixes.layer))
+        const fixed = yield* textOf(fixedFile)
+        expect(fixed).toBe(fixedMark)
+        const staged = yield* repo.run("git", ["show", `:${fixedFile}`])
+        expect(staged.stdout).toBe(fixedMark)
+        const unstaged = yield* repo.run("git", ["diff", "--name-only"])
+        expect(Str.trim(unstaged.stdout)).toBe("")
+      })
+    )
+  )
+
+  it.effect("leaves a file a ledger of a law with a safe fix names, and does not fail", () =>
+    inTree(
+      { ...tools, [ledgerOf(testAssertsSpec)]: json({ [fixedTestFile]: 1 }) },
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        yield* executable()
+        yield* onMain()
+        yield* repo.write(repo.join(repo.root, fixedTestFile), marked)
+        yield* lintFix(false).pipe(Effect.provide(SafeFixes.layer))
+        const left = yield* textOf(fixedTestFile)
+        expect(left).toBe(marked)
+      })
+    )
+  )
+
+  it.effect("leaves a file whose fix stopped as it was, and fails", () =>
+    inTree(
+      tools,
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        yield* executable()
+        yield* onMain()
+        yield* repo.write(repo.join(repo.root, fixedFile), marked)
+        const exit = yield* Effect.exit(lintFix(false).pipe(Effect.provide(SafeFixes.layerOf([stopping, hazardsSpec]))))
+        expect(Exit.isFailure(exit)).toBe(true)
+        const left = yield* textOf(fixedFile)
+        expect(left).toBe(marked)
+      })
+    )
+  )
+
+  it.effect("leaves a file outside every law's reach as it is", () =>
+    inTree(
+      tools,
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        yield* executable()
+        yield* onMain()
+        yield* repo.write(repo.join(repo.root, "vendor/fixed/a.ts"), marked)
+        yield* lintFix(false).pipe(Effect.provide(SafeFixes.layer))
+        const left = yield* textOf("vendor/fixed/a.ts")
+        expect(left).toBe(marked)
+      })
+    )
+  )
+
+  it("holds a file a ledger names, and every file when a ledger could not be read", () => {
+    const held = ledgerHolds([Result.succeed({ [fixedTestFile]: 2 })])
+    expect(held(fixedTestFile)).toBe(true)
+    expect(held(fixedFile)).toBe(false)
+    expect(ledgerHolds([Result.fail("not JSON")])(fixedFile)).toBe(true)
+    expect(ledgerHolds([])(fixedFile)).toBe(false)
+  })
 })
