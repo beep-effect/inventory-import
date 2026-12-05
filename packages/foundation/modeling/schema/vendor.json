@@ -692,7 +692,7 @@
     {
       "path": "src/PosixPath.ts",
       "sourceSha256": "357c2afb08bb90f5e2e70518be0863f0a20b7c2b539a7fee2b84240d626f2569",
-      "sha256": "7de06db9459344264b158e83c0112c76e2efea8aaad8968f771d4d5020cab84b",
+      "sha256": "9cd1e63ba3c883a92fdc0aa24cee2b4cfaf259cf330bcc775bab6ae67a018ec6",
       "rewrites": [],
       "patches": [
         {
@@ -714,6 +714,22 @@
         {
           "change": "import { Str } from \"@beep/utils\"; -> import * as Str from \"@beep/utils/Str\";",
           "reason": "As LiteralKit.schema.ts: the @beep/utils root brings Node types into a Worker's type-check, and the closure would reach the root's every module. The subpath holds the same module. Unnecessary once beep-effect's PosixPath.ts imports @beep/utils/Str itself."
+        },
+        {
+          "change": "home/user\" -> srv/inventory\"",
+          "reason": "The private-paths law refuses a home folder in any file, an example's too. A path of no one's home shows the same decode. Unnecessary once beep-effect's example names no home folder."
+        },
+        {
+          "change": "home/user\" -> srv/inventory\"",
+          "reason": "The private-paths law refuses a home folder in any file, an example's too. A path of no one's home shows the same decode. Unnecessary once beep-effect's example names no home folder."
+        },
+        {
+          "change": "Users\\\\docs\") -> Data\\\\docs\")",
+          "reason": "The private-paths law refuses a Windows profile folder in any file, an example's too. A folder of no one's profile shows the same separators. Unnecessary once beep-effect's example names no profile folder."
+        },
+        {
+          "change": "Users/docs\" -> Data/docs\"",
+          "reason": "The private-paths law refuses a Windows profile folder in any file, an example's too. A folder of no one's profile shows the same separators. Unnecessary once beep-effect's example names no profile folder."
         }
       ]
     },

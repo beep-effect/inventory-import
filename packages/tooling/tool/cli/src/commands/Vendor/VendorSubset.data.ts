@@ -208,6 +208,38 @@ export const sourcePatches: ReadonlyArray<{
   },
   {
     pkg: "@beep/schema",
+    file: "src/PosixPath.ts",
+    from: 'home/user"',
+    to: 'srv/inventory"',
+    reason:
+      "The private-paths law refuses a home folder in any file, an example's too. A path of no one's home shows the same decode. Unnecessary once beep-effect's example names no home folder."
+  },
+  {
+    pkg: "@beep/schema",
+    file: "src/PosixPath.ts",
+    from: 'home/user"',
+    to: 'srv/inventory"',
+    reason:
+      "The private-paths law refuses a home folder in any file, an example's too. A path of no one's home shows the same decode. Unnecessary once beep-effect's example names no home folder."
+  },
+  {
+    pkg: "@beep/schema",
+    file: "src/PosixPath.ts",
+    from: 'Users\\\\docs")',
+    to: 'Data\\\\docs")',
+    reason:
+      "The private-paths law refuses a Windows profile folder in any file, an example's too. A folder of no one's profile shows the same separators. Unnecessary once beep-effect's example names no profile folder."
+  },
+  {
+    pkg: "@beep/schema",
+    file: "src/PosixPath.ts",
+    from: 'Users/docs"',
+    to: 'Data/docs"',
+    reason:
+      "The private-paths law refuses a Windows profile folder in any file, an example's too. A folder of no one's profile shows the same separators. Unnecessary once beep-effect's example names no profile folder."
+  },
+  {
+    pkg: "@beep/schema",
     file: "src/LocalDate/LocalDate.schema.ts",
     from: `${statement} { Str } from "@beep/utils";`,
     to: `${statement} * as Str from "@beep/utils/Str";`,

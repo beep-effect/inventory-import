@@ -47,8 +47,8 @@ export const PosixPath = S.String.check(S.isPattern(POSIX_PATH_PATTERN)).pipe(
  * import * as S from "effect/Schema"
  * import { PosixPath } from "@beep/schema/PosixPath"
  *
- * const dir: PosixPath = S.decodeUnknownSync(PosixPath)("/home/user")
- * dir // => "/home/user"
+ * const dir: PosixPath = S.decodeUnknownSync(PosixPath)("/srv/inventory")
+ * dir // => "/srv/inventory"
  * ```
  *
  * @category models
@@ -65,8 +65,8 @@ export type PosixPath = typeof PosixPath.Type;
  * import * as S from "effect/Schema"
  * import { NativePathToPosixPath } from "@beep/schema/PosixPath"
  *
- * const p = S.decodeUnknownSync(NativePathToPosixPath)("C:\\Users\\docs")
- * p // => "C:/Users/docs"
+ * const p = S.decodeUnknownSync(NativePathToPosixPath)("C:\\Data\\docs")
+ * p // => "C:/Data/docs"
  * ```
  *
  * @category validation
