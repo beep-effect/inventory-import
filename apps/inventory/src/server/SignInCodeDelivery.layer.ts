@@ -18,9 +18,27 @@ import * as Resend from "@distilled.cloud/resend"
 
 import type { SignInCodeDeliveryShape } from "@inventory/access-domain/Session/SignInCodeDelivery.port"
 import { SignInCodeUndelivered } from "@inventory/access-domain/Session/SignInCodeDelivery.port"
+import type { InvitationMessage } from "@inventory/access-domain/Session/values/InvitationMessage.value"
+
+const signInSubject = "Your Inventory sign-in code"
+const invitationSubject = "Invitation to an Inventory organization"
 
 const signInText = (code: Redacted.Redacted<string>) =>
   A.join(["Your Inventory sign-in code is ", Redacted.value(code), ". It expires in five minutes."], "")
+
+const invitationText = (message: InvitationMessage) =>
+  A.join(
+    [
+      "You are invited to join ",
+      message.organization,
+      " on Inventory. The invitation id is ",
+      Redacted.value(message.invitationId),
+      "."
+    ],
+    ""
+  )
+
+type OutboundMail = { readonly to: string; readonly subject: string; readonly text: string }
 
 const resendDelivery = ({
   from,
@@ -37,17 +55,22 @@ const resendDelivery = ({
     Context.add(Resend.Credentials, Effect.succeed({ apiKey: key, apiBaseUrl: Resend.DEFAULT_API_BASE_URL })),
     Context.add(Resend.Retry.Retry, { while: () => false })
   )
-  const deliver: SignInCodeDeliveryShape["deliver"] = Effect.fn("Resend.deliver")((message) => {
-    const refused = () => SignInCodeUndelivered.make({ provider: "Resend" })
-    if (Redacted.value(message.to) !== recipient) return Effect.fail(refused())
-    return Resend.createEmail({
-      from,
-      to: [recipient],
-      subject: "Your Inventory sign-in code",
-      text: signInText(message.code)
-    }).pipe(Effect.provideContext(provider), Effect.asVoid, Effect.mapError(refused))
-  })
-  return { deliver }
+  const refused = () => SignInCodeUndelivered.make({ provider: "Resend" })
+  const send = (mail: OutboundMail) => {
+    if (mail.to !== recipient) return Effect.fail(refused())
+    return Resend.createEmail({ from, to: [recipient], subject: mail.subject, text: mail.text }).pipe(
+      Effect.provideContext(provider),
+      Effect.asVoid,
+      Effect.mapError(refused)
+    )
+  }
+  const deliver: SignInCodeDeliveryShape["deliver"] = Effect.fn("Resend.deliver")((message) =>
+    send({ to: Redacted.value(message.to), subject: signInSubject, text: signInText(message.code) })
+  )
+  const deliverInvitation: SignInCodeDeliveryShape["deliverInvitation"] = Effect.fn("Resend.deliverInvitation")(
+    (message) => send({ to: Redacted.value(message.to), subject: invitationSubject, text: invitationText(message) })
+  )
+  return { deliver, deliverInvitation }
 }
 
 /**
@@ -63,19 +86,18 @@ const emailSignInDelivery = ({
   readonly binding: SendEmail
   readonly from: string
 }): SignInCodeDeliveryShape => {
-  const deliver: SignInCodeDeliveryShape["deliver"] = Effect.fn("CloudflareEmail.deliver")((message) =>
+  const send = (mail: OutboundMail) =>
     Effect.tryPromise({
-      try: () =>
-        binding.send({
-          from,
-          to: Redacted.value(message.to),
-          subject: "Your Inventory sign-in code",
-          text: signInText(message.code)
-        }),
+      try: () => binding.send({ from, to: mail.to, subject: mail.subject, text: mail.text }),
       catch: () => SignInCodeUndelivered.make({ provider: "Cloudflare Email" })
     }).pipe(Effect.asVoid)
+  const deliver: SignInCodeDeliveryShape["deliver"] = Effect.fn("CloudflareEmail.deliver")((message) =>
+    send({ to: Redacted.value(message.to), subject: signInSubject, text: signInText(message.code) })
   )
-  return { deliver }
+  const deliverInvitation: SignInCodeDeliveryShape["deliverInvitation"] = Effect.fn(
+    "CloudflareEmail.deliverInvitation"
+  )((message) => send({ to: Redacted.value(message.to), subject: invitationSubject, text: invitationText(message) }))
+  return { deliver, deliverInvitation }
 }
 
 /**

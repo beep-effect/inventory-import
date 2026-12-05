@@ -40,7 +40,7 @@ export const authPlugins = (input: {
   readonly challenge: O.Option<AuthPluginDeclaration>
   /** The private registry for this browser authentication handler. */
   readonly usernames: O.Option<UsernameClient>
-  /** Where sign-in codes go; none offers no sign-in by code. */
+  /** Where email codes and invitations go; none offers no email code and sends no invitation. */
   readonly signInCodes: O.Option<SignInCodeDeliveryShape>
   /** The configured directory declaration for the directory adapter. */
   readonly directory: O.Option<AuthPluginDeclaration>

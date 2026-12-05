@@ -101,6 +101,7 @@ export const signIn = (options: {
             ),
             backgroundTasks: options.backgroundTasks,
             rateLimit: options.rateLimit,
+            outbound: options.signInCodes,
             logContext: context
           })
           // The plugins declared to run on both stores; one that needs PostgreSQL is left out here.

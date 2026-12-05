@@ -51,6 +51,12 @@ const browserPaths = HashSet.fromIterable([
   "/api/auth/username/claim",
   "/api/auth/username/current",
   "/api/auth/email-otp/send-verification-otp",
+  "/api/auth/email-otp/verify-email",
+  "/api/auth/email-otp/request-password-reset",
+  "/api/auth/email-otp/reset-password",
+  "/api/auth/email-otp/request-email-change",
+  "/api/auth/email-otp/change-email",
+  "/api/auth/organization/invite-member",
   "/api/auth/sign-in/email-otp",
   "/api/auth/passkey/generate-register-options",
   "/api/auth/passkey/verify-registration",
@@ -119,6 +125,7 @@ export const trialSignIn = (input: {
             mayCreateAccount: O.some(() => false),
             passwordToVerify: O.none(),
             backgroundTasks: O.none(),
+            outbound: directory ? O.none() : input.delivery,
             logContext
           })
           return composeAuth({

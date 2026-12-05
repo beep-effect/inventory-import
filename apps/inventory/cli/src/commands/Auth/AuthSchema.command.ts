@@ -27,6 +27,7 @@ import * as Str from "effect/String"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 
+import { quietDelivery } from "@inventory/access-domain/Session/SignInCodeDelivery.port"
 import { AuthStore, composeAuth } from "@inventory/access-host/AuthComposition"
 import { authOptions } from "@inventory/access-host/AuthOptions"
 import { authPlugins } from "@inventory/access-host/AuthPlugins"
@@ -104,7 +105,7 @@ const planned = Effect.fn("auth.planned")(function* (
         passkeySite: O.none(),
         challenge: O.none(),
         usernames: O.none(),
-        signInCodes: O.some({ deliver: () => Effect.void }),
+        signInCodes: O.some(quietDelivery),
         directory: O.none()
       })
     })

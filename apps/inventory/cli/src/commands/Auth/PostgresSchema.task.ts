@@ -21,6 +21,7 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 import { getSchema } from "better-auth/db"
 import { generateDrizzleJson, generateMigration } from "drizzle-kit/api-postgres"
 
+import { quietDelivery } from "@inventory/access-domain/Session/SignInCodeDelivery.port"
 import { AuthStore, composeAuth } from "@inventory/access-host/AuthComposition"
 import { authOptions } from "@inventory/access-host/AuthOptions"
 import { authPlugins } from "@inventory/access-host/AuthPlugins"
@@ -105,7 +106,7 @@ export const checkPostgresSchema = Effect.fn("auth.checkPostgresSchema")(functio
       passkeySite: O.some(new URL("https://inventory.example.test")),
       challenge: O.none(),
       usernames: O.none(),
-      signInCodes: O.some({ deliver: () => Effect.void }),
+      signInCodes: O.some(quietDelivery),
       directory: secret.pipe(directoryPlugins, O.some)
     })
   })
