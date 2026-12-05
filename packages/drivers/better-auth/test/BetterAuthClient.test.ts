@@ -19,9 +19,8 @@ import * as S from "effect/Schema"
 import { vi } from "vitest"
 
 import { BetterAuthError } from "@beep/better-auth/BetterAuthError"
-import { ChallengeResponse } from "@beep/better-auth/ChallengeResponse"
 import type { BetterAuthClient } from "@beep/better-auth/Client"
-import { makeBetterAuthClient } from "@beep/better-auth/Client"
+import { ChallengeResponse, makeBetterAuthClient } from "@beep/better-auth/Client"
 import {
   BetterAuthRefused,
   ClientAnswer,

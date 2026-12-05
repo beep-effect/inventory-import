@@ -10,9 +10,8 @@
 import * as Effect from "effect/Effect"
 import { flow } from "effect/Function"
 
-import { ChallengeResponse } from "@beep/better-auth/ChallengeResponse"
 import type { BetterAuthClient } from "@beep/better-auth/Client"
-import { betterAuthClient } from "@beep/better-auth/Client"
+import { betterAuthClient, ChallengeResponse } from "@beep/better-auth/Client"
 import type { BetterAuthClientNotLoaded, BetterAuthRefused } from "@beep/better-auth/ClientSchema"
 
 import { ChunkNotLoaded } from "@inventory/client/Chunk.browser"

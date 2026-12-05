@@ -13,7 +13,6 @@
     "./BetterAuthConfig": "./src/BetterAuth.config.ts",
     "./BetterAuthError": "./src/BetterAuth.errors.ts",
     "./BetterAuthTest": "./src/BetterAuth.test-layer.ts",
-    "./ChallengeResponse": "./src/ChallengeResponse.service.ts",
     "./Client": "./src/BetterAuthClient.service.ts",
     "./ClientSchema": "./src/BetterAuthClient.schema.ts",
     "./Hooks": "./src/BetterAuth.hook.ts"
