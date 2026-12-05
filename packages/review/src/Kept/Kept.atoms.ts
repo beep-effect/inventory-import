@@ -13,7 +13,9 @@ import { keptRuntime } from "./Kept.runtime.ts"
  * One value kept in this browser under `key`, as its own record: read from storage when first read, written there
  * with every write, held for the visit where the browser keeps nothing. A value that is none is no entry at all.
  *
- * @example kept({ key: progressKey(scope), schema: S.OptionFromNullOr(Waiting), defaultValue: () => O.none() })
+ * **When to use**
+ *
+ * For saved progress that starts empty, use the scope’s progress key, an option codec and a default of None.
  */
 export const kept = <Kept extends S.ConstraintCodec<unknown, unknown>>(options: {
   readonly key: string

@@ -55,7 +55,11 @@ export const sameColumnPlan: {
  * Widths for the columns the person is showing, given the room the table has and what it takes beside them
  * (`fixed`: the status and actions columns).
  *
- * @example
+ * **Example** (Folding the lowest-priority column first)
+ *
+ * ```ts
+ * import { planColumns } from "@inventory/review/Grid/ColumnPlan.rules"
+ *
  * planColumns({
  *   columns: [
  *     { id: "name", size: "Fill", need: 200, priority: 9, keep: true },
@@ -64,7 +68,9 @@ export const sameColumnPlan: {
  *   ],
  *   fixed: 240,
  *   room: 700
- * }).folded // ["note"]: the lowest priority goes first, and the name keeps its 200
+ * }).folded
+ * // => ["note"]
+ * ```
  */
 export function planColumns(input: {
   readonly columns: ReadonlyArray<SizedColumnInput>

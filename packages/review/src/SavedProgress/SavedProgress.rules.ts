@@ -33,8 +33,14 @@ export type ProgressScope = {
  * The storage key for one scope. Each part is escaped, so two different scopes can never share a key, whatever
  * their ids contain ("a:b" in one part and "c" in the next is not "a" and "b:c").
  *
- * @example progressKey({ organizationId: "org_prairie", memberId: "mem_dana", screen: "import" })
- * // "progress:v1:org_prairie:mem_dana:import"
+ * **Example** (Separating IDs that contain the key delimiter)
+ *
+ * ```ts
+ * import { progressKey } from "@inventory/review/SavedProgress/SavedProgress.rules"
+ *
+ * progressKey({ organizationId: "org:prairie", memberId: "dana", screen: "import" })
+ * // => "progress:v1:org%3Aprairie:dana:import"
+ * ```
  */
 export const progressKey = (scope: ProgressScope): string =>
   A.join(A.map(["progress", "v1", scope.organizationId, scope.memberId, scope.screen], escapePart), ":")

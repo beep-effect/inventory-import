@@ -489,18 +489,34 @@ export function act(input: ActInput): Outcome {
  * when they wrote more than one row. Every other press is one row's decision, a keep too, which writes the kept row
  * alone; undo and redo are neither.
  *
- * **Example** (Recognizing an action that affects several rows)
- *
- * ```ts
- * import { isGroupAct } from "@inventory/review/Draft/Act.rules"
- *
- * isGroupAct({ type: "LeaveOut", rowIds: ["a", "b"] }, 2) // => true
- * ```
- *
- * @example isGroupAct({ type: "Keep", rowId: "a" }, 1) // false: the kept row is the one row a keep writes
+ * @category predicates
  */
 export const isGroupAct: {
+  /**
+   * Data-last: compare the press with the number of rows written.
+   *
+   * **Example** (Keeping a single row)
+   *
+   * ```ts
+   * import { isGroupAct } from "@inventory/review/Draft/Act.rules"
+   *
+   * isGroupAct(1)({ type: "Keep", rowId: "a" })
+   * // => false
+   * ```
+   */
   (rows: number): (action: Action) => boolean
+  /**
+   * Data-first: classify the press and its row count together.
+   *
+   * **Example** (Leaving two rows out together)
+   *
+   * ```ts
+   * import { isGroupAct } from "@inventory/review/Draft/Act.rules"
+   *
+   * isGroupAct({ type: "LeaveOut", rowIds: ["a", "b"] }, 2)
+   * // => true
+   * ```
+   */
   (action: Action, rows: number): boolean
 } = dual(2, (action: Action, rows: number): boolean =>
   Action.match(action, {
@@ -547,7 +563,9 @@ export const partsOf = (written: ReadonlyArray<Pick<Written, "row" | "patch">>):
  * act with the row's whole decision for a press on one row, and none for a press that changed nothing, an undo or a
  * redo.
  *
- * @example actsOf({ action, outcome: act({ ...input, action }), step }) // [{ type: "Row", step, row, decision, label }]
+ * **Details**
+ *
+ * A row act carries the step, row, decision and label. A press that leaves the review unchanged has no act to save.
  */
 export const actsOf = (input: {
   readonly action: Action

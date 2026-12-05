@@ -43,10 +43,37 @@ import { TotalCells } from "./values/TotalCells.value.ts"
 /**
  * The word the region shows for a filter, from the words it was given.
  *
- * @example filterWord(defaultReviewWords, FilterId.Enum.Needs) // "Needs a decision"
+ * @category formatting
  */
 export const filterWord: {
+  /**
+   * Data-last: choose the state before supplying the screen’s words.
+   *
+   * **Example** (Reading the default filter label)
+   *
+   * ```ts
+   * import { filterWord } from "@inventory/review/Draft/DraftWords.rules"
+   * import { defaultReviewWords } from "@inventory/review/Region/ReviewWords.data"
+   *
+   * filterWord("Needs")(defaultReviewWords)
+   * // => "Needs a decision"
+   * ```
+   */
   (filter: FilterId): (words: ReviewWords) => string
+  /**
+   * Data-first: read the state’s label from these screen words.
+   *
+   * **Example** (Showing the screen’s own filter label)
+   *
+   * ```ts
+   * import { filterWord } from "@inventory/review/Draft/DraftWords.rules"
+   * import { defaultReviewWords } from "@inventory/review/Region/ReviewWords.data"
+   *
+   * const words = { ...defaultReviewWords, needs: "Review next" }
+   * filterWord(words, "Needs")
+   * // => "Review next"
+   * ```
+   */
   (words: ReviewWords, filter: FilterId): string
 } = dual(2, (words: ReviewWords, filter: FilterId): string =>
   FilterId.match(filter, {
@@ -63,10 +90,37 @@ export const filterWord: {
 /**
  * The word the region shows for how a ready row was decided, from the words it was given.
  *
- * @example decidedWord(defaultReviewWords, Decided.Enum.Kept) // "Kept"
+ * @category formatting
  */
 export const decidedWord: {
+  /**
+   * Data-last: choose the state before supplying the screen’s words.
+   *
+   * **Example** (Reading the default decided label)
+   *
+   * ```ts
+   * import { decidedWord } from "@inventory/review/Draft/DraftWords.rules"
+   * import { defaultReviewWords } from "@inventory/review/Region/ReviewWords.data"
+   *
+   * decidedWord("Kept")(defaultReviewWords)
+   * // => "Kept"
+   * ```
+   */
   (decided: Decided): (words: ReviewWords) => string
+  /**
+   * Data-first: read the state’s label from these screen words.
+   *
+   * **Example** (Showing the screen’s own decided label)
+   *
+   * ```ts
+   * import { decidedWord } from "@inventory/review/Draft/DraftWords.rules"
+   * import { defaultReviewWords } from "@inventory/review/Region/ReviewWords.data"
+   *
+   * const words = { ...defaultReviewWords, kept: "Retained" }
+   * decidedWord(words, "Kept")
+   * // => "Retained"
+   * ```
+   */
   (words: ReviewWords, decided: Decided): string
 } = dual(2, (words: ReviewWords, decided: Decided): string =>
   Decided.match(decided, {
@@ -354,7 +408,18 @@ const wordsOf = (text: string): ReadonlyArray<string> => A.filter(Str.split(text
  * A "Why?" answer as the screen shows it: whole within 25 words, else cut there with an ellipsis. The cap is for the
  * eye only: a model's longer evidence never holds a row back (Benjamin, 2026-12-01).
  *
- * @example whyShown({ basis: "Seven rows use Washer.", detail: O.none() }) // { basis: "Seven rows use Washer.", detail: none }
+ * **Example** (Showing short evidence without adding detail)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { whyShown } from "@inventory/review/Draft/DraftWords.rules"
+ *
+ * const shown = whyShown({ basis: "Seven rows use Washer.", detail: O.none() })
+ * shown.basis
+ * // => "Seven rows use Washer."
+ * O.isNone(shown.detail)
+ * // => true
+ * ```
  */
 export const whyShown = (why: {
   readonly basis: Why["basis"]
@@ -455,10 +520,33 @@ export const labelValue = (value: string): string =>
 /**
  * A count and its noun, one or many: `plural(3, "row", "rows")` is "3 rows".
  *
- * @category words
- * @since 0.0.0
+ * @category formatting
  */
 export const plural: {
+  /**
+   * Data-last: choose both noun forms before counting.
+   *
+   * **Example** (Counting a single row)
+   *
+   * ```ts
+   * import { plural } from "@inventory/review/Draft/DraftWords.rules"
+   *
+   * plural("row", "rows")(1)
+   * // => "1 row"
+   * ```
+   */
   (one: string, many: string): (n: number) => string
+  /**
+   * Data-first: format the supplied count and noun.
+   *
+   * **Example** (Counting an empty selection)
+   *
+   * ```ts
+   * import { plural } from "@inventory/review/Draft/DraftWords.rules"
+   *
+   * plural(0, "row", "rows")
+   * // => "0 rows"
+   * ```
+   */
   (n: number, one: string, many: string): string
 } = dual(3, (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`)

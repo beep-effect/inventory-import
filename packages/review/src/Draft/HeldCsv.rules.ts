@@ -26,9 +26,34 @@ const heldCsvOptions: CsvWriteOptions = CsvWriteOptions.make({ bom: true, formul
 /**
  * The rows that will not be imported, as CSV with the reason for each, for the person to fix elsewhere.
  *
- * @example
- * heldCsv({ views, columns, problemKinds, words })
- * // "﻿Row,Reason,Item\r\n12,Cost is missing,Hex bolt M6\r\n"
+ * **Example** (Exporting a held row with its reason and cells)
+ *
+ * ```ts
+ * import { identity } from "effect/Function"
+ * import * as O from "effect/Option"
+ * import { emptyState } from "@inventory/review/Draft/DraftStart.rules"
+ * import { heldCsv } from "@inventory/review/Draft/HeldCsv.rules"
+ * import { fixableBy, viewRows } from "@inventory/review/Draft/Standing.rules"
+ * import { defaultReviewWords } from "@inventory/review/Region/ReviewWords.data"
+ * import { Problem } from "@inventory/review/Region/values/Problem.value"
+ * import { ProblemKind } from "@inventory/review/Region/values/ProblemKind.value"
+ * import { ReviewColumn } from "@inventory/review/Region/values/ReviewColumn.value"
+ * import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
+ *
+ * const columns = [
+ *   ReviewColumn.make({ display: identity, id: "name", label: "Name" }),
+ *   ReviewColumn.make({ display: identity, id: "sku", label: "SKU" })
+ * ]
+ * const problemKinds = [ProblemKind.make({ id: "unit", label: "Unit", tone: "Decision", fixable: false })]
+ * const row = ReviewRow.make({
+ *   id: "row-12", line: 12, cells: { name: "Hex bolt M6", sku: "BOLT-6" },
+ *   standing: ReviewRow.standingOf(O.some(Problem.make({ kind: "unit", reason: O.some("Cost is missing") })))
+ * })
+ * const views = viewRows({ columns, recheck: O.none(), fixable: fixableBy([]), rejects: false, rows: [row], state: emptyState })
+ * const file = heldCsv({ views, columns, problemKinds, words: defaultReviewWords })
+ * file.split("\r\n")[1]
+ * // => "12,Cost is missing,Hex bolt M6,BOLT-6"
+ * ```
  */
 export const heldCsv = (input: {
   readonly views: ReadonlyArray<RowView>

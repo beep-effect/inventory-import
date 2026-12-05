@@ -1,9 +1,0 @@
-{
-  "packages/review/src/Draft/Act.rules.ts#@example": 2,
-  "packages/review/src/Draft/DraftWords.rules.ts#@example": 3,
-  "packages/review/src/Draft/DraftWords.rules.ts#@since": 1,
-  "packages/review/src/Draft/HeldCsv.rules.ts#@example": 1,
-  "packages/review/src/Grid/ColumnPlan.rules.ts#@example": 1,
-  "packages/review/src/Kept/Kept.atoms.ts#@example": 1,
-  "packages/review/src/SavedProgress/SavedProgress.rules.ts#@example": 1
-}
