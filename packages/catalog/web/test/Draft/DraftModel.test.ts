@@ -706,6 +706,78 @@ it.effect(
 )
 
 it.effect(
+  "Save again keeps a row included when a colleague put it back after the leave-out reply was lost",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const { storage } = yield* installTabStorage()
+    const world = yield* staged
+    const sender = yield* world.memberAs(ana)
+    const colleague = yield* world.memberAs(dana)
+    const retried = yield* Deferred.make<Effect.Success<ReturnType<typeof sender.DecideRow>>>()
+    const registry = yield* world.registryOver({
+      who: ana,
+      client: {
+        ...sender,
+        DecideRow: (...sent: Parameters<typeof sender.DecideRow>) =>
+          sender.DecideRow(...sent).pipe(Effect.tap((receipt) => Deferred.succeed(retried, receipt)))
+      }
+    })
+    const read = importReviewOf(importId)
+    yield* Effect.acquireRelease(
+      Effect.sync(() => registry.mount(read)),
+      (release) => Effect.sync(release)
+    )
+    const initial = yield* AtomRegistry.getResult(registry, read, { suspendOnWaiting: true }).pipe(Effect.orDie)
+    const tab = yield* Effect.fromOption(registry.get(thisTab)).pipe(Effect.orDie)
+    const key = reviewQueueKey({ organizationId, memberId: ana.id, importId, tab })
+    const original = QueuedReviewAct.make({ commandId: firstId, command: DecideRow.Command.make(press) })
+    const sent = yield* claimReviewAct({
+      key,
+      queue: [ActWaiting.make({ act: original })],
+      storage: progressStorage(sharedStorage)
+    }).pipe(Effect.flatMap(Effect.fromOption), Effect.orDie)
+    // The host accepts the command. Its reply never clears the browser's saved send.
+    const receipt = yield* sendQueuedReviewAct({ client: sender, act: sent.act }).pipe(Effect.orDie)
+    yield* world.drain
+
+    const leftOut = yield* colleague.ImportReview({ importId }).pipe(Effect.orDie)
+    expect(leftOut.decisions).toMatchObject([{ row: press.row, by: ana.id, decision: { place: { kind: "LeftOut" } } }])
+    const putBack = yield* queuePressOnReview({
+      importId,
+      commandId: RequestId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c62"),
+      read: leftOut,
+      press: Act.cases.Row.make({
+        type: "Row",
+        step: "put-back-row-2",
+        row: press.row,
+        label: "Put back row 2",
+        decision: ReviewDecision.make({ place: { kind: "Open" } })
+      })
+    }).pipe(Effect.orDie)
+    yield* sendQueuedReviewAct({ client: colleague, act: putBack }).pipe(Effect.orDie)
+    yield* world.drain
+    const included = yield* colleague.ImportReview({ importId }).pipe(Effect.orDie)
+    expect(included.progress).toEqual(initial.progress)
+    expect(A.some(included.decisions, (entry) => entry.decision.place.kind === "LeftOut")).toBe(false)
+
+    registry.set(retryLiveReviewOf(importId), undefined)
+    const replayReceipt = yield* Deferred.await(retried)
+    expect(replayReceipt).toEqual(receipt)
+    yield* world.drain
+    yield* AtomRegistry.toStream(registry, liveReviewWaitingOf(importId)).pipe(
+      Stream.filter((waiting) => waiting === 0),
+      Stream.take(1),
+      Stream.runDrain
+    )
+    expect(storage.getItem(key)).toBeNull()
+    const after = yield* sender.ImportReview({ importId }).pipe(Effect.orDie)
+    expect(after.decisions).toEqual(included.decisions)
+    expect(after.progress).toEqual(initial.progress)
+    const recorded = yield* sender.ImportActs.list(importId).pipe(Effect.orDie)
+    expect(recorded.entries).toHaveLength(2)
+  })
+)
+
+it.effect(
   "a refused choice in this tab leaves the closed tab's alternative available on the Review screen",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
     const { storage } = yield* installTabStorage()
