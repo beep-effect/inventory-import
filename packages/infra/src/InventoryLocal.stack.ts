@@ -193,4 +193,9 @@ export const localStack = (name: "inventory" | "inventory-preview") =>
     )
   )
 
+/**
+ * The inventory stack used by the local development entry point.
+ *
+ * @category programs
+ */
 export default localStack("inventory")

@@ -152,6 +152,8 @@ export declare namespace ReferenceValue {
  *
  * referencesIn({ text: "A=op://v/i/f\n# B=op://v/i/g\nC=hunter2", names: ["A", "B", "C"] }) // => { A: "op://v/i/f" }
  * ```
+ *
+ * @category getters
  */
 export const referencesIn = (input: {
   readonly text: string
@@ -192,6 +194,8 @@ const variablesOf = PlanSource.match({
  * const production = planFor("prod").pipe(Result.getOrThrow)
  * secretNamesOf(production) // => ["OPENROUTER_API_KEY", "SIGN_UP"]
  * ```
+ *
+ * @category getters
  */
 export const secretNamesOf = (plan: StagePlan): ReadonlyArray<string> => [
   ...variablesOf(plan.modelKey),

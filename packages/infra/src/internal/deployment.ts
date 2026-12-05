@@ -20,6 +20,8 @@ import { NonBlankSecret } from "./secret.ts"
 /**
  * A deploy flag as its variable holds it: `true` exactly when it is on, as `exactTrueOf` reads it back. It is the
  * encode of the flag's schema, so writing a flag cannot fail.
+ *
+ * @category formatting
  */
 export const exactTrueText = (on: boolean): string => String(on)
 
@@ -29,24 +31,38 @@ const ExactTrue = S.String.pipe(
   $I.annotate("ExactTrue", { description: "An opt-in setting enabled only by the exact string true" })
 )
 
-/** Read a deploy flag that defaults to false when absent. */
+/**
+ * Read a deploy flag that defaults to false when absent.
+ *
+ * @category constructors
+ */
 export const exactTrueOf = (variable: string): Config.Config<boolean> =>
   Config.schema(ExactTrue, variable).pipe(Config.withDefault(false))
 
-/** Read a secret if it contains a non-whitespace character. */
+/**
+ * Read a secret if it contains a non-whitespace character.
+ *
+ * @category constructors
+ */
 export const secretOf = (variable: string): Config.Config<O.Option<Redacted.Redacted<string>>> =>
   Config.Redacted(variable).pipe(
     Config.option,
     Config.map(O.filter((value) => value.pipe(Redacted.value, S.is(NonBlankSecret))))
   )
 
-/** Read text if the setting contains any bytes. */
+/**
+ * Read text if the setting contains any bytes.
+ *
+ * @category constructors
+ */
 export const textOf = (variable: string): Config.Config<O.Option<string>> =>
   Config.String(variable).pipe(Config.option, Config.map(O.flatMap(S.decodeOption(S.NonEmptyString))))
 
 /**
  * Read a secret if the setting contains any bytes, its bytes kept as given: the rule of `textOf`, for a value no log or
  * dashboard may show, so a Worker binds it as `secret_text` (Benjamin's decision of 2026-11-30, the invited emails).
+ *
+ * @category constructors
  */
 export const redactedTextOf = (variable: string): Config.Config<O.Option<Redacted.Redacted<string>>> =>
   Config.Redacted(variable).pipe(
@@ -54,14 +70,22 @@ export const redactedTextOf = (variable: string): Config.Config<O.Option<Redacte
     Config.map(O.filter((value) => value.pipe(Redacted.value, S.is(S.NonEmptyString))))
   )
 
-/** Preserve the setting sent to the Worker, refusing malformed invitations before deployment. */
+/**
+ * Preserve the setting sent to the Worker, refusing malformed invitations before deployment.
+ *
+ * @category constructors
+ */
 export const signUpListOf = (variable: string): Config.Config<O.Option<Redacted.Redacted<string>>> =>
   Config.schema(S.RedactedFromValue(SignUpSettingText), variable).pipe(
     Config.option,
     Config.map(O.filter((value) => value.pipe(Redacted.value, S.is(S.NonEmptyString))))
   )
 
-/** Read text if the setting contains a non-whitespace character, its bytes kept as given. */
+/**
+ * Read text if the setting contains a non-whitespace character, its bytes kept as given.
+ *
+ * @category constructors
+ */
 export const nonBlankTextOf = (variable: string): Config.Config<O.Option<string>> =>
   Config.String(variable).pipe(Config.option, Config.map(O.filter(S.is(NonBlankSecret))))
 
@@ -83,7 +107,11 @@ const Workflow = S.String.pipe(
   })
 )
 
-/** Whether the deploy runs in a workflow (`CI`), false when it is not set. */
+/**
+ * Whether the deploy runs in a workflow (`CI`), false when it is not set.
+ *
+ * @category constants
+ */
 export const inWorkflow: Config.Config<boolean> = Config.schema(Workflow, "CI").pipe(Config.withDefault(false))
 
 /** A Cloudflare account's id: 32 lower-case hex digits, as the dashboard shows it. */
@@ -94,6 +122,8 @@ const CloudflareAccountId = S.String.check(S.isPattern(/^[0-9a-f]{32}$/)).pipe(
 /**
  * Read a Cloudflare account's id: a missing or malformed one stops the deploy with a refusal naming the variable,
  * before it goes into a token's policy or a GitHub variable.
+ *
+ * @category constructors
  */
 export const accountIdOf = (variable: string): Config.Config<string> => Config.schema(CloudflareAccountId, variable)
 
@@ -102,7 +132,11 @@ const GitHubLogin = S.String.check(S.isPattern(/^[A-Za-z\d](?:[A-Za-z\d]|-(?=[A-
   $I.annotate("GitHubLogin", { description: "A GitHub login: letters, digits and single inner hyphens" })
 )
 
-/** Read a GitHub login: a missing or malformed one stops the deploy with a refusal naming the variable. */
+/**
+ * Read a GitHub login: a missing or malformed one stops the deploy with a refusal naming the variable.
+ *
+ * @category constructors
+ */
 export const loginOf = (variable: string): Config.Config<string> => Config.schema(GitHubLogin, variable)
 
 const decodeUrl = S.decodeUnknownOption(S.URLFromString)
@@ -121,6 +155,8 @@ const HttpAddressOrBlank = S.String.check(
  * Read an address if the setting contains a non-whitespace character, its bytes kept as given. A setting that holds
  * text but no `http` or `https` address (`cache.example`, with no scheme) stops the deploy with a refusal naming the
  * variable, instead of being written on as it is.
+ *
+ * @category constructors
  */
 export const httpAddressOf = (variable: string): Config.Config<O.Option<string>> =>
   Config.schema(HttpAddressOrBlank, variable).pipe(Config.option, Config.map(O.filter(S.is(NonBlankSecret))))
@@ -139,6 +175,8 @@ export interface Refusal {
  * A stack's refusals as the one failure Alchemy takes from a stack, a `ConfigError`, handed over where the stack is
  * declared (`Alchemy.Stack`). Each refusal stays typed until then (an unknown stage, a missing setting, 1Password
  * refusing), and Alchemy prints its message whole, the refusal kept as the cause. A `ConfigError` passes unchanged.
+ *
+ * @category combinators
  */
 export const refusalsAsConfig = <A, E extends Refusal, R>(
   effect: Effect.Effect<A, E | Config.ConfigError, R>

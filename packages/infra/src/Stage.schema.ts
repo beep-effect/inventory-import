@@ -36,6 +36,11 @@ export const ProductionStageName = S.Literal("prod").pipe(
 export type ProductionStageName = typeof ProductionStageName.Type
 
 export declare namespace ProductionStageName {
+  /**
+   * The production stage name accepted by Alchemy.
+   *
+   * @category models
+   */
   // literal-case: the stage name people supply to Alchemy's --stage option
   export type Encoded = "prod"
 }
@@ -57,6 +62,11 @@ export const StagingStageName = S.Literal("staging").pipe(
 export type StagingStageName = typeof StagingStageName.Type
 
 export declare namespace StagingStageName {
+  /**
+   * The shared staging name accepted by Alchemy.
+   *
+   * @category models
+   */
   // literal-case: the stage name people supply to Alchemy's --stage option
   export type Encoded = "staging"
 }
@@ -283,6 +293,11 @@ export const Seed = LiteralKit(["organizations", "accounts"]).pipe(
 export type Seed = typeof Seed.Type
 
 export declare namespace Seed {
+  /**
+   * The dataset name used to select seed SQL.
+   *
+   * @category models
+   */
   // literal-case: these members name SQL files in the seed directory
   export type Encoded = "organizations" | "accounts"
 }
@@ -646,7 +661,11 @@ export declare namespace CollectorAddress {
   export type Encoded = string
 }
 
-/** OTLP endpoints Cloudflare uses for a normalized collector address. */
+/**
+ * OTLP endpoints Cloudflare uses for a normalized collector address.
+ *
+ * @category getters
+ */
 export const collectorEndpoints = (address: CollectorAddress): { readonly traces: string; readonly logs: string } => ({
   traces: `${address}/v1/traces`,
   logs: `${address}/v1/logs`
@@ -1111,7 +1130,11 @@ export declare namespace PlanSource {
   export type Encoded = { readonly from: "Nowhere" } | { readonly from: "Environment"; readonly variable: string }
 }
 
-/** Where the stage's test accounts get their password. A test deploy mints its own and rehearsals in CI share one. */
+/**
+ * Where the stage's test accounts get their password. A test deploy mints its own and rehearsals in CI share one.
+ *
+ * @category getters
+ */
 export const testPasswordOf = (plan: StagePlan): TestPassword =>
   StagePlan.match(plan, {
     AuthIntegration: (): TestPassword => "None",

@@ -83,6 +83,11 @@ export const CacheVariable = LiteralKit([cacheApiVariable, cacheReadTokenVariabl
 export type CacheVariable = typeof CacheVariable.Type
 
 export declare namespace CacheVariable {
+  /**
+   * The environment name used for a remote cache setting.
+   *
+   * @category models
+   */
   // literal-case: names of GitHub Actions variables for the Turborepo cache
   export type Encoded = "TURBO_CACHE_API" | "TURBO_CACHE_READ_TOKEN" | "TURBO_CACHE_WRITE_TOKEN"
 }
@@ -158,6 +163,8 @@ export declare namespace IncompleteCacheSettings {
  * const missing = Result.isFailure(partial) ? partial.failure.missing : []
  * missing // => ["TURBO_CACHE_READ_TOKEN", "TURBO_CACHE_WRITE_TOKEN"]
  * ```
+ *
+ * @category getters
  */
 export const cacheSettingsOf = <Token>(given: {
   readonly api: O.Option<string>

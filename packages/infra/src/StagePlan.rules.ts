@@ -44,7 +44,26 @@ import {
 } from "./Stage.schema.ts"
 import { $I } from "./internal/identity.ts"
 
-export { previewAccessVariable, signUpVariable, testPasswordOf } from "./Stage.schema.ts"
+/**
+ * The environment key holding the preview access list.
+ *
+ * @category constants
+ */
+export { previewAccessVariable } from "./Stage.schema.ts"
+
+/**
+ * The environment key controlling sign-up.
+ *
+ * @category constants
+ */
+export { signUpVariable } from "./Stage.schema.ts"
+
+/**
+ * Read the test-account password policy for a stage.
+ *
+ * @category getters
+ */
+export { testPasswordOf } from "./Stage.schema.ts"
 
 /**
  * A stage name that is none of the six kinds
@@ -91,6 +110,8 @@ export declare namespace UnknownStage {
  * const unknown = kindOf("live_ben")
  * Result.isFailure(unknown) // => true
  * ```
+ *
+ * @category converting
  */
 export const kindOf = (stage: string): Result.Result<StageKind, UnknownStage> =>
   Result.fromOption(
@@ -114,6 +135,8 @@ export const kindOf = (stage: string): Result.Result<StageKind, UnknownStage> =>
  * prod.modelKey.from // => "Environment"
  * preview.modelKey.from // => "Nowhere"
  * ```
+ *
+ * @category constructors
  */
 export const planFor = (stage: string): Result.Result<StagePlan, UnknownStage> =>
   Result.map(kindOf(stage), (kind): StagePlan =>
@@ -161,6 +184,11 @@ export const EveryPreview = S.Literal(anyPreviewStage).pipe(
 export type EveryPreview = typeof EveryPreview.Type
 
 export declare namespace EveryPreview {
+  /**
+   * The label for a setting shared by all numbered previews.
+   *
+   * @category models
+   */
   // literal-case: the shared preview stage name used to report deploy settings
   export type Encoded = "pr-<number>"
 }
@@ -251,6 +279,8 @@ export declare namespace MissingPreviewPassword {
  * const reason = Result.isFailure(decision) ? decision.failure._tag : ""
  * reason // => "MissingPreviewPassword"
  * ```
+ *
+ * @category getters
  */
 export const givenTestPassword = <Password>(input: {
   readonly stage: PreviewSettingStage
@@ -290,6 +320,8 @@ export const localSettingNames = [
  * disk, in folders named after the Worker, are found again on the next start. `-` for `_`, as Alchemy names a Worker;
  * a personal stage's name is lower case already (`PersonalStageName`).
  *
+ * **Details**
+ *
  * The name is also how one Worker finds another under `alchemy dev`: the site's `MODEL` binding is looked up by name in
  * Alchemy's one dev registry for the whole machine (`~/.local/state/alchemy/registry`), and the newest Worker of a
  * name takes it over. So a linked worktree (`linkedWorktree`, its folder's absolute path) adds a mark of its own: two
@@ -305,6 +337,8 @@ export const localSettingNames = [
  *
  * localWorkerName({ stage: "dev_ada", worker: "model", linkedWorktree: O.none() }) // => "inventory-model-dev-ada"
  * ```
+ *
+ * @category formatting
  */
 export const localWorkerName = (input: {
   readonly stage: string
@@ -733,6 +767,8 @@ export declare namespace MissingPreviewToken {
  * const reason = Result.isFailure(decision) ? decision.failure._tag : ""
  * reason // => "MissingPreviewToken"
  * ```
+ *
+ * @category getters
  */
 export const givenPreviewToken = <Token>(given: O.Option<Token>): Result.Result<Token, MissingPreviewToken> =>
   Result.fromOption(given, () => MissingPreviewToken.make({ variable: previewTokenVariable }))
@@ -809,6 +845,8 @@ export declare namespace MissingModelKey {
  * const unused = modelKeyFor({ stage: "pr-42", source: preview.modelKey, key: O.some("unused"), withoutOnPurpose: false })
  * unused // => Result.succeed(O.none())
  * ```
+ *
+ * @category getters
  */
 export const modelKeyFor = <Key>(input: {
   readonly stage: StageName
