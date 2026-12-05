@@ -1,4 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
+import { assertNone } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as HashMap from "effect/HashMap"
@@ -21,7 +22,7 @@ import { Metadata } from "@inventory/data-table/Metadata.rules"
 import type { CellReadingProps } from "@inventory/data-table/NamedCell.rules"
 import { NamedCell } from "@inventory/data-table/NamedCell.rules"
 
-import { catalogKit, Cents, CentsType, Money, Sku, testFloor } from "./Table.fixture.ts"
+import { Cents, CentsType, Money, Sku, catalogKit, testFloor } from "./Table.fixture.ts"
 import { TablePreview } from "./TablePreview.fixture.ts"
 
 const markup = (drawn: Drawn): string =>
@@ -161,7 +162,7 @@ describe("a named cell in a column", () => {
       ["at", "Property"],
       ["count", "DataType"]
     ])
-    expect(O.isNone(column("at").writes)).toBe(true)
+    assertNone(column("at").writes)
     expect(A.flatMap(table.columns, (found) => found.problems)).toEqual([])
     const floorGroups = O.getOrThrow(A.head(TablePreview.of(metadata, kit).columns("groups").columns))
     expect(A.map(floorGroups.problems, (problem) => problem._tag)).toEqual(["NestedNotDrawn"])
@@ -241,6 +242,6 @@ describe("a value type's words", () => {
     })
     const say = O.getOrThrow(entry.words)
     expect([say(250), say(-1), say("250")]).toEqual([O.some("250 cents"), O.none(), O.none()])
-    expect(O.isNone(Kit.valueType(CentsType).words)).toBe(true)
+    assertNone(Kit.valueType(CentsType).words)
   })
 })

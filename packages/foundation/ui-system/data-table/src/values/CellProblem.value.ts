@@ -57,7 +57,7 @@ export declare namespace CellProblem {
     export interface Encoded {
       readonly _tag: "CellShapeRefused"
       readonly cell: CellName.Encoded
-      readonly fields: readonly [UntypedField.Encoded, ...Array<UntypedField.Encoded>]
+      readonly fields: readonly [UntypedField.Encoded, ...ReadonlyArray<UntypedField.Encoded>]
     }
   }
   /** A second cell of a name already taken. */

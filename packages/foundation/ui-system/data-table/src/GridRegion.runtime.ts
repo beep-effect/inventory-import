@@ -25,7 +25,7 @@ import { gridMarks } from "./GridRegion.data.ts"
 import { getIsEditableTarget } from "./MenuKeys.rules.ts"
 import { EditAccess, EditIntent } from "./values/EditorKey.value.ts"
 import type { GridCell, GridFocus, GridLine, GridOutline } from "./values/GridState.value.ts"
-import { GridAt, GridIntent, GridLine as Line, GridState } from "./values/GridState.value.ts"
+import { GridAt, GridIntent, GridState, GridLine as Line } from "./values/GridState.value.ts"
 import type { BodyLineKind } from "./values/RowWindow.value.ts"
 
 const handleSelector = "[data-slot=column-resize-handle]"

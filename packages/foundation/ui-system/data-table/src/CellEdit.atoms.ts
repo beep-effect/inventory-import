@@ -26,9 +26,9 @@ import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import { perKey } from "@beep/browser/PerKey"
 import type { Revision } from "@beep/table-schema/Edit"
 import {
-  ColumnAccess,
   CellAt,
   CellEdit,
+  ColumnAccess,
   EditLog,
   EditProblem,
   EditValue,
@@ -52,9 +52,9 @@ import {
   refusedSentence,
   savedSentence,
   sending,
-  undoneSentence,
   undoOf,
-  undoRefusedSentence
+  undoRefusedSentence,
+  undoneSentence
 } from "./EditLog.rules.ts"
 import { editorOf } from "./EditPolicy.rules.ts"
 import type { ColumnReading, EditReading, ReadColumn } from "./EditReading.rules.ts"

@@ -40,7 +40,7 @@ const localInstant = (day: string, later: number, hours: number, minutes: number
       draft.setFullYear(year, month - 1, date + later)
       draft.setHours(hours, minutes, seconds, ms)
     })
-    // A day that does not exist ("2024-02-30") rolls into the next month: it is not a day.
+    // A day that does not exist (the thirtieth of February) rolls into the next month: it is not a day.
     return later === 0 && dayOf(made) !== day ? O.none() : O.some(made)
   })
 

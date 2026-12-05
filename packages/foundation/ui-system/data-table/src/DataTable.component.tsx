@@ -282,7 +282,9 @@ export const DataTable = (props: DataTableProps) => {
  *
  * @category components
  */
-export const DataTableSpacer = (props: { readonly columns: number; readonly height: number }) => (
+type DataTableSpacerProps = { readonly columns: number; readonly height: number }
+
+export const DataTableSpacer = (props: DataTableSpacerProps) => (
   <TableRow aria-hidden className="border-0 hover:bg-transparent">
     <TableCell colSpan={Num.max(props.columns, 1)} className="border-0 p-0" style={{ height: `${props.height}px` }} />
   </TableRow>
@@ -372,7 +374,9 @@ const focusIn = (cell: Element | null, selector: string): void =>
  *
  * @category components
  */
-export const DataTableResizeHandle = (props: { readonly resize: ColumnResize }) => {
+type DataTableResizeHandleProps = { readonly resize: ColumnResize }
+
+export const DataTableResizeHandle = (props: DataTableResizeHandleProps) => {
   const resize = props.resize
   return (
     <div

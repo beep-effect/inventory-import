@@ -7,7 +7,6 @@
  */
 
 import { useAtom, useAtomValue } from "@effect/atom-react"
-import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
@@ -29,7 +28,7 @@ import { facetedRange, getRangeFilterBounds, getRangeStep, getValidRangeFilterBo
 
 const INVALID_RING_DELAY_MS = 500
 
-type RangeValue = [number, number]
+type RangeValue = readonly [number, number]
 
 /**
  * What {@link DataTableSliderFilter} takes.
@@ -152,11 +151,12 @@ export const DataTableSliderFilter = ({
     if (event.key === "Enter") onDraftCommit()
   }
 
-  function onSliderValueChange(value: RangeValue) {
-    if (A.isArray(value) && value.length === 2) {
+  function onSliderValueChange(value: ReadonlyArray<number>) {
+    const [start, end] = value
+    if (value.length === 2 && start !== undefined && end !== undefined) {
       setDrafts([null, null])
       onInvalidChange(false)
-      setRangeFilter([value[0], value[1]])
+      setRangeFilter([start, end])
     }
   }
 
@@ -254,7 +254,7 @@ export const DataTableSliderFilter = ({
             min={min}
             max={max}
             step={step}
-            value={range}
+            value={[range[0], range[1]]}
             onValueChange={onSliderValueChange}
           />
         </div>

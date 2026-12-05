@@ -104,7 +104,7 @@ export interface Override<Row, A> {
  */
 export type ColumnProblem = Data.TaggedEnum<{
   /** The property names a value type the kit has on another data type: the floor drew it instead. */
-  ValueTypeOnOtherDataType: {
+  readonly ValueTypeOnOtherDataType: {
     readonly identity: ValueTypeApiName
     readonly entry: PropertyTypeKind
     readonly property: PropertyTypeKind
@@ -117,7 +117,7 @@ export type ColumnProblem = Data.TaggedEnum<{
    * how a nested value is drawn is not; that decision leaves it to the cells' step, and until then the floor draws it
    * as a count, never bare (its column problem says why), or as "not shown". Not asked yet.
    */
-  NestedNotDrawn: { readonly path: ReadonlyArray<string> }
+  readonly NestedNotDrawn: { readonly path: ReadonlyArray<string> }
 }>
 
 /**

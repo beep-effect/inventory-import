@@ -26,13 +26,17 @@ interface Row {
   readonly colour: O.Option<string>
 }
 
-const someRows = S.Struct({
-  size: S.UndefinedOr(S.Int.check(S.isGreaterThanOrEqualTo(0), S.isLessThanOrEqualTo(4))),
-  unit: S.UndefinedOr(S.Literals(["EA", "BX"])),
-  colour: S.UndefinedOr(S.Literals(["red", "blue", "green"]))
-}).pipe(S.Array)
+class SomeRow extends S.Opaque<SomeRow, { readonly brand: unique symbol }>()(
+  S.Struct({
+    size: S.UndefinedOr(S.Int.check(S.isGreaterThanOrEqualTo(0), S.isLessThanOrEqualTo(4))),
+    unit: S.UndefinedOr(S.Literals(["Ea", "Bx"])),
+    colour: S.UndefinedOr(S.Literals(["Red", "Blue", "Green"]))
+  })
+) {}
 
-const rowsOf = (drawn: typeof someRows.Type): ReadonlyArray<Row> =>
+const someRows = S.Array(SomeRow)
+
+const rowsOf = (drawn: ReadonlyArray<SomeRow>): ReadonlyArray<Row> =>
   A.map(drawn, (row, at) => ({
     id: `r${at}`,
     size: O.fromUndefinedOr(row.size),

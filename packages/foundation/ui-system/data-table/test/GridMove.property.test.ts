@@ -107,7 +107,7 @@ describe("a key press over any grid", () => {
         ...outline,
         lines: [
           A.getUnsafe(outline.lines, 0),
-          ...A.filter(outline.lines.slice(1, -1), (_, index) => index % 2 === 0),
+          ...A.filter(A.dropRight(A.drop(outline.lines, 1), 1), (_, index) => index % 2 === 0),
           A.getUnsafe(outline.lines, outline.lines.length - 1)
         ],
         columns: [A.getUnsafe(outline.columns, outline.columns.length - 1)]

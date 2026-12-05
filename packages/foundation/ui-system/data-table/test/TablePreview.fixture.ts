@@ -14,7 +14,7 @@ import { Metadata } from "@inventory/data-table/Metadata.rules"
 import type { Override, ResolvedColumn } from "@inventory/data-table/Resolve.rules"
 import { resolve, resolveReader } from "@inventory/data-table/Resolve.rules"
 import type { Once, Table } from "@inventory/data-table/Table.rules"
-import { catalogued, TableProblem } from "@inventory/data-table/Table.rules"
+import { TableProblem, catalogued } from "@inventory/data-table/Table.rules"
 
 interface Preview<Row, Names extends ReadonlyArray<ColumnName<Row>>> extends Table<Row, Names> {
   readonly column: <K extends Names[number]>(name: K, override: Override<Row, Present<Row[K]>>) => Preview<Row, Names>

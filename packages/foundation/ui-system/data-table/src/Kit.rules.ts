@@ -104,11 +104,11 @@ export type DataTypeEntries = { readonly [T in PropertyTypeKind]: Entry<DecodedV
  * @category models
  */
 export type Drawn = Data.TaggedEnum<{
-  Blank: {}
-  Missing: {}
-  Shown: { readonly element: React.ReactElement }
-  Mismatch: { readonly expected: string }
-  Refused: { readonly reason: FormatRefusedReason; readonly text: string }
+  readonly Blank: {}
+  readonly Missing: {}
+  readonly Shown: { readonly element: React.ReactElement }
+  readonly Mismatch: { readonly expected: string }
+  readonly Refused: { readonly reason: FormatRefusedReason; readonly text: string }
 }>
 
 /**

@@ -30,15 +30,15 @@ describe("the title column's place", () => {
   it.effect(
     "names the title's column when it is drawn and the first otherwise, over any drawn columns",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const columns = Arbitrary.schema(S.Literals(["name", "sku", "uom", "tags"]).pipe(S.UndefinedOr, S.Array))
+      const columns = Arbitrary.schema(S.Literals(["Name", "Sku", "Uom", "Tags"]).pipe(S.UndefinedOr, S.Array))
       const result = yield* Arbitrary.checkEffect(
         columns,
         (names) => {
-          const at = titleAt(drawn(names), "name")
-          const first = A.findFirstIndex(names, (name) => name === "name")
+          const at = titleAt(drawn(names), "Name")
+          const first = A.findFirstIndex(names, (name) => name === "Name")
           return O.match(first, {
             onNone: () => at === 0,
-            onSome: (index) => at === index && names[at] === "name"
+            onSome: (index) => at === index && names[at] === "Name"
           })
         },
         { runs: 200 }

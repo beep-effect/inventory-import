@@ -35,34 +35,50 @@ import type { CellProps } from "./Kit.rules.ts"
 import { defaultLabel } from "./Label.rules.ts"
 import { isBlank } from "./Order.rules.ts"
 
+type CellTitledTextProps = { readonly text: string }
+
 // A cell's text with that text on hover, as today's held list sets a plain-text cell: a column cut short still says
 // the whole value.
-export const CellTitledText = (props: { readonly text: string }) => <span title={props.text}>{props.text}</span>
+export const CellTitledText = (props: CellTitledTextProps) => <span title={props.text}>{props.text}</span>
 
-export const CellNumber = (props: CellProps<number | bigint>) => <CellTitledText text={formatWhole(props.value)} />
+type CellNumberProps = CellProps<number | bigint>
 
-export const CellFloat = (props: CellProps<number>) => <CellTitledText text={formatFloat(props.value)} />
+export const CellNumber = (props: CellNumberProps) => <CellTitledText text={formatWhole(props.value)} />
+
+type CellFloatProps = CellProps<number>
+
+export const CellFloat = (props: CellFloatProps) => <CellTitledText text={formatFloat(props.value)} />
+
+type CellTextProps = CellProps<string>
 
 // An empty text is blank to the whole interpreter (R5, `isBlank`): the cell says it as one, as "is empty" finds it.
-export const CellText = (props: CellProps<string>) =>
+export const CellText = (props: CellTextProps) =>
   isBlank(O.some(props.value)) ? <NotSet /> : <CellTitledText text={props.value} />
 
-export const CellDecimal = (props: CellProps<BigDecimal.BigDecimal>) => (
-  <CellTitledText text={formatDecimal(props.value)} />
-)
+type CellDecimalProps = CellProps<BigDecimal.BigDecimal>
+
+export const CellDecimal = (props: CellDecimalProps) => <CellTitledText text={formatDecimal(props.value)} />
+
+type CellDateProps = CellProps<CalendarDay>
 
 // A day reads as written, year-month-day, in figures that line up (and with no hover title, as today's Items day
 // cells), as the decision "a day in a table reads as written" says.
-export const CellDate = (props: CellProps<CalendarDay>) => <span className="tabular-nums">{props.value}</span>
+export const CellDate = (props: CellDateProps) => <span className="tabular-nums">{props.value}</span>
 
-export const CellTimestamp = (props: CellProps<DateTime.Utc>) => when(props.value)
+type CellTimestampProps = CellProps<DateTime.Utc>
 
-export const CellBoolean = (props: CellProps<boolean>) => (
+export const CellTimestamp = (props: CellTimestampProps) => when(props.value)
+
+type CellBooleanProps = CellProps<boolean>
+
+export const CellBoolean = (props: CellBooleanProps) => (
   <CellTitledText text={props.value ? cellWords.yes : cellWords.no} />
 )
 
+type CellTagProps = CellProps<ReadonlyArray<unknown>>
+
 // A list: its words as outline badges, anything else counted. An empty list is a value that is not set.
-export const CellTag = (props: CellProps<ReadonlyArray<unknown>>) => {
+export const CellTag = (props: CellTagProps) => {
   const words = A.filter(props.value, P.isString)
   const others = props.value.length - words.length
   return A.isReadonlyArrayEmpty(props.value) ? (
@@ -93,7 +109,9 @@ const fieldText = (value: unknown): string =>
           ? formatDecimal(value)
           : cellWords.notShown
 
-export const CellFields = (props: CellProps<{ readonly [field: string]: unknown }>) => (
+type CellFieldsProps = CellProps<{ readonly [field: string]: unknown }>
+
+export const CellFields = (props: CellFieldsProps) => (
   <span className="text-muted-foreground">
     {pipe(
       R.toEntries(props.value),
@@ -103,11 +121,17 @@ export const CellFields = (props: CellProps<{ readonly [field: string]: unknown 
   </span>
 )
 
-export const CellCode = (props: CellProps<string>) => <Code>{props.value}</Code>
+type CellCodeProps = CellProps<string>
 
-export const CellMoney = (props: CellProps<BigDecimal.BigDecimal>) => <CellTitledText text={formatMoney(props.value)} />
+export const CellCode = (props: CellCodeProps) => <Code>{props.value}</Code>
 
-export const CellMoneyTotal = (props: CellProps<BigDecimal.BigDecimal>) => formatMoneyTotal(props.value)
+type CellMoneyProps = CellProps<BigDecimal.BigDecimal>
+
+export const CellMoney = (props: CellMoneyProps) => <CellTitledText text={formatMoney(props.value)} />
+
+type CellMoneyTotalProps = CellProps<BigDecimal.BigDecimal>
+
+export const CellMoneyTotal = (props: CellMoneyTotalProps) => formatMoneyTotal(props.value)
 
 export const CellBlank = () => <NotSet />
 

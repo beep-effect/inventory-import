@@ -1139,10 +1139,10 @@ export const operandOf: {
  * @category models
  */
 export type DraftProblem = Data.TaggedEnum<{
-  Unreadable: { readonly kind: PropertyTypeKind; readonly index: number }
-  NoneChosen: {}
-  OneEnd: {}
-  Reversed: {}
+  readonly Unreadable: { readonly kind: PropertyTypeKind; readonly index: number }
+  readonly NoneChosen: {}
+  readonly OneEnd: {}
+  readonly Reversed: {}
 }>
 
 /**

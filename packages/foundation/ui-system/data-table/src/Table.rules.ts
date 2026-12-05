@@ -17,7 +17,7 @@ import { ColumnAccess } from "@beep/table-schema/Edit"
 import { FormatParameters } from "@beep/table-schema/FormatChoice"
 import type { ObjectType } from "@beep/table-schema/ObjectType"
 import type { PropertyOrdering } from "@beep/table-schema/Ordering"
-import { isAddressKey, TableKeep } from "@beep/table-schema/TableAddress"
+import { TableKeep, isAddressKey } from "@beep/table-schema/TableAddress"
 import {
   ColumnDrawing,
   ColumnOpening,
@@ -63,20 +63,20 @@ export type Once<Names extends ReadonlyArray<string>> = number extends Names["le
  */
 export type TableProblem = Data.TaggedEnum<{
   /** A name the metadata has no property of: no column was made for it. */
-  NotAProperty: { readonly name: string }
+  readonly NotAProperty: { readonly name: string }
   /** A name given again: the first stays, and the later one is dropped. */
-  NamedTwice: { readonly name: string }
+  readonly NamedTwice: { readonly name: string }
   /** An override of a name the table does not show: nothing changed. */
-  NotAColumn: { readonly name: string }
+  readonly NotAColumn: { readonly name: string }
   /** An override's format the column's data type does not admit, or whose sibling is missing or not text. */
-  FormatRefused: { readonly name: string; readonly violation: FormatViolation }
+  readonly FormatRefused: { readonly name: string; readonly violation: FormatViolation }
   /** An override that gives both a cell (written or named) and a format: the cell draws, and the format is never used. */
-  CellAndFormat: { readonly name: string }
+  readonly CellAndFormat: { readonly name: string }
   /**
    * A column named as one of the address's own keys (`group`, `sort`): its filter would be read as the view or the
    * query. The column is made; the name is said.
    */
-  NameIsAKey: { readonly name: string }
+  readonly NameIsAKey: { readonly name: string }
 }>
 
 /**
@@ -360,8 +360,8 @@ export const Table = {
 }
 
 type BuildFailure = Data.TaggedEnum<{
-  Untyped: { readonly fields: A.NonEmptyReadonlyArray<UntypedField> }
-  InvalidDefinition: { readonly problems: A.NonEmptyReadonlyArray<DefinitionProblem> }
+  readonly Untyped: { readonly fields: A.NonEmptyReadonlyArray<UntypedField> }
+  readonly InvalidDefinition: { readonly problems: A.NonEmptyReadonlyArray<DefinitionProblem> }
 }>
 
 const BuildFailure = Data.taggedEnum<BuildFailure>()

@@ -9,7 +9,7 @@
 import * as Data from "effect/Data"
 import type * as Effect from "effect/Effect"
 
-import type { CellEdit, EditProblem, Revision, RecordKey } from "@beep/table-schema/Edit"
+import type { CellEdit, EditProblem, RecordKey, Revision } from "@beep/table-schema/Edit"
 
 /**
  * Why a source did not save an edit. Nothing was written. Made and read only in memory, and generic in the row a
@@ -19,15 +19,15 @@ import type { CellEdit, EditProblem, Revision, RecordKey } from "@beep/table-sch
  */
 export type SaveRefused<Row> = Data.TaggedEnum<{
   /** The source's own check refused the value: the column and the words. */
-  Invalid: { readonly problem: EditProblem }
+  readonly Invalid: { readonly problem: EditProblem }
   /** Someone saved the record after the edit's revision, to another value: the record as it is now. */
-  ChangedMeanwhile: { readonly stored: Row; readonly revision: Revision }
+  readonly ChangedMeanwhile: { readonly stored: Row; readonly revision: Revision }
   /** The person may not change this record now. */
-  NotAllowed: { readonly problem: EditProblem }
+  readonly NotAllowed: { readonly problem: EditProblem }
   /** The source did not answer. */
-  Unavailable: { readonly problem: EditProblem }
+  readonly Unavailable: { readonly problem: EditProblem }
   /** The record is not there any more. */
-  Gone: { readonly row: RecordKey }
+  readonly Gone: { readonly row: RecordKey }
 }>
 
 interface SaveRefusedDefinition extends Data.TaggedEnum.WithGenerics<1> {

@@ -75,7 +75,7 @@ export declare namespace ValueTypeProblem {
       readonly _tag: "OffersOutsidePolicy"
       readonly identity?: ValueTypeApiName.Encoded
       readonly dataType: PropertyTypeKind.Encoded
-      readonly offers: readonly [string, ...Array<string>]
+      readonly offers: readonly [string, ...ReadonlyArray<string>]
     }
   }
   export type Encoded = Unidentified.Encoded | DuplicateIdentity.Encoded | OffersOutsidePolicy.Encoded

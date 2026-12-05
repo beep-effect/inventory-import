@@ -2,6 +2,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
 import * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
@@ -578,23 +579,26 @@ describe("the query as data", () => {
     expect([TableQuery.empty.where, TableQuery.empty.orderBy, TableQuery.empty.search]).toEqual([O.none(), [], ""])
   })
 
-  it("round-trips a query through its encoded form and refuses a search over 200 characters", () => {
-    const query = TableQuery.make({
-      where: O.some(FilterBehavior.every([FilterBehavior.containsText("name", "steel")])),
-      orderBy: [PropertyOrdering.make({ property: PropertyApiName.make("name"), direction: O.some("Desc") })],
-      search: "tube"
+  it.effect(
+    "round-trips a query through its encoded form and refuses a search over 200 characters",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const query = TableQuery.make({
+        where: O.some(FilterBehavior.every([FilterBehavior.containsText("name", "steel")])),
+        orderBy: [PropertyOrdering.make({ property: PropertyApiName.make("name"), direction: O.some("Desc") })],
+        search: "tube"
+      })
+      const encoded = Result.getOrThrow(S.encodeResult(TableQuery)(query))
+      expect(encoded).toEqual({
+        where: {
+          type: "And",
+          filters: [{ type: "ContainsText", property: { type: "Property", apiName: "name" }, value: "steel" }]
+        },
+        orderBy: [{ property: "name", direction: "Desc" }],
+        search: "tube",
+        within: []
+      })
+      expect(Result.getOrThrow(S.decodeResult(TableQuery)(encoded))).toEqual(query)
+      yield* S.decodeEffect(TableQuery)({ search: Str.repeat(201)("x") }).pipe(Effect.flip, Effect.orDie)
     })
-    const encoded = Result.getOrThrow(S.encodeResult(TableQuery)(query))
-    expect(encoded).toEqual({
-      where: {
-        type: "And",
-        filters: [{ type: "ContainsText", property: { type: "Property", apiName: "name" }, value: "steel" }]
-      },
-      orderBy: [{ property: "name", direction: "Desc" }],
-      search: "tube",
-      within: []
-    })
-    expect(Result.getOrThrow(S.decodeResult(TableQuery)(encoded))).toEqual(query)
-    expect(Result.isFailure(S.decodeResult(TableQuery)({ search: Str.repeat(201)("x") }))).toBe(true)
-  })
+  )
 })

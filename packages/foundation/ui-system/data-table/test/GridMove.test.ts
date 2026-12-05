@@ -44,7 +44,12 @@ const grouped: GridOutline = {
   page: 2
 }
 
-const at = (outline: GridOutline, line: string, column: string, more: { control?: boolean; handle?: boolean } = {}) =>
+const at = (
+  outline: GridOutline,
+  line: string,
+  column: string,
+  more: { readonly control?: boolean; readonly handle?: boolean } = {}
+) =>
   GridAt.make({
     focus: settle(outline, O.some(GridFocus.make({ cell: { line, column }, line: 0, column: 0 }))),
     control: more.control ?? false,
@@ -99,7 +104,7 @@ describe("the keys the grid reads", () => {
         ],
         A.map(gridKeyOf)
       )
-    ).toEqual(Array.from({ length: 10 }, () => O.none()))
+    ).toEqual(A.makeBy(10, () => O.none()))
   })
 })
 
