@@ -246,8 +246,9 @@ The workflows' steps that were inline shell or script, as commands (`goals/comma
 | `bun run beep ci security` | `fallow.yml`, job `audit`: fallow's security candidates on the lines changed since a commit (`fallow security --changed-since <base>`), as a Markdown table in the run's summary and, with a pull request, in its sticky comment (the one that starts `<!-- fallow-security -->`, edited, or added). Advisory: a finding never fails it. |
 | `bun run beep ci fallow-tests` | Fails when an introduced test function exceeds a cyclomatic or cognitive limit in the native Fallow audit report. Lists each blocking function with its measured scores and limits. |
 | `bun run beep ci nightly-failed` | `proofs-nightly.yml`, each job after a failure: comments `<sentence>: <the run's address>` on the open issue labelled `proofs-nightly`, or opens "The nightly proofs failed" with it, through `gh api` (`GH_TOKEN`). The address is built from `GITHUB_SERVER_URL`, `GITHUB_REPOSITORY` and `GITHUB_RUN_ID`, which the runner sets; one unset is a failure that names it. |
-| `bun run beep ci pre-push` | Called by Lefthook with Git's pre-push arguments and standard input. Checks the prospective merge of every pushed feature-branch commit with freshly fetched main. |
-| `bun run beep ci preflight` | Run the same offline checks as the pre-push hook in a temporary clone. Prints the tested commit, base, tree, job selections and steps that require Actions or Cloudflare. |
+| `bun run beep ci pre-push` | Called by Lefthook with Git's pre-push arguments and standard input. Checks the prospective merge of every pushed feature-branch commit with freshly fetched main, in clones in one lease folder on disk (`~/.cache/beep/pre-push/<repository>/<lease>`, never on a tmpfs). Its install and steps keep the host's TMPDIR. It first removes the leases whose process is gone, and its own lease is removed when it ends. |
+| `bun run beep ci preflight` | Run the same offline checks as the pre-push hook in a clone in its lease folder on disk. Prints the leases it removed, its lease, the tested commit, base, tree, job selections, steps that require Actions or Cloudflare, and how many minutes it took. |
+| `bun run beep ci leftovers` | Lists the publication check's leases in `~/.cache/beep/pre-push/<repository>/` and under `refs/beep/pre-push/` (LIVE, DEAD, or DOUBT when the owner cannot be proved gone), names that are no lease (STRAY, never removed), and the hook's old unmarked leftovers: `beep-pre-push-*`, `beep-base-*` and `beep-baseline-*` folders in TMPDIR, /tmp and each `--legacy-in` folder, with size and age, and `refs/beep/pre-push/beep-base-*` refs. Exits 0 whenever git can read the repository, a lease folder on a tmpfs included. With `--remove` it runs the sweep a push runs at its start, then removes the old folders and refs that prove they are this repository's hook's, that no process has open, while no other pre-push hook (`pr ready` included) runs, and in which nothing was touched for two hours. Nothing is deleted without the flag, and nothing is removed where /proc or its processes cannot be read or from inside a PID namespace of its own. |
 
 ### `bun run beep conflicts`
 
@@ -567,7 +568,9 @@ Write secrets directly to 1Password and print their receipts.
 | Command | What it does |
 | --- | --- |
 | `bun run beep secrets generate-password` | Generate and store a password in 1Password, then print its receipt after read-back. |
+| `bun run beep secrets import-qr` | Store a TOTP enrollment QR from a local image, then print its receipt after read-back. |
 | `bun run beep secrets mint-github` | Mint a GitHub App installation token for one repository with read-only metadata access, then store and verify it in 1Password. |
+| `bun run beep secrets paste` | Accept one copy and paste in a disposable browser and masked KDE dialog, then print its receipt. |
 
 ### `bun run beep scripts`
 
@@ -611,6 +614,7 @@ Enroll a machine, schedule capture and delivery, and rebuild the coding-agent re
 | `bun run beep agents rates` | Print private coverage and separate thirty-day rework and red-main rates by recorded Claude Code model and effort |
 | `bun run beep agents replay-candidates` | Cut a replay candidate from each session linked to a merge the outcomes mark reworked or reverted, and keep it on the loop's prefix of the private bucket with AGENT_LOOP. Prints the sessions read, the candidates written, and each merge it could not judge or cut, with the reason |
 | `bun run beep agents loop-proposal` | Count private replay cases of one assessed pattern against current Witness records and optionally publish the one checked change. |
+| `bun run beep agents loop-weekly` | Run the weekly private review for an enrolled repository and publish a qualifying proposal. |
 
 ## `bun run beep app`
 
@@ -649,6 +653,7 @@ Sign-in's tables
 | --- | --- |
 | `bun run beep app auth schema` | Print the SQL Better Auth still needs after migrations/, or say that nothing is missing |
 | `bun run beep app auth trial` | Verify the deployed integration hostname, both Worker bindings and the trial branch. |
+| `bun run beep app auth trial-providers` | Check the configured preview Cloudflare account and free Neon organization. |
 
 ### `bun run beep app dev`
 

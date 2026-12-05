@@ -1170,7 +1170,9 @@ export const DataTableScreen = () => {
           // Each table keyed by its binding: switching tabs makes every menu's state again over that table's query.
           EveryType: () =>
             Result.match(everyTypeBinding, {
-              onFailure: (fields) => <UntypedNote fields={fields} />,
+              onFailure: (failure) => failure._tag === "Untyped"
+                ? <UntypedNote fields={failure.fields} />
+                : <p role="alert">Could not read the table definition.</p>,
               onSuccess: (binding) => (
                 <BoundTable
                   key={binding.id}
@@ -1182,7 +1184,9 @@ export const DataTableScreen = () => {
           Derived: () =>
             Result.match(itemsBinding, {
               // The row could not be typed: the refusal, never a guess at a table.
-              onFailure: (fields) => <UntypedNote fields={fields} />,
+              onFailure: (failure) => failure._tag === "Untyped"
+                ? <UntypedNote fields={failure.fields} />
+                : <p role="alert">Could not read the table definition.</p>,
               onSuccess: (binding) => (
                 <BoundTable
                   key={binding.id}

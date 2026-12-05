@@ -9,6 +9,7 @@
   "exports": {
     "./package.json": "./package.json",
     "./AgentRecord": "./src/AgentRecord.stack.ts",
+    "./AuthTrialWorkflow": "./src/AuthTrialWorkflow.stack.ts",
     "./GitHub": "./src/GitHub.stack.ts",
     "./InfraStage": "./src/InfraStage.service.ts",
     "./OpReferences": "./src/OpReferences.rules.ts",

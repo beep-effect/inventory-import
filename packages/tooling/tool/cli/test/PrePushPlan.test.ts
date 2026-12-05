@@ -355,7 +355,7 @@ describe("the push's plan", () => {
 })
 
 describe("a step's environment", () => {
-  it("is the clone's home, the push's budget file and run, and the step's ceilings, whatever tries to set HOME", () => {
+  it("is the clone's home, the push's budget file and run, and the step's ceilings, with no TMPDIR of the lease's, whatever tries to set HOME", () => {
     const step: PrePushStep = { ...rootLaws, env: { HOME: "/elsewhere", SLOW_SHARD: "1/2" } }
     const push = PushHost.make({
       run: HostRun.make({ runs: 2, file: O.some("/people/u/.cache/beep/host-runs/48213-k2j9x") }),
@@ -365,6 +365,7 @@ describe("a step's environment", () => {
       prePushStepEnv({
         step,
         home: "/clone/.scratch/preflight-home",
+        tmp: "/cache/beep/pre-push/0123456789abcdef/a9c2f0cf-4026531836-1234-98765-k3/tmp",
         push: O.some(push),
         recordedBy: { BEEP_CHECK_RECORD: "0" }
       })
@@ -388,6 +389,7 @@ describe("a step's environment", () => {
           const path = yield* Config.String("PATH")
           const answer = yield* runPrePushStep({
             cwd: repo.root,
+            tmp: repo.root,
             step: {
               name: "Shows its environment",
               args: ["-e", showsEnvironment],
@@ -461,6 +463,7 @@ describe("a step's first line", () => {
           const mark = yield* consoleMark
           yield* runPrePushStep({
             cwd: repo.root,
+            tmp: repo.root,
             step: { name: "Says nothing", args: ["-e", "0"] },
             capture: true
           }).pipe(Effect.provideService(CurrentPush, pushAt(runFile)), withEnvironment({ PATH: path }))
