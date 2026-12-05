@@ -11,12 +11,10 @@ import * as HashMap from "effect/HashMap"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 
-import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
-import { SaveAnswer } from "../primitives/CellEdit.state.ts"
-import { sampleItemsLayer } from "../source/SampleItems.layer.ts"
-import { CellEdit, EditLog, EditValue, LogNote, RecordKey, SavedEdit, SentEdit, UndoRefused } from "./Edit.ts"
-import type { UndoSent } from "./EditLog.fixture.ts"
-import { visitOf, whole } from "./EditLog.fixture.ts"
+import { PropertyApiName } from "../../core/Identifier/Identifier.model.ts"
+import { SaveAnswer } from "../../primitives/CellEdit.state.ts"
+import { sampleItemsLayer } from "../../source/SampleItems.layer.ts"
+import { CellEdit, EditLog, EditValue, LogNote, RecordKey, SavedEdit, SentEdit, UndoRefused } from "../../table/Edit.ts"
 import {
   afterSent,
   cannotUndoSentence,
@@ -28,7 +26,9 @@ import {
   sending,
   undoOf,
   undoRefusedSentence
-} from "./EditLog.rules.ts"
+} from "../../table/EditLog.rules.ts"
+import type { UndoSent } from "./EditLog.fixture.ts"
+import { visitOf, whole } from "./EditLog.fixture.ts"
 
 const nothing = Result.fail(UndoRefused.cases.Nothing.make({}))
 const accepted = (undone: Result.Result<UndoSent, UndoRefused>) =>
@@ -114,7 +114,11 @@ const qty = PropertyApiName.make("quantityOnHand")
 describe("the log's rules", () => {
   it("no undo is sent while a save of this visit is out", () => {
     const edit = CellEdit.make({ row, property: qty, before: whole(8), after: whole(12), revision: 1 })
-    const saved = afterSent(EditLog.make({}), SentEdit.cases.Save.make({ edit }), SaveAnswer.cases.Saved.make({ saved: 2 }))
+    const saved = afterSent(
+      EditLog.make({}),
+      SentEdit.cases.Save.make({ edit }),
+      SaveAnswer.cases.Saved.make({ saved: 2 })
+    )
     const out = sending(saved.log, RecordKey.make("00000001-0000-4000-8000-000000000013"))
     expect(undoOf(out, HashMap.make([row, 2]))).toEqual(
       Result.fail(UndoRefused.cases.StillSaving.make({ row: RecordKey.make("00000001-0000-4000-8000-000000000013") }))
@@ -132,7 +136,11 @@ describe("the log's rules", () => {
       after: whole(21),
       revision: 1
     })
-    const saved = afterSent(EditLog.make({}), SentEdit.cases.Save.make({ edit }), SaveAnswer.cases.Saved.make({ saved: 2 }))
+    const saved = afterSent(
+      EditLog.make({}),
+      SentEdit.cases.Save.make({ edit }),
+      SaveAnswer.cases.Saved.make({ saved: 2 })
+    )
     expect(saved.log.edits).toEqual([])
     expect(saved.notes).toEqual([LogNote.cases.CannotUndo.make({ edit: SavedEdit.make({ ...edit, saved: 2 }) })])
     expect(undoOf(saved.log, HashMap.make([row, 2]))).toEqual(Result.fail(UndoRefused.cases.Nothing.make({})))

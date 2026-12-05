@@ -6,12 +6,12 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Result from "effect/Result"
 
-import { itemsMetadata, itemsTable } from "../DataTable.data.tsx"
-import { everyTypeTable } from "../EveryType.data.tsx"
-import { experimentKit } from "../kit/ExperimentKit.data.ts"
-import { decodeDefinition } from "./Definition.rules.ts"
-import { ColumnAccess } from "./Edit.ts"
-import { Table } from "./Table.ts"
+import { itemsMetadata, itemsTable } from "../../DataTable.data.tsx"
+import { everyTypeTable } from "../../EveryType.data.tsx"
+import { experimentKit } from "../../kit/ExperimentKit.data.ts"
+import { decodeDefinition } from "../../table/Definition.rules.ts"
+import { ColumnAccess } from "../../table/Edit.ts"
+import { Table } from "../../table/Table.ts"
 import { itemsDefinitionJson } from "./TableDefinition.fixture.ts"
 
 const items = Result.getOrThrow(itemsTable)
@@ -20,7 +20,10 @@ const metadata = Result.getOrThrow(itemsMetadata)
 type Marked = { readonly property: { readonly name: string }; readonly access: ColumnAccess }
 
 const editing = (columns: ReadonlyArray<Marked>) =>
-  A.map(A.filter(columns, ({ access }) => ColumnAccess.is.Edits(access)), ({ property }) => property.name)
+  A.map(
+    A.filter(columns, ({ access }) => ColumnAccess.is.Edits(access)),
+    ({ property }) => property.name
+  )
 
 const refused = (input: unknown) =>
   decodeDefinition(input, metadata, experimentKit).pipe(Result.flip, Result.getOrThrow)
@@ -36,10 +39,20 @@ const withAccess = (property: string, access: string) => ({
 describe("which columns edit in a cell", () => {
   it("the Items table edits the eight columns its form edits, and every other reads", () => {
     const eight = [
-      "name", "category", "uom", "unitCost", "quantityOnHand", "reorderPoint", "lotTracked", "firstReceivedOn"
+      "name",
+      "category",
+      "uom",
+      "unitCost",
+      "quantityOnHand",
+      "reorderPoint",
+      "lotTracked",
+      "firstReceivedOn"
     ]
     expect(editing(items.columns)).toEqual(eight)
-    const defined = A.map(items.definition.columns, ({ property, access }) => ({ property: { name: property }, access }))
+    const defined = A.map(items.definition.columns, ({ property, access }) => ({
+      property: { name: property },
+      access
+    }))
     expect(editing(defined)).toEqual(eight)
     expect(items.problems).toEqual([])
   })
@@ -52,8 +65,9 @@ describe("which columns edit in a cell", () => {
 
   it("the written Items definition reads as the builder's", () => {
     const checked = Result.getOrThrow(decodeDefinition(itemsDefinitionJson, metadata, experimentKit))
-    expect(A.map(checked.definition.columns, ({ property, access }) => [property, access]))
-      .toEqual(A.map(items.definition.columns, ({ property, access }) => [property, access]))
+    expect(A.map(checked.definition.columns, ({ property, access }) => [property, access])).toEqual(
+      A.map(items.definition.columns, ({ property, access }) => [property, access])
+    )
   })
 
   it("refuses a derived column marked to edit, naming it", () => {
@@ -61,14 +75,17 @@ describe("which columns edit in a cell", () => {
     const built = Table.of(metadata, experimentKit)
       .columns("name", "discontinuedOn")
       .column("discontinuedOn", { edit: true }).definition
-    expect(Result.flip(built).pipe(Result.getOrThrow))
-      .toEqual([{ _tag: "DerivedDoesNotEdit", column: "discontinuedOn" }])
+    expect(Result.flip(built).pipe(Result.getOrThrow)).toEqual([
+      { _tag: "DerivedDoesNotEdit", column: "discontinuedOn" }
+    ])
   })
 
   it("refuses a column marked to edit whose data type has no editor, naming it and its type", () => {
-    expect(refused(withAccess("tags", "Edits")))
-      .toEqual([{ _tag: "KindDoesNotEdit", column: "tags", dataType: "Array" }])
-    expect(refused(withAccess("createdAt", "Edits")))
-      .toEqual([{ _tag: "KindDoesNotEdit", column: "createdAt", dataType: "Timestamp" }])
+    expect(refused(withAccess("tags", "Edits"))).toEqual([
+      { _tag: "KindDoesNotEdit", column: "tags", dataType: "Array" }
+    ])
+    expect(refused(withAccess("createdAt", "Edits"))).toEqual([
+      { _tag: "KindDoesNotEdit", column: "createdAt", dataType: "Timestamp" }
+    ])
   })
 })

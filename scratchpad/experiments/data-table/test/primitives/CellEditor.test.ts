@@ -6,8 +6,8 @@ import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
 import * as O from "effect/Option"
 
-import { EditValue } from "../table/Edit.ts"
-import { theirValue } from "./CellEditor.rules.ts"
+import { theirValue } from "../../primitives/CellEditor.rules.ts"
+import { EditValue } from "../../table/Edit.ts"
 
 describe("what the harness saves as someone else", () => {
   const decimal = EditValue.cases.Decimal.make({ value: BigDecimal.fromStringUnsafe("26.99") })
@@ -33,9 +33,8 @@ describe("what the harness saves as someone else", () => {
 
   it("has no value for a blank, a decimal, a day or a value not of the column's own", () => {
     expect(
-      A.map(
-        [EditValue.cases.Blank.make({}), decimal, EditValue.cases.NotOwn.make({ shown: "21.5" })],
-        (value) => theirValue(value, O.none())
+      A.map([EditValue.cases.Blank.make({}), decimal, EditValue.cases.NotOwn.make({ shown: "21.5" })], (value) =>
+        theirValue(value, O.none())
       )
     ).toEqual([O.none(), O.none(), O.none()])
   })

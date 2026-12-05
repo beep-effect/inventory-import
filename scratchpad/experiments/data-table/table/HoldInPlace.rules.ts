@@ -32,7 +32,9 @@ export interface Held<A> {
 export const HeldMove = S.TaggedUnion({
   Removed: {},
   Leaves: {},
-  Regroups: { group: S.String.pipe(S.annotateKey({ description: "The group it moves into, as its heading names it." })) },
+  Regroups: {
+    group: S.String.pipe(S.annotateKey({ description: "The group it moves into, as its heading names it." }))
+  },
   Reorders: {}
 }).pipe($I.annotate("HeldMove", { description: "What an edited row held in place does when focus leaves it." }))
 
@@ -54,9 +56,13 @@ export declare namespace HeldMove {
    *
    * @category type-level
    */
-  export type Encoded = { readonly _tag: "Removed" } | { readonly _tag: "Leaves" } | { readonly _tag: "Regroups"; readonly group: string } | {
-    readonly _tag: "Reorders"
-  }
+  export type Encoded =
+    | { readonly _tag: "Removed" }
+    | { readonly _tag: "Leaves" }
+    | { readonly _tag: "Regroups"; readonly group: string }
+    | {
+        readonly _tag: "Reorders"
+      }
 }
 
 /**
@@ -101,17 +107,17 @@ export const heldMove = (input: {
   !input.inTable
     ? O.some(HeldMove.cases.Removed.make({}))
     : !input.inQuery
-    ? O.some(HeldMove.cases.Leaves.make({}))
-    : O.match(
-        O.filter(input.groupNow, (now) => !O.exists(input.groupThen, (then) => then === now.line)),
-        {
-          onSome: (now) => O.some(HeldMove.cases.Regroups.make({ group: now.words })),
-          onNone: () =>
-            O.exists(input.indexNow, (now) => now !== input.indexThen)
-              ? O.some(HeldMove.cases.Reorders.make({}))
-              : O.none()
-        }
-      )
+      ? O.some(HeldMove.cases.Leaves.make({}))
+      : O.match(
+          O.filter(input.groupNow, (now) => !O.exists(input.groupThen, (then) => then === now.line)),
+          {
+            onSome: (now) => O.some(HeldMove.cases.Regroups.make({ group: now.words })),
+            onNone: () =>
+              O.exists(input.indexNow, (now) => now !== input.indexThen)
+                ? O.some(HeldMove.cases.Reorders.make({}))
+                : O.none()
+          }
+        )
 
 /**
  * The quiet line under the held row: "No longer in this filter: it goes when you move on.", "Now in components: it

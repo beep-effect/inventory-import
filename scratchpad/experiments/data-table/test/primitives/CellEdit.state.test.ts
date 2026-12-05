@@ -6,10 +6,10 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 
-import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
-import { CellAt, CellEdit, EditProblem, EditValue, RecordKey, SavedEdit } from "../table/Edit.ts"
-import type { Refusal } from "./CellEdit.state.ts"
-import { DraftReading, initial, Intent, Message, SaveAnswer, State, update } from "./CellEdit.state.ts"
+import { PropertyApiName } from "../../core/Identifier/Identifier.model.ts"
+import type { Refusal } from "../../primitives/CellEdit.state.ts"
+import { DraftReading, initial, Intent, Message, SaveAnswer, State, update } from "../../primitives/CellEdit.state.ts"
+import { CellAt, CellEdit, EditProblem, EditValue, RecordKey, SavedEdit } from "../../table/Edit.ts"
 
 const cell = CellAt.make({
   row: RecordKey.make("00000001-0000-4000-8000-000000000012"),

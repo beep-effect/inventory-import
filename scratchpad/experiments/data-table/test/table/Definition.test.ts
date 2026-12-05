@@ -47,9 +47,11 @@ const readKit = Kit.withCells(everyTypeKit, {
   ReadOptional: NamedCell.reading({ flag: S.OptionFromOptionalKey(S.Boolean) }, S.String, Text),
   NumberList: NamedCell.of(S.Array(S.Int), () => null)
 })
+// Each column reads unless it says otherwise: a definition always says whether a column edits.
 const every = (parts: { readonly columns: ReadonlyArray<unknown>; readonly opening?: unknown }) => ({
   objectType: everyType.objectType.apiName,
-  ...parts
+  ...parts,
+  columns: A.map(parts.columns, (column) => (P.isObject(column) ? { access: "Reads", ...column } : column))
 })
 
 const readProblems = (input: unknown) =>
@@ -250,7 +252,9 @@ describe("a definition held against its row and kit", () => {
     const plain = Result.getOrThrow(Metadata.fromSchema(PlainFlag, kit.valueTypes, pick))
     const nullable = Result.getOrThrow(Metadata.fromSchema(NullableFlag, kit.valueTypes, pick))
     const column = (name: string) => ({
-      columns: [{ property: "id", drawing: ColumnDrawing.cases.Cell.make({ name: CellName.make(name) }) }]
+      columns: [
+        { property: "id", access: "Reads", drawing: ColumnDrawing.cases.Cell.make({ name: CellName.make(name) }) }
+      ]
     })
     const checked: {
       (name: string): (row: RowFacts) => Checked
@@ -345,8 +349,16 @@ describe("a definition held against its row and kit", () => {
     const input = {
       objectType: optionMetadata.objectType.apiName,
       columns: [
-        { property: "id", drawing: ColumnDrawing.cases.Cell.make({ name: CellName.make("SettingsFlag") }) },
-        { property: "name", drawing: ColumnDrawing.cases.Cell.make({ name: CellName.make("HistoryFlags") }) }
+        {
+          property: "id",
+          access: "Reads",
+          drawing: ColumnDrawing.cases.Cell.make({ name: CellName.make("SettingsFlag") })
+        },
+        {
+          property: "name",
+          access: "Reads",
+          drawing: ColumnDrawing.cases.Cell.make({ name: CellName.make("HistoryFlags") })
+        }
       ]
     }
     const proof = Result.getOrThrow(decodeDefinition(input, optionMetadata, kit))
@@ -464,7 +476,7 @@ describe("a definition held against its row and kit", () => {
     )
     const listed = (property: "tags" | "sizes") => ({
       objectType: metadata.objectType.apiName,
-      columns: [{ property, opening: { listed: true } }]
+      columns: [{ property, access: "Reads", opening: { listed: true } }]
     })
     assertDefined(decodeDefinition(listed("tags"), metadata, everyTypeKit).pipe(Result.getOrThrow))
     expect(
@@ -483,7 +495,7 @@ describe("a definition held against its row and kit", () => {
       decodeDefinition(
         {
           objectType: "Sorted",
-          columns: [{ property: "sort" }]
+          columns: [{ property: "sort", access: "Reads" }]
         },
         metadata,
         readKit

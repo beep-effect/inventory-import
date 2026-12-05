@@ -8,11 +8,11 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 
-import { itemsTable } from "../DataTable.data.tsx"
-import { everyTypeTable } from "../EveryType.data.tsx"
-import type { PropertyTypeKind } from "../core/DataType/DataType.values.ts"
-import type { EditorKind } from "./Edit.policy.ts"
-import { editorKind, editorOf } from "./Edit.policy.ts"
+import { itemsTable } from "../../DataTable.data.tsx"
+import { everyTypeTable } from "../../EveryType.data.tsx"
+import type { PropertyTypeKind } from "../../core/DataType/DataType.values.ts"
+import type { EditorKind } from "../../table/Edit.policy.ts"
+import { editorKind, editorOf } from "../../table/Edit.policy.ts"
 
 const everyType = Result.getOrThrow(everyTypeTable)
 const items = Result.getOrThrow(itemsTable)

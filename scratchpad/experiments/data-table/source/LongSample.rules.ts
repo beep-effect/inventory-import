@@ -82,7 +82,9 @@ export const repeatSample: {
  * @category rules
  */
 export const heldSamples: {
-  (copies: number): (
+  (
+    copies: number
+  ): (
     files: Readonly<Record<FileSample, ReadonlyArray<StoredItem>>>
   ) => Readonly<Record<ItemSample, ReadonlyArray<StoredItem>>>
   (

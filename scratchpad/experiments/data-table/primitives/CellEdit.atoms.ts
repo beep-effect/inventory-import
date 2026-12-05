@@ -23,9 +23,20 @@ import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
-import { ColumnAccess, CellAt, CellEdit, EditLog, EditProblem, EditValue, LogNote, RecordKey, SentEdit, UndoRefused } from "../table/Edit.ts"
-import type { Revision } from "../table/Edit.ts"
 import { EditorKind, editorOf } from "../table/Edit.policy.ts"
+import type { Revision } from "../table/Edit.ts"
+import {
+  ColumnAccess,
+  CellAt,
+  CellEdit,
+  EditLog,
+  EditProblem,
+  EditValue,
+  LogNote,
+  RecordKey,
+  SentEdit,
+  UndoRefused
+} from "../table/Edit.ts"
 import {
   afterSent,
   cannotUndoSentence,
@@ -50,11 +61,11 @@ import type { Leave, State } from "./CellEdit.state.ts"
 import { DraftReading, initial, Intent, Message, SaveAnswer, update } from "./CellEdit.state.ts"
 import { formatWhole } from "./CellFormat.rules.ts"
 import { EditAccess, EditIntent } from "./EditKeys.ts"
-import { EditLine } from "./EditLine.ts"
 import { cellWords, lineAfterStep } from "./EditLine.rules.ts"
+import { EditLine } from "./EditLine.ts"
 import { goneWords, unreadWords } from "./EditWords.data.ts"
-import type { GridCell } from "./GridMove.ts"
 import { rowKeyOfLine } from "./GridMove.rules.ts"
+import type { GridCell } from "./GridMove.ts"
 import { queryWords } from "./QueryWords.data.ts"
 
 /**
@@ -216,8 +227,9 @@ export const cellEditKit = <Row>(config: CellEditConfig<Row>): Atom.Atom<CellEdi
     const values: ReadonlyArray<EditValue> =
       definition.dataType.type === "Boolean"
         ? [EditValue.cases.Boolean.make({ value: true }), EditValue.cases.Boolean.make({ value: false })]
-        : A.map(O.getOrElse(definition.options, (): ReadonlyArray<string> => []), (value) =>
-            EditValue.cases.String.make({ value })
+        : A.map(
+            O.getOrElse(definition.options, (): ReadonlyArray<string> => []),
+            (value) => EditValue.cases.String.make({ value })
           )
     return A.map(values, (value) => {
       const held = O.getOrElse(heldOf(value), () => "")
@@ -417,9 +429,8 @@ export const cellEditKit = <Row>(config: CellEditConfig<Row>): Atom.Atom<CellEdi
         choicesOf,
         spoken,
         noticeOf: (cell, value) =>
-          O.flatMap(
-            O.all({ notice: config.notice(cell.property), row: rowOf(cell.row) }),
-            ({ notice, row }) => notice(row, value)
+          O.flatMap(O.all({ notice: config.notice(cell.property), row: rowOf(cell.row) }), ({ notice, row }) =>
+            notice(row, value)
           ),
         addonsOf: (cell) =>
           O.getOrElse(
@@ -456,7 +467,12 @@ export const cellEditKit = <Row>(config: CellEditConfig<Row>): Atom.Atom<CellEdi
               const intents = step(cell, Message.cases.Confirmed.make({ leave, reading }))
               // A typed value refused is said on the line too, naming the record, while its words stay by the box.
               if (DraftReading.guards.Unread(reading) && registry.get(stateOf(cell))._tag === "Editing")
-                say(refusedSentence({ title: titleOf(cell.row), words: reading.problem.words }), false, [], O.some(cell))
+                say(
+                  refusedSentence({ title: titleOf(cell.row), words: reading.problem.words }),
+                  false,
+                  [],
+                  O.some(cell)
+                )
               return intents
             }
           }),
@@ -466,7 +482,10 @@ export const cellEditKit = <Row>(config: CellEditConfig<Row>): Atom.Atom<CellEdi
           return O.match(chosen, {
             onNone: () => [],
             onSome: (found) =>
-              step(cell, Message.cases.Confirmed.make({ reading: DraftReading.cases.Read.make({ value: found }), leave }))
+              step(
+                cell,
+                Message.cases.Confirmed.make({ reading: DraftReading.cases.Read.make({ value: found }), leave })
+              )
           })
         },
         undo

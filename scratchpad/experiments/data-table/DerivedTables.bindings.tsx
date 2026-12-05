@@ -43,44 +43,44 @@ export const itemsBinding = Result.map(
   ({ table, view, opened, refused, summary }): TableBinding<ItemRow> => {
     const opening = openingOf(table)
     return {
-    id: "items",
-    label: "Items",
-    metadata: table.metadata,
-    columns: table.columns,
-    query: tableQuery,
-    view,
-    opened,
-    refused: bindingRefused({ query: tableQueryRefused, view: refused }),
-    shown: shownRows,
-    all: itemRows,
-    summary,
-    facets: facetsShown,
-    ...opening,
-    around: itemsAround,
-    display: [],
-    hold: Atom.make(O.none<Held<ItemRow>>()).pipe(Atom.keepAlive),
-    edit: O.some(
-      cellEditKit({
-        table: "items",
-        metadata: table.metadata,
-        kit: table.kit,
-        columns: table.columns,
-        own: itemReadingOf,
-        notice: itemNoticeOf,
-        rows: itemRows,
-        write: itemsWrite,
-        rowKey: opening.rowKey,
-        titleOf: opening.titleOf,
-        addons: itemAddons
-      })
-    ),
-    words: {
-      noun: itemsNoun,
-      search: queryWords.searchItems,
-      noneMatch: queryWords.noItemsMatch,
-      none: "No items yet."
+      id: "items",
+      label: "Items",
+      metadata: table.metadata,
+      columns: table.columns,
+      query: tableQuery,
+      view,
+      opened,
+      refused: bindingRefused({ query: tableQueryRefused, view: refused }),
+      shown: shownRows,
+      all: itemRows,
+      summary,
+      facets: facetsShown,
+      ...opening,
+      around: itemsAround,
+      display: [],
+      hold: Atom.make(O.none<Held<ItemRow>>()).pipe(Atom.keepAlive),
+      edit: O.some(
+        cellEditKit({
+          table: "items",
+          metadata: table.metadata,
+          kit: table.kit,
+          columns: table.columns,
+          own: itemReadingOf,
+          notice: itemNoticeOf,
+          rows: itemRows,
+          write: itemsWrite,
+          rowKey: opening.rowKey,
+          titleOf: opening.titleOf,
+          addons: itemAddons
+        })
+      ),
+      words: {
+        noun: itemsNoun,
+        search: queryWords.searchItems,
+        noneMatch: queryWords.noItemsMatch,
+        none: "No items yet."
+      }
     }
-  }
   }
 )
 

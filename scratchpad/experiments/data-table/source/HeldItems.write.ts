@@ -16,8 +16,8 @@ import * as SubscriptionRef from "effect/SubscriptionRef"
 
 import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 
-import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
 import { itemsDerived } from "../ItemsDerived.data.ts"
+import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
 import { cannotHoldWords, unreadWords } from "../primitives/EditWords.data.ts"
 import { heldRepresentation } from "../table/Classify.rules.ts"
 import type { CellAt, RecordKey, Revision } from "../table/Edit.ts"
@@ -45,7 +45,10 @@ const checkItem = S.decodeUnknownEffect(S.toType(StoredItem))
 const findItem = (held: Held, row: string): O.Option<Found> => {
   const places = A.getSomes(
     A.map(ItemSample.literals, (sample) =>
-      O.map(A.findFirstIndex(held[sample], (item) => item.id === row), (index) => [sample, index] as const)
+      O.map(
+        A.findFirstIndex(held[sample], (item) => item.id === row),
+        (index) => [sample, index] as const
+      )
     )
   )
   return A.isReadonlyArrayNonEmpty(places)

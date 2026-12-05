@@ -52,7 +52,9 @@ const itemPrefix = "item:"
  * @category rules
  */
 export const rowKeyOfLine = (line: string): O.Option<string> =>
-  Str.startsWith(line, itemPrefix) && line.length > itemPrefix.length ? O.some(Str.slice(itemPrefix.length)(line)) : O.none()
+  Str.startsWith(line, itemPrefix) && line.length > itemPrefix.length
+    ? O.some(Str.slice(itemPrefix.length)(line))
+    : O.none()
 
 /**
  * A group's line key, from its path (each level's key, outermost first).

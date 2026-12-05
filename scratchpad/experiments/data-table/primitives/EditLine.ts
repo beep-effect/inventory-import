@@ -24,7 +24,8 @@ export class EditLine extends S.Class<EditLine, { readonly brand: unique symbol 
     after: S.Array(S.String).pipe(S.annotateKey({ description: "What else the answer meant, each a sentence." })),
     about: S.OptionFromOptionalKey(CellAt).pipe(
       S.annotateKey({
-        description: "The cell whose refused value or conflict the line says, which leaving it with Escape or Take clears."
+        description:
+          "The cell whose refused value or conflict the line says, which leaving it with Escape or Take clears."
       })
     )
   },

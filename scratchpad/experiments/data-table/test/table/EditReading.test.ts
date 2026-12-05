@@ -1,27 +1,26 @@
 import { describe, expect, it } from "@effect/vitest"
-import * as A from "effect/Array"
 import * as Arbitrary from "effect/Arbitrary"
+import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { itemsTable } from "../DataTable.data.tsx"
-import { everyTypeTable } from "../EveryType.data.tsx"
-import type { PropertyTypeKind } from "../core/DataType/DataType.values.ts"
-import { sharedCodec } from "../core/Value/Value.behavior.ts"
-import { DecimalText, Day } from "../core/Value/Value.model.ts"
-import { itemFormWords, itemReadingOf } from "../source/ItemReadings.data.ts"
-import { EditValue } from "./Edit.ts"
-import { floorReading, readingOf } from "./EditReading.rules.ts"
-import type { ResolvedColumn } from "./Resolve.ts"
+import { itemsTable } from "../../DataTable.data.tsx"
+import { everyTypeTable } from "../../EveryType.data.tsx"
+import type { PropertyTypeKind } from "../../core/DataType/DataType.values.ts"
+import { sharedCodec } from "../../core/Value/Value.behavior.ts"
+import { DecimalText, Day } from "../../core/Value/Value.model.ts"
+import { itemFormWords, itemReadingOf } from "../../source/ItemReadings.data.ts"
+import { EditValue } from "../../table/Edit.ts"
+import { floorReading, readingOf } from "../../table/EditReading.rules.ts"
+import type { ResolvedColumn } from "../../table/Resolve.ts"
 
 const items = Result.getOrThrow(itemsTable)
 const everyType = Result.getOrThrow(everyTypeTable)
 
-const itemColumn = (name: string) =>
-  O.getOrThrow(A.findFirst(items.columns, (column) => column.property.name === name))
+const itemColumn = (name: string) => O.getOrThrow(A.findFirst(items.columns, (column) => column.property.name === name))
 
 const everyColumn = (type: PropertyTypeKind) =>
   O.getOrThrow(A.findFirst(everyType.columns, (column) => column.property.definition.dataType.type === type))
@@ -121,11 +120,13 @@ describe("how a cell's box reads what is typed", () => {
     expect(Result.getOrThrow(S.encodeResult(box)(EditValue.cases.Blank.make({})))).toBe("")
   })
 
-  const roundTrip = <A>(box: S.Codec<EditValue, string>, make: (value: A) => EditValue) => (value: A) => {
-    const value_ = make(value)
-    const text = Result.getOrThrow(S.encodeResult(box)(value_))
-    expect(sameValue(Result.getOrThrow(S.decodeResult(box)(text)), value_)).toBe(true)
-  }
+  const roundTrip =
+    <A>(box: S.Codec<EditValue, string>, make: (value: A) => EditValue) =>
+    (value: A) => {
+      const value_ = make(value)
+      const text = Result.getOrThrow(S.encodeResult(box)(value_))
+      expect(sameValue(Result.getOrThrow(S.decodeResult(box)(text)), value_)).toBe(true)
+    }
 
   it.prop("a yes or no written in its box reads back as itself", [Arbitrary.schema(sharedCodec.Boolean)], ([value]) =>
     roundTrip(everyBox(everyColumn("Boolean")), (held: boolean) => EditValue.cases.Boolean.make({ value: held }))(value)

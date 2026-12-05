@@ -9,9 +9,9 @@ import * as A from "effect/Array"
 import * as S from "effect/Schema"
 import * as TestSchema from "effect/testing/TestSchema"
 
-import { CellAt, EditValue } from "../table/Edit.ts"
-import type { Step } from "./CellEdit.state.ts"
-import { DraftReading, Intent, Message, SaveAnswer, State, update } from "./CellEdit.state.ts"
+import type { Step } from "../../primitives/CellEdit.state.ts"
+import { DraftReading, Intent, Message, SaveAnswer, State, update } from "../../primitives/CellEdit.state.ts"
+import { CellAt, EditValue } from "../../table/Edit.ts"
 
 const sameValue = S.toEquivalence(EditValue)
 const Messages = S.Array(Message).check(S.isMaxLength(10))

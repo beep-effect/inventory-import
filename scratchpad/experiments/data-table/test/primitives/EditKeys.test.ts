@@ -10,23 +10,26 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as TestSchema from "effect/testing/TestSchema"
 
-import { itemsTable } from "../DataTable.data.tsx"
-import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
-import { itemReadingOf } from "../source/ItemReadings.data.ts"
-import { editorOf } from "../table/Edit.policy.ts"
-import { CellAt, EditProblem, EditValue, RecordKey } from "../table/Edit.ts"
-import { readingOf } from "../table/EditReading.rules.ts"
-import { DraftReading, initial, Intent, Message, update } from "./CellEdit.state.ts"
-import type { EditorKind } from "../table/Edit.policy.ts"
-import { EditAccess, EditIntent, EditKey, EditorKey } from "./EditKeys.ts"
-import type { KeyPress } from "./EditKeys.rules.ts"
-import { doubleClickIntent, editIntent, editKeyOf, editorKeyOf, tabTarget } from "./EditKeys.rules.ts"
-import type { GridOutline } from "./GridMove.ts"
-import { GridAt, GridFocus, GridIntent, GridKey, GridLine } from "./GridMove.ts"
-import { gridIntent, headingLine, itemLine, rowKeyOfLine, settle, totalsLine } from "./GridMove.rules.ts"
-import { isEditableElement } from "./MenuKeys.rules.ts"
+import { itemsTable } from "../../DataTable.data.tsx"
+import { PropertyApiName } from "../../core/Identifier/Identifier.model.ts"
+import { DraftReading, initial, Intent, Message, update } from "../../primitives/CellEdit.state.ts"
+import type { KeyPress } from "../../primitives/EditKeys.rules.ts"
+import { doubleClickIntent, editIntent, editKeyOf, editorKeyOf, tabTarget } from "../../primitives/EditKeys.rules.ts"
+import { EditAccess, EditIntent, EditKey, EditorKey } from "../../primitives/EditKeys.ts"
+import { gridIntent, headingLine, itemLine, rowKeyOfLine, settle, totalsLine } from "../../primitives/GridMove.rules.ts"
+import type { GridOutline } from "../../primitives/GridMove.ts"
+import { GridAt, GridFocus, GridIntent, GridKey, GridLine } from "../../primitives/GridMove.ts"
+import { isEditableElement } from "../../primitives/MenuKeys.rules.ts"
+import { itemReadingOf } from "../../source/ItemReadings.data.ts"
+import type { EditorKind } from "../../table/Edit.policy.ts"
+import { editorOf } from "../../table/Edit.policy.ts"
+import { CellAt, EditProblem, EditValue, RecordKey } from "../../table/Edit.ts"
+import { readingOf } from "../../table/EditReading.rules.ts"
 
-const press = (key: string, mods: Partial<Record<"ctrlKey" | "metaKey" | "altKey" | "shiftKey", boolean>> = {}): KeyPress => ({
+const press = (
+  key: string,
+  mods: Partial<Record<"ctrlKey" | "metaKey" | "altKey" | "shiftKey", boolean>> = {}
+): KeyPress => ({
   key,
   ctrlKey: false,
   metaKey: false,
@@ -121,13 +124,28 @@ describe("which presses reach an edit or an undo", () => {
   })
 
   it("inside an editor every key is the editor's own: Ctrl+Z is the box's text undo, Enter and F2 reach nothing", () => {
-    expect(A.map([press("z", { ctrlKey: true }), press("Enter"), press("F2"), press("ArrowDown")], editKeyOf(true))).toEqual(
-      [O.none(), O.none(), O.none(), O.none()]
-    )
+    expect(
+      A.map([press("z", { ctrlKey: true }), press("Enter"), press("F2"), press("ArrowDown")], editKeyOf(true))
+    ).toEqual([O.none(), O.none(), O.none(), O.none()])
   })
 
   const Press = S.Struct({
-    key: S.Literals(["Enter", "F2", "z", "Z", "/", "k", "s", "f", "Backspace", "Delete", "ArrowDown", "Home", "Tab", "x"]),
+    key: S.Literals([
+      "Enter",
+      "F2",
+      "z",
+      "Z",
+      "/",
+      "k",
+      "s",
+      "f",
+      "Backspace",
+      "Delete",
+      "ArrowDown",
+      "Home",
+      "Tab",
+      "x"
+    ]),
     ctrlKey: S.Boolean,
     metaKey: S.Boolean,
     altKey: S.Boolean,
@@ -146,9 +164,9 @@ describe("which presses reach an edit or an undo", () => {
           if (EditIntent.guards.Edit(intent) || EditIntent.guards.Explain(intent))
             expect(!inEditor && plain && (event.key === "Enter" || event.key === "F2")).toBe(true)
           if (EditIntent.guards.Undo(intent))
-            expect(
-              !inEditor && isEditor && (event.ctrlKey !== event.metaKey) && !event.altKey && !event.shiftKey
-            ).toBe(true)
+            expect(!inEditor && isEditor && event.ctrlKey !== event.metaKey && !event.altKey && !event.shiftKey).toBe(
+              true
+            )
         }
       })
     },
@@ -166,7 +184,10 @@ describe("what Enter, F2 and Ctrl+Z do", () => {
   it("an editor's Enter or F2 on a cell whose column does not edit says why", () => {
     const from = at(itemLine("b"), "sku")
     const explain = EditIntent.cases.Explain.make({ column: "sku" })
-    expect([editIntent(outline, from, enter, editor), editIntent(outline, from, f2, editor)]).toEqual([explain, explain])
+    expect([editIntent(outline, from, enter, editor), editIntent(outline, from, f2, editor)]).toEqual([
+      explain,
+      explain
+    ])
   })
 
   it("a viewer's Enter does what the grid does, and nothing is said; F2 and Ctrl+Z are left to the browser", () => {
@@ -177,7 +198,12 @@ describe("what Enter, F2 and Ctrl+Z do", () => {
 
   it("Enter on a heading, the totals, a control or a resize handle is the grid's, for an editor too", () => {
     A.forEach(
-      [at(headingLine, "name"), at(totalsLine, "unitCost"), at(itemLine("a"), "name", { control: true }), at(headingLine, "name", { handle: true })],
+      [
+        at(headingLine, "name"),
+        at(totalsLine, "unitCost"),
+        at(itemLine("a"), "name", { control: true }),
+        at(headingLine, "name", { handle: true })
+      ],
       (from) => {
         expect(editIntent(outline, from, enter, editor)).toEqual(grid(gridIntent(outline, from, "Enter")))
         expect(editIntent(outline, from, f2, editor)).toEqual(pass)
@@ -193,7 +219,13 @@ describe("what Enter, F2 and Ctrl+Z do", () => {
 
   it.prop(
     "every grid key but Enter does what the grid does, wherever it is pressed and for whoever presses it",
-    [GridKey, S.Literals([headingLine, itemLine("a"), itemLine("b"), totalsLine]), S.Literals([...columns]), S.Boolean, S.Boolean],
+    [
+      GridKey,
+      S.Literals([headingLine, itemLine("a"), itemLine("b"), totalsLine]),
+      S.Literals([...columns]),
+      S.Boolean,
+      S.Boolean
+    ],
     ([key, line, column, control, isEditor]) => {
       if (key === "Enter") return
       const from = at(line, column, { control })
@@ -241,7 +273,8 @@ describe("each kind of editor saves with keys alone", () => {
   const confirmedOf = (name: string, key: EditorKey, draft: string, before: EditValue): Message =>
     EditorKey.match(key, {
       Abandon: () => Message.cases.Abandoned.make({}),
-      Keep: ({ leave }) => Message.cases.Confirmed.make({ reading: DraftReading.cases.Read.make({ value: before }), leave }),
+      Keep: ({ leave }) =>
+        Message.cases.Confirmed.make({ reading: DraftReading.cases.Read.make({ value: before }), leave }),
       Confirm: ({ leave }) =>
         Message.cases.Confirmed.make({
           leave,
@@ -330,8 +363,9 @@ describe("a double-click, and where Tab goes", () => {
   })
 
   it("a double-click on a heading, the totals or a control does nothing new", () => {
-    A.forEach([at(headingLine, "name"), at(totalsLine, "unitCost"), at(itemLine("a"), "name", { control: true })], (from) =>
-      expect(doubleClickIntent(outline, from, editor)).toEqual(pass)
+    A.forEach(
+      [at(headingLine, "name"), at(totalsLine, "unitCost"), at(itemLine("a"), "name", { control: true })],
+      (from) => expect(doubleClickIntent(outline, from, editor)).toEqual(pass)
     )
   })
 
@@ -342,11 +376,18 @@ describe("a double-click, and where Tab goes", () => {
     expect(tabTarget(drawn, "category", "Previous", editing)).toEqual(O.some("name"))
     expect(tabTarget(drawn, "quantityOnHand", "Next", editing)).toEqual(O.none())
     expect(tabTarget(drawn, "name", "Previous", editing)).toEqual(O.none())
-    expect([tabTarget(drawn, "uom", "Stay", editing), tabTarget(drawn, "uom", "Away", editing)]).toEqual([O.none(), O.none()])
+    expect([tabTarget(drawn, "uom", "Stay", editing), tabTarget(drawn, "uom", "Away", editing)]).toEqual([
+      O.none(),
+      O.none()
+    ])
   })
 
   it("an item's line gives back its row's key, and no other line does", () => {
     expect(rowKeyOfLine(itemLine("a-1"))).toEqual(O.some("a-1"))
-    expect([rowKeyOfLine(headingLine), rowKeyOfLine(totalsLine), rowKeyOfLine("item:")]).toEqual([O.none(), O.none(), O.none()])
+    expect([rowKeyOfLine(headingLine), rowKeyOfLine(totalsLine), rowKeyOfLine("item:")]).toEqual([
+      O.none(),
+      O.none(),
+      O.none()
+    ])
   })
 })

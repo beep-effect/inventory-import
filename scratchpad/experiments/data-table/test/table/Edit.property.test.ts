@@ -5,7 +5,7 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as TestSchema from "effect/testing/TestSchema"
 
-import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
+import { PropertyApiName } from "../../core/Identifier/Identifier.model.ts"
 import {
   CellAt,
   CellEdit,
@@ -16,8 +16,8 @@ import {
   RecordKey,
   Revision,
   SavedEdit
-} from "./Edit.ts"
-import { SaveRefused } from "./TableWrite.ts"
+} from "../../table/Edit.ts"
+import { SaveRefused } from "../../table/TableWrite.ts"
 
 const schemas = [
   ["ColumnAccess", ColumnAccess],

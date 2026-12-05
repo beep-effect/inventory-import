@@ -22,8 +22,8 @@ import { Presence, PropertyType } from "../core/Property/Property.model.ts"
 import { isValue } from "../core/Value/Value.behavior.ts"
 import { DecimalText, Day, formatPlainDecimal } from "../core/Value/Value.model.ts"
 import { belowZeroWords, emptyWords, unreadWords } from "../primitives/EditWords.data.ts"
-import { EditValue } from "./Edit.ts"
 import { editorOf } from "./Edit.policy.ts"
+import { EditValue } from "./Edit.ts"
 import type { Kit } from "./Kit.ts"
 import type { Metadata, PropertyDescription } from "./Metadata.ts"
 import { operandOf } from "./QueryEdit.rules.ts"
@@ -118,13 +118,16 @@ export const rowValueOf: {
   <Row>(metadata: Metadata<Row>, column: ReadColumn, row: Row): EditValue
 } = dual(3, <Row>(metadata: Metadata<Row>, column: ReadColumn, row: Row): EditValue => {
   const reader = A.findFirst(metadata.ordered, (property) => property.name === column.property.name)
-  return O.match(O.flatMap(reader, (property) => property.value(row)), {
-    onNone: () => EditValue.cases.Blank.make({}),
-    onSome: (value) =>
-      O.getOrElse(editValueOf(column.property.definition.dataType.type, value), () =>
-        EditValue.cases.NotOwn.make({ shown: String(value) })
-      )
-  })
+  return O.match(
+    O.flatMap(reader, (property) => property.value(row)),
+    {
+      onNone: () => EditValue.cases.Blank.make({}),
+      onSome: (value) =>
+        O.getOrElse(editValueOf(column.property.definition.dataType.type, value), () =>
+          EditValue.cases.NotOwn.make({ shown: String(value) })
+        )
+    }
+  )
 })
 
 /**
@@ -210,10 +213,13 @@ export const floorReading = (column: ReadColumn): ColumnReading => {
           })
       },
       ({ type }) =>
-        O.match(O.flatMap(operand(text), (value) => editValueOf(type, value)), {
-          onNone: () => unread,
-          onSome: Result.succeed
-        })
+        O.match(
+          O.flatMap(operand(text), (value) => editValueOf(type, value)),
+          {
+            onNone: () => unread,
+            onSome: Result.succeed
+          }
+        )
     )
   return { read: orBlank(column, read), show: shownBy(showFloor) }
 }
@@ -230,10 +236,13 @@ export const valueTypeReading: {
 } = dual(2, (column: ReadColumn, reading: ValueReading<unknown>): ColumnReading => {
   const kind = column.property.definition.dataType.type
   const read = (text: string): Result.Result<EditValue, string> =>
-    O.match(O.flatMap(reading.read(text), (value) => editValueOf(kind, value)), {
-      onNone: () => Result.fail(reading.unread(column.label)),
-      onSome: Result.succeed
-    })
+    O.match(
+      O.flatMap(reading.read(text), (value) => editValueOf(kind, value)),
+      {
+        onNone: () => Result.fail(reading.unread(column.label)),
+        onSome: Result.succeed
+      }
+    )
   return { read: orBlank(column, read), show: shownBy((held) => reading.show(held)) }
 })
 
@@ -254,7 +263,10 @@ export const readingOf: {
   (column: ReadColumn, own: O.Option<ColumnReading>): (kit: Kit) => EditReading
   (kit: Kit, column: ReadColumn, own: O.Option<ColumnReading>): EditReading
 } = dual(3, (kit: Kit, column: ReadColumn, own: O.Option<ColumnReading>): EditReading => {
-  const reading = O.getOrElse(O.orElse(own, () => kitReading(kit, column)), () => floorReading(column))
+  const reading = O.getOrElse(
+    O.orElse(own, () => kitReading(kit, column)),
+    () => floorReading(column)
+  )
   return fieldCodec(S.toType(EditValue))({ read: (text) => reading.read(text), show: (value) => reading.show(value) })
 })
 

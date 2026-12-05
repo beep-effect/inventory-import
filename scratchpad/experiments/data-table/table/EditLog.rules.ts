@@ -43,8 +43,7 @@ const withEdits = (
     readonly wrote?: HashMap.HashMap<RecordKey, Revision>
     readonly out?: HashSet.HashSet<RecordKey>
   }
-): EditLog =>
-  EditLog.make({ edits: log.edits, wrote: log.wrote, out: log.out, ...change })
+): EditLog => EditLog.make({ edits: log.edits, wrote: log.wrote, out: log.out, ...change })
 
 /**
  * The log with every entry of `row` taken out: an undo of it was refused, so that record will not be unchanged again.
@@ -85,7 +84,9 @@ const afterSave = (log: EditLog, edit: CellEdit, answer: SaveAnswer): AfterSent 
     onSome: (wrote) => wrote === edit.revision
   })
   const dropped =
-    wroteIt && chained ? { log, notes: [] } : dropRow(log, edit.row, LogNote.cases.EarlierDropped.make({ row: edit.row }))
+    wroteIt && chained
+      ? { log, notes: [] }
+      : dropRow(log, edit.row, LogNote.cases.EarlierDropped.make({ row: edit.row }))
   const wrote = HashMap.set(dropped.log.wrote, edit.row, saved)
   if (!wroteIt) return { log: withEdits(dropped.log, { wrote }), notes: dropped.notes }
   const entry = SavedEdit.make({ ...edit, saved })
@@ -154,34 +155,32 @@ export const afterSent: {
 export const undoOf: {
   (rows: HashMap.HashMap<RecordKey, Revision>): (log: EditLog) => Result.Result<CellEdit, UndoRefused>
   (log: EditLog, rows: HashMap.HashMap<RecordKey, Revision>): Result.Result<CellEdit, UndoRefused>
-} = dual(
-  2,
-  (log: EditLog, rows: HashMap.HashMap<RecordKey, Revision>): Result.Result<CellEdit, UndoRefused> =>
-    O.match(A.head(log.edits), {
-      onNone: () => Result.fail(UndoRefused.cases.Nothing.make({})),
-      onSome: (entry) =>
-        O.match(log.out.pipe(A.fromIterable, A.head), {
-          onSome: (row) => Result.fail(UndoRefused.cases.StillSaving.make({ row })),
-          onNone: () => {
-            const wrote = O.getOrElse(HashMap.get(log.wrote, entry.row), () => entry.saved)
-            const changed = O.match(HashMap.get(rows, entry.row), {
-              onNone: () => true,
-              onSome: (held) => held > wrote
-            })
-            return changed
-              ? Result.fail(UndoRefused.cases.ChangedSince.make({ row: entry.row }))
-              : Result.succeed(
-                  CellEdit.make({
-                    row: entry.row,
-                    property: entry.property,
-                    before: entry.after,
-                    after: entry.before,
-                    revision: wrote
-                  })
-                )
-          }
-        })
-    })
+} = dual(2, (log: EditLog, rows: HashMap.HashMap<RecordKey, Revision>): Result.Result<CellEdit, UndoRefused> =>
+  O.match(A.head(log.edits), {
+    onNone: () => Result.fail(UndoRefused.cases.Nothing.make({})),
+    onSome: (entry) =>
+      O.match(log.out.pipe(A.fromIterable, A.head), {
+        onSome: (row) => Result.fail(UndoRefused.cases.StillSaving.make({ row })),
+        onNone: () => {
+          const wrote = O.getOrElse(HashMap.get(log.wrote, entry.row), () => entry.saved)
+          const changed = O.match(HashMap.get(rows, entry.row), {
+            onNone: () => true,
+            onSome: (held) => held > wrote
+          })
+          return changed
+            ? Result.fail(UndoRefused.cases.ChangedSince.make({ row: entry.row }))
+            : Result.succeed(
+                CellEdit.make({
+                  row: entry.row,
+                  property: entry.property,
+                  before: entry.after,
+                  after: entry.before,
+                  revision: wrote
+                })
+              )
+        }
+      })
+  })
 )
 
 // -----------------------------------------------------------------------------

@@ -16,9 +16,9 @@ import { readCount, readDate, readUnitCost } from "@inventory/catalog-domain/Rev
 import { cellValue, isBlank } from "@inventory/catalog-domain/Review/CellRules.rules"
 
 import { catalogDayOf } from "../kit/CatalogValueTypes.data.ts"
+import { EditValue } from "../table/Edit.ts"
 import type { ColumnReading, ReadColumn } from "../table/EditReading.rules.ts"
 import { belowZeroSentence, ownReading } from "../table/EditReading.rules.ts"
-import { EditValue } from "../table/Edit.ts"
 
 /**
  * The sentences Items' form says of a box it cannot read, as it says them.
@@ -42,8 +42,7 @@ const said = <A>(found: O.Option<A>, sentence: string): Result.Result<A, string>
 // the column's own sentence.
 const countOf = (column: ReadColumn, text: string, unread: string): Result.Result<number, string> => {
   const trimmed = Str.trim(text)
-  const belowZero =
-    Str.startsWith("-")(trimmed) && O.exists(readCount(Str.slice(1)(trimmed)), (count) => count > 0)
+  const belowZero = Str.startsWith("-")(trimmed) && O.exists(readCount(Str.slice(1)(trimmed)), (count) => count > 0)
   return belowZero ? Result.fail(belowZeroSentence(column)) : said(readCount(trimmed), unread)
 }
 

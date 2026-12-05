@@ -4,7 +4,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as O from "effect/Option"
 
-import { heldMove, heldMoveSentence, holdInPlace } from "./HoldInPlace.rules.ts"
+import { heldMove, heldMoveSentence, holdInPlace } from "../../table/HoldInPlace.rules.ts"
 
 const keyOf = (item: string) => O.some(item)
 
@@ -23,7 +23,14 @@ describe("a row held in place", () => {
   it("says a row the table no longer holds is not there any more", () => {
     expect(
       O.map(
-        heldMove({ inTable: false, inQuery: false, groupThen: O.none(), groupNow: O.none(), indexThen: 0, indexNow: O.none() }),
+        heldMove({
+          inTable: false,
+          inQuery: false,
+          groupThen: O.none(),
+          groupNow: O.none(),
+          indexThen: 0,
+          indexNow: O.none()
+        }),
         heldMoveSentence
       )
     ).toEqual(O.some("This item is not there any more: it may have been taken back with its import."))
@@ -31,9 +38,9 @@ describe("a row held in place", () => {
 
   it("says it leaves, moves into a group, moves in the order, or nothing", () => {
     const at = { inTable: true, groupThen: O.some("g:a"), indexThen: 3 }
-    expect(O.map(heldMove({ ...at, inQuery: false, groupNow: O.none(), indexNow: O.none() }), heldMoveSentence)).toEqual(
-      O.some("No longer in this filter: it goes when you move on.")
-    )
+    expect(
+      O.map(heldMove({ ...at, inQuery: false, groupNow: O.none(), indexNow: O.none() }), heldMoveSentence)
+    ).toEqual(O.some("No longer in this filter: it goes when you move on."))
     expect(
       O.map(
         heldMove({ ...at, inQuery: true, groupNow: O.some({ line: "g:b", words: "components" }), indexNow: O.some(9) }),
@@ -46,8 +53,8 @@ describe("a row held in place", () => {
         heldMoveSentence
       )
     ).toEqual(O.some("Its place in the order changes when you move on."))
-    expect(heldMove({ ...at, inQuery: true, groupNow: O.some({ line: "g:a", words: "packaging" }), indexNow: O.some(3) })).toEqual(
-      O.none()
-    )
+    expect(
+      heldMove({ ...at, inQuery: true, groupNow: O.some({ line: "g:a", words: "packaging" }), indexNow: O.some(3) })
+    ).toEqual(O.none())
   })
 })

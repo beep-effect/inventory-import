@@ -16,24 +16,29 @@ import * as SubscriptionRef from "effect/SubscriptionRef"
 
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 
-import { itemsTable } from "../DataTable.data.tsx"
-import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
-import { Day } from "../core/Value/Value.model.ts"
-import { CellAt, CellEdit, EditValue, RecordKey } from "../table/Edit.ts"
-import { SaveRefused } from "../table/TableWrite.ts"
-import { HeldItems } from "./HeldItems.service.ts"
-import { heldItemsWrite } from "./HeldItems.write.ts"
-import { heldSamples } from "./LongSample.rules.ts"
-import { sampleItemsLayer } from "./SampleItems.layer.ts"
-import { SampleItems } from "./SampleItems.service.ts"
-import { ScratchItemsApi, scratchItemsLayer } from "./ScratchItems.layer.ts"
-import { ItemSample } from "./ScratchItems.query.ts"
+import { itemsTable } from "../../DataTable.data.tsx"
+import { PropertyApiName } from "../../core/Identifier/Identifier.model.ts"
+import { Day } from "../../core/Value/Value.model.ts"
+import { HeldItems } from "../../source/HeldItems.service.ts"
+import { heldItemsWrite } from "../../source/HeldItems.write.ts"
+import { heldSamples } from "../../source/LongSample.rules.ts"
+import { sampleItemsLayer } from "../../source/SampleItems.layer.ts"
+import { SampleItems } from "../../source/SampleItems.service.ts"
+import { ScratchItemsApi, scratchItemsLayer } from "../../source/ScratchItems.layer.ts"
+import { ItemSample } from "../../source/ScratchItems.query.ts"
+import { CellAt, CellEdit, EditValue, RecordKey } from "../../table/Edit.ts"
+import { SaveRefused } from "../../table/TableWrite.ts"
 
 const items = Result.getOrThrow(itemsTable)
 
 const whole = (value: number) => EditValue.cases.Integer.make({ value })
 
-const editOf = (item: { readonly id: string; readonly revision: number }, property: string, after: EditValue, revision = item.revision) =>
+const editOf = (
+  item: { readonly id: string; readonly revision: number },
+  property: string,
+  after: EditValue,
+  revision = item.revision
+) =>
   CellEdit.make({
     row: RecordKey.make(item.id),
     property: PropertyApiName.make(property),
@@ -64,9 +69,7 @@ layer(sampleItemsLayer)("the held items' one writer", (it) => {
       expect(saved.revision).toBe(first.revision + 1)
       expect(write.revisionOf(saved)).toBe(first.revision + 1)
       const stored = yield* storedOf(first.id)
-      expect(O.map(stored, (item) => [item.quantityOnHand, item.revision])).toEqual(
-        O.some([12, first.revision + 1])
-      )
+      expect(O.map(stored, (item) => [item.quantityOnHand, item.revision])).toEqual(O.some([12, first.revision + 1]))
     })
   )
 

@@ -20,9 +20,9 @@ import { PropertyType } from "../core/Property/Property.model.ts"
 import { checkFormat, checkFormatSibling } from "../core/ValueFormat/index.ts"
 import type { HeldField } from "./Classify.rules.ts"
 import { heldMismatch, heldRepresentation } from "./Classify.rules.ts"
-import type { CellEntry, Kit } from "./Kit.ts"
-import { ColumnAccess } from "./Edit.ts"
 import { EditorKind, editorOf } from "./Edit.policy.ts"
+import { ColumnAccess } from "./Edit.ts"
+import type { CellEntry, Kit } from "./Kit.ts"
 import { conditionKindOf } from "./QueryEdit.rules.ts"
 import { inheritedOffers } from "./Resolve.ts"
 import { isAddressKey } from "./TableAddress.ts"
@@ -80,12 +80,7 @@ const derivedProblems = (definition: TableDefinition, row: RowFacts): Problems =
   })
 }
 
-const cellProblems = (
-  column: PropertyApiName,
-  type: PropertyType,
-  entry: CellEntry,
-  row: RowFacts
-): Problems => [
+const cellProblems = (column: PropertyApiName, type: PropertyType, entry: CellEntry, row: RowFacts): Problems => [
   ...(samePropertyType(type, entry.type)
     ? []
     : [problem.CellForAnotherType.make({ column, cell: entry.name, registered: entry.type, property: type })]),
@@ -94,20 +89,25 @@ const cellProblems = (
       onNone: (): Problems => [problem.CellReadsMissing.make({ column, cell: entry.name, field })],
       onSome: ({ dataType: actual, presence: actualPresence }): Problems => {
         const found = O.getOrElse(R.get(row.held, field), (): HeldField => "Unknown")
-        const mismatch = samePropertyType(actual, expected) &&
-          (actualPresence !== "Optional" || expectedPresence === "Optional")
-          ? heldMismatch(wanted, found, expected, [])
-          : O.some({ expectedHeld: heldRepresentation(wanted), actualHeld: heldRepresentation(found), path: [] })
-        return mismatch.pipe(O.toArray, A.map(held => problem.CellReadIncompatible.make({
-    column,
-    cell: entry.name,
-    field,
-    expected,
-    actual,
-    expectedPresence,
-    actualPresence,
-    ...held
-})))
+        const mismatch =
+          samePropertyType(actual, expected) && (actualPresence !== "Optional" || expectedPresence === "Optional")
+            ? heldMismatch(wanted, found, expected, [])
+            : O.some({ expectedHeld: heldRepresentation(wanted), actualHeld: heldRepresentation(found), path: [] })
+        return mismatch.pipe(
+          O.toArray,
+          A.map((held) =>
+            problem.CellReadIncompatible.make({
+              column,
+              cell: entry.name,
+              field,
+              expected,
+              actual,
+              expectedPresence,
+              actualPresence,
+              ...held
+            })
+          )
+        )
       }
     })
   )
@@ -138,10 +138,15 @@ const columnProblems = (
       A.contains(offered, "Contains")
     : dataType !== "Struct" && facet
   const parameterSiblings = A.flatMap(
-    A.getSomes([parameters.currency, parameters.unit, parameters.standardUnit, parameters.zone,
+    A.getSomes([
+      parameters.currency,
+      parameters.unit,
+      parameters.standardUnit,
+      parameters.zone,
       O.flatMap(parameters.affix, (affix) => affix.prefix),
-      O.flatMap(parameters.affix, (affix) => affix.postfix)]),
-    (source) => source.type === "PropertyType" ? [source.propertyApiName] : []
+      O.flatMap(parameters.affix, (affix) => affix.postfix)
+    ]),
+    (source) => (source.type === "PropertyType" ? [source.propertyApiName] : [])
   )
 
   return [
@@ -152,17 +157,19 @@ const columnProblems = (
           problem.FormatRefused.make({ column, violation })
         ),
       Cell: ({ name }): Problems =>
-        kit.cells.pipe(HashMap.get(name), O.match({
-    onNone: () => [problem.CellNotRegistered.make({ column, cell: name })],
-    onSome: entry => cellProblems(column, type, entry, row)
-}))
+        kit.cells.pipe(
+          HashMap.get(name),
+          O.match({
+            onNone: () => [problem.CellNotRegistered.make({ column, cell: name })],
+            onSome: (entry) => cellProblems(column, type, entry, row)
+          })
+        )
     }),
     ...A.map(A.flatMap(parameterSiblings, checkFormatSibling(column, properties)), (violation) =>
       problem.ParameterRefused.make({ column, violation })
     ),
     ...A.flatMap(O.toArray(opening.filterKind), (kind) =>
-      kind === conditionKindOf(definition) ||
-      (kind === "Select" && facet)
+      kind === conditionKindOf(definition) || (kind === "Select" && facet)
         ? []
         : [problem.FilterKindNotFor.make({ column, kind, dataType })]
     ),
@@ -235,9 +242,17 @@ export const checkDefinition: {
   ]
   return A.match(problems, {
     onNonEmpty: (all) => Result.fail(all),
-    onEmpty: () => Result.succeed(new Checked(definition, row, kit, A.flatMap(definition.columns, ({ property }) =>
-      isAddressKey(property) ? [DefinitionNote.cases.NameIsAKey.make({ column: property })] : []
-    )))
+    onEmpty: () =>
+      Result.succeed(
+        new Checked(
+          definition,
+          row,
+          kit,
+          A.flatMap(definition.columns, ({ property }) =>
+            isAddressKey(property) ? [DefinitionNote.cases.NameIsAKey.make({ column: property })] : []
+          )
+        )
+      )
   })
 })
 

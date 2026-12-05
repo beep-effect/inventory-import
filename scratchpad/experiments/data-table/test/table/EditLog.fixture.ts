@@ -17,19 +17,19 @@ import * as SubscriptionRef from "effect/SubscriptionRef"
 
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 
-import { itemsTable } from "../DataTable.data.tsx"
-import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
-import { DraftReading, initial, Intent, Message, SaveAnswer, State, update } from "../primitives/CellEdit.state.ts"
-import type { State as CellState } from "../primitives/CellEdit.state.ts"
-import { HeldItems } from "../source/HeldItems.service.ts"
-import { heldItemsWrite } from "../source/HeldItems.write.ts"
-import type { ItemRow } from "../source/ItemsSource.service.ts"
-import { heldSamples } from "../source/LongSample.rules.ts"
-import { SampleItems } from "../source/SampleItems.service.ts"
-import type { CellEdit, LogNote, Revision } from "./Edit.ts"
-import { CellAt, EditLog, EditProblem, EditValue, RecordKey, SentEdit, UndoRefused } from "./Edit.ts"
-import { afterSent, forgetRow, sending, undoOf } from "./EditLog.rules.ts"
-import { SaveRefused } from "./TableWrite.ts"
+import { itemsTable } from "../../DataTable.data.tsx"
+import { PropertyApiName } from "../../core/Identifier/Identifier.model.ts"
+import type { State as CellState } from "../../primitives/CellEdit.state.ts"
+import { DraftReading, initial, Intent, Message, SaveAnswer, State, update } from "../../primitives/CellEdit.state.ts"
+import { HeldItems } from "../../source/HeldItems.service.ts"
+import { heldItemsWrite } from "../../source/HeldItems.write.ts"
+import type { ItemRow } from "../../source/ItemsSource.service.ts"
+import { heldSamples } from "../../source/LongSample.rules.ts"
+import { SampleItems } from "../../source/SampleItems.service.ts"
+import type { CellEdit, LogNote, Revision } from "../../table/Edit.ts"
+import { CellAt, EditLog, EditProblem, EditValue, RecordKey, SentEdit, UndoRefused } from "../../table/Edit.ts"
+import { afterSent, forgetRow, sending, undoOf } from "../../table/EditLog.rules.ts"
+import { SaveRefused } from "../../table/TableWrite.ts"
 
 /**
  * One write to the store: the row, the revision it wrote, whose it was, and the quantity it left.
@@ -108,10 +108,17 @@ export const visitOf = Effect.fnUntraced(function* () {
     Effect.map(SubscriptionRef.get(store), (held) => A.findFirst(held.Messy, (item) => String(item.id) === row))
 
   const quantityOf = (row: RecordKey) =>
-    Effect.map(storedOf(row), O.map((item) => item.quantityOnHand))
+    Effect.map(
+      storedOf(row),
+      O.map((item) => item.quantityOnHand)
+    )
 
   /** A row's quantity as stored now, -1 once it is gone. */
-  const quantityNow = (row: RecordKey) => Effect.map(quantityOf(row), O.getOrElse(() => -1))
+  const quantityNow = (row: RecordKey) =>
+    Effect.map(
+      quantityOf(row),
+      O.getOrElse(() => -1)
+    )
 
   /** Every row's quantity as stored now, in order. */
   const quantities = () => Effect.forEach(rows, quantityNow, { concurrency: 1 })
@@ -142,7 +149,10 @@ export const visitOf = Effect.fnUntraced(function* () {
     const latest = yield* Ref.get(writes)
     if (
       SaveAnswer.guards.Saved(answer) &&
-      !A.some(latest, (write) => write.row === sent.edit.row && write.revision === answer.saved && write.who === "Visit")
+      !A.some(
+        latest,
+        (write) => write.row === sent.edit.row && write.revision === answer.saved && write.who === "Visit"
+      )
     )
       yield* Ref.update(
         claimed,
@@ -213,7 +223,9 @@ export const visitOf = Effect.fnUntraced(function* () {
   /** Ctrl+Z: the next undo sent, or why none; a row changed since leaves the log. */
   const undo = Effect.fnUntraced(function* () {
     const held = yield* SubscriptionRef.get(store)
-    const revisions = HashMap.fromIterable(A.map(held.Messy, (item) => [RecordKey.make(item.id), item.revision] as const))
+    const revisions = HashMap.fromIterable(
+      A.map(held.Messy, (item) => [RecordKey.make(item.id), item.revision] as const)
+    )
     const current = yield* Ref.get(log)
     const next = undoOf(current, revisions)
     if (Result.isFailure(next)) {

@@ -5,9 +5,9 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 
-import { EditValue } from "../table/Edit.ts"
-import { itemNoticeOf, uomNotice, uomNoticeSentence } from "./ItemNotices.rules.ts"
-import type { ItemRow } from "./ItemsSource.service.ts"
+import { itemNoticeOf, uomNotice, uomNoticeSentence } from "../../source/ItemNotices.rules.ts"
+import type { ItemRow } from "../../source/ItemsSource.service.ts"
+import { EditValue } from "../../table/Edit.ts"
 
 const unit = (value: string) => EditValue.cases.String.make({ value })
 
@@ -23,6 +23,10 @@ describe("a UoM pick's notice", () => {
     const row = { uom: "BX", quantityOnHand: 2455, reorderPoint: O.none() } as unknown as ItemRow
     expect(uomNotice(row, unit("BX"))).toEqual(O.none())
     expect(uomNotice(row, unit("EA"))).toEqual(O.some("Qty on hand will read 2,455 EA"))
-    expect(A.map(["uom", "quantityOnHand", "name"], (name) => O.isSome(itemNoticeOf(name)))).toEqual([true, false, false])
+    expect(A.map(["uom", "quantityOnHand", "name"], (name) => O.isSome(itemNoticeOf(name)))).toEqual([
+      true,
+      false,
+      false
+    ])
   })
 })

@@ -30,21 +30,21 @@ import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "
 import { Popover, PopoverAnchor, PopoverContent } from "@inventory/ui/components/popover"
 import { Spinner } from "@inventory/ui/components/spinner"
 
+import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
 import { EditorKind } from "../table/Edit.policy.ts"
 import { CellAt, EditValue, RecordKey } from "../table/Edit.ts"
+import { conflictSentence } from "../table/EditLog.rules.ts"
 import type { ResolvedColumn } from "../table/Resolve.ts"
-import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
 import type { CellEditKit } from "./CellEdit.atoms.ts"
 import type { Intent, State } from "./CellEdit.state.ts"
 import { Intent as IntentOf, Message, State as StateOf } from "./CellEdit.state.ts"
-import { dateOfDay, dayOfDate } from "./RangeFilter.rules.ts"
-import { conflictSentence } from "../table/EditLog.rules.ts"
-import { EditAccess, EditorKey } from "./EditKeys.ts"
 import { editorKeyOf, tabTarget } from "./EditKeys.rules.ts"
+import { EditAccess, EditorKey } from "./EditKeys.ts"
 import { conflictWords, editorWords, logWords } from "./EditWords.data.ts"
 import { GridScope } from "./GridFocus.atoms.ts"
 import { itemLine } from "./GridMove.rules.ts"
 import { gridMarks } from "./GridRegion.runtime.ts"
+import { dateOfDay, dayOfDate } from "./RangeFilter.rules.ts"
 
 const editorMark = { "data-cell-editor": "" } as const
 
@@ -74,7 +74,9 @@ const moveAfter = (cell: CellAt, intents: ReadonlyArray<Intent>, edits: Readonly
       {
         onNone: () => [],
         onSome: (row) =>
-          A.getSomes(A.map(A.fromIterable(row.children), (child) => O.fromNullishOr(child.getAttribute(gridMarks.column))))
+          A.getSomes(
+            A.map(A.fromIterable(row.children), (child) => O.fromNullishOr(child.getAttribute(gridMarks.column)))
+          )
       }
     )
     const to = O.getOrElse(tabTarget(columns, cell.property, leave, edits), () => cell.property)
@@ -175,7 +177,9 @@ const BoxEditor = <Row,>(
               autoComplete="off"
               spellCheck={false}
               value={props.draft}
-              className={EditorKind.is.Whole(props.kind) || EditorKind.is.Exact(props.kind) ? "text-end tabular-nums" : undefined}
+              className={
+                EditorKind.is.Whole(props.kind) || EditorKind.is.Exact(props.kind) ? "text-end tabular-nums" : undefined
+              }
               onChange={(event) => kit.step(cell, Message.cases.Typed.make({ text: event.currentTarget.value }))}
               onKeyDown={(event) =>
                 O.map(editorKeyOf(props.kind, event), (pressed) => {
@@ -289,7 +293,7 @@ const ChoiceEditor = <Row,>(
           aria-label={column.label}
           align="start"
           sideOffset={0}
-          className="w-auto min-w-(--radix-popover-trigger-width) max-w-80 rounded-none p-0"
+          className="w-auto max-w-80 min-w-(--radix-popover-trigger-width) rounded-none p-0"
           onOpenAutoFocus={(event) => {
             event.preventDefault()
             if (event.currentTarget instanceof HTMLElement)
@@ -303,7 +307,10 @@ const ChoiceEditor = <Row,>(
             focusCell(cell)
           }}
           onPointerDownOutside={(event) => {
-            if (event.target instanceof Node && O.exists(cellElement(cell), (element) => element.contains(event.target as Node)))
+            if (
+              event.target instanceof Node &&
+              O.exists(cellElement(cell), (element) => element.contains(event.target as Node))
+            )
               event.preventDefault()
           }}
         >
@@ -314,14 +321,11 @@ const ChoiceEditor = <Row,>(
             {...O.match(shown, { onNone: () => ({}), onSome: (key) => ({ value: key }) })}
             onValueChange={(value: string) => setHighlight(O.some(value))}
             onKeyDown={(event: React.KeyboardEvent<HTMLDivElement>) =>
-              O.map(
-                O.filter(editorKeyOf("Choice", event), EditorKey.guards.Keep),
-                ({ leave }) => {
-                  event.preventDefault()
-                  event.stopPropagation()
-                  after(kit.pick(cell, O.none(), leave))
-                }
-              )
+              O.map(O.filter(editorKeyOf("Choice", event), EditorKey.guards.Keep), ({ leave }) => {
+                event.preventDefault()
+                event.stopPropagation()
+                after(kit.pick(cell, O.none(), leave))
+              })
             }
           >
             <CommandList>
@@ -538,4 +542,3 @@ export const EditLineBar = <Row,>(props: { readonly kit: CellEditKit<Row> }) =>
       </p>
     )
   })
-

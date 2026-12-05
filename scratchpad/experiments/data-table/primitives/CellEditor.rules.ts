@@ -36,8 +36,9 @@ export const theirValue: {
             onNone: () => `${value} ${harnessWords.theirs}`,
             onSome: (listed) =>
               O.getOrElse(
-                O.flatMap(A.findFirstIndex(listed, (option) => option === value), (index) =>
-                  A.get(listed, (index + 1) % listed.length)
+                O.flatMap(
+                  A.findFirstIndex(listed, (option) => option === value),
+                  (index) => A.get(listed, (index + 1) % listed.length)
                 ),
                 () => value
               )

@@ -58,9 +58,7 @@ export const uomNotice: {
   (row: ItemRow, after: EditValue): O.Option<string>
 } = dual(2, (row: ItemRow, after: EditValue): O.Option<string> =>
   EditValue.guards.String(after) && after.value !== row.uom
-    ? O.some(
-        uomNoticeSentence({ unit: after.value, quantity: row.quantityOnHand, reorder: row.reorderPoint })
-      )
+    ? O.some(uomNoticeSentence({ unit: after.value, quantity: row.quantityOnHand, reorder: row.reorderPoint }))
     : O.none()
 )
 

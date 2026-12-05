@@ -10,14 +10,14 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 
-import { itemsTable } from "../DataTable.data.tsx"
-import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
-import { itemsDerived } from "../ItemsDerived.data.ts"
-import { loadSampleItems } from "../source/SampleItems.layer.ts"
-import { CellAt, EditValue, RecordKey } from "../table/Edit.ts"
-import { Message } from "./CellEdit.state.ts"
-import { EditLine } from "./EditLine.ts"
-import { cellWords, lineAfterStep } from "./EditLine.rules.ts"
+import { itemsTable } from "../../DataTable.data.tsx"
+import { itemsDerived } from "../../ItemsDerived.data.ts"
+import { PropertyApiName } from "../../core/Identifier/Identifier.model.ts"
+import { Message } from "../../primitives/CellEdit.state.ts"
+import { cellWords, lineAfterStep } from "../../primitives/EditLine.rules.ts"
+import { EditLine } from "../../primitives/EditLine.ts"
+import { loadSampleItems } from "../../source/SampleItems.layer.ts"
+import { CellAt, EditValue, RecordKey } from "../../table/Edit.ts"
 
 const cellOf = (row: string, property: string) =>
   CellAt.make({ row: RecordKey.make(row), property: PropertyApiName.make(property) })

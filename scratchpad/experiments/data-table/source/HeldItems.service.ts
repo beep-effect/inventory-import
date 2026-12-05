@@ -18,10 +18,9 @@ export type HeldSamples = Readonly<Record<ItemSample, ReadonlyArray<StoredItem>>
  * on each page and the write service changes. One store; the write service is its only writer, and the harness's
  * meddling its only other.
  */
-export class HeldItems extends Context.Service<
-  HeldItems,
-  SubscriptionRef.SubscriptionRef<HeldSamples>
->()($I.id("HeldItems")) {}
+export class HeldItems extends Context.Service<HeldItems, SubscriptionRef.SubscriptionRef<HeldSamples>>()(
+  $I.id("HeldItems")
+) {}
 
 /** The store, holding the files' items as they were read and the long sample made from them. */
 export const heldItemsLayer = Layer.effect(

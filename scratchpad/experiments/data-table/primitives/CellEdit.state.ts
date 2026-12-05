@@ -770,17 +770,11 @@ const retries = (refusal: Refusal): boolean => Refusal.is.Invalid(refusal) || Re
 // Confirmed in Editing: a draft that does not read stays open with its problem and does not move; the opened value
 // closes the editor with nothing sent; any other value is sent at the opened revision, and focus moves as the person
 // left, in the same step.
-const confirmIn = (
-  cell: CellAt,
-  editing: State.Editing,
-  reading_: DraftReading,
-  leave: Leave
-): Step =>
+const confirmIn = (cell: CellAt, editing: State.Editing, reading_: DraftReading, leave: Leave): Step =>
   DraftReading.match(reading_, {
     Unread: ({ problem }) => ({ state: { ...editing, problem: O.some(problem) }, intents: [] }),
     Read: ({ value }) => {
-      if (sameValue(value, editing.before))
-        return { state: initial, intents: [Intent.cases.Move.make({ leave })] }
+      if (sameValue(value, editing.before)) return { state: initial, intents: [Intent.cases.Move.make({ leave })] }
       const edit = CellEdit.make({
         row: cell.row,
         property: cell.property,
@@ -847,7 +841,8 @@ const stepOf = (cell: CellAt, state: State, message: Message): Step =>
     Refused: (refused) =>
       Message.match(message, {
         Opened: () => unchanged(state),
-        Typed: ({ text }) => (retries(refused.refusal) ? { state: reopened(refused, text), intents: [] } : unchanged(state)),
+        Typed: ({ text }) =>
+          retries(refused.refusal) ? { state: reopened(refused, text), intents: [] } : unchanged(state),
         Confirmed: ({ reading: read, leave }) =>
           retries(refused.refusal) && !Leave.is.Away(leave)
             ? confirmIn(cell, reopened(refused, refused.draft), read, leave)

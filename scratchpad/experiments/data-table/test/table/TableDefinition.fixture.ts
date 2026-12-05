@@ -13,7 +13,13 @@ export const itemsDefinitionJson = {
   ],
   columns: [
     { property: "name", access: "Edits", label: "Name", opening: { width: 200 } },
-    { property: "sku", access: "Reads", label: "SKU", drawing: { _tag: "Cell", name: "Code" }, opening: { width: 104 } },
+    {
+      property: "sku",
+      access: "Reads",
+      label: "SKU",
+      drawing: { _tag: "Cell", name: "Code" },
+      opening: { width: 104 }
+    },
     { property: "category", access: "Edits", label: "Category", opening: { width: 136, listed: true } },
     { property: "uom", access: "Edits", label: "UoM", opening: { width: 84, filterKind: "Select", listed: true } },
     {
@@ -81,8 +87,18 @@ export const itemsDefinitionJson = {
       opening: { width: 150, stepsAside: 3, plainHeading: true, listed: true }
     },
     { property: "firstReceivedOn", access: "Edits", label: "First received", opening: { width: 124, stepsAside: 6 } },
-    { property: "discontinuedOn", access: "Reads", label: "Discontinued", opening: { width: 124, stepsAside: 4, plainHeading: true } },
-    { property: "dimensions", access: "Reads", label: "Dimensions", opening: { width: 176, stepsAside: 2, plainHeading: true } },
+    {
+      property: "discontinuedOn",
+      access: "Reads",
+      label: "Discontinued",
+      opening: { width: 124, stepsAside: 4, plainHeading: true }
+    },
+    {
+      property: "dimensions",
+      access: "Reads",
+      label: "Dimensions",
+      opening: { width: 176, stepsAside: 2, plainHeading: true }
+    },
     {
       property: "vendors",
       access: "Reads",

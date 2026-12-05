@@ -1,6 +1,6 @@
 import { describe, expect, expectTypeOf, it } from "@effect/vitest"
-import * as A from "effect/Array"
 import * as Arbitrary from "effect/Arbitrary"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
@@ -12,6 +12,7 @@ import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
 import { PropertyOrdering } from "../core/Ordering/Ordering.model.ts"
 import { Affix } from "../core/ValueFormat/index.ts"
 import { FlagWords, FormatParameters } from "./FormatChoice.ts"
+import { itemsDefinitionJson as itemsJson } from "./TableDefinition.fixture.ts"
 import {
   CellName,
   ColumnDefinition,
@@ -25,8 +26,6 @@ import {
   TableDefinition,
   TableOpening
 } from "./TableDefinition.ts"
-
-import { itemsDefinitionJson as itemsJson } from "./TableDefinition.fixture.ts"
 
 const decode = S.decodeUnknownResult(TableDefinition, { errors: "all", onExcessProperty: "error" })
 
@@ -68,11 +67,23 @@ describe("a table's definition as a schema", () => {
               order: [PropertyOrdering.make({ property: names[0], direction: O.some("Desc") })],
               quickFacets: A.take(names, 2),
               rangeFilters: A.reverse(A.take(names, 2)),
-              alwaysShown: A.takeRight(A.map(A.filter(generated.columns, (column) => O.isNone(column.opening.stepsAside)),
-                (column) => column.property), 1)
+              alwaysShown: A.takeRight(
+                A.map(
+                  A.filter(generated.columns, (column) => O.isNone(column.opening.stepsAside)),
+                  (column) => column.property
+                ),
+                1
+              )
             })
           })
-          return isDefinition(definition) && S.encodeResult(TableDefinition)(definition).pipe(Result.flatMap(decode), Result.map(back => equivalent(back, definition)), Result.getOrElse(() => false))
+          return (
+            isDefinition(definition) &&
+            S.encodeResult(TableDefinition)(definition).pipe(
+              Result.flatMap(decode),
+              Result.map((back) => equivalent(back, definition)),
+              Result.getOrElse(() => false)
+            )
+          )
         },
         { runs: 50 }
       )
@@ -165,13 +176,14 @@ describe("a table's definition as a schema", () => {
   it("refuses a key it does not know, and a cell and a format given together", () => {
     expect([
       Result.isFailure(decode({ ...itemsJson, version: 1 })),
-      Result.isFailure(
-        decode(withColumns([{ property: "name", opening: { widht: 200 } }]))
-      ),
+      Result.isFailure(decode(withColumns([{ property: "name", opening: { widht: 200 } }]))),
       Result.isFailure(
         decode(
           withColumns([
-            { property: "sku", drawing: { _tag: "Cell", name: "Code", rule: { type: "Number", format: { type: "Standard" } } } }
+            {
+              property: "sku",
+              drawing: { _tag: "Cell", name: "Code", rule: { type: "Number", format: { type: "Standard" } } }
+            }
           ])
         )
       ),
@@ -181,7 +193,10 @@ describe("a table's definition as a schema", () => {
 
   it("refuses a column shown twice, a property derived twice, an opening naming no column and two columns at one place", () => {
     const twice = withColumns([...itemsJson.columns, { property: "sku" }])
-    const derivedTwice = { ...itemsJson, derived: [...itemsJson.derived, { property: "isActive", derivation: "Other" }] }
+    const derivedTwice = {
+      ...itemsJson,
+      derived: [...itemsJson.derived, { property: "isActive", derivation: "Other" }]
+    }
     const orderedByNothing = { ...itemsJson, opening: { ...itemsJson.opening, order: [{ property: "colour" }] } }
     const quickOnNothing = { ...itemsJson, opening: { ...itemsJson.opening, quickFacets: ["colour"] } }
     const rangeOnNothing = { ...itemsJson, opening: { ...itemsJson.opening, rangeFilters: ["colour"] } }
@@ -193,8 +208,19 @@ describe("a table's definition as a schema", () => {
     ])
     const noColumns = withColumns([])
     expect(
-      A.map([twice, derivedTwice, orderedByNothing, quickOnNothing, rangeOnNothing, rangeTwice, shownNothing, onePlace, noColumns], (input) =>
-        Result.isFailure(decode(input))
+      A.map(
+        [
+          twice,
+          derivedTwice,
+          orderedByNothing,
+          quickOnNothing,
+          rangeOnNothing,
+          rangeTwice,
+          shownNothing,
+          onePlace,
+          noColumns
+        ],
+        (input) => Result.isFailure(decode(input))
       )
     ).toEqual([true, true, true, true, true, true, true, true, true])
     // Not refused: columns with no place, beside one with a place.
@@ -214,18 +240,30 @@ describe("a table's definition as a schema", () => {
 
   it("refuses repeated sort and quick keys and an always-shown column that steps aside", () => {
     const { order } = itemsJson.opening
-    expect(Result.isFailure(decode({
-      ...itemsJson,
-      opening: { ...itemsJson.opening, order: [...order, { property: "sku", direction: "Desc" }] }
-    }))).toBe(true)
-    expect(Result.isFailure(decode({
-      ...itemsJson,
-      opening: { ...itemsJson.opening, quickFacets: ["uom", "uom"] }
-    }))).toBe(true)
-    expect(Result.isFailure(decode({
-      ...itemsJson,
-      opening: { ...itemsJson.opening, alwaysShown: ["reorderPoint"] }
-    }))).toBe(true)
+    expect(
+      Result.isFailure(
+        decode({
+          ...itemsJson,
+          opening: { ...itemsJson.opening, order: [...order, { property: "sku", direction: "Desc" }] }
+        })
+      )
+    ).toBe(true)
+    expect(
+      Result.isFailure(
+        decode({
+          ...itemsJson,
+          opening: { ...itemsJson.opening, quickFacets: ["uom", "uom"] }
+        })
+      )
+    ).toBe(true)
+    expect(
+      Result.isFailure(
+        decode({
+          ...itemsJson,
+          opening: { ...itemsJson.opening, alwaysShown: ["reorderPoint"] }
+        })
+      )
+    ).toBe(true)
   })
 
   it("describes range-filter elements in the schema AST", () => {

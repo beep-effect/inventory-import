@@ -1960,7 +1960,7 @@ editor; with nothing edited it reads as before.
   after an answer and the line's notes. `undoOf` gives the next undo, or why none. `forgetRow` drops a row whose
   undo was refused before sending. The line's sentences are `earlierDroppedSentence`, `cannotUndoSentence` and
   `undoRefusedSentence`, with their words in `primitives/EditWords.data.ts` (`logWords`). `SentEdit`, `LogNote` and
-  `UndoRefused` are schemas in `table/Edit.ts`. The tests run on the held items through `table/EditLog.fixture.ts`,
+  `UndoRefused` are schemas in `table/Edit.ts`. The tests run on the held items through `test/table/EditLog.fixture.ts`,
   a visit with its own store, log and editor, which records who made each write:
   - three examples, as section 2.5 lists them;
   - an undo of a row changed since;
