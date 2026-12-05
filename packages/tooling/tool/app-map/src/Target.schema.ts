@@ -40,7 +40,11 @@ const action = S.TaggedUnion({
 const entry = S.TaggedUnion({
   Pending: {
     requestId: text.pipe(S.annotateKey({ description: "Request correlation identifier" })),
-    operation: text.pipe(S.annotateKey({ description: "Operation recorded in the journal" }))
+    operation: text.pipe(S.annotateKey({ description: "Operation recorded in the journal" })),
+    name: S.optionalKey(text).pipe(S.annotateKey({ description: "Exact generated name sent for a create" })),
+    ids: S.optionalKey(S.Array(text.pipe(S.annotateKey({ description: "Selected record identifier" })))).pipe(
+      S.annotateKey({ description: "Existing records selected by the write" })
+    )
   },
   Confirmed: {
     requestId: text.pipe(S.annotateKey({ description: "Request correlation identifier" })),
@@ -221,7 +225,13 @@ export declare namespace RecordList {
   export interface Encoded {
     readonly target: string
     readonly entries: ReadonlyArray<
-      | { readonly _tag: "Pending"; readonly requestId: string; readonly operation: string }
+      | {
+          readonly _tag: "Pending"
+          readonly requestId: string
+          readonly operation: string
+          readonly name?: string
+          readonly ids?: ReadonlyArray<string>
+        }
       | {
           readonly _tag: "Confirmed"
           readonly requestId: string
