@@ -94,6 +94,8 @@ const passing: Tree = {
   "docs/index.md": '---\nokf_version: "0.3"\n---\n\n# Pages\n\n* [A](a.md) - a page\n',
   "docs/laws.md": "---\ntype: Standard\ntitle: Laws\ndescription: The laws.\n---\n\n# Laws\n\nNone listed.\n",
   "CLAUDE.md": "# How we work\n",
+  "docs/local-development.md":
+    "---\ntype: Guide\ntitle: Local development\ndescription: Run a checkout locally.\n---\n\n# Local development\n",
   "docs/releasing.md": "---\ntype: Guide\ntitle: Releasing\ndescription: How to release.\n---\n\n# Releasing\n",
   "docs/a.md": "---\ntype: Note\ntitle: A\ndescription: A note.\n---\n\nSee [the laws](laws.md).\n",
   "docs/reference.md":
@@ -260,8 +262,8 @@ describe("docs check, whole", () => {
         A.zipWith(A.take(out, said.length), said, (line, start) => (Str.startsWith(start)(line) ? start : line))
       ).toEqual(said)
       const report = [
-        "docs:check OK  the frontmatter of 18 documents is a YAML mapping or absent, and their 69 links into the repository each name a path that is there",
-        "docs:check OK  18 documents held to OKF 0.3: 10 in docs/, 3 in goals/, 3 in explorations/, 2 in decisions/; 5 of them an index.md or a log.md, held to the format's rule for one",
+        "docs:check OK  the frontmatter of 19 documents is a YAML mapping or absent, and their 71 links into the repository each name a path that is there",
+        "docs:check OK  19 documents held to OKF 0.3: 11 in docs/, 3 in goals/, 3 in explorations/, 2 in decisions/; 5 of them an index.md or a log.md, held to the format's rule for one",
         "field links  from: 1 value, 1 resolved",
         "field links  about: 0 values, 0 resolved",
         "field links  carriedFrom: 0 values, 0 resolved",
@@ -273,7 +275,7 @@ describe("docs check, whole", () => {
         "field links  terms: 0 values, 0 resolved",
         "question  decides-targets: Every decides target exists and has an allowed kind (0 rows)",
         "question  active-goal-superseded: No active goal rests on a superseded decision (0 rows)",
-        "docs:check OK  13 documents held to the schema of their type: 1 Decision, 0 History, 3 Reference, 0 Research, 0 Plan, 1 Goal, 2 Standard, 0 Brief, 1 Exploration, 0 Capture, 0 Decisions, 2 Index, 1 Guide, 1 Note, 1 Glossary, 0 Term"
+        "docs:check OK  14 documents held to the schema of their type: 1 Decision, 0 History, 3 Reference, 0 Research, 0 Plan, 1 Goal, 2 Standard, 0 Brief, 1 Exploration, 0 Capture, 0 Decisions, 2 Index, 2 Guide, 1 Note, 1 Glossary, 0 Term"
       ]
       expect(A.takeRight(out, report.length)).toEqual(report)
     })
