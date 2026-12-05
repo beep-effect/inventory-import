@@ -389,6 +389,17 @@ on `trial/item-field-5`. Its first commit, `ad02af36`, has the trial pin `5ad93a
 GitHub queued the [first CI run](https://github.com/beep-effect/inventory-import/actions/runs/47492543799)
 on that head. At publication the draft had no queue entry or auto-merge request.
 
+The evaluator’s interim report records a first-push refusal. Git could read the public repository, but the push
+failed with `could not read Username for 'https://github.com'`. The CLI told the evaluator to merge remote
+changes even though the trial branch did not yet exist on GitHub. The evaluator configured the GitHub CLI
+credential helper in the clone and successfully repeated the push. [PR #1220](https://github.com/beep-effect/inventory-import/pull/1220)
+adds the two configuration commands to the refusal and covers the initial lookup, push and verification.
+The PR was open at `2c1d4bcf` when this was recorded.
+
+The [run at `a6576a62`](https://github.com/beep-effect/inventory-import/actions/runs/47492673933) reported failures
+in the documentation laws and the slow tests. The evaluator then pushed [`6be106a7`](https://github.com/beep-effect/inventory-import/commit/6be106a799bdfd1182c9b7ca5f103f00eeb22e0b)
+with changes to the aisle-label documentation and row fixture. The final hosted result and evaluator report remain due.
+
 The review-rule trial at `8138ca42` opened [draft #1120](https://github.com/beep-effect/inventory-import/pull/1120).
 Its first run named the assertions that replace test fallbacks. Its second named a schema transformation for
 normalization and flagged a test file for formatting. The agent used an exact match on trimmed text and
