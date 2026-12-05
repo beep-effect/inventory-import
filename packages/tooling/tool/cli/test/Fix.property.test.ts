@@ -1,6 +1,6 @@
 /**
  * The schemas of a safe fix generate only valid values (SF-7): span edits, drafts and rewrites, deferrals, ends, the
- * acceptance of a pass, failures, written rewrites, the file fixed and the outcome.
+ * acceptance of a pass, failures, written rewrites, the file fixed, the outcome and the ledger guard.
  *
  * @packageDocumentation
  */
@@ -16,6 +16,7 @@ import {
   FixFailure,
   FixOutcome,
   FixSubject,
+  LedgerGuard,
   Rewrite,
   RewriteDraft,
   SpanEdit
@@ -36,5 +37,15 @@ describe("the schemas of a safe fix", () => {
     new TestSchema.Asserts(AppliedRewrite).arbitrary().verifyGeneration()
     new TestSchema.Asserts(FixSubject).arbitrary().verifyGeneration()
     new TestSchema.Asserts(FixOutcome).arbitrary().verifyGeneration()
+    new TestSchema.Asserts(LedgerGuard).arbitrary().verifyGeneration()
   })
+
+  it.effect("a file to fix decoded without the laws that hold it is held by none", () =>
+    new TestSchema.Asserts(FixSubject)
+      .decoding()
+      .succeedEffect(
+        { file: "src/a.ts", source: "", hashedKit: [] },
+        FixSubject.make({ file: "src/a.ts", source: "", hashedKit: [], ledgered: [] })
+      )
+  )
 })

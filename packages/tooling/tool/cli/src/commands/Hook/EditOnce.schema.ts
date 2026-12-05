@@ -1,0 +1,367 @@
+/**
+ * What `hook edit` did with one edit, and the line it appends for it to the record every checkout of the clone shares.
+ * The one thing not to break: a record line holds law names, counts, an ending and times, never a path, a file name, a
+ * line or any of the file's text.
+ *
+ * @packageDocumentation
+ */
+
+import * as S from "effect/Schema"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import { $I } from "../../internal/identity.ts"
+import { EditWrite } from "./Hook.schema.ts"
+
+/** A count from one. */
+const FromOne = S.Int.check(S.isGreaterThanOrEqualTo(1))
+
+/**
+ * A repair of the imports law that wrote
+ *
+ * **Details**
+ *
+ * `Effect`: an Effect import made whole from its module's own path under its one name. `Paths`: a path or a React
+ * import written as `docs/standards/imports.md` asks.
+ *
+ * @category models
+ */
+export const ImportRepair = LiteralKit(["Effect", "Paths"]).pipe(
+  $I.annotate("ImportRepair", { description: "A repair of the imports law that wrote" })
+)
+
+export type ImportRepair = typeof ImportRepair.Type
+
+export declare namespace ImportRepair {
+  /**
+   * `ImportRepair` as it is written.
+   *
+   * @category models
+   */
+  export type Encoded = "Effect" | "Paths"
+}
+
+/**
+ * How the fixing of the edited file ended
+ *
+ * **Details**
+ *
+ * `NotRun`: no fix was asked (a file that is not code, or another checkout's). `Settled`: the fixes and the import
+ * repairs ran and their text was kept. `Unsettled`: the fixes still wrote at their last pass. `Unreadable`: the text
+ * did not parse, so nothing was fixed. `Broken`: the fixes or the import repairs made text that does not parse.
+ * `Erred`: a fix stopped, or the stage failed. `OutOfTime`: the stage passed its bound. Every end but `Settled` leaves
+ * the file as formatted only.
+ *
+ * @category models
+ */
+export const FixStageEnd = LiteralKit([
+  "NotRun",
+  "Settled",
+  "Unsettled",
+  "Unreadable",
+  "Broken",
+  "Erred",
+  "OutOfTime"
+]).pipe($I.annotate("FixStageEnd", { description: "How the fixing of the edited file ended" }))
+
+export type FixStageEnd = typeof FixStageEnd.Type
+
+export declare namespace FixStageEnd {
+  /**
+   * `FixStageEnd` as it is written.
+   *
+   * @category models
+   */
+  export type Encoded = "NotRun" | "Settled" | "Unsettled" | "Unreadable" | "Broken" | "Erred" | "OutOfTime"
+}
+
+/**
+ * How one call of the edit hook ended
+ *
+ * **Details**
+ *
+ * `Passed`: it said nothing or a hint, with exit 0. `Refused`: a law refused, with exit 2. `Skipped`: it judged
+ * nothing (a payload it could not read, a file it does not read, a file that changed under it, laws past the
+ * deadline). `Erred`: the hook itself failed and said nothing.
+ *
+ * @category models
+ */
+export const EditOutcome = LiteralKit(["Passed", "Refused", "Skipped", "Erred"]).pipe(
+  $I.annotate("EditOutcome", { description: "How one call of the edit hook ended" })
+)
+
+export type EditOutcome = typeof EditOutcome.Type
+
+export declare namespace EditOutcome {
+  /**
+   * `EditOutcome` as it is written.
+   *
+   * @category models
+   */
+  export type Encoded = "Passed" | "Refused" | "Skipped" | "Erred"
+}
+
+/**
+ * The ending of a file the edit hook formats, without its dot: the only word of a record line that comes from the file
+ *
+ * @category models
+ */
+// literal-case: file endings, as the file's name writes them
+export const EditEnding = LiteralKit([
+  "ts",
+  "tsx",
+  "mts",
+  "cts",
+  "js",
+  "jsx",
+  "mjs",
+  "cjs",
+  "json",
+  "jsonc",
+  "css"
+]).pipe(
+  $I.annotate("EditEnding", {
+    description: "The ending of a file the edit hook formats, without its dot"
+  })
+)
+
+export type EditEnding = typeof EditEnding.Type
+
+export declare namespace EditEnding {
+  /**
+   * `EditEnding` as it is written.
+   *
+   * @category models
+   */
+  export type Encoded = "ts" | "tsx" | "mts" | "cts" | "js" | "jsx" | "mjs" | "cjs" | "json" | "jsonc" | "css"
+}
+
+/**
+ * The places one law's safe fix rewrote in the edited file.
+ *
+ * @category models
+ */
+export class LawFixed extends S.Opaque<LawFixed, { readonly brand: unique symbol }>()(
+  S.Struct({
+    law: S.NonEmptyString.pipe(S.annotateKey({ description: "The law, as `bun run beep laws <name>` names it" })),
+    places: FromOne.pipe(S.annotateKey({ description: "How many places its fix rewrote, over every pass" }))
+  }).pipe($I.annotate("LawFixed", { description: "The places one law's safe fix rewrote in the edited file" }))
+) {}
+
+export declare namespace LawFixed {
+  /**
+   * `LawFixed` as it is written.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly law: string
+    readonly places: number
+  }
+}
+
+/**
+ * What one judging law said when it refused the written file.
+ *
+ * @category models
+ */
+export class LawRefused extends S.Opaque<LawRefused, { readonly brand: unique symbol }>()(
+  S.Struct({
+    law: S.NonEmptyString.pipe(S.annotateKey({ description: "The law, as `bun run beep laws <name>` names it" })),
+    lines: FromOne.pipe(
+      S.annotateKey({ description: "The lines of its refusal: one a place it names, with any heading it writes" })
+    )
+  }).pipe($I.annotate("LawRefused", { description: "What one judging law said when it refused the written file" }))
+) {}
+
+export declare namespace LawRefused {
+  /**
+   * `LawRefused` as it is written.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly law: string
+    readonly lines: number
+  }
+}
+
+/**
+ * What `hook edit` did with one edit: what it wrote, what the fixes and repairs made of the text, and what the laws
+ * refused in what it wrote.
+ *
+ * **Details**
+ *
+ * `fixed` and `repaired` hold what the written text carries: they are empty when nothing was written, or when the
+ * fixing ended other than `Settled` and the file was formatted only.
+ *
+ * @category models
+ */
+export class EditDone extends S.Opaque<EditDone, { readonly brand: unique symbol }>()(
+  S.Struct({
+    written: EditWrite.pipe(S.annotateKey({ description: "What the hook did to the file it read" })),
+    formatted: S.Boolean.pipe(S.annotateKey({ description: "Whether oxfmt changed the text it was given" })),
+    fixEnd: FixStageEnd.pipe(S.annotateKey({ description: "How the fixing ended" })),
+    passes: S.Natural.pipe(S.annotateKey({ description: "How many passes the safe fixes ran" })),
+    fixed: S.Array(LawFixed.pipe(S.annotateKey({ description: "One law whose fix the written text carries" }))).pipe(
+      S.annotateKey({ description: "The laws whose fixes the written text carries" })
+    ),
+    repaired: S.Array(ImportRepair.pipe(S.annotateKey({ description: "One repair of the imports law" }))).pipe(
+      S.annotateKey({ description: "The repairs of the imports law the written text carries" })
+    ),
+    deferred: S.Natural.pipe(S.annotateKey({ description: "The rewrites the last pass left unwritten" })),
+    failed: S.Array(S.NonEmptyString.pipe(S.annotateKey({ description: "One law whose fix stopped" }))).pipe(
+      S.annotateKey({ description: "The laws whose fix stopped on the text" })
+    ),
+    refused: S.Array(LawRefused.pipe(S.annotateKey({ description: "One law that refused" }))).pipe(
+      S.annotateKey({ description: "The judging laws that refused the written file" })
+    )
+  }).pipe($I.annotate("EditDone", { description: "What hook edit did with one edit" }))
+) {}
+
+export declare namespace EditDone {
+  /**
+   * `EditDone` as it is written.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly written: EditWrite.Encoded
+    readonly formatted: boolean
+    readonly fixEnd: FixStageEnd.Encoded
+    readonly passes: number
+    readonly fixed: ReadonlyArray<LawFixed.Encoded>
+    readonly repaired: ReadonlyArray<ImportRepair.Encoded>
+    readonly deferred: number
+    readonly failed: ReadonlyArray<string>
+    readonly refused: ReadonlyArray<LawRefused.Encoded>
+  }
+}
+
+/**
+ * One law's counts in one call: places its fix rewrote, and lines of its refusal.
+ *
+ * @category models
+ */
+export class LawCount extends S.Opaque<LawCount, { readonly brand: unique symbol }>()(
+  S.Struct({
+    law: S.NonEmptyString.pipe(S.annotateKey({ description: "The law, as `bun run beep laws <name>` names it" })),
+    fixed: S.Natural.pipe(S.annotateKey({ description: "How many places its fix rewrote in the written file" })),
+    refused: S.Natural.pipe(
+      S.annotateKey({ description: "How many lines its refusal said: one a place it names, with any heading" })
+    )
+  }).pipe($I.annotate("LawCount", { description: "One law's counts in one call of the edit hook" }))
+) {}
+
+export declare namespace LawCount {
+  /**
+   * `LawCount` as it is written.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly law: string
+    readonly fixed: number
+    readonly refused: number
+  }
+}
+
+/**
+ * How long one call took, in whole milliseconds.
+ *
+ * @category models
+ */
+export class EditTimes extends S.Opaque<EditTimes, { readonly brand: unique symbol }>()(
+  S.Struct({
+    fix: S.Natural.pipe(S.annotateKey({ description: "The fixing stage: the safe fixes and the import repairs" })),
+    total: S.Natural.pipe(S.annotateKey({ description: "The whole call, from reading the payload to the record" }))
+  }).pipe($I.annotate("EditTimes", { description: "How long one call of the edit hook took, in milliseconds" }))
+) {}
+
+export declare namespace EditTimes {
+  /**
+   * `EditTimes` as it is written.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly fix: number
+    readonly total: number
+  }
+}
+
+/**
+ * One line of the edit hook's record: when a call began, how it ended, each law's counts and how long it took
+ *
+ * **Details**
+ *
+ * One line a call, appended to `<git common dir>/beep/edit-hook.ndjson`, which every worktree of the clone shares.
+ * `laws` names only the laws that fixed or refused something. There is no path, no file name, no line and no code:
+ * `ending` and the law names are the only words.
+ *
+ * @category models
+ */
+export class EditRecord extends S.Opaque<EditRecord, { readonly brand: unique symbol }>()(
+  S.Struct({
+    v: S.Literal(1).pipe(S.annotateKey({ description: "The line's version" })),
+    at: S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "When the call began" })),
+    // literal-case: typed on the command line (`beep hook edit`), so a later hook can share the file
+    hook: S.Literal("edit").pipe(S.annotateKey({ description: "The hook that wrote the line" })),
+    ending: EditEnding.pipe(
+      S.annotateKey({ description: "The edited file's ending; none when no file was read" }),
+      S.OptionFromOptionalKey
+    ),
+    outcome: EditOutcome.pipe(S.annotateKey({ description: "How the call ended" })),
+    fixEnd: FixStageEnd.pipe(S.annotateKey({ description: "How the fixing ended" })),
+    passes: S.Natural.pipe(S.annotateKey({ description: "How many passes the safe fixes ran" })),
+    deferred: S.Natural.pipe(S.annotateKey({ description: "The rewrites the last pass left unwritten" })),
+    failed: S.Array(S.NonEmptyString.pipe(S.annotateKey({ description: "One law whose fix stopped" }))).pipe(
+      S.annotateKey({ description: "The laws whose fix stopped on the text" })
+    ),
+    laws: S.Array(LawCount.pipe(S.annotateKey({ description: "One law that fixed or refused something" }))).pipe(
+      S.annotateKey({ description: "Each law that fixed or refused something, with its counts" })
+    ),
+    ms: EditTimes.pipe(S.annotateKey({ description: "How long the call took" }))
+  }).pipe($I.annotate("EditRecord", { description: "One line of the edit hook's record" }))
+) {}
+
+export declare namespace EditRecord {
+  /**
+   * `EditRecord` as it is written.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly v: 1
+    readonly at: string
+    readonly hook: "edit"
+    readonly ending?: EditEnding.Encoded
+    readonly outcome: EditOutcome.Encoded
+    readonly fixEnd: FixStageEnd.Encoded
+    readonly passes: number
+    readonly deferred: number
+    readonly failed: ReadonlyArray<string>
+    readonly laws: ReadonlyArray<LawCount.Encoded>
+    readonly ms: EditTimes.Encoded
+  }
+}
+
+/**
+ * One line of the edit hook's record as JSON text, as it is appended and read back.
+ *
+ * @category models
+ */
+export const EditRecordText = S.fromJsonString(EditRecord).pipe(
+  $I.annotate("EditRecordText", { description: "One line of the edit hook's record, as JSON text" })
+)
+
+export type EditRecordText = typeof EditRecordText.Type
+
+export declare namespace EditRecordText {
+  /**
+   * `EditRecordText` as it is written.
+   *
+   * @category models
+   */
+  export type Encoded = string
+}

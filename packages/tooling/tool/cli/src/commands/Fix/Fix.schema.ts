@@ -9,7 +9,10 @@
  */
 
 import type * as A from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../../internal/identity.ts"
 import { Unread } from "../Laws/internal/budget.ts"
@@ -464,7 +467,9 @@ export declare namespace AppliedRewrite {
  * **Details**
  *
  * `file` is the path from the repository's root, as a law's `leftOut` and `readsFile` read it. `hashedKit` lists the
- * files beep-effect's kit holds by their hashes, which a law that leaves the kit out does not fix.
+ * files beep-effect's kit holds by their hashes, which a law that leaves the kit out does not fix. `ledgered` names,
+ * by their check names, the laws whose ledger holds places for the file, which do not fix it: the whole tree's check
+ * would refuse the number the fix lowered until the ledger is lowered too. It starts empty.
  *
  * @category models
  */
@@ -474,6 +479,11 @@ export class FixSubject extends S.Opaque<FixSubject, { readonly brand: unique sy
     source: S.String.pipe(S.annotateKey({ description: "Its text, as the fixes read it" })),
     hashedKit: S.Array(S.String.pipe(S.annotateKey({ description: "One file of the kit, from the root" }))).pipe(
       S.annotateKey({ description: "The files beep-effect's kit holds by their hashes, from the root" })
+    ),
+    ledgered: S.Array(S.String.pipe(S.annotateKey({ description: "One law's check name" }))).pipe(
+      S.annotateKey({ description: "The laws whose ledger holds places for the file, by their check names" }),
+      S.withConstructorDefault(Effect.succeed([])),
+      S.withDecodingDefaultKey(Effect.succeed([]))
     )
   }).pipe(
     $I.annotate("FixSubject", {
@@ -491,7 +501,34 @@ export declare namespace FixSubject {
     readonly file: string
     readonly source: string
     readonly hashedKit: ReadonlyArray<string>
+    readonly ledgered?: ReadonlyArray<string>
   }
+}
+
+/**
+ * Whether the runner fixes a file a law's ledger holds places for
+ *
+ * **Details**
+ *
+ * `Guarded`, which the edit hook and `lint:fix` run with: the law's fix leaves such a file alone, so the whole tree's
+ * check never finds a number lower than its ledger's. `Bypassed`: the law's fix rewrites it too, for a sweep, which
+ * lowers the ledger in the same change.
+ *
+ * @category models
+ */
+export const LedgerGuard = LiteralKit(["Guarded", "Bypassed"]).pipe(
+  $I.annotate("LedgerGuard", { description: "Whether the runner fixes a file a law's ledger holds places for" })
+)
+
+export type LedgerGuard = typeof LedgerGuard.Type
+
+export declare namespace LedgerGuard {
+  /**
+   * `LedgerGuard` as it is written.
+   *
+   * @category models
+   */
+  export type Encoded = "Guarded" | "Bypassed"
 }
 
 /**
