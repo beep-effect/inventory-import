@@ -285,6 +285,7 @@ const addedSam = Activity.json.make({
   detail: "Sam Okafor added as viewer",
   reference: O.none(),
   agent: O.none(),
+  operator: O.none(),
   createdAt: DateTime.makeUnsafe("2026-11-30T10:00:00Z")
 })
 

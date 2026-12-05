@@ -1,0 +1,76 @@
+---
+type: Goal
+title: "ci-plan"
+description: "A push's required check answers within 15 minutes at p95, queue time counted, by spending fewer jobs: a census that judges it, the forced run moved from main's push to the merge group, a plan job that allocates only the partitions a change reaches, and the longest jobs cut at an 8-minute ceiling."
+status: active
+from: explorations/ci-sharding
+---
+
+# `ci-plan`
+
+Graduated on 2026-12-05 from the [ci-sharding brief](../../explorations/ci-sharding/BRIEF.md), which holds the
+sketch. [Report 01](../../explorations/ci-sharding/research/01-where-the-time-goes.md) holds the numbers: a quiet run
+answers in nine to ten minutes, and a run in a burst took 86 to 91 with at most ten of work, the rest waiting for one
+of the organization's 60 hosted runners.
+
+## Objective
+
+Measured over a week of `ci.yml` runs in which `main` was green, from a run being made to its required names'
+answers ("Check, test and build" and "Proofs and search of the model"), the p95 is at most 15 minutes on a pull
+request, a merge group and a push, with the wait for a runner counted.
+
+## Non-goals
+
+- No check, law, test or proof removed, loosened or moved to a later tier.
+- No self-hosted runner and no paid plan. Whether beep-effect's overflow pool is joined is asked of Benjamin only
+  after the census of the week that follows step 3, and is his to start.
+- No change to the merge queue's width: it is [check-footprint](../check-footprint/SPEC.md)'s step 11.
+- No change to what the pre-push hook covers, and none to the two required names.
+
+## Constraints
+
+- **Anything run is a command** ([commands-only](../../docs/standards/commands-only.md)): the census and the plan
+  are `effect/cli` commands of the repository's CLI, and no new workflow file is added.
+- **Schema first.** `Partition` and `CiPlan` are schemas before the plan command or the workflow reads them
+  ([schema-first](../../docs/standards/schema-first.md)).
+- **A plan that leaves work out is a check that did not run.** Every allocated job derives the plan again and fails
+  if a partition with work was left out; an unallocated partition is a stated skip.
+- **Measured, not assumed.** A weight, a cut and the verdict are read from the census or from turbo's kept times.
+  A window in which `main` was red is named as one.
+- **A width is never a check**, as [check-footprint](../check-footprint/SPEC.md) holds it: no width, worker count
+  or shard count enters a cache key.
+- The token that writes the shared cache reaches only a push to `main` or a release branch and the queue's own refs
+  (`gh-readonly-queue/main/*`).
+
+## Acceptance
+
+- [ ] `bun run beep ci census` prints, for a window of `ci.yml` runs, each event's and each job's runs, wait for a
+      runner and work at p50 and p95, and the time to each required name's answer; [PLAN](PLAN.md) holds the
+      baseline of the week before step 2.
+- [ ] One merged pull request shows its merge group's jobs ran every task forced and wrote the cache, and its push
+      to `main` replayed every task: read from both runs' kept turbo times.
+- [ ] A push to a release branch still runs forced and writes.
+- [ ] A pull request that changes one package allocates only the partitions that package reaches: its run's list of
+      jobs, beside what `bun run beep ci plan` printed for it.
+- [ ] A plan with a partition removed fails the job that derives it again: held by a test.
+- [ ] `bun run check` refuses a partition table that leaves a package or a CI task out, or names one twice.
+- [ ] The pre-push hook selects from the same table: one source, shown by the hook's receipt and the plan agreeing
+      on one change.
+- [ ] No job's work is over 8 minutes at p95 in the census of the week after step 4.
+- [ ] The census of a week after step 3 in which `main` was green shows the required names answered within 15
+      minutes at p95 on each event. If it does not, the overflow question is put to Benjamin with the census.
+- [ ] `docs/standards/engineering.md`, "The check on CI", says what the plan is and where the table lives.
+
+## Decisions
+
+Each in the exploration's `decisions/`, answered by Benjamin on 2026-12-05:
+
+- [Both waits, queue time counted](../../explorations/ci-sharding/decisions/2026-12-05-the-wait-is-both-work-and-queue.md)
+- [15 minutes at p95](../../explorations/ci-sharding/decisions/2026-12-05-fifteen-minutes-at-p95.md)
+- [Fewer jobs first, overflow if missed](../../explorations/ci-sharding/decisions/2026-12-05-fewer-jobs-first-overflow-if-missed.md)
+- [This packet owns CI](../../explorations/ci-sharding/decisions/2026-12-05-this-packet-owns-ci.md)
+- [The merge group forces and writes](../../explorations/ci-sharding/decisions/2026-12-05-the-merge-group-forces-and-writes.md)
+- [A plan job and a partition table](../../explorations/ci-sharding/decisions/2026-12-05-a-plan-job-and-a-partition-table.md)
+- [A job is cut past eight minutes](../../explorations/ci-sharding/decisions/2026-12-05-a-job-is-cut-past-eight-minutes.md)
+- [Short work is packed by weight](../../explorations/ci-sharding/decisions/2026-12-05-short-work-is-packed-by-weight.md)
+- [The brief matches](../../explorations/ci-sharding/decisions/2026-12-05-the-brief-matches-ci-plan-graduates.md)

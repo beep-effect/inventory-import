@@ -30,6 +30,7 @@ import { Button } from "@inventory/ui/components/button"
 
 import { actor as signedIn } from "../Session/Session.atoms.ts"
 import { AddPersonDialog } from "./AddPerson.component.tsx"
+import { GroupsPanel } from "./Groups.component.tsx"
 import { people, peopleRows, remove, setRole } from "./People.atoms.ts"
 import { peopleColumns } from "./PeopleTable.atoms.ts"
 
@@ -110,6 +111,7 @@ export function PeoplePage() {
             )
           })
       })}
+      {admin ? <GroupsPanel /> : null}
     </div>
   )
 }
