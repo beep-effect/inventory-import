@@ -260,7 +260,8 @@ const make = Effect.fnUntraced(function* (input: {
   const seenAt = (at: string) =>
     fs.lstat(at).pipe(
       Effect.map((info): Seen => ({ there: true, folder: info.type === "Directory" })),
-      Effect.catch((error) => Effect.succeed<Seen>({ there: error.reason._tag !== "NotFound", folder: false }))
+      Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed<Seen>({ there: false, folder: false })),
+      Effect.orElseSucceed((): Seen => ({ there: true, folder: false }))
     )
 
   /** What `<folder>/.beep-lease` holds, none when it is not a small file itself or cannot be read. */
@@ -452,14 +453,15 @@ const make = Effect.fnUntraced(function* (input: {
     // Made not recursively, so a folder already there is never taken over. Made first, so that its release runs last.
     yield* Effect.acquireRelease(
       fs.makeDirectory(tmp).pipe(
-        Effect.mapError((error) =>
-          error.reason._tag === "AlreadyExists"
-            ? RepoError.make({
-                path: tmp,
-                message: `${tmp} is already there, and the hook never takes over a folder it did not make. Run bun run beep ci leftovers to see whose it is, then push again.`
-              })
-            : failed(tmp)(error)
-        )
+        Effect.catchReason("PlatformError", "AlreadyExists", () =>
+          Effect.fail(
+            RepoError.make({
+              path: tmp,
+              message: `${tmp} is already there, and the hook never takes over a folder it did not make. Run bun run beep ci leftovers to see whose it is, then push again.`
+            })
+          )
+        ),
+        Effect.catchTag("PlatformError", (error) => Effect.fail(failed(tmp)(error)))
       ),
       () => releaseTmp({ parent: tmpRoot, name: nonce })
     )
@@ -627,7 +629,7 @@ const make = Effect.fnUntraced(function* (input: {
         const owned = O.filter(O.flatMap(lease, decodeLeaseName), (decoded) => decoded.nonce === name)
         const verdict = yield* O.match(owned, {
           onNone: () => Effect.succeed(O.none<LeaseVerdict>()),
-          onSome: (decoded) => Effect.map(judge({ lease: decoded, local: false }), O.some)
+          onSome: (decoded) => Effect.asSome(judge({ lease: decoded, local: false }))
         })
         const modified = yield* modifiedAt(folder)
         const kib = input.measure ? yield* sizeOf(folder) : O.none<number>()
