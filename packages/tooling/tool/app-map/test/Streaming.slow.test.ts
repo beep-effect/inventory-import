@@ -49,8 +49,10 @@ class BrowserFixtureFailed extends S.TaggedError<BrowserFixtureFailed, { readonl
       BrowserFixtureFailed.make({ operation, cause })
 }
 
-const browserStep = <Value>(operation: string, run: () => Promise<Value>): Effect.Effect<Value, BrowserFixtureFailed> =>
-  Effect.tryPromise({ try: run, catch: BrowserFixtureFailed.fromOperationError(operation) })
+const browserStep =
+  (operation: string) =>
+  <Value>(run: () => Promise<Value>): Effect.Effect<Value, BrowserFixtureFailed> =>
+    Effect.tryPromise({ try: run, catch: BrowserFixtureFailed.fromOperationError(operation) })
 
 const originFor = Effect.fn("Streaming.originFor")(function* (
   respond: Effect.Effect<HttpServerResponse.HttpServerResponse, never, HttpServerRequest.HttpServerRequest>
@@ -94,10 +96,10 @@ layer(NodeServices.layer)("streaming fixture", (it) => {
       const fs = yield* FileSystem.FileSystem
       const executablePath = yield* findSystemChrome((path) => fs.exists(path).pipe(Effect.orElseSucceed(() => false)))
       const browser = yield* Effect.acquireRelease(
-        browserStep("launch Chromium", () => chromium.launch({ executablePath })),
+        browserStep("launch Chromium")(() => chromium.launch({ executablePath })),
         (opened) => Effect.promise(() => opened.close())
       )
-      const context = yield* browserStep("open a browser context", () =>
+      const context = yield* browserStep("open a browser context")(() =>
         browser.newContext({ serviceWorkers: "block" })
       )
       const target = Target.make({
@@ -118,7 +120,7 @@ layer(NodeServices.layer)("streaming fixture", (it) => {
       const intercept = Effect.fnUntraced(function* (route: Route): Effect.fn.Return<void, BrowserFixtureFailed> {
         const request = route.request()
         const body = request.postData()
-        const headers = yield* browserStep("read request headers", () => request.allHeaders())
+        const headers = yield* browserStep("read request headers")(() => request.allHeaders())
         const req = GuardRequest.make({
           url: request.url(),
           method: request.method(),
@@ -128,23 +130,23 @@ layer(NodeServices.layer)("streaming fixture", (it) => {
           ...(body === null ? {} : { body })
         })
         if (!Decision.guards.Pass(guard({ target, records, req }))) {
-          return yield* browserStep("block a refused request", () => route.abort("blockedbyclient"))
+          return yield* browserStep("block a refused request")(() => route.abort("blockedbyclient"))
         }
         if (new URL(req.url).host === target.apiHost) MutableRef.increment(apiReads)
-        return yield* browserStep("continue an allowed request", () => route.continue())
+        return yield* browserStep("continue an allowed request")(() => route.continue())
       })
       const services = yield* Effect.context<never>()
       const run = Effect.runPromiseWith(services)
-      yield* browserStep("register the request guard", () => context.route("**/*", (route) => run(intercept(route))))
-      const page = yield* browserStep("open a page", () => context.newPage())
-      const session = yield* browserStep("open a DevTools session", () => context.newCDPSession(page))
+      yield* browserStep("register the request guard")(() => context.route("**/*", (route) => run(intercept(route))))
+      const page = yield* browserStep("open a page")(() => context.newPage())
+      const session = yield* browserStep("open a DevTools session")(() => context.newCDPSession(page))
       const received = MutableRef.make(A.empty<string>())
       session.on("Network.eventSourceMessageReceived", (event) => {
         MutableRef.update(received, A.append(event.data))
       })
-      yield* browserStep("subscribe to network events", () => session.send("Network.enable"))
-      yield* browserStep("load the parent page", () => page.goto(origin))
-      yield* browserStep("read the iframe output", () =>
+      yield* browserStep("subscribe to network events")(() => session.send("Network.enable"))
+      yield* browserStep("load the parent page")(() => page.goto(origin))
+      yield* browserStep("read the iframe output")(() =>
         page.frameLocator("iframe").getByText("opened ready", { exact: true }).waitFor()
       )
       expect(MutableRef.get(received)).toEqual(events)

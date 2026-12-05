@@ -7,7 +7,9 @@
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import type { GenericEndpointContext, HookEndpointContext } from "@better-auth/core"
@@ -22,6 +24,7 @@ import { generateRandomString } from "better-auth/crypto"
 import { twoFactor } from "better-auth/plugins/two-factor"
 
 import { hook } from "@beep/better-auth/Hooks"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
 import { PluginStores } from "./AuthComposition.config.ts"
@@ -44,13 +47,15 @@ const enrollmentCookie = (ctx: GenericEndpointContext) =>
 const deadline = DateTime.now.pipe(Effect.map(DateTime.add({ minutes: 5 })), Effect.map(DateTime.toDateUtc))
 const proofFor = (session: string) => "authenticator-confirmed-" + session
 
+const EnrollmentRequestId = S.NonEmptyString.pipe(withStatics((schema) => ({ is: S.is(schema) })))
+
 /** Only a cookie signed by Inventory identifies the enrollment that this browser started. */
 const enrollmentRequestId = Effect.fnUntraced(function* (
   ctx: GenericEndpointContext
 ): Effect.fn.Return<string, APIError> {
   const cookie = enrollmentCookie(ctx)
   const identifier = yield* Effect.promise(() => ctx.getSignedCookie(cookie.name, ctx.context.secret))
-  if (!P.isString(identifier) || identifier === "") return yield* Effect.fail(enrollmentRefused())
+  if (!EnrollmentRequestId.is(identifier)) return yield* Effect.fail(enrollmentRefused())
   return identifier
 })
 
@@ -78,15 +83,15 @@ const requireMember = createAuthMiddleware((ctx) =>
 /** Only a successful delivery request for this member starts the enrollment window. */
 const rememberRequest = createAuthMiddleware((ctx) =>
   Effect.gen(function* () {
-    const member = ctx.context.session
+    const member = O.fromNullishOr(ctx.context.session)
     const response = ctx.context.returned
-    if (member == null || !P.hasProperty(response, "success") || response.success !== true) return
+    if (O.isNone(member) || !P.hasProperty(response, "success") || response.success !== true) return
     const identifier = "authenticator-request-" + generateRandomString(32)
     const expiresAt = yield* deadline
     const saved = yield* Effect.promise(() =>
       ctx.context.internalAdapter.reserveVerificationValue({
         identifier,
-        value: member.session.id,
+        value: member.value.session.id,
         expiresAt
       })
     )
@@ -99,9 +104,13 @@ const rememberRequest = createAuthMiddleware((ctx) =>
 /** The delivered code established a new session for the member who started enrollment in this browser. */
 const rememberConfirmation = createAuthMiddleware((ctx) =>
   Effect.gen(function* () {
-    const previous = ctx.context.session
-    const next = ctx.context.newSession
-    if (previous == null || next == null || previous.user.id !== next.user.id) return
+    const sessions = O.all({
+      previous: O.fromNullishOr(ctx.context.session),
+      next: O.fromNullishOr(ctx.context.newSession)
+    })
+    if (O.isNone(sessions)) return
+    const { previous, next } = sessions.value
+    if (previous.user.id !== next.user.id) return
     const cookie = enrollmentCookie(ctx)
     const identifier = yield* enrollmentRequestId(ctx)
     const request = yield* Effect.promise(() => ctx.context.internalAdapter.consumeVerificationValue(identifier))

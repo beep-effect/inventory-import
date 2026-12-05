@@ -15,18 +15,28 @@ import { UnknownValue } from "@beep/schema/Wire"
 
 import { request } from "@inventory/client/Http.browser"
 
+import { $I } from "../internal/identity.ts"
 import { refreshSession } from "./Session.atoms.ts"
 
-const HandoffCode = S.Struct({ token: S.NonEmptyString.pipe(S.RedactedFromValue) }).pipe(
-  withStatics((schema) => ({
-    decodeUnknownEffect: S.decodeUnknownEffect(schema),
-    FromJson: S.fromJsonString(schema).pipe(withStatics((wire) => ({ encodeEffect: S.encodeEffect(wire) })))
-  }))
-)
+class HandoffCode extends S.Opaque<HandoffCode, { readonly brand: unique symbol }>()(
+  S.Struct({ token: S.NonEmptyString.pipe(S.RedactedFromValue) }).pipe(
+    $I.annotate("HandoffCode", { description: "The code the issuing browser displays for handoff" })
+  )
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
 
-const HandoffAccepted = S.Struct({ status: S.Literal(true) }).pipe(
-  withStatics((schema) => ({ decodeUnknownEffect: S.decodeUnknownEffect(schema) }))
-)
+  static readonly FromJson = S.fromJsonString(this).pipe(
+    withStatics((wire) => ({ encodeUnknownEffect: S.encodeUnknownEffect(wire) }))
+  )
+}
+
+class HandoffAccepted extends S.Opaque<HandoffAccepted, { readonly brand: unique symbol }>()(
+  S.Struct({ status: S.Literal(true) }).pipe(
+    $I.annotate("HandoffAccepted", { description: "Confirmation that the receiving browser redeemed the handoff code" })
+  )
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
+}
 
 const post = ({ path, body }: { readonly path: string; readonly body: string }) =>
   request(path, {
@@ -73,7 +83,7 @@ export const startHandoff = Atom.fn(() =>
  * @category constants
  */
 export const redeemHandoff = Atom.fn((token: Redacted.Redacted<string>, get) =>
-  HandoffCode.FromJson.encodeEffect({ token }).pipe(
+  HandoffCode.FromJson.encodeUnknownEffect({ token }).pipe(
     Effect.flatMap((body) => post({ path: "/api/auth/browser-handoff/redeem", body })),
     Effect.flatMap(HandoffAccepted.decodeUnknownEffect),
     Effect.tap(() => Effect.sync(() => get.set(refreshSession, undefined))),

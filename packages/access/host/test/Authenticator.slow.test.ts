@@ -5,6 +5,7 @@
  */
 
 import { assert, expect, it } from "@effect/vitest"
+import { assertDefined } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -25,6 +26,7 @@ import { AuthStore, composeAuth } from "@inventory/access-host/AuthComposition"
 import { authOptions } from "@inventory/access-host/AuthOptions"
 import { authPlugins } from "@inventory/access-host/AuthPlugins"
 
+import { $I } from "../src/internal/identity.ts"
 import { choices, secret } from "./support/authOptions.ts"
 
 const origin = "http://inventory.localhost"
@@ -110,15 +112,24 @@ const fixture = () => {
   return { db, browser: () => browser(auth), code: () => code }
 }
 
-const TestAuthenticatorMaterial = S.Struct({ totpURI: S.String, backupCodes: S.NonEmptyArray(S.String) }).pipe(
-  withStatics((schema) => ({
-    FromJson: S.fromJsonString(schema).pipe(
-      withStatics((wire) => ({ decodeUnknownEffect: S.decodeUnknownEffect(wire) }))
-    )
-  }))
-)
+class TestAuthenticatorMaterial extends S.Opaque<TestAuthenticatorMaterial, { readonly brand: unique symbol }>()(
+  S.Struct({ totpURI: S.String, backupCodes: S.NonEmptyArray(S.String) }).pipe(
+    $I.annotate("TestAuthenticatorMaterial", {
+      description: "Authenticator enrollment material in the synthetic browser response"
+    })
+  )
+) {
+  static readonly FromJson = S.fromJsonString(this).pipe(
+    withStatics((wire) => ({ decodeUnknownEffect: S.decodeUnknownEffect(wire) }))
+  )
+}
 
 type TestApp = ReturnType<typeof fixture>
+const verificationRows = (app: TestApp) => {
+  const rows = app.db["verification"]
+  assertDefined(rows)
+  return rows
+}
 const enroll = Effect.fnUntraced(function* (app: TestApp): Effect.fn.Return<
   {
     readonly code: string
@@ -223,11 +234,10 @@ it.effect(
     yield* member({ path: confirm, body: { email, otp: app.code() } })
     yield* member({ ...request, headers: enrollment })
     yield* member({ path: confirm, body: { email, otp: app.code() }, headers: enrollment })
-    const proof = A.findFirst(
-      app.db["verification"] ?? [],
+    const proof = yield* A.findFirst(
+      verificationRows(app),
       (row) => typeof row["identifier"] === "string" && Str.startsWith("authenticator-confirmed-")(row["identifier"])
-    ).pipe(O.getOrUndefined)
-    assert.isDefined(proof)
+    ).pipe(Effect.fromOption, Effect.orDie)
     proof["expiresAt"] = epoch()
     const expired = yield* member({ path: enable, body: {} })
     expect(expired.status).toBe(403)
@@ -251,7 +261,7 @@ it.effect(
 
     const trusted = () =>
       A.filter(
-        app.db["verification"] ?? [],
+        verificationRows(app),
         (row) => typeof row["identifier"] === "string" && Str.startsWith("trust-device-")(row["identifier"])
       )
     expect(trusted()).toHaveLength(2)

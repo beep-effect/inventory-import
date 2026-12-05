@@ -17,8 +17,6 @@ import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 
-import { withStatics } from "@beep/schema/SchemaUtils"
-
 import type { Credentials, NewAccount, NewOrganization } from "./BetterAuthClient.schema.ts"
 import {
   BetterAuthClientNotLoaded,
@@ -26,10 +24,15 @@ import {
   ChallengeResponse,
   ClientAnswer
 } from "./BetterAuthClient.schema.ts"
+import { $I } from "./internal/identity.ts"
 
-const CurrentUsernameAnswer = S.Struct({
-  data: S.Struct({ username: S.String.pipe(S.RedactedFromValue, S.OptionFromNullOr) })
-}).pipe(withStatics((schema) => ({ decodeUnknownEffect: S.decodeUnknownEffect(schema) })))
+class CurrentUsernameAnswer extends S.Opaque<CurrentUsernameAnswer, { readonly brand: unique symbol }>()(
+  S.Struct({
+    data: S.Struct({ username: S.String.pipe(S.RedactedFromValue, S.OptionFromNullOr) })
+  }).pipe($I.annotate("CurrentUsernameAnswer", { description: "The current username returned by Better Auth" }))
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
+}
 
 /** A call of Better Auth's client, as `Effect.promise` takes one: the type is the library's, so none is named here. */
 type ClientCall = Parameters<typeof Effect.promise>[0]
@@ -153,6 +156,7 @@ export interface BetterAuthClient<NotLoaded = BetterAuthClientNotLoaded> {
  * ```ts
  * import * as Effect from "effect/Effect"
  * import { makeBetterAuthClient } from "@beep/better-auth/Client"
+import { $I } from "./internal/identity.ts"
  *
  * const client = makeBetterAuthClient(Effect.fail("Client unavailable"))
  * const signOutFailure = Effect.flip(client.signOut)
@@ -277,9 +281,15 @@ const browserModule = Effect.tryPromise({
   catch: BetterAuthClientNotLoaded.fromCause
 })
 
-const PasskeyListAnswer = S.Struct({
-  data: S.Array(S.Struct({ id: S.NonEmptyString, name: S.OptionFromOptionalNullOr(S.NonEmptyString) }))
-}).pipe(withStatics((schema) => ({ decodeUnknownEffect: S.decodeUnknownEffect(schema) })))
+class PasskeyListAnswer extends S.Opaque<PasskeyListAnswer, { readonly brand: unique symbol }>()(
+  S.Struct({
+    data: S.Array(S.Struct({ id: S.NonEmptyString, name: S.OptionFromOptionalNullOr(S.NonEmptyString) }))
+  }).pipe(
+    $I.annotate("PasskeyListAnswer", { description: "The passkeys Better Auth returns for the signed-in member" })
+  )
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
+}
 
 /**
  * Add, list and remove the current member's passkeys, or initiate a WebAuthn sign-in on this origin.

@@ -16,6 +16,7 @@ import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.val
 import { request } from "@inventory/client/Http.browser"
 import { UserId } from "@inventory/kernel/Ids"
 
+import { $I } from "../internal/identity.ts"
 import { refreshSession } from "./Session.atoms.ts"
 
 const load = (input: { readonly path: string; readonly init: RequestInit }) =>
@@ -35,26 +36,46 @@ const load = (input: { readonly path: string; readonly init: RequestInit }) =>
         : Effect.fail(BetterAuthRefused.unanswered())
     )
   )
-const BrowserAccountsAnswer = S.Struct({
-  current: UserId,
-  accounts: S.Array(S.Struct({ id: UserId, name: S.String, email: AccountEmail }))
-}).pipe(withStatics((schema) => ({ decodeUnknownEffect: S.decodeUnknownEffect(schema) })))
+class BrowserAccountsAnswer extends S.Opaque<BrowserAccountsAnswer, { readonly brand: unique symbol }>()(
+  S.Struct({
+    current: UserId,
+    accounts: S.Array(S.Struct({ id: UserId, name: S.String, email: AccountEmail }))
+  }).pipe(
+    $I.annotate("BrowserAccountsAnswer", {
+      description: "The active account and the accounts remembered in this browser"
+    })
+  )
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
+}
 
-const RememberAccount = S.Struct({ current: UserId }).pipe(
-  withStatics((schema) => ({
-    FromJson: S.fromJsonString(schema).pipe(withStatics((wire) => ({ encodeEffect: S.encodeEffect(wire) })))
-  }))
-)
+class RememberAccount extends S.Opaque<RememberAccount, { readonly brand: unique symbol }>()(
+  S.Struct({ current: UserId }).pipe(
+    $I.annotate("RememberAccount", { description: "An account to remember on this browser" })
+  )
+) {
+  static readonly FromJson = S.fromJsonString(this).pipe(
+    withStatics((wire) => ({ encodeUnknownEffect: S.encodeUnknownEffect(wire) }))
+  )
+}
 
-const SelectAccount = S.Struct({ current: UserId, account: UserId }).pipe(
-  withStatics((schema) => ({
-    FromJson: S.fromJsonString(schema).pipe(withStatics((wire) => ({ encodeEffect: S.encodeEffect(wire) })))
-  }))
-)
+class SelectAccount extends S.Opaque<SelectAccount, { readonly brand: unique symbol }>()(
+  S.Struct({ current: UserId, account: UserId }).pipe(
+    $I.annotate("SelectAccount", { description: "The active account and the remembered account to change" })
+  )
+) {
+  static readonly FromJson = S.fromJsonString(this).pipe(
+    withStatics((wire) => ({ encodeUnknownEffect: S.encodeUnknownEffect(wire) }))
+  )
+}
 
-const BrowserAccountAccepted = S.Struct({ status: S.Literal(true) }).pipe(
-  withStatics((schema) => ({ decodeUnknownEffect: S.decodeUnknownEffect(schema) }))
-)
+class BrowserAccountAccepted extends S.Opaque<BrowserAccountAccepted, { readonly brand: unique symbol }>()(
+  S.Struct({ status: S.Literal(true) }).pipe(
+    $I.annotate("BrowserAccountAccepted", { description: "Confirmation that the browser account operation succeeded" })
+  )
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
+}
 
 const post = (path: string) => (body: string) =>
   load({ path, init: { method: "POST", body, headers: { "content-type": "application/json" } } }).pipe(
@@ -83,7 +104,7 @@ export const browserAccounts = Atom.make(
  * @category constants
  */
 export const rememberAccount = Atom.fn((current: UserId) =>
-  RememberAccount.FromJson.encodeEffect({ current }).pipe(Effect.flatMap(post("remember")))
+  RememberAccount.FromJson.encodeUnknownEffect({ current }).pipe(Effect.flatMap(post("remember")))
 )
 
 /**
@@ -100,7 +121,7 @@ export const changeBrowserAccount = Atom.fn(
     },
     get
   ) =>
-    SelectAccount.FromJson.encodeEffect({ current: input.current, account: input.account }).pipe(
+    SelectAccount.FromJson.encodeUnknownEffect({ current: input.current, account: input.account }).pipe(
       Effect.flatMap(post(input.path)),
       Effect.tap(() =>
         Effect.sync(() => {

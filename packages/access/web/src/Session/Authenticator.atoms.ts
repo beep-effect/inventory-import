@@ -16,17 +16,30 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 import { request } from "@inventory/client/Http.browser"
 
 import { takeChallenge } from "../SignIn/Turnstile.browser.ts"
+import { $I } from "../internal/identity.ts"
 
-const AuthenticatorSettings = S.Struct({
-  enabled: S.Boolean,
-  hasPassword: S.Boolean,
-  email: S.String.pipe(S.RedactedFromValue)
-}).pipe(withStatics((schema) => ({ decodeUnknownEffect: S.decodeUnknownEffect(schema) })))
+class AuthenticatorSettings extends S.Opaque<AuthenticatorSettings, { readonly brand: unique symbol }>()(
+  S.Struct({
+    enabled: S.Boolean,
+    hasPassword: S.Boolean,
+    email: S.String.pipe(S.RedactedFromValue)
+  }).pipe($I.annotate("AuthenticatorSettings", { description: "The status of the signed-in account’s authenticator" }))
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
+}
 
-const AuthenticatorMaterial = S.Struct({
-  totpURI: S.String.pipe(S.RedactedFromValue),
-  backupCodes: S.NonEmptyArray(S.String.pipe(S.RedactedFromValue))
-}).pipe(withStatics((schema) => ({ decodeUnknownEffect: S.decodeUnknownEffect(schema) })))
+class AuthenticatorMaterial extends S.Opaque<AuthenticatorMaterial, { readonly brand: unique symbol }>()(
+  S.Struct({
+    totpURI: S.String.pipe(S.RedactedFromValue),
+    backupCodes: S.NonEmptyArray(S.String.pipe(S.RedactedFromValue))
+  }).pipe(
+    $I.annotate("AuthenticatorMaterial", {
+      description: "The secret and recovery codes issued during authenticator enrollment"
+    })
+  )
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
+}
 
 const AuthenticatorFields = S.Record(S.String, S.Union([S.String, S.Boolean])).pipe(
   withStatics((schema) => ({
