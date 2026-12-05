@@ -488,8 +488,10 @@
     }
   ],
   "local": [
+    "src/Cap.schema.ts",
     "src/Wire.schema.ts",
     "src/internal/identity.ts",
+    "test/Cap.test.ts",
     "test/LiteralKitGuard.test.ts",
     "test/Wire.openapi.test.ts",
     "test/Wire.test.ts",

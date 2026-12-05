@@ -12,6 +12,7 @@
   },
   "exports": {
     "./package.json": "./package.json",
+    "./Cap": "./src/Cap.schema.ts",
     "./Email": "./src/Email.ts",
     "./LiteralKit": "./src/LiteralKit/index.ts",
     "./LocalDate": "./src/LocalDate/index.ts",
