@@ -282,7 +282,7 @@ describe("the props-types fix", () => {
     )
   })
 
-  it("reads no file before the UI packages are known", () => {
+  it("reads no UI package file before the UI packages are known", () => {
     const subject = FixSubject.make({
       file: webFile,
       source: "export function Card(props: { readonly a: number }) { return <b /> }\n",
