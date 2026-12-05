@@ -1,0 +1,180 @@
+/**
+ * Decide authorization before applying rate limits. The caller accounts only for released requests.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as O from "effect/Option"
+import * as P from "effect/Predicate"
+import * as R from "effect/Record"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+
+import type { GraphQLSchema } from "graphql"
+
+import { judgeGraphql } from "./Graphql.rules.ts"
+import { Decision, judgeRule, pass, refuse } from "./Guard.rules.ts"
+import type { GuardRequest } from "./Guard.schema.ts"
+import type { RecordList } from "./Target.schema.ts"
+import { Target } from "./Target.schema.ts"
+
+const json = S.decodeOption(S.fromJsonString(S.Json))
+const readJson = (body: string): unknown => {
+  const decoded = json(body)
+  return O.isSome(decoded) ? decoded.value : undefined
+}
+
+const envelopeFromUrl = (url: URL): unknown => {
+  const args: Record<string, unknown> = {}
+  for (const [key, value] of url.searchParams) {
+    if (!A.contains(["query", "variables", "operationName", "extensions"], key) || R.has(args, key)) return undefined
+    args[key] = key === "variables" || key === "extensions" ? readJson(value) : value
+    if (args[key] === undefined) return undefined
+  }
+  return args
+}
+
+const bindings = ({ template, path }: { readonly template: string; readonly path: string }) => {
+  const segments = Str.split(template, "/")
+  const values = Str.split(path, "/")
+  if (segments.length !== values.length) return undefined
+  const params: Record<string, string> = {}
+  for (const [i, segment] of segments.entries()) {
+    const value = values[i]
+    if (value === undefined) return undefined
+    if (/^:[a-zA-Z_]\w*$/.test(segment) && /^[A-Za-z0-9_-]+$/.test(value)) params[Str.slice(segment, 1)] = value
+    else if (segment !== value) return undefined
+  }
+  return params
+}
+
+interface RequestContext {
+  readonly target: Target
+  readonly records: RecordList
+  readonly req: GuardRequest
+  readonly url: URL
+  readonly schema?: GraphQLSchema | undefined
+}
+
+const allowedTransport = ({ req, url }: RequestContext): boolean => {
+  const socket = A.contains(["ws:", "wss:"], url.protocol)
+  if (req.socket !== socket) return false
+  if (A.contains(["https:", "wss:"], url.protocol)) return true
+  return A.contains(["http:", "ws:"], url.protocol) && A.contains(["localhost", "127.0.0.1", "[::1]"], url.hostname)
+}
+
+const allowedOrigin = (ctx: RequestContext): boolean =>
+  allowedTransport(ctx) &&
+  Str.isEmpty(ctx.url.username) &&
+  Str.isEmpty(ctx.url.password) &&
+  A.contains(ctx.target.hosts, ctx.url.host) &&
+  !/(?:^|[.-])(?:staging|support)(?:[.-]|$)/i.test(ctx.url.hostname)
+
+const deniedPath = ({ target, url }: RequestContext): boolean =>
+  /[%;\\]|\/\/|\.map(?:$|\/)/i.test(url.pathname) ||
+  A.some(
+    target.denyPaths,
+    (p) => p === "/" || url.pathname === p || Str.startsWith(url.pathname, Str.endsWith(p, "/") ? p : p + "/")
+  )
+
+const socketPayload = (req: GuardRequest): unknown => {
+  const frame = readJson(req.body ?? "")
+  return P.isObject(frame) && A.contains(["subscribe", "start"], String(frame.type)) ? frame.payload : undefined
+}
+
+const postEnvelope = ({ type, body }: { readonly type: string; readonly body: string | undefined }): unknown => {
+  if (body === undefined) return undefined
+  if (type === "application/json") return readJson(body)
+  if (type === "application/graphql") return { query: body }
+  return undefined
+}
+
+const graphqlEnvelope = ({ ctx, type }: { readonly ctx: RequestContext; readonly type: string }): unknown => {
+  const { req, url } = ctx
+  if (req.socket) return socketPayload(req)
+  if (req.method === "GET" && req.body === undefined) return envelopeFromUrl(url)
+  if (req.method !== "POST" || Str.isNonEmpty(url.search)) return undefined
+  return postEnvelope({ type, body: req.body })
+}
+
+const ambiguousEndpoint = ({ target, url }: RequestContext): boolean =>
+  A.some(
+    target.graphqlPaths,
+    (path) => Str.toLowerCase(path) === Str.toLowerCase(Str.replace(url.pathname, /\/+$/, ""))
+  ) || A.some(["query", "operationName", "variables", "extensions"], (key) => url.searchParams.has(key))
+
+const httpWrite = ({ target, records, req, url }: RequestContext): Decision => {
+  const matches = A.flatMap(target.rules, (rule) => {
+    if (!Target.address.guards.Http(rule.address) || rule.address.method !== req.method) return []
+    const route = bindings({ template: rule.address.route, path: url.pathname })
+    return route === undefined ? [] : [{ rule, route }]
+  })
+  const match = matches.length === 1 ? matches[0] : undefined
+  if (match === undefined) return refuse("Unlisted HTTP request")
+  const body = req.body === undefined ? {} : readJson(req.body)
+  return P.isObject(body)
+    ? judgeRule({ target, records, rule: match.rule, args: { body, route: match.route }, schemaIds: [] })
+    : refuse("Invalid HTTP body")
+}
+
+const supportedWrite = ({ ctx, type }: { readonly ctx: RequestContext; readonly type: string }) =>
+  ctx.url.host === ctx.target.apiHost &&
+  Str.isEmpty(ctx.url.search) &&
+  (ctx.req.body === undefined || type === "application/json")
+
+const judgeHttp = ({ ctx, type }: { readonly ctx: RequestContext; readonly type: string }): Decision => {
+  const { req } = ctx
+  if (ambiguousEndpoint(ctx) || req.socket) return refuse("Unrecognized endpoint")
+  if (A.contains(["GET", "HEAD", "OPTIONS"], req.method) && req.body === undefined) return pass
+  if (!supportedWrite({ ctx, type })) return refuse("Unsupported HTTP write")
+  return httpWrite(ctx)
+}
+
+const requestMediaType = ({ req, url }: RequestContext): string | undefined => {
+  const headers = R.fromEntries(A.map(R.toEntries(req.headers), ([k, v]) => [Str.toLowerCase(k), v] as const))
+  const override = A.some(R.keys(headers), (name) =>
+    /(?:method-override|http-method|original-url|rewrite-url)/.test(name)
+  )
+  if (override || url.searchParams.has("_method")) return undefined
+  return Str.toLowerCase(Str.trim(Str.split(headers["content-type"] ?? "", ";")[0]))
+}
+
+const decide = (ctx: RequestContext): Decision => {
+  if (!allowedOrigin(ctx)) return refuse("Origin is outside the target")
+  if (deniedPath(ctx)) return refuse("Denied path")
+  const { req, url, target, schema, records } = ctx
+  const type = requestMediaType(ctx)
+  if (type === undefined) return refuse("Request override")
+  if (url.host !== target.apiHost || !A.contains(target.graphqlPaths, url.pathname)) return judgeHttp({ ctx, type })
+  if (schema === undefined) return refuse("GraphQL schema unavailable")
+  return judgeGraphql({
+    ctx: { target, records, schema, method: req.method, socket: req.socket },
+    envelope: graphqlEnvelope({ ctx, type })
+  })
+}
+
+/** Apply the target policy to one request. No network or clock access occurs here.
+ * @category getters
+ */
+export const guard = ({
+  target,
+  records,
+  req,
+  schema
+}: {
+  readonly target: Target
+  readonly records: RecordList
+  readonly req: GuardRequest
+  readonly schema?: GraphQLSchema | undefined
+}): Decision => {
+  const url = URL.parse(req.url)
+  if (url === null) return refuse("Invalid URL")
+  const decision = decide({ target, records, req, url, schema })
+  if (!Decision.guards.Pass(decision)) return decision
+  if (url.host === target.apiHost && req.apiRequestsLastMinute >= target.pace.requestsPerMinute)
+    return Decision.cases.Hold.make({ reason: "API request limit" })
+  if (req.elapsedSincePreviousActionMs !== undefined && req.elapsedSincePreviousActionMs < target.pace.actionIntervalMs)
+    return Decision.cases.Hold.make({ reason: "Action interval" })
+  return decision
+}
