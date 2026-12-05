@@ -1,4 +1,4 @@
-name: Measure optimistic client writes on both revisions
+name: Measure review grid rows with the same render cases
 on:
   push:
     branches: [fallow-burndown/attribution-replay]
@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        source: [451752d845ca9360eee269f02b78f441b200b439, dfa5f29c37bdfc735f887457b52aa02410adfaef]
+        source: [de044ea60451ca003f97a8b981bcd7db7c396fee, 1bce54e0ee446e6320eb355872cd296470988464]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -28,13 +28,13 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bunx fallow --version
       - run: bun add --dev --exact @vitest/coverage-v8@5.1.2
-      - working-directory: packages/client
-        run: bun run test --coverage --coverage.reporter=json --coverage.include=src/Optimistic.atoms.ts --coverage.reportsDirectory="$RUNNER_TEMP/client"
-      - run: bunx fallow health --complexity --max-crap 0.1 --coverage "$RUNNER_TEMP/client" --format json --quiet > "$RUNNER_TEMP/health.json" || test "$?" -eq 1
+      - working-directory: packages/review
+        run: bun run test --coverage --coverage.reporter=json --coverage.include=src/Grid/GridRow.component.tsx --coverage.reportsDirectory="$RUNNER_TEMP/grid"
+      - run: bunx fallow health --complexity --max-crap 0.1 --coverage "$RUNNER_TEMP/grid" --format json --quiet > "$RUNNER_TEMP/health.json" || test "$?" -eq 1
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
-          name: client-${{ matrix.source }}
+          name: grid-${{ matrix.source }}
           path: |
             ${{ runner.temp }}/health.json
-            ${{ runner.temp }}/client/coverage-final.json
+            ${{ runner.temp }}/grid/coverage-final.json
