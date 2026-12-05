@@ -1,0 +1,82 @@
+name: Check-footprint workflow fingerprint through the root check
+on:
+  push:
+    branches: [check-footprint/proof-workflow-fingerprint]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 742e49eccf931d6bf948d2632752836004735ce0
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .tool-versions
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - run: bun install --frozen-lockfile
+      - name: Confirm the pinned tree passes the fingerprint law
+        run: |
+          mkdir "$RUNNER_TEMP/fingerprint"
+          bun run beep laws workflow-fingerprints | tee "$RUNNER_TEMP/fingerprint/control.log"
+          grep -F 'workflow-fingerprints:check OK' "$RUNNER_TEMP/fingerprint/control.log"
+      - name: Commit one workflow-only edit on the runner
+        run: |
+          git switch -c measurement/stale-workflow
+          echo '# Intentional stale workflow fingerprint for the root check.' >> .github/workflows/ci.yml
+          git add .github/workflows/ci.yml
+          git -c user.name='Hosted measurement' -c user.email=ci@localhost commit -m 'Change CI workflow without updating its fingerprint'
+          test "$(git diff --name-only HEAD^ HEAD)" = .github/workflows/ci.yml
+          git rev-parse HEAD HEAD^ | tee "$RUNNER_TEMP/fingerprint/revisions.txt"
+      - name: Require the normal check to reject the exact fingerprint mismatch
+        env:
+          TURBO_CACHE: local:rw
+        run: |
+          # Continue independent tasks so the summary retains the named law's actual result.
+          set +e
+          bun run check --continue --summarize > "$RUNNER_TEMP/fingerprint/root.log" 2>&1
+          result=$?
+          set -e
+          echo "bun run check exited $result" | tee "$RUNNER_TEMP/fingerprint/exit.txt"
+          test "$result" -ne 0
+          python3 - <<'PY'
+          from pathlib import Path
+          import hashlib, json, os, subprocess
+
+          sha = subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip()
+          digest = hashlib.sha256(Path(".github/workflows/ci.yml").read_bytes()).hexdigest()
+          matching = []
+          for file in Path(".turbo/runs").glob("*.json"):
+              data = json.loads(file.read_text())
+              if data.get("scm", {}).get("sha") == sha:
+                  for task in data["tasks"]:
+                      if task["taskId"] == "@beep/repo-cli#workflow-fingerprints:check":
+                          matching.append((task, file.name))
+          assert len(matching) == 1, len(matching)
+          task, summary = matching[0]
+          assert task["execution"]["exitCode"] > 0 and task["cache"]["status"] == "MISS", task["execution"]
+          logs = list(Path("packages/tooling/tool/cli/.turbo").glob("*workflow-fingerprints*log"))
+          assert len(logs) == 1, logs
+          law = logs[0].read_text()
+          assert "workflow-fingerprints:check FAIL" in law and "ci.yml" in law, law
+          out = Path(os.environ["RUNNER_TEMP"]) / "fingerprint"
+          (out / "law.log").write_text(law)
+          (out / "task.json").write_text(json.dumps({"commit":sha,"actualSHA256":digest,
+            "summary":summary,"taskId":task["taskId"],"cache":task["cache"],"execution":task["execution"]},indent=2))
+          print(law)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: workflow-fingerprint-evidence
+          path: ${{ runner.temp }}/fingerprint/
+          if-no-files-found: error
