@@ -108,10 +108,13 @@ const kept = Effect.fnUntraced(function* (parent: {
 })
 
 /** The import and the batch an item and a batch under test point at. */
-const parents = Effect.all([
-  kept({ table: tables.importDraft, row: rows.importDraft }),
-  kept({ table: tables.importBatch, row: rows.importBatch })
-])
+const parents = Effect.all(
+  [
+    kept({ table: tables.importDraft, row: rows.importDraft }),
+    kept({ table: tables.importBatch, row: rows.importBatch })
+  ],
+  { concurrency: 1 }
+)
 
 /** The name of the check that refused a row, as `<table>_<column>_<rule>`. */
 const refusedName = (outcome: O.Option<D1CheckRefused>) =>
@@ -171,7 +174,7 @@ layer(databaseServices, { timeout: "120 seconds" })("catalog's hand-written chec
         kept: orNull({ present: kept, value: 0 })
       }
       const outcome = yield* written({ table: tables.importBatchRow, key: tables.importBatchRow.id, row })
-      const decodes = O.isSome(S.decodeUnknownOption(catalogRows.importBatchRow)(row))
+      const decodes = O.isSome(S.decodeOption(catalogRows.importBatchRow)(row))
       expect(O.isNone(outcome)).toBe(decodes)
       expect(O.map(outcome, (refused) => [refused.check.table, refused.check.rule])).toEqual(
         decodes ? O.none() : O.some(["importBatchRow", "together"])
