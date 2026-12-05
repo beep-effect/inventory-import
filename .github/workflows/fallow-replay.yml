@@ -13,14 +13,11 @@ jobs:
       matrix:
         include:
           - pr: 1149
-            merge: 61a135fafd1abdd5ca0527508db5c7dcd70de94f
+            merge: 38ad30c2cfe4f4357da3ee005e692e1a6ecdc49b
             base: 9b12f118c44ffa2425971a3b93838334159b5378
           - pr: 1198
-            merge: 1e794d2251eeb459f7d784c1201d620f267bb44e
+            merge: 92e657b03cc0e381ab8ca5134d48e51ede812fc1
             base: c620816634a0915773f77d8d2ca3d95dea181310
-          - pr: 1206
-            merge: 35deb74022289bd6ae7f0d0a70cf6ba397cbe2b4
-            base: 4f2dcefc4d759f4aebede628651d8b6055a31522
     steps:
       - uses: actions/checkout@v4
         with:
