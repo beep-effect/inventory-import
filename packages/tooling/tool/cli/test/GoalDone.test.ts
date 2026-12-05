@@ -193,7 +193,10 @@ const printedOver = (input: { readonly slug: string; readonly fetch: number }) =
     Layer.merge(unreachable),
     Layer.build,
     Effect.flatMap((context) =>
-      goalsDone(input.slug).pipe(Effect.map(findings => printed(render(goalDoneSentence(input.slug))(findings))), Effect.provideContext(context))
+      goalsDone(input.slug).pipe(
+        Effect.map((findings) => printed(render(goalDoneSentence(input.slug))(findings))),
+        Effect.provideContext(context)
+      )
     )
   )
 

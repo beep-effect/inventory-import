@@ -217,7 +217,10 @@ const sheetJsCells = (sheet: WorkSheet | undefined) =>
             onNone: A.empty,
             onSome: (cells) =>
               A.filterMap([...cells], (cell, column) =>
-                fromSheetJs(cell).pipe(Result.fromOption(constUndefined), Result.map(payload => [index + 1, column, ...payload] as const))
+                fromSheetJs(cell).pipe(
+                  Result.fromOption(constUndefined),
+                  Result.map((payload) => [index + 1, column, ...payload] as const)
+                )
               )
           })
         )

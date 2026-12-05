@@ -1568,7 +1568,10 @@ export const readIdentityFile = (input: {
             ({ object, property }) => property === "make" && HashMap.has(identityImports, object)
           ) ||
           O.exists(identifierOf(callee), (name) =>
-            identityImports.pipe(HashMap.get(name), O.exists(i => O.contains(i.imported, "make")))
+            identityImports.pipe(
+              HashMap.get(name),
+              O.exists((i) => O.contains(i.imported, "make"))
+            )
           )
       )
     )

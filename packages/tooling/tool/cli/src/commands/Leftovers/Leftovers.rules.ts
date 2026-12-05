@@ -15,13 +15,13 @@
  * @packageDocumentation
  */
 
-import * as Num from "effect/Number";
 import * as A from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
 import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as Filter from "effect/Filter"
 import * as HashMap from "effect/HashMap"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 
@@ -217,9 +217,7 @@ const stackLeftover = (input: { readonly snapshot: LeftoverSnapshot; readonly ro
         ? `pid ${root.stat.pid} ${programName(root)}, running`
         : `its alchemy dev is gone; sidecar pid ${root.stat.pid}`
     ),
-    size: A.isReadonlyArrayNonEmpty(resident)
-      ? O.some(ByteSize.kibibytes(Num.sumAll(resident)))
-      : O.none(),
+    size: A.isReadonlyArrayNonEmpty(resident) ? O.some(ByteSize.kibibytes(Num.sumAll(resident))) : O.none(),
     age: processAge({ uptimeSeconds: snapshot.uptimeSeconds, startTicks: root.stat.startTicks }),
     target: LeftoverTarget.cases.Processes.make({
       group,
@@ -322,7 +320,11 @@ const worktreeLeftover = (input: {
     where: entry.path,
     owner: entry.branch.pipe(
       O.match({
-        onNone: () => `detached at ${entry.head.pipe(O.map(Str.slice(0, 8)), O.getOrElse(() => "an unknown commit"))}`,
+        onNone: () =>
+          `detached at ${entry.head.pipe(
+            O.map(Str.slice(0, 8)),
+            O.getOrElse(() => "an unknown commit")
+          )}`,
         onSome: (branch) => `branch ${branch}`
       }),
       O.some

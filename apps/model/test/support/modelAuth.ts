@@ -1,9 +1,9 @@
-/** Per-test memory backing and execution lifecycle for the model's Better Auth adapter. */
-import * as Num from "effect/Number";
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+/** Per-test memory backing and execution lifecycle for the model's Better Auth adapter. */
+import * as Num from "effect/Number"
 import * as Ref from "effect/Ref"
 
 import type { DatabaseService as DatabaseShape } from "@alchemy.run/better-auth/Database"

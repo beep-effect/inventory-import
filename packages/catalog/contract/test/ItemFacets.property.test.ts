@@ -62,10 +62,13 @@ const doubled = (listed: Listed): O.Option<Listed> =>
   O.all([A.get(listed, 0), A.get(listed, 1)]).pipe(
     O.map(([first, second]): Listed => [first, { value: first.value, count: second.count }, ...A.drop(listed, 2)]),
     O.orElse(() =>
-      A.head(listed).pipe(O.filter(first => first.count >= 2), O.map((first): Listed => [
-    { value: first.value, count: 1 },
-    { value: first.value, count: first.count - 1 }
-]))
+      A.head(listed).pipe(
+        O.filter((first) => first.count >= 2),
+        O.map((first): Listed => [
+          { value: first.value, count: 1 },
+          { value: first.value, count: first.count - 1 }
+        ])
+      )
     )
   )
 

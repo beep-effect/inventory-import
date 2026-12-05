@@ -30,7 +30,10 @@ import { BrowserSettings, publicSettings } from "@/Runtime/Settings.config"
 export const devToolsLayer: Layer.Layer<never> = BrowserSettings.pipe(
   Effect.map((settings) =>
     import.meta.env.DEV && settings.effectDevTools
-      ? settings.effectDevToolsUrl.pipe(O.match({ onNone: () => "ws://localhost:34437", onSome: url => url.href }), DevTools.layer)
+      ? settings.effectDevToolsUrl.pipe(
+          O.match({ onNone: () => "ws://localhost:34437", onSome: (url) => url.href }),
+          DevTools.layer
+        )
       : Layer.empty
   ),
   Layer.unwrap,

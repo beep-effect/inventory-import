@@ -155,13 +155,20 @@ const memberPaths = ({
     pair.pipe(
       O.orElse(() => qualified),
       O.map(({ from, name }) =>
-        textOf(from, "name").pipe(O.filter(() => from.type === syntaxNodeTypes.Identifier), O.flatMap(local => R.get(namespaces, local)), O.map(module => {
-    const next = parent.pipe(O.filter(above => {
-    const inner = above.type === "MemberExpression" ? above["object"] : above["left"];
-    return inner === node && (above.type === "TSQualifiedName" || above["computed"] !== true);
-}), O.flatMap(above => nameIn(childOf(above, above.type === "MemberExpression" ? "property" : "right"))));
-    found.push({ module, path: O.match(next, { onNone: () => [name], onSome: second => [name, second] }) });
-}))
+        textOf(from, "name").pipe(
+          O.filter(() => from.type === syntaxNodeTypes.Identifier),
+          O.flatMap((local) => R.get(namespaces, local)),
+          O.map((module) => {
+            const next = parent.pipe(
+              O.filter((above) => {
+                const inner = above.type === "MemberExpression" ? above["object"] : above["left"]
+                return inner === node && (above.type === "TSQualifiedName" || above["computed"] !== true)
+              }),
+              O.flatMap((above) => nameIn(childOf(above, above.type === "MemberExpression" ? "property" : "right")))
+            )
+            found.push({ module, path: O.match(next, { onNone: () => [name], onSome: (second) => [name, second] }) })
+          })
+        )
       )
     )
     for (const below of childrenOf(node)) visit({ node: below, parent: O.some(node) })

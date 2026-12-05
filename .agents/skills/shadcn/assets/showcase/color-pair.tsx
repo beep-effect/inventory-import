@@ -1,8 +1,8 @@
-import * as A from "effect/Array";
-import * as Str from "effect/String";
-import * as React from "react"
+import * as A from "effect/Array"
+import * as Str from "effect/String"
 
 import { cn } from "cn"
+import * as React from "react"
 
 // Resolves any CSS color (hex, rgb, oklch, color-mix) to sRGB by painting one pixel.
 // Translucent colors are composited over the backdrop, as the browser would.
@@ -24,15 +24,16 @@ function toRgb(color: string, backdrop = "#fff"): RGB | null {
 }
 
 function toHex(rgb: RGB) {
-  return `#${A.join(A.map(rgb, (value) => Str.padStart(value.toString(16), 2, "0")), "")}`
+  return `#${A.join(
+    A.map(rgb, (value) => Str.padStart(value.toString(16), 2, "0")),
+    ""
+  )}`
 }
 
 function luminance([r, g, b]: RGB) {
   const linear = (value: number) => {
     const channel = value / 255
-    return channel <= 0.03928
-      ? channel / 12.92
-      : ((channel + 0.055) / 1.055) ** 2.4
+    return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4
   }
   return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b)
 }
@@ -47,7 +48,7 @@ export function ColorPair({
   name,
   background,
   foreground,
-  className,
+  className
 }: {
   name: string
   background: string
@@ -55,9 +56,7 @@ export function ColorPair({
   className?: string
 }) {
   const ref = React.useRef<HTMLDivElement>(null)
-  const [info, setInfo] = React.useState<{ ratio: number; bg: string } | null>(
-    null
-  )
+  const [info, setInfo] = React.useState<{ ratio: number; bg: string } | null>(null)
 
   React.useEffect(() => {
     const element = ref.current
@@ -83,28 +82,16 @@ export function ColorPair({
     return () => observer.disconnect()
   }, [])
 
-  const level = info === null
-    ? ""
-    : info.ratio >= 7
-      ? "AAA"
-      : info.ratio >= 4.5
-        ? "AA"
-        : info.ratio >= 3
-          ? "AA Large"
-          : "Fail"
+  const level =
+    info === null ? "" : info.ratio >= 7 ? "AAA" : info.ratio >= 4.5 ? "AA" : info.ratio >= 3 ? "AA Large" : "Fail"
 
   return (
-    <div
-      className={cn(
-        "flex flex-col overflow-hidden rounded-xl border",
-        className
-      )}
-    >
+    <div className={cn("flex flex-col overflow-hidden rounded-xl border", className)}>
       <div
         ref={ref}
         style={{
           backgroundColor: `var(--${background})`,
-          color: `var(--${foreground})`,
+          color: `var(--${foreground})`
         }}
         className="flex h-24 items-end justify-between p-4"
       >
@@ -120,11 +107,7 @@ export function ColorPair({
         <span className="font-mono text-xs text-muted-foreground">
           --{background} / --{foreground}
         </span>
-        {info !== null && (
-          <span className="font-mono text-xs text-muted-foreground">
-            {info.bg}
-          </span>
-        )}
+        {info !== null && <span className="font-mono text-xs text-muted-foreground">{info.bg}</span>}
       </div>
     </div>
   )

@@ -1,12 +1,12 @@
 /** Workerd entrypoint that runs the production sweep through Alchemy's Workflow bridge. */
 
-import * as Num from "effect/Number";
 import { WorkflowEntrypoint } from "cloudflare:workers"
 
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as Tracer from "effect/Tracer"

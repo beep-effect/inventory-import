@@ -15,9 +15,9 @@
  * @packageDocumentation
  */
 
-import * as Num from "effect/Number";
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"

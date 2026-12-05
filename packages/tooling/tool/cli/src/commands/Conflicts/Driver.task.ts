@@ -10,11 +10,11 @@
  * @packageDocumentation
  */
 
-import * as Num from "effect/Number";
 import * as A from "effect/Array"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 

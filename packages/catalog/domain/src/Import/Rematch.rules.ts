@@ -1009,7 +1009,11 @@ const atMatch = (
           storedJudged(judged.row)
             ? judged.then.pipe(
                 O.zipWith(
-                  judged.row.own.pipe(O.filter(ownJudged), O.map(own => own.decision), readThrough(A.filter(judged.row.laid, part => groupJudged(part.group)))),
+                  judged.row.own.pipe(
+                    O.filter(ownJudged),
+                    O.map((own) => own.decision),
+                    readThrough(A.filter(judged.row.laid, (part) => groupJudged(part.group)))
+                  ),
                   (then, now) =>
                     ComparisonQuestion.make({
                       rowId,

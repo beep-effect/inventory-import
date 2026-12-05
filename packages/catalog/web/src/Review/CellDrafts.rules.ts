@@ -181,10 +181,13 @@ export const vendorsDraft = (text: string): ReadonlyArray<VendorDraft> => {
       onSome: (values) => A.map(A.filter(values, isObject), vendorDraft),
       onNone: () =>
         A.map(A.drop(Str.split(text, "{"), 1), (piece) =>
-          parseVendorJson(`{${Str.replace(/[\],\s]*$/, "")(piece)}`).pipe(O.filter(isObject), O.match({
-    onNone: () => vendorFound(piece),
-    onSome: vendorDraft
-}))
+          parseVendorJson(`{${Str.replace(/[\],\s]*$/, "")(piece)}`).pipe(
+            O.filter(isObject),
+            O.match({
+              onNone: () => vendorFound(piece),
+              onSome: vendorDraft
+            })
+          )
         )
     })
   )

@@ -248,7 +248,10 @@ export const decisionHistoryOf = ({
         )
       }
       if (O.isNone(readFlags(act.flags))) return Result.failVoid
-      const row = rows.pipe(HashMap.get(act.row), O.filter(row => row.state.change === change))
+      const row = rows.pipe(
+        HashMap.get(act.row),
+        O.filter((row) => row.state.change === change)
+      )
       return Result.succeed(
         DecisionHistory.make({
           by: act.by,

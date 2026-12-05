@@ -13,12 +13,12 @@
  * @packageDocumentation
  */
 
-import * as Num from "effect/Number";
 import * as A from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
 import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import { dual } from "effect/Function"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"

@@ -140,7 +140,8 @@ export const reasonOf = (input: {
       O.match({
         onNone: () => problem.kind,
         // A blank help is absent: the kind's label says it instead, so no Reason cell is empty (Benjamin, 2026-12-01).
-        onSome: (kind) => kind.help.pipe(O.filter(isSaid), O.match({ onNone: () => kind.label, onSome: help => help }))
+        onSome: (kind) =>
+          kind.help.pipe(O.filter(isSaid), O.match({ onNone: () => kind.label, onSome: (help) => help }))
       })
     )
   }

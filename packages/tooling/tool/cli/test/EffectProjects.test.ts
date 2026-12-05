@@ -3,12 +3,16 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
+import type * as PlatformError from "effect/PlatformError"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
 
+import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { checkEffectProjects } from "../src/commands/Laws/EffectProjects.check.ts"
+import { noCheck } from "../src/commands/Scratch/ScratchDirectives.rules.ts"
+import { diagnosticDirective } from "../src/commands/Scratch/ScratchTemplates.data.ts"
 import { compilerProfileSource } from "./support/rootSources.ts"
 import { inTree, json, onMain } from "./support/tree.ts"
 
@@ -23,10 +27,13 @@ declare const key: O.Option<string>
 const dataFirst = `${key}export const redacted = O.map(O.filter(key, Str.isNonEmpty), Redacted.make)\n`
 const dataLast = `${key}export const redacted = key.pipe(O.filter(Str.isNonEmpty), O.map(Redacted.make))\n`
 
-const fixture = Effect.fnUntraced(function* (
-  test: Effect.Effect<void, never, Repo>,
-  changeProfile: (profile: string) => string = (profile) => profile
-) {
+const fixture = Effect.fnUntraced(function* ({
+  test,
+  changeProfile = (profile) => profile
+}: {
+  readonly test: Effect.Effect<void, never, Repo>
+  readonly changeProfile?: (profile: string) => string
+}): Effect.fn.Return<void, RepoError | PlatformError.PlatformError, Repo | FileSystem.FileSystem> {
   const { root } = yield* Repo
   const fs = yield* FileSystem.FileSystem
   const profile = yield* fs.readFileString(`${root}/${compilerProfileSource}`)
@@ -53,8 +60,8 @@ const inRepository = Effect.provide(
 
 describe("Effect project coverage", () => {
   it.effect("rejects the nested Option calls and accepts the data-last pipeline", () =>
-    fixture(
-      Effect.gen(function* () {
+    fixture({
+      test: Effect.gen(function* () {
         const repo = yield* Repo
         const initial = yield* Effect.result(checkEffectProjects())
         expect(initial).toStrictEqual(Result.succeed(undefined))
@@ -65,12 +72,24 @@ describe("Effect project coverage", () => {
         const repaired = yield* Effect.result(checkEffectProjects())
         expect(repaired).toStrictEqual(Result.succeed(undefined))
       }).pipe(Effect.orDie)
-    ).pipe(inRepository)
+    }).pipe(inRepository)
+  )
+
+  it.effect("rejects an ordinary compiler error in scratchpad code", () =>
+    fixture({
+      test: Effect.gen(function* () {
+        const repo = yield* Repo
+        yield* repo.write(repo.join(repo.root, source), "export const broken = ;\n")
+        const rejected = yield* Effect.flip(checkEffectProjects())
+        expect(rejected.path).toBe(scratchConfig)
+        expect(rejected.message).toContain("TS1109")
+      }).pipe(Effect.orDie)
+    }).pipe(inRepository)
   )
 
   it.effect("checks a newly discovered package and refuses an unowned skill source", () =>
-    fixture(
-      Effect.gen(function* () {
+    fixture({
+      test: Effect.gen(function* () {
         const repo = yield* Repo
         const packagePath = "packages/new-package/src/redacted.ts"
         yield* repo.write(repo.join(repo.root, packagePath), dataFirst)
@@ -86,7 +105,23 @@ describe("Effect project coverage", () => {
         const rejected = yield* Effect.flip(checkEffectProjects())
         expect(rejected.message).toContain(`No Effect diagnostics project checked:\n${unowned}`)
       }).pipe(Effect.orDie)
-    ).pipe(inRepository)
+    }).pipe(inRepository)
+  )
+
+  it.effect.each([
+    { directory: "scratchpad/experiments", directive: `${diagnosticDirective} missedPipeableOpportunity:off` },
+    { directory: ".agents/skills/new-skill", directive: noCheck }
+  ])("refuses source-level suppression in $directory", ({ directory, directive }) =>
+    fixture({
+      test: Effect.gen(function* () {
+        const repo = yield* Repo
+        const path = `${directory}/redacted.ts`
+        yield* repo.write(repo.join(repo.root, path), `// ${directive}\n${dataFirst}`)
+        const rejected = yield* Effect.flip(checkEffectProjects())
+        expect(rejected.path).toBe(path)
+        expect(rejected.message).toContain("Remove the directive suppressing Effect diagnostics")
+      }).pipe(Effect.orDie)
+    }).pipe(inRepository)
   )
 
   it.effect.each([
@@ -95,10 +130,12 @@ describe("Effect project coverage", () => {
       name: "a local plugin",
       options: { plugins: [{ name: "@effect/language-service" }] },
       reason: "Inherit the Effect plugin"
-    }
+    },
+    { name: "noCheck", options: { noCheck: true }, reason: "noCheck" },
+    { name: "noResolve", options: { noResolve: true }, reason: "noResolve" }
   ])("refuses a config-only change introducing $name", ({ options, reason }) =>
-    fixture(
-      Effect.gen(function* () {
+    fixture({
+      test: Effect.gen(function* () {
         const repo = yield* Repo
         yield* repo.write(
           repo.join(repo.root, scratchConfig),
@@ -108,7 +145,7 @@ describe("Effect project coverage", () => {
         expect(rejected.path).toBe(scratchConfig)
         expect(rejected.message).toContain(reason)
       }).pipe(Effect.orDie)
-    ).pipe(inRepository)
+    }).pipe(inRepository)
   )
 
   it.effect.each([
@@ -128,13 +165,13 @@ describe("Effect project coverage", () => {
       reason: "diagnostics"
     }
   ])("refuses $name in the shared profile", ({ patch, reason }) =>
-    fixture(
-      Effect.gen(function* () {
+    fixture({
+      test: Effect.gen(function* () {
         const rejected = yield* Effect.flip(checkEffectProjects())
         expect(rejected.path).toBe(compilerProfileSource)
         expect(rejected.message).toContain(reason)
       }).pipe(Effect.orDie),
-      patch
-    ).pipe(inRepository)
+      changeProfile: patch
+    }).pipe(inRepository)
   )
 })

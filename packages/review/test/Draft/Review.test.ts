@@ -1,4 +1,3 @@
-import * as Num from "effect/Number";
 import { describe, expect, it } from "@effect/vitest"
 import { assertDefined, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
@@ -8,6 +7,7 @@ import * as Effect from "effect/Effect"
 import { dual, identity } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"

@@ -5,6 +5,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as HashSet from "effect/HashSet"
 import * as R from "effect/Record"
@@ -16,6 +17,8 @@ import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { decodeJsonc } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
+import { diagnosticLines, leakingLines, uncheckedLines } from "../Scratch/ScratchDirectives.rules.ts"
+import { diagnosticsLeftOut } from "./Diagnostics.check.ts"
 import { committedFiles } from "./internal/listed.ts"
 
 const source = /\.(?:[cm]?ts|tsx)$/
@@ -30,47 +33,63 @@ const inactive = HashSet.make(
   "preferNamespaceImport"
 )
 
-const Project = S.Struct({
-  extends: S.optionalKey(S.String),
-  compilerOptions: S.optionalKey(S.Struct({ plugins: S.Unknown.pipe(S.Array, S.optionalKey) })),
-  files: S.String.pipe(S.Array, S.optionalKey),
-  include: S.String.pipe(S.Array, S.optionalKey),
-  references: S.Unknown.pipe(S.Array, S.optionalKey)
-}).pipe(
-  $I.annotate("EffectProject", { description: "TypeScript project fields relevant to Effect diagnostic ownership" })
-)
-type Project = typeof Project.Type
+class EffectProject extends S.Opaque<EffectProject, { readonly brand: unique symbol }>()(
+  S.Struct({
+    extends: S.optionalKey(S.String),
+    compilerOptions: S.optionalKey(
+      S.Struct({
+        plugins: S.Unknown.pipe(S.Array, S.optionalKey),
+        noCheck: S.optionalKey(S.Literal(false)),
+        noResolve: S.optionalKey(S.Literal(false))
+      })
+    ),
+    files: S.String.pipe(S.Array, S.optionalKey),
+    include: S.String.pipe(S.Array, S.optionalKey),
+    references: S.Unknown.pipe(S.Array, S.optionalKey)
+  }).pipe(
+    $I.annotate("EffectProject", { description: "TypeScript project fields relevant to Effect diagnostic ownership" })
+  )
+) {}
 
-const Plugin = S.Struct({
-  name: S.Literal("@effect/language-service"),
-  diagnostics: S.Literal(true),
-  ignoreEffectErrorsInTscExitCode: S.Literal(false),
-  ignoreEffectWarningsInTscExitCode: S.Literal(false),
-  ignoreEffectSuggestionsInTscExitCode: S.Literal(false),
-  includeSuggestionsInTsc: S.Literal(true),
-  pipeableMinArgCount: S.Literal(2),
-  overrides: S.Tuple([]),
-  diagnosticSeverity: S.Record(S.String, S.String)
-}).pipe($I.annotate("EffectPluginPolicy", { description: "Shared Effect plugin options required by the repository" }))
+class EffectPluginPolicy extends S.Opaque<EffectPluginPolicy, { readonly brand: unique symbol }>()(
+  S.Struct({
+    // literal-case: the Effect language service reads this package name
+    name: S.Literal("@effect/language-service"),
+    diagnostics: S.Literal(true),
+    ignoreEffectErrorsInTscExitCode: S.Literal(false),
+    ignoreEffectWarningsInTscExitCode: S.Literal(false),
+    ignoreEffectSuggestionsInTscExitCode: S.Literal(false),
+    includeSuggestionsInTsc: S.Literal(true),
+    pipeableMinArgCount: S.Literal(2),
+    overrides: S.Tuple([]),
+    diagnosticSeverity: S.Record(S.String, S.String)
+  }).pipe($I.annotate("EffectPluginPolicy", { description: "Shared Effect plugin options required by the repository" }))
+) {}
 
-const Inventory = S.Struct({
-  definitions: S.Struct({
-    effectLanguageServicePluginDiagnosticSeverityDefinition: S.Struct({
-      properties: S.Record(S.String, S.Struct({ description: S.String, deprecated: S.optionalKey(S.Boolean) }))
+class EffectDiagnosticInventory extends S.Opaque<EffectDiagnosticInventory, { readonly brand: unique symbol }>()(
+  S.Struct({
+    definitions: S.Struct({
+      effectLanguageServicePluginDiagnosticSeverityDefinition: S.Struct({
+        properties: S.Record(S.String, S.Struct({ description: S.String, deprecated: S.optionalKey(S.Boolean) }))
+      })
     })
-  })
-}).pipe($I.annotate("EffectDiagnosticInventory", { description: "The pinned engine's published rule inventory" }))
+  }).pipe($I.annotate("EffectDiagnosticInventory", { description: "The pinned engine's published rule inventory" }))
+) {}
 
-const Report = S.Struct({
-  diagnostics: S.Array(S.Struct({ file: S.String, line: S.Int, column: S.Int, name: S.String, message: S.String })),
-  files: S.Array(S.Struct({ file: S.String })),
-  summary: S.Struct({ totalFiles: S.Int, filesChecked: S.Int, filesWithoutPlugin: S.Int })
-}).pipe($I.annotate("EffectDiagnosticReport", { description: "Machine-readable Effect diagnostics and file coverage" }))
+class EffectDiagnosticReport extends S.Opaque<EffectDiagnosticReport, { readonly brand: unique symbol }>()(
+  S.Struct({
+    diagnostics: S.Array(S.Struct({ file: S.String, line: S.Int, column: S.Int, name: S.String, message: S.String })),
+    files: S.Array(S.Struct({ file: S.String })),
+    summary: S.Struct({ totalFiles: S.Int, filesChecked: S.Int, filesWithoutPlugin: S.Int })
+  }).pipe(
+    $I.annotate("EffectDiagnosticReport", { description: "Machine-readable Effect diagnostics and file coverage" })
+  )
+) {}
 
 const checkProfile = Effect.fn("EffectProjects.profile")(function* (): Effect.fn.Return<void, RepoError, Repo> {
   const repo = yield* Repo
   const root = yield* repo.text(repo.join(repo.root, profile))
-  const config = yield* decodeJsonc(Project)(profile, root)
+  const config = yield* decodeJsonc(EffectProject)(profile, root)
   const plugins = config.compilerOptions?.plugins ?? []
   if (config.extends !== undefined || plugins.length !== 1) {
     return yield* RepoError.make({
@@ -78,11 +97,11 @@ const checkProfile = Effect.fn("EffectProjects.profile")(function* (): Effect.fn
       message: "Declare exactly one Effect plugin directly in the shared profile"
     })
   }
-  const { diagnosticSeverity } = yield* S.decodeUnknownEffect(Plugin)(plugins[0]).pipe(
+  const { diagnosticSeverity } = yield* S.decodeUnknownEffect(EffectPluginPolicy)(plugins[0]).pipe(
     Effect.mapError((error) => RepoError.make({ path: profile, message: error.message }))
   )
   const schema = yield* repo.text(repo.join(repo.root, engineSchema))
-  const inventory = yield* decodeJsonc(Inventory)(engineSchema, schema)
+  const inventory = yield* decodeJsonc(EffectDiagnosticInventory)(engineSchema, schema)
   const published = inventory.definitions.effectLanguageServicePluginDiagnosticSeverityDefinition.properties
   const active = A.flatMap(R.toEntries(published), ([name, rule]) =>
     rule.deprecated === true || Str.startsWith("Deprecated:")(rule.description) ? [] : [name]
@@ -107,22 +126,26 @@ const checkProfile = Effect.fn("EffectProjects.profile")(function* (): Effect.fn
   }
 })
 
-const isSolution = (config: Project) =>
+const isSolution = (config: EffectProject) =>
   config.references !== undefined &&
-  config.files?.length === 0 &&
+  config.files !== undefined &&
+  A.isReadonlyArrayEmpty(config.files) &&
   config.include === undefined &&
   config.extends === undefined
 
-const isBrowserBootstrap = (file: string, config: Project) =>
+const isBrowserBootstrap = ([file, config]: readonly [string, EffectProject]) =>
   file === "apps/inventory/tsconfig.public.json" &&
   config.files === undefined &&
   config.include?.length === 1 &&
   config.include[0] === "public/*.js"
 
-const checkInheritance = Effect.fn("EffectProjects.inheritance")(function* (
-  file: string,
-  configs: Readonly<Record<string, Project>>
-): Effect.fn.Return<void, RepoError, Repo> {
+const checkInheritance = Effect.fn("EffectProjects.inheritance")(function* ({
+  file,
+  configs
+}: {
+  readonly file: string
+  readonly configs: Readonly<Record<string, EffectProject>>
+}): Effect.fn.Return<void, RepoError, Repo> {
   const repo = yield* Repo
   let seen = HashSet.empty<string>()
   let current = file
@@ -149,7 +172,7 @@ const checkProject = Effect.fn("EffectProjects.project")(function* (
     ["diagnostics", "--project", file, "--format", "json", "--list-files"],
     { env: { GOMAXPROCS: "2" } }
   )
-  const report = yield* S.decodeEffect(S.fromJsonString(Report))(answer.stdout).pipe(
+  const report = yield* S.decodeEffect(S.fromJsonString(EffectDiagnosticReport))(answer.stdout).pipe(
     Effect.mapError((error) =>
       RepoError.make({
         path: file,
@@ -178,6 +201,51 @@ const checkProject = Effect.fn("EffectProjects.project")(function* (
   return A.map(report.files, (entry) => repo.relative(entry.file, repo.root))
 })
 
+const checkSourceDirectives = Effect.fn("EffectProjects.directives")(function* (
+  sources: ReadonlyArray<string>
+): Effect.fn.Return<void, RepoError, Repo> {
+  const repo = yield* Repo
+  yield* Effect.forEach(
+    sources,
+    Effect.fnUntraced(function* (file: string): Effect.fn.Return<void, RepoError> {
+      const text = yield* repo.text(repo.join(repo.root, file))
+      const unchecked = uncheckedLines(file)(text)
+      // The diagnostics ledger checks Effect directives on its own paths.
+      const outsideLedger = A.some(diagnosticsLeftOut, (folder) => Str.startsWith(folder)(file))
+      const lines = outsideLedger
+        ? A.appendAll(unchecked, A.appendAll(diagnosticLines(text), leakingLines(text)))
+        : unchecked
+      if (A.isReadonlyArrayNonEmpty(lines)) {
+        return yield* RepoError.make({
+          path: file,
+          message: `Remove the directive suppressing Effect diagnostics on line(s) ${A.join(
+            A.map(lines, (line) => `${line}`),
+            ", "
+          )}`
+        })
+      }
+    }),
+    { concurrency: 1, discard: true }
+  )
+})
+
+const typeCheck = Effect.fn("EffectProjects.typeCheck")(function* (
+  file: string
+): Effect.fn.Return<void, RepoError, Repo> {
+  const repo = yield* Repo
+  const answer = yield* repo.run(
+    repo.join(repo.root, "node_modules", ".bin", "tsrs"),
+    ["-p", file, "--noEmit", "--pretty", "false"],
+    { env: { GOMAXPROCS: "2" } }
+  )
+  if (answer.code !== 0) {
+    return yield* RepoError.make({
+      path: file,
+      message: `Type-check exited ${answer.code} for ${file}\n${answer.stdout}${answer.stderr}`
+    })
+  }
+})
+
 /**
  * Fail when a project changes its Effect profile, a rule fires, or a TypeScript file has no checked project.
  *
@@ -192,36 +260,50 @@ export const checkEffectProjects = Effect.fn("EffectProjects.check")(function* (
   yield* checkProfile()
   const paths = yield* committedFiles((file) => source.test(file) || project.test(file))
   if (Result.isFailure(paths)) return yield* RepoError.make({ path: ".", message: paths.failure })
+  const sources = A.filter(paths.success, (file) => source.test(file))
+  yield* checkSourceDirectives(sources)
   const declarations = yield* Effect.forEach(
     A.filter(paths.success, (file) => project.test(file) && file !== profile),
-    Effect.fnUntraced(function* (file: string) {
+    Effect.fnUntraced(function* (file: string): Effect.fn.Return<readonly [string, EffectProject], RepoError> {
       const content = yield* repo.text(repo.join(repo.root, file))
-      const config = yield* decodeJsonc(Project)(file, content)
-      return [file, config] satisfies readonly [string, Project]
+      const config = yield* decodeJsonc(EffectProject)(file, content)
+      return [file, config]
     }),
     { concurrency: 1 }
   )
   const configs = R.fromEntries(declarations)
   const projects = yield* Effect.filter(
     declarations,
-    Effect.fnUntraced(function* ([file, config]) {
-      if (isBrowserBootstrap(file, config)) return false
+    Effect.fnUntraced(function* (
+      declaration: readonly [string, EffectProject]
+    ): Effect.fn.Return<boolean, RepoError, Repo> {
+      if (isBrowserBootstrap(declaration)) return false
+      const [file, config] = declaration
       if (config.compilerOptions?.plugins !== undefined) {
         return yield* RepoError.make({ path: file, message: `Inherit the Effect plugin from ${profile}` })
       }
       if (isSolution(config)) return false
-      yield* checkInheritance(file, configs)
+      yield* checkInheritance({ file, configs })
       return true
     }),
     { concurrency: 1 }
   )
   const checked = yield* Effect.forEach(projects, ([file]) => checkProject(file), { concurrency: 2 })
   const covered = HashSet.fromIterable(A.flatten(checked))
-  const missing = A.filter(paths.success, (file) => source.test(file) && !HashSet.has(covered, file))
+  const missing = A.filter(sources, (file) => !HashSet.has(covered, file))
   if (A.isReadonlyArrayNonEmpty(missing)) {
     return yield* RepoError.make({
       path: profile,
       message: `No Effect diagnostics project checked:\n${A.join(missing, "\n")}`
     })
   }
+  // The workspace and root configuration checks type-check their own projects. These projects have no package task.
+  const ordinaryChecks = A.filter(
+    projects,
+    ([file]) => Str.startsWith(".agents/")(file) || Str.startsWith("scratchpad/")(file)
+  )
+  yield* Effect.forEach(ordinaryChecks, ([file]) => typeCheck(file), { concurrency: 2, discard: true })
+  yield* Console.log(
+    `Effect diagnostics checked ${sources.length} repository TypeScript files across ${projects.length} projects`
+  )
 })

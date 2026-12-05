@@ -701,7 +701,12 @@ const normalizeFilterValues: {
 
   const [start = "", end = ""] = A.map(values, (value) => {
     const trimmed = Str.trim(value)
-    return Num.parse(trimmed).pipe(O.filter((number) => !Number.isNaN(number)), O.isSome) ? trimmed : ""
+    return Num.parse(trimmed).pipe(
+      O.filter((number) => !Number.isNaN(number)),
+      O.isSome
+    )
+      ? trimmed
+      : ""
   })
 
   return Str.isNonEmpty(start) && Str.isNonEmpty(end) && Number(start) > Number(end) ? [end, start] : [start, end]

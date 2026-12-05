@@ -5,7 +5,6 @@
  * @packageDocumentation
  */
 
-import * as Num from "effect/Number";
 import { describe, expect, layer } from "@effect/vitest"
 import { assertFailure, assertSuccess, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
@@ -14,6 +13,7 @@ import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import { dual, pipe } from "effect/Function"
 import * as Layer from "effect/Layer"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Ref from "effect/Ref"

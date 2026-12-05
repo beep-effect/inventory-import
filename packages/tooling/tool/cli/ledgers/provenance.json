@@ -105,7 +105,6 @@
   "packages/tooling/tool/cli/src/commands/Pr/Session.task.ts": 1,
   "packages/tooling/tool/cli/src/commands/Release/Release.task.ts": 4,
   "packages/tooling/tool/cli/src/commands/Release/ReleaseVersion.rules.ts": 1,
-  "packages/tooling/tool/cli/src/commands/Scratch/Scratch.task.ts": 2,
   "packages/tooling/tool/cli/src/commands/Scratch/ScratchDirectives.rules.ts": 4,
   "packages/tooling/tool/cli/src/commands/Scratch/ScratchFiles.data.ts": 1,
   "packages/tooling/tool/cli/test/BlockFiles.test.ts": 12,

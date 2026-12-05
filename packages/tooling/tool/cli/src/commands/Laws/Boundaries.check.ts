@@ -778,10 +778,15 @@ const kindOf = (workspace: Workspace): Result.Result<WorkspaceKind, Unknown> => 
         FamilyName.match(named, {
           app: () => Result.succeed(WorkspaceKind.cases.App.make({})),
           context: () =>
-            layer.pipe(O.filter(S.is(ContextLayer)), O.match({
-    onNone: () => Result.fail(Unknown.Layer({ family: named, word: layer, accepted: ContextLayer.literals })),
-    onSome: contextLayer => Result.succeed(WorkspaceKind.cases.Context.make({ context, layer: contextLayer }))
-})),
+            layer.pipe(
+              O.filter(S.is(ContextLayer)),
+              O.match({
+                onNone: () =>
+                  Result.fail(Unknown.Layer({ family: named, word: layer, accepted: ContextLayer.literals })),
+                onSome: (contextLayer) =>
+                  Result.succeed(WorkspaceKind.cases.Context.make({ context, layer: contextLayer }))
+              })
+            ),
           "ui-system": () =>
             O.match(layer, {
               onNone: () => Result.succeed(WorkspaceKind.cases.UiSystem.make({ layer: O.none() })),

@@ -290,7 +290,12 @@ const define =
               onSome: (error) =>
                 S.is(Unreadable)(error)
                   ? error.problems
-                  : words.issues(error).pipe(O.filter(A.isReadonlyArrayNonEmpty), O.map(problemsOf), O.orElse(() => mapped(error)), O.match({ onNone: () => saidOfCause(cause), onSome: identity }))
+                  : words.issues(error).pipe(
+                      O.filter(A.isReadonlyArrayNonEmpty),
+                      O.map(problemsOf),
+                      O.orElse(() => mapped(error)),
+                      O.match({ onNone: () => saidOfCause(cause), onSome: identity })
+                    )
             })
           )
 

@@ -750,7 +750,11 @@ const mergeTwins = (input: {
         MutableHashMap.set(
           twinsOf,
           holder,
-          twinsOf.pipe(MutableHashMap.get(holder), O.getOrElse(() => A.empty<DocTwin.Encoded>()), A.append(twin))
+          twinsOf.pipe(
+            MutableHashMap.get(holder),
+            O.getOrElse(() => A.empty<DocTwin.Encoded>()),
+            A.append(twin)
+          )
         )
       })
     )

@@ -1,9 +1,8 @@
 /**
  * The scratchpad: a folder beside the workspaces, not one of them (`scratchpad/`), whose experiments import every
  * package of the repository from the root's install. An idea is tried in a folder of its own
- * (`scratchpad/experiments/<name>/`); the root's install, the build and a deploy never read it, and `bun run check`
- * only for an import of it, a key and a home path (decision "the scratchpad", 2026-11-22, and its install, in
- * explorations/ideal-architecture/DECISIONS.md).
+ * (`scratchpad/experiments/<name>/`). The root check type-checks its TypeScript with the shared Effect profile
+ * and checks imports, keys and home paths.
  *
  * - `scratch new <name> --template <template>` writes an experiment whose test already passes, and its `NOTE.md`.
  * - `scratch list` says what is open and how old, warns past 30 days or 200 files, and reads back the log.
@@ -512,10 +511,13 @@ export const EndedLogLine = S.String.pipe(
             (said) =>
               Ended.make({
                 ...said,
-                ending: A.get(match, 3).pipe(O.flatMap(O.fromUndefinedOr), O.match({
-    onNone: () => Ending.cases.Dropped.make({}),
-    onSome: to => Ending.cases.Graduated.make({ to })
-}))
+                ending: A.get(match, 3).pipe(
+                  O.flatMap(O.fromUndefinedOr),
+                  O.match({
+                    onNone: () => Ending.cases.Dropped.make({}),
+                    onSome: (to) => Ending.cases.Graduated.make({ to })
+                  })
+                )
               })
           )
         ),

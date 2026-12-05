@@ -6,13 +6,13 @@
  * @packageDocumentation
  */
 
-import * as Num from "effect/Number";
 import { describe, expect, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import type * as Brand from "effect/Brand"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaIssue from "effect/SchemaIssue"

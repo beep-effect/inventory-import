@@ -123,7 +123,10 @@ export const productCitations = (graph: DocumentGraph): ReadonlyArray<string> =>
           if (!LinkTarget.isAnyOf(["Document", "File"])(target)) return []
           return goalFolder(target.path).pipe(
             O.filter((goal) =>
-              graph.documents.pipe(HashMap.get(goal + "/SPEC.md"), O.exists(spec => O.contains(spec.type, "Goal")))
+              graph.documents.pipe(
+                HashMap.get(goal + "/SPEC.md"),
+                O.exists((spec) => O.contains(spec.type, "Goal"))
+              )
             ),
             A.fromOption
           )

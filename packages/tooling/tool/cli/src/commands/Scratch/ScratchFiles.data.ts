@@ -95,6 +95,10 @@ export const scratchpadFiles: ReadonlyArray<TemplateFile> = [
       "export default defineConfig({",
       "  plugins: [react(), tailwindcss()],",
       '  cacheDir: ".state/vite",',
+      "  // Every page module of the served experiment is scanned for its dependencies at start, the lazily loaded ones too:",
+      '  // a dependency first met when a lazy chunk loads made Vite optimize again mid-session ("Outdated Optimize Dep"),',
+      '  // and the page then held two copies of React ("Invalid hook call").',
+      '  optimizeDeps: { entries: ["**/*.tsx", "!**/*.test.tsx", "!**/node_modules/**", "!.state/**"] },',
       "  server: { port: 5273, strictPort: false }",
       "})"
     ])

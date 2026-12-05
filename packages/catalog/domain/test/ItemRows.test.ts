@@ -14,7 +14,6 @@
  * @packageDocumentation
  */
 
-import * as Num from "effect/Number";
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
@@ -25,6 +24,7 @@ import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import type * as Scope from "effect/Scope"

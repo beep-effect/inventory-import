@@ -119,7 +119,12 @@ const captureDay = ({
 }) => {
   const stamp = manifest.pipe(
     O.map((m) => m.createdAt),
-    O.orElse(() => receipts.pipe(O.flatMap(A.head), O.map(r => r.ranAt)))
+    O.orElse(() =>
+      receipts.pipe(
+        O.flatMap(A.head),
+        O.map((r) => r.ranAt)
+      )
+    )
   )
   return O.isSome(stamp)
     ? DateTime.formatIsoDateUtc(stamp.value)

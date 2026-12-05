@@ -1,8 +1,8 @@
 # The scratchpad
 
 A place to try an idea against the repository's own packages. Every package is importable by its name; an idea gets
-a folder of its own under `experiments/`, from a template whose test already passes; and no check, build or deploy
-reads any of it.
+a folder of its own under `experiments/`, from a template whose test already passes. `bun run check` and CI type-check
+the scratchpad's TypeScript with the shared Effect profile.
 
 ```sh
 bun run scratch:new my-idea --template probe

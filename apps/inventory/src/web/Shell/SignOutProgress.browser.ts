@@ -100,10 +100,13 @@ export const countUnsentProgress = Effect.fnUntraced(function* (input: {
         O.match({
           onNone: () => 0,
           onSome: () =>
-            (HashSet.has(live, key) ? registry.get(waitingAtOf(key)) : storedFromText(sharedStorage.read(key))).pipe(toWaiting, O.match({
-    onNone: () => 0,
-    onSome: ({ rows }) => R.size(rows)
-}))
+            (HashSet.has(live, key) ? registry.get(waitingAtOf(key)) : storedFromText(sharedStorage.read(key))).pipe(
+              toWaiting,
+              O.match({
+                onNone: () => 0,
+                onSome: ({ rows }) => R.size(rows)
+              })
+            )
         })
       )
   )

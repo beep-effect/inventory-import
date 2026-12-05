@@ -232,7 +232,12 @@ export const linkResolver = (
         O.map(resolved),
         O.orElse(() =>
           fromCandidates(
-            A.flatMap(targets, (target) => byName.pipe(MutableHashMap.get(target), O.getOrElse(() => A.empty<LinkTarget>())))
+            A.flatMap(targets, (target) =>
+              byName.pipe(
+                MutableHashMap.get(target),
+                O.getOrElse(() => A.empty<LinkTarget>())
+              )
+            )
           )
         ),
         O.getOrElse(() => notFound)

@@ -6,7 +6,6 @@
  * @packageDocumentation
  */
 
-import * as Num from "effect/Number";
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
 import * as Data from "effect/Data"
@@ -15,6 +14,7 @@ import * as Filter from "effect/Filter"
 import { dual, flow, identity } from "effect/Function"
 import * as Iterable from "effect/Iterable"
 import * as Match from "effect/Match"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"

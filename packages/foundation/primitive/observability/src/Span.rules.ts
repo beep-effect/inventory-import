@@ -109,10 +109,18 @@ export const onRequest = (attributes: SpanAttributes): Effect.Effect<void> =>
     Effect.currentParentSpan.pipe(
       Effect.option,
       Effect.flatMap((current) =>
-        current.pipe(O.flatMap(servingOf), O.match({
-    onNone: () => Effect.void,
-    onSome: request => Effect.sync(() => A.forEach(R.toEntries<string, SpanValue | undefined>(attributes), ([key, value]) => request.attribute(key, value)))
-}))
+        current.pipe(
+          O.flatMap(servingOf),
+          O.match({
+            onNone: () => Effect.void,
+            onSome: (request) =>
+              Effect.sync(() =>
+                A.forEach(R.toEntries<string, SpanValue | undefined>(attributes), ([key, value]) =>
+                  request.attribute(key, value)
+                )
+              )
+          })
+        )
       )
     )
   )

@@ -23,8 +23,8 @@ compiler's schema supplies the rule inventory. The shared profile declares every
 all but the five documented settings for API stability and competing import styles. Every TypeScript project with
 sources inherits the profile with its diagnostics enabled and its override list empty.
 
-`bun run beep laws configs` type-checks the root configuration project and runs Effect diagnostics for the whole
-repository. It compares the files each project actually checked with the TypeScript paths visible to Git, including
+`bun run beep laws configs` type-checks the root configuration, scratchpad and agent skill projects and runs
+Effect diagnostics for the whole repository. It compares the files each project actually checked with the TypeScript paths visible to Git, including
 scratch experiments, agent skill scripts, tests and new packages. The CI root laws run it on every change, including
 a change to a project file alone. Add a project with a relative `extends` path to the shared profile or an existing
 project that already inherits it when adding TypeScript in a new folder.

@@ -4,7 +4,6 @@
  * @packageDocumentation
  */
 
-import * as Num from "effect/Number";
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import type * as Cause from "effect/Cause"
@@ -14,6 +13,7 @@ import * as Fiber from "effect/Fiber"
 import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
@@ -387,10 +387,7 @@ describe("preparing a confirm press on the memory host", () => {
           DraftRead.make({ ...written, place: DraftPlace.make({ change: 0, standing: "Open" }) })
         )
       const comparisons = yield* Ref.make(0)
-      const readStoredItems = comparisons.pipe(
-        Ref.update(Num.increment),
-        Effect.as(confirmStock)
-      )
+      const readStoredItems = comparisons.pipe(Ref.update(Num.increment), Effect.as(confirmStock))
       const pending = yield* prepare(
         { ...press(host), readStoredItems },
         { ...host, drafts: { ...host.drafts, read } }

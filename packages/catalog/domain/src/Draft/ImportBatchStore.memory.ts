@@ -348,10 +348,13 @@ export const writtenOnce: {
         onNone: () => now,
         onSome: ({ batch, file }) => {
           const wrote = confirmWrote({ importId: write.importId, batch: write.plan.id, plan, done, at: write.at })
-          const outcomes = now.outcomes.pipe(HashMap.get(write.importId), O.match({
-    onNone: () => wrote.outcomes,
-    onSome: was => [...A.filter(was, old => !A.some(wrote.outcomes, sameRow(old))), ...wrote.outcomes]
-}))
+          const outcomes = now.outcomes.pipe(
+            HashMap.get(write.importId),
+            O.match({
+              onNone: () => wrote.outcomes,
+              onSome: (was) => [...A.filter(was, (old) => !A.some(wrote.outcomes, sameRow(old))), ...wrote.outcomes]
+            })
+          )
           const changes = A.reduce(wrote.changes, now.changes, (list, one) =>
             A.some(list, sameChange(one))
               ? list

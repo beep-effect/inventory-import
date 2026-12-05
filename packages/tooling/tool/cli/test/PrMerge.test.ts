@@ -10,10 +10,10 @@
  * @packageDocumentation
  */
 
-import * as Num from "effect/Number";
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as Str from "effect/String"

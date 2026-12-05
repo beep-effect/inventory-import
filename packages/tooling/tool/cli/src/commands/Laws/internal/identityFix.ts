@@ -795,7 +795,10 @@ export const fixIdentity = (input: FixInput): FixOutput => {
         O.flatMap(textOf),
         O.map(lastSegment),
         O.orElse(() =>
-          oldMake.pipe(O.flatMap(call => A.head(argumentsOf(call))), O.flatMap(textOf))
+          oldMake.pipe(
+            O.flatMap((call) => A.head(argumentsOf(call))),
+            O.flatMap(textOf)
+          )
         )
       )
       if (O.isNone(given) || O.isNone(property)) return

@@ -20,7 +20,6 @@
  * @packageDocumentation
  */
 
-import * as Num from "effect/Number";
 import { describe, expect, it, layer } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
@@ -30,6 +29,7 @@ import * as FileSystem from "effect/FileSystem"
 import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"

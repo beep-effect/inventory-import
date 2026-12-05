@@ -1441,7 +1441,11 @@ export const liveReview = (input: {
         const unchanged = decisions.pipe(
           HashMap.get(row),
           O.match({
-            onNone: () => !before.pipe(HashMap.get(row), O.exists(decision => !ReviewDecision.isEmpty(decision))),
+            onNone: () =>
+              !before.pipe(
+                HashMap.get(row),
+                O.exists((decision) => !ReviewDecision.isEmpty(decision))
+              ),
             onSome: (now) => before.pipe(HashMap.get(row), holdsAlready(now))
           })
         )

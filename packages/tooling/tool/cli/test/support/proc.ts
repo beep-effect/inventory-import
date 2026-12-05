@@ -5,11 +5,11 @@
  * @packageDocumentation
  */
 
-import * as Num from "effect/Number";
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type { PlatformError } from "effect/PlatformError"
@@ -159,10 +159,7 @@ export const tableInMemory = (listings: Ref.Ref<number>): Layer.Layer<ProcessTab
     const pid = 100
     const own = O.getOrThrow(procStatOf(statLine({ pid, name: "bun", ppid: 1 })))
     const held = procMemoryOf(statusText({ pid, name: "bun", ppid: 1, memory: { anon: 1, resident: 2, peak: 3 } }))
-    const stats: ProcessTableShape["stats"] = listings.pipe(
-      Ref.update(Num.increment),
-      Effect.as(A.make(own))
-    )
+    const stats: ProcessTableShape["stats"] = listings.pipe(Ref.update(Num.increment), Effect.as(A.make(own)))
     const stat: ProcessTableShape["stat"] = Effect.fn("ProcessTable.stat")(function* (
       _pid: number
     ): Effect.fn.Return<O.Option<ProcStat>> {

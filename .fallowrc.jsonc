@@ -54,6 +54,7 @@
   // here, and when a path here names none.
   "typeAware": {
     "projects": [
+      ".agents/skills/ontology-foundational-auditor/scripts/tsconfig.json",
       ".agents/tsconfig.json",
       "apps/inventory/cli/tsconfig.json",
       "apps/inventory/tsconfig.app.json",

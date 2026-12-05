@@ -161,7 +161,7 @@
   "packages/tooling/tool/cli/src/commands/Release/Release.task.ts": 1,
   "packages/tooling/tool/cli/src/commands/SchemaIdioms/SchemaIdiomsHook.task.ts": 1,
   "packages/tooling/tool/cli/src/commands/SchemaIdioms/SchemaIndexExtract.task.ts": 1,
-  "packages/tooling/tool/cli/src/commands/Scratch/Scratch.task.ts": 5,
+  "packages/tooling/tool/cli/src/commands/Scratch/Scratch.task.ts": 4,
   "packages/tooling/tool/cli/src/commands/Vendor/Vendor.command.ts": 1,
   "packages/tooling/tool/cli/src/commands/Vendor/VendorSubset.data.ts": 1,
   "packages/tooling/tool/cli/src/commands/Vendor/VendorSync.task.ts": 3,

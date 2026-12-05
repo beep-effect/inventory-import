@@ -6,5 +6,6 @@
     "moduleResolution": "bundler",
     "types": ["bun", "node"]
   },
-  "include": ["**/*.ts", "**/*.tsx", "**/*.cts", "**/*.mts"]
+  "include": ["**/*.ts", "**/*.tsx", "**/*.cts", "**/*.mts"],
+  "exclude": ["node_modules", "skills/ontology-foundational-auditor/scripts"]
 }

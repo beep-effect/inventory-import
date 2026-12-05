@@ -159,5 +159,10 @@ function getRangeFilterValues(value: string | string[]): [string, string] {
 
 function getInputValue(value: string) {
   if (Str.isEmpty(Str.trim(value))) return value
-  return Num.parse(value).pipe(O.filter((number) => !Number.isNaN(number)), O.isSome) ? value : ""
+  return Num.parse(value).pipe(
+    O.filter((number) => !Number.isNaN(number)),
+    O.isSome
+  )
+    ? value
+    : ""
 }

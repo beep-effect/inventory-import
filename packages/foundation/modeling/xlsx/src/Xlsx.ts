@@ -315,7 +315,10 @@ const write: {
       const method = options.compression
       return deflates(method).pipe(
         Effect.flatMap(() =>
-          partsOf(XlsxWorkbook.canonical(workbook)).pipe(Effect.fromResult, Effect.flatMap(parts => archiveOf({ parts, method })))
+          partsOf(XlsxWorkbook.canonical(workbook)).pipe(
+            Effect.fromResult,
+            Effect.flatMap((parts) => archiveOf({ parts, method }))
+          )
         ),
         Effect.mapError((error) => XlsxStringifyError.make({ reason: error.message }))
       )
@@ -694,7 +697,10 @@ export const recordsFromBytes: {
               O.match(XlsxWorkbook.sheet(read.workbook, input.sheet), {
                 onNone: () => Effect.fail(issue({ message: `the workbook has no sheet ${input.sheet}` }, bytes)),
                 onSome: (sheet) =>
-                  toRecords(sheet).pipe(Effect.fromResult, Effect.mapError(message => issue({ message }, bytes)))
+                  toRecords(sheet).pipe(
+                    Effect.fromResult,
+                    Effect.mapError((message) => issue({ message }, bytes))
+                  )
               })
             ),
             Effect.withSpan("Xlsx.recordsFromBytes.decode")

@@ -1,21 +1,15 @@
-import * as A from "effect/Array";
-import * as React from "react"
+import * as A from "effect/Array"
 
 import { cn } from "cn"
+import * as React from "react"
 
-const defaultStates = [
-  "default",
-  "hover",
-  "focus",
-  "active",
-  "disabled",
-] as const
+const defaultStates = ["default", "hover", "focus", "active", "disabled"] as const
 
 export function StateMatrix<Row extends string>({
   rows,
   states = defaultStates,
   render,
-  className,
+  className
 }: {
   rows: readonly Row[]
   states?: readonly string[]
@@ -29,11 +23,7 @@ export function StateMatrix<Row extends string>({
           <tr>
             <th />
             {A.map(states, (state) => (
-              <th
-                key={state}
-                scope="col"
-                className="text-left font-mono text-xs font-normal text-muted-foreground"
-              >
+              <th key={state} scope="col" className="text-left font-mono text-xs font-normal text-muted-foreground">
                 {state}
               </th>
             ))}
@@ -42,10 +32,7 @@ export function StateMatrix<Row extends string>({
         <tbody>
           {A.map(rows, (row) => (
             <tr key={row}>
-              <th
-                scope="row"
-                className="pr-4 text-left font-mono text-xs font-normal text-muted-foreground"
-              >
+              <th scope="row" className="pr-4 text-left font-mono text-xs font-normal text-muted-foreground">
                 {row}
               </th>
               {A.map(states, (state) => (

@@ -6,8 +6,8 @@
  * @packageDocumentation
  */
 
-import * as Num from "effect/Number";
 import * as Effect from "effect/Effect"
+import * as Num from "effect/Number"
 import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"

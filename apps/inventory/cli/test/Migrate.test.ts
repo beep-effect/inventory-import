@@ -11,7 +11,6 @@
  * @packageDocumentation
  */
 
-import * as Num from "effect/Number";
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { describe, expect, it } from "@effect/vitest"
 import { assertNone, assertSome } from "@effect/vitest/utils"
@@ -22,6 +21,7 @@ import * as Filter from "effect/Filter"
 import * as Formatter from "effect/Formatter"
 import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Path from "effect/Path"

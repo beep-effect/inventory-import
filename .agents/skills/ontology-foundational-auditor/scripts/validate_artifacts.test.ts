@@ -109,3 +109,54 @@ test("Python whitespace, escaped regex literals and recursive aliases stay bound
   expect(() => rt.invoke(rt.builtin("yload"), "!!unknown [x]")).toThrow();
   expect(() => rt.invoke(rt.builtin("yload"), "anchor: &a {x: 1}\n? *a\n: 2\n")).toThrow();
 });
+
+test("filesystem operations preserve relative links, missing targets, and invalid parent errors", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const dir = yield* fs.makeTempDirectoryScoped({ prefix: "validator-link-" });
+    const file = rt.invoke(rt.builtin("Path"), `${dir}/target`);
+    const link = rt.invoke(rt.builtin("Path"), `${dir}/link`);
+    const missingChild = rt.invoke(rt.builtin("Path"), `${dir}/target/child`);
+
+    expect(rt.method(file, "write_text", "artifact")).toBe(8);
+    rt.method(link, "symlink_to", "target");
+    expect(rt.method(link, "is_symlink")).toBe(true);
+    expect(rt.method(link, "is_file")).toBe(true);
+    expect(rt.method(link, "read_text")).toBe("artifact");
+    expect(rt.invoke(rt.builtin("str"), rt.method(link, "resolve"))).toBe(`${dir}/target`);
+    expect(() => rt.method(missingChild, "is_file")).toThrow(/ENOTDIR/);
+
+    yield* fs.remove(`${dir}/target`);
+    expect(rt.method(link, "is_symlink")).toBe(true);
+    expect(rt.method(link, "is_file")).toBe(false);
+    expect(() => rt.method(link, "read_text")).toThrow(/ENOENT/);
+  }).pipe(Effect.scoped, Effect.provide(NodeFileSystem.layer), Effect.runPromise)
+);
+
+test.skipIf(process.getuid?.() === 0)("an unreadable artifact reports EACCES through the CLI", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const dir = yield* fs.makeTempDirectoryScoped({ prefix: "validator-unreadable-" });
+    yield* fs.makeDirectory(`${dir}/work`);
+    yield* fs.writeFileString(`${dir}/work/run-manifest.yaml`, "run_id: orun-2026-08-29T00:00:00Z");
+    yield* fs.chmod(`${dir}/work/run-manifest.yaml`, 0);
+
+    const manifest = rt.invoke(rt.builtin("Path"), `${dir}/work/run-manifest.yaml`);
+    expect(() => rt.method(manifest, "read_text")).toThrow(/EACCES/);
+
+    const result = Bun.spawnSync([process.execPath, script, "--print-run-id", dir], {
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    expect(result.exitCode).toBe(1);
+    expect(result.stdout.toString()).toBe("");
+    expect(result.stderr.toString()).toMatch(/^refusing: manifest unreadable \(\[Errno 13\] Permission denied:/);
+  }).pipe(Effect.scoped, Effect.provide(NodeFileSystem.layer), Effect.runPromise)
+);
+
+test("the synchronous subprocess timeout still reaches the Python timeout boundary", () => {
+  const run = rt.attr(rt.builtin("subprocess"), "run");
+  expect(() =>
+    rt.call(run, [[process.execPath, "-e", "setTimeout(() => {}, 1000)"]], { timeout: 0.05 })
+  ).toThrow("command timed out");
+});

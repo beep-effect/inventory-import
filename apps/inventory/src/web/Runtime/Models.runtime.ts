@@ -75,7 +75,10 @@ const CatalogSessionClient = RpcMiddleware.layerClient(CatalogSession, ({ next, 
 const ModelHttp = HttpClient.HttpClient.pipe(
   Effect.service,
   Effect.map((client) =>
-    client.pipe(HttpClient.mapRequestEffect(withReaderHeaders), HttpClient.tap(response => Effect.sync(() => serverAnswered(response.status))))
+    client.pipe(
+      HttpClient.mapRequestEffect(withReaderHeaders),
+      HttpClient.tap((response) => Effect.sync(() => serverAnswered(response.status)))
+    )
   ),
   Layer.effect(HttpClient.HttpClient),
   Layer.provide(modelHttpClient)

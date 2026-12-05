@@ -566,7 +566,11 @@ export const seen = old
         },
         {}
       )
-      expect(lines).toEqual([refused, "err: packages/use/src/Use.tsx:7:35  `old` is deprecated. use next", "err: packages/use/src/Use.tsx:17:21  `old` is deprecated. use next"])
+      expect(lines).toEqual([
+        refused,
+        "err: packages/use/src/Use.tsx:7:35  `old` is deprecated. use next",
+        "err: packages/use/src/Use.tsx:17:21  `old` is deprecated. use next"
+      ])
     }),
     patience
   )

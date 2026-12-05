@@ -18,9 +18,9 @@
  * @packageDocumentation
  */
 
-import * as Num from "effect/Number";
 import * as A from "effect/Array"
 import { pipe } from "effect/Function"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Result from "effect/Result"
@@ -785,7 +785,11 @@ export const removeRefusedTags = ({
   let text = ""
   let cursor = 0
   for (const [start, end] of ranges) {
-    if (!Num.between(start, { minimum: 3, maximum: end }) || end > raw.length - 2 || A.some(code, ([from, to]) => start < to && from < end))
+    if (
+      !Num.between(start, { minimum: 3, maximum: end }) ||
+      end > raw.length - 2 ||
+      A.some(code, ([from, to]) => start < to && from < end)
+    )
       return Result.fail("A refused tag removal would touch a JSDoc delimiter or fence")
     if (start < cursor && !isBlank(Str.slice(start, cursor)(raw))) return Result.fail("Refused tag removals overlap")
     text += Str.slice(cursor, Math.max(start, cursor))(raw)

@@ -383,7 +383,14 @@ const kindOfCall: {
       callee.type === syntaxNodeTypes.Identifier
         ? O.flatMap(identifierOf(callee), (name) => R.get(bindings.names, name))
         : callee.type === "MemberExpression"
-          ? child(callee, "object").pipe(O.flatMap(identifierOf), O.flatMap(space => O.flatMap(R.get(bindings.namespaces, space), members => O.flatMap(memberOf(callee), member => R.get(members, member)))))
+          ? child(callee, "object").pipe(
+              O.flatMap(identifierOf),
+              O.flatMap((space) =>
+                O.flatMap(R.get(bindings.namespaces, space), (members) =>
+                  O.flatMap(memberOf(callee), (member) => R.get(members, member))
+                )
+              )
+            )
           : O.none()
     )
   )

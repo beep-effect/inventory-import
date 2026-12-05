@@ -11,7 +11,10 @@ import * as S from "effect/Schema";
  * Run with bun; The local semantics namespace preserves dynamic YAML and regex behavior.
  * Source provenance: validate_artifacts.py at the parent commit; all former self-tests are retained.
  */
-import * as RuntimeFs from "node:fs";
+import * as Fs from "@beep/utils/FileSystem";
+import type * as FileSystem from "effect/FileSystem";
+import type * as PlatformError from "effect/PlatformError";
+import * as Result from "effect/Result";
 import * as RuntimeOs from "node:os";
 import * as Order from "effect/Order";
 import * as RuntimePath from "effect/Path";
@@ -110,8 +113,13 @@ export const reportUnreadableManifest: {
   write(renderUnreadableManifest(value), true);
 });
 
+const runFileOperationWithErrno = <A>(operation: RuntimeEffect.Effect<A, PlatformError.PlatformError>): A => {
+  const result = operation.pipe(RuntimeEffect.result, RuntimeEffect.runSync);
+  if (Result.isFailure(result)) throw result.failure.reason.cause ?? result.failure;
+  return result.success;
+};
+
 namespace rt {
-  const Fs = RuntimeFs;
   const Os = RuntimeOs;
   const Path = RuntimePath;
   const Effect = RuntimeEffect;
@@ -819,9 +827,9 @@ namespace rt {
         continue;
       }
       const next = path.join(current, part);
-      let stat: RuntimeFs.Stats | undefined;
+      let stat: FileSystem.File.Info;
       try {
-        stat = Fs.lstatSync(next);
+        stat = runFileOperationWithErrno(Fs.lstatSync(next));
       } catch (e) {
         if (e instanceof Error && "code" in e && e.code === "ENOENT" && !strict) {
           current = next;
@@ -829,14 +837,23 @@ namespace rt {
         }
         throw e;
       }
-      if (stat?.isSymbolicLink()) {
+      if (stat.type === "SymbolicLink") {
         if (++links > 40) fail("OSError", "Too many levels of symbolic links");
-        const target = Fs.readlinkSync(next);
+        const target = runFileOperationWithErrno(Fs.readlinkSync(next));
         if (Str.startsWith(target, "/")) current = "/";
         parts.unshift(...A.filter(Str.split(target, "/"), Boolean));
       } else current = next;
     }
     return current;
+  }
+  function hasFileType(path: string, type: FileSystem.File.Type): boolean {
+    try {
+      const stat = type === "SymbolicLink" ? Fs.lstatSync(path) : Fs.statSync(path);
+      return runFileOperationWithErrno(stat).type === type;
+    } catch (error) {
+      if (error instanceof Error && "code" in error && error.code === "ENOENT") return false;
+      throw error;
+    }
   }
   function pathCall(file: FilePath, name: string, args: readonly unknown[], kw: Kwargs): unknown {
     const value = file.value;
@@ -846,26 +863,26 @@ namespace rt {
       if (Str.startsWith(rel, "../") || path.isAbsolute(rel)) fail("ValueError", "path is not in the subpath");
       return new FilePath(rel);
     }
-    if (name === "is_symlink") return Fs.lstatSync(value, { throwIfNoEntry: false })?.isSymbolicLink() ?? false;
-    if (name === "is_file") return Fs.statSync(value, { throwIfNoEntry: false })?.isFile() ?? false;
-    if (name === "is_dir") return Fs.statSync(value, { throwIfNoEntry: false })?.isDirectory() ?? false;
-    if (name === "read_bytes") return Fs.readFileSync(value);
-    if (name === "read_text") return new TextDecoder("utf-8", { fatal: true }).decode(Fs.readFileSync(value));
+    if (name === "is_symlink") return hasFileType(value, "SymbolicLink");
+    if (name === "is_file") return hasFileType(value, "File");
+    if (name === "is_dir") return hasFileType(value, "Directory");
+    if (name === "read_bytes") return runFileOperationWithErrno(Fs.readFileSync(value));
+    if (name === "read_text") return new TextDecoder("utf-8", { fatal: true }).decode(runFileOperationWithErrno(Fs.readFileSync(value)));
     if (name === "write_text" || name === "write_bytes") {
       const bytes = Buffer.isBuffer(args[0]) ? args[0] : text(args[0]);
-      Fs.writeFileSync(value, bytes);
+      runFileOperationWithErrno(Fs.writeFileSync(value, bytes));
       return Buffer.byteLength(bytes);
     }
     if (name === "mkdir") {
-      Fs.mkdirSync(value, { recursive: truth(kw.parents) });
+      runFileOperationWithErrno(Fs.mkdirSync(value, truth(kw.parents)));
       return null;
     }
     if (name === "symlink_to") {
-      Fs.symlinkSync(text(args[0]), value);
+      runFileOperationWithErrno(Fs.symlinkSync(value, text(args[0])));
       return null;
     }
     if (name === "glob" || name === "rglob") {
-      if (!Fs.existsSync(value)) return [];
+      if (!runFileOperationWithErrno(Fs.existsSync(value))) return [];
       const pattern = text(args[0]),
         glob = new Bun.Glob(name === "rglob" ? `**/${pattern}` : pattern);
       return A.map([...glob.scanSync({ cwd: value, onlyFiles: false, dot: true, followSymlinks: false })], (p) => new FilePath(path.join(value, p)));
@@ -1197,8 +1214,8 @@ namespace rt {
     if (name === "date" && key === "today") return fn(key, () => new IsoDate(DateTime.toDateUtc(DateTime.nowUnsafe()).toLocaleDateString("en-CA")));
     if (name === "tempfile" && key === "TemporaryDirectory")
       return fn(key, () => {
-        const dir = Fs.mkdtempSync(path.join(Os.tmpdir(), "artifact-test-"));
-        return new Context(dir, () => Fs.rmSync(dir, { recursive: true, force: true }));
+        const dir = runFileOperationWithErrno(Fs.mkdtempSync(path.join(Os.tmpdir(), "artifact-test-")));
+        return new Context(dir, () => runFileOperationWithErrno(Fs.rmSync(dir, Fs.RmSyncOptions.make({ recursive: true, force: true }))));
       });
     if (name === "io" && key === "StringIO") return fn(key, () => new Capture());
     if (name === "contextlib" && key === "redirect_stdout")
@@ -12074,9 +12091,10 @@ print_run_id = rt.fn("print_run_id", (args, kwargs) => {
 rt.boundary(() => {
   if (import.meta.main) {
     // The contracts live in the _shared folder beside the skill; without it every check would crash.
-    const contractDir = `${RuntimeFs.realpathSync(new URL("..", import.meta.url))}/../_shared`;
+    const here = RuntimeEffect.runSync(RuntimePath.Path.use((path) => path.fromFileUrl(new URL("..", import.meta.url))).pipe(RuntimeEffect.provide(RuntimePath.layer)));
+    const contractDir = `${runFileOperationWithErrno(Fs.realpathSync(here))}/../_shared`;
     const mode = process.argv[2];
-    if (mode !== undefined && mode !== "--print-run-id" && !RuntimeFs.existsSync(`${contractDir}/schemas`)) {
+    if (mode !== undefined && mode !== "--print-run-id" && !runFileOperationWithErrno(Fs.existsSync(`${contractDir}/schemas`))) {
       process.stderr.write(
         `refusing: contract directory missing: ${contractDir} (the _shared folder must sit beside this skill's directory)\n`
       );

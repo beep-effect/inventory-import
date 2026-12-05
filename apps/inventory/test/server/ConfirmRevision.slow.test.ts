@@ -419,7 +419,7 @@ layer(TypedApp)("a confirm sent to the catalog's model (host-18)", (it) => {
       const answered = <A, E>(press: Fiber.Fiber<A, E>) =>
         press.pipe(
           Fiber.join,
-          Effect.raceFirst(TestClock.adjust("25 millis").pipe(Effect.andThen(sql `SELECT 1`), Effect.forever))
+          Effect.raceFirst(TestClock.adjust("25 millis").pipe(Effect.andThen(sql`SELECT 1`), Effect.forever))
         )
 
       // Caught up within the bound: the confirm waits, then writes. The clock does not move until the rows catch up.

@@ -498,7 +498,11 @@ const specPartsOf = (text: string): DependencySpecParts.Encoded => {
     O.filter(Str.startsWith("file:")),
     O.map(Str.slice(5)),
     O.orElse(() =>
-      O.some(text).pipe(O.filter(Str.startsWith("link:")), O.map(Str.slice(5)), O.orElse(() => O.filter(O.some(text), Str.startsWith("."))))
+      O.some(text).pipe(
+        O.filter(Str.startsWith("link:")),
+        O.map(Str.slice(5)),
+        O.orElse(() => O.filter(O.some(text), Str.startsWith(".")))
+      )
     )
   )
   if (O.isSome(local)) return { kind: "Local", written: text, path: local.value }

@@ -4,11 +4,11 @@
  * @packageDocumentation
  */
 
-import * as Num from "effect/Number";
 import { describe, expect, it } from "@effect/vitest"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
+import * as Num from "effect/Number"
 import * as Ref from "effect/Ref"
 
 import { Invariant } from "@inventory/kernel/Invariant"

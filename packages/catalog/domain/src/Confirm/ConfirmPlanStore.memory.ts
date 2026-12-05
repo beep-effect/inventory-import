@@ -73,7 +73,11 @@ export const ConfirmPlanStoreMemory: Layer.Layer<ConfirmPlanStore> = Layer.effec
       plans.pipe(
         Ref.get,
         Effect.map((stored) =>
-          stored.pipe(HashMap.get(organizationId), O.flatMap(HashMap.get(commandId)), O.map(stored => stored.plan))
+          stored.pipe(
+            HashMap.get(organizationId),
+            O.flatMap(HashMap.get(commandId)),
+            O.map((stored) => stored.plan)
+          )
         )
       )
     const stage: ConfirmPlanStoreShape["stage"] = Effect.fn("ConfirmPlanStore.stage")(function* ({

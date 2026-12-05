@@ -12,10 +12,10 @@
  * @packageDocumentation
  */
 
-import * as Num from "effect/Number";
 import * as A from "effect/Array"
 import * as Eq from "effect/Equal"
 import { dual } from "effect/Function"
+import * as Num from "effect/Number"
 
 import * as GroupState from "./Group/Group.state.ts"
 import { GroupEvent } from "./Group/events/GroupEvent.union.ts"
@@ -254,7 +254,7 @@ export const ARowsChangeIsOneItsImportGave: Invariant<RowsAndImports> = (all) =>
     all,
     (row, life) =>
       Num.between(row.undone.change, { minimum: 0, maximum: life.changes })
-      && (!RowState.guards.Decided(row) || (Num.between(row.change, { minimum: 1, maximum: life.changes })))
+      && (!RowState.guards.Decided(row) || Num.between(row.change, { minimum: 1, maximum: life.changes }))
   )
 
 /**

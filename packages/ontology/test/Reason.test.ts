@@ -180,7 +180,11 @@ const fakeMachine = Layer.effect(Machine)(
       Ref.get,
       Effect.flatMap(
         O.match({
-          onNone: () => data.pipe(Ref.get, Effect.map(given => given.javas)),
+          onNone: () =>
+            data.pipe(
+              Ref.get,
+              Effect.map((given) => given.javas)
+            ),
           onSome: Effect.die
         })
       )

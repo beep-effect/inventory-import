@@ -31,6 +31,6 @@ export const authPlugins = (input: {
   /** The configured directory declaration for the directory adapter. */
   readonly directory: O.Option<AuthPluginDeclaration>
 }): ReadonlyArray<AuthPluginDeclaration> => [
-  ...O.toArray(O.map(input.signInCodes, signInCodes)),
+  ...input.signInCodes.pipe(O.map(signInCodes), O.toArray),
   ...O.toArray(input.directory)
 ]

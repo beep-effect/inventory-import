@@ -1,7 +1,9 @@
 {
-  // preferSchemaOverJson is retired in favor of globalJson and globalJsonInEffect.
-  // Shared compiler profile for workspace packages, tools, tests and experiments. The configs law
-  // runs the pinned Effect diagnostic engine and accounts for each Git-visible TypeScript file.
+  // Workspace packages, tests, tools and experiments inherit the Effect profile originally copied from beep-effect
+  // (719e6432f36, 2026-11-29). This repository checks without emitting. Bundler and Worker projects supply their own
+  // module settings, libraries and host types. The configs law checks the severities against the installed compiler's
+  // rule inventory and accounts for every Git-visible TypeScript source. globalJson and globalJsonInEffect cover the
+  // retired preferSchemaOverJson rule.
   "$schema": "./node_modules/@effect/tsgo/schema.json",
   "include": [],
   "compilerOptions": {

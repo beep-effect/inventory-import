@@ -995,7 +995,10 @@ export const holdsIn = ({
     O.filter(isHeldBy(layer)),
     O.flatMap((ending) =>
       O.flatMap(R.get(kinds, ending), (kind) =>
-        kind.uiHolds.pipe(O.filter(holds => !UiHolds.is.Machine(holds)), O.map(holds => ({ ending, kind, holds })))
+        kind.uiHolds.pipe(
+          O.filter((holds) => !UiHolds.is.Machine(holds)),
+          O.map((holds) => ({ ending, kind, holds }))
+        )
       )
     ),
     O.match({
@@ -1029,18 +1032,25 @@ export const holdsIn = ({
                     })
                   ]
                 : []
-            const rooted = root.pipe(O.filter(one => one.file === file), O.match({
-    onNone: () => [],
-    onSome: ({ context }) => {
-        const named = `${Str.capitalize(context)}Client`;
-        const api = `${Str.uncapitalize(context)}Api`;
-        return A.map(A.filter([named, api], name => !A.contains(names, name)), name => BlockFilesFinding.cases.Unexported.make({
-            file,
-            name,
-            write: `a slice's root runtime file exports ${named}, the service its Api is called through, and ${api}, its atoms of the Api: export ${name} here`
-        }));
-    }
-}))
+            const rooted = root.pipe(
+              O.filter((one) => one.file === file),
+              O.match({
+                onNone: () => [],
+                onSome: ({ context }) => {
+                  const named = `${Str.capitalize(context)}Client`
+                  const api = `${Str.uncapitalize(context)}Api`
+                  return A.map(
+                    A.filter([named, api], (name) => !A.contains(names, name)),
+                    (name) =>
+                      BlockFilesFinding.cases.Unexported.make({
+                        file,
+                        name,
+                        write: `a slice's root runtime file exports ${named}, the service its Api is called through, and ${api}, its atoms of the Api: export ${name} here`
+                      })
+                  )
+                }
+              })
+            )
             return A.flatten([unheld, shape, rooted])
           }
         })

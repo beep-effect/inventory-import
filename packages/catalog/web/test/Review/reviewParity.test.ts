@@ -198,7 +198,10 @@ describe("the screen and the server apply decisions the same way", () => {
           O.flatMap((picked) =>
             O.all({
               rowId: O.some(picked.row.id),
-              choice: openProblem(picked).pipe(O.flatMap(problem => Problem.choicesOf(problem)), O.flatMap(A.head)),
+              choice: openProblem(picked).pipe(
+                O.flatMap((problem) => Problem.choicesOf(problem)),
+                O.flatMap(A.head)
+              ),
               column: O.flatMap(openProblem(picked), (problem) => Problem.columnOf(problem))
             })
           ),

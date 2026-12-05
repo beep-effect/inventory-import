@@ -167,6 +167,16 @@ const installCheckout = Effect.fn("PrePush.install")(function* (
   yield* checkTool({ cwd, command: "node", expected: `v${Str.trim(Str.slice(5)(node.value))}` })
   yield* Console.log(`TOOLS Bun ${bun}, ${node.value}; temporary cache (local to this check)`)
   yield* mustPrePushProcess({ cwd, command: "bun", args: ["install", "--frozen-lockfile"], live: true })
+  const scratch = `${cwd}/scratchpad`
+  const scratchLock = yield* fs.exists(`${scratch}/bun.lock`)
+  if (scratchLock) {
+    yield* mustPrePushProcess({
+      cwd: scratch,
+      command: "bun",
+      args: ["install", "--frozen-lockfile"],
+      live: true
+    })
+  }
 })
 
 /** Where a push's step runs and which of the push's steps it is. */
