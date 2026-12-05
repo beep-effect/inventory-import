@@ -32,6 +32,7 @@ import type { Metadata, PropertyDescription } from "./Metadata.rules.ts"
 import { operandOf } from "./QueryEdit.rules.ts"
 import { isBlankText } from "./Text.rules.ts"
 import type { ValueReading, ValueType } from "./ValueType.rules.ts"
+import { BoxText } from "./values/BoxText.value.ts"
 
 /**
  * One level's reading of a cell's box: the box's text read as the column's value, or the sentence said of it; and a
@@ -283,6 +284,22 @@ export const readingOf: {
     O.match({ onNone: () => codecOf(floorReading(column)), onSome: codecOf })
   )
 })
+
+/**
+ * A value as a column's box writes it through the column's reading, or `Unwritten` where that reading cannot write it
+ * (a value of another type than the column reads).
+ *
+ * @category rules
+ */
+export const boxTextOf: {
+  (value: EditValue): (reading: EditReading) => BoxText
+  (reading: EditReading, value: EditValue): BoxText
+} = dual(2, (reading: EditReading, value: EditValue): BoxText =>
+  Result.match(S.encodeResult(reading)(value), {
+    onSuccess: (text) => BoxText.cases.Written.make({ text }),
+    onFailure: () => BoxText.cases.Unwritten.make({})
+  })
+)
 
 /**
  * The column's own reading, written once: from the value the reader gives to the edit's value, and back to the text.

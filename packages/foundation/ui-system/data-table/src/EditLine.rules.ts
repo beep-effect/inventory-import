@@ -18,6 +18,7 @@ import { printFormatted, readerSettings, rowContext } from "./Formatted.rules.ts
 import type { ResolvedColumn } from "./Resolve.rules.ts"
 import type { EditLine } from "./values/EditLine.value.ts"
 import { Message } from "./values/Message.value.ts"
+import { RecordTitle } from "./values/RecordTitle.value.ts"
 
 const sameCell = S.toEquivalence(CellAt)
 
@@ -59,3 +60,15 @@ export const cellSentence: {
     )
   )
 )
+
+/**
+ * The name a save's line gives its record: the name saved when its editor opened, the name the rows hold now, or its
+ * key where no name is known.
+ *
+ * @category formatting
+ */
+export const nameOfRecord: (title: RecordTitle) => string = RecordTitle.match({
+  Saved: ({ name }) => name,
+  Current: ({ name }) => name,
+  KeyOnly: ({ key }) => key
+})

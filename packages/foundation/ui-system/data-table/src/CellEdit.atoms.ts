@@ -44,7 +44,7 @@ import { PropertyType } from "@beep/table-schema/Property"
 import { initial } from "./CellEdit.data.ts"
 import { update } from "./CellEdit.rules.ts"
 import { formatWhole } from "./CellFormat.rules.ts"
-import { cellSentence, lineAfterStep } from "./EditLine.rules.ts"
+import { cellSentence, lineAfterStep, nameOfRecord } from "./EditLine.rules.ts"
 import {
   afterSent,
   cannotUndoSentence,
@@ -60,7 +60,7 @@ import {
 } from "./EditLog.rules.ts"
 import { editorOf } from "./EditPolicy.rules.ts"
 import type { ColumnReading, EditReading, ReadColumn } from "./EditReading.rules.ts"
-import { readingOf, rowValueOf } from "./EditReading.rules.ts"
+import { boxTextOf, readingOf, rowValueOf } from "./EditReading.rules.ts"
 import { checkWords, unreadWords } from "./EditWords.data.ts"
 import { rowKeyOfLine } from "./GridMove.rules.ts"
 import type { Kit } from "./Kit.rules.ts"
@@ -68,6 +68,7 @@ import type { Metadata } from "./Metadata.rules.ts"
 import { queryWords } from "./QueryWords.data.ts"
 import type { ResolvedColumn } from "./Resolve.rules.ts"
 import { saidOf } from "./Said.rules.ts"
+import { BoxText } from "./values/BoxText.value.ts"
 import { DraftReading } from "./values/DraftReading.value.ts"
 import { EditLine } from "./values/EditLine.value.ts"
 import { EditAccess, EditIntent } from "./values/EditorKey.value.ts"
@@ -76,9 +77,11 @@ import type { GridCell } from "./values/GridState.value.ts"
 import { Intent } from "./values/Intent.value.ts"
 import type { Leave } from "./values/Leave.value.ts"
 import { Message } from "./values/Message.value.ts"
+import { RecordTitle } from "./values/RecordTitle.value.ts"
 import { SaveAnswer } from "./values/SaveAnswer.value.ts"
 import type { TableWrite } from "./values/SaveRefused.value.ts"
 import { SaveRefused } from "./values/SaveRefused.value.ts"
+import { Spoken } from "./values/Spoken.value.ts"
 import { State } from "./values/State.value.ts"
 
 /**
@@ -242,18 +245,24 @@ export const cellEditKit = <Row>(config: CellEditConfig<Row>): Atom.Atom<CellEdi
             A.map(options, (held) => choiceOf(column, EditValue.cases.String.make({ value: held }), held))
         })
   }
+  // A value in its column's box: as the column's reading writes it; a value it cannot write leaves the box empty.
+  const boxTextIn = (column: ResolvedColumn<Row>, value: EditValue): string =>
+    readingFor(column).pipe(boxTextOf(value), BoxText.match({ Written: ({ text }) => text, Unwritten: () => "" }))
   const boxWords = (column: ResolvedColumn<Row>, value: EditValue): string =>
     EditValue.match(value, {
       Blank: () => queryWords.notSet,
       NotOwn: ({ shown }) => shown,
       Boolean: ({ value: held }) => wordsOf(column, held),
       Integer: ({ value: held }) => formatWhole(held),
-      Decimal: () => Result.getOrElse(S.encodeResult(readingFor(column))(value), () => ""),
-      Date: () => Result.getOrElse(S.encodeResult(readingFor(column))(value), () => ""),
+      Decimal: () => boxTextIn(column, value),
+      Date: () => boxTextIn(column, value),
       String: ({ value: held }) =>
         EditorKind.is.Choice(editorOfColumn(column))
           ? wordsOf(column, held)
-          : Result.getOrElse(S.encodeResult(readingFor(column))(value), () => held)
+          : readingFor(column).pipe(
+              boxTextOf(value),
+              BoxText.match({ Written: ({ text }) => text, Unwritten: () => held })
+            )
     })
 
   return Atom.keepAlive(
@@ -267,18 +276,33 @@ export const cellEditKit = <Row>(config: CellEditConfig<Row>): Atom.Atom<CellEdi
         O.flatMap(rowsNow(), (rows) => A.findFirst(rows, (row) => config.rowKey(row) === key))
       // Each record's name as it was when its editor opened: a record removed since is still named.
       const titles = MutableHashMap.empty<string, string>()
-      const titleOf = (key: RecordKey): string =>
+      const recordTitleOf = (key: RecordKey): RecordTitle =>
         titles.pipe(
           MutableHashMap.get<string>(key),
-          O.orElse(() => O.map(rowOf(key), config.titleOf)),
-          O.getOrElse(() => key)
+          O.match({
+            onSome: (name) => RecordTitle.cases.Saved.make({ name }),
+            onNone: () =>
+              O.match(rowOf(key), {
+                onSome: (row) => RecordTitle.cases.Current.make({ name: config.titleOf(row) }),
+                onNone: () => RecordTitle.cases.KeyOnly.make({ key })
+              })
+          })
+        )
+      const titleOf = (key: RecordKey): string => nameOfRecord(recordTitleOf(key))
+      const spokenOf = (column: ResolvedColumn<Row>, value: EditValue, row: RecordKey): Spoken =>
+        rowOf(row).pipe(
+          O.flatMap((found) => cellSentence(column, found, value)),
+          O.match({
+            onSome: (text) => Spoken.cases.InSentence.make({ text }),
+            onNone: () => Spoken.cases.InBox.make({})
+          })
         )
       const spoken = (column: ResolvedColumn<Row>, value: EditValue, row: RecordKey): string =>
         EditValue.guards.Integer(value) || EditValue.guards.Decimal(value) || EditValue.guards.Date(value)
-          ? rowOf(row).pipe(
-              O.flatMap((found) => cellSentence(column, found, value)),
-              O.getOrElse(() => boxWords(column, value))
-            )
+          ? Spoken.match(spokenOf(column, value, row), {
+              InSentence: ({ text }) => text,
+              InBox: () => boxWords(column, value)
+            })
           : boxWords(column, value)
       const say = (said: Parameters<typeof EditLine.make>[0]) => registry.set(line, O.some(EditLine.make(said)))
 
@@ -402,7 +426,7 @@ export const cellEditKit = <Row>(config: CellEditConfig<Row>): Atom.Atom<CellEdi
               cell,
               Message.cases.Opened.make({
                 before,
-                text: Result.getOrElse(S.encodeResult(readingFor(column))(before), () => ""),
+                text: boxTextIn(column, before),
                 revision: write.revisionOf(row)
               })
             )
