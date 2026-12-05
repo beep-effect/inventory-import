@@ -436,3 +436,14 @@ evaluations passed. Rows with no separate main run share the run on the last com
 
 The batch at `473be2e2` was the twentieth passing push in order. Two more pushes passed, bringing the
 observed sequence to twenty-two. Both remote heads, `main` and `reference`, matched `a42d187e` at readback.
+
+## December 5 queue interruption
+
+At 02:15:23 UTC GitHub removed both entries with reason `queue_cleared`. The already-recorded streak
+predates the interruption. [#1148 timeline](https://github.com/beep-effect/inventory-import/pull/1148) and
+[#1153 timeline](https://github.com/beep-effect/inventory-import/pull/1153) record the removals.
+
+The repository reported public visibility again at 02:26 UTC. The `main` branch rules still listed
+`merge_queue` from ruleset `28105025`, while GitHub’s `repository.mergeQueue(branch: "main")` returned
+`null` and #1148 had no queue entry. A new queue admission and merge-group run are needed to verify
+operation after restoration. [Branch rules](https://api.github.com/repos/beep-effect/inventory-import/rules/branches/main)
