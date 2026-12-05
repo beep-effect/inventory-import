@@ -44,9 +44,14 @@ import type { RegionReader } from "./RegionReader.atoms.ts"
 import { ReaderScope } from "./RegionReader.atoms.ts"
 import { TableScope } from "./RegionTable.atoms.ts"
 import type { RegionTable } from "./RegionTable.runtime.ts"
-import { EmptyReviewView, NextDecision, ReviewFilterTabs } from "./ReviewFilters.component.tsx"
-import { ReviewHeading, ReviewLoadFailure, ReviewRunSummary } from "./ReviewHeading.component.tsx"
-import { HeldRowsDownload, ImportConfirmation, ReviewImportAction, ReviewTally } from "./ReviewImport.component.tsx"
+import { ReviewFiltersEmpty, ReviewFiltersNextDecision, ReviewFiltersTabs } from "./ReviewFilters.component.tsx"
+import { ReviewHeading, ReviewHeadingFailure, ReviewHeadingSummary } from "./ReviewHeading.component.tsx"
+import {
+  ReviewImportAction,
+  ReviewImportConfirmation,
+  ReviewImportDownload,
+  ReviewImportTally
+} from "./ReviewImport.component.tsx"
 import {
   RegionScope,
   deciding,
@@ -61,7 +66,11 @@ import {
 import type { CellEditor, RowAction } from "./ReviewRegion.rules.ts"
 import { LoadState, RegionMode } from "./ReviewRegion.rules.ts"
 import type { Region } from "./ReviewRegion.runtime.ts"
-import { ReviewColumnOptions, ReviewDensityMenu, ReviewFacetFilters } from "./ReviewTableOptions.component.tsx"
+import {
+  ReviewTableOptionsColumns,
+  ReviewTableOptionsDensity,
+  ReviewTableOptionsFacets
+} from "./ReviewTableOptions.component.tsx"
 import { ReviewToolbar } from "./ReviewToolbar.component.tsx"
 import { ToolButton } from "./ToolButton.component.tsx"
 import { WorkList } from "./WorkList.component.tsx"
@@ -448,7 +457,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
   const held = notImported(counts)
 
   const empty = (
-    <EmptyReviewView
+    <ReviewFiltersEmpty
       hasRows={A.isReadonlyArrayNonEmpty(rows)}
       filter={filter}
       search={search}
@@ -499,11 +508,11 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
   )
 
   const filterGroup = (
-    <ReviewFilterTabs filter={filter} counts={counts} words={words} narrow={narrow} chooseFilter={chooseFilter} />
+    <ReviewFiltersTabs filter={filter} counts={counts} words={words} narrow={narrow} chooseFilter={chooseFilter} />
   )
 
   const columnsMenu = (
-    <ReviewColumnOptions table={table} columns={columns} onShowMatching={props.onShowMatching} narrow={narrow} />
+    <ReviewTableOptionsColumns table={table} columns={columns} onShowMatching={props.onShowMatching} narrow={narrow} />
   )
 
   // The rows that will not be imported, as a file with a reason on each line: written out when the person asks for
@@ -517,7 +526,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
     })
   const downloading = useAtomValue(region.downloading)
   const heldDownload = { held, downloading, saveHeld }
-  const download = <HeldRowsDownload {...heldDownload} narrow={narrow} />
+  const download = <ReviewImportDownload {...heldDownload} narrow={narrow} />
 
   // "Why flagged?": every reason of every flagged row on screen, in the caller's words, in a side panel.
   const flaggedOnScreen = useAtomValue(regionTable.flagged)
@@ -582,7 +591,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
     )
 
   const titleLine = (
-    <ReviewRunSummary
+    <ReviewHeadingSummary
       summary={props.summary}
       counts={counts}
       filter={filter}
@@ -594,7 +603,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
   )
 
   const tally = (
-    <ReviewTally
+    <ReviewImportTally
       mode={props.mode}
       counts={counts}
       words={words}
@@ -624,7 +633,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
   const heading = <ReviewHeading title={props.title} titleId={titleId} embedded={embedded} />
   const failureNode = O.match(failure, {
     onNone: () => null,
-    onSome: (reason) => <ReviewLoadFailure {...reason} narrow={narrow} />
+    onSome: (reason) => <ReviewHeadingFailure {...reason} narrow={narrow} />
   })
 
   const tableNode = (
@@ -640,7 +649,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
   )
 
   const confirmStep = (
-    <ImportConfirmation
+    <ReviewImportConfirmation
       mode={props.mode}
       main={main}
       counts={counts}
@@ -758,10 +767,10 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
                 tableOptions={
                   <>
                     {columnsMenu}
-                    <ReviewFacetFilters region={region} table={table} />
+                    <ReviewTableOptionsFacets region={region} table={table} />
                   </>
                 }
-                density={<ReviewDensityMenu />}
+                density={<ReviewTableOptionsDensity />}
                 download={download}
                 panels={
                   <>
@@ -787,7 +796,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
                 <span role="status" className="sr-only">
                   {said}
                 </span>
-                <NextDecision
+                <ReviewFiltersNextDecision
                   readOnly={readOnly}
                   loading={loading}
                   remaining={counts.needs}

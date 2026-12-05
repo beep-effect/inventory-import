@@ -3,6 +3,7 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
@@ -37,17 +38,17 @@ const visibleTabs = ({ filter, counts, words }: ViewSelection) => {
   return A.filter(tabs, (tab) => tab.always || tab.n > 0 || tab.id === filter)
 }
 
+type ReviewFiltersTabsProps = ViewSelection & {
+  readonly narrow: boolean
+  readonly chooseFilter: (next: FilterId) => void
+}
+
 /**
  * Choose which rows the grid shows. A selected view stays available when its count reaches zero.
  *
  * @category constructors
  */
-export function ReviewFilterTabs(
-  props: ViewSelection & {
-    readonly narrow: boolean
-    readonly chooseFilter: (next: FilterId) => void
-  }
-) {
+export function ReviewFiltersTabs(props: ReviewFiltersTabsProps) {
   const { filter, narrow, chooseFilter } = props
   const reader = useRegionReader()
   const say = reader.words.say(regionControls)
@@ -88,7 +89,7 @@ export function ReviewFilterTabs(
   )
 }
 
-type EmptyViewProps = {
+type ReviewFiltersEmptyProps = {
   readonly hasRows: boolean
   readonly filter: FilterId
   readonly search: string
@@ -100,7 +101,7 @@ type EmptyViewProps = {
   readonly showAll: () => void
 }
 
-const emptyFilter = (props: EmptyViewProps) => {
+const emptyFilter = (props: ReviewFiltersEmptyProps) => {
   const c = RegionControl.cases
   const all = { action: c.All.make({ count: props.counts.total }), onClick: props.showAll }
   if (!FilterId.is.Needs(props.filter) || Str.isNonEmpty(props.search))
@@ -118,7 +119,7 @@ const emptyFilter = (props: EmptyViewProps) => {
  *
  * @category constructors
  */
-export function EmptyReviewView(props: EmptyViewProps) {
+export function ReviewFiltersEmpty(props: ReviewFiltersEmptyProps) {
   const say = useControls()
   const c = RegionControl.cases
   if (!props.hasRows)
@@ -143,19 +144,21 @@ export function EmptyReviewView(props: EmptyViewProps) {
   )
 }
 
-/**
- * Show the remaining decisions and advance focus after the grid switches to them.
- *
- * @category constructors
- */
-export function NextDecision(props: {
+type ReviewFiltersNextDecisionProps = {
   readonly readOnly: boolean
   readonly loading: boolean
   readonly remaining: number
   readonly filter: FilterId
   readonly chooseFilter: (next: FilterId) => void
   readonly next: () => void
-}) {
+}
+
+/**
+ * Show the remaining decisions and advance focus after the grid switches to them.
+ *
+ * @category constructors
+ */
+export function ReviewFiltersNextDecision(props: ReviewFiltersNextDecisionProps) {
   const say = useControls()
   const c = RegionControl.cases
   const { readOnly, loading, remaining, filter, chooseFilter, next } = props

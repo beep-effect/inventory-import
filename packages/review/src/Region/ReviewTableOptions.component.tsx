@@ -63,17 +63,14 @@ function MatchingButton({ columns, onShowMatching, narrow }: MatchingProps) {
   )
 }
 
+type ReviewTableOptionsColumnsProps = MatchingProps & { readonly table: ReviewTable }
+
 /**
  * Choose visible columns and open file matching when the caller supplies the matching step.
  *
  * @category constructors
  */
-export function ReviewColumnOptions({
-  columns,
-  onShowMatching,
-  narrow,
-  table
-}: MatchingProps & { readonly table: ReviewTable }) {
+export function ReviewTableOptionsColumns({ columns, onShowMatching, narrow, table }: ReviewTableOptionsColumnsProps) {
   const say = useControls()
   const c = RegionControl.cases
   return (
@@ -96,12 +93,14 @@ export function ReviewColumnOptions({
   )
 }
 
+type ReviewTableOptionsFacetsProps = { readonly region: Region; readonly table: ReviewTable }
+
 /**
  * Render the table filters for the region's available facets.
  *
  * @category constructors
  */
-export function ReviewFacetFilters({ region, table }: { readonly region: Region; readonly table: ReviewTable }) {
+export function ReviewTableOptionsFacets({ region, table }: ReviewTableOptionsFacetsProps) {
   const reader = useRegionReader()
   const say = reader.words.say(regionControls)
   const c = RegionControl.cases
@@ -153,7 +152,7 @@ export function ReviewFacetFilters({ region, table }: { readonly region: Region;
  *
  * @category constructors
  */
-export function ReviewDensityMenu() {
+export function ReviewTableOptionsDensity() {
   const say = useControls()
   const c = RegionControl.cases
   const density = useAtomValue(keptDensity)

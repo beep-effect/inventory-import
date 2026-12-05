@@ -11,7 +11,11 @@ import { count } from "@inventory/review/Draft/Counts.rules"
 import { emptyState } from "@inventory/review/Draft/DraftStart.rules"
 import { fixableBy, viewRows } from "@inventory/review/Draft/Standing.rules"
 import { ReaderScope } from "@inventory/review/Region/RegionReader.atoms"
-import { HeldRowsDownload, ReviewImportAction, ReviewTally } from "@inventory/review/Region/ReviewImport.component"
+import {
+  ReviewImportAction,
+  ReviewImportDownload,
+  ReviewImportTally
+} from "@inventory/review/Region/ReviewImport.component"
 import { RegionMode } from "@inventory/review/Region/ReviewRegion.rules"
 import { defaultReviewWords } from "@inventory/review/Region/ReviewWords.data"
 import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
@@ -63,7 +67,7 @@ it("replaces a finished import button with the caller's next step", () => {
 })
 
 it("keeps a download in progress visible after the last excluded row disappears", () => {
-  const markup = draw(h(HeldRowsDownload, { held: 0, downloading: true, saveHeld: vi.fn(), narrow: true }))
+  const markup = draw(h(ReviewImportDownload, { held: 0, downloading: true, saveHeld: vi.fn(), narrow: true }))
   expect(markup).toContain('aria-busy="true"')
   expect(markup).toContain("Preparing the CSV")
 })
@@ -83,13 +87,13 @@ const tally = { counts, words: defaultReviewWords, readOnly: false, readOnlyNote
 
 it("says the caller's totals only for rows ready to import on a standalone page", () => {
   const mode = RegionMode.Standalone({ onImport: vi.fn(), totals: [{ label: "Purchase", value: "$12" }] })
-  expect(draw(h(ReviewTally, { ...tally, mode }))).toContain("1 to import: Purchase $12")
-  expect(draw(h(ReviewTally, { ...tally, mode, counts: count([]) }))).toBe("")
-  expect(draw(h(ReviewTally, { ...tally, mode: RegionMode.Embedded() }))).toBe("")
+  expect(draw(h(ReviewImportTally, { ...tally, mode }))).toContain("1 to import: Purchase $12")
+  expect(draw(h(ReviewImportTally, { ...tally, mode, counts: count([]) }))).toBe("")
+  expect(draw(h(ReviewImportTally, { ...tally, mode: RegionMode.Embedded() }))).toBe("")
 })
 
 it("shows the read-only note inside an embedded review after loading finishes", () => {
   const props = { ...tally, mode: RegionMode.Embedded(), readOnly: true, readOnlyNote: "Order already imported" }
-  expect(draw(h(ReviewTally, props))).toBe("Order already imported")
-  expect(draw(h(ReviewTally, { ...props, loading: true }))).toBe("")
+  expect(draw(h(ReviewImportTally, props))).toBe("Order already imported")
+  expect(draw(h(ReviewImportTally, { ...props, loading: true }))).toBe("")
 })

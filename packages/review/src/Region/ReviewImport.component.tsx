@@ -3,6 +3,7 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
@@ -52,12 +53,14 @@ const useDownloadLabel = ({ downloading, held }: HeldDownload) => {
   return downloading ? say(c.Downloading.make({})) : say(c.Download.make({ count: held }))
 }
 
+type ReviewImportDownloadProps = HeldDownload & { readonly narrow: boolean }
+
 /**
  * Download the rows excluded from the import, with the reason for each one.
  *
  * @category constructors
  */
-export function HeldRowsDownload(props: HeldDownload & { readonly narrow: boolean }) {
+export function ReviewImportDownload(props: ReviewImportDownloadProps) {
   const say = useControls()
   const label = useDownloadLabel(props)
   const c = RegionControl.cases
@@ -85,7 +88,7 @@ export function HeldRowsDownload(props: HeldDownload & { readonly narrow: boolea
   )
 }
 
-type ImportActionProps = {
+type ReviewImportActionProps = {
   readonly main: Primary
   readonly ready: number
   readonly held: number
@@ -98,7 +101,7 @@ type ImportActionProps = {
   readonly emptyAction: React.ReactNode
 }
 
-const useImportLabel = ({ main, ready, held, importing }: ImportActionProps) => {
+const useImportLabel = ({ main, ready, held, importing }: ReviewImportActionProps) => {
   const say = useControls()
   const c = RegionControl.cases
   if (importing) return say(c.Importing.make({ count: ready }))
@@ -112,7 +115,7 @@ const useImportLabel = ({ main, ready, held, importing }: ImportActionProps) => 
  *
  * @category constructors
  */
-export function ReviewImportAction(props: ImportActionProps) {
+export function ReviewImportAction(props: ReviewImportActionProps) {
   if (Primary.$is("Done")(props.main))
     return (
       <span className="flex min-w-0 items-center gap-2">
@@ -125,7 +128,7 @@ export function ReviewImportAction(props: ImportActionProps) {
   return <ActiveImportButton {...props} />
 }
 
-function ActiveImportButton(props: ImportActionProps) {
+function ActiveImportButton(props: ReviewImportActionProps) {
   const label = useImportLabel(props)
   const idle = Primary.$is("Idle")(props.main)
   return (
@@ -144,7 +147,7 @@ function ActiveImportButton(props: ImportActionProps) {
   )
 }
 
-type TallyProps = {
+type ReviewImportTallyProps = {
   readonly mode: RegionMode
   readonly counts: Counts
   readonly words: ReviewWords
@@ -158,7 +161,7 @@ type TallyProps = {
  *
  * @category constructors
  */
-export function ReviewTally({ mode, counts, words, readOnly, readOnlyNote, loading }: TallyProps) {
+export function ReviewImportTally({ mode, counts, words, readOnly, readOnlyNote, loading }: ReviewImportTallyProps) {
   if (loading) return ""
   if (readOnly && readOnlyNote !== undefined) return readOnlyNote
   if (RegionMode.$is("Embedded")(mode)) return ""
@@ -169,17 +172,18 @@ function ImportTotals({
   counts,
   words,
   totals
-}: Pick<TallyProps, "counts" | "words"> & {
+}: Pick<ReviewImportTallyProps, "counts" | "words"> & {
   readonly totals: ReadonlyArray<Total> | undefined
 }) {
   const reader = useRegionReader()
   const heldLine = heldLineFor(reader.words)(counts, words)
-  if (totals === undefined || totals.length === 0 || counts.ready === 0) return heldLine
+  const available = O.filter(O.fromUndefinedOr(totals), A.isReadonlyArrayNonEmpty)
+  if (O.isNone(available) || counts.ready === 0) return heldLine
   const readyLine = reader.words.say(regionControls)(
     RegionControl.cases.ReadyTotal.make({
       count: counts.ready,
       totals: A.join(
-        A.map(totals, (total) => `${total.label} ${total.value}`),
+        A.map(available.value, (total) => `${total.label} ${total.value}`),
         ", "
       )
     })
@@ -187,8 +191,8 @@ function ImportTotals({
   return A.join(A.filter([heldLine, readyLine], Str.isNonEmpty), " · ")
 }
 
-type ConfirmationProps = Pick<ImportActionProps, "main" | "narrow" | "confirmOpen"> &
-  Pick<TallyProps, "mode" | "counts" | "words"> & {
+type ReviewImportConfirmationProps = Pick<ReviewImportActionProps, "main" | "narrow" | "confirmOpen"> &
+  Pick<ReviewImportTallyProps, "mode" | "counts" | "words"> & {
     readonly views: ReadonlyArray<RowView>
     readonly noun: readonly [string, string]
     readonly setConfirmOpen: (open: boolean) => void
@@ -205,7 +209,7 @@ function ImportSummary({
   narrow,
   lookAt,
   download
-}: Pick<ConfirmationProps, "counts" | "words" | "views" | "narrow" | "lookAt" | "download">) {
+}: Pick<ReviewImportConfirmationProps, "counts" | "words" | "views" | "narrow" | "lookAt" | "download">) {
   const reader = useRegionReader()
   const say = reader.words.say(regionControls)
   const c = RegionControl.cases
@@ -257,7 +261,7 @@ function ImportSummary({
  *
  * @category constructors
  */
-export function ImportConfirmation(props: ConfirmationProps) {
+export function ReviewImportConfirmation(props: ReviewImportConfirmationProps) {
   const { main, narrow, confirmOpen, setConfirmOpen, backToImport, confirm } = props
   const reader = useRegionReader()
   const say = reader.words.say(regionControls)

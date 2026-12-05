@@ -33,9 +33,9 @@ const h = React.createElement
 const draw = (
   input: Partial<
     Pick<ReviewRegionProps, "load" | "mode" | "onShowMatching" | "readOnly" | "summary" | "summaryAction">
-  > & { readonly columns?: ReadonlyArray<ReviewColumn> }
+  > & { readonly columns: ReadonlyArray<ReviewColumn> }
 ) => {
-  const { columns = [], ...options } = input
+  const { columns, ...options } = input
   const registry = AtomRegistry.make()
   onTestFinished(() => registry.dispose())
   const decisions = Atom.make(emptyState)
@@ -57,14 +57,17 @@ const draw = (
 }
 
 it("shows the embedded title and loading placeholders until its rows arrive", () => {
-  const markup = draw({ load: LoadState.Loading() })
+  const markup = draw({ columns: [], load: LoadState.Loading() })
   expect(markup).toMatch(/<h2[^>]*>Order lines<\/h2>/)
   expect(markup).toContain('data-slot="skeleton"')
   expect(markup).not.toContain("data-import-button")
 })
 
 it("replaces the grid with the caller's failure message and retry action", () => {
-  const markup = draw({ load: LoadState.Failed({ error: "The order could not be read.", onRetry: O.some(vi.fn()) }) })
+  const markup = draw({
+    columns: [],
+    load: LoadState.Failed({ error: "The order could not be read.", onRetry: O.some(vi.fn()) })
+  })
   expect(markup).toContain("The order could not be read.")
   expect(markup).toContain("Try again")
   expect(markup).not.toContain('data-slot="skeleton"')
@@ -84,13 +87,17 @@ it("counts unmatched file columns in the matching button when the caller offers 
 })
 
 it("keeps a failure without a retry readable", () => {
-  const markup = draw({ load: LoadState.Failed({ error: "Order lines are unavailable.", onRetry: O.none() }) })
+  const markup = draw({
+    columns: [],
+    load: LoadState.Failed({ error: "Order lines are unavailable.", onRetry: O.none() })
+  })
   expect(markup).toContain("Order lines are unavailable.")
   expect(markup).not.toContain("Try again")
 })
 
 it("shows the standalone title and caller's summary but hides editing actions in read-only review", () => {
   const input = {
+    columns: [],
     mode: RegionMode.Standalone({ onImport: vi.fn() }),
     summary: ["12 lines read", "2 sheets checked"],
     summaryAction: h("span", null, "Suggest fixes")

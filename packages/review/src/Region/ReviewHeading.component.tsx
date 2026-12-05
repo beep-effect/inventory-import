@@ -3,6 +3,7 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 
@@ -16,20 +17,18 @@ import { RegionControl } from "./RegionControls.catalog.ts"
 import { useControls } from "./RegionReader.hook.ts"
 import { FilterId } from "./values/FilterId.value.ts"
 
+type ReviewHeadingProps = {
+  readonly title: string
+  readonly titleId: string
+  readonly embedded: boolean
+}
+
 /**
  * Give a standalone review its page title and an embedded review a section heading.
  *
  * @category constructors
  */
-export function ReviewHeading({
-  title,
-  titleId,
-  embedded
-}: {
-  readonly title: string
-  readonly titleId: string
-  readonly embedded: boolean
-}) {
+export function ReviewHeading({ title, titleId, embedded }: ReviewHeadingProps) {
   return embedded ? (
     <h2 id={titleId} className="min-w-0 truncate text-base font-semibold tracking-tight">
       {title}
@@ -41,12 +40,7 @@ export function ReviewHeading({
   )
 }
 
-/**
- * Display the caller's account of the run and let the person inspect applied fixes.
- *
- * @category constructors
- */
-export function ReviewRunSummary(props: {
+type ReviewHeadingSummaryProps = {
   readonly summary: ReadonlyArray<string>
   readonly counts: Pick<Counts, "total" | "applied">
   readonly narrow: boolean
@@ -54,7 +48,14 @@ export function ReviewRunSummary(props: {
   readonly initialFilter: FilterId
   readonly chooseFilter: (next: FilterId) => void
   readonly action: React.ReactNode
-}) {
+}
+
+/**
+ * Display the caller's account of the run and let the person inspect applied fixes.
+ *
+ * @category constructors
+ */
+export function ReviewHeadingSummary(props: ReviewHeadingSummaryProps) {
   const say = useControls()
   const c = RegionControl.cases
   const { summary, counts, narrow, filter, initialFilter, chooseFilter, action } = props
@@ -78,20 +79,18 @@ export function ReviewRunSummary(props: {
   )
 }
 
+type ReviewHeadingFailureProps = {
+  readonly error: string
+  readonly onRetry: O.Option<() => void>
+  readonly narrow: boolean
+}
+
 /**
  * Show why the rows failed to load and offer the caller's retry action when available.
  *
  * @category constructors
  */
-export function ReviewLoadFailure({
-  error,
-  onRetry,
-  narrow
-}: {
-  readonly error: string
-  readonly onRetry: O.Option<() => void>
-  readonly narrow: boolean
-}) {
+export function ReviewHeadingFailure({ error, onRetry, narrow }: ReviewHeadingFailureProps) {
   const say = useControls()
   const c = RegionControl.cases
   return (

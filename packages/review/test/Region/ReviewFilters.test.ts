@@ -7,7 +7,7 @@ import * as ReactDOMServer from "react-dom/server"
 import { expect, it, onTestFinished, vi } from "vitest"
 
 import { ReaderScope } from "@inventory/review/Region/RegionReader.atoms"
-import { EmptyReviewView, ReviewFilterTabs } from "@inventory/review/Region/ReviewFilters.component"
+import { ReviewFiltersEmpty, ReviewFiltersTabs } from "@inventory/review/Region/ReviewFilters.component"
 import { defaultReviewWords } from "@inventory/review/Region/ReviewWords.data"
 
 const h = React.createElement
@@ -21,7 +21,7 @@ const draw = (element: React.ReactElement) => {
 
 it.each([true, false])("keeps the selected empty view and the populated optional views (narrow=%s)", (narrow) => {
   const body = draw(
-    h(ReviewFilterTabs, {
+    h(ReviewFiltersTabs, {
       filter: "Out",
       counts: { needs: 0, cannot: 0, ready: 2, out: 0, stored: 3, total: 5 },
       words: defaultReviewWords,
@@ -41,7 +41,7 @@ it.each([
   { search: "box", needs: 2, message: "No lines here.", action: "Show all 3" }
 ])("explains an empty view with $needs decisions and search '$search'", ({ search, needs, message, action }) => {
   const body = draw(
-    h(EmptyReviewView, {
+    h(ReviewFiltersEmpty, {
       hasRows: true,
       filter: "Needs",
       search,
@@ -59,7 +59,7 @@ it.each([
 
 it("offers the next step supplied by the caller for a file with no rows", () => {
   const body = draw(
-    h(EmptyReviewView, {
+    h(ReviewFiltersEmpty, {
       hasRows: false,
       filter: "All",
       search: "",

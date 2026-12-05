@@ -3,10 +3,11 @@
  *
  * @packageDocumentation
  */
+
 import { Separator } from "@inventory/ui/components/separator"
 import { Skeleton } from "@inventory/ui/components/skeleton"
 
-type ToolbarProps = {
+type ReviewToolbarProps = {
   readonly wide: boolean
   readonly loading: boolean
   readonly readOnly: boolean
@@ -20,7 +21,7 @@ type ToolbarProps = {
   readonly importAction: React.ReactElement | null
 }
 
-function TableTools(props: Pick<ToolbarProps, "loading" | "tableOptions" | "density" | "download" | "panels">) {
+function TableTools(props: Pick<ReviewToolbarProps, "loading" | "tableOptions" | "density" | "download" | "panels">) {
   return (
     <>
       {props.loading ? null : props.tableOptions}
@@ -37,7 +38,7 @@ function TableTools(props: Pick<ToolbarProps, "loading" | "tableOptions" | "dens
  *
  * @category constructors
  */
-export function ReviewToolbar(props: ToolbarProps) {
+export function ReviewToolbar(props: ReviewToolbarProps) {
   const divider = <Separator orientation="vertical" className="mx-1 h-6" />
   const historyDivider = props.readOnly ? null : divider
   const views = props.loading ? <Skeleton className="h-8 w-72" /> : props.views
