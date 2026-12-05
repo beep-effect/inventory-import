@@ -58,7 +58,7 @@ More on these lines:
 - **`bun run beep ontology write`**: Writes the three files under `packages/ontology/generated/` (the OWL and SKOS Turtle and the thread's graph) from the vocabulary module. They are committed: after a change to the vocabulary, run it and commit what it wrote, or `bun run check` fails and names the first line that differs. A second run changes nothing
 - **`bun run db:reset`**: Deletes plain Vite's local database (`apps/inventory/.wrangler/state`) and re-applies migrations. `bun run dev`'s data is under `.alchemy/` at the root: stop it, delete `.alchemy/state` and `.alchemy/local`, start it again
 - **`bun run start`**: Builds and serves the production build on http://localhost:4173, with security headers, compressed (brotli, else gzip) as Cloudflare serves it; `PREVIEW_COMPRESSION=off` for the raw bytes
-- **`bun run beep app telemetry up`**: Optional, Benjamin's to start (needs Docker): Grafana's LGTM stack, then `OTEL_EXPORTER_OTLP_ENDPOINT` in `apps/inventory/.dev.vars` sends the Worker's and the browser's traces, metrics and logs to it. Never part of `bun run dev`; `telemetry:down` stops it
+- **`bun run beep app telemetry up`**: Optional (needs Docker): Grafana's LGTM stack, then `OTEL_EXPORTER_OTLP_ENDPOINT` in `apps/inventory/.dev.vars` sends the Worker's and the browser's traces, metrics and logs to it. Never part of `bun run dev`; `telemetry:down` stops it
 - **`bun run --cwd apps/inventory test test/server/Telemetry.test.ts`**: Site Worker OTLP tests against a stand-in collector, including all three signals' authorization, the trace rate and the background flush deadline
 
 ## The laws of `bun run check`
@@ -244,7 +244,7 @@ Where merges conflict, measured from git
 | Command | What it does |
 | --- | --- |
 | `bun run beep conflicts census` | Replay every merge reachable from `origin/main` (or `--at <rev>`) with `git merge-tree` and count its conflicted files by kind: logs, status documents, generated files, root registries, source (goals/merge-conflicts, step 7). `--after <rev> [--limit 50]` is the goal's count: it fails on each of the first 50 merges after that commit that conflicted in bookkeeping only. Writes nothing. |
-| `bun run beep conflicts install` | Register the merge driver (`conflicts merge`) in this clone's git configuration, `merge.beep.name` and `merge.beep.driver`, and the pre-merge-commit and pre-commit hooks, shared by its worktrees. With Git 2.54+, a clean merge regenerates both pages. If either changes, git merge --continue includes the staged pages in the commit. After a real conflict, stage the resolution and commit normally to regenerate them. `bun install` runs it through the root's `prepare` line, which also installs the pinned Lefthook pre-push adapter. It writes the same values each time, and outside a git clone it says so and writes nothing. |
+| `bun run beep conflicts install` | Register the merge driver (`conflicts merge`) in this clone's git configuration, `merge.beep.name` and `merge.beep.driver`, and the pre-merge-commit and pre-commit hooks, shared by its worktrees. With Git 2.54+, a clean merge regenerates both pages. If either changes, git merge --continue includes the staged pages in the commit. After a real conflict, stage the resolution and commit normally to regenerate them. `bun install` runs it through the root's `prepare` line, which also installs the pinned Lefthook pre-push adapter. It also sets `core.sshCommand` to `ssh -o ServerAliveInterval=30 -o ServerAliveCountMax=6`, so a push's connection stays alive while the pre-push hook runs: only where no git configuration it reads (the clone's, the person's, the system's) has a `core.sshCommand`; one already set is left as it is, and the line says what to add to it. `GIT_SSH_COMMAND` in the environment still wins over it, and a `GIT_SSH` in the environment no longer applies once it is written. A keepalive git could not write is a sentence on standard error, never a failed install. It writes the same values each time, and outside a git clone it says so and writes nothing. |
 | `bun run beep conflicts merge` | The merge driver the attributes file names (`merge=beep`) and `conflicts install` registers. For a plan, each table is merged row by row, a row known by its first cell: a row one side changed is taken, rows both sides add at a table's end are both kept in the order of their steps, a row both sides changed is merged cell by cell, and a cell both sides changed differently leaves the row between git's markers; the prose around the tables is merged as `git merge-file` merges it, and a plan whose tables differ in number, or repeat a first cell, is merged whole by `git merge-file`. A generated page (`docs/commands.md`, `docs/map.md`) is never merged as text: this side's page stands until the commit hook writes it from the merged sources. It writes the merge into the second file and says everything on standard error; exit 1 is a conflict to git. Git gives it the four values; a person runs `conflicts install` instead. |
 | `bun run beep conflicts regenerate` | Write the generated pages from the resolved merge and stage them for its commit |
 
@@ -764,11 +764,11 @@ More on these lines:
 - **`lint`**: oxlint on `src` and `test`
 - **`test`, `test:slow`**: The fast tests (the Worker's `fetch` called in process, on the memory host), and the slow ones (the D1 client on a test database)
 
-Hosting is Benjamin's alone. `bunx alchemy deploy --stage <name>` from the root runs the stack in `packages/infra`, and
-`bun run beep infra setup` does what comes before a first deploy and then deploys on his yes. No agent runs either
-for real, whatever it was asked to get done; an agent may run `bun run beep infra setup --dry-run`, which prints the
-steps and starts no tool. None runs `bun run beep release cut` unless he asks for a release in that message
-(`goals/infra/PLAN.md`, "What Benjamin does by hand"; `docs/releasing.md`).
+Agents deploy staging, previews and the GitHub stack. Use Alchemy or the API first for deploys and account
+settings and record changes in the goal plan. `bunx alchemy deploy --stage <name>` runs the stack in
+`packages/infra`. `bun run beep infra setup --dry-run` prints the setup steps and starts no tool.
+Production releases (including `bun run beep release cut`) and production data exports require Benjamin's
+approval. See [Releasing and deploying](releasing.md) and [the standing rule](../CLAUDE.md#how-we-work).
 
 If you add or remove a dependency, do it with `bun add` or `bun remove` in the workspace that uses it
 (`bun add --cwd apps/inventory <name>`); `bun.lock` at the root is the only lockfile of the workspaces, and `bunfig.toml` keeps one
@@ -777,10 +777,10 @@ package.json, and each package.json says `"catalog:"` (`docs/sync-commands.md`, 
 `bun run beep deps lint` refuses one written as a version. The one other lockfile is the scratchpad's (`scratchpad/bun.lock`, committed), for the
 libraries an experiment added: the scratchpad is no workspace, and a library the root already has never goes there.
 
-**A second dev server.** Benjamin usually runs the dev server in his own terminal; ask before starting another. A
-second plain Vite server starts with `bun run --cwd apps/inventory dev -- --port 5174 --strictPort & echo $! > .dev.pid`, stop it with
-`kill "$(cat .dev.pid)"`, and wait the 8 to 10 seconds it takes to answer:
-`until curl -s -o /dev/null localhost:5174/api/v1/system/status; do sleep 1; done` (any answer counts, a 401 too).
+**A second dev server.** Pick a free port and run your own server from your worktree. For plain Vite,
+run `bun run --cwd apps/inventory dev -- --port 5174 --strictPort` in its own terminal, substituting your
+free port for 5174. Stop it with Ctrl+C in that terminal when done. Wait for a response on that same port
+from `/api/v1/system/status` (a 401 also confirms it is listening).
 Never `pkill -f` or `pgrep -f` a string that is also in the command you are typing (`pkill -f vite`): it matches your
 shell. After a change to `migrations/20261118191225_0001_init/migration.sql`, a copy that has run plain Vite needs `bun run db:reset` once, and
 one that has run `bun run dev` needs `.alchemy/state` and `.alchemy/local` deleted once.

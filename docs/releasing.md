@@ -17,6 +17,10 @@ production.
 | A push to `main` passes CI, and no newer commit of `main` has passed CI already | The `staging` stage, at the commit CI checked |
 | A push to `release/<major>.<minor>` passes CI, and the branch's head carries its tag `v<major>.<minor>.<patch>` | Production, at that commit, once the `production` environment's reviewer approves |
 
+Agents can deploy staging, previews and the GitHub stack. Use Alchemy or the API first, and record the change in
+the goal plan. The [standing deploy decision](https://github.com/beep-effect/inventory-import/blob/09580b61bf5a0ae521cc4c04bceb5c838d0411cc/explorations/agent-autonomy/decisions/2026-12-04-agents-deploy-and-configure-all-but-production.md) governs who may deploy and configure accounts, including the
+staging setup described below. Benjamin approves each production release and production data export.
+
 ## The version
 
 The app has one version, and a release tag is what says it. `bun run beep release cut` writes it into
