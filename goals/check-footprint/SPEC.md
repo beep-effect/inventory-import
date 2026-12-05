@@ -101,7 +101,7 @@ The numbers are proposed with the packet and are Benjamin's to change.
       compare with main run in one process and are never replayed: the hash experiment and one run's log.
 - [x] The hook's runs appear in `~/.cache/beep/host-runs/` and take their part of the host's widths: the first line
       of each step says so.
-- [ ] A check or a push killed with `kill -9` leaves no turbo, Vitest or workerd process after a minute, and the
+- [x] A check or a push killed with `kill -9` leaves no turbo, Vitest or workerd process after a minute, and the
       next push removes the clone, the base folder and the ref it left: shown once for each.
 - [ ] A push whose hook runs longer than 20 minutes lands on the remote, shown once; and a branch that edits a
       workflow file without its fingerprint fails `bun run check`.

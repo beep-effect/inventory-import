@@ -140,3 +140,7 @@ pull request had different heads and an older run whose last update was at or af
 All 45 older runs had a cancelled conclusion. The median interval from the newer run's creation to the older run's
 last update was one second, with 31 intervals under a minute and the longest 36 minutes 42 seconds.
 These are workflow timestamps. They do not measure the time individual runners took to free their slots.
+
+## After the queue drained
+
+At 13:54 UTC on December 5, eight CI runs still had queued or running work for group refs that were gone. The queue was empty, and each PR had merged at a different commit. Before each cancellation, the queue, ref, run event and actual PR merge were checked again. Seven runs ended as cancelled (#1279, #1271, #1276, #1273, #1264, #1255 and #1262). The eighth, #1240, had already passed. A ninth run for #1270 still had a group ref and was left running. The median runner wait still needs a fresh ten-run sample while the queue is busy. [Cancelled run for #1279](https://github.com/beep-effect/inventory-import/actions/runs/47521306604) · [Completed run for #1240](https://github.com/beep-effect/inventory-import/actions/runs/47521068772)
