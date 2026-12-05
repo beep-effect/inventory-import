@@ -7,7 +7,10 @@
   "type": "module",
   "sideEffects": [],
   "exports": {
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./ClosingList": "./src/ClosingList.ts",
+    "./IssueReferences": "./src/IssueReferences.ts",
+    "./KeywordFamily": "./src/KeywordFamily.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.test.json",
@@ -21,6 +24,7 @@
   },
   "dependencies": {
     "@beep/identity": "workspace:*",
+    "@beep/schema": "workspace:*",
     "effect": "catalog:"
   },
   "devDependencies": {

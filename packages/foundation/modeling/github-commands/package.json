@@ -7,7 +7,9 @@
   "type": "module",
   "sideEffects": [],
   "exports": {
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./CommandNeutralizer": "./src/CommandNeutralizer.ts",
+    "./WorkflowCommand": "./src/WorkflowCommand.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.test.json",
