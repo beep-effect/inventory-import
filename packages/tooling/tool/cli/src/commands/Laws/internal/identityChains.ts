@@ -491,8 +491,7 @@ export const composerVerb: {
    * }
    * const expression = (source: string) => {
    *   const program = O.getOrThrow(parseFile("example.ts", source).program)
-   *   const [statement] = list(program, "body")
-   *   if (!statement) throw new Error("Expected an expression statement")
+   *   const statement = O.getOrThrow(O.fromUndefinedOr(list(program, "body")[0]))
    *   return O.getOrThrow(field(statement, "expression"))
    * }
    *
@@ -519,8 +518,7 @@ export const composerVerb: {
    * }
    * const expression = (source: string) => {
    *   const program = O.getOrThrow(parseFile("example.ts", source).program)
-   *   const [statement] = list(program, "body")
-   *   if (!statement) throw new Error("Expected an expression statement")
+   *   const statement = O.getOrThrow(O.fromUndefinedOr(list(program, "body")[0]))
    *   return O.getOrThrow(field(statement, "expression"))
    * }
    *
@@ -561,8 +559,7 @@ export const namedApplication: {
    * }
    * const expression = (source: string) => {
    *   const program = O.getOrThrow(parseFile("example.ts", source).program)
-   *   const [statement] = list(program, "body")
-   *   if (!statement) throw new Error("Expected an expression statement")
+   *   const statement = O.getOrThrow(O.fromUndefinedOr(list(program, "body")[0]))
    *   return O.getOrThrow(field(statement, "expression"))
    * }
    *
@@ -589,8 +586,7 @@ export const namedApplication: {
    * }
    * const expression = (source: string) => {
    *   const program = O.getOrThrow(parseFile("example.ts", source).program)
-   *   const [statement] = list(program, "body")
-   *   if (!statement) throw new Error("Expected an expression statement")
+   *   const statement = O.getOrThrow(O.fromUndefinedOr(list(program, "body")[0]))
    *   return O.getOrThrow(field(statement, "expression"))
    * }
    *
@@ -648,8 +644,7 @@ export const slotOf: {
    * }
    * const expression = (source: string) => {
    *   const program = O.getOrThrow(parseFile("example.ts", source).program)
-   *   const [statement] = list(program, "body")
-   *   if (!statement) throw new Error("Expected an expression statement")
+   *   const statement = O.getOrThrow(O.fromUndefinedOr(list(program, "body")[0]))
    *   return O.getOrThrow(field(statement, "expression"))
    * }
    *
@@ -676,8 +671,7 @@ export const slotOf: {
    * }
    * const expression = (source: string) => {
    *   const program = O.getOrThrow(parseFile("example.ts", source).program)
-   *   const [statement] = list(program, "body")
-   *   if (!statement) throw new Error("Expected an expression statement")
+   *   const statement = O.getOrThrow(O.fromUndefinedOr(list(program, "body")[0]))
    *   return O.getOrThrow(field(statement, "expression"))
    * }
    *
@@ -818,8 +812,7 @@ export const chainOf: {
    * }
    * const expression = (source: string) => {
    *   const program = O.getOrThrow(parseFile("example.ts", source).program)
-   *   const [statement] = list(program, "body")
-   *   if (!statement) throw new Error("Expected an expression statement")
+   *   const statement = O.getOrThrow(O.fromUndefinedOr(list(program, "body")[0]))
    *   return O.getOrThrow(field(statement, "expression"))
    * }
    *
@@ -846,8 +839,7 @@ export const chainOf: {
    * }
    * const expression = (source: string) => {
    *   const program = O.getOrThrow(parseFile("example.ts", source).program)
-   *   const [statement] = list(program, "body")
-   *   if (!statement) throw new Error("Expected an expression statement")
+   *   const statement = O.getOrThrow(O.fromUndefinedOr(list(program, "body")[0]))
    *   return O.getOrThrow(field(statement, "expression"))
    * }
    *
@@ -940,8 +932,7 @@ export const isSchemaValue: {
    * }
    * const expression = (source: string) => {
    *   const program = O.getOrThrow(parseFile("example.ts", source).program)
-   *   const [statement] = list(program, "body")
-   *   if (!statement) throw new Error("Expected an expression statement")
+   *   const statement = O.getOrThrow(O.fromUndefinedOr(list(program, "body")[0]))
    *   return O.getOrThrow(field(statement, "expression"))
    * }
    *
@@ -968,8 +959,7 @@ export const isSchemaValue: {
    * }
    * const expression = (source: string) => {
    *   const program = O.getOrThrow(parseFile("example.ts", source).program)
-   *   const [statement] = list(program, "body")
-   *   if (!statement) throw new Error("Expected an expression statement")
+   *   const statement = O.getOrThrow(O.fromUndefinedOr(list(program, "body")[0]))
    *   return O.getOrThrow(field(statement, "expression"))
    * }
    *

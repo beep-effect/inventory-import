@@ -184,7 +184,8 @@ export const toStored: {
    * import * as O from "effect/Option"
    *
    * const waits = O.none<Waiting>()
-   * O.isNone(toStored(O.some("rows.csv"))(waits)) // => true
+   * const stored = toStored(O.some("rows.csv"))(waits)
+   * O.isNone(stored) // => true
    * ```
    */
   (fileName: O.Option<string>): (waits: O.Option<Waiting>) => StoredWaiting

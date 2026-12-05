@@ -50,6 +50,7 @@ export const deciding: {
    * **Example** (Queueing an accepted field for the next save)
    *
    * ```ts
+   * import * as R from "effect/Record"
    * import { deciding } from "@inventory/catalog-web/Draft/DraftPresses.rules"
    * import { type Book } from "@inventory/catalog-web/Draft/DraftHolds.rules"
    * import { State } from "@inventory/catalog-web/Draft/values/State.value"
@@ -60,7 +61,7 @@ export const deciding: {
    * const choice = O.some(decisionOf({ accepted: ["uom"] }))
    *
    * deciding(State.make({}), book, "row-1", choice)
-   * Object.keys(book.unsent) // => ["row-1"]
+   * R.keys(book.unsent) // => ["row-1"]
    * ```
    */
   (draft: State, book: Book, rowId: string, decision: O.Option<RowDecision>): void
@@ -70,6 +71,7 @@ export const deciding: {
    * **Example** (Dropping a pending change when the reviewer restores the server value)
    *
    * ```ts
+   * import * as R from "effect/Record"
    * import { deciding } from "@inventory/catalog-web/Draft/DraftPresses.rules"
    * import { type Book } from "@inventory/catalog-web/Draft/DraftHolds.rules"
    * import { State } from "@inventory/catalog-web/Draft/values/State.value"
@@ -81,7 +83,7 @@ export const deciding: {
    *
    * deciding(book, "row-1", choice)(State.make({}))
    * deciding(book, "row-1", O.none())(State.make({}))
-   * Object.keys(book.unsent) // => []
+   * R.keys(book.unsent) // => []
    * ```
    */
   (book: Book, rowId: string, decision: O.Option<RowDecision>): (draft: State) => void
@@ -165,6 +167,7 @@ export const picking: {
    * **Example** (Removing a row history after choosing the saved decision)
    *
    * ```ts
+   * import * as R from "effect/Record"
    * import { picking } from "@inventory/catalog-web/Draft/DraftPresses.rules"
    * import { type Book } from "@inventory/catalog-web/Draft/DraftHolds.rules"
    * import { State } from "@inventory/catalog-web/Draft/values/State.value"
@@ -180,7 +183,7 @@ export const picking: {
    *
    * const pick = LinePick.make({ rowId: "row-1", keep: Keep.cases.Theirs.make({}) })
    * picking(State.make({}), book, pick)
-   * Object.keys(book.lines) // => []
+   * R.keys(book.lines) // => []
    * ```
    */
   (draft: State, book: Book, pick: LinePick): void
@@ -190,6 +193,7 @@ export const picking: {
    * **Example** (Settling a different row leaves this history in place)
    *
    * ```ts
+   * import * as R from "effect/Record"
    * import { picking } from "@inventory/catalog-web/Draft/DraftPresses.rules"
    * import { type Book } from "@inventory/catalog-web/Draft/DraftHolds.rules"
    * import { State } from "@inventory/catalog-web/Draft/values/State.value"
@@ -205,7 +209,7 @@ export const picking: {
    *
    * const pick = LinePick.make({ rowId: "row-2", keep: Keep.cases.Theirs.make({}) })
    * picking(book, pick)(State.make({}))
-   * Object.keys(book.lines) // => ["row-1"]
+   * R.keys(book.lines) // => ["row-1"]
    * ```
    */
   (book: Book, pick: LinePick): (draft: State) => void

@@ -149,15 +149,19 @@ export const undoneAt: {
    * **Example** (Reading a row with no recorded undo)
    *
    * ```ts
-   * import { undoneAt, type ReviewRead } from "@inventory/catalog-web/Draft/ReviewPressAct.rules"
-   * const read: ReviewRead = {
+   * import * as Effect from "effect/Effect"
+   * import * as S from "effect/Schema"
+   * import { undoneAt } from "@inventory/catalog-web/Draft/ReviewPressAct.rules"
+   * import { ImportReviewRead } from "@inventory/catalog-domain/Draft/ImportReview.query"
+   * 
+   * const read = Effect.runSync(S.decodeEffect(ImportReviewRead)({
    *   place: { change: 4, standing: "Open" }, decisions: [], own: {}, namesByChange: {},
    *   undone: { "row-2": 3 }, lastGroup: 4, opening: 0,
    *   groups: [{ step: "hold", change: 4, madeOn: 0, by: "Dana", parts: [{ rows: ["row-2"], patch: { kind: "LeaveOut" } }] }],
    *   takenBack: [], columnsAt: [], fileName: "rows.csv", choices: [], mapping: [], unusedColumns: [],
    *   progress: { needsAtStart: 0, needs: 0, decision: 0, cannot: 0, ready: 0, fixedRows: 0, fixedCells: 0, rows: 1 },
    *   storedItems: [], createdIds: [], suggestions: []
-   * }
+   * }))
    *
    * undoneAt("row-3")(read) // => 0
    * ```
@@ -169,15 +173,19 @@ export const undoneAt: {
    * **Example** (Reading the change number of a row undo)
    *
    * ```ts
-   * import { undoneAt, type ReviewRead } from "@inventory/catalog-web/Draft/ReviewPressAct.rules"
-   * const read: ReviewRead = {
+   * import * as Effect from "effect/Effect"
+   * import * as S from "effect/Schema"
+   * import { undoneAt } from "@inventory/catalog-web/Draft/ReviewPressAct.rules"
+   * import { ImportReviewRead } from "@inventory/catalog-domain/Draft/ImportReview.query"
+   * 
+   * const read = Effect.runSync(S.decodeEffect(ImportReviewRead)({
    *   place: { change: 4, standing: "Open" }, decisions: [], own: {}, namesByChange: {},
    *   undone: { "row-2": 3 }, lastGroup: 4, opening: 0,
    *   groups: [{ step: "hold", change: 4, madeOn: 0, by: "Dana", parts: [{ rows: ["row-2"], patch: { kind: "LeaveOut" } }] }],
    *   takenBack: [], columnsAt: [], fileName: "rows.csv", choices: [], mapping: [], unusedColumns: [],
    *   progress: { needsAtStart: 0, needs: 0, decision: 0, cannot: 0, ready: 0, fixedRows: 0, fixedCells: 0, rows: 1 },
    *   storedItems: [], createdIds: [], suggestions: []
-   * }
+   * }))
    *
    * undoneAt(read, "row-2") // => 3
    * ```
@@ -199,15 +207,19 @@ export const coveredAfter: {
    * **Example** (Ignoring a group already visible at the recorded change)
    *
    * ```ts
-   * import { coveredAfter, type ReviewRead } from "@inventory/catalog-web/Draft/ReviewPressAct.rules"
-   * const read: ReviewRead = {
+   * import * as Effect from "effect/Effect"
+   * import * as S from "effect/Schema"
+   * import { coveredAfter } from "@inventory/catalog-web/Draft/ReviewPressAct.rules"
+   * import { ImportReviewRead } from "@inventory/catalog-domain/Draft/ImportReview.query"
+   * 
+   * const read = Effect.runSync(S.decodeEffect(ImportReviewRead)({
    *   place: { change: 4, standing: "Open" }, decisions: [], own: {}, namesByChange: {},
    *   undone: { "row-2": 3 }, lastGroup: 4, opening: 0,
    *   groups: [{ step: "hold", change: 4, madeOn: 0, by: "Dana", parts: [{ rows: ["row-2"], patch: { kind: "LeaveOut" } }] }],
    *   takenBack: [], columnsAt: [], fileName: "rows.csv", choices: [], mapping: [], unusedColumns: [],
    *   progress: { needsAtStart: 0, needs: 0, decision: 0, cannot: 0, ready: 0, fixedRows: 0, fixedCells: 0, rows: 1 },
    *   storedItems: [], createdIds: [], suggestions: []
-   * }
+   * }))
    *
    * coveredAfter("row-2", 4)(read) // => false
    * ```
@@ -219,15 +231,19 @@ export const coveredAfter: {
    * **Example** (Recognizing a group decision newer than the row change)
    *
    * ```ts
-   * import { coveredAfter, type ReviewRead } from "@inventory/catalog-web/Draft/ReviewPressAct.rules"
-   * const read: ReviewRead = {
+   * import * as Effect from "effect/Effect"
+   * import * as S from "effect/Schema"
+   * import { coveredAfter } from "@inventory/catalog-web/Draft/ReviewPressAct.rules"
+   * import { ImportReviewRead } from "@inventory/catalog-domain/Draft/ImportReview.query"
+   * 
+   * const read = Effect.runSync(S.decodeEffect(ImportReviewRead)({
    *   place: { change: 4, standing: "Open" }, decisions: [], own: {}, namesByChange: {},
    *   undone: { "row-2": 3 }, lastGroup: 4, opening: 0,
    *   groups: [{ step: "hold", change: 4, madeOn: 0, by: "Dana", parts: [{ rows: ["row-2"], patch: { kind: "LeaveOut" } }] }],
    *   takenBack: [], columnsAt: [], fileName: "rows.csv", choices: [], mapping: [], unusedColumns: [],
    *   progress: { needsAtStart: 0, needs: 0, decision: 0, cannot: 0, ready: 0, fixedRows: 0, fixedCells: 0, rows: 1 },
    *   storedItems: [], createdIds: [], suggestions: []
-   * }
+   * }))
    *
    * coveredAfter(read, "row-2", 3) // => true
    * ```

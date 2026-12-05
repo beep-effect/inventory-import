@@ -22,6 +22,7 @@ export const viewWith: {
    * **Example** (Preserving the view class when its filename changes)
    *
    * ```ts
+   * import * as S from "effect/Schema"
    * import { viewWith } from "@inventory/catalog-web/Import/ImportView.rules"
    * import { ImportView } from "@inventory/catalog-contract/Import/Import.read"
    * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
@@ -53,7 +54,7 @@ export const viewWith: {
    * })
    *
    * const next = viewWith({ fileName: "new.csv" })(held)
-   * next instanceof ImportView // => true
+   * S.is(ImportView)(next) // => true
    * held.fileName // => "items.csv"
    * ```
    */

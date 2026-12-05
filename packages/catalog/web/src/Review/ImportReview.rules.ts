@@ -548,6 +548,7 @@ export const toRegionRows: {
    * **Example** (Keeping row identities when applying saved decisions)
    *
    * ```ts
+   * import * as A from "effect/Array"
    * import { toRegionRows } from "@inventory/catalog-web/Review/ImportReview.rules"
    * import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
    * import { review, noHistory } from "@inventory/catalog-domain/Review/Review.rules"
@@ -557,7 +558,7 @@ export const toRegionRows: {
    * const table = StagedTable.make({ fileName: "rows.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, columns: [{ index: 0, letter: "A", label: "SKU" }], rows: [{ rowNumber: 2, cells: [{ text: "BOLT-01", shown: O.none() }] }], notes: [] })
    * const current = review({ ...noHistory, table, formatters: englishReviewFormatters, choices: [], decisions: {}, storedItems: [] })
    *
-   * toRegionRows({})(current).map((row) => row.id) // => ["row-2"]
+   * A.map(toRegionRows({})(current), (row) => row.id) // => ["row-2"]
    * ```
    */
   (decisions: SavedDecisions): (current: Review) => ReadonlyArray<ReviewRow>
@@ -567,6 +568,7 @@ export const toRegionRows: {
    * **Example** (Keeping spreadsheet row numbers in the review)
    *
    * ```ts
+   * import * as A from "effect/Array"
    * import { toRegionRows } from "@inventory/catalog-web/Review/ImportReview.rules"
    * import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
    * import { review, noHistory } from "@inventory/catalog-domain/Review/Review.rules"
@@ -576,7 +578,7 @@ export const toRegionRows: {
    * const table = StagedTable.make({ fileName: "rows.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, columns: [{ index: 0, letter: "A", label: "SKU" }], rows: [{ rowNumber: 2, cells: [{ text: "BOLT-01", shown: O.none() }] }], notes: [] })
    * const current = review({ ...noHistory, table, formatters: englishReviewFormatters, choices: [], decisions: {}, storedItems: [] })
    *
-   * toRegionRows(current, {}).map((row) => row.line) // => [2]
+   * A.map(toRegionRows(current, {}), (row) => row.line) // => [2]
    * ```
    */
   (current: Review, decisions: SavedDecisions): ReadonlyArray<ReviewRow>
@@ -711,13 +713,14 @@ export const regionColumns: {
    * **Example** (Including the stored-item answer as a hidden column)
    *
    * ```ts
+   * import * as A from "effect/Array"
    * import { regionColumns } from "@inventory/catalog-web/Review/ImportReview.rules"
    * import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
    * import * as O from "effect/Option"
    *
    * const table = StagedTable.make({ fileName: "rows.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, columns: [{ index: 0, letter: "A", label: "SKU" }], rows: [{ rowNumber: 2, cells: [{ text: "BOLT-01", shown: O.none() }] }], notes: [] })
    *
-   * regionColumns([], [], table).find((column) => column.id === "storedItem")?.hidden // => true
+   * O.map(A.findFirst(regionColumns([], [], table), (column) => column.id === "storedItem"), (column) => column.hidden) // => O.some(true)
    * ```
    */
   (

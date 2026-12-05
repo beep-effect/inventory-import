@@ -178,6 +178,7 @@ export const answeringStray: {
    * **Example** (Clearing the stray after its own reply)
    *
    * ```ts
+   * import * as R from "effect/Record"
    * import { answeringStray } from "@inventory/catalog-web/Draft/DraftSaves.rules"
    * import { Stray } from "@inventory/catalog-web/Draft/values/Stray.value"
    * import { State } from "@inventory/catalog-web/Draft/values/State.value"
@@ -186,7 +187,7 @@ export const answeringStray: {
    * const reply = Message.cases.SaveAnswered.make({ id: 3, revision: 5, changed: true, notApplied: [], decidedSince: [] })
    * const draft = State.make({ strays: { "3": Stray.make({ rows: {} }) } })
    *
-   * Object.keys(answeringStray(draft, reply).state.strays) // => []
+   * R.keys(answeringStray(draft, reply).state.strays) // => []
    * ```
    */
   (draft: State, event: Answer): Stepped
@@ -196,6 +197,7 @@ export const answeringStray: {
    * **Example** (Keeping the outstanding stray for a different reply)
    *
    * ```ts
+   * import * as R from "effect/Record"
    * import { answeringStray } from "@inventory/catalog-web/Draft/DraftSaves.rules"
    * import { Stray } from "@inventory/catalog-web/Draft/values/Stray.value"
    * import { State } from "@inventory/catalog-web/Draft/values/State.value"
@@ -205,7 +207,7 @@ export const answeringStray: {
    * const draft = State.make({ strays: { "3": Stray.make({ rows: {} }) } })
    *
    * const other = Message.cases.SaveAnswered.make({ ...reply, id: 9 })
-   * Object.keys(answeringStray(other)(draft).state.strays) // => ["3"]
+   * R.keys(answeringStray(other)(draft).state.strays) // => ["3"]
    * ```
    */
   (event: Answer): (draft: State) => Stepped
@@ -334,14 +336,14 @@ export const answering: {
    * **Example** (Requesting a picture to accompany the acknowledged save)
    *
    * ```ts
+   * import * as A from "effect/Array"
    * import { answering } from "@inventory/catalog-web/Draft/DraftSaves.rules"
-   * import * as O from "effect/Option"
    * import { State } from "@inventory/catalog-web/Draft/values/State.value"
    * import { Message } from "@inventory/catalog-web/Draft/values/Message.value"
    *
    * const reply = Message.cases.SaveAnswered.make({ id: 3, revision: 5, changed: true, notApplied: [], decidedSince: [] })
    *
-   * answering({}, reply)(State.make({})).intents.some((intent) => intent._tag === "Ask") // => true
+   * A.some(answering({}, reply)(State.make({})).intents, (intent) => intent._tag === "Ask") // => true
    * ```
    */
   (sent: Sides, event: Answer): (draft: State) => Stepped

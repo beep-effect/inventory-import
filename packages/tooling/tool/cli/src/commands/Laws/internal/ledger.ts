@@ -1452,7 +1452,7 @@ export const atBase: {
 
 /**
  * The ledger `shard` as it stood at `commit`, every part joined and decoded by `decode`, wherever each part was then
- * (before step 4 a law's whole ledger was one part, in the CLI's folder): none when no part was there, a sentence
+ * (older revisions kept the whole ledger in the CLI's folder): none when no part was there, a sentence
  * when a part was not a ledger.
  *
  * @category programs

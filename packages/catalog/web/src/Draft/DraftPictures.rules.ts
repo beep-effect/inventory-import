@@ -229,7 +229,6 @@ export const arriving: {
    * import { Message } from "@inventory/catalog-web/Draft/values/Message.value"
    *
    * const event = Message.cases.ViewArrived.make({ revision: 4, decisions: {}, open: true, confirms: 0, waiting: false, matches: [], takenBack: [] })
-   * import * as O from "effect/Option"
    *
    * const closed = Message.cases.ViewArrived.make({ ...event, open: false })
    * arriving(closed)(State.make({})).state.ended // => true

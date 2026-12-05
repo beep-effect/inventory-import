@@ -51,7 +51,38 @@ const isThisYear: {
  * @category formatting
  */
 export const whenShort: {
+  /**
+   * Data-last. Showing the year for a previous summer.
+   *
+   * **Example** (Showing the year for a previous summer)
+   *
+   * ```ts
+   * import { whenShort } from "@inventory/ui/Dates.rules"
+   * import * as DateTime from "effect/DateTime"
+   *
+   * const at = DateTime.makeUnsafe("2024-07-15T12:00:00Z")
+   *
+   * const now = DateTime.makeUnsafe("2025-07-15T12:00:00Z")
+   * const expected = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(DateTime.toDateUtc(at))
+   * whenShort(now)(at) === expected // => true
+   * ```
+   */
   (now: DateTime.Utc): (at: DateTime.Utc) => string
+  /**
+   * Data-first. Using the short format within the same year.
+   *
+   * **Example** (Using the short format within the same year)
+   *
+   * ```ts
+   * import { whenShort } from "@inventory/ui/Dates.rules"
+   * import * as DateTime from "effect/DateTime"
+   *
+   * const at = DateTime.makeUnsafe("2024-07-15T12:00:00Z")
+   *
+   * const expected = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(DateTime.toDateUtc(at))
+   * whenShort(at, at) === expected // => true
+   * ```
+   */
   (at: DateTime.Utc, now: DateTime.Utc): string
 } = dual(2, (at: DateTime.Utc, now: DateTime.Utc): string =>
   DateTime.formatIntl(at, isThisYear(at, now) ? dayTime : dateTime)
@@ -65,6 +96,40 @@ const dayAndYear = new Intl.DateTimeFormat(undefined, { month: "short", day: "nu
  *
  * @category formatting
  */
-export const day: typeof whenShort = dual(2, (at: DateTime.Utc, now: DateTime.Utc): string =>
+export const day: {
+  /**
+   * Data-last. Showing the year for a previous summer.
+   *
+   * **Example** (Showing the year for a previous summer)
+   *
+   * ```ts
+   * import { day } from "@inventory/ui/Dates.rules"
+   * import * as DateTime from "effect/DateTime"
+   *
+   * const at = DateTime.makeUnsafe("2024-07-15T12:00:00Z")
+   *
+   * const now = DateTime.makeUnsafe("2025-07-15T12:00:00Z")
+   * const expected = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" }).format(DateTime.toDateUtc(at))
+   * day(now)(at) === expected // => true
+   * ```
+   */
+  (now: DateTime.Utc): (at: DateTime.Utc) => string
+  /**
+   * Data-first. Using the short format within the same year.
+   *
+   * **Example** (Using the short format within the same year)
+   *
+   * ```ts
+   * import { day } from "@inventory/ui/Dates.rules"
+   * import * as DateTime from "effect/DateTime"
+   *
+   * const at = DateTime.makeUnsafe("2024-07-15T12:00:00Z")
+   *
+   * const expected = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" }).format(DateTime.toDateUtc(at))
+   * day(at, at) === expected // => true
+   * ```
+   */
+  (at: DateTime.Utc, now: DateTime.Utc): string
+} = dual(2, (at: DateTime.Utc, now: DateTime.Utc): string =>
   DateTime.formatIntl(at, isThisYear(at, now) ? dayOnly : dayAndYear)
 )

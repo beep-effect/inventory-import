@@ -77,7 +77,33 @@ type InternalLink = {
  * @category constructors
  */
 export const linkTo: {
+  /**
+   * Data-last. Keeping a modified click available to the browser.
+   *
+   * **Example** (Keeping a modified click available to the browser)
+   *
+   * ```ts
+   * import { linkTo } from "@inventory/ui/Route.browser"
+   * import * as O from "effect/Option"
+   *
+   * let prevented = false
+   * linkTo(O.none())("/items").onClick({ metaKey: true, ctrlKey: false, shiftKey: false, preventDefault: () => { prevented = true } })
+   * prevented // => false
+   * ```
+   */
   (after: O.Option<() => void>): (to: string) => InternalLink
+  /**
+   * Data-first. Building a link with its query intact.
+   *
+   * **Example** (Building a link with its query intact)
+   *
+   * ```ts
+   * import { linkTo } from "@inventory/ui/Route.browser"
+   * import * as O from "effect/Option"
+   *
+   * linkTo("/items?page=2", O.none()).href // => "/items?page=2"
+   * ```
+   */
   (to: string, after: O.Option<() => void>): InternalLink
 } = dual(2, (to: string, after: O.Option<() => void>): InternalLink => ({
   href: to,

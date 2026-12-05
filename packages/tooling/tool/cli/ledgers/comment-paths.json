@@ -118,7 +118,7 @@
   "packages/tooling/tool/cli/src/commands/Laws/internal/internalsCode.ts": 6,
   "packages/tooling/tool/cli/src/commands/Laws/internal/kit.ts": 1,
   "packages/tooling/tool/cli/src/commands/Laws/internal/loopLawsCode.ts": 2,
-  "packages/tooling/tool/cli/src/commands/Laws/internal/moduleFoldersCode.ts": 14,
+  "packages/tooling/tool/cli/src/commands/Laws/internal/moduleFoldersCode.ts": 13,
   "packages/tooling/tool/cli/src/commands/Laws/internal/patternKeysCode.ts": 6,
   "packages/tooling/tool/cli/src/commands/Laws/internal/propsTypesCode.ts": 2,
   "packages/tooling/tool/cli/src/commands/Laws/internal/scriptsCode.ts": 3,

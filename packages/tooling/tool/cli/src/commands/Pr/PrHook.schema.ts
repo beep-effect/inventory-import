@@ -57,7 +57,9 @@ export const KeptRef = S.TaggedUnion({
   Main: {},
   ReleaseBranch: { branch: S.String.pipe(S.annotateKey({ description: "The release branch, release/…" })) },
   Tag: { name: S.String.pipe(S.annotateKey({ description: "The tag's name" })) }
-}).pipe($I.annotate("KeptRef", { description: "A ref reserved for the repository owner: main, a release branch or a tag" }))
+}).pipe(
+  $I.annotate("KeptRef", { description: "A ref reserved for the repository owner: main, a release branch or a tag" })
+)
 
 export type KeptRef = typeof KeptRef.Type
 

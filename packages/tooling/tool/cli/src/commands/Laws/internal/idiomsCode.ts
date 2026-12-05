@@ -189,7 +189,9 @@ const conditionsOf = (node: Node): ReadonlyArray<unknown> =>
  * const source = "const empty = rows.length === 0; const named = name !== \"\";"
  * const parsed = parsedAs({ file, source })
  * const program = O.getOrThrow(parsed.program)
- * emptinessTests(program) // => [source.indexOf("rows"), source.lastIndexOf("name")]
+ * const offsets = new Set(emptinessTests(program))
+ * offsets.has(source.indexOf("rows")) && offsets.has(source.lastIndexOf("name")) // => true
+ * offsets.size // => 2
  * ```
  *
  * @category getters

@@ -40,10 +40,11 @@ export const naming: {
    * **Example** (Naming a row with a pending take-back)
    *
    * ```ts
+   * import * as R from "effect/Record"
    * import { naming } from "@inventory/catalog-web/Draft/DraftNaming.rules"
    * import * as O from "effect/Option"
    *
-   * Object.keys(naming([["row-1", O.none()]], {}).rows) // => ["row-1"]
+   * R.keys(naming([["row-1", O.none()]], {}).rows) // => ["row-1"]
    * ```
    */
   (decisions: ReadonlyArray<OfRow>, theirs: RowChanges): Named
@@ -204,6 +205,7 @@ export const leaving: {
    * **Example** (Adding the first unsaved row to the notice)
    *
    * ```ts
+   * import * as R from "effect/Record"
    * import { leaving } from "@inventory/catalog-web/Draft/DraftNaming.rules"
    * import { State } from "@inventory/catalog-web/Draft/values/State.value"
    * import { Named } from "@inventory/catalog-web/Draft/values/Named.value"
@@ -213,7 +215,7 @@ export const leaving: {
    * const decision = decisionOf({ accepted: ["uom"] })
    * const named = Named.make({ rows: { "row-1": O.some(decision) } })
    *
-   * O.map(leaving(State.make({}), O.some(named)), (notice) => Object.keys(notice.rows)) // => O.some(["row-1"])
+   * O.map(leaving(State.make({}), O.some(named)), (notice) => R.keys(notice.rows)) // => O.some(["row-1"])
    * ```
    */
   (draft: State, more: O.Option<Named>): O.Option<Named>
@@ -223,6 +225,7 @@ export const leaving: {
    * **Example** (Keeping previously named rows when no new rows arrive)
    *
    * ```ts
+   * import * as R from "effect/Record"
    * import { leaving } from "@inventory/catalog-web/Draft/DraftNaming.rules"
    * import { State } from "@inventory/catalog-web/Draft/values/State.value"
    * import { Named } from "@inventory/catalog-web/Draft/values/Named.value"
@@ -232,7 +235,7 @@ export const leaving: {
    * const decision = decisionOf({ accepted: ["uom"] })
    * const named = Named.make({ rows: { "row-1": O.some(decision) } })
    *
-   * O.map(leaving(O.none())(State.make({ leftOver: O.some(named) })), (notice) => Object.keys(notice.rows)) // => O.some(["row-1"])
+   * O.map(leaving(O.none())(State.make({ leftOver: O.some(named) })), (notice) => R.keys(notice.rows)) // => O.some(["row-1"])
    * ```
    */
   (more: O.Option<Named>): (draft: State) => O.Option<Named>

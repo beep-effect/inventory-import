@@ -383,6 +383,7 @@ export const editing: {
    * **Example** (Keeping the original draft intact)
    *
    * ```ts
+   * import * as R from "effect/Record"
    * import { editing } from "@inventory/catalog-web/Draft/DraftHolds.rules"
    * import { State } from "@inventory/catalog-web/Draft/values/State.value"
    * import { Side } from "@inventory/catalog-web/Draft/values/Side.value"
@@ -392,7 +393,7 @@ export const editing: {
    * const draft = State.make({})
    *
    * editing((book) => { book.unsent.sku = side })(draft)
-   * Object.keys(draft.unsent) // => []
+   * R.keys(draft.unsent) // => []
    * ```
    */
   (edit: (book: Book) => void): (draft: State) => State
@@ -478,6 +479,7 @@ export const putUnsent: {
    * **Example** (Removing a pending change)
    *
    * ```ts
+   * import * as R from "effect/Record"
    * import { putUnsent, type Book } from "@inventory/catalog-web/Draft/DraftHolds.rules"
    * import { Side } from "@inventory/catalog-web/Draft/values/Side.value"
    * import * as O from "effect/Option"
@@ -487,7 +489,7 @@ export const putUnsent: {
    *
    * book.unsent.sku = side
    * putUnsent("sku", O.none())(book)
-   * Object.keys(book.unsent) // => []
+   * R.keys(book.unsent) // => []
    * ```
    */
   (rowId: string, side: O.Option<Side>): (book: Book) => void
@@ -526,6 +528,7 @@ export const putLine: {
    * **Example** (Dropping a history after its last side is removed)
    *
    * ```ts
+   * import * as R from "effect/Record"
    * import { putLine, type Book } from "@inventory/catalog-web/Draft/DraftHolds.rules"
    * import { Side } from "@inventory/catalog-web/Draft/values/Side.value"
    * import * as O from "effect/Option"
@@ -535,7 +538,7 @@ export const putLine: {
    *
    * putLine(book, "sku", [side])
    * putLine("sku", [])(book)
-   * Object.keys(book.lines) // => []
+   * R.keys(book.lines) // => []
    * ```
    */
   (rowId: string, sides: ReadonlyArray<Side>): (book: Book) => void
@@ -631,6 +634,7 @@ export const changeLatest: {
    * **Example** (Discarding a pending change)
    *
    * ```ts
+   * import * as R from "effect/Record"
    * import { changeLatest, type Book } from "@inventory/catalog-web/Draft/DraftHolds.rules"
    * import { Side } from "@inventory/catalog-web/Draft/values/Side.value"
    * import * as O from "effect/Option"
@@ -640,7 +644,7 @@ export const changeLatest: {
    * book.unsent.sku = side
    *
    * changeLatest("sku", () => O.none())(book)
-   * Object.keys(book.unsent) // => []
+   * R.keys(book.unsent) // => []
    * ```
    */
   (rowId: string, change: (side: Side) => O.Option<Side>): (book: Book) => void

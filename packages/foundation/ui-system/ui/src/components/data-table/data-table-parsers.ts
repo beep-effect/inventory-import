@@ -116,7 +116,29 @@ export const getColumnFilterParser: {
  * @category converting
  */
 export const parseColumnFilter: {
+  /**
+   * Data-last. Keeping the target column when reusing a text filter.
+   *
+   * **Example** (Keeping the target column when reusing a text filter)
+   *
+   * ```ts
+   * import { parseColumnFilter } from "@inventory/ui/components/data-table/data-table-parsers"
+   *
+   * parseColumnFilter("text", "blue")("color").id // => "color"
+   * ```
+   */
   (variant: FilterVariant, param: string): <TColumnId extends string>(id: TColumnId) => ColumnFilterItem<TColumnId>
+  /**
+   * Data-first. Reading a plain text search term.
+   *
+   * **Example** (Reading a plain text search term)
+   *
+   * ```ts
+   * import { parseColumnFilter } from "@inventory/ui/components/data-table/data-table-parsers"
+   *
+   * parseColumnFilter("sku", "text", "box").value // => "box"
+   * ```
+   */
   <TColumnId extends string>(id: TColumnId, variant: FilterVariant, param: string): ColumnFilterItem<TColumnId>
 } = dual(
   3,
@@ -166,9 +188,38 @@ export function serializeColumnFilter(filter: ColumnFilterItem) {
  * @category getters
  */
 export const getColumnFilters: {
+  /**
+   * Data-last. Ignoring filters on columns outside the table.
+   *
+   * **Example** (Ignoring filters on columns outside the table)
+   *
+   * ```ts
+   * import { getColumnFilters } from "@inventory/ui/components/data-table/data-table-parsers"
+   * import { parseColumnFilter } from "@inventory/ui/components/data-table/data-table-parsers"
+   *
+   * const sku = parseColumnFilter("sku", "text", "box")
+   *
+   * getColumnFilters({ sku: [sku] })(["price"]) // => []
+   * ```
+   */
   (
     values: Partial<Record<string, unknown>>
   ): <TColumnId extends string>(columnIds: readonly TColumnId[]) => ColumnFilterItem<TColumnId>[]
+  /**
+   * Data-first. Numbering multiple filters for one column.
+   *
+   * **Example** (Numbering multiple filters for one column)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import { getColumnFilters } from "@inventory/ui/components/data-table/data-table-parsers"
+   * import { parseColumnFilter } from "@inventory/ui/components/data-table/data-table-parsers"
+   *
+   * const sku = parseColumnFilter("sku", "text", "box")
+   *
+   * A.map(getColumnFilters(["sku"], { sku: [sku, sku] }), (f) => f.filterId) // => ["sku-0", "sku-1"]
+   * ```
+   */
   <TColumnId extends string>(
     columnIds: readonly TColumnId[],
     values: Partial<Record<string, unknown>>
@@ -201,7 +252,39 @@ function getIsFilterList<TColumnId extends string>(value: unknown): value is Col
  * @category combinators
  */
 export const sortColumnFiltersByIds: {
+  /**
+   * Data-last. Placing unlisted columns after the named column.
+   *
+   * **Example** (Placing unlisted columns after the named column)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import { sortColumnFiltersByIds } from "@inventory/ui/components/data-table/data-table-parsers"
+   * import { parseColumnFilter } from "@inventory/ui/components/data-table/data-table-parsers"
+   *
+   * const sku = parseColumnFilter("sku", "text", "box")
+   * const color = parseColumnFilter("color", "text", "blue")
+   *
+   * A.map(sortColumnFiltersByIds(["color"])([sku, color]), (f) => f.id) // => ["color", "sku"]
+   * ```
+   */
   (columnIds: readonly string[]): <TFilter extends ColumnFilterItem>(filters: TFilter[]) => TFilter[]
+  /**
+   * Data-first. Following the table column order.
+   *
+   * **Example** (Following the table column order)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import { sortColumnFiltersByIds } from "@inventory/ui/components/data-table/data-table-parsers"
+   * import { parseColumnFilter } from "@inventory/ui/components/data-table/data-table-parsers"
+   *
+   * const sku = parseColumnFilter("sku", "text", "box")
+   * const color = parseColumnFilter("color", "text", "blue")
+   *
+   * A.map(sortColumnFiltersByIds([color, sku], ["sku", "color"]), (f) => f.id) // => ["sku", "color"]
+   * ```
+   */
   <TFilter extends ColumnFilterItem>(filters: TFilter[], columnIds: readonly string[]): TFilter[]
 } = dual(2, <TFilter extends ColumnFilterItem>(filters: TFilter[], columnIds: readonly string[]): TFilter[] => {
   const positions = HashMap.fromIterable(A.map(columnIds, (id, index): [string, number] => [id, index]))

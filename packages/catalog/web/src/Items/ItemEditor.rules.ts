@@ -37,7 +37,7 @@ export const withEdit: {
    *
    * const item = StoredItem.make({
    *   id: ItemId.make("5b0f8a3e-2c41-4c7e-9a55-0f3c1d2e4b6a"),
-   *   sku: "M6", name: "Hex bolt", category: "Components", uom: "BX", description: O.none(),
+   *   sku: "HXB-0616", name: "Hex bolt", category: "Components", uom: "BX", description: O.none(),
    *   unitCost: BigDecimal.make(19n, 2), quantityOnHand: 500, reorderPoint: O.none(),
    *   stocking: active, lotTracked: false, tags: [], firstReceivedOn: O.none(), dimensions: O.none(),
    *   vendors: [], createdAt: DateTime.makeUnsafe(0), createdBy: "Dana", revision: 3
@@ -65,7 +65,7 @@ export const withEdit: {
    *
    * const item = StoredItem.make({
    *   id: ItemId.make("5b0f8a3e-2c41-4c7e-9a55-0f3c1d2e4b6a"),
-   *   sku: "M6", name: "Hex bolt", category: "Components", uom: "BX", description: O.none(),
+   *   sku: "HXB-0616", name: "Hex bolt", category: "Components", uom: "BX", description: O.none(),
    *   unitCost: BigDecimal.make(19n, 2), quantityOnHand: 500, reorderPoint: O.none(),
    *   stocking: active, lotTracked: false, tags: [], firstReceivedOn: O.none(), dimensions: O.none(),
    *   vendors: [], createdAt: DateTime.makeUnsafe(0), createdBy: "Dana", revision: 3
@@ -104,7 +104,7 @@ export const putItem: {
    *
    * const item = StoredItem.make({
    *   id: ItemId.make("5b0f8a3e-2c41-4c7e-9a55-0f3c1d2e4b6a"),
-   *   sku: "M6", name: "Hex bolt", category: "Components", uom: "BX", description: O.none(),
+   *   sku: "HXB-0616", name: "Hex bolt", category: "Components", uom: "BX", description: O.none(),
    *   unitCost: BigDecimal.make(19n, 2), quantityOnHand: 500, reorderPoint: O.none(),
    *   stocking: active, lotTracked: false, tags: [], firstReceivedOn: O.none(), dimensions: O.none(),
    *   vendors: [], createdAt: DateTime.makeUnsafe(0), createdBy: "Dana", revision: 3
@@ -132,7 +132,7 @@ export const putItem: {
    *
    * const item = StoredItem.make({
    *   id: ItemId.make("5b0f8a3e-2c41-4c7e-9a55-0f3c1d2e4b6a"),
-   *   sku: "M6", name: "Hex bolt", category: "Components", uom: "BX", description: O.none(),
+   *   sku: "HXB-0616", name: "Hex bolt", category: "Components", uom: "BX", description: O.none(),
    *   unitCost: BigDecimal.make(19n, 2), quantityOnHand: 500, reorderPoint: O.none(),
    *   stocking: active, lotTracked: false, tags: [], firstReceivedOn: O.none(), dimensions: O.none(),
    *   vendors: [], createdAt: DateTime.makeUnsafe(0), createdBy: "Dana", revision: 3
@@ -179,7 +179,7 @@ export const newerOf: {
    *
    * const item = StoredItem.make({
    *   id: ItemId.make("5b0f8a3e-2c41-4c7e-9a55-0f3c1d2e4b6a"),
-   *   sku: "M6", name: "Hex bolt", category: "Components", uom: "BX", description: O.none(),
+   *   sku: "HXB-0616", name: "Hex bolt", category: "Components", uom: "BX", description: O.none(),
    *   unitCost: BigDecimal.make(19n, 2), quantityOnHand: 500, reorderPoint: O.none(),
    *   stocking: active, lotTracked: false, tags: [], firstReceivedOn: O.none(), dimensions: O.none(),
    *   vendors: [], createdAt: DateTime.makeUnsafe(0), createdBy: "Dana", revision: 3
@@ -205,7 +205,7 @@ export const newerOf: {
    *
    * const item = StoredItem.make({
    *   id: ItemId.make("5b0f8a3e-2c41-4c7e-9a55-0f3c1d2e4b6a"),
-   *   sku: "M6", name: "Hex bolt", category: "Components", uom: "BX", description: O.none(),
+   *   sku: "HXB-0616", name: "Hex bolt", category: "Components", uom: "BX", description: O.none(),
    *   unitCost: BigDecimal.make(19n, 2), quantityOnHand: 500, reorderPoint: O.none(),
    *   stocking: active, lotTracked: false, tags: [], firstReceivedOn: O.none(), dimensions: O.none(),
    *   vendors: [], createdAt: DateTime.makeUnsafe(0), createdBy: "Dana", revision: 3

@@ -105,7 +105,7 @@ export const landingUnknown: {
    * **Example** (Allowing the server to have stored the unanswered decision)
    *
    * ```ts
-   * import { landingUnknown } from "@inventory/catalog-web/Draft/DraftHolds.rules"
+   * import { landingUnknown } from "@inventory/catalog-web/Draft/DraftSends.rules"
    * import { State } from "@inventory/catalog-web/Draft/values/State.value"
    * import { decisionOf } from "@inventory/catalog-contract/Import/values/RowDecision.value"
    * import { Side } from "@inventory/catalog-web/Draft/values/Side.value"
@@ -124,7 +124,8 @@ export const landingUnknown: {
    * **Example** (Returning the unsaved row to the pending changes)
    *
    * ```ts
-   * import { landingUnknown } from "@inventory/catalog-web/Draft/DraftHolds.rules"
+   * import * as R from "effect/Record"
+   * import { landingUnknown } from "@inventory/catalog-web/Draft/DraftSends.rules"
    * import { State } from "@inventory/catalog-web/Draft/values/State.value"
    * import { decisionOf } from "@inventory/catalog-contract/Import/values/RowDecision.value"
    * import { Side } from "@inventory/catalog-web/Draft/values/Side.value"
@@ -133,7 +134,7 @@ export const landingUnknown: {
    * const decision = O.some(decisionOf({ accepted: ["uom", "unitCost"] }))
    * const side = Side.make({ decision, madeOn: 5, dates: { "accept:uom": 2 }, here: true, refused: O.none(), overtaken: false })
    *
-   * Object.keys(landingUnknown({ sku: side })(State.make({})).unsent) // => ["sku"]
+   * R.keys(landingUnknown({ sku: side })(State.make({})).unsent) // => ["sku"]
    * ```
    */
   (rows: Sides): (draft: State) => State
@@ -151,7 +152,7 @@ export const notLanded: {
    * **Example** (Keeping only the previous server value after a refused save)
    *
    * ```ts
-   * import { notLanded } from "@inventory/catalog-web/Draft/DraftHolds.rules"
+   * import { notLanded } from "@inventory/catalog-web/Draft/DraftSends.rules"
    * import { State } from "@inventory/catalog-web/Draft/values/State.value"
    * import { decisionOf } from "@inventory/catalog-contract/Import/values/RowDecision.value"
    * import { Side } from "@inventory/catalog-web/Draft/values/Side.value"
@@ -170,7 +171,8 @@ export const notLanded: {
    * **Example** (Returning the unsaved row to the pending changes)
    *
    * ```ts
-   * import { notLanded } from "@inventory/catalog-web/Draft/DraftHolds.rules"
+   * import * as R from "effect/Record"
+   * import { notLanded } from "@inventory/catalog-web/Draft/DraftSends.rules"
    * import { State } from "@inventory/catalog-web/Draft/values/State.value"
    * import { decisionOf } from "@inventory/catalog-contract/Import/values/RowDecision.value"
    * import { Side } from "@inventory/catalog-web/Draft/values/Side.value"
@@ -179,7 +181,7 @@ export const notLanded: {
    * const decision = O.some(decisionOf({ accepted: ["uom", "unitCost"] }))
    * const side = Side.make({ decision, madeOn: 5, dates: { "accept:uom": 2 }, here: true, refused: O.none(), overtaken: false })
    *
-   * Object.keys(notLanded({ sku: side })(State.make({})).unsent) // => ["sku"]
+   * R.keys(notLanded({ sku: side })(State.make({})).unsent) // => ["sku"]
    * ```
    */
   (rows: Sides): (draft: State) => State
@@ -197,7 +199,7 @@ export const outWith: {
    * **Example** (Reading the rows for the current request)
    *
    * ```ts
-   * import { outWith } from "@inventory/catalog-web/Draft/DraftHolds.rules"
+   * import { outWith } from "@inventory/catalog-web/Draft/DraftSends.rules"
    * import { State } from "@inventory/catalog-web/Draft/values/State.value"
    * import { Flight } from "@inventory/catalog-web/Draft/values/Flight.value"
    * import * as O from "effect/Option"
@@ -214,7 +216,7 @@ export const outWith: {
    * **Example** (Ignoring a reply for the previous request)
    *
    * ```ts
-   * import { outWith } from "@inventory/catalog-web/Draft/DraftHolds.rules"
+   * import { outWith } from "@inventory/catalog-web/Draft/DraftSends.rules"
    * import { State } from "@inventory/catalog-web/Draft/values/State.value"
    * import { Flight } from "@inventory/catalog-web/Draft/values/Flight.value"
    * import * as O from "effect/Option"
@@ -244,13 +246,14 @@ export const withoutStray: {
    * **Example** (Clearing the save whose reply has arrived)
    *
    * ```ts
-   * import { withoutStray } from "@inventory/catalog-web/Draft/DraftHolds.rules"
+   * import * as R from "effect/Record"
+   * import { withoutStray } from "@inventory/catalog-web/Draft/DraftSends.rules"
    * import { State } from "@inventory/catalog-web/Draft/values/State.value"
    * import { Stray } from "@inventory/catalog-web/Draft/values/Stray.value"
    *
    * const draft = State.make({ strays: { "3": Stray.make({ rows: {} }) } })
    *
-   * Object.keys(withoutStray(draft, 3).strays) // => []
+   * R.keys(withoutStray(draft, 3).strays) // => []
    * ```
    */
   (draft: State, id: number): State
@@ -260,13 +263,14 @@ export const withoutStray: {
    * **Example** (Keeping the outstanding save on an unrelated reply)
    *
    * ```ts
-   * import { withoutStray } from "@inventory/catalog-web/Draft/DraftHolds.rules"
+   * import * as R from "effect/Record"
+   * import { withoutStray } from "@inventory/catalog-web/Draft/DraftSends.rules"
    * import { State } from "@inventory/catalog-web/Draft/values/State.value"
    * import { Stray } from "@inventory/catalog-web/Draft/values/Stray.value"
    *
    * const draft = State.make({ strays: { "3": Stray.make({ rows: {} }) } })
    *
-   * Object.keys(withoutStray(2)(draft).strays) // => ["3"]
+   * R.keys(withoutStray(2)(draft).strays) // => ["3"]
    * ```
    */
   (id: number): (draft: State) => State

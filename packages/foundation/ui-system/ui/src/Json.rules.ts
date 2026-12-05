@@ -35,6 +35,30 @@ export const stringify = (value: object | null): string => Result.getOrThrowWith
  * @category converting
  */
 export const parse: {
+  /**
+   * Data-first. Reading a saved array.
+   *
+   * **Example** (Reading a saved array)
+   *
+   * ```ts
+   * import { parse } from "@inventory/ui/Json.rules"
+   * import * as Effect from "effect/Effect"
+   *
+   * Effect.runSync(parse("[2,3]")) // => [2, 3]
+   * ```
+   */
   (input: string, options?: SchemaAST.ParseOptions): Effect.Effect<unknown, S.SchemaError>
+  /**
+   * Data-last. Recovering from malformed clipboard JSON.
+   *
+   * **Example** (Recovering from malformed clipboard JSON)
+   *
+   * ```ts
+   * import { parse } from "@inventory/ui/Json.rules"
+   * import * as Effect from "effect/Effect"
+   *
+   * Effect.runSync(Effect.flip(parse()("{")))._tag // => "SchemaError"
+   * ```
+   */
   (options?: SchemaAST.ParseOptions): (input: string) => Effect.Effect<unknown, S.SchemaError>
 } = dual((args) => args.length > 1 || P.isString(args[0]), S.decodeEffect(codec))

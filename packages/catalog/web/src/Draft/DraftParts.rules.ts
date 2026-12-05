@@ -55,7 +55,7 @@ export const withParts: {
    * **Example** (Keeping only the accepted unit)
    *
    * ```ts
-   * import { withParts, partsOf } from "@inventory/catalog-web/Draft/DraftHolds.rules"
+   * import { withParts, partsOf } from "@inventory/catalog-web/Draft/DraftParts.rules"
    * import { decisionOf } from "@inventory/catalog-contract/Import/values/RowDecision.value"
    * import * as O from "effect/Option"
    *
@@ -71,13 +71,14 @@ export const withParts: {
    * **Example** (Removing the acceptance invalidated by a match)
    *
    * ```ts
-   * import { withParts, partsOf } from "@inventory/catalog-web/Draft/DraftHolds.rules"
+   * import { withParts, partsOf } from "@inventory/catalog-web/Draft/DraftParts.rules"
    * import { decisionOf } from "@inventory/catalog-contract/Import/values/RowDecision.value"
    * import * as O from "effect/Option"
    *
    * const decision = O.some(decisionOf({ accepted: ["uom", "unitCost"] }))
    *
-   * partsOf(withParts((part) => part !== "accept:uom")(decision)) // => ["accept:unitCost"]
+   * const kept = withParts((part) => part !== "accept:uom")(decision)
+   * partsOf(kept) // => ["accept:unitCost"]
    * ```
    */
   (stays: (part: string) => boolean): (change: O.Option<RowDecision>) => O.Option<RowDecision>
@@ -135,7 +136,7 @@ export const dateOf: {
    * **Example** (Reading an acceptance carried from revision two)
    *
    * ```ts
-   * import { dateOf } from "@inventory/catalog-web/Draft/DraftHolds.rules"
+   * import { dateOf } from "@inventory/catalog-web/Draft/DraftParts.rules"
    * import { decisionOf } from "@inventory/catalog-contract/Import/values/RowDecision.value"
    * import { Side } from "@inventory/catalog-web/Draft/values/Side.value"
    * import * as O from "effect/Option"
@@ -153,7 +154,7 @@ export const dateOf: {
    * **Example** (Dating a new acceptance to its decision)
    *
    * ```ts
-   * import { dateOf } from "@inventory/catalog-web/Draft/DraftHolds.rules"
+   * import { dateOf } from "@inventory/catalog-web/Draft/DraftParts.rules"
    * import { decisionOf } from "@inventory/catalog-contract/Import/values/RowDecision.value"
    * import { Side } from "@inventory/catalog-web/Draft/values/Side.value"
    * import * as O from "effect/Option"
@@ -192,7 +193,7 @@ export const matchWithin: {
    * **Example** (Finding the first match between two edits)
    *
    * ```ts
-   * import { matchWithin } from "@inventory/catalog-web/Draft/DraftHolds.rules"
+   * import { matchWithin } from "@inventory/catalog-web/Draft/DraftParts.rules"
    * import { State } from "@inventory/catalog-web/Draft/values/State.value"
    * import { decisionOf } from "@inventory/catalog-contract/Import/values/RowDecision.value"
    * import { Side } from "@inventory/catalog-web/Draft/values/Side.value"
@@ -211,7 +212,7 @@ export const matchWithin: {
    * **Example** (Skipping matches after both edits)
    *
    * ```ts
-   * import { matchWithin } from "@inventory/catalog-web/Draft/DraftHolds.rules"
+   * import { matchWithin } from "@inventory/catalog-web/Draft/DraftParts.rules"
    * import { State } from "@inventory/catalog-web/Draft/values/State.value"
    * import { decisionOf } from "@inventory/catalog-contract/Import/values/RowDecision.value"
    * import { Side } from "@inventory/catalog-web/Draft/values/Side.value"
@@ -245,7 +246,7 @@ export const firstSent: {
    * **Example** (Sending the older field before crossing a match)
    *
    * ```ts
-   * import { firstSent, partsOf } from "@inventory/catalog-web/Draft/DraftHolds.rules"
+   * import { firstSent, partsOf } from "@inventory/catalog-web/Draft/DraftParts.rules"
    * import { State } from "@inventory/catalog-web/Draft/values/State.value"
    * import { decisionOf } from "@inventory/catalog-contract/Import/values/RowDecision.value"
    * import { Side } from "@inventory/catalog-web/Draft/values/Side.value"
@@ -264,7 +265,7 @@ export const firstSent: {
    * **Example** (Sending both fields when no match intervenes)
    *
    * ```ts
-   * import { firstSent, partsOf } from "@inventory/catalog-web/Draft/DraftHolds.rules"
+   * import { firstSent, partsOf } from "@inventory/catalog-web/Draft/DraftParts.rules"
    * import { State } from "@inventory/catalog-web/Draft/values/State.value"
    * import { decisionOf } from "@inventory/catalog-contract/Import/values/RowDecision.value"
    * import { Side } from "@inventory/catalog-web/Draft/values/Side.value"
@@ -296,7 +297,7 @@ export const datesOf: {
    * **Example** (Keeping the earlier date of a retained acceptance)
    *
    * ```ts
-   * import { datesOf } from "@inventory/catalog-web/Draft/DraftHolds.rules"
+   * import { datesOf } from "@inventory/catalog-web/Draft/DraftParts.rules"
    * import { decisionOf } from "@inventory/catalog-contract/Import/values/RowDecision.value"
    * import { Side } from "@inventory/catalog-web/Draft/values/Side.value"
    * import * as O from "effect/Option"
@@ -314,7 +315,7 @@ export const datesOf: {
    * **Example** (Dating a newly added undo to the current revision)
    *
    * ```ts
-   * import { datesOf } from "@inventory/catalog-web/Draft/DraftHolds.rules"
+   * import { datesOf } from "@inventory/catalog-web/Draft/DraftParts.rules"
    * import { decisionOf } from "@inventory/catalog-contract/Import/values/RowDecision.value"
    * import { Side } from "@inventory/catalog-web/Draft/values/Side.value"
    * import * as O from "effect/Option"

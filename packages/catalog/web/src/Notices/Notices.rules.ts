@@ -167,7 +167,8 @@ export const withNotice: {
    * const first = Notice.cases.TakenUp.make({ importId: "imp-1", fileName: O.none(), rows: ["row-1"], at: DateTime.makeUnsafe(0) })
    *
    * const next = Notice.cases.TakenUp.make({ ...first, rows: ["row-2"] })
-   * const notices = listOf(withNotice(next)(O.some([first])))
+   * const updated = withNotice(next)(O.some([first]))
+   * const notices = listOf(updated)
    * notices[0]?.rows // => ["row-1", "row-2"]
    * ```
    */

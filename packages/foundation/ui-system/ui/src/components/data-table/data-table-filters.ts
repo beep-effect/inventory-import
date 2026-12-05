@@ -59,7 +59,30 @@ const filterResultsByRow = new WeakMap<object, Record<string, boolean>>()
  * @category predicates
  */
 export const matchesFilter: {
+  /**
+   * Data-last. Reusing a case-insensitive filter across rows.
+   *
+   * **Example** (Reusing a case-insensitive filter across rows)
+   *
+   * ```ts
+   * import { matchesFilter } from "@inventory/ui/components/data-table/data-table-filters"
+   *
+   * const matches = matchesFilter({ operator: "iLike", variant: "text", value: "box" })
+   * ["Blue BOX", "crate"].filter(matches) // => ["Blue BOX"]
+   * ```
+   */
   (filter: Pick<ColumnFilterItem, "operator" | "variant" | "value">): (cellValue: unknown) => boolean
+  /**
+   * Data-first. Finding a substring in a cell.
+   *
+   * **Example** (Finding a substring in a cell)
+   *
+   * ```ts
+   * import { matchesFilter } from "@inventory/ui/components/data-table/data-table-filters"
+   *
+   * matchesFilter("Cardboard box", { operator: "iLike", variant: "text", value: "board" }) // => true
+   * ```
+   */
   (cellValue: unknown, filter: Pick<ColumnFilterItem, "operator" | "variant" | "value">): boolean
 } = dual(2, (cellValue: unknown, filter: Pick<ColumnFilterItem, "operator" | "variant" | "value">): boolean => {
   const { operator, variant, value } = filter
