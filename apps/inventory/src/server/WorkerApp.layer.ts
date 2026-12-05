@@ -1,0 +1,98 @@
+/**
+ * Binds the Website app to Cloudflare when the first request loads this module.
+ *
+ * @packageDocumentation
+ */
+
+import { env, waitUntil } from "cloudflare:workers"
+
+import * as ConfigProvider from "effect/ConfigProvider"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+import * as FetchHttpClient from "effect/http/FetchHttpClient"
+
+import { D1 } from "@beep/d1/D1"
+
+import { SessionIdentityLive } from "@inventory/access-host/SessionIdentity"
+import { SessionLookupLive } from "@inventory/access-host/SessionLookup"
+import { signIn } from "@inventory/access-host/SignIn"
+import { Invariant } from "@inventory/kernel/Invariant"
+
+import { AddressLimit, CounterFailed } from "./AddressLimit.service.ts"
+import { makeApp, toTracedServe } from "./App.layer.ts"
+import { Models, inMemoryHost } from "./Models.service.ts"
+import { RequestTelemetry } from "./RequestTelemetry.service.ts"
+import { collector } from "./Telemetry.layer.ts"
+
+/**
+ * Keeps the request alive until its post-response work settles.
+ *
+ * @category programs
+ */
+export const afterResponse = waitUntil
+
+/**
+ * Builds the Website's router and tracing on its Cloudflare bindings.
+ *
+ * @category constructors
+ */
+export const makeWorkerApp = (afterAnswer: (work: Effect.Effect<void>) => void) => {
+  const settings = ConfigProvider.layer(ConfigProvider.fromUnknown(env))
+
+  // With the MODEL binding, the app uses the model Worker. Plain Vite runs without that binding and hosts the
+  // models in memory. The in-memory host's background work runs under waitUntil after each response.
+  const { models, settled } = O.match(O.fromUndefinedOr(env.MODEL), {
+    onSome: (binding) => ({ models: Models.overBinding(binding), settled: Effect.void }),
+    onNone: () =>
+      import.meta.env.DEV
+        ? inMemoryHost()
+        : {
+            models: Layer.effect(
+              Models,
+              Effect.die(Invariant.make({ message: "The site's Worker has no binding to the model's Worker (MODEL)." }))
+            ),
+            settled: Effect.void
+          }
+  })
+
+  const app = makeApp({
+    database: D1.layer({ db: env.DB }),
+    // Sign-in: the actor comes from the session cookie (@inventory/access-host), and Better Auth answers /api/auth/*.
+    identity: SessionIdentityLive,
+    // Better Auth takes the D1 binding itself. Its work after an answer (rate-limit updates, cleanup) is handed to
+    // `waitUntil`, so the answer does not wait for it and the Worker is not stopped before it is done.
+    auth: signIn({
+      database: env.DB,
+      production: import.meta.env.PROD,
+      backgroundTasks: O.some(waitUntil),
+      rateLimit: true
+    }),
+    production: import.meta.env.PROD,
+    docs: import.meta.env.DEV,
+    // The coarse limit in front of sign-in and the model, on the rate-limit binding (30 a minute for each address).
+    // The binding answers with the platform's promise: taken in here, and a failure of it lets the request on.
+    limit: AddressLimit.counting((key) =>
+      Effect.tryPromise({
+        try: () => env.ABUSE_LIMIT.limit({ key }),
+        catch: (cause) => CounterFailed.make({ cause })
+      }).pipe(Effect.map((counted) => counted.success))
+    ),
+    // The one place the Worker's fetch is chosen: the collector's exporters and the browser's batches go through it.
+    http: FetchHttpClient.layer,
+    models,
+    // The one session lookup, which the identity reads too: here for the forwarding route and the models in memory.
+    sessions: SessionLookupLive
+  }).pipe(Layer.provide(settings))
+
+  return toTracedServe({
+    app,
+    telemetry: RequestTelemetry.layer.pipe(
+      Layer.provide(collector({ production: import.meta.env.PROD })),
+      Layer.provide(FetchHttpClient.layer),
+      Layer.provide(settings)
+    ),
+    afterAnswer: (work) =>
+      Effect.sync(() => afterAnswer(Effect.all([work, settled], { concurrency: 2, discard: true })))
+  })
+}

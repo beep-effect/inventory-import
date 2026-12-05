@@ -654,6 +654,7 @@ What runs after the build
 | `bun run beep app build identity` | Fail when the production Worker bundle carries the test identity or a test layer |
 | `bun run beep app build preview` | Serve the built site and its model Worker on local Alchemy providers, with the site at localhost:4173 |
 | `bun run beep app build report` | Say what each chunk of the browser's build is made of, largest first |
+| `bun run beep app build startup` | Profile the built Website Worker with Wrangler and record active CPU time in the job summary when run in CI |
 
 ### `bun run beep app parity`
 
