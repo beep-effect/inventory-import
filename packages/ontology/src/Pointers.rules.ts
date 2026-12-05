@@ -30,6 +30,7 @@ import * as S from "effect/Schema"
 import * as SchemaAST from "effect/SchemaAST"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
@@ -1255,7 +1256,7 @@ export const pointerFindings: {
 } = dual(
   3,
   (input: PointerInput, enrolled: EnrolledSchemas, variants: VariantSchemas): ReadonlyArray<PointerFinding> => {
-    const context: Context = { ...input, enrolled, local: localOf(input.prefix) }
+    const context: Context = Struct.assign(input, { enrolled, local: localOf(input.prefix) })
     const keys = A.map(input.enrolment, EnrolmentEntry.keyOf)
     const listed = R.keys(enrolled)
     const p1 = [
