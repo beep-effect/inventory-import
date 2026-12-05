@@ -12,7 +12,7 @@ description: Measure the starting point, agree limits and scope, and reduce conf
 | 2 | Settle the per-function limits, cleanup scope, coverage evidence and PR enforcement with Benjamin | done |
 | 3 | Reconcile scan exclusions and coverage inputs, then rank findings by risk and owning package | doing |
 | 4 | Trace inherited dead-code findings and remove confirmed unused code in the agreed scope | doing |
-| 5 | Trace clone groups, verify shared behavior and consolidate the confirmed duplicates | doing |
+| 5 | Trace clone groups, verify shared behavior and consolidate the confirmed duplicates | doing [CLI law clones](history/2026-12-05-cli-law-clones.md) |
 | 6 | Reduce functions above the agreed limits, starting with the highest risk, and exercise the affected paths | doing |
 | 7 | Measure high-CRAP candidates with test coverage, add missing behavior tests, and compare scores | doing |
 | 8 | Verify the agreed PR policy on a passing change and a violating change if enforcement changes | doing [hosted attribution](history/2026-12-05-hosted-attribution.md) |
