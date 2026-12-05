@@ -234,7 +234,34 @@ const containsAll: {
  * @category getters
  */
 export const fromFilter: {
+  /**
+   * Data-last: the properties first, for reading each chip's filter.
+   *
+   * **Example** (An empty-value filter reads back as "is empty")
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   * import * as FilterBehavior from "@beep/table-schema/FilterBehavior"
+   * import { fromFilter } from "@inventory/data-table/QueryEdit.rules"
+   *
+   * O.map(pipe(FilterBehavior.isNull("note"), fromFilter({})), (condition) => condition.operator) // => O.some("IsNotSet")
+   * ```
+   */
   (properties: PropertyTable): (filter: ObjectFilter) => O.Option<Condition>
+  /**
+   * Data-first: the filter and the properties.
+   *
+   * **Example** (An equality reads back as "is")
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import * as FilterBehavior from "@beep/table-schema/FilterBehavior"
+   * import { fromFilter } from "@inventory/data-table/QueryEdit.rules"
+   *
+   * O.map(fromFilter(FilterBehavior.eq("name", "Bolt"), {}), (condition) => condition.operator) // => O.some("Is")
+   * ```
+   */
   (filter: ObjectFilter, properties: PropertyTable): O.Option<Condition>
 } = dual(2, (filter: ObjectFilter, _properties: PropertyTable): O.Option<Condition> =>
   FilterModel.ObjectFilter.matchOrElse(
@@ -980,10 +1007,53 @@ export const setRange: {
  * @category combinators
  */
 export const setRangeOf: {
+  /**
+   * Data-last: the column and the range first, for a pipe from the query.
+   *
+   * **Example** (An end a whole number cannot hold is refused)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   * import * as Result from "effect/Result"
+   * import { IntegerType } from "@beep/table-schema/DataType"
+   * import { PropertyDefinition } from "@beep/table-schema/Property"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { setRangeOf } from "@inventory/data-table/QueryEdit.rules"
+   *
+   * const quantity = { name: "quantity", definition: PropertyDefinition.make({ dataType: IntegerType.make({}) }) }
+   * Result.getFailure(pipe(TableQuery.empty, setRangeOf({ property: quantity }, O.some([10, 21.5])))) // => O.some("Integer")
+   * ```
+   */
   (
     column: { readonly property: PropertyDescription },
     range: O.Option<readonly [number, number]>
   ): (query: TableQuery) => Result.Result<TableQuery, PropertyTypeKind>
+  /**
+   * Data-first: the query, the column and the range.
+   *
+   * **Example** (Set a range and read it back)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   * import * as Result from "effect/Result"
+   * import { IntegerType } from "@beep/table-schema/DataType"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { PropertyDefinition } from "@beep/table-schema/Property"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { rangeChosen, setRangeOf } from "@inventory/data-table/QueryEdit.rules"
+   *
+   * const quantity = { name: "quantity", definition: PropertyDefinition.make({ dataType: IntegerType.make({}) }) }
+   * const query = setRangeOf(TableQuery.empty, { property: quantity }, O.some([10, 20]))
+   * pipe(
+   *   query,
+   *   Result.getSuccess,
+   *   O.flatMap(rangeChosen(PropertyApiName.make("quantity"))),
+   *   O.map(([from, to]) => [from, to])
+   * ) // => O.some([10, 20])
+   * ```
+   */
   (
     query: TableQuery,
     column: { readonly property: PropertyDescription },
@@ -2119,9 +2189,37 @@ export const operatorsFor = (
  * @category getters
  */
 export const operatorsAs: {
+  /**
+   * Data-last: the kind first, for asking it of each column.
+   *
+   * **Example** (A number column with a range offers the bounds)
+   *
+   * ```ts
+   * import { IntegerType } from "@beep/table-schema/DataType"
+   * import { PropertyDefinition } from "@beep/table-schema/Property"
+   * import { operatorsAs } from "@inventory/data-table/QueryEdit.rules"
+   *
+   * const quantity = { name: "quantity", definition: PropertyDefinition.make({ dataType: IntegerType.make({}) }) }
+   * operatorsAs("Number")({ property: quantity, filters: ["Range"] }) // => ["Lt", "Lte", "Gt", "Gte", "Between"]
+   * ```
+   */
   (
     kind: ConditionKind
   ): (column: Pick<ResolvedColumn<never>, "filters" | "property">) => ReadonlyArray<ConditionOperator>
+  /**
+   * Data-first: the column and the kind it is read as.
+   *
+   * **Example** (A unit read as a list of values)
+   *
+   * ```ts
+   * import { StringType } from "@beep/table-schema/DataType"
+   * import { PropertyDefinition } from "@beep/table-schema/Property"
+   * import { operatorsAs } from "@inventory/data-table/QueryEdit.rules"
+   *
+   * const unit = { name: "unit", definition: PropertyDefinition.make({ dataType: StringType.make({}) }) }
+   * operatorsAs({ property: unit, filters: ["Facet", "Blank"] }, "Select") // => ["IsAnyOf", "IsNoneOf", "IsNotSet", "IsSet"]
+   * ```
+   */
   (column: Pick<ResolvedColumn<never>, "filters" | "property">, kind: ConditionKind): ReadonlyArray<ConditionOperator>
 } = dual(
   2,
@@ -2147,7 +2245,39 @@ const isKeptAsText = S.is(PropertyTypeKind.pick(["Decimal", "Long", "Date", "Tim
  * @category converting
  */
 export const operandOf: {
+  /**
+   * Data-last: what was typed first, for reading it as each column's value.
+   *
+   * **Example** (A text is read without the spaces around it)
+   *
+   * ```ts
+   * import * as Result from "effect/Result"
+   * import * as O from "effect/Option"
+   * import { StringType } from "@beep/table-schema/DataType"
+   * import { PropertyDefinition } from "@beep/table-schema/Property"
+   * import { operandOf } from "@inventory/data-table/QueryEdit.rules"
+   *
+   * const name = { name: "name", definition: PropertyDefinition.make({ dataType: StringType.make({}) }) }
+   * Result.getSuccess(operandOf(" Bolt ")({ property: name })) // => O.some("Bolt")
+   * ```
+   */
   (typed: string): (column: { readonly property: PropertyDescription }) => Result.Result<ScalarValue, PropertyTypeKind>
+  /**
+   * Data-first: the column and what was typed.
+   *
+   * **Example** (A whole number does not read a fraction)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import * as Result from "effect/Result"
+   * import { IntegerType } from "@beep/table-schema/DataType"
+   * import { PropertyDefinition } from "@beep/table-schema/Property"
+   * import { operandOf } from "@inventory/data-table/QueryEdit.rules"
+   *
+   * const quantity = { name: "quantity", definition: PropertyDefinition.make({ dataType: IntegerType.make({}) }) }
+   * Result.getFailure(operandOf({ property: quantity }, "21.5")) // => O.some("Integer")
+   * ```
+   */
   (column: { readonly property: PropertyDescription }, typed: string): Result.Result<ScalarValue, PropertyTypeKind>
 } = dual(
   2,
@@ -2231,10 +2361,46 @@ const inOrder: {
  * @category constructors
  */
 export const conditionOfDraft: {
+  /**
+   * Data-last: the operator and what was typed first, for reading the draft of each column.
+   *
+   * **Example** (A range needs both ends)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   * import * as Result from "effect/Result"
+   * import { IntegerType } from "@beep/table-schema/DataType"
+   * import { PropertyDefinition } from "@beep/table-schema/Property"
+   * import { conditionOfDraft } from "@inventory/data-table/QueryEdit.rules"
+   *
+   * const quantity = { name: "quantity", definition: PropertyDefinition.make({ dataType: IntegerType.make({}) }) }
+   * const draft = conditionOfDraft("Between", ["10", ""])({ property: quantity })
+   * pipe(draft, Result.getFailure, O.map((problem) => problem._tag)) // => O.some("OneEnd")
+   * ```
+   */
   (
     operator: ConditionOperator,
     typed: ReadonlyArray<string>
   ): (column: { readonly property: PropertyDescription }) => Result.Result<Condition, DraftProblem>
+  /**
+   * Data-first: the column, the operator and what was typed.
+   *
+   * **Example** (One bound makes one condition)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   * import * as Result from "effect/Result"
+   * import { IntegerType } from "@beep/table-schema/DataType"
+   * import { PropertyDefinition } from "@beep/table-schema/Property"
+   * import { conditionOfDraft } from "@inventory/data-table/QueryEdit.rules"
+   *
+   * const quantity = { name: "quantity", definition: PropertyDefinition.make({ dataType: IntegerType.make({}) }) }
+   * const draft = conditionOfDraft({ property: quantity }, "Gt", ["10"])
+   * pipe(draft, Result.getSuccess, O.map((condition) => condition._tag)) // => O.some("One")
+   * ```
+   */
   (
     column: { readonly property: PropertyDescription },
     operator: ConditionOperator,
