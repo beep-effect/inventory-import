@@ -7,10 +7,15 @@
 import * as A from "effect/Array"
 import * as Str from "effect/String"
 
-import type { DocModel } from "../Docs/DocModel.schema.ts"
+import type { DocModel } from "@beep/doc-model/DocModel.schema"
+
 import type { DocPlace } from "./DocLaw.schema.ts"
 
-/** The refused tags in the model, one finding per occurrence. */
+/**
+ * The refused tags in the model, one finding per occurrence.
+ *
+ * @category getters
+ */
 export const docTags = (model: DocModel.Encoded): ReadonlyArray<DocPlace.Encoded> =>
   A.flatMap(model.modules, ({ file, diagnostics }) =>
     A.map(

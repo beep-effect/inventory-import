@@ -19,7 +19,11 @@ import { WitnessRow } from "@beep/agent-record-model/Witness"
 
 import type { DatedRows } from "./ClaudeWitness.task.ts"
 
-/** The identifiers and digests needed to relate a captured file after its Witness rows have been written. */
+/**
+ * The identifiers and digests needed to relate a captured file after its Witness rows have been written.
+ *
+ * @category models
+ */
 export interface ObservedFile {
   readonly key: string
   readonly scope: string
@@ -31,7 +35,11 @@ export interface ObservedFile {
   readonly spawns: ReadonlyArray<{ readonly child: string; readonly evidence: ReadonlyArray<Sha256> }>
 }
 
-/** Keep the stamped source and recorded spawn evidence while releasing the parsed turns. */
+/**
+ * Keep the stamped source and recorded spawn evidence while releasing the parsed turns.
+ *
+ * @category constructors
+ */
 export const observeFile = (input: {
   readonly key: string
   readonly scope: string
@@ -152,7 +160,11 @@ const appendSameRunClaims = (input: {
     }
 }
 
-/** Each input is one file after collecting its capture segments. */
+/**
+ * Each input is one file after collecting its capture segments.
+ *
+ * @category getters
+ */
 export const relateFiles = (files: ReadonlyArray<ObservedFile>) => {
   const claims: Array<DatedClaim> = []
   const append = (entry: DatedClaim) => {

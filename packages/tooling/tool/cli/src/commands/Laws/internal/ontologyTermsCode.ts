@@ -44,14 +44,26 @@ const textAt: {
   (node: Node, key: string): O.Option<string>
 } = dual(2, (node: Node, key: string): O.Option<string> => O.liftPredicate(node[key], P.isString))
 
-/** The five helpers a record is marked with, as `@inventory/kernel/TermsPointer` names them. */
+/**
+ * The five helpers a record is marked with, as `@inventory/kernel/TermsPointer` names them.
+ *
+ * @category constants
+ */
 export const helperNames: ReadonlyArray<string> = ["aboutClass", "aboutProperty", "aboutScheme", "aboutPath", "noTerm"]
 
-/** What the helpers are made with, in `@beep/vocabulary/Pointer`: a second maker would be a second set of helpers. */
+/**
+ * What the helpers are made with, in `@beep/vocabulary/Pointer`: a second maker would be a second set of helpers.
+ *
+ * @category constants
+ */
 export const makerNames: ReadonlyArray<string> = ["pointerFor", "pathFor", "noTermFor"]
 const tracked: ReadonlyArray<string> = [...helperNames, ...makerNames]
 
-/** One use of a helper: a call, or the helper handed on as a value (`const mark = aboutClass`). */
+/**
+ * One use of a helper: a call, or the helper handed on as a value (`const mark = aboutClass`).
+ *
+ * @category models
+ */
 export interface HelperUse {
   readonly line: number
   /** The helper, by the name it is exported under, whatever the file calls it. */
@@ -64,7 +76,11 @@ export interface HelperUse {
   readonly owner: O.Option<string>
 }
 
-/** One declaration at the top of the module: its name, its line, and every name its text reads. */
+/**
+ * One declaration at the top of the module: its name, its line, and every name its text reads.
+ *
+ * @category models
+ */
 export interface Declaration {
   readonly name: string
   readonly line: number
@@ -73,7 +89,11 @@ export interface Declaration {
   readonly reads: ReadonlyArray<string>
 }
 
-/** One module the file imports or re-exports. */
+/**
+ * One module the file imports or re-exports.
+ *
+ * @category models
+ */
 export interface ImportAt {
   readonly line: number
   readonly specifier: string
@@ -118,7 +138,11 @@ const OntologyTermsRead = S.Union([Read, Stopped]).pipe(
 )
 type OntologyTermsRead = typeof OntologyTermsRead.Type
 
-/** Dispatches on the scanner result. */
+/**
+ * Dispatches on the scanner result.
+ *
+ * @category combinators
+ */
 export const matchOntologyTermsRead = OntologyTermsRead.match
 
 const isString = (node: Node): boolean => node.type === syntaxNodeTypes.Literal && P.isString(node["value"])
@@ -409,7 +433,15 @@ const importing = ["ImportDeclaration", "ExportNamedDeclaration", "ExportAllDecl
 /**
  * What `source` says of the vocabulary's marks.
  *
- * @example readOntologyTerms({ file: "a.ts", source: 'import { vocabulary } from "./Terms.vocab.ts"' })._tag // "Read"
+ * **Example** (What source says of the vocabulary's marks)
+ *
+ * ```ts
+ * import { readOntologyTerms } from "./ontologyTermsCode.ts"
+ *
+ * readOntologyTerms({ file: "a.ts", source: 'import { vocabulary } from "./Terms.vocab.ts"' })._tag // => "Read"
+ * ```
+ *
+ * @category converting
  */
 export const readOntologyTerms = (input: { readonly file: string; readonly source: string }): OntologyTermsRead => {
   const lineOf = linesOf(input.source)

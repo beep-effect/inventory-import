@@ -61,7 +61,11 @@ const insertLine = (input: {
     .returning({ id: activity.id })
 }
 
-/** The members that write and find a failed attempt's line, their statements resolved once. */
+/**
+ * The members that write and find a failed attempt's line, their statements resolved once.
+ *
+ * @category programs
+ */
 export const failedOf = Effect.fnUntraced(function* (
   deps: Pick<ImportStoreKit, "run" | "Ids">
 ): Effect.fn.Return<Pick<ImportStoreShape, "failed" | "confirmFailed">, never, Drizzle> {

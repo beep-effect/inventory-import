@@ -7,7 +7,7 @@ import { SchemaIdiomTell, SchemaPrimitiveHead } from "./SchemaIdiomHints.schema.
  * or `Date`: a field whose schema starts from one of them "decodes to a
  * primitive".
  *
- * @category configuration
+ * @category constants
  */
 export const SCHEMA_PRIMITIVE_HEADS: ReadonlyArray<SchemaPrimitiveHead> = [
   SchemaPrimitiveHead.make({ name: "String", decodes: "string", wire: "string" }),
@@ -41,7 +41,7 @@ export const SCHEMA_PRIMITIVE_HEADS: ReadonlyArray<SchemaPrimitiveHead> = [
  * Suggested names are `effect/Schema`
  * export names without the `S.` prefix; a test asserts each one exists in the generated index.
  *
- * @category configuration
+ * @category constants
  */
 export const SCHEMA_IDIOM_TELLS: ReadonlyArray<SchemaIdiomTell> = [
   SchemaIdiomTell.make({

@@ -3,6 +3,8 @@
  * writes it. The page is written from the three CLIs' help and the `package.json` files it tables
  * (`CommandsPage.rules.ts`); every law's line must run a command of a CLI, so the laws' table names what each holds.
  *
+ * **Details**
+ *
  * No lane edits the page: a command's words change beside the command, the page's own words in
  * `CommandsPage.data.ts`, so two lanes never meet on it.
  *
@@ -40,7 +42,7 @@ const page = "docs/commands.md"
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const commandsPageSentence: (finding: CommandsPageFinding) => Line = CommandsPageFinding.match({
   LawUnresolved: ({ task, line }) =>
@@ -78,9 +80,14 @@ const manifestsOf = Effect.fn("CommandsPage.manifests")(function* (): Effect.fn.
  * The page against what is generated from the CLIs' help and the `package.json` lines, and each law's line against
  * the CLIs; with `write`, the page is written when it differs.
  *
- * @param input - The three CLIs with their help, and whether to write the page.
- * @returns The findings: each law whose line runs no command, then the page stale, written or current.
- * @category rules
+ * **Details**
+ *
+ * `input` — The three CLIs with their help, and whether to write the page.
+ *
+ * Returns the findings: each law whose line runs no command, then the page stale, written or current.
+ *
+ *
+ * @category programs
  */
 export const commandsPage = Effect.fn("CommandsPage.check")(function* (input: {
   readonly targets: ReadonlyArray<LineTarget>

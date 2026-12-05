@@ -12,27 +12,49 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { $I } from "../../internal/identity.ts"
 import { ColumnCandidate } from "./ColumnCandidate.value.ts"
 
-/** The two ways a column of ours stands against the file: found in it, or not. */
+/**
+ * Whether a column of ours was found in the file
+ *
+ * **Details**
+ *
+ * The two ways a column of ours stands against the file: found in it, or not.
+ *
+ * @category models
+ */
 export const ColumnMatchState = LiteralKit(["Matched", "Unmatched"]).pipe(
   $I.annotate("ColumnMatchState", { description: "Whether a column of ours was found in the file" })
 )
 
-/** The decoded value of `ColumnMatchState`. */
 export type ColumnMatchState = typeof ColumnMatchState.Type
-/** The encoded value of `ColumnMatchState`, written out. */
 export declare namespace ColumnMatchState {
+  /**
+   * The encoded value of `ColumnMatchState`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Matched" | "Unmatched"
 }
 
-/** Who found a matched column: the heading's name, or a model. */
+/**
+ * What matched a column: the heading's name, or a model
+ *
+ * **Details**
+ *
+ * Who found a matched column: the heading's name, or a model.
+ *
+ * @category models
+ */
 export const ColumnMatchSource = LiteralKit(["Name", "Model"]).pipe(
   $I.annotate("ColumnMatchSource", { description: "What matched a column: the heading's name, or a model" })
 )
 
-/** The decoded value of `ColumnMatchSource`. */
 export type ColumnMatchSource = typeof ColumnMatchSource.Type
-/** The encoded value of `ColumnMatchSource`, written out. */
 export declare namespace ColumnMatchSource {
+  /**
+   * The encoded value of `ColumnMatchSource`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Name" | "Model"
 }
 
@@ -55,24 +77,51 @@ class UnmatchedColumn extends S.Opaque<UnmatchedColumn, { readonly brand: unique
 ) {}
 
 /**
+ * How a column of ours was found in the file
+ *
+ * **Details**
+ *
  * How a column of ours was found in the file. `Unmatched` blocks the import until the person picks a source. Branch
  * with `ColumnMatch.match`.
+ *
+ * @category models
  */
 export const ColumnMatch = ColumnMatchState.mapMembers(() => Tuple.make(MatchedColumn, UnmatchedColumn)).pipe(
   S.toTaggedUnion("state"),
   $I.annotate("ColumnMatch", { description: "How a column of ours was found in the file" })
 )
 
-/** The decoded value of `ColumnMatch`. */
 export type ColumnMatch = typeof ColumnMatch.Type
-/** Each case of `ColumnMatch`, and `ColumnMatch` as it is encoded. */
 export declare namespace ColumnMatch {
-  /** The column was found in the file. */
+  /**
+   * The column was found in the file.
+   *
+   * @category models
+   */
   export type Matched = Extract<ColumnMatch, { readonly state: "Matched" }>
-  /** No file column was found for it. */
+  /**
+   * No file column was found for it.
+   *
+   * @category models
+   */
   export type Unmatched = Extract<ColumnMatch, { readonly state: "Unmatched" }>
+  /**
+   * The encoded form accepted by the `ColumnMatch` schema.
+   *
+   * @category models
+   */
   export type Encoded = Matched.Encoded | Unmatched.Encoded
+  /**
+   * The serialized Matched case of ColumnMatch, available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Matched {
+    /**
+     * The `Matched` case of `ColumnMatch` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly state: "Matched"
       readonly source: string
@@ -80,7 +129,17 @@ export declare namespace ColumnMatch {
       readonly samples: ReadonlyArray<string>
     }
   }
+  /**
+   * The serialized Unmatched case of ColumnMatch, available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unmatched {
+    /**
+     * The `Unmatched` case of `ColumnMatch` in its serialized form, with `state`, `candidates`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly state: "Unmatched"
       readonly candidates: ReadonlyArray<ColumnCandidate.Encoded>

@@ -19,4 +19,11 @@ function Progress({ className, value, ...props }: React.ComponentProps<typeof Pr
   )
 }
 
-export { Progress }
+export {
+  /**
+   * See how much of a task has finished as the filled portion advances from zero to one hundred percent.
+   *
+   * @category constructors
+   */
+  Progress
+}

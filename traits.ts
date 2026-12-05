@@ -1,8 +1,6 @@
 /**
- * What the Traits server reads when an agent's session starts it (`.mcp.json`, `.codex/config.toml`): the model that
- * judges a file against the rules in `.agents/traits/`, and the files it never reads. The decision model is named by
- * its version because it answers the same on every call; the setup guide's default does not
- * (explorations/traits/research/03-why-the-trial-missed.md). `docs/standards/traits.md` says what a trait is for.
+ * Configures the model that evaluates source files against repository traits. Pinning the model version keeps
+ * evaluations comparable. Generated output, vendored sources and local scratch work are excluded.
  *
  * @packageDocumentation
  */

@@ -10,6 +10,8 @@
  * read past, never as prose, and a link whose text holds a link is no link: its text's links are (an image may hold
  * one, and an autolink inside a link's text is counted beside it).
  *
+ * **Details**
+ *
  * The one thing not to break: the reader errs towards prose. A line it cannot place in a list is read as the list's,
  * so a link in prose is never missed for a code block it is not. What it does not follow is read as prose too: an HTML
  * block (`<details>` and the like) and a link written in HTML (`<a href>`, not counted), and a reference definition
@@ -669,7 +671,11 @@ const headingsOf = (block: ProseBlock): ReadonlyArray<WrittenHeading> =>
               : setextOf(block.lines)
       })
 
-/** Physical prose lines outside code, HTML comments and quoted examples, with their original line numbers. */
+/**
+ * Physical prose lines outside code, HTML comments and quoted examples, with their original line numbers.
+ *
+ * @category getters
+ */
 export const visibleLines = (text: string): ReadonlyArray<string> => {
   const lines = A.map(Str.split(/\r?\n/)(text), (value, number) => ({ number, text: value }))
   const visible = A.map(lines, () => "")
@@ -682,7 +688,11 @@ export const visibleLines = (text: string): ReadonlyArray<string> => {
   return visible
 }
 
-/** Leading-pipe rows outside code and quotations. */
+/**
+ * Leading-pipe rows outside code and quotations.
+ *
+ * @category getters
+ */
 export const tableLines = (text: string): ReadonlyArray<string> =>
   A.map(visibleLines(text), (line) => (/^[ \t]*\|/.test(line) ? line : ""))
 
@@ -692,7 +702,7 @@ export const tableLines = (text: string): ReadonlyArray<string> =>
  * underlined with `=` or `-`); one inside a block quote or a list item is the quote's or the item's and is not read
  * as the body's.
  *
- * @category rules
+ * @category getters
  */
 export const readBody = (body: Body): ReadBody => {
   const lines = A.map(Str.split(/\r?\n/)(body.text), (text, index) => ({ number: body.first + index, text }))
@@ -708,7 +718,7 @@ export const readBody = (body: Body): ReadBody => {
 /**
  * Every link a body writes, outside code, in the order written, each with the line of the file its destination is on.
  *
- * @category rules
+ * @category getters
  */
 export const writtenLinks = (body: Body): ReadonlyArray<WrittenLink> => readBody(body).links
 

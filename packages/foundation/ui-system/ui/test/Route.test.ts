@@ -51,7 +51,7 @@ it("reads the query from the first question mark, so a question mark in a search
   registry.dispose()
 })
 
-// Pinned for goals/ui-grammar: the screens that ask before the page is left listen for this event by name.
+// Screens that confirm navigation listen for this exact event name.
 it("sends the event inventory:leaving-app before it leaves the page", () => {
   expect(leavingApp).toBe("inventory:leaving-app")
   const said: Array<string> = []

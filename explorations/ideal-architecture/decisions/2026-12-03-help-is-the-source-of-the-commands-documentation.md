@@ -3,6 +3,9 @@ type: Decision
 title: "--help is the source of the commands' documentation, and no skill lists them"
 date: 2026-12-03
 state: answered
+governs:
+  - packages/tooling/tool/cli/src/commands/Docs/CommandsPage.schema.ts
+  - packages/foundation/primitive/cli-help/src/HelpTree.schema.ts
 ---
 
 The census of 2026-12-03 found `beep check` and its eight children with no description in `--help` (their text lives

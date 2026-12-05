@@ -5,6 +5,8 @@
  * key of an `S.TaggedUnion` or a `Data.TaggedEnum`, in every code file git would commit under `apps/` and `packages/`,
  * tests included, with the PascalCase word to write: an acronym as one word, so `CSV` is refused too. Each member is 1.
  *
+ * **Details**
+ *
  * A word a third party defines or reads as written keeps its spelling, and so does a member kept by a decision (one
  * that mirrors a name, a word people write by hand in our documents, a word in an address): the call carries the mark
  * `// literal-case: <why>` on the line above it, so the exception is said where it is made. A mark with no why is
@@ -44,14 +46,22 @@ import { isVendoredUi } from "./internal/uiPackages.ts"
 /** The standard the law holds, from the root: every sentence points to it. */
 const standard = "docs/standards/schema-first.md"
 
-/** The folders the law reads, from the root, each with its closing slash. */
+/**
+ * The folders the law reads, from the root, each with its closing slash.
+ *
+ * @category predicates
+ */
 export const literalCaseRead: ReadonlyArray<string> = ["apps/", "packages/"]
 
 /**
+ * Every literal member and tag is PascalCase or marked with why, or a refusal and each place
+ *
+ * **Details**
+ *
  * What `laws literal-case` finds: nothing; a refusal and each member; a mark with no why; that git could not list
  * the files; and a file it could not read.
  *
- * @category schemas
+ * @category models
  */
 export const LiteralCaseFinding = S.TaggedUnion({
   Clean: {},
@@ -78,19 +88,14 @@ export const LiteralCaseFinding = S.TaggedUnion({
   })
 )
 
-/**
- * The decoded value of `LiteralCaseFinding`.
- *
- * @category models
- */
 export type LiteralCaseFinding = typeof LiteralCaseFinding.Type
 
-/**
- * The encoded value of `LiteralCaseFinding`, written out.
- *
- * @category models
- */
 export declare namespace LiteralCaseFinding {
+  /**
+   * The encoded form accepted by the `LiteralCaseFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | { readonly _tag: "Clean" }
     | { readonly _tag: "Broken" }
@@ -107,7 +112,7 @@ const notRead = `${A.join(literalCaseRead, " and ")} are read, tests included, b
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const literalCaseSentence: (finding: LiteralCaseFinding) => Line = LiteralCaseFinding.match({
   Clean: () => out(`literal-case:check OK  every literal member and tag is PascalCase or marked with why (${notRead})`),
@@ -175,7 +180,7 @@ const placesIn = Effect.fn("LiteralCase.placesIn")(function* (
  * Reads every code file git would commit under `apps/` and `packages/`, tests included, from the repository's root,
  * but the vendored ui components and hooks, a package with a `vendor.json` and the kit's hashed files.
  *
- * @category rules
+ * @category programs
  */
 export const literalCase = Effect.fn("LiteralCase.literalCase")(function* (): Effect.fn.Return<
   ReadonlyArray<LiteralCaseFinding>,

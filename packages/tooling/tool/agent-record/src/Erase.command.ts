@@ -182,7 +182,11 @@ const runErase = Effect.fn("agents.erase")(function* (input: {
 const optionalText = (input: { readonly name: string; readonly description: string }) =>
   Flag.String(input.name).pipe(Flag.withDescription(input.description), Flag.optional)
 
-/** Erase uses the dedicated Worker token and the existing rebuild token. */
+/**
+ * Erase uses the dedicated Worker token and the existing rebuild token.
+ *
+ * @category programs
+ */
 export const eraseCommand = Command.make(
   "erase",
   {

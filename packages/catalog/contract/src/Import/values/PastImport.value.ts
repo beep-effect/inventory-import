@@ -15,8 +15,14 @@ import { ImportId } from "../../values/ImportId.id.ts"
 import { ImportStatus } from "./ImportStatus.value.ts"
 
 /**
+ * One import that was confirmed at least once, so its result can be opened again
+ *
+ * **Details**
+ *
  * One import that was confirmed at least once, as a list shows it so the person can open its result again: the file,
  * who confirmed it last and when, and how many of its items are stored now, counted from the items themselves.
+ *
+ * @category models
  */
 export class PastImport extends S.Opaque<PastImport, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -40,8 +46,12 @@ export class PastImport extends S.Opaque<PastImport, { readonly brand: unique sy
     })
   )
 ) {}
-/** `PastImport` on the wire. */
 export declare namespace PastImport {
+  /**
+   * `PastImport` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly id: string
     readonly fileName: string

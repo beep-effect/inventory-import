@@ -3,6 +3,8 @@ type: Decision
 title: "Four groups of numbers become metrics, and no metric carries a tenant"
 date: 2026-11-29
 state: answered
+governs:
+  - packages/foundation/primitive/observability/src/Keys.vocab.ts#MetricLabel
 reversal: "Remove the instruments; the numbers stay on spans."
 ---
 

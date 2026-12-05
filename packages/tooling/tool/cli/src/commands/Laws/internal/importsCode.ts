@@ -39,6 +39,8 @@ const writtenOf = (source: Node): O.Option<string> =>
 /**
  * One import as written: the module it names, whether it is `import type`, which loads nothing, and whether it hands
  * what it names on (`export … from`, `export * from`).
+ *
+ * @category models
  */
 export interface WrittenImport {
   readonly specifier: string
@@ -57,7 +59,15 @@ const isTypeOnly = (node: Node): boolean =>
  * re-export. An import that
  * marks each name `type` (`import { type A } from "x"`) is not: the module is still loaded.
  *
- * @example readWrittenImports({ file: "a.ts", source: 'import type { A } from "x"' }) // [{ specifier: "x", typeOnly: true, reexport: false }]
+ * **Example** (Distinguishing a type import from a re-export)
+ *
+ * ```ts
+ * import { readWrittenImports } from "./importsCode.ts"
+ *
+ * readWrittenImports({ file: "a.ts", source: 'import type { A } from "x"' }) // => [{ specifier: "x", typeOnly: true, reexport: false }]
+ * ```
+ *
+ * @category converting
  */
 export const readWrittenImports = (input: {
   readonly file: string
@@ -100,7 +110,15 @@ export const readWrittenImports = (input: {
 /**
  * Every module specifier `source` imports or re-exports, in the order written.
  *
- * @example readImports({ file: "a.ts", source: 'import * as A from "effect/Array"' }) // ["effect/Array"]
+ * **Example** (Every module specifier source imports or re-exports, in the order written)
+ *
+ * ```ts
+ * import { readImports } from "./importsCode.ts"
+ *
+ * readImports({ file: "a.ts", source: 'import * as A from "effect/Array"' }) // => ["effect/Array"]
+ * ```
+ *
+ * @category converting
  */
 export const readImports = (input: { readonly file: string; readonly source: string }): ReadonlyArray<string> =>
   A.map(readWrittenImports(input), (written) => written.specifier)

@@ -272,5 +272,9 @@ export const formIssueFormatterWith = ({
   return SchemaIssue.makeFormatterStandardSchemaV1({ leafHook, checkHook })
 }
 
-/** Build the standard field formatter once per reader. */
+/**
+ * Build the standard formatter once per reader. An explicit annotation keeps the field author's original instructions.
+ *
+ * @category constructors
+ */
 export const formIssueFormatter = (words: WordsShape) => formIssueFormatterWith({ words, fieldCheck: () => undefined })

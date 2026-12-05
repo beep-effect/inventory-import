@@ -2,6 +2,8 @@
  * `infra plan-check <file>`: the deploy workflow's guard between a stage's plan and its deploy; reads a file and
  * reaches no account, so anyone may run it.
  *
+ * **Details**
+ *
  * `infra setup` prepares the first deploy from an interactive workstation terminal. Its 1Password calls use the
  * PATH shim. `--dry-run` prints the steps without invoking tools.
  *
@@ -94,7 +96,11 @@ const flags = {
 const saidAndFailed = (stopped: { readonly message: string }): Effect.Effect<never, CheckFailed> =>
   Console.error(stopped.message).pipe(Effect.andThen(Effect.fail(CheckFailed.make({}))))
 
-/** `infra setup`. */
+/**
+ * `infra setup`.
+ *
+ * @category programs
+ */
 export const infraSetupCommand = Command.make(
   "setup",
   flags,
@@ -138,7 +144,11 @@ const planFile = Argument.String("file").pipe(
   Argument.withDescription("The file `alchemy deploy --dry-run` printed the stage's plan to")
 )
 
-/** `infra plan-check <file>`: guards the app's database and the model Worker's Durable Object records. */
+/**
+ * `infra plan-check <file>`: guards the app's database and the model Worker's Durable Object records.
+ *
+ * @category programs
+ */
 export const infraPlanCheckCommand = Command.make(
   "plan-check",
   {
@@ -161,6 +171,8 @@ export const infraPlanCheckCommand = Command.make(
 
 /**
  * `infra export --stage <name>`: a dump of a stage's database into a private file under the workstation user's home.
+ *
+ * @category programs
  */
 export const infraExportCommand = Command.make(
   "export",
@@ -217,7 +229,11 @@ export const infraExportCommand = Command.make(
   })
 )
 
-/** `infra dev`: the Dev stack on Alchemy's local providers, empty on every start. */
+/**
+ * `infra dev`: the Dev stack on Alchemy's local providers, empty on every start.
+ *
+ * @category programs
+ */
 export const infraDevCommand = Command.make("dev", {}, () => runTool(tools.infraDev)).pipe(
   Command.withShortDescription(
     "The app's Dev stack on Alchemy's local providers (packages/infra/src/InventoryDev.stack.ts), empty on every start; it reaches no account"
@@ -228,7 +244,11 @@ export const infraDevCommand = Command.make("dev", {}, () => runTool(tools.infra
   example({ does: "Runs the app's Dev stack on Alchemy's local providers, empty, reaching no account" })
 )
 
-/** The `infra` group. */
+/**
+ * The `infra` group.
+ *
+ * @category programs
+ */
 export const infraCommand = Command.make("infra").pipe(
   Command.withDescription(
     "What is deployed: the owner's setup before a first deploy, the guard on a plan, a dump of a stage's database, and the Dev stack run locally"

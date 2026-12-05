@@ -12,7 +12,11 @@ import { absentAsNone } from "@beep/schema/Wire"
 
 import { $I } from "../../internal/identity.ts"
 
-/** One cell as the reader found it: `text` with nothing coerced, and `shown` when Excel displays it differently. */
+/**
+ * One cell as the reader found it: `text` with nothing coerced, and `shown` when Excel displays it differently
+ *
+ * @category models
+ */
 export class StagedCell extends S.Opaque<StagedCell, { readonly brand: unique symbol }>()(
   S.Struct({
     text: S.String.check(S.isMaxLength(32767)).annotateKey({
@@ -34,8 +38,12 @@ export class StagedCell extends S.Opaque<StagedCell, { readonly brand: unique sy
     O.match(cell.shown, { onNone: () => cell.text, onSome: identity })
 }
 
-/** The encoded value of `StagedCell`, written out. */
 export declare namespace StagedCell {
+  /**
+   * The encoded value of `StagedCell`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly text: string
     readonly shown?: string
@@ -46,6 +54,16 @@ export declare namespace StagedCell {
  * What a cell shows the person: what Excel displays when that differs from its value, else its value. A CSV cell has
  * no display of its own, so it shows its text.
  *
- * @example shownText(StagedCell.make({ text: "45306", shown: O.some("2024-01-15") })) // "2024-01-15"
+ * **Example** (Preferring the date displayed in a spreadsheet)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
+ * import { shownText } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
+ *
+ * shownText(StagedCell.make({ text: "45306", shown: O.some("2024-01-15") })) // => "2024-01-15"
+ * ```
+ *
+ * @category formatting
  */
 export const shownText = StagedCell.shownText

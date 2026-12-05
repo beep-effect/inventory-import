@@ -20,12 +20,22 @@ const noticeTime = S.Finite.check(S.isBetween({ minimum: -8.64e15, maximum: 8.64
   S.decodeTo(S.DateTimeUtcFromMillis, SchemaTransformation.transform({ decode: Math.trunc, encode: identity }))
 )
 
-/** Whether an entry has a timestamp that can be read as a UTC date. */
+/**
+ * Whether an entry has a timestamp that can be read as a UTC date.
+ *
+ * @category predicates
+ */
 export const hasNoticeTime = S.is(S.Struct({ at: S.toEncoded(noticeTime) }))
 
 /**
+ * What a tab says of the person's unsaved decisions, until it is dismissed
+ *
+ * **Details**
+ *
  * One thing a tab says until it is dismissed: rows of one import another tab of the person's took up, or decisions of
  * theirs let go because the import was removed. `at` is when, in milliseconds.
+ *
+ * @category models
  */
 export const Notice = S.TaggedUnion({
   TakenUp: {
@@ -54,11 +64,25 @@ export const Notice = S.TaggedUnion({
 }).pipe(
   $I.annotate("Notice", { description: "What a tab says of the person's unsaved decisions, until it is dismissed" })
 )
-/** The decoded value of `Notice`. */
 export type Notice = typeof Notice.Type
 export declare namespace Notice {
+  /**
+   * Narrows `Notice` to records whose `_tag` is `"TakenUp"`.
+   *
+   * @category models
+   */
   export type TakenUp = Extract<Notice, { readonly _tag: "TakenUp" }>
+  /**
+   * The wire representation of the `TakenUp` case of `Notice` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace TakenUp {
+    /**
+     * The `TakenUp` case of `Notice` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "TakenUp"
       readonly importId: string
@@ -68,8 +92,23 @@ export declare namespace Notice {
       readonly at: number
     }
   }
+  /**
+   * Narrows `Notice` to records whose `_tag` is `"Removed"`.
+   *
+   * @category models
+   */
   export type Removed = Extract<Notice, { readonly _tag: "Removed" }>
+  /**
+   * The wire representation of the `Removed` case of `Notice` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Removed {
+    /**
+     * The `Removed` case of `Notice` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Removed"
       readonly importId: string
@@ -80,5 +119,10 @@ export declare namespace Notice {
       readonly at: number
     }
   }
+  /**
+   * The encoded form accepted by the `Notice` schema.
+   *
+   * @category models
+   */
   export type Encoded = TakenUp.Encoded | Removed.Encoded
 }

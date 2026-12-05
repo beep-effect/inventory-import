@@ -109,7 +109,7 @@ const auth = json({ loggedIn: true, apiProvider: "firstParty", authMethod: "clau
 
 fixtures("docs loop through public command", (spec) => {
   spec.effect(
-    "recovers interrupted publication and produces exactly one reviewed package PR",
+    "recovers publication, opens one reviewed package PR and can apply the same review locally",
     () =>
       inTree(
         initial,
@@ -242,20 +242,23 @@ fixtures("docs loop through public command", (spec) => {
               )
             })
           )
+          const gitPhases = [
+            { phase: "Commit", argument: "commit" },
+            { phase: "Push", argument: "push" },
+            { phase: "Switch", argument: "switch" }
+          ] as const
           const fakeRun: Repo["Service"]["run"] = dual(
             (input) => P.isString(input[0]),
             (command: string, args: ReadonlyArray<string>, options?: RepoOptions) => {
               if (command === "bun")
-                return Ref.get(phase).pipe(Effect.map((current) => (current === "Check" ? refusedTool : ok())))
-              if (
-                command === "git" &&
-                (A.contains(args, "commit") || A.contains(args, "push") || A.contains(args, "switch"))
-              )
+                return Ref.get(phase).pipe(
+                  Effect.map((current) => (current === "Check" || current === "ApplyOnly" ? refusedTool : ok()))
+                )
+              const matchingPhases = A.filter(gitPhases, ({ argument }) => A.contains(args, argument))
+              if (command === "git" && A.isReadonlyArrayNonEmpty(matchingPhases))
                 return Ref.get(phase).pipe(
                   Effect.flatMap((current) =>
-                    (current === "Commit" && A.contains(args, "commit")) ||
-                    (current === "Push" && A.contains(args, "push")) ||
-                    (current === "Switch" && A.contains(args, "switch"))
+                    current === "ApplyOnly" || A.some(matchingPhases, ({ phase }) => phase === current)
                       ? Effect.succeed(refusedTool)
                       : repo.run(command, args, options)
                   )
@@ -284,14 +287,18 @@ fixtures("docs loop through public command", (spec) => {
               )
             )
           })
-          const run = cli(["loop", "@fixture/first"]).pipe(
-            Effect.provideService(GitHub, resumedGitHub),
-            Effect.provideService(Repo, Repo.of({ ...repo, run: fakeRun })),
-            Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, fakeSpawner),
-            withEnv({})
-          )
+          const loop = (...flags: ReadonlyArray<string>) =>
+            cli(["loop", "@fixture/first", ...flags]).pipe(
+              Effect.provideService(GitHub, resumedGitHub),
+              Effect.provideService(Repo, Repo.of({ ...repo, run: fakeRun })),
+              Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, fakeSpawner),
+              withEnv({})
+            )
+          const run = loop()
           const declined = yield* Effect.flip(run)
           expect(declined).toBeInstanceOf(Error)
+          const callsAfterDecline = yield* Ref.get(calls)
+          expect(callsAfterDecline).toBe(4)
           const afterDecline = yield* git("status", "--porcelain")
           expect(afterDecline).toBe("")
 
@@ -407,6 +414,27 @@ fixtures("docs loop through public command", (spec) => {
           expect(afterRepeat).toBe(beforeRepeat)
           const published = yield* Ref.get(github.created)
           expect(published).toHaveLength(1)
+
+          yield* git("switch", "--detach", "origin/main")
+          const localBase = yield* git("rev-parse", "HEAD")
+          yield* Ref.set(phase, "ApplyOnly")
+          const applyOnly = loop("--apply-only")
+          yield* applyOnly
+          const headAfterApply = yield* git("rev-parse", "HEAD")
+          expect(headAfterApply).toBe(localBase)
+          const branchAfterApply = yield* git("branch", "--show-current")
+          expect(branchAfterApply).toBe("")
+          const stagedAfterApply = yield* git("diff", "--cached", "--name-only")
+          expect(stagedAfterApply).toBe("")
+          const textAfterApply = yield* repo.text(repo.join(repo.root, first))
+          expect(textAfterApply).toBe(now)
+          const createdAfterApply = yield* Ref.get(github.created)
+          expect(createdAfterApply).toHaveLength(1)
+          const reviewedLocally = yield* Ref.get(calls)
+          expect(reviewedLocally).toBeGreaterThan(afterRepeat)
+          yield* applyOnly
+          const callsAfterSecondApply = yield* Ref.get(calls)
+          expect(callsAfterSecondApply).toBe(reviewedLocally)
         })
       ),
     30_000

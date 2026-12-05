@@ -1,5 +1,5 @@
 /**
- * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 3); no longer as its registry has it.
+ * Sidebar controls share their provider’s open state and respond to the phone-width breakpoint.
  *
  * @packageDocumentation
  */
@@ -51,7 +51,7 @@ type SidebarContextProps = {
 const SidebarContext = React.createContext<SidebarContextProps | null>(null)
 
 function useSidebar() {
-  // The parts read what the provider was drawn with (its `open` prop and handler), as faceted.tsx and sortable.tsx do;
+  // The parts read what the provider was drawn with (its `open` prop and handler);
   // an atom would need them written during the draw or after it, in an effect.
   // oxlint-disable-next-line no-restricted-properties
   const context = React.useContext(SidebarContext)
@@ -86,7 +86,7 @@ interface SidebarInstance {
 
 /**
  * One sidebar's instance, made for each provider (its `useId`). It outlives a second with nobody reading it, so the one
- * read in the draw is the one mounted after it (a batch 2 lesson: let go at once, the store made a second).
+ * read in the draw is the one mounted after it.
  */
 const sidebarInstance = Atom.family((instance: string) =>
   Atom.readable((get): SidebarInstance => {
@@ -109,7 +109,7 @@ const sidebarInstance = Atom.family((instance: string) =>
       document.cookie = `${SIDEBAR_COOKIE_NAME}=${openState}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}`
     }
     const setOpenMobile = (open: boolean) => registry.set(sidebarOpenMobile(instance), open)
-    // Helper to toggle the sidebar.
+    // At phone widths, toggles the mobile sheet. At wider widths, toggles the desktop sidebar and writes its new state to the sidebar cookie.
     const toggleSidebar = () =>
       registry.get(phoneWidth) ? setOpenMobile(!registry.get(sidebarOpenMobile(instance))) : setOpen((open) => !open)
     return { drawn, setOpen, setOpenMobile, toggleSidebar, keep: keepOne() }
@@ -715,28 +715,148 @@ function SidebarMenuSubButton({
 }
 
 export {
+  /**
+   * Navigate the application using an expanded, collapsed or mobile sidebar.
+   *
+   * @category constructors
+   */
   Sidebar,
+  /**
+   * Browse the scrollable navigation between the sidebar header and footer.
+   *
+   * @category constructors
+   */
   SidebarContent,
+  /**
+   * Reach persistent items at the bottom of the sidebar.
+   *
+   * @category constructors
+   */
   SidebarFooter,
+  /**
+   * Browse related destinations under one sidebar section.
+   *
+   * @category constructors
+   */
   SidebarGroup,
+  /**
+   * Invoke an action from a sidebar section’s heading.
+   *
+   * @category constructors
+   */
   SidebarGroupAction,
+  /**
+   * Browse the entries belonging to a sidebar section.
+   *
+   * @category constructors
+   */
   SidebarGroupContent,
+  /**
+   * Identify a section of sidebar navigation.
+   *
+   * @category constructors
+   */
   SidebarGroupLabel,
+  /**
+   * Find the controls at the top of the sidebar.
+   *
+   * @category constructors
+   */
   SidebarHeader,
+  /**
+   * Type into a field styled for use inside the sidebar.
+   *
+   * @category constructors
+   */
   SidebarInput,
+  /**
+   * View the main page beside the sidebar in an inset layout.
+   *
+   * @category constructors
+   */
   SidebarInset,
+  /**
+   * Browse a list of sidebar navigation entries.
+   *
+   * @category constructors
+   */
   SidebarMenu,
+  /**
+   * Invoke a secondary action alongside a menu entry.
+   *
+   * @category constructors
+   */
   SidebarMenuAction,
+  /**
+   * Read a count or status beside a sidebar menu entry.
+   *
+   * @category constructors
+   */
   SidebarMenuBadge,
+  /**
+   * Activate a sidebar entry and recognize the currently active destination.
+   *
+   * @category constructors
+   */
   SidebarMenuButton,
+  /**
+   * Keep one navigation control with its optional badge and secondary action.
+   *
+   * @category constructors
+   */
   SidebarMenuItem,
+  /**
+   * See a placeholder for a navigation entry while it loads.
+   *
+   * @category constructors
+   */
   SidebarMenuSkeleton,
+  /**
+   * Browse child destinations within a sidebar entry.
+   *
+   * @category constructors
+   */
   SidebarMenuSub,
+  /**
+   * Follow a nested sidebar destination.
+   *
+   * @category constructors
+   */
   SidebarMenuSubButton,
+  /**
+   * Identify one child entry in a nested navigation list.
+   *
+   * @category constructors
+   */
   SidebarMenuSubItem,
+  /**
+   * Share the open and collapsed state between the sidebar and its controls.
+   *
+   * @category constructors
+   */
   SidebarProvider,
+  /**
+   * Toggle the sidebar from the narrow control along its edge.
+   *
+   * @category constructors
+   */
   SidebarRail,
+  /**
+   * Distinguish adjacent sections of the sidebar.
+   *
+   * @category constructors
+   */
   SidebarSeparator,
+  /**
+   * Open or collapse the sidebar using its toggle button.
+   *
+   * @category constructors
+   */
   SidebarTrigger,
+  /**
+   * Read and change sidebar state from a descendant of its provider.
+   *
+   * @category getters
+   */
   useSidebar
 }

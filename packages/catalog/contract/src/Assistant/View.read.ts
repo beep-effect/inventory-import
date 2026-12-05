@@ -17,13 +17,29 @@ import { $I } from "../internal/identity.ts"
 import { AnsweredBy } from "../values/AnsweredBy.value.ts"
 import { ViewChange } from "./values/ViewChange.value.ts"
 
-/** The longest request a person can type, in characters. */
+/**
+ * The longest request a person can type, in characters.
+ *
+ * @category constants
+ */
 export const maxPrompt = 300
 
-/** The closed set of comparisons per type of column, kept where the column that checks against it is. */
+/**
+ * The closed set of comparisons per type of column, kept where the column that checks against it is.
+ *
+ * @category constants
+ */
 export { operatorsFor } from "./values/CatalogColumn.value.ts"
 
-/** A request the assistant could turn into changes, and who read it. */
+/**
+ * The changes a request asked for, and who read it
+ *
+ * **Details**
+ *
+ * A request the assistant could turn into changes, and who read it.
+ *
+ * @category models
+ */
 export class ViewAnswer extends S.Opaque<ViewAnswer, { readonly brand: unique symbol }>()(
   S.Struct({
     changes: S.Array(ViewChange).annotateKey({
@@ -36,8 +52,12 @@ export class ViewAnswer extends S.Opaque<ViewAnswer, { readonly brand: unique sy
     )
   }).pipe($I.annotate("ViewAnswer", { description: "The changes a request asked for, and who read it" }))
 ) {}
-/** `ViewAnswer` on the wire. */
 export declare namespace ViewAnswer {
+  /**
+   * `ViewAnswer` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly changes: ReadonlyArray<ViewChange.Encoded>
     readonly answeredBy: AnsweredBy.Encoded
@@ -45,7 +65,15 @@ export declare namespace ViewAnswer {
   }
 }
 
-/** A request the assistant would not apply, said for the person. Nothing in the view changes. */
+/**
+ * A request the assistant would not apply, said for the person
+ *
+ * **Details**
+ *
+ * A request the assistant would not apply, said for the person. Nothing in the view changes.
+ *
+ * @category models
+ */
 export class ViewRefusal extends S.Opaque<ViewRefusal, { readonly brand: unique symbol }>()(
   S.Struct({
     reason: S.String.annotateKey({ description: "What could not be done and what to try, for the person" }),
@@ -60,8 +88,12 @@ export class ViewRefusal extends S.Opaque<ViewRefusal, { readonly brand: unique 
     })
   )
 ) {}
-/** `ViewRefusal` on the wire. */
 export declare namespace ViewRefusal {
+  /**
+   * `ViewRefusal` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly reason: string
     readonly answeredBy: AnsweredBy.Encoded
@@ -69,15 +101,26 @@ export declare namespace ViewRefusal {
   }
 }
 
-/** The outcome of a request: changes to apply, or a refusal. Answered with 200 either way. */
+/**
+ * The changes to apply to the view, or why none will be applied
+ *
+ * **Details**
+ *
+ * The outcome of a request: changes to apply, or a refusal. Answered with 200 either way.
+ *
+ * @category models
+ */
 export const ViewOutcome = S.Result(ViewAnswer, ViewRefusal).pipe(
   $I.annotate("ViewOutcome", {
     description: "The changes to apply to the view, or why none will be applied"
   })
 )
-/** The decoded value of `ViewOutcome`. */
 export type ViewOutcome = typeof ViewOutcome.Type
-/** `ViewOutcome` on the wire. */
 export declare namespace ViewOutcome {
+  /**
+   * `ViewOutcome` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = Result.Result<ViewAnswer.Encoded, ViewRefusal.Encoded>
 }

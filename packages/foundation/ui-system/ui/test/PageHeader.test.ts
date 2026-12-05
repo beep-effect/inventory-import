@@ -41,8 +41,8 @@ const drawOnAPhone = (element: React.ReactElement) => {
 const withoutSlots = Str.replaceAll(/ data-slot="(page-header|views)[a-z-]*"/g, "")
 
 /**
- * The markup the props form of `PageHeader`, `Views` and the two skeletons rendered before the flat compound,
- * captured from that code with these same inputs (ui-grammar step 4). Nothing a person sees may change.
+ * Expected markup for the title, actions, views and both skeletons. Each composition preserves the same visible
+ * content and layout.
  */
 const before = {
   titleAlone:
@@ -149,7 +149,7 @@ it("names each part with its data-slot", () => {
 })
 
 it("wraps the grey line on a phone, so the result's who, when and values fixed are all read, and keeps it one line on a desk", () => {
-  // DECISIONS.md "Known wrong or missing", line 4: the Result step's line was cut to one line on a phone.
+  // The import result summary must wrap on a phone so its counts remain visible.
   const line = h(PageHeaderLine, null, "Dana Whitfield · Dec 3, 2026, 3:58 AM · 41 values fixed for you in 30 rows")
   expect(drawOnAPhone(line)).toBe(
     '<p data-slot="page-header-line" class="mt-0.5 text-sm wrap-break-word text-muted-foreground tabular-nums">Dana Whitfield · Dec 3, 2026, 3:58 AM · 41 values fixed for you in 30 rows</p>'

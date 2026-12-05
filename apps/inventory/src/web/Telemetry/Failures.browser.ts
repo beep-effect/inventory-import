@@ -54,7 +54,11 @@ const defect: FailureReporting["defect"] = (cause) => {
   return S.decodeOption(TraceId)(span.traceId)
 }
 
-/** The app's way to log a failure and report a defect, for `installFailureReporting`. */
+/**
+ * The app's way to log a failure and report a defect, for `installFailureReporting`.
+ *
+ * @category constants
+ */
 export const failureReporting: FailureReporting = {
   failure: (error) => {
     appRuntime.runFork(failureLine(error))

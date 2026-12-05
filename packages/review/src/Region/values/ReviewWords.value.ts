@@ -10,9 +10,15 @@ import * as S from "effect/Schema"
 import { $I } from "../../internal/identity.ts"
 
 /**
+ * Every status and tab word the region shows
+ *
+ * **Details**
+ *
  * Every status and tab word the region shows, in one place. The tabs say `needs`, `cannot`, `ready`, `out` and `all`;
  * a row's tag says `ready`, `out`, `stored` or what happened to it (`auto`, `accepted`, `kept`, `edited`, `chosen`).
  * `nothingNew` ends a review whose every row is already there, in place of the import button.
+ *
+ * @category models
  */
 export class ReviewWords extends S.Opaque<ReviewWords, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -84,8 +90,12 @@ export class ReviewWords extends S.Opaque<ReviewWords, { readonly brand: unique 
   }).pipe($I.annotate("ReviewWords", { description: "Every status and tab word the region shows" }))
 ) {}
 
-/** The encoded value of `ReviewWords`, written out. */
 export declare namespace ReviewWords {
+  /**
+   * The encoded value of `ReviewWords`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly needs?: string
     readonly cannot?: string

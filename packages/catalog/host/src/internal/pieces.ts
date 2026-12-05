@@ -12,10 +12,18 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 
-/** The most bytes of UTF-8 D1 holds in one value (its limit on a string), as `utf8Bytes` counts them. */
+/**
+ * The most bytes of UTF-8 D1 holds in one value (its limit on a string), as `utf8Bytes` counts them.
+ *
+ * @category constants
+ */
 export const valueBytes = 2_000_000
 
-/** The most bytes a piece of several values has: half of what D1 takes in one. A value longer on its own goes alone. */
+/**
+ * The most bytes a piece of several values has: half of what D1 takes in one. A value longer on its own goes alone.
+ *
+ * @category constants
+ */
 export const pieceBytes = valueBytes / 2
 
 const encoder = new TextEncoder()
@@ -23,7 +31,15 @@ const encoder = new TextEncoder()
 /**
  * How many bytes of UTF-8 a text is, as D1 counts it.
  *
- * @example utf8Bytes("ø 3 mm, 5 €") // 14
+ * **Example** (How many bytes of UTF-8 a text is, as D1 counts it)
+ *
+ * ```ts
+ * import { utf8Bytes } from "./pieces.ts"
+ *
+ * utf8Bytes("ø 3 mm, 5 €") // => 14
+ * ```
+ *
+ * @category getters
  */
 export const utf8Bytes = (text: string): number => encoder.encode(text).length
 
@@ -32,17 +48,37 @@ export const utf8Bytes = (text: string): number => encoder.encode(text).length
  * holds the values themselves; encoding the request writes the text json_each reads, so every value in it is one `of`
  * accepts.
  *
- * @example const Request = S.Struct({ items: piece(ItemInsert) }) // binds '[{"sku":"AAT-7076",...}]'
+ * **Example** (Binding several items in one JSON parameter)
+ *
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import * as S from "effect/Schema"
+ * import { piece } from "./pieces.ts"
+ *
+ * const items = piece(S.Struct({ sku: S.String }))
+ * await Effect.runPromise(S.encodeEffect(items)([{ sku: "AAT-7076" }]))
+ * // => '[{"sku":"AAT-7076"}]'
+ * ```
+ *
+ * @category converting
  */
 export const piece = <Value, Wire>(of: S.Codec<Value, Wire>) => of.pipe(S.NonEmptyArray, S.fromJsonString)
 
-/** How a list is cut: the codec each value is written by, and the most values a piece holds. */
+/**
+ * How a list is cut: the codec each value is written by, and the most values a piece holds.
+ *
+ * @category models
+ */
 export interface PieceCut<Value, Wire> {
   readonly of: S.Codec<Value, Wire>
   readonly most: number
 }
 
-/** The pieces a list travels in, each one value or more. */
+/**
+ * The pieces a list travels in, each one value or more.
+ *
+ * @category models
+ */
 export type Pieces<Value> = ReadonlyArray<A.NonEmptyReadonlyArray<Value>>
 
 // The brackets of an empty piece; each value adds its bytes, and a comma before it when it is not the first.
@@ -52,13 +88,42 @@ const emptyWeight = 2
  * Cuts a list into the pieces it travels in, in order: at most `most` values and `pieceBytes` bytes of JSON each (a
  * value longer on its own goes alone), measured on the text each value is encoded as.
  *
- * @example yield* jsonPieces(keys, { of: S.String, most: 5000 }) // [["AAA-0001", "AAA-0002"]]
- * @example yield* pipe(keys, jsonPieces({ of: S.String, most: 5000 }))
+ * @category getters
  */
 export const jsonPieces: {
+  /**
+   * Data-last: choose the cut before supplying the list.
+   *
+   * **Example** (Reusing a one-item cut)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as S from "effect/Schema"
+   * import { jsonPieces } from "./pieces.ts"
+   *
+   * const pieces = await Effect.runPromise(jsonPieces({ of: S.String, most: 1 })(["a", "b"]))
+   * pieces
+   * // => [["a"], ["b"]]
+   * ```
+   */
   <Value, Wire>(
     cut: PieceCut<Value, Wire>
   ): (values: ReadonlyArray<Value>) => Effect.Effect<Pieces<Value>, S.SchemaError>
+  /**
+   * Data-first: supply the list and its cut together.
+   *
+   * **Example** (Keeping a short list together)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as S from "effect/Schema"
+   * import { jsonPieces } from "./pieces.ts"
+   *
+   * const pieces = await Effect.runPromise(jsonPieces(["a", "b"], { of: S.String, most: 2 }))
+   * pieces
+   * // => [["a", "b"]]
+   * ```
+   */
   <Value, Wire>(values: ReadonlyArray<Value>, cut: PieceCut<Value, Wire>): Effect.Effect<Pieces<Value>, S.SchemaError>
 } = dual(
   2,
@@ -67,7 +132,7 @@ export const jsonPieces: {
     cut: PieceCut<Value, Wire>
   ): Effect.Effect<Pieces<Value>, S.SchemaError> =>
     Effect.map(S.encodeEffect(cut.of.pipe(S.fromJsonString, S.Array))(values), (texts) => {
-      // Built in place, value by value: a list of 50,000 is cut in one pass, never copied.
+      // Built in place, value by value: the loop appends values to the current piece and completed pieces to the result.
       const pieces: Array<A.NonEmptyArray<Value>> = []
       let current: Array<Value> = []
       let weight = emptyWeight

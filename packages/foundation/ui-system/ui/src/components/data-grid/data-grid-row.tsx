@@ -1,13 +1,6 @@
 /**
- * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 2); no longer as its registry has it.
- * Its native Map and Set moved to Effect's collections (collections:check, 2026-11-29): the rows by index are a
- * `MutableHashMap`, and the read-only columns, a row's search matches and its presence a `HashSet` and a `HashMap`.
- * A row's ref callback, which files its element by index for the grid, composed with a caller's own ref in place of
- * Radix's internal `useComposedRefs`, is an atom's value for each grid's map, index and caller's ref while a row with
- * them is on screen (`rowRefs`), so React sees the same function across draws and calls it anew only when the row's
- * index or the caller's ref changes, as upstream's `useCallback` and `useComposedRefs` did. The utility cell's focus handler goes to a plain element, so it is a plain
- * function. `DataGridRowContext` stays React context, read with `useContext`: it carries what the grid was drawn with
- * down to its rows, which an atom could hold only if written during that draw or after it (batch 1, `faceted.tsx`).
+ * Renders a grid row and registers its element by index. Its composed ref stays stable until the index or caller’s
+ * ref changes. Row context supplies the current grid configuration to the cells.
  *
  * @packageDocumentation
  */
@@ -67,6 +60,11 @@ interface RowMapRef {
   readonly current: MutableHashMap.MutableHashMap<number, HTMLDivElement>
 }
 
+/**
+ * Shares a rendered row’s grid context with the cells beneath it.
+ *
+ * @category constants
+ */
 export const DataGridRowContext = React.createContext<DataGridRowContextValue | null>(null)
 
 type RowRef = (node: HTMLDivElement | null) => void
@@ -134,6 +132,11 @@ interface DataGridRowProps<TData extends RowData> extends React.ComponentProps<"
   isScrolling: boolean
 }
 
+/**
+ * Read the visible cells of a row, including selection and focus indicators.
+ *
+ * @category constructors
+ */
 export const DataGridRow = React.memo(
   DataGridRowImpl,
   (prev, next) =>

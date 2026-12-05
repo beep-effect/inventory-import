@@ -16,7 +16,11 @@ import {
   DrawerTitle
 } from "@inventory/ui/components/drawer"
 
-/** What `PhoneDrawer` is given. */
+/**
+ * What `PhoneDrawer` is given.
+ *
+ * @category models
+ */
 export type PhoneDrawerProps = {
   readonly open: boolean
   readonly onOpenChange: (open: boolean) => void
@@ -32,6 +36,8 @@ export type PhoneDrawerProps = {
 /**
  * A panel that rises from the bottom of a phone's screen: the activity, or the confirm. A module of its own, so the
  * drawer's code (vaul) is fetched only on a phone, after the review is drawn, and never on a desk.
+ *
+ * @category constructors
  */
 export function PhoneDrawer(props: PhoneDrawerProps) {
   return (
@@ -50,5 +56,9 @@ export function PhoneDrawer(props: PhoneDrawerProps) {
   )
 }
 
-/** The drawer as its chunk's default export, the module `React.lazy` takes in `PhoneDrawerLazy.component.tsx`. */
+/**
+ * Loads the phone review drawer as the default export for React.lazy.
+ *
+ * @category constructors
+ */
 export default PhoneDrawer

@@ -75,7 +75,7 @@ const linkFor = (input: {
 /**
  * Link only repository-scoped witnesses that predate the merge. A reused branch is ambiguous.
  *
- * @category getters
+ * @category converting
  */
 export const sessionMergeLinks = (input: {
   readonly observations: ReadonlyArray<Observation>

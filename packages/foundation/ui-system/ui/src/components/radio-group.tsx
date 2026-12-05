@@ -26,4 +26,17 @@ function RadioGroupItem({ className, ...props }: React.ComponentProps<typeof Rad
   )
 }
 
-export { RadioGroup, RadioGroupItem }
+export {
+  /**
+   * Select one value from a set of mutually exclusive choices.
+   *
+   * @category constructors
+   */
+  RadioGroup,
+  /**
+   * Choose a value and see the indicator for the selected option.
+   *
+   * @category constructors
+   */
+  RadioGroupItem
+}

@@ -4,7 +4,6 @@ import { CircleCheckIcon, InfoIcon, Loader2Icon, OctagonXIcon, TriangleAlertIcon
 import type { ToasterProps } from "sonner"
 import { Toaster as Sonner } from "sonner"
 
-// Local change: the kit's theme is read by kind, its hook from Theme.hook (goals/ui-grammar, step 8).
 import { useTheme } from "@inventory/ui/Theme.hook"
 
 const Toaster = ({ ...props }: ToasterProps) => {
@@ -34,4 +33,11 @@ const Toaster = ({ ...props }: ToasterProps) => {
   )
 }
 
-export { Toaster }
+export {
+  /**
+   * Read transient status, success or error messages using the active theme.
+   *
+   * @category constructors
+   */
+  Toaster
+}

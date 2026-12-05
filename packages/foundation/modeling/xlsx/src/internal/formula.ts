@@ -16,7 +16,10 @@ const isColumn = S.is(XlsxColumn)
 const isRow = S.is(XlsxRowNumber)
 const reference = /(^|[^._A-Z0-9])(\$?)([A-Z]{1,3})(\$?)(\d{1,7})(?![_.(A-Za-z0-9])/g
 
-/** A formula's text with every relative reference moved by a number of columns and rows. */
+/** A formula's text with every relative reference moved by a number of columns and rows.
+ *
+ * @category formatting
+ */
 export const shifted = (input: {
   readonly formula: string
   readonly columns: number
