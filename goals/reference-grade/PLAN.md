@@ -502,7 +502,7 @@ Their later runs test the combined changes. The repair PRs in the table carry th
 ## Current blocker
 
 The [main-push streak](history/2026-12-04-live-queue-merge-runs.md#twenty-consecutive-green-pushes) has passed.
-The scheduled proof streak remains open. The [fifth item-field trial](history/2026-12-05-item-field-5.md) passed hosted CI and identified five refusals. Both diagnostic fixes reached the reference at `a4b45153`. The fresh [item-field trial](https://github.com/beep-effect/inventory-import/pull/1265) passed [hosted CI](https://github.com/beep-effect/inventory-import/actions/runs/47516376014) at `72473e78`. Scoring awaits the evaluator’s final receipt. The review-rule and context-package trials
+The scheduled proof streak remains open. The [fifth item-field trial](history/2026-12-05-item-field-5.md) passed hosted CI and identified five refusals. Both diagnostic fixes reached the reference at `a4b45153`. The fresh [item-field trial](https://github.com/beep-effect/inventory-import/pull/1265) passed [hosted CI](https://github.com/beep-effect/inventory-import/actions/runs/47516376014) at `72473e78`. The [final sixth-trial score](history/2026-12-05-item-field-5.md#sixth-trial-score) keeps diagnostic acceptance open. Two messages for one missing fixture field left the evaluator to infer the edit. [Repair #1286](https://github.com/beep-effect/inventory-import/pull/1286) addresses both before a fresh trial. The review-rule and context-package trials
 passed at the recorded pin. The independent re-rating waits for Alchemy domain uptake and repository acceptance
 to finish. Staging import reconciled all 200 rows, but Take back stayed disabled and the inventory remained 155 above baseline. Four rows in step 9 remain open (6, 7, 13 and 17).
 
