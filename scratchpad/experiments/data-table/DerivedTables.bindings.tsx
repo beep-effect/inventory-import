@@ -5,6 +5,7 @@
  * @packageDocumentation
  */
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as Atom from "effect/reactivity/Atom"
@@ -23,6 +24,7 @@ import {
 } from "./EveryType.atoms.ts"
 import type { EveryTypeRow } from "./EveryType.data.tsx"
 import { everyTypeAround } from "./EveryType.data.tsx"
+import type { BoxAddons } from "@inventory/data-table/CellEdit.atoms"
 import { cellEditKit } from "@inventory/data-table/CellEdit.atoms"
 import { queryWords } from "@inventory/data-table/QueryWords.data"
 import { itemsNoun } from "@inventory/data-table/QueryWords.rules"
@@ -33,10 +35,13 @@ import type { Held } from "@inventory/data-table/HoldInPlace.rules"
 
 // What a box shows beside what is typed in the Items table: the currency before a cost, the row's unit after a
 // quantity.
-const itemAddons = (property: string, row: ItemRow) => ({
+const itemAddons: {
+  (row: ItemRow): (property: string) => BoxAddons
+  (property: string, row: ItemRow): BoxAddons
+} = dual(2, (property: string, row: ItemRow): BoxAddons => ({
   start: property === "unitCost" ? O.some("$") : O.none(),
   end: property === "quantityOnHand" || property === "reorderPoint" ? O.some(row.uom) : O.none()
-})
+}))
 
 /**
  * The items table: today's Items columns, kept in the address as today's Items page keeps them.

@@ -107,9 +107,15 @@ export interface CellEditConfig<Row> {
   readonly rowKey: (row: Row) => string
   readonly titleOf: (row: Row) => string
   /** What a box shows beside what is typed, by the row: "$" before a cost, a quantity's unit after it. */
-  readonly addons: (property: string, row: Row) => BoxAddons
+  readonly addons: {
+    (row: Row): (property: string) => BoxAddons
+    (property: string, row: Row): BoxAddons
+  }
   /** Told of each answer to a save of this visit, with the row as stored when it wrote. */
-  readonly answered?: (row: RecordKey, stored: O.Option<Row>) => void
+  readonly answered?: {
+    (stored: O.Option<Row>): (row: RecordKey) => void
+    (row: RecordKey, stored: O.Option<Row>): void
+  }
 }
 
 /**
@@ -147,7 +153,10 @@ export interface CellEditKit<Row> {
   readonly columnOf: (property: string) => O.Option<ResolvedColumn<Row>>
   readonly editorOf: (column: ResolvedColumn<Row>) => EditorKind
   readonly choicesOf: (column: ResolvedColumn<Row>) => ReadonlyArray<Choice>
-  readonly noticeOf: (cell: CellAt, value: EditValue) => O.Option<string>
+  readonly noticeOf: {
+    (value: EditValue): (cell: CellAt) => O.Option<string>
+    (cell: CellAt, value: EditValue): O.Option<string>
+  }
   readonly addonsOf: (cell: CellAt) => BoxAddons
   /** A cell's value as the table holds it now: none for a row or a column it does not hold. */
   readonly storedOf: (cell: CellAt) => O.Option<EditValue>
@@ -155,14 +164,26 @@ export interface CellEditKit<Row> {
    * A value of a row as the line and the conflict say it: a number or a day as the row's cell prints it, a list's value
    * in its owner's words, else as its box writes it.
    */
-  readonly spoken: (column: ResolvedColumn<Row>, value: EditValue, row: RecordKey) => string
+  readonly spoken: {
+    (value: EditValue, row: RecordKey): (column: ResolvedColumn<Row>) => string
+    (column: ResolvedColumn<Row>, value: EditValue, row: RecordKey): string
+  }
   /** The grid's Edit, Explain and Undo. */
   readonly act: (intent: EditIntent) => void
-  readonly step: (cell: CellAt, message: Message) => ReadonlyArray<Intent>
+  readonly step: {
+    (message: Message): (cell: CellAt) => ReadonlyArray<Intent>
+    (cell: CellAt, message: Message): ReadonlyArray<Intent>
+  }
   /** Enter, Tab or focus leaving a box: what is typed, read through the column's box. */
-  readonly confirm: (cell: CellAt, draft: string, leave: Leave) => ReadonlyArray<Intent>
+  readonly confirm: {
+    (draft: string, leave: Leave): (cell: CellAt) => ReadonlyArray<Intent>
+    (cell: CellAt, draft: string, leave: Leave): ReadonlyArray<Intent>
+  }
   /** A pick from a list or the calendar, or leaving a list with nothing picked (the value the editor opened on). */
-  readonly pick: (cell: CellAt, value: O.Option<EditValue>, leave: Leave) => ReadonlyArray<Intent>
+  readonly pick: {
+    (value: O.Option<EditValue>, leave: Leave): (cell: CellAt) => ReadonlyArray<Intent>
+    (cell: CellAt, value: O.Option<EditValue>, leave: Leave): ReadonlyArray<Intent>
+  }
   readonly undo: () => void
 }
 
@@ -510,10 +531,11 @@ export const cellEditKit = <Row>(config: CellEditConfig<Row>): Atom.Atom<CellEdi
         editorOf: editorOfColumn,
         choicesOf,
         spoken,
-        noticeOf: (cell, value) =>
+        noticeOf: dual(2, (cell: CellAt, value: EditValue): O.Option<string> =>
           O.flatMap(O.all({ notice: config.notice(cell.property), row: rowOf(cell.row) }), ({ notice, row }) =>
             notice(row, value)
-          ),
+          )
+        ),
         addonsOf: (cell) =>
           O.match(rowOf(cell.row), {
             onNone: (): BoxAddons => ({ start: O.none(), end: O.none() }),
@@ -535,7 +557,7 @@ export const cellEditKit = <Row>(config: CellEditConfig<Row>): Atom.Atom<CellEdi
             }
           }),
         step,
-        confirm: (cell, draft, leave) =>
+        confirm: dual(3, (cell: CellAt, draft: string, leave: Leave): ReadonlyArray<Intent> =>
           O.match(columnOf(cell.property), {
             onNone: () => [],
             onSome: (column) => {
@@ -556,8 +578,9 @@ export const cellEditKit = <Row>(config: CellEditConfig<Row>): Atom.Atom<CellEdi
                 })
               return intents
             }
-          }),
-        pick: (cell, value, leave) => {
+          })
+        ),
+        pick: dual(3, (cell: CellAt, value: O.Option<EditValue>, leave: Leave): ReadonlyArray<Intent> => {
           const now = registry.get(stateOf(cell))
           const chosen = O.orElse(value, () => (State.guards.Editing(now) ? O.some(now.before) : O.none()))
           return O.match(chosen, {
@@ -568,7 +591,7 @@ export const cellEditKit = <Row>(config: CellEditConfig<Row>): Atom.Atom<CellEdi
                 Message.cases.Confirmed.make({ reading: DraftReading.cases.Read.make({ value: found }), leave })
               )
           })
-        },
+        }),
         undo
       }
     })

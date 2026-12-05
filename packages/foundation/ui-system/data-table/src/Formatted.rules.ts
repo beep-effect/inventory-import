@@ -188,11 +188,11 @@ const widened: {
  * @category formatting
  */
 export const everyDigit: {
-  (input: FormatInput): (rule: ValueFormat) => ValueFormat
-  (rule: ValueFormat, input: FormatInput): ValueFormat
-} = dual(2, (rule: ValueFormat, input: FormatInput): ValueFormat => {
+  (value: FormatInput): (rule: ValueFormat) => ValueFormat
+  (rule: ValueFormat, value: FormatInput): ValueFormat
+} = dual(2, (rule: ValueFormat, value: FormatInput): ValueFormat => {
   if (!ValueFormat.guards.Number(rule)) return rule
-  const digits = decimalsOf(input)
+  const digits = decimalsOf(value)
   const number = rule.format
   const remade = (format: NumberFormat) => ValueFormat.cases.Number.make({ format })
   return NumberFormat.matchOrElse(

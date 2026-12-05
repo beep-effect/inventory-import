@@ -66,8 +66,8 @@ const lineAt: {
 })
 
 /**
- * The lines to draw of a body whose line tops are `tops` (`lineTops`), for a view `input.offset` pixels into it and
- * `input.viewport` tall: every line the view meets, `input.overscan` more on each side, and the line `input.keep`
+ * The lines to draw of a body whose line tops are `tops` (`lineTops`), for a view `view.offset` pixels into it and
+ * `view.viewport` tall: every line the view meets, `view.overscan` more on each side, and the line `view.keep`
  * wherever it is, as a run of its own when it lies apart (beside the run it joins it). Each run carries the room above
  * it; `tail` is the room below the last. A view past either end is held at it. No lines, no runs.
  *
@@ -78,20 +78,20 @@ const lineAt: {
  * @category rules
  */
 export const rowWindow: {
-  (input: WindowInput): (tops: ReadonlyArray<number>) => RowWindow
-  (tops: ReadonlyArray<number>, input: WindowInput): RowWindow
-} = dual(2, (tops: ReadonlyArray<number>, input: WindowInput): RowWindow => {
+  (view: WindowInput): (tops: ReadonlyArray<number>) => RowWindow
+  (tops: ReadonlyArray<number>, view: WindowInput): RowWindow
+} = dual(2, (tops: ReadonlyArray<number>, view: WindowInput): RowWindow => {
   const count = tops.length - 1
   if (count <= 0) return RowWindow.make({ segments: [], tail: 0 })
   const total = A.getUnsafe(tops, count)
-  const start = Num.clamp(input.offset, { minimum: 0, maximum: total })
-  const end = start + Num.max(0, input.viewport)
+  const start = Num.clamp(view.offset, { minimum: 0, maximum: total })
+  const end = start + Num.max(0, view.viewport)
   const seen = { first: lineAt(tops, start), last: Num.max(lineAt(tops, start), lineAt(tops, end - 1e-6)) }
   const near = {
-    first: Num.max(0, seen.first - input.overscan),
-    last: Num.min(count - 1, seen.last + input.overscan)
+    first: Num.max(0, seen.first - view.overscan),
+    last: Num.min(count - 1, seen.last + view.overscan)
   }
-  const kept = O.filter(input.keep, (line) => line >= 0 && line < count)
+  const kept = O.filter(view.keep, (line) => line >= 0 && line < count)
   const runs: ReadonlyArray<{ readonly first: number; readonly last: number }> = O.match(kept, {
     onNone: () => [near],
     onSome: (line) =>
