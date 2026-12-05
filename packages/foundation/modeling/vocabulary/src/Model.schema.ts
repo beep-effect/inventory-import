@@ -33,7 +33,19 @@ import { $I } from "./internal/identity.ts"
  *
  * The local name of a class IRI, UpperCamelCase, acronyms written as words (Bom, Gtin, Id).
  *
- * @example "Book"
+ * **Example** (Starting a class key with a capital)
+ *
+ * ```ts
+ * import * as S from "effect/Schema"
+ * import { ClassKey } from "@beep/vocabulary/Model"
+ *
+ * const accepts = S.is(ClassKey)
+ * accepts("Book")
+ * // => true
+ * accepts("book")
+ * // => false
+ * ```
+ *
  * @category models
  */
 export const ClassKey = S.String.check(S.isPattern(/^[A-Z][A-Za-z0-9]{0,63}$/)).pipe(
@@ -54,7 +66,19 @@ export declare namespace ClassKey {
  *
  * The local name of a gist class under the gist namespace, UpperCamelCase as gist writes it.
  *
- * @example "TemporalRelation"
+ * **Example** (Preserving the case of a gist class)
+ *
+ * ```ts
+ * import * as S from "effect/Schema"
+ * import { GistName } from "@beep/vocabulary/Model"
+ *
+ * const accepts = S.is(GistName)
+ * accepts("TemporalRelation")
+ * // => true
+ * accepts("temporalRelation")
+ * // => false
+ * ```
+ *
  * @category models
  */
 export const GistName = S.String.check(S.isPattern(/^[A-Z][A-Za-z0-9]{0,63}$/)).pipe(
@@ -75,7 +99,19 @@ export declare namespace GistName {
  *
  * The local name of a gist property under the gist namespace, lowerCamelCase as gist writes it.
  *
- * @example "isCategorizedBy"
+ * **Example** (Starting a gist property with a lowercase letter)
+ *
+ * ```ts
+ * import * as S from "effect/Schema"
+ * import { GistPropertyName } from "@beep/vocabulary/Model"
+ *
+ * const accepts = S.is(GistPropertyName)
+ * accepts("isCategorizedBy")
+ * // => true
+ * accepts("IsCategorizedBy")
+ * // => false
+ * ```
+ *
  * @category models
  */
 export const GistPropertyName = S.String.check(S.isPattern(/^[a-z][A-Za-z0-9]{0,63}$/)).pipe(
@@ -96,7 +132,19 @@ export declare namespace GistPropertyName {
  *
  * The local name of a concept scheme IRI: class-shaped, ending in `Scheme`, so it never reads as a class.
  *
- * @example "LoanStatusScheme"
+ * **Example** (Distinguishing a scheme from a class)
+ *
+ * ```ts
+ * import * as S from "effect/Schema"
+ * import { SchemeKey } from "@beep/vocabulary/Model"
+ *
+ * const accepts = S.is(SchemeKey)
+ * accepts("LoanStatusScheme")
+ * // => true
+ * accepts("LoanStatus")
+ * // => false
+ * ```
+ *
  * @category models
  */
 export const SchemeKey = S.String.check(S.isPattern(/^[A-Z][A-Za-z0-9]{0,57}Scheme$/)).pipe(
@@ -124,7 +172,19 @@ const isRdfKeyword = S.is(RdfKeyword)
  * The local name of a property IRI, lowerCamelCase. An RDF keyword (domain, range, label, type, comment, subClassOf)
  * is refused, so a property's CURIE is never mistaken for the schema language's own.
  *
- * @example "publishedAt"
+ * **Example** (Naming a property in lower camel case)
+ *
+ * ```ts
+ * import * as S from "effect/Schema"
+ * import { PropertyKey } from "@beep/vocabulary/Model"
+ *
+ * const accepts = S.is(PropertyKey)
+ * accepts("publishedAt")
+ * // => true
+ * accepts("PublishedAt")
+ * // => false
+ * ```
+ *
  * @category models
  */
 export const PropertyKey = S.String.check(
@@ -151,7 +211,19 @@ export declare namespace PropertyKey {
  *
  * The code a record stores for one concept, safe in an IRI path; the concept's key in its scheme, never changed.
  *
- * @example "on-loan"
+ * **Example** (Joining notation words with a hyphen)
+ *
+ * ```ts
+ * import * as S from "effect/Schema"
+ * import { Notation } from "@beep/vocabulary/Model"
+ *
+ * const accepts = S.is(Notation)
+ * accepts("on-loan")
+ * // => true
+ * accepts("on loan")
+ * // => false
+ * ```
+ *
  * @category models
  */
 export const Notation = S.String.check(S.isPattern(/^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/)).pipe(
@@ -173,7 +245,19 @@ export declare namespace Notation {
  * The key a term has in its own table: a class, property or scheme key, or a concept's notation. Which table it must
  * be a key of is a rule of the vocabulary (C15), so a key of the wrong table still decodes.
  *
- * @example "EA"
+ * **Example** (Keeping punctuation out of the first position)
+ *
+ * ```ts
+ * import * as S from "effect/Schema"
+ * import { TermKey } from "@beep/vocabulary/Model"
+ *
+ * const accepts = S.is(TermKey)
+ * accepts("EA")
+ * // => true
+ * accepts("-EA")
+ * // => false
+ * ```
+ *
  * @category models
  */
 export const TermKey = S.String.check(S.isPattern(/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/)).pipe(
@@ -275,7 +359,19 @@ export declare namespace KindTag {
  * A literal datatype a datatype property states, as a CURIE under the `xsd` prefix of {@link RdfVocab}: a datatype
  * the registry lacks does not decode.
  *
- * @example "xsd:dateTime"
+ * **Example** (Recognizing a registered XML Schema datatype)
+ *
+ * ```ts
+ * import * as S from "effect/Schema"
+ * import { XsdDatatype } from "@beep/vocabulary/Model"
+ *
+ * const accepts = S.is(XsdDatatype)
+ * accepts("xsd:dateTime")
+ * // => true
+ * accepts("xsd:madeUp")
+ * // => false
+ * ```
+ *
  * @category models
  */
 // literal-case: XML Schema datatype local names (W3C), written into the projected Turtle as written
@@ -298,7 +394,15 @@ export declare namespace XsdDatatype {
  * The decision that accepted a term: its number in the vocabulary's decision log. Whether the log has a heading for
  * that number is a rule of the vocabulary, not of this schema, so a number with no heading still decodes.
  *
- * @example Ratification.make({ decision: 3 })
+ * **Example** (Recording the decision that accepted a term)
+ *
+ * ```ts
+ * import { Ratification } from "@beep/vocabulary/Model"
+ *
+ * Ratification.make({ decision: 3 }).decision
+ * // => 3
+ * ```
+ *
  * @category models
  */
 export class Ratification extends S.Opaque<Ratification, { readonly brand: unique symbol }>()(
@@ -989,7 +1093,19 @@ const parsesAsHttpsUrl = S.makeFilter((iri: string) => O.exists(decodeUrl(iri), 
  * An absolute https IRI ending in `/`, with no query, every local key is appended to. It does not know any one
  * project's host.
  *
- * @example "https://example.org/library/ontology/"
+ * **Example** (Ending the namespace before appending a local key)
+ *
+ * ```ts
+ * import * as S from "effect/Schema"
+ * import { Namespace } from "@beep/vocabulary/Model"
+ *
+ * const accepts = S.is(Namespace)
+ * accepts("https://example.org/library/ontology/")
+ * // => true
+ * accepts("https://example.org/library/ontology")
+ * // => false
+ * ```
+ *
  * @category models
  */
 export const Namespace = S.String.check(
@@ -1012,7 +1128,19 @@ export declare namespace Namespace {
  *
  * The one base IRI a vocabulary's other IRIs are derived from: absolute, https, with no trailing `/`.
  *
- * @example "https://example.org/library"
+ * **Example** (Keeping the base IRI free of a trailing slash)
+ *
+ * ```ts
+ * import * as S from "effect/Schema"
+ * import { BaseIri } from "@beep/vocabulary/Model"
+ *
+ * const accepts = S.is(BaseIri)
+ * accepts("https://example.org/library")
+ * // => true
+ * accepts("https://example.org/library/")
+ * // => false
+ * ```
+ *
  * @category models
  */
 export const BaseIri = S.String.check(

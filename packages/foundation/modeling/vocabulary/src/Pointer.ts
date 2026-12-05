@@ -72,9 +72,16 @@ export type TermMark<C extends string> = {
  * Makes the pointer helper of one registry. The caller binds it to a registry of classes, properties or schemes, and
  * a name outside that registry is a type error.
  *
- * @example
- * const aboutClass = pointerFor<typeof LibraryClasses>()
- * S.Struct({ ... }).annotate({ description: "A book", ...aboutClass("lib:Book") })
+ * **Example** (Marking a book with its registered class)
+ *
+ * ```ts
+ * import { pointerFor } from "@beep/vocabulary/Pointer"
+ *
+ * const classes = { lib: { iri: "https://example.org/library/", terms: ["Book"] } } as const
+ * const aboutClass = pointerFor<typeof classes>()
+ * aboutClass("lib:Book").term
+ * // => "lib:Book"
+ * ```
  *
  * @category constructors
  */
@@ -132,9 +139,18 @@ export type PathMark<Path> = {
  * Makes the path helper. The caller supplies the three name types (its class, property and concept CURIEs), so a
  * path naming anything else is a type error, and this package names none of them.
  *
- * @example
- * const aboutPath = pathFor<LibraryClass, LibraryProperty, LibraryConcept>()
- * aboutPath([{ property: "lib:loanOf", reverse: true, node: "lib:Loan" }, { property: "lib:loanStatus" }])
+ * **Example** (Following a reverse loan link to its status)
+ *
+ * ```ts
+ * import { pathFor } from "@beep/vocabulary/Pointer"
+ *
+ * const aboutPath = pathFor<"lib:Loan", "lib:loanOf" | "lib:loanStatus", never>()
+ * const mark = aboutPath([{ property: "lib:loanOf", reverse: true, node: "lib:Loan" }, { property: "lib:loanStatus" }])
+ * mark.path[0].reverse
+ * // => true
+ * mark.path[1].property
+ * // => "lib:loanStatus"
+ * ```
  *
  * @category constructors
  */
@@ -167,10 +183,17 @@ export interface NoTermMaker<Slice extends string> {
  * Makes the no-term helper. The caller names the slices a position may be deferred to; any other slice, a slice
  * with a closed reason, or `Deferred` with no slice is a type error.
  *
- * @example
+ * **Example** (Distinguishing a screen from a deferred position)
+ *
+ * ```ts
+ * import { noTermFor } from "@beep/vocabulary/Pointer"
+ *
  * const noTerm = noTermFor<"party">()
- * noTerm("Screen") // { noTerm: { reason: "Screen" } }
- * noTerm("Deferred", "party") // { noTerm: { reason: "Deferred", slice: "party" } }
+ * noTerm("Screen").noTerm.reason
+ * // => "Screen"
+ * noTerm("Deferred", "party").noTerm.slice
+ * // => "party"
+ * ```
  *
  * @category constructors
  */
@@ -223,7 +246,19 @@ declare module "effect/Schema" {
  * A name as a mark writes it, `prefix:local`. The reader checks its shape only; whether the vocabulary has the term
  * is the gate's question.
  *
- * @example "lib:Book"
+ * **Example** (Qualifying a term with its vocabulary prefix)
+ *
+ * ```ts
+ * import * as S from "effect/Schema"
+ * import { MarkedName } from "@beep/vocabulary/Pointer"
+ *
+ * const accepts = S.is(MarkedName)
+ * accepts("lib:Book")
+ * // => true
+ * accepts("Book")
+ * // => false
+ * ```
+ *
  * @category models
  */
 export const MarkedName = S.String.check(
@@ -244,7 +279,19 @@ export declare namespace MarkedName {
  *
  * The name of the slice a deferred position waits for.
  *
- * @example "party"
+ * **Example** (Naming the slice that will place a position)
+ *
+ * ```ts
+ * import * as S from "effect/Schema"
+ * import { SliceName } from "@beep/vocabulary/Pointer"
+ *
+ * const accepts = S.is(SliceName)
+ * accepts("party")
+ * // => true
+ * accepts("")
+ * // => false
+ * ```
+ *
  * @category models
  */
 export const SliceName = S.Trimmed.check(S.isMinLength(1), S.isMaxLength(64)).pipe(
@@ -973,7 +1020,16 @@ const readStore = (store: S.Annotations.Annotations | undefined): MarkReading =>
  * Reads the mark in a node's schema annotations, where `S.annotate` and `$I.annotate` write it: on the last check
  * when the node has checks, else on the node, as `S.resolveAnnotations` reads them.
  *
- * @example readSchemaMark(Book.ast) // TermReading { term: "lib:Book" }
+ * **Example** (Reading the book class from a schema)
+ *
+ * ```ts
+ * import { readSchemaMark } from "@beep/vocabulary/Pointer"
+ * import * as S from "effect/Schema"
+ *
+ * const reading = readSchemaMark(S.Struct({}).annotate({ term: "lib:Book" }).ast)
+ * reading.kind === "Term" && reading.term
+ * // => "lib:Book"
+ * ```
  *
  * @category getters
  */
@@ -986,7 +1042,17 @@ export const readSchemaMark = (ast: SchemaAST.AST): MarkReading => readStore(Sch
  * `S.OptionFromOptionalKey`. For an option field, put its JSON Schema description on the encoded side before
  * `S.OptionFromOptionalKey` and its pointer mark on the outer field after it.
  *
- * @example readKeyMark(Book.fields.title.ast) // TermReading { term: "lib:title" }
+ * **Example** (Reading a title property from its field)
+ *
+ * ```ts
+ * import { readKeyMark } from "@beep/vocabulary/Pointer"
+ * import * as S from "effect/Schema"
+ *
+ * const book = S.Struct({ title: S.String.annotateKey({ term: "lib:title" }) })
+ * const reading = readKeyMark(book.fields.title.ast)
+ * reading.kind === "Term" && reading.term
+ * // => "lib:title"
+ * ```
  *
  * @category getters
  */
@@ -1005,7 +1071,17 @@ const classConstructorKey = "~constructor"
  * declaration over a struct such as `S.Option(Book)`. A gate that needs a field's node as well as its mark reads the
  * fields here, so it and `readMarks` agree on what a record's fields are.
  *
- * @example O.map(fieldsOf(Book.ast), A.map((field) => field.name)) // Some(["id", "title", ...])
+ * **Example** (Reading book fields in declaration order)
+ *
+ * ```ts
+ * import { fieldsOf } from "@beep/vocabulary/Pointer"
+ * import * as O from "effect/Option"
+ * import * as S from "effect/Schema"
+ *
+ * const book = S.Struct({ id: S.Int, title: S.String })
+ * O.getOrThrow(fieldsOf(book.ast)).map((field) => field.name)
+ * // => ["id", "title"]
+ * ```
  *
  * @category getters
  */
@@ -1028,8 +1104,20 @@ export const fieldsOf = (ast: SchemaAST.AST): O.Option<ReadonlyArray<SchemaAST.P
  * from its key annotations only, so a field whose schema is itself a marked record reads as unmarked unless the field
  * is marked.
  *
- * @example
- * readMarks(Book.ast) // SchemaMarks { mark: TermReading { term: "lib:Book" }, fields: Some([...]) }
+ * **Example** (Reading the book class and the title property together)
+ *
+ * ```ts
+ * import { readMarks } from "@beep/vocabulary/Pointer"
+ * import * as O from "effect/Option"
+ * import * as S from "effect/Schema"
+ *
+ * const book = S.Struct({ title: S.String.annotateKey({ term: "lib:title" }) }).annotate({ term: "lib:Book" })
+ * const { mark, fields } = readMarks(book.ast)
+ * mark.kind === "Term" && mark.term
+ * // => "lib:Book"
+ * O.getOrThrow(fields).map(({ mark }) => mark.kind === "Term" && mark.term)
+ * // => ["lib:title"]
+ * ```
  *
  * @category getters
  */

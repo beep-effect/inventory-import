@@ -65,7 +65,17 @@ const equivalentDatatype = S.toEquivalence(XsdDatatype)
  * One class allowed no gist parent (decision 97): the class's key, the reason its `none` parent must state word for
  * word, and the decision that allowed it.
  *
- * @example ParentException.make({ class: "Genre", reason: "...", ratification: Ratification.make({ decision: 2 }) })
+ * **Example** (Recording why a class has no gist parent)
+ *
+ * ```ts
+ * import { Ratification } from "@beep/vocabulary/Model"
+ * import { ParentException } from "@beep/vocabulary/Rules"
+ *
+ * const genre = ParentException.make({ class: "Genre", reason: "The class names a local genre.", ratification: Ratification.make({ decision: 2 }) })
+ * genre.ratification.decision
+ * // => 2
+ * ```
+ *
  * @category models
  */
 export class ParentException extends S.Opaque<ParentException, { readonly brand: unique symbol }>()(
@@ -241,7 +251,18 @@ const isDecisionNumber = S.is(Ratification.fields.decision)
  * The decision numbers a decision log answers: every line that begins `### <n>. `. A combined heading
  * (`### 39 and 43.`) gives neither number, and an open decision, a table row, has no heading.
  *
- * @example decisionHeadings("### 97. A class with no gist parent (2026-11-22)\n### 39 and 43. ...") // HashSet(97)
+ * **Example** (Counting only individually numbered decisions)
+ *
+ * ```ts
+ * import * as HashSet from "effect/HashSet"
+ * import { decisionHeadings } from "@beep/vocabulary/Rules"
+ *
+ * const decisions = decisionHeadings("### 97. A class with no gist parent\n### 39 and 43. Combined")
+ * HashSet.has(decisions, 97)
+ * // => true
+ * HashSet.size(decisions)
+ * // => 1
+ * ```
  *
  * @category converting
  */
@@ -1073,8 +1094,6 @@ const c16 = (vocabulary: Vocabulary): ReadonlyArray<Finding> =>
  * Gate 4: every broken coherence rule of a decoded vocabulary, in rule order, then in the order the terms are written.
  * An empty result means the vocabulary is coherent. The caller decodes the vocabulary and the exception list first,
  * and reads the decision numbers with {@link decisionHeadings}.
- *
- * @example coherenceFindings({ vocabulary, exceptions, decisions: decisionHeadings(text) }) // []
  *
  * @category getters
  */
