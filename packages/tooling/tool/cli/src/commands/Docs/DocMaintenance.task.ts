@@ -68,19 +68,22 @@ export const fixDocRecords = Effect.fn("Docs.fixRecords")(function* (input: {
       const inputHash = yield* extractor.inputHash({ packages, workspaceHash })
       const model = yield* extractor.model({ packages, generatedAt: O.none(), inputHash })
       const byFile = A.groupBy(model.apis, (api) => api.source.file)
-      const modules = yield* Effect.forEach(
+      const documented = A.filter(
         model.modules,
+        (module) => kind === "tags" || A.isReadonlyArrayNonEmpty(byFile[module.file] ?? [])
+      )
+      const modules = yield* Effect.forEach(
+        documented,
         Effect.fnUntraced(function* (module): Effect.fn.Return<
-          O.Option<{
+          {
             readonly places: number
             readonly removed: number
             readonly left: number
             readonly change: O.Option<{ readonly path: string; readonly source: string; readonly next: string }>
-          }>,
+          },
           RepoError
         > {
           const records = byFile[module.file] ?? []
-          if (kind !== "tags" && A.isReadonlyArrayEmpty(records)) return O.none()
           const path = repo.join(repo.root, module.file)
           const source = yield* repo.text(path)
           const hash = yield* repo.sha256(new TextEncoder().encode(source))
@@ -89,17 +92,16 @@ export const fixDocRecords = Effect.fn("Docs.fixRecords")(function* (input: {
           const edit = fixSource({ kind, file: module.file, source, records })
           if (O.isSome(edit.problem))
             return yield* RepoError.make({ path, root: repo.root, message: edit.problem.value })
-          return O.some({
+          return {
             places: edit.places,
             removed: edit.removedTwins,
             left: edit.leftTwins.length,
             change: write && source !== edit.text ? O.some({ path, source, next: edit.text }) : O.none()
-          })
+          }
         }),
         { concurrency: 1 }
       )
-      const planned = A.getSomes(modules)
-      const { places, removed, left } = A.reduce(planned, { places: 0, removed: 0, left: 0 }, (sum, edit) => ({
+      const { places, removed, left } = A.reduce(modules, { places: 0, removed: 0, left: 0 }, (sum, edit) => ({
         places: sum.places + edit.places,
         removed: sum.removed + edit.removed,
         left: sum.left + edit.left
@@ -108,7 +110,7 @@ export const fixDocRecords = Effect.fn("Docs.fixRecords")(function* (input: {
         line: out(
           `${pkg.name}  ${places} places ${write ? "changed" : "would change"}${kind === "categories" ? `; ${removed} twin blocks removed; ${left} twin blocks left` : ""}`
         ),
-        edits: A.getSomes(A.map(planned, (plan) => plan.change))
+        edits: A.getSomes(A.map(modules, (module) => module.change))
       }
     }),
     { concurrency: 1 }

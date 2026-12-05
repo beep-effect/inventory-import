@@ -583,14 +583,10 @@ class Run {
       if (this.held.current) {
         const lineFeedFollows = text[i] === "\n"
         this.releaseHeld(lineFeedFollows)
-        if (this.emissions.head !== undefined) yield* MutableList.takeAll(this.emissions)
-        if (lineFeedFollows) {
-          i += 1
-          continue
-        }
-        if (this.stopped.current) break
+        if (lineFeedFollows) i += 1
+      } else {
+        i = this.step(this.mode.current)(text, i)
       }
-      i = this.step(this.mode.current)(text, i)
       if (this.emissions.head !== undefined) yield* MutableList.takeAll(this.emissions)
     }
   }

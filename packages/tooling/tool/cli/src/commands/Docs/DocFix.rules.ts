@@ -247,6 +247,19 @@ export interface DocFixInput {
   readonly records: ReadonlyArray<DocApi>
 }
 
+const verifiedLead = (
+  apiFqn: string,
+  description: string,
+  replaceLead: (lead: string) => string
+): Result.Result<string, string> => {
+  const lead = docWords(description)
+  const next = replaceLead(lead)
+  const written = readBlock(next).description.lead
+  return Str.includes("*/")(lead) || written === null || docWords(written) !== lead
+    ? Result.fail(`The description of ${apiFqn} cannot be written verbatim as a JSDoc paragraph`)
+    : Result.succeed(next)
+}
+
 /**
  * Plans the edits to one file and counts twin blocks with prose absent from the retained value block.
  *
@@ -273,17 +286,12 @@ export const fixSource = (input: DocFixInput) => {
             ? O.none<Edit>()
             : O.some({ start: site.start, end: site.end, text: next + (site.insert ? nl + site.indent : "") })
         if (kind === "leads") {
-          const description = A.isReadonlyArrayNonEmpty(leadFindings(api))
-            ? O.getOrUndefined(annotationLead(api))
-            : undefined
-          if (description === undefined) return { edit: O.none<Edit>(), twins: [] }
-          const lead = docWords(description)
-          const next = withLead(layout)(lead)(raw)
-          const written = readBlock(next).description.lead
-          if (Str.includes("*/")(lead) || written === null || docWords(written) !== lead)
-            return yield* Result.fail(
-              `The description of ${api.apiFqn} cannot be written verbatim as a JSDoc paragraph`
-            )
+          const description = O.flatMap(
+            O.liftPredicate(api, (one) => A.isReadonlyArrayNonEmpty(leadFindings(one))),
+            annotationLead
+          )
+          if (O.isNone(description)) return { edit: O.none<Edit>(), twins: [] }
+          const next = yield* verifiedLead(api.apiFqn, description.value, (lead) => withLead(layout)(lead)(raw))
           return { edit: finish(next), twins: [] }
         }
         const blocksByTwin = yield* Result.all(
@@ -322,10 +330,11 @@ export const fixSource = (input: DocFixInput) => {
             return [next, Result.succeed(removeBlock(parsed)(block))]
           }
         )
-        const next =
-          O.isSome(api.category) && api.category.value.from === "Generated"
-            ? withCategory(layout)(api.category.value.role)(retained)
-            : retained
+        const generated = O.filter(api.category, (facet) => facet.from === "Generated")
+        const next = O.match(generated, {
+          onNone: () => retained,
+          onSome: (facet) => withCategory(layout)(facet.role)(retained)
+        })
         return { edit: finish(next), twins }
       })
   )

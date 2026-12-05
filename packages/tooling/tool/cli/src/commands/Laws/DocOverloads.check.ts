@@ -17,6 +17,7 @@ import { readScopedBlock } from "../Docs/DocBlock.rules.ts"
 import { dualCall, dualForms, importsOf } from "../Docs/DocFacets.rules.ts"
 import type { DocApi, DocDiagnostic, DocExample, DocModel, DocOverloadForm } from "../Docs/DocModel.schema.ts"
 import type { DocPlace } from "./DocLaw.schema.ts"
+import { preorder } from "./internal/tryCode.ts"
 
 interface SignatureBlock {
   readonly form: DocOverloadForm
@@ -237,40 +238,37 @@ const memberBindings = ({
     readonly call: ts.CallExpression
   }): Iterable<readonly [ts.Declaration, ts.CallExpression]> =>
     Iterable.map(type?.getProperty(name)?.declarations ?? [], (member) => [member, call] as const)
+  const objectDeclarations = (node: ts.PropertyAssignment | ts.ShorthandPropertyAssignment) => {
+    if (!ts.isObjectLiteralExpression(node.parent)) return Iterable.empty()
+    const name = node.name
+    if (!ts.isIdentifier(name) && !ts.isStringLiteral(name)) return Iterable.empty()
+    const call = readerFor(node.getSourceFile())(ts.isPropertyAssignment(node) ? node.initializer : node.name)
+    return O.isSome(call)
+      ? declared({ type: checker.getContextualType(node.parent), name: name.text, call: call.value })
+      : Iterable.empty()
+  }
+  const classDeclarations = (node: ts.PropertyDeclaration) => {
+    const name = node.name
+    if (
+      !ts.isIdentifier(name) ||
+      !ts.isClassDeclaration(node.parent) ||
+      A.some(node.modifiers ?? [], (modifier) => modifier.kind === ts.SyntaxKind.StaticKeyword)
+    )
+      return Iterable.empty()
+    const implementation = A.findFirst(
+      node.parent.heritageClauses ?? [],
+      (clause) => clause.token === ts.SyntaxKind.ImplementsKeyword
+    )
+    if (O.isNone(implementation)) return Iterable.empty()
+    const call = readerFor(node.getSourceFile())(node.initializer)
+    if (O.isNone(call)) return Iterable.empty()
+    return Iterable.flatMap(implementation.value.types, (type) =>
+      declared({ type: checker.getTypeAtLocation(type), name: name.text, call: call.value })
+    )
+  }
   const declarationsOf = (node: ts.Node): Iterable<readonly [ts.Declaration, ts.CallExpression]> => {
-    if (
-      (ts.isPropertyAssignment(node) || ts.isShorthandPropertyAssignment(node)) &&
-      ts.isObjectLiteralExpression(node.parent)
-    ) {
-      const name = node.name
-      if (ts.isIdentifier(name) || ts.isStringLiteral(name)) {
-        const call = readerFor(node.getSourceFile())(ts.isPropertyAssignment(node) ? node.initializer : node.name)
-        if (O.isSome(call))
-          return declared({ type: checker.getContextualType(node.parent), name: name.text, call: call.value })
-      }
-    }
-    if (
-      ts.isPropertyDeclaration(node) &&
-      ts.isIdentifier(node.name) &&
-      ts.isClassDeclaration(node.parent) &&
-      node.parent.heritageClauses !== undefined &&
-      !A.some(node.modifiers ?? [], (m) => m.kind === ts.SyntaxKind.StaticKeyword)
-    ) {
-      const implementation = A.findFirst(
-        node.parent.heritageClauses,
-        (clause) => clause.token === ts.SyntaxKind.ImplementsKeyword
-      )
-      const call = O.flatMap(implementation, (clause) =>
-        O.map(readerFor(node.getSourceFile())(node.initializer), (call) => ({ clause, call }))
-      )
-      if (O.isSome(call)) {
-        const name = node.name.text
-        const { clause, call: initializer } = call.value
-        return Iterable.flatMap(clause.types, (type) =>
-          declared({ type: checker.getTypeAtLocation(type), name, call: initializer })
-        )
-      }
-    }
+    if (ts.isPropertyAssignment(node) || ts.isShorthandPropertyAssignment(node)) return objectDeclarations(node)
+    if (ts.isPropertyDeclaration(node)) return classDeclarations(node)
     return Iterable.empty()
   }
   const childrenOf = (node: ts.Node): Iterable<ts.Node> => {
@@ -287,23 +285,11 @@ const memberBindings = ({
     )
     return Iterable.flatten(fields)
   }
-  const walk = function* (root: ts.Node): Generator<ts.Node> {
-    yield root
-    const pending = [childrenOf(root)[Symbol.iterator]()]
-    while (A.isArrayNonEmpty(pending)) {
-      const current = pending[pending.length - 1]?.next()
-      if (current === undefined || current.done === true) pending.pop()
-      else {
-        yield current.value
-        pending.push(childrenOf(current.value)[Symbol.iterator]())
-      }
-    }
-  }
   const owned = Iterable.filter(
     sources,
     (source) => !source.isDeclarationFile && !Str.includes("/node_modules/")(source.fileName)
   )
-  const nodes: Iterable<ts.Node> = Iterable.flatMap(owned, walk)
+  const nodes = preorder<ts.Node>(owned, childrenOf)
   return new WeakMap(Iterable.flatMap(nodes, declarationsOf))
 }
 

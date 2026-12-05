@@ -193,6 +193,18 @@ const make = Effect.gen(function* () {
     )
     const baseline = "20261201022556_0014_import_batch_rows"
     const origin = "00000000-0000-0000-0000-000000000000"
+    const validParents = ({
+      known,
+      folder,
+      parents
+    }: {
+      readonly known: HashSet.HashSet<string>
+      readonly folder: string
+      readonly parents: ReadonlyArray<string>
+    }) =>
+      folder === baseline
+        ? isDeepStrictEqual(parents, [origin])
+        : A.dedupe(parents).length === parents.length && A.every(parents, (parent) => HashSet.has(known, parent))
     const { latest, leaves } = yield* Effect.reduce(
       ordered,
       () => ({ known: HashSet.empty<string>(), leaves: HashSet.empty<string>(), latest: O.none<Snapshot>() }),
@@ -215,11 +227,7 @@ const make = Effect.gen(function* () {
         const parents = stored.prevIds
         if (stored.id === origin || HashSet.has(known, stored.id))
           return yield* fail(`Give the snapshot in ${folder} a unique ID.`)
-        const validParents =
-          folder === baseline
-            ? isDeepStrictEqual(parents, [origin])
-            : A.dedupe(parents).length === parents.length && A.every(parents, (parent) => HashSet.has(known, parent))
-        if (!validParents) return yield* fail(`Repair the snapshot parent in ${folder}.`)
+        if (!validParents({ known, folder, parents })) return yield* fail(`Repair the snapshot parent in ${folder}.`)
         return {
           known: HashSet.add(known, stored.id),
           leaves: HashSet.add(

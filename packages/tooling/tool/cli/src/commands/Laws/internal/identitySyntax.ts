@@ -230,6 +230,25 @@ export const bindingsOf = (program: Node) => {
         yield { name: name.value, node: target.value, pick: { object, property: property.value } }
     }
   }
+  function* variableBindings(
+    node: Node,
+    local: Frame
+  ): Generator<{ readonly kind: "pick"; readonly node: Node; readonly pick: Pick }> {
+    for (const decl of list(node, "declarations")) {
+      const pattern = field(decl, "id")
+      const init = bareAt(decl, "init")
+      const constant = node["kind"] === "const"
+      if (constant && O.isSome(init) && O.isSome(pattern) && pattern.value.type === "ObjectPattern") {
+        for (const entry of destructuredBindings({ pattern: pattern.value, object: init.value })) {
+          MutableHashMap.set(local.values, entry.name, entry.node)
+          yield { kind: "pick", node: entry.node, pick: entry.pick }
+        }
+      }
+      O.map(O.flatMap(pattern, identifierOf), (name) => {
+        MutableHashMap.set(local.values, name, constant ? O.getOrElse(init, () => decl) : decl)
+      })
+    }
+  }
   function* index(): Generator<
     | { readonly kind: "scope"; readonly node: Node; readonly frame: Frame }
     | { readonly kind: "pick"; readonly node: Node; readonly pick: Pick }
@@ -247,21 +266,7 @@ export const bindingsOf = (program: Node) => {
         O.map(O.flatMap(field(node, "id"), identifierOf), (name) => {
           MutableHashMap.set(frame.values, name, node)
         })
-      if (node.type === "VariableDeclaration")
-        for (const decl of list(node, "declarations")) {
-          const pattern = field(decl, "id")
-          const init = bareAt(decl, "init")
-          const constant = node["kind"] === "const"
-          if (constant && O.isSome(init) && O.isSome(pattern) && pattern.value.type === "ObjectPattern") {
-            for (const entry of destructuredBindings({ pattern: pattern.value, object: init.value })) {
-              MutableHashMap.set(local.values, entry.name, entry.node)
-              yield { kind: "pick", node: entry.node, pick: entry.pick }
-            }
-          }
-          O.map(O.flatMap(pattern, identifierOf), (name) => {
-            MutableHashMap.set(local.values, name, constant ? O.getOrElse(init, () => decl) : decl)
-          })
-        }
+      if (node.type === "VariableDeclaration") yield* variableBindings(node, local)
       for (const param of list(node, "params"))
         O.map(identifierOf(param), (name) => {
           MutableHashMap.set(local.values, name, param)

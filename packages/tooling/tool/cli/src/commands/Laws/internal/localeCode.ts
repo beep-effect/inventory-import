@@ -267,7 +267,7 @@ const catalogPlaces = (program: Node) => (read: ListedSource) => {
   const checked = HashMap.fromIterable(
     A.flatMap(roots, ({ node, check }) => (O.isSome(check) ? [[node.start, check.value] as const] : []))
   )
-  const inspect = ({
+  function* inspect({
     table,
     names,
     type
@@ -275,35 +275,35 @@ const catalogPlaces = (program: Node) => (read: ListedSource) => {
     readonly table: Node
     readonly names: HashSet.HashSet<string>
     readonly type: string
-  }) =>
-    A.fromIterable(
-      (function* () {
-        const pending = [table]
-        const seen = MutableHashSet.empty<number>()
-        for (let obj = pending.pop(); obj !== undefined; obj = pending.pop()) {
-          if (MutableHashSet.has(seen, obj.start)) continue
-          MutableHashSet.add(seen, obj.start)
-          for (const field of nodes(obj["properties"])) {
-            if (field.type === "SpreadElement") {
-              const part = O.flatMap(child(field, "argument"), literal)
-              if (O.isNone(part)) yield field.start
-              else {
-                if (!O.contains(HashMap.get(checked, part.value.start), type)) yield part.value.start
-                pending.push(part.value)
-              }
-              continue
-            }
-            const value = field["value"]
-            if (isNode(value))
-              yield* offsetsIn(value)((n) =>
-                n.type === syntaxNodeTypes.Literal || n.type === "TemplateElement"
-                  ? A.map(moneyOffsets(names)(literalText(n)), (off) => n.start + off + 1)
-                  : []
-              )
-          }
-        }
-      })()
-    )
+  }): Generator<number> {
+    const pending = [table]
+    const seen = MutableHashSet.empty<number>()
+    const fields = (value: Node) =>
+      offsetsIn(value)((node) =>
+        node.type === syntaxNodeTypes.Literal || node.type === "TemplateElement"
+          ? A.map(moneyOffsets(names)(literalText(node)), (offset) => node.start + offset + 1)
+          : []
+      )
+    function* inspectField(field: Node): Generator<number> {
+      if (field.type !== "SpreadElement") {
+        const value = field["value"]
+        if (isNode(value)) yield* fields(value)
+        return
+      }
+      const spread = O.flatMap(child(field, "argument"), literal)
+      if (O.isNone(spread)) {
+        yield field.start
+        return
+      }
+      if (!O.contains(HashMap.get(checked, spread.value.start), type)) yield spread.value.start
+      pending.push(spread.value)
+    }
+    for (let object = pending.pop(); object !== undefined; object = pending.pop()) {
+      if (MutableHashSet.has(seen, object.start)) continue
+      MutableHashSet.add(seen, object.start)
+      yield* Iterable.flatMap(nodes(object["properties"]), inspectField)
+    }
+  }
   const cases = A.map(roots, ({ node }) => {
     const type = O.getOrElse(HashMap.get(checked, node.start), () => "")
     const mark = Str.isEmpty(type) ? [node.start] : []

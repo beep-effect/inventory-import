@@ -7,6 +7,7 @@
 
 import * as A from "effect/Array"
 import * as Iterable from "effect/Iterable"
+import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
@@ -17,7 +18,7 @@ import { visitorKeys } from "oxc-parser"
 
 import { parseIdiomSource } from "../IdiomHook/IdiomHook.rules.ts"
 import { isVendored } from "../Laws/Kinds.schema.ts"
-import { child, isNode, nameOf, nodesIn, syntaxNodeTypes } from "../Laws/internal/tryCode.ts"
+import { child, isNode, nameOf, nodesIn, preorder, syntaxNodeTypes } from "../Laws/internal/tryCode.ts"
 import { isVendoredUi } from "../Laws/internal/uiPackages.ts"
 
 const collectionHint =
@@ -122,24 +123,12 @@ const mayUseIndex = (reader: Argument | undefined): boolean =>
   (reader?.type === "ArrowFunctionExpression" && (reader.params.length > 1 || reader.params[0]?.type === "RestElement"))
 
 // The parser's visitor keys give the same child order as Visitor, including type arguments.
-const syntaxNodes = function* (program: Node): IterableIterator<Node> {
-  const isSyntaxNode = (value: unknown): value is Node => isNode(value)
-  const children = (node: Node) =>
-    Iterable.flatMap(visitorKeys[node.type] ?? [], (key) => {
-      const value: unknown = node[key as keyof Node]
-      return A.isArray(value) ? Iterable.filter(value, isSyntaxNode) : isSyntaxNode(value) ? [value] : []
-    })
-  const frames: Array<Iterator<Node>> = [[program][Symbol.iterator]()]
-  while (A.isReadonlyArrayNonEmpty(frames)) {
-    const next = A.lastNonEmpty(frames).next()
-    if (next.done === true) {
-      frames.pop()
-    } else {
-      yield next.value
-      frames.push(children(next.value)[Symbol.iterator]())
-    }
-  }
-}
+const syntaxChildren = (node: Node): Iterable<Node> =>
+  Iterable.flatMap(visitorKeys[node.type] ?? [], (key) => {
+    const value: unknown = node[key as keyof Node]
+    const isSyntaxNode = (value: unknown): value is Node => isNode(value)
+    return A.isArray(value) ? Iterable.filter(value, isSyntaxNode) : isSyntaxNode(value) ? [value] : []
+  })
 
 /**
  * Suggestions for one edited TypeScript file. An import determines which module a namespace names.
@@ -172,9 +161,9 @@ export const filterIdiomHints = (input: { readonly file: string; readonly source
   const strings = namespaces("effect/String")
   const reads = returnsReading(options)
   const rootOf = excludedRoot(strings)
-  return A.dedupe(
-    Iterable.filterMap(syntaxNodes(parsed.program), (node) => {
-      if (node.type === "CallExpression") {
+  const hint = Match.type<Node>().pipe(
+    Match.discriminators("type")({
+      CallExpression: (node) => {
         const module = namespaceOf("getSomes")(node)
         const inner = node.arguments[0]
         return inner?.type === "CallExpression" &&
@@ -184,19 +173,19 @@ export const filterIdiomHints = (input: { readonly file: string; readonly source
           namespaceOf("map")(inner) === module
           ? Result.succeed(collectionHint)
           : Result.failVoid
-      }
-      if (node.type === "BlockStatement") {
-        const { body } = node
-        return A.some(body, (_, index) => reads(body, index) && reads(body, index + 2))
+      },
+      BlockStatement: ({ body }) =>
+        A.some(body, (_, index) => reads(body, index) && reads(body, index + 2))
           ? Result.succeed(matchHint)
-          : Result.failVoid
-      }
-      if (node.type === "LogicalExpression" && node.operator === "&&") {
+          : Result.failVoid,
+      LogicalExpression: (node) => {
+        if (node.operator !== "&&") return Result.failVoid
         const right = rootOf(node.right)
         const left = node.left.type === "LogicalExpression" && node.left.operator === "&&" ? node.left.right : node.left
-        if (right !== undefined && right === rootOf(left)) return Result.succeed(pathHint)
+        return right !== undefined && right === rootOf(left) ? Result.succeed(pathHint) : Result.failVoid
       }
-      return Result.failVoid
-    })
+    }),
+    Match.orElse(() => Result.failVoid)
   )
+  return A.dedupe(Iterable.filterMap(preorder([parsed.program], syntaxChildren), hint))
 }

@@ -491,103 +491,110 @@ const descriptionOf = (
       ])
     )
   }
-  const parsed = A.reduce(lines, initial, (state, _, at) => {
-    if (at !== state.index) return state
-    let { sections, examples, exampleFences, whenToUseIndex, order, examplesStarted, index, problems } = state
+  type ParseState = typeof initial
+  const addProblem = (state: ParseState, finding: LineProblem): ParseState => ({
+    ...state,
+    problems: Chunk.append(state.problems, finding)
+  })
+  const pastParagraph = (start: number): number => {
+    let cursor = start
+    while (cursor < lines.length && !blankAt(lines)(cursor)) cursor += 1
+    return cursor
+  }
+  const badDescription = (index: number) =>
+    problem(index)("invalid-description")("JSDoc description content must appear under a standard section heading")
+  const badSpacing = (index: number) =>
+    problem(index)("invalid-spacing")("JSDoc sections must be separated by exactly one blank line")
+
+  const afterSpacing = (state: ParseState): Result.Result<ParseState, ParseState> => {
+    const { index } = state
     if (blankAt(lines)(index)) {
-      if (blankAt(lines)(index + 1)) {
-        problems = Chunk.append(
-          problems,
-          problem(index)("invalid-spacing")("JSDoc sections must be separated by exactly one blank line")
-        )
-        while (blankAt(lines)(index + 1)) index += 1
-      }
-      index += 1
-      if (index >= lines.length) return { ...state, index, problems }
-    } else if (!isHeadingLine(line(index)) && !O.exists(line(index), isFenceLine)) {
-      // A paragraph under no heading: named, then passed over to the next blank line.
-      problems = Chunk.append(
-        problems,
-        problem(index)("invalid-description")("JSDoc description content must appear under a standard section heading")
-      )
-      while (index < lines.length && !blankAt(lines)(index)) index += 1
-      return { sections, examples, exampleFences, whenToUseIndex, order, examplesStarted, index, problems }
-    } else if (index > 0 && isHeadingLine(line(index))) {
-      // A heading straight after the lead, with no blank line between them: named, and its section still read.
-      problems = Chunk.append(
-        problems,
-        problem(index)("invalid-spacing")("JSDoc sections must be separated by exactly one blank line")
-      )
+      let next = index + 1
+      while (blankAt(lines)(next)) next += 1
+      const checked = next > index + 1 ? addProblem(state, badSpacing(index)) : state
+      const spaced = { ...checked, index: next }
+      return next >= lines.length ? Result.fail(spaced) : Result.succeed(spaced)
     }
-    const trimmed = O.getOrElse(O.map(line(index), Str.trim), () => "")
-    if (isExampleLine(trimmed)) {
-      examplesStarted = true
-      const step = exampleAt(lines)(index)
-      problems = Chunk.appendAll(problems, Chunk.fromIterable(step.problems))
-      if (O.isSome(step.fence)) exampleFences = Chunk.append(exampleFences, step.fence.value)
-      if (O.isSome(step.value)) {
-        const key = Str.toLowerCase(step.value.value.title)
-        if (Chunk.some(examples, (example) => Str.toLowerCase(example.title) === key)) {
-          problems = Chunk.append(
-            problems,
-            problem(index)("duplicate-example")(`Duplicate example title: ${step.value.value.title}`)
-          )
-        }
-        examples = Chunk.append(examples, step.value.value)
-      }
-      index = Math.max(step.next, index + 1)
-      return { sections, examples, exampleFences, whenToUseIndex, order, examplesStarted, index, problems }
+    if (isHeadingLine(line(index))) return Result.succeed(index > 0 ? addProblem(state, badSpacing(index)) : state)
+    if (O.exists(line(index), isFenceLine)) return Result.succeed(state)
+    return Result.fail({ ...addProblem(state, badDescription(index)), index: pastParagraph(index) })
+  }
+  const readExample = (state: ParseState): ParseState => {
+    const { index } = state
+    const step = exampleAt(lines)(index)
+    const next = {
+      ...state,
+      examplesStarted: true,
+      index: Math.max(step.next, index + 1),
+      problems: Chunk.appendAll(state.problems, Chunk.fromIterable(step.problems)),
+      exampleFences: O.match(step.fence, {
+        onNone: () => state.exampleFences,
+        onSome: (fence) => Chunk.append(state.exampleFences, fence)
+      })
     }
-    if (isStandardHeading(trimmed)) {
-      if (examplesStarted) {
-        problems = Chunk.append(
-          problems,
-          problem(index)("section-after-example")(`${trimmed} must appear before examples`)
-        )
-      }
-      const at = A.findFirstIndex(standardHeadings, (heading) => heading === trimmed)
-      const headingOrder = O.getOrElse(at, () => order)
-      if (headingOrder <= order) {
-        problems = Chunk.append(
-          problems,
-          problem(index)("section-out-of-order")(`${trimmed} is out of order or duplicated`)
-        )
-      }
-      order = Math.max(order, headingOrder)
-      const key = sectionKey(trimmed)
-      const step = sectionAt(lines)(index)
-      problems = Chunk.appendAll(problems, Chunk.fromIterable(step.problems))
-      if (sections[key] !== null) {
-        problems = Chunk.append(problems, problem(index)("duplicate-section")(`${trimmed} may appear at most once`))
-      } else {
-        sections = { ...sections, [key]: O.getOrNull(step.value) }
-        if (key === "whenToUse") whenToUseIndex = index
-      }
-      index = Math.max(step.next, index + 1)
-      return { sections, examples, exampleFences, whenToUseIndex, order, examplesStarted, index, problems }
+    if (O.isNone(step.value)) return next
+    const example = step.value.value
+    const key = Str.toLowerCase(example.title)
+    const checked = Chunk.some(state.examples, (prior) => Str.toLowerCase(prior.title) === key)
+      ? addProblem(next, problem(index)("duplicate-example")(`Duplicate example title: ${example.title}`))
+      : next
+    return { ...checked, examples: Chunk.append(state.examples, example) }
+  }
+  const readSection = (state: ParseState, heading: string): ParseState => {
+    const { index, order } = state
+    const afterExamples = state.examplesStarted
+      ? addProblem(state, problem(index)("section-after-example")(`${heading} must appear before examples`))
+      : state
+    const headingOrder = O.getOrElse(
+      A.findFirstIndex(standardHeadings, (known) => known === heading),
+      () => order
+    )
+    const ordered =
+      headingOrder <= order
+        ? addProblem(afterExamples, problem(index)("section-out-of-order")(`${heading} is out of order or duplicated`))
+        : afterExamples
+    const key = sectionKey(heading)
+    const step = sectionAt(lines)(index)
+    const next = {
+      ...ordered,
+      index: Math.max(step.next, index + 1),
+      order: Math.max(order, headingOrder),
+      problems: Chunk.appendAll(ordered.problems, Chunk.fromIterable(step.problems))
     }
-    if (isNearMissHeading(trimmed)) {
-      problems = Chunk.append(problems, problem(index)("invalid-heading")(`Invalid JSDoc section heading: ${trimmed}`))
-    } else if (isBoldOnlyLine(trimmed)) {
-      problems = Chunk.append(problems, problem(index)("unknown-heading")(`Unknown JSDoc section heading: ${trimmed}`))
-    } else if (isMarkdownHeading(trimmed)) {
-      problems = Chunk.append(
-        problems,
-        problem(index)("invalid-heading")("Markdown headings are not allowed in JSDoc descriptions")
-      )
-    } else if (isFenceLine(trimmed)) {
+    if (state.sections[key] !== null)
+      return addProblem(next, problem(index)("duplicate-section")(`${heading} may appear at most once`))
+    return {
+      ...next,
+      sections: { ...state.sections, [key]: O.getOrNull(step.value) },
+      whenToUseIndex: key === "whenToUse" ? index : state.whenToUseIndex
+    }
+  }
+  const headingProblem = (trimmed: string, index: number): LineProblem => {
+    if (isNearMissHeading(trimmed))
+      return problem(index)("invalid-heading")(`Invalid JSDoc section heading: ${trimmed}`)
+    if (isBoldOnlyLine(trimmed)) return problem(index)("unknown-heading")(`Unknown JSDoc section heading: ${trimmed}`)
+    if (isMarkdownHeading(trimmed))
+      return problem(index)("invalid-heading")("Markdown headings are not allowed in JSDoc descriptions")
+    return badDescription(index)
+  }
+  const readOther = (state: ParseState, trimmed: string): ParseState => {
+    let { index } = state
+    if (isFenceLine(trimmed)) {
       index += 1
       while (index < lines.length && !O.exists(line(index), isFenceClose)) index += 1
-      index += 1
-      return { sections, examples, exampleFences, whenToUseIndex, order, examplesStarted, index, problems }
-    } else {
-      problems = Chunk.append(
-        problems,
-        problem(index)("invalid-description")("JSDoc description content must appear under a standard section heading")
-      )
+      return { ...state, index: index + 1 }
     }
-    while (index < lines.length && !blankAt(lines)(index)) index += 1
-    return { sections, examples, exampleFences, whenToUseIndex, order, examplesStarted, index, problems }
+    return { ...addProblem(state, headingProblem(trimmed, index)), index: pastParagraph(index) }
+  }
+  const parsed = A.reduce(lines, initial, (state, _, at) => {
+    if (at !== state.index) return state
+    const spaced = afterSpacing(state)
+    if (Result.isFailure(spaced)) return spaced.failure
+    const next = spaced.success
+    const trimmed = O.getOrElse(O.map(line(next.index), Str.trim), () => "")
+    if (isExampleLine(trimmed)) return readExample(next)
+    if (isStandardHeading(trimmed)) return readSection(next, trimmed)
+    return readOther(next, trimmed)
   })
   const { sections, examples, exampleFences, whenToUseIndex, problems } = parsed
   const whenToUse = sections.whenToUse
@@ -760,6 +767,11 @@ const trimTrailingTagGap = (raw: string): string => {
   return Str.slice(0, gap.index)(raw) + Str.slice(gap.index + gap[0].length)(raw)
 }
 
+const closingDelimiterLine = (raw: string, start: number, end: number): string => {
+  if (/[\r\n]/.test(Str.slice(end - 1, end)(raw)) || !/^[ \t]*\*\/$/.test(Str.slice(end)(raw))) return ""
+  return /(\r\n|\r|\n)[^\r\n]*$/.exec(Str.slice(start, end)(raw))?.[1] ?? ""
+}
+
 /**
  * Removes refused tag entries while preserving the rest of the block's source spelling.
  *
@@ -799,10 +811,7 @@ export const removeRefusedTags = ({
       if (start < cursor && !isBlank(Str.slice(start, cursor)(raw))) return Result.fail("Refused tag removals overlap")
       const before = Str.slice(cursor, Math.max(start, cursor))(raw)
       // Keep the closing delimiter on its own line when the final tag spanned into that line.
-      const newline =
-        !/[\r\n]/.test(raw[end - 1] ?? "") && /^[ \t]*\*\/$/.test(Str.slice(end)(raw))
-          ? (/(\r\n|\r|\n)[^\r\n]*$/.exec(Str.slice(start, end)(raw))?.[1] ?? "")
-          : ""
+      const newline = closingDelimiterLine(raw, start, end)
       return Result.succeed({ parts: Chunk.append(parts, before + newline), cursor: Math.max(end, cursor) })
     })()
     return O.some([next, { result: next, index: index + 1 }])

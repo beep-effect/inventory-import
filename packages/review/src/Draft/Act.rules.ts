@@ -286,7 +286,7 @@ const decide: {
     const latest = MutableHashMap.fromIterable(
       Iterable.map(result.value.writes, (change) => [change.row, change] as const)
     )
-    const changes = A.fromIterable(MutableHashMap.values(latest))
+    const changes = latest.pipe(MutableHashMap.values, A.fromIterable)
     if (A.isReadonlyArrayEmpty(changes)) return unchanged(state)
     const notice = result.value.notice(changes.length)
     const label = english(notice)
@@ -334,6 +334,43 @@ const keeping = (): Patch => Patch.cases.Keep.make({ kind: "Keep" })
 
 const groupById = (id: string) => (groups: ReadonlyArray<FixGroup>) => A.findFirst(groups, (group) => group.id === id)
 
+const writeGroup = (input: {
+  readonly deciding: Deciding
+  readonly groupId: string
+  readonly except: ReadonlyArray<string>
+  readonly write: (input: { readonly view: RowView; readonly group: FixGroup }) => O.Option<Written>
+  readonly notice: DecisionWrites["notice"]
+}): O.Option<DecisionWrites> => {
+  const { deciding, groupId, except, write, notice } = input
+  const group = groupById(groupId)(waitingGroups({ kind: O.none(), views: deciding.views }))
+  return O.map(group, (group) => ({
+    writes: Iterable.filterMap(
+      group.rowIds,
+      Filter.fromPredicateOption((rowId) =>
+        A.contains(except, rowId) ? O.none() : O.flatMap(deciding.viewOf(rowId), (view) => write({ view, group }))
+      )
+    ),
+    notice
+  }))
+}
+
+const editWrite = (input: {
+  readonly deciding: Deciding
+  readonly rowId: string
+  readonly column: string
+  readonly value: string
+}): Written => {
+  const { deciding, rowId, column, value } = input
+  return {
+    row: rowId,
+    decision: O.match(deciding.decisionOf(rowId), {
+      onNone: () => ReviewDecision.make({ edits: { [column]: value } }),
+      onSome: (decision) => ReviewDecision.make({ ...decision, edits: R.set(decision.edits, column, value) })
+    }),
+    patch: Patch.cases.Edit.make({ kind: "Edit", column, value })
+  }
+}
+
 /** Applies one action. Unknown rows and rows the action does not fit are skipped, never guessed at. */
 export function act(input: ActInput): Outcome {
   const { state } = input
@@ -352,15 +389,13 @@ export function act(input: ActInput): Outcome {
       ),
     AcceptGroup: ({ groupId, except }) =>
       decide(input, O.none(), (d) =>
-        O.map(groupById(groupId)(waitingGroups({ kind: O.none(), views: d.views })), (group) => ({
-          writes: Iterable.filterMap(
-            group.rowIds,
-            Filter.fromPredicateOption((rowId) =>
-              A.contains(except, rowId) ? O.none() : O.flatMap(d.viewOf(rowId), d.accept)
-            )
-          ),
+        writeGroup({
+          deciding: d,
+          groupId,
+          except,
+          write: ({ view }) => d.accept(view),
           notice: (count) => c.ActionAccepted.make({ count })
-        }))
+        })
       ),
     Keep: ({ rowId }) =>
       decide(input, O.some(rowId), (d) => {
@@ -386,30 +421,19 @@ export function act(input: ActInput): Outcome {
       }),
     ChooseGroup: ({ groupId, value, except }) =>
       decide(input, O.none(), (d) =>
-        O.map(groupById(groupId)(waitingGroups({ kind: O.none(), views: d.views })), (group) => ({
-          writes: Iterable.filterMap(
-            group.rowIds,
-            Filter.fromPredicateOption((rowId) => {
-              if (A.contains(except, rowId)) return O.none()
-              return O.flatMap(d.viewOf(rowId), (view) => {
-                // Each row's own proposal: under a label the rows of one group can end in different values.
-                const proposed = O.flatMap(openProblem(view), Problem.fixOf)
-                if (O.exists(proposed, (fix) => value === fix.to)) return d.accept(view)
-                const column = O.match(proposed, { onNone: () => group.column, onSome: (fix) => columnFor(fix, value) })
-                return O.some({
-                  row: rowId,
-                  decision: O.match(d.decisionOf(rowId), {
-                    onNone: () => ReviewDecision.make({ edits: { [column]: value } }),
-                    onSome: (decision) =>
-                      ReviewDecision.make({ ...decision, edits: { ...decision.edits, [column]: value } })
-                  }),
-                  patch: Patch.cases.Edit.make({ kind: "Edit", column, value })
-                })
-              })
-            })
-          ),
+        writeGroup({
+          deciding: d,
+          groupId,
+          except,
+          write: ({ view, group }) => {
+            // Each row's own proposal: under a label the rows of one group can end in different values.
+            const proposed = O.flatMap(openProblem(view), Problem.fixOf)
+            if (O.exists(proposed, (fix) => value === fix.to)) return d.accept(view)
+            const column = O.match(proposed, { onNone: () => group.column, onSome: (fix) => columnFor(fix, value) })
+            return O.some(editWrite({ deciding: d, rowId: view.row.id, column, value }))
+          },
           notice: (count) => c.ActionSet.make({ count, value: labelValue(value) })
-        }))
+        })
       ),
     LeaveOut: ({ rowIds }) =>
       decide(input, O.none(), (d) =>
@@ -444,17 +468,7 @@ export function act(input: ActInput): Outcome {
         const foundView = d.viewOf(rowId)
         if (O.isNone(foundView) || RowView.isAnyOf(["Stored", "Cannot"])(foundView.value)) return O.none()
         return O.some({
-          writes: [
-            {
-              row: rowId,
-              decision: O.match(d.decisionOf(rowId), {
-                onNone: () => ReviewDecision.make({ edits: { [column]: value } }),
-                onSome: (decision) =>
-                  ReviewDecision.make({ ...decision, edits: { ...decision.edits, [column]: value } })
-              }),
-              patch: Patch.cases.Edit.make({ kind: "Edit", column, value })
-            }
-          ],
+          writes: [editWrite({ deciding: d, rowId, column, value })],
           notice: () => c.ActionChanged.make({})
         })
       }),

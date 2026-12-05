@@ -61,14 +61,14 @@ export const blankComments = (text: string): string =>
     text,
     token: (c, start) => {
       if (c === "/" && text[start + 1] === "/") {
-        let end = start + 2
-        while (end < text.length && text[end] !== "\n") end += 1
+        const end = O.getOrElse(Str.indexOf(text, "\n", start + 2), () => text.length)
         return [Str.repeat(end - start)(" "), end]
       }
       if (c === "/" && text[start + 1] === "*") {
-        let close = start + 2
-        while (close + 1 < text.length && !(text[close] === "*" && text[close + 1] === "/")) close += 1
-        const end = Math.min(text.length, close + 2)
+        const end = O.match(Str.indexOf(text, "*/", start + 2), {
+          onNone: () => text.length,
+          onSome: (closing) => closing + 2
+        })
         return [Str.replace(/[^\n]/g, " ")(Str.slice(start, end)(text)), end]
       }
       return [c, start + 1]
@@ -171,6 +171,12 @@ export const placed =
     })
   }
 
+const bracketDepth = (char: string | undefined): number => {
+  if (char === "{" || char === "[") return 1
+  if (char === "}" || char === "]") return -1
+  return 0
+}
+
 /**
  * The members written directly in an array or an object: an array's items, an object's `"key": value` pairs, each
  * from its first character to its last. What a string, a comment or a block inside a member holds divides nothing.
@@ -193,13 +199,9 @@ export const membersOf =
         if (c === '"') {
           i = quotedEnd(blanked, i, last)
           continue
-        } else if (c === "[" || c === "{") {
-          depth += 1
-        } else if (c === "]" || c === "}") {
-          depth -= 1
-        } else if (c === "," && depth === 0) {
-          return O.some([i, i + 1] as const)
         }
+        if (c === "," && depth === 0) return O.some([i, i + 1] as const)
+        depth += bracketDepth(c)
         i += 1
       }
       return O.none()

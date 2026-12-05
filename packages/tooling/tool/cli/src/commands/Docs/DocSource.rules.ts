@@ -765,14 +765,15 @@ const mergeTwins = (input: {
 const codeText = (node: ts.Node): string => {
   const source = node.getSourceFile()
   function* parts(): Generator<string> {
-    const stack: Array<Iterator<ts.Node>> = [[node][Symbol.iterator]()]
+    type Frame = { readonly nodes: Iterator<ts.Node>; readonly close: string }
+    const stack: Array<Frame> = [{ nodes: [node][Symbol.iterator](), close: "" }]
     let current = stack[0]
     while (current !== undefined) {
-      const next = current.next()
+      const next = current.nodes.next()
       if (next.done === true) {
+        yield current.close
         stack.pop()
         current = stack[stack.length - 1]
-        if (current !== undefined) yield ")"
         continue
       }
       const child = next.value
@@ -784,7 +785,7 @@ const codeText = (node: ts.Node): string => {
         continue
       }
       yield `${child.kind}(`
-      current = children[Symbol.iterator]()
+      current = { nodes: children[Symbol.iterator](), close: ")" }
       stack.push(current)
     }
   }

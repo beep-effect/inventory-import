@@ -10,6 +10,7 @@ import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as Str from "effect/String"
 
 import { textWidth } from "@inventory/ui/TextWidth.browser"
@@ -135,6 +136,20 @@ const longest: {
   })
 )
 
+const explanationWidth = (input: {
+  readonly view: RowView
+  readonly mark: CellMark
+  readonly guess: boolean
+  readonly banding: boolean
+}): number => {
+  const { view, mark, guess, banding } = input
+  // A fix in force carries its "Why?" with the way to undo it.
+  if (!isCellMarkProposed(mark)) return O.isSome(appliedFix(mark.how)) ? whyButton : 0
+  // A group heading says why for its rows. Guesses keep their own "Why?" even under a heading.
+  const banded = banding && O.isSome(mark.fix.group) && !guess && isNeeds(view)
+  return banded ? 0 : whyButton
+}
+
 /**
  * What each column needs: a `Fit` column as wide as its header and the widest value it shows in any loaded row,
  * a proposed change included ("empty", an arrow and the new value in a chip, and its "Why?"); a `Fill` column its
@@ -175,28 +190,26 @@ export const measureNeeds = (input: {
       40
     )
     const plain = A.reduce(samples, 0, (widest, value) => Math.max(widest, textWidth(value, { mono, medium: false })))
-    const widest = A.reduce(views, plain, (widest, view) => {
-      const foundMark = O.fromUndefinedOr(view.marks[column.id])
-      if (O.isNone(foundMark)) return widest
-      const mark = foundMark.value
-      if (mark.from === mark.to || isOut(view)) return widest
+    const markedWidth = ({ view, mark }: { readonly view: RowView; readonly mark: CellMark }): number => {
       const from = textWidth(spellingOf(shownWith(column, mark.from, view.cells)), { mono, medium: false })
-      const guess = isCellMarkProposed(mark) && O.isSome(choicesOf(mark.fix))
-      // A mark that draws an icon: a model's sparkle, or the question mark of a suggestion nobody was named for.
+      const proposal = isCellMarkProposed(mark) ? O.some(mark.fix) : O.none()
+      const guess = O.exists(proposal, (fix) => O.isSome(choicesOf(fix)))
+      // A model's sparkle, or the question mark of a suggestion nobody was named for.
       const icon = O.exists(markSourceOf(mark), (by) => !MarkSource.is.Rule(by)) ? sparkle : 0
       const to = shownWith(column, mark.to, view.cells)
       const chip = textWidth(to, { mono, medium: true }) + chipChrome + icon
       const value = guess
         ? from + 6 + icon + textWidth(`${to}?`, { mono, medium: false })
-        : isCellMarkProposed(mark) && ReviewText.comparison(mark.from) === mark.to && to.length > longValue
+        : O.exists(proposal, () => ReviewText.comparison(mark.from) === mark.to && to.length > longValue)
           ? chip
           : from + arrowGap + chip
-      // A proposal carries its "Why?" in the cell, except under a group heading, which says why for all its rows.
-      // A question's rows (a `low` fix) keep their own "Why?" under its heading, as the row draws them.
-      const banded = input.banding && isCellMarkProposed(mark) && O.isSome(mark.fix.group) && !guess && isNeeds(view)
-      // A fix in force carries its "Why?" too, with the way to undo it.
-      const asks = isCellMarkProposed(mark) ? !banded : O.isSome(appliedFix(mark.how))
-      return Math.max(widest, value + (asks ? whyButton : 0))
+      return value + explanationWidth({ view, mark, guess, banding: input.banding })
+    }
+    const widest = A.reduce(views, plain, (widest, view) => {
+      const foundMark = R.get(view.marks, column.id)
+      if (O.isNone(foundMark)) return widest
+      const mark = foundMark.value
+      return mark.from === mark.to || isOut(view) ? widest : Math.max(widest, markedWidth({ view, mark }))
     })
     const cell = index === 0 ? widest + firstChrome + (input.expandable ? expander : 0) : widest + cellChrome
     return Math.ceil(Math.min(fitMost, Math.max(least, header, cell)))

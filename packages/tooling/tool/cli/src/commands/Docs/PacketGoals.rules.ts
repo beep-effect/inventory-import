@@ -29,15 +29,16 @@ export const packetGoals = (input: { readonly graph: DocumentGraph; readonly ide
   const { graph, identifier } = input
   const target = resolveIdentifier({ value: identifier, targets: ["Exploration"], byPath: graph.documents })
   if (!FieldTarget.guards.Resolved(target)) return Result.fail(identifier + ": " + target.reason)
+  const fromPacket = Iterable.filter(
+    graph.edges,
+    (edge) =>
+      Edge.guards.Field(edge) &&
+      edge.field === "from" &&
+      FieldTarget.guards.Resolved(edge.target) &&
+      edge.target.path === target.path
+  )
   const uses = Result.all(
-    Iterable.flatMap(graph.edges, (edge) => {
-      if (
-        !Edge.guards.Field(edge) ||
-        edge.field !== "from" ||
-        !FieldTarget.guards.Resolved(edge.target) ||
-        edge.target.path !== target.path
-      )
-        return []
+    Iterable.flatMap(fromPacket, (edge) => {
       const source = HashMap.get(graph.documents, edge.from)
       if (O.isNone(source) || !O.contains(source.value.type, "Goal") || !/^goals\/[^/]+\/SPEC\.md$/.test(edge.from))
         return []
@@ -88,44 +89,49 @@ export const goalTables = (text: string): ReadonlyArray<GoalTable> => {
   const lines = A.map(visibleLines(body.text), (line) => (Str.includes("|")(line) ? line : ""))
   const offset = body.first - 1
   const markdown = readBody(body)
-  return A.fromIterable(
-    (function* (): Generator<GoalTable> {
-      for (let i = 0; i + 1 < lines.length; i++) {
-        const first = i
-        const header = cells(lines[i] ?? "")
-        const divider = cells(lines[i + 1] ?? "")
-        if (divider.length !== header.length || !A.every(divider, (cell) => /^:?-{3,}:?$/.test(cell))) continue
-        const section = Iterable.reduce(
-          Iterable.takeWhile(markdown.headings, (heading) => heading.line <= offset + first + 1),
-          0,
-          (section, heading) => (/^goals$/i.test(heading.text) ? heading.level : section >= heading.level ? 0 : section)
-        )
-        const inGoals = section > 0
-        const named = A.some(header, (cell) => /^goals?$/i.test(cell))
-        i += 2
-        while (i < lines.length && Str.isNonEmpty(lines[i] ?? "")) i++
-        const namesSpecs = A.some(
-          markdown.links,
-          (link) =>
-            link.line >= offset + first + 3 &&
-            link.line <= offset + i &&
-            /(?:^|\/)goals\/[a-z0-9-]+\/SPEC\.md(?:#[^ ]*)?$/.test(link.destination)
-        )
-        if (!(inGoals && (named || namesSpecs)) && !(named && (namesSpecs || A.contains(header, "Opened from")))) {
-          i--
-          continue
-        }
-        yield {
-          first: first + offset,
-          end: i + offset,
-          header,
-          rows: A.map(A.take(A.drop(lines, first + 2), i - first - 2), cells),
-          raw: A.join(A.take(A.drop(lines, first), i - first), "\n")
-        }
-        i--
+  const inGoalsSection = (line: number): boolean =>
+    Iterable.reduce(
+      Iterable.takeWhile(markdown.headings, (heading) => heading.line <= line),
+      0,
+      (section, heading) => (/^goals$/i.test(heading.text) ? heading.level : section >= heading.level ? 0 : section)
+    ) > 0
+  const holdsGoalLinks = (first: number, end: number): boolean =>
+    A.some(
+      markdown.links,
+      (link) =>
+        link.line >= first &&
+        link.line <= end &&
+        /(?:^|\/)goals\/[a-z0-9-]+\/SPEC\.md(?:#[^ ]*)?$/.test(link.destination)
+    )
+  const belongsToGoals = (header: ReadonlyArray<string>, first: number, end: number): boolean => {
+    const named = A.some(header, (cell) => /^goals?$/i.test(cell))
+    const links = holdsGoalLinks(first + 2, end)
+    return (inGoalsSection(first) && (named || links)) || (named && (links || A.contains(header, "Opened from")))
+  }
+  const tableEnd = (start: number): number => {
+    let next = start
+    while (next < lines.length && Str.isNonEmpty(lines[next] ?? "")) next += 1
+    return next
+  }
+  const tables = function* (): Generator<GoalTable> {
+    for (let index = 0; index + 1 < lines.length; index++) {
+      const first = index
+      const header = cells(lines[index] ?? "")
+      const divider = cells(lines[index + 1] ?? "")
+      if (divider.length !== header.length || !A.every(divider, (cell) => /^:?-{3,}:?$/.test(cell))) continue
+      const end = tableEnd(first + 2)
+      index = end - 1
+      if (!belongsToGoals(header, first + offset + 1, end + offset)) continue
+      yield {
+        first: first + offset,
+        end: end + offset,
+        header,
+        rows: A.map(A.take(A.drop(lines, first + 2), end - first - 2), cells),
+        raw: A.join(A.take(A.drop(lines, first), end - first), "\n")
       }
-    })()
-  )
+    }
+  }
+  return A.fromIterable(tables())
 }
 
 /** The repository records behind the original prose-only opening cells. */

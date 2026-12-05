@@ -336,14 +336,11 @@ export const replayCandidates = Effect.fn("agents.replayCandidates")(function* (
           )
         }
       }
-      const raw = yield* runOutcomeReader({
+      const reading = yield* runOutcomeReader({
         program: "beep-cli",
         cwd: path.resolve("."),
         args: ["docs", "rework", input.repository, "--enrollment", input.file, "--merge", merge]
-      }).pipe(Effect.option)
-      const reading = O.isSome(raw)
-        ? yield* S.decodeEffect(S.fromJsonString(ReworkResult))(raw.value).pipe(Effect.option)
-        : O.none<ReworkResult>()
+      }).pipe(Effect.flatMap(S.decodeEffect(S.fromJsonString(ReworkResult))), Effect.option)
       if (O.isNone(reading) || reading.value.merge !== merge || reading.value.mark === "Unknown") {
         return { judged: false, failure: O.none<FailedMerge>() }
       }

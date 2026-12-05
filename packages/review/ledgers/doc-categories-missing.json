@@ -84,7 +84,7 @@
   "packages/review/src/Region/RegionTable.runtime.ts": 4,
   "packages/review/src/Region/ReviewRegion.atoms.ts": 10,
   "packages/review/src/Region/ReviewRegion.component.tsx": 2,
-  "packages/review/src/Region/ReviewRegion.rules.ts": 9,
+  "packages/review/src/Region/ReviewRegion.rules.ts": 8,
   "packages/review/src/Region/ReviewRegion.runtime.ts": 7,
   "packages/review/src/Region/TanStackTable.rules.ts": 1,
   "packages/review/src/Region/ToolButton.component.tsx": 2,

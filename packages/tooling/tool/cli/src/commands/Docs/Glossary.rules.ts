@@ -43,6 +43,20 @@ export const generatedGlossary = "<!-- Generated from the term files. -->"
 const slugOf = (title: string) =>
   pipe(title, Str.toLowerCase, Str.replace(/[^a-z0-9]+/g, "-"), Str.replace(/^-|-$/g, ""))
 
+const tradeEntry = (line: string, section: string): Result.Result<GlossaryEntry, string> => {
+  const parsed = /^- \*\*(.+?)\*\*(?:: (.+?)| (\(.+?\)\.)) Mistake: (.+)$/.exec(line)
+  if (parsed === null || Str.isEmpty(section)) return Result.fail(`unrecognized glossary entry: ${line}`)
+  const [, title, definition, parenthetical, mistake] = parsed
+  const description = definition ?? parenthetical
+  if (title === undefined || description === undefined || mistake === undefined)
+    return Result.fail("incomplete entry: " + line)
+  return Result.succeed({
+    slug: slugOf(title),
+    description,
+    term: { type: "Term", title, description, section, mistake }
+  })
+}
+
 /** Parse every entry and reject unknown content before any file is written. */
 export const tradeEntries = (source: string): Result.Result<ReadonlyArray<GlossaryEntry>, string> => {
   const normalized = Str.replace(/\r\n/g, "\n")(source)
@@ -58,24 +72,12 @@ export const tradeEntries = (source: string): Result.Result<ReadonlyArray<Glossa
         section = Str.slice(3)(line)
         continue
       }
-      const parsed = /^- \*\*(.+?)\*\*(?:: (.+?)| (\(.+?\)\.)) Mistake: (.+)$/.exec(line)
-      if (parsed === null || Str.isEmpty(section)) {
-        yield Result.fail(`unrecognized glossary entry: ${line}`)
-        return
-      }
-      const [, title, definition, parenthetical, mistake] = parsed
-      const description = definition ?? parenthetical
-      if (title === undefined || description === undefined || mistake === undefined) {
-        yield Result.fail("incomplete entry: " + line)
-        return
-      }
-      const slug = slugOf(title)
-      if (Str.isEmpty(slug) || MutableHashSet.has(slugs, slug)) {
-        yield Result.fail(`duplicate or empty term identifier: ${title}`)
-        return
-      }
-      MutableHashSet.add(slugs, slug)
-      yield Result.succeed({ slug, description, term: { type: "Term", title, description, section, mistake } })
+      yield Result.flatMap(tradeEntry(line, section), (entry) => {
+        if (Str.isEmpty(entry.slug) || MutableHashSet.has(slugs, entry.slug))
+          return Result.fail(`duplicate or empty term identifier: ${entry.term.title}`)
+        MutableHashSet.add(slugs, entry.slug)
+        return Result.succeed(entry)
+      })
     }
   }
   return Result.all(entries())

@@ -63,7 +63,7 @@ const readTerms = Effect.fn("Glossary.readTerms")(function* (): Effect.fn.Return
   if (O.isSome(unread)) return yield* problem(unread.value.path, unread.value.reason)
   const terms = yield* Effect.forEach(
     A.filter(HashMap.values(graph.documents), (doc) => isTermFile(doc.path)),
-    Effect.fnUntraced(function* (doc): Effect.fn.Return<GlossaryEntry, RepoError> {
+    Effect.fnUntraced(function* (doc): Effect.fn.Return<Omit<GlossaryEntry, "description">, RepoError> {
       if (!Frontmatter.guards.Mapping(doc.frontmatter)) return yield* problem(doc.path, "expected term frontmatter")
       const parsed = S.decodeUnknownOption(TermFrontmatter)(doc.frontmatter.fields)
       if (O.isNone(parsed)) return yield* problem(doc.path, "expected a valid Term")

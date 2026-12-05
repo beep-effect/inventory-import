@@ -13,7 +13,7 @@ import * as ByteSize from "effect/ByteSize"
 import * as Bytes from "effect/Bytes"
 import * as Effect from "effect/Effect"
 import * as Filter from "effect/Filter"
-import { dual, identity } from "effect/Function"
+import { identity } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as Iterable from "effect/Iterable"
 import * as MutableHashSet from "effect/MutableHashSet"
@@ -33,12 +33,8 @@ export const bytesOf = (size: ByteSize.ByteSize): number =>
 /** A finding that stops a read, as the failure of an engine step. */
 export const stop = (finding: XlsxFatal["finding"]): XlsxFatal => XlsxFatal.make({ finding })
 
-const startsWith: {
-  (prefix: ReadonlyArray<number>): (bytes: Uint8Array) => boolean
-  (bytes: Uint8Array, prefix: ReadonlyArray<number>): boolean
-} = dual(2, (bytes: Uint8Array, prefix: ReadonlyArray<number>): boolean =>
-  A.every(prefix, (byte, index) => bytes[index] === byte)
-)
+const hasMagic = (input: { readonly bytes: Uint8Array; readonly prefix: ReadonlyArray<number> }): boolean =>
+  A.every(input.prefix, (byte, index) => input.bytes[index] === byte)
 
 /** A name as an OLE directory writes it: UTF-16LE, which read byte for byte puts a NUL after each letter. */
 const wide = (name: string): string =>
@@ -52,8 +48,8 @@ const oleMagic = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]
 
 /** What a file is, from its first bytes and the names inside. Reads no part. */
 export const sniffContainer = (bytes: Uint8Array): XlsxContainer => {
-  const zip = startsWith(bytes, zipMagic)
-  if (!zip && !startsWith(bytes, oleMagic)) return "NotAnArchive"
+  const zip = hasMagic({ bytes, prefix: zipMagic })
+  if (!zip && !hasMagic({ bytes, prefix: oleMagic })) return "NotAnArchive"
   // The names inside are searched for in the bytes read as one-byte characters, which the engine does natively.
   const text = new TextDecoder("latin1").decode(bytes)
   const holds = (name: string): boolean => Str.includes(name)(text)

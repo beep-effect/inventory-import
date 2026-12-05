@@ -13,6 +13,7 @@ import * as A from "effect/Array"
 import * as Data from "effect/Data"
 import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
+import * as Iterable from "effect/Iterable"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
@@ -29,7 +30,7 @@ import type { Stopped } from "./budget.ts"
 import { Unread, budgetOf, parseFailure, refsStepsPerCharacter, scanSpent, scanStopped, unreadable } from "./budget.ts"
 import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
-import { child, children, isNode, nameOf, nodes, syntaxNodeTypes, typeIs } from "./tryCode.ts"
+import { child, children, isNode, nameOf, nodes, preorder, syntaxNodeTypes, typeIs } from "./tryCode.ts"
 
 /** The budget of the file being read: one file at a time, read from start to end without a pause. */
 const reading = MutableRef.make(budgetOf({ length: 0, perCharacter: refsStepsPerCharacter }))
@@ -129,14 +130,11 @@ const ownNodes: {
   (keep: (node: Node) => boolean): (body: Node) => ReadonlyArray<Node>
   (body: Node, keep: (node: Node) => boolean): ReadonlyArray<Node>
 } = dual(2, (body: Node, keep: (node: Node) => boolean): ReadonlyArray<Node> => {
-  const walk = function* () {
-    const pending = A.reverse(children(body))
-    for (let node = pending.pop(); node !== undefined && tick({ count: 1, at: node.start }); node = pending.pop()) {
-      yield node
-      if (!isFunction(node)) for (const next of A.reverse(children(node))) pending.push(next)
-    }
-  }
-  return A.filter(walk(), keep)
+  const own = preorder(children(body), (node) => (isFunction(node) ? [] : children(node)))
+  return A.filter(
+    Iterable.takeWhile(own, (node) => tick({ count: 1, at: node.start })),
+    keep
+  )
 })
 
 /** Every declaration a function's body holds, not looking inside the functions written in it. */
@@ -682,6 +680,17 @@ const writtenKey = (member: Node): O.Option<string> =>
       )
     : O.map(child(member, "property"), nameOf)
 
+const placeExpression = (value: Node): Node => {
+  let bare = value
+  for (;;) {
+    const node = bare.type === "ChainExpression" ? O.getOrElse(child(bare, "expression"), () => bare) : bare
+    const inner = unwrapped(node)
+    if (inner === bare) break
+    bare = inner
+  }
+  return bare
+}
+
 /**
  * The places a value stands for: a name (`refs`), a member read (`big.a`, `Object["assign"]`, `refs[id]`), either
  * side of `??`, `||` and `&&` (`refs ?? {}`), and either branch of a choice. Anything else is a value made there.
@@ -691,13 +700,7 @@ const placesOf = (value: Node): ReadonlyArray<Place> => {
     // What is left to read, each with the keys read after it, the nearest first: walked by a list, a step each.
     const pending: Array<{ readonly node: Node; readonly after: KeysAfter }> = [{ node: value, after: undefined }]
     for (let at = pending.pop(); at !== undefined && tick({}); at = pending.pop()) {
-      let bare = at.node
-      for (;;) {
-        const node = bare.type === "ChainExpression" ? O.getOrElse(child(bare, "expression"), () => bare) : bare
-        const inner = unwrapped(node)
-        if (inner === bare) break
-        bare = inner
-      }
+      const bare = placeExpression(at.node)
       const after = at.after
       const push = (...keys: ReadonlyArray<string>): void => {
         for (const key of A.reverse(keys))

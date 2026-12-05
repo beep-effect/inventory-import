@@ -282,27 +282,25 @@ const codePieces = function* (text: string): Iterable<string> {
     MutableHashMap.set(unclosedFrom, input.run.length, input.from)
     return O.none()
   }
+  const blankThrough = (start: number, match: string): O.Option<number> => {
+    if (match === "\\") return O.none()
+    if (Str.startsWith("`")(match)) return closingRun({ from: start + match.length, run: match })
+    // An unclosed HTML comment runs to the end of the block.
+    const end = nextMatch({ pattern: /-->/g, text, from: start + 4 })
+    return O.some(O.match(end, { onNone: () => text.length, onSome: ({ at }) => at + 3 }))
+  }
   let copied = 0
   let at = 0
   while (at < text.length) {
     const found = nextMatch({ pattern: opener, text, from: at })
     if (O.isNone(found)) break
     const { at: start, match } = found.value
-    if (match === "\\") {
-      at = start + 2
-      continue
-    }
-    const close = Str.startsWith("`")(match)
-      ? closingRun({ from: start + match.length, run: match })
-      : O.map(nextMatch({ pattern: /-->/g, text, from: start + 4 }), (end) => end.at + 3)
-    // An unclosed comment runs to the end of the block; an unclosed run of backticks is only itself.
-    const stop = O.isSome(close) ? close.value : Str.startsWith("`")(match) ? start + match.length : text.length
-    if (O.isSome(close) || !Str.startsWith("`")(match)) {
-      yield Str.slice(copied, start)(text)
-      yield blanked(Str.slice(start, stop)(text))
-      copied = stop
-    }
-    at = stop
+    const close = blankThrough(start, match)
+    at = O.getOrElse(close, () => start + (match === "\\" ? 2 : match.length))
+    if (O.isNone(close)) continue
+    yield Str.slice(copied, start)(text)
+    yield blanked(Str.slice(start, at)(text))
+    copied = at
   }
   yield Str.slice(copied)(text)
 }
@@ -316,18 +314,13 @@ const isSpace = (char: string | undefined): boolean => char === " " || char === 
  */
 const closedBrackets = function* (text: string): Iterable<readonly [number, number]> {
   const open: Array<number> = []
-  let at = 0
-  while (at < text.length) {
-    const char = text[at]
-    if (char === "\\") at += 2
-    else {
-      if (char === "[") open.push(at)
-      if (char === "]") {
-        const opened = open.pop()
-        if (opened !== undefined) yield [opened, at]
-      }
-      at += 1
-    }
+  // Escaped characters are matched as a unit and never enter the bracket stack.
+  for (const { 0: mark, index: at } of Str.matchAll(/\\[\s\S]?|[[\]]/g)(text)) {
+    if (at === undefined) continue
+    if (mark === "[") open.push(at)
+    if (mark !== "]") continue
+    const opened = open.pop()
+    if (opened !== undefined) yield [opened, at]
   }
 }
 

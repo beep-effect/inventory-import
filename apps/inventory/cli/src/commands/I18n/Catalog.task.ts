@@ -246,6 +246,42 @@ export const catalogRows = Effect.fn("I18n.catalogRows")(function* (): Effect.fn
           )
         )
       })
+      const importsField = (fieldBinding: string) =>
+        A.some(
+          file.getImportDeclaration("../values/Field.value.ts")?.getNamedImports() ?? [],
+          (binding) => binding.getName() === fieldBinding && binding.getAliasNode() === undefined
+        )
+      const readEnglish = Effect.fnUntraced(function* ({
+        book,
+        value
+      }: {
+        readonly book: string
+        readonly value: ObjectLiteralExpression
+      }): Effect.fn.Return<
+        { readonly english: Node | undefined; readonly sources: MissingRow["sources"] },
+        CommandFailed,
+        FileSystem.FileSystem
+      > {
+        const englishBinding = propertyValue(value, "en")
+        // The field names are shared with non-catalog screens. Read that explicit source binding as data as well.
+        const fieldBinding = fieldBooks[path]?.[book]
+        if (
+          fieldBinding !== undefined &&
+          Node.isIdentifier(englishBinding) &&
+          englishBinding.getText() === fieldBinding &&
+          importsField(fieldBinding)
+        ) {
+          const fieldSourcePath = app.file("..", "..", fieldPath)
+          const fieldSource = yield* readCatalogFile(fieldSourcePath)
+          const fieldFile =
+            project.getSourceFile(fieldSourcePath) ?? project.createSourceFile(fieldSourcePath, fieldSource)
+          return {
+            english: localConstant(fieldFile, fieldBinding),
+            sources: [{ path: fieldSourcePath, original: fieldSource }]
+          }
+        }
+        return { english: localTable(file, englishBinding), sources: [] }
+      })
       const byBook = yield* Effect.forEach(
         books,
         Effect.fnUntraced(function* ({
@@ -264,27 +300,7 @@ export const catalogRows = Effect.fn("I18n.catalogRows")(function* (): Effect.fn
               path,
               message: `Give the Spanish entries of ${book} an object literal or a local constant object literal`
             })
-          const englishBinding = propertyValue(value, "en")
-          let english = localTable(file, englishBinding)
-          let sources: MissingRow["sources"] = []
-          // The field names are shared with non-catalog screens. Read that explicit source binding as data as well.
-          const fieldBinding = fieldBooks[path]?.[book]
-          if (
-            fieldBinding !== undefined &&
-            Node.isIdentifier(englishBinding) &&
-            englishBinding.getText() === fieldBinding &&
-            A.some(
-              file.getImportDeclaration("../values/Field.value.ts")?.getNamedImports() ?? [],
-              (binding) => binding.getName() === fieldBinding && binding.getAliasNode() === undefined
-            )
-          ) {
-            const fieldSourcePath = app.file("..", "..", fieldPath)
-            const fieldSource = yield* readCatalogFile(fieldSourcePath)
-            const fieldFile =
-              project.getSourceFile(fieldSourcePath) ?? project.createSourceFile(fieldSourcePath, fieldSource)
-            english = localConstant(fieldFile, fieldBinding)
-            sources = [{ path: fieldSourcePath, original: fieldSource }]
-          }
+          const { english, sources } = yield* readEnglish({ book, value })
           const unsupportedEnglish = catalogFailure({
             path,
             message: `Give the English entries of ${book} an object of literal messages, inline or in a local constant`

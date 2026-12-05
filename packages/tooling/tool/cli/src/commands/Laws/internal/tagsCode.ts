@@ -46,7 +46,7 @@ import {
 } from "./budget.ts"
 import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
-import { child, children, isNode, nameOf, nodes, syntaxNodeTypes, typeIs } from "./tryCode.ts"
+import { child, children, isNode, nameOf, nodes, preorder, syntaxNodeTypes, typeIs } from "./tryCode.ts"
 
 /** The budget of the file being read: one file at a time, read from start to end without a pause. */
 const reading = MutableRef.make(budgetOf({ length: 0, perCharacter: tagsStepsPerCharacter }))
@@ -366,14 +366,8 @@ const ownNodes: {
   (keep: (node: Node) => boolean): (body: Node) => ReadonlyArray<Node>
   (body: Node, keep: (node: Node) => boolean): ReadonlyArray<Node>
 } = dual(2, (body: Node, keep: (node: Node) => boolean): ReadonlyArray<Node> => {
-  const walk = function* (): Generator<Node> {
-    const left = A.reverse(children(body))
-    for (let node = left.pop(); node !== undefined; node = left.pop()) {
-      if (keep(node)) yield node
-      if (!isFunction(node)) for (const next of A.reverse(children(node))) left.push(next)
-    }
-  }
-  return A.fromIterable(walk())
+  const own = preorder(children(body), (node) => (isFunction(node) ? [] : children(node)))
+  return A.filter(own, keep)
 })
 
 /** The next link of a chain: what a member is read from, what is called, the left of a sum, the rest of a choice. */

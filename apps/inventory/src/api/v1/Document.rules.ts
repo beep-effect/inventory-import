@@ -8,7 +8,7 @@
 
 import * as A from "effect/Array"
 import * as Filter from "effect/Filter"
-import { dual, identity } from "effect/Function"
+import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"

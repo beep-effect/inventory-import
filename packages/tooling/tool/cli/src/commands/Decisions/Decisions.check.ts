@@ -21,6 +21,7 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import { dual, pipe } from "effect/Function"
 import * as HashMap from "effect/HashMap"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
@@ -172,6 +173,17 @@ const lacks: {
 export const irregularSentence = (file: string): string =>
   `${file}: a decision must be a regular file in a real folder. Put the file itself there and replace any symbolic link in its path.`
 
+/** The paths whose file type matters to the decision inventory. */
+const decisionPath = (file: string) => {
+  const root = A.head(Str.split("/")(file))
+  const log = isLog(file) && (!Str.includes("/")(file) || O.exists(root, (name) => A.contains(folders, name)))
+  const decision = isDecisionFile(file)
+  const folder = /^(?:(?:explorations|goals)\/[^/]+\/)?decisions$/.test(file)
+  const packet = /^(?:explorations|goals)\/[^/]+$/.test(file)
+  const top = /^(?:explorations|goals)$/.test(file)
+  return { file, log, decision, folder, top, relevant: A.contains([log, decision, folder, packet, top], true) }
+}
+
 /** Regular candidates and paths that cannot hold decisions, optionally scoped to selected folders. */
 export const inventory = Effect.fn("Decisions.inventory")(function* (options?: {
   readonly wanted?: ReadonlyArray<string> | undefined
@@ -188,26 +200,22 @@ export const inventory = Effect.fn("Decisions.inventory")(function* (options?: {
     wanted === undefined ||
     A.some(wanted, (folder) => folder === file || Str.startsWith(`${file}/`)(folder) || folder === repo.dirname(file))
   const members = options?.members ?? (yield* corpusFiles())
+  const paths = Iterable.map(Iterable.filter(members, inScope), decisionPath)
   const candidates = yield* Effect.filterMapEffect(
-    members,
+    Iterable.filter(paths, (kind) => kind.relevant),
     Effect.fnUntraced(function* (
-      file: string
+      kind: ReturnType<typeof decisionPath>
     ): Effect.fn.Return<Result.Result<{ readonly file: string; readonly regular: boolean }, void>, RepoError> {
-      if (!inScope(file)) return Result.failVoid
-      const root = A.head(Str.split("/")(file))
-      const log = isLog(file) && (!Str.includes("/")(file) || O.exists(root, (name) => A.contains(folders, name)))
-      const folder = /^(?:(?:explorations|goals)\/[^/]+\/)?decisions$/.test(file)
-      const packet = /^(?:explorations|goals)\/[^/]+$/.test(file)
-      const top = /^(?:explorations|goals)$/.test(file)
-      if (!log && !folder && !packet && !top && !isDecisionFile(file)) return Result.failVoid
+      const { file } = kind
       const path = repo.join(repo.root, file)
       const info = yield* fs
         .lstat(path)
         .pipe(Effect.mapError((cause) => RepoError.make({ path: file, message: cause.message })))
-      if (log || (isDecisionFile(file) && info.type === "File")) return Result.succeed({ file, regular: true })
-      if (isDecisionFile(file) || folder || (top && info.type === "SymbolicLink"))
-        return Result.succeed({ file, regular: false })
-      if (packet && info.type === "SymbolicLink" && (yield* repo.exists(repo.join(path, "decisions"))))
+      if (kind.log || kind.decision) return Result.succeed({ file, regular: kind.log || info.type === "File" })
+      if (kind.folder) return Result.succeed({ file, regular: false })
+      if (info.type !== "SymbolicLink") return Result.failVoid
+      if (kind.top) return Result.succeed({ file, regular: false })
+      if (yield* repo.exists(repo.join(path, "decisions")))
         return Result.succeed({ file: `${file}/decisions`, regular: false })
       return Result.failVoid
     }),

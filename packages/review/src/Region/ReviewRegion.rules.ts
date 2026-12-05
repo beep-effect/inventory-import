@@ -101,12 +101,38 @@ export type SpellingTally = HashMap.HashMap<string, { readonly count: number; re
 /**
  * Returns the tally with one more row of the given spelling. The first occurrence breaks ties when naming the choice.
  *
- * @category combining
+ * @category combinators
  */
 export const tallySpelling: {
-  /** Data-last. */
+  /**
+   * Data-last form.
+   *
+   * **Example** (Counting the next spelling in a pipe)
+   *
+   * ```ts
+   * import * as HashMap from "effect/HashMap"
+   * import type { SpellingTally } from "@inventory/review/Region/ReviewRegion.rules"
+   * import { tallySpelling } from "@inventory/review/Region/ReviewRegion.rules"
+   *
+   * const empty: SpellingTally = HashMap.empty()
+   * empty.pipe(tallySpelling("Blue"))
+   * ```
+   */
   (spelling: string): (tally: SpellingTally) => SpellingTally
-  /** Data-first. */
+  /**
+   * Data-first form.
+   *
+   * **Example** (Counting the first spelling)
+   *
+   * ```ts
+   * import * as HashMap from "effect/HashMap"
+   * import type { SpellingTally } from "@inventory/review/Region/ReviewRegion.rules"
+   * import { tallySpelling } from "@inventory/review/Region/ReviewRegion.rules"
+   *
+   * const empty: SpellingTally = HashMap.empty()
+   * tallySpelling(empty, "Blue")
+   * ```
+   */
   (tally: SpellingTally, spelling: string): SpellingTally
 } = dual(2, (tally: SpellingTally, spelling: string): SpellingTally =>
   HashMap.modifyAt(tally, spelling, (old) =>

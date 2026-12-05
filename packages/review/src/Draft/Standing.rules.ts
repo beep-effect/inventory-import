@@ -208,6 +208,43 @@ const build: {
     }
     const own = ReviewDecision.protectsRival(decision)
     const first: Questions = { problem: O.none(), keeper: O.none(), rival: O.none() }
+    const settleRivals = (input: {
+      readonly state: Questions
+      readonly candidate: Problem
+      readonly named: ReadonlyArray<string>
+      readonly column: O.Option<string>
+    }): Questions => {
+      const { state, candidate, named, column } = input
+      const standings = A.map(named, (rival) => [rival, rivals.standing(rival, column)] as const)
+      const keptRival = A.findFirst(standings, ([, standing]) => Standing.is.Kept(standing))
+      // A caller-supplied leave-out names the kept row even when its standing is unknown here.
+      const keptFor = O.orElse(
+        O.map(keptRival, ([id]) => id),
+        () => O.flatMap(ReviewRow.leftOutOf(row), () => A.head(named))
+      )
+      if (!own && O.isSome(keptFor)) {
+        const id = keptFor.value
+        return {
+          ...state,
+          keeper: O.orElse(state.keeper, () => O.some(id)),
+          rival: O.orElse(state.rival, () => O.some(Problem.withRivals(Problem.withoutFix(candidate), [id])))
+        }
+      }
+      // Once a row is kept, only a rival kept or decided on purpose still contends.
+      const kept = O.isSome(keptRival) || O.exists(decision, (decision) => remembersKeep(decision.place))
+      const contending = A.map(
+        A.filter(
+          standings,
+          ([, standing]) => !(Standing.is.Gone(standing) || (kept && Standing.is.Undecided(standing)))
+        ),
+        ([id]) => id
+      )
+      if (A.isReadonlyArrayEmpty(contending) || O.isSome(state.problem)) return state
+      return {
+        ...state,
+        problem: O.some(contending.length === named.length ? candidate : Problem.withRivals(candidate, contending))
+      }
+    }
     const [questions, answered] = A.mapAccum(
       open,
       first,
@@ -226,47 +263,11 @@ const build: {
             })
           ]
         }
-        if (O.isSome(candidate.rivals)) {
-          const named = candidate.rivals.value
-          const standings = A.map(named, (rival) => [rival, rivals.standing(rival, column)] as const)
-          const keptRival = A.findFirst(standings, ([, standing]) => Standing.is.Kept(standing))
-          // A caller-supplied leave-out names the kept row even when its standing is unknown here.
-          const keptFor = O.orElse(
-            O.map(keptRival, ([id]) => id),
-            () => O.flatMap(ReviewRow.leftOutOf(row), () => A.head(named))
-          )
-          if (!own && O.isSome(keptFor)) {
-            const id = keptFor.value
-            return [
-              {
-                ...state,
-                keeper: O.orElse(state.keeper, () => O.some(id)),
-                rival: O.orElse(state.rival, () => O.some(Problem.withRivals(Problem.withoutFix(candidate), [id])))
-              },
-              O.none()
-            ]
-          }
-          // Once a row is kept, only a rival kept or decided on purpose still contends.
-          const kept = O.isSome(keptRival) || (O.isSome(decision) && remembersKeep(decision.value.place))
-          const contending = A.map(
-            A.filter(
-              standings,
-              ([, standing]) => !(Standing.is.Gone(standing) || (kept && Standing.is.Undecided(standing)))
-            ),
-            ([id]) => id
-          )
-          if (A.isReadonlyArrayEmpty(contending) || O.isSome(state.problem)) return [state, O.none()]
-          return [
-            {
-              ...state,
-              problem: O.some(
-                contending.length === named.length ? candidate : Problem.withRivals(candidate, contending)
-              )
-            },
-            O.none()
-          ]
-        }
-        return [{ ...state, problem: O.orElse(state.problem, () => O.some(candidate)) }, O.none()]
+        const next = O.match(candidate.rivals, {
+          onNone: () => ({ ...state, problem: O.orElse(state.problem, () => O.some(candidate)) }),
+          onSome: (named) => settleRivals({ state, candidate, named, column })
+        })
+        return [next, O.none()]
       }
     )
     // A kept row can name this one even when the problem shown here names no rival.

@@ -145,6 +145,27 @@ export interface Finder<Form> {
 export type TryRead = StatementsRead<TryForm>
 
 /**
+ * Visits roots and their descendants in pre-order without recursive calls.
+ *
+ * @category getters
+ */
+export function* preorder<Item>(
+  roots: Iterable<Item>,
+  childrenOf: (node: Item) => Iterable<Item>
+): IterableIterator<Item> {
+  const pending = [roots[Symbol.iterator]()]
+  while (A.isArrayNonEmpty(pending)) {
+    const current = A.lastNonEmpty(pending).next()
+    if (current.done === true) {
+      pending.pop()
+    } else {
+      yield current.value
+      pending.push(childrenOf(current.value)[Symbol.iterator]())
+    }
+  }
+}
+
+/**
  * Every node under `program` that `pick` answers for, each node visited once, from a list of its own rather than the
  * stack, in the order of the source.
  */
@@ -153,15 +174,8 @@ export const nodesIn = <Form>(input: {
   readonly pick: (node: Node) => O.Option<Form>
 }): ReadonlyArray<Statement<Form>> => {
   const { pick, program } = input
-  function* nodes(): IterableIterator<Node> {
-    const left: Array<Node> = [program]
-    for (let node = left.pop(); node !== undefined; node = left.pop()) {
-      yield node
-      for (const next of A.reverse(children(node))) left.push(next)
-    }
-  }
   return A.filterMap(
-    nodes(),
+    preorder([program], children),
     Filter.fromPredicateOption((node) => O.map(pick(node), (form) => ({ at: node.start, form })))
   )
 }

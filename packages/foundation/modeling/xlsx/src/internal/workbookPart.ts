@@ -39,7 +39,7 @@ import {
 import { bytesOf, census, collect, sniffContainer, stop } from "./container.ts"
 import { $I } from "./identity.ts"
 import { RawFormatKind, classify, isDateFormat, renderDate } from "./numberFormat.ts"
-import type { Relationship, XmlEvent } from "./ooxml.ts"
+import type { Relationship, XmlElement, XmlEvent } from "./ooxml.ts"
 import {
   attribute,
   child,
@@ -417,6 +417,17 @@ export const open = Effect.fnUntraced(function* (input: {
   const listed = child({ of: root, name: "sheets" })
   const names = MutableHashSet.empty<O.Option<XlsxSheetNameKey>>()
   let count = 0
+  const readSheetName = Effect.fnUntraced(function* (sheet: XmlElement): Effect.fn.Return<XlsxSheetName, XlsxFatal> {
+    const written = sheet.attributes["name"] ?? ""
+    const name = Str.isEmpty(written) ? `Sheet${count + 1}` : written
+    if (!S.is(XlsxSheetName)(name)) return yield* Effect.fail(malformed(workbookPath, "a sheet's name cannot be read"))
+    const key = sheetNameKey(name)
+    if (MutableHashSet.has(names, key)) {
+      return yield* Effect.fail(malformed(workbookPath, "two sheets have one name"))
+    }
+    MutableHashSet.add(names, key)
+    return name
+  })
   const sheets = yield* Effect.filterMapEffect(
     O.getOrElse(
       O.map(listed, (of) => children({ of, name: "sheet" })),
@@ -432,15 +443,7 @@ export const open = Effect.fnUntraced(function* (input: {
       if (!MutableHashSet.has(present, path)) {
         return yield* Effect.fail(stop(MissingPart.make({ path: Str.slice(0, 1024)(path) })))
       }
-      const written = sheet.attributes["name"] ?? ""
-      const name = Str.isEmpty(written) ? `Sheet${count + 1}` : written
-      if (!S.is(XlsxSheetName)(name))
-        return yield* Effect.fail(malformed(workbookPath, "a sheet's name cannot be read"))
-      const key = sheetNameKey(name)
-      if (MutableHashSet.has(names, key)) {
-        return yield* Effect.fail(malformed(workbookPath, "two sheets have one name"))
-      }
-      MutableHashSet.add(names, key)
+      const name = yield* readSheetName(sheet)
       const state = sheetState(sheet.attributes["state"])
       const entry = SheetEntry.make(
         O.match(state, {

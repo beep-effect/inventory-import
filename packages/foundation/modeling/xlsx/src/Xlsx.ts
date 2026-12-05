@@ -148,8 +148,8 @@ const readSheets = Effect.fnUntraced(function* (input: {
     Stream.filterMap(
       Filter.fromPredicateOption((part) => O.map(HashMap.get(readers, part.path), (reader) => ({ part, reader })))
     ),
-    Stream.mapEffect(({ part, reader }) => {
-      return eventsOf({ path: part.path, body: part.body, cellChars: opened.limits.maxCellChars }).pipe(
+    Stream.mapEffect(({ part, reader }) =>
+      eventsOf({ path: part.path, body: part.body, cellChars: opened.limits.maxCellChars }).pipe(
         Stream.chunks,
         Stream.mapEffect((events) =>
           Effect.suspend(() => {
@@ -164,7 +164,7 @@ const readSheets = Effect.fnUntraced(function* (input: {
         Stream.runCollect,
         Effect.map((rows) => [part.path, { rows, layout: reader.finish() }] as const)
       )
-    }),
+    ),
     Stream.runCollect,
     // What each sheet's reader read past before the stop goes with it, in the order of the sheets.
     Effect.mapError((fatal): Stopped => ({

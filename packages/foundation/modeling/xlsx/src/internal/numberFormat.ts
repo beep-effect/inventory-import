@@ -153,32 +153,42 @@ const zeroPadded = /^0{2,}$/
 const plain = /^(#,##0|0)(?:\.(0+))?(%?)$/
 const bareLiteral = "$-+/():!^&'~{}<>= €"
 
+const quotedLiteralAt: {
+  (at: number): (code: string) => O.Option<readonly [string, number]>
+  (code: string, at: number): O.Option<readonly [string, number]>
+} = dual(2, (code: string, at: number): O.Option<readonly [string, number]> => {
+  let end = at + 1
+  while (end < code.length && code[end] !== '"') end += 1
+  return end < code.length ? O.some([Str.slice(at + 1, end)(code), end + 1]) : O.none()
+})
+
+const literalPieceAt: {
+  (i: number): (code: string) => O.Option<readonly [string, number]>
+  (code: string, i: number): O.Option<readonly [string, number]>
+} = dual(2, (code: string, i: number): O.Option<readonly [string, number]> => {
+  if (i >= code.length) return O.none()
+  const c = Str.slice(i, i + 1)(code)
+  if (c === '"') return quotedLiteralAt(code, i)
+  if (c === "\\" && i + 1 < code.length) return O.some([Str.slice(i + 1, i + 2)(code), i + 2])
+  if (Str.slice(i, i + 2)(code) === "[$") {
+    const end = blockEnd(code, i)
+    const inside = Str.slice(i + 2, end - 1)(code)
+    const piece = O.match(Str.indexOf("-")(inside), {
+      onNone: () => inside,
+      onSome: (dash) => Str.slice(0, dash)(inside)
+    })
+    return O.some([piece, end])
+  }
+  return Str.includes(c)(bareLiteral) ? O.some([c, i + 1]) : O.none()
+})
+
 /** Reads the literal text at the start of `code` from `at`: quoted, escaped, a currency block or bare signs. */
 const literalFrom: {
   (at: number): (code: string) => readonly [text: string, next: number]
   (code: string, at: number): readonly [text: string, next: number]
 } = dual(2, (code: string, at: number): readonly [text: string, next: number] => {
   const [next, text] = Iterable.reduce(
-    Iterable.unfold(at, (i): O.Option<readonly [readonly [string, number], number]> => {
-      if (i >= code.length) return O.none()
-      const c = code[i] ?? ""
-      if (c === '"') {
-        let j = i + 1
-        while (j < code.length && code[j] !== '"') j += 1
-        return j < code.length ? O.some([[Str.slice(i + 1, j)(code), j + 1], j + 1]) : O.none()
-      }
-      if (c === "\\" && i + 1 < code.length) return O.some([[code[i + 1] ?? "", i + 2], i + 2])
-      if (c === "[" && code[i + 1] === "$") {
-        const end = blockEnd(code, i)
-        const inside = Str.slice(i + 2, end - 1)(code)
-        const piece = O.match(Str.indexOf("-")(inside), {
-          onNone: () => inside,
-          onSome: (dash) => Str.slice(0, dash)(inside)
-        })
-        return O.some([[piece, end], end])
-      }
-      return Str.includes(c)(bareLiteral) ? O.some([[c, i + 1], i + 1]) : O.none()
-    }),
+    Iterable.unfold(at, (i) => O.map(literalPieceAt(code, i), (piece) => [piece, piece[1]] as const)),
     [at, ""] satisfies readonly [number, string],
     ([, text], [piece, next]): readonly [number, string] => [next, text + piece]
   )
@@ -394,36 +404,41 @@ const resolveMinutes = (tokens: ReadonlyArray<DateToken>): ReadonlyArray<DateTok
   return A.reverse(resolved)
 }
 
+type DateCursor = { readonly i: number; readonly last: string }
+type DateStep = readonly [O.Option<DateToken>, DateCursor]
+
+const readDateToken = (input: DateCursor & { readonly section: string; readonly c: string }): DateStep => {
+  const { section, i, last, c } = input
+  const lower = Str.toLowerCase(c)
+  if (isDateTokenLetter(lower)) {
+    const [token, next] = dateLetterFrom(section, i, lower, last)
+    return [O.some(token), { i: next, last: lower }]
+  }
+  const literal = dateTextFrom(section, i, c)
+  if (O.isNone(literal)) return [O.none(), { i: section.length, last }]
+  const [v, next] = literal.value
+  return [O.some(DateToken.cases.Text.make({ v })), { i: next, last }]
+}
+
 /** The tokens of a date format, or None when it holds something this package does not render. */
 const dateTokens = (section: string): O.Option<ReadonlyArray<DateToken>> => {
-  const tokens = Iterable.unfold(
-    { i: 0, last: "" },
-    ({ i, last }): O.Option<readonly [O.Option<DateToken>, { i: number; last: string }]> => {
-      while (i < section.length) {
-        const c = Str.slice(i, i + 1)(section)
-        if (c === "*") {
-          i += 2
-          continue
-        }
-        if (c === "[") {
-          const end = blockEnd(section, i)
-          if (elapsed.test(Str.slice(i, end)(section))) return O.some([O.none(), { i: end, last }])
-          i = end
-          continue
-        }
-        const lower = Str.toLowerCase(c)
-        if (isDateTokenLetter(lower)) {
-          const [token, next] = dateLetterFrom(section, i, lower, last)
-          return O.some([O.some(token), { i: next, last: lower }])
-        }
-        const literal = dateTextFrom(section, i, c)
-        if (O.isNone(literal)) return O.some([O.none(), { i: section.length, last }])
-        const [v, next] = literal.value
-        return O.some([O.some(DateToken.cases.Text.make({ v })), { i: next, last }])
+  const tokens = Iterable.unfold({ i: 0, last: "" }, ({ i, last }: DateCursor): O.Option<DateStep> => {
+    while (i < section.length) {
+      const c = Str.slice(i, i + 1)(section)
+      if (c === "*") {
+        i += 2
+        continue
       }
-      return O.none()
+      if (c === "[") {
+        const end = blockEnd(section, i)
+        if (elapsed.test(Str.slice(i, end)(section))) return O.some([O.none(), { i: end, last }])
+        i = end
+        continue
+      }
+      return O.some(readDateToken({ section, i, last, c }))
     }
-  )
+    return O.none()
+  })
   return O.map(O.all(tokens), resolveMinutes)
 }
 

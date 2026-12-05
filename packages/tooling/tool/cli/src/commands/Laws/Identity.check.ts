@@ -55,14 +55,18 @@ export const identityLaw = Effect.fn("Identity.check")(function* (flags: {
     O.liftThrowable(() => createRequire(repo.join(repo.root, "package.json")).resolve("@beep/identity/Identity"))()
   )
   const isMakerSource = (path: string): boolean => O.contains(installedMaker, repo.resolve(repo.root, path))
+  const includeTests = flags.tests && !flags.census
+  const write = (flags.write || flags.tests) && !flags.census
   const checked = yield* Stream.fromIterable(workspaces).pipe(
     Stream.mapEffect(
       (workspace) =>
-        Effect.gen(function* () {
+        Effect.gen(function* (): Effect.fn.Return<
+          Result.Result<{ readonly lines: ReadonlyArray<Line>; readonly changed: number }, Line>,
+          RepoError
+        > {
           const root = repo.relative(workspace.dir, repo.root)
-          if (yield* repo.exists(repo.join(workspace.dir, "vendor.json")))
+          if ((yield* repo.exists(repo.join(workspace.dir, "vendor.json"))) || O.isNone(workspace.manifest.name))
             return Result.succeed({ lines: [], changed: 0 })
-          if (O.isNone(workspace.manifest.name)) return Result.succeed({ lines: [], changed: 0 })
           const pkg = {
             root,
             name: workspace.manifest.name.value,
@@ -78,15 +82,14 @@ export const identityLaw = Effect.fn("Identity.check")(function* (flags: {
           const inApp = Str.startsWith("apps/")(root)
           const inTests = (file: string): boolean =>
             Str.startsWith(root + "/test/")(file) || (inApp && Str.startsWith(root + "/cli/test/")(file))
+          const ownedSource = (file: string) =>
+            Str.startsWith(root + "/")(file) &&
+            /\.[cm]?tsx?$/.test(file) &&
+            !A.some(nested, (folder) => Str.startsWith(folder)(file))
           const files = A.filter(paths, (file) => {
-            if (
-              !Str.startsWith(root + "/")(file) ||
-              !/\.[cm]?tsx?$/.test(file) ||
-              A.some(nested, (folder) => Str.startsWith(folder)(file))
-            )
-              return false
+            if (!ownedSource(file)) return false
             const within = Str.slice(root.length + 1)(file)
-            if (flags.tests && !flags.census && inTests(file)) return true
+            if (includeTests && inTests(file)) return true
             return (
               (Str.startsWith("src/")(within) || (inApp && Str.startsWith("cli/src/")(within))) &&
               !/(^|\/)(__tests__|tests?|stories|fixtures?)\/|\.(test|spec|stories|fixture)\./.test(within)
@@ -104,82 +107,74 @@ export const identityLaw = Effect.fn("Identity.check")(function* (flags: {
             { concurrency: 1 }
           )
           let conflicts = HashMap.empty<string, string>()
-          const fixes =
-            exists && (flags.write || flags.tests) && !flags.census
-              ? yield* Effect.gen(function* () {
-                  const plans = A.map(sources, (file) => ({
-                    ...file,
-                    fix:
-                      inTests(file.file) === flags.tests
-                        ? O.some(fixIdentity({ ...file, package: pkg, tests: flags.tests }))
-                        : O.none()
-                  }))
-                  if (
-                    !flags.tests &&
-                    A.some(plans, (plan) => O.exists(plan.fix, (fixed) => fixed.source !== plan.source))
-                  ) {
-                    const proposed = A.map(plans, (file) => ({
-                      file: file.file,
-                      source: O.match(file.fix, { onNone: () => file.source, onSome: (fix) => fix.source })
-                    }))
-                    const groups = A.groupBy(readPackage({ package: pkg, files: proposed }).names, (one) => one.name)
-                    conflicts = HashMap.fromIterable(
-                      A.flatMap(R.toEntries(groups), ([name, places]) => {
-                        if (places.length <= 1) return []
-                        const files = A.dedupe(A.map(places, (one) => one.file))
-                        return [
-                          [
-                            name,
-                            `R4 the name "${name}" would be shared in ${A.join(files, ", ")}; choose an unused PascalCase prefix before converting it`
-                          ] as const
-                        ]
-                      })
-                    )
-                  }
-                  const namesIn = (file: SourceFile) =>
-                    readIdentity({ ...file, package: pkg, seen: HashMap.empty() }).names
-                  return yield* Effect.forEach(
-                    plans,
-                    (plan) =>
-                      Effect.gen(function* () {
-                        if (O.isNone(plan.fix)) return { lines: [], edited: O.none<string>() }
-                        let fixed = plan.fix.value
-                        if (fixed.source !== plan.source && HashMap.size(conflicts) > 0) {
-                          fixed = fixIdentity({ ...plan, package: pkg, conflicts })
-                          // A persisted literal can differ from its binding. Hold the file when its proposed name still collides.
-                          const before = A.groupBy(namesIn(plan), (one) => one.name)
-                          const after = A.groupBy(namesIn({ file: plan.file, source: fixed.source }), (one) => one.name)
-                          const blocked = A.findFirst(
-                            R.toEntries(after),
-                            ([name, places]) =>
-                              HashMap.has(conflicts, name) &&
-                              places.length > O.getOrElse(O.map(R.get(before, name), A.length), () => 0)
-                          )
-                          if (O.isSome(blocked)) {
-                            const reason = HashMap.get(conflicts, blocked.value[0])
-                            return {
-                              lines: A.map(O.toArray(reason), (reason) =>
-                                err(`${plan.file}:1 identity fix: ${reason}`)
-                              ),
-                              edited: O.none<string>()
-                            }
-                          }
-                        }
-                        if (plan.source === fixed.source) {
-                          return {
-                            lines: A.map(fixed.left, (place) =>
-                              err(`${plan.file}:${place.line} identity fix: ${place.reason}`)
-                            ),
-                            edited: O.none<string>()
-                          }
-                        }
-                        yield* repo.write(repo.join(repo.root, plan.file), fixed.source)
-                        return { lines: [], edited: O.some(plan.file) }
-                      }),
-                    { concurrency: 1 }
-                  )
+          const applyFixes = Effect.fn("Identity.applyFixes")(function* () {
+            const plans = A.map(sources, (file) => ({
+              ...file,
+              fix:
+                inTests(file.file) === flags.tests
+                  ? O.some(fixIdentity({ ...file, package: pkg, tests: flags.tests }))
+                  : O.none()
+            }))
+            if (!flags.tests && A.some(plans, (plan) => O.exists(plan.fix, (fixed) => fixed.source !== plan.source))) {
+              const proposed = A.map(plans, (file) => ({
+                file: file.file,
+                source: O.match(file.fix, { onNone: () => file.source, onSome: (fix) => fix.source })
+              }))
+              const groups = A.groupBy(readPackage({ package: pkg, files: proposed }).names, (one) => one.name)
+              conflicts = HashMap.fromIterable(
+                A.flatMap(R.toEntries(groups), ([name, places]) => {
+                  if (places.length <= 1) return []
+                  const files = A.dedupe(A.map(places, (one) => one.file))
+                  return [
+                    [
+                      name,
+                      `R4 the name "${name}" would be shared in ${A.join(files, ", ")}; choose an unused PascalCase prefix before converting it`
+                    ] as const
+                  ]
                 })
-              : []
+              )
+            }
+            const namesIn = (file: SourceFile) => readIdentity({ ...file, package: pkg, seen: HashMap.empty() }).names
+            return yield* Effect.forEach(
+              plans,
+              (plan) =>
+                Effect.gen(function* () {
+                  if (O.isNone(plan.fix)) return { lines: [], edited: O.none<string>() }
+                  let fixed = plan.fix.value
+                  if (fixed.source !== plan.source && HashMap.size(conflicts) > 0) {
+                    fixed = fixIdentity({ ...plan, package: pkg, conflicts })
+                    // A persisted literal can differ from its binding. Hold the file when its proposed name still collides.
+                    const before = A.groupBy(namesIn(plan), (one) => one.name)
+                    const after = A.groupBy(namesIn({ file: plan.file, source: fixed.source }), (one) => one.name)
+                    const blocked = A.findFirst(
+                      R.toEntries(after),
+                      ([name, places]) =>
+                        HashMap.has(conflicts, name) &&
+                        places.length > O.getOrElse(O.map(R.get(before, name), A.length), () => 0)
+                    )
+                    if (O.isSome(blocked)) {
+                      const reason = HashMap.get(conflicts, blocked.value[0])
+                      return {
+                        lines: A.map(O.toArray(reason), (reason) => err(`${plan.file}:1 identity fix: ${reason}`)),
+                        edited: O.none<string>()
+                      }
+                    }
+                  }
+                  if (plan.source === fixed.source) {
+                    return {
+                      lines: A.map(fixed.left, (place) =>
+                        err(`${plan.file}:${place.line} identity fix: ${place.reason}`)
+                      ),
+                      edited: O.none<string>()
+                    }
+                  }
+                  yield* repo.write(repo.join(repo.root, plan.file), fixed.source)
+                  return { lines: [], edited: O.some(plan.file) }
+                }),
+              { concurrency: 1 }
+            )
+          })
+          const fixes = exists && write ? yield* applyFixes() : []
           const edited = A.getSomes(A.map(fixes, (fix) => fix.edited))
           if (A.isReadonlyArrayNonEmpty(edited)) {
             const format = yield* repo.run("bun", ["run", "format", "--", ...edited])
@@ -248,8 +243,8 @@ export const identityLaw = Effect.fn("Identity.check")(function* (flags: {
     Stream.takeUntil(Result.isFailure),
     Stream.runCollect
   )
-  const formatFailure = A.findFirst(checked, Result.isFailure)
-  if (O.isSome(formatFailure)) return [formatFailure.value.failure]
+  const formatFailure = A.findFirst(checked, Result.getFailure)
+  if (O.isSome(formatFailure)) return [formatFailure.value]
   const work = A.filterMap(checked, (result) => result)
   const lines = A.flatMap(work, (workspace) => workspace.lines)
   const changed = A.reduce(work, 0, (total, workspace) => total + workspace.changed)

@@ -464,7 +464,7 @@ export const readBlocks = (input: { readonly file: string; readonly source: stri
   }
   const line = linesOf(input.source)
   // Visit each node once in source order, carrying its nearest class or constant.
-  function* calls(root: Node) {
+  function* scopedNodes(root: Node) {
     let declared = 0
     const left: Array<{ readonly node: Node; readonly name: O.Option<string>; readonly scope: number }> = [
       { node: root, name: O.none(), scope: 0 }
@@ -473,17 +473,21 @@ export const readBlocks = (input: { readonly file: string; readonly source: stri
       const { node, name, scope: around } = A.lastNonEmpty(left)
       left.pop()
       const own = declaredName(node)
-      if (O.isSome(own)) declared += 1
       const here = O.orElse(own, () => name)
-      const scope = O.isSome(own) ? declared : around
-      if (node.type === "CallExpression") {
-        const kind = kindOfCall(node, bindings)
-        if (O.isSome(kind)) yield { node, kind: kind.value, here, scope }
-      }
+      const scope = O.isSome(own) ? ++declared : around
+      yield { node, here, scope }
       for (const next of A.reverse(children(node))) left.push({ node: next, name: here, scope })
     }
   }
-  const [, blocks] = A.mapAccum(calls(program), HashSet.empty<number>(), (named, { node, kind, here, scope }) => {
+  const calls = Iterable.filterMap(
+    scopedNodes(program),
+    Filter.fromPredicateOption((entry) =>
+      entry.node.type === "CallExpression"
+        ? O.map(kindOfCall(entry.node, bindings), (kind) => ({ ...entry, kind }))
+        : O.none()
+    )
+  )
+  const [, blocks] = A.mapAccum(calls, HashSet.empty<number>(), (named, { node, kind, here, scope }) => {
     const first = O.isSome(here) && !HashSet.has(named, scope)
     const tag = firstText(node)
     return [

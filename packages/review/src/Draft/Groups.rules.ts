@@ -6,8 +6,10 @@
  */
 
 import * as A from "effect/Array"
+import * as Filter from "effect/Filter"
 import { dual, identity, pipe } from "effect/Function"
 import * as HashMap from "effect/HashMap"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
@@ -130,24 +132,24 @@ export function waitingGroups(input: {
   readonly views: ReadonlyArray<RowView>
   readonly kind: O.Option<string>
 }): ReadonlyArray<FixGroup> {
-  const rows = function* () {
-    for (const view of input.views) {
+  const rows = Iterable.filterMap(
+    input.views,
+    Filter.fromPredicateOption((view) => {
       // A row that cannot be imported as written is never part of a one-press group.
-      if (!RowView.guards.Needs(view) || view.blocked) continue
-      const proposed = Problem.fixOf(view.problem)
-      if (O.isNone(proposed) || O.isNone(proposed.value.group)) continue
-      if (O.isSome(input.kind) && !O.contains(input.kind, view.problem.kind)) continue
-      const fix = proposed.value
-      yield {
-        groupId: proposed.value.group.value,
-        fix,
-        rowId: view.row.id,
-        from: originText(view.original, fix.column)
-      }
-    }
-  }
+      if (!RowView.guards.Needs(view) || view.blocked) return O.none()
+      if (O.exists(input.kind, (kind) => kind !== view.problem.kind)) return O.none()
+      return O.flatMap(Problem.fixOf(view.problem), (fix) =>
+        O.map(fix.group, (groupId) => ({
+          groupId,
+          fix,
+          rowId: view.row.id,
+          from: originText(view.original, fix.column)
+        }))
+      )
+    })
+  )
   // Prefix the record keys so integer-like ids also enumerate in the order first seen.
-  const groups = A.groupBy(rows(), (row): string => `:${row.groupId}`)
+  const groups = A.groupBy(rows, (row): string => `:${row.groupId}`)
   return pipe(
     A.map(R.values(groups), (group) => {
       const { groupId, fix } = A.headNonEmpty(group)

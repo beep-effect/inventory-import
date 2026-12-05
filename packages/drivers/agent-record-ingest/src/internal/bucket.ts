@@ -51,7 +51,11 @@ export const authorizeCredential = Effect.fn("agentRecord.authorizeCredential")(
   if (difference !== 0 || pipe(input.expected, Redacted.value, Str.isEmpty)) return yield* refused()
 })
 
-/** List keys in bucket order, following the continuation cursor even after an empty page. */
+/**
+ * List keys in bucket order, following the continuation cursor even after an empty page.
+ *
+ * @category programs
+ */
 export const listKeys = ({ bucket, prefix }: { readonly bucket: R2Bucket; readonly prefix: string }) =>
   Stream.paginate(O.none<string>(), (cursor) =>
     Effect.tryPromise({

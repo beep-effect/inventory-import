@@ -128,6 +128,17 @@ const rangePattern =
 /** Bound the ASCII header before splitting or decoding any ranges. */
 const withinLanguageBudget = S.is(S.String.check(S.isMaxLength(1024)))
 const mexicanRange = S.decodeOption(normalizedRange)(readerTags.mexicanSpanish)
+const specificityFor =
+  (shipped: Shipped) =>
+  (tag: string): number => {
+    const target = O.exists(mexicanRange, (range) => tag === range || Str.startsWith(tag, `${range}-`))
+      ? readerTags.mexicanSpanish
+      : Str.split(tag, "-")[0]
+    if (target === shipped) return 2
+    if (shipped === readerTags.mexicanSpanish && tag === readerTags.spanish) return 1
+    return tag === "*" ? 0 : -1
+  }
+
 const negotiated = (header: string | undefined): O.Option<Shipped> => {
   if (!withinLanguageBudget(header)) return O.none()
   const parts = Str.split(header, ",")
@@ -146,19 +157,7 @@ const negotiated = (header: string | undefined): O.Option<Shipped> => {
   if (O.isNone(ranges)) return O.none()
   return A.reduce(Shipped.literals, { language: O.none<Shipped>(), weight: 0, index: Infinity }, (best, shipped) => {
     const preference = A.reduce(ranges.value, { specificity: -1, weight: 0, index: 0 }, (current, range, index) => {
-      const tag = range.tag
-      const base = Str.split(tag, "-")[0]
-      const target = O.exists(mexicanRange, (range) => tag === range || Str.startsWith(tag, `${range}-`))
-        ? readerTags.mexicanSpanish
-        : base
-      const specificity =
-        target === shipped
-          ? 2
-          : shipped === readerTags.mexicanSpanish && tag === readerTags.spanish
-            ? 1
-            : tag === "*"
-              ? 0
-              : -1
+      const specificity = specificityFor(shipped)(range.tag)
       return specificity > current.specificity ||
         (specificity >= 0 && specificity === current.specificity && range.weight > current.weight)
         ? { specificity, weight: range.weight, index }

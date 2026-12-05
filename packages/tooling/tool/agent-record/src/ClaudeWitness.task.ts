@@ -289,36 +289,46 @@ const toolRows = ({
   readonly results: ReturnType<typeof indexCalls>["results"]
   readonly unread: (reason: string) => WitnessUnread
 }): ReadonlyArray<WitnessRow> =>
-  A.flatMap(blocks(line), (block): ReadonlyArray<WitnessRow> => {
-    if (block.type !== "tool_use") return []
-    const { name, id } = block
-    if (name === undefined || id === undefined) return [unread(`turn ${base.turn}: tool use lacks name or ID`)]
-    const result = HashMap.get(results, id)
-    const evidence = O.match(result, {
-      onNone: () => base.evidence,
-      onSome: (found) => [segment.sha256, found.segment.sha256] as const
-    })
-    const call = WitnessToolCall.make({
-      ...base,
-      evidence,
-      tool: name,
-      failed: O.match(result, { onNone: () => unknown, onSome: (found) => flag(found.failed) })
-    })
-    if (name === "Skill") {
-      const skill = O.match(O.fromUndefinedOr(block.input?.skill), {
-        onNone: () => unread(`turn ${base.turn}: Skill lacks skill name`),
-        onSome: (skill) => WitnessSkillUse.make({ ...base, skill })
-      })
-      return [call, skill]
-    }
-    if (isSpawn(name))
-      return [
-        call,
-        ...spawnRows({ base, evidence, updates: children[id], result, agentType: block.input?.subagent_type, unread })
-      ]
-    if (name === "AskUserQuestion") return [call, waitRow({ base, evidence, result, unread })]
-    return [call]
-  })
+  A.fromIterable(
+    Iterable.flatMap(
+      Iterable.filter(blocks(line), (block) => block.type === "tool_use"),
+      (block): ReadonlyArray<WitnessRow> => {
+        const { name, id } = block
+        if (id === undefined || name === undefined) return [unread(`turn ${base.turn}: tool use lacks name or ID`)]
+        const result = HashMap.get(results, id)
+        const evidence = O.match(result, {
+          onNone: () => base.evidence,
+          onSome: (found) => [segment.sha256, found.segment.sha256] as const
+        })
+        const call = WitnessToolCall.make({
+          ...base,
+          evidence,
+          tool: name,
+          failed: O.match(result, { onNone: () => unknown, onSome: (found) => flag(found.failed) })
+        })
+        const skillUse = (value: string | undefined) =>
+          O.match(O.fromUndefinedOr(value), {
+            onNone: () => unread(`turn ${base.turn}: Skill lacks skill name`),
+            onSome: (skill) => WitnessSkillUse.make({ ...base, skill })
+          })
+        if (name === "Skill") return [call, skillUse(block.input?.skill)]
+        if (isSpawn(name))
+          return [
+            call,
+            ...spawnRows({
+              base,
+              evidence,
+              updates: children[id],
+              result,
+              agentType: block.input?.subagent_type,
+              unread
+            })
+          ]
+        if (name === "AskUserQuestion") return [call, waitRow({ base, evidence, result, unread })]
+        return [call]
+      }
+    )
+  )
 
 /** Parse one transcript in capture offset order, resolving tool results by the harness call ID. */
 export const parseTranscript = (parts: A.NonEmptyReadonlyArray<TranscriptPart>): DatedRows => {
