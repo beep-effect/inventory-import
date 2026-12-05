@@ -194,13 +194,6 @@
   // recorded patch), so a class's members are beep-effect's API, used there: LocalDate's toString and toDateTime have
   // no caller here and cannot be removed here. The one local file among them, schema's Wire.schema.ts, holds no class.
   "overrides": [
-    // The scratchpad is no workspace: an experiment imports every package and shared library from the root's install,
-    // and `bun run beep scratch check` refuses one in the scratchpad's package.json (docs/scratchpad.md). So no import
-    // there is unlisted; every other rule reads the experiments as it reads a package.
-    {
-      "files": ["scratchpad/**"],
-      "rules": { "unlisted-dependencies": "off" }
-    },
     {
       "files": [
         "packages/foundation/primitive/types/src/**",
