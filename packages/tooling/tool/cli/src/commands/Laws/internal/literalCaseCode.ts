@@ -54,12 +54,11 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
-import type { Stopped } from "./budget.ts"
-import { Unread, unreadable } from "./budget.ts"
+import type { Stopped, Unread } from "./budget.ts"
 import { bare } from "./idiomsCode.ts"
 import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
-import { children, isNode, nodes, parsedAs, sourceOf, syntaxNodeTypes } from "./tryCode.ts"
+import { children, identifierName, isNode, nodes, readProgram, sourceOf, syntaxNodeTypes } from "./tryCode.ts"
 
 /**
  * One member that is not PascalCase: its line, from 1, the member as written, and the word to write instead.
@@ -174,13 +173,6 @@ export const pascalWord = (member: string): string =>
 export const isPascalCase = (member: string): boolean =>
   Str.isEmpty(member) || (isPascalWord(member) && pascalWord(member) === member)
 
-const nameOf = (node: unknown): O.Option<string> =>
-  isNode(node) &&
-  (node.type === syntaxNodeTypes.Identifier || node.type === "IdentifierName") &&
-  P.isString(node["name"])
-    ? O.some(node["name"])
-    : O.none()
-
 /** The member a string node says, with where it starts: a string literal, or a template with no `${}`. */
 const stringAt = (node: unknown): O.Option<{ readonly member: string; readonly at: number }> => {
   const value = bare(node)
@@ -208,11 +200,12 @@ const importedAs = (input: {
         O.match(input.name, {
           onNone: () =>
             specifier.type === "ImportNamespaceSpecifier"
-              ? Result.fromOption(nameOf(specifier["local"]), () => undefined)
+              ? Result.fromOption(identifierName(specifier["local"]), () => undefined)
               : Result.failVoid,
           onSome: (name) =>
-            specifier.type === "ImportSpecifier" && O.exists(nameOf(specifier["imported"]), (said) => said === name)
-              ? Result.fromOption(nameOf(specifier["local"]), () => undefined)
+            specifier.type === "ImportSpecifier" &&
+            O.exists(identifierName(specifier["imported"]), (said) => said === name)
+              ? Result.fromOption(identifierName(specifier["local"]), () => undefined)
               : Result.failVoid
         })
       )
@@ -225,8 +218,8 @@ const memberOn = (at: { readonly node: unknown; readonly owners: ReadonlyArray<s
   return isNode(member) &&
     member.type === "MemberExpression" &&
     member["computed"] !== true &&
-    O.exists(nameOf(bare(member["object"])), (owner) => A.contains(owners, owner))
-    ? nameOf(member["property"])
+    O.exists(identifierName(bare(member["object"])), (owner) => A.contains(owners, owner))
+    ? identifierName(member["property"])
     : O.none()
 }
 
@@ -259,7 +252,7 @@ const keyOf = (member: Node): O.Option<{ readonly member: string; readonly at: n
   if (member["computed"] === true) return O.none()
   const key = member["key"]
   return O.orElse(stringAt(key), () =>
-    O.map(nameOf(key), (name) => ({ member: name, at: isNode(key) ? key.start : member.start }))
+    O.map(identifierName(key), (name) => ({ member: name, at: isNode(key) ? key.start : member.start }))
   )
 }
 
@@ -350,16 +343,12 @@ export const readLiteralCase = (input: { readonly file: string; readonly source:
     emptyMarks: [],
     unread: O.some({ line: lineAt(stopped.at), unread: stopped.unread })
   })
-  // The scan before parsing answers at its own edge: a place it stopped, or nothing.
-  const refused = O.fromUndefinedOr(unreadable(source))
-  if (O.isSome(refused)) return unreadAt(refused.value)
-  const whole = parsedAs({ file, source })
-  if (O.isSome(whole.failed)) return unreadAt(whole.failed.value)
-  if (O.isNone(whole.program)) return unreadAt({ at: 0, unread: Unread.cases.Unparsed.make({ message: "no program" }) })
-  const program = whole.program.value
+  const whole = readProgram({ file, source })
+  if (Result.isFailure(whole)) return unreadAt(whole.failure)
+  const program = whole.success.program
 
   // Each line comment that is a mark: its line, and whether it says why.
-  const marks = A.filterMap(whole.comments, (comment) =>
+  const marks = A.filterMap(whole.success.comments, (comment) =>
     Result.fromOption(
       O.flatMap(lineComment(comment), ({ value, start }) =>
         O.map(Str.match(mark)(value), (said) => ({
@@ -386,8 +375,8 @@ export const readLiteralCase = (input: { readonly file: string; readonly source:
       const isTaggedEnum =
         isNode(typeName) &&
         typeName.type === "TSQualifiedName" &&
-        O.exists(nameOf(typeName["left"]), (owner) => A.contains(datas, owner)) &&
-        O.exists(nameOf(typeName["right"]), (name) => name === "TaggedEnum")
+        O.exists(identifierName(typeName["left"]), (owner) => A.contains(datas, owner)) &&
+        O.exists(identifierName(typeName["right"]), (name) => name === "TaggedEnum")
       if (!isTaggedEnum) return []
       const cases = isNode(node["typeArguments"]) ? A.head(nodes(node["typeArguments"]["params"])) : O.none()
       return O.match(cases, {
@@ -404,7 +393,7 @@ export const readLiteralCase = (input: { readonly file: string; readonly source:
     }
     if (node.type !== "CallExpression") return []
     const callee = bare(node["callee"])
-    if (O.exists(nameOf(callee), (name) => A.contains(kits, name))) return listed(node)
+    if (O.exists(identifierName(callee), (name) => A.contains(kits, name))) return listed(node)
     const onSchema = memberOn({ node: callee, owners: schemas })
     if (O.exists(onSchema, (name) => name === "Literals")) return listed(node)
     if (O.exists(onSchema, (name) => A.contains(onceCalls, name))) return first(node)

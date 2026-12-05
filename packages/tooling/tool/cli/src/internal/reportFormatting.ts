@@ -1,0 +1,56 @@
+/**
+ * The columns and resource measurements printed by the CLI's reports.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as ByteSize from "effect/ByteSize"
+import * as Duration from "effect/Duration"
+import * as O from "effect/Option"
+import * as Str from "effect/String"
+
+/**
+ * A whole number with a comma between each three digits: 1840 is "1,840".
+ *
+ * @category formatting
+ */
+export const groupedCount = (whole: number): string => Str.replace(/\B(?=(\d{3})+(?!\d))/g, ",")(`${Math.round(whole)}`)
+
+/**
+ * CPU time in a report: one decimal under ten seconds, whole and grouped above.
+ *
+ * @category formatting
+ */
+export const cpuSecondsText = (time: Duration.Duration): string => {
+  const seconds = Duration.toSeconds(time)
+  return seconds < 10 ? `${Math.round(seconds * 10) / 10} s` : `${groupedCount(seconds)} s`
+}
+
+/**
+ * A size in a report: 9.4 GiB.
+ *
+ * @category formatting
+ */
+export const byteSizeText = (size: ByteSize.ByteSize): string => ByteSize.format(size, { precision: 1 })
+
+/**
+ * Rows of cells as lines, each column as wide as its widest cell, two spaces between.
+ *
+ * @category formatting
+ */
+export const alignedRows = (rows: ReadonlyArray<ReadonlyArray<string>>): ReadonlyArray<string> => {
+  const widths = A.map(
+    O.getOrElse(A.head(rows), () => A.empty<string>()),
+    (_, column) =>
+      A.reduce(rows, 0, (most, row) => Math.max(most, A.get(row, column).pipe(O.getOrElse(() => "")).length))
+  )
+  return A.map(rows, (row) =>
+    Str.trimEnd(
+      A.join(
+        A.map(row, (cell, column) => Str.padEnd(A.get(widths, column).pipe(O.getOrElse(() => 0)))(cell)),
+        "  "
+      )
+    )
+  )
+}
