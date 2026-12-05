@@ -225,10 +225,51 @@ export function nextKind(input: {
  *
  * @category getters
  */
-export const decisionsLeft = dual<
-  (split: Iterable<string>) => (views: ReadonlyArray<RowView>) => number,
-  (views: ReadonlyArray<RowView>, split: Iterable<string>) => number
->(2, (views, split) => queue({ blocked: false, views, split }).length)
+export const decisionsLeft: {
+  /**
+   * Data-last. Omitting blocked rows from the decision queue.
+   *
+   * **Example** (Omitting blocked rows from the decision queue)
+   *
+   * ```ts
+   * import { decisionsLeft } from "@inventory/review/Draft/Lines.rules"
+   * import { type RowView } from "@inventory/review/Draft/values/RowView.value"
+   * import { Problem } from "@inventory/review/Region/values/Problem.value"
+   * import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
+   * import { totalCells } from "@inventory/review/Draft/values/TotalCells.value"
+   *
+   * const row = ReviewRow.make({ id: "row-4", line: 4, cells: { sku: "Q-12" } })
+   * const cells = totalCells([{ id: "sku" }], row.cells)
+   * const view: RowView = { status: "Needs", row, cells, original: cells, written: row.cells, marks: {}, problem: Problem.make({ kind: "missing" }), blocked: false }
+   *
+   * decisionsLeft([])([{ ...view, blocked: true }]) // => 0
+   * ```
+   */
+  (split: Iterable<string>): (views: ReadonlyArray<RowView>) => number
+  /**
+   * Data-first. Counting an ungrouped row waiting for a decision.
+   *
+   * **Example** (Counting an ungrouped row waiting for a decision)
+   *
+   * ```ts
+   * import { decisionsLeft } from "@inventory/review/Draft/Lines.rules"
+   * import { type RowView } from "@inventory/review/Draft/values/RowView.value"
+   * import { Problem } from "@inventory/review/Region/values/Problem.value"
+   * import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
+   * import { totalCells } from "@inventory/review/Draft/values/TotalCells.value"
+   *
+   * const row = ReviewRow.make({ id: "row-4", line: 4, cells: { sku: "Q-12" } })
+   * const cells = totalCells([{ id: "sku" }], row.cells)
+   * const view: RowView = { status: "Needs", row, cells, original: cells, written: row.cells, marks: {}, problem: Problem.make({ kind: "missing" }), blocked: false }
+   *
+   * decisionsLeft([view], []) // => 1
+   * ```
+   */
+  (views: ReadonlyArray<RowView>, split: Iterable<string>): number
+} = dual(
+  2,
+  (views: ReadonlyArray<RowView>, split: Iterable<string>): number => queue({ blocked: false, views, split }).length
+)
 
 /**
  * How far through the decisions the person is: how many are done and how many there are in all. More can need the

@@ -29,10 +29,41 @@ import { originText } from "./values/TotalCells.value.ts"
  *
  * @category getters
  */
-export const kindCount = dual<(kind: string) => (counts: Counts) => number, (counts: Counts, kind: string) => number>(
-  2,
-  (counts, kind) =>
-    O.match(HashMap.get(counts.kinds, kind), { onNone: () => CountStart.make({}).value, onSome: identity })
+export const kindCount: {
+  /**
+   * Data-last. Reading a kind with no pending rows.
+   *
+   * **Example** (Reading a kind with no pending rows)
+   *
+   * ```ts
+   * import { kindCount } from "@inventory/review/Draft/Groups.rules"
+   * import { completeCounts } from "@inventory/review/Draft/values/Counts.value"
+   * import * as HashMap from "effect/HashMap"
+   *
+   * const counts = completeCounts({ kinds: HashMap.make(["missing", 3]), blocked: 0, ready: 1, out: 0, stored: 0, applied: 0, unfixable: 0 })
+   *
+   * kindCount("duplicate")(counts) // => 0
+   * ```
+   */
+  (kind: string): (counts: Counts) => number
+  /**
+   * Data-first. Counting rows waiting on a missing value.
+   *
+   * **Example** (Counting rows waiting on a missing value)
+   *
+   * ```ts
+   * import { kindCount } from "@inventory/review/Draft/Groups.rules"
+   * import { completeCounts } from "@inventory/review/Draft/values/Counts.value"
+   * import * as HashMap from "effect/HashMap"
+   *
+   * const counts = completeCounts({ kinds: HashMap.make(["missing", 3]), blocked: 0, ready: 1, out: 0, stored: 0, applied: 0, unfixable: 0 })
+   *
+   * kindCount(counts, "missing") // => 3
+   * ```
+   */
+  (counts: Counts, kind: string): number
+} = dual(2, (counts: Counts, kind: string): number =>
+  O.match(HashMap.get(counts.kinds, kind), { onNone: () => CountStart.make({}).value, onSome: identity })
 )
 
 /**
@@ -188,10 +219,50 @@ export function waitingGroups(input: {
  *
  * @category formatting
  */
-export const variantsText = dual<
-  (display: (value: string) => string) => (group: FixGroup) => string,
-  (group: FixGroup, display: (value: string) => string) => string
->(2, (group, display) =>
+export const variantsText: {
+  /**
+   * Data-last. Formatting nonempty spellings while retaining the empty label.
+   *
+   * **Example** (Formatting nonempty spellings while retaining the empty label)
+   *
+   * ```ts
+   * import { fixGroupOf, gathered, variantsText } from "@inventory/review/Draft/Groups.rules"
+   * import { Fix } from "@inventory/review/Region/values/Fix.value"
+   * import { Why } from "@inventory/review/Region/values/Why.value"
+   * import * as O from "effect/Option"
+   *
+   * const fix = Fix.make({ column: "unit", confidence: O.none(), to: "EA", kind: "Fix", why: Why.make({ basis: "File heading" }) })
+   * const group = gathered({ fix, rowId: "row-1", from: "ea" })
+   * group.add("row-2", "ea", fix)
+   * group.add("row-3", "", fix)
+   * const summary = fixGroupOf(["unit", group])
+   *
+   * variantsText((text) => text.toUpperCase())(summary) // => "EA (2) · empty (1)"
+   * ```
+   */
+  (display: (value: string) => string): (group: FixGroup) => string
+  /**
+   * Data-first. Listing source spellings in order of frequency.
+   *
+   * **Example** (Listing source spellings in order of frequency)
+   *
+   * ```ts
+   * import { fixGroupOf, gathered, variantsText } from "@inventory/review/Draft/Groups.rules"
+   * import { Fix } from "@inventory/review/Region/values/Fix.value"
+   * import { Why } from "@inventory/review/Region/values/Why.value"
+   * import * as O from "effect/Option"
+   *
+   * const fix = Fix.make({ column: "unit", confidence: O.none(), to: "EA", kind: "Fix", why: Why.make({ basis: "File heading" }) })
+   * const group = gathered({ fix, rowId: "row-1", from: "ea" })
+   * group.add("row-2", "ea", fix)
+   * group.add("row-3", "", fix)
+   * const summary = fixGroupOf(["unit", group])
+   *
+   * variantsText(summary, (text) => text) // => "ea (2) · empty (1)"
+   * ```
+   */
+  (group: FixGroup, display: (value: string) => string): string
+} = dual(2, (group: FixGroup, display: (value: string) => string): string =>
   A.join(
     A.map(
       group.variants,

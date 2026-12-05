@@ -47,7 +47,34 @@ type LineCases<R> = {
  * @category predicates
  */
 export const lineMatch: {
+  /**
+   * Data-last. Reusing a renderer across group boundaries.
+   *
+   * **Example** (Reusing a renderer across group boundaries)
+   *
+   * ```ts
+   * import { lineMatch } from "@inventory/review/Grid/ReviewGrid.rules"
+   *
+   * const labels = { Row: () => "row", Group: () => "group", Detail: () => "detail", Kind: () => "kind", Rest: ({ count }: { count: number }) => count + " ungrouped" }
+   *
+   * const label = lineMatch(labels)
+   * label({ type: "Rest", count: 2 }) // => "2 ungrouped"
+   * ```
+   */
   <R>(cases: LineCases<R>): (line: Line) => R | Unify.Unify<R>
+  /**
+   * Data-first. Labeling the rows after the last group.
+   *
+   * **Example** (Labeling the rows after the last group)
+   *
+   * ```ts
+   * import { lineMatch } from "@inventory/review/Grid/ReviewGrid.rules"
+   *
+   * const labels = { Row: () => "row", Group: () => "group", Detail: () => "detail", Kind: () => "kind", Rest: ({ count }: { count: number }) => count + " ungrouped" }
+   *
+   * lineMatch({ type: "Rest", count: 3 }, labels) // => "3 ungrouped"
+   * ```
+   */
   <R>(line: Line, cases: LineCases<R>): R | Unify.Unify<R>
 } = dual(2, <R>(line: Line, cases: LineCases<R>): R | Unify.Unify<R> =>
   isOpenedDetail(line)
