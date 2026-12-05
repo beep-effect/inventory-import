@@ -312,7 +312,13 @@ class RepositoryName extends S.Opaque<RepositoryName, { readonly brand: unique s
   S.Struct({ nameWithOwner: repository }).pipe(
     $I.annotate("RepositoryName", { description: "The repository gh repo view names" })
   )
-) {}
+) {
+  static readonly FromJson = S.fromJsonString(RepositoryName).pipe(
+    withStatics((codec) => ({
+      decodeEffect: S.decodeEffect(codec)
+    }))
+  )
+}
 
 /** The document that sets a comment's body. */
 class CommentDocument extends S.Opaque<CommentDocument, { readonly brand: unique symbol }>()(
@@ -486,9 +492,7 @@ export const CiGitHubLive: Layer.Layer<CiGitHub, never, Repo> = Layer.effect(
     const repository: CiGitHubShape["repository"] = Effect.gen(function* () {
       const step = "Naming the checkout's repository"
       const said = yield* gh({ step, args: ["repo", "view", "--json", "nameWithOwner"], stdin: "" })
-      const named = yield* S.decodeEffect(S.fromJsonString(RepositoryName))(said).pipe(
-        Effect.mapError(ghUndecoded(step))
-      )
+      const named = yield* RepositoryName.FromJson.decodeEffect(said).pipe(Effect.mapError(ghUndecoded(step)))
       return named.nameWithOwner
     }).pipe(Effect.withSpan("CiGitHub.repository"))
 
@@ -514,9 +518,7 @@ export const CiGitHubLive: Layer.Layer<CiGitHub, never, Repo> = Layer.effect(
         ],
         stdin: ""
       })
-      const pages = yield* S.decodeEffect(RunsPage.pipe(S.Array, S.fromJsonString))(said).pipe(
-        Effect.mapError(ghUndecoded(step))
-      )
+      const pages = yield* RunsPage.Collection.FromJson.decodeEffect(said).pipe(Effect.mapError(ghUndecoded(step)))
       return SpanListing.make({
         span: query.span,
         total: A.reduce(pages, 0, (most, page) => Math.max(most, page.total_count)),
@@ -542,9 +544,7 @@ export const CiGitHubLive: Layer.Layer<CiGitHub, never, Repo> = Layer.effect(
         ],
         stdin: ""
       })
-      const pages = yield* S.decodeEffect(JobsPage.pipe(S.Array, S.fromJsonString))(said).pipe(
-        Effect.mapError(ghUndecoded(step))
-      )
+      const pages = yield* JobsPage.Collection.FromJson.decodeEffect(said).pipe(Effect.mapError(ghUndecoded(step)))
       return A.flatMap(pages, (page) => page.jobs)
     })
 

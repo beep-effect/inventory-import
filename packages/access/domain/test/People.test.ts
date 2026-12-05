@@ -203,7 +203,7 @@ describe("people", () => {
           effect.pipe(as(dana), Effect.provideService(OperatorMembership, { held: true }), Effect.result)
         const refusal = (outcome: Result.Result<unknown, unknown>) =>
           Result.match(outcome, {
-            onFailure: (error) => (S.is(Forbidden)(error) ? error.reason : ""),
+            onFailure: (error) => (Forbidden.is(error) ? error.reason : ""),
             onSuccess: () => ""
           })
         const sentence =

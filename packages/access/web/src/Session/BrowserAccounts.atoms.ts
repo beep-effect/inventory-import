@@ -136,7 +136,11 @@ export const changeBrowserAccount = Atom.fn(
 const decodeRemaining = S.decodeUnknownEffect(
   S.Struct({ accounts: S.Array(S.Struct({ id: UserId, name: S.String, email: AccountEmail })) })
 )
-const continueBody = S.fromJsonString(S.Struct({ account: UserId }))
+const ContinueAccount = S.Struct({ account: UserId }).pipe(
+  withStatics((schema) => ({
+    FromJson: S.fromJsonString(schema).pipe(withStatics((wire) => ({ encodeEffect: S.encodeEffect(wire) })))
+  }))
+)
 
 /**
  * Accounts still signed in on this browser after the active one's session ended. Empty while an account is active.
@@ -153,7 +157,7 @@ export const remainingAccounts = Atom.make(
  * @category constants
  */
 export const continueAsAccount = Atom.fn((account: UserId, get) =>
-  S.encodeEffect(continueBody)({ account }).pipe(
+  ContinueAccount.FromJson.encodeEffect({ account }).pipe(
     Effect.flatMap(post("continue")),
     Effect.tap(() =>
       Effect.sync(() => {

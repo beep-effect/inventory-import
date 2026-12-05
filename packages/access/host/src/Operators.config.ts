@@ -27,6 +27,7 @@ import { admin } from "better-auth/plugins/admin"
 import { userAc } from "better-auth/plugins/admin/access"
 
 import { hook } from "@beep/better-auth/Hooks"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
 import { PluginStores } from "./AuthComposition.config.ts"
@@ -66,10 +67,12 @@ interface OperatorSession {
   readonly session: { readonly token: string; readonly impersonatedBy?: string | null }
 }
 
-const Impersonation = S.Struct({ impersonatedBy: S.String.pipe(S.NullOr, S.optional) })
+const Impersonation = S.Struct({ impersonatedBy: S.String.pipe(S.NullOr, S.optional) }).pipe(
+  withStatics((schema) => ({ decodeUnknownOption: S.decodeUnknownOption(schema) }))
+)
 
 const marked = (session: unknown) =>
-  O.match(S.decodeUnknownOption(Impersonation)(session), {
+  O.match(Impersonation.decodeUnknownOption(session), {
     onNone: () => false,
     onSome: ({ impersonatedBy }) => impersonatedBy !== undefined && impersonatedBy !== null && impersonatedBy.length > 0
   })

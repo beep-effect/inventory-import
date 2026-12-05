@@ -24,6 +24,8 @@ import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import type { APIResponse, Route } from "playwright-core"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { GuardRequest } from "../src/Guard.schema.ts"
 import { recordNetwork } from "../src/Har.task.ts"
 import type { RecordJournalError } from "../src/RecordJournal.service.ts"
@@ -40,7 +42,7 @@ const screen = HttpServerResponse.html(`<button>Create</button><output></output>
     document.querySelector("output").textContent = response.status + " " + await response.text()
   }
 </script>`)
-const entries = S.fromJsonString(
+const EntriesFromJson = S.fromJsonString(
   S.Struct({
     log: S.Struct({
       entries: S.Array(
@@ -51,10 +53,13 @@ const entries = S.fromJsonString(
       )
     })
   })
+).pipe(withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec) })))
+const ReceiptFromJson = S.fromJsonString(S.Struct({ id: S.String, version: S.String })).pipe(
+  withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec), encodeEffect: S.encodeEffect(codec) }))
 )
-const receipt = S.fromJsonString(S.Struct({ id: S.String, version: S.String }))
-const createBody = S.fromJsonString(S.Struct({ name: S.String }))
-const recordJson = S.fromJsonString(RecordList)
+const CreateBodyFromJson = S.fromJsonString(S.Struct({ name: S.String })).pipe(
+  withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec), encodeResult: S.encodeResult(codec) }))
+)
 
 layer(NodeServices.layer)("guard-sent HTTP evidence", (it) => {
   it.effect(
@@ -80,8 +85,8 @@ layer(NodeServices.layer)("guard-sent HTTP evidence", (it) => {
           if (request.url === "/" && request.method === "GET") return screen
           if (request.url !== "/items" || request.method !== "POST") return HttpServerResponse.empty({ status: 404 })
           const body = yield* request.text
-          const pending = yield* fs.readFileString(journalPath).pipe(Effect.flatMap(S.decodeEffect(recordJson)))
-          const reply = yield* S.encodeEffect(receipt)({ id: "item-" + (ledger.length + 1), version: "1" })
+          const pending = yield* fs.readFileString(journalPath).pipe(Effect.flatMap(RecordList.FromJson.decodeEffect))
+          const reply = yield* ReceiptFromJson.encodeEffect({ id: "item-" + (ledger.length + 1), version: "1" })
           ledger.push({ body, reply, pending })
           return HttpServerResponse.text(reply, { status: 201, contentType: "application/json" })
         }).pipe(Effect.orDie)
@@ -126,7 +131,7 @@ layer(NodeServices.layer)("guard-sent HTTP evidence", (it) => {
           action,
           ids: [],
           prepare: ({ records, name }) => {
-            const body = S.encodeResult(createBody)({ name: name ?? "" }).pipe(Result.getOrElse(() => ""))
+            const body = CreateBodyFromJson.encodeResult({ name: name ?? "" }).pipe(Result.getOrElse(() => ""))
             const decision = guard({
               target,
               records,
@@ -149,7 +154,7 @@ layer(NodeServices.layer)("guard-sent HTTP evidence", (it) => {
               > {
                 if (response.status() !== 201) return yield* Effect.fail("Unconfirmed fixture create")
                 responseBody = yield* Effect.promise(() => response.text())
-                return [yield* S.decodeEffect(receipt)(responseBody)]
+                return [yield* ReceiptFromJson.decodeEffect(responseBody)]
               }),
               (response) => Effect.promise(() => response.dispose())
             )
@@ -183,12 +188,12 @@ layer(NodeServices.layer)("guard-sent HTTP evidence", (it) => {
       expect(ledger).toHaveLength(1)
       const [accepted] = ledger
       assertTrue(accepted !== undefined)
-      const { name } = yield* S.decodeEffect(createBody)(accepted.body)
+      const { name } = yield* CreateBodyFromJson.decodeEffect(accepted.body)
       expect(name).toMatch(/^Fixture1-[a-f0-9-]{36}$/)
       expect(accepted.pending.entries).toEqual([
         RecordList.entry.cases.Pending.make({ requestId: "create-1", operation: "Create item", ids: [], name })
       ])
-      const disk = yield* fs.readFileString(journalPath).pipe(Effect.flatMap(S.decodeEffect(recordJson)))
+      const disk = yield* fs.readFileString(journalPath).pipe(Effect.flatMap(RecordList.FromJson.decodeEffect))
       expect(disk.entries).toEqual([
         ...accepted.pending.entries,
         RecordList.entry.cases.Confirmed.make({
@@ -200,7 +205,7 @@ layer(NodeServices.layer)("guard-sent HTTP evidence", (it) => {
       ])
       const [har] = manifest.files
       assertTrue(har !== undefined)
-      const saved = yield* fs.readFileString(har.path).pipe(Effect.flatMap(S.decodeEffect(entries)))
+      const saved = yield* fs.readFileString(har.path).pipe(Effect.flatMap(EntriesFromJson.decodeEffect))
       const writes = A.filter(saved.log.entries, (entry) => entry.request.method === "POST")
       expect(writes).toHaveLength(1)
       expect(writes[0]).toMatchObject({

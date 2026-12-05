@@ -284,6 +284,13 @@ export class RecordList extends S.Opaque<RecordList, { readonly brand: unique sy
    * @category models
    */
   static readonly entry = entry
+
+  static readonly FromJson = S.fromJsonString(RecordList).pipe(
+    withStatics((codec) => ({
+      decodeEffect: S.decodeEffect(codec),
+      encodeEffect: S.encodeEffect(codec)
+    }))
+  )
 }
 
 export declare namespace Target {

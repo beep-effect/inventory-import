@@ -59,7 +59,9 @@ describe("stored JSON", () => {
       const Choices = MappingChoice.pipe(S.Array, S.fromJsonString)
       yield* sameBytes('[{"field":"reorderPoint","column":1,"by":"Person","at":12}]', Choices)
       // A choice stored before a match named its revision is read as made before every decision.
-      const older = yield* S.decodeEffect(Choices)('[{"field":"reorderPoint","column":1,"by":"Person"}]')
+      const older = yield* MappingChoice.Collection.FromJson.decodeEffect(
+        '[{"field":"reorderPoint","column":1,"by":"Person"}]'
+      )
       expect(older).toEqual([{ field: "reorderPoint", column: O.some(1), by: "Person", at: 0 }])
       yield* sameBytes(headJson, StagedHeadJson)
       yield* sameBytes(rowJson, S.fromJsonString(StagedRow))

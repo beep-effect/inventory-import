@@ -18,7 +18,6 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { alignedRows, groupedCount } from "../../internal/reportFormatting.ts"
@@ -156,7 +155,7 @@ export const firstAttempts = (
 }
 
 /** The event a run counts under, none for an event the census does not count. */
-const eventOf = (run: WorkflowRun): O.Option<CiEvent> => (S.is(CiEvent)(run.event) ? O.some(run.event) : O.none())
+const eventOf = (run: WorkflowRun): O.Option<CiEvent> => (CiEvent.is(run.event) ? O.some(run.event) : O.none())
 
 /**
  * The runs whose jobs the census reads: first attempts of a pull request, a merge group or a push.
