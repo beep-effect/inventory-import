@@ -54,12 +54,13 @@ const movesItsField = S.makeFilter(
  * **Example** (Moving unit cost from column five to seven at revision twelve)
  *
  * ```ts
+ * import * as Effect from "effect/Effect"
  * import * as S from "effect/Schema"
  * import * as O from "effect/Option"
  * import { ColumnMove } from "@inventory/catalog-contract/Import/values/ColumnMove.value"
  *
- * const read = S.decodeSync(ColumnMove.toWrite)
- * const move = read({ field: "unitCost", at: 12, was: 5, column: 7 })
+ * const read = S.decodeEffect(ColumnMove.toWrite)
+ * const move = await Effect.runPromise(read({ field: "unitCost", at: 12, was: 5, column: 7 }))
  * move.was // => O.some(5)
  * move.column // => O.some(7)
  * move.at // => 12

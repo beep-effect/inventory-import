@@ -51,11 +51,12 @@ export const utf8Bytes = (text: string): number => encoder.encode(text).length
  * **Example** (Binding several items in one JSON parameter)
  *
  * ```ts
+ * import * as Effect from "effect/Effect"
  * import * as S from "effect/Schema"
  * import { piece } from "./pieces.ts"
  *
  * const items = piece(S.Struct({ sku: S.String }))
- * S.encodeSync(items)([{ sku: "AAT-7076" }])
+ * await Effect.runPromise(S.encodeEffect(items)([{ sku: "AAT-7076" }]))
  * // => '[{"sku":"AAT-7076"}]'
  * ```
  *

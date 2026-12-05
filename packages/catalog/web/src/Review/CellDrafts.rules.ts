@@ -185,10 +185,11 @@ const vendorFound = (piece: string): VendorDraft =>
  * **Example** (Recovering a partially typed vendor SKU)
  *
  * ```ts
+ * import * as A from "effect/Array"
  * import { vendorsDraft } from "@inventory/catalog-web/Review/CellDrafts.rules"
  *
  * const vendors = vendorsDraft('[{"vendor_name":"Keystone Components","vendor_sku":"KE-615')
- * vendors.map(({ name, sku }) => [name, sku])
+ * A.map(vendors, ({ name, sku }) => [name, sku])
  * // => [["Keystone Components", "KE-615"]]
  * ```
  */

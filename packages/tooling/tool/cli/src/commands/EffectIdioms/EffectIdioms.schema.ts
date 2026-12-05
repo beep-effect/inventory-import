@@ -407,11 +407,13 @@ const patternPartsOf = (key: string): ExportPatternParts.Encoded => {
  * **Example** (Splitting a wildcard export into its fixed parts)
  *
  * ```ts
+ * import * as Effect from "effect/Effect"
  * import * as S from "effect/Schema"
  * import { ExportPattern } from "./EffectIdioms.schema.ts"
  *
- * const pattern = S.decodeUnknownSync(ExportPattern)("./*.js")
- * [pattern.base, pattern.trailer]
+ * const pattern = await Effect.runPromise(S.decodeEffect(ExportPattern)("./*.js"))
+ * const fields = [pattern.base, pattern.trailer]
+ * fields
  * // => ["./", ".js"]
  * ```
  *

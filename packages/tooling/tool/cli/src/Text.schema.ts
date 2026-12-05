@@ -566,10 +566,11 @@ export declare namespace PathCover {
  * **Example** (Distinguishing a folder prefix from a single file)
  *
  * ```ts
+ * import * as Effect from "effect/Effect"
  * import * as S from "effect/Schema"
  * import { CoverPath } from "./Text.schema.ts"
  *
- * const cover = S.decodeUnknownSync(CoverPath)(".agents/")
+ * const cover = await Effect.runPromise(S.decodeEffect(CoverPath)(".agents/"))
  * cover._tag === "Folder" && cover.prefix
  * // => ".agents/"
  * ```

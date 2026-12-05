@@ -63,7 +63,8 @@ export const squashes: {
    * const file = "reader.ts"
    * const source = "Cause.pretty(cause)"
    * const { program, comments } = parsedAs({ file, source })
-   * squashes({ file, source, comments })(O.getOrThrow(program))
+   * const tree = O.getOrThrow(program)
+   * squashes({ file, source, comments })(tree)
    * // => []
    * ```
    */
@@ -176,7 +177,8 @@ export const globalRuns: {
    * const file = "apps/store/src/web/page.ts"
    * const source = "pageRuntime().runFork(work)"
    * const { program, comments } = parsedAs({ file, source })
-   * globalRuns({ file, source, comments })(O.getOrThrow(program))
+   * const tree = O.getOrThrow(program)
+   * globalRuns({ file, source, comments })(tree)
    * // => []
    * ```
    */
@@ -262,7 +264,8 @@ export const replacedLoggers: {
    * const file = "reader.ts"
    * const source = "Logger.layer([], { mergeWithExisting: true })"
    * const { program, comments } = parsedAs({ file, source })
-   * replacedLoggers({ file, source, comments })(O.getOrThrow(program))
+   * const tree = O.getOrThrow(program)
+   * replacedLoggers({ file, source, comments })(tree)
    * // => []
    * ```
    */
@@ -355,7 +358,8 @@ export const handWrittenAttributes: {
    * const file = "reader.ts"
    * const source = "Span.answer(1)"
    * const { program, comments } = parsedAs({ file, source })
-   * handWrittenAttributes({ file, source, comments })(O.getOrThrow(program))
+   * const tree = O.getOrThrow(program)
+   * handWrittenAttributes({ file, source, comments })(tree)
    * // => []
    * ```
    */
@@ -434,7 +438,8 @@ export const strayMetrics: {
    * const file = "reader.ts"
    * const source = "meter.rows"
    * const { program, comments } = parsedAs({ file, source })
-   * strayMetrics({ file, source, comments })(O.getOrThrow(program))
+   * const tree = O.getOrThrow(program)
+   * strayMetrics({ file, source, comments })(tree)
    * // => []
    * ```
    */
@@ -512,7 +517,8 @@ export const openScopes: {
    * const file = "reader.ts"
    * const source = "import * as Scope from \"effect/Scope\"; Effect.scoped(work)"
    * const { program, comments } = parsedAs({ file, source })
-   * openScopes({ file, source, comments })(O.getOrThrow(program))
+   * const tree = O.getOrThrow(program)
+   * openScopes({ file, source, comments })(tree)
    * // => []
    * ```
    */
@@ -561,7 +567,8 @@ export const causeStrings: {
    * const file = "reader.ts"
    * const source = "String(count)"
    * const { program, comments } = parsedAs({ file, source })
-   * causeStrings({ file, source, comments })(O.getOrThrow(program))
+   * const tree = O.getOrThrow(program)
+   * causeStrings({ file, source, comments })(tree)
    * // => []
    * ```
    */
@@ -637,7 +644,8 @@ export const swallows: {
    * const file = "reader.ts"
    * const source = "Effect.ignore(work, { log: \"Debug\" })"
    * const { program, comments } = parsedAs({ file, source })
-   * swallows({ file, source, comments })(O.getOrThrow(program))
+   * const tree = O.getOrThrow(program)
+   * swallows({ file, source, comments })(tree)
    * // => []
    * ```
    */
@@ -765,7 +773,8 @@ export const undeclaredRefusals: {
    * const file = "reader.ts"
    * const source = "class Value {}"
    * const { program, comments } = parsedAs({ file, source })
-   * undeclaredRefusals({ file, source, comments })(O.getOrThrow(program))
+   * const tree = O.getOrThrow(program)
+   * undeclaredRefusals({ file, source, comments })(tree)
    * // => []
    * ```
    */

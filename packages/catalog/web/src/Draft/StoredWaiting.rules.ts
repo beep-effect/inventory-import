@@ -218,7 +218,8 @@ export const storedFromText = (text: O.Option<string>): StoredWaiting =>
  * import * as O from "effect/Option"
  * import { keptForm } from "@inventory/catalog-web/Draft/StoredWaiting.rules"
  *
- * O.isNone(keptForm(O.none()))
+ * const form = keptForm(O.none())
+ * O.isNone(form)
  * // => true
  * ```
  */

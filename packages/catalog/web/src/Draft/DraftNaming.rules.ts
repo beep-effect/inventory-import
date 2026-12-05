@@ -91,6 +91,7 @@ export const leaving: {
  * **Example** (Combining two tabs that name the same decision)
  *
  * ```ts
+ * import * as R from "effect/Record"
  * import * as O from "effect/Option"
  * import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
  * import { Named } from "@inventory/catalog-web/Draft/values/Named.value"
@@ -98,9 +99,9 @@ export const leaving: {
  *
  * const named = Named.make({ rows: { "row-12": O.some(decisionFromFlags({ out: true })) }, beside: {}, theirs: {} })
  * const merged = eachOnce([named, named])
- * Object.keys(merged.rows)
+ * R.keys(merged.rows)
  * // => ["row-12"]
- * Object.keys(merged.beside)
+ * R.keys(merged.beside)
  * // => []
  * ```
  */

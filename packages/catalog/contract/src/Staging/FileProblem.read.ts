@@ -23,6 +23,7 @@ import { FileProblem } from "./values/FileProblem.value.ts"
  * **Example** (Returning an empty upload as a file problem in the response)
  *
  * ```ts
+ * import * as Effect from "effect/Effect"
  * import * as S from "effect/Schema"
  * import * as Result from "effect/Result"
  * import { StagingOutcome } from "@inventory/catalog-contract/Staging/FileProblem.read"
@@ -31,8 +32,8 @@ import { FileProblem } from "./values/FileProblem.value.ts"
  * const codec = S.String.pipe(StagingOutcome, S.toCodecJson)
  * const problem = fileProblem.noRows({ fileName: "items.csv" })
  * const failure = Result.fail(problem)
- * const encoded = S.encodeSync(codec)(failure)
- * const read = S.decodeSync(codec)(encoded)
+ * const encoded = S.encodeEffect(codec)(failure)
+ * const read = S.decodeEffect(codec)(encoded)
  * const fileName = Result.match(read, { onSuccess: () => "", onFailure: (error) => error.fileName })
  * fileName // => "items.csv"
  * ```

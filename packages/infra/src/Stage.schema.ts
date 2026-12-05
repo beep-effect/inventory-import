@@ -802,13 +802,14 @@ export declare namespace SignUpSettingText {
  * **Example** (Reading two addresses from the preview allowlist)
  *
  * ```ts
+ * import * as Effect from "effect/Effect"
  * import * as S from "effect/Schema"
  * import * as A from "effect/Array"
  * import * as Redacted from "effect/Redacted"
  * import { AccessEmails } from "@beep/infra/Stage"
  *
- * const read = S.decodeSync(AccessEmails)
- * const emails = read("Ben@Example.test, qa@example.test")
+ * const read = S.decodeEffect(AccessEmails)
+ * const emails = await Effect.runPromise(read("Ben@Example.test, qa@example.test"))
  * A.map(emails, Redacted.value) // => ["ben@example.test", "qa@example.test"]
  * ```
  *

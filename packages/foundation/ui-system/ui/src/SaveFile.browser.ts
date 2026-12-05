@@ -31,7 +31,7 @@ export const saveCsv: {
    *
    * const link = { href: "", download: "", click: vi.fn() }
    * vi.stubGlobal("document", { createElement: () => link })
-   * onTestFinished(() => vi.unstubAllGlobals())
+   * onTestFinished(() => { vi.unstubAllGlobals() })
    * const save = saveCsv("Row,Reason\n12,Cost is missing\n")
    * save("not-imported.csv")
    * link.download

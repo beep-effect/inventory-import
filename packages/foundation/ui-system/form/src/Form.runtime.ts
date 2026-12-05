@@ -488,7 +488,7 @@ const focusing = <Props extends { readonly formApi: ErrorsHolder }>(onSubmit: (p
  * import * as S from "effect/Schema"
  * import { makeForms } from "@inventory/form/Form.runtime"
  *
- * const schema = S.Struct({ quantity: S.NumberFromString })
+ * const schema = S.Struct({ quantity: S.FiniteFromString })
  * const form = makeForms({ say: () => O.none(), issues: () => O.none() }).make({
  *   schema,
  *   submit: dual(2, (payload: typeof schema.Type, _context: { readonly values: typeof schema.Encoded }) =>

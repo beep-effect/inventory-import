@@ -589,13 +589,14 @@ export interface NamedLine {
  * **Example** (Preserving the file row number with the decision)
  *
  * ```ts
+ * import * as A from "effect/Array"
  * import * as O from "effect/Option"
  * import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
  * import { Named } from "@inventory/catalog-web/Draft/values/Named.value"
  * import { leftOverLines } from "@inventory/catalog-web/Draft/LeftOver.rules"
  *
  * const named = Named.make({ rows: { "row-12": O.some(decisionFromFlags({ out: true })) }, beside: {}, theirs: {} })
- * leftOverLines(named).map(({ row, decided }) => [row, decided])
+ * A.map(leftOverLines(named), ({ row, decided }) => [row, decided])
  * // => [["Row 12", "left out"]]
  * ```
  */

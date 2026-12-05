@@ -393,10 +393,11 @@ const envLineOf = (text: string): EnvLine =>
  * **Example** (Preserving the trailing empty line in an environment file)
  *
  * ```ts
+ * import * as A from "effect/Array"
  * import { envLinesOf } from "./InfraSetup.schema.ts"
  *
  * const lines = envLinesOf("A=1\n")
- * lines.map((line) => line._tag) // => ["Assignment", "Other"]
+ * A.map(lines, (line) => line._tag) // => ["Assignment", "Other"]
  * ```
  *
  * @category converting

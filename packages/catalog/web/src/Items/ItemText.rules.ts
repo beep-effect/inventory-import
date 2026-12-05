@@ -27,11 +27,12 @@ import { $I } from "../internal/identity.ts"
  * **Example** (Displaying a fractional dollar amount)
  *
  * ```ts
+ * import * as Effect from "effect/Effect"
  * import * as S from "effect/Schema"
  * import { UnitCost } from "@inventory/catalog-contract/Item/values/UnitCost.value"
  * import { costOf } from "@inventory/catalog-web/Items/ItemText.rules"
  *
- * costOf(S.decodeUnknownSync(UnitCost)("4.5"))
+ * costOf(await Effect.runPromise(S.decodeEffect(UnitCost)("4.5")))
  * // => "$4.50"
  * ```
  */

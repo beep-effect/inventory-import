@@ -58,13 +58,14 @@ const Cost = S.declare(isCost).pipe(
  * **Example** (Encoding a padded cost in canonical decimal form)
  *
  * ```ts
+ * import * as Effect from "effect/Effect"
  * import * as S from "effect/Schema"
  * import { UnitCost } from "@inventory/catalog-contract/Item/values/UnitCost.value"
  *
- * const decode = S.decodeSync(UnitCost)
- * const encode = S.encodeSync(UnitCost)
- * const cost = decode("12.50")
- * encode(cost) // => "12.5"
+ * const decode = S.decodeEffect(UnitCost)
+ * const encode = S.encodeEffect(UnitCost)
+ * const cost = await Effect.runPromise(decode("12.50"))
+ * await Effect.runPromise(encode(cost)) // => "12.5"
  * ```
  *
  * @category models

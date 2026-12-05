@@ -83,8 +83,8 @@ export const asSessionMember: {
    *
    * const refusal = NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) })
    * const lookup = SessionLookup.of({
-   *   verdictOf: () => Effect.fail(refusal),
-   *   memberNow: () => Effect.succeedNone
+   *   verdictOf: Effect.fn("SessionLookup.verdictOf")(() => Effect.fail(refusal)),
+   *   memberNow: Effect.fn("SessionLookup.memberNow")(() => Effect.succeedNone)
    * })
    * const operation = Effect.succeed("allowed").pipe(asSessionMember(Headers.empty))
    * const failure = await Effect.runPromise(operation.pipe(Effect.provideService(SessionLookup, lookup), Effect.flip))
@@ -110,8 +110,8 @@ export const asSessionMember: {
    *
    * const refusal = StorageUnavailable.make({ during: "Read" })
    * const lookup = SessionLookup.of({
-   *   verdictOf: () => Effect.fail(refusal),
-   *   memberNow: () => Effect.succeedNone
+   *   verdictOf: Effect.fn("SessionLookup.verdictOf")(() => Effect.fail(refusal)),
+   *   memberNow: Effect.fn("SessionLookup.memberNow")(() => Effect.succeedNone)
    * })
    * const operation = asSessionMember(Effect.succeed("allowed"), Headers.empty)
    * const failure = await Effect.runPromise(operation.pipe(Effect.provideService(SessionLookup, lookup), Effect.flip))
@@ -185,8 +185,8 @@ export const asCatalogMember: {
    *
    * const refusal = NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) })
    * const lookup = SessionLookup.of({
-   *   verdictOf: () => Effect.fail(refusal),
-   *   memberNow: () => Effect.succeedNone
+   *   verdictOf: Effect.fn("SessionLookup.verdictOf")(() => Effect.fail(refusal)),
+   *   memberNow: Effect.fn("SessionLookup.memberNow")(() => Effect.succeedNone)
    * })
    * const operation = Effect.succeed("allowed").pipe(asCatalogMember(Headers.empty))
    * const failure = await Effect.runPromise(operation.pipe(Effect.provideService(SessionLookup, lookup), Effect.flip))
@@ -212,8 +212,8 @@ export const asCatalogMember: {
    *
    * const refusal = StorageUnavailable.make({ during: "Read" })
    * const lookup = SessionLookup.of({
-   *   verdictOf: () => Effect.fail(refusal),
-   *   memberNow: () => Effect.succeedNone
+   *   verdictOf: Effect.fn("SessionLookup.verdictOf")(() => Effect.fail(refusal)),
+   *   memberNow: Effect.fn("SessionLookup.memberNow")(() => Effect.succeedNone)
    * })
    * const operation = asCatalogMember(Effect.succeed("allowed"), Headers.empty)
    * const failure = await Effect.runPromise(operation.pipe(Effect.provideService(SessionLookup, lookup), Effect.flip))
@@ -290,8 +290,8 @@ export const asCatalogServerCall: {
    *
    * const refusal = NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) })
    * const lookup = SessionLookup.of({
-   *   verdictOf: () => Effect.fail(refusal),
-   *   memberNow: () => Effect.succeedNone
+   *   verdictOf: Effect.fn("SessionLookup.verdictOf")(() => Effect.fail(refusal)),
+   *   memberNow: Effect.fn("SessionLookup.memberNow")(() => Effect.succeedNone)
    * })
    * const operation = Effect.succeed("allowed").pipe(asCatalogServerCall(Headers.empty))
    * const failure = await Effect.runPromise(operation.pipe(Effect.provideService(SessionLookup, lookup), Effect.flip))
@@ -317,8 +317,8 @@ export const asCatalogServerCall: {
    *
    * const refusal = StorageUnavailable.make({ during: "Read" })
    * const lookup = SessionLookup.of({
-   *   verdictOf: () => Effect.fail(refusal),
-   *   memberNow: () => Effect.succeedNone
+   *   verdictOf: Effect.fn("SessionLookup.verdictOf")(() => Effect.fail(refusal)),
+   *   memberNow: Effect.fn("SessionLookup.memberNow")(() => Effect.succeedNone)
    * })
    * const operation = asCatalogServerCall(Effect.succeed("allowed"), Headers.empty)
    * const failure = await Effect.runPromise(operation.pipe(Effect.provideService(SessionLookup, lookup), Effect.flip))

@@ -93,13 +93,14 @@ export declare namespace ColumnMatch {
  * **Example** (Reading the column picked for the unit of measure)
  *
  * ```ts
+ * import * as Effect from "effect/Effect"
  * import * as O from "effect/Option"
  * import * as S from "effect/Schema"
  * import { ColumnMatch, matchedColumn } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
  *
- * const read = S.decodeSync(ColumnMatch)
+ * const read = S.decodeEffect(ColumnMatch)
  * const column = { index: 3, header: "Unit", examples: ["EA", "BX"] }
- * const match = read({ how: "Heading", field: "uom", column })
+ * const match = await Effect.runPromise(read({ how: "Heading", field: "uom", column }))
  * const picked = O.getOrThrow(matchedColumn(match))
  * picked.index // => 3
  * picked.header // => "Unit"

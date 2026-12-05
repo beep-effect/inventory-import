@@ -229,13 +229,14 @@ const JavaVersionFromString = S.String.pipe(
  * **Example** (Extracting the Java version from its probe output)
  *
  * ```ts
+ * import * as Effect from "effect/Effect"
  * import * as S from "effect/Schema"
  * import * as O from "effect/Option"
  * import { JavaVersionFromProbe } from "./Reason.service.ts"
  *
- * const decode = S.decodeSync(JavaVersionFromProbe)
- * decode('openjdk version "17.0.2" 2022-01-18') // => O.some("17.0.2")
- * decode("Java unavailable") // => O.none()
+ * const decode = S.decodeEffect(JavaVersionFromProbe)
+ * await Effect.runPromise(decode('openjdk version "17.0.2" 2022-01-18')) // => O.some("17.0.2")
+ * await Effect.runPromise(decode("Java unavailable")) // => O.none()
  * ```
  *
  * @category models

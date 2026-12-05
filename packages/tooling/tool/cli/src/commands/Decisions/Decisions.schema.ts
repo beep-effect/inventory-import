@@ -276,12 +276,14 @@ export declare namespace DecisionReference {
  * **Example** (Reading a reference to one clause of a decision)
  *
  * ```ts
+ * import * as Effect from "effect/Effect"
  * import * as O from "effect/Option"
  * import * as S from "effect/Schema"
  * import { DecisionReferenceFromString } from "./Decisions.schema.ts"
  *
- * const ref = S.decodeUnknownSync(DecisionReferenceFromString)("decisions/2026-11-29-a#the second clause")
- * [ref.decision, O.getOrNull(ref.part)]
+ * const ref = await Effect.runPromise(S.decodeEffect(DecisionReferenceFromString)("decisions/2026-11-29-a#the second clause"))
+ * const fields = [ref.decision, O.getOrNull(ref.part)]
+ * fields
  * // => ["decisions/2026-11-29-a", "the second clause"]
  * ```
  *

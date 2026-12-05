@@ -903,6 +903,7 @@ export const end: {
    * **Example** (Preserving both cells at end of input)
    *
    * ```ts
+   * import * as A from "effect/Array"
    * import * as Machine from "./machine.ts"
    * import { CsvReadOptions } from "@beep/csv/CsvOptions"
    *
@@ -910,7 +911,7 @@ export const end: {
    * const pending = Machine.push(Machine.MachineState.initial, "bolt,4", config).state
    *
    * const step = Machine.end(pending, config)
-   * step.records.map(Machine.RawRecord.textCells) // => [["bolt", "4"]]
+   * A.map(step.records, Machine.RawRecord.textCells) // => [["bolt", "4"]]
    * ```
    */
   (state: MachineState, config: MachineConfig): Step

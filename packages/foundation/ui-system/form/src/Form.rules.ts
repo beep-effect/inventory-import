@@ -407,6 +407,7 @@ export const across =
  * **Example** (Reading whole counts and showing them as digits)
  *
  * ```ts
+ * import * as Effect from "effect/Effect"
  * import * as Result from "effect/Result"
  * import * as S from "effect/Schema"
  * import { fieldCodec } from "@inventory/form/Form.rules"
@@ -415,11 +416,11 @@ export const across =
  *   read: (text) => /^\d+$/.test(text) ? Result.succeed(Number(text)) : Result.fail("Use whole digits."),
  *   show: String
  * })
- * S.decodeUnknownSync(count)("007")
+ * await Effect.runPromise(S.decodeEffect(count)("007"))
  * // => 7
- * S.encodeSync(count)(7)
+ * await Effect.runPromise(S.encodeEffect(count)(7))
  * // => "7"
- * Result.isFailure(S.decodeUnknownResult(count)("three"))
+ * Result.isFailure(S.decodeResult(count)("three"))
  * // => true
  * ```
  *
