@@ -263,7 +263,7 @@ export const gridRegion: {
   (registry: AtomRegistry.AtomRegistry, state: Atom.Writable<GridState>): GridRegionKit
 } = dual(2, (registry: AtomRegistry.AtomRegistry, state: Atom.Writable<GridState>): GridRegionKit => {
   const update = (change: (now: GridState) => GridState) => registry.set(state, change(registry.get(state)))
-  // The cell focus is in: a group's row is one stop, its button in the first column, so on it the stop keeps the
+  // The cell focus is in: a group's row is one stop, its button under the title column, so on it the stop keeps the
   // column it was entered from (Down then goes on in that column).
   const cellOf = (at: { readonly cell: GridCell; readonly group: boolean }): GridCell =>
     O.getOrElse(

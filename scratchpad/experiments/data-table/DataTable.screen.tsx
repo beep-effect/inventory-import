@@ -133,6 +133,7 @@ import {
   widthStep
 } from "./table/TableView.rules.ts"
 import type { ColumnPin, TableView } from "./table/TableView.ts"
+import { titleAt } from "./table/TitleColumn.rules.ts"
 import { calculationsOf, offers } from "./table/TotalChoice.rules.ts"
 import type { Calculation, GroupNode, TableSummary } from "./table/Totals.ts"
 import { TotalValue } from "./table/Totals.ts"
@@ -715,21 +716,28 @@ const DerivedTable = <Row,>(props: {
       )
     )
   const count = rowCount(props.rows.length, binding.words.noun)
-  // The totals row: under each column of the row its calculation's menu and result; the row count under the first
-  // column while nothing is chosen there; nothing under a column the screen draws.
+  // Where the title column is drawn: a card's heading, a group's button and the totals' row count follow it, wherever
+  // it was moved or pinned (decision a-groups-name-and-the-row-count-sit-under-the-name-column).
+  const titleIndex = titleAt(
+    A.map(slots, (slot) => (slot.kind === "Property" ? O.some(slot.column.property.name) : O.none())),
+    binding.metadata.objectType.titleProperty
+  )
+  // The totals row: under each column of the row its calculation's menu and result; the row count under the title
+  // column while nothing is chosen there (a calculation chosen under it takes its place, as it did under the first
+  // column); nothing under a column the screen draws.
   // Two lines high once any column of the row has a calculation chosen: its name on the line above its result.
   const twoLines = A.some(slots, (slot) => slot.kind === "Property" && O.isSome(chosenOf(slot.column)))
   const foot = A.map(slots, (slot, index) => (
     <DataTableFootCell key={slot.id} column={place(slot)}>
       {slot.kind === "Display" ? (
-        index === 0 ? count : null
+        index === titleIndex ? count : null
       ) : (
         <DataTableTotal
           label={slot.column.label}
           offered={calculationsOf(slot.column.metrics)}
           chosen={chosenOf(slot.column)}
           result={O.match(chosenOf(slot.column), {
-            onNone: () => (index === 0 ? count : null),
+            onNone: () => (index === titleIndex ? count : null),
             onSome: () =>
               O.match(resultOf(slot.column), {
                 onNone: () => null,
@@ -858,17 +866,10 @@ const DerivedTable = <Row,>(props: {
             )
           )
         )
-  // A card's heading is the table's title column where it is shown, else the first column drawn; its lines are the
-  // other columns in the table's order, so a moved or pinned column moves its line.
-  // PROVISIONAL (build 3's rule 2, the critique's F9): a person's move or pin reorders a card's lines and never makes
-  // another column its heading. Assumes a card is named by its title on a phone whatever was moved on a wide screen.
-  const headingSlot = O.orElse(
-    A.findFirst(
-      slots,
-      (slot) => slot.kind === "Property" && slot.column.property.name === binding.metadata.objectType.titleProperty
-    ),
-    () => A.head(slots)
-  )
+  // A card's heading is the table's title column where it is shown, else the first column drawn (`titleAt`); its lines
+  // are the other columns in the table's order, so a moved or pinned column moves its line and never becomes the
+  // heading (decision a-cards-heading-stays-the-name-and-its-lines-follow-the-order).
+  const headingSlot = A.get(slots, titleIndex)
   const card = (row: Row): CardRow => ({
     key: binding.rowKey(row),
     heading: O.match(headingSlot, { onNone: () => null, onSome: (slot) => drawn(slot, row) }),
@@ -894,6 +895,7 @@ const DerivedTable = <Row,>(props: {
         rowIndex={rowIndex}
         columns={A.map(slots, place)}
         depth={entry.depth}
+        titleAt={titleIndex}
         toggle={toggleOf(entry)}
         cells={A.map(slots, (slot) => subtotalOf(entry.node, slot))}
         end={A.map(slots, (slot) => slot.kind === "Property" && alignsRight(slot.column.property.definition.dataType))}

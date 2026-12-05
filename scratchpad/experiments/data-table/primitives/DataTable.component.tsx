@@ -5,7 +5,7 @@
  * background, the row's hover colour mixed in, no edge shadow). The classes are today's; the paging and the selection
  * are not here (the page footer is the one removal, and no list today selects rows). Added: a second heading row held
  * with the headings (the coverage line), the totals row held at the foot of the region over a hairline, and a group's
- * row: its button in the first column, indented a step a level, its subtotals under the other columns; a handle on a
+ * row: its button under the title column, indented a step a level, its subtotals under the other columns; a handle on a
  * heading's trailing edge that sizes its column, drawn only while hovered, focused or dragged; and the table is one tab
  * stop that the arrow keys move through, cell by cell, over the headings, the groups, the rows and the totals
  * (`GridMove.rules.ts`), each row and cell marked with its line and column for it. The table keeps its table semantics:
@@ -613,7 +613,7 @@ export const DataTableGroupToggle = (props: DataTableGroupToggleProps) => (
     {...{ [gridMarks.target]: "" }}
     aria-expanded={props.open}
     onClick={props.onToggle}
-    // It may shrink, its value truncating, so the first column's subtotal beside it is never cut.
+    // It may shrink, its value truncating, so the title column's subtotal beside it is never cut.
     className="h-7 max-w-full min-w-0 shrink justify-start gap-1.5 px-1 font-medium"
   >
     <ChevronRight className={cn("transition-transform rtl:-scale-x-100", props.open && "rotate-90 rtl:scale-x-100")} />
@@ -638,6 +638,8 @@ export interface DataTableGroupRowProps {
   readonly columns: ReadonlyArray<FrameColumn>
   /** How deep the group is: 0 outermost. */
   readonly depth: number
+  /** The place of the title column among `columns`, where the button is drawn (`titleAt`). */
+  readonly titleAt: number
   /** The group's button ({@link DataTableGroupToggle}). */
   readonly toggle: React.ReactNode
   /** Under each column, the totals row's calculation over the group's rows, or nothing. */
@@ -647,8 +649,8 @@ export interface DataTableGroupRowProps {
 }
 
 /**
- * A group's row: its button in the first column, a step in a level, the first column's subtotal after it; under each
- * other column its subtotal. The row is tinted as a heading, whether it is open or closed.
+ * A group's row: its button under the title column wherever it is drawn, a step in a level, that column's subtotal
+ * after it; under each other column, before it or after it, its subtotal. The row is tinted as a heading, whether it is open or closed.
  *
  * @category components
  */
@@ -673,11 +675,11 @@ export const DataTableGroupRow = (props: DataTableGroupRowProps) => (
         style={placeStyle(column)}
         {...pinMark(column)}
       >
-        {index === 0 ? (
+        {index === props.titleAt ? (
           <div className="flex min-w-0 items-center justify-between gap-2" style={{ paddingInlineStart: `${props.depth}rem` }}>
             {props.toggle}
-            {props.cells[0] === null || props.cells[0] === undefined ? null : (
-              <span className="shrink-0 tabular-nums">{props.cells[0]}</span>
+            {props.cells[index] === null || props.cells[index] === undefined ? null : (
+              <span className="shrink-0 tabular-nums">{props.cells[index]}</span>
             )}
           </div>
         ) : (
