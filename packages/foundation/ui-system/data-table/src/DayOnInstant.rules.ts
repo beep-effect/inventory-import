@@ -92,7 +92,34 @@ export const holdsInstants = (column: { readonly property: PropertyDescription }
  * @category converting
  */
 export const instantFilterOfDays: {
+  /**
+   * Data-last: the comparison and the days first, for a pipe from the property.
+   *
+   * **Example** (A range with one end drives no filter)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { instantFilterOfDays } from "@inventory/data-table/DayOnInstant.rules"
+   *
+   * pipe(PropertyApiName.make("received"), instantFilterOfDays("Between", ["2026-12-05"])) // => O.none()
+   * ```
+   */
   (operator: ConditionOperator, days: ReadonlyArray<string>): (property: PropertyApiName) => O.Option<ObjectFilter>
+  /**
+   * Data-first: the property, the comparison and the days.
+   *
+   * **Example** (A day picked for Is)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { instantFilterOfDays } from "@inventory/data-table/DayOnInstant.rules"
+   *
+   * O.isSome(instantFilterOfDays(PropertyApiName.make("received"), "Is", ["2026-12-05"])) // => true
+   * ```
+   */
   (property: PropertyApiName, operator: ConditionOperator, days: ReadonlyArray<string>): O.Option<ObjectFilter>
 } = dual(
   3,

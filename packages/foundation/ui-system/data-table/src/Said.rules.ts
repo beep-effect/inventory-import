@@ -33,7 +33,32 @@ export interface Says {
  * @category getters
  */
 export const saidOf: {
+  /**
+   * Data-last: the value first, for a pipe from the column.
+   *
+   * **Example** (A column with no words says the value as written)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   * import { saidOf } from "@inventory/data-table/Said.rules"
+   *
+   * pipe({ words: O.none() }, saidOf("M8")).text // => "M8"
+   * ```
+   */
   (value: unknown): (column: Says) => Said
+  /**
+   * Data-first: the column and the value.
+   *
+   * **Example** (A number as written)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { saidOf } from "@inventory/data-table/Said.rules"
+   *
+   * saidOf({ words: O.none() }, 40).text // => "40"
+   * ```
+   */
   (column: Says, value: unknown): Said
 } = dual(2, (column: Says, value: unknown): Said =>
   column.words.pipe(

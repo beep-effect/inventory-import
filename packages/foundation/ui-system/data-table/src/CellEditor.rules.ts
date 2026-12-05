@@ -21,7 +21,34 @@ import { harnessWords } from "./EditWords.data.ts"
  * @category getters
  */
 export const theirValue: {
+  /**
+   * Data-last: the column's listed values first, for a pipe from the stored value.
+   *
+   * **Example** (A yes or no turned over)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   * import { EditValue } from "@beep/table-schema/Edit"
+   * import { theirValue } from "@inventory/data-table/CellEditor.rules"
+   *
+   * pipe(EditValue.cases.Boolean.make({ value: true }), theirValue(O.none())) // => O.some(EditValue.cases.Boolean.make({ value: false }))
+   * ```
+   */
   (options: O.Option<ReadonlyArray<string>>): (stored: EditValue) => O.Option<EditValue>
+  /**
+   * Data-first: the stored value and the column's listed values.
+   *
+   * **Example** (A whole number one more)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { EditValue } from "@beep/table-schema/Edit"
+   * import { theirValue } from "@inventory/data-table/CellEditor.rules"
+   *
+   * theirValue(EditValue.cases.Integer.make({ value: 8 }), O.none()) // => O.some(EditValue.cases.Integer.make({ value: 9 }))
+   * ```
+   */
   (stored: EditValue, options: O.Option<ReadonlyArray<string>>): O.Option<EditValue>
 } = dual(2, (stored: EditValue, options: O.Option<ReadonlyArray<string>>): O.Option<EditValue> =>
   EditValue.match(stored, {

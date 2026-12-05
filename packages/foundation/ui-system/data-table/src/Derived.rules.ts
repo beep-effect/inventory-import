@@ -39,7 +39,30 @@ export interface Derived<Source, Properties extends { readonly [name: string]: P
  * @category predicates
  */
 export const readByDerived: {
+  /**
+   * Data-last: the refused field's path first, for a check asked of each derived property.
+   *
+   * **Example** (A field no derived property reads)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import { readByDerived } from "@inventory/data-table/Derived.rules"
+   *
+   * pipe({ reads: ["cost"] }, readByDerived(["unit"])) // => false
+   * ```
+   */
   (path: ReadonlyArray<string>): (derived: { readonly reads: ReadonlyArray<string> }) => boolean
+  /**
+   * Data-first: the derived property and the refused field's path.
+   *
+   * **Example** (A field under one the property reads)
+   *
+   * ```ts
+   * import { readByDerived } from "@inventory/data-table/Derived.rules"
+   *
+   * readByDerived({ reads: ["cost"] }, ["cost", "amount"]) // => true
+   * ```
+   */
   (derived: { readonly reads: ReadonlyArray<string> }, path: ReadonlyArray<string>): boolean
 } = dual(2, (derived: { readonly reads: ReadonlyArray<string> }, path: ReadonlyArray<string>): boolean =>
   O.exists(A.head(path), (field) => A.contains(derived.reads, field))

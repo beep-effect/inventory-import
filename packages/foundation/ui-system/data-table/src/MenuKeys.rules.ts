@@ -61,7 +61,30 @@ export function getIsEditableTarget(target: EventTarget | null) {
  * @category predicates
  */
 export const getIsTableShortcutTarget: {
+  /**
+   * Data-last: the press's target first, for a pipe from the menu's trigger.
+   *
+   * **Example** (A trigger outside every table)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import { getIsTableShortcutTarget } from "@inventory/data-table/MenuKeys.rules"
+   *
+   * pipe(null, getIsTableShortcutTarget(null)) // => true
+   * ```
+   */
   (target: EventTarget | null): (element: Element | null) => boolean
+  /**
+   * Data-first: the menu's trigger and the press's target.
+   *
+   * **Example** (No trigger takes every press)
+   *
+   * ```ts
+   * import { getIsTableShortcutTarget } from "@inventory/data-table/MenuKeys.rules"
+   *
+   * getIsTableShortcutTarget(null, null) // => true
+   * ```
+   */
   (element: Element | null, target: EventTarget | null): boolean
 } = dual(2, (element: Element | null, target: EventTarget | null): boolean => {
   const root = element?.closest(DATA_TABLE_SELECTOR)
