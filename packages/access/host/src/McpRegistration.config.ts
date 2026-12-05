@@ -24,8 +24,8 @@ export const registrationRefusal = "Ask an admin of this organization to registe
 const registersClient = (path: string | undefined): boolean =>
   path === "/oauth2/create-client" || path === "/admin/oauth2/create-client"
 
-const organizationOf = (session: { readonly activeOrganizationId?: unknown }): O.Option<string> => {
-  const id = session.activeOrganizationId
+const organizationOf = (session: Readonly<Record<string, unknown>>): O.Option<string> => {
+  const id = session["activeOrganizationId"]
   return typeof id === "string" && id.length > 0 ? O.some(id) : O.none()
 }
 

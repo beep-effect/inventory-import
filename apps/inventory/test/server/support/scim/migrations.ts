@@ -8,7 +8,6 @@ import { fileURLToPath } from "node:url"
 
 import { expect } from "@effect/vitest"
 import * as A from "effect/Array"
-import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import { pipe } from "effect/Function"
@@ -67,11 +66,7 @@ const origin = "00000000-0000-0000-0000-000000000000"
  */
 export const applyTrialMigrations = Effect.fnUntraced(function* (
   pool: Pool
-): Effect.fn.Return<
-  void,
-  Cause.NoSuchElementError | PlatformError.PlatformError | S.SchemaError,
-  FileSystem.FileSystem
-> {
+): Effect.fn.Return<void, PlatformError.PlatformError | S.SchemaError, FileSystem.FileSystem> {
   const fs = yield* FileSystem.FileSystem
   const entries = yield* fs.readDirectory(root)
   const folders = A.sort(
@@ -79,7 +74,7 @@ export const applyTrialMigrations = Effect.fnUntraced(function* (
     Order.String
   )
   const empty: Record<string, unknown> = yield* Effect.promise(() => generateDrizzleJson({}))
-  const snapshots = MutableHashMap.make<[string, Record<string, unknown>]>([origin, empty])
+  const snapshots = MutableHashMap.fromIterable<string, Record<string, unknown>>([[origin, empty]])
   const leaves = MutableHashMap.empty<string, ReadonlyArray<S.JsonObject>>()
   let latest = empty
   for (const folder of folders) {
@@ -88,7 +83,8 @@ export const applyTrialMigrations = Effect.fnUntraced(function* (
     const links = yield* MigrationLinks.FromJson.decodeEffect(text)
     expect(links.prevIds, `${folder} merges branches, which this check does not replay`).toHaveLength(1)
     const parentId = A.headNonEmpty(links.prevIds)
-    const previous = yield* Effect.fromOption(MutableHashMap.get(snapshots, parentId))
+    // A parent this replay has not seen is a broken migrations folder, not an error a caller handles.
+    const previous = yield* snapshots.pipe(MutableHashMap.get(parentId), Effect.fromOption, Effect.orDie)
     const migration = yield* fs
       .readFileString(root + folder + "/migration.sql")
       .pipe(Effect.flatMap(S.decodeEffect(S.Trim)))
@@ -96,7 +92,8 @@ export const applyTrialMigrations = Effect.fnUntraced(function* (
     const recreatesTheView = Str.includes(directorySessionView)(migration)
     const expected = recreatesTheView ? [...ddl, directorySessionView + ";"] : ddl
     const applied = yield* statements(pipe(migration, Str.split("--> statement-breakpoint")))
-    expect(applied).toEqual(yield* statements(expected))
+    const wanted = yield* statements(expected)
+    expect(applied).toEqual(wanted)
     yield* Effect.promise(() => pool.query(migration))
     MutableHashMap.set(snapshots, links.id, current)
     MutableHashMap.remove(leaves, parentId)
@@ -106,7 +103,12 @@ export const applyTrialMigrations = Effect.fnUntraced(function* (
   // Every branch has run, so the database holds what all their newest snapshots hold together.
   const merged = {
     ...latest,
-    ddl: A.dedupeWith(A.flatten(A.fromIterable(MutableHashMap.values(leaves))), (a, b) => entityKey(a) === entityKey(b))
+    ddl: leaves.pipe(
+      MutableHashMap.values,
+      A.fromIterable,
+      A.flatten,
+      A.dedupeWith((a, b) => entityKey(a) === entityKey(b))
+    )
   }
   const declared = yield* Effect.promise(() => generateDrizzleJson({ ...schema, directoryLink }))
   const outstanding = yield* Effect.promise(() => generateMigration(merged, declared))

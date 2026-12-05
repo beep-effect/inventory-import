@@ -265,7 +265,9 @@ export const McpRoute = HttpRouter.use(
     BetterAuth | MemberDirectory | McpItemSource
   > {
     const auth = yield* BetterAuth
-    yield* router.add("POST", "/mcp", answerMcp(auth))
+    const services = yield* Effect.context<MemberDirectory | McpItemSource>()
+    const answer = answerMcp(auth)
+    yield* router.add("POST", "/mcp", (request) => answer(request).pipe(Effect.provideContext(services)))
   })
 )
 
