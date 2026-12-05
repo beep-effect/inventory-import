@@ -56,7 +56,11 @@ name is written as given. A refused run writes nothing.
   package) adds `components.json` and `.oxlintrc.json`. A foundation package of the kind `browser` runs in the browser
   and has no screens: its `tsconfig.json` has the DOM's types and no Node's (`"types": []`), so its source cannot reach
   a Node global, its `tsconfig.test.json` adds Node's for the tests, its `.oxlintrc.json` is the client's (the browser
-  lint and the atoms rule), and it is in neither of the app's screen lists. A domain adds the three-project vitest
+  lint and the atoms rule), and it is in neither of the app's screen lists. A package that runs on Node has two
+  projects with the same options, so its `check` type-checks `tsconfig.test.json` alone, one program holding the source
+  and its tests; `bun run beep laws boundaries` holds what the source's own program proved (nothing under `src`
+  reaches `test`, and no test declares a global or a module the source would see). A browser or screens package keeps
+  both programs. A domain adds the three-project vitest
   config and a `turbo.json` naming the prove and verify inputs, and has no `prove` or `verify` script until its first
   proof: vitest fails a project that matches no file (round four).
 - **The registration:**
