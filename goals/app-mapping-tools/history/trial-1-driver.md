@@ -108,6 +108,28 @@ counts, not a log. Tokens are the run's reported usage. Seconds are the harness'
 - **Not counted.** The first agent-browser × Claude Code attempt found the app and the bootstrap stopped (an earlier
   shell's interrupt had ended them) and walked nothing; it was set aside and run again once both were restarted.
 
+### An extra column, outside the guard: Claude in Chrome
+
+Benjamin asked on 2026-12-05 for one walk of the same ten states with Claude in Chrome, as a stand-in until the
+Codex runs. It is not a candidate under the brief's rule and does not replace those runs: the extension drives the
+person's own Chrome, which `map capture` does not own, so nothing in this walk was guarded, recorded or hashed.
+
+| Driver | Harness | Tool calls | Seconds | States reached | Guard log | Capture |
+| --- | --- | --- | --- | --- | --- | --- |
+| Claude in Chrome (extension) | Claude Code, `claude-opus-5-5` | 10 | about 133 | 9 of 10 | none: unguarded | none |
+
+- **App.** The dev server (`bun run dev`) behind the local HTTPS proxy, opened signed in as Dana Whitfield. Chrome
+  had to trust the proxy's local CA (added to the user's NSS database) and be restarted; plain HTTP sign-in is
+  refused by the auth server.
+- **Calls and time.** Calls are the extension's own tool calls, several of them batches of clicks, keys and
+  screenshots. Seconds run from the first state, 19:53:38 UTC, to the tab's close, and include the agent's own turns.
+  Tokens were not measured.
+- **State 8 not reached.** The window would not resize to 1440×1000 and stayed at 1536×743. At that size the People
+  table collapses to a strip about 25 px high with Teams directly under it, the same layout defect as at 1280×720
+  above: the click on Marcus's Remove missed, and keyboard focus moved through the table without showing. Two tries,
+  then left.
+- **States 9 and 10** opened and closed with Escape; nothing was typed, switched or signed out.
+
 ## Decision by the brief's rule
 
 1. Acts inside the guarded browser: both do.
