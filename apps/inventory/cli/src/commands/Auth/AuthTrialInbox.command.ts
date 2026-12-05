@@ -26,6 +26,16 @@ import { examples } from "../../Door.data.ts"
 
 type InboxDomain = Pick<Resend.Domain, "id" | "name" | "status" | "capabilities">
 
+// literal-case: Resend supplies these lower-case domain status and capability values.
+const enabled = S.Literal("enabled")
+const isVerifiedInbox = S.is(
+  S.Struct({
+    // literal-case: Resend's verified domain status.
+    status: S.Literal("verified"),
+    capabilities: S.Struct({ sending: enabled, receiving: enabled })
+  })
+)
+
 /**
  * Whether the two trial addresses use the verified domain with sending and receiving enabled.
  *
@@ -40,9 +50,7 @@ export const trialInboxMatches = (input: {
   const suffix = `@${Str.toLowerCase(domain.name)}`
   return (
     domain.id === input.id &&
-    domain.status === "verified" &&
-    domain.capabilities.sending === "enabled" &&
-    domain.capabilities.receiving === "enabled" &&
+    isVerifiedInbox(domain) &&
     A.every(input.addresses, flow(Redacted.value, Str.toLowerCase, Str.endsWith(suffix)))
   )
 }
