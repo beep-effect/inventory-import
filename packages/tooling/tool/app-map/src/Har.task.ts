@@ -21,6 +21,7 @@ import { makeRawFolder } from "./RawFolder.task.ts"
 import type { AttachStreamTarget } from "./Streams.task.ts"
 import { writeStreams } from "./Streams.task.ts"
 import { CaptureManifest, type Target } from "./Target.schema.ts"
+import { withWorkerGuard } from "./WorkerGuard.task.ts"
 
 const archive = S.fromJsonString(
   S.Struct({ log: S.StructWithRest(S.Struct({ entries: S.Array(S.JsonObject) }), [S.Record(S.String, S.Json)]) })
@@ -68,11 +69,13 @@ const capture = Effect.fn("Map.captureArtifacts")(function* <E, R>(input: {
   const file = paths.join(runFolder, "requests.har")
   const pendingStreams = paths.join(runFolder, "incomplete.jsonl")
   const outbound = paths.join(runFolder, "incomplete-outbound.har")
-  const streams = yield* withArchive(
-    input.context.tracing,
-    pending,
-    filter.value,
-    withArchive(input.context.request.tracing, outbound, filter.value, input.during(pendingStreams))
+  const streams = yield* withWorkerGuard(input.context, (observe) =>
+    withArchive(
+      input.context.tracing,
+      pending,
+      filter.value,
+      withArchive(input.context.request.tracing, outbound, filter.value, observe(input.during(pendingStreams)))
+    )
   )
   const fs = yield* FileSystem.FileSystem
   const transport = yield* readArchive(outbound)

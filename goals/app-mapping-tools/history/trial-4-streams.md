@@ -39,3 +39,9 @@ This closes the guard-sent write comparison on the loopback fixture. Dedicated a
 `bun run beep map scrub --target <target.json> --manifest <manifest.json>` reads the session's `{"secrets":[...]}` from stdin. It verifies the target, checks that both recorded files share a run directory inside the target's external raw folder, and hashes the bytes it will scrub. A copied manifest can refer back to the original files. The command decodes the HTTP archive and requires valid JSONL for the stream recording before emitting a bundle.
 
 The cross-site browser fixture reopened its saved manifest and scrubbed the two files through this path. A separate CLI run on synthetic data printed a scrubbed bundle for the valid capture. A changed stream, malformed JSONL with a matching digest, and a manifest for another target each returned exit code 1 with empty stdout. These checks depend on the caller supplying the session's secret inventory.
+
+## Worker refusal
+
+The [worker fixture](../../../packages/tooling/tool/app-map/test/WorkerGuard.slow.test.ts) ran against local Chromium. In separate runs, a page created a dedicated worker and a shared worker while recording. Browser-level target discovery identified each type. Each run returned the worker-specific refusal, closed the persistent browser context, and left an incomplete HAR and JSONL with no published manifest. A third run started with an active dedicated worker. The recorder closed that browser before the observation callback ran or any artifact was written.
+
+The recorder now uses the trial's refusal option for workers. These tests exercise ordinary worker creation and a pre-existing worker. They establish that the recorder withholds an incomplete observation. The trial 7 review of network enforcement has its own gate.
