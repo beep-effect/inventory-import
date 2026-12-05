@@ -61,7 +61,36 @@ export const nodes = (value: unknown): ReadonlyArray<Node> => (A.isArray(value) 
  * @category getters
  */
 export const child: {
+  /**
+   * Data-last. Ignoring a scalar property when looking for a child node.
+   *
+   * **Example** (Ignoring a scalar property when looking for a child node)
+   *
+   * ```ts
+   * import { child } from "./tryCode.ts"
+   * import * as O from "effect/Option"
+   *
+   * const name = { type: "Identifier", name: "sku", start: 0, end: 3 }
+   *
+   * O.isNone(child("name")(name)) // => true
+   * ```
+   */
   (key: string): (node: Node) => O.Option<Node>
+  /**
+   * Data-first. Reading the callee of a call expression.
+   *
+   * **Example** (Reading the callee of a call expression)
+   *
+   * ```ts
+   * import { child } from "./tryCode.ts"
+   * import * as O from "effect/Option"
+   *
+   * const name = { type: "Identifier", name: "sku", start: 0, end: 3 }
+   * const call = { type: "CallExpression", start: 0, end: 5, callee: name, arguments: [] }
+   *
+   * O.map(child(call, "callee"), (node) => node.type) // => O.some("Identifier")
+   * ```
+   */
   (node: Node, key: string): O.Option<Node>
 } = dual(2, (node: Node, key: string): O.Option<Node> => O.liftPredicate(node[key], isNode))
 /**
@@ -124,7 +153,33 @@ export const syntaxNodeTypes = {
  * @category predicates
  */
 export const typeIs: {
+  /**
+   * Data-last. Excluding an identifier from a literal-only pass.
+   *
+   * **Example** (Excluding an identifier from a literal-only pass)
+   *
+   * ```ts
+   * import { typeIs } from "./tryCode.ts"
+   *
+   * const name = { type: "Identifier", name: "sku", start: 0, end: 3 }
+   *
+   * typeIs(["Literal"])(name) // => false
+   * ```
+   */
   (types: ReadonlyArray<string>): (node: Node) => boolean
+  /**
+   * Data-first. Matching any of the requested syntax kinds.
+   *
+   * **Example** (Matching any of the requested syntax kinds)
+   *
+   * ```ts
+   * import { typeIs } from "./tryCode.ts"
+   *
+   * const name = { type: "Identifier", name: "sku", start: 0, end: 3 }
+   *
+   * typeIs(name, ["Literal", "Identifier"]) // => true
+   * ```
+   */
   (node: Node, types: ReadonlyArray<string>): boolean
 } = dual(2, (node: Node, types: ReadonlyArray<string>): boolean => A.contains(types, node.type))
 /**

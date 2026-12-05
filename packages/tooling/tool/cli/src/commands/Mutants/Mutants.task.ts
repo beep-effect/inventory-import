@@ -631,13 +631,35 @@ const alone = (finding: MutantsFinding): ReadonlyArray<MutantsFinding> => A.of(f
  *
  * @category formatting
  */
-export const short: { (n: number): (text: string) => string; (text: string, n: number): string } = dual(
-  2,
-  (text: string, n: number): string => {
-    const line = A.join(A.filter(Str.split(/\s+/)(text), Str.isNonEmpty), " ")
-    return line.length <= n ? line : `${Str.slice(0, n - 1)(line)}…`
-  }
-)
+export const short: {
+  /**
+   * Data-last. Reserving the last character for an ellipsis.
+   *
+   * **Example** (Reserving the last character for an ellipsis)
+   *
+   * ```ts
+   * import { short } from "./Mutants.task.ts"
+   *
+   * short(4)("abcdef") // => "abc…"
+   * ```
+   */
+  (n: number): (text: string) => string
+  /**
+   * Data-first. Collapsing line breaks in a mutation report.
+   *
+   * **Example** (Collapsing line breaks in a mutation report)
+   *
+   * ```ts
+   * import { short } from "./Mutants.task.ts"
+   *
+   * short("old\n  value", 12) // => "old value"
+   * ```
+   */
+  (text: string, n: number): string
+} = dual(2, (text: string, n: number): string => {
+  const line = A.join(A.filter(Str.split(/\s+/)(text), Str.isNonEmpty), " ")
+  return line.length <= n ? line : `${Str.slice(0, n - 1)(line)}…`
+})
 
 /** A text as a quoted literal, its line ends and quotes shown. */
 const quoted = (text: string): string =>

@@ -78,19 +78,34 @@ export const bare = (node: unknown): unknown =>
 /**
  * Whether a node is an identifier with one of `names`.
  *
- * **Example** (Matching a name only on an identifier node)
- *
- * ```ts
- * import { isNamed } from "./idiomsCode.ts"
- *
- * isNamed({ type: "Identifier", name: "A", start: 0, end: 1 }, ["A", "Str"]) // => true
- * isNamed({ type: "Literal", value: "A", start: 0, end: 3 }, ["A", "Str"]) // => false
- * ```
- *
  * @category predicates
  */
 export const isNamed: {
+  /**
+   * Data-last. Matching a name only on an identifier node.
+   *
+   * **Example** (Matching a name only on an identifier node)
+   *
+   * ```ts
+   * import { isNamed } from "./idiomsCode.ts"
+   *
+   * isNamed(["A", "Str"])({ type: "Identifier", name: "A", start: 0, end: 1 }) // => true
+   * isNamed(["A", "Str"])({ type: "Literal", value: "A", start: 0, end: 3 }) // => false
+   * ```
+   */
   (names: ReadonlyArray<string>): (node: unknown) => boolean
+  /**
+   * Data-first. Matching a name only on an identifier node.
+   *
+   * **Example** (Matching a name only on an identifier node)
+   *
+   * ```ts
+   * import { isNamed } from "./idiomsCode.ts"
+   *
+   * isNamed({ type: "Identifier", name: "A", start: 0, end: 1 }, ["A", "Str"]) // => true
+   * isNamed({ type: "Literal", value: "A", start: 0, end: 3 }, ["A", "Str"]) // => false
+   * ```
+   */
   (node: unknown, names: ReadonlyArray<string>): boolean
 } = dual(
   2,
@@ -218,24 +233,44 @@ const isTypeScript = S.is(TypeScriptFile)
  * `Array.from(…)` and `Array.of(…)`, through an optional chain too. A computed member (`xs["at"]`), a call on a
  * namespace import (`A.sort(…)`, `Str.slice(…)`) and a tagged union's guard (`X.guards.sort(change)`) are not read.
  *
- * **Example** (Locating a native array membership call)
- *
- * ```ts
- * import * as O from "effect/Option"
- * import { parsedAs } from "./tryCode.ts"
- * import { nativeArrayCalls } from "./idiomsCode.ts"
- *
- * const file = "sample.ts"
- * const source = "const kept = xs.includes(x)"
- * const parsed = parsedAs({ file, source })
- * const program = O.getOrThrow(parsed.program)
- * nativeArrayCalls(program, { file, source, comments: parsed.comments }) // => [source.indexOf("xs")]
- * ```
- *
  * @category getters
  */
 export const nativeArrayCalls: {
+  /**
+   * Data-last. Locating a native array membership call.
+   *
+   * **Example** (Locating a native array membership call)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { parsedAs } from "./tryCode.ts"
+   * import { nativeArrayCalls } from "./idiomsCode.ts"
+   *
+   * const file = "sample.ts"
+   * const source = "const kept = xs.includes(x)"
+   * const parsed = parsedAs({ file, source })
+   * const program = O.getOrThrow(parsed.program)
+   * nativeArrayCalls({ file, source, comments: parsed.comments })(program) // => [source.indexOf("xs")]
+   * ```
+   */
   (read: ListedSource): (program: Node) => ReadonlyArray<number>
+  /**
+   * Data-first. Locating a native array membership call.
+   *
+   * **Example** (Locating a native array membership call)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { parsedAs } from "./tryCode.ts"
+   * import { nativeArrayCalls } from "./idiomsCode.ts"
+   *
+   * const file = "sample.ts"
+   * const source = "const kept = xs.includes(x)"
+   * const parsed = parsedAs({ file, source })
+   * const program = O.getOrThrow(parsed.program)
+   * nativeArrayCalls(program, { file, source, comments: parsed.comments }) // => [source.indexOf("xs")]
+   * ```
+   */
   (program: Node, read: ListedSource): ReadonlyArray<number>
 } = dual(2, (program: Node, read: ListedSource): ReadonlyArray<number> => {
   if (!isTypeScript(read.file)) return []
@@ -358,24 +393,44 @@ export const isSourceModule = (file: string): boolean => !isTest(file) && !isCon
  * The offset of a file's header that breaks I3, of its first line when a source module has none, or of the header's
  * end when no blank line follows it (IM-2).
  *
- * **Example** (Finding a plain comment in place of a module header)
- *
- * ```ts
- * import * as O from "effect/Option"
- * import { parsedAs } from "./tryCode.ts"
- * import { headersBroken } from "./idiomsCode.ts"
- *
- * const file = "sample.ts"
- * const source = "// a\nexport {}"
- * const parsed = parsedAs({ file, source })
- * const program = O.getOrThrow(parsed.program)
- * headersBroken(program, { file, source, comments: parsed.comments }) // => [0]
- * ```
- *
  * @category getters
  */
 export const headersBroken: {
+  /**
+   * Data-last. Finding a plain comment in place of a module header.
+   *
+   * **Example** (Finding a plain comment in place of a module header)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { parsedAs } from "./tryCode.ts"
+   * import { headersBroken } from "./idiomsCode.ts"
+   *
+   * const file = "sample.ts"
+   * const source = "// a\nexport {}"
+   * const parsed = parsedAs({ file, source })
+   * const program = O.getOrThrow(parsed.program)
+   * headersBroken({ file, source, comments: parsed.comments })(program) // => [0]
+   * ```
+   */
   (read: ListedSource): (program: Node) => ReadonlyArray<number>
+  /**
+   * Data-first. Finding a plain comment in place of a module header.
+   *
+   * **Example** (Finding a plain comment in place of a module header)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { parsedAs } from "./tryCode.ts"
+   * import { headersBroken } from "./idiomsCode.ts"
+   *
+   * const file = "sample.ts"
+   * const source = "// a\nexport {}"
+   * const parsed = parsedAs({ file, source })
+   * const program = O.getOrThrow(parsed.program)
+   * headersBroken(program, { file, source, comments: parsed.comments }) // => [0]
+   * ```
+   */
   (program: Node, read: ListedSource): ReadonlyArray<number>
 } = dual(2, (program: Node, read: ListedSource): ReadonlyArray<number> => {
   const statements = A.isArray(program["body"]) ? A.filter(program["body"], isNode) : []

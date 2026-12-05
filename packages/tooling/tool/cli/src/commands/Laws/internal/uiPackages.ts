@@ -295,20 +295,36 @@ export const uiPackages = Effect.fn("uiPackages.uiPackages")(function* (): Effec
 /**
  * Whether a file, from the root, is UI: inside a UI package's folder and outside the vendored folders.
  *
- * **Example** (Including a registered web package and excluding another package)
- *
- * ```ts
- * import { isUiFile, UiPackage } from "./uiPackages.ts"
- *
- * const ui = UiPackage.make({ dir: "packages/catalog/web/", folder: "packages/catalog/web/", layer: "web" })
- * isUiFile("packages/catalog/web/src/Notices/Notices.rules.ts", [ui]) // => true
- * isUiFile("packages/catalog/domain/src/Models.ts", [ui]) // => false
- * ```
- *
  * @category predicates
  */
 export const isUiFile: {
+  /**
+   * Data-last. Including a registered web package and excluding another package.
+   *
+   * **Example** (Including a registered web package and excluding another package)
+   *
+   * ```ts
+   * import { isUiFile, UiPackage } from "./uiPackages.ts"
+   *
+   * const ui = UiPackage.make({ dir: "packages/catalog/web/", folder: "packages/catalog/web/", layer: "web" })
+   * isUiFile([ui])("packages/catalog/web/src/Notices/Notices.rules.ts") // => true
+   * isUiFile([ui])("packages/catalog/domain/src/Models.ts") // => false
+   * ```
+   */
   (packages: ReadonlyArray<UiPackage>): (file: string) => boolean
+  /**
+   * Data-first. Including a registered web package and excluding another package.
+   *
+   * **Example** (Including a registered web package and excluding another package)
+   *
+   * ```ts
+   * import { isUiFile, UiPackage } from "./uiPackages.ts"
+   *
+   * const ui = UiPackage.make({ dir: "packages/catalog/web/", folder: "packages/catalog/web/", layer: "web" })
+   * isUiFile("packages/catalog/web/src/Notices/Notices.rules.ts", [ui]) // => true
+   * isUiFile("packages/catalog/domain/src/Models.ts", [ui]) // => false
+   * ```
+   */
   (file: string, packages: ReadonlyArray<UiPackage>): boolean
 } = dual(
   2,

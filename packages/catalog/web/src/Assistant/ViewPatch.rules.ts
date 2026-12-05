@@ -311,21 +311,37 @@ const touches: {
  * Whether a later change set the same part of the view (the order, one column's filter, one column's visibility):
  * then the earlier change no longer shows, and taking it back must not undo the later one.
  *
- * **Example** (Recognizing a superseded sort)
- *
- * ```ts
- * import { SortChange } from "@inventory/catalog-contract/Assistant/values/ViewChange.value"
- * import { overtaken } from "@inventory/catalog-web/Assistant/ViewPatch.rules"
- *
- * const byName = SortChange.make({ column: "name", direction: "Asc" })
- * const bySku = SortChange.make({ column: "sku", direction: "Asc" })
- * overtaken(byName, [bySku]) // => true
- * ```
- *
  * @category predicates
  */
 export const overtaken: {
+  /**
+   * Data-last. Keeping a change when no later edit supersedes it.
+   *
+   * **Example** (Keeping a change when no later edit supersedes it)
+   *
+   * ```ts
+   * import { SortChange } from "@inventory/catalog-contract/Assistant/values/ViewChange.value"
+   * import { overtaken } from "@inventory/catalog-web/Assistant/ViewPatch.rules"
+   *
+   * const byName = SortChange.make({ column: "name", direction: "Asc" })
+   * overtaken([])(byName) // => false
+   * ```
+   */
   (later: ReadonlyArray<ViewChange>): (change: ViewChange) => boolean
+  /**
+   * Data-first. Recognizing a superseded sort.
+   *
+   * **Example** (Recognizing a superseded sort)
+   *
+   * ```ts
+   * import { SortChange } from "@inventory/catalog-contract/Assistant/values/ViewChange.value"
+   * import { overtaken } from "@inventory/catalog-web/Assistant/ViewPatch.rules"
+   *
+   * const byName = SortChange.make({ column: "name", direction: "Asc" })
+   * const bySku = SortChange.make({ column: "sku", direction: "Asc" })
+   * overtaken(byName, [bySku]) // => true
+   * ```
+   */
   (change: ViewChange, later: ReadonlyArray<ViewChange>): boolean
 } = dual(2, (change: ViewChange, later: ReadonlyArray<ViewChange>): boolean =>
   A.some(later, (next) => A.some(targets(change), (a) => A.some(targets(next), (b) => touches(a, b))))

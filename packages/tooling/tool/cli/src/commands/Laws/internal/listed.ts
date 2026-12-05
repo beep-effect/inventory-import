@@ -388,23 +388,40 @@ const isCode = (file: string) => Str.match(/\.[cm]?[jt]sx?$/)(file).pipe(O.isSom
 /**
  * The lines of one file that break the rule `offsets` reads, or where and why it was not read.
  *
- * **Example** (Converting an offending source offset to its line)
- *
- * ```ts
- * import { foundIn } from "./budget.ts"
- * import { readListed } from "./listed.ts"
- *
- * const source = "export const a = 1\nexport const b = 2"
- * const report = readListed({ file: "a.ts", source }, () => [source.indexOf("b =")])
- * foundIn(report) // => [2]
- * ```
- *
  * @category getters
  */
 export const readListed: {
+  /**
+   * Data-last. Converting an offending source offset to its line.
+   *
+   * **Example** (Converting an offending source offset to its line)
+   *
+   * ```ts
+   * import { foundIn } from "./budget.ts"
+   * import { readListed } from "./listed.ts"
+   *
+   * const source = "export const a = 1\nexport const b = 2"
+   * const report = readListed(() => [source.indexOf("b =")])({ file: "a.ts", source })
+   * foundIn(report) // => [2]
+   * ```
+   */
   (
     offsets: (program: Node, read: ListedSource) => ReadonlyArray<number>
   ): (input: { readonly file: string; readonly source: string }) => ListedRead
+  /**
+   * Data-first. Converting an offending source offset to its line.
+   *
+   * **Example** (Converting an offending source offset to its line)
+   *
+   * ```ts
+   * import { foundIn } from "./budget.ts"
+   * import { readListed } from "./listed.ts"
+   *
+   * const source = "export const a = 1\nexport const b = 2"
+   * const report = readListed({ file: "a.ts", source }, () => [source.indexOf("b =")])
+   * foundIn(report) // => [2]
+   * ```
+   */
   (
     input: { readonly file: string; readonly source: string },
     offsets: (program: Node, read: ListedSource) => ReadonlyArray<number>

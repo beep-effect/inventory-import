@@ -3,7 +3,7 @@
   "packages/catalog/web/src/Assistant/Conversation.rules.ts": 2,
   "packages/catalog/web/src/Assistant/TableAssistant.runtime.ts": 2,
   "packages/catalog/web/src/Assistant/TableView.rules.ts": 2,
-  "packages/catalog/web/src/Assistant/ViewPatch.rules.ts": 8,
+  "packages/catalog/web/src/Assistant/ViewPatch.rules.ts": 6,
   "packages/catalog/web/src/Draft/DraftConfirm.rules.ts": 2,
   "packages/catalog/web/src/Draft/DraftHolds.rules.ts": 29,
   "packages/catalog/web/src/Draft/DraftLines.rules.ts": 2,
@@ -25,6 +25,6 @@
   "packages/catalog/web/src/Items/ItemEditor.rules.ts": 6,
   "packages/catalog/web/src/Notices/Notices.rules.ts": 6,
   "packages/catalog/web/src/Reading/SpreadsheetReader.rules.ts": 2,
-  "packages/catalog/web/src/Review/ImportReview.rules.ts": 8,
+  "packages/catalog/web/src/Review/ImportReview.rules.ts": 6,
   "packages/catalog/web/src/Upload/UploadProgress.rules.ts": 2
 }

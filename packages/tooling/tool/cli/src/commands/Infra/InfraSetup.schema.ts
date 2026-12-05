@@ -938,6 +938,37 @@ export const initialFound = (input: Pick<Found, "preview">) => Found.make(input)
  * @category combinators
  */
 export const updateFound: {
+  /**
+   * Data-last. Leaving the original discovery state untouched.
+   *
+   * **Example** (Leaving the original discovery state untouched)
+   *
+   * ```ts
+   * import { updateFound } from "./InfraSetup.schema.ts"
+   * import * as O from "effect/Option"
+   * import { PreviewAccount, initialFound } from "./InfraSetup.schema.ts"
+   *
+   * const found = initialFound({ preview: PreviewAccount.cases.Unchosen.make({}) })
+   *
+   * const revised = updateFound({ approver: O.some("sam") })(found)
+   * Array.of(O.getOrNull(found.approver), O.getOrNull(revised.approver)) // => [null, "sam"]
+   * ```
+   */
   (changes: Partial<Found>): (found: Found) => Found
+  /**
+   * Data-first. Keeping the chosen approver in discovery state.
+   *
+   * **Example** (Keeping the chosen approver in discovery state)
+   *
+   * ```ts
+   * import { updateFound } from "./InfraSetup.schema.ts"
+   * import * as O from "effect/Option"
+   * import { PreviewAccount, initialFound } from "./InfraSetup.schema.ts"
+   *
+   * const found = initialFound({ preview: PreviewAccount.cases.Unchosen.make({}) })
+   *
+   * O.getOrNull(updateFound(found, { approver: O.some("alex") }).approver) // => "alex"
+   * ```
+   */
   (found: Found, changes: Partial<Found>): Found
 } = dual(2, (found: Found, changes: Partial<Found>): Found => Found.make({ ...found, ...changes }))

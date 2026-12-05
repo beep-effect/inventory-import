@@ -105,19 +105,34 @@ const patternOrder = Order.mapInput(
  * the pattern with the longest prefix, its `*` replaced; none when no key opens it or the key closes it (`null`).
  * A target that names a `.js` file names its `.d.ts`.
  *
- * **Example** (Resolving a wildcard type export)
- *
- * ```ts
- * import * as O from "effect/Option"
- * import { exportTarget } from "./AlchemyCeiling.rules.ts"
- *
- * exportTarget({ "./*": { types: "./lib/*.d.ts" } }, "./Story") // => O.some("lib/Story.d.ts")
- * ```
- *
  * @category getters
  */
 export const exportTarget: {
+  /**
+   * Data-last. Looking up an unexported subpath.
+   *
+   * **Example** (Looking up an unexported subpath)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { exportTarget } from "./AlchemyCeiling.rules.ts"
+   *
+   * exportTarget("./Other")({ "./Story": "./Story.ts" }) // => O.none()
+   * ```
+   */
   (subpath: string): (exports: unknown) => O.Option<string>
+  /**
+   * Data-first. Resolving a wildcard type export.
+   *
+   * **Example** (Resolving a wildcard type export)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { exportTarget } from "./AlchemyCeiling.rules.ts"
+   *
+   * exportTarget({ "./*": { types: "./lib/*.d.ts" } }, "./Story") // => O.some("lib/Story.d.ts")
+   * ```
+   */
   (exports: unknown, subpath: string): O.Option<string>
 } = dual(2, (exports: unknown, subpath: string): O.Option<string> => {
   const opened = (target: O.Option<string>) =>

@@ -465,7 +465,36 @@ export const repairCode =
  * @category getters
  */
 export const childOf: {
+  /**
+   * Data-last. Ignoring a scalar property when looking for a child node.
+   *
+   * **Example** (Ignoring a scalar property when looking for a child node)
+   *
+   * ```ts
+   * import { childOf } from "./effectImportsCode.ts"
+   * import * as O from "effect/Option"
+   *
+   * const name = { type: "Identifier", name: "sku", start: 0, end: 3 }
+   *
+   * O.isNone(childOf("name")(name)) // => true
+   * ```
+   */
   (key: string): (node: Node) => O.Option<Node>
+  /**
+   * Data-first. Reading the callee of a call expression.
+   *
+   * **Example** (Reading the callee of a call expression)
+   *
+   * ```ts
+   * import { childOf } from "./effectImportsCode.ts"
+   * import * as O from "effect/Option"
+   *
+   * const name = { type: "Identifier", name: "sku", start: 0, end: 3 }
+   * const call = { type: "CallExpression", start: 0, end: 5, callee: name, arguments: [] }
+   *
+   * O.map(childOf(call, "callee"), (node) => node.type) // => O.some("Identifier")
+   * ```
+   */
   (node: Node, key: string): O.Option<Node>
 } = dual(2, child)
 
@@ -501,19 +530,34 @@ export const isDeclaration = declares
  * `source` with `edits` written in, the latest first so each place is read before the text moves; none when two
  * edits overlap, which would be a bug of the repair that made them.
  *
- * **Example** (Replacing a bounded span of source text)
- *
- * ```ts
- * import * as O from "effect/Option"
- * import { editedText } from "./effectImportsCode.ts"
- *
- * editedText("ab", [{ start: 0, end: 1, replacement: "x" }]) // => O.some("xb")
- * ```
- *
  * @category converting
  */
 export const editedText: {
+  /**
+   * Data-last. Refusing overlapping edits.
+   *
+   * **Example** (Refusing overlapping edits)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { editedText } from "./effectImportsCode.ts"
+   *
+   * editedText([{ start: 0, end: 2, replacement: "x" }, { start: 1, end: 2, replacement: "y" }])("abc") // => O.none()
+   * ```
+   */
   (edits: ReadonlyArray<Edit>): (source: string) => O.Option<string>
+  /**
+   * Data-first. Replacing a bounded span of source text.
+   *
+   * **Example** (Replacing a bounded span of source text)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { editedText } from "./effectImportsCode.ts"
+   *
+   * editedText("ab", [{ start: 0, end: 1, replacement: "x" }]) // => O.some("xb")
+   * ```
+   */
   (source: string, edits: ReadonlyArray<Edit>): O.Option<string>
 } = dual(2, (source: string, edits: ReadonlyArray<Edit>): O.Option<string> => {
   const sorted = A.sort(edits, latestFirst)

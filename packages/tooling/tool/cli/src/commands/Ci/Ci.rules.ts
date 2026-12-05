@@ -249,19 +249,34 @@ export const pinOutput: {
  * The commit `git ls-remote` gives for exactly this ref: it lists every ref whose name ends as the one asked for, so
  * only the line whose name is the ref is read.
  *
- * **Example** (Matching a complete Git ref name)
- *
- * ```ts
- * import * as O from "effect/Option"
- * import { refAt } from "./Ci.rules.ts"
- *
- * refAt("1111\trefs/heads/a/refs/heads/main\n2222\trefs/heads/main\n", "refs/heads/main") // => O.some("2222")
- * ```
- *
  * @category getters
  */
 export const refAt: {
+  /**
+   * Data-last. Ignoring a different branch with the same revision.
+   *
+   * **Example** (Ignoring a different branch with the same revision)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { refAt } from "./Ci.rules.ts"
+   *
+   * refAt("refs/heads/main")("2222\trefs/heads/topic\n") // => O.none()
+   * ```
+   */
   (ref: string): (said: string) => O.Option<string>
+  /**
+   * Data-first. Matching a complete Git ref name.
+   *
+   * **Example** (Matching a complete Git ref name)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { refAt } from "./Ci.rules.ts"
+   *
+   * refAt("1111\trefs/heads/a/refs/heads/main\n2222\trefs/heads/main\n", "refs/heads/main") // => O.some("2222")
+   * ```
+   */
   (said: string, ref: string): O.Option<string>
 } = dual(2, (said: string, ref: string): O.Option<string> =>
   A.findFirst(Str.split("\n")(said), (line) => {
@@ -542,7 +557,30 @@ export const runAddress = (run: {
  * @category formatting
  */
 export const nightlyBody: {
+  /**
+   * Data-last. Reusing the same run address for a second report.
+   *
+   * **Example** (Reusing the same run address for a second report)
+   *
+   * ```ts
+   * import { nightlyBody } from "./Ci.rules.ts"
+   *
+   * const atRun = nightlyBody("run/17")
+   * atRun("Search failed") // => "Search failed: run/17"
+   * ```
+   */
   (address: string): (sentence: string) => string
+  /**
+   * Data-first. Naming the proof that failed and linking its run.
+   *
+   * **Example** (Naming the proof that failed and linking its run)
+   *
+   * ```ts
+   * import { nightlyBody } from "./Ci.rules.ts"
+   *
+   * nightlyBody("Proof failed", "run/42") // => "Proof failed: run/42"
+   * ```
+   */
   (sentence: string, address: string): string
 } = dual(2, (sentence: string, address: string): string => `${sentence}: ${address}`)
 

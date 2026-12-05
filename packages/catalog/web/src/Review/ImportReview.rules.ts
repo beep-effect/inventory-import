@@ -340,18 +340,32 @@ const reasonShownFor: {
 /**
  * Show the first reason and the number of others in English.
  *
- * **Example** (Show the first reason and the number of others in English)
- *
- * ```ts
- * import { reasonShown } from "@inventory/catalog-web/Review/ImportReview.rules"
- *
- * reasonShown("SKU is empty.", 3) // => "SKU is empty. And 2 more."
- * ```
- *
  * @category formatting
  */
 export const reasonShown: {
+  /**
+   * Data-last. Showing a single reason in full.
+   *
+   * **Example** (Showing a single reason in full)
+   *
+   * ```ts
+   * import { reasonShown } from "@inventory/catalog-web/Review/ImportReview.rules"
+   *
+   * reasonShown(1)("SKU is empty.") // => "SKU is empty."
+   * ```
+   */
   (count: number): (first: string) => string
+  /**
+   * Data-first. Show the first reason and the number of others in English.
+   *
+   * **Example** (Show the first reason and the number of others in English)
+   *
+   * ```ts
+   * import { reasonShown } from "@inventory/catalog-web/Review/ImportReview.rules"
+   *
+   * reasonShown("SKU is empty.", 3) // => "SKU is empty. And 2 more."
+   * ```
+   */
   (first: string, count: number): string
 } = dual(2, (first: string, count: number): string => reasonShownFor(first, count, englishWords))
 

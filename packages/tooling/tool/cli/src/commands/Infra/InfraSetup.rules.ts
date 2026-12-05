@@ -181,7 +181,29 @@ export const stop = (message: string) => Effect.fail(SetupStopped.make({ message
  * @category predicates
  */
 export const has: {
+  /**
+   * Data-last. Excluding an unrequested production environment.
+   *
+   * **Example** (Excluding an unrequested production environment)
+   *
+   * ```ts
+   * import { has } from "./InfraSetup.rules.ts"
+   *
+   * has("production")(["test-stage"]) // => false
+   * ```
+   */
   (size: SetupSize): (sizes: ReadonlyArray<SetupSize>) => boolean
+  /**
+   * Data-first. Including the requested staging environment.
+   *
+   * **Example** (Including the requested staging environment)
+   *
+   * ```ts
+   * import { has } from "./InfraSetup.rules.ts"
+   *
+   * has(["test-stage", "staging"], "staging") // => true
+   * ```
+   */
   (sizes: ReadonlyArray<SetupSize>, size: SetupSize): boolean
 } = dual(2, (sizes: ReadonlyArray<SetupSize>, size: SetupSize) => A.contains(sizes, size))
 
@@ -482,7 +504,33 @@ export const onePasswordFailed: {
  * @category predicates
  */
 export const failedInOnePassword: {
+  /**
+   * Data-last. Leaving a child process failure with the child.
+   *
+   * **Example** (Leaving a child process failure with the child)
+   *
+   * ```ts
+   * import { failedInOnePassword } from "./InfraSetup.rules.ts"
+   * import { toolCall } from "./InfraSetup.schema.ts"
+   *
+   * const call = toolCall({ command: "op", args: ["run", "--", "build"] })
+   * failedInOnePassword("Compilation failed")(call) // => false
+   * ```
+   */
   (stderr: string): (call: Call) => boolean
+  /**
+   * Data-first. Attributing a failed item lookup to the secret provider.
+   *
+   * **Example** (Attributing a failed item lookup to the secret provider)
+   *
+   * ```ts
+   * import { failedInOnePassword } from "./InfraSetup.rules.ts"
+   * import { toolCall } from "./InfraSetup.schema.ts"
+   *
+   * const call = toolCall({ command: "op", args: ["item", "get", "Example"] })
+   * failedInOnePassword(call, "item missing") // => true
+   * ```
+   */
   (call: Call, stderr: string): boolean
 } = dual(
   2,
@@ -598,7 +646,29 @@ export const profilesOf = (
  * @category predicates
  */
 export const connected: {
+  /**
+   * Data-last. Checking for a missing provider.
+   *
+   * **Example** (Checking for a missing provider)
+   *
+   * ```ts
+   * import { connected } from "./InfraSetup.rules.ts"
+   *
+   * connected("GitHub")(["Cloudflare"]) // => false
+   * ```
+   */
   (provider: string): (providers: ReadonlyArray<string>) => boolean
+  /**
+   * Data-first. Recognizing an installed provider.
+   *
+   * **Example** (Recognizing an installed provider)
+   *
+   * ```ts
+   * import { connected } from "./InfraSetup.rules.ts"
+   *
+   * connected(["Cloudflare"], "Cloudflare") // => true
+   * ```
+   */
   (providers: ReadonlyArray<string>, provider: string): boolean
 } = dual(2, (providers: ReadonlyArray<string>, provider: string) => A.contains(providers, provider))
 

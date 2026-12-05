@@ -633,18 +633,32 @@ export const exactAdvice = ({
 /**
  * The line of `text` (a `package.json`) that writes the key `key`, counted from 1; 0 when no line does.
  *
- * **Example** (Locating an export key in a manifest)
- *
- * ```ts
- * import { keyLine } from "./patternKeysCode.ts"
- *
- * keyLine('{\n  "exports": {\n    "./A": "./src/A.ts"\n  }\n}', "./A") // => 3
- * ```
- *
  * @category getters
  */
 export const keyLine: {
+  /**
+   * Data-last. Reporting an absent package export.
+   *
+   * **Example** (Reporting an absent package export)
+   *
+   * ```ts
+   * import { keyLine } from "./patternKeysCode.ts"
+   *
+   * keyLine("./Other")("{}") // => 0
+   * ```
+   */
   (key: string): (text: string) => number
+  /**
+   * Data-first. Locating an export key in a manifest.
+   *
+   * **Example** (Locating an export key in a manifest)
+   *
+   * ```ts
+   * import { keyLine } from "./patternKeysCode.ts"
+   *
+   * keyLine('{\n  "exports": {\n    "./A": "./src/A.ts"\n  }\n}', "./A") // => 3
+   * ```
+   */
   (text: string, key: string): number
 } = dual(2, (text: string, key: string): number =>
   O.match(

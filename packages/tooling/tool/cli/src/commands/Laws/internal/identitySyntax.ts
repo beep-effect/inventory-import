@@ -42,7 +42,36 @@ export const isNode = (value: unknown): value is Node =>
  * @category getters
  */
 export const field: {
+  /**
+   * Data-last. Ignoring a scalar property when looking for a child node.
+   *
+   * **Example** (Ignoring a scalar property when looking for a child node)
+   *
+   * ```ts
+   * import { field } from "./identitySyntax.ts"
+   * import * as O from "effect/Option"
+   *
+   * const name = { type: "Identifier", name: "sku", start: 0, end: 3 }
+   *
+   * O.isNone(field("name")(name)) // => true
+   * ```
+   */
   (key: string): (node: Node) => O.Option<Node>
+  /**
+   * Data-first. Reading the callee of a call expression.
+   *
+   * **Example** (Reading the callee of a call expression)
+   *
+   * ```ts
+   * import { field } from "./identitySyntax.ts"
+   * import * as O from "effect/Option"
+   *
+   * const name = { type: "Identifier", name: "sku", start: 0, end: 3 }
+   * const call = { type: "CallExpression", start: 0, end: 5, callee: name, arguments: [] }
+   *
+   * O.map(field(call, "callee"), (node) => node.type) // => O.some("Identifier")
+   * ```
+   */
   (node: Node, key: string): O.Option<Node>
 } = dual(2, (node: Node, key: string): O.Option<Node> => O.liftPredicate(node[key], isNode))
 
@@ -52,7 +81,34 @@ export const field: {
  * @category getters
  */
 export const list: {
+  /**
+   * Data-last. Reading an absent argument list.
+   *
+   * **Example** (Reading an absent argument list)
+   *
+   * ```ts
+   * import { list } from "./identitySyntax.ts"
+   *
+   * const name = { type: "Identifier", name: "sku", start: 0, end: 3 }
+   *
+   * list("arguments")(name) // => []
+   * ```
+   */
   (key: string): (node: Node) => ReadonlyArray<Node>
+  /**
+   * Data-first. Keeping only syntax nodes in a field.
+   *
+   * **Example** (Keeping only syntax nodes in a field)
+   *
+   * ```ts
+   * import { list } from "./identitySyntax.ts"
+   *
+   * const name = { type: "Identifier", name: "sku", start: 0, end: 3 }
+   *
+   * const array = { type: "ArrayExpression", start: 0, end: 5, elements: [null, name] }
+   * list(array, "elements").length // => 1
+   * ```
+   */
   (node: Node, key: string): ReadonlyArray<Node>
 } = dual(2, (node: Node, key: string): ReadonlyArray<Node> => {
   const value = node[key]
@@ -98,7 +154,38 @@ export const bare = (node: Node): Node =>
  * @category getters
  */
 export const bareAt: {
+  /**
+   * Data-last. Getting no node for an absent child.
+   *
+   * **Example** (Getting no node for an absent child)
+   *
+   * ```ts
+   * import { bareAt } from "./identitySyntax.ts"
+   * import * as O from "effect/Option"
+   *
+   * const name = { type: "Identifier", name: "sku", start: 0, end: 3 }
+   * const wrapped = { type: "TSNonNullExpression", start: 0, end: 4, expression: name }
+   *
+   * O.isNone(bareAt("argument")(wrapped)) // => true
+   * ```
+   */
   (key: string): (node: Node) => O.Option<Node>
+  /**
+   * Data-first. Reading through a non-null assertion.
+   *
+   * **Example** (Reading through a non-null assertion)
+   *
+   * ```ts
+   * import { bareAt } from "./identitySyntax.ts"
+   * import * as O from "effect/Option"
+   *
+   * const name = { type: "Identifier", name: "sku", start: 0, end: 3 }
+   * const wrapped = { type: "TSNonNullExpression", start: 0, end: 4, expression: name }
+   *
+   * const parent = { type: "ReturnStatement", start: 0, end: 4, argument: wrapped }
+   * O.map(bareAt(parent, "argument"), (node) => node.type) // => O.some("Identifier")
+   * ```
+   */
   (node: Node, key: string): O.Option<Node>
 } = dual(2, (node: Node, key: string): O.Option<Node> => O.map(field(node, key), bare))
 
@@ -115,7 +202,39 @@ export const argumentsOf = (call: Node): ReadonlyArray<Node> => A.map(list(call,
  * @category getters
  */
 export const argumentAt: {
+  /**
+   * Data-last. Reading beyond the last argument.
+   *
+   * **Example** (Reading beyond the last argument)
+   *
+   * ```ts
+   * import { argumentAt } from "./identitySyntax.ts"
+   * import * as O from "effect/Option"
+   *
+   * const name = { type: "Identifier", name: "sku", start: 0, end: 3 }
+   * const wrapped = { type: "TSNonNullExpression", start: 0, end: 4, expression: name }
+   * const call = { type: "CallExpression", start: 0, end: 8, arguments: [wrapped] }
+   *
+   * O.isNone(argumentAt(1)(call)) // => true
+   * ```
+   */
   (index: number): (call: Node) => O.Option<Node>
+  /**
+   * Data-first. Unwrapping the first call argument.
+   *
+   * **Example** (Unwrapping the first call argument)
+   *
+   * ```ts
+   * import { argumentAt } from "./identitySyntax.ts"
+   * import * as O from "effect/Option"
+   *
+   * const name = { type: "Identifier", name: "sku", start: 0, end: 3 }
+   * const wrapped = { type: "TSNonNullExpression", start: 0, end: 4, expression: name }
+   * const call = { type: "CallExpression", start: 0, end: 8, arguments: [wrapped] }
+   *
+   * O.map(argumentAt(call, 0), (node) => node.type) // => O.some("Identifier")
+   * ```
+   */
   (call: Node, index: number): O.Option<Node>
 } = dual(2, (call: Node, index: number): O.Option<Node> => A.get(argumentsOf(call), index))
 
@@ -299,7 +418,39 @@ export const propertyName = (property: Node): O.Option<string> =>
  * @category getters
  */
 export const propertyIn: {
+  /**
+   * Data-last. Ignoring a property absent from the object.
+   *
+   * **Example** (Ignoring a property absent from the object)
+   *
+   * ```ts
+   * import { propertyIn } from "./identitySyntax.ts"
+   * import * as O from "effect/Option"
+   *
+   * const name = { type: "Identifier", name: "sku", start: 0, end: 3 }
+   * const property = { type: "Property", start: 0, end: 3, key: name, value: name, computed: false }
+   * const object = { type: "ObjectExpression", start: 0, end: 5, properties: [property] }
+   *
+   * O.isNone(propertyIn("price")(object)) // => true
+   * ```
+   */
   (key: string): (object: Node) => O.Option<Node>
+  /**
+   * Data-first. Locating a property by its identifier key.
+   *
+   * **Example** (Locating a property by its identifier key)
+   *
+   * ```ts
+   * import { propertyIn } from "./identitySyntax.ts"
+   * import * as O from "effect/Option"
+   *
+   * const name = { type: "Identifier", name: "sku", start: 0, end: 3 }
+   * const property = { type: "Property", start: 0, end: 3, key: name, value: name, computed: false }
+   * const object = { type: "ObjectExpression", start: 0, end: 5, properties: [property] }
+   *
+   * O.isSome(propertyIn(object, "sku")) // => true
+   * ```
+   */
   (object: Node, key: string): O.Option<Node>
 } = dual(2, (object: Node, key: string): O.Option<Node> =>
   A.findFirst(

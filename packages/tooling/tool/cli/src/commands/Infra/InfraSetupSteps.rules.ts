@@ -156,7 +156,37 @@ const alchemy = (...args: ReadonlyArray<string>): Call => toolCall({ command: "b
  * @category getters
  */
 export const profileOf: {
+  /**
+   * Data-last. Selecting the production profile by role.
+   *
+   * **Example** (Selecting the production profile by role)
+   *
+   * ```ts
+   * import { profileOf } from "./InfraSetupSteps.rules.ts"
+   * import * as O from "effect/Option"
+   * import { setupOptions } from "./InfraSetup.schema.ts"
+   *
+   * const options = setupOptions({ sizes: ["test-stage"], dryRun: true, user: "alex", vault: O.none(), previewAccount: O.none(), productionAccount: O.none(), previewProfile: "sandbox", productionProfile: "live", approver: O.none() })
+   *
+   * profileOf("Production")(options) // => "live"
+   * ```
+   */
   (role: Role): (options: SetupOptions) => string
+  /**
+   * Data-first. Using the isolated profile for previews.
+   *
+   * **Example** (Using the isolated profile for previews)
+   *
+   * ```ts
+   * import { profileOf } from "./InfraSetupSteps.rules.ts"
+   * import * as O from "effect/Option"
+   * import { setupOptions } from "./InfraSetup.schema.ts"
+   *
+   * const options = setupOptions({ sizes: ["test-stage"], dryRun: true, user: "alex", vault: O.none(), previewAccount: O.none(), productionAccount: O.none(), previewProfile: "sandbox", productionProfile: "live", approver: O.none() })
+   *
+   * profileOf(options, "Preview") // => "sandbox"
+   * ```
+   */
   (options: SetupOptions, role: Role): string
 } = dual(2, (options: SetupOptions, role: Role) =>
   Role.match(role, { Preview: () => options.previewProfile, Production: () => options.productionProfile })
@@ -168,7 +198,37 @@ export const profileOf: {
  * @category getters
  */
 export const stageOf: {
+  /**
+   * Data-last. Selecting the repository stack’s fixed stage.
+   *
+   * **Example** (Selecting the repository stack’s fixed stage)
+   *
+   * ```ts
+   * import { stageOf } from "./InfraSetupSteps.rules.ts"
+   * import * as O from "effect/Option"
+   * import { setupOptions } from "./InfraSetup.schema.ts"
+   *
+   * const options = setupOptions({ sizes: ["test-stage"], dryRun: true, user: "alex", vault: O.none(), previewAccount: O.none(), productionAccount: O.none(), previewProfile: "sandbox", productionProfile: "live", approver: O.none() })
+   *
+   * stageOf("Repository")(options) // => "prod"
+   * ```
+   */
   (target: Target): (options: SetupOptions) => string
+  /**
+   * Data-first. Giving a test stage the operator’s name.
+   *
+   * **Example** (Giving a test stage the operator’s name)
+   *
+   * ```ts
+   * import { stageOf } from "./InfraSetupSteps.rules.ts"
+   * import * as O from "effect/Option"
+   * import { setupOptions } from "./InfraSetup.schema.ts"
+   *
+   * const options = setupOptions({ sizes: ["test-stage"], dryRun: true, user: "alex", vault: O.none(), previewAccount: O.none(), productionAccount: O.none(), previewProfile: "sandbox", productionProfile: "live", approver: O.none() })
+   *
+   * stageOf(options, "TestStage") // => "test_alex"
+   * ```
+   */
   (options: SetupOptions, target: Target): string
 } = dual(2, (options: SetupOptions, target: Target) =>
   Target.match(target, {
@@ -187,7 +247,37 @@ export const stageOf: {
  */
 // literal-case: the Alchemy CLI's subcommands plan and deploy
 export const deployCall: {
+  /**
+   * Data-last. Building the approved production deploy arguments.
+   *
+   * **Example** (Building the approved production deploy arguments)
+   *
+   * ```ts
+   * import { deployCall } from "./InfraSetupSteps.rules.ts"
+   * import * as O from "effect/Option"
+   * import { setupOptions } from "./InfraSetup.schema.ts"
+   *
+   * const options = setupOptions({ sizes: ["test-stage"], dryRun: true, user: "alex", vault: O.none(), previewAccount: O.none(), productionAccount: O.none(), previewProfile: "sandbox", productionProfile: "live", approver: O.none() })
+   *
+   * deployCall("Production", "deploy")(options).args // => ["alchemy", "deploy", "--stage", "prod", "--profile", "live", "--yes"]
+   * ```
+   */
   (target: Target, verb: "plan" | "deploy"): (options: SetupOptions) => Call
+  /**
+   * Data-first. Planning a test stage without confirmation flags.
+   *
+   * **Example** (Planning a test stage without confirmation flags)
+   *
+   * ```ts
+   * import { deployCall } from "./InfraSetupSteps.rules.ts"
+   * import * as O from "effect/Option"
+   * import { setupOptions } from "./InfraSetup.schema.ts"
+   *
+   * const options = setupOptions({ sizes: ["test-stage"], dryRun: true, user: "alex", vault: O.none(), previewAccount: O.none(), productionAccount: O.none(), previewProfile: "sandbox", productionProfile: "live", approver: O.none() })
+   *
+   * deployCall(options, "TestStage", "plan").args // => ["alchemy", "plan", "--stage", "test_alex", "--profile", "sandbox"]
+   * ```
+   */
   (options: SetupOptions, target: Target, verb: "plan" | "deploy"): Call
 } = dual(3, (options: SetupOptions, target: Target, verb: "plan" | "deploy"): Call => {
   const yes = verb === "deploy" ? ["--yes"] : []
@@ -232,22 +322,40 @@ export const accountOf: {
  * one (for the previews' account by its token, its workers.dev subdomain) and the id its profile deploys into. Every
  * question that makes something says this, so a yes is always about an account he can tell from his others.
  *
- * **Example** (Identifying the preview account by its worker subdomain)
- *
- * ```ts
- * import * as O from "effect/Option"
-import { PreviewAccount, initialFound } from "./InfraSetup.schema.ts"
- * import { accountSaid } from "./InfraSetupSteps.rules.ts"
- *
- * const preview = PreviewAccount.cases.ByToken.make({ subdomain: O.some("sample.workers.dev") })
- * const found = initialFound({ preview })
- * accountSaid(found, "Preview") // => "the previews' account (sample.workers.dev)"
- * ```
- *
  * @category formatting
  */
 export const accountSaid: {
+  /**
+   * Data-last. Identifying the preview account by its worker subdomain.
+   *
+   * **Example** (Identifying the preview account by its worker subdomain)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { PreviewAccount, initialFound } from "./InfraSetup.schema.ts"
+   * import { accountSaid } from "./InfraSetupSteps.rules.ts"
+   *
+   * const preview = PreviewAccount.cases.ByToken.make({ subdomain: O.some("sample.workers.dev") })
+   * const found = initialFound({ preview })
+   * accountSaid("Preview")(found) // => "the previews' account (sample.workers.dev)"
+   * ```
+   */
   (role: Role): (found: Found) => string
+  /**
+   * Data-first. Identifying the preview account by its worker subdomain.
+   *
+   * **Example** (Identifying the preview account by its worker subdomain)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { PreviewAccount, initialFound } from "./InfraSetup.schema.ts"
+   * import { accountSaid } from "./InfraSetupSteps.rules.ts"
+   *
+   * const preview = PreviewAccount.cases.ByToken.make({ subdomain: O.some("sample.workers.dev") })
+   * const found = initialFound({ preview })
+   * accountSaid(found, "Preview") // => "the previews' account (sample.workers.dev)"
+   * ```
+   */
   (found: Found, role: Role): string
 } = dual(2, (found: Found, role: Role): string => {
   const id = Role.match(role, { Preview: () => found.held.preview, Production: () => found.held.production })

@@ -657,20 +657,36 @@ export declare namespace Standing {
 /**
  * How a file with `now` places stands against `ledger`; none when the ledger does not name it.
  *
- * **Example** (Recognizing a finding count that increased)
- *
- * ```ts
- * import * as O from "effect/Option"
- * import { Standing } from "./ledger.ts"
- * import { standingOf } from "./ledger.ts"
- *
- * standingOf({ "a.ts": 3 }, { file: "a.ts", now: 4 }) // => O.some(Standing.cases.Grew.make({ now: 4, held: 3 }))
- * ```
- *
  * @category getters
  */
 export const standingOf: {
+  /**
+   * Data-last. Recognizing a finding count that increased.
+   *
+   * **Example** (Recognizing a finding count that increased)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { Standing } from "./ledger.ts"
+   * import { standingOf } from "./ledger.ts"
+   *
+   * standingOf({ file: "a.ts", now: 4 })({ "a.ts": 3 }) // => O.some(Standing.cases.Grew.make({ now: 4, held: 3 }))
+   * ```
+   */
   (at: { readonly file: string; readonly now: number }): (ledger: Ledger) => O.Option<Standing>
+  /**
+   * Data-first. Recognizing a finding count that increased.
+   *
+   * **Example** (Recognizing a finding count that increased)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { Standing } from "./ledger.ts"
+   * import { standingOf } from "./ledger.ts"
+   *
+   * standingOf({ "a.ts": 3 }, { file: "a.ts", now: 4 }) // => O.some(Standing.cases.Grew.make({ now: 4, held: 3 }))
+   * ```
+   */
   (ledger: Ledger, at: { readonly file: string; readonly now: number }): O.Option<Standing>
 } = dual(2, (ledger: Ledger, at: { readonly file: string; readonly now: number }): O.Option<Standing> =>
   O.map(R.get(ledger, at.file), (held): Standing => {
@@ -691,20 +707,36 @@ export const ledgerFiles = (ledger: Ledger): ReadonlyArray<string> => A.sort(R.k
 /**
  * What a standing says, as the words after the file's name, for the list named `listName`; none when it holds.
  *
- * **Example** (Explaining an allowance that can be removed)
- *
- * ```ts
- * import * as O from "effect/Option"
- * import { Standing } from "./ledger.ts"
- * import { standingWords } from "./ledger.ts"
- *
- * standingWords(Standing.cases.Clean.make({}), "dualListed") // => O.some("is listed in dualListed but breaks the rule no more: take its line off")
- * ```
- *
  * @category formatting
  */
 export const standingWords: {
+  /**
+   * Data-last. Explaining an allowance that can be removed.
+   *
+   * **Example** (Explaining an allowance that can be removed)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { Standing } from "./ledger.ts"
+   * import { standingWords } from "./ledger.ts"
+   *
+   * standingWords("dualListed")(Standing.cases.Clean.make({})) // => O.some("is listed in dualListed but breaks the rule no more: take its line off")
+   * ```
+   */
   (listName: string): (standing: Standing) => O.Option<string>
+  /**
+   * Data-first. Explaining an allowance that can be removed.
+   *
+   * **Example** (Explaining an allowance that can be removed)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { Standing } from "./ledger.ts"
+   * import { standingWords } from "./ledger.ts"
+   *
+   * standingWords(Standing.cases.Clean.make({}), "dualListed") // => O.some("is listed in dualListed but breaks the rule no more: take its line off")
+   * ```
+   */
   (standing: Standing, listName: string): O.Option<string>
 } = dual(2, (standing: Standing, listName: string): O.Option<string> =>
   Standing.match(standing, {

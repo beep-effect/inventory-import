@@ -77,26 +77,62 @@ export const resultOf = (report: VitestReport): O.Option<PatchRunResult> => {
  *
  * @category getters
  */
-export const timesIn: { (old: string): (text: string) => number; (text: string, old: string): number } = dual(
-  2,
-  (text: string, old: string): number => A.length(Str.split(text, old)) - 1
-)
+export const timesIn: {
+  /**
+   * Data-last. Recognizing a patch target that no longer exists.
+   *
+   * **Example** (Recognizing a patch target that no longer exists)
+   *
+   * ```ts
+   * import { timesIn } from "./PatchMutants.rules.ts"
+   *
+   * timesIn("before")("after") // => 0
+   * ```
+   */
+  (old: string): (text: string) => number
+  /**
+   * Data-first. Counting nonoverlapping patch targets.
+   *
+   * **Example** (Counting nonoverlapping patch targets)
+   *
+   * ```ts
+   * import { timesIn } from "./PatchMutants.rules.ts"
+   *
+   * timesIn("aaaa", "aa") // => 2
+   * ```
+   */
+  (text: string, old: string): number
+} = dual(2, (text: string, old: string): number => A.length(Str.split(text, old)) - 1)
 
 /**
  * `text` with every `old` replaced by `new`, taken literally (no `$` patterns).
  *
- * **Example** (Keeping a replacement string literal)
- *
- * ```ts
- * import { replacedIn } from "./PatchMutants.rules.ts"
- *
- * replacedIn("a-b", { old: "-", new: "$&" }) // => "a$&b"
- * ```
- *
  * @category combinators
  */
 export const replacedIn: {
+  /**
+   * Data-last. Keeping the text when the target is absent.
+   *
+   * **Example** (Keeping the text when the target is absent)
+   *
+   * ```ts
+   * import { replacedIn } from "./PatchMutants.rules.ts"
+   *
+   * replacedIn({ old: "-", new: "+" })("abc") // => "abc"
+   * ```
+   */
   (change: { readonly old: string; readonly new: string }): (text: string) => string
+  /**
+   * Data-first. Keeping a replacement string literal.
+   *
+   * **Example** (Keeping a replacement string literal)
+   *
+   * ```ts
+   * import { replacedIn } from "./PatchMutants.rules.ts"
+   *
+   * replacedIn("a-b", { old: "-", new: "$&" }) // => "a$&b"
+   * ```
+   */
   (text: string, change: { readonly old: string; readonly new: string }): string
 } = dual(2, (text: string, change: { readonly old: string; readonly new: string }): string =>
   A.join(Str.split(text, change.old), change.new)

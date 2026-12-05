@@ -724,21 +724,38 @@ const refusedForms: (holds: UiHolds) => ReadonlyArray<ExportForm> = UiHolds.matc
 /**
  * Whether a file whose row says `holds`, and whose ending is `ending`, refuses one of its exports: see the header.
  *
- * **Example** (Refusing a constant in a module reserved for functions)
- *
- * ```ts
- * import * as A from "effect/Array"
- * import * as Result from "effect/Result"
- * import { refusedIn, uiExportsIn } from "./uiHoldsCode.ts"
- *
- * const items = Result.getOrThrow(uiExportsIn({ file: "a.rules.ts", source: "export const limit = 3" }))
- * A.map(items, refusedIn({ holds: "Functions", ending: "rules" })) // => [true]
- * ```
- *
  * @category predicates
  */
 export const refusedIn: {
+  /**
+   * Data-last. Refusing a constant in a module reserved for functions.
+   *
+   * **Example** (Refusing a constant in a module reserved for functions)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import * as Result from "effect/Result"
+   * import { refusedIn, uiExportsIn } from "./uiHoldsCode.ts"
+   *
+   * const items = Result.getOrThrow(uiExportsIn({ file: "a.rules.ts", source: "export const limit = 3" }))
+   * A.map(items, refusedIn({ holds: "Functions", ending: "rules" })) // => [true]
+   * ```
+   */
   (row: { readonly holds: UiHolds; readonly ending: string }): (exported: UiExport) => boolean
+  /**
+   * Data-first. Refusing a constant in a module reserved for functions.
+   *
+   * **Example** (Refusing a constant in a module reserved for functions)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import * as Result from "effect/Result"
+   * import { refusedIn, uiExportsIn } from "./uiHoldsCode.ts"
+   *
+   * const items = Result.getOrThrow(uiExportsIn({ file: "a.rules.ts", source: "export const limit = 3" }))
+   * A.map(items, (item) => refusedIn(item, { holds: "Functions", ending: "rules" })) // => [true]
+   * ```
+   */
   (exported: UiExport, row: { readonly holds: UiHolds; readonly ending: string }): boolean
 } = dual(2, (exported: UiExport, { holds, ending }: { readonly holds: UiHolds; readonly ending: string }): boolean => {
   if (UiHolds.is.Machine(holds) || (!isHandedOn(exported) && OwnForm.is.Error(exported.form))) return false
