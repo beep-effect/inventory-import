@@ -31,7 +31,7 @@ import { againstMain } from "../src/commands/Docs/AgainstMain.task.ts"
 import { corpusCheck, corpusSentence } from "../src/commands/Docs/Corpus.check.ts"
 import { CorpusLive } from "../src/commands/Docs/Corpus.service.ts"
 import { planChanges, planChangesSentence } from "../src/commands/Docs/PlanChanges.check.ts"
-import { inGitTree, inTree, mergedTwice, onMain, printed } from "./support/tree.ts"
+import { inGitTree, inTree, mergedTwice, onMain, printed, queuedBehind } from "./support/tree.ts"
 
 /** A decision file: its frontmatter's lines between the fences, then its body. */
 const decision = (input: {
@@ -1202,6 +1202,42 @@ describe("the freeze in a pull request's run, once main has merged the branch to
       expect(printed(answer.frozen)).toEqual([
         expect.stringContaining("out: docs:check OK  the 1 decisions main holds")
       ])
+    })
+  )
+})
+
+describe("the freeze in a merge group's run", () => {
+  const answered = decision({ body: "Question: which?\n\nAnswer: this.\n" })
+  const added = "goals/b/decisions/2026-11-29-added-thing.md"
+
+  it.effect.each([
+    { branch: "a merge group's", grouped: true },
+    { branch: "an ordinary", grouped: false }
+  ])(
+    "holds a decision the group queued ahead added as one the base holds, on $branch branch",
+    Effect.fnUntraced(function* ({ grouped }): Effect.fn.Return<void, RepoError> {
+      const report = yield* inTree(
+        { [file]: answered, "src/a.ts": "export const a = 1\n" },
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          yield* onMain()
+          yield* queuedBehind({
+            // The group queued ahead lands code and a new answered decision, which main does not hold yet.
+            earlier: Effect.andThen(
+              repo.write(repo.join(repo.root, "src/a.ts"), "export const a = 2\n"),
+              repo.write(repo.join(repo.root, added), answered)
+            ),
+            // This pull request changes that decision's Answer.
+            ours: repo.write(repo.join(repo.root, added), decision({ body: "Question: which?\n\nAnswer: that.\n" })),
+            branch: (earlier) => (grouped ? `gh-readonly-queue/main/pr-7-${earlier}` : "queued-work")
+          })
+          return yield* Effect.map(freeze(), render(freezeSentence))
+        })
+      )
+      expect(report.failed).toBe(grouped)
+      expect(printed(report)[0]).toContain(
+        grouped ? `${added}:10 changes a decision main holds as answered` : "the 1 decisions main holds"
+      )
     })
   )
 })
