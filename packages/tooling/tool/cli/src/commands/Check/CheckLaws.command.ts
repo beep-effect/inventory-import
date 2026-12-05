@@ -24,6 +24,7 @@ import type { CheckRunFailed } from "./CheckSummary.schema.ts"
 import type { CheckTier } from "./CheckTier.schema.ts"
 import { tierTasks } from "./CheckTier.schema.ts"
 import { HostBudget } from "./HostBudget.service.ts"
+import { LedgerLaw, ledgerLawTask } from "./LedgerLaws.schema.ts"
 
 /**
  * Every law of the check, each as turbo runs it: a root task of `turbo.json` (`//#name`), and a task the tooling
@@ -52,6 +53,24 @@ export const rootLaws = Effect.fn("Check.rootLaws")(function* (): Effect.fn.Retu
 })
 
 /**
+ * What turbo runs for the laws: every law of `rootLaws`, but the laws that compare their ledger with main, which run
+ * together in the one task `ledger-laws:check` (`CheckLedgerLaws.task.ts`, goals/check-footprint, step 9). Each of them
+ * is still a law of `rootLaws` and a task of its own, run by hand by its name.
+ */
+export const lawTasks = Effect.fn("Check.lawTasks")(function* (): Effect.fn.Return<
+  ReadonlyArray<string>,
+  RepoError,
+  Repo
+> {
+  const laws = yield* rootLaws()
+  const together = A.map(LedgerLaw.literals, (law) => `${lawPackage}#${ledgerLawTask(law)}`)
+  // A repository built by a test may declare no such task: its ledger laws then run each in a task of its own.
+  return A.contains(laws, `${lawPackage}#ledger-laws:check`)
+    ? A.filter(laws, (law) => !A.contains(together, law))
+    : laws
+})
+
+/**
  * The laws that take longest, longest first, with their times in CI's laws job (ten laws at once on four cores).
  * Turbo starts the laws it is given in an order of its own, so `promises:check` started 11 to 55 s in and ended the
  * job alone: `check laws` runs these in a turbo run of their own, beside the rest. A name that is no longer a law is
@@ -59,7 +78,7 @@ export const rootLaws = Effect.fn("Check.rootLaws")(function* (): Effect.fn.Retu
  */
 export const longestLaws: ReadonlyArray<string> = [
   `${lawPackage}#promises:check`, // 182 to 192 s
-  `${lawPackage}#dual:check` // 105 to 164 s
+  `${lawPackage}#ledger-laws:check` // the 46 ledger laws, one after another; dual alone took 105 to 164 s
 ]
 
 /**
@@ -78,7 +97,7 @@ export const checkLaws = Effect.fn("Check.laws")(function* ({
   RepoError | CheckRunFailed | PlatformError.PlatformError,
   Repo | HostBudget | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope
 > {
-  const all = yield* rootLaws()
+  const all = yield* lawTasks()
   const laws = shard === "all" ? all : A.filter(all, (law) => isDocLedgerTask(law) === (shard === "documentation"))
   const first = A.filter(laws, (law) => A.contains(longestLaws, law))
   const rest = A.filter(laws, (law) => !A.contains(longestLaws, law))
@@ -104,6 +123,6 @@ export const checkTier = Effect.fn("Check.tier")(function* (input: {
   RepoError | CheckRunFailed | PlatformError.PlatformError,
   Repo | HostBudget | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope
 > {
-  const laws = yield* rootLaws()
+  const laws = yield* lawTasks()
   yield* checkRun(["turbo", "run", ...tierTasks(input.tier), ...laws, ...input.args])
 })

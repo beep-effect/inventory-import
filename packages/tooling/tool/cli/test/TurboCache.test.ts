@@ -26,7 +26,8 @@ import * as Digest from "effect/crypto/Digest"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { decodeJsonc } from "../src/Text.schema.ts"
-import { rootLaws } from "../src/commands/Check/CheckLaws.command.ts"
+import { lawTasks, rootLaws } from "../src/commands/Check/CheckLaws.command.ts"
+import { LedgerLaw, ledgerLawTask } from "../src/commands/Check/LedgerLaws.schema.ts"
 import { readImports } from "../src/commands/Laws/internal/importsCode.ts"
 import { compilerProfileSource, rootSources, workspaceManifestGlobs } from "./support/rootSources.ts"
 
@@ -318,6 +319,56 @@ layer(here)("turbo's results, shared between machines", (it) => {
       expect(A.filter(inputs, (input) => Str.startsWith("!")(input) && Str.endsWith("node_modules/**")(input))).toEqual(
         []
       )
+    })
+  )
+
+  it.effect(
+    "the laws that compare with main are the ones turbo.json says it of, run together in one task that is never replayed",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
+      const repo = yield* Repo
+      const file = "packages/tooling/tool/cli/turbo.json"
+      const text = yield* repo.text(repo.join(repo.root, file))
+      const lines = Str.split("\n")(text)
+      // A task owns the comment lines just above its key and every line of its block below it.
+      const keyOf = (line: string) =>
+        O.flatMap(O.fromNullishOr(/^ {4}"([^"]+)": \{/.exec(line)), (found) => O.fromNullishOr(found[1]))
+      const said = A.flatMap(lines, (line, at) =>
+        A.flatMap(O.toArray(keyOf(line)), (task) => {
+          const above = A.reverse(A.takeWhile(A.reverse(A.take(lines, at)), Str.startsWith("    //")))
+          const below = A.takeWhile(A.drop(lines, at + 1), (next) => !/^ {4}\S/.test(next))
+          const owned = Str.replace(/\s*\/\/\s*/g, " ")(A.join([...above, line, ...below], " "))
+          return /compared with main's/.test(owned) ? [task] : []
+        })
+      )
+      const together = A.map(LedgerLaw.literals, ledgerLawTask)
+      expect(A.sort(said, Str.Order)).toEqual(A.sort(together, Str.Order))
+      const files = yield* turboFiles
+      const tasks = A.flatMap(files, (one) => (one.file === file ? R.toEntries(one.decoded.tasks) : []))
+      const uncached = A.filterMap(
+        tasks,
+        Filter.fromPredicateOption(([name, task]) => (O.contains(task.cache, false) ? O.some(name) : O.none()))
+      )
+      // None of them, and not the task that runs them, is ever replayed.
+      expect(A.filter([...together, "ledger-laws:check"], (task) => !A.contains(uncached, task))).toEqual([])
+      const source = yield* repo.text(repo.join(repo.root, "packages/tooling/tool/cli/package.json"))
+      const cli = yield* decodeJsonc(Manifest)("packages/tooling/tool/cli/package.json", source)
+      const scripts = cli.scripts.pipe(O.getOrThrow)
+      expect(R.get(scripts, "ledger-laws:check")).toEqual(O.some("bun src/bin.main.ts check ledger-laws"))
+      // Each still runs alone by its own name.
+      expect(
+        A.filter(
+          LedgerLaw.literals,
+          (law) => !O.contains(R.get(scripts, ledgerLawTask(law)), `bun src/bin.main.ts laws ${law}`)
+        )
+      ).toEqual([])
+      // Each is still a law of the check; turbo runs the one task in their place.
+      const laws = yield* rootLaws()
+      const run = yield* lawTasks()
+      const named = A.map(together, (task) => `@beep/repo-cli#${task}`)
+      expect(A.filter(named, (task) => !A.contains(laws, task))).toEqual([])
+      expect(A.filter(named, (task) => A.contains(run, task))).toEqual([])
+      expect(run).toContain("@beep/repo-cli#ledger-laws:check")
+      expect(A.length(run)).toBe(A.length(laws) - A.length(named))
     })
   )
 

@@ -567,6 +567,11 @@
       ],
       "outputs": []
     },
+    // The laws that compare their ledger with main (`beep check ledger-laws`, goals/check-footprint, step 9), one
+    // after another in one process over one reading of the tree, each printing under its own name. Each is still a
+    // task of its own below, for a run by hand; `bun run check`, `check laws` and `check:changed` run this one task in
+    // their place. Main is no file turbo can hash: never replayed from the cache.
+    "ledger-laws:check": { "cache": false, "outputs": [] },
     // Every named set of words is a LiteralKit, never a type alias of string literals (`beep laws literal-aliases`).
     "literal-aliases:check": {
       // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
