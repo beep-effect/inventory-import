@@ -179,11 +179,11 @@ export interface RepoShape {
      *
      * ```ts
      * import * as Effect from "effect/Effect"
-     * import { Repo } from "./Repo.service.ts"
+     * import { Repo, type RepoShape } from "./Repo.service.ts"
      * import { inTree } from "../test/support/tree.ts"
      *
      * const task = Effect.gen(function* () {
-     *   const repo = yield* Repo
+     *   const repo: RepoShape = yield* Repo
      *   return repo.relative(repo.root)(repo.join(repo.root, "reports"))
      * })
      * const result = await Effect.runPromise(inTree({}, task))
@@ -198,11 +198,11 @@ export interface RepoShape {
      *
      * ```ts
      * import * as Effect from "effect/Effect"
-     * import { Repo } from "./Repo.service.ts"
+     * import { Repo, type RepoShape } from "./Repo.service.ts"
      * import { inTree } from "../test/support/tree.ts"
      *
      * const task = Effect.gen(function* () {
-     *   const repo = yield* Repo
+     *   const repo: RepoShape = yield* Repo
      *   return repo.relative(repo.join(repo.root, "reports"), repo.join(repo.root, "inputs"))
      * })
      * const result = await Effect.runPromise(inTree({}, task))
@@ -233,11 +233,11 @@ export interface RepoShape {
      *
      * ```ts
      * import * as Effect from "effect/Effect"
-     * import { Repo } from "./Repo.service.ts"
+     * import { Repo, type RepoShape } from "./Repo.service.ts"
      * import { inTree } from "../test/support/tree.ts"
      *
      * const task = Effect.gen(function* () {
-     *   const repo = yield* Repo
+     *   const repo: RepoShape = yield* Repo
      *   const file = repo.join(repo.root, "notes", "first.txt")
      *   yield* repo.write("First note")(file)
      *   return yield* repo.text(file)
@@ -254,11 +254,11 @@ export interface RepoShape {
      *
      * ```ts
      * import * as Effect from "effect/Effect"
-     * import { Repo } from "./Repo.service.ts"
+     * import { Repo, type RepoShape } from "./Repo.service.ts"
      * import { inTree } from "../test/support/tree.ts"
      *
      * const task = Effect.gen(function* () {
-     *   const repo = yield* Repo
+     *   const repo: RepoShape = yield* Repo
      *   const file = repo.join(repo.root, "note.txt")
      *   yield* repo.write(file, "Revised")
      *   return yield* repo.text(file)
@@ -278,11 +278,11 @@ export interface RepoShape {
      *
      * ```ts
      * import * as Effect from "effect/Effect"
-     * import { Repo } from "./Repo.service.ts"
+     * import { Repo, type RepoShape } from "./Repo.service.ts"
      * import { inTree } from "../test/support/tree.ts"
      *
      * const task = Effect.gen(function* () {
-     *   const repo = yield* Repo
+     *   const repo: RepoShape = yield* Repo
      *   const file = repo.join(repo.root, "out", "sample.bin")
      *   yield* repo.writeBytes(Uint8Array.of(0))(file)
      *   const bytes = yield* repo.bytes(file)
@@ -300,11 +300,11 @@ export interface RepoShape {
      *
      * ```ts
      * import * as Effect from "effect/Effect"
-     * import { Repo } from "./Repo.service.ts"
+     * import { Repo, type RepoShape } from "./Repo.service.ts"
      * import { inTree } from "../test/support/tree.ts"
      *
      * const task = Effect.gen(function* () {
-     *   const repo = yield* Repo
+     *   const repo: RepoShape = yield* Repo
      *   const file = repo.join(repo.root, "sample.bin")
      *   yield* repo.writeBytes(file, Uint8Array.of(255, 128))
      *   const bytes = yield* repo.bytes(file)
@@ -343,11 +343,11 @@ export interface RepoShape {
      *
      * ```ts
      * import * as Effect from "effect/Effect"
-     * import { Repo } from "./Repo.service.ts"
+     * import { Repo, type RepoShape } from "./Repo.service.ts"
      * import { inTree } from "../test/support/tree.ts"
      *
      * const task = Effect.gen(function* () {
-     *   const repo = yield* Repo
+     *   const repo: RepoShape = yield* Repo
      *   const answer = yield* repo.run(["-e", "process.stdout.write('ready')"])(process.execPath)
      *   return answer.stdout
      * })
@@ -363,11 +363,11 @@ export interface RepoShape {
      *
      * ```ts
      * import * as Effect from "effect/Effect"
-     * import { Repo } from "./Repo.service.ts"
+     * import { Repo, type RepoShape } from "./Repo.service.ts"
      * import { inTree } from "../test/support/tree.ts"
      *
      * const task = Effect.gen(function* () {
-     *   const repo = yield* Repo
+     *   const repo: RepoShape = yield* Repo
      *   const answer = yield* repo.run(process.execPath, ["-e", "process.exit(3)"])
      *   return Number(answer.code)
      * })
