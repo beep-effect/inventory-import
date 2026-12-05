@@ -121,7 +121,94 @@ under `nohup` (kill test 5).
 4. `XDG_CACHE_HOME=<a folder on a tmpfs> bun run beep ci preflight HEAD` stops before cloning with the sentence naming
    the tmpfs and `XDG_CACHE_HOME`.
 5. `nohup bun run beep ci preflight HEAD &`, then close its terminal: the preflight goes on to its PASS line.
+   The host showed this does not hold: `bun run` clears the ignored `SIGHUP` before the CLI starts (the CLI's
+   `SigIgn` has no bit for it), so the CLI takes the hangup as `SIGTERM` and ends cleanly with status 130. Step 5 of
+   "The guard, to show on the host" below, with `setsid`, replaces this test.
 6. A preflight whose plan selects a browser journey passes with the lease's `tmp` as `TMPDIR`. That folder's path is
    about 104 characters on this host, against 108 for a Unix socket's path, so a tool that binds a socket under
    `TMPDIR` (Chromium's `SingletonSocket` among them) may fail there where it passed under a shorter one. If one
    does, the lease's `tmp` moves to a short folder of its own before step 2 is done.
+
+## A run killed outright: the guard
+
+The host showed that a preflight whose CLI is killed with `SIGKILL` leaves the running step's processes for two
+minutes and more, and the code says the same of `bun run check`'s turbo. A killed process runs no code, so a second
+process now acts for it.
+
+### What was built
+
+- **A guard per guarded child.** `bun run beep guard`, a light group of the CLI that loads only the process table,
+  the sender of signals and its command, is started by the CLI beside each child it guards: every child of the check
+  runner (turbo, `check run -- <command>`) and every step of the hook (`runPrePushStep`). Short helper calls (`git`,
+  `du`, `find`, `bun install`) are not guarded.
+- **Its order.** The owner writes `GuardOrder` as flags: its own identity and the child's (pid and start ticks, so a
+  reused pid is told apart), the child's stop signal (`SIGINT` for turbo, `SIGTERM` for a step) and its grace (20 and
+  40 seconds, the ones the spawn sites already pass to `forceKillAfter`).
+- **Its poll.** Every 2 seconds it reads the owner's stat and the table. While the owner lives it records the run:
+  the child and every process found below a live recorded process by parent, kept when orphaned until proved gone.
+  When the owner is proved dead it sends the stop signal to the child's group (only while a live recorded process
+  still sits in it) or to the orphans left, waits the grace, then sends `SIGKILL` to the group and to each recorded
+  process in three rounds 200 milliseconds apart. Each signal goes only to a process whose stat, re-read that moment,
+  still has its recorded start and is not a zombie. It stops with status 0 once nothing of the run is left
+  (`RunEnded`) or its rounds are spent (`KillsSent`), and fails with status 1 when it cannot read `/proc`. An owner
+  `/proc` cannot prove dead (hidepid) is waited on, never signalled for.
+- **Its start.** The owner spawns it detached, in its own group, with `cwd` `/`, no standard streams, only `HOME` and
+  `PATH` in its environment (none of the hook's variables), and unrefs its handle at once, so the spawner never
+  signals its number after its exit. The child's scope and the guard's are forked from one sequential scope in that
+  order, so on a normal end or Ctrl-C the child is stopped with its grace while the guard still watches a live owner,
+  then the owner ends the guard with `SIGTERM` if it is still running. A guard that ends early with a failure is said
+  in one line on standard error, and the run goes on unguarded.
+- **Where it is provided.** `RunGuard` is reached by `Effect.serviceOption`, and provided in the `check`, `ci` and
+  `pr` groups and the whole tree; a group that does not provide it runs its children unguarded, as before.
+- **The three mends.** The tmpfs refusal names the setting (`XDG_CACHE_HOME`) as its path, so the folder is said
+  absolute or under `~/`; `docs/publication.md` and the comment in `bin.main.ts` say that `nohup bun run` does not
+  keep the hangup ignored and that `setsid` or `systemd-run --user` lets a preflight outlive its terminal; and this
+  section.
+
+### What was not built
+
+- **The launcher as a second owner**, held for Benjamin. A person who kills "the check" usually kills the outer
+  `bun run`, whose child is the CLI; the guard watches the CLI and sees it live. Either the guard also watches the
+  CLI's `bun run` launcher (recommended), or the CLI is the only owner and the acceptance line is read as the CLI's
+  process. Until he answers, `GuardOrder` has no launcher, and killing the outer `bun run`, lefthook or `git push`
+  leaves the run to its end.
+- **A guard for `laws` run alone.** Its turbo is not guarded; under a check it is a descendant the check's guard
+  records.
+- **What stays uncovered.** The milliseconds between a child's spawn and its guard's start; a guard itself killed; a
+  process forked into a group of its own between a kill round's reading and its parent's `SIGKILL`; a daemon that
+  double-forks into its own session before a poll sees it; the instant between a re-read and its `kill` (no
+  `pidfd_send_signal` in Bun).
+- No process mark, no change to a `turbo.json` or a `package.json` script, and nothing that changes the environment
+  a turbo task sees.
+
+### What was not run
+
+Nothing: no test, type check, law, hook or guard against real processes. The new tests
+(`packages/tooling/tool/cli/test/RunGuard.test.ts`, `RunGuard.property.test.ts`), the changed
+`ProcessTable.test.ts` and `PrePushLeases.test.ts`, the type check, the laws, the reviewed-docs hashes and the
+start-up budgets run first in CI. The guard's tests drive its poll over an in-memory process table, since the test
+clock moves no real reading of `/proc`. The guard's memory and processor time are unmeasured until host step 1.
+
+## The guard, to show on the host
+
+Run one at a time, under the pinned Node, from this branch merged with `main`; `ps -eo
+pid,ppid,pgid,sid,etimes,rss,time,args` is the reading each time.
+
+1. Start `bun run beep ci preflight HEAD`; while turbo runs, note each guard (`… bin.main.ts guard --owner-pid …`):
+   its `pgid` equals its own pid, its parent is its owner, its `sid`, and its `rss` and `time` against the budget: at
+   most 90 MB resident, 0.5 seconds of processor time to start, and 2 % of one core while watching. `kill -9` the CLI
+   (`bin.main.ts ci preflight`). Within a minute no process of the run is left: the step, turbo, its tasks, the
+   runner's guard, the step's guard. The next `bun run beep ci preflight HEAD` prints `CLEANED 1 leftovers of pushes
+   whose process is gone: 1 folders, 1 refs`.
+2. `bun run check`; while turbo runs, `kill -9` the runner's CLI (the `bin.main.ts check` process; if the launcher is
+   made a second owner, the outer `bun run check` instead). Within a minute no turbo, Vitest worker or guard is left.
+3. A `bun run check` to its end, and a preflight to its PASS line: no `guard` process is left a second after each
+   ends.
+4. Ctrl-C a preflight while turbo runs: as kill test 3, and no guard is left.
+5. `setsid bun run beep ci preflight HEAD > preflight.log 2>&1 < /dev/null &` from a terminal, then close the
+   terminal: the preflight goes on to its PASS line in the log.
+6. While a guarded run goes, `ps` shows no `turbo daemon` or other process with its own session that started during
+   it; if one did, write which, and whether the guard killed it at the end.
+
+If a guard exceeds its budget, the figures are written here as a finding; the knob is the guard's watching interval
+(5 seconds still keeps a step's worst case near 46 seconds).
