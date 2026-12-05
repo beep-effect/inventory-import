@@ -33,6 +33,8 @@ import { compareBuild, compareParts, versionConstructor } from "./internal/order
  *
  * **Details**
  *
+ * The grammar is the SemVer 2.0.0 specification's, at https://semver.org.
+ *
  * Raised by {@link SemVer.parse}. The decode direction of
  * {@link SemVer.FromString} reports the same failure through a generic
  * `Schema` parse error instead of this class, carrying the same message.
@@ -47,7 +49,6 @@ import { compareBuild, compareParts, versionConstructor } from "./internal/order
  * error.message // => "Invalid version string: \"v1.2.3\" at position 0"
  * ```
  *
- * @see {@link https://semver.org | SemVer 2.0.0 Specification} for the version grammar
  * @category errors
  */
 export class InvalidVersionError extends S.TaggedError<InvalidVersionError, { readonly brand: unique symbol }>(
@@ -205,6 +206,8 @@ const PinnableVersionString = S.String.pipe(
  *
  * **Details**
  *
+ * The grammar is the SemVer 2.0.0 specification's, at https://semver.org.
+ *
  * Instance methods are the canonical API; cross-cutting operations exist as
  * dual statics on the class. The string representation is the schema's
  * encoded form via {@link SemVer.FromString}.
@@ -224,7 +227,6 @@ const PinnableVersionString = S.String.pipe(
  * Effect.runSync(program) // => "1.3.0, false, true"
  * ```
  *
- * @see {@link https://semver.org | SemVer 2.0.0 Specification} for the version grammar
  * @category models
  */
 export class SemVer extends S.Class<SemVer, { readonly brand: unique symbol }>($I.id("SemVer"))(

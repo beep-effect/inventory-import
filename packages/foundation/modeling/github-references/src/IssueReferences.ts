@@ -68,11 +68,6 @@ export const ClosingKeyword = LiteralKit([
   $I.annotate("ClosingKeyword", { description: "A documented GitHub closing keyword in canonical lowercase form." })
 )
 
-/**
- * Canonical lowercase spelling accepted by the closing-keyword schema.
- *
- * @category models
- */
 export type ClosingKeyword = typeof ClosingKeyword.Type
 
 export declare namespace ClosingKeyword {

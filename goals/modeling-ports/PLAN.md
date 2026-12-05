@@ -40,9 +40,28 @@ packet's decisions do not cover, are asked with the ask tool, and the step waits
 
 None for the packet. Opening either pull request waits until `main` is green after the 2026-12-05 drain.
 
+The port waits on Benjamin for two laws (2026-12-05):
+
+- **defaults** refuses `=== undefined`, `??`, `O.getOrElse` and case folding, and its baseline must hold zero for a
+  new file. semver has about 111 such places and github-references 64, nearly all in the character-level parsers;
+  upstream's counts suggest thousands across the twenty. github-commands was rewritten to zero. The csv and xlsx
+  parsers already carry exemptions Benjamin granted in `Defaults.check.ts`; the port adds none without his word.
+- **plural-helpers** refuses semver's two error messages that choose `constraint(s)` and `version(s)` by count, which
+  its upstream tests assert.
+
+`@beep/iri` and every package after it wait on the answer, as each package passes every law before the next.
+
 ## Choices made
 
 - 2026-12-05: `IRI` cannot live in rdf, since jsonc and text import it and rdf imports text. Benjamin chose a new
   `@beep/iri` package ([decision](../../explorations/ideal-architecture/decisions/2026-12-05-iri-gets-its-own-small-package.md)).
 - 2026-12-05: the port stays one pull request; each lane makes one package pass every law before the next, across
   as many sessions as it takes ([decision](../../explorations/ideal-architecture/decisions/2026-12-05-the-modeling-port-stays-one-pull-request.md)).
+- 2026-12-05: the laws that upstream does not have are met by rewriting, never by an exception: every named
+  function of two or more values is a `dual`; every `() => Effect.gen` (test bodies included) is an
+  `Effect.fnUntraced` with its `Effect.fn.Return`; a layer names each member with its shape's type and returns
+  `X.of({...})`; a named struct is an `S.Opaque` class; a `_tag` is read through `.guards`, `.cases` or
+  `assert.instanceOf`; a schema's failure message is the string its `S.makeFilter` returns; third-party spellings
+  carry a `literal-case:` line. Each package's `test/support/fcRuns.ts` takes its run count with no default.
+- 2026-12-05: of upstream's `Iri` tests only `test/Iri.test.ts` is ported; `IriBinding.test.ts` tests the old
+  identity composer, which this repository replaces with each package's own `$I`.

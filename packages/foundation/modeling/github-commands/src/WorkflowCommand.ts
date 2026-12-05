@@ -192,18 +192,33 @@ export class WorkflowCommand {
    * its legacy parser then reads the line for `##[` ANYWHERE in it: a `##[` in the data of a command with an
    * unregistered name is therefore a command. {@link CommandNeutralizer} is the tool for text that is only data.
    *
-   * **Example** (Escape message and property delimiters)
-   *
-   * ```ts
-   * import { WorkflowCommand } from "@beep/github-commands/WorkflowCommand";
-   *
-   * WorkflowCommand.render("notice", { title: "API: v1", file: undefined }, "50%\nready") // => "::notice title=API%3A v1::50%25%0Aready"
-   * ```
-   *
    * @category formatting
    */
   static readonly render: {
+    /**
+     * Data-first: the command name, its properties and the message.
+     *
+     * **Example** (Escape message and property delimiters)
+     *
+     * ```ts
+     * import { WorkflowCommand } from "@beep/github-commands/WorkflowCommand";
+     *
+     * WorkflowCommand.render("notice", { title: "API: v1", file: undefined }, "50%\nready") // => "::notice title=API%3A v1::50%25%0Aready"
+     * ```
+     */
     (name: string, properties: Readonly<Record<string, string | number | boolean | undefined>>, message: string): string
+    /**
+     * Data-last: the properties and the message first, for a pipe over the command name.
+     *
+     * **Example** (Render a notice in a pipe)
+     *
+     * ```ts
+     * import { WorkflowCommand } from "@beep/github-commands/WorkflowCommand";
+     * import { pipe } from "effect/Function";
+     *
+     * pipe("notice", WorkflowCommand.render({ title: "API: v1" }, "50%\nready")) // => "::notice title=API%3A v1::50%25%0Aready"
+     * ```
+     */
     (
       properties: Readonly<Record<string, string | number | boolean | undefined>>,
       message: string

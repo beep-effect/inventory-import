@@ -79,11 +79,6 @@ export const ReferenceKeyword = LiteralKit(["ref", "refs", "references"]).pipe(
   $I.annotate("ReferenceKeyword", { description: "A non-closing reference keyword in canonical lowercase form." })
 )
 
-/**
- * The decoded representation accepted by {@link ReferenceKeyword}.
- *
- * @category models
- */
 export type ReferenceKeyword = typeof ReferenceKeyword.Type
 
 export declare namespace ReferenceKeyword {
