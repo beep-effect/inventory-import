@@ -1,4 +1,4 @@
-name: Compare catalog proposal decoders on identical saved keys
+name: Measure editable review row actions with the same rendering cases
 on:
   push:
     branches: [fallow-burndown/attribution-replay]
@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        source: [505395b021d4163f0d8244b3fad61d30ce53d050, c584c111f35e74ea7bf1b597b9d479f3a82839ce]
+        source: [2c19aa3da503a88624ea8f0cd4d3eabe7a2986c9, c5026af21cb8bb1e1b44ec67727b1c2b23166d8b]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -28,13 +28,13 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bunx fallow --version
       - run: bun add --dev --exact @vitest/coverage-v8@5.1.2
-      - working-directory: packages/catalog/contract
-        run: bun run test --coverage --coverage.reporter=json '--coverage.include=src/Import/values/Proposal*.value.ts' --coverage.reportsDirectory="$RUNNER_TEMP/proposal"
-      - run: bunx fallow health --complexity --max-crap 0.1 --coverage "$RUNNER_TEMP/proposal" --format json --quiet > "$RUNNER_TEMP/health.json" || test "$?" -eq 1
+      - working-directory: packages/review
+        run: bun run test --coverage --coverage.reporter=json --coverage.include=src/Grid/GridRow.component.tsx --coverage.reportsDirectory="$RUNNER_TEMP/grid"
+      - run: bunx fallow health --complexity --max-crap 0.1 --coverage "$RUNNER_TEMP/grid" --format json --quiet > "$RUNNER_TEMP/health.json" || test "$?" -eq 1
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
-          name: proposal-${{ matrix.source }}
+          name: grid-${{ matrix.source }}
           path: |
             ${{ runner.temp }}/health.json
-            ${{ runner.temp }}/proposal/coverage-final.json
+            ${{ runner.temp }}/grid/coverage-final.json
