@@ -8,20 +8,22 @@ description: How to check the proposed merge before publishing, read the result,
 
 Run `bun install --frozen-lockfile` in each checkout. Bun's prepare step applies the compiler patches, registers the documentation hooks, and installs the pinned Lefthook pre-push adapter. Use the Bun and Node versions in `.bun-version` and `.tool-versions`. Install ripgrep, Chromium or Chrome, and the Java version in the ontology's ROBOT lock for the checks that need them.
 
-Run `bun run check:changed` before a commit. Check the origin's push URL before choosing the command below.
+Run `bun run check:changed` before a commit. Checks need no slot.
+
+### Push a feature branch
+
+Agents can push their own feature branch and open its pull request without asking. Run `bun run beep push` from
+the branch you own. It checks the push URL and sends only the checked-out feature branch to the branch of the
+same name on `origin`. It sets upstream and prints the commit GitHub reports. If the remote branch has work
+your checkout lacks, fetch and merge it before trying again. When hosted CI is the authorized check, use
+`bun run beep push --no-verify` to skip the local pre-push hook.
 
 ### First push from a fresh HTTPS clone
 
-Run `git remote get-url --push origin`. For a fresh clone with a GitHub HTTPS push URL, confirm that `gh auth status`
-shows the account with repository write access. Use the GitHub CLI as the credential helper for the first push.
-This command also recovers an HTTPS push that says `could not read Username`.
-
-```bash
-git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push -u origin <branch>
-```
-
-The `-c` settings apply to this command only. For an SSH origin or an existing checkout with credentials configured
-for its origin, use `git push -u origin <branch>`. Write the Markdown body file before running `bun run beep pr open`.
+For a fresh GitHub HTTPS clone, check `gh auth status` for repository write access and run `gh auth setup-git`
+to configure the credential helper. This also recovers an HTTPS push that says `could not read Username`.
+People can run `git push -u origin <branch>` directly. Write the Markdown body file before running
+`bun run beep pr open`.
 
 The hook covers the workstation `bun run check` tasks and the locally reproducible work selected by PR CI. It uses the commits and destination refs Git sends, including raw commit IDs, branches other than the one checked out, and pushes with several feature branches. It fetches `main` from the actual push destination. The pinned base applies to that push even if main advances during the run. The current-main check at merge still applies: `main`'s merge queue runs CI on the head merged with the `main` there is then, before it lands.
 
@@ -54,4 +56,6 @@ Read the failed job's exact command, diagnostic and tested main. Reproduce the s
 
 For a documentation failure, run the documentation shard on the combined tree. Inspect package doc-task registration and every ledger that the job compares, including shared changes from main. #988, #989, #994 and #995 passed worktree checks while integration exposed documentation regressions addressed by #996. Repair the shared defect in its own PR when it reproduces on main. Keep each feature PR scoped to the work it owns.
 
-Hosted checks, branch rules and `bun run beep pr merge` still decide whether a PR can land. See [releasing](releasing.md) for the rest of the path.
+When your pull request is green, merge it with `bun run beep pr merge <n> --wait --head <sha>` and tell Benjamin
+after it lands. Remove your own clean, merged worktree and local branch. List worktrees with changes or unmerged
+branches for Benjamin. See [releasing](releasing.md) for the rest of the path.

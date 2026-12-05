@@ -12,6 +12,7 @@ import { organization } from "@inventory/access-host/Organization.table"
 
 import { importBatch } from "./ImportBatch.table.ts"
 import { importDraft } from "./ImportDraft.table.ts"
+import { catalogChecks } from "./internal/catalogChecks.ts"
 
 /**
  * An organization's stock item, including its file origin, revision and last editor.
@@ -52,6 +53,7 @@ export const item = sqliteTable(
     updatedAt: text("updatedAt")
   },
   (t) => [
+    ...catalogChecks({ table: "item", columns: t }),
     primaryKey({ columns: [t.organizationId, t.id] }),
     foreignKey({ columns: [t.organizationId, t.updatedById], foreignColumns: [member.organizationId, member.id] }),
     foreignKey({ columns: [t.organizationId, t.createdById], foreignColumns: [member.organizationId, member.id] }),

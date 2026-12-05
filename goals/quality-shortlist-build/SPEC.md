@@ -55,7 +55,8 @@ here.
   `access/web`, `catalog/web` and the app's web folder; [schema-and-unions](../schema-and-unions/PLAN.md) for
   `packages/review` (its step 4), then for each package in its lanes; and
   [alchemy-domain-uptake](../alchemy-domain-uptake/PLAN.md) for the catalog's write side (Confirm, the take-back,
-  `CreateItems`, the catalog model and its host). Before a part that waits starts, the orchestrator asks Benjamin.
+  `CreateItems`, the catalog model and its host). Once the dependency lands, the orchestrator starts any part
+  covered by an answered decision. New product or architecture decisions still go to Benjamin.
 - **One pull request a package, for each answer.** An answer that settles findings in three packages is three pull
   requests. When the answer names its own split (the repository CLI's and the ontology gate's findings, one pull
   request each), that split is used.
@@ -70,8 +71,8 @@ here.
 - **A new ledger only falls.** A new law comes in with today's places in its ledger, one part a package
   (`<package>/ledgers/<law>.json`). A lane of a running goal that removes a place lowers the ledger in the same change
   (`bun run beep laws lower`).
-- **A merge waits for Benjamin.** A pull request is watched until its checks pass. It is merged only after Benjamin
-  authorizes the merge.
+- **Merge through the gate.** The agent watches its pull request until the checks pass, then merges through
+  the gate and reports the merge. See the [standing merge decision](https://github.com/beep-effect/inventory-import/blob/09580b61bf5a0ae521cc4c04bceb5c838d0411cc/explorations/agent-autonomy/decisions/2026-12-04-agents-merge-through-the-gate-when-green.md).
 
 ## Acceptance
 
