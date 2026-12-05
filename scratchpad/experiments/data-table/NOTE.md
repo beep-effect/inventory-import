@@ -1942,8 +1942,9 @@ editor; with nothing edited it reads as before.
   naming its column: a derived column marked to edit (`DerivedDoesNotEdit`), and a column whose type has no editor
   (`KindDoesNotEdit`, which also names the type).
 - The store and the write.
-  - `source/HeldItems.service.ts` holds one `SubscriptionRef` of the two files' items. The query's handler reads it
-    on each page, and `scratchItemsLayer` provides it beside the API with `Layer.provideMerge`.
+  - `source/HeldItems.service.ts` holds one `SubscriptionRef` of the samples' items, the long sample's included
+    (`heldSamples`, `source/LongSample.rules.ts`). The query's handler reads it on each page, and `scratchItemsLayer`
+    provides it beside the API with `Layer.provideMerge`.
   - `sampleRows` is now a read-only stream atom that collects the pages again on each change of the store.
   - `source/HeldItems.write.ts` builds `save` and the harness's `meddle` (`saveAsSomeoneElse`, `remove`) over the
     Items table. `save` writes with `SubscriptionRef.modifySomeEffect`, so a refusal and the already-stored answer
@@ -2048,8 +2049,9 @@ editor; with nothing edited it reads as before.
   screen: the screen provides `ItemsWrite` or does not.
 - `ValueType.write` takes `unknown`, and `ValueReading`'s members are methods. With `(value: A)`, a `ValueType<A>`
   could not stand in the kit's `ValueType<unknown>` list.
-- The store is keyed by the two files (`FileSample`), not by `ItemSample`. The long sample is still built from the
-  messy one. It is made again only when the messy items change, and is remembered by the array it came from.
+- The store is keyed by `ItemSample`, the long sample's 15,035 items included, made from the messy items when the
+  store is made (decision the-long-samples-rows-edit-like-any-other). The long sample's first copy is the messy items
+  themselves, with their ids, so a save or a removal writes the item in every sample that holds it.
 - `sampleRows` scopes each collection (`Effect.scoped`), because the stream form of `runtime.atom` gives no `Scope`
   and the in-process client needs one.
 - The floor's and the store's words are new and are not Items' own:
@@ -2103,9 +2105,18 @@ editor; with nothing edited it reads as before.
   Items column on the Derived tab at rest is a Day that edits.
 - A typed value refused is said in two places: by the box, in a popover tied to it, and on the line, naming the record.
   The decision on the five sentences puts them on the line; the box's popover is the DataGrid's place for them. The
-  line keeps the refusal after Escape, until the next save.
-- A whole number on the line reads as the cell reads it ("1,680 to 12"), not as the box writes it ("1680"); other
-  kinds read as their box writes them, and a list's value in its owner's words.
+  line names the cell its refusal or conflict is about (`EditLine.about`), and Escape in that cell's editor, or taking
+  the stored value, clears it (`lineAfterStep`, `primitives/EditLine.rules.ts`; decision
+  a-quantity-below-zero-is-refused-in-its-own-words). A saved edit's line, and another cell's refusal, stay.
+- A number or a day on the line, in the conflict and in a cell while it saves reads as its cell prints it
+  (`cellWords`, `primitives/EditLine.rules.ts`): through the rule the column's cell writes with and the row's siblings,
+  so "Unit cost: $0.57 to $1.005" and "Qty on hand: 1,680 BX to 12 BX" (the unit, since the cell shows it), and the
+  conflict's buttons "Take 14 BX" and "Save 30 BX". This differs from the line decision's own example ("Qty on hand: 8
+  to 12"), which predates the decision that a value reads the same in its cell and on the line. A list's value keeps
+  its owner's words; a value with no cell words (a blank, a row no longer stored) is written as its box writes it.
+- A whole number below 0 in Qty on hand or Reorder point reads "<Column> cannot be below 0." (`belowZeroWords`,
+  `belowZeroSentence`), naming the column by its heading: the table's own reading is now given the column
+  (`CellEditConfig.own` takes a `ReadColumn`). 21.5, -21.5 and -0 keep Items' whole-number sentence.
 - The report's "Show" link to a held row (section 5) is not built.
 - The machine's Log intent is not used: `afterSent` writes the log on every answer.
 - The held row is recorded when its editor opens, not when its save answers, so its place is the one the person saw.
@@ -2129,9 +2140,10 @@ read:
 All as before. 390 × 844 and dark mode were not seen.
 
 On the Derived tab at rest at 1440 × 900, after the store change:
-- The computed widths of the headings Name, SKU, Category, UoM, Unit cost, Qty on hand, Active and Vendors were 200,
-  104, 136, 84, 104, 136, 98 and 232 px. Their bounding boxes measured 1.25 times that, which looks like the page's
-  zoom. The bar's figures are the computed widths.
+- The set widths (each heading's `style.width`) of Name, SKU, Category, UoM, Unit cost, Qty on hand, Active and
+  Vendors were 200, 104, 136, 84, 104, 136, 98 and 232 px. Their drawn boxes are about 1.25 times that, and not
+  because of zoom: the page's zoom is 1. The table's `min-width` is the widths' sum, 1094 px, and the fixed-layout
+  table stretches to fill its 1366 px container, each column by 1366 / 1094. The bar's figures are the set widths.
 - Row 1 read: Brass Washer M6, AAT-7076, components, BX, $26.99, 2,455 BX, Yes, Not set.
 - The totals row read "155 items", then seven "Calculate".
 - The toolbar's controls were present: Sort, Filter, the quick facets and the sample buttons.
@@ -2143,7 +2155,8 @@ On the Derived tab at rest at 1440 × 900, after the store change:
 
 On a fresh page each time, after the totals row and 300 ms. Light at 1440 × 900 unless said.
 - Nothing edited: headings Name, SKU, Category, UoM, Unit cost, Qty on hand, Active, Vendors at set widths 200, 104,
-  136, 84, 104, 136, 98, 232 (their boxes 1.25 times that, as before); row 1 Brass Washer M6, AAT-7076, components,
+  136, 84, 104, 136, 98, 232 (drawn about 1.25 times that, the 1094 px table stretched to its 1366 px container);
+  row 1 Brass Washer M6, AAT-7076, components,
   BX, $26.99, 2,455 BX, Yes, Not set; totals "155 items" then seven "Calculate"; the same toolbar; one
   `tabindex="0"` in the table; no line under the toolbar. The harness row adds "Role: Editor, Viewer" and "Someone
   else: Save as someone else, Remove" (both off until an editor has opened).
@@ -2189,7 +2202,72 @@ On a fresh page each time, after the totals row and 300 ms. Light at 1440 × 900
 ### What is not done
 
 - The calendar was not opened on screen, and Every type does not edit (its binding has no edit).
-- A save on the long sample re-collects every page; its time was not measured.
-- A row of the long sample (ids `00000003-…`) is not in the store, so a save to it answers Gone.
+- A save on the long sample takes about a second (see "The checker's faults, fixed"): every save collects the
+  selected sample's pages again through the query.
 - The report's "Show" link is not built.
 - The known limit of the chain (someone else storing the very value one revision on) stands.
+
+## The checker's faults, fixed
+
+A sceptical checker found five faults in editing a cell; Benjamin decided them in
+[the long sample's rows edit like any other](../../../decisions/2026-12-05-the-long-samples-rows-edit-like-any-other.md)
+and [a quantity below zero is refused in its own words](../../../decisions/2026-12-05-a-quantity-below-zero-is-refused-in-its-own-words.md).
+One commit each; each was reproduced first, on screen or in a test.
+
+### What changed
+
+- The long sample's rows save. The store holds all three samples (`heldSamples(files, longCopies)`); the query reads
+  the selected one from it, and the long sample's memo in the query's handler is gone. A save or a removal writes every
+  sample holding the item. Tests: a copied row saves, a messy item saved is the long sample's first copy too, and a
+  removal leaves neither. The write tests' store holds a long sample of two copies, the log fixture's one copy, so
+  they stay fast.
+- "-5" in Qty on hand reads "Qty on hand cannot be below 0." (Reorder point: "Reorder point cannot be below 0."). The
+  test that expected the whole-number sentence for -5 was wrong and now expects this one.
+- The line clears a refused value on Escape and the conflict on "Take <value>" (`lineAfterStep`, with tests).
+- The line writes each value as its cell prints it (`cellWords`, with tests that the cell prints the same).
+- This note's 1.25 is the table stretching to its container, not zoom (above).
+
+### Seen on screen, 2026-12-05 (1440 × 900, light)
+
+- The Derived tab at rest, on a fresh page after "155 items" and 300 ms: headings Name, SKU, Category, UoM, Unit
+  cost, Qty on hand, Active, Vendors at set widths 200, 104, 136, 84, 104, 136, 98, 232 (drawn 250, 130, 170, 105,
+  130, 170, 122, 290; zoom 1; the table's min-width 1094 px, drawn 1366 px in a 1366 px container); row 1 Brass Washer
+  M6, AAT-7076, components, BX, $26.99, 2,455 BX, Yes, Not set; totals "155 items" then seven "Calculate"; the toolbar
+  as before (the three sample buttons, the tabs, the harness's Role and Someone else, the quick facets, Sort, Filter,
+  View); one `tabindex="0"` in the table; no alert; no line under the toolbar.
+- The long sample: "items_messy.csv × 97" read "15,035 items" 1.1 s after the click. Scrolled by the wheel to the
+  middle (row 7,426 of 15,035, Stainless Bearing 608 (49), 4,869 EA), Enter on Qty on hand: a box holding "4869";
+  typed 12, Enter: the cell reads "12 EA" and the line "Stainless Bearing 608 (49) · Qty on hand: 4,869 to 12 · Undo"
+  (before the line's values took their cell's unit). From Enter to the cell settled (not busy, reading the new value):
+  1,035, 1,050 and 966 ms for three saves in the middle, 967 ms for "Fiberglass Crate (2)" (a copied row, row 2,
+  3,911 BX to 7: the cell reads "7 BX", the line "Fiberglass Crate (2) · Qty on hand: 3,911 to 7 · Undo"). Before
+  this fix each of these answered the gone sentence. These times were measured with the first fix alone; the later
+  three change only words.
+- Why a save there takes about a second: a profile of one save (1.8 s under the profiler) spent about 0.73 s in the
+  in-process query client, which sends all 15,035 items again, a page at a time, each through `StoredItem`'s schema;
+  about 0.28 s working the rows and the held source out again from the new list; and about 0.29 s in React's
+  development-build prop diffing. Not fixed: the small fix, the table reading the store's changes directly instead of
+  collecting the query's pages, keeps the one store but stops the table reading through the hosted query, which is a
+  choice for Benjamin. A fix that keeps the query would patch the changed row into the rows held instead of collecting
+  them again, which is not small.
+- Brass Pallet Wrap, Qty on hand, Enter, typed -5, Enter: the box stays, with "Qty on hand cannot be below 0." in its
+  popover and on the line after "Brass Pallet Wrap · ". Escape: the line is gone, the cell reads 1,680 BX. Typed 21.5,
+  Enter: "Quantity on hand is not a whole number. Write it as digits, for example 120." as before.
+- Typed 12, Enter: the line "Brass Pallet Wrap · Qty on hand: 1,680 to 12" with Undo (before the cell-words fix). Typed
+  21.5, Enter: the refusal on the line; Escape: no line under the toolbar (before the fix it kept the refusal).
+- Seen on a row edited by hand (Save as someone else): Enter, "Save as someone else", typed 20, Enter: "Someone saved
+  this item meanwhile: Qty on hand is now 13." on the line; "Take 13": the cell reads 13 BX and there is no line
+  (before the fix it kept the conflict sentence).
+- Unit cost of Brass Pallet Wrap, Enter: a box holding "0.57"; typed 1.005, Enter: the cell reads "$1.005", the line
+  "Brass Pallet Wrap · Unit cost: $0.57 to $1.005" (before: "0.57 to 1.005"). Qty on hand, typed 12, Enter: the cell
+  "12 BX", the line "Qty on hand: 1,680 BX to 12 BX". A conflict then said "Qty on hand is now 14 BX." with the
+  buttons "Take 14 BX" and "Save 30 BX".
+- The console: only React's DevTools note on each load.
+
+390 × 844 and dark mode were not seen for these fixes.
+
+### What is not done
+
+- A save on the long sample still takes about a second (above).
+- Tests: 1124 in 85 files, up from 1111 in 84.
+
