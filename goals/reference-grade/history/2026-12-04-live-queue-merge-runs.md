@@ -510,3 +510,19 @@ The access web lint rejected `border-t` and `pt-4` on the collapsible in `Browse
 [#1286 main package job](https://github.com/beep-effect/inventory-import/actions/runs/47521367314/job/145678249067)
 
 On `68280b3c`, the [first main CI run for #1286](https://github.com/beep-effect/inventory-import/actions/runs/47521367314) finished with failures in the root laws, slow tests, CLI and remaining package shard. The [aggregate check](https://github.com/beep-effect/inventory-import/actions/runs/47521367314/job/145695452945) also failed. This revision cannot serve as the passing reference for the next trial.
+
+## December 5 admin drain
+
+Benjamin approved an admin-bypass drain of the ready pull requests on December 5. At readback, GitHub had recorded
+27 rule evaluations on `main` since 17:00 UTC, all with bypass results. The latest was `7b8329955` at 19:48 UTC.
+The current count stays at zero. The portfolio orchestrator recorded this as the cost of the chosen repair method.
+The count restarts with the first queued push after the drain's last mend, [#1363](https://github.com/beep-effect/inventory-import/pull/1363).
+[Latest rule suite at readback](https://api.github.com/repos/beep-effect/inventory-import/rulesets/rule-suites/5597892086)
+
+On `1e27a8cbe`, the main push [CI run](https://github.com/beep-effect/inventory-import/actions/runs/47546323018) passed and the [Fallow run](https://github.com/beep-effect/inventory-import/actions/runs/47546322924)
+was cancelled. CI then promoted
+`reference` to `1e27a8cbe`, which contains the [#1296 correction](https://github.com/beep-effect/inventory-import/pull/1296).
+The next independent item-field trial starts from that commit once `main` is green and the hold on new pull requests ends.
+
+The scheduled proofs passed on [December 4](https://github.com/beep-effect/inventory-import/actions/runs/47384309257)
+and [December 5](https://github.com/beep-effect/inventory-import/actions/runs/47547285419): two consecutive nights of seven.
