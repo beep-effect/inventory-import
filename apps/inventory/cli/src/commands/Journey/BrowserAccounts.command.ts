@@ -32,7 +32,7 @@ const accounts = Effect.fnUntraced(function* (input: {
     input.page.getByRole("button", { name: input.member }).click()
   )
   yield* step("Could not open Accounts on this browser.")(() =>
-    input.page.getByRole("menuitem", { name: "Accounts on this browser" }).click()
+    input.page.getByRole("menuitem", { name: "Accounts on this browser", exact: true }).click()
   )
 })
 

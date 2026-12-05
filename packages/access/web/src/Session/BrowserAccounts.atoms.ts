@@ -24,7 +24,7 @@ const load = (input: { readonly path: string; readonly init: RequestInit }) =>
     credentials: "same-origin",
     cache: "no-store",
     redirect: "error",
-    referrerPolicy: "no-referrer"
+    referrerPolicy: "same-origin"
   }).pipe(
     Effect.mapError(refused),
     Effect.flatMap((response) =>

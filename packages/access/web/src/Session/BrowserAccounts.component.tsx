@@ -12,6 +12,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 
 import { SignInFeatures, SignUpOffer } from "@inventory/access-contract/Session/values/SignInFeatures.value"
+import type { UserId } from "@inventory/kernel/Ids"
 import { Button } from "@inventory/ui/components/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@inventory/ui/components/dialog"
 
@@ -21,10 +22,34 @@ import { ShownForm } from "../SignIn/values/ShownForm.value.ts"
 import { browserAccounts, browserAccountsOpen, changeBrowserAccount, rememberAccount } from "./BrowserAccounts.atoms.ts"
 import { sessionView, stalePage } from "./Session.atoms.ts"
 
+function AccountAction({
+  current,
+  id,
+  name,
+  pending
+}: {
+  readonly current: UserId
+  readonly id: UserId
+  readonly name: string
+  readonly pending: boolean
+}) {
+  const change = useAtomSet(changeBrowserAccount)
+  if (id === current) return <span className="text-sm">Current account</span>
+  return (
+    <div className="flex gap-2">
+      <Button disabled={pending} onClick={() => change({ path: "select", current, account: id })}>
+        Switch to {name}
+      </Button>
+      <Button variant="outline" disabled={pending} onClick={() => change({ path: "remove", current, account: id })}>
+        Sign out {name}
+      </Button>
+    </div>
+  )
+}
+
 function AccountChoices() {
   const result = useAtomValue(browserAccounts)
   const retry = useAtomRefresh(browserAccounts)
-  const change = useAtomSet(changeBrowserAccount)
   const changing = useAtomValue(changeBrowserAccount)
   const remember = useAtomSet(rememberAccount)
   const adding = useAtomValue(rememberAccount)
@@ -54,22 +79,7 @@ function AccountChoices() {
           <li key={account.id} className="grid gap-1">
             <span>{account.name}</span>
             <span className="text-sm text-muted-foreground">{Redacted.value(account.email)}</span>
-            {account.id === current ? (
-              <span className="text-sm">Current account</span>
-            ) : (
-              <div className="flex gap-2">
-                <Button disabled={pending} onClick={() => change({ path: "select", current, account: account.id })}>
-                  Switch to {account.name}
-                </Button>
-                <Button
-                  variant="outline"
-                  disabled={pending}
-                  onClick={() => change({ path: "remove", current, account: account.id })}
-                >
-                  Sign out {account.name}
-                </Button>
-              </div>
-            )}
+            <AccountAction current={current} id={account.id} name={account.name} pending={pending} />
           </li>
         ))}
       </ul>

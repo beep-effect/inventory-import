@@ -7,6 +7,7 @@
 import { expect, layer } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import { applySetCookies } from "better-auth/cookies"
@@ -25,7 +26,7 @@ layer(signInApp(signInStart), { timeout: "60 seconds" })("shared-browser sign-ou
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
       const shared = browser("10.0.3.3")
       const jar = new Headers()
-      const cookies = () => Object.fromEntries(jar)
+      const cookies = () => R.fromEntries(jar)
       const post = (body: unknown) => ({ method: "POST", body: O.some(body), extra: cookies() }) as const
       const list = "/api/auth/browser-accounts/list"
       const current = S.Struct({ current: S.NonEmptyString })
@@ -80,7 +81,7 @@ layer(signInApp(signInStart), { timeout: "60 seconds" })("shared-browser sign-ou
       const dana = yield* shared.signIn("dana@example-works.test")
       expect(dana.status).toBe(200)
       applySetCookies(jar, dana.headers.getSetCookie())
-      const danaTab = Object.fromEntries(jar)
+      const danaTab = R.fromEntries(jar)
       const independent = yield* other.signIn("dana@example-works.test")
       expect(independent.status).toBe(200)
       const marcus = yield* shared.send("/api/auth/sign-in/email", {
@@ -90,7 +91,7 @@ layer(signInApp(signInStart), { timeout: "60 seconds" })("shared-browser sign-ou
       })
       expect(marcus.status).toBe(200)
       applySetCookies(jar, marcus.headers.getSetCookie())
-      const marcusTab = Object.fromEntries(jar)
+      const marcusTab = R.fromEntries(jar)
       const ended = yield* shared.send("/api/auth/sign-out", { method: "POST", body: O.some({}), extra: marcusTab })
       expect(ended.status).toBe(200)
       const formerDana = yield* shared.send(identity, { ...read, extra: danaTab })

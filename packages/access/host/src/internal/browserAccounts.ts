@@ -44,7 +44,14 @@ const options = {
   metadata: { noStore: true }
 }
 
-const change = (action: typeof native.endpoints.setActiveSession | typeof native.endpoints.revokeDeviceSession) =>
+type DeviceChange = (input: {
+  readonly context: AuthContext
+  readonly headers: Headers
+  readonly body: { readonly sessionToken: string }
+  readonly returnHeaders: true
+}) => Promise<{ readonly headers: Headers }>
+
+const change = (action: DeviceChange) =>
   Effect.fn("BrowserAccounts.change")(function* (input: {
     readonly context: AuthContext
     readonly headers: Headers
