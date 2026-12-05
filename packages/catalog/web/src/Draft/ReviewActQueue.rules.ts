@@ -42,17 +42,20 @@ export const waitingReviewPress: {
    * ```ts
    * import { pipe } from "effect/Function"
    * import * as O from "effect/Option"
-   * import * as S from "effect/Schema"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { RowId } from "@inventory/catalog-contract/values/RowId.id"
+   * import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
    * import { waitingReviewPress } from "@inventory/catalog-web/Draft/ReviewActQueue.rules"
    * import { QueuedReviewAct } from "@inventory/catalog-web/Draft/values/QueuedReviewAct.value"
+   * import { RequestId } from "@inventory/kernel/Ids"
    *
-   * const act = S.decodeUnknownSync(QueuedReviewAct)({
-   *   commandId: "0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c61",
-   *   command: {
-   *     _tag: "DecideRow", importId: "0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c60", row: "row-2",
-   *     step: "accept-sku", label: "Accept SKU", flags: '{"accepted":["sku"]}',
+   * const act = QueuedReviewAct.make({
+   *   commandId: RequestId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c61"),
+   *   command: DecideRow.Command.make({
+   *     importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c60"), row: RowId.make("row-2"),
+   *     step: "accept-sku", label: "Accept SKU", notice: "", flags: '{"accepted":["sku"]}',
    *     opening: 0, madeOn: 1, saw: 0, sawUndone: 0, sawGroup: 0, covered: false, asItReads: false
-   *   }
+   *   })
    * })
    * O.isNone(pipe([], waitingReviewPress(act)).follows)
    * // => true
@@ -66,19 +69,21 @@ export const waitingReviewPress: {
    *
    * ```ts
    * import * as O from "effect/Option"
-   * import * as S from "effect/Schema"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { RowId } from "@inventory/catalog-contract/values/RowId.id"
+   * import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
    * import { waitingReviewPress } from "@inventory/catalog-web/Draft/ReviewActQueue.rules"
    * import { QueuedReviewAct } from "@inventory/catalog-web/Draft/values/QueuedReviewAct.value"
    * import { ActSent } from "@inventory/catalog-web/Draft/values/ReviewActEntry.value"
    * import { RequestId } from "@inventory/kernel/Ids"
    *
-   * const act = S.decodeUnknownSync(QueuedReviewAct)({
-   *   commandId: "0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c61",
-   *   command: {
-   *     _tag: "DecideRow", importId: "0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c60", row: "row-2",
-   *     step: "accept-sku", label: "Accept SKU", flags: '{"accepted":["sku"]}',
+   * const act = QueuedReviewAct.make({
+   *   commandId: RequestId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c61"),
+   *   command: DecideRow.Command.make({
+   *     importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c60"), row: RowId.make("row-2"),
+   *     step: "accept-sku", label: "Accept SKU", notice: "", flags: '{"accepted":["sku"]}',
    *     opening: 0, madeOn: 1, saw: 0, sawUndone: 0, sawGroup: 0, covered: false, asItReads: false
-   *   }
+   *   })
    * })
    * const next = QueuedReviewAct.make({ ...act, commandId: RequestId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c62") })
    * const waiting = waitingReviewPress([ActSent.make({ act })], next)
@@ -133,18 +138,21 @@ export const applyReviewReceipt: {
    *
    * ```ts
    * import { pipe } from "effect/Function"
-   * import * as S from "effect/Schema"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { RowId } from "@inventory/catalog-contract/values/RowId.id"
+   * import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
    * import { applyReviewReceipt } from "@inventory/catalog-web/Draft/ReviewActQueue.rules"
    * import { QueuedReviewAct } from "@inventory/catalog-web/Draft/values/QueuedReviewAct.value"
    * import { ActSent } from "@inventory/catalog-web/Draft/values/ReviewActEntry.value"
+   * import { RequestId } from "@inventory/kernel/Ids"
    *
-   * const act = S.decodeUnknownSync(QueuedReviewAct)({
-   *   commandId: "0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c61",
-   *   command: {
-   *     _tag: "DecideRow", importId: "0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c60", row: "row-2",
-   *     step: "accept-sku", label: "Accept SKU", flags: '{"accepted":["sku"]}',
+   * const act = QueuedReviewAct.make({
+   *   commandId: RequestId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c61"),
+   *   command: DecideRow.Command.make({
+   *     importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c60"), row: RowId.make("row-2"),
+   *     step: "accept-sku", label: "Accept SKU", notice: "", flags: '{"accepted":["sku"]}',
    *     opening: 0, madeOn: 1, saw: 0, sawUndone: 0, sawGroup: 0, covered: false, asItReads: false
-   *   }
+   *   })
    * })
    * pipe([ActSent.make({ act })], applyReviewReceipt(act, 4)).length
    * // => 0
@@ -157,19 +165,21 @@ export const applyReviewReceipt: {
    * **Example** (Advancing the linked press to the acknowledged row version)
    *
    * ```ts
-   * import * as S from "effect/Schema"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { RowId } from "@inventory/catalog-contract/values/RowId.id"
+   * import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
    * import { applyReviewReceipt, waitingReviewPress } from "@inventory/catalog-web/Draft/ReviewActQueue.rules"
    * import { QueuedReviewAct } from "@inventory/catalog-web/Draft/values/QueuedReviewAct.value"
    * import { ActSent } from "@inventory/catalog-web/Draft/values/ReviewActEntry.value"
    * import { RequestId } from "@inventory/kernel/Ids"
    *
-   * const act = S.decodeUnknownSync(QueuedReviewAct)({
-   *   commandId: "0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c61",
-   *   command: {
-   *     _tag: "DecideRow", importId: "0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c60", row: "row-2",
-   *     step: "accept-sku", label: "Accept SKU", flags: '{"accepted":["sku"]}',
+   * const act = QueuedReviewAct.make({
+   *   commandId: RequestId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c61"),
+   *   command: DecideRow.Command.make({
+   *     importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c60"), row: RowId.make("row-2"),
+   *     step: "accept-sku", label: "Accept SKU", notice: "", flags: '{"accepted":["sku"]}',
    *     opening: 0, madeOn: 1, saw: 0, sawUndone: 0, sawGroup: 0, covered: false, asItReads: false
-   *   }
+   *   })
    * })
    * const next = QueuedReviewAct.make({ ...act, commandId: RequestId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c62") })
    * const sent = ActSent.make({ act })
