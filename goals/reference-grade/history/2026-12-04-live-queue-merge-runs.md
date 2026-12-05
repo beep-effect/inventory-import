@@ -481,3 +481,8 @@ From 12:30 through 12:46:11 UTC, GitHub recorded 33 distinct main tips with bypa
 `e8f92ef1`, leaving the current count at zero. The earlier sequence of 22 remains documented above. Count the next
 sequence in main push order from the first qualifying push after the last bypass.
 [Latest rule suite at readback](https://api.github.com/repos/beep-effect/inventory-import/rulesets/rule-suites/5593411046)
+
+The first main push at `68280b3c` also failed the slow auth test at `Auth.slow.test.ts:77`. It captured the SDK
+warning and missed the startup warning for an unset secret. The first main push at its first parent, `42d9fcc6`,
+failed the same assertion with the same missing message. The failure predates #1286. The portfolio orchestrator
+received both jobs for the Better Auth owner. [First-parent job](https://github.com/beep-effect/inventory-import/actions/runs/47521358817/job/145678223561) · [#1286 main job](https://github.com/beep-effect/inventory-import/actions/runs/47521367314/job/145678248986)
