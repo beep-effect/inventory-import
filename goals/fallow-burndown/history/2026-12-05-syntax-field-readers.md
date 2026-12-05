@@ -39,3 +39,15 @@ member passed as a value. [Reader fixtures](../../../packages/tooling/tool/cli/t
 
 The earlier paired run measures the field-reader change. The updated PR's hosted CLI suite exercises the new
 ordering case. The next merged-source complexity scan will measure the traversal and its two node readers.
+
+The initial comparison passed all 54 tests at each revision and reduced the workspace from 213 to
+211 groups. A 63-token group, `dup:aac520b0`, remained between the ontology and Effect import
+readers. Both use the same two-argument string lookup and return None for a missing or non-string
+value. The defaults and Alchemy readers had the same implementation. The latter also accepts nodes
+without source offsets. Revision `2b6986ab4` shares the lookup across all four and keeps the
+Alchemy input contract. The two new examples exercise an empty string and a numeric value.
+[Before the field-reader changes](https://github.com/beep-effect/inventory-import/actions/runs/47522399250/artifacts/15936010317) · [Remaining group](https://github.com/beep-effect/inventory-import/actions/runs/47522399250/artifacts/15935626887)
+
+The follow-up compares `1684ae64d` and `2b6986ab4` using the same ontology ordering fixture,
+four consumer suites, and Fallow's full duplicate scan. It collects Istanbul coverage at each
+revision so the change in the ontology traversal can also be measured.
