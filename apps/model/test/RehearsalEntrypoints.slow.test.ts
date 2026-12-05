@@ -116,8 +116,8 @@ it.effect(
       readonly Catalog: DurableObjectNamespace<CatalogRehearsalTarget>
       readonly Usage: DurableObjectNamespace<UsageRehearsalTarget>
     }>(targetName)
-    const originalDefault = yield* Effect.promise(() => source.getExport())
-    const defaultReply = yield* Effect.promise(() => originalDefault.defaultFixture())
+    const defaultResponse = yield* Effect.promise(() => source.fetch("/"))
+    const defaultReply = yield* Effect.promise(() => defaultResponse.text())
     expect(defaultReply).toBe("original default export")
     const originalBindings = yield* Effect.promise(() => source.getEnv())
     const namedReply = yield* Effect.promise(() => originalBindings.Unrelated.getByName("untouched").namedFixture())

@@ -61,8 +61,7 @@ export { OriginalCatalogDomain as "Catalog.Domain", OriginalUsageDomain as "Usag
 
 /** The unchanged default entrypoint from the reviewed artifact. */
 export default class OriginalWorker extends WorkerEntrypoint {
-  // A plain value would come back synchronously through the test runtime's proxy; a Promise keeps the call awaited.
-  defaultFixture(): Promise<string> {
-    return Effect.runPromise(Effect.succeed("original default export"))
+  override fetch(): Response {
+    return new Response("original default export")
   }
 }
