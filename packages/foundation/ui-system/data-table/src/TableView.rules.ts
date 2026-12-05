@@ -50,7 +50,46 @@ const lessWidth: {
  * @category getters
  */
 export const steppedAside: {
+  /**
+   * Data-last: the room and what is around the table first, for a check asked of each layout.
+   *
+   * **Example** (Every column fits a wide frame)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { ColumnLayout } from "@beep/table-schema/TableView"
+   * import { steppedAside } from "@inventory/data-table/TableView.rules"
+   *
+   * const layout = [
+   *   ColumnLayout.make({ property: PropertyApiName.make("sku"), width: O.some(120) }),
+   *   ColumnLayout.make({ property: PropertyApiName.make("note"), width: O.some(200), stepsAside: O.some(1) })
+   * ]
+   * steppedAside(1000, 40)(layout).length // => 0
+   * ```
+   */
   (room: number, around: number): (layout: ReadonlyArray<ColumnLayout>) => ReadonlyArray<PropertyApiName>
+  /**
+   * Data-first: the layout, the room and what is around the table.
+   *
+   * **Example** (The lowest place steps aside first)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { ColumnLayout } from "@beep/table-schema/TableView"
+   * import { steppedAside } from "@inventory/data-table/TableView.rules"
+   *
+   * const note = PropertyApiName.make("note")
+   * const layout = [
+   *   ColumnLayout.make({ property: PropertyApiName.make("sku"), width: O.some(120) }),
+   *   ColumnLayout.make({ property: PropertyApiName.make("name") }),
+   *   ColumnLayout.make({ property: note, width: O.some(200), stepsAside: O.some(1) }),
+   *   ColumnLayout.make({ property: PropertyApiName.make("price"), width: O.some(100), stepsAside: O.some(2) })
+   * ]
+   * steppedAside(layout, 500, 40) // => [note]
+   * ```
+   */
   (layout: ReadonlyArray<ColumnLayout>, room: number, around: number): ReadonlyArray<PropertyApiName>
 } = dual(3, (layout: ReadonlyArray<ColumnLayout>, room: number, around: number): ReadonlyArray<PropertyApiName> => {
   const all = around + A.reduce(layout, 0, plusWidth)
@@ -72,7 +111,46 @@ export const steppedAside: {
  * @category constructors
  */
 export const initialView: {
+  /**
+   * Data-last: the room and what is around the table first, for a pipe from the layout.
+   *
+   * **Example** (A wide frame hides nothing)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import * as O from "effect/Option"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { ColumnLayout } from "@beep/table-schema/TableView"
+   * import { initialView } from "@inventory/data-table/TableView.rules"
+   *
+   * const layout = A.make(
+   *   ColumnLayout.make({ property: PropertyApiName.make("sku"), width: O.some(120) }),
+   *   ColumnLayout.make({ property: PropertyApiName.make("note"), width: O.some(200), stepsAside: O.some(1) })
+   * )
+   * A.map(initialView(1000, 40)(layout).columns, (column) => column.hidden) // => [false, false]
+   * ```
+   */
   (room: number, around: number): (layout: A.NonEmptyReadonlyArray<ColumnLayout>) => TableView
+  /**
+   * Data-first: the layout, the room and what is around the table.
+   *
+   * **Example** (A column that does not fit opens hidden)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import * as O from "effect/Option"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { ColumnLayout } from "@beep/table-schema/TableView"
+   * import { initialView } from "@inventory/data-table/TableView.rules"
+   *
+   * const layout = A.make(
+   *   ColumnLayout.make({ property: PropertyApiName.make("sku"), width: O.some(120) }),
+   *   ColumnLayout.make({ property: PropertyApiName.make("name") }),
+   *   ColumnLayout.make({ property: PropertyApiName.make("note"), width: O.some(200), stepsAside: O.some(1) })
+   * )
+   * A.map(initialView(layout, 400, 40).columns, (column) => column.hidden) // => [false, false, true]
+   * ```
+   */
   (layout: A.NonEmptyReadonlyArray<ColumnLayout>, room: number, around: number): TableView
 } = dual(3, (layout: A.NonEmptyReadonlyArray<ColumnLayout>, room: number, around: number): TableView => {
   const aside = steppedAside(layout, room, around)
@@ -533,7 +611,50 @@ export const iconRoom = (view: TableView): number => (view.typeIcons ? typeIconR
  * @category getters
  */
 export const shownWidths: {
+  /**
+   * Data-last: the room and what is around the table first, for a pipe from the view.
+   *
+   * **Example** (A narrow frame still gives the flexible column its least)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import * as O from "effect/Option"
+   * import { pipe } from "effect/Function"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { ColumnView, TableView } from "@beep/table-schema/TableView"
+   * import { shownWidths } from "@inventory/data-table/TableView.rules"
+   *
+   * const view = TableView.make({
+   *   columns: [
+   *     ColumnView.make({ property: PropertyApiName.make("sku"), width: O.some(120) }),
+   *     ColumnView.make({ property: PropertyApiName.make("name") })
+   *   ]
+   * })
+   * A.map(pipe(view, shownWidths(100, 40)), ([, width]) => width) // => [120, 160]
+   * ```
+   */
   (room: number, around: number): (view: TableView) => ReadonlyArray<readonly [PropertyApiName, number]>
+  /**
+   * Data-first: the view, the room and what is around the table.
+   *
+   * **Example** (The column with no width takes the room left)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import * as O from "effect/Option"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { ColumnView, TableView } from "@beep/table-schema/TableView"
+   * import { shownWidths } from "@inventory/data-table/TableView.rules"
+   *
+   * const view = TableView.make({
+   *   columns: [
+   *     ColumnView.make({ property: PropertyApiName.make("sku"), width: O.some(120) }),
+   *     ColumnView.make({ property: PropertyApiName.make("name") })
+   *   ]
+   * })
+   * A.map(shownWidths(view, 500, 40), ([, width]) => width) // => [120, 340]
+   * ```
+   */
   (view: TableView, room: number, around: number): ReadonlyArray<readonly [PropertyApiName, number]>
 } = dual(3, (view: TableView, room: number, around: number): ReadonlyArray<readonly [PropertyApiName, number]> => {
   const shown = shownColumns(view)
@@ -604,7 +725,51 @@ export const placeHeld = <C extends { readonly width: number; readonly pin: Colu
  * @category getters
  */
 export const shownLayout: {
+  /**
+   * Data-last: the room and what is around the table first, for a pipe from the view.
+   *
+   * **Example** (A held column is drawn first)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import * as O from "effect/Option"
+   * import { pipe } from "effect/Function"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { ColumnView, TableView } from "@beep/table-schema/TableView"
+   * import { shownLayout } from "@inventory/data-table/TableView.rules"
+   *
+   * const view = TableView.make({
+   *   columns: [
+   *     ColumnView.make({ property: PropertyApiName.make("name"), width: O.some(200) }),
+   *     ColumnView.make({ property: PropertyApiName.make("sku"), width: O.some(120), pin: "Start" })
+   *   ]
+   * })
+   * A.map(pipe(view, shownLayout(1000, 40)), (column) => column.width) // => [120, 200]
+   * ```
+   */
   (room: number, around: number): (view: TableView) => ReadonlyArray<LaidOut>
+  /**
+   * Data-first: the view, the room and what is around the table.
+   *
+   * **Example** (The second held column sticks after the first)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import * as O from "effect/Option"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { ColumnView, TableView } from "@beep/table-schema/TableView"
+   * import { shownLayout } from "@inventory/data-table/TableView.rules"
+   *
+   * const view = TableView.make({
+   *   columns: [
+   *     ColumnView.make({ property: PropertyApiName.make("sku"), width: O.some(120), pin: "Start" }),
+   *     ColumnView.make({ property: PropertyApiName.make("code"), width: O.some(80), pin: "Start" }),
+   *     ColumnView.make({ property: PropertyApiName.make("name"), width: O.some(200) })
+   *   ]
+   * })
+   * A.map(shownLayout(view, 1000, 40), (column) => column.offset) // => [0, 120, 0]
+   * ```
+   */
   (view: TableView, room: number, around: number): ReadonlyArray<LaidOut>
 } = dual(3, (view: TableView, room: number, around: number): ReadonlyArray<LaidOut> =>
   placeHeld(
@@ -836,7 +1001,42 @@ export const moveColumn: {
  * @category combinators
  */
 export const reorderColumns: {
+  /**
+   * Data-last: the definition's view and the new order first, for a pipe from the view.
+   *
+   * **Example** (A move out of the held columns is refused)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { ColumnView, TableView } from "@beep/table-schema/TableView"
+   * import { reorderColumns } from "@inventory/data-table/TableView.rules"
+   *
+   * const sku = PropertyApiName.make("sku")
+   * const name = PropertyApiName.make("name")
+   * const view = TableView.make({ columns: [ColumnView.make({ property: sku, pin: "Start" }), ColumnView.make({ property: name })] })
+   * pipe(view, reorderColumns(view, [name, sku])) // => O.none()
+   * ```
+   */
   (base: TableView, order: ReadonlyArray<PropertyApiName>): (view: TableView) => O.Option<TableView>
+  /**
+   * Data-first: the view, the definition's view and the new order.
+   *
+   * **Example** (Swap two columns)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { ColumnView, TableView } from "@beep/table-schema/TableView"
+   * import { reorderColumns } from "@inventory/data-table/TableView.rules"
+   *
+   * const sku = PropertyApiName.make("sku")
+   * const name = PropertyApiName.make("name")
+   * const view = TableView.make({ columns: [ColumnView.make({ property: sku }), ColumnView.make({ property: name })] })
+   * O.map(reorderColumns(view, view, [name, sku]), (moved) => moved.columns[0].property) // => O.some(name)
+   * ```
+   */
   (view: TableView, base: TableView, order: ReadonlyArray<PropertyApiName>): O.Option<TableView>
 } = dual(3, (view: TableView, base: TableView, order: ReadonlyArray<PropertyApiName>): O.Option<TableView> => {
   const slots = A.filterMap(
@@ -874,7 +1074,42 @@ export const reorderColumns: {
  * @category getters
  */
 export const runOf: {
+  /**
+   * Data-last: the definition's view and the column first, for a pipe from the view.
+   *
+   * **Example** (A column the person held moves among the held)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { ColumnView, TableView } from "@beep/table-schema/TableView"
+   * import { runOf } from "@inventory/data-table/TableView.rules"
+   *
+   * const sku = PropertyApiName.make("sku")
+   * const name = PropertyApiName.make("name")
+   * const base = TableView.make({ columns: [ColumnView.make({ property: sku }), ColumnView.make({ property: name })] })
+   * const view = TableView.make({ columns: [ColumnView.make({ property: name, pin: "Start" }), ColumnView.make({ property: sku })] })
+   * pipe(view, runOf(base, name)) // => "Start"
+   * ```
+   */
   (base: TableView, property: PropertyApiName): (view: TableView) => ColumnRun
+  /**
+   * Data-first: the view, the definition's view and the column.
+   *
+   * **Example** (A column the definition holds does not move)
+   *
+   * ```ts
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { ColumnView, TableView } from "@beep/table-schema/TableView"
+   * import { runOf } from "@inventory/data-table/TableView.rules"
+   *
+   * const sku = PropertyApiName.make("sku")
+   * const view = TableView.make({
+   *   columns: [ColumnView.make({ property: sku, pin: "Start" }), ColumnView.make({ property: PropertyApiName.make("name") })]
+   * })
+   * runOf(view, view, sku) // => "Held"
+   * ```
+   */
   (view: TableView, base: TableView, property: PropertyApiName): ColumnRun
 } = dual(3, (view: TableView, base: TableView, property: PropertyApiName): ColumnRun =>
   heldByDefinition(base, property)
@@ -898,7 +1133,42 @@ interface ListedColumn {
  * @category getters
  */
 export const stepInList: {
+  /**
+   * Data-last: the column's id and the step first, for a check asked of the list.
+   *
+   * **Example** (A step never crosses into the held run)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { stepInList } from "@inventory/data-table/TableView.rules"
+   *
+   * stepInList("name", -1)([
+   *   { id: "sku", run: "Held" },
+   *   { id: "name", run: "None" }
+   * ]) // => O.none()
+   * ```
+   */
   (id: string, by: -1 | 1): (listed: ReadonlyArray<ListedColumn>) => O.Option<ReadonlyArray<string>>
+  /**
+   * Data-first: the listed columns, the column's id and the step.
+   *
+   * **Example** (Step a column down past its neighbour)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { stepInList } from "@inventory/data-table/TableView.rules"
+   *
+   * stepInList(
+   *   [
+   *     { id: "sku", run: "Held" },
+   *     { id: "name", run: "None" },
+   *     { id: "note", run: "None" }
+   *   ],
+   *   "name",
+   *   1
+   * ) // => O.some(["sku", "note", "name"])
+   * ```
+   */
   (listed: ReadonlyArray<ListedColumn>, id: string, by: -1 | 1): O.Option<ReadonlyArray<string>>
 } = dual(3, (listed: ReadonlyArray<ListedColumn>, id: string, by: -1 | 1): O.Option<ReadonlyArray<string>> =>
   O.flatMap(
@@ -1010,6 +1280,27 @@ export const leavesRoom: {
  * @category getters
  */
 export const heldInRoom: {
+  /**
+   * Data-last: the definition's view and the room first, for a pipe from the view.
+   *
+   * **Example** (A wide frame lets nothing go)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { ColumnView, TableView } from "@beep/table-schema/TableView"
+   * import { heldInRoom } from "@inventory/data-table/TableView.rules"
+   *
+   * const view = TableView.make({
+   *   columns: [
+   *     ColumnView.make({ property: PropertyApiName.make("sku"), width: O.some(200), pin: "Start" }),
+   *     ColumnView.make({ property: PropertyApiName.make("note"), width: O.some(400) })
+   *   ]
+   * })
+   * pipe(view, heldInRoom(view, 2000)).released.length // => 0
+   * ```
+   */
   (
     base: TableView,
     room: number
@@ -1017,6 +1308,37 @@ export const heldInRoom: {
     readonly view: TableView
     readonly released: ReadonlyArray<PropertyApiName>
   }
+  /**
+   * Data-first: the view, the definition's view and the room.
+   *
+   * **Example** (The person's pin goes before the definition's)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { ColumnView, TableView } from "@beep/table-schema/TableView"
+   * import { heldInRoom } from "@inventory/data-table/TableView.rules"
+   *
+   * const sku = PropertyApiName.make("sku")
+   * const name = PropertyApiName.make("name")
+   * const note = PropertyApiName.make("note")
+   * const base = TableView.make({
+   *   columns: [
+   *     ColumnView.make({ property: sku, width: O.some(200), pin: "Start" }),
+   *     ColumnView.make({ property: name, width: O.some(300) }),
+   *     ColumnView.make({ property: note, width: O.some(400) })
+   *   ]
+   * })
+   * const view = TableView.make({
+   *   columns: [
+   *     ColumnView.make({ property: sku, width: O.some(200), pin: "Start" }),
+   *     ColumnView.make({ property: name, width: O.some(300), pin: "Start" }),
+   *     ColumnView.make({ property: note, width: O.some(400) })
+   *   ]
+   * })
+   * heldInRoom(view, base, 600).released // => [name]
+   * ```
+   */
   (
     view: TableView,
     base: TableView,
@@ -1196,7 +1518,44 @@ export const unpinColumn: {
  * @category getters
  */
 export const widthRange: {
+  /**
+   * Data-last: the column and the room first, for a pipe from the view.
+   *
+   * **Example** (A held column leaves the others less)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { ColumnView, TableView } from "@beep/table-schema/TableView"
+   * import { widthRange } from "@inventory/data-table/TableView.rules"
+   *
+   * const name = PropertyApiName.make("name")
+   * const view = TableView.make({
+   *   columns: [
+   *     ColumnView.make({ property: PropertyApiName.make("sku"), width: O.some(100), pin: "Start" }),
+   *     ColumnView.make({ property: name, width: O.some(200) })
+   *   ]
+   * })
+   * pipe(view, widthRange(name, 500)) // => [48, 400]
+   * ```
+   */
   (property: PropertyApiName, room: number): (view: TableView) => readonly [number, number]
+  /**
+   * Data-first: the view, the column and the room.
+   *
+   * **Example** (With nothing held the range is the whole of it)
+   *
+   * ```ts
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { ColumnView, TableView } from "@beep/table-schema/TableView"
+   * import { widthRange } from "@inventory/data-table/TableView.rules"
+   *
+   * const sku = PropertyApiName.make("sku")
+   * const view = TableView.make({ columns: [ColumnView.make({ property: sku }), ColumnView.make({ property: PropertyApiName.make("name") })] })
+   * widthRange(view, sku, 500) // => [48, 800]
+   * ```
+   */
   (view: TableView, property: PropertyApiName, room: number): readonly [number, number]
 } = dual(3, (view: TableView, property: PropertyApiName, room: number): readonly [number, number] => {
   const without = withColumns(
@@ -1521,7 +1880,30 @@ export const drawnEdge = (frame: DragFrame): number => {
  * @category getters
  */
 export const widthForEdge: {
+  /**
+   * Data-last: the frame and the range first, for a pipe from the pointer's place.
+   *
+   * **Example** (A width under the least is held to it)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import { widthForEdge } from "@inventory/data-table/TableView.rules"
+   *
+   * pipe(120, widthForEdge({ before: 100, after: 300, frame: 400 }, [48, 800])) // => 48
+   * ```
+   */
   (frame: Omit<DragFrame, "own">, range: readonly [number, number]): (edge: number) => number
+  /**
+   * Data-first: the pointer's place, the frame and the range.
+   *
+   * **Example** (A table wider than its frame is drawn at its set widths)
+   *
+   * ```ts
+   * import { widthForEdge } from "@inventory/data-table/TableView.rules"
+   *
+   * widthForEdge(250, { before: 100, after: 300, frame: 400 }, [48, 800]) // => 150
+   * ```
+   */
   (edge: number, frame: Omit<DragFrame, "own">, range: readonly [number, number]): number
 } = dual(3, (edge: number, frame: Omit<DragFrame, "own">, range: readonly [number, number]): number => {
   const plain = edge - frame.before

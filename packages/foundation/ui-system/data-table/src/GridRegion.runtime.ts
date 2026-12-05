@@ -97,7 +97,32 @@ const isBodyRow = (row: Element): boolean => {
  * @category getters
  */
 export const readOutline: {
+  /**
+   * Data-last: the body's lines first, for reading each region.
+   *
+   * **Example** (Read the outlines of every drawn table)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import * as O from "effect/Option"
+   * import { readOutline } from "@inventory/data-table/GridRegion.runtime"
+   *
+   * export const outlines = (regions: ReadonlyArray<Element>) => A.map(regions, readOutline(O.none()))
+   * ```
+   */
   (body: O.Option<BodyLines>): (region: Element) => O.Option<GridOutline>
+  /**
+   * Data-first: the region and the body's lines.
+   *
+   * **Example** (Ask whether a heading row is drawn yet)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { readOutline } from "@inventory/data-table/GridRegion.runtime"
+   *
+   * export const isDrawn = (region: Element): boolean => O.isSome(readOutline(region, O.none()))
+   * ```
+   */
   (region: Element, body: O.Option<BodyLines>): O.Option<GridOutline>
 } = dual(2, (region: Element, body: O.Option<BodyLines>): O.Option<GridOutline> => {
   const drawn = rows(region)
@@ -315,20 +340,144 @@ export interface GridRegionKit {
    * that edits does with Enter, F2 and Ctrl+Z.
    */
   readonly onKeyDownCapture: {
+    /**
+     * Data-last: the body's lines and the editing first, for the listener the region is given.
+     *
+     * **Example** (The keys of a table that reads)
+     *
+     * ```ts
+     * import * as O from "effect/Option"
+     * import type { GridRegionKit } from "@inventory/data-table/GridRegion.runtime"
+     *
+     * export const listeners = (kit: GridRegionKit) => ({ onKeyDownCapture: kit.onKeyDownCapture(O.none(), O.none()) })
+     * ```
+     */
     (body: O.Option<BodyLines>, edit: O.Option<GridEdit>): (event: React.KeyboardEvent<HTMLDivElement>) => void
+    /**
+     * Data-first: the key event, the body's lines and the editing.
+     *
+     * **Example** (The keys of a long body that draws a window of its lines)
+     *
+     * ```ts
+     * import * as O from "effect/Option"
+     * import type * as React from "react"
+     * import type { BodyLines, GridRegionKit } from "@inventory/data-table/GridRegion.runtime"
+     *
+     * export const onKey =
+     *   (kit: GridRegionKit) =>
+     *   (body: BodyLines) =>
+     *   (event: React.KeyboardEvent<HTMLDivElement>): void =>
+     *     kit.onKeyDownCapture(event, O.some(body), O.none())
+     * ```
+     */
     (event: React.KeyboardEvent<HTMLDivElement>, body: O.Option<BodyLines>, edit: O.Option<GridEdit>): void
   }
   /** A double-click on a cell: what F2 does there, for a table that edits; nothing for one that reads. */
   readonly onDoubleClick: {
+    /**
+     * Data-last: the body's lines and the editing first, for the listener the region is given.
+     *
+     * **Example** (A double-click edits in a table that edits)
+     *
+     * ```ts
+     * import * as O from "effect/Option"
+     * import type { GridEdit, GridRegionKit } from "@inventory/data-table/GridRegion.runtime"
+     *
+     * export const listeners = (kit: GridRegionKit) => (edit: GridEdit) => ({ onDoubleClick: kit.onDoubleClick(O.none(), O.some(edit)) })
+     * ```
+     */
     (body: O.Option<BodyLines>, edit: O.Option<GridEdit>): (event: React.MouseEvent<HTMLDivElement>) => void
+    /**
+     * Data-first: the mouse event, the body's lines and the editing.
+     *
+     * **Example** (Pass a double-click on)
+     *
+     * ```ts
+     * import * as O from "effect/Option"
+     * import type * as React from "react"
+     * import type { GridEdit, GridRegionKit } from "@inventory/data-table/GridRegion.runtime"
+     *
+     * export const onDouble =
+     *   (kit: GridRegionKit) =>
+     *   (edit: GridEdit) =>
+     *   (event: React.MouseEvent<HTMLDivElement>): void =>
+     *     kit.onDoubleClick(event, O.none(), O.some(edit))
+     * ```
+     */
     (event: React.MouseEvent<HTMLDivElement>, body: O.Option<BodyLines>, edit: O.Option<GridEdit>): void
   }
+  /**
+   * The focus listener: focus on a cell takes the tab stop there and tells `edit` the line it moved to; focus in a menu
+   * opened from a cell (drawn outside the region) keeps the grid holding focus.
+   */
   readonly onFocus: {
+    /**
+     * Data-last: the editing first, for the listener the region is given.
+     *
+     * **Example** (The focus listener of a table that reads)
+     *
+     * ```ts
+     * import * as O from "effect/Option"
+     * import type { GridRegionKit } from "@inventory/data-table/GridRegion.runtime"
+     *
+     * export const listeners = (kit: GridRegionKit) => ({ onFocus: kit.onFocus(O.none()) })
+     * ```
+     */
     (edit: O.Option<GridEdit>): (event: React.FocusEvent<HTMLDivElement>) => void
+    /**
+     * Data-first: the focus event and the editing.
+     *
+     * **Example** (Tell the editing which line holds focus)
+     *
+     * ```ts
+     * import * as O from "effect/Option"
+     * import type * as React from "react"
+     * import type { GridEdit, GridRegionKit } from "@inventory/data-table/GridRegion.runtime"
+     *
+     * export const onFocus =
+     *   (kit: GridRegionKit) =>
+     *   (edit: GridEdit) =>
+     *   (event: React.FocusEvent<HTMLDivElement>): void =>
+     *     kit.onFocus(event, O.some(edit))
+     * ```
+     */
     (event: React.FocusEvent<HTMLDivElement>, edit: O.Option<GridEdit>): void
   }
+  /**
+   * The blur listener: focus that leaves the grid lets it go and tells `edit` no line holds it (not when it moves into a
+   * cell's editor); focus that goes nowhere is checked a frame later, so a cell taken out of the page hands it on.
+   */
   readonly onBlur: {
+    /**
+     * Data-last: the editing first, for the listener the region is given.
+     *
+     * **Example** (The blur listener of a table that reads)
+     *
+     * ```ts
+     * import * as O from "effect/Option"
+     * import type { GridRegionKit } from "@inventory/data-table/GridRegion.runtime"
+     *
+     * export const listeners = (kit: GridRegionKit) => ({ onBlur: kit.onBlur(O.none()) })
+     * ```
+     */
     (edit: O.Option<GridEdit>): (event: React.FocusEvent<HTMLDivElement>) => void
+    /**
+     * Data-first: the focus event and the editing.
+     *
+     * **Example** (Tell the editing that focus left its lines)
+     *
+     * ```ts
+     * import * as O from "effect/Option"
+     * import type * as React from "react"
+     * import type { GridEdit, GridRegionKit } from "@inventory/data-table/GridRegion.runtime"
+     *
+     * export const onBlur =
+     *   (kit: GridRegionKit) =>
+     *   (edit: GridEdit) =>
+     *   (event: React.FocusEvent<HTMLDivElement>): void =>
+     *     kit.onBlur(event, O.some(edit))
+     * ```
+     */
     (event: React.FocusEvent<HTMLDivElement>, edit: O.Option<GridEdit>): void
   }
 }
@@ -347,7 +496,43 @@ export interface GridRegionKit {
  * @category constructors
  */
 export const gridRegion: {
+  /**
+   * Data-last: the state first, for a pipe from the registry.
+   *
+   * **Example** (Focus is not in a grid just made)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   * import * as Atom from "effect/reactivity/Atom"
+   * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+   * import { gridRegion } from "@inventory/data-table/GridRegion.runtime"
+   * import { GridState } from "@inventory/data-table/values/GridState.value"
+   *
+   * const registry = AtomRegistry.make()
+   * const state = Atom.make(GridState.make({ stop: O.none(), holding: false, pending: O.none() }))
+   * const kit = pipe(registry, gridRegion(state))
+   * O.isNone(registry.get(kit.focused)) // => true
+   * ```
+   */
   (state: Atom.Writable<GridState>): (registry: AtomRegistry.AtomRegistry) => GridRegionKit
+  /**
+   * Data-first: the registry and the state.
+   *
+   * **Example** (No line holds the stop before the table draws)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import * as Atom from "effect/reactivity/Atom"
+   * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+   * import { gridRegion } from "@inventory/data-table/GridRegion.runtime"
+   * import { GridState } from "@inventory/data-table/values/GridState.value"
+   *
+   * const registry = AtomRegistry.make()
+   * const state = Atom.make(GridState.make({ stop: O.none(), holding: false, pending: O.none() }))
+   * O.isNone(registry.get(gridRegion(registry, state).stopLine)) // => true
+   * ```
+   */
   (registry: AtomRegistry.AtomRegistry, state: Atom.Writable<GridState>): GridRegionKit
 } = dual(2, (registry: AtomRegistry.AtomRegistry, state: Atom.Writable<GridState>): GridRegionKit => {
   const update = (change: (now: GridState) => GridState) => registry.set(state, change(registry.get(state)))
