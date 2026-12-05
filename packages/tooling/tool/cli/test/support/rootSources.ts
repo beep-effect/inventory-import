@@ -51,13 +51,13 @@ export const noticesFolder = "packages/catalog/web/src/Notices"
 export const keptNoticesSource = "packages/catalog/web/src/Notices/KeptNotices.component.tsx"
 
 /**
- * Real files rule `state` of `laws block-files` is held to: the draft's files that read its state file whole and nothing
- * of it by name. The Notices module read it so until its shapes moved to `Draft/values/` (goals/ui-grammar, step 12).
+ * Real files rule `state` of `laws block-files` is held to: screens' files that read their state file whole and nothing
+ * of it by name. The draft's files read `Draft.state.ts` so until it was deleted with the old row save (web-19).
  */
-export const draftWholeReaders = [
-  "packages/catalog/web/src/Draft/Draft.atoms.ts",
-  "packages/catalog/web/src/Review/ReviewBody.component.tsx",
-  "packages/catalog/web/src/Review/ReviewDraft.atoms.ts"
+export const stateWholeReaders = [
+  "packages/catalog/web/src/Upload/Upload.atoms.ts",
+  "packages/catalog/web/src/Upload/UploadStep.screen.tsx",
+  "packages/catalog/web/src/Items/ItemEditor.atoms.ts"
 ] as const
 
 /** Workspace manifests read when the CLI resolves the real checkout's CI subjects and dependency graph. */
@@ -79,9 +79,9 @@ export const rootSources = [
   { path: reviewPropsSource, folder: false },
   { path: viewsSource, folder: false },
   { path: noticesFolder, folder: true },
-  { path: draftWholeReaders[0], folder: false },
-  { path: draftWholeReaders[1], folder: false },
-  { path: draftWholeReaders[2], folder: false },
+  { path: stateWholeReaders[0], folder: false },
+  { path: stateWholeReaders[1], folder: false },
+  { path: stateWholeReaders[2], folder: false },
   { path: workflowsFolder, folder: true },
   { path: claudeSettingsSource, folder: false },
   { path: SCHEMA_INDEX_DIRECTORY, folder: true }
