@@ -92,9 +92,9 @@ export const moduleGraph = (input: {
       }
       return { node, examples }
     })
-    const role = O.orElse(
-      O.map(api.category, ({ role }) => role),
-      () => api.tags.category
+    const role = api.category.pipe(
+      O.map(({ role }) => role),
+      O.orElse(() => api.tags.category)
     )
     const category = O.map(role, (role) => ({
       "@id": `${url}#category-${encodeURIComponent(role)}`,
@@ -156,7 +156,12 @@ export const moduleGraph = (input: {
       ...examples,
       ...R.values(
         R.fromEntries(
-          A.flatMap(exports, ({ category }) => A.map(O.toArray(category), (term) => [term["@id"], term] as const))
+          A.flatMap(exports, ({ category }) =>
+            category.pipe(
+              O.toArray,
+              A.map((term) => [term["@id"], term] as const)
+            )
+          )
         )
       ),
       ...A.flatMap(exports, ({ node, examples, overloads }) => [

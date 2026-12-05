@@ -158,15 +158,18 @@ export const publishTranslations = Effect.fn("I18n.publishTranslations")(functio
     discard: true
   }).pipe(
     Effect.onExit((exit) =>
-      Effect.flatMap(Ref.get(published), (files) => {
-        if (A.isReadonlyArrayEmpty(files)) return Effect.void
-        const finished = Exit.isSuccess(exit)
-        const heading = finished
-          ? "Original catalogs retained. Reconcile any edits before removing their recovery directories."
-          : "Translation publication stopped after installing these complete files. Their originals were retained."
-        const receipt = A.join([heading, ...A.map(files, (file) => `${file.path}: ${file.original}`)], "\n")
-        return finished ? Console.log(receipt) : Console.error(receipt)
-      })
+      published.pipe(
+        Ref.get,
+        Effect.flatMap((files) => {
+          if (A.isReadonlyArrayEmpty(files)) return Effect.void
+          const finished = Exit.isSuccess(exit)
+          const heading = finished
+            ? "Original catalogs retained. Reconcile any edits before removing their recovery directories."
+            : "Translation publication stopped after installing these complete files. Their originals were retained."
+          const receipt = A.join([heading, ...A.map(files, (file) => `${file.path}: ${file.original}`)], "\n")
+          return finished ? Console.log(receipt) : Console.error(receipt)
+        })
+      )
     )
   )
 })

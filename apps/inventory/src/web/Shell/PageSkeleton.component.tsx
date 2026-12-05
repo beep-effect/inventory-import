@@ -61,7 +61,7 @@ export function PageSkeleton(props: PageSkeletonProps) {
 /** The import page's skeleton, by its step. */
 function ImportPageSkeleton(props: { readonly params: URLSearchParams }) {
   // No import named: the upload. One named: the step the address names, the review when it names none.
-  const opened = O.isSome(UrlParams.getFirst(UrlParams.fromInput(props.params), "import"))
+  const opened = UrlParams.fromInput(props.params).pipe(UrlParams.getFirst("import"), O.isSome)
   return (
     <div className="flex h-full flex-col">
       <StepsSkeleton />

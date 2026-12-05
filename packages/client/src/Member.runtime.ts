@@ -57,12 +57,14 @@ export const askWhoIsSignedIn = (registry: AtomRegistry.AtomRegistry): void =>
  */
 export const refusedForWantOfAMember = <E>(error: E): Effect.Effect<void> =>
   S.is(NotSignedIn)(error)
-    ? Effect.flatMap(
-        Effect.serviceOption(AtomRegistry.AtomRegistry),
-        O.match({
-          onNone: () => Effect.void,
-          onSome: (registry) => Effect.sync(() => askedOnce(registry))
-        })
+    ? AtomRegistry.AtomRegistry.pipe(
+        Effect.serviceOption,
+        Effect.flatMap(
+          O.match({
+            onNone: () => Effect.void,
+            onSome: (registry) => Effect.sync(() => askedOnce(registry))
+          })
+        )
       )
     : Effect.void
 
@@ -153,9 +155,9 @@ export const notSentElsewhere = (): NotSentElsewhere => NotSentElsewhere.make({}
  * @category combinators
  */
 export const asPressed = <A, E, R>(send: Effect.Effect<A, E, R>): Effect.Effect<A, E | NotSentElsewhere, R> =>
-  Effect.flatMap(
-    Effect.serviceOption(AtomRegistry.AtomRegistry),
-    (registry): Effect.Effect<A, E | NotSentElsewhere, R> =>
+  AtomRegistry.AtomRegistry.pipe(
+    Effect.serviceOption,
+    Effect.flatMap((registry): Effect.Effect<A, E | NotSentElsewhere, R> =>
       O.match(registry, {
         onNone: () => send,
         onSome: (registry) => {
@@ -169,6 +171,7 @@ export const asPressed = <A, E, R>(send: Effect.Effect<A, E, R>): Effect.Effect<
           )
         }
       })
+    )
   )
 
 /**
@@ -209,28 +212,32 @@ const asPageMember =
     }) => Effect.Effect<void, EE>
   ) =>
   <A, E, R>(call: Effect.Effect<A, E, R>): Effect.Effect<A, E | EE, R> =>
-    Effect.flatMap(
-      Effect.serviceOption(AtomRegistry.AtomRegistry),
-      O.match({
-        onNone: () => call,
-        onSome: (registry) => {
-          const sentFor = registry.get(memberKey)
-          return Effect.catchIf(call, S.is(NotSignedIn), (refused) => {
-            askedOnce(registry)
-            return O.match(sentFor, {
-              onNone: () => Effect.fail(refused),
-              // After what is running now: an ask made while the registry is between two states is taken up first.
-              onSome: (key) =>
-                Effect.yieldNow.pipe(
-                  Effect.andThen(onceSignedInKnown(registry)),
-                  Effect.andThen(() =>
-                    O.contains(registry.get(memberKey), key) ? call : Effect.andThen(elsewhere({ registry, key }), call)
+    AtomRegistry.AtomRegistry.pipe(
+      Effect.serviceOption,
+      Effect.flatMap(
+        O.match({
+          onNone: () => call,
+          onSome: (registry) => {
+            const sentFor = registry.get(memberKey)
+            return Effect.catchIf(call, S.is(NotSignedIn), (refused) => {
+              askedOnce(registry)
+              return O.match(sentFor, {
+                onNone: () => Effect.fail(refused),
+                // After what is running now: an ask made while the registry is between two states is taken up first.
+                onSome: (key) =>
+                  Effect.yieldNow.pipe(
+                    Effect.andThen(onceSignedInKnown(registry)),
+                    Effect.andThen(() =>
+                      O.contains(registry.get(memberKey), key)
+                        ? call
+                        : Effect.andThen(elsewhere({ registry, key }), call)
+                    )
                   )
-                )
+              })
             })
-          })
-        }
-      })
+          }
+        })
+      )
     )
 
 /**

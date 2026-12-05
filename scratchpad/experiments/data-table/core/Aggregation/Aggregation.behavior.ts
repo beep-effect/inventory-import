@@ -63,10 +63,7 @@ const splitAtLastDot = (name: string): O.Option<typeof PropertyMetricKey.Encoded
 const parseMetricName = (name: string): Effect.Effect<typeof MetricKey.Encoded, SchemaIssue.Issue> =>
   name === countName
     ? Effect.succeed({ type: "Count" })
-    : Effect.mapError(
-        Effect.fromOption(splitAtLastDot(name)),
-        () => new SchemaIssue.InvalidValue({ message: 'Expected "Count" or a "<property>.<metric>" metric name' }, name)
-      )
+    : splitAtLastDot(name).pipe(Effect.fromOption, Effect.mapError(() => new SchemaIssue.InvalidValue({ message: 'Expected "Count" or a "<property>.<metric>" metric name' }, name)))
 
 const formatMetricKey = Match.type<typeof MetricKey.Encoded>().pipe(
   Match.discriminatorsExhaustive("type")({

@@ -71,10 +71,7 @@ const boundsOf = (facets: ReadonlyArray<Facet>, property: string) =>
 
 // A column's words for a value it holds, or the value as written.
 const wordsFor = (column: MenuColumn, value: unknown): string =>
-  O.getOrElse(
-    O.flatMap(column.words, (say) => say(value)),
-    () => String(value)
-  )
+  column.words.pipe(O.flatMap(say => say(value)), O.getOrElse(() => String(value)))
 
 // The kind a column is read as: today's Items reads some as a list of values (`variant: "select"`).
 const kindOf = (table: MenuBinding, column: MenuColumn): ConditionKind =>
@@ -153,10 +150,7 @@ export const GroupMenu = (props: {
 const filterColumns = (table: MenuBinding, facets: ReadonlyArray<Facet>): ReadonlyArray<FilterMenuColumn> =>
   A.filterMap(menuFields(table.columns, (column) => kindOf(table, column)), ({ column, kind, operators: offered }) => {
     const operators = A.filterMap(offered, (operator) =>
-      Result.fromOption(
-        O.map(operatorWord(kind, operator), (label) => ({ value: operator, label })),
-        () => undefined
-      )
+      operatorWord(kind, operator).pipe(O.map(label => ({ value: operator, label })), Result.fromOption(() => undefined))
     )
     if (!A.isReadonlyArrayNonEmpty(operators)) return Result.failVoid
     const options = O.match(valuesOf(facets, column.property.name), {
@@ -304,16 +298,7 @@ const RangeCalendar = (props: { readonly table: MenuBinding; readonly column: Me
 export const RangeStrip = (props: { readonly table: MenuBinding }) => (
   <>
     {A.filterMap(props.table.rangeFilters, (name) =>
-      Result.fromOption(
-        O.map(columnNamed(props.table, name), (column) =>
-          ConditionKind.is.Date(kindOf(props.table, column)) ? (
-            <RangeCalendar key={name} table={props.table} column={column} />
-          ) : (
-            <RangeSlider key={name} table={props.table} column={column} />
-          )
-        ),
-        () => undefined
-      )
+      columnNamed(props.table, name).pipe(O.map(column => ConditionKind.is.Date(kindOf(props.table, column)) ? (<RangeCalendar key={name} table={props.table} column={column}/>) : (<RangeSlider key={name} table={props.table} column={column}/>)), Result.fromOption(() => undefined))
     )}
   </>
 )

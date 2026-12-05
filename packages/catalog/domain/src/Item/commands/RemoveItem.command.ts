@@ -107,7 +107,7 @@ export const decide: {
    * const actor = Actor.make({ organizationId: "org-1", memberId: "ana", name: "Ana", role: "editor", agent: O.none() })
    * const before = ItemState.Stored.make({ organizationId: "org-1", createdBy: "ana", fields: '{"sku":"BOLT"}', version: "v1" })
    * const command = Command.make({ importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"), organizationId: "org-1", sku: "BOLT", after: "old-version" })
-   * const after = Effect.runSync(Effect.provideService(decide(command)(before), CurrentActor, actor))
+   * const after = decide(command)(before).pipe(Effect.provideService(CurrentActor, actor), Effect.runSync)
    *
    * after // => []
    * ```
@@ -131,7 +131,7 @@ export const decide: {
    * const actor = Actor.make({ organizationId: "org-1", memberId: "ana", name: "Ana", role: "editor", agent: O.none() })
    * const before = ItemState.Stored.make({ organizationId: "org-1", createdBy: "ana", fields: '{"sku":"BOLT"}', version: "v1" })
    * const command = Command.make({ importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"), organizationId: "org-1", sku: "BOLT", after: "old-version" })
-   * const after = Effect.runSync(Effect.provideService(decide(before, command), CurrentActor, actor))
+   * const after = decide(before, command).pipe(Effect.provideService(CurrentActor, actor), Effect.runSync)
    *
    * after // => []
    * ```

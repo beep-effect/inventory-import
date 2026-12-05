@@ -157,7 +157,7 @@ describe("the reasons of a row, whatever its cells hold", () => {
     })
     const bases = A.flatMap(current.rows, (row) => A.map(row.proposals, (proposed) => englishEvidence(proposed.basis)))
     expect(bases.length).toBe(2)
-    expect(Math.max(...A.map(bases, (basis) => basis.length))).toBeLessThan(600)
+    expect(A.every(bases, (basis) => basis.length < 600)).toBe(true)
   })
 
   it("say a long value by its first characters and its length, and a short one whole", () => {

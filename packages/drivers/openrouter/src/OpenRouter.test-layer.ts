@@ -79,7 +79,7 @@ export class OpenRouterTest {
      * const model = ModelId.make("scripted/primary")
      *
      * const service = OpenRouterTest.off("Disabled", model)
-     * const status = Effect.runSync(Effect.map(OpenRouter, (client) => client.status).pipe(Effect.provide(service)))
+     * const status = OpenRouter.pipe(Effect.map(client => client.status), Effect.provide(service), Effect.runSync)
      *
      * status.kind === "Off" && status.why === "Disabled"
      * // => true
@@ -102,7 +102,7 @@ export class OpenRouterTest {
      *
      * const turnOff = OpenRouterTest.off(model)
      * const service = turnOff("NoKey")
-     * const status = Effect.runSync(Effect.map(OpenRouter, (client) => client.status).pipe(Effect.provide(service)))
+     * const status = OpenRouter.pipe(Effect.map(client => client.status), Effect.provide(service), Effect.runSync)
      *
      * status.kind === "Off" && status.why === "NoKey"
      * // => true
@@ -299,7 +299,7 @@ export class OpenRouterTest {
      * }
      * const settings = OpenRouterSettings.make({ model })
      * const service = OpenRouterTest.overHttp(settings, respond, ModelPolicy.default)
-     * const status = Effect.runSync(Effect.map(OpenRouter, (client) => client.status).pipe(Effect.provide(service)))
+     * const status = OpenRouter.pipe(Effect.map(client => client.status), Effect.provide(service), Effect.runSync)
      *
      * status.kind
      * // => "Off"
@@ -330,7 +330,7 @@ export class OpenRouterTest {
      * const respond = () => new Response("{}", { status: 500 })
      * const configure = OpenRouterTest.overHttp(respond, ModelPolicy.default)
      * const service = configure(OpenRouterSettings.make({ model, enabled: false }))
-     * const status = Effect.runSync(Effect.map(OpenRouter, (client) => client.status).pipe(Effect.provide(service)))
+     * const status = OpenRouter.pipe(Effect.map(client => client.status), Effect.provide(service), Effect.runSync)
      *
      * status.kind === "Off" && status.why === "Disabled"
      * // => true

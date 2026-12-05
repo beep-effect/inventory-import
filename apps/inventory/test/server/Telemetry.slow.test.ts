@@ -6,6 +6,7 @@ import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as Layer from "effect/Layer"
+import * as Num from "effect/Number"
 import * as Scheduler from "effect/Scheduler"
 import type * as Scope from "effect/Scope"
 import * as TestClock from "effect/testing/TestClock"
@@ -86,7 +87,8 @@ it.effect(
     const afterFirst = attempts.length
     expect(afterFirst).toBeGreaterThan(0)
     expect(A.some(attempts, ({ url, at }) => url === firstUrl && at === 1000)).toBe(true)
-    const lastMiss = Math.max(...A.map(attempts, ({ at }) => at))
+    const misses = A.map(attempts, ({ at }) => at)
+    const lastMiss = A.isReadonlyArrayNonEmpty(misses) ? A.max(misses, Num.Order) : -Infinity
     // The miss is remembered: two more requests answer, and neither tries the collector.
     expect((yield* ask()).status).toBe(200)
     yield* TestClock.setTime(lastMiss + 30_000)

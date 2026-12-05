@@ -304,9 +304,9 @@ export const ImportReviewLive = ImportReview.toLayer(
       })
       const compared = yield* store.compared({ importId, staging: staged })
       // `staged` is read exactly when nothing is written of the start, so the start or the staging names the file.
-      const named = O.orElse(
-        O.map(written.start, (start) => start.fileName),
-        () => O.map(staged, (event) => event.fileName)
+      const named = written.start.pipe(
+        O.map((start) => start.fileName),
+        O.orElse(() => O.map(staged, (event) => event.fileName))
       )
       if (O.isNone(named)) return yield* notThere
       const fileName = named.value

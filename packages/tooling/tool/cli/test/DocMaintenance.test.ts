@@ -43,7 +43,10 @@ const extractFindings = Effect.fn("DocMaintenanceTest.extractFindings")(function
   return yield* repo.json(DocPackageFindings)(repo.join(repo.cwd, `.data/docs/${law}.json`))
 })
 const withExtractor = <Value, Error, Services>(test: Effect.Effect<Value, Error, Services>) =>
-  Effect.flatMap(Layer.build(DocExtractorLive), (extractor) => Effect.provideContext(test, extractor))
+  DocExtractorLive.pipe(
+    Layer.build,
+    Effect.flatMap((extractor) => Effect.provideContext(test, extractor))
+  )
 
 const source = A.join(
   [
