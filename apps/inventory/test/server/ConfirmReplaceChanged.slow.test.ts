@@ -16,6 +16,7 @@ import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
@@ -67,7 +68,10 @@ layer(TypedApp)("a Confirm whose replacement target was edited after the preview
       const insert = yield* Effect.fromOption(A.findFirst(storedBefore, (item) => item.sku === "SHH-9574"))
       // Another tab edits that item on the Items page.
       yield* client.items
-        .edit({ params: { id: insert.id }, payload: ItemEdit.make({ ...insert, name: "Oak Foam Insert, edited" }) })
+        .edit({
+          params: { id: insert.id },
+          payload: ItemEdit.make(Struct.assign(insert, { name: "Oak Foam Insert, edited" }))
+        })
         .pipe(marcus)
       // Confirm, pressed on the preview read before the edit.
       const refused = yield* client.imports

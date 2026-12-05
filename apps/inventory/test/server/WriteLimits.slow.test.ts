@@ -10,6 +10,7 @@ import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import type { BadRequestProblem, InternalServerErrorProblem } from "effect/http-api/HttpApiError"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 import type { HttpClientError } from "effect/http/HttpClientError"
@@ -416,10 +417,11 @@ layer(App)("a confirm of a file of 50,000 rows", (it) => {
         })
       )
       // The last of the 150,000 created rows is not the one there: nothing is written.
-      const other = ItemsAsRead.cases.Performed.make({
-        ...everything,
-        created: A.append(A.dropRight(everything.created, 1), { rowNumber: 1, part: 1 })
-      })
+      const other = ItemsAsRead.cases.Performed.make(
+        Struct.assign(everything, {
+          created: A.append(A.dropRight(everything.created, 1), { rowNumber: 1, part: 1 })
+        })
+      )
       const refused = yield* store.commit(write("00000000-0000-4000-8000-0000000000c0", other))
       const done = yield* store.commit(write("00000000-0000-4000-8000-0000000000c1", everything))
       const held = yield* savedFor(id)

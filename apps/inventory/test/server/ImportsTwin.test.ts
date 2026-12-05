@@ -28,6 +28,7 @@ import type { SchemaError } from "effect/Schema"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import type { BadRequestProblem, InternalServerErrorProblem } from "effect/http-api/HttpApiError"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 import type { HttpClientError } from "effect/http/HttpClientError"
@@ -317,13 +318,14 @@ const storedItemsOf = Effect.fnUntraced(function* (
     rows,
     (row, at) =>
       Effect.map(S.decodeEffect(itemText)(row.fields), (fields) =>
-        StoredItem.make({
-          ...fields,
-          id: ItemId.make(`00000000-0000-4000-8000-${Str.padStart(12, "0")(`${at + 1}`)}`),
-          createdAt: DateTime.makeUnsafe("2026-01-01T00:00:00Z"),
-          createdBy: marcus.name,
-          revision: 1
-        })
+        StoredItem.make(
+          Struct.assign(fields, {
+            id: ItemId.make(`00000000-0000-4000-8000-${Str.padStart(12, "0")(`${at + 1}`)}`),
+            createdAt: DateTime.makeUnsafe("2026-01-01T00:00:00Z"),
+            createdBy: marcus.name,
+            revision: 1
+          })
+        )
       ),
     { concurrency: 1 }
   )
@@ -382,10 +384,11 @@ it.effect(
       readonly storedItems: ReadonlyArray<StoredItem>
     }): Effect.fn.Return<Opened> {
       const compared = { table, storedItems: A.map(input.storedItems, fieldsOf), createdIds: [], suggestions: [] }
-      yield* Ref.update(Context.get(drafts, DraftRowsMemory).ref, (state) => ({
-        ...state,
-        compared: HashMap.set(state.compared, input.importId, compared)
-      }))
+      yield* Ref.update(Context.get(drafts, DraftRowsMemory).ref, (state) =>
+        Struct.assign(state, {
+          compared: HashMap.set(state.compared, input.importId, compared)
+        })
+      )
       const initial = review({
         formatters: englishReviewFormatters,
         ...compared,

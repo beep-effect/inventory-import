@@ -15,6 +15,7 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
@@ -56,7 +57,7 @@ const Around = Layer.effect(
           : MutableRef.get(movedOnce)
             ? Effect.andThen(
                 Effect.sync(() => MutableRef.set(movedOnce, false)),
-                inner.commit(ConfirmWrite.make({ ...write, expected: write.expected + 1 }))
+                inner.commit(ConfirmWrite.make(Struct.assign(write, { expected: write.expected + 1 })))
               )
             : inner.commit(write)
       )

@@ -23,6 +23,7 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import type * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
@@ -1255,7 +1256,7 @@ it.live(
     })
     const columns = yield* encodeColumns(fieldColumnsOf([...initial, sku]))
     const match = catalogModel.command<MatchColumn.Command>()(
-      (client, input, sent) => client.MatchColumn(input, { ...sent, consistency: "strong" }),
+      (client, input, sent) => client.MatchColumn(input, Struct.assign(sent, { consistency: "strong" } as const)),
       { reactivityKeys: O.none(), shows: O.none() }
     )
     t.registry.mount(match)
@@ -1277,7 +1278,7 @@ const catalogEdit = Effect.gen(function* () {
   const { CatalogMemberApi } = yield* Effect.promise(() => import("@inventory/catalog-domain/CatalogMember.api"))
   const reader = yield* CatalogMemberApi.clientInProcess.pipe(Effect.provideContext(browser.catalogContext))
   const edit = catalogModel.command<DecideRow.Command>()(
-    (client, input, sent) => client.DecideRow(input, { ...sent, consistency: "strong" }),
+    (client, input, sent) => client.DecideRow(input, Struct.assign(sent, { consistency: "strong" } as const)),
     { reactivityKeys: O.none(), shows: O.none() }
   )
   browser.registry.mount(edit)

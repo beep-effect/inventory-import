@@ -22,6 +22,7 @@ import * as Path from "effect/Path"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import type { D1QueryResult } from "@alchemy.run/cloudflare/D1/ApplyMigrations"
 import { makeD1MigrationExecutor } from "@alchemy.run/cloudflare/D1/ApplyMigrations"
@@ -153,7 +154,7 @@ const fromFlat = Effect.fnUntraced(function* (
   const after = yield* ledger(executor)
   // Every row the flat folder applied is the same row under its folder's name: same id, hash and time.
   expect(A.take(after, count)).toEqual(
-    A.map(before, (row, index) => LedgerRow.make({ ...row, name: A.getUnsafe(folders, index) }))
+    A.map(before, (row, index) => LedgerRow.make(Struct.assign(row, { name: A.getUnsafe(folders, index) })))
   )
   // The rest of the fourteen applied once each, after them.
   expect(A.map(A.take(after, 14), (row) => row.name)).toEqual(folders)

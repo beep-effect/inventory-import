@@ -23,6 +23,7 @@ import * as Order from "effect/Order"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
@@ -488,7 +489,7 @@ const heldOnD1 = Effect.fn("ImportBatchStoreTest.heldOnD1")(function* (of: {
       byOutcome
     ),
     changes: A.sort(
-      A.map(changes, (row) => BatchChange.make({ ...row })),
+      A.map(changes, (row) => BatchChange.make(Struct.assign(row, {}))),
       byChange
     ),
     lines: A.sort(
