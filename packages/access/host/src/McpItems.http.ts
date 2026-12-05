@@ -267,7 +267,15 @@ const answerMcp = (auth: BetterAuthShape) =>
 export const McpRoute = HttpRouter.use(
   Effect.fn("Mcp.mount")(function* (router) {
     const auth = yield* BetterAuth
-    yield* router.add("POST", "/mcp", answerMcp(auth))
+    const directory = yield* MemberDirectory
+    const items = yield* McpItemSource
+    const handle = answerMcp(auth)
+    yield* router.add("POST", "/mcp", (request) =>
+      handle(request).pipe(
+        Effect.provideService(MemberDirectory, directory),
+        Effect.provideService(McpItemSource, items)
+      )
+    )
   })
 )
 
