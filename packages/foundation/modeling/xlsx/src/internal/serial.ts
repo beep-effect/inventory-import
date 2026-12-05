@@ -66,10 +66,9 @@ const cut = (serial: number): number => {
   return Str.includes("e")(text) || !Str.includes(".")(text) ? serial : Number(Str.slice(0, -1)(text))
 }
 
-/** The calendar fields of a serial in a date system. `serial` is 0 or more. */
-export const partsOf = (input: { readonly serial: number; readonly date1904: boolean }): SerialParts => {
-  const { date1904 } = input
-  const value = cut(input.serial)
+/** Split the stored fraction into clock fields, carrying a rounded midnight into the next serial day. */
+const serialTime = (serial: number) => {
+  const value = cut(serial)
   let days = Math.trunc(value)
   let seconds = Math.floor(86_400 * (value - days))
   let fraction = 86_400 * (value - days) - seconds
@@ -85,8 +84,13 @@ export const partsOf = (input: { readonly serial: number; readonly date1904: boo
   const second = seconds % 60
   const minute = Math.floor(seconds / 60) % 60
   const hour = Math.floor(seconds / 3600)
-  const time = { days, hour, minute, second, fraction }
-  const count = date1904 ? days + DAYS_1904 : days
+  return { days, hour, minute, second, fraction }
+}
+
+/** The calendar fields of a serial in a date system. `serial` is 0 or more. */
+export const partsOf = (input: { readonly serial: number; readonly date1904: boolean }): SerialParts => {
+  const time = serialTime(input.serial)
+  const count = input.date1904 ? time.days + DAYS_1904 : time.days
   if (count === 60) return SerialParts.make({ ...time, year: 1900, month: 2, day: 29, weekday: 3 })
   if (count === 0) return SerialParts.make({ ...time, year: 1900, month: 1, day: 0, weekday: 6 })
   const real = count > 60 ? count - 1 : count
@@ -95,32 +99,37 @@ export const partsOf = (input: { readonly serial: number; readonly date1904: boo
   return SerialParts.make({ ...time, year, month, day, weekday })
 }
 
+type CivilDate = Pick<SerialParts, "year" | "month" | "day">
+
+/** The 1900-system day number for a Gregorian date. Reject dates the arithmetic rolls into another month. */
+const gregorianSerialDay = (parts: CivilDate): O.Option<number> => {
+  if (parts.day < 1) return O.none()
+  const days = daysFromCivil(parts.year, parts.month, parts.day)
+  const [year, month, day] = civilFromDays(days)
+  if (year !== parts.year || month !== parts.month || day !== parts.day) return O.none()
+  const real = days - EPOCH_1900 + 1
+  return O.some(real >= 60 ? real + 1 : real)
+}
+
+/** Excel retained two non-Gregorian dates in its 1900 system. */
+const serialDay = (parts: CivilDate): O.Option<number> => {
+  if (parts.year === 1900) {
+    if (parts.month === 2 && parts.day === 29) return O.some(60)
+    if (parts.month === 1 && parts.day === 0) return O.some(0)
+  }
+  return gregorianSerialDay(parts)
+}
+
 /** The serial of calendar fields in a date system, or None when the sheet's calendar has no such moment. */
 export const serialOf = (input: {
-  readonly parts: {
-    readonly year: number
-    readonly month: number
-    readonly day: number
-    readonly hour: number
-    readonly minute: number
-    readonly second: number
-  }
+  readonly parts: CivilDate & Pick<SerialParts, "hour" | "minute" | "second">
   readonly date1904: boolean
 }): O.Option<number> => {
   const { parts, date1904 } = input
+  const count = serialDay(parts)
+  if (O.isNone(count)) return O.none()
+  const days = date1904 ? count.value - DAYS_1904 : count.value
   const time = (parts.hour * 3600 + parts.minute * 60 + parts.second) / 86_400
-  let count: number
-  if (parts.year === 1900 && parts.month === 2 && parts.day === 29) count = 60
-  else if (parts.year === 1900 && parts.month === 1 && parts.day === 0) count = 0
-  else {
-    if (parts.day < 1) return O.none()
-    const days = daysFromCivil(parts.year, parts.month, parts.day)
-    const [year, month, day] = civilFromDays(days)
-    if (year !== parts.year || month !== parts.month || day !== parts.day) return O.none()
-    const real = days - EPOCH_1900 + 1
-    count = real >= 60 ? real + 1 : real
-  }
-  const days = date1904 ? count - DAYS_1904 : count
   return days < 0 ? O.none() : O.some(days + time)
 }
 
