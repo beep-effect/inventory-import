@@ -483,15 +483,47 @@ const BoundedDecimal = S.BigDecimal.check(
   )
 )
 
-const DecimalFromText = PlainDecimalText.pipe(
+/**
+ * A decimal read only from its written digits: the text-only member of {@link DecimalValue}. A JSON number is
+ * refused, so a value decoded through it never went through a float.
+ *
+ * @category codecs
+ * @since 0.0.0
+ */
+export const DecimalText = PlainDecimalText.pipe(
   S.decodeTo(
     BoundedDecimal,
     SchemaTransformation.transform({
       decode: BigDecimal.fromStringUnsafe,
       encode: formatPlainDecimal
     })
-  )
+  ),
+  $I.annotate("DecimalText", { description: "A decimal read only from its written digits, never from a number." })
 )
+
+/**
+ * Runtime type of {@link DecimalText}.
+ *
+ * @category codecs
+ * @since 0.0.0
+ */
+export type DecimalText = typeof DecimalText.Type
+
+/**
+ * Companion namespace for {@link DecimalText}.
+ *
+ * @category type-level
+ * @since 0.0.0
+ */
+export declare namespace DecimalText {
+  /**
+   * Encoded form of {@link DecimalText}: the digits as written.
+   *
+   * @category type-level
+   * @since 0.0.0
+   */
+  export type Encoded = string
+}
 
 /**
  * Value of a `decimal` property: an arbitrary-precision decimal that travels as a plain decimal string.
@@ -519,7 +551,7 @@ const DecimalFromText = PlainDecimalText.pipe(
  * @since 0.0.0
  */
 export const DecimalValue = S.Union([
-  DecimalFromText,
+  DecimalText,
   // A JSON number goes straight to the decimal: its JavaScript text may carry an exponent ("1e-7"),
   // which the plain-text grammar rightly refuses.
   S.Finite.pipe(
