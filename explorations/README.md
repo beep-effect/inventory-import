@@ -137,7 +137,8 @@ A decision reaching outside its own packet may name a goal, a numbered step or a
 
 - [codemods](codemods/README.md): which codemods and deterministic lint fixes to write so a refused change is
   repaired by a command, the ledgers empty by sweep, and the checks cost less to run. Opened on 2026-12-05; a census
-  of 89 laws by how each can be repaired, a report on engines and costs, twelve decisions and a draft brief.
+  of 89 laws by how each can be repaired, a report on engines and costs and fifteen decisions. Graduated to the goal
+  `safe-fixes` (2026-12-05), not yet begun.
 
 An exploration that has graduated stays here, with its research and its decisions: the goals link to them, and
 nothing is deleted (Benjamin, 2026-11-29). `rg '^status:' explorations/*/README.md` lists where each stands.

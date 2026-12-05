@@ -6,7 +6,9 @@ description: The first goal folds four edit hooks into one that parses a file on
 
 # Brief
 
-Draft, not signed. The appetite is not set.
+Signed. Benjamin said [it matches](decisions/2026-12-05-the-codemods-brief-matches.md) on 2026-12-05, with two answers
+written in: [the appetite](decisions/2026-12-05-the-first-goal-is-about-a-week-of-lanes.md) and
+[the hook's record](decisions/2026-12-05-the-hook-records-counts-in-a-local-file.md).
 
 ## Problem
 
@@ -32,7 +34,10 @@ How often each law refuses is not known. The hooks leave no record, and 16 of 20
 
 ## Appetite
 
-Not set. It is Benjamin's to give.
+Small: about a week of lanes for the first goal. The applier, the hook and the seven fixes land as separate small
+pull requests, one sweep at a time. If folding the hooks proves harder than a week, the fixes ship in `lint:fix`
+first and the fold is cut to its own goal
+([the appetite](decisions/2026-12-05-the-first-goal-is-about-a-week-of-lanes.md)). The later goals have no appetite yet.
 
 ## Sketch
 
@@ -68,6 +73,9 @@ refuses on its own account and never fails: a fix that errs leaves the file as f
    `None` shapes of `test-asserts`, the Info of `reporting`, the spelling of `hazards`, the comment form of
    `module-headers`.
 4. `lint:fix` runs every safe fix over the changed files.
+5. The hook appends one line a call to a git-ignored file: for each law, how many places it fixed and how many it
+   refused, with no code and no path
+   ([the record](decisions/2026-12-05-the-hook-records-counts-in-a-local-file.md)).
 
 **Later goals**, in order:
 

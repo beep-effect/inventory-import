@@ -2,15 +2,17 @@
 type: Exploration
 title: Codemods and deterministic fixes
 description: Which codemods and deterministic lint fixes to write so a refused change is repaired by a command, the ledgers empty by sweep, and the checks cost less to run.
-status: active
-stage: shape
-next: Benjamin sets the appetite and says whether the brief matches; then the goal safe-fixes is seeded.
+status: graduated
+stage: graduated
+next: nothing; the goal `safe-fixes` is written and not started, and Benjamin starts it
 ---
 
 # Codemods and deterministic fixes
 
 Benjamin asked which codemods and deterministic lint fixes would raise the rate of development, speed up CI and
-make the quality checks cheaper ([capture](CAPTURE.md)). The [brief](BRIEF.md) is drafted and not signed.
+make the quality checks cheaper ([capture](CAPTURE.md)). Graduated on 2026-12-05 to the goal
+[safe-fixes](../../goals/safe-fixes/SPEC.md), when Benjamin said
+[the brief matches](decisions/2026-12-05-the-codemods-brief-matches.md). The [brief](BRIEF.md) maps four later goals.
 
 | Report | Headline |
 | --- | --- |
@@ -19,7 +21,7 @@ make the quality checks cheaper ([capture](CAPTURE.md)). The [brief](BRIEF.md) i
 
 ## Decisions
 
-Twelve, answered by Benjamin on 2026-12-05 in three rounds, each as recommended.
+Fifteen, answered by Benjamin on 2026-12-05 in four rounds, each as recommended.
 `bun run beep decisions list explorations/codemods` prints them.
 
 - [Repairs first, sweeps second, one engine later](decisions/2026-12-05-repairs-first-sweeps-second.md)
@@ -34,21 +36,22 @@ Twelve, answered by Benjamin on 2026-12-05 in three rounds, each as recommended.
 - [A rewrite that changes behaviour is reviewed](decisions/2026-12-05-a-rewrite-that-changes-behaviour-is-reviewed.md)
 - [The readonly law leaves the vendored components](decisions/2026-12-05-readonly-leaves-the-vendored-components.md)
 - [The test-asserts sweep yields the value](decisions/2026-12-05-the-test-asserts-sweep-yields-the-value.md)
+- [The first goal is about a week of lanes](decisions/2026-12-05-the-first-goal-is-about-a-week-of-lanes.md)
+- [The hook records counts in a local file](decisions/2026-12-05-the-hook-records-counts-in-a-local-file.md)
+- [The brief matches](decisions/2026-12-05-the-codemods-brief-matches.md)
 
-## Questions not yet run
+## Deferred
 
-- **The appetite** of the first goal.
-- **Whether the hook records what it fixed and refused**, a count for each law, so the next ranking rests on
-  refusals met and not on ledger sizes.
-- **Deferred to the second goal:** which reader of types a type-dependent fix uses, since ts-morph's TypeScript 6.0
-  is not the compiler CI judges with.
-- **Deferred to the first goal's own measurement:** the hook's time budget. Nothing may be measured on the
+- **To the goal `safe-fixes`, as its own measurement:** the hook's time budget. Nothing may be measured on the
   workstation while its compute limit holds.
+- **To the second goal, `typed-fixes`:** which reader of types a type-dependent fix uses, since ts-morph's
+  TypeScript 6.0 is not the compiler CI judges with.
+- **To each later goal:** its appetite.
 
 ## Goals
 
-None yet. `bun run beep docs links explorations/codemods` lists them once seeded;
-`rg -l '^from: explorations/codemods' goals/*/SPEC.md` finds their specifications.
+`bun run beep docs links explorations/codemods` lists this packet's goals and their status. The first is
+[safe-fixes](../../goals/safe-fixes/SPEC.md).
 
 ## Trail
 
@@ -56,3 +59,4 @@ None yet. `bun run beep docs links explorations/codemods` lists them once seeded
 - 2026-12-05: research 02 (engines and costs); four decisions on the engine, the one hook, type fixes and one parse.
 - 2026-12-05: research 01 (the census); four decisions on the first slice, what counts as safe, the vendored
   components and the test-asserts form. Brief drafted.
+- 2026-12-05: the appetite, the hook's record and the brief's sign-off; graduated to the goal `safe-fixes`.

@@ -1,0 +1,34 @@
+---
+type: Plan
+title: "safe-fixes, plan"
+description: The steps of the safe-fixes goal, their status, and what each waits on.
+---
+
+# Plan
+
+[SPEC](SPEC.md) holds the objective, the constraints and acceptance; the
+[brief](../../explorations/codemods/BRIEF.md) holds the sketch. Status is `todo`, `doing`, `done` or `dropped`.
+
+Not started. Benjamin starts it. Each fix names its law's row in
+[the census](../../explorations/codemods/research/01-law-census.md), which gives the rewrite; the census read some
+checks by their header alone, so each step first reads its law's check end to end and confirms the rewrite is safe.
+
+| # | Step | Waits on | Status |
+| --- | --- | --- | --- |
+| 1 | The schema of an edit and of a fix's result; the applier (overlaps refused, one oxfmt pass) and its tests | nothing | todo |
+| 2 | The one-parse runner: a file read and parsed once, given to every law that has a `fix` | 1 | todo |
+| 3 | Record the time of one call of today's four hooks on a fixed file | the compute limit | todo |
+| 4 | The one hook: fix, format, then the findings of `defaults`, `shapes` and `idioms` from the same tree; `.claude/settings.json` names it | 2 | todo |
+| 5 | The hook carries `imports`, `sort-imports` and `type-imports`; seen in a real agent edit | 4 | todo |
+| 6 | The hook's record: one line a call in a git-ignored file | 4 | todo |
+| 7 | `lint:fix` runs every safe fix through the runner | 2 | todo |
+| 8 | The fix for `option-identity`, then its sweep | 1 | todo |
+| 9 | The fix for `test-bodies`, then its sweep | 1 | todo |
+| 10 | The fix for `props-types` | 1 | todo |
+| 11 | The fix for the `None` shapes of `test-asserts`, then its sweep | 9 | todo |
+| 12 | The fix for the Info of `reporting` | 1 | todo |
+| 13 | The fix for the spelling of `hazards` | 1 | todo |
+| 14 | The fix for the comment form of `module-headers` | 1 | todo |
+| 15 | Record the time of one call of the one hook on the same file as step 3 | 3, 5 | todo |
+| 16 | The documents: `docs/laws.md`, `docs/commands.md`, `docs/agents.md` | 5, 7 | todo |
+| 17 | Close the goal: the SPEC's status, the Acceptance boxes, a closing note | all | todo |
