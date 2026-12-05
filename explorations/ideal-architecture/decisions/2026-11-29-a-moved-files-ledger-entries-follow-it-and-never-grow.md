@@ -3,6 +3,8 @@ type: Decision
 title: "in the ui-grammar goal a moved or split file's ledger entries and exceptions follow it, and the count never grows"
 date: 2026-11-29
 state: answered
+governs:
+  - packages/tooling/tool/cli/src/commands/Laws/internal/ledger.ts
 ---
 
 Raised by the dry run of 2026-11-29. The laws keep ledgers and exceptions that name files by path: 30 UI source

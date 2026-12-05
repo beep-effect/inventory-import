@@ -61,6 +61,7 @@ import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { memberPathOf } from "@inventory/model-app/HostedModel"
 import { authDatabaseOver } from "@inventory/model-app/SignIn"
 
+import { temporaryPostgres } from "../../cli/src/commands/Auth/TemporaryPostgres.resource.ts"
 import { AddressLimit } from "../../src/server/AddressLimit.service.ts"
 import { makeApp, toServe } from "../../src/server/App.layer.ts"
 import {
@@ -73,11 +74,11 @@ import {
   testOrigin,
   testSettings
 } from "./support/app.ts"
+import { checkBrowserHandoff } from "./support/scim/browserHandoff.ts"
 import { pressed } from "./support/press.ts"
 import { productRows, seedLegacyCatalog } from "./support/scim/legacy.ts"
 import { modelTransport } from "./support/scim/model.ts"
 import { trialOptions, trialSite } from "./support/scim/options.ts"
-import { trialPostgres } from "./support/scim/postgres.ts"
 import { openReview } from "./support/scim/review.ts"
 import { upgradeTrialAccounts } from "./support/scim/upgrade.ts"
 
@@ -86,11 +87,11 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
     "retains the existing cookie, stable actors and product history on a second migration",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      S.SchemaError,
+      S.SchemaError | Effect.Error<typeof temporaryPostgres>,
       D1Binding | FileSystem.FileSystem | Scope.Scope
     > {
       const source = yield* D1Binding
-      const pool = yield* trialPostgres
+      const pool = yield* temporaryPostgres
       const [empty, declared] = yield* Effect.all(
         [
           Effect.promise(() => generateDrizzleJson({})),
@@ -349,6 +350,7 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
                     Layer.provideMerge(Layer.merge(AccessAdaptersD1, guarded))
                   ),
                 auth: trialSignIn({
+                  challenge: O.none(),
                   d1: source,
                   connection: Effect.succeed(pool),
                   production: false,
@@ -720,6 +722,7 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
       expect(signedIn.status).toBe(200)
       const current = yield* Effect.promise(() => signedIn.json())
       expect(current).toMatchObject({ id: "mem_dana_northline", organizationId: "org_northline", role: "viewer" })
+      yield* checkBrowserHandoff({ site: trial, cookie: signedInCookie })
     }),
     60000
   )

@@ -1,0 +1,72 @@
+/**
+ * GitHub Actions credentials for the hosted authentication trials on the preview account.
+ * Only main may use this environment.
+ *
+ * @packageDocumentation
+ */
+
+import * as Config from "effect/Config"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+
+import * as Cloudflare from "@alchemy.run/cloudflare"
+import * as GitHub from "@alchemy.run/github"
+import * as Alchemy from "alchemy"
+import * as Secrets from "alchemy/Secrets"
+
+import { Email } from "@beep/schema/Email"
+
+import { opEnvReferences } from "./OpReferences.stack.ts"
+import { previewAccountVariable, previewTokenVariable } from "./StagePlan.rules.ts"
+import { accountIdOf } from "./internal/deployment.ts"
+
+const organization = "AUTH_INTEGRATION_NEON_ORG"
+const neonKey = "NEON_API_KEY"
+const repository = { owner: "beep-effect", repository: "inventory-import" }
+
+/**
+ * Configure the dedicated auth-integration environment from the preview profile.
+ *
+ * @category programs
+ */
+export default Alchemy.Stack(
+  "inventory-auth-trial-workflow",
+  {
+    providers: Layer.mergeAll(GitHub.providers(), Cloudflare.providers()),
+    state: Cloudflare.state(),
+    secrets: [
+      Secrets.DotEnv(),
+      opEnvReferences(() => [previewAccountVariable, previewTokenVariable, organization, neonKey])
+    ]
+  },
+  Effect.gen(function* () {
+    const accountId = yield* accountIdOf(previewAccountVariable)
+    const token = yield* Config.Redacted(previewTokenVariable)
+    const orgId = yield* Config.NonEmptyString(organization)
+    const apiKey = yield* Config.Redacted(neonKey)
+    const environment = yield* GitHub.Environment("AuthIntegration", {
+      ...repository,
+      name: "auth-integration",
+      deploymentBranchPolicy: { customBranchPolicies: ["main"] }
+    })
+    const target = { ...repository, environment }
+    yield* GitHub.Variable("PreviewAccount", { ...target, name: "CLOUDFLARE_ACCOUNT_ID", value: accountId })
+    yield* GitHub.Variable("NeonOrganization", { ...target, name: organization, value: orgId })
+    yield* GitHub.Secret("PreviewCloudflareToken", { ...target, name: "CLOUDFLARE_API_TOKEN", value: token })
+    yield* GitHub.Secret("NeonApiKey", { ...target, name: neonKey, value: apiKey })
+    // The operator supplies a fresh domain-scoped key for one proof. Applying without it retires these three secrets.
+    const sendKeyName = "AUTH_INTEGRATION_RESEND_SEND_KEY"
+    const sendKey = yield* Config.Redacted(sendKeyName).pipe(Config.option)
+    if (O.isSome(sendKey)) {
+      const senderName = "AUTH_INTEGRATION_RESEND_FROM"
+      const mailboxName = "AUTH_INTEGRATION_MAILBOX"
+      const sender = yield* Config.schema(Email, senderName)
+      const mailbox = yield* Config.schema(Email, mailboxName)
+      yield* GitHub.Secret("TrialSender", { ...target, name: senderName, value: sender })
+      yield* GitHub.Secret("TrialMailbox", { ...target, name: mailboxName, value: mailbox })
+      yield* GitHub.Secret("TrialSendingKey", { ...target, name: sendKeyName, value: sendKey.value })
+    }
+    return { environment: "auth-integration" }
+  })
+)

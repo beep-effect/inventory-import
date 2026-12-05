@@ -1,7 +1,0 @@
-{
-  "apps/model/src/ConfirmPlanSweep.host.ts": 1,
-  "apps/model/src/HostedModel.schema.ts": 4,
-  "apps/model/src/ModelWorker.main.ts": 1,
-  "apps/model/src/Telemetry.layer.ts": 1,
-  "apps/model/src/TraceSampling.config.ts": 1
-}

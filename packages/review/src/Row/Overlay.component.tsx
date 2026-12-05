@@ -31,6 +31,11 @@ import { useControls } from "../Region/RegionReader.hook.ts"
 import { Layout } from "../Region/values/Layout.value.ts"
 import { OverlayScope } from "./Overlay.atoms.ts"
 
+/**
+ * The trigger, accessible description and detail content for one review overlay.
+ *
+ * @category models
+ */
 export type OverlayProps = {
   readonly trigger: React.ReactNode
   readonly title: string
@@ -58,7 +63,11 @@ export type OverlayProps = {
   readonly card?: boolean
 }
 
-/** One-click-away detail. The same content points at its trigger on a wide screen and rises from the bottom on a phone. */
+/**
+ * One-click-away detail. The same content points at its trigger on a wide screen and rises from the bottom on a phone.
+ *
+ * @category constructors
+ */
 export function Overlay(props: OverlayProps) {
   return (
     <OverlayScope.Provider>

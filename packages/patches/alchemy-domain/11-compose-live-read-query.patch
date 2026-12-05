@@ -1,0 +1,68 @@
+Package: @alchemy.run/domain
+Applies-to: vendor/alchemy/alchemy.run-domain-480c28e.tgz
+Upstream: not yet reported
+Why: A live read dropped its read parameter when the API address already included a query.
+Remove-when: Socket requests replace the read parameter, preserve other query options, omit fragments and leave HTTP RPC addresses intact.
+Test: test/alchemy-domain/11-compose-live-read-query/ComposeLiveReadQuery.test.ts
+
+diff --git a/lib/Api.js b/lib/Api.js
+index d584d0d..52235d7 100755
+--- a/lib/Api.js
++++ b/lib/Api.js
+@@ -793,6 +793,15 @@ const LiveFrame = Schema.StructWithRest(Schema.Struct({ _tag: Schema.String, cur
+ const decodeLiveFrame = Schema.decodeUnknownEffect(Schema.fromJsonString(LiveFrame));
+ /** The RPCs served as live reads. */
+ const isLiveRead = (tag) => tag.endsWith(".watch") || tag.endsWith(".events");
++/** Keep other query options, and omit fragments, which WebSocket constructors reject. */
++const liveReadAddress = (socketUrl, live) => {
++    const hashAt = socketUrl.indexOf("#");
++    const address = hashAt < 0 ? socketUrl : socketUrl.slice(0, hashAt);
++    const queryAt = address.indexOf("?");
++    const params = new URLSearchParams(queryAt < 0 ? "" : address.slice(queryAt + 1));
++    params.set(LIVE_PARAM, JSON.stringify(live));
++    return `${queryAt < 0 ? address : address.slice(0, queryAt)}?${params}`;
++};
+ /** Attempts in a row a live read may fail to (re)connect before it fails. */
+ const RECONNECTS = 8;
+ /**
+@@ -841,7 +850,7 @@ export const protocolWebSocket = (url) => Layer.effect(RpcClient.Protocol, Effec
+                     ? { traceId: request.traceId, spanId: request.spanId, sampled: request.sampled }
+                     : {}),
+             };
+-            const socket = yield* Socket.makeWebSocket(`${socketUrl}?${LIVE_PARAM}=${encodeURIComponent(JSON.stringify(live))}`);
++            const socket = yield* Socket.makeWebSocket(liveReadAddress(socketUrl, live));
+             const pull = yield* Socket.readerString(socket);
+             while (!ended) {
+                 for (const text of yield* pull) {
+diff --git a/src/Api.ts b/src/Api.ts
+index 22b1406..54b9d14 100755
+--- a/src/Api.ts
++++ b/src/Api.ts
+@@ -1674,6 +1674,16 @@ const decodeLiveFrame = Schema.decodeUnknownEffect(Schema.fromJsonString(LiveFra
+ /** The RPCs served as live reads. */
+ const isLiveRead = (tag: string) => tag.endsWith(".watch") || tag.endsWith(".events");
+
++/** Keep other query options, and omit fragments, which WebSocket constructors reject. */
++const liveReadAddress = (socketUrl: string, live: LiveRequest): string => {
++  const hashAt = socketUrl.indexOf("#");
++  const address = hashAt < 0 ? socketUrl : socketUrl.slice(0, hashAt);
++  const queryAt = address.indexOf("?");
++  const params = new URLSearchParams(queryAt < 0 ? "" : address.slice(queryAt + 1));
++  params.set(LIVE_PARAM, JSON.stringify(live));
++  return `${queryAt < 0 ? address : address.slice(0, queryAt)}?${params}`;
++};
++
+ /** Attempts in a row a live read may fail to (re)connect before it fails. */
+ const RECONNECTS = 8;
+
+@@ -1738,9 +1748,7 @@ export const protocolWebSocket = (
+                 ? { traceId: request.traceId, spanId: request.spanId, sampled: request.sampled }
+                 : {}),
+             };
+-            const socket = yield* Socket.makeWebSocket(
+-              `${socketUrl}?${LIVE_PARAM}=${encodeURIComponent(JSON.stringify(live))}`,
+-            );
++            const socket = yield* Socket.makeWebSocket(liveReadAddress(socketUrl, live));
+             const pull = yield* Socket.readerString(socket);
+             while (!ended) {
+               for (const text of yield* pull) {

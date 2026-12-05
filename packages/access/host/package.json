@@ -23,6 +23,8 @@
     "./AccessTest": "./src/AccessTest.test-layer.ts",
     "./AuthDatabase": "./src/AuthDatabase.config.ts",
     "./AuthOptions": "./src/AuthOptions.config.ts",
+    "./AuthComposition": "./src/AuthComposition.config.ts",
+    "./AuthPlugins": "./src/AuthPlugins.config.ts",
     "./AuthReference": "./src/AuthReference.config.ts",
     "./TestAccounts": "./src/TestAccounts.config.ts",
     "./Account.table": "./src/Account.table.ts",
@@ -36,8 +38,10 @@
     "./Verification.table": "./src/Verification.table.ts",
     "./Auth.relations": "./src/Auth.relations.ts",
     "./TrialSchema": "./src/TrialSchema.config.ts",
+    "./BrowserHandoff": "./src/BrowserHandoff.config.ts",
     "./DirectoryHandoff": "./src/DirectoryHandoff.adapter.ts",
     "./TrialPostgres": "./src/TrialPostgres.config.ts",
+    "./TrialTurnstile": "./src/TrialTurnstile.config.ts",
     "./TrialSignIn": "./src/TrialSignIn.route.ts"
   },
   "scripts": {
@@ -57,6 +61,7 @@
     "@beep/identity": "workspace:*",
     "@beep/locale": "workspace:*",
     "@beep/observability": "workspace:*",
+    "@beep/schema": "workspace:*",
     "@better-auth/core": "catalog:",
     "@better-auth/drizzle-adapter": "catalog:",
     "@better-auth/i18n": "catalog:",

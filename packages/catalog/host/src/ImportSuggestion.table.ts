@@ -16,7 +16,7 @@ import { catalogChecks } from "./internal/catalogChecks.ts"
 /**
  * A proposed change to a row or a column, with its source and confidence.
  *
- * @category tables
+ * @category models
  */
 export const importSuggestion = sqliteTable(
   "importSuggestion",

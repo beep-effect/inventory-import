@@ -12,13 +12,22 @@ import { $I } from "../../internal/identity.ts"
 import { ConfirmId } from "../../values/ConfirmId.id.ts"
 import { ChangedItem } from "./ChangedItem.value.ts"
 
-/** How many changed items a view lists by name; the rest are counted. */
+/**
+ * How many changed items a view lists by name; the rest are counted.
+ *
+ * @category constants
+ */
 export const changedItemsShown = 20
 
 /**
- * Each named list is no longer than the total it names: the Result step shows a list by its total, so a list longer
- * than its total would name an item the screen hides (decision 2026-12-01, import counts are natural numbers that add
- * up). The store lists the first `changedItemsShown` of the items it counts.
+ * Checks that each list fits within its reported total. The store returns at most the first `changedItemsShown`
+ * items and the Result screen uses the total to decide whether to show the list.
+ *
+ * **Details**
+ *
+ * decision: 2026-12-01-import-counts-are-natural-numbers-that-add-up
+ *
+ * @category predicates
  */
 export const listsWithinTheirTotals = S.makeFilter(
   (state: {
@@ -35,10 +44,16 @@ export const listsWithinTheirTotals = S.makeFilter(
 )
 
 /**
+ * What taking the import back would do now
+ *
+ * **Details**
+ *
  * Whether the import can be taken back, and what that would do, worked out from what is stored. A take-back removes
  * the items of the confirms still in force that nobody has changed since (`removable`) and puts back the stored items
  * they replaced that nobody has changed since (`restorable`); an item someone changed is kept, and named. When every
  * such item has changed, nothing can be taken back, and the screen says so.
+ *
+ * @category models
  */
 export class TakeBackState extends S.Opaque<TakeBackState, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -66,8 +81,12 @@ export class TakeBackState extends S.Opaque<TakeBackState, { readonly brand: uni
     .check(listsWithinTheirTotals)
     .pipe($I.annotate("TakeBackState", { description: "What taking the import back would do now" }))
 ) {}
-/** `TakeBackState` on the wire. */
 export declare namespace TakeBackState {
+  /**
+   * `TakeBackState` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly confirms: ReadonlyArray<string>
     readonly removable: number

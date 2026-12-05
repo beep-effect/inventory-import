@@ -304,6 +304,81 @@ it.live(
   }, Effect.scoped)
 )
 
+it.live(
+  "model upgrades use bounded trace paths and queries even when routing refuses them",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Scope.Scope> {
+    const recording = recordingTracer()
+    const served = yield* serving(O.some(() => Effect.succeed(recording.tracer)))
+    const supplied = "private-live-read"
+    const rejectedMember = "mem_private_address"
+    const read = yield* S.encodeEffect(S.fromJsonString(S.Unknown))({ id: "request", tag: supplied, payload: {} })
+    const unknownModel = "private-undeclared-model"
+    const memberPath = "/api/model/usage/member"
+    const legacyPath = `${memberPath}/REDACTED`
+    const cases = [
+      { path: memberPath, diagnostic: memberPath, status: 400 },
+      { path: `${memberPath}/${rejectedMember}`, diagnostic: legacyPath, status: 400 },
+      { path: `${memberPath}/${Str.repeat(12)(rejectedMember)}`, diagnostic: legacyPath, status: 404 },
+      { path: `${memberPath}/${rejectedMember}%ZZ`, diagnostic: legacyPath, status: 404 },
+      { path: `${memberPath}/${rejectedMember}/extra`, diagnostic: legacyPath, status: 404 },
+      { path: `/%61PI//MODEL/usage/MeMbEr/${rejectedMember}`, diagnostic: legacyPath, status: 400 },
+      { path: `/api/model/${unknownModel}/member/${rejectedMember}`, diagnostic: "/api/model/REDACTED", status: 404 }
+    ]
+    for (const { path, diagnostic, status } of cases) {
+      const from = recording.spans().length
+      const address = new URL(`${testOrigin}${path}`)
+      address.searchParams.set("member", rejectedMember)
+      address.searchParams.set("read", read)
+      const answer = yield* served.serve(new Request(address, { headers: { upgrade: "websocket" } }))
+      expect(answer.status).toBe(status)
+      yield* settled(served.pending)
+      const spans = A.drop(recording.spans(), from)
+      const http = A.filter(spans, (span) => span.attributes.has("url.path"))
+      expect(A.map(http, (span) => R.fromEntries(span.attributes))).toEqual([
+        expect.objectContaining({
+          "url.path": diagnostic,
+          "url.query": "member=REDACTED&read=REDACTED",
+          "url.full": expect.stringContaining(`${diagnostic}?member=REDACTED&read=REDACTED`),
+          "http.response.status_code": status
+        })
+      ])
+      expect(
+        A.some(spans, (span) =>
+          A.some(
+            [supplied, rejectedMember, unknownModel],
+            (privateValue) =>
+              Str.includes(privateValue)(span.name) ||
+              A.some(A.fromIterable(span.attributes), ([, value]) => Str.includes(privateValue)(String(value)))
+          )
+        )
+      ).toBe(false)
+    }
+  }, Effect.scoped)
+)
+
+it.live(
+  "retains the normal path and a benign query on an unrelated request",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const recording = recordingTracer()
+    const served = yield* serving(O.some(() => Effect.succeed(recording.tracer)))
+    const answer = yield* served.serve(new Request(`${testOrigin}/api/v1/system/status?mode=summary`))
+    expect(answer.status).toBe(200)
+    yield* settled(served.pending)
+    expect(
+      A.map(
+        A.filter(recording.spans(), (span) => span.attributes.has("url.path")),
+        (span) => R.fromEntries(span.attributes)
+      )
+    ).toEqual([
+      expect.objectContaining({
+        "url.path": "/api/v1/system/status",
+        "url.query": "mode=summary",
+        "url.full": expect.stringContaining("/api/v1/system/status?mode=summary")
+      })
+    ])
+  }, Effect.scoped)
+)
+
 // The scope a request's exporters live in is opened by hand, since it is closed after the request's fiber has ended
 // (src/server/RequestTelemetry.service.ts). So each way a request can end without an answer is checked to close it.
 

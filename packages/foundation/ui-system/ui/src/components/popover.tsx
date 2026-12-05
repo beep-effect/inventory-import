@@ -63,13 +63,58 @@ function PopoverClose({ ...props }: React.ComponentProps<typeof PopoverPrimitive
 }
 
 export {
+  /**
+   * See which element the floating panel refers to.
+   *
+   * @category constructors
+   */
   PopoverArrow,
+  /**
+   * Dismiss the floating panel using a control inside it.
+   *
+   * @category constructors
+   */
   PopoverClose,
+  /**
+   * Open contextual content near its trigger.
+   *
+   * @category constructors
+   */
   Popover,
+  /**
+   * Toggle the floating panel from the associated control.
+   *
+   * @category constructors
+   */
   PopoverTrigger,
+  /**
+   * Interact with the floating panel positioned next to its anchor.
+   *
+   * @category constructors
+   */
   PopoverContent,
+  /**
+   * Position the panel against an element separate from its trigger.
+   *
+   * @category constructors
+   */
   PopoverAnchor,
+  /**
+   * Find the panel’s title and introductory text together.
+   *
+   * @category constructors
+   */
   PopoverHeader,
+  /**
+   * Identify the purpose of the floating panel.
+   *
+   * @category constructors
+   */
   PopoverTitle,
+  /**
+   * Read additional context beneath the panel title.
+   *
+   * @category constructors
+   */
   PopoverDescription
 }

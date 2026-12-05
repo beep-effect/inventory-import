@@ -12,20 +12,35 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../../internal/identity.ts"
 
-/** Who made a suggestion: a language model, or a fixed rule. */
+/**
+ * Who suggested it: a language model, or a rule
+ *
+ * **Details**
+ *
+ * Who made a suggestion: a language model, or a fixed rule.
+ *
+ * @category models
+ */
 export const SuggestionByKind = LiteralKit(["Model", "Rule"]).pipe(
   $I.annotate("SuggestionByKind", {
     description: "Who suggested it: a language model, or a rule"
   })
 )
-/** The decoded value of `SuggestionByKind`. */
 export type SuggestionByKind = typeof SuggestionByKind.Type
-/** The encoded value of `SuggestionByKind`, written out. */
 export declare namespace SuggestionByKind {
+  /**
+   * The encoded value of `SuggestionByKind`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Model" | "Rule"
 }
 
-/** The longest model name a suggestion keeps, as the provider reported it. */
+/**
+ * The longest model name a suggestion keeps, as the provider reported it.
+ *
+ * @category constants
+ */
 export const maxModelLength = 200
 
 class SuggestedByModel extends S.Opaque<SuggestedByModel, { readonly brand: unique symbol }>()(
@@ -45,19 +60,38 @@ class SuggestedByRule extends S.Opaque<SuggestedByRule, { readonly brand: unique
   )
 ) {}
 
-/** Who made a suggestion: a model, named, or a rule. */
+/**
+ * Who suggested it: a model, named, or a rule
+ *
+ * **Details**
+ *
+ * Who made a suggestion: a model, named, or a rule.
+ *
+ * @category models
+ */
 export const SuggestionBy = SuggestionByKind.mapMembers(() => Tuple.make(SuggestedByModel, SuggestedByRule)).pipe(
   $I.annotate("SuggestionBy", { description: "Who suggested it: a model, named, or a rule" }),
   S.toTaggedUnion("kind")
 )
-/** The decoded value of `SuggestionBy`. */
 export type SuggestionBy = typeof SuggestionBy.Type
-/** `SuggestionBy` on the wire. */
 export declare namespace SuggestionBy {
+  /**
+   * `SuggestionBy` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = { readonly kind: "Model"; readonly model: string } | { readonly kind: "Rule" }
 }
 
-/** Suggested by `model`. */
+/**
+ * Suggested by `model`.
+ *
+ * @category constructors
+ */
 export const suggestedByModel = (model: string): SuggestionBy => SuggestedByModel.make({ model })
-/** Suggested by a rule. */
+/**
+ * Suggested by a rule.
+ *
+ * @category constants
+ */
 export const suggestedByRule: SuggestionBy = SuggestedByRule.make({})

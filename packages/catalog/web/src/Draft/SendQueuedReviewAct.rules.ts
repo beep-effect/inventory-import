@@ -22,7 +22,11 @@ import type { QueuedReviewAct } from "./values/QueuedReviewAct.value.ts"
 
 type Client = Context.Service.Shape<typeof CatalogMemberApi.Client>
 
-/** Dispatch through the four member commands, preserving the same id across transport retries and reloads. */
+/**
+ * Dispatch through the four member commands, preserving the same id across transport retries and reloads.
+ *
+ * @category programs
+ */
 export const sendQueuedReviewAct = ({ client, act }: { readonly client: Client; readonly act: QueuedReviewAct }) => {
   const { command, commandId } = act
   const options = { commandId }
@@ -41,7 +45,15 @@ const rowUndoRefused = S.is(S.Union(UndoRowStep.Command.rejects))
 const groupRefused = S.is(S.Union(DecideGroup.Command.rejects))
 const groupUndoRefused = S.is(S.Union(UndoGroup.Command.rejects))
 
-/** A model refusal with the disposition for the act that produced it. */
+/**
+ * A refused review act and its queue disposition
+ *
+ * **Details**
+ *
+ * A model refusal with the disposition for the act that produced it.
+ *
+ * @category errors
+ */
 export class QueuedActRefused extends S.TaggedError<QueuedActRefused, { readonly brand: unique symbol }>(
   $I.id("QueuedActRefused")
 )(
@@ -54,6 +66,11 @@ export class QueuedActRefused extends S.TaggedError<QueuedActRefused, { readonly
 ) {}
 
 export declare namespace QueuedActRefused {
+  /**
+   * The encoded form accepted by the `QueuedActRefused` schema, with `outcome`, `rejection`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "QueuedActRefused"
     readonly outcome: Outcome.Encoded
@@ -61,7 +78,11 @@ export declare namespace QueuedActRefused {
   }
 }
 
-/** Send one persisted act and attach its disposition to declared command refusals. */
+/**
+ * Send one persisted act and attach its disposition to declared command refusals.
+ *
+ * @category programs
+ */
 export const attemptQueuedReviewAct = (input: Parameters<typeof sendQueuedReviewAct>[0]) =>
   sendQueuedReviewAct(input).pipe(
     Effect.mapError((rejection) =>

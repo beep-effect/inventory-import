@@ -7,9 +7,13 @@ import * as Str from "effect/String"
 import { $I } from "../../internal/identity.ts"
 
 /**
+ * A PreToolUse payload for a Bash call: its command and folder
+ *
+ * **Details**
+ *
  * A `PreToolUse` payload for a Bash call, as far as the hook reads it: the command, and the folder it starts in.
  *
- * @category schemas
+ * @category models
  */
 export class PrHookInput extends S.Opaque<PrHookInput, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -24,12 +28,12 @@ export class PrHookInput extends S.Opaque<PrHookInput, { readonly brand: unique 
   }).pipe($I.annotate("PrHookInput", { description: "A PreToolUse payload for a Bash call: its command and folder" }))
 ) {}
 
-/**
- * `PrHookInput` as it is written.
- *
- * @category models
- */
 export declare namespace PrHookInput {
+  /**
+   * The encoded form accepted by the `PrHookInput` schema.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly tool_name: "Bash"
     readonly tool_input: { readonly command: string }
@@ -38,50 +42,115 @@ export declare namespace PrHookInput {
 }
 
 /**
- * A ref CLAUDE.md keeps for Benjamin: `main`, a release branch, or a tag (`refs/tags/…`, or a name such as `v1.2.0`).
+ * A ref reserved for the repository owner: main, a release branch or a tag
+ *
+ * **Details**
+ *
+ * A ref reserved for the repository owner: `main`, a release branch, or a tag (`refs/tags/…`, or a name such as `v1.2.0`).
  * Nothing is pushed to one, and no pull request comes from one.
  *
- * @category schemas
+ * A ref reserved for the repository owner.
+ *
+ * @category models
  */
 export const KeptRef = S.TaggedUnion({
   Main: {},
   ReleaseBranch: { branch: S.String.pipe(S.annotateKey({ description: "The release branch, release/…" })) },
   Tag: { name: S.String.pipe(S.annotateKey({ description: "The tag's name" })) }
-}).pipe($I.annotate("KeptRef", { description: "A ref kept for Benjamin: main, a release branch or a tag" }))
+}).pipe(
+  $I.annotate("KeptRef", { description: "A ref reserved for the repository owner: main, a release branch or a tag" })
+)
 
-/** A ref kept for Benjamin. */
 export type KeptRef = typeof KeptRef.Type
 
-/** `KeptRef` as it is written. */
 export declare namespace KeptRef {
+  /**
+   * Narrows `KeptRef` to records whose `_tag` is `"Main"`.
+   *
+   * @category models
+   */
   export type Main = Extract<KeptRef, { readonly _tag: "Main" }>
+  /**
+   * The wire representation of the `Main` case of `KeptRef` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Main {
+    /**
+     * The `Main` case of `KeptRef` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Main"
     }
   }
+  /**
+   * Narrows `KeptRef` to records whose `_tag` is `"ReleaseBranch"`. Read the decoded payload from `branch`.
+   *
+   * @category models
+   */
   export type ReleaseBranch = Extract<KeptRef, { readonly _tag: "ReleaseBranch" }>
+  /**
+   * The wire representation of the `ReleaseBranch` case of `KeptRef` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace ReleaseBranch {
+    /**
+     * The `ReleaseBranch` case of `KeptRef` in its serialized form, with `branch`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "ReleaseBranch"
       readonly branch: string
     }
   }
+  /**
+   * Narrows `KeptRef` to records whose `_tag` is `"Tag"`. Read the decoded payload from `name`.
+   *
+   * @category models
+   */
   export type Tag = Extract<KeptRef, { readonly _tag: "Tag" }>
+  /**
+   * The wire representation of the `Tag` case of `KeptRef` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Tag {
+    /**
+     * The `Tag` case of `KeptRef` in its serialized form, with `name`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Tag"
       readonly name: string
     }
   }
+  /**
+   * The encoded form accepted by the `KeptRef` schema.
+   *
+   * @category models
+   */
   export type Encoded = Main.Encoded | ReleaseBranch.Encoded | Tag.Encoded
 }
 
 /**
- * What a ref is, when it is one kept for Benjamin: a branch is read with or without `refs/heads/`.
+ * What a ref is, when it is reserved for the repository owner: a branch is read with or without `refs/heads/`.
  *
- * @example keptRef("release/1.2") // O.some(KeptRef.cases.ReleaseBranch.make({ branch: "release/1.2" }))
- * @category rules
+ * **Example** (Keeping a release branch during cleanup)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { KeptRef } from "./PrHook.schema.ts"
+ * import { keptRef } from "./PrHook.schema.ts"
+ *
+ * keptRef("release/1.2") // => O.some(KeptRef.cases.ReleaseBranch.make({ branch: "release/1.2" }))
+ * ```
+ *
+ * @category getters
  */
 export const keptRef = (name: string): O.Option<KeptRef> => {
   const branch = Str.startsWith("refs/heads/")(name) ? Str.slice(Str.length("refs/heads/"))(name) : name
@@ -96,7 +165,7 @@ export const keptRef = (name: string): O.Option<KeptRef> => {
 /**
  * A kept ref, said for a refusal.
  *
- * @category rendering
+ * @category formatting
  */
 export const keptRefWords: (ref: KeptRef) => string = KeptRef.match({
   Main: () => "`main`",

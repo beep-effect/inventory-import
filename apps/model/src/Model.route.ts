@@ -25,16 +25,27 @@ import type { ApiServer } from "@alchemy.run/domain/Api"
 import type { HostedModel } from "./HostedModel.schema.ts"
 import type { ApiSegment } from "./HostedModel.schema.ts"
 import { ModelAddress } from "./HostedModel.schema.ts"
+import { serveMemberRequest } from "./Session.layer.ts"
 
-/** The two Apis one hosted model serves: what a member's page may send, and what only the site's Worker sends. */
+/**
+ * The two Apis one hosted model serves: what a member's page may send, and what only the site's Worker sends.
+ *
+ * @category models
+ */
 export type ServedApis = { readonly [segment in ApiSegment]: ApiServer }
 
-/** Every model the Worker hosts, each with its two Apis: one entry for each name of `HostedModel`, no more. */
+/**
+ * Every model the Worker hosts, each with its two Apis: one entry for each name of `HostedModel`, no more.
+ *
+ * @category models
+ */
 export type HostedApis = { readonly [model in HostedModel]: ServedApis }
 
 /**
  * The Worker's `fetch`: the Api of the hosted model its path names, and a 404 with no body for any other path, so
  * nothing about the models is said to a request that names none of them.
+ *
+ * @category programs
  */
 export const routeByModel = Effect.fnUntraced(function* (
   hosted: HostedApis
@@ -47,5 +58,6 @@ export const routeByModel = Effect.fnUntraced(function* (
   const served = O.flatMap(HttpServerRequest.toURL(request), (url) => S.decodeOption(ModelAddress)(url.pathname))
   if (O.isNone(served)) return HttpServerResponse.empty({ status: 404 })
   const { model, api } = served.value
-  return yield* hosted[model][api].fetch
+  const fetch = hosted[model][api].fetch
+  return yield* api === "member" ? serveMemberRequest({ model, fetch }) : fetch
 })

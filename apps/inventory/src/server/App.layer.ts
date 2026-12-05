@@ -106,6 +106,8 @@ const scalarOptions = {
  * production build drops it and the 3 MB Scalar bundle with it: production serves the OpenAPI document and no page.
  * Its bundled script, not `HttpApiScalar.layerCdn`, which loads an unpinned script from a CDN with no integrity
  * check; the page's own content security policy is in Security.rules.ts.
+ *
+ * @category layers
  */
 export const DocsRoute = import.meta.env.DEV
   ? HttpApiScalar.layer(Api, { path: docsPath, scalar: scalarOptions })
@@ -117,6 +119,8 @@ export const DocsRoute = import.meta.env.DEV
  * through, needing the services and `BetterAuth`. `identity` is the `Identity` middleware's
  * implementation: the caller chooses it (worker.main.ts passes `SessionIdentityLive`, which reads the session; the tests
  * pass the header identity, `IdentityLive`), so this file never pulls one into a build.
+ *
+ * @category layers
  */
 export const makeRoutes = <E, R>(options: {
   readonly development: boolean
@@ -148,6 +152,8 @@ export const makeRoutes = <E, R>(options: {
  * passes `ModelLive` (its key), the models where they run (over the binding, or in memory under plain Vite) and
  * `SessionLookupLive`; the tests none or a scripted model, the models in memory and the header lookup. Built once and
  * shared by the Worker and the tests, so a service added here is added everywhere.
+ *
+ * @category layers
  */
 export const servicesWith = <E, R, ME, MR, SE, SR>(options: {
   /** Access membership and audit storage shared by identity and the services. */
@@ -156,7 +162,7 @@ export const servicesWith = <E, R, ME, MR, SE, SR>(options: {
   readonly production: boolean
   /** Where the app's models run (`Models.ts`): over the service binding, or in this Worker's memory. */
   readonly models: Layer.Layer<Models, ME, MR>
-  /** The one session lookup: what the forwarding route checks a live read's address by, and the memory host reads. */
+  /** The session lookup shared by the app and the in-memory model host. */
   readonly sessions: Layer.Layer<SessionLookup, SE, SR>
 }) => {
   // The access context (its ports on D1 and the session answer) and the model.
@@ -177,6 +183,8 @@ export const servicesWith = <E, R, ME, MR, SE, SR>(options: {
  * `production` picks the log format's default and the sign-in defaults; `docs` mounts the API reference page; `auth`
  * is Better Auth on the D1 binding (`signIn` in SignIn.layer.ts), which the identity, the session answer and /api/auth/* share;
  * `http` is how it reaches the collector, so a test can answer for it without the network.
+ *
+ * @category layers
  */
 export const makeApp = <E, R, IE, IR, AE, AR, ME, MR, SE, SR>(options: {
   /** Access membership and audit storage shared by identity and the services. */
@@ -226,6 +234,8 @@ export const makeApp = <E, R, IE, IR, AE, AR, ME, MR, SE, SR>(options: {
 /**
  * The app as the Worker's entry runs it: `serve` answers one request, `dispose` closes the app's layer. Both are
  * Effects, so nothing here runs one: the entry (worker.main.ts) does, and a test yields them.
+ *
+ * @category models
  */
 export type Served = {
   readonly serve: (request: Request) => Effect.Effect<Response>
@@ -277,10 +287,16 @@ const servedIn: {
 /**
  * The app served: every response leaves with the API's security headers. The router's web handler is a promise, the
  * library's edge, taken in here; it answers every request, failures included, so it never rejects.
+ *
+ * @category constructors
  */
 export const toServe = <E>(app: Layer.Layer<never, E, HttpRouter.HttpRouter>): Served => {
   const memoMap = Layer.makeMemoMapUnsafe()
-  const { dispose, handler } = HttpRouter.toWebHandler(app, { memoMap })
+  const { dispose, handler } = HttpRouter.toWebHandler(app, {
+    memoMap,
+    disableLogger: true,
+    middleware: Observability.requestLogging
+  })
   const edge = ManagedRuntime.make(Digest.layerWebCrypto, { memoMap })
   return servedIn(
     edge,
@@ -293,6 +309,8 @@ export const toServe = <E>(app: Layer.Layer<never, E, HttpRouter.HttpRouter>): S
  * The Worker's app: `toServe`, and each request also runs with its own tracing (RequestTelemetry.service.ts: Effect DevTools
  * and OTLP), finished after the router has answered by `afterAnswer`. The entry hands that work to the platform's
  * `waitUntil`; the response does not wait for the flush.
+ *
+ * @category constructors
  */
 export const toTracedServe = <E, TE>(options: {
   readonly app: Layer.Layer<never, E, HttpRouter.HttpRouter>
@@ -300,7 +318,11 @@ export const toTracedServe = <E, TE>(options: {
   readonly afterAnswer: (work: Effect.Effect<void>) => Effect.Effect<void>
 }): Served & { readonly ready: Effect.Effect<void, TE> } => {
   const memoMap = Layer.makeMemoMapUnsafe()
-  const { dispose, handler, ready } = HttpRouter.toWebHandler(options.app, { memoMap })
+  const { dispose, handler, ready } = HttpRouter.toWebHandler(options.app, {
+    memoMap,
+    disableLogger: true,
+    middleware: Observability.requestLogging
+  })
   const edge = ManagedRuntime.make(Layer.merge(options.telemetry, Digest.layerWebCrypto), { memoMap })
   const answer = Effect.fnUntraced(function* (request: Request): Effect.fn.Return<Response, never, RequestTelemetry> {
     const telemetry = yield* RequestTelemetry

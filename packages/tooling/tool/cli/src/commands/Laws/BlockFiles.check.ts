@@ -3,6 +3,8 @@
  * inputs can name each kind by its ending, as the library's own layout does (`@alchemy.run/domain`'s skill, its
  * layout reference). Every kind is held.
  *
+ * **Details**
+ *
  * In a workspace whose `beep.layer` is `domain`, every block under `src` sits in a file whose ending keeps its kind:
  * a `Domain.View`, `Query`, `Projection`, `Stream`, `Policy`, `Saga`, `ExternalSystem`, `Api`, `Rewrite` or
  * `Compaction`, and a class extending `RpcMiddleware.Service`, in `.view.ts`, `.query.ts`, `.projection.ts`,
@@ -146,9 +148,13 @@ export const blockFilesLedger = ledgerShard("block-files")
 export const blockFilesRules: A.NonEmptyReadonlyArray<string> = ["internal", "state", "holds"]
 
 /**
+ * Every block of a model in the file its ending names, or each file whose ending is wrong
+ *
+ * **Details**
+ *
  * What `laws block-files` finds: every block in the file its ending names, or a refusal and each file to change.
  *
- * @category schemas
+ * @category models
  */
 export const BlockFilesFinding = S.TaggedUnion({
   Held: {
@@ -214,20 +220,29 @@ export const BlockFilesFinding = S.TaggedUnion({
   })
 )
 
-/**
- * The decoded value of `BlockFilesFinding`.
- *
- * @category models
- */
 export type BlockFilesFinding = typeof BlockFilesFinding.Type
 
 /** The ledger's standing, named apart from the `Standing` case inside the finding's namespace. */
 type LedgerStandingEncoded = Standing.Encoded
 
-/** The encoded value of `BlockFilesFinding`, written out, and each of its cases. */
 export declare namespace BlockFilesFinding {
+  /**
+   * Narrows `BlockFilesFinding` to records whose `_tag` is `"Held"`.
+   *
+   * @category models
+   */
   export type Held = Extract<BlockFilesFinding, { readonly _tag: "Held" }>
+  /**
+   * The wire representation of the `Held` case of `BlockFilesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Held {
+    /**
+     * The `Held` case of `BlockFilesFinding` in its serialized form, with `files`, `packages`, `listed`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Held"
       readonly files: number
@@ -235,14 +250,44 @@ export declare namespace BlockFilesFinding {
       readonly listed: number
     }
   }
+  /**
+   * Narrows `BlockFilesFinding` to records whose `_tag` is `"Refused"`.
+   *
+   * @category models
+   */
   export type Refused = Extract<BlockFilesFinding, { readonly _tag: "Refused" }>
+  /**
+   * The wire representation of the `Refused` case of `BlockFilesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Refused {
+    /**
+     * The `Refused` case of `BlockFilesFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Refused"
     }
   }
+  /**
+   * Narrows `BlockFilesFinding` to records whose `_tag` is `"Misplaced"`.
+   *
+   * @category models
+   */
   export type Misplaced = Extract<BlockFilesFinding, { readonly _tag: "Misplaced" }>
+  /**
+   * The wire representation of the `Misplaced` case of `BlockFilesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Misplaced {
+    /**
+     * The `Misplaced` case of `BlockFilesFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Misplaced"
       readonly file: string
@@ -252,8 +297,23 @@ export declare namespace BlockFilesFinding {
       readonly write: string
     }
   }
+  /**
+   * Narrows `BlockFilesFinding` to records whose `_tag` is `"Unfilled"`.
+   *
+   * @category models
+   */
   export type Unfilled = Extract<BlockFilesFinding, { readonly _tag: "Unfilled" }>
+  /**
+   * The wire representation of the `Unfilled` case of `BlockFilesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unfilled {
+    /**
+     * The `Unfilled` case of `BlockFilesFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unfilled"
       readonly file: string
@@ -262,16 +322,46 @@ export declare namespace BlockFilesFinding {
       readonly write: string
     }
   }
+  /**
+   * Narrows `BlockFilesFinding` to records whose `_tag` is `"Unread"`.
+   *
+   * @category models
+   */
   export type Unread = Extract<BlockFilesFinding, { readonly _tag: "Unread" }>
+  /**
+   * The wire representation of the `Unread` case of `BlockFilesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unread {
+    /**
+     * The `Unread` case of `BlockFilesFinding` in its serialized form, with `file`, `why`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unread"
       readonly file: string
       readonly why: string
     }
   }
+  /**
+   * Narrows `BlockFilesFinding` to records whose `_tag` is `"Unshaped"`.
+   *
+   * @category models
+   */
   export type Unshaped = Extract<BlockFilesFinding, { readonly _tag: "Unshaped" }>
+  /**
+   * The wire representation of the `Unshaped` case of `BlockFilesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unshaped {
+    /**
+     * The `Unshaped` case of `BlockFilesFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unshaped"
       readonly file: string
@@ -280,8 +370,23 @@ export declare namespace BlockFilesFinding {
       readonly write: string
     }
   }
+  /**
+   * Narrows `BlockFilesFinding` to records whose `_tag` is `"Unkind"`.
+   *
+   * @category models
+   */
   export type Unkind = Extract<BlockFilesFinding, { readonly _tag: "Unkind" }>
+  /**
+   * The wire representation of the `Unkind` case of `BlockFilesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unkind {
+    /**
+     * The `Unkind` case of `BlockFilesFinding` in its serialized form, with `file`, `says`, `write`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unkind"
       readonly file: string
@@ -289,8 +394,23 @@ export declare namespace BlockFilesFinding {
       readonly write: string
     }
   }
+  /**
+   * Narrows `BlockFilesFinding` to records whose `_tag` is `"Unexported"`.
+   *
+   * @category models
+   */
   export type Unexported = Extract<BlockFilesFinding, { readonly _tag: "Unexported" }>
+  /**
+   * The wire representation of the `Unexported` case of `BlockFilesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unexported {
+    /**
+     * The `Unexported` case of `BlockFilesFinding` in its serialized form, with `file`, `name`, `write`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unexported"
       readonly file: string
@@ -298,8 +418,23 @@ export declare namespace BlockFilesFinding {
       readonly write: string
     }
   }
+  /**
+   * Narrows `BlockFilesFinding` to records whose `_tag` is `"Unheld"`.
+   *
+   * @category models
+   */
   export type Unheld = Extract<BlockFilesFinding, { readonly _tag: "Unheld" }>
+  /**
+   * The wire representation of the `Unheld` case of `BlockFilesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unheld {
+    /**
+     * The `Unheld` case of `BlockFilesFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unheld"
       readonly file: string
@@ -310,8 +445,23 @@ export declare namespace BlockFilesFinding {
       readonly write: string
     }
   }
+  /**
+   * Narrows `BlockFilesFinding` to records whose `_tag` is `"Standing"`.
+   *
+   * @category models
+   */
   export type Standing = Extract<BlockFilesFinding, { readonly _tag: "Standing" }>
+  /**
+   * The wire representation of the `Standing` case of `BlockFilesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Standing {
+    /**
+     * The `Standing` case of `BlockFilesFinding` in its serialized form, with `file`, `standing`, `words`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Standing"
       readonly file: string
@@ -319,13 +469,33 @@ export declare namespace BlockFilesFinding {
       readonly words: string
     }
   }
+  /**
+   * Narrows `BlockFilesFinding` to records whose `_tag` is `"Ledger"`. Read the decoded payload from `said`.
+   *
+   * @category models
+   */
   export type Ledger = Extract<BlockFilesFinding, { readonly _tag: "Ledger" }>
+  /**
+   * The wire representation of the `Ledger` case of `BlockFilesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Ledger {
+    /**
+     * The `Ledger` case of `BlockFilesFinding` in its serialized form, with `said`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Ledger"
       readonly said: string
     }
   }
+  /**
+   * The encoded form accepted by the `BlockFilesFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | Held.Encoded
     | Refused.Encoded
@@ -343,7 +513,7 @@ export declare namespace BlockFilesFinding {
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const blockFilesSentence: (finding: BlockFilesFinding) => Line = BlockFilesFinding.match({
   Held: ({ files, packages, listed }) =>
@@ -787,13 +957,49 @@ const machined: {
  * on by them or flat (`export * from`), each hand-on counting as a named pick (Benjamin, 2026-11-30:
  * explorations/module-taxonomy, "a hand-on of a web state file counts as a named pick"). One line a statement.
  *
- * @category rules
+ * @category getters
  */
 export const readWhole: {
+  /**
+   * Data-last. Accepting the state namespace under its module name.
+   *
+   * **Example** (Accepting the state namespace under its module name)
+   *
+   * ```ts
+   * import { readWhole } from "./BlockFiles.check.ts"
+   * import * as O from "effect/Option"
+   * import { readModuleImports } from "./internal/stateFilesCode.ts"
+   *
+   * const file = "View.ts"
+   * const stateOf = (specifier: string) => specifier === "./Draft.state.ts" ? O.some("Draft.state.ts") : O.none()
+   *
+   * const source = "import * as DraftState from \"./Draft.state.ts\""
+   * const imports = O.getOrThrow(readModuleImports({ file, source }))
+   * readWhole(imports, stateOf)(file).length // => 0
+   * ```
+   */
   (
     imports: ReadonlyArray<ModuleImport>,
     stateOf: (specifier: string) => O.Option<string>
   ): (file: string) => ReadonlyArray<BlockFilesFinding>
+  /**
+   * Data-first. Reporting a named pick from a state module.
+   *
+   * **Example** (Reporting a named pick from a state module)
+   *
+   * ```ts
+   * import { readWhole } from "./BlockFiles.check.ts"
+   * import * as O from "effect/Option"
+   * import { readModuleImports } from "./internal/stateFilesCode.ts"
+   *
+   * const file = "View.ts"
+   * const stateOf = (specifier: string) => specifier === "./Draft.state.ts" ? O.some("Draft.state.ts") : O.none()
+   *
+   * const source = "import { initial } from \"./Draft.state.ts\""
+   * const imports = O.getOrThrow(readModuleImports({ file, source }))
+   * readWhole(file, imports, stateOf)[0]?._tag // => "Unshaped"
+   * ```
+   */
   (
     file: string,
     imports: ReadonlyArray<ModuleImport>,
@@ -975,8 +1181,19 @@ interface RootRuntime {
  * has no row, or whose layer does not hold its kind (refused for its ending already), is not read; one the parser
  * could not read is said so.
  *
- * @example holdsIn({ file: "packages/x/web/src/Items.rules.ts", source: "export const limit = 3\n", layer: "web", root: O.none() }) // [Unheld limit]
- * @category rules
+ * **Example** (Finding a constant held in a rules file)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import * as O from "effect/Option"
+ * import { holdsIn } from "./BlockFiles.check.ts"
+ *
+ * const file = "packages/x/web/src/Items.rules.ts"
+ * const hits = holdsIn({ file, source: "export const limit = 3", layer: "web", root: O.none() })
+ * A.map(hits, (hit) => hit._tag === "Unheld" ? hit.name : "") // => ["limit"]
+ * ```
+ *
+ * @category getters
  */
 export const holdsIn = ({
   file,
@@ -1350,8 +1567,21 @@ const counted: (finding: BlockFilesFinding) => O.Option<string> = BlockFilesFind
  * How many of `findings` name each file, as the ledger counts them (`counted`): the places a rule finds in a file,
  * handed to the ledger so it may rise by a new rule's places alone.
  *
- * @example placesIn([Unkind for a.ts, Unshaped for a.ts, Held]) // { "a.ts": 2 }
- * @category rules
+ * **Example** (Counting two findings for one source file)
+ *
+ * ```ts
+ * import { BlockFilesFinding, placesIn } from "./BlockFiles.check.ts"
+ *
+ * const file = "a.ts"
+ * const findings = [
+ *   BlockFilesFinding.cases.Unkind.make({ file, says: "unknown ending", write: "pick a kind" }),
+ *   BlockFilesFinding.cases.Unshaped.make({ file, line: 1, says: "wrong shape", write: "use the declared form" }),
+ *   BlockFilesFinding.cases.Held.make({ files: 1, packages: 1, listed: 0 })
+ * ]
+ * placesIn(findings) // => { "a.ts": 2 }
+ * ```
+ *
+ * @category getters
  */
 export const placesIn = (findings: ReadonlyArray<BlockFilesFinding>): Readonly<Record<string, number>> =>
   A.reduce(findings, R.empty<string, number>(), (places, finding) =>
@@ -1366,13 +1596,37 @@ export const placesIn = (findings: ReadonlyArray<BlockFilesFinding>): Readonly<R
  * their place when it moved, beside them when it grew, so the new ones are named. A file the ledger does not list
  * keeps its lines. `read` is the files the law read, so a line for a file it did not read is left to `ledgerAgainst`.
  *
- * @category rules
+ * @category combinators
  */
 export const heldToLedger: {
+  /**
+   * Data-last. Leaving unread files to the ledger comparison.
+   *
+   * **Example** (Leaving unread files to the ledger comparison)
+   *
+   * ```ts
+   * import { heldToLedger } from "./BlockFiles.check.ts"
+   *
+   * heldToLedger({ ledger: { "other.ts": 1 }, read: ["parts.ts"] })([]).length // => 0
+   * ```
+   */
   (at: {
     readonly ledger: Ledger
     readonly read: ReadonlyArray<string>
   }): (findings: ReadonlyArray<BlockFilesFinding>) => ReadonlyArray<BlockFilesFinding>
+  /**
+   * Data-first. Identifying an allowance that can be removed.
+   *
+   * **Example** (Identifying an allowance that can be removed)
+   *
+   * ```ts
+   * import { heldToLedger } from "./BlockFiles.check.ts"
+   *
+   * const file = "parts.ts"
+   * const findings = heldToLedger([], { ledger: { [file]: 1 }, read: [file] })
+   * findings[0]?._tag // => "Standing"
+   * ```
+   */
   (
     findings: ReadonlyArray<BlockFilesFinding>,
     at: { readonly ledger: Ledger; readonly read: ReadonlyArray<string> }
@@ -1418,7 +1672,7 @@ export const heldToLedger: {
 /**
  * Reads every file of the domain and contract packages and holds each block to its file's ending.
  *
- * @category rules
+ * @category programs
  */
 export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* (): Effect.fn.Return<
   ReadonlyArray<BlockFilesFinding>,

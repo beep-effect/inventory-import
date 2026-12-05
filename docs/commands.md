@@ -182,6 +182,7 @@ The repository's own rules, as commands, each run by hand: `bun run beep laws bo
 | `bun run beep deps` | The dependencies of every package |
 | `bun run beep docs` | The repository's documents |
 | `bun run beep goals` | Goals as main holds them: whether one is complete |
+| `bun run beep guard` | Ends a child of a check or a push whose own process was killed outright, and has that process end it when the bun run that launched the process was. Started by the CLI beside each such child; not for typing. |
 | `bun run beep hook` | The checks Claude Code's hooks run around a tool call, as commands |
 | `bun run beep i18n` | The inventory application's message catalogs |
 | `bun run beep infra` | What is deployed: the owner's setup before a first deploy, the guard on a plan, a dump of a stage's database, and the Dev stack run locally |
@@ -246,8 +247,9 @@ The workflows' steps that were inline shell or script, as commands (`goals/comma
 | `bun run beep ci security` | `fallow.yml`, job `audit`: fallow's security candidates on the lines changed since a commit (`fallow security --changed-since <base>`), as a Markdown table in the run's summary and, with a pull request, in its sticky comment (the one that starts `<!-- fallow-security -->`, edited, or added). Advisory: a finding never fails it. |
 | `bun run beep ci fallow-tests` | Fails when an introduced test function exceeds a cyclomatic or cognitive limit in the native Fallow audit report. Lists each blocking function with its measured scores and limits. |
 | `bun run beep ci nightly-failed` | `proofs-nightly.yml`, each job after a failure: comments `<sentence>: <the run's address>` on the open issue labelled `proofs-nightly`, or opens "The nightly proofs failed" with it, through `gh api` (`GH_TOKEN`). The address is built from `GITHUB_SERVER_URL`, `GITHUB_REPOSITORY` and `GITHUB_RUN_ID`, which the runner sets; one unset is a failure that names it. |
-| `bun run beep ci pre-push` | Called by Lefthook with Git's pre-push arguments and standard input. Checks the prospective merge of every pushed feature-branch commit with freshly fetched main. |
-| `bun run beep ci preflight` | Run the same offline checks as the pre-push hook in a temporary clone. Prints the tested commit, base, tree, job selections and steps that require Actions or Cloudflare. |
+| `bun run beep ci pre-push` | Called by Lefthook with Git's pre-push arguments and standard input. Checks the prospective merge of every pushed feature-branch commit with freshly fetched main, in clones in one lease folder on disk (`~/.cache/beep/pre-push/<repository>/<lease>`, never on a tmpfs); its steps' TMPDIR is a short folder of the lease's own, `~/.cache/beep/t/<nonce>`, so a socket bound under it fits a Unix socket's path. It first removes the leases whose process is gone, and its own lease is removed when it ends. |
+| `bun run beep ci preflight` | Run the same offline checks as the pre-push hook in a clone in its lease folder on disk. Prints the leases it removed, its lease, the tested commit, base, tree, job selections, steps that require Actions or Cloudflare, and how many minutes it took. |
+| `bun run beep ci leftovers` | Lists the publication check's leases in `~/.cache/beep/pre-push/<repository>/` and under `refs/beep/pre-push/` (LIVE, DEAD, or DOUBT when the owner cannot be proved gone), names that are no lease (STRAY, never removed), the steps' TMPDIR folders in `~/.cache/beep/t/` that no lease of this repository holds (TEMP, with the lease their `.beep-lease` names, size and age; a running push of another repository shows there as LIVE), and the hook's old unmarked leftovers: `beep-pre-push-*`, `beep-base-*` and `beep-baseline-*` folders in TMPDIR, /tmp and each `--legacy-in` folder, with size and age, and `refs/beep/pre-push/beep-base-*` refs. Exits 0 whenever git can read the repository, a lease folder on a tmpfs included. With `--remove` it runs the sweep a push runs at its start, which also removes a TEMP folder whose `.beep-lease` names a lease of its own name whose owner is proved gone, then removes the old folders and refs that prove they are this repository's hook's, that no process has open, while no other pre-push hook (`pr ready` included) runs, and in which nothing was touched for two hours. Nothing is deleted without the flag, and nothing is removed where /proc or its processes cannot be read or from inside a PID namespace of its own. |
 
 ### `bun run beep conflicts`
 
@@ -294,7 +296,7 @@ The repository's documents
 | `bun run beep docs fix categories` | Write generated categories and remove twin blocks whose words the value retains. Reports the count for each package. Add --write to apply the edits. |
 | `bun run beep docs fix leads` | Copy annotation descriptions into doc-block leads. Reports the count for each package. Add --write to apply the edits. |
 | `bun run beep docs fix tags` | Remove refused tag entries. Move any prose or examples from those entries into the block first. Reports the count for each package. Add --write to apply the edits. |
-| `bun run beep docs loop` | On a workstation with flock, start in a clean worktree at origin/main with the package's export ledger seeded by docs stale. Review stale export blocks and unreviewed source prose, verify findings on Opus and apply only confirmed comment replacements from Codex. Record reviewed fingerprints with the changes. Run the publication checks and open one normal pull request for the package. If publication fails, rerun the same command in its worktree to resume from the saved edits and verdicts. |
+| `bun run beep docs loop` | On a workstation with flock, start in a clean worktree at origin/main with the package's export ledger seeded by docs stale. Review stale export blocks and unreviewed source prose, verify findings on Opus and apply only confirmed comment replacements from Codex. Record reviewed fingerprints with the changes. Run the publication checks and open one normal pull request for the package. With --apply-only, start at any clean commit, apply the changes in place, and print the verdicts for the owning pull request. Add --written-categories for a migration pass over current written categories and documented functions still missing one. If interrupted, rerun with the same flags in its worktree to resume from the saved edits and verdicts. |
 | `bun run beep docs graph` | Read every Markdown file git would commit under `docs/`, `goals/`, `explorations/` and the root `decisions/` as one corpus: the frontmatter parsed as YAML, every link of the body outside code (a fence, an indented block, a code span, a comment, in a quote or not) resolved against its file, the whole a graph of documents and links (goals/documents-graph, step 1). Print the count of documents, of each `type` and of links (to a file that is there, to a path where nothing is, outside the repository), then each document that could not be read, each frontmatter block that is no YAML mapping and each link to a path where nothing is, with the file and the line. For each link field print its value count, resolved count and each unresolved identifier with the kinds it takes. Fails nothing: it exits 0 whatever it finds in the documents. |
 | `bun run beep docs glossary` | Check the generated glossary of working and trade words, including each mistake and both directions of broader relations. Use --write to update the page. |
 | `bun run beep docs migrate-glossary` | Preview the trade glossary migration. With --write, create the missing term files and generate the page. An existing term must match the migration exactly. |
@@ -346,8 +348,8 @@ What is deployed: the owner's setup before a first deploy, the guard on a plan, 
 | Command | What it does |
 | --- | --- |
 | `bun run beep infra setup` | Set up deployment from a workstation terminal outside CI. The PATH `op` shim finds or creates the 1Password item and setup writes its reference. Setup checks Cloudflare accounts and Alchemy profiles, bootstraps the state store, then shows the plan for confirmation. `--test-stage` deploys a test stage, `--staging` sets up the GitHub environments, and `--production` deploys production with Benjamin’s approval. `--dry-run` prints the steps without running them (`goals/infra/PLAN.md`). |
-| `bun run beep infra plan-check` | Whether a printed plan keeps the database's rows: a plan that deletes or replaces the database, or that cannot be read, is refused |
-| `bun run beep infra export` | A dump of one stage's rows, on the owner's workstation, into `~/inventory-dumps`, readable by him alone, which he deletes when it has served: Benjamin's to run at his own terminal, never an agent's. Never run by CI; an agent may run it only with `--dry-run` (`docs/operations.md`, "A dump of a stage's database") |
+| `bun run beep infra plan-check` | Check that a printed plan keeps the database and model Worker. Use `--require-existing-data` for staging to verify both resources remain managed by Alchemy. |
+| `bun run beep infra export` | Dump one stage's rows into a private file under `~/inventory-dumps`. Staging uses the named staging account and token. Use `--legacy-staging` to read the old stage using the preview account and token. The staging export profile names its local state authentication cache. Production export requires Benjamin's approval. Use `--dry-run` to print the steps without starting tools or writing files. |
 | `bun run beep infra dev` | The app's Dev stack on Alchemy's local providers (packages/infra/src/InventoryDev.stack.ts), the same stack as `bun run dev`, empty on every start: its state is in memory and it reads no `.dev.vars`; it reaches no account. `bun run two-reviewers -- --expect chosen` starts it. What its trial showed is in `goals/alchemy-uptake/PLAN.md` |
 
 ### `bun run beep laws`
@@ -480,7 +482,7 @@ Run a domain package's mutants, from its `mutants/mutants.json`, each one change
 
 | Command | What it does |
 | --- | --- |
-| `bun run beep mutants patches` | Run the mutants of the patches that teach the prover something (`packages/patches`, `docs/patches.md`): each wrong reading in its `mutants.json`, run against its patch's test in a copy of the installed package; `--only <keys>`, `--list`. The package's `mutants` line runs it (`bun run --cwd packages/patches mutants`). Exit 1 when one is not held, 2 when an unchanged copy does not pass |
+| `bun run beep mutants patches` | Run each mutation registered in a dependency patch's `mutants.json` against that patch's tests in a copy of the installed package. Use `--list` to see the available keys or `--only <keys>` to select mutations. Exit 1 means a mutation passed the tests. Exit 2 means the unchanged copy failed. See `docs/patches.md`. |
 
 ### `bun run beep patches`
 
@@ -567,7 +569,9 @@ Write secrets directly to 1Password and print their receipts.
 | Command | What it does |
 | --- | --- |
 | `bun run beep secrets generate-password` | Generate and store a password in 1Password, then print its receipt after read-back. |
+| `bun run beep secrets import-qr` | Store a TOTP enrollment QR from a local image, then print its receipt after read-back. |
 | `bun run beep secrets mint-github` | Mint a GitHub App installation token for one repository with read-only metadata access, then store and verify it in 1Password. |
+| `bun run beep secrets paste` | Accept one copy and paste on a private display in a masked KDE dialog, then print its receipt. |
 
 ### `bun run beep scripts`
 
@@ -611,6 +615,7 @@ Enroll a machine, schedule capture and delivery, and rebuild the coding-agent re
 | `bun run beep agents rates` | Print private coverage and separate thirty-day rework and red-main rates by recorded Claude Code model and effort |
 | `bun run beep agents replay-candidates` | Cut a replay candidate from each session linked to a merge the outcomes mark reworked or reverted, and keep it on the loop's prefix of the private bucket with AGENT_LOOP. Prints the sessions read, the candidates written, and each merge it could not judge or cut, with the reason |
 | `bun run beep agents loop-proposal` | Count private replay cases of one assessed pattern against current Witness records and optionally publish the one checked change. |
+| `bun run beep agents loop-weekly` | Run the weekly private review for an enrolled repository and publish a qualifying proposal. |
 
 ## `bun run beep app`
 
@@ -649,6 +654,10 @@ Sign-in's tables
 | --- | --- |
 | `bun run beep app auth schema` | Print the SQL Better Auth still needs after migrations/, or say that nothing is missing |
 | `bun run beep app auth trial` | Verify the deployed integration hostname, both Worker bindings and the trial branch. |
+| `bun run beep app auth trial-inbox` | Verify the controlled inbox domain and record Resend account usage. |
+| `bun run beep app auth trial-outputs` | Read the authentication trial's identifiers from the deployed Alchemy stage |
+| `bun run beep app auth trial-providers` | Check the configured preview Cloudflare account and free Neon organization. |
+| `bun run beep app auth trial-removed` | Verify removal of the Turnstile inbox trial's Cloudflare and Neon resources. |
 
 ### `bun run beep app dev`
 
@@ -704,6 +713,7 @@ The app played in a real browser
 
 | Command | What it does |
 | --- | --- |
+| `bun run beep app journey browser-handoff` | Hand an Inventory session to another browser and verify that reuse is refused |
 | `bun run beep app journey grid-keys` | Type on every data grid editor in Chromium and read back what it stored (needs CHROME_PATH) |
 | `bun run beep app journey two-reviewers` | Play two reviewers on one draft in Chromium and judge both screens after a reload |
 | `bun run beep app journey item-editor` | Refuse an item edit, reopen its marked box, then save a correction |

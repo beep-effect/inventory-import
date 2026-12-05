@@ -133,35 +133,36 @@ export const briefingEvidence = Effect.fn("docs.briefingEvidence")(function* (in
     { concurrency: 4 }
   )
   const heldLedger = "goals/package-quality-loop/held.md"
-  let holds: ReadonlyArray<BriefingCandidate> = []
-  if (A.contains(files, heldLedger)) {
-    const ledger = yield* git("show", `${through}:${heldLedger}`)
-    const provenance = yield* git("blame", "--first-parent", "--line-porcelain", through, "--", heldLedger)
-    const byLine = R.fromEntries(A.map(blameLines(provenance), ({ line, commit }) => [`${line}`, commit] as const))
-    const rows = A.flatMap(Str.split(ledger, "\n"), (text, index) => {
-      const file = /^\| `([^:`]+):\d+` \|/.exec(text)?.[1]
-      const line = index + 1
-      const commit = R.get(byLine, `${line}`)
-      return file === undefined ? [] : O.toArray(O.map(commit, (commit) => ({ file, line, commit })))
-    })
-    const dates = yield* Effect.forEach(
-      A.dedupe(A.map(rows, (row) => row.commit)),
-      (commit) =>
-        git("show", "-s", "--format=%cI", commit).pipe(Effect.map((date) => [commit, Str.trim(date)] as const)),
-      { concurrency: 4 }
-    )
-    const byCommit = R.fromEntries(dates)
-    holds = A.flatMap(rows, ({ file, line, commit }) =>
-      A.flatMap(O.toArray(R.get(byCommit, commit)), (at) => {
-        const event = S.decodeOption(BriefingEvent)({
-          kind: "QualityHold",
-          at,
-          reference: `${through}:${heldLedger}#L${line}`
+  const holds = yield* A.contains(files, heldLedger)
+    ? Effect.gen(function* () {
+        const ledger = yield* git("show", `${through}:${heldLedger}`)
+        const provenance = yield* git("blame", "--first-parent", "--line-porcelain", through, "--", heldLedger)
+        const byLine = R.fromEntries(A.map(blameLines(provenance), ({ line, commit }) => [`${line}`, commit] as const))
+        const rows = A.flatMap(Str.split(ledger, "\n"), (text, index) => {
+          const file = /^\| `([^:`]+):\d+` \|/.exec(text)?.[1]
+          const line = index + 1
+          const commit = R.get(byLine, `${line}`)
+          return O.toArray(O.map(O.all({ file: O.fromUndefinedOr(file), commit }), (row) => ({ ...row, line })))
         })
-        return A.flatMap(O.toArray(event), (event) => associate({ event, paths: [file] }))
+        const dates = yield* Effect.forEach(
+          A.dedupe(A.map(rows, (row) => row.commit)),
+          (commit) =>
+            git("show", "-s", "--format=%cI", commit).pipe(Effect.map((date) => [commit, Str.trim(date)] as const)),
+          { concurrency: 4 }
+        )
+        const byCommit = R.fromEntries(dates)
+        return A.flatMap(rows, ({ file, line, commit }) =>
+          A.flatMap(O.toArray(R.get(byCommit, commit)), (at) => {
+            const event = S.decodeOption(BriefingEvent)({
+              kind: "QualityHold",
+              at,
+              reference: `${through}:${heldLedger}#L${line}`
+            })
+            return A.flatMap(O.toArray(event), (event) => associate({ event, paths: [file] }))
+          })
+        )
       })
-    )
-  }
+    : Effect.succeed(A.empty<BriefingCandidate>())
   return yield* S.encodeEffect(S.fromJsonString(BriefingEvidence))(
     BriefingEvidence.make({ through, subjects, candidates: [...decisionsAgainst, ...A.flatten(reverts), ...holds] })
   )

@@ -27,7 +27,11 @@ import { sendTraceContext, traceContextGate } from "./TraceContext.layer.ts"
 let tracer: Tracer.Tracer = Tracer.nativeTracer
 let loggers: ReadonlyArray<Logger.Logger<unknown, void>> = []
 
-/** Sends the browser's spans and log lines to `next` from now on. */
+/**
+ * Sends the browser's spans and log lines to `next` from now on.
+ *
+ * @category programs
+ */
 export const plugIn = (next: {
   readonly tracer: Tracer.Tracer
   readonly loggers: ReadonlyArray<Logger.Logger<unknown, void>>
@@ -48,6 +52,8 @@ const switchingLogger = Logger.make((options) => {
  * Effect's own console logger is kept beside it in development, and Warn and Error lines print in every stage; a
  * defect is reported through `browserReporter` (./Failures.layer.ts). The HTTP client is the one `startTelemetry` asks with.
  * A request gets a span and sends its trace context only once exporters are plugged in (./TraceContext.layer.ts).
+ *
+ * @category layers
  */
 export const browserTelemetry = Layer.mergeAll(
   Layer.succeed(Tracer.Tracer, switchingTracer),
@@ -67,7 +73,11 @@ const telemetryIsOn = HttpClient.get(otlpStatusPath).pipe(
   Effect.catch(() => Effect.as(Effect.logDebug("Telemetry status could not be read; the page sends nothing"), false))
 )
 
-/** Asks the server once and, when telemetry is on, loads and plugs in the exporters. Called once, at start. */
+/**
+ * Asks the server once and, when telemetry is on, loads and plugs in the exporters. Called once, at start.
+ *
+ * @category programs
+ */
 export const startTelemetry = Effect.gen(function* () {
   if (!(yield* telemetryIsOn)) return
   // The exporters' code may not load (a deploy replaced it): the app runs on without telemetry, and says so at Warn.

@@ -26,7 +26,11 @@ import { ReaderPreferences } from "./ReaderPreferences.adapter.ts"
 import { RequestSession, signedIn, webHeadersOf } from "./internal/signedIn.ts"
 import { sessionRefused } from "./internal/storage.ts"
 
-/** Supplies ReaderLocale for the handler and reports its language on the response. */
+/**
+ * Supplies ReaderLocale for the handler and reports its language on the response.
+ *
+ * @category layers
+ */
 export const readerMiddleware = (build: { readonly development: boolean }) =>
   Layer.effectContext(
     Effect.gen(function* () {

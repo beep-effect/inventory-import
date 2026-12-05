@@ -62,7 +62,7 @@ export const SessionIdentityLive: Layer.Layer<Identity, never, BetterAuth | Memb
         const who = SessionVerdict.annotations(verdict)
         yield* Span.note(who)
         // Reported here, inside who acted, so a refusal's line or a defect's names them; the HTTP layer's own report
-        // of the same failure, outside, finds it written and writes nothing (docs/standards/errors.md).
+        // of the same failure, outside, finds it written and writes nothing.
         return yield* httpEffect.pipe(
           Effect.withErrorReporting,
           Effect.provideService(CurrentActor, verdict.member),
@@ -93,7 +93,11 @@ export interface SessionsShape {
  */
 export class Sessions extends Context.Service<Sessions, SessionsShape>()($I.id("Sessions")) {
   /** `Sessions` for a build: `production` picks the sign-in defaults. */
-  static readonly layer = (build: { readonly production: boolean; readonly emailCode?: boolean }) =>
+  static readonly layer = (build: {
+    readonly production: boolean
+    readonly emailCode?: boolean
+    readonly widgetSiteKey?: string | undefined
+  }) =>
     Layer.effect(
       Sessions,
       Effect.gen(function* () {
@@ -110,6 +114,7 @@ export class Sessions extends Context.Service<Sessions, SessionsShape>()($I.id("
             ? directory.testAccounts(userIds).pipe(Effect.asSome)
             : Effect.succeedNone
           const features = SignInFeatures.make({
+            widgetSiteKey: O.fromUndefinedOr(build.widgetSiteKey),
             emailCode: build.emailCode === true ? O.some(true) : O.none(),
             testAccounts: O.map(accounts, (offered) =>
               TestAccountsOffer.make({ password: testAccountPassword, accounts: offered })

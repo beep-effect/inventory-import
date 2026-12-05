@@ -14,11 +14,10 @@
   "apps/inventory/cli/test/Report.test.ts": 1,
   "apps/inventory/src/server/AddressLimit.service.ts": 1,
   "apps/inventory/src/server/Model.layer.ts": 1,
-  "apps/inventory/src/server/Model.route.ts": 3,
+  "apps/inventory/src/server/Model.route.ts": 2,
   "apps/inventory/src/server/Models.service.ts": 6,
   "apps/inventory/src/server/Observability.layer.ts": 1,
   "apps/inventory/src/server/RequestTelemetry.service.ts": 2,
-  "apps/inventory/src/server/WhenLeft.rules.ts": 2,
   "apps/inventory/src/web/Shell/AppSidebar.component.tsx": {
     "places": 1,
     "from": ["apps/inventory/src/web/components/app/AppSidebar.component.tsx"]

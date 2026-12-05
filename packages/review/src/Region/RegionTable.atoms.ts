@@ -11,8 +11,16 @@ import * as Atom from "effect/reactivity/Atom"
 import type { RegionTableInput } from "./RegionTable.runtime.ts"
 import { makeRegionTable } from "./RegionTable.runtime.ts"
 
-/** What a region has once its table exists, as an atom made in the registry that first reads it. */
+/**
+ * What a region has once its table exists, as an atom made in the registry that first reads it.
+ *
+ * @category constants
+ */
 export const regionTable = (input: RegionTableInput) => Atom.readable((get) => makeRegionTable(input, get))
 
-/** What a region has once its table exists, made once from the table the region was first drawn with. */
+/**
+ * What a region has once its table exists, made once from the table the region was first drawn with.
+ *
+ * @category constants
+ */
 export const TableScope = ScopedAtom.make(regionTable)

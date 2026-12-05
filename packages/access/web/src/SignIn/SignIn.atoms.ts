@@ -31,6 +31,8 @@ import type { ShownForm } from "./values/ShownForm.value.ts"
 /**
  * Fetches Better Auth's client as soon as the person reaches for the page, so the press itself does not wait. A client
  * that does not come is logged at Debug; the press that needs it says so, with Reload.
+ *
+ * @category programs
  */
 export const preloadAuth = Atom.fn((_: void) => withPageContext(auth.preload))
 
@@ -43,12 +45,18 @@ export const previousLogin = Atom.make(() =>
   O.flatMap(O.fromNullishOr(globalThis.document?.cookie), readLastLoginMethod)
 )
 
-/** Which of the page's two forms is shown. */
+/**
+ * Which of the page's two forms is shown.
+ *
+ * @category constants
+ */
 export const shownForm = Atom.make<ShownForm>("SignIn")
 
 /**
  * The test account whose one-click sign-in was pressed last, so its button, and no other, shows that it is working;
  * none once the form's own button is pressed.
+ *
+ * @category constants
  */
 export const accountPressed = Atom.make<O.Option<AccountEmail>>(O.none())
 
@@ -58,10 +66,16 @@ const pressSignIn = reportFormPress("The sign-in form stopped before it was sent
  * TanStack checks the boxes before handing what was typed to the form's own submit. The atom is handed the form, not a
  * function: a setter given a function calls it as an updater and passes its result on, so the press would arrive as
  * TanStack's promise and fail every time.
+ *
+ * @category programs
  */
 export const formPressed = Atom.fn((form: Pressable) => withPageContext(pressSignIn(() => form.handleSubmit())))
 
-/** The name typed on the page that creates a first organization, kept as typed after a refusal. */
+/**
+ * The name typed on the page that creates a first organization, kept as typed after a refusal.
+ *
+ * @category constants
+ */
 export const organizationName = Atom.make("")
 
 const readName = S.decodeEffect(OrganizationNameField)
@@ -85,7 +99,11 @@ const createFirstOrganization = Effect.fn("SignIn.createOrganization")(function*
   yield* Effect.sync(sent.onCreated)
 })
 
-/** Creates the organization, then asks the shell to follow the new session. */
+/**
+ * Creates the organization, then asks the shell to follow the new session.
+ *
+ * @category programs
+ */
 export const createOrganization = Atom.fn((sent: Parameters<typeof createFirstOrganization>[0]) =>
   withPageContext(createFirstOrganization(sent))
 )

@@ -23,7 +23,11 @@ const dryRun = Flag.Boolean("dry-run").pipe(
   Flag.withDefault(false)
 )
 
-/** `config-sync [--check | --dry-run]`: writes the derived configuration, or only compares it. */
+/**
+ * `config-sync [--check | --dry-run]`: writes the derived configuration, or only compares it.
+ *
+ * @category programs
+ */
 export const configSyncCommand = Command.make("config-sync", { check, dryRun }, (flags) =>
   Effect.flatMap(configSync(flags.dryRun ? "DryRun" : flags.check ? "Check" : "Write", bunInstall), emit(syncSentence))
 ).pipe(

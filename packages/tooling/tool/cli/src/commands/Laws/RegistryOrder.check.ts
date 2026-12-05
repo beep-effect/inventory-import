@@ -25,9 +25,13 @@ import { $I } from "../../internal/identity.ts"
 import { TurboFile } from "../ConfigSync/ConfigSync.task.ts"
 
 /**
+ * Both root registries in name order, or a refusal and each name out of its place
+ *
+ * **Details**
+ *
  * What `laws registry-order` finds: both registries in name order, or a refusal and each name out of its place.
  *
- * @category schemas
+ * @category models
  */
 export const RegistryOrderFinding = S.TaggedUnion({
   Clean: {},
@@ -47,29 +51,68 @@ export const RegistryOrderFinding = S.TaggedUnion({
   })
 )
 
-/**
- * The decoded value of `RegistryOrderFinding`.
- *
- * @category models
- */
 export type RegistryOrderFinding = typeof RegistryOrderFinding.Type
 
-/** The encoded value of `RegistryOrderFinding`, written out, and each of its cases. */
 export declare namespace RegistryOrderFinding {
+  /**
+   * Narrows `RegistryOrderFinding` to records whose `_tag` is `"Clean"`.
+   *
+   * @category models
+   */
   export type Clean = Extract<RegistryOrderFinding, { readonly _tag: "Clean" }>
+  /**
+   * The wire representation of the `Clean` case of `RegistryOrderFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Clean {
+    /**
+     * The `Clean` case of `RegistryOrderFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Clean"
     }
   }
+  /**
+   * Narrows `RegistryOrderFinding` to records whose `_tag` is `"Refused"`.
+   *
+   * @category models
+   */
   export type Refused = Extract<RegistryOrderFinding, { readonly _tag: "Refused" }>
+  /**
+   * The wire representation of the `Refused` case of `RegistryOrderFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Refused {
+    /**
+     * The `Refused` case of `RegistryOrderFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Refused"
     }
   }
+  /**
+   * Narrows `RegistryOrderFinding` to records whose `_tag` is `"At"`.
+   *
+   * @category models
+   */
   export type At = Extract<RegistryOrderFinding, { readonly _tag: "At" }>
+  /**
+   * The wire representation of the `At` case of `RegistryOrderFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace At {
+    /**
+     * The `At` case of `RegistryOrderFinding` in its serialized form, with `file`, `name`, `after`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "At"
       readonly file: string
@@ -77,13 +120,18 @@ export declare namespace RegistryOrderFinding {
       readonly after: string
     }
   }
+  /**
+   * The encoded form accepted by the `RegistryOrderFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded = Clean.Encoded | Refused.Encoded | At.Encoded
 }
 
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const registryOrderSentence: (finding: RegistryOrderFinding) => Line = RegistryOrderFinding.match({
   Clean: () =>
@@ -100,8 +148,16 @@ export const registryOrderSentence: (finding: RegistryOrderFinding) => Line = Re
 /**
  * Each name of `names` that sorts before the name above it, in the order of the file.
  *
- * @example outOfOrder({ file: "turbo.json", names: ["a", "c", "b"] }) // [At { name: "b", after: "c" }]
- * @category rules
+ * **Example** (Reporting which entry breaks alphabetical order)
+ *
+ * ```ts
+ * import { RegistryOrderFinding, outOfOrder } from "./RegistryOrder.check.ts"
+ *
+ * const findings = outOfOrder({ file: "turbo.json", names: ["a", "c", "b"] })
+ * findings // => [RegistryOrderFinding.cases.At.make({ file: "turbo.json", name: "b", after: "c" })]
+ * ```
+ *
+ * @category getters
  */
 export const outOfOrder = (input: {
   readonly file: string
@@ -114,7 +170,7 @@ export const outOfOrder = (input: {
 /**
  * Reads the root's two registries, and the tooling package's two where it has them.
  *
- * @category rules
+ * @category programs
  */
 export const registryOrder = Effect.fn("RegistryOrder.registryOrder")(function* (): Effect.fn.Return<
   ReadonlyArray<RegistryOrderFinding>,

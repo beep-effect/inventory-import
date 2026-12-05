@@ -3,7 +3,6 @@
   "packages/review/src/Grid/GridRow.component.tsx": 5,
   "packages/review/src/Grid/ReviewGrid.component.tsx": 3,
   "packages/review/src/Region/ActivityPanel.component.tsx": 1,
-  "packages/review/src/Region/ReviewRegion.component.tsx": 2,
   "packages/review/src/Region/WorkList.component.tsx": 7,
   "packages/review/src/Row/Overlay.component.tsx": 1
 }

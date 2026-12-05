@@ -28,7 +28,11 @@ import {
   ImportDecisionsTableWhen
 } from "./ImportDecisionsTable.component.tsx"
 
-/** The columns of the decisions list. */
+/**
+ * The columns of the decisions list.
+ *
+ * @category constructors
+ */
 export const decisionColumnsFor = (words: WordsShape): ReadonlyArray<ListColumn<ChangeRecord>> => [
   {
     id: "sku",

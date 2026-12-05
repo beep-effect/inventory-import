@@ -16,6 +16,8 @@ import { CheckIcon, ChevronsUpDownIcon, LogOutIcon, UserRoundIcon } from "lucide
 import { LocaleTag, Shipped } from "@beep/locale/LocaleTag"
 
 import { roleWords } from "@inventory/access-web/Access.data"
+import { handoffOpen } from "@inventory/access-web/Session/BrowserHandoff.atoms"
+import { BrowserHandoffDialog } from "@inventory/access-web/Session/BrowserHandoff.component"
 import { chooseLanguage } from "@inventory/access-web/Session/Language.atoms"
 import { readerLanguage, sessionView, signedInAsked, switching } from "@inventory/access-web/Session/Session.atoms"
 import { linkTo, navigate } from "@inventory/ui/Route.browser"
@@ -122,16 +124,67 @@ function OrganizationPicker() {
   )
 }
 
-/** The signed-in person, their language and theme, and the accounts this build offers. */
-function UserMenu() {
+function ThemeChoices() {
+  const theme = useAtomValue(themeChoice)
+  const setTheme = useAtomSet(themeChoice)
+  return (
+    <DropdownMenuGroup>
+      <DropdownMenuLabel>Theme</DropdownMenuLabel>
+      <DropdownMenuRadioGroup
+        value={theme}
+        onValueChange={(next) => {
+          const chosen = A.findFirst(themes, (entry) => entry.value === next)
+          if (O.isSome(chosen)) setTheme(chosen.value.value)
+        }}
+      >
+        {A.map(themes, (entry) => (
+          // Choosing a theme keeps the menu open, so the person sees the change and can pick again.
+          <DropdownMenuRadioItem key={entry.value} value={entry.value} onSelect={(event) => event.preventDefault()}>
+            <entry.icon />
+            {entry.label}
+          </DropdownMenuRadioItem>
+        ))}
+      </DropdownMenuRadioGroup>
+    </DropdownMenuGroup>
+  )
+}
+
+function LanguageChoices() {
   const language = useAtomValue(readerLanguage)
   const choose = useAtomSet(chooseLanguage)
   const savingLanguage = useAtomValue(chooseLanguage).waiting
   const sessionPending = useAtomValue(signedInAsked)
+  return (
+    <DropdownMenuGroup>
+      <DropdownMenuLabel>Language</DropdownMenuLabel>
+      <DropdownMenuRadioGroup
+        value={language}
+        onValueChange={(value) => {
+          const choice = S.decodeUnknownOption(LocaleTag)(value)
+          if (O.isSome(choice)) choose(choice.value)
+        }}
+      >
+        {A.map(import.meta.env.DEV ? LocaleTag.literals : Shipped.literals, (tag) => (
+          <DropdownMenuRadioItem
+            key={tag}
+            value={tag}
+            lang={tag}
+            disabled={savingLanguage || sessionPending}
+            onSelect={(event) => event.preventDefault()}
+          >
+            {languageNames[tag]}
+          </DropdownMenuRadioItem>
+        ))}
+      </DropdownMenuRadioGroup>
+    </DropdownMenuGroup>
+  )
+}
+
+/** The signed-in person, their language and theme, and the accounts this build offers. */
+function UserMenu() {
   const { actor: member, email, features } = useAtomValue(sessionView)
-  const theme = useAtomValue(themeChoice)
-  const setTheme = useAtomSet(themeChoice)
   const signInTo = useAtomSet(signInSaid)
+  const openHandoff = useAtomSet(handoffOpen)
   const leave = useAtomSet(signOutSaid)
   const { isMobile } = useSidebar()
   if (O.isNone(member)) return null
@@ -183,51 +236,9 @@ function UserMenu() {
               <span className="flex items-center gap-2 font-normal">{who}</span>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
-            <DropdownMenuGroup>
-              <DropdownMenuLabel>Theme</DropdownMenuLabel>
-              <DropdownMenuRadioGroup
-                value={theme}
-                onValueChange={(next) => {
-                  const chosen = A.findFirst(themes, (entry) => entry.value === next)
-                  if (O.isSome(chosen)) setTheme(chosen.value.value)
-                }}
-              >
-                {A.map(themes, (entry) => (
-                  // Choosing a theme keeps the menu open, so the person sees the change and can pick again.
-                  <DropdownMenuRadioItem
-                    key={entry.value}
-                    value={entry.value}
-                    onSelect={(event) => event.preventDefault()}
-                  >
-                    <entry.icon />
-                    {entry.label}
-                  </DropdownMenuRadioItem>
-                ))}
-              </DropdownMenuRadioGroup>
-            </DropdownMenuGroup>
+            <ThemeChoices />
             <DropdownMenuSeparator />
-            <DropdownMenuGroup>
-              <DropdownMenuLabel>Language</DropdownMenuLabel>
-              <DropdownMenuRadioGroup
-                value={language}
-                onValueChange={(value) => {
-                  const choice = S.decodeUnknownOption(LocaleTag)(value)
-                  if (O.isSome(choice)) choose(choice.value)
-                }}
-              >
-                {A.map(import.meta.env.DEV ? LocaleTag.literals : Shipped.literals, (tag) => (
-                  <DropdownMenuRadioItem
-                    key={tag}
-                    value={tag}
-                    lang={tag}
-                    disabled={savingLanguage || sessionPending}
-                    onSelect={(event) => event.preventDefault()}
-                  >
-                    {languageNames[tag]}
-                  </DropdownMenuRadioItem>
-                ))}
-              </DropdownMenuRadioGroup>
-            </DropdownMenuGroup>
+            <LanguageChoices />
             {O.match(offered, {
               onNone: () => null,
               onSome: ({ password, others }) => (
@@ -267,12 +278,14 @@ function UserMenu() {
               )
             })}
             <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={() => openHandoff(true)}>Sign in on another browser</DropdownMenuItem>
             <DropdownMenuItem onSelect={() => leave()}>
               <LogOutIcon />
               Sign out
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+        <BrowserHandoffDialog />
       </SidebarMenuItem>
     </SidebarMenu>
   )

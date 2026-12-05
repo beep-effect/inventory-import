@@ -5,7 +5,9 @@
  * @packageDocumentation
  */
 import * as A from "effect/Array"
+import * as Chunk from "effect/Chunk"
 import { dual } from "effect/Function"
+import * as Iterable from "effect/Iterable"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -574,35 +576,28 @@ export const heldInRoom: {
     readonly released: ReadonlyArray<PropertyApiName>
   }
 } = dual(3, (view: TableView, base: TableView, room: number) => {
-  const step = (
-    drawn: TableView,
-    released: ReadonlyArray<PropertyApiName>
-  ): { readonly view: TableView; readonly released: ReadonlyArray<PropertyApiName> } =>
-    leavesRoom(drawn, room)
-      ? { view: drawn, released }
-      : O.match(
-          O.orElse(
-            A.findLast(
-              drawn.columns,
-              (column) => ColumnPin.is.Start(column.pin) && !heldByDefinition(base, column.property)
-            ),
-            () => A.findLast(drawn.columns, (column) => !ColumnPin.is.None(column.pin))
-          ),
-          {
-            onNone: () => ({ view: drawn, released }),
-            onSome: (last) =>
-              step(
-                withColumns(
-                  drawn,
-                  A.map(drawn.columns, (column) =>
-                    column.property === last.property ? ColumnView.make({ ...column, pin: "None" }) : column
-                  )
-                ),
-                A.append(released, last.property)
-              )
-          }
+  const releases = Iterable.unfold(view, (drawn) => {
+    if (leavesRoom(drawn, room)) return O.none()
+    const last = O.orElse(
+      A.findLast(drawn.columns, (column) => ColumnPin.is.Start(column.pin) && !heldByDefinition(base, column.property)),
+      () => A.findLast(drawn.columns, (column) => !ColumnPin.is.None(column.pin))
+    )
+    return O.map(last, ({ property }) => {
+      const next = withColumns(
+        drawn,
+        A.map(drawn.columns, (column) =>
+          column.property === property ? ColumnView.make({ ...column, pin: "None" }) : column
         )
-  return step(view, [])
+      )
+      return [{ view: next, property }, next] as const
+    })
+  })
+  const drawn = Iterable.reduce(
+    releases,
+    { view, released: Chunk.empty<PropertyApiName>() },
+    (state, next) => ({ view: next.view, released: Chunk.append(state.released, next.property) })
+  )
+  return { view: drawn.view, released: A.fromIterable(drawn.released) }
 })
 
 /**

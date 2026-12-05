@@ -1,45 +1,26 @@
 /**
- * The repository's stack: what GitHub must hold so the deploy workflow can run. Three environments (`preview`,
- * `staging` and `production`), a Cloudflare token it makes for production's account and the owner's own token for
- * the previews' (staging runs there too, decision I4), production's model key and sign-up list (I5, I8), the emails
- * that may open a preview (goals/alchemy-uptake, step 7), the rule that `main` takes a change only
- * through a pull request whose check passed, with an admin bypass (I7), and the release rules (decision "releases and
- * deploys"): only an admin creates, moves or deletes a `v*` tag, and a `release/*` branch is never rewritten. The
- * reference point (docs/reference.md): the branch `reference`, which no one may delete or rewrite, an admin neither, so
- * it only moves forward, and `reference.yml` moves it after a push run of main passed. And one
- * setting of the repository itself: a pull request's branch is deleted once it merges. And, once its three settings
- * are given, the shared turbo cache: the Worker's address and team as variables, the read token as a repository
- * secret, and the write token in an environment only main may use (goals/ci-speed, step 9; `TurboCache.rules.ts`).
+ * Configures the repository’s deployment environments, merge and release rules, reference branch and shared cache.
  *
- * Deployed from a workstation only, by the repository's owner: `bunx alchemy deploy
- * packages/infra/src/GitHub.stack.ts --stage prod`. The model key, the previews' password, the previews' token and
- * account id, the emails that may open a preview and production's sign-up list are asked of 1Password by the stack
- * itself, from the references in `env/op.env` and the owner's own `env/op.env.local`, for that one run
- * (`OpReferences.stack.ts`). No workflow
- * deploys it: a job that could rewrite its own approval rule would have none.
+ * **Details**
  *
- * Must not break: a preview job holds no model key, no sign-up list and no token for production's account; a staging
- * job holds no model key and no such token, and only the sign-up list Benjamin sets by hand as its environment's secret;
- * the previews' password and both lists of emails are written as secrets and never printed, and no email is written
- * as a variable (Benjamin, 2026-11-26: "Repository stack", "Yes, both together"); only a run whose ref is `main` may use
- * the `production` environment, and nothing reaches production without its reviewer approving that run.
+ * The owner deploys this stack from a workstation. A workflow that could change its own approval rules could
+ * bypass them. Production needs a run from main and a reviewer’s approval. Preview and staging jobs receive
+ * neither the production account token nor its model key.
  *
- * Known, and Benjamin's choice of 2026-11-22 ("Keep sharing, say so"): staging shares the previews' Cloudflare
- * token and account. A token covers a whole account, and a pull request's run uses the pull request's own copy of
- * the workflow, so anyone who can push a branch to this repository can change or remove staging. The `staging`
- * environment's rule says which run may use that environment, not who can reach the stage. Staging holds test
- * accounts and no model key, and, once someone invited signs up, that person's account: it is as reachable as staging.
+ * The repository stack reads the preview access list and production sign-up list from 1Password and writes
+ * environment secrets. Staging has its own sign-up secret. The preview password and all email lists stay out of
+ * the public workflow logs.
  *
- * Known too, and his choice of 2026-11-22 ("Use my own token"): that shared token is not one this stack makes with
- * the five permissions a deploy needs. It is the account-owned token he made in the previews' account, so it allows
- * whatever he gave it there, every preview and staging job holds it, and it changes only when he rotates it: a new
- * token in that account, its value put in his 1Password item, and this stack deployed again.
+ * decision: 2026-11-26-repository-stack-writes-access-lists
+ *
+ * Staging uses a dedicated account, token and password. Deployment stays disabled until the owner verifies data continuity.
  *
  * @packageDocumentation
  */
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Eq from "effect/Equal"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 
@@ -64,6 +45,7 @@ import {
   previewPasswordVariable,
   previewTokenVariable,
   signUpVariable,
+  stagingPasswordVariable,
   withoutModelKeyFlag
 } from "./StagePlan.rules.ts"
 import {
@@ -76,7 +58,6 @@ import {
   cacheWriteTokenVariable
 } from "./TurboCache.rules.ts"
 import {
-  accountIdOf,
   exactTrueOf,
   exactTrueText,
   httpAddressOf,
@@ -84,6 +65,14 @@ import {
   refusalsAsConfig,
   secretOf
 } from "./internal/deployment.ts"
+import {
+  StagingIsolationRefused,
+  distinctAccounts,
+  productionAccountVariable,
+  stagingAccountVariable,
+  stagingToken,
+  stagingTokenVariable
+} from "./internal/staging.ts"
 
 /** Production's plan: the stage whose model key and sign-up list this stack writes. */
 const prod = ProductionPlan.make({})
@@ -98,8 +87,7 @@ const cloudflareTokenName = "CLOUDFLARE_API_TOKEN"
 const cloudflareAccountName = "CLOUDFLARE_ACCOUNT_ID"
 
 /**
- * The secrets this stack writes to GitHub, by variable: production's (its model key and sign-up list), the previews'
- * password, their token and account, and the emails that may open a preview.
+ * The 1Password settings read by this stack for GitHub's protected environments and the shared cache.
  */
 const repositorySecrets: ReadonlyArray<string> = [
   ...secretNamesOf(prod),
@@ -107,15 +95,16 @@ const repositorySecrets: ReadonlyArray<string> = [
   previewAccessVariable,
   previewTokenVariable,
   previewAccountVariable,
+  stagingPasswordVariable,
+  stagingTokenVariable,
+  stagingAccountVariable,
   cacheReadTokenVariable,
   cacheWriteTokenVariable
 ]
 
 /**
- * The names of the jobs in `.github/workflows/ci.yml` that a pull request must pass: the checks, tests and build, and
- * the job that proves and searches the review's model. The second is required too because the first no longer runs
- * the model's proofs: without it a pull request that breaks a proved rule, or adds a rule the lock does not list,
- * could be merged while that job was red. Renaming either job there blocks every merge until this is deployed again.
+ * Required pull request checks cover the build, the model proofs and the merge hold. The ruleset matches these
+ * names exactly. Renaming a job requires updating the deployed ruleset as well.
  */
 const requiredChecks = ["Check, test and build", "Proofs and search of the model", "Not held"] as const
 
@@ -150,18 +139,24 @@ const zones = (accountId: string): Cloudflare.ApiToken.Policy => ({
   resources: { [`com.cloudflare.api.account.${accountId}`]: { "com.cloudflare.api.account.zone.*": "*" } }
 })
 
-/** Declare the repository settings under the configuration selected by the stack. */
+/**
+ * Declare the repository settings under the configuration selected by the stack.
+ *
+ * @category programs
+ */
 export const github = Effect.gen(function* () {
   // Asked for so that an unknown stage name stops this stack too; the repository has one set of settings.
   yield* InfraStage
 
-  const productionAccount = yield* accountIdOf("PRODUCTION_CLOUDFLARE_ACCOUNT_ID")
-  const previewAccount = yield* accountIdOf(previewAccountVariable)
-  // Benjamin's choice of 2026-11-22, "Use my own token": previews and staging deploy with the account-owned token
-  // he made in the previews' account. This stack mints none there, because the login it is deployed with does not
-  // reach that account; without the token it stops, as no preview could deploy.
+  const { production: productionAccount, preview: previewAccount, staging: stagingAccount } = yield* distinctAccounts
   const givenPreviewTokenValue = yield* secretOf(previewTokenVariable)
   const previewToken = yield* givenPreviewTokenValue.pipe(givenPreviewToken, Effect.fromResult)
+  const tokenForStaging = yield* stagingToken
+  if (Eq.equals(tokenForStaging, previewToken)) {
+    return yield* StagingIsolationRefused.make({
+      message: `Set ${stagingTokenVariable} to the isolated account's token and ${previewTokenVariable} to the preview account's token.`
+    })
+  }
   const approver = yield* loginOf("PRODUCTION_APPROVER")
   // Production's sign-up list (decision I8), now from 1Password: never a default, so a run again that lost the
   // line stops instead of closing production to everyone.
@@ -181,7 +176,14 @@ export const github = Effect.gen(function* () {
   const previewPassword = yield* Effect.fromResult(
     givenTestPassword({ stage: anyPreviewStage, given: givenPreviewPassword })
   )
-  // The emails that may open a preview (step 7). Checked here as a preview's deploy checks them, so a list that
+  const givenStagingPassword = yield* secretOf(stagingPasswordVariable)
+  const stagingPassword = yield* Effect.fromResult(givenTestPassword({ stage: "staging", given: givenStagingPassword }))
+  if (Eq.equals(stagingPassword, previewPassword)) {
+    return yield* StagingIsolationRefused.make({
+      message: `Set ${stagingPasswordVariable} and ${previewPasswordVariable} to different passwords.`
+    })
+  }
+  // Validate preview access before publishing the environment. A list that
   // is no list of emails stops this stack, on the owner's workstation, and not every preview after it.
   const givenAccess = yield* secretOf(previewAccessVariable)
   const previewAccess = yield* givenAccess.pipe(givenPreviewAccess, Effect.fromResult)
@@ -198,8 +200,7 @@ export const github = Effect.gen(function* () {
     deploymentBranchPolicy: { customBranchPolicies: ["main"] }
   })
   const preview = yield* GitHub.Environment("Preview", { ...repository, name: "preview" })
-  // Main's head, deployed when its check passed. Only a run for main may use this environment; its token is the
-  // previews', though, so that rule does not keep a pull request's run from reaching staging (see the header).
+  // Only a run for main gets the credentials for the isolated staging account.
   const staging = yield* GitHub.Environment("Staging", {
     ...repository,
     name: "staging",
@@ -271,27 +272,38 @@ export const github = Effect.gen(function* () {
     value: previewAccount
   })
 
-  // Staging runs on the previews' account with the previews' token, and its test accounts take their password.
   yield* GitHub.Secret("StagingCloudflareToken", {
     ...repository,
     environment: staging,
-    name: cloudflareTokenName,
-    value: previewToken
+    name: stagingTokenVariable,
+    value: tokenForStaging
   })
   yield* GitHub.Secret("StagingTestAccountPassword", {
     ...repository,
     environment: staging,
-    name: previewPasswordVariable,
-    value: previewPassword
+    name: stagingPasswordVariable,
+    value: stagingPassword
   })
   yield* GitHub.Variable("StagingCloudflareAccount", {
     ...repository,
     environment: staging,
-    name: cloudflareAccountName,
+    name: stagingAccountVariable,
+    value: stagingAccount
+  })
+  yield* GitHub.Variable("StagingPreviewAccountBoundary", {
+    ...repository,
+    environment: staging,
+    name: previewAccountVariable,
     value: previewAccount
   })
+  yield* GitHub.Variable("StagingProductionAccountBoundary", {
+    ...repository,
+    environment: staging,
+    name: productionAccountVariable,
+    value: productionAccount
+  })
 
-  // The shared turbo cache (goals/ci-speed, step 9): all three settings or none. With none, the workflow finds no
+  // The shared build cache requires all three settings together. With none, the workflow finds no
   // address and runs with turbo's local cache only, as before; a part stops the stack and names what is missing.
   const cacheApi = yield* httpAddressOf(cacheApiVariable)
   const cacheRead = yield* secretOf(cacheReadTokenVariable)
@@ -321,7 +333,8 @@ export const github = Effect.gen(function* () {
     })
   }
 
-  // Benjamin's ask of 2026-11-25: a pull request's branch is deleted once it merges. Only that one setting is
+  // decision: 2026-11-26-delete-merged-head-branches
+  // The repository deletes a pull request’s head branch after merge. Only that one setting is
   // given, so every other one (visibility, description, merge methods) stays as GitHub holds it: a setting left out
   // is not sent. The repository is retained on removal, so taking this out of the stack never deletes it. A
   // `release/*` branch is never deleted this way: its ruleset refuses the deletion.
@@ -340,8 +353,7 @@ export const github = Effect.gen(function* () {
     conditions: { include: ["~DEFAULT_BRANCH"] },
     bypassActors: adminBypass,
     pullRequest: { requiredApprovingReviewCount: 0 },
-    // Two groups leave half the runners for pull requests. Every entry must pass, including the hold check.
-    mergeQueue: { mergeMethod: "MERGE", maxEntriesToBuild: 2, groupingStrategy: "ALLGREEN" },
+    mergeQueue: { mergeMethod: "MERGE", maxEntriesToBuild: 5, groupingStrategy: "ALLGREEN" },
     requiredStatusChecks: {
       checks: A.map(requiredChecks, (context) => ({ context })),
       strictRequiredStatusChecksPolicy: false
@@ -374,12 +386,9 @@ export const github = Effect.gen(function* () {
     nonFastForward: true
   })
 
-  // Reference-grade, step 4: the reference point is the commit another project's agent reads this repository at, and
-  // a push run of main that passed moves it (decision "the reference point is the branch reference"). It moves forward
-  // only: no one may delete or rewrite it, an admin neither, and it has no bypass. GitHub refused GitHub Actions as the
-  // one bypass on this repository, which a person owns (Benjamin's deploy, 2026-12-03), so a push forward is not
-  // refused: someone with write access could move it to a commit of main CI did not pass (decision "the reference
-  // point moves forward only").
+  // CI advances the reference after a successful push to main. The ruleset prevents deletion and rewrites by
+  // every actor. A user with write access can still fast-forward it independently of CI.
+  // decision: 2026-12-03-the-reference-point-moves-forward-only
   yield* GitHub.Ruleset("ReferencePoint", {
     ...repository,
     name: "reference point",
@@ -400,10 +409,9 @@ export const github = Effect.gen(function* () {
 }).pipe(Effect.withSpan("GitHub.stack"))
 
 /**
- * The repository's settings: `bunx alchemy deploy packages/infra/src/GitHub.stack.ts --stage prod`, from a
- * workstation.
+ * The repository settings stack is deployed from the owner’s workstation.
  *
- * @category stacks
+ * @category programs
  */
 export default Alchemy.Stack(
   "inventory-github",

@@ -10,7 +10,7 @@ import * as Metric from "effect/Metric"
 /**
  * Pages opened with telemetry on, by the page's first segment.
  *
- * @category metrics
+ * @category constants
  */
 export const pageLoads = Metric.counter("web_page_loads", {
   description: "Pages opened with telemetry on",

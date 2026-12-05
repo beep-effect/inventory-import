@@ -15,7 +15,7 @@ import * as O from "effect/Option"
 import * as Random from "effect/Random"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
-import type * as Scope from "effect/Scope"
+import * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
@@ -23,6 +23,8 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import { RepoError } from "../../Cli.errors.ts"
 import type { Entry } from "../../Repo.service.ts"
 import { Repo } from "../../Repo.service.ts"
+import type { RunGuardShape } from "../Guard/RunGuard.service.ts"
+import { RunGuard } from "../Guard/RunGuard.service.ts"
 import type { TurboCounts } from "./CheckRecord.schema.ts"
 import { TurboNote, TurboRunCounts, noteWords, recordWidthOf } from "./CheckRecord.schema.ts"
 import { CurrentRecording } from "./CheckRecorder.service.ts"
@@ -117,6 +119,12 @@ const ownRecord = Effect.fnUntraced(function* (input: {
   )
   return named.length === 1 ? A.head(named) : O.none()
 })
+
+/**
+ * How long turbo has to stop after SIGINT before its whole process group gets SIGKILL: turbo's own graceful stop of
+ * its tasks runs inside it.
+ */
+const turboGrace = Duration.seconds(20)
 
 /** Bun loads secret references from .env literally. Resolve only the cache token for the turbo child. */
 const cacheTokenEnv = Effect.fnUntraced(function* (): Effect.fn.Return<
@@ -298,30 +306,34 @@ export const checkRunIn = Effect.fn("Check.run")(function* (input: {
   )
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
   const tokenEnv = command.value === "turbo" ? yield* cacheTokenEnv() : {}
-  const handle = yield* spawner
-    .spawn(
-      ChildProcess.make(
-        command.value,
-        turboWords({
-          args: A.drop(args, 1),
-          widthArgs: O.match(widths, { onNone: () => A.empty<string>(), onSome: turboWidthArgs }),
-          logArgs: ownsLog ? [`--log-file=${structuredPath}`] : []
-        }),
-        {
-          cwd: repo.root,
-          stdin: "inherit",
-          stdout: "inherit",
-          stderr: "inherit",
-          env: { ...O.match(widths, { onNone: () => ({}), onSome: vitestWidthEnv }), ...tokenEnv },
-          extendEnv: true
-        }
-      )
+  const child = ChildProcess.make(
+    command.value,
+    turboWords({
+      args: A.drop(args, 1),
+      widthArgs: O.match(widths, { onNone: () => A.empty<string>(), onSome: turboWidthArgs }),
+      logArgs: ownsLog ? [`--log-file=${structuredPath}`] : []
+    }),
+    {
+      cwd: repo.root,
+      stdin: "inherit",
+      stdout: "inherit",
+      stderr: "inherit",
+      env: { ...O.match(widths, { onNone: () => ({}), onSome: vitestWidthEnv }), ...tokenEnv },
+      extendEnv: true,
+      killSignal: "SIGINT",
+      forceKillAfter: turboGrace
+    }
+  )
+  const guard = yield* Effect.serviceOption(RunGuard)
+  const spawn: ReturnType<RunGuardShape["spawn"]> = O.match(guard, {
+    onNone: () => spawner.spawn(child),
+    onSome: (owner) => owner.spawn({ child, command: command.value, signal: "SIGINT", grace: turboGrace })
+  })
+  const handle = yield* spawn.pipe(
+    Effect.mapError((cause) =>
+      RepoError.make({ path: "turbo", message: `turbo could not be run: ${Formatter.format(cause)}` })
     )
-    .pipe(
-      Effect.mapError((cause) =>
-        RepoError.make({ path: "turbo", message: `turbo could not be run: ${Formatter.format(cause)}` })
-      )
-    )
+  )
   // A child a signal stopped has no exit code: the platform fails, and the runner says so, naming the child.
   const code = yield* handle.exitCode.pipe(
     Effect.mapError((cause) =>

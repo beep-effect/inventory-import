@@ -3,6 +3,10 @@ type: Decision
 title: "Switching organization locks the picker and writes until the session answers"
 date: 2026-12-01
 state: answered
+governs:
+  - packages/access/web/src/Session/values/OrganizationSwitch.value.ts
+  - packages/access/web/src/Session/Session.atoms.ts#switching
+  - packages/drivers/better-auth/src/BetterAuthClient.service.ts
 ---
 
 **Decision:** 7 findings about switching organization and signing in as another account, for example client Optimistic.atoms.ts:59: an edit still pending when the person switches is drawn on the new organization's screen. Its receipt can be sent with the new organization's reads (Model.atoms.ts:468). A session read already under way can unblock writes mid-switch (Session.atoms.ts:436). A second pick can land after the newer one (:688). An abandoned switch still completes (BetterAuthClient.service.ts:75). 'Sign in as' can sign the first account out, fail the second, and still say 'Still signed in as' the first (:728). Which rule? Held by the package quality loop; shortlist round 2 ([shortlist](../goals/package-quality-loop/shortlist.md), "Org switch").

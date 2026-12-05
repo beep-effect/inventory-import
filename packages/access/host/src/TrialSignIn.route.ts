@@ -11,14 +11,12 @@ import * as Exit from "effect/Exit"
 import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
-import * as Redacted from "effect/Redacted"
+import type * as Redacted from "effect/Redacted"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
-import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2"
-import { scim } from "@better-auth/scim"
 import type { D1Database } from "@cloudflare/workers-types"
 import type { Pool } from "pg"
 
@@ -33,13 +31,18 @@ import type { SignInCodeDeliveryShape } from "@inventory/access-domain/Session/S
 
 import { AccessAdaptersD1 } from "./Access.host.ts"
 import { authSettings } from "./Auth.config.ts"
-import { authOptions, withSignInCodes } from "./AuthOptions.config.ts"
-import { applyDirectoryIntent, directoryRecords, linkedDirectory } from "./DirectoryHandoff.adapter.ts"
+import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
+import { AuthStore, composeAuth } from "./AuthComposition.config.ts"
+import { authOptions } from "./AuthOptions.config.ts"
+import { authPlugins } from "./AuthPlugins.config.ts"
+import { applyDirectoryIntent, directoryPlugins } from "./DirectoryHandoff.adapter.ts"
 import { directoryAdapterOptions, trialBrowserDatabase, trialDatabase } from "./TrialPostgres.config.ts"
 
 /** Browser operations used by the existing-account trial. Access owns the product roster. */
 const browserPaths = HashSet.fromIterable([
   "/api/auth/get-session",
+  "/api/auth/browser-handoff/start",
+  "/api/auth/browser-handoff/redeem",
   "/api/auth/organization/set-active",
   "/api/auth/sign-in/email",
   "/api/auth/email-otp/send-verification-otp",
@@ -61,6 +64,7 @@ export const trialSignIn = (input: {
   readonly d1: D1Database
   readonly credential: Redacted.Redacted<string>
   readonly delivery: O.Option<SignInCodeDeliveryShape>
+  readonly challenge: O.Option<AuthPluginDeclaration>
   readonly production: boolean
 }) =>
   Layer.effect(
@@ -93,28 +97,15 @@ export const trialSignIn = (input: {
             backgroundTasks: O.none(),
             logContext
           })
-          if (!directory) {
-            return O.match(input.delivery, {
-              onNone: () => rules,
-              onSome: (delivery) => withSignInCodes(rules, delivery)
+          return composeAuth({
+            rules,
+            store: AuthStore.Enum.Postgres,
+            declared: authPlugins({
+              challenge: directory ? O.none() : input.challenge,
+              signInCodes: directory ? O.none() : input.delivery,
+              directory: directory ? input.credential.pipe(directoryPlugins, O.some) : O.none()
             })
-          }
-          const plugin = scim({
-            ...linkedDirectory,
-            connections: [
-              {
-                id: "prairie-directory",
-                provisioningDomainId: "org_prairie",
-                credentials: [{ type: "bearer", id: "primary", token: Redacted.value(input.credential) }]
-              }
-            ]
           })
-          const schema = Struct.omit(plugin.schema, [
-            "scimManagedConnection",
-            "scimManagedCredential",
-            "scimManagedConnectionEvent"
-          ])
-          return { ...rules, plugins: [...rules.plugins, { ...plugin, schema }, directoryRecords] }
         })
       const authFor = (target: Parameters<typeof make>[0]) =>
         Layer.build(make(target)).pipe(

@@ -15,11 +15,15 @@ import { DisplayName } from "@inventory/kernel/Text"
 import { $I } from "../../internal/identity.ts"
 
 /**
+ * One of the person's organizations.
+ *
+ * **Details**
+ *
  * An organization the signed-in person belongs to, for the switch in the account menu.
  *
  * It points at `inv:Tenant` (report 18 section 7): `id` is the subject's id and `name` the tenant's `name`.
  *
- * @category schemas
+ * @category models
  */
 export class OrganizationChoice extends S.Opaque<OrganizationChoice, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -44,8 +48,12 @@ export class OrganizationChoice extends S.Opaque<OrganizationChoice, { readonly 
   )
 ) {}
 
-/** The encoded value of `OrganizationChoice`, written out. */
 export declare namespace OrganizationChoice {
+  /**
+   * An organization the signed-in account can switch to.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly id: OrganizationId.Encoded
     readonly memberId?: MemberId.Encoded

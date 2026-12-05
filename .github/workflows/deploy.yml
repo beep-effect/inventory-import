@@ -15,9 +15,8 @@ name: Deploy
 #
 # The environments, their secrets and variables are made by the repository's stack (packages/infra/src/GitHub.stack.ts),
 # deployed from a workstation. No job in this file destroys any stage but `pr-<number>`, and none deploys the
-# repository's stack. That is true of this file, and GitHub runs a pull request with the pull request's own copy of
-# it: the previews' token, which such a run holds, can change every stage on the previews' account, staging among
-# them (docs/releasing.md, "Staging").
+# repository's stack. A pull request runs its own copy of the workflow. Its Cloudflare credential is scoped
+# to the preview account. The staging environment uses its own account and stays disabled until its cutover.
 
 on:
   pull_request:
@@ -167,10 +166,14 @@ jobs:
         format('deploy-nothing-{0}', github.run_id) }}
       cancel-in-progress: false
     env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-      # Staging's test accounts take the password every preview's do. A secret: never echoed.
-      PREVIEW_TEST_ACCOUNT_PASSWORD: ${{ secrets.PREVIEW_TEST_ACCOUNT_PASSWORD }}
+      # Older builds must not receive credentials under the generic Cloudflare names.
+      STAGING_CLOUDFLARE_API_TOKEN: ${{ secrets.STAGING_CLOUDFLARE_API_TOKEN }}
+      STAGING_CLOUDFLARE_ACCOUNT_ID: ${{ vars.STAGING_CLOUDFLARE_ACCOUNT_ID }}
+      STAGING_TEST_ACCOUNT_PASSWORD: ${{ secrets.STAGING_TEST_ACCOUNT_PASSWORD }}
+      PREVIEW_CLOUDFLARE_ACCOUNT_ID: ${{ vars.PREVIEW_CLOUDFLARE_ACCOUNT_ID }}
+      PRODUCTION_CLOUDFLARE_ACCOUNT_ID: ${{ vars.PRODUCTION_CLOUDFLARE_ACCOUNT_ID }}
+      # Leave this unset at every scope until cutover. Set it only in the staging environment.
+      STAGING_DEPLOY_ENABLED: ${{ vars.STAGING_DEPLOY_ENABLED }}
       # The emails that may make a real account on staging, from the staging environment's secret; unset, none. A
       # secret, not a variable: this repository's logs are public, and a variable's value is printed in them.
       SIGN_UP: ${{ secrets.SIGN_UP }}
@@ -179,6 +182,7 @@ jobs:
       TELEMETRY_TRACE_SAMPLING_RATE: ${{ vars.TELEMETRY_TRACE_SAMPLING_RATE }}
       TELEMETRY_COLLECTOR_URL: ${{ vars.TELEMETRY_COLLECTOR_URL }}
       TELEMETRY_COLLECTOR_AUTHORIZATION: ${{ secrets.TELEMETRY_COLLECTOR_AUTHORIZATION }}
+      DOCS_PUBLIC_HOSTNAME: ${{ vars.DOCS_PUBLIC_HOSTNAME }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -206,19 +210,27 @@ jobs:
           CHECKED: ${{ github.event.workflow_run.head_sha }}
           GH_TOKEN: ${{ github.token }}
         run: bun run beep ci staging-turn "$CHECKED"
-      # The plan, then the guard on it, as in the preview's job.
+      - name: Require staging cutover
+        if: steps.head.outputs.deploy == 'true'
+        run: |
+          if [ "$STAGING_DEPLOY_ENABLED" != true ]; then
+            echo "::error::Staging is disabled. Verify the isolated staging cutover before setting STAGING_DEPLOY_ENABLED=true in the staging environment."
+            exit 1
+          fi
+      # The plan must keep the data resources already restored to the isolated account.
       - name: Show the plan
         if: steps.head.outputs.deploy == 'true'
         run: |
           bunx alchemy deploy --stage staging --dry-run --yes > "$RUNNER_TEMP/plan.txt" 2>&1 && said=0 || said=$?
           cat "$RUNNER_TEMP/plan.txt"
           exit "$said"
-      - name: Stop a plan that loses the database
+      - name: Require the existing database and model Worker
         if: steps.head.outputs.deploy == 'true'
-        run: bun run beep infra plan-check "$RUNNER_TEMP/plan.txt"
+        run: bun run beep infra plan-check "$RUNNER_TEMP/plan.txt" --require-existing-data
+      # Validate the plan held by this deploy too. The earlier dry run does not hold the stage lease.
       - name: Deploy staging
         if: steps.head.outputs.deploy == 'true'
-        run: bunx alchemy deploy --stage staging --yes
+        run: bunx alchemy deploy --stage staging --yes --retain-protected-resource Database=Cloudflare.D1Database --retain-protected-resource ModelWorker=Cloudflare.Worker
 
   release-tag:
     name: Check the release

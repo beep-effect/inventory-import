@@ -1,7 +1,7 @@
 /**
  * Storage for imports: the staged file, what each confirm did with each row, the items it created, and taking a
  * confirm back. SQL lives here only; every statement filters on the organization, and goes through a Schema both ways
- * (`SqlSchema` over `Drizzle.query` for a read, `Drizzle.statement` from @beep/d1 for a write). The rules not to
+ * (`SqlSchema` over `Drizzle.query` for a read, `Drizzle.statement` from the D1 package for a write). The rules not to
  * break: a confirm is the only statement that adds to `item` (and keeps a copy of each item it replaces, in
  * `importReplaced`), and a take-back the only one that deletes from it or puts a replaced item back; each is one atomic
  * batch whose every statement checks the same condition (the import is still open; the confirm is still in force), so
@@ -50,7 +50,11 @@ import { takeBackOf } from "./internal/importTakeBack.ts"
 import { uploadsOf } from "./internal/importUploads.ts"
 import { storageRefused } from "./internal/storage.ts"
 
-/** `ImportStore` on D1: every statement as it was, each write one atomic batch. */
+/**
+ * `ImportStore` on D1: every statement as it was, each write one atomic batch.
+ *
+ * @category layers
+ */
 export const ImportStoreD1 = Layer.effect(
   ImportStore,
   Effect.gen(function* () {
@@ -103,7 +107,6 @@ export const ImportStoreD1 = Layer.effect(
     const takeBackState: ImportStoreShape["takeBackState"] = takeBacks.takeBackState
     const takeBackCounts: ImportStoreShape["takeBackCounts"] = takeBacks.takeBackCounts
     const decisions: ImportStoreShape["decisions"] = staged.decisions
-    const decide: ImportStoreShape["decide"] = lists.decide
     const reopen: ImportStoreShape["reopen"] = lists.reopen
     const listOpen: ImportStoreShape["listOpen"] = lists.listOpen
     const listPast: ImportStoreShape["listPast"] = lists.listPast
@@ -215,7 +218,6 @@ export const ImportStoreD1 = Layer.effect(
       takeBackState,
       takeBackCounts,
       decisions,
-      decide,
       reopen,
       listOpen,
       listPast,
