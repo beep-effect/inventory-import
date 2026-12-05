@@ -496,11 +496,13 @@ const descriptionOf = (
     ...state,
     problems: Chunk.append(state.problems, finding)
   })
-  const pastParagraph = (start: number): number => {
+  const isBlankLine = blankAt(lines)
+  const pastLines = (start: number, include: (index: number) => boolean): number => {
     let cursor = start
-    while (cursor < lines.length && !blankAt(lines)(cursor)) cursor += 1
+    while (cursor < lines.length && include(cursor)) cursor += 1
     return cursor
   }
+  const pastParagraph = (start: number): number => pastLines(start, (index) => !isBlankLine(index))
   const badDescription = (index: number) =>
     problem(index)("invalid-description")("JSDoc description content must appear under a standard section heading")
   const badSpacing = (index: number) =>
@@ -508,9 +510,8 @@ const descriptionOf = (
 
   const afterSpacing = (state: ParseState): Result.Result<ParseState, ParseState> => {
     const { index } = state
-    if (blankAt(lines)(index)) {
-      let next = index + 1
-      while (blankAt(lines)(next)) next += 1
+    if (isBlankLine(index)) {
+      const next = pastLines(index + 1, isBlankLine)
       const checked = next > index + 1 ? addProblem(state, badSpacing(index)) : state
       const spaced = { ...checked, index: next }
       return next >= lines.length ? Result.fail(spaced) : Result.succeed(spaced)

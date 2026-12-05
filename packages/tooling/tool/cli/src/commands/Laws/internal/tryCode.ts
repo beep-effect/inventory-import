@@ -165,6 +165,20 @@ export function* preorder<Item>(
   }
 }
 
+/** A declaration or expression that opens a function's scope.
+ *
+ * @category predicates
+ */
+export const isFunction = (node: Node): boolean =>
+  typeIs(node, ["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"])
+
+/** Nodes under a body in source order, visiting nested functions without descending into them.
+ *
+ * @category getters
+ */
+export const functionBodyNodes = (body: Node): Iterable<Node> =>
+  preorder(children(body), (node) => (isFunction(node) ? [] : children(node)))
+
 /**
  * Every node under `program` that `pick` answers for, each node visited once, from a list of its own rather than the
  * stack, in the order of the source.

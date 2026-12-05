@@ -212,12 +212,22 @@ export const eraseHandlers = (env: IngestBindings) => {
     readonly sender: O.Option<NonNullable<ErasedSession["sender"]>>
   }): Effect.fn.Return<void, HttpApiError.Conflict | HttpApiError.InternalServerError> {
     const retained = O.fromUndefinedOr(edit.retained)
-    if (O.isSome(sender) && !Str.startsWith(edit.key, `evidence/${sender.value.person}/${sender.value.machine}/`))
+    if (O.exists(sender, (owner) => !Str.startsWith(edit.key, `evidence/${owner.person}/${owner.machine}/`)))
       return yield* conflict()
     if (O.isSome(retained) && !Str.endsWith(edit.key, "/manifest.json")) return yield* conflict()
     const old = yield* read(edit.key)
     if (O.isNone(old) || (yield* hashOf(old.value)) !== edit.before) return yield* conflict()
     if (O.isSome(retained)) yield* checkRetained({ key: edit.key, retained: retained.value })
+  })
+  const validateEdits = Effect.fnUntraced(function* (
+    payload: EraseBatch
+  ): Effect.fn.Return<void, HttpApiError.Conflict | HttpApiError.InternalServerError> {
+    const sender = Erased.guards.Session(payload.erased) ? O.fromUndefinedOr(payload.erased.sender) : O.none()
+    if (Erased.guards.Session(payload.erased) && O.isNone(sender)) return yield* conflict()
+    yield* Effect.forEach(payload.edits, (edit) => validateEdit({ edit, sender }), {
+      concurrency: 1,
+      discard: true
+    })
   })
   const load = (operation: string) =>
     active().pipe(
@@ -260,12 +270,7 @@ export const eraseHandlers = (env: IngestBindings) => {
           )
             return yield* conflict()
           if ((yield* revision()) !== payload.revision) return yield* conflict()
-          const sender = Erased.guards.Session(payload.erased) ? O.fromUndefinedOr(payload.erased.sender) : O.none()
-          if (Erased.guards.Session(payload.erased) && O.isNone(sender)) return yield* conflict()
-          yield* Effect.forEach(payload.edits, (edit) => validateEdit({ edit, sender }), {
-            concurrency: 1,
-            discard: true
-          })
+          yield* validateEdits(payload)
           const encoded = yield* S.encodeEffect(json)(payload).pipe(Effect.mapError(failed))
           const onlyIf = O.isNone(previous) ? { etagDoesNotMatch: "*" } : { etagMatches: previous.value.etag }
           const stored = yield* Effect.tryPromise({

@@ -44,6 +44,7 @@
 import * as A from "effect/Array"
 import * as Filter from "effect/Filter"
 import * as HashSet from "effect/HashSet"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
@@ -257,20 +258,23 @@ interface Held {
  * when no function and no call the law reads (`reads`) stands between them.
  */
 function* heldNodes(input: { readonly program: Node; readonly reads: (node: Node) => boolean }): Generator<Held> {
+  const heldChildren = (held: Held): Iterable<Held> => {
+    const elements = held.node.type === "ArrayExpression" ? nodes(held.node["elements"]) : []
+    const inherited = input.reads(held.node) ? O.none<number>() : held.holder
+    return Iterable.map(children(held.node), (node) => ({
+      node,
+      holder:
+        isStatement(node) || isProperty(node) || A.contains(elements, node)
+          ? O.some(node.start)
+          : isFunction(node)
+            ? O.none<number>()
+            : inherited
+    }))
+  }
   const left: Array<Held> = [{ node: input.program, holder: O.none() }]
   for (let held = left.pop(); held !== undefined; held = left.pop()) {
     yield held
-    const elements = held.node.type === "ArrayExpression" ? nodes(held.node["elements"]) : []
-    const inherited = input.reads(held.node) ? O.none<number>() : held.holder
-    for (const next of children(held.node)) {
-      const holder =
-        isStatement(next) || isProperty(next) || A.contains(elements, next)
-          ? O.some(next.start)
-          : isFunction(next)
-            ? O.none<number>()
-            : inherited
-      left.push({ node: next, holder })
-    }
+    for (const child of heldChildren(held)) left.push(child)
   }
 }
 

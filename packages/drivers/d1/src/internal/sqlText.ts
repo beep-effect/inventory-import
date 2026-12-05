@@ -95,6 +95,9 @@ const textOf = (read: ReadonlyArray<Read>): string =>
     ""
   )
 
+/** Leading space and the space just inside an opening parenthesis are omitted. */
+const keepsSpaceAfter = (last: string): boolean => Str.isNonEmpty(last) && last !== "("
+
 /** A comma supplies its own following space. A closing parenthesis discards pending whitespace. */
 const spacedToken = ({ here, space }: { readonly here: Read; readonly space: boolean }) => {
   const comma = here.place === "Code" && here.char === ","
@@ -130,8 +133,7 @@ export const sqlText: {
     tokens,
     { last: "", space: false },
     ({ last, space }, here): readonly [{ readonly last: string; readonly space: boolean }, string] => {
-      if (here.place === "Code" && /\s/u.test(here.char))
-        return [{ last, space: space || (Str.isNonEmpty(last) && last !== "(") }, ""]
+      if (here.place === "Code" && /\s/u.test(here.char)) return [{ last, space: space || keepsSpaceAfter(last) }, ""]
       if (here.place === "Literal" && here.char === " ") return [{ last, space: true }, space ? " " : ""]
       return spacedToken({ here, space })
     }

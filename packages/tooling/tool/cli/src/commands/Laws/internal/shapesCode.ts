@@ -351,14 +351,23 @@ const layerReturns = (effect: Node): ReadonlyArray<Node> => {
   return returnStatements(body.value["body"])
 }
 
+const serviceConstructor = (node: Node): O.Option<Node> => {
+  if (node.type !== "ClassDeclaration" || !isNode(node["superClass"])) return O.none()
+  const call = node["superClass"]["callee"]
+  return O.liftPredicate(
+    call,
+    (value): value is Node =>
+      isNode(value) && value.type === "CallExpression" && moduleMember(value, "Context", "Service")
+  )
+}
+
 /** Contract members that need a data-last signature. */
 const contractDualBreaks =
   (all: ReadonlyArray<Node>) =>
   (node: Node): ReadonlyArray<number> => {
-    if (node.type !== "ClassDeclaration" || !isNode(node["superClass"])) return []
-    const call = node["superClass"]["callee"]
-    if (!isNode(call) || call.type !== "CallExpression" || !moduleMember(call, "Context", "Service")) return []
-    const args = call["typeArguments"]
+    const call = serviceConstructor(node)
+    if (O.isNone(call)) return []
+    const args = call.value["typeArguments"]
     const shape = isNode(args) ? A.get(nodesIn(args["params"]), 1) : O.none()
     return O.match(
       O.flatMap(shape, (value) => localType(value, all, [])),
@@ -416,6 +425,34 @@ const dualLayerObjects =
     })
   }
 
+const dualBodyMissingSubject = (body: Node): boolean => {
+  const parameters = valuesOf(body)
+  return (
+    parameters.length >= 2 &&
+    !O.exists(A.head(parameters), (parameter) =>
+      O.exists(parameterName(parameter), (name) => name === "self" || name === "_self")
+    )
+  )
+}
+
+const implementationNeedsDual =
+  (all: ReadonlyArray<Node>) =>
+  (implementation: Node): boolean => {
+    if (implementation.type !== "CallExpression") {
+      return isFunction(implementation) && valuesOf(implementation).length >= 2
+    }
+    if (effectDual(implementation, all)) {
+      const bodies = A.flatMap(nodesIn(implementation["arguments"]), (argument) =>
+        isFunction(argument) ? [argument] : A.fromOption(effectFnBody(argument))
+      )
+      return A.some(bodies, dualBodyMissingSubject)
+    }
+    return (
+      O.exists(effectFnBody(implementation), (fn) => valuesOf(fn).length >= 2) ||
+      O.exists(calleeName(implementation), (name) => name === "dual")
+    )
+  }
+
 /** Service implementations that need a data-last form or a correctly named subject. */
 const implementationDualBreaks =
   (all: ReadonlyArray<Node>) =>
@@ -424,35 +461,10 @@ const implementationDualBreaks =
     if (O.isNone(made)) return []
     const resolved = localValue(made.value, all, [])
     if (O.isNone(resolved) || resolved.value.type !== "ObjectExpression") return []
-    return A.flatMap(nodesIn(resolved.value["properties"]), (property) => {
-      const value = localValue(property["value"], all, [])
-      if (O.isNone(value)) return []
-      const implementation = value.value
-      if (implementation.type === "CallExpression" && effectDual(implementation, all)) {
-        const bodies = A.flatMap(nodesIn(implementation["arguments"]), (argument) =>
-          isFunction(argument) ? [argument] : A.fromOption(effectFnBody(argument))
-        )
-        const missingSubject = A.some(
-          bodies,
-          (body) =>
-            valuesOf(body).length >= 2 &&
-            !O.exists(A.head(valuesOf(body)), (parameter) =>
-              O.exists(parameterName(parameter), (name) => name === "self" || name === "_self")
-            )
-        )
-        return missingSubject ? [property.start] : []
-      }
-      const body =
-        implementation.type === "CallExpression"
-          ? effectFnBody(implementation)
-          : isFunction(implementation)
-            ? O.some(implementation)
-            : O.none()
-      return O.exists(body, (fn) => valuesOf(fn).length >= 2) ||
-        (implementation.type === "CallExpression" && O.exists(calleeName(implementation), (name) => name === "dual"))
-        ? [property.start]
-        : []
-    })
+    const needsDual = implementationNeedsDual(all)
+    return A.flatMap(nodesIn(resolved.value["properties"]), (property) =>
+      O.exists(localValue(property["value"], all, []), needsDual) ? [property.start] : []
+    )
   }
 
 /** Service contracts and the exact objects supplied to service layers. */
@@ -585,11 +597,12 @@ export const mutableProperties = (program: Node): ReadonlyArray<number> => {
     Iterable.flatMap(steps, ({ node, parent, inProperty, inTest }) => {
       if (augments(node)) return []
       // Independent checks can report the same offset.
-      return [
-        ...(isProperty(node) && node["readonly"] !== true ? [node.start] : []),
-        ...(node.type === "TSMappedType" && !readonlyMapped(node) ? [node.start] : []),
-        ...(inProperty && !inTest && mutableArray(node, parent) ? [node.start] : [])
+      const mutable = [
+        isProperty(node) && node["readonly"] !== true,
+        node.type === "TSMappedType" && !readonlyMapped(node),
+        inProperty && !inTest && mutableArray(node, parent)
       ]
+      return A.flatMap(mutable, (found) => (found ? [node.start] : []))
     })
   )
 }
@@ -1077,27 +1090,27 @@ const endpointsInline = (all: ReadonlyArray<Node>): ReadonlyArray<number> => {
  */
 export const servicesUnshaped = (program: Node): ReadonlyArray<number> => {
   const all = nodesOf(program)
+  const classBreaks = (node: Node): ReadonlyArray<number> => {
+    const call = serviceConstructor(node)
+    if (O.isNone(call)) return []
+    const shape = O.map(nameOf(node["id"]), (name) => `${name}Shape`)
+    const args = call.value["typeArguments"]
+    const given = isNode(args) ? A.get(nodesIn(args["params"]), 1) : O.none()
+    const named = O.exists(
+      given,
+      (type) =>
+        type.type === "TSTypeReference" &&
+        O.exists(shape, (name) => O.contains(nameOf(type["typeName"]), name)) &&
+        A.some(
+          all,
+          (other) =>
+            other.type === "TSInterfaceDeclaration" && O.exists(shape, (name) => O.contains(nameOf(other["id"]), name))
+        )
+    )
+    return named ? [] : [node.start]
+  }
   const found = A.flatMap(all, (node) => {
-    if (node.type === "ClassDeclaration" && isNode(node["superClass"])) {
-      const call = node["superClass"]["callee"]
-      if (!isNode(call) || call.type !== "CallExpression" || !moduleMember(call, "Context", "Service")) return []
-      const shape = O.map(nameOf(node["id"]), (name) => `${name}Shape`)
-      const args = call["typeArguments"]
-      const given = isNode(args) ? A.get(nodesIn(args["params"]), 1) : O.none()
-      const named = O.exists(
-        given,
-        (type) =>
-          type.type === "TSTypeReference" &&
-          O.exists(shape, (name) => O.contains(nameOf(type["typeName"]), name)) &&
-          A.some(
-            all,
-            (other) =>
-              other.type === "TSInterfaceDeclaration" &&
-              O.exists(shape, (name) => O.contains(nameOf(other["id"]), name))
-          )
-      )
-      return named ? [] : [node.start]
-    }
+    if (node.type === "ClassDeclaration") return classBreaks(node)
     if (node.type !== "CallExpression") return []
     return O.match(layerParts(node), {
       onNone: () => [],

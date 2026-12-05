@@ -5,6 +5,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
@@ -170,9 +171,9 @@ const moneyOffsets =
       (expression: Expression, aliases: HashSet.HashSet<string>): ReadonlyArray<number>
     } = dual(2, (expression: Expression, aliases: HashSet.HashSet<string>) => {
       const { arg, functionRef: fn } = expression
-      const source = fn?.[cstKey]
-      return fn !== undefined &&
-        source !== undefined &&
+      if (fn === undefined) return []
+      const source = fn[cstKey]
+      return source !== undefined &&
         (fn.name === "currency" || (fn.name === "number" && isVariableRef(arg) && monetary(arg.name, aliases)))
         ? [source.start]
         : []
@@ -572,10 +573,18 @@ export const messageOffsets: ListedSpec["offsets"] = dual(2, (program: Node, rea
             const obj = unwrapped(resolve(unwrapped(arg)))
             if (MutableHashSet.has(seen, obj.start)) continue
             MutableHashSet.add(seen, obj.start)
-            for (const field of nodes(obj["properties"])) {
-              if (property(field) === "message") yield field.start
-              if (field.type === "SpreadElement" && isNode(field["argument"])) pending.push(field["argument"])
-            }
+            const fields = nodes(obj["properties"])
+            yield* Iterable.map(
+              Iterable.filter(fields, (field) => property(field) === "message"),
+              (field) => field.start
+            )
+            const spreads = A.filterMap(
+              fields,
+              Filter.fromPredicateOption((field) =>
+                field.type === "SpreadElement" ? child(field, "argument") : O.none()
+              )
+            )
+            for (const argument of spreads) pending.push(argument)
           }
         })()
       )

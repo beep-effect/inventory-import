@@ -595,24 +595,21 @@ export const readOntologyTerms = (input: { readonly file: string; readonly sourc
 
   function* destructuredHelpers(node: Node, owner: O.Option<string>): Generator<Finding> {
     // `const { aboutClass: mark } = T` takes the helper out of its namespace under a name the law cannot follow.
-    if (node.type === "VariableDeclarator") {
-      const pattern = O.filter(nodeAt(node, "id"), (id) => id.type === "ObjectPattern")
-      const from = O.flatMap(
-        O.flatMap(nodeAt(node, "init"), (init) =>
-          bare(init).type === syntaxNodeTypes.Identifier ? textAt(bare(init), "name") : O.none()
-        ),
-        (name) => R.get(namespaces, name)
-      )
-      if (O.isSome(pattern) && O.isSome(from)) {
-        for (const property of nodesAt(pattern.value, "properties")) {
-          const key = keyOf(property, { lookup: lookup })
-          if (O.isSome(key) && A.contains(tracked, key.value)) {
-            yield {
-              kind: "use",
-              value: { line: lineOf(property.start), helper: key.value, from: from.value, literal: false, owner }
-            }
-          }
-        }
+    if (node.type !== "VariableDeclarator") return
+    const pattern = O.filter(nodeAt(node, "id"), (id) => id.type === "ObjectPattern")
+    const from = O.flatMap(
+      O.flatMap(nodeAt(node, "init"), (init) =>
+        bare(init).type === syntaxNodeTypes.Identifier ? textAt(bare(init), "name") : O.none()
+      ),
+      (name) => R.get(namespaces, name)
+    )
+    if (O.isNone(pattern) || O.isNone(from)) return
+    for (const property of nodesAt(pattern.value, "properties")) {
+      const key = O.filter(keyOf(property, { lookup }), (name) => A.contains(tracked, name))
+      if (O.isNone(key)) continue
+      yield {
+        kind: "use",
+        value: { line: lineOf(property.start), helper: key.value, from: from.value, literal: false, owner }
       }
     }
   }
@@ -648,41 +645,42 @@ export const readOntologyTerms = (input: { readonly file: string; readonly sourc
         : []
   }
 
+  const annotationTargets = (how: Annotating) => (AnnotationMode.is.AnnotateCall(how) ? named : second)
+
   function* namedAnnotations(node: Node): Generator<Finding> {
     for (const [how, written] of annotationsAt(node)) {
       const given = bare(written)
-      if (AnnotationMode.is.AnnotateCall(how)) MutableHashSet.add(named, given.start)
-      else MutableHashSet.add(second, given.start)
+      MutableHashSet.add(annotationTargets(how), given.start)
       // An annotation given a constant by its name is given that constant's object.
       for (const key of keysBehind(given, how, [])) yield { kind: "handKey", value: { line: lineOf(given.start), key } }
     }
   }
 
-  function* objectAnnotations(node: Node): Generator<Finding> {
-    if (node.type === "ObjectExpression") {
-      const how: AnnotationMode = MutableHashSet.has(named, node.start)
-        ? AnnotationMode.Enum.AnnotateCall
-        : MutableHashSet.has(second, node.start)
-          ? AnnotationMode.Enum.FactorySecond
-          : AnnotationMode.Enum.None
-      for (const key of handKeysOf(node, how, { lookup: lookup })) {
-        yield { kind: "handKey", value: { line: lineOf(node.start), key } }
-      }
-      // What an annotation object spreads is part of it: an object written in place, or a constant by its name.
-      if (!AnnotationMode.is.None(how)) {
-        for (const spread of nodesAt(node, "properties")) {
-          const spreading = spread.type === "SpreadElement" ? O.map(nodeAt(spread, "argument"), bare) : O.none()
-          if (O.isNone(spreading)) continue
-          if (spreading.value.type === "ObjectExpression") {
-            if (AnnotationMode.is.AnnotateCall(how)) MutableHashSet.add(named, spreading.value.start)
-            else MutableHashSet.add(second, spreading.value.start)
-          }
-          for (const key of keysBehind(spreading.value, how, [])) {
-            yield { kind: "handKey", value: { line: lineOf(spread.start), key } }
-          }
-        }
-      }
+  const annotationModeAt = (start: number): AnnotationMode => {
+    if (MutableHashSet.has(named, start)) return AnnotationMode.Enum.AnnotateCall
+    return MutableHashSet.has(second, start) ? AnnotationMode.Enum.FactorySecond : AnnotationMode.Enum.None
+  }
+
+  function* spreadAnnotations(spread: Node, how: Annotating): Generator<Finding> {
+    if (spread.type !== "SpreadElement") return
+    const argument = O.map(nodeAt(spread, "argument"), bare)
+    if (O.isNone(argument)) return
+    const object = argument.value
+    if (object.type === "ObjectExpression") MutableHashSet.add(annotationTargets(how), object.start)
+    for (const key of keysBehind(object, how, [])) {
+      yield { kind: "handKey", value: { line: lineOf(spread.start), key } }
     }
+  }
+
+  function* objectAnnotations(node: Node): Generator<Finding> {
+    if (node.type !== "ObjectExpression") return
+    const how = annotationModeAt(node.start)
+    for (const key of handKeysOf(node, how, { lookup })) {
+      yield { kind: "handKey", value: { line: lineOf(node.start), key } }
+    }
+    if (AnnotationMode.is.None(how)) return
+    // An annotation object includes the keys of the objects it spreads.
+    for (const spread of nodesAt(node, "properties")) yield* spreadAnnotations(spread, how)
   }
 
   const helperUse = (node: Node, owner: O.Option<string>): O.Option<Finding> => {
@@ -753,7 +751,7 @@ export const readOntologyTerms = (input: { readonly file: string; readonly sourc
     for (const statement of statements) {
       const declarations = declared(statement)
       if (A.isReadonlyArrayEmpty(declarations)) {
-        for (const finding of read({ root: statement, owner: O.none() })) if (finding.kind !== "name") yield finding
+        yield* Iterable.filter(read({ root: statement, owner: O.none() }), (finding) => finding.kind !== "name")
         continue
       }
       for (const { constant, name, node } of declarations) {

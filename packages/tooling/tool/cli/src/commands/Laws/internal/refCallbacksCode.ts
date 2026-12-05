@@ -30,7 +30,17 @@ import type { Stopped } from "./budget.ts"
 import { Unread, budgetOf, parseFailure, refsStepsPerCharacter, scanSpent, scanStopped, unreadable } from "./budget.ts"
 import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
-import { child, children, isNode, nameOf, nodes, preorder, syntaxNodeTypes, typeIs } from "./tryCode.ts"
+import {
+  child,
+  children,
+  functionBodyNodes,
+  isFunction,
+  isNode,
+  nameOf,
+  nodes,
+  syntaxNodeTypes,
+  typeIs
+} from "./tryCode.ts"
 
 /** The budget of the file being read: one file at a time, read from start to end without a pause. */
 const reading = MutableRef.make(budgetOf({ length: 0, perCharacter: refsStepsPerCharacter }))
@@ -46,9 +56,6 @@ const following: {
 } = dual(3, <A>(node: Node, fallback: A, judge: () => A): A => reading.current.following(node.start, fallback, judge))
 /** Counts one step of the file being read. */
 const tick = (options: { readonly count?: number; readonly at?: number }): boolean => reading.current.tick(options)
-
-const functions = ["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"] as const
-const isFunction = (node: Node): boolean => typeIs(node, [...functions])
 
 /** How a file binds a name. */
 type Binding = Data.TaggedEnum<{
@@ -130,9 +137,8 @@ const ownNodes: {
   (keep: (node: Node) => boolean): (body: Node) => ReadonlyArray<Node>
   (body: Node, keep: (node: Node) => boolean): ReadonlyArray<Node>
 } = dual(2, (body: Node, keep: (node: Node) => boolean): ReadonlyArray<Node> => {
-  const own = preorder(children(body), (node) => (isFunction(node) ? [] : children(node)))
   return A.filter(
-    Iterable.takeWhile(own, (node) => tick({ count: 1, at: node.start })),
+    Iterable.takeWhile(functionBodyNodes(body), (node) => tick({ count: 1, at: node.start })),
     keep
   )
 })
@@ -710,9 +716,13 @@ const placesOf = (value: Node): ReadonlyArray<Place> => {
       else if (bare.type === "LogicalExpression") push("left", "right")
       else if (bare.type === "ConditionalExpression") push("consequent", "alternate")
       else if (bare.type === "MemberExpression") {
-        for (const object of O.toArray(child(bare, "object"))) {
-          pending.push({ node: object, after: { key: writtenKey(bare), next: after } })
-        }
+        const object = child(bare, "object")
+        O.match(object, {
+          onNone: () => undefined,
+          onSome: (node) => {
+            pending.push({ node, after: { key: writtenKey(bare), next: after } })
+          }
+        })
       }
     }
   }
@@ -890,6 +900,37 @@ const writtenInFunctions: {
     | ({ readonly kind: "assigned" } & TopAssigned)
     | { readonly kind: "write"; readonly target: Node; readonly scopes: ReadonlyArray<Scope> }
     | { readonly kind: "call"; readonly call: Node; readonly scopes: ReadonlyArray<Scope> }
+  const nameWrites = function* (input: {
+    readonly node: Node
+    readonly target: Node
+    readonly scopes: ReadonlyArray<Scope>
+  }): Generator<Finding> {
+    const { node, target, scopes } = input
+    for (const { name } of namesIn(unwrapped(target))) {
+      if (!O.exists(lookUpAt(scopes, name), (bound) => bound.at === 0)) continue
+      if (scopes.length > 1) yield { kind: "reassigned", name }
+      // `r = refs`, wherever it is written, makes `r` another name for `refs`.
+      if (unwrapped(target).type !== syntaxNodeTypes.Identifier) continue
+      for (const value of O.toArray(child(node, "right"))) yield { kind: "assigned", name, value, scopes }
+    }
+  }
+  const modifies = (node: Node): boolean =>
+    (node.type === "UnaryExpression" && node["operator"] === "delete") ||
+    typeIs(node, ["AssignmentExpression", "UpdateExpression"])
+  const writesAt = function* (input: {
+    readonly node: Node
+    readonly scopes: ReadonlyArray<Scope>
+  }): Generator<Finding> {
+    const { node, scopes } = input
+    if (!modifies(node)) return
+    const target = child(node, node.type === "AssignmentExpression" ? "left" : "argument")
+    if (O.isNone(target)) return
+    if (unwrapped(target.value).type === "MemberExpression") {
+      if (scopes.length > 1) yield { kind: "write", target: target.value, scopes }
+      return
+    }
+    yield* nameWrites({ node, target: target.value, scopes })
+  }
   const walk = function* (): Generator<Finding> {
     // Every node, a step each, walked by a list of the nodes left with the scopes they are written in.
     const pending: Array<{ readonly node: Node; readonly scopes: ReadonlyArray<Scope> }> = [
@@ -898,24 +939,7 @@ const writtenInFunctions: {
     for (let at = pending.pop(); at !== undefined && tick({ count: 1, at: at.node.start }); at = pending.pop()) {
       const { node, scopes } = at
       const here = isFunction(node) ? A.append(scopes, scopeOf(node, {})) : scopes
-      const atTop = (name: string): boolean => O.exists(lookUpAt(here, name), (bound) => bound.at === 0)
-      const deleted = node.type === "UnaryExpression" && node["operator"] === "delete"
-      if (deleted || typeIs(node, ["AssignmentExpression", "UpdateExpression"])) {
-        const target = child(node, node.type === "AssignmentExpression" ? "left" : "argument")
-        const member = O.exists(target, (left) => unwrapped(left).type === "MemberExpression")
-        if (member) {
-          if (here.length > 1) for (const left of O.toArray(target)) yield { kind: "write", target: left, scopes: here }
-        } else {
-          for (const { name } of O.match(target, { onNone: () => [], onSome: (left) => namesIn(unwrapped(left)) })) {
-            if (!atTop(name)) continue
-            if (here.length > 1) yield { kind: "reassigned", name }
-            // `r = refs`, wherever it is written, makes `r` another name for `refs`.
-            const simple = O.exists(O.map(target, unwrapped), (left) => left.type === syntaxNodeTypes.Identifier)
-            if (simple)
-              for (const value of O.toArray(child(node, "right"))) yield { kind: "assigned", name, value, scopes: here }
-          }
-        }
-      }
+      yield* writesAt({ node, scopes: here })
       if (here.length > 1 && node.type === "CallExpression") yield { kind: "call", call: node, scopes: here }
       for (const next of A.reverse(children(node))) pending.push({ node: next, scopes: here })
     }
@@ -1086,6 +1110,41 @@ export const readScreen = (input: {
     writtenInFunctions(program, topLevel(program, { reassigned: [], filledAt: () => [] }, hookModules)),
     hookModules
   )
+  const handedAt = (input: {
+    readonly node: Node
+    readonly scopes: ReadonlyArray<Scope>
+  }): O.Option<Result.Result<Handed, Handed>> => {
+    const { node, scopes } = input
+    const as = O.getOrElse(O.map(child(node, "name"), nameOf), () => "")
+    const held = O.flatMap(child(node, "value"), (value) =>
+      value.type === "JSXExpressionContainer" ? child(value, "expression") : O.none()
+    )
+    return O.map(
+      O.filter(held, (value) => value.type !== "JSXEmptyExpression"),
+      (value) => {
+        const handed = Handed.make({ line: lineAt(node.start), as, verdict: judge(value, scopes, {}) })
+        return as === "ref" ? Result.succeed(handed) : Result.fail(handed)
+      }
+    )
+  }
+  const subscriptionAt = (input: { readonly node: Node; readonly scopes: ReadonlyArray<Scope> }): O.Option<Handed> => {
+    const { node, scopes } = input
+    // `useAtomSubscribe(atom, fn)` and `AtomReact.useAtomSubscribe(atom, fn)` alike.
+    if (!O.exists(child(node, "callee"), (callee) => calleeName(unwrapped(callee)) === "useAtomSubscribe")) {
+      return O.none()
+    }
+    return O.map(A.get(nodes(node["arguments"]), 1), (heard) =>
+      Handed.make({ line: lineAt(heard.start), as: "useAtomSubscribe", verdict: judge(heard, scopes, {}) })
+    )
+  }
+  const handedOn = (input: {
+    readonly node: Node
+    readonly scopes: ReadonlyArray<Scope>
+  }): O.Option<Result.Result<Handed, Handed>> => {
+    if (input.node.type === "JSXAttribute") return handedAt(input)
+    if (input.node.type === "CallExpression") return O.map(subscriptionAt(input), Result.succeed)
+    return O.none()
+  }
   const walk = function* (): Generator<Result.Result<Handed, Handed>> {
     // Every node, a step each, walked by a list of the nodes left with their scopes and the list each is an element of.
     const pending: Array<{
@@ -1096,28 +1155,7 @@ export const readScreen = (input: {
     for (let at = pending.pop(); at !== undefined && tick({ count: 1, at: at.node.start }); at = pending.pop()) {
       const { element, node, scopes } = at
       const here = isFunction(node) ? A.append(scopes, scopeOf(node, { element: element })) : scopes
-      if (node.type === "JSXAttribute") {
-        const as = O.getOrElse(O.map(child(node, "name"), nameOf), () => "")
-        const held = O.flatMap(child(node, "value"), (value) =>
-          value.type === "JSXExpressionContainer" ? child(value, "expression") : O.none()
-        )
-        if (O.isSome(held) && held.value.type !== "JSXEmptyExpression") {
-          const handed = Handed.make({ line: lineAt(node.start), as, verdict: judge(held.value, here, {}) })
-          yield as === "ref" ? Result.succeed(handed) : Result.fail(handed)
-        }
-      }
-      // `useAtomSubscribe(atom, fn)` and `AtomReact.useAtomSubscribe(atom, fn)` alike.
-      if (
-        node.type === "CallExpression" &&
-        O.exists(child(node, "callee"), (callee) => calleeName(unwrapped(callee)) === "useAtomSubscribe")
-      ) {
-        const heard = nodes(node["arguments"])[1]
-        if (heard !== undefined) {
-          yield Result.succeed(
-            Handed.make({ line: lineAt(heard.start), as: "useAtomSubscribe", verdict: judge(heard, here, {}) })
-          )
-        }
-      }
+      yield* O.toArray(handedOn({ node, scopes: here }))
       const callback = elementCallback(node)
       for (const next of A.reverse(children(node))) {
         pending.push({

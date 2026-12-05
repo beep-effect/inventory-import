@@ -16,7 +16,7 @@ import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 
-import { syntaxNodeTypes } from "./tryCode.ts"
+import { preorder, syntaxNodeTypes } from "./tryCode.ts"
 
 /** A node of oxc's tree. */
 export type Node = Readonly<Record<string, unknown>> & {
@@ -249,30 +249,31 @@ export const bindingsOf = (program: Node) => {
       })
     }
   }
+  const opensFrame = (node: Node): boolean =>
+    A.contains(
+      ["BlockStatement", "TSModuleBlock", "ArrowFunctionExpression", "FunctionExpression", "FunctionDeclaration"],
+      node.type
+    )
+  const register = ({ node, frame }: Location): Location => {
+    const local: Frame = opensFrame(node) ? { outer: O.some(frame), values: MutableHashMap.empty() } : frame
+    if (node.type === "FunctionDeclaration")
+      O.map(O.flatMap(field(node, "id"), identifierOf), (name) => MutableHashMap.set(frame.values, name, node))
+    return { node, frame: local }
+  }
   function* index(): Generator<
     | { readonly kind: "scope"; readonly node: Node; readonly frame: Frame }
     | { readonly kind: "pick"; readonly node: Node; readonly pick: Pick }
   > {
-    const left: Array<Location> = [{ node: program, frame: { outer: O.none(), values: MutableHashMap.empty() } }]
-    for (let at = left.pop(); at !== undefined; at = left.pop()) {
-      const { node, frame } = at
-      const local = A.contains(
-        ["BlockStatement", "TSModuleBlock", "ArrowFunctionExpression", "FunctionExpression", "FunctionDeclaration"],
-        node.type
+    const root = register({ node: program, frame: { outer: O.none(), values: MutableHashMap.empty() } })
+    const locations = preorder([root], ({ node, frame }) =>
+      Iterable.map(children(node), (child) => register({ node: child, frame }))
+    )
+    for (const { node, frame } of locations) {
+      if (node.type === "VariableDeclaration") yield* variableBindings(node, frame)
+      A.forEach(list(node, "params"), (param) =>
+        O.map(identifierOf(param), (name) => MutableHashMap.set(frame.values, name, param))
       )
-        ? { outer: O.some(frame), values: MutableHashMap.empty<string, Node>() }
-        : frame
-      if (node.type === "FunctionDeclaration")
-        O.map(O.flatMap(field(node, "id"), identifierOf), (name) => {
-          MutableHashMap.set(frame.values, name, node)
-        })
-      if (node.type === "VariableDeclaration") yield* variableBindings(node, local)
-      for (const param of list(node, "params"))
-        O.map(identifierOf(param), (name) => {
-          MutableHashMap.set(local.values, name, param)
-        })
-      if (node.type === syntaxNodeTypes.Identifier) yield { kind: "scope", node, frame: local }
-      for (const child of A.reverse(children(node))) left.push({ node: child, frame: local })
+      if (node.type === syntaxNodeTypes.Identifier) yield { kind: "scope", node, frame }
     }
   }
   const { scopes, picked } = Iterable.reduce(

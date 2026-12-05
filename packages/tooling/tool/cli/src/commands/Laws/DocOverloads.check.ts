@@ -252,7 +252,10 @@ const memberBindings = ({
     if (
       !ts.isIdentifier(name) ||
       !ts.isClassDeclaration(node.parent) ||
-      A.some(node.modifiers ?? [], (modifier) => modifier.kind === ts.SyntaxKind.StaticKeyword)
+      O.exists(
+        O.fromUndefinedOr(node.modifiers),
+        A.some((modifier: ts.ModifierLike) => modifier.kind === ts.SyntaxKind.StaticKeyword)
+      )
     )
       return Iterable.empty()
     const implementation = A.findFirst(

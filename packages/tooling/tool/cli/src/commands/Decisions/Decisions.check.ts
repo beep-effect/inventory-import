@@ -211,7 +211,8 @@ export const inventory = Effect.fn("Decisions.inventory")(function* (options?: {
       const info = yield* fs
         .lstat(path)
         .pipe(Effect.mapError((cause) => RepoError.make({ path: file, message: cause.message })))
-      if (kind.log || kind.decision) return Result.succeed({ file, regular: kind.log || info.type === "File" })
+      if (kind.log) return Result.succeed({ file, regular: true })
+      if (kind.decision) return Result.succeed({ file, regular: info.type === "File" })
       if (kind.folder) return Result.succeed({ file, regular: false })
       if (info.type !== "SymbolicLink") return Result.failVoid
       if (kind.top) return Result.succeed({ file, regular: false })

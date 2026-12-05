@@ -212,7 +212,7 @@ export const identityLaw = Effect.fn("Identity.check")(function* (flags: {
             A.flatMap(scanned, (one) => one.lines),
             A.map(read.unread, (unread) => err(unread.file + ": " + unread.complaint))
           ])
-          if (flags.census) {
+          const census = (): Line => {
             const declarations = A.filter(read.declarations, (one) => one.covered)
             const nominal = A.filter(
               declarations,
@@ -223,14 +223,14 @@ export const identityLaw = Effect.fn("Identity.check")(function* (flags: {
               (kind) => A.filter(nominal, (one) => one.naming === kind).length
             )
             const blocks = A.filter(declarations, (one) => one.bareRecord === true).length
-            const row = out(
+            return out(
               A.join(
                 A.map([root, ...counts, blocks, Number(!exists && A.isReadonlyArrayNonEmpty(declarations))], String),
                 "\t"
               )
             )
-            return Result.succeed({ lines: A.append(lines, row), changed: edited.length })
           }
+          if (flags.census) return Result.succeed({ lines: A.append(lines, census()), changed: edited.length })
           const findings = A.map(read.findings, (hit) =>
             err(
               `${hit.file}:${hit.line} ${hit.rule} ${hit.message}\n  ${Str.includes("⟪")(hit.instead) ? "Complete by hand: " : ""}${hit.instead}`

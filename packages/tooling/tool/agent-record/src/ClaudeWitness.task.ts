@@ -274,6 +274,20 @@ const spawnRows = ({
   )
 }
 
+const skillUse = ({
+  block,
+  base,
+  unread
+}: {
+  readonly block: ReturnType<typeof blocks>[number]
+  readonly base: Event
+  readonly unread: (reason: string) => WitnessUnread
+}) =>
+  O.match(O.fromUndefinedOr(block.input?.skill), {
+    onNone: () => unread(`turn ${base.turn}: Skill lacks skill name`),
+    onSome: (skill) => WitnessSkillUse.make({ ...base, skill })
+  })
+
 const toolRows = ({
   line,
   segment,
@@ -306,12 +320,7 @@ const toolRows = ({
           tool: name,
           failed: O.match(result, { onNone: () => unknown, onSome: (found) => flag(found.failed) })
         })
-        const skillUse = (value: string | undefined) =>
-          O.match(O.fromUndefinedOr(value), {
-            onNone: () => unread(`turn ${base.turn}: Skill lacks skill name`),
-            onSome: (skill) => WitnessSkillUse.make({ ...base, skill })
-          })
-        if (name === "Skill") return [call, skillUse(block.input?.skill)]
+        if (name === "Skill") return [call, skillUse({ block, base, unread })]
         if (isSpawn(name))
           return [
             call,
