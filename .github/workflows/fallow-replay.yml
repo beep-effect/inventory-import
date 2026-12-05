@@ -1,4 +1,4 @@
-name: Compare review summaries and next-decision controls with matched rendering cases
+name: Compare event prop member lookup and wrapper traversal
 on:
   push:
     branches: [fallow-burndown/attribution-replay]
@@ -7,20 +7,13 @@ permissions:
 env:
   FALLOW_TELEMETRY_DISABLED: '1'
 jobs:
-  measured:
+  measure:
     runs-on: ubuntu-latest
-    timeout-minutes: 85
+    timeout-minutes: 30
     strategy:
       fail-fast: false
-      max-parallel: 2
       matrix:
-        include:
-          - owner: packages/review
-            name: review-heading-before
-            source: cdc0b3af900dd0e7a4bc6425e0f1d2a713763326
-          - owner: packages/review
-            name: review-heading-after
-            source: f7623c704cca165f15581ed7bef0fec32d9f9d93
+        source: [0c3bc840d6d06683c319cd9d872dae3bce48bf1e, 016d75bd840706840da56ec17da6c3d80c33263f]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -33,19 +26,15 @@ jobs:
         with:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
+      - run: bunx fallow --version
       - run: bun add --dev --exact @vitest/coverage-v8@5.1.2
-      - name: Run package tests and measure its source
-        working-directory: ${{ matrix.owner }}
-        run: bun run test --coverage --coverage.reporter=json '--coverage.include=src/**/*.{ts,tsx}' --coverage.reportsDirectory="$RUNNER_TEMP/coverage"
-      - run: bunx fallow health --complexity --max-crap 0.1 --coverage "$RUNNER_TEMP/coverage" --format json --quiet > "$RUNNER_TEMP/health.json" || test "$?" -eq 1
-      - name: Save all measured results for the owning package
-        env:
-          OWNER: ${{ matrix.owner }}
-        run: |
-          jq --arg prefix "$OWNER/" '.findings |= map(select(.path | startswith($prefix)))' "$RUNNER_TEMP/health.json" > "$RUNNER_TEMP/package-health.json"
+      - working-directory: packages/tooling/tool/cli
+        run: bun run test test/Boundaries.test.ts test/EventProps.test.ts --coverage --coverage.reporter=json --coverage.include=src/commands/Laws/Boundaries.check.ts --coverage.include=src/commands/Laws/internal/eventPropsCode.ts --coverage.reportsDirectory="$RUNNER_TEMP/laws"
+      - run: bunx fallow health --complexity --max-crap 0.1 --coverage "$RUNNER_TEMP/laws" --format json --quiet > "$RUNNER_TEMP/health.json" || test "$?" -eq 1
       - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
         with:
-          name: measured-${{ matrix.name }}
+          name: laws-${{ matrix.source }}
           path: |
-            ${{ runner.temp }}/package-health.json
-            ${{ runner.temp }}/coverage/coverage-final.json
+            ${{ runner.temp }}/health.json
+            ${{ runner.temp }}/laws/coverage-final.json
