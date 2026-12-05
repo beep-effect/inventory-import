@@ -1,7 +1,7 @@
 /**
  * `ci census`'s program: lists the completed runs of `ci.yml` made in a window through `gh`, halving a window whose
- * listing reached GitHub's cap until each half fits, reads the jobs of each first attempt four runs at a time, and
- * prints the census (`Census.rules.ts`) as tables or as JSON.
+ * listing reached GitHub's cap until each half fits, reads the jobs of each first attempt four runs at a time (each
+ * `gh` call tried again twice on a failure), and prints the census (`Census.rules.ts`) as tables or as JSON.
  *
  * @packageDocumentation
  */
@@ -11,6 +11,7 @@ import * as Console from "effect/Console"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as Schedule from "effect/Schedule"
 
 import { RepoError } from "../../Cli.errors.ts"
 import { censusLines, censusOf, halves, spanFits, toMeasure } from "./Census.rules.ts"
@@ -24,6 +25,15 @@ import { CiGitHub, RunRef, RunsQuery } from "./CiGitHub.service.ts"
  * @category constants
  */
 export const ghAtOnce = 4
+
+/**
+ * A `gh` call tried again twice, a second then two apart, since GitHub's API answers a long read with an
+ * occasional 502. Its failure stays the call's own.
+ *
+ * @category combinators
+ */
+export const ghAgain = <A, R>(call: Effect.Effect<A, RepoError, R>): Effect.Effect<A, RepoError, R> =>
+  Effect.retry(call, { times: 2, schedule: Schedule.exponential("1 second") })
 
 /** What `ci census` is given on its command line. */
 interface CensusOptions {
@@ -42,7 +52,7 @@ export const runsOf = Effect.fn("Census.runsOf")(function* (
   query: RunsQuery
 ): Effect.fn.Return<ReadonlyArray<WorkflowRun>, RepoError, CiGitHub> {
   const github = yield* CiGitHub
-  const listing = yield* github.runsIn(query)
+  const listing = yield* github.runsIn(query).pipe(ghAgain)
   if (spanFits(listing)) return listing.runs
   const [early, late] = halves(query.span)
   const first = yield* runsOf(RunsQuery.make({ repository: query.repository, span: early }))
@@ -63,9 +73,10 @@ export const censusIn = Effect.fn("Census.censusIn")(function* (
   const reads = yield* Effect.forEach(
     toMeasure(listed),
     (run) =>
-      github
-        .jobsOf(RunRef.make({ repository: query.repository, id: run.id }))
-        .pipe(Effect.map((jobs) => RunRead.make({ run, jobs }))),
+      github.jobsOf(RunRef.make({ repository: query.repository, id: run.id })).pipe(
+        ghAgain,
+        Effect.map((jobs) => RunRead.make({ run, jobs }))
+      ),
     { concurrency: ghAtOnce }
   )
   return censusOf({ span: query.span, listed, reads })

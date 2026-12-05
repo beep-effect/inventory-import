@@ -88,7 +88,7 @@ export class RecordJournalError extends S.TaggedError<RecordJournalError, { read
       S.optionalKey
     )
   },
-  { description: "A journal operation could not be persisted, authorized or confirmed." }
+  { description: "A journal operation could not be persisted, authorized or confirmed" }
 ) {
   static readonly is = S.is(this)
 }

@@ -501,6 +501,7 @@ export class Census extends S.Opaque<Census, { readonly brand: unique symbol }>(
 ) {
   static readonly FromJson = S.fromJsonString(Census).pipe(
     withStatics((codec) => ({
+      decodeEffect: S.decodeEffect(codec),
       encodeEffect: S.encodeEffect(codec)
     }))
   )
