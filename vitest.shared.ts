@@ -17,6 +17,8 @@ import { configDefaults } from "vitest/config"
  * value stops the run before any tests start. Test tasks include this setting in their cache keys, so a short run
  * cannot supply a cached full result.
  *
+ * **Details**
+ *
  * decision: 2026-11-26-property-run-counts-and-cache-keys
  */
 const propertyRuns = Effect.runSync(
