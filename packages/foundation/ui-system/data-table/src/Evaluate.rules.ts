@@ -297,7 +297,45 @@ const combine: {
  * @category getters
  */
 export const compileFilter: {
+  /**
+   * Data-last: the metadata and the person's language first, for a pipe from the filter.
+   *
+   * **Example** (Keep the rows counted in Each)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as Result from "effect/Result"
+   * import * as S from "effect/Schema"
+   * import * as FilterBehavior from "@beep/table-schema/FilterBehavior"
+   * import { compileFilter } from "@inventory/data-table/Evaluate.rules"
+   * import { Metadata } from "@inventory/data-table/Metadata.rules"
+   * import { ValueTypes } from "@inventory/data-table/ValueType.rules"
+   *
+   * const Item = S.Struct({ sku: S.String, name: S.String, unit: S.String })
+   * const metadata = Metadata.fromSchema(Item, ValueTypes.empty, { primaryKey: "sku", titleProperty: "name" })
+   * const keeps = Result.flatMap(metadata, (found) => pipe(FilterBehavior.eq("unit", "EA"), compileFilter(found, "en")))
+   * Result.map(keeps, (keep) => keep({ sku: "A", name: "Bolt", unit: "EA" })) // => Result.succeed(true)
+   * ```
+   */
   <Row>(metadata: Metadata<Row>, locale: string): (filter: ObjectFilter) => Compiled<Row>
+  /**
+   * Data-first: the filter, the metadata and the person's language.
+   *
+   * **Example** (A filter on a column the row lacks is refused)
+   *
+   * ```ts
+   * import * as Result from "effect/Result"
+   * import * as S from "effect/Schema"
+   * import * as FilterBehavior from "@beep/table-schema/FilterBehavior"
+   * import { compileFilter } from "@inventory/data-table/Evaluate.rules"
+   * import { Metadata } from "@inventory/data-table/Metadata.rules"
+   * import { ValueTypes } from "@inventory/data-table/ValueType.rules"
+   *
+   * const Item = S.Struct({ sku: S.String, name: S.String })
+   * const metadata = Metadata.fromSchema(Item, ValueTypes.empty, { primaryKey: "sku", titleProperty: "name" })
+   * Result.map(metadata, (found) => Result.isFailure(compileFilter(FilterBehavior.eq("colour", "red"), found, "en"))) // => Result.succeed(true)
+   * ```
+   */
   <Row>(filter: ObjectFilter, metadata: Metadata<Row>, locale: string): Compiled<Row>
 } = dual(3, <Row>(filter: ObjectFilter, metadata: Metadata<Row>, locale: string): Compiled<Row> => {
   const tree = retarget(metadata, filter)

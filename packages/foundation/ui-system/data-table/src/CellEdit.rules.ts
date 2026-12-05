@@ -194,6 +194,40 @@ const stepOf: {
  * @category combinators
  */
 export const update: {
+  /**
+   * Data-last: the cell and the message first, for a pipe from the state.
+   *
+   * **Example** (Opening a cell starts its editing)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import { CellAt, EditValue, RecordKey } from "@beep/table-schema/Edit"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { initial } from "@inventory/data-table/CellEdit.data"
+   * import { update } from "@inventory/data-table/CellEdit.rules"
+   * import { Message } from "@inventory/data-table/values/Message.value"
+   *
+   * const cell = CellAt.make({ row: RecordKey.make("A-1"), property: PropertyApiName.make("quantity") })
+   * const opened = Message.cases.Opened.make({ before: EditValue.cases.Integer.make({ value: 8 }), text: "8", revision: 1 })
+   * pipe(initial, update(cell, opened)).state._tag // => "Editing"
+   * ```
+   */
   (cell: CellAt, message: Message): (state: State) => Step
+  /**
+   * Data-first: the state, the cell and the message.
+   *
+   * **Example** (A cell being read ignores everything but opening)
+   *
+   * ```ts
+   * import { CellAt, RecordKey } from "@beep/table-schema/Edit"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { initial } from "@inventory/data-table/CellEdit.data"
+   * import { update } from "@inventory/data-table/CellEdit.rules"
+   * import { Message } from "@inventory/data-table/values/Message.value"
+   *
+   * const cell = CellAt.make({ row: RecordKey.make("A-1"), property: PropertyApiName.make("quantity") })
+   * update(initial, cell, Message.cases.Abandoned.make({})).state._tag // => "Reading"
+   * ```
+   */
   (state: State, cell: CellAt, message: Message): Step
 } = dual(3, (state: State, cell: CellAt, message: Message): Step => stepOf(cell, state, message))

@@ -90,7 +90,51 @@ const fromTableAnnotation: {
  * @category getters
  */
 export const definitionFromAnnotations: {
+  /**
+   * Data-last: where the table keeps its state first, for a pipe from the row's schema.
+   *
+   * **Example** (Read the table a row declares)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as Result from "effect/Result"
+   * import * as S from "effect/Schema"
+   * import { TableKeep } from "@beep/table-schema/TableAddress"
+   * import { TableOpening } from "@beep/table-schema/TableDefinition"
+   * import { definitionFromAnnotations } from "@inventory/data-table/TableAnnotations.rules"
+   *
+   * const Item = S.Struct({ sku: S.String, name: S.String }).annotate({
+   *   dataTable: { columns: ["sku", "name"], opening: TableOpening.make({}) }
+   * })
+   * pipe(
+   *   Item,
+   *   definitionFromAnnotations(TableKeep.cases.Local.make({})),
+   *   Result.map((definition) => definition.columns.length)
+   * ) // => Result.succeed(2)
+   * ```
+   */
   (keep: TableKeep): (row: AnnotatedRow) => AnnotationResult
+  /**
+   * Data-first: the row's schema and where the table keeps its state.
+   *
+   * **Example** (A row that declares no table is refused)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   * import * as Result from "effect/Result"
+   * import * as S from "effect/Schema"
+   * import { TableKeep } from "@beep/table-schema/TableAddress"
+   * import { definitionFromAnnotations } from "@inventory/data-table/TableAnnotations.rules"
+   *
+   * const Item = S.Struct({ sku: S.String, name: S.String })
+   * pipe(
+   *   definitionFromAnnotations(Item, TableKeep.cases.Local.make({})),
+   *   Result.getFailure,
+   *   O.map((problems) => problems[0]._tag)
+   * ) // => O.some("TableAnnotationMissing")
+   * ```
+   */
   (row: AnnotatedRow, keep: TableKeep): AnnotationResult
 } = dual(2, (row: AnnotatedRow, keep: TableKeep): AnnotationResult =>
   O.match(O.fromUndefinedOr(S.resolveAnnotations(row)?.dataTable), {

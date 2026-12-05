@@ -134,7 +134,44 @@ export interface SearchBoxInput {
  * @category constructors
  */
 export const searchBox: {
+  /**
+   * Data-last: the registry first, for a pipe from what the box is made from.
+   *
+   * **Example** (Typing waits out the pause)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as Atom from "effect/reactivity/Atom"
+   * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+   * import { searchBox } from "@inventory/data-table/DataTableSearch.runtime"
+   *
+   * const registry = AtomRegistry.make()
+   * const box = pipe({ fieldId: "search", text: Atom.make("") }, searchBox(registry))
+   * registry.mount(box.shown)
+   * box.type("brass")
+   * registry.get(box.shown).waiting // => true
+   * ```
+   */
   (registry: AtomRegistry.AtomRegistry): (input: SearchBoxInput) => SearchBox
+  /**
+   * Data-first: what the box is made from and the registry.
+   *
+   * **Example** (Enter asks for the typed text, trimmed)
+   *
+   * ```ts
+   * import * as Atom from "effect/reactivity/Atom"
+   * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+   * import { searchBox } from "@inventory/data-table/DataTableSearch.runtime"
+   *
+   * const registry = AtomRegistry.make()
+   * const text = Atom.make("")
+   * const box = searchBox({ fieldId: "search", text }, registry)
+   * registry.mount(box.shown)
+   * box.type("  brass  ")
+   * box.askNow()
+   * registry.get(text) // => "brass"
+   * ```
+   */
   (input: SearchBoxInput, registry: AtomRegistry.AtomRegistry): SearchBox
 } = dual(2, (input: SearchBoxInput, registry: AtomRegistry.AtomRegistry): SearchBox => {
   const { fieldId, text } = input

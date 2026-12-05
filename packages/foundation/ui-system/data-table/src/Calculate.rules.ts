@@ -511,7 +511,45 @@ const distinctOf: {
  * @category getters
  */
 export const calculate: {
+  /**
+   * Data-last: the column and the calculation first, for a pipe from the cells.
+   *
+   * **Example** (Count is the rows)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   * import { IntegerType } from "@beep/table-schema/DataType"
+   * import { calculate } from "@inventory/data-table/Calculate.rules"
+   *
+   * const column = { type: IntegerType.make({}), readsUnit: false, locale: "en" }
+   * const cells = [
+   *   { value: O.some(4), unit: O.none() },
+   *   { value: O.none(), unit: O.none() },
+   *   { value: O.some(6), unit: O.none() }
+   * ]
+   * pipe(cells, calculate(column, "Count"))._tag // => "Counted"
+   * ```
+   */
   (column: TotalColumn, calculation: Calculation): (cells: ReadonlyArray<TotalCell>) => TotalValue
+  /**
+   * Data-first: the cells, the column and the calculation.
+   *
+   * **Example** (A sum over two units is not added up)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { IntegerType } from "@beep/table-schema/DataType"
+   * import { calculate } from "@inventory/data-table/Calculate.rules"
+   *
+   * const column = { type: IntegerType.make({}), readsUnit: true, locale: "en" }
+   * const cells = [
+   *   { value: O.some(4), unit: O.some("kg") },
+   *   { value: O.some(6), unit: O.some("lb") }
+   * ]
+   * calculate(cells, column, "Sum")._tag // => "MixedUnits"
+   * ```
+   */
   (cells: ReadonlyArray<TotalCell>, column: TotalColumn, calculation: Calculation): TotalValue
 } = dual(3, (cells: ReadonlyArray<TotalCell>, column: TotalColumn, calculation: Calculation): TotalValue => {
   const filled = filledCells(cells, column.type)

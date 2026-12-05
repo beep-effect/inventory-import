@@ -57,10 +57,43 @@ const pitches = (body: Element): ReadonlyArray<{ readonly kind: BodyLineKind; re
  * @category constructors
  */
 export const rowWindowKit: {
+  /**
+   * Data-last: the frame's atoms first, for a pipe from the registry.
+   *
+   * **Example** (The kit reads the frame's own atoms)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as Atom from "effect/reactivity/Atom"
+   * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+   * import { rowWindowKit } from "@inventory/data-table/RowWindow.runtime"
+   * import { LinePitch, ScrollBand } from "@inventory/data-table/values/RowWindow.value"
+   *
+   * const band = Atom.make(ScrollBand.make({ offset: 0, viewport: 400 }))
+   * const pitch = Atom.make(LinePitch.make({ item: 32, group: 36 }))
+   * pipe(AtomRegistry.make(), rowWindowKit({ band, pitch })).band === band // => true
+   * ```
+   */
   (atoms: {
     readonly band: Atom.Writable<ScrollBand>
     readonly pitch: Atom.Writable<LinePitch>
   }): (registry: AtomRegistry.AtomRegistry) => RowWindowKit
+  /**
+   * Data-first: the registry and the frame's atoms.
+   *
+   * **Example** (No body, nothing to watch)
+   *
+   * ```ts
+   * import * as Atom from "effect/reactivity/Atom"
+   * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+   * import { rowWindowKit } from "@inventory/data-table/RowWindow.runtime"
+   * import { LinePitch, ScrollBand } from "@inventory/data-table/values/RowWindow.value"
+   *
+   * const band = Atom.make(ScrollBand.make({ offset: 0, viewport: 400 }))
+   * const pitch = Atom.make(LinePitch.make({ item: 32, group: 36 }))
+   * rowWindowKit(AtomRegistry.make(), { band, pitch }).ref(null) // => undefined
+   * ```
+   */
   (
     registry: AtomRegistry.AtomRegistry,
     atoms: { readonly band: Atom.Writable<ScrollBand>; readonly pitch: Atom.Writable<LinePitch> }

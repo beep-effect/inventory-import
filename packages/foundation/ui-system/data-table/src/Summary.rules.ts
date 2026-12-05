@@ -163,7 +163,78 @@ const refusalsOf = <A>(summed: Summed<A>): ReadonlyArray<Refusal> =>
  * @category getters
  */
 export const summarize: {
+  /**
+   * Data-last: the query and the request first, for a pipe from the held rows.
+   *
+   * **Example** (Count the rows a query leaves)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   * import * as Result from "effect/Result"
+   * import * as S from "effect/Schema"
+   * import * as FilterBehavior from "@beep/table-schema/FilterBehavior"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { SummaryRequest } from "@beep/table-schema/Totals"
+   * import { Metadata } from "@inventory/data-table/Metadata.rules"
+   * import { withConditions } from "@inventory/data-table/QueryEdit.rules"
+   * import { summarize } from "@inventory/data-table/Summary.rules"
+   * import { ValueTypes } from "@inventory/data-table/ValueType.rules"
+   *
+   * const Item = S.Struct({ sku: S.String, name: S.String, unit: S.String })
+   * const metadata = Metadata.fromSchema(Item, ValueTypes.empty, { primaryKey: "sku", titleProperty: "name" })
+   * const rows = [
+   *   { sku: "A", name: "Bolt", unit: "EA" },
+   *   { sku: "B", name: "Washers", unit: "BX" }
+   * ]
+   * const query = withConditions(TableQuery.empty, "And", [FilterBehavior.eq("unit", "EA")])
+   * const request = SummaryRequest.make({ totals: [], coverage: [] })
+   * pipe(
+   *   metadata,
+   *   Result.getSuccess,
+   *   O.flatMap((found) =>
+   *     pipe({ rows, metadata: found, options: { locale: "en", search: [] } }, summarize(query, request), Result.getSuccess)
+   *   ),
+   *   O.map((summary) => summary.rows)
+   * ) // => O.some(1)
+   * ```
+   */
   (query: TableQuery, request: SummaryRequest): <Row>(held: Held<Row>) => Summed<TableSummary>
+  /**
+   * Data-first: the held rows, the query and the request.
+   *
+   * **Example** (With no condition the summary counts every row)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   * import * as Result from "effect/Result"
+   * import * as S from "effect/Schema"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { SummaryRequest } from "@beep/table-schema/Totals"
+   * import { Metadata } from "@inventory/data-table/Metadata.rules"
+   * import { summarize } from "@inventory/data-table/Summary.rules"
+   * import { ValueTypes } from "@inventory/data-table/ValueType.rules"
+   *
+   * const Item = S.Struct({ sku: S.String, name: S.String })
+   * const metadata = Metadata.fromSchema(Item, ValueTypes.empty, { primaryKey: "sku", titleProperty: "name" })
+   * const rows = [
+   *   { sku: "A", name: "Bolt" },
+   *   { sku: "B", name: "Washers" }
+   * ]
+   * const request = SummaryRequest.make({ totals: [], coverage: [] })
+   * pipe(
+   *   metadata,
+   *   Result.getSuccess,
+   *   O.flatMap((found) =>
+   *     Result.getSuccess(
+   *       summarize({ rows, metadata: found, options: { locale: "en", search: [] } }, TableQuery.empty, request)
+   *     )
+   *   ),
+   *   O.map((summary) => summary.rows)
+   * ) // => O.some(2)
+   * ```
+   */
   <Row>(held: Held<Row>, query: TableQuery, request: SummaryRequest): Summed<TableSummary>
 } = dual(3, <Row>(held: Held<Row>, query: TableQuery, request: SummaryRequest): Summed<TableSummary> => {
   const unsorted = TableQuery.make({ ...query, orderBy: [] })

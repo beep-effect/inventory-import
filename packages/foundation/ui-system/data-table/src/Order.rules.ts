@@ -402,7 +402,71 @@ const readerOf: {
  * @category getters
  */
 export const orderFor: {
+  /**
+   * Data-last: the sort keys and the reading first, for a pipe from the metadata.
+   *
+   * **Example** (Sort by the stock code)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   * import * as Result from "effect/Result"
+   * import * as S from "effect/Schema"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { PropertyOrdering } from "@beep/table-schema/Ordering"
+   * import { Metadata } from "@inventory/data-table/Metadata.rules"
+   * import { orderFor } from "@inventory/data-table/Order.rules"
+   * import { ValueTypes } from "@inventory/data-table/ValueType.rules"
+   *
+   * const Item = S.Struct({ sku: S.String, name: S.String })
+   * const metadata = Metadata.fromSchema(Item, ValueTypes.empty, { primaryKey: "sku", titleProperty: "name" })
+   * const rows = [
+   *   { sku: "B", name: "Washers" },
+   *   { sku: "A", name: "Bolt" }
+   * ]
+   * const bySku = [PropertyOrdering.make({ property: PropertyApiName.make("sku") })]
+   * pipe(
+   *   metadata,
+   *   Result.getSuccess,
+   *   O.map((found) => pipe(found, orderFor(bySku, { locale: "en" }))),
+   *   O.map((order) => A.join(A.map(A.sort(rows, order), (row) => row.sku), ","))
+   * ) // => O.some("A,B")
+   * ```
+   */
   (orderBy: ReadonlyArray<PropertyOrdering>, reading: OrderReading): <Row>(metadata: Metadata<Row>) => Order.Order<Row>
+  /**
+   * Data-first: the metadata, the sort keys and the reading.
+   *
+   * **Example** (Descending puts the last name first)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   * import * as Result from "effect/Result"
+   * import * as S from "effect/Schema"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { PropertyOrdering } from "@beep/table-schema/Ordering"
+   * import { Metadata } from "@inventory/data-table/Metadata.rules"
+   * import { orderFor } from "@inventory/data-table/Order.rules"
+   * import { ValueTypes } from "@inventory/data-table/ValueType.rules"
+   *
+   * const Item = S.Struct({ sku: S.String, name: S.String })
+   * const metadata = Metadata.fromSchema(Item, ValueTypes.empty, { primaryKey: "sku", titleProperty: "name" })
+   * const rows = [
+   *   { sku: "A", name: "Bolt" },
+   *   { sku: "B", name: "Washers" }
+   * ]
+   * const byName = [PropertyOrdering.make({ property: PropertyApiName.make("name"), direction: O.some("Desc") })]
+   * pipe(
+   *   metadata,
+   *   Result.getSuccess,
+   *   O.map((found) => orderFor(found, byName, { locale: "en" })),
+   *   O.map((order) => A.join(A.map(A.sort(rows, order), (row) => row.sku), ","))
+   * ) // => O.some("B,A")
+   * ```
+   */
   <Row>(metadata: Metadata<Row>, orderBy: ReadonlyArray<PropertyOrdering>, reading: OrderReading): Order.Order<Row>
 } = dual(
   3,

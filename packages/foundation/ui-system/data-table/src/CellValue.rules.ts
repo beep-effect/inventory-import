@@ -58,7 +58,38 @@ const toCellValue: { readonly [T in PropertyTypeKind]: (value: unknown) => O.Opt
  * @category constructors
  */
 export const cellValue: {
+  /**
+   * Data-last: the raw value first, for a pipe from the definition.
+   *
+   * **Example** (A whole number read as one)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   * import { IntegerType } from "@beep/table-schema/DataType"
+   * import { PropertyDefinition } from "@beep/table-schema/Property"
+   * import { cellValue } from "@inventory/data-table/CellValue.rules"
+   *
+   * const quantity = PropertyDefinition.make({ dataType: IntegerType.make({}) })
+   * pipe(quantity, cellValue(4), O.map((value) => value._tag)) // => O.some("Integer")
+   * ```
+   */
   (value: unknown): (definition: PropertyDefinition) => O.Option<CellValue>
+  /**
+   * Data-first: the definition and the raw value.
+   *
+   * **Example** (A fraction is not a whole number)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { IntegerType } from "@beep/table-schema/DataType"
+   * import { PropertyDefinition } from "@beep/table-schema/Property"
+   * import { cellValue } from "@inventory/data-table/CellValue.rules"
+   *
+   * const quantity = PropertyDefinition.make({ dataType: IntegerType.make({}) })
+   * O.isNone(cellValue(quantity, 21.5)) // => true
+   * ```
+   */
   (definition: PropertyDefinition, value: unknown): O.Option<CellValue>
 } = dual(2, (definition: PropertyDefinition, value: unknown): O.Option<CellValue> =>
   toCellValue[definition.dataType.type](value)

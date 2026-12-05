@@ -19,7 +19,30 @@ import { focusIsLost } from "./Dom.browser.ts"
  * @category programs
  */
 export const focusAfterDraw: {
+  /**
+   * Data-last: the selectors first, for one focus rule asked of each scope.
+   *
+   * **Example** (Focus a dialog's first field)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import { focusAfterDraw } from "@inventory/data-table/FocusAfterDraw.runtime"
+   *
+   * export const focusFirstField = (scope: Element | null): void => pipe(scope, focusAfterDraw(["input", "button"]))
+   * ```
+   */
   (selectors: ReadonlyArray<string>): (scope: Element | null) => void
+  /**
+   * Data-first: the scope and the selectors.
+   *
+   * **Example** (Put the caret back in the search)
+   *
+   * ```ts
+   * import { focusAfterDraw } from "@inventory/data-table/FocusAfterDraw.runtime"
+   *
+   * export const focusSearch = (scope: Element | null): void => focusAfterDraw(scope, ["input[type=search]"])
+   * ```
+   */
   (scope: Element | null, selectors: ReadonlyArray<string>): void
 } = dual(2, (scope: Element | null, selectors: ReadonlyArray<string>): void => {
   requestAnimationFrame(() => {

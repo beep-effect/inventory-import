@@ -54,11 +54,72 @@ export interface HeldOptions<Row> {
  * @category getters
  */
 export const interpret: {
+  /**
+   * Data-last: the held rows, the metadata and the options first, for a pipe from the query.
+   *
+   * **Example** (Count the rows a condition keeps)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   * import * as Result from "effect/Result"
+   * import * as S from "effect/Schema"
+   * import * as FilterBehavior from "@beep/table-schema/FilterBehavior"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { interpret } from "@inventory/data-table/Interpret.rules"
+   * import { Metadata } from "@inventory/data-table/Metadata.rules"
+   * import { withConditions } from "@inventory/data-table/QueryEdit.rules"
+   * import { ValueTypes } from "@inventory/data-table/ValueType.rules"
+   *
+   * const Item = S.Struct({ sku: S.String, name: S.String, unit: S.String })
+   * const metadata = Metadata.fromSchema(Item, ValueTypes.empty, { primaryKey: "sku", titleProperty: "name" })
+   * const rows = [
+   *   { sku: "A", name: "Bolt", unit: "EA" },
+   *   { sku: "B", name: "Washers", unit: "BX" }
+   * ]
+   * const query = withConditions(TableQuery.empty, "And", [FilterBehavior.eq("unit", "EA")])
+   * pipe(
+   *   metadata,
+   *   Result.getSuccess,
+   *   O.flatMap((found) => pipe(query, interpret(rows, found, { locale: "en", search: [] }), Result.getSuccess)),
+   *   O.map((result) => result.matching)
+   * ) // => O.some(1)
+   * ```
+   */
   <Row>(
     rows: ReadonlyArray<Row>,
     metadata: Metadata<Row>,
     options: HeldOptions<Row>
   ): (query: TableQuery) => Result.Result<TableRows<Row>, QueryRefused>
+  /**
+   * Data-first: the query, the held rows, the metadata and the options.
+   *
+   * **Example** (With no condition every row is kept)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   * import * as Result from "effect/Result"
+   * import * as S from "effect/Schema"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { interpret } from "@inventory/data-table/Interpret.rules"
+   * import { Metadata } from "@inventory/data-table/Metadata.rules"
+   * import { ValueTypes } from "@inventory/data-table/ValueType.rules"
+   *
+   * const Item = S.Struct({ sku: S.String, name: S.String })
+   * const metadata = Metadata.fromSchema(Item, ValueTypes.empty, { primaryKey: "sku", titleProperty: "name" })
+   * const rows = [
+   *   { sku: "A", name: "Bolt" },
+   *   { sku: "B", name: "Washers" }
+   * ]
+   * pipe(
+   *   metadata,
+   *   Result.getSuccess,
+   *   O.flatMap((found) => Result.getSuccess(interpret(TableQuery.empty, rows, found, { locale: "en", search: [] }))),
+   *   O.map((result) => result.rows.length)
+   * ) // => O.some(2)
+   * ```
+   */
   <Row>(
     query: TableQuery,
     rows: ReadonlyArray<Row>,

@@ -30,7 +30,64 @@ export type KeyColumn = Pick<ResolvedColumn<never>, "property" | "drawValue">
  * @category getters
  */
 export const drawKey: {
+  /**
+   * Data-last: the group's key first, for a pipe from the column.
+   *
+   * **Example** (Not set is blank)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   * import { IntegerType } from "@beep/table-schema/DataType"
+   * import { GroupedValue } from "@beep/table-schema/Group"
+   * import { PropertyDefinition } from "@beep/table-schema/Property"
+   * import { floorKit } from "@inventory/data-table/FloorKit.data"
+   * import { drawKey } from "@inventory/data-table/GroupHeading.rules"
+   * import { resolveReader } from "@inventory/data-table/Resolve.rules"
+   *
+   * const column = resolveReader(
+   *   floorKit,
+   *   {
+   *     name: "quantity",
+   *     definition: PropertyDefinition.make({ dataType: IntegerType.make({}) }),
+   *     get: (row: { readonly quantity: O.Option<number> }) => row.quantity,
+   *     value: (row: { readonly quantity: O.Option<number> }) => row.quantity,
+   *     reads: false
+   *   },
+   *   {}
+   * )
+   * pipe(column, drawKey(GroupedValue.cases.NotSet.make({})))._tag // => "Blank"
+   * ```
+   */
   (key: GroupedValue): (column: KeyColumn) => Drawn
+  /**
+   * Data-first: the column and the group's key.
+   *
+   * **Example** (A key the column cannot read back is a mismatch)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { IntegerType } from "@beep/table-schema/DataType"
+   * import { GroupedValue } from "@beep/table-schema/Group"
+   * import { PropertyDefinition } from "@beep/table-schema/Property"
+   * import { floorKit } from "@inventory/data-table/FloorKit.data"
+   * import { drawKey } from "@inventory/data-table/GroupHeading.rules"
+   * import { resolveReader } from "@inventory/data-table/Resolve.rules"
+   *
+   * const column = resolveReader(
+   *   floorKit,
+   *   {
+   *     name: "quantity",
+   *     definition: PropertyDefinition.make({ dataType: IntegerType.make({}) }),
+   *     get: (row: { readonly quantity: O.Option<number> }) => row.quantity,
+   *     value: (row: { readonly quantity: O.Option<number> }) => row.quantity,
+   *     reads: false
+   *   },
+   *   {}
+   * )
+   * drawKey(column, GroupedValue.cases.Value.make({ value: "twelve", unit: O.none() }))._tag // => "Mismatch"
+   * ```
+   */
   (column: KeyColumn, key: GroupedValue): Drawn
 } = dual(2, (column: KeyColumn, key: GroupedValue): Drawn =>
   GroupedValue.match(key, {

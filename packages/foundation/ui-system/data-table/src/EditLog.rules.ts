@@ -221,7 +221,56 @@ const afterUndo: {
  * @category getters
  */
 export const afterSent: {
+  /**
+   * Data-last: what was sent and the answer first, for a pipe from the log.
+   *
+   * **Example** (A save that wrote joins the log)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import { CellEdit, EditLog, EditValue, RecordKey, SentEdit } from "@beep/table-schema/Edit"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { afterSent, sending } from "@inventory/data-table/EditLog.rules"
+   * import { SaveAnswer } from "@inventory/data-table/values/SaveAnswer.value"
+   *
+   * const row = RecordKey.make("A-1")
+   * const edit = CellEdit.make({
+   *   row,
+   *   property: PropertyApiName.make("quantity"),
+   *   before: EditValue.cases.Integer.make({ value: 8 }),
+   *   after: EditValue.cases.Integer.make({ value: 12 }),
+   *   revision: 1
+   * })
+   * const answered = pipe(
+   *   sending(EditLog.make({}), row),
+   *   afterSent(SentEdit.cases.Save.make({ edit }), SaveAnswer.cases.Saved.make({ saved: 2 }))
+   * )
+   * answered.log.edits.length // => 1
+   * ```
+   */
   (sent: SentEdit, answer: SaveAnswer): (log: EditLog) => AfterSent
+  /**
+   * Data-first: the log, what was sent and the answer.
+   *
+   * **Example** (A save the source did not write is not this visit's)
+   *
+   * ```ts
+   * import { CellEdit, EditLog, EditValue, RecordKey, SentEdit } from "@beep/table-schema/Edit"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { afterSent } from "@inventory/data-table/EditLog.rules"
+   * import { SaveAnswer } from "@inventory/data-table/values/SaveAnswer.value"
+   *
+   * const edit = CellEdit.make({
+   *   row: RecordKey.make("A-1"),
+   *   property: PropertyApiName.make("quantity"),
+   *   before: EditValue.cases.Integer.make({ value: 8 }),
+   *   after: EditValue.cases.Integer.make({ value: 12 }),
+   *   revision: 1
+   * })
+   * const answer = SaveAnswer.cases.Saved.make({ saved: 5 })
+   * afterSent(EditLog.make({}), SentEdit.cases.Save.make({ edit }), answer).log.edits.length // => 0
+   * ```
+   */
   (log: EditLog, sent: SentEdit, answer: SaveAnswer): AfterSent
 } = dual(3, (log: EditLog, sent: SentEdit, answer: SaveAnswer): AfterSent => {
   const answered = withEdits(log, { out: HashSet.remove(log.out, sent.edit.row) })
