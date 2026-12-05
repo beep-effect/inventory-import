@@ -438,6 +438,17 @@ copied tests included, with no override.
   catalog without its lead, and a name of a pair declared by a package while the catalog does not name it
   (`docs/standards/tables.md`, TB-1). Each is a problem no command repairs. Its tests are
   `packages/tooling/tool/cli/test/ConfigSync.test.ts`, "the pins".
+- **Safe fixes are applied by `lint:fix` and the pre-commit hook** (Benjamin, 2026-12-05, "Edit hook and lint:fix";
+  the codemods exploration's decision on where safe fixes run). Seven laws have a safe fix, a rewrite that keeps
+  behaviour and is decided from one file's syntax: `option-identity`, `test-bodies`, `hazards`, `module-headers`, `reporting`, `props-types` and
+  `test-asserts` (`safeFixSpecs` in `Fix/SafeFixes.data.ts`; each law's entry in this list says what its fix writes).
+  `bun run lint:fix` applies them first, before the imports repair, oxlint and oxfmt, to every code file in its scope
+  (the changed files, every file with `--full`, the wholly staged files with `--staged`, which the pre-commit hook
+  runs and whose fixes join the commit); each file is fixed to its fixed point and written once, so a second run
+  changes nothing. A file a ledger of one of these laws names is left for a person or a sweep, until the runner leaves a
+  ledgered place itself. A file a fix could not finish (the fix stopped, the fixes did not settle, the text could not
+  be read) is left as it was and named, and the run says so as it does for any fixer that left a problem. It prints,
+  for each law, the places and files it fixed. Its tests are `packages/tooling/tool/cli/test/LintFix.test.ts`.
 - **Shapes** (Benjamin, 2026-11-29; `docs/standards/shapes.md` and SF-9 in `docs/standards/schema-first.md`): a
   service's shape is a named `XShape` interface and each layer names its members, `const member: XShape["member"] = …`
   then `return X.of({ member, … })`, a helper returning `XShape` or a `Pick` of it ends `return { member, … }` the
