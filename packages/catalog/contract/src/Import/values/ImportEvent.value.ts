@@ -63,7 +63,6 @@ export const ImportEvent = S.TaggedUnion({
     decodeEffect: S.decodeEffect(schema)
   }))
 )
-/** The decoded value of `ImportEvent`: one thing that happened to a confirmed import, for its history. */
 export type ImportEvent = typeof ImportEvent.Type
 export declare namespace ImportEvent {
   /**

@@ -143,7 +143,6 @@ export class VendorRecord extends S.Class<VendorRecord, { readonly brand: unique
     }))
   )
 }
-/** `VendorRecord` on the wire. */
 export declare namespace VendorRecord {
   /**
    * `VendorRecord` on the wire.

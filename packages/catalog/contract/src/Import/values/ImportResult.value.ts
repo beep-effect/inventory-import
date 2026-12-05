@@ -7,6 +7,7 @@
  */
 
 import * as Num from "effect/Number"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
@@ -73,11 +74,7 @@ class ImportResultWire extends S.Opaque<ImportResultWire, { readonly brand: uniq
   static readonly addsUp = (result: S.Struct.Type<typeof ImportResultWire.fields>): boolean => {
     const counted = RowOutcome.Collection.countOutcomes(result.rows)
     return (
-      result.created === counted.created &&
-      result.updated === counted.updated &&
-      result.already === counted.already &&
-      result.notImported === counted.notImported &&
-      result.takenBack === counted.takenBack &&
+      R.every(counted, (count, outcome) => result[outcome] === count) &&
       result.fixed.rows <= result.fixed.cells &&
       (result.fixed.rows === 0) === (result.fixed.cells === 0) &&
       result.fixed.rows <= result.created + result.updated

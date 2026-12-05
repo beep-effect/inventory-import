@@ -101,7 +101,8 @@ export declare namespace MemberId {
  */
 export const UserId = IdText.pipe(
   S.brand("UserId"),
-  $I.annotate("UserId", { description: "A sign-in account: who signed in, before an organization is chosen" })
+  $I.annotate("UserId", { description: "A sign-in account: who signed in, before an organization is chosen" }),
+  withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema) }))
 )
 
 export type UserId = typeof UserId.Type

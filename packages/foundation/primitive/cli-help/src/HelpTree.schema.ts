@@ -187,7 +187,6 @@ export class HelpTree extends S.Opaque<HelpTree, { readonly brand: unique symbol
     }))
   )
 }
-/** The encoded value of `HelpTree`, written out. */
 export declare namespace HelpTree {
   /**
    * A CLI's invocation prefix and the command records sent to the help reader.
@@ -290,7 +289,6 @@ export const HelpGap = S.TaggedUnion({
     })
   }))
 )
-/** The decoded value of `HelpGap`. */
 export type HelpGap = typeof HelpGap.Type
 export declare namespace HelpGap {
   /**

@@ -20,13 +20,14 @@ import { makeForms } from "@inventory/form/Form.runtime"
 
 import { $I } from "../internal/identity.ts"
 
-/** The `make` of every form of the access screens.
+/**
+ * Build access forms with the field wording chosen by the screen.
  *
  * @category constructors
  */
-export const accessFormsFor = (words: WordsShape) =>
+export const accessFormsWith = (formatIssue: ReturnType<typeof formIssueFormatter>) =>
   makeForms({
-    formatIssue: formIssueFormatter(words),
+    formatIssue,
     // A defect of a write is said as one that may have gone through, as every screen says it (`failureOf`), and a
     // failure on our side keeps its reference, which the form's alert draws under the sentence.
     // A piece of the page's code that did not load is said with its title in the sentence ("A newer version is out.
@@ -38,6 +39,13 @@ export const accessFormsFor = (words: WordsShape) =>
       ),
     issues: formIssuesOfRequest
   })
+
+/**
+ * Build the access screen forms with validation messages in the reader’s language.
+ *
+ * @category constructors
+ */
+export const accessFormsFor = (words: WordsShape) => accessFormsWith(formIssueFormatter(words))
 
 const formPressFailedTag = "FormPressFailed"
 

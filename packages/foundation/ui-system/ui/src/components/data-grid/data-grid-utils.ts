@@ -266,6 +266,11 @@ declare namespace FileCellEntry {
   }
 }
 
+/**
+ * Check that a file entry has an ID, a name, a media type and a finite nonnegative byte count.
+ *
+ * @category predicates
+ */
 export function getIsFileCellData(item: unknown): item is FileCellData {
   return FileCellEntry.is(item)
 }

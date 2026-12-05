@@ -170,8 +170,7 @@ export declare namespace DocForm {
 }
 
 /**
- * The kind of the file a record is in: an ending the registry of kinds knows, or `module` for a library file named
- * for its module.
+ * The kind of a file: an ending the registry of kinds knows, or module for a library file
  *
  * @category models
  */

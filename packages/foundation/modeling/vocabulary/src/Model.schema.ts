@@ -215,7 +215,6 @@ export const PropertyKey = S.String.check(
     decodeUnknownEffect: S.decodeUnknownEffect(schema)
   }))
 )
-/** Runtime type of {@link PropertyKey}. */
 export type PropertyKey = typeof PropertyKey.Type
 
 export declare namespace PropertyKey {
@@ -387,7 +386,6 @@ export const KindTag = LiteralKit([
     })
   }))
 )
-/** Runtime type of {@link KindTag}. */
 export type KindTag = typeof KindTag.Type
 
 export declare namespace KindTag {

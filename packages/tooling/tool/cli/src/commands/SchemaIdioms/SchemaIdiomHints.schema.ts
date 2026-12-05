@@ -119,7 +119,11 @@ export declare namespace SchemaIdiomKind {
     | "Version"
 }
 
-/** An Effect schema that decodes to a primitive. */
+/**
+ * A shipped effect/Schema value that decodes to a primitive string, number or Date, with the wire type it reads.
+ *
+ * @category models
+ */
 export class SchemaPrimitiveHead extends S.Opaque<SchemaPrimitiveHead, { readonly brand: unique symbol }>()(
   S.Struct({
     name: S.String.pipe(S.annotateKey({ description: "The exported schema or helper name" })),

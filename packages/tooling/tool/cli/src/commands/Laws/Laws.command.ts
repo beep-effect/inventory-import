@@ -1288,7 +1288,11 @@ export const schemaOperationsCommand = Command.make("schema-operations", { files
   example({ does: "Checks that callers use operations and presets from the schemas that own them" })
 )
 
-/** `laws schema-types`: every exported schema exports its types under its own name (R4, R5). */
+/**
+ * Checks the types exported by public schemas and the schemas used by secret fields.
+ *
+ * @category programs
+ */
 export const schemaTypesCommand = Command.make("schema-types", {}, () =>
   Effect.flatMap(Effect.all([schemaTypes, secretFields], { concurrency: 1 }), ([types, fields]) =>
     emit((line: Line) => line)([...A.map(types, schemaTypesSentence), ...A.map(fields, secretFieldsSentence)])

@@ -40,7 +40,7 @@ const text: {
  *
  * **Details**
  *
- * The constructor completes sparse rows at entry and records ownership of the completed row.
+ * The constructor fills missing columns and records ownership. A sparse row cannot be used until it is completed.
  *
  * @category models
  */
@@ -103,7 +103,6 @@ export const originText: {
   (cells: TotalCells, column: string): string
 } = dual(2, TotalCells.textOrEmpty)
 
-/** Complete row text; a sparse record cannot be assigned to this type. */
 export type TotalCells = typeof TotalCells.Type
 export declare namespace TotalCells {
   /**

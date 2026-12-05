@@ -503,7 +503,7 @@ export declare namespace ImportFault {
 }
 
 /**
- * What a repair could not do and left for a person.
+ * What a repair left for a person, and why
  *
  * @category models
  */

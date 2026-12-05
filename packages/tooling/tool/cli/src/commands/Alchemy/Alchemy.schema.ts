@@ -244,7 +244,11 @@ export declare namespace ProxyVerdict {
 }
 
 /**
- * One request the proxy was sent: what it did, and the host (or, for plain HTTP, the target) asked for.
+ * One request the refusing proxy was sent
+ *
+ * **Details**
+ *
+ * Records what the proxy did and which host or plain HTTP target the request named.
  *
  * @category models
  */

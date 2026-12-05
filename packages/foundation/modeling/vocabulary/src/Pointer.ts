@@ -293,7 +293,6 @@ export const MarkedName = S.String.check(
     decodeUnknownResult: S.decodeUnknownResult(schema)
   }))
 )
-/** Runtime type of {@link MarkedName}. */
 export type MarkedName = typeof MarkedName.Type
 
 export declare namespace MarkedName {
@@ -501,7 +500,6 @@ export const LiftPathRead = S.TupleWithRest(S.Tuple([]), [
     decodeUnknownEffect: S.decodeUnknownEffect(schema)
   }))
 )
-/** Runtime type of {@link LiftPathRead}. */
 export type LiftPathRead = typeof LiftPathRead.Type
 
 export declare namespace LiftPathRead {
@@ -783,7 +781,6 @@ export const NoTermRead = NoTermKind.mapMembers(() =>
     is: S.is(schema)
   }))
 )
-/** Runtime type of {@link NoTermRead}. */
 export type NoTermRead = typeof NoTermRead.Type
 
 export declare namespace NoTermRead {
@@ -1031,7 +1028,6 @@ export const MarkReading = ReadingKind.mapMembers(() =>
     equivalence: S.toEquivalence(schema)
   }))
 )
-/** Runtime type of {@link MarkReading}. */
 export type MarkReading = typeof MarkReading.Type
 
 export declare namespace MarkReading {

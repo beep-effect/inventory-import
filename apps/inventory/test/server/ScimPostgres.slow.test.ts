@@ -98,7 +98,9 @@ layer(NodeFileSystem.layer)("PostgreSQL SCIM on the site Worker", (it) => {
         )
       )
       expect(R.keys(requested)).toHaveLength(15)
-      expect(Eq.equals(actual, expected)).toBe(true)
+      // The storage migration precedes activation of the username plugin on the trial.
+      const stored = HashSet.add(expected, "user.username")
+      expect(Eq.equals(actual, stored)).toBe(true)
       const plan = yield* Effect.promise(() => getMigrations(options, { throwOnUnsafe: false }))
       expect(plan.toBeCreated).toEqual([])
       expect(plan.toBeAdded).toEqual([])

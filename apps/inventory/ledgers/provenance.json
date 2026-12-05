@@ -12,7 +12,6 @@
   "apps/inventory/cli/test/MigrateLedger.slow.test.ts": 2,
   "apps/inventory/cli/test/Parity.test.ts": 1,
   "apps/inventory/cli/test/Report.test.ts": 1,
-  "apps/inventory/cli/test/Telemetry.test.ts": 1,
   "apps/inventory/src/server/AddressLimit.service.ts": 1,
   "apps/inventory/src/server/Model.layer.ts": 1,
   "apps/inventory/src/server/Model.route.ts": 2,

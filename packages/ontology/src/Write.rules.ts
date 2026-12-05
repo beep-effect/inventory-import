@@ -133,7 +133,6 @@ export const NfcText = S.String.check(
     is: S.is(schema)
   }))
 )
-/** Runtime type of {@link NfcText}. */
 export type NfcText = typeof NfcText.Type
 export declare namespace NfcText {
   /**
@@ -185,7 +184,6 @@ export const BooleanText = S.Literals([true, false])
       decodeUnknownOption: S.decodeUnknownOption(schema)
     }))
   )
-/** Runtime type of {@link BooleanText}. */
 export type BooleanText = typeof BooleanText.Type
 export declare namespace BooleanText {
   /**
@@ -253,7 +251,6 @@ export const DateTimeLexical = S.String.check(
     is: S.is(schema)
   }))
 )
-/** Runtime type of {@link DateTimeLexical}. */
 export type DateTimeLexical = typeof DateTimeLexical.Type
 export declare namespace DateTimeLexical {
   /**

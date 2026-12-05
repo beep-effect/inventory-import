@@ -31,6 +31,9 @@ vi.mock("@beep/better-auth/Client", () => {
   return {
     betterAuthClient: {
       preload: Effect.void,
+      currentUsername: Effect.succeedNone,
+      claimUsername: () => notLoaded,
+      signInUsername: () => notLoaded,
       requestCode: () => notLoaded,
       redeemCode: () => notLoaded,
       signIn: () => notLoaded,

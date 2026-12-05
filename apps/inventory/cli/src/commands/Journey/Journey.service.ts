@@ -7,7 +7,6 @@
  */
 
 import * as BunSocketServer from "@effect/platform-bun/BunSocketServer"
-import * as Config from "effect/Config"
 import * as Context from "effect/Context"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
@@ -22,12 +21,14 @@ import * as NetAddress from "effect/net/NetAddress"
 import type { Browser } from "playwright-core"
 import { chromium } from "playwright-core"
 
+import { findSystemChrome } from "@beep/system-chrome/SystemChrome"
+
 import { $I } from "../../../../src/internal/identity.ts"
 import type { Running } from "../../App.service.ts"
 import { App } from "../../App.service.ts"
 import type { CommandFailed, ToolUnstarted } from "../../Cli.errors.ts"
 import { BrowserMissing, ServerLate, ServerStopped, StepThrew } from "./Journey.errors.ts"
-import { browserPlaces, catalogOrigin, serverLimit, servesOn, withoutColour } from "./Journey.rules.ts"
+import { catalogOrigin, serverLimit, servesOn, withoutColour } from "./Journey.rules.ts"
 
 /** What the development server is started with: its port, and the variables it gets beside the process's own. */
 export interface ServerRun {
@@ -104,12 +105,7 @@ export const waitForServer = Effect.fn("Journey.waitForServer")(function* (input
 const make = Effect.gen(function* () {
   const app = yield* App
 
-  const browser: JourneyShape["browser"] = Effect.gen(function* () {
-    const named = yield* Config.option(Config.String("CHROME_PATH")).pipe(Effect.orElseSucceed(O.none))
-    const places = browserPlaces(named)
-    const found = yield* Effect.findFirst(places, (place) => app.exists(place))
-    return yield* Effect.fromOption(found).pipe(Effect.mapError(() => BrowserMissing.make({ places })))
-  })
+  const browser: JourneyShape["browser"] = findSystemChrome(app.exists).pipe(BrowserMissing.mapError())
 
   const freePort: JourneyShape["freePort"] = Effect.scoped(
     Effect.gen(function* () {

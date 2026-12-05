@@ -29,7 +29,6 @@ export class ProposalAttribution extends S.Opaque<ProposalAttribution, { readonl
   static readonly encodeResult = S.encodeResult(ProposalAttribution)
   static readonly is = S.is(ProposalAttribution)
 }
-/** `ProposalAttribution` on the wire. */
 export declare namespace ProposalAttribution {
   /**
    * `ProposalAttribution` on the wire.

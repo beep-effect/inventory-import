@@ -20,17 +20,20 @@
     "encoded:write": "beep-cli laws encoded --write --package .",
     "examples:write": "beep-cli docs examples --write --package .",
     "lint": "oxlint --quiet src test",
-    "test": "vitest run"
+    "test": "vitest run --project fast",
+    "test:slow": "vitest run --project slow"
   },
   "dependencies": {
     "@beep/cli-help": "workspace:*",
     "@beep/identity": "workspace:*",
     "@beep/redaction": "workspace:*",
     "@beep/schema": "workspace:*",
+    "@beep/system-chrome": "workspace:*",
     "@effect/platform-bun": "catalog:",
     "@noble/hashes": "catalog:",
     "effect": "catalog:",
-    "graphql": "16.11.0"
+    "graphql": "16.11.0",
+    "playwright-core": "catalog:"
   },
   "devDependencies": {
     "@effect/platform-node": "catalog:",

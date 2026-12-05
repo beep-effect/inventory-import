@@ -61,7 +61,10 @@ export class BrowserMissing extends S.TaggedError<BrowserMissing, { readonly bra
     )
   },
   { description: "No browser is at any of the places looked at." }
-) {}
+) {
+  /** Keep the paths that the unsuccessful browser search inspected. */
+  static readonly mapError = mapToError(() => (places: ReadonlyArray<string>) => BrowserMissing.make({ places }))
+}
 
 /**
  * `BrowserMissing` as it is written.

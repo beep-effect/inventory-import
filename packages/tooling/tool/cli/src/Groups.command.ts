@@ -62,6 +62,9 @@ const recorderLayer = (loaded: Effect.Success<typeof recording>) =>
     Layer.provideMerge(loaded.table.ProcessTable.layer)
   )
 
+/** The guard a run starts beside each child it must not outlive, loaded for a group whose commands run such children. */
+const guarding = Effect.promise(() => import("./commands/Guard/RunGuard.service.ts"))
+
 /** Hands every word after the group to the CLI it names, with the repository given. */
 // literal-case: the Forwarded group words, typed on the command line
 const forwarded = (cli: "agents" | "app" | "map" | "ontology") => (call: Call) =>
@@ -97,6 +100,8 @@ const whole = (call: Call) =>
       fetchClient: Effect.promise(() => import("effect/http/FetchHttpClient")),
       secrets: Effect.promise(() => import("./commands/Secrets/SecretCapture.service.ts")),
       leftoverHost: Effect.promise(() => import("./commands/Leftovers/LeftoverHost.service.ts")),
+      signals: Effect.promise(() => import("./commands/Check/ProcessSignals.service.ts")),
+      guarding,
       recording
     },
     { concurrency: 1 }
@@ -116,7 +121,10 @@ const whole = (call: Call) =>
           loaded.proxy.RefusingProxy.layer,
           loaded.secrets.secretCaptureLive,
           loaded.leftoverHost.LeftoverHost.layer.pipe(Layer.provide(loaded.recording.table.ProcessTable.layer)),
-          recorderLayer(loaded.recording)
+          loaded.signals.ProcessSignals.layer,
+          // The steps and turbo runs of this group are guarded; a group that reaches `prePushProcess` or `checkRunIn`
+          // and does not provide `RunGuard` runs them unguarded.
+          loaded.guarding.RunGuard.layer.pipe(Layer.provideMerge(recorderLayer(loaded.recording)))
         ).pipe(Layer.provideMerge(loaded.host.HostBudget.layer), Layer.provideMerge(loaded.repo.Repo.layer()))
       )(
         Command.runWith(loaded.root.rootCommand, { version: call.version })(
@@ -157,14 +165,18 @@ const groups = {
           check: Effect.promise(() => import("./commands/Check/Check.command.ts")),
           changed: Effect.promise(() => import("./commands/Check/CheckChanged.schema.ts")),
           host: Effect.promise(() => import("./commands/Check/HostBudget.service.ts")),
+          guarding,
           recording,
           repo
         },
         { concurrency: 1 }
       ),
-      ({ check, changed, host, recording: recorder, repo: loaded }) =>
+      ({ check, changed, host, guarding: guard, recording: recorder, repo: loaded }) =>
         given(
-          recorderLayer(recorder).pipe(
+          // The steps and turbo runs of this group are guarded; a group that reaches `prePushProcess` or `checkRunIn`
+          // and does not provide `RunGuard` runs them unguarded.
+          guard.RunGuard.layer.pipe(
+            Layer.provideMerge(recorderLayer(recorder)),
             Layer.provideMerge(host.HostBudget.layer),
             Layer.provideMerge(loaded.Repo.layer())
           )
@@ -177,6 +189,7 @@ const groups = {
         {
           ci: Effect.promise(() => import("./commands/Ci/Ci.command.ts")),
           host: Effect.promise(() => import("./commands/Check/HostBudget.service.ts")),
+          guarding,
           recording,
           repo
         },
@@ -184,7 +197,10 @@ const groups = {
       ),
       (loaded) =>
         given(
-          recorderLayer(loaded.recording).pipe(
+          // The steps and turbo runs of this group are guarded; a group that reaches `prePushProcess` or `checkRunIn`
+          // and does not provide `RunGuard` runs them unguarded.
+          loaded.guarding.RunGuard.layer.pipe(
+            Layer.provideMerge(recorderLayer(loaded.recording)),
             Layer.provideMerge(loaded.host.HostBudget.layer),
             Layer.provideMerge(loaded.repo.Repo.layer())
           )
@@ -246,6 +262,22 @@ const groups = {
       (loaded) =>
         given(loaded.gitHub.GitHubLive.pipe(Layer.provideMerge(loaded.repo.Repo.layer())))(
           alone(loaded.goals.goalsCommand)(call)
+        )
+    ),
+  // One runs beside every guarded child: the process table and the sender of signals, with no repository loaded.
+  guard: (call: Call) =>
+    Effect.flatMap(
+      Effect.all(
+        {
+          guard: Effect.promise(() => import("./commands/Guard/Guard.command.ts")),
+          table: Effect.promise(() => import("./commands/Check/ProcessTable.service.ts")),
+          signals: Effect.promise(() => import("./commands/Check/ProcessSignals.service.ts"))
+        },
+        { concurrency: 1 }
+      ),
+      (loaded) =>
+        given(loaded.signals.ProcessSignals.layer.pipe(Layer.provideMerge(loaded.table.ProcessTable.layer)))(
+          alone(loaded.guard.guardCommand)(call)
         )
     ),
   // An agent's every tool call starts it: over Bun's services and a digest, with no repository loaded.
@@ -350,6 +382,8 @@ const groups = {
           mergeCheck: Effect.promise(() => import("./commands/Pr/MergeCheck.service.ts")),
           sources: Effect.promise(() => import("./commands/Pr/SessionSources.service.ts")),
           host: Effect.promise(() => import("./commands/Check/HostBudget.service.ts")),
+          table: Effect.promise(() => import("./commands/Check/ProcessTable.service.ts")),
+          guarding,
           repo
         },
         { concurrency: 1 }
@@ -361,7 +395,10 @@ const groups = {
             loaded.mergeGitHub.MergeGitHubLive,
             loaded.mergeCheck.MergeCheckLive,
             loaded.sources.SessionSourcesLive,
-            loaded.checkedOut.CheckedOutLive
+            loaded.checkedOut.CheckedOutLive,
+            // The steps and turbo runs of this group (`pr ready` runs the whole preflight) are guarded; a group that
+            // reaches `prePushProcess` or `checkRunIn` and does not provide `RunGuard` runs them unguarded.
+            loaded.guarding.RunGuard.layer.pipe(Layer.provide(loaded.table.ProcessTable.layer))
           ).pipe(Layer.provideMerge(loaded.host.HostBudget.layer), Layer.provideMerge(loaded.repo.Repo.layer()))
         )(alone(loaded.pr.prCommand)(call))
     ),

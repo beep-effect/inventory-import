@@ -1,7 +1,8 @@
 /**
  * The pre-push hook among the host's check runs (`PrePushPlan.task.ts`, `PrePush.task.ts`): every turbo step goes
  * through the check's runner with ceilings in place of exact widths, and checks every task it checked before; a step
- * runs with the clone's home, the push's budget file and run, and nothing else of the shell's; its first line says
+ * runs with the clone's home, the push's budget file and run, the shell's shared turbo cache read only, and nothing
+ * else of the shell's; each step and the push's receipt say how many tasks were replayed; its first line says
  * where it is counted; a push joins the host once; a step's runner inside the push's recording records nothing and
  * samples nothing of its own, and counts as the push; and the draft path still refuses a failing step by name.
  *
@@ -32,6 +33,7 @@ import { vi } from "vitest"
 import { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { checkRunCommand } from "../src/commands/Check/Check.command.ts"
+import { TurboCounts } from "../src/commands/Check/CheckRecord.schema.ts"
 import { CheckRecorder } from "../src/commands/Check/CheckRecorder.service.ts"
 import type { CheckRunFailed } from "../src/commands/Check/CheckSummary.schema.ts"
 import { CheckFinding, FixLine } from "../src/commands/Check/CheckSummary.schema.ts"
@@ -49,7 +51,8 @@ import {
 } from "../src/commands/Check/HostBudget.schema.ts"
 import { HostBudget } from "../src/commands/Check/HostBudget.service.ts"
 import { ProcessMeter } from "../src/commands/Check/ProcessMeter.service.ts"
-import { draftVerdict } from "../src/commands/Ci/PrePush.task.ts"
+import { checkGreenSteps, draftVerdict } from "../src/commands/Ci/PrePush.task.ts"
+import { PushCache, pushCacheOf, pushReplayLine, stepReplayLine } from "../src/commands/Ci/PrePushCache.schema.ts"
 import type { PrePushStep } from "../src/commands/Ci/PrePushPlan.task.ts"
 import {
   CurrentPush,
@@ -57,6 +60,7 @@ import {
   prePushPlan,
   prePushStepEnv,
   prePushStepLine,
+  prepareStepCache,
   runPrePushStep
 } from "../src/commands/Ci/PrePushPlan.task.ts"
 import { consoleMark, linesSince } from "./support/console.ts"
@@ -177,6 +181,8 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
     },
     { name: "CI data grid", args: ["run", "--cwd", "apps/inventory", "grid:keys"] },
     { name: "CI two reviewers", args: ["run", "--cwd", "apps/inventory", "two-reviewers", "--", "--expect", "chosen"] },
+    { name: "CI browser accounts", args: ["run", "beep", "app", "journey", "browser-accounts"] },
+    { name: "CI username", args: ["run", "beep", "app", "journey", "username"] },
     { name: "CI browser handoff", args: ["run", "beep", "app", "journey", "browser-handoff"] },
     { name: "CI model proofs", args: turbo(["prove", "--concurrency=2", "--summarize"]) },
     {
@@ -267,6 +273,7 @@ const shownVariables = [
   "BEEP_TURBO_CEILING",
   "BEEP_VITEST_CEILING",
   "TURBO_CONCURRENCY",
+  "TURBO_CACHE",
   "TURBO_CACHE_DIR",
   "VITEST_MAX_WORKERS"
 ]
@@ -357,8 +364,11 @@ describe("the push's plan", () => {
 })
 
 describe("a step's environment", () => {
-  it("is the clone's home, the lease's TMPDIR, the push's budget file and run, and the step's ceilings, whatever tries to set HOME", () => {
-    const step: PrePushStep = { ...rootLaws, env: { HOME: "/elsewhere", SLOW_SHARD: "1/2" } }
+  it("keeps the clone home, short lease TMPDIR and read-only shared cache when a step requests overrides", () => {
+    const step: PrePushStep = {
+      ...rootLaws,
+      env: { HOME: "/elsewhere", TMPDIR: "/elsewhere/tmp", TURBO_CACHE: "local:rw", SLOW_SHARD: "1/2" }
+    }
     const push = PushHost.make({
       run: HostRun.make({ runs: 2, file: O.some("/people/u/.cache/beep/host-runs/48213-k2j9x") }),
       env: { BEEP_HOST_BUDGET: "/people/u/.config/beep/host-budget.json", HOME: "/also-elsewhere" }
@@ -369,7 +379,8 @@ describe("a step's environment", () => {
         home: "/clone/.scratch/preflight-home",
         tmp: "/cache/beep/t/k3",
         push: O.some(push),
-        recordedBy: { BEEP_CHECK_RECORD: "0" }
+        recordedBy: { BEEP_CHECK_RECORD: "0" },
+        cacheEnv: { TURBO_CACHE: "local:r", TURBO_CACHE_DIR: "/cache/beep/t/k3/turbo-test" }
       })
     ).toEqual({
       HOME: "/clone/.scratch/preflight-home",
@@ -378,12 +389,54 @@ describe("a step's environment", () => {
       BEEP_TURBO_CEILING: "10",
       BEEP_VITEST_CEILING: "1",
       BEEP_HOST_BUDGET: "/people/u/.config/beep/host-budget.json",
-      BEEP_CHECK_RECORD: "0"
+      BEEP_CHECK_RECORD: "0",
+      TURBO_CACHE: "local:r",
+      TURBO_CACHE_DIR: "/cache/beep/t/k3/turbo-test"
     })
   })
 
+  it("names a step's turbo the shared folder to read and never write, or the clone's own when the shell names none", () => {
+    expect(pushCacheOf(O.some("/people/u/.cache/beep/turbo"))).toEqual(
+      PushCache.cases.Shared.make({ folder: "/people/u/.cache/beep/turbo" })
+    )
+    // A relative folder would be read from the clone's root, which the clone removes: no shared folder.
+    expect(pushCacheOf(O.some(".cache/turbo"))).toEqual(PushCache.cases.Own.make({}))
+    expect(pushCacheOf(O.some(""))).toEqual(PushCache.cases.Own.make({}))
+    expect(pushCacheOf(O.none())).toEqual(PushCache.cases.Own.make({}))
+  })
+
   it.effect(
-    "reaches the step's process with nothing of the shell's widths or turbo cache",
+    "reads the seeded archive and metadata while restore manifests stay private to the lease",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure> {
+      const hash = "1234567890abcdef"
+      yield* inTree(
+        {
+          [`shared/${hash}.tar.zst`]: "archive",
+          [`shared/${hash}-meta.json`]: "duration",
+          [`shared/${hash}-manifest.json`]: "original"
+        },
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          const fs = yield* FileSystem.FileSystem
+          const shared = repo.join(repo.root, "shared")
+          const env = yield* prepareStepCache(repo.root).pipe(withEnvironment({ TURBO_CACHE_DIR: shared }))
+          const view = env["TURBO_CACHE_DIR"]
+          const archive = yield* fs.readFileString(`${view}/${hash}.tar.zst`)
+          expect(archive).toBe("archive")
+          const metadata = yield* fs.readFileString(`${view}/${hash}-meta.json`)
+          expect(metadata).toBe("duration")
+          const hasPrivateManifest = yield* fs.exists(`${view}/${hash}-manifest.json`)
+          expect(hasPrivateManifest).toBe(false)
+          yield* fs.writeFileString(`${view}/${hash}-manifest.json`, "restored")
+          const sharedManifest = yield* fs.readFileString(`${shared}/${hash}-manifest.json`)
+          expect(sharedManifest).toBe("original")
+        })
+      )
+    })
+  )
+
+  it.effect(
+    "reaches the step's process with the shell's turbo cache read only and nothing of the shell's widths",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure> {
       const said = yield* inTree(
         {},
@@ -415,10 +468,94 @@ describe("a step's environment", () => {
         BEEP_TURBO_CEILING: "2",
         BEEP_VITEST_CEILING: "2",
         TURBO_CONCURRENCY: null,
-        TURBO_CACHE_DIR: null,
+        TURBO_CACHE: "local:r",
+        TURBO_CACHE_DIR: expect.stringContaining(`${said.root}/turbo-`),
         VITEST_MAX_WORKERS: null
       })
     })
+  )
+
+  it.effect(
+    "reaches the step's process with the clone's own cache, read and written, when the shell names no shared folder",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure> {
+      const said = yield* inTree(
+        {},
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          const path = yield* Config.String("PATH")
+          return yield* runPrePushStep({
+            cwd: repo.root,
+            tmp: repo.root,
+            step: { name: "Shows its environment", args: ["-e", showsEnvironment] },
+            capture: true
+          }).pipe(withEnvironment({ PATH: path }))
+        })
+      )
+      expect(said.code).toBe(0)
+      const shown = yield* S.decodeEffect(S.fromJsonString(S.Record(S.String, S.NullOr(S.String))))(said.stdout)
+      expect([shown["TURBO_CACHE"], shown["TURBO_CACHE_DIR"]]).toEqual(["local:rw", null])
+    })
+  )
+})
+
+describe("what the push replayed", () => {
+  it("says it for a step and for the push, naming the cache", () => {
+    const shared = PushCache.cases.Shared.make({ folder: "/people/u/.cache/beep/turbo" })
+    expect(
+      stepReplayLine({
+        step: "CI root laws",
+        counts: TurboCounts.make({ attempted: 87, cached: 40, failed: 0 }),
+        cache: shared
+      })
+    ).toBe(
+      "REPLAYED CI root laws: 40 of 87 tasks from the shared cache /people/u/.cache/beep/turbo, which the hook reads and never writes."
+    )
+    expect(
+      pushReplayLine({ counts: O.some(TurboCounts.make({ attempted: 680, cached: 210, failed: 0 })), cache: shared })
+    ).toBe(
+      "REPLAYED 210 of 680 tasks in this push from the shared cache /people/u/.cache/beep/turbo, which the hook reads and never writes."
+    )
+    expect(pushReplayLine({ counts: O.none(), cache: PushCache.cases.Own.make({}) })).toBe(
+      "REPLAYED nothing: no step wrote a turbo run summary. The cache was the clone's own cache, removed with the clone (TURBO_CACHE_DIR names no shared folder)."
+    )
+  })
+
+  it.effect("sums the run summaries every step wrote, and each step says its own", () =>
+    inTree(
+      {},
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        const path = yield* Config.String("PATH")
+        // A step's turbo run summary, as turbo writes it under the checkout's .turbo/runs.
+        const summary = (written: { readonly name: string; readonly attempted: number; readonly cached: number }) =>
+          `require("fs").mkdirSync(".turbo/runs",{recursive:true});require("fs").writeFileSync(".turbo/runs/${written.name}.json",` +
+          `JSON.stringify({execution:{attempted:${written.attempted},cached:${written.cached},failed:0}}));`
+        const mark = yield* consoleMark
+        const total = yield* checkGreenSteps({
+          cwd: repo.root,
+          root: repo.root,
+          head: "abc",
+          tmp: repo.root,
+          steps: [
+            {
+              name: "Writes two summaries",
+              args: [
+                "-e",
+                `${summary({ name: "a", attempted: 3, cached: 1 })}${summary({ name: "b", attempted: 2, cached: 2 })}`
+              ]
+            },
+            { name: "Starts no turbo", args: ["-e", "0"] },
+            { name: "Writes one summary", args: ["-e", summary({ name: "c", attempted: 4, cached: 0 })] }
+          ]
+        }).pipe(withEnvironment({ PATH: path, TURBO_CACHE_DIR: "/shared" }))
+        expect(total).toEqual(O.some(TurboCounts.make({ attempted: 9, cached: 3, failed: 0 })))
+        const [logs] = yield* linesSince(mark)
+        expect(A.filter(A.map(logs, String), Str.startsWith("REPLAYED"))).toEqual([
+          "REPLAYED Writes two summaries: 3 of 5 tasks from the shared cache /shared, which the hook reads and never writes.",
+          "REPLAYED Writes one summary: 0 of 4 tasks from the shared cache /shared, which the hook reads and never writes."
+        ])
+      })
+    )
   )
 })
 
@@ -816,6 +953,8 @@ describe("the push's widths on this host's budget", () => {
         ["CI slow tests (2/2)", "2x2", "2x2"],
         ["CI data grid", "no turbo", "no turbo"],
         ["CI two reviewers", "no turbo", "no turbo"],
+        ["CI browser accounts", "no turbo", "no turbo"],
+        ["CI username", "no turbo", "no turbo"],
         ["CI browser handoff", "no turbo", "no turbo"],
         // Vitest's own default reached these before: no VITEST_MAX_WORKERS was given them.
         ["CI model proofs", "2x4", "2x2"],

@@ -60,7 +60,11 @@ export const modelIsOn = (status: ModelStatus): boolean => ModelStatus.guards.On
 export const answeredByModel = (answered: ModelAnswered): AiAnswer<unknown>["answeredBy"] =>
   AnsweredBy.cases.Model.make({ provider: "OpenRouter", model: answered.model, fallback: answered.fallback })
 
-/** What a model is asked through `askModel`: the question, the schema its answer decodes through, and its limits. */
+/**
+ * What a model is asked through `askModel`: the question, the schema its answer decodes through, and its limits.
+ *
+ * @category models
+ */
 export type AskOptions<Sc extends AnswerSchema> = ModelPrompt.Encoded & { readonly schema: Sc }
 
 // Its span says which of our fixed prompts was asked and who answered. Never the prompt's text or the answer.

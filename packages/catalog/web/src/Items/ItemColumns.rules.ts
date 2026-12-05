@@ -124,6 +124,12 @@ const valuesOf = (listed: Counted) =>
     A.map(O.match(listed, { onNone: A.empty, onSome: (entries) => entries }), (entry) => entry.value),
     100
   )
+
+/**
+ * Display the catalog label for a known category, or the original text for an older value.
+ *
+ * @category formatting
+ */
 export const categoryLabel = (value: string): string => (Category.is(value) ? categoryWords[value] : value)
 
 /**

@@ -514,6 +514,11 @@ describe("a lease's folder", () => {
         const refused = yield* Effect.flip(leases.home)
         expect(refused.message).toContain("is on a tmpfs, where a checkout is held in memory")
         expect(refused.message).toContain("Set XDG_CACHE_HOME to a folder on disk")
+        // The folder is named as the person types it, never by a path relative to the repository.
+        expect(refused.path).toBe("XDG_CACHE_HOME")
+        expect(refused.message).not.toContain("../")
+        const named = O.getOrElse(A.head(Str.split(" ")(refused.message)), () => "")
+        expect(named).toMatch(/^(\/|~\/).*\/beep\/pre-push\/[0-9a-f]{16}$/)
       })
     })
   )

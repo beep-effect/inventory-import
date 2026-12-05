@@ -265,7 +265,11 @@ export const coveredAfter: {
   A.some(read.groups, (group) => group.change > change && A.some(group.parts, (part) => A.contains(part.rows, row)))
 )
 
-/** Capture what the Review snapshot showed when the member pressed. */
+/**
+ * Capture what the Review snapshot showed when the member pressed.
+ *
+ * @category getters
+ */
 export const queuePressOnReview = (input: {
   readonly importId: ImportId
   readonly commandId: RequestId

@@ -208,7 +208,11 @@ const holds: (path: string) => (entry: AlwaysRunPath) => boolean = (path) =>
     Named: (entry) => baseName(path) === entry.name
   })
 
-/** Why a change to an entry's path runs everything, as a person reads it: every install reads it, or it decides a skip. */
+/**
+ * Why a change to an entry's path runs everything, as a person reads it: every install reads it, or it decides a skip.
+ *
+ * @category formatting
+ */
 export const alwaysRunWhy = (entry: AlwaysRunPath): string =>
   AlwaysRunKind.match(entry.kind, {
     Install: () => `every install reads ${AlwaysRunPath.alwaysRunLabel(entry)}`,

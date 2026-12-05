@@ -54,6 +54,7 @@ const stopped = (location: string) =>
   RebuildStopped.make({
     reason: `Evidence could not be fully read or decoded at ${location}. No erase started; coverage is incomplete.`
   })
+// literal-case: Existing evidence bucket keys start with the lowercase evidence namespace.
 const location = S.Tuple([S.Literal("evidence"), GitHubLogin, MachineName, RunName, EvidenceFile]).pipe(
   withStatics((schema) => ({ decodeUnknownEffect: S.decodeUnknownEffect(schema) }))
 )

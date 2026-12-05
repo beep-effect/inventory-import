@@ -248,7 +248,11 @@ export declare namespace SeedList {
   export type Encoded = ReadonlyArray<SeededAccount.Encoded>
 }
 
-/** The local test accounts in sign-in order, with each membership decoded to its seed operation. */
+/**
+ * The local test accounts in sign-in order, with each membership decoded to its seed operation.
+ *
+ * @category constants
+ */
 export const decodedSeededAccounts = SeedList.decodeResult([
   {
     userId: "usr_dana",
@@ -285,7 +289,11 @@ export const decodedSeededAccounts = SeedList.decodeResult([
   }
 ]).pipe(Result.getOrThrowWith(() => Invariant.make({ message: "The local test account seed is invalid." })))
 
-/** The seeded people and their nullable-role membership rows, in sign-in order, for the app CLI. */
+/**
+ * The seeded people and their nullable-role membership rows, in sign-in order, for the app CLI.
+ *
+ * @category constants
+ */
 export const seededAccounts = SeedList.encodeResult(decodedSeededAccounts).pipe(
   Result.getOrThrowWith(() => Invariant.make({ message: "The local test account seed is invalid." }))
 )

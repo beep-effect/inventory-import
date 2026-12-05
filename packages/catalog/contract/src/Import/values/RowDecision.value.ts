@@ -328,5 +328,9 @@ export declare namespace RowDecision {
   export type Encoded = RowDecisionFlags.Encoded
 }
 
-/** The decision of a row the person has said nothing about. */
+/**
+ * The decision of a row the person has said nothing about.
+ *
+ * @category constructors
+ */
 export const nothingDecided: RowDecision = RowDecision.empty

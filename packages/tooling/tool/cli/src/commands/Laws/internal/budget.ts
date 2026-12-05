@@ -142,7 +142,11 @@ export declare namespace Unread {
     | { readonly _tag: "Unparsed"; readonly message: string }
 }
 
-/** What a scan subject to a step budget spent, whether it read the whole file or stopped. */
+/**
+ * The counters recorded when a scan finishes or reaches its step budget.
+ *
+ * @category constants
+ */
 export const scanSpent = {
   steps: S.Int.pipe(
     $I.annotate("Steps", { description: "The total reading steps across all passes" }),

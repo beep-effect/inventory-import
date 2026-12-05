@@ -184,11 +184,25 @@ export const ledgerLawCases = {
 }
 
 /**
- * The fields that say how a file's standing moved and what to do.
+ * The count of files with listed places, reported when a law passes.
+ *
+ * @category constants
+ */
+export const listedPlaces = {
+  listed: S.Int.pipe(
+    $I.annotate("Listed", { description: "The number of files with places held in the ledger" }),
+    S.annotateKey({ description: "How many files the ledger still lists, each holding its number of places" })
+  )
+}
+
+/**
+ * The file, ledger standing and explanation used by laws that count places in a file.
  *
  * @category constructors
  */
-export const standingFindingFields = () => ({
+export const standingFindingFields = (fileDescription = "A listed file whose number of places moved") => ({
+  file: S.String.pipe(S.annotateKey({ description: fileDescription })),
+  standing: Standing.pipe(S.annotateKey({ description: "How its number stands against the ledger's" })),
   words: S.String.pipe(S.annotateKey({ description: "How it moved, and what to do" }))
 })
 
@@ -217,11 +231,7 @@ export const ListedFinding = S.TaggedUnion({
   At: {
     place: S.String.pipe(S.annotateKey({ description: "The file and line, as file:line" }))
   },
-  Standing: {
-    file: S.String.pipe(S.annotateKey({ description: "A listed file whose number of places moved" })),
-    standing: Standing.pipe(S.annotateKey({ description: "How its number stands against the ledger's" })),
-    ...standingFindingFields()
-  },
+  Standing: standingFindingFields(),
   Unread: unreadFindingCase()
 }).pipe($I.annotate("ListedFinding", { description: "What a law with a list of today's files finds" }))
 
@@ -498,6 +508,17 @@ export const readListed: {
 )
 
 /**
+ * The lines printed by ledger-backed laws for a changed standing, ledger message or unread file.
+ *
+ * @category constants
+ */
+export const ledgerFindingLines = {
+  Standing: ({ file, words }: ListedFinding.Standing) => err(`${file}  ${words}`),
+  Ledger: ({ said }: ListedFinding.Ledger) => err(said),
+  Unread: ({ place, why }: ListedFinding.Unread) => err(`${place}  ${why}`)
+}
+
+/**
  * The line each finding of `spec`'s law prints.
  *
  * @category formatting
@@ -510,9 +531,7 @@ export const listedSentence = (spec: ListedSpec): ((finding: ListedFinding) => L
     Unheld: () => err(`${spec.check} FAIL  its ledger, or what it reads, does not hold (${notRead}):`),
     Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
     At: ({ place }) => err(`${place}  ${spec.instead}`),
-    Standing: ({ file, words }) => err(`${file}  ${words}`),
-    Ledger: ({ said }) => err(said),
-    Unread: ({ place, why }) => err(`${place}  ${why}`)
+    ...ledgerFindingLines
   })
 }
 

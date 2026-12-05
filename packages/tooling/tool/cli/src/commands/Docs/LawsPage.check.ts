@@ -38,9 +38,11 @@ import { $I } from "../../internal/identity.ts"
 export const lawsPage = "docs/laws.md"
 
 /**
- * The result of checking the laws page for alphabetical order
+ * An item of a list of docs/laws.md out of name order, or that every list is in order
  *
  * **Details**
+ *
+ * The result of checking the laws page for alphabetical order
  *
  * What `docs check` finds in the lists on the laws page.
  *

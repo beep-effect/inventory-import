@@ -365,7 +365,11 @@ declare namespace Manifest {
   }
 }
 
-/** Whether a file of a package is one the ceiling reads: declarations, sources and manifests. */
+/**
+ * Whether a file of a package is one the ceiling reads: declarations, sources and manifests.
+ *
+ * @category predicates
+ */
 export const isDeclarationFile = (path: string): boolean =>
   Str.endsWith(".d.ts")(path) || Str.endsWith(".ts")(path) || Str.endsWith(".d.mts")(path) || path === "package.json"
 

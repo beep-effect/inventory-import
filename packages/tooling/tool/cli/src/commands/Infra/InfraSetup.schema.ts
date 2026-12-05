@@ -624,9 +624,11 @@ export declare namespace EnvFile {
 }
 
 /**
- * An id Cloudflare gives an account or a token: 32 lower-case hexadecimal digits. Read from cf's answers and written
- * into `op.env` lines and GitHub variables, so nothing but those digits may pass: a newline, a `/` or a quote in one
- * would add a line or redirect a reference.
+ * A Cloudflare account's or token's id: 32 lower-case hex digits
+ *
+ * **Details**
+ *
+ * Read from Cloudflare CLI answers and written to `op.env` and GitHub variables. The check excludes characters that could add a line or redirect a reference.
  *
  * @category models
  */
@@ -875,9 +877,13 @@ export declare namespace PreviewAccount {
 }
 
 /**
- * The previews' account when one was chosen; one named by a token is not among cf's, so it is none here.
+ * The state discovered by the setup steps
  *
- * @category getters
+ * **Details**
+ *
+ * A selected preview account can come from a Cloudflare login or a token. The state also records the accounts and options confirmed by earlier steps.
+ *
+ * @category models
  */
 export class Found extends S.Opaque<Found, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -960,7 +966,19 @@ export declare namespace Found {
   }
 }
 
-export type { Call, SetupOptions }
+/**
+ * One tool and its arguments
+ *
+ * @category models
+ */
+export type { Call }
+
+/**
+ * The owner’s command-line options for infrastructure setup
+ *
+ * @category models
+ */
+export type { SetupOptions }
 
 /**
  * Constructs the setup request accepted at the CLI boundary.

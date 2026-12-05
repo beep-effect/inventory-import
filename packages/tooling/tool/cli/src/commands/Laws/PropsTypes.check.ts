@@ -45,7 +45,14 @@ import {
   standingOf,
   standingWords
 } from "./internal/ledger.ts"
-import { codeFiles, ledgerLawCases, standingFindingFields, unreadFindingCase } from "./internal/listed.ts"
+import {
+  codeFiles,
+  ledgerFindingLines,
+  ledgerLawCases,
+  listedPlaces,
+  standingFindingFields,
+  unreadFindingCase
+} from "./internal/listed.ts"
 import { PropsFault, propsNameOf, readPropsTypes } from "./internal/propsTypesCode.ts"
 import { isVendoredUi, sourceRootOf, uiPackages } from "./internal/uiPackages.ts"
 
@@ -91,11 +98,7 @@ export const isPropsTypesFile =
  * @category models
  */
 export const PropsTypesFinding = S.TaggedUnion({
-  Clean: {
-    listed: S.Int.pipe(
-      S.annotateKey({ description: "How many files the ledger still lists, each holding its number of places" })
-    )
-  },
+  Clean: listedPlaces,
   ...ledgerLawCases,
   At: {
     place: S.String.pipe(S.annotateKey({ description: "The file and line, as file:line" })),
@@ -105,11 +108,7 @@ export const PropsTypesFinding = S.TaggedUnion({
     fault: PropsFault.pipe(S.annotateKey({ description: "What is wrong with its props type" })),
     written: S.String.pipe(S.annotateKey({ description: "Its props type, as written" }))
   },
-  Standing: {
-    file: S.String.pipe(S.annotateKey({ description: "A listed file whose number of places moved" })),
-    standing: Standing.pipe(S.annotateKey({ description: "How its number stands against the ledger's" })),
-    ...standingFindingFields()
-  },
+  Standing: standingFindingFields(),
   Unread: unreadFindingCase()
 }).pipe(
   $I.annotate("PropsTypesFinding", {
@@ -136,9 +135,7 @@ export const PropsTypesFinding = S.TaggedUnion({
       Unheld: () => err(`props-types:check FAIL  its ledger, or what it reads, does not hold (${notRead}):`),
       Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
       At: (at) => err(`${at.place}  ${insteadOf(at)}`),
-      Standing: ({ file, words }) => err(`${file}  ${words}`),
-      Ledger: ({ said }) => err(said),
-      Unread: ({ place, why }) => err(`${place}  ${why}`)
+      ...ledgerFindingLines
     })
   }))
 )

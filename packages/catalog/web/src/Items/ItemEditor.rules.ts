@@ -147,10 +147,18 @@ export const putItem: {
   data: A.map(page.data, (row) => (row.id === item.id ? item : row))
 }))
 
-/** `ItemChanged`: someone saved this item between the person opening it and saving it. */
+/**
+ * `ItemChanged`: someone saved this item between the person opening it and saving it.
+ *
+ * @category getters
+ */
 export const changedMeanwhile = (error: unknown): O.Option<StoredItem> =>
   O.map(O.liftPredicate(ItemChanged.is)(error), (changed) => changed.item)
-/** The newer of the item an editor was opened on and the server's answer to its last save: the base of the next. */
+/**
+ * The newer of the item an editor was opened on and the server's answer to its last save: the base of the next.
+ *
+ * @category getters
+ */
 export const newerOf: {
   /**
    * Data-last. Ignoring a late answer for an older revision.

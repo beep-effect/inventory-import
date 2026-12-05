@@ -21,7 +21,11 @@ import { Decision, DecisionFile, DecisionFileName, LogName } from "./Decisions.s
  */
 export const logNames: ReadonlyArray<string> = LogName.literals
 
-/** What the entries of a log become, a decisions log's for a file of any other name. */
+/**
+ * What the entries of a log become, a decisions log's for a file of any other name.
+ *
+ * @category converting
+ */
 export const logEntriesOf = (log: string): { readonly folder: string; readonly type: string } =>
   O.match(LogName.decodeUnknownOption(baseName(log)), {
     onNone: () => LogName.logEntries("DECISIONS.md"),

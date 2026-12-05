@@ -33,6 +33,7 @@
     "@beep/locale": "workspace:*",
     "@beep/observability": "workspace:*",
     "@beep/schema": "workspace:*",
+    "@better-auth/passkey": "catalog:",
     "better-auth": "catalog:",
     "effect": "catalog:"
   },

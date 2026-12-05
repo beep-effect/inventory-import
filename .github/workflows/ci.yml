@@ -482,6 +482,17 @@ jobs:
           bun run --cwd apps/inventory two-reviewers -- --expect chosen
         env:
           CHROME_PATH: /usr/bin/google-chrome
+      - name: Switch and sign out two accounts on one browser
+        if: ${{ steps.profile.outputs.run != 'false' }}
+        run: bun run beep app journey browser-accounts
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+
+      - name: Change a sign-in username and verify both sign-in methods
+        if: ${{ steps.profile.outputs.run != 'false' }}
+        run: bun run beep app journey username
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
 
       - name: Redeem a browser handoff and refuse its reuse
         if: ${{ steps.profile.outputs.run != 'false' }}

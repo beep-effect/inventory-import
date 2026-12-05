@@ -118,7 +118,6 @@ export const ExceptionList = S.Array(
     decodeUnknownEffect: S.decodeUnknownEffect(schema)
   }))
 )
-/** Runtime type of {@link ExceptionList}. */
 export type ExceptionList = typeof ExceptionList.Type
 
 export declare namespace ExceptionList {

@@ -44,6 +44,7 @@ const reloadToSee = "Reload to see the organizations you belong to."
  * @category constants
  */
 export const byCode: Readonly<Record<string, string>> = {
+  INVALID_USERNAME_OR_PASSWORD: "The username or password is wrong. Check both, then sign in again.",
   MISSING_RESPONSE: "Complete the verification before submitting the form.",
   VERIFICATION_FAILED: "Verification expired or was refused. Complete the new challenge and try again.",
   INVALID_EMAIL_OR_PASSWORD: "The email or password is wrong. Check both, then sign in again.",

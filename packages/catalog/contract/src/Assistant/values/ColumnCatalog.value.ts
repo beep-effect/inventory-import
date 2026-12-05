@@ -45,7 +45,6 @@ export const ColumnCatalog = S.Array(CatalogColumn)
       decodeEffect: S.decodeEffect(schema)
     }))
   )
-/** The decoded value of `ColumnCatalog`. */
 export type ColumnCatalog = typeof ColumnCatalog.Type
 export declare namespace ColumnCatalog {
   /**

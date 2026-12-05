@@ -46,7 +46,14 @@ import {
   standingOf,
   standingWords
 } from "./internal/ledger.ts"
-import { codeFiles, ledgerLawCases, standingFindingFields, unreadFindingCase } from "./internal/listed.ts"
+import {
+  codeFiles,
+  ledgerFindingLines,
+  ledgerLawCases,
+  listedPlaces,
+  standingFindingFields,
+  unreadFindingCase
+} from "./internal/listed.ts"
 import type { UiPackage } from "./internal/uiPackages.ts"
 import { isUiFile, uiPackages } from "./internal/uiPackages.ts"
 import { WordsKind, readWords } from "./internal/wordsCode.ts"
@@ -72,11 +79,7 @@ const standard = "docs/ui.md"
  * @category models
  */
 export const WordsFinding = S.TaggedUnion({
-  Clean: {
-    listed: S.Int.pipe(
-      S.annotateKey({ description: "How many files the ledger still lists, each holding its number of places" })
-    )
-  },
+  Clean: listedPlaces,
   ...ledgerLawCases,
   At: {
     place: S.String.pipe(S.annotateKey({ description: "The file and line, as file:line" })),
@@ -88,11 +91,7 @@ export const WordsFinding = S.TaggedUnion({
       })
     )
   },
-  Standing: {
-    file: S.String.pipe(S.annotateKey({ description: "A listed file whose number of places moved" })),
-    standing: Standing.pipe(S.annotateKey({ description: "How its number stands against the ledger's" })),
-    ...standingFindingFields()
-  },
+  Standing: standingFindingFields(),
   Unread: unreadFindingCase()
 }).pipe(
   $I.annotate("WordsFinding", {
@@ -120,9 +119,7 @@ export const WordsFinding = S.TaggedUnion({
       Unheld: () => err(`words:check FAIL  its ledger, or what it reads, does not hold (${notRead}):`),
       Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
       At: ({ kind, name, place, tables }) => err(`${place}  ${insteadOf({ kind, name, tables })}`),
-      Standing: ({ file, words }) => err(`${file}  ${words}`),
-      Ledger: ({ said }) => err(said),
-      Unread: ({ place, why }) => err(`${place}  ${why}`)
+      ...ledgerFindingLines
     })
   }))
 )

@@ -316,10 +316,10 @@ export const accountOf: {
    * ```ts
    * import { accountOf } from "./InfraSetupSteps.rules.ts"
    * import * as O from "effect/Option"
-   * import { Account, initialFound, PreviewAccount } from "./InfraSetup.schema.ts"
+   * import { Account, Found, PreviewAccount } from "./InfraSetup.schema.ts"
    *
    * const account = Account.make({ id: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", name: "Preview" })
-   * const found = initialFound({ preview: PreviewAccount.cases.Chosen.make({ account }) })
+   * const found = Found.initial({ preview: PreviewAccount.cases.Chosen.make({ account }) })
    *
    * O.isNone(accountOf("Production")(found)) // => true
    * ```
@@ -333,10 +333,10 @@ export const accountOf: {
    * ```ts
    * import { accountOf } from "./InfraSetupSteps.rules.ts"
    * import * as O from "effect/Option"
-   * import { Account, initialFound, PreviewAccount } from "./InfraSetup.schema.ts"
+   * import { Account, Found, PreviewAccount } from "./InfraSetup.schema.ts"
    *
    * const account = Account.make({ id: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", name: "Preview" })
-   * const found = initialFound({ preview: PreviewAccount.cases.Chosen.make({ account }) })
+   * const found = Found.initial({ preview: PreviewAccount.cases.Chosen.make({ account }) })
    *
    * O.map(accountOf(found, "Preview"), (chosen) => chosen.name) // => O.some("Preview")
    * ```
@@ -361,11 +361,11 @@ export const accountSaid: {
    *
    * ```ts
    * import * as O from "effect/Option"
-   * import { PreviewAccount, initialFound } from "./InfraSetup.schema.ts"
+   * import { PreviewAccount, Found } from "./InfraSetup.schema.ts"
    * import { accountSaid } from "./InfraSetupSteps.rules.ts"
    *
    * const preview = PreviewAccount.cases.ByToken.make({ subdomain: O.some("sample.workers.dev") })
-   * const found = initialFound({ preview })
+   * const found = Found.initial({ preview })
    * accountSaid("Preview")(found) // => "the previews' account (sample.workers.dev)"
    * ```
    */
@@ -377,11 +377,11 @@ export const accountSaid: {
    *
    * ```ts
    * import * as O from "effect/Option"
-   * import { PreviewAccount, initialFound } from "./InfraSetup.schema.ts"
+   * import { PreviewAccount, Found } from "./InfraSetup.schema.ts"
    * import { accountSaid } from "./InfraSetupSteps.rules.ts"
    *
    * const preview = PreviewAccount.cases.ByToken.make({ subdomain: O.some("sample.workers.dev") })
-   * const found = initialFound({ preview })
+   * const found = Found.initial({ preview })
    * accountSaid(found, "Preview") // => "the previews' account (sample.workers.dev)"
    * ```
    */

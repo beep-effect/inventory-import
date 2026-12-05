@@ -839,7 +839,11 @@ export const classOf: (trial: Trial) => TrialClass = Trial.match({
   ...passThroughTrial
 })
 
-/** The notes printed beside a trial. */
+/**
+ * The notes printed beside a trial.
+ *
+ * @category formatting
+ */
 export const noteOf = (trial: Trial): string =>
   Trial.guards.NotApplied(trial) ? trial.reason : A.join(trial.notes, "; ")
 

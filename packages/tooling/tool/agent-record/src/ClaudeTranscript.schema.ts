@@ -91,6 +91,11 @@ class ProgressLine extends S.Opaque<ProgressLine, { readonly brand: unique symbo
  * @category converting
  */
 export const readProgress = (input: string) => ProgressLine.FromJson.decodeOption(input)
+/**
+ * Child activity tied to its parent tool call
+ *
+ * @category models
+ */
 export type { ProgressLine }
 // literal-case: Claude Code writes these transcript roles.
 const Role = LiteralKit(["user", "assistant", "system"])

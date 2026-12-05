@@ -57,12 +57,12 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../../internal/identity.ts"
 import type { Stopped } from "./budget.ts"
-import { LawRead, Unread, unreadable } from "./budget.ts"
+import { LawRead } from "./budget.ts"
 import { bare, isNamed } from "./idiomsCode.ts"
 import { linesOf } from "./lines.ts"
 import { nodesOf } from "./shapesCode.ts"
 import type { Node } from "./tryCode.ts"
-import { child, isNode, nameOf, parsedAs } from "./tryCode.ts"
+import { child, isNode, nameOf, readProgram } from "./tryCode.ts"
 import type { UiComponent } from "./uiComponentsCode.ts"
 import { ComponentDeclared, ComponentExport, uiComponentsOf } from "./uiComponentsCode.ts"
 
@@ -487,20 +487,16 @@ export const readComponentNames = (input: { readonly file: string; readonly sour
   const lineAt = linesOf(source)
   const unreadAt = (stopped: Stopped): ComponentNamesRead =>
     LawRead.Stopped({ line: lineAt(stopped.at), unread: stopped.unread })
-  // The scan before parsing answers at its own edge: a place it stopped, or nothing.
-  const refused = O.fromUndefinedOr(unreadable(source))
-  if (O.isSome(refused)) return unreadAt(refused.value)
-  const whole = parsedAs({ file, source })
-  if (O.isSome(whole.failed)) return unreadAt(whole.failed.value)
-  if (O.isNone(whole.program)) return unreadAt({ at: 0, unread: Unread.cases.Unparsed.make({ message: "no program" }) })
-  const components = uiComponentsOf({ program: whole.program.value, source, depth: "Top" })
+  const whole = readProgram({ file, source })
+  if (Result.isFailure(whole)) return unreadAt(whole.failure)
+  const components = uiComponentsOf({ program: whole.success.program, source, depth: "Top" })
   // A screen is read at every depth; a component file's rule binds its exports, which are at the top.
   const nested =
     kind === "screen"
       ? nestedIn({
           top: components,
-          all: uiComponentsOf({ program: whole.program.value, source, depth: "Any" }),
-          wrapped: wrappedIn({ program: whole.program.value, source })
+          all: uiComponentsOf({ program: whole.success.program, source, depth: "Any" }),
+          wrapped: wrappedIn({ program: whole.success.program, source })
         })
       : A.empty<UiComponent>()
   return LawRead.Read({ found: namesFaultsOf({ kind, stem, components, nested }) })

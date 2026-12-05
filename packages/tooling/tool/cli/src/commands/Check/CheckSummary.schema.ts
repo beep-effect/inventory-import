@@ -158,7 +158,6 @@ export class TurboRun extends S.Class<TurboRun, { readonly brand: unique symbol 
     }))
   )
 }
-/** `TurboRun` on the wire. */
 export declare namespace TurboRun {
   /**
    * `TurboRun` on the wire.
@@ -378,7 +377,6 @@ export class TurboLogLine extends S.Opaque<TurboLogLine, { readonly brand: uniqu
     }))
   )
 }
-/** `TurboLogLine` on the wire. */
 export declare namespace TurboLogLine {
   /**
    * `TurboLogLine` on the wire.

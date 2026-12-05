@@ -81,7 +81,11 @@ const columns = {
   unread: { ...common, harness: string, file: string, reason: string }
 } satisfies Record<WitnessTable | "claim", object>
 
-/** Open a private connection for reading or writing local Witness tables. */
+/**
+ * Open a private connection for reading or writing local Witness tables.
+ *
+ * @category layers
+ */
 export const openParquet = Effect.fn("Witness.openParquet")(function* (): Effect.fn.Return<
   DuckDBConnection,
   RebuildStopped,

@@ -460,7 +460,6 @@ export class ScratchPackage extends S.Class<ScratchPackage, { readonly brand: un
     }))
   )
 }
-/** `ScratchPackage` on the wire. */
 export declare namespace ScratchPackage {
   /**
    * `ScratchPackage` on the wire.

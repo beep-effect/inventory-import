@@ -330,6 +330,10 @@ export declare namespace CsvTextLimit {
 }
 
 /**
+ * The text went past one of its caps
+ *
+ * **Details**
+ *
  * The text went past one of its caps. Always fatal: a cap keeps a hostile file in the typed channel.
  *
  * @category models

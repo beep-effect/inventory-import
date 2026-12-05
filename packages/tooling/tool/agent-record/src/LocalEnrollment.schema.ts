@@ -11,4 +11,9 @@
  */
 export { EnrolledRepository } from "@beep/agent-record-model/LocalEnrollment"
 
+/**
+ * The machine's enrollment, as its file holds it
+ *
+ * @category models
+ */
 export { LocalEnrollment } from "@beep/agent-record-model/LocalEnrollment"

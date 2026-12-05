@@ -36,13 +36,14 @@ The result: imported and not imported add up to the rows in the file, each row l
 
 ## Run it
 
-Needs Bun 1.4.4 (`packageManager` in `package.json`, and `.bun-version`) and Node 22 or newer (`.tool-versions` pins
-22.23.4); mise reads both pins. Nothing else: no Docker, no accounts, no keys. In a fresh clone, one command installs
-exactly what `bun.lock` says and starts it:
+Use Bun 1.4.4, curl, and flock. Portless runs on Node.js v24 and above. Bun installs the pinned Portless binary with
+the workspace. The app runs with local test accounts and can start with Docker stopped.
 
 ```bash
 bun install --frozen-lockfile && bun run dev
 ```
+
+On the first launch, follow the one-time certificate setup. [Local development in a worktree](docs/local-development.md)
 
 The install registers the plan merge driver and merge commit hooks in this clone. For an existing clone, run
 `bun run beep conflicts install` once. With Git 2.54 or later, a local merge runs `bun run beep docs commands --write`
@@ -51,13 +52,11 @@ include them in the merge commit. If Git stops on a source conflict,
 resolve it, stage the resolution and run `git merge --continue` or `git commit`. That commit runs the same generators.
 On older Git, use `git merge --no-commit` and run `bun run beep conflicts regenerate` before committing.
 
-Open http://localhost:1337 once the log says `[Website] ready at` (about 16 seconds; the next free port when 1337 is
-taken). In development the app opens already signed in, as the first test account, Dana Whitfield, admin of Example
-Works (test); the others are one click away in the menu under her name. `bun run dev` starts the app's own stack on
-Alchemy's local providers: the site's Worker and the model's Worker beside it, as deployed, so two tabs see each
-other's changes live. The database is a local SQLite file created on first run, and it is kept across restarts
-under `.alchemy/` (git-ignored). bun is the only package manager (`packageManager` in
-`package.json`, one `bun.lock`).
+Open the checkout-specific HTTPS URL Portless prints once the site is ready. In development the app opens signed in
+as Dana Whitfield, admin of Example Works (test). The other test accounts are in the menu under her name.
+`bun run dev` starts the site and model Workers through Alchemy so two tabs see each other's changes live.
+The SQLite database lives under `.alchemy/` and keeps its data across restarts. Bun is the workspace package
+manager (`packageManager` in `package.json`, one `bun.lock`).
 
 Both sample files are in [`apps/inventory/public/samples/`](apps/inventory/public/samples/). What to try first, on
 the brief's messy file (`apps/inventory/public/samples/items_messy.csv`, 200 items):
@@ -77,7 +76,7 @@ nothing to decide.
 
 AI features are optional. To turn them on, copy `apps/inventory/.dev.vars.example` to `apps/inventory/.dev.vars` and add an OpenRouter key. Without a key the app says so and uses its non-AI path.
 
-The API reference (Scalar) is at http://localhost:1337/api/v1/docs while `bun run dev` runs, with two documents to pick
+On the `bun run dev` HTTPS origin, `/api/v1/docs` shows the Scalar API reference with two documents to pick
 from: "Inventory API" and "Authentication" (Better Auth's routes, from `/api/auth/open-api/generate-schema`, in
 development only). The Inventory API's OpenAPI document is at `/api/v1/openapi.json` in development and production. Logs: `LOG_LEVEL` and `LOG_FORMAT` in `.dev.vars` (valid
 values in `.dev.vars.example`). After pulling a change to `apps/inventory/migrations/20261118191225_0001_init/migration.sql`, stop `bun run dev`,
@@ -85,12 +84,12 @@ delete `.alchemy/state` and `.alchemy/local` at the root, and start it again.
 
 | Command | What it does |
 | --- | --- |
-| `bun run dev` | App and API on http://localhost:1337 (the model's Worker beside it on 1338), signed in as the first test account in development; data kept across restarts |
+| `bun run dev` | App and API at the printed HTTPS URL, signed in as the first test account. The two Workers keep their local data across restarts. |
 | `bun run check` | Through turbo: type-check with Effect diagnostics, lint (including two design lints), the fast tests, the proofs of the review's model ([docs/verify.md](docs/verify.md)), format check, the docs check and the repository's own rules (no deprecated API is used, among them); a second run with nothing changed replays from the cache |
 | `bun run check:full` | `check` plus Verify's search of the whole model, the slow tests and the production build |
 | `bun run test` | Every test: fast, the proofs, the search and slow (Vitest, on Node) |
 | `bun run db:reset` | Start plain Vite's database (`bun run --cwd apps/inventory dev`) again empty; `bun run dev`'s is under `.alchemy/`: stop it and delete `.alchemy/state` and `.alchemy/local` |
-| `bun run start` | The production build on http://localhost:4173, with every security header, compressed as Cloudflare compresses it (`PREVIEW_COMPRESSION=off` sends it as it is) |
+| `bun run start` | The production build at the printed HTTPS URL, with every security header and Cloudflare-style compression (`PREVIEW_COMPRESSION=off` sends the raw bytes). |
 | `bun run --cwd apps/inventory build:report` | The production build, and what each of its chunks is made of (`.scratch/bundle/client.html`, a treemap) |
 | `bun run beep app auth schema` | After a change to Better Auth's options, prints the migration it still needs (Node 22.18 or newer) |
 | `bun run beep deps update` | Moves every dependency of every package to its newest version, except the ones held back with a reason in `.syncpackrc.json`, then installs. `--dry-run` only says what would move |
@@ -130,22 +129,12 @@ While it is on, sign-up is refused whenever the service cannot be reached (no co
 so turn it on locally only with a connection. The test accounts are offered while `TEST_ACCOUNTS` is on (development;
 off in a production build). [docs/auth.md](docs/auth.md) says how it is wired.
 
-### Optional: HTTPS in development
+### Optional telemetry
 
-`bun run dev:https` serves the app over HTTPS with a certificate for localhost, so it behaves as a deployed copy (an
-`https:` origin, Secure cookies, HSTS). It is not needed: `bun run dev` is the normal way. It needs
-[mkcert](https://github.com/FiloSottile/mkcert); the first run makes a certificate in `.wrangler/certs`. Run
-`mkcert -install` once if you want the browser to trust it without a warning (it adds mkcert's local authority to
-your trust store, so it is your call). To use your own certificate instead, set `DEV_HTTPS_CERT` and `DEV_HTTPS_KEY`
-to its PEM files. Pass Vite options after `--`: `bun run dev:https -- --port 5174`.
-
-### Optional: telemetry
-
-`bun run beep app telemetry up` starts Grafana's LGTM stack in Docker (Grafana on http://localhost:3000, an OpenTelemetry collector
-on 4318) and prints the line to add to `apps/inventory/.dev.vars`: `OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318`. Restart
-`bun run dev` and use the app: Grafana's Explore shows traces from the browser, site and model Workers (Tempo), logs (Loki) and
-metrics (Prometheus). `bun run dev` never starts it, and without that line nothing is built or sent.
-`bun run beep app telemetry down` stops it and throws the data away.
+Run `bun run beep app telemetry up` in the checkout to start its Grafana and OpenTelemetry collector in Docker.
+Open the printed Grafana HTTPS URL. The root Inventory dev stack picks up the collector automatically, even when
+Inventory is already running. `bun run beep app telemetry down` stops this checkout's collector and discards its
+telemetry data. [Follow an import in Grafana](docs/observability-queries.md)
 
 ## ERP vocabulary browser
 
@@ -156,7 +145,7 @@ bun run --cwd apps/taxonomy build
 bun run --cwd apps/taxonomy preview
 ```
 
-Open the URL Vite prints. Select **Party**, open **Entity Graph**, and follow **Person**. The address bar holds the
+Open the HTTPS URL Portless prints. Select **Party**, open **Entity Graph**, and follow **Person**. The address bar holds the
 selected term and view. For development, `bun run --cwd apps/taxonomy dev` builds the vocabulary index and starts Vite.
 
 ## What is in the repository

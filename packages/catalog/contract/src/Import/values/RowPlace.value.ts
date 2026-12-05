@@ -93,6 +93,10 @@ export declare namespace RowPlace {
     | { readonly kind: "LeftOut"; readonly wasKept: boolean }
 }
 
-/** True when the person kept the row over its rivals, whether or not they then left it out (the stored `kept` flag). */
+/**
+ * True when the person kept the row over its rivals, whether or not they then left it out (the stored `kept` flag).
+ *
+ * @category predicates
+ */
 export const hasKeep = ({ place }: S.Struct.Encoded<{ readonly place: typeof RowPlace }>): boolean =>
   PlaceKept.isEncoded(place) || (PlaceLeftOut.isEncoded(place) && place.wasKept)

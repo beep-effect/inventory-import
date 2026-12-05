@@ -5,7 +5,7 @@ import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 
 import { ImportFault, RepairLeft } from "../src/commands/Laws/EffectImports.schema.ts"
-import { judgeCode, repairCode } from "../src/commands/Laws/internal/effectImportsCode.ts"
+import { judgeCode, repairCode, walkTree } from "../src/commands/Laws/internal/effectImportsCode.ts"
 import type { Hit, Installed } from "../src/commands/Laws/internal/effectImportsJudge.ts"
 import { judgeText } from "../src/commands/Laws/internal/effectImportsJudge.ts"
 

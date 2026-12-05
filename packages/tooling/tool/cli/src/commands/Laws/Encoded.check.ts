@@ -182,7 +182,11 @@ export declare namespace EncodedFinding {
 }
 
 /**
- * What one run of `laws encoded` is asked: whether to write, and the one package to look at, or every package.
+ * What one run of laws encoded is asked
+ *
+ * **Details**
+ *
+ * Selects whether to write drift tests and whether to read one package or the entire workspace.
  *
  * @category models
  */

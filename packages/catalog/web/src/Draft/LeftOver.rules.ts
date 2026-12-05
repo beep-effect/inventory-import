@@ -84,10 +84,10 @@ const decided: {
  *
  * ```ts
  * import * as O from "effect/Option"
- * import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+ * import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
  * import { decisionSentence } from "@inventory/catalog-web/Draft/LeftOver.rules"
  *
- * decisionSentence(O.some(decisionFromFlags({ out: true })))
+ * decisionSentence(O.some(RowDecision.fromFlags({ out: true })))
  * // => "left out"
  * ```
  */
@@ -545,9 +545,9 @@ export const decidedAgain: {
    *
    * ```ts
    * import { decidedAgain } from "@inventory/catalog-web/Draft/LeftOver.rules"
-   * import { decisionOf } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+   * import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
    *
-   * const decision = decisionOf({ accepted: ["uom"] })
+   * const decision = RowDecision.fromParts({ accepted: ["uom"] })
    *
    * decidedAgain({ field: "uom", kind: "Undo" })(decision) // => false
    * ```
@@ -560,9 +560,9 @@ export const decidedAgain: {
    *
    * ```ts
    * import { decidedAgain } from "@inventory/catalog-web/Draft/LeftOver.rules"
-   * import { decisionOf } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+   * import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
    *
-   * const decision = decisionOf({ accepted: ["uom"] })
+   * const decision = RowDecision.fromParts({ accepted: ["uom"] })
    *
    * decidedAgain(decision, { field: "uom", kind: "Accept" }) // => true
    * ```
@@ -649,11 +649,11 @@ export interface NamedLine {
  * ```ts
  * import * as A from "effect/Array"
  * import * as O from "effect/Option"
- * import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+ * import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
  * import { Named } from "@inventory/catalog-web/Draft/values/Named.value"
  * import { leftOverLines } from "@inventory/catalog-web/Draft/LeftOver.rules"
  *
- * const named = Named.make({ rows: { "row-12": O.some(decisionFromFlags({ out: true })) }, beside: {}, theirs: {} })
+ * const named = Named.make({ rows: { "row-12": O.some(RowDecision.fromFlags({ out: true })) }, beside: {}, theirs: {} })
  * A.map(leftOverLines(named), ({ row, decided }) => [row, decided])
  * // => [["Row 12", "left out"]]
  * ```
@@ -694,11 +694,11 @@ export const leftOverLines = leftOverLinesFor(englishWords)
  *
  * ```ts
  * import * as O from "effect/Option"
- * import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+ * import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
  * import { Named } from "@inventory/catalog-web/Draft/values/Named.value"
  * import { namedSentence } from "@inventory/catalog-web/Draft/LeftOver.rules"
  *
- * const named = Named.make({ rows: { "row-12": O.some(decisionFromFlags({ out: true })) }, beside: {}, theirs: {} })
+ * const named = Named.make({ rows: { "row-12": O.some(RowDecision.fromFlags({ out: true })) }, beside: {}, theirs: {} })
  * namedSentence(named)
  * // => "Row 12: you left out"
  * ```

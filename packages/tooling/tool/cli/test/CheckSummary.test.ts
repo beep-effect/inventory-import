@@ -167,6 +167,30 @@ describe("check summary", () => {
       )
   )
 
+  it.effect("names the missing catalog fixture property and keeps unrelated compiler errors intact", () => {
+    const missing =
+      "error TS2741: Property 'oneField' is missing in type '{}' but required in type '{ oneField: string | null; }'."
+    return inTree(
+      {
+        ".turbo/runs/001.json": record([task("catalog#check", 1, { directory: "packages/catalog/host" })], 1, 1),
+        ".turbo/catalog#check.log": A.join(
+          [`test/support/catalogTables.ts(158,3): ${missing}`, `src/Other.ts(7,1): ${missing}`],
+          "\n"
+        )
+      },
+      Effect.gen(function* () {
+        const findings = yield* checkSummary()
+        const failure = O.getOrUndefined(A.findFirst(findings, CheckFinding.guards.TaskFailed))
+        assertDefined(failure)
+        const lines = Str.split("\n")(checkSentence(failure).text)
+        expect(lines).toContain(
+          `  packages/catalog/host/test/support/catalogTables.ts:158  test/support/catalogTables.ts(158,3): ${missing} Add oneField to this table's entry in catalogFixtures. Write oneField: null for an absent nullable field, or use its expected stored value.`
+        )
+        expect(lines).toContain(`  packages/catalog/host/src/Other.ts:7  src/Other.ts(7,1): ${missing}`)
+      })
+    )
+  })
+
   it.effect("caps matched lines at ten and links the overflow, while unfamiliar logs use their last eight lines", () =>
     inTree(
       {

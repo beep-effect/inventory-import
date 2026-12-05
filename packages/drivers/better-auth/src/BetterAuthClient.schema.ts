@@ -172,6 +172,8 @@ export class BetterAuthRefused extends S.TaggedError<BetterAuthRefused, { readon
     description: "Better Auth did not do what the browser asked"
   }
 ) {
+  static readonly is = S.is(this)
+
   /** The request yielded no readable reply with a status or message. */
   static readonly unanswered = () => BetterAuthRefused.make({ status: O.none(), sentence: O.none() })
 }

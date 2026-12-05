@@ -17,6 +17,11 @@ import { ReviewDraft } from "./values/ReviewDraft.value.ts"
 import { ReviewState } from "./values/ReviewState.value.ts"
 import type { SavedDecisions } from "./values/SavedDecisions.value.ts"
 
+/**
+ * The review state before a row has been changed.
+ *
+ * @category constructors
+ */
 export const emptyState: ReviewState = ReviewState.empty
 
 /**

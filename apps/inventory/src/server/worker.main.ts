@@ -18,24 +18,31 @@ import type { Served } from "./App.layer.ts"
 export const makeFetch = <E>(build: Effect.Effect<Served["serve"], E>) => {
   const startup = Effect.yieldNow.pipe(
     Effect.andThen(build),
+    Effect.tap((handler) =>
+      Effect.sync(() => {
+        load = () => Effect.succeed(handler)
+      })
+    ),
     Effect.onError(() =>
       Effect.sync(() => {
         load = start
       })
     )
   )
-  const start = (): Effect.Effect<Served["serve"], E> => {
+  const start = (context?: Pick<ExecutionContext, "waitUntil">): Effect.Effect<Served["serve"], E> => {
     // The yield lets us publish the pending build before it can finish, including on immediate failure.
     const pending = Effect.runPromiseExit(startup)
     const ready = Effect.promise(() => pending).pipe(Effect.flatten)
+    // A disconnected first caller must not strand every later request on its startup promise.
+    context?.waitUntil(Effect.runPromiseExit(ready))
     load = () => ready
     return ready
   }
   let load = start
 
-  return (request: Request) =>
+  return (request: Request, _env?: Env, context?: Pick<ExecutionContext, "waitUntil">) =>
     Effect.runPromise(
-      load().pipe(
+      load(context).pipe(
         Effect.flatMap((handler) => handler(request)),
         Effect.catchCause(unanswered)
       )

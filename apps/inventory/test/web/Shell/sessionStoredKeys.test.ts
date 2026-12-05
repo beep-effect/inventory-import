@@ -45,7 +45,14 @@ import { importSession } from "../support/session.ts"
 
 // Better Auth agrees to every sign-out and sign-in.
 vi.mock("@beep/better-auth/Client", () => ({
-  betterAuthClient: { signOut: Effect.void, signIn: () => Effect.void, setActiveOrganization: () => Effect.void }
+  betterAuthClient: {
+    currentUsername: Effect.succeedNone,
+    claimUsername: () => Effect.void,
+    signInUsername: () => Effect.void,
+    signOut: Effect.void,
+    signIn: () => Effect.void,
+    setActiveOrganization: () => Effect.void
+  }
 }))
 
 // The workspace's code, as the session starts it for a signed-in member (only the sign-in gate's module calls it).

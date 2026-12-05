@@ -28,7 +28,7 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../internal/identity.ts"
 import type { ProcStat } from "../Check/ProcessTable.schema.ts"
-import { BootTag } from "../Check/ProcessTable.schema.ts"
+import { BootTag, ProcessState } from "../Check/ProcessTable.schema.ts"
 
 /** A count of zero or more. */
 const Count0 = S.Int.check(S.isGreaterThanOrEqualTo(0))
@@ -147,7 +147,7 @@ export declare namespace PrePushLeaseName {
  *
  * @category models
  */
-export const LeaseState = LiteralKit(["Live", "Dead", "Unknown"]).pipe(
+export const LeaseState = ProcessState.pipe(
   $I.annotate("LeaseState", {
     description:
       "Whether a lease's owner still runs: Live, Dead (proved gone), or Unknown (not proved either way, so kept)."

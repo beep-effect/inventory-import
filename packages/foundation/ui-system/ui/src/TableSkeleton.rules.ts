@@ -13,7 +13,11 @@ import * as Result from "effect/Result"
 
 import { SkeletonColumn } from "./values/SkeletonColumn.value.ts"
 
-/** A column as a page writes it, as the data table's frame skeleton takes it: only what is given. */
+/**
+ * A column as a page writes it, as the data table's frame skeleton takes it: only what is given.
+ *
+ * @category getters
+ */
 export const frameColumnOf = (input: SkeletonColumn.Encoded) => {
   const { label, width, align } = Result.getOrThrowWith(SkeletonColumn.decodeResult(input), identity)
   return { ...R.getSomes({ label }), ...R.getSomes({ width }), ...R.getSomes({ align }) }

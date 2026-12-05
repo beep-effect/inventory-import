@@ -228,7 +228,11 @@ export declare namespace AffectsVerdict {
 /** "1 file", "2 files". */
 const files = (count: number): string => `${count} changed file${count === 1 ? "" : "s"}`
 
-/** Selects the job when a changed file reaches its subjects; a subject no workspace is named runs it and says so. */
+/**
+ * Selects the job when a changed file reaches its subjects; a subject no workspace is named runs it and says so.
+ *
+ * @category constructors
+ */
 export const affectsVerdict = (input: AffectsInput): AffectsVerdict => {
   const names = A.map(input.packages, (pkg) => pkg.name)
   const unknownSubjects = A.filter(input.subjects, (subject) => !A.contains(names, subject))

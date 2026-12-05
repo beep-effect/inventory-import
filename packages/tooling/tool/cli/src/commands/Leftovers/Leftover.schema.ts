@@ -15,16 +15,15 @@
  */
 
 import * as A from "effect/Array"
-import * as ByteSize from "effect/ByteSize"
 import * as Duration from "effect/Duration"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
-import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../internal/identity.ts"
+import { alignedRows, byteSizeText } from "../../internal/reportFormatting.ts"
 
 /** A count of zero or more. */
 const Count0 = S.Int.check(S.isGreaterThanOrEqualTo(0))
@@ -323,9 +322,6 @@ const kindText: Record<LeftoverKind, string> = {
   RunRecords: "run records"
 }
 
-/** A size as the table says it: 4.7 GiB. */
-const sizeText = (size: ByteSize.ByteSize): string => ByteSize.format(size, { precision: 1 })
-
 /** An age as the table says it, in its largest unit: 3 d, 5 h, 12 min, 40 s. */
 const ageText = (age: Duration.Duration): string => {
   const seconds = Math.floor(Duration.toSeconds(age))
@@ -333,21 +329,6 @@ const ageText = (age: Duration.Duration): string => {
   if (seconds >= 3_600) return `${Math.floor(seconds / 3_600)} h`
   if (seconds >= 60) return `${Math.floor(seconds / 60)} min`
   return `${seconds} s`
-}
-
-/** Rows of cells as lines, each column as wide as its widest cell, two spaces between. */
-const aligned = (rows: ReadonlyArray<ReadonlyArray<string>>): ReadonlyArray<string> => {
-  const widths = A.map(A.headNonEmpty(A.isReadonlyArrayNonEmpty(rows) ? rows : [A.empty<string>()]), (_, column) =>
-    A.reduce(rows, 0, (most, row) => Math.max(most, A.get(row, column).pipe(O.getOrElse(() => "")).length))
-  )
-  return A.map(rows, (row) =>
-    Str.trimEnd(
-      A.join(
-        A.map(row, (cell, column) => Str.padEnd(A.get(widths, column).pipe(O.getOrElse(() => 0)))(cell)),
-        "  "
-      )
-    )
-  )
 }
 
 /** The words of a verdict in the table: whether removal may take it, then why. */
@@ -370,13 +351,13 @@ export const leftoverTable = (leftovers: ReadonlyArray<Leftover>): ReadonlyArray
     kindText[leftover.kind],
     leftover.where,
     O.getOrElse(leftover.owner, () => "-"),
-    O.match(leftover.size, { onNone: () => "-", onSome: sizeText }),
+    O.match(leftover.size, { onNone: () => "-", onSome: byteSizeText }),
     O.match(leftover.age, { onNone: () => "-", onSome: ageText }),
     ...verdictCells(leftover.verdict)
   ])
   const removable = A.filter(leftovers, (leftover) => LeftoverVerdict.guards.Removable(leftover.verdict)).length
   return [
-    ...aligned([head, ...rows]),
+    ...alignedRows([head, ...rows]),
     "",
     `${leftovers.length} left over; removal on request may take ${removable}, the rest are kept for a person to decide.`
   ]

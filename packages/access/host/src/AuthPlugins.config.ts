@@ -15,10 +15,15 @@
 import * as O from "effect/Option"
 
 import type { SignInCodeDeliveryShape } from "@inventory/access-domain/Session/SignInCodeDelivery.port"
+import type { UsernameClient } from "@inventory/access-domain/Username/UsernameDirectory.port"
 
 import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
 import { signInCodes } from "./AuthOptions.config.ts"
+import { authenticator } from "./Authenticator.config.ts"
 import { browserHandoff } from "./BrowserHandoff.config.ts"
+import { stagePasskeys } from "./Passkey.config.ts"
+import { memberUsernames } from "./Username.config.ts"
+import { browserAccounts } from "./internal/browserAccounts.ts"
 
 /**
  * Every plugin this app adds to the base rules, in order. A part that needs a runtime value (a delivery, a
@@ -27,14 +32,22 @@ import { browserHandoff } from "./BrowserHandoff.config.ts"
  * @category constants
  */
 export const authPlugins = (input: {
+  /** The exact deployment origin for WebAuthn, when this handler serves passkeys. */
+  readonly passkeySite?: URL
   /** The browser challenge configured for this website. */
   readonly challenge: O.Option<AuthPluginDeclaration>
+  /** The private registry for this browser authentication handler. */
+  readonly usernames: O.Option<UsernameClient>
   /** Where sign-in codes go; none offers no sign-in by code. */
   readonly signInCodes: O.Option<SignInCodeDeliveryShape>
   /** The configured directory declaration for the directory adapter. */
   readonly directory: O.Option<AuthPluginDeclaration>
 }): ReadonlyArray<AuthPluginDeclaration> => [
   ...O.toArray(input.challenge),
+  authenticator,
+  ...O.toArray(O.map(O.fromUndefinedOr(input.passkeySite), stagePasskeys)),
+  ...O.toArray(O.map(input.usernames, memberUsernames)),
+  browserAccounts,
   browserHandoff,
   ...O.toArray(O.map(input.signInCodes, signInCodes)),
   ...O.toArray(input.directory)

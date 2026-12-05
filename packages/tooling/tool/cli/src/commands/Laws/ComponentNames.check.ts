@@ -51,7 +51,14 @@ import {
   standingOf,
   standingWords
 } from "./internal/ledger.ts"
-import { codeFiles, ledgerLawCases, standingFindingFields, unreadFindingCase } from "./internal/listed.ts"
+import {
+  codeFiles,
+  ledgerFindingLines,
+  ledgerLawCases,
+  listedPlaces,
+  standingFindingFields,
+  unreadFindingCase
+} from "./internal/listed.ts"
 import type { UiPackage } from "./internal/uiPackages.ts"
 import { isUiFile, sourceRootOf, uiPackages } from "./internal/uiPackages.ts"
 
@@ -100,11 +107,7 @@ export const componentNamesRead =
  * @category models
  */
 export const ComponentNamesFinding = S.TaggedUnion({
-  Clean: {
-    listed: S.Int.pipe(
-      S.annotateKey({ description: "How many files the ledger still lists, each holding its number of places" })
-    )
-  },
+  Clean: listedPlaces,
   ...ledgerLawCases,
   At: {
     place: S.String.pipe(S.annotateKey({ description: "The file and line, as file:line" })),
@@ -114,11 +117,7 @@ export const ComponentNamesFinding = S.TaggedUnion({
     ),
     fault: NameFault.pipe(S.annotateKey({ description: "What is wrong with its name, for its file" }))
   },
-  Standing: {
-    file: S.String.pipe(S.annotateKey({ description: "A listed file whose number of places moved" })),
-    standing: Standing.pipe(S.annotateKey({ description: "How its number stands against the ledger's" })),
-    ...standingFindingFields()
-  },
+  Standing: standingFindingFields(),
   Unread: unreadFindingCase()
 }).pipe(
   $I.annotate("ComponentNamesFinding", {
@@ -146,9 +145,7 @@ export const ComponentNamesFinding = S.TaggedUnion({
       Unheld: () => err(`component-names:check FAIL  its ledger, or what it reads, does not hold (${notRead}):`),
       Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
       At: (at) => err(`${at.place}  ${insteadOf(at)}`),
-      Standing: ({ file, words }) => err(`${file}  ${words}`),
-      Ledger: ({ said }) => err(said),
-      Unread: ({ place, why }) => err(`${place}  ${why}`)
+      ...ledgerFindingLines
     })
   }))
 )

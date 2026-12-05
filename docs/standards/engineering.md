@@ -11,8 +11,9 @@ My engineering rules are in `CLAUDE.md` and [patterns](../patterns.md). This pag
 
 ## Working
 
-- **It runs from the README with one command and no key**: `bun install && bun run dev`, and nothing to sign up for,
-  set up or pay for. Check: on a fresh clone with no `.dev.vars`, that command reaches the first screen.
+- **It runs from the README with one command and no key.** After workstation setup, `bun install && bun run dev`
+  reaches the first screen with a local test account. Check: on a fresh clone with no `.dev.vars`, follow the one-time
+  [workstation setup](../local-development.md) and run the command.
 - **Look before building**: this project, a module it does not have yet, then a reference repository I named
   (`CLAUDE.md` "Use what exists before building"). Check: the write-up's reuse table names what was used.
 - **Design in this order**: Schema, then the `Context.Service` contract, then the Layer, the handler and the screen.
@@ -213,6 +214,6 @@ My engineering rules are in `CLAUDE.md` and [patterns](../patterns.md). This pag
 - **Development runs as production does as far as it can**: the Worker in workerd, a local D1, the API's headers.
   Check: `bun run dev` serves the API with its production headers.
 - **`bun run start` is the parity check for headers**: the production build, served with every header
-  ([security](security.md)). Check: `curl -sI localhost:4173` under `bun run start`.
-- **`bun run dev:https` is optional**: local certificates, so secure cookies and HSTS behave as deployed. The README
-  says how, marked optional. Check: the README's section exists and says "optional".
+  ([security](security.md)). Check: `curl -sI` against the HTTPS URL printed by `bun run start`.
+- **Ordinary development uses trusted HTTPS.** Check: open the URL Portless prints under `bun run dev` in the
+  browser with the workstation CA installed.

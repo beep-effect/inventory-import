@@ -120,7 +120,11 @@ export declare namespace Layer {
 }
 
 /**
- * Who imports a file from another package: a layer of a context, or the app that composes the contexts.
+ * A layer of a context, or the app that composes the contexts
+ *
+ * **Details**
+ *
+ * Identifies the package importing a file from another package for the boundary check.
  *
  * @category models
  */

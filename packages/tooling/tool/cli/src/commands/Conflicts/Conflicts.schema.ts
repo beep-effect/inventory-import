@@ -56,8 +56,11 @@ export declare namespace ConflictKind {
 }
 
 /**
- * One merge commit, replayed: its commit, the day it was made, and the files it conflicted in (none when it merged
- * clean).
+ * A merge commit replayed with git merge-tree, and its conflicted files
+ *
+ * **Details**
+ *
+ * A clean merge has an empty file list. The record also keeps the commit and the day it was made.
  *
  * @category models
  */

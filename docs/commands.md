@@ -40,7 +40,7 @@ says the same, with its flags and an example.
 | `bun run db:make-migrations` | `bun run beep app db make-migrations`: Generate a named migration or check that the declarations, snapshot and migrated database agree. |
 | `bun run db:migrate` | `bun run beep app db migrate`: Record each re-housed migration under both its folder and its old file name, so checkouts from before and after the re-housing both run none again; apply the migrations and the seeds to the local database; and write a development secret |
 | `bun run db:reset` | `bun run beep app db reset`: Delete the local database and migrate an empty one |
-| `bun run dev` | `bun run beep app db migrate`: Record each re-housed migration under both its folder and its old file name, so checkouts from before and after the re-housing both run none again; apply the migrations and the seeds to the local database; and write a development secret; then `ALCHEMY_TELEMETRY_DISABLED=1 alchemy dev packages/infra/src/InventoryLocal.stack.ts` |
+| `bun run dev` | `bun run beep app db migrate`: Record each re-housed migration under both its folder and its old file name, so checkouts from before and after the re-housing both run none again; apply the migrations and the seeds to the local database; and write a development secret; then `bun run --cwd apps/inventory cli/src/bin.main.ts dev local inventory` |
 | `bun run format` | Runs `oxfmt` |
 | `bun run lint:fix` | `bun run beep lint fix`: Repair what the lint and the import laws can repair, then format, over the files changed since `HEAD` (staged or not) and the untracked ones: oxlint `--fix` with each package's own config, then the `type-imports` and `sort-imports` configs, then oxfmt. With nothing changed it says so and does nothing; `--full` (`bun run lint:fix -- --full`) takes every file git knows. Every step runs even when one fails; what it cannot fix is printed and it exits 1. It is beep-effect's `lint:fix` (`biome check --write` on the changed files) for oxlint and oxfmt |
 | `bun run lint` | `bun run beep check lint`: Every package's lint (oxlint) and the module-cycles law through turbo and the check's runner (`bun run lint`), as the root's line ran them. The runner gives turbo the host's widths and counts the run among the host's check runs. With the runner's `--continue`, a failing task no longer stops the rest: every task runs, and the failures are named at the end with their logs. A `TURBO_TOKEN` that is an `op://` reference is read through 1Password first, as for every runner command, and the run stops if that read fails. |
@@ -52,15 +52,15 @@ says the same, with its flags and an example.
 
 More on these lines:
 
-- **`bun run dev`**: Writes the sign-in secret into `apps/inventory/.dev.vars` if it has none, then starts the app's own stack on Alchemy's local providers (`alchemy dev`, `packages/infra/src/InventoryLocal.stack.ts`): the site and API on http://localhost:1337, signed in by itself as the first test account, and the model's Worker (`apps/model`) beside it on http://localhost:1338, bound as `MODEL`, so two tabs see each other's changes live. About 16 seconds to start. It keeps its data across restarts: the database's record in `.alchemy/state` and the Durable Objects' under `.alchemy/local`, both git-ignored; to start empty, stop it and delete those two folders at the root. It reads the sign-in secret and the settings in `.dev.vars.example` (`localSettingNames` in `packages/infra/src/StagePlan.rules.ts`) from `apps/inventory/.dev.vars` and holds them in memory, never in `.alchemy/state`. Either address moves to the next free port when it is taken; the log names the one used. A linked worktree's two Workers carry a mark of that worktree in their names (`localWorkerName` in `packages/infra/src/StagePlan.rules.ts`), since Alchemy finds the model's Worker by name in one registry for the whole machine: two checkouts running `bun run dev` at once never share a model, and the primary clone keeps the plain names and its kept data. It reaches no account (Benjamin, 2026-11-30: "dev starts Alchemy's stack", "Keep data across restarts")
-- **`bun run --cwd apps/inventory dev`**: Plain Vite on http://localhost:5173, the site's Worker alone: the models run in its memory, inside the request that calls them, so a change made in one tab reaches another only after a reload, and a live read (a WebSocket) is not answered: the Match step's column selects and its Review button stay disabled, so run an import's Match and Review under `bun run dev`. Its own database under `apps/inventory/.wrangler/state`, which `bun run db:reset` empties
+- **`bun run dev`** starts the Inventory site and model Workers through Alchemy and prints the checkout's HTTPS URL. The dev command writes a sign-in secret to `apps/inventory/.dev.vars` on first run. The site opens signed in as the first test account. The Workers keep their data under `.alchemy/state` and `.alchemy/local`. Each linked worktree gets distinct Worker names so its site finds its own model. [Local development in a worktree](local-development.md)
+- **`bun run --cwd apps/inventory dev`** starts the lightweight Inventory site Worker at its own HTTPS URL. Models run in memory inside the calling request. Cross-tab updates require a reload and the Match step's live controls need the Alchemy stack from root `bun run dev`. The lightweight app keeps its database under `apps/inventory/.wrangler/state`.
 - **`bun run build`**: The production build through turbo and the check's runner, bounded by the host's budget (`bun run beep check build`); a failing package no longer stops the rest
 - **`bun run test`**: Every test: fast, the proofs, the search, slow and live (Vitest, Node), through the check's runner and bounded by the host's budget (`bun run beep check tests`); a failing task no longer stops the rest. Not the fold or the mutants: `bun run beep check proofs`
 - **`bun run format`**: oxfmt, writes files: `bun run format -- <files>` for only yours, since a bare run rewrites every file. `format:check` only reports. It also holds the order of imports (IM-1) and of Tailwind class names, and in a domain's `*.rules.ts` and `*.transition.ts` a wrapped `&&` or `||` starts its line; the scripts of each `package.json` are in order by name
 - **`bun run beep ontology write`**: Writes the three files under `packages/ontology/generated/` (the OWL and SKOS Turtle and the thread's graph) from the vocabulary module. They are committed: after a change to the vocabulary, run it and commit what it wrote, or `bun run check` fails and names the first line that differs. A second run changes nothing
 - **`bun run db:reset`**: Deletes plain Vite's local database (`apps/inventory/.wrangler/state`) and re-applies migrations. `bun run dev`'s data is under `.alchemy/` at the root: stop it, delete `.alchemy/state` and `.alchemy/local`, start it again
-- **`bun run start`**: Builds and serves the production build on http://localhost:4173, with security headers, compressed (brotli, else gzip) as Cloudflare serves it; `PREVIEW_COMPRESSION=off` for the raw bytes
-- **`bun run beep app telemetry up`**: Optional (needs Docker): Grafana's LGTM stack, then `OTEL_EXPORTER_OTLP_ENDPOINT` in `apps/inventory/.dev.vars` sends traces, metrics and logs from the browser, site and model Workers to it. Never part of `bun run dev`; `telemetry:down` stops it
+- **`bun run start`** builds and serves the Inventory preview at the checkout's HTTPS URL with the production headers and compression. Set `PREVIEW_COMPRESSION=off` for the raw bytes.
+- **`bun run beep app telemetry up`** starts the checkout's private collector in Docker and prints the Grafana HTTPS URL. The root Inventory dev stack picks up the collector. Run `bun run beep app telemetry down` to stop it and discard its data.
 - **`bun run --cwd apps/inventory test test/server/Telemetry.test.ts`**: Site Worker OTLP tests against a stand-in collector, including all three signals' authorization, the trace rate and the background flush deadline
 
 ## The laws of `bun run check`
@@ -183,6 +183,7 @@ The repository's own rules, as commands, each run by hand: `bun run beep laws bo
 | `bun run beep deps` | The dependencies of every package |
 | `bun run beep docs` | The repository's documents |
 | `bun run beep goals` | Goals as main holds them: whether one is complete |
+| `bun run beep guard` | Ends a child of a check or a push whose own process was killed outright, and has that process end it when the bun run that launched the process was. Started by the CLI beside each such child; not for typing. |
 | `bun run beep hook` | The checks Claude Code's hooks run around a tool call, as commands |
 | `bun run beep i18n` | The inventory application's message catalogs |
 | `bun run beep infra` | What is deployed: the owner's setup before a first deploy, the guard on a plan, a dump of a stage's database, and the Dev stack run locally |
@@ -248,7 +249,7 @@ The workflows' steps that were inline shell or script, as commands (`goals/comma
 | `bun run beep ci fallow-tests` | Fails when an introduced test function exceeds a cyclomatic or cognitive limit in the native Fallow audit report. Lists each blocking function with its measured scores and limits. |
 | `bun run beep ci nightly-failed` | `proofs-nightly.yml`, each job after a failure: comments `<sentence>: <the run's address>` on the open issue labelled `proofs-nightly`, or opens "The nightly proofs failed" with it, through `gh api` (`GH_TOKEN`). The address is built from `GITHUB_SERVER_URL`, `GITHUB_REPOSITORY` and `GITHUB_RUN_ID`, which the runner sets; one unset is a failure that names it. |
 | `bun run beep ci pre-push` | Called by Lefthook with Git's pre-push arguments and standard input. Checks the prospective merge of every pushed feature-branch commit with freshly fetched main, in clones in one lease folder on disk (`~/.cache/beep/pre-push/<repository>/<lease>`, never on a tmpfs); its steps' TMPDIR is a short folder of the lease's own, `~/.cache/beep/t/<nonce>`, so a socket bound under it fits a Unix socket's path. It first removes the leases whose process is gone, and its own lease is removed when it ends. |
-| `bun run beep ci preflight` | Run the same offline checks as the pre-push hook in a clone in its lease folder on disk. Prints the leases it removed, its lease, the tested commit, base, tree, job selections, steps that require Actions or Cloudflare, and how many minutes it took. |
+| `bun run beep ci preflight` | Run the same offline checks as the pre-push hook in a clone in its lease folder on disk. Prints the leases it removed, its lease, the tested commit, base, tree, job selections, steps that require Actions or Cloudflare, how many tasks each step and the whole check replayed from the workstation's shared turbo cache, which it reads and never writes, and how many minutes it took. |
 | `bun run beep ci leftovers` | Lists the publication check's leases in `~/.cache/beep/pre-push/<repository>/` and under `refs/beep/pre-push/` (LIVE, DEAD, or DOUBT when the owner cannot be proved gone), names that are no lease (STRAY, never removed), the steps' TMPDIR folders in `~/.cache/beep/t/` that no lease of this repository holds (TEMP, with the lease their `.beep-lease` names, size and age; a running push of another repository shows there as LIVE), and the hook's old unmarked leftovers: `beep-pre-push-*`, `beep-base-*` and `beep-baseline-*` folders in TMPDIR, /tmp and each `--legacy-in` folder, with size and age, and `refs/beep/pre-push/beep-base-*` refs. Exits 0 whenever git can read the repository, a lease folder on a tmpfs included. With `--remove` it runs the sweep a push runs at its start, which also removes a TEMP folder whose `.beep-lease` names a lease of its own name whose owner is proved gone, then removes the old folders and refs that prove they are this repository's hook's, that no process has open, while no other pre-push hook (`pr ready` included) runs, and in which nothing was touched for two hours. Nothing is deleted without the flag, and nothing is removed where /proc or its processes cannot be read or from inside a PID namespace of its own. |
 
 ### `bun run beep conflicts`
@@ -572,7 +573,7 @@ Write secrets directly to 1Password and print their receipts.
 | `bun run beep secrets generate-password` | Generate and store a password in 1Password, then print its receipt after read-back. |
 | `bun run beep secrets import-qr` | Store a TOTP enrollment QR from a local image, then print its receipt after read-back. |
 | `bun run beep secrets mint-github` | Mint a GitHub App installation token for one repository with read-only metadata access, then store and verify it in 1Password. |
-| `bun run beep secrets paste` | Accept one copy and paste in a disposable browser and masked KDE dialog, then print its receipt. |
+| `bun run beep secrets paste` | Accept one copy and paste on a private display in a masked KDE dialog, then print its receipt. |
 
 ### `bun run beep scripts`
 
@@ -655,6 +656,7 @@ Sign-in's tables
 | --- | --- |
 | `bun run beep app auth schema` | Print the SQL Better Auth still needs after migrations/, or say that nothing is missing |
 | `bun run beep app auth trial` | Verify the deployed integration hostname, both Worker bindings and the trial branch. |
+| `bun run beep app auth trial-inbox` | Verify the controlled inbox domain and record Resend account usage. |
 | `bun run beep app auth trial-outputs` | Read the authentication trial's identifiers from the deployed Alchemy stage |
 | `bun run beep app auth trial-providers` | Check the configured preview Cloudflare account and free Neon organization. |
 | `bun run beep app auth trial-removed` | Verify removal of the Turnstile inbox trial's Cloudflare and Neon resources. |
@@ -666,6 +668,8 @@ The dev server
 | Command | What it does |
 | --- | --- |
 | `bun run beep app dev https` | Start the dev server over HTTPS with a local certificate |
+| `bun run beep app dev local` | Serve a local app at its checkout’s named HTTPS origin |
+| `bun run beep app dev stack` | Run the local Inventory Workers with this checkout's current telemetry binding |
 
 ### `bun run beep app telemetry`
 
@@ -712,9 +716,11 @@ The app played in a real browser
 | Command | What it does |
 | --- | --- |
 | `bun run beep app journey browser-handoff` | Hand an Inventory session to another browser and verify that reuse is refused |
+| `bun run beep app journey browser-accounts` | Switch between two accounts and sign out of the shared browser |
 | `bun run beep app journey grid-keys` | Type on every data grid editor in Chromium and read back what it stored (needs CHROME_PATH) |
 | `bun run beep app journey two-reviewers` | Play two reviewers on one draft in Chromium and judge both screens after a reload |
 | `bun run beep app journey item-editor` | Refuse an item edit, reopen its marked box, then save a correction |
+| `bun run beep app journey username` | Claim and replace a username, then verify username and email sign-in |
 
 ## `bun run beep map`
 
@@ -749,8 +755,8 @@ The ontology's own commands: write its generated files, run the reasoner and pri
 | `bun run --cwd apps/inventory db:reset` | `bun run beep app db reset`: Delete the local database and migrate an empty one |
 | `bun run --cwd apps/inventory db:studio` | `bun run beep app db studio`: Open Studio on the local Alchemy or Vite SQLite database. |
 | `bun run --cwd apps/inventory dev:https` | `bun run beep app db migrate`: Record each re-housed migration under both its folder and its old file name, so checkouts from before and after the re-housing both run none again; apply the migrations and the seeds to the local database; and write a development secret; then `bun run beep app dev https`: Start the dev server over HTTPS with a local certificate |
-| `bun run --cwd apps/inventory dev:portless` | `bun run beep app db migrate`: Record each re-housed migration under both its folder and its old file name, so checkouts from before and after the re-housing both run none again; apply the migrations and the seeds to the local database; and write a development secret; then `portless inventory vite` |
-| `bun run --cwd apps/inventory dev` | Runs `vite` |
+| `bun run --cwd apps/inventory dev:portless` | `bun run beep app db migrate`: Record each re-housed migration under both its folder and its old file name, so checkouts from before and after the re-housing both run none again; apply the migrations and the seeds to the local database; and write a development secret; then `bun run beep app dev local inventory-vite`: Serve a local app at its checkout’s named HTTPS origin |
+| `bun run --cwd apps/inventory dev` | `bun run beep app dev local inventory-vite`: Serve a local app at its checkout’s named HTTPS origin |
 | `bun run --cwd apps/inventory doc-findings` | `bun run beep laws doc-findings`: Reads the package's cached documentation model once and writes each documentation law's findings beside it (`.data/docs/<law>.json`), as `laws <law> --local` does for one law; each law prints under its own name, and the run fails when any of them could not extract. It is each package's `doc-findings` task, which `laws doc-ledgers` compares with the ledgers |
 | `bun run --cwd apps/inventory doc-inputs` | `bun run beep docs model --package . --inputs-only --use-prepared-inputs`: Read every package under `packages/` and `apps/` (or the one `--package` names, by folder or name) from its syntax trees with ts-morph, never importing a module, and write the documentation model to `.data/docs/model.json` (one package: `.data/docs/<folder with - for />.json`; `.data/` is git-ignored): a record for each module and for each export, namespace and member, its block split into lead, When to use, Details and Gotchas, its `**Example** (Title)` fences, its tags and its links resolved to a record. A model whose sources are unchanged is not written again unless `--force`; each link that resolves to no record is printed with its file and line. What in a block breaks the layout is kept in its record's diagnostics, an example heading with the title inside the bold among it. Fails only when a package cannot be read. |
 | `bun run --cwd apps/inventory docs:model` | `bun run beep docs model --package . --force --use-prepared-inputs`: Read every package under `packages/` and `apps/` (or the one `--package` names, by folder or name) from its syntax trees with ts-morph, never importing a module, and write the documentation model to `.data/docs/model.json` (one package: `.data/docs/<folder with - for />.json`; `.data/` is git-ignored): a record for each module and for each export, namespace and member, its block split into lead, When to use, Details and Gotchas, its `**Example** (Title)` fences, its tags and its links resolved to a record. A model whose sources are unchanged is not written again unless `--force`; each link that resolves to no record is printed with its file and line. What in a block breaks the layout is kept in its record's diagnostics, an example heading with the title inside the bold among it. Fails only when a package cannot be read. |
@@ -762,7 +768,7 @@ The ontology's own commands: write its generated files, run the reasoner and pri
 | `bun run --cwd apps/inventory lint` | Runs `oxlint --quiet; lint=$?; oxlint --disable-nested-config --deny-warnings -c ../../.oxlintrc.shadcn.jsonc src/web && exit $lint` |
 | `bun run --cwd apps/inventory predev` | `bun run beep app db migrate`: Record each re-housed migration under both its folder and its old file name, so checkouts from before and after the re-housing both run none again; apply the migrations and the seeds to the local database; and write a development secret |
 | `bun run --cwd apps/inventory pregrid:keys` | `bun run beep app db migrate`: Record each re-housed migration under both its folder and its old file name, so checkouts from before and after the re-housing both run none again; apply the migrations and the seeds to the local database; and write a development secret |
-| `bun run --cwd apps/inventory preview` | `bun run build`; then `bun run beep app build preview`: Serve the built site and its model Worker on local Alchemy providers, with the site at localhost:4173 |
+| `bun run --cwd apps/inventory preview` | `bun run build`; then `bun run beep app dev local inventory-preview`: Serve a local app at its checkout’s named HTTPS origin |
 | `bun run --cwd apps/inventory telemetry:down` | `bun run beep app telemetry down`: Stop the telemetry stack and remove it |
 | `bun run --cwd apps/inventory telemetry` | `bun run beep app telemetry up`: Start the telemetry stack and wait until it answers |
 | `bun run --cwd apps/inventory test:all` | Runs `vitest run` |
@@ -819,10 +825,10 @@ package.json, and each package.json says `"catalog:"` (`docs/sync-commands.md`, 
 `bun run beep deps lint` refuses one written as a version. The one other lockfile is the scratchpad's (`scratchpad/bun.lock`, committed), for the
 libraries an experiment added: the scratchpad is no workspace, and a library the root already has never goes there.
 
-**A second dev server.** Pick a free port and run your own server from your worktree. For plain Vite,
-run `bun run --cwd apps/inventory dev -- --port 5174 --strictPort` in its own terminal, substituting your
-free port for 5174. Stop it with Ctrl+C in that terminal when done. Wait for a response on that same port
-from `/api/v1/system/status` (a 401 also confirms it is listening).
+**A second dev server.** Run `bun run dev` in its worktree and open the checkout's HTTPS URL. Portless shares the
+HTTPS listener across checkouts and chooses a separate upstream port for each app. Wait for a response on that
+origin from `/api/v1/system/status` (a 401 also confirms it is listening). Stop the app with Ctrl-C in its
+terminal. See [Local development in a worktree](local-development.md) for prerequisites, previews and ports.
 Never `pkill -f` or `pgrep -f` a string that is also in the command you are typing (`pkill -f vite`): it matches your
 shell. After a change to `migrations/20261118191225_0001_init/migration.sql`, a copy that has run plain Vite needs `bun run db:reset` once, and
 one that has run `bun run dev` needs `.alchemy/state` and `.alchemy/local` deleted once.
@@ -830,8 +836,8 @@ one that has run `bun run dev` needs `.alchemy/state` and `.alchemy/local` delet
 **Running with AI turned off**, without opening `apps/inventory/.dev.vars`: back it up, append the override (a later line
 wins), run, and put the backup back. From `apps/inventory`:
 `cp .dev.vars .dev.vars.backup && printf '\nAI_ENABLED=false\n' >> .dev.vars`, then
-`bun run dev -- --port 5174 --strictPort` (plain Vite; restart `bun run dev` from the root instead to see it on the
-stack), and afterwards `mv -f .dev.vars.backup .dev.vars`. `/api/v1/system/status`
+`bun run dev` (lightweight Inventory; run `bun run dev` from the root for the Alchemy stack). Afterwards, run
+`mv -f .dev.vars.backup .dev.vars`. On the printed origin, `/api/v1/system/status`
 then reports `"available": false` and "AI_ENABLED is set to false". The shell does not reach the Worker while
 `.dev.vars` exists: wrangler reads `CLOUDFLARE_INCLUDE_PROCESS_ENV` only when it falls back to `.env` files
 (`getVarsForDev` in wrangler 4.161), so `CLOUDFLARE_INCLUDE_PROCESS_ENV=true AI_ENABLED=false` changes nothing here.

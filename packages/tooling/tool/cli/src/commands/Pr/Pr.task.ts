@@ -144,7 +144,11 @@ export type { PrOutcome }
  */
 export const prOutcomeIs = PrOutcome.guards
 
-/** The lines a command prints for what it did, the detection's sentences first. */
+/**
+ * The lines a command prints for what it did, the detection's sentences first.
+ *
+ * @category formatting
+ */
 export const outcomeLines = (outcome: PrOutcome): ReadonlyArray<string> => [
   ...outcome.notes,
   ...(outcome.twin === "Unreadable"

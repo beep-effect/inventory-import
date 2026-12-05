@@ -432,7 +432,11 @@ const HarnessRead = S.Union([
 ])
 
 /**
- * A session's part in the pull request: it opened it, or it pushed to it (or replaced its body) after.
+ * Whether a session opened the pull request or pushed to it after
+ *
+ * **Details**
+ *
+ * A later session can also replace the pull request body.
  *
  * @category models
  */

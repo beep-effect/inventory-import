@@ -127,7 +127,11 @@ export declare namespace RetypeFinding {
   export type Encoded = Retyped.Encoded | Unchanged.Encoded
 }
 
-/** Replaces only the selected YAML scalar, preserving comments and the original line endings. */
+/**
+ * Replaces only the selected YAML scalar, preserving comments and the original line endings.
+ *
+ * @category converting
+ */
 export const retyped = (input: {
   readonly text: string
   readonly line: number

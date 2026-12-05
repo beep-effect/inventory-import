@@ -31,5 +31,9 @@ export declare namespace StoredAnswer {
   export type Encoded = "Keep" | "Replace"
 }
 
-/** Whether a value the region holds under `storedChoice` is a keep-or-replace answer. */
+/**
+ * Whether a value the region holds under `storedChoice` is a keep-or-replace answer.
+ *
+ * @category predicates
+ */
 export const isStoredAnswer = StoredAnswer.is

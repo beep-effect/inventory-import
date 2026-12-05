@@ -40,7 +40,11 @@ export const sendQueuedReviewAct = ({ client, act }: { readonly client: Client; 
   )
 }
 
-/** A model refusal with the disposition for the act that produced it. */
+/**
+ * A refused review act and its queue disposition
+ *
+ * @category errors
+ */
 export class QueuedActRefused extends S.TaggedError<QueuedActRefused, { readonly brand: unique symbol }>(
   $I.id("QueuedActRefused")
 )(

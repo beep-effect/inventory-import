@@ -193,7 +193,6 @@ export const ReviewActEntry = ReviewActState.mapMembers(() =>
     )
   }))
 )
-/** The decoded value of `ReviewActEntry`. */
 export type ReviewActEntry = typeof ReviewActEntry.Type
 export declare namespace ReviewActEntry {
   /**

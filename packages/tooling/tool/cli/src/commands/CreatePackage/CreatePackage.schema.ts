@@ -541,7 +541,6 @@ export class PackageJson extends S.Opaque<PackageJson, { readonly brand: unique 
 ) {
   static readonly encodeEffect = S.encodeEffect(PackageJson)
 }
-/** The encoded value of `PackageJson`, written out. */
 export declare namespace PackageJson {
   /**
    * The encoded value of `PackageJson`, written out.

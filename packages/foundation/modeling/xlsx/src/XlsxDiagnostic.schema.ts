@@ -86,7 +86,15 @@ export declare namespace XlsxContainer {
     | "NotAnArchive"
 }
 
-/** The file is not a workbook this package reads. */
+/**
+ * The file is not an .xlsx workbook
+ *
+ * **Details**
+ *
+ * The file is not a workbook this package reads.
+ *
+ * @category models
+ */
 export class NotAWorkbook extends S.Opaque<NotAWorkbook, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("NotAWorkbook"),
@@ -317,7 +325,11 @@ export declare namespace XlsxLimit {
     | "Xml"
 }
 
-/** The file went past one of its caps. */
+/**
+ * The file went past one of its caps
+ *
+ * @category models
+ */
 export class LimitExceeded extends S.Opaque<LimitExceeded, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("LimitExceeded"),
@@ -485,7 +497,15 @@ export declare namespace XlsxUnreadableReason {
   export type Encoded = "SharedString" | "Number" | "Boolean" | "ErrorCode" | "Date"
 }
 
-/** A cell the file itself gets wrong: a text index that points nowhere, text where a number belongs. */
+/**
+ * A cell the file itself gets wrong
+ *
+ * **Details**
+ *
+ * A cell the file itself gets wrong: a text index that points nowhere, text where a number belongs.
+ *
+ * @category models
+ */
 export class UnreadableCell extends S.Opaque<UnreadableCell, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("UnreadableCell"),

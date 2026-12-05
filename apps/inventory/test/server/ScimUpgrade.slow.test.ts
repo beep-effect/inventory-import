@@ -1,17 +1,15 @@
-import { fileURLToPath } from "node:url"
-
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem"
 import { assert, expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Console from "effect/Console"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
-import * as FileSystem from "effect/FileSystem"
+import type * as FileSystem from "effect/FileSystem"
 import * as Formatter from "effect/Formatter"
 import { identity } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
-import * as Order from "effect/Order"
+import type * as PlatformError from "effect/PlatformError"
 import * as P from "effect/Predicate"
 import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
@@ -24,7 +22,6 @@ import * as TestConsole from "effect/testing/TestConsole"
 
 import { Drizzle } from "@alchemy.run/better-auth/Drizzle"
 import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2"
-import { generateDrizzleJson, generateMigration } from "drizzle-kit/api-postgres"
 
 import type { BetterAuthShape } from "@beep/better-auth/BetterAuth"
 import { BetterAuth } from "@beep/better-auth/BetterAuth"
@@ -48,7 +45,6 @@ import { signIn } from "@inventory/access-host/SignIn"
 import { testAccountPassword } from "@inventory/access-host/TestAccounts"
 import {
   directoryAdapterOptions,
-  directorySessionView,
   trialAdapterOptions,
   trialBrowserDatabase,
   trialDatabase
@@ -78,6 +74,7 @@ import {
 import { checkBrowserHandoff } from "./support/scim/browserHandoff.ts"
 import { pressed } from "./support/press.ts"
 import { productRows, seedLegacyCatalog } from "./support/scim/legacy.ts"
+import { applyTrialMigrations } from "./support/scim/migrations.ts"
 import { modelTransport } from "./support/scim/model.ts"
 import { trialOptions, trialSite } from "./support/scim/options.ts"
 import { openReview } from "./support/scim/review.ts"
@@ -88,37 +85,12 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
     "retains the existing cookie, stable actors and product history on a second migration",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      S.SchemaError | Effect.Error<typeof temporaryPostgres>,
+      PlatformError.PlatformError | S.SchemaError | Effect.Error<typeof temporaryPostgres>,
       D1Binding | FileSystem.FileSystem | Scope.Scope
     > {
       const source = yield* D1Binding
       const pool = yield* temporaryPostgres
-      const [empty, declared] = yield* Effect.all(
-        [
-          Effect.promise(() => generateDrizzleJson({})),
-          Effect.promise(() => generateDrizzleJson({ ...schema, directoryLink }))
-        ],
-        { concurrency: 2 }
-      )
-      const ddl = yield* Effect.promise(() => generateMigration(empty, declared))
-      const fs = yield* FileSystem.FileSystem
-      const migration = yield* fs
-        .readFileString(
-          fileURLToPath(
-            new URL(
-              "../../../../packages/infra/auth-integration/postgres/20261204000000_trial/migration.sql",
-              import.meta.url
-            )
-          )
-        )
-        .pipe(Effect.orDie)
-      // Drizzle follows its loader's table order. Compare every statement including duplicates, then run
-      // the checked-in file in deployment order against the empty PostgreSQL database.
-      const statements = (parts: ReadonlyArray<string>) => A.sort(parts, Order.String)
-      expect(statements(Str.split(Str.slice(0, -1)(migration), "\n--> statement-breakpoint\n"))).toEqual(
-        statements([...ddl, directorySessionView + ";"])
-      )
-      yield* Effect.promise(() => pool.query(migration))
+      yield* applyTrialMigrations(pool)
       const shared = {
         access: AccessLive,
         database: D1.layer({ db: source }),

@@ -32,7 +32,6 @@ export class CheckPackage extends S.Opaque<CheckPackage, { readonly brand: uniqu
 ) {
   static readonly is = S.is(CheckPackage)
 }
-/** `CheckPackage` on the wire. */
 export declare namespace CheckPackage {
   /**
    * `CheckPackage` on the wire.
@@ -66,7 +65,6 @@ export class ChangedCheckInput extends S.Opaque<ChangedCheckInput, { readonly br
 ) {
   static readonly is = S.is(ChangedCheckInput)
 }
-/** `ChangedCheckInput` on the wire. */
 export declare namespace ChangedCheckInput {
   /**
    * `ChangedCheckInput` on the wire.
@@ -99,7 +97,6 @@ export class ChangedCheckPlan extends S.Opaque<ChangedCheckPlan, { readonly bran
 ) {
   static readonly is = S.is(ChangedCheckPlan)
 }
-/** `ChangedCheckPlan` on the wire. */
 export declare namespace ChangedCheckPlan {
   /**
    * `ChangedCheckPlan` on the wire.
@@ -192,7 +189,6 @@ export class TurboPackages extends S.Opaque<TurboPackages, { readonly brand: uni
     }))
   )
 }
-/** `TurboPackages` on the wire. */
 export declare namespace TurboPackages {
   /**
    * `TurboPackages` on the wire.

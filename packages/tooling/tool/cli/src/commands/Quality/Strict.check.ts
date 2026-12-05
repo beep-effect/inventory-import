@@ -63,7 +63,6 @@ export class Finding extends S.Class<Finding, { readonly brand: unique symbol }>
 ) {
   static readonly equivalence = S.toEquivalence(Finding)
 }
-/** `Finding` on the wire. */
 export declare namespace Finding {
   /**
    * `Finding` on the wire.

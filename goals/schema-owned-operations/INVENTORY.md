@@ -63,3 +63,9 @@ matching patch and the behavior proved at that site. The allowance applies to th
 factory in its proof aggregate. The law fixture verifies that the next unmarked call, a mismatched patch name and
 the same comment outside the proof directory still produce findings. The ordinary patch test readers now use the
 class's guard, the test project's codec or Effect's schema fixture verifier. All 34 affected patch tests passed.
+
+## Changes that landed during publication
+
+The census against the integration with `53cbd83fc` included the new Docs app, its shared model package, the browser handoff and trial output readers, the refactored CSV parser, and the rematch replay guard. All 363 app TypeScript files and 858 changed product TypeScript files passed the symbol check after migration. Seven foundation package checks, 164 CSV cases and 216 XLSX cases passed. The CSV header writer uses the nonempty headings view with the low-level parser so the writer still receives a schema issue on failure.
+
+The `S.declareConstructor` callback for row decisions receives its parts schema as an argument. Its parser depends on that argument and the caller's parse options. It remains in the callback under the generic-schema rule.

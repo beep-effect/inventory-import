@@ -469,8 +469,8 @@ export const applyTrim: {
 } = dual(3, (rule: CsvTrimRule, cell: string, quoted: boolean): string =>
   CsvTrimRule.match(rule, {
     None: () => cell,
-    Unquoted: () => (quoted ? cell : CsvText.apply(cell)),
-    All: () => CsvText.apply(cell)
+    Unquoted: () => (quoted ? cell : CsvText.trim(cell)),
+    All: () => CsvText.trim(cell)
   })
 )
 

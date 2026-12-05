@@ -652,7 +652,11 @@ const pickedLines = (changed: ReadonlyArray<string>) =>
       ]
     : []
 
-/** The full check at the pre-write release gate. */
+/**
+ * The full check at the pre-write release gate.
+ *
+ * @category models
+ */
 export interface ReleaseCheckShape {
   readonly run: Effect.Effect<number, RepoError>
 }

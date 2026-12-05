@@ -35,7 +35,11 @@ export const conversationOf = perKey((key: string) =>
   )
 )
 
-/** The conversation while nobody is known yet: nothing to keep. */
+/**
+ * The conversation while nobody is known yet: nothing to keep.
+ *
+ * @category constructors
+ */
 export const noConversation = Atom.make<Conversation>(Conversation.empty)
 
 /** One table's assistant on screen: open or not, and what the person signed in has typed. */

@@ -192,6 +192,20 @@ const workerSignInSecret = Effect.gen(function* () {
   return O.isSome(givenSecret) ? givenSecret.value : (yield* Alchemy.Random("SignInSecret", { bytes: 32 })).text
 })
 
+/** The public origin, upstream listener and cookie settings for a persistent checkout. */
+const checkoutWebsite = Effect.fn("Inventory.checkoutWebsite")(function* (settings: {
+  readonly local: boolean
+  readonly kept: boolean
+  readonly dev: boolean
+}): Effect.fn.Return<
+  { readonly origin: O.Option<URL>; readonly port: O.Option<number>; readonly secureCookies: boolean },
+  Config.ConfigError
+> {
+  const origin = settings.local && settings.kept ? yield* Config.option(Config.URL("PORTLESS_URL")) : O.none()
+  const port = O.isSome(origin) ? yield* Config.option(Config.Port("PORT")) : O.none()
+  return { origin, port, secureCookies: !settings.dev || O.exists(origin, (url) => url.protocol === "https:") }
+})
+
 /** How the two Workers run and which local settings and collector they share. */
 const workerSettings = Effect.gen(function* () {
   const plan = yield* InfraStage
@@ -217,7 +231,8 @@ const workerSettings = Effect.gen(function* () {
           localWorkerName({ stage: plan.stage, worker: previewBuild ? `preview-${worker}` : worker, linkedWorktree })
         )
       : O.none()
-  return { dev, previewBuild, localSettings, localCollector, named, local }
+  const site = yield* checkoutWebsite({ local, kept, dev })
+  return { previewBuild, localSettings, localCollector, named, local, site }
 })
 
 /**
@@ -320,12 +335,12 @@ export const inventory = Effect.gen(function* () {
   // The model's Worker: no `workers.dev` address and no domain on any stage, so the binding below is the only way
   // in. Its Durable Objects keep the models' records, so a deploy that replaces it loses them. It is yielded before
   // the site’s Worker, which needs the binding. In local development each Worker listens on a separate port.
-  // The model Worker recognizes the site’s session using the shared database and sign-in secret. Its cookie must
-  // use Secure on deployed HTTPS stages and permit HTTP for local development.
+  // The model Worker recognizes the site’s session using the shared database and sign-in secret. Its cookie
+  // uses Secure on deployed stages and on local Portless HTTPS origins. Direct local HTTP permits an insecure cookie.
   // decision: 2026-11-26-model-worker-constructs-its-auth-service
   // decision: 2026-11-27-infrastructure-declares-the-shared-database
   // Hosted exports follow the site's stage rule. Local development gives both Workers the developer's collector.
-  const { dev, previewBuild, localSettings, localCollector, named, local } = yield* workerSettings
+  const { previewBuild, localSettings, localCollector, named, local, site } = yield* workerSettings
   const models = yield* ModelWorker.pipe(
     // The Worker provider also uses this policy to refuse in-place deletion of a Durable Object class.
     Alchemy.RemovalPolicy.protect(staging),
@@ -335,7 +350,7 @@ export const inventory = Effect.gen(function* () {
       modelWorkerEnv({
         database,
         secret: signInSecret,
-        secureCookies: !dev,
+        secureCookies: site.secureCookies,
         ...O.getSomesStruct({
           authDatabase: O.map(trial, ({ connection }) => connection),
           localTelemetry: localCollector
@@ -387,7 +402,11 @@ export const inventory = Effect.gen(function* () {
       ABUSE_LIMIT: Cloudflare.RateLimit("ABUSE_LIMIT", { namespaceId: 1001, simple: { limit: 30, period: 60 } }),
       // Each stage trusts its own address; none is kept by hand.
       BETTER_AUTH_URL: O.match(email, {
-        onNone: () => (previewBuild ? "http://localhost:4173" : Cloudflare.Worker.URL),
+        onNone: () =>
+          O.match(site.origin, {
+            onSome: (url) => url.origin,
+            onNone: () => (previewBuild ? "http://localhost:4173" : Cloudflare.Worker.URL)
+          }),
         onSome: ({ origin }) => origin
       }),
       ...O.match(trial, {
@@ -442,6 +461,7 @@ export const inventory = Effect.gen(function* () {
       })
     : Cloudflare.Website.Vite("Website", {
         ...websiteProps,
+        ...O.getSomesStruct({ dev: O.map(site.port, (port) => ({ port, strictPort: true })) }),
         rootDir: app,
         main: "src/server/worker.main.ts",
         assets

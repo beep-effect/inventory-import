@@ -900,7 +900,11 @@ export declare namespace AssertionsFinding {
     | Cast.Encoded
 }
 
-/** The ledger's file, from the root. */
+/**
+ * The assertions law's ledger file, relative to the repository root.
+ *
+ * @category constants
+ */
 export const assertionsLedger = ledgerShard("assertions")
 
 /**

@@ -34,7 +34,6 @@ export const SavedDecisions = S.Record(RowKey, RowDecision)
       encodeEffect: S.encodeEffect(schema)
     }))
   )
-/** The decoded value of `SavedDecisions`: every row's decision by row id (`row-56`). */
 export type SavedDecisions = typeof SavedDecisions.Type
 export declare namespace SavedDecisions {
   /**

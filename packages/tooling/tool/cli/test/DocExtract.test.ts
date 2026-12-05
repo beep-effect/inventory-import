@@ -23,8 +23,6 @@ import * as Str from "effect/String"
 import * as TestClock from "effect/testing/TestClock"
 
 import type { DocApi, DocDiagnostic, DocModule } from "@beep/doc-model/DocModel.schema"
-import type { DocApi, DocDiagnostic, DocModule } from "@beep/doc-model/DocModel.schema"
-import { DocLinkResolution, DocModel } from "@beep/doc-model/DocModel.schema"
 import { DocLinkResolution, DocModel } from "@beep/doc-model/DocModel.schema"
 
 import type { RepoError } from "../src/Cli.errors.ts"

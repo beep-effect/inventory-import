@@ -123,10 +123,10 @@ export const againstImport: {
    * ```ts
    * import { againstImport } from "@inventory/catalog-web/Draft/DraftNaming.rules"
    * import { Named } from "@inventory/catalog-web/Draft/values/Named.value"
-   * import { decisionOf } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+   * import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
    * import * as O from "effect/Option"
    *
-   * const decision = decisionOf({ accepted: ["uom"] })
+   * const decision = RowDecision.fromParts({ accepted: ["uom"] })
    * const named = Named.make({ rows: { "row-1": O.some(decision) } })
    *
    * O.isNone(againstImport(named, { "row-1": decision })) // => true
@@ -141,10 +141,10 @@ export const againstImport: {
    * ```ts
    * import { againstImport } from "@inventory/catalog-web/Draft/DraftNaming.rules"
    * import { Named } from "@inventory/catalog-web/Draft/values/Named.value"
-   * import { decisionOf } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+   * import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
    * import * as O from "effect/Option"
    *
-   * const decision = decisionOf({ accepted: ["uom"] })
+   * const decision = RowDecision.fromParts({ accepted: ["uom"] })
    * const named = Named.make({ rows: { "row-1": O.some(decision) } })
    *
    * O.isSome(againstImport({})(named)) // => true
@@ -173,10 +173,10 @@ export const saidByImport: {
    * ```ts
    * import { saidByImport } from "@inventory/catalog-web/Draft/DraftNaming.rules"
    * import { Named } from "@inventory/catalog-web/Draft/values/Named.value"
-   * import { decisionOf } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+   * import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
    * import * as O from "effect/Option"
    *
-   * const decision = decisionOf({ accepted: ["uom"] })
+   * const decision = RowDecision.fromParts({ accepted: ["uom"] })
    * const named = Named.make({ rows: { "row-1": O.some(decision) } })
    *
    * O.isSome(saidByImport(named, { "row-1": decision })) // => true
@@ -191,10 +191,10 @@ export const saidByImport: {
    * ```ts
    * import { saidByImport } from "@inventory/catalog-web/Draft/DraftNaming.rules"
    * import { Named } from "@inventory/catalog-web/Draft/values/Named.value"
-   * import { decisionOf } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+   * import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
    * import * as O from "effect/Option"
    *
-   * const decision = decisionOf({ accepted: ["uom"] })
+   * const decision = RowDecision.fromParts({ accepted: ["uom"] })
    * const named = Named.make({ rows: { "row-1": O.some(decision) } })
    *
    * O.isNone(saidByImport({})(named)) // => true
@@ -235,10 +235,10 @@ export const leaving: {
    * import { leaving } from "@inventory/catalog-web/Draft/DraftNaming.rules"
    * import { State } from "@inventory/catalog-web/Draft/values/State.value"
    * import { Named } from "@inventory/catalog-web/Draft/values/Named.value"
-   * import { decisionOf } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+   * import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
    * import * as O from "effect/Option"
    *
-   * const decision = decisionOf({ accepted: ["uom"] })
+   * const decision = RowDecision.fromParts({ accepted: ["uom"] })
    * const named = Named.make({ rows: { "row-1": O.some(decision) } })
    *
    * O.map(leaving(State.make({}), O.some(named)), (notice) => R.keys(notice.rows)) // => O.some(["row-1"])
@@ -255,10 +255,10 @@ export const leaving: {
    * import { leaving } from "@inventory/catalog-web/Draft/DraftNaming.rules"
    * import { State } from "@inventory/catalog-web/Draft/values/State.value"
    * import { Named } from "@inventory/catalog-web/Draft/values/Named.value"
-   * import { decisionOf } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+   * import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
    * import * as O from "effect/Option"
    *
-   * const decision = decisionOf({ accepted: ["uom"] })
+   * const decision = RowDecision.fromParts({ accepted: ["uom"] })
    * const named = Named.make({ rows: { "row-1": O.some(decision) } })
    *
    * O.map(leaving(O.none())(State.make({ leftOver: O.some(named) })), (notice) => R.keys(notice.rows)) // => O.some(["row-1"])
@@ -278,11 +278,11 @@ export const leaving: {
  * ```ts
  * import * as R from "effect/Record"
  * import * as O from "effect/Option"
- * import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+ * import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
  * import { Named } from "@inventory/catalog-web/Draft/values/Named.value"
  * import { eachOnce } from "@inventory/catalog-web/Draft/DraftNaming.rules"
  *
- * const named = Named.make({ rows: { "row-12": O.some(decisionFromFlags({ out: true })) }, beside: {}, theirs: {} })
+ * const named = Named.make({ rows: { "row-12": O.some(RowDecision.fromFlags({ out: true })) }, beside: {}, theirs: {} })
  * const merged = eachOnce([named, named])
  * R.keys(merged.rows)
  * // => ["row-12"]

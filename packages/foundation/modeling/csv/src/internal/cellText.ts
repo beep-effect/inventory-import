@@ -9,8 +9,21 @@ import { identity } from "effect/Function"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
-/** CsvTrimRule selects this transformation for cell text. */
-export const CsvText = {
-  apply: (text: string): string =>
-    Result.match(S.decodeResult(S.Trim)(text), { onFailure: () => text, onSuccess: identity })
-}
+import { withStatics } from "@beep/schema/SchemaUtils"
+
+import { $I } from "./identity.ts"
+
+/**
+ * Cell text after the reader applies its trim rule
+ *
+ * @category models
+ */
+export const CsvText = S.Trim.pipe(
+  $I.annotate("CsvText", { description: "Cell text after the reader applies its trim rule" }),
+  withStatics((schema) => {
+    const decodeResult = S.decodeResult(schema)
+    return {
+      trim: (text: string): string => Result.match(decodeResult(text), { onFailure: () => text, onSuccess: identity })
+    }
+  })
+)
