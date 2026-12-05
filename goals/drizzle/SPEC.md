@@ -107,8 +107,9 @@ a file sees nothing change, and no stored row is changed or lost.
       each with a row in `docs/commands.md`.
 - [x] Studio opens the `bun run dev` database on 127.0.0.1 and shows the `item` table, seen on screen.
 - [x] `bun run check` refuses `drizzle-orm` in a contract, domain, kernel or web package (test).
-- [ ] The messy sample through Confirm on a fresh database stores 155 items, a take-back removes them, and a second
-      import adds nothing, seen on screen at close.
+- [ ] The messy sample through Confirm on a fresh database stores 155 items; a second import of it adds nothing,
+      Review showing Already there 155 with nothing to confirm; a take-back removes the 155; each seen on screen at
+      close ([decision](decisions/2026-12-05-a-second-import-is-seen-in-review.md)).
 
 ## Decisions
 
