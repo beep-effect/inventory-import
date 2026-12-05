@@ -29,7 +29,7 @@
   "packages/tooling/tool/cli/src/commands/Laws/internal/effectImportsCode.ts": 12,
   "packages/tooling/tool/cli/src/commands/Laws/internal/failuresCode.ts": 18,
   "packages/tooling/tool/cli/src/commands/Laws/internal/identityChains.ts": 19,
-  "packages/tooling/tool/cli/src/commands/Laws/internal/identitySyntax.ts": 14,
+  "packages/tooling/tool/cli/src/commands/Laws/internal/identitySyntax.ts": 11,
   "packages/tooling/tool/cli/src/commands/Laws/internal/idiomsCode.ts": 6,
   "packages/tooling/tool/cli/src/commands/Laws/internal/ledger.ts": 6,
   "packages/tooling/tool/cli/src/commands/Laws/internal/listed.ts": 8,

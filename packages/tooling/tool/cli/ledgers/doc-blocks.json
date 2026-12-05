@@ -128,7 +128,7 @@
   "packages/tooling/tool/cli/src/commands/Laws/internal/identityCode.ts": 2,
   "packages/tooling/tool/cli/src/commands/Laws/internal/identityFix.ts": 1,
   "packages/tooling/tool/cli/src/commands/Laws/internal/identityModels.ts": 4,
-  "packages/tooling/tool/cli/src/commands/Laws/internal/identitySyntax.ts": 11,
+  "packages/tooling/tool/cli/src/commands/Laws/internal/identitySyntax.ts": 8,
   "packages/tooling/tool/cli/src/commands/Laws/internal/ledger.ts": 32,
   "packages/tooling/tool/cli/src/commands/Laws/internal/listed.ts": 25,
   "packages/tooling/tool/cli/src/commands/Laws/internal/moduleFoldersCode.ts": 4,

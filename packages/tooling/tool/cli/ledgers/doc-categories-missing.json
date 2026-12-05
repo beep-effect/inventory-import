@@ -207,7 +207,7 @@
   "packages/tooling/tool/cli/src/commands/Laws/internal/identityFix.ts": 4,
   "packages/tooling/tool/cli/src/commands/Laws/internal/identityModels.ts": 11,
   "packages/tooling/tool/cli/src/commands/Laws/internal/identityPackage.ts": 6,
-  "packages/tooling/tool/cli/src/commands/Laws/internal/identitySyntax.ts": 24,
+  "packages/tooling/tool/cli/src/commands/Laws/internal/identitySyntax.ts": 20,
   "packages/tooling/tool/cli/src/commands/Laws/internal/idiomsCode.ts": 7,
   "packages/tooling/tool/cli/src/commands/Laws/internal/importPathsCode.ts": 8,
   "packages/tooling/tool/cli/src/commands/Laws/internal/importsCode.ts": 3,
