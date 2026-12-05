@@ -231,6 +231,35 @@ const readSecret = { TURBO_CACHE_READ_TOKEN: "read" }
 const secretsOf = (environment: O.Option<unknown>) =>
   O.contains(environment, "turbo-cache-write") ? { ...readSecret, TURBO_CACHE_WRITE_TOKEN: "write" } : readSecret
 
+type Run = (typeof runs)[number]
+
+/** What a job's environment, token, mode and force read as on one run, as GitHub reads them. */
+const seenOn = (run: Run) => (job: Job) => {
+  const environment = evaluate({ github: run.github, vars })(job.environment ?? "")
+  const read = evaluate({ github: run.github, vars, secrets: secretsOf(environment) })
+  const env = cacheOf(job).env ?? {}
+  return {
+    environment,
+    token: read(String(env.TOKEN)),
+    mode: read(String(env.MODE)),
+    force: O.flatMap(forceOf(job), read)
+  }
+}
+
+const writing = { environment: "turbo-cache-write", token: "write", mode: "local:rw,remote:rw", force: "--force" }
+const reading = { environment: null, token: "read", mode: "local:rw,remote:r", force: "" }
+
+/** What they should read: the write settings on a run that writes, the read settings on any other. */
+const expectedOn = (run: Run) => (name: string) => {
+  const side = run.writes ? writing : reading
+  return {
+    environment: O.some(side.environment),
+    token: O.some(side.token),
+    mode: O.some(side.mode),
+    force: A.contains(forced, name) ? O.some(side.force) : O.none()
+  }
+}
+
 const byName = Str.Order
 
 layer(here)("the shared cache in ci.yml", (it) => {
@@ -272,25 +301,14 @@ layer(here)("the shared cache in ci.yml", (it) => {
           byName
         )
       ).toEqual(A.sort([...shared], byName))
-      for (const { run, github, writes: written } of runs) {
-        for (const [name, job] of cached) {
-          const environment = evaluate({ github, vars })(job.environment ?? "")
-          const context = { github, vars, secrets: secretsOf(environment) }
-          const env = cacheOf(job).env ?? {}
-          const seen = {
-            environment,
-            token: evaluate(context)(String(env.TOKEN)),
-            mode: evaluate(context)(String(env.MODE)),
-            force: O.flatMap(forceOf(job), evaluate(context))
-          }
-          expect(seen, `${name}, ${run}`).toEqual({
-            environment: O.some(written ? "turbo-cache-write" : null),
-            token: O.some(written ? "write" : "read"),
-            mode: O.some(written ? "local:rw,remote:rw" : "local:rw,remote:r"),
-            force: A.contains(forced, name) ? O.some(written ? "--force" : "") : O.none()
-          })
-        }
-      }
+      const cases = A.flatMap(runs, (run) =>
+        A.map(cached, ([name, job]) => ({
+          on: `${name}, ${run.run}`,
+          seen: seenOn(run)(job),
+          expected: expectedOn(run)(name)
+        }))
+      )
+      for (const { on, seen, expected } of cases) expect(seen, on).toEqual(expected)
     })
   )
 
