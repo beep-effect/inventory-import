@@ -9,6 +9,7 @@
  * @packageDocumentation
  */
 
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
@@ -48,14 +49,20 @@ export class NamedCell<A> {
    * The cell drawn for a value and its row: `None` when the value is no `A` or the row lacks a field the cell reads,
    * so the column says a mismatch rather than guessing.
    */
-  readonly element: (value: unknown, property: PropertyDescription, row: unknown) => O.Option<React.ReactElement>
+  readonly element: {
+    (property: PropertyDescription, row: unknown): (value: unknown) => O.Option<React.ReactElement>
+    (value: unknown, property: PropertyDescription, row: unknown): O.Option<React.ReactElement>
+  }
   /** The words a value reads in, where the cell says it in words: `None` for a value that is no `A`. */
   readonly words: O.Option<(value: unknown) => O.Option<string>>
   private constructor(
     schema: S.Codec<A, unknown>,
     isValue: (input: unknown) => input is A,
     reads: SchemaAST.Objects,
-    element: (value: unknown, property: PropertyDescription, row: unknown) => O.Option<React.ReactElement>,
+    element: {
+      (property: PropertyDescription, row: unknown): (value: unknown) => O.Option<React.ReactElement>
+      (value: unknown, property: PropertyDescription, row: unknown): O.Option<React.ReactElement>
+    },
     words: O.Option<(value: A) => string>
   ) {
     this.schema = schema
@@ -78,7 +85,14 @@ export class NamedCell<A> {
    *
    * @example NamedCell.of(S.Array(S.String), CommaList) // a list of texts in one comma line
    */
-  static readonly of = <A>(
+  static readonly of: {
+    <A>(schema: S.Codec<A, unknown>, cell: Component<CellProps<NoInfer<A>>>): NamedCell<A>
+    <A>(
+      schema: S.Codec<A, unknown>,
+      cell: Component<CellProps<NoInfer<A>>>,
+      words: (value: NoInfer<A>) => string
+    ): NamedCell<A>
+  } = <A>(
     schema: S.Codec<A, unknown>,
     cell: Component<CellProps<NoInfer<A>>>,
     words?: (value: NoInfer<A>) => string
@@ -89,7 +103,9 @@ export class NamedCell<A> {
       isValue,
       // No other fields: the cell reads its value alone.
       S.Struct({}).ast,
-      (value, property) => (isValue(value) ? O.some(React.createElement(cell, { value, property })) : O.none()),
+      dual(3, (value: unknown, property: PropertyDescription, _row: unknown): O.Option<React.ReactElement> =>
+        isValue(value) ? O.some(React.createElement(cell, { value, property })) : O.none()
+      ),
       O.fromUndefinedOr(words)
     )
   }
@@ -99,7 +115,19 @@ export class NamedCell<A> {
    * S.DateTimeUtc, AddedBy)`. The cell receives the declared fields alone, decoded from the row; a row that lacks one,
    * or holds it as another type, draws a mismatch, and the definition's check refuses such a column beforehand.
    */
-  static readonly reading = <const Fields extends S.Struct.Fields, A>(
+  static readonly reading: {
+    <const Fields extends S.Struct.Fields, A>(
+      fields: Fields,
+      schema: S.Codec<A, unknown>,
+      cell: Component<CellReadingProps<NoInfer<A>, S.Struct.Type<NoInfer<Fields>>>>
+    ): NamedCell<A>
+    <const Fields extends S.Struct.Fields, A>(
+      fields: Fields,
+      schema: S.Codec<A, unknown>,
+      cell: Component<CellReadingProps<NoInfer<A>, S.Struct.Type<NoInfer<Fields>>>>,
+      words: (value: NoInfer<A>) => string
+    ): NamedCell<A>
+  } = <const Fields extends S.Struct.Fields, A>(
     fields: Fields,
     schema: S.Codec<A, unknown>,
     cell: Component<CellReadingProps<NoInfer<A>, S.Struct.Type<NoInfer<Fields>>>>,
@@ -112,10 +140,11 @@ export class NamedCell<A> {
       schema,
       isValue,
       projected.ast,
-      (value, property, row) =>
+      dual(3, (value: unknown, property: PropertyDescription, row: unknown): O.Option<React.ReactElement> =>
         isValue(value)
           ? O.map(readFields(row), (read) => React.createElement(cell, { value, property, fields: read }))
-          : O.none(),
+          : O.none()
+      ),
       O.fromUndefinedOr(words)
     )
   }

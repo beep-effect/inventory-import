@@ -403,7 +403,7 @@ export const attacks = () => {
     schema: S.String,
     isValue: P.isString,
     reads: S.Struct({}).ast,
-    element: () => O.none(),
+    element: NamedCell.of(S.String, Text).element,
     words: O.none()
   }
 

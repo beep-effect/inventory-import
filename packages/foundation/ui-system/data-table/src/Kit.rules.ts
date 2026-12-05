@@ -262,9 +262,15 @@ const withinPolicy: {
 class ValueEntry {
   readonly #valueEntry = "ValueEntry"
   readonly type: ValueType<unknown, PropertyTypeKind>
-  readonly draw: (value: unknown, property: PropertyDescription, floor: DataTypeEntries) => Drawn
+  readonly draw: {
+    (property: PropertyDescription, floor: DataTypeEntries): (value: unknown) => Drawn
+    (value: unknown, property: PropertyDescription, floor: DataTypeEntries): Drawn
+  }
   /** Draws a total its value type refuses through the entry's total cell; `Mismatch` when it has none. */
-  readonly drawTotal: (value: unknown, property: PropertyDescription) => Drawn
+  readonly drawTotal: {
+    (property: PropertyDescription): (value: unknown) => Drawn
+    (value: unknown, property: PropertyDescription): Drawn
+  }
   /** `None` when the entry only makes the value type known: the floor of its data type draws and offers. */
   readonly offers: O.Option<Offers>
   /** The offers its data type's policy row forbids, dropped from `offers`. */
@@ -278,8 +284,14 @@ class ValueEntry {
   readonly words: O.Option<(value: unknown) => O.Option<string>>
   constructor(
     type: ValueType<unknown, PropertyTypeKind>,
-    draw: (value: unknown, property: PropertyDescription, floor: DataTypeEntries) => Drawn,
-    drawTotal: (value: unknown, property: PropertyDescription) => Drawn,
+    draw: {
+      (property: PropertyDescription, floor: DataTypeEntries): (value: unknown) => Drawn
+      (value: unknown, property: PropertyDescription, floor: DataTypeEntries): Drawn
+    },
+    drawTotal: {
+      (property: PropertyDescription): (value: unknown) => Drawn
+      (value: unknown, property: PropertyDescription): Drawn
+    },
     offers: O.Option<Offers>,
     problems: ReadonlyArray<ValueTypeProblem>,
     writes: O.Option<ValueFormat>,
@@ -331,7 +343,10 @@ class CellEntry {
    * Draws a present value: `Shown` only when the column's property type and the cell's own schema both admit it (and
    * the row holds every field it reads), otherwise a `Mismatch`.
    */
-  readonly draw: (value: unknown, property: PropertyDescription, row: unknown) => Drawn
+  readonly draw: {
+    (property: PropertyDescription, row: unknown): (value: unknown) => Drawn
+    (value: unknown, property: PropertyDescription, row: unknown): Drawn
+  }
   /** Its words for a value, when it says one in words; `None` for a value its schema does not admit. */
   readonly words: O.Option<(value: unknown) => O.Option<string>>
   constructor(
@@ -339,7 +354,10 @@ class CellEntry {
     type: PropertyType,
     valueType: O.Option<ValueTypeApiName>,
     reads: ReadonlyArray<CellRead>,
-    draw: (value: unknown, property: PropertyDescription, row: unknown) => Drawn,
+    draw: {
+      (property: PropertyDescription, row: unknown): (value: unknown) => Drawn
+      (value: unknown, property: PropertyDescription, row: unknown): Drawn
+    },
     words: O.Option<(value: unknown) => O.Option<string>>
   ) {
     this.name = name
@@ -398,7 +416,13 @@ export type CellFor<Cells, V> = {
 }[Extract<keyof Cells, string>]
 
 // One value type's entry, as `Kit.valueType` makes it.
-const valueEntryOf = <A, T extends PropertyTypeKind>(type: ValueType<A, T>, entry?: Entry<A, T>): ValueEntry => {
+const valueEntryOf: {
+  <A, T extends PropertyTypeKind>(type: ValueType<A, T>): ValueEntry
+  <A, T extends PropertyTypeKind>(
+    type: ValueType<A, T> & OneDataType<NoInfer<T>>,
+    entry: Entry<NoInfer<A>, NoInfer<T>>
+  ): ValueEntry
+} = <A, T extends PropertyTypeKind>(type: ValueType<A, T>, entry?: Entry<A, T>): ValueEntry => {
   // Built once for the entry, never on a draw.
   const is = S.is(type.schema)
   const mismatch = mismatchOf(type.identity, type.dataType)
@@ -406,8 +430,10 @@ const valueEntryOf = <A, T extends PropertyTypeKind>(type: ValueType<A, T>, entr
     onNone: () =>
       new ValueEntry(
         type,
-        (value, property, floor) => (is(value) ? drawByDataType(floor, type.dataType, value, property) : mismatch()),
-        mismatch,
+        dual(3, (value: unknown, property: PropertyDescription, floor: DataTypeEntries): Drawn =>
+          is(value) ? drawByDataType(floor, type.dataType, value, property) : mismatch()
+        ),
+        dual(2, (_value: unknown, _property: PropertyDescription): Drawn => mismatch()),
         O.none(),
         [],
         O.none(),
@@ -441,11 +467,14 @@ const entryOf: {
     const policy = withinPolicy(type.dataType, entry)
     return new ValueEntry(
       type,
-      (value, property) =>
+      dual(3, (value: unknown, property: PropertyDescription, _floor: DataTypeEntries): Drawn =>
         is(value) && isValueOf(property.definition.dataType)(value)
           ? Drawn.Shown({ element: element(entry.cell, value, property) })
-          : mismatch(),
-      (value, property) => totalOf(entry.total, type.dataType, value, property, mismatch),
+          : mismatch()
+      ),
+      dual(2, (value: unknown, property: PropertyDescription): Drawn =>
+        totalOf(entry.total, type.dataType, value, property, mismatch)
+      ),
       O.some(policy.kept),
       A.map(A.match(policy.dropped, { onEmpty: () => [], onNonEmpty: (offers) => [offers] }), (offers) =>
         ValueTypeProblem.cases.OffersOutsidePolicy.make({ identity: type.identity, dataType: type.dataType, offers })
@@ -506,13 +535,14 @@ const register: {
                 }
               )
             })),
-            (drawn, property, row) =>
+            dual(3, (drawn: unknown, property: PropertyDescription, row: unknown): Drawn =>
               isValueOf(property.definition.dataType)(drawn)
                 ? O.match(cell.element(drawn, property, row), {
                     onNone: mismatch,
                     onSome: (element) => Drawn.Shown({ element })
                   })
-                : mismatch(),
+                : mismatch()
+            ),
             cell.words
           )
         })
@@ -568,9 +598,12 @@ export class Kit<Cells extends CellsShape = {}> {
   }
 
   /** Draws a present value through the floor of its data type: its guard, then its cell, or a `Mismatch`. */
-  drawByDataType(tag: PropertyTypeKind, value: unknown, property: PropertyDescription): Drawn {
-    return drawByDataType(this.byDataType, tag, value, property)
-  }
+  readonly drawByDataType: {
+    (value: unknown, property: PropertyDescription): (tag: PropertyTypeKind) => Drawn
+    (tag: PropertyTypeKind, value: unknown, property: PropertyDescription): Drawn
+  } = dual(3, (tag: PropertyTypeKind, value: unknown, property: PropertyDescription): Drawn =>
+    drawByDataType(this.byDataType, tag, value, property)
+  )
 
   /** The words the floor of a data type says a value in, when it says one in words. */
   wordsByDataType(tag: PropertyTypeKind): O.Option<(value: unknown) => O.Option<string>> {
