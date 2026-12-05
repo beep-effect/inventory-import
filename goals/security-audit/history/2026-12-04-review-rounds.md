@@ -124,3 +124,17 @@ The panel reviewed `be861f94f` against `0e89bae39`. Its changed and full reposit
 The model refusal tests exercised both the public and service-binding paths with a member suffix. Each produced one line containing the canonical route and verified actor, organization and role. The site's HTTP spans redacted both the member parameter and the read query. All 25 focused model tests, 40 inventory tests and the local Workerd upgrade test passed. The mutation command's live inventory included the guarded Worker retry mutation.
 
 The provider fixture verified outgoing SQLite and legacy KV storage declarations and a binding to an external namespace. It refused binding swaps, alias removal, ambiguous IDs and unknown owned storage backends before upload. The same four core refusal cases failed against the Round 6 provider. All 96 passing patch tests, the guarded retry mutation and all 14 patch omission proofs succeeded, with one existing skip. These were synthetic provider calls.
+
+## Round 8
+
+Three independent reviewers covered the ten roles on `b64186b05`. Its changed and full repository checks passed all 432 tasks. The focused reruns covered 40 inventory tests, 25 model tests, 57 export and plan tests and 51 dependency patch tests.
+
+| Finding | Evidence and required repair |
+| --- | --- |
+| The provider's final acknowledgment collapsed binding names by class. | A response could lose an alias or swap names after a single PUT and still report success. Compare the final per-name topology, physical identities and owned backends against the last verified pre-upload observation. Retry only the reads within a bounded window. |
+| Route-local redaction required a successful route match. | Unmatched model paths and undeclared model names could enter application trace fields. Use a bounded telemetry representation before the router can fail and test the early refusals. |
+| Cloudflare can record a member-bearing path before the Worker runs. | Benjamin chose to preserve native observability, put the member in the redacted query for new clients, and forward a canonical internal path. The public legacy path remains supported. Cloudflare can still see incoming paths supplied by older clients or arbitrary callers. |
+
+The guarded update now compares the last pre-upload observation with the upload receipt and the live resource after upload, including the final observation before reporting success. When the receipt identifies an immutable version, the provider verifies its bindings as well. Five post-upload regressions failed against the Round 7 provider. The revised provider passed 45 focused tests, the one-PUT retry mutation, and its omission proof. These checks used synthetic provider responses.
+
+A native Chromium WebSocket against local Workerd received a data chunk for each matching member, using the new query form and the legacy path. Both stale-member cases received the typed refusal and no chunk. The ordinary RPC call also passed. The app telemetry tests checked early routing failures, undeclared model names and redaction of both query values, including in the error cause. The local checks passed 56 focused app tests, 31 shared observability tests and 40 infrastructure declaration tests. Wrangler's pinned parser accepted query-string redaction. All 15 dependency patch omission proofs passed. No hosted logs, staged records or production data were read.

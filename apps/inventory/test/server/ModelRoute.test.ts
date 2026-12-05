@@ -202,32 +202,53 @@ layer(App)("the route a page reaches the models by", (it) => {
   )
 
   it.effect(
-    "forwards the member from the socket address and refuses an upgrade without one",
+    "forwards the member from query and legacy socket addresses",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
-      const elsewhere = yield* sent("/api/model/usage/member/mem_marcus", {
-        method: "GET",
-        headers: { ...from("Own"), ...upgrade }
-      })
-      expect([elsewhere.status, elsewhere.forwarded]).toEqual([
-        204,
-        [{ model: "usage", path: "/api/model/usage/member/mem_marcus", addressedMember: O.some("mem_marcus") }]
-      ])
-      const nobody = yield* sent("/api/model/usage/member", {
-        method: "GET",
-        headers: { ...from("Own"), ...upgrade }
-      })
-      expect([nobody.status, nobody.forwarded]).toEqual([404, []])
+      for (const [suffix, query] of [
+        ["", "?member=mem_marcus"],
+        ["/mem_marcus", ""],
+        ["/mem_marcus", "?member=mem_marcus"]
+      ]) {
+        const path = `/api/model/usage/member${suffix}`
+        const answer = yield* sent(`${path}${query}`, { method: "GET", headers: { ...from("Own"), ...upgrade } })
+        expect([answer.status, answer.forwarded]).toEqual([
+          204,
+          [{ model: "usage", path, addressedMember: O.some("mem_marcus") }]
+        ])
+      }
     })
   )
 
   it.effect(
-    "answers a live read whose address names no member as not found",
+    "refuses missing, malformed, duplicate and conflicting assertions on socket addresses",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
-      const read = yield* sent("/api/model/usage/member/not.a.member", {
-        method: "GET",
-        headers: { ...from("Own"), ...upgrade }
-      })
-      expect([read.status, read.forwarded]).toEqual([404, []])
+      for (const suffix of [
+        "",
+        "/not.a.member",
+        "?member=",
+        "?member=not.a.member",
+        "?member=mem_marcus&member=mem_marcus",
+        "/mem_dana?member=mem_marcus",
+        "/not.a.member?member=mem_marcus",
+        "/mem_marcus?member=not.a.member"
+      ]) {
+        const read = yield* sent(`/api/model/usage/member${suffix}`, {
+          method: "GET",
+          headers: { ...from("Own"), ...upgrade }
+        })
+        expect([read.status, read.forwarded]).toEqual([404, []])
+      }
+    })
+  )
+
+  it.effect(
+    "keeps ordinary RPC calls on the normal session boundary",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
+      for (const suffix of ["?member=mem_dana", "/mem_dana"]) {
+        const call = yield* sent(`/api/model/usage/member${suffix}`, { method: "POST", headers: from("Own") })
+        expect(call.status).toBe(204)
+        expect(call.forwarded[0]?.addressedMember).toEqual(O.none())
+      }
     })
   )
 })

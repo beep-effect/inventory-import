@@ -2,8 +2,8 @@
  * THE FORWARDING ROUTE (host-04, host-14). A member's page reaches each of the app's models on this origin at the
  * model's own address, `/api/model/<model>/member` (`/api/model/usage/member`; "A model's address", Benjamin,
  * 2026-11-29): a call is a POST there (or at a live read's address), and a live read is a WebSocket upgrade at
- * `/api/model/<model>/member/<member id>` (Benjamin, 2026-11-26: "Member id in the socket's address"; the library puts
- * the read itself in the query, `?read=`). Each is handed to the member Api of the model it names (`Models.member`),
+ * `/api/model/<model>/member?member=<member id>`. Older pages may still use a path suffix for the member. The library
+ * puts the read itself in `read`. Each is handed to the member Api of the model it names (`Models.member`),
  * and to nothing else: a name the model's Worker does not host (`HostedModel`) is not found, and no path here reaches a
  * server Api, which only the site's own code holds (`Models.usageServer`).
  *
@@ -15,6 +15,7 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
@@ -29,7 +30,7 @@ import { Invariant } from "@inventory/kernel/Invariant"
 import { RequestSource } from "@inventory/kernel/SameOrigin"
 import { HostedModel } from "@inventory/model-app/HostedModel"
 
-import { modelRoutePrefix } from "../api/Model.contract.ts"
+import { modelLiveMemberParam, modelRoutePrefix } from "../api/Model.contract.ts"
 import { $I } from "../internal/identity.ts"
 import { Models } from "./Models.service.ts"
 import { logRefused, requestSourceOf } from "./SameOrigin.layer.ts"
@@ -84,6 +85,23 @@ const addressedNow = Effect.flatMap(HttpRouter.params, S.decodeUnknownEffect(Add
   )
 )
 
+/** The query and legacy suffix must agree when a socket address supplies both. */
+const memberAt = ({
+  request,
+  suffix
+}: {
+  readonly request: HttpServerRequest.HttpServerRequest
+  readonly suffix: O.Option<string>
+}): O.Option<MemberId> =>
+  O.flatMap(HttpServerRequest.toURL(request), (url) => {
+    const candidates = url.searchParams.getAll(modelLiveMemberParam)
+    if (candidates.length > 1) return O.none()
+    const query = A.head(candidates)
+    if (O.isNone(suffix)) return O.flatMap(query, S.decodeOption(MemberId))
+    const legacy = S.decodeOption(MemberId)(suffix.value)
+    return O.isNone(query) ? legacy : O.filter(legacy, (id) => id === query.value)
+  })
+
 /**
  * One request judged before forwarding. Its path names the model and, for a live read, the addressed member.
  */
@@ -105,14 +123,14 @@ const forward = (models: Models["Service"]) =>
     const model = named.value
     if (!upgrade) return yield* models.member({ model, request, addressedMember: O.none() })
     // A live read is one member's: its address must name them.
-    const member = O.flatMap(addressed.member, S.decodeOption(MemberId))
+    const member = memberAt({ request, suffix: addressed.member })
     if (O.isNone(member)) return HttpServerResponse.empty({ status: 404 })
     return yield* models.member({ model, request, addressedMember: member })
   })
 
 /**
- * The route on the app's router: `/api/model/:model/member` for calls, `/api/model/:model/member/:member` for a live
- * read (and the calls of the client a live read is opened on). The former address (`/api/model/member`) returns 404.
+ * The route on the app's router. Calls and upgrades reach `/api/model/:model/member`. A legacy address can still
+ * supply the member as a suffix.
  */
 // Named so the linter does not read it as a React hook (pattern 6 in docs/patterns.md).
 const withRouter = HttpRouter.use
@@ -122,8 +140,6 @@ export const ModelRoute = withRouter(
     const models = yield* Models
     const answer = forward(models)
     yield* router.add("*", memberRoute, Effect.flatMap(addressedNow, answer))
-    yield* router.add("*", `${memberRoute}/:member`, Effect.flatMap(addressedNow, answer), {
-      redactedParams: ["member"]
-    })
+    yield* router.add("*", `${memberRoute}/:member`, Effect.flatMap(addressedNow, answer))
   })
 )

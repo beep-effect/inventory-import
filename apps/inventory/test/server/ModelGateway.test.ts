@@ -235,30 +235,33 @@ describe("the allowance's gateway over the binding to the model's Worker", () =>
   )
 
   it.effect(
-    "replaces a supplied address assertion with the route's member and strips it from a POST",
+    "forwards both socket address forms on the canonical binding path with only the internal member assertion",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
-      const seen = MutableRef.make<ReadonlyArray<O.Option<string>>>([])
+      const seen = MutableRef.make<ReadonlyArray<{ readonly path: string; readonly member: O.Option<string> }>>([])
       const binding = answeredBy(
         Effect.gen(function* () {
-          const { headers } = yield* HttpServerRequest.HttpServerRequest
-          MutableRef.update(seen, A.append(Headers.get(headers, addressedMemberHeader)))
+          const { headers, url } = yield* HttpServerRequest.HttpServerRequest
+          MutableRef.update(seen, A.append({ path: url, member: Headers.get(headers, addressedMemberHeader) }))
           return HttpServerResponse.empty({ status: 204 })
         })
       )
       const context = yield* Layer.build(Models.overBinding(binding))
       const models = Context.get(context, Models)
       const headers = { [addressedMemberHeader]: "mem_supplied" }
-      const post = HttpServerRequest.fromWeb(
-        new Request(`http://localhost${modelRoutePrefix}/usage/member`, { method: "POST", headers })
-      )
-      const upgrade = HttpServerRequest.fromWeb(
-        new Request(`http://localhost${modelRoutePrefix}/usage/member/${ana.id}`, {
-          headers: { ...headers, upgrade: "websocket" }
-        })
-      )
+      const path = `http://localhost${modelRoutePrefix}/usage/member`
+      const post = HttpServerRequest.fromWeb(new Request(`${path}?member=${ana.id}`, { method: "POST", headers }))
       yield* models.member({ model: "usage", request: post, addressedMember: O.none() })
-      yield* models.member({ model: "usage", request: upgrade, addressedMember: O.some(ana.id) })
-      expect(MutableRef.get(seen)).toEqual([O.none(), O.some(ana.id)])
+      for (const suffix of [`/${ana.id}?read=fixture%2Bframe`, `?member=${ana.id}&read=fixture%2Bframe`]) {
+        const upgrade = HttpServerRequest.fromWeb(
+          new Request(`${path}${suffix}`, { headers: { ...headers, upgrade: "websocket" } })
+        )
+        yield* models.member({ model: "usage", request: upgrade, addressedMember: O.some(ana.id) })
+      }
+      expect(MutableRef.get(seen)).toEqual([
+        { path: "/usage/member", member: O.none() },
+        { path: "/usage/member?read=fixture%2Bframe", member: O.some(ana.id) },
+        { path: "/usage/member?read=fixture%2Bframe", member: O.some(ana.id) }
+      ])
     }, Effect.scoped)
   )
 

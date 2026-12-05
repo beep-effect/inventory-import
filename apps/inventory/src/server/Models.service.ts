@@ -27,7 +27,6 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
-import * as Str from "effect/String"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as Headers from "effect/http/Headers"
 import * as HttpClient from "effect/http/HttpClient"
@@ -126,7 +125,7 @@ import { SessionSaidPerCall } from "@inventory/usage-domain/Actor/Session.middle
 import { UsageServerApi } from "@inventory/usage-domain/Usage.api"
 import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
 
-import { modelRoutePrefix } from "../api/Model.contract.ts"
+import { modelLiveMemberParam } from "../api/Model.contract.ts"
 import { $I } from "../internal/identity.ts"
 
 /** The client of the usage model's server Api (`TakeCall`), which only the site's own code holds. */
@@ -170,6 +169,18 @@ export interface MemberCall {
   readonly model: HostedModel
   readonly request: HttpServerRequest.HttpServerRequest
   readonly addressedMember: O.Option<MemberId>
+}
+
+/** The model needs the read, with the gateway's assertion supplied only in its internal header. */
+const memberForwardPath = ({ model, request }: Pick<MemberCall, "model" | "request">): string => {
+  const path = memberPathOf(model)
+  return O.match(HttpServerRequest.toURL(request), {
+    onNone: () => path,
+    onSome: (url) => {
+      url.searchParams.delete(modelLiveMemberParam)
+      return `${path}${url.search}`
+    }
+  })
 }
 
 /** The model's Worker did not answer over the binding: a fault of the platform, said as a 502. */
@@ -251,12 +262,7 @@ export class Models extends Context.Service<Models, ModelsShape>()($I.id("Models
               )
             )
           )
-          // The path past the route's prefix is the model Worker's own: `/usage/member`, or `/usage/member/<id>` for a
-          // live read.
-          const path = O.match(HttpServerRequest.toURL(request), {
-            onNone: () => memberPathOf(model),
-            onSome: (at) => `${Str.slice(modelRoutePrefix.length)(at.pathname)}${at.search}`
-          })
+          const path = memberForwardPath({ model, request })
           const forwarded = new Request(`${bound}${path}`, source)
           // Only the site's route may assert the member in an upgrade's address.
           forwarded.headers.delete(addressedMemberHeader)
@@ -348,7 +354,10 @@ export class Models extends Context.Service<Models, ModelsShape>()($I.id("Models
             onSome: (id) => Headers.set(request.headers, addressedMemberHeader, id)
           })
           return yield* serveMemberRequest({ model, fetch: members[model].fetch }).pipe(
-            Effect.provideService(HttpServerRequest.HttpServerRequest, request.modify({ headers })),
+            Effect.provideService(
+              HttpServerRequest.HttpServerRequest,
+              request.modify({ headers, url: memberForwardPath({ model, request }) })
+            ),
             Effect.scoped,
             Effect.catch(() =>
               Effect.as(

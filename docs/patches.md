@@ -37,9 +37,13 @@ The Alchemy deploy and Cloudflare provider patches protect the staged inventory 
 The repeatable `--retain-protected-resource` flag selects the exact declarations. Before a guarded deploy
 applies its plan, the providers read the D1 UUID, the Worker's immutable script tag, and its Durable Object
 namespace IDs in the selected account. Both unchanged and updating resources must pass. A D1 update repeats the
-UUID lookup and refuses name recovery. A Worker update repeats its identity check before the upload and verifies
-the retained IDs in the upload and settings results. A guarded update keeps each Durable Object binding name linked
-to its verified namespace ID and the same class, script, dispatch namespace and environment. Removing an alias or
+UUID lookup and refuses name recovery. A guarded Worker update checks its immutable script ID, each named
+Durable Object binding and each owned backend before upload. It compares the same values with the upload receipt
+where available and with live observations after upload and again before recording success. When the receipt
+identifies an immutable version, the provider also verifies that version's bindings. A read that has not propagated
+gets at most two retries. The upload is issued once, and a failed post-upload check reports that the upload succeeded
+but its effects could not be verified. Each binding name keeps its verified namespace ID, class, script, dispatch
+namespace and environment. Removing an alias or
 swapping two binding names changes that topology. Owned namespaces require an explicit backend from Cloudflare's
 registry. The upload uses that backend, including legacy KV, when the declaration omits storage. An absent, null or
 conflicting backend blocks the upload. External targets must match their registry identities and keep their binding

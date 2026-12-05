@@ -62,7 +62,7 @@ import { TraceId, referenceHeader } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 import { RequestSource } from "@inventory/kernel/SameOrigin"
 
-import { OtlpSignal, OtlpStatus, otlpPrefix, otlpSignalPath, otlpStatusPath } from "../api/Otlp.contract.ts"
+import { OtlpSignal, OtlpStatus, otlpSignalPath, otlpStatusPath } from "../api/Otlp.contract.ts"
 import type { RequestExports } from "./RequestTelemetry.service.ts"
 import { Collector } from "./RequestTelemetry.service.ts"
 import { requestSourceOf } from "./SameOrigin.layer.ts"
@@ -222,11 +222,11 @@ export const RequestReference = HttpRouter.middleware(
 
 /**
  * How the HTTP layer traces requests: each server span is named by method and route ("GET /api/v1/activity"), never
- * by a full path whose ids would make every name unique; the browser's telemetry requests are not traced at all.
+ * by a full path whose ids would make every name unique.
  */
-export const HttpTracing = Layer.mergeAll(
-  Layer.succeed(HttpMiddleware.TracerDisabledWhen, (request) => Str.startsWith(otlpPrefix)(request.url)),
-  Layer.succeed(HttpMiddleware.SpanNameGenerator, (request) => `${request.method} ${routeOf(request.url)}`)
+export const HttpTracing = Layer.succeed(
+  HttpMiddleware.SpanNameGenerator,
+  (request) => `${request.method} ${routeOf(request.url)}`
 )
 
 // Named so the linter does not read it as a React hook (pattern 6 in docs/patterns.md).

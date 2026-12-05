@@ -33,3 +33,5 @@ Use the [review and fix loop](../../.agents/skills/quality-review-fix-loop/SKILL
 ## Decisions
 
 The [security standard](../../docs/standards/security.md) governs the app. Benjamin [chose separate staging credentials](../../explorations/ideal-architecture/decisions/2026-12-04-isolate-staging-from-pull-request-previews.md) during this review.
+
+Benjamin [chose to preserve provider telemetry and move the live-read member into the redacted query](../../explorations/ideal-architecture/decisions/2026-12-05-keep-cloudflare-telemetry-and-redact-the-live-read-member-query.md).

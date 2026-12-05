@@ -138,6 +138,12 @@ reach: kit
   so beside the layer). Off by default, and never in a production build. Check: a production build holds no
   DevTools address.
 
+### Live-read addresses in telemetry
+
+New live-read clients use a canonical member path with the member ID and read payload in the query. The site checks the member against the session and sends the model Worker a canonical path and a checked assertion. Keep query-string redaction enabled on both Workers. Application logs and spans use bounded route names for refused and unmatched model requests.
+
+Cloudflare can collect the public request path before the application's redaction runs. It can therefore record a member suffix sent by an older client or arbitrary text a caller puts in a path. The existing public suffix route remains available for older clients. Benjamin chose this compatibility and monitoring tradeoff in the [live-read telemetry decision](../../explorations/ideal-architecture/decisions/2026-12-05-keep-cloudflare-telemetry-and-redact-the-live-read-member-query.md).
+
 ## Metrics
 
 - **Every instrument is declared once, in a `.metrics.ts` file**, and nothing else is in that file: a counter or a
@@ -180,4 +186,3 @@ reach: kit
 - **One browser runtime under hot reload.** `Api.runtime.ts` disposes the runtime it replaces
   (`import.meta.hot.dispose`), so an edit in development leaves one DevTools socket and one model WebSocket. Check:
   by hand, in DevTools' network panel after an edit; no test.
-

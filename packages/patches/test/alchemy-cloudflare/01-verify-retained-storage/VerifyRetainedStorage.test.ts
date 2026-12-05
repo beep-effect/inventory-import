@@ -182,9 +182,12 @@ const priorWorker = ({
 
 type TestServices = Layer.Success<typeof providers>
 
-type TopologyRead = {
-  readonly initial: ReadonlyArray<unknown>
-  readonly later: ReadonlyArray<unknown>
+type TopologyRead<A = ReadonlyArray<unknown>> = {
+  readonly initial: A
+  readonly later: A
+  readonly firstAfterPut: A
+  readonly afterPut: A
+  readonly terminal: A
 }
 
 type TopologyFixture = {
@@ -192,9 +195,49 @@ type TopologyFixture = {
   readonly stored: Workers.Worker["Attributes"]["durableObjectNamespaces"]
   readonly settings: TopologyRead
   readonly registry: TopologyRead
+  readonly workerTag: TopologyRead<string>
+  readonly uploadTag: string
+  readonly uploadVersion: string | undefined
+  readonly receiptExports: unknown
+  readonly versionBindings: ReadonlyArray<unknown>
 }
 
-const repeatedRead = (rows: ReadonlyArray<unknown>): TopologyRead => ({ initial: rows, later: rows })
+const repeatedRead = <A>(value: A): TopologyRead<A> => ({
+  initial: value,
+  later: value,
+  firstAfterPut: value,
+  afterPut: value,
+  terminal: value
+})
+
+const afterUploadRead = <A>({ before, after }: { readonly before: A; readonly after: A }): TopologyRead<A> => ({
+  ...repeatedRead(before),
+  firstAfterPut: after,
+  afterPut: after,
+  terminal: after
+})
+
+const topologyPut = `PUT ${scriptPath}/${workerName}`
+const topologyDeployments = `GET ${scriptPath}/${workerName}/deployments`
+const syntheticVersionId = "70000000-0000-0000-0000-000000000001"
+const topologyVersionRead = `GET ${scriptPath}/${workerName}/versions/${syntheticVersionId}`
+
+const readTopology = <A>({
+  preceding,
+  route,
+  values
+}: {
+  readonly preceding: ReadonlyArray<string>
+  readonly route: string
+  readonly values: TopologyRead<A>
+}): A => {
+  if (A.contains(preceding, topologyDeployments)) return values.terminal
+  if (A.contains(preceding, topologyPut)) {
+    const reads = A.filter(preceding, (request) => request === route)
+    return reads.length === 2 ? values.firstAfterPut : values.afterPut
+  }
+  return A.contains(preceding, route) ? values.later : values.initial
+}
 
 const ownedBinding = { type: "durable_object_namespace", name: "ISLAND", className: "Island" } as const
 const secondBinding = { ...ownedBinding, name: "SECOND", className: "Second" } as const
@@ -237,10 +280,16 @@ const ownedTopology = {
   desired: [ownedBinding],
   stored: worker.durableObjectNamespaces,
   settings: repeatedRead([ownedSettings]),
-  registry: repeatedRead([sqliteNamespace])
+  registry: repeatedRead([sqliteNamespace]),
+  workerTag: repeatedRead(workerId),
+  uploadTag: workerId,
+  uploadVersion: undefined,
+  receiptExports: undefined,
+  versionBindings: [ownedSettings]
 } satisfies TopologyFixture
 const twoNamespaces = { Island: namespaceId, Second: secondNamespaceId }
 const externalTopology = {
+  ...ownedTopology,
   desired: [ownedBinding, foreignBinding],
   stored: twoNamespaces,
   settings: repeatedRead([ownedSettings, foreignSettings]),
@@ -301,7 +350,7 @@ const refusedTopologies = [
   {
     ...ownedTopology,
     description: "refuses when the last settings read reports a new alias",
-    settings: { initial: [ownedSettings], later: [ownedSettings, { ...ownedSettings, name: "NEW_ALIAS" }] },
+    settings: { ...repeatedRead([ownedSettings]), later: [ownedSettings, { ...ownedSettings, name: "NEW_ALIAS" }] },
     refusal: changedTopology
   },
   {
@@ -343,14 +392,115 @@ const refusedTopologies = [
   {
     ...ownedTopology,
     description: "refuses when the last registry read no longer reports an owned backend",
-    registry: { initial: [sqliteNamespace], later: [ownedNamespace] },
+    registry: { ...repeatedRead([sqliteNamespace]), later: [ownedNamespace] },
     refusal: unverifiedNamespaces
   },
   {
     ...ownedTopology,
     description: "refuses when the last registry read reports a different backend",
-    registry: { initial: [sqliteNamespace], later: [kvNamespace] },
+    registry: { ...repeatedRead([sqliteNamespace]), later: [kvNamespace] },
     refusal: unverifiedNamespaces
+  }
+] satisfies ReadonlyArray<TopologyFixture & { readonly description: string; readonly refusal: string }>
+
+const aliasBinding = { ...ownedBinding, name: "ALIAS" }
+const aliasSettings = { ...ownedSettings, name: aliasBinding.name }
+const aliasedTopology = {
+  ...ownedTopology,
+  desired: [ownedBinding, aliasBinding],
+  settings: repeatedRead([ownedSettings, aliasSettings])
+} satisfies TopologyFixture
+const pairedTopology = {
+  ...ownedTopology,
+  desired: [ownedBinding, secondBinding],
+  stored: twoNamespaces,
+  settings: repeatedRead([ownedSettings, secondSettings]),
+  registry: repeatedRead([sqliteNamespace, secondNamespace])
+} satisfies TopologyFixture
+
+const postUploadRefusal =
+  "The guarded Worker upload succeeded, but Cloudflare did not confirm the same Worker and Durable Object namespaces afterward."
+
+const refusedAcknowledgments = [
+  {
+    ...aliasedTopology,
+    description: "refuses an alias lost after PUT",
+    settings: afterUploadRead({ before: [ownedSettings, aliasSettings], after: [ownedSettings] }),
+    refusal: postUploadRefusal
+  },
+  {
+    ...pairedTopology,
+    description: "refuses named targets swapped after PUT",
+    settings: afterUploadRead({
+      before: [ownedSettings, secondSettings],
+      after: [
+        { ...secondSettings, name: ownedBinding.name },
+        { ...ownedSettings, name: secondBinding.name }
+      ]
+    }),
+    refusal: postUploadRefusal
+  },
+  {
+    ...aliasedTopology,
+    description: "refuses an incorrect ID hidden by a later alias for the same class after PUT",
+    settings: afterUploadRead({
+      before: [ownedSettings, aliasSettings],
+      after: [{ ...ownedSettings, namespace_id: replacementNamespaceId }, aliasSettings]
+    }),
+    refusal: postUploadRefusal
+  },
+  {
+    ...ownedTopology,
+    description: "refuses a changed owned backend after PUT",
+    registry: afterUploadRead({ before: [sqliteNamespace], after: [kvNamespace] }),
+    refusal: postUploadRefusal
+  },
+  {
+    ...ownedTopology,
+    description: "refuses an extra namespace appearing after PUT",
+    settings: afterUploadRead({ before: [ownedSettings], after: [ownedSettings, secondSettings] }),
+    registry: afterUploadRead({ before: [sqliteNamespace], after: [sqliteNamespace, secondNamespace] }),
+    refusal: postUploadRefusal
+  },
+  {
+    ...externalTopology,
+    description: "refuses a changed external environment after PUT",
+    settings: afterUploadRead({
+      before: [ownedSettings, foreignSettings],
+      after: [ownedSettings, { ...foreignSettings, environment: "changed" }]
+    }),
+    refusal: postUploadRefusal
+  },
+  {
+    ...ownedTopology,
+    description: "refuses a different Worker ID in the account listing after PUT",
+    workerTag: afterUploadRead({ before: workerId, after: replacementWorkerId }),
+    refusal: postUploadRefusal
+  },
+  {
+    ...ownedTopology,
+    description: "refuses a different Worker ID in the PUT response",
+    uploadTag: replacementWorkerId,
+    refusal: "The guarded Worker upload succeeded, but Cloudflare returned a different immutable Worker ID."
+  },
+  {
+    ...aliasedTopology,
+    description: "refuses an alias missing from the uploaded immutable version even when live settings match",
+    uploadVersion: syntheticVersionId,
+    versionBindings: [ownedSettings],
+    refusal: postUploadRefusal
+  },
+  {
+    ...ownedTopology,
+    description: "refuses a conflicting owned backend in the PUT receipt",
+    receiptExports: { Island: { type: "durable-object", storage: "legacy-kv" } },
+    refusal: "The guarded Worker upload succeeded, but Cloudflare returned different Durable Object exports."
+  },
+  {
+    ...aliasedTopology,
+    description: "refuses alias loss during post-upload reconciliation",
+    settings: { ...aliasedTopology.settings, terminal: [ownedSettings] },
+    refusal: postUploadRefusal
   }
 ] satisfies ReadonlyArray<TopologyFixture & { readonly description: string; readonly refusal: string }>
 
@@ -358,6 +508,7 @@ const reconcileTopology = Effect.fnUntraced(function* (fixture: TopologyFixture)
   {
     readonly result: Result.Result<Workers.Worker["Attributes"], Provider.ProviderError>
     readonly bodies: ReadonlyArray<unknown>
+    readonly requests: ReadonlyArray<string>
   },
   never,
   TestServices
@@ -370,14 +521,31 @@ const reconcileTopology = Effect.fnUntraced(function* (fixture: TopologyFixture)
     replies: {
       [workerRead]: (preceding) =>
         success({
-          bindings: A.contains(preceding, workerRead) ? fixture.settings.later : fixture.settings.initial
+          bindings: readTopology({ preceding, route: workerRead, values: fixture.settings })
         }),
-      [workerList]: () => success([{ id: workerName, tag: workerId }]),
+      [workerList]: (preceding) =>
+        success([
+          {
+            id: workerName,
+            tag: readTopology({ preceding, route: workerList, values: fixture.workerTag })
+          }
+        ]),
       [namespaceList]: (preceding) =>
-        success(A.contains(preceding, namespaceList) ? fixture.registry.later : fixture.registry.initial),
-      [`PUT ${scriptPath}/${workerName}`]: () => success({ id: workerName, tag: workerId }),
+        success(readTopology({ preceding, route: namespaceList, values: fixture.registry })),
+      [topologyPut]: () =>
+        success({
+          id: workerName,
+          tag: fixture.uploadTag,
+          deployment_id: fixture.uploadVersion,
+          exports: fixture.receiptExports
+        }),
+      [topologyVersionRead]: () =>
+        success({
+          id: syntheticVersionId,
+          resources: { bindings: fixture.versionBindings }
+        }),
       [`GET ${scriptPath}/${workerName}/subdomain`]: () => success({ enabled: false, previews_enabled: false }),
-      [`GET ${scriptPath}/${workerName}/deployments`]: () => success({ deployments: [] })
+      [topologyDeployments]: () => success({ deployments: [] })
     }
   }).pipe(
     HttpClient.tapRequest(
@@ -411,7 +579,8 @@ const reconcileTopology = Effect.fnUntraced(function* (fixture: TopologyFixture)
     })
     .pipe(Effect.provideService(HttpClient.HttpClient, testClient), Effect.result)
   const bodies = yield* Ref.get(uploaded)
-  return { result, bodies }
+  const requests = yield* Ref.get(seen)
+  return { result, bodies, requests }
 })
 
 layer(providers, { excludeTestServices: true })("the pinned Cloudflare storage providers", (it) => {
@@ -713,8 +882,13 @@ layer(providers, { excludeTestServices: true })("the pinned Cloudflare storage p
           namespaceList,
           workerPut,
           workerRead,
+          workerList,
+          namespaceList,
           subdomain,
-          deployments
+          deployments,
+          workerRead,
+          workerList,
+          namespaceList
         ])
       }
     })
@@ -750,6 +924,55 @@ layer(providers, { excludeTestServices: true })("the pinned Cloudflare storage p
         fixture.refusal
       )
       expect(bodies).toEqual([])
+    })
+  )
+
+  it.effect.each(refusedAcknowledgments)(
+    "$description",
+    Effect.fnUntraced(function* (
+      fixture: (typeof refusedAcknowledgments)[number]
+    ): Effect.fn.Return<void, never, TestServices> {
+      const { result, requests } = yield* reconcileTopology(fixture)
+      assertFailure(
+        Result.mapError(result, (error) => error.message),
+        fixture.refusal
+      )
+      expect(A.filter(requests, (request) => request === topologyPut)).toEqual([topologyPut])
+    })
+  )
+
+  it.effect(
+    "checks the uploaded immutable version when PUT returns its ID",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestServices> {
+      const { result, requests } = yield* reconcileTopology({
+        ...ownedTopology,
+        uploadVersion: syntheticVersionId,
+        receiptExports: { Island: { type: "durable-object", storage: "sqlite" } }
+      })
+      assertSuccess(
+        Result.map(result, (attrs) => attrs.durableObjectNamespaces),
+        ownedTopology.stored
+      )
+      expect(A.filter(requests, (request) => request === topologyPut || request === topologyVersionRead)).toEqual([
+        topologyPut,
+        topologyVersionRead
+      ])
+    })
+  )
+
+  it.effect(
+    "retries a lagging post-upload alias read without repeating PUT",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestServices> {
+      const { result, requests } = yield* reconcileTopology({
+        ...aliasedTopology,
+        settings: { ...aliasedTopology.settings, firstAfterPut: [ownedSettings] }
+      })
+      assertSuccess(
+        Result.map(result, ({ workerId, durableObjectNamespaces }) => ({ workerId, durableObjectNamespaces })),
+        { workerId, durableObjectNamespaces: aliasedTopology.stored }
+      )
+      expect(A.filter(requests, (request) => request === topologyPut)).toEqual([topologyPut])
+      expect(A.filter(requests, (request) => request === workerRead)).toHaveLength(5)
     })
   )
 
