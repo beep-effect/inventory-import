@@ -7,6 +7,10 @@
  *
  * `requireRole` (@inventory/kernel/Actor) is shared by both: role checks run on the server whichever identity is in place.
  *
+ * Better Auth's Test Utils plugin (`withTestUtils`) is here too, for the same reason: it makes users and sessions with
+ * no sign-in, so it belongs only to a test's construction of Better Auth, and `build identity` refuses a Worker bundle
+ * that carries it.
+ *
  * @packageDocumentation
  */
 
@@ -19,6 +23,9 @@ import type * as Types from "effect/Types"
 import type * as Headers from "effect/http/Headers"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import type * as HttpServerResponse from "effect/http/HttpServerResponse"
+
+import type { BetterAuthOptions } from "better-auth"
+import { testUtils } from "better-auth/plugins"
 
 import * as Span from "@beep/observability/Span"
 
@@ -175,3 +182,26 @@ export const directoryFollowing = (current: () => MemberId) =>
       return MemberDirectory.of({ actorFor, organizationsOf, inOrganization, testAccounts, byId, stillIn })
     })
   ).pipe(Layer.provide(MemberDirectoryD1))
+
+/**
+ * Better Auth's configuration `rules` with its Test Utils plugin added, for a test's own construction of Better Auth
+ * only: `(await auth.$context).test` then makes and saves users, organizations and members, and opens a session for a
+ * user with no password (`login`, `getAuthHeaders`), as the plugin documents. Never in the Worker: the app's build
+ * refuses a bundle that carries it (`build identity`, src/build/ProductionIdentity.rules.ts in the app).
+ *
+ * **Example** (Open a session without signing in)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import { withTestUtils } from "./AccessTest.test-layer.ts"
+ *
+ * const configured = withTestUtils({ plugins: [] })
+ * A.map(configured.plugins, (plugin) => plugin.id)
+ * // => ["test-utils"]
+ * ```
+ *
+ * @category constructors
+ */
+export const withTestUtils = <Rules extends { readonly plugins: NonNullable<BetterAuthOptions["plugins"]> }>(
+  rules: Rules
+) => ({ ...rules, plugins: [...rules.plugins, testUtils()] as const })

@@ -668,7 +668,7 @@ What runs after the build
 
 | Command | What it does |
 | --- | --- |
-| `bun run beep app build identity` | Fail when the production Worker bundle carries the test identity or a test layer |
+| `bun run beep app build identity` | Fail when the production Worker bundle carries the test identity, a test layer or Better Auth's Test Utils |
 | `bun run beep app build preview` | Serve the built site and its model Worker on local Alchemy providers, with the site at localhost:4173 |
 | `bun run beep app build report` | Say what each chunk of the browser's build is made of, largest first |
 | `bun run beep app build startup` | Profile the built Website Worker with Wrangler and record active CPU time in the job summary when run in CI |
@@ -718,7 +718,7 @@ The ontology's own commands: write its generated files, run the reasoner and pri
 | --- | --- |
 | `bun run --cwd apps/inventory auth:schema` | `bun run beep app auth schema`: Print the SQL Better Auth still needs after migrations/, or say that nothing is missing |
 | `bun run --cwd apps/inventory build:report` | `BUNDLE_REPORT=1 vite build`; then `bun run beep app build report`: Say what each chunk of the browser's build is made of, largest first |
-| `bun run --cwd apps/inventory build` | `tsc -b --builders 2 --checkers 1`; then `vite build`; then `bun run beep app build identity`: Fail when the production Worker bundle carries the test identity or a test layer |
+| `bun run --cwd apps/inventory build` | `tsc -b --builders 2 --checkers 1`; then `vite build`; then `bun run beep app build identity`: Fail when the production Worker bundle carries the test identity, a test layer or Better Auth's Test Utils |
 | `bun run --cwd apps/inventory check` | Runs `tsrs -b --fast` |
 | `bun run --cwd apps/inventory db:check` | `bun run beep app db make-migrations --check`: Generate a named migration or check that the declarations, snapshot and migrated database agree. |
 | `bun run --cwd apps/inventory db:make-migrations` | `bun run beep app db make-migrations`: Generate a named migration or check that the declarations, snapshot and migrated database agree. |
