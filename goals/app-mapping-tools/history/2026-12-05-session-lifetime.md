@@ -11,3 +11,11 @@ On December 5 a Bun process opened a persistent Playwright context on a fresh pr
 A second flock process tried the same path while the browser was open and exited with status 1. After SIGKILL to the Bun owner, the browser pidfd became readable within the ten-second observation window. A new process then acquired the same lock. The fixture removed its temporary profile, launcher and lock.
 
 This experiment used the installed Chrome and Playwright's own browser transport. The production capture command still needs to acquire the target lock, persist and check owner identities, handle an interrupted startup, and run the watchdog test through its normal entry point. The experiment leaves the watchdog acceptance box open.
+
+## Capture command and automated proof
+
+The [watchdog test](../../../packages/tooling/tool/app-map/test/Watchdog.slow.test.ts) now launches the package CLI's `capture check-owner` command on Linux. The command holds a kernel lock for the target and atomically publishes a receipt with the boot ID, the owner and browser PIDs, and their start ticks. It uses an offline Chrome context and a temporary profile. The streaming and HAR fixtures open their contexts through the same owner.
+
+The test verified the receipt against the live browser's command line and start tick, then ran a second command against the same target. The contender exited unsuccessfully. The test sent SIGKILL to the owner PID alone, observed the registered browser cease to be live, and verified a new command could acquire and release the lock. A separate run through `bun run beep map capture check-owner` closed on a newline, removed its temporary profile and removed its ownership receipt. Four slow browser cases passed across three files.
+
+An interrupted launch without a recorded browser identity keeps the receipt for inspection. This exercise covers browser lifetime and lock recovery. The full network guard, recording handoff and record journal still have their own acceptance criteria.

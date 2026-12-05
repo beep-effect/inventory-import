@@ -15,6 +15,7 @@ import * as Stream from "effect/Stream"
 import type * as HttpServerError from "effect/http/HttpServerError"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
+import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import type { Route } from "playwright-core"
 
@@ -34,7 +35,7 @@ layer(NodeServices.layer)("streaming fixture", (it) => {
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
         HttpServerError.ServeError | string | ReadonlyArray<string> | PlatformError.PlatformError,
-        FileSystem.FileSystem | Path.Path | Scope.Scope
+        FileSystem.FileSystem | Path.Path | Scope.Scope | ChildProcessSpawner.ChildProcessSpawner
       > {
         const eventStream = Stream.fromIterable(events).pipe(
           Stream.map((word) => "data: " + word + "\n\n"),
