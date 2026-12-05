@@ -1,4 +1,4 @@
-name: Measure coverage from rendering the review region
+name: Measure optimistic client writes on both revisions
 on:
   push:
     branches: [fallow-burndown/attribution-replay]
@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        source: [8bbd86a765f8d7eade215ec4a87b361fa96a6c6b]
+        source: [451752d845ca9360eee269f02b78f441b200b439, dfa5f29c37bdfc735f887457b52aa02410adfaef]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -28,13 +28,13 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bunx fallow --version
       - run: bun add --dev --exact @vitest/coverage-v8@5.1.2
-      - working-directory: packages/review
-        run: bun run test --coverage --coverage.reporter=json --coverage.include=src/Region/ReviewRegion.component.tsx --coverage.include=src/Region/ReviewToolbar.component.tsx --coverage.include=src/Region/ReviewFilters.component.tsx --coverage.reportsDirectory="$RUNNER_TEMP/review"
-      - run: bunx fallow health --complexity --max-crap 0.1 --coverage "$RUNNER_TEMP/review" --format json --quiet > "$RUNNER_TEMP/health.json" || test "$?" -eq 1
+      - working-directory: packages/client
+        run: bun run test --coverage --coverage.reporter=json --coverage.include=src/Optimistic.atoms.ts --coverage.reportsDirectory="$RUNNER_TEMP/client"
+      - run: bunx fallow health --complexity --max-crap 0.1 --coverage "$RUNNER_TEMP/client" --format json --quiet > "$RUNNER_TEMP/health.json" || test "$?" -eq 1
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
-          name: toolbar-${{ matrix.source }}
+          name: client-${{ matrix.source }}
           path: |
             ${{ runner.temp }}/health.json
-            ${{ runner.temp }}/review/coverage-final.json
+            ${{ runner.temp }}/client/coverage-final.json
