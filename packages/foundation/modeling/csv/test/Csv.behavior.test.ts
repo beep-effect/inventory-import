@@ -123,6 +123,11 @@ describe("byte input", () => {
   })
 
   for (const [name, bytes] of [
+    ["unexpected continuation", Uint8Array.of(0x61, 0x2c, 0x80)],
+    ["invalid two-byte lead", Uint8Array.of(0x61, 0x2c, 0xc1, 0xbf)],
+    ["overlong four-byte encoding", Uint8Array.of(0x61, 0x2c, 0xf0, 0x8f, 0xbf, 0xbf)],
+    ["invalid four-byte lead", Uint8Array.of(0x61, 0x2c, 0xf5, 0x80, 0x80, 0x80)],
+    ["non-continuation at the end", Uint8Array.of(0x61, 0x2c, 0xf0, 0x90, 0x80, 0x41)],
     ["overlong encoding", Uint8Array.of(0x61, 0x2c, 0xe0, 0x80, 0x80)],
     ["surrogate code point", Uint8Array.of(0x61, 0x2c, 0xed, 0xa0, 0x80)],
     ["code point above Unicode's maximum", Uint8Array.of(0x61, 0x2c, 0xf4, 0x90, 0x80, 0x80)]
@@ -155,6 +160,14 @@ describe("byte input", () => {
       )
     })
   )
+
+  it("accepts the scalars on both sides of each restricted UTF-8 byte range", () => {
+    const text = String.fromCodePoint(0x7f, 0x80, 0x7ff, 0x800, 0xd7ff, 0xe000, 0xffff, 0x10000, 0x10ffff)
+    assertSuccess(
+      Result.map(Csv.parseBytesResult(encoder.encode(text), fixedUtf8), (read) => read.table.records),
+      [[text]]
+    )
+  })
 
   it("keeps the invalid offset when fixed UTF-8 ends inside a character", () => {
     const read = Csv.parseBytesResult(Uint8Array.of(0x61, 0x2c, 0xf0, 0x9f), fixedUtf8)
