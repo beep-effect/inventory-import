@@ -125,8 +125,14 @@ const isStartWire: (input: unknown) => input is UploadStartShape = S.is(UploadSt
 /**
  * True when the pieces can carry the rows: each piece one row at least and `chunkRows` at most.
  *
- * @example piecesCarry({ rowCount: 1200, chunkCount: 3 }) // true: pieces of 500, 500 and 200 rows
- * @example piecesCarry({ rowCount: 2, chunkCount: 3 }) // false: a piece would be empty
+ * **Example** (Checking that the upload can fill every chunk)
+ *
+ * ```ts
+ * import { piecesCarry } from "@inventory/catalog-contract/Staging/Upload.payload"
+ *
+ * piecesCarry({ rowCount: 1200, chunkCount: 3 }) // => true
+ * piecesCarry({ rowCount: 2, chunkCount: 3 }) // => false
+ * ```
  */
 export const piecesCarry = (start: { readonly rowCount: number; readonly chunkCount: number }): boolean =>
   start.chunkCount <= start.rowCount && start.chunkCount >= Math.ceil(start.rowCount / chunkRows)

@@ -51,9 +51,19 @@ const movesItsField = S.makeFilter(
  * revision, or the column it reads now when there is none; and when a field last moved, so a decision made before
  * that is not applied (Benjamin, 2026-11-20: "Server refuses, says so", "Refuse if it changes the row").
  *
- * @example
- * // Unit cost read column 5 ("Cost") until revision 12, when a person matched it to column 7 ("Price").
- * { field: "unitCost", at: 12, was: 5, column: 7 }
+ * **Example** (Moving unit cost from column five to seven at revision twelve)
+ *
+ * ```ts
+ * import * as S from "effect/Schema"
+ * import * as O from "effect/Option"
+ * import { ColumnMove } from "@inventory/catalog-contract/Import/values/ColumnMove.value"
+ *
+ * const read = S.decodeSync(ColumnMove.toWrite)
+ * const move = read({ field: "unitCost", at: 12, was: 5, column: 7 })
+ * move.was // => O.some(5)
+ * move.column // => O.some(7)
+ * move.at // => 12
+ * ```
  *
  * @category models
  */

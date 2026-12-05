@@ -89,11 +89,31 @@ export declare namespace FileProblem {
  *
  * fileProblemTitle("Empty", "invoices") // => "This file has no invoices"
  * ```
- *
- * @example pipe("Empty", fileProblemTitle("items")) // "This file has no items"
  */
 export const fileProblemTitle: {
+  /**
+   * Data-last. Choose the noun before reading the file problem.
+   *
+   * **Example** (Using the screen’s noun for empty files)
+   *
+   * ```ts
+   * import { fileProblemTitle } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+   *
+   * fileProblemTitle("items")("Empty") // => "This file has no items"
+   * ```
+   */
   (noun: string): (kind: FileProblemKind) => string
+  /**
+   * Data-first. Read the problem kind and noun together.
+   *
+   * **Example** (Naming a file type failure)
+   *
+   * ```ts
+   * import { fileProblemTitle } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+   *
+   * fileProblemTitle("WrongType", "items") // => "This file is not a spreadsheet"
+   * ```
+   */
   (kind: FileProblemKind, noun: string): string
 } = dual(2, (kind: FileProblemKind, noun: string): string =>
   kind === "Empty" ? `This file has no ${noun}` : fileProblemTitles[kind]
@@ -187,8 +207,15 @@ class UnreadableInput extends S.Opaque<UnreadableInput, { readonly brand: unique
  * Each problem with its words, made in one place so the browser's reader and the server's staging word a kind the
  * same way.
  *
- * @example fileProblem.notASpreadsheet({ fileName: "stock.csv", is: "a PDF" }).problem
- * // '"stock.csv" is not a spreadsheet: it is a PDF.'
+ * **Example** (Identifying a PDF sent with a CSV filename)
+ *
+ * ```ts
+ * import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+ *
+ * const problem = fileProblem.notASpreadsheet({ fileName: "stock.csv", is: "a PDF" })
+ * problem.kind // => "WrongType"
+ * problem.problem // => '"stock.csv" is not a spreadsheet: it is a PDF.'
+ * ```
  */
 export const fileProblem = {
   /** Neither CSV nor .xlsx: `is` says what it is ("a PDF"), `todo` what to do when choosing again is not enough. */

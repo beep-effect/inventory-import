@@ -176,8 +176,7 @@ const flagsOf = (parts: S.Struct.Encoded<typeof RowDecisionParts.fields>): RowDe
  * undone (the review region takes a field out of `accepted` when it is undone, and leaves an undone proposal in
  * `reverted` when it is taken again, so the last act was the accept), and the review reads it as accepted (`inForce`
  * in the model's review), so a decision holds it once, as accepted.
- *
- * @example undoneOnly(["uom", "name"], ["uom"]) // ["name"]
+ * For example, when unit and name were undone and unit was accepted again, only name stays undone.
  */
 const undoneOnly: {
   (accepted: ReadonlyArray<string>): (reverted: ReadonlyArray<string>) => ReadonlyArray<string>

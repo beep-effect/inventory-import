@@ -102,9 +102,16 @@ export const discontinued = (on: IsoDate): Stocking => Discontinued.make({ on })
 /**
  * The stocking the two stored values say: discontinued when there is a date, else active or not as the flag says.
  *
- * @example
- * import * as DateTime from "effect/DateTime"
- * stockingOf({ isActive: false, discontinuedOn: O.some(DateTime.makeUnsafe("2024-06-19")) }).kind // "Discontinued"
+ * **Example** (Reading an inactive item with a discontinuation date)
+ *
+ * ```ts
+ * import { isoDate } from "@inventory/catalog-contract/Item/values/IsoDate.value"
+ * import { stockingOf } from "@inventory/catalog-contract/Item/values/Stocking.value"
+ *
+ * const discontinuedOn = isoDate({ year: 2024, month: 6, day: 19 })
+ * const stocking = stockingOf({ isActive: false, discontinuedOn })
+ * stocking.kind // => "Discontinued"
+ * ```
  */
 export const stockingOf = (stored: {
   readonly isActive: boolean

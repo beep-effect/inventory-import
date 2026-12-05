@@ -46,7 +46,29 @@ export declare namespace SavedDecisions {
  * ```
  */
 export const decisionOfRow: {
+  /**
+   * Data-last. Choose the row to look up in a draft.
+   *
+   * **Example** (Looking up an absent row in an empty draft)
+   *
+   * ```ts
+   * import { decisionOfRow } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
+   *
+   * decisionOfRow("row-7")({}).place.kind // => "Open"
+   * ```
+   */
   (rowId: string): (decisions: SavedDecisions) => RowDecision
+  /**
+   * Data-first. Read a row directly from its draft.
+   *
+   * **Example** (Reading the initial decision for an unknown row)
+   *
+   * ```ts
+   * import { decisionOfRow } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
+   *
+   * decisionOfRow({}, "row-7").accepted // => []
+   * ```
+   */
   (decisions: SavedDecisions, rowId: string): RowDecision
 } = dual(2, (decisions: SavedDecisions, rowId: string): RowDecision =>
   O.match(R.get(decisions, rowId), { onNone: () => nothingDecided, onSome: identity })

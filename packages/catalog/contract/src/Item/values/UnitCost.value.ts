@@ -55,7 +55,18 @@ const Cost = S.declare(isCost).pipe(
  * never "12.50"), so two costs that are equal are stored as the same text. Never negative, at most four decimals and
  * twelve whole digits. Decision (C2) of the contexts brief.
  *
- * @example S.decodeSync(UnitCost)("12.50") // BigDecimal 12.5, encoded again as "12.5"
+ * **Example** (Encoding a padded cost in canonical decimal form)
+ *
+ * ```ts
+ * import * as S from "effect/Schema"
+ * import { UnitCost } from "@inventory/catalog-contract/Item/values/UnitCost.value"
+ *
+ * const decode = S.decodeSync(UnitCost)
+ * const encode = S.encodeSync(UnitCost)
+ * const cost = decode("12.50")
+ * encode(cost) // => "12.5"
+ * ```
+ *
  * @category models
  */
 export const UnitCost = CostDigits.pipe(

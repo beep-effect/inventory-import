@@ -86,6 +86,20 @@ export declare namespace ColumnMatch {
 /**
  * The file column that fills the field, when one does, however it was settled.
  *
- * @example matchedColumn(match) // O.some({ index: 3, header: "Unit", examples: ["EA", "BX"] })
+ * **Example** (Reading the column picked for the unit of measure)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import * as S from "effect/Schema"
+ * import { ColumnMatch, matchedColumn } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
+ *
+ * const read = S.decodeSync(ColumnMatch)
+ * const column = { index: 3, header: "Unit", examples: ["EA", "BX"] }
+ * const match = read({ how: "Heading", field: "uom", column })
+ * const picked = O.getOrThrow(matchedColumn(match))
+ * picked.index // => 3
+ * picked.header // => "Unit"
+ * picked.examples // => ["EA", "BX"]
+ * ```
  */
 export const matchedColumn = ColumnMatch.matchedColumn

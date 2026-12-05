@@ -20,9 +20,22 @@ import { FileProblem } from "./values/FileProblem.value.ts"
  * is not the file (`Forbidden`, a missing upload). On the page, `Effect.flatMap(answer, Effect.fromResult)` turns the
  * problem into the call's failure, and `sayError` says it.
  *
- * @example
- * HttpApiEndpoint.post("beginUpload", "/uploads", { payload: UploadStart, success: StagingOutcome(UploadId), error: Forbidden })
- * // 200 {"_tag":"Failure","failure":{"_tag":"FileProblem","kind":"empty","fileName":"items.csv","problem":"...","todo":"..."}}
+ * **Example** (Returning an empty upload as a file problem in the response)
+ *
+ * ```ts
+ * import * as S from "effect/Schema"
+ * import * as Result from "effect/Result"
+ * import { StagingOutcome } from "@inventory/catalog-contract/Staging/FileProblem.read"
+ * import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+ *
+ * const codec = S.String.pipe(StagingOutcome, S.toCodecJson)
+ * const problem = fileProblem.noRows({ fileName: "items.csv" })
+ * const failure = Result.fail(problem)
+ * const encoded = S.encodeSync(codec)(failure)
+ * const read = S.decodeSync(codec)(encoded)
+ * const fileName = Result.match(read, { onSuccess: () => "", onFailure: (error) => error.fileName })
+ * fileName // => "items.csv"
+ * ```
  */
 export const StagingOutcome = <S extends S.Top>(success: S) =>
   S.Result(success, FileProblem).annotate({
