@@ -22,6 +22,8 @@ import * as HttpServerResponse from "effect/http/HttpServerResponse"
 
 import type { ApiServer } from "@alchemy.run/domain/Api"
 
+import { usernameServerPath } from "@inventory/access-domain/Username/UsernameServer.api"
+
 import type { HostedModel } from "./HostedModel.schema.ts"
 import type { ApiSegment } from "./HostedModel.schema.ts"
 import { ModelAddress } from "./HostedModel.schema.ts"
@@ -30,7 +32,7 @@ import { ModelAddress } from "./HostedModel.schema.ts"
 export type ServedApis = { readonly [segment in ApiSegment]: ApiServer }
 
 /** Every model the Worker hosts, each with its two Apis: one entry for each name of `HostedModel`, no more. */
-export type HostedApis = { readonly [model in HostedModel]: ServedApis }
+export type HostedApis = { readonly [model in HostedModel]: ServedApis } & { readonly usernameServer: ApiServer }
 
 /**
  * The Worker's `fetch`: the Api of the hosted model its path names, and a 404 with no body for any other path, so
@@ -44,7 +46,9 @@ export const routeByModel = Effect.fnUntraced(function* (
   HttpServerRequest.HttpServerRequest | Scope.Scope
 > {
   const request = yield* HttpServerRequest.HttpServerRequest
-  const served = O.flatMap(HttpServerRequest.toURL(request), (url) => S.decodeOption(ModelAddress)(url.pathname))
+  const url = HttpServerRequest.toURL(request)
+  if (O.exists(url, (address) => address.pathname === usernameServerPath)) return yield* hosted.usernameServer.fetch
+  const served = O.flatMap(url, (url) => S.decodeOption(ModelAddress)(url.pathname))
   if (O.isNone(served)) return HttpServerResponse.empty({ status: 404 })
   const { model, api } = served.value
   return yield* hosted[model][api].fetch

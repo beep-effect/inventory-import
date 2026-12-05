@@ -5,6 +5,8 @@
  * @packageDocumentation
  */
 
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
@@ -140,12 +142,55 @@ export class ReplacingUsername extends Domain.Decision(
   $I.named("ReplacingUsername", { description: "Release the old claim and take its replacement atomically" })
 ) {}
 
+/** The current sign-in name of the authenticated account. */
+export class CurrentUsername extends Domain.Query(
+  "CurrentUsername",
+  { input: { userId: UserId }, success: S.NullOr(Username) },
+  $I.named("CurrentUsername", { description: "The account's current sign-in name" })
+) {}
+
+/** The stable user ID whose current assignment matches the claim. */
+export class UsernameOwner extends Domain.Query(
+  "UsernameOwner",
+  { input: { username: Username }, success: S.NullOr(UserId) },
+  $I.named("UsernameOwner", { description: "The account that can use this username for sign-in" })
+) {}
+
+const currentUsername = CurrentUsername.toLayer(
+  Effect.gen(function* () {
+    const accounts = yield* AccountUsername
+    return ({ userId }) => accounts.get(AccountUsername.ref(userId))
+  })
+)
+
+const usernameOwner = UsernameOwner.toLayer(
+  Effect.gen(function* () {
+    const claims = yield* UsernameClaim
+    const accounts = yield* AccountUsername
+    return Effect.fn("UsernameOwner.read")(function* ({
+      username
+    }: {
+      readonly username: Username
+    }): Effect.fn.Return<UserId | null> {
+      const claimant = yield* claims.get(UsernameClaim.ref(username))
+      if (claimant === null) return null
+      // The account is the first stream in the transaction. A delayed release on the name cannot authorize its former owner.
+      const current = yield* accounts.get(AccountUsername.ref(claimant))
+      return current === username ? claimant : null
+    })
+  })
+)
+
+/** The two private account reads, built on the same aggregate instances as the decisions. */
+export const UsernameReads = Layer.merge(currentUsername, usernameOwner)
+
 /** The sign-in names of accounts in one deployment. */
 export class Usernames extends Domain.Model(
   "Usernames",
   {
     aggregates: [AccountUsername, UsernameClaim],
-    decisions: [ClaimingUsername, ReplacingUsername]
+    decisions: [ClaimingUsername, ReplacingUsername],
+    queries: [CurrentUsername, UsernameOwner]
   },
   $I.named("Usernames", { description: "The accounts that hold unique sign-in names" })
 ) {}

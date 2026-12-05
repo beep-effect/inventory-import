@@ -8,6 +8,7 @@
   "sideEffects": [],
   "exports": {
     "./package.json": "./package.json",
+    "./*.api": "./src/*.api.ts",
     "./*.handler": "./src/*.handler.ts",
     "./*.handlers": "./src/*.handlers.ts",
     "./*.model": "./src/*.model.ts",

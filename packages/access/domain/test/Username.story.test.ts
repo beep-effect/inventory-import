@@ -14,17 +14,20 @@ import {
   AccountUsername,
   AccountUsernameSet,
   ClaimUsername,
+  CurrentUsername,
   ReplaceUsername,
   UsernameChanged,
   UsernameClaim,
   UsernameClaimed,
+  UsernameOwner,
+  UsernameReads,
   UsernameReleased,
   Usernames,
   UsernameTaken
 } from "@inventory/access-domain/Username/Username.model"
 import { UserId } from "@inventory/kernel/Ids"
 
-const story = Story.make(Usernames)
+const story = Story.make(Usernames, { layer: UsernameReads })
 const readName = S.decodeUnknownSync(TypedUsername)
 const dana = readName("Dana")
 const second = readName("dana.2")
@@ -48,9 +51,12 @@ it.effect("moving a claim releases the old name for a different account", () =>
     Story.then(AccountUsername.ref(alice), new AccountUsernameSet({ username: second })),
     Story.then(UsernameClaim.ref(dana), new UsernameReleased({ userId: alice })),
     Story.then(UsernameClaim.ref(second), new UsernameClaimed({ userId: alice })),
+    Story.query(UsernameOwner, { username: dana }, (owner) => expect(owner).toBeNull()),
+    Story.query(CurrentUsername, { userId: alice }, (current) => expect(current).toBe(second)),
     Story.when(ClaimUsername.make({ userId: bob, username: readName("DANA") })),
     Story.then(AccountUsername.ref(bob), new AccountUsernameSet({ username: dana })),
-    Story.then(UsernameClaim.ref(dana), new UsernameClaimed({ userId: bob }))
+    Story.then(UsernameClaim.ref(dana), new UsernameClaimed({ userId: bob })),
+    Story.query(UsernameOwner, { username: dana }, (owner) => expect(owner).toBe(bob))
   )
 )
 
