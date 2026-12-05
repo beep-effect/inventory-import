@@ -81,7 +81,44 @@ const extensions = ["ts", "tsx", "mts", "mjs"] as const
  * @category programs
  */
 export const effectImports: {
+  /**
+   * Data-last. Finding a named React import in a selected source file.
+   *
+   * **Example** (Finding a named React import in a selected source file)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import { effectImports } from "./EffectImports.check.ts"
+   * import { inGitTree } from "../../../test/support/tree.ts"
+   *
+   * const file = "packages/view/src/id.ts"
+   * const source = ['import { useId }', 'from "react"'].join(" ") + "\nexport const makeId = useId\n"
+   * const inspect = effectImports(false)([file])
+   * const findings = await Effect.runPromise(inGitTree({ [file]: source }, inspect))
+   * const faults = findings.flatMap((finding) => finding._tag === "Fault" ? [finding.fault._tag] : [])
+   * faults // => ["ReactNamed"]
+   * ```
+   */
   (write: boolean): (self: ReadonlyArray<string>) => Effect.Effect<ReadonlyArray<EffectImportsFinding>, RepoError, Repo>
+  /**
+   * Data-first. Repairing the named import and rechecking the file.
+   *
+   * **Example** (Repairing the named import and rechecking the file)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import { effectImports } from "./EffectImports.check.ts"
+   * import { inGitTree } from "../../../test/support/tree.ts"
+   *
+   * const file = "packages/view/src/id.ts"
+   * const source = ['import { useId }', 'from "react"'].join(" ") + "\nexport const makeId = useId\n"
+   * const repair = effectImports([file], true)
+   * const findings = await Effect.runPromise(inGitTree({ [file]: source }, repair))
+   * const changed = findings.flatMap((finding) => finding._tag === "Wrote" ? [finding.changed] : [])
+   * changed // => [1]
+   * findings.map((finding) => finding._tag) // => ["Wrote", "Held"]
+   * ```
+   */
   (self: ReadonlyArray<string>, write: boolean): Effect.Effect<ReadonlyArray<EffectImportsFinding>, RepoError, Repo>
 } = dual(
   2,
