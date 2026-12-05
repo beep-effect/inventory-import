@@ -20,6 +20,7 @@ import type { DynamicRow } from "./Metadata.ts"
 import { Metadata } from "./Metadata.ts"
 import type { HeldOptions, TableRows } from "./Interpret.rules.ts"
 import { interpret } from "./Interpret.rules.ts"
+import { groupOrder, valueOrder } from "./Order.rules.ts"
 import { QueryRefused } from "./QueryRefused.ts"
 import { searchColumn, wordsOf } from "./Search.rules.ts"
 import { TableQuery } from "./TableQuery.ts"
@@ -441,6 +442,15 @@ describe("instants and yes or no", () => {
     expect([names(run(sortedBy("lot", "Asc"), rows)), names(run(sortedBy("lot", "Desc"), rows))]).toEqual([
       ["no", "yes"],
       ["yes", "no"]
+    ])
+  })
+
+  it("puts the Yes group before the No group, though its sort puts No first", () => {
+    const type = DataType.BooleanType.make({})
+    const own = O.getOrThrow(valueOrder(type, "en"))
+    expect([A.sort([false, true], own), A.sort([false, true], groupOrder(own, "lot", type, { locale: "en" }))]).toEqual([
+      [false, true],
+      [true, false]
     ])
   })
 })

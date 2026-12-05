@@ -42,7 +42,8 @@ export const textOrder = (locale: string): Order.Order<string> => {
   return Order.make((self, that) => Num.sign(collator.compare(self, that)))
 }
 
-// PROVISIONAL R11, not asked: no decision orders a yes or no. It assumes a boolean sorts No before Yes.
+// A sort puts No before Yes ascending, as a spreadsheet sorts FALSE before TRUE, and Yes first descending
+// (decision a-yes-group-comes-first-and-a-sort-puts-no-first). Groups take the other order: `groupOrder`.
 const booleanOrder: Order.Order<boolean> = Order.Boolean
 
 /**
@@ -226,6 +227,33 @@ export const byWords: {
         )
     }
   )
+)
+
+/**
+ * The order of one column's groups: a yes or no puts the Yes group first (decision
+ * a-yes-group-comes-first-and-a-sort-puts-no-first), though its sort puts No first; any other column's groups come in
+ * the order the column sorts by ({@link byWords}). Not set follows every group whatever the order.
+ *
+ * **Example** (Group a yes or no with Yes first)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import * as O from "effect/Option"
+ * import { BooleanType } from "../core/DataType/DataType.model.ts"
+ * import { groupOrder, valueOrder } from "./Order.rules.ts"
+ *
+ * const type = BooleanType.make({})
+ * const own = O.getOrThrow(valueOrder(type, "en"))
+ * A.sort([false, true], groupOrder(own, "isActive", type, { locale: "en" })) // => [true, false]
+ * ```
+ *
+ * @category rules
+ */
+export const groupOrder: {
+  (name: string, type: PropertyType, reading: OrderReading): (own: Order.Order<unknown>) => Order.Order<unknown>
+  (own: Order.Order<unknown>, name: string, type: PropertyType, reading: OrderReading): Order.Order<unknown>
+} = dual(4, (own: Order.Order<unknown>, name: string, type: PropertyType, reading: OrderReading): Order.Order<unknown> =>
+  PropertyType.guards.Boolean(type) ? Order.flip(own) : byWords(own, name, type, reading)
 )
 
 const readerOf = <Row>(metadata: Metadata<Row>, name: string): O.Option<PropertyReader<Row, unknown>> =>
