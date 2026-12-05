@@ -27,6 +27,8 @@ import * as Digest from "effect/crypto/Digest"
 import type { RepoError } from "../../src/Cli.errors.ts"
 import { Repo } from "../../src/Repo.service.ts"
 import { Stream } from "../../src/Report.schema.ts"
+import { CacheEnvironment, CacheInputs, MachineFile, TokenReading } from "../../src/commands/Cache/TurboCache.schema.ts"
+import { TurboCache } from "../../src/commands/Cache/TurboCache.service.ts"
 import { CheckRecorder } from "../../src/commands/Check/CheckRecorder.service.ts"
 import { HostReadings } from "../../src/commands/Check/HostBudget.schema.ts"
 import { HostBudget } from "../../src/commands/Check/HostBudget.service.ts"
@@ -43,6 +45,30 @@ export const testHost = HostReadings.make({
   file: O.none(),
   cpus: 4,
   memoryBytes: 16 * 1024 ** 3
+})
+
+/**
+ * The cache every test's turbo run is planned with: CI's, so the runner adds nothing and reads nothing of the host. A
+ * test of the cache's plan provides its own.
+ */
+export const testCache = TurboCache.layerOf({
+  inputs: CacheInputs.make({
+    environment: CacheEnvironment.make({
+      ci: true,
+      turboCache: O.none(),
+      turboCacheDir: O.none(),
+      api: O.none(),
+      team: O.none(),
+      token: O.none(),
+      home: O.none(),
+      configHome: O.none()
+    }),
+    machine: MachineFile.cases.Absent.make({ file: O.none() }),
+    args: [],
+    pins: [],
+    reading: TokenReading.cases.NotAsked.make({})
+  }),
+  reading: TokenReading.cases.NotAsked.make({})
 })
 
 /** File contents by path from the repository's root. */
@@ -62,7 +88,10 @@ export type TreeResult<A, E, R> = Effect.Effect<
   A,
   E | RepoError,
   Exclude<
-    Exclude<R, Repo | HostBudget | CheckRecorder | ProcessMeter | ProcessTable | NodeServices.NodeServices>,
+    Exclude<
+      R,
+      Repo | HostBudget | TurboCache | CheckRecorder | ProcessMeter | ProcessTable | NodeServices.NodeServices
+    >,
     Scope.Scope
   >
 >
@@ -84,7 +113,10 @@ export const inTree: {
     A,
     E | RepoError,
     | Scope.Scope
-    | Exclude<R, Repo | HostBudget | CheckRecorder | ProcessMeter | ProcessTable | NodeServices.NodeServices>
+    | Exclude<
+        R,
+        Repo | HostBudget | TurboCache | CheckRecorder | ProcessMeter | ProcessTable | NodeServices.NodeServices
+      >
   > {
     const platform = yield* Layer.build(NodeServices.layer)
     const fs = Context.get(platform, FileSystem.FileSystem)
@@ -103,13 +135,14 @@ export const inTree: {
       Repo.layer({ cwd: path.join(root, cwd) }).pipe(Layer.provide(Digest.layerWebCrypto))
     ).pipe(Effect.provideContext(platform))
     const host = yield* Layer.build(HostBudget.layerOf(testHost))
+    const cache = yield* Layer.build(testCache)
     // A command that records runs as it is and prints no record line: the recorder's own tests give it a folder.
     const recorder = yield* Layer.build(CheckRecorder.layerNone)
     // A meter that measures nothing, and a process table over a /proc the tree does not have: no test reads the host's.
     const processes = yield* Layer.build(
       Layer.mergeAll(ProcessMeter.layerNone, ProcessTable.layerAt({ procRoot: path.join(root, ".no-proc"), self: 1 }))
     ).pipe(Effect.provideContext(platform))
-    return yield* Effect.provideContext(rule, Context.mergeAll(platform, repository, host, recorder, processes))
+    return yield* Effect.provideContext(rule, Context.mergeAll(platform, repository, host, cache, recorder, processes))
   }, Effect.scoped)
 )
 

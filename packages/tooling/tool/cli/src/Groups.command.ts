@@ -68,6 +68,9 @@ const recorderLayer = (loaded: Effect.Success<typeof recording>) =>
 /** The guard a run starts beside each child it must not outlive, loaded for a group whose commands run such children. */
 const guarding = Effect.promise(() => import("./commands/Guard/RunGuard.service.ts"))
 
+/** What a turbo run's cache plan reads from the host, loaded for a group whose commands run turbo or show its cache. */
+const caching = Effect.promise(() => import("./commands/Cache/TurboCache.service.ts"))
+
 /** Hands every word after the group to the CLI it names, with the repository given. */
 // literal-case: the Forwarded group words, typed on the command line
 const forwarded = (cli: "agents" | "app" | "map" | "ontology") => (call: Call) =>
@@ -102,7 +105,9 @@ const whole = (call: Call) =>
       secrets: Effect.promise(() => import("./commands/Secrets/SecretCapture.service.ts")),
       leftoverHost: Effect.promise(() => import("./commands/Leftovers/LeftoverHost.service.ts")),
       signals: Effect.promise(() => import("./commands/Check/ProcessSignals.service.ts")),
+      worker: Effect.promise(() => import("./commands/Cache/CacheWorker.service.ts")),
       guarding,
+      caching,
       recording
     },
     { concurrency: 1 }
@@ -123,6 +128,8 @@ const whole = (call: Call) =>
           loaded.secrets.secretCaptureLive,
           loaded.leftoverHost.LeftoverHost.layer.pipe(Layer.provide(loaded.recording.table.ProcessTable.layer)),
           loaded.signals.ProcessSignals.layer,
+          loaded.caching.TurboCache.layer,
+          loaded.worker.CacheWorker.layer.pipe(Layer.provide(loaded.fetchClient.layer)),
           // The steps and turbo runs of this group are guarded; a group that reaches `prePushProcess` or `checkRunIn`
           // and does not provide `RunGuard` runs them unguarded.
           loaded.guarding.RunGuard.layer.pipe(Layer.provideMerge(recorderLayer(loaded.recording)))
@@ -156,6 +163,27 @@ const groups = {
   agents: forwarded("agents"),
   app: forwarded("app"),
   map: forwarded("map"),
+  // A machine's cache: what a run's plan reads, and the cache Worker over fetch.
+  cache: (call: Call) =>
+    Effect.flatMap(
+      Effect.all(
+        {
+          cache: Effect.promise(() => import("./commands/Cache/Cache.command.ts")),
+          worker: Effect.promise(() => import("./commands/Cache/CacheWorker.service.ts")),
+          fetchClient: Effect.promise(() => import("effect/http/FetchHttpClient")),
+          caching,
+          repo
+        },
+        { concurrency: 1 }
+      ),
+      (loaded) =>
+        given(
+          Layer.mergeAll(
+            loaded.caching.TurboCache.layer,
+            loaded.worker.CacheWorker.layer.pipe(Layer.provide(loaded.fetchClient.layer))
+          ).pipe(Layer.provideMerge(loaded.repo.Repo.layer()))
+        )(alone(loaded.cache.cacheCommand)(call))
+    ),
   // The check also reads the host, for how wide a turbo run may go (`HostBudget.service.ts`), and records each run
   // (`CheckRecorder.service.ts`).
   check: (call: Call) =>
@@ -166,16 +194,18 @@ const groups = {
           changed: Effect.promise(() => import("./commands/Check/CheckChanged.schema.ts")),
           host: Effect.promise(() => import("./commands/Check/HostBudget.service.ts")),
           guarding,
+          caching,
           recording,
           repo
         },
         { concurrency: 1 }
       ),
-      ({ check, changed, host, guarding: guard, recording: recorder, repo: loaded }) =>
+      ({ check, changed, host, guarding: guard, caching: cache, recording: recorder, repo: loaded }) =>
         given(
           // The steps and turbo runs of this group are guarded; a group that reaches `prePushProcess` or `checkRunIn`
           // and does not provide `RunGuard` runs them unguarded.
           guard.RunGuard.layer.pipe(
+            Layer.provideMerge(cache.TurboCache.layer),
             Layer.provideMerge(recorderLayer(recorder)),
             Layer.provideMerge(host.HostBudget.layer),
             Layer.provideMerge(loaded.Repo.layer())
@@ -190,6 +220,7 @@ const groups = {
           ci: Effect.promise(() => import("./commands/Ci/Ci.command.ts")),
           host: Effect.promise(() => import("./commands/Check/HostBudget.service.ts")),
           guarding,
+          caching,
           recording,
           repo
         },
@@ -200,6 +231,7 @@ const groups = {
           // The steps and turbo runs of this group are guarded; a group that reaches `prePushProcess` or `checkRunIn`
           // and does not provide `RunGuard` runs them unguarded.
           loaded.guarding.RunGuard.layer.pipe(
+            Layer.provideMerge(loaded.caching.TurboCache.layer),
             Layer.provideMerge(recorderLayer(loaded.recording)),
             Layer.provideMerge(loaded.host.HostBudget.layer),
             Layer.provideMerge(loaded.repo.Repo.layer())
@@ -300,12 +332,18 @@ const groups = {
         {
           laws: Effect.promise(() => import("./commands/Laws/Laws.command.ts")),
           host: Effect.promise(() => import("./commands/Check/HostBudget.service.ts")),
+          caching,
           repo
         },
         { concurrency: 1 }
       ),
-      ({ laws, host, repo: loaded }) =>
-        given(host.HostBudget.layer.pipe(Layer.provideMerge(loaded.Repo.layer())))(alone(laws.lawsCommand)(call))
+      ({ laws, host, caching: cache, repo: loaded }) =>
+        given(
+          cache.TurboCache.layer.pipe(
+            Layer.provideMerge(host.HostBudget.layer),
+            Layer.provideMerge(loaded.Repo.layer())
+          )
+        )(alone(laws.lawsCommand)(call))
     ),
   // What the commands left on the host: the process table, git and the file system.
   leftovers: (call: Call) =>
@@ -366,6 +404,7 @@ const groups = {
           host: Effect.promise(() => import("./commands/Check/HostBudget.service.ts")),
           table: Effect.promise(() => import("./commands/Check/ProcessTable.service.ts")),
           guarding,
+          caching,
           repo
         },
         { concurrency: 1 }
@@ -380,7 +419,8 @@ const groups = {
             loaded.checkedOut.CheckedOutLive,
             // The steps and turbo runs of this group (`pr ready` runs the whole preflight) are guarded; a group that
             // reaches `prePushProcess` or `checkRunIn` and does not provide `RunGuard` runs them unguarded.
-            loaded.guarding.RunGuard.layer.pipe(Layer.provide(loaded.table.ProcessTable.layer))
+            loaded.guarding.RunGuard.layer.pipe(Layer.provide(loaded.table.ProcessTable.layer)),
+            loaded.caching.TurboCache.layer
           ).pipe(Layer.provideMerge(loaded.host.HostBudget.layer), Layer.provideMerge(loaded.repo.Repo.layer()))
         )(alone(loaded.pr.prCommand)(call))
     ),

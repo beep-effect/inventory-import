@@ -12,6 +12,7 @@
 import * as Command from "effect/cli/Command"
 
 import { examples } from "./Door.data.ts"
+import { cacheCommand } from "./commands/Cache/Cache.command.ts"
 import { checkCommand } from "./commands/Check/Check.command.ts"
 import { ciCommand } from "./commands/Ci/Ci.command.ts"
 import { configSyncCommand } from "./commands/ConfigSync/ConfigSync.command.ts"
@@ -61,6 +62,7 @@ export const rootCommand = Command.make("beep").pipe(
   Command.withSubcommands([
     agentsCommand,
     appCommand,
+    cacheCommand,
     checkCommand,
     ciCommand,
     configSyncCommand,

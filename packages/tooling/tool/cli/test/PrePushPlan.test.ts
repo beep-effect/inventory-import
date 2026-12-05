@@ -57,6 +57,7 @@ import type { PrePushStep } from "../src/commands/Ci/PrePushPlan.task.ts"
 import {
   CurrentPush,
   asPush,
+  prePushCache,
   prePushPlan,
   prePushStepEnv,
   prePushStepLine,
@@ -402,6 +403,18 @@ describe("a step's environment", () => {
     expect(pushCacheOf(O.some(""))).toEqual(PushCache.cases.Own.make({}))
     expect(pushCacheOf(O.none())).toEqual(PushCache.cases.Own.make({}))
   })
+
+  it.effect(
+    "reads the machine's shared folder under HOME when the shell names none, as the check runner names it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure> {
+      const unnamed = yield* prePushCache().pipe(withEnvironment({ HOME: "/people/u" }))
+      expect(unnamed).toEqual(PushCache.cases.Shared.make({ folder: "/people/u/.cache/beep/turbo" }))
+      const named = yield* prePushCache().pipe(withEnvironment({ HOME: "/people/u", TURBO_CACHE_DIR: "/shared" }))
+      expect(named).toEqual(PushCache.cases.Shared.make({ folder: "/shared" }))
+      const nowhere = yield* prePushCache().pipe(withEnvironment({}))
+      expect(nowhere).toEqual(PushCache.cases.Own.make({}))
+    })
+  )
 
   it.effect(
     "reads the seeded archive and metadata while restore manifests stay private to the lease",

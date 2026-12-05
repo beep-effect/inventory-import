@@ -19,6 +19,7 @@ import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import { RepoError } from "../../Cli.errors.ts"
 import type { Repo } from "../../Repo.service.ts"
 import { $I } from "../../internal/identity.ts"
+import { localFolderOf } from "../Cache/CacheEnrollment.schema.ts"
 import type { ProfileJob } from "../Check/CheckProfile.schema.ts"
 import { recordVariable, recordedByVariable } from "../Check/CheckRecord.schema.ts"
 import { CurrentRecording } from "../Check/CheckRecorder.service.ts"
@@ -135,14 +136,16 @@ export const asPush = <A, E, R>(self: Effect.Effect<A, E, R>): Effect.Effect<A, 
   Effect.flatMap(pushHost(), (push) => Effect.provideService(self, CurrentPush, O.some(push)))
 
 /**
- * The turbo cache the hook's own environment names for its steps: the workstation's shared folder
- * (`TURBO_CACHE_DIR`, the one `bun run check` uses), read only, or the clone's own when it names none.
+ * The turbo cache the hook's own environment names for its steps: the machine's local folder, read only, which is the
+ * one `bun run check` uses (`localFolderOf`: `TURBO_CACHE_DIR` when it is set, else `~/.cache/beep/turbo`), or the
+ * clone's own when neither it nor `HOME` names an absolute folder.
  *
  * @category programs
  */
 export const prePushCache = Effect.fn("PrePush.cache")(function* (): Effect.fn.Return<PushCache, Config.ConfigError> {
-  const folder = yield* Config.option(Config.String("TURBO_CACHE_DIR"))
-  return pushCacheOf(folder)
+  const turboCacheDir = yield* Config.option(Config.String("TURBO_CACHE_DIR"))
+  const home = yield* Config.option(Config.String("HOME"))
+  return pushCacheOf(localFolderOf({ turboCacheDir, home }))
 })
 
 /**
