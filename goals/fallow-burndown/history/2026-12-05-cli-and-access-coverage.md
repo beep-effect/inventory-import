@@ -51,8 +51,8 @@ exact fact and relative decision link written to the goal specification. Four re
 and original bytes of the table and specification for a different packet, unknown goal, altered fact or missing
 decision document. [Packet migration fixtures](../../../packages/tooling/tool/cli/test/PacketGoals.test.ts)
 
-The focused comparison runs `PacketGoals.test.ts` on `742e49ecc` and `e84bdd27b`, collecting the same
-source file on each side. [Paired migration coverage run](https://github.com/beep-effect/inventory-import/actions/runs/47524202453)
+The initial hosted runner lacked ripgrep, which the published-search fixture invokes. The replacement
+runner installed it before exercising the same packet suite on all three revisions.
 
 ## Applying the migration
 
@@ -65,5 +65,15 @@ The migration publishes the receipt after the document writes succeed.
 Two additional temporary-repository cases change a real document at those boundaries. One changes a later
 target during the first pass. The other changes the first target after the replacement is prepared.
 Both check the diagnostic, the competing writer's bytes, the untouched sibling and the absence of a receipt.
+
+The base passed its five tests. With the five opening cases, all ten tests passed on `e84bdd27b`.
+Coverage of `recordedOpening` rose from 0% to 100%, and its measured CRAP fell from 56.0 to 7.0 at
+the same 7 cyclomatic and 3 cognitive. The migration entry point measured 19 cyclomatic, 29 cognitive
+and 19.7 CRAP at 87.5% coverage on both. All twelve tests passed on `95f7757ac`, including both
+competing-writer cases. The entry point measured 7 cyclomatic, 6 cognitive and 7.0 CRAP at 95%
+coverage. No measured function in this file reached 30 CRAP on either revision with the opening cases.
+[Base](https://github.com/beep-effect/inventory-import/actions/runs/47528095025/artifacts/15936746937),
+[opening cases](https://github.com/beep-effect/inventory-import/actions/runs/47528095025/artifacts/15937001002)
+and [migration repair](https://github.com/beep-effect/inventory-import/actions/runs/47528095025/artifacts/15936174133).
 
 The [XLSX writer coverage comparison](2026-12-05-xlsx-escaping.md) records the earlier change to worksheet escaping.
