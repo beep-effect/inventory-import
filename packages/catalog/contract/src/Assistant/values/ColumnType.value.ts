@@ -24,7 +24,11 @@ export const ColumnType = LiteralKit(["Text", "Number", "Boolean", "Select"]).pi
 )
 /** The decoded value of `ColumnType`. */
 export type ColumnType = typeof ColumnType.Type
-/** The encoded value of `ColumnType`, written out. */
 export declare namespace ColumnType {
+  /**
+   * The encoded value of `ColumnType`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Text" | "Number" | "Boolean" | "Select"
 }

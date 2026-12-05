@@ -174,8 +174,12 @@ export class UnknownSetting extends S.Opaque<UnknownSetting, { readonly brand: u
   )
 ) {}
 
-/** `UnknownSetting` on the wire. */
 export declare namespace UnknownSetting {
+  /**
+   * `UnknownSetting` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Unknown" | "unknown"
   }
@@ -197,8 +201,12 @@ export class KnownText extends S.Opaque<KnownText, { readonly brand: unique symb
   }).pipe($I.annotate("KnownText", { description: "A text setting the harness recorded" }))
 ) {}
 
-/** `KnownText` on the wire. */
 export declare namespace KnownText {
+  /**
+   * `KnownText` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Known" | "known"
     readonly value: string
@@ -239,8 +247,12 @@ export class KnownFlag extends S.Opaque<KnownFlag, { readonly brand: unique symb
   }).pipe($I.annotate("KnownFlag", { description: "An on-or-off setting the harness recorded" }))
 ) {}
 
-/** `KnownFlag` on the wire. */
 export declare namespace KnownFlag {
+  /**
+   * `KnownFlag` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Known" | "known"
     readonly value: boolean
@@ -283,8 +295,12 @@ export class Writer extends S.Opaque<Writer, { readonly brand: unique symbol }>(
   }).pipe($I.annotate("Writer", { description: "The person, machine and account behind a record" }))
 ) {}
 
-/** `Writer` on the wire. */
 export declare namespace Writer {
+  /**
+   * `Writer` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly person: string
     readonly machine: string

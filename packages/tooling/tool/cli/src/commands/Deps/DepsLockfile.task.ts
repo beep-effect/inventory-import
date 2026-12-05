@@ -76,8 +76,12 @@ export class LockInputs extends S.Class<LockInputs, { readonly brand: unique sym
   { description: "What in the root's package.json names a file bun reads to resolve" }
 ) {}
 
-/** The encoded value of `LockInputs`, written out. */
 export declare namespace LockInputs {
+  /**
+   * The encoded value of `LockInputs`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly patchedDependencies?: { readonly [x: string]: string }
     readonly overrides?: { readonly [x: string]: unknown }

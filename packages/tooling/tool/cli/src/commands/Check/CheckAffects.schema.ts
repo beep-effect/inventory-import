@@ -34,8 +34,12 @@ export class AffectsInput extends S.Opaque<AffectsInput, { readonly brand: uniqu
   }).pipe($I.annotate("AffectsInput", { description: "A change and the job it may select" }))
 ) {}
 
-/** The encoded value of `AffectsInput`, written out. */
 export declare namespace AffectsInput {
+  /**
+   * The encoded value of `AffectsInput`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly base: string
     readonly subjects: ReadonlyArray<string>
@@ -60,8 +64,12 @@ export class AffectsMatch extends S.Opaque<AffectsMatch, { readonly brand: uniqu
   }).pipe($I.annotate("AffectsMatch", { description: "A changed file that reaches the job" }))
 ) {}
 
-/** The encoded value of `AffectsMatch`, written out. */
 export declare namespace AffectsMatch {
+  /**
+   * The encoded value of `AffectsMatch`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly file: string
     readonly why: string

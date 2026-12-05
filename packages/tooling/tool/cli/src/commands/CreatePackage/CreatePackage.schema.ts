@@ -73,8 +73,12 @@ export const PackageRuns = LiteralKit(["Node", "Browser", "Screens"]).pipe(
 )
 /** The decoded value of `PackageRuns`. */
 export type PackageRuns = typeof PackageRuns.Type
-/** The encoded value of `PackageRuns`, written out. */
 export declare namespace PackageRuns {
+  /**
+   * The encoded value of `PackageRuns`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Node" | "Browser" | "Screens"
 }
 
@@ -89,8 +93,12 @@ export const PackageName = S.String.check(S.isPattern(/^[a-z][a-z0-9]*(?:-[a-z0-
 )
 /** The decoded value of `PackageName`. */
 export type PackageName = typeof PackageName.Type
-/** The encoded value of `PackageName`, written out. */
 export declare namespace PackageName {
+  /**
+   * The encoded value of `PackageName`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -130,8 +138,12 @@ export class PackageRequest extends S.Opaque<PackageRequest, { readonly brand: u
     )
   }).pipe($I.annotate("PackageRequest", { description: "The flags of one create-package run" }))
 ) {}
-/** The encoded value of `PackageRequest`, written out. */
 export declare namespace PackageRequest {
+  /**
+   * The encoded value of `PackageRequest`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly name: string
     readonly family: FamilyName.Encoded
@@ -165,8 +177,12 @@ export class ContextPackage extends S.Opaque<ContextPackage, { readonly brand: u
     module: firstModule
   }).pipe($I.annotate("ContextPackage", { description: "One layer of a context" }))
 ) {}
-/** The encoded value of `ContextPackage`, written out. */
 export declare namespace ContextPackage {
+  /**
+   * The encoded value of `ContextPackage`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly family: "context"
     readonly context: string
@@ -186,8 +202,12 @@ export class DriversPackage extends S.Opaque<DriversPackage, { readonly brand: u
     $I.annotate("DriversPackage", { description: "A driver of an outside service" })
   )
 ) {}
-/** The encoded value of `DriversPackage`, written out. */
 export declare namespace DriversPackage {
+  /**
+   * The encoded value of `DriversPackage`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly family: "drivers"
     readonly name: string
@@ -207,8 +227,12 @@ export class FoundationPackage extends S.Opaque<FoundationPackage, { readonly br
     kind: FoundationKind.pipe(S.annotateKey({ description: "The folder of its kind under packages/foundation" }))
   }).pipe($I.annotate("FoundationPackage", { description: "A product-neutral library" }))
 ) {}
-/** The encoded value of `FoundationPackage`, written out. */
 export declare namespace FoundationPackage {
+  /**
+   * The encoded value of `FoundationPackage`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly family: "foundation"
     readonly name: string
@@ -227,8 +251,12 @@ export class ToolingPackage extends S.Opaque<ToolingPackage, { readonly brand: u
     $I.annotate("ToolingPackage", { description: "A tool of the repository" })
   )
 ) {}
-/** The encoded value of `ToolingPackage`, written out. */
 export declare namespace ToolingPackage {
+  /**
+   * The encoded value of `ToolingPackage`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly family: "tooling"
     readonly name: string
@@ -249,8 +277,12 @@ export class UiSystemPackage extends S.Opaque<UiSystemPackage, { readonly brand:
     module: firstModule
   }).pipe($I.annotate("UiSystemPackage", { description: "A package of the design system" }))
 ) {}
-/** The encoded value of `UiSystemPackage`, written out. */
 export declare namespace UiSystemPackage {
+  /**
+   * The encoded value of `UiSystemPackage`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly family: "ui-system"
     readonly name: string
@@ -272,8 +304,12 @@ export const PackageTarget = Family.mapMembers(() =>
 )
 /** The decoded value of `PackageTarget`. */
 export type PackageTarget = typeof PackageTarget.Type
-/** The encoded value of `PackageTarget`, written out. */
 export declare namespace PackageTarget {
+  /**
+   * The encoded value of `PackageTarget`, written out.
+   *
+   * @category models
+   */
   export type Encoded =
     | ContextPackage.Encoded
     | DriversPackage.Encoded
@@ -329,8 +365,12 @@ export class BeepMeta extends S.Opaque<BeepMeta, { readonly brand: unique symbol
     )
   }).pipe($I.annotate("BeepMeta", { description: "What kind of package this is, for the laws" }))
 ) {}
-/** The encoded value of `BeepMeta`, written out. */
 export declare namespace BeepMeta {
+  /**
+   * The encoded value of `BeepMeta`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly family: Family.Encoded
     readonly context?: string
@@ -367,8 +407,12 @@ export class PackageJson extends S.Opaque<PackageJson, { readonly brand: unique 
     beep: BeepMeta.pipe(S.annotateKey({ description: "What kind of package it is" }))
   }).pipe($I.annotate("PackageJson", { description: "A new package's package.json" }))
 ) {}
-/** The encoded value of `PackageJson`, written out. */
 export declare namespace PackageJson {
+  /**
+   * The encoded value of `PackageJson`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly name: string
     readonly version: string
@@ -396,8 +440,12 @@ export const PackageJsonText = S.fromJsonString(PackageJson, { space: 2 }).pipe(
 )
 /** The decoded value of `PackageJsonText`. */
 export type PackageJsonText = typeof PackageJsonText.Type
-/** The encoded value of `PackageJsonText`, written out. */
 export declare namespace PackageJsonText {
+  /**
+   * The encoded value of `PackageJsonText`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 

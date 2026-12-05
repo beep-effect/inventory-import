@@ -39,8 +39,12 @@ export class StaleAccept extends S.Opaque<StaleAccept, { readonly brand: unique 
     })
   )
 ) {}
-/** `StaleAccept` on the wire. */
 export declare namespace StaleAccept {
+  /**
+   * `StaleAccept` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly rowId: string
     readonly field: string

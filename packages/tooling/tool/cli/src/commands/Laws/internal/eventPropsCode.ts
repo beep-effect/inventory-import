@@ -83,8 +83,12 @@ export const EventPropKind = LiteralKit(["Atom", "NotFunction"]).pipe(
  */
 export type EventPropKind = typeof EventPropKind.Type
 
-/** The encoded value of `EventPropKind`, written out. */
 export declare namespace EventPropKind {
+  /**
+   * The encoded value of `EventPropKind`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Atom" | "NotFunction"
 }
 
@@ -106,8 +110,12 @@ export class EventPropAt extends S.Opaque<EventPropAt, { readonly brand: unique 
   }).pipe($I.annotate("EventPropAt", { description: "One prop named on<X> that is not a function" }))
 ) {}
 
-/** The encoded value of `EventPropAt`, written out. */
 export declare namespace EventPropAt {
+  /**
+   * The encoded value of `EventPropAt`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly line: number
     readonly prop: string

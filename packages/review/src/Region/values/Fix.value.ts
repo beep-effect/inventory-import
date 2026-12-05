@@ -81,8 +81,12 @@ export class Fix extends S.Opaque<Fix, { readonly brand: unique symbol }>()(
   static readonly weakGuess = (fix: Pick<Fix, "by" | "confidence">): boolean =>
     O.exists(fix.by, FixSource.is.Model) && O.exists(fix.confidence, Confidence.is.Low)
 }
-/** `Fix` as it is encoded. */
 export declare namespace Fix {
+  /**
+   * `Fix` as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly column: ColumnKey.Encoded
     readonly to: string

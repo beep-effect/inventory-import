@@ -37,8 +37,12 @@ export const FileProblemKind = LiteralKit([
 ]).pipe($I.annotate("FileProblemKind", { description: "Which way the file is wrong as a whole" }))
 /** The decoded value of `FileProblemKind`: which way the file is wrong as a whole. */
 export type FileProblemKind = typeof FileProblemKind.Type
-/** The encoded value of `FileProblemKind`, written out. */
 export declare namespace FileProblemKind {
+  /**
+   * The encoded value of `FileProblemKind`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "WrongType" | "Empty" | "NoHeaderRow" | "TooLarge" | "Unreadable" | "Incomplete"
 }
 
@@ -66,8 +70,12 @@ export class FileProblem extends S.Opaque<FileProblem, { readonly brand: unique 
   )
 ) {}
 
-/** The encoded value of `FileProblem`, written out. */
 export declare namespace FileProblem {
+  /**
+   * The encoded value of `FileProblem`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "FileProblem"
     readonly kind: FileProblemKind.Encoded
@@ -145,8 +153,12 @@ export const LongPart = LiteralKit(["Cells", "Headings"]).pipe(
 )
 /** The decoded value of `LongPart`. */
 export type LongPart = typeof LongPart.Type
-/** The encoded value of `LongPart`, written out. */
 export declare namespace LongPart {
+  /**
+   * The encoded value of `LongPart`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Cells" | "Headings"
 }
 
@@ -167,8 +179,12 @@ export const Incompleteness = LiteralKit(["Missing", "Order", "Unsent"]).pipe(
 )
 /** The decoded value of `Incompleteness`. */
 export type Incompleteness = typeof Incompleteness.Type
-/** The encoded value of `Incompleteness`, written out. */
 export declare namespace Incompleteness {
+  /**
+   * The encoded value of `Incompleteness`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Missing" | "Order" | "Unsent"
 }
 

@@ -31,8 +31,12 @@ export class DecidedSince extends S.Opaque<DecidedSince, { readonly brand: uniqu
     })
   )
 ) {}
-/** `DecidedSince` on the wire. */
 export declare namespace DecidedSince {
+  /**
+   * `DecidedSince` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly rowId: string
     readonly theirs: RowDecision.Encoded | null

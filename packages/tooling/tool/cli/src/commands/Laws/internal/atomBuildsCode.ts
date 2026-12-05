@@ -102,8 +102,12 @@ export const AtomBuildFault = LiteralKit(["Outside", "Family", "FamilyOutside"])
  */
 export type AtomBuildFault = typeof AtomBuildFault.Type
 
-/** The encoded value of `AtomBuildFault`, written out. */
 export declare namespace AtomBuildFault {
+  /**
+   * The encoded value of `AtomBuildFault`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Outside" | "Family" | "FamilyOutside"
 }
 
@@ -124,8 +128,12 @@ export class AtomBuildAt extends S.Opaque<AtomBuildAt, { readonly brand: unique 
   }).pipe($I.annotate("AtomBuildAt", { description: "One build of an atom that breaks the rule" }))
 ) {}
 
-/** The encoded value of `AtomBuildAt`, written out. */
 export declare namespace AtomBuildAt {
+  /**
+   * The encoded value of `AtomBuildAt`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly line: number
     readonly built: string

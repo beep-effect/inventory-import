@@ -31,8 +31,12 @@ export class Activity extends S.Opaque<Activity, { readonly brand: unique symbol
   }).pipe($I.annotate("Activity", { description: "What the run did and was allowed to do" }))
 ) {}
 
-/** The encoded value of `Activity`, written out. */
 export declare namespace Activity {
+  /**
+   * The encoded value of `Activity`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly steps: ReadonlyArray<ActivityStep.Encoded>
     readonly allowed: ReadonlyArray<string>

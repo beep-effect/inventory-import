@@ -51,8 +51,12 @@ export class DumpStopped extends S.TaggedError<DumpStopped, { readonly brand: un
   { description: "A dump of a stage's database that stopped" }
 ) {}
 
-/** `DumpStopped` as it is written. */
 export declare namespace DumpStopped {
+  /**
+   * `DumpStopped` as it is written.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "DumpStopped"
     readonly message: string
@@ -127,8 +131,12 @@ export class ListedTable extends S.Opaque<ListedTable, { readonly brand: unique 
   }).pipe($I.annotate("ListedTable", { description: "One table as SQLite lists it." }))
 ) {}
 
-/** `ListedTable` as it is written. */
 export declare namespace ListedTable {
+  /**
+   * `ListedTable` as it is written.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly name: string
     readonly sql: string | null
@@ -274,8 +282,12 @@ export class DumpRequest extends S.Opaque<DumpRequest, { readonly brand: unique 
   }).pipe($I.annotate("DumpRequest", { description: "A validated request for a database dump" }))
 ) {}
 
-/** `DumpRequest` as a command hands it in: the stage's name not yet checked. */
 export declare namespace DumpRequest {
+  /**
+   * `DumpRequest` as a command hands it in: the stage's name not yet checked.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly stage: string
     readonly dryRun: boolean

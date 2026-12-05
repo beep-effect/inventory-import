@@ -40,8 +40,12 @@ export const AlwaysRunKind = LiteralKit(["Install", "Rules"]).pipe(
  */
 export type AlwaysRunKind = typeof AlwaysRunKind.Type
 
-/** The encoded value of `AlwaysRunKind`, written out. */
 export declare namespace AlwaysRunKind {
+  /**
+   * The encoded value of `AlwaysRunKind`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Install" | "Rules"
 }
 
@@ -197,8 +201,12 @@ export class DocumentsTable extends S.Opaque<DocumentsTable, { readonly brand: u
   }).pipe($I.annotate("DocumentsTable", { description: "Which paths are documents and not code" }))
 ) {}
 
-/** The encoded value of `DocumentsTable`, written out. */
 export declare namespace DocumentsTable {
+  /**
+   * The encoded value of `DocumentsTable`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly folders: ReadonlyArray<string>
     readonly extensions: ReadonlyArray<string>
@@ -377,8 +385,12 @@ export class ChangeProfile extends S.Opaque<ChangeProfile, { readonly brand: uni
   }).pipe($I.annotate("ChangeProfile", { description: "A change's kind and what one job does about it" }))
 ) {}
 
-/** The encoded value of `ChangeProfile`, written out. */
 export declare namespace ChangeProfile {
+  /**
+   * The encoded value of `ChangeProfile`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly job: ProfileJob.Encoded
     readonly change: ChangeKind.Encoded
@@ -409,8 +421,12 @@ export class ProfilePackage extends S.Opaque<ProfilePackage, { readonly brand: u
   }).pipe($I.annotate("ProfilePackage", { description: "A workspace's folder, scripts and dependency edges" }))
 ) {}
 
-/** The encoded value of `ProfilePackage`, written out. */
 export declare namespace ProfilePackage {
+  /**
+   * The encoded value of `ProfilePackage`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly name: string
     readonly dir: string
@@ -573,8 +589,12 @@ export class ProfileInput extends S.Opaque<ProfileInput, { readonly brand: uniqu
   }).pipe($I.annotate("ProfileInput", { description: "A change and the job that asks about it" }))
 ) {}
 
-/** The encoded value of `ProfileInput`, written out. */
 export declare namespace ProfileInput {
+  /**
+   * The encoded value of `ProfileInput`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly job: ProfileJob.Encoded
     readonly base: string

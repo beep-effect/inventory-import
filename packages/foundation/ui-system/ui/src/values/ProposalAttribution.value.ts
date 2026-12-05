@@ -25,8 +25,12 @@ export class ProposalAttribution extends S.Opaque<ProposalAttribution, { readonl
     confidence: Confidence.pipe(S.annotateKey({ description: "How sure its source is" }), S.OptionFromOptionalKey)
   }).pipe($I.annotate("ProposalAttribution", { description: "Attribution without inventing a source or confidence." }))
 ) {}
-/** `ProposalAttribution` on the wire. */
 export declare namespace ProposalAttribution {
+  /**
+   * `ProposalAttribution` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly by?: ProposalSource.Encoded
     readonly confidence?: Confidence.Encoded

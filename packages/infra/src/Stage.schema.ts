@@ -781,8 +781,12 @@ export const SignUpSettingText = S.String.check(
 
 /** Validated setting text. */
 export type SignUpSettingText = typeof SignUpSettingText.Type
-/** The setting as supplied by the operator. */
 export declare namespace SignUpSettingText {
+  /**
+   * The setting as supplied by the operator.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 

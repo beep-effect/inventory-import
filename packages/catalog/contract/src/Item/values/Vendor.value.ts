@@ -62,8 +62,12 @@ export class Vendor extends S.Opaque<Vendor, { readonly brand: unique symbol }>(
   }).pipe($I.annotate("Vendor", { description: "One vendor an item can be bought from" }))
 ) {}
 
-/** The encoded value of `Vendor`, written out. */
 export declare namespace Vendor {
+  /**
+   * The encoded value of `Vendor`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly vendorName: string
     readonly vendorSku: string | null

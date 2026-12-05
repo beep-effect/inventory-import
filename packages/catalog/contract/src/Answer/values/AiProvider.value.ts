@@ -24,7 +24,11 @@ export const AiProvider = LiteralKit(["OpenRouter"]).pipe(
 )
 /** One of the `AiProvider` names. */
 export type AiProvider = typeof AiProvider.Type
-/** The encoded value of `AiProvider`, written out. */
 export declare namespace AiProvider {
+  /**
+   * The encoded value of `AiProvider`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "OpenRouter"
 }

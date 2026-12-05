@@ -40,8 +40,12 @@ export class Dimensions extends S.Opaque<Dimensions, { readonly brand: unique sy
   }).pipe($I.annotate("Dimensions", { description: "An item's size: three measurements together and their unit" }))
 ) {}
 
-/** The encoded value of `Dimensions`, written out. */
 export declare namespace Dimensions {
+  /**
+   * The encoded value of `Dimensions`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly length: number
     readonly width: number

@@ -123,8 +123,12 @@ export const ExportForm = LiteralKit([
  */
 export type ExportForm = typeof ExportForm.Type
 
-/** The encoded value of `ExportForm`, written out. */
 export declare namespace ExportForm {
+  /**
+   * The encoded value of `ExportForm`, written out.
+   *
+   * @category models
+   */
   export type Encoded =
     | "Error"
     | "HandedOn"
@@ -154,8 +158,12 @@ export const OwnForm = ExportForm.omit(["HandedOn"]).pipe(
 /** The decoded value of `OwnForm`. */
 export type OwnForm = typeof OwnForm.Type
 
-/** The encoded value of `OwnForm`, written out. */
 export declare namespace OwnForm {
+  /**
+   * The encoded value of `OwnForm`, written out.
+   *
+   * @category models
+   */
   export type Encoded = Exclude<ExportForm.Encoded, "HandedOn">
 }
 

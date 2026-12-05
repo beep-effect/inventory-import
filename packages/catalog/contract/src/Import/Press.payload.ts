@@ -35,8 +35,12 @@ export const SeenChange = S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(
 )
 /** The decoded value of `SeenChange`. */
 export type SeenChange = typeof SeenChange.Type
-/** `SeenChange` on the wire. */
 export declare namespace SeenChange {
+  /**
+   * `SeenChange` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = number
 }
 
@@ -57,8 +61,12 @@ export const ShownDigest = S.String.check(S.isMaxLength(200)).pipe(
 )
 /** The decoded value of `ShownDigest`. */
 export type ShownDigest = typeof ShownDigest.Type
-/** `ShownDigest` on the wire. */
 export declare namespace ShownDigest {
+  /**
+   * `ShownDigest` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -82,8 +90,12 @@ export class PressPicture extends S.Opaque<PressPicture, { readonly brand: uniqu
     })
   )
 ) {}
-/** `PressPicture` on the wire. */
 export declare namespace PressPicture {
+  /**
+   * `PressPicture` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly seen: number
     readonly shown: string
@@ -189,8 +201,12 @@ export class TakeBackRequest extends S.Opaque<TakeBackRequest, { readonly brand:
     })
   )
 ) {}
-/** `TakeBackRequest` on the wire. */
 export declare namespace TakeBackRequest {
+  /**
+   * `TakeBackRequest` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly commandId: string
     readonly seen: number
@@ -219,8 +235,12 @@ export class RemoveRequest extends S.Opaque<RemoveRequest, { readonly brand: uni
     })
   )
 ) {}
-/** `RemoveRequest` on the wire. */
 export declare namespace RemoveRequest {
+  /**
+   * `RemoveRequest` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly commandId: string
     readonly seen: number

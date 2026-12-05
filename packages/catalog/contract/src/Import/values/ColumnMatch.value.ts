@@ -75,8 +75,12 @@ export const ColumnMatch = MatchHow.mapMembers(() => Tuple.make(MatchedByHeading
 )
 /** The decoded value of `ColumnMatch`: how one field is filled. */
 export type ColumnMatch = typeof ColumnMatch.Type
-/** `ColumnMatch` on the wire. */
 export declare namespace ColumnMatch {
+  /**
+   * `ColumnMatch` on the wire.
+   *
+   * @category models
+   */
   export type Encoded =
     | { readonly how: "Heading"; readonly field: Field.Encoded; readonly column: ColumnPick.Encoded }
     | { readonly how: "Person"; readonly field: Field.Encoded; readonly column: ColumnPick.Encoded | null }

@@ -88,8 +88,12 @@ export const GovernsLine = S.String.pipe(
 /** The decoded value of `GovernsLine`. */
 export type GovernsLine = typeof GovernsLine.Type
 
-/** The encoded value of `GovernsLine`, written out. */
 export declare namespace GovernsLine {
+  /**
+   * The encoded value of `GovernsLine`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 

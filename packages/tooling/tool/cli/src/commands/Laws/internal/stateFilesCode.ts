@@ -120,8 +120,12 @@ export class ModuleImport extends S.Opaque<ModuleImport, { readonly brand: uniqu
   }).pipe($I.annotate("ModuleImport", { description: "One module a file reads, and how" }))
 ) {}
 
-/** The encoded value of `ModuleImport`, written out. */
 export declare namespace ModuleImport {
+  /**
+   * The encoded value of `ModuleImport`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly from: string
     readonly line: number

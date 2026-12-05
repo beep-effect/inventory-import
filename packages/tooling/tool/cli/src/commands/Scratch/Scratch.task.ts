@@ -109,8 +109,12 @@ export const GraduationPath = S.String.check(
 /** The decoded value of `GraduationPath`. */
 export type GraduationPath = typeof GraduationPath.Type
 
-/** The encoded value of `GraduationPath`, written out. */
 export declare namespace GraduationPath {
+  /**
+   * The encoded value of `GraduationPath`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -159,8 +163,12 @@ export class Note extends S.Class<Note, { readonly brand: unique symbol }>($I.id
   },
   { description: "What an experiment is, when it started and the libraries only it needs" }
 ) {}
-/** `Note` on the wire. */
 export declare namespace Note {
+  /**
+   * `Note` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly status: "open"
     readonly started: string
@@ -249,8 +257,12 @@ export class Ended extends S.Class<Ended, { readonly brand: unique symbol }>($I.
   },
   { description: "An experiment that ended, how, and what was learned" }
 ) {}
-/** `Ended` on the wire. */
 export declare namespace Ended {
+  /**
+   * `Ended` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly day: string
     readonly name: string
@@ -286,8 +298,12 @@ export class ScratchPackage extends S.Class<ScratchPackage, { readonly brand: un
   },
   { description: "The scratchpad's name and what it depends on" }
 ) {}
-/** `ScratchPackage` on the wire. */
 export declare namespace ScratchPackage {
+  /**
+   * `ScratchPackage` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly name: string
     readonly dependencies?: { readonly [key: string]: string }
@@ -572,8 +588,12 @@ export const EndedLogLine = S.String.pipe(
 /** The decoded value of `EndedLogLine`. */
 export type EndedLogLine = typeof EndedLogLine.Type
 
-/** The encoded value of `EndedLogLine`, written out. */
 export declare namespace EndedLogLine {
+  /**
+   * The encoded value of `EndedLogLine`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 

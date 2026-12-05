@@ -23,7 +23,11 @@ export const Decided = LiteralKit(["Auto", "Accepted", "Kept", "Edited"]).pipe(
 
 /** The decoded value of `Decided`. */
 export type Decided = typeof Decided.Type
-/** The encoded value of `Decided`, written out. */
 export declare namespace Decided {
+  /**
+   * The encoded value of `Decided`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Auto" | "Accepted" | "Kept" | "Edited"
 }

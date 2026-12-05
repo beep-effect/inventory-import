@@ -141,8 +141,12 @@ export const ModuleShape = LiteralKit(["Barrel", "Leaf", "Missing"]).pipe(
 /** The decoded value of `ModuleShape`. */
 export type ModuleShape = typeof ModuleShape.Type
 
-/** The encoded value of `ModuleShape`, written out. */
 export declare namespace ModuleShape {
+  /**
+   * The encoded value of `ModuleShape`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Barrel" | "Leaf" | "Missing"
 }
 

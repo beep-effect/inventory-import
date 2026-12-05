@@ -165,8 +165,12 @@ export const OntologyRule = LiteralKit(["Rule1", "Rule1B", "Rule3", "Rule4", "Ru
  */
 export type OntologyRule = typeof OntologyRule.Type
 
-/** The encoded value of `OntologyRule`, written out. */
 export declare namespace OntologyRule {
+  /**
+   * The encoded value of `OntologyRule`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Rule1" | "Rule1B" | "Rule3" | "Rule4" | "Rule5" | "Rule6" | "Rule7"
 }
 

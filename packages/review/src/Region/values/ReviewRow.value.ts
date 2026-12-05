@@ -110,8 +110,12 @@ export class ReviewRow extends S.Opaque<ReviewRow, { readonly brand: unique symb
     standing: ReviewRow.standingOf(problem)
   }))
 }
-/** `ReviewRow` as it is encoded. */
 export declare namespace ReviewRow {
+  /**
+   * `ReviewRow` as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly id: RowKey.Encoded
     readonly line: number

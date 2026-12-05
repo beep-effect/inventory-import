@@ -28,8 +28,12 @@ export const SavedDecisions = S.Record(RowKey, RowDecision)
   .pipe($I.annotate("SavedDecisions", { description: "Every row's decision by row id (`row-56`)" }))
 /** The decoded value of `SavedDecisions`: every row's decision by row id (`row-56`). */
 export type SavedDecisions = typeof SavedDecisions.Type
-/** `SavedDecisions` on the wire. */
 export declare namespace SavedDecisions {
+  /**
+   * `SavedDecisions` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = { readonly [rowId: string]: RowDecision.Encoded }
 }
 

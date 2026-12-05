@@ -30,8 +30,12 @@ export const DecidedByKind = LiteralKit(["Person", "Nobody"]).pipe(
 )
 /** The decoded value of `DecidedByKind`. */
 export type DecidedByKind = typeof DecidedByKind.Type
-/** The encoded value of `DecidedByKind`, written out. */
 export declare namespace DecidedByKind {
+  /**
+   * The encoded value of `DecidedByKind`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Person" | "Nobody"
 }
 
@@ -72,7 +76,11 @@ export const DecidedBy = DecidedByKind.mapMembers(() => Tuple.make(DecidedByPers
 )
 /** The decoded value of `DecidedBy`. */
 export type DecidedBy = typeof DecidedBy.Type
-/** `DecidedBy` on the wire. */
 export declare namespace DecidedBy {
+  /**
+   * `DecidedBy` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = { readonly kind: "Person"; readonly name?: string } | { readonly kind: "Nobody" }
 }

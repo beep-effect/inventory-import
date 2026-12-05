@@ -39,8 +39,12 @@ export class PatchMutantEntry extends S.Class<PatchMutantEntry, { readonly brand
   { description: "One mutant of a patch, as its mutants.json lists it" }
 ) {}
 
-/** `PatchMutantEntry` as it is written. */
 export declare namespace PatchMutantEntry {
+  /**
+   * `PatchMutantEntry` as it is written.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly key: string
     readonly file: string
@@ -69,8 +73,12 @@ export class PatchMutantsFile extends S.Class<PatchMutantsFile, { readonly brand
   { description: "The mutants beside one patch's test" }
 ) {}
 
-/** `PatchMutantsFile` as it is written. */
 export declare namespace PatchMutantsFile {
+  /**
+   * `PatchMutantsFile` as it is written.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly package: string
     readonly mutants: ReadonlyArray<PatchMutantEntry.Encoded>
@@ -95,8 +103,12 @@ export class PatchMutant extends S.Class<PatchMutant, { readonly brand: unique s
   { description: "A patch's mutant with its package and test folder" }
 ) {}
 
-/** `PatchMutant` as it is written. */
 export declare namespace PatchMutant {
+  /**
+   * `PatchMutant` as it is written.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly entry: PatchMutantEntry.Encoded
     readonly package: string
@@ -122,8 +134,12 @@ export class PatchRunResult extends S.Class<PatchRunResult, { readonly brand: un
   { description: "The failed and passed tests of one run of a copy" }
 ) {}
 
-/** `PatchRunResult` as it is written. */
 export declare namespace PatchRunResult {
+  /**
+   * `PatchRunResult` as it is written.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly failed: number
     readonly passed: number
@@ -159,8 +175,12 @@ export const PatchMutantsFinding = S.TaggedUnion({
 /** The decoded value of `PatchMutantsFinding`. */
 export type PatchMutantsFinding = typeof PatchMutantsFinding.Type
 
-/** `PatchMutantsFinding` as it is written. */
 export declare namespace PatchMutantsFinding {
+  /**
+   * `PatchMutantsFinding` as it is written.
+   *
+   * @category models
+   */
   export type Encoded =
     | { readonly _tag: "Listed"; readonly key: string; readonly folder: string; readonly why: string }
     | { readonly _tag: "Unknown"; readonly keys: ReadonlyArray<string> }

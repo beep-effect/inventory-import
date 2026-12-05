@@ -24,8 +24,12 @@ export const ProblemTone = LiteralKit(["Decision", "Blocker"]).pipe(
 
 /** The decoded value of `ProblemTone`. */
 export type ProblemTone = typeof ProblemTone.Type
-/** The encoded value of `ProblemTone`, written out. */
 export declare namespace ProblemTone {
+  /**
+   * The encoded value of `ProblemTone`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Decision" | "Blocker"
 }
 
@@ -62,8 +66,12 @@ export class ProblemKind extends S.Opaque<ProblemKind, { readonly brand: unique 
     )
   }).pipe($I.annotate("ProblemKind", { description: "One reason a row can need the person" }))
 ) {}
-/** `ProblemKind` as it is encoded. */
 export declare namespace ProblemKind {
+  /**
+   * `ProblemKind` as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly id: string
     readonly label: string

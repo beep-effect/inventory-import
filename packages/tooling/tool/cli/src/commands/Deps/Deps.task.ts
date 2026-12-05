@@ -133,8 +133,12 @@ export class SyncpackFile extends S.Class<SyncpackFile, { readonly brand: unique
   { description: "The dependencies .syncpackrc.json holds back, each group with its reason" }
 ) {}
 
-/** `SyncpackFile` on the wire. */
 export declare namespace SyncpackFile {
+  /**
+   * `SyncpackFile` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly updateGroups?: ReadonlyArray<{
       readonly label?: string

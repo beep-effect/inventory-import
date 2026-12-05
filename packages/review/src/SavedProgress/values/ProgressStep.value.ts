@@ -23,7 +23,11 @@ export const ProgressStep = S.String.check(S.isMinLength(1), S.isMaxLength(32), 
 )
 /** The decoded value of `ProgressStep`. */
 export type ProgressStep = typeof ProgressStep.Type
-/** `ProgressStep` as it is stored. */
 export declare namespace ProgressStep {
+  /**
+   * `ProgressStep` as it is stored.
+   *
+   * @category models
+   */
   export type Encoded = string
 }

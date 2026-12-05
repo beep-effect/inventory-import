@@ -35,8 +35,12 @@ export class StoredStep extends S.Opaque<StoredStep, { readonly brand: unique sy
     focus: S.OptionFromNullOr(RowKey).pipe(S.annotateKey({ description: "The row focus returns to; null for none" }))
   }).pipe($I.annotate("StoredStep", { description: "One step of the undo or redo history" }))
 ) {}
-/** `StoredStep` as it is stored. */
 export declare namespace StoredStep {
+  /**
+   * `StoredStep` as it is stored.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly label: string
     readonly notice?: ReviewActionNotice.Encoded

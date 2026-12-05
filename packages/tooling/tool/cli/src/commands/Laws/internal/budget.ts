@@ -82,8 +82,12 @@ export const Unread = S.TaggedUnion({
 /** Why a law did not read a file. */
 export type Unread = typeof Unread.Type
 
-/** The encoded value of `Unread`, written out. */
 export declare namespace Unread {
+  /**
+   * The encoded value of `Unread`, written out.
+   *
+   * @category models
+   */
   export type Encoded =
     | { readonly _tag: "Names" }
     | { readonly _tag: "Nested" }

@@ -80,8 +80,12 @@ export const DocumentTypeName = LiteralKit([
 /** The decoded value of `DocumentTypeName`. */
 export type DocumentTypeName = typeof DocumentTypeName.Type
 
-/** The encoded value of `DocumentTypeName`, written out. */
 export declare namespace DocumentTypeName {
+  /**
+   * The encoded value of `DocumentTypeName`, written out.
+   *
+   * @category models
+   */
   export type Encoded =
     | "Decision"
     | "History"
@@ -190,8 +194,12 @@ export const DocumentIdentifier = S.Union([
 /** The decoded value of `DocumentIdentifier`. */
 export type DocumentIdentifier = typeof DocumentIdentifier.Type
 
-/** The written identifier. */
 export declare namespace DocumentIdentifier {
+  /**
+   * The written identifier.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -342,8 +350,12 @@ export class HistoryFrontmatter extends S.Opaque<HistoryFrontmatter, { readonly 
   }).pipe(closedFields, $I.annotate("HistoryFrontmatter", { description: "The frontmatter of a goal's history file" }))
 ) {}
 
-/** The encoded value of `HistoryFrontmatter`, written out. */
 export declare namespace HistoryFrontmatter {
+  /**
+   * The encoded value of `HistoryFrontmatter`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly type: "History"
     readonly title: string
@@ -373,8 +385,12 @@ export class ReferenceFrontmatter extends S.Opaque<ReferenceFrontmatter, { reado
   }).pipe(closedFields, $I.annotate("ReferenceFrontmatter", { description: "The frontmatter of a reference page" }))
 ) {}
 
-/** The encoded value of `ReferenceFrontmatter`, written out. */
 export declare namespace ReferenceFrontmatter {
+  /**
+   * The encoded value of `ReferenceFrontmatter`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly type: "Reference"
     readonly title: string
@@ -404,8 +420,12 @@ export class ResearchFrontmatter extends S.Opaque<ResearchFrontmatter, { readonl
   }).pipe(closedFields, $I.annotate("ResearchFrontmatter", { description: "The frontmatter of a research report" }))
 ) {}
 
-/** The encoded value of `ResearchFrontmatter`, written out. */
 export declare namespace ResearchFrontmatter {
+  /**
+   * The encoded value of `ResearchFrontmatter`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly type: "Research"
     readonly title: string
@@ -433,8 +453,12 @@ export class PlanFrontmatter extends S.Opaque<PlanFrontmatter, { readonly brand:
   }).pipe(closedFields, $I.annotate("PlanFrontmatter", { description: "The frontmatter of a goal's plan" }))
 ) {}
 
-/** The encoded value of `PlanFrontmatter`, written out. */
 export declare namespace PlanFrontmatter {
+  /**
+   * The encoded value of `PlanFrontmatter`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly type: "Plan"
     readonly title: string
@@ -468,8 +492,12 @@ export class GoalFrontmatter extends S.Opaque<GoalFrontmatter, { readonly brand:
   }).pipe(closedFields, $I.annotate("GoalFrontmatter", { description: "The frontmatter of a goal's SPEC" }))
 ) {}
 
-/** The encoded value of `GoalFrontmatter`, written out. */
 export declare namespace GoalFrontmatter {
+  /**
+   * The encoded value of `GoalFrontmatter`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly type: "Goal"
     readonly title: string
@@ -503,8 +531,12 @@ export class StandardFrontmatter extends S.Opaque<StandardFrontmatter, { readonl
   }).pipe(closedFields, $I.annotate("StandardFrontmatter", { description: "The frontmatter of a standard" }))
 ) {}
 
-/** The encoded value of `StandardFrontmatter`, written out. */
 export declare namespace StandardFrontmatter {
+  /**
+   * The encoded value of `StandardFrontmatter`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly type: "Standard"
     readonly title: string
@@ -535,8 +567,12 @@ export class BriefFrontmatter extends S.Opaque<BriefFrontmatter, { readonly bran
   }).pipe(closedFields, $I.annotate("BriefFrontmatter", { description: "The frontmatter of an exploration's brief" }))
 ) {}
 
-/** The encoded value of `BriefFrontmatter`, written out. */
 export declare namespace BriefFrontmatter {
+  /**
+   * The encoded value of `BriefFrontmatter`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly type: "Brief"
     readonly title: string
@@ -573,8 +609,12 @@ export class ExplorationFrontmatter extends S.Opaque<ExplorationFrontmatter, { r
   )
 ) {}
 
-/** The encoded value of `ExplorationFrontmatter`, written out. */
 export declare namespace ExplorationFrontmatter {
+  /**
+   * The encoded value of `ExplorationFrontmatter`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly type: "Exploration"
     readonly title: string
@@ -607,8 +647,12 @@ export class CaptureFrontmatter extends S.Opaque<CaptureFrontmatter, { readonly 
   )
 ) {}
 
-/** The encoded value of `CaptureFrontmatter`, written out. */
 export declare namespace CaptureFrontmatter {
+  /**
+   * The encoded value of `CaptureFrontmatter`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly type: "Capture"
     readonly title: string
@@ -638,8 +682,12 @@ export class DecisionsFrontmatter extends S.Opaque<DecisionsFrontmatter, { reado
   )
 ) {}
 
-/** The encoded value of `DecisionsFrontmatter`, written out. */
 export declare namespace DecisionsFrontmatter {
+  /**
+   * The encoded value of `DecisionsFrontmatter`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly type: "Decisions"
     readonly title: string
@@ -669,8 +717,12 @@ export class IndexFrontmatter extends S.Opaque<IndexFrontmatter, { readonly bran
   )
 ) {}
 
-/** The encoded value of `IndexFrontmatter`, written out. */
 export declare namespace IndexFrontmatter {
+  /**
+   * The encoded value of `IndexFrontmatter`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly type: "Index"
     readonly title: string
@@ -706,8 +758,12 @@ export class GuideFrontmatter extends S.Opaque<GuideFrontmatter, { readonly bran
   }).pipe(closedFields, $I.annotate("GuideFrontmatter", { description: "The frontmatter of a guide" }))
 ) {}
 
-/** The encoded value of `GuideFrontmatter`, written out. */
 export declare namespace GuideFrontmatter {
+  /**
+   * The encoded value of `GuideFrontmatter`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly type: "Guide"
     readonly title: string
@@ -741,8 +797,12 @@ export class NoteFrontmatter extends S.Opaque<NoteFrontmatter, { readonly brand:
   }).pipe(closedFields, $I.annotate("NoteFrontmatter", { description: "The frontmatter of a note" }))
 ) {}
 
-/** The encoded value of `NoteFrontmatter`, written out. */
 export declare namespace NoteFrontmatter {
+  /**
+   * The encoded value of `NoteFrontmatter`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly type: "Note"
     readonly title: string
@@ -772,8 +832,12 @@ export class GlossaryFrontmatter extends S.Opaque<GlossaryFrontmatter, { readonl
   }).pipe(closedFields, $I.annotate("GlossaryFrontmatter", { description: "The frontmatter of the glossary" }))
 ) {}
 
-/** The encoded value of `GlossaryFrontmatter`, written out. */
 export declare namespace GlossaryFrontmatter {
+  /**
+   * The encoded value of `GlossaryFrontmatter`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly type: "Glossary"
     readonly title: string
@@ -836,8 +900,12 @@ export class TermFrontmatter extends S.Opaque<TermFrontmatter, { readonly brand:
   )
 ) {}
 
-/** The encoded value of TermFrontmatter. */
 export declare namespace TermFrontmatter {
+  /**
+   * The encoded value of TermFrontmatter.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly type: "Term"
     readonly title: string
@@ -886,8 +954,12 @@ export const DocumentFrontmatter = DocumentTypeName.mapMembers(() =>
 /** The decoded value of `DocumentFrontmatter`. */
 export type DocumentFrontmatter = typeof DocumentFrontmatter.Type
 
-/** The encoded value of `DocumentFrontmatter`, written out. */
 export declare namespace DocumentFrontmatter {
+  /**
+   * The encoded value of `DocumentFrontmatter`, written out.
+   *
+   * @category models
+   */
   export type Encoded =
     | DecisionFrontmatter.Encoded
     | HistoryFrontmatter.Encoded

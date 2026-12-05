@@ -27,8 +27,12 @@ export const ColumnMatchState = LiteralKit(["Matched", "Unmatched"]).pipe(
 
 /** The decoded value of `ColumnMatchState`. */
 export type ColumnMatchState = typeof ColumnMatchState.Type
-/** The encoded value of `ColumnMatchState`, written out. */
 export declare namespace ColumnMatchState {
+  /**
+   * The encoded value of `ColumnMatchState`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Matched" | "Unmatched"
 }
 
@@ -47,8 +51,12 @@ export const ColumnMatchSource = LiteralKit(["Name", "Model"]).pipe(
 
 /** The decoded value of `ColumnMatchSource`. */
 export type ColumnMatchSource = typeof ColumnMatchSource.Type
-/** The encoded value of `ColumnMatchSource`, written out. */
 export declare namespace ColumnMatchSource {
+  /**
+   * The encoded value of `ColumnMatchSource`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Name" | "Model"
 }
 

@@ -105,8 +105,12 @@ export const TurboTaskKey = S.String.pipe(
 /** The decoded value of `TurboTaskKey`. */
 export type TurboTaskKey = typeof TurboTaskKey.Type
 
-/** The encoded value of `TurboTaskKey`, written out. */
 export declare namespace TurboTaskKey {
+  /**
+   * The encoded value of `TurboTaskKey`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -240,8 +244,12 @@ export const TurboInputText = S.String.pipe(
 /** The decoded value of `TurboInputText`. */
 export type TurboInputText = typeof TurboInputText.Type
 
-/** The encoded value of `TurboInputText`, written out. */
 export declare namespace TurboInputText {
+  /**
+   * The encoded value of `TurboInputText`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 

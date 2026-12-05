@@ -29,8 +29,12 @@ export class CsvDelimiterGiven extends S.Opaque<CsvDelimiterGiven, { readonly br
   )
 ) {}
 
-/** `CsvDelimiterGiven` on the wire. */
 export declare namespace CsvDelimiterGiven {
+  /**
+   * `CsvDelimiterGiven` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly how: "Given"
     readonly delimiter: CsvDelimiter.Encoded
@@ -44,8 +48,12 @@ export class CsvDelimiterDetected extends S.Opaque<CsvDelimiterDetected, { reado
   )
 ) {}
 
-/** `CsvDelimiterDetected` on the wire. */
 export declare namespace CsvDelimiterDetected {
+  /**
+   * `CsvDelimiterDetected` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly how: "Detected"
     readonly delimiter: CsvDelimiter.Encoded
@@ -59,8 +67,12 @@ export class CsvDelimiterFromSepLine extends S.Opaque<CsvDelimiterFromSepLine, {
   )
 ) {}
 
-/** `CsvDelimiterFromSepLine` on the wire. */
 export declare namespace CsvDelimiterFromSepLine {
+  /**
+   * `CsvDelimiterFromSepLine` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly how: "SepLine"
     readonly delimiter: CsvDelimiter.Encoded
@@ -77,8 +89,12 @@ export class CsvDelimiterFallback extends S.Opaque<CsvDelimiterFallback, { reado
   )
 ) {}
 
-/** `CsvDelimiterFallback` on the wire. */
 export declare namespace CsvDelimiterFallback {
+  /**
+   * `CsvDelimiterFallback` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly how: "Fallback"
     // literal-case: the delimiter character itself (CsvDelimiter)
@@ -102,8 +118,12 @@ export const CsvDelimiterFound = LiteralKit(["Given", "Detected", "SepLine", "Fa
  */
 export type CsvDelimiterFound = typeof CsvDelimiterFound.Type
 
-/** `CsvDelimiterFound` on the wire. */
 export declare namespace CsvDelimiterFound {
+  /**
+   * `CsvDelimiterFound` on the wire.
+   *
+   * @category models
+   */
   export type Encoded =
     | CsvDelimiterGiven.Encoded
     | CsvDelimiterDetected.Encoded
@@ -122,8 +142,12 @@ export class CsvEncodingFromBom extends S.Opaque<CsvEncodingFromBom, { readonly 
   }).pipe($I.annotate("CsvEncodingFromBom", { description: "A byte-order mark named the encoding" }))
 ) {}
 
-/** `CsvEncodingFromBom` on the wire. */
 export declare namespace CsvEncodingFromBom {
+  /**
+   * `CsvEncodingFromBom` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly how: "Bom"
     // literal-case: WHATWG Encoding labels (CsvEncodingName), passed as written to TextDecoder
@@ -139,8 +163,12 @@ export class CsvEncodingValidUtf8 extends S.Opaque<CsvEncodingValidUtf8, { reado
   )
 ) {}
 
-/** `CsvEncodingValidUtf8` on the wire. */
 export declare namespace CsvEncodingValidUtf8 {
+  /**
+   * `CsvEncodingValidUtf8` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly how: "Valid"
     // literal-case: WHATWG Encoding labels (CsvEncodingName), passed as written to TextDecoder
@@ -162,8 +190,12 @@ export class CsvEncodingFallback extends S.Opaque<CsvEncodingFallback, { readonl
   )
 ) {}
 
-/** `CsvEncodingFallback` on the wire. */
 export declare namespace CsvEncodingFallback {
+  /**
+   * `CsvEncodingFallback` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly how: "Fallback"
     // literal-case: WHATWG Encoding labels (CsvEncodingName), passed as written to TextDecoder
@@ -181,8 +213,12 @@ export class CsvEncodingGiven extends S.Opaque<CsvEncodingGiven, { readonly bran
   }).pipe($I.annotate("CsvEncodingGiven", { description: "The options fixed the encoding" }))
 ) {}
 
-/** `CsvEncodingGiven` on the wire. */
 export declare namespace CsvEncodingGiven {
+  /**
+   * `CsvEncodingGiven` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly how: "Given"
     readonly encoding: CsvEncodingName.Encoded
@@ -206,8 +242,12 @@ export const CsvEncodingFound = LiteralKit(["Bom", "Valid", "Fallback", "Given"]
  */
 export type CsvEncodingFound = typeof CsvEncodingFound.Type
 
-/** `CsvEncodingFound` on the wire. */
 export declare namespace CsvEncodingFound {
+  /**
+   * `CsvEncodingFound` on the wire.
+   *
+   * @category models
+   */
   export type Encoded =
     | CsvEncodingFromBom.Encoded
     | CsvEncodingValidUtf8.Encoded
@@ -223,8 +263,12 @@ export class CsvFromText extends S.Opaque<CsvFromText, { readonly brand: unique 
   }).pipe($I.annotate("CsvFromText", { description: "The input was text" }))
 ) {}
 
-/** `CsvFromText` on the wire. */
 export declare namespace CsvFromText {
+  /**
+   * `CsvFromText` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly input: "Text"
     readonly bom: boolean
@@ -240,8 +284,12 @@ export class CsvFromBytes extends S.Opaque<CsvFromBytes, { readonly brand: uniqu
   }).pipe($I.annotate("CsvFromBytes", { description: "The input was bytes" }))
 ) {}
 
-/** `CsvFromBytes` on the wire. */
 export declare namespace CsvFromBytes {
+  /**
+   * `CsvFromBytes` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly input: "Bytes"
     readonly encoding: CsvEncodingFound.Encoded
@@ -265,8 +313,12 @@ export const CsvSource = LiteralKit(["Text", "Bytes"])
  */
 export type CsvSource = typeof CsvSource.Type
 
-/** `CsvSource` on the wire. */
 export declare namespace CsvSource {
+  /**
+   * `CsvSource` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = CsvFromText.Encoded | CsvFromBytes.Encoded
 }
 
@@ -275,8 +327,12 @@ export class CsvClean extends S.Opaque<CsvClean, { readonly brand: unique symbol
   S.Struct({ outcome: S.tag("Clean") }).pipe($I.annotate("CsvClean", { description: "Nothing odd was found" }))
 ) {}
 
-/** `CsvClean` on the wire. */
 export declare namespace CsvClean {
+  /**
+   * `CsvClean` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly outcome: "Clean"
   }
@@ -292,8 +348,12 @@ export class CsvNoted extends S.Opaque<CsvNoted, { readonly brand: unique symbol
   }).pipe($I.annotate("CsvNoted", { description: "Read, with oddities to show the person" }))
 ) {}
 
-/** `CsvNoted` on the wire. */
 export declare namespace CsvNoted {
+  /**
+   * `CsvNoted` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly outcome: "Noted"
     readonly warnings: A.NonEmptyReadonlyArray<CsvWarning.Encoded>
@@ -316,8 +376,12 @@ export const CsvOutcome = LiteralKit(["Clean", "Noted"])
  */
 export type CsvOutcome = typeof CsvOutcome.Type
 
-/** `CsvOutcome` on the wire. */
 export declare namespace CsvOutcome {
+  /**
+   * `CsvOutcome` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = CsvClean.Encoded | CsvNoted.Encoded
 }
 
@@ -342,8 +406,12 @@ export class CsvRead extends S.Opaque<CsvRead, { readonly brand: unique symbol }
     CsvOutcome.match(read.outcome, { Clean: () => [], Noted: (noted) => noted.warnings })
 }
 
-/** `CsvRead` on the wire. */
 export declare namespace CsvRead {
+  /**
+   * `CsvRead` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly table: CsvTable.Encoded
     readonly delimiter: CsvDelimiterFound.Encoded

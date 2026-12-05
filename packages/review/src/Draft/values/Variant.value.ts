@@ -21,8 +21,12 @@ export const Variant = S.Struct({
 
 /** The decoded value of `Variant`. */
 export type Variant = typeof Variant.Type
-/** `Variant` as it is encoded. */
 export declare namespace Variant {
+  /**
+   * `Variant` as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly from: string
     readonly count: number

@@ -67,8 +67,12 @@ export class SchemaIndexCodec extends S.Opaque<SchemaIndexCodec, { readonly bran
   )
 ) {}
 
-/** `SchemaIndexCodec` as it is written. */
 export declare namespace SchemaIndexCodec {
+  /**
+   * `SchemaIndexCodec` as it is written.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Codec"
     readonly name: string
@@ -105,8 +109,12 @@ export class SchemaIndexCheck extends S.Opaque<SchemaIndexCheck, { readonly bran
   )
 ) {}
 
-/** `SchemaIndexCheck` as it is written. */
 export declare namespace SchemaIndexCheck {
+  /**
+   * `SchemaIndexCheck` as it is written.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Check"
     readonly name: string
@@ -141,8 +149,12 @@ export class SchemaIndexCombinator extends S.Opaque<SchemaIndexCombinator, { rea
   )
 ) {}
 
-/** `SchemaIndexCombinator` as it is written. */
 export declare namespace SchemaIndexCombinator {
+  /**
+   * `SchemaIndexCombinator` as it is written.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Combinator"
     readonly name: string
@@ -177,8 +189,12 @@ export const SchemaIndexEntry = SchemaIndexEntryKind.mapMembers(() =>
 
 export type SchemaIndexEntry = typeof SchemaIndexEntry.Type
 
-/** `SchemaIndexEntry` as it is written. */
 export declare namespace SchemaIndexEntry {
+  /**
+   * `SchemaIndexEntry` as it is written.
+   *
+   * @category models
+   */
   export type Encoded = SchemaIndexCodec.Encoded | SchemaIndexCheck.Encoded | SchemaIndexCombinator.Encoded
 }
 
@@ -199,8 +215,12 @@ export const SchemaGetterModule = LiteralKit(["SchemaGetter", "SchemaTransformat
 
 export type SchemaGetterModule = typeof SchemaGetterModule.Type
 
-/** `SchemaGetterModule` as it is written. */
 export declare namespace SchemaGetterModule {
+  /**
+   * `SchemaGetterModule` as it is written.
+   *
+   * @category models
+   */
   export type Encoded = "SchemaGetter" | "SchemaTransformation"
 }
 
@@ -229,8 +249,12 @@ export class SchemaGetterEntry extends S.Opaque<SchemaGetterEntry, { readonly br
   )
 ) {}
 
-/** `SchemaGetterEntry` as it is written. */
 export declare namespace SchemaGetterEntry {
+  /**
+   * `SchemaGetterEntry` as it is written.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly module: SchemaGetterModule.Encoded
     readonly name: string
@@ -265,8 +289,12 @@ export class SchemaIndex extends S.Opaque<SchemaIndex, { readonly brand: unique 
   )
 ) {}
 
-/** `SchemaIndex` as it is written. */
 export declare namespace SchemaIndex {
+  /**
+   * `SchemaIndex` as it is written.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly effectVersion: SemVer.SemVer
     readonly entries: ReadonlyArray<SchemaIndexEntry.Encoded>

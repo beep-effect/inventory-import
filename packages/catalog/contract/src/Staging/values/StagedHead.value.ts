@@ -31,8 +31,12 @@ export class StagedHead extends S.Opaque<StagedHead, { readonly brand: unique sy
     })
   )
 ) {}
-/** `StagedHead` on the wire. */
 export declare namespace StagedHead {
+  /**
+   * `StagedHead` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly fileName: string
     readonly kind: "Csv" | "Xlsx"

@@ -88,8 +88,12 @@ export class FieldInfo extends S.Opaque<FieldInfo, { readonly brand: unique symb
     })
   )
 ) {}
-/** `FieldInfo` in memory: the same fields. */
 export declare namespace FieldInfo {
+  /**
+   * `FieldInfo` in memory: the same fields.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly label: string
     readonly word: string

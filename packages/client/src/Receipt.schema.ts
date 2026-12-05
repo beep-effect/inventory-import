@@ -40,8 +40,12 @@ export class Commit extends S.Opaque<Commit, { readonly brand: unique symbol }>(
       position.stream === commit.stream && position.seq >= commit.version
   )
 }
-/** `Commit` on the wire. */
 export declare namespace Commit {
+  /**
+   * `Commit` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly stream: string
     readonly version: number
@@ -65,8 +69,12 @@ export class Committed extends S.Opaque<Committed, { readonly brand: unique symb
     commits: S.Array(Commit).annotateKey({ description: "Every write the command committed" })
   }).pipe($I.annotate("Committed", { description: "A model command's receipt, as far as the kit reads it" }))
 ) {}
-/** `Committed` on the wire. */
 export declare namespace Committed {
+  /**
+   * `Committed` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly commits: ReadonlyArray<Commit.Encoded>
   }

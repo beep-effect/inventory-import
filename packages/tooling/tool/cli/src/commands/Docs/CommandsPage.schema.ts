@@ -26,8 +26,12 @@ export class PageRow extends S.Opaque<PageRow, { readonly brand: unique symbol }
     does: S.String.pipe(S.annotateKey({ description: "The second cell: what it does, from --help" }))
   }).pipe($I.annotate("PageRow", { description: "One generated row of docs/commands.md" }))
 ) {}
-/** The encoded value of `PageRow`, written out. */
 export declare namespace PageRow {
+  /**
+   * The encoded value of `PageRow`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly command: string
     readonly does: string
@@ -50,8 +54,12 @@ export class PageSection extends S.Opaque<PageSection, { readonly brand: unique 
     after: S.String.pipe(S.annotateKey({ description: "The words after the table, in Markdown; empty for none" }))
   }).pipe($I.annotate("PageSection", { description: "One section of docs/commands.md" }))
 ) {}
-/** The encoded value of `PageSection`, written out. */
 export declare namespace PageSection {
+  /**
+   * The encoded value of `PageSection`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly heading: string
     readonly before: string
@@ -79,8 +87,12 @@ export class ScriptsSource extends S.Opaque<ScriptsSource, { readonly brand: uni
     )
   }).pipe($I.annotate("ScriptsSource", { description: "A package.json the commands page tables" }))
 ) {}
-/** The encoded value of `ScriptsSource`, written out. */
 export declare namespace ScriptsSource {
+  /**
+   * The encoded value of `ScriptsSource`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly folder: string
     readonly heading: string
@@ -106,8 +118,12 @@ export class LineTarget extends S.Opaque<LineTarget, { readonly brand: unique sy
     tree: HelpTree
   }).pipe($I.annotate("LineTarget", { description: "A CLI a package.json line may run" }))
 ) {}
-/** The encoded value of `LineTarget`, written out. */
 export declare namespace LineTarget {
+  /**
+   * The encoded value of `LineTarget`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly entry: string
     readonly bins: ReadonlyArray<string>

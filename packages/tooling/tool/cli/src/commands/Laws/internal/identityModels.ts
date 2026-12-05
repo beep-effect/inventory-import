@@ -26,8 +26,12 @@ export const IdentityRule = LiteralKit(["R1", "R2", "R3", "R4", "R5", "R6", "R7"
 /** One rule of the identity law. */
 export type IdentityRule = typeof IdentityRule.Type
 
-/** `IdentityRule` as it is written. */
 export declare namespace IdentityRule {
+  /**
+   * `IdentityRule` as it is written.
+   *
+   * @category models
+   */
   export type Encoded = "R1" | "R2" | "R3" | "R4" | "R5" | "R6" | "R7" | "R8"
 }
 
@@ -76,8 +80,12 @@ export const declarationLabel: Readonly<Record<DeclarationKind, string>> = {
   Factory: "factory"
 }
 
-/** `DeclarationKind` as it is written. */
 export declare namespace DeclarationKind {
+  /**
+   * `DeclarationKind` as it is written.
+   *
+   * @category models
+   */
   export type Encoded =
     | "Class"
     | "TaggedClass"
@@ -111,8 +119,12 @@ export const Naming = LiteralKit(["Composer", "OldComposer", "Literal", "None"])
 /** One way of being named. */
 export type Naming = typeof Naming.Type
 
-/** `Naming` as it is written. */
 export declare namespace Naming {
+  /**
+   * `Naming` as it is written.
+   *
+   * @category models
+   */
   export type Encoded = "Composer" | "OldComposer" | "Literal" | "None"
 }
 
@@ -132,8 +144,12 @@ export const Described = LiteralKit(["Literal", "Computed", "Missing"]).pipe(
 /** One state of a description. */
 export type Described = typeof Described.Type
 
-/** `Described` as it is written. */
 export declare namespace Described {
+  /**
+   * `Described` as it is written.
+   *
+   * @category models
+   */
   export type Encoded = "Literal" | "Computed" | "Missing"
 }
 

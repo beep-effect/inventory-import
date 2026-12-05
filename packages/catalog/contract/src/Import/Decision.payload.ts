@@ -104,8 +104,12 @@ export class SaveRequest extends S.Opaque<SaveRequest, { readonly brand: unique 
       })
     )
 ) {}
-/** `SaveRequest` on the wire. */
 export declare namespace SaveRequest {
+  /**
+   * `SaveRequest` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly madeOn: { readonly [rowId: string]: number }
     readonly over?: { readonly [rowId: string]: ReadonlyArray<RowDecision.Encoded | null> }
@@ -163,8 +167,12 @@ export class ConfirmRequest extends S.Opaque<ConfirmRequest, { readonly brand: u
       })
     )
 ) {}
-/** `ConfirmRequest` on the wire. */
 export declare namespace ConfirmRequest {
+  /**
+   * `ConfirmRequest` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly commandId: string
     readonly seen: number

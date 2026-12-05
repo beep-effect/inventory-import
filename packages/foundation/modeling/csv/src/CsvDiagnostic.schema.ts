@@ -33,8 +33,12 @@ export class UnterminatedQuote extends S.Opaque<UnterminatedQuote, { readonly br
   )
 ) {}
 
-/** `UnterminatedQuote` on the wire. */
 export declare namespace UnterminatedQuote {
+  /**
+   * `UnterminatedQuote` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "UnterminatedQuote"
     readonly at: CsvTextSpan.Encoded
@@ -54,8 +58,12 @@ export class StrayQuote extends S.Opaque<StrayQuote, { readonly brand: unique sy
   )
 ) {}
 
-/** `StrayQuote` on the wire. */
 export declare namespace StrayQuote {
+  /**
+   * `StrayQuote` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "StrayQuote"
     readonly at: CsvTextSpan.Encoded
@@ -78,8 +86,12 @@ export class TextAfterClosingQuote extends S.Opaque<TextAfterClosingQuote, { rea
   )
 ) {}
 
-/** `TextAfterClosingQuote` on the wire. */
 export declare namespace TextAfterClosingQuote {
+  /**
+   * `TextAfterClosingQuote` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "TextAfterClosingQuote"
     readonly at: CsvTextSpan.Encoded
@@ -112,8 +124,12 @@ export class RaggedRecord extends S.Opaque<RaggedRecord, { readonly brand: uniqu
     .pipe($I.annotate("RaggedRecord", { description: "A record wider or narrower than the first" }))
 ) {}
 
-/** `RaggedRecord` on the wire. */
 export declare namespace RaggedRecord {
+  /**
+   * `RaggedRecord` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "RaggedRecord"
     readonly at: CsvTextSpan.Encoded
@@ -142,8 +158,12 @@ export class MixedTerminators extends S.Opaque<MixedTerminators, { readonly bran
     .pipe($I.annotate("MixedTerminators", { description: "Records end in more than one way" }))
 ) {}
 
-/** `MixedTerminators` on the wire. */
 export declare namespace MixedTerminators {
+  /**
+   * `MixedTerminators` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "MixedTerminators"
     readonly at: CsvTextSpan.Encoded
@@ -164,8 +184,12 @@ export class InvalidUtf8 extends S.Opaque<InvalidUtf8, { readonly brand: unique 
   }).pipe($I.annotate("InvalidUtf8", { description: "Invalid UTF-8 where UTF-8 was chosen" }))
 ) {}
 
-/** `InvalidUtf8` on the wire. */
 export declare namespace InvalidUtf8 {
+  /**
+   * `InvalidUtf8` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "InvalidUtf8"
     readonly byteOffset: CsvByteOffset.Encoded
@@ -183,8 +207,12 @@ export class EmptyHeader extends S.Opaque<EmptyHeader, { readonly brand: unique 
   )
 ) {}
 
-/** `EmptyHeader` on the wire. */
 export declare namespace EmptyHeader {
+  /**
+   * `EmptyHeader` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "EmptyHeader"
     readonly field: CsvIndex.Encoded
@@ -211,8 +239,12 @@ export class DuplicateHeader extends S.Opaque<DuplicateHeader, { readonly brand:
     .pipe($I.annotate("DuplicateHeader", { description: "A heading used twice" }))
 ) {}
 
-/** `DuplicateHeader` on the wire. */
 export declare namespace DuplicateHeader {
+  /**
+   * `DuplicateHeader` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "DuplicateHeader"
     readonly field: CsvIndex.Encoded
@@ -237,8 +269,12 @@ export const CsvTextLimit = LiteralKit(["Records", "FieldsPerRecord", "FieldLeng
  */
 export type CsvTextLimit = typeof CsvTextLimit.Type
 
-/** `CsvTextLimit` on the wire. */
 export declare namespace CsvTextLimit {
+  /**
+   * `CsvTextLimit` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = "Records" | "FieldsPerRecord" | "FieldLength" | "RecordLength"
 }
 
@@ -268,8 +304,12 @@ export class LimitExceeded extends S.Opaque<LimitExceeded, { readonly brand: uni
   }).pipe($I.annotate("LimitExceeded", { description: "The text went past one of its caps" }))
 ) {}
 
-/** `LimitExceeded` on the wire. */
 export declare namespace LimitExceeded {
+  /**
+   * `LimitExceeded` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "LimitExceeded"
     readonly limit: CsvTextLimit.Encoded
@@ -297,8 +337,12 @@ export class TooManyBytes extends S.Opaque<TooManyBytes, { readonly brand: uniqu
     .pipe($I.annotate("TooManyBytes", { description: "The input had more bytes than its cap" }))
 ) {}
 
-/** `TooManyBytes` on the wire. */
 export declare namespace TooManyBytes {
+  /**
+   * `TooManyBytes` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "TooManyBytes"
     readonly maximum: ByteSize.ByteSize
@@ -322,8 +366,12 @@ export const CsvWarningFinding = LiteralKit(["StrayQuote", "TextAfterClosingQuot
  */
 export type CsvWarningFinding = typeof CsvWarningFinding.Type
 
-/** `CsvWarningFinding` on the wire. */
 export declare namespace CsvWarningFinding {
+  /**
+   * `CsvWarningFinding` on the wire.
+   *
+   * @category models
+   */
   export type Encoded =
     | StrayQuote.Encoded
     | TextAfterClosingQuote.Encoded
@@ -369,8 +417,12 @@ export const CsvFatalFinding = LiteralKit([
  */
 export type CsvFatalFinding = typeof CsvFatalFinding.Type
 
-/** `CsvFatalFinding` on the wire. */
 export declare namespace CsvFatalFinding {
+  /**
+   * `CsvFatalFinding` on the wire.
+   *
+   * @category models
+   */
   export type Encoded =
     | UnterminatedQuote.Encoded
     | StrayQuote.Encoded
@@ -395,8 +447,12 @@ export class CsvWarning extends S.Opaque<CsvWarning, { readonly brand: unique sy
   }).pipe($I.annotate("CsvWarning", { description: "An oddity the read went past" }))
 ) {}
 
-/** `CsvWarning` on the wire. */
 export declare namespace CsvWarning {
+  /**
+   * `CsvWarning` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly severity: "Warning"
     readonly finding: CsvWarningFinding.Encoded
@@ -415,8 +471,12 @@ export class CsvFatal extends S.Opaque<CsvFatal, { readonly brand: unique symbol
   }).pipe($I.annotate("CsvFatal", { description: "A problem that stopped the read" }))
 ) {}
 
-/** `CsvFatal` on the wire. */
 export declare namespace CsvFatal {
+  /**
+   * `CsvFatal` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly severity: "Fatal"
     readonly finding: CsvFatalFinding.Encoded
@@ -450,8 +510,12 @@ export const CsvDiagnostic = LiteralKit(["Warning", "Fatal"])
  */
 export type CsvDiagnostic = typeof CsvDiagnostic.Type
 
-/** `CsvDiagnostic` on the wire. */
 export declare namespace CsvDiagnostic {
+  /**
+   * `CsvDiagnostic` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = CsvWarning.Encoded | CsvFatal.Encoded
 }
 
@@ -495,8 +559,12 @@ export const CsvFinding = LiteralKit([
  */
 export type CsvFinding = typeof CsvFinding.Type
 
-/** `CsvFinding` on the wire. */
 export declare namespace CsvFinding {
+  /**
+   * `CsvFinding` on the wire.
+   *
+   * @category models
+   */
   export type Encoded =
     | UnterminatedQuote.Encoded
     | StrayQuote.Encoded

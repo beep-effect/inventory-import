@@ -624,8 +624,12 @@ export const LedgerShard = S.String.check(
 /** The decoded value of `LedgerShard`. */
 export type LedgerShard = typeof LedgerShard.Type
 
-/** The encoded value of `LedgerShard`, written out. */
 export declare namespace LedgerShard {
+  /**
+   * The encoded value of `LedgerShard`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -643,8 +647,12 @@ export class LedgerPartParts extends S.Opaque<LedgerPartParts, { readonly brand:
   }).pipe($I.annotate("LedgerPartParts", { description: "A committed ledger part, taken apart" }))
 ) {}
 
-/** The encoded value of `LedgerPartParts`, written out. */
 export declare namespace LedgerPartParts {
+  /**
+   * The encoded value of `LedgerPartParts`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly folder: O.Option<string>
     readonly name: string
@@ -682,8 +690,12 @@ export const LedgerPart = S.String.check(
 /** The decoded value of `LedgerPart`. */
 export type LedgerPart = typeof LedgerPart.Type
 
-/** The encoded value of `LedgerPart`, written out. */
 export declare namespace LedgerPart {
+  /**
+   * The encoded value of `LedgerPart`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 

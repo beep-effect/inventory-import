@@ -96,8 +96,12 @@ export class UploadHead extends S.Opaque<UploadHead, { readonly brand: unique sy
       })
     )
 ) {}
-/** `UploadHead` on the wire. */
 export declare namespace UploadHead {
+  /**
+   * `UploadHead` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly fileName: string
     readonly kind: "Csv" | "Xlsx"

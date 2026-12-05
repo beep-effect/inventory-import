@@ -31,8 +31,12 @@ export class ReadyRow extends S.Opaque<ReadyRow, { readonly brand: unique symbol
     )
   }).pipe($I.annotate("ReadyRow", { description: "A row to import" }))
 ) {}
-/** `ReadyRow` as it is encoded. */
 export declare namespace ReadyRow {
+  /**
+   * `ReadyRow` as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly id: RowKey.Encoded
     readonly line: number

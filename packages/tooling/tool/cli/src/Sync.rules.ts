@@ -375,8 +375,12 @@ export const LocalPath = S.String.check(
 /** The decoded value of `LocalPath`. */
 export type LocalPath = typeof LocalPath.Type
 
-/** The encoded value of `LocalPath`, written out. */
 export declare namespace LocalPath {
+  /**
+   * The encoded value of `LocalPath`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 

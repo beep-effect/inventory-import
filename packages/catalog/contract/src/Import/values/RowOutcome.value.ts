@@ -155,8 +155,12 @@ export const RowOutcome = OutcomeKind.mapMembers(() =>
 )
 /** The decoded value of `RowOutcome`: what the confirms did with one row of the file. */
 export type RowOutcome = typeof RowOutcome.Type
-/** `RowOutcome` on the wire. */
 export declare namespace RowOutcome {
+  /**
+   * `RowOutcome` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = Created.Encoded | Updated.Encoded | Already.Encoded | NotImported.Encoded | TakenBack.Encoded
   /**
    * What every outcome says of its row.

@@ -206,8 +206,12 @@ export const UiHolds = LiteralKit([
  */
 export type UiHolds = typeof UiHolds.Type
 
-/** The encoded value of `UiHolds`, written out. */
 export declare namespace UiHolds {
+  /**
+   * The encoded value of `UiHolds`, written out.
+   *
+   * @category models
+   */
   export type Encoded =
     | "Components"
     | "Atoms"
@@ -304,8 +308,12 @@ export class Kind extends S.Opaque<Kind, { readonly brand: unique symbol }>()(
   }).pipe($I.annotate("Kind", { description: "One kind of file: what it declares, who holds it, who imports it" }))
 ) {}
 
-/** The encoded value of `Kind`, written out. */
 export declare namespace Kind {
+  /**
+   * The encoded value of `Kind`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly declares: string
     readonly heldBy: ReadonlyArray<Layer.Encoded>
@@ -873,8 +881,12 @@ export const KindKey = S.String.check(
 /** The decoded value of `KindKey`. */
 export type KindKey = typeof KindKey.Type
 
-/** The encoded value of `KindKey`, written out. */
 export declare namespace KindKey {
+  /**
+   * The encoded value of `KindKey`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -910,8 +922,12 @@ export const SpecifierKind = S.String.pipe(
 /** The decoded value of `SpecifierKind`. */
 export type SpecifierKind = typeof SpecifierKind.Type
 
-/** The encoded value of `SpecifierKind`, written out. */
 export declare namespace SpecifierKind {
+  /**
+   * The encoded value of `SpecifierKind`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 

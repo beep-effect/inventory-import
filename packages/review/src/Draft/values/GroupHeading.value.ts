@@ -29,8 +29,12 @@ export const GroupHeadingKind = LiteralKit(["Value", "Labelled", "Mixed"]).pipe(
 
 /** The decoded value of `GroupHeadingKind`. */
 export type GroupHeadingKind = typeof GroupHeadingKind.Type
-/** The encoded value of `GroupHeadingKind`, written out. */
 export declare namespace GroupHeadingKind {
+  /**
+   * The encoded value of `GroupHeadingKind`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Value" | "Labelled" | "Mixed"
 }
 

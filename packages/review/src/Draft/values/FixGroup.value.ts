@@ -81,8 +81,12 @@ export const headingValue = (group: Pick<FixGroup, "heading" | "to">): O.Option<
     Labelled: ({ label }) => O.some(label),
     Mixed: () => O.none()
   })
-/** `FixGroup` as it is encoded. */
 export declare namespace FixGroup {
+  /**
+   * `FixGroup` as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly id: string
     readonly kind: string

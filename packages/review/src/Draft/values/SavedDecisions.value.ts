@@ -25,7 +25,11 @@ export const SavedDecisions = S.Record(RowKey, ReviewDecision).pipe(
 
 /** The decoded value of `SavedDecisions`. */
 export type SavedDecisions = typeof SavedDecisions.Type
-/** `SavedDecisions` as it is encoded. */
 export declare namespace SavedDecisions {
+  /**
+   * `SavedDecisions` as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = { readonly [row: string]: ReviewDecision.Encoded }
 }

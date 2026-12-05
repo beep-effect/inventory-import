@@ -39,8 +39,12 @@ export const RowStatus = LiteralKit(["Needs", "Cannot", "Ready", "Out", "Stored"
 
 /** The decoded value of `RowStatus`. */
 export type RowStatus = typeof RowStatus.Type
-/** The encoded value of `RowStatus`, written out. */
 export declare namespace RowStatus {
+  /**
+   * The encoded value of `RowStatus`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Needs" | "Cannot" | "Ready" | "Out" | "Stored"
 }
 

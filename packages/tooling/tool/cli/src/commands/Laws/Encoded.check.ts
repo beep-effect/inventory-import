@@ -96,8 +96,12 @@ export const StaleReason = LiteralKit(["Missing", "Stale", "Unneeded"]).pipe(
  */
 export type StaleReason = typeof StaleReason.Type
 
-/** The encoded value of `StaleReason`, written out. */
 export declare namespace StaleReason {
+  /**
+   * The encoded value of `StaleReason`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Missing" | "Stale" | "Unneeded"
 }
 
@@ -197,8 +201,12 @@ export class EncodedRun extends S.Opaque<EncodedRun, { readonly brand: unique sy
   }).pipe($I.annotate("EncodedRun", { description: "What one run of laws encoded is asked" }))
 ) {}
 
-/** The encoded value of `EncodedRun`, written out. */
 export declare namespace EncodedRun {
+  /**
+   * The encoded value of `EncodedRun`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly write: boolean
     readonly only: O.Option<string>

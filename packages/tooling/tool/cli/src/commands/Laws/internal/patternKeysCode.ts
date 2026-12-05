@@ -141,8 +141,12 @@ export class PatternKeysException extends S.Opaque<PatternKeysException, { reado
   )
 ) {}
 
-/** The encoded value of `PatternKeysException`, written out. */
 export declare namespace PatternKeysException {
+  /**
+   * The encoded value of `PatternKeysException`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly dir: string
     readonly key: string
@@ -226,8 +230,12 @@ export const KeptAs = LiteralKit(["PackageJson", "Exception", "Vendored", "Opene
  */
 export type KeptAs = typeof KeptAs.Type
 
-/** The encoded value of `KeptAs`, written out. */
 export declare namespace KeptAs {
+  /**
+   * The encoded value of `KeptAs`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "PackageJson" | "Exception" | "Vendored" | "Opened" | "Denied"
 }
 

@@ -79,8 +79,12 @@ export class DimensionsBoxes extends S.Opaque<DimensionsBoxes, { readonly brand:
   )
 ) {}
 
-/** What the dimensions popover holds as typed: the text of each measurement and the unit chosen. */
 export declare namespace DimensionsBoxes {
+  /**
+   * What the dimensions popover holds as typed: the text of each measurement and the unit chosen.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly length: string
     readonly width: string
@@ -107,8 +111,12 @@ export const DimensionsForm = DimensionsBoxes.pipe(
 /** The item's dimensions the popover's boxes read into. */
 export type DimensionsForm = typeof DimensionsForm.Type
 
-/** What the dimensions popover holds as typed: the text of each measurement and the unit chosen. */
 export declare namespace DimensionsForm {
+  /**
+   * What the dimensions popover holds as typed: the text of each measurement and the unit chosen.
+   *
+   * @category models
+   */
   export type Encoded = DimensionsBoxes.Encoded
 }
 

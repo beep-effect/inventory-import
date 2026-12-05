@@ -47,8 +47,12 @@ export class ImportNotFound extends S.TaggedError<ImportNotFound, { readonly bra
     return "Info"
   }
 }
-/** `ImportNotFound` on the wire. */
 export declare namespace ImportNotFound {
+  /**
+   * `ImportNotFound` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "ImportNotFound"
     readonly detail: Extract<ReviewFailure.Encoded, { readonly _tag: "MissingImport" }>
@@ -81,8 +85,12 @@ export class AlreadyImported extends S.TaggedError<AlreadyImported, { readonly b
     return "Warn"
   }
 }
-/** `AlreadyImported` on the wire. */
 export declare namespace AlreadyImported {
+  /**
+   * `AlreadyImported` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "AlreadyImported"
     readonly detail: Extract<ReviewFailure.Encoded, { readonly _tag: "AlreadyImported" }>
@@ -131,8 +139,12 @@ export class DraftMoved extends S.TaggedError<DraftMoved, { readonly brand: uniq
     return "Warn"
   }
 }
-/** `DraftMoved` on the wire. */
 export declare namespace DraftMoved {
+  /**
+   * `DraftMoved` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "DraftMoved"
     readonly detail: Extract<
@@ -187,8 +199,12 @@ export class RevisionAhead extends S.TaggedError<RevisionAhead, { readonly brand
     return "Info"
   }
 }
-/** `RevisionAhead` on the wire. */
 export declare namespace RevisionAhead {
+  /**
+   * `RevisionAhead` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "RevisionAhead"
     readonly detail: Extract<ReviewFailure.Encoded, { readonly _tag: "Ahead" }>
@@ -236,8 +252,12 @@ export class DraftBusy extends S.TaggedError<DraftBusy, { readonly brand: unique
     return "Warn"
   }
 }
-/** `DraftBusy` on the wire. */
 export declare namespace DraftBusy {
+  /**
+   * `DraftBusy` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "DraftBusy"
     readonly detail: Extract<
@@ -297,8 +317,12 @@ export class AcceptsTakenBack extends S.TaggedError<AcceptsTakenBack, { readonly
     return "Warn"
   }
 }
-/** `AcceptsTakenBack` on the wire. */
 export declare namespace AcceptsTakenBack {
+  /**
+   * `AcceptsTakenBack` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "AcceptsTakenBack"
     readonly accepts: ReadonlyArray<StaleAccept.Encoded>
@@ -334,8 +358,12 @@ export class ImportKept extends S.TaggedError<ImportKept, { readonly brand: uniq
     return "Warn"
   }
 }
-/** `ImportKept` on the wire. */
 export declare namespace ImportKept {
+  /**
+   * `ImportKept` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "ImportKept"
     readonly detail: Extract<ReviewFailure.Encoded, { readonly _tag: "KeptConfirmed" | "KeptOpen" }>
@@ -372,8 +400,12 @@ export class UploadNotFound extends S.TaggedError<UploadNotFound, { readonly bra
     return "Info"
   }
 }
-/** `UploadNotFound` on the wire. */
 export declare namespace UploadNotFound {
+  /**
+   * `UploadNotFound` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "UploadNotFound"
     readonly detail: Extract<ReviewFailure.Encoded, { readonly _tag: "MissingUpload" }>
@@ -398,8 +430,12 @@ export const UploadRejection = S.Union([Forbidden, UploadNotFound]).pipe(
 )
 /** The decoded value of `UploadRejection`. */
 export type UploadRejection = typeof UploadRejection.Type
-/** `UploadRejection` on the wire. */
 export declare namespace UploadRejection {
+  /**
+   * `UploadRejection` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = Forbidden.Encoded | UploadNotFound.Encoded
 }
 
@@ -418,8 +454,12 @@ export const SuggestRejection = S.Union([Forbidden, ImportNotFound, AlreadyImpor
 )
 /** The decoded value of `SuggestRejection`. */
 export type SuggestRejection = typeof SuggestRejection.Type
-/** `SuggestRejection` on the wire. */
 export declare namespace SuggestRejection {
+  /**
+   * `SuggestRejection` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = Forbidden.Encoded | ImportNotFound.Encoded | AlreadyImported.Encoded
 }
 
@@ -438,8 +478,12 @@ export const DecideRejection = S.Union([Forbidden, ImportNotFound, AlreadyImport
 )
 /** The decoded value of `DecideRejection`. */
 export type DecideRejection = typeof DecideRejection.Type
-/** `DecideRejection` on the wire. */
 export declare namespace DecideRejection {
+  /**
+   * `DecideRejection` on the wire.
+   *
+   * @category models
+   */
   export type Encoded =
     | Forbidden.Encoded
     | ImportNotFound.Encoded
@@ -468,8 +512,12 @@ export const CommitRejection = S.Union([
 ]).pipe($I.annotate("CommitRejection", { description: "Why a confirm is refused" }), S.toTaggedUnion("_tag"))
 /** The decoded value of `CommitRejection`. */
 export type CommitRejection = typeof CommitRejection.Type
-/** `CommitRejection` on the wire. */
 export declare namespace CommitRejection {
+  /**
+   * `CommitRejection` on the wire.
+   *
+   * @category models
+   */
   export type Encoded =
     | Forbidden.Encoded
     | ImportNotFound.Encoded
@@ -495,8 +543,12 @@ export const TakeBackRejection = S.Union([Forbidden, ImportNotFound, DraftMoved,
 )
 /** The decoded value of `TakeBackRejection`. */
 export type TakeBackRejection = typeof TakeBackRejection.Type
-/** `TakeBackRejection` on the wire. */
 export declare namespace TakeBackRejection {
+  /**
+   * `TakeBackRejection` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = Forbidden.Encoded | ImportNotFound.Encoded | DraftMoved.Encoded | DraftBusy.Encoded
 }
 
@@ -515,8 +567,12 @@ export const ReopenRejection = S.Union([Forbidden, ImportNotFound, DraftBusy]).p
 )
 /** The decoded value of `ReopenRejection`. */
 export type ReopenRejection = typeof ReopenRejection.Type
-/** `ReopenRejection` on the wire. */
 export declare namespace ReopenRejection {
+  /**
+   * `ReopenRejection` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = Forbidden.Encoded | ImportNotFound.Encoded | DraftBusy.Encoded
 }
 
@@ -535,7 +591,11 @@ export const RemoveRejection = S.Union([Forbidden, ImportNotFound, ImportKept, D
 )
 /** The decoded value of `RemoveRejection`. */
 export type RemoveRejection = typeof RemoveRejection.Type
-/** `RemoveRejection` on the wire. */
 export declare namespace RemoveRejection {
+  /**
+   * `RemoveRejection` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = Forbidden.Encoded | ImportNotFound.Encoded | ImportKept.Encoded | DraftMoved.Encoded
 }

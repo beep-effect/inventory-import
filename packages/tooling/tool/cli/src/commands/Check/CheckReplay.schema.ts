@@ -57,8 +57,12 @@ export class CheckRun extends S.Opaque<CheckRun, { readonly brand: unique symbol
   }).pipe($I.annotate("CheckRun", { description: "A check on a commit and how it ended" }))
 ) {}
 
-/** The encoded value of `CheckRun`, written out. */
 export declare namespace CheckRun {
+  /**
+   * The encoded value of `CheckRun`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly name: string
     readonly conclusion: string | null
@@ -81,8 +85,12 @@ export class CheckRunsPage extends S.Opaque<CheckRunsPage, { readonly brand: uni
   }).pipe($I.annotate("CheckRunsPage", { description: "A page of a commit's checks" }))
 ) {}
 
-/** The encoded value of `CheckRunsPage`, written out. */
 export declare namespace CheckRunsPage {
+  /**
+   * The encoded value of `CheckRunsPage`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly check_runs: ReadonlyArray<CheckRun.Encoded>
   }
@@ -129,8 +137,12 @@ export class ReplayRow extends S.Opaque<ReplayRow, { readonly brand: unique symb
   }).pipe($I.annotate("ReplayRow", { description: "A job's past result beside today's profile" }))
 ) {}
 
-/** The encoded value of `ReplayRow`, written out. */
 export declare namespace ReplayRow {
+  /**
+   * The encoded value of `ReplayRow`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly pull: number
     readonly commit: string
@@ -161,8 +173,12 @@ export class ReplayLine extends S.Opaque<ReplayLine, { readonly brand: unique sy
   }).pipe($I.annotate("ReplayLine", { description: "How many runs of a job would be skipped, and the misses" }))
 ) {}
 
-/** The encoded value of `ReplayLine`, written out. */
 export declare namespace ReplayLine {
+  /**
+   * The encoded value of `ReplayLine`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly job: ProfileJob.Encoded
     readonly ended: number

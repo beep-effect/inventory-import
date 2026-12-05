@@ -29,8 +29,12 @@ export class FileMoved extends S.TaggedError<FileMoved, { readonly brand: unique
   },
   { description: "A chosen file that the browser could no longer read" }
 ) {}
-/** `FileMoved` as it is encoded. */
 export declare namespace FileMoved {
+  /**
+   * `FileMoved` as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "FileMoved"
     readonly cause: S.Json

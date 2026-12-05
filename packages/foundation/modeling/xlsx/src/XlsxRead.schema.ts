@@ -47,8 +47,12 @@ export class XlsxRead extends S.Opaque<XlsxRead, { readonly brand: unique symbol
   }): ReadonlyArray<XlsxDroppedKind> => A.dedupe(A.map(read.workbook.dropped, (part) => part.kind))
 }
 
-/** `XlsxRead` on the wire. */
 export declare namespace XlsxRead {
+  /**
+   * `XlsxRead` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly workbook: XlsxWorkbook.Encoded
     readonly warnings?: ReadonlyArray<XlsxWarning.Encoded>
@@ -76,8 +80,12 @@ export class XlsxSheetOutline extends S.Opaque<XlsxSheetOutline, { readonly bran
   }).pipe($I.annotate("XlsxSheetOutline", { description: "One sheet, counted and not kept" }))
 ) {}
 
-/** `XlsxSheetOutline` on the wire. */
 export declare namespace XlsxSheetOutline {
+  /**
+   * `XlsxSheetOutline` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly count: XlsxSheetCount.Encoded
     readonly merges: ReadonlyArray<XlsxRange.Encoded>
@@ -104,8 +112,12 @@ export class XlsxOutline extends S.Opaque<XlsxOutline, { readonly brand: unique 
   }).pipe($I.annotate("XlsxOutline", { description: "A workbook's date system and its sheets, counted" }))
 ) {}
 
-/** `XlsxOutline` on the wire. */
 export declare namespace XlsxOutline {
+  /**
+   * `XlsxOutline` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly dateSystem: XlsxDateSystem.Encoded
     readonly sheets: ReadonlyArray<XlsxSheetOutline.Encoded>

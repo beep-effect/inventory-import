@@ -26,8 +26,12 @@ export class Place extends S.Opaque<Place, { readonly brand: unique symbol }>()(
     shown: S.Int.pipe(S.withConstructorDefault(Effect.succeed(page)))
   }).pipe($I.annotate("Place", { description: "The current decision and visible row limit" }))
 ) {}
-/** `Place` as it is encoded. */
 export declare namespace Place {
+  /**
+   * `Place` as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly at: number
     readonly shown: number

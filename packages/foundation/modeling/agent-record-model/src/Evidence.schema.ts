@@ -35,8 +35,12 @@ export class AppendOnly extends S.Opaque<AppendOnly, { readonly brand: unique sy
   )
 ) {}
 
-/** `AppendOnly` on the wire. */
 export declare namespace AppendOnly {
+  /**
+   * `AppendOnly` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "AppendOnly" | "appendOnly"
   }
@@ -57,8 +61,12 @@ export class Rewritten extends S.Opaque<Rewritten, { readonly brand: unique symb
   )
 ) {}
 
-/** `Rewritten` on the wire. */
 export declare namespace Rewritten {
+  /**
+   * `Rewritten` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Rewritten" | "rewritten"
   }
@@ -81,8 +89,12 @@ export class SqliteChanges extends S.Opaque<SqliteChanges, { readonly brand: uni
   }).pipe($I.annotate("SqliteChanges", { description: "A SQLite store, captured by its change column" }))
 ) {}
 
-/** `SqliteChanges` on the wire. */
 export declare namespace SqliteChanges {
+  /**
+   * `SqliteChanges` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "SqliteChanges" | "sqliteChanges"
     readonly table: string
@@ -126,8 +138,12 @@ export class Source extends S.Opaque<Source, { readonly brand: unique symbol }>(
   }).pipe($I.annotate("Source", { description: "One harness's store on one machine" }))
 ) {}
 
-/** `Source` on the wire. */
 export declare namespace Source {
+  /**
+   * `Source` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly harness: StoredHarness.Encoded
     readonly repository: string
@@ -157,8 +173,12 @@ export class ByteRange extends S.Opaque<ByteRange, { readonly brand: unique symb
   }).pipe($I.annotate("ByteRange", { description: "A range of bytes of an append-only file" }))
 ) {}
 
-/** `ByteRange` on the wire. */
 export declare namespace ByteRange {
+  /**
+   * `ByteRange` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Bytes" | "bytes"
     readonly from: number
@@ -177,8 +197,12 @@ export class WholeFile extends S.Opaque<WholeFile, { readonly brand: unique symb
   )
 ) {}
 
-/** `WholeFile` on the wire. */
 export declare namespace WholeFile {
+  /**
+   * `WholeFile` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Whole" | "whole"
   }
@@ -201,8 +225,12 @@ export class ChangeRange extends S.Opaque<ChangeRange, { readonly brand: unique 
   }).pipe($I.annotate("ChangeRange", { description: "The rows changed between two values of a change column" }))
 ) {}
 
-/** `ChangeRange` on the wire. */
 export declare namespace ChangeRange {
+  /**
+   * `ChangeRange` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Changes" | "changes"
     readonly after: number
@@ -245,8 +273,12 @@ export class Segment extends S.Opaque<Segment, { readonly brand: unique symbol }
   }).pipe($I.annotate("Segment", { description: "A captured segment of a harness's own bytes" }))
 ) {}
 
-/** `Segment` on the wire. */
 export declare namespace Segment {
+  /**
+   * `Segment` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly source: Source.Encoded
     readonly writer: Writer.Encoded
@@ -329,8 +361,12 @@ export class RedactionCount extends S.Opaque<RedactionCount, { readonly brand: u
   }).pipe($I.annotate("RedactionCount", { description: "How many secrets of one kind were replaced" }))
 ) {}
 
-/** `RedactionCount` on the wire. */
 export declare namespace RedactionCount {
+  /**
+   * `RedactionCount` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: StoredSecretKindWord
     readonly count: number
@@ -357,8 +393,12 @@ export class Manifest extends S.Opaque<Manifest, { readonly brand: unique symbol
   }).pipe($I.annotate("Manifest", { description: "A manifest for one upload" }))
 ) {}
 
-/** `Manifest` on the wire. */
 export declare namespace Manifest {
+  /**
+   * `Manifest` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly writer: Writer.Encoded
     readonly createdAt: string
@@ -388,8 +428,12 @@ export class Covered extends S.Opaque<Covered, { readonly brand: unique symbol }
   }).pipe($I.annotate("Covered", { description: "The run captured new bytes" }))
 ) {}
 
-/** `Covered` on the wire. */
 export declare namespace Covered {
+  /**
+   * `Covered` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Covered" | "covered"
     readonly segments: number
@@ -412,8 +456,12 @@ export class Idle extends S.Opaque<Idle, { readonly brand: unique symbol }>()(
   )
 ) {}
 
-/** `Idle` on the wire. */
 export declare namespace Idle {
+  /**
+   * `Idle` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Idle" | "idle"
   }
@@ -435,8 +483,12 @@ export class Unparsed extends S.Opaque<Unparsed, { readonly brand: unique symbol
   }).pipe($I.annotate("Unparsed", { description: "The source could not be read" }))
 ) {}
 
-/** `Unparsed` on the wire. */
 export declare namespace Unparsed {
+  /**
+   * `Unparsed` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Unparsed" | "unparsed"
     readonly reason: string
@@ -454,8 +506,12 @@ export class Absent extends S.Opaque<Absent, { readonly brand: unique symbol }>(
   )
 ) {}
 
-/** `Absent` on the wire. */
 export declare namespace Absent {
+  /**
+   * `Absent` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Absent" | "absent"
   }
@@ -494,8 +550,12 @@ export class Receipt extends S.Opaque<Receipt, { readonly brand: unique symbol }
   }).pipe($I.annotate("Receipt", { description: "What one collector run found at one source" }))
 ) {}
 
-/** `Receipt` on the wire. */
 export declare namespace Receipt {
+  /**
+   * `Receipt` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly source: Source.Encoded
     readonly writer: Writer.Encoded
@@ -556,8 +616,12 @@ export class ErasedSession extends S.Opaque<ErasedSession, { readonly brand: uni
   }).pipe($I.annotate("ErasedSession", { description: "A whole session erased" }))
 ) {}
 
-/** `ErasedSession` on the wire. */
 export declare namespace ErasedSession {
+  /**
+   * `ErasedSession` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Session" | "session"
     readonly harness: StoredHarness.Encoded
@@ -582,8 +646,12 @@ export class ErasedSecret extends S.Opaque<ErasedSecret, { readonly brand: uniqu
   }).pipe($I.annotate("ErasedSecret", { description: "A secret erased, named by its fingerprint" }))
 ) {}
 
-/** `ErasedSecret` on the wire. */
 export declare namespace ErasedSecret {
+  /**
+   * `ErasedSecret` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Secret" | "secret"
     readonly fingerprint: string
@@ -628,8 +696,12 @@ export class Tombstone extends S.Opaque<Tombstone, { readonly brand: unique symb
   }).pipe($I.annotate("Tombstone", { description: "What was erased and why, never the value" }))
 ) {}
 
-/** `Tombstone` on the wire. */
 export declare namespace Tombstone {
+  /**
+   * `Tombstone` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly erased: Erased.Encoded
     readonly reason: string
@@ -677,8 +749,12 @@ export class Enrollment extends S.Opaque<Enrollment, { readonly brand: unique sy
   }).pipe($I.annotate("Enrollment", { description: "A machine's enrollment" }))
 ) {}
 
-/** `Enrollment` on the wire. */
 export declare namespace Enrollment {
+  /**
+   * `Enrollment` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly person: string
     readonly machine: string

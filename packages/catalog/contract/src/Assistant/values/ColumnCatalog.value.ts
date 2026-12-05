@@ -38,7 +38,11 @@ export const ColumnCatalog = S.Array(CatalogColumn)
   .pipe($I.annotate("ColumnCatalog", { description: "Every column of the table the assistant may use" }))
 /** The decoded value of `ColumnCatalog`. */
 export type ColumnCatalog = typeof ColumnCatalog.Type
-/** The encoded value of `ColumnCatalog`, written out. */
 export declare namespace ColumnCatalog {
+  /**
+   * The encoded value of `ColumnCatalog`, written out.
+   *
+   * @category models
+   */
   export type Encoded = ReadonlyArray<CatalogColumn.Encoded>
 }

@@ -16,7 +16,11 @@ import { rowIdText } from "../../values/RowId.id.ts"
 export const RowKey = rowIdText
 /** The decoded value of `RowKey`: a row id as text. */
 export type RowKey = typeof RowKey.Type
-/** `RowKey` on the wire. */
 export declare namespace RowKey {
+  /**
+   * `RowKey` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = string
 }

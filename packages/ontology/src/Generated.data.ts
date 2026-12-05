@@ -87,8 +87,12 @@ export const GeneratedFile = FileKind.mapMembers(() => Tuple.make(OwlFile, SkosF
 
 /** A generated Turtle file. */
 export type GeneratedFile = typeof GeneratedFile.Type
-/** `GeneratedFile` on the wire. */
 export declare namespace GeneratedFile {
+  /**
+   * `GeneratedFile` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = {
     readonly [Kind in FileKind]: {
       readonly kind: Kind

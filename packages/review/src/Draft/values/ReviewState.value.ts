@@ -40,8 +40,12 @@ export const ReviewState = S.Struct({
 
 /** The decoded value of `ReviewState`. */
 export type ReviewState = typeof ReviewState.Type
-/** `ReviewState` as it is encoded. */
 export declare namespace ReviewState {
+  /**
+   * `ReviewState` as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly decisions: HashMap.HashMap<RowKey.Encoded, ReviewDecision.Encoded>
     readonly undo: ReadonlyArray<UndoStep.Encoded>

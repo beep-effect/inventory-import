@@ -64,8 +64,12 @@ export class ItemPage extends S.Opaque<ItemPage, { readonly brand: unique symbol
     })
   )
 ) {}
-/** `ItemPage` on the wire. */
 export declare namespace ItemPage {
+  /**
+   * `ItemPage` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly data: ReadonlyArray<StoredItem.Encoded>
     readonly pageCount: number
@@ -262,8 +266,12 @@ export const ItemFacets = ItemFacetsWire.pipe(
 )
 /** The decoded value of `ItemFacets`: what the filters can offer for this organization's items. */
 export type ItemFacets = typeof ItemFacets.Type
-/** `ItemFacets` on the wire. */
 export declare namespace ItemFacets {
+  /**
+   * `ItemFacets` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly total: number
     readonly category: ReadonlyArray<{ readonly value: string; readonly count: number }>

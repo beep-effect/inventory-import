@@ -94,8 +94,12 @@ export class ColumnMove extends S.Opaque<ColumnMove, { readonly brand: unique sy
    */
   static readonly toWrite = ColumnMove.check(movesItsField)
 }
-/** `ColumnMove` on the wire. */
 export declare namespace ColumnMove {
+  /**
+   * `ColumnMove` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly field: Field.Encoded
     readonly at: number

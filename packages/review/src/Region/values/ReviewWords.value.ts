@@ -90,8 +90,12 @@ export class ReviewWords extends S.Opaque<ReviewWords, { readonly brand: unique 
   }).pipe($I.annotate("ReviewWords", { description: "Every status and tab word the region shows" }))
 ) {}
 
-/** The encoded value of `ReviewWords`, written out. */
 export declare namespace ReviewWords {
+  /**
+   * The encoded value of `ReviewWords`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly needs?: string
     readonly cannot?: string

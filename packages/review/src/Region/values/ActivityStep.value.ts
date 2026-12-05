@@ -23,8 +23,12 @@ export const ActivitySource = LiteralKit(["Read", ...FixSource.literals]).pipe(
 
 /** The decoded value of `ActivitySource`. */
 export type ActivitySource = typeof ActivitySource.Type
-/** The encoded value of `ActivitySource`, written out. */
 export declare namespace ActivitySource {
+  /**
+   * The encoded value of `ActivitySource`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Read" | "Rule" | "Model"
 }
 
@@ -46,8 +50,12 @@ export class ActivityStep extends S.Opaque<ActivityStep, { readonly brand: uniqu
   }).pipe($I.annotate("ActivityStep", { description: "A step of the run, for the Activity drawer." }))
 ) {}
 
-/** The encoded value of `ActivityStep`, written out. */
 export declare namespace ActivityStep {
+  /**
+   * The encoded value of `ActivityStep`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly id: string
     readonly label: string

@@ -24,7 +24,11 @@ export const Confidence = LiteralKit(["High", "Medium", "Low"]).pipe(
 )
 /** The decoded value of `Confidence`: how sure a proposal's source is, in a word. */
 export type Confidence = typeof Confidence.Type
-/** The encoded value of `Confidence`, written out. */
 export declare namespace Confidence {
+  /**
+   * The encoded value of `Confidence`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "High" | "Medium" | "Low"
 }

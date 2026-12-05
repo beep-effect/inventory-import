@@ -23,7 +23,11 @@ export const ItemFilterVariant = FilterVariant.pick(["text", "select", "number"]
 )
 /** The decoded value of `ItemFilterVariant`. */
 export type ItemFilterVariant = typeof ItemFilterVariant.Type
-/** The encoded value of `ItemFilterVariant`, written out. */
 export declare namespace ItemFilterVariant {
+  /**
+   * The encoded value of `ItemFilterVariant`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "text" | "select" | "number"
 }

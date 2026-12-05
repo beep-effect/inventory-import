@@ -45,8 +45,12 @@ export const PromiseUse = LiteralKit(["Async", "Await", "New", "Static", "Type",
 )
 /** The decoded value of `PromiseUse`. */
 export type PromiseUse = typeof PromiseUse.Type
-/** The encoded value of `PromiseUse`, written out. */
 export declare namespace PromiseUse {
+  /**
+   * The encoded value of `PromiseUse`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Async" | "Await" | "New" | "Static" | "Type" | "Chain" | "Run" | "Value"
 }
 

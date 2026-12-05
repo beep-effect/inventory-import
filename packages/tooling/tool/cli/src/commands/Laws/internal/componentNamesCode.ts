@@ -113,8 +113,12 @@ export const NameFault = LiteralKit(["Second", "Constant", "Nested", "Unnamed", 
  */
 export type NameFault = typeof NameFault.Type
 
-/** The encoded value of `NameFault`, written out. */
 export declare namespace NameFault {
+  /**
+   * The encoded value of `NameFault`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Second" | "Constant" | "Nested" | "Unnamed" | "Missing" | "Prefix"
 }
 
@@ -136,8 +140,12 @@ export class NamedFile extends S.Opaque<NamedFile, { readonly brand: unique symb
   }).pipe($I.annotate("NamedFile", { description: "A file the component-names law reads: its kind and stem" }))
 ) {}
 
-/** The encoded value of `NamedFile`, written out. */
 export declare namespace NamedFile {
+  /**
+   * The encoded value of `NamedFile`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: NamedFileKind.Encoded
     readonly stem: string
@@ -175,8 +183,12 @@ export const NamedFilePath = S.String.check(
 /** The decoded value of `NamedFilePath`. */
 export type NamedFilePath = typeof NamedFilePath.Type
 
-/** The encoded value of `NamedFilePath`, written out. */
 export declare namespace NamedFilePath {
+  /**
+   * The encoded value of `NamedFilePath`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 

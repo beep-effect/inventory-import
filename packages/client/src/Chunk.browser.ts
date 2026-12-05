@@ -34,8 +34,12 @@ export class ChunkNotLoaded extends S.TaggedError<ChunkNotLoaded, { readonly bra
   },
   { description: "A piece of the page's code that the browser could not load" }
 ) {}
-/** `ChunkNotLoaded` as it is encoded. */
 export declare namespace ChunkNotLoaded {
+  /**
+   * `ChunkNotLoaded` as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "ChunkNotLoaded"
     readonly cause: S.Json

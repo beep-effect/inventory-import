@@ -23,7 +23,11 @@ export const Layout = LiteralKit(["Wide", "Medium", "Narrow"]).pipe(
 
 /** Which review layout the available width selects. */
 export type Layout = typeof Layout.Type
-/** The encoded value of `Layout`, written out. */
 export declare namespace Layout {
+  /**
+   * The encoded value of `Layout`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Wide" | "Medium" | "Narrow"
 }

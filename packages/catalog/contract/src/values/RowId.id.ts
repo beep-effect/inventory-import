@@ -22,8 +22,12 @@ export const rowIdText = S.String.check(S.isPattern(rowIdPattern)).pipe(
 )
 /** A row id's text without the brand. */
 export type rowIdText = typeof rowIdText.Type
-/** The unbranded row id on the wire. */
 export declare namespace rowIdText {
+  /**
+   * The unbranded row id on the wire.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -45,7 +49,11 @@ export const RowId = rowIdText.annotate({ examples: ["row-7"] }).pipe(
 )
 /** The decoded value of `RowId`. */
 export type RowId = typeof RowId.Type
-/** The encoded value of `RowId`, written out. */
 export declare namespace RowId {
+  /**
+   * The encoded value of `RowId`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }

@@ -23,8 +23,12 @@ export const RuleFixMode = LiteralKit(["Propose", "Apply"]).pipe(
 
 /** Whether rule fixes wait for acceptance or arrive in force. */
 export type RuleFixMode = typeof RuleFixMode.Type
-/** The encoded value of `RuleFixMode`, written out. */
 export declare namespace RuleFixMode {
+  /**
+   * The encoded value of `RuleFixMode`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Propose" | "Apply"
 }
 

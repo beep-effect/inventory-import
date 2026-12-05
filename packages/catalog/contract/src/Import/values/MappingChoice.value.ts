@@ -38,8 +38,12 @@ export class MappingChoice extends S.Opaque<MappingChoice, { readonly brand: uni
     })
   )
 ) {}
-/** `MappingChoice` on the wire. */
 export declare namespace MappingChoice {
+  /**
+   * `MappingChoice` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly field: Field.Encoded
     readonly column: number | null

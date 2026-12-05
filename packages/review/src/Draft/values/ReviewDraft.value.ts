@@ -35,8 +35,12 @@ export class ReviewDraft extends S.Opaque<ReviewDraft, { readonly brand: unique 
     $I.annotate("ReviewDraft", { description: "The decisions and the undo history behind them, as JSON-safe data" })
   )
 ) {}
-/** `ReviewDraft` as it is encoded. */
 export declare namespace ReviewDraft {
+  /**
+   * `ReviewDraft` as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly decisions: SavedDecisions.Encoded
     readonly undo: ReadonlyArray<DraftStep.Encoded>

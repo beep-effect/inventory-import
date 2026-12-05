@@ -40,8 +40,12 @@ export const ChangeHow = LiteralKit(["AppliedByRule", "AcceptedProposal", "Typed
 )
 /** The decoded value of `ChangeHow`. */
 export type ChangeHow = typeof ChangeHow.Type
-/** `ChangeHow` on the wire. */
 export declare namespace ChangeHow {
+  /**
+   * `ChangeHow` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = "AppliedByRule" | "AcceptedProposal" | "Typed"
 }
 
@@ -126,8 +130,12 @@ export const Change = ChangeHow.mapMembers(() => Tuple.make(AppliedByRule, Accep
 )
 /** The decoded value of `Change`: one value that differs from the file, and how it came to stand. */
 export type Change = typeof Change.Type
-/** `Change` on the wire. */
 export declare namespace Change {
+  /**
+   * `Change` on the wire.
+   *
+   * @category models
+   */
   export type Encoded =
     | {
         readonly how: "AppliedByRule"

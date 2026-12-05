@@ -23,7 +23,11 @@ export const ListMode = LiteralKit(["Rail", "Chips"]).pipe(
 
 /** Where the work list stands beside the table. */
 export type ListMode = typeof ListMode.Type
-/** The encoded value of `ListMode`, written out. */
 export declare namespace ListMode {
+  /**
+   * The encoded value of `ListMode`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Rail" | "Chips"
 }

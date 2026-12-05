@@ -50,8 +50,12 @@ export const NoTermReason = LiteralKit(["Transport", "Request", "Screen", "Error
 /** Runtime type of {@link NoTermReason}. */
 export type NoTermReason = typeof NoTermReason.Type
 
-/** `NoTermReason` on the wire. */
 export declare namespace NoTermReason {
+  /**
+   * `NoTermReason` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = "Transport" | "Request" | "Screen" | "Error" | "Bookkeeping"
 }
 
@@ -267,8 +271,12 @@ export const MarkedName = S.String.check(
 /** Runtime type of {@link MarkedName}. */
 export type MarkedName = typeof MarkedName.Type
 
-/** `MarkedName` on the wire. */
 export declare namespace MarkedName {
+  /**
+   * `MarkedName` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -300,8 +308,12 @@ export const SliceName = S.Trimmed.check(S.isMinLength(1), S.isMaxLength(64)).pi
 /** Runtime type of {@link SliceName}. */
 export type SliceName = typeof SliceName.Type
 
-/** `SliceName` on the wire. */
 export declare namespace SliceName {
+  /**
+   * `SliceName` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -321,8 +333,12 @@ export class FixedConceptRead extends S.Opaque<FixedConceptRead, { readonly bran
   }).pipe($I.annotate("FixedConceptRead", { description: "A concept a lift fixes on its node" }))
 ) {}
 
-/** `FixedConceptRead` on the wire. */
 export declare namespace FixedConceptRead {
+  /**
+   * `FixedConceptRead` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly property: MarkedName.Encoded
     readonly concept: MarkedName.Encoded
@@ -343,8 +359,12 @@ export const Direction = LiteralKit(["Forward", "Reverse"]).pipe(
 )
 /** Runtime type of {@link Direction}. */
 export type Direction = typeof Direction.Type
-/** `Direction` on the wire. */
 export declare namespace Direction {
+  /**
+   * `Direction` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = "Forward" | "Reverse"
 }
 
@@ -394,8 +414,12 @@ export class NodeStepRead extends S.Opaque<NodeStepRead, { readonly brand: uniqu
   )
 ) {}
 
-/** `NodeStepRead` on the wire. */
 export declare namespace NodeStepRead {
+  /**
+   * `NodeStepRead` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly property: MarkedName.Encoded
     readonly node: MarkedName.Encoded
@@ -419,8 +443,12 @@ export class ValueStepRead extends S.Opaque<ValueStepRead, { readonly brand: uni
   }).pipe($I.annotate("ValueStepRead", { description: "The last step of a lift: the field's value" }))
 ) {}
 
-/** `ValueStepRead` on the wire. */
 export declare namespace ValueStepRead {
+  /**
+   * `ValueStepRead` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly property: MarkedName.Encoded
   }
@@ -446,8 +474,12 @@ export const LiftPathRead = S.TupleWithRest(S.Tuple([]), [
 /** Runtime type of {@link LiftPathRead}. */
 export type LiftPathRead = typeof LiftPathRead.Type
 
-/** `LiftPathRead` on the wire. */
 export declare namespace LiftPathRead {
+  /**
+   * `LiftPathRead` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = readonly [...ReadonlyArray<NodeStepRead.Encoded>, ValueStepRead.Encoded]
 }
 
@@ -471,8 +503,12 @@ export class LiftRoute extends S.Opaque<LiftRoute, { readonly brand: unique symb
   }).pipe($I.annotate("LiftRoute", { description: "A lift's node steps and its value step" }))
 ) {}
 
-/** `LiftRoute` before the path is split. */
 export declare namespace LiftRoute {
+  /**
+   * `LiftRoute` before the path is split.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly nodes: ReadonlyArray<NodeStepRead.Encoded>
     readonly value: ValueStepRead.Encoded
@@ -515,8 +551,12 @@ export const LiftRouteFromPath = LiftPathRead.pipe(
 )
 /** Runtime type of {@link LiftRouteFromPath}. */
 export type LiftRouteFromPath = typeof LiftRouteFromPath.Type
-/** `LiftRouteFromPath` on the wire. */
 export declare namespace LiftRouteFromPath {
+  /**
+   * `LiftRouteFromPath` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = LiftPathRead.Encoded
 }
 
@@ -541,8 +581,12 @@ export class TransportNoTermRead extends S.Opaque<TransportNoTermRead, { readonl
   )
 ) {}
 
-/** `TransportNoTermRead` on the wire. */
 export declare namespace TransportNoTermRead {
+  /**
+   * `TransportNoTermRead` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly reason: "Transport"
   }
@@ -563,8 +607,12 @@ export class RequestNoTermRead extends S.Opaque<RequestNoTermRead, { readonly br
   )
 ) {}
 
-/** `RequestNoTermRead` on the wire. */
 export declare namespace RequestNoTermRead {
+  /**
+   * `RequestNoTermRead` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly reason: "Request"
   }
@@ -585,8 +633,12 @@ export class ScreenNoTermRead extends S.Opaque<ScreenNoTermRead, { readonly bran
   )
 ) {}
 
-/** `ScreenNoTermRead` on the wire. */
 export declare namespace ScreenNoTermRead {
+  /**
+   * `ScreenNoTermRead` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly reason: "Screen"
   }
@@ -607,8 +659,12 @@ export class ErrorNoTermRead extends S.Opaque<ErrorNoTermRead, { readonly brand:
   )
 ) {}
 
-/** `ErrorNoTermRead` on the wire. */
 export declare namespace ErrorNoTermRead {
+  /**
+   * `ErrorNoTermRead` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly reason: "Error"
   }
@@ -629,8 +685,12 @@ export class BookkeepingNoTermRead extends S.Opaque<BookkeepingNoTermRead, { rea
   )
 ) {}
 
-/** `BookkeepingNoTermRead` on the wire. */
 export declare namespace BookkeepingNoTermRead {
+  /**
+   * `BookkeepingNoTermRead` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly reason: "Bookkeeping"
   }
@@ -652,8 +712,12 @@ export class DeferredNoTermRead extends S.Opaque<DeferredNoTermRead, { readonly 
   }).pipe($I.annotate("DeferredNoTermRead", { description: "No term yet: a later slice places it" }))
 ) {}
 
-/** `DeferredNoTermRead` on the wire. */
 export declare namespace DeferredNoTermRead {
+  /**
+   * `DeferredNoTermRead` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly reason: "Deferred"
     readonly slice: SliceName.Encoded
@@ -684,8 +748,12 @@ export const NoTermRead = NoTermKind.mapMembers(() =>
 /** Runtime type of {@link NoTermRead}. */
 export type NoTermRead = typeof NoTermRead.Type
 
-/** `NoTermRead` on the wire. */
 export declare namespace NoTermRead {
+  /**
+   * `NoTermRead` on the wire.
+   *
+   * @category models
+   */
   export type Encoded =
     | TransportNoTermRead.Encoded
     | RequestNoTermRead.Encoded
@@ -736,8 +804,12 @@ export class Unmarked extends S.Opaque<Unmarked, { readonly brand: unique symbol
   S.Struct({ kind: S.tag("None") }).pipe($I.annotate("Unmarked", { description: "A position with no mark" }))
 ) {}
 
-/** `Unmarked` on the wire. */
 export declare namespace Unmarked {
+  /**
+   * `Unmarked` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "None"
   }
@@ -759,8 +831,12 @@ export class TermReading extends S.Opaque<TermReading, { readonly brand: unique 
   }).pipe($I.annotate("TermReading", { description: "A position that points at one term" }))
 ) {}
 
-/** `TermReading` on the wire. */
 export declare namespace TermReading {
+  /**
+   * `TermReading` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Term"
     readonly term: MarkedName.Encoded
@@ -783,8 +859,12 @@ export class PathReading extends S.Opaque<PathReading, { readonly brand: unique 
   }).pipe($I.annotate("PathReading", { description: "A position reached by a lift" }))
 ) {}
 
-/** `PathReading` on the wire. */
 export declare namespace PathReading {
+  /**
+   * `PathReading` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Path"
     readonly path: LiftPathRead.Encoded
@@ -807,8 +887,12 @@ export class NoTermReading extends S.Opaque<NoTermReading, { readonly brand: uni
   }).pipe($I.annotate("NoTermReading", { description: "A position that stands for no term" }))
 ) {}
 
-/** `NoTermReading` on the wire. */
 export declare namespace NoTermReading {
+  /**
+   * `NoTermReading` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "NoTerm"
     readonly noTerm: NoTermRead.Encoded
@@ -844,8 +928,12 @@ export class SeveralMarks extends S.Opaque<SeveralMarks, { readonly brand: uniqu
   }).pipe($I.annotate("SeveralMarks", { description: "A position with more than one mark" }))
 ) {}
 
-/** `SeveralMarks` on the wire. */
 export declare namespace SeveralMarks {
+  /**
+   * `SeveralMarks` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Several"
     readonly keys: ReadonlyArray<MarkKey.Encoded>
@@ -869,8 +957,12 @@ export class MalformedMark extends S.Opaque<MalformedMark, { readonly brand: uni
   }).pipe($I.annotate("MalformedMark", { description: "A position whose one mark is not well formed" }))
 ) {}
 
-/** `MalformedMark` on the wire. */
 export declare namespace MalformedMark {
+  /**
+   * `MalformedMark` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Malformed"
     readonly key: MarkKey.Encoded
@@ -893,8 +985,12 @@ export const MarkReading = ReadingKind.mapMembers(() =>
 /** Runtime type of {@link MarkReading}. */
 export type MarkReading = typeof MarkReading.Type
 
-/** `MarkReading` on the wire. */
 export declare namespace MarkReading {
+  /**
+   * `MarkReading` on the wire.
+   *
+   * @category models
+   */
   export type Encoded =
     | Unmarked.Encoded
     | TermReading.Encoded
@@ -920,8 +1016,12 @@ export class FieldMark extends S.Opaque<FieldMark, { readonly brand: unique symb
   }).pipe($I.annotate("FieldMark", { description: "A field and its mark" }))
 ) {}
 
-/** `FieldMark` on the wire. */
 export declare namespace FieldMark {
+  /**
+   * `FieldMark` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly name: string
     readonly mark: MarkReading.Encoded
@@ -950,8 +1050,12 @@ export class SchemaMarks extends S.Opaque<SchemaMarks, { readonly brand: unique 
   }).pipe($I.annotate("SchemaMarks", { description: "A schema's mark and its fields' marks" }))
 ) {}
 
-/** `SchemaMarks` on the wire. */
 export declare namespace SchemaMarks {
+  /**
+   * `SchemaMarks` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly mark: MarkReading.Encoded
     readonly fields?: ReadonlyArray<FieldMark.Encoded>

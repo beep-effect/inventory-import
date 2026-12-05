@@ -59,8 +59,12 @@ export class GrepHit extends S.Opaque<GrepHit, { readonly brand: unique symbol }
   }).pipe($I.annotate("GrepHit", { description: "A hit of git grep -n: its file and its line" }))
 ) {}
 
-/** The encoded value of `GrepHit`, written out. */
 export declare namespace GrepHit {
+  /**
+   * The encoded value of `GrepHit`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly file: string
     readonly line: number
@@ -90,8 +94,12 @@ export const GrepHits = S.String.pipe(
 /** The decoded value of `GrepHits`. */
 export type GrepHits = typeof GrepHits.Type
 
-/** The encoded value of `GrepHits`, written out. */
 export declare namespace GrepHits {
+  /**
+   * The encoded value of `GrepHits`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -121,8 +129,12 @@ export class PullMerge extends S.Opaque<PullMerge, { readonly brand: unique symb
   }).pipe($I.annotate("PullMerge", { description: "A merge of a pull request on main" }))
 ) {}
 
-/** The encoded value of `PullMerge`, written out. */
 export declare namespace PullMerge {
+  /**
+   * The encoded value of `PullMerge`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly commit: string
     readonly onto: string
@@ -161,8 +173,12 @@ export const PullMerges = S.String.pipe(
 /** The decoded value of `PullMerges`. */
 export type PullMerges = typeof PullMerges.Type
 
-/** The encoded value of `PullMerges`, written out. */
 export declare namespace PullMerges {
+  /**
+   * The encoded value of `PullMerges`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -191,8 +207,12 @@ export class MergeOfTwo extends S.Opaque<MergeOfTwo, { readonly brand: unique sy
   }).pipe($I.annotate("MergeOfTwo", { description: "A merge, its day and its two parents" }))
 ) {}
 
-/** The encoded value of `MergeOfTwo`, written out. */
 export declare namespace MergeOfTwo {
+  /**
+   * The encoded value of `MergeOfTwo`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly commit: string
     readonly day: string
@@ -238,8 +258,12 @@ export const MergeLines = S.String.pipe(
 /** The decoded value of `MergeLines`. */
 export type MergeLines = typeof MergeLines.Type
 
-/** The encoded value of `MergeLines`, written out. */
 export declare namespace MergeLines {
+  /**
+   * The encoded value of `MergeLines`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -266,8 +290,12 @@ export class CommitSubject extends S.Opaque<CommitSubject, { readonly brand: uni
   }).pipe($I.annotate("CommitSubject", { description: "A commit and its subject" }))
 ) {}
 
-/** The encoded value of `CommitSubject`, written out. */
 export declare namespace CommitSubject {
+  /**
+   * The encoded value of `CommitSubject`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly commit: string
     readonly subject: string
@@ -301,8 +329,12 @@ export const CommitSubjects = S.String.pipe(
 /** The decoded value of `CommitSubjects`. */
 export type CommitSubjects = typeof CommitSubjects.Type
 
-/** The encoded value of `CommitSubjects`, written out. */
 export declare namespace CommitSubjects {
+  /**
+   * The encoded value of `CommitSubjects`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -329,8 +361,12 @@ export class RemoteRef extends S.Opaque<RemoteRef, { readonly brand: unique symb
   }).pipe($I.annotate("RemoteRef", { description: "A ref of a remote and the commit it points at" }))
 ) {}
 
-/** The encoded value of `RemoteRef`, written out. */
 export declare namespace RemoteRef {
+  /**
+   * The encoded value of `RemoteRef`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly commit: string
     readonly ref: string
@@ -362,8 +398,12 @@ export const RemoteRefs = S.String.pipe(
 /** The decoded value of `RemoteRefs`. */
 export type RemoteRefs = typeof RemoteRefs.Type
 
-/** The encoded value of `RemoteRefs`, written out. */
 export declare namespace RemoteRefs {
+  /**
+   * The encoded value of `RemoteRefs`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -406,8 +446,12 @@ export class StatusEntry extends S.Opaque<StatusEntry, { readonly brand: unique 
   }).pipe($I.annotate("StatusEntry", { description: "An entry of git status --porcelain -z" }))
 ) {}
 
-/** The encoded value of `StatusEntry`, written out. */
 export declare namespace StatusEntry {
+  /**
+   * The encoded value of `StatusEntry`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly status: string
     readonly path: string
@@ -447,8 +491,12 @@ export const StatusEntries = S.String.pipe(
 /** The decoded value of `StatusEntries`. */
 export type StatusEntries = typeof StatusEntries.Type
 
-/** The encoded value of `StatusEntries`, written out. */
 export declare namespace StatusEntries {
+  /**
+   * The encoded value of `StatusEntries`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -480,8 +528,12 @@ export const StatusPaths = S.String.pipe(
 /** The decoded value of `StatusPaths`. */
 export type StatusPaths = typeof StatusPaths.Type
 
-/** The encoded value of `StatusPaths`, written out. */
 export declare namespace StatusPaths {
+  /**
+   * The encoded value of `StatusPaths`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -508,8 +560,12 @@ export class Rename extends S.Opaque<Rename, { readonly brand: unique symbol }>(
   }).pipe($I.annotate("Rename", { description: "A rename git diff found" }))
 ) {}
 
-/** The encoded value of `Rename`, written out. */
 export declare namespace Rename {
+  /**
+   * The encoded value of `Rename`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly from: string
     readonly to: string
@@ -554,8 +610,12 @@ export const Renames = S.String.pipe(
 /** The decoded value of `Renames`. */
 export type Renames = typeof Renames.Type
 
-/** The encoded value of `Renames`, written out. */
 export declare namespace Renames {
+  /**
+   * The encoded value of `Renames`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -583,8 +643,12 @@ export class RawChange extends S.Opaque<RawChange, { readonly brand: unique symb
   }).pipe($I.annotate("RawChange", { description: "A change git diff --raw lists" }))
 ) {}
 
-/** The encoded value of `RawChange`, written out. */
 export declare namespace RawChange {
+  /**
+   * The encoded value of `RawChange`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly mode: string
     readonly status: string
@@ -634,8 +698,12 @@ export const RawChanges = S.String.pipe(
 /** The decoded value of `RawChanges`. */
 export type RawChanges = typeof RawChanges.Type
 
-/** The encoded value of `RawChanges`, written out. */
 export declare namespace RawChanges {
+  /**
+   * The encoded value of `RawChanges`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -667,8 +735,12 @@ export const CherryPickedFrom = S.String.pipe(
 /** The decoded value of `CherryPickedFrom`. */
 export type CherryPickedFrom = typeof CherryPickedFrom.Type
 
-/** The encoded value of `CherryPickedFrom`, written out. */
 export declare namespace CherryPickedFrom {
+  /**
+   * The encoded value of `CherryPickedFrom`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -706,8 +778,12 @@ export const BlobLines = S.String.pipe(
 /** The decoded value of `BlobLines`. */
 export type BlobLines = typeof BlobLines.Type
 
-/** The encoded value of `BlobLines`, written out. */
 export declare namespace BlobLines {
+  /**
+   * The encoded value of `BlobLines`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 

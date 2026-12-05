@@ -166,8 +166,12 @@ export const TypeFault = LiteralKit(["Absent", "Empty", "NotText"]).pipe(
 /** The decoded value of `TypeFault`. */
 export type TypeFault = typeof TypeFault.Type
 
-/** The encoded value of `TypeFault`, written out. */
 export declare namespace TypeFault {
+  /**
+   * The encoded value of `TypeFault`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Absent" | "Empty" | "NotText"
 }
 
@@ -187,8 +191,12 @@ export class FolderCount extends S.Opaque<FolderCount, { readonly brand: unique 
   }).pipe($I.annotate("FolderCount", { description: "How many documents of one folder were held" }))
 ) {}
 
-/** The encoded value of `FolderCount`, written out. */
 export declare namespace FolderCount {
+  /**
+   * The encoded value of `FolderCount`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly folder: CorpusFolder.Encoded
     readonly documents: number

@@ -49,8 +49,12 @@ export const UndoStep = S.Struct({
 
 /** The decoded value of `UndoStep`. */
 export type UndoStep = typeof UndoStep.Type
-/** `UndoStep` as it is encoded. */
 export declare namespace UndoStep {
+  /**
+   * `UndoStep` as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly label: string
     readonly notice?: ReviewActionNotice.Encoded

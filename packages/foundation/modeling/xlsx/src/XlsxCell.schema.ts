@@ -95,8 +95,12 @@ export class XlsxGeneralFormat extends S.Opaque<XlsxGeneralFormat, { readonly br
   )
 ) {}
 
-/** `XlsxGeneralFormat` on the wire. */
 export declare namespace XlsxGeneralFormat {
+  /**
+   * `XlsxGeneralFormat` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "General"
   }
@@ -109,8 +113,12 @@ export class XlsxDateFormat extends S.Opaque<XlsxDateFormat, { readonly brand: u
   )
 ) {}
 
-/** `XlsxDateFormat` on the wire. */
 export declare namespace XlsxDateFormat {
+  /**
+   * `XlsxDateFormat` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Date"
   }
@@ -126,8 +134,12 @@ export class XlsxZeroPaddedFormat extends S.Opaque<XlsxZeroPaddedFormat, { reado
   }).pipe($I.annotate("XlsxZeroPaddedFormat", { description: "A format of zeros: the number padded with zeros" }))
 ) {}
 
-/** `XlsxZeroPaddedFormat` on the wire. */
 export declare namespace XlsxZeroPaddedFormat {
+  /**
+   * `XlsxZeroPaddedFormat` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "ZeroPadded"
     readonly width: number
@@ -148,8 +160,12 @@ export class XlsxFixedFormat extends S.Opaque<XlsxFixedFormat, { readonly brand:
   }).pipe($I.annotate("XlsxFixedFormat", { description: "A plain number pattern with fixed decimals" }))
 ) {}
 
-/** `XlsxFixedFormat` on the wire. */
 export declare namespace XlsxFixedFormat {
+  /**
+   * `XlsxFixedFormat` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Fixed"
     readonly decimals: number
@@ -167,8 +183,12 @@ export class XlsxOtherFormat extends S.Opaque<XlsxOtherFormat, { readonly brand:
   )
 ) {}
 
-/** `XlsxOtherFormat` on the wire. */
 export declare namespace XlsxOtherFormat {
+  /**
+   * `XlsxOtherFormat` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Other"
   }
@@ -194,8 +214,12 @@ export const XlsxFormatKind = LiteralKit(["General", "Date", "ZeroPadded", "Fixe
  */
 export type XlsxFormatKind = typeof XlsxFormatKind.Type
 
-/** `XlsxFormatKind` on the wire. */
 export declare namespace XlsxFormatKind {
+  /**
+   * `XlsxFormatKind` on the wire.
+   *
+   * @category models
+   */
   export type Encoded =
     | XlsxGeneralFormat.Encoded
     | XlsxDateFormat.Encoded
@@ -261,8 +285,12 @@ export class XlsxNumberFormat extends S.Opaque<XlsxNumberFormat, { readonly bran
     })
 }
 
-/** `XlsxNumberFormat` on the wire. */
 export declare namespace XlsxNumberFormat {
+  /**
+   * `XlsxNumberFormat` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly id?: number
     readonly code?: string
@@ -276,8 +304,12 @@ export class XlsxBlank extends S.Opaque<XlsxBlank, { readonly brand: unique symb
   S.Struct({ kind: S.tag("Blank") }).pipe($I.annotate("XlsxBlank", { description: "No value" }))
 ) {}
 
-/** `XlsxBlank` on the wire. */
 export declare namespace XlsxBlank {
+  /**
+   * `XlsxBlank` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Blank"
   }
@@ -291,8 +323,12 @@ export class XlsxText extends S.Opaque<XlsxText, { readonly brand: unique symbol
   }).pipe($I.annotate("XlsxText", { description: "Text" }))
 ) {}
 
-/** `XlsxText` on the wire. */
 export declare namespace XlsxText {
+  /**
+   * `XlsxText` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Text"
     readonly text: string
@@ -307,8 +343,12 @@ export class XlsxNumber extends S.Opaque<XlsxNumber, { readonly brand: unique sy
   }).pipe($I.annotate("XlsxNumber", { description: "A number" }))
 ) {}
 
-/** `XlsxNumber` on the wire. */
 export declare namespace XlsxNumber {
+  /**
+   * `XlsxNumber` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Number"
     readonly value: number
@@ -323,8 +363,12 @@ export class XlsxBoolean extends S.Opaque<XlsxBoolean, { readonly brand: unique 
   }).pipe($I.annotate("XlsxBoolean", { description: "TRUE or FALSE" }))
 ) {}
 
-/** `XlsxBoolean` on the wire. */
 export declare namespace XlsxBoolean {
+  /**
+   * `XlsxBoolean` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Boolean"
     readonly value: boolean
@@ -339,8 +383,12 @@ export class XlsxError extends S.Opaque<XlsxError, { readonly brand: unique symb
   }).pipe($I.annotate("XlsxError", { description: "A spreadsheet error such as #N/A" }))
 ) {}
 
-/** `XlsxError` on the wire. */
 export declare namespace XlsxError {
+  /**
+   * `XlsxError` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Error"
     readonly code: XlsxErrorCode.Encoded
@@ -355,8 +403,12 @@ export class XlsxDate extends S.Opaque<XlsxDate, { readonly brand: unique symbol
   }).pipe($I.annotate("XlsxDate", { description: "A date or a time, as its serial" }))
 ) {}
 
-/** `XlsxDate` on the wire. */
 export declare namespace XlsxDate {
+  /**
+   * `XlsxDate` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Date"
     readonly serial: XlsxSerial.Encoded
@@ -379,8 +431,12 @@ export class XlsxUnreadable extends S.Opaque<XlsxUnreadable, { readonly brand: u
   }).pipe($I.annotate("XlsxUnreadable", { description: "A cell the file itself got wrong" }))
 ) {}
 
-/** `XlsxUnreadable` on the wire. */
 export declare namespace XlsxUnreadable {
+  /**
+   * `XlsxUnreadable` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Unreadable"
     readonly raw: string
@@ -403,8 +459,12 @@ export const XlsxValue = LiteralKit(["Blank", "Text", "Number", "Boolean", "Erro
  */
 export type XlsxValue = typeof XlsxValue.Type
 
-/** `XlsxValue` on the wire. */
 export declare namespace XlsxValue {
+  /**
+   * `XlsxValue` on the wire.
+   *
+   * @category models
+   */
   export type Encoded =
     | XlsxBlank.Encoded
     | XlsxText.Encoded
@@ -538,8 +598,12 @@ export class XlsxCell extends S.Opaque<XlsxCell, { readonly brand: unique symbol
   })
 }
 
-/** `XlsxCell` on the wire. */
 export declare namespace XlsxCell {
+  /**
+   * `XlsxCell` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly column: XlsxColumn.Encoded
     readonly value: XlsxValue.Encoded

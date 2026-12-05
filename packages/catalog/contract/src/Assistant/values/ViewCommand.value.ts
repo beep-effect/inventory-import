@@ -45,8 +45,12 @@ export class ViewCommand extends S.Opaque<ViewCommand, { readonly brand: unique 
     })
   )
 ) {}
-/** `ViewCommand` on the wire. */
 export declare namespace ViewCommand {
+  /**
+   * `ViewCommand` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly changes: ReadonlyArray<ViewChange.Encoded>
     readonly cannot: string

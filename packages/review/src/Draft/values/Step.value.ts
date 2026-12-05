@@ -28,7 +28,11 @@ export const Step = S.String.check(S.isMinLength(1), S.isMaxLength(64)).pipe(
 
 /** The decoded value of `Step`. */
 export type Step = typeof Step.Type
-/** `Step` as it is encoded. */
 export declare namespace Step {
+  /**
+   * `Step` as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = string
 }

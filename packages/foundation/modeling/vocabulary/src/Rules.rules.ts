@@ -86,8 +86,12 @@ export class ParentException extends S.Opaque<ParentException, { readonly brand:
   }).pipe($I.annotate("ParentException", { description: "One class allowed no gist parent, and why" }))
 ) {}
 
-/** `ParentException` on the wire. */
 export declare namespace ParentException {
+  /**
+   * `ParentException` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly class: ClassKey.Encoded
     readonly reason: Definition.Encoded
@@ -110,8 +114,12 @@ export const ExceptionList = S.Array(
 /** Runtime type of {@link ExceptionList}. */
 export type ExceptionList = typeof ExceptionList.Type
 
-/** `ExceptionList` on the wire. */
 export declare namespace ExceptionList {
+  /**
+   * `ExceptionList` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = ReadonlyArray<ParentException.Encoded>
 }
 
@@ -145,8 +153,12 @@ export const RuleId = LiteralKit([
 /** Runtime type of {@link RuleId}. */
 export type RuleId = typeof RuleId.Type
 
-/** `RuleId` on the wire. */
 export declare namespace RuleId {
+  /**
+   * `RuleId` on the wire.
+   *
+   * @category models
+   */
   export type Encoded =
     | "C1"
     | "C3"
@@ -187,8 +199,12 @@ export const TermKind = LiteralKit([
 /** Runtime type of {@link TermKind}. */
 export type TermKind = typeof TermKind.Type
 
-/** `TermKind` on the wire. */
 export declare namespace TermKind {
+  /**
+   * `TermKind` on the wire.
+   *
+   * @category models
+   */
   export type Encoded =
     | "Class"
     | "ObjectProperty"
@@ -223,8 +239,12 @@ export class Finding extends S.Opaque<Finding, { readonly brand: unique symbol }
   }).pipe($I.annotate("Finding", { description: "One broken coherence rule, naming the term" }))
 ) {}
 
-/** `Finding` on the wire. */
 export declare namespace Finding {
+  /**
+   * `Finding` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly rule: RuleId.Encoded
     readonly kind: TermKind.Encoded

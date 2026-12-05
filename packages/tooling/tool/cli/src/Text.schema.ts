@@ -57,8 +57,12 @@ export const ToolLine = S.Trim.pipe(
 /** The decoded value of `ToolLine`. */
 export type ToolLine = typeof ToolLine.Type
 
-/** The encoded value of `ToolLine`, written out. */
 export declare namespace ToolLine {
+  /**
+   * The encoded value of `ToolLine`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -83,8 +87,12 @@ export const NulEntries = S.String.pipe(
 /** The decoded value of `NulEntries`. */
 export type NulEntries = typeof NulEntries.Type
 
-/** The encoded value of `NulEntries`, written out. */
 export declare namespace NulEntries {
+  /**
+   * The encoded value of `NulEntries`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -109,8 +117,12 @@ export const ToolLines = S.String.pipe(
 /** The decoded value of `ToolLines`. */
 export type ToolLines = typeof ToolLines.Type
 
-/** The encoded value of `ToolLines`, written out. */
 export declare namespace ToolLines {
+  /**
+   * The encoded value of `ToolLines`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -196,8 +208,12 @@ export const CollapsedLine = S.String.pipe(
 /** The decoded value of `CollapsedLine`. */
 export type CollapsedLine = typeof CollapsedLine.Type
 
-/** The encoded value of `CollapsedLine`, written out. */
 export declare namespace CollapsedLine {
+  /**
+   * The encoded value of `CollapsedLine`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -250,8 +266,12 @@ export class RepoPathParts extends S.Opaque<RepoPathParts, { readonly brand: uni
   }).pipe($I.annotate("RepoPathParts", { description: "A repository path taken apart" }))
 ) {}
 
-/** The encoded value of `RepoPathParts`, written out. */
 export declare namespace RepoPathParts {
+  /**
+   * The encoded value of `RepoPathParts`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly path: string
     readonly folder: string
@@ -315,8 +335,12 @@ export const RepoPath = S.String.pipe(
 /** The decoded value of `RepoPath`. */
 export type RepoPath = typeof RepoPath.Type
 
-/** The encoded value of `RepoPath`, written out. */
 export declare namespace RepoPath {
+  /**
+   * The encoded value of `RepoPath`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -348,8 +372,12 @@ export const FolderPath = S.String.pipe(
 /** The decoded value of `FolderPath`. */
 export type FolderPath = typeof FolderPath.Type
 
-/** The encoded value of `FolderPath`, written out. */
 export declare namespace FolderPath {
+  /**
+   * The encoded value of `FolderPath`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -377,8 +405,12 @@ export const CodeFile = S.String.check(
 /** The decoded value of `CodeFile`. */
 export type CodeFile = typeof CodeFile.Type
 
-/** The encoded value of `CodeFile`, written out. */
 export declare namespace CodeFile {
+  /**
+   * The encoded value of `CodeFile`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -398,8 +430,12 @@ export const TypeScriptFile = S.String.check(S.isPattern(/\.[cm]?tsx?$/, { expec
 /** The decoded value of `TypeScriptFile`. */
 export type TypeScriptFile = typeof TypeScriptFile.Type
 
-/** The encoded value of `TypeScriptFile`, written out. */
 export declare namespace TypeScriptFile {
+  /**
+   * The encoded value of `TypeScriptFile`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -421,8 +457,12 @@ export const TestFile = S.String.check(S.makeFilter(inATest, { expected: "a test
 /** The decoded value of `TestFile`. */
 export type TestFile = typeof TestFile.Type
 
-/** The encoded value of `TestFile`, written out. */
 export declare namespace TestFile {
+  /**
+   * The encoded value of `TestFile`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -442,8 +482,12 @@ export const ConfigFile = S.String.check(
 /** The decoded value of `ConfigFile`. */
 export type ConfigFile = typeof ConfigFile.Type
 
-/** The encoded value of `ConfigFile`, written out. */
 export declare namespace ConfigFile {
+  /**
+   * The encoded value of `ConfigFile`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -475,8 +519,12 @@ export const InsideCheckout = S.String.check(
 /** The decoded value of `InsideCheckout`. */
 export type InsideCheckout = typeof InsideCheckout.Type
 
-/** The encoded value of `InsideCheckout`, written out. */
 export declare namespace InsideCheckout {
+  /**
+   * The encoded value of `InsideCheckout`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -556,8 +604,12 @@ export const CoverPath = S.String.pipe(
 /** The decoded value of `CoverPath`. */
 export type CoverPath = typeof CoverPath.Type
 
-/** The encoded value of `CoverPath`, written out. */
 export declare namespace CoverPath {
+  /**
+   * The encoded value of `CoverPath`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -629,8 +681,12 @@ export const decodeJsonc =
 /** The decoded value of `JsoncText`. */
 export type JsoncText = typeof JsoncText.Type
 
-/** The encoded value of `JsoncText`, written out. */
 export declare namespace JsoncText {
+  /**
+   * The encoded value of `JsoncText`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -693,8 +749,12 @@ export const Frontmatter = S.String.pipe(
 /** The decoded value of `Frontmatter`. */
 export type Frontmatter = typeof Frontmatter.Type
 
-/** The encoded value of `Frontmatter`, written out. */
 export declare namespace Frontmatter {
+  /**
+   * The encoded value of `Frontmatter`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -728,7 +788,11 @@ export const MarkdownTableRow = S.String.check(
 /** The decoded value of `MarkdownTableRow`. */
 export type MarkdownTableRow = typeof MarkdownTableRow.Type
 
-/** The encoded value of `MarkdownTableRow`, written out. */
 export declare namespace MarkdownTableRow {
+  /**
+   * The encoded value of `MarkdownTableRow`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }

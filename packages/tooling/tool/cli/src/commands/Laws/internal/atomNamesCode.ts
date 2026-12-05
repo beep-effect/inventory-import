@@ -83,8 +83,12 @@ export const AtomNameFault = LiteralKit(["Keyed", "Scoped", "Suffix"]).pipe(
  */
 export type AtomNameFault = typeof AtomNameFault.Type
 
-/** The encoded value of `AtomNameFault`, written out. */
 export declare namespace AtomNameFault {
+  /**
+   * The encoded value of `AtomNameFault`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Keyed" | "Scoped" | "Suffix"
 }
 
@@ -106,8 +110,12 @@ export class AtomNameAt extends S.Opaque<AtomNameAt, { readonly brand: unique sy
   }).pipe($I.annotate("AtomNameAt", { description: "One exported name of an atoms file that breaks the rule" }))
 ) {}
 
-/** The encoded value of `AtomNameAt`, written out. */
 export declare namespace AtomNameAt {
+  /**
+   * The encoded value of `AtomNameAt`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly line: number
     readonly name: string
@@ -162,8 +170,12 @@ export const Maker = LiteralKit(["Keyed", "Scoped", "Other"]).pipe(
  */
 export type Maker = typeof Maker.Type
 
-/** The encoded value of `Maker`, written out. */
 export declare namespace Maker {
+  /**
+   * The encoded value of `Maker`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Keyed" | "Scoped" | "Other"
 }
 

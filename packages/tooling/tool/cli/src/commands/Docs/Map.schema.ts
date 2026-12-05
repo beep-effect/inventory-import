@@ -29,8 +29,12 @@ export class KindRow extends S.Opaque<KindRow, { readonly brand: unique symbol }
   }).pipe($I.annotate("KindRow", { description: "One module kind's row of docs/map.md" }))
 ) {}
 
-/** The encoded value of `KindRow`, written out. */
 export declare namespace KindRow {
+  /**
+   * The encoded value of `KindRow`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly ending: string
     readonly declares: string
@@ -55,8 +59,12 @@ export class LawRow extends S.Opaque<LawRow, { readonly brand: unique symbol }>(
   }).pipe($I.annotate("LawRow", { description: "One law's row of docs/map.md" }))
 ) {}
 
-/** The encoded value of `LawRow`, written out. */
 export declare namespace LawRow {
+  /**
+   * The encoded value of `LawRow`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly name: string
     readonly checks: string
@@ -77,8 +85,12 @@ export class DocumentRow extends S.Opaque<DocumentRow, { readonly brand: unique 
   }).pipe($I.annotate("DocumentRow", { description: "One standard's document on docs/map.md" }))
 ) {}
 
-/** The encoded value of `DocumentRow`, written out. */
 export declare namespace DocumentRow {
+  /**
+   * The encoded value of `DocumentRow`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly file: string
     readonly title: string
@@ -102,8 +114,12 @@ export class StandardRow extends S.Opaque<StandardRow, { readonly brand: unique 
   }).pipe($I.annotate("StandardRow", { description: "One standard on docs/map.md, with its rules counted" }))
 ) {}
 
-/** The encoded value of `StandardRow`, written out. */
 export declare namespace StandardRow {
+  /**
+   * The encoded value of `StandardRow`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly document: DocumentRow.Encoded
     readonly reach?: Reach.Encoded

@@ -41,8 +41,12 @@ export const JobState = LiteralKit(["Passed", "Red", "Running"]).pipe(
  * @category models
  */
 export type JobState = typeof JobState.Type
-/** `JobState` on the wire. */
 export declare namespace JobState {
+  /**
+   * `JobState` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = "Passed" | "Red" | "Running"
 }
 
@@ -62,8 +66,12 @@ export class CiJob extends S.Opaque<CiJob, { readonly brand: unique symbol }>()(
   }).pipe($I.annotate("CiJob", { description: "A job of a CI run" }))
 ) {}
 
-/** `CiJob` on the wire. */
 export declare namespace CiJob {
+  /**
+   * `CiJob` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly name: string
     readonly state: JobState.Encoded
@@ -230,8 +238,12 @@ export class MergeTarget extends S.Opaque<MergeTarget, { readonly brand: unique 
   }).pipe($I.annotate("MergeTarget", { description: "A pull request, as the merge gate reads it" }))
 ) {}
 
-/** `MergeTarget` on the wire. */
 export declare namespace MergeTarget {
+  /**
+   * `MergeTarget` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly number: number
     readonly head: string
@@ -268,8 +280,12 @@ export class MergeInput extends S.Opaque<MergeInput, { readonly brand: unique sy
   }).pipe($I.annotate("MergeInput", { description: "What the gate weighs for one pull request" }))
 ) {}
 
-/** `MergeInput` on the wire. */
 export declare namespace MergeInput {
+  /**
+   * `MergeInput` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly number: number
     readonly head: string

@@ -28,8 +28,12 @@ export const RowPlaceKind = LiteralKit(["Open", "Kept", "LeftOut"]).pipe(
 )
 /** The decoded value of `RowPlaceKind`. */
 export type RowPlaceKind = typeof RowPlaceKind.Type
-/** The encoded value of `RowPlaceKind`, written out. */
 export declare namespace RowPlaceKind {
+  /**
+   * The encoded value of `RowPlaceKind`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Open" | "Kept" | "LeftOut"
 }
 

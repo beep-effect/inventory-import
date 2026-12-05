@@ -75,8 +75,12 @@ export class WrittenVersion extends S.Opaque<WrittenVersion, { readonly brand: u
   }).pipe($I.annotate("WrittenVersion", { description: "A version as written, read into its lead and version" }))
 ) {}
 
-/** The encoded value of `WrittenVersion`, written out. */
 export declare namespace WrittenVersion {
+  /**
+   * The encoded value of `WrittenVersion`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly lead: string
     readonly version: string
@@ -110,8 +114,12 @@ export const VersionSpec = S.String.pipe(
 /** The decoded value of `VersionSpec`. */
 export type VersionSpec = typeof VersionSpec.Type
 
-/** The encoded value of `VersionSpec`, written out. */
 export declare namespace VersionSpec {
+  /**
+   * The encoded value of `VersionSpec`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -168,8 +176,12 @@ export class VersionedPackage extends S.Class<VersionedPackage, { readonly brand
   },
   { description: "A package.json's own version, its Node and the versions it asks for" }
 ) {}
-/** `VersionedPackage` on the wire. */
 export declare namespace VersionedPackage {
+  /**
+   * `VersionedPackage` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly catalog?: { readonly [key: string]: string }
     readonly version?: string
@@ -205,8 +217,12 @@ export class KeptPackages extends S.Class<KeptPackages, { readonly brand: unique
   },
   { description: "The commit and files the Alchemy packages are pinned to" }
 ) {}
-/** `KeptPackages` on the wire. */
 export declare namespace KeptPackages {
+  /**
+   * `KeptPackages` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly commit: string
     readonly packages: ReadonlyArray<{ readonly package: string; readonly version: string; readonly file: string }>

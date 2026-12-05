@@ -100,8 +100,12 @@ export class EffectInstalledModule extends S.Opaque<EffectInstalledModule, { rea
   )
 ) {}
 
-/** EffectInstalledModule in its encoded form. */
 export declare namespace EffectInstalledModule {
+  /**
+   * EffectInstalledModule in its encoded form.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly specifier: string
     readonly packageName: string
@@ -135,8 +139,12 @@ export class EffectModuleEntry extends S.Opaque<EffectModuleEntry, { readonly br
   )
 ) {}
 
-/** EffectModuleEntry in its encoded form. */
 export declare namespace EffectModuleEntry {
+  /**
+   * EffectModuleEntry in its encoded form.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly specifier: string
     readonly packageName: string
@@ -163,8 +171,12 @@ export class EffectModuleExclusion extends S.Opaque<EffectModuleExclusion, { rea
   )
 ) {}
 
-/** EffectModuleExclusion in its encoded form. */
 export declare namespace EffectModuleExclusion {
+  /**
+   * EffectModuleExclusion in its encoded form.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly specifier: string
     readonly reason: string
@@ -189,8 +201,12 @@ export class EffectModuleIndex extends S.Opaque<EffectModuleIndex, { readonly br
   )
 ) {}
 
-/** EffectModuleIndex in its encoded form. */
 export declare namespace EffectModuleIndex {
+  /**
+   * EffectModuleIndex in its encoded form.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly effectVersion: SemVer.SemVer
     readonly modules: ReadonlyArray<EffectModuleEntry.Encoded>
@@ -215,8 +231,12 @@ export class EffectInstalledModules extends S.Opaque<EffectInstalledModules, { r
   )
 ) {}
 
-/** EffectInstalledModules in its encoded form. */
 export declare namespace EffectInstalledModules {
+  /**
+   * EffectInstalledModules in its encoded form.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly effectVersion: SemVer.SemVer
     readonly modules: ReadonlyArray<EffectInstalledModule.Encoded>
@@ -252,8 +272,12 @@ export class EffectModuleTables extends S.Opaque<EffectModuleTables, { readonly 
   )
 ) {}
 
-/** EffectModuleTables in its encoded form. */
 export declare namespace EffectModuleTables {
+  /**
+   * EffectModuleTables in its encoded form.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly needs: Readonly<Record<string, A.NonEmptyReadonlyArray<EffectNeed.Encoded>>>
     readonly exclusions: Readonly<Record<string, string>>
@@ -354,8 +378,12 @@ export class ExportPatternParts extends S.Opaque<ExportPatternParts, { readonly 
   }).pipe($I.annotate("ExportPatternParts", { description: "An exports-map pattern key, taken apart at its star" }))
 ) {}
 
-/** The encoded value of `ExportPatternParts`, written out. */
 export declare namespace ExportPatternParts {
+  /**
+   * The encoded value of `ExportPatternParts`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly base: string
     readonly trailer: string
@@ -402,8 +430,12 @@ export const ExportPattern = S.String.check(
 /** The decoded value of `ExportPattern`. */
 export type ExportPattern = typeof ExportPattern.Type
 
-/** The encoded value of `ExportPattern`, written out. */
 export declare namespace ExportPattern {
+  /**
+   * The encoded value of `ExportPattern`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 

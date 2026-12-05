@@ -43,8 +43,12 @@ export class IssueRef extends S.Opaque<IssueRef, { readonly brand: unique symbol
   }).pipe($I.annotate("IssueRef", { description: "An issue or pull request of a repository" }))
 ) {}
 
-/** `IssueRef` on the wire. */
 export declare namespace IssueRef {
+  /**
+   * `IssueRef` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly repository: string
     readonly number: number
@@ -64,8 +68,12 @@ export class CommentEdit extends S.Opaque<CommentEdit, { readonly brand: unique 
   }).pipe($I.annotate("CommentEdit", { description: "A comment's new body" }))
 ) {}
 
-/** `CommentEdit` on the wire. */
 export declare namespace CommentEdit {
+  /**
+   * `CommentEdit` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly repository: string
     readonly id: number
@@ -90,8 +98,12 @@ export class NewComment extends S.Opaque<NewComment, { readonly brand: unique sy
   }).pipe($I.annotate("NewComment", { description: "A comment to add" }))
 ) {}
 
-/** `NewComment` on the wire. */
 export declare namespace NewComment {
+  /**
+   * `NewComment` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly repository: string
     readonly number: number
@@ -115,8 +127,12 @@ export class LabelQuery extends S.Opaque<LabelQuery, { readonly brand: unique sy
   }).pipe($I.annotate("LabelQuery", { description: "Open issues with a label" }))
 ) {}
 
-/** `LabelQuery` on the wire. */
 export declare namespace LabelQuery {
+  /**
+   * `LabelQuery` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly repository: string
     readonly label: string
@@ -137,8 +153,12 @@ export class NewIssue extends S.Opaque<NewIssue, { readonly brand: unique symbol
   }).pipe($I.annotate("NewIssue", { description: "An issue to open" }))
 ) {}
 
-/** `NewIssue` on the wire. */
 export declare namespace NewIssue {
+  /**
+   * `NewIssue` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly repository: string
     readonly title: string

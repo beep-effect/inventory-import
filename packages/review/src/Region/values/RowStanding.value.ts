@@ -30,8 +30,12 @@ export const RowStandingKind = LiteralKit(["Open", "Problem", "LeftOut", "Stored
 
 /** The decoded value of `RowStandingKind`. */
 export type RowStandingKind = typeof RowStandingKind.Type
-/** The encoded value of `RowStandingKind`, written out. */
 export declare namespace RowStandingKind {
+  /**
+   * The encoded value of `RowStandingKind`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Open" | "Problem" | "LeftOut" | "Stored"
 }
 

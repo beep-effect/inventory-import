@@ -22,7 +22,11 @@ export const MarkSource = LiteralKit([...FixSource.literals, "Unknown"]).pipe(
 
 /** The decoded value of `MarkSource`. */
 export type MarkSource = typeof MarkSource.Type
-/** The encoded value of `MarkSource`, written out. */
 export declare namespace MarkSource {
+  /**
+   * The encoded value of `MarkSource`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Rule" | "Model" | "Unknown"
 }

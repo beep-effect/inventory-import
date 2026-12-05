@@ -175,12 +175,12 @@ export const StoredOutcome = S.Union([
   $I.annotate("StoredOutcome", { description: "The recorded outcome and the original English on earlier rows" })
 )
 export type StoredOutcome = typeof StoredOutcome.Type
-/**
- * The encoded side of `StoredOutcome`.
- *
- * @category models
- */
 export declare namespace StoredOutcome {
+  /**
+   * The columns read for one import outcome, including its row number and split part.
+   *
+   * @category models
+   */
   export type Encoded =
     | {
         readonly importId: string

@@ -51,8 +51,12 @@ export class SessionKey extends S.Opaque<SessionKey, { readonly brand: unique sy
   }).pipe($I.annotate("SessionKey", { description: "A session as one harness names it" }))
 ) {}
 
-/** `SessionKey` on the wire. */
 export declare namespace SessionKey {
+  /**
+   * `SessionKey` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly harness: Harness.Encoded
     readonly sessionId: string
@@ -81,8 +85,12 @@ export class RunSettings extends S.Opaque<RunSettings, { readonly brand: unique 
   }).pipe($I.annotate("RunSettings", { description: "A run's settings, each recorded or unknown" }))
 ) {}
 
-/** `RunSettings` on the wire. */
 export declare namespace RunSettings {
+  /**
+   * `RunSettings` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly modelAsked: TextSetting.Encoded
     readonly modelAnswered: TextSetting.Encoded
@@ -159,8 +167,12 @@ export class WitnessSession extends S.Opaque<WitnessSession, { readonly brand: u
   }).pipe($I.annotate("WitnessSession", { description: "A session as one harness saw it" }))
 ) {}
 
-/** `WitnessSession` on the wire. */
 export declare namespace WitnessSession {
+  /**
+   * `WitnessSession` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "session"
     readonly session: SessionKey.Encoded
@@ -197,8 +209,12 @@ export class WitnessTurn extends S.Opaque<WitnessTurn, { readonly brand: unique 
   }).pipe($I.annotate("WitnessTurn", { description: "One turn of a session" }))
 ) {}
 
-/** `WitnessTurn` on the wire. */
 export declare namespace WitnessTurn {
+  /**
+   * `WitnessTurn` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "turn"
     readonly session: SessionKey.Encoded
@@ -228,8 +244,12 @@ export class Usage extends S.Opaque<Usage, { readonly brand: unique symbol }>()(
   }).pipe($I.annotate("Usage", { description: "The tokens one model call used" }))
 ) {}
 
-/** `Usage` on the wire. */
 export declare namespace Usage {
+  /**
+   * `Usage` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly input: number
     readonly output: number
@@ -261,8 +281,12 @@ export class WitnessModelCall extends S.Opaque<WitnessModelCall, { readonly bran
   }).pipe($I.annotate("WitnessModelCall", { description: "One call to a model" }))
 ) {}
 
-/** `WitnessModelCall` on the wire. */
 export declare namespace WitnessModelCall {
+  /**
+   * `WitnessModelCall` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "modelCall"
     readonly session: SessionKey.Encoded
@@ -298,8 +322,12 @@ export class WitnessToolCall extends S.Opaque<WitnessToolCall, { readonly brand:
   }).pipe($I.annotate("WitnessToolCall", { description: "One call to a tool" }))
 ) {}
 
-/** `WitnessToolCall` on the wire. */
 export declare namespace WitnessToolCall {
+  /**
+   * `WitnessToolCall` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "toolCall"
     readonly session: SessionKey.Encoded
@@ -329,8 +357,12 @@ export class WitnessSkillUse extends S.Opaque<WitnessSkillUse, { readonly brand:
   }).pipe($I.annotate("WitnessSkillUse", { description: "One use of a skill" }))
 ) {}
 
-/** `WitnessSkillUse` on the wire. */
 export declare namespace WitnessSkillUse {
+  /**
+   * `WitnessSkillUse` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "skillUse"
     readonly session: SessionKey.Encoded
@@ -364,8 +396,12 @@ export class WitnessSpawn extends S.Opaque<WitnessSpawn, { readonly brand: uniqu
   }).pipe($I.annotate("WitnessSpawn", { description: "A sub-agent or workflow child the session started" }))
 ) {}
 
-/** `WitnessSpawn` on the wire. */
 export declare namespace WitnessSpawn {
+  /**
+   * `WitnessSpawn` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "spawn"
     readonly session: SessionKey.Encoded
@@ -399,8 +435,12 @@ export class WitnessWait extends S.Opaque<WitnessWait, { readonly brand: unique 
   }).pipe($I.annotate("WitnessWait", { description: "A wait on a person" }))
 ) {}
 
-/** `WitnessWait` on the wire. */
 export declare namespace WitnessWait {
+  /**
+   * `WitnessWait` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "wait"
     readonly session: SessionKey.Encoded
@@ -423,8 +463,12 @@ export class WitnessCompaction extends S.Opaque<WitnessCompaction, { readonly br
   )
 ) {}
 
-/** `WitnessCompaction` on the wire. */
 export declare namespace WitnessCompaction {
+  /**
+   * `WitnessCompaction` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "compaction"
     readonly session: SessionKey.Encoded
@@ -457,8 +501,12 @@ export class WitnessUnread extends S.Opaque<WitnessUnread, { readonly brand: uni
   }).pipe($I.annotate("WitnessUnread", { description: "A captured file no parser could read" }))
 ) {}
 
-/** `WitnessUnread` on the wire. */
 export declare namespace WitnessUnread {
+  /**
+   * `WitnessUnread` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "unread"
     readonly harness: Harness.Encoded

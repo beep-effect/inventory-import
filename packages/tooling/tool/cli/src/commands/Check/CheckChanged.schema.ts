@@ -29,8 +29,12 @@ export class CheckPackage extends S.Opaque<CheckPackage, { readonly brand: uniqu
     $I.annotate("CheckPackage", { description: "A workspace's check tasks and dependency edges" })
   )
 ) {}
-/** `CheckPackage` on the wire. */
 export declare namespace CheckPackage {
+  /**
+   * `CheckPackage` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly name: string
     readonly scripts: ReadonlyArray<string>
@@ -56,8 +60,12 @@ export class ChangedCheckInput extends S.Opaque<ChangedCheckInput, { readonly br
     globalChange: S.Boolean.pipe(S.annotateKey({ description: "A shared root configuration or lockfile changed" }))
   }).pipe($I.annotate("ChangedCheckInput", { description: "Everything needed to plan a changed check" }))
 ) {}
-/** `ChangedCheckInput` on the wire. */
 export declare namespace ChangedCheckInput {
+  /**
+   * `ChangedCheckInput` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly base: string
     readonly changedPackages: ReadonlyArray<string>
@@ -82,8 +90,12 @@ export class ChangedCheckPlan extends S.Opaque<ChangedCheckPlan, { readonly bran
     sentence: S.String.pipe(S.annotateKey({ description: "The scope printed before turbo starts" }))
   }).pipe($I.annotate("ChangedCheckPlan", { description: "The turbo command and its stated scope" }))
 ) {}
-/** `ChangedCheckPlan` on the wire. */
 export declare namespace ChangedCheckPlan {
+  /**
+   * `ChangedCheckPlan` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly words: ReadonlyArray<string>
     readonly sentence: string
@@ -159,8 +171,12 @@ export class TurboPackages extends S.Opaque<TurboPackages, { readonly brand: uni
     }).pipe(S.annotateKey({ description: "Turbo's selected package list" }))
   }).pipe($I.annotate("TurboPackages", { description: "The selected package names from turbo ls" }))
 ) {}
-/** `TurboPackages` on the wire. */
 export declare namespace TurboPackages {
+  /**
+   * `TurboPackages` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly packages: { readonly items: ReadonlyArray<{ readonly name: string }> }
   }

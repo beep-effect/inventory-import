@@ -75,8 +75,12 @@ export class CsvDetectDelimiter extends S.Opaque<CsvDetectDelimiter, { readonly 
   }).pipe($I.annotate("CsvDetectDelimiter", { description: "Find the delimiter from the first records" }))
 ) {}
 
-/** `CsvDetectDelimiter` on the wire. */
 export declare namespace CsvDetectDelimiter {
+  /**
+   * `CsvDetectDelimiter` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Detect"
     readonly candidates?: A.NonEmptyReadonlyArray<CsvDelimiter.Encoded>
@@ -95,8 +99,12 @@ export class CsvFixedDelimiter extends S.Opaque<CsvFixedDelimiter, { readonly br
   }).pipe($I.annotate("CsvFixedDelimiter", { description: "Use one delimiter" }))
 ) {}
 
-/** `CsvFixedDelimiter` on the wire. */
 export declare namespace CsvFixedDelimiter {
+  /**
+   * `CsvFixedDelimiter` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Fixed"
     readonly delimiter: CsvDelimiter.Encoded
@@ -119,8 +127,12 @@ export const CsvDelimiterChoice = LiteralKit(["Detect", "Fixed"])
  */
 export type CsvDelimiterChoice = typeof CsvDelimiterChoice.Type
 
-/** `CsvDelimiterChoice` on the wire. */
 export declare namespace CsvDelimiterChoice {
+  /**
+   * `CsvDelimiterChoice` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = CsvDetectDelimiter.Encoded | CsvFixedDelimiter.Encoded
 }
 
@@ -158,8 +170,12 @@ export class CsvDetectEncoding extends S.Opaque<CsvDetectEncoding, { readonly br
   }).pipe($I.annotate("CsvDetectEncoding", { description: "Decide the encoding from the bytes" }))
 ) {}
 
-/** `CsvDetectEncoding` on the wire. */
 export declare namespace CsvDetectEncoding {
+  /**
+   * `CsvDetectEncoding` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Detect"
   }
@@ -177,8 +193,12 @@ export class CsvFixedEncoding extends S.Opaque<CsvFixedEncoding, { readonly bran
   }).pipe($I.annotate("CsvFixedEncoding", { description: "Read the bytes in one encoding" }))
 ) {}
 
-/** `CsvFixedEncoding` on the wire. */
 export declare namespace CsvFixedEncoding {
+  /**
+   * `CsvFixedEncoding` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Fixed"
     readonly encoding: CsvEncodingName.Encoded
@@ -201,8 +221,12 @@ export const CsvEncodingChoice = LiteralKit(["Detect", "Fixed"])
  */
 export type CsvEncodingChoice = typeof CsvEncodingChoice.Type
 
-/** `CsvEncodingChoice` on the wire. */
 export declare namespace CsvEncodingChoice {
+  /**
+   * `CsvEncodingChoice` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = CsvDetectEncoding.Encoded | CsvFixedEncoding.Encoded
 }
 
@@ -223,8 +247,12 @@ export const CsvQuoteRule = LiteralKit(["Lenient", "Strict"]).pipe(
  */
 export type CsvQuoteRule = typeof CsvQuoteRule.Type
 
-/** `CsvQuoteRule` on the wire. */
 export declare namespace CsvQuoteRule {
+  /**
+   * `CsvQuoteRule` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = "Lenient" | "Strict"
 }
 
@@ -260,8 +288,12 @@ export const CsvRaggedRule = LiteralKit(["Keep", "Pad", "Reject"]).pipe(
  */
 export type CsvRaggedRule = typeof CsvRaggedRule.Type
 
-/** `CsvRaggedRule` on the wire. */
 export declare namespace CsvRaggedRule {
+  /**
+   * `CsvRaggedRule` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = "Keep" | "Pad" | "Reject"
 }
 
@@ -297,8 +329,12 @@ export const CsvBlankLineRule = LiteralKit(["Keep", "Skip"]).pipe(
  */
 export type CsvBlankLineRule = typeof CsvBlankLineRule.Type
 
-/** `CsvBlankLineRule` on the wire. */
 export declare namespace CsvBlankLineRule {
+  /**
+   * `CsvBlankLineRule` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = "Keep" | "Skip"
 }
 
@@ -318,8 +354,12 @@ export const CsvTrimRule = LiteralKit(["None", "Unquoted", "All"]).pipe(
  */
 export type CsvTrimRule = typeof CsvTrimRule.Type
 
-/** `CsvTrimRule` on the wire. */
 export declare namespace CsvTrimRule {
+  /**
+   * `CsvTrimRule` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = "None" | "Unquoted" | "All"
 }
 
@@ -382,8 +422,12 @@ export class CsvLimits extends S.Opaque<CsvLimits, { readonly brand: unique symb
   }).pipe($I.annotate("CsvLimits", { description: "Caps that keep a hostile file in the typed channel" }))
 ) {}
 
-/** `CsvLimits` on the wire. */
 export declare namespace CsvLimits {
+  /**
+   * `CsvLimits` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly maxRecords?: number
     readonly maxFieldsPerRecord?: number
@@ -456,8 +500,12 @@ export class CsvReadOptions extends S.Opaque<CsvReadOptions, { readonly brand: u
   static readonly default: CsvReadOptions = CsvReadOptions.make({})
 }
 
-/** `CsvReadOptions` on the wire. */
 export declare namespace CsvReadOptions {
+  /**
+   * `CsvReadOptions` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly delimiter?: CsvDelimiterChoice.Encoded
     readonly encoding?: CsvEncodingChoice.Encoded
@@ -486,8 +534,12 @@ export const CsvTerminator = CsvRecordEnd.pick(["Crlf", "Lf"]).pipe(
  */
 export type CsvTerminator = typeof CsvTerminator.Type
 
-/** `CsvTerminator` on the wire. */
 export declare namespace CsvTerminator {
+  /**
+   * `CsvTerminator` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = "Crlf" | "Lf"
 }
 
@@ -507,8 +559,12 @@ export const CsvQuoteStyle = LiteralKit(["Minimal", "Always"]).pipe(
  */
 export type CsvQuoteStyle = typeof CsvQuoteStyle.Type
 
-/** `CsvQuoteStyle` on the wire. */
 export declare namespace CsvQuoteStyle {
+  /**
+   * `CsvQuoteStyle` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = "Minimal" | "Always"
 }
 
@@ -528,8 +584,12 @@ export const CsvFormulaGuard = LiteralKit(["None", "Apostrophe"]).pipe(
  */
 export type CsvFormulaGuard = typeof CsvFormulaGuard.Type
 
-/** `CsvFormulaGuard` on the wire. */
 export declare namespace CsvFormulaGuard {
+  /**
+   * `CsvFormulaGuard` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = "None" | "Apostrophe"
 }
 
@@ -595,8 +655,12 @@ export class CsvWriteOptions extends S.Opaque<CsvWriteOptions, { readonly brand:
   static readonly default: CsvWriteOptions = CsvWriteOptions.make({})
 }
 
-/** `CsvWriteOptions` on the wire. */
 export declare namespace CsvWriteOptions {
+  /**
+   * `CsvWriteOptions` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly delimiter?: CsvDelimiter.Encoded
     readonly terminator?: CsvTerminator.Encoded
@@ -630,8 +694,12 @@ export class CsvCodecOptions extends S.Opaque<CsvCodecOptions, { readonly brand:
   static readonly default: CsvCodecOptions = CsvCodecOptions.make({})
 }
 
-/** `CsvCodecOptions` on the wire. */
 export declare namespace CsvCodecOptions {
+  /**
+   * `CsvCodecOptions` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly read?: CsvReadOptions.Encoded
     readonly write?: CsvWriteOptions.Encoded

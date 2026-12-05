@@ -32,8 +32,12 @@ export const AnswerKind = LiteralKit(["Fix", "Pick", "Type", "None"]).pipe(
 
 /** The decoded value of `AnswerKind`. */
 export type AnswerKind = typeof AnswerKind.Type
-/** The encoded value of `AnswerKind`, written out. */
 export declare namespace AnswerKind {
+  /**
+   * The encoded value of `AnswerKind`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Fix" | "Pick" | "Type" | "None"
 }
 

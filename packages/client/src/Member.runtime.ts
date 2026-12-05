@@ -106,8 +106,12 @@ export class NotSentElsewhere extends S.TaggedError<NotSentElsewhere, { readonly
   },
   { description: "A write withheld after the page changed organization" }
 ) {}
-/** `NotSentElsewhere` on the wire. */
 export declare namespace NotSentElsewhere {
+  /**
+   * `NotSentElsewhere` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "NotSentElsewhere"
     readonly reason: string

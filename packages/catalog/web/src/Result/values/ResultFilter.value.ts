@@ -25,7 +25,11 @@ export const ResultFilter = LiteralKit(["All", ...OutcomeKind.literals]).pipe(
   })
 )
 export type ResultFilter = typeof ResultFilter.Type
-/** The filter as it is written. */
 export declare namespace ResultFilter {
+  /**
+   * The filter as it is written.
+   *
+   * @category models
+   */
   export type Encoded = "All" | OutcomeKind.Encoded
 }

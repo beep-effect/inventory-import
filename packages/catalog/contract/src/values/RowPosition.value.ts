@@ -32,8 +32,12 @@ export const RowPart = S.Int.check(S.isBetween({ minimum: 1, maximum: 9999 })).p
 )
 /** The decoded value of `RowPart`. */
 export type RowPart = typeof RowPart.Type
-/** The encoded value of `RowPart`, written out. */
 export declare namespace RowPart {
+  /**
+   * The encoded value of `RowPart`, written out.
+   *
+   * @category models
+   */
   export type Encoded = number
 }
 
@@ -67,8 +71,12 @@ export const RowIdParts = S.Union([
 )
 /** The decoded value of `RowIdParts`. */
 export type RowIdParts = typeof RowIdParts.Type
-/** `RowIdParts` on the wire: the row id's text. */
 export declare namespace RowIdParts {
+  /**
+   * `RowIdParts` on the wire: the row id's text.
+   *
+   * @category models
+   */
   export type Encoded = `row-${string}` | `row-${string}.${string}`
 }
 
@@ -91,8 +99,12 @@ export class RowPosition extends S.Opaque<RowPosition, { readonly brand: unique 
     })
   )
 ) {}
-/** `RowPosition` in memory: the same fields. */
 export declare namespace RowPosition {
+  /**
+   * `RowPosition` in memory: the same fields.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly rowNumber: number
     readonly part: O.Option<number>
@@ -128,7 +140,11 @@ export const RowPositionFromRowId = RowIdParts.pipe(
 )
 /** The decoded value of `RowPositionFromRowId`. */
 export type RowPositionFromRowId = typeof RowPositionFromRowId.Type
-/** `RowPositionFromRowId` on the wire: the row id's text. */
 export declare namespace RowPositionFromRowId {
+  /**
+   * `RowPositionFromRowId` on the wire: the row id's text.
+   *
+   * @category models
+   */
   export type Encoded = RowIdParts.Encoded
 }

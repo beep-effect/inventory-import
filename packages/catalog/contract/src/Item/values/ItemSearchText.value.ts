@@ -55,7 +55,11 @@ export const ItemSearchText = S.String.check(S.isMaxLength(maxSearch)).pipe(
 )
 /** The decoded value of `ItemSearchText`. */
 export type ItemSearchText = typeof ItemSearchText.Type
-/** The encoded value of `ItemSearchText`, written out. */
 export declare namespace ItemSearchText {
+  /**
+   * The encoded value of `ItemSearchText`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }

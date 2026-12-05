@@ -119,8 +119,12 @@ export class AiUnavailable extends S.TaggedError<AiUnavailable, { readonly brand
     return English.words.say(this.kind, modelTroubles)
   }
 }
-/** `AiUnavailable` on the wire. */
 export declare namespace AiUnavailable {
+  /**
+   * `AiUnavailable` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "AiUnavailable"
     readonly kind: AiTrouble.Encoded

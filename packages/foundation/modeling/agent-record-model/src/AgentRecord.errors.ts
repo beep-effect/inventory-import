@@ -38,8 +38,12 @@ export class SourceUnreadable extends S.TaggedError<SourceUnreadable, { readonly
   }
 }
 
-/** `SourceUnreadable` on the wire. */
 export declare namespace SourceUnreadable {
+  /**
+   * `SourceUnreadable` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "SourceUnreadable"
     readonly file: string
@@ -93,8 +97,12 @@ export class EvidenceRefused extends S.TaggedError<EvidenceRefused, { readonly b
   }
 }
 
-/** `EvidenceRefused` on the wire. */
 export declare namespace EvidenceRefused {
+  /**
+   * `EvidenceRefused` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "EvidenceRefused"
     readonly key: string
@@ -124,8 +132,12 @@ export class EvidenceMissing extends S.TaggedError<EvidenceMissing, { readonly b
   }
 }
 
-/** `EvidenceMissing` on the wire. */
 export declare namespace EvidenceMissing {
+  /**
+   * `EvidenceMissing` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "EvidenceMissing"
     readonly key: string
@@ -153,8 +165,12 @@ export class TableUnreadable extends S.TaggedError<TableUnreadable, { readonly b
   }
 }
 
-/** `TableUnreadable` on the wire. */
 export declare namespace TableUnreadable {
+  /**
+   * `TableUnreadable` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "TableUnreadable"
     readonly table: WitnessTable.Encoded

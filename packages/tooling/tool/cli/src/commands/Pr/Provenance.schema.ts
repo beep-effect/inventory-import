@@ -616,8 +616,12 @@ export const PacketFromPath = S.String.check(
 /** The decoded value of `PacketFromPath`. */
 export type PacketFromPath = typeof PacketFromPath.Type
 
-/** The encoded value of `PacketFromPath`, written out. */
 export declare namespace PacketFromPath {
+  /**
+   * The encoded value of `PacketFromPath`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 

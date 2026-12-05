@@ -24,7 +24,11 @@ export const MatchHow = LiteralKit(["Heading", "Person", "None"]).pipe(
 )
 /** The decoded value of `MatchHow`. */
 export type MatchHow = typeof MatchHow.Type
-/** The encoded value of `MatchHow`, written out. */
 export declare namespace MatchHow {
+  /**
+   * The encoded value of `MatchHow`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Heading" | "Person" | "None"
 }

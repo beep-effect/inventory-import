@@ -28,8 +28,12 @@ export const HttpStatusKind = LiteralKit(["TooMany", "ServerFailed", "Other"]).p
 )
 /** The decoded value of `HttpStatusKind`. */
 export type HttpStatusKind = typeof HttpStatusKind.Type
-/** `HttpStatusKind` written out. */
 export declare namespace HttpStatusKind {
+  /**
+   * `HttpStatusKind` written out.
+   *
+   * @category models
+   */
   export type Encoded = "TooMany" | "ServerFailed" | "Other"
 }
 
@@ -49,8 +53,12 @@ export const TooManyStatus = S.Literal(429).pipe(
 )
 /** The decoded value of `TooManyStatus`. */
 export type TooManyStatus = typeof TooManyStatus.Type
-/** `TooManyStatus` written out. */
 export declare namespace TooManyStatus {
+  /**
+   * `TooManyStatus` written out.
+   *
+   * @category models
+   */
   export type Encoded = 429
 }
 
@@ -70,8 +78,12 @@ export const ServerStatus = S.Int.check(S.isGreaterThanOrEqualTo(500)).pipe(
 )
 /** The decoded value of `ServerStatus`. */
 export type ServerStatus = typeof ServerStatus.Type
-/** `ServerStatus` written out. */
 export declare namespace ServerStatus {
+  /**
+   * `ServerStatus` written out.
+   *
+   * @category models
+   */
   export type Encoded = number
 }
 
@@ -91,7 +103,11 @@ export const StatusMayPass = S.Union([TooManyStatus, ServerStatus]).pipe(
 )
 /** The decoded value of `StatusMayPass`. */
 export type StatusMayPass = typeof StatusMayPass.Type
-/** `StatusMayPass` written out. */
 export declare namespace StatusMayPass {
+  /**
+   * `StatusMayPass` written out.
+   *
+   * @category models
+   */
   export type Encoded = number
 }

@@ -39,8 +39,12 @@ export class TurboExecution extends S.Class<TurboExecution, { readonly brand: un
   },
   { description: "How one task of a turbo run ended" }
 ) {}
-/** `TurboExecution` on the wire. */
 export declare namespace TurboExecution {
+  /**
+   * `TurboExecution` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly exitCode: number | null
     readonly error?: string
@@ -75,8 +79,12 @@ export class TurboTask extends S.Class<TurboTask, { readonly brand: unique symbo
   },
   { description: "One task of a turbo run: its id, its folder, its log and how it ended" }
 ) {}
-/** `TurboTask` on the wire. */
 export declare namespace TurboTask {
+  /**
+   * `TurboTask` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly taskId: string
     readonly directory: string
@@ -110,8 +118,12 @@ export class TurboRunExecution extends S.Class<TurboRunExecution, { readonly bra
   },
   { description: "How a turbo run ended, counted" }
 ) {}
-/** `TurboRunExecution` on the wire. */
 export declare namespace TurboRunExecution {
+  /**
+   * `TurboRunExecution` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly exitCode: number
     readonly attempted: number
@@ -136,8 +148,12 @@ export class TurboRun extends S.Class<TurboRun, { readonly brand: unique symbol 
   },
   { description: "Turbo's record of one run, as `--summarize` writes it" }
 ) {}
-/** `TurboRun` on the wire. */
 export declare namespace TurboRun {
+  /**
+   * `TurboRun` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly execution: TurboRunExecution.Encoded
     readonly tasks: ReadonlyArray<TurboTask.Encoded>
@@ -165,8 +181,12 @@ export class FixLine extends S.Class<FixLine, { readonly brand: unique symbol }>
   },
   { description: "A line of a failed task's log that says what to fix" }
 ) {}
-/** `FixLine` on the wire. */
 export declare namespace FixLine {
+  /**
+   * `FixLine` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly file?: string
     readonly line?: number
@@ -266,8 +286,12 @@ export class CheckRunFailed extends S.TaggedError<CheckRunFailed, { readonly bra
 ) {
   override readonly [Runtime.errorExitCode] = this.code
 }
-/** `CheckRunFailed` on the wire. */
 export declare namespace CheckRunFailed {
+  /**
+   * `CheckRunFailed` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "CheckRunFailed"
     readonly code: number
@@ -289,8 +313,12 @@ export class TurboLogLine extends S.Opaque<TurboLogLine, { readonly brand: uniqu
     text: S.String.pipe(S.annotateKey({ description: "One output line, without a task prefix" }))
   }).pipe($I.annotate("TurboLogLine", { description: "A task's output line in turbo's structured log" }))
 ) {}
-/** `TurboLogLine` on the wire. */
 export declare namespace TurboLogLine {
+  /**
+   * `TurboLogLine` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly source: string
     readonly text: string

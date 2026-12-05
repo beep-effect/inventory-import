@@ -65,8 +65,12 @@ export class StagedTable extends S.Opaque<StagedTable, { readonly brand: unique 
     })
   )
 ) {}
-/** `StagedTable` on the wire. */
 export declare namespace StagedTable {
+  /**
+   * `StagedTable` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly fileName: string
     readonly kind: "Csv" | "Xlsx"

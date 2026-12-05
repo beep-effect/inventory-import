@@ -27,7 +27,11 @@ export const Keeping = LiteralKit(["Unwatched", "Page"]).pipe(
 /** The decoded value of `Keeping`. */
 export type Keeping = typeof Keeping.Type
 
-/** The encoded value of `Keeping`, written out. */
 export declare namespace Keeping {
+  /**
+   * The encoded value of `Keeping`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Unwatched" | "Page"
 }

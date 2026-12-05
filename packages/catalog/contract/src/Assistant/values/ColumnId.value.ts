@@ -24,7 +24,11 @@ export const ColumnId = S.String.check(S.isMinLength(1), S.isMaxLength(64)).pipe
 )
 /** The decoded value of `ColumnId`. */
 export type ColumnId = typeof ColumnId.Type
-/** The encoded value of `ColumnId`, written out. */
 export declare namespace ColumnId {
+  /**
+   * The encoded value of `ColumnId`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }

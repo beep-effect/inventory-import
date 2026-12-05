@@ -28,8 +28,12 @@ export class Card extends S.Opaque<Card, { readonly brand: unique symbol }>()(
     )
   }).pipe($I.annotate("Card", { description: "The queue card currently shown, or its empty starting state" }))
 ) {}
-/** `Card` as it is encoded. */
 export declare namespace Card {
+  /**
+   * `Card` as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly key?: string
     readonly moved?: boolean

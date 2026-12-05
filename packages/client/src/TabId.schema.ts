@@ -25,7 +25,11 @@ export const TabId = S.String.check(S.isUUID(4)).pipe(
 )
 /** The decoded value of `TabId`. */
 export type TabId = typeof TabId.Type
-/** `TabId` as it is stored. */
 export declare namespace TabId {
+  /**
+   * `TabId` as it is stored.
+   *
+   * @category models
+   */
   export type Encoded = string
 }

@@ -29,8 +29,12 @@ export class UnusedColumn extends S.Opaque<UnusedColumn, { readonly brand: uniqu
     })
   )
 ) {}
-/** `UnusedColumn` on the wire. */
 export declare namespace UnusedColumn {
+  /**
+   * `UnusedColumn` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly index: number
     readonly letter: string

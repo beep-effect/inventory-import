@@ -286,8 +286,12 @@ export class BunEnv extends S.Opaque<BunEnv, { readonly brand: unique symbol }>(
   }).pipe($I.annotate("BunEnv", { description: "NODE_ENV as Bun reads it" }))
 ) {}
 
-/** The encoded value of `BunEnv`, written out. */
 export declare namespace BunEnv {
+  /**
+   * The encoded value of `BunEnv`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly NODE_ENV?: string
   }
@@ -440,8 +444,12 @@ export const EnvFile = S.String.pipe(
 /** The decoded value of `EnvFile`. */
 export type EnvFile = typeof EnvFile.Type
 
-/** The encoded value of `EnvFile`, written out. */
 export declare namespace EnvFile {
+  /**
+   * The encoded value of `EnvFile`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 

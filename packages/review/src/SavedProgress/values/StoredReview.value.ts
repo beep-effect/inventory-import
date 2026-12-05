@@ -45,8 +45,12 @@ export class StoredReview extends S.Opaque<StoredReview, { readonly brand: uniqu
     })
   )
 ) {}
-/** `StoredReview` as it is stored. */
 export declare namespace StoredReview {
+  /**
+   * `StoredReview` as it is stored.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly decisions: { readonly [row: string]: ReviewDecisionFromFlags.Encoded }
     readonly undo: ReadonlyArray<StoredStep.Encoded>

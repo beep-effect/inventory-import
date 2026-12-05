@@ -109,8 +109,12 @@ export const TryForm = LiteralKit(["Catch", "Finally", "Both"]).pipe(
 )
 /** The decoded value of `TryForm`. */
 export type TryForm = typeof TryForm.Type
-/** The encoded value of `TryForm`, written out. */
 export declare namespace TryForm {
+  /**
+   * The encoded value of `TryForm`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Catch" | "Finally" | "Both"
 }
 

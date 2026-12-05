@@ -24,7 +24,11 @@ export const FilterId = LiteralKit([...RowStatus.literals, "Auto", "All"]).pipe(
 
 /** The decoded value of `FilterId`. */
 export type FilterId = typeof FilterId.Type
-/** The encoded value of `FilterId`, written out. */
 export declare namespace FilterId {
+  /**
+   * The encoded value of `FilterId`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Needs" | "Cannot" | "Ready" | "Out" | "Stored" | "Auto" | "All"
 }

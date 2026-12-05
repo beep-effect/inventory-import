@@ -635,8 +635,12 @@ export class Answered extends S.Opaque<Answered, { readonly brand: unique symbol
   )
 ) {}
 
-/** `Answered` as it is written. */
 export declare namespace Answered {
+  /**
+   * `Answered` as it is written.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly success: boolean
     readonly errors: ReadonlyArray<{ readonly code: number; readonly message: string }>

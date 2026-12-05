@@ -22,7 +22,11 @@ export const Density = LiteralKit(["Compact", "Comfortable"]).pipe(
 )
 /** The decoded value of `Density`. */
 export type Density = typeof Density.Type
-/** `Density` as it is stored. */
 export declare namespace Density {
+  /**
+   * `Density` as it is stored.
+   *
+   * @category models
+   */
   export type Encoded = "Compact" | "Comfortable"
 }

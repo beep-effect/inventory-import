@@ -42,8 +42,12 @@ export const ProcessResult = S.Union([
 /** Runtime type of {@link ProcessResult}. */
 export type ProcessResult = typeof ProcessResult.Type
 
-/** `ProcessResult` on the wire. */
 export declare namespace ProcessResult {
+  /**
+   * `ProcessResult` on the wire.
+   *
+   * @category models
+   */
   export type Encoded =
     | { readonly _tag: "Exited"; readonly code: number; readonly stdout: string; readonly stderr: string }
     | { readonly _tag: "Stopped"; readonly reason: string }

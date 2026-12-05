@@ -33,8 +33,12 @@ export class ToolRun extends S.Class<ToolRun, { readonly brand: unique symbol }>
   },
   { description: "A tool a command runs, from a folder, its output the terminal's" }
 ) {}
-/** The encoded value of `ToolRun`, written out. */
 export declare namespace ToolRun {
+  /**
+   * The encoded value of `ToolRun`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly tool: string
     readonly args: ReadonlyArray<string>
@@ -63,8 +67,12 @@ export class ToolFailed extends S.TaggedError<ToolFailed, { readonly brand: uniq
 ) {
   override readonly [Runtime.errorExitCode] = this.code
 }
-/** The encoded value of `ToolFailed`, written out. */
 export declare namespace ToolFailed {
+  /**
+   * The encoded value of `ToolFailed`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "ToolFailed"
     readonly tool: string

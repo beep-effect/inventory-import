@@ -31,8 +31,12 @@ export const AppliedHowKind = LiteralKit(["Typed", "Accepted", "Ruled"]).pipe(
 
 /** The decoded value of `AppliedHowKind`. */
 export type AppliedHowKind = typeof AppliedHowKind.Type
-/** The encoded value of `AppliedHowKind`, written out. */
 export declare namespace AppliedHowKind {
+  /**
+   * The encoded value of `AppliedHowKind`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Typed" | "Accepted" | "Ruled"
 }
 

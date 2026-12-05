@@ -31,8 +31,12 @@ export const EntryType = LiteralKit(["Kind", "Group", "Rest", "Row"]).pipe(
 
 /** The decoded value of `EntryType`. */
 export type EntryType = typeof EntryType.Type
-/** The encoded value of `EntryType`, written out. */
 export declare namespace EntryType {
+  /**
+   * The encoded value of `EntryType`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Kind" | "Group" | "Rest" | "Row"
 }
 

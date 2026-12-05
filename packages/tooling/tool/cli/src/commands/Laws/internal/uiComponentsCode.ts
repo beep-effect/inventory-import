@@ -73,8 +73,12 @@ export const ComponentDepth = LiteralKit(["Top", "Any"]).pipe(
  */
 export type ComponentDepth = typeof ComponentDepth.Type
 
-/** The encoded value of `ComponentDepth`, written out. */
 export declare namespace ComponentDepth {
+  /**
+   * The encoded value of `ComponentDepth`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Top" | "Any"
 }
 
@@ -104,8 +108,12 @@ export const ComponentDeclared = LiteralKit([...Wrapper.literals, "Function", "C
  */
 export type ComponentDeclared = typeof ComponentDeclared.Type
 
-/** The encoded value of `ComponentDeclared`, written out. */
 export declare namespace ComponentDeclared {
+  /**
+   * The encoded value of `ComponentDeclared`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "memo" | "forwardRef" | "Function" | "Const" | "Value"
 }
 
@@ -238,8 +246,12 @@ export class UiComponent extends S.Opaque<UiComponent, { readonly brand: unique 
   }).pipe($I.annotate("UiComponent", { description: "One component a .tsx file declares" }))
 ) {}
 
-/** The encoded value of `UiComponent`, written out. */
 export declare namespace UiComponent {
+  /**
+   * The encoded value of `UiComponent`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly name: string
     readonly declared: ComponentDeclared.Encoded

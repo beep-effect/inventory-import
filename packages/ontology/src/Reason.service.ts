@@ -123,8 +123,12 @@ export class RobotLock extends S.Class<RobotLock, { readonly brand: unique symbo
   },
   { description: "The pin of the reasoner's two tools" }
 ) {}
-/** `RobotLock` on the wire. */
 export declare namespace RobotLock {
+  /**
+   * `RobotLock` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     // literal-case: the tool name identified in the reasoner's pin file
     readonly tool: "ROBOT"
@@ -192,8 +196,12 @@ export class JavaVersion extends S.Opaque<JavaVersion, { readonly brand: unique 
   }).pipe($I.annotate("JavaVersion", { description: "The version text and its parsed Java major" }))
 ) {}
 
-/** `JavaVersion` before the version text codec is applied. */
 export declare namespace JavaVersion {
+  /**
+   * `JavaVersion` before the version text codec is applied.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly text: string
     readonly major: O.Option<number>
@@ -241,8 +249,12 @@ export const JavaVersionFromProbe = S.String.pipe(
 )
 /** Runtime type of {@link JavaVersionFromProbe}. */
 export type JavaVersionFromProbe = typeof JavaVersionFromProbe.Type
-/** `JavaVersionFromProbe` on the wire. */
 export declare namespace JavaVersionFromProbe {
+  /**
+   * `JavaVersionFromProbe` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -263,8 +275,12 @@ export class JavaFound extends S.Opaque<JavaFound, { readonly brand: unique symb
     )
   }).pipe($I.annotate("JavaFound", { description: "One place a Java may be, and the version found there" }))
 ) {}
-/** `JavaFound` on the wire. */
 export declare namespace JavaFound {
+  /**
+   * `JavaFound` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly where: string
     readonly version: O.Option<string>
@@ -286,8 +302,12 @@ export class JarFound extends S.Opaque<JarFound, { readonly brand: unique symbol
     bytes: ObservedJarBytes.pipe(S.annotateKey({ description: "How many bytes are there" }))
   }).pipe($I.annotate("JarFound", { description: "The jar as the machine holds it" }))
 ) {}
-/** `JarFound` on the wire. */
 export declare namespace JarFound {
+  /**
+   * `JarFound` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly sha256: string
     readonly bytes: number
@@ -330,8 +350,12 @@ export const RobotResult = S.Union([
 )
 /** Runtime type of {@link RobotResult}. */
 export type RobotResult = typeof RobotResult.Type
-/** `RobotResult` on the wire. */
 export declare namespace RobotResult {
+  /**
+   * `RobotResult` on the wire.
+   *
+   * @category models
+   */
   export type Encoded =
     | { readonly _tag: "Exited"; readonly code: number; readonly output: string }
     | { readonly _tag: "Stopped"; readonly output: string }
@@ -358,8 +382,12 @@ export class JavaNotPinned extends S.TaggedError<JavaNotPinned, { readonly brand
   },
   { description: "No Java of the pinned major version is installed." }
 ) {}
-/** `JavaNotPinned` on the wire. */
 export declare namespace JavaNotPinned {
+  /**
+   * `JavaNotPinned` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "JavaNotPinned"
     readonly major: number
@@ -382,8 +410,12 @@ export class GateFailed extends S.TaggedError<GateFailed, { readonly brand: uniq
   { gate: S.String.pipe(S.annotateKey({ description: "The gate that failed, as its command is named" })) },
   { description: "A gate failed and has said why." }
 ) {}
-/** `GateFailed` on the wire. */
 export declare namespace GateFailed {
+  /**
+   * `GateFailed` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "GateFailed"
     readonly gate: string
@@ -409,8 +441,12 @@ export class JarNotFetched extends S.TaggedError<JarNotFetched, { readonly brand
   },
   { description: "The reasoner's jar could not be fetched." }
 ) {}
-/** `JarNotFetched` on the wire. */
 export declare namespace JarNotFetched {
+  /**
+   * `JarNotFetched` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "JarNotFetched"
     readonly url: string
@@ -436,8 +472,12 @@ export class JarNotPinned extends S.TaggedError<JarNotPinned, { readonly brand: 
   },
   { description: "The reasoner's jar is not the approved file." }
 ) {}
-/** `JarNotPinned` on the wire. */
 export declare namespace JarNotPinned {
+  /**
+   * `JarNotPinned` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "JarNotPinned"
     readonly expected: string
@@ -464,8 +504,12 @@ export class RunRefused extends S.TaggedError<RunRefused, { readonly brand: uniq
   },
   { description: "A run of the reasoner did not come to what it must." }
 ) {}
-/** `RunRefused` on the wire. */
 export declare namespace RunRefused {
+  /**
+   * `RunRefused` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "RunRefused"
     readonly run: string
@@ -493,8 +537,12 @@ export class CacheFolderUnset extends S.TaggedError<CacheFolderUnset, { readonly
     description: "No cache folder is set for the reasoner's jar."
   }
 ) {}
-/** `CacheFolderUnset` on the wire. */
 export declare namespace CacheFolderUnset {
+  /**
+   * `CacheFolderUnset` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "CacheFolderUnset"
     readonly cause: S.Json
@@ -515,8 +563,12 @@ export const WorkStep = LiteralKit(["MakeWorkFolder", "WriteDocument"]).pipe(
 )
 /** Runtime type of {@link WorkStep}. */
 export type WorkStep = typeof WorkStep.Type
-/** `WorkStep` on the wire. */
 export declare namespace WorkStep {
+  /**
+   * `WorkStep` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = "MakeWorkFolder" | "WriteDocument"
 }
 
@@ -542,8 +594,12 @@ export class WorkFileNotWritten extends S.TaggedError<WorkFileNotWritten, { read
     description: "A run's work folder or document could not be written."
   }
 ) {}
-/** `WorkFileNotWritten` on the wire. */
 export declare namespace WorkFileNotWritten {
+  /**
+   * `WorkFileNotWritten` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "WorkFileNotWritten"
     readonly step: WorkStep.Encoded
@@ -565,8 +621,12 @@ export const MachineRead = LiteralKit(["ReadJar", "ListJavaInstallations", "Read
 )
 /** Runtime type of {@link MachineRead}. */
 export type MachineRead = typeof MachineRead.Type
-/** `MachineRead` on the wire. */
 export declare namespace MachineRead {
+  /**
+   * `MachineRead` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = "ReadJar" | "ListJavaInstallations" | "ReadProfileReport"
 }
 
@@ -592,8 +652,12 @@ export class MachineNotRead extends S.TaggedError<MachineNotRead, { readonly bra
     description: "A file or folder of the machine is there and could not be read."
   }
 ) {}
-/** `MachineNotRead` on the wire. */
 export declare namespace MachineNotRead {
+  /**
+   * `MachineNotRead` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "MachineNotRead"
     readonly step: MachineRead.Encoded
@@ -638,8 +702,12 @@ export class RobotRequest extends S.Opaque<RobotRequest, { readonly brand: uniqu
     document: S.String.pipe(S.annotateKey({ description: "The joined Turtle document" }))
   }).pipe($I.annotate("RobotRequest", { description: "A request to run one ROBOT command" }))
 ) {}
-/** `RobotRequest` on the wire. */
 export declare namespace RobotRequest {
+  /**
+   * `RobotRequest` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly java: string
     readonly command: RobotCommand.Encoded
@@ -686,8 +754,12 @@ export const Verdict = LiteralKit(["Consistent", "Inconsistent"]).pipe(
 )
 /** Runtime type of {@link Verdict}. */
 export type Verdict = typeof Verdict.Type
-/** `Verdict` on the wire. */
 export declare namespace Verdict {
+  /**
+   * `Verdict` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = "Consistent" | "Inconsistent"
 }
 
@@ -705,8 +777,12 @@ export const ReasonOutcome = LiteralKit(["Consistent", "Inconsistent", "Stopped"
 )
 /** Runtime type of {@link ReasonOutcome}. */
 export type ReasonOutcome = typeof ReasonOutcome.Type
-/** `ReasonOutcome` on the wire. */
 export declare namespace ReasonOutcome {
+  /**
+   * `ReasonOutcome` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = "Consistent" | "Inconsistent" | "Stopped"
 }
 
@@ -740,8 +816,12 @@ export const ReasonOutcomeFromResult = RobotResult.pipe(
 )
 /** Runtime type of {@link ReasonOutcomeFromResult}. */
 export type ReasonOutcomeFromResult = typeof ReasonOutcomeFromResult.Type
-/** `ReasonOutcomeFromResult` on the wire. */
 export declare namespace ReasonOutcomeFromResult {
+  /**
+   * `ReasonOutcomeFromResult` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = RobotResult.Encoded
 }
 
@@ -789,8 +869,12 @@ export class Run extends S.Opaque<Run, { readonly brand: unique symbol }>()(
    */
   static readonly documentOf = (run: Run): string => A.join(run.files, "\n")
 }
-/** `Run` on the wire. */
 export declare namespace Run {
+  /**
+   * `Run` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly name: string
     readonly ban: string

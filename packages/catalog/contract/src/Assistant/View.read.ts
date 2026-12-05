@@ -44,8 +44,12 @@ export class ViewAnswer extends S.Opaque<ViewAnswer, { readonly brand: unique sy
     )
   }).pipe($I.annotate("ViewAnswer", { description: "The changes a request asked for, and who read it" }))
 ) {}
-/** `ViewAnswer` on the wire. */
 export declare namespace ViewAnswer {
+  /**
+   * `ViewAnswer` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly changes: ReadonlyArray<ViewChange.Encoded>
     readonly answeredBy: AnsweredBy.Encoded
@@ -76,8 +80,12 @@ export class ViewRefusal extends S.Opaque<ViewRefusal, { readonly brand: unique 
     })
   )
 ) {}
-/** `ViewRefusal` on the wire. */
 export declare namespace ViewRefusal {
+  /**
+   * `ViewRefusal` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly reason: string
     readonly answeredBy: AnsweredBy.Encoded
@@ -101,7 +109,11 @@ export const ViewOutcome = S.Result(ViewAnswer, ViewRefusal).pipe(
 )
 /** The decoded value of `ViewOutcome`. */
 export type ViewOutcome = typeof ViewOutcome.Type
-/** `ViewOutcome` on the wire. */
 export declare namespace ViewOutcome {
+  /**
+   * `ViewOutcome` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = Result.Result<ViewAnswer.Encoded, ViewRefusal.Encoded>
 }

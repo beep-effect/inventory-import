@@ -87,8 +87,12 @@ export class PatchHeader extends S.Class<PatchHeader, { readonly brand: unique s
   { description: "What a patch applies to, where it is reported, why and until when" }
 ) {}
 
-/** `PatchHeader` as it is written. */
 export declare namespace PatchHeader {
+  /**
+   * `PatchHeader` as it is written.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly package: string
     readonly appliesTo: string
@@ -289,8 +293,12 @@ export const PatchText = S.String.pipe(
 /** The decoded value of `PatchText`. */
 export type PatchText = typeof PatchText.Type
 
-/** The encoded value of `PatchText`, written out. */
 export declare namespace PatchText {
+  /**
+   * The encoded value of `PatchText`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -358,8 +366,12 @@ export class PatchTarget extends S.Opaque<PatchTarget, { readonly brand: unique 
   }).pipe($I.annotate("PatchTarget", { description: "The package and resolution a patchedDependencies key names" }))
 ) {}
 
-/** The encoded value of `PatchTarget`, written out. */
 export declare namespace PatchTarget {
+  /**
+   * The encoded value of `PatchTarget`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly package: string
     readonly appliesTo: string
@@ -412,8 +424,12 @@ export const PatchKey = S.String.pipe(
 /** The decoded value of `PatchKey`. */
 export type PatchKey = typeof PatchKey.Type
 
-/** The encoded value of `PatchKey`, written out. */
 export declare namespace PatchKey {
+  /**
+   * The encoded value of `PatchKey`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -438,13 +454,21 @@ export const FileSpec = S.String.check(S.isPattern(/^file:/, { expected: "a spec
 /** The decoded value of `FileSpec`. */
 export type FileSpec = typeof FileSpec.Type
 
-/** The encoded value of `FileSpec`, written out. */
 export declare namespace FileSpec {
+  /**
+   * The encoded value of `FileSpec`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
-/** `PatchedManifest` as it is written. */
 export declare namespace PatchedManifest {
+  /**
+   * `PatchedManifest` as it is written.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly patchedDependencies?: { readonly [x: string]: string }
     readonly overrides?: { readonly [x: string]: string }
@@ -469,8 +493,12 @@ export class TestRun extends S.Class<TestRun, { readonly brand: unique symbol }>
   { description: "The counts of a vitest run, from its JSON report" }
 ) {}
 
-/** `TestRun` as it is written. */
 export declare namespace TestRun {
+  /**
+   * `TestRun` as it is written.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly numTotalTests: number
     readonly numPassedTests: number

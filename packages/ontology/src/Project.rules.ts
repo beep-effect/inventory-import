@@ -93,8 +93,12 @@ export class Projection extends S.Opaque<Projection, { readonly brand: unique sy
   /** Every triple of a projection, section after section. */
   static readonly triplesOf = (projection: Projection): ReadonlyArray<Triple> => A.flatten(projection.sections)
 }
-/** `Projection` on the wire. */
 export declare namespace Projection {
+  /**
+   * `Projection` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly header: readonly [string, string]
     readonly prefixes: Readonly<Record<string, Iri.Encoded>>

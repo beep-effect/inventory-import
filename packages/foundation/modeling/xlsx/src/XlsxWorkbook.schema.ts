@@ -116,8 +116,12 @@ export class XlsxRow extends S.Opaque<XlsxRow, { readonly brand: unique symbol }
   )
 }
 
-/** `XlsxRow` on the wire. */
 export declare namespace XlsxRow {
+  /**
+   * `XlsxRow` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly number: XlsxRowNumber.Encoded
     readonly hidden?: boolean
@@ -163,8 +167,12 @@ export const XlsxSheetNameKey = S.String.pipe(
 /** The decoded comparison key. @category models */
 export type XlsxSheetNameKey = typeof XlsxSheetNameKey.Type
 
-/** `XlsxSheetNameKey` on the wire. */
 export declare namespace XlsxSheetNameKey {
+  /**
+   * `XlsxSheetNameKey` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -203,8 +211,12 @@ export const XlsxExcelSheetName = XlsxSheetName.check(
  */
 export type XlsxExcelSheetName = typeof XlsxExcelSheetName.Type
 
-/** `XlsxExcelSheetName` on the wire. */
 export declare namespace XlsxExcelSheetName {
+  /**
+   * `XlsxExcelSheetName` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -222,8 +234,12 @@ export const fitsExcel = (name: XlsxSheetName): boolean => S.is(XlsxExcelSheetNa
  */
 export type XlsxSheetName = typeof XlsxSheetName.Type
 
-/** `XlsxSheetName` on the wire. */
 export declare namespace XlsxSheetName {
+  /**
+   * `XlsxSheetName` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -253,8 +269,12 @@ export class XlsxSheetInfo extends S.Opaque<XlsxSheetInfo, { readonly brand: uni
   }).pipe($I.annotate("XlsxSheetInfo", { description: "A sheet's name, state and declared extent" }))
 ) {}
 
-/** `XlsxSheetInfo` on the wire. */
 export declare namespace XlsxSheetInfo {
+  /**
+   * `XlsxSheetInfo` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly name: XlsxSheetName.Encoded
     readonly state?: XlsxSheetState.Encoded
@@ -291,8 +311,12 @@ export class XlsxSheetCount extends S.Opaque<XlsxSheetCount, { readonly brand: u
   }).pipe($I.annotate("XlsxSheetCount", { description: "How much a sheet holds" }))
 ) {}
 
-/** `XlsxSheetCount` on the wire. */
 export declare namespace XlsxSheetCount {
+  /**
+   * `XlsxSheetCount` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly info: XlsxSheetInfo.Encoded
     readonly rows: number
@@ -443,8 +467,12 @@ export class XlsxWorksheet extends S.Opaque<XlsxWorksheet, { readonly brand: uni
   static readonly written = (sheet: Pick<XlsxWorksheet, "rows">): O.Option<XlsxRange> => boundsOf(sheet, isWritten)
 }
 
-/** `XlsxWorksheet` on the wire. */
 export declare namespace XlsxWorksheet {
+  /**
+   * `XlsxWorksheet` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly info: XlsxSheetInfo.Encoded
     readonly rows?: ReadonlyArray<XlsxRow.Encoded>
@@ -483,8 +511,12 @@ export const XlsxDroppedKind = LiteralKit([
  */
 export type XlsxDroppedKind = typeof XlsxDroppedKind.Type
 
-/** `XlsxDroppedKind` on the wire. */
 export declare namespace XlsxDroppedKind {
+  /**
+   * `XlsxDroppedKind` on the wire.
+   *
+   * @category models
+   */
   export type Encoded =
     | "Theme"
     | "Styles"
@@ -515,8 +547,12 @@ export class XlsxDroppedPart extends S.Opaque<XlsxDroppedPart, { readonly brand:
   }).pipe($I.annotate("XlsxDroppedPart", { description: "A part that was read past and is not written back" }))
 ) {}
 
-/** `XlsxDroppedPart` on the wire. */
 export declare namespace XlsxDroppedPart {
+  /**
+   * `XlsxDroppedPart` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly path: string
     readonly kind: XlsxDroppedKind.Encoded
@@ -636,8 +672,12 @@ export class XlsxWorkbook extends S.Opaque<XlsxWorkbook, { readonly brand: uniqu
     A.filter(workbook.sheets, (sheet) => XlsxSheetState.is.visible(sheet.info.state))
 }
 
-/** `XlsxWorkbook` on the wire. */
 export declare namespace XlsxWorkbook {
+  /**
+   * `XlsxWorkbook` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly dateSystem?: XlsxDateSystem.Encoded
     readonly sheets: A.NonEmptyReadonlyArray<XlsxWorksheet.Encoded>

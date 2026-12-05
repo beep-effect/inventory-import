@@ -54,8 +54,12 @@ export const ClassKey = S.String.check(S.isPattern(/^[A-Z][A-Za-z0-9]{0,63}$/)).
 /** Runtime type of {@link ClassKey}. */
 export type ClassKey = typeof ClassKey.Type
 
-/** `ClassKey` on the wire. */
 export declare namespace ClassKey {
+  /**
+   * `ClassKey` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -87,8 +91,12 @@ export const GistName = S.String.check(S.isPattern(/^[A-Z][A-Za-z0-9]{0,63}$/)).
 /** Runtime type of {@link GistName}. */
 export type GistName = typeof GistName.Type
 
-/** `GistName` on the wire. */
 export declare namespace GistName {
+  /**
+   * `GistName` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -120,8 +128,12 @@ export const GistPropertyName = S.String.check(S.isPattern(/^[a-z][A-Za-z0-9]{0,
 /** Runtime type of {@link GistPropertyName}. */
 export type GistPropertyName = typeof GistPropertyName.Type
 
-/** `GistPropertyName` on the wire. */
 export declare namespace GistPropertyName {
+  /**
+   * `GistPropertyName` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -153,8 +165,12 @@ export const SchemeKey = S.String.check(S.isPattern(/^[A-Z][A-Za-z0-9]{0,57}Sche
 /** Runtime type of {@link SchemeKey}. */
 export type SchemeKey = typeof SchemeKey.Type
 
-/** `SchemeKey` on the wire. */
 export declare namespace SchemeKey {
+  /**
+   * `SchemeKey` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -199,8 +215,12 @@ export const PropertyKey = S.String.check(
 /** Runtime type of {@link PropertyKey}. */
 export type PropertyKey = typeof PropertyKey.Type
 
-/** `PropertyKey` on the wire. */
 export declare namespace PropertyKey {
+  /**
+   * `PropertyKey` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -232,8 +252,12 @@ export const Notation = S.String.check(S.isPattern(/^[A-Za-z0-9][A-Za-z0-9._-]{0
 /** Runtime type of {@link Notation}. */
 export type Notation = typeof Notation.Type
 
-/** `Notation` on the wire. */
 export declare namespace Notation {
+  /**
+   * `Notation` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -266,8 +290,12 @@ export const TermKey = S.String.check(S.isPattern(/^[A-Za-z0-9][A-Za-z0-9._-]{0,
 /** Runtime type of {@link TermKey}. */
 export type TermKey = typeof TermKey.Type
 
-/** `TermKey` on the wire. */
 export declare namespace TermKey {
+  /**
+   * `TermKey` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -286,8 +314,12 @@ export const Label = S.Trimmed.check(S.isMinLength(1), S.isMaxLength(80)).pipe(
 /** Runtime type of {@link Label}. */
 export type Label = typeof Label.Type
 
-/** `Label` on the wire. */
 export declare namespace Label {
+  /**
+   * `Label` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -307,8 +339,12 @@ export const Definition = S.Trimmed.check(S.isMinLength(12), S.isMaxLength(400))
 /** Runtime type of {@link Definition}. */
 export type Definition = typeof Definition.Type
 
-/** `Definition` on the wire. */
 export declare namespace Definition {
+  /**
+   * `Definition` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -337,8 +373,12 @@ export const KindTag = LiteralKit([
 /** Runtime type of {@link KindTag}. */
 export type KindTag = typeof KindTag.Type
 
-/** `KindTag` on the wire. */
 export declare namespace KindTag {
+  /**
+   * `KindTag` on the wire.
+   *
+   * @category models
+   */
   export type Encoded =
     | "Kind"
     | "Subkind"
@@ -413,8 +453,12 @@ export class Ratification extends S.Opaque<Ratification, { readonly brand: uniqu
   }).pipe($I.annotate("Ratification", { description: "The decision in which the term was accepted" }))
 ) {}
 
-/** `Ratification` on the wire. */
 export declare namespace Ratification {
+  /**
+   * `Ratification` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly decision: number
   }
@@ -452,8 +496,12 @@ export class ReplacedTerm extends S.Opaque<ReplacedTerm, { readonly brand: uniqu
   }).pipe($I.annotate("ReplacedTerm", { description: "A term retired in favour of a named successor" }))
 ) {}
 
-/** `ReplacedTerm` on the wire. */
 export declare namespace ReplacedTerm {
+  /**
+   * `ReplacedTerm` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Replaced"
     readonly replacedBy: TermKey.Encoded
@@ -478,8 +526,12 @@ export class WithdrawnTerm extends S.Opaque<WithdrawnTerm, { readonly brand: uni
   }).pipe($I.annotate("WithdrawnTerm", { description: "A term retired with no successor, and why" }))
 ) {}
 
-/** `WithdrawnTerm` on the wire. */
 export declare namespace WithdrawnTerm {
+  /**
+   * `WithdrawnTerm` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Withdrawn"
     readonly reason: Definition.Encoded
@@ -504,8 +556,12 @@ export const Deprecation = DeprecationKind.mapMembers(() => Tuple.make(ReplacedT
 /** Runtime type of {@link Deprecation}. */
 export type Deprecation = typeof Deprecation.Type
 
-/** `Deprecation` on the wire. */
 export declare namespace Deprecation {
+  /**
+   * `Deprecation` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = ReplacedTerm.Encoded | WithdrawnTerm.Encoded
 }
 
@@ -531,8 +587,12 @@ export class GistParent extends S.Opaque<GistParent, { readonly brand: unique sy
   }).pipe($I.annotate("GistParent", { description: "A class under one projected gist class" }))
 ) {}
 
-/** `GistParent` on the wire. */
 export declare namespace GistParent {
+  /**
+   * `GistParent` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Gist"
     readonly name: GistName.Encoded
@@ -555,8 +615,12 @@ export class LocalParent extends S.Opaque<LocalParent, { readonly brand: unique 
   }).pipe($I.annotate("LocalParent", { description: "A subclass of a class of the same vocabulary" }))
 ) {}
 
-/** `LocalParent` on the wire. */
 export declare namespace LocalParent {
+  /**
+   * `LocalParent` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Local"
     readonly key: ClassKey.Encoded
@@ -580,8 +644,12 @@ export class NoParent extends S.Opaque<NoParent, { readonly brand: unique symbol
   }).pipe($I.annotate("NoParent", { description: "A top class with no gist parent, and why" }))
 ) {}
 
-/** `NoParent` on the wire. */
 export declare namespace NoParent {
+  /**
+   * `NoParent` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "None"
     readonly reason: Definition.Encoded
@@ -604,8 +672,12 @@ export const ParentLink = ParentKind.mapMembers(() => Tuple.make(GistParent, Loc
 /** Runtime type of {@link ParentLink}. */
 export type ParentLink = typeof ParentLink.Type
 
-/** `ParentLink` on the wire. */
 export declare namespace ParentLink {
+  /**
+   * `ParentLink` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = GistParent.Encoded | LocalParent.Encoded | NoParent.Encoded
 }
 
@@ -637,8 +709,12 @@ export class StatedIdentity extends S.Opaque<StatedIdentity, { readonly brand: u
   }).pipe($I.annotate("StatedIdentity", { description: "An identity criterion written out, with its basis" }))
 ) {}
 
-/** `StatedIdentity` on the wire. */
 export declare namespace StatedIdentity {
+  /**
+   * `StatedIdentity` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Stated"
     readonly criterion: Definition.Encoded
@@ -661,8 +737,12 @@ export class InheritedIdentity extends S.Opaque<InheritedIdentity, { readonly br
   )
 ) {}
 
-/** `InheritedIdentity` on the wire. */
 export declare namespace InheritedIdentity {
+  /**
+   * `InheritedIdentity` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Inherited"
   }
@@ -684,8 +764,12 @@ export const IdentityCriterion = IdentityKind.mapMembers(() => Tuple.make(Stated
 /** Runtime type of {@link IdentityCriterion}. */
 export type IdentityCriterion = typeof IdentityCriterion.Type
 
-/** `IdentityCriterion` on the wire. */
 export declare namespace IdentityCriterion {
+  /**
+   * `IdentityCriterion` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = StatedIdentity.Encoded | InheritedIdentity.Encoded
 }
 
@@ -711,8 +795,12 @@ export class ClassRange extends S.Opaque<ClassRange, { readonly brand: unique sy
   }).pipe($I.annotate("ClassRange", { description: "Values that are instances of one class" }))
 ) {}
 
-/** `ClassRange` on the wire. */
 export declare namespace ClassRange {
+  /**
+   * `ClassRange` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Class"
     readonly key: ClassKey.Encoded
@@ -735,8 +823,12 @@ export class SchemeRange extends S.Opaque<SchemeRange, { readonly brand: unique 
   }).pipe($I.annotate("SchemeRange", { description: "Values that are concepts of one scheme" }))
 ) {}
 
-/** `SchemeRange` on the wire. */
 export declare namespace SchemeRange {
+  /**
+   * `SchemeRange` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Scheme"
     readonly key: SchemeKey.Encoded
@@ -759,8 +851,12 @@ export const RangeTarget = RangeKind.mapMembers(() => Tuple.make(ClassRange, Sch
 /** Runtime type of {@link RangeTarget}. */
 export type RangeTarget = typeof RangeTarget.Type
 
-/** `RangeTarget` on the wire. */
 export declare namespace RangeTarget {
+  /**
+   * `RangeTarget` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = ClassRange.Encoded | SchemeRange.Encoded
 }
 
@@ -781,8 +877,12 @@ export class GistPropertyParent extends S.Opaque<GistPropertyParent, { readonly 
   }).pipe($I.annotate("GistPropertyParent", { description: "The gist property a property sits under" }))
 ) {}
 
-/** `GistPropertyParent` on the wire. */
 export declare namespace GistPropertyParent {
+  /**
+   * `GistPropertyParent` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Gist"
     readonly name: GistPropertyName.Encoded
@@ -805,8 +905,12 @@ export const Evidence = LiteralKit(["Fixture"]).pipe(
 /** Runtime type of {@link Evidence}. */
 export type Evidence = typeof Evidence.Type
 
-/** `Evidence` on the wire. */
 export declare namespace Evidence {
+  /**
+   * `Evidence` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = "Fixture"
 }
 
@@ -828,8 +932,12 @@ export const Designation = LiteralKit(["Name", "Email"]).pipe(
 /** Runtime type of {@link Designation}. */
 export type Designation = typeof Designation.Type
 
-/** `Designation` on the wire. */
 export declare namespace Designation {
+  /**
+   * `Designation` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = "Name" | "Email"
 }
 
@@ -920,8 +1028,12 @@ export class ClassTerm extends S.Opaque<ClassTerm, { readonly brand: unique symb
   }).pipe($I.annotate("ClassTerm", { description: "One OWL class of the vocabulary" }))
 ) {}
 
-/** `ClassTerm` on the wire. */
 export declare namespace ClassTerm {
+  /**
+   * `ClassTerm` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly prefLabel: Label.Encoded
     readonly altLabels?: ReadonlyArray<Label.Encoded>
@@ -952,8 +1064,12 @@ export class ObjectPropertyTerm extends S.Opaque<ObjectPropertyTerm, { readonly 
   }).pipe($I.annotate("ObjectPropertyTerm", { description: "A relation, stated in one direction only" }))
 ) {}
 
-/** `ObjectPropertyTerm` on the wire. */
 export declare namespace ObjectPropertyTerm {
+  /**
+   * `ObjectPropertyTerm` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly prefLabel: Label.Encoded
     readonly altLabels?: ReadonlyArray<Label.Encoded>
@@ -984,8 +1100,12 @@ export class DatatypePropertyTerm extends S.Opaque<DatatypePropertyTerm, { reado
   }).pipe($I.annotate("DatatypePropertyTerm", { description: "An attribute with a literal datatype" }))
 ) {}
 
-/** `DatatypePropertyTerm` on the wire. */
 export declare namespace DatatypePropertyTerm {
+  /**
+   * `DatatypePropertyTerm` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly prefLabel: Label.Encoded
     readonly altLabels?: ReadonlyArray<Label.Encoded>
@@ -1021,8 +1141,12 @@ export class Concept extends S.Opaque<Concept, { readonly brand: unique symbol }
   }).pipe($I.annotate("Concept", { description: "One code of a concept scheme" }))
 ) {}
 
-/** `Concept` on the wire. */
 export declare namespace Concept {
+  /**
+   * `Concept` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly prefLabel: Label.Encoded
     readonly altLabels?: ReadonlyArray<Label.Encoded>
@@ -1061,8 +1185,12 @@ export class ConceptScheme extends S.Opaque<ConceptScheme, { readonly brand: uni
   }).pipe($I.annotate("ConceptScheme", { description: "One code list" }))
 ) {}
 
-/** `ConceptScheme` on the wire. */
 export declare namespace ConceptScheme {
+  /**
+   * `ConceptScheme` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly prefLabel: Label.Encoded
     readonly altLabels?: ReadonlyArray<Label.Encoded>
@@ -1116,8 +1244,12 @@ export const Namespace = S.String.check(
 /** Runtime type of {@link Namespace}. */
 export type Namespace = typeof Namespace.Type
 
-/** `Namespace` on the wire. */
 export declare namespace Namespace {
+  /**
+   * `Namespace` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -1151,8 +1283,12 @@ export const BaseIri = S.String.check(
 /** Runtime type of {@link BaseIri}. */
 export type BaseIri = typeof BaseIri.Type
 
-/** `BaseIri` on the wire. */
 export declare namespace BaseIri {
+  /**
+   * `BaseIri` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -1175,8 +1311,12 @@ export class GistClass extends S.Opaque<GistClass, { readonly brand: unique symb
   }).pipe($I.annotate("GistClass", { description: "One admitted gist class, as a name and a link" }))
 ) {}
 
-/** `GistClass` on the wire. */
 export declare namespace GistClass {
+  /**
+   * `GistClass` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly parent?: GistName.Encoded
   }
@@ -1213,8 +1353,12 @@ export class GistObjectProperty extends S.Opaque<GistObjectProperty, { readonly 
   }).pipe($I.annotate("GistObjectProperty", { description: "A gist relation a property may sit under" }))
 ) {}
 
-/** `GistObjectProperty` on the wire. */
 export declare namespace GistObjectProperty {
+  /**
+   * `GistObjectProperty` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Object"
     readonly domain?: GistName.Encoded
@@ -1243,8 +1387,12 @@ export class GistDatatypeProperty extends S.Opaque<GistDatatypeProperty, { reado
   }).pipe($I.annotate("GistDatatypeProperty", { description: "A gist attribute a property may sit under" }))
 ) {}
 
-/** `GistDatatypeProperty` on the wire. */
 export declare namespace GistDatatypeProperty {
+  /**
+   * `GistDatatypeProperty` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Datatype"
     readonly domain?: GistName.Encoded
@@ -1270,8 +1418,12 @@ export const GistProperty = GistPropertyKind.mapMembers(() =>
 /** Runtime type of {@link GistProperty}. */
 export type GistProperty = typeof GistProperty.Type
 
-/** `GistProperty` on the wire. */
 export declare namespace GistProperty {
+  /**
+   * `GistProperty` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = GistObjectProperty.Encoded | GistDatatypeProperty.Encoded
 }
 
@@ -1320,8 +1472,12 @@ export class GistProjection extends S.Opaque<GistProjection, { readonly brand: u
   }).pipe($I.annotate("GistProjection", { description: "The gist names a vocabulary admits" }))
 ) {}
 
-/** `GistProjection` on the wire. */
 export declare namespace GistProjection {
+  /**
+   * `GistProjection` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly version: string
     readonly namespace: Namespace.Encoded
@@ -1374,8 +1530,12 @@ export class Vocabulary extends S.Opaque<Vocabulary, { readonly brand: unique sy
   }).pipe($I.annotate("Vocabulary", { description: "Every term under one namespace" }))
 ) {}
 
-/** `Vocabulary` on the wire. */
 export declare namespace Vocabulary {
+  /**
+   * `Vocabulary` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly base: BaseIri.Encoded
     readonly namespace: Namespace.Encoded

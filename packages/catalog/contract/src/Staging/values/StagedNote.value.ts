@@ -45,8 +45,12 @@ export class StagedNote extends S.Opaque<StagedNote, { readonly brand: unique sy
   )
 ) {}
 
-/** The encoded value of `StagedNote`, written out. */
 export declare namespace StagedNote {
+  /**
+   * The encoded value of `StagedNote`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: string
     readonly level: "Info" | "Warning"

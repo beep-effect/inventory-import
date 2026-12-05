@@ -27,7 +27,11 @@ export const UntickedRows = S.Record(
 ).pipe($I.annotate("UntickedRows", { description: "Rows the person unticked in each fix group" }))
 /** The decoded unticked rows by fix group. */
 export type UntickedRows = typeof UntickedRows.Type
-/** Unticked rows as they are stored. */
 export declare namespace UntickedRows {
+  /**
+   * Unticked rows as they are stored.
+   *
+   * @category models
+   */
   export type Encoded = { readonly [groupId: string]: ReadonlyArray<RowKey.Encoded> }
 }

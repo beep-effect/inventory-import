@@ -55,8 +55,12 @@ export class DraftStep extends S.Opaque<DraftStep, { readonly brand: unique symb
     focus: step.focus
   })
 }
-/** `DraftStep` as it is encoded. */
 export declare namespace DraftStep {
+  /**
+   * `DraftStep` as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly label: string
     readonly notice?: ReviewActionNotice.Encoded

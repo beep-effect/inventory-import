@@ -45,8 +45,12 @@ export const Mode = LiteralKit(["Check", "Write", "DryRun"]).pipe(
  */
 export type Mode = typeof Mode.Type
 
-/** The encoded value of `Mode`, written out. */
 export declare namespace Mode {
+  /**
+   * The encoded value of `Mode`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Check" | "Write" | "DryRun"
 }
 
@@ -84,8 +88,12 @@ export const RepoFile = S.String.check(
 /** The decoded value of `RepoFile`. */
 export type RepoFile = typeof RepoFile.Type
 
-/** The encoded value of `RepoFile`, written out. */
 export declare namespace RepoFile {
+  /**
+   * The encoded value of `RepoFile`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -123,8 +131,12 @@ export class Drift extends S.Class<Drift, { readonly brand: unique symbol }>($I.
   { description: "A place whose text differs from its source, and the text that repairs it" }
 ) {}
 
-/** The encoded value of `Drift`, written out. */
 export declare namespace Drift {
+  /**
+   * The encoded value of `Drift`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly file: string
     readonly line: number
@@ -170,8 +182,12 @@ export class Problem extends S.Class<Problem, { readonly brand: unique symbol }>
   { description: "Something the command cannot repair, as a sentence a person can act on" }
 ) {}
 
-/** The encoded value of `Problem`, written out. */
 export declare namespace Problem {
+  /**
+   * The encoded value of `Problem`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly file: string
     readonly message: string
@@ -210,8 +226,12 @@ export class Plan extends S.Class<Plan, { readonly brand: unique symbol }>($I.id
   { description: "The places a sync command compared, those that differ, and what it cannot repair" }
 ) {}
 
-/** The encoded value of `Plan`, written out. */
 export declare namespace Plan {
+  /**
+   * The encoded value of `Plan`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly checked: number
     readonly drifts: ReadonlyArray<Drift.Encoded>

@@ -51,8 +51,12 @@ export class VendorsForm extends S.Opaque<VendorsForm, { readonly brand: unique 
   }).pipe($I.annotate("VendorsForm", { description: "The vendors popover's lines of boxes" }))
 ) {}
 
-/** What the vendors popover holds as typed: its lines of boxes. */
 export declare namespace VendorsForm {
+  /**
+   * What the vendors popover holds as typed: its lines of boxes.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly vendors: ReadonlyArray<VendorDraft.Encoded>
   }

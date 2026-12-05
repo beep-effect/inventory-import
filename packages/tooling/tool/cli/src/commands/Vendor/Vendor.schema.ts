@@ -36,8 +36,12 @@ export class VendorPatch extends S.Class<VendorPatch, { readonly brand: unique s
   { reason: PatchReason },
   { description: "A deliberate change to a vendored source file, with its reason" }
 ) {}
-/** `VendorPatch` on the wire. */
 export declare namespace VendorPatch {
+  /**
+   * `VendorPatch` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly reason?: unknown
   }
@@ -66,8 +70,12 @@ export class VendorFile extends S.Class<VendorFile, { readonly brand: unique sym
   },
   { description: "One vendored file and the hashes it is held to" }
 ) {}
-/** `VendorFile` on the wire. */
 export declare namespace VendorFile {
+  /**
+   * `VendorFile` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly path: string
     readonly sourceSha256: string
@@ -95,8 +103,12 @@ export class VendorSource extends S.Class<VendorSource, { readonly brand: unique
   },
   { description: "The repository, commit and folder a package was vendored from" }
 ) {}
-/** `VendorSource` on the wire. */
 export declare namespace VendorSource {
+  /**
+   * `VendorSource` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly repository: string
     readonly commit: string
@@ -123,8 +135,12 @@ export class VendorRecord extends S.Class<VendorRecord, { readonly brand: unique
   },
   { description: "A vendored package's record: its source and each file's hashes" }
 ) {}
-/** `VendorRecord` on the wire. */
 export declare namespace VendorRecord {
+  /**
+   * `VendorRecord` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly source: VendorSource.Encoded
     readonly exports: S.Json
@@ -149,8 +165,12 @@ export class ExportsOnly extends S.Opaque<ExportsOnly, { readonly brand: unique 
     )
   }).pipe($I.annotate("ExportsOnly", { description: "A package.json read for its export map alone" }))
 ) {}
-/** `ExportsOnly` on the wire. */
 export declare namespace ExportsOnly {
+  /**
+   * `ExportsOnly` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly exports?: S.Json
   }

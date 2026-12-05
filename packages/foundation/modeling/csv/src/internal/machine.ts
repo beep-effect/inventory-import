@@ -54,8 +54,12 @@ export class FieldStart extends S.Opaque<FieldStart, { readonly brand: unique sy
   S.Struct({ mode: S.tag("FieldStart") }).pipe($I.annotate("FieldStart", { description: "Before a field" }))
 ) {}
 
-/** `FieldStart` on the wire. */
 export declare namespace FieldStart {
+  /**
+   * `FieldStart` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly mode: "FieldStart"
   }
@@ -65,8 +69,12 @@ export class Unquoted extends S.Opaque<Unquoted, { readonly brand: unique symbol
   S.Struct({ mode: S.tag("Unquoted") }).pipe($I.annotate("Unquoted", { description: "Inside an unquoted field" }))
 ) {}
 
-/** `Unquoted` on the wire. */
 export declare namespace Unquoted {
+  /**
+   * `Unquoted` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly mode: "Unquoted"
   }
@@ -76,8 +84,12 @@ export class Quoted extends S.Opaque<Quoted, { readonly brand: unique symbol }>(
   S.Struct({ mode: S.tag("Quoted") }).pipe($I.annotate("Quoted", { description: "Inside a quoted field" }))
 ) {}
 
-/** `Quoted` on the wire. */
 export declare namespace Quoted {
+  /**
+   * `Quoted` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly mode: "Quoted"
   }
@@ -89,8 +101,12 @@ export class QuoteInQuoted extends S.Opaque<QuoteInQuoted, { readonly brand: uni
   )
 ) {}
 
-/** `QuoteInQuoted` on the wire. */
 export declare namespace QuoteInQuoted {
+  /**
+   * `QuoteInQuoted` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly mode: "QuoteInQuoted"
   }
@@ -103,8 +119,12 @@ export class AfterQuoteSpaces extends S.Opaque<AfterQuoteSpaces, { readonly bran
   }).pipe($I.annotate("AfterQuoteSpaces", { description: "Spaces after a closing quote" }))
 ) {}
 
-/** `AfterQuoteSpaces` on the wire. */
 export declare namespace AfterQuoteSpaces {
+  /**
+   * `AfterQuoteSpaces` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly mode: "AfterQuoteSpaces"
     readonly spaces: CsvIndex.Encoded
@@ -224,8 +244,12 @@ export class MachineState extends S.Opaque<MachineState, { readonly brand: uniqu
   static readonly initial: MachineState = MachineState.make({})
 }
 
-/** `MachineState` on the wire. */
 export declare namespace MachineState {
+  /**
+   * `MachineState` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly mode: MachineMode.Encoded
     readonly cells: ReadonlyArray<RawRecord.Encoded["cells"][number]>
@@ -270,8 +294,12 @@ export class RawRecord extends S.Opaque<RawRecord, { readonly brand: unique symb
   static readonly textCells = (record: RawRecord): CsvRecord => A.map(record.cells, (cell) => cell.text)
 }
 
-/** `RawRecord` on the wire. */
 export declare namespace RawRecord {
+  /**
+   * `RawRecord` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly cells: A.NonEmptyReadonlyArray<{ readonly text: CsvCell.Encoded; readonly quoted: boolean }>
     readonly record: CsvIndex.Encoded
@@ -299,8 +327,12 @@ export class MachineConfig extends S.Opaque<
   }).pipe($I.annotate("MachineConfig", { description: "The parser rules with the chosen delimiter" }))
 ) {}
 
-/** `MachineConfig` on the wire. */
 export declare namespace MachineConfig {
+  /**
+   * `MachineConfig` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly delimiter: CsvDelimiter.Encoded
     readonly quotes: CsvQuoteRule.Encoded

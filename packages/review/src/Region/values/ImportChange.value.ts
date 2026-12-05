@@ -29,8 +29,12 @@ export const ChangeSource = LiteralKit([...MarkSource.literals, "Person"]).pipe(
 
 /** The decoded value of `ChangeSource`. */
 export type ChangeSource = typeof ChangeSource.Type
-/** The encoded value of `ChangeSource`, written out. */
 export declare namespace ChangeSource {
+  /**
+   * The encoded value of `ChangeSource`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Rule" | "Model" | "Unknown" | "Person"
 }
 
@@ -49,8 +53,12 @@ export const ChangeDecider = LiteralKit(["Person", "Rule"]).pipe(
 
 /** The decoded value of `ChangeDecider`. */
 export type ChangeDecider = typeof ChangeDecider.Type
-/** The encoded value of `ChangeDecider`, written out. */
 export declare namespace ChangeDecider {
+  /**
+   * The encoded value of `ChangeDecider`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Person" | "Rule"
 }
 
@@ -65,8 +73,12 @@ export const ChangeHow = LiteralKit(["AcceptedProposal", "Typed", "AppliedByRule
 
 /** The decoded value of `ChangeHow`. */
 export type ChangeHow = typeof ChangeHow.Type
-/** The encoded value of `ChangeHow`, written out. */
 export declare namespace ChangeHow {
+  /**
+   * The encoded value of `ChangeHow`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "AcceptedProposal" | "Typed" | "AppliedByRule"
 }
 

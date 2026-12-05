@@ -38,8 +38,12 @@ export class StagedCell extends S.Opaque<StagedCell, { readonly brand: unique sy
     O.match(cell.shown, { onNone: () => cell.text, onSome: identity })
 }
 
-/** The encoded value of `StagedCell`, written out. */
 export declare namespace StagedCell {
+  /**
+   * The encoded value of `StagedCell`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly text: string
     readonly shown?: string

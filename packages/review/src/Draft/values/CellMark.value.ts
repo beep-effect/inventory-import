@@ -31,8 +31,12 @@ export const CellMarkState = LiteralKit(["Proposed", "Applied"]).pipe(
 
 /** The decoded value of `CellMarkState`. */
 export type CellMarkState = typeof CellMarkState.Type
-/** The encoded value of `CellMarkState`, written out. */
 export declare namespace CellMarkState {
+  /**
+   * The encoded value of `CellMarkState`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Proposed" | "Applied"
 }
 

@@ -43,8 +43,12 @@ export class StoredFile extends S.Opaque<StoredFile, { readonly brand: unique sy
     )
   }).pipe($I.annotate("StoredFile", { description: "The file the person chose" }))
 ) {}
-/** `StoredFile` as it is stored. */
 export declare namespace StoredFile {
+  /**
+   * `StoredFile` as it is stored.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly name: string
     readonly size: number

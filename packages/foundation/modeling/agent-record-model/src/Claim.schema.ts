@@ -32,8 +32,12 @@ export class Rule extends S.Opaque<Rule, { readonly brand: unique symbol }>()(
   }).pipe($I.annotate("Rule", { description: "A rule and its version" }))
 ) {}
 
-/** `Rule` on the wire. */
 export declare namespace Rule {
+  /**
+   * `Rule` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly name: string
     readonly version: number
@@ -117,8 +121,12 @@ export class SameRun extends S.Opaque<SameRun, { readonly brand: unique symbol }
   )
 ) {}
 
-/** `SameRun` on the wire. */
 export declare namespace SameRun {
+  /**
+   * `SameRun` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "SameRun"
     readonly left: Observation.Encoded
@@ -144,8 +152,12 @@ export class PartOf extends S.Opaque<PartOf, { readonly brand: unique symbol }>(
   )
 ) {}
 
-/** `PartOf` on the wire. */
 export declare namespace PartOf {
+  /**
+   * `PartOf` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "PartOf"
     readonly left: Observation.Encoded
@@ -171,8 +183,12 @@ export class SpawnedBy extends S.Opaque<SpawnedBy, { readonly brand: unique symb
   )
 ) {}
 
-/** `SpawnedBy` on the wire. */
 export declare namespace SpawnedBy {
+  /**
+   * `SpawnedBy` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "SpawnedBy"
     readonly left: Observation.Encoded

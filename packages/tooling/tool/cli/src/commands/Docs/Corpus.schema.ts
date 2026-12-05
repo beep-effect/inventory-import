@@ -36,8 +36,12 @@ export const RootPath = S.NonEmptyString.pipe(
 /** The decoded value of `RootPath`. */
 export type RootPath = typeof RootPath.Type
 
-/** The encoded value of `RootPath`, written out. */
 export declare namespace RootPath {
+  /**
+   * The encoded value of `RootPath`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -53,8 +57,12 @@ export const FileLine = S.Int.check(S.isGreaterThanOrEqualTo(1)).pipe(
 /** The decoded value of `FileLine`. */
 export type FileLine = typeof FileLine.Type
 
-/** The encoded value of `FileLine`, written out. */
 export declare namespace FileLine {
+  /**
+   * The encoded value of `FileLine`, written out.
+   *
+   * @category models
+   */
   export type Encoded = number
 }
 
@@ -103,8 +111,12 @@ export const FrontmatterHolds = LiteralKit(["Empty", "Scalar", "List"]).pipe(
 /** The decoded value of `FrontmatterHolds`. */
 export type FrontmatterHolds = typeof FrontmatterHolds.Type
 
-/** The encoded value of `FrontmatterHolds`, written out. */
 export declare namespace FrontmatterHolds {
+  /**
+   * The encoded value of `FrontmatterHolds`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Empty" | "Scalar" | "List"
 }
 
@@ -201,8 +213,12 @@ export class Body extends S.Opaque<Body, { readonly brand: unique symbol }>()(
   }).pipe($I.annotate("Body", { description: "A document's text after its frontmatter, and where it starts" }))
 ) {}
 
-/** The encoded value of `Body`, written out. */
 export declare namespace Body {
+  /**
+   * The encoded value of `Body`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly first: number
     readonly text: string
@@ -226,8 +242,12 @@ export class WrittenLink extends S.Opaque<WrittenLink, { readonly brand: unique 
   }).pipe($I.annotate("WrittenLink", { description: "A link's destination as the body writes it" }))
 ) {}
 
-/** The encoded value of `WrittenLink`, written out. */
 export declare namespace WrittenLink {
+  /**
+   * The encoded value of `WrittenLink`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly line: number
     readonly destination: string
@@ -255,8 +275,12 @@ export class WrittenHeading extends S.Opaque<WrittenHeading, { readonly brand: u
   }).pipe($I.annotate("WrittenHeading", { description: "A heading of a body, outside code" }))
 ) {}
 
-/** The encoded value of `WrittenHeading`, written out. */
 export declare namespace WrittenHeading {
+  /**
+   * The encoded value of `WrittenHeading`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly line: number
     readonly level: number
@@ -283,8 +307,12 @@ export class ReadBody extends S.Opaque<ReadBody, { readonly brand: unique symbol
   }).pipe($I.annotate("ReadBody", { description: "The links and the headings a body writes outside code" }))
 ) {}
 
-/** The encoded value of `ReadBody`, written out. */
 export declare namespace ReadBody {
+  /**
+   * The encoded value of `ReadBody`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly links: ReadonlyArray<WrittenLink.Encoded>
     readonly headings: ReadonlyArray<WrittenHeading.Encoded>
@@ -310,8 +338,12 @@ export class KnownPaths extends S.Opaque<KnownPaths, { readonly brand: unique sy
   }).pipe($I.annotate("KnownPaths", { description: "The paths a link may name, and the documents among them" }))
 ) {}
 
-/** The encoded value of `KnownPaths`, written out. */
 export declare namespace KnownPaths {
+  /**
+   * The encoded value of `KnownPaths`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly files: HashSet.HashSet<string>
     readonly documents: HashSet.HashSet<string>
@@ -410,8 +442,12 @@ export class BodyLink extends S.Opaque<BodyLink, { readonly brand: unique symbol
   }).pipe($I.annotate("BodyLink", { description: "A link of a document's body, resolved" }))
 ) {}
 
-/** The encoded value of `BodyLink`, written out. */
 export declare namespace BodyLink {
+  /**
+   * The encoded value of `BodyLink`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly line: number
     readonly written: string
@@ -447,8 +483,12 @@ export class Document extends S.Opaque<Document, { readonly brand: unique symbol
   }).pipe($I.annotate("Document", { description: "One document of the corpus, read" }))
 ) {}
 
-/** The encoded value of `Document`, written out. */
 export declare namespace Document {
+  /**
+   * The encoded value of `Document`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly path: string
     readonly folder: CorpusFolder.Encoded
@@ -596,8 +636,12 @@ export class UnreadDocument extends S.Opaque<UnreadDocument, { readonly brand: u
   }).pipe($I.annotate("UnreadDocument", { description: "A document of the corpus that could not be read" }))
 ) {}
 
-/** The encoded value of `UnreadDocument`, written out. */
 export declare namespace UnreadDocument {
+  /**
+   * The encoded value of `UnreadDocument`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly path: string
     readonly reason: string
@@ -624,8 +668,12 @@ export class DocumentGraph extends S.Opaque<DocumentGraph, { readonly brand: uni
   }).pipe($I.annotate("DocumentGraph", { description: "The corpus: its documents and the edges between them" }))
 ) {}
 
-/** The encoded value of `DocumentGraph`, written out. */
 export declare namespace DocumentGraph {
+  /**
+   * The encoded value of `DocumentGraph`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly documents: HashMap.HashMap<string, Document.Encoded>
     readonly edges: ReadonlyArray<Edge.Encoded>

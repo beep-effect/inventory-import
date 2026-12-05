@@ -106,8 +106,12 @@ export const ScriptFile = S.String.check(
 /** The decoded value of `ScriptFile`. */
 export type ScriptFile = typeof ScriptFile.Type
 
-/** The encoded value of `ScriptFile`, written out. */
 export declare namespace ScriptFile {
+  /**
+   * The encoded value of `ScriptFile`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 

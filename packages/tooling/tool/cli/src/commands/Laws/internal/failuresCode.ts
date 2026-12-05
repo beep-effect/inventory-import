@@ -125,8 +125,12 @@ export const BrowserCode = S.String.check(
 /** The decoded value of `BrowserCode`. */
 export type BrowserCode = typeof BrowserCode.Type
 
-/** The encoded value of `BrowserCode`, written out. */
 export declare namespace BrowserCode {
+  /**
+   * The encoded value of `BrowserCode`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 

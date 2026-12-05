@@ -37,8 +37,12 @@ export const ViewOperator = FilterOperator.pick([
 )
 /** The decoded value of `ViewOperator`. */
 export type ViewOperator = typeof ViewOperator.Type
-/** The encoded value of `ViewOperator`, written out. */
 export declare namespace ViewOperator {
+  /**
+   * The encoded value of `ViewOperator`, written out.
+   *
+   * @category models
+   */
   export type Encoded =
     | "iLike"
     | "notILike"

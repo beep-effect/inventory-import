@@ -23,8 +23,12 @@ export class CountStart extends S.Opaque<CountStart, { readonly brand: unique sy
     value: S.Natural.pipe(S.withConstructorDefault(Effect.succeed(0)), S.withDecodingDefaultTypeKey(Effect.succeed(0)))
   }).pipe($I.annotate("CountStart", { description: "A count before any member" }))
 ) {}
-/** `CountStart` as it is encoded. */
 export declare namespace CountStart {
+  /**
+   * `CountStart` as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly value?: number
   }

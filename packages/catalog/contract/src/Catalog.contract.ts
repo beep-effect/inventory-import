@@ -365,8 +365,12 @@ export class ItemQueryParams extends S.Opaque<ItemQueryParams, { readonly brand:
     })
   )
 ) {}
-/** `ItemQueryParams` on the wire. */
 export declare namespace ItemQueryParams {
+  /**
+   * `ItemQueryParams` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly page: string
     readonly perPage: string
@@ -408,8 +412,12 @@ export class ItemNotFound extends S.TaggedError<ItemNotFound, { readonly brand: 
     return "Info"
   }
 }
-/** `ItemNotFound` on the wire. */
 export declare namespace ItemNotFound {
+  /**
+   * `ItemNotFound` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "ItemNotFound"
     readonly reason: string
@@ -440,8 +448,12 @@ export class ItemChanged extends S.TaggedError<ItemChanged, { readonly brand: un
     return "Warn"
   }
 }
-/** `ItemChanged` on the wire. */
 export declare namespace ItemChanged {
+  /**
+   * `ItemChanged` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "ItemChanged"
     readonly reason: string
@@ -464,8 +476,12 @@ export const EditRejection = S.Union([Forbidden, ItemNotFound, ItemChanged]).pip
 )
 /** The decoded value of `EditRejection`. */
 export type EditRejection = typeof EditRejection.Type
-/** `EditRejection` on the wire. */
 export declare namespace EditRejection {
+  /**
+   * `EditRejection` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = Forbidden.Encoded | ItemNotFound.Encoded | ItemChanged.Encoded
 }
 

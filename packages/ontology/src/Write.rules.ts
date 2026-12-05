@@ -49,8 +49,12 @@ export class WriteRefused extends S.TaggedError<WriteRefused, { readonly brand: 
   { reason: S.String.pipe(S.annotateKey({ description: "What the projection holds that is not written" })) },
   { description: "A projection the writer will not turn into a file." }
 ) {}
-/** `WriteRefused` on the wire. */
 export declare namespace WriteRefused {
+  /**
+   * `WriteRefused` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "WriteRefused"
     readonly reason: string
@@ -114,8 +118,12 @@ export const NfcText = S.String.check(
 ).pipe($I.annotate("NfcText", { description: "Words in Unicode normalization form C" }))
 /** Runtime type of {@link NfcText}. */
 export type NfcText = typeof NfcText.Type
-/** `NfcText` on the wire. */
 export declare namespace NfcText {
+  /**
+   * `NfcText` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 const isNfc = S.is(NfcText)
@@ -155,8 +163,12 @@ export const BooleanText = S.Literals([true, false])
   .pipe($I.annotate("BooleanText", { description: "A boolean read as its Turtle keyword" }))
 /** Runtime type of {@link BooleanText}. */
 export type BooleanText = typeof BooleanText.Type
-/** `BooleanText` on the wire. */
 export declare namespace BooleanText {
+  /**
+   * `BooleanText` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = boolean
 }
 
@@ -214,8 +226,12 @@ export const DateTimeLexical = S.String.check(
 ).pipe($I.annotate("DateTimeLexical", { description: "The as-written text of an xsd:dateTime literal" }))
 /** Runtime type of {@link DateTimeLexical}. */
 export type DateTimeLexical = typeof DateTimeLexical.Type
-/** `DateTimeLexical` on the wire. */
 export declare namespace DateTimeLexical {
+  /**
+   * `DateTimeLexical` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 

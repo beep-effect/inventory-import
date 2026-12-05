@@ -58,8 +58,12 @@ export class DocPackageFindings extends S.Opaque<DocPackageFindings, { readonly 
   }).pipe($I.annotate("DocPackageFindings", { description: "Cached documentation law findings for one package" }))
 ) {}
 
-/** The files and findings written to the cache. */
 export declare namespace DocPackageFindings {
+  /**
+   * The files and findings written to the cache.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly files: ReadonlyArray<string>
     readonly places: ReadonlyArray<DocPlace.Encoded>

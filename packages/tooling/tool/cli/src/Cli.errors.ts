@@ -28,8 +28,12 @@ export class CheckFailed extends S.TaggedError<CheckFailed, { readonly brand: un
   { description: "A rule found problems and printed them: exit with 1" }
 ) {}
 
-/** The encoded value of `CheckFailed`, written out. */
 export declare namespace CheckFailed {
+  /**
+   * The encoded value of `CheckFailed`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "CheckFailed"
   }
@@ -55,8 +59,12 @@ export class Unencodable extends S.TaggedError<Unencodable, { readonly brand: un
   { description: "A value the CLI made did not encode: a broken invariant, a defect" }
 ) {}
 
-/** The encoded value of `Unencodable`, written out. */
 export declare namespace Unencodable {
+  /**
+   * The encoded value of `Unencodable`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "Unencodable"
     readonly message: string
@@ -84,8 +92,12 @@ export class Undecodable extends S.TaggedError<Undecodable, { readonly brand: un
   }
 ) {}
 
-/** The encoded value of `Undecodable`, written out. */
 export declare namespace Undecodable {
+  /**
+   * The encoded value of `Undecodable`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "Undecodable"
     readonly message: string
@@ -110,8 +122,12 @@ export class CheckStopped extends S.TaggedError<CheckStopped, { readonly brand: 
   override readonly [Runtime.errorExitCode] = 2
 }
 
-/** The encoded value of `CheckStopped`, written out. */
 export declare namespace CheckStopped {
+  /**
+   * The encoded value of `CheckStopped`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "CheckStopped"
   }
@@ -152,8 +168,12 @@ export class RepoError extends S.TaggedError<RepoError, { readonly brand: unique
   }
 }
 
-/** The encoded value of `RepoError`, written out. */
 export declare namespace RepoError {
+  /**
+   * The encoded value of `RepoError`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "RepoError"
     readonly path: string

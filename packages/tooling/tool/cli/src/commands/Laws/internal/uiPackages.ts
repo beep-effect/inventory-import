@@ -56,8 +56,12 @@ export class PackageOpens extends S.Opaque<PackageOpens, { readonly brand: uniqu
   }).pipe($I.annotate("PackageOpens", { description: "The kinds one UI package opens to other packages" }))
 ) {}
 
-/** The encoded value of `PackageOpens`, written out. */
 export declare namespace PackageOpens {
+  /**
+   * The encoded value of `PackageOpens`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly dir: string
     readonly kinds: ReadonlyArray<string>
@@ -157,8 +161,12 @@ export class UiPackage extends S.Opaque<UiPackage, { readonly brand: unique symb
   }).pipe($I.annotate("UiPackage", { description: "A workspace whose files are UI, and where they are" }))
 ) {}
 
-/** The encoded value of `UiPackage`, written out. */
 export declare namespace UiPackage {
+  /**
+   * The encoded value of `UiPackage`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly dir: string
     readonly layer: Layer.Encoded

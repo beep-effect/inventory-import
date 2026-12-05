@@ -31,8 +31,12 @@ export const BarrelKind = LiteralKit(["RootBarrel", "NestedBarrel"]).pipe(
 /** The decoded value of `BarrelKind`. */
 export type BarrelKind = typeof BarrelKind.Type
 
-/** The encoded value of `BarrelKind`, written out. */
 export declare namespace BarrelKind {
+  /**
+   * The encoded value of `BarrelKind`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "RootBarrel" | "NestedBarrel"
 }
 

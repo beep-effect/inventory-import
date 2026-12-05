@@ -90,8 +90,12 @@ export type CatalogBinding = Api<CatalogApiClient> & {
 export class CatalogUnbound extends S.TaggedError<CatalogUnbound, { readonly brand: unique symbol }>(
   $I.id("CatalogUnbound")
 )("CatalogUnbound", { message: S.String }, { description: "A catalog call ran before the app bound its runtime" }) {}
-/** `CatalogUnbound` encoded. */
 export declare namespace CatalogUnbound {
+  /**
+   * `CatalogUnbound` encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "CatalogUnbound"
     readonly message: string

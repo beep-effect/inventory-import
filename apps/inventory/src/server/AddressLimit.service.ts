@@ -54,8 +54,12 @@ export class CounterFailed extends S.TaggedError<CounterFailed, { readonly brand
   { description: "The counter failed: the binding threw." }
 ) {}
 
-/** The encoded form of `CounterFailed`. */
 export declare namespace CounterFailed {
+  /**
+   * The encoded form of `CounterFailed`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "CounterFailed"
     readonly cause: S.Json

@@ -25,7 +25,11 @@ export const GroupPatches = Patch.pipe(
 
 /** The decoded value of `GroupPatches`. */
 export type GroupPatches = typeof GroupPatches.Type
-/** `GroupPatches` as it is encoded. */
 export declare namespace GroupPatches {
+  /**
+   * `GroupPatches` as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = string
 }

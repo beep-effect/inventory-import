@@ -19,7 +19,11 @@ export const FixSource = LiteralKit(["Rule", "Model"]).pipe(
 
 /** The decoded value of `FixSource`. */
 export type FixSource = typeof FixSource.Type
-/** The encoded value of `FixSource`, written out. */
 export declare namespace FixSource {
+  /**
+   * The encoded value of `FixSource`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Rule" | "Model"
 }

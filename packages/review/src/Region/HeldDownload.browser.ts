@@ -40,8 +40,12 @@ export class HeldWriterNotLoaded extends S.TaggedError<HeldWriterNotLoaded, { re
   { cause: S.Defect({ includeStack: true }).annotateKey({ description: "What the browser rejected the import with" }) },
   { description: "The chunk of the not-imported rows' writer that the browser could not load" }
 ) {}
-/** `HeldWriterNotLoaded` as it is encoded. */
 export declare namespace HeldWriterNotLoaded {
+  /**
+   * `HeldWriterNotLoaded` as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "HeldWriterNotLoaded"
     readonly cause: S.Json

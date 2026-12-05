@@ -29,7 +29,11 @@ export const ReaderCause = S.toCodecJson(
 )
 /** A failure of the reader, decoded: a `Cause` whose failures and defects are `Error`s with their stacks. */
 export type ReaderCause = typeof ReaderCause.Type
-/** `ReaderCause` as it crosses between threads: JSON. */
 export declare namespace ReaderCause {
+  /**
+   * `ReaderCause` as it crosses between threads: JSON.
+   *
+   * @category models
+   */
   export type Encoded = S.Json
 }

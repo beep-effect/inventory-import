@@ -34,8 +34,12 @@ export class ConsistencyTimeout extends S.Opaque<ConsistencyTimeout, { readonly 
     })
   )
 ) {}
-/** `ConsistencyTimeout` on the wire, as the library's class encodes it. */
 export declare namespace ConsistencyTimeout {
+  /**
+   * `ConsistencyTimeout` on the wire, as the library's class encodes it.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "ConsistencyTimeout"
     readonly view: string

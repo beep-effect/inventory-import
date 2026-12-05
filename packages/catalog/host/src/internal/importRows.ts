@@ -67,8 +67,12 @@ export class Acting extends S.Opaque<Acting, { readonly brand: unique symbol }>(
   static readonly ofMember = (member: Member): Acting =>
     Acting.make({ org: member.organizationId, actor: member.id, name: member.name })
 }
-/** `Acting` as a statement binds it. */
 export declare namespace Acting {
+  /**
+   * The organization, member ID, and member name that a write binds to its audit entry.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly org: string
     readonly actor: string
@@ -100,6 +104,11 @@ export class UploadInsert extends S.Opaque<UploadInsert, { readonly brand: uniqu
 ) {}
 
 export declare namespace UploadInsert {
+  /**
+   * The upload metadata and expected row and piece counts bound when an upload starts.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly org: OrganizationId.Encoded
     readonly actor: MemberId.Encoded
@@ -133,6 +142,11 @@ export class AbandonedBefore extends S.Opaque<AbandonedBefore, { readonly brand:
 ) {}
 
 export declare namespace AbandonedBefore {
+  /**
+   * The organization and cutoff instant used to find abandoned imports.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly org: OrganizationId.Encoded
     readonly before: D1Instant.Encoded
@@ -156,6 +170,11 @@ export const RowNumber = ContractRowNumber.pipe(
 
 export type RowNumber = typeof RowNumber.Type
 export declare namespace RowNumber {
+  /**
+   * The file row number as stored in an import table.
+   *
+   * @category models
+   */
   export type Encoded = number
 }
 
@@ -176,6 +195,11 @@ export const Part = PlannedRow.cases.Ready.fields.part.pipe(
 
 export type Part = typeof Part.Type
 export declare namespace Part {
+  /**
+   * Zero for a single item, or the one-based item position within a split row.
+   *
+   * @category models
+   */
   export type Encoded = number
 }
 
@@ -217,6 +241,11 @@ export class ItemInsert extends S.Opaque<ItemInsert, { readonly brand: unique sy
 ) {}
 
 export declare namespace ItemInsert {
+  /**
+   * The item fields and SKU key bound when a confirmation writes an item.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly sku: string
     readonly name: string
@@ -255,6 +284,11 @@ export const ItemsPiece = piece(ItemInsert).pipe(
 
 export type ItemsPiece = typeof ItemsPiece.Type
 export declare namespace ItemsPiece {
+  /**
+   * The JSON text storing a piece of the confirmed item list.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -269,6 +303,11 @@ export declare namespace ItemsPiece {
 export const OutcomeReason = PlannedRow.cases.NotImported.fields.reason
 export type OutcomeReason = typeof OutcomeReason.Type
 export declare namespace OutcomeReason {
+  /**
+   * The reason carried by an already-imported planned row before storage.
+   *
+   * @category models
+   */
   export type Encoded = Extract<PlannedRow.Encoded, { readonly status: "Already" }>["reason"]
 }
 
@@ -475,6 +514,11 @@ export const StoredReason = S.String.pipe(
 
 export type StoredReason = typeof StoredReason.Type
 export declare namespace StoredReason {
+  /**
+   * The reason text persisted with an import outcome.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -596,6 +640,11 @@ export const OutcomeInsert = outcomeStatuses
 
 export type OutcomeInsert = typeof OutcomeInsert.Type
 export declare namespace OutcomeInsert {
+  /**
+   * The outcome fields bound when recording what happened to an import row.
+   *
+   * @category models
+   */
   export type Encoded =
     | {
         readonly rowNumber: RowNumber.Encoded
@@ -733,6 +782,11 @@ export const OutcomeRow = S.Union([S.Struct(currentOutcomeFields), S.Struct(earl
 )
 export type OutcomeRow = typeof OutcomeRow.Type
 export declare namespace OutcomeRow {
+  /**
+   * The stored representation of an outcome for one row or split part.
+   *
+   * @category models
+   */
   export type Encoded =
     | {
         readonly rowNumber: RowNumber.Encoded
@@ -788,10 +842,13 @@ export const OutcomeRead = OutcomeRow.pipe(
   $I.annotate("OutcomeRead", { description: "An outcome as the result and download read it" })
 )
 
-/** What the result and download read from an outcome row. */
 export type OutcomeRead = typeof OutcomeRead.Type
 
-/** The outcome columns on disk. */
 export declare namespace OutcomeRead {
+  /**
+   * The outcome columns used by the result screen and download.
+   *
+   * @category models
+   */
   export type Encoded = OutcomeRow.Encoded
 }

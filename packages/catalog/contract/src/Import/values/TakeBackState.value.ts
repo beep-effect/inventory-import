@@ -72,8 +72,12 @@ export class TakeBackState extends S.Opaque<TakeBackState, { readonly brand: uni
     .check(listsWithinTheirTotals)
     .pipe($I.annotate("TakeBackState", { description: "What taking the import back would do now" }))
 ) {}
-/** `TakeBackState` on the wire. */
 export declare namespace TakeBackState {
+  /**
+   * `TakeBackState` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly confirms: ReadonlyArray<string>
     readonly removable: number

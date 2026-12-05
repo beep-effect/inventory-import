@@ -49,8 +49,12 @@ export class PinnedPackage extends S.Class<PinnedPackage, { readonly brand: uniq
   { description: "One Alchemy package kept as a file, as sources.json lists it" }
 ) {}
 
-/** `PinnedPackage` as it is written. */
 export declare namespace PinnedPackage {
+  /**
+   * `PinnedPackage` as it is written.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly package: string
     readonly version: string
@@ -82,8 +86,12 @@ export class Pin extends S.Class<Pin, { readonly brand: unique symbol }>($I.id("
   { description: "The commit the Alchemy packages are pinned to, and every file kept" }
 ) {}
 
-/** `Pin` as it is written. */
 export declare namespace Pin {
+  /**
+   * `Pin` as it is written.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly commit: string
     readonly pinnedOn: string
@@ -121,8 +129,12 @@ export class PackageManifest extends S.Class<PackageManifest, { readonly brand: 
   { description: "A package's manifest, the parts a move of the pin reads" }
 ) {}
 
-/** `PackageManifest` as it is written. */
 export declare namespace PackageManifest {
+  /**
+   * `PackageManifest` as it is written.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly version: string
     readonly license?: unknown
@@ -164,8 +176,12 @@ export class TarMember extends S.Class<TarMember, { readonly brand: unique symbo
   { description: "One member of a tarball, as Python's tarfile reads it" }
 ) {}
 
-/** `TarMember` as it is written. */
 export declare namespace TarMember {
+  /**
+   * `TarMember` as it is written.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly name: string
     readonly mode: number
@@ -199,8 +215,12 @@ export const ProxyVerdict = LiteralKit(["Reached", "Refused", "RefusedPlainHttp"
 /** The decoded value of `ProxyVerdict`. */
 export type ProxyVerdict = typeof ProxyVerdict.Type
 
-/** `ProxyVerdict` as it is written. */
 export declare namespace ProxyVerdict {
+  /**
+   * `ProxyVerdict` as it is written.
+   *
+   * @category models
+   */
   export type Encoded = "Reached" | "Refused" | "RefusedPlainHttp"
 }
 
@@ -232,8 +252,12 @@ export class ProxyAsked extends S.Class<ProxyAsked, { readonly brand: unique sym
   { description: "One request the refusing proxy was sent" }
 ) {}
 
-/** `ProxyAsked` as it is written. */
 export declare namespace ProxyAsked {
+  /**
+   * `ProxyAsked` as it is written.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly verdict: ProxyVerdict.Encoded
     readonly host: string
@@ -260,8 +284,12 @@ export class InstalledManifest extends S.Class<InstalledManifest, { readonly bra
   { description: "An installed package's version and notice" }
 ) {}
 
-/** `InstalledManifest` as it is written. */
 export declare namespace InstalledManifest {
+  /**
+   * `InstalledManifest` as it is written.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly version?: unknown
     readonly "//"?: unknown
@@ -284,8 +312,12 @@ export class RegistryFile extends S.Opaque<RegistryFile, { readonly brand: uniqu
   }).pipe($I.annotate("RegistryFile", { description: "A file the registry serves, by package and SHA-256" }))
 ) {}
 
-/** The encoded value of `RegistryFile`, written out. */
 export declare namespace RegistryFile {
+  /**
+   * The encoded value of `RegistryFile`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly package: string
     readonly sha256: string
@@ -327,8 +359,12 @@ export const RegistryAddress = S.String.pipe(
 /** The decoded value of `RegistryAddress`. */
 export type RegistryAddress = typeof RegistryAddress.Type
 
-/** The encoded value of `RegistryAddress`, written out. */
 export declare namespace RegistryAddress {
+  /**
+   * The encoded value of `RegistryAddress`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -348,8 +384,12 @@ export const PinnedSpec = S.String.check(
 /** The decoded value of `PinnedSpec`. */
 export type PinnedSpec = typeof PinnedSpec.Type
 
-/** The encoded value of `PinnedSpec`, written out. */
 export declare namespace PinnedSpec {
+  /**
+   * The encoded value of `PinnedSpec`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -369,7 +409,11 @@ export const CommitSha = S.String.check(
 /** The decoded value of `CommitSha`. */
 export type CommitSha = typeof CommitSha.Type
 
-/** The encoded value of `CommitSha`, written out. */
 export declare namespace CommitSha {
+  /**
+   * The encoded value of `CommitSha`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }

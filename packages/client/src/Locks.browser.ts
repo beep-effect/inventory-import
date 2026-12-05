@@ -37,8 +37,12 @@ export class LockRefused extends S.TaggedError<LockRefused, { readonly brand: un
   },
   { description: "A lock request the browser refused" }
 ) {}
-/** `LockRefused` written out. */
 export declare namespace LockRefused {
+  /**
+   * `LockRefused` written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "LockRefused"
     readonly lock: string

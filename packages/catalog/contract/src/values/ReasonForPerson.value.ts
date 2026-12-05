@@ -26,7 +26,11 @@ export const ReasonForPerson = S.String.pipe(
 )
 /** The decoded value of `ReasonForPerson`. */
 export type ReasonForPerson = typeof ReasonForPerson.Type
-/** `ReasonForPerson` on the wire. */
 export declare namespace ReasonForPerson {
+  /**
+   * `ReasonForPerson` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = string
 }

@@ -266,7 +266,11 @@ export const StatePath = S.String.pipe(
 /** The decoded value of `StatePath`. */
 export type StatePath = typeof StatePath.Type
 
-/** The encoded value of `StatePath`, written out. */
 export declare namespace StatePath {
+  /**
+   * The encoded value of `StatePath`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }

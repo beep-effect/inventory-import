@@ -190,8 +190,12 @@ export class ModelsUnreachable extends S.TaggedError<ModelsUnreachable, { readon
   { description: "The model's Worker did not answer over the binding: a fault of the platform, said as a 502." }
 ) {}
 
-/** The encoded form of `ModelsUnreachable`. */
 export declare namespace ModelsUnreachable {
+  /**
+   * The encoded form of `ModelsUnreachable`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "ModelsUnreachable"
     readonly cause: S.Json

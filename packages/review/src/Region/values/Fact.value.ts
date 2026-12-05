@@ -24,8 +24,12 @@ export class Fact extends S.Opaque<Fact, { readonly brand: unique symbol }>()(
   }).pipe($I.annotate("Fact", { description: "A fact as label and value" }))
 ) {}
 
-/** The encoded value of `Fact`, written out. */
 export declare namespace Fact {
+  /**
+   * The encoded value of `Fact`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly label: string
     readonly value: string

@@ -81,8 +81,12 @@ export class ItemEdit extends S.Opaque<ItemEdit, { readonly brand: unique symbol
     })
   )
 ) {}
-/** `ItemEdit` on the wire. */
 export declare namespace ItemEdit {
+  /**
+   * `ItemEdit` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly revision: number
     readonly name: string

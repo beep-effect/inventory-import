@@ -39,7 +39,11 @@ export const OptionalUrl = S.Union([
 /** The decoded value of `OptionalUrl`: none, or the address. */
 export type OptionalUrl = typeof OptionalUrl.Type
 
-/** The encoded value of `OptionalUrl`, written out: the setting's text. */
 export declare namespace OptionalUrl {
+  /**
+   * The encoded value of `OptionalUrl`, written out: the setting's text.
+   *
+   * @category models
+   */
   export type Encoded = string
 }

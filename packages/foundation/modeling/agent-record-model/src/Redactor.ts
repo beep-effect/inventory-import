@@ -30,8 +30,12 @@ export class Redacted extends S.Opaque<Redacted, { readonly brand: unique symbol
   }).pipe($I.annotate("Redacted", { description: "Bytes with their secrets replaced, and the counts" }))
 ) {}
 
-/** `Redacted` on the wire. */
 export declare namespace Redacted {
+  /**
+   * `Redacted` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly bytes: Uint8Array
     readonly redactions: ReadonlyArray<RedactionCount.Encoded>

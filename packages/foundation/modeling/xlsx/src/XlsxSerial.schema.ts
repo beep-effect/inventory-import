@@ -33,8 +33,12 @@ export const XlsxDateSystem = LiteralKit(["Date1900", "Date1904"]).pipe(
  */
 export type XlsxDateSystem = typeof XlsxDateSystem.Type
 
-/** `XlsxDateSystem` on the wire. */
 export declare namespace XlsxDateSystem {
+  /**
+   * `XlsxDateSystem` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = "Date1900" | "Date1904"
 }
 
@@ -79,8 +83,12 @@ export const XlsxSerial = S.Finite.check(S.isBetween({ minimum: 0, maximum: MAX_
  */
 export type XlsxSerial = typeof XlsxSerial.Type
 
-/** `XlsxSerial` on the wire. */
 export declare namespace XlsxSerial {
+  /**
+   * `XlsxSerial` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = number
 }
 
@@ -183,8 +191,12 @@ export class XlsxCalendar extends S.Opaque<XlsxCalendar, { readonly brand: uniqu
   })
 }
 
-/** `XlsxCalendar` on the wire. */
 export declare namespace XlsxCalendar {
+  /**
+   * `XlsxCalendar` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly year: number
     readonly month: number

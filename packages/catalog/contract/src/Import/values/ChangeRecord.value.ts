@@ -56,8 +56,12 @@ export class ChangeRecord extends S.Opaque<ChangeRecord, { readonly brand: uniqu
     })
   }).pipe($I.annotate("ChangeRecord", { description: "One value an import wrote that differs from its file" }))
 ) {}
-/** `ChangeRecord` on the wire. */
 export declare namespace ChangeRecord {
+  /**
+   * `ChangeRecord` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly importId: string
     readonly fileName: string

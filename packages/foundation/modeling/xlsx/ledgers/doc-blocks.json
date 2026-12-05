@@ -1,10 +1,4 @@
 {
-  "packages/foundation/modeling/xlsx/src/XlsxAddress.schema.ts": 7,
-  "packages/foundation/modeling/xlsx/src/XlsxCell.schema.ts": 17,
-  "packages/foundation/modeling/xlsx/src/XlsxDiagnostic.schema.ts": 27,
-  "packages/foundation/modeling/xlsx/src/XlsxError.errors.ts": 2,
-  "packages/foundation/modeling/xlsx/src/XlsxOptions.schema.ts": 9,
-  "packages/foundation/modeling/xlsx/src/XlsxRead.schema.ts": 3,
-  "packages/foundation/modeling/xlsx/src/XlsxSerial.schema.ts": 3,
-  "packages/foundation/modeling/xlsx/src/XlsxWorkbook.schema.ts": 11
+  "packages/foundation/modeling/xlsx/src/XlsxCell.schema.ts": 1,
+  "packages/foundation/modeling/xlsx/src/XlsxWorkbook.schema.ts": 1
 }

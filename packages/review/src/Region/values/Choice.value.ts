@@ -52,8 +52,12 @@ export class Choice extends S.Opaque<Choice, { readonly brand: unique symbol }>(
     return choice.suggested ? `${label} (suggested)` : label
   }
 }
-/** `Choice` as it is encoded. */
 export declare namespace Choice {
+  /**
+   * `Choice` as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly value: string
     readonly label: string

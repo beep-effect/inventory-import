@@ -25,7 +25,11 @@ export const Uuid = S.String.check(S.isUUID(4)).pipe(
 )
 /** The decoded value of `Uuid`: a version 4 UUID as text. */
 export type Uuid = typeof Uuid.Type
-/** The encoded value of `Uuid`, written out. */
 export declare namespace Uuid {
+  /**
+   * The encoded value of `Uuid`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }

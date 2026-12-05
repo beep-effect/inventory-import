@@ -46,8 +46,12 @@ export class PastImport extends S.Opaque<PastImport, { readonly brand: unique sy
     })
   )
 ) {}
-/** `PastImport` on the wire. */
 export declare namespace PastImport {
+  /**
+   * `PastImport` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly id: string
     readonly fileName: string

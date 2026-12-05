@@ -34,8 +34,12 @@ export class SortChange extends S.Opaque<SortChange, { readonly brand: unique sy
     direction: S.Literals(["Asc", "Desc"]).annotateKey({ description: "asc: A to Z, low to high. Desc: the reverse" })
   }).pipe($I.annotate("SortChange", { description: "Order the table by one column, replacing the order it had" }))
 ) {}
-/** `SortChange` on the wire. */
 export declare namespace SortChange {
+  /**
+   * `SortChange` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Sort"
     readonly column: string
@@ -67,8 +71,12 @@ export class FilterChange extends S.Opaque<FilterChange, { readonly brand: uniqu
     })
   )
 ) {}
-/** `FilterChange` on the wire. */
 export declare namespace FilterChange {
+  /**
+   * `FilterChange` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Filter"
     readonly column: string
@@ -103,8 +111,12 @@ export class SearchChange extends S.Opaque<SearchChange, { readonly brand: uniqu
     })
   )
 ) {}
-/** `SearchChange` on the wire. */
 export declare namespace SearchChange {
+  /**
+   * `SearchChange` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Search"
     readonly text: string
@@ -126,8 +138,12 @@ export class ShowChange extends S.Opaque<ShowChange, { readonly brand: unique sy
     column: ColumnId
   }).pipe($I.annotate("ShowChange", { description: "Show one column" }))
 ) {}
-/** `ShowChange` on the wire. */
 export declare namespace ShowChange {
+  /**
+   * `ShowChange` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Show"
     readonly column: string
@@ -149,8 +165,12 @@ export class HideChange extends S.Opaque<HideChange, { readonly brand: unique sy
     column: ColumnId
   }).pipe($I.annotate("HideChange", { description: "Hide one column" }))
 ) {}
-/** `HideChange` on the wire. */
 export declare namespace HideChange {
+  /**
+   * `HideChange` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Hide"
     readonly column: string
@@ -172,8 +192,12 @@ export class ClearChange extends S.Opaque<ClearChange, { readonly brand: unique 
     what: S.Literals(["Everything", "Filters", "Sorting", "Search", "Columns"])
   }).pipe($I.annotate("ClearChange", { description: "Put part of the view back as the table opens" }))
 ) {}
-/** `ClearChange` on the wire. */
 export declare namespace ClearChange {
+  /**
+   * `ClearChange` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Clear"
     readonly what: "Everything" | "Filters" | "Sorting" | "Search" | "Columns"
@@ -196,8 +220,12 @@ export const ViewChangeKind = LiteralKit(["Sort", "Filter", "Search", "Show", "H
 )
 /** The decoded value of `ViewChangeKind`. */
 export type ViewChangeKind = typeof ViewChangeKind.Type
-/** `ViewChangeKind` on the wire. */
 export declare namespace ViewChangeKind {
+  /**
+   * `ViewChangeKind` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = "Sort" | "Filter" | "Search" | "Show" | "Hide" | "Clear"
 }
 
@@ -221,8 +249,12 @@ export const ViewChange = ViewChangeKind.mapMembers(() =>
 )
 /** The decoded value of `ViewChange`. */
 export type ViewChange = typeof ViewChange.Type
-/** `ViewChange` on the wire. */
 export declare namespace ViewChange {
+  /**
+   * `ViewChange` on the wire.
+   *
+   * @category models
+   */
   export type Encoded =
     | SortChange.Encoded
     | FilterChange.Encoded

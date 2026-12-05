@@ -48,8 +48,12 @@ export class ExportsField extends S.Opaque<ExportsField, { readonly brand: uniqu
   }).pipe($I.annotate("ExportsField", { description: "A package.json's exports field, absent or present" }))
 ) {}
 
-/** The encoded value of `ExportsField`, written out. */
 export declare namespace ExportsField {
+  /**
+   * The encoded value of `ExportsField`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly exports?: { readonly [x: string]: unknown }
   }

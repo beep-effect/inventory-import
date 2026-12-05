@@ -28,8 +28,12 @@ export class XlsxAllSheets extends S.Opaque<XlsxAllSheets, { readonly brand: uni
   S.Struct({ kind: S.tag("All") }).pipe($I.annotate("XlsxAllSheets", { description: "Read every sheet" }))
 ) {}
 
-/** `XlsxAllSheets` on the wire. */
 export declare namespace XlsxAllSheets {
+  /**
+   * `XlsxAllSheets` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "All"
   }
@@ -53,8 +57,12 @@ export class XlsxNamedSheets extends S.Opaque<XlsxNamedSheets, { readonly brand:
   }).pipe($I.annotate("XlsxNamedSheets", { description: "Read the sheets of these names" }))
 ) {}
 
-/** `XlsxNamedSheets` on the wire. */
 export declare namespace XlsxNamedSheets {
+  /**
+   * `XlsxNamedSheets` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Named"
     readonly names: A.NonEmptyReadonlyArray<XlsxSheetName.Encoded>
@@ -74,8 +82,12 @@ export class XlsxFirstSheet extends S.Opaque<XlsxFirstSheet, { readonly brand: u
   S.Struct({ kind: S.tag("First") }).pipe($I.annotate("XlsxFirstSheet", { description: "Read the first sheet" }))
 ) {}
 
-/** `XlsxFirstSheet` on the wire. */
 export declare namespace XlsxFirstSheet {
+  /**
+   * `XlsxFirstSheet` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "First"
   }
@@ -101,8 +113,12 @@ export const XlsxSheetChoice = LiteralKit(["All", "Named", "First"])
  */
 export type XlsxSheetChoice = typeof XlsxSheetChoice.Type
 
-/** `XlsxSheetChoice` on the wire. */
 export declare namespace XlsxSheetChoice {
+  /**
+   * `XlsxSheetChoice` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = XlsxAllSheets.Encoded | XlsxNamedSheets.Encoded | XlsxFirstSheet.Encoded
 }
 
@@ -178,8 +194,12 @@ export class XlsxLimits extends S.Opaque<XlsxLimits, { readonly brand: unique sy
   static readonly default: XlsxLimits = XlsxLimits.make({})
 }
 
-/** `XlsxLimits` on the wire. */
 export declare namespace XlsxLimits {
+  /**
+   * `XlsxLimits` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly maxInputBytes?: ByteSize.ByteSize
     readonly maxInflatedBytes?: ByteSize.ByteSize
@@ -216,8 +236,12 @@ export class XlsxReadOptions extends S.Opaque<XlsxReadOptions, { readonly brand:
   static readonly default: XlsxReadOptions = XlsxReadOptions.make({})
 }
 
-/** `XlsxReadOptions` on the wire. */
 export declare namespace XlsxReadOptions {
+  /**
+   * `XlsxReadOptions` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly sheets?: XlsxSheetChoice.Encoded
     readonly limits?: XlsxLimits.Encoded
@@ -244,8 +268,12 @@ export const XlsxCompression = LiteralKit(["Deflate", "Store"]).pipe(
  */
 export type XlsxCompression = typeof XlsxCompression.Type
 
-/** `XlsxCompression` on the wire. */
 export declare namespace XlsxCompression {
+  /**
+   * `XlsxCompression` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = "Deflate" | "Store"
 }
 
@@ -267,8 +295,12 @@ export class XlsxWriteOptions extends S.Opaque<XlsxWriteOptions, { readonly bran
   static readonly default: XlsxWriteOptions = XlsxWriteOptions.make({})
 }
 
-/** `XlsxWriteOptions` on the wire. */
 export declare namespace XlsxWriteOptions {
+  /**
+   * `XlsxWriteOptions` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly compression?: XlsxCompression.Encoded
   }
@@ -301,8 +333,12 @@ export class XlsxCodecOptions extends S.Opaque<XlsxCodecOptions, { readonly bran
   static readonly default: XlsxCodecOptions = XlsxCodecOptions.make({})
 }
 
-/** `XlsxCodecOptions` on the wire. */
 export declare namespace XlsxCodecOptions {
+  /**
+   * `XlsxCodecOptions` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly read?: XlsxReadOptions.Encoded
     readonly write?: XlsxWriteOptions.Encoded

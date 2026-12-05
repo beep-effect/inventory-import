@@ -50,8 +50,12 @@ export class TypeCount extends S.Opaque<TypeCount, { readonly brand: unique symb
   }).pipe($I.annotate("TypeCount", { description: "How many documents name one type" }))
 ) {}
 
-/** The encoded value of `TypeCount`, written out. */
 export declare namespace TypeCount {
+  /**
+   * The encoded value of `TypeCount`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly type: string
     readonly documents: number

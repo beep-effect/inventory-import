@@ -176,8 +176,12 @@ export const ImportResult = ImportResultWire.pipe(
 )
 /** The decoded value of `ImportResult`: what a confirmed import did, row by row, counted from the stored rows. */
 export type ImportResult = typeof ImportResult.Type
-/** `ImportResult` on the wire. */
 export declare namespace ImportResult {
+  /**
+   * `ImportResult` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly importedBy: string
     readonly importedAt: string

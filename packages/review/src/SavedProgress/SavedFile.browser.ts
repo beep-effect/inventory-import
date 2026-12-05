@@ -38,8 +38,12 @@ export class FileNotKept extends S.TaggedError<FileNotKept, { readonly brand: un
       "The browser would not keep or read the chosen file: a private window, a full disk, or storage turned off."
   }
 ) {}
-/** `FileNotKept` as it is encoded. */
 export declare namespace FileNotKept {
+  /**
+   * `FileNotKept` as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "FileNotKept"
   }

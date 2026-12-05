@@ -72,8 +72,12 @@ export const Property = PropertyKind.mapMembers(() =>
 )
 /** Runtime type of {@link Property}. */
 export type Property = typeof Property.Type
-/** `Property` on the wire. */
 export declare namespace Property {
+  /**
+   * `Property` on the wire.
+   *
+   * @category models
+   */
   export type Encoded =
     | {
         readonly kind: "Object"
@@ -105,8 +109,12 @@ export class CurieParts extends S.Opaque<CurieParts, { readonly brand: unique sy
   }).pipe($I.annotate("CurieParts", { description: "A CURIE's prefix and local name" }))
 ) {}
 
-/** `CurieParts` on the wire. */
 export declare namespace CurieParts {
+  /**
+   * `CurieParts` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly prefix: string
     readonly local: string
@@ -135,8 +143,12 @@ export const Curie = S.String.check(S.isPattern(/:/, { expected: "a CURIE, prefi
 )
 /** Runtime type of {@link Curie}. */
 export type Curie = typeof Curie.Type
-/** `Curie` on the wire. */
 export declare namespace Curie {
+  /**
+   * `Curie` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 

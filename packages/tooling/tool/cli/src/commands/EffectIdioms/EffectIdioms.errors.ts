@@ -25,8 +25,12 @@ export class EffectIdiomsError extends S.TaggedError<EffectIdiomsError, { readon
   }
 ) {}
 
-/** The encoded classification failure. */
 export declare namespace EffectIdiomsError {
+  /**
+   * The encoded classification failure.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "EffectIdiomsError"
     readonly message: string

@@ -232,8 +232,12 @@ export class CacheSettings extends S.Opaque<CacheSettings, { readonly brand: uni
   }).pipe($I.annotate("CacheSettings", { description: "The shared turbo cache's settings for one run" }))
 ) {}
 
-/** `CacheSettings` on the wire. */
 export declare namespace CacheSettings {
+  /**
+   * `CacheSettings` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly api: string
     readonly team: string
@@ -267,8 +271,12 @@ export class RobotPin extends S.Opaque<RobotPin, { readonly brand: unique symbol
   }).pipe($I.annotate("RobotPin", { description: "The reasoner's pin, as far as CI reads it" }))
 ) {}
 
-/** `RobotPin` on the wire. */
 export declare namespace RobotPin {
+  /**
+   * `RobotPin` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly release?: string | number
     readonly sha256?: string | number
@@ -295,8 +303,12 @@ export class SecurityFinding extends S.Opaque<SecurityFinding, { readonly brand:
   }).pipe($I.annotate("SecurityFinding", { description: "One security candidate on a changed line" }))
 ) {}
 
-/** `SecurityFinding` on the wire. */
 export declare namespace SecurityFinding {
+  /**
+   * `SecurityFinding` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly severity: string
     readonly category: string
@@ -334,8 +346,12 @@ export class SecurityReport extends S.Opaque<SecurityReport, { readonly brand: u
   }).pipe($I.annotate("SecurityReport", { description: "fallow's security report, as the comment reads it" }))
 ) {}
 
-/** `SecurityReport` on the wire. */
 export declare namespace SecurityReport {
+  /**
+   * `SecurityReport` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly security_findings?: ReadonlyArray<SecurityFinding.Encoded> | null
   }
@@ -420,8 +436,12 @@ export class OpenIssue extends S.Opaque<OpenIssue, { readonly brand: unique symb
   }).pipe($I.annotate("OpenIssue", { description: "An open issue or pull request with a label" }))
 ) {}
 
-/** `OpenIssue` on the wire. */
 export declare namespace OpenIssue {
+  /**
+   * `OpenIssue` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly number: number
     readonly pullRequest: boolean
@@ -444,8 +464,12 @@ export class IssueComment extends S.Opaque<IssueComment, { readonly brand: uniqu
   }).pipe($I.annotate("IssueComment", { description: "A comment on an issue or a pull request" }))
 ) {}
 
-/** `IssueComment` on the wire. */
 export declare namespace IssueComment {
+  /**
+   * `IssueComment` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly id: number
     readonly body: string
@@ -482,8 +506,12 @@ export class ReferenceFacts extends S.Opaque<ReferenceFacts, { readonly brand: u
   }).pipe($I.annotate("ReferenceFacts", { description: "What git said for one move of the reference point" }))
 ) {}
 
-/** `ReferenceFacts` on the wire. */
 export declare namespace ReferenceFacts {
+  /**
+   * `ReferenceFacts` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly checked: string
     readonly main?: string
@@ -517,8 +545,12 @@ export class StagingFacts extends S.Opaque<StagingFacts, { readonly brand: uniqu
   }).pipe($I.annotate("StagingFacts", { description: "What GitHub and git said for one turn of staging" }))
 ) {}
 
-/** `StagingFacts` on the wire. */
 export declare namespace StagingFacts {
+  /**
+   * `StagingFacts` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly checked: string
     readonly passed?: string

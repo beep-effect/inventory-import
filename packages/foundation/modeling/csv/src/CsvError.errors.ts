@@ -44,8 +44,12 @@ export class CsvParseError extends S.TaggedError<CsvParseError, { readonly brand
   }
 }
 
-/** `CsvParseError` on the wire. */
 export declare namespace CsvParseError {
+  /**
+   * `CsvParseError` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "CsvParseError"
     readonly diagnostics: A.NonEmptyReadonlyArray<CsvFatal.Encoded>

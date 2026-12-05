@@ -24,7 +24,11 @@ export const ChangeSource = LiteralKit(["Rule", "Model", "Person"]).pipe(
 )
 /** The decoded value of `ChangeSource`. */
 export type ChangeSource = typeof ChangeSource.Type
-/** The encoded value of `ChangeSource`, written out. */
 export declare namespace ChangeSource {
+  /**
+   * The encoded value of `ChangeSource`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Rule" | "Model" | "Person"
 }

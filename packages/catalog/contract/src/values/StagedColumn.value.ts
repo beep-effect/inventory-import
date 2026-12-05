@@ -39,8 +39,12 @@ export class StagedColumn extends S.Opaque<StagedColumn, { readonly brand: uniqu
   )
 ) {}
 
-/** The encoded value of `StagedColumn`, written out. */
 export declare namespace StagedColumn {
+  /**
+   * The encoded value of `StagedColumn`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly index: number
     readonly letter: string

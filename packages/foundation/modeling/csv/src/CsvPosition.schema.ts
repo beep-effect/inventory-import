@@ -51,8 +51,12 @@ export const CsvIndex = S.Int.check(S.isBetween({ minimum: 0, maximum: MAX_TEXT_
  */
 export type CsvIndex = typeof CsvIndex.Type
 
-/** `CsvIndex` on the wire. */
 export declare namespace CsvIndex {
+  /**
+   * `CsvIndex` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = number
 }
 
@@ -72,8 +76,12 @@ export const CsvByteOffset = S.Int.check(S.isBetween({ minimum: 0, maximum: Numb
  */
 export type CsvByteOffset = typeof CsvByteOffset.Type
 
-/** `CsvByteOffset` on the wire. */
 export declare namespace CsvByteOffset {
+  /**
+   * `CsvByteOffset` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = number
 }
 
@@ -114,8 +122,12 @@ export class CsvTextSpan extends S.Opaque<CsvTextSpan, { readonly brand: unique 
     `${span.line + 1}:${span.character + 1}`
 }
 
-/** `CsvTextSpan` on the wire. */
 export declare namespace CsvTextSpan {
+  /**
+   * `CsvTextSpan` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly offset: CsvIndex.Encoded
     readonly length: CsvIndex.Encoded
@@ -141,8 +153,12 @@ export const CsvRecordEnd = LiteralKit(["Lf", "Crlf", "Cr", "EndOfInput"]).pipe(
  */
 export type CsvRecordEnd = typeof CsvRecordEnd.Type
 
-/** `CsvRecordEnd` on the wire. */
 export declare namespace CsvRecordEnd {
+  /**
+   * `CsvRecordEnd` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = "Lf" | "Crlf" | "Cr" | "EndOfInput"
 }
 

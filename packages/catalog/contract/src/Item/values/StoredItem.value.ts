@@ -45,8 +45,12 @@ export class StoredItem extends S.Opaque<StoredItem, { readonly brand: unique sy
     return ItemFields.make(fields)
   }
 }
-/** `StoredItem` on the wire. */
 export declare namespace StoredItem {
+  /**
+   * `StoredItem` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly id: string
     readonly sku: string

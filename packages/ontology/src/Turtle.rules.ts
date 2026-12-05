@@ -43,8 +43,12 @@ export class TurtleRefused extends S.TaggedError<TurtleRefused, { readonly brand
   { reason: S.String.pipe(S.annotateKey({ description: "What the text holds that cannot be read, in one sentence" })) },
   { description: "A Turtle text that cannot be read." }
 ) {}
-/** `TurtleRefused` on the wire. */
 export declare namespace TurtleRefused {
+  /**
+   * `TurtleRefused` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "TurtleRefused"
     readonly reason: string
@@ -70,8 +74,12 @@ export class BlankNode extends S.Opaque<BlankNode, { readonly brand: unique symb
     id: S.String.pipe(S.annotateKey({ description: "The parser's label for it, meaningful within one text only" }))
   }).pipe($I.annotate("BlankNode", { description: "A node with no name of its own" }))
 ) {}
-/** `BlankNode` on the wire. */
 export declare namespace BlankNode {
+  /**
+   * `BlankNode` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Blank"
     readonly id: string
@@ -110,8 +118,12 @@ export const ParsedNode = ParsedKind.mapMembers(() =>
 )
 /** Runtime type of {@link ParsedNode}. */
 export type ParsedNode = typeof ParsedNode.Type
-/** `ParsedNode` on the wire. */
 export declare namespace ParsedNode {
+  /**
+   * `ParsedNode` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = ObjectNode.Encoded | BlankNode.Encoded
 }
 
@@ -137,8 +149,12 @@ export class ParsedTriple extends S.Opaque<ParsedTriple, { readonly brand: uniqu
       ? Triple.makeOption({ subject: triple.subject.iri, predicate: triple.predicate, object: triple.object })
       : O.none()
 }
-/** `ParsedTriple` on the wire. */
 export declare namespace ParsedTriple {
+  /**
+   * `ParsedTriple` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly subject: IriNode.Encoded | BlankNode.Encoded
     readonly predicate: Iri.Encoded

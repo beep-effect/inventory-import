@@ -35,7 +35,11 @@ export const TypedNumberText = S.Trim.pipe(
 )
 /** The decoded value of `TypedNumberText`. */
 export type TypedNumberText = typeof TypedNumberText.Type
-/** The encoded value of `TypedNumberText`, written out. */
 export declare namespace TypedNumberText {
+  /**
+   * The encoded value of `TypedNumberText`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }

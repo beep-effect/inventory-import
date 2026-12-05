@@ -41,8 +41,12 @@ export class ItemFilter extends S.Opaque<ItemFilter, { readonly brand: unique sy
     })
   }).pipe($I.annotate("ItemFilter", { description: "One filter as the data table kit holds it" }))
 ) {}
-/** `ItemFilter` on the wire. */
 export declare namespace ItemFilter {
+  /**
+   * `ItemFilter` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly id: ItemFilterColumn.Encoded
     readonly value: string | ReadonlyArray<string>

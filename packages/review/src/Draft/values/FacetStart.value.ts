@@ -24,8 +24,12 @@ export class FacetStart extends S.Opaque<FacetStart, { readonly brand: unique sy
     n: S.Natural.pipe(S.withConstructorDefault(Effect.succeed(0)), S.withDecodingDefaultTypeKey(Effect.succeed(0)))
   }).pipe($I.annotate("FacetStart", { description: "A new facet group's count" }))
 ) {}
-/** `FacetStart` as it is encoded. */
 export declare namespace FacetStart {
+  /**
+   * `FacetStart` as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly n?: number
   }

@@ -40,8 +40,12 @@ export class XlsxParseError extends S.TaggedError<XlsxParseError, { readonly bra
   }
 }
 
-/** `XlsxParseError` on the wire. */
 export declare namespace XlsxParseError {
+  /**
+   * `XlsxParseError` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "XlsxParseError"
     readonly fatal: XlsxFatal.Encoded
@@ -72,8 +76,12 @@ export class XlsxStringifyError extends S.TaggedError<XlsxStringifyError, { read
   }
 }
 
-/** `XlsxStringifyError` on the wire. */
 export declare namespace XlsxStringifyError {
+  /**
+   * `XlsxStringifyError` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "XlsxStringifyError"
     readonly reason: string

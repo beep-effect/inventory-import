@@ -160,8 +160,12 @@ export class ItemFields extends S.Opaque<ItemFields, { readonly brand: unique sy
   /** An item as it is written: its fields, with at most one preferred vendor. Encoding refuses any other. */
   static readonly toWrite = ItemFields.check(onePreferredAtMost)
 }
-/** `ItemFields` on the wire. */
 export declare namespace ItemFields {
+  /**
+   * `ItemFields` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly sku: string
     readonly name: string

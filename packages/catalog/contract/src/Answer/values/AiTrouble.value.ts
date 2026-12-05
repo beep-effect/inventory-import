@@ -31,7 +31,11 @@ export type ModelTrouble = AiTrouble
 
 /** One of the `AiTrouble` names. */
 export type AiTrouble = typeof AiTrouble.Type
-/** The encoded value of `AiTrouble`, written out. */
 export declare namespace AiTrouble {
+  /**
+   * The encoded value of `AiTrouble`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "NoKey" | "Off" | "Refused" | "Busy" | "BadAnswer" | "Down"
 }

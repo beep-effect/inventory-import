@@ -29,8 +29,12 @@ export class StoredObject extends S.Opaque<StoredObject, { readonly brand: uniqu
   }).pipe($I.annotate("StoredObject", { description: "One object to keep" }))
 ) {}
 
-/** `StoredObject` on the wire. */
 export declare namespace StoredObject {
+  /**
+   * `StoredObject` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly key: string
     readonly bytes: Uint8Array
@@ -53,8 +57,12 @@ export class EraseRequest extends S.Opaque<EraseRequest, { readonly brand: uniqu
   }).pipe($I.annotate("EraseRequest", { description: "The objects to delete, and their tombstone" }))
 ) {}
 
-/** `EraseRequest` on the wire. */
 export declare namespace EraseRequest {
+  /**
+   * `EraseRequest` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly keys: ReadonlyArray<string>
     readonly tombstone: Tombstone.Encoded

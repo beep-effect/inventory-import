@@ -60,8 +60,12 @@ export class AiRoute extends S.Opaque<AiRoute, { readonly brand: unique symbol }
   }).pipe($I.annotate("AiRoute", { description: "One provider in the order the server tries them." }))
 ) {}
 
-/** The encoded form of `AiRoute`. */
 export declare namespace AiRoute {
+  /**
+   * The encoded form of `AiRoute`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly provider: AiProvider.Encoded
     readonly model: string
@@ -98,8 +102,12 @@ export class AiStatus extends S.Opaque<AiStatus, { readonly brand: unique symbol
   )
 ) {}
 
-/** The encoded form of `AiStatus`. */
 export declare namespace AiStatus {
+  /**
+   * The encoded form of `AiStatus`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly available: boolean
     readonly provider: AiProvider.Encoded | "None"
@@ -135,8 +143,12 @@ export class SystemStatus extends S.Opaque<SystemStatus, { readonly brand: uniqu
   )
 ) {}
 
-/** The encoded form of `SystemStatus`. */
 export declare namespace SystemStatus {
+  /**
+   * The encoded form of `SystemStatus`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly database: { readonly ok: boolean; readonly activityCount: number }
     readonly ai: AiStatus.Encoded
@@ -180,8 +192,12 @@ export class AiCheck extends S.Opaque<AiCheck, { readonly brand: unique symbol }
   )
 ) {}
 
-/** The encoded form of `AiCheck`. */
 export declare namespace AiCheck {
+  /**
+   * The encoded form of `AiCheck`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly model: string
     readonly reply: string

@@ -74,8 +74,12 @@ export class SavedProgress extends S.Opaque<SavedProgress, { readonly brand: uni
   /** Progress at its first save: the upload step, nothing chosen or decided yet. */
   static readonly first = (savedAt: DateTime.Utc): SavedProgress => SavedProgress.make({ savedAt })
 }
-/** `SavedProgress` as it is stored. */
 export declare namespace SavedProgress {
+  /**
+   * `SavedProgress` as it is stored.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly version: 1
     readonly step: ProgressStep.Encoded

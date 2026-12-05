@@ -74,8 +74,12 @@ export class Why extends S.Opaque<Why, { readonly brand: unique symbol }>()(
       A.findFirstIndex(Why.choiceValues(fix), (candidate) => candidate === value)
   )
 }
-/** `Why` as it is encoded. */
 export declare namespace Why {
+  /**
+   * `Why` as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly basis: string
     readonly detail?: string

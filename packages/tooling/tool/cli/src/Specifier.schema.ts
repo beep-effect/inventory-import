@@ -43,8 +43,12 @@ export const ModuleSpecifierKind = LiteralKit(["Relative", "Builtin", "Alias", "
 /** The decoded value of `ModuleSpecifierKind`. */
 export type ModuleSpecifierKind = typeof ModuleSpecifierKind.Type
 
-/** The encoded value of `ModuleSpecifierKind`, written out. */
 export declare namespace ModuleSpecifierKind {
+  /**
+   * The encoded value of `ModuleSpecifierKind`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Relative" | "Builtin" | "Alias" | "Package" | "Absolute"
 }
 
@@ -87,8 +91,12 @@ export class RelativeSpecifier extends S.Opaque<RelativeSpecifier, { readonly br
   }).pipe($I.annotate("RelativeSpecifier", { description: "A path from the importing file" }))
 ) {}
 
-/** The encoded value of `RelativeSpecifier`, written out. */
 export declare namespace RelativeSpecifier {
+  /**
+   * The encoded value of `RelativeSpecifier`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Relative"
     readonly written: string
@@ -114,8 +122,12 @@ export class BuiltinSpecifier extends S.Opaque<BuiltinSpecifier, { readonly bran
   }).pipe($I.annotate("BuiltinSpecifier", { description: "A runtime's built-in module" }))
 ) {}
 
-/** The encoded value of `BuiltinSpecifier`, written out. */
 export declare namespace BuiltinSpecifier {
+  /**
+   * The encoded value of `BuiltinSpecifier`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Builtin"
     readonly written: string
@@ -143,8 +155,12 @@ export class AliasSpecifier extends S.Opaque<AliasSpecifier, { readonly brand: u
   }).pipe($I.annotate("AliasSpecifier", { description: "A name the build maps to a path" }))
 ) {}
 
-/** The encoded value of `AliasSpecifier`, written out. */
 export declare namespace AliasSpecifier {
+  /**
+   * The encoded value of `AliasSpecifier`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Alias"
     readonly written: string
@@ -172,8 +188,12 @@ export class PackageSpecifier extends S.Opaque<PackageSpecifier, { readonly bran
   }).pipe($I.annotate("PackageSpecifier", { description: "A package and a path inside it" }))
 ) {}
 
-/** The encoded value of `PackageSpecifier`, written out. */
 export declare namespace PackageSpecifier {
+  /**
+   * The encoded value of `PackageSpecifier`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Package"
     readonly written: string
@@ -199,8 +219,12 @@ export class AbsoluteSpecifier extends S.Opaque<AbsoluteSpecifier, { readonly br
   }).pipe($I.annotate("AbsoluteSpecifier", { description: "A specifier that is no path, built-in, alias or package" }))
 ) {}
 
-/** The encoded value of `AbsoluteSpecifier`, written out. */
 export declare namespace AbsoluteSpecifier {
+  /**
+   * The encoded value of `AbsoluteSpecifier`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Absolute"
     readonly written: string
@@ -227,8 +251,12 @@ export const ModuleSpecifierParts = ModuleSpecifierKind.mapMembers(() =>
 /** The decoded value of `ModuleSpecifierParts`. */
 export type ModuleSpecifierParts = typeof ModuleSpecifierParts.Type
 
-/** The encoded value of `ModuleSpecifierParts`, written out. */
 export declare namespace ModuleSpecifierParts {
+  /**
+   * The encoded value of `ModuleSpecifierParts`, written out.
+   *
+   * @category models
+   */
   export type Encoded =
     | RelativeSpecifier.Encoded
     | BuiltinSpecifier.Encoded
@@ -290,8 +318,12 @@ export const ModuleSpecifier = S.String.pipe(
 /** The decoded value of `ModuleSpecifier`. */
 export type ModuleSpecifier = typeof ModuleSpecifier.Type
 
-/** The encoded value of `ModuleSpecifier`, written out. */
 export declare namespace ModuleSpecifier {
+  /**
+   * The encoded value of `ModuleSpecifier`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -366,8 +398,12 @@ export const DependencySpecKind = LiteralKit(["Workspace", "Catalog", "Version",
 /** The decoded value of `DependencySpecKind`. */
 export type DependencySpecKind = typeof DependencySpecKind.Type
 
-/** The encoded value of `DependencySpecKind`, written out. */
 export declare namespace DependencySpecKind {
+  /**
+   * The encoded value of `DependencySpecKind`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Workspace" | "Catalog" | "Version" | "Local" | "Address" | "Other"
 }
 
@@ -410,8 +446,12 @@ export class WorkspaceSpec extends S.Opaque<WorkspaceSpec, { readonly brand: uni
   }).pipe($I.annotate("WorkspaceSpec", { description: "A reference to a workspace package" }))
 ) {}
 
-/** The encoded value of `WorkspaceSpec`, written out. */
 export declare namespace WorkspaceSpec {
+  /**
+   * The encoded value of `WorkspaceSpec`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Workspace"
     readonly written: string
@@ -436,8 +476,12 @@ export class CatalogSpec extends S.Opaque<CatalogSpec, { readonly brand: unique 
   }).pipe($I.annotate("CatalogSpec", { description: "A reference to the catalog" }))
 ) {}
 
-/** The encoded value of `CatalogSpec`, written out. */
 export declare namespace CatalogSpec {
+  /**
+   * The encoded value of `CatalogSpec`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Catalog"
     readonly written: string
@@ -463,8 +507,12 @@ export class VersionSpec extends S.Opaque<VersionSpec, { readonly brand: unique 
   }).pipe($I.annotate("VersionSpec", { description: "One version, exact or led by ^ or ~" }))
 ) {}
 
-/** The encoded value of `VersionSpec`, written out. */
 export declare namespace VersionSpec {
+  /**
+   * The encoded value of `VersionSpec`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Version"
     readonly written: string
@@ -490,8 +538,12 @@ export class LocalSpec extends S.Opaque<LocalSpec, { readonly brand: unique symb
   }).pipe($I.annotate("LocalSpec", { description: "A package on disk" }))
 ) {}
 
-/** The encoded value of `LocalSpec`, written out. */
 export declare namespace LocalSpec {
+  /**
+   * The encoded value of `LocalSpec`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Local"
     readonly written: string
@@ -514,8 +566,12 @@ export class AddressSpec extends S.Opaque<AddressSpec, { readonly brand: unique 
   )
 ) {}
 
-/** The encoded value of `AddressSpec`, written out. */
 export declare namespace AddressSpec {
+  /**
+   * The encoded value of `AddressSpec`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Address"
     readonly written: string
@@ -537,8 +593,12 @@ export class OtherSpec extends S.Opaque<OtherSpec, { readonly brand: unique symb
   )
 ) {}
 
-/** The encoded value of `OtherSpec`, written out. */
 export declare namespace OtherSpec {
+  /**
+   * The encoded value of `OtherSpec`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Other"
     readonly written: string
@@ -564,8 +624,12 @@ export const DependencySpecParts = DependencySpecKind.mapMembers(() =>
 /** The decoded value of `DependencySpecParts`. */
 export type DependencySpecParts = typeof DependencySpecParts.Type
 
-/** The encoded value of `DependencySpecParts`, written out. */
 export declare namespace DependencySpecParts {
+  /**
+   * The encoded value of `DependencySpecParts`, written out.
+   *
+   * @category models
+   */
   export type Encoded =
     | WorkspaceSpec.Encoded
     | CatalogSpec.Encoded
@@ -623,7 +687,11 @@ export const DependencySpec = S.String.pipe(
 /** The decoded value of `DependencySpec`. */
 export type DependencySpec = typeof DependencySpec.Type
 
-/** The encoded value of `DependencySpec`, written out. */
 export declare namespace DependencySpec {
+  /**
+   * The encoded value of `DependencySpec`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }

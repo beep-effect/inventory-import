@@ -38,8 +38,12 @@ export class KindGuide extends S.Opaque<KindGuide, { readonly brand: unique symb
   }).pipe($I.annotate("KindGuide", { description: "The one file of a kind to copy and the laws that hold it" }))
 ) {}
 
-/** The encoded value of `KindGuide`, written out. */
 export declare namespace KindGuide {
+  /**
+   * The encoded value of `KindGuide`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly copy?: string
     readonly laws: A.NonEmptyReadonlyArray<string>

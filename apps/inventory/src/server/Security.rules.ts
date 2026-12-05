@@ -103,8 +103,12 @@ export class UnreadablePage extends S.TaggedError<UnreadablePage, { readonly bra
   { description: "The API reference page could not be read to hash its scripts: its body failed as it was read." }
 ) {}
 
-/** The encoded form of `UnreadablePage`. */
 export declare namespace UnreadablePage {
+  /**
+   * The encoded form of `UnreadablePage`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "UnreadablePage"
     readonly cause: S.Json
@@ -233,8 +237,12 @@ export const SafeRedirectPath = S.String.check(
 /** The path {@link SafeRedirectPath} keeps. */
 export type SafeRedirectPath = typeof SafeRedirectPath.Type
 
-/** The text it is read from. */
 export declare namespace SafeRedirectPath {
+  /**
+   * The text it is read from.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 

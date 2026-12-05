@@ -27,8 +27,12 @@ export const RevertHow = LiteralKit(["Undo", "Reject"]).pipe(
   })
 )
 export type RevertHow = typeof RevertHow.Type
-/** `RevertHow` as it is encoded. */
 export declare namespace RevertHow {
+  /**
+   * `RevertHow` as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = "Undo" | "Reject"
 }
 
@@ -57,8 +61,12 @@ export const ActionType = LiteralKit([
 
 /** The decoded value of `ActionType`. */
 export type ActionType = typeof ActionType.Type
-/** `ActionType` as it is encoded. */
 export declare namespace ActionType {
+  /**
+   * `ActionType` as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded =
     | "Accept"
     | "AcceptGroup"

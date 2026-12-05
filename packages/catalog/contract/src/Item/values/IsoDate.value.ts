@@ -86,8 +86,12 @@ export const IsoDate = DayText.pipe(
 )
 /** The decoded value of `IsoDate`. */
 export type IsoDate = typeof IsoDate.Type
-/** The encoded value of `IsoDate`, written out. */
 export declare namespace IsoDate {
+  /**
+   * The encoded value of `IsoDate`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 

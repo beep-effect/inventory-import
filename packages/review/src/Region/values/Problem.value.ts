@@ -144,8 +144,12 @@ export class Problem extends S.Opaque<Problem, { readonly brand: unique symbol }
     return O.match(problem.ask, { onNone: () => "Choose", onSome: (ask) => ask })
   }
 }
-/** `Problem` as it is encoded. */
 export declare namespace Problem {
+  /**
+   * `Problem` as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: string
     readonly tone?: ProblemTone.Encoded

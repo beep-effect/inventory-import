@@ -105,8 +105,12 @@ export const notImported = (counts: Pick<Counts, "needs" | "cannot" | "out" | "s
 
 /** The decoded value of `Counts`. */
 export type Counts = typeof Counts.Type
-/** `Counts` as it is encoded. */
 export declare namespace Counts {
+  /**
+   * `Counts` as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly total: number
     readonly needs: number

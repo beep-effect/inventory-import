@@ -96,8 +96,12 @@ export class Count extends S.Class<Count, { readonly brand: unique symbol }>($I.
   { description: "How many mutants are of one class" }
 ) {}
 
-/** `Count` as it is written. */
 export declare namespace Count {
+  /**
+   * `Count` as it is written.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly name: TrialClass.Encoded
     readonly count: number

@@ -78,8 +78,12 @@ export class CatalogColumn extends S.Opaque<CatalogColumn, { readonly brand: uni
     .pipe($I.annotate("CatalogColumn", { description: "One column of a table as the assistant may use it" }))
 ) {}
 
-/** The encoded value of `CatalogColumn`, written out. */
 export declare namespace CatalogColumn {
+  /**
+   * The encoded value of `CatalogColumn`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly id: ColumnId.Encoded
     readonly label: string

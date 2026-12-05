@@ -34,8 +34,12 @@ export class AlchemyBlock extends S.Class<AlchemyBlock, { readonly brand: unique
   { description: "One block of Alchemy the code imports" }
 ) {}
 
-/** `AlchemyBlock` as it is written. */
 export declare namespace AlchemyBlock {
+  /**
+   * `AlchemyBlock` as it is written.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly module: string
     readonly path: ReadonlyArray<string>
@@ -60,8 +64,12 @@ export class NpmDist extends S.Class<NpmDist, { readonly brand: unique symbol }>
   { description: "Where npm serves one version's tarball, and its hash" }
 ) {}
 
-/** `NpmDist` as it is written. */
 export declare namespace NpmDist {
+  /**
+   * `NpmDist` as it is written.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly tarball: string
     readonly integrity: string
@@ -82,8 +90,12 @@ export class NpmVersion extends S.Class<NpmVersion, { readonly brand: unique sym
   { description: "One version of a package, as npm lists it" }
 ) {}
 
-/** `NpmVersion` as it is written. */
 export declare namespace NpmVersion {
+  /**
+   * `NpmVersion` as it is written.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly dist: NpmDist.Encoded
   }
@@ -108,8 +120,12 @@ export class NpmPackument extends S.Class<NpmPackument, { readonly brand: unique
   { description: "A package as npm's registry lists it" }
 ) {}
 
-/** `NpmPackument` as it is written. */
 export declare namespace NpmPackument {
+  /**
+   * `NpmPackument` as it is written.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly "dist-tags": { readonly [tag: string]: string }
     readonly versions: { readonly [version: string]: NpmVersion.Encoded }
@@ -134,8 +150,12 @@ export class AlchemyRelease extends S.Class<AlchemyRelease, { readonly brand: un
   { description: "One release of an Alchemy package the code's blocks are read against" }
 ) {}
 
-/** `AlchemyRelease` as it is written. */
 export declare namespace AlchemyRelease {
+  /**
+   * `AlchemyRelease` as it is written.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly name: string
     readonly version: string
@@ -159,8 +179,12 @@ export const BlockMissing = LiteralKit(["NoModule", "NoName"]).pipe(
 /** The decoded value of `BlockMissing`. */
 export type BlockMissing = typeof BlockMissing.Type
 
-/** `BlockMissing` as it is written. */
 export declare namespace BlockMissing {
+  /**
+   * `BlockMissing` as it is written.
+   *
+   * @category models
+   */
   export type Encoded = "NoModule" | "NoName"
 }
 
@@ -182,8 +206,12 @@ export class CeilingGap extends S.Class<CeilingGap, { readonly brand: unique sym
   { description: "One block of Alchemy a release does not hold" }
 ) {}
 
-/** `CeilingGap` as it is written. */
 export declare namespace CeilingGap {
+  /**
+   * `CeilingGap` as it is written.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly block: AlchemyBlock.Encoded
     readonly missing: BlockMissing.Encoded

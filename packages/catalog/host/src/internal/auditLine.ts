@@ -41,8 +41,12 @@ export class Line extends S.Opaque<Line, { readonly brand: unique symbol }>()(
     at: D1Instant
   }).pipe($I.annotate("Line", { description: "One audit line as the activity table holds it" }))
 ) {}
-/** `Line` as the statement sends it. */
 export declare namespace Line {
+  /**
+   * The audit event columns bound to the insert statement.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly id: ActivityId.Encoded
     readonly org: OrganizationId.Encoded
@@ -99,11 +103,14 @@ export const ActivityLine = Line.pipe(
   $I.annotate("ActivityLine", { description: "An activity as the activity table holds it" })
 )
 
-/** The decoded value of `ActivityLine`. */
 export type ActivityLine = typeof ActivityLine.Type
 
-/** `ActivityLine` as the statement sends it. */
 export declare namespace ActivityLine {
+  /**
+   * The stored audit line returned by an activity query.
+   *
+   * @category models
+   */
   export type Encoded = Line.Encoded
 }
 

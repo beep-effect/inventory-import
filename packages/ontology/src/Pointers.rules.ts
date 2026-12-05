@@ -82,8 +82,12 @@ export class RecordEntry extends S.Opaque<RecordEntry, { readonly brand: unique 
     as: S.tag("record")
   }).pipe($I.annotate("RecordEntry", { description: "An enrolled record that points at one class" }))
 ) {}
-/** `RecordEntry` on the wire. */
 export declare namespace RecordEntry {
+  /**
+   * `RecordEntry` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly file: string
     readonly export: string
@@ -100,8 +104,12 @@ export class SchemeEntry extends S.Opaque<SchemeEntry, { readonly brand: unique 
     as: S.tag("scheme")
   }).pipe($I.annotate("SchemeEntry", { description: "An enrolled union of literals that points at one scheme" }))
 ) {}
-/** `SchemeEntry` on the wire. */
 export declare namespace SchemeEntry {
+  /**
+   * `SchemeEntry` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly file: string
     readonly export: string
@@ -149,8 +157,12 @@ export class CollectionEntry extends S.Opaque<CollectionEntry, { readonly brand:
     of: CollectionReference
   }).pipe($I.annotate("CollectionEntry", { description: "An enrolled array of one record's variant" }))
 ) {}
-/** `CollectionEntry` on the wire. */
 export declare namespace CollectionEntry {
+  /**
+   * `CollectionEntry` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly file: string
     readonly export: string
@@ -172,8 +184,12 @@ export class NoTermEntry extends S.Opaque<NoTermEntry, { readonly brand: unique 
     as: S.tag("noTerm")
   }).pipe($I.annotate("NoTermEntry", { description: "An enrolled export that stands for no term, and says why" }))
 ) {}
-/** `NoTermEntry` on the wire. */
 export declare namespace NoTermEntry {
+  /**
+   * `NoTermEntry` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly file: string
     readonly export: string
@@ -203,8 +219,12 @@ export const EnrolmentEntry = EntryKind.mapMembers(() =>
 )
 /** Runtime type of {@link EnrolmentEntry}. */
 export type EnrolmentEntry = typeof EnrolmentEntry.Type
-/** `EnrolmentEntry` on the wire. */
 export declare namespace EnrolmentEntry {
+  /**
+   * `EnrolmentEntry` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = RecordEntry.Encoded | SchemeEntry.Encoded | CollectionEntry.Encoded | NoTermEntry.Encoded
 }
 
@@ -214,8 +234,12 @@ export const Enrolment = S.Array(EnrolmentEntry.annotateKey({ description: "One 
 )
 /** Runtime type of {@link Enrolment}. */
 export type Enrolment = typeof Enrolment.Type
-/** `Enrolment` on the wire. */
 export declare namespace Enrolment {
+  /**
+   * `Enrolment` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = ReadonlyArray<EnrolmentEntry.Encoded>
 }
 
@@ -246,8 +270,12 @@ export const PointerRule = LiteralKit([
 ]).pipe($I.annotate("PointerRule", { description: "A rule of gate 5" }))
 /** Runtime type of {@link PointerRule}. */
 export type PointerRule = typeof PointerRule.Type
-/** `PointerRule` on the wire. */
 export declare namespace PointerRule {
+  /**
+   * `PointerRule` on the wire.
+   *
+   * @category models
+   */
   export type Encoded =
     | "P1"
     | "P2"
@@ -275,8 +303,12 @@ export class PointerFinding extends S.Opaque<PointerFinding, { readonly brand: u
     detail: S.String.pipe(S.annotateKey({ description: "What is wrong, in one sentence" }))
   }).pipe($I.annotate("PointerFinding", { description: "One broken rule of gate 5" }))
 ) {}
-/** `PointerFinding` on the wire. */
 export declare namespace PointerFinding {
+  /**
+   * `PointerFinding` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly rule: PointerRule.Encoded
     readonly entry: string
@@ -293,8 +325,12 @@ export class Placement extends S.Opaque<Placement, { readonly brand: unique symb
     mark: MarkReading.pipe(S.annotateKey({ description: "The mark the field must carry" }))
   }).pipe($I.annotate("Placement", { description: "The mark one field of an enrolled record must carry" }))
 ) {}
-/** `Placement` on the wire. */
 export declare namespace Placement {
+  /**
+   * `Placement` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly entry: string
     readonly field: string
@@ -320,8 +356,12 @@ export class PointerInput extends S.Opaque<PointerInput, { readonly brand: uniqu
     ).pipe(S.annotateKey({ description: "The expected field placements" }))
   }).pipe($I.annotate("PointerInput", { description: "The vocabulary and metadata inspected by gate 5" }))
 ) {}
-/** `PointerInput` on the wire. */
 export declare namespace PointerInput {
+  /**
+   * `PointerInput` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly vocabulary: Vocabulary.Encoded
     readonly prefix: string
@@ -418,8 +458,12 @@ export const ConceptLocal = S.String.check(
 )
 /** Runtime type of {@link ConceptLocal}. */
 export type ConceptLocal = typeof ConceptLocal.Type
-/** `ConceptLocal` on the wire. */
 export declare namespace ConceptLocal {
+  /**
+   * `ConceptLocal` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 

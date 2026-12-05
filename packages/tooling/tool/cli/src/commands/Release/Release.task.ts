@@ -92,8 +92,12 @@ export const CommitSha = S.String.check(
 /** The decoded value of `CommitSha`. */
 export type CommitSha = typeof CommitSha.Type
 
-/** The encoded value of `CommitSha`, written out. */
 export declare namespace CommitSha {
+  /**
+   * The encoded value of `CommitSha`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -473,8 +477,12 @@ export class ReleaseStopped extends S.TaggedError<ReleaseStopped, { readonly bra
   { finding: ReleaseFinding.pipe(S.annotateKey({ description: "Why the release stopped" })) },
   { description: "A release that a guard stopped" }
 ) {}
-/** `ReleaseStopped` on the wire. */
 export declare namespace ReleaseStopped {
+  /**
+   * `ReleaseStopped` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "ReleaseStopped"
     readonly finding: ReleaseFinding.Encoded

@@ -36,6 +36,11 @@ const ChangeDecider = LiteralKit(["Person", "Rule"]).pipe(
     description: "Who settled a cell change"
   })
 )
+/**
+ * The field codecs shared by current and historical change records.
+ *
+ * @category constants
+ */
 export const storedChange = {
   field: Field,
   from: S.String.pipe($I.annotate("From", { description: "The item field's value before the stored change." })),
@@ -159,5 +164,10 @@ export declare namespace ChangeInsert {
     readonly how: ChangeHow | ChangeHowWords
     readonly basisFormat?: null
   }
+  /**
+   * The columns bound for a current change or a change from the recorded history.
+   *
+   * @category models
+   */
   export type Encoded = Recorded | Historical
 }

@@ -32,8 +32,12 @@ export class Sent extends S.Opaque<Sent, { readonly brand: unique symbol }>()(
     })
   )
 ) {}
-/** Command metadata as encoded by `Sent`. */
 export declare namespace Sent {
+  /**
+   * Command metadata as encoded by `Sent`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly commandId: RequestId.Encoded
   }
@@ -62,8 +66,12 @@ export class PredictAt extends S.Opaque<PredictAt, { readonly brand: unique symb
     })
   )
 ) {}
-/** Prediction metadata as encoded by `PredictAt`. */
 export declare namespace PredictAt {
+  /**
+   * Prediction metadata as encoded by `PredictAt`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly now: DateTime.Utc
     readonly version: number

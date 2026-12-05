@@ -64,8 +64,12 @@ export const ModuleFault = LiteralKit(["Root", "Stray", "Deep", "LooseValue", "N
  */
 export type ModuleFault = typeof ModuleFault.Type
 
-/** The encoded value of `ModuleFault`, written out. */
 export declare namespace ModuleFault {
+  /**
+   * The encoded value of `ModuleFault`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Root" | "Stray" | "Deep" | "LooseValue" | "NotAValue" | "Test"
 }
 
@@ -111,8 +115,12 @@ export class ModulePackage extends S.Opaque<ModulePackage, { readonly brand: uni
   )
 ) {}
 
-/** The encoded value of `ModulePackage`, written out. */
 export declare namespace ModulePackage {
+  /**
+   * The encoded value of `ModulePackage`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly dir: string
     readonly sourceRoot: string
@@ -141,8 +149,12 @@ export class Misplaced extends S.Opaque<Misplaced, { readonly brand: unique symb
   }).pipe($I.annotate("Misplaced", { description: "A file of a module package that sits in the wrong place" }))
 ) {}
 
-/** The encoded value of `Misplaced`, written out. */
 export declare namespace Misplaced {
+  /**
+   * The encoded value of `Misplaced`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly fault: ModuleFault.Encoded
     readonly goes: string
@@ -199,8 +211,12 @@ export const ModuleName = S.String.check(
 /** The decoded value of `ModuleName`. */
 export type ModuleName = typeof ModuleName.Type
 
-/** The encoded value of `ModuleName`, written out. */
 export declare namespace ModuleName {
+  /**
+   * The encoded value of `ModuleName`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 

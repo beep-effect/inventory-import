@@ -36,8 +36,12 @@ export const UploadDiscardKind = LiteralKit(["Discarded", "NothingToDiscard"]).p
 )
 /** The decoded value of `UploadDiscardKind`. */
 export type UploadDiscardKind = typeof UploadDiscardKind.Type
-/** `UploadDiscardKind` on the wire. */
 export declare namespace UploadDiscardKind {
+  /**
+   * `UploadDiscardKind` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = "Discarded" | "NothingToDiscard"
 }
 
@@ -72,8 +76,12 @@ export const UploadDiscard = UploadDiscardKind.mapMembers(() => Tuple.make(Uploa
 )
 /** The decoded value of `UploadDiscard`. */
 export type UploadDiscard = typeof UploadDiscard.Type
-/** `UploadDiscard` on the wire. */
 export declare namespace UploadDiscard {
+  /**
+   * `UploadDiscard` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = { readonly kind: "Discarded" } | { readonly kind: "NothingToDiscard" }
 }
 
@@ -188,8 +196,12 @@ export const UploadStart = UploadStartWire.pipe(
 )
 /** The decoded value of `UploadStart`: the start of an upload. */
 export type UploadStart = typeof UploadStart.Type
-/** `UploadStart` on the wire. */
 export declare namespace UploadStart {
+  /**
+   * `UploadStart` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly key: string
     readonly head: UploadHead.Encoded
@@ -219,8 +231,12 @@ export class UploadChunk extends S.Opaque<UploadChunk, { readonly brand: unique 
       .annotateKey({ description: `The piece's rows, in file order: 1 to ${chunkRows}` })
   }).pipe($I.annotate("UploadChunk", { description: "One piece of an upload's rows, in file order" }))
 ) {}
-/** `UploadChunk` on the wire. */
 export declare namespace UploadChunk {
+  /**
+   * `UploadChunk` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly seq: number
     readonly rows: ReadonlyArray<StagedRow.Encoded>

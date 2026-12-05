@@ -60,8 +60,12 @@ export class FallowConfig extends S.Class<FallowConfig, { readonly brand: unique
   }
 ) {}
 
-/** `FallowConfig` as the file writes it. */
 export declare namespace FallowConfig {
+  /**
+   * `FallowConfig` as the file writes it.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly ignorePatterns?: ReadonlyArray<string>
     readonly typeAware?: { readonly projects?: ReadonlyArray<string> }
@@ -97,8 +101,12 @@ export class ProjectFiles extends S.Class<ProjectFiles, { readonly brand: unique
     O.exists(project.files, A.isReadonlyArrayEmpty) && O.isNone(project.include)
 }
 
-/** `ProjectFiles` as a tsconfig writes it. */
 export declare namespace ProjectFiles {
+  /**
+   * `ProjectFiles` as a tsconfig writes it.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly files?: ReadonlyArray<string>
     readonly include?: ReadonlyArray<string>
@@ -138,8 +146,12 @@ export const FallowProjectsFinding = S.TaggedUnion({
  * @category models
  */
 export type FallowProjectsFinding = typeof FallowProjectsFinding.Type
-/** `FallowProjectsFinding` encoded. */
 export declare namespace FallowProjectsFinding {
+  /**
+   * `FallowProjectsFinding` encoded.
+   *
+   * @category models
+   */
   export type Encoded =
     | { readonly _tag: "Named"; readonly count: number }
     | { readonly _tag: "Refused" }

@@ -82,8 +82,12 @@ export const FileClass = LiteralKit(["Public", "Internal", "Test", "Vendored", "
  */
 export type FileClass = typeof FileClass.Type
 
-/** The encoded value of `FileClass`, written out. */
 export declare namespace FileClass {
+  /**
+   * The encoded value of `FileClass`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Public" | "Internal" | "Test" | "Vendored" | "Generated"
 }
 
@@ -114,8 +118,12 @@ export class Break extends S.Opaque<Break, { readonly brand: unique symbol }>()(
   }).pipe($I.annotate("Break", { description: "One place that breaks one rule of the public-surface standard" }))
 ) {}
 
-/** The encoded value of `Break`, written out. */
 export declare namespace Break {
+  /**
+   * The encoded value of `Break`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly rule: InternalsRule.Encoded
     readonly dir: string

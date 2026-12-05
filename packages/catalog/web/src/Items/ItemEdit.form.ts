@@ -179,8 +179,12 @@ export class ItemBoxes extends S.Opaque<ItemBoxes, { readonly brand: unique symb
   }).pipe($I.annotate("ItemBoxes", { description: "The item editor's boxes, each read as the import reads a cell" }))
 ) {}
 
-/** What the item editor holds as typed: the text of each box and the choices as they are. */
 export declare namespace ItemBoxes {
+  /**
+   * What the item editor holds as typed: the text of each box and the choices as they are.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly name: string
     readonly category: Category.Encoded
@@ -213,8 +217,12 @@ export class EditedItem extends S.Opaque<EditedItem, { readonly brand: unique sy
   )
 ) {}
 
-/** `EditedItem` as it is encoded: the edit on the wire, without its revision. */
 export declare namespace EditedItem {
+  /**
+   * `EditedItem` as it is encoded: the edit on the wire, without its revision.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly name: string
     readonly description: string | null
@@ -261,8 +269,12 @@ export const ItemEditForm = ItemBoxes.pipe(
 /** The values the item editor's boxes read into. */
 export type ItemEditForm = typeof ItemEditForm.Type
 
-/** What the item editor holds as typed. */
 export declare namespace ItemEditForm {
+  /**
+   * What the item editor holds as typed.
+   *
+   * @category models
+   */
   export type Encoded = ItemBoxes.Encoded
 }
 

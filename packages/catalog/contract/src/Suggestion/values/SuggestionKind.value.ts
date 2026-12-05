@@ -25,7 +25,11 @@ export const SuggestionKind = LiteralKit(["Name", "Category", "Column"]).pipe(
 )
 /** The decoded value of `SuggestionKind`. */
 export type SuggestionKind = typeof SuggestionKind.Type
-/** The encoded value of `SuggestionKind`, written out. */
 export declare namespace SuggestionKind {
+  /**
+   * The encoded value of `SuggestionKind`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Name" | "Category" | "Column"
 }

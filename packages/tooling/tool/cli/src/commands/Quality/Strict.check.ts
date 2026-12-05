@@ -58,8 +58,12 @@ export class Finding extends S.Class<Finding, { readonly brand: unique symbol }>
   },
   { description: "One finding of the Effect diagnostics: where, and which rule" }
 ) {}
-/** `Finding` on the wire. */
 export declare namespace Finding {
+  /**
+   * `Finding` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly file: string
     readonly line: number

@@ -28,8 +28,12 @@ export class LintFixStep extends S.Opaque<LintFixStep, { readonly brand: unique 
     args: S.Array(S.String).pipe(S.annotateKey({ description: "Its flags, then the files it is given" }))
   }).pipe($I.annotate("LintFixStep", { description: "One fixer run over a batch of files" }))
 ) {}
-/** `LintFixStep` on the wire. */
 export declare namespace LintFixStep {
+  /**
+   * `LintFixStep` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly label: string
     readonly tool: string
@@ -52,8 +56,12 @@ export class LintFixInput extends S.Opaque<LintFixInput, { readonly brand: uniqu
     full: S.Boolean.pipe(S.annotateKey({ description: "Every file git knows, not only the changed ones" }))
   }).pipe($I.annotate("LintFixInput", { description: "The files lint:fix is given" }))
 ) {}
-/** `LintFixInput` on the wire. */
 export declare namespace LintFixInput {
+  /**
+   * `LintFixInput` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly files: ReadonlyArray<string>
     readonly full: boolean
@@ -75,8 +83,12 @@ export class LintFixPlan extends S.Opaque<LintFixPlan, { readonly brand: unique 
     sentence: S.String.pipe(S.annotateKey({ description: "The scope printed before the steps" }))
   }).pipe($I.annotate("LintFixPlan", { description: "What lint:fix runs and over which files" }))
 ) {}
-/** `LintFixPlan` on the wire. */
 export declare namespace LintFixPlan {
+  /**
+   * `LintFixPlan` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly steps: ReadonlyArray<LintFixStep.Encoded>
     readonly sentence: string

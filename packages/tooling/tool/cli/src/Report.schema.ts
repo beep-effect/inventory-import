@@ -32,8 +32,12 @@ export const Stream = LiteralKit(["Out", "Err"]).pipe(
 /** The decoded value of `Stream`. */
 export type Stream = typeof Stream.Type
 
-/** The encoded value of `Stream`, written out. */
 export declare namespace Stream {
+  /**
+   * The encoded value of `Stream`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Out" | "Err"
 }
 
@@ -54,8 +58,12 @@ export class Line extends S.Class<Line, { readonly brand: unique symbol }>($I.id
   { description: "One printed line and the stream it goes to" }
 ) {}
 
-/** The encoded value of `Line`, written out. */
 export declare namespace Line {
+  /**
+   * The encoded value of `Line`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly to: Stream.Encoded
     readonly text: string
@@ -79,8 +87,12 @@ export class Report extends S.Class<Report, { readonly brand: unique symbol }>($
   { description: "The lines a rule prints and whether it failed" }
 ) {}
 
-/** The encoded value of `Report`, written out. */
 export declare namespace Report {
+  /**
+   * The encoded value of `Report`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly lines: ReadonlyArray<Line.Encoded>
     readonly failed: boolean

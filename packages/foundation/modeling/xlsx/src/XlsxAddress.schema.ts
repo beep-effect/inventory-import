@@ -47,8 +47,12 @@ export const XlsxColumn = S.Int.check(S.isBetween({ minimum: 0, maximum: MAX_COL
  */
 export type XlsxColumn = typeof XlsxColumn.Type
 
-/** `XlsxColumn` on the wire. */
 export declare namespace XlsxColumn {
+  /**
+   * `XlsxColumn` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = number
 }
 
@@ -68,8 +72,12 @@ export const XlsxRowNumber = S.Int.check(S.isBetween({ minimum: 1, maximum: MAX_
  */
 export type XlsxRowNumber = typeof XlsxRowNumber.Type
 
-/** `XlsxRowNumber` on the wire. */
 export declare namespace XlsxRowNumber {
+  /**
+   * `XlsxRowNumber` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = number
 }
 
@@ -155,8 +163,12 @@ export const XlsxColumnFromLetters = ColumnLetters.pipe(
  */
 export type XlsxColumnFromLetters = typeof XlsxColumnFromLetters.Type
 
-/** `XlsxColumnFromLetters` on the wire. */
 export declare namespace XlsxColumnFromLetters {
+  /**
+   * `XlsxColumnFromLetters` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 const addressPattern = /^\$?([A-Za-z]{1,3})\$?([1-9][0-9]{0,6})$/
@@ -191,8 +203,12 @@ export class XlsxAddress extends S.Opaque<XlsxAddress, { readonly brand: unique 
     `${columnLetters(address.column)}${address.row}`
 }
 
-/** `XlsxAddress` on the wire. */
 export declare namespace XlsxAddress {
+  /**
+   * `XlsxAddress` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly column: XlsxColumn.Encoded
     readonly row: XlsxRowNumber.Encoded
@@ -228,8 +244,12 @@ export const XlsxAddressFromReference = S.String.pipe(
  */
 export type XlsxAddressFromReference = typeof XlsxAddressFromReference.Type
 
-/** `XlsxAddressFromReference` on the wire. */
 export declare namespace XlsxAddressFromReference {
+  /**
+   * `XlsxAddressFromReference` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -292,8 +312,12 @@ export class XlsxRange extends S.Opaque<XlsxRange, { readonly brand: unique symb
   })
 }
 
-/** `XlsxRange` on the wire. */
 export declare namespace XlsxRange {
+  /**
+   * `XlsxRange` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly first: XlsxAddress.Encoded
     readonly last: XlsxAddress.Encoded
@@ -330,7 +354,11 @@ export const XlsxRangeFromReference = S.String.pipe(
  */
 export type XlsxRangeFromReference = typeof XlsxRangeFromReference.Type
 
-/** `XlsxRangeFromReference` on the wire. */
 export declare namespace XlsxRangeFromReference {
+  /**
+   * `XlsxRangeFromReference` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = string
 }

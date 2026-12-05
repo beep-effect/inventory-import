@@ -74,8 +74,12 @@ export const ReachedBy = LiteralKit(["Imports", "Names"]).pipe(
 )
 export type ReachedBy = typeof ReachedBy.Type
 
-/** The encoded value of `ReachedBy`, written out. */
 export declare namespace ReachedBy {
+  /**
+   * The encoded value of `ReachedBy`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Imports" | "Names"
 }
 

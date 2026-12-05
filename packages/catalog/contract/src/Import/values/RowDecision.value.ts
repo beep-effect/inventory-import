@@ -122,8 +122,12 @@ export class RowDecisionFlags extends S.Opaque<RowDecisionFlags, { readonly bran
     })
   )
 ) {}
-/** A row's flags as they are written and sent: only the flags that say something. */
 export declare namespace RowDecisionFlags {
+  /**
+   * A row's flags as they are written and sent: only the flags that say something.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly out?: boolean
     readonly kept?: boolean
@@ -289,8 +293,12 @@ export const RowDecision = RowDecisionFlags.pipe(
 )
 /** The decoded value of `RowDecision`: what the person decided about one row. */
 export type RowDecision = typeof RowDecision.Type
-/** `RowDecision` on the wire. */
 export declare namespace RowDecision {
+  /**
+   * `RowDecision` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = RowDecisionFlags.Encoded
 }
 

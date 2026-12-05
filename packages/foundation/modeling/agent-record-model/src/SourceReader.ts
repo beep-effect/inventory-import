@@ -36,8 +36,12 @@ export class ReadRequest extends S.Opaque<ReadRequest, { readonly brand: unique 
   }).pipe($I.annotate("ReadRequest", { description: "One file of a source, and where its last capture ended" }))
 ) {}
 
-/** `ReadRequest` on the wire. */
 export declare namespace ReadRequest {
+  /**
+   * `ReadRequest` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly source: Source.Encoded
     readonly file: string
@@ -61,8 +65,12 @@ export class Chunk extends S.Opaque<Chunk, { readonly brand: unique symbol }>()(
   }).pipe($I.annotate("Chunk", { description: "New bytes of a file" }))
 ) {}
 
-/** `Chunk` on the wire. */
 export declare namespace Chunk {
+  /**
+   * `Chunk` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly cursor: Cursor.Encoded
     readonly bytes: Uint8Array
@@ -92,8 +100,12 @@ export class SourceFiles extends S.Opaque<SourceFiles, { readonly brand: unique 
   }).pipe($I.annotate("SourceFiles", { description: "The files of a source that belong to an enrolled repository" }))
 ) {}
 
-/** `SourceFiles` on the wire. */
 export declare namespace SourceFiles {
+  /**
+   * `SourceFiles` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly files: ReadonlyArray<string>
     readonly unjudged: number

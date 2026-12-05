@@ -45,7 +45,11 @@ export const categoryFromWord = (word: string): O.Option<Category> =>
 
 /** The decoded value of `Category`. */
 export type Category = typeof Category.Type
-/** The encoded value of `Category`, written out. */
 export declare namespace Category {
+  /**
+   * The encoded value of `Category`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "RawMaterials" | "Components" | "FinishedGoods" | "Packaging" | "Supplies"
 }

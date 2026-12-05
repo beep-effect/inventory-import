@@ -27,7 +27,11 @@ export const ColumnSize = LiteralKit(["Fit", "Fill"]).pipe(
 
 /** The decoded value of `ColumnSize`. */
 export type ColumnSize = typeof ColumnSize.Type
-/** The encoded value of `ColumnSize`, written out. */
 export declare namespace ColumnSize {
+  /**
+   * The encoded value of `ColumnSize`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Fit" | "Fill"
 }

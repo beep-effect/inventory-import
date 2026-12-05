@@ -70,8 +70,12 @@ export const ReadmeFolder = CorpusFolder.pick(["goals", "explorations"]).pipe(
 /** The decoded value of `ReadmeFolder`. */
 export type ReadmeFolder = typeof ReadmeFolder.Type
 
-/** The encoded value of `ReadmeFolder`, written out. */
 export declare namespace ReadmeFolder {
+  /**
+   * The encoded value of `ReadmeFolder`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "goals" | "explorations"
 }
 
@@ -111,8 +115,12 @@ export class TypeHeld extends S.Opaque<TypeHeld, { readonly brand: unique symbol
   }).pipe($I.annotate("TypeHeld", { description: "How many documents of one type were held" }))
 ) {}
 
-/** The encoded value of `TypeHeld`, written out. */
 export declare namespace TypeHeld {
+  /**
+   * The encoded value of `TypeHeld`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly type: DocumentTypeName.Encoded
     readonly documents: number

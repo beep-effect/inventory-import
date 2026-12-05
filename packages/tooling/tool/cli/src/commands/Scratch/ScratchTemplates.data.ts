@@ -57,8 +57,12 @@ export const servesPage: (template: Template) => boolean = TemplateKit.match({
  * @category models
  */
 export type Template = typeof Template.Type
-/** `Template` on the wire. */
 export declare namespace Template {
+  /**
+   * `Template` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = "probe" | "service" | "screen" | "verify" | "served"
 }
 

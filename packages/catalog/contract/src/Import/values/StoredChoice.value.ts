@@ -29,8 +29,12 @@ export const StoredChoiceKind = LiteralKit(["Undecided", "Keep", "Replace"]).pip
 )
 /** The decoded value of `StoredChoiceKind`. */
 export type StoredChoiceKind = typeof StoredChoiceKind.Type
-/** The encoded value of `StoredChoiceKind`, written out. */
 export declare namespace StoredChoiceKind {
+  /**
+   * The encoded value of `StoredChoiceKind`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Undecided" | "Keep" | "Replace"
 }
 

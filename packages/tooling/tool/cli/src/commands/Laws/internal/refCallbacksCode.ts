@@ -347,8 +347,12 @@ export const Verdict = S.Union([
 )
 /** The decoded value of `Verdict`. */
 export type Verdict = typeof Verdict.Type
-/** The encoded value of `Verdict`, written out. */
 export declare namespace Verdict {
+  /**
+   * The encoded value of `Verdict`, written out.
+   *
+   * @category models
+   */
   export type Encoded =
     | { readonly kind: "Steady" }
     | { readonly kind: "Prop"; readonly name: string }

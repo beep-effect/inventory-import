@@ -104,8 +104,12 @@ export const Suggestion = SuggestionKind.mapMembers(() =>
 )
 /** The decoded value of `Suggestion`. */
 export type Suggestion = typeof Suggestion.Type
-/** `Suggestion` on the wire. */
 export declare namespace Suggestion {
+  /**
+   * `Suggestion` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = Name.Encoded | Category.Encoded | Column.Encoded
   export namespace Name {
     export interface Encoded {
@@ -170,8 +174,12 @@ export const NewSuggestion = SuggestionKind.mapMembers(() =>
 )
 /** The decoded value of `NewSuggestion`. */
 export type NewSuggestion = typeof NewSuggestion.Type
-/** `NewSuggestion` written out: a `Suggestion` with no id. */
 export declare namespace NewSuggestion {
+  /**
+   * `NewSuggestion` written out: a `Suggestion` with no id.
+   *
+   * @category models
+   */
   export type Encoded =
     | Omit<Suggestion.Name.Encoded, "id">
     | Omit<Suggestion.Category.Encoded, "id">

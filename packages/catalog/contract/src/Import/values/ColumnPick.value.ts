@@ -29,8 +29,12 @@ export class ColumnPick extends S.Opaque<ColumnPick, { readonly brand: unique sy
   }).pipe($I.annotate("ColumnPick", { description: "A file column that fills a field" }))
 ) {}
 
-/** The encoded value of `ColumnPick`, written out. */
 export declare namespace ColumnPick {
+  /**
+   * The encoded value of `ColumnPick`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly index: number
     readonly header: string

@@ -24,8 +24,12 @@ export class WorkItem extends S.Opaque<WorkItem, { readonly brand: unique symbol
     $I.annotate("WorkItem", { description: "One problem kind and its work remaining" })
   )
 ) {}
-/** `WorkItem` as it is encoded. */
 export declare namespace WorkItem {
+  /**
+   * `WorkItem` as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: ProblemKind.Encoded
     readonly left: number

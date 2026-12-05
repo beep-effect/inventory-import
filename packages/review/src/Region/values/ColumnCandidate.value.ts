@@ -23,8 +23,12 @@ export class ColumnCandidate extends S.Opaque<ColumnCandidate, { readonly brand:
     samples: S.Array(S.String).pipe(S.annotateKey({ description: "A few of that column's values" }))
   }).pipe($I.annotate("ColumnCandidate", { description: "A file column offered for a field that found none" }))
 ) {}
-/** `ColumnCandidate` as it is encoded. */
 export declare namespace ColumnCandidate {
+  /**
+   * `ColumnCandidate` as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly source: string
     readonly samples: ReadonlyArray<string>

@@ -84,8 +84,12 @@ export const UnitCost = CostDigits.pipe(
 )
 /** The decoded value of `UnitCost`. */
 export type UnitCost = typeof UnitCost.Type
-/** The encoded value of `UnitCost`, written out. */
 export declare namespace UnitCost {
+  /**
+   * The encoded value of `UnitCost`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 

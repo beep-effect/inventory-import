@@ -25,8 +25,12 @@ export class KnowledgeQuestion extends S.Opaque<KnowledgeQuestion, { readonly br
   }).pipe($I.annotate("KnowledgeQuestion", { description: "A saved question about the documents" }))
 ) {}
 
-/** The written form of a question. */
 export declare namespace KnowledgeQuestion {
+  /**
+   * The written form of a question.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly id: string
     readonly wording: string

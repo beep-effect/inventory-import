@@ -181,8 +181,12 @@ export class BeepBlock extends S.Class<BeepBlock, { readonly brand: unique symbo
   }
 ) {}
 
-/** The encoded value of `BeepBlock`, written out. */
 export declare namespace BeepBlock {
+  /**
+   * The encoded value of `BeepBlock`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly family?: string
     readonly context?: string
@@ -252,8 +256,12 @@ export class Manifest extends S.Class<Manifest, { readonly brand: unique symbol 
     A.flatMap([manifest.dependencies, manifest.devDependencies, manifest.peerDependencies], R.keys)
 }
 
-/** The encoded value of `Manifest`, written out. */
 export declare namespace Manifest {
+  /**
+   * The encoded value of `Manifest`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly beep?: BeepBlock.Encoded
     readonly name?: string
@@ -287,8 +295,12 @@ export class StrictCeiling extends S.Class<StrictCeiling, { readonly brand: uniq
   { description: "The recorded count of style findings in a package's own code" }
 ) {}
 
-/** The encoded value of `StrictCeiling`, written out. */
 export declare namespace StrictCeiling {
+  /**
+   * The encoded value of `StrictCeiling`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly project: string
     readonly own: ReadonlyArray<string>

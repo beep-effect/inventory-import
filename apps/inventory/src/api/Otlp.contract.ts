@@ -61,8 +61,12 @@ export class OtlpStatus extends S.Opaque<OtlpStatus, { readonly brand: unique sy
   }).pipe($I.annotate("OtlpStatus", { description: "Whether the server forwards the browser's telemetry" }))
 ) {}
 
-/** The encoded form of `OtlpStatus`. */
 export declare namespace OtlpStatus {
+  /**
+   * The encoded form of `OtlpStatus`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly on: boolean
   }

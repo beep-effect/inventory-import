@@ -21,7 +21,11 @@ export const Count = S.Int.check(S.isGreaterThanOrEqualTo(0), S.isLessThanOrEqua
 )
 /** The decoded value of `Count`. */
 export type Count = typeof Count.Type
-/** The encoded value of `Count`, written out. */
 export declare namespace Count {
+  /**
+   * The encoded value of `Count`, written out.
+   *
+   * @category models
+   */
   export type Encoded = number
 }

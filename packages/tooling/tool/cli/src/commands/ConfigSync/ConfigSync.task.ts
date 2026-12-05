@@ -111,8 +111,12 @@ export class PackageManifest extends S.Class<PackageManifest, { readonly brand: 
   },
   { description: "A package.json's name, workspace patterns and scripts" }
 ) {}
-/** `PackageManifest` on the wire. */
 export declare namespace PackageManifest {
+  /**
+   * `PackageManifest` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly name?: string
     readonly workspaces?: ReadonlyArray<string>
@@ -148,8 +152,12 @@ export class TsconfigFile extends S.Class<TsconfigFile, { readonly brand: unique
   static readonly isSolution = (config: TsconfigFile): boolean =>
     O.isSome(config.references) && O.exists(config.files, A.isReadonlyArrayEmpty)
 }
-/** `TsconfigFile` on the wire. */
 export declare namespace TsconfigFile {
+  /**
+   * `TsconfigFile` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly references?: ReadonlyArray<{ readonly path: string }>
     readonly files?: ReadonlyArray<string>
@@ -171,8 +179,12 @@ export class TurboFile extends S.Class<TurboFile, { readonly brand: unique symbo
   },
   { description: "The task names turbo.json defines" }
 ) {}
-/** `TurboFile` on the wire. */
 export declare namespace TurboFile {
+  /**
+   * `TurboFile` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly tasks: { readonly [key: string]: unknown }
   }
@@ -207,8 +219,12 @@ export class SemverGroup extends S.Class<SemverGroup, { readonly brand: unique s
   },
   { description: "An entry of syncpack's semverGroups: what it names and the range it holds" }
 ) {}
-/** `SemverGroup` on the wire. */
 export declare namespace SemverGroup {
+  /**
+   * `SemverGroup` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly dependencies?: ReadonlyArray<string>
     readonly range?: string
@@ -235,8 +251,12 @@ export class SyncpackFile extends S.Class<SyncpackFile, { readonly brand: unique
   },
   { description: "The semverGroups of .syncpackrc.json" }
 ) {}
-/** `SyncpackFile` on the wire. */
 export declare namespace SyncpackFile {
+  /**
+   * `SyncpackFile` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly semverGroups?: ReadonlyArray<SemverGroup.Encoded>
   }
@@ -260,8 +280,12 @@ export class HeldTogether extends S.Class<HeldTogether, { readonly brand: unique
   },
   { description: "Two catalog dependencies written at one version, and why" }
 ) {}
-/** `HeldTogether` on the wire. */
 export declare namespace HeldTogether {
+  /**
+   * `HeldTogether` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly lead: string
     readonly follows: string

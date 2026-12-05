@@ -28,8 +28,12 @@ export class FileKeeping extends S.Opaque<FileKeeping, { readonly brand: unique 
     notKept: S.Boolean.annotateKey({ description: "Whether the browser would not keep the current save's file" })
   }).pipe($I.annotate("FileKeeping", { description: "Which save of the chosen file is current, and how it went" }))
 ) {}
-/** The keeping of a chosen file as it is encoded (it lives in memory only). */
 export declare namespace FileKeeping {
+  /**
+   * The keeping of a chosen file as it is encoded (it lives in memory only).
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly save: O.Option<symbol>
     readonly notKept: boolean

@@ -32,8 +32,12 @@ export class StandardLine extends S.Opaque<StandardLine, { readonly brand: uniqu
   }).pipe($I.annotate("StandardLine", { description: "One line of a standard, with its number" }))
 ) {}
 
-/** The encoded value of `StandardLine`, written out. */
 export declare namespace StandardLine {
+  /**
+   * The encoded value of `StandardLine`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly line: number
     readonly text: string
@@ -65,8 +69,12 @@ export class NumberedRule extends S.Opaque<NumberedRule, { readonly brand: uniqu
   }).pipe($I.annotate("NumberedRule", { description: "One numbered rule of a standard, with its closing lines" }))
 ) {}
 
-/** The encoded value of `NumberedRule`, written out. */
 export declare namespace NumberedRule {
+  /**
+   * The encoded value of `NumberedRule`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly id: string
     readonly line: number
@@ -136,8 +144,12 @@ export class KnownCommands extends S.Opaque<KnownCommands, { readonly brand: uni
   }).pipe($I.annotate("KnownCommands", { description: "The commands a Check: line may name" }))
 ) {}
 
-/** The encoded value of `KnownCommands`, written out. */
 export declare namespace KnownCommands {
+  /**
+   * The encoded value of `KnownCommands`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly scripts: HashSet.HashSet<string>
     readonly beep: HashSet.HashSet<string>

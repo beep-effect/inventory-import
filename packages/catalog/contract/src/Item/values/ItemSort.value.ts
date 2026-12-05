@@ -25,8 +25,12 @@ export class ItemSort extends S.Opaque<ItemSort, { readonly brand: unique symbol
     })
   )
 ) {}
-/** `ItemSort` on the wire. */
 export declare namespace ItemSort {
+  /**
+   * `ItemSort` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly id: ItemSortColumn.Encoded
     readonly desc: boolean

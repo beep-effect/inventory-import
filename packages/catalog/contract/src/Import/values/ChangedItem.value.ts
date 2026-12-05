@@ -35,8 +35,12 @@ export class ChangedItem extends S.Opaque<ChangedItem, { readonly brand: unique 
     changedAt: Instant.pipe(nullAsNone({ description: "When it was last changed; null when that was not stored" }))
   }).pipe($I.annotate("ChangedItem", { description: "An item changed after the import that created it" }))
 ) {}
-/** `ChangedItem` on the wire. */
 export declare namespace ChangedItem {
+  /**
+   * `ChangedItem` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly sku: string
     readonly name: string

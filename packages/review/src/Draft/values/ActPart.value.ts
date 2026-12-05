@@ -27,8 +27,12 @@ export class ActPart extends S.Opaque<ActPart, { readonly brand: unique symbol }
       .pipe(S.annotateKey({ description: "The rows that got it, in the order the press wrote them" }))
   }).pipe($I.annotate("ActPart", { description: "The rows of one press that got the same patch" }))
 ) {}
-/** `ActPart` as it is encoded. */
 export declare namespace ActPart {
+  /**
+   * `ActPart` as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly patch: Patch.Encoded
     readonly rows: ReadonlyArray<RowKey.Encoded>

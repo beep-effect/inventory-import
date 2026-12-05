@@ -25,7 +25,11 @@ export const NonBlankSecret = S.String.check(S.isPattern(/\S/)).pipe(
 /** The text of a nonblank secret. */
 export type NonBlankSecret = typeof NonBlankSecret.Type
 
-/** `NonBlankSecret` on the wire. */
 export declare namespace NonBlankSecret {
+  /**
+   * `NonBlankSecret` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = string
 }

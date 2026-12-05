@@ -27,7 +27,11 @@ export const ReviewOutcome = LiteralKit(["Ready", "Decision", "Cannot", "Out", "
 )
 /** The decoded outcome of a reviewed row. */
 export type ReviewOutcome = typeof ReviewOutcome.Type
-/** A reviewed row's outcome on the wire. */
 export declare namespace ReviewOutcome {
+  /**
+   * A reviewed row's outcome on the wire.
+   *
+   * @category models
+   */
   export type Encoded = "Ready" | "Decision" | "Cannot" | "Out" | "Already"
 }

@@ -87,8 +87,12 @@ export class DecisionDelta extends S.Opaque<DecisionDelta, { readonly brand: uni
       })
     )
 ) {}
-/** `DecisionDelta` on the wire. */
 export declare namespace DecisionDelta {
+  /**
+   * `DecisionDelta` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly set: SavedDecisions.Encoded
     readonly clear: ReadonlyArray<string>

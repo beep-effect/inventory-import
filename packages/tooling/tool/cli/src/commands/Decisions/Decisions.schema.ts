@@ -77,8 +77,12 @@ export const PacketFolder = S.String.pipe(
 /** The decoded value of `PacketFolder`. */
 export type PacketFolder = typeof PacketFolder.Type
 
-/** The encoded value of `PacketFolder`, written out. */
 export declare namespace PacketFolder {
+  /**
+   * The encoded value of `PacketFolder`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -147,8 +151,12 @@ export const DecisionId = S.String.check(
 /** The decoded value of `DecisionId`. */
 export type DecisionId = typeof DecisionId.Type
 
-/** The encoded value of `DecisionId`, written out. */
 export declare namespace DecisionId {
+  /**
+   * The encoded value of `DecisionId`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -174,8 +182,12 @@ export const ConfirmedDecisions = S.NonEmptyArray(
 /** The decoded value of `ConfirmedDecisions`. */
 export type ConfirmedDecisions = typeof ConfirmedDecisions.Type
 
-/** The encoded value of `ConfirmedDecisions`. */
 export declare namespace ConfirmedDecisions {
+  /**
+   * The encoded value of `ConfirmedDecisions`.
+   *
+   * @category models
+   */
   export type Encoded = readonly [string, ...ReadonlyArray<string>]
 }
 
@@ -206,8 +218,12 @@ export const PartName = S.String.check(
 /** The decoded value of `PartName`. */
 export type PartName = typeof PartName.Type
 
-/** The encoded value of `PartName`, written out. */
 export declare namespace PartName {
+  /**
+   * The encoded value of `PartName`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -242,8 +258,12 @@ export const resolveDecisionFile = (input: {
   return input.isDecision(path) ? O.some(path) : O.none()
 }
 
-/** The encoded value of `DecisionReference`, written out. */
 export declare namespace DecisionReference {
+  /**
+   * The encoded value of `DecisionReference`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly decision: string
     readonly part: O.Option<string>
@@ -294,8 +314,12 @@ export const DecisionReferenceFromString = S.String.pipe(
 /** The decoded value of `DecisionReferenceFromString`. */
 export type DecisionReferenceFromString = typeof DecisionReferenceFromString.Type
 
-/** The encoded value of `DecisionReferenceFromString`, written out. */
 export declare namespace DecisionReferenceFromString {
+  /**
+   * The encoded value of `DecisionReferenceFromString`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -320,8 +344,12 @@ export const DecisionReferences = S.NonEmptyArray(
 /** The decoded value of `DecisionReferences`. */
 export type DecisionReferences = typeof DecisionReferences.Type
 
-/** The encoded value of `DecisionReferences`, written out. */
 export declare namespace DecisionReferences {
+  /**
+   * The encoded value of `DecisionReferences`, written out.
+   *
+   * @category models
+   */
   export type Encoded = readonly [string, ...ReadonlyArray<string>]
 }
 
@@ -502,8 +530,12 @@ export const ChoiceText = S.String.pipe(
 /** The decoded value of `ChoiceText`. */
 export type ChoiceText = typeof ChoiceText.Type
 
-/** The encoded value of `ChoiceText`, written out. */
 export declare namespace ChoiceText {
+  /**
+   * The encoded value of `ChoiceText`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -545,8 +577,12 @@ export const OfferedOptions = S.NonEmptyArray(
 /** The decoded value of `OfferedOptions`. */
 export type OfferedOptions = typeof OfferedOptions.Type
 
-/** The encoded value of `OfferedOptions`, written out. */
 export declare namespace OfferedOptions {
+  /**
+   * The encoded value of `OfferedOptions`, written out.
+   *
+   * @category models
+   */
   export type Encoded = readonly [string, ...ReadonlyArray<string>]
 }
 
@@ -572,8 +608,12 @@ export class Choice extends S.Opaque<Choice, { readonly brand: unique symbol }>(
   }).pipe($I.annotate("Choice", { description: "The five who-chose fields of one decision, each as given" }))
 ) {}
 
-/** The encoded value of `Choice`, written out. */
 export declare namespace Choice {
+  /**
+   * The encoded value of `Choice`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly chose: O.Option<WhoChose.Encoded>
     readonly asked: O.Option<HowAsked.Encoded>
@@ -705,8 +745,12 @@ export class DecisionFrontmatter extends S.Opaque<DecisionFrontmatter, { readonl
   }).pipe(closedFields, $I.annotate("DecisionFrontmatter", { description: "The frontmatter of a decision file" }))
 ) {}
 
-/** The encoded value of `DecisionFrontmatter`, written out. */
 export declare namespace DecisionFrontmatter {
+  /**
+   * The encoded value of `DecisionFrontmatter`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly type: "Decision"
     readonly title: string
@@ -783,8 +827,12 @@ export class Wanted extends S.Opaque<Wanted, { readonly brand: unique symbol }>(
   }).pipe($I.annotate("Wanted", { description: "The marks one old decision is to carry" }))
 ) {}
 
-/** The encoded value of `Wanted`, written out. */
 export declare namespace Wanted {
+  /**
+   * The encoded value of `Wanted`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly old: string
     readonly entries: ReadonlyArray<string>
@@ -815,8 +863,12 @@ export class Linked extends S.Opaque<Linked, { readonly brand: unique symbol }>(
   }).pipe($I.annotate("Linked", { description: "A decision file read for its links" }))
 ) {}
 
-/** The encoded value of `Linked`, written out. */
 export declare namespace Linked {
+  /**
+   * The encoded value of `Linked`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly file: string
     readonly fields: { readonly [key: string]: unknown }
@@ -838,8 +890,12 @@ export class LinkEntry extends S.Opaque<LinkEntry, { readonly brand: unique symb
   }).pipe($I.annotate("LinkEntry", { description: "An entry of a link field, with the line of its key" }))
 ) {}
 
-/** The encoded value of `LinkEntry`, written out. */
 export declare namespace LinkEntry {
+  /**
+   * The encoded value of `LinkEntry`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly reference: DecisionReference.Encoded
     readonly line: number
@@ -866,8 +922,12 @@ export class SupersessionEnd extends S.Opaque<SupersessionEnd, { readonly brand:
   }).pipe($I.annotate("SupersessionEnd", { description: "One end of a supersession" }))
 ) {}
 
-/** The encoded value of `SupersessionEnd`, written out. */
 export declare namespace SupersessionEnd {
+  /**
+   * The encoded value of `SupersessionEnd`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly old: string
     readonly entry: string
@@ -894,8 +954,12 @@ export class MaskedBody extends S.Opaque<MaskedBody, { readonly brand: unique sy
   }).pipe($I.annotate("MaskedBody", { description: "A body as the freeze compares it" }))
 ) {}
 
-/** The encoded value of `MaskedBody`, written out. */
 export declare namespace MaskedBody {
+  /**
+   * The encoded value of `MaskedBody`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly first: number
     readonly lines: ReadonlyArray<string>
@@ -948,8 +1012,12 @@ export class LegacyValue extends S.Opaque<LegacyValue, { readonly brand: unique 
   }).pipe($I.annotate("LegacyValue", { description: "A value written before the freeze, kept as it was" }))
 ) {}
 
-/** The encoded value of `LegacyValue`, written out. */
 export declare namespace LegacyValue {
+  /**
+   * The encoded value of `LegacyValue`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly file: string
     readonly key: "supersedes"
@@ -1123,8 +1191,12 @@ export class SupersessionEnds extends S.Opaque<SupersessionEnds, { readonly bran
   }).pipe($I.annotate("SupersessionEnds", { description: "Both ends of every supersession the files write" }))
 ) {}
 
-/** The encoded value of `SupersessionEnds`, written out. */
 export declare namespace SupersessionEnds {
+  /**
+   * The encoded value of `SupersessionEnds`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly linked: ReadonlyArray<Linked.Encoded>
     readonly unread: ReadonlyArray<DecisionsFinding.Encoded>
@@ -1435,8 +1507,12 @@ export class ChoiceRow extends S.Opaque<ChoiceRow, { readonly brand: unique symb
   }).pipe($I.annotate("ChoiceRow", { description: "One answered decision with its who-chose fields" }))
 ) {}
 
-/** The encoded value of `ChoiceRow`, written out. */
 export declare namespace ChoiceRow {
+  /**
+   * The encoded value of `ChoiceRow`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly file: string
     readonly title: string
@@ -1603,8 +1679,12 @@ export const DecisionFile = S.String.check(
 /** The decoded value of `DecisionFile`. */
 export type DecisionFile = typeof DecisionFile.Type
 
-/** The encoded value of `DecisionFile`, written out. */
 export declare namespace DecisionFile {
+  /**
+   * The encoded value of `DecisionFile`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -1630,7 +1710,11 @@ export const DecisionFileName = S.String.check(
 /** The decoded value of `DecisionFileName`. */
 export type DecisionFileName = typeof DecisionFileName.Type
 
-/** The encoded value of `DecisionFileName`, written out. */
 export declare namespace DecisionFileName {
+  /**
+   * The encoded value of `DecisionFileName`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }

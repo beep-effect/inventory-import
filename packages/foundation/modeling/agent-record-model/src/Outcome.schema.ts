@@ -64,8 +64,12 @@ export class CheckRun extends S.Opaque<CheckRun, { readonly brand: unique symbol
   }).pipe($I.annotate("CheckRun", { description: "One check run" }))
 ) {}
 
-/** `CheckRun` on the wire. */
 export declare namespace CheckRun {
+  /**
+   * `CheckRun` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly name: string
     readonly conclusion: Conclusion.Encoded
@@ -102,8 +106,12 @@ export class Merge extends S.Opaque<Merge, { readonly brand: unique symbol }>()(
   }).pipe($I.annotate("Merge", { description: "A merge to the main line" }))
 ) {}
 
-/** `Merge` on the wire. */
 export declare namespace Merge {
+  /**
+   * `Merge` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Merge"
     readonly repository: string
@@ -130,8 +138,12 @@ export class Rework extends S.Opaque<Rework, { readonly brand: unique symbol }>(
   }).pipe($I.annotate("Rework", { description: "Lines a merge added that a later commit rewrote" }))
 ) {}
 
-/** `Rework` on the wire. */
 export declare namespace Rework {
+  /**
+   * `Rework` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Rework"
     readonly repository: string
@@ -156,8 +168,12 @@ export class Revert extends S.Opaque<Revert, { readonly brand: unique symbol }>(
   }).pipe($I.annotate("Revert", { description: "A merge undone by a revert" }))
 ) {}
 
-/** `Revert` on the wire. */
 export declare namespace Revert {
+  /**
+   * `Revert` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Revert"
     readonly repository: string
@@ -193,8 +209,12 @@ export class UnitOfWork extends S.Opaque<UnitOfWork, { readonly brand: unique sy
   }).pipe($I.annotate("UnitOfWork", { description: "A unit of work the repository declares" }))
 ) {}
 
-/** `UnitOfWork` on the wire. */
 export declare namespace UnitOfWork {
+  /**
+   * `UnitOfWork` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Unit"
     readonly repository: string

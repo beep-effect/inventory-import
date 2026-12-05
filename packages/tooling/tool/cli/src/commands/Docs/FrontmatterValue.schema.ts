@@ -57,8 +57,12 @@ export const DocumentText = S.NonEmptyString.pipe(
 /** The decoded value of `DocumentText`. */
 export type DocumentText = typeof DocumentText.Type
 
-/** The encoded value of `DocumentText`, written out. */
 export declare namespace DocumentText {
+  /**
+   * The encoded value of `DocumentText`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -82,8 +86,12 @@ export const DocumentDay = CivilDay.pipe(
 /** The decoded value of `DocumentDay`. */
 export type DocumentDay = typeof DocumentDay.Type
 
-/** The encoded value of `DocumentDay`, written out. */
 export declare namespace DocumentDay {
+  /**
+   * The encoded value of `DocumentDay`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -106,8 +114,12 @@ export const DocumentPath = S.NonEmptyString.pipe(
 /** The decoded value of `DocumentPath`. */
 export type DocumentPath = typeof DocumentPath.Type
 
-/** The encoded value of `DocumentPath`, written out. */
 export declare namespace DocumentPath {
+  /**
+   * The encoded value of `DocumentPath`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -127,8 +139,12 @@ export const Tags = S.Array(S.NonEmptyString.pipe(S.annotateKey({ description: "
 /** The decoded value of `Tags`. */
 export type Tags = typeof Tags.Type
 
-/** The encoded value of `Tags`, written out. */
 export declare namespace Tags {
+  /**
+   * The encoded value of `Tags`, written out.
+   *
+   * @category models
+   */
   export type Encoded = ReadonlyArray<string>
 }
 
@@ -158,8 +174,12 @@ export const termReferenceFields = {
 /** The decoded value of `WordList`. */
 export type WordList = typeof WordList.Type
 
-/** The encoded value of `WordList`, written out. */
 export declare namespace WordList {
+  /**
+   * The encoded value of `WordList`, written out.
+   *
+   * @category models
+   */
   export type Encoded = ReadonlyArray<string>
 }
 
@@ -188,8 +208,12 @@ export const TextOrList = S.Union([
 /** The decoded value of `TextOrList`. */
 export type TextOrList = typeof TextOrList.Type
 
-/** The encoded value of `TextOrList`, written out. */
 export declare namespace TextOrList {
+  /**
+   * The encoded value of `TextOrList`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string | readonly [string, ...ReadonlyArray<string>]
 }
 
@@ -211,8 +235,12 @@ export const GoalStatus = LiteralKit(goalStatuses).pipe(
 /** The decoded value of `GoalStatus`. */
 export type GoalStatus = typeof GoalStatus.Type
 
-/** The encoded value of `GoalStatus`, written out. */
 export declare namespace GoalStatus {
+  /**
+   * The encoded value of `GoalStatus`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "active" | "done" | "dropped"
 }
 
@@ -238,8 +266,12 @@ export const ExplorationStatus = LiteralKit(explorationStatuses).pipe(
 /** The decoded value of `ExplorationStatus`. */
 export type ExplorationStatus = typeof ExplorationStatus.Type
 
-/** The encoded value of `ExplorationStatus`, written out. */
 export declare namespace ExplorationStatus {
+  /**
+   * The encoded value of `ExplorationStatus`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "active" | "parked" | "graduated" | "dropped"
 }
 
@@ -265,8 +297,12 @@ export const ExplorationStage = LiteralKit(explorationStages).pipe(
 /** The decoded value of `ExplorationStage`. */
 export type ExplorationStage = typeof ExplorationStage.Type
 
-/** The encoded value of `ExplorationStage`, written out. */
 export declare namespace ExplorationStage {
+  /**
+   * The encoded value of `ExplorationStage`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "capture" | "research" | "shape" | "graduated"
 }
 
@@ -291,8 +327,12 @@ export const PageStatus = LiteralKit(pageStatuses).pipe(
 /** The decoded value of `PageStatus`. */
 export type PageStatus = typeof PageStatus.Type
 
-/** The encoded value of `PageStatus`, written out. */
 export declare namespace PageStatus {
+  /**
+   * The encoded value of `PageStatus`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "draft" | "stable" | "deprecated"
 }
 
@@ -323,8 +363,12 @@ export class Generated extends S.Opaque<Generated, { readonly brand: unique symb
   )
 ) {}
 
-/** The encoded value of `Generated`, written out. */
 export declare namespace Generated {
+  /**
+   * The encoded value of `Generated`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly by: string
     readonly at: string

@@ -37,8 +37,12 @@ export class ItemQuery extends S.Opaque<ItemQuery, { readonly brand: unique symb
     })
   }).pipe($I.annotate("ItemQuery", { description: "Which page of the items, in what order, narrowed how" }))
 ) {}
-/** `ItemQuery` on the wire. */
 export declare namespace ItemQuery {
+  /**
+   * `ItemQuery` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly page: number
     readonly perPage: number

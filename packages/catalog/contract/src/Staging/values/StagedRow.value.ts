@@ -37,8 +37,12 @@ export class StagedRow extends S.Opaque<StagedRow, { readonly brand: unique symb
       .annotateKey({ description: `The row's cells, in the order of the file's columns: at most ${maxColumns}` })
   }).pipe($I.annotate("StagedRow", { description: "One data row of the file" }))
 ) {}
-/** `StagedRow` on the wire. */
 export declare namespace StagedRow {
+  /**
+   * `StagedRow` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly rowNumber: number
     readonly cells: ReadonlyArray<StagedCell.Encoded>

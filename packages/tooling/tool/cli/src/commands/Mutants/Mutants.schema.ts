@@ -42,8 +42,12 @@ export const MutantKind = LiteralKit(["Check", "Field", "Nothing"]).pipe(
 )
 export type MutantKind = typeof MutantKind.Type
 
-/** `MutantKind` as it is written. */
 export declare namespace MutantKind {
+  /**
+   * `MutantKind` as it is written.
+   *
+   * @category models
+   */
   export type Encoded = "Check" | "Field" | "Nothing"
 }
 
@@ -68,8 +72,12 @@ export const Holder = LiteralKit(["Rule", "Story"]).pipe(
 )
 export type Holder = typeof Holder.Type
 
-/** `Holder` as it is written. */
 export declare namespace Holder {
+  /**
+   * `Holder` as it is written.
+   *
+   * @category models
+   */
   export type Encoded = "Rule" | "Story"
 }
 
@@ -97,8 +105,12 @@ export const MutantKey = S.String.check(S.isPattern(/^[A-Za-z0-9][A-Za-z0-9_-]*$
  */
 export type MutantKey = typeof MutantKey.Type
 
-/** `MutantKey` as it is written. */
 export declare namespace MutantKey {
+  /**
+   * `MutantKey` as it is written.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -125,8 +137,12 @@ export const PackageFile = RepoFile.pipe(
  */
 export type PackageFile = typeof PackageFile.Type
 
-/** `PackageFile` as it is written. */
 export declare namespace PackageFile {
+  /**
+   * `PackageFile` as it is written.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -172,8 +188,12 @@ export class Mutant extends S.Class<Mutant, { readonly brand: unique symbol }>($
   { description: "One change to a model's source that its proof or its stories must notice" }
 ) {}
 
-/** `Mutant` as it is written. */
 export declare namespace Mutant {
+  /**
+   * `Mutant` as it is written.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly key: MutantKey.Encoded
     readonly target: string
@@ -207,8 +227,12 @@ export class SampleEntry extends S.Class<SampleEntry, { readonly brand: unique s
   { description: "One mutant `--sample` runs, with its reason" }
 ) {}
 
-/** `SampleEntry` as it is written. */
 export declare namespace SampleEntry {
+  /**
+   * `SampleEntry` as it is written.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly key: string
     readonly why: string
@@ -236,8 +260,12 @@ export class MutantsFile extends S.Class<MutantsFile, { readonly brand: unique s
   { description: "A domain package's mutants, its story files and its sample" }
 ) {}
 
-/** `MutantsFile` as it is written. */
 export declare namespace MutantsFile {
+  /**
+   * `MutantsFile` as it is written.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly stories: ReadonlyArray<PackageFile.Encoded>
     readonly sample: ReadonlyArray<SampleEntry.Encoded>
@@ -286,8 +314,12 @@ export const FileStatus = TestStatus.pick(["passed", "failed"]).pipe(
 )
 export type FileStatus = typeof FileStatus.Type
 
-/** `FileStatus` as it is written. */
 export declare namespace FileStatus {
+  /**
+   * `FileStatus` as it is written.
+   *
+   * @category models
+   */
   export type Encoded = "passed" | "failed"
 }
 
@@ -317,8 +349,12 @@ export class TestCase extends S.Class<TestCase, { readonly brand: unique symbol 
   { description: "One test of a vitest run" }
 ) {}
 
-/** `TestCase` as it is written: a title or a failure left out reads as none. */
 export declare namespace TestCase {
+  /**
+   * `TestCase` as it is written: a title or a failure left out reads as none.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly title?: string
     readonly fullName?: string
@@ -350,8 +386,12 @@ export class TestFile extends S.Class<TestFile, { readonly brand: unique symbol 
   { description: "One test file of a vitest run" }
 ) {}
 
-/** `TestFile` as it is written: a message or tests left out read as none. */
 export declare namespace TestFile {
+  /**
+   * `TestFile` as it is written: a message or tests left out read as none.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly name: string
     readonly status: FileStatus.Encoded
@@ -380,8 +420,12 @@ export class VitestReport extends S.Class<VitestReport, { readonly brand: unique
   { description: "What vitest's JSON reporter writes, the files and their tests" }
 ) {}
 
-/** `VitestReport` as it is written: files left out read as none. */
 export declare namespace VitestReport {
+  /**
+   * `VitestReport` as it is written: files left out read as none.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly testResults?: ReadonlyArray<TestFile.Encoded>
   }
@@ -541,8 +585,12 @@ export const Verdict = LiteralKit(["Same", "Weaker", "Improvement", ...PassThrou
 )
 export type Verdict = typeof Verdict.Type
 
-/** `Verdict` as it is written. */
 export declare namespace Verdict {
+  /**
+   * `Verdict` as it is written.
+   *
+   * @category models
+   */
   export type Encoded = "Same" | "Weaker" | "Improvement" | "Neither" | "TimedOut" | "NotApplied" | "NoResult"
 }
 
@@ -577,8 +625,12 @@ export const FailingVerdict = Verdict.omit(["Same", "Improvement"]).pipe(
 )
 export type FailingVerdict = typeof FailingVerdict.Type
 
-/** `FailingVerdict` as it is written. */
 export declare namespace FailingVerdict {
+  /**
+   * `FailingVerdict` as it is written.
+   *
+   * @category models
+   */
   export type Encoded = "Weaker" | "Neither" | "TimedOut" | "NotApplied" | "NoResult"
 }
 
@@ -596,8 +648,12 @@ export const TrialClass = LiteralKit(["Rule", "Proof", "Story", ...PassThrough.l
 )
 export type TrialClass = typeof TrialClass.Type
 
-/** `TrialClass` as it is written. */
 export declare namespace TrialClass {
+  /**
+   * `TrialClass` as it is written.
+   *
+   * @category models
+   */
   export type Encoded = "Rule" | "Proof" | "Story" | "Neither" | "TimedOut" | "NotApplied" | "NoResult"
 }
 
@@ -692,7 +748,11 @@ export const MutantKeys = S.String.pipe(
 /** The decoded value of `MutantKeys`. */
 export type MutantKeys = typeof MutantKeys.Type
 
-/** The encoded value of `MutantKeys`, written out. */
 export declare namespace MutantKeys {
+  /**
+   * The encoded value of `MutantKeys`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }

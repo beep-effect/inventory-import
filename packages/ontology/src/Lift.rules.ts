@@ -72,8 +72,12 @@ export class LiftRefused extends S.TaggedError<LiftRefused, { readonly brand: un
   },
   { description: "A record whose marks the lift cannot follow." }
 ) {}
-/** `LiftRefused` on the wire. */
 export declare namespace LiftRefused {
+  /**
+   * `LiftRefused` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "LiftRefused"
     readonly field: O.Option<string>
@@ -103,8 +107,12 @@ export class LiftContext extends S.Opaque<LiftContext, { readonly brand: unique 
     organization: S.Option(S.String).pipe(S.annotateKey({ description: "The organization supplied beside the rows" }))
   }).pipe($I.annotate("LiftContext", { description: "Vocabulary and tenancy context for lifting a record" }))
 ) {}
-/** `LiftContext` on the wire. */
 export declare namespace LiftContext {
+  /**
+   * `LiftContext` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly vocabulary: ProjectContext.Encoded["vocabulary"]
     readonly prefix: string

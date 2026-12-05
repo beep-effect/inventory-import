@@ -18,7 +18,11 @@ export const ImportStatus = LiteralKit(["Open", "Imported", "TakenBack"]).pipe(
 )
 /** The decoded import status. */
 export type ImportStatus = typeof ImportStatus.Type
-/** The encoded import status. */
 export declare namespace ImportStatus {
+  /**
+   * The encoded import status.
+   *
+   * @category models
+   */
   export type Encoded = "Open" | "Imported" | "TakenBack"
 }

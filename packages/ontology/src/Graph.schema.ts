@@ -40,8 +40,12 @@ export const Iri = S.String.check(S.isPattern(/^https?:\/\/[^\u0000- <>"{}|\\^`]
 )
 /** Runtime type of {@link Iri}. */
 export type Iri = typeof Iri.Type
-/** `Iri` on the wire. */
 export declare namespace Iri {
+  /**
+   * `Iri` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -64,8 +68,12 @@ export class IriNode extends S.Opaque<IriNode, { readonly brand: unique symbol }
     iri: Iri.pipe(S.annotateKey({ description: "The thing's IRI" }))
   }).pipe($I.annotate("IriNode", { description: "An object that is a thing" }))
 ) {}
-/** `IriNode` on the wire. */
 export declare namespace IriNode {
+  /**
+   * `IriNode` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Iri"
     readonly iri: Iri.Encoded
@@ -88,8 +96,12 @@ export class LiteralNode extends S.Opaque<LiteralNode, { readonly brand: unique 
     datatype: Iri.pipe(S.annotateKey({ description: "The datatype's IRI" }))
   }).pipe($I.annotate("LiteralNode", { description: "An object that is a value" }))
 ) {}
-/** `LiteralNode` on the wire. */
 export declare namespace LiteralNode {
+  /**
+   * `LiteralNode` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Literal"
     readonly value: string
@@ -116,8 +128,12 @@ export class TextNode extends S.Opaque<TextNode, { readonly brand: unique symbol
     )
   }).pipe($I.annotate("TextNode", { description: "An object that is words in one language" }))
 ) {}
-/** `TextNode` on the wire. */
 export declare namespace TextNode {
+  /**
+   * `TextNode` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Text"
     readonly value: string
@@ -177,8 +193,12 @@ export const ObjectNode = NodeKind.mapMembers(() =>
 )
 /** Runtime type of {@link ObjectNode}. */
 export type ObjectNode = typeof ObjectNode.Type
-/** `ObjectNode` on the wire. */
 export declare namespace ObjectNode {
+  /**
+   * `ObjectNode` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = IriNode.Encoded | LiteralNode.Encoded | TextNode.Encoded
 }
 
@@ -202,8 +222,12 @@ export class Triple extends S.Opaque<Triple, { readonly brand: unique symbol }>(
   static readonly lineOf = (triple: Triple): string =>
     `<${triple.subject}> <${triple.predicate}> ${ObjectNode.objectLine(triple.object)}`
 }
-/** `Triple` on the wire. */
 export declare namespace Triple {
+  /**
+   * `Triple` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly subject: Iri.Encoded
     readonly predicate: Iri.Encoded

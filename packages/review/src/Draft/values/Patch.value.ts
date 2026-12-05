@@ -27,8 +27,12 @@ export const PatchKind = LiteralKit(["Accept", "Edit", "LeaveOut", "Keep", "PutB
 
 /** The decoded value of `PatchKind`. */
 export type PatchKind = typeof PatchKind.Type
-/** The encoded value of `PatchKind`, written out. */
 export declare namespace PatchKind {
+  /**
+   * The encoded value of `PatchKind`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Accept" | "Edit" | "LeaveOut" | "Keep" | "PutBack" | "Revert"
 }
 

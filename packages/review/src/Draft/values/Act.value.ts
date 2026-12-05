@@ -39,8 +39,12 @@ export const ActType = LiteralKit(["Row", "Group"]).pipe(
 
 /** The decoded value of `ActType`. */
 export type ActType = typeof ActType.Type
-/** The encoded value of `ActType`, written out. */
 export declare namespace ActType {
+  /**
+   * The encoded value of `ActType`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Row" | "Group"
 }
 

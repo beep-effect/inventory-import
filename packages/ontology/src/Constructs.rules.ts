@@ -48,8 +48,12 @@ export const FileKind = LiteralKit(["Owl", "Skos", "Graph"]).pipe(
 )
 /** Runtime type of {@link FileKind}. */
 export type FileKind = typeof FileKind.Type
-/** `FileKind` on the wire. */
 export declare namespace FileKind {
+  /**
+   * `FileKind` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = "Owl" | "Skos" | "Graph"
 }
 
@@ -75,8 +79,12 @@ export class Difference extends S.Opaque<Difference, { readonly brand: unique sy
     committed: S.String.pipe(S.annotateKey({ description: "The line as committed; empty past its end" }))
   }).pipe($I.annotate("Difference", { description: "The first line at which two texts differ" }))
 ) {}
-/** `Difference` on the wire. */
 export declare namespace Difference {
+  /**
+   * `Difference` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly line: number
     readonly projected: string
@@ -173,8 +181,12 @@ export class Reparse extends S.Opaque<Reparse, { readonly brand: unique symbol }
     )
   }).pipe($I.annotate("Reparse", { description: "How a text read back differs from what was written" }))
 ) {}
-/** `Reparse` on the wire. */
 export declare namespace Reparse {
+  /**
+   * `Reparse` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly missing: ReadonlyArray<string>
     readonly extra: ReadonlyArray<string>
@@ -225,8 +237,12 @@ export const ConstructRule = LiteralKit(["Predicate", "Type", "Namespace", "Blan
 )
 /** Runtime type of {@link ConstructRule}. */
 export type ConstructRule = typeof ConstructRule.Type
-/** `ConstructRule` on the wire. */
 export declare namespace ConstructRule {
+  /**
+   * `ConstructRule` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = "Predicate" | "Type" | "Namespace" | "Blank"
 }
 
@@ -246,8 +262,12 @@ export class ConstructFinding extends S.Opaque<ConstructFinding, { readonly bran
     detail: S.String.pipe(S.annotateKey({ description: "What is wrong, in one sentence" }))
   }).pipe($I.annotate("ConstructFinding", { description: "One statement a generated file may not hold" }))
 ) {}
-/** `ConstructFinding` on the wire. */
 export declare namespace ConstructFinding {
+  /**
+   * `ConstructFinding` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly rule: ConstructRule.Encoded
     readonly about: string
@@ -275,8 +295,12 @@ export class ConstructInput extends S.Opaque<ConstructInput, { readonly brand: u
     ).pipe(S.annotateKey({ description: "Statements of the parsed file" }))
   }).pipe($I.annotate("ConstructInput", { description: "The parsed file and vocabulary inspected by gate 3" }))
 ) {}
-/** `ConstructInput` on the wire. */
 export declare namespace ConstructInput {
+  /**
+   * `ConstructInput` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: FileKind.Encoded
     readonly vocabulary: Vocabulary.Encoded

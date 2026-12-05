@@ -128,8 +128,12 @@ export class ImportView extends S.Class<ImportView, { readonly brand: unique sym
       "One file on its way in, without its rows (those are fetched once from `table`, since they never change)"
   }
 ) {}
-/** `ImportView` on the wire. */
 export declare namespace ImportView {
+  /**
+   * `ImportView` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly id: string
     readonly fileName: string
@@ -201,8 +205,12 @@ export class SuggestOutcome extends S.Opaque<SuggestOutcome, { readonly brand: u
     })
   )
 ) {}
-/** `SuggestOutcome` on the wire. */
 export declare namespace SuggestOutcome {
+  /**
+   * `SuggestOutcome` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly made: ReadonlyArray<Suggestion.Encoded>
     readonly suggestions: ReadonlyArray<Suggestion.Encoded>
@@ -239,8 +247,12 @@ export class OpenImports extends S.Opaque<OpenImports, { readonly brand: unique 
     })
   )
 ) {}
-/** `OpenImports` on the wire. */
 export declare namespace OpenImports {
+  /**
+   * `OpenImports` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly views: ReadonlyArray<ImportView.Encoded>
     readonly older: number
@@ -269,8 +281,12 @@ export class PastImports extends S.Opaque<PastImports, { readonly brand: unique 
     older: S.Natural.annotateKey({ description: "How many more there are, older than those listed. Zero when all are" })
   }).pipe($I.annotate("PastImports", { description: "The organization's confirmed imports, newest first" }))
 ) {}
-/** `PastImports` on the wire. */
 export declare namespace PastImports {
+  /**
+   * `PastImports` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly imports: ReadonlyArray<PastImport.Encoded>
     readonly older: number

@@ -28,8 +28,12 @@ export const SuggestionByKind = LiteralKit(["Model", "Rule"]).pipe(
 )
 /** The decoded value of `SuggestionByKind`. */
 export type SuggestionByKind = typeof SuggestionByKind.Type
-/** The encoded value of `SuggestionByKind`, written out. */
 export declare namespace SuggestionByKind {
+  /**
+   * The encoded value of `SuggestionByKind`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Model" | "Rule"
 }
 
@@ -68,8 +72,12 @@ export const SuggestionBy = SuggestionByKind.mapMembers(() => Tuple.make(Suggest
 )
 /** The decoded value of `SuggestionBy`. */
 export type SuggestionBy = typeof SuggestionBy.Type
-/** `SuggestionBy` on the wire. */
 export declare namespace SuggestionBy {
+  /**
+   * `SuggestionBy` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = { readonly kind: "Model"; readonly model: string } | { readonly kind: "Rule" }
 }
 

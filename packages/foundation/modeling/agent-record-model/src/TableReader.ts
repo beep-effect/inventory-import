@@ -37,8 +37,12 @@ export class TableRequest extends S.Opaque<TableRequest, { readonly brand: uniqu
   }).pipe($I.annotate("TableRequest", { description: "A table, and the days of it to read" }))
 ) {}
 
-/** `TableRequest` on the wire. */
 export declare namespace TableRequest {
+  /**
+   * `TableRequest` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly table: WitnessTable.Encoded
     readonly from?: string

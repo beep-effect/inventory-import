@@ -35,8 +35,12 @@ export const ThrowForm = LiteralKit(["Throw", "Helper"]).pipe(
 )
 /** The decoded value of `ThrowForm`. */
 export type ThrowForm = typeof ThrowForm.Type
-/** The encoded value of `ThrowForm`, written out. */
 export declare namespace ThrowForm {
+  /**
+   * The encoded value of `ThrowForm`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Throw" | "Helper"
 }
 

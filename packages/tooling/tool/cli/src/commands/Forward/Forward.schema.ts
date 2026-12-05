@@ -53,8 +53,12 @@ export class ForwardTarget extends S.Class<ForwardTarget, { readonly brand: uniq
   },
   { description: "Where a CLI beep forwards to lives, and how its group is described" }
 ) {}
-/** The encoded value of `ForwardTarget`, written out. */
 export declare namespace ForwardTarget {
+  /**
+   * The encoded value of `ForwardTarget`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly folder: string
     readonly entry: string
@@ -84,8 +88,12 @@ export class ForwardFailed extends S.TaggedError<ForwardFailed, { readonly brand
 ) {
   override readonly [Runtime.errorExitCode] = this.code
 }
-/** The encoded value of `ForwardFailed`, written out. */
 export declare namespace ForwardFailed {
+  /**
+   * The encoded value of `ForwardFailed`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "ForwardFailed"
     readonly cli: Forwarded.Encoded

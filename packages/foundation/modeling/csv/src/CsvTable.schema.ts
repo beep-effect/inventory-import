@@ -37,8 +37,12 @@ export const CsvCell = S.String.check(S.isMaxLength(MAX_TEXT_UNITS)).pipe(
  */
 export type CsvCell = typeof CsvCell.Type
 
-/** `CsvCell` on the wire. */
 export declare namespace CsvCell {
+  /**
+   * `CsvCell` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -86,8 +90,12 @@ export const CsvRecord = S.NonEmptyArray(CsvCell.annotateKey({ description: "One
  */
 export type CsvRecord = typeof CsvRecord.Type
 
-/** `CsvRecord` on the wire. */
 export declare namespace CsvRecord {
+  /**
+   * `CsvRecord` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = A.NonEmptyReadonlyArray<CsvCell.Encoded>
 }
 
@@ -115,8 +123,12 @@ export const CsvHeaderRow = S.Record(S.String, S.String).pipe(
  */
 export type CsvHeaderRow = typeof CsvHeaderRow.Type
 
-/** `CsvHeaderRow` on the wire. */
 export declare namespace CsvHeaderRow {
+  /**
+   * `CsvHeaderRow` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = { readonly [heading: string]: string }
 }
 
@@ -156,8 +168,12 @@ export class CsvTable extends S.Opaque<CsvTable, { readonly brand: unique symbol
     })
 }
 
-/** `CsvTable` on the wire. */
 export declare namespace CsvTable {
+  /**
+   * `CsvTable` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly records: ReadonlyArray<CsvRecord.Encoded>
   }

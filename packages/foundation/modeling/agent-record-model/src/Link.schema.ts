@@ -38,8 +38,12 @@ export class ToMerge extends S.Opaque<ToMerge, { readonly brand: unique symbol }
   }).pipe($I.annotate("ToMerge", { description: "A link to a merge" }))
 ) {}
 
-/** `ToMerge` on the wire. */
 export declare namespace ToMerge {
+  /**
+   * `ToMerge` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Merge"
     readonly repository: string
@@ -65,8 +69,12 @@ export class ToUnit extends S.Opaque<ToUnit, { readonly brand: unique symbol }>(
   }).pipe($I.annotate("ToUnit", { description: "A link to a unit of work" }))
 ) {}
 
-/** `ToUnit` on the wire. */
 export declare namespace ToUnit {
+  /**
+   * `ToUnit` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Unit"
     readonly repository: string
@@ -123,8 +131,12 @@ export class LinkEvidence extends S.Opaque<LinkEvidence, { readonly brand: uniqu
   }).pipe($I.annotate("LinkEvidence", { description: "One piece of evidence for a link" }))
 ) {}
 
-/** `LinkEvidence` on the wire. */
 export declare namespace LinkEvidence {
+  /**
+   * `LinkEvidence` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: EvidenceKind.Encoded
     readonly detail: string
@@ -163,8 +175,12 @@ export class Link extends S.Opaque<Link, { readonly brand: unique symbol }>()(
   }).pipe($I.annotate("Link", { description: "A session belongs to a merge or a unit of work" }))
 ) {}
 
-/** `Link` on the wire. */
 export declare namespace Link {
+  /**
+   * `Link` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly session: SessionKey.Encoded
     readonly target: LinkTarget.Encoded

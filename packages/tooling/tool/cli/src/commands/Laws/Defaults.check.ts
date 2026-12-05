@@ -414,8 +414,12 @@ export class DefaultsBaseline extends S.Opaque<DefaultsBaseline, { readonly bran
   )
 ) {}
 
-/** The encoded value of `DefaultsBaseline`, written out: the baseline as its file holds it. */
 export declare namespace DefaultsBaseline {
+  /**
+   * The encoded value of `DefaultsBaseline`, written out: the baseline as its file holds it.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly counts:
       | readonly ["Fallback", "Absence", "Unwrap", "Normalise"]

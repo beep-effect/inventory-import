@@ -31,8 +31,12 @@ export const StockingKind = LiteralKit(["Active", "Inactive", "Discontinued"]).p
 )
 /** The decoded value of `StockingKind`. */
 export type StockingKind = typeof StockingKind.Type
-/** The encoded value of `StockingKind`, written out. */
 export declare namespace StockingKind {
+  /**
+   * The encoded value of `StockingKind`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Active" | "Inactive" | "Discontinued"
 }
 
@@ -84,8 +88,12 @@ export const Stocking = StockingKind.mapMembers(() => Tuple.make(Active, Inactiv
 )
 /** The decoded value of `Stocking`. */
 export type Stocking = typeof Stocking.Type
-/** `Stocking` on the wire. */
 export declare namespace Stocking {
+  /**
+   * `Stocking` on the wire.
+   *
+   * @category models
+   */
   export type Encoded =
     | { readonly kind: "Active" }
     | { readonly kind: "Inactive" }

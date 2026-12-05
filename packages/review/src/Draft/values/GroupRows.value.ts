@@ -26,7 +26,11 @@ export const GroupRows = RowKey.pipe(
 
 /** The decoded value of `GroupRows`. */
 export type GroupRows = typeof GroupRows.Type
-/** `GroupRows` as it is encoded. */
 export declare namespace GroupRows {
+  /**
+   * `GroupRows` as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = string
 }

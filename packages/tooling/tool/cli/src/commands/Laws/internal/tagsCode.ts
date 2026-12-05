@@ -90,8 +90,12 @@ export const HowKind = LiteralKit([
  */
 export type HowKind = typeof HowKind.Type
 
-/** The encoded value of `HowKind`, written out. */
 export declare namespace HowKind {
+  /**
+   * The encoded value of `HowKind`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "===" | "!==" | "==" | "!=" | "Argument" | "Method" | "Key" | "ObjectLiteral" | "IsTagged"
 }
 

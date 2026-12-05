@@ -42,8 +42,12 @@ export const HintablePath = S.String.check(
 /** The decoded value of `HintablePath`. */
 export type HintablePath = typeof HintablePath.Type
 
-/** The encoded value of `HintablePath`, written out. */
 export declare namespace HintablePath {
+  /**
+   * The encoded value of `HintablePath`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -74,8 +78,12 @@ export const SchemaIdiomKind = LiteralKit([
 
 export type SchemaIdiomKind = typeof SchemaIdiomKind.Type
 
-/** `SchemaIdiomKind` as it is written. */
 export declare namespace SchemaIdiomKind {
+  /**
+   * `SchemaIdiomKind` as it is written.
+   *
+   * @category models
+   */
   export type Encoded =
     | "CalendarDay"
     | "Instant"
@@ -134,8 +142,12 @@ export class SchemaPrimitiveHead extends S.Opaque<SchemaPrimitiveHead, { readonl
   )
 ) {}
 
-/** `SchemaPrimitiveHead` as it is written. */
 export declare namespace SchemaPrimitiveHead {
+  /**
+   * `SchemaPrimitiveHead` as it is written.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly name: string
     readonly decodes: SchemaWireType.Encoded
@@ -171,8 +183,12 @@ export class SchemaIdiomTell extends S.Opaque<SchemaIdiomTell, { readonly brand:
   )
 ) {}
 
-/** `SchemaIdiomTell` as it is written. */
 export declare namespace SchemaIdiomTell {
+  /**
+   * `SchemaIdiomTell` as it is written.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: SchemaIdiomKind.Encoded
     readonly readsAs: string
@@ -214,8 +230,12 @@ export class SchemaIdiomHint extends S.Opaque<SchemaIdiomHint, { readonly brand:
   )
 ) {}
 
-/** `SchemaIdiomHint` as it is written. */
 export declare namespace SchemaIdiomHint {
+  /**
+   * `SchemaIdiomHint` as it is written.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly line: number
     readonly field: string
@@ -254,8 +274,12 @@ export class SchemaIdiomHintInput extends S.Opaque<SchemaIdiomHintInput, { reado
   )
 ) {}
 
-/** `SchemaIdiomHintInput` as it is written. */
 export declare namespace SchemaIdiomHintInput {
+  /**
+   * `SchemaIdiomHintInput` as it is written.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly file: string
     readonly text: string

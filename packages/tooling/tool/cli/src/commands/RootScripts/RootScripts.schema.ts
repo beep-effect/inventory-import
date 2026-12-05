@@ -101,8 +101,12 @@ export class RemovedScript extends S.Opaque<RemovedScript, { readonly brand: uni
     )
   }).pipe($I.annotate("RemovedScript", { description: "A root script that goes, with its command" }))
 ) {}
-/** `RemovedScript` as it is written. */
 export declare namespace RemovedScript {
+  /**
+   * `RemovedScript` as it is written.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly name: string
     readonly command: string
@@ -125,8 +129,12 @@ export class Rewritten extends S.Opaque<Rewritten, { readonly brand: unique symb
     mentions: S.Int.pipe(S.annotateKey({ description: "How many mentions were rewritten" }))
   }).pipe($I.annotate("Rewritten", { description: "A text with its mentions of removed scripts rewritten" }))
 ) {}
-/** `Rewritten` as it is written. */
 export declare namespace Rewritten {
+  /**
+   * `Rewritten` as it is written.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly text: string
     readonly mentions: number
