@@ -80,7 +80,8 @@ export const cleanupCommand = Command.make(
       Effect.mapError(() => "Invalid target file")
     )
     const report = yield* Effect.scoped(requestCleanup(policy))
-    yield* Console.log(yield* S.encodeEffect(S.fromJsonString(CleanupReport))(report))
+    const encoded = yield* S.encodeEffect(S.fromJsonString(CleanupReport))(report)
+    yield* Console.log(encoded)
   })
 ).pipe(
   Command.withDescription("Reconcile records from the target's exclusive capture session"),

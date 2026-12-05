@@ -61,22 +61,24 @@ export const cleanupRecord = Effect.fn("Map.cleanupRecord")(function* <E, R>(
   const records = yield* journal.read
   const prefix = input.target.prefix
   if (records.target !== input.target.id || prefix === undefined || !HashMap.isEmpty(openRequests(records)))
-    return yield* new RecordJournalError({
+    return yield* RecordJournalError.make({
       message: "Cleanup requires a matching target, prefix and reconciled journal"
     })
   const receipt = HashMap.get(currentRecords(records), input.id)
-  if (O.isNone(receipt)) return yield* new RecordJournalError({ message: "Record has no current journal receipt" })
+  if (O.isNone(receipt)) return yield* RecordJournalError.make({ message: "Record has no current journal receipt" })
   const record = receipt.value
   const prepared = input.prepareRead(records, record)
   if (!Decision.guards.Pass(prepared.decision))
-    return yield* new RecordJournalError({
+    return yield* RecordJournalError.make({
       message: "The guard withheld the cleanup read",
       decision: prepared.decision
     })
-  const live = yield* S.decodeUnknownEffect(liveRecord)(yield* prepared.read).pipe(
-    Effect.mapError(() => new RecordJournalError({ message: "The read did not establish a live record and version" }))
+  const read = yield* prepared.read
+  const live = yield* S.decodeUnknownEffect(liveRecord)(read).pipe(
+    Effect.mapError(() => RecordJournalError.make({ message: "The read did not establish a live record and version" }))
   )
-  if (live.id !== record.id) return yield* new RecordJournalError({ message: "The target returned a different record" })
+  if (live.id !== record.id)
+    return yield* RecordJournalError.make({ message: "The target returned a different record" })
   if (!Str.startsWith(live.name, prefix)) return "name-changed"
   if (live.version !== record.version) return "version-changed"
   yield* journal.write({

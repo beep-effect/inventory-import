@@ -120,7 +120,9 @@ export class Target extends S.Opaque<Target, { readonly brand: unique symbol }>(
         fields: S.Array(field).pipe(S.annotateKey({ description: "Permitted scalar argument paths" }))
       })
     ).pipe(S.annotateKey({ description: "Explicitly authorized operations" })),
-    httpCleanup: S.optionalKey(S.Array(httpCleanup)).pipe(
+    httpCleanup: httpCleanup.pipe(
+      S.Array,
+      S.optionalKey,
       S.annotateKey({ description: "Version-conditional HTTP cleanup adapters" })
     ),
     prefix: S.optionalKey(text.check(S.isPattern(/^[A-Za-z0-9]{7,}[-_:]$/))).pipe(

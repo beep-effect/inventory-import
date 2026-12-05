@@ -3,7 +3,6 @@
  * @packageDocumentation
  */
 
-import * as Crypto from "node:crypto"
 import * as Util from "node:util"
 
 import * as A from "effect/Array"
@@ -13,18 +12,21 @@ import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import type { BrowserContext } from "playwright-core"
 
 import { cleanupRecord } from "./Cleanup.task.ts"
-import type { CleanupReport } from "./CleanupControl.task.ts"
+import { CleanupReport } from "./CleanupControl.task.ts"
 import { Decision } from "./Guard.rules.ts"
 import { GuardRequest } from "./Guard.schema.ts"
-import { RecordJournal, type RecordJournalError } from "./RecordJournal.service.ts"
+import type { RecordJournalError } from "./RecordJournal.service.ts"
+import { RecordJournal } from "./RecordJournal.service.ts"
 import { currentRecords, openRequests } from "./RecordList.rules.ts"
 import { guard } from "./RequestGuard.rules.ts"
 import type { SessionPace } from "./SessionPace.task.ts"
-import { type RecordList, Target } from "./Target.schema.ts"
+import type { RecordList } from "./Target.schema.ts"
+import { Target } from "./Target.schema.ts"
 
 const field = (record: unknown, path: string) =>
   A.reduce(Str.split(path, "."), record, (value, key): unknown =>
@@ -62,8 +64,8 @@ const prepareHttp = (owner: Owner, records: RecordList, url: string, method: "GE
     })
   const send = pace.action(
     Effect.gen(function* () {
-      if (!Decision.guards.Pass(yield* pace.request(url, decide)))
-        return yield* Effect.fail("The session withheld the request")
+      const decision = yield* pace.request(url, decide)
+      if (!Decision.guards.Pass(decision)) return yield* Effect.fail("The session withheld the request")
       const response = yield* Effect.acquireRelease(
         Effect.tryPromise({
           try: () =>
@@ -177,7 +179,7 @@ const clean = Effect.fn("Map.cleanupHttpRecord")(function* (owner: Owner, receip
     adapter.versionKey === adapter.commandKey
   )
     return "cleanup adapter and authorized delete rule do not match"
-  const requestId = Crypto.randomUUID()
+  const requestId = yield* Effect.sync(() => SecureRandom.uuidV4Unsafe())
   const url = adapter.origin + Str.replace(adapter.route, /:id$/, receipt.id)
   const expected = adapter.versionType === "integer" ? Number(receipt.version) : receipt.version
   if (P.isNumber(expected) && (!Number.isSafeInteger(expected) || String(expected) !== receipt.version))
@@ -208,9 +210,10 @@ const clean = Effect.fn("Map.cleanupHttpRecord")(function* (owner: Owner, receip
  */
 export const cleanupHttpRecords = Effect.fn("Map.cleanupHttpRecords")(function* (
   owner: Owner
-): Effect.fn.Return<typeof CleanupReport.Type, RecordJournalError, RecordJournal> {
+): Effect.fn.Return<CleanupReport, RecordJournalError, RecordJournal> {
   const journal = yield* RecordJournal
-  for (const request of HashMap.values(openRequests(yield* journal.read))) {
+  const before = yield* journal.read
+  for (const request of HashMap.values(openRequests(before))) {
     // Incomplete or contradictory lookup results stay in the report and continue to block deletions.
     yield* recover(owner, request).pipe(Effect.ignore)
   }
@@ -224,10 +227,11 @@ export const cleanupHttpRecords = Effect.fn("Map.cleanupHttpRecords")(function* 
     else if (outcome.success === "removed") removed.push(record.id)
     else retained.push({ id: record.id, reason: outcome.success })
   }
-  return {
+  const latest = yield* journal.read
+  return CleanupReport.make({
     target: initial.target,
     retained,
     removed,
-    pending: A.fromIterable(HashMap.values(openRequests(yield* journal.read)))
-  }
+    pending: openRequests(latest).pipe(HashMap.values, A.fromIterable)
+  })
 })

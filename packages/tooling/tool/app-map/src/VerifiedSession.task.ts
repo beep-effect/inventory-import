@@ -7,6 +7,7 @@
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as Layer from "effect/Layer"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as S from "effect/Schema"
@@ -18,7 +19,8 @@ import { serveCleanup } from "./CleanupControl.task.ts"
 import { cleanupHttpRecords } from "./HttpCleanup.task.ts"
 import { openOwnedBrowser } from "./OwnedBrowser.task.ts"
 import { makeRawFolder } from "./RawFolder.task.ts"
-import { RecordJournal, type RecordJournalError, type RecordJournalShape } from "./RecordJournal.service.ts"
+import type { RecordJournalError, RecordJournalShape } from "./RecordJournal.service.ts"
+import { RecordJournal } from "./RecordJournal.service.ts"
 import type { SessionPace } from "./SessionPace.task.ts"
 import { makeSessionPace } from "./SessionPace.task.ts"
 import type { Target } from "./Target.schema.ts"
@@ -81,7 +83,10 @@ export const withVerifiedSession = Effect.fn("Map.withVerifiedSession")(function
     const journal =
       input.target.folders.records === undefined || input.target.prefix === undefined
         ? undefined
-        : yield* RecordJournal.pipe(Effect.provide(RecordJournal.layer(input.target)))
+        : yield* Layer.build(RecordJournal.layer(input.target)).pipe(
+            Effect.flatMap((services) => RecordJournal.pipe(Effect.provideContext(services))),
+            Effect.scoped
+          )
     yield* input.installGuard(context, pace, journal)
     yield* Effect.tryPromise({
       try: () => context.setOffline(false),

@@ -70,7 +70,7 @@ export class RecordJournalError extends S.TaggedError<RecordJournalError, { read
       S.optionalKey
     )
   },
-  { description: "A journal operation could not be persisted, authorized or confirmed" }
+  { description: "A journal operation could not be persisted, authorized or confirmed." }
 ) {}
 
 interface JournalWrite<E, R> {
@@ -368,11 +368,12 @@ export class RecordJournal extends Context.Service<RecordJournal, RecordJournalS
                   return yield* failure("The pending entry does not identify a named create")
                 const prepared = input.prepare({ records, name, operation })
                 if (!Decision.guards.Pass(prepared.decision))
-                  return yield* new RecordJournalError({
+                  return yield* RecordJournalError.make({
                     message: "The guard withheld the record lookup",
                     decision: prepared.decision
                   })
-                const reply = yield* S.decodeUnknownEffect(createLookupReply)(yield* prepared.lookup).pipe(
+                const found = yield* prepared.lookup
+                const reply = yield* S.decodeUnknownEffect(createLookupReply)(found).pipe(
                   Effect.mapError(() => failure("The lookup did not establish a complete result and creation version"))
                 )
                 const [match] = reply.matches

@@ -11,6 +11,7 @@ import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -95,7 +96,8 @@ layer(NodeServices.layer)("RecordJournal", (it) => {
   it.effect("inspection of a missing journal leaves it absent", () =>
     Effect.gen(function* () {
       const target = yield* fixture
-      expect(yield* Effect.result(RecordJournal.inspect(target))).toMatchObject({
+      const inspected = yield* Effect.result(RecordJournal.inspect(target))
+      expect(inspected).toMatchObject({
         _tag: "Failure",
         failure: { message: "The configured record journal does not exist" }
       })
@@ -206,6 +208,7 @@ layer(NodeServices.layer)("RecordJournal", (it) => {
           }
         ]
       })
+      const services = yield* Layer.build(RecordJournal.layer(target))
       yield* Effect.gen(function* () {
         const journal = yield* RecordJournal
         for (const id of ["changed", "renamed", "clean", "raced"])
@@ -250,7 +253,7 @@ layer(NodeServices.layer)("RecordJournal", (it) => {
                   url: "https://fixture.test/items/" + id,
                   method: "DELETE",
                   headers: { "content-type": "application/json" },
-                  body: S.encodeSync(S.fromJsonString(S.Json))({ seen: receipt.version }),
+                  body: O.getOrThrow(S.encodeOption(S.fromJsonString(S.Json))({ seen: receipt.version })),
                   socket: false,
                   apiRequestsLastMinute: 0
                 })
@@ -263,17 +266,21 @@ layer(NodeServices.layer)("RecordJournal", (it) => {
               })
             })
           })
-        expect(yield* clean("changed")).toBe("version-changed")
-        expect(yield* clean("renamed")).toBe("name-changed")
-        expect(yield* clean("clean")).toBe("removed")
-        expect(yield* Effect.result(clean("raced"))).toMatchObject({ _tag: "Failure", failure: "DraftMoved" })
+        const changed = yield* clean("changed")
+        expect(changed).toBe("version-changed")
+        const renamed = yield* clean("renamed")
+        expect(renamed).toBe("name-changed")
+        const cleaned = yield* clean("clean")
+        expect(cleaned).toBe("removed")
+        const raced = yield* Effect.result(clean("raced"))
+        expect(raced).toMatchObject({ _tag: "Failure", failure: "DraftMoved" })
         expect(sent).toEqual(["clean", "raced"])
         expect((yield* journal.read).entries.slice(-3)).toMatchObject([
           { _tag: "Pending", ids: ["clean"] },
           { _tag: "Removed", id: "clean" },
           { _tag: "Pending", ids: ["raced"] }
         ])
-      }).pipe(Effect.provide(RecordJournal.layer(target)))
+      }).pipe(Effect.provideContext(services))
     }).pipe(Effect.scoped)
   )
 
@@ -325,6 +332,7 @@ layer(NodeServices.layer)("RecordJournal", (it) => {
   it.effect("recovers an unanswered create only from a complete unique whole-name lookup", () =>
     Effect.gen(function* () {
       const target = yield* fixture
+      const services = yield* Layer.build(RecordJournal.layer(target))
       yield* Effect.gen(function* () {
         const journal = yield* RecordJournal
         const lost = yield* Effect.result(
@@ -366,8 +374,10 @@ layer(NodeServices.layer)("RecordJournal", (it) => {
             ]
           })
         ]) {
-          expect((yield* Effect.result(recover(lookup)))._tag).toBe("Failure")
-          expect(yield* journal.read).toEqual(initial)
+          const recovered = yield* Effect.result(recover(lookup))
+          expect(recovered._tag).toBe("Failure")
+          const unchanged = yield* journal.read
+          expect(unchanged).toEqual(initial)
         }
         const resolved = yield* recover((name) => ({
           exhaustive: true,
@@ -384,8 +394,9 @@ layer(NodeServices.layer)("RecordJournal", (it) => {
           })
         )
         expect(repeated._tag).toBe("Failure")
-        expect(yield* readDisk(target)).toEqual(resolved)
-      }).pipe(Effect.provide(RecordJournal.layer(target)))
+        const stored = yield* readDisk(target)
+        expect(stored).toEqual(resolved)
+      }).pipe(Effect.provideContext(services))
     }).pipe(Effect.scoped)
   )
 

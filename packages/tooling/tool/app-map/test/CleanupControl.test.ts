@@ -3,23 +3,21 @@
  * @packageDocumentation
  */
 
-import * as Fs from "node:fs/promises"
-import * as Path from "node:path"
-
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
 import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
+import * as Path from "effect/Path"
 
-import { requestCleanup, serveCleanup } from "../src/CleanupControl.task.ts"
+import { CleanupReport, requestCleanup, serveCleanup } from "../src/CleanupControl.task.ts"
 import { Target } from "../src/Target.schema.ts"
 
 layer(NodeServices.layer)("cleanup session control", (it) => {
   it.effect("rejects another policy on the same journal and releases the socket when the owner exits", () =>
     Effect.gen(function* () {
-      const directory = yield* Effect.acquireRelease(
-        Effect.promise(() => Fs.mkdtemp("/tmp/app-map-owner-")),
-        (dir) => Effect.promise(() => Fs.rm(dir, { recursive: true, force: true }))
-      )
+      const fs = yield* FileSystem.FileSystem
+      const paths = yield* Path.Path
+      const directory = yield* fs.makeTempDirectoryScoped({ directory: "/tmp", prefix: "app-map-owner-" })
       const target = Target.make({
         id: "fixture",
         apiHost: "fixture.test",
@@ -34,17 +32,17 @@ layer(NodeServices.layer)("cleanup session control", (it) => {
         capture: { denyRoutes: [], denyDialogs: [], maskFields: [] },
         folders: {
           raw: directory,
-          lock: Path.join(directory, "lock"),
-          records: Path.join(directory, "records.json"),
+          lock: paths.join(directory, "lock"),
+          records: paths.join(directory, "records.json"),
           map: directory
         }
       })
-      const report = {
+      const report = CleanupReport.make({
         target: target.id,
         retained: [{ id: "edited", reason: "version-changed" }],
         pending: [],
         removed: ["clean"]
-      }
+      })
       let calls = 0
       yield* Effect.scoped(
         Effect.gen(function* () {
@@ -58,7 +56,8 @@ layer(NodeServices.layer)("cleanup session control", (it) => {
           const other = Target.make({ ...target, prefix: "Another1-" })
           expect((yield* Effect.result(requestCleanup(other)))._tag).toBe("Failure")
           expect(calls).toBe(0)
-          expect(yield* requestCleanup(target)).toEqual(report)
+          const answered = yield* requestCleanup(target)
+          expect(answered).toEqual(report)
         })
       )
       expect(calls).toBe(1)
