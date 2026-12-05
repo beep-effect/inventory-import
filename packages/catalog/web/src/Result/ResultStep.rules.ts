@@ -52,9 +52,9 @@ export const takeBackAvailability = (input: {
   if (view.legacyReview) return "Ready"
   if (status.waiting || AsyncResult.isInitial(status)) return "Checking"
   if (AsyncResult.isFailure(status)) return "Unavailable"
-  const state = status.value.state
-  if (state === null || !ImportState.isAnyOf(["Open", "Imported", "TakenBack"])(state)) return "Unavailable"
-  return takeBackFromSnapshot({ view, state })
+  const state = O.filter(O.fromNullOr(status.value.state), ImportState.isAnyOf(["Open", "Imported", "TakenBack"]))
+  if (O.isNone(state)) return "Unavailable"
+  return takeBackFromSnapshot({ view, state: state.value })
 }
 
 /** One line of the import's history, from what its confirms and take-backs stored. */

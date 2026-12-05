@@ -9,7 +9,6 @@ import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as Exit from "effect/Exit"
 import * as O from "effect/Option"
-import * as Atom from "effect/reactivity/Atom"
 
 import { toast } from "sonner"
 
@@ -57,6 +56,7 @@ import { ReviewScreen, reviewScreen } from "../Review/ReviewScreen.catalog.ts"
 import { ChangedList } from "./ChangedList.component.tsx"
 import {
   chosenFilterOf,
+  noTakeBack,
   refreshTakeBackStatus,
   saveNotImported,
   shownRowsOf,
@@ -73,8 +73,6 @@ export type ResultStepProps = {
   readonly table: StagedTable
   readonly canImport: boolean
 }
-
-const noTakeBack = Atom.make("Checking" as const)
 
 /**
  * What the import did, row by row: imported, updated, already there, not imported with the reason, or taken back. The rows

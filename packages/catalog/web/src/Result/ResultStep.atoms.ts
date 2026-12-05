@@ -31,6 +31,13 @@ import type { ResultFilter } from "./values/ResultFilter.value.ts"
 /** The view the person chose on one import's result; none until they choose, and the step opens on its own. */
 export const chosenFilterOf = perKey((_id: ImportId) => Atom.make<O.Option<ResultFilter>>(O.none()))
 
+/**
+ * The idle read for a Result that offers no Take back action.
+ *
+ * @category constants
+ */
+export const noTakeBack = Atom.make("Checking" as const)
+
 const importStatus = catalogModel.watched((client, id: ImportId) => client.ImportStatus.watch(id))
 const statusOnFocus = perKey((id: ImportId) => Atom.refreshOnWindowFocus(importStatus(id)))
 

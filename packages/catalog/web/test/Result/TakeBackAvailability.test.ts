@@ -6,13 +6,11 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as Cause from "effect/Cause"
-import * as DateTime from "effect/DateTime"
 import * as O from "effect/Option"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
+import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
-import * as Formatters from "@beep/locale/Formatters"
-import { Reader } from "@beep/locale/Reader"
-import { wordsFor } from "@beep/locale/Words"
+import { readerTags } from "@beep/locale/LocaleTag"
 
 import { DraftBusy, DraftMoved } from "@inventory/catalog-contract/Import/Import.rejection"
 import { PressPicture } from "@inventory/catalog-contract/Import/Press.payload"
@@ -25,6 +23,7 @@ import * as ImportTakenBack from "@inventory/catalog-domain/Import/events/Import
 import * as ItemsWritten from "@inventory/catalog-domain/Import/events/ItemsWritten.event"
 import { importRefusalFor } from "@inventory/catalog-web/Import/ImportWords.rules"
 import { takeBackAvailability } from "@inventory/catalog-web/Result/ResultStep.rules"
+import { readerLanguage, readerWording } from "@inventory/client/Reader.atoms"
 import { sayCause } from "@inventory/client/SayError.rules"
 
 import { viewAt } from "../support/catalog.ts"
@@ -95,9 +94,12 @@ describe("taking back from the Result", () => {
       detail: ReviewFailure.cases.MovedTakeBack.make({ fileName: "items.csv" }),
       revision: 2
     })
-    const zone = DateTime.zoneMakeNamedUnsafe("America/Mexico_City")
-    const english = wordsFor(Formatters.make(Reader.make({ tag: "en", zone })))
-    const spanish = wordsFor(Formatters.make(Reader.make({ tag: "es-MX", zone })))
+    const registry = AtomRegistry.make()
+    registry.set(readerLanguage, readerTags.english)
+    const english = registry.get(readerWording)
+    registry.set(readerLanguage, readerTags.mexicanSpanish)
+    const spanish = registry.get(readerWording)
+    registry.dispose()
     expect(
       sayCause(Cause.fail(stillWriting), { fields: {}, reader: english, refusal: importRefusalFor(english) })
     ).toMatchObject({
