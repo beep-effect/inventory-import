@@ -988,10 +988,10 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
       ),
       Order.String
     )
-    const dependencies = A.filter(taskNames, (task) => task === "doc-links:check" || isDocLedgerTask(task))
+    const dependencies = A.filter(taskNames, (task) => task === "doc-findings" || isDocLedgerTask(task))
     return mergePlans(
       A.map(dependencies, (task) => {
-        const links = task === "doc-links:check"
+        const links = task === "doc-findings"
         const script = links ? "docs:model" : "doc-findings"
         const expected = [
           links ? "docs:model" : `${lawPackage}#patches:installed`,
