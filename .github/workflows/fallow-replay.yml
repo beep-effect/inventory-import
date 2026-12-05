@@ -1,4 +1,4 @@
-name: Compare the merged review filters and standalone import settings
+name: Compare catalog total-row warning coverage on matched sources
 on:
   push:
     branches: [fallow-burndown/attribution-replay]
@@ -15,12 +15,12 @@ jobs:
       max-parallel: 2
       matrix:
         include:
-          - owner: packages/review
-            name: review-actions-before
+          - owner: packages/catalog/domain
+            name: catalog-before
             source: 742e49eccf931d6bf948d2632752836004735ce0
-          - owner: packages/review
-            name: review-actions-after
-            source: 4f7c98aaab03ad0833965af8a6820e364bffbd72
+          - owner: packages/catalog/domain
+            name: catalog-with-total-fixtures
+            source: f03ef5c6873288fdc76829eac0dbd8ae3c0f5d06
     steps:
       - uses: actions/checkout@v4
         with:
