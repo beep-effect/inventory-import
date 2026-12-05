@@ -383,7 +383,9 @@ export class MachineConfig extends S.Opaque<
       S.annotateKey({ description: "The caps on fields, records and characters, defaulted when absent" })
     )
   }).pipe($I.annotate("MachineConfig", { description: "The parser rules with the chosen delimiter" }))
-) {}
+) {
+  static readonly decodeUnknownResult = S.decodeUnknownResult(MachineConfig)
+}
 
 export declare namespace MachineConfig {
   /**
@@ -417,8 +419,6 @@ export interface Step {
 type Mode = typeof Mode.Type
 
 type Emission = Result.Result<RawRecord, CsvDiagnostic>
-
-const isFatal = CsvDiagnostic.isAnyOf(["Fatal"])
 
 /** The parser state for one chunk and the events emitted by the current transition. */
 class Run {
@@ -524,7 +524,7 @@ class Run {
 
   report(diagnostic: CsvDiagnostic): void {
     MutableList.append(this.emissions, Result.fail(diagnostic))
-    if (isFatal(diagnostic)) this.stopped.current = true
+    if (CsvDiagnostic.guards.Fatal(diagnostic)) this.stopped.current = true
   }
 
   readonly limit: {

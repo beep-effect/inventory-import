@@ -21,7 +21,9 @@ class LiveRecord extends S.Opaque<LiveRecord, { readonly brand: unique symbol }>
     name: S.NonEmptyString.pipe(S.annotateKey({ description: "Current full name returned by the target" })),
     version: S.NonEmptyString.pipe(S.annotateKey({ description: "Current concurrency token returned by the target" }))
   }).pipe($I.annotate("LiveRecord", { description: "The record and version the target holds now" }))
-) {}
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(LiveRecord)
+}
 declare namespace LiveRecord {
   export interface Encoded {
     readonly id: string
@@ -83,7 +85,7 @@ export const cleanupRecord = Effect.fn("Map.cleanupRecord")(function* <E, R>(
       decision: prepared.decision
     })
   const read = yield* prepared.read
-  const live = yield* S.decodeUnknownEffect(LiveRecord)(read).pipe(
+  const live = yield* LiveRecord.decodeUnknownEffect(read).pipe(
     Effect.mapError(() => RecordJournalError.make({ message: "The read did not establish a live record and version" }))
   )
   if (live.id !== record.id)

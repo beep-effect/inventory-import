@@ -4,14 +4,14 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
-import type { NonEmptyReadonlyArray } from "effect/Array"
 
 import type { Metadata } from "../table/Metadata.ts"
 import type { Refusal } from "../table/QueryRefused.ts"
+import { queryWords } from "./QueryWords.data.ts"
 import type { NamedColumn, SelectorLabel } from "./QueryWords.rules.ts"
 import { refusalSentence, selectorLabel } from "./QueryWords.rules.ts"
-import { queryWords } from "./QueryWords.data.ts"
 
 /**
  * What {@link RefusalNote} takes: the reasons, and the table that names their columns.
@@ -19,7 +19,7 @@ import { queryWords } from "./QueryWords.data.ts"
  * @category models
  */
 export interface RefusalNoteProps {
-  readonly reasons: NonEmptyReadonlyArray<Refusal>
+  readonly reasons: A.NonEmptyReadonlyArray<Refusal>
   readonly table: {
     readonly metadata: Pick<Metadata<never>, "objectType">
     readonly columns: ReadonlyArray<NamedColumn>
@@ -38,7 +38,7 @@ export const RefusalNote = (props: RefusalNoteProps) => {
   return (
     <div role="alert" className="flex flex-col gap-1 text-sm text-destructive">
       <p>{queryWords.refused}</p>
-      <ul className="flex list-disc flex-col gap-1 pl-5">
+      <ul className="flex list-disc flex-col gap-1 ps-5">
         {A.map(props.reasons, (reason, index) => (
           <li key={index}>{refusalSentence(reason, labelOf)}</li>
         ))}

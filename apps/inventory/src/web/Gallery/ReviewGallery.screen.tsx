@@ -9,7 +9,6 @@ import { useAtom, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 
 import { LayoutGridIcon } from "lucide-react"
 import { toast } from "sonner"
@@ -76,7 +75,7 @@ export default function ReviewGallery() {
           <DropdownMenuContent align="end">
             <DropdownMenuRadioGroup
               value={state}
-              onValueChange={(next) => O.map(S.decodeUnknownOption(GalleryState)(next), choose)}
+              onValueChange={(next) => O.map(GalleryState.decodeUnknownOption(next), choose)}
             >
               {A.map(GalleryState.literals, (id) => (
                 <DropdownMenuRadioItem key={id} value={id}>

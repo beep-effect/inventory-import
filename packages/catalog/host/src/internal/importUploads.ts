@@ -25,6 +25,7 @@ import type { DrizzleBuilders } from "@beep/d1/Drizzle"
 import { Drizzle } from "@beep/d1/Drizzle"
 import * as Meter from "@beep/observability/Meter"
 import * as Span from "@beep/observability/Span"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { activity } from "@inventory/access-host/Activity.table"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
@@ -68,7 +69,12 @@ const OneValue = S.String.check(
   S.makeFilter((json: string) => utf8Bytes(json) <= valueBytes, {
     description: "No more bytes than D1 holds in one value"
   })
-).pipe($I.annotate("OneValue", { description: "A JSON text that fits one D1 value" }))
+).pipe(
+  $I.annotate("OneValue", { description: "A JSON text that fits one D1 value" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
+)
 
 // The upload is still there and still its member's: the guard each write of a finish shares, so a finish or a discard
 // that landed first leaves nothing for the next to write.
@@ -104,8 +110,6 @@ export const uploadsOf = Effect.fnUntraced(function* (
   Drizzle
 > {
   const { batch, run, random, now, RowsJson, Ids, Scope, UploadScope, findUploadChunks } = deps
-
-  const fitsOneValue = S.is(OneValue)
 
   // -- Uploads ---------------------------------------------------------------------------------------------
 
@@ -271,11 +275,11 @@ export const uploadsOf = Effect.fnUntraced(function* (
       const id = ImportId.make(made)
       const at = yield* now
       const before = DateTime.subtractDuration(at, abandonedAfter)
-      const headJson = yield* S.encodeEffect(StagedHeadJson)(head).pipe(
+      const headJson = yield* StagedHeadJson.encodeEffect(head).pipe(
         ownValue("Imports.beginUpload: the file's headings did not encode for storage")
       )
       // D1 refuses a value over 2 MB. Say so in words before it does.
-      if (!fitsOneValue(headJson)) {
+      if (!OneValue.is(headJson)) {
         return Result.fail(fileProblem.tooLong({ fileName: head.fileName, part: "Headings" }))
       }
       const org = actor.organizationId
@@ -340,10 +344,10 @@ export const uploadsOf = Effect.fnUntraced(function* (
       seq: number,
       rows: ReadonlyArray<StagedRow>
     ): Effect.fn.Return<Result.Result<void, FileProblem>, S.SchemaError | D1Error> {
-      const json = yield* S.encodeEffect(RowsJson)(rows)
+      const json = yield* RowsJson.encodeEffect(rows)
       yield* Span.note({ "upload.chars": json.length })
       yield* Meter.put(uploadPieceChars, {}, json.length)
-      if (!fitsOneValue(json)) {
+      if (!OneValue.is(json)) {
         return Result.fail(fileProblem.tooLong({ fileName: upload.fileName, part: "Cells" }))
       }
       const [elapsed] = yield* run(

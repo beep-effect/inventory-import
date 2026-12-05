@@ -41,28 +41,16 @@ import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { RepoError } from "../../Cli.errors.ts"
 import type { Entry } from "../../Repo.service.ts"
 import { Repo } from "../../Repo.service.ts"
-import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { stopwatch } from "../../internal/time.ts"
 import type { Mutant, VitestReport } from "./Mutants.schema.ts"
-import {
-  classOf,
-  holderWords,
-  keysIn,
-  mutantKindWords,
-  noteOf,
-  passThroughTrial,
-  rulesOf,
-  storiesOf,
-  tookOf,
-  trialClassWords,
-  verdictWords,
-  whyOf
-} from "./Mutants.schema.ts"
+import { classOf, keysIn, noteOf, passThroughTrial, tookOf, trialClassWords, verdictWords } from "./Mutants.schema.ts"
 import {
   FailingVerdict,
   FileStatus,
@@ -186,7 +174,58 @@ export const MutantsFinding = S.TaggedUnion({
   NothingLeft: {},
   NoVitest: { path: S.String.pipe(S.annotateKey({ description: "Where vitest was looked for" })) },
   Usage: { said: S.String.pipe(S.annotateKey({ description: "What is wrong with the flags" })) }
-}).pipe($I.annotate("MutantsFinding", { description: "One line of a run of a package's mutants" }))
+}).pipe(
+  $I.annotate("MutantsFinding", { description: "One line of a run of a package's mutants" }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    mutantsSentence: schema.match({
+      Listed: (m) =>
+        out(
+          `${Str.padEnd(36)(m.key)} ${Str.padEnd(12)(m.target)} ${Str.padEnd(8)(MutantKind.mutantKindWords(m.kind))} ${Str.padEnd(6)(Holder.holderWords(m.expect))} ${m.file}`
+        ),
+      LeftOut: ({ keys: left }) => out(`left out, to be run apart: ${A.join(left, ", ")}`),
+      NotRun: ({ key: name, reason }) => out(`NOT RUN ${name}: ${reason}`),
+      Starting: ({ mutants: n, jobs, load }) => out(`${n} mutants, ${jobs} at a time; load ${load}`),
+      BaselinePasses: ({ proof, took: t }) => out(`baseline ${ranOf(proof)} pass, ${inSeconds(t, 1)} s`),
+      BaselineFails: ({ proof, took: t, said }) =>
+        err(
+          `BASELINE FAILS for ${proofOrStories(proof)} (${inSeconds(t, 1)} s): ${said}\nevery mutant would look held; nothing more is run`
+        ),
+      Ran: ({ key: name, found, took: t, verdict, said }) =>
+        out(
+          `${Str.padEnd(36)(name)} ${Str.padEnd(8)(trialClassWords(found))} ${t.pipe(inSeconds(1), Str.padStart(7))}s  ${Str.padEnd(11)(verdictWords(verdict))} ${short(said, 120)}`
+        ),
+      Counted: ({ label, counts }) =>
+        out(
+          `${Str.padEnd(9)(`${label}:`)}${A.join(
+            A.map(counts, (c) => `${trialClassWords(c.name)} ${c.count}`),
+            ", "
+          )}`
+        ),
+      TargetCounted: (t) =>
+        out(
+          `  ${Str.padEnd(12)(t.target)} ${Str.padStart(3)(`${t.mutants}`)} mutants  rule ${Str.padStart(3)(`${t.rule}`)}  proof ${Str.padStart(3)(`${t.proof}`)}  story ${Str.padStart(3)(`${t.story}`)}  neither ${t.neither}  timeout ${t.timeout}  test time ${t.testTime.pipe(inSeconds(1), Str.padStart(8))} s  longest ${t.longest.pipe(inSeconds(1), Str.padStart(7))} s`
+        ),
+      Wall: ({ took: t, before, after }) => out(`wall ${inSeconds(t, 0)} s; load before ${before}, after ${after}`),
+      Improved: ({ keys: better }) =>
+        out(`held by a rule where the trial had a story only (improvement): ${A.join(better, ", ")}`),
+      Failed: (f) =>
+        err(
+          `FAIL ${f.key}: ${f.what}. Change in ${f.file}: ${quoted(f.old)} -> ${quoted(f.new)}. Ran ${ranOf(f.proof)}: ${short(f.said, 200)}`
+        ),
+      Unknown: ({ what, keys: unknown }) => err(`unknown ${what}: ${A.join(unknown, ", ")}`),
+      Duplicated: ({ keys: twice, file }) =>
+        err(`${file}: each key names one mutant, and these name more than one: ${A.join(twice, ", ")}`),
+      NothingLeft: () => err("nothing is left to run"),
+      NoVitest: ({ path }) => err(`vitest not found at ${path}: run bun install first`),
+      Usage: ({ said }) => err(said)
+    })
+  }))
+)
 
 export type MutantsFinding = typeof MutantsFinding.Type
 
@@ -679,54 +718,6 @@ const inSeconds: {
   (duration: Duration.Duration, digits: number): string
 } = dual(2, (duration: Duration.Duration, digits: number): string => Duration.toSeconds(duration).toFixed(digits))
 
-/**
- * The line each finding prints.
- *
- * @category formatting
- */
-export const mutantsSentence: (finding: MutantsFinding) => Line = MutantsFinding.match({
-  Listed: (m) =>
-    out(
-      `${Str.padEnd(36)(m.key)} ${Str.padEnd(12)(m.target)} ${Str.padEnd(8)(mutantKindWords(m.kind))} ${Str.padEnd(6)(holderWords(m.expect))} ${m.file}`
-    ),
-  LeftOut: ({ keys: left }) => out(`left out, to be run apart: ${A.join(left, ", ")}`),
-  NotRun: ({ key: name, reason }) => out(`NOT RUN ${name}: ${reason}`),
-  Starting: ({ mutants: n, jobs, load }) => out(`${n} mutants, ${jobs} at a time; load ${load}`),
-  BaselinePasses: ({ proof, took: t }) => out(`baseline ${ranOf(proof)} pass, ${inSeconds(t, 1)} s`),
-  BaselineFails: ({ proof, took: t, said }) =>
-    err(
-      `BASELINE FAILS for ${proofOrStories(proof)} (${inSeconds(t, 1)} s): ${said}\nevery mutant would look held; nothing more is run`
-    ),
-  Ran: ({ key: name, found, took: t, verdict, said }) =>
-    out(
-      `${Str.padEnd(36)(name)} ${Str.padEnd(8)(trialClassWords(found))} ${t.pipe(inSeconds(1), Str.padStart(7))}s  ${Str.padEnd(11)(verdictWords(verdict))} ${short(said, 120)}`
-    ),
-  Counted: ({ label, counts }) =>
-    out(
-      `${Str.padEnd(9)(`${label}:`)}${A.join(
-        A.map(counts, (c) => `${trialClassWords(c.name)} ${c.count}`),
-        ", "
-      )}`
-    ),
-  TargetCounted: (t) =>
-    out(
-      `  ${Str.padEnd(12)(t.target)} ${Str.padStart(3)(`${t.mutants}`)} mutants  rule ${Str.padStart(3)(`${t.rule}`)}  proof ${Str.padStart(3)(`${t.proof}`)}  story ${Str.padStart(3)(`${t.story}`)}  neither ${t.neither}  timeout ${t.timeout}  test time ${t.testTime.pipe(inSeconds(1), Str.padStart(8))} s  longest ${t.longest.pipe(inSeconds(1), Str.padStart(7))} s`
-    ),
-  Wall: ({ took: t, before, after }) => out(`wall ${inSeconds(t, 0)} s; load before ${before}, after ${after}`),
-  Improved: ({ keys: better }) =>
-    out(`held by a rule where the trial had a story only (improvement): ${A.join(better, ", ")}`),
-  Failed: (f) =>
-    err(
-      `FAIL ${f.key}: ${f.what}. Change in ${f.file}: ${quoted(f.old)} -> ${quoted(f.new)}. Ran ${ranOf(f.proof)}: ${short(f.said, 200)}`
-    ),
-  Unknown: ({ what, keys: unknown }) => err(`unknown ${what}: ${A.join(unknown, ", ")}`),
-  Duplicated: ({ keys: twice, file }) =>
-    err(`${file}: each key names one mutant, and these name more than one: ${A.join(twice, ", ")}`),
-  NothingLeft: () => err("nothing is left to run"),
-  NoVitest: ({ path }) => err(`vitest not found at ${path}: run bun install first`),
-  Usage: ({ said }) => err(said)
-})
-
 // ---------------------------------------------------------------------------------------------------------------
 // Making a mutant's change.
 
@@ -1130,7 +1121,7 @@ export const weakerRules: {
   (mutant: Mutant, trial: Trial): ReadonlyArray<string>
 } = dual(2, (mutant: Mutant, trial: Trial): ReadonlyArray<string> => {
   const first = A.sort(A.dedupe(A.filterMap(mutant.trialRules, Filter.fromPredicateOption(ruleName))), Order.String)
-  return A.filter(first, (name) => !A.contains(rulesOf(trial), name))
+  return A.filter(first, (name) => !A.contains(Trial.rulesOf(trial), name))
 })
 
 /**
@@ -1345,13 +1336,13 @@ const trialTable: {
       [
         m.key,
         m.target,
-        mutantKindWords(m.kind),
-        holderWords(m.expect),
+        MutantKind.mutantKindWords(m.kind),
+        Holder.holderWords(m.expect),
         trialClassWords(classOf(trial)),
         verdictWords(verdictOf(m, trial)),
         inSeconds(tookOf(trial), 1),
-        dash(A.join(whyOf(trial), "; ")),
-        dash(A.join(storiesOf(trial), " | ")),
+        dash(A.join(Trial.whyOf(trial), "; ")),
+        dash(A.join(Trial.storiesOf(trial), " | ")),
         dash(noteOf(trial))
       ],
       "\t"
@@ -1677,7 +1668,12 @@ export const mutants: {
                         took: tookOf(base),
                         said: A.join(
                           A.filter(
-                            [trialClassWords(classOf(base)), ...whyOf(base), ...storiesOf(base), noteOf(base)],
+                            [
+                              trialClassWords(classOf(base)),
+                              ...Trial.whyOf(base),
+                              ...Trial.storiesOf(base),
+                              noteOf(base)
+                            ],
                             Str.isNonEmpty
                           ),
                           " "
@@ -1696,8 +1692,8 @@ export const mutants: {
           const verdict = verdictOf(m, trial)
           const found = classOf(trial)
           const said = Trial.isAnyOf(["Rule", "Proof"])(trial)
-            ? A.join(whyOf(trial), "; ")
-            : A.join(storiesOf(trial), " | ")
+            ? A.join(Trial.whyOf(trial), "; ")
+            : A.join(Trial.storiesOf(trial), " | ")
           return say(
             cases.Ran.make({
               key: m.key,
@@ -1764,7 +1760,7 @@ export const mutants: {
     const failing = A.filterMap(chosen, (m) => {
       const trial = trialFor(m)
       const verdict = verdictOf(m, trial)
-      return S.is(FailingVerdict)(verdict) ? Result.succeed({ m, trial, verdict }) : Result.failVoid
+      return FailingVerdict.is(verdict) ? Result.succeed({ m, trial, verdict }) : Result.failVoid
     })
     const failed = A.map(failing, ({ m, trial, verdict }) => {
       const gone = weakerRules(m, trial)
@@ -1787,7 +1783,7 @@ export const mutants: {
         old: m.old,
         new: m.new,
         proof: m.proof,
-        said: `${A.join(whyOf(trial), "; ")} ${A.join(storiesOf(trial), " | ")} ${noteOf(trial)}`
+        said: `${A.join(Trial.whyOf(trial), "; ")} ${A.join(Trial.storiesOf(trial), " | ")} ${noteOf(trial)}`
       })
     })
     return [

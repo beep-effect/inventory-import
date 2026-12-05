@@ -24,17 +24,15 @@ import {
   ChallengeResponse,
   ClientAnswer
 } from "./BetterAuthClient.schema.ts"
+import { $I } from "./internal/identity.ts"
 
-/** No answer came, or one that could not be read: nothing to say but that it failed. */
-const unanswered = () => BetterAuthRefused.make({ status: O.none(), sentence: O.none() })
-
-const decodeAnswer = S.decodeUnknownEffect(ClientAnswer)
-
-const decodeSessionUsername = S.decodeUnknownEffect(
+class CurrentUsernameAnswer extends S.Opaque<CurrentUsernameAnswer, { readonly brand: unique symbol }>()(
   S.Struct({
     data: S.Struct({ username: S.String.pipe(S.RedactedFromValue, S.OptionFromNullOr) })
-  })
-)
+  }).pipe($I.annotate("CurrentUsernameAnswer", { description: "The current username returned by Better Auth" }))
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
+}
 
 /** A call of Better Auth's client, as `Effect.promise` takes one: the type is the library's, so none is named here. */
 type ClientCall = Parameters<typeof Effect.promise>[0]
@@ -97,8 +95,8 @@ export interface BrowserClient {
 
 /** One call of the client: its Promise taken in here, its answer decoded, an error in it a `BetterAuthRefused`. */
 const asked = Effect.fnUntraced(function* (call: ClientCall): Effect.fn.Return<void, BetterAuthRefused> {
-  const answer = yield* Effect.tryPromise({ try: call, catch: unanswered })
-  const { error } = yield* decodeAnswer(answer).pipe(Effect.mapError(unanswered))
+  const answer = yield* Effect.tryPromise({ try: call, catch: BetterAuthRefused.unanswered })
+  const { error } = yield* ClientAnswer.decodeUnknownEffect(answer).pipe(Effect.mapError(BetterAuthRefused.unanswered))
   if (O.isSome(error)) return yield* error.value
 })
 
@@ -201,9 +199,11 @@ export const makeBetterAuthClient = <NotLoaded>(
     const client = yield* load
     const reply = yield* Effect.tryPromise({
       try: () => client.$fetch("/username/current", { method: "GET" }),
-      catch: unanswered
+      catch: BetterAuthRefused.unanswered
     })
-    const { data } = yield* decodeSessionUsername(reply).pipe(Effect.mapError(unanswered))
+    const { data } = yield* CurrentUsernameAnswer.decodeUnknownEffect(reply).pipe(
+      Effect.mapError(BetterAuthRefused.unanswered)
+    )
     return data.username
   }),
   claimUsername: Effect.fn("BetterAuthClient.claimUsername")(function* ({
@@ -277,14 +277,18 @@ export const makeBetterAuthClient = <NotLoaded>(
 
 const browserModule = Effect.tryPromise({
   try: () => import("./internal/browserClient.ts"),
-  catch: (cause) => BetterAuthClientNotLoaded.make({ cause })
+  catch: BetterAuthClientNotLoaded.fromCause
 })
 
-const decodePasskeys = S.decodeUnknownEffect(
+class PasskeyListAnswer extends S.Opaque<PasskeyListAnswer, { readonly brand: unique symbol }>()(
   S.Struct({
     data: S.Array(S.Struct({ id: S.NonEmptyString, name: S.OptionFromOptionalNullOr(S.NonEmptyString) }))
-  })
-)
+  }).pipe(
+    $I.annotate("PasskeyListAnswer", { description: "The passkeys Better Auth returns for the signed-in member" })
+  )
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
+}
 
 /**
  * Add, list and remove the current member's passkeys, or initiate a WebAuthn sign-in on this origin.
@@ -296,8 +300,12 @@ export const memberPasskeys = {
   signIn: browserModule.pipe(Effect.flatMap(({ passkeys }) => asked(() => passkeys.signIn()))),
   remove: (id: string) => browserModule.pipe(Effect.flatMap(({ passkeys }) => asked(() => passkeys.remove({ id })))),
   list: browserModule.pipe(
-    Effect.flatMap(({ passkeys }) => Effect.tryPromise({ try: () => passkeys.list(), catch: unanswered })),
-    Effect.flatMap((answer) => decodePasskeys(answer).pipe(Effect.mapError(unanswered))),
+    Effect.flatMap(({ passkeys }) =>
+      Effect.tryPromise({ try: () => passkeys.list(), catch: BetterAuthRefused.unanswered })
+    ),
+    Effect.flatMap((answer) =>
+      PasskeyListAnswer.decodeUnknownEffect(answer).pipe(Effect.mapError(BetterAuthRefused.unanswered))
+    ),
     Effect.map(({ data }) => data)
   )
 }

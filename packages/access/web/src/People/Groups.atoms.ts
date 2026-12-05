@@ -58,16 +58,32 @@ export const definedGrants = shown(
   accessApi.query((api) => api.people.listGrants(), { keep: "Unwatched", reactivityKeys: O.some(accessKeys.roles) })
 )
 
-/** The name typed for a new team. */
+/**
+ * The name typed for a new team.
+ *
+ * @category constants
+ */
 export const teamName = Atom.make("")
 
-/** The base a new defined role sits under. */
+/**
+ * The base a new defined role sits under.
+ *
+ * @category constants
+ */
 export const roleBase = Atom.make<Role>("editor")
 
-/** The name typed for a new defined role. */
+/**
+ * The name typed for a new defined role.
+ *
+ * @category constants
+ */
 export const roleName = Atom.make("")
 
-/** Plugin actions taken away from the base, as `resource:action`. */
+/**
+ * Plugin actions taken away from the base, as `resource:action`.
+ *
+ * @category constants
+ */
 export const takenAway = Atom.make(HashSet.empty<string>())
 
 const permissionKey = (resource: string, action: string): string => `${resource}:${action}`

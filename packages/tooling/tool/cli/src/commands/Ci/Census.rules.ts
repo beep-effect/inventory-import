@@ -15,10 +15,10 @@ import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import { dual } from "effect/Function"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { alignedRows, groupedCount } from "../../internal/reportFormatting.ts"
@@ -69,7 +69,7 @@ export const percentile: {
    * ```ts
    * import * as Duration from "effect/Duration"
    * import { pipe } from "effect/Function"
-   * import * as O from "effect/Option"
+import * as O from "effect/Option"
    * import { percentile } from "./Census.rules.ts"
    *
    * O.map(pipe([Duration.seconds(30), Duration.seconds(10), Duration.seconds(20)], percentile(50)), Duration.toSeconds)
@@ -84,7 +84,7 @@ export const percentile: {
    *
    * ```ts
    * import * as Duration from "effect/Duration"
-   * import * as O from "effect/Option"
+import * as O from "effect/Option"
    * import { percentile } from "./Census.rules.ts"
    *
    * O.map(percentile([Duration.seconds(4), Duration.seconds(1), Duration.seconds(3), Duration.seconds(2)], 95), Duration.toSeconds)
@@ -94,7 +94,7 @@ export const percentile: {
   (self: ReadonlyArray<Duration.Duration>, rank: number): O.Option<Duration.Duration>
 } = dual(2, (self: ReadonlyArray<Duration.Duration>, rank: number): O.Option<Duration.Duration> => {
   const sorted = A.sort(self, Duration.Order)
-  const at = Math.min(sorted.length, Math.max(1, Math.ceil((rank / 100) * sorted.length)))
+  const at = Num.clamp(Math.ceil((rank / 100) * sorted.length), { minimum: 1, maximum: sorted.length })
   return A.get(sorted, at - 1)
 })
 
@@ -119,7 +119,7 @@ export const spanQuery = (span: CensusSpan): string => `${secondText(span.since)
 
 /** Whole seconds from a window's first instant to its last. */
 const spanSeconds = (span: CensusSpan): number =>
-  Math.floor(Duration.toSeconds(DateTime.distance(span.since, span.until)))
+  span.since.pipe(DateTime.distance(span.until), Duration.toSeconds, Math.floor)
 
 /**
  * Whether a window's listing holds every run of it: under the listing's cap, and as many as GitHub counted. A window
@@ -153,7 +153,10 @@ export const spanFits = (listing: SpanListing): boolean =>
  * @category getters
  */
 export const halves = (span: CensusSpan): readonly [CensusSpan, CensusSpan] => {
-  const middle = DateTime.add(DateTime.startOf(span.since, "second"), { seconds: Math.floor(spanSeconds(span) / 2) })
+  const middle = span.since.pipe(
+    DateTime.startOf("second"),
+    DateTime.add({ seconds: Math.floor(spanSeconds(span) / 2) })
+  )
   return [
     CensusSpan.make({ since: span.since, until: middle }),
     CensusSpan.make({ since: DateTime.add(middle, { seconds: 1 }), until: span.until })
@@ -175,7 +178,7 @@ export const firstAttempts = (
 }
 
 /** The event a run counts under, none for an event the census does not count. */
-const eventOf = (run: WorkflowRun): O.Option<CiEvent> => (S.is(CiEvent)(run.event) ? O.some(run.event) : O.none())
+const eventOf = (run: WorkflowRun): O.Option<CiEvent> => (CiEvent.is(run.event) ? O.some(run.event) : O.none())
 
 /**
  * The runs whose jobs the census reads: first attempts of a pull request, a merge group or a push.

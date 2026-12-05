@@ -10,7 +10,6 @@ import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
-import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 
@@ -19,6 +18,7 @@ import { DuckDBInstance } from "@duckdb/node-api"
 
 import type { WitnessTable } from "@beep/agent-record-model/Witness"
 import { WitnessRow, WitnessSession } from "@beep/agent-record-model/Witness"
+import { UnknownValue } from "@beep/schema/Wire"
 
 import { RebuildStopped, ViewStopped } from "./AgentRecordTool.errors.ts"
 
@@ -81,20 +81,17 @@ const columns = {
   unread: { ...common, harness: string, file: string, reason: string }
 } satisfies Record<WitnessTable | "claim", object>
 
-const failed = (where: string) => (error: unknown) =>
-  RebuildStopped.make({ reason: `Could not write ${where}: ${String(error)}` })
-
 /**
  * Open a private connection for reading or writing local Witness tables.
  *
- * @category programs
+ * @category layers
  */
 export const openParquet = Effect.fn("Witness.openParquet")(function* (): Effect.fn.Return<
   DuckDBConnection,
   RebuildStopped,
   Scope.Scope
 > {
-  const unavailable = failed("the Witness tables")
+  const unavailable = RebuildStopped.fromError("the Witness tables")
   const db = yield* Effect.acquireRelease(
     Effect.tryPromise({ try: () => DuckDBInstance.create(":memory:", { threads: "1" }), catch: unavailable }),
     (db) => Effect.sync(() => db.closeSync())
@@ -115,7 +112,7 @@ export const writePartition = (args: {
   readonly file: string
   readonly json: string
 }) =>
-  S.encodeEffect(S.fromJsonString(S.Unknown))(columns[args.table]).pipe(
+  UnknownValue.FromJson.encodeEffect(columns[args.table]).pipe(
     Effect.flatMap((structure) =>
       Effect.tryPromise({
         try: () =>
@@ -123,13 +120,11 @@ export const writePartition = (args: {
             `COPY (SELECT unnest(from_json(value, '${structure}')) FROM json_each(?::JSON)) TO (?) (FORMAT PARQUET)`,
             [args.json, args.file]
           ),
-        catch: failed(args.file)
+        catch: RebuildStopped.fromError(args.file)
       })
     ),
     Effect.asVoid
   )
-
-const decodeRow = S.decodeUnknownEffect(S.fromJsonString(WitnessRow))
 
 const witnessGlob = ({ tables, table }: { readonly tables: string; readonly table: WitnessTable }) => {
   const directory = pipe(tables, Str.replace(/\[/g, "[[]"), Str.replace(/\?/g, "[?]"), Str.replace(/\*/g, "[*]"))
@@ -205,7 +200,7 @@ export const readWitnessSessions = Effect.fn("Witness.readSessions")(function* (
   })
   return yield* Effect.forEach(
     rows,
-    (row) => S.decodeUnknownEffect(S.fromJsonString(WitnessSession))(row[0]).pipe(Effect.mapError(unavailable)),
+    (row) => WitnessSession.FromJson.decodeUnknownEffect(row[0]).pipe(Effect.mapError(unavailable)),
     { concurrency: 1 }
   )
 })
@@ -238,7 +233,7 @@ export const readSessionWitness = Effect.fn("Witness.readSession")(function* (in
           Effect.forEach(
             rows,
             (row) =>
-              decodeRow(row[0]).pipe(
+              WitnessRow.FromJson.decodeUnknownEffect(row[0]).pipe(
                 Effect.mapError(unavailable),
                 Effect.filterOrFail((decoded) => decoded.kind === table, unavailable)
               ),

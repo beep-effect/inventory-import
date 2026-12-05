@@ -5,7 +5,6 @@
  */
 
 import * as R from "effect/Record"
-import * as S from "effect/Schema"
 
 import { GallerySelection } from "./values/GallerySelection.value.ts"
 import { GalleryState } from "./values/GalleryState.value.ts"
@@ -18,7 +17,7 @@ import { GalleryState } from "./values/GalleryState.value.ts"
 export const readState = (): GalleryState =>
   GallerySelection.make(
     R.getSomes({
-      state: S.decodeUnknownOption(GalleryState)(new URLSearchParams(window.location.search).get("state"))
+      state: GalleryState.decodeUnknownOption(new URLSearchParams(window.location.search).get("state"))
     })
   ).state
 

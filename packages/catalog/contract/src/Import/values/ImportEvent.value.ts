@@ -7,6 +7,8 @@
 
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { Instant } from "@inventory/kernel/Text"
 
 import { personName } from "../../internal/described.ts"
@@ -55,7 +57,12 @@ export const ImportEvent = S.TaggedUnion({
         "Every item it kept because someone had changed it since (one it created, or one it replaced), across all the confirms it reversed"
     })
   }
-}).pipe($I.annotate("ImportEvent", { description: "A confirm of an import, or the take-back of one" }))
+}).pipe(
+  $I.annotate("ImportEvent", { description: "A confirm of an import, or the take-back of one" }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema)
+  }))
+)
 export type ImportEvent = typeof ImportEvent.Type
 export declare namespace ImportEvent {
   /**

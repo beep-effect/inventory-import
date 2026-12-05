@@ -13,11 +13,12 @@ import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import type { BrowserContext } from "playwright-core"
+
+import { JsonValue } from "@beep/schema/Wire"
 
 import { cleanupRecord } from "./Cleanup.task.ts"
 import { CleanupReport } from "./CleanupControl.task.ts"
@@ -287,7 +288,7 @@ const clean: {
     const { adapter, action, expected } = plan.success
     const requestId = yield* Effect.sync(() => SecureRandom.uuidV4Unsafe())
     const url = adapter.origin + Str.replace(adapter.route, /:id$/, receipt.id)
-    const encoded = yield* S.encodeEffect(S.fromJsonString(S.Json))({
+    const encoded = yield* JsonValue.FromJson.encodeEffect({
       [adapter.versionKey]: expected,
       ...(adapter.commandKey === undefined ? {} : { [adapter.commandKey]: requestId })
     }).pipe(Effect.mapError(() => "Invalid conditional delete body"))

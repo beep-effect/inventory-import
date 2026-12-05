@@ -9,7 +9,6 @@ import { useAtom, useAtomMount, useAtomSet, useAtomValue } from "@effect/atom-re
 import * as A from "effect/Array"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 
@@ -63,7 +62,7 @@ function CreateTeam() {
   const createTeam = useAtomSet(createNamedTeam)
   useAtomMount(createNamedTeam)
   const submit = () => {
-    const team = S.decodeOption(DisplayName)(name)
+    const team = DisplayName.decodeOption(name)
     if (O.isNone(team)) return
     createTeam(team.value)
     setName("")
@@ -102,7 +101,7 @@ function TeamMemberRow(props: {
 function AddToTeam(props: { readonly team: Team; readonly members: ReadonlyArray<Person> }) {
   const addMember = useAtomSet(addMemberToTeam)
   const choose = (value: string) => {
-    const member = S.decodeOption(MemberId)(value)
+    const member = MemberId.decodeOption(value)
     if (O.isNone(member)) return
     addMember({ id: props.team.id, member: member.value })
   }
@@ -178,12 +177,12 @@ function DefineRoleForm() {
   const defineRole = useAtomSet(defineNamedRole)
   useAtomMount(defineNamedRole)
   const chooseBase = (value: string) => {
-    if (!S.is(Role)(value)) return
+    if (!Role.is(value)) return
     setBase(value)
     setAway(HashSet.empty())
   }
   const submit = () => {
-    const named = S.decodeOption(DefinedRoleName)(newRole)
+    const named = DefinedRoleName.decodeOption(newRole)
     if (O.isNone(named)) return
     defineRole({ name: named.value, base, permissions: kept })
   }
@@ -265,8 +264,8 @@ function RoleLines() {
 function grantChoice(value: string): O.Option<{ readonly member: MemberId; readonly name: DefinedRoleName }> {
   const [memberText, roleText] = Str.split(value, ":")
   if (roleText === undefined) return O.none()
-  const member = S.decodeOption(MemberId)(memberText)
-  const role = S.decodeOption(DefinedRoleName)(roleText)
+  const member = MemberId.decodeOption(memberText)
+  const role = DefinedRoleName.decodeOption(roleText)
   if (O.isNone(member) || O.isNone(role)) return O.none()
   return O.some({ member: member.value, name: role.value })
 }

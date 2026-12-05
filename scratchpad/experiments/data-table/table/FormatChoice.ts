@@ -6,6 +6,7 @@
  *
  * @packageDocumentation
  */
+
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
@@ -41,7 +42,7 @@ export declare namespace FormatChoiceId {
    *
    * @category type-level
    */
-  export type Encoded = typeof FormatChoiceId.Encoded
+  export type Encoded = string
 }
 
 /**
@@ -115,7 +116,9 @@ export class FormatParameters extends S.Opaque<FormatParameters, { readonly bran
       S.annotateKey({ description: "The two words a yes or no may be printed as besides Yes and No." })
     ),
     patterns: S.Array(S.NonEmptyString.annotateKey({ description: "One date or time pattern." })).pipe(
-      S.annotateKey({ description: "The date patterns offered, each written as the port's pattern; none when not said." }),
+      S.annotateKey({
+        description: "The date patterns offered, each written as the port's pattern; none when not said."
+      }),
       S.withDecodingDefaultTypeKey(Effect.succeed<ReadonlyArray<string>>([])),
       S.withConstructorDefault(Effect.succeed<ReadonlyArray<string>>([]))
     ),
