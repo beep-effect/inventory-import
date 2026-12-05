@@ -1402,15 +1402,15 @@ export const fixIdentity = (input: FixInput): FixOutput => {
     "VariableDeclaration",
     "ExportDefaultDeclaration"
   ]
+  // A static field initializer runs once for its class. A function inside it can still run per caller.
+  const runsPerCaller = (node: Node): boolean =>
+    A.contains(functionTypes, node.type) && !(node.type === "PropertyDefinition" && node["static"] === true)
   const scopeForChildren = ({ node, scope }: Location): Scope => {
     if (node.type === "Program") return { ...scope, top: true }
     if (A.contains(preservedScopeNodes, node.type) || A.contains(wrappers, node.type)) return scope
     const inner: Scope = {
       top: false,
-      // A static field initializer runs once for its class. A function inside it can still run per caller.
-      inFunction:
-        scope.inFunction ||
-        (A.contains(functionTypes, node.type) && !(node.type === "PropertyDefinition" && node["static"] === true)),
+      inFunction: scope.inFunction || runsPerCaller(node),
       binding: O.none()
     }
     const binding = O.flatMap(field(node, "id"), identifierOf)
