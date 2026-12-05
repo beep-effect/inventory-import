@@ -26,3 +26,19 @@ clone report, a complexity scan at 7/10 and the fourteen CLI test files for the 
 Both revisions passed all 200 tests. Fallow reported 254 clone groups, 612 instances and 6,009 duplicated lines on the base. The changed revision had 240 groups, 543 instances and 5,667 duplicated lines. All seven traced fingerprints above disappeared. The separate ledger traversal still had three instances. [Base report](https://github.com/beep-effect/inventory-import/actions/runs/47504523135/artifacts/15925709195) and [changed report](https://github.com/beep-effect/inventory-import/actions/runs/47504523135/artifacts/15926482093).
 
 The [dead-code report](https://github.com/beep-effect/inventory-import/actions/runs/47504147634/artifacts/15926710901) also paired the identity syntax reader's `Node`, `isNode` and `children` exports with those in the try-statement reader. The node bounds, type guard and child iteration, including exclusion of the parent backlink, were identical. Both identity laws now use the existing definitions, and the keyed field and list readers use the same node validation.
+
+## Per-file ledger comparisons
+
+On main `742e49ecc`, the component-name, event-prop and props-type laws still contained the 102-token
+`dup:aeddcbab` group from the [workspace scan](https://github.com/beep-effect/inventory-import/actions/runs/47517238133/artifacts/15932081471).
+The 54-token group `dup:9145d95c` also covered four other laws. Reading the file comparison in the atom-build and
+atom-name laws brought the total to nine callers with the same behavior.
+
+Revision `fbea27a94` shares the comparison across all nine. Every law still chooses its own files and reader.
+An unread file retains every diagnostic. For a readable file, an unlisted file keeps its findings, a count that
+holds produces none, a rise puts the standing before the individual findings, and a fall or clean file produces
+the standing alone. The comparison preserves input file order with up to sixteen concurrent reads. The waits law
+still puts stale exceptions before ledger problems and file findings.
+
+The paired hosted measurement uses the same nine CLI law suites and the repository's Fallow duplicate scan on
+`742e49ecc` and `fbea27a94`. The before and after counts remain pending.
