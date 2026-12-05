@@ -96,9 +96,10 @@ export interface PrePushLeasesShape {
    * Opens this run's lease, before anything else of the run: its steps' TMPDIR `<cache>/beep/t/<nonce>`, made where no
    * folder of that name is (one there fails the open, naming it) with a `.beep-lease` holding the lease's name; then
    * `<home>/<name>/`; and the name of its ref, which the fetch of main makes. The TMPDIR is refused on a tmpfs or a
-   * ramfs as the home is, before anything is made. When the scope closes, on success, failure and interruption alike, the ref is deleted, the
-   * folder removed and then the TMPDIR. Without `/proc` the name is `nolease-<pid>-<nonce>`, which never decodes as a
-   * lease, so only this release ever removes them.
+   * ramfs as the home is, before anything is made, and where `<cache>/beep/t` is a link, which the sweep would never
+   * clean. When the scope closes, on success, failure and interruption alike, the ref is deleted, the folder removed
+   * and then the TMPDIR. Without `/proc` the name is `nolease-<pid>-<nonce>`, which never decodes as a lease, so only
+   * this release ever removes them.
    */
   readonly open: Effect.Effect<HeldLease, RepoError, Scope.Scope>
   /**
@@ -353,7 +354,7 @@ const make = Effect.fnUntraced(function* (input: {
    * cannot be read; and the nonce, which names its TMPDIR.
    */
   const ownName = Effect.gen(function* () {
-    const drawn = yield* Random.nextIntBetween(0, 36 ** 6)
+    const drawn = yield* Random.nextIntBetween(0, 36 ** 6, { halfOpen: true })
     const nonce = drawn.toString(36)
     const self = yield* Effect.option(table.self)
     const boot = yield* table.boot
@@ -436,6 +437,13 @@ const make = Effect.fnUntraced(function* (input: {
       })
     const where = yield* settled(located.home)
     yield* fs.makeDirectory(located.tmpRoot, { recursive: true }).pipe(Effect.mapError(failed(located.tmpRoot)))
+    // The sweep never cleans under a link, so a TMPDIR made there would be left for good.
+    const rootItself = yield* isFolder(located.tmpRoot)
+    if (!rootItself)
+      return yield* RepoError.make({
+        path: located.tmpRoot,
+        message: `${located.tmpRoot} is not a folder itself (a link, perhaps), and the hook's clean-up never follows one. Make it a real folder, then push again.`
+      })
     const tmpRoot = yield* fs.realPath(located.tmpRoot).pipe(Effect.mapError(failed(located.tmpRoot)))
     const { name, nonce } = yield* ownName
     const folder = path.join(where.folder, name)
