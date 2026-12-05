@@ -58,7 +58,7 @@ import { catalogModel } from "../Catalog.runtime.ts"
 import { tabQueueOf } from "../Draft/Draft.atoms.ts"
 import { rememberReviewWaiting } from "../Draft/Draft.runtime.ts"
 import type { LineShown } from "../Draft/DraftHolds.rules.ts"
-import { retryQueuedReviewAct } from "../Draft/RetryQueuedReviewAct.rules.ts"
+import { retryAfterRematch, retryQueuedReviewAct } from "../Draft/RetryQueuedReviewAct.rules.ts"
 import { readerActFailure } from "../Draft/ReviewActFailure.rules.ts"
 import { acknowledgeAct, resumeActs } from "../Draft/ReviewActQueue.rules.ts"
 import {
@@ -216,12 +216,14 @@ export const liveReviewLinesOf = perKey((id: ImportId) =>
       const refused = ReviewActEntry.guards.NotSaved(entry)
         ? O.map(entry.refusal, ({ rejection }) => readerActFailure(get(readerWording))({ command, rejection }).sentence)
         : O.none()
-      const held = ReviewActEntry.guards.Held(entry)
+      const overtaken =
+        ReviewActEntry.guards.Held(entry) &&
+        !O.exists(entry.refusal, ({ outcome }) => Outcome.is.SentAgainWithout(outcome))
       const side = Side.make({
         decision,
         madeOn: command.madeOn,
         here: true,
-        overtaken: held,
+        overtaken,
         refused
       })
       const earlier = O.match(R.get(lines, command.row), { onNone: () => [], onSome: (line) => line.sides })
@@ -231,7 +233,7 @@ export const liveReviewLinesOf = perKey((id: ImportId) =>
           sides: A.append(earlier, side),
           theirs: O.some(saved),
           going: O.none(),
-          since: held
+          since: overtaken
         }
       }
     })
@@ -655,6 +657,7 @@ const runQueue = apiRuntime.fn<Input>()(
           registry.set(importReviewOf(id), sent.success)
           sayWhatStays({ registry, act, before, after: sent.success })
         }
+        const rematch = yield* retryAfterRematch({ client, act, failure: Result.getFailure(sent) })
         yield* lock.withPermit(
           Effect.suspend(() => {
             const queue = queueIn({ registry, key })
@@ -673,6 +676,19 @@ const runQueue = apiRuntime.fn<Input>()(
             return Outcome.matchOrElse(
               refused.outcome,
               {
+                SentAgainWithout: () =>
+                  Retry.match(rematch, {
+                    Hold: () => kept(ActHeld.make({ act, refusal })),
+                    Drop: dropped,
+                    Send: ({ act: next }) =>
+                      keep({
+                        key,
+                        registry,
+                        queue: A.map(queue, (entry) =>
+                          entry.act.commandId === act.commandId ? ActWaiting.make({ act: next }) : entry
+                        )
+                      })
+                  }),
                 NamedAndDropped: dropped,
                 PressAgain: dropped,
                 NotSaved: () => kept(ActNotSaved.make({ act, refusal }))

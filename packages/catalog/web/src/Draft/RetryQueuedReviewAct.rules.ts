@@ -33,7 +33,7 @@ import { RequestId } from "@inventory/kernel/Ids"
 import { decodeGroupRows, importActs } from "./ReviewHistoryAct.rules.ts"
 import type { ReviewRead as Review } from "./ReviewPressAct.rules.ts"
 import { coveredAfter, matchingOf, undoneAt } from "./ReviewPressAct.rules.ts"
-import type { QueuedActRefused } from "./SendQueuedReviewAct.rules.ts"
+import { QueuedActRefused } from "./SendQueuedReviewAct.rules.ts"
 import { Outcome } from "./values/Outcome.value.ts"
 import { QueuedCommand } from "./values/QueuedCommand.value.ts"
 import { QueuedReviewAct } from "./values/QueuedReviewAct.value.ts"
@@ -185,3 +185,22 @@ export const retryQueuedReviewAct = Effect.fnUntraced(function* ({
   }
   return hold
 })
+
+/** Reconsider a rematch refusal immediately, even if the screen already received the new matching. */
+export const retryAfterRematch = ({
+  client,
+  act,
+  failure
+}: {
+  readonly client: Client
+  readonly act: QueuedReviewAct
+  readonly failure: O.Option<unknown>
+}): Effect.Effect<Retry> => {
+  const refused = O.filter(failure, S.is(QueuedActRefused))
+  if (O.isNone(refused) || !Outcome.is.SentAgainWithout(refused.value.outcome)) return Effect.succeed(hold)
+  return client.ImportReview({ importId: act.command.importId }).pipe(
+    Effect.flatMap((read) => retryQueuedReviewAct({ client, act, refusal: refused.value, read })),
+    // A failed read leaves the original command and refusal available to the next Open or Retry.
+    Effect.catch(() => Effect.succeed(hold))
+  )
+}
