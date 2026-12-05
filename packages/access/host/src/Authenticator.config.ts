@@ -11,7 +11,13 @@ import * as P from "effect/Predicate"
 import * as Str from "effect/String"
 
 import type { GenericEndpointContext, HookEndpointContext } from "@better-auth/core"
-import { APIError, createAuthMiddleware, getAuthoritativeSessionFromCtx } from "better-auth/api"
+import {
+  APIError,
+  createAuthEndpoint,
+  createAuthMiddleware,
+  getAuthoritativeSessionFromCtx,
+  sensitiveSessionMiddleware
+} from "better-auth/api"
 import { generateRandomString } from "better-auth/crypto"
 import { twoFactor } from "better-auth/plugins/two-factor"
 
@@ -131,6 +137,28 @@ export const authenticator: AuthPluginDeclaration = {
   plugins: [
     {
       ...native,
+      endpoints: {
+        ...native.endpoints,
+        authenticatorSettings: createAuthEndpoint(
+          "/authenticator/settings",
+          {
+            method: "GET",
+            use: [sensitiveSessionMiddleware],
+            metadata: { noStore: true }
+          },
+          (ctx) => {
+            const member = ctx.context.session.user
+            return Effect.promise(() => ctx.context.internalAdapter.findCredentialAccount(member.id)).pipe(
+              Effect.map((account) => ({
+                enabled: member.twoFactorEnabled === true,
+                hasPassword: Boolean(account?.password),
+                email: member.email
+              })),
+              hook
+            )
+          }
+        )
+      },
       hooks: {
         before: [
           {

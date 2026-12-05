@@ -8,7 +8,7 @@
 import * as R from "effect/Record"
 
 import { createAuthClient } from "better-auth/client"
-import { emailOTPClient, organizationClient, usernameClient } from "better-auth/client/plugins"
+import { emailOTPClient, organizationClient, twoFactorClient, usernameClient } from "better-auth/client/plugins"
 
 import { browserZoneHeaders } from "@beep/locale/ReaderRequest"
 
@@ -19,7 +19,15 @@ type ClientOptions = Pick<NonNullable<Parameters<typeof createAuthClient>[0]>, "
 
 /** Better Auth's client with the organization plugin, at /api/auth on the page's own origin unless told otherwise. */
 export const makeBrowserClient = (options: ClientOptions) =>
-  createAuthClient({ ...options, plugins: [organizationClient(), emailOTPClient(), usernameClient()] })
+  createAuthClient({
+    ...options,
+    plugins: [
+      organizationClient(),
+      emailOTPClient(),
+      usernameClient(),
+      twoFactorClient({ twoFactorPage: "/?verify=authenticator" })
+    ]
+  })
 
 /** The one client of a page. The session is an HttpOnly cookie the browser sends, so it holds no secret. */
 export const browserClient: BrowserClient = makeBrowserClient({
