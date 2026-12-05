@@ -27,6 +27,7 @@ import { LawRead, Unread } from "./internal/budget.ts"
 import { isTest } from "./internal/idiomsCode.ts"
 import { Standing, ledgerAgainst, ledgerFiles, ledgerShard, readLedger } from "./internal/ledger.ts"
 import {
+  answeredFindings,
   codeFiles,
   heldFindings,
   ledgerFindingLines,
@@ -138,25 +139,6 @@ const insteadOf = (at: { readonly name: string; readonly fault: AtomNameFault; r
 /** What the law reads, and what it leaves, as the output names them each time. */
 const notRead = `the exported names of .atoms.ts files in UI packages and scratchpad experiment source are read, not their tests or the kit's vendored folders, and not noun against verb nor a name ending in Of or Scope made otherwise, which review holds; the files in ${atomNamesLedger} are listed`
 
-/** A refusal and its problems, or a clean answer, with how many files the ledger lists, when there are none. */
-const answered = (input: {
-  readonly problems: ReadonlyArray<AtomNamesFinding>
-  readonly listed: number
-}): ReadonlyArray<AtomNamesFinding> =>
-  A.isReadonlyArrayNonEmpty(input.problems)
-    ? A.prepend(
-        input.problems,
-        A.some(
-          input.problems,
-          (problem) =>
-            AtomNamesFinding.guards.At(problem) ||
-            (AtomNamesFinding.guards.Standing(problem) && Standing.guards.Grew(problem.standing))
-        )
-          ? AtomNamesFinding.cases.Broken.make({})
-          : AtomNamesFinding.cases.Unheld.make({})
-      )
-    : A.of(AtomNamesFinding.cases.Clean.make({ listed: input.listed }))
-
 /** The misnamed exports of one file, each as a finding at its line, or why it was not read. */
 const namesIn = Effect.fn("AtomNames.namesIn")(function* (
   file: string
@@ -207,11 +189,14 @@ export const atomNames = Effect.fn("AtomNames.atomNames")(function* (): Effect.f
     report: (at) => AtomNamesFinding.cases.Standing.make(at)
   })
   const against = yield* ledgerAgainst({ path: atomNamesLedger, now: ledger.success, files })
-  return answered({
-    problems: A.appendAll(
-      A.map(against, (said) => AtomNamesFinding.cases.Ledger.make({ said })),
-      held
-    ),
-    listed: A.length(ledgerFiles(ledger.success))
-  })
+  return answeredFindings(
+    {
+      problems: A.appendAll(
+        A.map(against, (said) => AtomNamesFinding.cases.Ledger.make({ said })),
+        held
+      ),
+      clean: AtomNamesFinding.cases.Clean.make({ listed: A.length(ledgerFiles(ledger.success)) })
+    },
+    AtomNamesFinding
+  )
 })

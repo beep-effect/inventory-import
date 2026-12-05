@@ -38,6 +38,7 @@ import { LawRead, Unread } from "./internal/budget.ts"
 import { isTest } from "./internal/idiomsCode.ts"
 import { Standing, ledgerAgainst, ledgerFiles, ledgerShard, readLedger } from "./internal/ledger.ts"
 import {
+  answeredFindings,
   codeFiles,
   heldFindings,
   ledgerFindingLines,
@@ -189,25 +190,6 @@ export const isWordsRead =
       !isTest(file) &&
       !Str.endsWith(".d.ts")(file))
 
-/** A refusal and its problems, or a clean answer, with how many files the ledger lists, when there are none. */
-const answered = (input: {
-  readonly problems: ReadonlyArray<WordsFinding>
-  readonly listed: number
-}): ReadonlyArray<WordsFinding> =>
-  A.isReadonlyArrayNonEmpty(input.problems)
-    ? A.prepend(
-        input.problems,
-        A.some(
-          input.problems,
-          (problem) =>
-            WordsFinding.guards.At(problem) ||
-            (WordsFinding.guards.Standing(problem) && Standing.guards.Grew(problem.standing))
-        )
-          ? WordsFinding.cases.Broken.make({})
-          : WordsFinding.cases.Unheld.make({})
-      )
-    : A.of(WordsFinding.cases.Clean.make({ listed: input.listed }))
-
 /**
  * Whether a file's package may hold a table of words: its layer is one the registry's `data` kind names, so a
  * `.data.ts` there passes `laws block-files`. Scratchpad experiment source can also hold tables.
@@ -283,11 +265,14 @@ export const words = Effect.fn("Words.words")(function* (): Effect.fn.Return<
     report: (at) => WordsFinding.cases.Standing.make(at)
   })
   const against = yield* ledgerAgainst({ path: wordsLedger, now: ledger.success, files })
-  return answered({
-    problems: A.appendAll(
-      A.map(against, (said) => WordsFinding.cases.Ledger.make({ said })),
-      held
-    ),
-    listed: A.length(ledgerFiles(ledger.success))
-  })
+  return answeredFindings(
+    {
+      problems: A.appendAll(
+        A.map(against, (said) => WordsFinding.cases.Ledger.make({ said })),
+        held
+      ),
+      clean: WordsFinding.cases.Clean.make({ listed: A.length(ledgerFiles(ledger.success)) })
+    },
+    WordsFinding
+  )
 })

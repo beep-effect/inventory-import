@@ -40,6 +40,7 @@ import { isTest } from "./internal/idiomsCode.ts"
 import { hashedKitFiles } from "./internal/kit.ts"
 import { Standing, ledgerAgainst, ledgerFiles, ledgerShard, readLedger } from "./internal/ledger.ts"
 import {
+  answeredFindings,
   codeFiles,
   heldFindings,
   ledgerFindingLines,
@@ -138,24 +139,6 @@ const instead = `every failure made a defect unnamed (Effect.orDie): a failure a
 /** What the law reads, and what it leaves, as the output names them each time. */
 const notRead = `${A.join(orDieRead, " and ")} are read but tests and the kit's hashed files; the files in ${orDieLedger} are listed`
 
-/** A refusal and its problems, or a clean answer, with how many files the ledger lists, when there are none. */
-const answered = (input: {
-  readonly problems: ReadonlyArray<OrDieFinding>
-  readonly listed: number
-}): ReadonlyArray<OrDieFinding> =>
-  A.isReadonlyArrayNonEmpty(input.problems)
-    ? A.prepend(
-        input.problems,
-        A.some(
-          input.problems,
-          (problem) =>
-            OrDieFinding.guards.At(problem) ||
-            (OrDieFinding.guards.Standing(problem) && Standing.guards.Grew(problem.standing))
-        )
-          ? OrDieFinding.cases.Broken.make({})
-          : OrDieFinding.cases.Unheld.make({})
-      )
-    : A.of(OrDieFinding.cases.Clean.make({ listed: input.listed }))
 
 /** The places in one file, each as a finding at its line, or why it was not read. */
 const placesIn = Effect.fn("OrDie.placesIn")(function* (
@@ -205,11 +188,14 @@ export const orDie = Effect.fn("OrDie.orDie")(function* (): Effect.fn.Return<
     report: (at) => OrDieFinding.cases.Standing.make(at)
   })
   const against = yield* ledgerAgainst({ path: orDieLedger, now: ledger.success, files: read })
-  return answered({
-    problems: A.appendAll(
-      A.map(against, (said) => OrDieFinding.cases.Ledger.make({ said })),
-      held
-    ),
-    listed: A.length(ledgerFiles(ledger.success))
-  })
+  return answeredFindings(
+    {
+      problems: A.appendAll(
+        A.map(against, (said) => OrDieFinding.cases.Ledger.make({ said })),
+        held
+      ),
+      clean: OrDieFinding.cases.Clean.make({ listed: A.length(ledgerFiles(ledger.success)) })
+    },
+    OrDieFinding
+  )
 })

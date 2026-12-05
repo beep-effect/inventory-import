@@ -46,6 +46,7 @@ import {
   standingWords
 } from "./internal/ledger.ts"
 import {
+  answeredFindings,
   codeFiles,
   ledgerFindingLines,
   ledgerLawCases,
@@ -153,24 +154,6 @@ const instead: (form: UnionsForm) => string = UnionsForm.match({
 /** What the law reads, and what it leaves, as the output names them each time. */
 const notRead = `${A.join(unionsRead, " and ")} are read but tests, the vendored ui components and hooks and the kit's hashed files; the files in ${unionsLedger} are listed`
 
-/** A refusal and its problems, or a clean answer, with how many files the ledger lists, when there are none. */
-const answered = (input: {
-  readonly problems: ReadonlyArray<UnionsFinding>
-  readonly listed: number
-}): ReadonlyArray<UnionsFinding> =>
-  A.isReadonlyArrayNonEmpty(input.problems)
-    ? A.prepend(
-        input.problems,
-        A.some(
-          input.problems,
-          (problem) =>
-            UnionsFinding.guards.At(problem) ||
-            (UnionsFinding.guards.Standing(problem) && Standing.guards.Grew(problem.standing))
-        )
-          ? UnionsFinding.cases.Broken.make({})
-          : UnionsFinding.cases.Unheld.make({})
-      )
-    : A.of(UnionsFinding.cases.Clean.make({ listed: input.listed }))
 
 /** What one file's places say against the ledger: its places when it is not listed, else how its number moved. */
 const againstLedger =
@@ -262,13 +245,16 @@ export const unions = Effect.fn("Unions.unions")(function* (): Effect.fn.Return<
     A.some(places, UnionsFinding.guards.Unread) ? places : againstLedger(ledger.success)({ file, found: places })
   )
   const against = yield* ledgerAgainst({ path: unionsLedger, now: ledger.success, files: read })
-  return answered({
-    problems: A.appendAll(
-      A.map(against, (said) => UnionsFinding.cases.Ledger.make({ said })),
-      held
-    ),
-    listed: A.length(ledgerFiles(ledger.success))
-  })
+  return answeredFindings(
+    {
+      problems: A.appendAll(
+        A.map(against, (said) => UnionsFinding.cases.Ledger.make({ said })),
+        held
+      ),
+      clean: UnionsFinding.cases.Clean.make({ listed: A.length(ledgerFiles(ledger.success)) })
+    },
+    UnionsFinding
+  )
 })
 
 /**
@@ -318,5 +304,11 @@ export const unionsFiles = Effect.fn("Unions.files")(function* (
     const places = placesIn({ file, read: one, declared })
     return A.some(places, UnionsFinding.guards.Unread) ? places : againstLedger(ledger.success)({ file, found: places })
   })
-  return answered({ problems: A.filter(held, isNewBreak), listed: A.length(ledgerFiles(ledger.success)) })
+  return answeredFindings(
+    {
+      problems: A.filter(held, isNewBreak),
+      clean: UnionsFinding.cases.Clean.make({ listed: A.length(ledgerFiles(ledger.success)) })
+    },
+    UnionsFinding
+  )
 })

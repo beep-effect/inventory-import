@@ -519,6 +519,71 @@ export const ledgerFindingLines = {
 }
 
 /**
+ * The parts of a ledger law's finding union that `answeredFindings` reads: its type, which finding is a place that
+ * breaks the rule or a listed file whose number grew, and the two headings that go before them.
+ *
+ * @category models
+ */
+export interface AnsweredLaw<Finding> {
+  readonly Type: Finding
+  readonly guards: {
+    readonly At: (finding: unknown) => boolean
+    readonly Standing: (finding: unknown) => finding is { readonly standing: Standing }
+  }
+  readonly cases: {
+    readonly Broken: { readonly make: (input: {}) => Finding }
+    readonly Unheld: { readonly make: (input: {}) => Finding }
+  }
+}
+
+/**
+ * What a ledger law found: its problems, and the finding it answers with when there are none.
+ *
+ * @category models
+ */
+export interface Answered<Finding> {
+  readonly problems: ReadonlyArray<Finding>
+  readonly clean: Finding
+}
+
+/**
+ * A ledger law's answer: its problems under the heading they earn, or its clean finding when there are none. A place
+ * that breaks the rule, or a listed file whose number grew, makes the heading `Broken`; any other problem only means
+ * the ledger, or what the law reads, does not hold, so the heading is `Unheld`.
+ *
+ * **Example** (Heading a place that breaks the rule)
+ *
+ * ```ts
+ * import { ListedFinding, answeredFindings } from "./listed.ts"
+ *
+ * const found = answeredFindings(
+ *   { problems: [ListedFinding.cases.At.make({ place: "a.ts:3" })], clean: ListedFinding.cases.Clean.make({}) },
+ *   ListedFinding
+ * )
+ * found.map((finding) => finding._tag) // => ["Broken", "At"]
+ * ```
+ *
+ * @category combinators
+ */
+export const answeredFindings: {
+  <Finding>(law: AnsweredLaw<Finding>): (self: Answered<Finding>) => ReadonlyArray<Finding>
+  <Finding>(self: Answered<Finding>, law: AnsweredLaw<Finding>): ReadonlyArray<Finding>
+} = dual(2, <Finding>(self: Answered<Finding>, law: AnsweredLaw<Finding>): ReadonlyArray<Finding> =>
+  A.isReadonlyArrayNonEmpty(self.problems)
+    ? A.prepend(
+        self.problems,
+        A.some(
+          self.problems,
+          (problem) =>
+            law.guards.At(problem) || (law.guards.Standing(problem) && Standing.guards.Grew(problem.standing))
+        )
+          ? law.cases.Broken.make({})
+          : law.cases.Unheld.make({})
+      )
+    : A.of(self.clean)
+)
+
+/**
  * Read each file and compare its finding count with the ledger. An unread file keeps every diagnostic because its
  * count is unknown. A file whose count grew shows the change before its findings so the new places can be located.
  * Results follow the caller's file order.

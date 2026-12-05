@@ -28,6 +28,7 @@ import { ComponentNamesAt, NameFault, namedFileOf, readComponentNames } from "./
 import { isTest } from "./internal/idiomsCode.ts"
 import { Standing, ledgerAgainst, ledgerFiles, ledgerShard, readLedger } from "./internal/ledger.ts"
 import {
+  answeredFindings,
   codeFiles,
   heldFindings,
   ledgerFindingLines,
@@ -200,25 +201,6 @@ const insteadOf = ({
 
 const notRead = `.screen.tsx and .component.tsx files in UI package source and scratchpad experiment source are read but tests and the kit's vendored folders; the files in ${componentNamesLedger} are listed`
 
-/** A refusal and its problems, or a clean answer, with how many files the ledger lists, when there are none. */
-const answered = (input: {
-  readonly problems: ReadonlyArray<ComponentNamesFinding>
-  readonly listed: number
-}): ReadonlyArray<ComponentNamesFinding> =>
-  A.isReadonlyArrayNonEmpty(input.problems)
-    ? A.prepend(
-        input.problems,
-        A.some(
-          input.problems,
-          (problem) =>
-            ComponentNamesFinding.guards.At(problem) ||
-            (ComponentNamesFinding.guards.Standing(problem) && Standing.guards.Grew(problem.standing))
-        )
-          ? ComponentNamesFinding.cases.Broken.make({})
-          : ComponentNamesFinding.cases.Unheld.make({})
-      )
-    : A.of(ComponentNamesFinding.cases.Clean.make({ listed: input.listed }))
-
 /** The places in one file, each as a finding at its line, or why it was not read. */
 const placesIn = Effect.fn("ComponentNames.placesIn")(function* (
   file: string
@@ -289,11 +271,14 @@ export const componentNames = Effect.fn("ComponentNames.componentNames")(functio
     report: (at) => ComponentNamesFinding.cases.Standing.make(at)
   })
   const against = yield* ledgerAgainst({ path: componentNamesLedger, now: ledger.success, files })
-  return answered({
-    problems: A.appendAll(
-      A.map(against, (said) => ComponentNamesFinding.cases.Ledger.make({ said })),
-      held
-    ),
-    listed: A.length(ledgerFiles(ledger.success))
-  })
+  return answeredFindings(
+    {
+      problems: A.appendAll(
+        A.map(against, (said) => ComponentNamesFinding.cases.Ledger.make({ said })),
+        held
+      ),
+      clean: ComponentNamesFinding.cases.Clean.make({ listed: A.length(ledgerFiles(ledger.success)) })
+    },
+    ComponentNamesFinding
+  )
 })

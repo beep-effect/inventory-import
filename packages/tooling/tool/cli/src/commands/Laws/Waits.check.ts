@@ -42,6 +42,7 @@ import { LawRead, Unread } from "./internal/budget.ts"
 import { hashedKitFiles } from "./internal/kit.ts"
 import { Standing, ledgerAgainst, ledgerFiles, ledgerShard, readLedger } from "./internal/ledger.ts"
 import {
+  answeredFindings,
   codeFiles,
   heldFindings,
   ledgerLawCases,
@@ -183,25 +184,6 @@ export const waitsSentence = (exceptions: ReadonlyArray<WaitsException>): ((find
     Unread: ({ place, why }) => err(`${place}  ${why}`)
   })
 
-/** A refusal and its problems, or a clean answer, with how many files the ledger lists, when there are none. */
-const answered = (input: {
-  readonly problems: ReadonlyArray<WaitsFinding>
-  readonly listed: number
-}): ReadonlyArray<WaitsFinding> =>
-  A.isReadonlyArrayNonEmpty(input.problems)
-    ? A.prepend(
-        input.problems,
-        A.some(
-          input.problems,
-          (problem) =>
-            WaitsFinding.guards.At(problem) ||
-            (WaitsFinding.guards.Standing(problem) && Standing.guards.Grew(problem.standing))
-        )
-          ? WaitsFinding.cases.Broken.make({})
-          : WaitsFinding.cases.Unheld.make({})
-      )
-    : A.of(WaitsFinding.cases.Clean.make({ listed: input.listed }))
-
 /** The places in one file, each as a finding at its line, or why it was not read. */
 const placesIn = Effect.fn("Waits.placesIn")(function* (
   file: string
@@ -260,14 +242,17 @@ export const waits = Effect.fn("Waits.waits")(function* (
     report: (at) => WaitsFinding.cases.Standing.make(at)
   })
   const against = yield* ledgerAgainst({ path: waitsLedger, now: ledger.success, files: read })
-  return answered({
-    problems: A.appendAll(
-      A.appendAll(
-        stale,
-        A.map(against, (said) => WaitsFinding.cases.Ledger.make({ said }))
+  return answeredFindings(
+    {
+      problems: A.appendAll(
+        A.appendAll(
+          stale,
+          A.map(against, (said) => WaitsFinding.cases.Ledger.make({ said }))
+        ),
+        held
       ),
-      held
-    ),
-    listed: A.length(ledgerFiles(ledger.success))
-  })
+      clean: WaitsFinding.cases.Clean.make({ listed: A.length(ledgerFiles(ledger.success)) })
+    },
+    WaitsFinding
+  )
 })

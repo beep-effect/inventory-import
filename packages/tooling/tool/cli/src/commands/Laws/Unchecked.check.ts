@@ -40,6 +40,7 @@ import { isTest } from "./internal/idiomsCode.ts"
 import { hashedKitFiles } from "./internal/kit.ts"
 import { Standing, ledgerAgainst, ledgerFiles, ledgerShard, readLedger } from "./internal/ledger.ts"
 import {
+  answeredFindings,
   codeFiles,
   heldFindings,
   ledgerFindingLines,
@@ -140,24 +141,6 @@ const instead = `a constructor's checks turned off outside a schema's decode (di
 /** What the law reads, and what it leaves, as the output names them each time. */
 const notRead = `${A.join(uncheckedRead, " and ")} are read but tests and the kit's hashed files; the files in ${uncheckedLedger} are listed`
 
-/** A refusal and its problems, or a clean answer, with how many files the ledger lists, when there are none. */
-const answered = (input: {
-  readonly problems: ReadonlyArray<UncheckedFinding>
-  readonly listed: number
-}): ReadonlyArray<UncheckedFinding> =>
-  A.isReadonlyArrayNonEmpty(input.problems)
-    ? A.prepend(
-        input.problems,
-        A.some(
-          input.problems,
-          (problem) =>
-            UncheckedFinding.guards.At(problem) ||
-            (UncheckedFinding.guards.Standing(problem) && Standing.guards.Grew(problem.standing))
-        )
-          ? UncheckedFinding.cases.Broken.make({})
-          : UncheckedFinding.cases.Unheld.make({})
-      )
-    : A.of(UncheckedFinding.cases.Clean.make({ listed: input.listed }))
 
 /** The places in one file, each as a finding at its line, or why it was not read. */
 const placesIn = Effect.fn("Unchecked.placesIn")(function* (
@@ -208,11 +191,14 @@ export const unchecked = Effect.fn("Unchecked.unchecked")(function* (): Effect.f
     report: (at) => UncheckedFinding.cases.Standing.make(at)
   })
   const against = yield* ledgerAgainst({ path: uncheckedLedger, now: ledger.success, files: read })
-  return answered({
-    problems: A.appendAll(
-      A.map(against, (said) => UncheckedFinding.cases.Ledger.make({ said })),
-      held
-    ),
-    listed: A.length(ledgerFiles(ledger.success))
-  })
+  return answeredFindings(
+    {
+      problems: A.appendAll(
+        A.map(against, (said) => UncheckedFinding.cases.Ledger.make({ said })),
+        held
+      ),
+      clean: UncheckedFinding.cases.Clean.make({ listed: A.length(ledgerFiles(ledger.success)) })
+    },
+    UncheckedFinding
+  )
 })

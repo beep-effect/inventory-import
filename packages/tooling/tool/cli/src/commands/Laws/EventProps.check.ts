@@ -26,6 +26,7 @@ import { EventPropKind, readEventProps } from "./internal/eventPropsCode.ts"
 import { isTest } from "./internal/idiomsCode.ts"
 import { Standing, ledgerAgainst, ledgerFiles, ledgerShard, readLedger } from "./internal/ledger.ts"
 import {
+  answeredFindings,
   codeFiles,
   heldFindings,
   ledgerFindingLines,
@@ -159,25 +160,6 @@ const insteadOf = (at: { readonly prop: string; readonly kind: EventPropKind; re
 /** What the law reads, and what it leaves, as the output names them each time. */
 const notRead = `UI package source (a package's src/, an app's src/web/) and scratchpad experiment source are read, with tests and the kit's vendored folders left out; the files in ${eventPropsLedger} are listed`
 
-/** A refusal and its problems, or a clean answer, with how many files the ledger lists, when there are none. */
-const answered = (input: {
-  readonly problems: ReadonlyArray<EventPropsFinding>
-  readonly listed: number
-}): ReadonlyArray<EventPropsFinding> =>
-  A.isReadonlyArrayNonEmpty(input.problems)
-    ? A.prepend(
-        input.problems,
-        A.some(
-          input.problems,
-          (problem) =>
-            EventPropsFinding.guards.At(problem) ||
-            (EventPropsFinding.guards.Standing(problem) && Standing.guards.Grew(problem.standing))
-        )
-          ? EventPropsFinding.cases.Broken.make({})
-          : EventPropsFinding.cases.Unheld.make({})
-      )
-    : A.of(EventPropsFinding.cases.Clean.make({ listed: input.listed }))
-
 /** The places in one file, each as a finding at its line, or why it was not read. */
 const placesIn = Effect.fn("EventProps.placesIn")(function* (
   file: string
@@ -231,11 +213,14 @@ export const eventProps = Effect.fn("EventProps.eventProps")(function* (): Effec
     report: (at) => EventPropsFinding.cases.Standing.make(at)
   })
   const against = yield* ledgerAgainst({ path: eventPropsLedger, now: ledger.success, files })
-  return answered({
-    problems: A.appendAll(
-      A.map(against, (said) => EventPropsFinding.cases.Ledger.make({ said })),
-      held
-    ),
-    listed: A.length(ledgerFiles(ledger.success))
-  })
+  return answeredFindings(
+    {
+      problems: A.appendAll(
+        A.map(against, (said) => EventPropsFinding.cases.Ledger.make({ said })),
+        held
+      ),
+      clean: EventPropsFinding.cases.Clean.make({ listed: A.length(ledgerFiles(ledger.success)) })
+    },
+    EventPropsFinding
+  )
 })
