@@ -1,4 +1,4 @@
-name: Measure CLI, catalog and UI risk and verify the review import controls
+name: Compare import boundary and event prop law behavior and complexity
 on:
   push:
     branches: [fallow-burndown/attribution-replay]
@@ -7,29 +7,13 @@ permissions:
 env:
   FALLOW_TELEMETRY_DISABLED: '1'
 jobs:
-  measured:
+  measure:
     runs-on: ubuntu-latest
-    timeout-minutes: 85
+    timeout-minutes: 30
     strategy:
       fail-fast: false
-      max-parallel: 2
       matrix:
-        include:
-          - owner: packages/review
-            name: review-import
-            source: a31b96a35ee6fac6091e2dc7bcd2939eeb0172bd
-          - owner: packages/tooling/tool/cli
-            name: cli
-            source: e08fa50baa0b05958b5da305eb7f9410775e0e8e
-          - owner: packages/catalog/domain
-            name: catalog-domain
-            source: e08fa50baa0b05958b5da305eb7f9410775e0e8e
-          - owner: packages/catalog/web
-            name: catalog-web
-            source: e08fa50baa0b05958b5da305eb7f9410775e0e8e
-          - owner: packages/foundation/ui-system/ui
-            name: ui
-            source: e08fa50baa0b05958b5da305eb7f9410775e0e8e
+        source: [6d2f7a1bf1505124b3c289b20324766f6512767b, b86630837e6df9c6ec285e8cf824689596eb665f]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -42,19 +26,15 @@ jobs:
         with:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
+      - run: bunx fallow --version
       - run: bun add --dev --exact @vitest/coverage-v8@5.1.2
-      - name: Run package tests and measure its source
-        working-directory: ${{ matrix.owner }}
-        run: bun run test --coverage --coverage.reporter=json '--coverage.include=src/**/*.{ts,tsx}' --coverage.reportsDirectory="$RUNNER_TEMP/coverage"
-      - run: bunx fallow health --complexity --max-crap 0.1 --coverage "$RUNNER_TEMP/coverage" --format json --quiet > "$RUNNER_TEMP/health.json" || test "$?" -eq 1
-      - name: Save all measured results for the owning package
-        env:
-          OWNER: ${{ matrix.owner }}
-        run: |
-          jq --arg prefix "$OWNER/" '.findings |= map(select(.path | startswith($prefix)))' "$RUNNER_TEMP/health.json" > "$RUNNER_TEMP/package-health.json"
+      - working-directory: packages/tooling/tool/cli
+        run: bun run test test/Boundaries.test.ts test/EventProps.test.ts --coverage --coverage.reporter=json --coverage.include=src/commands/Laws/Boundaries.check.ts --coverage.include=src/commands/Laws/internal/eventPropsCode.ts --coverage.reportsDirectory="$RUNNER_TEMP/laws"
+      - run: bunx fallow health --complexity --max-crap 0.1 --coverage "$RUNNER_TEMP/laws" --format json --quiet > "$RUNNER_TEMP/health.json" || test "$?" -eq 1
       - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
         with:
-          name: measured-${{ matrix.name }}
+          name: laws-${{ matrix.source }}
           path: |
-            ${{ runner.temp }}/package-health.json
-            ${{ runner.temp }}/coverage/coverage-final.json
+            ${{ runner.temp }}/health.json
+            ${{ runner.temp }}/laws/coverage-final.json
