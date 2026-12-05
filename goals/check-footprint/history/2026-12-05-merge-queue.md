@@ -12,6 +12,7 @@ date: 2026-12-05
 On 2026-12-05 Benjamin chose “Back to 5”, superseding his earlier choice of two concurrent builds.
 GitHub recorded five in `max_entries_to_build` on the `main` ruleset at 04:44:58 UTC.
 The stack declaration and its test now both specify five.
+[Replacement decision](../../../explorations/ideal-architecture/decisions/2026-12-05-check-footprint-build-five-merge-groups-at-once.md) ·
 [Ruleset history, version 61190107](https://api.github.com/repos/beep-effect/inventory-import/rulesets/28105025/history/61190107)
 
 The width was changed through the GitHub API. The stack deployment remains on hold because its plan proposed
