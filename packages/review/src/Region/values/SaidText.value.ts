@@ -13,6 +13,10 @@ import { $I } from "../../internal/identity.ts"
 /**
  * A caller's text with at least one character that is not a space
  *
+ * **Details**
+ *
+ * `SaidText` as it is encoded.
+ *
  * @category models
  */
 export const SaidText = S.String.check(S.isPattern(/\S/)).pipe(
@@ -21,11 +25,6 @@ export const SaidText = S.String.check(S.isPattern(/\S/)).pipe(
 
 export type SaidText = typeof SaidText.Type
 
-/**
- * `SaidText` as it is encoded.
- *
- * @category models
- */
 export declare namespace SaidText {
   /**
    * The encoded form accepted by the `SaidText` schema.

@@ -50,11 +50,6 @@ import { undoStepsKept } from "./values/UndoStep.value.ts"
 const c = RegionControl.cases
 const english = English.words.say(regionControls)
 
-/**
- * What one press came to. `Unchanged`: nothing changed, nothing to announce. `Travelled`: an undo or a redo, with the
- * row to return focus to. `Acted`: a decision, with what it wrote. Made and read in memory only, so a
- * `Data.TaggedEnum` (SF-6); branch with `Outcome.$match`.
- */
 export type Outcome = Data.TaggedEnum<{
   readonly Unchanged: { readonly state: ReviewState }
   readonly Travelled: {
@@ -85,7 +80,15 @@ export type Outcome = Data.TaggedEnum<{
     readonly written: ReadonlyArray<Written>
   }
 }>
-/** Builds and tells apart what a press came to. */
+/**
+ * Builds and tells apart what a press came to.
+ *
+ * **Details**
+ *
+ * What one press came to. `Unchanged`: nothing changed, nothing to announce. `Travelled`: an undo or a redo, with the
+ * row to return focus to. `Acted`: a decision, with what it wrote. Made and read in memory only, so a
+ * `Data.TaggedEnum` (SF-6); branch with `Outcome.$match`.
+ */
 export const Outcome = Data.taggedEnum<Outcome>()
 
 /**

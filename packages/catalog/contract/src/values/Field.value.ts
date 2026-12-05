@@ -14,6 +14,10 @@ import { $I } from "../internal/identity.ts"
 /**
  * One field of an item that a file column can be matched to
  *
+ * **Details**
+ *
+ * One field of an item that a file column can be matched to.
+ *
  * @category models
  */
 // literal-case: item field and D1 column names
@@ -42,7 +46,6 @@ export const Field = LiteralKit([
 /** The fields of an item, in the order the screens list them. */
 export const fields = Field.literals
 
-/** The decoded value of `Field`: one field of an item that a file column can be matched to. */
 export type Field = typeof Field.Type
 export declare namespace Field {
   /**

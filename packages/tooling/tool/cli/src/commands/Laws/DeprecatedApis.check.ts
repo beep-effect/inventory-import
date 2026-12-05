@@ -132,6 +132,11 @@ const readUnmatched = readerOf({ codec: UnmatchedLog, name: "UnmatchedLog" })
 /**
  * No deprecated API is used, or each use, or why that could not be told
  *
+ * **Details**
+ *
+ * The decoded value of `DeprecatedApisFinding`.
+ * The encoded value of `DeprecatedApisFinding`, written out, and each of its cases.
+ *
  * @category models
  */
 export const DeprecatedApisFinding = S.TaggedUnion({
@@ -164,14 +169,8 @@ export const DeprecatedApisFinding = S.TaggedUnion({
   })
 )
 
-/**
- * The decoded value of `DeprecatedApisFinding`.
- *
- * @category models
- */
 export type DeprecatedApisFinding = typeof DeprecatedApisFinding.Type
 
-/** The encoded value of `DeprecatedApisFinding`, written out, and each of its cases. */
 export declare namespace DeprecatedApisFinding {
   /**
    * Narrows `DeprecatedApisFinding` to records whose `_tag` is `"Clean"`.

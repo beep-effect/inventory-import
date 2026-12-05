@@ -15,6 +15,8 @@ import { $I } from "../../internal/identity.ts"
  *
  * Why no model answered, in the six cases the screens have words for (`modelSentences`).
  *
+ * One of the `AiTrouble` names.
+ *
  * @category models
  */
 export const AiTrouble = LiteralKit(["NoKey", "Off", "Refused", "Busy", "BadAnswer", "Down"]).pipe(
@@ -33,7 +35,6 @@ export const aiTroubles = AiTrouble.literals
  */
 export type ModelTrouble = AiTrouble
 
-/** One of the `AiTrouble` names. */
 export type AiTrouble = typeof AiTrouble.Type
 export declare namespace AiTrouble {
   /**

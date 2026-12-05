@@ -255,6 +255,8 @@ const CountedFacets = S.declare(
  * the filtered ones. Every item has a category, a unit and both switches, so each list adds up to `total`; and a range
  * has both ends exactly when there are items. Facets that say otherwise are refused.
  *
+ * What the filters can offer for this organization's items.
+ *
  * @category models
  */
 export const ItemFacets = ItemFacetsWire.pipe(
@@ -264,7 +266,6 @@ export const ItemFacets = ItemFacetsWire.pipe(
       "What the filters can offer for this organization's items: each category and unit in use with how many items have it, and the lowest and highest quantity on hand and unit cost"
   })
 )
-/** The decoded value of `ItemFacets`: what the filters can offer for this organization's items. */
 export type ItemFacets = typeof ItemFacets.Type
 export declare namespace ItemFacets {
   /**

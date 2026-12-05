@@ -103,6 +103,8 @@ class TypedValue extends S.Opaque<TypedValue, { readonly brand: unique symbol }>
  * or the person typed it. Only a value that came from a proposal has a basis and a confidence; `changeSource` and
  * `changeDecidedBy` answer who was behind it in each case.
  *
+ * One value that differs from the file, and how it came to stand.
+ *
  * @category models
  */
 export const Change = ChangeHow.mapMembers(() => Tuple.make(AppliedByRule, AcceptedProposal, TypedValue)).pipe(
@@ -127,7 +129,6 @@ export const Change = ChangeHow.mapMembers(() => Tuple.make(AppliedByRule, Accep
     }
   })
 )
-/** The decoded value of `Change`: one value that differs from the file, and how it came to stand. */
 export type Change = typeof Change.Type
 export declare namespace Change {
   /**

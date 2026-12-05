@@ -96,6 +96,8 @@ const PlainName = S.String.check(S.isPattern(/^[A-Za-z_][-_A-Za-z0-9]*$/))
  *
  * What the state store's record of the database says, as far as a dump needs it. The record holds no secret.
  *
+ * `DatabaseRecord` as it is written: the record's JSON text.
+ *
  * @category models
  */
 export const DatabaseRecord = S.fromJsonString(
@@ -109,11 +111,6 @@ export const DatabaseRecord = S.fromJsonString(
 
 export type DatabaseRecord = typeof DatabaseRecord.Type
 
-/**
- * `DatabaseRecord` as it is written: the record's JSON text.
- *
- * @category models
- */
 export declare namespace DatabaseRecord {
   /**
    * The encoded form accepted by the `DatabaseRecord` schema.
@@ -161,6 +158,8 @@ class ListedTables extends S.Opaque<ListedTables, { readonly brand: unique symbo
  *
  * What `wrangler d1 execute --json` prints for the one statement that lists the tables.
  *
+ * `TableListing` as it is written: wrangler's JSON text.
+ *
  * @category models
  */
 export const TableListing = ListedTables.pipe(
@@ -171,11 +170,6 @@ export const TableListing = ListedTables.pipe(
 
 export type TableListing = typeof TableListing.Type
 
-/**
- * `TableListing` as it is written: wrangler's JSON text.
- *
- * @category models
- */
 export declare namespace TableListing {
   /**
    * The encoded form accepted by the `TableListing` schema.

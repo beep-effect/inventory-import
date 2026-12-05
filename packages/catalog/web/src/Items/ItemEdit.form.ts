@@ -280,6 +280,10 @@ const editValues = {
 /**
  * The item editor's boxes read into an edit, with the active flag and discontinued date combined into stocking
  *
+ * **Details**
+ *
+ * The values the item editor's boxes read into.
+ *
  * @category models
  */
 export const ItemEditForm = ItemBoxes.pipe(
@@ -290,7 +294,6 @@ export const ItemEditForm = ItemBoxes.pipe(
   })
 )
 
-/** The values the item editor's boxes read into. */
 export type ItemEditForm = typeof ItemEditForm.Type
 
 export declare namespace ItemEditForm {

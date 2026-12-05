@@ -15,6 +15,8 @@ import { $I } from "../../internal/identity.ts"
  *
  * The model provider the server can reach. A union of one, so the wire keeps naming it.
  *
+ * One of the `AiProvider` names.
+ *
  * @category models
  */
 export const AiProvider = LiteralKit(["OpenRouter"]).pipe(
@@ -22,7 +24,6 @@ export const AiProvider = LiteralKit(["OpenRouter"]).pipe(
     description: "The model provider: OpenRouter (OPENROUTER_API_KEY)."
   })
 )
-/** One of the `AiProvider` names. */
 export type AiProvider = typeof AiProvider.Type
 export declare namespace AiProvider {
   /**

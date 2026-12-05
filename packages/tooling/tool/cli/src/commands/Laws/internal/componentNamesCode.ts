@@ -195,10 +195,6 @@ export declare namespace NamedFilePath {
   export type Encoded = string
 }
 
-/**
- * One place that breaks the rule, its line from 1: a screen that declares no component at all, or a component whose
- * name is at fault, with that name ("" for a default export with none) and the fault.
- */
 export type ComponentNamesAt = Data.TaggedEnum<{
   readonly Missing: { readonly line: number }
   readonly Named: { readonly line: number; readonly component: string; readonly fault: Exclude<NameFault, "Missing"> }
@@ -206,6 +202,11 @@ export type ComponentNamesAt = Data.TaggedEnum<{
 
 /**
  * The constructors, guards and match of `ComponentNamesAt`.
+ *
+ * **Details**
+ *
+ * One place that breaks the rule, its line from 1: a screen that declares no component at all, or a component whose
+ * name is at fault, with that name ("" for a default export with none) and the fault.
  *
  * @category models
  */

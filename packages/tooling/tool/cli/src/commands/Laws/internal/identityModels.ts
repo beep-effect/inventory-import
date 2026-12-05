@@ -17,13 +17,14 @@ import { $I } from "../../../internal/identity.ts"
  *
  * The rules of the identity law.
  *
+ * One rule of the identity law.
+ *
  * @category models
  */
 export const IdentityRule = LiteralKit(["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8"]).pipe(
   $I.annotate("IdentityRule", { description: "A rule of the identity law" })
 )
 
-/** One rule of the identity law. */
 export type IdentityRule = typeof IdentityRule.Type
 
 export declare namespace IdentityRule {
@@ -41,6 +42,8 @@ export declare namespace IdentityRule {
  * **Details**
  *
  * What a declaration is, by what declares it.
+ *
+ * One kind of declaration.
  *
  * @category models
  */
@@ -60,7 +63,6 @@ export const DeclarationKind = LiteralKit([
   "Factory"
 ]).pipe($I.annotate("DeclarationKind", { description: "What declares a name: a class, a schema, a key, a block" }))
 
-/** One kind of declaration. */
 export type DeclarationKind = typeof DeclarationKind.Type
 
 /** The names the identity law uses in its diagnostics. */
@@ -110,13 +112,14 @@ export declare namespace DeclarationKind {
  * How a declaration is named: by the composer's verbs, by the composer this package replaces (`annoteSchema`,
  * `annote`, `annoteError`, `make`, the template tag), by a literal written by hand, or not at all.
  *
+ * One way of being named.
+ *
  * @category models
  */
 export const Naming = LiteralKit(["Composer", "OldComposer", "Literal", "None"]).pipe(
   $I.annotate("Naming", { description: "Where a declaration's name comes from" })
 )
 
-/** One way of being named. */
 export type Naming = typeof Naming.Type
 
 export declare namespace Naming {
@@ -135,13 +138,14 @@ export declare namespace Naming {
  *
  * Whether a declaration's record says what it is: a string literal, an expression, or nothing.
  *
+ * One state of a description.
+ *
  * @category models
  */
 export const Described = LiteralKit(["Literal", "Computed", "Missing"]).pipe(
   $I.annotate("Described", { description: "Whether a declaration carries a description, and how it is written" })
 )
 
-/** One state of a description. */
 export type Described = typeof Described.Type
 
 export declare namespace Described {

@@ -143,6 +143,8 @@ class RowTakenBack extends S.Opaque<RowTakenBack, { readonly brand: unique symbo
  * What the confirms did with one row of the file, by `outcome`. Only a row that was already there or not imported
  * has a reason, and only one that was not imported says who decided. Branch with `RowOutcome.match`.
  *
+ * What the confirms did with one row of the file.
+ *
  * @category models
  */
 export const RowOutcome = OutcomeKind.mapMembers(() =>
@@ -158,7 +160,6 @@ export const RowOutcome = OutcomeKind.mapMembers(() =>
     }
   })
 )
-/** The decoded value of `RowOutcome`: what the confirms did with one row of the file. */
 export type RowOutcome = typeof RowOutcome.Type
 export declare namespace RowOutcome {
   /**

@@ -27,12 +27,6 @@ import { RowView, proposedMark } from "./values/RowView.value.ts"
 // column all draw from it, so the three can never disagree on which answer a row offers.
 // ---------------------------------------------------------------------------------------------------------------
 
-/**
- * A row's own answer. `Pick`: a pick with no default, equal buttons for the caller's choices. `Guess`: a model's guess
- * its guard rated low, so the row asks for a typed value and offers the guess beside the box. `Choose`: a proposal
- * with alternatives, one button per value. `Accept`: a proposal taken in one press. `Type`: a value to type. `None`:
- * nothing on this screen. Made and read in memory only, so a `Data.TaggedEnum` (SF-6); branch with `RowAnswer.$match`.
- */
 export type RowAnswer = Data.TaggedEnum<{
   readonly Pick: { readonly column: string; readonly choices: ReadonlyArray<Choice> }
   readonly Guess: { readonly column: string; readonly fix: Fix }
@@ -41,7 +35,17 @@ export type RowAnswer = Data.TaggedEnum<{
   readonly Type: { readonly column: string }
   readonly None: {}
 }>
-/** Builds and tells apart a row's own answers. */
+/**
+ * Builds and tells apart a row's own answers.
+ *
+ * **Details**
+ *
+ * A row's own answer. `Pick`: a pick with no default, equal buttons for the caller's choices. `Guess`: a model's
+ * guess its guard rated low, so the row asks for a typed value and offers the guess beside the box. `Choose`: a
+ * proposal with alternatives, one button per value. `Accept`: a proposal taken in one press. `Type`: a value to type.
+ * `None`: nothing on this screen. Made and read in memory only, so a `Data.TaggedEnum` (SF-6); branch with
+ * `RowAnswer.$match`.
+ */
 export const RowAnswer = Data.taggedEnum<RowAnswer>()
 
 /**
@@ -74,7 +78,6 @@ export const answerOf: {
 // Picks with no default, group words, and the caller's own answer on a row
 // ---------------------------------------------------------------------------------------------------------------
 
-/** One entry of "Other answers": typing a value, leaving the row out, or the caller's own answer. */
 export type OtherAnswer = Data.TaggedEnum<{
   /** Type a value instead of taking the proposal. */
   readonly Type: {}
@@ -82,7 +85,13 @@ export type OtherAnswer = Data.TaggedEnum<{
   /** The caller's own answer for the row (`rowAction`). */
   readonly Extra: { readonly label: string }
 }>
-/** Builds and tells apart the entries of "Other answers". */
+/**
+ * Builds and tells apart the entries of "Other answers".
+ *
+ * **Details**
+ *
+ * One entry of "Other answers": typing a value, leaving the row out, or the caller's own answer.
+ */
 export const OtherAnswer = Data.taggedEnum<OtherAnswer>()
 
 /**

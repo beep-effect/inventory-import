@@ -18,6 +18,8 @@ import { $I } from "../../internal/identity.ts"
  * (`S.Defect({ includeStack: true })`: both ends are ours, and it never leaves the page). The page writes it to the log
  * as one record; it is never shown.
  *
+ * A failure of the reader, decoded: a `Cause` whose failures and defects are `Error`s with their stacks.
+ *
  * @category models
  */
 export const ReaderCause = S.toCodecJson(
@@ -27,7 +29,6 @@ export const ReaderCause = S.toCodecJson(
     description: "A failure of the reader worker, every reason with its stack, for the page's log"
   })
 )
-/** A failure of the reader, decoded: a `Cause` whose failures and defects are `Error`s with their stacks. */
 export type ReaderCause = typeof ReaderCause.Type
 export declare namespace ReaderCause {
   /**

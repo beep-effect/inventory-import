@@ -18,6 +18,8 @@ import { $I } from "../../internal/identity.ts"
  * (a value must be typed first), left out by the person, or already there. A row with both kinds of problem cannot
  * be imported: offering a fix beside a blocker does not change that.
  *
+ * The decoded outcome of a reviewed row.
+ *
  * @category models
  */
 export const ReviewOutcome = LiteralKit(["Ready", "Decision", "Cannot", "Out", "Already"]).pipe(
@@ -25,7 +27,6 @@ export const ReviewOutcome = LiteralKit(["Ready", "Decision", "Cannot", "Out", "
     description: "The five outcomes a reviewed row can have."
   })
 )
-/** The decoded outcome of a reviewed row. */
 export type ReviewOutcome = typeof ReviewOutcome.Type
 export declare namespace ReviewOutcome {
   /**

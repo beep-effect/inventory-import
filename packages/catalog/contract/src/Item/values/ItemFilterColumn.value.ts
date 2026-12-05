@@ -11,6 +11,10 @@ import { $I } from "../../internal/identity.ts"
 /**
  * A column the Items table can be filtered by
  *
+ * **Details**
+ *
+ * A column the Items table can be filtered by.
+ *
  * @category models
  */
 // literal-case: table column ids used in the Items URL
@@ -29,7 +33,6 @@ export const ItemFilterColumn = LiteralKit([
     description: "A column the Items table can be filtered by"
   })
 )
-/** The decoded value of `ItemFilterColumn`: a column the Items table can be filtered by. */
 export type ItemFilterColumn = typeof ItemFilterColumn.Type
 export declare namespace ItemFilterColumn {
   /**

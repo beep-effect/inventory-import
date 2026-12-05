@@ -26,11 +26,6 @@ const scratchpad = scratchpadFolder
  */
 export type Install = Effect.Effect<{ readonly code: number; readonly output: string }, RepoError, Repo>
 
-/**
- * What a tool's run came to: it succeeded (exit 0), or it failed, with everything it said.
- *
- * @category models
- */
 export type ToolOutcome = Data.TaggedEnum<{
   readonly Succeeded: {}
   readonly Failed: { readonly output: string }
@@ -38,6 +33,10 @@ export type ToolOutcome = Data.TaggedEnum<{
 
 /**
  * The constructors and matcher of `ToolOutcome`.
+ *
+ * **Details**
+ *
+ * What a tool's run came to: it succeeded (exit 0), or it failed, with everything it said.
  *
  * @category models
  */

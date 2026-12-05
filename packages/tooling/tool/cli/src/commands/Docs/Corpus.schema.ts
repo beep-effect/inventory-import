@@ -633,6 +633,8 @@ export declare namespace Document {
  *
  * The outcome of resolving a written field value against the corpus.
  *
+ * Each outcome as written.
+ *
  * @category models
  */
 export const FieldTarget = S.TaggedUnion({
@@ -649,7 +651,6 @@ export const FieldTarget = S.TaggedUnion({
 
 export type FieldTarget = typeof FieldTarget.Type
 
-/** Each outcome as written. */
 export declare namespace FieldTarget {
   /**
    * Narrows `FieldTarget` to records whose `_tag` is `"Resolved"`.

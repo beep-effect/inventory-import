@@ -33,7 +33,6 @@ export const FilterOperator = LiteralKit([
   "gte",
   "isBetween"
 ]).pipe($I.annotate("FilterOperator", { description: "The comparisons the data table kit can ask for" }))
-/** The decoded value of `FilterOperator`: the comparisons the data table kit can ask for. */
 export type FilterOperator = typeof FilterOperator.Type
 export declare namespace FilterOperator {
   /**

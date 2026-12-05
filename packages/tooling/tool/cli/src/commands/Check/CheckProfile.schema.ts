@@ -638,6 +638,8 @@ export declare namespace TaskRead {
  * subjects: the workspaces it names and every workspace that has one of the scripts it runs, and it runs when a
  * change reaches one.
  *
+ * A job's rule.
+ *
  * @category models
  */
 export const JobRule = S.TaggedUnion({
@@ -651,7 +653,6 @@ export const JobRule = S.TaggedUnion({
   }
 }).pipe($I.annotate("JobRule", { description: "Which workspaces a job exercises" }))
 
-/** A job's rule. */
 export type JobRule = typeof JobRule.Type
 
 export declare namespace JobRule {

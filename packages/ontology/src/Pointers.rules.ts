@@ -988,14 +988,19 @@ const noTermFindings: {
   return [...own, ...fields]
 })
 
-/** The variants supplied by a Model.Class */
+/**
+ * The variants supplied by a Model.Class
+ *
+ * **Details**
+ *
+ * Runtime type of a model variant name.
+ * A model variant name on the wire.
+ */
 // literal-case: these names are members of Effect's Model.Class
 export const ModelVariant = LiteralKit(["select", "insert", "update", "json", "jsonCreate", "jsonUpdate"]).pipe(
   $I.annotate("ModelVariant", { description: "The variants supplied by a Model.Class" })
 )
-/** Runtime type of a model variant name. */
 export type ModelVariant = typeof ModelVariant.Type
-/** A model variant name on the wire. */
 export declare namespace ModelVariant {
   // literal-case: these names are members of Effect's Model.Class
   export type Encoded = "select" | "insert" | "update" | "json" | "jsonCreate" | "jsonUpdate"

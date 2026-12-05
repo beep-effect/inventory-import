@@ -34,6 +34,10 @@ const text: {
 /**
  * A region row's text, already completed for its columns; its raw constructor is private.
  *
+ * **Details**
+ *
+ * Complete row text; a sparse record cannot be assigned to this type.
+ *
  * @category models
  */
 export const TotalCells = Object.assign(
@@ -59,7 +63,6 @@ export const originText: {
   (cells: TotalCells, column: string): string
 } = dual(2, TotalCells.textOrEmpty)
 
-/** Complete row text; a sparse record cannot be assigned to this type. */
 export type TotalCells = Completed
 
 /**

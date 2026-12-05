@@ -20,6 +20,8 @@ import { $I } from "../../internal/identity.ts"
  * Where a row stands by the person's own word: open (nothing said), kept over the rows that share its key, or left
  * out. A left-out row remembers whether it had been kept, so putting it back returns it to "Kept".
  *
+ * `RowPlaceKind` as it is stored.
+ *
  * @category models
  */
 export const RowPlaceKind = LiteralKit(["Open", "Kept", "LeftOut"]).pipe(
@@ -27,11 +29,6 @@ export const RowPlaceKind = LiteralKit(["Open", "Kept", "LeftOut"]).pipe(
 )
 
 export type RowPlaceKind = typeof RowPlaceKind.Type
-/**
- * `RowPlaceKind` as it is stored.
- *
- * @category models
- */
 export declare namespace RowPlaceKind {
   /**
    * `RowPlaceKind` encodes as `"Open"`, `"Kept"`, or `"LeftOut"`.
@@ -67,6 +64,8 @@ class LeftOut extends S.Opaque<LeftOut, { readonly brand: unique symbol }>()(
  *
  * Where a row stands by the person's own word. Branch with `RowPlace.match`.
  *
+ * Each case of `RowPlace`, and `RowPlace` as it is stored.
+ *
  * @category models
  */
 export const RowPlace = RowPlaceKind.mapMembers(() => Tuple.make(Open, Kept, LeftOut)).pipe(
@@ -75,11 +74,6 @@ export const RowPlace = RowPlaceKind.mapMembers(() => Tuple.make(Open, Kept, Lef
 )
 
 export type RowPlace = typeof RowPlace.Type
-/**
- * Each case of `RowPlace`, and `RowPlace` as it is stored.
- *
- * @category models
- */
 export declare namespace RowPlace {
   /** Nothing said about the row's place. */
   export type Open = Extract<RowPlace, { readonly kind: "Open" }>

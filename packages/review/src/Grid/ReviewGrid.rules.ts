@@ -12,9 +12,14 @@ import type * as Unify from "effect/Unify"
 import { Entry } from "../Draft/values/Entry.value.ts"
 import type { RowView } from "../Draft/values/RowView.value.ts"
 
-/** A row's detail, drawn under it when the row is opened. */
 export type Opened = Data.TaggedEnum<{ readonly Detail: { readonly view: RowView } }>
-/** Builds and tells apart a row's detail. */
+/**
+ * Builds and tells apart a row's detail.
+ *
+ * **Details**
+ *
+ * A row's detail, drawn under it when the row is opened.
+ */
 export const Opened = Data.taggedEnum<Opened>()
 const isOpenedDetail = Opened.$is("Detail")
 

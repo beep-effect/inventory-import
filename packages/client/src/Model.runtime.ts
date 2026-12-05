@@ -99,12 +99,6 @@ export interface Snapshot<S> {
   readonly position: { readonly stream: string; readonly seq: number } | null
 }
 
-/**
- * What a model says a command would do, decided on the screen (the library's `Aggregate.Prediction`, as
- * `<Aggregate>.predict` gives it): the events it would record, each with the envelope the server would stamp; or a
- * rejection; or that only the server can tell. Only `Accepted` changes what the screen shows; the command is sent
- * whatever it says, and the server decides.
- */
 export type Prediction<Ev, Env> = Data.TaggedEnum<{
   readonly Accepted: { readonly events: ReadonlyArray<Ev>; readonly envelopes: ReadonlyArray<Env> }
   readonly Rejected: {}
@@ -115,7 +109,16 @@ interface PredictionOfAny extends Data.TaggedEnum.WithGenerics<2> {
   readonly taggedEnum: Prediction<this["A"], this["B"]>
 }
 
-/** The constructors, guards and matcher of `Prediction`. */
+/**
+ * The constructors, guards and matcher of `Prediction`.
+ *
+ * **Details**
+ *
+ * What a model says a command would do, decided on the screen (the library's `Aggregate.Prediction`, as
+ * `<Aggregate>.predict` gives it): the events it would record, each with the envelope the server would stamp; or a
+ * rejection; or that only the server can tell. Only `Accepted` changes what the screen shows; the command is sent
+ * whatever it says, and the server decides.
+ */
 export const Prediction = Data.taggedEnum<PredictionOfAny>()
 
 /**

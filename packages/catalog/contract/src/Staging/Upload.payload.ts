@@ -190,6 +190,8 @@ const PiecedStart = S.declare(isStartWire).pipe(
  * The start of an upload: the file without its rows, and how many rows will follow in how many pieces. A start whose
  * pieces cannot carry its rows (an empty piece, or one over `chunkRows`) is refused before anything is stored.
  *
+ * The start of an upload.
+ *
  * @category models
  */
 export const UploadStart = UploadStartWire.pipe(
@@ -198,7 +200,6 @@ export const UploadStart = UploadStartWire.pipe(
     description: "The start of an upload: the file without its rows, and how many rows will follow in how many pieces"
   })
 )
-/** The decoded value of `UploadStart`: the start of an upload. */
 export type UploadStart = typeof UploadStart.Type
 export declare namespace UploadStart {
   /**

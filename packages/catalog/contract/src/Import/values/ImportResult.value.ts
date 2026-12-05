@@ -174,7 +174,6 @@ export const ImportResult = ImportResultWire.pipe(
     description: "What the confirms of an import did with each row of its file"
   })
 )
-/** The decoded value of `ImportResult`: what a confirmed import did, row by row, counted from the stored rows. */
 export type ImportResult = typeof ImportResult.Type
 export declare namespace ImportResult {
   /**

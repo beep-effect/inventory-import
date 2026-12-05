@@ -101,6 +101,8 @@ export declare namespace DimensionsBoxes {
  *
  * The contract checks the dimensions after the form decodes its boxes.
  *
+ * The item's dimensions the popover's boxes read into.
+ *
  * @category models
  */
 export const DimensionsForm = DimensionsBoxes.pipe(
@@ -108,7 +110,6 @@ export const DimensionsForm = DimensionsBoxes.pipe(
   $I.annotate("DimensionsForm", { description: "The popover's boxes read into an item's checked dimensions" })
 )
 
-/** The item's dimensions the popover's boxes read into. */
 export type DimensionsForm = typeof DimensionsForm.Type
 
 export declare namespace DimensionsForm {

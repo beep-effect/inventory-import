@@ -15,13 +15,14 @@ import { $I } from "../../internal/identity.ts"
  *
  * Whether rule fixes arrive as proposals the person takes, or in force on arrival.
  *
+ * Whether rule fixes wait for acceptance or arrive in force.
+ *
  * @category models
  */
 export const RuleFixMode = LiteralKit(["Propose", "Apply"]).pipe(
   $I.annotate("RuleFixMode", { description: "Whether rule fixes arrive as proposals or in force" })
 )
 
-/** Whether rule fixes wait for acceptance or arrive in force. */
 export type RuleFixMode = typeof RuleFixMode.Type
 export declare namespace RuleFixMode {
   /**

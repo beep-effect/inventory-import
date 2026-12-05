@@ -17,12 +17,15 @@ import { $I } from "./internal/identity.ts"
 /**
  * The vocabulary category used in the tree and term details.
  *
+ * **Details**
+ *
+ * The decoded kind.
+ *
  * @category models
  */
 export const TermKind = LiteralKit(["Class", "ObjectProperty", "DatatypeProperty", "Scheme", "Concept"]).pipe(
   $I.annotate("TermKind", { description: "The vocabulary category used in the tree and term details." })
 )
-/** The decoded kind. */
 export type TermKind = typeof TermKind.Type
 export declare namespace TermKind {
   /** The kind in the static index. */
@@ -31,6 +34,10 @@ export declare namespace TermKind {
 
 /**
  * The directed predicate of an asserted vocabulary statement.
+ *
+ * **Details**
+ *
+ * The decoded kind.
  *
  * @category models
  */
@@ -44,7 +51,6 @@ export const RelationKind = LiteralKit([
   "SubPropertyOf",
   "Datatype"
 ]).pipe($I.annotate("RelationKind", { description: "The directed predicate of an asserted vocabulary statement." }))
-/** The decoded kind. */
 export type RelationKind = typeof RelationKind.Type
 export declare namespace RelationKind {
   /** The kind in the static index. */

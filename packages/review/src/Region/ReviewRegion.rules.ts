@@ -24,26 +24,22 @@ import type { ImportResult } from "./values/ImportResult.value.ts"
  */
 export type Total = { readonly label: string; readonly value: string }
 
-/**
- * Where the caller's rows stand. `Ready`: the rows are here. `Loading`: they are on their way. `Failed`: they could not
- * be prepared, with one sentence that says so and what to try, and the press that tries again when there is one.
- * Holds a function, so a `Data.TaggedEnum` (SF-6); branch with `LoadState.$match`.
- */
 export type LoadState = Data.TaggedEnum<{
   readonly Ready: {}
   readonly Loading: {}
   readonly Failed: { readonly error: string; readonly onRetry: O.Option<() => void> }
 }>
-/** Builds and tells apart where the caller's rows stand. */
+/**
+ * Builds and tells apart where the caller's rows stand.
+ *
+ * **Details**
+ *
+ * Where the caller's rows stand. `Ready`: the rows are here. `Loading`: they are on their way. `Failed`: they could
+ * not be prepared, with one sentence that says so and what to try, and the press that tries again when there is one.
+ * Holds a function, so a `Data.TaggedEnum` (SF-6); branch with `LoadState.$match`.
+ */
 export const LoadState = Data.taggedEnum<LoadState>()
 
-/**
- * How the region stands on its page. `Standalone`: it has its own heading, counts and import button, and hands the
- * result to `onImport`. `Embedded`: inside a page that has its own heading, counts and import button (records with a
- * parent: the page's table of orders, the region for the questions on their lines); the title is an `h2`, and the
- * footer keeps Undo but shows neither the region's tally nor an import button: the page's counts decide.
- * Holds functions, so a `Data.TaggedEnum` (SF-6); branch with `RegionMode.$match`.
- */
 export type RegionMode = Data.TaggedEnum<{
   readonly Standalone: {
     readonly onImport: (result: ImportResult) => void
@@ -66,15 +62,19 @@ export type RegionMode = Data.TaggedEnum<{
   }
   readonly Embedded: {}
 }>
-/** Builds and tells apart how the region stands on its page. */
+/**
+ * Builds and tells apart how the region stands on its page.
+ *
+ * **Details**
+ *
+ * How the region stands on its page. `Standalone`: it has its own heading, counts and import button, and hands the
+ * result to `onImport`. `Embedded`: inside a page that has its own heading, counts and import button (records with a
+ * parent: the page's table of orders, the region for the questions on their lines); the title is an `h2`, and the
+ * footer keeps Undo but shows neither the region's tally nor an import button: the page's counts decide. Holds
+ * functions, so a `Data.TaggedEnum` (SF-6); branch with `RegionMode.$match`.
+ */
 export const RegionMode = Data.taggedEnum<RegionMode>()
 
-/**
- * What the "Why?" of a fix offers. `Applied`: the fix is in force, and this takes it out again (one undo step).
- * `Proposed`: the fix waits, and is taken on this row, on all the rows that wait on it, or by picking one of its
- * values; `onReject` turns it down, when the caller allows that. Holds functions, so a `Data.TaggedEnum` (SF-6);
- * branch with `WhyActions.$match`.
- */
 export type WhyActions = Data.TaggedEnum<{
   readonly Applied: { readonly onUndo: () => void }
   readonly Proposed: {
@@ -86,7 +86,16 @@ export type WhyActions = Data.TaggedEnum<{
     readonly onReject: O.Option<() => void>
   }
 }>
-/** Builds and tells apart what the "Why?" of a fix offers. */
+/**
+ * Builds and tells apart what the "Why?" of a fix offers.
+ *
+ * **Details**
+ *
+ * What the "Why?" of a fix offers. `Applied`: the fix is in force, and this takes it out again (one undo step).
+ * `Proposed`: the fix waits, and is taken on this row, on all the rows that wait on it, or by picking one of its
+ * values; `onReject` turns it down, when the caller allows that. Holds functions, so a `Data.TaggedEnum` (SF-6);
+ * branch with `WhyActions.$match`.
+ */
 export const WhyActions = Data.taggedEnum<WhyActions>()
 
 /**

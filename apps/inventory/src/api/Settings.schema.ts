@@ -19,6 +19,8 @@ import { $I } from "../internal/identity.ts"
  * An address setting decoded straight to its Option: empty is none, anything else must be a URL. Read it with
  * `Config.withDefault(O.none())` so an unset setting is none too.
  *
+ * None, or the address.
+ *
  * @category models
  */
 export const OptionalUrl = S.Union([
@@ -36,7 +38,6 @@ export const OptionalUrl = S.Union([
   )
 ]).pipe($I.annotate("OptionalUrl", { description: "An address setting: empty is none, anything else a URL" }))
 
-/** The decoded value of `OptionalUrl`: none, or the address. */
 export type OptionalUrl = typeof OptionalUrl.Type
 
 export declare namespace OptionalUrl {

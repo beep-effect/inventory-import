@@ -35,6 +35,8 @@ const hasEdits = (edits: ReviewDecision.Encoded["edits"]): boolean => !R.isEmpty
  * A decision as drafts have always stored it: flags and lists whose keys are left out when they say nothing.
  * `{ out: true, kept: true }` is a kept row the person then left out.
  *
+ * The stored form of a decision: each part that says nothing is left out.
+ *
  * @category models
  */
 export class DecisionFlags extends S.Opaque<DecisionFlags, { readonly brand: unique symbol }>()(
@@ -96,11 +98,6 @@ export class DecisionFlags extends S.Opaque<DecisionFlags, { readonly brand: uni
   })
 }
 
-/**
- * The stored form of a decision: each part that says nothing is left out.
- *
- * @category models
- */
 export declare namespace DecisionFlags {
   /**
    * The encoded form accepted by the `DecisionFlags` schema.

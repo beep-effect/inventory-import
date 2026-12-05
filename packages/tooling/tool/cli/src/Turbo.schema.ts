@@ -27,6 +27,8 @@ import { $I } from "./internal/identity.ts"
  * A task of a `turbo.json`, as its key names it: a root task (`//#name`), one package's task (`package#task`), or a
  * task every package that has it runs (`task`).
  *
+ * A task a `turbo.json` key names.
+ *
  * @category models
  */
 export const TurboTask = S.TaggedUnion({
@@ -38,7 +40,6 @@ export const TurboTask = S.TaggedUnion({
   Every: { task: S.String.pipe(S.annotateKey({ description: "The task, run in every package that has it" })) }
 }).pipe($I.annotate("TurboTask", { description: "The task a turbo.json key names" }))
 
-/** A task a `turbo.json` key names. */
 export type TurboTask = typeof TurboTask.Type
 
 export declare namespace TurboTask {
@@ -170,6 +171,8 @@ export declare namespace TurboTaskKey {
  * What an input of a turbo task reads: every file of the package (`$TURBO_DEFAULT$`), a glob from the repository's
  * root (`$TURBO_ROOT$/…`), or a glob from the package.
  *
+ * The files an input of a turbo task names.
+ *
  * @category models
  */
 export const TurboGlob = S.TaggedUnion({
@@ -178,7 +181,6 @@ export const TurboGlob = S.TaggedUnion({
   Local: { glob: S.String.pipe(S.annotateKey({ description: "The glob, from the package's folder" })) }
 }).pipe($I.annotate("TurboGlob", { description: "The files an input of a turbo task names" }))
 
-/** The files an input of a turbo task names. */
 export type TurboGlob = typeof TurboGlob.Type
 
 export declare namespace TurboGlob {
@@ -263,6 +265,8 @@ export declare namespace TurboGlob {
  * An input of a turbo task: the files it reads, or (written after a `!`) the files it takes out of what the others
  * read.
  *
+ * An input of a turbo task.
+ *
  * @category models
  */
 export const TurboInput = S.TaggedUnion({
@@ -270,7 +274,6 @@ export const TurboInput = S.TaggedUnion({
   TakesOut: { files: TurboGlob.pipe(S.annotateKey({ description: "The files the input takes out" })) }
 }).pipe($I.annotate("TurboInput", { description: "An input of a turbo task" }))
 
-/** An input of a turbo task. */
 export type TurboInput = typeof TurboInput.Type
 
 export declare namespace TurboInput {

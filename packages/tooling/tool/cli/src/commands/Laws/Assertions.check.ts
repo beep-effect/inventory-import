@@ -238,12 +238,6 @@ const walked = (root: Node): { readonly nodes: ReadonlyArray<Node>; readonly par
   return { nodes, parents }
 }
 
-/**
- * One use of the unsafe helper: a direct call with a nonempty string-literal reason, or an indirect use (an alias, a
- * value handed on, a re-export, a reason that is not a literal) that names no reason the ledger can count.
- *
- * @category models
- */
 export type UnsafeCall = Data.TaggedEnum<{
   readonly Literal: { readonly reason: string }
   readonly Indirect: {}
@@ -251,6 +245,11 @@ export type UnsafeCall = Data.TaggedEnum<{
 
 /**
  * The constructors and guards of `UnsafeCall`.
+ *
+ * **Details**
+ *
+ * One use of the unsafe helper: a direct call with a nonempty string-literal reason, or an indirect use (an alias, a
+ * value handed on, a re-export, a reason that is not a literal) that names no reason the ledger can count.
  *
  * @category models
  */

@@ -16,6 +16,8 @@ import { $I } from "../../internal/identity.ts"
  * A row's id as the caller gives it ("row-56"). Plain bounded text, not a brand: the region keys its maps and its
  * props by the ids the screen hands it.
  *
+ * `RowKey` as it is stored.
+ *
  * @category models
  */
 export const RowKey = S.String.check(S.isMinLength(1), S.isMaxLength(64)).pipe(
@@ -23,11 +25,6 @@ export const RowKey = S.String.check(S.isMinLength(1), S.isMaxLength(64)).pipe(
 )
 
 export type RowKey = typeof RowKey.Type
-/**
- * `RowKey` as it is stored.
- *
- * @category models
- */
 export declare namespace RowKey {
   /**
    * The encoded form accepted by the `RowKey` schema.

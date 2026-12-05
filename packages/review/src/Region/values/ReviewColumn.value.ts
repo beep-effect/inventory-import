@@ -129,10 +129,15 @@ class ColumnData extends S.Opaque<ColumnData, { readonly brand: unique symbol }>
   }).pipe($I.annotate("ColumnData", { description: "One column of the review" }))
 ) {}
 
-/** A column's schema-backed metadata and its required drawing capability. */
 export type ReviewColumn = ColumnData & { readonly display: (value: string) => string }
 
-/** Builds column metadata once; functions are capabilities, outside the data schema. */
+/**
+ * Builds column metadata once; functions are capabilities, outside the data schema.
+ *
+ * **Details**
+ *
+ * A column's schema-backed metadata and its required drawing capability.
+ */
 export const ReviewColumn = {
   make: (
     input: Parameters<typeof ColumnData.make>[0] & { readonly display: (value: string) => string }

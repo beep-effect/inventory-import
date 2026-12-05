@@ -95,7 +95,6 @@ export const Unread = S.TaggedUnion({
   })
 )
 
-/** Why a law did not read a file. */
 export type Unread = typeof Unread.Type
 
 export declare namespace Unread {
@@ -170,10 +169,6 @@ export interface Stopped {
   readonly unread: Unread
 }
 
-/**
- * What reading one file gives a law: the places it found, by line, or the line where it stopped and why (then nothing
- * else of the file is said).
- */
 export type LawRead<A> = Data.TaggedEnum<{
   readonly Read: { readonly found: ReadonlyArray<A> }
   readonly Stopped: { readonly line: number; readonly unread: Unread }
@@ -184,7 +179,14 @@ interface LawReadDefinition extends Data.TaggedEnum.WithGenerics<1> {
   readonly taggedEnum: LawRead<this["A"]>
 }
 
-/** The cases of `LawRead`, and its `$is` and `$match`. */
+/**
+ * The cases of `LawRead`, and its `$is` and `$match`.
+ *
+ * **Details**
+ *
+ * What reading one file gives a law: the places it found, by line, or the line where it stopped and why (then nothing
+ * else of the file is said).
+ */
 export const LawRead = Data.taggedEnum<LawReadDefinition>()
 
 /**

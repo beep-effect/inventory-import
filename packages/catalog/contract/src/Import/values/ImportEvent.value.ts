@@ -23,6 +23,8 @@ import { ConfirmId } from "../../values/ConfirmId.id.ts"
  * it kept because they had changed since. Every number is
  * read from what the confirm and the take-back stored.
  *
+ * One thing that happened to a confirmed import, for its history.
+ *
  * @category models
  */
 export const ImportEvent = S.TaggedUnion({
@@ -54,7 +56,6 @@ export const ImportEvent = S.TaggedUnion({
     })
   }
 }).pipe($I.annotate("ImportEvent", { description: "A confirm of an import, or the take-back of one" }))
-/** The decoded value of `ImportEvent`: one thing that happened to a confirmed import, for its history. */
 export type ImportEvent = typeof ImportEvent.Type
 export declare namespace ImportEvent {
   /** A confirm, with what it did. */

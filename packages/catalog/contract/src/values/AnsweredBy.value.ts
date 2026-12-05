@@ -19,6 +19,9 @@ import { $I } from "../internal/identity.ts"
  * Who produced a result that a model may have helped with: a model (which provider and model, and whether it was a
  * fallback) or the rules (the non-AI path, with the reason the model was not used). The screen says which.
  *
+ * An `AnsweredBy` value.
+ * The encoded value of `AnsweredBy`, and each of its cases with its own.
+ *
  * @category models
  */
 export const AnsweredBy = S.TaggedUnion({
@@ -33,9 +36,7 @@ export const AnsweredBy = S.TaggedUnion({
     reason: S.String.annotateKey({ description: "Why no model answered, in words for the person." })
   }
 }).pipe($I.annotate("AnsweredBy", { description: "Which one answered: a model, or the rules when no model could." }))
-/** An `AnsweredBy` value. */
 export type AnsweredBy = typeof AnsweredBy.Type
-/** The encoded value of `AnsweredBy`, and each of its cases with its own. */
 export declare namespace AnsweredBy {
   /**
    * Narrows `AnsweredBy` to records whose `_tag` is `"Model"`.

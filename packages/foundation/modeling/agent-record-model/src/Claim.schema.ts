@@ -78,6 +78,8 @@ const ClaimKind = LiteralKit(["SameRun", "PartOf", "SpawnedBy"]).pipe(
  *
  * A source file observed by one sender, extended by successive captures.
  *
+ * The observation endpoint on the wire.
+ *
  * @category models
  */
 export class Observation extends S.Opaque<Observation, { readonly brand: unique symbol }>()(
@@ -90,7 +92,6 @@ export class Observation extends S.Opaque<Observation, { readonly brand: unique 
   }).pipe($I.annotate("Observation", { description: "A session observation in one sender's source file" }))
 ) {}
 
-/** The observation endpoint on the wire. */
 export declare namespace Observation {
   /**
    * The source identity as stored in a claim partition.

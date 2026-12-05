@@ -25,6 +25,8 @@ import { $I } from "../../internal/identity.ts"
  * limit (bytes, rows, columns, or a cell too long to store). `unreadable`: damaged, cut short, or locked with a
  * password. `incomplete`: part of it did not reach the server whole.
  *
+ * Which way the file is wrong as a whole.
+ *
  * @category models
  */
 export const FileProblemKind = LiteralKit([
@@ -35,7 +37,6 @@ export const FileProblemKind = LiteralKit([
   "Unreadable",
   "Incomplete"
 ]).pipe($I.annotate("FileProblemKind", { description: "Which way the file is wrong as a whole" }))
-/** The decoded value of `FileProblemKind`: which way the file is wrong as a whole. */
 export type FileProblemKind = typeof FileProblemKind.Type
 export declare namespace FileProblemKind {
   /**

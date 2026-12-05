@@ -15,12 +15,15 @@ export const rowIdPattern = /^row-[1-9][0-9]{0,6}(\.[1-9][0-9]{0,3})?$/
 /**
  * The checked text shared by row ids and unbranded draft keys.
  *
+ * **Details**
+ *
+ * A row id's text without the brand.
+ *
  * @category models
  */
 export const rowIdText = S.String.check(S.isPattern(rowIdPattern)).pipe(
   $I.annotate("RowIdText", { description: "The checked text shared by row ids and unbranded draft keys." })
 )
-/** A row id's text without the brand. */
 export type rowIdText = typeof rowIdText.Type
 export declare namespace rowIdText {
   /**

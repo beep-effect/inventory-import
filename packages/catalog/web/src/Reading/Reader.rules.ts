@@ -14,17 +14,18 @@ import * as O from "effect/Option"
 import type { ReadProgress } from "./SpreadsheetReader.rules.ts"
 import type { ReaderReply } from "./values/ReaderReply.value.ts"
 
-/**
- * What the reader tells the page, in this order: `Progress` any number of times, then either `Refused` (the file
- * cannot be staged), `Moved` (the file changed on disk after it was chosen), `Outdated` (a chunk of the reader's code
- * did not load: a newer version is out), `Crashed` (the reader itself failed), or `Head`, every `Chunk` in order, and
- * `Done`.
- */
 export type ReadMessage = ReaderReply
 
 /**
  * The messages' constructors, matcher (`ReadMessage.$match`) and guards. The reader builds each message with its
  * constructor; what crosses the threads is a structured clone of its fields, which `$match` reads as it reads the value.
+ *
+ * **Details**
+ *
+ * What the reader tells the page, in this order: `Progress` any number of times, then either `Refused` (the file
+ * cannot be staged), `Moved` (the file changed on disk after it was chosen), `Outdated` (a chunk of the reader's code
+ * did not load: a newer version is out), `Crashed` (the reader itself failed), or `Head`, every `Chunk` in order, and
+ * `Done`.
  */
 export const ReadMessage = Data.taggedEnum<ReadMessage>()
 

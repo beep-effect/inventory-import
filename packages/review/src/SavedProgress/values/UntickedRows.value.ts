@@ -17,6 +17,8 @@ import { $I } from "../../internal/identity.ts"
  *
  * Rows the person unticked, keyed by the fix group they were unticked in.
  *
+ * The decoded unticked rows by fix group.
+ *
  * @category models
  */
 export const UntickedRows = S.Record(
@@ -25,7 +27,6 @@ export const UntickedRows = S.Record(
     description: "The unticked rows in this fix group"
   })
 ).pipe($I.annotate("UntickedRows", { description: "Rows the person unticked in each fix group" }))
-/** The decoded unticked rows by fix group. */
 export type UntickedRows = typeof UntickedRows.Type
 export declare namespace UntickedRows {
   /**

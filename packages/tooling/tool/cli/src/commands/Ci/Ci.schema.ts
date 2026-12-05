@@ -106,6 +106,8 @@ export declare namespace RunnerLine {
  * ledger and the defaults' baseline. `InHistory`: it holds them and HEAD's history holds it. `Apart`: it holds them,
  * HEAD's history does not hold it, and where it and HEAD meet, when that commit holds the ledgers too.
  *
+ * What git said of one candidate for the ledgers' base.
+ *
  * @category models
  */
 export const BaseCandidate = S.TaggedUnion({
@@ -124,7 +126,6 @@ export const BaseCandidate = S.TaggedUnion({
   }
 }).pipe($I.annotate("BaseCandidate", { description: "What git said of one candidate for the ledgers' base" }))
 
-/** What git said of one candidate for the ledgers' base. */
 export type BaseCandidate = typeof BaseCandidate.Type
 
 export declare namespace BaseCandidate {
@@ -210,6 +211,8 @@ export declare namespace BaseCandidate {
  *
  * What staging's step says, and where: a sentence on standard output, or one on standard error that stops the job.
  *
+ * What staging's step says, and whether it stops.
+ *
  * @category models
  */
 export const StagingSaid = S.TaggedUnion({
@@ -217,7 +220,6 @@ export const StagingSaid = S.TaggedUnion({
   Stops: { text: S.String.pipe(S.annotateKey({ description: "The sentence, on standard error; the job stops" })) }
 }).pipe($I.annotate("StagingSaid", { description: "What staging's step says, and whether it stops" }))
 
-/** What staging's step says, and whether it stops. */
 export type StagingSaid = typeof StagingSaid.Type
 
 export declare namespace StagingSaid {

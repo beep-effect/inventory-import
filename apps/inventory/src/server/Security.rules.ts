@@ -190,6 +190,8 @@ const redirectBase = "https://this.invalid"
  * A `return to` or `next` value read as a path on this site: it starts with one "/" (not "//" or "/\\", which a
  * browser reads as another site), and it resolves on this site's own address, kept as its path, query and fragment.
  *
+ * The path `SafeRedirectPath` keeps.
+ *
  * @category models
  */
 export const SafeRedirectPath = S.String.check(
@@ -213,7 +215,6 @@ export const SafeRedirectPath = S.String.check(
   $I.annotate("SafeRedirectPath", { description: "A return target that resolves to a path on this site." })
 )
 
-/** The path {@link SafeRedirectPath} keeps. */
 export type SafeRedirectPath = typeof SafeRedirectPath.Type
 
 export declare namespace SafeRedirectPath {

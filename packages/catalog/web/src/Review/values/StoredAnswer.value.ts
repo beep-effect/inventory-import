@@ -13,12 +13,15 @@ import { $I } from "../../internal/identity.ts"
 /**
  * The choices to keep a stored item or replace it with the file's row
  *
+ * **Details**
+ *
+ * One of the two `StoredAnswer` names.
+ *
  * @category models
  */
 export const StoredAnswer = StoredChoiceKind.pick(["Keep", "Replace"]).pipe(
   $I.annotate("StoredAnswer", { description: "The choices to keep a stored item or replace it with the file's row" })
 )
-/** One of the two `StoredAnswer` names. */
 export type StoredAnswer = typeof StoredAnswer.Type
 
 export declare namespace StoredAnswer {

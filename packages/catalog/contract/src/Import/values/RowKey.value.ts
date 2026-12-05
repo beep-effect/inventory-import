@@ -11,10 +11,13 @@ import { rowIdText } from "../../values/RowId.id.ts"
  * A row id as text: the key a draft has always held, checked against the row id's form (`RowId`). A key of any other
  * form names no row, so a record drops it and a list refuses it.
  *
+ * **Details**
+ *
+ * A row id as text.
+ *
  * @category models
  */
 export const RowKey = rowIdText
-/** The decoded value of `RowKey`: a row id as text. */
 export type RowKey = typeof RowKey.Type
 export declare namespace RowKey {
   /**

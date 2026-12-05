@@ -78,6 +78,8 @@ class GraphFile extends S.Opaque<GraphFile, { readonly brand: unique symbol }>()
  *
  * One generated file: which of the three it is, its path in this package, its triples and its text.
  *
+ * A generated Turtle file.
+ *
  * @category models
  */
 export const GeneratedFile = FileKind.mapMembers(() => Tuple.make(OwlFile, SkosFile, GraphFile)).pipe(
@@ -85,7 +87,6 @@ export const GeneratedFile = FileKind.mapMembers(() => Tuple.make(OwlFile, SkosF
   $I.annotate("GeneratedFile", { description: "A generated Turtle file and its destination" })
 )
 
-/** A generated Turtle file. */
 export type GeneratedFile = typeof GeneratedFile.Type
 export declare namespace GeneratedFile {
   /**

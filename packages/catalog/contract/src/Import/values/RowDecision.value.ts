@@ -276,6 +276,8 @@ const DecisionParts = S.declareConstructor<RowDecisionParts, (typeof RowDecision
  *
  * The codec reads and writes the flags a draft has always held (`RowDecisionFlags`), so an older saved decision still reads.
  *
+ * What the person decided about one row.
+ *
  * @category models
  */
 export const RowDecision = RowDecisionFlags.pipe(
@@ -291,7 +293,6 @@ export const RowDecision = RowDecisionFlags.pipe(
       "What the person has decided about one row: where it stands, what happens to a stored item with its SKU, the proposals accepted or undone by field, and the values typed by field."
   })
 )
-/** The decoded value of `RowDecision`: what the person decided about one row. */
 export type RowDecision = typeof RowDecision.Type
 export declare namespace RowDecision {
   /**

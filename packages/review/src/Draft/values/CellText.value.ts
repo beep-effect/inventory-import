@@ -22,6 +22,8 @@ export const cellTextMax = 32767
  *
  * A value the person typed, as text: at most a spreadsheet cell's 32,767 characters.
  *
+ * `CellText` as it is stored.
+ *
  * @category models
  */
 export const CellText = S.String.check(S.isMaxLength(cellTextMax)).pipe(
@@ -29,11 +31,6 @@ export const CellText = S.String.check(S.isMaxLength(cellTextMax)).pipe(
 )
 
 export type CellText = typeof CellText.Type
-/**
- * `CellText` as it is stored.
- *
- * @category models
- */
 export declare namespace CellText {
   /**
    * The encoded form accepted by the `CellText` schema.

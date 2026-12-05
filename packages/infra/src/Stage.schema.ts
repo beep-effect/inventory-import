@@ -680,6 +680,8 @@ const isSignUpMode = S.is(S.String.check(S.isPattern(/^(?:open|closed)$/i)))
  *
  * The invitation setting, validated without changing the bytes the deploy binds.
  *
+ * Validated setting text.
+ *
  * @category models
  */
 export const SignUpSettingText = S.String.check(
@@ -694,7 +696,6 @@ export const SignUpSettingText = S.String.check(
   })
 ).pipe($I.annotate("SignUpSettingText", { description: "The sign-up setting as supplied, with every entry validated" }))
 
-/** Validated setting text. */
 export type SignUpSettingText = typeof SignUpSettingText.Type
 export declare namespace SignUpSettingText {
   /**

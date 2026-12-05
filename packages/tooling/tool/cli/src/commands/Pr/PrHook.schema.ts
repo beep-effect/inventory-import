@@ -49,6 +49,8 @@ export declare namespace PrHookInput {
  * A ref reserved for the repository owner: `main`, a release branch, or a tag (`refs/tags/…`, or a name such as `v1.2.0`).
  * Nothing is pushed to one, and no pull request comes from one.
  *
+ * A ref reserved for the repository owner.
+ *
  * @category models
  */
 export const KeptRef = S.TaggedUnion({
@@ -57,7 +59,6 @@ export const KeptRef = S.TaggedUnion({
   Tag: { name: S.String.pipe(S.annotateKey({ description: "The tag's name" })) }
 }).pipe($I.annotate("KeptRef", { description: "A ref reserved for the repository owner: main, a release branch or a tag" }))
 
-/** A ref reserved for the repository owner. */
 export type KeptRef = typeof KeptRef.Type
 
 export declare namespace KeptRef {

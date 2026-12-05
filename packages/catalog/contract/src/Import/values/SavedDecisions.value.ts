@@ -26,7 +26,6 @@ import { RowKey } from "./RowKey.value.ts"
 export const SavedDecisions = S.Record(RowKey, RowDecision)
   .check(S.isMaxProperties(50000))
   .pipe($I.annotate("SavedDecisions", { description: "Every row's decision by row id (`row-56`)" }))
-/** The decoded value of `SavedDecisions`: every row's decision by row id (`row-56`). */
 export type SavedDecisions = typeof SavedDecisions.Type
 export declare namespace SavedDecisions {
   /**

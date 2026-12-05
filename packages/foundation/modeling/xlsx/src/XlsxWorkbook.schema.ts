@@ -151,6 +151,8 @@ export const XlsxSheetName = S.String.check(
  *
  * Case-insensitive sheet comparison key. Decode both names; the workbook keeps its original spelling.
  *
+ * The decoded comparison key.
+ *
  * @category models
  */
 export const XlsxSheetNameKey = S.String.pipe(
@@ -158,7 +160,6 @@ export const XlsxSheetNameKey = S.String.pipe(
   $I.annotate("XlsxSheetNameKey", { description: "A sheet name used only for case-insensitive comparison" })
 )
 
-/** The decoded comparison key. @category models */
 export type XlsxSheetNameKey = typeof XlsxSheetNameKey.Type
 
 export declare namespace XlsxSheetNameKey {
