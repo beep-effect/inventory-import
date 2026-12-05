@@ -2,6 +2,14 @@ name: Authentication integration trial
 
 on:
   workflow_dispatch:
+    inputs:
+      proof:
+        type: choice
+        description: Trial to run on the preview account
+        default: providers
+        options:
+          - providers
+          - widget-bindings
 
 permissions:
   contents: read
@@ -34,3 +42,126 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           AUTH_INTEGRATION_NEON_ORG: ${{ vars.AUTH_INTEGRATION_NEON_ORG }}
           NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+
+  widget:
+    name: Apply and read the dedicated widget stage
+    if: github.ref == 'refs/heads/main' && inputs.proof == 'widget-bindings'
+    needs: providers
+    environment: auth-integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    outputs:
+      started: ${{ steps.start.outputs.started }}
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      AUTH_INTEGRATION_NEON_ORG: ${{ vars.AUTH_INTEGRATION_NEON_ORG }}
+      NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+      AUTH_INTEGRATION_RESEND_FROM: ${{ secrets.AUTH_INTEGRATION_RESEND_FROM }}
+      AUTH_INTEGRATION_MAILBOX: ${{ secrets.AUTH_INTEGRATION_MAILBOX }}
+      AUTH_INTEGRATION_RESEND_SEND_KEY: ${{ secrets.AUTH_INTEGRATION_RESEND_SEND_KEY }}
+      NO_COLOR: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .tool-versions
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - run: bun install --frozen-lockfile
+      - name: Require the scoped sender and an unused stage
+        id: start
+        shell: bash
+        run: |
+          set -euo pipefail
+          : "${AUTH_INTEGRATION_RESEND_FROM:?Missing trial sender}" "${AUTH_INTEGRATION_MAILBOX:?Missing trial mailbox}" "${AUTH_INTEGRATION_RESEND_SEND_KEY:?Missing restricted sending key}"
+          bun run --silent beep app auth trial-removed --help >/dev/null
+          bunx --no-install alchemy state list inventory > "$RUNNER_TEMP/stages"
+          grep -Eq '^inventory/[^/]+/$' "$RUNNER_TEMP/stages"
+          if grep -Fxq 'inventory/auth-integration/' "$RUNNER_TEMP/stages"; then
+            echo 'The auth-integration stage already exists. This run cannot adopt it.' >&2
+            exit 1
+          fi
+          scim=$(openssl rand -hex 32)
+          printf '::add-mask::%s\n' "$scim"
+          printf 'AUTH_INTEGRATION_SCIM_TOKEN=%s\n' "$scim" >> "$GITHUB_ENV"
+          echo "started=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+      - name: Create the isolated stores and workers.dev site
+        timeout-minutes: 40
+        run: |
+          bunx --no-install alchemy deploy --stage auth-integration --yes
+          bunx --no-install alchemy state read inventory/auth-integration/output > "$RUNNER_TEMP/first.json"
+          bun run --silent beep app auth trial-outputs --file "$RUNNER_TEMP/first.json" >> "$GITHUB_ENV"
+      - name: Bind the managed widget to the site's assigned hostname
+        timeout-minutes: 40
+        run: |
+          bunx --no-install alchemy deploy --stage auth-integration --yes
+          bunx --no-install alchemy state read inventory/auth-integration/output > "$RUNNER_TEMP/second.json"
+          mkdir "$RUNNER_TEMP/trial-receipt"
+          bun run --silent beep app auth trial-outputs --file "$RUNNER_TEMP/second.json" --widget > "$RUNNER_TEMP/trial-receipt/ids.env"
+          # The second apply must retain the entire first deployment and add only its widget.
+          bun run --silent beep app auth trial-outputs --file "$RUNNER_TEMP/first.json" > "$RUNNER_TEMP/first.env"
+          grep -v '^AUTH_INTEGRATION_TURNSTILE_SITE_KEY=' "$RUNNER_TEMP/trial-receipt/ids.env" | diff - "$RUNNER_TEMP/first.env"
+          cat "$RUNNER_TEMP/trial-receipt/ids.env" >> "$GITHUB_ENV"
+      - name: Verify provider ownership and retain the observed deployment
+        run: |
+          bun run --silent beep app auth trial --record-removal > "$RUNNER_TEMP/live-readback"
+          sed -n 's/^removalRecord=//p' "$RUNNER_TEMP/live-readback" > "$RUNNER_TEMP/trial-receipt/removal.json"
+          jq -es 'length == 1 and (.[0].identifiers.stage == "auth-integration")' "$RUNNER_TEMP/trial-receipt/removal.json" >/dev/null
+          sed '/^removalRecord=/d' "$RUNNER_TEMP/live-readback"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: trial-readback-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/trial-receipt/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Verify the hosted password and email-code routes require a challenge
+        shell: bash
+        run: |
+          set -euo pipefail
+          site="https://$AUTH_INTEGRATION_TURNSTILE_HOST"
+          for route in sign-in/email email-otp/send-verification-otp sign-in/email-otp; do
+            status=$(curl --silent --show-error --max-time 20 --output "$RUNNER_TEMP/refusal.json" --write-out '%{http_code}' \
+              --header "Origin: $site" --header 'Content-Type: application/json' --data '{}' "$site/api/auth/$route")
+            test "$status" = 400
+            jq -e '.code == "MISSING_RESPONSE"' "$RUNNER_TEMP/refusal.json" >/dev/null
+            echo "$route refused the missing challenge."
+          done
+
+  remove-widget:
+    name: Remove the dedicated stage and verify its resource IDs
+    if: always() && github.ref == 'refs/heads/main' && needs.widget.outputs.started == format('{0}-{1}', github.run_id, github.run_attempt)
+    needs: widget
+    environment: auth-integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      AUTH_INTEGRATION_NEON_ORG: ${{ vars.AUTH_INTEGRATION_NEON_ORG }}
+      NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .tool-versions
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - run: bun install --frozen-lockfile
+      - name: Destroy the stage reserved by this run
+        run: bunx --no-install alchemy destroy --stage auth-integration --yes
+      - uses: actions/download-artifact@v4
+        with:
+          name: trial-readback-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/trial-receipt
+      - name: Verify removal against the live provider readback from this run
+        run: |
+          cat "$RUNNER_TEMP/trial-receipt/ids.env" >> "$GITHUB_ENV"
+          jq -ce '.' "$RUNNER_TEMP/trial-receipt/removal.json" | sed 's/^/AUTH_INTEGRATION_REMOVAL_RECORD=/' >> "$GITHUB_ENV"
+      - run: bun run --silent beep app auth trial-removed

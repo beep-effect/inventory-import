@@ -41,9 +41,8 @@ it.effect(
       "AUTH_INTEGRATION_ROSTER_ID=roster-id"
     ])
     const second = yield* json({ ...input, authTurnstileSiteKey: "widget-key" })
-    expect(yield* trialOutputLines({ json: second, widget: true })).toContain(
-      "AUTH_INTEGRATION_TURNSTILE_SITE_KEY=widget-key"
-    )
+    const widget = yield* trialOutputLines({ json: second, widget: true })
+    expect(widget).toContain("AUTH_INTEGRATION_TURNSTILE_SITE_KEY=widget-key")
     const missing = yield* Effect.flip(trialOutputLines({ json: first, widget: true }))
     expect(missing.message).toContain("expected workers.dev trial")
   })
