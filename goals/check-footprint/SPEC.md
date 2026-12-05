@@ -103,8 +103,9 @@ The numbers are proposed with the packet and are Benjamin's to change.
       of each step says so.
 - [x] A check or a push killed with `kill -9` leaves no turbo, Vitest or workerd process after a minute, and the
       next push removes the clone, the base folder and the ref it left: shown once for each.
-- [ ] A push whose hook runs longer than 20 minutes lands on the remote, shown once; and a branch that edits a
-      workflow file without its fingerprint fails `bun run check`.
+- [x] A push whose hook runs longer than 20 minutes lands on the remote, shown once; and a branch that edits a
+      workflow file without its fingerprint fails `bun run check`: [the 25-minute push](history/2026-12-04-the-push-keepalive.md#a-25-minute-hook-followed-by-its-remote-ref-update),
+      [the whole check refusing](history/2026-12-04-the-workflow-fingerprints-law.md#the-whole-check-refuses-a-stale-fingerprint).
 - [ ] `bun run test`, `bun run lint`, `bun run build` and a bare `vitest run` in a package start no more workers
       than the host's budget gives: read from the process list during each.
 - [ ] Between two pushes of branches that differ in one package and whose mains differ by a merge that touched only
