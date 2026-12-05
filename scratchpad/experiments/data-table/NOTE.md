@@ -1437,11 +1437,103 @@ How many rows beyond the view are drawn (`overscanLines`, ten) was not asked: it
   29 items" whole under Name (250 px), Active's cell empty, the totals "Calculate" then "155 items"; from
   `?search=Washer&hide=uom&order=name,category,sku&pin=unitCost.start&width=sku.160`, View ended "Coverage", "Reset
   columns", and choosing it left `?search=Washer&hide=uom`, the live sentence above, "7 items", and no entry.
-- **Left as today's table has it:** after a search in the View list is emptied, the list keeps the order the search
-  sorted it into until it is opened again (cmdk's behaviour, the same with today's component). A reset reached by
-  typing "reset" therefore leaves the list in that order once.
+- **No longer left as today's table has it:** after a search in the View list was emptied, the list kept the order
+  the search sorted it into (cmdk's behaviour, the same with today's component), so a reset reached by typing "reset"
+  left it in that order once. The list is now drawn afresh whenever its search box is emptied, so it is in the table's
+  order again, after a reset reached by typing too (see the next section, F2). While text is in the box it filters and
+  ranks as today's does.
 - **Not changed:** a second Reset columns in one opening of the list puts the same sentence in the live region, which
   a screen reader may not read again.
+
+### After a review of those fixes
+
+Three claims of an automated review, each checked against the code before anything changed.
+
+- **F1, the summary request (true).** `summaryRequestOf` listed its calculations and coverage in the order the
+  columns are shown, so a column moved with a calculation, or any column moved with the coverage line on, made a
+  request unequal to the one before, and `Atom.withEquality` let the summary run again over every row. A test
+  comparing the requests by the atom's own equality failed before. The screen and the groups match an answer back to
+  a column by its property, never by its place, so the request now lists them in the table's own order of columns;
+  the groupings keep the order chosen (`table/TotalChoice.rules.test.ts`).
+- **F2, Ctrl+Up and Ctrl+Down after a search (true).** Seen on screen before the fix: typed "Tags" in the View list,
+  emptied the box (Ctrl+A, Backspace): the list read Tags, SKU, Category, ...; Ctrl+Down on Tags moved it past First
+  received to "position 10 of 14", not past SKU, the option shown below it. After the fix the list is drawn afresh
+  whenever the box is emptied (`rankedBySearch`, `primitives/ViewList.rules.ts`): the same steps read SKU, Category,
+  ..., Lot tracked, Tags, First received, and Ctrl+Down on Tags said "Tags moved to position 10 of 14 columns." with
+  Tags shown below First received; Ctrl+Up put it back at 9. Typed "SKU", emptied, Ctrl+Down: "SKU moved to position
+  2 of 14 columns.", the list Category, SKU, UoM. Typed "d": Discontinued, Dimensions, Qty on hand, Lot tracked, First
+  received, Added, Reorder point, Vendors, as today's list on the "Today's" tab ranks it. Typed "reset", Enter: the
+  box empty, the list SKU, Category, ... in the table's order, SKU highlighted. A grip drag of SKU onto UoM left
+  Category, UoM, SKU. While searching, Ctrl+Up and Ctrl+Down still step by the table's order among all the columns,
+  not among the ones the search shows: not changed, and read in the code, not tried on screen.
+- **F3, the drag's width (true; the note above that called the rule right was wrong for this case).** For a pointer
+  at 1262 px, nothing before, 48 px after and a 2511 px frame, `widthForEdge` solved 48.50 and rounded it to 48,
+  drawn 6.5 px from the pointer, where 49 is drawn 6.44 px from it; the property test failed on it. Where the table is
+  spread the drawn edge does not move in step with the width, so the rule now draws both whole widths either side of
+  the solved one, within the range, and sets the nearer (the wider on a tie). The case is a fixed test beside the
+  property, which still states that the width set is the whole one drawn nearest the pointer, at the ends of the
+  range too.
+
+### A column the definition holds, sized wider than the frame
+
+**What was wrong.** `heldInRoom` let go only the pins a person made, never a column the definition holds, so Every
+type's String, sized to 800 px on a wide frame, stayed held on a narrower one and covered every other column. Seen on
+screen before the fix (1440x900, light): String dragged to 800 (its handle read 800 of 800), then the window narrowed.
+At 1440 the frame was 1,368 px and every other column could be scrolled clear of String and Blanks. At 1100 (frame
+1,028) and 1024 (frame 952) String stayed sticky at 800 beside the 88 px Blanks held at the end, leaving 140 and 64
+px: at 1024 none of the twelve other columns could be scrolled into view whole, at 1100 nothing wider than 140 (Long,
+Timestamp) ever could, and no note said why. Below 1024 the experiment's frame turns to the phone's cards (the page's
+area is the window less the 256 px a sidebar would take, and cards start under 768), so 1024 is the narrowest table.
+
+**Decided** (`decisions/2026-12-04-a-column-the-definition-pins-scrolls-too-where-a-screen-cannot-hold-it.md`,
+extending the rule that pins a narrower screen cannot hold scroll with the rest): once no person's pin is left to let
+go and the room is still not left, `heldInRoom` lets the definition's held columns go too, the last drawn first, and
+names each in the released list, so the same sentence says it. A column the definition holds at the end is let go the
+same way, after a person's pins and before the ones at the start (it is drawn last): the decision says "one rule for
+every pin, and no value is ever covered", and a person can size such a column too, so held it could cover a value. No
+table holds a view's column at the end today (Blanks, a display column, is outside the view and is taken off the room
+before the rule runs), so that branch is not seen on screen, and the sentence's words "held at the start" would not
+fit it.
+
+**What holds now.** The view and the address keep the definition's pin; only the drawing changes. The heading's menu,
+`runOf`, `moveColumn`, `pinColumn`, `unpinColumn` and `reorderColumns` all read the view and the opened view, never the
+drawing, so a definition's column drawn as not held still offers no Pin, Unpin or Move. The edge line, the sticky
+offsets and the scroll padding read the drawn slot's pin, so they follow it. With every held column let go nothing is
+held, so the view drawn always leaves room (`leavesRoom`). Tests: the finding's case and a person's pin let go before
+the definition's (`table/TableView.moves.test.ts`), and a property over any gestures and any room from 0 to 2,600
+(`table/ViewGestures.property.test.ts`): the drawn view leaves room or holds nothing, the released columns are exactly
+the held ones drawn as not held, each once, a person's before the definition's, and the drawn view differs from the
+given one only in those pins.
+
+**Seen on screen after the fix** (`.scratch/shots/build3-defpin-*`). The same steps: at 1440, String sticky at 800 and
+no note; at 1100 and 1024, String drawn at 800 and scrolling (not sticky, no `data-pin`, scroll padding 0 at the start
+and 88 at the end for Blanks), the note "String scrolls with the other columns here: held at the start, it would leave
+no room to see the rest.", and String and eleven of the other twelve columns scrolled whole into view, clear of
+Blanks. Struct, the last, was missed only by the probe's 5 px scroll steps, which never reach the scroll's very end;
+read there at 1440 it spans 1,175 to 1,315 px, String ending at 837 and Blanks starting at 1,315 (at 1024 it was not
+read at the end). Back at 1440, String sticky
+again and the note gone. String's heading menu read Asc, Desc, Group by at 1024 and at 1440: no Pin, Unpin or Move
+either way. The bar after a reload: "Derived" at 1440x900 set widths 200, 104, 136, 84, 104, 136, 98, 232 (handles'
+values) for Name, SKU, Category, UoM, Unit cost, Qty on hand, Active, Vendors, totals "155 items" then seven
+"Calculate"; "Every type" at rest String first, 140 px, sticky with `data-pin=start`, no note.
+
+### Known and not yet fixed, found by the checkers of those fixes
+
+None was added by the fixes; each is a small change for the next step.
+
+- **A let-go column's resize handle** says a value outside its range: with String sized to 800 and let go at a
+  1024 window, the handle reads 800 of at most 406, and the first Left press takes it from 800 to 406 in one step
+  instead of 8 px. The same holds for a person's pin let go.
+- **A hidden held column can be named in the note.** `heldInRoom` picks the last held column without skipping
+  hidden ones, while `leavesRoom` counts only shown columns, so letting a hidden one go frees no room and the note
+  names a column that is not on screen.
+- **The room is measured conservatively on this page**: about 256 px less than the window, for a sidebar the
+  experiment's page does not draw, so a pin is let go a little sooner than it must be. Nothing is ever covered.
+- **A total of money reads with four decimals** ("Sum $20,580.0011" under Unit cost); whether a total takes its
+  column's format's decimals was not checked.
+- **Move right from a heading's menu** swaps with the next shown column across hidden ones, and the passed column
+  takes the mover's old place in the whole order. What is shown is right; whether the hidden columns' order should
+  be left alone was not judged.
 
 ## Still provisional
 

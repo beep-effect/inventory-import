@@ -249,10 +249,43 @@ describe("held columns in a narrower frame", () => {
     expect(order(narrower.view)).toEqual(order(both))
   })
 
-  it("never lets a column the definition holds go", () => {
-    const drawn = heldInRoom(everyType, everyType, 10)
-    expect(drawn.released).toEqual([])
-    expect(drawn.view).toEqual(everyType)
+  // decisions/2026-12-04-a-column-the-definition-pins-scrolls-too-where-a-screen-cannot-hold-it.md
+  it("lets a column the definition holds go too where it would cover the rest, and holds it again on a wider frame", () => {
+    // Every type's String, held by the definition, sized to 800 where the room was 1366, then drawn in 600: held, it
+    // covered every other column (the review's finding).
+    const wideString = resizeColumn(everyType, name("name"), 800, room)
+    expect(O.getOrUndefined(wideString.columns[0]!.width)).toBe(800)
+    expect(leavesRoom(wideString, 600)).toBe(false)
+    const drawn = heldInRoom(wideString, everyType, 600)
+    expect(drawn.released).toEqual(["name"])
+    expect(pins(drawn.view)[0]).toBe("name.None")
+    expect(order(drawn.view)).toEqual(order(wideString))
+    expect(leavesRoom(drawn.view, 600)).toBe(true)
+    // The view is unchanged, so the heading still offers no Pin, Unpin or Move on it.
+    expect(heldByDefinition(everyType, name("name"))).toBe(true)
+    expect(O.isNone(pinColumn(wideString, everyType, name("name"), 600))).toBe(true)
+    expect(O.isNone(unpinColumn(wideString, everyType, name("name")))).toBe(true)
+    expect(O.isNone(moveColumn(wideString, everyType, name("name"), "Right"))).toBe(true)
+    expect(runOf(wideString, everyType, name("name"))).toBe("Held")
+    // On the frame it was sized in, it holds again.
+    expect(heldInRoom(wideString, everyType, room)).toEqual({ view: wideString, released: [] })
+  })
+
+  it("lets a person's pins go before the definition's", () => {
+    const wideString = resizeColumn(everyType, name("name"), 800, room)
+    const flagged = sure(pinColumn(wideString, everyType, name("flag"), room))
+    // In 1,100 px, String's 800 and Boolean's 140 leave 160, less than Timestamp's 200; with Boolean let go, 300.
+    expect(heldInRoom(flagged, everyType, 1100).released).toEqual(["flag"])
+    // In 900, both go, the person's first.
+    const both = heldInRoom(flagged, everyType, 900)
+    expect(both.released).toEqual(["flag", "name"])
+    expect(order(both.view)).toEqual(order(flagged))
+  })
+
+  it("keeps the definition's column held at rest wherever its width and the widest other column fit", () => {
+    expect(heldInRoom(everyType, everyType, 600)).toEqual({ view: everyType, released: [] })
+    expect(heldInRoom(everyType, everyType, 340)).toEqual({ view: everyType, released: [] })
+    expect(heldInRoom(everyType, everyType, 339).released).toEqual(["name"])
   })
 })
 

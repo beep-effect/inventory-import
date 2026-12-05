@@ -8,7 +8,7 @@
  * a refusal, is said by the column's label in a live region. Once a column was moved, pinned or sized, the list ends
  * with "Reset columns", apart, drawn as the faceted list's own footer action (Clear filters) is; at rest it is not
  * there, and the list is today's. Chosen, it empties the search, leaves the first column highlighted and says the reset
- * in the live region.
+ * in the live region. A search ranks the list as today's does; emptied, the list is in the table's order again.
  *
  * @packageDocumentation
  */
@@ -40,6 +40,7 @@ import { stepInList } from "../table/TableView.rules.ts"
 import { columnWords } from "./ColumnWords.data.ts"
 import { movingSentence, reorderSentence } from "./ColumnWords.rules.ts"
 import { viewListSaid, viewListSearch } from "./ViewList.atoms.ts"
+import { rankedBySearch } from "./ViewList.rules.ts"
 
 /**
  * One column the View list offers.
@@ -332,7 +333,9 @@ export const DataTableViewOptions = (props: DataTableViewOptionsProps) => {
           if (props.onReorder !== undefined) stepKey(event, props.columns, props.onReorder, say)
         }}
       />
-      <FacetedList>
+      {/* A search ranks the list by moving its options; emptying the box does not move them back, so the list is drawn
+          afresh then, in the table's order, and the option next to a column is the one Ctrl+Up or Ctrl+Down steps past. */}
+      <FacetedList key={rankedBySearch(search) ? "ranked" : "in-order"}>
         <FacetedEmpty>{words.empty}</FacetedEmpty>
         {props.onReorder === undefined ? (
           <FacetedGroup>
