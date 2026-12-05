@@ -1,4 +1,4 @@
-name: Compare source discovery for generated tests
+name: Measure coverage of ambiguous date proposals in catalog review
 on:
   push:
     branches: [fallow-burndown/attribution-replay]
@@ -7,21 +7,22 @@ permissions:
 env:
   FALLOW_TELEMETRY_DISABLED: '1'
 jobs:
-  measure:
+  measured:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 85
     strategy:
       fail-fast: false
+      max-parallel: 2
       matrix:
-        source: [c87a15a57e1cd411b21b8c22cd781a93acbc0d3c, 8dc2e3b1adc3d2126800964be092d94d83850af7]
+        include:
+          - owner: packages/catalog/domain
+            name: catalog-date-proposals
+            source: d6a96b8731bb0986be368f8d04941d8759b2df98
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ matrix.source }}
           persist-credentials: false
-          fetch-depth: 0
-      - name: Use the same declaration-file fixture on both revisions
-        run: git show 8dc2e3b1adc3d2126800964be092d94d83850af7:packages/tooling/tool/cli/test/Examples.test.ts > packages/tooling/tool/cli/test/Examples.test.ts
       - uses: actions/setup-node@v4
         with:
           node-version-file: .tool-versions
@@ -29,17 +30,19 @@ jobs:
         with:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
-      - run: bunx fallow --version
       - run: bun add --dev --exact @vitest/coverage-v8@5.1.2
-      - working-directory: packages/tooling/tool/cli
-        run: bun run test test/Encoded.test.ts test/Examples.test.ts --coverage --coverage.reporter=json --coverage.include=src/commands/Docs/Examples.task.ts --coverage.include=src/commands/Laws/Encoded.check.ts --coverage.include=src/commands/Laws/internal/generatedTestSources.ts --coverage.reportsDirectory="$RUNNER_TEMP/laws"
-      - run: bunx fallow health --complexity --max-crap 0.1 --coverage "$RUNNER_TEMP/laws" --format json --quiet > "$RUNNER_TEMP/health.json" || test "$?" -eq 1
-      - run: bunx fallow dupes --no-cache --format json --quiet > "$RUNNER_TEMP/dupes.json" || test "$?" -eq 1
+      - name: Run package tests and measure its source
+        working-directory: ${{ matrix.owner }}
+        run: bun run test --coverage --coverage.reporter=json '--coverage.include=src/**/*.{ts,tsx}' --coverage.reportsDirectory="$RUNNER_TEMP/coverage"
+      - run: bunx fallow health --complexity --max-crap 0.1 --coverage "$RUNNER_TEMP/coverage" --format json --quiet > "$RUNNER_TEMP/health.json" || test "$?" -eq 1
+      - name: Save all measured results for the owning package
+        env:
+          OWNER: ${{ matrix.owner }}
+        run: |
+          jq --arg prefix "$OWNER/" '.findings |= map(select(.path | startswith($prefix)))' "$RUNNER_TEMP/health.json" > "$RUNNER_TEMP/package-health.json"
       - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() }}
         with:
-          name: generated-test-sources-${{ matrix.source }}
+          name: measured-${{ matrix.name }}
           path: |
-            ${{ runner.temp }}/dupes.json
-            ${{ runner.temp }}/health.json
-            ${{ runner.temp }}/laws/coverage-final.json
+            ${{ runner.temp }}/package-health.json
+            ${{ runner.temp }}/coverage/coverage-final.json
