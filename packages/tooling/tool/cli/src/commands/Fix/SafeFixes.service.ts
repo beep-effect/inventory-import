@@ -2,16 +2,26 @@
  * The safe fixes of one file: its text read once, parsed once, given to every law that has a `fix`, the rewrites
  * written through the one applier, pass after pass until a pass writes nothing or the cap is reached. It formats
  * nothing: the caller runs oxfmt once after. The one thing not to break: it never fails on a file, so a text that
- * cannot be read, or rewrites that meet, leave the text as it was.
+ * cannot be read is left as it was, a pass that breaks the text is dropped, and a rewrite that meets another waits for
+ * a later pass.
  *
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as Context from "effect/Context"
-import type * as Effect from "effect/Effect"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 
+import type { RepoError } from "../../Cli.errors.ts"
+import type { Repo } from "../../Repo.service.ts"
 import { $I } from "../../internal/identity.ts"
+import { hashedKitFiles } from "../Laws/internal/kit.ts"
+import type { ListedSpec } from "../Laws/internal/listed.ts"
 import type { FixOutcome } from "./Fix.schema.ts"
+import { FixSubject } from "./Fix.schema.ts"
+import { safeFixSpecs } from "./SafeFixes.data.ts"
+import { fixedPoint } from "./SafeFixes.rules.ts"
 
 /**
  * What the edit hook and `lint:fix` ask of the safe fixes.
@@ -27,8 +37,36 @@ export interface SafeFixesShape {
 }
 
 /**
+ * The members of `SafeFixes` over `specs`: the files of the kit held by their hashes read once, when a law leaves the
+ * kit out, and every file fixed to its fixed point.
+ */
+const safeFixesOf = Effect.fn("SafeFixes.safeFixesOf")(function* (
+  specs: ReadonlyArray<ListedSpec>
+): Effect.fn.Return<SafeFixesShape, RepoError, Repo> {
+  const hashedKit = A.some(specs, (spec) => spec.leavesHashedKit) ? yield* hashedKitFiles() : A.empty<string>()
+  const fixFile: SafeFixesShape["fixFile"] = (input) =>
+    Effect.sync(() => fixedPoint(FixSubject.make({ file: input.file, source: input.source, hashedKit }), specs))
+  return { fixFile }
+})
+
+/**
  * The safe fixes of one file.
  *
  * @category services
  */
-export class SafeFixes extends Context.Service<SafeFixes, SafeFixesShape>()($I.id("SafeFixes")) {}
+export class SafeFixes extends Context.Service<SafeFixes, SafeFixesShape>()($I.id("SafeFixes")) {
+  /**
+   * The fixes of `specs`, in that order: for a test, a list of laws of its own.
+   *
+   * @category layers
+   */
+  static readonly layerOf = (specs: ReadonlyArray<ListedSpec>): Layer.Layer<SafeFixes, RepoError, Repo> =>
+    safeFixesOf(specs).pipe(Effect.map(SafeFixes.of), Layer.effect(SafeFixes))
+
+  /**
+   * The fixes of every law listed in `safeFixSpecs`, over the repository's kit.
+   *
+   * @category layers
+   */
+  static readonly layer: Layer.Layer<SafeFixes, RepoError, Repo> = SafeFixes.layerOf(safeFixSpecs)
+}
