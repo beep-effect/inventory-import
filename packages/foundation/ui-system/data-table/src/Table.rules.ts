@@ -149,8 +149,7 @@ const defaultKeep = TableKeep.cases.Local.make({})
 const defaultOpening = ColumnOpening.make({})
 const defaultRemovals = OfferRemovals.make({})
 const byType = ColumnDrawing.cases.ByType.make({})
-// A value built as the definition says it, its checks left to the definition's own decode.
-const unchecked = { disableChecks: true } as const
+const decodeCellName = S.decodeUnknownResult(CellName)
 const decodeBuilder = S.decodeUnknownResult(S.toType(TableDefinition), { errors: "all", onExcessProperty: "error" })
 
 const definitionBuilder: {
@@ -191,6 +190,23 @@ const definitionBuilder: {
         HashMap.keys,
         A.filter((name) => !A.contains(names, name))
       )
+      // Each named cell is checked first, so the columns below are made with their checks on.
+      const badCells = columns.pipe(
+        HashMap.values,
+        A.fromIterable,
+        A.map((options) =>
+          O.flatMap(O.fromUndefinedOr(options.cell), (cell) =>
+            Result.match(decodeCellName(cell), {
+              onFailure: (error) => O.some(error.message),
+              onSuccess: () => O.none<string>()
+            })
+          )
+        ),
+        A.getSomes
+      )
+      if (A.isReadonlyArrayNonEmpty(badCells)) {
+        return Result.fail(A.map(badCells, (issue) => DefinitionProblem.cases.NotADefinition.make({ issue })))
+      }
       if (A.isReadonlyArrayNonEmpty(unknownColumns)) {
         return Result.fail(
           A.of(
@@ -215,11 +231,11 @@ const definitionBuilder: {
                 onNone: () =>
                   O.match(rule, {
                     onNone: () => byType,
-                    onSome: (format) => ColumnDrawing.cases.Format.make({ rule: format }, unchecked)
+                    onSome: (format) => ColumnDrawing.cases.Format.make({ rule: format })
                   }),
                 onSome: (cell) => ({
-                  // Built unchecked: the definition's decode below checks the name, and refuses a format beside it.
-                  ...ColumnDrawing.cases.Cell.make({ name: CellName.make(cell, unchecked) }, unchecked),
+                  // The name was checked above; the definition's decode below refuses a format beside it.
+                  ...ColumnDrawing.cases.Cell.make({ name: CellName.make(cell) }),
                   ...O.match(rule, { onNone: () => ({}), onSome: (format) => ({ rule: format }) })
                 })
               }),
