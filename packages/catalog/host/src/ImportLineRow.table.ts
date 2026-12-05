@@ -9,6 +9,8 @@ import { foreignKey, index, primaryKey, sqliteTable, text } from "drizzle-orm/sq
 
 import { organization } from "@inventory/access-host/Organization.table"
 
+import { catalogChecks } from "./internal/catalogChecks.ts"
+
 /**
  * An activity line the batch projection wrote for a confirm or take-back.
  *
@@ -27,6 +29,7 @@ export const importLineRow = sqliteTable(
     fact: text("fact")
   },
   (t) => [
+    ...catalogChecks({ table: "importLineRow", columns: t }),
     primaryKey({ columns: [t.organizationId, t.id] }),
     foreignKey({ columns: [t.organizationId], foreignColumns: [organization.id] }),
     index("importLineRow_createdAt").on(t.organizationId, desc(t.createdAt))

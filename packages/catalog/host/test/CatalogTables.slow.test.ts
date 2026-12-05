@@ -45,7 +45,30 @@ import { catalogFixtures as rows, catalogTables as tables } from "./support/cata
 import { databaseServices } from "./support/database.ts"
 
 /** The tables whose checks a family rebuild has stored under their names. */
-const namedFamilies = ["item", "itemRow", "itemRowCopy"]
+const namedFamilies = [
+  "item",
+  "itemRow",
+  "itemRowCopy",
+  "importBatch",
+  "importBatchRow",
+  "importChange",
+  "importChangeRow",
+  "importChunk",
+  "importDecision",
+  "importDecisionHistory",
+  "importDraft",
+  "importDraftFact",
+  "importDraftTakenBack",
+  "importFileRow",
+  "importLineRow",
+  "importOutcome",
+  "importOutcomeRow",
+  "importReplaced",
+  "importSuggestion",
+  "importUpload",
+  "importUploadChunk",
+  "importWriteList"
+]
 
 const roundTripWith = (project: (row: Record<string, unknown>) => unknown) =>
   Effect.fnUntraced(function* <Row extends S.Top>(trip: {
