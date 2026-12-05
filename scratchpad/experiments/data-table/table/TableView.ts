@@ -245,13 +245,15 @@ export declare namespace TableView {
  */
 export class ColumnLayout extends S.Opaque<ColumnLayout, { readonly brand: unique symbol }>()(
   S.Struct({
-    property: PropertyApiName.annotateKey({ description: "The property the column shows." }),
-    width: S.OptionFromOptionalKey(ColumnWidth).pipe(
+    property: PropertyApiName.pipe(S.annotateKey({ description: "The property the column shows." })),
+    width: ColumnWidth.pipe(
       S.annotateKey({ description: "The column's width; none takes the room the others leave." }),
+      S.OptionFromOptionalKey,
       S.withConstructorDefault(Effect.succeedNone)
     ),
-    stepsAside: S.OptionFromOptionalKey(S.Int.check(S.isGreaterThanOrEqualTo(1))).pipe(
+    stepsAside: S.Int.check(S.isGreaterThanOrEqualTo(1)).pipe(
       S.annotateKey({ description: "Its place in the queue to step aside when short of room; none always shows." }),
+      S.OptionFromOptionalKey,
       S.withConstructorDefault(Effect.succeedNone)
     ),
     pin: ColumnPin.pipe(
