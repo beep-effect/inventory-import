@@ -1,9 +1,0 @@
-{
-  "packages/access/host/src/AccessTest.test-layer.ts": 2,
-  "packages/access/host/src/Activity.table.ts": 2,
-  "packages/access/host/src/Auth.config.ts": 2,
-  "packages/access/host/src/Auth.relations.ts": 2,
-  "packages/access/host/src/AuthOptions.config.ts": 2,
-  "packages/access/host/src/Member.table.ts": 2,
-  "packages/access/host/src/TestAccounts.config.ts": 2
-}

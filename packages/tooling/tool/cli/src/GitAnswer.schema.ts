@@ -44,9 +44,13 @@ const captured = (pattern: RegExp) => (line: string) =>
   O.map(Str.match(pattern)(line), (found) => (at: number) => O.flatMap(A.get(found, at), O.fromNullishOr))
 
 /**
+ * A hit of git grep -n: its file and its line
+ *
+ * **Details**
+ *
  * A hit of `git grep -n`: the file and the line it is on. The text after them is not kept.
  *
- * @category schemas
+ * @category models
  */
 export class GrepHit extends S.Opaque<GrepHit, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -55,8 +59,12 @@ export class GrepHit extends S.Opaque<GrepHit, { readonly brand: unique symbol }
   }).pipe($I.annotate("GrepHit", { description: "A hit of git grep -n: its file and its line" }))
 ) {}
 
-/** The encoded value of `GrepHit`, written out. */
 export declare namespace GrepHit {
+  /**
+   * The encoded value of `GrepHit`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly file: string
     readonly line: number
@@ -67,9 +75,13 @@ const hitOf = (line: string): O.Option<GrepHit.Encoded> =>
   O.flatMap(captured(/^(.*?):(\d+):/)(line), (group) => O.all({ file: group(1), line: O.map(group(2), Number) }))
 
 /**
+ * The hits of git grep -n, each its file and its line
+ *
+ * **Details**
+ *
  * The hits of `git grep -n`, a line that is no hit dropped; encoded, each hit's file and line as git begins its line.
  *
- * @category schemas
+ * @category models
  */
 export const GrepHits = S.String.pipe(
   S.decodeTo(S.Array(GrepHit), {
@@ -79,26 +91,33 @@ export const GrepHits = S.String.pipe(
   $I.annotate("GrepHits", { description: "The hits of git grep -n, each its file and its line" })
 )
 
-/** The decoded value of `GrepHits`. */
 export type GrepHits = typeof GrepHits.Type
 
-/** The encoded value of `GrepHits`, written out. */
 export declare namespace GrepHits {
+  /**
+   * The encoded value of `GrepHits`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
 /**
  * Reads `git grep -n`'s answer through `GrepHits`.
  *
- * @category readers
+ * @category converting
  */
 export const readGrepHits = readerOf({ codec: GrepHits, name: "GrepHits" })
 
 /**
+ * A merge of a pull request on main
+ *
+ * **Details**
+ *
  * A merge of a pull request on main's first-parent log (`--format=%H %P %s`): the merge, the main it landed on, the
  * pull request's head and its number. The rest of the subject is not kept.
  *
- * @category schemas
+ * @category models
  */
 export class PullMerge extends S.Opaque<PullMerge, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -109,8 +128,12 @@ export class PullMerge extends S.Opaque<PullMerge, { readonly brand: unique symb
   }).pipe($I.annotate("PullMerge", { description: "A merge of a pull request on main" }))
 ) {}
 
-/** The encoded value of `PullMerge`, written out. */
 export declare namespace PullMerge {
+  /**
+   * The encoded value of `PullMerge`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly commit: string
     readonly onto: string
@@ -125,10 +148,14 @@ const pullMergeOf = (line: string): O.Option<PullMerge.Encoded> =>
   )
 
 /**
+ * The merges of pull requests in a first-parent log
+ *
+ * **Details**
+ *
  * The merges of pull requests in a log written `--format=%H %P %s`, each other line dropped; encoded, each as the
  * start of its log line.
  *
- * @category schemas
+ * @category models
  */
 export const PullMerges = S.String.pipe(
   S.decodeTo(S.Array(PullMerge), {
@@ -142,25 +169,32 @@ export const PullMerges = S.String.pipe(
   $I.annotate("PullMerges", { description: "The merges of pull requests in a first-parent log" })
 )
 
-/** The decoded value of `PullMerges`. */
 export type PullMerges = typeof PullMerges.Type
 
-/** The encoded value of `PullMerges`, written out. */
 export declare namespace PullMerges {
+  /**
+   * The encoded value of `PullMerges`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
 /**
  * Reads a `--format=%H %P %s` log through `PullMerges`.
  *
- * @category readers
+ * @category converting
  */
 export const readPullMerges = readerOf({ codec: PullMerges, name: "PullMerges" })
 
 /**
+ * A merge, its day and its two parents
+ *
+ * **Details**
+ *
  * A merge in a log written `--format=%H%x09%cs%x09%P`: the commit, the day it was made and its first two parents.
  *
- * @category schemas
+ * @category models
  */
 export class MergeOfTwo extends S.Opaque<MergeOfTwo, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -171,8 +205,12 @@ export class MergeOfTwo extends S.Opaque<MergeOfTwo, { readonly brand: unique sy
   }).pipe($I.annotate("MergeOfTwo", { description: "A merge, its day and its two parents" }))
 ) {}
 
-/** The encoded value of `MergeOfTwo`, written out. */
 export declare namespace MergeOfTwo {
+  /**
+   * The encoded value of `MergeOfTwo`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly commit: string
     readonly day: string
@@ -196,10 +234,14 @@ const mergeOfTwoOf = (line: string): O.Option<MergeOfTwo.Encoded> => {
 }
 
 /**
+ * The merges of a log, each with its day and two parents
+ *
+ * **Details**
+ *
  * The merges in a log written `--format=%H%x09%cs%x09%P`, a line without a commit and two parents dropped; encoded,
  * each as its log line.
  *
- * @category schemas
+ * @category models
  */
 export const MergeLines = S.String.pipe(
   S.decodeTo(S.Array(MergeOfTwo), {
@@ -211,25 +253,32 @@ export const MergeLines = S.String.pipe(
   $I.annotate("MergeLines", { description: "The merges of a log, each with its day and two parents" })
 )
 
-/** The decoded value of `MergeLines`. */
 export type MergeLines = typeof MergeLines.Type
 
-/** The encoded value of `MergeLines`, written out. */
 export declare namespace MergeLines {
+  /**
+   * The encoded value of `MergeLines`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
 /**
  * Reads a `--format=%H%x09%cs%x09%P` log through `MergeLines`.
  *
- * @category readers
+ * @category converting
  */
 export const readMergeLines = readerOf({ codec: MergeLines, name: "MergeLines" })
 
 /**
+ * A commit and its subject
+ *
+ * **Details**
+ *
  * A commit in a log written `--format=%H%x09%s`: the commit and its subject.
  *
- * @category schemas
+ * @category models
  */
 export class CommitSubject extends S.Opaque<CommitSubject, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -238,8 +287,12 @@ export class CommitSubject extends S.Opaque<CommitSubject, { readonly brand: uni
   }).pipe($I.annotate("CommitSubject", { description: "A commit and its subject" }))
 ) {}
 
-/** The encoded value of `CommitSubject`, written out. */
 export declare namespace CommitSubject {
+  /**
+   * The encoded value of `CommitSubject`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly commit: string
     readonly subject: string
@@ -252,9 +305,13 @@ const commitSubjectOf = (line: string): O.Option<CommitSubject.Encoded> => {
 }
 
 /**
+ * The commits of a log, each with its subject
+ *
+ * **Details**
+ *
  * The commits of a log written `--format=%H%x09%s`, each split at its first tab; encoded, each as its log line.
  *
- * @category schemas
+ * @category models
  */
 export const CommitSubjects = S.String.pipe(
   S.decodeTo(S.Array(CommitSubject), {
@@ -266,25 +323,32 @@ export const CommitSubjects = S.String.pipe(
   $I.annotate("CommitSubjects", { description: "The commits of a log, each with its subject" })
 )
 
-/** The decoded value of `CommitSubjects`. */
 export type CommitSubjects = typeof CommitSubjects.Type
 
-/** The encoded value of `CommitSubjects`, written out. */
 export declare namespace CommitSubjects {
+  /**
+   * The encoded value of `CommitSubjects`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
 /**
  * Reads a `--format=%H%x09%s` log through `CommitSubjects`.
  *
- * @category readers
+ * @category converting
  */
 export const readCommitSubjects = readerOf({ codec: CommitSubjects, name: "CommitSubjects" })
 
 /**
+ * A ref of a remote and the commit it points at
+ *
+ * **Details**
+ *
  * A ref `git ls-remote` names: the commit it points at and its name.
  *
- * @category schemas
+ * @category models
  */
 export class RemoteRef extends S.Opaque<RemoteRef, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -293,8 +357,12 @@ export class RemoteRef extends S.Opaque<RemoteRef, { readonly brand: unique symb
   }).pipe($I.annotate("RemoteRef", { description: "A ref of a remote and the commit it points at" }))
 ) {}
 
-/** The encoded value of `RemoteRef`, written out. */
 export declare namespace RemoteRef {
+  /**
+   * The encoded value of `RemoteRef`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly commit: string
     readonly ref: string
@@ -307,9 +375,13 @@ const remoteRefOf = (line: string): O.Option<RemoteRef.Encoded> => {
 }
 
 /**
+ * The refs git ls-remote names
+ *
+ * **Details**
+ *
  * The refs `git ls-remote` names, a line without a commit and a name dropped; encoded, each as its tab-separated line.
  *
- * @category schemas
+ * @category models
  */
 export const RemoteRefs = S.String.pipe(
   S.decodeTo(S.Array(RemoteRef), {
@@ -319,18 +391,21 @@ export const RemoteRefs = S.String.pipe(
   $I.annotate("RemoteRefs", { description: "The refs git ls-remote names" })
 )
 
-/** The decoded value of `RemoteRefs`. */
 export type RemoteRefs = typeof RemoteRefs.Type
 
-/** The encoded value of `RemoteRefs`, written out. */
 export declare namespace RemoteRefs {
+  /**
+   * The encoded value of `RemoteRefs`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
 /**
  * Reads `git ls-remote`'s answer through `RemoteRefs`.
  *
- * @category readers
+ * @category converting
  */
 export const readRemoteRefs = readerOf({ codec: RemoteRefs, name: "RemoteRefs" })
 
@@ -350,10 +425,14 @@ const nulWritten =
 const movesPath = (status: string): boolean => Str.startsWith("R")(status) || Str.startsWith("C")(status)
 
 /**
+ * An entry of git status --porcelain -z
+ *
+ * **Details**
+ *
  * An entry of `git status --porcelain -z`: its two status letters and the path. A rename's or a copy's first name,
  * which git writes as the next entry, is not kept.
  *
- * @category schemas
+ * @category models
  */
 export class StatusEntry extends S.Opaque<StatusEntry, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -362,8 +441,12 @@ export class StatusEntry extends S.Opaque<StatusEntry, { readonly brand: unique 
   }).pipe($I.annotate("StatusEntry", { description: "An entry of git status --porcelain -z" }))
 ) {}
 
-/** The encoded value of `StatusEntry`, written out. */
 export declare namespace StatusEntry {
+  /**
+   * The encoded value of `StatusEntry`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly status: string
     readonly path: string
@@ -383,10 +466,14 @@ const statusEntriesOf = (text: string): ReadonlyArray<StatusEntry.Encoded> => {
 }
 
 /**
+ * The entries of git status --porcelain -z
+ *
+ * **Details**
+ *
  * The entries of `git status --porcelain -z`, each its status and its path; a rename's first name is read as part of
  * its entry, never as a path of its own. Encoded, each entry as git writes it.
  *
- * @category schemas
+ * @category models
  */
 export const StatusEntries = S.String.pipe(
   S.decodeTo(S.Array(StatusEntry), {
@@ -396,26 +483,33 @@ export const StatusEntries = S.String.pipe(
   $I.annotate("StatusEntries", { description: "The entries of git status --porcelain -z" })
 )
 
-/** The decoded value of `StatusEntries`. */
 export type StatusEntries = typeof StatusEntries.Type
 
-/** The encoded value of `StatusEntries`, written out. */
 export declare namespace StatusEntries {
+  /**
+   * The encoded value of `StatusEntries`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
 /**
  * Reads `git status --porcelain -z`'s answer through `StatusEntries`.
  *
- * @category readers
+ * @category converting
  */
 export const readStatusEntries = readerOf({ codec: StatusEntries, name: "StatusEntries" })
 
 /**
+ * The paths git status --porcelain lists
+ *
+ * **Details**
+ *
  * The paths `git status --porcelain` lists, one a line with its status letters taken off (a rename reads
  * `old -> new`, as git prints it). Encoded, each as an untracked path.
  *
- * @category schemas
+ * @category models
  */
 export const StatusPaths = S.String.pipe(
   S.decodeTo(S.Array(S.String), {
@@ -425,25 +519,32 @@ export const StatusPaths = S.String.pipe(
   $I.annotate("StatusPaths", { description: "The paths git status --porcelain lists" })
 )
 
-/** The decoded value of `StatusPaths`. */
 export type StatusPaths = typeof StatusPaths.Type
 
-/** The encoded value of `StatusPaths`, written out. */
 export declare namespace StatusPaths {
+  /**
+   * The encoded value of `StatusPaths`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
 /**
  * Reads `git status --porcelain`'s answer through `StatusPaths`.
  *
- * @category readers
+ * @category converting
  */
 export const readStatusPaths = readerOf({ codec: StatusPaths, name: "StatusPaths" })
 
 /**
+ * A rename git diff found
+ *
+ * **Details**
+ *
  * A rename `git diff --name-status -M -z` found: the name a file had and the name it has now.
  *
- * @category schemas
+ * @category models
  */
 export class Rename extends S.Opaque<Rename, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -452,8 +553,12 @@ export class Rename extends S.Opaque<Rename, { readonly brand: unique symbol }>(
   }).pipe($I.annotate("Rename", { description: "A rename git diff found" }))
 ) {}
 
-/** The encoded value of `Rename`, written out. */
 export declare namespace Rename {
+  /**
+   * The encoded value of `Rename`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly from: string
     readonly to: string
@@ -479,9 +584,13 @@ const renamesOf = (text: string): ReadonlyArray<Rename.Encoded> => {
 }
 
 /**
+ * The renames git diff --name-status -M -z found
+ *
+ * **Details**
+ *
  * The renames in `git diff --name-status -M -z`, every other record walked over. Encoded, each as git writes a rename.
  *
- * @category schemas
+ * @category models
  */
 export const Renames = S.String.pipe(
   S.decodeTo(S.Array(Rename), {
@@ -491,25 +600,32 @@ export const Renames = S.String.pipe(
   $I.annotate("Renames", { description: "The renames git diff --name-status -M -z found" })
 )
 
-/** The decoded value of `Renames`. */
 export type Renames = typeof Renames.Type
 
-/** The encoded value of `Renames`, written out. */
 export declare namespace Renames {
+  /**
+   * The encoded value of `Renames`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
 /**
  * Reads `git diff --name-status -M -z`'s answer through `Renames`.
  *
- * @category readers
+ * @category converting
  */
 export const readRenames = readerOf({ codec: Renames, name: "Renames" })
 
 /**
+ * A change git diff --raw lists
+ *
+ * **Details**
+ *
  * A change `git diff --raw --no-abbrev -z` lists: the file's mode after it, its status letter and its path.
  *
- * @category schemas
+ * @category models
  */
 export class RawChange extends S.Opaque<RawChange, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -519,8 +635,12 @@ export class RawChange extends S.Opaque<RawChange, { readonly brand: unique symb
   }).pipe($I.annotate("RawChange", { description: "A change git diff --raw lists" }))
 ) {}
 
-/** The encoded value of `RawChange`, written out. */
 export declare namespace RawChange {
+  /**
+   * The encoded value of `RawChange`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly mode: string
     readonly status: string
@@ -539,11 +659,15 @@ const rawChangeOf = ([meta, path]: ReadonlyArray<string>): O.Option<RawChange.En
   )
 
 /**
+ * The changes git diff --raw -z lists
+ *
+ * **Details**
+ *
  * The changes in `git diff --no-renames --raw --no-abbrev -z`, each a meta entry and a path. An entry that is no
  * change refuses the whole answer: a release reads every path it changes, or none. Encoded, each as git writes it
  * (with the object names zeroed, which nothing reads).
  *
- * @category schemas
+ * @category models
  */
 export const RawChanges = S.String.pipe(
   S.decodeTo(S.Array(RawChange), {
@@ -563,19 +687,26 @@ export const RawChanges = S.String.pipe(
   $I.annotate("RawChanges", { description: "The changes git diff --raw -z lists" })
 )
 
-/** The decoded value of `RawChanges`. */
 export type RawChanges = typeof RawChanges.Type
 
-/** The encoded value of `RawChanges`, written out. */
 export declare namespace RawChanges {
+  /**
+   * The encoded value of `RawChanges`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
 /**
+ * The commit a cherry-picked commit's message names
+ *
+ * **Details**
+ *
  * The commit a message names in its last `(cherry picked from commit <sha>)` line, the pick that made it; none when no
  * such line is there. Encoded, that line, or an empty message.
  *
- * @category schemas
+ * @category models
  */
 export const CherryPickedFrom = S.String.pipe(
   S.decodeTo(S.Option(S.String), {
@@ -592,26 +723,33 @@ export const CherryPickedFrom = S.String.pipe(
   $I.annotate("CherryPickedFrom", { description: "The commit a cherry-picked commit's message names" })
 )
 
-/** The decoded value of `CherryPickedFrom`. */
 export type CherryPickedFrom = typeof CherryPickedFrom.Type
 
-/** The encoded value of `CherryPickedFrom`, written out. */
 export declare namespace CherryPickedFrom {
+  /**
+   * The encoded value of `CherryPickedFrom`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
 /**
  * Reads a commit's message through `CherryPickedFrom`.
  *
- * @category readers
+ * @category converting
  */
 export const readCherryPickedFrom = readerOf({ codec: CherryPickedFrom, name: "CherryPickedFrom" })
 
 /**
+ * The blobs git cat-file --batch-check names, one a spec
+ *
+ * **Details**
+ *
  * The answer of `git cat-file --batch-check=%(objectname)`: one line a spec, in order, each a blob or none where the
  * file was not there (`<spec> missing`). Encoded, each blob's line, `- missing` for none.
  *
- * @category schemas
+ * @category models
  */
 export const BlobLines = S.String.pipe(
   S.decodeTo(S.String.pipe(S.Option, S.Array), {
@@ -627,17 +765,20 @@ export const BlobLines = S.String.pipe(
   $I.annotate("BlobLines", { description: "The blobs git cat-file --batch-check names, one a spec" })
 )
 
-/** The decoded value of `BlobLines`. */
 export type BlobLines = typeof BlobLines.Type
 
-/** The encoded value of `BlobLines`, written out. */
 export declare namespace BlobLines {
+  /**
+   * The encoded value of `BlobLines`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
 /**
  * Reads `git cat-file --batch-check`'s answer through `BlobLines`.
  *
- * @category readers
+ * @category converting
  */
 export const readBlobLines = readerOf({ codec: BlobLines, name: "BlobLines" })

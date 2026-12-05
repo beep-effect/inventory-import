@@ -18,10 +18,16 @@ import { ColumnKey } from "./ColumnKey.value.ts"
 import { RowPlace, isKept, isLeftOut, open } from "./RowPlace.value.ts"
 
 /**
+ * What the person decided about one row
+ *
+ * **Details**
+ *
  * What the person decided about one row: its place, the fixes they accepted or undid by column, and the values they
  * typed by column. Built with `ReviewDecision.make`; every part but none starts empty.
  *
- * @category schemas
+ * `ReviewDecision` as it is stored.
+ *
+ * @category models
  */
 export class ReviewDecision extends S.Opaque<ReviewDecision, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -58,12 +64,12 @@ export class ReviewDecision extends S.Opaque<ReviewDecision, { readonly brand: u
   static readonly protectsRival = (decision: O.Option<ReviewDecision>): boolean =>
     O.exists(decision, (d) => isKept(d.place) || isLeftOut(d.place) || !R.isEmptyRecord(d.edits))
 }
-/**
- * `ReviewDecision` as it is stored.
- *
- * @category models
- */
 export declare namespace ReviewDecision {
+  /**
+   * The encoded form accepted by the `ReviewDecision` schema.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly place: RowPlace.Encoded
     readonly accepted: ReadonlyArray<ColumnKey.Encoded>

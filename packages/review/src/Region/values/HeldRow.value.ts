@@ -11,17 +11,24 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { RowKey } from "../../Draft/values/RowKey.value.ts"
 import { $I } from "../../internal/identity.ts"
 
-/** Who is behind a row that is not imported. */
+/**
+ * Who is behind a row that is not imported.
+ *
+ * @category models
+ */
 export const HeldBy = LiteralKit(["Person", "Nobody", "Stored"]).pipe(
   $I.annotate("HeldBy", {
     description: "Who is behind a row that is not imported."
   })
 )
 
-/** The decoded value of `HeldBy`. */
 export type HeldBy = typeof HeldBy.Type
-/** The encoded value of `HeldBy`, written out. */
 export declare namespace HeldBy {
+  /**
+   * The encoded value of `HeldBy`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Person" | "Nobody" | "Stored"
 }
 
@@ -31,6 +38,8 @@ export declare namespace HeldBy {
  * **Details**
  *
  * The reason tells the person what they can act on.
+ *
+ * @category models
  */
 export class HeldRow extends S.Opaque<HeldRow, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -46,8 +55,12 @@ export class HeldRow extends S.Opaque<HeldRow, { readonly brand: unique symbol }
     )
   }).pipe($I.annotate("HeldRow", { description: "A row that is not imported, with its reason" }))
 ) {}
-/** `HeldRow` as it is encoded. */
 export declare namespace HeldRow {
+  /**
+   * `HeldRow` as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly id: RowKey.Encoded
     readonly line: number

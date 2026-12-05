@@ -26,7 +26,11 @@ import { askedAgainWhenBack } from "./Connection.atoms.ts"
 import { member as memberAtom, memberKey } from "./Member.atoms.ts"
 import { liveReadMayPass } from "./Model.rules.ts"
 
-/** A watched key's state as the screen reads it: the view's snapshots as they are pushed. */
+/**
+ * A watched key's state as the screen reads it: the view's snapshots as they are pushed.
+ *
+ * @category models
+ */
 export type Watched<A, E> = Atom.Atom<AsyncResult.AsyncResult<A, E | Cause.NoSuchElementError>>
 
 /**
@@ -38,6 +42,8 @@ export type Watched<A, E> = Atom.Atom<AsyncResult.AsyncResult<A, E | Cause.NoSuc
  * the page knows them then. `forgetReads` forgets every member's, and a screen that still shows this key lets go of
  * the watch it followed, which closes it, and opens none: it shows nothing (waiting) until the page's member changes
  * or the key is refreshed, so no watch is opened again for the person the page is leaving.
+ *
+ * @category constructors
  */
 export const watchOne = <A, E, R>(
   open: (who: O.Option<Member>) => Stream.Stream<A, E, R | AtomRegistry.AtomRegistry>
@@ -96,7 +102,7 @@ export const watchOne = <A, E, R>(
   return Atom.readable(
     (get) => {
       if (get(forgotten)) {
-        // Let go by `forgetReads`: nothing is opened, not even for the same member, until the page's member changes.
+        // Let go by `forgetReads`: nothing is opened, not even for the same member, until the page's member changes or the key is refreshed.
         get.subscribe(memberKey, () => get.set(forgotten, false))
         return AsyncResult.initial()
       }

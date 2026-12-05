@@ -72,4 +72,17 @@ function Button({
   )
 }
 
-export { Button, buttonVariants }
+export {
+  /**
+   * Invoke an action with a styled button or apply its appearance to a child control.
+   *
+   * @category constructors
+   */
+  Button,
+  /**
+   * Choose CSS classes for the size and visual treatment of a button.
+   *
+   * @category converting
+   */
+  buttonVariants
+}

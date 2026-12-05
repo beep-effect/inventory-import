@@ -13,7 +13,7 @@ import { catalogChecks } from "./internal/catalogChecks.ts"
 /**
  * The file name the batch projection uses in an import's activity lines.
  *
- * @category tables
+ * @category models
  */
 export const importFileRow = sqliteTable(
   "importFileRow",

@@ -31,7 +31,11 @@ const byRule = (mark: CellMark): boolean => CellMark.guards.Applied(mark) && App
 const fromFix = (mark: CellMark): boolean =>
   CellMark.guards.Applied(mark) && AppliedHow.isAnyOf(["Accepted", "Ruled"])(mark.how)
 
-/** Needs + cannot + ready + out + stored = total, and the kinds add up to needs. */
+/**
+ * Needs + cannot + ready + out + stored = total, and the kinds add up to needs.
+ *
+ * @category getters
+ */
 export function count(views: ReadonlyArray<RowView>): Counts {
   const kinds = MutableHashMap.empty<string, number>()
   let unfixable = 0
@@ -72,7 +76,11 @@ export function count(views: ReadonlyArray<RowView>): Counts {
   return completeCounts({ unfixable, blocked, ready, out, stored, kinds: HashMap.fromIterable(kinds), applied })
 }
 
-/** The rule fixes in force, grouped the same way, so a group can be undone at once. */
+/**
+ * The rule fixes in force, grouped the same way, so a group can be undone at once.
+ *
+ * @category getters
+ */
 export function appliedGroups(views: ReadonlyArray<RowView>): ReadonlyArray<FixGroup> {
   const found = MutableHashMap.empty<string, Gathered>()
   for (const view of views) {

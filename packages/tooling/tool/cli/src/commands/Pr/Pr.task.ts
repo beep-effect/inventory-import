@@ -3,6 +3,8 @@
  * replaced with the footer kept, and the footer this session would write, printed (DECISIONS, 2026-11-29, "pull
  * request provenance").
  *
+ * **Details**
+ *
  * Must not break: nothing here pushes; `pr open` refuses a branch whose head is not on origin, naming the push to
  * run; an open pull request's title and body text are never changed by `pr open`; a stamp with nothing new makes no
  * write; and detection never fails a command.
@@ -116,9 +118,18 @@ const PrOutcome = S.TaggedUnion({
   BodyCurrent: outcomeEvidence
 }).pipe($I.annotate("PrOutcome", { description: "The action taken on the pull request and its evidence" }))
 type PrOutcome = typeof PrOutcome.Type
+/**
+ * The action taken on the pull request and its evidence
+ *
+ * @category models
+ */
 export type { PrOutcome }
 
-/** Distinguishes the actions for consumers of the command result. */
+/**
+ * Distinguishes the actions for consumers of the command result.
+ *
+ * @category predicates
+ */
 export const prOutcomeIs = PrOutcome.guards
 
 const outcomeSentence = PrOutcome.match({
@@ -131,7 +142,11 @@ const outcomeSentence = PrOutcome.match({
     `The provenance footer of #${number} already names this session; nothing written: ${url.href}`
 })
 
-/** The lines a command prints for what it did, the detection's sentences first. */
+/**
+ * The lines a command prints for what it did, the detection's sentences first.
+ *
+ * @category formatting
+ */
 export const outcomeLines = (outcome: PrOutcome): ReadonlyArray<string> => [
   ...outcome.notes,
   ...(outcome.twin === "Unreadable"
@@ -252,9 +267,18 @@ class OpenRequest extends S.Opaque<OpenRequest, { readonly brand: unique symbol 
   }).pipe($I.annotate("OpenRequest", { description: "A request to open or stamp a pull request" }))
 ) {}
 
+/**
+ * A request to open or stamp a pull request
+ *
+ * @category models
+ */
 export type { OpenRequest }
 
-/** Builds a request to open or stamp a pull request. */
+/**
+ * Builds a request to open or stamp a pull request.
+ *
+ * @category constructors
+ */
 export const openRequest = (input: (typeof OpenRequest)["~type.make.in"]) => OpenRequest.make(input)
 
 /**
@@ -327,7 +351,7 @@ const openingLabels = (request: OpenRequest): ReadonlyArray<string> => [
  * request with the body and labels and stamps it `opened`, or, when one is open for the branch,
  * leaves its title, body text and labels alone and stamps it again.
  *
- * @category commands
+ * @category programs
  */
 export const openPr = Effect.fn("Pr.open")(function* (
   request: OpenRequest
@@ -378,7 +402,7 @@ export const openPr = Effect.fn("Pr.open")(function* (
 /**
  * `pr body <n>`: the body's text replaced by the file's, the footer kept and stamped for this session.
  *
- * @category commands
+ * @category programs
  */
 export const replaceBody = Effect.fn("Pr.body")(function* (request: {
   readonly number: PrNumber
@@ -401,7 +425,7 @@ export const replaceBody = Effect.fn("Pr.body")(function* (request: {
  * `pr footer`: the footer this session would write for the branch checked out, as a pull request with no footer
  * yet would get it. Reads git and the session's sources; reaches GitHub not at all.
  *
- * @category commands
+ * @category programs
  */
 export const previewFooter = Effect.fn("Pr.footer")(function* (request: {
   readonly pr: O.Option<PrNumber>

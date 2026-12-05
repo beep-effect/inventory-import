@@ -20,7 +20,15 @@ import { canonicalTimeZone } from "@beep/locale/ReaderRequest"
 
 import { $I } from "../../internal/identity.ts"
 
-/** The spelling of a named time zone. Some Intl implementations accept numeric offsets too. */
+/**
+ * A named time zone resolved from its bounded IANA spelling
+ *
+ * **Details**
+ *
+ * The spelling of a named time zone. Some Intl implementations accept numeric offsets too.
+ *
+ * @category models
+ */
 export const ZoneName = S.String.check(S.isMaxLength(64))
   .check(S.isPattern(/^[A-Za-z][A-Za-z0-9_+/-]*$/))
   .pipe(
@@ -37,6 +45,11 @@ export const ZoneName = S.String.check(S.isMaxLength(64))
   )
 export type ZoneName = typeof ZoneName.Type
 export declare namespace ZoneName {
+  /**
+   * The time-zone name written as text.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -69,7 +82,15 @@ type ReaderRequestSettings = {
   readonly browserZone: string | undefined
 }
 
-/** The preferences as stored. A null column leaves its choice to the next source. */
+/**
+ * The stored settings used to resolve a reader
+ *
+ * **Details**
+ *
+ * The preferences as stored. A null column leaves its choice to the next source.
+ *
+ * @category models
+ */
 export class ReaderSettings extends S.Opaque<ReaderSettings, { readonly brand: unique symbol }>()(
   S.Struct({
     language: Shipped.pipe(S.annotateKey({ description: "The person's saved language" }), S.OptionFromNullOr),
@@ -96,6 +117,11 @@ export class ReaderSettings extends S.Opaque<ReaderSettings, { readonly brand: u
   }
 }
 export declare namespace ReaderSettings {
+  /**
+   * The selected language, default language and time zone. An unset setting is null.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly language: Shipped.Encoded | null
     readonly defaultLanguage: Shipped.Encoded | null

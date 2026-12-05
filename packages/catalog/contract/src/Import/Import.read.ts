@@ -37,8 +37,14 @@ import { TakeBackState } from "./values/TakeBackState.value.ts"
 import { UnusedColumn } from "./values/UnusedColumn.value.ts"
 
 /**
+ * One file on its way in, without its rows (those are fetched once from `table`, since they never change)
+ *
+ * **Details**
+ *
  * One file on its way in, without its rows (those are fetched once from `table`, since they never change). While
  * `status` is `open` nothing has been stored as an item.
+ *
+ * @category models
  */
 export class ImportView extends S.Class<ImportView, { readonly brand: unique symbol }>($I.id("ImportView"))(
   {
@@ -122,8 +128,12 @@ export class ImportView extends S.Class<ImportView, { readonly brand: unique sym
       "One file on its way in, without its rows (those are fetched once from `table`, since they never change)"
   }
 ) {}
-/** `ImportView` on the wire. */
 export declare namespace ImportView {
+  /**
+   * `ImportView` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly id: string
     readonly fileName: string
@@ -165,9 +175,15 @@ export declare namespace ImportView {
 }
 
 /**
+ * What a request for suggestions did: what it stored, who answered and what happened, in lines
+ *
+ * **Details**
+ *
  * What a request for suggestions did: what it stored this time, everything now stored for the import, who answered
  * (a model, or the rules with the reason no model did) and what happened in past-tense lines. Nothing in it has
  * changed a row: each suggestion waits in the review for the person.
+ *
+ * @category models
  */
 export class SuggestOutcome extends S.Opaque<SuggestOutcome, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -189,8 +205,12 @@ export class SuggestOutcome extends S.Opaque<SuggestOutcome, { readonly brand: u
     })
   )
 ) {}
-/** `SuggestOutcome` on the wire. */
 export declare namespace SuggestOutcome {
+  /**
+   * `SuggestOutcome` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly made: ReadonlyArray<Suggestion.Encoded>
     readonly suggestions: ReadonlyArray<Suggestion.Encoded>
@@ -202,10 +222,16 @@ export declare namespace SuggestOutcome {
 /**
  * How many open imports the first screen is sent in full. Each one is sent with its review worked out (the same
  * review the screen runs, over every row of the file), so the list is capped and the rest are only counted.
+ *
+ * @category constants
  */
 export const openImportsShown = 5
 
-/** The organization's imports nobody has confirmed yet, so the first screen can offer to continue or remove each. */
+/**
+ * The organization's imports nobody has confirmed yet, so the first screen can offer to continue or remove each
+ *
+ * @category models
+ */
 export class OpenImports extends S.Opaque<OpenImports, { readonly brand: unique symbol }>()(
   S.Struct({
     views: S.Array(ImportView)
@@ -223,18 +249,34 @@ export class OpenImports extends S.Opaque<OpenImports, { readonly brand: unique 
     })
   )
 ) {}
-/** `OpenImports` on the wire. */
 export declare namespace OpenImports {
+  /**
+   * `OpenImports` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly views: ReadonlyArray<ImportView.Encoded>
     readonly older: number
   }
 }
 
-/** How many past imports the Upload screen is sent. The rest are counted. */
+/**
+ * How many past imports the Upload screen is sent. The rest are counted.
+ *
+ * @category constants
+ */
 export const pastImportsShown = 50
 
-/** The organization's confirmed imports, newest first, and how many older ones were left out. */
+/**
+ * The organization's confirmed imports, newest first
+ *
+ * **Details**
+ *
+ * The organization's confirmed imports, newest first, and how many older ones were left out.
+ *
+ * @category models
+ */
 export class PastImports extends S.Opaque<PastImports, { readonly brand: unique symbol }>()(
   S.Struct({
     imports: S.Array(PastImport)
@@ -245,8 +287,12 @@ export class PastImports extends S.Opaque<PastImports, { readonly brand: unique 
     older: S.Natural.annotateKey({ description: "How many more there are, older than those listed. Zero when all are" })
   }).pipe($I.annotate("PastImports", { description: "The organization's confirmed imports, newest first" }))
 ) {}
-/** `PastImports` on the wire. */
 export declare namespace PastImports {
+  /**
+   * `PastImports` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly imports: ReadonlyArray<PastImport.Encoded>
     readonly older: number

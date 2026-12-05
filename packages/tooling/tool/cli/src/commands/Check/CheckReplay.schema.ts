@@ -18,7 +18,11 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { $I } from "../../internal/identity.ts"
 import { ProfileJob } from "./CheckProfile.schema.ts"
 
-/** The name each job's check carries on a commit, as its workflow names it. */
+/**
+ * The name each job's check carries on a commit, as its workflow names it.
+ *
+ * @category constants
+ */
 export const jobCheckNames: Readonly<Record<ProfileJob, string>> = {
   rest: "Check, test and build (all but the two longest)",
   web: "Check and test the catalog's screens",
@@ -34,7 +38,15 @@ export const jobCheckNames: Readonly<Record<ProfileJob, string>> = {
   fallow: "Fallow audit"
 }
 
-/** One check GitHub recorded on a commit. */
+/**
+ * A check on a commit and how it ended
+ *
+ * **Details**
+ *
+ * One check GitHub recorded on a commit.
+ *
+ * @category models
+ */
 export class CheckRun extends S.Opaque<CheckRun, { readonly brand: unique symbol }>()(
   S.Struct({
     name: S.String.pipe(S.annotateKey({ description: "The job's name" })),
@@ -49,8 +61,12 @@ export class CheckRun extends S.Opaque<CheckRun, { readonly brand: unique symbol
   }).pipe($I.annotate("CheckRun", { description: "A check on a commit and how it ended" }))
 ) {}
 
-/** The encoded value of `CheckRun`, written out. */
 export declare namespace CheckRun {
+  /**
+   * The encoded value of `CheckRun`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly name: string
     readonly conclusion: string | null
@@ -58,15 +74,27 @@ export declare namespace CheckRun {
   }
 }
 
-/** One page of a commit's checks, as GitHub's API gives it. */
+/**
+ * A page of a commit's checks
+ *
+ * **Details**
+ *
+ * One page of a commit's checks, as GitHub's API gives it.
+ *
+ * @category models
+ */
 export class CheckRunsPage extends S.Opaque<CheckRunsPage, { readonly brand: unique symbol }>()(
   S.Struct({
     check_runs: S.Array(CheckRun).pipe(S.annotateKey({ description: "The checks of this page" }))
   }).pipe($I.annotate("CheckRunsPage", { description: "A page of a commit's checks" }))
 ) {}
 
-/** The encoded value of `CheckRunsPage`, written out. */
 export declare namespace CheckRunsPage {
+  /**
+   * The encoded value of `CheckRunsPage`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly check_runs: ReadonlyArray<CheckRun.Encoded>
   }
@@ -74,7 +102,11 @@ export declare namespace CheckRunsPage {
 
 const byEnd = Order.mapInput(O.makeOrder(DateTime.Order), (run: CheckRun) => run.completed_at)
 
-/** How a job's check last ended on a commit: the run of that name that ended latest; none when it never ran. */
+/**
+ * How a job's check last ended on a commit: the run of that name that ended latest; none when it never ran.
+ *
+ * @category getters
+ */
 export const lastConclusion = (options: {
   readonly runs: ReadonlyArray<CheckRun>
   readonly job: ProfileJob
@@ -89,7 +121,15 @@ export const lastConclusion = (options: {
     (run) => run.conclusion
   )
 
-/** One job on one merged pull request: what the profile says today, and how the job ended then. */
+/**
+ * A job's past result beside today's profile
+ *
+ * **Details**
+ *
+ * One job on one merged pull request: what the profile says today, and how the job ended then.
+ *
+ * @category models
+ */
 export class ReplayRow extends S.Opaque<ReplayRow, { readonly brand: unique symbol }>()(
   S.Struct({
     pull: S.Int.pipe(S.annotateKey({ description: "The pull request's number" })),
@@ -105,8 +145,12 @@ export class ReplayRow extends S.Opaque<ReplayRow, { readonly brand: unique symb
   }).pipe($I.annotate("ReplayRow", { description: "A job's past result beside today's profile" }))
 ) {}
 
-/** The encoded value of `ReplayRow`, written out. */
 export declare namespace ReplayRow {
+  /**
+   * The encoded value of `ReplayRow`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly pull: number
     readonly commit: string
@@ -116,7 +160,15 @@ export declare namespace ReplayRow {
   }
 }
 
-/** One job's line of the replay. */
+/**
+ * How many runs of a job would be skipped, and the misses
+ *
+ * **Details**
+ *
+ * One job's line of the replay.
+ *
+ * @category models
+ */
 export class ReplayLine extends S.Opaque<ReplayLine, { readonly brand: unique symbol }>()(
   S.Struct({
     job: ProfileJob.pipe(S.annotateKey({ description: "The job" })),
@@ -129,8 +181,12 @@ export class ReplayLine extends S.Opaque<ReplayLine, { readonly brand: unique sy
   }).pipe($I.annotate("ReplayLine", { description: "How many runs of a job would be skipped, and the misses" }))
 ) {}
 
-/** The encoded value of `ReplayLine`, written out. */
 export declare namespace ReplayLine {
+  /**
+   * The encoded value of `ReplayLine`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly job: ProfileJob.Encoded
     readonly ended: number
@@ -151,7 +207,11 @@ const Red = Ended.pick(["failure", "timed_out"])
 const isRed = (row: ReplayRow): boolean => O.exists(row.conclusion, S.is(Red))
 const isGreen = (row: ReplayRow): boolean => O.exists(row.conclusion, Ended.is.success)
 
-/** One line for each job: only a run that passed or failed counts; a skipped or cancelled one says nothing. */
+/**
+ * One line for each job: only a run that passed or failed counts; a skipped or cancelled one says nothing.
+ *
+ * @category formatting
+ */
 export const replayLines = (rows: ReadonlyArray<ReplayRow>): ReadonlyArray<ReplayLine> =>
   A.map(ProfileJob.literals, (job) => {
     const ended = A.filter(rows, (row) => row.job === job && (isRed(row) || isGreen(row)))
@@ -165,7 +225,11 @@ export const replayLines = (rows: ReadonlyArray<ReplayRow>): ReadonlyArray<Repla
     })
   })
 
-/** A line as the command prints it. */
+/**
+ * A line as the command prints it.
+ *
+ * @category formatting
+ */
 export const replaySentence = (line: ReplayLine): string =>
   `${line.job}: ${line.ended} runs, ${line.red} red; ${line.wouldSkip} would be skipped, ${line.skippedRed.length} of them red${
     A.isReadonlyArrayNonEmpty(line.skippedRed) ? ` (${A.join(line.skippedRed, ", ")})` : ""

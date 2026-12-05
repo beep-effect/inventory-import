@@ -30,7 +30,11 @@ import { itemRow } from "../ItemRow.table.ts"
 import { itemRowCopy } from "../ItemRowCopy.table.ts"
 import { projectionMarker } from "../ProjectionMarker.table.ts"
 
-/** The stored tables keyed by the names of their row codecs. */
+/**
+ * The stored tables keyed by the names of their row codecs.
+ *
+ * @category constants
+ */
 export const catalogTables = {
   importUpload,
   importUploadChunk,

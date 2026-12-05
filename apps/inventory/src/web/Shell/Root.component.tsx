@@ -16,7 +16,11 @@ import { pageRegistry } from "@/Runtime/Inventory.runtime"
 
 import App from "./App.component.tsx"
 
-/** The whole page: the app, its theme, its tooltips and its toasts, in the page's registry. */
+/**
+ * The whole page: the app, its theme, its tooltips and its toasts, in the page's registry.
+ *
+ * @category constructors
+ */
 export function Root() {
   return (
     <RegistryContext value={pageRegistry}>

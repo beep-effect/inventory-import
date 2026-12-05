@@ -1,7 +1,6 @@
 /**
- * The published API document describes every field of the session and the people requests (decision 2026-12-01, the
- * published API document applies all 14 fixes): read from the document the access groups generate, each field names
- * what it is, not only the shared schema it points at.
+ * The generated OpenAPI document describes the fields of the session and people requests in the words of each field.
+ * The tests read the descriptions from the document itself, including fields that refer to a shared schema.
  *
  * @packageDocumentation
  */

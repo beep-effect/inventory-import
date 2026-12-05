@@ -10,7 +10,15 @@ import * as S from "effect/Schema"
 import { $I } from "../../internal/identity.ts"
 import { ReviewActionNotice, reviewActionNoticeField } from "./ReviewActionNotice.value.ts"
 
-/** One recorded step that can be taken back or brought back. */
+/**
+ * A step in the review's Undo or Redo history
+ *
+ * **Details**
+ *
+ * One recorded step that can be taken back or brought back.
+ *
+ * @category models
+ */
 export class HistoryStep extends S.Opaque<HistoryStep, { readonly brand: unique symbol }>()(
   S.Struct({
     step: S.NonEmptyString.annotateKey({ description: "The recorded step's identity" }),
@@ -23,6 +31,11 @@ export class HistoryStep extends S.Opaque<HistoryStep, { readonly brand: unique 
 ) {}
 
 export declare namespace HistoryStep {
+  /**
+   * The encoded form accepted by the `HistoryStep` schema.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly step: string
     readonly change: number
@@ -42,7 +55,11 @@ const readActionNotice = S.decodeUnknownOption(ReviewActionNotice)
  */
 export const decodeActionNotice = (input: unknown): O.Option<ReviewActionNotice> => readActionNotice(input)
 
-/** The history press the caller should send. */
+/**
+ * The history press the caller should send.
+ *
+ * @category models
+ */
 export interface HistoryPress {
   readonly direction: "Undo" | "Redo"
   readonly step: HistoryStep

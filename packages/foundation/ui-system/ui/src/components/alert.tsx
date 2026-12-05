@@ -44,4 +44,23 @@ function AlertDescription({ className, ...props }: React.ComponentProps<"div">) 
   )
 }
 
-export { Alert, AlertTitle, AlertDescription }
+export {
+  /**
+   * Read an important message announced by assistive technology when it appears.
+   *
+   * @category constructors
+   */
+  Alert,
+  /**
+   * Identify the alert from a short heading above its explanation.
+   *
+   * @category constructors
+   */
+  AlertTitle,
+  /**
+   * Read the explanation or next action underneath the alert title.
+   *
+   * @category constructors
+   */
+  AlertDescription
+}

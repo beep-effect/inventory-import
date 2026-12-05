@@ -8,7 +8,15 @@ import * as S from "effect/Schema"
 
 import { $I } from "../../internal/identity.ts"
 
-/** A drawing of one table's assistant: another number each time the assistant comes on screen. */
+/**
+ * One drawing of a table's assistant
+ *
+ * **Details**
+ *
+ * A drawing of one table's assistant: another number each time the assistant comes on screen.
+ *
+ * @category models
+ */
 export class AssistantScreen extends S.Opaque<AssistantScreen, { readonly brand: unique symbol }>()(
   S.Struct({ table: S.String, drawing: S.Int }).pipe(
     $I.annotate("AssistantScreen", {
@@ -17,6 +25,11 @@ export class AssistantScreen extends S.Opaque<AssistantScreen, { readonly brand:
   )
 ) {}
 export declare namespace AssistantScreen {
+  /**
+   * The encoded form accepted by the `AssistantScreen` schema, with `table`, `drawing`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly table: string
     readonly drawing: number

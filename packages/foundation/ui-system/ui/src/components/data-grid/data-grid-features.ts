@@ -1,11 +1,6 @@
 /**
- * Local change: its native Map and Set moved to Effect's collections (collections:check, 2026-11-29). A map or set a
- * function fills is a `MutableHashMap` or `MutableHashSet`; the search matches and the presence of one row, which a row
- * is handed, are a `HashSet` and a `HashMap`. Each set of one cell's listeners is marked by reference
- * (`Eq.byReferenceUnsafe`) where it is made, as it is itself a member of the set of those to notify, and Effect's sets
- * compare an unmarked object by its fields. The cell values a search reads are remembered by identity, a primitive in a
- * `MutableHashMap` and an object in a `WeakMap`, as upstream's `Map` did. Effects and `Result` stand for upstream's
- * `try` statements, as marked below.
+ * Implements grid navigation, editing, clipboard operations and search. Cell listeners use reference identity so
+ * independent subscriptions remain distinct. Search caches primitive values by value and object values by identity.
  *
  * @packageDocumentation
  */
@@ -122,6 +117,11 @@ import {
 } from "@inventory/ui/components/data-grid/data-grid-utils"
 
 // Local change: compose table actions as Effects and run them at the event boundary.
+/**
+ * The Effect returned by a grid action that finishes without a result value.
+ *
+ * @category models
+ */
 export type GridActionResult = Effect.Effect<void>
 
 type DataGridInstance = Table<DataGridFeatures, RowData>
@@ -2960,6 +2960,11 @@ function asDataGrid(table: object) {
   return table as DataGridInstance
 }
 
+/**
+ * The TanStack features registered for editable grid tables.
+ *
+ * @category constants
+ */
 export const dataGridFeatures = tableFeatures({
   cellSelectionFeature,
   columnFilteringFeature,
@@ -2990,4 +2995,9 @@ export const dataGridFeatures = tableFeatures({
   columnMeta: metaHelper<DataGridColumnMeta>()
 })
 
+/**
+ * The set of TanStack Table features installed on the editable grid.
+ *
+ * @category models
+ */
 export type DataGridFeatures = typeof dataGridFeatures

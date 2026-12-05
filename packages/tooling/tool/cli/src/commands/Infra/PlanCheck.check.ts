@@ -4,6 +4,8 @@
  * holds them in its Durable Objects, which go with it when it is replaced, deleted or dropped from the state
  * (host-08). The deploy workflow runs it between the plan and the deploy.
  *
+ * **Details**
+ *
  * Must not break: a plan it cannot read is refused, never passed. A deploy that goes ahead because the printed plan
  * changed its shape is the failure this file exists to stop.
  *
@@ -37,7 +39,7 @@ import { $I } from "../../internal/identity.ts"
  * The stack's name for the app's one database (`Cloudflare.D1.Database("Database", ...)` in
  * `packages/infra/src/Inventory.stack.ts`). The test reads that file, so a rename there fails here.
  *
- * @category rules
+ * @category constants
  */
 export const databaseResource = "Database"
 
@@ -47,29 +49,28 @@ export const databaseResource = "Database"
  * events. The test reads that file, so a rename there fails here. A model's backfill run
  * (`<Model>.DomainBackfillRun`) is a resource of its own, and the guard lets a plan do anything to it.
  *
- * @category rules
+ * @category constants
  */
 export const modelWorkerResource = "ModelWorker"
 
 /**
- * What a plan does to one resource, in Alchemy's words.
+ * What a plan does to one resource, in Alchemy's words
  *
- * @category schemas
+ * @category models
  */
 // literal-case: Alchemy's plan writes these actions
 export const PlanAction = LiteralKit(["create", "update", "adopted", "replace", "delete", "orphaned", "noop"]).pipe(
   $I.annotate("PlanAction", { description: "What a plan does to one resource, in Alchemy's words" })
 )
 
-/**
- * The decoded value of `PlanAction`.
- *
- * @category models
- */
 export type PlanAction = typeof PlanAction.Type
 
-/** `PlanAction` as it is written. */
 export declare namespace PlanAction {
+  /**
+   * The encoded form accepted by the `PlanAction` schema.
+   *
+   * @category models
+   */
   export type Encoded = "create" | "update" | "adopted" | "replace" | "delete" | "orphaned" | "noop"
 }
 
@@ -82,9 +83,13 @@ export declare namespace PlanAction {
 const losesRows = S.is(PlanAction.pick(["replace", "delete", "orphaned"]))
 
 /**
+ * Whether a printed plan keeps the database's rows and the models' records
+ *
+ * **Details**
+ *
  * What reading a printed plan found.
  *
- * @category schemas
+ * @category models
  */
 export const PlanFinding = S.TaggedUnion({
   Keeps: {
@@ -105,43 +110,102 @@ export const PlanFinding = S.TaggedUnion({
   })
 )
 
-/**
- * The decoded value of `PlanFinding`.
- *
- * @category models
- */
 export type PlanFinding = typeof PlanFinding.Type
 
-/** `PlanFinding` as it is written, and each of its cases. */
 export declare namespace PlanFinding {
+  /**
+   * Narrows `PlanFinding` to records whose `_tag` is `"Keeps"`. Read the decoded payload from `resources`.
+   *
+   * @category models
+   */
   export type Keeps = Extract<PlanFinding, { readonly _tag: "Keeps" }>
+  /**
+   * The wire representation of the `Keeps` case of `PlanFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Keeps {
+    /**
+     * The `Keeps` case of `PlanFinding` in its serialized form, with `resources`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Keeps"
       readonly resources: number
     }
   }
+  /**
+   * Narrows `PlanFinding` to records whose `_tag` is `"LosesDatabase"`. Read the decoded payload from `action`.
+   *
+   * @category models
+   */
   export type LosesDatabase = Extract<PlanFinding, { readonly _tag: "LosesDatabase" }>
+  /**
+   * The wire representation of the `LosesDatabase` case of `PlanFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace LosesDatabase {
+    /**
+     * The `LosesDatabase` case of `PlanFinding` in its serialized form, with `action`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "LosesDatabase"
       readonly action: PlanAction.Encoded
     }
   }
+  /**
+   * Narrows `PlanFinding` to records whose `_tag` is `"LosesModels"`. Read the decoded payload from `action`.
+   *
+   * @category models
+   */
   export type LosesModels = Extract<PlanFinding, { readonly _tag: "LosesModels" }>
+  /**
+   * The wire representation of the `LosesModels` case of `PlanFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace LosesModels {
+    /**
+     * The `LosesModels` case of `PlanFinding` in its serialized form, with `action`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "LosesModels"
       readonly action: PlanAction.Encoded
     }
   }
+  /**
+   * Narrows `PlanFinding` to records whose `_tag` is `"Unreadable"`. Read the decoded payload from `why`.
+   *
+   * @category models
+   */
   export type Unreadable = Extract<PlanFinding, { readonly _tag: "Unreadable" }>
+  /**
+   * The wire representation of the `Unreadable` case of `PlanFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unreadable {
+    /**
+     * The `Unreadable` case of `PlanFinding` in its serialized form, with `why`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unreadable"
       readonly why: string
     }
   }
+  /**
+   * The encoded form accepted by the `PlanFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded = Keeps.Encoded | LosesDatabase.Encoded | LosesModels.Encoded | Unreadable.Encoded
 }
 
@@ -369,20 +433,26 @@ const inspectPlan = (input: { readonly printed: string; readonly requireExisting
  * Reads a printed plan. No `Plan:` line is not a plan (the command failed, or its output changed); a plan that says
  * it changes something and names no resource is not one this can judge.
  *
- * @example
- * planFinding("[18:00:00.000] INFO: Plan: 1 to replace\n[18:00:00.000] INFO: [Database] replace")
- * // LosesDatabase { action: "replace" }
- * planFinding("[18:00:00.000] INFO: Plan: 1 to delete\n[18:00:00.000] INFO: [ModelWorker] delete")
- * // LosesModels { action: "delete" }
+ * **Example** (Refusing a plan that replaces the database)
  *
- * @category rules
+ * ```ts
+ * import { PlanFinding } from "./PlanCheck.check.ts"
+ * import { planFinding } from "./PlanCheck.check.ts"
+ *
+ * const plan = "[18:00:00.000] INFO: Plan: 1 to replace\n[18:00:00.000] INFO: [Database] replace"
+ * planFinding(plan) // => PlanFinding.cases.LosesDatabase.make({ action: "replace" })
+ * const workerPlan = "[18:00:00.000] INFO: Plan: 1 to delete\n[18:00:00.000] INFO: [ModelWorker] delete"
+ * planFinding(workerPlan) // => PlanFinding.cases.LosesModels.make({ action: "delete" })
+ * ```
+ *
+ * @category getters
  */
 export const planFinding = (printed: string): PlanFinding => inspectPlan({ printed, requireExistingData: false })
 
 /**
  * What each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const planSentence: (finding: PlanFinding) => Line = PlanFinding.match({
   Keeps: ({ resources }) =>
@@ -408,7 +478,7 @@ export const planSentence: (finding: PlanFinding) => Line = PlanFinding.match({
 /**
  * Reads the file a workflow step wrote the plan to.
  *
- * @category rules
+ * @category programs
  */
 export const planCheck = Effect.fn("Infra.planCheck")(function* (input: {
   readonly file: string

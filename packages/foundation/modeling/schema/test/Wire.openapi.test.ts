@@ -1,7 +1,6 @@
 /**
  * `absentAsNone` puts its field's sentence on the wire for every schema it wraps, so the published API document
- * describes the field. A schema that transforms its input (a number read from text) lost it before the fix of
- * 2026-12-01 (decisions/2026-12-01-the-published-api-document-applies-all-fourteen-fixes.md, `Wire.schema.ts:65`).
+ * describes the field. The cases cover both a plain schema and a number decoded from text.
  *
  * @packageDocumentation
  */

@@ -64,7 +64,7 @@ it.each([
   expect(registry.get(theme)).toBe(expected)
 })
 
-// Pinned for goals/ui-grammar: a moved file must keep the key and the bare words a person already has stored.
+// Existing theme choices depend on the storage key and the bare words already saved in the browser.
 it.each(["Light", "Dark", "System"] as const)("stores %s under the key theme as the bare word", (choice) => {
   const stored: Record<string, string> = {}
   vi.stubGlobal("window", {

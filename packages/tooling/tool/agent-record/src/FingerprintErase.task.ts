@@ -39,7 +39,11 @@ const incomplete = (key: string) =>
     reason: `A capture range is missing or ambiguous at ${key}. Its boundary could not be scanned. No erase started.`
   })
 
-/** Include every physical replica of a matching range without joining different snapshots, people or files. */
+/**
+ * Include every physical replica of a matching range without joining different snapshots, people or files.
+ *
+ * @category getters
+ */
 export const fingerprintEdits = Effect.fn("erase.fingerprintEdits")(function* (input: {
   readonly snapshot: EraseSnapshot
   readonly target: Fingerprint

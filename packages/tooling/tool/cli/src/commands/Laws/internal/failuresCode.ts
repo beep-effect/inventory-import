@@ -3,6 +3,8 @@
  * thing a reader must not break: each reads syntax only, under the one name `imports:check` gives a module, so a place
  * it names is one a person reads once, and neither guesses at a type.
  *
+ * **Details**
+ *
  * - A squashed cause: `Cause.squash`, called or passed (`cause.pipe(Cause.squash)`), anywhere but a test. Squashing
  *   turns an interrupt into an error and drops a defect that stands beside a failure.
  * - A cause made text by `String`: `String(cause)` and `${cause}` in a template, where the value is a name `cause` or
@@ -68,7 +70,36 @@ const isMemberNamed: {
 /**
  * The offset of each `Cause.squash` in a file that is not a test.
  *
- * @example squashes(program, { file: "a.ts", source, comments }) // [offset of `Cause.squash`]
+ * **Example** (Leaving a formatted cause alone)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { squashes } from "./failuresCode.ts"
+ * import { parsedAs } from "./tryCode.ts"
+ *
+ * const file = "reader.ts"
+ * const source = "Cause.pretty(cause)"
+ * const { program, comments } = parsedAs({ file, source })
+ * const tree = O.getOrThrow(program)
+ * squashes({ file, source, comments })(tree)
+ * // => []
+ * ```
+ *
+ * **Example** (Finding a squashed cause)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { squashes } from "./failuresCode.ts"
+ * import { parsedAs } from "./tryCode.ts"
+ *
+ * const file = "reader.ts"
+ * const source = "Cause.squash(cause)"
+ * const { program, comments } = parsedAs({ file, source })
+ * squashes(O.getOrThrow(program), { file, source, comments })
+ * // => [0]
+ * ```
+ *
+ * @category getters
  */
 export const squashes = nodeOffsets({
   offsets: (node) => (isMemberNamed(node, ["squash"]) && isNamed(bare(node["object"]), ["Cause"]) ? [node.start] : [])
@@ -89,9 +120,13 @@ const browserFolders: ReadonlyArray<RegExp> = [
 ]
 
 /**
+ * A file whose code runs in the browser, by its folder
+ *
+ * **Details**
+ *
  * A file whose code runs in the browser, by its folder (`browserFolders`).
  *
- * @category schemas
+ * @category models
  */
 export const BrowserCode = S.String.check(
   S.makeFilter((file: string) => A.some(browserFolders, (folder) => folder.test(file)), {
@@ -99,18 +134,29 @@ export const BrowserCode = S.String.check(
   })
 ).pipe($I.annotate("BrowserCode", { description: "A file whose code runs in the browser, by its folder" }))
 
-/** The decoded value of `BrowserCode`. */
 export type BrowserCode = typeof BrowserCode.Type
 
-/** The encoded value of `BrowserCode`, written out. */
 export declare namespace BrowserCode {
+  /**
+   * The encoded value of `BrowserCode`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
 /**
  * True for a file whose code runs in the browser, by its folder.
  *
- * @example isBrowserCode("packages/client/src/Api.atoms.ts") // true
+ * **Example** (True for a file whose code runs in the browser, by its folder)
+ *
+ * ```ts
+ * import { isBrowserCode } from "./failuresCode.ts"
+ *
+ * isBrowserCode("packages/client/src/Api.atoms.ts") // => true
+ * ```
+ *
+ * @category predicates
  */
 export const isBrowserCode = (file: string): boolean => S.is(BrowserCode)(file)
 
@@ -128,7 +174,36 @@ const globalRunners: ReadonlyArray<string> = [
  * The offset of each `Effect.run*` on the default runtime in browser code that is not a test. The forms that take the
  * services to run on (`Effect.runForkWith(services)`) are not places: they run where the caller already runs.
  *
- * @example globalRuns(program, { file: "packages/client/src/Api.atoms.ts", source, comments }) // [offset of `Effect.runFork`]
+ * **Example** (Allowing the page runtime to start work)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { globalRuns } from "./failuresCode.ts"
+ * import { parsedAs } from "./tryCode.ts"
+ *
+ * const file = "apps/store/src/web/page.ts"
+ * const source = "pageRuntime().runFork(work)"
+ * const { program, comments } = parsedAs({ file, source })
+ * const tree = O.getOrThrow(program)
+ * globalRuns({ file, source, comments })(tree)
+ * // => []
+ * ```
+ *
+ * **Example** (Finding a global browser fiber)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { globalRuns } from "./failuresCode.ts"
+ * import { parsedAs } from "./tryCode.ts"
+ *
+ * const file = "apps/store/src/web/page.ts"
+ * const source = "Effect.runFork(work)"
+ * const { program, comments } = parsedAs({ file, source })
+ * globalRuns(O.getOrThrow(program), { file, source, comments })
+ * // => [0]
+ * ```
+ *
+ * @category getters
  */
 export const globalRuns = nodeOffsets({
   readsFile: isBrowserCode,
@@ -180,7 +255,36 @@ const mergesWithExisting = (value: unknown): boolean =>
  * drops the tracer's: one whose list does not name `Logger.tracerLogger` and whose options do not say
  * `mergeWithExisting: true`. The browser's two are its own design (it plugs its exporters in later).
  *
- * @example replacedLoggers(program, { file: "apps/inventory/src/server/a.ts", source, comments }) // [offset of `Logger.layer`]
+ * **Example** (Keeping existing loggers)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { replacedLoggers } from "./failuresCode.ts"
+ * import { parsedAs } from "./tryCode.ts"
+ *
+ * const file = "reader.ts"
+ * const source = "Logger.layer([], { mergeWithExisting: true })"
+ * const { program, comments } = parsedAs({ file, source })
+ * const tree = O.getOrThrow(program)
+ * replacedLoggers({ file, source, comments })(tree)
+ * // => []
+ * ```
+ *
+ * **Example** (Finding a replacement logger)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { replacedLoggers } from "./failuresCode.ts"
+ * import { parsedAs } from "./tryCode.ts"
+ *
+ * const file = "reader.ts"
+ * const source = "Logger.layer([])"
+ * const { program, comments } = parsedAs({ file, source })
+ * replacedLoggers(O.getOrThrow(program), { file, source, comments })
+ * // => [0]
+ * ```
+ *
+ * @category getters
  */
 export const replacedLoggers = nodeOffsets({
   readsFile: P.not(isBrowserCode),
@@ -228,7 +332,36 @@ const namesAttributes = namesKey("attributes")
  * `Effect.withSpan` and the other calls that open a span (on `Effect` or `Layer`). The helpers of
  * `@beep/observability/Span` take the registry's keys alone, so the type then holds the keys.
  *
- * @example handWrittenAttributes(program, { file: "packages/x/src/a.ts", source, comments }) // [offset of `Effect.annotateCurrentSpan`]
+ * **Example** (Allowing a typed span helper)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { handWrittenAttributes } from "./failuresCode.ts"
+ * import { parsedAs } from "./tryCode.ts"
+ *
+ * const file = "reader.ts"
+ * const source = "Span.answer(1)"
+ * const { program, comments } = parsedAs({ file, source })
+ * const tree = O.getOrThrow(program)
+ * handWrittenAttributes({ file, source, comments })(tree)
+ * // => []
+ * ```
+ *
+ * **Example** (Finding an unregistered span attribute)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { handWrittenAttributes } from "./failuresCode.ts"
+ * import { parsedAs } from "./tryCode.ts"
+ *
+ * const file = "reader.ts"
+ * const source = "Effect.annotateCurrentSpan(\"answer\", 1)"
+ * const { program, comments } = parsedAs({ file, source })
+ * handWrittenAttributes(O.getOrThrow(program), { file, source, comments })
+ * // => [0]
+ * ```
+ *
+ * @category getters
  */
 export const handWrittenAttributes = nodeOffsets({
   readsFile: P.not(S.is(SpanHelpers)),
@@ -270,7 +403,36 @@ const MeterHelpers = S.Literal("packages/foundation/primitive/observability/src/
  * or another of Effect's makers in a file that is not a `.metrics.ts`, and a `Metric.withAttributes` outside
  * `@beep/observability/Meter`, whose `put` and `read` take the allowed labels alone.
  *
- * @example strayMetrics(program, { file: "packages/x/src/a.ts", source, comments }) // [offset of `Metric.counter`]
+ * **Example** (Reading a registered counter)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { strayMetrics } from "./failuresCode.ts"
+ * import { parsedAs } from "./tryCode.ts"
+ *
+ * const file = "reader.ts"
+ * const source = "meter.rows"
+ * const { program, comments } = parsedAs({ file, source })
+ * const tree = O.getOrThrow(program)
+ * strayMetrics({ file, source, comments })(tree)
+ * // => []
+ * ```
+ *
+ * **Example** (Finding a counter created outside its metrics module)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { strayMetrics } from "./failuresCode.ts"
+ * import { parsedAs } from "./tryCode.ts"
+ *
+ * const file = "reader.ts"
+ * const source = "Metric.counter(\"rows\")"
+ * const { program, comments } = parsedAs({ file, source })
+ * strayMetrics(O.getOrThrow(program), { file, source, comments })
+ * // => [0]
+ * ```
+ *
+ * @category getters
  */
 export const strayMetrics = sourceOffsets((program, file) => {
   const mayMake = S.is(MetricsFile)(file)
@@ -313,7 +475,36 @@ const importsEffectScope = (program: Node): boolean =>
  * The offset of each `Scope.make(…)` of `effect/Scope` in a file that is not a test and holds no guard: a call of
  * `Effect.onError`, `onExit`, `ensuring`, `acquireRelease` or `acquireUseRelease` with a `Scope.close` inside it.
  *
- * @example openScopes(program, { file: "apps/x/src/a.ts", source, comments }) // [offset of `Scope.make()`]
+ * **Example** (Using a managed scope)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { openScopes } from "./failuresCode.ts"
+ * import { parsedAs } from "./tryCode.ts"
+ *
+ * const file = "reader.ts"
+ * const source = "import * as Scope from \"effect/Scope\"; Effect.scoped(work)"
+ * const { program, comments } = parsedAs({ file, source })
+ * const tree = O.getOrThrow(program)
+ * openScopes({ file, source, comments })(tree)
+ * // => []
+ * ```
+ *
+ * **Example** (Finding an unguarded scope)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { openScopes } from "./failuresCode.ts"
+ * import { parsedAs } from "./tryCode.ts"
+ *
+ * const file = "reader.ts"
+ * const source = "import * as Scope from \"effect/Scope\"; Scope.make()"
+ * const { program, comments } = parsedAs({ file, source })
+ * openScopes(O.getOrThrow(program), { file, source, comments })
+ * // => [39]
+ * ```
+ *
+ * @category getters
  */
 export const openScopes = sourceOffsets((program) => {
   if (!importsEffectScope(program)) return []
@@ -325,7 +516,36 @@ export const openScopes = sourceOffsets((program) => {
 /**
  * The offset of each cause made text by `String(…)` or in a template, in a file that is not a test.
  *
- * @example causeStrings(program, { file: "a.ts", source, comments }) // [offset of `String(cause)`]
+ * **Example** (Leaving a numeric conversion alone)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { causeStrings } from "./failuresCode.ts"
+ * import { parsedAs } from "./tryCode.ts"
+ *
+ * const file = "reader.ts"
+ * const source = "String(count)"
+ * const { program, comments } = parsedAs({ file, source })
+ * const tree = O.getOrThrow(program)
+ * causeStrings({ file, source, comments })(tree)
+ * // => []
+ * ```
+ *
+ * **Example** (Finding a cause converted to plain text)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { causeStrings } from "./failuresCode.ts"
+ * import { parsedAs } from "./tryCode.ts"
+ *
+ * const file = "reader.ts"
+ * const source = "String(cause)"
+ * const { program, comments } = parsedAs({ file, source })
+ * causeStrings(O.getOrThrow(program), { file, source, comments })
+ * // => [0]
+ * ```
+ *
+ * @category getters
  */
 export const causeStrings = nodeOffsets({
   offsets: (node) => {
@@ -363,7 +583,36 @@ const doesNothing = (value: unknown): boolean => {
 /**
  * The offset of each swallow that names no log level, in a file that is not a test.
  *
- * @example swallows(program, { file: "a.ts", source, comments }) // [offset of `Effect.ignore`]
+ * **Example** (Allowing an ignored failure that is logged)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { swallows } from "./failuresCode.ts"
+ * import { parsedAs } from "./tryCode.ts"
+ *
+ * const file = "reader.ts"
+ * const source = "Effect.ignore(work, { log: \"Debug\" })"
+ * const { program, comments } = parsedAs({ file, source })
+ * const tree = O.getOrThrow(program)
+ * swallows({ file, source, comments })(tree)
+ * // => []
+ * ```
+ *
+ * **Example** (Finding an ignored failure)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { swallows } from "./failuresCode.ts"
+ * import { parsedAs } from "./tryCode.ts"
+ *
+ * const file = "reader.ts"
+ * const source = "Effect.ignore(work)"
+ * const { program, comments } = parsedAs({ file, source })
+ * swallows(O.getOrThrow(program), { file, source, comments })
+ * // => [0]
+ * ```
+ *
+ * @category getters
  */
 export const swallows = sourceOffsets((program) => {
   const nodes = nodesOf(program)
@@ -439,7 +688,15 @@ type ReportLevel = typeof ReportLevel.Type
  * The level a refusal of `status` declares (Benjamin, 2026-11-29, "a routine refusal is one log line with no stack"):
  * Warn for a 409 and a 429, Info for the rest.
  *
- * @example levelFor(409) // "Warn"
+ * **Example** (Logging a conflict at warning level)
+ *
+ * ```ts
+ * import { levelFor } from "./failuresCode.ts"
+ *
+ * levelFor(409) // => "Warn"
+ * ```
+ *
+ * @category getters
  */
 export const levelFor = (status: number): ReportLevel => (status === 409 || status === 429 ? "Warn" : "Info")
 
@@ -447,7 +704,36 @@ export const levelFor = (status: number): ReportLevel => (status === 409 || stat
  * The offset of each class whose annotations give a 4xx `httpApiStatus` and whose body does not declare
  * `[ErrorReporter.severity]` at the level its status asks for, in a file that is not a test.
  *
- * @example undeclaredRefusals(program, { file: "a.ts", source, comments }) // [offset of `class Gone`]
+ * **Example** (Leaving an ordinary class alone)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { undeclaredRefusals } from "./failuresCode.ts"
+ * import { parsedAs } from "./tryCode.ts"
+ *
+ * const file = "reader.ts"
+ * const source = "class Value {}"
+ * const { program, comments } = parsedAs({ file, source })
+ * const tree = O.getOrThrow(program)
+ * undeclaredRefusals({ file, source, comments })(tree)
+ * // => []
+ * ```
+ *
+ * **Example** (Finding a conflict without a reporting level)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { undeclaredRefusals } from "./failuresCode.ts"
+ * import { parsedAs } from "./tryCode.ts"
+ *
+ * const file = "reader.ts"
+ * const source = "class Busy extends S.TaggedError()(\"Busy\", {}, { httpApiStatus: 409 }) {}"
+ * const { program, comments } = parsedAs({ file, source })
+ * undeclaredRefusals(O.getOrThrow(program), { file, source, comments })
+ * // => [0]
+ * ```
+ *
+ * @category getters
  */
 export const undeclaredRefusals = nodeOffsets({
   offsets: (node) => {
@@ -469,7 +755,21 @@ const isText = (value: unknown): boolean => {
  * The offset of each `Effect.die` given a text (a string literal or a template), in any file, a test's too: a defect
  * is a tagged error, `Invariant` or one named for what broke, so its line has a tag to search by and a stack.
  *
- * @example stringDies(program) // [offset of each `Effect.die` given a text]
+ * **Example** (Locating a text-only defect)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { stringDies } from "./failuresCode.ts"
+ * import { parsedAs } from "./tryCode.ts"
+ *
+ * const source = "Effect.die(\"bad data\")"
+ * const { program } = parsedAs({ file: "reader.ts", source })
+ * const tree = O.getOrThrow(program)
+ * stringDies(tree)
+ * // => [0]
+ * ```
+ *
+ * @category getters
  */
 export const stringDies = (program: Node): ReadonlyArray<number> =>
   A.flatMap(nodesOf(program), (node): ReadonlyArray<number> => {

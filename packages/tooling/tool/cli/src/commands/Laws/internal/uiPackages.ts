@@ -4,6 +4,8 @@
  * its own, so a new slice's web package is UI the day its `package.json` says so, and the vendored folders are
  * named once.
  *
+ * **Details**
+ *
  * - UI: a workspace whose layer (`layerOf`, from its folder and the `beep` block of its `package.json`) is a slice's
  *   `web`, the `client` or the `review` kit, or whose family is `ui-system` (the kit and the form package: their
  *   layer, `library`, is also modeling's, so the family tells them apart); and an app's `src/web/`, never its
@@ -32,18 +34,30 @@ import { FolderPath } from "../../../Text.schema.ts"
 import { $I } from "../../../internal/identity.ts"
 import { Layer, layerOf } from "../Kinds.schema.ts"
 
-/** The kit's folder, from the root. */
+/**
+ * The kit's folder, from the root.
+ *
+ * @category constants
+ */
 export const kitFolder = "packages/foundation/ui-system/ui"
 
-/** The form package's folder, from the root. */
+/**
+ * The form package's folder, from the root.
+ *
+ * @category constants
+ */
 export const formFolder = "packages/foundation/ui-system/form"
 
 /**
+ * The kinds one UI package opens to other packages
+ *
+ * **Details**
+ *
  * The kinds one UI package opens to other packages, as its own row: the kinds another package reads of it
  * (explorations/ideal-architecture, 2026-11-30, each UI package opens the kinds others read of it). Its layer's row
  * in the registry (`exportedBy`) is the most it may open; this row is what it does.
  *
- * @category schemas
+ * @category models
  */
 export class PackageOpens extends S.Opaque<PackageOpens, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -52,8 +66,12 @@ export class PackageOpens extends S.Opaque<PackageOpens, { readonly brand: uniqu
   }).pipe($I.annotate("PackageOpens", { description: "The kinds one UI package opens to other packages" }))
 ) {}
 
-/** The encoded value of `PackageOpens`, written out. */
 export declare namespace PackageOpens {
+  /**
+   * The encoded value of `PackageOpens`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly dir: string
     readonly kinds: ReadonlyArray<string>
@@ -74,27 +92,55 @@ export const libraryOpens: ReadonlyArray<PackageOpens> = [
   PackageOpens.make({ dir: formFolder, kinds: ["rules", "value", "runtime", "atoms", "browser"] })
 ]
 
-/** The kit's vendored folders, from the kit's folder: the registry's components and hooks. */
+/**
+ * The kit's vendored folders, from the kit's folder: the registry's components and hooks.
+ *
+ * @category constants
+ */
 export const kitVendored: ReadonlyArray<string> = ["src/components", "src/hooks"]
 
 /**
  * The kit's vendored folders, from the root, each with its closing slash: what every law that leaves them out reads.
  *
- * @example vendoredFolders // ["packages/foundation/ui-system/ui/src/components/", "packages/foundation/ui-system/ui/src/hooks/"]
+ * **Example** (Recognizing the two vendored UI folders)
+ *
+ * ```ts
+ * import { vendoredFolders } from "./uiPackages.ts"
+ *
+ * vendoredFolders // => ["packages/foundation/ui-system/ui/src/components/", "packages/foundation/ui-system/ui/src/hooks/"]
+ * ```
+ *
+ * @category constants
  */
 export const vendoredFolders: ReadonlyArray<string> = A.map(kitVendored, (folder) => `${kitFolder}/${folder}/`)
 
 /**
  * The vendored folders as git pathspecs that leave them out of a listing.
  *
- * @example vendoredPathspecs // [":!packages/foundation/ui-system/ui/src/components", ":!packages/foundation/ui-system/ui/src/hooks"]
+ * **Example** (Excluding the registry components and hooks from Git listings)
+ *
+ * ```ts
+ * import { vendoredPathspecs } from "./uiPackages.ts"
+ *
+ * vendoredPathspecs // => [":!packages/foundation/ui-system/ui/src/components", ":!packages/foundation/ui-system/ui/src/hooks"]
+ * ```
+ *
+ * @category constants
  */
 export const vendoredPathspecs: ReadonlyArray<string> = A.map(kitVendored, (folder) => `:!${kitFolder}/${folder}`)
 
 /**
  * Whether a file, from the root, is in the kit's vendored folders.
  *
- * @example isVendoredUi("packages/foundation/ui-system/ui/src/components/button.tsx") // true
+ * **Example** (Whether a file, from the root, is in the kit's vendored folders)
+ *
+ * ```ts
+ * import { isVendoredUi } from "./uiPackages.ts"
+ *
+ * isVendoredUi("packages/foundation/ui-system/ui/src/components/button.tsx") // => true
+ * ```
+ *
+ * @category predicates
  */
 export const isVendoredUi = (file: string): boolean => A.some(vendoredFolders, (folder) => Str.startsWith(folder)(file))
 
@@ -104,6 +150,8 @@ export const isVendoredUi = (file: string): boolean => A.some(vendoredFolders, (
  * `screenPackages` (`apps/inventory/vite.config.ts`) names five packages, the form package
  * (`packages/foundation/ui-system/form`, which holds `Form.component.tsx`) among them, and this list does not read
  * it, nor the client. Whether it should is a change to what the law finds, left for its own pull request.
+ *
+ * @category constants
  */
 export const screenFolders: ReadonlyArray<string> = [
   "apps/inventory/src/web/",
@@ -113,7 +161,11 @@ export const screenFolders: ReadonlyArray<string> = [
   "packages/catalog/web/src/"
 ]
 
-/** What the fast-refresh ban does not read inside `screenFolders`: the vendored folders, whose exports their registry sets. */
+/**
+ * What the fast-refresh ban does not read inside `screenFolders`: the vendored folders, whose exports their registry sets.
+ *
+ * @category constants
+ */
 export const fastRefreshLeftOut: ReadonlyArray<string> = vendoredFolders
 
 /** The layers whose package is UI whatever its family. */
@@ -126,9 +178,13 @@ const uiFamily = "ui-system"
 const appWeb = "src/web/"
 
 /**
+ * A workspace whose files are UI, and where they are
+ *
+ * **Details**
+ *
  * A UI package: the workspace, its layer, and the folder its UI files are in.
  *
- * @category schemas
+ * @category models
  */
 export class UiPackage extends S.Opaque<UiPackage, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -143,8 +199,12 @@ export class UiPackage extends S.Opaque<UiPackage, { readonly brand: unique symb
   }).pipe($I.annotate("UiPackage", { description: "A workspace whose files are UI, and where they are" }))
 ) {}
 
-/** The encoded value of `UiPackage`, written out. */
 export declare namespace UiPackage {
+  /**
+   * The encoded value of `UiPackage`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly dir: string
     readonly layer: Layer.Encoded
@@ -156,7 +216,17 @@ export declare namespace UiPackage {
  * The UI package a workspace is, if it is one, from its folder (from the root) and its `beep` block. An app is given
  * its `src/web/` whether or not it has one; `uiPackages` keeps it only where it does.
  *
- * @example uiPackageOf({ dir: "packages/catalog/web", family: O.some("context"), layer: O.some("web") }) // O.some(folder "packages/catalog/web/")
+ * **Example** (Finding the source folder of a web workspace)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { uiPackageOf } from "./uiPackages.ts"
+ *
+ * const ui = uiPackageOf({ dir: "packages/catalog/web", layer: O.some("web"), family: O.some("context") })
+ * O.map(ui, (entry) => entry.folder) // => O.some("packages/catalog/web/")
+ * ```
+ *
+ * @category getters
  */
 export const uiPackageOf = (workspace: {
   readonly dir: string
@@ -176,7 +246,16 @@ export const uiPackageOf = (workspace: {
 /**
  * Where a UI package's source is, from the root: an app's `src/web/` (its UI folder already), a package's `src/`.
  *
- * @example sourceRootOf(UiPackage.make({ dir: "packages/review/", layer: "review", folder: "packages/review/" })) // "packages/review/src/"
+ * **Example** (Resolving a review package’s source root)
+ *
+ * ```ts
+ * import { UiPackage } from "./uiPackages.ts"
+ * import { sourceRootOf } from "./uiPackages.ts"
+ *
+ * sourceRootOf(UiPackage.make({ dir: "packages/review/", layer: "review", folder: "packages/review/" })) // => "packages/review/src/"
+ * ```
+ *
+ * @category getters
  */
 export const sourceRootOf = (ui: UiPackage): string => (Layer.is.app(ui.layer) ? ui.folder : `${ui.dir}src/`)
 
@@ -186,7 +265,7 @@ const byFolder: Order.Order<UiPackage> = Order.mapInput(Order.String, (ui: UiPac
  * Every UI package of the repository, in the order of their folders, read from what the workspaces declare. An app
  * with no `src/web/` holds no UI and is left out.
  *
- * @category rules
+ * @category programs
  */
 export const uiPackages = Effect.fn("uiPackages.uiPackages")(function* (): Effect.fn.Return<
   ReadonlyArray<UiPackage>,
@@ -216,10 +295,36 @@ export const uiPackages = Effect.fn("uiPackages.uiPackages")(function* (): Effec
 /**
  * Whether a file, from the root, is UI: inside a UI package's folder and outside the vendored folders.
  *
- * @example isUiFile("packages/catalog/web/src/Notices/Notices.rules.ts", packages) // true
+ * @category predicates
  */
 export const isUiFile: {
+  /**
+   * Data-last. Including a registered web package and excluding another package.
+   *
+   * **Example** (Including a registered web package and excluding another package)
+   *
+   * ```ts
+   * import { isUiFile, UiPackage } from "./uiPackages.ts"
+   *
+   * const ui = UiPackage.make({ dir: "packages/catalog/web/", folder: "packages/catalog/web/", layer: "web" })
+   * isUiFile([ui])("packages/catalog/web/src/Notices/Notices.rules.ts") // => true
+   * isUiFile([ui])("packages/catalog/domain/src/Models.ts") // => false
+   * ```
+   */
   (packages: ReadonlyArray<UiPackage>): (file: string) => boolean
+  /**
+   * Data-first. Including a registered web package and excluding another package.
+   *
+   * **Example** (Including a registered web package and excluding another package)
+   *
+   * ```ts
+   * import { isUiFile, UiPackage } from "./uiPackages.ts"
+   *
+   * const ui = UiPackage.make({ dir: "packages/catalog/web/", folder: "packages/catalog/web/", layer: "web" })
+   * isUiFile("packages/catalog/web/src/Notices/Notices.rules.ts", [ui]) // => true
+   * isUiFile("packages/catalog/domain/src/Models.ts", [ui]) // => false
+   * ```
+   */
   (file: string, packages: ReadonlyArray<UiPackage>): boolean
 } = dual(
   2,

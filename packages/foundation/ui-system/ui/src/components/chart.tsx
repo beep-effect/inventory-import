@@ -1,5 +1,6 @@
 /**
- * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 3); no longer as its registry has it.
+ * Shares series labels, icons and theme colors between a responsive chart, its tooltip and its legend. Each
+ * chart scopes its color variables to its own container.
  *
  * @packageDocumentation
  */
@@ -23,6 +24,11 @@ const THEMES = { light: "", dark: ".dark" } as const
 const INITIAL_DIMENSION = { width: 320, height: 200 } as const
 type TooltipNameType = number | string
 
+/**
+ * Maps series keys to their display labels, icons and fixed or theme-specific colors.
+ *
+ * @category models
+ */
 export type ChartConfig = Record<
   string,
   {
@@ -314,7 +320,7 @@ function ChartLegendContent({
   )
 }
 
-// Helper to extract item config from a payload.
+// Use the first string found at `payload[key]` or `payload.payload[key]` as the config key, in that order. Use `key` if neither is a string or if the selected key is absent from the config.
 const getPayloadConfigFromPayload: {
   (payload: unknown, key: string): (config: ChartConfig) => ChartConfig[string] | undefined
   (config: ChartConfig, payload: unknown, key: string): ChartConfig[string] | undefined
@@ -343,4 +349,41 @@ const getPayloadConfigFromPayload: {
   return configLabelKey in config ? config[configLabelKey] : config[key]
 })
 
-export { ChartContainer, ChartTooltip, ChartTooltipContent, ChartLegend, ChartLegendContent, ChartStyle }
+export {
+  /**
+   * View a responsive chart whose series share the container’s labels and colors.
+   *
+   * @category constructors
+   */
+  ChartContainer,
+  /**
+   * Inspect the values associated with an active point in the chart.
+   *
+   * @category constructors
+   */
+  ChartTooltip,
+  /**
+   * Read series labels, indicators and values for the active point.
+   *
+   * @category constructors
+   */
+  ChartTooltipContent,
+  /**
+   * Identify the data series represented in the chart.
+   *
+   * @category constructors
+   */
+  ChartLegend,
+  /**
+   * Match a series to its legend entry by the configured label and marker.
+   *
+   * @category constructors
+   */
+  ChartLegendContent,
+  /**
+   * Apply the configured series colors to one chart across its supported themes.
+   *
+   * @category constructors
+   */
+  ChartStyle
+}

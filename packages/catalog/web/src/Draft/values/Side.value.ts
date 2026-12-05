@@ -12,7 +12,15 @@ import { RowDecision as DecisionValue } from "@inventory/catalog-contract/Import
 
 import { $I } from "../../internal/identity.ts"
 
-/** One decision of one row, the person's, that the server is not known to have. */
+/**
+ * One decision of the person's that the server is not known to hold
+ *
+ * **Details**
+ *
+ * One decision of one row, the person's, that the server is not known to have.
+ *
+ * @category models
+ */
 export class Side extends S.Opaque<Side, { readonly brand: unique symbol }>()(
   S.Struct({
     decision: S.Option(DecisionValue).annotateKey({ description: "The person's decision, or its take-back" }),
@@ -42,6 +50,11 @@ export class Side extends S.Opaque<Side, { readonly brand: unique symbol }>()(
   }
 }
 export declare namespace Side {
+  /**
+   * The encoded form accepted by the `Side` schema.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly decision: O.Option<DecisionValue.Encoded>
     readonly madeOn: number
@@ -54,5 +67,9 @@ export declare namespace Side {
   }
 }
 
-/** The person's decisions, one a row. */
+/**
+ * The person's decisions, one a row.
+ *
+ * @category models
+ */
 export type Sides = Readonly<Record<string, Side>>

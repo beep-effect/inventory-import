@@ -14,6 +14,8 @@ import type { DataTableFeatures } from "@inventory/ui/components/data-table/data
  * A table's column as the filter control reads it, with the review's own filter state behind it: the control asks
  * the column which values are picked and tells it the next ones, and the region keeps them (`facetPicked`); the
  * rows are filtered by the region's atom, not by the table.
+ *
+ * @category constructors
  */
 export const facetColumn = <TData extends RowData>(input: {
   readonly table: Table<DataTableFeatures, TData>

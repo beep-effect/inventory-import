@@ -1,6 +1,6 @@
 /**
  * The archive a workbook is: what the first bytes say the file is, and the passes over its parts with Effect's zip
- * reader. This file reads with `effect/encoding/Zip` and internal/writer.ts writes with it; nothing else imports it. The reader goes through local headers in order
+ * reader. Both the reader and `archiveOf` use the same zip codec. The reader goes through local headers in order
  * and never reads the central directory, so one path met twice is refused: Excel would open the entry the
  * directory names, and a file could otherwise show two readers two workbooks. Caps are counted as bytes are
  * inflated, never taken from the sizes a file declares.
@@ -23,11 +23,17 @@ import type { XlsxContainer } from "../XlsxDiagnostic.schema.ts"
 import { DamagedArchive, DuplicatePart, LimitExceeded, XlsxFatal } from "../XlsxDiagnostic.schema.ts"
 import type { XlsxReadOptions } from "../XlsxOptions.schema.ts"
 
-/** A byte cap as a safe numeric comparison bound. */
+/** A byte cap as a safe numeric comparison bound.
+ *
+ * @category converting
+ */
 export const bytesOf = (size: ByteSize.ByteSize): number =>
   O.getOrElse(ByteSize.toNumber(size), () => Number.MAX_SAFE_INTEGER)
 
-/** A finding that stops a read, as the failure of an engine step. */
+/** A finding that stops a read, as the failure of an engine step.
+ *
+ * @category constructors
+ */
 export const stop = (finding: XlsxFatal["finding"]): XlsxFatal => XlsxFatal.make({ finding })
 
 const startsWith: {
@@ -48,7 +54,10 @@ const wide = (name: string): string => {
 const zipMagic = [0x50, 0x4b, 0x03, 0x04]
 const oleMagic = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]
 
-/** What a file is, from its first bytes and the names inside. Reads no part. */
+/** What a file is, from its first bytes and the names inside. Reads no part.
+ *
+ * @category getters
+ */
 export const sniffContainer = (bytes: Uint8Array): XlsxContainer => {
   const zip = startsWith(bytes, zipMagic)
   if (!zip && !startsWith(bytes, oleMagic)) return "NotAnArchive"
@@ -88,6 +97,8 @@ const joined: {
 /**
  * The first pass: every part inflated and counted against the caps, every path checked for a repeat, and the parts
  * `keep` asks for held. A part that is not kept is inflated and let go.
+ *
+ * @category programs
  */
 export const census = Effect.fnUntraced(function* (input: {
   readonly bytes: Uint8Array
@@ -142,7 +153,10 @@ export const census = Effect.fnUntraced(function* (input: {
   return { paths, kept: HashMap.fromIterable(kept) }
 })
 
-/** A later pass: the named parts held, every other part skipped. The census has already counted them all. */
+/** A later pass: the named parts held, every other part skipped. The census has already counted them all.
+ *
+ * @category programs
+ */
 export const collect = Effect.fnUntraced(function* (input: {
   readonly bytes: Uint8Array
   readonly wanted: (path: string) => boolean
@@ -178,6 +192,8 @@ export const collect = Effect.fnUntraced(function* (input: {
 /**
  * The parts `wanted` asks for, each as its path and the stream of its inflated bytes, in the order the archive holds
  * them. A body must be read before the next part is pulled, which `Stream.flatMap` and `Stream.mapEffect` do.
+ *
+ * @category programs
  */
 export const bodiesOf = (input: { readonly bytes: Uint8Array; readonly wanted: (path: string) => boolean }) =>
   entriesOf(input.bytes).pipe(

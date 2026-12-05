@@ -15,6 +15,8 @@ import { ViewOperator } from "./ViewOperator.value.ts"
 /**
  * The closed set of comparisons per type of column. A catalog may allow fewer for a column, never more: a boolean is
  * only ever "is yes" or "is no", and a list column is compared only with its own values.
+ *
+ * @category constants
  */
 export const operatorsFor: Readonly<Record<ColumnType, ReadonlyArray<ViewOperator>>> = {
   Text: ["iLike", "notILike", "eq", "ne"],
@@ -24,8 +26,14 @@ export const operatorsFor: Readonly<Record<ColumnType, ReadonlyArray<ViewOperato
 }
 
 /**
- * A column offers only the comparisons its type allows: a boolean column offering `gt` would offer the assistant a
- * filter it always refuses (decision 2026-12-01, schemas that admit states the code never builds are tightened).
+ * Checks every offered comparison against the column type. A boolean column offering a greater-than filter would
+ * let the assistant construct a request the server must refuse.
+ *
+ * **Details**
+ *
+ * decision: 2026-12-01-schemas-admitting-impossible-states-tightened-stored-data-read-leniently
+ *
+ * @category predicates
  */
 export const offersWhatItsTypeAllows = S.makeFilter(
   (column: { readonly type: ColumnType; readonly operators: ReadonlyArray<ViewOperator> }) =>
@@ -38,7 +46,11 @@ export const offersWhatItsTypeAllows = S.makeFilter(
   }
 )
 
-/** Only a select column has values to choose from: any other column sends `values: []`. */
+/**
+ * Only a select column has values to choose from: any other column sends `values: []`.
+ *
+ * @category predicates
+ */
 export const valuesOnlyOnSelect = S.makeFilter(
   (column: { readonly type: ColumnType; readonly values: ReadonlyArray<string> }) =>
     ColumnType.is.Select(column.type) || A.isReadonlyArrayEmpty(column.values),
@@ -49,7 +61,15 @@ export const valuesOnlyOnSelect = S.makeFilter(
   }
 )
 
-/** One column of a table as the assistant may use it: what it is called, what it holds and what it allows. */
+/**
+ * One column of a table as the assistant may use it
+ *
+ * **Details**
+ *
+ * One column of a table as the assistant may use it: what it is called, what it holds and what it allows.
+ *
+ * @category models
+ */
 export class CatalogColumn extends S.Opaque<CatalogColumn, { readonly brand: unique symbol }>()(
   S.Struct({
     id: ColumnId,
@@ -70,8 +90,12 @@ export class CatalogColumn extends S.Opaque<CatalogColumn, { readonly brand: uni
     .pipe($I.annotate("CatalogColumn", { description: "One column of a table as the assistant may use it" }))
 ) {}
 
-/** The encoded value of `CatalogColumn`, written out. */
 export declare namespace CatalogColumn {
+  /**
+   * The encoded value of `CatalogColumn`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly id: ColumnId.Encoded
     readonly label: string

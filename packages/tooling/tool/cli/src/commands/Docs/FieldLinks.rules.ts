@@ -26,7 +26,11 @@ type Definition = (typeof linkFields)[number]
 const missing = (reason: string) => FieldTarget.cases.Missing.make({ reason })
 const decodeId = S.decodeUnknownOption(DocumentIdentifier)
 
-/** Resolve the written kind before applying the field's target restriction. */
+/**
+ * Resolve the written kind before applying the field's target restriction.
+ *
+ * @category getters
+ */
 export const resolveIdentifier = (input: {
   readonly value: string
   readonly byPath: Documents
@@ -133,7 +137,11 @@ const edgesOf = (input: {
   })
 }
 
-/** Every declared link field written by a document. */
+/**
+ * Every declared link field written by a document.
+ *
+ * @category getters
+ */
 export const fieldEdges = (input: {
   readonly document: Document
   readonly byPath: Documents
@@ -173,7 +181,11 @@ export const fieldEdges = (input: {
   })
 }
 
-/** The reason a field does not resolve, together with its permitted target kinds. */
+/**
+ * The reason a field does not resolve, together with its permitted target kinds.
+ *
+ * @category getters
+ */
 export const fieldIssue = (edge: Edge.Field): O.Option<string> => {
   const target = edge.target
   if (FieldTarget.guards.Resolved(target)) return O.none()

@@ -2,6 +2,8 @@
  * The lift (report 14 section 4): one decoded record becomes triples, by following the marks on its schema. The marks
  * are read with the same reader gate 5 uses.
  *
+ * **Details**
+ *
  * Do not break: the lift names no record, class, property or concept of its own. Every IRI it writes comes from a
  * mark on the record it is given, from the vocabulary it is given, or from the record's own values; a lift that wrote
  * a grant for every member whatever the mark said would pass a test on the real `Member` and be wrong, which is why
@@ -55,6 +57,10 @@ import {
 const isIri = S.is(Iri)
 
 /**
+ * A record whose marks the lift cannot follow.
+ *
+ * **Details**
+ *
  * The lift cannot follow a record's marks. `field` is the field it stopped at, or none when the record itself is the
  * trouble; `reason` says what the mark or the value lacks.
  *
@@ -68,8 +74,12 @@ export class LiftRefused extends S.TaggedError<LiftRefused, { readonly brand: un
   },
   { description: "A record whose marks the lift cannot follow." }
 ) {}
-/** `LiftRefused` on the wire. */
 export declare namespace LiftRefused {
+  /**
+   * `LiftRefused` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "LiftRefused"
     readonly field: O.Option<string>
@@ -78,6 +88,10 @@ export declare namespace LiftRefused {
 }
 
 /**
+ * Vocabulary and tenancy context for lifting a record
+ *
+ * **Details**
+ *
  * What the lift is given beside the record: the decoded vocabulary, the prefix its CURIEs carry, the class whose
  * instances are tenants, which decides the one field a record's IRIs take their organization from (section 4.1), and
  * the organization given beside the rows, for a record that has no such field.
@@ -85,6 +99,8 @@ export declare namespace LiftRefused {
  * `organization` is none for a record that names its own tenant, and the lift refuses one given for it: two sources of
  * the organization could disagree. The People page's `Person` names none, since the page lists one organization's
  * members, so its caller gives it (decision 149; reversing that decision changes this field alone).
+ *
+ * @category models
  */
 export class LiftContext extends S.Opaque<LiftContext, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -93,8 +109,12 @@ export class LiftContext extends S.Opaque<LiftContext, { readonly brand: unique 
     organization: S.Option(S.String).pipe(S.annotateKey({ description: "The organization supplied beside the rows" }))
   }).pipe($I.annotate("LiftContext", { description: "Vocabulary and tenancy context for lifting a record" }))
 ) {}
-/** `LiftContext` on the wire. */
 export declare namespace LiftContext {
+  /**
+   * `LiftContext` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly vocabulary: ProjectContext.Encoded["vocabulary"]
     readonly prefix: string
@@ -530,19 +550,64 @@ const pathTriples: {
  * what each path creates. A field that names the record's own class is its id and is in the IRI; a field that stands
  * for no term states nothing.
  *
+ * **Details**
+ *
  * It fails with `LiftRefused` when the record names no class or one that stores no id, when not exactly one field is
  * its id, when its tenant is not named by exactly one field or given beside it (and not both), when a field is
  * unmarked, when a mark cannot be followed, when a path's node or a link's object is of a class that stores no id, or
  * when a literal's value is not one its datatype writes. A path ending in an attribute that reuses a node two fields
  * fill, or fixes a concept on it, states nothing and is not refused (decision 178).
+ * Lifting a member creates triples for its tenant, its role grant and the name of its tenant.
  *
- * @example lift(context, Member, member) // seven triples: the member, its tenant, the grant its role is, the tenant's name
+ * @category converting
  */
 export const lift: {
+  /**
+   * Data-last. Reading membership triples from a decoded member.
+   *
+   * **Example** (Reading membership triples from a decoded member)
+   *
+   * ```ts
+   * import { lift } from "./Lift.rules.ts"
+   * import { threadContext } from "./Thread.rules.ts"
+   * import { Member } from "@inventory/kernel/Member"
+   * import * as S from "effect/Schema"
+   * import * as Effect from "effect/Effect"
+   *
+   * const context = await Effect.runPromise(threadContext)
+   * const member = await Effect.runPromise(S.decodeEffect(Member)({
+   *   id: "test_RaviWorks", name: "Ravi Example", role: "admin",
+   *   organizationId: "test_ExampleWorks", organizationName: "Example Works (test)"
+   * }))
+   * const triples = await Effect.runPromise(lift(Member, member)(context))
+   * triples.length // => 7
+   * ```
+   */
   <Record extends S.Top & { readonly EncodingServices: never }>(
     record: Record,
     value: Record["Type"]
   ): (context: LiftContext) => Effect.Effect<ReadonlyArray<Triple>, LiftRefused>
+  /**
+   * Data-first. Reading membership triples from a decoded member.
+   *
+   * **Example** (Reading membership triples from a decoded member)
+   *
+   * ```ts
+   * import { lift } from "./Lift.rules.ts"
+   * import { threadContext } from "./Thread.rules.ts"
+   * import { Member } from "@inventory/kernel/Member"
+   * import * as S from "effect/Schema"
+   * import * as Effect from "effect/Effect"
+   *
+   * const context = await Effect.runPromise(threadContext)
+   * const member = await Effect.runPromise(S.decodeEffect(Member)({
+   *   id: "test_RaviWorks", name: "Ravi Example", role: "admin",
+   *   organizationId: "test_ExampleWorks", organizationName: "Example Works (test)"
+   * }))
+   * const triples = await Effect.runPromise(lift(context, Member, member))
+   * triples.length // => 7
+   * ```
+   */
   <Record extends S.Top & { readonly EncodingServices: never }>(
     context: LiftContext,
     record: Record,

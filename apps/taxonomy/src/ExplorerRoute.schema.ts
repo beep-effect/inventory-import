@@ -8,7 +8,11 @@
 import * as S from "effect/Schema"
 import * as Route from "effect/ui/Route"
 
-/** The browse root, term details, entity graph and a path that the browser could not read. */
+/**
+ * The page represented by a browser history entry. It can open the browse root, term details, the entity graph, or the fallback for an unreadable path.
+ *
+ * @category models
+ */
 export const ExplorerRoute = Route.union({
   Home: Route.make("/"),
   Details: Route.make("/term/:id", { params: { id: S.NonEmptyString } }),
@@ -16,5 +20,4 @@ export const ExplorerRoute = Route.union({
   NotFound: Route.make("/*")
 })
 
-/** The page represented by a browser history entry. */
 export type ExplorerRoute = typeof ExplorerRoute.Type

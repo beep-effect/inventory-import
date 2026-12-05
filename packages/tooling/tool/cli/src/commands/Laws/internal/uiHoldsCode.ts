@@ -5,6 +5,8 @@
  * says is read. No import is resolved and no type is asked for, so where the syntax cannot tell what an export is, the
  * export passes, never refused on a guess.
  *
+ * **Details**
+ *
  * Each exported value is one of these, the first that holds:
  *
  * - `Error`: a class whose superclass is made by a `TaggedError` (`S.TaggedError<X>()("X", {})`). It passes in every
@@ -95,9 +97,13 @@ import { child, isNode, nameOf, nodes, parsedAs, syntaxNodeTypes } from "./tryCo
 import { CapitalName, ComponentExport, uiComponentsOf } from "./uiComponentsCode.ts"
 
 /**
+ * What one exported value of a UI file is, by its syntax
+ *
+ * **Details**
+ *
  * What one exported value of a UI file is, as its syntax tells it: see the module's header.
  *
- * @category schemas
+ * @category models
  */
 export const ExportForm = LiteralKit([
   "Error",
@@ -112,15 +118,14 @@ export const ExportForm = LiteralKit([
   "Value"
 ]).pipe($I.annotate("ExportForm", { description: "What one exported value of a UI file is, by its syntax" }))
 
-/**
- * The decoded value of `ExportForm`.
- *
- * @category models
- */
 export type ExportForm = typeof ExportForm.Type
 
-/** The encoded value of `ExportForm`, written out. */
 export declare namespace ExportForm {
+  /**
+   * The encoded value of `ExportForm`, written out.
+   *
+   * @category models
+   */
   export type Encoded =
     | "Error"
     | "HandedOn"
@@ -135,19 +140,26 @@ export declare namespace ExportForm {
 }
 
 /**
+ * What an exported value of a UI file is by its own syntax
+ *
+ * **Details**
+ *
  * The forms an export has by its own syntax: every form but a hand-on, which is read where it is declared.
  *
- * @category schemas
+ * @category models
  */
 export const OwnForm = ExportForm.omit(["HandedOn"]).pipe(
   $I.annotate("OwnForm", { description: "What an exported value of a UI file is by its own syntax" })
 )
 
-/** The decoded value of `OwnForm`. */
 export type OwnForm = typeof OwnForm.Type
 
-/** The encoded value of `OwnForm`, written out. */
 export declare namespace OwnForm {
+  /**
+   * The encoded value of `OwnForm`, written out.
+   *
+   * @category models
+   */
   export type Encoded = Exclude<ExportForm.Encoded, "HandedOn">
 }
 
@@ -161,11 +173,15 @@ const HookForm = ExportForm.pick(["Hook", "Context"])
 const UnseenComponentForm = ExportForm.pick(["Value", "Jsx"])
 
 /**
+ * One value a UI file exports, and what it is
+ *
+ * **Details**
+ *
  * One value a UI file exports: the name it leaves under (`default` for the default export, `*` for `export * from`),
  * its line, and what it is: a value the file declares (`Own`, with what its syntax tells it is), or one it hands on
  * from another module (`HandedOn`, with the specifier it comes from, which only a hand-on has).
  *
- * @category schemas
+ * @category models
  */
 export const UiExport = S.TaggedUnion({
   Own: {
@@ -180,13 +196,26 @@ export const UiExport = S.TaggedUnion({
   }
 }).pipe($I.annotate("UiExport", { description: "One value a UI file exports, and what it is" }))
 
-/** The decoded value of `UiExport`. */
 export type UiExport = typeof UiExport.Type
 
-/** The encoded value of `UiExport` and of each member, written out. */
 export declare namespace UiExport {
+  /**
+   * Narrows `UiExport` to records whose `_tag` is `"Own"`.
+   *
+   * @category models
+   */
   export type Own = Extract<UiExport, { readonly _tag: "Own" }>
+  /**
+   * The wire representation of the `Own` case of `UiExport` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Own {
+    /**
+     * The `Own` case of `UiExport` in its serialized form, with `name`, `line`, `form`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Own"
       readonly name: string
@@ -194,8 +223,23 @@ export declare namespace UiExport {
       readonly form: OwnForm.Encoded
     }
   }
+  /**
+   * Narrows `UiExport` to records whose `_tag` is `"HandedOn"`.
+   *
+   * @category models
+   */
   export type HandedOn = Extract<UiExport, { readonly _tag: "HandedOn" }>
+  /**
+   * The wire representation of the `HandedOn` case of `UiExport` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace HandedOn {
+    /**
+     * The `HandedOn` case of `UiExport` in its serialized form, with `name`, `line`, `from`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "HandedOn"
       readonly name: string
@@ -203,13 +247,18 @@ export declare namespace UiExport {
       readonly from: string
     }
   }
+  /**
+   * The encoded form accepted by the `UiExport` schema.
+   *
+   * @category models
+   */
   export type Encoded = Own.Encoded | HandedOn.Encoded
 }
 
 /**
  * Whether an export is handed on from another module.
  *
- * @category guards
+ * @category predicates
  */
 export const isHandedOn = UiExport.guards.HandedOn
 
@@ -484,8 +533,22 @@ const byLine: Order.Order<UiExport> = Order.mapInput(Order.Number, (found: UiExp
  * Every value a UI file's tree exports, in the order of their lines, each with what its syntax tells it is. `file`
  * says whether components are read: only a `.tsx` declares one.
  *
- * @example uiExportsOf({ file: "a.rules.ts", program, source: "export const limit = 3" }) // [limit, line 1, constant]
- * @category rules
+ * **Example** (Locating an exported constant in a rules module)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import * as O from "effect/Option"
+ * import { parsedAs } from "./tryCode.ts"
+ * import { uiExportsOf } from "./uiHoldsCode.ts"
+ *
+ * const file = "sample.ts"
+ * const source = "export const limit = 3"
+ * const parsed = parsedAs({ file, source })
+ * const program = O.getOrThrow(parsed.program)
+ * A.map(uiExportsOf({ file, program, source }), (item) => [item.name, item.line]) // => [["limit", 1]]
+ * ```
+ *
+ * @category getters
  */
 export const uiExportsOf = ({
   file,
@@ -661,11 +724,38 @@ const refusedForms: (holds: UiHolds) => ReadonlyArray<ExportForm> = UiHolds.matc
 /**
  * Whether a file whose row says `holds`, and whose ending is `ending`, refuses one of its exports: see the header.
  *
- * @example refusedIn({ holds: "Functions", ending: "rules" })(UiExport limit, constant) // true
- * @category rules
+ * @category predicates
  */
 export const refusedIn: {
+  /**
+   * Data-last. Refusing a constant in a module reserved for functions.
+   *
+   * **Example** (Refusing a constant in a module reserved for functions)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import * as Result from "effect/Result"
+   * import { refusedIn, uiExportsIn } from "./uiHoldsCode.ts"
+   *
+   * const items = Result.getOrThrow(uiExportsIn({ file: "a.rules.ts", source: "export const limit = 3" }))
+   * A.map(items, refusedIn({ holds: "Functions", ending: "rules" })) // => [true]
+   * ```
+   */
   (row: { readonly holds: UiHolds; readonly ending: string }): (exported: UiExport) => boolean
+  /**
+   * Data-first. Refusing a constant in a module reserved for functions.
+   *
+   * **Example** (Refusing a constant in a module reserved for functions)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import * as Result from "effect/Result"
+   * import { refusedIn, uiExportsIn } from "./uiHoldsCode.ts"
+   *
+   * const items = Result.getOrThrow(uiExportsIn({ file: "a.rules.ts", source: "export const limit = 3" }))
+   * A.map(items, (item) => refusedIn(item, { holds: "Functions", ending: "rules" })) // => [true]
+   * ```
+   */
   (exported: UiExport, row: { readonly holds: UiHolds; readonly ending: string }): boolean
 } = dual(2, (exported: UiExport, { holds, ending }: { readonly holds: UiHolds; readonly ending: string }): boolean => {
   if (UiHolds.is.Machine(holds) || (!isHandedOn(exported) && OwnForm.is.Error(exported.form))) return false
@@ -688,8 +778,18 @@ export const refusedIn: {
  * Every value a UI file exports, or where and why it was not read: one the scan before parsing refuses or the parser
  * cannot read is never passed as a file that exports nothing.
  *
- * @example uiExportsIn({ file: "a.rules.ts", source: "export const limit = 3" }) // Result.succeed([limit])
- * @category rules
+ * **Example** (Reading an exported constant from source text)
+ *
+ * ```ts
+ * import * as Result from "effect/Result"
+ * import * as A from "effect/Array"
+ * import { uiExportsIn } from "./uiHoldsCode.ts"
+ *
+ * const items = Result.getOrThrow(uiExportsIn({ file: "a.rules.ts", source: "export const limit = 3" }))
+ * A.map(items, (item) => item.name) // => ["limit"]
+ * ```
+ *
+ * @category getters
  */
 export const uiExportsIn = ({
   file,

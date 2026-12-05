@@ -4,6 +4,8 @@
  * reached through it alone, for the stage being deployed. Everything that differs between stages comes from the
  * stage's plan (`InfraStage`), never from the stage's name read here.
  *
+ * **Details**
+ *
  * Must not break: production is never seeded and never answers on `workers.dev`; the sign-in secret is minted by
  * the stack and never written anywhere a person can read; a model key reaches only a stage whose plan names one; a
  * stage with test accounts never takes the repository's password for them, and no workflow log ever shows the one
@@ -22,6 +24,7 @@ import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 
 import * as Cloudflare from "@alchemy.run/cloudflare"
 import * as DomainCloudflare from "@alchemy.run/domain/Cloudflare"
@@ -47,6 +50,7 @@ import { opEnvReferences } from "./OpReferences.stack.ts"
 import {
   AuthAccessPlan,
   AuthIntegrationStageName,
+  Hostname,
   PlanSource,
   StagePlan,
   TelemetrySource,
@@ -76,8 +80,7 @@ import {
 } from "./internal/staging.ts"
 
 /**
- * The model the app asks, and the one it falls back to. The same two values as `apps/inventory/wrangler.jsonc`,
- * which local development reads; a deployed stage reads these.
+ * The primary and fallback models for deployed stages. The local Worker configuration uses the same pair.
  */
 const modelIds = { AI_MODEL: "anthropic/claude-haiku-5.5", AI_FALLBACK_MODELS: "google/gemini-3.8-flash" } as const
 
@@ -106,7 +109,7 @@ const configuredTestPassword = (stage: string) => {
  * reads it from the app's git-ignored `.dev.vars`, so a restart of `bun run dev` keeps every person signed in and the
  * secret is never kept in Alchemy's state on disk. None, and on every deployed stage, the stack mints its own.
  *
- * @category references
+ * @category services
  */
 export const GivenSignInSecret = Context.Reference<O.Option<Redacted.Redacted<string>>>($I.id("GivenSignInSecret"), {
   defaultValue: O.none
@@ -118,7 +121,7 @@ export const GivenSignInSecret = Context.Reference<O.Option<Redacted.Redacted<st
  * Alchemy's state on disk. Each one given wins over the stack's own setting of that name, as `.dev.vars` won over
  * `wrangler.jsonc` when Vite ran the Worker alone. A deployed stage never reads them.
  *
- * @category references
+ * @category services
  */
 export const GivenLocalSettings = Context.Reference<R.ReadonlyRecord<string, Redacted.Redacted<string>>>(
   $I.id("GivenLocalSettings"),
@@ -132,7 +135,7 @@ export const GivenLocalSettings = Context.Reference<R.ReadonlyRecord<string, Red
  * False, and every start is a new, empty app (`bun run beep infra dev`, which the two-reviewers journey starts). A
  * deployed stage never reads it.
  *
- * @category references
+ * @category services
  */
 export const KeptAcrossRestarts = Context.Reference<boolean>($I.id("KeptAcrossRestarts"), {
   defaultValue: () => false
@@ -141,7 +144,7 @@ export const KeptAcrossRestarts = Context.Reference<boolean>($I.id("KeptAcrossRe
 /**
  * The local preview serves the checked production bundle using the same model and database bindings as the site.
  *
- * @category references
+ * @category services
  */
 export const ServeProductionBuild = Context.Reference<boolean>($I.id("ServeProductionBuild"), {
   defaultValue: () => false
@@ -152,7 +155,7 @@ export const ServeProductionBuild = Context.Reference<boolean>($I.id("ServeProdu
  * for `bun run dev`. None, for the primary clone and for every other stack, and the Workers keep their plain names
  * (`localWorkerName`), so two checkouts of one person never answer to one name in Alchemy's dev registry.
  *
- * @category references
+ * @category services
  */
 export const LinkedWorktree = Context.Reference<O.Option<string>>($I.id("LinkedWorktree"), {
   defaultValue: () => O.none()
@@ -208,11 +211,10 @@ const workerSettings = Effect.gen(function* () {
 })
 
 /**
- * What the app is made of, for the stage whose plan it is given: the database, the minted sign-in secret and the
- * Worker. The deployed stack below gives it a deployed stage's plan; the trial of `alchemy dev`
+ * What the app is made of, for the stage whose plan it is given: the database, the sign-in secret, and the website and model Workers. The deployed stack below gives it a deployed stage's plan; the trial of `alchemy dev`
  * (`InventoryDev.stack.ts`) gives it a personal stage's, on a person's own machine.
  *
- * @category stacks
+ * @category programs
  */
 export const inventory = Effect.gen(function* () {
   const plan = yield* InfraStage
@@ -235,19 +237,15 @@ export const inventory = Effect.gen(function* () {
   const modelKey = yield* Effect.fromResult(
     modelKeyFor({ stage: plan.stage, source: plan.modelKey, key: given, withoutOnPurpose })
   )
-  // Decision of 2026-11-30: the invited emails are a secret, so the Worker binds them as secret_text; only an empty
-  // value counts as absent, as before.
+  // decision: 2026-11-30-the-invited-sign-up-emails-are-a-worker-secret
   const signUp = yield* signUpFrom(plan.signUp)
-  // Decision of 2026-11-26: a preview answers only the emails its environment's secret names, behind Cloudflare
-  // Access, and stops without them. Read as a secret, so no log shows an email; no other stage reads the variable.
+  // decision: 2026-11-26-preview-access-names-individual-emails
   const namedToOpen = yield* secretFrom(plan.access)
   const mayOpen = yield* Effect.fromResult(
     accessEmailsFor({ stage: plan.stage, source: plan.access, given: O.map(namedToOpen, Redacted.value) })
   )
 
-  // Decision of 2026-11-26: staging and production send Cloudflare's own traces and logs of the Worker to the
-  // collector their environment names; with no address, and on every other stage, no destination is declared. The
-  // site and model Workers export their own spans, logs and metrics to the same collector by the same rule.
+  // decision: 2026-11-26-model-worker-uses-the-stage-collector
   const [collectorAddress, collectorHeader] = yield* TelemetrySource.match(plan.telemetry, {
     Nowhere: () => Config.succeed([O.none<string>(), O.none<Redacted.Redacted<string>>()] as const),
     Collector: ({ address, authorization }) => Config.all([textOf(address), secretOf(authorization)] as const)
@@ -288,7 +286,7 @@ export const inventory = Effect.gen(function* () {
   // A workflow's log is public, so a minted password is shown only to a person deploying from their own machine.
   const workflow = yield* inWorkflow
   // The setup command hands its terminal to the deploy, and a terminal is not proof of a person: it asks for the
-  // password to be left out, and its owner reads it with a deploy of his own (`goals/infra/PLAN.md`).
+  // password to be left out. Only an interactive personal deployment can display the minted password.
   const hidden = yield* exactTrueOf("HIDE_TEST_ACCOUNT_PASSWORD")
   const testPassword: {
     readonly secret: O.Option<Output.Output<Redacted.Redacted<string>, never> | Redacted.Redacted<string>>
@@ -311,13 +309,11 @@ export const inventory = Effect.gen(function* () {
 
   // The model's Worker: no `workers.dev` address and no domain on any stage, so the binding below is the only way
   // in. Its Durable Objects keep the models' records, so a deploy that replaces it loses them. It is yielded before
-  // the site's Worker, which binds it, so under `alchemy dev` it starts first: its own port (`apps/model/src/
-  // Address.data.ts`) leaves Alchemy's default one to the site. It reads who a call acts as from the site's own sign-in
-  // (host-03; Benjamin, 2026-11-26, "Model's Worker only"): the site's database, which stays declared here ("Stay in
-  // packages/infra", 2026-11-27), the site's secret, and whether the site's cookie is a Secure one, which it is
-  // exactly when the site's address is `https:`: on every deployed stage, and not under `alchemy dev`, where the site
-  // answers on `http://localhost:1337`. The names they are bound under are the Worker's (`modelWorkerEnv`), never
-  // written here, so neither side can rename one alone.
+  // the site’s Worker, which needs the binding. In local development each Worker listens on a separate port.
+  // The model Worker recognizes the site’s session using the shared database and sign-in secret. Its cookie must
+  // use Secure on deployed HTTPS stages and permit HTTP for local development.
+  // decision: 2026-11-26-model-worker-constructs-its-auth-service
+  // decision: 2026-11-27-infrastructure-declares-the-shared-database
   // Hosted exports follow the site's stage rule. Local development gives both Workers the developer's collector.
   const { dev, previewBuild, localSettings, localCollector, named, local } = yield* workerSettings
   const models = yield* ModelWorker.pipe(
@@ -344,7 +340,7 @@ export const inventory = Effect.gen(function* () {
 
   const websiteProps = {
     ...O.match(named("website"), { onNone: () => ({}), onSome: (name) => ({ name }) }),
-    // Written out: Better Auth's password hashing needs the flag, and Alchemy does not add it for this date.
+    // Written out: `enable_request_signal` exposes client disconnects through `Request.signal`. Better Auth's password hashing needs `nodejs_compat`, and Alchemy does not add it for this date.
     compatibility: { date: "2026-11-01", flags: ["nodejs_compat" as const, "enable_request_signal" as const] },
     observability: O.match(destinations, {
       onNone: () => ({ enabled: true, headSamplingRate, redactQueryString: true }),
@@ -373,9 +369,8 @@ export const inventory = Effect.gen(function* () {
     }),
     env: {
       DB: database,
-      // The service binding to the model's Worker, typed in the app's `env.d.ts`: the forwarding route a page reaches
-      // the member Api by (host-04) and the allowance's gateway, which sends `TakeCall` to the server Api (usage-03),
-      // both in the app's `src/server/Models.ts`. Without it the site runs the models in memory (plain Vite only).
+      // The site forwards member requests and allowance commands through this binding to the model Worker.
+      // Standalone Vite development uses in-memory models when the binding is absent.
       MODEL: models,
       // The coarse limit in front of sign-in and the model (the app's `AddressLimit.service.ts`): the same two numbers as
       // `wrangler.jsonc`. The namespace is one for the account, so the app keys each count by its own host.
@@ -442,14 +437,42 @@ export const inventory = Effect.gen(function* () {
         assets
       })
 
+  const docsHost = StagePlan.guards.Staging(plan) ? yield* textOf("DOCS_PUBLIC_HOSTNAME") : O.none()
+  const docs = yield* Effect.transposeOption(
+    O.map(docsHost, (hostname) =>
+      S.decodeEffect(
+        Hostname.check(
+          S.makeFilter((name) => Str.endsWith(".beep-effect.com")(name) && name !== "inventory.beep-effect.com", {
+            expected: "DOCS_PUBLIC_HOSTNAME to be an available subdomain of beep-effect.com"
+          })
+        )
+      )(hostname).pipe(
+        Effect.flatMap((domain) =>
+          Cloudflare.Website.StaticSite("Documentation", {
+            cwd: path.resolve(import.meta.dirname, "../../.."),
+            command: "bun run --cwd apps/docs build",
+            outdir: "apps/docs/dist",
+            compatibility: { date: "2026-11-01" },
+            assets: { htmlHandling: "auto-trailing-slash", notFoundHandling: "none" },
+            workersDev: false,
+            domain: { name: domain, zoneName: "beep-effect.com" },
+            env: { DOCS_PUBLIC_HOSTNAME: domain }
+          })
+        )
+      )
+    )
+  )
+
   return {
     stage: plan.stage,
     url: website.url,
+    ...O.match(docs, { onNone: () => ({}), onSome: ({ url }) => ({ docs: url }) }),
     ...O.getSomesStruct({ authTurnstileSiteKey: O.map(widget, (widget) => widget.sitekey) }),
     ...O.match(trial, {
       onNone: () => ({}),
       onSome: ({ branch, project, connection }) => ({
         authSiteWorker: website.workerName,
+        authModelWorker: models.workerName,
         authProjectId: project.projectId,
         authBranchId: branch.branchId,
         authParentBranchId: project.defaultBranchId,
@@ -483,10 +506,9 @@ export const inventory = Effect.gen(function* () {
 /**
  * The providers of every stack that deploys the app: Cloudflare's, and the library's for a model hosted on Durable
  * Objects (the backfill a deploy waits on while a new view or projection receives its history). Without the second,
- * a deploy of the model's Worker fails: no provider handles `Cloudflare.Domain.Backfill`
- * (`@alchemy.run/domain/src/Cloudflare/Providers.ts`).
+ * a deploy of the model's Worker fails: no provider handles `Cloudflare.Domain.Backfill`.
  *
- * @category stacks
+ * @category layers
  */
 export const stackProviders = Layer.mergeAll(Cloudflare.providers(), DomainCloudflare.providers()).pipe(
   Layer.provideMerge(
@@ -503,7 +525,7 @@ export const stackProviders = Layer.mergeAll(Cloudflare.providers(), DomainCloud
 /**
  * The app, for one stage: `bunx alchemy deploy --stage <name>` from the repository root.
  *
- * @category stacks
+ * @category programs
  */
 export default Alchemy.Stack(
   "inventory",

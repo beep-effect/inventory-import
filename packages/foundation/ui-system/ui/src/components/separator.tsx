@@ -21,4 +21,11 @@ function Separator({
   )
 }
 
-export { Separator }
+export {
+  /**
+   * Distinguish adjacent groups with a horizontal or vertical rule, decorative by default.
+   *
+   * @category constructors
+   */
+  Separator
+}

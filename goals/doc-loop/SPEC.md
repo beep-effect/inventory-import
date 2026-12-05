@@ -30,13 +30,13 @@ A model call in CI; a blocking verdict on prose; the migration sweeps (`doc-migr
 
 ## Acceptance
 
-- [ ] `bun run beep docs stale` on a branch that changes one function's body and not its block lists that export
+- [x] `bun run beep docs stale` on a branch that changes one function's body and not its block lists that export
       and no other; a test holds it.
-- [ ] The hash file is generated, and two branches that touch different packages do not conflict in it.
+- [x] The hash file is generated, and two branches that touch different packages do not conflict in it.
 - [ ] `bun run beep docs loop <package>` run on one package opens one pull request whose findings each carry a
       verifier's verdict; the pull request passes `bun run check`.
-- [ ] A second run on the same package with no code change proposes nothing.
-- [ ] `docs/agents.md` says how the loop is run and on which pools.
+- [x] A second run on the same package with no code change proposes nothing.
+- [x] `docs/agents.md` says how the loop is run and on which pools.
 
 ## Decisions
 

@@ -14,10 +14,13 @@ import { aboutScheme } from "./Terms.rules.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
- * What a member may do, from least to most access: a viewer reads, an editor also writes, an admin also manages
- * people. Each literal is the notation of a concept of `inv:MemberRoleScheme` (decision 23).
+ * What a member may do: a viewer reads, an editor also writes, an admin also manages people.
  *
- * @category schemas
+ * **Details**
+ *
+ * The roles are listed from least to most access. Each literal is a concept notation in `inv:MemberRoleScheme`.
+ *
+ * @category models
  */
 // literal-case: Better Auth organization role names and concept notations
 export const Role = LiteralKit(["viewer", "editor", "admin"]).pipe(
@@ -28,19 +31,13 @@ export const Role = LiteralKit(["viewer", "editor", "admin"]).pipe(
   })
 )
 
-/**
- * One of the three roles.
- *
- * @category models
- */
 export type Role = typeof Role.Type
-
-/**
- * `Role` on the wire.
- *
- * @category models
- */
 export declare namespace Role {
+  /**
+   * The role literals accepted on the wire, in increasing order of access.
+   *
+   * @category models
+   */
   export type Encoded = "viewer" | "editor" | "admin"
 }
 
@@ -48,24 +45,44 @@ export declare namespace Role {
 const rank = (role: Role): O.Option<number> => A.findFirstIndex(Role.literals, (literal) => literal === role)
 
 /**
- * True when `role` is at least `minimum`. The server is the only place this decides anything; the browser uses it to
- * hide a button the server would refuse. Works data-first and in a pipe.
+ * True when a member's role meets the minimum.
  *
- * **Example** (Compare roles)
+ * **Details**
  *
- * ```ts
- * import { hasRole } from "@inventory/kernel/Role"
- * import { pipe } from "effect/Function"
- *
- * hasRole("editor", "viewer") // true: an editor can do what a viewer can
- * hasRole("viewer", "editor") // false
- * pipe("admin", hasRole("editor")) // true
- * ```
+ * The server checks permissions. The browser uses the same ordering to hide an action the server would refuse.
  *
  * @category predicates
  */
 export const hasRole: {
+  /**
+   * Data-last. Set the minimum role to reuse the same check.
+   *
+   * **Example** (Find the roles that allow editing)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   *
+   * import { Role, hasRole } from "@inventory/kernel/Role"
+   *
+   * A.filter(Role.literals, hasRole("editor"))
+   * // => ["editor", "admin"]
+   * ```
+   */
   (minimum: Role): (role: Role) => boolean
+  /**
+   * Data-first. Compare the member's role with the required role.
+   *
+   * **Example** (Check an editor's access)
+   *
+   * ```ts
+   * import { hasRole } from "@inventory/kernel/Role"
+   *
+   * hasRole("editor", "viewer")
+   * // => true
+   * hasRole("editor", "admin")
+   * // => false
+   * ```
+   */
   (role: Role, minimum: Role): boolean
 } = dual(2, (role: Role, minimum: Role): boolean =>
   O.zipWith(rank(role), rank(minimum), (actual, required) => actual >= required).pipe(O.contains(true))

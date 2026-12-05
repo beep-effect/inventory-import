@@ -37,7 +37,14 @@ import { DataTableToolbar } from "./components/data-table/data-table-toolbar.tsx
 import { DataTable } from "./components/data-table/data-table.tsx"
 import { useDataTable } from "./hooks/use-data-table.ts"
 
-export type { ListColumn } from "./ListTable.runtime.ts"
+export type {
+  /**
+   * The column definition shared by the records list and its table runtime.
+   *
+   * @category models
+   */
+  ListColumn
+} from "./ListTable.runtime.ts"
 
 type ListTableProps<Row extends RowData> = {
   /** What the table holds, for the scroll region and the screen reader ("People in the organization"). */
@@ -73,6 +80,8 @@ const drawing: ListDrawing = {
 /**
  * A list the page already holds, as a data table the person sorts from its headings, searches, filters by the
  * values a column has, and narrows to the columns they want; on a page as narrow as a phone, the same rows as cards.
+ *
+ * @category constructors
  */
 export function ListTable<Row extends RowData>({ maxWidth = Number.POSITIVE_INFINITY, ...props }: ListTableProps<Row>) {
   return (
