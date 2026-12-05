@@ -1,7 +1,6 @@
 /**
- * The session's runtime: what the app tells it once (`configureSession`), the one read of who is signed in
- * (`askSession`), decoded by a module of its own (./SessionDecode.rules.ts) asked for beside the first request, and what
- * a settled answer starts. This module is in the sign-in screen's first download, without the API client or contract.
+ * The session runtime holds the configuration passed to `configureSession`. Each `askSession` starts the request
+ * and loads `decodeSession` together, so the sign-in screen can draw before the contract and decoder arrive.
  *
  * @packageDocumentation
  */

@@ -2,7 +2,7 @@
  * The sign-in page's sentences: what to say under the page that creates an organization, and where a test account
  * belongs. The one thing a reader must not break: a failure is said in the app's words (`sayCause`), an interrupt says
  * nothing (the person let go of it), and a refusal of Better Auth's is the app's sentence for its code
- * (`../Access/AuthWords.rules.ts`), never Better Auth's own text.
+ * (`authSentence`), never Better Auth's own text.
  *
  * @packageDocumentation
  */

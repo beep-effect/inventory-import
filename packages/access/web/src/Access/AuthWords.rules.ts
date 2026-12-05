@@ -1,8 +1,8 @@
 /**
- * The person's sentence for a Better Auth refusal, by its code: every one is the app's own, never Better Auth's text,
- * which is the provider's and may change or be blank (decision "every failure in the app's words and a missing chunk
- * offers Reload", 2026-12-01). The one thing a reader must not break: each sentence says what to do next, and a code
- * this file does not know is said by the step that did not happen, never shown as it came.
+ * Maps a Better Auth refusal to the app's own wording and gives the person a next step. Provider messages can be
+ * blank or change independently. An unknown code uses the action that failed.
+ *
+ * decision: 2026-12-01-every-failure-in-the-app-s-words-and-a-missing-chunk-offers-reload
  *
  * @packageDocumentation
  */
