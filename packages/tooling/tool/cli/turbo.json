@@ -138,6 +138,24 @@
       ],
       "outputs": []
     },
+    // fallow dupes finds no clone group (`beep laws clones`): it reads every source file fallow does, under the
+    // folders and ignore lists of .fallowrc.jsonc, with the fallow the lockfile pins.
+    "clones:check": {
+      "dependsOn": ["transit"],
+      "inputs": [
+        "$TURBO_ROOT$/.fallowrc.jsonc",
+        "$TURBO_ROOT$/**/.gitignore",
+        "$TURBO_ROOT$/bun.lock",
+        "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,vue,svelte,astro,mdx}",
+        "$TURBO_ROOT$/**/package.json",
+        "!$TURBO_ROOT$/**/{node_modules,dist,.wrangler,.turbo,.scratch,.alchemy,.mutants}/**",
+        "!$TURBO_ROOT$/scratchpad/**",
+        "!$TURBO_ROOT$/.claude/worktrees/**",
+        "$TURBO_ROOT$/turbo.json",
+        "src/**"
+      ],
+      "outputs": []
+    },
     // Every collection is Effect's, never the native Map or Set, as a value or a type (`beep laws collections`).
     "collections:check": {
       "inputs": [
