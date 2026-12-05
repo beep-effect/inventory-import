@@ -11,6 +11,8 @@ options:
   - "Type the union in the adapter"
 recommended: "A derived property"
 answer: "A derived property"
+superseded_by:
+  - "explorations/data-table/decisions/2026-12-04-a-derived-property-is-named-or-comes-from-the-views-row#the reader of a derived property written as a function in the table's definition"
 ---
 
 Question: today's Items table shows Active (Yes or No, filterable) and Discontinued (a day). Both are read from the

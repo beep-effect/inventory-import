@@ -74,7 +74,7 @@ const forwarded = (cli: "agents" | "app" | "ontology") => (call: Call) =>
 /**
  * The whole tree, with what the commands run with: the workstation's tools, vitest, GitHub, the merge gate's checks
  * and a session's sources (`pr`), the branch checked out in a folder, the library's registry, deflate and the refusing
- * proxy (`vendor alchemy`), the host a check runs on, and the repository.
+ * proxy (`vendor alchemy`), the host a check runs on, what the commands left on it (`leftovers`), and the repository.
  */
 const whole = (call: Call) =>
   Effect.all(
@@ -94,6 +94,7 @@ const whole = (call: Call) =>
       deflate: Effect.promise(() => import("./commands/Alchemy/Deflate.service.ts")),
       proxy: Effect.promise(() => import("./commands/Alchemy/RefusingProxy.service.ts")),
       fetchClient: Effect.promise(() => import("effect/http/FetchHttpClient")),
+      leftoverHost: Effect.promise(() => import("./commands/Leftovers/LeftoverHost.service.ts")),
       recording
     },
     { concurrency: 1 }
@@ -111,6 +112,7 @@ const whole = (call: Call) =>
           loaded.registry.AlchemyRegistry.layer.pipe(Layer.provide(loaded.fetchClient.layer)),
           loaded.deflate.Deflate.layer,
           loaded.proxy.RefusingProxy.layer,
+          loaded.leftoverHost.LeftoverHost.layer.pipe(Layer.provide(loaded.recording.table.ProcessTable.layer)),
           recorderLayer(loaded.recording)
         ).pipe(Layer.provideMerge(loaded.host.HostBudget.layer), Layer.provideMerge(loaded.repo.Repo.layer()))
       )(
@@ -283,6 +285,26 @@ const groups = {
       ({ laws, host, repo: loaded }) =>
         given(host.HostBudget.layer.pipe(Layer.provideMerge(loaded.Repo.layer())))(alone(laws.lawsCommand)(call))
     ),
+  // What the commands left on the host: the process table, git and the file system.
+  leftovers: (call: Call) =>
+    Effect.flatMap(
+      Effect.all(
+        {
+          leftovers: Effect.promise(() => import("./commands/Leftovers/Leftovers.command.ts")),
+          host: Effect.promise(() => import("./commands/Leftovers/LeftoverHost.service.ts")),
+          table: Effect.promise(() => import("./commands/Check/ProcessTable.service.ts")),
+          repo
+        },
+        { concurrency: 1 }
+      ),
+      (loaded) =>
+        given(
+          loaded.host.LeftoverHost.layer.pipe(
+            Layer.provideMerge(loaded.table.ProcessTable.layer),
+            Layer.provideMerge(loaded.repo.Repo.layer())
+          )
+        )(alone(loaded.leftovers.leftoversCommand)(call))
+    ),
   lint: (call: Call) =>
     withRepo(
       Effect.flatMap(
@@ -344,6 +366,13 @@ const groups = {
       Effect.flatMap(
         Effect.promise(() => import("./commands/Purge/Purge.command.ts")),
         ({ purgeCommand }) => alone(purgeCommand)(call)
+      )
+    ),
+  push: (call: Call) =>
+    withRepo(
+      Effect.flatMap(
+        Effect.promise(() => import("./commands/Pr/Push.command.ts")),
+        ({ pushCommand }) => alone(pushCommand)(call)
       )
     ),
   quality: (call: Call) =>

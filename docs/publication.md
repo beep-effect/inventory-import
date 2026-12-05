@@ -8,20 +8,22 @@ description: How to check the proposed merge before publishing, read the result,
 
 Run `bun install --frozen-lockfile` in each checkout. Bun's prepare step applies the compiler patches, registers the documentation hooks, and installs the pinned Lefthook pre-push adapter. Use the Bun and Node versions in `.bun-version` and `.tool-versions`. Install ripgrep, Chromium or Chrome, and the Java version in the ontology's ROBOT lock for the checks that need them.
 
-Run `bun run check:changed` before a commit. Check the origin's push URL before choosing the command below.
+Run `bun run check:changed` before a commit. Checks need no slot.
+
+### Push a feature branch
+
+Agents can push their own feature branch and open its pull request without asking. Run `bun run beep push` from
+the branch you own. It checks the push URL and sends only the checked-out feature branch to the branch of the
+same name on `origin`. It sets upstream and prints the commit GitHub reports. If the remote branch has work
+your checkout lacks, fetch and merge it before trying again. When hosted CI is the authorized check, use
+`bun run beep push --no-verify` to skip the local pre-push hook.
 
 ### First push from a fresh HTTPS clone
 
-Run `git remote get-url --push origin`. For a fresh clone with a GitHub HTTPS push URL, confirm that `gh auth status`
-shows the account with repository write access. Use the GitHub CLI as the credential helper for the first push.
-This command also recovers an HTTPS push that says `could not read Username`.
-
-```bash
-git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push -u origin <branch>
-```
-
-The `-c` settings apply to this command only. For an SSH origin or an existing checkout with credentials configured
-for its origin, use `git push -u origin <branch>`. Write the Markdown body file before running `bun run beep pr open`.
+For a fresh GitHub HTTPS clone, check `gh auth status` for repository write access and run `gh auth setup-git`
+to configure the credential helper. This also recovers an HTTPS push that says `could not read Username`.
+People can run `git push -u origin <branch>` directly. Write the Markdown body file before running
+`bun run beep pr open`.
 
 The hook covers the workstation `bun run check` tasks and the locally reproducible work selected by PR CI. It uses the commits and destination refs Git sends, including raw commit IDs, branches other than the one checked out, and pushes with several feature branches. It fetches `main` from the actual push destination. The pinned base applies to that push even if main advances during the run. The current-main check at merge still applies: `main`'s merge queue runs CI on the head merged with the `main` there is then, before it lands.
 
@@ -30,6 +32,13 @@ A push over SSH opens its connection before the hook runs and holds it open and 
 Run `bun run beep ci preflight HEAD` to diagnose a failed push, or supply the ref that failed. The command builds the prospective merge in a temporary clone with its own index, configuration and frozen install. A conflict, tool or install failure, unknown workflow revision, or failed check stops publication. The receipt names the head, base and tree. CI selection comes from `beep check profile` on that tree. Local Turbo replays appear in the task output and are scoped to that run. A later invocation builds a fresh receipt. The hook and preflight remove their temporary clones on exit.
 
 When a workflow changes, review its conditions, steps and matrix alongside the plan in [PrePushPlan.task.ts](../packages/tooling/tool/cli/src/commands/Ci/PrePushPlan.task.ts) before refreshing the workflow fingerprint. The fingerprints are held in [PrePushWorkflows.data.ts](../packages/tooling/tool/cli/src/commands/Ci/PrePushWorkflows.data.ts), and `bun run beep laws workflow-fingerprints`, part of `bun run check`, refuses the pull request that changes a workflow without writing its new one, so the hook never meets the difference after the merge. The fingerprint also protects the classification of hosted-only steps. An Alchemy plan against provider state, the Cloudflare database safety guard that reads it, deployment, preview access, and the live password-breach test get their proof in Actions. The selected preview checks build the app and run Wrangler in dry-run mode against its generated configuration. The selected browser journeys also run locally. Check processes use a temporary home so Alchemy's local Worker registry is isolated from other checkouts. The push counts as one check run in `~/.cache/beep/host-runs` and its steps read the host's budget, both named to them by path (`BEEP_HOST_BUDGET`, `BEEP_HOST_RUN`), so the temporary home stays isolated; each step's width is a ceiling that the host's part may lower. Read [operations](operations.md) for provider plan and deployment triage.
+
+## Holding a pull request
+
+Add the `hold` label to block a pull request from merging into `main`. The required **Not held** check reads
+the current labels on every label change and again when GitHub checks the PR in the merge queue. GitHub removes
+a queued pull request if its queue check fails. If the check cannot identify the queued pull request or read its
+labels, it fails. Remove `hold` to release the pull request, wait for **Not held** to pass, then queue it again if needed.
 
 ## A draft with no checks
 
@@ -54,4 +63,6 @@ Read the failed job's exact command, diagnostic and tested main. Reproduce the s
 
 For a documentation failure, run the documentation shard on the combined tree. Inspect package doc-task registration and every ledger that the job compares, including shared changes from main. #988, #989, #994 and #995 passed worktree checks while integration exposed documentation regressions addressed by #996. Repair the shared defect in its own PR when it reproduces on main. Keep each feature PR scoped to the work it owns.
 
-Hosted checks, branch rules and `bun run beep pr merge` still decide whether a PR can land. See [releasing](releasing.md) for the rest of the path.
+When your pull request is green, merge it with `bun run beep pr merge <n> --wait --head <sha>` and tell Benjamin
+after it lands. Remove your own clean, merged worktree and local branch. List worktrees with changes or unmerged
+branches for Benjamin. See [releasing](releasing.md) for the rest of the path.

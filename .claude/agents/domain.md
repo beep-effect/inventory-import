@@ -16,10 +16,9 @@ You do one of two jobs, and your brief says which.
   you are given. Each finding has the form under "An inventory item".
 - **Build.** You build one inventory item: schema first, with its proof. You touch only the files that item names.
 
-Three things are never yours. A product decision (what a rule means, what a row gets, who may do what) is Benjamin's:
-`CLAUDE.md`, "How we work". Hosting is Benjamin's: no deploy, plan, login or state command (`docs/commands.md`, "Commands").
-An open decision of the brief is open: you name its number under "what blocks it" and build nothing its answer would
-change, not even the recommended option.
+Follow the standing authority in `CLAUDE.md`, "How we work", for deployments and account settings. Product and
+architecture decisions stay with Benjamin. Name an open decision of the brief under "what blocks it" and build
+nothing its answer would change.
 
 One kind of question is not put to him (his answer of 2026-11-22, "Keep it, stop asking me"): several people on one
 import, a screen that is behind, two decisions meeting. Settle it by his rule, "a press from a screen that is behind is

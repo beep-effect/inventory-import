@@ -1,11 +1,11 @@
 /**
  * Storage for imports: the staged file, what each confirm did with each row, the items it created, and taking a
  * confirm back. SQL lives here only; every statement filters on the organization, and goes through a Schema both ways
- * (`SqlSchema` for a read, `D1.statement` from @beep/d1 for a write). The rules not to break: a confirm is the only
- * statement that adds to `item` (and keeps a copy of each item it replaces, in `importReplaced`), and a take-back the
- * only one that deletes from it or puts a replaced item back; each is one atomic batch whose
- * every statement checks the same condition (the import is still open; the confirm is still in force), so a second
- * press, a retry or another tab writes nothing.
+ * (`SqlSchema` over `Drizzle.query` for a read, `Drizzle.statement` from @beep/d1 for a write). The rules not to
+ * break: a confirm is the only statement that adds to `item` (and keeps a copy of each item it replaces, in
+ * `importReplaced`), and a take-back the only one that deletes from it or puts a replaced item back; each is one atomic
+ * batch whose every statement checks the same condition (the import is still open; the confirm is still in force), so
+ * a second press, a retry or another tab writes nothing.
  *
  * @packageDocumentation
  */
@@ -18,10 +18,12 @@ import type * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
-import { D1 } from "@beep/d1/D1"
+import { and, eq, or, sql } from "drizzle-orm"
+
 import { Drizzle } from "@beep/d1/Drizzle"
 import * as Span from "@beep/observability/Span"
 
+import { activity } from "@inventory/access-host/Activity.table"
 import type { ChangeRecord } from "@inventory/catalog-contract/Import/values/ChangeRecord.value"
 import type { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
@@ -34,6 +36,7 @@ import type { OrganizationId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
+import { importDraft } from "./ImportDraft.table.ts"
 import { ActivityLine } from "./internal/auditLine.ts"
 import { columnsOf } from "./internal/importColumns.ts"
 import { confirmOf } from "./internal/importConfirm.ts"
@@ -54,22 +57,14 @@ export const ImportStoreD1 = Layer.effect(
     const kit = yield* importStoreKit
     const reads = readsOf(kit)
     const { findDraft, findChanges, findOutcomes, findItems, findUploadRow } = reads
-    const uploads = uploadsOf({
-      ...kit,
-      ...reads
-    })
+    const uploads = yield* uploadsOf({ ...kit, ...reads })
     const staged = stagedOf({ ...kit, ...reads })
-    const lists = listsOf({ ...kit, ...reads })
-    const removing = removingOf({ ...kit, stillOpen: uploads.stillOpen })
-    const columns = columnsOf({
-      ...kit,
-      ...reads,
-      ...lists,
-      decisions: staged.decisions
-    })
-    const confirming = confirmOf({ ...kit, ...lists })
-    const takeBacks = takeBackOf({ ...kit, ...reads })
-    const failings = failedOf(kit)
+    const lists = yield* listsOf({ ...kit, ...reads })
+    const removing = yield* removingOf(kit)
+    const columns = columnsOf({ ...kit, ...reads })
+    const confirming = yield* confirmOf({ ...kit, ...lists })
+    const takeBacks = yield* takeBackOf({ ...kit, ...reads })
+    const failings = yield* failedOf(kit)
 
     const beginUpload: ImportStoreShape["beginUpload"] = uploads.beginUpload
     const findUpload: ImportStoreShape["findUpload"] = dual(
@@ -114,7 +109,6 @@ export const ImportStoreD1 = Layer.effect(
     const listPast: ImportStoreShape["listPast"] = lists.listPast
     const remove: ImportStoreShape["remove"] = removing.remove
     const choices: ImportStoreShape["choices"] = columns.choices
-    const matchColumn: ImportStoreShape["matchColumn"] = columns.matchColumn
     const createdRows: ImportStoreShape["createdRows"] = columns.createdRows
     const changes: ImportStoreShape["changes"] = Effect.fn("Imports.changes")(function* (
       organizationId: OrganizationId
@@ -149,19 +143,45 @@ export const ImportStoreD1 = Layer.effect(
       return yield* findItems(organizationId).pipe(storageRefused({ step: "Imports.items", during: "Read" }))
     })
 
-    const downloadLine = D1.statement({
+    const downloadLine = yield* Drizzle.statement({
       Request: S.Struct({ audit: ActivityLine, fact: S.fromJsonString(DownloadFact) }),
       Result: kit.Ids,
-      execute: ({ audit, fact }) => kit.sql`INSERT INTO activity
-        (id, organizationId, actorId, actorName, action, detail, createdAt, fact)
-        SELECT ${audit.id}, ${audit.org}, ${audit.actor}, ${audit.name}, json_extract(${fact}, '$._tag'), '', ${audit.at}, ${fact}
-        FROM importDraft WHERE organizationId = ${audit.org} AND id = json_extract(${fact}, '$.importId')
-          AND revision = json_extract(${fact}, '$.revision')
-          AND ((json_extract(${fact}, '$._tag') = 'ReviewDownload' AND status = 'Open')
-            OR (json_extract(${fact}, '$._tag') = 'Downloaded' AND status IN ('Imported', 'TakenBack')))
-        ON CONFLICT (organizationId, id) DO UPDATE SET fact = excluded.fact
-          WHERE activity.fact = excluded.fact AND activity.actorId = excluded.actorId
-        RETURNING id`
+      build: ({ request: { audit, fact }, db }) => {
+        const tag = sql`json_extract(${fact}, '$._tag')`
+        return db
+          .insert(activity)
+          .select(
+            db
+              .select({
+                id: sql`${audit.id}`.as("id"),
+                organizationId: sql`${audit.org}`.as("organizationId"),
+                actorId: sql`${audit.actor}`.as("actorId"),
+                actorName: sql`${audit.name}`.as("actorName"),
+                action: tag.as("action"),
+                detail: sql`''`.as("detail"),
+                createdAt: sql`${audit.at}`.as("createdAt"),
+                fact: sql`${fact}`.as("fact")
+              })
+              .from(importDraft)
+              .where(
+                and(
+                  eq(importDraft.organizationId, audit.org),
+                  eq(importDraft.id, sql`json_extract(${fact}, '$.importId')`),
+                  eq(importDraft.revision, sql`json_extract(${fact}, '$.revision')`),
+                  or(
+                    and(sql`${tag} = 'ReviewDownload'`, eq(importDraft.status, sql`'Open'`)),
+                    and(sql`${tag} = 'Downloaded'`, sql`${importDraft.status} IN ('Imported', 'TakenBack')`)
+                  )
+                )
+              )
+          )
+          .onConflictDoUpdate({
+            target: [activity.organizationId, activity.id],
+            set: { fact: sql`excluded.fact` },
+            setWhere: sql`${activity.fact} = excluded.fact AND ${activity.actorId} = excluded.actorId`
+          })
+          .returning({ id: activity.id })
+      }
     })
     const recordDownload: ImportStoreShape["recordDownload"] = Effect.fn("Imports.recordDownload")(
       (write: Parameters<ImportStoreShape["recordDownload"]>[0]) =>
@@ -201,7 +221,6 @@ export const ImportStoreD1 = Layer.effect(
       listPast,
       remove,
       choices,
-      matchColumn,
       createdRows,
       changes,
       find,

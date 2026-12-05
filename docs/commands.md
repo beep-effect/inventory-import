@@ -58,7 +58,7 @@ More on these lines:
 - **`bun run beep ontology write`**: Writes the three files under `packages/ontology/generated/` (the OWL and SKOS Turtle and the thread's graph) from the vocabulary module. They are committed: after a change to the vocabulary, run it and commit what it wrote, or `bun run check` fails and names the first line that differs. A second run changes nothing
 - **`bun run db:reset`**: Deletes plain Vite's local database (`apps/inventory/.wrangler/state`) and re-applies migrations. `bun run dev`'s data is under `.alchemy/` at the root: stop it, delete `.alchemy/state` and `.alchemy/local`, start it again
 - **`bun run start`**: Builds and serves the production build on http://localhost:4173, with security headers, compressed (brotli, else gzip) as Cloudflare serves it; `PREVIEW_COMPRESSION=off` for the raw bytes
-- **`bun run beep app telemetry up`**: Optional, Benjamin's to start (needs Docker): Grafana's LGTM stack, then `OTEL_EXPORTER_OTLP_ENDPOINT` in `apps/inventory/.dev.vars` sends the Worker's and the browser's traces, metrics and logs to it. Never part of `bun run dev`; `telemetry:down` stops it
+- **`bun run beep app telemetry up`**: Optional (needs Docker): Grafana's LGTM stack, then `OTEL_EXPORTER_OTLP_ENDPOINT` in `apps/inventory/.dev.vars` sends the Worker's and the browser's traces, metrics and logs to it. Never part of `bun run dev`; `telemetry:down` stops it
 - **`bun run --cwd apps/inventory test test/server/Telemetry.test.ts`**: Site Worker OTLP tests against a stand-in collector, including all three signals' authorization, the trace rate and the background flush deadline
 
 ## The laws of `bun run check`
@@ -184,12 +184,14 @@ The repository's own rules, as commands, each run by hand: `bun run beep laws bo
 | `bun run beep i18n` | The inventory application's message catalogs |
 | `bun run beep infra` | What is deployed: the owner's setup before a first deploy, the guard on a plan, a dump of a stage's database, and the Dev stack run locally |
 | `bun run beep laws` | The repository's rules over its own source |
+| `bun run beep leftovers` | List the dev stacks, the worktrees merged into origin/main and the turbo run records older than a week, and remove on request only what a dead process of this repository's own commands left, merged, clean and unused worktrees named one by one, and run records older than a week. Another session's work may be in use, so it is only listed. The pre-push hook's own leftovers are `ci leftovers`'s. |
 | `bun run beep lint` | The lint's fixers |
 | `bun run beep mutants` | Run a domain package's mutants, from its `mutants/mutants.json`, each one change to its source in a copy, against its proof and the stories: `--all`, `--sample`, `--list` (nothing run), `--only <keys>`, `--except <keys>`, `--jobs <n>`, `--keep`, and the flags below. Inside a domain package, its `mutants` and `mutants:sample` scripts run `beep-cli mutants . --all` and `--sample` (`packages/catalog/domain/mutants/README.md` says how a run works) |
 | `bun run beep ontology` | The ontology's own CLI (packages/ontology) from the root: writing and reasoning over the vocabulary; every word after `ontology` is handed to it: `bun run beep ontology write`, `bun run beep ontology --help` for its commands. |
 | `bun run beep patches` | The repository's patches to its dependencies |
 | `bun run beep pr` | Pull requests with a provenance footer naming the session that owns them |
 | `bun run beep purge` | Remove ignored dist and dist-ssr builds, Turbo caches, installed node_modules, documentation models, generated workspace tests and the taxonomy app’s generated data. Keeps local databases, environment files outside build outputs, and bun.lock. Pass --lock to remove bun.lock too. Run bun install to restore dependencies. |
+| `bun run beep push` | Push the current feature branch to origin under the same name, set upstream, and verify its remote commit. |
 | `bun run beep quality` | What a package's strictness is measured against |
 | `bun run beep release` | Releases: cut one, and check the tag a production deploy starts from |
 | `bun run beep schema-idioms` | The generated effect/Schema index and advisory schema field hints: `index` summarizes the index of installed Effect schemas, `index --write` regenerates it, and `index --check` checks for drift. `lookup <topic>` prints a slice (string, number, bigint, date, other, collections, constructors, getters). `hint <file>` gives advisory hints for TypeScript schema fields whose names suggest a richer value |
@@ -226,6 +228,7 @@ The workflows' steps that were inline shell or script, as commands (`goals/comma
 | --- | --- |
 | `bun run beep ci ledger-base` | `ci.yml`, job `rest`, on a push: the base the bans' ledgers are compared with, as the step's `ledger_base`. On main, try recent passing pushes and then the push's `BEFORE`. On release branches, try the last passing push. Take the first candidate that holds every ledger and is an ancestor of HEAD, or an earlier merge base that holds them. HEAD itself cannot be the base. If no candidate works, the laws take their own base. A failed `gh` lookup emits a warning. |
 | `bun run beep ci mask-deploy-emails` | Registers the emails in PREVIEW_ACCESS and SIGN_UP as masks in the Actions deploy job. |
+| `bun run beep ci not-held` | Reads the pull request number from GITHUB_REF, including main's merge queue refs, and checks its current GitHub labels in GITHUB_REPOSITORY. Fails if the pull request has the hold label or its labels cannot be verified. |
 | `bun run beep ci tested-main` | `ci.yml`, job `rest`, on a pull request: the `main` the run merged the head with, the checkout's first parent (`HEAD^1`), as the step's `main`; the next step's name, "The main this run tested, <sha>", is where the merge gate, `pr merge`, reads it. A checkout with no first parent stops the job. |
 | `bun run beep ci shared-cache` | `ci.yml`, five jobs (`rest`, `laws`, `web`, `slow`, `model`): turbo's shared cache from `API`, `TEAM`, `TOKEN` and `MODE`, written as `TURBO_API`, `TURBO_TEAM`, `TURBO_TOKEN` and `TURBO_CACHE` for the job's later steps, or the sentence that turbo keeps its local cache when one is empty. |
 | `bun run beep ci robot-pin` | `ci.yml`, job `reason`: reads the reasoner's pin, `packages/ontology/robot.lock.json`, with a schema of its own, refuses a `release`, `sha256` or `javaMajor` that is not plain letters, digits and dots, and writes `XDG_CACHE_HOME` for the job and `java`, `sha256` and `folder` as the step's outputs, for the steps that set up Java and keep the jar. |
@@ -443,6 +446,17 @@ The repository's rules over its own source
 | `bun run beep laws words` | Every ...Words value is a table of constants in a .data.ts, and every ...Sentence function is in a .rules.ts |
 | `bun run beep laws workflow-fingerprints` | Every workflow file in .github/workflows has the fingerprint the pre-push plan was reviewed against (PrePushWorkflows.data.ts), and the plan names no other |
 
+### `bun run beep leftovers`
+
+List the dev stacks, the worktrees merged into origin/main and the turbo run records older than a week, and remove on request only what a dead process of this repository's own commands left, merged, clean and unused worktrees named one by one, and run records older than a week. Another session's work may be in use, so it is only listed. The pre-push hook's own leftovers are `ci leftovers`'s.
+
+| Command | What it does |
+| --- | --- |
+| `bun run beep leftovers list` | List what the repository's commands left on this host, in one table: each dev stack (an `alchemy dev` and its sidecar, with their Node and workerd children) with the worktree and the process that own it and its resident memory, each worktree merged into origin/main, and each worktree's turbo run records older than a week. Each row says whether removal on request may take it and why. It removes nothing; `leftovers stacks`, `leftovers worktrees` and `leftovers runs` remove with `--remove`. |
+| `bun run beep leftovers stacks` | List each dev stack on this host: an `alchemy dev` (as `bun run dev`, `bun run beep infra dev` and the app's preview start it) with its sidecar and their Node and workerd children, or a sidecar whose `alchemy dev` is gone, with the worktree it runs from, its first process, its resident memory and its age. `--remove` ends only a stack whose `alchemy dev` is gone and that runs from a worktree of this repository: its process group with SIGTERM, then SIGKILL for any process left after five seconds, each process only while its pid still has the start time read. A stack whose `alchemy dev` still runs may be in use and is only listed: stop it where it was started. |
+| `bun run beep leftovers worktrees` | List each linked worktree whose HEAD is merged into origin/main, with its branch, when git last wrote to it, and whether removal may take it: only when no file in it is changed or untracked, git has not locked it, no process works in it or names a file in it, and git has written nothing for it for two hours. `--remove <worktree>...` removes each worktree named, with `git worktree remove` and no force, and refuses each named one that may not be removed, saying why; it never removes a worktree not named, nor its branch. |
+| `bun run beep leftovers runs` | List, for each worktree of this repository, the summaries turbo wrote in `.turbo/runs` more than a week ago, with how many, their size and the oldest's age. `--remove` deletes those files and no other: a record of the last week stays, and turbo reads a summary back only right after its run. |
+
 ### `bun run beep lint`
 
 The lint's fixers
@@ -482,7 +496,7 @@ Pull requests with a provenance footer naming the session that owns them
 | `bun run beep pr footer` | Print the provenance footer this session would write for the branch checked out, with a sentence for each lookup that failed. Writes nothing, reaches no GitHub. `--pr <n>` names the pull request in its JSON, `--base <branch>` is the diff its packets are read from. `git config beep.provenance.titles off` keeps every title out of a clone's footers |
 | `bun run beep pr publish-draft` | Checks the exact head and a fresh main. A failing check can pass for draft publication only if the same failure reproduces on untouched main. Attaches the evidence and repair link to the draft. |
 | `bun run beep pr ready` | Checks the draft's exact head merged with freshly fetched main. After a green result, verifies the draft still has that head and marks it ready. |
-| `bun run beep pr merge` | Submit pull request `<n>` to merge into `main` through the gate (explorations/ideal-architecture/decisions/2026-11-30-pull-requests-merge-through-a-check-at-merge.md). It reads `main`'s last finished push run of CI (a cancelled one passed over) and refuses while a job of it is red, unless the pull request's body names that job on a line `Mends main: <job>`; reads the pull request's own run of CI on its head and refuses while any job is red, every job and not only the two the rule requires; stops while the run is still running, or with `--wait` waits for it (`gh run watch`, which can outlast a tool call's time limit: start it in the background). When that run tested the `main` there is now (named in its step "The main this run tested, <sha>", `bun run beep ci tested-main`), it submits the request. When the run tested an older `main`, or names none, and `main` has a merge queue (the pull request's `isMergeQueueEnabled`, which `gh pr merge` also acts on), it submits the request with no check here: the queue runs CI on the head merged with the current `main` before it lands (explorations/ideal-architecture/decisions/2026-12-04-check-footprint-the-merge-queue-checks-the-merge-not-the-workstation.md). Where `main` has no merge queue, it merges the head into the current `main` in a scratch worktree, `.claude/worktrees/pr-merge-<n>`, installs, runs `bun run beep check changed --base <the main the run tested>` there at `--concurrency=2`, removes the worktree, refuses a conflict or a red task, and reads `main` again: moved, it checks again (three times at most); unmoved, it submits the request. The request is `gh pr merge <n> --merge --match-head-commit <head>`, never `--auto`; when GitHub turns it down only because the pull request is not ready for the merge queue yet, most often because a check of it has not reported (gh falls back to auto-merge, which the repository does not allow), the gate says so and stops, or with `--wait` asks again a minute later, five times at most. It then reads GitHub's result and prints the confirmed merge commit or says the pull request is still open. A draft, a closed pull request and one into another branch are refused first, and with `--head <sha>` so is one whose head is no longer the commit that was checked. The Bash hook refuses `gh pr merge` (all but `--disable-auto`) and suggests this line |
+| `bun run beep pr merge` | Submit pull request `<n>` to merge into `main` through the gate (explorations/ideal-architecture/decisions/2026-11-30-pull-requests-merge-through-a-check-at-merge.md). It reads `main`'s last finished push run of CI (a cancelled one passed over) and refuses while a job of it is red, unless the pull request's body names that job on a line `Mends main: <job>`; reads the pull request's own run of CI on its head and refuses while any job is red, every job and not only the two the rule requires; stops while the run is still running, or with `--wait` waits for it (`gh run watch`, which can outlast a tool call's time limit: start it in the background). When that run tested the `main` there is now (named in its step "The main this run tested, <sha>", `bun run beep ci tested-main`), it submits the request. When the run tested an older `main`, or names none, and `main` has a merge queue (the pull request's `isMergeQueueEnabled`), it submits the request with no check here: the queue runs CI on the head merged with the current `main` before it lands (explorations/ideal-architecture/decisions/2026-12-04-check-footprint-the-merge-queue-checks-the-merge-not-the-workstation.md). Where `main` has no merge queue, it merges the head into the current `main` in a scratch worktree, `.claude/worktrees/pr-merge-<n>`, installs, runs `bun run beep check changed --base <the main the run tested>` there at `--concurrency=2`, removes the worktree, refuses a conflict or a red task, and reads `main` again: moved, it checks again (three times at most); unmoved, it submits the request. Where `main` has a merge queue, the request is GitHub's `enqueuePullRequest` (`gh api graphql`) with the head as `expectedHeadOid`, and the queue's own settings decide how it lands; it first reads where the pull request stands (`mergeQueueEntry`), says its place when it is in the queue already and asks nothing, refuses naming both heads when it was pushed since, and otherwise prints its place in the queue, or GitHub's words when GitHub refuses it (read again after a refusal, a push or a queueing since is said as such). Where `main` has none, the request is `gh pr merge <n> --merge --match-head-commit <head>`, never `--auto`, and it prints the confirmed merge commit or says the pull request is still open. A draft, a closed pull request and one into another branch are refused first, and with `--head <sha>` so is one whose head is no longer the commit that was checked. The Bash hook refuses `gh pr merge` (all but `--disable-auto`) and suggests this line |
 | `bun run beep pr opener-claims` | Read the merged pull request head references and opener claims used by the local agents links command. |
 
 ### `bun run beep quality`
@@ -642,6 +656,7 @@ What runs after the build
 | `bun run beep app build identity` | Fail when the production Worker bundle carries the test identity or a test layer |
 | `bun run beep app build preview` | Serve the built site and its model Worker on local Alchemy providers, with the site at localhost:4173 |
 | `bun run beep app build report` | Say what each chunk of the browser's build is made of, largest first |
+| `bun run beep app build startup` | Profile the built Website Worker with Wrangler and record active CPU time in the job summary when run in CI |
 
 ### `bun run beep app parity`
 
@@ -753,11 +768,11 @@ More on these lines:
 - **`lint`**: oxlint on `src` and `test`
 - **`test`, `test:slow`**: The fast tests (the Worker's `fetch` called in process, on the memory host), and the slow ones (the D1 client on a test database)
 
-Hosting is Benjamin's alone. `bunx alchemy deploy --stage <name>` from the root runs the stack in `packages/infra`, and
-`bun run beep infra setup` does what comes before a first deploy and then deploys on his yes. No agent runs either
-for real, whatever it was asked to get done; an agent may run `bun run beep infra setup --dry-run`, which prints the
-steps and starts no tool. None runs `bun run beep release cut` unless he asks for a release in that message
-(`goals/infra/PLAN.md`, "What Benjamin does by hand"; `docs/releasing.md`).
+Agents deploy staging, previews and the GitHub stack. Use Alchemy or the API first for deploys and account
+settings and record changes in the goal plan. `bunx alchemy deploy --stage <name>` runs the stack in
+`packages/infra`. `bun run beep infra setup --dry-run` prints the setup steps and starts no tool.
+Production releases (including `bun run beep release cut`) and production data exports require Benjamin's
+approval. See [Releasing and deploying](releasing.md) and [the standing rule](../CLAUDE.md#how-we-work).
 
 If you add or remove a dependency, do it with `bun add` or `bun remove` in the workspace that uses it
 (`bun add --cwd apps/inventory <name>`); `bun.lock` at the root is the only lockfile of the workspaces, and `bunfig.toml` keeps one
@@ -766,10 +781,10 @@ package.json, and each package.json says `"catalog:"` (`docs/sync-commands.md`, 
 `bun run beep deps lint` refuses one written as a version. The one other lockfile is the scratchpad's (`scratchpad/bun.lock`, committed), for the
 libraries an experiment added: the scratchpad is no workspace, and a library the root already has never goes there.
 
-**A second dev server.** Benjamin usually runs the dev server in his own terminal; ask before starting another. A
-second plain Vite server starts with `bun run --cwd apps/inventory dev -- --port 5174 --strictPort & echo $! > .dev.pid`, stop it with
-`kill "$(cat .dev.pid)"`, and wait the 8 to 10 seconds it takes to answer:
-`until curl -s -o /dev/null localhost:5174/api/v1/system/status; do sleep 1; done` (any answer counts, a 401 too).
+**A second dev server.** Pick a free port and run your own server from your worktree. For plain Vite,
+run `bun run --cwd apps/inventory dev -- --port 5174 --strictPort` in its own terminal, substituting your
+free port for 5174. Stop it with Ctrl+C in that terminal when done. Wait for a response on that same port
+from `/api/v1/system/status` (a 401 also confirms it is listening).
 Never `pkill -f` or `pgrep -f` a string that is also in the command you are typing (`pkill -f vite`): it matches your
 shell. After a change to `migrations/20261118191225_0001_init/migration.sql`, a copy that has run plain Vite needs `bun run db:reset` once, and
 one that has run `bun run dev` needs `.alchemy/state` and `.alchemy/local` deleted once.
