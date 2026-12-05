@@ -1,4 +1,4 @@
-name: Compare full CLI and access contract on the landed catalog change
+name: Measure merged Fallow work and the integrated DocBlock parser
 on:
   push:
     branches: [fallow-burndown/attribution-replay]
@@ -7,73 +7,13 @@ permissions:
 env:
   FALLOW_TELEMETRY_DISABLED: '1'
 jobs:
-  cli:
+  measure:
     runs-on: ubuntu-latest
-    timeout-minutes: 85
-    strategy:
-      fail-fast: false
-      max-parallel: 2
-      matrix:
-        include:
-          - owner: packages/tooling/tool/cli
-            name: cli-parent
-            source: 3f0195bb0960f22499b969b5867489a7f514b8b7
-          - owner: packages/tooling/tool/cli
-            name: cli-landed
-            source: 976d51b5423875103919923bb3a0bdb093704394
+    timeout-minutes: 70
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ matrix.source }}
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: .tool-versions
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version-file: .bun-version
-      - name: Install ripgrep for the published search test
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends ripgrep
-      - run: bun install --frozen-lockfile
-      - run: bun add --dev --exact @vitest/coverage-v8@5.1.2
-      - name: Verify the seven-second performance assertion without instrumentation
-        working-directory: packages/tooling/tool/cli
-        run: bun run test test/IdentityBypass.test.ts -t 'checks a thousand small files with deferred prefixes in under seven seconds'
-      - name: Run package tests and measure its source
-        working-directory: ${{ matrix.owner }}
-        run: bun run test -t '^(?!.*checks a thousand small files with deferred prefixes in under seven seconds).*$' --coverage --coverage.reporter=json '--coverage.include=src/**/*.{ts,tsx}' --coverage.reportsDirectory="$RUNNER_TEMP/coverage"
-      - run: bunx fallow health --complexity --max-crap 0.1 --coverage "$RUNNER_TEMP/coverage" --format json --quiet > "$RUNNER_TEMP/health.json" || test "$?" -eq 1
-      - name: Save all measured results for the owning package
-        env:
-          OWNER: ${{ matrix.owner }}
-        run: |
-          jq --arg prefix "$OWNER/" '.findings |= map(select(.path | startswith($prefix)))' "$RUNNER_TEMP/health.json" > "$RUNNER_TEMP/package-health.json"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: measured-${{ matrix.name }}
-          path: |
-            ${{ runner.temp }}/package-health.json
-            ${{ runner.temp }}/coverage/coverage-final.json
-  access:
-    runs-on: ubuntu-latest
-    timeout-minutes: 85
-    strategy:
-      fail-fast: false
-      max-parallel: 2
-      matrix:
-        include:
-          - owner: packages/access/contract
-            name: access-parent
-            source: 3f0195bb0960f22499b969b5867489a7f514b8b7
-          - owner: packages/access/contract
-            name: access-landed
-            source: 976d51b5423875103919923bb3a0bdb093704394
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ matrix.source }}
+          ref: e8f92ef1c8ae094fb4e3ed201f08113743452005
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -82,19 +22,23 @@ jobs:
         with:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
+      - run: bunx fallow --version
+      - run: bunx fallow doctor --format json --quiet > "$RUNNER_TEMP/doctor.json"
+      - run: bunx fallow dead-code --no-cache --format json --quiet > "$RUNNER_TEMP/dead.json" || test "$?" -eq 1
+      - run: bunx fallow dupes --no-cache --format json --quiet > "$RUNNER_TEMP/dupes.json" || test "$?" -eq 1
+      - run: bunx fallow health --complexity --max-cyclomatic 7 --max-cognitive 10 --max-crap 30 --no-cache --format json --quiet > "$RUNNER_TEMP/health.json" || test "$?" -eq 1
       - run: bun add --dev --exact @vitest/coverage-v8@5.1.2
-      - name: Run package tests and measure its source
-        working-directory: ${{ matrix.owner }}
-        run: bun run test --coverage --coverage.reporter=json '--coverage.include=src/**/*.{ts,tsx}' --coverage.reportsDirectory="$RUNNER_TEMP/coverage"
-      - run: bunx fallow health --complexity --max-crap 0.1 --coverage "$RUNNER_TEMP/coverage" --format json --quiet > "$RUNNER_TEMP/health.json" || test "$?" -eq 1
-      - name: Save all measured results for the owning package
-        env:
-          OWNER: ${{ matrix.owner }}
-        run: |
-          jq --arg prefix "$OWNER/" '.findings |= map(select(.path | startswith($prefix)))' "$RUNNER_TEMP/health.json" > "$RUNNER_TEMP/package-health.json"
+      - working-directory: packages/tooling/tool/cli
+        run: bun run test test/DocBlock.test.ts test/DocExtract.test.ts test/DocLoopReview.test.ts test/DocLeadFix.test.ts --coverage --coverage.reporter=json --coverage.include=src/commands/Docs/DocBlock.rules.ts --coverage.reportsDirectory="$RUNNER_TEMP/docs"
+      - run: bunx fallow health --complexity --max-crap 0.1 --coverage "$RUNNER_TEMP/docs" --format json --quiet > "$RUNNER_TEMP/doc-health.json" || test "$?" -eq 1
       - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
         with:
-          name: measured-${{ matrix.name }}
+          name: main-e8f92ef1-measurements
           path: |
-            ${{ runner.temp }}/package-health.json
-            ${{ runner.temp }}/coverage/coverage-final.json
+            ${{ runner.temp }}/doctor.json
+            ${{ runner.temp }}/dead.json
+            ${{ runner.temp }}/dupes.json
+            ${{ runner.temp }}/health.json
+            ${{ runner.temp }}/doc-health.json
+            ${{ runner.temp }}/docs/coverage-final.json
