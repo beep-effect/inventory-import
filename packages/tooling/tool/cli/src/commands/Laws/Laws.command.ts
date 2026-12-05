@@ -948,7 +948,7 @@ export const provenanceCommand = Command.make("provenance", {}, () =>
     "No comment carries a date, a person's name, a goal's path or name, a plan step or a pull request number"
   ),
   Command.withDescription(
-    "No comment carries where its rule came from (a date, a person's name, a goal's path or name, a plan step, a pull request number), but in the files its ledger lists (`docs/laws.md`)"
+    "No comment carries where its rule came from (a date, a person's name, a goal's path or name, a plan step, a pull request number) (`docs/laws.md`)"
   ),
   example({ does: "Checks that no comment carries a date, a name, a goal, a plan step or a pull request number" })
 )
@@ -963,7 +963,7 @@ export const commentPathsCommand = Command.make("comment-paths", {}, () =>
 ).pipe(
   Command.withShortDescription("No comment names a repository path: code is named in backticks or linked with {@link}"),
   Command.withDescription(
-    "No comment names a repository path, ours or upstream: code is named in backticks or linked with `{@link}`, but in the files its ledger lists (`docs/laws.md`)"
+    "No comment names a repository path, ours or upstream: code is named in backticks or linked with `{@link}` (`docs/laws.md`)"
   ),
   example({ does: "Checks that no comment names a repository path, ours or upstream" })
 )

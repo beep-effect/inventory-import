@@ -252,11 +252,8 @@ copied tests included, with no override.
     in a block comment, outside a body, or spelt `Hazard:`, `Warning:`, `Gotcha:`, `Caution:`, `Danger:`, `Beware:`
     or `Careful:` is refused.
 
-  Provenance and paths each keep a ledger (`ledgers/<law>.json`, in each package), compared with main's as the bans'
-  ledgers are, which only falls; a ledger worked down to nothing keeps its root part, `{}`, so main holds it at
-  nothing and a later change's new ledger part is refused. When they were written, provenance held 1,174 places in
-  573 files and paths 1,311 in 573. The pointer and hazard laws have no ledger: they never held a place, and a
-  ledger file written for them is not read, so any place fails them. A reading of 30 hits of each found one false
+  None of the four keeps a ledger: provenance and paths worked theirs down to nothing and removed them, and the
+  pointer and hazard laws never held a place, so any place fails each of them. A reading of 30 hits of each found one false
   positive among the provenance hits (a test's fixed instant written as a date) and none among the paths. What they do not see: a person named
   other than Benjamin, a goal's one-word name without the word goal, a date written another way than `YYYY-MM-DD`, and
   a path with no slash (`kit.ts`).
