@@ -89,6 +89,7 @@ const mounted = [
   "i18n",
   "infra",
   "laws",
+  "leftovers",
   "lint",
   "mutants",
   "ontology",

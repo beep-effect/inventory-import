@@ -21,7 +21,14 @@ import * as Result from "effect/Result"
 import type * as Scope from "effect/Scope"
 
 import type { ProcStat } from "../src/commands/Check/ProcessTable.schema.ts"
-import { hostSampleOf, procMemoryOf, procStatOf, programOf, treeOf } from "../src/commands/Check/ProcessTable.schema.ts"
+import {
+  hostSampleOf,
+  procMemoryOf,
+  procStatOf,
+  programOf,
+  treeOf,
+  uptimeOf
+} from "../src/commands/Check/ProcessTable.schema.ts"
 import { ProcessTable } from "../src/commands/Check/ProcessTable.service.ts"
 import { fixtureHost, meminfoText, procFiles, statLine, statusText, writeProc } from "./support/proc.ts"
 
@@ -133,6 +140,14 @@ describe("a process's tree", () => {
   })
 })
 
+describe("the host's uptime", () => {
+  it("is the first number of /proc/uptime, and none for text that is not one", () => {
+    expect(uptimeOf("2000.50 7000.00\n")).toEqual(O.some(2000.5))
+    expect(uptimeOf("12 3")).toEqual(O.some(12))
+    expect(uptimeOf("not a number")).toEqual(O.none())
+  })
+})
+
 describe("a program's name", () => {
   it("is the name, and for bun and node the script they run", () => {
     expect(programOf({ name: "tsrs", cmdline: O.some("tsrs\u0000-p\u0000tsconfig.json\u0000") })).toBe("tsrs")
@@ -213,6 +228,35 @@ layer(NodeServices.layer)("the process table", (it) => {
       expect(Result.mapError(stats, (failure) => failure.reason)).toEqual(Result.fail("there is no /proc on this host"))
       expect(Result.mapError(self, (failure) => failure.reason)).toEqual(Result.fail("there is no /proc on this host"))
       expect(host).toEqual(O.none())
+    })
+  )
+
+  it.effect(
+    "reads the folder a process works in through its cwd link, and the host's uptime; none for a process gone",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      PlatformError,
+      FileSystem.FileSystem | Path.Path | Scope.Scope
+    > {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const folder = yield* fs.makeTempDirectoryScoped({ prefix: "proc-" })
+      const root = path.join(folder, "proc")
+      const work = path.join(folder, "work")
+      yield* writeProc({
+        root,
+        files: { ...procFiles({ processes: [{ pid: 10, name: "bun", ppid: 1 }] }), uptime: "2000.50 7000.00\n" }
+      })
+      yield* fs.makeDirectory(work)
+      yield* fs.symlink(work, path.join(root, "10", "cwd"))
+      const built = yield* Layer.build(ProcessTable.layerAt({ procRoot: root, self: 10 }))
+      const table = Context.get(built, ProcessTable)
+      const cwd = yield* table.cwd(10)
+      const gone = yield* table.cwd(12)
+      const uptime = yield* table.uptime
+      expect(cwd).toEqual(O.some(work))
+      expect(gone).toEqual(O.none())
+      expect(uptime).toEqual(O.some(2000.5))
     })
   )
 

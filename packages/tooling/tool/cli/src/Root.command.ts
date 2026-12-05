@@ -1,10 +1,10 @@
 /**
  * The root command, `beep`: one group per kind of rule, the three commands that keep what is derived in step,
- * `lint fix` (`bun run lint:fix`), `patches`, `decisions` (the list of them, and a frozen log's added entries moved
- * to files), `conflicts census` (where merges conflicted, by kind of file), `goals done` (whether a goal is complete on
- * main), `pr` (pull request provenance), `hook`
- * (the checks Claude Code runs around a tool call), `ci` (the workflows' steps), `release`, `mutants`, and
- * `infra` (the owner's setup before a first deploy); and `app` and `ontology`, which hand their words to those CLIs.
+ * `lint fix` (`bun run lint:fix`), `leftovers` (what the commands left on the host), `patches`, `decisions` (the list
+ * of them, and a frozen log's added entries moved to files), `conflicts census` (where merges conflicted, by kind of
+ * file), `goals done` (whether a goal is complete on main), `pr` (pull request provenance), `hook` (the checks Claude
+ * Code runs around a tool call), `ci` (the workflows' steps), `release`, `mutants`, and `infra` (the owner's setup
+ * before a first deploy); and `app` and `ontology`, which hand their words to those CLIs.
  *
  * @packageDocumentation
  */
@@ -27,6 +27,7 @@ import { hookCommand } from "./commands/Hook/Hook.command.ts"
 import { i18nCommand } from "./commands/I18n/I18n.command.ts"
 import { infraCommand } from "./commands/Infra/Infra.command.ts"
 import { lawsCommand } from "./commands/Laws/Laws.command.ts"
+import { leftoversCommand } from "./commands/Leftovers/Leftovers.command.ts"
 import { lintCommand } from "./commands/Lint/Lint.command.ts"
 import { mutantsCommand } from "./commands/Mutants/Mutants.command.ts"
 import { patchesCommand } from "./commands/Patches/Patches.command.ts"
@@ -70,6 +71,7 @@ export const rootCommand = Command.make("beep").pipe(
     i18nCommand,
     infraCommand,
     lawsCommand,
+    leftoversCommand,
     lintCommand,
     mutantsCommand,
     ontologyCommand,

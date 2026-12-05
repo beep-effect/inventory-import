@@ -268,6 +268,26 @@ const groups = {
       ({ laws, host, repo: loaded }) =>
         given(host.HostBudget.layer.pipe(Layer.provideMerge(loaded.Repo.layer())))(alone(laws.lawsCommand)(call))
     ),
+  // What the commands left on the host: the process table, git and the file system.
+  leftovers: (call: Call) =>
+    Effect.flatMap(
+      Effect.all(
+        {
+          leftovers: Effect.promise(() => import("./commands/Leftovers/Leftovers.command.ts")),
+          host: Effect.promise(() => import("./commands/Leftovers/LeftoverHost.service.ts")),
+          table: Effect.promise(() => import("./commands/Check/ProcessTable.service.ts")),
+          repo
+        },
+        { concurrency: 1 }
+      ),
+      (loaded) =>
+        given(
+          loaded.host.LeftoverHost.layer.pipe(
+            Layer.provideMerge(loaded.table.ProcessTable.layer),
+            Layer.provideMerge(loaded.repo.Repo.layer())
+          )
+        )(alone(loaded.leftovers.leftoversCommand)(call))
+    ),
   lint: (call: Call) =>
     withRepo(
       Effect.flatMap(
