@@ -53,3 +53,15 @@ decision document. [Packet migration fixtures](../../../packages/tooling/tool/cl
 
 The focused comparison runs `PacketGoals.test.ts` on `742e49ecc` and `e84bdd27b`, collecting the same
 source file on each side. [Paired migration coverage run](https://github.com/beep-effect/inventory-import/actions/runs/47524202453)
+
+## Applying the migration
+
+The full CLI report above measured the migration entry point at 19 cyclomatic and 29 cognitive after #1204.
+At `95f7757ac`, it delegates file replacement and receipt validation. One check now compares the original
+bytes and resolved path at both write boundaries. The first pass checks every planned edit before writing any.
+The second checks each target after preparing its replacement and immediately before renaming it.
+The migration publishes the receipt after the document writes succeed.
+
+Two additional temporary-repository cases change a real document at those boundaries. One changes a later
+target during the first pass. The other changes the first target after the replacement is prepared.
+Both check the diagnostic, the competing writer's bytes, the untouched sibling and the absence of a receipt.
