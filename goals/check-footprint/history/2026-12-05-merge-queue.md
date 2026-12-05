@@ -85,3 +85,32 @@ the cancel would have ended up to 58 runs early.
 - **The two-at-once setting live.** The original plan called for a stack deployment and a readback of two.
   The subsequent API change and the stack hold are recorded in [issue #1157](https://github.com/beep-effect/inventory-import/issues/1157).
 - **No local check ran** (the baseline measurement holds the workstation); CI is the check.
+
+## Ten PR runs during the five-group queue
+
+At 13:08 UTC on December 5, the ten most recently created PR CI runs with a success or failure conclusion and a
+creation time before 13:00 UTC had a median Turbo replay rate of **48.4%**. Three runs replayed nothing. The audit
+had found 3% across its earlier sample of eleven PR and merge-group runs.
+
+Across the 130 jobs in this sample that could start immediately, the median time from GitHub creating the job to
+starting it was **816 seconds (13 minutes 36 seconds)**. This misses the one-minute target. Merge groups were
+active during the sample, including [#1198's group](https://github.com/beep-effect/inventory-import/actions/runs/47514881915)
+and [#1266's group](https://github.com/beep-effect/inventory-import/actions/runs/47515767665).
+
+| PR CI run | Cached / total tasks reported | Replay rate | Median job wait |
+| --- | ---: | ---: | ---: |
+| [47516106706](https://github.com/beep-effect/inventory-import/actions/runs/47516106706) | 224 / 435 | 51.5% | 899 s |
+| [47516107464](https://github.com/beep-effect/inventory-import/actions/runs/47516107464) | 282 / 429 | 65.7% | 605 s |
+| [47516376014](https://github.com/beep-effect/inventory-import/actions/runs/47516376014) | 192 / 437 | 43.9% | 968 s |
+| [47516740366](https://github.com/beep-effect/inventory-import/actions/runs/47516740366) | 197 / 413 | 47.7% | 671 s |
+| [47516758240](https://github.com/beep-effect/inventory-import/actions/runs/47516758240) | 0 / 437 | 0.0% | 763 s |
+| [47517325354](https://github.com/beep-effect/inventory-import/actions/runs/47517325354) | 223 / 437 | 51.0% | 998 s |
+| [47517361539](https://github.com/beep-effect/inventory-import/actions/runs/47517361539) | 0 / 437 | 0.0% | 1096 s |
+| [47517610772](https://github.com/beep-effect/inventory-import/actions/runs/47517610772) | 225 / 437 | 51.5% | 1091 s |
+| [47517945529](https://github.com/beep-effect/inventory-import/actions/runs/47517945529) | 215 / 437 | 49.2% | 660 s |
+| [47518741360](https://github.com/beep-effect/inventory-import/actions/runs/47518741360) | 0 / 425 | 0.0% | 429 s |
+
+For each run, the numerator and denominator are the sums of the top-level Turbo `Cached` lines in the job logs.
+Each run contributes one fraction to the replay median. The wait uses the 13 directly scheduled CI jobs per run,
+with timestamps from GitHub's jobs API. The two aggregation jobs depend on other jobs and are excluded.
+Cancelled runs and runs still in progress have no complete observation here. This sample predates the final drain.

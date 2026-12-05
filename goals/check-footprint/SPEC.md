@@ -98,7 +98,7 @@ The numbers are proposed with the packet and are Benjamin's to change.
       the folder's newest file is no newer after a push.
 - [ ] `promises:check` replays when no installed type changed and runs again when one did, and the laws that
       compare with main run in one process and are never replayed: the hash experiment and one run's log.
-- [ ] The hook's runs appear in `~/.cache/beep/host-runs/` and take their part of the host's widths: the first line
+- [x] The hook's runs appear in `~/.cache/beep/host-runs/` and take their part of the host's widths: the first line
       of each step says so.
 - [ ] A check or a push killed with `kill -9` leaves no turbo, Vitest or workerd process after a minute, and the
       next push removes the clone, the base folder and the ref it left: shown once for each.
@@ -111,9 +111,9 @@ The numbers are proposed with the packet and are Benjamin's to change.
       none today.
 - [ ] A pull request's CI replays at least a quarter of its tasks at the median of ten runs, against 3%, and a job
       waits under a minute for a runner at the median while the merge queue is busy.
-- [ ] `bun run beep` lists the hook's leftovers, the dev stacks and the worktrees that are merged and clean, and
+- [x] `bun run beep` lists the hook's leftovers, the dev stacks and the worktrees that are merged and clean, and
       removes on request only what the constraint above allows.
-- [ ] `docs/standards/engineering.md` says what a workstation check now carries and what bounds it.
+- [x] `docs/standards/engineering.md` says what a workstation check now carries and what bounds it.
 - [ ] `bun run check:full` passes at the goal's last commit.
 
 ## Decisions
