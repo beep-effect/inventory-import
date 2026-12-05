@@ -10,11 +10,18 @@ import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/al
 
 import { RemoveImport } from "../Upload/RemoveImport.component.tsx"
 
+/**
+ * The import the notice is for, and whether the person may remove it.
+ *
+ * @category models
+ */
 export type StartedBeforeUpdateProps = { readonly view: ImportView; readonly canImport: boolean }
 
 /**
  * The notice in place of the review for an import started before an update: what happened, what to do, and Remove
  * for an editor. Nothing of it is converted; the decisions saved on it stay with it until it is removed.
+ *
+ * @category constructors
  */
 export function StartedBeforeUpdate(props: StartedBeforeUpdateProps) {
   const { view } = props

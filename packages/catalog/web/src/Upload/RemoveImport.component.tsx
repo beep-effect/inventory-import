@@ -25,11 +25,18 @@ import { Button } from "@inventory/ui/components/button"
 import { removeImportOf } from "../Import/Imports.atoms.ts"
 import { count } from "./UploadProgress.rules.ts"
 
+/**
+ * The import whose Remove this is.
+ *
+ * @category models
+ */
 export type RemoveImportProps = { readonly view: ImportView }
 
 /**
  * Removes an import nobody has confirmed, after asking: the decisions made on it go with it. Draws nothing for one
  * that has created items.
+ *
+ * @category constructors
  */
 export function RemoveImport(props: RemoveImportProps) {
   const { view } = props
