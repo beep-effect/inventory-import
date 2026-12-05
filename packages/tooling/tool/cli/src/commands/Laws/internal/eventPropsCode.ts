@@ -250,6 +250,10 @@ const declaredTypesOf = (body: ReadonlyArray<Node>): ReadonlyArray<Declared> =>
     )
   })
 
+const hasMembers = (node: Node): boolean => node.type === "TSInterfaceDeclaration" || node.type === "TSTypeLiteral"
+const hasInnerType = (node: Node): boolean =>
+  node.type === "TSTypeAliasDeclaration" || node.type === "TSParenthesizedType"
+
 /** An interface's members, or a type literal's. */
 const membersOf = (node: Node): ReadonlyArray<Node> =>
   node.type === "TSInterfaceDeclaration"
@@ -344,10 +348,8 @@ const judgeIn = (input: { readonly declared: ReadonlyArray<Declared>; readonly a
     (node: Node, name: string, steps: number): O.Option<Node>
   } = dual(3, (node: Node, name: string, steps: number): O.Option<Node> => {
     if (steps <= 0) return O.none()
-    if (node.type === "TSInterfaceDeclaration" || node.type === "TSTypeLiteral")
-      return A.findFirst(membersOf(node), (member) => memberName(member) === name)
-    if (node.type === "TSTypeAliasDeclaration" || node.type === "TSParenthesizedType")
-      return O.flatMap(child(node, "typeAnnotation"), (type) => memberIn(type, name, steps - 1))
+    if (hasMembers(node)) return A.findFirst(membersOf(node), (member) => memberName(member) === name)
+    if (hasInnerType(node)) return O.flatMap(child(node, "typeAnnotation"), (type) => memberIn(type, name, steps - 1))
     if (node.type === "TSIntersectionType")
       return A.findFirst(nodes(node["types"]), (part) => memberIn(part, name, steps - 1))
     if (node.type === "TSTypeReference") return O.flatMap(declaredBy(node), (next) => memberIn(next, name, steps - 1))
@@ -416,6 +418,14 @@ const judgeIn = (input: { readonly declared: ReadonlyArray<Declared>; readonly a
     })
   })
 
+  /** Follow a local declaration before treating a reference as a built-in props wrapper. */
+  const referencedProps = (reference: Node): O.Option<Node> =>
+    O.orElse(declaredBy(reference), () =>
+      A.contains(propsWrappers, bareName(reference)) || isQualifiedChildren(reference)
+        ? firstArgument(reference)
+        : O.none()
+    )
+
   /**
    * The members of a props shape: a type literal's, an interface's, and the literals an intersection or a union is
    * made of, following the file's own aliases.
@@ -425,27 +435,15 @@ const judgeIn = (input: { readonly declared: ReadonlyArray<Declared>; readonly a
     (node: Node, steps: number): ReadonlyArray<Node>
   } = dual(2, (node: Node, steps: number): ReadonlyArray<Node> => {
     if (steps <= 0) return []
-    if (node.type === "TSInterfaceDeclaration" || node.type === "TSTypeLiteral") return membersOf(node)
-    if (node.type === "TSTypeAliasDeclaration")
-      return O.match(child(node, "typeAnnotation"), {
-        onNone: () => [],
-        onSome: (type) => propsMembers(type, steps - 1)
-      })
+    if (hasMembers(node)) return membersOf(node)
     if (node.type === "TSIntersectionType" || node.type === "TSUnionType")
       return A.flatMap(nodes(node["types"]), (part) => propsMembers(part, steps - 1))
-    if (node.type === "TSParenthesizedType")
-      return O.match(child(node, "typeAnnotation"), {
-        onNone: () => [],
-        onSome: (inner) => propsMembers(inner, steps - 1)
-      })
-    if (node.type === "TSTypeReference") {
-      const own = declaredBy(node)
-      if (O.isSome(own)) return propsMembers(own.value, steps - 1)
-      return A.contains(propsWrappers, bareName(node)) || isQualifiedChildren(node)
-        ? O.match(firstArgument(node), { onNone: () => [], onSome: (inner) => propsMembers(inner, steps - 1) })
-        : []
-    }
-    return []
+    const inner = hasInnerType(node)
+      ? child(node, "typeAnnotation")
+      : node.type === "TSTypeReference"
+        ? referencedProps(node)
+        : O.none()
+    return O.match(inner, { onNone: () => [], onSome: propsMembers(steps - 1) })
   })
 
   return { judge, propsMembers }
