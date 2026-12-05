@@ -102,7 +102,7 @@ it.effect.each([
     readonly words: string
   }): Effect.fn.Return<void, RepoError> {
     const { value, calls } = yield* pushFeatureBranch(false).pipe(Effect.result, gitCases(replies))
-    expect(O.getOrThrow(Result.getFailure(value)).message).toContain(words)
+    expect(value.pipe(Result.getFailure, O.getOrThrow).message).toContain(words)
     expect(A.some(calls, A.contains("push"))).toBe(false)
   })
 )
@@ -135,7 +135,7 @@ it.effect(
       Effect.result,
       gitCases([...checked, answer(2)(), localHead, answer(0)(), remoteHead])
     )
-    expect(O.getOrThrow(Result.getFailure(value)).message).toContain("origin did not verify")
+    expect(value.pipe(Result.getFailure, O.getOrThrow).message).toContain("origin did not verify")
     expect(A.some(calls, A.contains("merge-base"))).toBe(false)
   })
 )
