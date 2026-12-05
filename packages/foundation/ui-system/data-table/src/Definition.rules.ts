@@ -264,7 +264,64 @@ const editProblems: {
  * @category predicates
  */
 export const checkDefinition: {
+  /**
+   * Data-last: the row and the kit first, for a pipe from the definition.
+   *
+   * **Example** (A definition for another row is refused)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   * import * as Result from "effect/Result"
+   * import * as S from "effect/Schema"
+   * import { ObjectTypeApiName, PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { ColumnDefinition, TableDefinition } from "@beep/table-schema/TableDefinition"
+   * import { checkDefinition } from "@inventory/data-table/Definition.rules"
+   * import { floorKit } from "@inventory/data-table/FloorKit.data"
+   * import { Metadata } from "@inventory/data-table/Metadata.rules"
+   * import { ValueTypes } from "@inventory/data-table/ValueType.rules"
+   *
+   * const Item = S.Struct({ sku: S.String, name: S.String })
+   * const metadata = Metadata.fromSchema(Item, ValueTypes.empty, { primaryKey: "sku", titleProperty: "name" })
+   * const definition = TableDefinition.make({
+   *   objectType: ObjectTypeApiName.make("Order"),
+   *   columns: [ColumnDefinition.make({ property: PropertyApiName.make("sku"), access: "Reads" })]
+   * })
+   * pipe(
+   *   metadata,
+   *   Result.getSuccess,
+   *   O.flatMap((found) => pipe(definition, checkDefinition(found, floorKit), Result.getFailure)),
+   *   O.map((problems) => problems[0]._tag)
+   * ) // => O.some("ForAnotherRow")
+   * ```
+   */
   (row: RowFacts, kit: Kit): (definition: TableDefinition) => CheckResult
+  /**
+   * Data-first: the definition, the row and the kit.
+   *
+   * **Example** (A plain column of the row passes)
+   *
+   * ```ts
+   * import * as Result from "effect/Result"
+   * import * as S from "effect/Schema"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { ColumnDefinition, TableDefinition } from "@beep/table-schema/TableDefinition"
+   * import { checkDefinition } from "@inventory/data-table/Definition.rules"
+   * import { floorKit } from "@inventory/data-table/FloorKit.data"
+   * import { Metadata } from "@inventory/data-table/Metadata.rules"
+   * import { ValueTypes } from "@inventory/data-table/ValueType.rules"
+   *
+   * const Item = S.Struct({ sku: S.String, name: S.String })
+   * const metadata = Metadata.fromSchema(Item, ValueTypes.empty, { primaryKey: "sku", titleProperty: "name" })
+   * Result.map(metadata, (found) => {
+   *   const definition = TableDefinition.make({
+   *     objectType: found.objectType.apiName,
+   *     columns: [ColumnDefinition.make({ property: PropertyApiName.make("sku"), access: "Reads" })]
+   *   })
+   *   return Result.isSuccess(checkDefinition(definition, found, floorKit))
+   * }) // => Result.succeed(true)
+   * ```
+   */
   (definition: TableDefinition, row: RowFacts, kit: Kit): CheckResult
 } = dual(3, (definition: TableDefinition, row: RowFacts, kit: Kit): CheckResult => {
   const properties = row.objectType.properties
@@ -322,7 +379,44 @@ const decode = S.decodeUnknownResult(TableDefinition, { errors: "all", onExcessP
  * @category converting
  */
 export const decodeDefinition: {
+  /**
+   * Data-last: the row and the kit first, for reading each input.
+   *
+   * **Example** (Input that is not a definition is refused)
+   *
+   * ```ts
+   * import * as Result from "effect/Result"
+   * import * as S from "effect/Schema"
+   * import { decodeDefinition } from "@inventory/data-table/Definition.rules"
+   * import { floorKit } from "@inventory/data-table/FloorKit.data"
+   * import { Metadata } from "@inventory/data-table/Metadata.rules"
+   * import { ValueTypes } from "@inventory/data-table/ValueType.rules"
+   *
+   * const Item = S.Struct({ sku: S.String, name: S.String })
+   * const metadata = Metadata.fromSchema(Item, ValueTypes.empty, { primaryKey: "sku", titleProperty: "name" })
+   * Result.map(metadata, (found) => Result.isFailure(decodeDefinition(found, floorKit)("not a definition"))) // => Result.succeed(true)
+   * ```
+   */
   (row: RowFacts, kit: Kit): (input: unknown) => CheckResult
+  /**
+   * Data-first: the input, the row and the kit.
+   *
+   * **Example** (Read a definition written as data)
+   *
+   * ```ts
+   * import * as Result from "effect/Result"
+   * import * as S from "effect/Schema"
+   * import { decodeDefinition } from "@inventory/data-table/Definition.rules"
+   * import { floorKit } from "@inventory/data-table/FloorKit.data"
+   * import { Metadata } from "@inventory/data-table/Metadata.rules"
+   * import { ValueTypes } from "@inventory/data-table/ValueType.rules"
+   *
+   * const Item = S.Struct({ sku: S.String, name: S.String })
+   * const metadata = Metadata.fromSchema(Item, ValueTypes.empty, { primaryKey: "sku", titleProperty: "name" })
+   * const input = { objectType: "Row", columns: [{ property: "sku", access: "Reads" }] }
+   * Result.map(metadata, (found) => Result.isSuccess(decodeDefinition(input, found, floorKit))) // => Result.succeed(true)
+   * ```
+   */
   (input: unknown, row: RowFacts, kit: Kit): CheckResult
 } = dual(3, (input: unknown, row: RowFacts, kit: Kit): CheckResult =>
   Result.match(decode(input), {

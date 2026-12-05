@@ -157,7 +157,55 @@ const unknownProperty = (property: PropertyApiName): A.NonEmptyReadonlyArray<Ref
  * @category constructors
  */
 export const levelReader: {
+  /**
+   * Data-last: the level first, for a pipe from the held rows.
+   *
+   * **Example** (A column the table does not have is refused)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as Result from "effect/Result"
+   * import * as S from "effect/Schema"
+   * import { GroupLevel } from "@beep/table-schema/Group"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { levelReader } from "@inventory/data-table/Group.rules"
+   * import { Metadata } from "@inventory/data-table/Metadata.rules"
+   * import { ValueTypes } from "@inventory/data-table/ValueType.rules"
+   *
+   * const Item = S.Struct({ sku: S.String, unit: S.String })
+   * const metadata = Metadata.fromSchema(Item, ValueTypes.empty, { primaryKey: "sku", titleProperty: "unit" })
+   * const level = GroupLevel.make({ property: PropertyApiName.make("colour") })
+   * Result.map(metadata, (found) =>
+   *   Result.isFailure(pipe({ rows: [], metadata: found, options: { locale: "en", search: [] } }, levelReader(level)))
+   * ) // => Result.succeed(true)
+   * ```
+   */
   (level: GroupLevel): <Row>(held: Held<Row>) => Grouped<LevelReader<Row>>
+  /**
+   * Data-first: the held rows and the level.
+   *
+   * **Example** (Read the rows by their unit)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   * import * as Result from "effect/Result"
+   * import * as S from "effect/Schema"
+   * import { GroupLevel } from "@beep/table-schema/Group"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { levelReader } from "@inventory/data-table/Group.rules"
+   * import { Metadata } from "@inventory/data-table/Metadata.rules"
+   * import { ValueTypes } from "@inventory/data-table/ValueType.rules"
+   *
+   * const Item = S.Struct({ sku: S.String, unit: S.String })
+   * const metadata = Metadata.fromSchema(Item, ValueTypes.empty, { primaryKey: "sku", titleProperty: "unit" })
+   * const level = GroupLevel.make({ property: PropertyApiName.make("unit") })
+   * const reader = Result.flatMap(metadata, (found) =>
+   *   levelReader({ rows: [], metadata: found, options: { locale: "en", search: [] } }, level)
+   * )
+   * pipe(reader, Result.getSuccess, O.map((found) => found.property)) // => O.some("unit")
+   * ```
+   */
   <Row>(held: Held<Row>, level: GroupLevel): Grouped<LevelReader<Row>>
 } = dual(2, <Row>(held: Held<Row>, level: GroupLevel): Grouped<LevelReader<Row>> =>
   O.match(readerOf(held, level.property), {
@@ -290,11 +338,58 @@ const collect = <A>(results: ReadonlyArray<Grouped<A>>): Grouped<ReadonlyArray<A
  * @category getters
  */
 export const groupTree: {
+  /**
+   * Data-last: the levels, the subtotals and the row's key first, for a pipe from the rows.
+   *
+   * **Example** (No level gives no groups)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as Result from "effect/Result"
+   * import { groupTree } from "@inventory/data-table/Group.rules"
+   *
+   * const rows = [{ sku: "A" }, { sku: "B" }]
+   * pipe(rows, groupTree([], () => Result.succeed([]), (row: { readonly sku: string }) => row.sku)) // => Result.succeed([])
+   * ```
+   */
   <Row>(
     levels: ReadonlyArray<LevelReader<Row>>,
     subtotalsOf: (rows: ReadonlyArray<Row>) => Grouped<ReadonlyArray<ColumnTotal>>,
     keyOfRow: (row: Row) => string
   ): (rows: ReadonlyArray<Row>) => Grouped<ReadonlyArray<GroupNode>>
+  /**
+   * Data-first: the rows, the levels, the subtotals and the row's key.
+   *
+   * **Example** (Group the rows by their unit)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   * import * as Result from "effect/Result"
+   * import * as S from "effect/Schema"
+   * import { GroupLevel } from "@beep/table-schema/Group"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { groupTree, levelReader } from "@inventory/data-table/Group.rules"
+   * import { Metadata } from "@inventory/data-table/Metadata.rules"
+   * import { ValueTypes } from "@inventory/data-table/ValueType.rules"
+   *
+   * const Item = S.Struct({ sku: S.String, unit: S.String })
+   * const metadata = Metadata.fromSchema(Item, ValueTypes.empty, { primaryKey: "sku", titleProperty: "unit" })
+   * const rows = [
+   *   { sku: "A", unit: "EA" },
+   *   { sku: "B", unit: "EA" },
+   *   { sku: "C", unit: "BX" }
+   * ]
+   * const level = GroupLevel.make({ property: PropertyApiName.make("unit") })
+   * const tree = Result.flatMap(metadata, (found) =>
+   *   Result.flatMap(levelReader({ rows, metadata: found, options: { locale: "en", search: [] } }, level), (reader) =>
+   *     groupTree(rows, [reader], () => Result.succeed([]), (row) => row.sku)
+   *   )
+   * )
+   * pipe(tree, Result.getSuccess, O.map(A.map((group) => group.count))) // => O.some([1, 2])
+   * ```
+   */
   <Row>(
     rows: ReadonlyArray<Row>,
     levels: ReadonlyArray<LevelReader<Row>>,

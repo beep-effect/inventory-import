@@ -113,7 +113,41 @@ export const withoutProperty: {
  * @category getters
  */
 export const facetScope: {
+  /**
+   * Data-last: the property and the entry's leaf first, for a pipe from the query.
+   *
+   * **Example** (Under "any" the entry is one more alternative)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as FilterModel from "@beep/table-schema/Filter"
+   * import * as FilterBehavior from "@beep/table-schema/FilterBehavior"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { facetScope } from "@inventory/data-table/Facet.rules"
+   * import { withConditions } from "@inventory/data-table/QueryEdit.rules"
+   *
+   * const query = withConditions(TableQuery.empty, "Or", [FilterBehavior.eq("name", "Bolt")])
+   * const scope = pipe(query, facetScope(PropertyApiName.make("unit"), FilterBehavior.eq("unit", "EA")))
+   * FilterModel.ObjectFilter.guards.Or(scope) // => true
+   * ```
+   */
   (property: PropertyApiName, leaf: ObjectFilter): (query: TableQuery) => ObjectFilter
+  /**
+   * Data-first: the query, the property and the entry's leaf.
+   *
+   * **Example** (With no other condition the leaf counts alone)
+   *
+   * ```ts
+   * import * as FilterBehavior from "@beep/table-schema/FilterBehavior"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { facetScope } from "@inventory/data-table/Facet.rules"
+   *
+   * const leaf = FilterBehavior.eq("unit", "EA")
+   * facetScope(TableQuery.empty, PropertyApiName.make("unit"), leaf) // => leaf
+   * ```
+   */
   (query: TableQuery, property: PropertyApiName, leaf: ObjectFilter): ObjectFilter
 } = dual(3, (query: TableQuery, property: PropertyApiName, leaf: ObjectFilter): ObjectFilter =>
   Join.match(joinOf(query), {
@@ -203,7 +237,74 @@ const collect = <A>(results: ReadonlyArray<Counted<A>>): Counted<ReadonlyArray<A
  * @category getters
  */
 export const facetValues: {
+  /**
+   * Data-last: the query and the request first, for a pipe from the held rows.
+   *
+   * **Example** (A limit cuts the list short)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   * import * as Result from "effect/Result"
+   * import * as S from "effect/Schema"
+   * import { Facet, FacetRequest } from "@beep/table-schema/Facet"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { facetValues } from "@inventory/data-table/Facet.rules"
+   * import { Metadata } from "@inventory/data-table/Metadata.rules"
+   * import { ValueTypes } from "@inventory/data-table/ValueType.rules"
+   *
+   * const Item = S.Struct({ sku: S.String, unit: S.String })
+   * const metadata = Metadata.fromSchema(Item, ValueTypes.empty, { primaryKey: "sku", titleProperty: "unit" })
+   * const rows = [
+   *   { sku: "A", unit: "EA" },
+   *   { sku: "B", unit: "BX" }
+   * ]
+   * const request = FacetRequest.cases.Values.make({ property: PropertyApiName.make("unit"), limit: 1 })
+   * const facet = Result.flatMap(metadata, (found) =>
+   *   pipe({ rows, metadata: found, options: { locale: "en", search: [] } }, facetValues(TableQuery.empty, request))
+   * )
+   * pipe(facet, Result.getSuccess, O.filter(Facet.guards.Values), O.map((found) => found.truncated)) // => O.some(true)
+   * ```
+   */
   (query: TableQuery, request: ValuesRequest): <Row>(held: Held<Row>) => Counted<Facet>
+  /**
+   * Data-first: the held rows, the query and the request.
+   *
+   * **Example** (Count each unit, in the order the column sorts)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   * import * as Result from "effect/Result"
+   * import * as S from "effect/Schema"
+   * import { Facet, FacetRequest } from "@beep/table-schema/Facet"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { facetValues } from "@inventory/data-table/Facet.rules"
+   * import { Metadata } from "@inventory/data-table/Metadata.rules"
+   * import { ValueTypes } from "@inventory/data-table/ValueType.rules"
+   *
+   * const Item = S.Struct({ sku: S.String, unit: S.String })
+   * const metadata = Metadata.fromSchema(Item, ValueTypes.empty, { primaryKey: "sku", titleProperty: "unit" })
+   * const rows = [
+   *   { sku: "A", unit: "EA" },
+   *   { sku: "B", unit: "EA" },
+   *   { sku: "C", unit: "BX" }
+   * ]
+   * const request = FacetRequest.cases.Values.make({ property: PropertyApiName.make("unit") })
+   * const facet = Result.flatMap(metadata, (found) =>
+   *   facetValues({ rows, metadata: found, options: { locale: "en", search: [] } }, TableQuery.empty, request)
+   * )
+   * pipe(
+   *   facet,
+   *   Result.getSuccess,
+   *   O.filter(Facet.guards.Values),
+   *   O.map((found) => A.map(found.values, (value) => value.count))
+   * ) // => O.some([1, 2])
+   * ```
+   */
   <Row>(held: Held<Row>, query: TableQuery, request: ValuesRequest): Counted<Facet>
 } = dual(3, <Row>(held: Held<Row>, query: TableQuery, request: ValuesRequest): Counted<Facet> => {
   const { rows, metadata, options } = held
@@ -282,7 +383,65 @@ export const facetValues: {
  * @category getters
  */
 export const facetBounds: {
+  /**
+   * Data-last: the query and the property first, for a pipe from the held rows.
+   *
+   * **Example** (Every row blank: no ends)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   * import * as Result from "effect/Result"
+   * import * as S from "effect/Schema"
+   * import { Facet } from "@beep/table-schema/Facet"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { facetBounds } from "@inventory/data-table/Facet.rules"
+   * import { Metadata } from "@inventory/data-table/Metadata.rules"
+   * import { ValueTypes } from "@inventory/data-table/ValueType.rules"
+   *
+   * const Item = S.Struct({ sku: S.String, unit: S.String })
+   * const metadata = Metadata.fromSchema(Item, ValueTypes.empty, { primaryKey: "sku", titleProperty: "unit" })
+   * const rows = [
+   *   { sku: "A", unit: "" },
+   *   { sku: "B", unit: "" }
+   * ]
+   * const bounds = Result.flatMap(metadata, (found) =>
+   *   pipe({ rows, metadata: found, options: { locale: "en", search: [] } }, facetBounds(TableQuery.empty, PropertyApiName.make("unit")))
+   * )
+   * pipe(bounds, Result.getSuccess, O.filter(Facet.guards.Bounds), O.map((found) => [found.blank, O.isNone(found.min)])) // => O.some([2, true])
+   * ```
+   */
   (query: TableQuery, property: PropertyApiName): <Row>(held: Held<Row>) => Counted<Facet>
+  /**
+   * Data-first: the held rows, the query and the property.
+   *
+   * **Example** (A column with values has both ends)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   * import * as Result from "effect/Result"
+   * import * as S from "effect/Schema"
+   * import { Facet } from "@beep/table-schema/Facet"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { facetBounds } from "@inventory/data-table/Facet.rules"
+   * import { Metadata } from "@inventory/data-table/Metadata.rules"
+   * import { ValueTypes } from "@inventory/data-table/ValueType.rules"
+   *
+   * const Item = S.Struct({ sku: S.String, unit: S.String })
+   * const metadata = Metadata.fromSchema(Item, ValueTypes.empty, { primaryKey: "sku", titleProperty: "unit" })
+   * const rows = [
+   *   { sku: "A", unit: "EA" },
+   *   { sku: "B", unit: "BX" }
+   * ]
+   * const bounds = Result.flatMap(metadata, (found) =>
+   *   facetBounds({ rows, metadata: found, options: { locale: "en", search: [] } }, TableQuery.empty, PropertyApiName.make("unit"))
+   * )
+   * pipe(bounds, Result.getSuccess, O.filter(Facet.guards.Bounds), O.map((found) => O.isSome(found.min) && O.isSome(found.max))) // => O.some(true)
+   * ```
+   */
   <Row>(held: Held<Row>, query: TableQuery, property: PropertyApiName): Counted<Facet>
 } = dual(
   3,

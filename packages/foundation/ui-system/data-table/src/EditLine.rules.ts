@@ -29,7 +29,44 @@ const sameCell = S.toEquivalence(CellAt)
  * @category combinators
  */
 export const lineAfterStep: {
+  /**
+   * Data-last: the cell and the message first, for a pipe from the line.
+   *
+   * **Example** (Typing keeps the line)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   * import { CellAt, RecordKey } from "@beep/table-schema/Edit"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { lineAfterStep } from "@inventory/data-table/EditLine.rules"
+   * import { EditLine } from "@inventory/data-table/values/EditLine.value"
+   * import { Message } from "@inventory/data-table/values/Message.value"
+   *
+   * const cell = CellAt.make({ row: RecordKey.make("A-1"), property: PropertyApiName.make("quantity") })
+   * const line = O.some(EditLine.make({ lead: "Quantity is not a whole number.", undo: false, about: O.some(cell) }))
+   * pipe(line, lineAfterStep(cell, Message.cases.Typed.make({ text: "8" }))) // => line
+   * ```
+   */
   (cell: CellAt, message: Message): (line: O.Option<EditLine>) => O.Option<EditLine>
+  /**
+   * Data-first: the line, the cell and the message.
+   *
+   * **Example** (Leaving the editor clears what the line said of it)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { CellAt, RecordKey } from "@beep/table-schema/Edit"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { lineAfterStep } from "@inventory/data-table/EditLine.rules"
+   * import { EditLine } from "@inventory/data-table/values/EditLine.value"
+   * import { Message } from "@inventory/data-table/values/Message.value"
+   *
+   * const cell = CellAt.make({ row: RecordKey.make("A-1"), property: PropertyApiName.make("quantity") })
+   * const line = O.some(EditLine.make({ lead: "Quantity is not a whole number.", undo: false, about: O.some(cell) }))
+   * lineAfterStep(line, cell, Message.cases.Abandoned.make({})) // => O.none()
+   * ```
+   */
   (line: O.Option<EditLine>, cell: CellAt, message: Message): O.Option<EditLine>
 } = dual(3, (line: O.Option<EditLine>, cell: CellAt, message: Message): O.Option<EditLine> =>
   (Message.guards.Abandoned(message) || Message.guards.TookStored(message)) &&
@@ -47,7 +84,64 @@ export const lineAfterStep: {
  * @category formatting
  */
 export const cellSentence: {
+  /**
+   * Data-last: the row and the value first, for saying it in a column.
+   *
+   * **Example** (A blank has no sentence)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { IntegerType } from "@beep/table-schema/DataType"
+   * import { EditValue } from "@beep/table-schema/Edit"
+   * import { PropertyDefinition } from "@beep/table-schema/Property"
+   * import { cellSentence } from "@inventory/data-table/EditLine.rules"
+   * import { floorKit } from "@inventory/data-table/FloorKit.data"
+   * import { resolveReader } from "@inventory/data-table/Resolve.rules"
+   *
+   * const column = resolveReader(
+   *   floorKit,
+   *   {
+   *     name: "quantity",
+   *     definition: PropertyDefinition.make({ dataType: IntegerType.make({}) }),
+   *     get: (row: { readonly quantity: O.Option<number> }) => row.quantity,
+   *     value: (row: { readonly quantity: O.Option<number> }) => row.quantity,
+   *     reads: false
+   *   },
+   *   {}
+   * )
+   * const row: { readonly quantity: O.Option<number> } = { quantity: O.none() }
+   * cellSentence(row, EditValue.cases.Blank.make({}))(column) // => O.none()
+   * ```
+   */
   <Row>(row: Row, value: EditValue): (column: ResolvedColumn<Row>) => O.Option<string>
+  /**
+   * Data-first: the column, the row and the value.
+   *
+   * **Example** (A count as its cell prints it)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { IntegerType } from "@beep/table-schema/DataType"
+   * import { EditValue } from "@beep/table-schema/Edit"
+   * import { PropertyDefinition } from "@beep/table-schema/Property"
+   * import { cellSentence } from "@inventory/data-table/EditLine.rules"
+   * import { floorKit } from "@inventory/data-table/FloorKit.data"
+   * import { resolveReader } from "@inventory/data-table/Resolve.rules"
+   *
+   * const column = resolveReader(
+   *   floorKit,
+   *   {
+   *     name: "quantity",
+   *     definition: PropertyDefinition.make({ dataType: IntegerType.make({}) }),
+   *     get: (row: { readonly quantity: O.Option<number> }) => row.quantity,
+   *     value: (row: { readonly quantity: O.Option<number> }) => row.quantity,
+   *     reads: false
+   *   },
+   *   {}
+   * )
+   * cellSentence(column, { quantity: O.some(1680) }, EditValue.cases.Integer.make({ value: 1680 })) // => O.some("1,680")
+   * ```
+   */
   <Row>(column: ResolvedColumn<Row>, row: Row, value: EditValue): O.Option<string>
 } = dual(3, <Row>(column: ResolvedColumn<Row>, row: Row, value: EditValue): O.Option<string> =>
   O.flatMap(O.all({ rule: column.writes, held: heldOf(value) }), ({ rule, held }) =>

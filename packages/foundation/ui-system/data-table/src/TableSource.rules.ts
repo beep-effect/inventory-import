@@ -29,17 +29,85 @@ import { summarize } from "./Summary.rules.ts"
 
 export interface TableSource<Row> {
   readonly rows: (query: TableQuery) => Effect.Effect<TableRows<Row>, QueryRefused>
+  /**
+   * The facets of the rows a query leaves, one for each request in its order: a column's values with their counts, or
+   * its lowest and highest value; or every reason the query was refused.
+   */
   readonly facets: {
+    /**
+     * Data-last: the requests first, for asking them of each query.
+     *
+     * **Example** (Count a column's values under each query)
+     *
+     * ```ts
+     * import { FacetRequest } from "@beep/table-schema/Facet"
+     * import { PropertyApiName } from "@beep/table-schema/Identifier"
+     * import type { TableSource } from "@inventory/data-table/TableSource.rules"
+     *
+     * export const unitsOf = <Row>(source: TableSource<Row>) =>
+     *   source.facets([FacetRequest.cases.Values.make({ property: PropertyApiName.make("unit") })])
+     * ```
+     */
     (
       requests: A.NonEmptyReadonlyArray<FacetRequest>
     ): (query: TableQuery) => Effect.Effect<ReadonlyArray<Facet>, QueryRefused>
+    /**
+     * Data-first: the query and the requests.
+     *
+     * **Example** (Ask a column's lowest and highest value)
+     *
+     * ```ts
+     * import { FacetRequest } from "@beep/table-schema/Facet"
+     * import { PropertyApiName } from "@beep/table-schema/Identifier"
+     * import type { TableQuery } from "@beep/table-schema/TableQuery"
+     * import type { TableSource } from "@inventory/data-table/TableSource.rules"
+     *
+     * export const quantityBounds =
+     *   <Row>(source: TableSource<Row>) =>
+     *   (query: TableQuery) =>
+     *     source.facets(query, [FacetRequest.cases.Bounds.make({ property: PropertyApiName.make("quantity") })])
+     * ```
+     */
     (
       query: TableQuery,
       requests: A.NonEmptyReadonlyArray<FacetRequest>
     ): Effect.Effect<ReadonlyArray<Facet>, QueryRefused>
   }
+  /**
+   * What the rows a query leaves add up to: how many there are, each calculation chosen under a column, and how many
+   * rows hold a value in each column the coverage line counts; or every reason the query was refused.
+   */
   readonly summary: {
+    /**
+     * Data-last: the request first, for asking it of each query.
+     *
+     * **Example** (Count the rows of each query)
+     *
+     * ```ts
+     * import { SummaryRequest } from "@beep/table-schema/Totals"
+     * import type { TableSource } from "@inventory/data-table/TableSource.rules"
+     *
+     * export const countOf = <Row>(source: TableSource<Row>) => source.summary(SummaryRequest.make({ totals: [], coverage: [] }))
+     * ```
+     */
     (request: SummaryRequest): (query: TableQuery) => Effect.Effect<TableSummary, QueryRefused>
+    /**
+     * Data-first: the query and the request.
+     *
+     * **Example** (Count how many rows hold a value in a column)
+     *
+     * ```ts
+     * import { PropertyApiName } from "@beep/table-schema/Identifier"
+     * import type { TableQuery } from "@beep/table-schema/TableQuery"
+     * import { SummaryRequest } from "@beep/table-schema/Totals"
+     * import type { TableSource } from "@inventory/data-table/TableSource.rules"
+     *
+     * export const coverageOf =
+     *   <Row>(source: TableSource<Row>) =>
+     *   (query: TableQuery) =>
+     *     source.summary(query, SummaryRequest.make({ totals: [], coverage: [PropertyApiName.make("unit")] }))
+     * ```
+     */
     (query: TableQuery, request: SummaryRequest): Effect.Effect<TableSummary, QueryRefused>
   }
 }
