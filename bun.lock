@@ -625,6 +625,19 @@
         "vitest": "catalog:",
       },
     },
+    "packages/foundation/modeling/table-schema": {
+      "name": "@beep/table-schema",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/identity": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
     "packages/foundation/modeling/utils": {
       "name": "@beep/utils",
       "version": "0.0.2",
@@ -1291,6 +1304,8 @@
     "@beep/schema": ["@beep/schema@workspace:packages/foundation/modeling/schema"],
 
     "@beep/system-chrome": ["@beep/system-chrome@workspace:packages/foundation/primitive/system-chrome"],
+
+    "@beep/table-schema": ["@beep/table-schema@workspace:packages/foundation/modeling/table-schema"],
 
     "@beep/test-throw": ["@beep/test-throw@workspace:packages/foundation/testing/test-throw"],
 
