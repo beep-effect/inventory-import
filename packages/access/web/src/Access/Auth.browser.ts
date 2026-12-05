@@ -26,7 +26,7 @@ const asChunk = <A>(
   Effect.catchTag(step, "BetterAuthClientNotLoaded", ({ cause }) => Effect.fail(ChunkNotLoaded.make({ cause })))
 
 const protectedRequest = <A>(step: Effect.Effect<A, BetterAuthRefused | BetterAuthClientNotLoaded>) =>
-  Effect.flatMap(takeChallenge, (token) => asChunk(step).pipe(Effect.provideService(ChallengeResponse, token)))
+  asChunk(step).pipe(Effect.provideServiceEffect(ChallengeResponse, takeChallenge))
 
 /** The page's Better Auth client, for the access screens. */
 export const auth: BetterAuthClient<ChunkNotLoaded> = {

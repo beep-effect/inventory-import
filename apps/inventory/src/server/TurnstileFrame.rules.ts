@@ -16,7 +16,32 @@ import { secure } from "./ApiResponse.rules.ts"
  * @category constructors
  */
 export const turnstileFrame: {
+  /**
+   * Data-last form for serving a request with the configured site key.
+   *
+   * **Example** (Serving a configured verification frame)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import { turnstileFrame } from "./TurnstileFrame.rules.ts"
+   *
+   * pipe(new Request("https://inventory.example.test"), turnstileFrame("public-key")).status
+   * // => 200
+   * ```
+   */
   (sitekey: string | undefined): (request: Request) => Response
+  /**
+   * Data-first form for checking the request against the site's binding.
+   *
+   * **Example** (A site without a widget)
+   *
+   * ```ts
+   * import { turnstileFrame } from "./TurnstileFrame.rules.ts"
+   *
+   * turnstileFrame(new Request("https://inventory.example.test"), undefined).status
+   * // => 404
+   * ```
+   */
   (request: Request, sitekey: string | undefined): Response
 } = dual(2, (request: Request, sitekey: string | undefined): Response => {
   if (P.isUndefined(sitekey) || !/^[A-Za-z0-9_-]+$/.test(sitekey)) return secure(new Response(null, { status: 404 }))

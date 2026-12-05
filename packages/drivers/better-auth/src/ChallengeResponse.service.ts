@@ -13,7 +13,7 @@ import { $I } from "./internal/identity.ts"
 /**
  * The managed widget response for a single sign-in request.
  *
- * @category references
+ * @category services
  */
 export const ChallengeResponse = Context.Reference<O.Option<Redacted.Redacted<string>>>($I.id("ChallengeResponse"), {
   defaultValue: O.none
