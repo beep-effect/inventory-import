@@ -49,16 +49,7 @@ import {
 
 import { projectFields } from "./Project.rules.ts"
 import { $I } from "./internal/identity.ts"
-import {
-  Property,
-  classOf,
-  localOf,
-  notationOf,
-  propertyOf,
-  schemaTermOf,
-  schemeOf,
-  storesNoId
-} from "./internal/terms.ts"
+import { Property, localOf, notationOf, propertyOf, schemaTermOf, storesNoId } from "./internal/terms.ts"
 
 // ---------------------------------------------------------------------------------------------------------------
 // The enrolment list
@@ -728,7 +719,7 @@ const pathFindings: {
       path.nodes,
       record,
       (parent, step): readonly [string, ReadonlyArray<PointerFinding>] => {
-        const node = O.flatMap(context.local(step.node), (local) => classOf(vocabulary, local))
+        const node = O.filter(context.local(step.node), (local) => R.has(vocabulary.classes, local))
         const property = O.flatMap(context.local(step.property), (local) => propertyOf(vocabulary, local))
         if (O.isNone(node)) {
           return [parent, [bad(`${step.node} is no class`)]]
@@ -796,7 +787,7 @@ const pathFindings: {
     const literals = literalsOf(field.ast)
     const pointed = schemaTermOf(field.ast).pipe(
       O.flatMap(context.local),
-      O.flatMap((local) => schemeOf(vocabulary, local))
+      O.filter((local) => R.has(vocabulary.schemes, local))
     )
     if (Property.guards.Datatype(property)) {
       // Case (a): a literal of the datatype, from a field that is no union of literals.
@@ -853,157 +844,167 @@ const retiredInPath: {
   )
 })
 
-/** P2 to P9, and P14 on the record's class and its fields' terms, on one record entry. */
-const recordFindings: {
+/** The findings on one enrolled entry, its schema read in the context of the whole check. */
+type EntryFindings = {
   (context: Context, entry: string): (schema: S.Top) => ReadonlyArray<PointerFinding>
   (schema: S.Top, context: Context, entry: string): ReadonlyArray<PointerFinding>
-} = dual(3, (schema: S.Top, context: Context, entry: string): ReadonlyArray<PointerFinding> => {
-  const { vocabulary } = context
-  const none = O.none<string>()
-  const own = schemaTermOf(schema.ast).pipe(
-    O.flatMap(context.local),
-    O.flatMap((local) => classOf(vocabulary, local))
-  )
-  if (O.isNone(own)) {
-    return [finding(entry, "P2", none, "the record's schema annotations name no class of the vocabulary")]
-  }
-  const record = own.value
-  const nodes = fieldNodes(schema.ast)
-  if (A.isReadonlyArrayEmpty(nodes)) {
-    return [finding(entry, "P2", none, "the record has no fields: it is no struct and no class over one")]
-  }
-  // The subject's id field names the same class as the record's annotation, so a retired class is one finding.
-  const retired = retiredClass(vocabulary, record)
-    ? [finding(entry, "P14", none, `the record points at ${record}, a retired class`)]
-    : []
-  const fields = A.map(nodes, (field) => {
-    const at = O.some(field.name)
-    const notation = notationFindings(field.ast, context, entry, at)
-    const marked = MarkReading.match(readKeyMark(field.ast), {
-      None: () => ({ findings: [finding(entry, "P3", at, "the field carries no mark")], subject: none, tenant: none }),
-      Several: (several) => ({
-        findings: [finding(entry, "P3", at, `the field carries ${several.keys.length} marks`)],
-        subject: none,
-        tenant: none
-      }),
-      Malformed: (malformed) => ({
-        findings: [finding(entry, MarkKeyRule[malformed.key], at, `the ${malformed.key} mark is not well formed`)],
-        subject: none,
-        tenant: none
-      }),
-      NoTerm: ({ noTerm }) => ({
-        findings:
-          NoTermRead.guards.Deferred(noTerm) && !A.contains(context.slices, noTerm.slice)
-            ? [finding(entry, "P9", at, `deferred to ${noTerm.slice}, which is no slice`)]
-            : [],
-        subject: none,
-        tenant: none
-      }),
-      Path: ({ path }) => ({
-        findings: [
-          ...pathFindings(path, context, entry, record, field),
-          ...retiredInPath(path, context, entry, field.name)
-        ],
-        subject: none,
-        tenant: none
-      }),
-      Term: (term) => {
-        const local = context.local(term.term)
-        if (O.contains(local, record)) {
-          return { findings: [], subject: at, tenant: none }
-        }
-        const property = O.flatMap(local, (key) => propertyOf(vocabulary, key))
-        if (O.isNone(property)) {
-          return {
-            findings: [finding(entry, "P5", at, `${term.term} is neither the record's class nor a property`)],
-            subject: none,
-            tenant: none
-          }
-        }
-        const named = property.value
-        return {
+}
+
+/** P2 to P9, and P14 on the record's class and its fields' terms, on one record entry. */
+const recordFindings: EntryFindings = dual(
+  3,
+  (schema: S.Top, context: Context, entry: string): ReadonlyArray<PointerFinding> => {
+    const { vocabulary } = context
+    const none = O.none<string>()
+    const own = schemaTermOf(schema.ast).pipe(
+      O.flatMap(context.local),
+      O.filter((local) => R.has(vocabulary.classes, local))
+    )
+    if (O.isNone(own)) {
+      return [finding(entry, "P2", none, "the record's schema annotations name no class of the vocabulary")]
+    }
+    const record = own.value
+    const nodes = fieldNodes(schema.ast)
+    if (A.isReadonlyArrayEmpty(nodes)) {
+      return [finding(entry, "P2", none, "the record has no fields: it is no struct and no class over one")]
+    }
+    // The subject's id field names the same class as the record's annotation, so a retired class is one finding.
+    const retired = retiredClass(vocabulary, record)
+      ? [finding(entry, "P14", none, `the record points at ${record}, a retired class`)]
+      : []
+    const fields = A.map(nodes, (field) => {
+      const at = O.some(field.name)
+      const notation = notationFindings(field.ast, context, entry, at)
+      const marked = MarkReading.match(readKeyMark(field.ast), {
+        None: () => ({
+          findings: [finding(entry, "P3", at, "the field carries no mark")],
+          subject: none,
+          tenant: none
+        }),
+        Several: (several) => ({
+          findings: [finding(entry, "P3", at, `the field carries ${several.keys.length} marks`)],
+          subject: none,
+          tenant: none
+        }),
+        Malformed: (malformed) => ({
+          findings: [finding(entry, MarkKeyRule[malformed.key], at, `the ${malformed.key} mark is not well formed`)],
+          subject: none,
+          tenant: none
+        }),
+        NoTerm: ({ noTerm }) => ({
+          findings:
+            NoTermRead.guards.Deferred(noTerm) && !A.contains(context.slices, noTerm.slice)
+              ? [finding(entry, "P9", at, `deferred to ${noTerm.slice}, which is no slice`)]
+              : [],
+          subject: none,
+          tenant: none
+        }),
+        Path: ({ path }) => ({
           findings: [
-            ...(domainFits(vocabulary, named.domain, record)
-              ? []
-              : [finding(entry, "P5", at, `${term.term}'s domain does not fit ${record}`)]),
-            ...(retiredProperty(vocabulary, named.key)
-              ? [finding(entry, "P14", at, `${term.term} is a retired property`)]
-              : [])
+            ...pathFindings(path, context, entry, record, field),
+            ...retiredInPath(path, context, entry, field.name)
           ],
           subject: none,
-          tenant: Property.rangesOverClass(named, context.tenant) ? at : none
+          tenant: none
+        }),
+        Term: (term) => {
+          const local = context.local(term.term)
+          if (O.contains(local, record)) {
+            return { findings: [], subject: at, tenant: none }
+          }
+          const property = O.flatMap(local, (key) => propertyOf(vocabulary, key))
+          if (O.isNone(property)) {
+            return {
+              findings: [finding(entry, "P5", at, `${term.term} is neither the record's class nor a property`)],
+              subject: none,
+              tenant: none
+            }
+          }
+          const named = property.value
+          return {
+            findings: [
+              ...(domainFits(vocabulary, named.domain, record)
+                ? []
+                : [finding(entry, "P5", at, `${term.term}'s domain does not fit ${record}`)]),
+              ...(retiredProperty(vocabulary, named.key)
+                ? [finding(entry, "P14", at, `${term.term} is a retired property`)]
+                : [])
+            ],
+            subject: none,
+            tenant: Property.rangesOverClass(named, context.tenant) ? at : none
+          }
         }
-      }
+      })
+      return { ...marked, findings: [...notation, ...marked.findings] }
     })
-    return { ...marked, findings: [...notation, ...marked.findings] }
-  })
-  const subjects = A.filterMap(
-    fields,
-    Filter.fromPredicateOption((field) => field.subject)
-  )
-  const tenants = A.filterMap(
-    fields,
-    Filter.fromPredicateOption((field) => field.tenant)
-  )
-  // Decision 135: a class that stores no id is named by the record's own annotations alone, and by no field.
-  const unkeyed = storesNoId(vocabulary, record)
-  return [
-    ...retired,
-    ...A.flatMap(fields, (field) => field.findings),
-    ...(subjects.length === (unkeyed ? 0 : 1)
-      ? []
-      : [
-          finding(
-            entry,
-            "P4",
-            none,
-            unkeyed
-              ? `${record} stores no id, so no field may name it: ${A.join(subjects, ", ")}`
-              : `${subjects.length} fields name the record's class; exactly one must: ${A.join(subjects, ", ")}`
-          )
-        ]),
-    ...(tenants.length > 1
-      ? [finding(entry, "P6", none, `fields ${A.join(tenants, ", ")} each name a property ranging over the tenant`)]
-      : [])
-  ]
-})
+    const subjects = A.filterMap(
+      fields,
+      Filter.fromPredicateOption((field) => field.subject)
+    )
+    const tenants = A.filterMap(
+      fields,
+      Filter.fromPredicateOption((field) => field.tenant)
+    )
+    // Decision 135: a class that stores no id is named by the record's own annotations alone, and by no field.
+    const unkeyed = storesNoId(vocabulary, record)
+    return [
+      ...retired,
+      ...A.flatMap(fields, (field) => field.findings),
+      ...(subjects.length === (unkeyed ? 0 : 1)
+        ? []
+        : [
+            finding(
+              entry,
+              "P4",
+              none,
+              unkeyed
+                ? `${record} stores no id, so no field may name it: ${A.join(subjects, ", ")}`
+                : `${subjects.length} fields name the record's class; exactly one must: ${A.join(subjects, ", ")}`
+            )
+          ]),
+      ...(tenants.length > 1
+        ? [finding(entry, "P6", none, `fields ${A.join(tenants, ", ")} each name a property ranging over the tenant`)]
+        : [])
+    ]
+  }
+)
 
 /**
  * P2, P9 and P15 on one `noTerm` entry, with P8 and P14 on its fields' schemas: its own annotations hold a `noTerm` mark
  * with a closed reason, and none of its fields carries a mark. A deferred schema is refused, since decision 99 enrols a
  * record when the slice that places it does; a malformed `noTerm` is P9's, as on a field.
  */
-const noTermFindings: {
-  (context: Context, entry: string): (schema: S.Top) => ReadonlyArray<PointerFinding>
-  (schema: S.Top, context: Context, entry: string): ReadonlyArray<PointerFinding>
-} = dual(3, (schema: S.Top, context: Context, entry: string): ReadonlyArray<PointerFinding> => {
-  const none = O.none<string>()
-  const refused = (detail: string) => [finding(entry, "P2", none, detail)]
-  const own = MarkReading.match(readSchemaMark(schema.ast), {
-    None: () => refused("the schema's annotations carry no noTerm mark"),
-    Several: (several) => refused(`the schema's annotations carry ${several.keys.length} marks`),
-    Term: (term) => refused(`the schema points at ${term.term}: enrol it as a record or a scheme`),
-    Path: () => refused("the schema's annotations carry a path, which only a field may"),
-    Malformed: (malformed) =>
-      malformed.key === "noTerm"
-        ? [finding(entry, "P9", none, "the noTerm mark is not well formed")]
-        : refused(`the schema's ${malformed.key} mark is not well formed`),
-    NoTerm: (noTerm) =>
-      NoTermRead.guards.Deferred(noTerm.noTerm)
-        ? refused(`deferred to ${noTerm.noTerm.slice}: the slice that places a schema enrols it (decision 99)`)
-        : []
-  })
-  const fields = A.flatMap(fieldNodes(schema.ast), (field) => {
-    const at = O.some(field.name)
-    return [
-      ...notationFindings(field.ast, context, entry, at),
-      ...(MarkReading.guards.None(readKeyMark(field.ast))
-        ? []
-        : [finding(entry, "P15", at, "a field of a schema that stands for no term carries a mark")])
-    ]
-  })
-  return [...own, ...fields]
-})
+const noTermFindings: EntryFindings = dual(
+  3,
+  (schema: S.Top, context: Context, entry: string): ReadonlyArray<PointerFinding> => {
+    const none = O.none<string>()
+    const refused = (detail: string) => [finding(entry, "P2", none, detail)]
+    const own = MarkReading.match(readSchemaMark(schema.ast), {
+      None: () => refused("the schema's annotations carry no noTerm mark"),
+      Several: (several) => refused(`the schema's annotations carry ${several.keys.length} marks`),
+      Term: (term) => refused(`the schema points at ${term.term}: enrol it as a record or a scheme`),
+      Path: () => refused("the schema's annotations carry a path, which only a field may"),
+      Malformed: (malformed) =>
+        malformed.key === "noTerm"
+          ? [finding(entry, "P9", none, "the noTerm mark is not well formed")]
+          : refused(`the schema's ${malformed.key} mark is not well formed`),
+      NoTerm: (noTerm) =>
+        NoTermRead.guards.Deferred(noTerm.noTerm)
+          ? refused(`deferred to ${noTerm.noTerm.slice}: the slice that places a schema enrols it (decision 99)`)
+          : []
+    })
+    const fields = A.flatMap(fieldNodes(schema.ast), (field) => {
+      const at = O.some(field.name)
+      return [
+        ...notationFindings(field.ast, context, entry, at),
+        ...(MarkReading.guards.None(readKeyMark(field.ast))
+          ? []
+          : [finding(entry, "P15", at, "a field of a schema that stands for no term carries a mark")])
+      ]
+    })
+    return [...own, ...fields]
+  }
+)
 
 /**
  * The variants supplied by a Model.Class
