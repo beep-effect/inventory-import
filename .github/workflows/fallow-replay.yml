@@ -1,4 +1,4 @@
-name: Measure coverage of ambiguous date proposals in catalog review
+name: Measure opening records in the goal migration
 on:
   push:
     branches: [fallow-burndown/attribution-replay]
@@ -7,17 +7,13 @@ permissions:
 env:
   FALLOW_TELEMETRY_DISABLED: '1'
 jobs:
-  measured:
+  measure:
     runs-on: ubuntu-latest
-    timeout-minutes: 85
+    timeout-minutes: 30
     strategy:
       fail-fast: false
-      max-parallel: 2
       matrix:
-        include:
-          - owner: packages/catalog/domain
-            name: catalog-date-proposals
-            source: d6a96b8731bb0986be368f8d04941d8759b2df98
+        source: [742e49eccf931d6bf948d2632752836004735ce0, e84bdd27b1da498083c0f35322dc90866cec1fdc]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -31,18 +27,13 @@ jobs:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
       - run: bun add --dev --exact @vitest/coverage-v8@5.1.2
-      - name: Run package tests and measure its source
-        working-directory: ${{ matrix.owner }}
-        run: bun run test --coverage --coverage.reporter=json '--coverage.include=src/**/*.{ts,tsx}' --coverage.reportsDirectory="$RUNNER_TEMP/coverage"
+      - name: Test packet migration and collect its coverage
+        working-directory: packages/tooling/tool/cli
+        run: bun run test test/PacketGoals.test.ts --coverage --coverage.reporter=json --coverage.include=src/commands/Docs/PacketGoals.task.ts --coverage.reportsDirectory="$RUNNER_TEMP/coverage"
       - run: bunx fallow health --complexity --max-crap 0.1 --coverage "$RUNNER_TEMP/coverage" --format json --quiet > "$RUNNER_TEMP/health.json" || test "$?" -eq 1
-      - name: Save all measured results for the owning package
-        env:
-          OWNER: ${{ matrix.owner }}
-        run: |
-          jq --arg prefix "$OWNER/" '.findings |= map(select(.path | startswith($prefix)))' "$RUNNER_TEMP/health.json" > "$RUNNER_TEMP/package-health.json"
       - uses: actions/upload-artifact@v4
         with:
-          name: measured-${{ matrix.name }}
+          name: opening-records-${{ matrix.source }}
           path: |
-            ${{ runner.temp }}/package-health.json
+            ${{ runner.temp }}/health.json
             ${{ runner.temp }}/coverage/coverage-final.json
