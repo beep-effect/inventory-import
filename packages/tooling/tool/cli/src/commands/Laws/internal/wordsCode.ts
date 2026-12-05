@@ -36,17 +36,18 @@ import * as Filter from "effect/Filter"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../../../internal/identity.ts"
 import type { Stopped } from "./budget.ts"
-import { LawRead, Unread, unreadable } from "./budget.ts"
+import { LawRead } from "./budget.ts"
 import { bare, isNamed } from "./idiomsCode.ts"
 import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
-import { child, isNode, nameOf, nodes, parsedAs, syntaxNodeTypes } from "./tryCode.ts"
+import { child, isNode, nameOf, nodes, readProgram, syntaxNodeTypes } from "./tryCode.ts"
 
 /**
  * What a name ending Words or Sentence breaks
@@ -356,11 +357,7 @@ export const readWords = (input: { readonly file: string; readonly source: strin
   const lineAt = linesOf(source)
   const unreadAt = (stopped: Stopped): WordsRead =>
     LawRead.Stopped({ line: lineAt(stopped.at), unread: stopped.unread })
-  // The scan before parsing answers at its own edge: a place it stopped, or nothing.
-  const refused = O.fromUndefinedOr(unreadable(source))
-  if (O.isSome(refused)) return unreadAt(refused.value)
-  const whole = parsedAs({ file, source })
-  if (O.isSome(whole.failed)) return unreadAt(whole.failed.value)
-  if (O.isNone(whole.program)) return unreadAt({ at: 0, unread: Unread.cases.Unparsed.make({ message: "no program" }) })
-  return LawRead.Read({ found: wordsOf({ file, program: whole.program.value, source }) })
+  const whole = readProgram({ file, source })
+  if (Result.isFailure(whole)) return unreadAt(whole.failure)
+  return LawRead.Read({ found: wordsOf({ file, program: whole.success.program, source }) })
 }

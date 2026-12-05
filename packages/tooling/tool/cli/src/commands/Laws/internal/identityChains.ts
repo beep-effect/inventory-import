@@ -12,14 +12,13 @@ import * as Str from "effect/String"
 
 import type { DeclarationKind, Described, Naming } from "./identityModels.ts"
 import { keepsIdentifier } from "./identityModels.ts"
-import type { Imported, Node, bindingsOf } from "./identitySyntax.ts"
+import type { Imported, bindingsOf } from "./identitySyntax.ts"
 import {
   argumentAt,
   argumentsOf,
   bare,
   bareAt,
   chainRoot,
-  field,
   identifierOf,
   list,
   memberNames,
@@ -30,7 +29,8 @@ import {
   rootOf,
   textOf
 } from "./identitySyntax.ts"
-import { syntaxNodeTypes } from "./tryCode.ts"
+import type { Node } from "./tryCode.ts"
+import { child as field, syntaxNodeTypes } from "./tryCode.ts"
 
 /**
  * Resolves the operation that follows a naming annotation to its defining module.
