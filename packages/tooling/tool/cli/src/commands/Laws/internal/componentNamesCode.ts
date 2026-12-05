@@ -232,6 +232,8 @@ export type ComponentNamesRead = LawRead<ComponentNamesAt>
  *
  * namedFileOf("packages/catalog/web/src/Notices/KeptNotices.component.tsx") // => O.some({ kind: "component", stem: "KeptNotices" })
  * ```
+ *
+ * @category getters
  */
 export const namedFileOf = (file: string): O.Option<NamedFile> => S.decodeOption(NamedFilePath)(file)
 
@@ -469,6 +471,8 @@ export const namesFaultsOf = (input: {
  * const findings = LawRead.$is("Read")(report) ? report.found : []
  * findings // => [{ _tag: "Named", line: 1, component: "Row", fault: "Prefix" }]
  * ```
+ *
+ * @category converting
  */
 export const readComponentNames = (input: { readonly file: string; readonly source: string }): ComponentNamesRead => {
   const { file, source } = input

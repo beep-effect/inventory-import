@@ -47,7 +47,11 @@ type DefaultsKind = typeof DefaultsKind.Type
  */
 export type { DefaultsKind }
 
-/** The scanner's finding kind, for the reporting schema. */
+/**
+ * The scanner's finding kind, for the reporting schema.
+ *
+ * @category constants
+ */
 export const defaultsFindingFields = { kind: DefaultsKind }
 
 /** One place: its kind, its line from 1, and the code itself, by which a place is known again when its line moves. */
@@ -100,13 +104,19 @@ declare namespace DefaultsRead {
  *
  * placesIn(readDefaults({ file: "a.ts", source: "const = ;" })) // => []
  * ```
+ *
+ * @category getters
  */
 export const placesIn: (read: DefaultsRead) => ReadonlyArray<DefaultsPlace> = DefaultsRead.match({
   Read: ({ found }) => found,
   Unread: () => A.empty<DefaultsPlace>()
 })
 
-/** Where reading stopped: the parser's complaint, or none when the file was read. */
+/**
+ * Where reading stopped: the parser's complaint, or none when the file was read.
+ *
+ * @category formatting
+ */
 export const complaintOf: (read: DefaultsRead) => O.Option<string> = DefaultsRead.match({
   Read: () => O.none<string>(),
   Unread: ({ complaint }) => O.some(complaint)
@@ -179,6 +189,8 @@ const schemaModules = ["SchemaGetter", "SchemaTransformation"]
 /**
  * What is counted, in the reader's own words. A baseline says which of these it was written for, so one written
  * before the reader counted more is known for what it is and is not held against the fuller one.
+ *
+ * @category predicates
  */
 export const whatIsCounted: ReadonlyArray<string> = [
   "??",
@@ -577,6 +589,8 @@ const BusinessFile = S.String.check(
  * const places = read._tag === "Read" ? A.map(read.found, (place) => [place.kind, place.line, place.code]) : []
  * places // => [["Fallback", 1, "x ?? 0"]]
  * ```
+ *
+ * @category converting
  */
 export const readDefaults = (input: { readonly file: string; readonly source: string }): DefaultsRead => {
   const parsed = parseSync(input.file, input.source)

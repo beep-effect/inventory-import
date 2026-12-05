@@ -754,6 +754,8 @@ type ReportLevel = typeof ReportLevel.Type
  *
  * levelFor(409) // => "Warn"
  * ```
+ *
+ * @category getters
  */
 export const levelFor = (status: number): ReportLevel => (status === 409 || status === 429 ? "Warn" : "Info")
 
@@ -834,6 +836,8 @@ const isText = (value: unknown): boolean => {
  * stringDies(O.getOrThrow(program))
  * // => [0]
  * ```
+ *
+ * @category getters
  */
 export const stringDies = (program: Node): ReadonlyArray<number> =>
   A.flatMap(nodesOf(program), (node): ReadonlyArray<number> => {

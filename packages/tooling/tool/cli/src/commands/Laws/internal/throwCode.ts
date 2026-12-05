@@ -98,6 +98,8 @@ const inScan = (code: string): ReadonlyArray<Statement<ThrowForm>> => {
  * const findings = LawRead.$is("Read")(report) ? report.found : []
  * findings // => [{ line: 1, form: "Throw", inExample: false }]
  * ```
+ *
+ * @category converting
  */
 export const readThrow = (input: { readonly file: string; readonly source: string }): StatementsRead<ThrowForm> =>
   readStatements({ ...input, find: { inTree, inScan } })

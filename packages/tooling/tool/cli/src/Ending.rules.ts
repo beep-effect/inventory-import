@@ -53,6 +53,8 @@ const alreadySaid = (error: unknown): boolean =>
  * const failure = RepoError.make({ path: "a.json", message: "a.json could not be read" })
  * failure.pipe(Cause.fail, endingText) // => O.some("a.json could not be read")
  * ```
+ *
+ * @category formatting
  */
 export const endingText = (cause: Cause.Cause<unknown>): O.Option<string> => {
   if (Cause.hasInterruptsOnly(cause)) return O.none()
@@ -72,6 +74,8 @@ export const endingText = (cause: Cause.Cause<unknown>): O.Option<string> => {
  *
  * At the Bun entry point, attach `Effect.tapCause(sayEnding)` and disable the runtime’s default error reporting
  * so the final message appears once.
+ *
+ * @category formatting
  */
 export const sayEnding = (cause: Cause.Cause<unknown>): Effect.Effect<void> =>
   O.match(endingText(cause), { onNone: () => Effect.void, onSome: (text) => Console.error(text) })

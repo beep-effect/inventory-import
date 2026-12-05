@@ -666,6 +666,8 @@ export declare namespace Standing {
  *
  * standingOf({ "a.ts": 3 }, { file: "a.ts", now: 4 }) // => O.some(Standing.cases.Grew.make({ now: 4, held: 3 }))
  * ```
+ *
+ * @category getters
  */
 export const standingOf: {
   (at: { readonly file: string; readonly now: number }): (ledger: Ledger) => O.Option<Standing>
@@ -679,7 +681,11 @@ export const standingOf: {
   })
 )
 
-/** The files a ledger names, in order. */
+/**
+ * The files a ledger names, in order.
+ *
+ * @category getters
+ */
 export const ledgerFiles = (ledger: Ledger): ReadonlyArray<string> => A.sort(R.keys(ledger), Order.String)
 
 /**
@@ -694,6 +700,8 @@ export const ledgerFiles = (ledger: Ledger): ReadonlyArray<string> => A.sort(R.k
  *
  * standingWords(Standing.cases.Clean.make({}), "dualListed") // => O.some("is listed in dualListed but breaks the rule no more: take its line off")
  * ```
+ *
+ * @category formatting
  */
 export const standingWords: {
   (listName: string): (standing: Standing) => O.Option<string>
@@ -723,6 +731,8 @@ export const standingWords: {
  *
  * ledgerShard("waits") // => "ledgers/waits.json"
  * ```
+ *
+ * @category formatting
  */
 export const ledgerShard = (law: string): string => `ledgers/${law}.json`
 
@@ -855,6 +865,8 @@ export declare namespace LedgerPart {
 /**
  * The folders of the packages a ledger is kept in, from the files git lists: each folder under `apps/` or `packages/`
  * that holds a `package.json`, so a vendored package's own `package.json` makes no ledger of its own.
+ *
+ * @category getters
  */
 export const packageFolders = (files: ReadonlyArray<string>): ReadonlyArray<string> =>
   A.sort(
@@ -877,6 +889,8 @@ export const packageFolders = (files: ReadonlyArray<string>): ReadonlyArray<stri
  *
  * shardFor({ shard: "ledgers/waits.json", packages: ["packages/x"] })("packages/x/src/a.ts") // => "packages/x/ledgers/waits.json"
  * ```
+ *
+ * @category getters
  */
 export const shardFor =
   (at: { readonly shard: string; readonly packages: ReadonlyArray<string> }) =>
@@ -1309,10 +1323,18 @@ type AtBase = typeof AtBase.Type
  */
 export type { AtBase }
 
-/** Identifies each comparison outcome. */
+/**
+ * Identifies each comparison outcome.
+ *
+ * @category predicates
+ */
 export const atBaseIs = AtBase.guards
 
-/** A comparison with no base commit. */
+/**
+ * A comparison with no base commit.
+ *
+ * @category constructors
+ */
 export const noBase = AtBase.cases.NoBase.make({})
 
 /**

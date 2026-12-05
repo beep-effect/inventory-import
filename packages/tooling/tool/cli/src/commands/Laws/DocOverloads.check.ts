@@ -175,7 +175,11 @@ const checkDual = (input: {
   ]
 }
 
-/** The shared and overload blocks of exported duals as read by the extractor. */
+/**
+ * The shared and overload blocks of exported duals as read by the extractor.
+ *
+ * @category converting
+ */
 export const docOverloads = (model: DocModel.Encoded): ReadonlyArray<DocPlace.Encoded> => [
   ...A.flatMap(
     A.filter(model.apis, (api) => api.form === "Dual"),
@@ -281,7 +285,11 @@ const memberBindings = ({
   return bindings
 }
 
-/** The shared and signature blocks of member duals, while their declaring program is open. */
+/**
+ * The shared and signature blocks of member duals, while their declaring program is open.
+ *
+ * @category getters
+ */
 export const memberOverloads = (input: {
   readonly file: string
   readonly source: ts.SourceFile

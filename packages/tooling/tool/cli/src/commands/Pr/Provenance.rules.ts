@@ -80,7 +80,11 @@ const encodeTwin = S.encodeEffect(FooterTwin)
 const decodeTwin = S.decodeUnknownOption(FooterTwin)
 const sameSession = S.toEquivalence(Session)
 
-/** A body as GitHub may hand it back after an edit in the browser: one kind of line ending. */
+/**
+ * A body as GitHub may hand it back after an edit in the browser: one kind of line ending.
+ *
+ * @category converting
+ */
 export const normalised = (body: string): string => Str.replace(/\r\n?/g, "\n")(body)
 
 const entities: Readonly<Record<string, string>> = {
@@ -114,6 +118,8 @@ const escapedWith =
 /**
  * A title as text inside the visible list: every character that HTML or Markdown would read as markup is an entity,
  * and `@` and `#` cannot start a mention or a reference.
+ *
+ * @category formatting
  */
 export const inlineText = (text: string): string => escapedWith(entities)(text)
 
@@ -134,7 +140,11 @@ const entrypoints: Readonly<Record<string, string>> = {
 
 const entrypointText = (entrypoint: string): string => O.getOrElse(R.get(entrypoints, entrypoint), () => entrypoint)
 
-/** The bold title of a line: the T3 thread's, else the harness's own name, else "untitled". */
+/**
+ * The bold title of a line: the T3 thread's, else the harness's own name, else "untitled".
+ *
+ * @category getters
+ */
 export const headline = (session: Session): string =>
   O.getOrElse(
     O.orElse(session.threadTitle, () => session.sessionName),
@@ -163,7 +173,11 @@ const sessionItem = (session: Session): ReadonlyArray<string> => {
 
 const packetText = (packet: Packet): string => `${packet.root}/${packet.slug}`
 
-/** The footer's visible part, from `## Provenance` to the last session, without the twin. */
+/**
+ * The footer's visible part, from `## Provenance` to the last session, without the twin.
+ *
+ * @category getters
+ */
 export const visibleLines = (footer: Footer): ReadonlyArray<string> => {
   const shown = A.take(footer.sessions, VISIBLE_SESSIONS)
   const hidden = A.length(footer.sessions) - A.length(shown)
@@ -251,10 +265,18 @@ export const findFooter = (raw: string): O.Option<FooterPlace> => {
   )
 }
 
-/** The footer's value from its JSON twin; none when there is no footer, no twin, or a twin that does not decode. */
+/**
+ * The footer's value from its JSON twin; none when there is no footer, no twin, or a twin that does not decode.
+ *
+ * @category converting
+ */
 export const readTwin = (place: FooterPlace): O.Option<Footer> => O.flatMap(place.twin, decodeTwin)
 
-/** A body with its footer taken out: the text before it, then whatever followed the end marker. */
+/**
+ * A body with its footer taken out: the text before it, then whatever followed the end marker.
+ *
+ * @category combinators
+ */
 export const withoutFooter = (raw: string): string =>
   O.match(findFooter(raw), {
     onNone: () => Str.trimEnd(normalised(raw)),
@@ -422,10 +444,18 @@ export type { Stamped }
  */
 export type { TwinState }
 
-/** The literal domain shared by provenance stamping and PR reporting. */
+/**
+ * The literal domain shared by provenance stamping and PR reporting.
+ *
+ * @category getters
+ */
 export const twinState = { schema: TwinState }
 
-/** Constructs the session and branch context of one stamp. */
+/**
+ * Constructs the session and branch context of one stamp.
+ *
+ * @category constructors
+ */
 export const stampContext = (input: Pick<StampContext, Exclude<keyof StampContext, "brand">>) =>
   StampContext.make(input)
 

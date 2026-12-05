@@ -49,7 +49,11 @@ class Answer extends S.Opaque<Answer, { readonly brand: unique symbol }>()(
  */
 export type { Answer }
 
-/** Builds a workstation tool answer. */
+/**
+ * Builds a workstation tool answer.
+ *
+ * @category constructors
+ */
 export const workstationAnswer = (input: (typeof Answer)["~type.make.in"]) => Answer.make(input)
 
 /** One thing he can pick: what he reads and what the command gets. */
@@ -67,7 +71,11 @@ class Choice extends S.Opaque<Choice, { readonly brand: unique symbol }>()(
  */
 export type { Choice }
 
-/** Builds a terminal prompt choice. */
+/**
+ * Builds a terminal prompt choice.
+ *
+ * @category constructors
+ */
 export const promptChoice = (input: (typeof Choice)["~type.make.in"]) => Choice.make(input)
 
 /**

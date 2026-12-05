@@ -169,6 +169,8 @@ const byVersion: Order.Order<Version> = Order.combineAll([
  * const from = computedVersion({ major: 0, minor: 6, patch: 1 })
  * next({ kind: "minor", from }) // => computedVersion({ major: 0, minor: 7, patch: 0 })
  * ```
+ *
+ * @category combinators
  */
 export const next = (input: { readonly kind: ReleaseKind; readonly from: Version }): Version =>
   ReleaseKind.match(input.kind, {

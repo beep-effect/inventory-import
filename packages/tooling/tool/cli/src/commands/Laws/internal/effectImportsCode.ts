@@ -48,13 +48,25 @@ const walk: {
   for (const next of children(node)) walk(next, O.some(node), visit)
 })
 
-/** The specifier an import, a re-export or a dynamic import names, when it is a string. */
+/**
+ * The specifier an import, a re-export or a dynamic import names, when it is a string.
+ *
+ * @category getters
+ */
 export const sourceOf = (node: Node): O.Option<string> =>
   O.flatMap(child(node, "source"), (source) => text(source, "value"))
-/** The name an import specifier binds. */
+/**
+ * The name an import specifier binds.
+ *
+ * @category getters
+ */
 export const localOf = (specifier: Node): string => O.getOrElse(O.map(child(specifier, "local"), nameOf), () => "")
 
-/** What one import declaration binds. */
+/**
+ * What one import declaration binds.
+ *
+ * @category getters
+ */
 export const specifiersOf = (declaration: Node): ReadonlyArray<BoundName> =>
   A.map(nodes(declaration["specifiers"]), (specifier): BoundName => {
     const type = declaration["importKind"] === "type" || specifier["importKind"] === "type"
@@ -117,7 +129,11 @@ const parse: {
   }
 )
 
-/** What is wrong with the Effect imports of one source file, and with the examples in its comments. */
+/**
+ * What is wrong with the Effect imports of one source file, and with the examples in its comments.
+ *
+ * @category converting
+ */
 export const judgeCode =
   (installed: Installed) =>
   (path: string, source: string): ReadonlyArray<Hit> => {
@@ -268,6 +284,8 @@ const latestFirst = Order.mapInput(Order.flip(Order.Number), (edit: { readonly s
 /**
  * One file written the house way: every barrel import split into its modules, every namespace given its name, and
  * the identifiers that follow from a changed name renamed with it. Returns the new text, and what it had to leave.
+ *
+ * @category converting
  */
 export const repairCode =
   (installed: Installed) =>
@@ -491,6 +509,8 @@ export const isDeclaration = declares
  *
  * editedText("ab", [{ start: 0, end: 1, replacement: "x" }]) // => O.some("xb")
  * ```
+ *
+ * @category converting
  */
 export const editedText: {
   (edits: ReadonlyArray<Edit>): (source: string) => O.Option<string>

@@ -92,6 +92,8 @@ const readers: Readonly<Record<string, (node: Node) => ReadonlyArray<number>>> =
  * nativeCollections(tree)
  * // => [13]
  * ```
+ *
+ * @category getters
  */
 export const nativeCollections = (program: Node): ReadonlyArray<number> =>
   A.flatMap(nodesOf(program), (node) =>
@@ -118,6 +120,8 @@ const spanOf = (node: Node) => `${node.start}:${P.isNumber(node["end"]) ? node["
  * nativeCollectionsPassedOn(tree)
  * // => [14]
  * ```
+ *
+ * @category getters
  */
 export const nativeCollectionsPassedOn = (program: Node): ReadonlyArray<number> => {
   const all = nodesOf(program)
@@ -146,6 +150,8 @@ export const nativeCollectionsPassedOn = (program: Node): ReadonlyArray<number> 
  * collectionPlaces(tree)
  * // => [0]
  * ```
+ *
+ * @category getters
  */
 export const collectionPlaces = (program: Node): ReadonlyArray<number> =>
   A.appendAll(nativeCollections(program), nativeCollectionsPassedOn(program))

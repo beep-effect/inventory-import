@@ -112,6 +112,8 @@ export declare namespace GovernsLine {
  *
  * governsLines("---\ngoverns:\n  - src/a.ts\n---\n") // => [{ line: 3, written: "src/a.ts" }]
  * ```
+ *
+ * @category getters
  */
 export const governsLines = (text: string): ReadonlyArray<{ readonly line: number; readonly written: string }> => {
   const lines = Str.split("\n")(text)

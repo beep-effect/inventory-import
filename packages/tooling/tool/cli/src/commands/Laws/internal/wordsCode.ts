@@ -348,6 +348,8 @@ export const wordsOf = (input: {
  * const findings = LawRead.$is("Read")(report) ? report.found : []
  * findings // => [{ line: 1, name: "aWords", kind: "FunctionWords" }]
  * ```
+ *
+ * @category converting
  */
 export const readWords = (input: { readonly file: string; readonly source: string }): WordsRead => {
   const { file, source } = input

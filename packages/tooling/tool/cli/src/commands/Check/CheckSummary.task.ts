@@ -175,7 +175,11 @@ export const checkSummary = Effect.fn("Check.summary")(function* (
   )
 })
 
-/** Prints the final block with each task's diagnostic lines and the log holding the rest. */
+/**
+ * Prints the final block with each task's diagnostic lines and the log holding the rest.
+ *
+ * @category formatting
+ */
 export const checkSentence = CheckFinding.match({
   NoRun: ({ runs }) => err(`No turbo run summary in ${runs}; run turbo with --summarize`),
   TaskFailed: ({ task, exitCode, error, log, lines, shown }) =>

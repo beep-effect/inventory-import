@@ -29,7 +29,11 @@ export const patchMutantsName = "mutants.json"
  */
 export const patchCopiesFolder = ".mutants"
 
-/** Seconds before a copy's run is stopped and gives no result. */
+/**
+ * Seconds before a copy's run is stopped and gives no result.
+ *
+ * @category constants
+ */
 export const patchRunLimit = Duration.minutes(5)
 
 /**
@@ -46,6 +50,8 @@ export const patchRunLimit = Duration.minutes(5)
  *
  * resultOf(VitestReport.make({ testResults: [] })) // => O.some(PatchRunResult.make({ failed: 0, passed: 0 }))
  * ```
+ *
+ * @category converting
  */
 export const resultOf = (report: VitestReport): O.Option<PatchRunResult> => {
   if (A.some(report.testResults, (file) => A.isReadonlyArrayEmpty(file.assertionResults))) return O.none()
@@ -68,6 +74,8 @@ export const resultOf = (report: VitestReport): O.Option<PatchRunResult> => {
  *
  * timesIn("a.a.a", ".") // => 2
  * ```
+ *
+ * @category getters
  */
 export const timesIn: { (old: string): (text: string) => number; (text: string, old: string): number } = dual(
   2,
@@ -84,6 +92,8 @@ export const timesIn: { (old: string): (text: string) => number; (text: string, 
  *
  * replacedIn("a-b", { old: "-", new: "$&" }) // => "a$&b"
  * ```
+ *
+ * @category combinators
  */
 export const replacedIn: {
   (change: { readonly old: string; readonly new: string }): (text: string) => string
@@ -107,6 +117,8 @@ const pythonResult = (result: O.Option<PatchRunResult>): string =>
  *
  * patchMutantsLine(PatchMutantsFinding.cases.Summary.make({ held: 3, total: 3 })) // => "mutants OK  3 of 3 held by the patch's test"
  * ```
+ *
+ * @category formatting
  */
 export const patchMutantsLine: (finding: PatchMutantsFinding) => string = PatchMutantsFinding.match({
   Listed: (finding) => `${Str.padEnd(28)(finding.key)} ${finding.folder}  ${finding.why}`,

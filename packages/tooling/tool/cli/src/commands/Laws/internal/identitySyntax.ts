@@ -84,7 +84,11 @@ export const wrappers: ReadonlyArray<string> = [
   "ChainExpression"
 ]
 
-/** An expression with what only wraps it taken off: `S.Class` of `S.Class<X>`. */
+/**
+ * An expression with what only wraps it taken off: `S.Class` of `S.Class<X>`.
+ *
+ * @category getters
+ */
 export const bare = (node: Node): Node =>
   A.contains(wrappers, node.type) ? O.match(field(node, "expression"), { onNone: () => node, onSome: bare }) : node
 
@@ -134,7 +138,11 @@ const declaredNames = (declaration: Node): ReadonlyArray<string> =>
       )
     : A.fromOption(O.flatMap(field(declaration, "id"), identifierOf))
 
-/** Local names of a named export. The fixer also reserves individually type-only names in a mixed export list. */
+/**
+ * Local names of a named export. The fixer also reserves individually type-only names in a mixed export list.
+ *
+ * @category getters
+ */
 export const localNamedExports = (input: {
   readonly statement: Node
   readonly includeTypeSpecifiers: boolean
@@ -154,7 +162,11 @@ export const localNamedExports = (input: {
   return A.appendAll(declared, listed)
 }
 
-/** The text a node writes out: a string, or a template with nothing put into it. */
+/**
+ * The text a node writes out: a string, or a template with nothing put into it.
+ *
+ * @category getters
+ */
 export const textOf = (node: Node): O.Option<string> => {
   if (node.type === syntaxNodeTypes.Literal) return O.liftPredicate(node["value"], P.isString)
   if (node.type !== "TemplateLiteral" || !A.isReadonlyArrayEmpty(list(node, "expressions"))) return O.none()
@@ -163,13 +175,21 @@ export const textOf = (node: Node): O.Option<string> => {
   )
 }
 
-/** A member's name, after a dot or in brackets as a string. */
+/**
+ * A member's name, after a dot or in brackets as a string.
+ *
+ * @category getters
+ */
 export const propertyOf = (member: Node): O.Option<string> =>
   O.flatMap(field(member, "property"), (property) =>
     member["computed"] === true ? textOf(property) : identifierOf(property)
   )
 
-/** `object.property` with the object a bare identifier: both names. */
+/**
+ * `object.property` with the object a bare identifier: both names.
+ *
+ * @category getters
+ */
 export const memberNames = (node: Node): O.Option<{ readonly object: string; readonly property: string }> => {
   const member = bare(node)
   if (member.type !== "MemberExpression") return O.none()
@@ -178,7 +198,11 @@ export const memberNames = (node: Node): O.Option<{ readonly object: string; rea
   )
 }
 
-/** The identifier a chain of members and calls starts from: `$KernelId` of `$KernelId.create("A").annoteSchema`. */
+/**
+ * The identifier a chain of members and calls starts from: `$KernelId` of `$KernelId.create("A").annoteSchema`.
+ *
+ * @category getters
+ */
 export const rootOf = (node: Node): O.Option<string> => {
   const at = bare(node)
   if (at.type === syntaxNodeTypes.Identifier) return identifierOf(at)
@@ -188,7 +212,11 @@ export const rootOf = (node: Node): O.Option<string> => {
   return O.none()
 }
 
-/** The member a chain starts from, `S.Struct` of `S.Struct({}).pipe(...)`: its module's name and its own. */
+/**
+ * The member a chain starts from, `S.Struct` of `S.Struct({}).pipe(...)`: its module's name and its own.
+ *
+ * @category getters
+ */
 export const chainRoot = (node: Node): O.Option<{ readonly object: string; readonly property: string }> => {
   const at = bare(node)
   if (at.type === "CallExpression") return O.flatMap(bareAt(at, "callee"), chainRoot)
@@ -196,7 +224,11 @@ export const chainRoot = (node: Node): O.Option<{ readonly object: string; reado
   return O.orElse(memberNames(at), () => O.flatMap(bareAt(at, "object"), chainRoot))
 }
 
-/** The line, from 1, of each offset. */
+/**
+ * The line, from 1, of each offset.
+ *
+ * @category getters
+ */
 export const linesOf = (source: string): ((offset: number) => number) => {
   // Each line's first offset: the one before it, its length and its newline.
   const starts = A.scan(Str.split(source, "\n"), 0, (start, line) => start + line.length + 1)
@@ -251,13 +283,21 @@ export const importsOf = (program: Node): HashMap.HashMap<string, Imported> =>
     })
   )
 
-/** The statically known name of an object property. */
+/**
+ * The statically known name of an object property.
+ *
+ * @category getters
+ */
 export const propertyName = (property: Node): O.Option<string> =>
   O.flatMap(field(property, "key"), (key) =>
     property["computed"] === true ? textOf(key) : O.orElse(identifierOf(key), () => textOf(key))
   )
 
-/** A property of an object literal, by its key. */
+/**
+ * A property of an object literal, by its key.
+ *
+ * @category getters
+ */
 export const propertyIn: {
   (key: string): (object: Node) => O.Option<Node>
   (object: Node, key: string): O.Option<Node>
@@ -268,7 +308,11 @@ export const propertyIn: {
   )
 )
 
-/** Finds immutable bindings in the lexical scope of a use, including declarations later in the block. */
+/**
+ * Finds immutable bindings in the lexical scope of a use, including declarations later in the block.
+ *
+ * @category getters
+ */
 export const bindingsOf = (program: Node) => {
   interface Frame {
     readonly outer: O.Option<Frame>

@@ -122,7 +122,11 @@ const oxlintFixers = [
  */
 export const isLinted = (file: string): boolean => A.some(lintedEndings, (ending) => Str.endsWith(ending)(file))
 
-/** Every fixer over every batch, oxlint first so oxfmt has the last word on layout, as `format:check` reads it. */
+/**
+ * Every fixer over every batch, oxlint first so oxfmt has the last word on layout, as `format:check` reads it.
+ *
+ * @category constructors
+ */
 export const lintFixPlan = (input: LintFixInput): LintFixPlan => {
   const files = A.dedupe(input.files)
   const linted = A.filter(files, isLinted)

@@ -57,7 +57,11 @@ export const generatedGlossary = "<!-- Generated from the term files. -->"
 const slugOf = (title: string) =>
   pipe(title, Str.toLowerCase, Str.replace(/[^a-z0-9]+/g, "-"), Str.replace(/^-|-$/g, ""))
 
-/** Parse every entry and reject unknown content before any file is written. */
+/**
+ * Parse every entry and reject unknown content before any file is written.
+ *
+ * @category converting
+ */
 export const tradeEntries = (source: string): Result.Result<ReadonlyArray<GlossaryEntry>, string> => {
   const normalized = Str.replace(/\r\n/g, "\n")(source)
   if (!Str.startsWith(glossaryHeader + "\n\n")(normalized))
@@ -85,7 +89,11 @@ export const tradeEntries = (source: string): Result.Result<ReadonlyArray<Glossa
   return Result.succeed(entries)
 }
 
-/** Write only the frontmatter of a migrated trade term. */
+/**
+ * Write only the frontmatter of a migrated trade term.
+ *
+ * @category formatting
+ */
 export const tradeTermFile = ({ term }: GlossaryEntry): string =>
   "---\n" +
   stringify(term, {
@@ -107,7 +115,11 @@ const sectionOrder = [
   "How we work"
 ]
 
-/** Render each definition once, including both directions of a broader relation. */
+/**
+ * Render each definition once, including both directions of a broader relation.
+ *
+ * @category formatting
+ */
 export const glossaryPage = (entries: ReadonlyArray<GlossaryEntry>): string => {
   const sorted = A.sort(entries, byTitle)
   const link = (entry: GlossaryEntry) => `[${entry.term.title}](terms/${entry.slug}.md)`

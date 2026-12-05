@@ -191,7 +191,11 @@ export const resolutionsOf =
     )
   }
 
-/** What a tool wrote, as one line a person can read beside a path: its first line that says something. */
+/**
+ * What a tool wrote, as one line a person can read beside a path: its first line that says something.
+ *
+ * @category getters
+ */
 export const firstLine = (said: string): string =>
   O.getOrElse(A.findFirst(A.map(Str.split("\n")(said), Str.trim), Str.isNonEmpty), () => "it said nothing")
 
@@ -301,7 +305,11 @@ export const applyEach: {
   })
 )
 
-/** Where a package is installed, from the root. */
+/**
+ * Where a package is installed, from the root.
+ *
+ * @category getters
+ */
 export const installedAt = (name: string): string => `node_modules/${name}`
 
 /**

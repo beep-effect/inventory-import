@@ -80,7 +80,11 @@ import { syntaxNodeTypes } from "./tryCode.ts"
  */
 export const quoted = (name: string): string => `"${name}"`
 
-/** What a check const's name gives: `isEven` is `Even`, `notNegative` is `NotNegative`. */
+/**
+ * What a check const's name gives: `isEven` is `Even`, `notNegative` is `NotNegative`.
+ *
+ * @category getters
+ */
 export const checkName = (constName: string): string =>
   /^is[A-Z]/.test(constName) ? Str.slice(2)(constName) : Str.capitalize(constName)
 
@@ -168,6 +172,8 @@ const Seen = Data.taggedEnum<Seen>()
  * Every declaration a file makes, every name it gives, and every place that breaks a rule of the identity law, or the
  * parser's first complaint.
  *
+ *
+ * @category converting
  */
 export const readIdentity = (input: IdentityInput): IdentityRead => {
   const { file, source } = input
@@ -1475,6 +1481,8 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
  * R1 on the package composer: imports, then `export const $I = Identity.make("<the package.json name>")`, and
  * nothing else.
  *
+ *
+ * @category converting
  */
 export const readIdentityFile = (input: {
   readonly source: string

@@ -100,6 +100,8 @@ export type PropsTypesRead = LawRead<PropsTypesAt>
  *
  * propsNameOf("PageHeader") // => "PageHeaderProps"
  * ```
+ *
+ * @category getters
  */
 export const propsNameOf = (component: string): string => `${component}Props`
 

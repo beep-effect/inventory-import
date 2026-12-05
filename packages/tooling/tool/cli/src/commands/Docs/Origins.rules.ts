@@ -21,7 +21,11 @@ export const commandHistory = "goals/documents-graph/history/2026-12-03-step-6-o
  */
 export const sweepHistory = "goals/documents-graph/history/2026-12-03-step-6-origin-sweep.md"
 
-/** The only frozen file whose origin migration was ruled. */
+/**
+ * The only frozen file whose origin migration was ruled.
+ *
+ * @category getters
+ */
 export const verdictsOrigin = {
   path: "goals/defaults-at-boundaries/VERDICTS.md",
   before: "1fd163f79a7f6c9f72bc6abd083f0736af87b4727f04bb5225b1495b5da1d133",
@@ -42,7 +46,11 @@ const carriedGoals: Readonly<Record<string, string>> = {
  */
 export const carriedExploration = "explorations/ideal-architecture"
 
-/** What to do with this type's old origin. */
+/**
+ * What to do with this type's old origin.
+ *
+ * @category getters
+ */
 export const originAction = ({
   type,
   value

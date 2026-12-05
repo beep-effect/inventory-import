@@ -75,7 +75,11 @@ import {
 import type { UiPackage } from "./internal/uiPackages.ts"
 import { isVendoredUi, sourceRootOf, uiPackages } from "./internal/uiPackages.ts"
 
-/** The ledger's file, from each package's folder. */
+/**
+ * The ledger's file, from each package's folder.
+ *
+ * @category constants
+ */
 export const moduleFoldersLedger = ledgerShard("module-folders")
 
 /** Where the rule is written, from the root: every sentence points to it. */

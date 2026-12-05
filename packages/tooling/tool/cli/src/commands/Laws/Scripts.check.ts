@@ -78,6 +78,8 @@ export interface ScriptsException {
 /**
  * The paths that keep their scripts on purpose, each Benjamin's decision (2026-11-29). Nothing else is excepted: a
  * file that is third-party or that a tool wants is refused until he decides.
+ *
+ * @category constants
  */
 export const scriptsExceptions: ReadonlyArray<ScriptsException> = [
   { path: ".agents/skills/", why: "vendored skills, kept as published" },

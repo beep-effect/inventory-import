@@ -52,6 +52,8 @@ export const library = "https://github.com/alchemy-run/alchemy"
 /**
  * The packages a move starts from; every package they need comes with them. Why each is one is in the script's
  * comment, kept in `vendor/alchemy/README.md`.
+ *
+ * @category getters
  */
 export const roots: ReadonlyArray<string> = [
   "alchemy",
@@ -63,7 +65,11 @@ export const roots: ReadonlyArray<string> = [
   "@alchemy.run/neon"
 ]
 
-/** The keys of a manifest that name what a package depends on. */
+/**
+ * The keys of a manifest that name what a package depends on.
+ *
+ * @category constants
+ */
 export const dependencyKeys: ReadonlyArray<string> = [
   "dependencies",
   "devDependencies",
@@ -115,14 +121,24 @@ const replacedEach = ({
  * const hash = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
  * addressSha256(`https://pkg.alchemy.run/alchemy/-/${hash}.tgz`) // => O.some(hash)
  * ```
+ *
+ * @category getters
  */
 export const addressSha256 = (spec: unknown): O.Option<string> =>
   O.map(S.decodeUnknownOption(RegistryAddress)(spec), (file) => file.sha256)
 
-/** Whether a version asked for is a pinned one, `<version>-<seven hex>`. */
+/**
+ * Whether a version asked for is a pinned one, `<version>-<seven hex>`.
+ *
+ * @category predicates
+ */
 export const isPinnedSpec = S.is(PinnedSpec)
 
-/** A manifest's map under one key, as its entries in order; nothing when it has none or it is not a map. */
+/**
+ * A manifest's map under one key, as its entries in order; nothing when it has none or it is not a map.
+ *
+ * @category getters
+ */
 export const entriesOf: {
   (key: string): (manifest: unknown) => ReadonlyArray<readonly [string, unknown]>
   (manifest: unknown, key: string): ReadonlyArray<readonly [string, unknown]>
@@ -142,6 +158,8 @@ export const entriesOf: {
  *
  * needs({ dependencies: { a: "^1" } }) // => []
  * ```
+ *
+ * @category getters
  */
 export const needs = (manifest: unknown): ReadonlyArray<readonly [string, string]> => {
   const optional = A.filterMap(entriesOf(manifest, "peerDependenciesMeta"), ([name, meta]) =>
@@ -164,6 +182,8 @@ export const needs = (manifest: unknown): ReadonlyArray<readonly [string, string
  *
  * pinnedFile("@alchemy.run/domain", "449ba5c") // => "alchemy.run-domain-449ba5c.tgz"
  * ```
+ *
+ * @category getters
  */
 export const pinnedFile: { (commit: string): (name: string) => string; (name: string, commit: string): string } = dual(
   2,
@@ -181,6 +201,8 @@ export const pinnedFile: { (commit: string): (name: string) => string; (name: st
  *
  * pythonJson({ value: "é" }) // => "\"\\u00e9\""
  * ```
+ *
+ * @category formatting
  */
 export const pythonJson = ({ value, indent }: { readonly value: unknown; readonly indent?: number }): string =>
   A.join(
@@ -225,6 +247,8 @@ const pythonText = (text: string): string => {
  *
  * pythonRepr(undefined) // => "None"
  * ```
+ *
+ * @category formatting
  */
 export const pythonRepr = (value: unknown): string => {
   if (P.isString(value)) return pythonText(value)
@@ -237,7 +261,11 @@ export const pythonRepr = (value: unknown): string => {
 /** A value as Python's `str` writes the value `json.loads` made of it, for the texts the problems name. */
 const pythonStr = (value: unknown): string => (P.isString(value) ? value : pythonRepr(value))
 
-/** The notice a kept manifest gets under `"//"`. */
+/**
+ * The notice a kept manifest gets under `"//"`.
+ *
+ * @category formatting
+ */
 export const noticeOf = (commit: string): string =>
   `Changed from the build of commit ${commit} that ${registry} served: the addresses of sibling packages are replaced by '<version>-${commit}', so an install needs no registry for them. Nothing else differs.`
 
@@ -268,6 +296,8 @@ export interface ManifestEdit {
  * change.raw // => raw
  * change.rewritten // => 0
  * ```
+ *
+ * @category combinators
  */
 export const manifestEdit = ({
   name,
@@ -308,11 +338,19 @@ export const manifestEdit = ({
     : Result.fail(`${name}: its package.json is not JSON once the notice is added`)
 }
 
-/** What the root's `overrides` must say: every pinned package to its file here. */
+/**
+ * What the root's `overrides` must say: every pinned package to its file here.
+ *
+ * @category getters
+ */
 export const expectedOverrides = (pin: Pin): ReadonlyArray<readonly [string, string]> =>
   A.map(pin.packages, (source) => [source.package, `file:${vendorFolder}/${source.file}`] as const)
 
-/** What every workspace must ask for: each pinned package at `<version>-<commit>`. */
+/**
+ * What every workspace must ask for: each pinned package at `<version>-<commit>`.
+ *
+ * @category getters
+ */
 export const expectedSpec = (pin: Pin): ReadonlyArray<readonly [string, string]> =>
   A.map(pin.packages, (source) => [source.package, `${source.version}-${pin.commit}`] as const)
 
@@ -352,6 +390,8 @@ import { Pin, PinnedPackage } from "./Alchemy.schema.ts"
  * changed.includes('"demo": "file:vendor/alchemy/demo.tgz"') // => true
  * changed.includes("old.tgz") // => false
  * ```
+ *
+ * @category combinators
  */
 export const overridesWritten = ({
   raw,
@@ -401,6 +441,8 @@ import { Pin, PinnedPackage } from "./Alchemy.schema.ts"
  * const raw = '{"dependencies": {"demo": "1.0.0-1234567"}}'
  * workspaceWritten({ raw, pin }) // => '{"dependencies": {"demo": "2.0.0-abc1234"}}'
  * ```
+ *
+ * @category combinators
  */
 export const workspaceWritten = ({ raw, pin }: { readonly raw: string; readonly pin: Pin }): string => {
   const manifest = S.decodeOption(json)(raw)
@@ -439,6 +481,8 @@ const literally = (text: string): string => Str.replace(/[.*+?^${}()|[\]\\/-]/g,
  * lockEntry(source).test(lock) // => true
  * lockEntry(source).test(lock.replace("demo.tgz", "other.tgz")) // => false
  * ```
+ *
+ * @category constructors
  */
 export const lockEntry = (source: PinnedPackage): RegExp =>
   new RegExp(
@@ -465,6 +509,8 @@ export const lockEntry = (source: PinnedPackage): RegExp =>
  * changed.count // => 1
  * changed.lock // => '["demo@vendor/alchemy/demo.tgz", {}, "sha512-new"]'
  * ```
+ *
+ * @category combinators
  */
 export const lockWritten = ({
   lock,
@@ -493,6 +539,8 @@ export const lockWritten = ({
  *
  * oneDecimal(0.25) // => "0.2"
  * ```
+ *
+ * @category formatting
  */
 export const oneDecimal = (value: number): string => {
   const exact = value.toFixed(70)
@@ -516,6 +564,8 @@ export const oneDecimal = (value: number): string => {
  *
  * size(40_412_345) // => "40.4 MB"
  * ```
+ *
+ * @category formatting
  */
 export const size = (count: number): string =>
   count >= 1e6 ? `${oneDecimal(count / 1e6)} MB` : `${oneDecimal(count / 1e3)} kB`
@@ -540,6 +590,8 @@ import { Pin, PinnedPackage } from "./Alchemy.schema.ts"
  * text.includes("pinned on 2020-01-01") // => true
  * text.includes("| `demo` | 2.0.0 | MIT |") // => true
  * ```
+ *
+ * @category formatting
  */
 export const section = (pin: Pin): string =>
   `${A.join(
@@ -585,6 +637,8 @@ import * as O from "effect/Option"
  * const pin = Pin.make({ commit: "abc1234", pinnedOn: DateTime.makeUnsafe("2020-01-01"), packages: [source] })
  * readmeWritten({ text: "# Packages", pin }) // => O.none()
  * ```
+ *
+ * @category combinators
  */
 export const readmeWritten = ({ text, pin }: { readonly text: string; readonly pin: Pin }): O.Option<string> => {
   const every = new RegExp(readmePart.source, "g")
@@ -649,6 +703,8 @@ import { Pin, PinnedPackage } from "./Alchemy.schema.ts"
  * }
  * problems(state) // => []
  * ```
+ *
+ * @category getters
  */
 export const problems = (state: PinState): ReadonlyArray<string> => {
   const { pin } = state
@@ -767,6 +823,8 @@ import { Pin, PinnedPackage } from "./Alchemy.schema.ts"
  * inLock({ pin, lock: lock + "\n" + lock }) // => 1
  * inLock({ pin, lock: "" }) // => 0
  * ```
+ *
+ * @category getters
  */
 export const inLock = ({ pin, lock }: { readonly pin: Pin; readonly lock: string }): number =>
   A.length(A.filter(pin.packages, (source) => lockEntry(source).test(lock)))
@@ -791,6 +849,8 @@ import { Pin, PinnedPackage } from "./Alchemy.schema.ts"
  * message.includes("1 files of commit abc1234 match sources.json") // => true
  * message.includes("bun.lock names 1 of them") // => true
  * ```
+ *
+ * @category formatting
  */
 export const checkedSentence = ({ pin, named }: { readonly pin: Pin; readonly named: number }): string =>
   `  ${pin.packages.length} files of commit ${pin.commit} match sources.json; the overrides, the workspaces and the README agree; bun.lock names ${named} of them by its file's hash and nothing by ${registryHost}.`
@@ -805,5 +865,7 @@ export const checkedSentence = ({ pin, named }: { readonly pin: Pin; readonly na
  *
  * inconsistent(2) // => "The pin is not consistent: 2 thing(s) wrong."
  * ```
+ *
+ * @category formatting
  */
 export const inconsistent = (count: number): string => `The pin is not consistent: ${count} thing(s) wrong.`

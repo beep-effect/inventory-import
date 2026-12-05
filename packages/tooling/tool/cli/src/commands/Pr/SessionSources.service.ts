@@ -60,7 +60,11 @@ class T3Lookup extends S.Opaque<T3Lookup, { readonly brand: unique symbol }>()(
  */
 export type { T3Lookup }
 
-/** Build a request with the CLI and thread identifier used by the parent walk. */
+/**
+ * Build a request with the CLI and thread identifier used by the parent walk.
+ *
+ * @category constructors
+ */
 export const t3Lookup = (input: { readonly cli: string; readonly threadId: string }): T3Lookup => T3Lookup.make(input)
 
 /**

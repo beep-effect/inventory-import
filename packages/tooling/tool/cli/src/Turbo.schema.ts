@@ -420,7 +420,11 @@ export const taskNameOf = (key: string): string =>
     })
   })
 
-/** Package scripts for extracting and checking documentation in a TypeScript workspace. */
+/**
+ * Package scripts for extracting and checking documentation in a TypeScript workspace.
+ *
+ * @category constants
+ */
 export const docPackageScripts = {
   "doc-annotation-leads:check": "beep-cli laws doc-annotation-leads --local",
   "doc-categories:check": "beep-cli laws doc-categories --local",

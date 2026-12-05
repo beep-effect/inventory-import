@@ -15,7 +15,11 @@ import * as Str from "effect/String"
 import { Frontmatter } from "../../Text.schema.ts"
 import { Decision, DecisionFile, DecisionFileName, LogName } from "./Decisions.schema.ts"
 
-/** The file names of a log: a packet's decisions, and a goal's field verdicts. */
+/**
+ * The file names of a log: a packet's decisions, and a goal's field verdicts.
+ *
+ * @category constants
+ */
 export const logNames: ReadonlyArray<string> = LogName.literals
 
 /** What a log's entries become: the folder beside it they go to, and the type each file is given. */
@@ -24,14 +28,22 @@ const logEntries: (name: LogName) => { readonly folder: string; readonly type: s
   "VERDICTS.md": () => ({ folder: "verdicts", type: "Verdict" })
 })
 
-/** What the entries of a log become, a decisions log's for a file of any other name. */
+/**
+ * What the entries of a log become, a decisions log's for a file of any other name.
+ *
+ * @category getters
+ */
 export const logEntriesOf = (log: string): { readonly folder: string; readonly type: string } =>
   O.match(S.decodeUnknownOption(LogName)(baseName(log)), {
     onNone: () => logEntries("DECISIONS.md"),
     onSome: logEntries
   })
 
-/** The last segment of a path. */
+/**
+ * The last segment of a path.
+ *
+ * @category getters
+ */
 export const baseName = (file: string): string =>
   pipe(
     Str.split("/")(file),
@@ -39,11 +51,19 @@ export const baseName = (file: string): string =>
     O.getOrElse(() => file)
   )
 
-/** The slug of a decision file, `<date>-<slug>.md`: its name without the date and `.md`, what a `decision:` pointer names. */
+/**
+ * The slug of a decision file, `<date>-<slug>.md`: its name without the date and `.md`, what a `decision:` pointer names.
+ *
+ * @category getters
+ */
 export const slugOfFile = (file: string): string =>
   pipe(baseName(file), Str.replace(/^\d{4}-\d{2}-\d{2}-/, ""), Str.replace(/\.md$/, ""))
 
-/** The folder of a path; "" for a file at the root. */
+/**
+ * The folder of a path; "" for a file at the root.
+ *
+ * @category getters
+ */
 export const folderOf = (file: string): string => pipe(Str.split("/")(file), A.dropRight(1), A.join("/"))
 
 /**
@@ -67,18 +87,30 @@ export const isDecisionFile = (file: string): boolean => S.is(DecisionFile)(file
  */
 export const isNamed = (file: string): boolean => S.is(DecisionFileName)(baseName(file))
 
-/** The folder a log's entries go to: `decisions` beside `DECISIONS.md`, `verdicts` beside `VERDICTS.md`. */
+/**
+ * The folder a log's entries go to: `decisions` beside `DECISIONS.md`, `verdicts` beside `VERDICTS.md`.
+ *
+ * @category getters
+ */
 export const folderFor = (log: string): string => {
   const folder = folderOf(log)
   const name = logEntriesOf(log).folder
   return Str.isEmpty(folder) ? name : `${folder}/${name}`
 }
 
-/** The value of one field of a file's frontmatter (`Frontmatter`); none when the file has no frontmatter or no such field. */
+/**
+ * The value of one field of a file's frontmatter (`Frontmatter`); none when the file has no frontmatter or no such field.
+ *
+ * @category getters
+ */
 export const field: (name: string) => (text: string) => O.Option<string> = (name) => (text) =>
   O.flatMap(S.decodeOption(Frontmatter)(text), R.get(name))
 
-/** A decision file's frontmatter, decoded as a `Decision`; none when a field is missing or its state is no state. */
+/**
+ * A decision file's frontmatter, decoded as a `Decision`; none when a field is missing or its state is no state.
+ *
+ * @category getters
+ */
 export const decisionOf = (input: { readonly file: string; readonly text: string }): O.Option<Decision> =>
   O.flatMap(
     O.all({
@@ -89,7 +121,11 @@ export const decisionOf = (input: { readonly file: string; readonly text: string
     (said) => S.decodeUnknownOption(Decision)({ file: input.file, ...said })
   )
 
-/** A title as a file's slug: lower case, a hyphen for each run of anything else, sixty characters at most. */
+/**
+ * A title as a file's slug: lower case, a hyphen for each run of anything else, sixty characters at most.
+ *
+ * @category getters
+ */
 export const slugOf = (title: string): string => {
   const whole = pipe(Str.toLowerCase(title), Str.replace(/[^a-z0-9]+/g, "-"), Str.replace(/^-+|-+$/g, ""))
   const words = Str.split("-")(whole)
@@ -218,6 +254,8 @@ const trimmedLines = (lines: ReadonlyArray<string>): ReadonlyArray<string> =>
 /**
  * Cuts the lines a branch added to a log into entries: an entry starts at a heading as deep as the first added
  * heading, or shallower, and runs to the next. A line that is not blank before the first heading belongs to no entry.
+ *
+ * @category getters
  */
 export const entriesOf = (added: ReadonlyArray<string>): Added => {
   const level = pipe(
@@ -259,6 +297,8 @@ export const entriesOf = (added: ReadonlyArray<string>): Added => {
 /**
  * The lines a unified diff with no context adds, and the first line it takes away, when it takes one. A line taken
  * away and added again as it was is neither: git shows a last line so when it had no line break and has one now.
+ *
+ * @category getters
  */
 export const diffLines = (
   diff: string
@@ -280,7 +320,11 @@ export const diffLines = (
   return { added: settled.added, removed: A.head(settled.removed) }
 }
 
-/** A decision or verdict file's text: its frontmatter, then the entry's own lines, word for word. */
+/**
+ * A decision or verdict file's text: its frontmatter, then the entry's own lines, word for word.
+ *
+ * @category getters
+ */
 export const fileText = (file: {
   readonly entry: DecisionEntry
   readonly date: string

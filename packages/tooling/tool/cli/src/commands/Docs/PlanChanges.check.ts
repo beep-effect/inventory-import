@@ -397,7 +397,11 @@ const keyOf = (row: Row): string =>
     O.getOrElse(() => "")
   )
 
-/** Numbered rows of the first steps table, retaining every row with the same number. */
+/**
+ * Numbered rows of the first steps table, retaining every row with the same number.
+ *
+ * @category getters
+ */
 export const planSteps = (body: {
   readonly text: string
   readonly first: number

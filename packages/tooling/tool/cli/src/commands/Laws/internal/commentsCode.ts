@@ -126,11 +126,17 @@ const linesOfComment = (comment: Parsed): ReadonlyArray<CommentLine> => {
  * const lines = commentLines([{ type: "Line", value: " a", start: 0, end: 4 }])
  * A.map(lines, (line) => [line.text, line.at]) // => [[" a", 2]]
  * ```
+ *
+ * @category getters
  */
 export const commentLines = (comments: ReadonlyArray<unknown>): ReadonlyArray<CommentLine> =>
   A.flatMap(A.filterMap(comments, Filter.fromPredicateOption(parsedComment)), linesOfComment)
 
-/** The lines a law reads as words: every comment line that is not code. */
+/**
+ * The lines a law reads as words: every comment line that is not code.
+ *
+ * @category getters
+ */
 export const proseLines = (comments: ReadonlyArray<unknown>): ReadonlyArray<CommentLine> =>
   A.filter(commentLines(comments), (line) => !line.code)
 
@@ -178,6 +184,8 @@ const pointerLine = /^\s*decision:\s+([a-z0-9][a-z0-9-]*)\s*$/
  *
  * pointedSlug(" decision: a-choice") // => O.some("a-choice")
  * ```
+ *
+ * @category getters
  */
 export const pointedSlug = (text: string): O.Option<string> =>
   O.flatMap(Str.match(pointerLine)(text), (found) => A.get(found, 1))
@@ -187,7 +195,11 @@ export const pointedSlug = (text: string): O.Option<string> =>
 /** A day written `YYYY-MM-DD`. */
 const date = /\b20\d{2}-[01]\d-[0-3]\d\b/g
 
-/** The people whose names a comment does not carry. */
+/**
+ * The people whose names a comment does not carry.
+ *
+ * @category getters
+ */
 export const people: ReadonlyArray<string> = ["Benjamin"]
 
 /** A goal's or an exploration's folder, named as a path. */
@@ -249,6 +261,8 @@ const provenanceIn =
 /**
  * The offsets of the comment lines that carry provenance, one a line: a date, a person's name, a goal's path or
  * name, a plan step, a pull request number. A decision pointer's line is not read.
+ *
+ * @category getters
  */
 export const provenanceOffsets = (input: {
   readonly comments: ReadonlyArray<unknown>
@@ -269,7 +283,11 @@ export const provenanceOffsets = (input: {
 const extensions =
   "(?:d\\.ts|[cm]?[jt]sx?|jsonc?|mdx?|sql|ya?ml|toml|css|html|txt|csv|xlsx|sh|py|lock|svg|png|wasm|zip|ttl|owl|rq)"
 
-/** The repository's top folders, and the app's own (`src/`, `test/`), a path may start at. */
+/**
+ * The repository's top folders, and the app's own (`src/`, `test/`), a path may start at.
+ *
+ * @category constants
+ */
 export const topFolders: ReadonlyArray<string> = [
   ".agents",
   ".claude",
@@ -313,7 +331,11 @@ const isPath = (token: string): boolean => {
   )
 }
 
-/** The offsets of each repository path in the comment lines, one a path. */
+/**
+ * The offsets of each repository path in the comment lines, one a path.
+ *
+ * @category getters
+ */
 export const pathOffsets = (comments: ReadonlyArray<unknown>): ReadonlyArray<number> =>
   A.flatMap(proseLines(comments), (line) => {
     const plain = blanked(webAddress)(line.text)
@@ -353,6 +375,8 @@ const bodiesOf = (program: Node): ReadonlyArray<{ readonly start: number; readon
 /**
  * The offsets of each hazard written in another form than the one allowed: a mark in a doc block (it is **Gotchas**),
  * in a block comment, outside a function's body, or spelt another way than `// hazard: `.
+ *
+ * @category getters
  */
 export const hazardOffsets = (input: {
   readonly program: Node
@@ -382,7 +406,11 @@ export interface Pointer {
   readonly at: number
 }
 
-/** Every decision pointer in the comments, in order. */
+/**
+ * Every decision pointer in the comments, in order.
+ *
+ * @category getters
+ */
 export const pointersIn = (comments: ReadonlyArray<unknown>): ReadonlyArray<Pointer> =>
   A.filterMap(
     proseLines(comments),
@@ -392,7 +420,11 @@ export const pointersIn = (comments: ReadonlyArray<unknown>): ReadonlyArray<Poin
 /** A pointer inside a sentence: `decision:` and a slug of two words or more, with more on the line. */
 const inlinePointer = /\bdecision:\s+[a-z0-9]+(?:-[a-z0-9]+)+\b/
 
-/** The offsets of each line that holds a pointer inside a sentence, which no law can check: it is a line of its own. */
+/**
+ * The offsets of each line that holds a pointer inside a sentence, which no law can check: it is a line of its own.
+ *
+ * @category getters
+ */
 export const inlinePointerOffsets = (comments: ReadonlyArray<unknown>): ReadonlyArray<number> =>
   A.filterMap(
     proseLines(comments),
@@ -424,6 +456,8 @@ const declaredBy = (statement: Node): ReadonlyArray<string> => {
 /**
  * The names the declaration a comment sits in, or stands above, declares: the top-level statement whose range holds
  * the offset, else the first one after it. None for a comment after the last statement.
+ *
+ * @category getters
  */
 export const declarationAt = (input: { readonly program: Node; readonly at: number }): ReadonlyArray<string> =>
   pipe(
@@ -432,5 +466,9 @@ export const declarationAt = (input: { readonly program: Node; readonly at: numb
     O.match({ onNone: () => [], onSome: declaredBy })
   )
 
-/** Every name declared at the top of a module. */
+/**
+ * Every name declared at the top of a module.
+ *
+ * @category getters
+ */
 export const declaredNames = (program: Node): ReadonlyArray<string> => A.flatMap(nodes(program["body"]), declaredBy)

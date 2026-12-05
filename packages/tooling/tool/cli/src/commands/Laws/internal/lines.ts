@@ -18,6 +18,8 @@ import * as Str from "effect/String"
  *
  * linesOf("a\nbc\n")(3) // => 2
  * ```
+ *
+ * @category getters
  */
 export const linesOf = (source: string): ((offset: number) => number) => {
   const lines = A.dropRight(Str.split("\n")(source), 1)

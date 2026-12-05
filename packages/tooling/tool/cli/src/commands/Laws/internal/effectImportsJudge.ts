@@ -36,7 +36,11 @@ const aliases: Readonly<Record<string, ReadonlyArray<string>>> = {
   // beep-effect writes both Num and N; Benjamin chose Num (explorations/ideal-architecture/DECISIONS.md).
   "effect/Number": ["Num"]
 }
-/** Packages whose root is imported by name, as beep-effect does: the test runner's `describe`, `it`, `layer`. */
+/**
+ * Packages whose root is imported by name, as beep-effect does: the test runner's `describe`, `it`, `layer`.
+ *
+ * @category constants
+ */
 export const namedRoots: ReadonlyArray<string> = ["@effect/vitest", "@effect/atom-react"]
 /** Modules a value may be picked from by name. */
 const namedLeaves: ReadonlyArray<string> = ["effect/Function", "@effect/vitest/utils"]
@@ -201,7 +205,11 @@ export declare namespace ModuleShape {
   export type Encoded = "Barrel" | "Leaf" | "Missing"
 }
 
-/** What a specifier names in its installed package; one this rule cannot see is a leaf, not its business. */
+/**
+ * What a specifier names in its installed package; one this rule cannot see is a leaf, not its business.
+ *
+ * @category getters
+ */
 export const shapeOf =
   (installed: Installed) =>
   (source: string): ModuleShape => {
@@ -215,24 +223,38 @@ export const shapeOf =
     return HashSet.has(files.value, `${subpath}.js`) ? ModuleShape.Enum.Leaf : ModuleShape.Enum.Missing
   }
 
-/** The names a module may take: its listed one, or the last part of its path. */
+/**
+ * The names a module may take: its listed one, or the last part of its path.
+ *
+ * @category getters
+ */
 export const canonicalOf = (source: string): readonly [string, ...Array<string>] => {
   const listed = aliases[source]
   return listed !== undefined && A.isReadonlyArrayNonEmpty(listed) ? listed : [A.lastNonEmpty(Str.split("/")(source))]
 }
 
-/** The flat functions "effect" re-exports from "effect/Function": `pipe`, `flow`, `identity`, `dual`. */
+/**
+ * The flat functions "effect" re-exports from "effect/Function": `pipe`, `flow`, `identity`, `dual`.
+ *
+ * @category predicates
+ */
 export const isFunctionExport =
   (installed: Installed) =>
   (name: string): boolean =>
     A.contains(installed.functionNames, name)
 
-/** One import line, the house way. */
+/**
+ * One import line, the house way.
+ *
+ * @category formatting
+ */
 export const importLine = (line: { readonly local: string; readonly source: string; readonly type: boolean }): string =>
   `import ${line.type ? "type " : ""}* as ${line.local} from "${line.source}"`
 
 /**
  * What is wrong with one import. `taken` says whether a name is bound by something else in the file.
+ *
+ * @category converting
  */
 export const judge =
   (installed: Installed) =>
@@ -334,13 +356,21 @@ const statementsIn = (text: string): ReadonlyArray<Found> =>
     specifiers: readClause(match[2] ?? "", match[1] !== undefined)
   }))
 
-/** The line a character offset is on, from 1. */
+/**
+ * The line a character offset is on, from 1.
+ *
+ * @category getters
+ */
 export const lineOf =
   (text: string) =>
   (offset: number): number =>
     Str.split("\n")(Str.slice(0, offset)(text)).length
 
-/** The wrong import statements in a stretch of prose or comment, each with the offset it starts at. */
+/**
+ * The wrong import statements in a stretch of prose or comment, each with the offset it starts at.
+ *
+ * @category converting
+ */
 export const judgeText =
   (installed: Installed) =>
   (text: string): ReadonlyArray<Hit> =>
@@ -351,7 +381,11 @@ export const judgeText =
       )
     )
 
-/** The same stretch with every import statement that can be repaired written the house way. */
+/**
+ * The same stretch with every import statement that can be repaired written the house way.
+ *
+ * @category converting
+ */
 export const repairText =
   (installed: Installed) =>
   (text: string): string => {

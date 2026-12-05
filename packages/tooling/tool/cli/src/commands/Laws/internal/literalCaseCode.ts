@@ -123,6 +123,8 @@ export const isPascalWord = (word: string): boolean => pascal.test(word)
  *
  * quoted("a\nb") // => "\"a\\nb\""
  * ```
+ *
+ * @category formatting
  */
 export const quoted = (member: string): string =>
   `"${A.join(
@@ -141,6 +143,8 @@ export const quoted = (member: string): string =>
  * pascalWord("sign-in") // => "SignIn"
  * pascalWord("HTTPError") // => "HttpError"
  * ```
+ *
+ * @category formatting
  */
 export const pascalWord = (member: string): string =>
   A.join(
@@ -334,6 +338,8 @@ const byLine: Order.Order<LiteralCasePlace> = Order.mapInput(Order.Number, (plac
  *
  * readLiteralCase({ file: "src/a.ts", source: 'import * as S from "effect/Schema"\nS.Literal("sign-in")' }).found // => [{ line: 2, member: "sign-in", word: "SignIn" }]
  * ```
+ *
+ * @category converting
  */
 export const readLiteralCase = (input: { readonly file: string; readonly source: string }): LiteralCaseRead => {
   const { file, source } = input

@@ -368,6 +368,8 @@ const typeDeclarations: ReadonlyArray<string> = [
  *
  * faultOf({ name: "rowsAtom", maker: "Keyed" }) // => O.some({ fault: "Keyed", instead: "rowsOf" })
  * ```
+ *
+ * @category getters
  */
 export const faultOf = (input: {
   readonly name: string

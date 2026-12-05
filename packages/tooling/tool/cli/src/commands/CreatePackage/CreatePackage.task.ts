@@ -55,14 +55,22 @@ export interface Tools {
   readonly format: Format
 }
 
-/** `bun install` at the root: what links a new workspace and names it in `bun.lock`. */
+/**
+ * `bun install` at the root: what links a new workspace and names it in `bun.lock`.
+ *
+ * @category programs
+ */
 export const rootInstall: Install = Effect.gen(function* () {
   const repo = yield* Repo
   const answer = yield* repo.run("bun", ["install"], { cwd: repo.root })
   return { code: answer.code, output: Str.trim(`${answer.stdout}\n${answer.stderr}`) }
 })
 
-/** The root's own formatter, as `bun run format` runs it, on the files named. */
+/**
+ * The root's own formatter, as `bun run format` runs it, on the files named.
+ *
+ * @category programs
+ */
 export const rootFormat: Format = Effect.fn("CreatePackage.rootFormat")(function* (
   files: ReadonlyArray<string>
 ): Effect.fn.Return<{ readonly code: number; readonly output: string }, RepoError, Repo> {

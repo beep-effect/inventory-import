@@ -166,7 +166,11 @@ export { type Listing } from "./ScratchTools.task.ts"
 export { programFiles } from "./ScratchTools.task.ts"
 
 const scratchpad = scratchpadFolder
-/** An experiment older than this many days is named when the experiments are listed. */
+/**
+ * An experiment older than this many days is named when the experiments are listed.
+ *
+ * @category constants
+ */
 export const oldAfter = Duration.days(30)
 /**
  * An experiment with more files than this is named when the experiments are listed.
@@ -1144,6 +1148,8 @@ const includedBy = Effect.fnUntraced(function* (dir: string): Effect.fn.Return<R
 /**
  * vitest in the scratchpad, through its `tests` script, limited to the files under one folder: the folder ends in a
  * slash, so `experiments/xlsx-dates/` never matches `experiments/xlsx-dates-2/`.
+ *
+ * @category programs
  */
 export const bunTests: RunTests = Effect.fn("Scratch.bunTests")(function* (
   folder: string

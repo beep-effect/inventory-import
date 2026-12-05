@@ -35,6 +35,8 @@ const directive =
  *
  * namedRules(" typescript/no-deprecated -- legacy") // => ["typescript/no-deprecated"]
  * ```
+ *
+ * @category getters
  */
 export const namedRules = (rest: string): ReadonlyArray<string> =>
   A.filter(Str.split(/[\s,]+/)(`${Str.split("--")(rest)[0]}`), Str.isNonEmpty)
@@ -50,6 +52,8 @@ export const namedRules = (rest: string): ReadonlyArray<string> =>
  *
  * silencedBy(/(?:^|\/)no-deprecated$/)(["typescript/no-deprecated"]) // => true
  * ```
+ *
+ * @category predicates
  */
 export const silencedBy =
   (rule: RegExp) =>
@@ -78,6 +82,8 @@ export interface Silencing {
  *
  * silencings({ text: "// a comment with no directive", silences: A.isReadonlyArrayEmpty }) // => []
  * ```
+ *
+ * @category getters
  */
 export const silencings = (input: {
   readonly text: string

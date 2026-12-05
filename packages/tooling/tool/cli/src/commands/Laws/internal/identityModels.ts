@@ -65,7 +65,11 @@ export const DeclarationKind = LiteralKit([
 
 export type DeclarationKind = typeof DeclarationKind.Type
 
-/** The names the identity law uses in its diagnostics. */
+/**
+ * The names the identity law uses in its diagnostics.
+ *
+ * @category getters
+ */
 export const declarationLabel: Readonly<Record<DeclarationKind, string>> = {
   Class: "class",
   TaggedClass: "tagged-class",
@@ -236,7 +240,11 @@ export interface PackageOf {
   readonly root: string
 }
 
-/** The steps that may follow the composer's annotation in a pipe and keep its identifier: measured, not assumed. */
+/**
+ * The steps that may follow the composer's annotation in a pipe and keep its identifier: measured, not assumed.
+ *
+ * @category predicates
+ */
 export const keepsIdentifier: ReadonlyArray<string> = [
   "withConstructorDefault",
   "withDecodingDefault",

@@ -161,7 +161,11 @@ export type AtomBuildsRead = LawRead<AtomBuildAt>
 export const isBuildFile = (file: string): boolean =>
   O.exists(endingOf(file), (ending) => ending === "atoms" || ending === "runtime")
 
-/** The exports of `effect/reactivity/Atom` that answer a new atom, a runtime or a runtime factory. */
+/**
+ * The exports of `effect/reactivity/Atom` that answer a new atom, a runtime or a runtime factory.
+ *
+ * @category constants
+ */
 export const atomBuilders: ReadonlyArray<string> = [
   "make",
   "readable",
@@ -208,7 +212,11 @@ const builderModules: ReadonlyArray<{ readonly module: string; readonly names: R
   { module: "effect/reactivity/AtomRpc", names: ["Service"] }
 ]
 
-/** The members of `Atom.AtomRuntime` that answer an atom. */
+/**
+ * The members of `Atom.AtomRuntime` that answer an atom.
+ *
+ * @category constants
+ */
 export const runtimeBuilders: ReadonlyArray<string> = ["atom", "fn", "pull", "subscriptionRef"]
 
 /**
@@ -222,6 +230,8 @@ export const runtimeBuilders: ReadonlyArray<string> = ["atom", "fn", "pull", "su
  *
  * isRuntimeSpecifier("@/Runtime/Api.runtime") // => true
  * ```
+ *
+ * @category predicates
  */
 export const isRuntimeSpecifier = S.is(
   S.String.check(S.isPattern(/\.runtime(\.(m|c)?tsx?)?$/)).pipe(

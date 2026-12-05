@@ -52,6 +52,8 @@ export const ToolOutcome = Data.taggedEnum<ToolOutcome>()
  *
  * outcomeOf({ code: 1, output: "error: no lockfile" }) // => ToolOutcome.Failed({ output: "error: no lockfile" })
  * ```
+ *
+ * @category getters
  */
 export const outcomeOf = ({ code, output }: { readonly code: number; readonly output: string }): ToolOutcome =>
   code === 0 ? ToolOutcome.Succeeded() : ToolOutcome.Failed({ output })
@@ -66,10 +68,16 @@ export const outcomeOf = ({ code, output }: { readonly code: number; readonly ou
  *
  * lastLines("a\nb") // => "a\nb"
  * ```
+ *
+ * @category getters
  */
 export const lastLines = (output: string): string => A.join(A.takeRight(Str.split("\n")(output), 12), "\n")
 
-/** The type-check of every experiment: `tsrs -p tsconfig.json` in the scratchpad, through its `types` script. */
+/**
+ * The type-check of every experiment: `tsrs -p tsconfig.json` in the scratchpad, through its `types` script.
+ *
+ * @category programs
+ */
 export const bunTypes: Install = Effect.gen(function* () {
   const repo = yield* Repo
   const answer = yield* repo.run("bun", ["run", "types"], { cwd: repo.join(repo.root, scratchpad) })
@@ -149,7 +157,11 @@ export type RunTests = (
   folder: string
 ) => Effect.Effect<{ readonly code: number; readonly output: string }, RepoError, Repo>
 
-/** `bun install` in the scratchpad, which has its own lockfile: the root's install is never touched. */
+/**
+ * `bun install` in the scratchpad, which has its own lockfile: the root's install is never touched.
+ *
+ * @category programs
+ */
 export const bunInstall: Install = Effect.gen(function* () {
   const repo = yield* Repo
   const answer = yield* repo.run("bun", ["install"], { cwd: repo.join(repo.root, scratchpad) })

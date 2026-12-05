@@ -33,7 +33,11 @@ import { Harness, NamedSlug, SessionFacts, SessionKey, Title } from "./Provenanc
 import { SessionSources, t3Lookup } from "./SessionSources.service.ts"
 import type { LookupFailed, T3Thread } from "./Sources.schema.ts"
 
-/** How long one source may take: the T3 CLI starts in about a second, and a sub-agent's thread needs two calls. */
+/**
+ * How long one source may take: the T3 CLI starts in about a second, and a sub-agent's thread needs two calls.
+ *
+ * @category constants
+ */
 export const LOOKUP_BUDGET = Duration.seconds(3)
 
 /** The furthest a T3 thread is walked up to find its root. */

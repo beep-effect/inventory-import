@@ -79,12 +79,16 @@ import { checkedPromises } from "./internal/promiseTypes.ts"
  * What is not read, each from the root, a folder with its closing slash: the agent skills, copied as published and run
  * by nothing; the scratchpad, where this law applies when an experiment graduates into a package; and the Alchemy
  * packages kept as files, held byte for byte to their source by `bun run beep vendor alchemy check` (`vendor/`).
+ *
+ * @category constants
  */
 export const promisesLeftOut: ReadonlyArray<string> = [".agents/", `${scratchpadFolder}/`, "vendor/"]
 
 /**
  * Where a platform calls in and takes a Promise, with what calls it: the only files that may run an Effect as a
  * Promise and name its type. Every other use of a Promise there is refused as anywhere else.
+ *
+ * @category constants
  */
 export const promiseEntryPoints: Readonly<Record<string, string>> = {
   "packages/drivers/agent-record-ingest/src/internal/worker.ts":

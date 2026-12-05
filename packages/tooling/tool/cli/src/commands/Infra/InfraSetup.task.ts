@@ -847,7 +847,11 @@ const saySubdomain = Subdomain.match({
   }
 })
 
-/** What a run says of the previews' workers.dev subdomain, from Cloudflare's answer. */
+/**
+ * What a run says of the previews' workers.dev subdomain, from Cloudflare's answer.
+ *
+ * @category formatting
+ */
 export const subdomainSaid = (answer: Answered.Encoded): Result.Result<string, string> =>
   S.decodeResult(SubdomainAnswer)(answer).pipe(
     Result.mapError((cause) => cause.message),

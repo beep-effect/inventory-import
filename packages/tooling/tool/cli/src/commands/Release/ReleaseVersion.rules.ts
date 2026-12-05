@@ -64,11 +64,19 @@ class Version extends S.Opaque<Version, { readonly brand: unique symbol }>()(
  */
 export type { Version }
 
-/** Constructs a computed version without applying the release tag's six-digit wire limit. */
+/**
+ * Constructs a computed version without applying the release tag's six-digit wire limit.
+ *
+ * @category constructors
+ */
 export const computedVersion = (input: { readonly major: number; readonly minor: number; readonly patch: number }) =>
   Version.make(input)
 
-/** A version as it is written, without the `v`. */
+/**
+ * A version as it is written, without the `v`.
+ *
+ * @category formatting
+ */
 export const written = (version: Pick<Version, "major" | "minor" | "patch">) =>
   `${version.major}.${version.minor}.${version.patch}`
 
@@ -103,6 +111,8 @@ const ReleaseTag = S.Trim.pipe(
  * versionOf("v0.7.1") // => O.some({ major: 0, minor: 7, patch: 1 })
  * versionOf("0.7") // => O.none()
  * ```
+ *
+ * @category converting
  */
 export const versionOf = (text: string): O.Option<Version> => S.decodeOption(ReleaseTag)(text)
 
@@ -124,6 +134,8 @@ const TagVersion = S.String.check(S.isPattern(/^v/, { expected: "a tag that star
  * tagVersionOf("v0.7.1") // => O.some({ major: 0, minor: 7, patch: 1 })
  * tagVersionOf("0.7.1") // => O.none()
  * ```
+ *
+ * @category getters
  */
 export const tagVersionOf = (tag: string): O.Option<Version> => S.decodeOption(TagVersion)(tag)
 
@@ -134,7 +146,11 @@ class ReleaseLine extends S.Opaque<ReleaseLine, { readonly brand: unique symbol 
   }).pipe($I.annotate("ReleaseLine", { description: "The numeric components shared by a release line" }))
 ) {}
 
-/** The branch a version is released from. */
+/**
+ * The branch a version is released from.
+ *
+ * @category formatting
+ */
 export const branchOf = (version: Pick<Version, "major" | "minor">) => `release/${version.major}.${version.minor}`
 
 const ReleaseBranch = S.String.pipe(
@@ -164,6 +180,8 @@ const ReleaseBranch = S.String.pipe(
  * releaseLineOf("release/0.7") // => O.some({ major: 0, minor: 7 })
  * releaseLineOf("main") // => O.none()
  * ```
+ *
+ * @category getters
  */
 export const releaseLineOf = (branch: string): O.Option<ReleaseLine> => S.decodeOption(ReleaseBranch)(branch)
 
@@ -240,6 +258,8 @@ class NotesRequest extends S.Opaque<NotesRequest, { readonly brand: unique symbo
  * })
  * notes // => "## v0.7.0 — 2026-11-22\n\nAdded\n\n- a staging stage\n\nFixed\n\n- the key\n"
  * ```
+ *
+ * @category formatting
  */
 export const notesOf = (request: (typeof NotesRequest)["~type.make.in"]): string => {
   const input = NotesRequest.make(request)
@@ -276,10 +296,18 @@ export const notesOf = (request: (typeof NotesRequest)["~type.make.in"]): string
   return `## ${input.tag} — ${DateTime.formatIsoDateUtc(input.date)}\n\n${body}${picked}`
 }
 
-/** The lines of git's answer, none for an empty one. */
+/**
+ * The lines of git's answer, none for an empty one.
+ *
+ * @category getters
+ */
 export const linesOf = (text: string) => A.filter(Str.split("\n")(text), Str.isNonEmpty)
 
-/** The app's version file with another version, every other byte as it was. */
+/**
+ * The app's version file with another version, every other byte as it was.
+ *
+ * @category combinators
+ */
 export const withVersion: {
   (version: Version): (text: string) => string
   (text: string, version: Version): string
@@ -287,11 +315,19 @@ export const withVersion: {
   Str.replace(/("version"\s*:\s*")[^"]*(")/, `$1${written(version)}$2`)(text)
 )
 
-/** The version the app's file says, if it says one. */
+/**
+ * The version the app's file says, if it says one.
+ *
+ * @category getters
+ */
 export const versionInFile = (text: string): O.Option<Version> =>
   O.flatMap(Str.match(/"version"\s*:\s*"([^"]*)"/)(text), (found) => versionOf(`${found[1]}`))
 
-/** The lockfile with the app's version moved, every other byte as it was. */
+/**
+ * The lockfile with the app's version moved, every other byte as it was.
+ *
+ * @category combinators
+ */
 export const lockWithVersion: {
   (version: Version): (text: string) => string
   (text: string, version: Version): string
@@ -349,9 +385,15 @@ const CherryLine = S.String.pipe(
  * const line = "+ 4b825dc fix: a subject"
  * comparedOf(line) // => Result.fail(line)
  * ```
+ *
+ * @category converting
  */
 export const comparedOf = (cherry: string): Result.Result<ReadonlyArray<Compared>, string> =>
   Result.all(A.map(linesOf(cherry), (one) => S.decodeResult(CherryLine)(one).pipe(Result.mapError(() => one))))
 
-/** A commit's hash as it is printed: its first seven characters. */
+/**
+ * A commit's hash as it is printed: its first seven characters.
+ *
+ * @category formatting
+ */
 export const short = (sha: string) => Str.slice(0, 7)(sha)

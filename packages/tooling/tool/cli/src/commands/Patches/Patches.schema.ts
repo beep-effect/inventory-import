@@ -124,10 +124,18 @@ const PatchRead = S.TaggedUnion({
 
 type PatchRead = typeof PatchRead.Type
 
-/** Evidence cases for the header read from patch text. */
+/**
+ * Evidence cases for the header read from patch text.
+ *
+ * @category constants
+ */
 export const patchReadGuards = PatchRead.guards
 
-/** The header of a patch whose fields are all present. */
+/**
+ * The header of a patch whose fields are all present.
+ *
+ * @category getters
+ */
 export const patchHeader = (read: PatchRead): O.Option<PatchHeader> =>
   PatchRead.guards.Complete(read) ? O.some(read.header) : O.none()
 
@@ -154,7 +162,11 @@ type Without = typeof Without.Type
  */
 export type { Without }
 
-/** Constructors and guards for preparing a package with patches left out. */
+/**
+ * Constructors and guards for preparing a package with patches left out.
+ *
+ * @category constants
+ */
 export const patchPreparation = {
   ...Without.cases,
   isStopped: Without.guards.Stopped,
@@ -218,7 +230,11 @@ export type { Patches }
  */
 export type { Refused }
 
-/** Constructs the records assembled while inventorying and applying patches. */
+/**
+ * Constructs the records assembled while inventorying and applying patches.
+ *
+ * @category constants
+ */
 export const patchInventory = {
   file: PatchFile.make,
   set: PatchSet.make,

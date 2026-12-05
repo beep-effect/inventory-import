@@ -70,6 +70,8 @@ const byPath = Order.mapInput(Order.String, (file: SourceFile) => file.file)
 /**
  * The identity law over one package's `src` (tests, stories and fixtures are the runner's to leave out).
  *
+ *
+ * @category converting
  */
 export const readPackage = (input: {
   readonly package: PackageOf

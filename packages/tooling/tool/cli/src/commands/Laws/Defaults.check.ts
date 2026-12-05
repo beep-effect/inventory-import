@@ -105,6 +105,8 @@ export interface DefaultsExemption {
  * a value or a reason, and its trim or change of case is a proposal shown as before and after, never a silent decode
  * (Benjamin, 2026-11-23: cells keep their readers; no schema decodes a cell to a clean value). Code that reads a cell
  * lives in a file named here, and nowhere else.
+ *
+ * @category constants
  */
 export const exemptions: ReadonlyArray<DefaultsExemption> = [
   {
@@ -823,6 +825,8 @@ const shown = (code: string): string => {
 
 /**
  * The line each finding prints.
+ *
+ * @category formatting
  */
 export const defaultsSentence: (finding: DefaultsFinding) => Line = DefaultsFinding.match({
   Clean: ({ files, held }) =>
@@ -1122,6 +1126,8 @@ const againstMain = Effect.fn("Defaults.againstMain")(function* (input: {
  * File names resolve from the root or the current folder. Omitting them scans every file. Writing a lower baseline
  * requires a full scan and fails if any file exceeds its allowance. The caller supplies the exemptions explicitly,
  * so a test can name the files in its own tree.
+ *
+ * @category programs
  */
 export const defaults: {
   (options: {

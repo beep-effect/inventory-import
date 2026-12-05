@@ -268,7 +268,11 @@ const ciPreflightCommand = Command.make(
   example({ words: "HEAD", does: "Checks the checked-out commit against freshly fetched origin/main" })
 )
 
-/** The group's steps, which a test runs with a runner and a GitHub of its own. */
+/**
+ * The group's steps, which a test runs with a runner and a GitHub of its own.
+ *
+ * @category constants
+ */
 export const ciSteps = A.make(
   ciLedgerBaseCommand,
   ciMaskDeployEmailsCommand,

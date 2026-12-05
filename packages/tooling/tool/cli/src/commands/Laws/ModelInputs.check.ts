@@ -441,6 +441,8 @@ const expanded = (glob: string): ReadonlyArray<string> =>
  *
  * globFits("src/**\/*.view.ts")("src/Catalog.view.ts") // => true
  * ```
+ *
+ * @category predicates
  */
 export const globFits = (glob: string): ((path: string) => boolean) => {
   const expressions = A.map(expanded(glob), (one) => {

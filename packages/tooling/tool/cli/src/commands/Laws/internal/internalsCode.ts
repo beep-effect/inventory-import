@@ -159,6 +159,8 @@ export const isInternalPath = (within: string): boolean => O.isSome(internalAt(w
  *
  * captureOf({ pattern: "./*.value", text: "./Review/Row.value" }) // => O.some("Review/Row")
  * ```
+ *
+ * @category getters
  */
 export const captureOf = (input: { readonly pattern: string; readonly text: string }): O.Option<string> =>
   O.flatMap(Str.indexOf("*")(input.pattern), (at) => {
@@ -181,6 +183,8 @@ export const captureOf = (input: { readonly pattern: string; readonly text: stri
  *
  * targetsOf({ types: "./a.d.ts", default: "./a.js" }) // => ["./a.d.ts", "./a.js"]
  * ```
+ *
+ * @category getters
  */
 export const targetsOf = (value: unknown): ReadonlyArray<string> =>
   P.isString(value)
@@ -215,6 +219,8 @@ const bySpecificity: Order.Order<Fit> = Order.mapInput(
  *
  * openedBy({ exports: { "./*.value": "./src/*.value.ts", "./internal/*": null }, subpath: "./internal/a.value" }) // => O.none()
  * ```
+ *
+ * @category getters
  */
 export const openedBy = (input: {
   readonly exports: Readonly<Record<string, unknown>>
@@ -259,6 +265,8 @@ export interface Way {
  *
  * waysInto({ exports: { "./*.value": "./src/*.value.ts" }, within: "src/internal/a.value.ts" }) // => [{ key: "./*.value", subpath: "./internal/a.value" }]
  * ```
+ *
+ * @category getters
  */
 export const waysInto = (input: {
   readonly exports: Readonly<Record<string, unknown>>
@@ -297,6 +305,8 @@ export const waysInto = (input: {
  *
  * nameFormOf("src/internal/People.atoms.ts") // => O.some("a kind ending (.atoms)")
  * ```
+ *
+ * @category getters
  */
 export const nameFormOf = (within: string): O.Option<string> => {
   const parts = Str.split(".")(baseOf(within))
@@ -509,6 +519,8 @@ const declared = (statement: Node): ReadonlyArray<{ readonly name: string; reado
  *
  * readSignatures({ file: "a.ts", source: "export const f = (x: A): B => x" }) // => [{ exported: "f", line: 1, names: ["A", "B"] }]
  * ```
+ *
+ * @category converting
  */
 export const readSignatures = (input: { readonly file: string; readonly source: string }): ReadonlyArray<Signature> => {
   const { program } = parseSync(input.file, input.source)

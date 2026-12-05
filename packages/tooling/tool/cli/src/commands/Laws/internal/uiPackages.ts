@@ -92,7 +92,11 @@ export const libraryOpens: ReadonlyArray<PackageOpens> = [
   PackageOpens.make({ dir: formFolder, kinds: ["rules", "value", "runtime", "atoms", "browser"] })
 ]
 
-/** The kit's vendored folders, from the kit's folder: the registry's components and hooks. */
+/**
+ * The kit's vendored folders, from the kit's folder: the registry's components and hooks.
+ *
+ * @category constants
+ */
 export const kitVendored: ReadonlyArray<string> = ["src/components", "src/hooks"]
 
 /**
@@ -105,6 +109,8 @@ export const kitVendored: ReadonlyArray<string> = ["src/components", "src/hooks"
  *
  * vendoredFolders // => ["packages/foundation/ui-system/ui/src/components/", "packages/foundation/ui-system/ui/src/hooks/"]
  * ```
+ *
+ * @category constants
  */
 export const vendoredFolders: ReadonlyArray<string> = A.map(kitVendored, (folder) => `${kitFolder}/${folder}/`)
 
@@ -118,6 +124,8 @@ export const vendoredFolders: ReadonlyArray<string> = A.map(kitVendored, (folder
  *
  * vendoredPathspecs // => [":!packages/foundation/ui-system/ui/src/components", ":!packages/foundation/ui-system/ui/src/hooks"]
  * ```
+ *
+ * @category constants
  */
 export const vendoredPathspecs: ReadonlyArray<string> = A.map(kitVendored, (folder) => `:!${kitFolder}/${folder}`)
 
@@ -142,6 +150,8 @@ export const isVendoredUi = (file: string): boolean => A.some(vendoredFolders, (
  * `screenPackages` (`apps/inventory/vite.config.ts`) names five packages, the form package
  * (`packages/foundation/ui-system/form`, which holds `Form.component.tsx`) among them, and this list does not read
  * it, nor the client. Whether it should is a change to what the law finds, left for its own pull request.
+ *
+ * @category constants
  */
 export const screenFolders: ReadonlyArray<string> = [
   "apps/inventory/src/web/",
@@ -151,7 +161,11 @@ export const screenFolders: ReadonlyArray<string> = [
   "packages/catalog/web/src/"
 ]
 
-/** What the fast-refresh ban does not read inside `screenFolders`: the vendored folders, whose exports their registry sets. */
+/**
+ * What the fast-refresh ban does not read inside `screenFolders`: the vendored folders, whose exports their registry sets.
+ *
+ * @category constants
+ */
 export const fastRefreshLeftOut: ReadonlyArray<string> = vendoredFolders
 
 /** The layers whose package is UI whatever its family. */
@@ -211,6 +225,8 @@ export declare namespace UiPackage {
  * const ui = uiPackageOf({ dir: "packages/catalog/web", layer: O.some("web"), family: O.some("context") })
  * O.map(ui, (entry) => entry.folder) // => O.some("packages/catalog/web/")
  * ```
+ *
+ * @category getters
  */
 export const uiPackageOf = (workspace: {
   readonly dir: string
@@ -238,6 +254,8 @@ export const uiPackageOf = (workspace: {
  *
  * sourceRootOf(UiPackage.make({ dir: "packages/review/", layer: "review", folder: "packages/review/" })) // => "packages/review/src/"
  * ```
+ *
+ * @category getters
  */
 export const sourceRootOf = (ui: UiPackage): string => (Layer.is.app(ui.layer) ? ui.folder : `${ui.dir}src/`)
 

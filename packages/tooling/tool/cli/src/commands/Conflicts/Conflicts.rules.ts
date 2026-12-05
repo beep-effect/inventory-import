@@ -17,7 +17,11 @@ import { err, out } from "../../Report.schema.ts"
 import type { ReplayedMerge } from "./Conflicts.schema.ts"
 import { ConflictKind, kindWords } from "./Conflicts.schema.ts"
 
-/** The kinds in the order the report gives them: the order `ConflictKind` lists them in. */
+/**
+ * The kinds in the order the report gives them: the order `ConflictKind` lists them in.
+ *
+ * @category constants
+ */
 export const kindsInOrder: ReadonlyArray<ConflictKind> = ConflictKind.literals
 
 const baseOf = (file: string): string => O.getOrElse(A.last(Str.split("/")(file)), () => file)
@@ -36,6 +40,8 @@ const baseOf = (file: string): string => O.getOrElse(A.last(Str.split("/")(file)
  * kindOf("explorations/ideal-architecture/DECISIONS.md") // => "Log"
  * kindOf("packages/catalog/domain/ledgers/waits.json") // => "Generated"
  * ```
+ *
+ * @category getters
  */
 export const kindOf = (file: string): ConflictKind => {
   const base = baseOf(file)

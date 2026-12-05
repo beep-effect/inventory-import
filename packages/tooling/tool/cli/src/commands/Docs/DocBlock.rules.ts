@@ -802,7 +802,11 @@ const problemsAt =
  */
 export const readBlock = (raw: string): BlockReading => readScopedBlock({ raw, moduleHeader: false })
 
-/** Reads a block with the module header's tag allowance. */
+/**
+ * Reads a block with the module header's tag allowance.
+ *
+ * @category converting
+ */
 export const readScopedBlock = ({
   raw,
   moduleHeader,

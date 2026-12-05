@@ -59,7 +59,11 @@ const PrNumberFromAddress = S.String.pipe(
  */
 export type { NewPullRequest }
 
-/** Builds a pull request creation request. */
+/**
+ * Builds a pull request creation request.
+ *
+ * @category constructors
+ */
 export const newPullRequest = (input: (typeof NewPullRequest)["~type.make.in"]) => NewPullRequest.make(input)
 
 /** A pull request's new body. */
@@ -77,7 +81,11 @@ class BodyUpdate extends S.Opaque<BodyUpdate, { readonly brand: unique symbol }>
  */
 export type { BodyUpdate }
 
-/** Builds a request to replace a pull request body. */
+/**
+ * Builds a request to replace a pull request body.
+ *
+ * @category constructors
+ */
 export const bodyUpdate = (input: (typeof BodyUpdate)["~type.make.in"]) => BodyUpdate.make(input)
 
 /**

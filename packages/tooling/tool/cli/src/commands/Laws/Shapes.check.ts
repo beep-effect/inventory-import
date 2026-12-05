@@ -44,10 +44,18 @@ import { listedLaw, listedSentence } from "./internal/listed.ts"
 import { helpersNotDual, mutableProperties } from "./internal/shapesCode.ts"
 import type { Node } from "./internal/tryCode.ts"
 
-/** What neither law reads, from the root. */
+/**
+ * What neither law reads, from the root.
+ *
+ * @category constants
+ */
 export const shapesLeftOut: ReadonlyArray<string> = [".agents/", ".codex/", `${scratchpadFolder}/`, "vendor/"]
 
-/** What the dual-helper law is. */
+/**
+ * What the dual-helper law is.
+ *
+ * @category constants
+ */
 export const dualSpec: ListedSpec = {
   check: "dual:check",
   rule: "helpers naming their subject and multi-value service methods are dual, with self first and data-last calls",
@@ -60,7 +68,11 @@ export const dualSpec: ListedSpec = {
   exceptions: []
 }
 
-/** What the readonly law is. */
+/**
+ * What the readonly law is.
+ *
+ * @category constants
+ */
 export const readonlySpec: ListedSpec = {
   check: "readonly:check",
   rule: "every property, index signature, class field and mapped property is readonly, with readonly arrays",
@@ -87,8 +99,16 @@ export const dualHelpers = listedLaw(dualSpec)
  */
 export const readonlyProperties = listedLaw(readonlySpec)
 
-/** The lines `laws dual` prints. */
+/**
+ * The lines `laws dual` prints.
+ *
+ * @category formatting
+ */
 export const dualSentence = listedSentence(dualSpec)
 
-/** The lines `laws readonly` prints. */
+/**
+ * The lines `laws readonly` prints.
+ *
+ * @category formatting
+ */
 export const readonlySentence = listedSentence(readonlySpec)

@@ -55,6 +55,8 @@ export interface Owner {
 /**
  * A workspace as an `Owner`, when its `package.json` names it: its folder from the root (`dir`, as given) and its
  * exports. One with no name owns its files but no name to be imported by.
+ *
+ * @category converting
  */
 export const asOwner = (workspace: {
   readonly dir: string
@@ -80,7 +82,11 @@ export interface Layout {
   readonly aliased: ReadonlyArray<string>
 }
 
-/** The name each React module is imported under. */
+/**
+ * The name each React module is imported under.
+ *
+ * @category constants
+ */
 export const reactNames: Readonly<Record<string, string>> = {
   react: "React",
   "react-dom": "ReactDOM",
@@ -92,7 +98,11 @@ export const reactNames: Readonly<Record<string, string>> = {
 // literal-case: file extensions
 const codeEndings = [".ts", ".tsx", ".mts", ".js", ".jsx", ".mjs"] as const
 
-/** `a/b/../c/./d` as `a/c/d`. */
+/**
+ * `a/b/../c/./d` as `a/c/d`.
+ *
+ * @category converting
+ */
 export const normalize = (path: string): string =>
   A.join(
     A.reduce(Str.split("/")(path), A.empty<string>(), (so, part) =>
@@ -415,6 +425,8 @@ import * as HashSet from "effect/HashSet"
  * const hits = judgePaths(layout)("packages/review/test/Kept.test.ts", source)
  * A.map(hits, (hit) => hit.fault._tag) // => ["ReactNamed"]
  * ```
+ *
+ * @category converting
  */
 export const judgePaths =
   (layout: Layout) =>
@@ -622,6 +634,8 @@ const reactEdits: {
 /**
  * One file written the house way: each path IM-4, IM-5 or IM-8 refuses replaced by the one it gives, and each React
  * import made whole with the names it brought written through the module. Returns the new text, and what it left.
+ *
+ * @category converting
  */
 export const repairPaths =
   (layout: Layout) =>

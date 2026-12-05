@@ -66,6 +66,8 @@ const isTypeOnly = (node: Node): boolean =>
  *
  * readWrittenImports({ file: "a.ts", source: 'import type { A } from "x"' }) // => [{ specifier: "x", typeOnly: true, reexport: false }]
  * ```
+ *
+ * @category converting
  */
 export const readWrittenImports = (input: {
   readonly file: string
@@ -115,6 +117,8 @@ export const readWrittenImports = (input: {
  *
  * readImports({ file: "a.ts", source: 'import * as A from "effect/Array"' }) // => ["effect/Array"]
  * ```
+ *
+ * @category converting
  */
 export const readImports = (input: { readonly file: string; readonly source: string }): ReadonlyArray<string> =>
   A.map(readWrittenImports(input), (written) => written.specifier)

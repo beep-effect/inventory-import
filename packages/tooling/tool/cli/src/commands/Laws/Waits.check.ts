@@ -54,13 +54,21 @@ import {
 import { codeFiles, ledgerLawCases, standingFindingFields, unreadFindingCase } from "./internal/listed.ts"
 import { WaitKind, readWaits } from "./internal/waitsCode.ts"
 
-/** The ledger's file, from the root. */
+/**
+ * The ledger's file, from the root.
+ *
+ * @category constants
+ */
 export const waitsLedger = ledgerShard("waits")
 
 /** The standard the law holds, from the root: every sentence points to it. */
 const standard = "docs/standards/engineering.md"
 
-/** The folders the law reads, from the root, each with its closing slash. */
+/**
+ * The folders the law reads, from the root, each with its closing slash.
+ *
+ * @category constants
+ */
 export const waitsRead: ReadonlyArray<string> = ["apps/", "packages/"]
 
 /**
@@ -76,6 +84,8 @@ export interface WaitsException {
 /**
  * The paths that keep their waits on purpose, each Benjamin's decision: the library that reads the real clock there,
  * or why the wait is the point. None is given yet; the places are put to him in goals/test-services, pull request 4.
+ *
+ * @category constants
  */
 export const waitsExceptions: ReadonlyArray<WaitsException> = []
 

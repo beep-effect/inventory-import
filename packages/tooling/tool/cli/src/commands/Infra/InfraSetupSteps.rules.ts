@@ -44,6 +44,8 @@ import type { Given } from "./Workstation.service.ts"
  * const steps = stepsFor(["test-stage"])
  * A.map(steps, (step) => step._tag) // => ["Cloudflare", "Profile", "StateStore", "Deploy"]
  * ```
+ *
+ * @category getters
  */
 export const stepsFor = (sizes: ReadonlyArray<SetupSize>): ReadonlyArray<Step> => {
   const test = has(sizes, "test-stage")
@@ -95,6 +97,8 @@ const whoseAccount: (role: Role) => string = Role.match({
  *
  * stepTitle(Step.cases.StateStore.make({ role: "Preview" })) // => "Alchemy's record of what is deployed, in the previews' account"
  * ```
+ *
+ * @category formatting
  */
 export const stepTitle: (step: Step) => string = Step.match({
   PreviewPassword: () => "the previews' password, in 1Password",
@@ -116,6 +120,8 @@ export const stepTitle: (step: Step) => string = Step.match({
 /**
  * What each size a run was given reaches, said before anything else. `--staging` is the one whose name misleads:
  * it deploys no staging, it sets up what GitHub holds so the workflow can deploy, and that reaches both accounts.
+ *
+ * @category formatting
  */
 export const sizesSaid = (sizes: ReadonlyArray<SetupSize>): ReadonlyArray<string> => [
   ...(has(sizes, "test-stage") ? ["`--test-stage`: a test stage of your own, in the previews' account."] : []),
@@ -130,6 +136,8 @@ export const sizesSaid = (sizes: ReadonlyArray<SetupSize>): ReadonlyArray<string
 /**
  * The map a run prints before its first step: what its sizes reach, then every step by its title, numbered as the
  * headings are. Nothing is made or deployed without a yes, and the map says so.
+ *
+ * @category formatting
  */
 export const runMap = (sizes: ReadonlyArray<SetupSize>): ReadonlyArray<string> => {
   const steps = stepsFor(sizes)
@@ -154,7 +162,11 @@ export const profileOf: {
   Role.match(role, { Preview: () => options.previewProfile, Production: () => options.productionProfile })
 )
 
-/** The stage a deploy step names. */
+/**
+ * The stage a deploy step names.
+ *
+ * @category getters
+ */
 export const stageOf: {
   (target: Target): (options: SetupOptions) => string
   (options: SetupOptions, target: Target): string
@@ -170,6 +182,8 @@ export const stageOf: {
  * The call that plans or deploys one target. A deploy carries `--yes` because the owner has just read this plan
  * and said yes to this command's question about it. The stacks ask 1Password for their secrets themselves
  * (`packages/infra/src/OpReferences.stack.ts`), so no call is wrapped in `op run`.
+ *
+ * @category constructors
  */
 // literal-case: the Alchemy CLI's subcommands plan and deploy
 export const deployCall: {
@@ -191,7 +205,11 @@ export const deployCall: {
  */
 export const shown = (call: Pick<Call, "command" | "args">) => A.join([call.command, ...call.args], " ")
 
-/** The question that names production's account: the one zone of that name that is active, in any account cf sees. */
+/**
+ * The question that names production's account: the one zone of that name that is active, in any account cf sees.
+ *
+ * @category constructors
+ */
 export const zoneCall = toolCall({
   command: "cf",
   args: ["zones", "list", "--name", productionZone, "--status", "active"]
@@ -225,6 +243,8 @@ import { PreviewAccount, initialFound } from "./InfraSetup.schema.ts"
  * const found = initialFound({ preview })
  * accountSaid(found, "Preview") // => "the previews' account (sample.workers.dev)"
  * ```
+ *
+ * @category formatting
  */
 export const accountSaid: {
   (role: Role): (found: Found) => string
@@ -238,7 +258,11 @@ export const accountSaid: {
   return A.isReadonlyArrayNonEmpty(marks) ? `${which} (${A.join(marks, ", ")})` : which
 })
 
-/** Variables a deploy is given beside the references 1Password fills: names, ids and a flag, none of them secret. */
+/**
+ * Variables a deploy is given beside the references 1Password fills: names, ids and a flag, none of them secret.
+ *
+ * @category getters
+ */
 export const givenFor = (input: {
   readonly target: Target
   readonly found: Found
@@ -274,6 +298,8 @@ const givenNames: Readonly<Record<Target, ReadonlyArray<string>>> = {
 /**
  * What `--dry-run` prints for one step: what it looks for, and each command a run may start, word for word. A
  * value only a run can find is named in angle brackets.
+ *
+ * @category formatting
  */
 export const described = (options: SetupOptions): ((step: Step) => ReadonlyArray<string>) =>
   Step.match({
@@ -339,6 +365,8 @@ export const described = (options: SetupOptions): ((step: Step) => ReadonlyArray
  * The stop a run makes before step 1 on what op.env and op.env.local hold, if it makes one: a line of op.env that is
  * not a reference, his token's names taken from op.env, one of the two names without the other or not a reference,
  * and staging without them. The run stops with it and the dry run says it, so the two never differ.
+ *
+ * @category getters
  */
 export const filesStop = (input: {
   readonly committed: string
@@ -419,7 +447,11 @@ export const filesStop = (input: {
   return O.none()
 }
 
-/** What `--dry-run` prints: every step in order, and that nothing was started. */
+/**
+ * What `--dry-run` prints: every step in order, and that nothing was started.
+ *
+ * @category formatting
+ */
 export const dryRun = (input: {
   readonly options: SetupOptions
   /** Whether his own file names the previews' token: a run then asks cf nothing about that account. */
@@ -452,7 +484,11 @@ export const dryRun = (input: {
   ]
 }
 
-/** A call under 1Password with the owner's own references filled, the two of the previews' account under cf's names. */
+/**
+ * A call under 1Password with the owner's own references filled, the two of the previews' account under cf's names.
+ *
+ * @category converting
+ */
 export const asPreviews = (script: string): Call =>
   toolCall({
     command: "op",
@@ -472,6 +508,8 @@ export const asPreviews = (script: string): Call =>
  * asks (`GET /accounts/{id}/workers/subdomain`, in `resolveAccountId`) before it says the account "can't" be
  * accessed whatever the cause. cf has no command for it, so curl asks, under 1Password like the other calls of that
  * account; the token goes to curl on its input through the shell's own printf, never in an argument.
+ *
+ * @category constructors
  */
 export const subdomainCall = toolCall({
   command: "op",

@@ -48,7 +48,11 @@ import { codeFiles, ledgerLawCases, standingFindingFields, unreadFindingCase } f
 import type { UiPackage } from "./internal/uiPackages.ts"
 import { isUiFile, sourceRootOf, uiPackages } from "./internal/uiPackages.ts"
 
-/** The ledger's file, from the root. */
+/**
+ * The ledger's file, from the root.
+ *
+ * @category constants
+ */
 export const eventPropsLedger = ledgerShard("event-props")
 
 /** The standard the law holds, from the root: every sentence points to it. */
@@ -67,6 +71,8 @@ const standard = "docs/standards/building-screens.md"
  * const ui = UiPackage.make({ dir: "packages/review/", layer: "review", folder: "packages/review/" })
  * eventPropsRead([ui])("packages/review/src/Region/ReviewRegion.component.tsx") // => true
  * ```
+ *
+ * @category predicates
  */
 export const eventPropsRead =
   (packages: ReadonlyArray<UiPackage>) =>

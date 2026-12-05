@@ -133,7 +133,11 @@ const identifiers = S.TaggedUnion({
   Decision: decisionFields
 })
 
-/** Constructors for the decoded address forms. */
+/**
+ * Constructors for the decoded address forms.
+ *
+ * @category constants
+ */
 export const identifierCases = identifiers.cases
 
 /**
@@ -207,7 +211,11 @@ export declare namespace DocumentIdentifier {
   export type Encoded = string
 }
 
-/** Field definitions shared by graph construction and both reports. */
+/**
+ * Field definitions shared by graph construction and both reports.
+ *
+ * @category constants
+ */
 export const linkFields = [
   {
     name: "from",

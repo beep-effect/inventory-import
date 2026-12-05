@@ -126,7 +126,11 @@ export const inheritedOrigins = Effect.fn("Docs.inheritedOrigins")(function* ():
   return HashSet.fromIterable(A.getSomes(inherited))
 })
 
-/** A rewrite of a single physical origin line, with every other frontmatter value checked again afterwards. */
+/**
+ * A rewrite of a single physical origin line, with every other frontmatter value checked again afterwards.
+ *
+ * @category programs
+ */
 export const migrateOrigin = (input: {
   readonly path: string
   readonly text: string

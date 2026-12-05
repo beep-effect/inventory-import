@@ -28,7 +28,11 @@ const layoutCodes = [
   "example-language"
 ]
 
-/** The model's layout diagnostics, with the source location of each block. */
+/**
+ * The model's layout diagnostics, with the source location of each block.
+ *
+ * @category getters
+ */
 export const docLayout = (model: DocModel.Encoded): ReadonlyArray<DocPlace.Encoded> =>
   A.flatMap(model.modules, ({ file, diagnostics }) =>
     A.map(

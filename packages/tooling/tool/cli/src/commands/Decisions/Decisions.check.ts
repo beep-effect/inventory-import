@@ -173,7 +173,11 @@ const lacks: {
   ])
 })
 
-/** The repair shared by the check and both lists. */
+/**
+ * The repair shared by the check and both lists.
+ *
+ * @category formatting
+ */
 export const irregularSentence = (file: string): string =>
   `${file}: a decision must be a regular file in a real folder. Put the file itself there and replace any symbolic link in its path.`
 

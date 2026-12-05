@@ -32,7 +32,11 @@ import {
 } from "./identitySyntax.ts"
 import { syntaxNodeTypes } from "./tryCode.ts"
 
-/** Resolves the operation that follows a naming annotation to its defining module. */
+/**
+ * Resolves the operation that follows a naming annotation to its defining module.
+ *
+ * @category predicates
+ */
 export const preservesName = (at: {
   readonly node: Node
   readonly imports: HashMap.HashMap<string, Imported>
@@ -98,6 +102,8 @@ export const domainModules: ReadonlyArray<string> = ["@alchemy.run/domain", "@al
 /**
  * The library's block makers that take a name and a record (`blocksCode.ts`'s, less two): `Relation` takes neither (its
  * name is the key it is written under in a model's `relations`), and `RequestContext` takes a key, read as a service's.
+ *
+ * @category constants
  */
 export const blockMakers: ReadonlyArray<string> = [
   "View",
@@ -118,7 +124,11 @@ export const blockMakers: ReadonlyArray<string> = [
   "Rejection"
 ]
 
-/** The schema class makers whose first call takes the identifier, and where the second call keeps the record. */
+/**
+ * The schema class makers whose first call takes the identifier, and where the second call keeps the record.
+ *
+ * @category constants
+ */
 export const classMakers: Readonly<Record<string, { readonly kind: DeclarationKind; readonly record: number }>> = {
   Class: { kind: "Class", record: 1 },
   Error: { kind: "Error", record: 1 },
@@ -128,7 +138,11 @@ export const classMakers: Readonly<Record<string, { readonly kind: DeclarationKi
   TaggedErrorClass: { kind: "Error", record: 2 }
 }
 
-/** The checks that take an annotation record as their last argument. */
+/**
+ * The checks that take an annotation record as their last argument.
+ *
+ * @category getters
+ */
 export const checkRecordIndex = (name: string): number =>
   A.contains(
     [
@@ -174,7 +188,11 @@ export const checkMaker = (name: string): boolean => name === "makeFilter" || /^
  */
 export const isOldComposer = (name: string): boolean => name === "$I" || /^\$[A-Z][A-Za-z0-9]*Id$/.test(name)
 
-/** The old composer's verbs that give a name: the old composer's names. */
+/**
+ * The old composer's verbs that give a name: the old composer's names.
+ *
+ * @category constants
+ */
 export const oldVerbs: ReadonlyArray<string> = ["annoteSchema", "annote", "annoteError", "make"]
 
 /**
@@ -191,7 +209,11 @@ export const isIdentityModule = (module: string): boolean => module === "@beep/i
  */
 export const isIdentityFileImport = (module: string): boolean => /(^|\/)internal\/identity(\.ts)?$/.test(module)
 
-/** A path joined and normalised: `a/b/../c` is `a/c`. */
+/**
+ * A path joined and normalised: `a/b/../c` is `a/c`.
+ *
+ * @category converting
+ */
 export const normalised = (path: string): string =>
   A.join(
     A.reduce(Str.split(path, "/"), A.empty<string>(), (parts, part) =>
@@ -200,7 +222,11 @@ export const normalised = (path: string): string =>
     "/"
   )
 
-/** The folder of a path from the root. */
+/**
+ * The folder of a path from the root.
+ *
+ * @category getters
+ */
 export const folderOf = (file: string): string => A.join(A.dropRight(Str.split(file, "/"), 1), "/")
 
 /**
@@ -231,11 +257,19 @@ export const unnamed: Slot = {
   described: "Missing"
 }
 
-/** The last segment of a hand-written identifier or key: `Answerer` of `@inventory/catalog-domain/Answer/Answerer`. */
+/**
+ * The last segment of a hand-written identifier or key: `Answerer` of `@inventory/catalog-domain/Answer/Answerer`.
+ *
+ * @category getters
+ */
 export const lastSegment = (text: string): string =>
   O.getOrElse(A.last(A.filter(Str.split(text, "/"), Str.isNonEmpty)), () => text)
 
-/** Whether a record says what it is. */
+/**
+ * Whether a record says what it is.
+ *
+ * @category getters
+ */
 export const describedIn = (record: O.Option<Node>): Described =>
   O.match(record, {
     onNone: () => "Missing",
@@ -252,7 +286,11 @@ export const describedIn = (record: O.Option<Node>): Described =>
     }
   })
 
-/** A record written by hand: named by its `identifier:` when it has one. */
+/**
+ * A record written by hand: named by its `identifier:` when it has one.
+ *
+ * @category getters
+ */
 export const recordSlot = (record: Node): Slot =>
   O.match(O.flatMap(O.flatMap(propertyIn(record, "identifier"), bareAt("value")), textOf), {
     onNone: () => ({ ...unnamed, described: describedIn(O.some(record)) }),
@@ -304,13 +342,21 @@ export const isModule: {
   )
 )
 
-/** Whether a name is the new composer: imported from the package composer. */
+/**
+ * Whether a name is the new composer: imported from the package composer.
+ *
+ * @category predicates
+ */
 export const isComposer: {
   (context: Context): (name: string) => boolean
   (name: string, context: Context): boolean
 } = dual(2, (name: string, context: Context): boolean => O.contains(context.composer, name))
 
-/** A call of one of the composer's verbs: its verb, or none. */
+/**
+ * A call of one of the composer's verbs: its verb, or none.
+ *
+ * @category getters
+ */
 export const composerVerb: {
   (context: Context): (node: Node) => O.Option<string>
   (node: Node, context: Context): O.Option<string>
@@ -322,7 +368,11 @@ export const composerVerb: {
   )
 })
 
-/** Where the name stands in a call of a verb: `annotate` takes it second when it takes the schema first. */
+/**
+ * Where the name stands in a call of a verb: `annotate` takes it second when it takes the schema first.
+ *
+ * @category getters
+ */
 export const namedApplication: {
   (context: Context): (node: Node) => O.Option<Node>
   (node: Node, context: Context): O.Option<Node>
@@ -341,13 +391,21 @@ export const namedApplication: {
 export const nameArgumentOf = (input: { readonly call: Node; readonly verb: string }): O.Option<Node> =>
   argumentAt(input.call, input.verb === "annotate" && A.length(argumentsOf(input.call)) >= 3 ? 1 : 0)
 
-/** The record a verb was given: the argument after the name. */
+/**
+ * The record a verb was given: the argument after the name.
+ *
+ * @category getters
+ */
 export const recordArgumentOf = (input: { readonly call: Node; readonly verb: string }): O.Option<Node> =>
   input.verb === "id"
     ? O.none()
     : argumentAt(input.call, input.verb === "annotate" && A.length(argumentsOf(input.call)) >= 3 ? 2 : 1)
 
-/** How a slot is named, read from its node. */
+/**
+ * How a slot is named, read from its node.
+ *
+ * @category getters
+ */
 export const slotOf: {
   (context: Context): (node: Node) => Slot
   (node: Node, context: Context): Slot
@@ -418,7 +476,11 @@ export interface Step {
   readonly node: Node
 }
 
-/** The name of a step's callee: `brand` of `S.brand("X")`, `withStatics` of `withStatics(...)`, `annoteSchema`. */
+/**
+ * The name of a step's callee: `brand` of `S.brand("X")`, `withStatics` of `withStatics(...)`, `annoteSchema`.
+ *
+ * @category getters
+ */
 export const stepName = (step: Node): string => {
   const at = bare(step)
   if (at.type !== "CallExpression") return at.type
@@ -523,7 +585,11 @@ export const chainOf: {
   }
 })
 
-/** Whether a value is a schema that is not a class: a chain from Effect's schema module, a `LiteralKit`, or named. */
+/**
+ * Whether a value is a schema that is not a class: a chain from Effect's schema module, a `LiteralKit`, or named.
+ *
+ * @category predicates
+ */
 export const isSchemaValue: {
   (context: Context): (node: Node) => boolean
   (node: Node, context: Context): boolean
@@ -568,7 +634,11 @@ export const isSchemaValue: {
   )
 })
 
-/** The schema module's makers whose names start small: each gives a schema. */
+/**
+ * The schema module's makers whose names start small: each gives a schema.
+ *
+ * @category constants
+ */
 export const schemaMakers: ReadonlyArray<string> = [
   "instanceOf",
   "suspend",
@@ -596,7 +666,11 @@ export const schemaMethods: ReadonlyArray<string> = [
   "toTaggedUnion"
 ]
 
-/** The naming of a chain: its outermost named step, and the steps after it. */
+/**
+ * The naming of a chain: its outermost named step, and the steps after it.
+ *
+ * @category getters
+ */
 export const namedIn = (chain: Chain): { readonly slot: Slot; readonly after: ReadonlyArray<Step> } => {
   const index = A.findLastIndex(chain.steps, (step) => step.slot.naming !== "None")
   return O.match(index, {
@@ -625,6 +699,8 @@ const describedFromSteps = (steps: ReadonlyArray<Step>): Described =>
 /**
  * The relative path from a file to another, as IM-5 writes it inside a package: `./` or `../`, with the extension.
  *
+ *
+ * @category getters
  */
 export const relativePath = (at: { readonly from: string; readonly to: string }): string => {
   const from = A.filter(Str.split(normalised(folderOf(at.from)), "/"), Str.isNonEmpty)

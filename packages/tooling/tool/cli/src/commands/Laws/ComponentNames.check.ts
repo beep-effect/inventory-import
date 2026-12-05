@@ -54,7 +54,11 @@ import { codeFiles, ledgerLawCases, standingFindingFields, unreadFindingCase } f
 import type { UiPackage } from "./internal/uiPackages.ts"
 import { isUiFile, sourceRootOf, uiPackages } from "./internal/uiPackages.ts"
 
-/** The ledger's file, from the root. */
+/**
+ * The ledger's file, from the root.
+ *
+ * @category constants
+ */
 export const componentNamesLedger = ledgerShard("component-names")
 
 /** The standard the law holds, from the root: every sentence points to it. */
@@ -73,6 +77,8 @@ const standard = "docs/standards/building-screens.md"
  * const ui = UiPackage.make({ dir: "packages/catalog/web/", layer: "web", folder: "packages/catalog/web/" })
  * componentNamesRead([ui])("packages/catalog/web/src/ItemsPage.screen.tsx") // => true
  * ```
+ *
+ * @category predicates
  */
 export const componentNamesRead =
   (packages: ReadonlyArray<UiPackage>) =>

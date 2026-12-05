@@ -106,7 +106,11 @@ export declare namespace IdiomIndexDriftChange {
   export type Encoded = "Missing" | "Changed" | "Extra"
 }
 
-/** What a drift line says of a change. */
+/**
+ * What a drift line says of a change.
+ *
+ * @category formatting
+ */
 export const idiomIndexDriftWords: (change: IdiomIndexDriftChange) => string = IdiomIndexDriftChange.match({
   Missing: () => "missing",
   Changed: () => "changed",

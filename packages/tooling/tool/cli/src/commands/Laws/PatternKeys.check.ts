@@ -49,7 +49,11 @@ import {
 import { KeyReading, exactAdvice, keyLine, openedIn, openerOf, readKey } from "./internal/patternKeysCode.ts"
 import { uiPackages } from "./internal/uiPackages.ts"
 
-/** The ledger's file, in each package that has one. */
+/**
+ * The ledger's file, in each package that has one.
+ *
+ * @category constants
+ */
 export const patternKeysLedger = ledgerShard("pattern-keys")
 
 const place = S.String.pipe(S.annotateKey({ description: "The package.json and the key's line, as file:line" }))

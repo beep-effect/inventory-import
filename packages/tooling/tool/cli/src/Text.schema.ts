@@ -652,6 +652,8 @@ export declare namespace CoverPath {
  * isCoveredBy(".agents/")(".agents/skills/a.md") // => true
  * isCoveredBy("a/b.ts")("a/b.ts.bak") // => false
  * ```
+ *
+ * @category predicates
  */
 export const isCoveredBy =
   (written: string) =>

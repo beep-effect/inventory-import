@@ -40,7 +40,11 @@ import { Standing, ledgerAgainst, ledgerShard, standingOf, standingWords } from 
 import { linesOf } from "./internal/lines.ts"
 import { readLedgerScope } from "./internal/listed.ts"
 
-/** What is not read, each from the root, a folder with its closing slash. */
+/**
+ * What is not read, each from the root, a folder with its closing slash.
+ *
+ * @category constants
+ */
 export const diagnosticsLeftOut: ReadonlyArray<string> = [".agents/", "vendor/", "docs/", `${scratchpadFolder}/`]
 
 const isLeftOut = (file: string): boolean => A.some(diagnosticsLeftOut, (path) => Str.startsWith(path)(file))
@@ -61,6 +65,8 @@ const directive = new RegExp(
  *
  * directiveLines("const a = 1") // => []
  * ```
+ *
+ * @category getters
  */
 export const directiveLines = (text: string): ReadonlyArray<number> => {
   const lineAt = linesOf(text)
@@ -70,7 +76,11 @@ export const directiveLines = (text: string): ReadonlyArray<number> => {
   )
 }
 
-/** The ledger's file, from the root. */
+/**
+ * The ledger's file, from the root.
+ *
+ * @category constants
+ */
 export const diagnosticsLedger = ledgerShard("diagnostics")
 
 /** The paths not read, as the output names them each time. */

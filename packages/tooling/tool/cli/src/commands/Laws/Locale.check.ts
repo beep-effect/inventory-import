@@ -31,6 +31,8 @@ const readerTextLeftOut = [
 
 /** Reader formatting goes through the shared locale package and catalogs are checked against their cases.
  * Repository tooling, deployment code and the app CLI stay English under the docs-and-cli-stay-english decision.
+ *
+ * @category constants
  */
 export const formatSpec: ListedSpec = {
   check: "locale-format:check",
@@ -47,6 +49,8 @@ export const formatSpec: ListedSpec = {
 
 /** Plural words in the app come from the catalog. The docs-and-cli-stay-english decision keeps repository tooling,
  * deployment code and the app CLI in English, so these sources choose their own plural forms.
+ *
+ * @category constants
  */
 export const pluralSpec: ListedSpec = {
   check: "plural-helpers:check",
@@ -59,7 +63,11 @@ export const pluralSpec: ListedSpec = {
   exceptions: []
 }
 
-/** Schema annotations describe values and a catalog words their issues. */
+/**
+ * Schema annotations describe values and a catalog words their issues.
+ *
+ * @category constants
+ */
 export const messageSpec: ListedSpec = {
   check: "schema-messages:check",
   rule: messageRule,
@@ -71,7 +79,11 @@ export const messageSpec: ListedSpec = {
   exceptions: []
 }
 
-/** The direction law reads the same house UI sources as the words law. */
+/**
+ * The direction law reads the same house UI sources as the words law.
+ *
+ * @category constructors
+ */
 export const directionSpecFor = (packages: ReadonlyArray<UiPackage>): ListedSpec => ({
   readsFile: isWordsRead(packages),
   check: "direction-classes:check",

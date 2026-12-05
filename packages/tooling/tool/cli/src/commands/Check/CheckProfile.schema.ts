@@ -169,6 +169,8 @@ const folder: {
  * settings, turbo's global inputs (the tool pins, bun's settings, the patches bun applies to installed packages) and
  * the Alchemy packages kept as files. `Rules`: every workspace's manifest (the dependency graph a skip is read
  * from), the workflows that ask for a profile, and the commands that answer.
+ *
+ * @category constants
  */
 export const alwaysRun: ReadonlyArray<AlwaysRunPath> = [
   file("package.json", "Install"),
@@ -195,21 +197,33 @@ const holds: (path: string) => (entry: AlwaysRunPath) => boolean = (path) =>
     Named: (entry) => baseName(path) === entry.name
   })
 
-/** The path an entry names, as a person reads it. */
+/**
+ * The path an entry names, as a person reads it.
+ *
+ * @category formatting
+ */
 export const alwaysRunLabel: (entry: AlwaysRunPath) => string = AlwaysRunPath.match({
   File: (entry) => entry.path,
   Folder: (entry) => entry.path,
   Named: (entry) => `a ${entry.name}`
 })
 
-/** Why a change to an entry's path runs everything, as a person reads it: every install reads it, or it decides a skip. */
+/**
+ * Why a change to an entry's path runs everything, as a person reads it: every install reads it, or it decides a skip.
+ *
+ * @category formatting
+ */
 export const alwaysRunWhy = (entry: AlwaysRunPath): string =>
   AlwaysRunKind.match(entry.kind, {
     Install: () => `every install reads ${alwaysRunLabel(entry)}`,
     Rules: () => `a skip is decided by ${alwaysRunLabel(entry)}`
   })
 
-/** The first entry of the always-run list that holds a path. */
+/**
+ * The first entry of the always-run list that holds a path.
+ *
+ * @category getters
+ */
 export const alwaysRunMatch = (path: string): O.Option<AlwaysRunPath> => A.findFirst(alwaysRun, holds(path))
 
 /**
@@ -259,20 +273,30 @@ export declare namespace DocumentsTable {
 /**
  * The documents table, the only one. Markdown alone: the folders also hold data the ontology's tasks read (`.yaml`,
  * `.ttl`, `.rq`, `.json`), which is code.
+ *
+ * @category constants
  */
 export const documents: DocumentsTable = DocumentsTable.make({
   folders: ["docs/", "goals/", "explorations/"],
   extensions: [".md"]
 })
 
-/** Whether a path is a document by a table. Markdown inside `packages/` or `apps/` is in no listed folder: code. */
+/**
+ * Whether a path is a document by a table. Markdown inside `packages/` or `apps/` is in no listed folder: code.
+ *
+ * @category predicates
+ */
 export const isDocumentIn =
   (table: DocumentsTable) =>
   (path: string): boolean =>
     A.some(table.extensions, (extension) => Str.endsWith(extension)(path)) &&
     (!Str.includes("/")(path) || A.some(table.folders, (each) => Str.startsWith(each)(path)))
 
-/** Whether a path is a document by the documents table. */
+/**
+ * Whether a path is a document by the documents table.
+ *
+ * @category predicates
+ */
 export const isDocument: (path: string) => boolean = isDocumentIn(documents)
 
 /**
@@ -473,7 +497,11 @@ export declare namespace ChangeKind {
   export type Encoded = Unreadable.Encoded | Rules.Encoded | Unknown.Encoded | Documents.Encoded | Code.Encoded
 }
 
-/** True for the kinds that run every job whatever it is. */
+/**
+ * True for the kinds that run every job whatever it is.
+ *
+ * @category predicates
+ */
 export const runsEverything: (change: ChangeKind) => boolean = ChangeKind.match({
   Unreadable: () => true,
   Rules: () => true,
@@ -736,6 +764,8 @@ const running = (...scripts: ReadonlyArray<string>) => JobRule.cases.Reaches.mak
  * Each job's rule, the only table of them. `rest` and the fallow audit read every package. The others are what
  * their job in the workflow runs: one package's tasks, the workspaces that have a script, or the packages a journey
  * or a deploy goes through. A job added to a workflow is added here, or the type-check fails on the missing key.
+ *
+ * @category constants
  */
 export const jobs: Readonly<Record<ProfileJob, JobRule>> = {
   rest: JobRule.cases.RootLaws.make({}),
@@ -806,7 +836,11 @@ interface Placeable {
   readonly dependencies: ReadonlyArray<string>
 }
 
-/** The workspace a path is in: the one whose folder is the longest that holds it, so a nested one is not its parent. */
+/**
+ * The workspace a path is in: the one whose folder is the longest that holds it, so a nested one is not its parent.
+ *
+ * @category getters
+ */
 export const ownerOf =
   <P extends Placeable>(packages: ReadonlyArray<P>) =>
   (path: string): O.Option<P> =>
@@ -817,7 +851,11 @@ export const ownerOf =
       )
     )
 
-/** The named workspaces and every workspace they depend on, at any depth, in the order they are reached. */
+/**
+ * The named workspaces and every workspace they depend on, at any depth, in the order they are reached.
+ *
+ * @category getters
+ */
 export const reachedFrom =
   (packages: ReadonlyArray<Placeable>) =>
   (from: ReadonlyArray<string>): ReadonlyArray<string> => {
@@ -861,6 +899,8 @@ const changed = (count: number): string => `${count} changed file${count === 1 ?
  * job; then documents only, which runs `rest` alone, for the root laws; then code, which runs a job when a changed
  * file is in a workspace the job's subjects reach, or is read by a task of one. No changed file at all cannot be
  * told from a diff that was not read, and runs everything.
+ *
+ * @category converting
  */
 export const changeProfile = (input: ProfileInput): ChangeProfile => {
   const since = `since ${Str.slice(0, 8)(input.base)}`
@@ -947,7 +987,11 @@ export const changeProfile = (input: ProfileInput): ChangeProfile => {
   })
 }
 
-/** The profile when the change could not be read: every job runs, and says why. */
+/**
+ * The profile when the change could not be read: every job runs, and says why.
+ *
+ * @category constructors
+ */
 export const unreadableProfile = (options: { readonly job: ProfileJob; readonly why: string }): ChangeProfile =>
   ChangeProfile.make({
     job: options.job,

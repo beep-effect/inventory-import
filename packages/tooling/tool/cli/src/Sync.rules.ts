@@ -100,7 +100,11 @@ class Found extends S.Opaque<Found, { readonly brand: unique symbol }>()(
   }).pipe($I.annotate("Found", { description: "A quoted string and its span in the file" }))
 ) {}
 
-/** A string with every character a regular expression reads as its own taken literally. */
+/**
+ * A string with every character a regular expression reads as its own taken literally.
+ *
+ * @category formatting
+ */
 export const literally = (text: string): string => Str.replace(/[.*+?^${}()|[\]\\/-]/g, "\\$&")(text)
 
 /**
@@ -147,7 +151,11 @@ export type { Found }
  */
 export type { FoundBlock }
 
-/** The string span shared by text scanners and the dependency planner. */
+/**
+ * The string span shared by text scanners and the dependency planner.
+ *
+ * @category constants
+ */
 export const syncSpan = { string: Found }
 
 /**
@@ -318,7 +326,11 @@ export const renderArray =
     )}\n${at.indent}]`
   }
 
-/** The line an offset is on, from 1. */
+/**
+ * The line an offset is on, from 1.
+ *
+ * @category getters
+ */
 export const lineAt =
   (text: string) =>
   (offset: number): number =>
@@ -347,7 +359,11 @@ export const fits = (pattern: string): ((candidate: string) => boolean) => {
   return (candidate) => expression.test(candidate)
 }
 
-/** A relative path with the `./` and `../` it starts with taken off: what it names, whatever folder it was read from. */
+/**
+ * A relative path with the `./` and `../` it starts with taken off: what it names, whatever folder it was read from.
+ *
+ * @category converting
+ */
 export const anchorless = (path: string): string => Str.replace(/^(?:\.{1,2}\/)+/, "")(path)
 
 /**
@@ -437,7 +453,11 @@ export interface SyncText {
   readonly text: string
 }
 
-/** Build the required and optional file readers for a sync command. */
+/**
+ * Build the required and optional file readers for a sync command.
+ *
+ * @category constructors
+ */
 export const syncTextReaders = (command: "ConfigSync" | "VersionSync") => (repo: RepoShape) => {
   const read = Effect.fn(`${command}.read`)(function* (absolute: string): Effect.fn.Return<SyncText, RepoError> {
     const text = yield* repo.text(absolute)

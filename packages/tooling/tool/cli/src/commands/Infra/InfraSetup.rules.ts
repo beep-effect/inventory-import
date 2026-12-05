@@ -59,6 +59,8 @@ export const previewAccountIdName = "PREVIEW_CLOUDFLARE_ACCOUNT_ID"
  * What a token must be allowed in the previews' account for a deploy there: the same list the repository's stack
  * gives the token it makes (`account` in `packages/infra/src/GitHub.stack.ts`, itself unverified until a first
  * apply). Kept in step by hand: nothing in the tooling may import the stack.
+ *
+ * @category constants
  */
 export const previewTokenNeeds: ReadonlyArray<string> = [
   "Account Settings Read",
@@ -122,6 +124,8 @@ export const gitHubRepository = "beep-effect/inventory-import"
  * there sends gh's questions and Alchemy's GitHub calls to another server than the one the questions name, with that
  * server's own token. So the command stops before its first tool when one is set: what it tells its owner then is
  * what its children will use, because nothing else is left to use.
+ *
+ * @category getters
  */
 export const outranking = (sizes: ReadonlyArray<SetupSize>): ReadonlyArray<string> => [
   "CLOUDFLARE_ACCOUNT_ID",
@@ -214,6 +218,8 @@ export const isReference = S.is(OpReference)
  *
  * referenceState({ text: "# OPENROUTER_API_KEY=op://<vault>/<item>/<field>", name: "OPENROUTER_API_KEY" }) // => "Missing"
  * ```
+ *
+ * @category getters
  */
 export const referenceState = (input: { readonly text: string; readonly name: string }): ReferenceState => {
   const given = A.filter(linesOf(input.text), Str.startsWith(`${input.name}=`))
@@ -240,6 +246,8 @@ export const referenceState = (input: { readonly text: string; readonly name: st
  * })
  * taken // => TakenLine.cases.Reference.make({ file: "packages/infra/env/op.env.local" })
  * ```
+ *
+ * @category getters
  */
 export const referenceGiven = (input: {
   readonly committed: string
@@ -271,6 +279,8 @@ export const referenceGiven = (input: {
  *
  * fileSaid(TakenLine.cases.Missing.make({})) // => "packages/infra/env/op.env"
  * ```
+ *
+ * @category formatting
  */
 export const fileSaid: (line: TakenLine) => string = TakenLine.match({
   Missing: () => opEnvFile,
@@ -296,6 +306,8 @@ export const isOwnReference = (line: TakenLine): boolean =>
  *
  * withReference({ text: "# A=op://<vault>/<item>/<field>\n", name: "A", reference: "op://v/i/password" }) // => "A=op://v/i/password\n"
  * ```
+ *
+ * @category combinators
  */
 export const withReference = (input: {
   readonly text: string
@@ -406,6 +418,8 @@ export const refusedWords = [
  * onePasswordFailure('[ERROR] 2026/11/22 10:00:00 "x" isn\'t an item in the "v" vault') // => "Refused"
  * onePasswordFailure('[ERROR] 2026/11/22 10:00:00 "Cloudflare timeout token" isn\'t an item in the "v" vault') // => "Refused"
  * ```
+ *
+ * @category converting
  */
 export const onePasswordFailure = (stderr: string): OnePasswordFailure => {
   // A quoted name ends at its own kind of quote followed by what op writes after one. A double-quoted name ends at
@@ -424,7 +438,11 @@ export const onePasswordFailure = (stderr: string): OnePasswordFailure => {
   return "Unclear"
 }
 
-/** Where to look when 1Password answered and refused: the reference a run fills, or the vault it lists or writes. */
+/**
+ * Where to look when 1Password answered and refused: the reference a run fills, or the vault it lists or writes.
+ *
+ * @category formatting
+ */
 export const referencesRefused = `the references in ${localEnvFile} it fills (each names a vault, an item and a field that exist, with no template line left)`
 
 /**
@@ -438,6 +456,8 @@ export const diagnoseOp = "Run `op-doctor` and address the failing line before r
  * The stop for a call 1Password failed: what op said (its error lines carry no value) and where to look, as
  * `onePasswordFailure` reads it. Where op's words settle nothing, both places are named. Nothing about the token or
  * the account is said, since nobody asked Cloudflare anything.
+ *
+ * @category formatting
  */
 export const onePasswordFailed: {
   (stderr: string, refused: string): (what: string) => Effect.Effect<never, SetupStopped>
@@ -456,7 +476,11 @@ export const onePasswordFailed: {
   )
 })
 
-/** Whether a failed call under `op` failed in 1Password: any failure of op itself, or op's lines from `op run`. */
+/**
+ * Whether a failed call under `op` failed in 1Password: any failure of op itself, or op's lines from `op run`.
+ *
+ * @category predicates
+ */
 export const failedInOnePassword: {
   (stderr: string): (call: Call) => boolean
   (call: Call, stderr: string): boolean
@@ -475,6 +499,8 @@ export const failedInOnePassword: {
  *
  * shellQuoted("printf 'a' x") // => "'printf '\\''a'\\'' x'"
  * ```
+ *
+ * @category formatting
  */
 export const shellQuoted = (argument: string): string => `'${Str.replaceAll("'", "'\\''")(argument)}'`
 
@@ -489,6 +515,8 @@ export const shellQuoted = (argument: string): string => `'${Str.replaceAll("'",
  *
  * strayLines("# a comment\nA=op://v/i/f\nexport B=hunter2\n") // => [3]
  * ```
+ *
+ * @category getters
  */
 export const strayLines = (text: string): ReadonlyArray<number> =>
   A.flatMap(linesOf(text), (line, index) => {
@@ -507,6 +535,8 @@ export const strayLines = (text: string): ReadonlyArray<number> =>
  *
  * namesIn("# c\nA=1\nexport B = 2\n") // => ["A", "B"]
  * ```
+ *
+ * @category getters
  */
 export const namesIn = (dotenv: string): ReadonlyArray<string> =>
   A.flatMap(linesOf(dotenv), (line) =>
@@ -528,6 +558,8 @@ export const namesIn = (dotenv: string): ReadonlyArray<string> =>
  *
  * envFilesFor("development") // => [".env", ".env.development", ".env.local"]
  * ```
+ *
+ * @category getters
  */
 export const envFilesFor = (mode: string): ReadonlyArray<string> => [
   ".env",
@@ -542,7 +574,11 @@ const providersIn = (said: string): ReadonlyArray<string> =>
     Filter.fromPredicateOption((part) => O.map(Str.match(/^(\S+) \(/)(part), (found) => `${found[1]}`))
   )
 
-/** Each profile `alchemy profile list` names, with the providers it is connected to. */
+/**
+ * Each profile `alchemy profile list` names, with the providers it is connected to.
+ *
+ * @category converting
+ */
 export const profilesOf = (
   listing: string
 ): ReadonlyArray<{ readonly name: string; readonly providers: ReadonlyArray<string> }> =>
@@ -579,6 +615,8 @@ export const connected: {
  * const profile = "- p\n  Cloudflare (oauth) — ok\n    accountId: 0123456789abcdef0123456789abcdef"
  * accountIn(profile) // => O.some("0123456789abcdef0123456789abcdef")
  * ```
+ *
+ * @category getters
  */
 export const accountIn = (shown: string): O.Option<string> => {
   const lines = Str.split("\n")(shown)
@@ -594,6 +632,8 @@ export const accountIn = (shown: string): O.Option<string> => {
  * the credentials not reaching the account, and a new account has none. By his token that is asked before step 1;
  * by a login nothing here may ask it (cf has no command for it, and the login's token is Alchemy's), so the stop
  * names it as the likely cause when Alchemy said so.
+ *
+ * @category formatting
  */
 export const stateStoreFailed = (profile: string) =>
   `\`bunx alchemy state bootstrap --profile ${profile}\` failed; what it said is above. If it says the current credentials "can't access" the account, the account most likely has no workers.dev subdomain yet: pick one in the Cloudflare dashboard under that account, Workers & Pages, and run this again.`

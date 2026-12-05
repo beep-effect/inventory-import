@@ -208,6 +208,8 @@ const judged: {
 /**
  * Runs the patches' mutants, saying each line as it is known. It fails with `CheckFailed` (exit 1) when a mutant was
  * not held or a key is unknown, and with `CheckStopped` (exit 2) when an unchanged copy does not pass.
+ *
+ * @category programs
  */
 export const patchMutants: {
   (

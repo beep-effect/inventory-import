@@ -50,6 +50,8 @@ import { TryForm, formField, readTry } from "./internal/tryCode.ts"
  * into a package. `theme-init.js` "runs before the app loads and cannot import Effect without loading the library
  * before first paint" (explorations/ideal-architecture/DECISIONS.md, 2026-11-22): the one file allowed a `try`.
  * Anything else git would commit is read, a new folder included.
+ *
+ * @category constants
  */
 export const tryLeftOut: ReadonlyArray<string> = [
   ".agents/",

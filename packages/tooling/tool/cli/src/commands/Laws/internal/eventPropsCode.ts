@@ -141,7 +141,11 @@ const followSteps = 8
 /** An event prop's name: `on` and a capital letter. */
 const EventPropName = S.String.check(S.isPattern(/^on[A-Z]/))
 
-/** Whether a name is an event prop's: `on` and a capital letter. */
+/**
+ * Whether a name is an event prop's: `on` and a capital letter.
+ *
+ * @category predicates
+ */
 export const isEventName = S.is(EventPropName)
 
 /** Whether a name is a props type's: it ends `Props`. */
@@ -479,6 +483,8 @@ const byLine: Order.Order<EventPropAt> = Order.mapInput(Order.Number, (found: Ev
  * const findings = LawRead.$is("Read")(report) ? report.found : []
  * findings // => [EventPropAt.make({ line: 1, prop: "onX", kind: "NotFunction", written: "boolean" })]
  * ```
+ *
+ * @category converting
  */
 export const readEventProps = (input: { readonly file: string; readonly source: string }): EventPropsRead => {
   const { file, source } = input

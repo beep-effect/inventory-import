@@ -26,7 +26,11 @@ import type { Node } from "./internal/tryCode.ts"
 
 const fenceMarker = { Check: "check", Broken: "broken" } as const
 
-/** The per-file allowance for one fence mark. */
+/**
+ * The per-file allowance for one fence mark.
+ *
+ * @category constructors
+ */
 export const unrunExamplesSpec = (mode: Exclude<FenceMode, "Run">): ListedSpec => ({
   check: "unrun-examples:check",
   rule: `every ts ${fenceMarker[mode]} fence stays within its file's allowance`,
@@ -40,11 +44,19 @@ export const unrunExamplesSpec = (mode: Exclude<FenceMode, "Run">): ListedSpec =
 
 const specs = [unrunExamplesSpec("Check"), unrunExamplesSpec("Broken")]
 
-/** The lines for both marks, each rendered with its own ledger and remedy. */
+/**
+ * The lines for both marks, each rendered with its own ledger and remedy.
+ *
+ * @category programs
+ */
 export const unrunExamples = Effect.map(
   Effect.forEach(specs, (spec) => Effect.map(listedLaw(spec), A.map(listedSentence(spec))), { concurrency: 1 }),
   A.flatten
 )
 
-/** Write both first ledgers, including an empty one for a mark with no fences. */
+/**
+ * Write both first ledgers, including an empty one for a mark with no fences.
+ *
+ * @category programs
+ */
 export const exampleLedger = Effect.forEach(specs, firstLedger, { concurrency: 1 })

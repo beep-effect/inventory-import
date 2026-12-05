@@ -38,7 +38,11 @@ const targetGoal = (edge: Edge.Field): O.Option<string> =>
     ? goalFolder(edge.target.path)
     : O.none()
 
-/** Own documents, typed decisions, and frozen logs cited by the goal's specification or plan. */
+/**
+ * Own documents, typed decisions, and frozen logs cited by the goal's specification or plan.
+ *
+ * @category getters
+ */
 export const packetPaths = (input: {
   readonly graph: DocumentGraph
   readonly goal: string
@@ -63,7 +67,11 @@ export const packetPaths = (input: {
   return sorted([...A.map(own, (doc) => doc.path), ...logs, ...external])
 }
 
-/** Sources whose unreadable contents leave the requested packet incomplete. */
+/**
+ * Sources whose unreadable contents leave the requested packet incomplete.
+ *
+ * @category getters
+ */
 export const packetProblems = (input: {
   readonly graph: DocumentGraph
   readonly goal: string
@@ -89,7 +97,11 @@ export const packetProblems = (input: {
   return sorted([...unread, ...malformed, ...missingLogs])
 }
 
-/** Explicit citations in an active goal’s specification or plan to a superseded decision. */
+/**
+ * Explicit citations in an active goal’s specification or plan to a superseded decision.
+ *
+ * @category getters
+ */
 export const supersededDependencies = (graph: DocumentGraph): ReadonlyArray<string> => {
   const superseded = (path: string) =>
     O.exists(
@@ -113,7 +125,11 @@ export const supersededDependencies = (graph: DocumentGraph): ReadonlyArray<stri
   )
 }
 
-/** Root product decisions whose body cites an existing goal or a file in it. */
+/**
+ * Root product decisions whose body cites an existing goal or a file in it.
+ *
+ * @category getters
+ */
 export const productCitations = (graph: DocumentGraph): ReadonlyArray<string> =>
   sorted(
     A.flatMap(documentsOf(graph), (doc) => {
@@ -132,7 +148,11 @@ export const productCitations = (graph: DocumentGraph): ReadonlyArray<string> =>
     })
   )
 
-/** The same refusal wording as the other checked link fields. */
+/**
+ * The same refusal wording as the other checked link fields.
+ *
+ * @category getters
+ */
 export const invalidDecides = (graph: DocumentGraph): ReadonlyArray<string> =>
   sorted(
     A.flatMap(graph.edges, (edge) => {
@@ -145,7 +165,11 @@ export const invalidDecides = (graph: DocumentGraph): ReadonlyArray<string> =>
     })
   )
 
-/** Distinct source paths of each term's resolved document uses and narrower terms. */
+/**
+ * Distinct source paths of each term's resolved document uses and narrower terms.
+ *
+ * @category getters
+ */
 export const termUsers = (graph: DocumentGraph): Readonly<Record<string, ReadonlyArray<string>>> => {
   const uses = A.flatMap(graph.edges, (edge) =>
     Edge.guards.Field(edge) &&
@@ -160,7 +184,11 @@ export const termUsers = (graph: DocumentGraph): Readonly<Record<string, Readonl
   )
 }
 
-/** Terms without an incoming typed relation, in path order. */
+/**
+ * Terms without an incoming typed relation, in path order.
+ *
+ * @category getters
+ */
 export const unusedTerms = (graph: DocumentGraph): ReadonlyArray<string> => {
   const users = termUsers(graph)
   return sorted(

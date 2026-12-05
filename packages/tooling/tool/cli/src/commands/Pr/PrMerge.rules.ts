@@ -107,7 +107,11 @@ export const settledByStanding = (read: {
     ? O.some(MergeSubmission.cases.HeadMoved.make({ head: read.standing.head }))
     : O.map(read.standing.position, (position) => MergeSubmission.cases.Queued.make({ position: O.some(position) }))
 
-/** Why a pull request is not one the gate merges, before any run is read. */
+/**
+ * Why a pull request is not one the gate merges, before any run is read.
+ *
+ * @category getters
+ */
 export const notMergeable = (target: MergeTarget): O.Option<string> =>
   !target.open
     ? O.some(`#${target.number} is not open.`)

@@ -25,7 +25,11 @@ import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 
-/** A home folder of a named person on Linux, macOS or Windows, or a folder kept outside the repository. */
+/**
+ * A home folder of a named person on Linux, macOS or Windows, or a folder kept outside the repository.
+ *
+ * @category constants
+ */
 export const privatePath =
   "(^|[^A-Za-z0-9_.-])(/home/[A-Za-z0-9_][A-Za-z0-9._-]*|/Users/[A-Za-z0-9_][A-Za-z0-9._-]*|[A-Za-z]:[\\\\/]Users[\\\\/][A-Za-z]|~/\\.claude\\b|\\.config/Claude\\b|side-session-notes|claude-tmp/)"
 

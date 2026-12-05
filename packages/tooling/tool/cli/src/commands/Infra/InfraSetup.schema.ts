@@ -70,7 +70,11 @@ export declare namespace Role {
   export type Encoded = "Preview" | "Production"
 }
 
-/** What a line says for an account's role. */
+/**
+ * What a line says for an account's role.
+ *
+ * @category formatting
+ */
 export const roleWords: (role: Role) => string = Role.match({
   Preview: () => "preview",
   Production: () => "production"
@@ -132,7 +136,11 @@ export const Step = S.TaggedUnion({
 }).pipe($I.annotate("Step", { description: "One step of infra setup: what it looks for and what it may start" }))
 export type Step = typeof Step.Type
 export declare namespace Step {
-  /** The Profile step: the account an Alchemy profile is for, and what else it must reach. */
+  /**
+   * The Profile step: the account an Alchemy profile is for, and what else it must reach.
+   *
+   * @category models
+   */
   export type Profile = Extract<Step, { readonly _tag: "Profile" }>
   /**
    * The encoded form accepted by the `Step` schema.
@@ -834,14 +842,22 @@ export declare namespace PreviewAccount {
   export type Encoded = ByToken.Encoded | Chosen.Encoded | Unchosen.Encoded
 }
 
-/** The previews' account when one was chosen; one named by a token is not among cf's, so it is none here. */
+/**
+ * The previews' account when one was chosen; one named by a token is not among cf's, so it is none here.
+ *
+ * @category getters
+ */
 export const previewChosen: (preview: PreviewAccount) => O.Option<Account> = PreviewAccount.match({
   ByToken: () => O.none(),
   Chosen: ({ account }) => O.some(account),
   Unchosen: () => O.none()
 })
 
-/** The previews' workers.dev subdomain, when cf said it for an account named by a token. */
+/**
+ * The previews' workers.dev subdomain, when cf said it for an account named by a token.
+ *
+ * @category getters
+ */
 export const previewSubdomain: (preview: PreviewAccount) => O.Option<string> = PreviewAccount.match({
   ByToken: ({ subdomain }) => subdomain,
   Chosen: () => O.none(),
@@ -894,17 +910,33 @@ export type { Found }
  */
 export type { SetupOptions }
 
-/** Constructs the setup request accepted at the CLI boundary. */
+/**
+ * Constructs the setup request accepted at the CLI boundary.
+ *
+ * @category constructors
+ */
 export const setupOptions = (input: Pick<SetupOptions, Exclude<keyof SetupOptions, "brand">>) =>
   SetupOptions.make(input)
 
-/** Constructs a call at the tool boundary. */
+/**
+ * Constructs a call at the tool boundary.
+ *
+ * @category constructors
+ */
 export const toolCall = (input: Pick<Call, "command" | "args">) => Call.make(input)
 
-/** The state before the first step, including any account already read using a token. */
+/**
+ * The state before the first step, including any account already read using a token.
+ *
+ * @category constructors
+ */
 export const initialFound = (input: Pick<Found, "preview">) => Found.make(input)
 
-/** Reconstructs the discovered state after one setup step. */
+/**
+ * Reconstructs the discovered state after one setup step.
+ *
+ * @category combinators
+ */
 export const updateFound: {
   (changes: Partial<Found>): (found: Found) => Found
   (found: Found, changes: Partial<Found>): Found

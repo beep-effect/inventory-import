@@ -42,17 +42,33 @@ export type Node = Readonly<Record<string, unknown>> & {
   readonly end: number
 }
 
-/** Whether a value is a node of the syntax tree. */
+/**
+ * Whether a value is a node of the syntax tree.
+ *
+ * @category predicates
+ */
 export const isNode = (value: unknown): value is Node =>
   P.isObject(value) && P.isString(value["type"]) && P.isNumber(value["start"]) && P.isNumber(value["end"])
-/** The nodes of a field that holds a list; none for anything else. */
+/**
+ * The nodes of a field that holds a list; none for anything else.
+ *
+ * @category getters
+ */
 export const nodes = (value: unknown): ReadonlyArray<Node> => (A.isArray(value) ? A.filter(value, isNode) : [])
-/** The node under one key, if it holds one. */
+/**
+ * The node under one key, if it holds one.
+ *
+ * @category getters
+ */
 export const child: {
   (key: string): (node: Node) => O.Option<Node>
   (node: Node, key: string): O.Option<Node>
 } = dual(2, (node: Node, key: string): O.Option<Node> => O.liftPredicate(node[key], isNode))
-/** The `name` of a node (an identifier's), or "" when it has none. */
+/**
+ * The `name` of a node (an identifier's), or "" when it has none.
+ *
+ * @category getters
+ */
 export const nameOf = (node: Node): string => O.getOrElse(O.liftPredicate(node["name"], P.isString), () => "")
 /** A node that holds a text `value`: a string literal, an import's source. */
 class StringValued extends S.Opaque<StringValued, { readonly brand: unique symbol }>()(
@@ -66,21 +82,35 @@ const decodeStringValued = S.decodeUnknownOption(StringValued)
 /**
  * The text `value` of a node, read through its schema; none when the node holds no text there (goals/schema-and-unions,
  * step 7: the one reader of a node's value, so no law writes its own typeof wall).
+ *
+ * @category getters
  */
 export const stringValueOf = (node: Node): O.Option<string> => O.map(decodeStringValued(node), ({ value }) => value)
 
-/** A module specifier's text, or "" when the node holds none. */
+/**
+ * A module specifier's text, or "" when the node holds none.
+ *
+ * @category getters
+ */
 export const sourceOf = (statement: Node): string =>
   O.getOrElse(O.flatMap(child(statement, "source"), stringValueOf), () => "")
 
-/** A name a specifier gives or reads: an identifier's, or a string literal's (`export { a as "b" }`). */
+/**
+ * A name a specifier gives or reads: an identifier's, or a string literal's (`export { a as "b" }`).
+ *
+ * @category getters
+ */
 export const specifierName = (node: O.Option<Node>): string =>
   O.match(node, {
     onNone: () => "",
     onSome: (named) =>
       named.type === syntaxNodeTypes.Literal ? O.getOrElse(stringValueOf(named), () => "") : nameOf(named)
   })
-/** ESTree node and comment types shared by parser readers. */
+/**
+ * ESTree node and comment types shared by parser readers.
+ *
+ * @category constants
+ */
 export const syntaxNodeTypes = {
   Block: "Block",
   Identifier: "Identifier",
@@ -88,12 +118,20 @@ export const syntaxNodeTypes = {
   Property: "Property"
 } as const
 
-/** Whether a node is of one of these types. */
+/**
+ * Whether a node is of one of these types.
+ *
+ * @category predicates
+ */
 export const typeIs: {
   (types: ReadonlyArray<string>): (node: Node) => boolean
   (node: Node, types: ReadonlyArray<string>): boolean
 } = dual(2, (node: Node, types: ReadonlyArray<string>): boolean => A.contains(types, node.type))
-/** A node's children, each node of its fields, its parent left out. */
+/**
+ * A node's children, each node of its fields, its parent left out.
+ *
+ * @category getters
+ */
 export const children = (node: Node): ReadonlyArray<Node> =>
   A.flatMap(R.toEntries(node), ([key, value]) =>
     key === "parent" ? [] : A.isArray(value) ? A.filter(value, isNode) : isNode(value) ? [value] : []
@@ -121,7 +159,11 @@ export declare namespace TryForm {
   export type Encoded = "Catch" | "Finally" | "Both"
 }
 
-/** The scanner's form field carried into rule findings. */
+/**
+ * The scanner's form field carried into rule findings.
+ *
+ * @category getters
+ */
 export const formField = {
   form: TryForm.pipe(
     $I.annotate("Form", { description: "What the statement has beside its block: a catch, a finally, or both" }),
@@ -178,6 +220,8 @@ export type TryRead = StatementsRead<TryForm>
 /**
  * Every node under `program` that `pick` answers for, each node visited once, from a list of its own rather than the
  * stack, in the order of the source.
+ *
+ * @category getters
  */
 export const nodesIn = <Form>(input: {
   readonly program: Node
@@ -554,6 +598,8 @@ const step: {
 /**
  * Hands `visit` each word of example code that does not parse as a module, outside strings, templates, regular
  * expressions and comments. Each turn moves forward by a character at least.
+ *
+ * @category getters
  */
 export const scanWords = (input: { readonly code: string; readonly visit: (word: Word) => void }): void => {
   const { code, visit } = input
@@ -613,7 +659,11 @@ export interface Parsed {
   readonly failed: O.Option<Stopped>
 }
 
-/** One module parsed: its tree, its comments, and where the parser failed, if it did. */
+/**
+ * One module parsed: its tree, its comments, and where the parser failed, if it did.
+ *
+ * @category converting
+ */
 export const parsedAs = ({ file, source }: { readonly file: string; readonly source: string }): Parsed => {
   const result = parseSync(file, source)
   const program: unknown = result.program
@@ -641,6 +691,8 @@ const byLine = <Form>(): Order.Order<StatementAt<Form>> =>
 /**
  * Every statement `find` looks for in `source`, in its code and in its doc comments' examples, or where and why it was
  * not read.
+ *
+ * @category converting
  */
 export const readStatements = <Form>(input: {
   readonly file: string
@@ -705,6 +757,8 @@ export const readStatements = <Form>(input: {
  * const findings = LawRead.$is("Read")(report) ? report.found : []
  * findings // => [{ line: 1, form: "Catch", inExample: false }]
  * ```
+ *
+ * @category converting
  */
 export const readTry = (input: { readonly file: string; readonly source: string }): TryRead =>
   readStatements({ ...input, find: { inTree: statementsIn, inScan: scanned } })

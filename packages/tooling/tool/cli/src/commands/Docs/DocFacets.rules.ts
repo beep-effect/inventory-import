@@ -280,7 +280,11 @@ const constRole =
 export const isSchemaType = (type: ts.Type): boolean =>
   A.every(["ast", "Rebuild", "DecodingServices", "EncodingServices"], (name) => type.getProperty(name) !== undefined)
 
-/** Finds the Effect dual call that supplies a value, directly or through immutable bindings. */
+/**
+ * Finds the Effect dual call that supplies a value, directly or through immutable bindings.
+ *
+ * @category getters
+ */
 export const dualCall = ({ imports, checker }: FacetContext) => {
   const read = (input: {
     readonly expression: ts.Expression
@@ -420,7 +424,11 @@ export const printSignature =
     return `declare function ${named.name}${shown}`
   }
 
-/** Classifies a confirmed dual's signatures using the arity of its call and implementation. */
+/**
+ * Classifies a confirmed dual's signatures using the arity of its call and implementation.
+ *
+ * @category getters
+ */
 export const dualForms = ({
   checker,
   call

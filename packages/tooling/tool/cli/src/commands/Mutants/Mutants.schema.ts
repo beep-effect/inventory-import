@@ -53,7 +53,11 @@ export declare namespace MutantKind {
   export type Encoded = "Check" | "Field" | "Nothing"
 }
 
-/** What a run prints for a mutant's kind. */
+/**
+ * What a run prints for a mutant's kind.
+ *
+ * @category formatting
+ */
 export const mutantKindWords: (kind: MutantKind) => string = MutantKind.match({
   Check: () => "check",
   Field: () => "field",
@@ -83,7 +87,11 @@ export declare namespace Holder {
   export type Encoded = "Rule" | "Story"
 }
 
-/** What a run prints for what holds a mutant. */
+/**
+ * What a run prints for what holds a mutant.
+ *
+ * @category formatting
+ */
 export const holderWords: (holder: Holder) => string = Holder.match({ Rule: () => "rule", Story: () => "story" })
 
 /**
@@ -662,7 +670,11 @@ const PassThrough = LiteralKit(["Neither", "TimedOut", "NotApplied", "NoResult"]
   $I.annotate("PassThrough", { description: "A trial classification that also serves as its verdict" })
 )
 
-/** The trial cases whose verdict is the same as their classification. */
+/**
+ * The trial cases whose verdict is the same as their classification.
+ *
+ * @category constants
+ */
 export const passThroughTrial = {
   Neither: () => PassThrough.Enum.Neither,
   TimedOut: () => PassThrough.Enum.TimedOut,
@@ -702,7 +714,11 @@ const passThroughWords = {
   NoResult: () => "error"
 }
 
-/** What a run prints for a verdict. */
+/**
+ * What a run prints for a verdict.
+ *
+ * @category formatting
+ */
 export const verdictWords: (verdict: Verdict) => string = Verdict.match({
   Same: () => "same",
   Weaker: () => "weaker",
@@ -757,7 +773,11 @@ export declare namespace TrialClass {
   export type Encoded = "Rule" | "Proof" | "Story" | "Neither" | "TimedOut" | "NotApplied" | "NoResult"
 }
 
-/** What a run prints for a trial's class. */
+/**
+ * What a run prints for a trial's class.
+ *
+ * @category formatting
+ */
 export const trialClassWords: (name: TrialClass) => string = TrialClass.match({
   Rule: () => "rule",
   Proof: () => "proof",
@@ -765,7 +785,11 @@ export const trialClassWords: (name: TrialClass) => string = TrialClass.match({
   ...passThroughWords
 })
 
-/** The class a trial prints as. */
+/**
+ * The class a trial prints as.
+ *
+ * @category getters
+ */
 export const classOf: (trial: Trial) => TrialClass = Trial.match({
   Rule: () => TrialClass.Enum.Rule,
   Proof: () => TrialClass.Enum.Proof,
@@ -803,11 +827,19 @@ export const storiesOf: (trial: Trial) => ReadonlyArray<string> = Trial.match({
   NoResult: () => []
 })
 
-/** The notes printed beside a trial. */
+/**
+ * The notes printed beside a trial.
+ *
+ * @category getters
+ */
 export const noteOf = (trial: Trial): string =>
   Trial.guards.NotApplied(trial) ? trial.reason : A.join(trial.notes, "; ")
 
-/** The duration of a trial, zero when the mutation could not be applied. */
+/**
+ * The duration of a trial, zero when the mutation could not be applied.
+ *
+ * @category getters
+ */
 export const tookOf = (trial: Trial): Duration.Duration => (Trial.guards.NotApplied(trial) ? Duration.zero : trial.took)
 
 /**

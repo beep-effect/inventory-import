@@ -32,13 +32,19 @@ export const refsStepsPerCharacter = 32
  */
 export const tagsStepsPerCharacter = 46
 
-/** Steps a law may take on any file, however short. */
+/**
+ * Steps a law may take on any file, however short.
+ *
+ * @category constants
+ */
 export const baseSteps = 400_000
 
 /**
  * Steps a law may take on any file, however long: what a file of any shape costs stops growing here, so a law ends on
  * it in about two seconds and well under a gigabyte. The heaviest file of this repository needs 109,846 (the tags
  * law on `Draft.state.test.ts`).
+ *
+ * @category constants
  */
 export const maxSteps = 4_000_000
 
@@ -77,7 +83,11 @@ export const maxBrackets = 1000
  */
 export const maxChain = 4000
 
-/** The largest file a law reads, in characters: ten times our largest source file (98,433). */
+/**
+ * The largest file a law reads, in characters: ten times our largest source file (98,433).
+ *
+ * @category constants
+ */
 export const maxFileSize = 1_000_000
 
 /**
@@ -126,6 +136,8 @@ export declare namespace Unread {
  *
  * unreadSentence(Unread.cases.Large.make({})) // => "the file is longer than the 1000000 characters a law reads: split it"
  * ```
+ *
+ * @category formatting
  */
 export const unreadSentence: (unread: Unread) => string = Unread.match({
   Names: () =>
@@ -136,7 +148,11 @@ export const unreadSentence: (unread: Unread) => string = Unread.match({
   Unparsed: ({ message }) => `the file could not be parsed (${message}): the law reads it once it parses`
 })
 
-/** What a scan subject to a step budget spent, whether it read the whole file or stopped. */
+/**
+ * What a scan subject to a step budget spent, whether it read the whole file or stopped.
+ *
+ * @category constants
+ */
 export const scanSpent = {
   steps: S.Int.pipe(
     $I.annotate("Steps", { description: "The total reading steps across all passes" }),
@@ -152,7 +168,11 @@ export const scanSpent = {
   )
 }
 
-/** Where a scan subject to a step budget stopped reading, and why. */
+/**
+ * Where a scan subject to a step budget stopped reading, and why.
+ *
+ * @category constants
+ */
 export const scanStopped = {
   line: S.Int.pipe(
     $I.annotate("ScanLine", { description: "The line where reading stopped, from one" }),
@@ -191,6 +211,8 @@ interface LawReadDefinition extends Data.TaggedEnum.WithGenerics<1> {
  *
  * What reading one file gives a law: the places it found, by line, or the line where it stopped and why (then nothing
  * else of the file is said).
+ *
+ * @category constructors
  */
 export const LawRead = Data.taggedEnum<LawReadDefinition>()
 
@@ -205,6 +227,8 @@ export const LawRead = Data.taggedEnum<LawReadDefinition>()
  *
  * foundIn(LawRead.Read({ found: [3] })) // => [3]
  * ```
+ *
+ * @category getters
  */
 export const foundIn = <A>(read: LawRead<A>): ReadonlyArray<A> =>
   LawRead.$match(read, { Read: ({ found }) => found, Stopped: () => A.empty<A>() })
@@ -259,6 +283,8 @@ export interface Budget {
  *
  * budgetOf({ length: 100, perCharacter: refsStepsPerCharacter }).limit // => 403200
  * ```
+ *
+ * @category constructors
  */
 export const budgetOf = (input: { readonly length: number; readonly perCharacter: number }): Budget => {
   const { length, perCharacter } = input
@@ -333,6 +359,8 @@ export const budgetOf = (input: { readonly length: number; readonly perCharacter
  * const error = { message: "Unexpected token", labels: [{ start: 11 }] }
  * O.map(parseFailure([error]), (failure) => failure.at) // => O.some(11)
  * ```
+ *
+ * @category constructors
  */
 export const parseFailure = (
   errors: ReadonlyArray<{ readonly message: string; readonly labels: ReadonlyArray<{ readonly start: number }> }>
@@ -411,6 +439,8 @@ const beforeRegex = [
  *
  * unreadable("f([x])") // => undefined
  * ```
+ *
+ * @category getters
  */
 export const unreadable = (source: string): Stopped | undefined => {
   const length = source.length

@@ -51,7 +51,11 @@ import {
 import { codeFiles, ledgerLawCases, standingFindingFields, unreadFindingCase } from "./internal/listed.ts"
 import { isUiFile, uiPackages } from "./internal/uiPackages.ts"
 
-/** The ledger's file, from the root. */
+/**
+ * The ledger's file, from the root.
+ *
+ * @category constants
+ */
 export const atomNamesLedger = ledgerShard("atom-names")
 
 /** Where the rule is written, from the root: every sentence points to it. */

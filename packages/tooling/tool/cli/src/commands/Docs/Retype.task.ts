@@ -123,7 +123,11 @@ export const retypeSentence: (finding: RetypeFinding) => Line = RetypeFinding.ma
     out(`docs retype  no document needs retyping from ${A.join(from, ", ")} to ${to}; nothing changed`)
 })
 
-/** Replaces only the selected YAML scalar, preserving comments and the original line endings. */
+/**
+ * Replaces only the selected YAML scalar, preserving comments and the original line endings.
+ *
+ * @category converting
+ */
 export const retyped = (input: {
   readonly text: string
   readonly line: number

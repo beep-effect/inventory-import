@@ -129,6 +129,8 @@ export const scriptsFolderName = "scripts"
  *
  * scriptFileKind("packages/x/scripts/tsconfig.json") // => O.some("ScriptsFolder")
  * ```
+ *
+ * @category getters
  */
 export const scriptFileKind = (path: string): O.Option<ScriptsKind> => {
   if (S.is(ScriptFile)(path)) return O.some(ScriptsKind.Enum.ScriptFile)
@@ -212,6 +214,8 @@ const commandRuns = (command: string): O.Option<string> => {
  *
  * lineRuns("vite build && node scripts/check.mjs") // => O.some("node")
  * ```
+ *
+ * @category getters
  */
 export const lineRuns = (line: string): O.Option<string> =>
   A.findFirst(Str.split(/&&|\|\||;|\|/)(line), (command) => commandRuns(command))
@@ -274,6 +278,8 @@ const scriptLineOf = (text: string) => {
  *
  * scriptLines('{"scripts":{"a":"node -e 1"}}') // => O.some([{ line: 1, name: "a", runs: "node" }])
  * ```
+ *
+ * @category getters
  */
 export const scriptLines = (text: string): O.Option<ReadonlyArray<ScriptLine>> =>
   O.map(S.decodeOption(Manifest)(text), (manifest) => {
@@ -297,6 +303,8 @@ export const scriptLines = (text: string): O.Option<ReadonlyArray<ScriptLine>> =
  *
  * scriptNames('{"scripts":{"check":"x"}}') // => O.some(["check"])
  * ```
+ *
+ * @category getters
  */
 export const scriptNames = (text: string): O.Option<ReadonlyArray<string>> =>
   O.map(S.decodeOption(Manifest)(text), (manifest) => R.keys(manifest.scripts))
@@ -323,6 +331,8 @@ export interface ExtraScript {
  *
  * extraRootScripts('{"scripts":{"check":"x","docs:check":"y"}}') // => O.some([{ line: 1, name: "docs:check" }])
  * ```
+ *
+ * @category getters
  */
 export const extraRootScripts = (text: string): O.Option<ReadonlyArray<ExtraScript>> =>
   O.map(S.decodeOption(Manifest)(text), (manifest) => {
@@ -446,6 +456,8 @@ const placesOfKey = (
  *
  * workflowPlaces("    - uses: actions/github-script@v7\n") // => [{ line: 1, kind: "GitHubScript" }]
  * ```
+ *
+ * @category getters
  */
 export const workflowPlaces = (text: string): ReadonlyArray<WorkflowPlace> => {
   const lines = Str.split("\n")(text)

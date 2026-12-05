@@ -44,10 +44,18 @@ const textAt: {
   (node: Node, key: string): O.Option<string>
 } = dual(2, (node: Node, key: string): O.Option<string> => O.liftPredicate(node[key], P.isString))
 
-/** The five helpers a record is marked with, as `@inventory/kernel/TermsPointer` names them. */
+/**
+ * The five helpers a record is marked with, as `@inventory/kernel/TermsPointer` names them.
+ *
+ * @category constants
+ */
 export const helperNames: ReadonlyArray<string> = ["aboutClass", "aboutProperty", "aboutScheme", "aboutPath", "noTerm"]
 
-/** What the helpers are made with, in `@beep/vocabulary/Pointer`: a second maker would be a second set of helpers. */
+/**
+ * What the helpers are made with, in `@beep/vocabulary/Pointer`: a second maker would be a second set of helpers.
+ *
+ * @category constants
+ */
 export const makerNames: ReadonlyArray<string> = ["pointerFor", "pathFor", "noTermFor"]
 const tracked: ReadonlyArray<string> = [...helperNames, ...makerNames]
 
@@ -130,7 +138,11 @@ const OntologyTermsRead = S.Union([Read, Stopped]).pipe(
 )
 type OntologyTermsRead = typeof OntologyTermsRead.Type
 
-/** Dispatches on the scanner result. */
+/**
+ * Dispatches on the scanner result.
+ *
+ * @category combinators
+ */
 export const matchOntologyTermsRead = OntologyTermsRead.match
 
 const isString = (node: Node): boolean => node.type === syntaxNodeTypes.Literal && P.isString(node["value"])
@@ -428,6 +440,8 @@ const importing = ["ImportDeclaration", "ExportNamedDeclaration", "ExportAllDecl
  *
  * readOntologyTerms({ file: "a.ts", source: 'import { vocabulary } from "./Terms.vocab.ts"' })._tag // => "Read"
  * ```
+ *
+ * @category converting
  */
 export const readOntologyTerms = (input: { readonly file: string; readonly source: string }): OntologyTermsRead => {
   const lineOf = linesOf(input.source)

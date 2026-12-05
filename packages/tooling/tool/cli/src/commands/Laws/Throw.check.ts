@@ -58,6 +58,8 @@ export const kitDefectFile = "packages/foundation/modeling/utils/src/Defect.ts"
 /**
  * What is not read, each from the root: a folder with its closing slash, a file by its whole path. Anything else git
  * would commit is read, a new folder included.
+ *
+ * @category constants
  */
 export const throwLeftOut: ReadonlyArray<string> = [
   ".agents/",

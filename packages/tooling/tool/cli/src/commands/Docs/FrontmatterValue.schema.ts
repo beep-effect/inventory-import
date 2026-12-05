@@ -19,7 +19,11 @@ import { CalendarDay } from "@beep/schema/LocalDate"
 import { $I } from "../../internal/identity.ts"
 import { CivilDay } from "../../internal/time.ts"
 
-/** Rejects unexpected keys before a struct can discard them during decoding. */
+/**
+ * Rejects unexpected keys before a struct can discard them during decoding.
+ *
+ * @category combinators
+ */
 export const closedFields = <const Fields extends S.Struct.Fields>(struct: S.Struct<Fields>) => {
   const undeclared = S.String.check(S.makeFilter((key) => !R.has(struct.fields, key)))
   return struct.rebuild(S.StructWithRest(struct, [S.Record(undeclared, S.Never)]).ast)
@@ -157,7 +161,11 @@ export const WordList = S.Array(S.NonEmptyString.pipe(S.annotateKey({ descriptio
   $I.annotate("WordList", { description: "A list of words a frontmatter key holds", expected: "a list of words" })
 )
 
-/** Optional glossary references shared by the document types that can use terms. */
+/**
+ * Optional glossary references shared by the document types that can use terms.
+ *
+ * @category constants
+ */
 export const termReferenceFields = {
   terms: WordList.pipe(
     S.annotateKey({ description: "Glossary terms this document uses, by identifier" }),

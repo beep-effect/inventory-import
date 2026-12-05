@@ -671,7 +671,11 @@ const headingsOf = (block: ProseBlock): ReadonlyArray<WrittenHeading> =>
               : setextOf(block.lines)
       })
 
-/** Physical prose lines outside code, HTML comments and quoted examples, with their original line numbers. */
+/**
+ * Physical prose lines outside code, HTML comments and quoted examples, with their original line numbers.
+ *
+ * @category getters
+ */
 export const visibleLines = (text: string): ReadonlyArray<string> => {
   const lines = A.map(Str.split(/\r?\n/)(text), (value, number) => ({ number, text: value }))
   const visible = A.map(lines, () => "")
@@ -684,7 +688,11 @@ export const visibleLines = (text: string): ReadonlyArray<string> => {
   return visible
 }
 
-/** Leading-pipe rows outside code and quotations. */
+/**
+ * Leading-pipe rows outside code and quotations.
+ *
+ * @category getters
+ */
 export const tableLines = (text: string): ReadonlyArray<string> =>
   A.map(visibleLines(text), (line) => (/^[ \t]*\|/.test(line) ? line : ""))
 

@@ -49,13 +49,21 @@ import { isVendoredUi } from "./internal/uiPackages.ts"
 import type { UnionsRead } from "./internal/unionsCode.ts"
 import { UnionsForm, readUnions } from "./internal/unionsCode.ts"
 
-/** The ledger's file, from the root. */
+/**
+ * The ledger's file, from the root.
+ *
+ * @category constants
+ */
 export const unionsLedger = ledgerShard("unions")
 
 /** The standard the law holds, from the root: every sentence points to it. */
 const standard = "docs/standards/schema-first.md"
 
-/** The folders the law reads, from the root, each with its closing slash. */
+/**
+ * The folders the law reads, from the root, each with its closing slash.
+ *
+ * @category constants
+ */
 export const unionsRead: ReadonlyArray<string> = ["apps/", "packages/"]
 
 /**

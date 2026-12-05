@@ -50,13 +50,21 @@ import {
 import { codeFiles, ledgerLawCases, standingFindingFields, unreadFindingCase } from "./internal/listed.ts"
 import { readUnchecked } from "./internal/uncheckedCode.ts"
 
-/** The ledger's file, from the root. */
+/**
+ * The ledger's file, from the root.
+ *
+ * @category constants
+ */
 export const uncheckedLedger = ledgerShard("unchecked")
 
 /** The standard the law holds, from the root: every sentence points to it. */
 const standard = "docs/standards/schema-first.md"
 
-/** The folders the law reads, from the root, each with its closing slash. */
+/**
+ * The folders the law reads, from the root, each with its closing slash.
+ *
+ * @category constants
+ */
 export const uncheckedRead: ReadonlyArray<string> = ["apps/", "packages/"]
 
 /**

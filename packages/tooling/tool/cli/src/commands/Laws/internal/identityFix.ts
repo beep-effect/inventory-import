@@ -164,6 +164,8 @@ const annotationCallee = /^(annotate|annotateKey|annotateEncoded|declare|makeFil
  * One file of a package's `src` rewritten to the chosen design wherever no person's judgement is needed, with every
  * place left alone and why.
  *
+ *
+ * @category converting
  */
 export const fixIdentity = (input: FixInput): FixOutput => {
   const { file, source } = input

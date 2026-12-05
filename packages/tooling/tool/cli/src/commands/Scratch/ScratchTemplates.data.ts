@@ -30,10 +30,18 @@ const TemplateKit = LiteralKit(["probe", "service", "screen", "verify", "served"
  */
 export const Template = TemplateKit.pipe($I.annotate("Template", { description: "What an experiment starts from" }))
 
-/** The templates' names, for a sentence that lists them. */
+/**
+ * The templates' names, for a sentence that lists them.
+ *
+ * @category constants
+ */
 export const templates = TemplateKit.literals
 
-/** Whether a template starts from a domain model: it needs the prover's package installed at the root. */
+/**
+ * Whether a template starts from a domain model: it needs the prover's package installed at the root.
+ *
+ * @category predicates
+ */
 export const needsProver: (template: Template) => boolean = TemplateKit.match({
   probe: () => false,
   service: () => false,
@@ -42,7 +50,11 @@ export const needsProver: (template: Template) => boolean = TemplateKit.match({
   served: () => true
 })
 
-/** Whether a template's experiment has a page of its own to serve. */
+/**
+ * Whether a template's experiment has a page of its own to serve.
+ *
+ * @category predicates
+ */
 export const servesPage: (template: Template) => boolean = TemplateKit.match({
   probe: () => false,
   service: () => false,
@@ -76,7 +88,11 @@ class TemplateFile extends S.Opaque<TemplateFile, { readonly brand: unique symbo
  */
 export type { TemplateFile }
 
-/** Builds a file from its path and exact text. */
+/**
+ * Builds a file from its path and exact text.
+ *
+ * @category constructors
+ */
 export const templateFile = (input: (typeof TemplateFile)["~type.make.in"]) => TemplateFile.make(input)
 
 const lines = (all: ReadonlyArray<string>): string => `${A.join(all, "\n")}\n`

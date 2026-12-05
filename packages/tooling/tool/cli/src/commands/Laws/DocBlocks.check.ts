@@ -10,7 +10,11 @@ import type { DocModel } from "@beep/doc-model/DocModel.schema"
 
 import type { DocPlace } from "./DocLaw.schema.ts"
 
-/** The records whose block needs a lead. */
+/**
+ * The records whose block needs a lead.
+ *
+ * @category getters
+ */
 export const docBlocks = (model: DocModel.Encoded): ReadonlyArray<DocPlace.Encoded> =>
   A.map(
     A.filter(model.apis, (api) => api.description.lead === null),

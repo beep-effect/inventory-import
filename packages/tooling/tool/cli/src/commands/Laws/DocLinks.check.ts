@@ -11,7 +11,11 @@ import { DocLinkResolution } from "@beep/doc-model/DocModel.schema"
 
 import type { DocPlace } from "./DocLaw.schema.ts"
 
-/** The unresolved references, malformed links and missing purposes in the model. */
+/**
+ * The unresolved references, malformed links and missing purposes in the model.
+ *
+ * @category getters
+ */
 export const docLinks = (model: DocModel.Encoded): ReadonlyArray<DocPlace.Encoded> => {
   const blocks: ReadonlyArray<Pick<DocModule.Encoded, "file" | "links" | "see">> = [
     ...A.map(model.modules, (module) => ({ ...module, links: [...module.links, ...(module.signatureLinks ?? [])] })),

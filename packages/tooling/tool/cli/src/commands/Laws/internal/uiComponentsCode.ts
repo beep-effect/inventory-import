@@ -126,7 +126,11 @@ export const ComponentExport = S.TaggedUnion({
 export type ComponentExport = typeof ComponentExport.Type
 
 export declare namespace ComponentExport {
-  /** A named export, under the name it is exported as. */
+  /**
+   * A named export, under the name it is exported as.
+   *
+   * @category models
+   */
   export type Named = Extract<ComponentExport, { readonly _tag: "Named" }>
   /**
    * The wire representation of the `Named` case of `ComponentExport` is available as `Encoded`.
@@ -144,7 +148,11 @@ export declare namespace ComponentExport {
       readonly as: string
     }
   }
-  /** The default export. */
+  /**
+   * The default export.
+   *
+   * @category models
+   */
   export type Default = Extract<ComponentExport, { readonly _tag: "Default" }>
   /**
    * The wire representation of the `Default` case of `ComponentExport` is available as `Encoded`.
@@ -195,7 +203,11 @@ export const PropsType = S.TaggedUnion({
 export type PropsType = typeof PropsType.Type
 
 export declare namespace PropsType {
-  /** A named type, a qualified one with its dots. */
+  /**
+   * A named type, a qualified one with its dots.
+   *
+   * @category models
+   */
   export type Named = Extract<PropsType, { readonly _tag: "Named" }>
   /**
    * The wire representation of the `Named` case of `PropsType` is available as `Encoded`.
@@ -214,7 +226,11 @@ export declare namespace PropsType {
       readonly written: string
     }
   }
-  /** An inline type literal. */
+  /**
+   * An inline type literal.
+   *
+   * @category models
+   */
   export type Inline = Extract<PropsType, { readonly _tag: "Inline" }>
   /**
    * The wire representation of the `Inline` case of `PropsType` is available as `Encoded`.
@@ -232,7 +248,11 @@ export declare namespace PropsType {
       readonly written: string
     }
   }
-  /** Another type: an intersection, a union, ... */
+  /**
+   * Another type: an intersection, a union, ...
+   *
+   * @category models
+   */
   export type Other = Extract<PropsType, { readonly _tag: "Other" }>
   /**
    * The wire representation of the `Other` case of `PropsType` is available as `Encoded`.
@@ -250,7 +270,11 @@ export declare namespace PropsType {
       readonly written: string
     }
   }
-  /** No type on the first parameter. */
+  /**
+   * No type on the first parameter.
+   *
+   * @category models
+   */
   export type None = Extract<PropsType, { readonly _tag: "None" }>
   /**
    * The wire representation of the `None` case of `PropsType` is available as `Encoded`.

@@ -53,7 +53,11 @@ export declare namespace PromiseUse {
   export type Encoded = "Async" | "Await" | "New" | "Static" | "Type" | "Chain" | "Run" | "Value"
 }
 
-/** The scanner's use field carried into rule findings. */
+/**
+ * The scanner's use field carried into rule findings.
+ *
+ * @category getters
+ */
 export const useField = {
   use: PromiseUse.pipe(
     $I.annotate("Use", { description: "What the use of a Promise is" }),
@@ -91,7 +95,11 @@ type PromiseRead = typeof PromiseRead.Type
  */
 export type { PromiseRead }
 
-/** Identifies whether the scanner read the file or stopped early. */
+/**
+ * Identifies whether the scanner read the file or stopped early.
+ *
+ * @category predicates
+ */
 export const promiseReadIs = PromiseRead.guards
 
 const promiseNames = ["Promise", "PromiseLike"]
@@ -273,6 +281,8 @@ const byLine: Order.Order<PromiseAt> = Order.mapInput(Order.Number, (found: Prom
  * **Details**
  *
  * For `export const f = async () => 1`, the read case holds one async occurrence on line 1.
+ *
+ * @category converting
  */
 export const readPromises = (input: { readonly file: string; readonly source: string }): PromiseRead => {
   const { file, source } = input

@@ -74,12 +74,18 @@ const stop = (message: string) => Effect.fail(DumpStopped.make({ message }))
  */
 export const dumpFolder = "inventory-dumps"
 
-/** How long the export may run before this command stops it: Cloudflare's own polling has no bound. */
+/**
+ * How long the export may run before this command stops it: Cloudflare's own polling has no bound.
+ *
+ * @category constants
+ */
 export const exportLimit = Duration.minutes(15)
 
 /**
  * D1 loads no statement longer than this many bytes back (its limit on one SQL statement), so a longer row is not
  * restored. The bytes are UTF-8's: a row of accented or other non-ASCII text reaches the limit in fewer characters.
+ *
+ * @category constants
  */
 export const longestStatement = 100_000
 

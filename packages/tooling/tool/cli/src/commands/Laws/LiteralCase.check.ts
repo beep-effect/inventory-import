@@ -46,7 +46,11 @@ import { isVendoredUi } from "./internal/uiPackages.ts"
 /** The standard the law holds, from the root: every sentence points to it. */
 const standard = "docs/standards/schema-first.md"
 
-/** The folders the law reads, from the root, each with its closing slash. */
+/**
+ * The folders the law reads, from the root, each with its closing slash.
+ *
+ * @category predicates
+ */
 export const literalCaseRead: ReadonlyArray<string> = ["apps/", "packages/"]
 
 /**

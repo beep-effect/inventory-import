@@ -628,6 +628,8 @@ const docsExamplesCommand = Command.make(
  * `root` — The root command, read when a command of the group runs.
  *
  * Returns the group.
+ *
+ * @category programs
  */
 export const docsCommand = (root: () => Command.Command.Any) =>
   Command.make("docs").pipe(

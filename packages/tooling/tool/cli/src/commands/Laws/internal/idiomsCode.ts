@@ -330,6 +330,8 @@ const isDirectiveStatement = (statement: Node): boolean => P.isString(statement[
  *
  * isTest("packages/client/test/SayError.test.ts") // => true
  * ```
+ *
+ * @category predicates
  */
 export const isTest = S.is(TestFile)
 

@@ -161,6 +161,8 @@ const byLine: Order.Order<WaitAt> = Order.mapInput(Order.Number, (found: WaitAt)
  * const findings = LawRead.$is("Read")(report) ? report.found : []
  * findings // => [{ line: 1, kind: "Sleep" }]
  * ```
+ *
+ * @category converting
  */
 export const readWaits = (input: { readonly file: string; readonly source: string }): WaitsRead => {
   const { file, source } = input

@@ -98,10 +98,18 @@ export declare namespace Report {
   }
 }
 
-/** A line for standard output. */
+/**
+ * A line for standard output.
+ *
+ * @category constructors
+ */
 export const out = (text: string): Line => Line.make({ to: "Out", text })
 
-/** A line for standard error. */
+/**
+ * A line for standard error.
+ *
+ * @category constructors
+ */
 export const err = (text: string): Line => Line.make({ to: "Err", text })
 
 /**

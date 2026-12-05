@@ -97,7 +97,11 @@ export const DocLinkTargets = S.Array(
 
 export type DocLinkTargets = typeof DocLinkTargets.Type
 export declare namespace DocLinkTargets {
-  /** The identities and source ranges written to the package index. */
+  /**
+   * The identities and source ranges written to the package index.
+   *
+   * @category models
+   */
   export type Encoded = ReadonlyArray<{
     readonly id: string
     readonly moduleName: string

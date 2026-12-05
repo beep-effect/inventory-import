@@ -200,14 +200,22 @@ export declare namespace AffectsVerdict {
 /** "1 file", "2 files". */
 const files = (count: number): string => `${count} changed file${count === 1 ? "" : "s"}`
 
-/** True when the job runs: a subject names no workspace, or a changed file reaches it. */
+/**
+ * True when the job runs: a subject names no workspace, or a changed file reaches it.
+ *
+ * @category predicates
+ */
 export const affectsRun: (verdict: AffectsVerdict) => boolean = AffectsVerdict.match({
   UnknownSubjects: () => true,
   Reached: () => true,
   Skips: () => false
 })
 
-/** What the job prints before it runs or skips. */
+/**
+ * What the job prints before it runs or skips.
+ *
+ * @category formatting
+ */
 export const affectsSentence: (verdict: AffectsVerdict) => string = AffectsVerdict.match({
   UnknownSubjects: ({ subjects }) =>
     `runs: no workspace is named ${A.join(subjects, ", ")}, so what reaches the job cannot be told; name the subjects again.`,
@@ -217,7 +225,11 @@ export const affectsSentence: (verdict: AffectsVerdict) => string = AffectsVerdi
     `skips: none of ${files(changed)} since ${since} is in the ${reached.length} workspaces it reaches or on the always-run list.`
 })
 
-/** Selects the job when a changed file reaches its subjects; a subject no workspace is named runs it and says so. */
+/**
+ * Selects the job when a changed file reaches its subjects; a subject no workspace is named runs it and says so.
+ *
+ * @category converting
+ */
 export const affectsVerdict = (input: AffectsInput): AffectsVerdict => {
   const names = A.map(input.packages, (pkg) => pkg.name)
   const unknownSubjects = A.filter(input.subjects, (subject) => !A.contains(names, subject))

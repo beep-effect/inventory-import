@@ -240,10 +240,18 @@ export class DecisionReference extends S.Opaque<DecisionReference, { readonly br
   }).pipe($I.annotate("DecisionReference", { description: "A decision named whole, or one part of it" }))
 ) {}
 
-/** The document file named by a decoded decision reference. */
+/**
+ * The document file named by a decoded decision reference.
+ *
+ * @category getters
+ */
 export const decisionFile = (reference: Pick<DecisionReference, "decision">): string => `${reference.decision}.md`
 
-/** Resolve a reference against the caller's index of decision files. */
+/**
+ * Resolve a reference against the caller's index of decision files.
+ *
+ * @category getters
+ */
 export const resolveDecisionFile = (input: {
   readonly reference: Pick<DecisionReference, "decision">
   readonly isDecision: (path: string) => boolean

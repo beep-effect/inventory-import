@@ -626,7 +626,11 @@ const { cases } = MutantsFinding
 /** A run that ends on one line. */
 const alone = (finding: MutantsFinding): ReadonlyArray<MutantsFinding> => A.of(finding)
 
-/** Text made one line, cut to `n` characters with an ellipsis. */
+/**
+ * Text made one line, cut to `n` characters with an ellipsis.
+ *
+ * @category formatting
+ */
 export const short: { (n: number): (text: string) => string; (text: string, n: number): string } = dual(
   2,
   (text: string, n: number): string => {
@@ -787,7 +791,11 @@ export const ruleName = (text: string): O.Option<string> =>
 
 const lines = (text: string) => Str.split(/\r?\n/)(text)
 
-/** A test file's name without its folder and `.test.ts`. */
+/**
+ * A test file's name without its folder and `.test.ts`.
+ *
+ * @category getters
+ */
 export const fileOf = (path: string): string => Str.replace(".test.ts", "")(A.lastNonEmpty(Str.split("/")(path)))
 
 /** The name of a baseline's copy: its proof's, or `stories` where the stories run alone. */

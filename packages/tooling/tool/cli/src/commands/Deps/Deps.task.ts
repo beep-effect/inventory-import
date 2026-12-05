@@ -238,7 +238,11 @@ const DependencyVersion = VersionText.pipe(
   })
 )
 
-/** Dependency version codecs for comparable parts and the text accepted in manifests. */
+/**
+ * Dependency version codecs for comparable parts and the text accepted in manifests.
+ *
+ * @category getters
+ */
 export const dependencyVersion = { parts: Version, fromString: DependencyVersion }
 
 /** An identifier of a pre-release that is all digits. */

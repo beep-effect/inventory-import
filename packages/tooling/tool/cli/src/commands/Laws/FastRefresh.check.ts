@@ -47,7 +47,11 @@ import { fastRefreshLeftOut, screenFolders } from "./internal/uiPackages.ts"
  */
 export const fastRefreshProfile = ".oxlintrc.fast-refresh.jsonc"
 
-/** The ledger's file, from the root. */
+/**
+ * The ledger's file, from the root.
+ *
+ * @category constants
+ */
 export const fastRefreshLedger = ledgerShard("fast-refresh")
 
 const isCode = S.is(CodeFile)

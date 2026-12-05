@@ -118,7 +118,11 @@ const lineOf = (input: { readonly linked: Linked; readonly key: string }): numbe
     O.getOrElse(() => 2)
   )
 
-/** The decision files that read as a YAML mapping, each with its fields. */
+/**
+ * The decision files that read as a YAML mapping, each with its fields.
+ *
+ * @category getters
+ */
 export const linkedOf = (
   files: ReadonlyArray<{ readonly file: string; readonly text: string }>
 ): ReadonlyArray<Linked> =>
@@ -448,5 +452,9 @@ export const markedText = (input: {
   return Result.succeed(O.some(A.join(marked, "\n")))
 }
 
-/** The decision a path or an identifier names, as a file from the root: `.md` added when it has none. */
+/**
+ * The decision a path or an identifier names, as a file from the root: `.md` added when it has none.
+ *
+ * @category getters
+ */
 export const decisionFileOf = (named: string): string => (Str.endsWith(".md")(named) ? named : `${named}.md`)

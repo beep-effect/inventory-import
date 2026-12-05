@@ -123,7 +123,11 @@ type PrOutcome = typeof PrOutcome.Type
  */
 export type { PrOutcome }
 
-/** Distinguishes the actions for consumers of the command result. */
+/**
+ * Distinguishes the actions for consumers of the command result.
+ *
+ * @category predicates
+ */
 export const prOutcomeIs = PrOutcome.guards
 
 const outcomeSentence = PrOutcome.match({
@@ -136,7 +140,11 @@ const outcomeSentence = PrOutcome.match({
     `The provenance footer of #${number} already names this session; nothing written: ${url.href}`
 })
 
-/** The lines a command prints for what it did, the detection's sentences first. */
+/**
+ * The lines a command prints for what it did, the detection's sentences first.
+ *
+ * @category formatting
+ */
 export const outcomeLines = (outcome: PrOutcome): ReadonlyArray<string> => [
   ...outcome.notes,
   ...(outcome.twin === "Unreadable"
@@ -259,7 +267,11 @@ class OpenRequest extends S.Opaque<OpenRequest, { readonly brand: unique symbol 
  */
 export type { OpenRequest }
 
-/** Builds a request to open or stamp a pull request. */
+/**
+ * Builds a request to open or stamp a pull request.
+ *
+ * @category constructors
+ */
 export const openRequest = (input: (typeof OpenRequest)["~type.make.in"]) => OpenRequest.make(input)
 
 /**

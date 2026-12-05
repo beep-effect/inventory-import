@@ -157,10 +157,18 @@ export const planStatusSentence: (finding: PlanStatusFinding) => Line = PlanStat
 /** The cells of a table's row (`MarkdownTableRow`); nothing when the line is not a row. */
 const cellsOf = S.decodeOption(MarkdownTableRow)
 
-/** The line under a table's heading: `| --- | :-: |`. */
+/**
+ * The line under a table's heading: `| --- | :-: |`.
+ *
+ * @category predicates
+ */
 export const isRule = S.is(S.String.check(S.isPattern(/^\s*\|(\s*:?-+:?\s*\|)+\s*$/)))
 
-/** The heading of the status column, in any letter case. */
+/**
+ * The heading of the status column, in any letter case.
+ *
+ * @category predicates
+ */
 export const isStatusHeading = S.is(S.String.check(S.isPattern(/^status$/i)))
 
 /** A status cell's shape: one word, alone or followed by one link, read as its word. */
@@ -195,7 +203,11 @@ export const statusCells = (text: string): ReadonlyArray<{ readonly line: number
     })
   )
 
-/** The tables outside fenced examples, with their physical line numbers. */
+/**
+ * The tables outside fenced examples, with their physical line numbers.
+ *
+ * @category getters
+ */
 export function* planTables({ text, first }: { readonly text: string; readonly first: number }) {
   const lines = tableLines(text)
   for (let i = 0; i < lines.length; i++) {

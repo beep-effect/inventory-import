@@ -43,7 +43,11 @@ class Workspace extends S.Opaque<Workspace, { readonly brand: unique symbol }>()
   }).pipe($I.annotate("Workspace", { description: "One workspace folder and its decoded manifest" }))
 ) {}
 
-/** Schema fields for a tool's text streams and exit status. */
+/**
+ * Schema fields for a tool's text streams and exit status.
+ *
+ * @category constants
+ */
 export const toolAnswerFields = {
   stdout: S.String.pipe(
     $I.annotate("Stdout", { description: "Standard output decoded as text" }),
@@ -67,10 +71,18 @@ class ToolAnswer extends S.Opaque<ToolAnswer, { readonly brand: unique symbol }>
   }).pipe($I.annotate("ToolAnswer", { description: "A tool’s output and exit code" }))
 ) {}
 
-/** Constructs a process answer from its captured streams and status. */
+/**
+ * Constructs a process answer from its captured streams and status.
+ *
+ * @category constructors
+ */
 export const toolAnswer = (input: (typeof ToolAnswer)["~type.make.in"]) => ToolAnswer.make(input)
 
-/** Projects both tool streams, in display order, with the original exit status. */
+/**
+ * Projects both tool streams, in display order, with the original exit status.
+ *
+ * @category formatting
+ */
 export const toolDisplay = ({ code, stdout, stderr }: Pick<ToolAnswer, "code" | "stdout" | "stderr">) => ({
   code,
   output: Str.trim(`${stdout}\n${stderr}`)

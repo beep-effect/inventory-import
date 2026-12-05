@@ -103,7 +103,11 @@ export interface UnionsRead {
   readonly unread: O.Option<{ readonly line: number; readonly unread: Unread }>
 }
 
-/** The property names a discriminator goes by (SF-6). */
+/**
+ * The property names a discriminator goes by (SF-6).
+ *
+ * @category constants
+ */
 export const discriminators: ReadonlyArray<string> = [
   "kind",
   "type",
@@ -220,6 +224,8 @@ const byLine: Order.Order<UnionsPlace> = Order.mapInput(Order.Number, (place: Un
  *
  * readUnions({ file: "src/a.ts", source: "if (x.kind === \"a\") {}" }).found // => [{ line: 1, form: "Compare", words: ["a"] }]
  * ```
+ *
+ * @category converting
  */
 export const readUnions = (input: { readonly file: string; readonly source: string }): UnionsRead => {
   const { file, source } = input

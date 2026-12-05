@@ -49,6 +49,8 @@ export const encodedTestFile = "test/Encoded.types.test.ts"
 /**
  * Each package's `encoded:write` script: its turbo task, which its check, tests and build wait for (goals/ci-cache,
  * step 7). `config-sync` writes it into a package that has none.
+ *
+ * @category constants
  */
 export const encodedWriteTask = ["encoded:write", "beep-cli laws encoded --write --package ."] as const
 
@@ -229,6 +231,8 @@ interface Written {
  *
  * O.exists(driftTest([{ file: "src/Sku.ts", from: "@x/catalog/Sku", names: ["Sku"] }]), Str.includes("M0.Sku.Encoded")) // => true
  * ```
+ *
+ * @category formatting
  */
 export const driftTest = (written: ReadonlyArray<Written>): O.Option<string> => {
   const files = A.filter(

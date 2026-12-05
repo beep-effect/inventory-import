@@ -47,6 +47,8 @@ export declare namespace CheckTier {
  *
  * tierTasks("ci") // => ["check", "lint", "test", "build"]
  * ```
+ *
+ * @category constants
  */
 export const tierTasks = CheckTier.match({
   loop: (): ReadonlyArray<string> => ["check", "lint", "test", "prove"],
@@ -78,6 +80,8 @@ export const tierTasks = CheckTier.match({
  *
  * proofsTasks(false) // => ["prove", "verify", "fold", "mutants:sample"]
  * ```
+ *
+ * @category getters
  */
 export const proofsTasks = (nightly: boolean): ReadonlyArray<string> =>
   nightly ? ["prove", "verify", "fold", "explore", "mutants", "--force"] : ["prove", "verify", "fold", "mutants:sample"]

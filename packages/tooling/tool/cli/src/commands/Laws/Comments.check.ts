@@ -76,13 +76,17 @@ import { parsedAs } from "./internal/tryCode.ts"
 /** The standard the four laws hold, from the root: every sentence points to it. */
 const standard = 'docs/building.md, "Comments and documentation"'
 
-/** What none of the comment laws reads, from the root, each folder with its closing slash. */
+/**
+ * What none of the comment laws reads, from the root, each folder with its closing slash.
+ *
+ * @category constants
+ */
 export const commentsLeftOut: ReadonlyArray<string> = shapesLeftOut
 
 /**
  * The provenance law, given the names of the goals there are.
  *
- * @category constants
+ * @category constructors
  */
 export const provenanceSpec = (goals: ReadonlyArray<string>): ListedSpec => ({
   check: "provenance:check",
@@ -163,7 +167,7 @@ const lists = (input: {
 /**
  * The pointer law, given every decision file there is.
  *
- * @category constants
+ * @category constructors
  */
 export const decisionPointersSpec = (decisions: ReadonlyArray<DecisionAt>): ListedSpec => ({
   check: "decision-pointers:check",
@@ -352,16 +356,32 @@ export const decisionPointers = Effect.fn("Comments.decisionPointers")(function*
   )
 })
 
-/** The lines `laws provenance` prints. */
+/**
+ * The lines `laws provenance` prints.
+ *
+ * @category formatting
+ */
 export const provenanceSentence = listedSentence(provenanceSpec([]))
 
-/** The lines `laws comment-paths` prints. */
+/**
+ * The lines `laws comment-paths` prints.
+ *
+ * @category formatting
+ */
 export const commentPathsSentence = listedSentence(commentPathsSpec)
 
-/** The lines `laws hazards` prints. */
+/**
+ * The lines `laws hazards` prints.
+ *
+ * @category formatting
+ */
 export const hazardsSentence = listedSentence(hazardsSpec)
 
-/** The lines `laws decision-pointers` prints. */
+/**
+ * The lines `laws decision-pointers` prints.
+ *
+ * @category formatting
+ */
 export const decisionPointersSentence = listedSentence(decisionPointersSpec([]))
 
 /**

@@ -48,7 +48,11 @@ import { codeFiles, ledgerLawCases, standingFindingFields, unreadFindingCase } f
 import { PropsFault, propsNameOf, readPropsTypes } from "./internal/propsTypesCode.ts"
 import { isVendoredUi, sourceRootOf, uiPackages } from "./internal/uiPackages.ts"
 
-/** The ledger's file, from the root. */
+/**
+ * The ledger's file, from the root.
+ *
+ * @category constants
+ */
 export const propsTypesLedger = ledgerShard("props-types")
 
 /** The standard the law holds, from the root: every sentence points to it. */
@@ -64,6 +68,8 @@ const standard = "docs/standards/building-screens.md"
  *
  * isPropsTypesFile(["packages/review/src/"])("packages/review/src/Region/ReviewRegion.component.tsx") // => true
  * ```
+ *
+ * @category predicates
  */
 export const isPropsTypesFile =
   (sources: ReadonlyArray<string>) =>

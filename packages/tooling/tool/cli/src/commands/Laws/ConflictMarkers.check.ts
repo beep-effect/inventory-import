@@ -62,6 +62,8 @@ const isMarkdown = (file: string): boolean => Str.endsWith(".md")(file) || Str.e
  * const fence = "`".repeat(3)
  * markdownMarkers(["# A", "=======", fence, "<<<<<<< ours", fence]) // => []
  * ```
+ *
+ * @category getters
  */
 export const markdownMarkers = (lines: ReadonlyArray<string>): ReadonlyArray<number> => {
   const found: Array<number> = []

@@ -58,6 +58,8 @@ export const rootLaws = Effect.fn("Check.rootLaws")(function* (): Effect.fn.Retu
  * Turbo starts the laws it is given in an order of its own, so `promises:check` started 11 to 55 s in and ended the
  * job alone: `check laws` runs these in a turbo run of their own, beside the rest. A name that is no longer a law is
  * passed over.
+ *
+ * @category constants
  */
 export const longestLaws: ReadonlyArray<string> = [
   `${lawPackage}#promises:check`, // 182 to 192 s

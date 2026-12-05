@@ -18,7 +18,11 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { $I } from "../../internal/identity.ts"
 import { ProfileJob } from "./CheckProfile.schema.ts"
 
-/** The name each job's check carries on a commit, as its workflow names it. */
+/**
+ * The name each job's check carries on a commit, as its workflow names it.
+ *
+ * @category constants
+ */
 export const jobCheckNames: Readonly<Record<ProfileJob, string>> = {
   rest: "Check, test and build (all but the two longest)",
   web: "Check and test the catalog's screens",
@@ -98,7 +102,11 @@ export declare namespace CheckRunsPage {
 
 const byEnd = Order.mapInput(O.makeOrder(DateTime.Order), (run: CheckRun) => run.completed_at)
 
-/** How a job's check last ended on a commit: the run of that name that ended latest; none when it never ran. */
+/**
+ * How a job's check last ended on a commit: the run of that name that ended latest; none when it never ran.
+ *
+ * @category getters
+ */
 export const lastConclusion = (options: {
   readonly runs: ReadonlyArray<CheckRun>
   readonly job: ProfileJob
@@ -199,7 +207,11 @@ const Red = Ended.pick(["failure", "timed_out"])
 const isRed = (row: ReplayRow): boolean => O.exists(row.conclusion, S.is(Red))
 const isGreen = (row: ReplayRow): boolean => O.exists(row.conclusion, Ended.is.success)
 
-/** One line for each job: only a run that passed or failed counts; a skipped or cancelled one says nothing. */
+/**
+ * One line for each job: only a run that passed or failed counts; a skipped or cancelled one says nothing.
+ *
+ * @category formatting
+ */
 export const replayLines = (rows: ReadonlyArray<ReplayRow>): ReadonlyArray<ReplayLine> =>
   A.map(ProfileJob.literals, (job) => {
     const ended = A.filter(rows, (row) => row.job === job && (isRed(row) || isGreen(row)))
@@ -213,7 +225,11 @@ export const replayLines = (rows: ReadonlyArray<ReplayRow>): ReadonlyArray<Repla
     })
   })
 
-/** A line as the command prints it. */
+/**
+ * A line as the command prints it.
+ *
+ * @category formatting
+ */
 export const replaySentence = (line: ReplayLine): string =>
   `${line.job}: ${line.ended} runs, ${line.red} red; ${line.wouldSkip} would be skipped, ${line.skippedRed.length} of them red${
     A.isReadonlyArrayNonEmpty(line.skippedRed) ? ` (${A.join(line.skippedRed, ", ")})` : ""

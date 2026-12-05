@@ -62,6 +62,8 @@ const nameIn = (node: O.Option<Node>): O.Option<string> =>
  *
  * alchemyModule("@alchemy.run/domain/Story") // => O.some({ name: "@alchemy.run/domain", subpath: "./Story" })
  * ```
+ *
+ * @category getters
  */
 export const alchemyModule = (specifier: string): O.Option<{ readonly name: string; readonly subpath: string }> => {
   const parts = Str.split(specifier, "/")
@@ -111,6 +113,8 @@ const patternOrder = Order.mapInput(
  *
  * exportTarget({ "./*": { types: "./lib/*.d.ts" } }, "./Story") // => O.some("lib/Story.d.ts")
  * ```
+ *
+ * @category getters
  */
 export const exportTarget: {
   (subpath: string): (exports: unknown) => O.Option<string>
@@ -203,6 +207,8 @@ const memberPaths = ({
  * const source = 'import * as D from "@alchemy.run/domain"\nD.Decision'
  * blocksIn({ file: "sample.ts", source }) // => [{ module: "@alchemy.run/domain", path: [] }, { module: "@alchemy.run/domain", path: ["Decision"] }]
  * ```
+ *
+ * @category getters
  */
 export const blocksIn = ({ file, source }: { readonly file: string; readonly source: string }): ReadonlyArray<Read> => {
   const parsed = parseSync(file, source, { sourceType: "module", lang: Str.endsWith(".tsx")(file) ? "tsx" : "ts" })
@@ -253,11 +259,19 @@ export const blocksIn = ({ file, source }: { readonly file: string; readonly sou
 
 const keyOf = (read: Read): string => `${read.module}\u0000${A.join(read.path, ".")}`
 
-/** A block's words: the module, then the names read in it. */
+/**
+ * A block's words: the module, then the names read in it.
+ *
+ * @category formatting
+ */
 export const blockWords = (block: Read): string =>
   A.isReadonlyArrayNonEmpty(block.path) ? `${block.module} ${A.join(block.path, ".")}` : block.module
 
-/** The blocks of every file put together, each once with the files that import it, in the order of their words. */
+/**
+ * The blocks of every file put together, each once with the files that import it, in the order of their words.
+ *
+ * @category getters
+ */
 export const blocksOf = (
   files: ReadonlyArray<{ readonly file: string; readonly reads: ReadonlyArray<Read> }>
 ): ReadonlyArray<AlchemyBlock> => {
@@ -320,6 +334,8 @@ export const isDeclarationFile = (path: string): boolean =>
  * Reads whether releases hold each block: every release's files in one project in memory (so one package's
  * declarations reach a sibling's), each module's exports read by TypeScript's checker. A block whose package is not
  * among the releases is not judged here.
+ *
+ * @category getters
  */
 export const gapsIn = ({
   releases,
@@ -401,7 +417,11 @@ export const gapsIn = ({
   )
 }
 
-/** One gap, as a line of the report: what is missing, then where the code imports it. */
+/**
+ * One gap, as a line of the report: what is missing, then where the code imports it.
+ *
+ * @category formatting
+ */
 export const gapLine = (gap: CeilingGap): string => {
   const where = O.match(A.head(gap.block.files), {
     onNone: () => "",
@@ -412,7 +432,11 @@ export const gapLine = (gap: CeilingGap): string => {
   return `  not held: ${blockWords(gap.block)}: ${why}${where}`
 }
 
-/** The releases read, in words: `@alchemy.run/domain 2.0.0-beta.88`, joined. */
+/**
+ * The releases read, in words: `@alchemy.run/domain 2.0.0-beta.88`, joined.
+ *
+ * @category formatting
+ */
 export const releasesWords = (releases: ReadonlyArray<AlchemyRelease>): string =>
   A.join(
     A.map(releases, (release) => `${release.name} ${release.version}`),
@@ -423,6 +447,8 @@ export const releasesWords = (releases: ReadonlyArray<AlchemyRelease>): string =
  * The closing sentence. For npm's newest releases: every block held and the way out open, or how many are not and the
  * pin stays. For the releases installed, which the code type-checks against: every block held, or the count of the
  * command's own mistakes.
+ *
+ * @category formatting
  */
 export const ceilingSentence = (input: {
   readonly installed: boolean

@@ -48,7 +48,11 @@ import { ExamplesFinding, FenceMode } from "./Examples.schema.ts"
  */
 export const examplesFolder = "test/doc-examples"
 
-/** The generated output of a configured workspace with no doc examples. */
+/**
+ * The generated output of a configured workspace with no doc examples.
+ *
+ * @category constants
+ */
 export const emptyExamplesFile = `${examplesFolder}/empty.txt`
 
 /**

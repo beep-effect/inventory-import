@@ -343,6 +343,8 @@ export declare namespace ModuleSpecifier {
  * part.kind === "Package" && [part.name, O.getOrNull(part.subpath)]
  * // => ["@beep/schema", "LiteralKit"]
  * ```
+ *
+ * @category converting
  */
 export const readModuleSpecifier = (text: string): O.Option<ModuleSpecifier> => S.decodeOption(ModuleSpecifier)(text)
 
@@ -360,6 +362,8 @@ export const readModuleSpecifier = (text: string): O.Option<ModuleSpecifier> => 
  * O.isNone(packageNameOf("./local.ts"))
  * // => true
  * ```
+ *
+ * @category getters
  */
 export const packageNameOf = (text: string): O.Option<string> =>
   O.flatMap(readModuleSpecifier(text), (parts) =>
@@ -378,6 +382,8 @@ export const packageNameOf = (text: string): O.Option<string> =>
  * O.getOrNull(relativePathOf("./a.csv?raw"))
  * // => "./a.csv"
  * ```
+ *
+ * @category getters
  */
 export const relativePathOf = (text: string): O.Option<string> =>
   O.flatMap(readModuleSpecifier(text), (parts) =>

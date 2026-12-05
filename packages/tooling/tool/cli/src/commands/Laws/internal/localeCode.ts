@@ -320,6 +320,8 @@ const catalogPlaces = (program: Node) => (read: ListedSource) => {
 /** Read direct Intl calls, visible local aliases and static tags. Bare short strings need a locale-bearing binding.
  * Read a book's local table and parameter formatters. Computed keys, imported implementations and dynamically
  * constructed messages need review. Unresolved spread contributors require a visible case check.
+ *
+ * @category getters
  */
 export const formatOffsets: ListedSpec["offsets"] = dual(2, (program: Node, read: ListedSource) => {
   const catalog = catalogFile.test(read.file) || /(?:Book|Catalog|Translation)\s*<|\bcases\s*:/.test(read.source)
@@ -399,6 +401,8 @@ const returnedWord = (node: Node): boolean =>
 
 /** Text choices on a comparison with one, including indexed pairs and guard returns. Layout dimensions and
  * numeric filename suffixes are structural. The meaning of arbitrary string parameters needs review.
+ *
+ * @category getters
  */
 export const pluralOffsets: ListedSpec["offsets"] = dual(2, (program: Node, _read: ListedSource) =>
   offsetsIn(program)((node) => {
@@ -485,6 +489,8 @@ export const pluralOffsets: ListedSpec["offsets"] = dual(2, (program: Node, _rea
 
 /** Schema namespace calls and receivers rooted in a schema or the project's identity factory.
  * Receivers imported from arbitrary modules and computed options need type information.
+ *
+ * @category getters
  */
 export const messageOffsets: ListedSpec["offsets"] = dual(2, (program: Node, read: ListedSource) => {
   if (!/message/.test(read.source)) return []
@@ -561,7 +567,11 @@ const physicalUtility = (token: string) => {
   )
 }
 
-/** Read JSX class props, class builders, and named class/style maps. Runtime-generated class names are opaque. */
+/**
+ * Read JSX class props, class builders, and named class/style maps. Runtime-generated class names are opaque.
+ *
+ * @category getters
+ */
 export const directionOffsets: ListedSpec["offsets"] = dual(2, (program: Node, _read: ListedSource) => {
   const resolve = localValues(constants(program))
   const inLiteral = (part: Node) => {

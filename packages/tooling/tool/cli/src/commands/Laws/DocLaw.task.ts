@@ -314,7 +314,11 @@ export const documentationLedgers = Effect.fn("DocLaw.workspace")(function* (fla
   yield* print(A.flatten(findings))
 })
 
-/** Checks the workspace ledger after package extraction, or runs an explicit read or write. */
+/**
+ * Checks the workspace ledger after package extraction, or runs an explicit read or write.
+ *
+ * @category programs
+ */
 export const documentationLaw = (law: DocLaw) =>
   Effect.fn("DocLaw.run")(function* (flags: {
     readonly local: boolean

@@ -98,7 +98,11 @@ export const assertionsConfig = ".oxlintrc.assertions.jsonc"
  * @category constants
  */
 export const unsafeAssertFile = "packages/foundation/typing/unsafe-assert/src/unsafeAssert.ts"
-/** Approved library typing gaps, each exact reason counted within its source file. */
+/**
+ * Approved library typing gaps, each exact reason counted within its source file.
+ *
+ * @category constants
+ */
 export const unsafeAssertionsLedger = ledgerShard("unsafe-asserts")
 
 /** A number of calls an approval holds: one at least, since a reason at none comes off. */
@@ -258,7 +262,11 @@ export type UnsafeCall = Data.TaggedEnum<{
 export const UnsafeCall = Data.taggedEnum<UnsafeCall>()
 const indirectCall: UnsafeCall = UnsafeCall.Indirect()
 
-/** Reads calls to the unsafe helper, following named import aliases and namespace imports. */
+/**
+ * Reads calls to the unsafe helper, following named import aliases and namespace imports.
+ *
+ * @category getters
+ */
 export const unsafeCalls = (input: { readonly file: string; readonly source: string }): ReadonlyArray<UnsafeCall> => {
   const read = parsedAs(input)
   if (O.isNone(read.program)) return []
@@ -390,6 +398,8 @@ const nameOf = (node: unknown): O.Option<string> =>
  *
  * castUses({ file: "a.ts", source: 'import { cast } from "effect/Function"' }) // => [1]
  * ```
+ *
+ * @category getters
  */
 export const castUses = (input: { readonly file: string; readonly source: string }): ReadonlyArray<number> => {
   const read = parsedAs(input)
@@ -586,6 +596,8 @@ export const holdsAssertion = (input: { readonly file: string; readonly source: 
  *
  * countAssertions({ file: "a.ts", source: "export const a = (1 as number) as unknown" }) // => 2
  * ```
+ *
+ * @category getters
  */
 export const countAssertions = (input: { readonly file: string; readonly source: string }): number => {
   const read = parsedAs(input)
@@ -872,7 +884,11 @@ export const assertionsSentence: (finding: AssertionsFinding) => Line = Assertio
     )
 })
 
-/** The ledger's file, from the root. */
+/**
+ * The ledger's file, from the root.
+ *
+ * @category converting
+ */
 export const assertionsLedger = ledgerShard("assertions")
 
 /**
@@ -1054,6 +1070,8 @@ const literally = Str.replace(/[\\^$.*+?()[\]{}|/]/gu, "\\$&")
  * that starts with it, nor a path by a longer path that ends with it. Every place is tried, places that overlap
  * included, by one regular expression made from the path as literal text, read once over the text. An empty path
  * names nothing. Both sides are read as `holdsWords` reads them.
+ *
+ * @category predicates
  */
 export const holdsPath: {
   (path: string): (text: string) => boolean

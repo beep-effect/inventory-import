@@ -46,7 +46,11 @@ export interface OrDieRead {
   readonly unread: O.Option<{ readonly line: number; readonly unread: Unread }>
 }
 
-/** The members of `Effect` that make every failure a defect. */
+/**
+ * The members of `Effect` that make every failure a defect.
+ *
+ * @category constants
+ */
 export const orDieMembers: ReadonlyArray<string> = ["orDie", "orDieWith"]
 
 const nameOf = (node: unknown): O.Option<string> =>
@@ -75,6 +79,8 @@ const byLine: Order.Order<number> = Order.Number
  *
  * readOrDie({ file: "src/a.ts", source: "export const a = b.pipe(Effect.orDie)" }).found // => [1]
  * ```
+ *
+ * @category converting
  */
 export const readOrDie = (input: { readonly file: string; readonly source: string }): OrDieRead => {
   const { file, source } = input

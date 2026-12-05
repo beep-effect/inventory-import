@@ -450,6 +450,8 @@ const bareFolder = (dir: string): string => (Str.endsWith("/")(dir) ? Str.slice(
  *
  * targetFile({ dir: "example/", target: "./entry" }) // => "example/entry"
  * ```
+ *
+ * @category getters
  */
 export const targetFile = ({ dir, target }: { readonly dir: string; readonly target: string }): string =>
   `${bareFolder(dir)}/${Str.startsWith("./")(target) ? Str.slice(2)(target) : target}`
@@ -517,6 +519,8 @@ export const readKey = ({
  *
  * openedBy("web") // => ["value", "state", "rules", "screen", "atoms", "runtime", "data", "component", "browser"]
  * ```
+ *
+ * @category getters
  */
 export const openedBy = (layer: Layer): ReadonlyArray<string> =>
   A.map(
@@ -555,6 +559,8 @@ export const ownRow = (dir: string): O.Option<ReadonlyArray<string>> =>
  *
  * openedIn({ dir: "packages/foundation/ui-system/form", layer: "library" }) // => ["value", "rules", "atoms", "runtime", "browser"]
  * ```
+ *
+ * @category getters
  */
 export const openedIn = ({ dir, layer }: { readonly dir: string; readonly layer: Layer }): ReadonlyArray<string> =>
   O.match(ownRow(dir), {
@@ -573,6 +579,8 @@ export const openedIn = ({ dir, layer }: { readonly dir: string; readonly layer:
  *
  * openerOf({ dir: "packages/catalog/web", layer: "web" }) // => { who: "a web package", source: "Kinds.schema.ts, exportedBy" }
  * ```
+ *
+ * @category getters
  */
 export const openerOf = ({
   dir,
@@ -632,6 +640,8 @@ export const exactAdvice = ({
  *
  * keyLine('{\n  "exports": {\n    "./A": "./src/A.ts"\n  }\n}', "./A") // => 3
  * ```
+ *
+ * @category getters
  */
 export const keyLine: {
   (key: string): (text: string) => number

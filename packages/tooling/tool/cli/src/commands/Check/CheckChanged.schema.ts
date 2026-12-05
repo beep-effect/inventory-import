@@ -106,7 +106,11 @@ export declare namespace ChangedCheckPlan {
 const ChangedScope = LiteralKit(["Global", "None", "Some"])
 type ChangedScope = typeof ChangedScope.Type
 
-/** Plans one invocation; root laws always run whole because most read the whole tree and take seconds. */
+/**
+ * Plans one invocation; root laws always run whole because most read the whole tree and take seconds.
+ *
+ * @category constructors
+ */
 export const changedCheckPlan = (input: ChangedCheckInput): ChangedCheckPlan => {
   const changed = A.filter(input.packages, (pkg) => input.globalChange || A.contains(input.changedPackages, pkg.name))
   let affected = A.map(changed, (pkg) => pkg.name)
@@ -185,6 +189,8 @@ export declare namespace TurboPackages {
 /**
  * Bun removes `run`'s separator; restore it for this forwarding command while retaining its own help. A leading
  * `--base <commit>` is the command's own flag and stays before the separator.
+ *
+ * @category combinators
  */
 export const changedCheckArguments = (args: ReadonlyArray<string>): ReadonlyArray<string> => {
   if (A.join(A.take(args, 2), " ") !== "check changed" || args.length < 3) return args

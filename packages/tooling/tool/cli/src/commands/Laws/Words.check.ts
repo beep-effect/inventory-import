@@ -50,7 +50,11 @@ import type { UiPackage } from "./internal/uiPackages.ts"
 import { isUiFile, uiPackages } from "./internal/uiPackages.ts"
 import { WordsKind, readWords } from "./internal/wordsCode.ts"
 
-/** The ledger's file, from the root. */
+/**
+ * The ledger's file, from the root.
+ *
+ * @category constants
+ */
 export const wordsLedger = ledgerShard("words")
 
 /** The rule's home, from the root: every sentence points to it. */
@@ -182,6 +186,8 @@ export const wordsSentence: (finding: WordsFinding) => Line = WordsFinding.match
  * const ui = UiPackage.make({ dir: "packages/catalog/web/", layer: "web", folder: "packages/catalog/web/" })
  * isWordsRead([ui])("packages/catalog/web/src/Notices/Notices.rules.ts") // => true
  * ```
+ *
+ * @category predicates
  */
 export const isWordsRead =
   (packages: ReadonlyArray<UiPackage>) =>
@@ -239,6 +245,8 @@ const againstLedger =
  * const ui = UiPackage.make({ dir: "packages/client/", layer: "client", folder: "packages/client/" })
  * holdsTables([ui])("packages/client/src/SayError.rules.ts") // => false
  * ```
+ *
+ * @category predicates
  */
 export const holdsTables =
   (packages: ReadonlyArray<UiPackage>) =>

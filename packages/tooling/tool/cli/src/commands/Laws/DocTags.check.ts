@@ -11,7 +11,11 @@ import type { DocModel } from "@beep/doc-model/DocModel.schema"
 
 import type { DocPlace } from "./DocLaw.schema.ts"
 
-/** The refused tags in the model, one finding per occurrence. */
+/**
+ * The refused tags in the model, one finding per occurrence.
+ *
+ * @category getters
+ */
 export const docTags = (model: DocModel.Encoded): ReadonlyArray<DocPlace.Encoded> =>
   A.flatMap(model.modules, ({ file, diagnostics }) =>
     A.map(

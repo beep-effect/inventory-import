@@ -32,6 +32,8 @@ import type { StatementAt, StatementsRead } from "./tryCode.ts"
  *
  * isLeftOutBy([".agents/", "a/b.ts"])("a/b.ts") // => true
  * ```
+ *
+ * @category predicates
  */
 export const isLeftOutBy =
   (leftOut: ReadonlyArray<string>) =>
@@ -48,6 +50,8 @@ export const isLeftOutBy =
  *
  * notReadOf([".agents/", "a/b.ts"]) // => ".agents/ and a/b.ts are not read"
  * ```
+ *
+ * @category getters
  */
 export const notReadOf = (leftOut: ReadonlyArray<string>): string =>
   `${A.join(A.dropRight(leftOut, 1), ", ")} and ${A.join(A.takeRight(leftOut, 1), "")} are not read`
@@ -55,6 +59,8 @@ export const notReadOf = (leftOut: ReadonlyArray<string>): string =>
 /**
  * The fields of the findings every law of this shape has beside its own: nothing found, the refusal that heads the
  * lines, a listing git could not give, a comment that would turn the law off, and a file it did not read.
+ *
+ * @category getters
  */
 export const statementFindings = {
   Clean: {},

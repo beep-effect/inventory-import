@@ -42,6 +42,8 @@ import { exceptedIn, listedFiles, readListed } from "./internal/listed.ts"
 
 /**
  * The laws the sweep reads. After a law’s ledger is deleted, only the exceptions in its specification apply.
+ *
+ * @category constants
  */
 export const sweptSpecs: ReadonlyArray<ListedSpec> = [
   serviceShapeSpec,

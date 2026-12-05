@@ -107,6 +107,8 @@ export interface ListedSpec {
  *
  * exceptedIn({ exceptions: [{ file: "a.ts", places: 2, reason: "…" }] })("a.ts") // => 2
  * ```
+ *
+ * @category predicates
  */
 export const exceptedIn =
   (spec: Pick<ListedSpec, "exceptions">) =>
@@ -141,12 +143,20 @@ export const ledgerLawCases = {
   }
 }
 
-/** The fields that say how a file's standing moved and what to do. */
+/**
+ * The fields that say how a file's standing moved and what to do.
+ *
+ * @category constructors
+ */
 export const standingFindingFields = () => ({
   words: S.String.pipe(S.annotateKey({ description: "How it moved, and what to do" }))
 })
 
-/** The location and reason a law stopped reading a file. */
+/**
+ * The location and reason a law stopped reading a file.
+ *
+ * @category constructors
+ */
 export const unreadFindingCase = () => ({
   place: S.String.pipe(S.annotateKey({ description: "The file and line the law stopped at, as file:line" })),
   why: S.String.pipe(S.annotateKey({ description: "Why the law did not read the file, in words" }))
@@ -507,7 +517,11 @@ export const listedWithVendor = Effect.fn("listed.listedWithVendor")(function* (
   return Result.succeed({ code: code.stdout, vendor: vendor.stdout })
 })
 
-/** Keep each listed source path outside vendored packages, omitting declaration files. */
+/**
+ * Keep each listed source path outside vendored packages, omitting declaration files.
+ *
+ * @category getters
+ */
 export const ownListedFiles: {
   (vendored: ReadonlyArray<string>): (listed: ReadonlyArray<string>) => ReadonlyArray<string>
   (listed: ReadonlyArray<string>, vendored: ReadonlyArray<string>): ReadonlyArray<string>
@@ -540,7 +554,11 @@ type LedgerScope = Result.Result<
   ListedFinding.Ledger | ListedFinding.Unlisted
 >
 
-/** Read a required ledger, then list the code files the law checks against it. */
+/**
+ * Read a required ledger, then list the code files the law checks against it.
+ *
+ * @category programs
+ */
 export const readLedgerScope: {
   (keep: (file: string) => boolean): (path: string) => Effect.Effect<LedgerScope, RepoError, Repo>
   (path: string, keep: (file: string) => boolean): Effect.Effect<LedgerScope, RepoError, Repo>

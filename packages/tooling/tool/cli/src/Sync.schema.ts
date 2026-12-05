@@ -235,7 +235,11 @@ export declare namespace Plan {
   }
 }
 
-/** Several plans as one. */
+/**
+ * Several plans as one.
+ *
+ * @category combinators
+ */
 export const mergePlans = (plans: ReadonlyArray<Plan>): Plan =>
   Plan.make({
     checked: A.reduce(plans, 0, (sum, plan) => sum + plan.checked),

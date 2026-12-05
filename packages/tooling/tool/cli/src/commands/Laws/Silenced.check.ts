@@ -44,7 +44,11 @@ import type { Silencing } from "./internal/directives.ts"
 import { silencings } from "./internal/directives.ts"
 import { codeFiles } from "./internal/listed.ts"
 
-/** The folders the law reads, from the root, each with its closing slash. */
+/**
+ * The folders the law reads, from the root, each with its closing slash.
+ *
+ * @category constants
+ */
 export const silencedRead: ReadonlyArray<string> = ["apps/", "packages/"]
 
 /**
