@@ -55,6 +55,7 @@ it.effect(
         .run()
     )
     yield* Effect.promise(() => expect(readCapsule(db, receipt.capsuleSha256)).rejects.toThrow("differs"))
+    yield* Effect.promise(() => expect(storeCapsule(db, value)).rejects.toThrow("differs"))
     yield* Effect.promise(() => db.exec("DELETE FROM rehearsal_capsule WHERE part=3"))
     yield* Effect.promise(() => expect(readCapsule(db, receipt.capsuleSha256)).rejects.toThrow())
   }, Effect.scoped)

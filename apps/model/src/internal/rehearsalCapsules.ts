@@ -29,6 +29,8 @@ export const storeCapsule = async (db: D1Database, envelope: string) => {
       })
     )
   }
+  // An earlier partial transfer may already own a part. Publish the receipt only after readback.
+  await readCapsule(db, capsuleSha256)
   return { capsuleSha256, parts }
 }
 
