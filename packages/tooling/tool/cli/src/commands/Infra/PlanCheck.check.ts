@@ -19,7 +19,9 @@ import * as Effect from "effect/Effect"
 import * as Filter from "effect/Filter"
 import { pipe } from "effect/Function"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as Regex from "effect/RegExp"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -161,6 +163,127 @@ const named = (line: string) =>
     O.flatMap((found) => O.all({ resource: O.fromUndefinedOr(found[1]), action: decodeAction(found[2]) }))
   )
 
+const planPrefix = /^\[\d{2}:\d{2}:\d{2}\.\d{3}\] INFO: /
+const changes = A.filter(PlanAction.literals, (action) => !PlanAction.is.noop(action))
+const countLabel = new RegExp(String.raw`^([1-9]\d*) (to (?:${A.join(changes, "|")})|binding changes|tasks)$`)
+const readCount = S.decodeUnknownOption(S.NumberFromString.check(S.isInt(), S.isGreaterThan(0)))
+
+const bareLine = (line: string): string => pipe(line, Str.replace(/\r$/, ""), Str.replace(planPrefix, ""))
+
+const readSummary = (summary: string) => {
+  if (!Str.startsWith("Plan: ")(summary)) return O.none()
+  if (summary === "Plan: no changes" || summary === "Plan: no resources") return O.some(R.empty<string, number>())
+  const parsed = A.map(Str.split(", ")(Str.slice(6)(summary)), (part) =>
+    pipe(
+      Str.match(countLabel)(part),
+      O.flatMap((match) => O.all([O.fromUndefinedOr(match[2]), readCount(match[1])]))
+    )
+  )
+  const counts = A.getSomes(parsed)
+  const byLabel = R.fromEntries(counts)
+  return counts.length === parsed.length && counts.length === R.size(byLabel) ? O.some(byLabel) : O.none()
+}
+
+// Slashes separate namespace segments and follow a binding's parent FQN. A mode or former-name note is
+// rendered only on a resource, while a task has its own marker. Binding IDs can contain spaces (for example cron).
+const fqn = String.raw`[^/\[\]\r\n]+(?:/[^/\[\]\r\n]+)*`
+const resourceNotes = String.raw`( \((?:local|remote|local → live|live → local)\))?( \(renamed from ${fqn}\))?`
+const strictResourceLine = new RegExp(
+  String.raw`^\[(${fqn})\] (${A.join(PlanAction.literals, "|")}|unbind)${resourceNotes}$`
+)
+const strictTaskLine = new RegExp(String.raw`^\[(${fqn})\] (?:run|drop) \[action\]$`)
+
+const strictRow = (line: string) =>
+  O.orElse(
+    pipe(
+      Str.match(strictResourceLine)(line),
+      O.flatMap((m) =>
+        O.all({ resource: O.fromUndefinedOr(m[1]), action: O.fromUndefinedOr(m[2]) }).pipe(
+          O.map((row) => ({ ...row, noted: m[3] !== undefined || m[4] !== undefined }))
+        )
+      )
+    ),
+    () =>
+      Str.match(strictTaskLine)(line).pipe(
+        O.flatMap((m) => O.fromUndefinedOr(m[1])),
+        O.map((resource) => ({ resource, action: "task", noted: false }))
+      )
+  )
+
+const unreadable = (why: string): PlanFinding => PlanFinding.cases.Unreadable.make({ why })
+
+const strictRows = (lines: ReadonlyArray<string>) => {
+  const messages = A.map(lines, bareLine)
+  const summaryAt = A.findFirstIndex(messages, Str.startsWith("Plan:"))
+  if (O.isNone(summaryAt)) return Result.fail(unreadable('no line says "Plan:"'))
+  const [summary, ...body] = A.drop(messages, summaryAt.value)
+  const counts = O.flatMap(O.fromUndefinedOr(summary), readSummary)
+  if (O.isNone(counts)) return Result.fail(unreadable("invalid plan summary"))
+
+  const planLines = A.filter(body, Str.isNonEmpty)
+  const rows = A.filterMap(planLines, Filter.fromPredicateOption(strictRow))
+  if (rows.length !== planLines.length) return Result.fail(unreadable("unfamiliar or incomplete plan row"))
+  if (A.dedupe(A.map(rows, (row) => row.resource)).length !== rows.length) {
+    return Result.fail(unreadable("duplicate name in the plan"))
+  }
+
+  const firstTask = A.findFirstIndex(rows, (row) => row.action === "task")
+  if (O.exists(firstTask, (index) => A.some(A.drop(rows, index), (row) => row.action !== "task"))) {
+    return Result.fail(unreadable("a resource row follows the plan's tasks"))
+  }
+
+  // A row beneath a resource can be a binding or a namespaced resource. Bindings are printed immediately
+  // after their parent, beside other bindings of that parent. The summary reconciles the ambiguous counts.
+  const canBeBinding = A.map(
+    rows,
+    (row, index) =>
+      !row.noted &&
+      A.some(A.take(rows, index), (parent, parentIndex) => {
+        const childOfParent = Str.startsWith(parent.resource + "/")
+        return (
+          parent.action !== "task" &&
+          parent.action !== "unbind" &&
+          childOfParent(row.resource) &&
+          A.every(A.take(A.drop(rows, parentIndex + 1), index - parentIndex - 1), (sibling) =>
+            childOfParent(sibling.resource)
+          )
+        )
+      })
+  )
+  const terms = (label: string) => O.getOrElse(R.get(counts.value, label), () => 0)
+  const unbound = A.countBy(rows, (row) => row.action === "unbind")
+  const tasks = A.countBy(rows, (row) => row.action === "task")
+  const countsByAction = A.map(changes, (action) => {
+    const observed = A.countBy(rows, (row) => row.action === action)
+    const bindings = observed - terms("to " + action)
+    const possible =
+      PlanAction.is.create(action) || PlanAction.is.update(action)
+        ? A.filter(rows, (row, index) => row.action === action && canBeBinding[index] === true).length
+        : 0
+    return { bindings, possible }
+  })
+  const bindingChanges = unbound + A.reduce(countsByAction, 0, (total, item) => total + item.bindings)
+  if (
+    (summary === "Plan: no resources" && A.isReadonlyArrayNonEmpty(rows)) ||
+    (summary === "Plan: no changes" && A.isReadonlyArrayEmpty(rows)) ||
+    tasks !== terms("tasks") ||
+    bindingChanges !== terms("binding changes") ||
+    !A.every(countsByAction, ({ bindings, possible }) => bindings >= 0 && bindings <= possible) ||
+    A.some(rows, (row, index) => row.action === "unbind" && canBeBinding[index] !== true)
+  ) {
+    return Result.fail(unreadable("plan rows disagree with the summary"))
+  }
+
+  return Result.succeed(
+    A.filterMap(
+      rows,
+      Filter.fromPredicateOption(({ resource, action }) =>
+        O.map(decodeAction(action), (decoded) => ({ resource, action: decoded }))
+      )
+    )
+  )
+}
+
 /**
  * Reads a printed plan. No `Plan:` line is not a plan (the command failed, or its output changed); a plan that says
  * it changes something and names no resource is not one this can judge.
@@ -181,7 +304,11 @@ const inspectPlan = (input: { readonly printed: string; readonly requireExisting
   if (O.isNone(summary)) {
     return PlanFinding.cases.Unreadable.make({ why: 'no line says "Plan:"' })
   }
-  const resources = A.filterMap(lines, Filter.fromPredicateOption(named))
+  const parsed = input.requireExistingData
+    ? strictRows(lines)
+    : Result.succeed(A.filterMap(lines, Filter.fromPredicateOption(named)))
+  if (Result.isFailure(parsed)) return parsed.failure
+  const resources = parsed.success
   const empty = Str.includes("Plan: no resources")(summary.value)
   if (A.isReadonlyArrayEmpty(resources) && !empty) {
     return PlanFinding.cases.Unreadable.make({ why: "the plan names no resource" })

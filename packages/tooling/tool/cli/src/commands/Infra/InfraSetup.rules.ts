@@ -41,13 +41,25 @@ export const previewTokenName = "PREVIEW_CLOUDFLARE_API_TOKEN"
 /** The variable, in `op.env.local`, of the previews' account id. */
 export const previewAccountIdName = "PREVIEW_CLOUDFLARE_ACCOUNT_ID"
 
-/** The variable in `op.env.local` of the account-owned token for staging's Cloudflare account. */
+/**
+ * The variable in `op.env.local` of the account-owned token for staging's Cloudflare account.
+ *
+ * @category constants
+ */
 export const stagingTokenName = "STAGING_CLOUDFLARE_API_TOKEN"
 
-/** The variable in `op.env.local` of staging's Cloudflare account id. */
+/**
+ * The variable in `op.env.local` of staging's Cloudflare account id.
+ *
+ * @category constants
+ */
 export const stagingAccountIdName = "STAGING_CLOUDFLARE_ACCOUNT_ID"
 
-/** The variable in `op.env.local` of staging's own test account password. */
+/**
+ * The variable in `op.env.local` of staging's own test account password.
+ *
+ * @category constants
+ */
 export const stagingPasswordName = "STAGING_TEST_ACCOUNT_PASSWORD"
 
 /**

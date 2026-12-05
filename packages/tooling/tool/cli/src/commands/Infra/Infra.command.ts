@@ -170,8 +170,12 @@ export const infraExportCommand = Command.make(
       Flag.withDefault(false)
     ),
     previewProfile: flags.previewProfile,
+    legacyStaging: Flag.Boolean("legacy-staging").pipe(
+      Flag.withDescription("Read staging from the legacy preview account using --preview-profile"),
+      Flag.withDefault(false)
+    ),
     stagingProfile: Flag.String("staging-profile").pipe(
-      Flag.withDescription("The Alchemy profile for staging's account"),
+      Flag.withDescription("The Alchemy profile for the isolated staging account"),
       Flag.withDefault("inventory-staging")
     ),
     productionProfile: flags.productionProfile
@@ -182,7 +186,7 @@ export const infraExportCommand = Command.make(
     ): Effect.fn.Return<
       void,
       RepoError | DumpStopped | Config.ConfigError,
-      Workstation | FileSystem.FileSystem | Path.Path
+      Workstation | FileSystem.FileSystem | Path.Path | Repo
     > {
       // A dry run needs no home folder; a run without one stops with a sentence before it starts anything.
       const home = yield* Config.option(Config.String("HOME"))
@@ -198,7 +202,7 @@ export const infraExportCommand = Command.make(
     "Dump one stage's database into a private file under ~/inventory-dumps. Production export requires Benjamin's approval"
   ),
   Command.withDescription(
-    "Dump one stage's rows into a private file under `~/inventory-dumps`. Production export requires Benjamin's approval. Use `--dry-run` to print the steps without starting tools or writing files."
+    "Dump one stage's rows into a private file under `~/inventory-dumps`. Use `--legacy-staging` to select the pre-cutover staging source. Production export requires Benjamin's approval. Use `--dry-run` to print the steps without starting tools or writing files."
   ),
   example({
     words: "--stage staging --dry-run",

@@ -127,7 +127,7 @@ export const servicesWith = <E, R, ME, MR, SE, SR>(options: {
   readonly production: boolean
   /** Where the app's models run (`Models.ts`): over the service binding, or in this Worker's memory. */
   readonly models: Layer.Layer<Models, ME, MR>
-  /** The one session lookup: what the forwarding route checks a live read's address by, and the memory host reads. */
+  /** The session lookup shared by the app and the in-memory model host. */
   readonly sessions: Layer.Layer<SessionLookup, SE, SR>
 }) => {
   // The access context (its ports on D1 and the session answer) and the model.

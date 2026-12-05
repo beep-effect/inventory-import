@@ -46,6 +46,7 @@ import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
+import { addressedMemberHeader } from "@inventory/model-app/HostedModel"
 import { modelsOn, modelsWorker } from "@inventory/model-app/Models"
 import {
   ModelAllowanceGateway,
@@ -234,6 +235,34 @@ describe("the allowance's gateway over the binding to the model's Worker", () =>
   )
 
   it.effect(
+    "replaces a supplied address assertion with the route's member and strips it from a POST",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const seen = MutableRef.make<ReadonlyArray<O.Option<string>>>([])
+      const binding = answeredBy(
+        Effect.gen(function* () {
+          const { headers } = yield* HttpServerRequest.HttpServerRequest
+          MutableRef.update(seen, A.append(Headers.get(headers, addressedMemberHeader)))
+          return HttpServerResponse.empty({ status: 204 })
+        })
+      )
+      const context = yield* Layer.build(Models.overBinding(binding))
+      const models = Context.get(context, Models)
+      const headers = { [addressedMemberHeader]: "mem_supplied" }
+      const post = HttpServerRequest.fromWeb(
+        new Request(`http://localhost${modelRoutePrefix}/usage/member`, { method: "POST", headers })
+      )
+      const upgrade = HttpServerRequest.fromWeb(
+        new Request(`http://localhost${modelRoutePrefix}/usage/member/${ana.id}`, {
+          headers: { ...headers, upgrade: "websocket" }
+        })
+      )
+      yield* models.member({ model: "usage", request: post, addressedMember: O.none() })
+      yield* models.member({ model: "usage", request: upgrade, addressedMember: O.some(ana.id) })
+      expect(MutableRef.get(seen)).toEqual([O.none(), O.some(ana.id)])
+    }, Effect.scoped)
+  )
+
+  it.effect(
     "answers a failed model call with 502 and logs its tag without request values",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const marker = "model-request-marker@example.test"
@@ -258,7 +287,7 @@ describe("the allowance's gateway over the binding to the model's Worker", () =>
         ])
       )
       const answer = yield* models
-        .member({ model: "usage", request, pageMember: O.none() })
+        .member({ model: "usage", request, addressedMember: O.none() })
         .pipe(Effect.provideContext(logging))
       expect(answer.status).toBe(502)
       const logged = A.join(lines, "\n")

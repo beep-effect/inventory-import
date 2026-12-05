@@ -304,6 +304,35 @@ it.live(
   }, Effect.scoped)
 )
 
+it.live(
+  "a refused model upgrade keeps its live-read payload out of trace names and attributes",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Scope.Scope> {
+    const recording = recordingTracer()
+    const served = yield* serving(O.some(() => Effect.succeed(recording.tracer)))
+    const supplied = "private-live-read"
+    const read = yield* S.encodeEffect(S.fromJsonString(S.Unknown))({ id: "request", tag: supplied, payload: {} })
+    const address = new URL(`${testOrigin}/api/model/usage/member/mem_dana`)
+    address.searchParams.set("read", read)
+    const answer = yield* served.serve(new Request(address, { headers: { upgrade: "websocket" } }))
+    expect(answer.status).toBe(400)
+    yield* settled(served.pending)
+    const spans = recording.spans()
+    const requestSpan = A.findFirst(spans, (span) => span.attributes.has("url.query"))
+    assertSome(
+      O.map(requestSpan, (span) => span.attributes.get("url.query")),
+      "read=REDACTED"
+    )
+    expect(
+      A.some(
+        spans,
+        (span) =>
+          Str.includes(supplied)(span.name) ||
+          A.some(A.fromIterable(span.attributes), ([, value]) => Str.includes(supplied)(String(value)))
+      )
+    ).toBe(false)
+  }, Effect.scoped)
+)
+
 // The scope a request's exporters live in is opened by hand, since it is closed after the request's fiber has ended
 // (src/server/RequestTelemetry.service.ts). So each way a request can end without an answer is checked to close it.
 

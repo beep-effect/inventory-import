@@ -6,9 +6,9 @@
  * day). Nothing here names how the lookup reads a session, so the site's Worker, which runs the models in memory under
  * plain Vite, puts this same session in front of them over its own lookup (`apps/inventory/src/server/Models.service.ts`).
  * A call is judged on its own headers: the session cookie names the member, and the page's member header, which the
- * site's Worker forwards with it, can only refuse. The verdict's end is set as the call's expiry, so a pushed read is
- * judged again within a minute at most, and never past the session's end ("One minute at most", the same day); a
- * command and a one-off read are judged on every call, so the expiry does nothing for them.
+ * site's Worker forwards with it, can only refuse. The member from a live read's address can only refuse as well.
+ * A pushed read is judged again within a minute and never past the session's end ("One minute at most", the same
+ * day). Commands and one-off reads are judged on every call.
  *
  * The one thing not to break: nothing here names who acts from a header or a payload. The member comes from the
  * session, and every span and log line inside the call carries the member's ids and role, never a name or an email.
@@ -35,17 +35,20 @@ import * as CatalogActor from "@inventory/catalog-domain/Actor/Actor.context"
 import * as CatalogSessionMiddleware from "@inventory/catalog-domain/Actor/Session.middleware"
 import { ActingAgent, actingAgentHeader } from "@inventory/catalog-domain/Actor/values/ActingAgent.value"
 import { asSuggester } from "@inventory/catalog-domain/Suggestion/Suggestions.handler"
-import type { NotSignedIn } from "@inventory/kernel/AccessError"
+import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
+import { MemberId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { Actor, CurrentActor } from "@inventory/usage-domain/Actor/Actor.context"
 import { Session } from "@inventory/usage-domain/Actor/Session.middleware"
 
+import { addressedMemberHeader } from "./HostedModel.schema.ts"
+
 /**
  * The verdict on a call's headers, its end set as the call's expiry: a pushed read is closed at `until` and judged
- * again, so a session that ends, or a member removed from the organization, is noticed within a minute. A command and
- * a one-off read have no expiry, and setting it does nothing for them.
+ * again, so a session that ends, or a member removed from the organization, is noticed within a minute. The
+ * gateway's addressed member can only narrow the verdict, before a live read is authorized.
  *
  * @category behaviour
  */
@@ -54,6 +57,10 @@ export const verdictOn = Effect.fn("Usage.verdictOn")(function* (
 ): Effect.fn.Return<SessionVerdict, NotSignedIn | StorageUnavailable, SessionLookup> {
   const sessions = yield* SessionLookup
   const verdict = yield* sessions.verdictOf(headers)
+  const addressed = Headers.get(headers, addressedMemberHeader)
+  if (O.isSome(addressed) && !O.contains(MemberId.makeOption(addressed.value), verdict.member.id)) {
+    return yield* NotSignedIn.make({ detail: AccessReason.cases.AnotherMember.make({}), cause: "AnotherMember" })
+  }
   yield* Domain.setExpiry(verdict.until.pipe(DateTime.toEpochMillis))
   return verdict
 })

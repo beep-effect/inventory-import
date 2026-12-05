@@ -471,7 +471,11 @@ const cloudflareWithReferences = (input: {
 export const asPreviews = (script: string): Call =>
   cloudflareWithReferences({ script, token: previewTokenName, account: previewAccountIdName })
 
-/** A call under 1Password with staging's account and token under cf's names. */
+/**
+ * A call under 1Password with staging's account and token under cf's names.
+ *
+ * @category programs
+ */
 export const asStaging = (script: string): Call =>
   cloudflareWithReferences({ script, token: stagingTokenName, account: stagingAccountIdName })
 

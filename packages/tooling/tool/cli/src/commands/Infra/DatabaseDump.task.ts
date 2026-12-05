@@ -31,10 +31,19 @@ import { diagnosticPath } from "@beep/cli-help/DiagnosticPath"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { RepoError } from "../../Cli.errors.ts"
+import { Repo } from "../../Repo.service.ts"
 import { readLine } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
-import { outranking } from "./InfraSetup.rules.ts"
-import { CloudflareId, StageName } from "./InfraSetup.schema.ts"
+import {
+  envFilesFor,
+  namesIn,
+  outranking,
+  previewAccountIdName,
+  previewTokenName,
+  stagingAccountIdName,
+  stagingTokenName
+} from "./InfraSetup.rules.ts"
+import { BunEnv, CloudflareId, StageName } from "./InfraSetup.schema.ts"
 import { Workstation } from "./Workstation.service.ts"
 
 /**
@@ -216,7 +225,7 @@ export const dumpTables = (listed: ReadonlyArray<ListedTable>): ReadonlyArray<st
 const insertInto = /^INSERT INTO "([^"]+)"/
 
 /**
- * The tables with a row too long for D1 to load back, each with how many: a restore leaves those rows out.
+ * The tables with a row too long for D1 to load back, each with how many: its import requires another way to transfer those rows.
  *
  * @category rules
  */
@@ -245,6 +254,7 @@ export class DumpRequest extends S.Opaque<DumpRequest, { readonly brand: unique 
     stage: StageName.pipe(S.annotateKey({ description: "The stage whose database is exported" })),
     dryRun: S.Boolean.pipe(S.annotateKey({ description: "Print the steps without taking a dump" })),
     previewProfile: S.String.pipe(S.annotateKey({ description: "The profile for preview stages" })),
+    legacyStaging: S.Boolean.pipe(S.annotateKey({ description: "Read staging from the legacy preview account" })),
     stagingProfile: S.String.pipe(S.annotateKey({ description: "The profile for staging" })),
     productionProfile: S.String.pipe(S.annotateKey({ description: "The profile for production" })),
     home: S.Option(S.String).pipe(
@@ -259,6 +269,7 @@ export declare namespace DumpRequest {
     readonly stage: string
     readonly dryRun: boolean
     readonly previewProfile: string
+    readonly legacyStaging: boolean
     readonly stagingProfile: string
     readonly productionProfile: string
     /** His home folder: dumps go under it and nowhere else. A dry run needs none. */
@@ -273,13 +284,21 @@ export declare namespace DumpRequest {
  */
 export type DumpOptions = DumpRequest.Encoded
 
-type StageProfiles = Pick<DumpOptions, "stage" | "previewProfile" | "stagingProfile" | "productionProfile">
+type StageProfiles = Pick<
+  DumpOptions,
+  "stage" | "previewProfile" | "legacyStaging" | "stagingProfile" | "productionProfile"
+>
 
 const profileFor = (options: StageProfiles): string => {
   if (options.stage === "prod") return options.productionProfile
-  if (options.stage === "staging") return options.stagingProfile
+  if (options.stage === "staging" && !options.legacyStaging) return options.stagingProfile
   return options.previewProfile
 }
+
+const accountSettingFor = (options: StageProfiles) =>
+  options.legacyStaging ? previewAccountIdName : stagingAccountIdName
+
+const tokenSettingFor = (options: StageProfiles) => (options.legacyStaging ? previewTokenName : stagingTokenName)
 
 // The pinned state CLI opens the configured store with Alchemy's placeholder stage and the supplied profile,
 // then reads the resource path. The app's staging deploy gate applies to builds for the actual staging stage.
@@ -311,15 +330,19 @@ const wrangler: {
 export const dumpDryRun = (options: DumpOptions): ReadonlyArray<string> => [
   "Dry run: nothing is started and nothing is written. A run would do these steps, in this order:",
   ...(options.stage === "staging"
-    ? ["Staging requires its Alchemy profile. Unset any generic Cloudflare credentials before running the export."]
+    ? [
+        `Staging uses ${accountSettingFor(options)} and ${tokenSettingFor(options)} for Alchemy and Wrangler. Unset generic Cloudflare credentials before running the export.`
+      ]
     : []),
   `1. Ask you whether to take it: the file will hold every person's email and password hash and every item of ${options.stage}.`,
   `2. Read the database's name and account from the state store (the record holds no secret): bunx ${A.join(stateRead(options), " ")}`,
   `3. List its tables: env CLOUDFLARE_ACCOUNT_ID=<account> bunx wrangler d1 execute <database> --remote --json --command "${tablesQuery}"`,
-  "   wrangler uses its own login (bunx wrangler whoami): this command starts no login and reads no token.",
+  ...(options.stage === "staging"
+    ? ["   The staging state record must name the account configured for this export before Wrangler runs."]
+    : ["   Wrangler uses its own login (bunx wrangler whoami). This command starts no login and reads no token."]),
   `4. Make ~/${dumpFolder} readable by you alone, and in it an empty file ${options.stage}-<time>.sql readable by you alone.`,
   `5. Export the rows, with your terminal, stopped after ${Duration.toMinutes(exportLimit)} minutes: env CLOUDFLARE_ACCOUNT_ID=<account> bunx wrangler d1 export <database> --remote --no-schema --table <each table but the search index's, SQLite's and the migrations' ledger> --output ~/${dumpFolder}/${options.stage}-<time>.sql`,
-  "6. Say where the file is, which rows are too long for D1 to load back, and that it is yours to delete. Nothing is uploaded.",
+  "6. Say where the file is and which rows need another way to transfer. Nothing is uploaded.",
   'How to load it into a new stage: docs/operations.md, "A dump of a stage\'s database".'
 ]
 
@@ -332,6 +355,58 @@ const failed: {
   )
 )
 
+const stagingAccountFor = Effect.fn("Infra.stagingExportAccount")(function* (input: {
+  readonly accountSetting: string
+  readonly tokenSetting: string
+}): Effect.fn.Return<string, DumpStopped, FileSystem.FileSystem | Repo> {
+  const repo = yield* Repo
+  const fs = yield* FileSystem.FileSystem
+  const mode = yield* Config.schema(BunEnv).pipe(
+    Effect.mapError(() => DumpStopped.make({ message: "Could not read NODE_ENV. Nothing was exported." }))
+  )
+  const fileNames = yield* Effect.forEach(
+    envFilesFor(mode.NODE_ENV),
+    Effect.fnUntraced(function* (file): Effect.fn.Return<ReadonlyArray<string>, DumpStopped> {
+      const location = repo.join(repo.root, file)
+      return yield* Effect.flatMap(fs.exists(location), (exists) =>
+        exists ? Effect.map(fs.readFileString(location), namesIn) : Effect.succeed([])
+      ).pipe(Effect.mapError(() => DumpStopped.make({ message: `Could not check ${file}. Nothing was exported.` })))
+    }),
+    { concurrency: 1 }
+  )
+  const overrides = yield* Effect.filter(
+    outranking([]),
+    (name) =>
+      Config.option(Config.Redacted(name)).pipe(
+        Effect.mapBoth({
+          onSuccess: (value) => O.isSome(value) || A.some(fileNames, (names) => A.contains(names, name)),
+          onFailure: () => DumpStopped.make({ message: `Could not check ${name}. Nothing was exported.` })
+        })
+      ),
+    { concurrency: 1 }
+  )
+  if (A.isReadonlyArrayNonEmpty(overrides)) {
+    return yield* stop(
+      `Unset ${A.join(overrides, ", ")} in the shell and root environment files for the staging export. Nothing was exported.`
+    )
+  }
+  const account = yield* Config.schema(CloudflareId, input.accountSetting).pipe(
+    Effect.mapError(() =>
+      DumpStopped.make({
+        message: `Supply ${input.accountSetting} through the selected credential provider. Nothing was exported.`
+      })
+    )
+  )
+  yield* Config.schema(S.Redacted(S.Trimmed.check(S.isNonEmpty())), input.tokenSetting).pipe(
+    Effect.mapError(() =>
+      DumpStopped.make({
+        message: `Supply ${input.tokenSetting} through the selected credential provider. Nothing was exported.`
+      })
+    )
+  )
+  return account
+})
+
 /**
  * Takes the dump, or prints its steps.
  *
@@ -339,13 +414,16 @@ const failed: {
  */
 export const databaseDump = Effect.fn("Infra.databaseDump")(function* (
   input: DumpOptions
-): Effect.fn.Return<void, RepoError | DumpStopped, Workstation | FileSystem.FileSystem | Path.Path> {
+): Effect.fn.Return<void, RepoError | DumpStopped, Workstation | FileSystem.FileSystem | Path.Path | Repo> {
   const workstation = yield* Workstation
   const options = yield* S.decodeEffect(DumpRequest)(input).pipe(
     Effect.catchTag("SchemaError", () =>
       stop(`"${input.stage}" is no stage's name: lower-case letters, digits, - and _. Nothing was started.`)
     )
   )
+  if (options.legacyStaging && options.stage !== "staging") {
+    return yield* stop("Use --legacy-staging with --stage staging. Nothing was exported.")
+  }
   if (options.dryRun) {
     return yield* Effect.forEach(dumpDryRun(options), workstation.say, { concurrency: 1, discard: true })
   }
@@ -354,26 +432,28 @@ export const databaseDump = Effect.fn("Infra.databaseDump")(function* (
       "HOME is not set, so there is no home folder to put the dump in. Set HOME to your home folder and run it again. Nothing was started."
     )
   }
-  if (options.stage === "staging") {
-    const overrides = yield* Effect.filter(
-      outranking([]),
-      (name) =>
-        Config.option(Config.Redacted(name)).pipe(
-          Effect.mapBoth({
-            onSuccess: O.isSome,
-            onFailure: () => DumpStopped.make({ message: `Could not check ${name}. Nothing was exported.` })
-          })
-        ),
-      { concurrency: 1 }
-    )
-    if (A.isReadonlyArrayNonEmpty(overrides)) {
-      return yield* stop(
-        `Unset ${A.join(overrides, ", ")} for the staging export. Alchemy reads these credentials before the ${options.stagingProfile} profile. Nothing was exported.`
-      )
-    }
-  }
-  const home = options.home.value
   const fs = yield* FileSystem.FileSystem
+  const accountSetting = accountSettingFor(options)
+  const tokenSetting = tokenSettingFor(options)
+  const staging = options.stage === "staging"
+  // Both tools inherit only the chosen pair under Cloudflare's credential names. Values never enter argv.
+  const invocation = ([command, args]: readonly [string, ReadonlyArray<string>]): [string, ReadonlyArray<string>] =>
+    staging
+      ? [
+          "sh",
+          [
+            "-c",
+            `export CLOUDFLARE_API_TOKEN="\${${tokenSetting}:?}" CLOUDFLARE_ACCOUNT_ID="\${${accountSetting}:?}"; exec "$@"`,
+            "staging-export",
+            command,
+            ...args
+          ]
+        ]
+      : [command, args]
+  const expectedAccount = yield* staging
+    ? Effect.asSome(stagingAccountFor({ accountSetting, tokenSetting }))
+    : Effect.succeedNone
+  const home = options.home.value
   const path = yield* Path.Path
 
   const agreed = yield* workstation.confirm(
@@ -383,7 +463,7 @@ export const databaseDump = Effect.fn("Infra.databaseDump")(function* (
     return yield* stop("No dump was taken: the question was answered no, or there was no terminal to ask at.")
   }
 
-  const record = yield* workstation.ask("bunx", stateRead(options))
+  const record = yield* workstation.ask(...invocation(["bunx", stateRead(options)]))
   if (record.code !== 0) {
     return yield* failed("The state store", record.stderr)
   }
@@ -396,12 +476,20 @@ export const databaseDump = Effect.fn("Infra.databaseDump")(function* (
   )
   const { accountId, databaseName } = database.attr
 
+  if (O.exists(expectedAccount, (expected) => accountId !== expected)) {
+    return yield* stop("The staging state record belongs to a different Cloudflare account. Nothing was exported.")
+  }
   const listing = yield* workstation.ask(
-    "env",
-    wrangler(["execute", databaseName, "--remote", "--json", "--command", tablesQuery], accountId)
+    ...invocation([
+      "env",
+      wrangler(["execute", databaseName, "--remote", "--json", "--command", tablesQuery], accountId)
+    ])
   )
   if (listing.code !== 0) {
-    return yield* failed("wrangler (is it logged in to this account? bunx wrangler whoami)", listing.stderr)
+    return yield* failed(
+      staging ? "Wrangler in the selected staging account" : "Wrangler (check bunx wrangler whoami)",
+      listing.stderr
+    )
   }
   const listed = yield* S.decodeEffect(TableListing)(listing.stdout).pipe(
     Effect.catchTag("SchemaError", () => stop("wrangler's list of the tables could not be read. Nothing was written."))
@@ -443,19 +531,21 @@ export const databaseDump = Effect.fn("Infra.databaseDump")(function* (
     )
   const exported = yield* workstation
     .hand(
-      "env",
-      wrangler(
-        [
-          "export",
-          databaseName,
-          "--remote",
-          "--no-schema",
-          ...A.flatMap(tables, (table) => ["--table", table]),
-          "--output",
-          file
-        ],
-        accountId
-      )
+      ...invocation([
+        "env",
+        wrangler(
+          [
+            "export",
+            databaseName,
+            "--remote",
+            "--no-schema",
+            ...A.flatMap(tables, (table) => ["--table", table]),
+            "--output",
+            file
+          ],
+          accountId
+        )
+      ])
     )
     .pipe(
       Effect.timeoutOption(exportLimit),
@@ -508,10 +598,12 @@ export const databaseDump = Effect.fn("Infra.databaseDump")(function* (
       ...A.map(
         tooLongToRestore(dump),
         ({ table, rows: long }) =>
-          `${long} rows of ${table} are longer than D1 loads back (${longestStatement} bytes a statement): a restore leaves them out.`
+          `${long} rows of ${table} are longer than D1 loads back (${longestStatement} bytes a statement): use a transfer that preserves these rows before cutover.`
       ),
       "It holds no schema, no search index and no migrations' ledger: a new stage has those from its own deploy.",
-      `It holds every person's email and password hash. Delete it when it has served: rm ${saidFile}`
+      staging
+        ? "It holds every person's email and password hash. Keep it private and retain it until transfer and recovery have been verified."
+        : `It holds every person's email and password hash. Delete it when it has served: rm ${saidFile}`
     ],
     workstation.say,
     { concurrency: 1, discard: true }

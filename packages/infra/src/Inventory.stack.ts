@@ -153,6 +153,7 @@ export const LinkedWorktree = Context.Reference<O.Option<string>>($I.id("LinkedW
  */
 export const inventory = Effect.gen(function* () {
   const plan = yield* InfraStage
+  const staging = StagePlan.guards.Staging(plan)
   const path = yield* Path.Path
   const app = path.resolve(import.meta.dirname, "../../../apps/inventory")
 
@@ -161,7 +162,7 @@ export const inventory = Effect.gen(function* () {
   const database = yield* Cloudflare.D1.Database("Database", {
     migrations: path.join(app, "migrations"),
     importFiles: A.map(plan.seeds, (seed) => path.join(app, "seeds", `${seed}.sql`))
-  })
+  }).pipe(Alchemy.RemovalPolicy.protect(staging))
 
   // Decision I3: minted once and kept in Alchemy's state. Losing the state signs every person out. A personal stage
   // takes the one it is given (`GivenSignInSecret`), so its state, kept in memory but for the database's record, never
@@ -248,16 +249,14 @@ export const inventory = Effect.gen(function* () {
               : Output.map(minted.text, Redacted.value)
         }))
       ),
-    Given: () => {
-      const staging = StagePlan.guards.Staging(plan)
-      return secretOf(staging ? stagingPasswordVariable : previewPasswordVariable).pipe(
+    Given: () =>
+      secretOf(staging ? stagingPasswordVariable : previewPasswordVariable).pipe(
         Effect.flatMap((given) => Effect.fromResult(givenTestPassword({ stage: plan.stage, given }))),
         Effect.map((password) => ({
           secret: O.some(password),
           shown: staging ? "the staging password; never shown" : "the one every preview shares; never shown"
         }))
       )
-    }
   })
 
   // The model's Worker: no `workers.dev` address and no domain on any stage, so the binding below is the only way
@@ -288,6 +287,8 @@ export const inventory = Effect.gen(function* () {
         )
       : O.none()
   const models = yield* ModelWorker.pipe(
+    // The Worker provider also uses this policy to refuse in-place deletion of a Durable Object class.
+    Alchemy.RemovalPolicy.protect(staging),
     Effect.provideService(ModelWorkerName, named("model")),
     Effect.provideService(
       ModelWorkerEnv,

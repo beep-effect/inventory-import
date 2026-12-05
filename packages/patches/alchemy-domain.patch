@@ -1721,3 +1721,37 @@ index 8da1040..a7292f2 100644
      default:
        return undefined;
    }
+Package: @alchemy.run/domain
+Applies-to: vendor/alchemy/alchemy.run-domain-480c28e.tgz
+Upstream: not yet reported
+Why: Unknown live reads put the supplied RPC tag in the server span name before the API refuses them.
+Remove-when: Unknown live reads use a bounded span name without the request's tag.
+Test: test/alchemy-domain/10-bound-live-read-span-names/LiveReadSpanNames.test.ts
+
+diff --git a/lib/Api.js b/lib/Api.js
+--- a/lib/Api.js
++++ b/lib/Api.js
+@@ -437,7 +437,8 @@
+     // A live read continues the trace of the client that opened it, like an RPC call.
+     (effect) => Effect.flatMap(HttpServerRequest, (request) => {
+         const live = liveRequestOf(request);
+-        return effect.pipe(Effect.withSpan(`Domain.read ${live?.tag ?? "unknown"}`, {
++        const tag = live && reads.has(live.tag) ? live.tag : "unknown";
++        return effect.pipe(Effect.withSpan(`Domain.read ${tag}`, {
+             kind: "server",
+             ...(live?.traceId && live.spanId
+                 ? {
+diff --git a/src/Api.ts b/src/Api.ts
+--- a/src/Api.ts
++++ b/src/Api.ts
+@@ -1207,8 +1207,9 @@
+     (effect) =>
+       Effect.flatMap(HttpServerRequest, (request) => {
+         const live = liveRequestOf(request);
++        const tag = live && reads.has(live.tag) ? live.tag : "unknown";
+         return effect.pipe(
+-          Effect.withSpan(`Domain.read ${live?.tag ?? "unknown"}`, {
++          Effect.withSpan(`Domain.read ${tag}`, {
+             kind: "server",
+             ...(live?.traceId && live.spanId
+               ? {

@@ -35,6 +35,7 @@ import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { CurrentActor } from "@inventory/usage-domain/Actor/Actor.context"
 
+import { addressedMemberHeader } from "../src/HostedModel.schema.ts"
 import { asCatalogMember, asCatalogServerCall, asSessionMember, verdictOn } from "../src/Session.layer.ts"
 
 const ana = Member.make({
@@ -108,6 +109,27 @@ layer(anaUntilAMinuteOn)("the usage model's Session on the one session lookup", 
       const verdict = yield* verdictOn(Headers.empty).pipe(Effect.provideService(CurrentExpiry, expiry))
       expect(verdict.member).toEqual(ana)
       expect(expiry.at).toBe(aMinuteOn.pipe(DateTime.toEpochMillis))
+    })
+  )
+
+  it.effect(
+    "refuses a live read whose address belongs to a different membership before setting the expiry",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, NotSignedIn | StorageUnavailable, SessionLookup> {
+      const expiry: Expiry = { at: undefined }
+      const address = Headers.fromInput({ [addressedMemberHeader]: vic.id })
+      const expected = O.some(
+        NotSignedIn.make({ detail: AccessReason.cases.AnotherMember.make({}), cause: "AnotherMember" })
+      )
+      const usage = yield* Effect.exit(asSessionMember(Effect.succeed("read"), address))
+      const catalog = yield* Effect.exit(asCatalogMember(Effect.succeed("read"), address))
+      expect([Exit.findErrorOption(usage), Exit.findErrorOption(catalog)]).toEqual([expected, expected])
+      const judged = yield* verdictOn(address).pipe(Effect.provideService(CurrentExpiry, expiry), Effect.exit)
+      expect(Exit.findErrorOption(judged)).toEqual(expected)
+      expect(expiry.at).toBeUndefined()
+      const ownAddress = Headers.fromInput({ [addressedMemberHeader]: ana.id })
+      const ownUsage = yield* asSessionMember(Effect.succeed("read"), ownAddress)
+      const ownCatalog = yield* asCatalogMember(Effect.succeed("read"), ownAddress)
+      expect([ownUsage, ownCatalog]).toEqual(["read", "read"])
     })
   )
 

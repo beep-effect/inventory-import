@@ -19,17 +19,20 @@ import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as FileSystem from "effect/FileSystem"
 import { dual } from "effect/Function"
+import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type { PlatformError } from "effect/PlatformError"
 import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as TestClock from "effect/testing/TestClock"
 
 import { RepoError } from "../src/Cli.errors.ts"
+import { Repo } from "../src/Repo.service.ts"
 import type { DumpStopped } from "../src/commands/Infra/DatabaseDump.task.ts"
 import {
   ListedTable,
@@ -47,6 +50,7 @@ import { Workstation, workstationAnswer } from "../src/commands/Infra/Workstatio
 import { json } from "./support/tree.ts"
 
 const account = "0123456789abcdef0123456789abcdef"
+const legacyAccount = "fedcba9876543210fedcba9876543210"
 const record = json({
   status: "created",
   attr: { databaseName: "inventory-staging-database-1a2b", accountId: account }
@@ -139,7 +143,7 @@ const standIn: {
   const ask: WorkstationShape["ask"] = dual(2, (self: string, args: ReadonlyArray<string>) =>
     Effect.sync(() => {
       said(w, `ask: ${line(self, args)}`)
-      return self === "bunx" ? w.current.state : w.current.tables
+      return A.contains(args, "alchemy") ? w.current.state : w.current.tables
     })
   )
   const quiet: WorkstationShape["quiet"] = dual(2, (_self: string, _args: ReadonlyArray<string>) =>
@@ -169,6 +173,7 @@ const standIn: {
 })
 
 const options = {
+  legacyStaging: false,
   stage: "staging",
   dryRun: false,
   previewProfile: "inventory-preview",
@@ -176,7 +181,41 @@ const options = {
   productionProfile: "inventory-production"
 }
 
-/** Runs a dump in a home folder of its own; what stopped it, and the files left in the dumps' folder. */
+const fixtures = (input: {
+  readonly root: string
+  readonly path: Path.Path
+  readonly shell?: Readonly<Record<string, string>> | undefined
+}) =>
+  Layer.mergeAll(
+    Layer.mock(Repo)({
+      root: input.root,
+      cwd: input.root,
+      join: input.path.join,
+      relative: dual(2, (self: string, from: string) => input.path.relative(from, self)),
+      dirname: input.path.dirname,
+      resolve: input.path.resolve,
+      normalize: input.path.normalize,
+      json: () => () => Effect.die(NotAsked.make({ message: "a dump reads dotenv as text" }))
+    }),
+    ConfigProvider.layer(
+      ConfigProvider.fromEnv({
+        preserveEmptyStrings: true,
+        env: {
+          STAGING_CLOUDFLARE_ACCOUNT_ID: account,
+          STAGING_CLOUDFLARE_API_TOKEN: "synthetic-staging-token",
+          PREVIEW_CLOUDFLARE_ACCOUNT_ID: legacyAccount,
+          PREVIEW_CLOUDFLARE_API_TOKEN: "synthetic-preview-token",
+          ...input.shell
+        }
+      })
+    )
+  )
+
+type RunOptions = Partial<typeof options> & {
+  readonly shell?: Readonly<Record<string, string>>
+  readonly dotenv?: Readonly<Record<string, string>>
+}
+
 /** What a dump left: what stopped it, its home folder, the dumps' folder, the files in it and whether it is there. */
 interface Dumped {
   readonly stopped: O.Option<string>
@@ -188,23 +227,31 @@ interface Dumped {
 
 const run: {
   (
-    over: Partial<typeof options>
+    over: RunOptions
   ): (self: MutableRef.MutableRef<World>) => Effect.Effect<Dumped, PlatformError, FileSystem.FileSystem | Path.Path>
   (
     self: MutableRef.MutableRef<World>,
-    over: Partial<typeof options>
+    over: RunOptions
   ): Effect.Effect<Dumped, PlatformError, FileSystem.FileSystem | Path.Path>
 } = dual(
   2,
   Effect.fn("run")(function* (
     w: MutableRef.MutableRef<World>,
-    over: Partial<typeof options>
+    over: RunOptions
   ): Effect.fn.Return<Dumped, PlatformError, FileSystem.FileSystem | Path.Path | Scope.Scope> {
     const fs = yield* FileSystem.FileSystem
     const path = yield* Path.Path
     const home = yield* fs.makeTempDirectoryScoped({ prefix: "dump-home-" })
-    const stopped = yield* databaseDump({ ...options, ...over, home: O.some(home) }).pipe(
+    const { shell, dotenv = {}, ...request } = over
+    yield* Effect.forEach(
+      R.toEntries(dotenv),
+      ([name, content]) => fs.writeFileString(path.join(home, name), content),
+      { concurrency: 1, discard: true }
+    )
+    const context = yield* Layer.build(fixtures({ root: home, path, shell }))
+    const stopped = yield* databaseDump({ ...options, ...request, home: O.some(home) }).pipe(
       Effect.provideService(Workstation, standIn(w, fs)),
+      Effect.provideContext(context),
       Effect.match({ onFailure: (error) => O.some(error.message), onSuccess: () => O.none<string>() })
     )
     const folder = path.join(home, "inventory-dumps")
@@ -213,6 +260,11 @@ const run: {
     return { stopped, home, folder, files, there }
   }, Effect.scoped)
 )
+
+const stagingShell =
+  'sh -c export CLOUDFLARE_API_TOKEN="${STAGING_CLOUDFLARE_API_TOKEN:?}" CLOUDFLARE_ACCOUNT_ID="${STAGING_CLOUDFLARE_ACCOUNT_ID:?}"; exec "$@" staging-export'
+const legacyShell =
+  'sh -c export CLOUDFLARE_API_TOKEN="${PREVIEW_CLOUDFLARE_API_TOKEN:?}" CLOUDFLARE_ACCOUNT_ID="${PREVIEW_CLOUDFLARE_ACCOUNT_ID:?}"; exec "$@" staging-export'
 
 const started = (w: MutableRef.MutableRef<World>) =>
   A.filter(w.current.log, (entry) => Str.startsWith("ask: ")(entry) || Str.startsWith("hand: ")(entry))
@@ -283,17 +335,10 @@ layer(NodeServices.layer)("a dump of a stage's database", (it) => {
     "ambient Cloudflare credentials cannot override the staging profile",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError, FileSystem.FileSystem | Path.Path> {
       const w = world()
-      const result = yield* run(w, {}).pipe(
-        Effect.provideService(
-          ConfigProvider.ConfigProvider,
-          ConfigProvider.fromEnv({
-            env: { CLOUDFLARE_API_TOKEN: "synthetic-token" }
-          })
-        )
-      )
+      const result = yield* run(w, { shell: { CLOUDFLARE_API_TOKEN: "synthetic-token" } })
       assertSome(
         result.stopped,
-        "Unset CLOUDFLARE_API_TOKEN for the staging export. Alchemy reads these credentials before the inventory-staging profile. Nothing was exported."
+        "Unset CLOUDFLARE_API_TOKEN in the shell and root environment files for the staging export. Nothing was exported."
       )
       expect(started(w)).toEqual([])
       expect(result.there).toBe(false)
@@ -301,9 +346,75 @@ layer(NodeServices.layer)("a dump of a stage's database", (it) => {
   )
 
   it.effect(
+    "active root dotenv files are checked, including empty and export-prefixed generic assignments",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError, FileSystem.FileSystem | Path.Path> {
+      const w = world()
+      const result = yield* run(w, {
+        shell: { NODE_ENV: "development" },
+        dotenv: {
+          ".env": "CLOUDFLARE_ACCOUNT_ID=\n",
+          ".env.development": "export CLOUDFLARE_API_TOKEN = fake-token\n",
+          ".env.local": "CLOUDFLARE_API_KEY=''\n",
+          ".env.production": "CLOUDFLARE_EMAIL=not-loaded@example.test\n"
+        }
+      })
+      assertSome(
+        result.stopped,
+        "Unset CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN, CLOUDFLARE_API_KEY in the shell and root environment files for the staging export. Nothing was exported."
+      )
+      expect(w.current.log).toEqual([])
+      expect(result.there).toBe(false)
+    })
+  )
+
+  it.effect(
+    "an empty generic shell assignment is refused and a missing dedicated token starts nothing",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError, FileSystem.FileSystem | Path.Path> {
+      const empty = world()
+      const emptyResult = yield* run(empty, { shell: { CLOUDFLARE_ACCOUNT_ID: "" } })
+      assertSome(
+        emptyResult.stopped,
+        "Unset CLOUDFLARE_ACCOUNT_ID in the shell and root environment files for the staging export. Nothing was exported."
+      )
+      const missing = world()
+      const missingResult = yield* run(missing, { shell: { STAGING_CLOUDFLARE_API_TOKEN: "" } })
+      assertSome(
+        missingResult.stopped,
+        "Supply STAGING_CLOUDFLARE_API_TOKEN through the selected credential provider. Nothing was exported."
+      )
+      expect([...empty.current.log, ...missing.current.log]).toEqual([])
+    })
+  )
+
+  it.effect(
+    "changing the preview profile cannot select the legacy source",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError, FileSystem.FileSystem | Path.Path> {
+      const w = world()
+      const result = yield* run(w, { previewProfile: "inventory-staging" })
+      assertNone(result.stopped)
+      expect(A.head(started(w))).toEqual(
+        O.some(`ask: ${stagingShell} bunx alchemy state read inventory/staging/Database --profile inventory-staging`)
+      )
+    })
+  )
+
+  it.effect(
+    "a state record from the other account stops before either Wrangler operation",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError, FileSystem.FileSystem | Path.Path> {
+      const w = world()
+      const result = yield* run(w, { legacyStaging: true })
+      assertSome(
+        result.stopped,
+        "The staging state record belongs to a different Cloudflare account. Nothing was exported."
+      )
+      expect(A.length(started(w))).toBe(1)
+      expect(result.there).toBe(false)
+    })
+  )
+
+  it.effect(
     "an explicitly selected legacy profile can read staging's source database",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError, FileSystem.FileSystem | Path.Path> {
-      const legacyAccount = "fedcba9876543210fedcba9876543210"
       const legacyDatabase = "legacy-staging-database"
       const w = world({
         state: workstationAnswer({
@@ -312,13 +423,13 @@ layer(NodeServices.layer)("a dump of a stage's database", (it) => {
           code: 0
         })
       })
-      const result = yield* run(w, { stagingProfile: "inventory-preview" })
+      const result = yield* run(w, { legacyStaging: true })
       assertNone(result.stopped)
       expect(A.take(started(w), 2)).toEqual([
-        "ask: bunx alchemy state read inventory/staging/Database --profile inventory-preview",
-        `ask: env CLOUDFLARE_ACCOUNT_ID=${legacyAccount} bunx wrangler d1 execute ${legacyDatabase} --remote --json --command ${tablesQuery}`
+        `ask: ${legacyShell} bunx alchemy state read inventory/staging/Database --profile inventory-preview`,
+        `ask: ${legacyShell} env CLOUDFLARE_ACCOUNT_ID=${legacyAccount} bunx wrangler d1 execute ${legacyDatabase} --remote --json --command ${tablesQuery}`
       ])
-      const exportPrefix = `hand: env CLOUDFLARE_ACCOUNT_ID=${legacyAccount} bunx wrangler d1 export ${legacyDatabase} --remote --no-schema --table item --table user --output `
+      const exportPrefix = `hand: ${legacyShell} env CLOUDFLARE_ACCOUNT_ID=${legacyAccount} bunx wrangler d1 export ${legacyDatabase} --remote --no-schema --table item --table user --output `
       expect(O.exists(A.last(started(w)), Str.startsWith(exportPrefix))).toBe(true)
     })
   )
@@ -346,7 +457,11 @@ layer(NodeServices.layer)("a dump of a stage's database", (it) => {
       const w = world()
       const result = yield* Effect.gen(function* () {
         const home = yield* fs.makeTempDirectoryScoped({ prefix: "dump-home-" })
-        yield* databaseDump({ ...options, home: O.some(home) }).pipe(Effect.provideService(Workstation, standIn(w, fs)))
+        const context = yield* Layer.build(fixtures({ root: home, path }))
+        yield* databaseDump({ ...options, home: O.some(home) }).pipe(
+          Effect.provideService(Workstation, standIn(w, fs)),
+          Effect.provideContext(context)
+        )
         const folder = path.join(home, "inventory-dumps")
         const file = path.join(folder, "staging-1970-01-01T000000Z.sql")
         return {
@@ -364,9 +479,9 @@ layer(NodeServices.layer)("a dump of a stage's database", (it) => {
         )
       )
       expect(started(w)).toEqual([
-        "ask: bunx alchemy state read inventory/staging/Database --profile inventory-staging",
-        `ask: env CLOUDFLARE_ACCOUNT_ID=${account} bunx wrangler d1 execute inventory-staging-database-1a2b --remote --json --command ${tablesQuery}`,
-        `hand: env CLOUDFLARE_ACCOUNT_ID=${account} bunx wrangler d1 export inventory-staging-database-1a2b --remote --no-schema --table item --table user --output ${result.file}`
+        `ask: ${stagingShell} bunx alchemy state read inventory/staging/Database --profile inventory-staging`,
+        `ask: ${stagingShell} env CLOUDFLARE_ACCOUNT_ID=${account} bunx wrangler d1 execute inventory-staging-database-1a2b --remote --json --command ${tablesQuery}`,
+        `hand: ${stagingShell} env CLOUDFLARE_ACCOUNT_ID=${account} bunx wrangler d1 export inventory-staging-database-1a2b --remote --no-schema --table item --table user --output ${result.file}`
       ])
       expect(result.files).toEqual(["staging-1970-01-01T000000Z.sql"])
       expect(result.folderMode).toBe(0o700)
@@ -374,9 +489,9 @@ layer(NodeServices.layer)("a dump of a stage's database", (it) => {
       expect(result.text).toBe(dumpText)
       expect(A.filter(w.current.log, Str.startsWith("say: "))).toEqual([
         `say: A dump of staging is in ~/inventory-dumps/staging-1970-01-01T000000Z.sql: 3 rows of 2 tables, readable by you alone. Nothing was uploaded.`,
-        `say: 1 rows of importChunk are longer than D1 loads back (${longestStatement} bytes a statement): a restore leaves them out.`,
+        `say: 1 rows of importChunk are longer than D1 loads back (${longestStatement} bytes a statement): use a transfer that preserves these rows before cutover.`,
         "say: It holds no schema, no search index and no migrations' ledger: a new stage has those from its own deploy.",
-        `say: It holds every person's email and password hash. Delete it when it has served: rm ~/inventory-dumps/staging-1970-01-01T000000Z.sql`
+        "say: It holds every person's email and password hash. Keep it private and retain it until transfer and recovery have been verified."
       ])
     })
   )
@@ -431,7 +546,7 @@ layer(NodeServices.layer)("a dump of a stage's database", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError, FileSystem.FileSystem | Path.Path> {
       const refused = world({ tables: workstationAnswer({ stdout: "", stderr: "Not logged in.\n", code: 1 }) })
       const first = yield* run(refused, {})
-      assertTrue(O.exists(first.stopped, Str.includes("bunx wrangler whoami")))
+      assertTrue(O.exists(first.stopped, Str.includes("Wrangler in the selected staging account")))
       const odd = world({
         tables: workstationAnswer({
           stdout: json([{ results: [{ name: "item --remote", sql: "CREATE TABLE x" }] }]),
@@ -560,8 +675,12 @@ layer(NodeServices.layer)("a dump of a stage's database", (it) => {
       const w = world({ ends: O.none(), onExport: () => Deferred.succeed(exporting, undefined) })
       const files = yield* Effect.gen(function* () {
         const home = yield* fs.makeTempDirectoryScoped({ prefix: "dump-home-" })
+        const context = yield* Layer.build(fixtures({ root: home, path }))
         const fiber = yield* Effect.forkChild(
-          databaseDump({ ...options, home: O.some(home) }).pipe(Effect.provideService(Workstation, standIn(w, fs)))
+          databaseDump({ ...options, home: O.some(home) }).pipe(
+            Effect.provideService(Workstation, standIn(w, fs)),
+            Effect.provideContext(context)
+          )
         )
         yield* Deferred.await(exporting)
         yield* Fiber.interrupt(fiber)

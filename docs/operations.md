@@ -126,8 +126,7 @@ The guard knows the database by the stack's name for it, `Database`
 (`packages/infra/src/Inventory.stack.ts`), and the model's Worker by its own, `ModelWorker`
 (`apps/model/src/ModelWorker.main.ts`); its test reads both files, so a rename there fails `bun run check`. Not seen: what
 a real stage's printed plan says of a Worker whose objects would be lost; the lines the test holds are the renderer's
-shape with the Worker's name in them. A Durable Object class removed from a Worker that is only updated is not seen
-by this guard either.
+shape with the Worker's name in them. A printed Worker update can contain a class removal. Staging also applies Alchemy removal protection to the model Worker and D1 database. The provider checks class deletion during an in-place Worker update.
 
 ## Who may open a preview
 
@@ -240,11 +239,16 @@ A production export requires Benjamin's approval for that export. See the [stand
 bun run beep infra export --stage staging
 ```
 
-For an approved transfer from the legacy staging account, use `--staging-profile inventory-preview` and verify that Wrangler selects that same source account. The default staging profile addresses the isolated destination. Unset generic Cloudflare credentials before a staging export. For profiles backed by named preview and staging environment variables, run the export under `op run --env-file packages/infra/env/op.env.local --` so each profile can resolve its own credentials. This command covers D1 only.
+For an authorized D1 export, load the account ID and token references for the selected stage:
+
+```bash
+op run --env-file packages/infra/env/op.env.local -- bun run beep infra export --stage staging --legacy-staging
+```
+
+This reads the legacy source using the preview pair. Omit `--legacy-staging` to select the isolated destination. `--preview-profile` and `--staging-profile` select Alchemy profile names independently of that choice. Unset generic Cloudflare credentials in the shell and active root dotenv files. The export maps the selected pair into both tools' environments and compares the state record with the expected account before reading tables. The isolated Alchemy profile can be empty. The token stays in 1Password. This command covers D1 only.
 
 It asks first, reads the database's name and account from the state store, lists the tables, and hands the
-terminal to `wrangler d1 export` for at most 15 minutes. `wrangler` uses its own login, so `bunx wrangler whoami`
-must show the stage's account first. The file is `~/inventory-dumps/<stage>-<time>.sql`, readable by him alone in
+terminal to `wrangler d1 export` for at most 15 minutes. For stages using the workstation's Wrangler login, check that `bunx wrangler whoami` shows the intended account first. The file is `~/inventory-dumps/<stage>-<time>.sql`, readable by him alone in
 a folder readable by him alone; an export that fails or is stopped leaves no file. Nothing is uploaded anywhere.
 The command ends by naming the file and how to delete it: delete it when it has served.
 `--dry-run` prints the steps and starts nothing, and leaves the database untouched.
@@ -255,6 +259,8 @@ ledger: D1 refuses to export a database that has a full-text index unless the ta
 database has all three from its own migrations.
 
 ### Loading a dump into a new stage
+
+The recipe below is for a disposable stage with an empty destination. For isolated staging, follow the [continuity plan](../goals/security-audit/PLAN.md#staging-cutover). Its migrations and seeds create organization and account rows with fixed IDs. Reconcile those rows during the rehearsal. Preserve every open import and its uploaded chunks, including records that exceed D1's per-statement limit. Keep deployment disabled until both the database and Durable Objects match the source checkpoint.
 
 1. Deploy the new stage. Its database then has every table, the search index, the triggers that fill it and the
    ledger, and no rows of the app's. Load before anyone signs in to it.

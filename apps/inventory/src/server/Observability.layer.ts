@@ -11,15 +11,17 @@ import * as UrlParams from "effect/http/UrlParams"
 import * as Logging from "@beep/observability/Logging"
 
 import { typedItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
+import { modelLiveReadParam } from "@inventory/model-app/HostedModel"
 
 /**
  * The query parameters whose value a request's span writes as `REDACTED`: Effect's own (cloud signatures), and the
- * ones a person types into, named by the contract that declares them. A custom list replaces Effect's, so its
+ * ones that carry user input or a model live-read payload, named by the contract that declares them. A custom list replaces Effect's, so its
  * defaults are listed first.
  */
 export const RedactedParams = Layer.succeed(UrlParams.CurrentRedactedNames, [
   ...UrlParams.CurrentRedactedNames.defaultValue(),
   ...typedItemQueryParams,
+  modelLiveReadParam,
   "row"
 ])
 

@@ -957,6 +957,7 @@
         "@types/commonmark": "0.27.10",
         "@types/node": "catalog:",
         "@types/pako": "2.0.4",
+        "alchemy": "2.0.0-beta.88-480c28e",
         "vitest": "catalog:",
       },
     },

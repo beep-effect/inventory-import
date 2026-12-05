@@ -52,6 +52,20 @@ export declare namespace HostedModel {
 }
 
 /**
+ * The model gateway's internal assertion of the member in a live read's address.
+ *
+ * @category constants
+ */
+export const addressedMemberHeader = "x-model-addressed-member"
+
+/**
+ * The query parameter containing the model transport's serialized live read.
+ *
+ * @category constants
+ */
+export const modelLiveReadParam = "read"
+
+/**
  * Which of a model's two APIs a path's second segment names.
  *
  * @category schemas

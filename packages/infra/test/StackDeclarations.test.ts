@@ -691,6 +691,8 @@ layer(
       expect(resourceProps(stack, "Database")).toMatchObject({
         importFiles: [path.join(seeds, "organizations.sql"), path.join(seeds, "accounts.sql")]
       })
+      expect(stack.resources.Database).toHaveProperty("RemovalPolicy", "destroy")
+      expect(stack.resources.ModelWorker).toHaveProperty("RemovalPolicy", "destroy")
       expect(stack.resources).not.toHaveProperty("AuthTrialProject")
       expect(stack.resources).not.toHaveProperty("AuthDatabase")
       expect(stack.resources).not.toHaveProperty("AuthSender")
@@ -865,6 +867,21 @@ layer(
     env: { STAGING_TEST_ACCOUNT_PASSWORD: repoSettings.STAGING_TEST_ACCOUNT_PASSWORD }
   })
 )("staging inventory without a collector", (it) => {
+  it.effect(
+    "protects the database and model Worker from removal",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Config.ConfigError,
+      Effect.Services<typeof inventoryForStage> | Alchemy.Stack
+    > {
+      yield* inventoryForStage
+      const stack = yield* Alchemy.Stack
+      expect(stack.resources.Database).toHaveProperty("RemovalPolicy", "protect")
+      expect(stack.resources.ModelWorker).toHaveProperty("RemovalPolicy", "protect")
+      expect(stack.resources.Website).toHaveProperty("RemovalPolicy", "destroy")
+    })
+  )
+
   it.effect(
     "declares no destination and hands the Worker no collector",
     Effect.fnUntraced(function* (): Effect.fn.Return<

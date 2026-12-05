@@ -99,6 +99,7 @@ layer(services)("infra, as it stops", (it) => {
       | ChildProcessSpawner.ChildProcessSpawner
       | FileSystem.FileSystem
       | Path.Path
+      | Repo
       | Stdio.Stdio
       | Terminal.Terminal
       | Workstation
@@ -136,6 +137,7 @@ layer(homeless)("infra export, with no HOME", (it) => {
       | ChildProcessSpawner.ChildProcessSpawner
       | FileSystem.FileSystem
       | Path.Path
+      | Repo
       | Stdio.Stdio
       | Terminal.Terminal
       | Workstation
@@ -149,6 +151,7 @@ layer(homeless)("infra export, with no HOME", (it) => {
           stage: "prod",
           dryRun: true,
           previewProfile: "inventory-preview",
+          legacyStaging: false,
           stagingProfile: "inventory-staging",
           productionProfile: "inventory-production",
           home: O.none()
@@ -166,6 +169,7 @@ layer(homeless)("infra export, with no HOME", (it) => {
       | ChildProcessSpawner.ChildProcessSpawner
       | FileSystem.FileSystem
       | Path.Path
+      | Repo
       | Stdio.Stdio
       | Terminal.Terminal
       | Workstation

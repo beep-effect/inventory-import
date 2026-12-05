@@ -15,9 +15,17 @@ import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
 
+import type { ActionLike } from "alchemy/Action"
+import { formatPlanLines } from "alchemy/Cli/LoggingCli"
+import * as Plan from "alchemy/Plan"
+import type { ProviderService } from "alchemy/Provider"
+import type { ResourceLike } from "alchemy/Resource"
+import type { State } from "alchemy/State"
+import { inMemoryState } from "alchemy/State"
 import { ts } from "ts-morph"
 
 import type { RepoError } from "../src/Cli.errors.ts"
@@ -82,6 +90,107 @@ const printed = (...lines: ReadonlyArray<string>) =>
     A.map(lines, (line) => `[18:00:00.000] INFO: ${line}`),
     "\n"
   )
+
+const rendererPlan = (empty: Plan.Plan) => {
+  const provider: ProviderService = {
+    list: () => Effect.succeed([]),
+    reconcile: () => Effect.succeed({}),
+    delete: () => Effect.void
+  }
+  const resource = (fqn: string): ResourceLike => ({
+    Type: "PlanCheckFixture",
+    FQN: fqn,
+    LogicalId: A.lastNonEmpty(Str.split("/")(fqn)),
+    Props: {},
+    Attributes: {},
+    Binding: undefined,
+    Providers: undefined,
+    Lookup: undefined,
+    Namespace: undefined,
+    RemovalPolicy: "destroy",
+    Adopt: undefined,
+    Mode: undefined,
+    RequiresImplementation: undefined,
+    FormerFqns: undefined
+  })
+  const task: ActionLike = {
+    Kind: "action",
+    Type: "PlanCheckFixture",
+    Namespace: undefined,
+    FQN: "Model/Backfill",
+    LogicalId: "Backfill",
+    Input: {},
+    Captures: {},
+    Run: () => Effect.void,
+    Output: undefined
+  }
+  const pending = (resource: ResourceLike): Plan.Create => ({
+    action: "create",
+    resource,
+    provider,
+    mode: undefined,
+    downstream: [],
+    bindings: [],
+    props: {},
+    state: undefined
+  })
+  const kept = (resource: ResourceLike): Plan.NoopUpdate => ({
+    resource,
+    provider,
+    action: "noop",
+    mode: "live",
+    downstream: [],
+    bindings: [],
+    state: {
+      status: "created",
+      resourceType: "PlanCheckFixture",
+      namespace: undefined,
+      fqn: resource.FQN,
+      logicalId: resource.LogicalId,
+      instanceId: "fixture",
+      providerVersion: 0,
+      downstream: [],
+      bindings: [],
+      props: {},
+      attr: {}
+    }
+  })
+  const plan: Plan.Plan = {
+    ...empty,
+    resources: {
+      Database: kept(resource("Database")),
+      ModelWorker: {
+        ...kept(resource("ModelWorker")),
+        bindings: [
+          { sid: "Cron(0 0 * * *)", action: "create", data: {} },
+          { sid: "Old", action: "delete", data: {} }
+        ]
+      },
+      Namespace: kept(resource("Namespace")),
+      "Namespace/Worker": pending(resource("Namespace/Worker")),
+      "Namespace/New": {
+        ...kept(resource("Namespace/New")),
+        action: "update",
+        mode: "local",
+        props: {},
+        renamedFrom: ["Namespace/Old", "Namespace/Before"]
+      }
+    },
+    actions: {
+      "Model/Backfill": {
+        kind: "action",
+        def: task,
+        downstream: [],
+        action: "run",
+        state: undefined,
+        input: {},
+        forced: false
+      }
+    },
+    defaultMode: "live"
+  }
+  return printed(...formatPlanLines(plan))
+}
 
 const unchanged = printed("Plan: no changes", "[Database] noop", "[SignInSecret] noop", "[Website] noop")
 const update = printed("Plan: 1 to update", "[Database] noop", "[SignInSecret] noop", "[Website] update")
@@ -201,7 +310,7 @@ describe("a printed plan", () => {
       {
         "database-create.txt": printed("Plan: 1 to create", "[Database] create", "[ModelWorker] noop"),
         "model-create.txt": printed("Plan: 1 to create", "[Database] noop", "[ModelWorker] create"),
-        "database-adopt.txt": printed("Plan: no changes", "[Database] adopted", "[ModelWorker] noop"),
+        "database-adopt.txt": printed("Plan: 1 to adopted", "[Database] adopted", "[ModelWorker] noop"),
         "missing-model.txt": unchanged,
         "missing-database.txt": printed("Plan: no changes", "[ModelWorker] noop"),
         "kept-data.txt": printed("Plan: 1 to update", "[Database] noop", "[ModelWorker] update")
@@ -228,6 +337,36 @@ describe("a printed plan", () => {
     )
   )
 
+  it.effect("staging refuses malformed, ambiguous and inconsistent plans", () => {
+    const kept = ["[Database] noop", "[ModelWorker] noop"]
+    const files = {
+      "summary.txt": printed("Plan: something changed", ...kept),
+      "second-summary.txt": printed("Plan: no changes", ...kept, "Plan: no changes"),
+      "duplicate-database.txt": printed("Plan: no changes", ...kept, "[Database] noop"),
+      "duplicate-model.txt": printed("Plan: no changes", ...kept, "[ModelWorker] noop"),
+      "unknown-row.txt": printed("Plan: no changes", ...kept, "[Website] retire"),
+      "truncated-row.txt": printed("Plan: 1 to update", ...kept, "[Website] up"),
+      "truncated-plan.txt": printed("Plan: 1 to update", ...kept),
+      "unexpected-change.txt": printed("Plan: no changes", ...kept, "[Website] update"),
+      "truncated-binding.txt": printed("Plan: 1 binding changes", ...kept),
+      "truncated-task.txt": printed("Plan: 1 tasks", ...kept, "[Backfill] run"),
+      "orphan-binding.txt": printed("Plan: 1 binding changes", ...kept, "[Website/Old] unbind"),
+      "unexpected-task.txt": printed("Plan: no changes", ...kept, "[Backfill] run [action]"),
+      "database-task.txt": printed("Plan: 1 tasks", "[ModelWorker] noop", "[Database] run [action]")
+    }
+    return inTree(
+      files,
+      Effect.forEach(
+        R.keys(files),
+        (file) =>
+          Effect.map(planCheck({ file, requireExistingData: true }), (findings) =>
+            expect(PlanFinding.guards.Unreadable(findings[0]), file).toBe(true)
+          ),
+        { discard: true, concurrency: 1 }
+      )
+    )
+  })
+
   it.effect("reads the plan from the file the workflow wrote it to", () =>
     inTree(
       { "plan.txt": replaced },
@@ -235,6 +374,28 @@ describe("a printed plan", () => {
         expect(findings).toEqual([PlanFinding.cases.LosesDatabase.make({ action: "replace" })])
       )
     )
+  )
+})
+
+layer(inMemoryState())("the pinned Alchemy formatter", (it) => {
+  it.effect(
+    "staging accepts bindings, tasks, namespaces and mode notes",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, State> {
+      const empty = yield* Plan.make({
+        name: "plan-check-fixture",
+        stage: "staging",
+        resources: {},
+        bindings: {},
+        actions: {},
+        output: undefined
+      })
+      yield* inTree(
+        { "plan.txt": rendererPlan(empty) },
+        Effect.map(planCheck({ file: "plan.txt", requireExistingData: true }), (findings) =>
+          expect(render(planSentence)(findings).failed).toBe(false)
+        )
+      )
+    })
   )
 })
 
