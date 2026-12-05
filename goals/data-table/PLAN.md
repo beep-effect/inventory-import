@@ -63,17 +63,19 @@ asks:
 - `dual` and `identity`: `Page` takes only its item schema and its caller names it; `bounded` is dual over a stated
   range; the constraints' `between` takes one range record.
 - `schema-types`: each recursive union writes its members in its `suspend`, so its type is `typeof X.Type`.
-- `locale-format`: an instant's parts in a zone are read with `DateTime`, not `Intl`.
+- `locale-format`: an instant's parts in a zone are read with `DateTime`, and the printer writes numbers, dates in a
+  zone and times from now through the reader's `Formatters`, which `@beep/locale` gained for it (`number`, `dateIn`,
+  `relative`, with `NumberOptions`, `NumberStyle`, `DateShape` and `RelativeUnit`;
+  [decision](../../explorations/data-table/decisions/2026-12-05-beep-locale-formatters-print-the-ports-values.md)).
+  `FormatContext` carries `Formatters` in place of a locale and a zone.
+- `block-files`: the files drop their kind endings (above).
 
 The label rule ([decision](../../explorations/data-table/decisions/2026-12-05-a-columns-label-is-its-fields-title-and-spanish-comes-from-a-catalogue.md)):
 `propertyLabel` gives a `PropertyLabel`, `Titled` with the field's title as written or `Named` with the property's
 name, tested in `test/PropertyLabel.test.ts`. The screen writes a name in sentence case (the experiment's
 `defaultLabel`). The Spanish words catalogue in `@beep/locale` is wired in step 3, with the screens.
 
-Left for Benjamin before the pull request:
-
-- `locale-format` (3): the port's number, date and relative-time printing calls `Intl` with the rule's own options,
-  which `@beep/locale`'s `Formatters` does not offer.
+Every law of the package and of `@beep/locale` is at zero.
 
 ## Step 7's list
 
