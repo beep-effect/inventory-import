@@ -35,6 +35,7 @@ import { defaultLabel } from "./Label.rules.ts"
 import type { ColumnName, Metadata, Present, PropertyDescription, PropertyReader } from "./Metadata.rules.ts"
 import { isBlank } from "./Order.rules.ts"
 import { Level } from "./values/Level.value.ts"
+import { OffersLevel } from "./values/OffersLevel.value.ts"
 
 /**
  * What an override may take away. It can never add an offer, so it can never offer what the policy forbids.
@@ -234,11 +235,21 @@ const entryFor = (kit: Kit, definition: PropertyDefinition): O.Option<ValueEntry
 const matchingType = (entry: O.Option<ValueEntry>, tag: PropertyTypeKind): O.Option<ValueEntry> =>
   O.filter(entry, (found) => found.type.dataType === tag)
 
-const offersFrom = (kit: Kit, tag: PropertyTypeKind, entry: O.Option<ValueEntry>): Offers =>
+// Which level gives the offers: the value type's entry where it says them, else the floor's for the data type.
+const offersLevelOf = (entry: O.Option<ValueEntry>): OffersLevel =>
   entry.pipe(
     O.flatMap((found) => found.offers),
-    O.getOrElse(() => kit.offersByDataType(tag))
+    O.match({
+      onSome: (offers) => OffersLevel.cases.FromValueType.make({ offers }),
+      onNone: () => OffersLevel.cases.FromDataType.make({})
+    })
   )
+
+const offersFrom = (kit: Kit, tag: PropertyTypeKind, level: OffersLevel): Offers =>
+  OffersLevel.match(level, {
+    FromValueType: ({ offers }) => offers,
+    FromDataType: () => kit.offersByDataType(tag)
+  })
 
 /**
  * The offers a property inherits before a column takes any of them away.
@@ -250,7 +261,7 @@ export const inheritedOffers: {
   (kit: Kit, definition: PropertyDefinition): Offers
 } = dual(2, (kit: Kit, definition: PropertyDefinition): Offers => {
   const tag = definition.dataType.type
-  return offersFrom(kit, tag, matchingType(entryFor(kit, definition), tag))
+  return offersFrom(kit, tag, offersLevelOf(matchingType(entryFor(kit, definition), tag)))
 })
 
 /**
@@ -302,8 +313,8 @@ export const resolveReader: {
         )
       : []
   )
-  const typeOffers = O.flatMap(byType, (entry) => entry.offers)
-  const lower = offersFrom(kit, tag, byType)
+  const offersLevel = offersLevelOf(byType)
+  const lower = offersFrom(kit, tag, offersLevel)
   const required = property.definition.presence === "Required"
   // The column's own values: of its data type, and one of its codes where the property lists them (a literal union
   // such as the category). The reader gives `A` only for such a value, so a value this admits is read as `A`; a typed
@@ -499,10 +510,15 @@ export const resolveReader: {
     sortable: orderable[tag],
     from: {
       // A value type made known without an entry is drawn by the floor's cell (through its schema's guard).
-      cell: drawsItself || O.isSome(format) ? "Property" : O.isSome(typeOffers) ? "ValueType" : "DataType",
+      cell:
+        drawsItself || O.isSome(format)
+          ? "Property"
+          : OffersLevel.guards.FromValueType(offersLevel)
+            ? "ValueType"
+            : "DataType",
       offers: O.isSome(O.fromUndefinedOr(override.without))
         ? "Property"
-        : O.isSome(typeOffers)
+        : OffersLevel.guards.FromValueType(offersLevel)
           ? "ValueType"
           : "DataType"
     },
