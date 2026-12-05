@@ -263,6 +263,51 @@ export declare namespace PropertyType {
 // -----------------------------------------------------------------------------
 
 /**
+ * Where a property's label comes from: the title its field gives, shown as written, or its name.
+ *
+ * **Details**
+ *
+ * `Titled` holds the field's title annotation as written ("SKU" stays "SKU"). `Named` holds the property's name, which
+ * the screen writes in sentence case (`quantityOnHand` reads "Quantity on hand"), or says from its words catalogue in
+ * the reader's language.
+ *
+ * **Example** (A titled property and a named one)
+ *
+ * ```ts
+ * import { PropertyApiName } from "@beep/table-schema/Identifier.model"
+ * import { PropertyLabel } from "@beep/table-schema/Property.model"
+ *
+ * const sku = PropertyLabel.cases.Titled.make({ title: "SKU" })
+ * const quantity = PropertyLabel.cases.Named.make({ name: PropertyApiName.make("quantityOnHand") })
+ * const facts = [PropertyLabel.guards.Titled(sku), PropertyLabel.guards.Named(quantity)]
+ * facts // => [true, true]
+ * ```
+ *
+ * @category models
+ */
+export const PropertyLabel = S.TaggedUnion({
+  Titled: { title: S.String.annotateKey({ description: "The field's title, as written." }) },
+  Named: { name: PropertyApiName.annotateKey({ description: "The property's name, for a field without a title." }) }
+}).pipe(
+  $I.annotate("PropertyLabel", {
+    description: "Where a property's label comes from: the title its field gives, shown as written, or its name."
+  })
+)
+
+export type PropertyLabel = typeof PropertyLabel.Type
+
+export declare namespace PropertyLabel {
+  /**
+   * `PropertyLabel` on the wire.
+   *
+   * @category models
+   */
+  export type Encoded =
+    | { readonly _tag: "Titled"; readonly title: string }
+    | { readonly _tag: "Named"; readonly name: PropertyApiName.Encoded }
+}
+
+/**
  * A property as declared on an object type: its type plus everything that describes it.
  *
  * **Details**

@@ -18,11 +18,12 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { GroupByKind, PropertyMetricKind } from "@beep/table-schema/Aggregation.model"
 import type { PropertyTypeKind } from "@beep/table-schema/DataType.values"
+import { PropertyApiName } from "@beep/table-schema/Identifier.model"
 import type { ValueTypeApiName } from "@beep/table-schema/Identifier.model"
 import { orderable } from "@beep/table-schema/Ordering.policy"
-import { isValueOf } from "@beep/table-schema/Property.behavior"
+import { isValueOf, propertyLabel } from "@beep/table-schema/Property.behavior"
 import { DecimalType, DoubleType, IntegerType, LongType } from "@beep/table-schema/DataType.model"
-import { PropertyDefinition } from "@beep/table-schema/Property.model"
+import { PropertyDefinition, PropertyLabel } from "@beep/table-schema/Property.model"
 import type { PropertyType } from "@beep/table-schema/Property.model"
 import type { ValueFormat } from "@beep/table-schema/ValueFormat.model"
 import { $I } from "../internal/identity.ts"
@@ -446,7 +447,10 @@ export const resolveReader: {
   return {
     property,
     label: O.getOrElse(O.fromUndefinedOr(override.label), () =>
-      O.getOrElse(property.definition.displayName, () => defaultLabel(property.name))
+      PropertyLabel.match(propertyLabel(property.definition, PropertyApiName.make(property.name)), {
+        Titled: ({ title }) => title,
+        Named: ({ name }) => defaultLabel(name)
+      })
     ),
     access: override.edit === true ? ColumnAccess.Enum.Edits : ColumnAccess.Enum.Reads,
     draw,

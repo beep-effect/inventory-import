@@ -28,7 +28,7 @@ import {
 import { SharedValueKind } from "./DataType.values.ts"
 import type { PropertyApiName, StructFieldApiName } from "./Identifier.model.ts"
 import type { PropertyDefinition, StructFieldType } from "./Property.model.ts"
-import { PropertySelector, PropertyType } from "./Property.model.ts"
+import { PropertyLabel, PropertySelector, PropertyType } from "./Property.model.ts"
 import { isValue, sharedCodec } from "./Value.behavior.ts"
 import { ScalarValue } from "./Value.model.ts"
 import { structCodec } from "./internal/projectedCodec.ts"
@@ -345,3 +345,58 @@ export const isValueOf = (type: PropertyType): P.Predicate<unknown> =>
     },
     (leaf): P.Predicate<unknown> => isValue[leaf.type]
   )
+
+/**
+ * A property's label: the title its field gives, shown as written, else its name.
+ *
+ * **Details**
+ *
+ * The title is the field's title annotation, carried on the definition as its display name; "SKU" stays "SKU". A
+ * property without one is labelled by its name, which the screen writes in sentence case or says from its words
+ * catalogue in the reader's language.
+ *
+ * @category getters
+ */
+export const propertyLabel: {
+  /**
+   * Data-last: the arguments other than the value it reads, for a pipe.
+   *
+   * **Example** (Label a property without a title by its name)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import { IntegerType } from "@beep/table-schema/DataType.model"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier.model"
+   * import { propertyLabel } from "@beep/table-schema/Property.behavior"
+   * import { PropertyDefinition, PropertyLabel } from "@beep/table-schema/Property.model"
+   *
+   * const quantity = PropertyDefinition.make({ dataType: IntegerType.make({}) })
+   * const label = pipe(quantity, propertyLabel(PropertyApiName.make("quantityOnHand")))
+   * PropertyLabel.guards.Named(label) // => true
+   * ```
+   */
+  (name: PropertyApiName): (definition: PropertyDefinition) => PropertyLabel
+  /**
+   * Data-first: the value it reads, then the other arguments.
+   *
+   * **Example** (Keep a title as written)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { StringType } from "@beep/table-schema/DataType.model"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier.model"
+   * import { propertyLabel } from "@beep/table-schema/Property.behavior"
+   * import { PropertyDefinition, PropertyLabel } from "@beep/table-schema/Property.model"
+   *
+   * const sku = PropertyDefinition.make({ dataType: StringType.make({}), displayName: O.some("SKU") })
+   * const label = propertyLabel(sku, PropertyApiName.make("sku"))
+   * PropertyLabel.guards.Titled(label) && label.title // => "SKU"
+   * ```
+   */
+  (definition: PropertyDefinition, name: PropertyApiName): PropertyLabel
+} = dual(2, (definition: PropertyDefinition, name: PropertyApiName): PropertyLabel =>
+  O.match(definition.displayName, {
+    onNone: () => PropertyLabel.cases.Named.make({ name }),
+    onSome: (title) => PropertyLabel.cases.Titled.make({ title })
+  })
+)
