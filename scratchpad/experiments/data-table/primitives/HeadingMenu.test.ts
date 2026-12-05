@@ -1,4 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
+import * as O from "effect/Option"
 
 import { HeadingFacts, headingEntries, movesWithItsMenu, resizable } from "./HeadingMenu.rules.ts"
 
@@ -78,6 +79,20 @@ describe("moving and pinning from a heading's menu", () => {
   })
 
   it("gives every column of the view a resize handle, and none to a column the screen draws beside the view", () => {
-    expect([resizable({ ofTheView: true }), resizable({ ofTheView: false })]).toEqual([true, false])
+    const labelAlone = HeadingFacts.make({
+      plain: true,
+      sortable: false,
+      hideable: false,
+      formats: false,
+      groups: false,
+      moveLeft: false,
+      moveRight: false,
+      pinnable: false,
+      unpinnable: false
+    })
+    expect([
+      resizable({ ofTheView: true, facts: O.some(labelAlone) }),
+      resizable({ ofTheView: false, facts: O.none() })
+    ]).toEqual([true, false])
   })
 })

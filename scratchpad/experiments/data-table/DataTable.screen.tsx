@@ -55,8 +55,8 @@ import {
   DataTableRow,
   DataTableSubhead
 } from "./primitives/DataTable.component.tsx"
-import type { HeadingFormats } from "./primitives/DataTableColumnHeader.component.tsx"
-import { DataTableColumnHeader } from "./primitives/DataTableColumnHeader.component.tsx"
+import type { DataTableColumnHeaderProps, HeadingFormats } from "./primitives/DataTableColumnHeader.component.tsx"
+import { DataTableColumnHeader, headingFactsOf } from "./primitives/DataTableColumnHeader.component.tsx"
 import type { ColumnResize, DataTableLines } from "./primitives/DataTable.component.tsx"
 import type { DragStart } from "./primitives/ColumnResize.atoms.ts"
 import { resizeDraft } from "./primitives/ColumnResize.atoms.ts"
@@ -520,7 +520,12 @@ const DerivedTable = <Row,>(props: {
   const head = A.map(slots, (slot) => {
     if (slot.kind === "Display")
       return (
-        <DataTableHead key={slot.id} column={place(slot)} sort={undefined}>
+        <DataTableHead
+          key={slot.id}
+          column={place(slot)}
+          sort={undefined}
+          {...(resizable({ ofTheView: false, facts: O.none() }) ? { resize: resizeOf(slot, slot.display.label) } : {})}
+        >
           {slot.display.label}
         </DataTableHead>
       )
@@ -553,41 +558,43 @@ const DerivedTable = <Row,>(props: {
         (key) => (O.getOrElse(key.direction, () => "Asc") === "Desc" ? "descending" : "ascending")
       )
     )
+    const header: DataTableColumnHeaderProps = {
+      label: column.label,
+      plain: HeadingMode.is.Label(kind),
+      sorted: sortedBy(name),
+      canSort: column.sortable,
+      canHide: !A.contains(binding.alwaysShown, name),
+      onSort: (direction) =>
+        setQuery(
+          chooseOrder(
+            query,
+            sortFirst(withOrderShown(query, binding.defaultOrder), PropertyApiName.make(name), direction).orderBy,
+            binding.defaultOrder
+          )
+        ),
+      onHide: () => setView(hideColumn(view, PropertyApiName.make(name))),
+      formats: formats(),
+      ...(groups(column)
+        ? {
+            grouping: {
+              grouped: A.contains(view.groupBy, name),
+              onToggle: () => setView(toggleGroupBy(view, PropertyApiName.make(name)))
+            }
+          }
+        : {}),
+      moves: movesOf(PropertyApiName.make(name)),
+      ...(HeadingMode.is.MenuEnd(kind) ? { className: "justify-end" } : {})
+    }
     return (
       <DataTableHead
         key={name}
         column={place(slot)}
         sort={ariaSort}
-        {...(resizable({ ofTheView: true }) ? { resize: resizeOf(slot, column.label) } : {})}
+        {...(resizable({ ofTheView: true, facts: O.some(headingFactsOf(header)) })
+          ? { resize: resizeOf(slot, column.label) }
+          : {})}
       >
-        <DataTableColumnHeader
-          label={column.label}
-          plain={HeadingMode.is.Label(kind)}
-          sorted={sortedBy(name)}
-          canSort={column.sortable}
-          canHide={!A.contains(binding.alwaysShown, name)}
-          onSort={(direction) =>
-            setQuery(
-              chooseOrder(
-                query,
-                sortFirst(withOrderShown(query, binding.defaultOrder), PropertyApiName.make(name), direction).orderBy,
-                binding.defaultOrder
-              )
-            )
-          }
-          onHide={() => setView(hideColumn(view, PropertyApiName.make(name)))}
-          formats={formats()}
-          {...(groups(column)
-            ? {
-                grouping: {
-                  grouped: A.contains(view.groupBy, name),
-                  onToggle: () => setView(toggleGroupBy(view, PropertyApiName.make(name)))
-                }
-              }
-            : {})}
-          moves={movesOf(PropertyApiName.make(name))}
-          {...(HeadingMode.is.MenuEnd(kind) ? { className: "justify-end" } : {})}
-        />
+        <DataTableColumnHeader {...header} />
       </DataTableHead>
     )
   })
@@ -937,6 +944,9 @@ const DerivedTable = <Row,>(props: {
           label={binding.label}
           empty={empty}
           after={{ heading: count, lines: phoneTotals }}
+          // PROVISIONAL (build 3's rule 4; critique F16): the phone's cards draw every line, never a window of them, so
+          // a long list (15,035 cards on Long) is drawn whole. Assumes a list on a phone stays short enough to draw at
+          // once, and that the window, decided for the table's rows, is not asked of the cards until that is answered.
           rows={A.map(
             entries,
             (entry): CardRow | CardGroup =>

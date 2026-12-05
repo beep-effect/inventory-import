@@ -92,6 +92,12 @@ const lineAt = (tops: ReadonlyArray<number>, y: number): number => {
  * wherever it is, as a run of its own when it lies apart (beside the run it joins it). Each run carries the room above
  * it; `tail` is the room below the last. A view past either end is held at it. No lines, no runs.
  *
+ * PROVISIONAL (build 3's rule 4, the plan's hand-up): the window is our own pure rule driven by atoms, not
+ * `@tanstack/react-virtual`, which `explorations/data-table/decisions/2026-12-04-a-core-of-our-own-in-atoms.md` names
+ * for rendering. Assumes the decision's aim (no table state in React hooks) is better kept by a rule the grid's keys
+ * and the tests read directly than by a library that keeps its measures in hooks; an answer for the library replaces
+ * this rule and `RowWindow.runtime.ts`, nothing else.
+ *
  * @category rules
  */
 export const rowWindow: {

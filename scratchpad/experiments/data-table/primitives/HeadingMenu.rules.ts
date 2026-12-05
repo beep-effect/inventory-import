@@ -6,6 +6,7 @@
  * @packageDocumentation
  */
 import * as A from "effect/Array"
+import type * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
@@ -100,15 +101,22 @@ export const movesWithItsMenu = (facts: HeadingFacts): boolean =>
   sorts(facts) || hides(facts) || facts.formats || facts.groups
 
 /**
- * Whether a column's heading carries a resize handle: every column of the view, a label-only heading's too; a column
- * the screen draws beside the view's (a display column such as Every type's Blanks) has no width of the view and none.
+ * Whether a column's heading carries a resize handle, from the heading's own facts: whether its column is one of the
+ * view's (a column the screen draws beside the view's, a display column such as Every type's Blanks, has no width of
+ * the view) and the facts its menu is made from (a heading whose menu holds nothing is its label alone: Tags,
+ * Dimensions, Vendors). The screen asks this of every heading it draws, display columns included, and draws a handle
+ * only where it answers yes.
  *
  * PROVISIONAL (not asked; build 3's rule 2), with {@link movesWithItsMenu}: sizing changes no heading's look at rest,
- * so every column of the view may be sized.
+ * so every column of the view may be sized, a label-only heading's too. An answer that label-only columns do not size
+ * changes this rule alone (`ofTheView && A.isReadonlyArrayNonEmpty(headingEntries(heading.facts))`).
  *
  * @category predicates
  */
-export const resizable = (column: { readonly ofTheView: boolean }): boolean => column.ofTheView
+export const resizable = (heading: {
+  readonly ofTheView: boolean
+  readonly facts: O.Option<HeadingFacts>
+}): boolean => heading.ofTheView
 
 const offered: { readonly [Entry in HeadingEntry]: (facts: HeadingFacts) => boolean } = {
   Sort: sorts,
