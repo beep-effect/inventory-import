@@ -186,7 +186,11 @@ export const retryQueuedReviewAct = Effect.fnUntraced(function* ({
   return hold
 })
 
-/** Reconsider a rematch refusal immediately, even if the screen already received the new matching. */
+/**
+ * Reconsider a rematch refusal immediately, even if the screen already received the new matching.
+ *
+ * @category programs
+ */
 export const retryAfterRematch = ({
   client,
   act,
