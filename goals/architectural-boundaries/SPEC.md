@@ -54,8 +54,9 @@ the same day. [PLAN.md](PLAN.md) has the steps.
 
 ## Acceptance
 
-- [ ] The forbidden-names function returns, for the law's test fixtures, the names `allowed` refuses, and nothing
-      for the model Worker's app: the law's tests in `packages/tooling/tool/cli/test/Boundaries.test.ts`.
+- [ ] The forbidden-names function returns, for the law's test fixtures, exactly the declarations the law refuses,
+      and leaves out the stack test's infra package for an app and the documentation model for its readers: the
+      `forbiddenNames` tests in `packages/tooling/tool/cli/test/Boundaries.test.ts`.
 - [ ] On a fresh `main`, `bun run beep laws boundaries --write` followed by `bun run beep laws boundaries` passes,
       and a second `--write` changes no file (`git status` is clean).
 - [ ] Renaming a workspace in its manifest without writing makes `laws boundaries` name the stale files; after

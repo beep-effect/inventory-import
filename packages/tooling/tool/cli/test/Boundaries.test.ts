@@ -4,10 +4,12 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as Str from "effect/String"
 
 import type { RepoError } from "../src/Cli.errors.ts"
+import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
-import { BoundariesFinding, boundaries, resolveExport } from "../src/commands/Laws/Boundaries.check.ts"
+import { BoundariesFinding, boundaries, forbiddenNames, resolveExport } from "../src/commands/Laws/Boundaries.check.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 
 type PkgOptions = { readonly dependencies?: Record<string, string> }
@@ -1746,6 +1748,106 @@ describe("laws boundaries", () => {
           ...both("apps/shop/src/Main.ts"),
           ...both("apps/shop/test/server/Parity.test.ts")
         ])
+      })
+    )
+  })
+
+  describe("forbiddenNames", () => {
+    const context = (name: string, context: string, layer: string, dependencies: Record<string, string> = {}) =>
+      pkg(name, { family: "context", context, layer }, { dependencies })
+    // Two contexts, an app, the documentation model's reader and an infra stack, beside the kernel, the design system
+    // and the tools of `base`.
+    const tree = {
+      ...base,
+      "packages/catalog/contract/package.json": context("@x/catalog-contract", "catalog", "contract"),
+      "packages/catalog/domain/package.json": context("@x/catalog-domain", "catalog", "domain"),
+      "packages/catalog/host/package.json": context("@x/catalog-host", "catalog", "host"),
+      "packages/catalog/web/package.json": context("@x/catalog-web", "catalog", "web"),
+      "packages/usage/domain/package.json": context("@x/usage-domain", "usage", "domain"),
+      "packages/infra/package.json": pkg("@x/infra", { family: "infra" }, {}),
+      "packages/doc-model/package.json": pkg("@beep/doc-model", { family: "tooling" }, {}),
+      "packages/repo-cli/package.json": pkg("@beep/repo-cli", { family: "tooling" }, {}),
+      "apps/shop/package.json": json({ name: "@x/shop", devDependencies: { "@x/infra": "workspace:*" } })
+    }
+    const forbiddenFor = (name: string) =>
+      inTree(
+        tree,
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          const workspaces = yield* repo.workspaces
+          return forbiddenNames({ workspaces, name })
+        })
+      )
+
+    it.effect(
+      "forbids a domain every workspace but its own contract, the kernel and the foundation",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+        const forbidden = yield* forbiddenFor("@x/catalog-domain")
+        expect(forbidden).toEqual([
+          "@beep/doc-model",
+          "@beep/repo-cli",
+          "@x/catalog-host",
+          "@x/catalog-web",
+          "@x/cli",
+          "@x/infra",
+          "@x/shop",
+          "@x/ui",
+          "@x/usage-domain"
+        ])
+      })
+    )
+
+    it.effect(
+      "leaves an app the infra package it declares for its stack test, and forbids it the tools",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+        const forbidden = yield* forbiddenFor("@x/shop")
+        expect(forbidden).toEqual(["@beep/doc-model", "@beep/repo-cli", "@x/cli"])
+      })
+    )
+
+    it.effect(
+      "leaves the documentation model to the workspace that reads it",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+        const reader = yield* forbiddenFor("@beep/repo-cli")
+        const other = yield* forbiddenFor("@x/cli")
+        expect(reader).not.toContain("@beep/doc-model")
+        expect(other).toContain("@beep/doc-model")
+      })
+    )
+
+    it.effect(
+      "names exactly the declarations the law refuses",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+        // The catalog domain declares every other workspace; the law's refusals are then the forbidden names.
+        const others = [
+          "@x/kernel",
+          "@x/ui",
+          "@x/cli",
+          "@x/catalog-contract",
+          "@x/catalog-host",
+          "@x/catalog-web",
+          "@x/usage-domain",
+          "@x/infra",
+          "@beep/doc-model",
+          "@beep/repo-cli",
+          "@x/shop"
+        ]
+        const declaring = {
+          ...tree,
+          "packages/catalog/domain/package.json": context(
+            "@x/catalog-domain",
+            "catalog",
+            "domain",
+            R.fromEntries(A.map(others, (other) => [other, "workspace:*"] as const))
+          )
+        }
+        const report = yield* inTree(declaring, Effect.map(boundaries(), render(BoundariesFinding.boundariesSentence)))
+        const refused = A.flatMap(printed(report), (line) => {
+          const found = /^err: {3}@x\/catalog-domain declares (\S+), which its layer may not use$/.exec(line)
+          return found === null ? [] : [found[1] ?? ""]
+        })
+        const forbidden = yield* forbiddenFor("@x/catalog-domain")
+        expect(A.sort(refused, Str.Order)).toEqual(forbidden)
       })
     )
   })

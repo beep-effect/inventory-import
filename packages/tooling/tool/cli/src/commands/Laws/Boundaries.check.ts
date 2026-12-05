@@ -1558,6 +1558,96 @@ class RootDeclared extends S.Opaque<RootDeclared, { readonly brand: unique symbo
  *
  * @category programs
  */
+/** The workspaces that read the documentation model, the one edge the table refuses and the law opens by name. */
+const docModelReaders: ReadonlyArray<string> = ["@beep/repo-cli", "@inventory/docs"]
+
+/** The documentation model's package, as `docModelReaders` may use it. */
+const docModel = "@beep/doc-model"
+
+/** The kind of the workspace named `other`, when there is one and the table knows its words. */
+const kindNamed = ({
+  byName,
+  other
+}: {
+  readonly byName: Readonly<Record<string, Workspace>>
+  readonly other: string
+}): O.Option<WorkspaceKind> => O.flatMap(R.get(byName, other), (found) => Result.getSuccess(kindOf(found)))
+
+/**
+ * Whether the workspace `name`, of `kind`, may use the workspace named `other`: the table's answer, and the documentation
+ * model's exception. A workspace whose words the table does not know is refused once on its own line, so nothing is
+ * refused against it here.
+ */
+const mayUse = ({
+  byName,
+  name,
+  kind,
+  other
+}: {
+  readonly byName: Readonly<Record<string, Workspace>>
+  readonly name: string
+  readonly kind: O.Option<WorkspaceKind>
+  readonly other: string
+}): boolean =>
+  (A.contains(docModelReaders, name) && other === docModel) ||
+  !O.exists(O.all([kind, kindNamed({ byName, other })]), ([a, b]) => !allowed(a)(b))
+
+/**
+ * The workspaces one workspace may never use, by name and in name order: each that the table refuses its kind,
+ * read from the same `allowed` the law reads.
+ *
+ * **When to use**
+ *
+ * To write the workspace's generated import restriction, so the editor underlines what the law refuses.
+ *
+ * **Details**
+ *
+ * The two edges the law opens for one entry or for tests alone are left out, since one restriction covers the whole
+ * workspace: the infra package an app declares for its stack test (`localStackEntry`), and the model app an infra
+ * package deploys (`workerEntry`). A workspace with no name, or whose words the table does not know, has nothing
+ * forbidden here; the law refuses it once on its own line.
+ *
+ * @category getters
+ */
+export const forbiddenNames = ({
+  workspaces,
+  name
+}: {
+  readonly workspaces: ReadonlyArray<Workspace>
+  readonly name: string
+}): ReadonlyArray<string> => {
+  const byName = R.fromEntries(
+    A.filterMap(
+      workspaces,
+      Filter.fromPredicateOption((workspace) => O.map(workspace.manifest.name, (named) => [named, workspace] as const))
+    )
+  )
+  const self = R.get(byName, name)
+  const kind = O.flatMap(self, (workspace) => Result.getSuccess(kindOf(workspace)))
+  const forCode = O.match(self, {
+    onNone: () => A.empty<string>(),
+    onSome: (workspace) => R.keys({ ...workspace.manifest.dependencies, ...workspace.manifest.peerDependencies })
+  })
+  const devOnly = (other: string): boolean =>
+    O.exists(self, (workspace) => R.has({ ...workspace.manifest.devDependencies }, other)) &&
+    !A.contains(forCode, other)
+  const familyIs = (other: string, family: FamilyName): boolean =>
+    O.exists(kindNamed({ byName, other }), (found) => WorkspaceKind.familyOf(found) === family)
+  // The stack test's edge and the deployed Worker's edge, each open for one entry or for tests alone.
+  const opened = (other: string): boolean =>
+    (O.exists(kind, WorkspaceKind.guards.App) && familyIs(other, "infra") && devOnly(other)) ||
+    (O.exists(kind, (own) => FamilyName.is.infra(WorkspaceKind.familyOf(own))) &&
+      other === modelApp &&
+      familyIs(other, "app"))
+  return A.sort(
+    A.filter(
+      R.keys(byName),
+      (other) => other !== name && O.isSome(kind) && !mayUse({ byName, name, kind, other }) && !opened(other)
+    ),
+    Str.Order
+  )
+}
+
 export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effect.fn.Return<
   ReadonlyArray<BoundariesFinding>,
   RepoError,
@@ -1723,12 +1813,8 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
         onFailure: (unknown) => A.of(unknownFinding(unknown, name)),
         onSuccess: () => A.empty<BoundariesFinding>()
       })
-      const kindIn = (other: string): O.Option<WorkspaceKind> =>
-        O.flatMap(R.get(byName, other), (found) => Result.getSuccess(kindOf(found)))
-      const readsDocModel = name === "@beep/repo-cli" || name === "@inventory/docs"
-      const may = (other: string): boolean =>
-        (readsDocModel && other === "@beep/doc-model") ||
-        !O.exists(O.all([kind, kindIn(other)]), ([a, b]) => !allowed(a)(b))
+      const kindIn = (other: string): O.Option<WorkspaceKind> => kindNamed({ byName, other })
+      const may = (other: string): boolean => mayUse({ byName, name, kind, other })
       // What its code may import (dependencies and peerDependencies), and what its tests may import besides
       // (devDependencies).
       const forCode = R.keys({ ...workspace.manifest.dependencies, ...workspace.manifest.peerDependencies })
