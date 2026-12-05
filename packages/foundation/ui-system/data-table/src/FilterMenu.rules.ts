@@ -71,8 +71,8 @@ export const menuRows: {
   const taken = A.map(pending, (row) => row.key)
   const freeKeys = A.mapAccum(conditions, 0, (next): readonly [number, string] => {
     const free = A.findFirst(A.range(next, next + taken.length), (at) => !A.contains(taken, `applied-${at}`))
-    const at = O.getOrElse(free, () => next + taken.length)
-    return [at + 1, `applied-${at}`]
+    const keyAt = (at: number): readonly [number, string] => [at + 1, `applied-${at}`]
+    return O.match(free, { onNone: () => keyAt(next + taken.length), onSome: keyAt })
   })[1]
   return A.appendAll(
     A.map(A.zip(conditions, freeKeys), ([filter, key]) => FilterMenuRow.cases.Applied.make({ key, filter })),
@@ -111,7 +111,8 @@ export const textsFor: {
 } = dual(2, (texts: ReadonlyArray<string>, operator: ConditionOperator): ReadonlyArray<string> => {
   if (isNoValue(operator)) return A.empty()
   if (isSeveral(operator)) return A.filter(texts, Str.isNonEmpty)
-  if (isTwo(operator)) return [O.getOrElse(A.get(texts, 0), () => ""), O.getOrElse(A.get(texts, 1), () => "")]
+  // A range keeps its two ends, an end not written empty.
+  if (isTwo(operator)) return A.pad(A.take(texts, 2), 2, "")
   return O.match(A.findFirst(texts, Str.isNonEmpty), { onNone: A.empty<string>, onSome: A.of })
 })
 

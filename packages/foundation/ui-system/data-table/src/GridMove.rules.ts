@@ -129,21 +129,29 @@ export const settle: {
     onNone: () => placeOf(outline, 0, 0),
     onSome: (focus) => {
       const lastColumn = outline.columns.length - 1
-      const column = O.getOrElse(
-        A.findFirstIndex(outline.columns, (column) => column === focus.cell.column),
-        () => Num.clamp(focus.column, { minimum: 0, maximum: lastColumn })
-      )
       const firstBody = A.findFirstIndex(outline.lines, isBody)
       const lastBody = A.findLastIndex(outline.lines, isBody)
-      const line = O.getOrElse(
+      // The focus's own column, else its place held inside the columns there are.
+      const atColumn = (line: number): GridFocus =>
+        O.match(
+          A.findFirstIndex(outline.columns, (column) => column === focus.cell.column),
+          {
+            onNone: () => placeOf(outline, line, Num.clamp(focus.column, { minimum: 0, maximum: lastColumn })),
+            onSome: (column) => placeOf(outline, line, column)
+          }
+        )
+      // The focus's own line, else its place held inside the body's lines, else the first line.
+      return O.match(
         A.findFirstIndex(outline.lines, (line) => lineKey(line) === focus.cell.line),
-        () =>
-          O.all([firstBody, lastBody]).pipe(
-            O.map(([first, last]) => Num.clamp(focus.line, { minimum: first, maximum: last })),
-            O.getOrElse(() => 0)
-          )
+        {
+          onNone: () =>
+            O.match(O.all([firstBody, lastBody]), {
+              onNone: () => atColumn(0),
+              onSome: ([first, last]) => atColumn(Num.clamp(focus.line, { minimum: first, maximum: last }))
+            }),
+          onSome: atColumn
+        }
       )
-      return placeOf(outline, line, column)
     }
   })
 )
@@ -200,13 +208,13 @@ export const gridIntent: {
   const page = (direction: -1 | 1): GridIntent => {
     const firstBody = A.findFirstIndex(outline.lines, isBody)
     const lastBody = A.findLastIndex(outline.lines, isBody)
-    return O.all([firstBody, lastBody]).pipe(
-      O.flatMap(([first, last]) => {
+    return O.match(O.all([firstBody, lastBody]), {
+      onNone: () => stay,
+      onSome: ([first, last]) => {
         const target = Num.clamp(here.line + direction * outline.page, { minimum: first, maximum: last })
-        return (direction === 1 ? target > here.line : target < here.line) ? O.some(to(target, here.column)) : O.none()
-      }),
-      O.getOrElse(() => stay)
-    )
+        return (direction === 1 ? target > here.line : target < here.line) ? to(target, here.column) : stay
+      }
+    })
   }
   return GridKey.match(key, {
     Up: () => to(Num.max(0, here.line - 1), here.column),

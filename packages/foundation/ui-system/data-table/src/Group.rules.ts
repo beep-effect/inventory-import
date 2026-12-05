@@ -206,9 +206,8 @@ const bucketsOf = <Row>(level: LevelReader<Row>, rows: ReadonlyArray<Row>): Read
       {
         onNone: (): ReadonlyArray<Bucket<Row>> => A.append(buckets, { value, unit, rows: A.of(row) }),
         onSome: (at) =>
-          O.getOrElse(
-            A.modify(buckets, at, (bucket): Bucket<Row> => ({ ...bucket, rows: A.append(bucket.rows, row) })),
-            () => buckets
+          A.map(buckets, (bucket, index): Bucket<Row> =>
+            index === at ? { ...bucket, rows: A.append(bucket.rows, row) } : bucket
           )
       }
     )
@@ -271,28 +270,32 @@ export const groupTree: {
     subtotalsOf: (rows: ReadonlyArray<Row>) => Grouped<ReadonlyArray<ColumnTotal>>,
     keyOfRow: (row: Row) => string
   ): Grouped<ReadonlyArray<GroupNode>> => {
-    const [level, ...inner] = levels
-    if (level === undefined) return Result.succeed([])
-    const buckets = A.sort(bucketsOf(level, rows), notSetLast(level))
-    return collect(
-      A.map(buckets, (bucket) =>
-        Result.flatMap(
-          A.isReadonlyArrayNonEmpty(inner)
-            ? groupTree(bucket.rows, inner, subtotalsOf, keyOfRow)
-            : Result.succeed(A.empty<GroupNode>()),
-          (children) =>
-            Result.map(subtotalsOf(bucket.rows), (subtotals) =>
-              GroupNode.make({
-                property: level.property,
-                key: keyOf(level, bucket),
-                count: bucket.rows.length,
-                subtotals,
-                groups: children,
-                rows: A.isReadonlyArrayNonEmpty(inner) ? [] : A.map(bucket.rows, keyOfRow)
-              })
+    const inner = A.drop(levels, 1)
+    return O.match(A.head(levels), {
+      onNone: (): Grouped<ReadonlyArray<GroupNode>> => Result.succeed([]),
+      onSome: (level) => {
+        const buckets = A.sort(bucketsOf(level, rows), notSetLast(level))
+        return collect(
+          A.map(buckets, (bucket) =>
+            Result.flatMap(
+              A.isReadonlyArrayNonEmpty(inner)
+                ? groupTree(bucket.rows, inner, subtotalsOf, keyOfRow)
+                : Result.succeed(A.empty<GroupNode>()),
+              (children) =>
+                Result.map(subtotalsOf(bucket.rows), (subtotals) =>
+                  GroupNode.make({
+                    property: level.property,
+                    key: keyOf(level, bucket),
+                    count: bucket.rows.length,
+                    subtotals,
+                    groups: children,
+                    rows: A.isReadonlyArrayNonEmpty(inner) ? [] : A.map(bucket.rows, keyOfRow)
+                  })
+                )
             )
+          )
         )
-      )
-    )
+      }
+    })
   }
 )

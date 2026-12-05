@@ -126,9 +126,11 @@ export const rowValueOf: {
     O.flatMap((property) => property.value(row)),
     O.match({
       onNone: () => EditValue.cases.Blank.make({}),
+      // A value of the column's own data type, or one that is not, shown as written.
       onSome: (value) =>
-        O.getOrElse(editValueOf(column.property.definition.dataType.type, value), () =>
-          EditValue.cases.NotOwn.make({ shown: String(value) })
+        editValueOf(column.property.definition.dataType.type, value).pipe(
+          Result.fromOption(() => EditValue.cases.NotOwn.make({ shown: String(value) })),
+          Result.merge
         )
     })
   )
@@ -273,11 +275,13 @@ export const readingOf: {
   (column: ReadColumn, own: O.Option<ColumnReading>): (kit: Kit) => EditReading
   (kit: Kit, column: ReadColumn, own: O.Option<ColumnReading>): EditReading
 } = dual(3, (kit: Kit, column: ReadColumn, own: O.Option<ColumnReading>): EditReading => {
-  const reading = own.pipe(
+  const codecOf = (reading: ColumnReading): EditReading =>
+    fieldCodec(S.toType(EditValue))({ read: (text) => reading.read(text), show: (value) => reading.show(value) })
+  // The column's own reading, else its value type's in the kit, else the floor its data type gives.
+  return own.pipe(
     O.orElse(() => kitReading(kit, column)),
-    O.getOrElse(() => floorReading(column))
+    O.match({ onNone: () => codecOf(floorReading(column)), onSome: codecOf })
   )
-  return fieldCodec(S.toType(EditValue))({ read: (text) => reading.read(text), show: (value) => reading.show(value) })
 })
 
 /**

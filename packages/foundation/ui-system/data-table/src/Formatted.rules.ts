@@ -163,18 +163,19 @@ const decimalsOf = (input: FormatInput): number =>
 
 // A rule's settings widened to show `digits` decimals where the rule caps none (Intl's own cap is 3, a currency's its
 // minor unit), never fewer than the rule's own minimum or `least`. A rule that caps the digits keeps its cap.
-const widened = (options: NumberFormatOptions, digits: number, least: number): NumberFormatOptions =>
-  O.isSome(options.maximumFractionDigits) || O.isSome(options.maximumSignificantDigits)
+const widened = (options: NumberFormatOptions, digits: number, least: number): NumberFormatOptions => {
+  // `digits` decimals at least, and the minimum, at most 100.
+  const atLeast = (minimum: number): O.Option<number> =>
+    pipe(Math.max(digits, minimum), (digitsToShow) => Math.min(100, digitsToShow), O.some)
+  return O.isSome(options.maximumFractionDigits) || O.isSome(options.maximumSignificantDigits)
     ? options
     : NumberFormatOptions.make({
         ...options,
         maximumFractionDigits: options.minimumFractionDigits.pipe(
-          O.getOrElse(() => least),
-          (minimum) => Math.max(digits, minimum),
-          (digitsToShow) => Math.min(100, digitsToShow),
-          O.some
+          O.match({ onNone: () => atLeast(least), onSome: atLeast })
         )
       })
+}
 
 /**
  * A number rule that shows every digit a total holds: Standard, Currency, a unit and an affix print with as many

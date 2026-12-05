@@ -167,28 +167,28 @@ export const undoOf: {
       O.match(log.out.pipe(A.fromIterable, A.head), {
         onSome: (row) => Result.fail(UndoRefused.cases.StillSaving.make({ row })),
         onNone: () => {
-          const wrote = log.wrote.pipe(
-            HashMap.get(entry.row),
-            O.getOrElse(() => entry.saved)
-          )
-          const changed = rows.pipe(
-            HashMap.get(entry.row),
-            O.match({
-              onNone: () => true,
-              onSome: (held) => held > wrote
-            })
-          )
-          return changed
-            ? Result.fail(UndoRefused.cases.ChangedSince.make({ row: entry.row }))
-            : Result.succeed(
-                CellEdit.make({
-                  row: entry.row,
-                  property: entry.property,
-                  before: entry.after,
-                  after: entry.before,
-                  revision: wrote
-                })
-              )
+          // Undone at the revision last written for the record, else the one the edit was saved at.
+          const undoAt = (wrote: Revision) => {
+            const changed = rows.pipe(
+              HashMap.get(entry.row),
+              O.match({
+                onNone: () => true,
+                onSome: (held) => held > wrote
+              })
+            )
+            return changed
+              ? Result.fail(UndoRefused.cases.ChangedSince.make({ row: entry.row }))
+              : Result.succeed(
+                  CellEdit.make({
+                    row: entry.row,
+                    property: entry.property,
+                    before: entry.after,
+                    after: entry.before,
+                    revision: wrote
+                  })
+                )
+          }
+          return log.wrote.pipe(HashMap.get(entry.row), O.match({ onNone: () => undoAt(entry.saved), onSome: undoAt }))
         }
       })
   })

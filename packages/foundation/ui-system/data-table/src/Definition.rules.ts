@@ -72,15 +72,16 @@ type CheckResult = Result.Result<Checked, A.NonEmptyReadonlyArray<DefinitionProb
 const problem = DefinitionProblem.cases
 const samePropertyType = S.toEquivalence(PropertyType)
 
+// Two derivations said and applied, one missing the same as another missing.
+const sameDerivation = O.makeEquivalence<unknown>((a, b) => a === b)
+
 const derivedProblems = (definition: TableDefinition, row: RowFacts): Problems => {
   const saidByName = R.fromEntries(A.map(definition.derived, ({ property, derivation }) => [property, derivation]))
   const appliedByName = R.fromEntries(A.map(row.derived, ({ property, derivation }) => [property, derivation]))
   return A.flatMap(A.dedupe(A.appendAll(R.keys(saidByName), R.keys(appliedByName))), (property) => {
     const said = R.get(saidByName, property)
     const applied = R.get(appliedByName, property)
-    return O.getOrUndefined(said) === O.getOrUndefined(applied)
-      ? []
-      : [problem.DerivedDiffers.make({ property, said, applied })]
+    return sameDerivation(said, applied) ? [] : [problem.DerivedDiffers.make({ property, said, applied })]
   })
 }
 
@@ -92,26 +93,29 @@ const cellProblems = (column: PropertyApiName, type: PropertyType, entry: CellEn
     O.match(R.get(row.objectType.properties, field), {
       onNone: (): Problems => [problem.CellReadsMissing.make({ column, cell: entry.name, field })],
       onSome: ({ dataType: actual, presence: actualPresence }): Problems => {
-        const found = O.getOrElse(R.get(row.held, field), (): HeldField => "Unknown")
-        const mismatch =
-          samePropertyType(actual, expected) && (actualPresence !== "Optional" || expectedPresence === "Optional")
-            ? heldMismatch(wanted, found, expected, [])
-            : O.some({ expectedHeld: heldRepresentation(wanted), actualHeld: heldRepresentation(found), path: [] })
-        return mismatch.pipe(
-          O.toArray,
-          A.map((held) =>
-            problem.CellReadIncompatible.make({
-              column,
-              cell: entry.name,
-              field,
-              expected,
-              actual,
-              expectedPresence,
-              actualPresence,
-              ...held
-            })
+        // A field whose held shape the row does not declare is compared as "Unknown".
+        const against = (found: HeldField): Problems => {
+          const mismatch =
+            samePropertyType(actual, expected) && (actualPresence !== "Optional" || expectedPresence === "Optional")
+              ? heldMismatch(wanted, found, expected, [])
+              : O.some({ expectedHeld: heldRepresentation(wanted), actualHeld: heldRepresentation(found), path: [] })
+          return mismatch.pipe(
+            O.toArray,
+            A.map((held) =>
+              problem.CellReadIncompatible.make({
+                column,
+                cell: entry.name,
+                field,
+                expected,
+                actual,
+                expectedPresence,
+                actualPresence,
+                ...held
+              })
+            )
           )
-        )
+        }
+        return R.get(row.held, field).pipe(O.match({ onNone: () => against("Unknown"), onSome: against }))
       }
     })
   )
@@ -131,10 +135,14 @@ const columnProblems = (
   const inherited = inheritedOffers(kit, definition)
   const offered = A.filter(inherited.filters, (input) => !A.contains(without.filters, input))
   const facet = A.contains(offered, "Facet")
-  const kind = O.getOrElse(opening.filterKind, () => conditionKindOf(definition))
+  // The kind the opening names, else the definition's own.
+  const isDateKind = O.match(opening.filterKind, {
+    onNone: () => conditionKindOf(definition) === "Date",
+    onSome: (kind) => kind === "Date"
+  })
   const range =
     dataType === "Date"
-      ? kind === "Date" && A.contains(offered, "DateRange")
+      ? isDateKind && A.contains(offered, "DateRange")
       : A.contains(NumericKind.literals, dataType) && A.contains(offered, "Range")
   const listed = PropertyType.guards.Array(type)
     ? !PropertyType.guards.Array(type.elementType) &&
