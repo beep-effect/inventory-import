@@ -13,12 +13,18 @@ import { apiNow } from "@inventory/client/Api.runtime"
 import { whenShort } from "@inventory/ui/Dates.rules"
 import { ReferenceLine } from "@inventory/ui/ReferenceLine.component"
 
-/** What the detail cell takes: its row, one line of the audit trail. */
+/**
+ * What the detail cell takes: its row, one line of the audit trail.
+ *
+ * @category models
+ */
 export type AuditEventsTableDetailCellProps = AuditTrail[number]
 
 /**
  * A line's detail. A confirm or take-back that failed on our side carries its reference, under its detail, for the
  * person to quote.
+ *
+ * @category constructors
  */
 export function AuditEventsTableDetailCell(event: AuditEventsTableDetailCellProps) {
   return (
@@ -36,10 +42,17 @@ function AuditEventsTableDate({ at }: AuditEventsTableDateProps) {
   return whenShort(at, apiNow(registry))
 }
 
-/** What the when cell takes: its row, one line of the audit trail. */
+/**
+ * What the when cell takes: its row, one line of the audit trail.
+ *
+ * @category models
+ */
 export type AuditEventsTableWhenCellProps = AuditTrail[number]
 
-/** When a line was written, in the same short form as the decisions' column, so the lists on the Activity page read alike. */
+/** When a line was written, in the same short form as the decisions' column, so the lists on the Activity page read alike.
+ *
+ * @category constructors
+ */
 export function AuditEventsTableWhenCell(event: AuditEventsTableWhenCellProps) {
   return <AuditEventsTableDate at={event.createdAt} />
 }

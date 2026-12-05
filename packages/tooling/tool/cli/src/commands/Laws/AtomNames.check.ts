@@ -2,6 +2,8 @@
  * An atom is named for what it is, never for being an atom. The law reads the exported names of every `.atoms.ts`
  * file of the UI packages (`internal/uiPackages.ts`), their tests and the kit's vendored folders left out, and refuses:
  *
+ * **Details**
+ *
  * 1. an exported name made by `perKey(…)` or `Atom.family(…)` that does not end in `Of` (`rowsOf(id)`);
  * 2. an exported name made by `ScopedAtom.make(…)` that does not end in `Scope` (`RegionScope`);
  * 3. an exported name that ends in `Atom`, which the file's ending already says (`region`, not `regionAtom`).
@@ -55,17 +57,25 @@ import {
 } from "./internal/listed.ts"
 import { isUiFile, uiPackages } from "./internal/uiPackages.ts"
 
-/** The ledger's file, from the root. */
+/**
+ * The ledger's file, from the root.
+ *
+ * @category constants
+ */
 export const atomNamesLedger = ledgerShard("atom-names")
 
 /** Where the rule is written, from the root: every sentence points to it. */
 const standard = `docs/ui.md, "State is atoms"`
 
 /**
+ * Every exported name of an atoms file is named for what it is, or a refusal and each one that is not
+ *
+ * **Details**
+ *
  * What `laws atom-names` finds: nothing; a refusal and each misnamed export, with what is wrong and the name to write;
  * a listed file whose number moved; what the ledger says; and a file it could not read.
  *
- * @category schemas
+ * @category models
  */
 export const AtomNamesFinding = S.TaggedUnion({
   Clean: {
@@ -88,19 +98,14 @@ export const AtomNamesFinding = S.TaggedUnion({
   })
 )
 
-/**
- * The decoded value of `AtomNamesFinding`.
- *
- * @category models
- */
 export type AtomNamesFinding = typeof AtomNamesFinding.Type
 
-/**
- * The encoded value of `AtomNamesFinding`, written out.
- *
- * @category models
- */
 export declare namespace AtomNamesFinding {
+  /**
+   * The encoded form accepted by the `AtomNamesFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | { readonly _tag: "Clean"; readonly listed: number }
     | { readonly _tag: "Broken" }
@@ -135,7 +140,7 @@ const notRead = `the exported names of every .atoms.ts file of the UI packages a
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const atomNamesSentence: (finding: AtomNamesFinding) => Line = AtomNamesFinding.match({
   // While the ledger lists a file, its names are still there: the sentence says how many files hold them.
@@ -210,7 +215,7 @@ const namesIn = Effect.fn("AtomNames.namesIn")(function* (
  * Reads the exported names of every `.atoms.ts` file git would commit in a UI package, not a test and not in the kit's
  * vendored folders, from the repository's root, and holds what it finds to the ledger.
  *
- * @category rules
+ * @category programs
  */
 export const atomNames = Effect.fn("AtomNames.atomNames")(function* (): Effect.fn.Return<
   ReadonlyArray<AtomNamesFinding>,

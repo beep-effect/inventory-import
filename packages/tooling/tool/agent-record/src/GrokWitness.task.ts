@@ -46,7 +46,7 @@ export const grokSessionOf = (file: string): string => A.headNonEmpty(Str.split(
 /**
  * Read a Grok session from its captured summary and supporting evidence.
  *
- * @category getters
+ * @category converting
  */
 export const parseGrok = (parts: A.NonEmptyReadonlyArray<TranscriptPart>): DatedRows => {
   const first = A.headNonEmpty(parts).segment

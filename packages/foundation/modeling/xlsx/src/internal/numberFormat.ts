@@ -1,11 +1,15 @@
 /**
  * What a number format code means, as far as this package reads one: whether it shows a date or time, and the text
- * Excel would display for the formats decision X3 covers (dates and times, zero-padding, one plain number pattern,
+ * Excel would display for the supported formats (dates and times, zero-padding, one plain number pattern,
  * and General). A code it does not render is refused, never guessed. The General rule and the date tokens follow
  * what the reader this package replaced (SheetJS SSF) displayed, so a swap changes no displayed text.
  *
+ * **Details**
+ *
  * Notice: the format behaviour here follows SheetJS (https://sheetjs.com, Apache License 2.0), which is also this
- * package's test oracle (test/oracle.property.test.ts). The code is this package's own.
+ * package's test oracle. The implementation is this package's own.
+ *
+ * decision: 2026-11-19-xlsx-displayed-text
  *
  * @packageDocumentation
  */
@@ -63,10 +67,18 @@ export declare namespace RawFormatKind {
     | { readonly kind: "Other" }
 }
 
-/** Excel's built-in short date. */
+/**
+ * Excel's built-in short date.
+ *
+ * @category constants
+ */
 export const shortDateFormat = { id: 14, code: "m/d/yy" }
 
-/** The format codes Excel has built in, by id (ECMA-376 part 1, 18.8.30), as far as a file may leave them unwritten. */
+/**
+ * The format codes Excel has built in, by id (ECMA-376 part 1, 18.8.30), as far as a file may leave them unwritten.
+ *
+ * @category constants
+ */
 export const builtinFormats: { readonly [id: number]: string } = {
   0: "General",
   1: "0",
@@ -118,6 +130,8 @@ const blockEnd: {
 /**
  * Whether a format code shows its number as a date or a time: it has a year, month, day, hour or second letter, an
  * AM/PM mark or an elapsed-time block outside quotes, escapes and the word General.
+ *
+ * @category predicates
  */
 export const isDateFormat = (code: string): boolean => {
   let i = 0
@@ -183,7 +197,10 @@ const literalFrom: {
   return [text, i]
 })
 
-/** What a format code is. A code with sections, colours, conditions, fractions or exponents is `Other`. */
+/** What a format code is. A code with sections, colours, conditions, fractions or exponents is `Other`.
+ *
+ * @category converting
+ */
 export const classify = (code: string): RawFormatKind => {
   if (Str.isEmpty(code) || Str.toLowerCase(code) === "general") return { kind: "General" }
   if (isDateFormat(code)) return { kind: "Date" }
@@ -215,6 +232,8 @@ const normalizeExponent = (text: string): string =>
 /**
  * A number as the General format shows it: an integer in full, otherwise at most eleven characters (twelve with a
  * minus sign), as a decimal when one fits and in scientific form with six significant digits when none does.
+ *
+ * @category formatting
  */
 export const renderGeneral = (value: number): string => {
   if (Number.isInteger(value) && Math.abs(value) < 2_147_483_648) return String(value)
@@ -241,7 +260,10 @@ const grouped = (digits: string): string => {
   return A.join(groups, ",")
 }
 
-/** A number under a `ZeroPadded` or `Fixed` format, or None when it is too large to write out in digits. */
+/** A number under a `ZeroPadded` or `Fixed` format, or None when it is too large to write out in digits.
+ *
+ * @category formatting
+ */
 export const renderNumber = (input: {
   readonly kind: Extract<RawFormatKind, { readonly kind: "ZeroPadded" | "Fixed" }>
   readonly value: number
@@ -437,6 +459,8 @@ const padded: {
 /**
  * A serial as a date format shows it, or None for a format this package does not render: elapsed time,
  * fractions of a second, eras, or a zero under a format with a section of its own for zero.
+ *
+ * @category formatting
  */
 export const renderDate = (input: {
   readonly code: string

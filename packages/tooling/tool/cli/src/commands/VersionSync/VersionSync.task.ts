@@ -2,6 +2,8 @@
  * A version or a date written in more than one place has one source, named here, and every other place is made
  * equal to it.
  *
+ * **Details**
+ *
  * | What | Its one source | The places that follow it |
  * | --- | --- | --- |
  * | bun | `.bun-version` | `packageManager`; a `bun-version:` in a workflow; "Bun 1.2.3" in the standing documents |
@@ -60,9 +62,13 @@ import { $I } from "../../internal/identity.ts"
 const versions = S.Record(S.String, S.String)
 
 /**
+ * A version as written, read into its lead and version
+ *
+ * **Details**
+ *
  * A version as a `package.json` writes it: what leads it (`^`, `~`, `>=`, spaces, or nothing) and the version.
  *
- * @category schemas
+ * @category models
  */
 export class WrittenVersion extends S.Opaque<WrittenVersion, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -71,8 +77,12 @@ export class WrittenVersion extends S.Opaque<WrittenVersion, { readonly brand: u
   }).pipe($I.annotate("WrittenVersion", { description: "A version as written, read into its lead and version" }))
 ) {}
 
-/** The encoded value of `WrittenVersion`, written out. */
 export declare namespace WrittenVersion {
+  /**
+   * The encoded value of `WrittenVersion`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly lead: string
     readonly version: string
@@ -86,10 +96,25 @@ const writtenVersionOf = (text: string): WrittenVersion => {
 }
 
 /**
+ * A version as written, read into its lead and version
+ *
+ * **Details**
+ *
  * A version as a `package.json` writes it, read into its lead and version; written back as the same text.
  *
- * @example S.decodeOption(VersionSpec)(">=22") // Some({ lead: ">=", version: "22" })
- * @category schemas
+ * **Example** (Keeping the comparison operator when parsing a version)
+ *
+ * ```ts
+ * import * as Result from "effect/Result"
+ * import * as S from "effect/Schema"
+ * import { VersionSpec } from "./VersionSync.task.ts"
+ *
+ * const requested = Result.getOrThrow(S.decodeResult(VersionSpec)(">=22"))
+ * requested.lead // => ">="
+ * requested.version // => "22"
+ * ```
+ *
+ * @category models
  */
 export const VersionSpec = S.String.pipe(
   S.decodeTo(S.toType(WrittenVersion), {
@@ -99,11 +124,14 @@ export const VersionSpec = S.String.pipe(
   $I.annotate("WrittenVersionSpec", { description: "A version as written, read into its lead and version" })
 )
 
-/** The decoded value of `VersionSpec`. */
 export type VersionSpec = typeof VersionSpec.Type
 
-/** The encoded value of `VersionSpec`, written out. */
 export declare namespace VersionSpec {
+  /**
+   * The encoded value of `VersionSpec`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -119,9 +147,13 @@ const ReferenceSpec = S.String.check(S.isPattern(/^(?:workspace|catalog):/)).pip
 )
 
 /**
+ * A package.json's own version, its Node and the versions it asks for
+ *
+ * **Details**
+ *
  * The parts of a `package.json` a version is read from.
  *
- * @category schemas
+ * @category models
  */
 export class VersionedPackage extends S.Class<VersionedPackage, { readonly brand: unique symbol }>(
   $I.id("VersionedPackage")
@@ -156,8 +188,12 @@ export class VersionedPackage extends S.Class<VersionedPackage, { readonly brand
   },
   { description: "A package.json's own version, its Node and the versions it asks for" }
 ) {}
-/** `VersionedPackage` on the wire. */
 export declare namespace VersionedPackage {
+  /**
+   * `VersionedPackage` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly catalog?: { readonly [key: string]: string }
     readonly version?: string
@@ -171,10 +207,14 @@ export declare namespace VersionedPackage {
 }
 
 /**
+ * The commit and files the Alchemy packages are pinned to
+ *
+ * **Details**
+ *
  * The record of the Alchemy packages kept as files: the commit they were built from, and each package's version and
  * file.
  *
- * @category schemas
+ * @category models
  */
 export class KeptPackages extends S.Class<KeptPackages, { readonly brand: unique symbol }>($I.id("KeptPackages"))(
   {
@@ -189,8 +229,12 @@ export class KeptPackages extends S.Class<KeptPackages, { readonly brand: unique
   },
   { description: "The commit and files the Alchemy packages are pinned to" }
 ) {}
-/** `KeptPackages` on the wire. */
 export declare namespace KeptPackages {
+  /**
+   * `KeptPackages` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly commit: string
     readonly packages: ReadonlyArray<{ readonly package: string; readonly version: string; readonly file: string }>
@@ -228,7 +272,7 @@ const unstatedPlan = (source: Exclude<Stated, { readonly _tag: "Agreed" }>): Pla
  * The places of one file where a pattern's capture, which ends the match, states a value, each compared with what
  * belongs there.
  *
- * @category rules
+ * @category getters
  */
 export const places =
   (site: {
@@ -280,7 +324,7 @@ const movesWithEffect = (name: string): boolean =>
  * the file's own: `//` and `/* *\/` in JSON with comments and in code, `#` to the end of a line in YAML. A document's
  * text is read whole: its sentences are the places.
  *
- * @category rules
+ * @category combinators
  */
 export const withoutComments =
   (file: string) =>
@@ -302,7 +346,7 @@ export const withoutComments =
 /**
  * A name followed by a version in a sentence: "Effect 4.1", "`effect` 4.1.4's source", "Better Auth 1.7.22".
  *
- * @category rules
+ * @category converting
  */
 export const named = (names: ReadonlyArray<string>): RegExp =>
   new RegExp(
@@ -322,11 +366,16 @@ const aFigure: {
 /**
  * A version as precisely as a sentence states it: "4.1" stays two numbers, anything longer is the whole version.
  *
- * @example
- * asWritten("4.2.0")("4.1") // "4.2"
- * asWritten("4.2.0")("4.1.4") // "4.2.0"
+ * **Example** (Updating the version while preserving its written precision)
  *
- * @category rules
+ * ```ts
+ * import { asWritten } from "./VersionSync.task.ts"
+ *
+ * asWritten("4.2.0")("4.1") // => "4.2"
+ * asWritten("4.2.0")("4.1.4") // => "4.2.0"
+ * ```
+ *
+ * @category converting
  */
 export const asWritten =
   (version: string) =>
@@ -336,7 +385,7 @@ export const asWritten =
 /**
  * Compares every place a version or date is repeated with its source, and writes nothing.
  *
- * @category rules
+ * @category programs
  */
 export const versionSyncPlan = Effect.fn("VersionSync.plan")(function* (): Effect.fn.Return<Plan, RepoError, Repo> {
   const repo = yield* Repo
@@ -838,7 +887,7 @@ export const versionSyncPlan = Effect.fn("VersionSync.plan")(function* (): Effec
 /**
  * `version-sync`: plans, then names, writes or lists what differs, as the mode asks.
  *
- * @category rules
+ * @category programs
  */
 export const versionSync = Effect.fn("VersionSync.versionSync")(function* (
   mode: Mode

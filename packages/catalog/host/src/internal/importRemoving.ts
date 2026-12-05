@@ -84,7 +84,11 @@ const children = [
   importBatch
 ] as const
 
-/** The member that removes an import, its statements resolved once. */
+/**
+ * The member that removes an import, its statements resolved once.
+ *
+ * @category programs
+ */
 export const removingOf = Effect.fnUntraced(function* (
   deps: ImportStoreKit
 ): Effect.fn.Return<Pick<ImportStoreShape, "remove">, never, Drizzle> {

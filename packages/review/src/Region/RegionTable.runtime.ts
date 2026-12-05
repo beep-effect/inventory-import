@@ -45,7 +45,11 @@ import { Layout } from "./values/Layout.value.ts"
 import type { ProblemKind } from "./values/ProblemKind.value.ts"
 import type { ReviewRow } from "./values/ReviewRow.value.ts"
 
-/** What a row can ask the region to do. The same functions for the life of the region, so rows keep their memo. */
+/**
+ * What a row can ask the region to do. The same functions for the life of the region, so rows keep their memo.
+ *
+ * @category models
+ */
 export type RowActions = {
   readonly accept: (rowId: string) => void
   readonly keep: (rowId: string) => void
@@ -66,7 +70,11 @@ export type RowActions = {
   readonly peek: (rowId: string) => O.Option<RowView>
 }
 
-/** What a group heading can ask for. Each is one undo step. */
+/**
+ * What a group heading can ask for. Each is one undo step.
+ *
+ * @category models
+ */
 export type GroupActions = {
   readonly accept: (groupId: string) => void
   readonly choose: {
@@ -83,7 +91,11 @@ export type GroupActions = {
   readonly revert: (groupId: string) => void
 }
 
-/** The region's table: what follows from the order it shows the rows in, and what the person can do there. */
+/**
+ * The region's table: what follows from the order it shows the rows in, and what the person can do there.
+ *
+ * @category models
+ */
 export interface RegionTable {
   /** The rows in the order the table shows them: sorted, searched and filtered by the table itself. */
   readonly ordered: Atom.Atom<ReadonlyArray<RowView>>
@@ -106,8 +118,64 @@ export interface RegionTable {
   readonly moves: Atom.Atom<number>
   /** For `moves`: settles the wanted move once the change is on screen. */
   readonly settleSoon: () => void
+  /** Applies a review action while the region is on screen, using the originating row to restore focus. */
   readonly run: {
+    /**
+     * Data-last. Ignoring a late Undo after the region has left the page.
+     *
+     * **Example** (Ignoring a late Undo after the region has left the page)
+     *
+     * ```ts
+     * import * as O from "effect/Option"
+     * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+     * import { onTestFinished, vi } from "vitest"
+     * import { Action } from "@inventory/review/Draft/values/Action.value"
+     * import type { RegionTable } from "./RegionTable.runtime.ts"
+     * import { tableWithUndo } from "../../test/support/ReviewTable.ts"
+     *
+     * vi.mock("sonner", () => ({ toast: vi.fn() }))
+     * vi.hoisted(() => {
+     *   vi.stubGlobal("document", { cookie: "" })
+     *   vi.stubGlobal("window", { innerWidth: 320, addEventListener() {}, removeEventListener() {} })
+     * })
+     * onTestFinished(() => { vi.unstubAllGlobals() })
+     * const registry = AtomRegistry.make()
+     * const fixture = tableWithUndo({ registry, present: false })
+     * const table: RegionTable = fixture.table
+     * table.run(O.none())(Action.cases.Undo.make({}))
+     * fixture.presses.length // => 0
+     * registry.dispose()
+     * ```
+     */
     (from: O.Option<string>): (action: Action) => void
+    /**
+     * Data-first. Sending the recorded step back to the owner on Undo.
+     *
+     * **Example** (Sending the recorded step back to the owner on Undo)
+     *
+     * ```ts
+     * import * as A from "effect/Array"
+     * import * as O from "effect/Option"
+     * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+     * import { onTestFinished, vi } from "vitest"
+     * import { Action } from "@inventory/review/Draft/values/Action.value"
+     * import type { RegionTable } from "./RegionTable.runtime.ts"
+     * import { tableWithUndo } from "../../test/support/ReviewTable.ts"
+     *
+     * vi.mock("sonner", () => ({ toast: vi.fn() }))
+     * vi.hoisted(() => {
+     *   vi.stubGlobal("document", { cookie: "" })
+     *   vi.stubGlobal("window", { innerWidth: 320, addEventListener() {}, removeEventListener() {} })
+     * })
+     * onTestFinished(() => { vi.unstubAllGlobals() })
+     * const registry = AtomRegistry.make()
+     * const fixture = tableWithUndo({ registry, present: true })
+     * const table: RegionTable = fixture.table
+     * table.run(Action.cases.Undo.make({}), O.none())
+     * A.map(fixture.presses, (press) => [press.direction, press.step.step]) // => [["Undo", "edit-price"]]
+     * registry.dispose()
+     * ```
+     */
     (action: Action, from: O.Option<string>): void
   }
   readonly step: (back: boolean) => void
@@ -150,9 +218,54 @@ export type RegionTableInput = {
 /**
  * Makes what a region has once its table exists, in the atom that holds it (`ctx`): the table is given the region's
  * rows by a subscription that lives as long as that atom.
+ *
+ * @category constructors
  */
 export const makeRegionTable: {
+  /**
+   * Data-last. Keeping the table row order for the review.
+   *
+   * **Example** (Keeping the table row order for the review)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import * as Atom from "effect/reactivity/Atom"
+   * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+   * import { onTestFinished, vi } from "vitest"
+   * import { makeRegionTable } from "./RegionTable.runtime.ts"
+   * import { reviewTableInput } from "../../test/support/ReviewTable.ts"
+   *
+   * vi.mock("@inventory/ui/ContentWidth.browser", () => ({ sidebarWasOpen: () => true }))
+   * onTestFinished(() => { vi.unstubAllGlobals() })
+   * const registry = AtomRegistry.make()
+   * const input = reviewTableInput({ registry, ids: ["brass", "steel"] })
+   * const table = registry.get(Atom.readable((ctx) => makeRegionTable(ctx)(input)))
+   * A.map(registry.get(table.ordered), (view) => view.row.id) // => ["brass", "steel"]
+   * registry.dispose()
+   * ```
+   */
   (ctx: Atom.AtomContext): (input: RegionTableInput) => RegionTable
+  /**
+   * Data-first. Leaving ready rows out of the flagged list.
+   *
+   * **Example** (Leaving ready rows out of the flagged list)
+   *
+   * ```ts
+   * import * as Atom from "effect/reactivity/Atom"
+   * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+   * import { onTestFinished, vi } from "vitest"
+   * import { makeRegionTable } from "./RegionTable.runtime.ts"
+   * import { reviewTableInput } from "../../test/support/ReviewTable.ts"
+   *
+   * vi.mock("@inventory/ui/ContentWidth.browser", () => ({ sidebarWasOpen: () => true }))
+   * onTestFinished(() => { vi.unstubAllGlobals() })
+   * const registry = AtomRegistry.make()
+   * const input = reviewTableInput({ registry, ids: ["brass"] })
+   * const table = registry.get(Atom.readable((ctx) => makeRegionTable(input, ctx)))
+   * registry.get(table.flagged).length // => 0
+   * registry.dispose()
+   * ```
+   */
   (input: RegionTableInput, ctx: Atom.AtomContext): RegionTable
 } = dual(2, (input: RegionTableInput, ctx: Atom.AtomContext): RegionTable => {
   const { region, table } = input

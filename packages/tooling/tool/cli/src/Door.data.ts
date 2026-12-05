@@ -10,7 +10,7 @@ import { examplesAt } from "@beep/cli-help/Mount"
 /**
  * What a person types for beep's root from the repository's root.
  *
- * @category data
+ * @category constants
  */
 export const door = "bun run beep"
 

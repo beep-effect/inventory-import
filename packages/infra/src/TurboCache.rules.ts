@@ -1,12 +1,15 @@
 /**
- * The shared turbo cache, as the repository's stack writes it to GitHub (goals/ci-speed, step 9). The cache Worker is
- * beep-effect's, and this repository is its team `inventory` (decision "CI speed: the split, the seeds, the cache and
- * the run counts", 3): a pull request's run reads with one token, a push to main writes with another, and the
- * workstation writes with its own (decision "who writes to the cache", 1).
+ * Configures the inventory team on the shared build cache. Pull requests read results. Main and the workstation
+ * publish results with separate credentials.
  *
- * Must not break: the write token is only ever an environment's secret, in an environment only main may use, so no
- * pull request's run holds it; and settings given in part stop the stack, rather than leave CI with a cache that
- * answers every request with a refusal.
+ * **Details**
+ *
+ * The repository stack stores CI’s write token in an environment restricted to main. Incomplete settings stop the
+ * stack before it publishes a configuration that would refuse cache requests.
+ *
+ * decision: 2026-11-26-repository-build-cache
+ *
+ * decision: 2026-11-26-workstation-build-cache-writes
  *
  * @packageDocumentation
  */
@@ -65,28 +68,27 @@ export const cacheWriteTokenVariable = "TURBO_CACHE_WRITE_TOKEN"
 export const cacheWriteEnvironment = "turbo-cache-write"
 
 /**
+ * A required setting of the shared turbo cache
+ *
+ * **Details**
+ *
  * The three settings that must be supplied together.
  *
- * @category schemas
+ * @category models
  */
 // literal-case: names of GitHub Actions variables for the Turborepo cache
 export const CacheVariable = LiteralKit([cacheApiVariable, cacheReadTokenVariable, cacheWriteTokenVariable]).pipe(
   $I.annotate("CacheVariable", { description: "A required setting of the shared turbo cache" })
 )
 
-/**
- * The decoded value of `CacheVariable`.
- *
- * @category models
- */
 export type CacheVariable = typeof CacheVariable.Type
 
-/**
- * `CacheVariable` on the wire.
- *
- * @category models
- */
 export declare namespace CacheVariable {
+  /**
+   * The environment name used for a remote cache setting.
+   *
+   * @category models
+   */
   // literal-case: names of GitHub Actions variables for the Turborepo cache
   export type Encoded = "TURBO_CACHE_API" | "TURBO_CACHE_READ_TOKEN" | "TURBO_CACHE_WRITE_TOKEN"
 }
@@ -97,6 +99,10 @@ const MissingCacheVariables = S.Union([
 ]).pipe($I.annotate("MissingCacheVariables", { description: "One or two distinct missing cache settings" }))
 
 /**
+ * The repository's stack was given the shared cache's settings in part
+ *
+ * **Details**
+ *
  * The repository's stack was given some of the cache's settings and not all of them.
  *
  * @category errors
@@ -125,12 +131,12 @@ export class IncompleteCacheSettings extends S.TaggedError<IncompleteCacheSettin
   }
 }
 
-/**
- * `IncompleteCacheSettings` on the wire.
- *
- * @category errors
- */
 export declare namespace IncompleteCacheSettings {
+  /**
+   * The encoded form accepted by the `IncompleteCacheSettings` schema, with `missing`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "IncompleteCacheSettings"
     readonly missing: readonly [CacheVariable.Encoded] | readonly [CacheVariable.Encoded, CacheVariable.Encoded]
@@ -141,13 +147,25 @@ export declare namespace IncompleteCacheSettings {
  * The cache's settings from what the owner gave: all three, none (the stack then writes no cache setting, and CI
  * runs with turbo's local cache only), or a refusal naming what is missing.
  *
- * @example
- * cacheSettingsOf({ api: O.some("https://cache.example"), read: O.some(r), write: O.some(w) }) // Result.succeed(O.some(...))
- * @example
- * cacheSettingsOf({ api: O.none(), read: O.none(), write: O.none() }) // Result.succeed(O.none())
- * @example
- * cacheSettingsOf({ api: O.some("https://cache.example"), read: O.none(), write: O.none() })
- * // Result.fail(IncompleteCacheSettings { missing: ["TURBO_CACHE_READ_TOKEN", "TURBO_CACHE_WRITE_TOKEN"] })
+ * **Example** (Distinguishing local, remote and incomplete cache settings)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import * as Result from "effect/Result"
+ * import { cacheSettingsOf } from "@beep/infra/TurboCache"
+ *
+ * const api = O.some("https://cache.example")
+ * const none = O.none<string>()
+ * const local = cacheSettingsOf({ api: none, read: none, write: none })
+ * local // => Result.succeed(O.none())
+ * const remote = cacheSettingsOf({ api, read: O.some("reader"), write: O.some("writer") })
+ * remote // => Result.succeed(O.some({ api: "https://cache.example", read: "reader", write: "writer" }))
+ * const partial = cacheSettingsOf({ api, read: none, write: none })
+ * const missing = Result.isFailure(partial) ? partial.failure.missing : []
+ * missing // => ["TURBO_CACHE_READ_TOKEN", "TURBO_CACHE_WRITE_TOKEN"]
+ * ```
+ *
+ * @category getters
  */
 export const cacheSettingsOf = <Token>(given: {
   readonly api: O.Option<string>

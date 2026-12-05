@@ -27,6 +27,11 @@ export const LocaleTag = LiteralKit(["en", "es", "es-MX", "en-XA"]).pipe(
 )
 export type LocaleTag = typeof LocaleTag.Type
 export declare namespace LocaleTag {
+  /**
+   * A reader's supported language tag, including the development preview tag.
+   *
+   * @category models
+   */
   export type Encoded = "en" | "es" | "es-MX" | "en-XA"
 }
 
@@ -44,6 +49,11 @@ export const Shipped = LocaleTag.pick(["en", "es", "es-MX"]).pipe(
 )
 export type Shipped = typeof Shipped.Type
 export declare namespace Shipped {
+  /**
+   * The reader language tags available outside the development preview.
+   *
+   * @category models
+   */
   export type Encoded = "en" | "es" | "es-MX"
 }
 
@@ -59,6 +69,11 @@ export const Translated = LocaleTag.pick(["es", "es-MX"]).pipe(
 )
 export type Translated = typeof Translated.Type
 export declare namespace Translated {
+  /**
+   * The language tags that have translations from English.
+   *
+   * @category models
+   */
   export type Encoded = "es" | "es-MX"
 }
 
@@ -74,7 +89,11 @@ export declare namespace Translated {
 export const intlLocaleOf = (tag: LocaleTag): string =>
   LocaleTag.match(tag, { en: () => "en", es: () => "es", "es-MX": () => "es-MX", "en-XA": () => "en" })
 
-/** Language tags used in requests, settings, and the development preview. */
+/**
+ * Language tags used in requests, settings, and the development preview.
+ *
+ * @category constants
+ */
 export const readerTags = {
   english: LocaleTag.Enum.en,
   spanish: LocaleTag.Enum.es,

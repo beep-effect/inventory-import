@@ -6,6 +6,8 @@
  * defect without saying which. The law refuses each of those two in every code
  * file git would commit under `apps/` and `packages/` that is not a test. Each place is 1.
  *
+ * **Details**
+ *
  * A test is not read: a test's layer may die on what it never expects. How a file is read, and what that reading
  * cannot see, is in `internal/orDieCode.ts`. Not read: the files of beep-effect's kit that `vendor:check` holds by
  * their hashes (`kit.ts`).
@@ -55,20 +57,32 @@ import {
 } from "./internal/listed.ts"
 import { readOrDie } from "./internal/orDieCode.ts"
 
-/** The ledger's file, from the root. */
+/**
+ * The ledger's file, from the root.
+ *
+ * @category constants
+ */
 export const orDieLedger = ledgerShard("or-die")
 
 /** The standard the law holds, from the root: every sentence points to it. */
 const standard = "docs/standards/errors.md"
 
-/** The folders the law reads, from the root, each with its closing slash. */
+/**
+ * The folders the law reads, from the root, each with its closing slash.
+ *
+ * @category constants
+ */
 export const orDieRead: ReadonlyArray<string> = ["apps/", "packages/"]
 
 /**
+ * No failure is made a defect without naming it (Effect.orDie), or a refusal and each place
+ *
+ * **Details**
+ *
  * What `laws unchecked` finds: nothing; a refusal and each place; a listed file whose number moved; what the ledger
  * says; and a file it could not read.
  *
- * @category schemas
+ * @category models
  */
 export const OrDieFinding = S.TaggedUnion({
   Clean: listedPlaces,
@@ -84,19 +98,14 @@ export const OrDieFinding = S.TaggedUnion({
   })
 )
 
-/**
- * The decoded value of `OrDieFinding`.
- *
- * @category models
- */
 export type OrDieFinding = typeof OrDieFinding.Type
 
-/**
- * The encoded value of `OrDieFinding`, written out.
- *
- * @category models
- */
 export declare namespace OrDieFinding {
+  /**
+   * The encoded form accepted by the `OrDieFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | { readonly _tag: "Clean"; readonly listed: number }
     | { readonly _tag: "Broken" }
@@ -117,7 +126,7 @@ const notRead = `${A.join(orDieRead, " and ")} are read but tests and the kit's 
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const orDieSentence: (finding: OrDieFinding) => Line = OrDieFinding.match({
   // While the ledger lists a file, its places are still there: the sentence says how many files hold them.
@@ -188,7 +197,7 @@ const placesIn = Effect.fn("OrDie.placesIn")(function* (
  * Reads every code file git would commit under `apps/` and `packages/` that is not a test, from the repository's root,
  * but the kit's hashed files.
  *
- * @category rules
+ * @category programs
  */
 export const orDie = Effect.fn("OrDie.orDie")(function* (): Effect.fn.Return<
   ReadonlyArray<OrDieFinding>,

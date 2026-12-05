@@ -14,7 +14,7 @@ import { catalogChecks } from "./internal/catalogChecks.ts"
 /**
  * An activity line the batch projection wrote for a confirm or take-back.
  *
- * @category tables
+ * @category models
  */
 export const importLineRow = sqliteTable(
   "importLineRow",

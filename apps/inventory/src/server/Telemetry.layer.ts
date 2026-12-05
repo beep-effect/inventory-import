@@ -3,6 +3,8 @@
  * (`bun run telemetry` starts Grafana's LGTM stack locally; `bun run dev` never does). Off, nothing here runs: no
  * exporter is built, no request waits, the browser sends nothing.
  *
+ * **Details**
+ *
  * The Worker's exporters are built per request (RequestTelemetry.service.ts says why), and closing their scope after the
  * answer, under `waitUntil`, is the flush. Measured: an OTLP exporter built once for the isolate made requests fail
  * with a 500 against a local collector; built per request, every request's traces, logs and metrics arrived. Metrics
@@ -88,8 +90,15 @@ const documentRoutes: ReadonlyArray<string> = [openApiPath, docsPath]
  * The registered API group or document requested, or "other" for an unknown path. Every name is fixed, so a
  * request for a missing route cannot add a new metric series or put its path in a span name.
  *
- * @example
- * routeOf("/api/v1/activity/batches") // "/api/v1/activity"
+ * **Example** (Grouping activity requests under one telemetry route)
+ *
+ * ```ts
+ * import { routeOf } from "./Telemetry.layer.ts"
+ *
+ * routeOf("/api/v1/activity/batches") // => "/api/v1/activity"
+ * ```
+ *
+ * @category converting
  */
 export const routeOf = (url: string): string => {
   const path = A.headNonEmpty(Str.split(url, "?"))
@@ -179,6 +188,8 @@ const siteOtlpJson = (startTimeUnixNano: string) =>
  * The collector's exporters for one request, from the settings: traces, metrics and the log lines (the console keeps
  * getting them too). None while OTEL_EXPORTER_OTLP_ENDPOINT is unset. Exported only when the request is done, never on
  * a timer that would outlive it, through the `HttpClient` the Worker's entry provides (fetch; a stand-in in tests).
+ *
+ * @category layers
  */
 export const collector = (build: { readonly production: boolean }) =>
   Layer.effect(
@@ -251,7 +262,11 @@ export const collector = (build: { readonly production: boolean }) =>
     })
   ).pipe(Layer.provide(SecureRandom.layerWebCrypto))
 
-/** Counts every answered request in `httpRequests` and `httpDuration`. */
+/**
+ * Counts every answered request in `httpRequests` and `httpDuration`.
+ *
+ * @category layers
+ */
 export const RequestMetrics = HttpRouter.middleware(
   Effect.fnUntraced(function* (
     httpEffect: Effect.Effect<HttpServerResponse.HttpServerResponse, Types.unhandled>
@@ -275,7 +290,11 @@ export const RequestMetrics = HttpRouter.middleware(
   { global: true }
 )
 
-/** The trace id of the request this fiber serves, and none where no span is there: never a made-up id. */
+/**
+ * The trace id of the request this fiber serves, and none where no span is there: never a made-up id.
+ *
+ * @category programs
+ */
 export const currentReference: Effect.Effect<O.Option<TraceId>> = Effect.currentParentSpan.pipe(
   Effect.map((span) => S.decodeOption(TraceId)(span.traceId)),
   Effect.orElseSucceed(O.none)
@@ -286,6 +305,8 @@ export const currentReference: Effect.Effect<O.Option<TraceId>> = Effect.current
  * included: the page shows it as the reference of "Something went wrong on our side" (decision "the reference is the
  * trace id"). A pre-response handler, because a defect never comes back through the middleware as a response
  * (node_modules/effect/src/http/HttpEffect.ts, `handleCause`). Any other answer is left as it is.
+ *
+ * @category layers
  */
 export const RequestReference = HttpRouter.middleware(
   (httpEffect) =>
@@ -307,6 +328,8 @@ export const RequestReference = HttpRouter.middleware(
 /**
  * How the HTTP layer traces requests: each server span is named by method and route ("GET /api/v1/activity"), never
  * by a full path whose ids would make every name unique.
+ *
+ * @category layers
  */
 export const HttpTracing = Layer.succeed(
   HttpMiddleware.SpanNameGenerator,
@@ -425,6 +448,8 @@ const forwardBatch: {
  * no failed request). When a collector is configured, `POST /api/otlp/v1/{traces,logs,metrics}` forwards a batch
  * unchanged to it (`forwardBatch`), through the app's `HttpClient`: taken only from this app's own pages, at most 1
  * MiB. Not traced or logged itself.
+ *
+ * @category layers
  */
 export const OtlpProxyRoute = withRouter(
   Effect.fnUntraced(function* (router): Effect.fn.Return<void, Config.ConfigError, HttpClient.HttpClient> {

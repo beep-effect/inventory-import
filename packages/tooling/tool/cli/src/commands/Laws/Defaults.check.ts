@@ -3,6 +3,8 @@
  * never by the code that uses it (`docs/standards/schema-first.md`, SF-3 to SF-5). A
  * fallback written at a call site is a rule nobody can find, and two call sites can disagree about it.
  *
+ * **Details**
+ *
  * What is counted, each by how it is written and by nothing else (`internal/defaultsCode.ts`): a fallback (`??`, `??=`,
  * `||` and `||=` before a value written out, `getOrElse`, and outside a `.tsx` file a default given to a parameter or
  * a destructured name, an `onNone` arrow returning a number, empty string/array/object, null or undefined in
@@ -77,13 +79,21 @@ import { atBase, atBaseIs, noBase } from "./internal/ledger.ts"
 import { listedWithVendor, ownListedFiles } from "./internal/listed.ts"
 import { isVendoredUi, vendoredPathspecs } from "./internal/uiPackages.ts"
 
-/** The file the baseline is kept in, from the root. */
+/**
+ * The file the baseline is kept in, from the root.
+ *
+ * @category constants
+ */
 export const baselineFile = "defaults-baseline.json"
 
 /** The order the baseline writes a file's four counts in. */
 const kinds: ReadonlyArray<DefaultsKind> = ["Fallback", "Absence", "Unwrap", "Normalise"]
 
-/** One file whose places of some kinds are where the rule wants them, and why. */
+/**
+ * One file whose places of some kinds are where the rule wants them, and why.
+ *
+ * @category models
+ */
 export interface DefaultsExemption {
   readonly file: string
   readonly kinds: ReadonlyArray<DefaultsKind>
@@ -95,6 +105,8 @@ export interface DefaultsExemption {
  * a value or a reason, and its trim or change of case is a proposal shown as before and after, never a silent decode
  * (Benjamin, 2026-11-23: cells keep their readers; no schema decodes a cell to a clean value). Code that reads a cell
  * lives in a file named here, and nowhere else.
+ *
+ * @category constants
  */
 export const exemptions: ReadonlyArray<DefaultsExemption> = [
   {
@@ -380,7 +392,13 @@ const CountsHeader = S.Union([
 const heldOf = (line: BaselineLine): Held => line.held
 
 /**
+ * For each file, how many fallbacks, absence checks, unwraps and clean-ups it may still hold
+ *
+ * **Details**
+ *
  * The baseline as it is stored. A file it does not name holds nothing, which is the state every file ends in.
+ *
+ * @category models
  */
 export class DefaultsBaseline extends S.Opaque<DefaultsBaseline, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -404,8 +422,12 @@ export class DefaultsBaseline extends S.Opaque<DefaultsBaseline, { readonly bran
   )
 ) {}
 
-/** The encoded value of `DefaultsBaseline`, written out: the baseline as its file holds it. */
 export declare namespace DefaultsBaseline {
+  /**
+   * The encoded value of `DefaultsBaseline`, written out: the baseline as its file holds it.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly counts:
       | readonly ["Fallback", "Absence", "Unwrap", "Normalise"]
@@ -448,8 +470,16 @@ const ownCode = A.appendAll(
  * asks it (`option-identity:check`, decision of 2026-12-01, "an O.match identity is a fallback"), and
  * `test/Defaults.test.ts` holds it to a table of paths `ownCode` takes and leaves. Change the two together.
  *
- * @example defaultsReads("apps/inventory/src/web/a.tsx") // true
- * @example defaultsReads("packages/tooling/tool/cli/src/a.ts") // false
+ * **Example** (Whether the law reads a file, from the root: ownCode asked of one path)
+ *
+ * ```ts
+ * import { defaultsReads } from "./Defaults.check.ts"
+ *
+ * defaultsReads("apps/inventory/src/web/a.tsx") // => true
+ * defaultsReads("packages/tooling/tool/cli/src/a.ts") // => false
+ * ```
+ *
+ * @category predicates
  */
 export const defaultsReads = (file: string): boolean =>
   (Str.endsWith(".ts")(file) || Str.endsWith(".tsx")(file)) &&
@@ -462,8 +492,14 @@ export const defaultsReads = (file: string): boolean =>
   )
 
 /**
+ * The tree holds to the defaults baseline, or each file over it and the places to change
+ *
+ * **Details**
+ *
  * What the law says: the tree holds to the baseline, the baseline was lowered, or each file that holds more than it
  * may with the places to change.
+ *
+ * @category models
  */
 export const DefaultsFinding = S.TaggedUnion({
   Clean: {
@@ -506,71 +542,204 @@ export const DefaultsFinding = S.TaggedUnion({
   })
 )
 
-/** The decoded value of `DefaultsFinding`. */
 export type DefaultsFinding = typeof DefaultsFinding.Type
 
-/** The encoded value of `DefaultsFinding`, written out, and each of its cases. */
 export declare namespace DefaultsFinding {
+  /**
+   * Narrows `DefaultsFinding` to records whose `_tag` is `"Clean"`.
+   *
+   * @category models
+   */
   export type Clean = Extract<DefaultsFinding, { readonly _tag: "Clean" }>
+  /**
+   * The wire representation of the `Clean` case of `DefaultsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Clean {
+    /**
+     * The `Clean` case of `DefaultsFinding` in its serialized form, with `files`, `held`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Clean"
       readonly files: number
       readonly held: readonly [number, number, number, number]
     }
   }
+  /**
+   * Narrows `DefaultsFinding` to records whose `_tag` is `"Below"`. Read the decoded payload from `files`.
+   *
+   * @category models
+   */
   export type Below = Extract<DefaultsFinding, { readonly _tag: "Below" }>
+  /**
+   * The wire representation of the `Below` case of `DefaultsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Below {
+    /**
+     * The `Below` case of `DefaultsFinding` in its serialized form, with `files`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Below"
       readonly files: number
     }
   }
+  /**
+   * Narrows `DefaultsFinding` to records whose `_tag` is `"Wrote"`. Read the decoded payload from `files`.
+   *
+   * @category models
+   */
   export type Wrote = Extract<DefaultsFinding, { readonly _tag: "Wrote" }>
+  /**
+   * The wire representation of the `Wrote` case of `DefaultsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Wrote {
+    /**
+     * The `Wrote` case of `DefaultsFinding` in its serialized form, with `files`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Wrote"
       readonly files: number
     }
   }
+  /**
+   * Narrows `DefaultsFinding` to records whose `_tag` is `"NoWrite"`.
+   *
+   * @category models
+   */
   export type NoWrite = Extract<DefaultsFinding, { readonly _tag: "NoWrite" }>
+  /**
+   * The wire representation of the `NoWrite` case of `DefaultsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NoWrite {
+    /**
+     * The `NoWrite` case of `DefaultsFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NoWrite"
     }
   }
+  /**
+   * Narrows `DefaultsFinding` to records whose `_tag` is `"Refused"`. Read the decoded payload from `broken`.
+   *
+   * @category models
+   */
   export type Refused = Extract<DefaultsFinding, { readonly _tag: "Refused" }>
+  /**
+   * The wire representation of the `Refused` case of `DefaultsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Refused {
+    /**
+     * The `Refused` case of `DefaultsFinding` in its serialized form, with `broken`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Refused"
       readonly broken: boolean
     }
   }
+  /**
+   * Narrows `DefaultsFinding` to records whose `_tag` is `"Ledger"`.
+   *
+   * @category models
+   */
   export type Ledger = Extract<DefaultsFinding, { readonly _tag: "Ledger" }>
+  /**
+   * The wire representation of the `Ledger` case of `DefaultsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Ledger {
+    /**
+     * The `Ledger` case of `DefaultsFinding` in its serialized form, with `said`, `grew`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Ledger"
       readonly said: string
       readonly grew: boolean
     }
   }
+  /**
+   * Narrows `DefaultsFinding` to records whose `_tag` is `"Unlisted"`. Read the decoded payload from `why`.
+   *
+   * @category models
+   */
   export type Unlisted = Extract<DefaultsFinding, { readonly _tag: "Unlisted" }>
+  /**
+   * The wire representation of the `Unlisted` case of `DefaultsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unlisted {
+    /**
+     * The `Unlisted` case of `DefaultsFinding` in its serialized form, with `why`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unlisted"
       readonly why: string
     }
   }
+  /**
+   * Narrows `DefaultsFinding` to records whose `_tag` is `"Unread"`.
+   *
+   * @category models
+   */
   export type Unread = Extract<DefaultsFinding, { readonly _tag: "Unread" }>
+  /**
+   * The wire representation of the `Unread` case of `DefaultsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unread {
+    /**
+     * The `Unread` case of `DefaultsFinding` in its serialized form, with `file`, `why`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unread"
       readonly file: string
       readonly why: string
     }
   }
+  /**
+   * Narrows `DefaultsFinding` to records whose `_tag` is `"Over"`.
+   *
+   * @category models
+   */
   export type Over = Extract<DefaultsFinding, { readonly _tag: "Over" }>
+  /**
+   * The wire representation of the `Over` case of `DefaultsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Over {
+    /**
+     * The `Over` case of `DefaultsFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Over"
       readonly file: string
@@ -580,14 +749,34 @@ export declare namespace DefaultsFinding {
       readonly test: boolean
     }
   }
+  /**
+   * Narrows `DefaultsFinding` to records whose `_tag` is `"At"`.
+   *
+   * @category models
+   */
   export type At = Extract<DefaultsFinding, { readonly _tag: "At" }>
+  /**
+   * The wire representation of the `At` case of `DefaultsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace At {
+    /**
+     * The `At` case of `DefaultsFinding` in its serialized form, with `place`, `code`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "At"
       readonly place: string
       readonly code: string
     }
   }
+  /**
+   * The encoded form accepted by the `DefaultsFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | Clean.Encoded
     | Below.Encoded
@@ -636,6 +825,8 @@ const shown = (code: string): string => {
 
 /**
  * The line each finding prints.
+ *
+ * @category formatting
  */
 export const defaultsSentence: (finding: DefaultsFinding) => Line = DefaultsFinding.match({
   Clean: ({ files, held }) =>
@@ -930,16 +1121,54 @@ const againstMain = Effect.fn("Defaults.againstMain")(function* (input: {
 /**
  * Checks the files against the baseline, or with `write` lowers the baseline to what the tree holds.
  *
- * @param only The files to read, from the root or from the folder the command runs in; every file when none is named.
- * @param options `write` lowers the baseline: refused with files named, and when any file is over its baseline.
- *   `exempt` is the files that keep places on purpose: the command passes `exemptions`. It has no default, so a test
- *   in a made-up tree says which it means and is not failed for a file of this repository that its tree lacks.
+ * **Details**
+ *
+ * File names resolve from the root or the current folder. Omitting them scans every file. Writing a lower baseline
+ * requires a full scan and fails if any file exceeds its allowance. The caller supplies the exemptions explicitly,
+ * so a test can name the files in its own tree.
+ *
+ * @category programs
  */
 export const defaults: {
+  /**
+   * Data-last. Refusing to rewrite a workspace baseline from one file.
+   *
+   * **Example** (Refusing to rewrite a workspace baseline from one file)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import * as Effect from "effect/Effect"
+   * import { defaults } from "./Defaults.check.ts"
+   * import { inGitTree } from "../../../test/support/tree.ts"
+   *
+   * const file = "packages/items/src/value.ts"
+   * const run = defaults({ write: true, exempt: [] })([file])
+   * const findings = await Effect.runPromise(inGitTree({ [file]: "export const count = 1" }, run))
+   * A.map(findings, (finding) => finding._tag) // => ["NoWrite"]
+   * ```
+   */
   (options: {
     readonly write: boolean
     readonly exempt: ReadonlyArray<DefaultsExemption>
   }): (self: ReadonlyArray<string>) => Effect.Effect<ReadonlyArray<DefaultsFinding>, RepoError | S.SchemaError, Repo>
+  /**
+   * Data-first. Counting a clean file in the requested scope.
+   *
+   * **Example** (Counting a clean file in the requested scope)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import * as Effect from "effect/Effect"
+   * import { defaults } from "./Defaults.check.ts"
+   * import { inGitTree } from "../../../test/support/tree.ts"
+   *
+   * const file = "packages/items/src/value.ts"
+   * const run = defaults([file], { write: false, exempt: [] })
+   * const findings = await Effect.runPromise(inGitTree({ [file]: "export const count = 1" }, run))
+   * const files = A.flatMap(findings, (finding) => finding._tag === "Clean" ? [finding.files] : [])
+   * files // => [1]
+   * ```
+   */
   (
     self: ReadonlyArray<string>,
     options: { readonly write: boolean; readonly exempt: ReadonlyArray<DefaultsExemption> }

@@ -17,11 +17,48 @@ import * as Str from "effect/String"
 import type { Node } from "./tryCode.ts"
 import { children, child as field, nodes, syntaxNodeTypes } from "./tryCode.ts"
 
+/**
+ * Read the child nodes in an array-valued property, ignoring non-node elements.
+ *
+ * @category getters
+ */
 export const list: {
+  /**
+   * Data-last. Reading an absent argument list.
+   *
+   * **Example** (Reading an absent argument list)
+   *
+   * ```ts
+   * import { list } from "./identitySyntax.ts"
+   *
+   * const name = { type: "Identifier", name: "sku", start: 0, end: 3 }
+   *
+   * list("arguments")(name) // => []
+   * ```
+   */
   (key: string): (node: Node) => ReadonlyArray<Node>
+  /**
+   * Data-first. Keeping only syntax nodes in a field.
+   *
+   * **Example** (Keeping only syntax nodes in a field)
+   *
+   * ```ts
+   * import { list } from "./identitySyntax.ts"
+   *
+   * const name = { type: "Identifier", name: "sku", start: 0, end: 3 }
+   *
+   * const array = { type: "ArrayExpression", start: 0, end: 5, elements: [null, name] }
+   * list(array, "elements").length // => 1
+   * ```
+   */
   (node: Node, key: string): ReadonlyArray<Node>
 } = dual(2, (node: Node, key: string): ReadonlyArray<Node> => nodes(node[key]))
 
+/**
+ * Expression kinds that can be peeled away when following an identity through TypeScript syntax.
+ *
+ * @category constants
+ */
 export const wrappers: ReadonlyArray<string> = [
   "ParenthesizedExpression",
   "TSNonNullExpression",
@@ -32,22 +69,109 @@ export const wrappers: ReadonlyArray<string> = [
   "ChainExpression"
 ]
 
-/** An expression with what only wraps it taken off: `S.Class` of `S.Class<X>`. */
+/**
+ * An expression with what only wraps it taken off: `S.Class` of `S.Class<X>`.
+ *
+ * @category getters
+ */
 export const bare = (node: Node): Node =>
   A.contains(wrappers, node.type) ? O.match(field(node, "expression"), { onNone: () => node, onSome: bare }) : node
 
+/**
+ * Read a named child expression and unwrap its parentheses and type assertions.
+ *
+ * @category getters
+ */
 export const bareAt: {
+  /**
+   * Data-last. Getting no node for an absent child.
+   *
+   * **Example** (Getting no node for an absent child)
+   *
+   * ```ts
+   * import { bareAt } from "./identitySyntax.ts"
+   * import * as O from "effect/Option"
+   *
+   * const name = { type: "Identifier", name: "sku", start: 0, end: 3 }
+   * const wrapped = { type: "TSNonNullExpression", start: 0, end: 4, expression: name }
+   *
+   * O.isNone(bareAt("argument")(wrapped)) // => true
+   * ```
+   */
   (key: string): (node: Node) => O.Option<Node>
+  /**
+   * Data-first. Reading through a non-null assertion.
+   *
+   * **Example** (Reading through a non-null assertion)
+   *
+   * ```ts
+   * import { bareAt } from "./identitySyntax.ts"
+   * import * as O from "effect/Option"
+   *
+   * const name = { type: "Identifier", name: "sku", start: 0, end: 3 }
+   * const wrapped = { type: "TSNonNullExpression", start: 0, end: 4, expression: name }
+   *
+   * const parent = { type: "ReturnStatement", start: 0, end: 4, argument: wrapped }
+   * O.map(bareAt(parent, "argument"), (node) => node.type) // => O.some("Identifier")
+   * ```
+   */
   (node: Node, key: string): O.Option<Node>
 } = dual(2, (node: Node, key: string): O.Option<Node> => O.map(field(node, key), bare))
 
+/**
+ * Read the arguments of a call with their expression wrappers removed.
+ *
+ * @category getters
+ */
 export const argumentsOf = (call: Node): ReadonlyArray<Node> => A.map(list(call, "arguments"), bare)
 
+/**
+ * Look up a call argument by position after removing its expression wrappers.
+ *
+ * @category getters
+ */
 export const argumentAt: {
+  /**
+   * Data-last. Reading beyond the last argument.
+   *
+   * **Example** (Reading beyond the last argument)
+   *
+   * ```ts
+   * import { argumentAt } from "./identitySyntax.ts"
+   * import * as O from "effect/Option"
+   *
+   * const name = { type: "Identifier", name: "sku", start: 0, end: 3 }
+   * const wrapped = { type: "TSNonNullExpression", start: 0, end: 4, expression: name }
+   * const call = { type: "CallExpression", start: 0, end: 8, arguments: [wrapped] }
+   *
+   * O.isNone(argumentAt(1)(call)) // => true
+   * ```
+   */
   (index: number): (call: Node) => O.Option<Node>
+  /**
+   * Data-first. Unwrapping the first call argument.
+   *
+   * **Example** (Unwrapping the first call argument)
+   *
+   * ```ts
+   * import { argumentAt } from "./identitySyntax.ts"
+   * import * as O from "effect/Option"
+   *
+   * const name = { type: "Identifier", name: "sku", start: 0, end: 3 }
+   * const wrapped = { type: "TSNonNullExpression", start: 0, end: 4, expression: name }
+   * const call = { type: "CallExpression", start: 0, end: 8, arguments: [wrapped] }
+   *
+   * O.map(argumentAt(call, 0), (node) => node.type) // => O.some("Identifier")
+   * ```
+   */
   (call: Node, index: number): O.Option<Node>
 } = dual(2, (call: Node, index: number): O.Option<Node> => A.get(argumentsOf(call), index))
 
+/**
+ * Read the name of an identifier node when it has a string spelling.
+ *
+ * @category getters
+ */
 export const identifierOf = (node: Node): O.Option<string> =>
   (node.type === syntaxNodeTypes.Identifier || node.type === "IdentifierName") && P.isString(node["name"])
     ? O.some(node["name"])
@@ -62,7 +186,11 @@ const declaredNames = (declaration: Node): ReadonlyArray<string> =>
       )
     : A.fromOption(O.flatMap(field(declaration, "id"), identifierOf))
 
-/** Local names of a named export. The fixer also reserves individually type-only names in a mixed export list. */
+/**
+ * Local names of a named export. The fixer also reserves individually type-only names in a mixed export list.
+ *
+ * @category getters
+ */
 export const localNamedExports = (input: {
   readonly statement: Node
   readonly includeTypeSpecifiers: boolean
@@ -82,7 +210,11 @@ export const localNamedExports = (input: {
   return A.appendAll(declared, listed)
 }
 
-/** The text a node writes out: a string, or a template with nothing put into it. */
+/**
+ * The text a node writes out: a string, or a template with nothing put into it.
+ *
+ * @category getters
+ */
 export const textOf = (node: Node): O.Option<string> => {
   if (node.type === syntaxNodeTypes.Literal) return O.liftPredicate(node["value"], P.isString)
   if (node.type !== "TemplateLiteral" || !A.isReadonlyArrayEmpty(list(node, "expressions"))) return O.none()
@@ -91,13 +223,21 @@ export const textOf = (node: Node): O.Option<string> => {
   )
 }
 
-/** A member's name, after a dot or in brackets as a string. */
+/**
+ * A member's name, after a dot or in brackets as a string.
+ *
+ * @category getters
+ */
 export const propertyOf = (member: Node): O.Option<string> =>
   O.flatMap(field(member, "property"), (property) =>
     member["computed"] === true ? textOf(property) : identifierOf(property)
   )
 
-/** `object.property` with the object a bare identifier: both names. */
+/**
+ * `object.property` with the object a bare identifier: both names.
+ *
+ * @category getters
+ */
 export const memberNames = (node: Node): O.Option<{ readonly object: string; readonly property: string }> => {
   const member = bare(node)
   if (member.type !== "MemberExpression") return O.none()
@@ -106,7 +246,11 @@ export const memberNames = (node: Node): O.Option<{ readonly object: string; rea
   )
 }
 
-/** The identifier a chain of members and calls starts from: `$KernelId` of `$KernelId.create("A").annoteSchema`. */
+/**
+ * The identifier a chain of members and calls starts from: `$KernelId` of `$KernelId.create("A").annoteSchema`.
+ *
+ * @category getters
+ */
 export const rootOf = (node: Node): O.Option<string> => {
   const at = bare(node)
   if (at.type === syntaxNodeTypes.Identifier) return identifierOf(at)
@@ -116,7 +260,11 @@ export const rootOf = (node: Node): O.Option<string> => {
   return O.none()
 }
 
-/** The member a chain starts from, `S.Struct` of `S.Struct({}).pipe(...)`: its module's name and its own. */
+/**
+ * The member a chain starts from, `S.Struct` of `S.Struct({}).pipe(...)`: its module's name and its own.
+ *
+ * @category getters
+ */
 export const chainRoot = (node: Node): O.Option<{ readonly object: string; readonly property: string }> => {
   const at = bare(node)
   if (at.type === "CallExpression") return O.flatMap(bareAt(at, "callee"), chainRoot)
@@ -124,7 +272,11 @@ export const chainRoot = (node: Node): O.Option<{ readonly object: string; reado
   return O.orElse(memberNames(at), () => O.flatMap(bareAt(at, "object"), chainRoot))
 }
 
-/** The line, from 1, of each offset. */
+/**
+ * The line, from 1, of each offset.
+ *
+ * @category getters
+ */
 export const linesOf = (source: string): ((offset: number) => number) => {
   // Each line's first offset: the one before it, its length and its newline.
   const starts = A.scan(Str.split(source, "\n"), 0, (start, line) => start + line.length + 1)
@@ -137,6 +289,11 @@ export const linesOf = (source: string): ((offset: number) => number) => {
 
 // The file's imports
 
+/**
+ * The source module and imported name bound to a local identifier.
+ *
+ * @category models
+ */
 export interface Imported {
   readonly namespace: boolean
   readonly module: string
@@ -144,6 +301,11 @@ export interface Imported {
   readonly imported: O.Option<string>
 }
 
+/**
+ * Index value imports by local name so identity checks can resolve aliases.
+ *
+ * @category getters
+ */
 export const importsOf = (program: Node): HashMap.HashMap<string, Imported> =>
   HashMap.fromIterable(
     A.flatMap(list(program, "body"), (statement): ReadonlyArray<readonly [string, Imported]> => {
@@ -169,15 +331,55 @@ export const importsOf = (program: Node): HashMap.HashMap<string, Imported> =>
     })
   )
 
-/** The statically known name of an object property. */
+/**
+ * The statically known name of an object property.
+ *
+ * @category getters
+ */
 export const propertyName = (property: Node): O.Option<string> =>
   O.flatMap(field(property, "key"), (key) =>
     property["computed"] === true ? textOf(key) : O.orElse(identifierOf(key), () => textOf(key))
   )
 
-/** A property of an object literal, by its key. */
+/**
+ * A property of an object literal, by its key.
+ *
+ * @category getters
+ */
 export const propertyIn: {
+  /**
+   * Data-last. Ignoring a property absent from the object.
+   *
+   * **Example** (Ignoring a property absent from the object)
+   *
+   * ```ts
+   * import { propertyIn } from "./identitySyntax.ts"
+   * import * as O from "effect/Option"
+   *
+   * const name = { type: "Identifier", name: "sku", start: 0, end: 3 }
+   * const property = { type: "Property", start: 0, end: 3, key: name, value: name, computed: false }
+   * const object = { type: "ObjectExpression", start: 0, end: 5, properties: [property] }
+   *
+   * O.isNone(propertyIn("price")(object)) // => true
+   * ```
+   */
   (key: string): (object: Node) => O.Option<Node>
+  /**
+   * Data-first. Locating a property by its identifier key.
+   *
+   * **Example** (Locating a property by its identifier key)
+   *
+   * ```ts
+   * import { propertyIn } from "./identitySyntax.ts"
+   * import * as O from "effect/Option"
+   *
+   * const name = { type: "Identifier", name: "sku", start: 0, end: 3 }
+   * const property = { type: "Property", start: 0, end: 3, key: name, value: name, computed: false }
+   * const object = { type: "ObjectExpression", start: 0, end: 5, properties: [property] }
+   *
+   * O.isSome(propertyIn(object, "sku")) // => true
+   * ```
+   */
   (object: Node, key: string): O.Option<Node>
 } = dual(2, (object: Node, key: string): O.Option<Node> =>
   A.findFirst(
@@ -186,7 +388,11 @@ export const propertyIn: {
   )
 )
 
-/** Finds immutable bindings in the lexical scope of a use, including declarations later in the block. */
+/**
+ * Finds immutable bindings in the lexical scope of a use, including declarations later in the block.
+ *
+ * @category getters
+ */
 export const bindingsOf = (program: Node) => {
   interface Frame {
     readonly outer: O.Option<Frame>
@@ -277,7 +483,11 @@ export const bindingsOf = (program: Node) => {
   return { resolve, unboundName, member }
 }
 
-/** These receivers have ordinary JavaScript methods with names that also occur on schemas. */
+/**
+ * These receivers have ordinary JavaScript methods with names that also occur on schemas.
+ *
+ * @category predicates
+ */
 export const ordinaryReceiver = (node: Node): boolean =>
   A.contains(
     [

@@ -23,7 +23,11 @@ import { ActivityId, MemberId, OrganizationId, TraceId } from "@inventory/kernel
 
 import { $I } from "./identity.ts"
 
-/** One audit line as the activity table holds it. */
+/**
+ * One audit line as the activity table holds it
+ *
+ * @category models
+ */
 export class Line extends S.Opaque<Line, { readonly brand: unique symbol }>()(
   S.Struct({
     id: ActivityId,
@@ -37,8 +41,12 @@ export class Line extends S.Opaque<Line, { readonly brand: unique symbol }>()(
     at: D1Instant
   }).pipe($I.annotate("Line", { description: "One audit line as the activity table holds it" }))
 ) {}
-/** `Line` as the statement sends it. */
 export declare namespace Line {
+  /**
+   * The audit event columns bound to the insert statement.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly id: ActivityId.Encoded
     readonly org: OrganizationId.Encoded
@@ -81,23 +89,36 @@ const activityOf = (line: Line): Activity =>
   })
 
 /**
+ * An activity as the activity table holds it
+ *
+ * **Details**
+ *
  * An `Activity` as the activity table holds it: the statement takes the record a handler made and writes its columns,
  * with no hand mapping at the caller.
+ *
+ * @category models
  */
 export const ActivityLine = Line.pipe(
   S.decodeTo(S.toType(Activity), SchemaTransformation.transform({ decode: activityOf, encode: lineOf })),
   $I.annotate("ActivityLine", { description: "An activity as the activity table holds it" })
 )
 
-/** The decoded value of `ActivityLine`. */
 export type ActivityLine = typeof ActivityLine.Type
 
-/** `ActivityLine` as the statement sends it. */
 export declare namespace ActivityLine {
+  /**
+   * The stored audit line returned by an activity query.
+   *
+   * @category models
+   */
   export type Encoded = Line.Encoded
 }
 
-/** The two original columns of a historical line, or the code of the fact recorded today. */
+/**
+ * The two original columns of a historical line, or the code of the fact recorded today.
+ *
+ * @category constants
+ */
 export const auditColumns = (entry: {
   readonly action: string
   readonly detail: string
@@ -108,7 +129,11 @@ export const auditColumns = (entry: {
     onSome: (fact) => ({ action: fact._tag, detail: "" })
   })
 
-/** The insert of one audit line. */
+/**
+ * The insert of one audit line.
+ *
+ * @category converting
+ */
 export const auditLine = Effect.gen(function* () {
   const insert = yield* Drizzle.statement({
     Request: S.Struct({

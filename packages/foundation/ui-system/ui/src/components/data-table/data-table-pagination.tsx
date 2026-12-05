@@ -24,6 +24,11 @@ interface DataTablePaginationProps<TData extends RowData> extends React.Componen
   table: ReactTable<DataTableFeatures, TData, unknown>
 }
 
+/**
+ * Move between result pages or change how many rows a page shows.
+ *
+ * @category constructors
+ */
 export function DataTablePagination<TData extends RowData>({
   table,
   className,

@@ -25,6 +25,8 @@ export interface DocReviewTarget {
   readonly text: string
   readonly code: string
   readonly context?: string
+  readonly categoryOnly?: boolean
+  readonly categoryMissing?: boolean
 }
 
 /**

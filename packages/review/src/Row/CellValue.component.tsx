@@ -28,7 +28,11 @@ import { FixMark } from "./FixMark.component.tsx"
 const isCellMarkApplied = CellMark.guards.Applied
 const isCellMarkProposed = CellMark.guards.Proposed
 
-/** What `CellValue` is given. */
+/**
+ * What `CellValue` is given.
+ *
+ * @category models
+ */
 export type CellValueProps = {
   readonly value: string
   readonly mark: O.Option<CellMark>
@@ -40,7 +44,11 @@ export type CellValueProps = {
   readonly stated?: boolean
 }
 
-/** A value with its change, or the plain value. A `low` reading is shown as a question, not as a change. */
+/**
+ * A value with its change, or the plain value. A `low` reading is shown as a question, not as a change.
+ *
+ * @category constructors
+ */
 export function CellValue(props: CellValueProps) {
   const say = useControls()
   const c = RegionControl.cases

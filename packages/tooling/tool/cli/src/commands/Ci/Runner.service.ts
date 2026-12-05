@@ -4,6 +4,8 @@
  * names, as `echo … >> "$GITHUB_OUTPUT"` did; where the variable is not set (a workstation) the same lines are printed
  * on standard output instead, so every step runs there too.
  *
+ * **Details**
+ *
  * The one thing not to break: a secret is written to the file as it is and never printed; on a workstation its line
  * shows `<redacted>` in its place.
  *

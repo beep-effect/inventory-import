@@ -16,7 +16,7 @@ import { $I } from "./internal/identity.ts"
 /**
  * Resolves the acting member and provides `CurrentActor`, or fails with `NotSignedIn` (401), or with `StorageUnavailable` (503) when the session could not be read.
  *
- * @category middleware
+ * @category services
  */
 export class Identity extends HttpApiMiddleware.Service<
   Identity,

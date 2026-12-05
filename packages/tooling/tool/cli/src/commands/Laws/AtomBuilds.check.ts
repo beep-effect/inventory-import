@@ -3,6 +3,8 @@
  * `perKey`. A screen, a component or a hook reads atoms and builds none, so state has one home; a keyed atom is
  * made with `perKey`, which keeps every entry while the page is open.
  *
+ * **Details**
+ *
  * The law reads the source of every UI package (`internal/uiPackages.ts`): a package's `src/`, an app's `src/web/`.
  * Tests are not read (an atom a test builds is the case's input), nor the kit's vendored folders,
  * nor a declaration file. Which calls are builds, how one place is counted, and what it cannot see are in
@@ -64,7 +66,11 @@ import {
 import type { UiPackage } from "./internal/uiPackages.ts"
 import { isUiFile, sourceRootOf, uiPackages } from "./internal/uiPackages.ts"
 
-/** The ledger's file, from the root. */
+/**
+ * The ledger's file, from the root.
+ *
+ * @category constants
+ */
 export const atomBuildsLedger = ledgerShard("atom-builds")
 
 /** Where the rule is written, from the root: every sentence points to it. */
@@ -74,7 +80,17 @@ const standard = `docs/ui.md, "State is atoms"`
  * Whether the law reads a file, from the root: a UI file (`isUiFile`, the vendored folders left out) in a package's
  * `src/` or an app's `src/web/`, not a test and not a declaration.
  *
- * @example atomBuildsRead(packages)("packages/catalog/web/src/ItemsPage.screen.tsx") // true
+ * **Example** (Including an inventory screen in the atom build law)
+ *
+ * ```ts
+ * import { UiPackage } from "./internal/uiPackages.ts"
+ * import { atomBuildsRead } from "./AtomBuilds.check.ts"
+ *
+ * const ui = UiPackage.make({ dir: "packages/catalog/web/", layer: "web", folder: "packages/catalog/web/" })
+ * atomBuildsRead([ui])("packages/catalog/web/src/ItemsPage.screen.tsx") // => true
+ * ```
+ *
+ * @category predicates
  */
 export const atomBuildsRead =
   (packages: ReadonlyArray<UiPackage>) =>
@@ -85,10 +101,14 @@ export const atomBuildsRead =
     A.some(packages, (ui) => Str.startsWith(sourceRootOf(ui))(file))
 
 /**
+ * Every atom is built in an atoms or a runtime file and keyed with perKey, or a refusal and each build that is not
+ *
+ * **Details**
+ *
  * What `laws atom-builds` finds: nothing; a refusal and each build, with what is wrong; a listed file whose number
  * moved; what the ledger says; a file it could not read; and why it could not find the package that holds `perKey`.
  *
- * @category schemas
+ * @category models
  */
 export const AtomBuildsFinding = S.TaggedUnion({
   Clean: {
@@ -118,19 +138,14 @@ export const AtomBuildsFinding = S.TaggedUnion({
   })
 )
 
-/**
- * The decoded value of `AtomBuildsFinding`.
- *
- * @category models
- */
 export type AtomBuildsFinding = typeof AtomBuildsFinding.Type
 
-/**
- * The encoded value of `AtomBuildsFinding`, written out.
- *
- * @category models
- */
 export declare namespace AtomBuildsFinding {
+  /**
+   * The encoded form accepted by the `AtomBuildsFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | { readonly _tag: "Clean"; readonly listed: number; readonly home: string }
     | { readonly _tag: "Broken" }
@@ -166,7 +181,7 @@ const notRead = `the source of every UI package is read (a package's src/, an ap
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const atomBuildsSentence: (finding: AtomBuildsFinding) => Line = AtomBuildsFinding.match({
   // While the ledger lists a file, its builds are still there: the sentence says how many files hold them.
@@ -250,7 +265,7 @@ const longestFirst: Order.Order<string> = Order.flip(Order.mapInput(Order.Number
  * not one. git finds the files that write `const perKey` or `function perKey`; each in a workspace's `src/` (not a test,
  * not a declaration) is parsed, and kept when it exports a value named `perKey`.
  *
- * @category rules
+ * @category programs
  */
 export const perKeyHome = Effect.fn("AtomBuilds.perKeyHome")(function* (): Effect.fn.Return<
   Result.Result<string, AtomBuildsFinding>,
@@ -306,7 +321,7 @@ export const perKeyHome = Effect.fn("AtomBuilds.perKeyHome")(function* (): Effec
  * Reads every source file git would commit in a UI package, not a test and not in the kit's vendored folders, from the
  * repository's root, and holds the builds it finds to the ledger.
  *
- * @category rules
+ * @category programs
  */
 export const atomBuilds = Effect.fn("AtomBuilds.atomBuilds")(function* (): Effect.fn.Return<
   ReadonlyArray<AtomBuildsFinding>,

@@ -32,14 +32,22 @@ import type { Stopped } from "./budget.ts"
 import { LawRead, Unread, parseFailure, unreadable } from "./budget.ts"
 import { linesOf } from "./lines.ts"
 
-/** A node of the syntax tree. */
+/**
+ * A node of the syntax tree.
+ *
+ * @category models
+ */
 export type Node = Readonly<Record<string, unknown>> & {
   readonly type: string
   readonly start: number
   readonly end: number
 }
 
-/** Whether a value is a node of the syntax tree. */
+/**
+ * Whether a value is a node of the syntax tree.
+ *
+ * @category predicates
+ */
 export const isNode = (value: unknown): value is Node =>
   P.isObject(value) && P.isString(value["type"]) && P.isNumber(value["start"]) && P.isNumber(value["end"])
 /**
@@ -54,14 +62,55 @@ export const identifierName = (node: unknown): O.Option<string> =>
     ? O.some(node["name"])
     : O.none()
 
-/** The nodes of a field that holds a list; none for anything else. */
+/**
+ * The nodes of a field that holds a list; none for anything else.
+ *
+ * @category getters
+ */
 export const nodes = (value: unknown): ReadonlyArray<Node> => (A.isArray(value) ? A.filter(value, isNode) : [])
-/** The node under one key, if it holds one. */
+/**
+ * The node under one key, if it holds one.
+ *
+ * @category getters
+ */
 export const child: {
+  /**
+   * Data-last. Ignoring a scalar property when looking for a child node.
+   *
+   * **Example** (Ignoring a scalar property when looking for a child node)
+   *
+   * ```ts
+   * import { child } from "./tryCode.ts"
+   * import * as O from "effect/Option"
+   *
+   * const name = { type: "Identifier", name: "sku", start: 0, end: 3 }
+   *
+   * O.isNone(child("name")(name)) // => true
+   * ```
+   */
   (key: string): (node: Node) => O.Option<Node>
+  /**
+   * Data-first. Reading the callee of a call expression.
+   *
+   * **Example** (Reading the callee of a call expression)
+   *
+   * ```ts
+   * import { child } from "./tryCode.ts"
+   * import * as O from "effect/Option"
+   *
+   * const name = { type: "Identifier", name: "sku", start: 0, end: 3 }
+   * const call = { type: "CallExpression", start: 0, end: 5, callee: name, arguments: [] }
+   *
+   * O.map(child(call, "callee"), (node) => node.type) // => O.some("Identifier")
+   * ```
+   */
   (node: Node, key: string): O.Option<Node>
 } = dual(2, (node: Node, key: string): O.Option<Node> => O.liftPredicate(node[key], isNode))
-/** The `name` of a node (an identifier's), or "" when it has none. */
+/**
+ * The `name` of a node (an identifier's), or "" when it has none.
+ *
+ * @category getters
+ */
 export const nameOf = (node: Node): string => O.getOrElse(O.liftPredicate(node["name"], P.isString), () => "")
 /** A node that holds a text `value`: a string literal, an import's source. */
 class StringValued extends S.Opaque<StringValued, { readonly brand: unique symbol }>()(
@@ -75,21 +124,35 @@ const decodeStringValued = S.decodeUnknownOption(StringValued)
 /**
  * The text `value` of a node, read through its schema; none when the node holds no text there (goals/schema-and-unions,
  * step 7: the one reader of a node's value, so no law writes its own typeof wall).
+ *
+ * @category getters
  */
 export const stringValueOf = (node: Node): O.Option<string> => O.map(decodeStringValued(node), ({ value }) => value)
 
-/** A module specifier's text, or "" when the node holds none. */
+/**
+ * A module specifier's text, or "" when the node holds none.
+ *
+ * @category getters
+ */
 export const sourceOf = (statement: Node): string =>
   O.getOrElse(O.flatMap(child(statement, "source"), stringValueOf), () => "")
 
-/** A name a specifier gives or reads: an identifier's, or a string literal's (`export { a as "b" }`). */
+/**
+ * A name a specifier gives or reads: an identifier's, or a string literal's (`export { a as "b" }`).
+ *
+ * @category getters
+ */
 export const specifierName = (node: O.Option<Node>): string =>
   O.match(node, {
     onNone: () => "",
     onSome: (named) =>
       named.type === syntaxNodeTypes.Literal ? O.getOrElse(stringValueOf(named), () => "") : nameOf(named)
   })
-/** ESTree node and comment types shared by parser readers. */
+/**
+ * ESTree node and comment types shared by parser readers.
+ *
+ * @category constants
+ */
 export const syntaxNodeTypes = {
   Block: "Block",
   Identifier: "Identifier",
@@ -97,29 +160,78 @@ export const syntaxNodeTypes = {
   Property: "Property"
 } as const
 
-/** Whether a node is of one of these types. */
+/**
+ * Whether a node is of one of these types.
+ *
+ * @category predicates
+ */
 export const typeIs: {
+  /**
+   * Data-last. Excluding an identifier from a literal-only pass.
+   *
+   * **Example** (Excluding an identifier from a literal-only pass)
+   *
+   * ```ts
+   * import { typeIs } from "./tryCode.ts"
+   *
+   * const name = { type: "Identifier", name: "sku", start: 0, end: 3 }
+   *
+   * typeIs(["Literal"])(name) // => false
+   * ```
+   */
   (types: ReadonlyArray<string>): (node: Node) => boolean
+  /**
+   * Data-first. Matching any of the requested syntax kinds.
+   *
+   * **Example** (Matching any of the requested syntax kinds)
+   *
+   * ```ts
+   * import { typeIs } from "./tryCode.ts"
+   *
+   * const name = { type: "Identifier", name: "sku", start: 0, end: 3 }
+   *
+   * typeIs(name, ["Literal", "Identifier"]) // => true
+   * ```
+   */
   (node: Node, types: ReadonlyArray<string>): boolean
 } = dual(2, (node: Node, types: ReadonlyArray<string>): boolean => A.contains(types, node.type))
-/** A node's children, each node of its fields, its parent left out. */
+/**
+ * A node's children, each node of its fields, its parent left out.
+ *
+ * @category getters
+ */
 export const children = (node: Node): ReadonlyArray<Node> =>
   A.flatMap(R.toEntries(node), ([key, value]) =>
     key === "parent" ? [] : A.isArray(value) ? A.filter(value, isNode) : isNode(value) ? [value] : []
   )
 
-/** What a `try` statement has beside its block: a `catch`, a `finally`, or both. */
+/**
+ * Which clauses appear beside the try block
+ *
+ * **Details**
+ *
+ * What a `try` statement has beside its block: a `catch`, a `finally`, or both.
+ *
+ * @category models
+ */
 export const TryForm = LiteralKit(["Catch", "Finally", "Both"]).pipe(
   $I.annotate("TryForm", { description: "Which clauses appear beside the try block" })
 )
-/** The decoded value of `TryForm`. */
 export type TryForm = typeof TryForm.Type
-/** The encoded value of `TryForm`, written out. */
 export declare namespace TryForm {
+  /**
+   * The encoded value of `TryForm`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Catch" | "Finally" | "Both"
 }
 
-/** The scanner's form field carried into rule findings. */
+/**
+ * The scanner's form field carried into rule findings.
+ *
+ * @category getters
+ */
 export const formField = {
   form: TryForm.pipe(
     $I.annotate("Form", { description: "What the statement has beside its block: a catch, a finally, or both" }),
@@ -127,17 +239,29 @@ export const formField = {
   )
 }
 
-/** One statement a law looks for: its line, from 1, its form, and whether it is in a doc comment's example. */
+/**
+ * One statement a law looks for: its line, from 1, its form, and whether it is in a doc comment's example.
+ *
+ * @category models
+ */
 export interface StatementAt<Form> {
   readonly line: number
   readonly form: Form
   readonly inExample: boolean
 }
 
-/** What reading one file gives: the statements, by line, or where and why the law stopped (`budget.ts`). */
+/**
+ * What reading one file gives: the statements, by line, or where and why the law stopped (`budget.ts`).
+ *
+ * @category models
+ */
 export type StatementsRead<Form> = LawRead<StatementAt<Form>>
 
-/** One statement found in a piece of code: its offset there, and its form. */
+/**
+ * One statement found in a piece of code: its offset there, and its form.
+ *
+ * @category models
+ */
 export interface Statement<Form> {
   readonly at: number
   readonly form: Form
@@ -146,18 +270,26 @@ export interface Statement<Form> {
 /**
  * How a law finds its statements: in a syntax tree, and in example code that does not parse, scanned. Each visits a
  * node, or moves forward a character, at every turn, so neither needs a step budget.
+ *
+ * @category models
  */
 export interface Finder<Form> {
   readonly inTree: (program: Node) => ReadonlyArray<Statement<Form>>
   readonly inScan: (code: string) => ReadonlyArray<Statement<Form>>
 }
 
-/** What reading one file for `try` gives: the statements, or where and why the law stopped. */
+/**
+ * What reading one file for `try` gives: the statements, or where and why the law stopped.
+ *
+ * @category models
+ */
 export type TryRead = StatementsRead<TryForm>
 
 /**
  * Every node under `program` that `pick` answers for, each node visited once, from a list of its own rather than the
  * stack, in the order of the source.
+ *
+ * @category getters
  */
 export const nodesIn = <Form>(input: {
   readonly program: Node
@@ -421,7 +553,11 @@ const wordsBeforeRegex = [
   "await"
 ]
 
-/** One word of scanned code: the word, its offset, what came before it ("." for a member), and its end. */
+/**
+ * One word of scanned code: the word, its offset, what came before it ("." for a member), and its end.
+ *
+ * @category models
+ */
 export interface Word {
   readonly word: string
   readonly at: number
@@ -530,6 +666,8 @@ const step: {
 /**
  * Hands `visit` each word of example code that does not parse as a module, outside strings, templates, regular
  * expressions and comments. Each turn moves forward by a character at least.
+ *
+ * @category getters
  */
 export const scanWords = (input: { readonly code: string; readonly visit: (word: Word) => void }): void => {
   const { code, visit } = input
@@ -578,14 +716,22 @@ const scanned = (code: string): ReadonlyArray<Statement<TryForm>> => {
   return A.map(found, ({ at: offset, caught, final }) => ({ at: offset, form: formOf(caught, final) }))
 }
 
-/** What the parser makes of one module: its tree, its comments, and where it failed, if it did. */
+/**
+ * What the parser makes of one module: its tree, its comments, and where it failed, if it did.
+ *
+ * @category models
+ */
 export interface Parsed {
   readonly program: O.Option<Node>
   readonly comments: ReadonlyArray<unknown>
   readonly failed: O.Option<Stopped>
 }
 
-/** One module parsed: its tree, its comments, and where the parser failed, if it did. */
+/**
+ * One module parsed: its tree, its comments, and where the parser failed, if it did.
+ *
+ * @category converting
+ */
 export const parsedAs = ({ file, source }: { readonly file: string; readonly source: string }): Parsed => {
   const result = parseSync(file, source)
   const program: unknown = result.program
@@ -631,6 +777,8 @@ const byLine = <Form>(): Order.Order<StatementAt<Form>> =>
 /**
  * Every statement `find` looks for in `source`, in its code and in its doc comments' examples, or where and why it was
  * not read.
+ *
+ * @category converting
  */
 export const readStatements = <Form>(input: {
   readonly file: string
@@ -685,7 +833,18 @@ export const readStatements = <Form>(input: {
 /**
  * Every `try` statement of `source`, in its code and in its doc comments' examples, or where and why it was not read.
  *
- * @example readTry({ file: "Tab.atoms.ts", source: "try {\n  go()\n} catch {}" }).found // [{ line: 1, form: "Catch", inExample: false }]
+ * **Example** (Locating a catch clause in an atoms module)
+ *
+ * ```ts
+ * import { LawRead } from "./budget.ts"
+ * import { readTry } from "./tryCode.ts"
+ *
+ * const report = readTry({ file: "Tab.atoms.ts", source: "try {\n  go()\n} catch {}" })
+ * const findings = LawRead.$is("Read")(report) ? report.found : []
+ * findings // => [{ line: 1, form: "Catch", inExample: false }]
+ * ```
+ *
+ * @category converting
  */
 export const readTry = (input: { readonly file: string; readonly source: string }): TryRead =>
   readStatements({ ...input, find: { inTree: statementsIn, inScan: scanned } })

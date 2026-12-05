@@ -9,13 +9,22 @@ import * as O from "effect/Option"
 
 import { Code } from "./Code.component.tsx"
 
-/** What `ReferenceLine` takes: the failure's reference, when it has one. */
+/**
+ * What `ReferenceLine` takes: the failure's reference, when it has one.
+ *
+ * @category models
+ */
 export type ReferenceLineProps = { readonly reference: O.Option<string> }
 
 /**
- * The line a failure's reference is shown on, under its sentence: "Reference" and the whole id in the mono face
- * (Benjamin, 2026-11-29, "the reference on its own line"). Nothing for a failure that has none, so a screen puts it
- * after every failure's sentence without asking which kind it is.
+ * Shows the complete trace ID in monospace on a separate line below the failure message. An absent reference
+ * produces no line.
+ *
+ * **Details**
+ *
+ * decision: 2026-11-29-reference-on-its-own-line
+ *
+ * @category constructors
  */
 export function ReferenceLine(props: ReferenceLineProps) {
   return O.match(props.reference, {

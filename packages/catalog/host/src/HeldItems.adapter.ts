@@ -55,7 +55,6 @@ class ImportAsked extends S.Opaque<ImportAsked, { readonly brand: unique symbol 
  * `ItemRows` last wrote, so the walk waits for that projection where it must (`ItemRows.caughtUp`).
  *
  * @category layers
- * @since 0.0.0
  */
 export const HeldItemsD1: Layer.Layer<HeldItems, never, D1Client.D1Client> = Layer.effect(
   HeldItems,

@@ -32,18 +32,33 @@ import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
 import { identifierName, isNode, readProgram, syntaxNodeTypes } from "./tryCode.ts"
 
-/** What one use of a Promise is. */
+/**
+ * What use of a Promise appeared
+ *
+ * **Details**
+ *
+ * What one use of a Promise is.
+ *
+ * @category models
+ */
 export const PromiseUse = LiteralKit(["Async", "Await", "New", "Static", "Type", "Chain", "Run", "Value"]).pipe(
   $I.annotate("PromiseUse", { description: "What use of a Promise appeared" })
 )
-/** The decoded value of `PromiseUse`. */
 export type PromiseUse = typeof PromiseUse.Type
-/** The encoded value of `PromiseUse`, written out. */
 export declare namespace PromiseUse {
+  /**
+   * The encoded value of `PromiseUse`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Async" | "Await" | "New" | "Static" | "Type" | "Chain" | "Run" | "Value"
 }
 
-/** The scanner's use field carried into rule findings. */
+/**
+ * The scanner's use field carried into rule findings.
+ *
+ * @category getters
+ */
 export const useField = {
   use: PromiseUse.pipe(
     $I.annotate("Use", { description: "What the use of a Promise is" }),
@@ -58,6 +73,11 @@ class PromiseAt extends S.Opaque<PromiseAt, { readonly brand: unique symbol }>()
     ...useField
   }).pipe($I.annotate("PromiseAt", { description: "One occurrence of a Promise use" }))
 ) {}
+/**
+ * One occurrence of a Promise use
+ *
+ * @category models
+ */
 export type { PromiseAt }
 
 /** What reading one file gives: the uses, or where and why the law stopped. */
@@ -69,9 +89,18 @@ const PromiseRead = S.TaggedUnion({
   }
 }).pipe($I.annotate("PromiseRead", { description: "The outcome of scanning a source file for Promise uses" }))
 type PromiseRead = typeof PromiseRead.Type
+/**
+ * The outcome of scanning a source file for Promise uses
+ *
+ * @category models
+ */
 export type { PromiseRead }
 
-/** Identifies whether the scanner read the file or stopped early. */
+/**
+ * Identifies whether the scanner read the file or stopped early.
+ *
+ * @category predicates
+ */
 export const promiseReadIs = PromiseRead.guards
 
 const promiseNames = ["Promise", "PromiseLike"]
@@ -245,7 +274,11 @@ const byLine: Order.Order<PromiseAt> = Order.mapInput(Order.Number, (found: Prom
 /**
  * Every use of a Promise in `source`, or where and why it was not read.
  *
+ * **Details**
+ *
  * For `export const f = async () => 1`, the read case holds one async occurrence on line 1.
+ *
+ * @category converting
  */
 export const readPromises = (input: { readonly file: string; readonly source: string }): PromiseRead => {
   const { file, source } = input

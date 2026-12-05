@@ -58,6 +58,11 @@ import {
 import type { Node } from "./tryCode.ts"
 import { children, child as field, isNode, syntaxNodeTypes } from "./tryCode.ts"
 
+/**
+ * The source, package identity and conflict information used to plan identity repairs for one file.
+ *
+ * @category models
+ */
 export interface FixInput {
   readonly conflicts?: HashMap.HashMap<string, string>
   readonly tests?: boolean
@@ -67,7 +72,11 @@ export interface FixInput {
   readonly package: PackageOf
 }
 
-/** A place the fix left alone, and why. */
+/**
+ * A place the fix left alone, and why.
+ *
+ * @category models
+ */
 export interface FixLeft {
   readonly line: number
   /** The line it stands on, trimmed. */
@@ -75,7 +84,11 @@ export interface FixLeft {
   readonly reason: string
 }
 
-/** One file, fixed. */
+/**
+ * One file, fixed.
+ *
+ * @category models
+ */
 export interface FixOutput {
   readonly source: string
   /** How many rewrites were applied: a rewrite is the few edits one place needs. */
@@ -148,6 +161,8 @@ const annotationCallee = /^(annotate|annotateKey|annotateEncoded|declare|makeFil
  * One file of a package's `src` rewritten to the chosen design wherever no person's judgement is needed, with every
  * place left alone and why.
  *
+ *
+ * @category converting
  */
 export const fixIdentity = (input: FixInput): FixOutput => {
   const { file, source } = input

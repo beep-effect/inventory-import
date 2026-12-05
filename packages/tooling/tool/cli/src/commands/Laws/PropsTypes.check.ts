@@ -5,6 +5,8 @@
  * place, a type of another name and a `<Component>Props` another file declares are each refused, with what to write;
  * so is a default export with no name that takes props, which is asked for a name.
  *
+ * **Details**
+ *
  * What is read: every `.tsx` file of a UI package's `src/` and of an app's `src/web/` (`internal/uiPackages.ts`, the
  * one answer to which files are UI), `internal/` included; not a test (`isTest`), and not the kit's vendored folders.
  * Which components a file declares is the one finder's answer (`internal/uiComponentsCode.ts`); what one file breaks,
@@ -53,7 +55,11 @@ import {
 import { PropsFault, propsNameOf, readPropsTypes } from "./internal/propsTypesCode.ts"
 import { isVendoredUi, sourceRootOf, uiPackages } from "./internal/uiPackages.ts"
 
-/** The ledger's file, from the root. */
+/**
+ * The ledger's file, from the root.
+ *
+ * @category constants
+ */
 export const propsTypesLedger = ledgerShard("props-types")
 
 /** The standard the law holds, from the root: every sentence points to it. */
@@ -62,7 +68,15 @@ const standard = "docs/standards/building-screens.md"
 /**
  * Whether the law reads a file, from the root: a `.tsx` in one of `sources`, not a test, not vendored.
  *
- * @example isPropsTypesFile(["packages/review/src/"])("packages/review/src/Region/ReviewRegion.component.tsx") // true
+ * **Example** (Selecting a component for props analysis)
+ *
+ * ```ts
+ * import { isPropsTypesFile } from "./PropsTypes.check.ts"
+ *
+ * isPropsTypesFile(["packages/review/src/"])("packages/review/src/Region/ReviewRegion.component.tsx") // => true
+ * ```
+ *
+ * @category predicates
  */
 export const isPropsTypesFile =
   (sources: ReadonlyArray<string>) =>
@@ -73,10 +87,14 @@ export const isPropsTypesFile =
     !isVendoredUi(file)
 
 /**
+ * Every exported component takes <Component>Props declared in its file, or a refusal and each place
+ *
+ * **Details**
+ *
  * What `laws props-types` finds: nothing; a refusal and each place, with its component and fault; a listed file whose
  * number moved; what the ledger says; and a file it could not read.
  *
- * @category schemas
+ * @category models
  */
 export const PropsTypesFinding = S.TaggedUnion({
   Clean: listedPlaces,
@@ -97,19 +115,14 @@ export const PropsTypesFinding = S.TaggedUnion({
   })
 )
 
-/**
- * The decoded value of `PropsTypesFinding`.
- *
- * @category models
- */
 export type PropsTypesFinding = typeof PropsTypesFinding.Type
 
-/**
- * The encoded value of `PropsTypesFinding`, written out.
- *
- * @category models
- */
 export declare namespace PropsTypesFinding {
+  /**
+   * The encoded form accepted by the `PropsTypesFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | { readonly _tag: "Clean"; readonly listed: number }
     | { readonly _tag: "Broken" }
@@ -174,7 +187,7 @@ const notRead = `every .tsx of a UI package's src/ and an app's src/web/ is read
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const propsTypesSentence: (finding: PropsTypesFinding) => Line = PropsTypesFinding.match({
   // While the ledger lists a file, its places are still there: the sentence says how many files hold them.
@@ -252,7 +265,7 @@ const placesIn = Effect.fn("PropsTypes.placesIn")(function* (
  * Reads every `.tsx` file of the UI packages' source git would commit, from the repository's root, and holds what it
  * finds to the ledger.
  *
- * @category rules
+ * @category programs
  */
 export const propsTypes = Effect.fn("PropsTypes.propsTypes")(function* (): Effect.fn.Return<
   ReadonlyArray<PropsTypesFinding>,

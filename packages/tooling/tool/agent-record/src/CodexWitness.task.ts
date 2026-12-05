@@ -22,7 +22,7 @@ import { countInvalidJsonLines, decodeEvidenceText } from "./WitnessText.task.ts
 /**
  * The parser version stamped on Codex Witness rows.
  *
- * @category constructors
+ * @category constants
  */
 export const codexParserVersion = ParserVersion.make("codex@2")
 
@@ -35,7 +35,7 @@ const readPage = S.decodeUnknownOption(CodexPage)
 /**
  * Read a Codex session from its captured state, history and rollout evidence.
  *
- * @category getters
+ * @category converting
  */
 export const parseCodex = (parts: A.NonEmptyReadonlyArray<TranscriptPart>): DatedRows => {
   const unread = MutableList.make<WitnessUnread>()

@@ -15,7 +15,7 @@ import { generatedPages } from "./Driver.data.ts"
 /**
  * Regenerates the pages and stages only their paths. Report the failing command before Git writes a merge commit.
  *
- * @category tasks
+ * @category programs
  */
 export const regeneratePages = Effect.fn("Driver.regenerate")(function* (
   automatic: boolean

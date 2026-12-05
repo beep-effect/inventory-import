@@ -5,6 +5,8 @@
  * (decision "a defect is named at its place", 2026-12-01). The tree is read, not the text, so the words in a comment
  * or a string are no place.
  *
+ * **Details**
+ *
  * What it does not see, each passed as no place:
  *
  * - `Effect` under another name, or a member taken out of it (`const { orDie } = Effect`): `imports:check` refuses
@@ -30,7 +32,11 @@ import { nodesOf } from "./shapesCode.ts"
 import type { Node } from "./tryCode.ts"
 import { identifierName, readProgram } from "./tryCode.ts"
 
-/** What reading one file gives: the lines of its places, or where and why the law stopped. */
+/**
+ * What reading one file gives: the lines of its places, or where and why the law stopped.
+ *
+ * @category models
+ */
 export interface OrDieRead {
   /** The lines, from 1, of each place, in order; none when the law stopped. */
   readonly found: ReadonlyArray<number>
@@ -38,7 +44,11 @@ export interface OrDieRead {
   readonly unread: O.Option<{ readonly line: number; readonly unread: Unread }>
 }
 
-/** The members of `Effect` that make every failure a defect. */
+/**
+ * The members of `Effect` that make every failure a defect.
+ *
+ * @category constants
+ */
 export const orDieMembers: ReadonlyArray<string> = ["orDie", "orDieWith"]
 
 /** Whether a node is `Effect.orDie` or `Effect.orDieWith`. */
@@ -53,7 +63,15 @@ const byLine: Order.Order<number> = Order.Number
 /**
  * Every `Effect.orDie` and `Effect.orDieWith` in `source`, or where and why it was not read.
  *
- * @example readOrDie({ file: "src/a.ts", source: "export const a = b.pipe(Effect.orDie)" }).found // [1]
+ * **Example** (Locating a failure converted into a defect)
+ *
+ * ```ts
+ * import { readOrDie } from "./orDieCode.ts"
+ *
+ * readOrDie({ file: "src/a.ts", source: "export const a = b.pipe(Effect.orDie)" }).found // => [1]
+ * ```
+ *
+ * @category converting
  */
 export const readOrDie = (input: { readonly file: string; readonly source: string }): OrDieRead => {
   const { file, source } = input

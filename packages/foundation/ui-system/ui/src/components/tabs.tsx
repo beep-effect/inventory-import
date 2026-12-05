@@ -65,4 +65,35 @@ function TabsContent({ className, ...props }: React.ComponentProps<typeof TabsPr
   return <TabsPrimitive.Content data-slot="tabs-content" className={cn("flex-1 outline-none", className)} {...props} />
 }
 
-export { Tabs, TabsList, TabsTrigger, TabsContent, tabsListVariants }
+export {
+  /**
+   * Switch between panels while keeping their triggers and selected value in one group.
+   *
+   * @category constructors
+   */
+  Tabs,
+  /**
+   * Find the available panels in a row or column of tab triggers.
+   *
+   * @category constructors
+   */
+  TabsList,
+  /**
+   * Select the panel with the matching value using the keyboard or pointer.
+   *
+   * @category constructors
+   */
+  TabsTrigger,
+  /**
+   * Read the panel associated with the selected tab.
+   *
+   * @category constructors
+   */
+  TabsContent,
+  /**
+   * Choose the CSS classes for the tab strip’s visual variant.
+   *
+   * @category converting
+   */
+  tabsListVariants
+}

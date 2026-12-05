@@ -4,6 +4,8 @@
  * because their import was removed. Kept in this browser beside the kept rows (`Draft/Draft.atoms.ts`), one record per member
  * and tab, so it is said when that tab loads again and to nobody else.
  *
+ * **Details**
+ *
  * The one thing not to break: a record is written for the tab it is about, under the member whose rows they were, and
  * read only by that tab while that member is signed in on it. A tab that never comes back never reads its record, so
  * they are bounded: whenever one is written, the member's records older than 30 days go, and all but the newest 20; one
@@ -96,7 +98,11 @@ interface Of {
   readonly fileName: O.Option<string>
 }
 
-/** For a tab another one took the rows of: said there, by import and row, when that tab loads again. */
+/**
+ * For a tab another one took the rows of: said there, by import and row, when that tab loads again.
+ *
+ * @category programs
+ */
 export const leaveTakenUp = (input: {
   readonly registry: AtomRegistry.AtomRegistry
   readonly of: MemberRef
@@ -125,7 +131,11 @@ export const leaveTakenUp = (input: {
   })
 }
 
-/** For this tab, whose rows of an import removed meanwhile were let go: named here, decision by decision. */
+/**
+ * For this tab, whose rows of an import removed meanwhile were let go: named here, decision by decision.
+ *
+ * @category programs
+ */
 export const leaveRemoved = (input: {
   readonly registry: AtomRegistry.AtomRegistry
   readonly of: MemberRef

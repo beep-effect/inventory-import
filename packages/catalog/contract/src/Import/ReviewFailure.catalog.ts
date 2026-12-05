@@ -60,7 +60,11 @@ export const details = {
   "es-MX": {}
 } satisfies Book<typeof Detail>
 
-/** The English for a refused review action or a write outcome. */
+/**
+ * Localized messages for refused review actions and write outcomes.
+ *
+ * @category constants
+ */
 export const reviewFailures = {
   cases: ReviewFailure,
   en: {
@@ -335,8 +339,16 @@ export const reviewFailures = {
       )
   }
 } satisfies Book<typeof ReviewFailure>
-/** The failure said on the English review and at a legacy storage boundary. */
+/**
+ * The failure said on the English review and at a legacy storage boundary.
+ *
+ * @category formatting
+ */
 export const englishFailure = englishWords.say(reviewFailures)
 
-/** The catalogs used when rendering this case and its nested parameters. */
+/**
+ * The catalogs used when rendering this case and its nested parameters.
+ *
+ * @category constants
+ */
 export const reviewFailureBooks = { reviewFailures, details }

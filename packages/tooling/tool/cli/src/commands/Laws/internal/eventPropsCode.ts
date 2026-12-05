@@ -6,6 +6,8 @@
  * not break: only what the file itself writes is read, with no type checker, so the answer never depends on another
  * file.
  *
+ * **Details**
+ *
  * A prop is a member (a property signature) of one of these, declared in the file:
  *
  * - a type alias or an interface at the top of the module whose name ends `Props`, exported or not, in a `.ts` file
@@ -65,30 +67,37 @@ import { child, nameOf, nodes, readProgram, syntaxNodeTypes } from "./tryCode.ts
 import { uiComponentsWithPropsOf } from "./uiComponentsCode.ts"
 
 /**
+ * What a prop named on<X> is, when it is not a function
+ *
+ * **Details**
+ *
  * What a prop named `on<X>` is when the law refuses it: an atom, or another type that is not a function.
  *
- * @category schemas
+ * @category models
  */
 export const EventPropKind = LiteralKit(["Atom", "NotFunction"]).pipe(
   $I.annotate("EventPropKind", { description: "What a prop named on<X> is, when it is not a function" })
 )
 
-/**
- * The decoded value of `EventPropKind`.
- *
- * @category models
- */
 export type EventPropKind = typeof EventPropKind.Type
 
-/** The encoded value of `EventPropKind`, written out. */
 export declare namespace EventPropKind {
+  /**
+   * The encoded value of `EventPropKind`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Atom" | "NotFunction"
 }
 
 /**
+ * One prop named on<X> that is not a function
+ *
+ * **Details**
+ *
  * One prop named `on<X>` that is not a function: its line, its name, what it is, and its type as written.
  *
- * @category schemas
+ * @category models
  */
 export class EventPropAt extends S.Opaque<EventPropAt, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -99,8 +108,12 @@ export class EventPropAt extends S.Opaque<EventPropAt, { readonly brand: unique 
   }).pipe($I.annotate("EventPropAt", { description: "One prop named on<X> that is not a function" }))
 ) {}
 
-/** The encoded value of `EventPropAt`, written out. */
 export declare namespace EventPropAt {
+  /**
+   * The encoded value of `EventPropAt`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly line: number
     readonly prop: string
@@ -109,7 +122,11 @@ export declare namespace EventPropAt {
   }
 }
 
-/** What reading one file gives: the places, by line, or where and why the law stopped (`budget.ts`). */
+/**
+ * What reading one file gives: the places, by line, or where and why the law stopped (`budget.ts`).
+ *
+ * @category models
+ */
 export type EventPropsRead = LawRead<EventPropAt>
 
 /** The atom types of each module, by the name the module exports them under. */
@@ -125,7 +142,11 @@ const followSteps = 8
 /** An event prop's name: `on` and a capital letter. */
 const EventPropName = S.String.check(S.isPattern(/^on[A-Z]/))
 
-/** Whether a name is an event prop's: `on` and a capital letter. */
+/**
+ * Whether a name is an event prop's: `on` and a capital letter.
+ *
+ * @category predicates
+ */
 export const isEventName = S.is(EventPropName)
 
 /** Whether a name is a props type's: it ends `Props`. */
@@ -453,7 +474,18 @@ const byLine: Order.Order<EventPropAt> = Order.mapInput(Order.Number, (found: Ev
 /**
  * Every prop named `on<X>` in `source` whose declared type is not a function, or where and why it was not read.
  *
- * @example readEventProps({ file: "a.ts", source: "type AProps = { onX: boolean }" }).found // [{ line: 1, prop: "onX", kind: "NotFunction", written: "boolean" }]
+ * **Example** (Finding an event prop whose value is not a function)
+ *
+ * ```ts
+ * import { LawRead } from "./budget.ts"
+ * import { EventPropAt, readEventProps } from "./eventPropsCode.ts"
+ *
+ * const report = readEventProps({ file: "a.ts", source: "type AProps = { onX: boolean }" })
+ * const findings = LawRead.$is("Read")(report) ? report.found : []
+ * findings // => [EventPropAt.make({ line: 1, prop: "onX", kind: "NotFunction", written: "boolean" })]
+ * ```
+ *
+ * @category converting
  */
 export const readEventProps = (input: { readonly file: string; readonly source: string }): EventPropsRead => {
   const { file, source } = input

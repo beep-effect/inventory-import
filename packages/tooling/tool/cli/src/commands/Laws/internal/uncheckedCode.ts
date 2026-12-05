@@ -9,6 +9,8 @@
  * side, a draft such as a form's opening, never a value typed as the schema's class (Benjamin, 2026-12-03, "the
  * encoded side is not a place"). The tree is read, not the text, so the word in a comment or a string is no place.
  *
+ * **Details**
+ *
  * What it does not see, each passed as no place:
  *
  * - An options object built elsewhere and handed on (`const unchecked = { disableChecks: true }; X.make(v,
@@ -38,7 +40,11 @@ import { nodesOf } from "./shapesCode.ts"
 import type { Node } from "./tryCode.ts"
 import { identifierName, isNode, nodes, readProgram, syntaxNodeTypes } from "./tryCode.ts"
 
-/** What reading one file gives: the lines of its places, or where and why the law stopped. */
+/**
+ * What reading one file gives: the lines of its places, or where and why the law stopped.
+ *
+ * @category models
+ */
 export interface UncheckedRead {
   /** The lines, from 1, of each place, in order; none when the law stopped. */
   readonly found: ReadonlyArray<number>
@@ -115,7 +121,15 @@ const byLine: Order.Order<number> = Order.Number
  * Every place in `source` that builds a value with its checks turned off outside a schema's decode, or where and why it
  * was not read.
  *
- * @example readUnchecked({ file: "src/a.ts", source: "X.make(v, { disableChecks: true })" }).found // [1]
+ * **Example** (Finding a constructor that disables checks)
+ *
+ * ```ts
+ * import { readUnchecked } from "./uncheckedCode.ts"
+ *
+ * readUnchecked({ file: "src/a.ts", source: "X.make(v, { disableChecks: true })" }).found // => [1]
+ * ```
+ *
+ * @category converting
  */
 export const readUnchecked = (input: { readonly file: string; readonly source: string }): UncheckedRead => {
   const { file, source } = input

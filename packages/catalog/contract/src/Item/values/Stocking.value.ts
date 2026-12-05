@@ -15,16 +15,27 @@ import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 import { $I } from "../../internal/identity.ts"
 import { IsoDate } from "./IsoDate.value.ts"
 
-/** The three ways an item stands in the stock list. */
+/**
+ * In use, not in use, or no longer stocked since a day
+ *
+ * **Details**
+ *
+ * The three ways an item stands in the stock list.
+ *
+ * @category models
+ */
 export const StockingKind = LiteralKit(["Active", "Inactive", "Discontinued"]).pipe(
   $I.annotate("StockingKind", {
     description: "In use, not in use, or no longer stocked since a day"
   })
 )
-/** The decoded value of `StockingKind`. */
 export type StockingKind = typeof StockingKind.Type
-/** The encoded value of `StockingKind`, written out. */
 export declare namespace StockingKind {
+  /**
+   * The encoded value of `StockingKind`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Active" | "Inactive" | "Discontinued"
 }
 
@@ -53,9 +64,15 @@ class Discontinued extends S.Opaque<Discontinued, { readonly brand: unique symbo
 ) {}
 
 /**
+ * Whether the item is in use, and since when it is not stocked
+ *
+ * **Details**
+ *
  * Whether an item is in use: active, not active, or discontinued on a day. One value where there were two (an
  * active flag beside a discontinued date), so "discontinued and active" cannot be said: an item with a
  * discontinued date is not active. Stored as the two columns it replaces; `stockingOf` reads them.
+ *
+ * @category models
  */
 export const Stocking = StockingKind.mapMembers(() => Tuple.make(Active, Inactive, Discontinued)).pipe(
   $I.annotate("Stocking", { description: "Whether the item is in use, and since when it is not stocked" }),
@@ -68,29 +85,53 @@ export const Stocking = StockingKind.mapMembers(() => Tuple.make(Active, Inactiv
     }
   })
 )
-/** The decoded value of `Stocking`. */
 export type Stocking = typeof Stocking.Type
-/** `Stocking` on the wire. */
 export declare namespace Stocking {
+  /**
+   * `Stocking` on the wire.
+   *
+   * @category models
+   */
   export type Encoded =
     | { readonly kind: "Active" }
     | { readonly kind: "Inactive" }
     | { readonly kind: "Discontinued"; readonly on: string }
 }
 
-/** In use. */
+/**
+ * In use.
+ *
+ * @category constants
+ */
 export const active: Stocking = Active.make({})
-/** Not in use, with no discontinued date. */
+/**
+ * Not in use, with no discontinued date.
+ *
+ * @category constants
+ */
 export const inactive: Stocking = Inactive.make({})
-/** No longer stocked since `on` (year-month-day). */
+/**
+ * No longer stocked since `on` (year-month-day).
+ *
+ * @category constructors
+ */
 export const discontinued = (on: IsoDate): Stocking => Discontinued.make({ on })
 
 /**
  * The stocking the two stored values say: discontinued when there is a date, else active or not as the flag says.
  *
- * @example
- * import * as DateTime from "effect/DateTime"
- * stockingOf({ isActive: false, discontinuedOn: O.some(DateTime.makeUnsafe("2024-06-19")) }).kind // "Discontinued"
+ * **Example** (Reading an inactive item with a discontinuation date)
+ *
+ * ```ts
+ * import { isoDate } from "@inventory/catalog-contract/Item/values/IsoDate.value"
+ * import { stockingOf } from "@inventory/catalog-contract/Item/values/Stocking.value"
+ *
+ * const discontinuedOn = isoDate({ year: 2024, month: 6, day: 19 })
+ * const stocking = stockingOf({ isActive: false, discontinuedOn })
+ * stocking.kind // => "Discontinued"
+ * ```
+ *
+ * @category converting
  */
 export const stockingOf = (stored: {
   readonly isActive: boolean
@@ -101,8 +142,16 @@ export const stockingOf = (stored: {
     onSome: discontinued
   })
 
-/** True when the item is in use. */
+/**
+ * True when the item is in use.
+ *
+ * @category predicates
+ */
 export const isActive = Stocking.guards.Active
 
-/** The day the item stopped being stocked, when it did. */
+/**
+ * The day the item stopped being stocked, when it did.
+ *
+ * @category getters
+ */
 export const discontinuedOn = Stocking.discontinuedOn

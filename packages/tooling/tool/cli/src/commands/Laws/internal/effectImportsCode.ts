@@ -40,21 +40,33 @@ const text: {
   (node: Node, key: string): O.Option<string>
 } = dual(2, (node: Node, key: string): O.Option<string> => O.liftPredicate(node[key], P.isString))
 /** Every node under one, each with its parent, the node first. */
-const walk: {
-  (parent: O.Option<Node>, visit: (node: Node, parent: O.Option<Node>) => void): (node: Node) => void
-  (node: Node, parent: O.Option<Node>, visit: (node: Node, parent: O.Option<Node>) => void): void
-} = dual(3, (node: Node, parent: O.Option<Node>, visit: (node: Node, parent: O.Option<Node>) => void): void => {
-  visit(node, parent)
-  for (const next of children(node)) walk(next, O.some(node), visit)
-})
+const walk: typeof walkTree = dual(
+  3,
+  (node: Node, parent: O.Option<Node>, visit: (node: Node, parent: O.Option<Node>) => void): void => {
+    visit(node, parent)
+    for (const next of children(node)) walk(next, O.some(node), visit)
+  }
+)
 
-/** The specifier an import, a re-export or a dynamic import names, when it is a string. */
+/**
+ * The specifier an import, a re-export or a dynamic import names, when it is a string.
+ *
+ * @category getters
+ */
 export const sourceOf = (node: Node): O.Option<string> =>
   O.flatMap(child(node, "source"), (source) => text(source, "value"))
-/** The name an import specifier binds. */
+/**
+ * The name an import specifier binds.
+ *
+ * @category getters
+ */
 export const localOf = (specifier: Node): string => O.getOrElse(O.map(child(specifier, "local"), nameOf), () => "")
 
-/** What one import declaration binds. */
+/**
+ * What one import declaration binds.
+ *
+ * @category getters
+ */
 export const specifiersOf = (declaration: Node): ReadonlyArray<BoundName> =>
   A.map(nodes(declaration["specifiers"]), (specifier): BoundName => {
     const type = declaration["importKind"] === "type" || specifier["importKind"] === "type"
@@ -98,15 +110,7 @@ const boundNames = (program: Node): ReadonlyArray<string> => {
 }
 
 /** The program and the comments of one file. */
-const parse: {
-  (
-    source: string
-  ): (path: string) => { readonly program: O.Option<Node>; readonly comments: ReturnType<typeof parseSync>["comments"] }
-  (
-    path: string,
-    source: string
-  ): { readonly program: O.Option<Node>; readonly comments: ReturnType<typeof parseSync>["comments"] }
-} = dual(
+const parse: typeof parseFile = dual(
   2,
   (
     path: string,
@@ -117,7 +121,11 @@ const parse: {
   }
 )
 
-/** What is wrong with the Effect imports of one source file, and with the examples in its comments. */
+/**
+ * What is wrong with the Effect imports of one source file, and with the examples in its comments.
+ *
+ * @category converting
+ */
 export const judgeCode =
   (installed: Installed) =>
   (path: string, source: string): ReadonlyArray<Hit> => {
@@ -183,10 +191,7 @@ const is: {
 } = dual(3, (parent: Node, key: string, node: Node): boolean => parent[key] === node)
 
 /** Positions where an identifier is a property's name, not a reference to a binding. */
-const isName: {
-  (parent: Node): (node: Node) => boolean
-  (node: Node, parent: Node): boolean
-} = dual(
+const isName: typeof isPropertyName = dual(
   2,
   (node: Node, parent: Node): boolean =>
     (parent.type === "MemberExpression" && is(parent, "property", node) && parent["computed"] !== true) ||
@@ -211,10 +216,7 @@ const isName: {
 )
 
 /** Positions where an identifier declares a new binding, which would shadow an import of the same name. */
-const declares: {
-  (parent: Node): (node: Node) => boolean
-  (node: Node, parent: Node): boolean
-} = dual(
+const declares: typeof isDeclaration = dual(
   2,
   (node: Node, parent: Node): boolean =>
     (parent.type === "VariableDeclarator" && is(parent, "id", node)) ||
@@ -268,6 +270,8 @@ const latestFirst = Order.mapInput(Order.flip(Order.Number), (edit: { readonly s
 /**
  * One file written the house way: every barrel import split into its modules, every namespace given its name, and
  * the identifiers that follow from a changed name renamed with it. Returns the new text, and what it had to leave.
+ *
+ * @category converting
  */
 export const repairCode =
   (installed: Installed) =>
@@ -444,49 +448,233 @@ export const repairCode =
 /**
  * The node under one key, as a function of the node or of the key.
  *
- * @category tree
+ * @category getters
  */
 export const childOf: {
+  /**
+   * Data-last. Ignoring a scalar property when looking for a child node.
+   *
+   * **Example** (Ignoring a scalar property when looking for a child node)
+   *
+   * ```ts
+   * import { childOf } from "./effectImportsCode.ts"
+   * import * as O from "effect/Option"
+   *
+   * const name = { type: "Identifier", name: "sku", start: 0, end: 3 }
+   *
+   * O.isNone(childOf("name")(name)) // => true
+   * ```
+   */
   (key: string): (node: Node) => O.Option<Node>
+  /**
+   * Data-first. Reading the callee of a call expression.
+   *
+   * **Example** (Reading the callee of a call expression)
+   *
+   * ```ts
+   * import { childOf } from "./effectImportsCode.ts"
+   * import * as O from "effect/Option"
+   *
+   * const name = { type: "Identifier", name: "sku", start: 0, end: 3 }
+   * const call = { type: "CallExpression", start: 0, end: 5, callee: name, arguments: [] }
+   *
+   * O.map(childOf(call, "callee"), (node) => node.type) // => O.some("Identifier")
+   * ```
+   */
   (node: Node, key: string): O.Option<Node>
 } = dual(2, child)
 
 /**
  * Every node under one, each with its parent, the node first.
  *
- * @category tree
+ * @category getters
  */
-export const walkTree = walk
+export const walkTree: {
+  /**
+   * Data-last. Recording the parent of each visited node.
+   *
+   * **Example** (Recording the parent of each visited node)
+   *
+   * ```ts
+   * import { walkTree } from "./effectImportsCode.ts"
+   * import * as O from "effect/Option"
+   *
+   * const sku = { type: "Identifier", name: "sku", start: 0, end: 3 }
+   * const field = { type: "MemberExpression", start: 0, end: 9, property: sku, computed: false }
+   *
+   * const parents: string[] = []
+   * walkTree(O.none(), (_node, parent) => parents.push(O.match(parent, { onNone: () => "root", onSome: (p) => p.type })))(field)
+   * parents // => ["root", "MemberExpression"]
+   * ```
+   */
+  (parent: O.Option<Node>, visit: (node: Node, parent: O.Option<Node>) => void): (node: Node) => void
+  /**
+   * Data-first. Visiting the expression before its property.
+   *
+   * **Example** (Visiting the expression before its property)
+   *
+   * ```ts
+   * import { walkTree } from "./effectImportsCode.ts"
+   * import * as O from "effect/Option"
+   *
+   * const sku = { type: "Identifier", name: "sku", start: 0, end: 3 }
+   * const field = { type: "MemberExpression", start: 0, end: 9, property: sku, computed: false }
+   *
+   * const seen: string[] = []
+   * walkTree(field, O.none(), (node) => seen.push(node.type))
+   * seen // => ["MemberExpression", "Identifier"]
+   * ```
+   */
+  (node: Node, parent: O.Option<Node>, visit: (node: Node, parent: O.Option<Node>) => void): void
+} = walk
 
 /**
  * The program and the comments of one file.
  *
- * @category tree
+ * @category converting
  */
-export const parseFile = parse
+export const parseFile: {
+  /**
+   * Data-last. Keeping comments with the parsed file.
+   *
+   * **Example** (Keeping comments with the parsed file)
+   *
+   * ```ts
+   * import { parseFile } from "./effectImportsCode.ts"
+   *
+   * parseFile("// Stock count\nconst count = 2")("stock.ts").comments.length // => 1
+   * ```
+   */
+  (
+    source: string
+  ): (path: string) => { readonly program: O.Option<Node>; readonly comments: ReturnType<typeof parseSync>["comments"] }
+  /**
+   * Data-first. Returning a program for an empty file.
+   *
+   * **Example** (Returning a program for an empty file)
+   *
+   * ```ts
+   * import { parseFile } from "./effectImportsCode.ts"
+   * import * as O from "effect/Option"
+   *
+   * O.map(parseFile("stock.ts", "").program, (node) => node.type) // => O.some("Program")
+   * ```
+   */
+  (
+    path: string,
+    source: string
+  ): { readonly program: O.Option<Node>; readonly comments: ReturnType<typeof parseSync>["comments"] }
+} = parse
 
 /**
  * Whether an identifier is a property's name at its place, not a reference to a binding.
  *
- * @category tree
+ * @category predicates
  */
-export const isPropertyName = isName
+export const isPropertyName: {
+  /**
+   * Data-last. Treating a computed key as a reference.
+   *
+   * **Example** (Treating a computed key as a reference)
+   *
+   * ```ts
+   * import { isPropertyName } from "./effectImportsCode.ts"
+   *
+   * const sku = { type: "Identifier", name: "sku", start: 0, end: 3 }
+   * const field = { type: "MemberExpression", start: 0, end: 9, property: sku, computed: false }
+   *
+   * isPropertyName({ ...field, computed: true })(sku) // => false
+   * ```
+   */
+  (parent: Node): (node: Node) => boolean
+  /**
+   * Data-first. Recognizing the literal property in a member expression.
+   *
+   * **Example** (Recognizing the literal property in a member expression)
+   *
+   * ```ts
+   * import { isPropertyName } from "./effectImportsCode.ts"
+   *
+   * const sku = { type: "Identifier", name: "sku", start: 0, end: 3 }
+   * const field = { type: "MemberExpression", start: 0, end: 9, property: sku, computed: false }
+   *
+   * isPropertyName(sku, field) // => true
+   * ```
+   */
+  (node: Node, parent: Node): boolean
+} = isName
 
 /**
  * Whether an identifier declares a new binding at its place, which would shadow an import of the same name.
  *
- * @category tree
+ * @category predicates
  */
-export const isDeclaration = declares
+export const isDeclaration: {
+  /**
+   * Data-last. Distinguishing the initializer from the binding.
+   *
+   * **Example** (Distinguishing the initializer from the binding)
+   *
+   * ```ts
+   * import { isDeclaration } from "./effectImportsCode.ts"
+   *
+   * const sku = { type: "Identifier", name: "sku", start: 0, end: 3 }
+   * const binding = { type: "VariableDeclarator", start: 0, end: 7, id: sku }
+   *
+   * const value = { ...sku, name: "quantity" }
+   * isDeclaration({ ...binding, init: value })(value) // => false
+   * ```
+   */
+  (parent: Node): (node: Node) => boolean
+  /**
+   * Data-first. Finding a shadowing variable declaration.
+   *
+   * **Example** (Finding a shadowing variable declaration)
+   *
+   * ```ts
+   * import { isDeclaration } from "./effectImportsCode.ts"
+   *
+   * const sku = { type: "Identifier", name: "sku", start: 0, end: 3 }
+   * const binding = { type: "VariableDeclarator", start: 0, end: 7, id: sku }
+   *
+   * isDeclaration(sku, binding) // => true
+   * ```
+   */
+  (node: Node, parent: Node): boolean
+} = declares
 
 /**
  * `source` with `edits` written in, the latest first so each place is read before the text moves; none when two
  * edits overlap, which would be a bug of the repair that made them.
  *
- * @example editedText("ab", [{ start: 0, end: 1, replacement: "x" }]) // O.some("xb")
+ * @category converting
  */
 export const editedText: {
+  /**
+   * Data-last. Refusing overlapping edits.
+   *
+   * **Example** (Refusing overlapping edits)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { editedText } from "./effectImportsCode.ts"
+   *
+   * editedText([{ start: 0, end: 2, replacement: "x" }, { start: 1, end: 2, replacement: "y" }])("abc") // => O.none()
+   * ```
+   */
   (edits: ReadonlyArray<Edit>): (source: string) => O.Option<string>
+  /**
+   * Data-first. Replacing a bounded span of source text.
+   *
+   * **Example** (Replacing a bounded span of source text)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { editedText } from "./effectImportsCode.ts"
+   *
+   * editedText("ab", [{ start: 0, end: 1, replacement: "x" }]) // => O.some("xb")
+   * ```
+   */
   (source: string, edits: ReadonlyArray<Edit>): O.Option<string>
 } = dual(2, (source: string, edits: ReadonlyArray<Edit>): O.Option<string> => {
   const sorted = A.sort(edits, latestFirst)

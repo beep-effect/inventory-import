@@ -1,5 +1,0 @@
-{
-  "packages/patches/test/cloudflare/01-one-file-from-path-options/OneFileFromPathOptions.test.ts": 1,
-  "packages/patches/test/types-compression/01-a-node-handler/ANodeHandler.test.ts": 1,
-  "packages/patches/vitest.config.ts": 1
-}
