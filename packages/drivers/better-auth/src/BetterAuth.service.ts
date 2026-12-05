@@ -265,7 +265,7 @@ export const verifyMcpAccessToken = Effect.fn("BetterAuth.verifyMcpAccessToken")
   if (!isAccessToken(token)) return rejected(401)
   const rows = yield* Effect.tryPromise({
     try: async () => (await auth.$context).adapter.findMany<StoredKey>({ model: "jwks" }),
-    catch: failedAt("Handle")
+    catch: BetterAuthError.fromOperationError("Handle")
   })
   const keys = storedKeys(rows ?? [])
   if (keys.length === 0) return rejected(401)
@@ -301,7 +301,7 @@ export const oauthConsentStands = Effect.fn("BetterAuth.oauthConsentStands")(fun
           { field: "referenceId", value: input.referenceId }
         ]
       }),
-    catch: failedAt("Handle")
+    catch: BetterAuthError.fromOperationError("Handle")
   })
   return (rows ?? []).length > 0
 })

@@ -156,7 +156,6 @@ export declare namespace DefaultsRead {
  */
 export type { DefaultsPlace }
 
-
 // What a comparison's side is once its brackets and its type notes are taken off: `(x as Y)!` is `x`.
 const wrappers = ["ParenthesizedExpression", "TSAsExpression", "TSNonNullExpression", "TSSatisfiesExpression"]
 const bare = (node: Node): Node => {
