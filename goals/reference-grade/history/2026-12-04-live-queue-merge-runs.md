@@ -505,6 +505,6 @@ Its [dedicated hosted job](https://github.com/beep-effect/inventory-import/actio
 The remaining package shard failed on the same two tasks on both revisions. The access host typecheck flagged
 an immediately invoked `Effect.fnUntraced` at `BrowserHandoff.config.ts:100`. #1289 changes it to `Effect.gen`.
 The access web lint rejected `border-t` and `pt-4` on the collapsible in `BrowserHandoff.component.tsx:77`.
-The orchestrator received that finding for the browser-handoff owner.
+[Auth repair #1315](https://github.com/beep-effect/inventory-import/pull/1315) removes those classes at `6d8049ae8` and retains the startup log test change. Its [hosted run](https://github.com/beep-effect/inventory-import/actions/runs/47527114193) was pending at readback.
 [First-parent package job](https://github.com/beep-effect/inventory-import/actions/runs/47521358817/job/145678223553) ·
 [#1286 main package job](https://github.com/beep-effect/inventory-import/actions/runs/47521367314/job/145678249067)
