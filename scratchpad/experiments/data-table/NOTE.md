@@ -1436,11 +1436,42 @@ How many rows beyond the view are drawn (`overscanLines`, ten) was not asked: it
   29 items" whole under Name (250 px), Active's cell empty, the totals "Calculate" then "155 items"; from
   `?search=Washer&hide=uom&order=name,category,sku&pin=unitCost.start&width=sku.160`, View ended "Coverage", "Reset
   columns", and choosing it left `?search=Washer&hide=uom`, the live sentence above, "7 items", and no entry.
-- **Left as today's table has it:** after a search in the View list is emptied, the list keeps the order the search
-  sorted it into until it is opened again (cmdk's behaviour, the same with today's component). A reset reached by
-  typing "reset" therefore leaves the list in that order once.
+- **No longer left as today's table has it:** after a search in the View list was emptied, the list kept the order
+  the search sorted it into (cmdk's behaviour, the same with today's component), so a reset reached by typing "reset"
+  left it in that order once. The list is now drawn afresh whenever its search box is emptied, so it is in the table's
+  order again, after a reset reached by typing too (see the next section, F2). While text is in the box it filters and
+  ranks as today's does.
 - **Not changed:** a second Reset columns in one opening of the list puts the same sentence in the live region, which
   a screen reader may not read again.
+
+### After a review of those fixes
+
+Three claims of an automated review, each checked against the code before anything changed.
+
+- **F1, the summary request (true).** `summaryRequestOf` listed its calculations and coverage in the order the
+  columns are shown, so a column moved with a calculation, or any column moved with the coverage line on, made a
+  request unequal to the one before, and `Atom.withEquality` let the summary run again over every row. A test
+  comparing the requests by the atom's own equality failed before. The screen and the groups match an answer back to
+  a column by its property, never by its place, so the request now lists them in the table's own order of columns;
+  the groupings keep the order chosen (`table/TotalChoice.rules.test.ts`).
+- **F2, Ctrl+Up and Ctrl+Down after a search (true).** Seen on screen before the fix: typed "Tags" in the View list,
+  emptied the box (Ctrl+A, Backspace): the list read Tags, SKU, Category, ...; Ctrl+Down on Tags moved it past First
+  received to "position 10 of 14", not past SKU, the option shown below it. After the fix the list is drawn afresh
+  whenever the box is emptied (`rankedBySearch`, `primitives/ViewList.rules.ts`): the same steps read SKU, Category,
+  ..., Lot tracked, Tags, First received, and Ctrl+Down on Tags said "Tags moved to position 10 of 14 columns." with
+  Tags shown below First received; Ctrl+Up put it back at 9. Typed "SKU", emptied, Ctrl+Down: "SKU moved to position
+  2 of 14 columns.", the list Category, SKU, UoM. Typed "d": Discontinued, Dimensions, Qty on hand, Lot tracked, First
+  received, Added, Reorder point, Vendors, as today's list on the "Today's" tab ranks it. Typed "reset", Enter: the
+  box empty, the list SKU, Category, ... in the table's order, SKU highlighted. A grip drag of SKU onto UoM left
+  Category, UoM, SKU. While searching, Ctrl+Up and Ctrl+Down still step by the table's order among all the columns,
+  not among the ones the search shows: not changed, and read in the code, not tried on screen.
+- **F3, the drag's width (true; the note above that called the rule right was wrong for this case).** For a pointer
+  at 1262 px, nothing before, 48 px after and a 2511 px frame, `widthForEdge` solved 48.50 and rounded it to 48,
+  drawn 6.5 px from the pointer, where 49 is drawn 6.44 px from it; the property test failed on it. Where the table is
+  spread the drawn edge does not move in step with the width, so the rule now draws both whole widths either side of
+  the solved one, within the range, and sets the nearer (the wider on a tie). The case is a fixed test beside the
+  property, which still states that the width set is the whole one drawn nearest the pointer, at the ends of the
+  range too.
 
 ## Still provisional
 
