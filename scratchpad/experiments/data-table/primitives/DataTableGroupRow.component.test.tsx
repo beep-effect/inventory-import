@@ -18,6 +18,7 @@ import { Drawn } from "@inventory/data-table/Kit.rules"
 import { DataTableGroupRow, DataTableGroupToggle } from "@inventory/data-table/DataTable.component"
 import { DataTableCards } from "@inventory/data-table/DataTableCards.component"
 import { DataTableGroupMenu } from "@inventory/data-table/DataTableGroupMenu.component"
+import { TitlePlace } from "@inventory/data-table/values/TitlePlace.value"
 
 // What a drawn cell reads, its tags left out: a plain-text cell carries its text on hover too.
 const textOf = (element: React.ReactElement): string =>
@@ -61,7 +62,7 @@ describe("a group's row, its button and its heading", () => {
             open
             columns={[nameColumn, costColumn]}
             depth={1}
-            titleAt={0}
+            titleAt={TitlePlace.cases.Drawn.make({ at: 0 })}
             toggle={toggle(true)}
             cells={[null, "$205.67"]}
             end={[false, true]}
@@ -86,7 +87,7 @@ describe("a group's row, its button and its heading", () => {
             open
             columns={[nameColumn, costColumn]}
             depth={0}
-            titleAt={0}
+            titleAt={TitlePlace.cases.Drawn.make({ at: 0 })}
             toggle={toggle(true)}
             cells={["155 items", null]}
             end={[false, true]}
@@ -109,7 +110,7 @@ describe("a group's row, its button and its heading", () => {
             open
             columns={[activeColumn, { ...nameColumn, pin: "None" }, costColumn]}
             depth={0}
-            titleAt={1}
+            titleAt={TitlePlace.cases.Drawn.make({ at: 1 })}
             toggle={toggle(true)}
             cells={[null, null, "$205.67"]}
             end={[false, false, true]}

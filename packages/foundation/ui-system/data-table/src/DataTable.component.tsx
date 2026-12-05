@@ -49,7 +49,9 @@ import type { BodyLines, GridEdit } from "./GridRegion.runtime.ts"
 import { RowWindowScope } from "./RowWindow.atoms.ts"
 import { overscanLines } from "./RowWindow.data.ts"
 import { heightOf, isWindowed, lineTops, rowWindow } from "./RowWindow.rules.ts"
+import { isTitleColumn } from "./TitleColumn.rules.ts"
 import { WindowInput } from "./values/RowWindow.value.ts"
+import type { TitlePlace } from "./values/TitlePlace.value.ts"
 
 /**
  * A shown column's place in the frame: its id, its width in pixels, where it is held and how far from that edge it
@@ -667,7 +669,7 @@ export interface DataTableGroupRowProps {
   /** How deep the group is: 0 outermost. */
   readonly depth: number
   /** The place of the title column among `columns`, where the button is drawn (`titleAt`). */
-  readonly titleAt: number
+  readonly titleAt: TitlePlace
   /** The group's button ({@link DataTableGroupToggle}). */
   readonly toggle: React.ReactNode
   /** Under each column, the totals row's calculation over the group's rows, or nothing. */
@@ -703,7 +705,7 @@ export const DataTableGroupRow = (props: DataTableGroupRowProps) => (
         style={placeStyle(column)}
         {...pinMark(column)}
       >
-        {index === props.titleAt ? (
+        {isTitleColumn(props.titleAt, index) ? (
           <div
             className="flex min-w-0 items-center justify-between gap-2"
             style={{ paddingInlineStart: `${props.depth}rem` }}

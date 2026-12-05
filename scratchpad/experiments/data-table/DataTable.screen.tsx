@@ -125,7 +125,7 @@ import type { ResolvedColumn } from "@inventory/data-table/Resolve.rules"
 import { chooseFormat, chooseTotal, heldInRoom, hideColumn, iconRoom, inViewOrder, isClosed, clampWidth, drawnEdge, laidOutApart, moveColumn, pinColumn, placeHeld, reorderColumns, resetColumns, resetWidth, resizeColumn, runOf, shownColumns, shownWidths, switchCoverage, switchTypeIcons, toggleColumn, toggleGroup, toggleGroupBy, unpinColumn, widthForEdge, widthRange } from "@inventory/data-table/TableView.rules"
 import { widthStep } from "@inventory/data-table/TableView.data"
 import type { ColumnPin, TableView } from "@beep/table-schema/TableView"
-import { titleAt } from "@inventory/data-table/TitleColumn.rules"
+import { isTitleColumn, titleAt, titleColumnIn } from "@inventory/data-table/TitleColumn.rules"
 import { calculationsOf, offers } from "@inventory/data-table/TotalChoice.rules"
 import type { Calculation, GroupNode, TableSummary } from "@beep/table-schema/Totals"
 import { TotalValue } from "@beep/table-schema/Totals"
@@ -696,14 +696,14 @@ const DerivedTable = <Row,>(props: {
   const foot = A.map(slots, (slot, index) => (
     <DataTableFootCell key={slot.id} column={place(slot)}>
       {slot.kind === "Display" ? (
-        index === titleIndex ? count : null
+        isTitleColumn(titleIndex, index) ? count : null
       ) : (
         <DataTableTotal
           label={slot.column.label}
           offered={calculationsOf(slot.column.metrics)}
           chosen={chosenOf(slot.column)}
           result={O.match(chosenOf(slot.column), {
-            onNone: () => (index === titleIndex ? O.some<React.ReactNode>(count) : O.none()),
+            onNone: () => (isTitleColumn(titleIndex, index) ? O.some<React.ReactNode>(count) : O.none()),
             onSome: () => O.map(resultOf(slot.column), (result): React.ReactNode => totalContent(slot.column, result))
           })}
           end={alignsRight(slot.column.property.definition.dataType)}
@@ -895,7 +895,7 @@ const DerivedTable = <Row,>(props: {
   // A card's heading is the table's title column where it is shown, else the first column drawn (`titleAt`); its lines
   // are the other columns in the table's order, so a moved or pinned column moves its line and never becomes the
   // heading (decided: a card's heading stays the name and its lines follow the order).
-  const headingSlot = A.get(slots, titleIndex)
+  const headingSlot = titleColumnIn(slots, titleIndex)
   const card = (row: Row): CardRow => ({
     key: binding.rowKey(row),
     heading: O.match(headingSlot, { onNone: () => null, onSome: (slot) => drawn(slot, row) }),

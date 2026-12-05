@@ -5,7 +5,8 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
-import { titleAt } from "@inventory/data-table/TitleColumn.rules"
+import { isTitleColumn, titleAt, titleColumnIn } from "@inventory/data-table/TitleColumn.rules"
+import { TitlePlace } from "@inventory/data-table/values/TitlePlace.value"
 
 const passed = <A, E>(result: Arbitrary.CheckResult<A, E>) => {
   expect(Arbitrary.formatCheckFailure(result)).toBeUndefined()
@@ -13,18 +14,27 @@ const passed = <A, E>(result: Arbitrary.CheckResult<A, E>) => {
 
 const drawn = (names: ReadonlyArray<string | undefined>) => A.map(names, O.fromUndefinedOr)
 
+// The place among the drawn columns that is the title column.
+const titleIndex = (names: ReadonlyArray<string | undefined>, title: string): O.Option<number> => {
+  const place = titleAt(drawn(names), title)
+  return A.findFirstIndex(names, (_name, index) => isTitleColumn(place, index))
+}
+
 describe("the title column's place", () => {
   it("is where the title is drawn, moved or pinned", () => {
-    expect(titleAt(drawn(["name", "sku", "category"]), "name")).toBe(0)
-    expect(titleAt(drawn(["isActive", "sku", "name", "category"]), "name")).toBe(2)
-    expect(titleAt(drawn(["unitCost", "uom", "name"]), "name")).toBe(2)
+    expect(titleIndex(["name", "sku", "category"], "name")).toEqual(O.some(0))
+    expect(titleIndex(["isActive", "sku", "name", "category"], "name")).toEqual(O.some(2))
+    expect(titleIndex(["unitCost", "uom", "name"], "name")).toEqual(O.some(2))
+    expect(TitlePlace.guards.Drawn(titleAt(drawn(["unitCost", "uom", "name"]), "name"))).toBe(true)
   })
 
   it("is the first column when the title is not drawn, a column the screen draws included", () => {
-    expect(titleAt(drawn(["sku", "category"]), "name")).toBe(0)
-    expect(titleAt(drawn([undefined, "sku"]), "name")).toBe(0)
-    expect(titleAt(drawn([undefined, "name"]), "name")).toBe(1)
-    expect(titleAt([], "name")).toBe(0)
+    expect(titleIndex(["sku", "category"], "name")).toEqual(O.some(0))
+    expect(TitlePlace.guards.Undrawn(titleAt(drawn(["sku", "category"]), "name"))).toBe(true)
+    expect(titleIndex([undefined, "sku"], "name")).toEqual(O.some(0))
+    expect(titleIndex([undefined, "name"], "name")).toEqual(O.some(1))
+    expect(titleColumnIn(["sku", "category"], titleAt(drawn(["sku", "category"]), "name"))).toEqual(O.some("sku"))
+    expect(titleColumnIn([], titleAt([], "name"))).toEqual(O.none())
   })
 
   it.effect(
@@ -34,11 +44,11 @@ describe("the title column's place", () => {
       const result = yield* Arbitrary.checkEffect(
         columns,
         (names) => {
-          const at = titleAt(drawn(names), "Name")
+          const at = titleIndex(names, "Name")
           const first = A.findFirstIndex(names, (name) => name === "Name")
           return O.match(first, {
-            onNone: () => at === 0,
-            onSome: (index) => at === index && names[at] === "Name"
+            onNone: () => (A.isReadonlyArrayNonEmpty(names) ? O.contains(at, 0) : O.isNone(at)),
+            onSome: (index) => O.contains(at, index) && names[index] === "Name"
           })
         },
         { runs: 200 }
