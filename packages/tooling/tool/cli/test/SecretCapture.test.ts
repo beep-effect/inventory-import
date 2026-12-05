@@ -143,6 +143,7 @@ const exercise = Effect.fnUntraced(function* ({
       expect(A.some(args, Str.includes(planted))).toBe(false)
       expect(command.options.stderr).toBe("ignore")
       if (command.command === local?.command) {
+        if (command.command === "zbarimg") expect(args).toContain("--nodbus")
         expect(command.options.stdin).toBe("ignore")
         expect(command.options.stdout).toBe("pipe")
         return answer({ stdout: local.stdout, diagnostic: planted, code: local.code })
@@ -291,6 +292,7 @@ it.effect.each([
   { command: "zbarimg" as const, stdout: `otpauth://hotp/Fixture?secret=JBSWY3DP\n`, code: 0 },
   { command: "zbarimg" as const, stdout: enrollment, code: 1 },
   { command: "kdialog" as const, stdout: canary, code: 1 },
+  { command: "kdialog" as const, stdout: "v8Za\n", code: 0 },
   { command: "kdialog" as const, stdout: `${canary}\nextra\n`, code: 0 }
 ])(
   "suppresses invalid or cancelled local input and leaves the vault alone",

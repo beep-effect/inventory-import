@@ -8,10 +8,10 @@ description: "Synthetic evidence for explicit local capture and the remaining ta
 
 `bun run beep secrets import-qr --image ./enrollment.png --vault Agent --title "Service TOTP"` uses
 `zbarimg` to decode a TOTP enrollment URI from the supplied file. It sends the URI to the PATH `op` shim
-as an OTP field in a new Login item. The QR receipt describes the full URI.
+as an OTP field in a new Login item. The QR receipt describes the full URI. The decoder runs with D-Bus output disabled.
 
 `bun run beep secrets paste --vault Agent --title "Service token"` opens a masked KDE dialog for one
-single-line submission and stores it in a new Password item. Both commands send their JSON templates
+single-line submission of at least five characters and stores it in a new Password item. Both commands send their JSON templates
 through stdin, verify the resulting field reference with a suppressed read, and report the existing
 four receipt fields.
 

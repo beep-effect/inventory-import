@@ -126,7 +126,9 @@ const TotpItem = S.fromJsonString(
     ])
   })
 )
-const PastedSecret = S.RedactedFromValue(S.String.check(S.isPattern(/^[^\u0000-\u001f\u007f]+$/u), S.isMaxLength(4096)))
+const PastedSecret = S.RedactedFromValue(
+  S.String.check(S.isPattern(/^[^\u0000-\u001f\u007f]+$/u), S.isMinLength(5), S.isMaxLength(4096))
+)
 const EnrollmentUri = S.RedactedFromValue(
   S.String.check(S.isPattern(/^otpauth:\/\/totp\/[^\s?#]+\?[^\s#]+$/u), S.isMaxLength(4096))
 )
@@ -182,11 +184,15 @@ export const decodeEnrollmentQr = Effect.fnUntraced(
   > {
     const path = yield* Path.Path
     const output = yield* runSecretProcess(
-      ChildProcess.make("zbarimg", ["--quiet", "--raw", "-Sdisable", "-Sqrcode.enable", path.resolve(image)], {
-        stdin: "ignore",
-        stdout: "pipe",
-        stderr: "ignore"
-      })
+      ChildProcess.make(
+        "zbarimg",
+        ["--quiet", "--raw", "--nodbus", "-Sdisable", "-Sqrcode.enable", path.resolve(image)],
+        {
+          stdin: "ignore",
+          stdout: "pipe",
+          stderr: "ignore"
+        }
+      )
     )
     const value = yield* S.decodeEffect(EnrollmentUri)(Str.replace(/\r?\n$/u, "")(output))
     const uri = new URL(Redacted.value(value))
@@ -223,7 +229,7 @@ export const readSecretPaste = Effect.fnUntraced(
           "--title",
           "Store a new secret in 1Password",
           "--password",
-          `Paste one new secret for vault “${destination.vault}”, item “${destination.title}”. If Klipper saved the copied value, remove only that entry after closing this dialog.`
+          `Paste one new secret of at least five characters for vault “${destination.vault}”, item “${destination.title}”. If Klipper saved the copied value, remove only that entry after closing this dialog.`
         ],
         { stdin: "ignore", stdout: "pipe", stderr: "ignore" }
       )
@@ -233,7 +239,7 @@ export const readSecretPaste = Effect.fnUntraced(
   secretFailure({
     path: "secrets paste",
     message:
-      "The masked dialog did not return a single-line secret within 30 seconds. Check KDE and kdialog before retrying."
+      "The masked dialog did not return a single-line secret of at least five characters within 30 seconds. Check KDE and kdialog before retrying."
   })
 )
 
