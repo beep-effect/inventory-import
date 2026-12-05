@@ -19,7 +19,7 @@ import { shownForm } from "../SignIn/SignIn.atoms.ts"
 import { SignIn } from "../SignIn/SignIn.screen.tsx"
 import { ShownForm } from "../SignIn/values/ShownForm.value.ts"
 import { browserAccounts, browserAccountsOpen, changeBrowserAccount, rememberAccount } from "./BrowserAccounts.atoms.ts"
-import { sessionView } from "./Session.atoms.ts"
+import { sessionView, stalePage } from "./Session.atoms.ts"
 
 function AccountChoices() {
   const result = useAtomValue(browserAccounts)
@@ -95,7 +95,9 @@ function AccountChoices() {
  * @category constructors
  */
 export function BrowserAccountsDialog() {
-  const [open, setOpen] = useAtom(browserAccountsOpen)
+  const [requested, setOpen] = useAtom(browserAccountsOpen)
+  const stale = useAtomValue(stalePage)
+  const open = requested && O.isNone(stale)
   const reset = useAtomSet(rememberAccount)
   const resetChange = useAtomSet(changeBrowserAccount)
   return (
