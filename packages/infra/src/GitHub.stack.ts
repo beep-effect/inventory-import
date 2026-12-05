@@ -344,8 +344,8 @@ export const github = Effect.gen(function* () {
     deleteBranchOnMerge: true
   })
 
-  // Decision I7: the rule on main, as code. No one bypasses it, an admin neither: a red pull request merged through
-  // the bypass on 2026-12-05, so a drain is now a deliberate edit of the ruleset.
+  // The rule on main, as code. No one bypasses it, an admin neither: a bypass lets a pull request whose checks are
+  // red merge, so a drain is a deliberate edit of the ruleset.
   // decision: 2026-12-05-main-has-no-bypass
   yield* GitHub.Ruleset("Main", {
     ...repository,

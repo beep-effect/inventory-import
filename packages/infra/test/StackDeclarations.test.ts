@@ -290,7 +290,7 @@ layer(
         deletion: true,
         nonFastForward: true
       })
-      // No one bypasses the rule on main, an admin neither (decision 2026-12-05-main-has-no-bypass).
+      // No one bypasses the rule on main, an admin neither.
       expect(resourceProps(stack, "Main")).not.toHaveProperty("bypassActors")
       expect(resourceProps(stack, "ReleaseTags")).toMatchObject({
         target: "tag",

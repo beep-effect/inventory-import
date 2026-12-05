@@ -11,6 +11,8 @@ options:
   - "Keep I7 as it is"
 recommended: "Remove it from code"
 answer: "Remove it from code"
+governs:
+  - packages/infra/src/GitHub.stack.ts
 ---
 
 # The rule on main has no bypass

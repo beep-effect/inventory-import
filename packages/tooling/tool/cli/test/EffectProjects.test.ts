@@ -108,7 +108,7 @@ describe("Effect project coverage", () => {
           json({ extends: "../../tsconfig.base.json", include: ["src"] })
         )
         const rejected = yield* Effect.flip(checkEffectProjects())
-        expect(rejected.message).toContain("2 of 2 Effect diagnostics projects failed")
+        expect(rejected.message).toContain("2 of 3 Effect diagnostics projects failed")
         expect(rejected.message).toContain(`${source}:5:25 effect(missedPipeableOpportunity)`)
         expect(rejected.message).toContain(`${packagePath}:5:25 effect(missedPipeableOpportunity)`)
       }).pipe(Effect.orDie)
