@@ -35,7 +35,9 @@ old branches or in dated records, which keep their words.
   `memory_summary.md`, `raw_memories.md` and one rollout summary of 2026-12-04 record "use op-human" as a rule,
   from one row in `stage1_outputs` of each memory database. Codex 0.174.0 offers no command that forgets one
   memory; its only owner command, `codex debug clear-memories`, resets all of them. Nothing was changed by hand.
-  This is open for Benjamin.
+  Benjamin chose to leave it as a known stale memory
+  ([decision](../../../explorations/agent-autonomy/decisions/2026-12-05-codex-keeps-its-stale-generated-memory.md)): the global instructions,
+  which name the PATH `op` shim as the write route, override it.
 
 ## Checked and not checked
 
