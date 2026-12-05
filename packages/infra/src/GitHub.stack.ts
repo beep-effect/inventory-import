@@ -305,7 +305,8 @@ export const github = Effect.gen(function* () {
     })
   }
 
-  // Benjamin's ask of 2026-11-25: a pull request's branch is deleted once it merges. Only that one setting is
+  // decision: 2026-11-26-delete-merged-head-branches
+  // The repository deletes a pull request’s head branch after merge. Only that one setting is
   // given, so every other one (visibility, description, merge methods) stays as GitHub holds it: a setting left out
   // is not sent. The repository is retained on removal, so taking this out of the stack never deletes it. A
   // `release/*` branch is never deleted this way: its ruleset refuses the deletion.

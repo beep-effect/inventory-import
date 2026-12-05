@@ -1,12 +1,17 @@
 /**
- * The plan of a stage, from its name. This is the one place that says what differs between stages, as Benjamin
- * decided it (decisions "infra I4", "I5" and "I8"): production alone answers at the real address and holds a model
- * key; it is never seeded; a preview and a test stage live on `workers.dev` with the test accounts and no sign-up, so
- * no real email is ever stored on them; production takes the owner's list. Staging, main's head once its check passed
- * (decision "releases and deploys"), is a rehearsal the same way: the test accounts and no model key, since decision
- * I5 gives one to production only; it alone among the rehearsals reads the owner's sign-up list at deploy, closed
- * when the list is unset (decision "staging, invited sign-up"). A name that is none of the six kinds is refused, `live_<user>`
- * among them, which is what a deploy without `--stage` would use.
+ * Builds the deployment plan for a recognized stage. Production uses the live address and model key and has no
+ * seeded accounts. Preview and test stages use Worker addresses, seeded accounts and closed sign-up.
+ *
+ * **Details**
+ *
+ * Staging rehearses a passing main build without the production model key. Only its own invitation list can open
+ * sign-up. An unknown stage name stops deployment, including the default name used when the stage is omitted.
+ *
+ * decision: 2026-11-19-previews-use-a-separate-account
+ *
+ * decision: 2026-11-19-only-production-holds-a-model-key
+ *
+ * decision: 2026-11-19-production-signup-by-invitation
  *
  * @packageDocumentation
  */
