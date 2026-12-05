@@ -207,7 +207,32 @@ const quoteMinLength = 12
  * @category predicates
  */
 export const quotesSession: {
+  /**
+   * Data-last: the session texts first, for a pipe.
+   *
+   * **Example** (Checking a body in a pipe)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import { quotesSession } from "@beep/agent-record-model/LoopProposal"
+   *
+   * pipe("Five sessions failed the same way.", quotesSession(['{"text":"PLANTED-MARKER-7f3a"}']))
+   * // => false
+   * ```
+   */
   (transcripts: ReadonlyArray<string>): (body: string) => boolean
+  /**
+   * Data-first: the body and the session texts.
+   *
+   * **Example** (Catching a quoted session)
+   *
+   * ```ts
+   * import { quotesSession } from "@beep/agent-record-model/LoopProposal"
+   *
+   * quotesSession("It said PLANTED-MARKER-7f3a.", ['{"text":"PLANTED-MARKER-7f3a"}'])
+   * // => true
+   * ```
+   */
   (body: string, transcripts: ReadonlyArray<string>): boolean
 } = dual(2, (body: string, transcripts: ReadonlyArray<string>): boolean =>
   A.some(transcripts, (transcript) =>
