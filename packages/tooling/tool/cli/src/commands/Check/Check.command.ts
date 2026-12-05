@@ -180,6 +180,26 @@ export const checkLawsCommand = Command.make(
   ),
   example({ does: "Every law, as CI's laws job runs them" })
 )
+/**
+ * Runs the laws that compare their ledger with main, one after another in this one process over one reading of the
+ * tree, each printing under its own name.
+ *
+ * @category programs
+ */
+export const checkLedgerLawsCommand = Command.make("ledger-laws", {}, () =>
+  Effect.flatMap(
+    Effect.promise(() => import("./CheckLedgerLaws.task.ts")),
+    ({ ledgerLaws }) => ledgerLaws
+  )
+).pipe(
+  Command.withShortDescription(
+    "Run the laws that compare their ledger with main in one process, each under its own name, and fail if any fails"
+  ),
+  Command.withDescription(
+    "Run the 46 laws that compare their ledger with main (`ledger-laws:check`) one after another in one process, over one reading of the tree: git's list of the files and each file's text are read once, and the CLI starts once. Each prints what it prints alone, then its verdict under its own task's name; the run fails when any law fails. Never cached: main is no file turbo can hash. Each law still runs alone by its own name (`bun run beep laws dual`)."
+  ),
+  example({ does: "Every law that compares its ledger with main, in one process" })
+)
 /** Runs every package task of `check:ci` and no root law; accepts turbo's flags after `--`. */
 export const checkPackagesCommand = Command.make(
   "packages",
@@ -260,6 +280,7 @@ export const checkCommand = Command.make("check").pipe(
     checkProfileCommand,
     checkReplayCommand,
     checkLawsCommand,
+    checkLedgerLawsCommand,
     checkPackagesCommand,
     checkTypesCommand,
     checkProofsCommand,

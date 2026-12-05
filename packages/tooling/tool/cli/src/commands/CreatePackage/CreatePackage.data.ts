@@ -114,7 +114,12 @@ export const manifestOf = (input: {
     sideEffects: [],
     exports: { "./package.json": "./package.json" },
     scripts: {
-      check: "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",
+      // A package that runs on Node holds its source and its tests in one program with the same options (config-sync's
+      // `coveredBy`); a browser or screens package's source has other types than its tests, so it keeps two.
+      check:
+        runsOf(input.target) === "Node"
+          ? "tsrs -p tsconfig.test.json"
+          : "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",
       ...docPackageScripts,
       [encodedWriteTask[0]]: encodedWriteTask[1],
       "examples:write": examplesWriteScript,

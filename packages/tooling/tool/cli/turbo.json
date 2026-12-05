@@ -44,6 +44,7 @@
         "$TURBO_ROOT$/{apps,packages}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "$TURBO_ROOT$/**/package.json",
         "!$TURBO_ROOT$/**/node_modules/**",
+        "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "$TURBO_ROOT$/**/ledgers/atom-builds.json",
@@ -61,6 +62,7 @@
         "$TURBO_ROOT$/{apps,packages}/**/*.atoms.{ts,tsx}",
         "$TURBO_ROOT$/{apps,packages}/**/package.json",
         "!$TURBO_ROOT$/**/node_modules/**",
+        "!$TURBO_ROOT$/.claude/worktrees/**",
         "$TURBO_ROOT$/**/ledgers/atom-names.json",
         "src/**"
       ],
@@ -77,6 +79,7 @@
         "$TURBO_ROOT$/{apps,packages}/**/src/**/*.{ts,tsx,mts,cts}",
         "$TURBO_ROOT$/packages/**/test/**/*.{ts,tsx,mts,cts}",
         "!$TURBO_ROOT$/**/node_modules/**",
+        "!$TURBO_ROOT$/.claude/worktrees/**",
         "$TURBO_ROOT$/**/ledgers/block-files.json",
         "$TURBO_ROOT$/ledgers/block-files.reads.json",
         "src/**"
@@ -181,6 +184,7 @@
         "$TURBO_ROOT$/{apps,packages}/**/*.tsx",
         "$TURBO_ROOT$/{apps,packages}/**/package.json",
         "!$TURBO_ROOT$/**/node_modules/**",
+        "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "$TURBO_ROOT$/**/ledgers/component-names.json",
@@ -266,7 +270,8 @@
         "$TURBO_ROOT$/**/package.json",
         "!$TURBO_ROOT$/**/{node_modules,dist,.wrangler,.turbo,.scratch,.alchemy,.mutants}/**",
         "!$TURBO_ROOT$/**/test/{Encoded.types.test.ts,doc-examples/**}",
-        "!$TURBO_ROOT$/{.agents,.codex,.claude,scratchpad,vendor}/**"
+        "!$TURBO_ROOT$/{.agents,.codex,.claude,scratchpad,vendor}/**",
+        "!$TURBO_ROOT$/.claude/worktrees/**"
       ],
       "outputs": []
     },
@@ -336,7 +341,8 @@
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/node_modules/*/package.json",
         "$TURBO_ROOT$/node_modules/@*/*/package.json",
-        "$TURBO_ROOT$/turbo.json"
+        "$TURBO_ROOT$/turbo.json",
+        "!$TURBO_ROOT$/.claude/worktrees/**"
       ],
       "outputs": []
     },
@@ -438,6 +444,7 @@
         "$TURBO_ROOT$/{apps,packages}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "$TURBO_ROOT$/**/package.json",
         "!$TURBO_ROOT$/**/node_modules/**",
+        "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "$TURBO_ROOT$/**/ledgers/event-props.json",
@@ -454,7 +461,8 @@
         "$TURBO_ROOT$/**/tsconfig.*.json",
         "src/**",
         "$TURBO_ROOT$/package.json",
-        "$TURBO_ROOT$/turbo.json"
+        "$TURBO_ROOT$/turbo.json",
+        "!$TURBO_ROOT$/.claude/worktrees/**"
       ],
       "outputs": []
     },
@@ -567,6 +575,11 @@
       ],
       "outputs": []
     },
+    // The laws that compare their ledger with main (`beep check ledger-laws`, goals/check-footprint, step 9), one
+    // after another in one process over one reading of the tree, each printing under its own name. Each is still a
+    // task of its own below, for a run by hand; `bun run check`, `check laws` and `check:changed` run this one task in
+    // their place. Main is no file turbo can hash: never replayed from the cache.
+    "ledger-laws:check": { "cache": false, "outputs": [] },
     // Every named set of words is a LiteralKit, never a type alias of string literals (`beep laws literal-aliases`).
     "literal-aliases:check": {
       // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
@@ -681,6 +694,7 @@
         "$TURBO_ROOT$/{apps,packages}/**/{src,test}/**",
         "$TURBO_ROOT$/{apps,packages}/**/package.json",
         "!$TURBO_ROOT$/**/node_modules/**",
+        "!$TURBO_ROOT$/.claude/worktrees/**",
         "$TURBO_ROOT$/**/ledgers/module-folders.json",
         "src/**"
       ],
@@ -786,6 +800,7 @@
         "$TURBO_ROOT$/{apps,packages}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "$TURBO_ROOT$/packages/foundation/**/vendor.json",
         "!$TURBO_ROOT$/**/node_modules/**",
+        "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "$TURBO_ROOT$/**/ledgers/or-die.json",
@@ -821,6 +836,7 @@
       "inputs": [
         "$TURBO_ROOT$/{apps,packages}/**/package.json",
         "!$TURBO_ROOT$/**/node_modules/**",
+        "!$TURBO_ROOT$/.claude/worktrees/**",
         "$TURBO_ROOT$/**/ledgers/pattern-keys.json",
         "src/**"
       ],
@@ -831,23 +847,30 @@
     "private-paths:check": { "dependsOn": ["transit"], "cache": false },
     // No Promise is written (`beep laws promises`) but in an entry point it names: every code file git would commit
     // is an input, as for the try law, with the law's own source, and what its typed halves read besides: its profile,
-    // every tsconfig and every package.json, so a cached answer is never replayed over a changed one.
+    // every tsconfig and every workspace's manifest, and, as for `deprecated:check`, what is installed: the lockfile and
+    // the manifest of every installed package in the root's node_modules, so an install that changed a type the
+    // checker reads runs it again and nothing else does (goals/check-footprint, step 9). Turbo applies every `!` to
+    // every line, so node_modules is not excluded whole: only its code files and tsconfigs are.
     "promises:check": {
-      // TypeScript's checker also reads the installed packages' types, which turbo does not hash: never replayed.
-      "cache": false,
+      "dependsOn": ["@inventory/patches#patches:installed"],
       "inputs": [
         "$TURBO_ROOT$/.oxlintrc.promises.jsonc",
-        "$TURBO_ROOT$/**/tsconfig*.json",
-        "$TURBO_ROOT$/**/package.json",
-        "!$TURBO_ROOT$/**/node_modules/**",
         "$TURBO_ROOT$/.gitignore",
-        "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
-        "!$TURBO_ROOT$/**/node_modules/**",
-        "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
-        "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
+        "$TURBO_ROOT$/**/tsconfig*.json",
+        "$TURBO_ROOT$/package.json",
+        "$TURBO_ROOT$/apps/**/package.json",
+        "$TURBO_ROOT$/packages/**/package.json",
+        "!$TURBO_ROOT$/node_modules/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "!$TURBO_ROOT$/node_modules/**/tsconfig*.json",
+        "!$TURBO_ROOT$/apps/**/{node_modules,dist,.wrangler,.turbo}/**",
+        "!$TURBO_ROOT$/packages/**/{node_modules,dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "$TURBO_ROOT$/bun.lock",
+        "$TURBO_ROOT$/node_modules/*/package.json",
+        "$TURBO_ROOT$/node_modules/@*/*/package.json",
+        "$TURBO_ROOT$/turbo.json",
         "src/**"
       ],
       "outputs": []
@@ -863,6 +886,7 @@
         "$TURBO_ROOT$/{apps,packages}/**/*.tsx",
         "$TURBO_ROOT$/{apps,packages}/**/package.json",
         "!$TURBO_ROOT$/**/node_modules/**",
+        "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "$TURBO_ROOT$/**/ledgers/props-types.json",
@@ -916,6 +940,7 @@
       "inputs": [
         "$TURBO_ROOT$/**/*.tsx",
         "!$TURBO_ROOT$/**/node_modules/**",
+        "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/packages/foundation/ui-system/ui/src/components/**",
         "!$TURBO_ROOT$/packages/foundation/ui-system/ui/src/hooks/**",
         "!$TURBO_ROOT$/.agents/**",
@@ -1282,6 +1307,7 @@
         "$TURBO_ROOT$/{apps,packages}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "$TURBO_ROOT$/packages/foundation/**/vendor.json",
         "!$TURBO_ROOT$/**/node_modules/**",
+        "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "$TURBO_ROOT$/**/ledgers/unchecked.json",
@@ -1300,6 +1326,7 @@
         "$TURBO_ROOT$/{apps,packages}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "$TURBO_ROOT$/packages/foundation/**/vendor.json",
         "!$TURBO_ROOT$/**/node_modules/**",
+        "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "$TURBO_ROOT$/**/ledgers/unions.json",
@@ -1379,6 +1406,7 @@
         "$TURBO_ROOT$/{apps,packages}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "$TURBO_ROOT$/packages/foundation/**/vendor.json",
         "!$TURBO_ROOT$/**/node_modules/**",
+        "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "$TURBO_ROOT$/**/ledgers/waits.json",

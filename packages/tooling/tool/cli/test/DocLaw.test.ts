@@ -18,7 +18,7 @@ import * as Command from "effect/cli/Command"
 import { CheckFailed, RepoError } from "../src/Cli.errors.ts"
 import { Repo, toolAnswer } from "../src/Repo.service.ts"
 import { docLawNames } from "../src/commands/Laws/DocLaw.data.ts"
-import { documentationLaw, documentationLedgers } from "../src/commands/Laws/DocLaw.task.ts"
+import { documentationFindings, documentationLaw, documentationLedgers } from "../src/commands/Laws/DocLaw.task.ts"
 import { docLedgersCommand } from "../src/commands/Laws/Laws.command.ts"
 import { ledgerAgainst, ledgerOnMain } from "../src/commands/Laws/internal/ledger.ts"
 import { inTree, json, repoRunLayer } from "./support/tree.ts"
@@ -128,6 +128,34 @@ describe("documentation ledger", () => {
         yield* documentationLaw("doc-blocks")(local)
         const cached = yield* repo.text(repo.join(repo.cwd, ".data/docs/doc-blocks.json"))
         expect(cached).toContain('"places":[]')
+      }),
+      packageA
+    )
+  )
+
+  it.effect("one start extracts every documentation law's findings of its package from one model", () =>
+    inTree(
+      { ...packages, [`${packageA}/.data/docs/model.json`]: model },
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        yield* documentationFindings({ list: false })
+        const written = yield* Effect.forEach(
+          docLawNames,
+          (law) => repo.text(repo.join(repo.cwd, `.data/docs/${law}.json`)),
+          { concurrency: 1 }
+        )
+        expect(A.map(written, Str.includes('"places":[]'))).toEqual(A.map(docLawNames, () => true))
+      }),
+      packageA
+    )
+  )
+
+  it.effect("one start fails when its package has no model, every law having had its turn", () =>
+    inTree(
+      packages,
+      Effect.gen(function* () {
+        const result = yield* Effect.result(documentationFindings({ list: false }))
+        expect(Result.isFailure(result) && S.is(CheckFailed)(result.failure)).toBe(true)
       }),
       packageA
     )

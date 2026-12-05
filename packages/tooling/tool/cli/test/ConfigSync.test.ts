@@ -4,6 +4,7 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
+import * as Str from "effect/String"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
@@ -50,18 +51,20 @@ describe("config-sync", () => {
           "turbo.json": json({
             tasks: {
               "@beep/repo-cli#doc-ledgers:check": { dependsOn: ["gone#doc-findings"] },
-              "doc-links:check": { dependsOn: ["docs:model", "gone#docs:model"] },
+              "doc-findings": { dependsOn: ["docs:model", "gone#docs:model"] },
               "docs:model": {}
             }
           }),
-          [manifest]: json({ name: "@fixture/next", scripts: { ...scripts, "doc-blocks:check": "true" } }),
+          [manifest]: json({ name: "@fixture/next", scripts: { ...scripts, "doc-inputs": "true" } }),
           "packages/next/tsconfig.json": "{}",
           "packages/asset/package.json": json({ name: "@fixture/asset", scripts })
         },
         { files: [manifest, "turbo.json"] }
       )
       expect(result.files[manifest]).toContain("beep-cli docs model --package . --force")
-      expect(result.files[manifest]).toContain("beep-cli laws doc-blocks --local")
+      expect(result.files[manifest]).toContain("beep-cli laws doc-findings")
+      expect(result.files[manifest]).toContain("beep-cli docs model --package . --inputs-only")
+      expect(result.files[manifest]).not.toContain('"doc-inputs": "true"')
       expect(result.files["turbo.json"]).toMatch(/"docs:model",\s*"@fixture\/next#docs:model"/)
       expect(result.files["turbo.json"]).toMatch(
         /"@inventory\/patches#patches:installed",\s*"@fixture\/next#doc-findings"/
@@ -579,6 +582,36 @@ describe("config-sync", () => {
       expect(result.files).toEqual({
         ".oxfmtrc.json": lines(["{", '  "ignorePatterns": ["**/dist/**"]', "}"])
       })
+    })
+  )
+
+  it.effect(
+    "asks no program of a main project its test project holds with the same options, and asks one where they differ",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const project = (config: { readonly include: ReadonlyArray<string>; readonly types: ReadonlyArray<string> }) =>
+        json({ extends: "../../tsconfig.base.json", include: config.include, compilerOptions: { types: config.types } })
+      const result = yield* run(
+        {
+          "package.json": json({ name: "root", workspaces: ["packages/*"] }),
+          "tsconfig.base.json": "{}",
+          "packages/one/package.json": json({
+            name: "@x/one",
+            scripts: { ...scripts, check: "tsrs -p tsconfig.test.json" }
+          }),
+          "packages/one/tsconfig.json": project({ include: ["src"], types: ["node"] }),
+          "packages/one/tsconfig.test.json": project({ include: ["src", "test"], types: ["node"] }),
+          "packages/two/package.json": json({
+            name: "@x/two",
+            scripts: { ...scripts, check: "tsrs -p tsconfig.test.json" }
+          }),
+          "packages/two/tsconfig.json": project({ include: ["src"], types: [] }),
+          "packages/two/tsconfig.test.json": project({ include: ["src", "test"], types: ["node"] })
+        },
+        { files: ["packages/two/package.json"] }
+      )
+      expect(A.filter(result.before, Str.includes("packages/"))).toEqual([
+        "err:   packages/two/package.json:1  the `check` script, from the package's projects and ceiling file: found without tsrs -p tsconfig.json, expected with tsrs -p tsconfig.json"
+      ])
     })
   )
 

@@ -28,12 +28,17 @@ import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { decodeJsonc } from "../src/Text.schema.ts"
 import { lawPackage } from "../src/Turbo.schema.ts"
-import { rootLaws } from "../src/commands/Check/CheckLaws.command.ts"
+import { lawTasks, rootLaws } from "../src/commands/Check/CheckLaws.command.ts"
+import { LedgerLaw, ledgerLawTask } from "../src/commands/Check/LedgerLaws.schema.ts"
+import { docLawNames } from "../src/commands/Laws/DocLaw.data.ts"
 import { readImports } from "../src/commands/Laws/internal/importsCode.ts"
 import { installedTask } from "../src/commands/Patches/PatchesCheck.check.ts"
 import { compilerProfileSource, rootSources, workspaceManifestGlobs } from "./support/rootSources.ts"
 
 const here = Repo.layer().pipe(Layer.provide(Digest.layerWebCrypto), Layer.provide(NodeServices.layer))
+
+/** The documentation laws, in the order their files are listed as the outputs of a package's `doc-findings`. */
+const docLawNamesSorted = A.sort(docLawNames, Str.Order)
 
 /** A list of globs, or none where the key is not written. */
 const Globs = S.String.pipe(S.Array, S.OptionFromOptionalKey)
@@ -101,6 +106,33 @@ const turboFiles = Effect.gen(function* () {
 const secretFiles = ["!dist/**/.dev.vars", "!dist/**/.dev.vars.*", "!dist/**/.env", "!dist/**/.env.*"]
 
 layer(here)("turbo's results, shared between machines", (it) => {
+  // A worktree of this repository, in the folder the Claude app keeps them in, is a whole second checkout inside the
+  // first. A glob
+  // that starts at the root and goes down (`$TURBO_ROOT$/**`) reaches every file of every such checkout, so in the
+  // primary clone a law hashed them too, and a cached law there never replayed while any worktree changed. Measured
+  // with turbo's dry run: on the earlier settings a file added to such a worktree changed four laws' hashes,
+  // two of them cached (`fallow-projects:check`, `refs:check`); with this exclusion it changes none, and an edit to a
+  // file of a package still changes every law that reads it.
+  it.effect(
+    "every task whose inputs go down from the root leaves out the worktrees' folders",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
+      const files = yield* turboFiles
+      const reaching = A.flatMap(files, ({ file, decoded }) =>
+        A.filterMap(
+          R.toEntries(decoded.tasks),
+          Filter.fromPredicateOption(([task, entry]) => {
+            const globs = A.filter(entry.inputs.pipe(O.toArray, A.flatten), S.is(S.String))
+            const goesDown = A.some(globs, Str.startsWith("$TURBO_ROOT$/**"))
+            return goesDown && !A.contains(globs, "!$TURBO_ROOT$/.claude/worktrees/**")
+              ? O.some(`${file} ${task}`)
+              : O.none()
+          })
+        )
+      )
+      expect(reaching).toEqual([])
+    })
+  )
+
   it.effect(
     "no BEEP_ variable enters a hash: the mode is strict, and none is in the global env or a task's",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
@@ -155,7 +187,16 @@ layer(here)("turbo's results, shared between machines", (it) => {
       )
       const files = yield* turboFiles
       const root = A.findFirst(files, (config) => config.file === "turbo.json").pipe(O.getOrThrow).decoded
-      expect(root.tasks["doc-links:check"]?.dependsOn.pipe(O.getOrThrow)).toEqual(["docs:model", ...models])
+      // The seven documentation laws of a package run in one task, so it waits for what each of them waited for: the
+      // package's model, and every package's for the links law. Its outputs are the seven files they wrote, and no
+      // task of one law is left beside it.
+      const findings = root.tasks["doc-findings"]
+      expect(findings?.dependsOn.pipe(O.getOrThrow)).toEqual(["docs:model", ...models])
+      expect(findings?.inputs.pipe(O.getOrThrow)).toEqual(["package.json"])
+      expect(findings?.outputs.pipe(O.getOrThrow)).toEqual(A.map(docLawNamesSorted, (law) => `.data/docs/${law}.json`))
+      expect(A.filter(R.keys(root.tasks), (key) => Str.startsWith("doc-")(key) && Str.endsWith(":check")(key))).toEqual(
+        []
+      )
       expect(root.tasks["doc-inputs"]?.dependsOn.pipe(O.getOrThrow)).toEqual(["@beep/repo-cli#doc-workspace-inputs"])
       expect(root.tasks["@beep/repo-cli#doc-workspace-inputs"]?.dependsOn.pipe(O.getOrThrow)).toEqual([
         "@inventory/patches#patches:installed"
@@ -359,6 +400,86 @@ layer(here)("turbo's results, shared between machines", (it) => {
         )
       )
       expect(stale).toEqual([])
+    })
+  )
+
+  it.effect.each([{ law: "promises:check" }, { law: "deprecated:check" }])(
+    "$law is cached on what is installed: the lockfile and every installed manifest are inputs, and none is taken out",
+    Effect.fnUntraced(function* ({ law }): Effect.fn.Return<void, RepoError, Repo> {
+      const files = yield* turboFiles
+      const task = A.flatMap(files, ({ file, decoded }) =>
+        file === "packages/tooling/tool/cli/turbo.json" ? O.toArray(R.get(decoded.tasks, law)) : []
+      )
+      expect(task).toHaveLength(1)
+      // Replayed when nothing it reads changed: no `cache: false`.
+      expect(A.flatMap(task, (one) => O.toArray(one.cache))).toEqual([])
+      // It waits for the patches to be installed, as every task that reads installed types does.
+      expect(A.flatMap(task, (one) => one.dependsOn.pipe(O.toArray, A.flatten))).toContain(installedTask)
+      const inputs = A.flatMap(task, (one) =>
+        A.flatMap(one.inputs.pipe(O.toArray, A.flatten), (entry) => (typeof entry === "string" ? [entry] : entry.globs))
+      )
+      expect(inputs).toEqual(
+        expect.arrayContaining([
+          "$TURBO_ROOT$/bun.lock",
+          "$TURBO_ROOT$/node_modules/*/package.json",
+          "$TURBO_ROOT$/node_modules/@*/*/package.json"
+        ])
+      )
+      // Turbo applies every `!` to every line: one that takes node_modules out whole takes the manifests with it, which
+      // the hash experiment showed (no installed manifest among the task's inputs).
+      expect(A.filter(inputs, (input) => Str.startsWith("!")(input) && Str.endsWith("node_modules/**")(input))).toEqual(
+        []
+      )
+    })
+  )
+
+  it.effect(
+    "the laws that compare with main are the ones turbo.json says it of, run together in one task that is never replayed",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
+      const repo = yield* Repo
+      const file = "packages/tooling/tool/cli/turbo.json"
+      const text = yield* repo.text(repo.join(repo.root, file))
+      const lines = Str.split("\n")(text)
+      // A task owns the comment lines just above its key and every line of its block below it.
+      const keyOf = (line: string) =>
+        O.flatMap(O.fromNullishOr(/^ {4}"([^"]+)": \{/.exec(line)), (found) => O.fromNullishOr(found[1]))
+      const said = A.flatMap(lines, (line, at) =>
+        A.flatMap(O.toArray(keyOf(line)), (task) => {
+          const above = A.reverse(A.takeWhile(A.reverse(A.take(lines, at)), Str.startsWith("    //")))
+          const below = A.takeWhile(A.drop(lines, at + 1), (next) => !/^ {4}\S/.test(next))
+          const owned = Str.replace(/\s*\/\/\s*/g, " ")(A.join([...above, line, ...below], " "))
+          return /compared with main's/.test(owned) ? [task] : []
+        })
+      )
+      const together = A.map(LedgerLaw.literals, ledgerLawTask)
+      expect(A.sort(said, Str.Order)).toEqual(A.sort(together, Str.Order))
+      const files = yield* turboFiles
+      const tasks = A.flatMap(files, (one) => (one.file === file ? R.toEntries(one.decoded.tasks) : []))
+      const uncached = A.filterMap(
+        tasks,
+        Filter.fromPredicateOption(([name, task]) => (O.contains(task.cache, false) ? O.some(name) : O.none()))
+      )
+      // None of them, and not the task that runs them, is ever replayed.
+      expect(A.filter([...together, "ledger-laws:check"], (task) => !A.contains(uncached, task))).toEqual([])
+      const source = yield* repo.text(repo.join(repo.root, "packages/tooling/tool/cli/package.json"))
+      const cli = yield* decodeJsonc(Manifest)("packages/tooling/tool/cli/package.json", source)
+      const scripts = cli.scripts.pipe(O.getOrThrow)
+      expect(R.get(scripts, "ledger-laws:check")).toEqual(O.some("bun src/bin.main.ts check ledger-laws"))
+      // Each still runs alone by its own name.
+      expect(
+        A.filter(
+          LedgerLaw.literals,
+          (law) => !O.contains(R.get(scripts, ledgerLawTask(law)), `bun src/bin.main.ts laws ${law}`)
+        )
+      ).toEqual([])
+      // Each is still a law of the check; turbo runs the one task in their place.
+      const laws = yield* rootLaws()
+      const run = yield* lawTasks()
+      const named = A.map(together, (task) => `@beep/repo-cli#${task}`)
+      expect(A.filter(named, (task) => !A.contains(laws, task))).toEqual([])
+      expect(A.filter(named, (task) => A.contains(run, task))).toEqual([])
+      expect(run).toContain("@beep/repo-cli#ledger-laws:check")
+      expect(A.length(run)).toBe(A.length(laws) - A.length(named))
     })
   )
 
