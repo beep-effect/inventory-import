@@ -16,11 +16,11 @@ import { $I } from "../../internal/identity.ts"
 
 /**
  * The browser's settings: public `VITE_*` flags only, read here and nowhere else. Vite compiles every `VITE_*` value
- * into the bundle, so anything read here is public; secrets live on the server (src/server/Settings.config.ts).
+ * into the bundle, so anything read here is public. Secrets belong in server configuration.
  *
  * - `VITE_EFFECT_DEVTOOLS`: true or false, default false. In development, connect this runtime to the Effect DevTools
  *   panel. Off by default because with nothing listening the first call waits up to a second.
- * - `VITE_EFFECT_DEVTOOLS_URL`: the panel's WebSocket address, a URL. When unset or empty, `../Telemetry/DevTools.layer.ts`
+ * - `VITE_EFFECT_DEVTOOLS_URL`: the panel's WebSocket address, a URL. When unset or empty, `devToolsLayer`
  *   uses the extension's own address, so a production build holds no DevTools address at all.
  */
 const publicFlags = ConfigProvider.fromUnknown(import.meta.env)

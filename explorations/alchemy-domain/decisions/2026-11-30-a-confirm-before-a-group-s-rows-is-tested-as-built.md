@@ -3,6 +3,8 @@ type: Decision
 title: "A Confirm pressed before a group's decision reaches the rows is tested as built: the wait for DraftRows covers a group"
 date: 2026-11-30
 state: answered
+governs:
+  - apps/inventory/test/server/ConfirmBehind.slow.test.ts
 ---
 
 **Decision:** tests-19 left one case unbuilt. A Confirm is pressed after a group's decision (an accept or keep for
