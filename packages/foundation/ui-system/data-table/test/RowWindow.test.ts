@@ -19,8 +19,9 @@ import { LinePitch, WindowInput } from "@inventory/data-table/values/RowWindow.v
 // The long sample's 15,035 rows, each 37 pixels.
 const long = lineTops(A.replicate(37, 15_035))
 const total = 15_035 * 37
-const input = (offset: number, keep: O.Option<number> = O.none()) =>
+const inputKeeping = (offset: number, keep: O.Option<number>) =>
   WindowInput.make({ offset, viewport: 630, overscan: 10, keep })
+const input = (offset: number) => inputKeeping(offset, O.none())
 
 describe("which lines a long body draws", () => {
   it("draws every line of 500 or fewer, and a window of more", () => {
@@ -57,21 +58,21 @@ describe("which lines a long body draws", () => {
   })
 
   it("keeps the focused line drawn at its place, as a run of its own when it lies apart", () => {
-    const below = rowWindow(long, input(0, O.some(9_000)))
+    const below = rowWindow(long, inputKeeping(0, O.some(9_000)))
     expect(below.segments).toEqual([
       { first: 0, last: 27, spacer: 0 },
       { first: 9_000, last: 9_000, spacer: (9_000 - 28) * 37 }
     ])
     expect(below.tail).toBe(total - 9_001 * 37)
-    const above = rowWindow(long, input(300_000, O.some(2)))
+    const above = rowWindow(long, inputKeeping(300_000, O.some(2)))
     expect(above.segments).toEqual([
       { first: 2, last: 2, spacer: 2 * 37 },
       { first: 8_098, last: 8_135, spacer: (8_098 - 3) * 37 }
     ])
     // Beside the run, it joins it.
-    expect(rowWindow(long, input(0, O.some(28))).segments).toEqual([{ first: 0, last: 28, spacer: 0 }])
+    expect(rowWindow(long, inputKeeping(0, O.some(28))).segments).toEqual([{ first: 0, last: 28, spacer: 0 }])
     // Inside it, nothing changes.
-    expect(rowWindow(long, input(0, O.some(5)))).toEqual(rowWindow(long, input(0)))
+    expect(rowWindow(long, inputKeeping(0, O.some(5)))).toEqual(rowWindow(long, input(0)))
   })
 
   it("draws nothing of no lines", () => {
@@ -79,7 +80,7 @@ describe("which lines a long body draws", () => {
   })
 
   it("lists the lines a window draws", () => {
-    expect(drawnLines(rowWindow(long, input(0, O.some(40))))).toEqual([...A.range(0, 27), 40])
+    expect(drawnLines(rowWindow(long, inputKeeping(0, O.some(40))))).toEqual([...A.range(0, 27), 40])
   })
 
   it("compares windows by their runs and rooms", () => {

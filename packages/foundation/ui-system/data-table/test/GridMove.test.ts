@@ -55,13 +55,23 @@ const at = (
   outline: GridOutline,
   line: string,
   column: string,
-  more: { readonly control?: boolean; readonly handle?: boolean } = {}
+  ...more: ReadonlyArray<{ readonly control?: boolean; readonly handle?: boolean }>
 ) =>
-  GridAt.make({
-    focus: settle(outline, O.some(GridFocus.make({ cell: { line, column }, line: 0, column: 0 }))),
-    control: more.control ?? false,
-    handle: more.handle ?? false
-  })
+  GridAt.make(
+    // Focus on the cell itself unless `more` puts it on the control or the handle.
+    A.reduce(
+      more,
+      {
+        focus: settle(outline, O.some(GridFocus.make({ cell: { line, column }, line: 0, column: 0 }))),
+        control: false,
+        handle: false
+      },
+      (held: { readonly focus: GridFocus; readonly control: boolean; readonly handle: boolean }, given) => ({
+        ...held,
+        ...given
+      })
+    )
+  )
 
 const focus = (line: string, column: string) => GridIntent.cases.Focus.make({ cell: { line, column } })
 const stay = GridIntent.cases.Stay.make({})
@@ -70,14 +80,15 @@ const pass = GridIntent.cases.Pass.make({})
 const press = (outline: GridOutline, from: GridAt, key: GridKey) => gridIntent(outline, from, key)
 
 describe("the keys the grid reads", () => {
-  const event = (key: string, mods: Partial<Record<"ctrlKey" | "metaKey" | "altKey" | "shiftKey", boolean>> = {}) => ({
-    key,
-    ctrlKey: false,
-    metaKey: false,
-    altKey: false,
-    shiftKey: false,
-    ...mods
-  })
+  // A key pressed with no modifier, unless `mods` holds some down.
+  const event = (
+    key: string,
+    ...mods: ReadonlyArray<Partial<Record<"ctrlKey" | "metaKey" | "altKey" | "shiftKey", boolean>>>
+  ) =>
+    A.reduce(mods, { key, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false }, (held, given) => ({
+      ...held,
+      ...given
+    }))
 
   it("reads the arrows, Home, End, the page keys, Enter, Space and Escape, and Ctrl or Cmd with Home and End", () => {
     expect(

@@ -211,10 +211,8 @@ const nestedNotDrawn = (kit: Kit, type: PropertyType, path: ReadonlyArray<string
       : O.none()
 }
 
-const removing = <N extends string>(names: ReadonlyArray<N>, removed: ReadonlyArray<N> | undefined): Array<N> => {
-  const gone = O.getOrElse(O.fromUndefinedOr(removed), (): ReadonlyArray<N> => [])
-  return A.filter(names, (name) => !A.contains(gone, name))
-}
+const removing = <N extends string>(names: ReadonlyArray<N>, removed: ReadonlyArray<N> | undefined): Array<N> =>
+  A.filter(names, (name) => !O.exists(O.fromUndefinedOr(removed), A.contains(name)))
 
 // The data types a total is drawn as when it is not the column's own (a sum of bytes is a whole number, an average a
 // decimal, a sum of floats a double): the floor's cell of that type holds the value to it.
@@ -275,10 +273,10 @@ export const resolveReader: {
   <Row, A>(kit: Kit, reader: PropertyReader<Row, A>, override: Override<Row, A>): ResolvedColumn<Row>
 } = dual(3, <Row, A>(kit: Kit, reader: PropertyReader<Row, A>, override: Override<Row, A>): ResolvedColumn<Row> => {
   const property: PropertyDescription = { name: reader.name, definition: reader.definition }
-  const cell = override.cell
+  const cell = O.fromUndefinedOr(override.cell)
   const named = O.fromUndefinedOr(override.named)
   // The column's own cell, written on the screen or named in the kit: the property level, which reads its row.
-  const drawsItself = cell !== undefined || O.isSome(named)
+  const drawsItself = O.isSome(cell) || O.isSome(named)
   const tag = property.definition.dataType.type
   const found = entryFor(kit, property.definition)
   const byType = matchingType(found, tag)
@@ -367,16 +365,18 @@ export const resolveReader: {
   // An override's cell reads the row as it is held (`get`), once the table's reading of it is of the column's type; a
   // named cell draws the table's value, and reads of the row only the fields it declares.
   const draw = (row: Row): Drawn =>
-    cell !== undefined
-      ? present(row, (value) =>
+    O.match(cell, {
+      onSome: (own) =>
+        present(row, (value) =>
           isOwn(value)
             ? O.match(reader.get(row), {
                 onNone: () => Drawn.Mismatch({ expected: tag }),
-                onSome: (held) => Drawn.Shown({ element: React.createElement(cell, { value: held, property, row }) })
+                onSome: (held) => Drawn.Shown({ element: React.createElement(own, { value: held, property, row }) })
               })
             : Drawn.Mismatch({ expected: tag })
-        )
-      : O.match(named, {
+        ),
+      onNone: () =>
+        O.match(named, {
           onSome: (entry) =>
             present(row, (value) =>
               isOwn(value) ? entry.draw(value, property, row) : Drawn.Mismatch({ expected: tag })
@@ -393,6 +393,7 @@ export const resolveReader: {
                 )
             })
         })
+    })
   const drawTotal = (
     value: unknown,
     as: PropertyTypeKind,
@@ -465,12 +466,16 @@ export const resolveReader: {
           )
   return {
     property,
-    label: O.getOrElse(O.fromUndefinedOr(override.label), () =>
-      PropertyLabel.match(propertyLabel(property.definition, PropertyApiName.make(property.name)), {
-        Titled: ({ title }) => title,
-        Named: ({ name }) => defaultLabel(name)
-      })
-    ),
+    // The screen's label, else the property's title, else a label made from its name.
+    ...O.match(O.fromUndefinedOr(override.label), {
+      onNone: () => ({
+        label: PropertyLabel.match(propertyLabel(property.definition, PropertyApiName.make(property.name)), {
+          Titled: ({ title }) => title,
+          Named: ({ name }) => defaultLabel(name)
+        })
+      }),
+      onSome: (label) => ({ label })
+    }),
     access: override.edit === true ? ColumnAccess.Enum.Edits : ColumnAccess.Enum.Reads,
     draw,
     format,
@@ -495,7 +500,11 @@ export const resolveReader: {
     from: {
       // A value type made known without an entry is drawn by the floor's cell (through its schema's guard).
       cell: drawsItself || O.isSome(format) ? "Property" : O.isSome(typeOffers) ? "ValueType" : "DataType",
-      offers: override.without !== undefined ? "Property" : O.isSome(typeOffers) ? "ValueType" : "DataType"
+      offers: O.isSome(O.fromUndefinedOr(override.without))
+        ? "Property"
+        : O.isSome(typeOffers)
+          ? "ValueType"
+          : "DataType"
     },
     problems
   }

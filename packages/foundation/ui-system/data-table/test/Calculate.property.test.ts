@@ -25,7 +25,7 @@ const countOf = (result: TotalValue): number => (TotalValue.guards.Counted(resul
 describe("the totals of any column of whole numbers", () => {
   it.prop("adds Filled and the blanks up to the rows", [someValues], ([values]) => {
     const cells = cellsOf(values)
-    const blanks = A.filter(values, (value) => value === undefined).length
+    const blanks = A.filter(cells, (cell) => O.isNone(cell.value)).length
     expect(countOf(calculate(cells, column, "Filled")) + blanks).toBe(countOf(calculate(cells, column, "Count")))
   })
 
@@ -37,7 +37,7 @@ describe("the totals of any column of whole numbers", () => {
   })
 
   it.prop("sums to the plain sum of the values, or Not set when none is filled", [someValues], ([values]) => {
-    const filled = A.filter(values, (value): value is number => value !== undefined)
+    const filled = A.getSomes(A.map(values, O.fromUndefinedOr))
     const sum = calculate(cellsOf(values), column, "Sum")
     if (A.isReadonlyArrayNonEmpty(filled)) expect(TotalValue.guards.Value(sum) && sum.value).toBe(Num.sumAll(filled))
     else assertTrue(TotalValue.guards.NotSet(sum))

@@ -32,7 +32,16 @@ const formatProblems = <Row, A>(
     onNone: (): ReadonlyArray<TableProblem> => [],
     onSome: (rule) =>
       A.appendAll(
-        override.cell === undefined && override.named === undefined ? [] : [TableProblem.CellAndFormat({ name })],
+        // A cell of the column's own, written or named, besides a format.
+        O.firstSomeOf([
+          O.map(O.fromUndefinedOr(override.cell), () => name),
+          O.map(O.fromUndefinedOr(override.named), () => name)
+        ]).pipe(
+          O.match({
+            onNone: (): ReadonlyArray<TableProblem> => [],
+            onSome: (owned) => [TableProblem.CellAndFormat({ name: owned })]
+          })
+        ),
         O.match(
           A.findFirst(metadata.ordered, (reader) => reader.name === name),
           {
@@ -66,7 +75,10 @@ const makeTable = <Row, Names extends ReadonlyArray<ColumnName<Row>>>(
       ? makeTable(metadata, kit, {
           columns: A.map(named.columns, (column) =>
             column.property.name === name
-              ? catalogued(metadata, resolve(kit, metadata, name, override), override.formats ?? noParameters)
+              ? O.match(O.fromUndefinedOr(override.formats), {
+                  onNone: () => catalogued(metadata, resolve(kit, metadata, name, override), noParameters),
+                  onSome: (formats) => catalogued(metadata, resolve(kit, metadata, name, override), formats)
+                })
               : column
           ),
           problems: A.appendAll(named.problems, formatProblems(metadata, name, override))

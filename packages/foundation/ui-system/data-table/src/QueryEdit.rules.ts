@@ -347,8 +347,6 @@ export const clearAll = (query: TableQuery): TableQuery => withParts(query, { wh
 // The quick facets
 // -----------------------------------------------------------------------------
 
-const nothingChosen = FacetChoice.make({ values: [], blank: false })
-
 const isOn =
   (property: PropertyApiName) =>
   (filter: FilterModel.PropertyFilter): boolean =>
@@ -385,9 +383,14 @@ const facetChoiceOf =
 export const facetChosen: {
   (property: PropertyApiName): (query: TableQuery) => FacetChoice
   (query: TableQuery, property: PropertyApiName): FacetChoice
-} = dual(2, (query: TableQuery, property: PropertyApiName): FacetChoice =>
-  O.getOrElse(A.findFirst(conditionsOf(query), facetChoiceOf(property)), () => nothingChosen)
-)
+} = dual(2, (query: TableQuery, property: PropertyApiName): FacetChoice => {
+  // The values and the blank the facet's own condition ticks; with none, nothing is ticked.
+  const found = A.findFirst(conditionsOf(query), facetChoiceOf(property))
+  return FacetChoice.make({
+    values: A.flatMap(O.toArray(found), (choice) => choice.values),
+    blank: O.exists(found, (choice) => choice.blank)
+  })
+})
 
 /**
  * What a quick facet has ticked after a tick in its list, given the keys the list gives back (each value by its text,

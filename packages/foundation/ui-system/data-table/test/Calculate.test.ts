@@ -29,7 +29,9 @@ import { TotalValue } from "@beep/table-schema/Totals"
 import type { TotalCell, TotalColumn } from "@inventory/data-table/Calculate.rules"
 import { calculate, coverageOf, likeWithLike } from "@inventory/data-table/Calculate.rules"
 
-const column = (type: PropertyType, readsUnit = false): TotalColumn => ({ type, readsUnit, locale: readerTags.english })
+const column = (type: PropertyType): TotalColumn => ({ type, readsUnit: false, locale: readerTags.english })
+// A column whose cells read a unit beside each value.
+const inUnitsColumn = (type: PropertyType): TotalColumn => ({ ...column(type), readsUnit: true })
 const cells = (values: ReadonlyArray<unknown>): ReadonlyArray<TotalCell> =>
   A.map(values, (value) => ({ value: O.fromUndefinedOr(value), unit: O.none() }))
 const inUnits = (pairs: ReadonlyArray<readonly [unknown, string | undefined]>): ReadonlyArray<TotalCell> =>
@@ -191,7 +193,7 @@ describe("blanks and units", () => {
   })
 
   it("reads Mixed units when the rows with a value hold more than one, and the one unit when they share it", () => {
-    const quantity = column(IntegerType.make({}), true)
+    const quantity = inUnitsColumn(IntegerType.make({}))
     const mixed = calculate(
       inUnits([
         [10, "BX"],
@@ -211,7 +213,7 @@ describe("blanks and units", () => {
       quantity,
       "Sum"
     )
-    expect(TotalValue.guards.Value(one) && [one.value, O.getOrNull(one.unit)]).toEqual([15, "BX"])
+    expect(TotalValue.guards.Value(one) && [one.value, one.unit]).toEqual([15, O.some("BX")])
     assertTrue(
       TotalValue.guards.MixedUnits(
         calculate(
@@ -253,7 +255,7 @@ describe("blanks and units", () => {
           [10, "BX"],
           [5, undefined]
         ]),
-        column(IntegerType.make({}), true),
+        inUnitsColumn(IntegerType.make({})),
         "Sum"
       )
     ).toEqual(TotalValue.cases.MixedUnits.make({ units: ["BX"], withoutUnit: true }))
@@ -262,7 +264,7 @@ describe("blanks and units", () => {
         [10, undefined],
         [5, undefined]
       ]),
-      column(IntegerType.make({}), true),
+      inUnitsColumn(IntegerType.make({})),
       "Sum"
     )
     expect(TotalValue.guards.Value(bare) && [bare.value, O.isNone(bare.unit)]).toEqual([15, true])

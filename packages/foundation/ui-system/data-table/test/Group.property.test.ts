@@ -117,11 +117,21 @@ describe("the groups of any rows by two levels", () => {
     const rows = rowsOf(drawn)
     const groups = tree(rows)
     const notSetLast = (level: ReadonlyArray<GroupNode>) =>
-      A.every(A.drop(level, 1), (group, at) => !GroupedValue.guards.NotSet(level[at]?.key ?? group.key))
+      A.every(
+        A.drop(level, 1),
+        (_, at) => !O.exists(A.get(level, at), (before) => GroupedValue.guards.NotSet(before.key))
+      )
     expect(notSetLast(groups)).toBe(true)
     for (const group of groups) expect(notSetLast(group.groups)).toBe(true)
     const kinds = A.dedupe(
-      A.getSomes(A.map(rows, (row) => O.map(row.size, (size) => `${size}/${O.getOrElse(row.unit, () => "")}`)))
+      A.getSomes(
+        A.map(rows, (row) =>
+          O.map(
+            row.size,
+            (size) => `${size}/${O.match(row.unit, { onNone: () => "", onSome: (unit) => `in ${unit}` })}`
+          )
+        )
+      )
     )
     expect(A.filter(groups, (group) => GroupedValue.guards.Value(group.key)).length).toBe(kinds.length)
   })
