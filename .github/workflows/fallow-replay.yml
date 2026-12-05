@@ -1,4 +1,4 @@
-name: Measure CLI failure law duplication, complexity and coverage
+name: Measure CLI source coverage and verify its timing budget
 on:
   push:
     branches: [fallow-burndown/attribution-replay]
@@ -7,13 +7,17 @@ permissions:
 env:
   FALLOW_TELEMETRY_DISABLED: '1'
 jobs:
-  measure:
+  measured:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 85
     strategy:
       fail-fast: false
+      max-parallel: 2
       matrix:
-        source: [74b05811bfb1ac7b3b7599c4ec9d7c0ef7aba1a9, a08bf8a50140438386ce71ab275072aaec25eb34]
+        include:
+          - owner: packages/tooling/tool/cli
+            name: cli
+            source: e08fa50baa0b05958b5da305eb7f9410775e0e8e
     steps:
       - uses: actions/checkout@v4
         with:
@@ -25,18 +29,27 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: .bun-version
+      - name: Install ripgrep for the published search test
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ripgrep
       - run: bun install --frozen-lockfile
-      - run: bunx fallow --version
-      - run: bunx fallow dupes --no-cache --format json --quiet > "$RUNNER_TEMP/dupes.json" || test "$?" -eq 1
       - run: bun add --dev --exact @vitest/coverage-v8@5.1.2
-      - working-directory: packages/tooling/tool/cli
-        run: bun run test test/Failures.test.ts --coverage --coverage.reporter=json --coverage.include=src/commands/Laws/internal/failuresCode.ts --coverage.reportsDirectory="$RUNNER_TEMP/laws"
-      - run: bunx fallow health --complexity --max-crap 0.1 --coverage "$RUNNER_TEMP/laws" --format json --quiet > "$RUNNER_TEMP/health.json" || test "$?" -eq 1
+      - name: Verify the seven-second performance assertion without instrumentation
+        working-directory: packages/tooling/tool/cli
+        run: bun run test test/IdentityBypass.test.ts -t 'checks a thousand small files with deferred prefixes in under seven seconds'
+      - name: Run package tests and measure its source
+        working-directory: ${{ matrix.owner }}
+        run: bun run test -t '^(?!.*checks a thousand small files with deferred prefixes in under seven seconds).*$' --coverage --coverage.reporter=json '--coverage.include=src/**/*.{ts,tsx}' --coverage.reportsDirectory="$RUNNER_TEMP/coverage"
+      - run: bunx fallow health --complexity --max-crap 0.1 --coverage "$RUNNER_TEMP/coverage" --format json --quiet > "$RUNNER_TEMP/health.json" || test "$?" -eq 1
+      - name: Save all measured results for the owning package
+        env:
+          OWNER: ${{ matrix.owner }}
+        run: |
+          jq --arg prefix "$OWNER/" '.findings |= map(select(.path | startswith($prefix)))' "$RUNNER_TEMP/health.json" > "$RUNNER_TEMP/package-health.json"
       - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() }}
         with:
-          name: laws-${{ matrix.source }}
+          name: measured-${{ matrix.name }}
           path: |
-            ${{ runner.temp }}/dupes.json
-            ${{ runner.temp }}/health.json
-            ${{ runner.temp }}/laws/coverage-final.json
+            ${{ runner.temp }}/package-health.json
+            ${{ runner.temp }}/coverage/coverage-final.json
