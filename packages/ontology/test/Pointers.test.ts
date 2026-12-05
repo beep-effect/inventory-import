@@ -49,8 +49,8 @@ import { constructsVocabulary } from "./support/constructs.ts"
 import { memberWith, twoNodePath } from "./support/member.ts"
 
 const strict = { onExcessProperty: "error", errors: "all" } as const
-const decodeVocabulary = S.decodeUnknownEffect(Vocabulary, strict)
-const decodeEnrolment = S.decodeUnknownEffect(Enrolment, strict)
+const decodeVocabulary = (input: unknown) => Vocabulary.decodeUnknownEffect(input, strict)
+const decodeEnrolment = (input: unknown) => Enrolment.decodeUnknownEffect(input, strict)
 
 const member = "packages/kernel/src/Member.schema.ts#Member"
 const role = "packages/kernel/src/Role.schema.ts#Role"

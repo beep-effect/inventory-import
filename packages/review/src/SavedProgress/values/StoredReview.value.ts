@@ -8,6 +8,8 @@
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { ReviewDecisionFromFlags } from "../../Draft/values/ReviewDecisionFromFlags.value.ts"
 import { RowKey } from "../../Draft/values/RowKey.value.ts"
 import { undoStepsKept } from "../../Draft/values/UndoStep.value.ts"
@@ -44,7 +46,11 @@ export class StoredReview extends S.Opaque<StoredReview, { readonly brand: uniqu
       description: "The person's decisions on the review and the undo and redo history behind them"
     })
   )
-) {}
+) {
+  static readonly FromJson = S.fromJsonString(this).pipe(
+    withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema), encodeEffect: S.encodeEffect(schema) }))
+  )
+}
 export declare namespace StoredReview {
   /**
    * `StoredReview` as it is stored.

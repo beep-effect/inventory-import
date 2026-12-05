@@ -7,6 +7,8 @@
 
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "./internal/identity.ts"
 
 /**
@@ -38,7 +40,12 @@ export const OrganizationId = IdText.pipe(
   S.brand("OrganizationId"),
   $I.annotate("OrganizationId", {
     description: "The organization (tenant) a row belongs to. It always comes from the actor, never from a request."
-  })
+  }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema),
+    decodeOption: S.decodeOption(schema),
+    is: S.is(schema)
+  }))
 )
 
 export type OrganizationId = typeof OrganizationId.Type
@@ -65,7 +72,11 @@ export const MemberId = IdText.pipe(
   S.brand("MemberId"),
   $I.annotate("MemberId", {
     description: "A person within one organization. People are told apart by this id, never by name."
-  })
+  }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema),
+    is: S.is(schema)
+  }))
 )
 
 export type MemberId = typeof MemberId.Type
@@ -91,7 +102,8 @@ export declare namespace MemberId {
  */
 export const UserId = IdText.pipe(
   S.brand("UserId"),
-  $I.annotate("UserId", { description: "A sign-in account: who signed in, before an organization is chosen" })
+  $I.annotate("UserId", { description: "A sign-in account: who signed in, before an organization is chosen" }),
+  withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema) }))
 )
 
 export type UserId = typeof UserId.Type
@@ -148,7 +160,10 @@ export const RequestId = S.String.check(S.isUUID()).pipe(
   $I.annotate("RequestId", {
     description:
       "A UUID the browser makes once per action a person takes. A request repeated with the same id writes nothing new."
-  })
+  }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
 
 export type RequestId = typeof RequestId.Type
@@ -177,7 +192,10 @@ export const TraceId = S.String.check(S.isPattern(/^[0-9a-f]{32}$/)).pipe(
   S.brand("TraceId"),
   $I.annotate("TraceId", {
     description: "The trace id of a request, the reference a person quotes for a failure on our side"
-  })
+  }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
 
 export type TraceId = typeof TraceId.Type

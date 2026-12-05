@@ -17,6 +17,7 @@ import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { RepoError, Undecodable } from "./Cli.errors.ts"
 import { blankComments, dropTrailingCommas } from "./Sync.rules.ts"
@@ -47,7 +48,10 @@ const endedBy =
  * @category models
  */
 export const ToolLine = S.Trim.pipe(
-  $I.annotate("ToolLine", { description: "One line a tool printed, without the white space around it" })
+  $I.annotate("ToolLine", { description: "One line a tool printed, without the white space around it" }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema)
+  }))
 )
 
 export type ToolLine = typeof ToolLine.Type
@@ -76,7 +80,10 @@ export const NulEntries = S.String.pipe(
     decode: SchemaGetter.transform(entriesOf("\0")),
     encode: SchemaGetter.transform(endedBy("\0"))
   }),
-  $I.annotate("NulEntries", { description: "The entries of a tool's answer, each ended by a NUL" })
+  $I.annotate("NulEntries", { description: "The entries of a tool's answer, each ended by a NUL" }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema)
+  }))
 )
 
 export type NulEntries = typeof NulEntries.Type
@@ -105,7 +112,10 @@ export const ToolLines = S.String.pipe(
     decode: SchemaGetter.transform(entriesOf("\n")),
     encode: SchemaGetter.transform(endedBy("\n"))
   }),
-  $I.annotate("ToolLines", { description: "The lines of a tool's answer that hold something" })
+  $I.annotate("ToolLines", { description: "The lines of a tool's answer that hold something" }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema)
+  }))
 )
 
 export type ToolLines = typeof ToolLines.Type
@@ -143,7 +153,7 @@ export const readerOf = <A>(reader: {
  * @category programs
  */
 export const readEntries = Effect.fn("Text.readEntries")(function* (text: string): Effect.fn.Return<NulEntries> {
-  return yield* S.decodeEffect(NulEntries)(text).pipe(Effect.catchTag("SchemaError", unread("NulEntries")))
+  return yield* NulEntries.decodeEffect(text).pipe(Effect.catchTag("SchemaError", unread("NulEntries")))
 })
 
 /**
@@ -152,7 +162,7 @@ export const readEntries = Effect.fn("Text.readEntries")(function* (text: string
  * @category programs
  */
 export const readLines = Effect.fn("Text.readLines")(function* (text: string): Effect.fn.Return<ToolLines> {
-  return yield* S.decodeEffect(ToolLines)(text).pipe(Effect.catchTag("SchemaError", unread("ToolLines")))
+  return yield* ToolLines.decodeEffect(text).pipe(Effect.catchTag("SchemaError", unread("ToolLines")))
 })
 
 /**
@@ -161,7 +171,7 @@ export const readLines = Effect.fn("Text.readLines")(function* (text: string): E
  * @category programs
  */
 export const readLine = Effect.fn("Text.readLine")(function* (text: string): Effect.fn.Return<ToolLine> {
-  return yield* S.decodeEffect(ToolLine)(text).pipe(Effect.catchTag("SchemaError", unread("ToolLine")))
+  return yield* ToolLine.decodeEffect(text).pipe(Effect.catchTag("SchemaError", unread("ToolLine")))
 })
 
 /**
@@ -195,7 +205,10 @@ export const CollapsedLine = S.String.pipe(
     decode: SchemaGetter.transform(collapsedLine),
     encode: SchemaGetter.passthrough()
   }),
-  $I.annotate("CollapsedLine", { description: "A text on one line, each run of white space one space" })
+  $I.annotate("CollapsedLine", { description: "A text on one line, each run of white space one space" }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema)
+  }))
 )
 
 export type CollapsedLine = typeof CollapsedLine.Type
@@ -289,7 +302,7 @@ const partsOf = (path: string): RepoPathParts.Encoded => {
   const extension = pipe(
     Str.match(/\.([a-z]+)$/)(name),
     O.flatMap((found) => A.get(found, 1)),
-    O.filter(S.is(CodeExtension))
+    O.filter(CodeExtension.is)
   )
   const ending = pipe(
     Str.match(/\.([a-z-]+)\.(?:m|c)?tsx?$/)(name),
@@ -324,7 +337,10 @@ export const RepoPath = S.String.pipe(
     decode: SchemaGetter.transform(partsOf),
     encode: SchemaGetter.transform(({ path }: RepoPathParts.Encoded) => path)
   }),
-  $I.annotate("RepoPath", { description: "A path from the repository's root, taken apart" })
+  $I.annotate("RepoPath", { description: "A path from the repository's root, taken apart" }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
 
 export type RepoPath = typeof RepoPath.Type
@@ -360,7 +376,10 @@ export const FolderPath = S.String.pipe(
     decode: SchemaGetter.transform((folder: string) => (Str.endsWith("/")(folder) ? folder : `${folder}/`)),
     encode: SchemaGetter.passthrough()
   }),
-  $I.annotate("FolderPath", { description: "A folder from the repository's root, with its closing slash" })
+  $I.annotate("FolderPath", { description: "A folder from the repository's root, with its closing slash" }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
 
 export type FolderPath = typeof FolderPath.Type
@@ -393,7 +412,12 @@ export const readFolderPath = readerOf({ codec: FolderPath, name: "FolderPath" }
  */
 export const CodeFile = S.String.check(
   S.isPattern(/\.[cm]?[jt]sx?$/, { expected: "a TypeScript or JavaScript file" })
-).pipe($I.annotate("CodeFile", { description: "A TypeScript or JavaScript file, by its name" }))
+).pipe(
+  $I.annotate("CodeFile", { description: "A TypeScript or JavaScript file, by its name" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
+)
 
 export type CodeFile = typeof CodeFile.Type
 
@@ -416,7 +440,10 @@ export declare namespace CodeFile {
  * @category models
  */
 export const TypeScriptFile = S.String.check(S.isPattern(/\.[cm]?tsx?$/, { expected: "a TypeScript file" })).pipe(
-  $I.annotate("TypeScriptFile", { description: "A TypeScript file, by its name" })
+  $I.annotate("TypeScriptFile", { description: "A TypeScript file, by its name" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
 
 export type TypeScriptFile = typeof TypeScriptFile.Type
@@ -443,7 +470,10 @@ export declare namespace TypeScriptFile {
  * @category models
  */
 export const TestFile = S.String.check(S.makeFilter(inATest, { expected: "a test's file" })).pipe(
-  $I.annotate("TestFile", { description: "A test's file: in a test folder, or a .test or .spec code file" })
+  $I.annotate("TestFile", { description: "A test's file: in a test folder, or a .test or .spec code file" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
 
 export type TestFile = typeof TestFile.Type
@@ -468,7 +498,12 @@ export declare namespace TestFile {
  */
 export const ConfigFile = S.String.check(
   S.isPattern(/(?:^|\/)[^/]+\.config\.[cm]?[jt]s$/, { expected: "a tool's configuration file" })
-).pipe($I.annotate("ConfigFile", { description: "A tool's configuration file, by its name" }))
+).pipe(
+  $I.annotate("ConfigFile", { description: "A tool's configuration file, by its name" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
+)
 
 export type ConfigFile = typeof ConfigFile.Type
 
@@ -504,7 +539,12 @@ export const InsideCheckout = S.String.check(
   S.makeFilter((path: string) => !Str.startsWith("..")(path) && !Str.startsWith("/")(path), {
     expected: "a path inside the checkout"
   })
-).pipe($I.annotate("InsideCheckout", { description: "A path relative to a checkout that stays inside it" }))
+).pipe(
+  $I.annotate("InsideCheckout", { description: "A path relative to a checkout that stays inside it" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
+)
 
 export type InsideCheckout = typeof InsideCheckout.Type
 
@@ -621,7 +661,10 @@ export const CoverPath = S.String.pipe(
     ),
     encode: SchemaGetter.transform(PathCover.match({ Folder: ({ prefix }) => prefix, File: ({ path }) => path }))
   }),
-  $I.annotate("CoverPath", { description: "A written path, read for the folder or file it covers" })
+  $I.annotate("CoverPath", { description: "A written path, read for the folder or file it covers" }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
 
 export type CoverPath = typeof CoverPath.Type
@@ -654,7 +697,7 @@ export const isCoveredBy =
   (written: string) =>
   (file: string): boolean =>
     O.exists(
-      S.decodeOption(CoverPath)(written),
+      CoverPath.decodeOption(written),
       PathCover.match({ Folder: ({ prefix }) => Str.startsWith(prefix)(file), File: ({ path }) => file === path })
     )
 
@@ -684,8 +727,35 @@ export const jsoncOf = <Sch extends S.Constraint>(schema: Sch) =>
  * @category models
  */
 export const JsoncText = jsoncOf(S.Unknown).pipe(
-  $I.annotate("JsoncText", { description: "JSON that may hold comments and trailing commas" })
+  $I.annotate("JsoncText", { description: "JSON that may hold comments and trailing commas" }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
+
+/**
+ * Text containing a positive integer
+ *
+ * @category models
+ */
+export const PositiveIntegerText = S.NumberFromString.check(S.isInt(), S.isGreaterThanOrEqualTo(1)).pipe(
+  $I.annotate("PositiveIntegerText", { description: "Text containing a positive integer" }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema),
+    decodeUnknownOption: S.decodeUnknownOption(schema)
+  }))
+)
+
+export type PositiveIntegerText = typeof PositiveIntegerText.Type
+
+export declare namespace PositiveIntegerText {
+  /**
+   * The text holding the number.
+   *
+   * @category models
+   */
+  export type Encoded = string
+}
 
 /**
  * Decodes JSON, or JSON with comments and trailing commas, through a schema. What does not decode is a sentence
@@ -767,7 +837,10 @@ export const Frontmatter = S.String.pipe(
         )}---\n`
     )
   }),
-  $I.annotate("Frontmatter", { description: "The fields of a Markdown file's frontmatter" })
+  $I.annotate("Frontmatter", { description: "The fields of a Markdown file's frontmatter" }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
 
 export type Frontmatter = typeof Frontmatter.Type
@@ -805,7 +878,10 @@ export const MarkdownTableRow = S.String.check(
     decode: SchemaGetter.transform(cellsOf),
     encode: SchemaGetter.transform((cells: ReadonlyArray<string>) => `| ${A.join(cells, " | ")} |`)
   }),
-  $I.annotate("MarkdownTableRow", { description: "The cells of one row of a Markdown table" })
+  $I.annotate("MarkdownTableRow", { description: "The cells of one row of a Markdown table" }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
 
 export type MarkdownTableRow = typeof MarkdownTableRow.Type

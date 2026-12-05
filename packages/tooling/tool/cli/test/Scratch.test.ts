@@ -13,6 +13,7 @@ import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import type { Install, Listing, ScratchFinding } from "../src/commands/Scratch/Scratch.task.ts"
 import {
+  ScratchFinding as ScratchFindingSchema,
   commentsOf,
   diagnosticLines,
   expectError,
@@ -30,7 +31,6 @@ import {
   scratchEnd,
   scratchList,
   scratchNew,
-  scratchSentence,
   scratchTest,
   uncheckedLines
 } from "../src/commands/Scratch/Scratch.task.ts"
@@ -143,8 +143,9 @@ const repository: {
   ...extra
 }))
 
-const said = <E>(effect: Effect.Effect<ReadonlyArray<Parameters<typeof scratchSentence>[0]>, E, Repo>) =>
-  Effect.map(effect, (findings) => printed(render(scratchSentence)(findings)))
+const said = <E>(
+  effect: Effect.Effect<ReadonlyArray<Parameters<typeof ScratchFindingSchema.scratchSentence>[0]>, E, Repo>
+) => Effect.map(effect, (findings) => printed(render(ScratchFindingSchema.scratchSentence)(findings)))
 const read = Effect.fnUntraced(function* (file: string): Effect.fn.Return<string, RepoError, Repo> {
   const repo = yield* Repo
   return yield* repo.text(repo.join(repo.root, file))
@@ -344,7 +345,10 @@ describe("scratch", () => {
         Effect.gen(function* () {
           const repo = yield* Repo
           yield* repo.remove(repo.join(repo.root, "scratchpad", "vitest.config.ts"))
-          const before = yield* types.pipe(scratchCheck(included), Effect.map(render(scratchSentence)))
+          const before = yield* types.pipe(
+            scratchCheck(included),
+            Effect.map(render(ScratchFindingSchema.scratchSentence))
+          )
           yield* scratchNew({ name: "idea", template: "probe", question: "" })
           const written = yield* read("scratchpad/vitest.config.ts")
           const after = yield* scratchCheck(types, included).pipe(said)
@@ -468,7 +472,7 @@ describe("scratch", () => {
         ),
         marked("typed", { code: 2, output: "experiments/no-note/Idea.ts(1,1): error TS1: wrong" }).pipe(
           scratchCheck(included),
-          Effect.map(render(scratchSentence))
+          Effect.map(render(ScratchFindingSchema.scratchSentence))
         )
       )
       const install =
@@ -1039,7 +1043,10 @@ describe("scratch", () => {
         Effect.gen(function* () {
           const one = yield* O.some("xlsx-dates").pipe(scratchTest(run), said)
           const every = yield* O.none().pipe(scratchTest(run), said)
-          const empty = yield* O.some("empty").pipe(scratchTest(run), Effect.map(render(scratchSentence)))
+          const empty = yield* O.some("empty").pipe(
+            scratchTest(run),
+            Effect.map(render(ScratchFindingSchema.scratchSentence))
+          )
           const missing = yield* O.some("xlsx").pipe(scratchTest(run), Effect.flip)
           return { one, every, empty, missing: missing.message }
         })

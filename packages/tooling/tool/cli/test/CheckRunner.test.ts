@@ -11,7 +11,6 @@ import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Ref from "effect/Ref"
-import * as S from "effect/Schema"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { RepoError } from "../src/Cli.errors.ts"
@@ -30,7 +29,7 @@ describe("the check runner", () => {
       Effect.gen(function* () {
         const repo = yield* Repo
         const refused = yield* Effect.flip(checkRun(["sh", "-c", "touch ran; exit 3"]))
-        assertTrue(S.is(CheckRunFailed)(refused), "expected the check's own failure, with its code")
+        assertTrue(CheckRunFailed.is(refused), "expected the check's own failure, with its code")
         expect(refused).toMatchObject({ code: 3 })
         const ran = yield* repo.exists(repo.join(repo.root, "ran"))
         expect(ran).toBe(true)
@@ -44,7 +43,7 @@ describe("the check runner", () => {
       Effect.gen(function* () {
         // A child that exits is CheckRunFailed with its code; one a signal stopped has no code to keep.
         const refused = yield* Effect.flip(checkRun(["sh", "-c", "kill -TERM $$"]))
-        assertTrue(S.is(RepoError)(refused), "expected a RepoError, which the CLI prints")
+        assertTrue(RepoError.is(refused), "expected a RepoError, which the CLI prints")
         expect(refused).toMatchObject({
           path: "sh",
           message: expect.stringMatching(/^sh ended without an exit code, stopped by a signal: /)

@@ -18,6 +18,8 @@ import * as HttpClientRequest from "effect/http/HttpClientRequest"
 
 import * as G from "graphql"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { clientSchema, introspectionEndpoint } from "./Introspection.rules.ts"
 import { IntrospectionFile, IntrospectionRecord } from "./Introspection.schema.ts"
 import { externalDirectory } from "./RawFolder.task.ts"
@@ -36,7 +38,10 @@ export class IntrospectError extends S.TaggedError<IntrospectError, { readonly b
   "IntrospectError",
   { message: S.NonEmptyString.pipe(S.annotateKey({ description: "Diagnostic without request or secret data" })) },
   { description: "Introspection was not attempted, or its record could not be kept; the message holds no secret" }
-) {}
+) {
+  static readonly is = S.is(this)
+  static readonly encodeEffect = S.encodeEffect(this)
+}
 
 const failure = (message: string) => IntrospectError.make({ message })
 
@@ -51,13 +56,15 @@ export const recordKind: (record: IntrospectionRecord) => string = Introspection
   Refused: () => "Refused",
   Unanswered: () => "Unanswered"
 })
-const body = S.fromJsonString(S.Struct({ query: S.String }))
-const answer = S.fromJsonString(
+const QueryFromJson = S.fromJsonString(S.Struct({ query: S.String })).pipe(
+  withStatics((codec) => ({ encodeEffect: S.encodeEffect(codec) }))
+)
+const AnswerFromJson = S.fromJsonString(
   S.Struct({
     data: S.JsonObject.pipe(S.NullOr, S.optionalKey),
     errors: S.Struct({ message: S.String }).pipe(S.Array, S.optionalKey)
   })
-)
+).pipe(withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec) })))
 
 /** The file that keeps the target's introspection record. */
 const recordFile = Effect.fn("Map.introspectionFile")(function* (input: {
@@ -89,7 +96,7 @@ export const keptIntrospection = Effect.fn("Map.keptIntrospection")(function* (i
   const unreadable = () => failure("Inspect the unreadable introspection record at " + file)
   if (!(yield* fs.exists(file).pipe(Effect.mapError(unreadable)))) return O.none()
   const text = yield* fs.readFileString(file).pipe(Effect.mapError(unreadable))
-  const record = yield* S.decodeEffect(IntrospectionFile)(text).pipe(Effect.mapError(unreadable))
+  const record = yield* IntrospectionFile.decodeEffect(text).pipe(Effect.mapError(unreadable))
   return O.some({ file, record })
 })
 
@@ -117,7 +124,7 @@ const outcome = Effect.fn("Map.introspectionOutcome")(function* (input: {
   const refused = (errors: ReadonlyArray<string>) =>
     IntrospectionRecord.cases.Refused.make({ endpoint, date, status, errors })
   if (!Num.between({ minimum: 200, maximum: 299 })(status)) return refused([])
-  const decoded = yield* S.decodeEffect(answer)(input.text).pipe(Effect.option)
+  const decoded = yield* AnswerFromJson.decodeEffect(input.text).pipe(Effect.option)
   if (O.isNone(decoded)) return refused(["The answer is not GraphQL JSON"])
   return Result.match(answeredSchema(decoded.value), {
     onFailure: refused,
@@ -182,14 +189,14 @@ export const introspect = Effect.fn("Map.introspect")(function* (input: {
     readonly flag: "wx" | "w"
     readonly path: string
   }) =>
-    S.encodeEffect(IntrospectionFile)(record).pipe(
+    IntrospectionFile.encodeEffect(record).pipe(
       Effect.flatMap((text) => fs.writeFileString(path, text, { flag, mode: 0o600 })),
       Effect.mapError(() => failure("Could not keep the introspection record at " + file))
     )
   const now = yield* DateTime.now
   const date = DateTime.formatIso(now)
   yield* write({ record: IntrospectionRecord.cases.Sent.make({ endpoint, date }), flag: "wx", path: file })
-  const query = yield* S.encodeEffect(body)({ query: G.getIntrospectionQuery() }).pipe(
+  const query = yield* QueryFromJson.encodeEffect({ query: G.getIntrospectionQuery() }).pipe(
     Effect.mapError(() => failure("Could not encode the introspection request"))
   )
   const request = HttpClientRequest.post(url).pipe(

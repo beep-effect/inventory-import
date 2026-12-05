@@ -78,9 +78,9 @@ describe("a session's verdict", () => {
         operator: false,
         impersonator: O.none()
       })
-      const encoded = yield* S.encodeEffect(SessionVerdict)(verdict)
-      const member = yield* S.encodeEffect(Member)(dana)
-      const decoded = yield* S.decodeEffect(SessionVerdict)(encoded)
+      const encoded = yield* SessionVerdict.encodeEffect(verdict)
+      const member = yield* Member.encodeEffect(dana)
+      const decoded = yield* SessionVerdict.decodeEffect(encoded)
       expect(encoded).toEqual({ member, operator: false, impersonator: null, until: verdict.until })
       expect(decoded).toEqual(verdict)
     })

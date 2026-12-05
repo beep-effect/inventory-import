@@ -12,7 +12,6 @@ import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Schedule from "effect/Schedule"
-import * as S from "effect/Schema"
 
 import { RepoError } from "../../Cli.errors.ts"
 import { censusLines, censusOf, halves, spanFits, toMeasure } from "./Census.rules.ts"
@@ -105,7 +104,7 @@ export const census = Effect.fn("Census.census")(function* (
   const repository = yield* O.match(options.repo, { onNone: () => github.repository, onSome: Effect.succeed })
   const found = yield* censusIn(RunsQuery.make({ repository, span: CensusSpan.make({ since, until }) }))
   if (options.json) {
-    const text = yield* S.encodeEffect(S.fromJsonString(Census))(found).pipe(
+    const text = yield* Census.FromJson.encodeEffect(found).pipe(
       Effect.mapError((cause) => RepoError.make({ path: "ci census", message: cause.message }))
     )
     yield* Console.log(text)

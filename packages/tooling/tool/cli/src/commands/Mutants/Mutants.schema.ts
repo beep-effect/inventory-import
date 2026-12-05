@@ -18,6 +18,7 @@ import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { RepoFile } from "../../Sync.schema.ts"
 import { $I } from "../../internal/identity.ts"
@@ -40,7 +41,15 @@ export const mutantsFile = "mutants/mutants.json"
  * @category models
  */
 export const MutantKind = LiteralKit(["Check", "Field", "Nothing"]).pipe(
-  $I.annotate("MutantKind", { description: "A check removed, a field given a wrong value, or an act made empty" })
+  $I.annotate("MutantKind", { description: "A check removed, a field given a wrong value, or an act made empty" }),
+  withStatics((schema) => ({
+    /** What a run prints for a mutant's kind. */
+    mutantKindWords: schema.match({
+      Check: () => "check",
+      Field: () => "field",
+      Nothing: () => "nothing"
+    })
+  }))
 )
 export type MutantKind = typeof MutantKind.Type
 
@@ -54,17 +63,6 @@ export declare namespace MutantKind {
 }
 
 /**
- * What a run prints for a mutant's kind.
- *
- * @category formatting
- */
-export const mutantKindWords: (kind: MutantKind) => string = MutantKind.match({
-  Check: () => "check",
-  Field: () => "field",
-  Nothing: () => "nothing"
-})
-
-/**
  * A rule violated in the proof, or a story that fails
  *
  * **Details**
@@ -74,7 +72,11 @@ export const mutantKindWords: (kind: MutantKind) => string = MutantKind.match({
  * @category models
  */
 export const Holder = LiteralKit(["Rule", "Story"]).pipe(
-  $I.annotate("Holder", { description: "A rule violated in the proof, or a story that fails" })
+  $I.annotate("Holder", { description: "A rule violated in the proof, or a story that fails" }),
+  withStatics((schema) => ({
+    /** What a run prints for what holds a mutant. */
+    holderWords: schema.match({ Rule: () => "rule", Story: () => "story" })
+  }))
 )
 export type Holder = typeof Holder.Type
 
@@ -88,13 +90,6 @@ export declare namespace Holder {
 }
 
 /**
- * What a run prints for what holds a mutant.
- *
- * @category formatting
- */
-export const holderWords: (holder: Holder) => string = Holder.match({ Rule: () => "rule", Story: () => "story" })
-
-/**
  * A mutant's name: letters, digits, - and _, so never a path
  *
  * **Details**
@@ -105,7 +100,10 @@ export const holderWords: (holder: Holder) => string = Holder.match({ Rule: () =
  * @category models
  */
 export const MutantKey = S.String.check(S.isPattern(/^[A-Za-z0-9][A-Za-z0-9_-]*$/)).pipe(
-  $I.annotate("MutantKey", { description: "A mutant's name: letters, digits, - and _, so never a path" })
+  $I.annotate("MutantKey", { description: "A mutant's name: letters, digits, - and _, so never a path" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
 
 export type MutantKey = typeof MutantKey.Type
@@ -132,7 +130,10 @@ export declare namespace MutantKey {
 export const PackageFile = RepoFile.pipe(
   $I.annotate("PackageFile", {
     description: "A file from the package's folder: relative, with no . or .. segment, so it stays inside a copy"
-  })
+  }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
 
 export type PackageFile = typeof PackageFile.Type
@@ -186,7 +187,9 @@ export class Mutant extends S.Class<Mutant, { readonly brand: unique symbol }>($
     trialStories: S.Array(S.String).pipe(S.annotateKey({ description: "The stories seen failing in that run" }))
   },
   { description: "One change to a model's source that its proof or its stories must notice" }
-) {}
+) {
+  static readonly encodeResult = S.encodeResult(Mutant)
+}
 
 export declare namespace Mutant {
   /**
@@ -258,7 +261,13 @@ export class MutantsFile extends S.Class<MutantsFile, { readonly brand: unique s
     mutants: S.Array(Mutant).pipe(S.annotateKey({ description: "Every mutant of the package" }))
   },
   { description: "A domain package's mutants, its story files and its sample" }
-) {}
+) {
+  static readonly FromJson = S.fromJsonString(MutantsFile).pipe(
+    withStatics((codec) => ({
+      encodeResult: S.encodeResult(codec)
+    }))
+  )
+}
 
 export declare namespace MutantsFile {
   /**
@@ -422,7 +431,9 @@ export class VitestReport extends S.Class<VitestReport, { readonly brand: unique
     )
   },
   { description: "What vitest's JSON reporter writes, the files and their tests" }
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(VitestReport)
+}
 
 export declare namespace VitestReport {
   /**
@@ -473,7 +484,38 @@ export const Trial = S.TaggedUnion({
   TimedOut: { key, took, notes },
   NotApplied: { key, reason: S.String.pipe(S.annotateKey({ description: "Why its change cannot be made" })) },
   NoResult: { key, took, notes }
-}).pipe($I.annotate("Trial", { description: "What one run of a mutant, or of the unchanged copy, found" }))
+}).pipe(
+  $I.annotate("Trial", { description: "What one run of a mutant, or of the unchanged copy, found" }),
+  withStatics((schema) => ({
+    whyOf: schema.match({
+      Rule: (r) => r.why,
+      Proof: (r) => r.why,
+      Story: () => [],
+      Neither: () => [],
+      TimedOut: () => [],
+      NotApplied: () => [],
+      NoResult: () => []
+    }),
+    storiesOf: schema.match({
+      Rule: (r) => r.stories,
+      Proof: (r) => r.stories,
+      Story: (r) => r.stories,
+      Neither: () => [],
+      TimedOut: () => [],
+      NotApplied: () => [],
+      NoResult: () => []
+    }),
+    rulesOf: schema.match({
+      Rule: (r) => r.rules,
+      Proof: () => [],
+      Story: () => [],
+      Neither: () => [],
+      TimedOut: () => [],
+      NotApplied: () => [],
+      NoResult: () => []
+    })
+  }))
+)
 
 export type Trial = typeof Trial.Type
 
@@ -798,39 +840,9 @@ export const classOf: (trial: Trial) => TrialClass = Trial.match({
 })
 
 /**
- * Read the reasons recorded by a rule or proof trial.
- *
- * @category getters
- */
-export const whyOf: (trial: Trial) => ReadonlyArray<string> = Trial.match({
-  Rule: (r) => r.why,
-  Proof: (r) => r.why,
-  Story: () => [],
-  Neither: () => [],
-  TimedOut: () => [],
-  NotApplied: () => [],
-  NoResult: () => []
-})
-
-/**
- * List the stories that detected the mutant in this trial.
- *
- * @category getters
- */
-export const storiesOf: (trial: Trial) => ReadonlyArray<string> = Trial.match({
-  Rule: (r) => r.stories,
-  Proof: (r) => r.stories,
-  Story: (r) => r.stories,
-  Neither: () => [],
-  TimedOut: () => [],
-  NotApplied: () => [],
-  NoResult: () => []
-})
-
-/**
  * The notes printed beside a trial.
  *
- * @category getters
+ * @category formatting
  */
 export const noteOf = (trial: Trial): string =>
   Trial.guards.NotApplied(trial) ? trial.reason : A.join(trial.notes, "; ")
@@ -841,21 +853,6 @@ export const noteOf = (trial: Trial): string =>
  * @category getters
  */
 export const tookOf = (trial: Trial): Duration.Duration => (Trial.guards.NotApplied(trial) ? Duration.zero : trial.took)
-
-/**
- * List the rules that detected the mutant in a rule trial.
- *
- * @category getters
- */
-export const rulesOf: (trial: Trial) => ReadonlyArray<string> = Trial.match({
-  Rule: (r) => r.rules,
-  Proof: () => [],
-  Story: () => [],
-  Neither: () => [],
-  TimedOut: () => [],
-  NotApplied: () => [],
-  NoResult: () => []
-})
 
 /**
  * Mutant keys as a flag writes them, comma-separated, each part trimmed and an empty one dropped.

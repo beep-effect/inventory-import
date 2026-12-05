@@ -51,7 +51,12 @@ export class StoredActivity extends S.Opaque<StoredActivity, { readonly brand: u
       description: "The columns of an Activity line before wording it for the reader"
     })
   )
-) {}
+) {
+  static readonly Collection = this.pipe(
+    S.Array,
+    withStatics((schema) => ({ decodeUnknownEffect: S.decodeUnknownEffect(schema) }))
+  )
+}
 export declare namespace StoredActivity {
   /**
    * The persisted audit fields accepted by the storage decoder.
@@ -104,7 +109,6 @@ export const AuditTrailStoreD1: Layer.Layer<AuditTrailStore, never, D1Client.D1C
             .limit(500)
         )
     })
-    const decodeActivity = S.decodeUnknownEffect(S.Array(StoredActivity))
     const countOf = SqlSchema.findOne({
       Request: OrganizationId,
       Result: ActivityCount,
@@ -117,7 +121,7 @@ export const AuditTrailStoreD1: Layer.Layer<AuditTrailStore, never, D1Client.D1C
     ): Effect.fn.Return<ReadonlyArray<Activity>, StorageUnavailable> {
       const { organization, words } = typeof query === "string" ? { organization: query, words: English.words } : query
       const recorded = yield* findRecent(organization).pipe(readRefused("Activities.recent"))
-      const rows = yield* decodeActivity(recorded).pipe(
+      const rows = yield* StoredActivity.Collection.decodeUnknownEffect(recorded).pipe(
         Effect.catchTag("SchemaError", () =>
           Effect.logWarning("Activities.recent: stored records could not be read").pipe(
             Effect.andThen(Effect.fail(StorageUnavailable.make({ during: "Read" })))
@@ -152,3 +156,4 @@ export const AuditTrailStoreD1: Layer.Layer<AuditTrailStore, never, D1Client.D1C
     return AuditTrailStore.of({ recent, count })
   })
 ).pipe(Layer.provide(Drizzle.layer))
+import { withStatics } from "@beep/schema/SchemaUtils"

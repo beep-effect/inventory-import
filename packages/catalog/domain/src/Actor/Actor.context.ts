@@ -50,7 +50,9 @@ export class Actor extends S.Opaque<Actor, { readonly brand: unique symbol }>()(
       absentAsNone({ description: "The agent acting for them, when one is, and the most it may do" })
     )
   }).pipe($I.annotate("Actor", { description: "The person a command of the catalog's model acts as" }))
-) {}
+) {
+  static readonly is = S.is(this)
+}
 export declare namespace Actor {
   /**
    * The `Actor` shape as it is encoded.

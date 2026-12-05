@@ -12,11 +12,9 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../internal/identity.ts"
-
-// literal-case: typed on the command line (`beep scratch new --template`) and written to an experiment note
-const TemplateKit = LiteralKit(["probe", "service", "screen", "verify", "served"])
 
 /**
  * What an experiment starts from
@@ -29,40 +27,28 @@ const TemplateKit = LiteralKit(["probe", "service", "screen", "verify", "served"
  *
  * @category models
  */
-export const Template = TemplateKit.pipe($I.annotate("Template", { description: "What an experiment starts from" }))
-
-/**
- * The templates' names, for a sentence that lists them.
- *
- * @category constants
- */
-export const templates = TemplateKit.literals
-
-/**
- * Whether a template starts from a domain model: it needs the prover's package installed at the root.
- *
- * @category predicates
- */
-export const needsProver: (template: Template) => boolean = TemplateKit.match({
-  probe: () => false,
-  service: () => false,
-  screen: () => false,
-  verify: () => true,
-  served: () => true
-})
-
-/**
- * Whether a template's experiment has a page of its own to serve.
- *
- * @category predicates
- */
-export const servesPage: (template: Template) => boolean = TemplateKit.match({
-  probe: () => false,
-  service: () => false,
-  screen: () => true,
-  verify: () => false,
-  served: () => false
-})
+// literal-case: typed on the command line (`beep scratch new --template`) and written to an experiment note
+export const Template = LiteralKit(["probe", "service", "screen", "verify", "served"]).pipe(
+  $I.annotate("Template", { description: "What an experiment starts from" }),
+  withStatics((schema) => ({
+    /** A domain-model template needs the prover's package installed at the root. */
+    needsProver: schema.match({
+      probe: () => false,
+      service: () => false,
+      screen: () => false,
+      verify: () => true,
+      served: () => true
+    }),
+    /** Whether the template runs a page of its own. */
+    servesPage: schema.match({
+      probe: () => false,
+      service: () => false,
+      screen: () => true,
+      verify: () => false,
+      served: () => false
+    })
+  }))
+)
 
 export type Template = typeof Template.Type
 export declare namespace Template {
@@ -870,7 +856,7 @@ const served = (slug: string): ReadonlyArray<TemplateFile> => {
  * @category getters
  */
 export const filesOf = (template: Template): ((slug: string) => ReadonlyArray<TemplateFile>) =>
-  TemplateKit.match(template, {
+  Template.match(template, {
     probe: () => probe,
     service: () => service,
     screen: () => screen,

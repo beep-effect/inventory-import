@@ -35,11 +35,12 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { RepoError, Unencodable } from "../../Cli.errors.ts"
 import { Manifest } from "../../Repo.schema.ts"
 import type { RepoShape, ToolAnswer } from "../../Repo.service.ts"
 import { Repo } from "../../Repo.service.ts"
-import type { Line } from "../../Report.schema.ts"
 import { out } from "../../Report.schema.ts"
 import { ModuleSpecifierParts, packageNameOf, readModuleSpecifier } from "../../Specifier.schema.ts"
 import { entriesOf, objectOf } from "../../Sync.rules.ts"
@@ -77,7 +78,20 @@ export const VendorSyncFinding = S.TaggedUnion({
     tests: S.Int.pipe(S.annotateKey({ description: "How many tests were copied" }))
   },
   From: { commit: S.String.pipe(S.annotateKey({ description: "The beep-effect commit the files were copied at" })) }
-}).pipe($I.annotate("VendorSyncFinding", { description: "A package that was vendored, or the commit it came from" }))
+}).pipe(
+  $I.annotate("VendorSyncFinding", { description: "A package that was vendored, or the commit it came from" }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    vendorSyncSentence: schema.match({
+      Vendored: ({ name, sources, tests: copied }) => out(`${name}: ${sources} source files, ${copied} tests`),
+      From: ({ commit }) => out(`from beep-effect ${commit}`)
+    })
+  }))
+)
 
 export type VendorSyncFinding = typeof VendorSyncFinding.Type
 export declare namespace VendorSyncFinding {
@@ -134,16 +148,6 @@ export declare namespace VendorSyncFinding {
    */
   export type Encoded = Vendored.Encoded | From.Encoded
 }
-
-/**
- * The line each finding prints.
- *
- * @category formatting
- */
-export const vendorSyncSentence: (finding: VendorSyncFinding) => Line = VendorSyncFinding.match({
-  Vendored: ({ name, sources, tests: copied }) => out(`${name}: ${sources} source files, ${copied} tests`),
-  From: ({ commit }) => out(`from beep-effect ${commit}`)
-})
 
 const decoder = new TextDecoder()
 const encoder = new TextEncoder()
@@ -224,8 +228,13 @@ class UpstreamManifest extends S.Opaque<UpstreamManifest, { readonly brand: uniq
       S.withDecodingDefaultKey(Effect.succeed({}))
     )
   }).pipe($I.annotate("UpstreamManifest", { description: "What a vendored package's package.json gives the copy" }))
-) {}
-const fromManifestJson = S.decodeEffect(S.fromJsonString(UpstreamManifest))
+) {
+  static readonly FromJson = S.fromJsonString(UpstreamManifest).pipe(
+    withStatics((codec) => ({
+      decodeEffect: S.decodeEffect(codec)
+    }))
+  )
+}
 
 const importsOf = (text: string): ReadonlyArray<string> =>
   A.map(
@@ -246,7 +255,7 @@ const upstreamManifests = Effect.fnUntraced(function* ({
     packages,
     (pkg) =>
       show(`${pkg.dir}/package.json`).pipe(
-        Effect.flatMap((bytes) => fromManifestJson(decoder.decode(bytes))),
+        Effect.flatMap((bytes) => UpstreamManifest.FromJson.decodeEffect(decoder.decode(bytes))),
         Effect.mapBoth({
           onFailure: (cause) =>
             stop(`${pkg.dir}/package.json at ${commit} could not be read: ${Formatter.format(cause)}`),

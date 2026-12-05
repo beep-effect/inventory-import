@@ -18,13 +18,17 @@ import * as Digest from "effect/crypto/Digest"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Manifest } from "../src/Repo.schema.ts"
 import { Repo } from "../src/Repo.service.ts"
-import { RootRun, rootRunTasks } from "../src/commands/Check/CheckTier.schema.ts"
+import { RootRun } from "../src/commands/Check/CheckTier.schema.ts"
 
 describe("rootRunTasks", () => {
   it("gives turbo the tasks each root line ran before it went through the runner", () => {
-    expect(rootRunTasks("tests")).toEqual(["test", "prove", "verify", "test:slow", "test:live"])
-    expect(rootRunTasks("lint")).toEqual(["lint", "@beep/repo-cli#cycles:check", "@beep/repo-cli#scratch-lint:check"])
-    expect(rootRunTasks("build")).toEqual(["build"])
+    expect(RootRun.rootRunTasks("tests")).toEqual(["test", "prove", "verify", "test:slow", "test:live"])
+    expect(RootRun.rootRunTasks("lint")).toEqual([
+      "lint",
+      "@beep/repo-cli#cycles:check",
+      "@beep/repo-cli#scratch-lint:check"
+    ])
+    expect(RootRun.rootRunTasks("build")).toEqual(["build"])
     expect(RootRun.literals).toEqual(["tests", "lint", "build"])
   })
 })

@@ -11,7 +11,6 @@ import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
@@ -40,9 +39,7 @@ import { DateField } from "./values/DateField.value.ts"
  *
  * @category predicates
  */
-export const isSku = S.is(ItemFields.fields.sku)
-
-const isName = S.is(ItemFields.fields.name)
+export const isSku = ItemFields.isSku
 
 /**
  * The cell at a column of a row, when the row reaches that column.
@@ -283,19 +280,19 @@ export const reviewText: {
  *
  * @category predicates
  */
-export const isDateField = S.is(DateField)
+export const isDateField = DateField.is
 /**
  * Whether a field holds a whole count: a quantity on hand or a reorder point.
  *
  * @category predicates
  */
-export const isCountField = S.is(Field.pick(["quantityOnHand", "reorderPoint"]))
+export const isCountField = Field.pick(["quantityOnHand", "reorderPoint"]).is
 /**
  * Whether a field holds true or false.
  *
  * @category predicates
  */
-export const isBooleanField = S.is(Field.pick(["isActive", "lotTracked"]))
+export const isBooleanField = Field.pick(["isActive", "lotTracked"]).is
 
 /**
  * The value a cell holds without the spaces round it: what a check of the value reads, what its message quotes, and
@@ -390,7 +387,7 @@ export const nameFromDescription = (description: string): O.Option<string> => {
     ),
     " "
   )
-  return O.liftPredicate(isName)(name)
+  return O.liftPredicate(ItemFields.isName)(name)
 }
 
 /**
@@ -582,7 +579,7 @@ export const ruleFor = (input: { readonly field: Field; readonly text: string })
         })
   return Field.match(field, {
     sku: spacesRound(isSku),
-    name: spacesRound(isName),
+    name: spacesRound(ItemFields.isName),
     description: noRule,
     category: () => {
       const key = categoryKey(text)

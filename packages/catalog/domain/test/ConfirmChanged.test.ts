@@ -10,7 +10,7 @@ import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 
 import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { StoredItem, fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { itemsChangedReason } from "@inventory/catalog-domain/Confirm/ConfirmChanged.rules"
 import { itemsOfRow, review } from "@inventory/catalog-domain/Review/Review.rules"
@@ -51,8 +51,8 @@ describe("a Confirm refused for a changed stored item", () => {
       suggestions: [],
       storedItems: fields(stock),
       decisions: {
-        "row-3": decisionFromFlags({ stored: "Replace" }),
-        "row-4": decisionFromFlags({ stored: "Replace" })
+        "row-3": RowDecision.fromFlags({ stored: "Replace" }),
+        "row-4": RowDecision.fromFlags({ stored: "Replace" })
       }
     }).rows
     assertSome(

@@ -9,6 +9,7 @@ import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { RequestId } from "@inventory/kernel/Ids"
 
@@ -180,7 +181,18 @@ export declare namespace ActNotSaved {
  */
 export const ReviewActEntry = ReviewActState.mapMembers(() =>
   Tuple.make(ActWaiting, ActSent, ActHeld, ActNotSaved)
-).pipe($I.annotate("ReviewActEntry", { description: "One entry of the tab's review queue" }), S.toTaggedUnion("state"))
+).pipe(
+  $I.annotate("ReviewActEntry", { description: "One entry of the tab's review queue" }),
+  S.toTaggedUnion("state"),
+  withStatics((schema) => ({
+    /** Whether the model refused the act or the tab could not save it. */
+    isRefused: schema.isAnyOf([ReviewActState.Enum.Held, ReviewActState.Enum.NotSaved]),
+    Collection: schema.pipe(
+      S.Array,
+      withStatics((entries) => ({ empty: entries.make([]) }))
+    )
+  }))
+)
 export type ReviewActEntry = typeof ReviewActEntry.Type
 export declare namespace ReviewActEntry {
   /**

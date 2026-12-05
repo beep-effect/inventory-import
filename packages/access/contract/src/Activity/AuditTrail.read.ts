@@ -6,6 +6,8 @@
 
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { Activity } from "@inventory/kernel/Activity"
 import type { ActivityId, MemberId, OrganizationId, TraceId } from "@inventory/kernel/Ids"
 import type { DisplayName } from "@inventory/kernel/Text"
@@ -23,7 +25,12 @@ import { $I } from "../internal/identity.ts"
  */
 export const AuditTrail = S.Array(Activity.json)
   .check(S.isMaxLength(500))
-  .pipe($I.annotate("AuditTrail", { description: "The organization's audit trail, newest first" }))
+  .pipe(
+    $I.annotate("AuditTrail", { description: "The organization's audit trail, newest first" }),
+    withStatics((schema) => ({
+      decodeEffect: S.decodeEffect(schema)
+    }))
+  )
 
 export type AuditTrail = typeof AuditTrail.Type
 export declare namespace AuditTrail {
