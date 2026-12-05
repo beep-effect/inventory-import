@@ -6,8 +6,9 @@
  * @packageDocumentation
  */
 
-import { describe, expect, it, layer } from "@effect/vitest"
+import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
@@ -43,6 +44,14 @@ import { choices, rejectedAuthCall, secret } from "./support/authOptions.ts"
 
 const asGrant = (auth: object) => auth as never
 
+type Handled = { readonly handler: (request: Request) => Promise<Response> }
+
+const jsonText = (value: unknown): string => {
+  const encoded = S.encodeOption(S.fromJsonString(S.Unknown))(value)
+  if (O.isNone(encoded)) return "{}"
+  return encoded.value
+}
+
 const issuer = loopbackIssuer
 const resource = mcpResourceOf(issuer)
 const redirectUri = `${issuer}/callback`
@@ -52,23 +61,21 @@ const clientFields = {
   token_endpoint_auth_method: "none",
   grant_types: ["authorization_code"],
   response_types: ["code"],
+  application_type: "native",
   require_pkce: true,
   scope: itemsReadScope
 }
 const ana = { id: "user_ana", email: "ana@example.test", password: "ana-long-password" }
 const ed = { id: "user_ed", email: "ed@example.test" }
 const vie = { id: "user_vie", email: "vie@example.test" }
-const verifier = "a".repeat(48)
+const verifier = Str.repeat(48)("a")
 
-const at = (millis: number) => new Date(millis)
+const at = (millis: number): Date => DateTime.toDateUtc(DateTime.makeUnsafe(millis))
 
 const codeChallenge = Effect.tryPromise({
-  try: async () => {
-    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))
-    return Buffer.from(digest).toString("base64url")
-  },
+  try: () => crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)),
   catch: rejectedAuthCall
-})
+}).pipe(Effect.map((digest) => Buffer.from(digest).toString("base64url")))
 
 const store = Effect.fnUntraced(function* () {
   const password = yield* Effect.tryPromise({ try: () => hashPassword(ana.password), catch: rejectedAuthCall })
@@ -101,6 +108,9 @@ const store = Effect.fnUntraced(function* () {
     ],
     jwks: [],
     oauthClient: [],
+    oauthResource: [],
+    oauthClientResource: [],
+    oauthClientAssertion: [],
     oauthConsent: [],
     oauthAccessToken: [],
     oauthRefreshToken: []
@@ -108,7 +118,8 @@ const store = Effect.fnUntraced(function* () {
 })
 
 const openAuth = Effect.fnUntraced(function* () {
-  const database = memoryAdapter(yield* store())
+  const rows = yield* store()
+  const database = memoryAdapter(rows)
   const rules = authOptions({ ...choices, baseURL: O.some(issuer), database, secret, rateLimit: false })
   return betterAuth(
     composeAuth({
@@ -119,6 +130,7 @@ const openAuth = Effect.fnUntraced(function* () {
         usernames: O.none(),
         signInCodes: O.none(),
         directory: O.none(),
+        passkeySite: O.none(),
         issuer
       })
     })
@@ -131,16 +143,12 @@ const withCookie = (jar: Cookies.Cookies, headers: Headers) => {
   return headers
 }
 
-const signIn = (
-  auth: { handler: (request: Request) => Promise<Response> },
-  jar: { current: Cookies.Cookies },
-  email: string
-) => {
+const signIn = (auth: Handled, jar: { current: Cookies.Cookies }, email: string) => {
   const headers = withCookie(jar.current, new Headers({ "content-type": "application/json", origin: issuer }))
   const request = new Request(`${issuer}/api/auth/sign-in/email`, {
     method: "POST",
     headers,
-    body: JSON.stringify({ email, password: ana.password })
+    body: jsonText({ email, password: ana.password })
   })
   return Effect.tryPromise({ try: () => auth.handler(request), catch: rejectedAuthCall }).pipe(
     Effect.tap((response) =>
@@ -155,11 +163,11 @@ const registerClient = (auth: { readonly api: object }, jar: Cookies.Cookies) =>
   Effect.tryPromise({
     try: () =>
       (
-        auth.api as {
+        auth.api as unknown as {
           adminCreateOAuthClient: (input: {
             body: Record<string, unknown>
             headers: Headers
-          }) => Promise<{ client_id: string }>
+          }) => Promise<{ readonly client_id: string }>
         }
       ).adminCreateOAuthClient({
         headers: withCookie(jar, new Headers({ origin: issuer })),
@@ -168,12 +176,7 @@ const registerClient = (auth: { readonly api: object }, jar: Cookies.Cookies) =>
     catch: rejectedAuthCall
   })
 
-const authorize = (
-  auth: { handler: (request: Request) => Promise<Response> },
-  jar: Cookies.Cookies,
-  clientId: string,
-  challenge: string
-) => {
+const authorize = Effect.fn("authorize")((auth: Handled, jar: Cookies.Cookies, clientId: string, challenge: string) => {
   const url = new URL(`${issuer}/api/auth/oauth2/authorize`)
   url.searchParams.set("response_type", "code")
   url.searchParams.set("client_id", clientId)
@@ -188,14 +191,9 @@ const authorize = (
     try: () => auth.handler(new Request(url, { headers })),
     catch: rejectedAuthCall
   })
-}
+})
 
-const consent = (
-  auth: { handler: (request: Request) => Promise<Response> },
-  jar: Cookies.Cookies,
-  location: string,
-  accept: boolean
-) => {
+const consent = Effect.fn("consent")((auth: Handled, jar: Cookies.Cookies, location: string, accept: boolean) => {
   const query = new URL(location, issuer).searchParams.toString()
   const headers = withCookie(jar, new Headers({ "content-type": "application/json", origin: issuer }))
   return Effect.tryPromise({
@@ -204,12 +202,12 @@ const consent = (
         new Request(`${issuer}/api/auth/oauth2/consent`, {
           method: "POST",
           headers,
-          body: JSON.stringify({ accept, oauth_query: query })
+          body: jsonText({ accept, oauth_query: query })
         })
       ),
     catch: rejectedAuthCall
   })
-}
+})
 
 class Redirected extends S.Opaque<Redirected, { readonly brand: unique symbol }>()(
   S.Struct({ url: S.String }).pipe(
@@ -224,7 +222,7 @@ const redirectedTo = (response: Response) =>
     Effect.flatMap((body) => Redirected.decodeUnknownEffect(body).pipe(Effect.mapError(rejectedAuthCall)))
   )
 
-const exchange = (auth: { handler: (request: Request) => Promise<Response> }, code: string, clientId: string) => {
+const exchange = Effect.fn("exchange")((auth: Handled, code: string, clientId: string) => {
   const body = new URLSearchParams({
     grant_type: "authorization_code",
     code,
@@ -244,7 +242,7 @@ const exchange = (auth: { handler: (request: Request) => Promise<Response> }, co
       ),
     catch: rejectedAuthCall
   })
-}
+})
 
 const membership = (id: string, organizationId: string, organizationName: string) =>
   MemoryMembership.make({
@@ -265,24 +263,25 @@ const ports = Layer.mergeAll(
     memberships: [membership("mem_a", "org_a", "A"), membership("mem_b", "org_b", "B")]
   }),
   Layer.succeed(McpItemSource, {
-    list: (organizationId) => S.decodeEffect(S.Array(S.Json))([organizationId])
+    list: Effect.fn("McpItemSource.list")((organizationId: string) =>
+      S.decodeEffect(S.Array(S.Json))([organizationId]).pipe(Effect.orDie)
+    )
   })
 )
 
 const ask = (organizationId: string, consentStands: boolean) =>
   listGrantedItems({ consent: consentStands, userId: ana.id, email: ana.email, organizationId })
 
-const retire = (organizationId: string) =>
-  Effect.gen(function* () {
-    const ref = yield* AccessMemoryRef
-    const state = yield* Ref.get(ref)
-    const memberships = A.map(state.memberships, (row) =>
-      row.member.organizationId === organizationId ? MemoryMembership.retire(row) : row
-    )
-    yield* Ref.set(ref, AccessMemoryState.make({ accounts: state.accounts, memberships, lines: state.lines }))
-  })
+const retire = Effect.fn("retire")(function* (organizationId: string) {
+  const ref = yield* AccessMemoryRef
+  const state = yield* Ref.get(ref)
+  const memberships = A.map(state.memberships, (row) =>
+    row.member.organizationId === organizationId ? MemoryMembership.retire(row) : row
+  )
+  yield* Ref.set(ref, AccessMemoryState.make({ accounts: state.accounts, memberships, lines: state.lines }))
+})
 
-const registerOverHttp = (auth: { handler: (request: Request) => Promise<Response> }, jar: Cookies.Cookies) => {
+const registerOverHttp = Effect.fn("registerOverHttp")((auth: Handled, jar: Cookies.Cookies) => {
   const headers = withCookie(jar, new Headers({ "content-type": "application/json", origin: issuer }))
   return Effect.tryPromise({
     try: () =>
@@ -290,23 +289,22 @@ const registerOverHttp = (auth: { handler: (request: Request) => Promise<Respons
         new Request(`${issuer}/api/auth/oauth2/create-client`, {
           method: "POST",
           headers,
-          body: JSON.stringify(clientFields)
+          body: jsonText(clientFields)
         })
       ),
     catch: rejectedAuthCall
   })
-}
+})
 
-const registrationAttempt = (auth: { handler: (request: Request) => Promise<Response> }, email: string) =>
-  Effect.gen(function* () {
-    const jar = { current: Cookies.empty }
-    yield* signIn(auth, jar, email)
-    const response = yield* registerOverHttp(auth, jar.current)
-    const text = yield* Effect.tryPromise({ try: () => response.text(), catch: rejectedAuthCall })
-    return { status: response.status, text }
-  })
+const registrationAttempt = Effect.fn("registrationAttempt")(function* (auth: Handled, email: string) {
+  const jar = { current: Cookies.empty }
+  yield* signIn(auth, jar, email)
+  const response = yield* registerOverHttp(auth, jar.current)
+  const text = yield* Effect.tryPromise({ try: () => response.text(), catch: rejectedAuthCall })
+  return { status: response.status, text }
+})
 
-describe("OAuth and MCP", () => {
+layer(ports)("OAuth and MCP", (it) => {
   it.effect("closes the session-token route", () =>
     Effect.gen(function* () {
       const auth = yield* openAuth()
@@ -385,13 +383,13 @@ describe("OAuth and MCP", () => {
         referenceId: "org_a"
       })
       expect(stands).toBe(true)
-      const listed = yield* ask("org_a", true).pipe(Effect.provide(ports))
+      const listed = yield* ask("org_a", true)
       expect(listed).toEqual(["org_a"])
       const headers = withCookie(jar.current, new Headers({ origin: issuer }))
       const consents = yield* Effect.tryPromise({
         try: () =>
           (
-            auth.api as {
+            auth.api as unknown as {
               getOAuthConsents: (input: { headers: Headers }) => Promise<ReadonlyArray<{ id: string }>>
               deleteOAuthConsent: (input: { body: { id: string }; headers: Headers }) => Promise<unknown>
             }
@@ -401,7 +399,7 @@ describe("OAuth and MCP", () => {
       yield* Effect.tryPromise({
         try: () =>
           (
-            auth.api as {
+            auth.api as unknown as {
               deleteOAuthConsent: (input: { body: { id: string }; headers: Headers }) => Promise<unknown>
             }
           ).deleteOAuthConsent({ body: { id: consents[0]?.id ?? "" }, headers }),
@@ -413,7 +411,7 @@ describe("OAuth and MCP", () => {
         referenceId: "org_a"
       })
       expect(after).toBe(false)
-      const refused = yield* ask("org_a", after).pipe(Effect.flip, Effect.provide(ports))
+      const refused = yield* Effect.flip(ask("org_a", after))
       expect(McpRefused.is(refused) ? refused.reason : "").toBe("ConsentRevoked")
     })
   )
