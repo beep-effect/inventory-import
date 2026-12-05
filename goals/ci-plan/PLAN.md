@@ -39,3 +39,9 @@ Not taken yet. One afternoon is in [report 01](../../explorations/ci-sharding/re
   ("Cannot create ref due to creations being restricted"). Environment `turbo-cache-write` admits `main` (policy
   69316237) and `gh-readonly-queue/main/*` (69678254). Not yet seen: a merge group created since the ruleset went
   active; if the first one fails to be created, the ruleset is set to `disabled`. #1354 waits for a green `main`.
+- 2026-12-05. #1354 merged at 21:34 UTC as 69818ec91, by bypass on Benjamin's word with the evening's merge-all
+  (the orchestrator's record), with no merge group. Its own push to `main` is therefore one no group passed, which
+  forces and writes as before. Step 2 stays `doing` until one pull request merged through the gate has been read
+  for a forced, writing group and a replayed push.
+- 2026-12-05. From the check-selection session: `ci census` fails on tbk-worker before any call, its `gh` (2.46)
+  having no `--slurp`. Step 1b's pull request is to read pages without it or say the version it needs.
