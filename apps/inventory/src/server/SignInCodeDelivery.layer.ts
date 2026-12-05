@@ -5,8 +5,8 @@
  */
 
 import * as A from "effect/Array"
+import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
-import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Redacted from "effect/Redacted"
@@ -33,10 +33,9 @@ const resendDelivery = ({
   readonly key: Redacted.Redacted<string>
   readonly http: HttpClient.HttpClient
 }): SignInCodeDeliveryShape => {
-  const provider = Layer.mergeAll(
-    Resend.fromApiKey({ apiKey: key }),
-    Layer.succeed(HttpClient.HttpClient, http),
-    Layer.succeed(Resend.Retry.Retry, { while: () => false })
+  const provider = Context.make(HttpClient.HttpClient, http).pipe(
+    Context.add(Resend.Credentials, Effect.succeed({ apiKey: key, apiBaseUrl: Resend.DEFAULT_API_BASE_URL })),
+    Context.add(Resend.Retry.Retry, { while: () => false })
   )
   const deliver: SignInCodeDeliveryShape["deliver"] = Effect.fn("Resend.deliver")((message) => {
     const refused = () => SignInCodeUndelivered.make({ provider: "Resend" })
@@ -46,7 +45,7 @@ const resendDelivery = ({
       to: [recipient],
       subject: "Your Inventory sign-in code",
       text: signInText(message.code)
-    }).pipe(Effect.provide(provider), Effect.asVoid, Effect.mapError(refused))
+    }).pipe(Effect.provideContext(provider), Effect.asVoid, Effect.mapError(refused))
   })
   return { deliver }
 }
