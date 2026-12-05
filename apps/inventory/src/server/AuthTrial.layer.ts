@@ -33,14 +33,25 @@ export const trialSite = ({
   bindings,
   hyperdrive
 }: {
-  readonly bindings: Pick<Env, "DB" | "AUTH_EMAIL" | "AUTH_EMAIL_FROM" | "AUTH_SCIM_TOKEN" | "AUTH_TRIAL_ACCESS_ONLY">
+  readonly bindings: Pick<
+    Env,
+    | "DB"
+    | "AUTH_EMAIL"
+    | "AUTH_EMAIL_FROM"
+    | "AUTH_RESEND_KEY"
+    | "AUTH_RESEND_TO"
+    | "AUTH_SCIM_TOKEN"
+    | "AUTH_TRIAL_ACCESS_ONLY"
+  >
   readonly hyperdrive: Hyperdrive
 }) => {
   const connection = trialConnection(Effect.sync(() => hyperdrive.connectionString))
   const { ready, delivery } = trialMail({
     accessOnly: bindings.AUTH_TRIAL_ACCESS_ONLY === "true",
     binding: bindings.AUTH_EMAIL,
-    from: bindings.AUTH_EMAIL_FROM
+    from: bindings.AUTH_EMAIL_FROM,
+    resendKey: bindings.AUTH_RESEND_KEY,
+    recipient: bindings.AUTH_RESEND_TO
   })
   const auth =
     ready && hasText(bindings.AUTH_SCIM_TOKEN)

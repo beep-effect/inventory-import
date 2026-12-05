@@ -1,5 +1,5 @@
 /**
- * Sending a sign-in code over the site's recipient-restricted Cloudflare email binding.
+ * Send a sign-in code from the trial site to its configured recipient.
  *
  * @packageDocumentation
  */
@@ -10,11 +10,39 @@ import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
+import * as FetchHttpClient from "effect/http/FetchHttpClient"
+import * as HttpClient from "effect/http/HttpClient"
+import * as HttpClientRequest from "effect/http/HttpClientRequest"
 
 import type { SendEmail } from "@cloudflare/workers-types/experimental"
 
 import type { SignInCodeDeliveryShape } from "@inventory/access-domain/Session/SignInCodeDelivery.port"
 import { SignInCodeUndelivered } from "@inventory/access-domain/Session/SignInCodeDelivery.port"
+
+const signInText = (code: Redacted.Redacted<string>) =>
+  A.join(["Your Inventory sign-in code is ", Redacted.value(code), ". It expires in five minutes."], "")
+
+const resendDelivery = (from: string, recipient: string, key: Redacted.Redacted<string>): SignInCodeDeliveryShape => ({
+  deliver: Effect.fn("Resend.deliver")((message: Parameters<SignInCodeDeliveryShape["deliver"]>[0]) => {
+    const refused = () => SignInCodeUndelivered.make({ provider: "Resend" })
+    if (Redacted.value(message.to) !== recipient) return Effect.fail(refused())
+    const request = HttpClientRequest.post("https://api.resend.com/emails").pipe(
+      HttpClientRequest.bearerToken(key),
+      HttpClientRequest.bodyJsonUnsafe({
+        from,
+        to: [recipient],
+        subject: "Your Inventory sign-in code",
+        text: signInText(message.code)
+      })
+    )
+    return HttpClient.HttpClient.pipe(
+      Effect.flatMap((http) => HttpClient.filterStatusOk(http).execute(request)),
+      Effect.asVoid,
+      Effect.mapError(refused),
+      Effect.provide(FetchHttpClient.layer)
+    )
+  })
+})
 
 /**
  * Delivers the code to the verified account that requested it. The binding enforces the allowed sender and
@@ -36,10 +64,7 @@ const emailSignInDelivery = ({
           from,
           to: Redacted.value(message.to),
           subject: "Your Inventory sign-in code",
-          text: A.join(
-            ["Your Inventory sign-in code is ", Redacted.value(message.code), ". It expires in five minutes."],
-            ""
-          )
+          text: signInText(message.code)
         }),
       catch: () => SignInCodeUndelivered.make({ provider: "Cloudflare Email" })
     }).pipe(Effect.asVoid)
@@ -56,12 +81,24 @@ const emailSignInDelivery = ({
 export const trialMail = ({
   accessOnly,
   binding,
-  from
+  from,
+  resendKey,
+  recipient
 }: {
   readonly accessOnly: boolean
   readonly binding: SendEmail | undefined
   readonly from: string | undefined
+  readonly resendKey?: string | undefined
+  readonly recipient?: string | undefined
 }) => {
+  if (resendKey !== undefined || recipient !== undefined) {
+    const hasText = S.is(S.NonEmptyString)
+    const delivery =
+      !accessOnly && binding === undefined && hasText(resendKey) && hasText(recipient) && hasText(from)
+        ? O.some(resendDelivery(from, recipient, Redacted.make(resendKey)))
+        : O.none<SignInCodeDeliveryShape>()
+    return { ready: O.isSome(delivery), delivery }
+  }
   if (accessOnly) {
     return { ready: P.isUndefined(binding) && P.isUndefined(from), delivery: O.none<SignInCodeDeliveryShape>() }
   }

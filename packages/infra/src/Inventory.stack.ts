@@ -64,7 +64,7 @@ import {
   testPasswordOf,
   withoutModelKeyFlag
 } from "./StagePlan.rules.ts"
-import { authIntegration, trialEmail } from "./internal/authIntegration.ts"
+import { authIntegration, trialEmail, trialResend } from "./internal/authIntegration.ts"
 import { exactTrueOf, inWorkflow, refusalsAsConfig, secretOf, signUpListOf, textOf } from "./internal/deployment.ts"
 import { $I } from "./internal/identity.ts"
 
@@ -155,9 +155,11 @@ export const inventory = Effect.gen(function* () {
   const path = yield* Path.Path
   const app = path.resolve(import.meta.dirname, "../../../apps/inventory")
 
-  const email = StagePlan.guards.AuthIntegration(plan) ? yield* Effect.asSome(trialEmail) : O.none()
+  const inbox = StagePlan.guards.AuthIntegration(plan)
+  const resend = inbox ? yield* trialResend : O.none()
+  const email = inbox && O.isNone(resend) ? yield* Effect.asSome(trialEmail) : O.none()
   const accessOnly = StagePlan.guards.AuthAccess(plan)
-  const trial = accessOnly || O.isSome(email) ? yield* Effect.asSome(authIntegration) : O.none()
+  const trial = accessOnly || inbox ? yield* Effect.asSome(authIntegration) : O.none()
 
   const database = yield* Cloudflare.D1.Database("Database", {
     migrations: path.join(app, "migrations"),
@@ -315,7 +317,7 @@ export const inventory = Effect.gen(function* () {
       })
     }),
     ...O.match(email, { onNone: () => ({}), onSome: ({ domain }) => ({ domain }) }),
-    workersDev: plan.address.at === "WorkersDev",
+    workersDev: plan.address.at === "WorkersDev" || O.isSome(resend),
     ...(plan.address.at === "Hostname" ? { domain: { name: plan.address.hostname, zoneName: plan.address.zone } } : {}),
     // One Access application of the Worker's own, made and removed with it: the address and its version previews
     // ask for a login first, and only the named emails pass.
@@ -355,6 +357,7 @@ export const inventory = Effect.gen(function* () {
         onNone: () => ({}),
         onSome: ({ mail, sender }) => ({ AUTH_EMAIL: mail, AUTH_EMAIL_FROM: sender })
       }),
+      ...O.getOrElse(resend, () => ({})),
       BETTER_AUTH_SECRET: signInSecret,
       ...modelIds,
       TELEMETRY_TRACE_SAMPLING_RATE: String(headSamplingRate),

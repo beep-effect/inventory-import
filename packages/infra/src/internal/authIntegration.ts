@@ -7,6 +7,7 @@
 
 import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
@@ -54,6 +55,19 @@ export const trialEmail = Effect.gen(function* () {
     subdomain
   }
 }).pipe(Effect.withSpan("AuthIntegration.email"))
+
+/**
+ * Bind the existing Resend sender to one controlled recipient on the trial website.
+ *
+ * @category programs
+ */
+export const trialResend = Effect.gen(function* () {
+  const sender = yield* Config.schema(Email, "AUTH_INTEGRATION_RESEND_FROM").pipe(Config.option)
+  if (O.isNone(sender)) return O.none()
+  const mailbox = yield* Config.schema(Email, "AUTH_INTEGRATION_MAILBOX")
+  const key = yield* Config.Redacted("AUTH_INTEGRATION_RESEND_SEND_KEY")
+  return O.some({ AUTH_EMAIL_FROM: Redacted.value(sender.value), AUTH_RESEND_TO: mailbox, AUTH_RESEND_KEY: key })
+})
 
 /**
  * Declare a synthetic PostgreSQL project and uncached connection within each trial's own stage.

@@ -142,7 +142,7 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
       )
       const signInAs = Effect.fnUntraced(function* (
         email: string,
-        site = oldSite
+        site: typeof oldSite = oldSite
       ): Effect.fn.Return<string, S.SchemaError> {
         const signed = yield* site.serve(
           new Request(testOrigin + "/api/auth/sign-in/email", {
@@ -455,7 +455,8 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
       const draftPath = "/api/v1/imports/" + draftId
       const displayed = yield* newSite.serve(get(draftPath))
       expect(displayed.status).toBe(200)
-      const view = yield* S.decodeUnknownEffect(ImportView)(yield* Effect.promise(() => displayed.json()))
+      const displayedBody: unknown = yield* Effect.promise(() => displayed.json())
+      const view = yield* S.decodeUnknownEffect(ImportView)(displayedBody)
       expect(view.id).toBe(draftId)
       const confirm = yield* S.encodeEffect(S.fromJsonString(S.Unknown))({
         ...pressed(view),
@@ -568,11 +569,13 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
       const northlineEditor = yield* who(otherEditorCookie)
       expect(prairieEditor.status).toBe(200)
       expect(northlineEditor.status).toBe(200)
-      expect(yield* Effect.promise(() => prairieEditor.json())).toMatchObject({
+      const prairieActor: unknown = yield* Effect.promise(() => prairieEditor.json())
+      expect(prairieActor).toMatchObject({
         id: "mem_marcus",
         organizationId: "org_prairie"
       })
-      expect(yield* Effect.promise(() => northlineEditor.json())).toMatchObject({
+      const northlineActor: unknown = yield* Effect.promise(() => northlineEditor.json())
+      expect(northlineActor).toMatchObject({
         id: "mem_marcus_northline",
         organizationId: "org_northline"
       })

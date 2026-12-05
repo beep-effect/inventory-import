@@ -12,6 +12,26 @@ const mail = {
 const sender = "noreply@example.test"
 
 describe("the trial's mail bindings", () => {
+  it("enables Resend only for one complete, exclusive inbox configuration", () => {
+    const inbox = {
+      accessOnly: false,
+      binding: undefined,
+      from: sender,
+      resendKey: "synthetic",
+      recipient: "operator@example.test"
+    }
+    expect(trialMail(inbox).ready).toBe(true)
+    for (const configuration of [
+      { ...inbox, accessOnly: true },
+      { ...inbox, binding: mail },
+      { ...inbox, resendKey: "" },
+      { ...inbox, recipient: undefined },
+      { ...inbox, from: undefined }
+    ]) {
+      expect(trialMail(configuration).ready).toBe(false)
+      assertNone(trialMail(configuration).delivery)
+    }
+  })
   it.each([
     { name: "both absent", binding: undefined, from: undefined, accessReady: true, inboxReady: false },
     { name: "binding alone", binding: mail, from: undefined, accessReady: false, inboxReady: false },

@@ -601,6 +601,36 @@ layer(
   )
 })
 
+layer(
+  declarationLayer({
+    stage: "auth-integration",
+    env: {
+      AUTH_INTEGRATION_RESEND_FROM: "sender@example.test",
+      AUTH_INTEGRATION_MAILBOX: "controlled@example.test",
+      AUTH_INTEGRATION_RESEND_SEND_KEY: "synthetic-sender-key",
+      AUTH_INTEGRATION_SCIM_TOKEN: "synthetic-directory-credential",
+      AUTH_INTEGRATION_NEON_ORG: "org-synthetic"
+    }
+  })
+)("inbox trial with an existing Resend domain", (it) => {
+  it.effect("binds the credential and one recipient only to the public trial site", () =>
+    Effect.gen(function* () {
+      yield* inventoryForStage
+      const stack = yield* Alchemy.Stack
+      const site = resourceProps(stack, "Website")
+      expect(site).toMatchObject({ workersDev: true, env: { AUTH_EMAIL_FROM: "sender@example.test" } })
+      expect(site).not.toHaveProperty("domain")
+      const bindings = websiteEnv(stack)
+      expect(Redacted.isRedacted(bindings.AUTH_RESEND_KEY)).toBe(true)
+      expect(Redacted.isRedacted(bindings.AUTH_RESEND_TO)).toBe(true)
+      expect(stack.resources).not.toHaveProperty("AuthSender")
+      for (const name of ["AUTH_RESEND_KEY", "AUTH_RESEND_TO", "AUTH_EMAIL_FROM"]) {
+        expect(resourceProps(stack, "ModelWorker")).not.toHaveProperty("env." + name)
+      }
+    })
+  )
+})
+
 layer(declarationLayer({ stage: "auth-integration", env: {} }))("unconfigured auth integration", (it) => {
   it.effect(
     "requires the dedicated settings before declaring any resources",
