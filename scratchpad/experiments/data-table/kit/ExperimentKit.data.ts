@@ -1,18 +1,41 @@
 /**
  * The experiment's kit: a floor of the house-style cells, one for each data type, refined by the catalog's cost (its
- * own money cell) and its day (made known, drawn by the floor). Each entry's metrics and groupings are its data type's
+ * own money cell), its day (made known, drawn by the floor), its category (in its words) and an item's dimensions (one
+ * line), with the cells the Items table names: a code, a comma line, the vendors' summary and the day added with who
+ * added it. Each entry's metrics and groupings are its data type's
  * policy rows, read from the port, never restated: the totals row offers every calculation the policy admits, and the
  * Group menu every column the policy lets be grouped (by its tag: a list or a group of fields never is).
  *
  * @packageDocumentation
  */
+import * as S from "effect/Schema"
+
+import { categoryWords } from "@inventory/catalog-contract/values/Category.value"
+import { Vendor } from "@inventory/catalog-contract/Item/values/Vendor.value"
+
 import { allowedGroupings, allowedMetrics } from "../core/Aggregation/Aggregation.policy.ts"
 import * as Cell from "../primitives/Cell.component.tsx"
 import { cellWords } from "../primitives/CellWords.data.ts"
 import { DatetimeFormat, PropertyOrConstant } from "../core/ValueFormat/index.ts"
 import { asANumber, asMoney, inReadersZone } from "../table/FormatChoice.rules.ts"
 import { Kit } from "../table/Kit.ts"
-import { receivedDayType, unitCostType } from "./CatalogValueTypes.data.ts"
+import { NamedCell } from "../table/NamedCell.ts"
+import { AddedByCell, CategoryCell, CommaListCell, DimensionsCell, VendorNamesCell } from "./CatalogCells.component.tsx"
+import { categoryType, dimensionsType, receivedDayType, unitCostType } from "./CatalogValueTypes.data.ts"
+
+// A text's offers, the floor's and a category's alike: a category filters, totals and groups as any text does.
+const textual = {
+  filters: ["Text", "Exact", "Facet", "Blank"],
+  metrics: allowedMetrics.String,
+  groupings: allowedGroupings.String
+} as const
+
+// A group of fields' offers, the floor's and a set of dimensions' alike.
+const fielded = {
+  filters: ["Blank"],
+  metrics: allowedMetrics.Struct,
+  groupings: allowedGroupings.Struct
+} as const
 
 // Every number cell writes the number with thousands separators and every digit it holds, as the Number choice does.
 const numeric = {
@@ -46,12 +69,7 @@ export const floorKit = Kit.byDataType({
   Float: { ...numeric, cell: Cell.Float, metrics: allowedMetrics.Float, groupings: allowedGroupings.Float },
   Double: { ...numeric, metrics: allowedMetrics.Double, groupings: allowedGroupings.Double },
   Decimal: { ...numeric, cell: Cell.Decimal, metrics: allowedMetrics.Decimal, groupings: allowedGroupings.Decimal },
-  String: {
-    cell: Cell.Text,
-    filters: ["Text", "Exact", "Facet", "Blank"],
-    metrics: allowedMetrics.String,
-    groupings: allowedGroupings.String
-  },
+  String: { cell: Cell.Text, ...textual },
   Date: {
     cell: Cell.Date,
     filters: ["Exact", "DateRange", "Facet", "Blank"],
@@ -67,27 +85,42 @@ export const floorKit = Kit.byDataType({
     groupings: allowedGroupings.Timestamp
   },
   Array: { cell: Cell.Tag, filters: ["Contains", "Blank"], metrics: allowedMetrics.Array, groupings: allowedGroupings.Array },
-  Struct: { cell: Cell.Fields, filters: ["Blank"], metrics: allowedMetrics.Struct, groupings: allowedGroupings.Struct }
+  Struct: { cell: Cell.Fields, ...fielded }
 })
 
 /**
- * The floor refined by the catalog's value types: a unit cost drawn as money, and the day it was first received
- * made known (the floor's day cell draws it, through the day's own guard).
+ * The floor refined by the catalog's value types, then given the cells the Items table names. A unit cost is drawn as
+ * money; the day it was first received is made known (the floor's day cell draws it, through the day's own guard); a
+ * category reads in the catalog's words, in its cell, its facets, its chips, its sort and its search; a set of
+ * dimensions reads as one line. The cells are registered after the value types, whose identities their schemas are
+ * classified against: `Code` (a text as a code), `CommaList` (a list of texts in one line), `VendorNames` (today's
+ * vendors summary) and `AddedBy` (a time with who added it, reading `createdBy` beside its value).
  *
  * @category data
  */
-export const experimentKit = Kit.byValueType(floorKit, [
-  Kit.valueType(unitCostType, {
-    cell: Cell.Money,
-    // US dollars, two decimals at least and every decimal a cost holds, as the Currency (USD) choice writes them.
-    writes: asMoney(PropertyOrConstant.cases.Constant.make({ value: "USD" })),
-    // An average is rounded to a cost's own decimals and drawn by the cell above, as money
-    // (decisions/2026-12-04-an-average-of-money-keeps-the-columns-decimals.md). This cell draws a total no cost holds,
-    // a median between two costs with a fifth decimal or a sum past twelve whole digits, in dollars with every digit.
-    total: Cell.MoneyTotal,
-    filters: ["Exact", "Range", "Facet", "Blank"],
-    metrics: allowedMetrics.Decimal,
-    groupings: allowedGroupings.Decimal
-  }),
-  Kit.valueType(receivedDayType)
-])
+export const experimentKit = Kit.withCells(
+  Kit.byValueType(floorKit, [
+    Kit.valueType(unitCostType, {
+      cell: Cell.Money,
+      // US dollars, two decimals at least and every decimal a cost holds, as the Currency (USD) choice writes them.
+      writes: asMoney(PropertyOrConstant.cases.Constant.make({ value: "USD" })),
+      // An average is rounded to a cost's own decimals and drawn by the cell above, as money
+      // (decisions/2026-12-04-an-average-of-money-keeps-the-columns-decimals.md). This cell draws a total no cost holds,
+      // a median between two costs with a fifth decimal or a sum past twelve whole digits, in dollars with every digit.
+      total: Cell.MoneyTotal,
+      filters: ["Exact", "Range", "Facet", "Blank"],
+      metrics: allowedMetrics.Decimal,
+      groupings: allowedGroupings.Decimal
+    }),
+    Kit.valueType(receivedDayType),
+    // decisions a-code-reads-in-its-owners-words and categories-and-dimensions-read-as-the-catalog-says.
+    Kit.valueType(categoryType, { cell: CategoryCell, words: (value) => categoryWords[value], ...textual }),
+    Kit.valueType(dimensionsType, { cell: DimensionsCell, ...fielded })
+  ]),
+  {
+    Code: NamedCell.of(S.String, Cell.Code),
+    CommaList: NamedCell.of(S.Array(S.String), CommaListCell),
+    VendorNames: NamedCell.of(S.Array(Vendor), VendorNamesCell),
+    AddedBy: NamedCell.reading({ createdBy: S.String }, S.DateTimeUtc, AddedByCell)
+  }
+)

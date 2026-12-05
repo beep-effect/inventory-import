@@ -87,8 +87,8 @@ const apply = (base: TableView) => (view: TableView, gesture: Gesture): TableVie
 }
 
 const bases = {
-  items: initialView(itemsLayout, Number.POSITIVE_INFINITY, itemsAround),
-  everyType: initialView(everyTypeLayout, 1440, everyTypeAround)
+  items: initialView(Result.getOrThrow(itemsLayout), Number.POSITIVE_INFINITY, itemsAround),
+  everyType: initialView(Result.getOrThrow(everyTypeLayout), 1440, everyTypeAround)
 } as const
 
 describe.each(R.toEntries(bases))("gestures on the %s view", (_table, base) => {
