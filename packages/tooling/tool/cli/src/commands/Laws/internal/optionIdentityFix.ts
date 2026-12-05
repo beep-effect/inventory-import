@@ -83,15 +83,25 @@ const qualifiedRight = (edge: Edge): boolean => edge.key === "right" && edge.par
 /** Whether an identifier that may read a name in scope does not: one of the three positions above. */
 const namesNoScope = (edge: Edge): boolean => memberName(edge) || writtenKey(edge) || qualifiedRight(edge)
 
-/** Every identifier of the file that may read `name`, in the order of the source. */
+/** Whether a JSX name is the object of a member name (`<F.Box />`), which reads that object. */
+const jsxObject = (edge: Edge): boolean => edge.key === "object" && edge.parent.type === "JSXMemberExpression"
+
+/** Whether a JSX name is an element's own name (`<Box />`, `</Box>`), which may read a name in scope. */
+const jsxElementName = (edge: Edge): boolean =>
+  edge.key === "name" && (edge.parent.type === "JSXOpeningElement" || edge.parent.type === "JSXClosingElement")
+
+/** Whether a node may read a name in scope: an identifier outside the three positions above, or a JSX name that reads. */
+const scopeRead = (edge: Edge): boolean =>
+  edge.node.type === syntaxNodeTypes.Identifier
+    ? !namesNoScope(edge)
+    : edge.node.type === "JSXIdentifier" && (jsxObject(edge) || jsxElementName(edge))
+
+/** Every identifier of the file, JSX names included, that may read `name`, in the order of the source. */
 const readsOf =
   (program: Node) =>
   (name: string): ReadonlyArray<Node> =>
     A.map(
-      A.filter(
-        edgesIn(program),
-        (edge) => edge.node.type === syntaxNodeTypes.Identifier && nameOf(edge.node) === name && !namesNoScope(edge)
-      ),
+      A.filter(edgesIn(program), (edge) => nameOf(edge.node) === name && scopeRead(edge)),
       (edge) => edge.node
     )
 
@@ -198,11 +208,26 @@ const alone =
       edits: placeEdits(source)(place)
     })
 
-/** The end of a declaration, with the line break after it when one follows at once. */
+/** The line breaks a declaration may end with, the longer first. */
+const lineBreaks: ReadonlyArray<string> = ["\r\n", "\n"]
+
+/** The end of a declaration, with the line break after it (`\r\n` or `\n`) when one follows at once. */
 const withLineBreak =
   (source: string) =>
   (end: number): number =>
-    Str.slice(end, end + 1)(source) === "\n" ? end + 1 : end
+    pipe(
+      A.findFirst(lineBreaks, (mark) => Str.slice(end, end + mark.length)(source) === mark),
+      O.map((mark) => end + mark.length),
+      O.getOrElse(() => end)
+    )
+
+/** The rest of the line a declaration ends on, from its end to the line break or the end of the text. */
+const restOfLine =
+  (source: string) =>
+  (declaration: Node): Span => ({
+    start: declaration.end,
+    end: O.getOrElse(Str.indexOf("\n", declaration.end)(source), () => source.length)
+  })
 
 /** The span of a specifier with the comma and space between it and its neighbour: the next one, or else the one before. */
 const besideSpan = (used: ImportUse): O.Option<Span> => {
@@ -238,13 +263,20 @@ const removedSpan =
     return A.every(specifiers, (specifier) => specifier.type === "ImportSpecifier") ? besideSpan(used) : O.none()
   }
 
-/** The edit that removes an import a group leaves unread, when no comment would be lost with it. */
+/**
+ * The edit that removes an import a group leaves unread, when no comment would be lost with it or left stale: none in
+ * the span removed, and none after the declaration on its line.
+ */
 const removalOf =
   (facts: Facts) =>
   (used: ImportUse): O.Option<SpanEdit> =>
     pipe(
       removedSpan(facts.source)(used),
-      O.filter(uncommented(facts.comments)),
+      O.filter(
+        (removed) =>
+          uncommented(facts.comments)(removed) &&
+          uncommented(facts.comments)(restOfLine(facts.source)(used.declaration))
+      ),
       O.map((removed) => SpanEdit.make({ start: removed.start, end: removed.end, text: "" }))
     )
 
@@ -325,7 +357,11 @@ const draftsOf =
  *
  * **Gotchas**
  *
- * It does not read where the law reads: the spec's `fix` asks `defaultsReads` first, as its `offsets` does.
+ * It does not itself check whether the law reads the file: the spec's `fix` asks `defaultsReads` first.
+ *
+ * Each nested level costs a pass: a place inside another's handlers is written in the pass after the outer one, so a
+ * chain nested as deep as the runner's cap is written whole at its last pass and ends `Unsettled`, and a deeper one is
+ * left part written.
  *
  * **Example** (Rewriting an identity arrow)
  *

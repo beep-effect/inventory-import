@@ -118,6 +118,71 @@ const rewritten: ReadonlyArray<{ readonly name: string; readonly before: string;
     name: "a member identity of effect/Function imported whole, read nowhere else",
     before: `import * as F from "effect/Function"\n${optionLine}export const value = O.match(found, { onNone: () => 0, onSome: F.identity })\n`,
     after: `${optionLine}export const value = O.getOrElse(found, () => 0)\n`
+  },
+  {
+    name: "a data-last call whose onSome is F.identity",
+    before: `import * as F from "effect/Function"\n${optionLine}export const value = pipe(found, O.match({ onNone: () => 0, onSome: F.identity }))\n`,
+    after: `${optionLine}export const value = pipe(found, O.getOrElse(() => 0))\n`
+  },
+  {
+    name: "an onNone that is a function named, not an arrow",
+    before: `${optionLine}export const value = O.match(found, { onNone: makeFallback, onSome: (a) => a })\n`,
+    after: `${optionLine}export const value = O.getOrElse(found, makeFallback)\n`
+  },
+  {
+    name: "a place in the onNone of an outer match whose onSome is not an identity",
+    before: `${optionLine}export const value = O.match(x, { onNone: () => O.match(y, { onNone: () => 0, onSome: (a) => a }), onSome: (b) => b + 1 })\n`,
+    after: `${optionLine}export const value = O.match(x, { onNone: () => O.getOrElse(y, () => 0), onSome: (b) => b + 1 })\n`
+  },
+  {
+    name: "a place after text that is not ASCII",
+    before: `${optionLine}export const label = "Größe ✓ 📦"\nexport const value = O.match(found, { onNone: () => "é", onSome: (a) => a })\n`,
+    after: `${optionLine}export const label = "Größe ✓ 📦"\nexport const value = O.getOrElse(found, () => "é")\n`
+  },
+  {
+    name: "an identity in the middle of an import written over several lines",
+    before: `import {\n  dual,\n  identity,\n  pipe\n} from "effect/Function"\n${optionLine}export const value = O.match(found, { onNone: () => 0, onSome: identity })\n`,
+    after: `import {\n  dual,\n  pipe\n} from "effect/Function"\n${optionLine}export const value = O.getOrElse(found, () => 0)\n`
+  },
+  {
+    name: "an identity last in an import written over several lines",
+    before: `import {\n  dual,\n  identity\n} from "effect/Function"\n${optionLine}export const value = O.match(found, { onNone: () => 0, onSome: identity })\n`,
+    after: `import {\n  dual\n} from "effect/Function"\n${optionLine}export const value = O.getOrElse(found, () => 0)\n`
+  },
+  {
+    name: "an identity last before a trailing comma",
+    before: `import { dual, identity, } from "effect/Function"\n${optionLine}export const value = O.match(found, { onNone: () => 0, onSome: identity })\n`,
+    after: `import { dual, } from "effect/Function"\n${optionLine}export const value = O.getOrElse(found, () => 0)\n`
+  },
+  {
+    name: "an identity first among the names",
+    before: `import { identity, pipe } from "effect/Function"\n${optionLine}export const value = O.match(found, { onNone: () => 0, onSome: identity })\n`,
+    after: `import { pipe } from "effect/Function"\n${optionLine}export const value = O.getOrElse(found, () => 0)\n`
+  },
+  {
+    name: "an identity beside a type import",
+    before: `import { identity, type LazyArg } from "effect/Function"\n${optionLine}export const value = O.match(found, { onNone: () => 0, onSome: identity })\n`,
+    after: `import { type LazyArg } from "effect/Function"\n${optionLine}export const value = O.getOrElse(found, () => 0)\n`
+  },
+  {
+    name: "an identity also exported, whose import stays",
+    before: `${identityLine}${optionLine}export const value = O.match(found, { onNone: () => 0, onSome: identity })\nexport { identity }\n`,
+    after: `${identityLine}${optionLine}export const value = O.getOrElse(found, () => 0)\nexport { identity }\n`
+  },
+  {
+    name: "an identity also read as a type, whose import stays",
+    before: `${identityLine}${optionLine}export const value = O.match(found, { onNone: () => 0, onSome: identity })\nexport type Same = typeof identity\n`,
+    after: `${identityLine}${optionLine}export const value = O.getOrElse(found, () => 0)\nexport type Same = typeof identity\n`
+  },
+  {
+    name: "an identity also read as a shorthand property, whose import stays",
+    before: `${identityLine}${optionLine}export const value = O.match(found, { onNone: () => 0, onSome: identity })\nexport const kit = { identity }\n`,
+    after: `${identityLine}${optionLine}export const value = O.getOrElse(found, () => 0)\nexport const kit = { identity }\n`
+  },
+  {
+    name: "an identity also read as a computed key, whose import stays",
+    before: `${identityLine}${optionLine}export const value = O.match(found, { onNone: () => 0, onSome: identity })\nexport const picked = x[identity]\n`,
+    after: `${identityLine}${optionLine}export const value = O.getOrElse(found, () => 0)\nexport const picked = x[identity]\n`
   }
 ]
 
@@ -208,8 +273,26 @@ const left: ReadonlyArray<{ readonly name: string; readonly source: string; read
     name: "an identity whose import holds a comment the removal would lose",
     source: `import { dual, /* kept */ identity } from "effect/Function"\n${optionLine}export const value = O.match(found, { onNone: () => 0, onSome: identity })\n`,
     line: 3
+  },
+  {
+    name: "an identity whose import has a comment after it on its line",
+    source: `import { identity } from "effect/Function" // why\n${optionLine}export const value = O.match(found, { onNone: () => 0, onSome: identity })\n`,
+    line: 3
+  },
+  {
+    name: "an identity imported beside a default import",
+    source: `import Fn, { identity } from "effect/Function"\n${optionLine}export const value = O.match(found, { onNone: () => 0, onSome: identity })\n`,
+    line: 3
   }
 ]
+
+/** `depth` identity matches, each in the `onNone` of the next, the innermost falling back to 0. */
+const nestedMatches = (depth: number): string =>
+  A.reduce(A.range(1, depth), "0", (inner, level) => `O.match(x${level}, { onNone: () => ${inner}, onSome: identity })`)
+
+/** What `nestedMatches` is once every level is written. */
+const nestedFallbacks = (depth: number): string =>
+  A.reduce(A.range(1, depth), "0", (inner, level) => `O.getOrElse(x${level}, () => ${inner})`)
 
 describe("option-identity's fix, the shapes it rewrites", () => {
   it.each(rewritten)("rewrites $name", ({ after, before }) => {
@@ -290,11 +373,47 @@ describe("option-identity's fix, the import it leaves unread", () => {
     expect(refused(outcome.text)).toEqual([])
     expectFixedPointAt(optionIdentitySpec, { file, source: before })
   })
+
+  it("writes places nested five deep one level a pass, ending at the cap unsettled though every level is written", () => {
+    const outcome = settledOf(`${identityLine}${optionLine}export const a = ${nestedMatches(5)}\n`)
+    expect(outcome.text).toBe(`${optionLine}export const a = ${nestedFallbacks(5)}\n`)
+    expect(A.map(outcome.applied, (written) => written.pass)).toEqual([1, 2, 3, 4, 5])
+    expect(outcome.passes).toBe(5)
+    expect(outcome.end).toEqual(FixEnd.cases.Unsettled.make({}))
+  })
+
+  it("writes a place inside another's first argument in the same pass, with the import's removal", () => {
+    const before = `${identityLine}${optionLine}export const a = O.match(O.match(y, { onNone: () => 0, onSome: identity }), { onNone: () => 1, onSome: identity })\n`
+    const outcome = settledOf(before)
+    expect(outcome.text).toBe(`${optionLine}export const a = O.getOrElse(O.getOrElse(y, () => 0), () => 1)\n`)
+    expect(A.map(outcome.applied, (written) => written.pass)).toEqual([1])
+    expect(outcome.end).toEqual(FixEnd.cases.Settled.make({}))
+  })
+
+  it("removes the import with its line break when the file's lines end in CRLF", () => {
+    const before = `import { identity } from "effect/Function"\r\nimport * as O from "effect/Option"\r\nexport const value = O.match(found, { onNone: () => 0, onSome: identity })\r\n`
+    expect(fixed(before)).toBe(
+      `import * as O from "effect/Option"\r\nexport const value = O.getOrElse(found, () => 0)\r\n`
+    )
+  })
+
+  it("keeps effect/Function imported whole while a JSX name reads it, in a .tsx file", () => {
+    const tsx = "packages/tooling/x/src/a.tsx"
+    const fixedTsx = (source: string): string =>
+      fixedPoint(FixSubject.make({ file: tsx, source, hashedKit: [] }), [optionIdentitySpec]).text
+    const head = `import * as F from "effect/Function"\n${optionLine}`
+    const matched = "export const value = O.match(found, { onNone: () => 0, onSome: F.identity })\n"
+    const written = "export const value = O.getOrElse(found, () => 0)\n"
+    const member = "export const box = <F.Box />\n"
+    const element = "export const own = <F></F>\n"
+    expect(fixedTsx(`${head}${matched}${member}`)).toBe(`${head}${written}${member}`)
+    expect(fixedTsx(`${head}${matched}${element}`)).toBe(`${head}${written}${element}`)
+  })
 })
 
 describe("option-identity's fix through the service", () => {
   it.effect(
-    "is in the registry the edit hook and lint:fix run",
+    "is in the registry of laws with a safe fix, which SafeFixes runs",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const source = `${identityLine}${optionLine}export const value = O.match(found, { onNone: () => 0, onSome: identity })\n`
       const outcome = yield* inTree({}, fixedBy(source).pipe(Effect.provide(SafeFixes.layer)))

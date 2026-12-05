@@ -1,6 +1,6 @@
 /**
- * The laws whose safe fixes run on an edited file and in `lint:fix`, and how many passes a file is given. A law joins
- * the list when it gains a `fix`; the one thing not to break is that every law listed has one and keeps behaviour.
+ * The registry of laws with a safe fix, and how many passes a file is given; `SafeFixes` runs it. A law joins the list
+ * when it gains a `fix`; the one thing not to break is that every law listed has one and keeps behaviour.
  *
  * @packageDocumentation
  */
