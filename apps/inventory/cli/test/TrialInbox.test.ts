@@ -20,8 +20,9 @@ const domain = {
   capabilities: { sending: "enabled", receiving: "enabled" }
 } as const
 describe("the provider readback for the trial inbox", () => {
-  it.effect("requires the configured domain, addresses and both capabilities", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "requires the configured domain, addresses and both capabilities",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const sender = yield* email("send@inbox.example.test")
       const recipient = yield* email("receive@inbox.example.test")
       const target = { id: domain.id, domain, addresses: [sender, recipient] } as const
