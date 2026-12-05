@@ -499,8 +499,8 @@ const widestFree = (view: TableView): number =>
  * the table cannot use): the held columns at both edges and the widest column that is not held fit in it together.
  *
  * PROVISIONAL (build 3's rule 2, "a pinned column never covers a value"): one reading of it, checked when a column
- * is pinned and when a column is sized. Assumes a value no wider than its column; a frame that narrows after pinning
- * is not checked again.
+ * is pinned and when a column is sized, and, for a frame narrower than the one the view was made in, by
+ * {@link heldInRoom} as the frame is drawn. Assumes a value no wider than its column.
  *
  * @category predicates
  */

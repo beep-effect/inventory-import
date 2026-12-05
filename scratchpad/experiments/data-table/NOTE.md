@@ -1030,9 +1030,11 @@ The tab keeps saying in its note above the table that it is a held list, not the
   `inViewOrder`. A move swaps a column with its nearest shown neighbour in its own pin group; Unpin puts a column back
   in its defined place among the unpinned ones, so pin then unpin gives the view back.
 - The address gains `order=` (every column, only when the order is not what the definition and the pins give) and
-  `width=<column>.<px>` (only the columns sized apart from how they opened); `pin=` keeps its reading. An address
-  written before this step reads as it did; an unknown column, a column twice, a width outside 48 to 800 and a second
-  width are refused with why (`table/TableAddress.rules.ts`).
+  `width=<column>.<px>` (only the columns sized apart from how they opened); `pin=` keeps its reading, a set read in the
+  definition's order, so columns pinned in another order also write `order=`. An address written before this step
+  reads as it did (held by a test against the values the reader at `9f4b6a91e` gave); an unknown column, a column
+  twice, a width outside 48 to 800, a second width and a key said twice are refused with why
+  (`table/TableAddress.rules.ts`).
 - A heading's menu lists Move left, Move right and Pin to start or Unpin after Group by, decided by `headingEntries`
   over four new `HeadingFacts`. The Sort, Filter and Group menus and the View list read the columns in the view's
   order (`inViewOrder`).
@@ -1045,14 +1047,19 @@ The tab keeps saying in its note above the table that it is a held list, not the
   while one column is dragged the others widen or narrow with it. That is the browser's stretch, not a fault. The
   drag sets the width that puts the drawn edge under the pointer (`widthForEdge` solves the stretch back).
 - The View list gives each column a grip from the sort list's parts. The grip sits outside the item and is
-  transparent until the item is hovered or the grip focused, so the list reads as it did. Space lifts a column, the
-  arrows move it, Space drops it, Escape puts it back without closing the list.
+  transparent until the item is hovered, so the list reads as it did. The grips are no Tab stop: the list keeps
+  today's one stop, its search box, and Ctrl+Up or Ctrl+Down moves the highlighted column a place. Each run of the
+  list (held at the start, held nowhere, a column the definition holds) is its own sortable, so a drag never crosses
+  pinned columns (`runOf`, `stepInList`). A live region says each move by the column's label and its place among the
+  listed columns ("Unit cost moved to position 3 of 14 columns."), and a refused step says why.
 - The cards follow the table's order; their heading stays the title column.
 - Tests: `table/TableView.moves.test.ts`, `table/TableAddress.moves.test.ts`, `primitives/ColumnResize.test.ts`, and
   `table/ViewGestures.property.test.ts`, which runs gesture sequences (moves, the View list's reorder, pins, hides,
   widths) on both tables. A move never loses or repeats a column, the view stays grouped by pin, a definition-pinned
   column keeps its place, and every width is whole and from 48 to 800. Pin then Unpin moves only its column, and the
-  address reads every view back. A drag's edge lands within 1 px of the pointer over any row the screen draws.
+  address reads every view back. A drag sets the whole width that a layout model written in the test (each column
+  spread in proportion to its set width, display columns included, at any spread) draws nearest the pointer: within
+  1 px wherever the table is spread at most twice, else within half a step of the spread.
 
 ### Seen on screen, 2026-12-05 (`.scratch/shots/build3-A-*`)
 
@@ -1093,8 +1100,8 @@ The tab keeps saying in its note above the table that it is a held list, not the
   "155 items" gives way to the sum, as it does under Name. Handed up, not changed.
 - Each heading holds a separator now, so a screen reader in browse mode meets "Resize <label>" in every heading.
   It is not a Tab stop and not drawn, so the Tab order and the look at rest are unchanged.
-- The View list's grips are buttons inside the popover, so Tab inside the open list now stops on them. The list's
-  own items and their order are unchanged.
+- The View list's grips were Tab stops inside the popover (14 more than today's list); since the review they are not
+  (see "The review of build 3").
 
 ## Build 3 step B, "Keyboard movement through cells"
 
@@ -1266,6 +1273,61 @@ The tab keeps saying in its note above the table that it is a held list, not the
 - Tab into a scrolled table still scrolls it when the stop is a heading or a total, as in build B.
 - Timings are of the development build, with the dev server's checks on; nothing was timed on a production build.
 
+## The review of build 3
+
+### What changed
+
+- `pin=` reads as a set again, in the definition's order (`?pin=sku.start,name.start` draws Name, then SKU, as the
+  reader at `9f4b6a91e` did). A person who pins Unit cost, then SKU, gets `order=` beside `pin=`, which keeps the
+  order they pinned in. `table/TableAddress.moves.test.ts` reads eight old addresses against values captured from
+  that commit's own reader (`placeHeld` over its view), out-of-order `pin=` and Every type's refused pin included.
+- A key the address holds twice (`?width=name.300&width=name.200`, `?sort=name.desc&sort=sku.asc`) reads the first
+  and says the second in the address note: `width: "name.200" is a second width key`.
+- The View list: the grips are no Tab stop (`tabIndex={-1}`), Ctrl+Up and Ctrl+Down move the highlighted column, each
+  run is its own sortable, and the drag's words name the column by its label among the 14 listed columns
+  (`movingSentence`, `primitives/ColumnWords.rules.ts`; the live region's text in `primitives/ViewList.atoms.ts`).
+- The columns held at the start draw a hairline on their trailing edge (the border token, as an inset shadow) while
+  the region is scrolled sideways (`data-scrolled`, set by the region's scroll listener); at rest nothing is added.
+- In a frame too narrow for its pins, `heldInRoom` draws the last pins a person made as not held and the screen says
+  so: "UoM and Name scroll with the other columns here: held at the start, they would leave no room to see the
+  rest." Not shown on the phone's cards, which hold nothing.
+- `resizable` decides from each heading's own facts (`headingFactsOf`, made once for the menu and the handle);
+  `rowWindow` and the phone's card list carry the PROVISIONAL markers this note listed for them.
+- A key that lands on a line not yet drawn keeps its cell pending in the grid's state (`GridState.pending`, at most
+  3 s); the draw that adds it focuses it, and no draw moves the stop off it meanwhile. Before, one frame later the
+  grid gave up.
+- The drag's property test lays the table out with a model of its own over any spread.
+
+### Seen on screen, 2026-12-05 (1440x900 light unless said, `.scratch/shots/build3-fix-*`)
+
+- `?pin=sku.start,name.start`: the headings read Name, SKU, Category, UoM, Unit cost. Unit cost's menu, Pin to start,
+  then SKU's: the headings read Unit cost, SKU, Name and the address `pin=unitCost.start,sku.start&order=unitCost,sku,
+  name,...`; a reload kept it.
+- `?width=name.300&width=name.200`: Name drawn at 300 set width and the note "The address held what this table could
+  not read, so it was left out: width: "name.200" is a second width key." `?sort=name.desc&sort=sku.asc`: first row
+  "Zinc-Plated Workbench" and the note for the second sort key.
+- View, at 1440 and at 390: focus on "Search columns...", Tab four times, still on it (Today's does the same). The 14
+  grips have `tabindex="-1"` and opacity 0 at rest. With `?pin=unitCost.start,uom.start` and every column shown: on
+  SKU, Ctrl+Up said "SKU stays at position 3 of 14 columns: it moves only among the columns not pinned." and nothing
+  moved; Ctrl+Down said "SKU moved to position 4 of 14 columns." and the headings read UoM, Unit cost, Name, Category,
+  SKU; on Unit cost, Ctrl+Down: "stays ... only among the pinned columns", Ctrl+Up: moved to 1, Ctrl+Up again:
+  "Unit cost stays at position 1 of 14 columns." A focused grip, Space: "Unit cost picked up at position 4 of 14
+  columns. Up and Down move it, Space drops it, Escape puts it back."; Up: "over position 3"; Space: "dropped at
+  position 3". SKU's grip lifted and Up four times: the list never showed SKU above the pinned ones, and the drop said
+  "position 3". A mouse drag of Category's grip onto Unit cost: Category stopped at the top of its run.
+- UoM pinned, every column shown, scrolled 400 px: UoM's heading, body and totals cells carry a 1 px inset line in the
+  border colour on their trailing edge, light and dark; scrolled back to 0, the line is gone and the shadows read as
+  before.
+- 1024x768, `?pin=uom.start,name.start&width=uom.800`: the note names UoM and Name; neither is sticky; scrolled fully
+  right, SKU, Category, Unit cost and Qty on hand are in view. Widened to 1440: Name sticky, UoM scrolls, the note
+  names UoM alone. `?pin=unitCost.start` at 1440 and `?pin=uom.start&width=uom.300` at 1024: held, no note.
+- Every type: String and every view column has a handle, Blanks none; Items with every column shown: all 15 handles.
+- Long, the page made busy for 400 ms on each key: Ctrl+End, Up, Page Up, Ctrl+Home, Page Down twice; after each the
+  focused element and the one `tabindex="0"` were the same cell (rows 15037, 15036, 15019, the heading, 35). The late
+  draw itself was not seen to fail before the fix, so this shows the fix does no harm, not that it cured a seen fault.
+- At rest: the headings' set widths 200, 104, 136, 84, 104, 136, 98, 232 (all shown: 200, 104, 136, 84, 104, 136,
+  116, 98, 122, 150, 124, 124, 176, 232, 180), row 1 as before, no note, no `data-pin` on Items.
+
 ## Still provisional
 
 Every rule of the experiment that still carries a PROVISIONAL marker, after Benjamin's answers of 2026-12-04. No
@@ -1303,10 +1365,15 @@ decision settles what each assumes; each is one named place, so an answer is a s
   Unpin or Move, and no column moves past it. Handed up by build 3 step A.
 - Which headings move and pin, and which columns size (`movesWithItsMenu` and `resizable`,
   `primitives/HeadingMenu.rules.ts`): Move and Pin only on a heading that already has a menu (Tags, Dimensions and
-  Vendors move from the View list); every column of the view sizes. Handed up by build 3 step A.
+  Vendors move from the View list); every column of the view sizes. `resizable` reads each heading's facts (one of the
+  view's or a display column, and its menu's facts) and the screen asks it of every heading, so an answer changes that
+  rule alone. Handed up by build 3 step A.
 - "A pinned column never covers a value" (`leavesRoom`, `table/TableView.rules.ts`): the pinned widths and the widest
-  unpinned column fit the frame together; Pin to start is not offered past that, and a width is capped by it. A
-  frame that narrows after pinning is not checked again. Handed up by build 3 step A.
+  unpinned column fit the frame together; Pin to start is not offered past that, and a width is capped by it. Handed
+  up by build 3 step A.
+- Held columns a narrower frame cannot keep (`heldInRoom`, `table/TableView.rules.ts`): in a frame narrower than the
+  view was made in, the last pins a person made are drawn as not held until `leavesRoom` holds; the view and the
+  address keep them, and the screen names them. Handed up by the review of build 3.
 - The keyboard's step (`widthStep`, `table/TableView.rules.ts`): 8 px. Reaching the handle and resetting it
   (`resizeKey`, `primitives/ColumnResize.rules.ts`): F2 from the heading, Enter or a double click resets. Handed up
   by build 3 step A; build B's grid keeps F2 for it (the grid reads no F2).

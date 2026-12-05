@@ -279,6 +279,21 @@ record taken before the step. The one difference is the file switch's third choi
 | V6 | Row count and row index for assistive tech | Same, plus | Only while windowed: the table's `aria-rowcount` (the lines plus the heading and totals, 15037) and each drawn row's `aria-rowindex`; spacer rows `aria-hidden`. A list of 500 or fewer carries none of them. Seen; held by `primitives/DataTable.component.test.tsx`. Not heard in a screen reader. |
 | V7 | Cards on a long list | Changed | Not windowed: 390x844 on Long drew 15,035 cards, the first after 6.2 s. Handed up (critique F16). Seen. |
 
+## Rows the review of build 3 changes
+
+Fixes of the review of build 3, on `data-table/slice-5-handled`. With nothing moved, pinned, sized or focused the
+"Derived" tab reads as before: set widths, first row, no note. Seen at 1440x900 light, the pinned edge also dark, the
+View list also at 390x844.
+
+| # | Feature | State | Note |
+| --- | --- | --- | --- |
+| G4 | Moving a column from the View list (changes G4) | Same, plus | The grips are no Tab stop: the open list keeps today's one stop (its search box) and arrow path. Ctrl+Up and Ctrl+Down move the highlighted column a place within its run (held at the start, held nowhere; a column the definition holds never moves). Each run is its own sortable, so a drag or a lifted grip never shows a move across pinned columns. The live region names the column by its label and its place among the listed columns ("Unit cost moved to position 3 of 14 columns."), and a refused step says why. Seen. |
+| G7 | Held columns in a narrower frame (changes G2) | Same, plus | Where a frame cannot hold every pin and still show the widest other column (an address opened on a smaller screen), the last pins a person made scroll with the rest and the screen names them; the view and the address keep them (PROVISIONAL `heldInRoom`). Seen at 1024x768 with `?pin=uom.start,name.start&width=uom.800`. |
+| G8 | A held column's edge (changes G2) | Same, plus | While the table is scrolled sideways, the columns held at the start draw a hairline in the border colour on their trailing edge, heading and totals included; at rest nothing changes. Seen light and dark. |
+| G9 | Old addresses and repeated keys (changes G1) | Same | `pin=` reads as a set in the definition's order, as before this build (held against values from the reader at `9f4b6a91e`); pins made in another order also write `order=`. A key said twice reads its first value and the address note names the second. Seen. |
+| G10 | The drag's test (changes G3) | Same | The property lays the table out with a model of its own (each column spread in proportion to its set width, display columns included, any spread): the width is the whole one nearest the pointer, within 1 px where the table is spread at most twice. The browser measure stays the proof the model matches Chrome. |
+| V8 | A key on a line not yet drawn (changes V5) | Same | The cell stays pending in the grid's state until the draw that adds it (at most 3 s), so a late draw on a busy page cannot leave focus on the old cell while the stop names the new one. Seen with the page made busy on each key: focus and the stop agreed after every key. |
+
 ## Rows slice 4 adds or changes
 
 Three more answers of 2026-12-04, built on `data-table/slice-4-headings-and-answers`. Read from the source and its
