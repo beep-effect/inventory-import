@@ -5,31 +5,19 @@
  */
 
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
-import * as A from "effect/Array"
 
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { registryOf } from "@inventory/client/Api.atoms"
 import { apiNow } from "@inventory/client/Api.runtime"
 import { when, whenShort } from "@inventory/ui/Dates.rules"
 import { navigate } from "@inventory/ui/Route.browser"
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger
-} from "@inventory/ui/components/alert-dialog"
 import { Button } from "@inventory/ui/components/button"
 import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from "@inventory/ui/components/item"
 
 import { importAddress } from "../Import/ImportAddress.rules.ts"
 import { leftToDecide } from "../Import/ImportWords.rules.ts"
-import { giveView, removeImportOf } from "../Import/Imports.atoms.ts"
-import { count } from "./UploadProgress.rules.ts"
+import { giveView } from "../Import/Imports.atoms.ts"
+import { RemoveImport } from "./RemoveImport.component.tsx"
 
 /**
  * The open import and permissions used to present its resume action.
@@ -49,8 +37,6 @@ export function OpenImport(props: OpenImportProps) {
   const { view } = props
   const registry = useAtomValue(registryOf)
   const giveNext = useAtomSet(giveView)
-  const removing = useAtomValue(removeImportOf(view.id)).waiting
-  const remove = useAtomSet(removeImportOf(view.id))
   return (
     <Item variant="outline" className="flex-wrap">
       <ItemContent className="min-w-56">
@@ -68,34 +54,7 @@ export function OpenImport(props: OpenImportProps) {
         </ItemDescription>
       </ItemContent>
       <ItemActions>
-        {props.canImport && A.isReadonlyArrayEmpty(view.createdRows) ? (
-          <AlertDialog>
-            <AlertDialogTrigger asChild>
-              <Button variant="ghost" disabled={removing}>
-                Remove<span className="sr-only"> {view.fileName}</span>
-              </Button>
-            </AlertDialogTrigger>
-            <AlertDialogContent>
-              <AlertDialogHeader>
-                <AlertDialogTitle>Remove {view.fileName}?</AlertDialogTitle>
-                <AlertDialogDescription>
-                  This deletes the {count(view.rowCount, "row")} it loaded from this file and any decisions made on
-                  them. Nothing from it was imported, and the file itself is untouched.
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel>Keep</AlertDialogCancel>
-                <AlertDialogAction
-                  // The card goes at once; a refusal puts it back and says why, and the server's yes is said the
-                  // moment it comes. An address that names it is left first (`removeImportOf`).
-                  onClick={() => remove(view)}
-                >
-                  Remove
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
-        ) : null}
+        {props.canImport ? <RemoveImport view={view} /> : null}
         <Button
           // A viewer can look and cannot decide: for them it is not the screen's filled button, and it says "Open".
           variant={props.lead && props.canImport ? "default" : "outline"}

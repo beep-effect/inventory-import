@@ -119,7 +119,7 @@ const repositorySecrets: ReadonlyArray<string> = [
  * the model's proofs: without it a pull request that breaks a proved rule, or adds a rule the lock does not list,
  * could be merged while that job was red. Renaming either job there blocks every merge until this is deployed again.
  */
-const requiredChecks = ["Check, test and build", "Proofs and search of the model"] as const
+const requiredChecks = ["Check, test and build", "Proofs and search of the model", "Not held"] as const
 
 /** GitHub's id of the repository role "admin", the one actor that may bypass the rule on `main`. */
 const adminRole = 5
@@ -346,9 +346,8 @@ export const github = Effect.gen(function* () {
     conditions: { include: ["~DEFAULT_BRANCH"] },
     bypassActors: adminBypass,
     pullRequest: { requiredApprovingReviewCount: 0 },
-    // The queue builds two groups at once, about 30 jobs, which leaves half the runners to pull requests. Every other
-    // setting of the queue stays GitHub's default.
-    mergeQueue: { mergeMethod: "MERGE", maxEntriesToBuild: 2 },
+    // Two groups leave half the runners for pull requests. Every entry must pass, including the hold check.
+    mergeQueue: { mergeMethod: "MERGE", maxEntriesToBuild: 2, groupingStrategy: "ALLGREEN" },
     requiredStatusChecks: {
       checks: A.map(requiredChecks, (context) => ({ context })),
       strictRequiredStatusChecksPolicy: false

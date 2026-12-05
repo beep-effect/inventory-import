@@ -16,6 +16,7 @@ import { readerWording } from "@inventory/client/Reader.atoms"
 import { ReviewBody } from "./ReviewBody.component.tsx"
 import { ReviewScreen, reviewScreen } from "./ReviewScreen.catalog.ts"
 import { ReviewStepSkeleton } from "./ReviewStepSkeleton.component.tsx"
+import { StartedBeforeUpdate } from "./StartedBeforeUpdate.component.tsx"
 
 /**
  * The review: every row that needs the person, what the rules propose for it, and one button that says what it
@@ -40,6 +41,8 @@ export function ReviewStep(props: ReviewStepProps) {
   const painted = React.useDeferredValue(true, false)
   const say = useAtomValue(readerWording).say(reviewScreen)
   const c = ReviewScreen.cases
+  // An import started before its file was staged through the model has no review any more.
+  if (props.view.legacyReview) return <StartedBeforeUpdate view={props.view} canImport={props.canImport} />
   return painted ? (
     <ReviewBody {...props} />
   ) : (

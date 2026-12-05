@@ -1,0 +1,53 @@
+/**
+ * An import started before its file was staged through the model shows a notice in place of the review.
+ *
+ * @packageDocumentation
+ */
+
+import { RegistryContext } from "@effect/atom-react"
+import { expect, it } from "@effect/vitest"
+import * as Effect from "effect/Effect"
+import type * as Scope from "effect/Scope"
+
+import * as React from "react"
+import { vi } from "vitest"
+
+import { ReviewStep } from "@inventory/catalog-web/Review/ReviewStep.screen"
+import { TooltipProvider } from "@inventory/ui/components/tooltip"
+
+import { emptyTable, registryOnTestClock, registryStart, viewAt } from "../support/catalog.ts"
+import type { RenderBodyFailed, RenderFailed } from "../support/render.ts"
+import { rendered } from "../support/render.ts"
+
+vi.hoisted(() => {
+  vi.stubGlobal("document", { cookie: "", createElement: () => ({ getContext: () => null }) })
+  vi.stubGlobal(
+    "window",
+    Object.assign(new EventTarget(), { innerWidth: 1440, location: { pathname: "/", search: "" } })
+  )
+})
+
+vi.mock("sonner", () => ({ toast: vi.fn() }))
+
+it.effect(
+  "an import started before an update says to load the file again, and an editor is offered Remove",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, RenderFailed | RenderBodyFailed, Scope.Scope> {
+    const view = viewAt({ revision: 1, legacyReview: true })
+    const registry = yield* registryOnTestClock({ ...registryStart, endpoints: { imports: {} } })
+    const page = (canImport: boolean) =>
+      rendered(
+        React.createElement(
+          RegistryContext,
+          { value: registry },
+          React.createElement(TooltipProvider, {
+            children: React.createElement(ReviewStep, { view, table: emptyTable, canImport })
+          })
+        )
+      )
+    const editor = yield* page(true)
+    expect(editor).toMatch(/started before an update and can no longer be reviewed.*Load items\.csv again.*Remove/s)
+    const viewer = yield* page(false)
+    expect(viewer).toMatch(/Someone who can import has to load items\.csv again/)
+    expect(viewer).not.toMatch(/>Remove</)
+  })
+)
