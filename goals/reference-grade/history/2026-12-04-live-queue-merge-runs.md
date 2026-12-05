@@ -486,3 +486,14 @@ The first main push at `68280b3c` also failed the slow auth test at `Auth.slow.t
 warning and missed the startup warning for an unset secret. The first main push at its first parent, `42d9fcc6`,
 failed the same assertion with the same missing message. The failure predates #1286. The portfolio orchestrator
 received both jobs for the Better Auth owner. [First-parent job](https://github.com/beep-effect/inventory-import/actions/runs/47521358817/job/145678223561) · [#1286 main job](https://github.com/beep-effect/inventory-import/actions/runs/47521367314/job/145678248986)
+
+The CLI job on both commits reported the same two compiler failures. Ten examples in `identityChains.ts` import
+`field` from `identitySyntax.ts`, which does not export it. The orchestrator routed them to the Fallow law-clones
+owner. In `RegeneratePages.test.ts:34`, a condition reads an optional boolean. [#1289](https://github.com/beep-effect/inventory-import/pull/1289)
+sets its default to false at `bab7f6685`. Its hosted result and landing were pending at readback.
+[First-parent CLI job](https://github.com/beep-effect/inventory-import/actions/runs/47521358817/job/145678223648) ·
+[#1286 main CLI job](https://github.com/beep-effect/inventory-import/actions/runs/47521367314/job/145678248991)
+
+The [root laws on the merge commit](https://github.com/beep-effect/inventory-import/actions/runs/47521367314/job/145678248963)
+also reproduced the refusal at `TableRowParity.test.ts:24`. [#1296](https://github.com/beep-effect/inventory-import/pull/1296)
+corrects that helper. Its result is tracked with the [item-field trial](2026-12-05-item-field-5.md#sixth-trial-score).
