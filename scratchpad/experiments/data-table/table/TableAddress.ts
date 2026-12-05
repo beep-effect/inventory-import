@@ -135,6 +135,7 @@ export const ViewKey = LiteralKit([
   "format",
   "total",
   "coverage",
+  "icons",
   "group",
   "closed",
   "order",

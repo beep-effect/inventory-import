@@ -14,11 +14,10 @@ import { PropertyType } from "../core/Property/Property.model.ts"
 import type { Metadata, PropertyReader } from "./Metadata.ts"
 import type { ResolvedColumn } from "./Resolve.ts"
 
-// PROVISIONAL R13, not asked yet (one of the packet's open questions, put to Benjamin when its step is reached; no
-// decision says how far the search folds text): it assumes text matches with case and accents ignored. Both sides are
-// decomposed (NFD), their combining marks removed and lower-cased in the reader's language. A letter that is not a
-// base letter plus a mark stays itself:
-// "ß" is not "ss" and "ø" is not "o".
+// Text matches with capitals and accents ignored, and no further (decision
+// text-matches-with-capitals-and-accents-ignored): both sides are decomposed (NFD), their combining marks removed and
+// lower-cased in the reader's language, so "cafe" finds "Café". A letter that is not a base letter plus a mark stays
+// itself: "ß" is not "ss" and "ø" is not "o".
 /**
  * Folds text for matching: decomposed, its combining marks removed, lower-cased in the reader's language.
  *
