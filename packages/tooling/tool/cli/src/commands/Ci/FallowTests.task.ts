@@ -10,7 +10,8 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
-import { CheckFailed, type RepoError } from "../../Cli.errors.ts"
+import type { RepoError } from "../../Cli.errors.ts"
+import { CheckFailed } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { $I } from "../../internal/identity.ts"
 
@@ -47,6 +48,7 @@ class AuditComplexity extends S.Opaque<AuditComplexity, { readonly brand: unique
 
 class FunctionAudit extends S.Opaque<FunctionAudit, { readonly brand: unique symbol }>()(
   S.Struct({
+    // literal-case: Fallow writes its native report kind as the lowercase string "audit".
     kind: S.Literal("audit").pipe(S.annotateKey({ description: "A native Fallow audit report" })),
     complexity: AuditComplexity.pipe(S.annotateKey({ description: "Function measurements and attribution" }))
   }).pipe($I.annotate("FunctionAudit", { description: "The native audit consumed by the test-function gate" }))
