@@ -57,7 +57,7 @@ export function entries(input: {
     Iterable.flatMap(input.groups, (group) => Iterable.map(group.rowIds, (rowId) => [rowId, group.id] as const))
   )
   const unowned = Symbol()
-  const byOwner = A.groupBy(input.list, (view) => {
+  const byOwner = A.groupBy(input.list, (view): string | symbol => {
     const group = HashMap.get(owner, view.row.id)
     return O.isSome(group) ? group.value : unowned
   })
