@@ -11,16 +11,13 @@ import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
-import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
 
 import {
   CheckIcon,
   CircleHelpIcon,
   Columns3Icon,
-  DownloadIcon,
   HistoryIcon,
-  LoaderCircleIcon,
   Redo2Icon,
   Rows2Icon,
   Rows3Icon,
@@ -33,16 +30,6 @@ import { byId } from "@beep/browser/Dom"
 import { platform } from "@beep/browser/Window"
 
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle
-} from "@inventory/ui/components/alert-dialog"
 import { Button } from "@inventory/ui/components/button"
 import { DataTableFacetedFilter } from "@inventory/ui/components/data-table/data-table-faceted-filter"
 import { DataTableViewOptions } from "@inventory/ui/components/data-table/data-table-view-options"
@@ -56,12 +43,11 @@ import {
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@inventory/ui/components/input-group"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@inventory/ui/components/sheet"
 import { Skeleton } from "@inventory/ui/components/skeleton"
-import { Spinner } from "@inventory/ui/components/spinner"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@inventory/ui/components/tooltip"
 import { useDataTable } from "@inventory/ui/hooks/use-data-table"
 
-import { Primary, confirmLine, heldLineFor, primary, result } from "../Draft/Confirm.rules.ts"
-import { filterWord, importSummaryFor } from "../Draft/DraftWords.rules.ts"
+import { Primary, primary, result } from "../Draft/Confirm.rules.ts"
+import { filterWord } from "../Draft/DraftWords.rules.ts"
 import { ReviewText } from "../Draft/ReviewText.rules.ts"
 import type { Act } from "../Draft/values/Act.value.ts"
 import { Action } from "../Draft/values/Action.value.ts"
@@ -78,7 +64,6 @@ import type { UntickedRows } from "../SavedProgress/values/UntickedRows.value.ts
 import { ActivityPanel } from "./ActivityPanel.component.tsx"
 import { facetColumn } from "./FacetColumn.rules.ts"
 import type { DeliverHeldCsv } from "./HeldDownload.browser.ts"
-import { PhoneDrawerLazy } from "./PhoneDrawerLazy.component.tsx"
 import { RegionControl, regionControls } from "./RegionControls.catalog.ts"
 import { regionLayout } from "./RegionLayout.atoms.ts"
 import type { RegionReader } from "./RegionReader.atoms.ts"
@@ -86,6 +71,7 @@ import { ReaderScope } from "./RegionReader.atoms.ts"
 import { TableScope } from "./RegionTable.atoms.ts"
 import type { RegionTable } from "./RegionTable.runtime.ts"
 import { EmptyReviewView, ReviewFilterTabs } from "./ReviewFilters.component.tsx"
+import { HeldRowsDownload, ImportConfirmation, ReviewImportAction, ReviewTally } from "./ReviewImport.component.tsx"
 import {
   RegionScope,
   deciding,
@@ -117,8 +103,6 @@ import type { RuleFixMode } from "./values/RuleFixMode.value.ts"
 
 // Each union's own guard, made once: these run for every row and every cell.
 const isColumnMatchUnmatched = ColumnMatch.guards.Unmatched
-const isPrimaryImport = Primary.$is("Import")
-const isPrimaryIdle = Primary.$is("Idle")
 const isPrimaryDone = Primary.$is("Done")
 
 /** The keys for undo and redo as the person's keyboard says them: Command on a Mac, Ctrl elsewhere. */
@@ -348,12 +332,6 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
     Embedded: () => O.none()
   })
   const embedded = O.isNone(standalone)
-  const importNote = O.flatMap(standalone, (standalone) => O.fromUndefinedOr(standalone.importNote))
-  // The caller's sums, when it gave any.
-  const totals = O.filter(
-    O.flatMap(standalone, (standalone) => O.fromUndefinedOr(standalone.totals)),
-    A.isReadonlyArrayNonEmpty
-  )
   const importing = O.exists(standalone, (standalone) => standalone.importing === true)
   // Only a region on its own page imports: inside another page the page's own button does.
   const onImport = (done: ImportResult): void =>
@@ -673,34 +651,8 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
       reader: reader.words
     })
   const downloading = useAtomValue(region.downloading)
-  const heldWords = say(c.Download.make({ count: held }))
-  const downloadingWords = say(c.Downloading.make({}))
-  const heldIcon = downloading ? (
-    <LoaderCircleIcon aria-hidden className="animate-spin" />
-  ) : (
-    <DownloadIcon aria-hidden />
-  )
-  const download =
-    held === 0 && !downloading ? (
-      <ToolButton
-        label={say(c.DownloadEmpty.make({}))}
-        tip={say(c.EverythingImported.make({}))}
-        narrow={narrow}
-        disabled
-      >
-        <DownloadIcon aria-hidden />
-      </ToolButton>
-    ) : (
-      <ToolButton
-        label={downloading ? downloadingWords : heldWords}
-        narrow={narrow}
-        aria-busy={downloading}
-        disabled={downloading}
-        onClick={saveHeld}
-      >
-        {heldIcon}
-      </ToolButton>
-    )
+  const heldDownload = { held, downloading, saveHeld }
+  const download = <HeldRowsDownload {...heldDownload} narrow={narrow} />
 
   // "Why flagged?": every reason of every flagged row on screen, in the caller's words, in a side panel.
   const flaggedOnScreen = useAtomValue(regionTable.flagged)
@@ -747,46 +699,22 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
       </ToolButton>
     )
 
-  // Every row that is not imported, the ones already there too: the same number the confirm and the download say.
-  const skipped = held
-  const importLabel = importing
-    ? say(c.Importing.make({ count: counts.ready }))
-    : counts.ready > 0 && skipped > 0 && isPrimaryImport(main)
-      ? say(c.ImportSkip.make({ count: counts.ready, skipped }))
-      : main.label
-  // With nothing to import and nothing to decide there is no button to press: the words say so, and the caller's
-  // next step (`emptyAction`, "Choose another file") stands beside them.
   const finished = isPrimaryDone(main)
-  const idle = isPrimaryIdle(main)
   const importButtonNode =
-    readOnly || loading || A.isReadonlyArrayEmpty(rows) || embedded
-      ? O.none()
-      : O.some(
-          finished ? (
-            // On a phone the words take two lines rather than push the next step past the screen's edge.
-            <span className="flex min-w-0 items-center gap-2">
-              <span role="status" className="min-w-0 text-sm leading-tight font-medium">
-                {main.label}
-              </span>
-              <span className="flex flex-none">{props.emptyAction}</span>
-            </span>
-          ) : (
-            <Button
-              ref={importButton}
-              data-import-button=""
-              variant={waits || idle ? "outline" : "default"}
-              size={narrow ? "touch" : "sm"}
-              className={confirmOpen ? "invisible flex-none" : "flex-none"}
-              disabled={importing || idle}
-              onClick={pressMain}
-            >
-              {/* The same words on every tab: only the button's weight says whether a decision waits. While the caller
-            writes the import, the button says so: what is written is the server's to decide. */}
-              {importing ? <Spinner /> : null}
-              {importLabel}
-            </Button>
-          )
-        )
+    readOnly || loading || A.isReadonlyArrayEmpty(rows) || embedded ? null : (
+      <ReviewImportAction
+        main={main}
+        ready={counts.ready}
+        held={held}
+        importing={importing}
+        narrow={narrow}
+        waits={waits}
+        confirmOpen={confirmOpen}
+        buttonRef={importButton}
+        onPress={pressMain}
+        emptyAction={props.emptyAction}
+      />
+    )
 
   // The one line under the title: what the run found, and the rules' own fixes when they arrived applied.
   const facts = A.isReadonlyArrayNonEmpty(props.summary) ? props.summary : [say(c.Rows.make({ count: counts.total }))]
@@ -814,81 +742,16 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
     </div>
   )
 
-  // The footer's counts: what will not be imported, what is already there, and the caller's sums.
-  const tally = loading
-    ? ""
-    : readOnly && props.readOnlyNote !== undefined
-      ? props.readOnlyNote
-      : embedded
-        ? ""
-        : A.join(
-            A.filter(
-              [
-                heldLineFor(reader.words)(counts, words),
-                // The caller's sums are of the rows it will import, so they are said as that.
-                // With nothing to import there is nothing to add up.
-                ...A.fromOption(
-                  O.map(
-                    O.filter(totals, () => counts.ready > 0),
-                    (totals) =>
-                      say(
-                        c.ReadyTotal.make({
-                          count: counts.ready,
-                          totals: A.join(
-                            A.map(totals, (total) => `${total.label} ${total.value}`),
-                            ", "
-                          )
-                        })
-                      )
-                  )
-                )
-              ],
-              Str.isNonEmpty
-            ),
-            " · "
-          )
-
-  // The confirm step's body: what the import carries, by how each row got ready, and the rows it leaves behind as a file.
-  const summary = confirmOpen ? (
-    <div className="flex flex-col gap-3 text-sm">
-      <div className="flex flex-wrap gap-2">
-        {A.map(
-          [
-            ["Needs", counts.needs],
-            ["Cannot", counts.cannot],
-            ["Out", counts.out],
-            ["Stored", counts.stored],
-            ["Ready", counts.ready]
-          ] as const,
-          ([id, n]) =>
-            n === 0 ? null : (
-              <Button key={id} variant="outline" size={narrow ? "touch" : "sm"} onClick={() => lookAt(id)}>
-                {say(c.ShowFilter.make({ name: filterWord(words, id), count: n }))}
-              </Button>
-            )
-        )}
-      </div>
-      <ul className="flex flex-col gap-1">
-        {A.map(importSummaryFor(reader.words)(views), (line) => (
-          <li key={line.label} className="flex justify-between gap-6">
-            <span className="text-muted-foreground">{line.label}</span>
-            <span className="tabular-nums">{reader.formatters.count(line.count)}</span>
-          </li>
-        ))}
-      </ul>
-      <Button
-        variant="outline"
-        size={narrow ? "touch" : "sm"}
-        disabled={downloading}
-        aria-busy={downloading}
-        onClick={saveHeld}
-      >
-        {heldIcon}
-        {downloading ? downloadingWords : heldWords}
-      </Button>
-    </div>
-  ) : null
-
+  const tally = (
+    <ReviewTally
+      mode={props.mode}
+      counts={counts}
+      words={words}
+      readOnly={readOnly}
+      readOnlyNote={props.readOnlyNote}
+      loading={loading}
+    />
+  )
   const searchField = (
     <InputGroup className={Layout.is.Wide(layout) ? "h-8 w-56" : "h-8 max-w-72 min-w-0 flex-1"}>
       <InputGroupAddon>
@@ -949,48 +812,22 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
     />
   )
 
-  // The confirm step's one sentence, the same in the phone's drawer and the dialog: the counts, then the caller's note.
-  const confirmDescription = O.match(importNote, {
-    onNone: () => confirmLine({ reader: reader.words, counts, noun: props.noun, words }),
-    onSome: (note) => `${confirmLine({ reader: reader.words, counts, noun: props.noun, words })} ${note}`
-  })
-
-  const confirmStep = narrow ? (
-    <React.Suspense fallback={null}>
-      <PhoneDrawerLazy
-        open={confirmOpen}
-        onOpenChange={setConfirmOpen}
-        onCloseAutoFocus={backToImport}
-        title={`${main.label}?`}
-        description={confirmDescription}
-        footer={
-          <>
-            <Button size="touch" onClick={confirm}>
-              {main.label}
-            </Button>
-            <Button variant="outline" size="touch" onClick={() => setConfirmOpen(false)}>
-              {say(c.Keep.make({}))}
-            </Button>
-          </>
-        }
-      >
-        <div className="px-4">{summary}</div>
-      </PhoneDrawerLazy>
-    </React.Suspense>
-  ) : (
-    <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-      <AlertDialogContent onCloseAutoFocus={backToImport}>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{main.label}?</AlertDialogTitle>
-          <AlertDialogDescription>{confirmDescription}</AlertDialogDescription>
-        </AlertDialogHeader>
-        {summary}
-        <AlertDialogFooter>
-          <AlertDialogCancel>{say(c.Keep.make({}))}</AlertDialogCancel>
-          <AlertDialogAction onClick={confirm}>{main.label}</AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+  const confirmStep = (
+    <ImportConfirmation
+      mode={props.mode}
+      main={main}
+      counts={counts}
+      views={views}
+      words={words}
+      noun={props.noun}
+      narrow={narrow}
+      confirmOpen={confirmOpen}
+      setConfirmOpen={setConfirmOpen}
+      backToImport={backToImport}
+      confirm={confirm}
+      lookAt={lookAt}
+      download={heldDownload}
+    />
   )
 
   const activityPanel =
@@ -1055,7 +892,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
                 <span role="status" className="sr-only">
                   {said}
                 </span>
-                {O.match(importButtonNode, { onNone: () => null, onSome: (button) => button })}
+                {importButtonNode}
               </div>
             </>
           )}
@@ -1105,7 +942,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
                     {activityButton}
                   </>
                 }
-                importAction={O.getOrNull(importButtonNode)}
+                importAction={importButtonNode}
               />
               {O.contains(listMode, "Chips") ? (
                 <WorkList items={work} active={activeKind} onPick={pickKind} mode="Chips" />
