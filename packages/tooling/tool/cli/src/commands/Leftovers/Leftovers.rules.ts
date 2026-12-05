@@ -38,7 +38,7 @@ export const runRecordAge = Duration.days(7)
 
 /**
  * How long git must have written nothing for a merged, clean worktree before removal on request may take it: two
- * hours, as for the pre-push hook's own leftovers.
+ * hours, the rule decided for the pre-push hook's own old leftovers, applied to the same kind of folder.
  *
  * @category constants
  */
