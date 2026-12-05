@@ -29,3 +29,9 @@ explicit false, empty and populated values. [Decisions before](https://github.co
 The next review change gives the page mode one place to supply its import progress and closing
 label. The tabs, work list and search keep their existing filter changes together. The same
 review suite measures the remaining complexity of `RegionBody` after those changes.
+
+The matched review suite passed 378 tests in 28 files on both `742e49ecc` and `4f7c98aaa`. The page-mode
+and filter-action helpers each measured 1 cyclomatic, 0 cognitive and 1.0 CRAP with 100% coverage.
+`RegionBody` measured 4 cyclomatic, 27 cognitive and 4.0 CRAP with 100% coverage on both revisions.
+Moving the filter actions and mode settings did not lower its cognitive score. It remains in the burndown.
+[Base report](https://github.com/beep-effect/inventory-import/actions/runs/47521769979/artifacts/15935546573) · [Changed report](https://github.com/beep-effect/inventory-import/actions/runs/47521769979/artifacts/15935029662)
