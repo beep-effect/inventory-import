@@ -188,39 +188,47 @@ export const linkResolver = (
   const inFile = (file: string): ReadonlyArray<LinkTarget> => O.getOrElse(R.get(byFile, file), A.empty)
   const bySymbol = (link: DocLink.Encoded): O.Option<DocLinkResolution.Encoded> =>
     O.flatMap(O.fromNullishOr(link.symbol), (symbol) =>
-      O.orElse(O.map(HashMap.get(bySourceRange, rangeKey(symbol)), resolved), () => {
-        const names = namesOf(link.target)
-        const named = A.filter(inFile(symbol.file), matchesNames(names))
-        const near = A.sort(
-          A.filter(
-            named,
-            (api) =>
-              holds(symbol.range)(api.source.range) ||
-              holds(api.source.range)(symbol.range) ||
-              overlaps(symbol.range)(api.source.range)
-          ),
-          byWidth
-        )
-        return O.orElse(fromCandidates(near), () => fromCandidates(named))
-      })
+      bySourceRange.pipe(
+        HashMap.get(rangeKey(symbol)),
+        O.map(resolved),
+        O.orElse(() => {
+          const names = namesOf(link.target)
+          const named = A.filter(inFile(symbol.file), matchesNames(names))
+          const near = A.sort(
+            A.filter(
+              named,
+              (api) =>
+                holds(symbol.range)(api.source.range) ||
+                holds(api.source.range)(symbol.range) ||
+                overlaps(symbol.range)(api.source.range)
+            ),
+            byWidth
+          )
+          return O.orElse(fromCandidates(near), () => fromCandidates(named))
+        })
+      )
     )
   return (place) => (link) =>
     O.getOrElse(bySymbol(link), () => {
       const targets = targetForms(link.target)
       const local = A.findFirst(targets, (target) =>
-        O.orElse(HashMap.get(byModuleAndName, `${place.moduleName}:${target}`), () =>
-          Str.includes(".")(target) || A.isReadonlyArrayEmpty(place.namespacePath)
-            ? O.none()
-            : HashMap.get(byModuleAndName, `${place.moduleName}:${A.join([...place.namespacePath, target], ".")}`)
+        byModuleAndName.pipe(
+          HashMap.get(`${place.moduleName}:${target}`),
+          O.orElse(() =>
+            Str.includes(".")(target) || A.isReadonlyArrayEmpty(place.namespacePath)
+              ? O.none()
+              : HashMap.get(byModuleAndName, `${place.moduleName}:${A.join([...place.namespacePath, target], ".")}`)
+          )
         )
       )
-      return O.getOrElse(
-        O.orElse(O.map(local, resolved), () =>
+      return local.pipe(
+        O.map(resolved),
+        O.orElse(() =>
           fromCandidates(
             A.flatMap(targets, (target) => O.getOrElse(R.get(byName, target), () => A.empty<LinkTarget>()))
           )
         ),
-        () => notFound
+        O.getOrElse(() => notFound)
       )
     })
 }

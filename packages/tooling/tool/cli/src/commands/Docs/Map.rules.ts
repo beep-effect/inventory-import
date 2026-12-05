@@ -81,7 +81,11 @@ const fieldOf: {
 } = dual(2, (frontmatter: Frontmatter, key: string): string =>
   Frontmatter.match(frontmatter, {
     Absent: () => "",
-    Mapping: ({ fields }) => O.getOrElse(O.filter(R.get(fields, key), P.isString), () => ""),
+    Mapping: ({ fields }) =>
+      R.get(fields, key).pipe(
+        O.filter(P.isString),
+        O.getOrElse(() => "")
+      ),
     NotMapping: () => "",
     Unparsed: () => ""
   })
@@ -157,7 +161,7 @@ export const standardRow = (input: { readonly file: string; readonly text: strin
  * import { lawsCommand } from "../Laws/Laws.command.ts"
  * import { lawRows } from "./Map.rules.ts"
  *
- * A.some(lawRows(lawsCommand), (law) => law.name === "block-files") // => true
+ * lawsCommand.pipe(lawRows, A.some(law => law.name === "block-files")) // => true
  * ```
  *
  * @category converting
@@ -172,7 +176,10 @@ export const lawRows = (laws: Command.Command.Any): ReadonlyArray<LawRow> =>
           O.orElse(() => O.fromNullishOr(command.description)),
           O.getOrElse(() => "")
         ),
-        reach: O.map(Context.getOption(command.annotations, LawReach), (found) => found.reach)
+        reach: command.annotations.pipe(
+          Context.getOption(LawReach),
+          O.map((found) => found.reach)
+        )
       })
     )
   )

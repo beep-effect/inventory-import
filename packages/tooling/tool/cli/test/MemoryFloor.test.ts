@@ -219,7 +219,7 @@ describe("a check run's wait for memory", () => {
       expect(between).toHaveLength(1)
       yield* TestClock.adjust(memoryPollEvery)
       const gate = yield* Fiber.join(fiber)
-      expect(Duration.toMillis(gate.waited)).toBe(Duration.toMillis(Duration.times(memoryPollEvery, 2)))
+      expect(Duration.toMillis(gate.waited)).toBe(memoryPollEvery.pipe(Duration.times(2), Duration.toMillis))
       const [logs] = yield* linesSince(mark)
       expect(logs).toHaveLength(2)
       expect(String(logs[0])).toContain(

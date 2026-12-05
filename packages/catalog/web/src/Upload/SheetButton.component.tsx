@@ -39,9 +39,9 @@ export type SheetButtonProps = { readonly importId: ImportId }
 export function SheetButton({ importId }: SheetButtonProps) {
   const start = useAtomSet(startUpload)
   const opened = useAtomValue(openWorkbookOf(importId))
-  return O.match(
-    O.filter(opened, (workbook) => A.filter(workbook.sheets, (sheet) => sheet.rowCount > 0).length >= 2),
-    {
+  return opened.pipe(
+    O.filter((workbook) => A.filter(workbook.sheets, (sheet) => sheet.rowCount > 0).length >= 2),
+    O.match({
       onNone: () => null,
       onSome: (workbook) => (
         <Popover>
@@ -64,6 +64,6 @@ export function SheetButton({ importId }: SheetButtonProps) {
           </PopoverContent>
         </Popover>
       )
-    }
+    })
   )
 }

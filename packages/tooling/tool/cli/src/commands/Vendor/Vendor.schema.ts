@@ -17,7 +17,7 @@ const PatchReason = S.Unknown.pipe(
   S.decodeTo(
     S.Option(S.NonEmptyString),
     SchemaTransformation.transformOptional({
-      decode: (reason) => O.some(O.flatMap(reason, S.decodeUnknownOption(S.NonEmptyString))),
+      decode: (reason) => reason.pipe(O.flatMap(S.decodeUnknownOption(S.NonEmptyString)), O.some),
       encode: O.flatten
     })
   )

@@ -311,7 +311,7 @@ export const refCallbacks = Effect.fn("RefCallbacks.refCallbacks")(function* ():
           : []
       )
     )
-    return A.isArrayNonEmpty(more) ? handedDown(HashSet.union(names, HashSet.fromIterable(more))) : names
+    return A.isArrayNonEmpty(more) ? names.pipe(HashSet.union(HashSet.fromIterable(more)), handedDown) : names
   }
   const carried = handedDown(
     HashSet.fromIterable(

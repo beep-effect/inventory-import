@@ -1,5 +1,8 @@
 {
-  // The repository compiler and Effect diagnostics cover every experiment and scratchpad configuration file.
+  // One project for every experiment: the repository's profile with nothing turned off, so the type-checker and the
+  // Effect diagnostics say of an experiment what they would say of a package. Both the configs law and `bun run beep scratch check`
+  // read it. An experiment may draw a screen, so the browser's types and JSX are on. The scratchpad's own configuration
+  // files are in it too: the experiments' isolation (their port, their cache) rests on them.
   "extends": "../tsconfig.base.json",
   "$schema": "../node_modules/@effect/tsgo/schema.json",
   "compilerOptions": {

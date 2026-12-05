@@ -74,10 +74,13 @@ export const itemEditorOf = perKey(
     Atom.writable(
       (get) => {
         const saved = HashMap.get(get(savedItems), id)
-        return O.match(HashMap.get(get(openEditors), id), {
-          onNone: () => ItemEditorState.initial,
-          onSome: (editor) => ({ ...editor, base: newerOf(editor.base, saved) })
-        })
+        return get(openEditors).pipe(
+          HashMap.get(id),
+          O.match({
+            onNone: () => ItemEditorState.initial,
+            onSome: (editor) => ({ ...editor, base: newerOf(editor.base, saved) })
+          })
+        )
       },
       (ctx, message) => {
         const current = ctx.get(itemEditorOf(id))
@@ -167,7 +170,7 @@ const sendEdit = (id: StoredItem["id"]) =>
     const registry = yield* AtomRegistry.AtomRegistry
     const count = (by: number) =>
       registry.update(savesOut, (out) => {
-        const next = O.match(HashMap.get(out, id), { onNone: () => by, onSome: (count) => count + by })
+        const next = out.pipe(HashMap.get(id), O.match({ onNone: () => by, onSome: (count) => count + by }))
         return next > 0 ? HashMap.set(out, id, next) : HashMap.remove(out, id)
       })
     count(1)
@@ -220,35 +223,38 @@ export const editItemOf = perKey((id: StoredItem["id"]) =>
       toast.success(`Saved ${saved.sku}`)
     }),
     onRefused: dual(3, (error: ItemSaveFailure, save: ItemSave, registry: AtomRegistry.AtomRegistry): boolean =>
-      O.match(changedMeanwhile(error), {
-        onNone: () => false,
-        onSome: (now) => {
-          invalidate(catalogKeys.items)
-          const latest = encodeBoxesOf(now)
-          const retry = Result.isSuccess(latest)
-            ? {
-                action: {
-                  label: "Edit again",
-                  onClick: editAgain({
-                    registry,
-                    editor: ItemEditorState.State.cases.Open.make({
-                      base: now,
-                      opened: latest.success,
-                      initial: keepChangedBoxes(save.typed, save.opened, latest.success),
-                      problems: noProblems,
-                      notice: O.some(itemChangedNotice)
+      error.pipe(
+        changedMeanwhile,
+        O.match({
+          onNone: () => false,
+          onSome: (now) => {
+            invalidate(catalogKeys.items)
+            const latest = encodeBoxesOf(now)
+            const retry = Result.isSuccess(latest)
+              ? {
+                  action: {
+                    label: "Edit again",
+                    onClick: editAgain({
+                      registry,
+                      editor: ItemEditorState.State.cases.Open.make({
+                        base: now,
+                        opened: latest.success,
+                        initial: keepChangedBoxes(save.typed, save.opened, latest.success),
+                        problems: noProblems,
+                        notice: O.some(itemChangedNotice)
+                      })
                     })
-                  })
+                  }
                 }
-              }
-            : {}
-          toast.error("Changed by someone else", {
-            description: `${now.name} was changed by someone else just before you saved, so your change was not saved. Their values are showing.`,
-            ...retry
-          })
-          return true
-        }
-      })
+              : {}
+            toast.error("Changed by someone else", {
+              description: `${now.name} was changed by someone else just before you saved, so your change was not saved. Their values are showing.`,
+              ...retry
+            })
+            return true
+          }
+        })
+      )
     )
   })
 )

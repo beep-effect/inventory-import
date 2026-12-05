@@ -5,7 +5,6 @@
  *
  * @packageDocumentation
  */
-
 import * as BigDecimal from "effect/BigDecimal"
 import * as DateTime from "effect/DateTime"
 import { dual, pipe } from "effect/Function"
@@ -17,19 +16,16 @@ import * as Str from "effect/String"
 
 import * as React from "react"
 
-import { pageRuntime } from "@beep/browser/PageRuntime"
-import * as Formatters from "@beep/locale/Formatters"
-
-import { PropertyTypeKind } from "../core/DataType/DataType.values.ts"
+import type { PropertyTypeKind } from "../core/DataType/DataType.values.ts"
 import { Day } from "../core/Value/Value.model.ts"
 import type { FormatContext } from "../core/ValueFormat/index.ts"
 import {
   FormatInput,
   FormatRefused,
+  formatValue,
   NumberFormat,
   NumberFormatOptions,
-  ValueFormat,
-  formatValue
+  ValueFormat
 } from "../core/ValueFormat/index.ts"
 import { shortestFloat } from "../primitives/CellFormat.rules.ts"
 import { Drawn } from "./Kit.ts"
@@ -48,23 +44,36 @@ export const formatInputOf: {
   (value: unknown): (tag: PropertyTypeKind) => O.Option<FormatInput>
   (tag: PropertyTypeKind, value: unknown): O.Option<FormatInput>
 } = dual(2, (tag: PropertyTypeKind, value: unknown): O.Option<FormatInput> => {
-  const numeric = () => (P.isNumber(value) ? number(BigDecimal.fromNumber(value)) : O.none())
-  return PropertyTypeKind.match(tag, {
-    Byte: numeric,
-    Short: numeric,
-    Integer: numeric,
-    Double: numeric,
-    Float: () => (P.isNumber(value) ? number(BigDecimal.fromNumber(shortestFloat(value))) : O.none()),
-    Long: () => (P.isBigInt(value) ? pipe(value, BigDecimal.fromBigInt, O.some, number) : numeric()),
-    Decimal: () => (BigDecimal.isBigDecimal(value) ? pipe(value, O.some, number) : O.none()),
-    Date: () => O.map(S.decodeUnknownOption(Day)(value), (day) => FormatInput.cases.Day.make({ value: day })),
-    Timestamp: () =>
-      DateTime.isDateTime(value) ? FormatInput.cases.Instant.makeOption({ value: DateTime.toUtc(value) }) : O.none(),
-    Boolean: () => (P.isBoolean(value) ? FormatInput.cases.Flag.makeOption({ value }) : O.none()),
-    String: () => (P.isString(value) ? FormatInput.cases.Text.makeOption({ value }) : O.none()),
-    Array: O.none,
-    Struct: O.none
-  })
+  switch (tag) {
+    case "Byte":
+    case "Short":
+    case "Integer":
+    case "Double":
+      return P.isNumber(value) ? number(BigDecimal.fromNumber(value)) : O.none()
+    case "Float":
+      return P.isNumber(value) ? number(BigDecimal.fromNumber(shortestFloat(value))) : O.none()
+    case "Long":
+      return P.isBigInt(value)
+        ? pipe(value, BigDecimal.fromBigInt, O.some, number)
+        : P.isNumber(value)
+          ? number(BigDecimal.fromNumber(value))
+          : O.none()
+    case "Decimal":
+      return BigDecimal.isBigDecimal(value) ? pipe(value, O.some, number) : O.none()
+    case "Date":
+      return O.map(S.decodeUnknownOption(Day)(value), (day) => FormatInput.cases.Day.make({ value: day }))
+    case "Timestamp":
+      return DateTime.isDateTime(value)
+        ? O.some(FormatInput.cases.Instant.make({ value: DateTime.toUtc(value) }))
+        : O.none()
+    case "Boolean":
+      return P.isBoolean(value) ? O.some(FormatInput.cases.Flag.make({ value })) : O.none()
+    case "String":
+      return P.isString(value) ? O.some(FormatInput.cases.Text.make({ value })) : O.none()
+    case "Array":
+    case "Struct":
+      return O.none()
+  }
 })
 
 // A sibling's text: a text, or a present option of one; an empty text is none (PF1, in `siblingText`).
@@ -82,7 +91,7 @@ export interface ReaderSettings {
   readonly now: DateTime.Utc
 }
 
-const readerZone = DateTime.zoneMakeLocal().id
+const readerZone = new Intl.DateTimeFormat("en-US").resolvedOptions().timeZone
 
 /**
  * The settings of whoever reads the screen: en-US, as every cell of the app is written, the browser's zone, and the
@@ -90,11 +99,7 @@ const readerZone = DateTime.zoneMakeLocal().id
  *
  * @category constructors
  */
-export const readerSettings = (now?: DateTime.Utc): ReaderSettings => ({
-  locale: Formatters.englishUnitedStates,
-  zone: readerZone,
-  now: P.isUndefined(now) ? pageRuntime().runSync(DateTime.now) : now
-})
+export const readerSettings = (): ReaderSettings => ({ locale: "en-US", zone: readerZone, now: DateTime.nowUnsafe() })
 
 /**
  * The context a rule prints in for one row: the reader's settings, and each sibling read from the row by name.
@@ -164,25 +169,18 @@ const decimalsOf = (input: FormatInput): number =>
 
 // A rule's settings widened to show `digits` decimals where the rule caps none (Intl's own cap is 3, a currency's its
 // minor unit), never fewer than the rule's own minimum or `least`. A rule that caps the digits keeps its cap.
-const widened: {
-  (digits: number, least: number): (options: NumberFormatOptions) => NumberFormatOptions
-  (options: NumberFormatOptions, digits: number, least: number): NumberFormatOptions
-} = dual(3, (options: NumberFormatOptions, digits: number, least: number): NumberFormatOptions =>
+const widened = (options: NumberFormatOptions, digits: number, least: number): NumberFormatOptions =>
   O.isSome(options.maximumFractionDigits) || O.isSome(options.maximumSignificantDigits)
     ? options
     : NumberFormatOptions.make({
         ...options,
-        maximumFractionDigits: O.some(
-          Math.min(
-            100,
-            O.match(options.minimumFractionDigits, {
-              onNone: () => Math.max(digits, least),
-              onSome: (minimum) => Math.max(digits, minimum)
-            })
-          )
+        maximumFractionDigits: options.minimumFractionDigits.pipe(
+          O.getOrElse(() => least),
+          (minimum) => Math.max(digits, minimum),
+          (digitsToShow) => Math.min(100, digitsToShow),
+          O.some
         )
       })
-)
 
 /**
  * A number rule that shows every digit a total holds: Standard, Currency, a unit and an affix print with as many
@@ -192,51 +190,43 @@ const widened: {
  * @category formatting
  */
 export const everyDigit: {
-  (value: FormatInput): (rule: ValueFormat) => ValueFormat
-  (rule: ValueFormat, value: FormatInput): ValueFormat
-} = dual(2, (rule: ValueFormat, value: FormatInput): ValueFormat => {
+  (input: FormatInput): (rule: ValueFormat) => ValueFormat
+  (rule: ValueFormat, input: FormatInput): ValueFormat
+} = dual(2, (rule: ValueFormat, input: FormatInput): ValueFormat => {
   if (!ValueFormat.guards.Number(rule)) return rule
-  const digits = decimalsOf(value)
+  const digits = decimalsOf(input)
   const number = rule.format
   const remade = (format: NumberFormat) => ValueFormat.cases.Number.make({ format })
-  return NumberFormat.matchOrElse(
-    number,
-    {
-      Standard: (format) =>
-        remade(
-          NumberFormat.cases.Standard.make({
-            ...format,
-            baseFormatOptions: widened(format.baseFormatOptions, digits, 0)
-          })
-        ),
-      Currency: (format) =>
-        remade(
-          NumberFormat.cases.Currency.make({
-            ...format,
-            baseFormatOptions: widened(format.baseFormatOptions, digits, 2)
-          })
-        ),
-      StandardUnit: (format) =>
-        remade(
-          NumberFormat.cases.StandardUnit.make({
-            ...format,
-            baseFormatOptions: widened(format.baseFormatOptions, digits, 0)
-          })
-        ),
-      CustomUnit: (format) =>
-        remade(
-          NumberFormat.cases.CustomUnit.make({
-            ...format,
-            baseFormatOptions: widened(format.baseFormatOptions, digits, 0)
-          })
-        ),
-      Affix: (format) =>
-        remade(
-          NumberFormat.cases.Affix.make({ ...format, baseFormatOptions: widened(format.baseFormatOptions, digits, 0) })
-        )
-    },
-    () => rule
-  )
+  switch (number.type) {
+    case "Standard":
+      return remade(
+        NumberFormat.cases.Standard.make({ ...number, baseFormatOptions: widened(number.baseFormatOptions, digits, 0) })
+      )
+    case "Currency":
+      return remade(
+        NumberFormat.cases.Currency.make({ ...number, baseFormatOptions: widened(number.baseFormatOptions, digits, 2) })
+      )
+    case "StandardUnit":
+      return remade(
+        NumberFormat.cases.StandardUnit.make({
+          ...number,
+          baseFormatOptions: widened(number.baseFormatOptions, digits, 0)
+        })
+      )
+    case "CustomUnit":
+      return remade(
+        NumberFormat.cases.CustomUnit.make({
+          ...number,
+          baseFormatOptions: widened(number.baseFormatOptions, digits, 0)
+        })
+      )
+    case "Affix":
+      return remade(
+        NumberFormat.cases.Affix.make({ ...number, baseFormatOptions: widened(number.baseFormatOptions, digits, 0) })
+      )
+    default:
+      return rule
+  }
 })
 
 /**

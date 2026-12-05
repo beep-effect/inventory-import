@@ -7,13 +7,12 @@
  *
  * @packageDocumentation
  */
-
 import { useAtom, useAtomMount, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
-import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Atom from "effect/reactivity/Atom"
 
 import { cn } from "cn"
 import { CalendarIcon, ChevronsUpDown, GripVertical, ListFilter, Trash2 } from "lucide-react"
@@ -54,31 +53,64 @@ import {
   SortableOverlay
 } from "@inventory/ui/components/sortable"
 
-import type { ConditionOperator, Join } from "../table/Condition.ts"
-import { ConditionKind, NoValueOperator, SeveralValueOperator, TwoValueOperator } from "../table/Condition.ts"
+import type { ConditionKind, ConditionOperator, Join } from "../table/Condition.ts"
+import { NoValueOperator, SeveralValueOperator, TwoValueOperator } from "../table/Condition.ts"
 import { draftOf, textsFor } from "../table/FilterMenu.rules.ts"
 import type { FilterMenuRow } from "../table/FilterMenu.ts"
 import type { RowDraft } from "../table/FilterMenu.ts"
-import { formatFacetCount } from "./CellFormat.rules.ts"
-import {
-  FilterSelector,
-  activeSelectorOf,
-  filterOpenOf,
-  filterShortcutOf,
-  filterTriggerOf
-} from "./DataTableFilterMenu.atoms.ts"
 import { DataTableRangeFilter } from "./DataTableRangeFilter.component.tsx"
-import { getIsEditableTarget, getIsRemoveKey } from "./MenuKeys.rules.ts"
-import { joinWords } from "./QueryWords.data.ts"
+import { getIsEditableTarget, getIsRemoveKey, getIsTableShortcutTarget } from "./MenuKeys.rules.ts"
 import { dateOfDay, dayOfDate, daysLabel } from "./RangeFilter.rules.ts"
 import { readerLocale } from "./ReaderLocale.atoms.ts"
+
+const FILTER_SHORTCUT_KEY = "f"
 
 // The pause after the last key before a typed value filters the rows, as today's table waits (`use-data-table.ts`).
 const TYPING_PAUSE_MS = 300
 
+type FilterSelector = "field" | "operator" | "value"
+
 const isNoValue = S.is(NoValueOperator)
 const isSeveral = S.is(SeveralValueOperator)
 const isTwo = S.is(TwoValueOperator)
+
+/** Whether one filter menu on screen is open, made for each menu (its `useId`). */
+const menuOpen = Atom.family((_instance: string) => Atom.make(false))
+
+/** One filter menu's trigger button, set by the button's ref. */
+const menuTrigger = Atom.family((_instance: string) => Atom.make<HTMLButtonElement | null>(null))
+
+/**
+ * Ctrl+Shift+F opens and closes one filter menu, from anywhere in its table (or the page, when its table is the
+ * first): the listener is on the window while the menu is on screen, and goes with the atom. A disabled trigger takes
+ * no shortcut, as today's `disabled` prop.
+ */
+const menuShortcut = Atom.family((instance: string) =>
+  Atom.readable((get) => {
+    const registry = get.registry
+    function onKeyDown(event: KeyboardEvent) {
+      const trigger = registry.get(menuTrigger(instance))
+      if (trigger?.disabled === true) return
+      const open = registry.get(menuOpen(instance))
+      if (!open && !getIsTableShortcutTarget(trigger, event.target)) {
+        return
+      }
+      if (getIsEditableTarget(event.target)) return
+      if (Str.toLowerCase(event.key) !== FILTER_SHORTCUT_KEY || !(event.ctrlKey || event.metaKey) || !event.shiftKey) {
+        return
+      }
+
+      event.preventDefault()
+      registry.set(menuOpen(instance), !open)
+    }
+
+    window.addEventListener("keydown", onKeyDown)
+    get.addFinalizer(() => window.removeEventListener("keydown", onKeyDown))
+  })
+)
+
+/** Which of one filter row's lists is open, made for each row (its `useId`). */
+const activeSelectorOf = Atom.family((_instance: string) => Atom.make<FilterSelector | null>(null))
 
 /**
  * One value a list offers: the key it is picked by, its words and how many rows it would show.
@@ -98,7 +130,7 @@ export interface FilterMenuOption {
  * @category models
  */
 export interface FilterMenuColumn {
-  readonly id: RowDraft["property"]
+  readonly id: string
   readonly label: string
   readonly kind: ConditionKind
   readonly operators: A.NonEmptyReadonlyArray<{ readonly value: ConditionOperator; readonly label: string }>
@@ -117,7 +149,7 @@ export interface DataTableFilterMenuProps {
   readonly disabled?: boolean
   readonly align?: "start" | "center" | "end"
   readonly onAdd: () => void
-  readonly onChange: (change: { readonly key: string; readonly draft: RowDraft }) => void
+  readonly onChange: (key: string, draft: RowDraft) => void
   readonly onRemove: (key: string) => void
   readonly onReorder: (rows: ReadonlyArray<FilterMenuRow>) => void
   readonly onJoin: (join: Join) => void
@@ -146,10 +178,10 @@ export const DataTableFilterMenu = ({
   const id = React.useId()
   const labelId = React.useId()
   const descriptionId = React.useId()
-  const [open, setOpen] = useAtom(filterOpenOf(id))
-  const setTrigger = useAtomSet(filterTriggerOf(id))
+  const [open, setOpen] = useAtom(menuOpen(id))
+  const setTrigger = useAtomSet(menuTrigger(id))
   const addButtonRef = React.useRef<HTMLButtonElement>(null)
-  useAtomMount(filterShortcutOf(id))
+  useAtomMount(menuShortcut(id))
 
   const hasFilters = A.isReadonlyArrayNonEmpty(filters)
 
@@ -159,11 +191,11 @@ export const DataTableFilterMenu = ({
   }
 
   function onTriggerKeyDown(event: React.KeyboardEvent<HTMLButtonElement>) {
-    const lastFilter = A.last(filters)
-    if (O.isNone(lastFilter) || !getIsRemoveKey(event)) return
+    const lastFilter = O.getOrUndefined(A.last(filters))
+    if (lastFilter === undefined || !getIsRemoveKey(event)) return
 
     event.preventDefault()
-    onFilterRemove(lastFilter.value.key)
+    onFilterRemove(lastFilter.key)
   }
 
   return (
@@ -258,7 +290,7 @@ interface DataTableFilterItemProps {
   readonly joinOperator: Join
   readonly columns: ReadonlyArray<FilterMenuColumn>
   readonly onJoinOperatorChange: (value: Join) => void
-  readonly onFilterUpdate: (change: { readonly key: string; readonly draft: RowDraft }) => void
+  readonly onFilterUpdate: (key: string, draft: RowDraft) => void
   readonly onFilterRemove: (key: string) => void
 }
 
@@ -274,8 +306,9 @@ function DataTableFilterItem({
 }: DataTableFilterItemProps) {
   const [activeSelector, setActiveSelector] = useAtom(activeSelectorOf(React.useId()))
 
-  const draftOption = draftOf(filter)
-  const columnOption = O.flatMap(draftOption, (draft) => A.findFirst(columns, (column) => column.id === draft.property))
+  const draft = O.getOrUndefined(draftOf(filter))
+  const column =
+    draft === undefined ? undefined : O.getOrUndefined(A.findFirst(columns, (column) => column.id === draft.property))
 
   function getSelectorProps(selector: FilterSelector) {
     return {
@@ -285,7 +318,7 @@ function DataTableFilterItem({
   }
 
   function onItemKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
-    if (P.isNotNull(activeSelector) || getIsEditableTarget(event.target)) return
+    if (activeSelector !== null || getIsEditableTarget(event.target)) return
     if (!getIsRemoveKey(event)) return
 
     event.preventDefault()
@@ -304,7 +337,7 @@ function DataTableFilterItem({
   )
 
   // A condition no row of this menu writes (a quick filter's value with "Not set"): said, and removed only.
-  if (O.isNone(draftOption) || O.isNone(columnOption)) {
+  if (draft === undefined || column === undefined) {
     return (
       <SortableItem id={filterItemId} value={filter.key} asChild>
         <div
@@ -337,8 +370,6 @@ function DataTableFilterItem({
     )
   }
 
-  const { value: draft } = draftOption
-  const { value: column } = columnOption
   const label = column.label
 
   return (
@@ -356,7 +387,7 @@ function DataTableFilterItem({
           columns={columns}
           listboxId={`${filterItemId}-field-listbox`}
           onFilterUpdate={onFilterUpdate}
-          {...getSelectorProps(FilterSelector.Enum.Field)}
+          {...getSelectorProps("field")}
         />
         <FilterOperatorSelector
           filterKey={filter.key}
@@ -365,7 +396,7 @@ function DataTableFilterItem({
           label={label}
           listboxId={`${filterItemId}-operator-listbox`}
           onFilterUpdate={onFilterUpdate}
-          {...getSelectorProps(FilterSelector.Enum.Operator)}
+          {...getSelectorProps("operator")}
         />
         <div className="w-full min-w-0 max-md:col-span-3 max-md:col-start-2 max-md:row-start-3">
           <FilterValueInput
@@ -374,7 +405,7 @@ function DataTableFilterItem({
             column={column}
             inputId={`${filterItemId}-input`}
             onFilterUpdate={onFilterUpdate}
-            {...getSelectorProps(FilterSelector.Enum.Value)}
+            {...getSelectorProps("value")}
           />
         </div>
         <Button
@@ -396,6 +427,9 @@ function DataTableFilterItem({
     </SortableItem>
   )
 }
+
+// The join's words as today's menu shows them.
+const joinWords: { readonly [K in Join]: string } = { And: "and", Or: "or" }
 
 interface FilterJoinOperatorProps {
   readonly index: number
@@ -435,7 +469,7 @@ interface FilterSelectorProps {
   readonly filterKey: string
   readonly open: boolean
   readonly onOpenChange: (open: boolean) => void
-  readonly onFilterUpdate: (change: { readonly key: string; readonly draft: RowDraft }) => void
+  readonly onFilterUpdate: (key: string, draft: RowDraft) => void
 }
 
 interface FilterFieldSelectorProps extends FilterSelectorProps {
@@ -446,7 +480,7 @@ interface FilterFieldSelectorProps extends FilterSelectorProps {
 
 // The row a column starts with, as today's `getDefaultFilter`: its first comparison and no value.
 const defaultDraft = (column: FilterMenuColumn): RowDraft => ({
-  property: column.id,
+  property: column.id as RowDraft["property"],
   operator: A.headNonEmpty(column.operators).value,
   texts: []
 })
@@ -467,9 +501,9 @@ function FilterFieldSelector({
       onOpenChange={onOpenChange}
       value={column.id}
       onValueChange={(columnId) => {
-        const next = A.findFirst(columns, (candidate) => candidate.id === columnId)
-        if (O.isSome(next)) {
-          onFilterUpdate({ key: filterKey, draft: defaultDraft(next.value) })
+        const next = O.getOrUndefined(A.findFirst(columns, (candidate) => candidate.id === columnId))
+        if (next !== undefined) {
+          onFilterUpdate(filterKey, defaultDraft(next))
         }
       }}
     >
@@ -519,14 +553,14 @@ function FilterOperatorSelector({
   onOpenChange,
   onFilterUpdate
 }: FilterOperatorSelectorProps) {
-  const chosen = A.findFirst(column.operators, (operator) => operator.value === draft.operator)
+  const chosen = O.getOrUndefined(A.findFirst(column.operators, (operator) => operator.value === draft.operator))
   return (
     <Select
       open={open}
       onOpenChange={onOpenChange}
       value={draft.operator}
       onValueChange={(operator: ConditionOperator) =>
-        onFilterUpdate({ key: filterKey, draft: { ...draft, operator, texts: textsFor(draft.texts, operator) } })
+        onFilterUpdate(filterKey, { ...draft, operator, texts: textsFor(draft.texts, operator) })
       }
     >
       <SelectTrigger
@@ -535,7 +569,7 @@ function FilterOperatorSelector({
         className="w-32 lowercase max-md:col-span-3 max-md:col-start-2 max-md:row-start-2 max-md:w-full"
       >
         <div className="truncate">
-          <SelectValue placeholder={O.isSome(chosen) ? chosen.value.label : draft.operator} />
+          <SelectValue placeholder={chosen?.label ?? draft.operator} />
         </div>
       </SelectTrigger>
       <SelectContent id={listboxId}>
@@ -580,8 +614,8 @@ function FilterValueInput(props: FilterValueInputProps) {
           label={column.label}
           inputId={inputId}
           bounds={O.none()}
-          value={[A.join(O.toArray(A.get(draft.texts, 0)), ""), A.join(O.toArray(A.get(draft.texts, 1)), "")]}
-          onChange={(value) => onFilterUpdate({ key: filterKey, draft: { ...draft, texts: value } })}
+          value={[O.getOrElse(A.get(draft.texts, 0), () => ""), O.getOrElse(A.get(draft.texts, 1), () => "")]}
+          onChange={(value) => onFilterUpdate(filterKey, { ...draft, texts: value })}
         />
       )
     }
@@ -608,7 +642,7 @@ function FilterValueInput(props: FilterValueInputProps) {
 // One typed value, filtering after today's pause; keyed by its field and comparison where it is drawn.
 function TypedFilterValue({ filterKey, draft, column, inputId, onFilterUpdate }: FilterValueInputProps) {
   const pause = useAtomValue(oneTimer(React.useId()))
-  const isText = ConditionKind.is.Text(column.kind)
+  const isText = column.kind === "Text"
   return (
     <Input
       id={inputId}
@@ -616,10 +650,10 @@ function TypedFilterValue({ filterKey, draft, column, inputId, onFilterUpdate }:
       aria-label={`${column.label} filter value`}
       inputMode={isText ? undefined : "numeric"}
       placeholder="Enter a value..."
-      defaultValue={A.join(O.toArray(A.get(draft.texts, 0)), "")}
+      defaultValue={O.getOrUndefined(A.get(draft.texts, 0))}
       onChange={(event) => {
         const text = event.target.value
-        pause.start(() => onFilterUpdate({ key: filterKey, draft: { ...draft, texts: [text] } }), TYPING_PAUSE_MS)
+        pause.start(() => onFilterUpdate(filterKey, { ...draft, texts: [text] }), TYPING_PAUSE_MS)
       }}
     />
   )
@@ -642,8 +676,8 @@ function BooleanFilterValue({
       onOpenChange={onOpenChange}
       // Controlled from the start: "" shows the placeholder, where today's undefined made the select uncontrolled
       // until a value was chosen (React warned of the change).
-      value={A.join(O.toArray(A.get(draft.texts, 0)), "")}
-      onValueChange={(value) => onFilterUpdate({ key: filterKey, draft: { ...draft, texts: [value] } })}
+      value={O.getOrElse(A.get(draft.texts, 0), () => "")}
+      onValueChange={(value) => onFilterUpdate(filterKey, { ...draft, texts: [value] })}
     >
       <SelectTrigger
         id={inputId}
@@ -705,7 +739,7 @@ function SelectFilterValue({
     <FacetedItem key={option.value} value={option.value}>
       <bdi className="flex-1 truncate">{option.label}</bdi>
       <FacetedItemIndicator>
-        {P.isUndefined(option.count) ? undefined : formatFacetCount(option.count)}
+        {option.count === undefined ? undefined : option.count.toLocaleString()}
       </FacetedItemIndicator>
     </FacetedItem>
   ))
@@ -715,9 +749,7 @@ function SelectFilterValue({
       open={open}
       onOpenChange={onOpenChange}
       value={A.fromIterable(draft.texts)}
-      onValueChange={(value) =>
-        onFilterUpdate({ key: filterKey, draft: { ...draft, texts: P.isUndefined(value) ? [] : value } })
-      }
+      onValueChange={(value) => onFilterUpdate(filterKey, { ...draft, texts: value ?? [] })}
       items={items}
       multiple
     >
@@ -729,10 +761,8 @@ function SelectFilterValue({
       onOpenChange={onOpenChange}
       // Controlled when empty too, as today's (its value is then ""): undefined made the list keep its own last pick,
       // so a value unticked showed again.
-      value={A.join(O.toArray(A.get(draft.texts, 0)), "")}
-      onValueChange={(value) =>
-        onFilterUpdate({ key: filterKey, draft: { ...draft, texts: P.isUndefined(value) ? [] : [value] } })
-      }
+      value={O.getOrElse(A.get(draft.texts, 0), () => "")}
+      onValueChange={(value) => onFilterUpdate(filterKey, { ...draft, texts: value === undefined ? [] : [value] })}
       items={items}
     >
       {faceted(options)}
@@ -755,8 +785,8 @@ function DateFilterValue({
   const label = column.label
   const startDay = O.filter(A.get(draft.texts, 0), Str.isNonEmpty)
   const endDay = O.filter(A.get(draft.texts, 1), Str.isNonEmpty)
-  const startDate = O.flatMap(startDay, dateOfDay)
-  const endDate = O.flatMap(endDay, dateOfDay)
+  const startDate = startDay.pipe(O.flatMap(dateOfDay), O.getOrUndefined)
+  const endDate = endDay.pipe(O.flatMap(dateOfDay), O.getOrUndefined)
   const dayText = O.map(startDay, (from) => daysLabel(from, isTwo(draft.operator) ? endDay : O.none(), locale))
 
   return (
@@ -767,10 +797,10 @@ function DateFilterValue({
           aria-controls={listboxId}
           aria-label={`${label} date filter`}
           variant="outline"
-          className={cn("w-full justify-start text-start", O.isNone(startDate) && "text-muted-foreground")}
+          className={cn("w-full justify-start text-start", startDate === undefined && "text-muted-foreground")}
         >
           <CalendarIcon />
-          <bdi className="truncate">{O.isSome(dayText) ? dayText.value : "Pick a date"}</bdi>
+          <bdi className="truncate">{O.getOrElse(dayText, () => "Pick a date")}</bdi>
         </Button>
       </PopoverTrigger>
       <PopoverContent dir={dir} id={listboxId} align="start" className="w-auto p-0">
@@ -780,23 +810,17 @@ function DateFilterValue({
             autoFocus
             captionLayout="dropdown"
             mode="range"
-            selected={
-              O.isNone(startDate)
-                ? undefined
-                : { from: startDate.value, to: O.isSome(endDate) ? endDate.value : undefined }
-            }
+            selected={startDate === undefined ? undefined : { from: startDate, to: endDate }}
             onSelect={(range) =>
-              onFilterUpdate({
-                key: filterKey,
-                draft: {
-                  ...draft,
-                  texts: P.isUndefined(range)
+              onFilterUpdate(filterKey, {
+                ...draft,
+                texts:
+                  range === undefined
                     ? []
                     : [
-                        P.isUndefined(range.from) ? "" : dayOfDate(range.from),
-                        P.isUndefined(range.to) ? "" : dayOfDate(range.to)
+                        range.from === undefined ? "" : dayOfDate(range.from),
+                        range.to === undefined ? "" : dayOfDate(range.to)
                       ]
-                }
               })
             }
           />
@@ -806,12 +830,9 @@ function DateFilterValue({
             autoFocus
             captionLayout="dropdown"
             mode="single"
-            selected={O.isSome(startDate) ? startDate.value : undefined}
+            selected={startDate}
             onSelect={(date) => {
-              onFilterUpdate({
-                key: filterKey,
-                draft: { ...draft, texts: P.isUndefined(date) ? [] : [dayOfDate(date)] }
-              })
+              onFilterUpdate(filterKey, { ...draft, texts: date === undefined ? [] : [dayOfDate(date)] })
               onOpenChange(false)
             }}
           />

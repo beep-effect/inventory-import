@@ -242,9 +242,9 @@ export const affectsVerdict = (input: AffectsInput): AffectsVerdict => {
         })
       ],
       onNone: () =>
-        O.match(
-          O.filter(ownerOf(input.packages)(file), (pkg) => A.contains(reached, pkg.name)),
-          {
+        ownerOf(input.packages)(file).pipe(
+          O.filter((pkg) => A.contains(reached, pkg.name)),
+          O.match({
             onNone: () => [],
             onSome: (pkg) => [
               AffectsMatch.make({
@@ -254,7 +254,7 @@ export const affectsVerdict = (input: AffectsInput): AffectsVerdict => {
                   : `${pkg.name}, which a subject depends on`
               })
             ]
-          }
+          })
         )
     })
   )

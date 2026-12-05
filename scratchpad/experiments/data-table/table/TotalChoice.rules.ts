@@ -5,14 +5,13 @@
  *
  * @packageDocumentation
  */
-
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 
 import type { PropertyMetricKind } from "../core/Aggregation/Aggregation.model.ts"
 import type { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
-import { NumberFormat, PropertyOrConstant, ValueFormat } from "../core/ValueFormat/ValueFormat.model.ts"
+import type { PropertyOrConstant, ValueFormat } from "../core/ValueFormat/ValueFormat.model.ts"
 import { groups } from "./Group.rules.ts"
 import { GroupLevel } from "./Group.ts"
 import type { ResolvedColumn } from "./Resolve.ts"
@@ -41,7 +40,7 @@ export const calculationsOf = (metrics: ReadonlyArray<PropertyMetricKind>): A.No
   )
 
 const siblingOf = (text: PropertyOrConstant): O.Option<PropertyApiName> =>
-  PropertyOrConstant.guards.PropertyType(text) ? O.some(text.propertyApiName) : O.none()
+  text.type === "PropertyType" ? O.some(text.propertyApiName) : O.none()
 
 /**
  * The sibling a format reads its unit from: a unit's or a currency's, when it is read from the row; none for a constant
@@ -50,17 +49,17 @@ const siblingOf = (text: PropertyOrConstant): O.Option<PropertyApiName> =>
  * @category getters
  */
 export const unitSiblingOf = (format: ValueFormat): O.Option<PropertyApiName> => {
-  if (!ValueFormat.guards.Number(format)) return O.none()
+  if (format.type !== "Number") return O.none()
   const number = format.format
-  return NumberFormat.matchOrElse(
-    number,
-    {
-      CustomUnit: ({ unit }) => siblingOf(unit),
-      StandardUnit: ({ unit }) => siblingOf(unit),
-      Currency: ({ currencyCode }) => siblingOf(currencyCode)
-    },
-    O.none
-  )
+  switch (number.type) {
+    case "CustomUnit":
+    case "StandardUnit":
+      return siblingOf(number.unit)
+    case "Currency":
+      return siblingOf(number.currencyCode)
+    default:
+      return O.none()
+  }
 }
 
 /**
@@ -106,14 +105,15 @@ export const summaryRequestOf: {
   return SummaryRequest.make({
     totals: A.getSomes(
       A.map(shown, ({ viewed, column }) =>
-        O.map(
-          O.filter(viewed.total, (total) => offers(column, total)),
-          (calculation) =>
+        viewed.total.pipe(
+          O.filter((total) => offers(column, total)),
+          O.map((calculation) =>
             TotalRequest.make({
               property: viewed.property,
               calculation,
               unit: O.flatMap(column.format, unitSiblingOf)
             })
+          )
         )
       )
     ),

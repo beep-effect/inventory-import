@@ -110,7 +110,7 @@ export const trialMail = ({
             O.all({
               from: O.liftPredicate(from, hasText),
               recipient: O.filter(to, hasText),
-              key: O.map(O.filter(key, hasText), Redacted.make),
+              key: key.pipe(O.filter(hasText), O.map(Redacted.make)),
               http: O.fromUndefinedOr(http)
             }),
             resendDelivery

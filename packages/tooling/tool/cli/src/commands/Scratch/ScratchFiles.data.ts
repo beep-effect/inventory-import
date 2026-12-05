@@ -1,7 +1,8 @@
 /**
  * The scratchpad's own configuration, kept here: `scratch new` writes a file that is missing, `scratch check` names one
- * that differs, and the slow test of the templates builds its scratchpad from these texts. The scratchpad has its own lockfile.
- * The CLI writes package.json only when missing because experiments can add their own libraries.
+ * that differs, and the slow test of the templates builds its scratchpad from these texts. The diagnostics gate also
+ * checks the scratchpad, which has its own lockfile. The CLI writes package.json only when missing because
+ * experiments can add their own libraries.
  *
  * @packageDocumentation
  */
@@ -53,7 +54,10 @@ export const scratchpadFiles: ReadonlyArray<TemplateFile> = [
     name: "tsconfig.json",
     text: lines([
       "{",
-      "  // The repository compiler and Effect diagnostics cover every experiment and scratchpad configuration file.",
+      "  // One project for every experiment: the repository's profile with nothing turned off, so the type-checker and the",
+      "  // Effect diagnostics say of an experiment what they would say of a package. Both the configs law and `bun run beep scratch check`",
+      "  // read it. An experiment may draw a screen, so the browser's types and JSX are on. The scratchpad's own configuration",
+      "  // files are in it too: the experiments' isolation (their port, their cache) rests on them.",
       '  "extends": "../tsconfig.base.json",',
       '  "$schema": "../node_modules/@effect/tsgo/schema.json",',
       '  "compilerOptions": {',

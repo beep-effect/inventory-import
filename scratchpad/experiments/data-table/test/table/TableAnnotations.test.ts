@@ -198,7 +198,7 @@ describe("a row's default table annotations", () => {
   })
 
   it("materializes the Every type annotations with the builder's complete opening, offers and drawings", () => {
-    const definition = Result.getOrThrow(definitionFromAnnotations(EveryTypeRow, keep))
+    const definition = EveryTypeRow.pipe(definitionFromAnnotations(keep), Result.getOrThrow)
     const fromFields = materialize(definition, Result.getOrThrow(everyTypeMetadata), everyTypeKit)
     const builder = Result.getOrThrow(everyTypeTable)
     expect(shape(definition)).toEqual(shape(builder.definition))
@@ -216,7 +216,7 @@ layer(scratchItemsLayer)("the annotated Items view", (it) => {
   it.effect(
     "draws both sample files with the builder's headings, format rules and offers",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RpcClientError.RpcClientError, Internals | Scope.Scope> {
-      const definition = Result.getOrThrow(definitionFromAnnotations(AnnotatedItemRow, itemsTableKeep))
+      const definition = AnnotatedItemRow.pipe(definitionFromAnnotations(itemsTableKeep), Result.getOrThrow)
       const metadata = Result.getOrThrow(
         Metadata.fromSchema(AnnotatedItemRow, experimentKit.valueTypes, {
           primaryKey: "id",

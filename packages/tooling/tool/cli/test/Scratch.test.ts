@@ -344,7 +344,7 @@ describe("scratch", () => {
         Effect.gen(function* () {
           const repo = yield* Repo
           yield* repo.remove(repo.join(repo.root, "scratchpad", "vitest.config.ts"))
-          const before = yield* Effect.map(scratchCheck(types, included), render(scratchSentence))
+          const before = yield* types.pipe(scratchCheck(included), Effect.map(render(scratchSentence)))
           yield* scratchNew({ name: "idea", template: "probe", question: "" })
           const written = yield* read("scratchpad/vitest.config.ts")
           const after = yield* scratchCheck(types, included).pipe(said)
@@ -466,12 +466,9 @@ describe("scratch", () => {
             ]
           }
         ),
-        Effect.map(
-          scratchCheck(
-            marked("typed", { code: 2, output: "experiments/no-note/Idea.ts(1,1): error TS1: wrong" }),
-            included
-          ),
-          render(scratchSentence)
+        marked("typed", { code: 2, output: "experiments/no-note/Idea.ts(1,1): error TS1: wrong" }).pipe(
+          scratchCheck(included),
+          Effect.map(render(scratchSentence))
         )
       )
       const install =
@@ -990,7 +987,10 @@ describe("scratch", () => {
               options: { readonly name?: string }
             ): Effect.Effect<string, ReadonlyArray<ScratchFinding>, Repo>
           } = dual(3, (to: O.Option<string>, learned: string, { name = "idea" }: { readonly name?: string }) =>
-            Effect.map(Effect.flip(scratchEnd({ name, to, learned }, install)), (error) => error.message)
+            scratchEnd({ name, to, learned }, install).pipe(
+              Effect.flip,
+              Effect.map((error) => error.message)
+            )
           )
           const silent = yield* refused(O.none(), "  ", {})
           const nowhere = yield* refused(O.some("packages/kernel/src/gone.ts"), "x", {})
@@ -1037,10 +1037,10 @@ describe("scratch", () => {
           {}
         ),
         Effect.gen(function* () {
-          const one = yield* said(scratchTest(O.some("xlsx-dates"), run))
-          const every = yield* said(scratchTest(O.none(), run))
-          const empty = yield* Effect.map(scratchTest(O.some("empty"), run), render(scratchSentence))
-          const missing = yield* Effect.flip(scratchTest(O.some("xlsx"), run))
+          const one = yield* O.some("xlsx-dates").pipe(scratchTest(run), said)
+          const every = yield* O.none().pipe(scratchTest(run), said)
+          const empty = yield* O.some("empty").pipe(scratchTest(run), Effect.map(render(scratchSentence)))
+          const missing = yield* O.some("xlsx").pipe(scratchTest(run), Effect.flip)
           return { one, every, empty, missing: missing.message }
         })
       )

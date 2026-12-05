@@ -4,35 +4,25 @@
  * TypeScript project and reads the exports, their doc blocks, the call signatures of each (a dual's overloads and the
  * blocks on them) and the declaration each `{@link X}` resolves to (through an import alias when the name is
  * imported), and it counts the type-checker's errors on the file.
- *
- * @packageDocumentation
  */
-
 import * as A from "effect/Array"
 import * as Chunk from "effect/Chunk"
-import * as Data from "effect/Data"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
-import * as FileSystem from "effect/FileSystem"
-import * as Formatter from "effect/Formatter"
 import { pipe } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
-import * as Order from "effect/Order"
-import * as Path from "effect/Path"
 import * as PathFilter from "effect/PathFilter"
-import type * as PlatformError from "effect/PlatformError"
-import * as Result from "effect/Result"
 import * as S from "effect/Schema"
-import type * as Scope from "effect/Scope"
-import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import type { Node as MorphNode, SourceFile } from "ts-morph"
 import { Node, Project, ts } from "ts-morph"
+
+import { dirname, join, relative } from "@beep/utils/Path"
 
 /** What the probe read from one file. */
 export interface FileReading {
@@ -98,159 +88,115 @@ const ownSources = PathFilter.select(
 
 const isOwnSource = (file: string): boolean => !PathFilter.excludes(ownSources, file)
 
-class GitListFailed extends S.TaggedError<GitListFailed, { readonly brand: unique symbol }>()("GitListFailed", {
-  code: S.Finite,
-  root: S.String
-}) {}
+/** The packages under `packages/` and `apps/`: every folder with a `package.json` and a `tsconfig.json`. */
+const packageDirs = (root: string, files: ReadonlyArray<string>): ReadonlyArray<string> =>
+  pipe(
+    A.filter(files, (file) => /^(packages|apps)\/.+\/package\.json$/.test(file)),
+    A.map(dirname),
+    A.filter((dir) => ts.sys.fileExists(join(root, dir, "tsconfig.json"))),
+    A.sort((a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0))
+  )
 
-const gitFiles = Effect.fn("TsMorphProbe.gitFiles")(function* ({
-  root,
-  pathspec
-}: {
-  readonly root: string
-  readonly pathspec: ReadonlyArray<string>
-}): Effect.fn.Return<
-  ReadonlyArray<string>,
-  GitListFailed | PlatformError.PlatformError,
-  ChildProcessSpawner.ChildProcessSpawner | Scope.Scope
-> {
-  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
-  const child = yield* spawner.spawn(ChildProcess.make("git", ["-C", root, "ls-files", "-z", "--", ...pathspec]))
-  const stdout = yield* child.stdout.pipe(Stream.drainFork(child.stderr), Stream.decodeText, Stream.mkString)
-  const code = yield* child.exitCode
-  if (code !== 0) return yield* GitListFailed.make({ code, root })
-  return A.filter(Str.split(stdout, "\0"), Str.isNonEmpty)
-}, Effect.scoped)
+const vendorManifest = S.Struct({
+  files: S.Struct({ path: S.String }).pipe(S.Array, S.optionalKey)
+}).pipe(S.fromJsonString, S.decodeEffect)
+const packageVersion = S.Struct({ version: S.String }).pipe(S.fromJsonString, S.decodeEffect)
 
-const paths = S.Array(S.Struct({ path: S.String })).pipe(S.withDecodingDefaultTypeKey(Effect.succeed([])))
-const decodeVendorFiles = S.decodeEffect(S.fromJsonString(S.Struct({ files: paths })))
-const decodeProjectReferences = S.decodeUnknownEffect(S.Struct({ references: paths }))
+const kitFiles = (root: string, files: ReadonlyArray<string>) =>
+  Effect.forEach(
+    A.filter(files, (file) => /^packages\/.+\/vendor\.json$/.test(file)),
+    (manifest: string) =>
+      vendorManifest(ts.sys.readFile(join(root, manifest)) ?? "").pipe(
+        Effect.map((parsed) => A.map(parsed.files ?? [], (entry) => join(dirname(manifest), entry.path)))
+      ),
+    { concurrency: 1 }
+  ).pipe(Effect.map(A.flatten))
 
-interface ConfigWalk {
-  readonly seen: HashSet.HashSet<string>
-  readonly reverseOrder: Chunk.Chunk<string>
+interface TsConfigShape {
+  readonly references?: ReadonlyArray<{ readonly path: string }>
 }
 
 /** A tsconfig and every tsconfig it references, depth first, each once. */
-const walkProjectConfigs = Effect.fn("TsMorphProbe.walkProjectConfigs")(function* ({
-  configPath,
-  walk
-}: {
-  readonly configPath: string
-  readonly walk: ConfigWalk
-}): Effect.fn.Return<ConfigWalk, PlatformError.PlatformError | S.SchemaError, FileSystem.FileSystem | Path.Path> {
-  const fs = yield* FileSystem.FileSystem
-  const path = yield* Path.Path
-  if (HashSet.has(walk.seen, configPath) || !(yield* fs.exists(configPath))) return walk
-  const visited: ConfigWalk = {
-    seen: HashSet.add(walk.seen, configPath),
-    reverseOrder: Chunk.prepend(walk.reverseOrder, configPath)
-  }
-  const text = yield* fs.readFileString(configPath)
-  const parsed = ts.parseConfigFileTextToJson(configPath, text)
-  if (O.isSome(O.fromUndefinedOr(parsed.error))) return visited
-  const { references } = yield* decodeProjectReferences(parsed.config)
-  return yield* Effect.reduce(
-    references,
-    () => visited,
-    (state, reference) => {
-      const target = path.join(path.dirname(configPath), reference.path)
-      return walkProjectConfigs({
-        configPath: Str.endsWith(target, ".json") ? target : path.join(target, "tsconfig.json"),
-        walk: state
-      })
+const projectConfigs = (configPath: string): Iterable<string> => {
+  let seen = HashSet.empty<string>()
+  function* walk(configPath: string): Generator<string> {
+    if (HashSet.has(seen, configPath) || !ts.sys.fileExists(configPath)) return
+    seen = HashSet.add(seen, configPath)
+    const text = ts.sys.readFile(configPath) ?? ""
+    const parsed = ts.parseConfigFileTextToJson(configPath, text)
+    const config: TsConfigShape = parsed.config ?? {}
+    yield configPath
+    for (const reference of config.references ?? []) {
+      const target = join(dirname(configPath), reference.path)
+      yield* walk(Str.endsWith(".json")(target) ? target : join(target, "tsconfig.json"))
     }
-  )
-})
-
-const projectConfigs = (configPath: string) =>
-  walkProjectConfigs({ configPath, walk: { seen: HashSet.empty(), reverseOrder: Chunk.empty() } }).pipe(
-    Effect.map(({ reverseOrder }) => reverseOrder.pipe(Chunk.reverse, Chunk.toReadonlyArray))
-  )
+  }
+  // Resolve the config graph before loading any projects.
+  return A.fromIterable(walk(configPath))
+}
 
 const docBlockOf = (node: MorphNode): boolean => {
-  const holder = O.fromUndefinedOr(Node.isVariableDeclaration(node) ? node.getVariableStatement() : node)
-  return O.exists(
-    holder,
-    (declaration) => Node.isJSDocable(declaration) && A.isReadonlyArrayNonEmpty(declaration.getJsDocs())
-  )
+  const holder = Node.isVariableDeclaration(node) ? node.getVariableStatement() : node
+  return holder !== undefined && Node.isJSDocable(holder) && holder.getJsDocs().length > 0
 }
+
+const linkKinds = [ts.SyntaxKind.JSDocLink, ts.SyntaxKind.JSDocLinkCode, ts.SyntaxKind.JSDocLinkPlain]
 
 interface LinkReading {
-  readonly links: number
-  readonly resolved: number
-  readonly throughAlias: number
-  readonly elsewhere: number
-  readonly inDependency: number
-  readonly targets: ReadonlyArray<LinkTarget>
-  readonly unresolved: ReadonlyArray<string>
-  readonly withoutDeclaration: ReadonlyArray<string>
+  links: number
+  resolved: number
+  throughAlias: number
+  elsewhere: number
+  inDependency: number
+  targets: Array<LinkTarget>
+  unresolved: Array<string>
+  withoutDeclaration: Array<string>
 }
-
-type LinkResolution = Data.TaggedEnum<{
-  readonly Unresolved: { readonly text: string }
-  readonly WithoutDeclaration: { readonly text: string }
-  readonly Resolved: {
-    readonly target: LinkTarget
-    readonly isAlias: boolean
-    readonly inDependency: boolean
-    readonly elsewhere: boolean
-  }
-}>
-const LinkResolution = Data.taggedEnum<LinkResolution>()
 
 /**
  * Every `{@link X}` in the file's doc blocks and every `@see` name, read to the declaration the name means. The symbol
  * at a link's name is, for an imported name, the import alias in this file; `getAliasedSymbol` follows it to the
  * declaration, which is what the model's `DocLinkSymbol` records.
  */
-const readLinks = ({
-  file,
-  checker,
-  relative
-}: {
-  readonly file: SourceFile
-  readonly checker: ts.TypeChecker
-  readonly relative: (file: string) => string
-}): LinkReading => {
+const readLinks = (file: SourceFile, checker: ts.TypeChecker, root: string): LinkReading => {
   const here = file.getFilePath()
-  const read = (name: ts.Node): LinkResolution => {
+  const read = (name: ts.Node) => {
     const text = name.getText()
-    const symbol = O.fromUndefinedOr(checker.getSymbolAtLocation(name))
-    if (O.isNone(symbol)) return LinkResolution.Unresolved({ text })
-    const isAlias = (symbol.value.flags & ts.SymbolFlags.Alias) !== 0
-    const target = isAlias ? checker.getAliasedSymbol(symbol.value) : symbol.value
-    const declaration = O.flatMap(O.fromUndefinedOr(target.getDeclarations()), A.head)
-    if (O.isNone(declaration)) return LinkResolution.WithoutDeclaration({ text })
-    const declaredIn = declaration.value.getSourceFile().fileName
-    const path = relative(declaredIn)
+    const symbol = checker.getSymbolAtLocation(name)
+    if (symbol === undefined) return { kind: "Unresolved", text } as const
+    const isAlias = (symbol.flags & ts.SymbolFlags.Alias) !== 0
+    const target = isAlias ? checker.getAliasedSymbol(symbol) : symbol
+    const declaration = (target.getDeclarations() ?? [])[0]
+    if (declaration === undefined) return { kind: "WithoutDeclaration", text } as const
+    const declaredIn = declaration.getSourceFile().fileName
+    const path = relative(root, declaredIn)
     const inDependency = /(^|\/)node_modules\//.test(path)
-    return LinkResolution.Resolved({
+    return {
+      kind: "Resolved",
       target: { name: text, declaredIn: path },
       isAlias,
       inDependency,
       elsewhere: !inDependency && declaredIn !== here
-    })
+    } as const
   }
-  let reversedNames = Chunk.empty<ts.Node>()
+  let names = Chunk.empty<ts.Node>()
   const visit = (node: ts.Node): void => {
-    if (ts.isJSDocSeeTag(node)) {
-      const reference = O.fromUndefinedOr(node.name)
-      if (O.isSome(reference)) reversedNames = Chunk.prepend(reversedNames, reference.value.name)
+    if (node.kind === ts.SyntaxKind.JSDocSeeTag) {
+      const reference = (node as ts.JSDocSeeTag).name
+      if (reference !== undefined) names = Chunk.append(names, reference.name)
     }
-    if (ts.isJSDocLinkLike(node)) {
-      const name = O.fromUndefinedOr(node.name)
-      if (O.isSome(name)) reversedNames = Chunk.prepend(reversedNames, name.value)
+    if (linkKinds.includes(node.kind)) {
+      const link = node as ts.JSDocLink
+      if (link.name !== undefined) names = Chunk.append(names, link.name)
     }
-    // The TypeScript walker omits attached blocks. Only visit the ones owned by this node.
-    for (const doc of ts.getJSDocCommentsAndTags(node)) {
-      if (ts.isJSDoc(doc) && doc.parent === node) visit(doc)
-    }
+    // A doc block's nodes are reached through `jsDoc`, which `forEachChild` does not walk.
+    const docs = (node as { jsDoc?: ReadonlyArray<ts.Node> }).jsDoc
+    if (docs !== undefined) for (const doc of docs) visit(doc)
     ts.forEachChild(node, visit)
   }
   visit(file.compilerNode)
-  const links = reversedNames.pipe(Chunk.reverse, Chunk.toReadonlyArray, A.map(read))
-  const resolved = A.filter(links, LinkResolution.$is("Resolved"))
+  const links = names.pipe(Chunk.toReadonlyArray, A.map(read))
+  const resolved = A.filter(links, (link) => link.kind === "Resolved")
   return {
     links: links.length,
     resolved: resolved.length,
@@ -258,22 +204,18 @@ const readLinks = ({
     inDependency: A.filter(resolved, (link) => link.inDependency).length,
     elsewhere: A.filter(resolved, (link) => link.elsewhere).length,
     targets: A.map(resolved, (link) => link.target),
-    unresolved: A.map(A.filter(links, LinkResolution.$is("Unresolved")), (link) => link.text),
-    withoutDeclaration: A.map(A.filter(links, LinkResolution.$is("WithoutDeclaration")), (link) => link.text)
+    unresolved: A.map(
+      A.filter(links, (link) => link.kind === "Unresolved"),
+      (link) => link.text
+    ),
+    withoutDeclaration: A.map(
+      A.filter(links, (link) => link.kind === "WithoutDeclaration"),
+      (link) => link.text
+    )
   }
 }
 
-const readFile = ({
-  file,
-  project,
-  projectName,
-  relative
-}: {
-  readonly file: SourceFile
-  readonly project: Project
-  readonly projectName: string
-  readonly relative: (file: string) => string
-}): FileReading => {
+const readFile = (file: SourceFile, project: Project, projectName: string, root: string): FileReading => {
   const checker = project.getTypeChecker().compilerObject
   const readings = A.map(
     A.filter(
@@ -283,37 +225,29 @@ const readFile = ({
     (declaration) => {
       const withBlock = docBlockOf(declaration)
       const callSignatures = declaration.getType().getCallSignatures()
-      const initializer = Node.isVariableDeclaration(declaration)
-        ? O.fromUndefinedOr(declaration.getInitializer())
-        : O.none()
-      const dual = O.exists(
-        initializer,
-        (call) => Node.isCallExpression(call) && call.getExpression().getText() === "dual"
-      )
-      const signatureCount = callSignatures.length
+      const initializer = Node.isVariableDeclaration(declaration) ? declaration.getInitializer() : undefined
+      const dual =
+        initializer !== undefined &&
+        Node.isCallExpression(initializer) &&
+        initializer.getExpression().getText() === "dual"
       const tooFew =
-        dual && signatureCount < 2
-          ? O.some(
-              O.match(O.fromUndefinedOr(declaration.getSymbol()), {
-                onNone: () => `?: ${signatureCount}`,
-                onSome: (named) => `${named.getName()}: ${signatureCount}`
-              })
-            )
+        dual && callSignatures.length < 2
+          ? O.some(`${declaration.getSymbol()?.getName() ?? "?"}: ${callSignatures.length}`)
           : O.none()
       const signatureBlocks = A.filter(callSignatures, (signature) => {
         const declaration = signature.getDeclaration()
-        return Node.isJSDocable(declaration) && A.isReadonlyArrayNonEmpty(declaration.getJsDocs())
+        return Node.isJSDocable(declaration) && declaration.getJsDocs().length > 0
       }).length
-      return { withBlock, signatures: signatureCount, dual, tooFew, signatureBlocks }
+      return { withBlock, signatures: callSignatures.length, dual, tooFew, signatureBlocks }
     }
   )
-  const links = readLinks({ file, checker, relative })
+  const links = readLinks(file, checker, root)
   const diagnostics = A.filter(
     [...file.getPreEmitDiagnostics()],
     (diagnostic) => diagnostic.getCategory() === ts.DiagnosticCategory.Error
   )
   return {
-    file: relative(file.getFilePath()),
+    file: relative(root, file.getFilePath()),
     project: projectName,
     exports: readings.length,
     exportsWithBlock: A.filter(readings, (one) => one.withBlock).length,
@@ -336,137 +270,92 @@ const readFile = ({
     firstErrors: pipe(
       diagnostics,
       A.take(3),
-      A.map((diagnostic) => {
-        const message = Str.slice(ts.flattenDiagnosticMessageText(diagnostic.compilerObject.messageText, " "), 0, 240)
-        return O.match(O.fromUndefinedOr(diagnostic.getLineNumber()), {
-          onNone: () => `TS${diagnostic.getCode()} line 0: ${message}`,
-          onSome: (line) => `TS${diagnostic.getCode()} line ${line}: ${message}`
-        })
-      })
+      A.map(
+        (diagnostic) =>
+          `TS${diagnostic.getCode()} line ${diagnostic.getLineNumber() ?? 0}: ${Str.slice(ts.flattenDiagnosticMessageText(diagnostic.getMessageText() as string | ts.DiagnosticMessageChain, " "), 0, 240)}`
+      )
     )
   }
 }
 
-type ScanEvent = Data.TaggedEnum<{
-  readonly Project: {}
-  readonly Read: { readonly reading: FileReading }
-  readonly Failure: { readonly failure: FileFailure }
-}>
-const ScanEvent = Data.taggedEnum<ScanEvent>()
-
-/** A file belongs to the first project in traversal order that can read it. */
-function* examine({
-  configs,
-  files,
-  relative
-}: {
-  readonly configs: ReadonlyArray<string>
-  readonly files: HashMap.HashMap<string, string>
-  readonly relative: (file: string) => string
-}): Generator<ScanEvent> {
-  let waiting = files
-  for (const config of configs) {
-    if (HashMap.isEmpty(waiting)) break
-    const loaded = Result.try({
-      try: () => new Project({ tsConfigFilePath: config }),
-      catch: (cause) => ({ file: relative(config), reason: `project did not load: ${Formatter.format(cause)}` })
-    })
-    if (Result.isFailure(loaded)) {
-      yield ScanEvent.Failure({ failure: loaded.failure })
-      continue
+/** Run the probe over the repository at `root`. */
+const probe = (
+  root: string,
+  tracked: ReadonlyArray<string>,
+  kit: ReadonlyArray<string>,
+  tsMorph: string
+): Omit<ProbeResult, "millis"> => {
+  const packages = packageDirs(root, tracked)
+  const scanned = A.map(packages, (dir) => {
+    const own = A.filter(tracked, (file) => Str.startsWith(dir + "/")(file) && isOwnSource(file) && !kit.includes(file))
+    // A file of a nested package belongs to that package, not to this one.
+    const nested = A.filter(packages, (other) => other !== dir && Str.startsWith(`${dir}/`)(other))
+    const mine = A.filter(own, (file) => !A.some(nested, (other) => Str.startsWith(`${other}/`)(file)))
+    function* examine(): Generator<
+      | { readonly kind: "Project" }
+      | { readonly kind: "Read"; readonly reading: FileReading }
+      | { readonly kind: "Failure"; readonly failure: FileFailure }
+    > {
+      let waiting = HashMap.fromIterable(A.map(mine, (file) => [join(root, file), file] as const))
+      for (const config of projectConfigs(join(root, dir, "tsconfig.json"))) {
+        if (HashMap.isEmpty(waiting)) break
+        let project: Project
+        try {
+          project = new Project({ tsConfigFilePath: config })
+        } catch (cause) {
+          yield {
+            kind: "Failure",
+            failure: { file: relative(root, config), reason: `project did not load: ${String(cause)}` }
+          }
+          continue
+        }
+        yield { kind: "Project" }
+        const projectName = relative(root, config)
+        for (const [absolute, file] of HashMap.toEntries(waiting)) {
+          const sourceFile = O.fromNullishOr(project.getSourceFile(absolute))
+          if (O.isNone(sourceFile)) continue
+          try {
+            yield { kind: "Read", reading: readFile(sourceFile.value, project, projectName, root) }
+          } catch (cause) {
+            yield { kind: "Failure", failure: { file, reason: `read failed: ${String(cause)}` } }
+          }
+          waiting = HashMap.remove(waiting, absolute)
+        }
+      }
+      for (const [, file] of HashMap.toEntries(waiting)) {
+        yield { kind: "Failure", failure: { file, reason: "in no TypeScript project of its package" } }
+      }
     }
-    const project = loaded.success
-    yield ScanEvent.Project()
-    const projectName = relative(config)
-    for (const [absolute, file] of HashMap.toEntries(waiting)) {
-      const sourceFile = O.fromNullishOr(project.getSourceFile(absolute))
-      if (O.isNone(sourceFile)) continue
-      const reading = Result.try({
-        try: () => readFile({ file: sourceFile.value, project, projectName, relative }),
-        catch: (cause) => ({ file, reason: `read failed: ${Formatter.format(cause)}` })
-      })
-      yield Result.isSuccess(reading)
-        ? ScanEvent.Read({ reading: reading.success })
-        : ScanEvent.Failure({ failure: reading.failure })
-      waiting = HashMap.remove(waiting, absolute)
-    }
-  }
-  for (const [, file] of HashMap.toEntries(waiting)) {
-    yield ScanEvent.Failure({ failure: { file, reason: "in no TypeScript project of its package" } })
+    return { files: mine.length, events: A.fromIterable(examine()) }
+  })
+  const events = A.flatMap(scanned, (one) => one.events)
+  return {
+    typescript: ts.version,
+    tsMorph,
+    packages: packages.length,
+    projects: A.filter(events, (event) => event.kind === "Project").length,
+    files: A.reduce(scanned, 0, (total, one) => total + one.files),
+    kitFilesLeftOut: kit.length,
+    readings: A.map(
+      A.filter(events, (event) => event.kind === "Read"),
+      (event) => event.reading
+    ),
+    failures: A.map(
+      A.filter(events, (event) => event.kind === "Failure"),
+      (event) => event.failure
+    )
   }
 }
 
-/** Run the probe over the repository at `root`. */
-const probe = Effect.fn("TsMorphProbe.probe")(function* (
-  root: string
-): Effect.fn.Return<
-  Omit<ProbeResult, "millis">,
-  GitListFailed | PlatformError.PlatformError | S.SchemaError,
-  FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner
-> {
-  const fs = yield* FileSystem.FileSystem
-  const path = yield* Path.Path
-  const relative = (file: string) => path.relative(root, file)
-  const manifests = yield* gitFiles({ root, pathspec: ["packages/**/vendor.json"] })
-  const vendorFiles = yield* Effect.forEach(
-    manifests,
-    Effect.fnUntraced(function* (
-      manifest: string
-    ): Effect.fn.Return<ReadonlyArray<string>, PlatformError.PlatformError | S.SchemaError> {
-      const text = yield* fs.readFileString(path.join(root, manifest))
-      const data = yield* decodeVendorFiles(text)
-      return A.map(data.files, (entry) => path.join(path.dirname(manifest), entry.path))
-    }),
-    { concurrency: 1 }
-  )
-  const kit = A.flatten(vendorFiles)
-  const packageFiles = yield* gitFiles({ root, pathspec: ["packages/**/package.json", "apps/**/package.json"] })
-  const packages = yield* Effect.filter(A.sort(A.map(packageFiles, path.dirname), Order.String), (dir) =>
-    fs.exists(path.join(root, dir, "tsconfig.json"))
-  )
-  const scanned = yield* Effect.forEach(
-    packages,
-    Effect.fnUntraced(function* (
-      dir: string
-    ): Effect.fn.Return<
-      { readonly files: number; readonly events: ReadonlyArray<ScanEvent> },
-      GitListFailed | PlatformError.PlatformError | S.SchemaError,
-      FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner
-    > {
-      const tracked = yield* gitFiles({ root, pathspec: [dir] })
-      const own = A.filter(tracked, (file) => isOwnSource(file) && !A.contains(kit, file))
-      // A file of a nested package belongs to that package, not to this one.
-      const nested = A.filter(packages, (other) => other !== dir && Str.startsWith(`${dir}/`)(other))
-      const mine = A.filter(own, (file) => !A.some(nested, (other) => Str.startsWith(`${other}/`)(file)))
-      const configs = yield* projectConfigs(path.join(root, dir, "tsconfig.json"))
-      const files = HashMap.fromIterable(A.map(mine, (file) => [path.join(root, file), file] as const))
-      return { files: mine.length, events: A.fromIterable(examine({ configs, files, relative })) }
-    }),
-    { concurrency: 1 }
-  )
-  const events = A.flatMap(scanned, (one) => one.events)
-  const versionText = yield* fs.readFileString(path.join(root, "node_modules/ts-morph/package.json"))
-  const { version } = yield* S.decodeEffect(S.fromJsonString(S.Struct({ version: S.String })))(versionText)
-  return {
-    typescript: ts.version,
-    tsMorph: version,
-    packages: packages.length,
-    projects: A.filter(events, ScanEvent.$is("Project")).length,
-    files: A.reduce(scanned, 0, (total, one) => total + one.files),
-    kitFilesLeftOut: kit.length,
-    readings: A.map(A.filter(events, ScanEvent.$is("Read")), (event) => event.reading),
-    failures: A.map(A.filter(events, ScanEvent.$is("Failure")), (event) => event.failure)
-  }
-})
-
 /** The probe as an Effect, for the test. */
-export const runProbe = Effect.fn("TsMorphProbe.runProbe")(function* (
-  root: string
-): Effect.fn.Return<
-  ProbeResult,
-  GitListFailed | PlatformError.PlatformError | S.SchemaError,
-  FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner
-> {
-  const [elapsed, result] = yield* Effect.timed(probe(root))
+export const runProbe = Effect.fn("TsMorphProbe.runProbe")(function* (root: string) {
+  const [elapsed, result] = yield* Effect.gen(function* () {
+    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+    const listed = yield* spawner.string(ChildProcess.make("git", ["-C", root, "ls-files", "-z"]))
+    const tracked = Str.split(listed, "\0")
+    const kit = yield* kitFiles(root, tracked)
+    const manifest = yield* packageVersion(ts.sys.readFile(join(root, "node_modules/ts-morph/package.json")) ?? "")
+    return probe(root, tracked, kit, manifest.version)
+  }).pipe(Effect.timed)
   return { ...result, millis: Math.trunc(Duration.toMillis(elapsed)) }
 })

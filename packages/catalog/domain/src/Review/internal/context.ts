@@ -113,21 +113,18 @@ export const makeContext = (input: {
 }): Context & { readonly totals: ReadonlyArray<StagedRow>; readonly unusedColumns: ReadonlyArray<UnusedColumn> } => {
   const mapping = matchColumns(input)
   const columns = ofEachField((field): O.Option<number> =>
-    O.map(
-      O.flatMap(
-        A.findFirst(mapping, (match) => match.field === field),
-        matchedColumn
-      ),
-      (column) => column.index
+    A.findFirst(mapping, (match) => match.field === field).pipe(
+      O.flatMap(matchedColumn),
+      O.map((column) => column.index)
     )
   )
   const totalNumbers = totalRowNumbers({ table: input.table, skuColumn: columns.sku })
   // A field with no column reads as an empty cell, as a cell the row ends before does.
   const read = (row: StagedRow): Readonly<Record<Field, string>> =>
     ofEachField((field) =>
-      reviewText(
-        O.flatMap(columns[field], (index) => cellAt(row, index)),
-        field
+      columns[field].pipe(
+        O.flatMap((index) => cellAt(row, index)),
+        reviewText(field)
       )
     )
   const fileRows = A.filter(input.table.rows, (row) => !A.contains(totalNumbers, row.rowNumber))
@@ -160,9 +157,9 @@ export const makeContext = (input: {
   } = dual(
     2,
     (field: Field, text: string): number =>
-      O.match(
-        O.flatMap(R.get(tallies, field), (tally) => R.get(tally, `v:${text}`)),
-        { onNone: A.empty, onSome: identity }
+      R.get(tallies, field).pipe(
+        O.flatMap((tally) => R.get(tally, `v:${text}`)),
+        O.match({ onNone: A.empty, onSome: identity })
       ).length
   )
   const filledOf = (field: Field): number => rows.length - countOf(field, "")

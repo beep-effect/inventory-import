@@ -84,9 +84,9 @@ describe("the end of a failed run", () => {
   })
 
   it("prints the whole cause when a defect stands beside a command's own failure", () => {
-    const both = Cause.combine(
-      Cause.fail(unread),
-      Cause.die(new DOMException("The command broke", "InvalidStateError"))
+    const both = unread.pipe(
+      Cause.fail,
+      Cause.combine(Cause.die(new DOMException("The command broke", "InvalidStateError")))
     )
     const text = endingText(both)
     expect(O.map(text, (text) => Str.includes("beep.json could not be read")(text))).toEqual(O.some(true))

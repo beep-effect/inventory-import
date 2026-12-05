@@ -5,11 +5,9 @@
  *
  * @packageDocumentation
  */
-
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
-import * as P from "effect/Predicate"
 
 /**
  * After the next draw, focuses the first element the selectors find inside `scope`, in their order; nothing when none
@@ -22,11 +20,11 @@ export const focusAfterDraw: {
   (scope: Element | null, selectors: ReadonlyArray<string>): void
 } = dual(2, (scope: Element | null, selectors: ReadonlyArray<string>): void => {
   requestAnimationFrame(() => {
-    O.map(
-      O.flatMap(O.fromNullishOr(scope), (within) =>
+    O.fromNullishOr(scope).pipe(
+      O.flatMap((within) =>
         A.findFirst(selectors, (selector) => O.fromNullishOr(within.querySelector<HTMLElement>(selector)))
       ),
-      (found) => found.focus()
+      O.map((found) => found.focus())
     )
   })
 })
@@ -40,17 +38,12 @@ export const focusAfterDraw: {
  */
 export const returnFocusInPlace = (event: Event): void => {
   event.preventDefault()
-  const lost = P.isNull(document.activeElement) || document.activeElement === document.body
-  O.map(
-    O.flatMap(
-      O.flatMap(
-        O.liftPredicate(event.currentTarget, (content): content is Element => content instanceof Element),
-        (content) => O.fromNullishOr(content.getAttribute("aria-labelledby"))
-      ),
-      (id) => O.fromNullishOr(document.getElementById(id))
-    ),
-    (trigger) => {
+  const lost = document.activeElement === null || document.activeElement === document.body
+  O.liftPredicate(event.currentTarget, (content): content is Element => content instanceof Element).pipe(
+    O.flatMap((content) => O.fromNullishOr(content.getAttribute("aria-labelledby"))),
+    O.flatMap((id) => O.fromNullishOr(document.getElementById(id))),
+    O.map((trigger) => {
       if (lost) trigger.focus({ preventScroll: true })
-    }
+    })
   )
 }

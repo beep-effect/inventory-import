@@ -31,12 +31,15 @@ import { BrowserSettings, publicSettings } from "@/Runtime/Settings.config"
  *
  * @category layers
  */
-export const devToolsLayer: Layer.Layer<never> = Layer.unwrap(
-  Effect.map(BrowserSettings, (settings) =>
+export const devToolsLayer: Layer.Layer<never> = BrowserSettings.pipe(
+  Effect.map((settings) =>
     import.meta.env.DEV && settings.effectDevTools
-      ? DevTools.layer(
-          O.match(settings.effectDevToolsUrl, { onNone: () => "ws://localhost:34437", onSome: (url) => url.href })
+      ? settings.effectDevToolsUrl.pipe(
+          O.match({ onNone: () => "ws://localhost:34437", onSome: (url) => url.href }),
+          DevTools.layer
         )
       : Layer.empty
-  )
-).pipe(Layer.provide(publicSettings))
+  ),
+  Layer.unwrap,
+  Layer.provide(publicSettings)
+)

@@ -12,6 +12,7 @@ import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
@@ -434,7 +435,7 @@ export const takeBackOf = Effect.fnUntraced(function* (
         at: audit.createdAt
       })
       // One restore pass per confirm asked for (at most 10): enough for an item each of them replaced in turn.
-      const passes = A.flatMap(A.range(1, Math.min(Math.max(confirms.length, 1), 10)), () => [
+      const passes = A.flatMap(A.range(1, Num.clamp(confirms.length, { minimum: 1, maximum: 10 })), () => [
         flagRestorable(scope),
         restoreItems(scope)
       ])

@@ -1,15 +1,14 @@
-/**
- * Display-formatting rules: how an application prints the value of a property.
- *
- * @packageDocumentation
- */
-
 import * as Effect from "effect/Effect"
-import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
+/**
+ * Display-formatting rules: how an application prints the value of a property.
+ *
+ * @packageDocumentation
+ * @since 0.0.0
+ */
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import * as R from "@beep/utils/Record"
 
@@ -277,17 +276,11 @@ export declare namespace NumberFormatOptions {
 // Digit counts as a formatter accepts them: absent, or a whole number inside the engine's range.
 const IntegerDigitCount = S.Option(S.Int.check(S.isBetween({ minimum: 1, maximum: 21 })))
 const FractionDigitCount = S.Option(S.Int.check(S.isBetween({ minimum: 0, maximum: 100 })))
-const isOrdered: {
-  (maximum: O.Option<number>): (minimum: O.Option<number>) => boolean
-  (minimum: O.Option<number>, maximum: O.Option<number>): boolean
-} = dual(
-  2,
-  (minimum: O.Option<number>, maximum: O.Option<number>): boolean =>
-    !O.exists(
-      O.zipWith(minimum, maximum, (least, most) => least > most),
-      (outOfOrder) => outOfOrder
-    )
-)
+const isOrdered = (minimum: O.Option<number>, maximum: O.Option<number>): boolean =>
+  minimum.pipe(
+    O.zipWith(maximum, (least, most) => least <= most),
+    O.getOrElse(() => true)
+  )
 
 /**
  * The digit-count bounds `Intl.NumberFormat` enforces when a number is actually rendered.
@@ -327,7 +320,8 @@ export const IntlDigitBounds = S.makeFilterGroup<NumberFormatOptions>(
   [
     S.makeFilter((options) => S.is(IntegerDigitCount)(options.minimumIntegerDigits), {
       title: "Integer Digit Count",
-      description: "A minimum integer digit count that is a whole number from 1 to 21."
+      description: "A minimum integer digit count that is a whole number from 1 to 21.",
+      message: "minimumIntegerDigits must be a whole number from 1 to 21"
     }),
     S.makeFilter(
       (options) =>
@@ -335,7 +329,8 @@ export const IntlDigitBounds = S.makeFilterGroup<NumberFormatOptions>(
         S.is(FractionDigitCount)(options.maximumFractionDigits),
       {
         title: "Fraction Digit Count",
-        description: "Fraction digit counts that are whole numbers from 0 to 100."
+        description: "Fraction digit counts that are whole numbers from 0 to 100.",
+        message: "minimumFractionDigits and maximumFractionDigits must be whole numbers from 0 to 100"
       }
     ),
     S.makeFilter(
@@ -344,7 +339,8 @@ export const IntlDigitBounds = S.makeFilterGroup<NumberFormatOptions>(
         S.is(IntegerDigitCount)(options.maximumSignificantDigits),
       {
         title: "Significant Digit Count",
-        description: "Significant digit counts that are whole numbers from 1 to 21."
+        description: "Significant digit counts that are whole numbers from 1 to 21.",
+        message: "minimumSignificantDigits and maximumSignificantDigits must be whole numbers from 1 to 21"
       }
     ),
     S.makeFilter(
@@ -353,7 +349,8 @@ export const IntlDigitBounds = S.makeFilterGroup<NumberFormatOptions>(
         isOrdered(options.minimumSignificantDigits, options.maximumSignificantDigits),
       {
         title: "Ordered Digit Counts",
-        description: "Minimum digit counts that do not exceed their maximum."
+        description: "Minimum digit counts that do not exceed their maximum.",
+        message: "A minimum digit count must not exceed its maximum"
       }
     )
   ],
@@ -602,7 +599,8 @@ export declare namespace NumberFormatStandard {
 const FixedValueKey = S.String.check(
   S.isPattern(/^-?[0-9]+$/, {
     title: "Fixed Value Key",
-    description: "An integer written in base ten, the stored number a label stands for."
+    description: "An integer written in base ten, the stored number a label stands for.",
+    message: "Expected an integer key such as 1 or -3"
   })
 )
 
@@ -612,7 +610,8 @@ const FixedValueLabels = S.Record(S.String, S.String)
   .check(
     S.isPropertyNames(FixedValueKey, {
       title: "Fixed Value Keys",
-      description: "A label table whose every key is an integer written in base ten."
+      description: "A label table whose every key is an integer written in base ten.",
+      message: "Every key of a fixed-value table must be an integer"
     })
   )
   .pipe(S.decodeTo(S.Record(FixedValueKey, S.String)))

@@ -168,12 +168,19 @@ const scopeOf: {
         body,
         (node) =>
           node.type === "AssignmentExpression" &&
-          O.exists(O.map(child(node, "left"), unwrapped), (left) => left.type === syntaxNodeTypes.Identifier)
+          child(node, "left").pipe(
+            O.map(unwrapped),
+            O.exists((left) => left.type === syntaxNodeTypes.Identifier)
+          )
       )
   })
   const assignedTo = (name: string): ReadonlyArray<Node> =>
     A.flatMap(assignments, (assignment) =>
-      tick({}) && O.exists(O.map(child(assignment, "left"), unwrapped), (left) => nameOf(left) === name)
+      tick({}) &&
+      child(assignment, "left").pipe(
+        O.map(unwrapped),
+        O.exists((left) => nameOf(left) === name)
+      )
         ? O.toArray(child(assignment, "right"))
         : []
     )
@@ -245,7 +252,10 @@ const memberOf = (node: Node): O.Option<{ readonly root: Node; readonly path: Re
   if (node.type !== "MemberExpression") return O.none()
   const properties = A.unfold(O.some(node), (member) => {
     if (O.isNone(member) || !tick({})) return O.none()
-    const property = O.getOrElse(O.map(child(member.value, "property"), nameOf), () => "")
+    const property = child(member.value, "property").pipe(
+      O.map(nameOf),
+      O.getOrElse(() => "")
+    )
     const object = O.map(child(member.value, "object"), unwrapped)
     const next = O.filter(object, (inner) => inner.type === "MemberExpression")
     return O.some([{ property, root: O.isNone(next) ? object : O.none() }, next])
@@ -282,7 +292,12 @@ const lookUp: {
 
 /** The name a call is made by: `useRef` in `useRef(null)` and in `React.useRef(null)`. */
 const calleeName = (callee: Node): string =>
-  callee.type === "MemberExpression" ? O.getOrElse(O.map(child(callee, "property"), nameOf), () => "") : nameOf(callee)
+  callee.type === "MemberExpression"
+    ? child(callee, "property").pipe(
+        O.map(nameOf),
+        O.getOrElse(() => "")
+      )
+    : nameOf(callee)
 
 const namedAsHook = (name: string): boolean => /^use[A-Z0-9]/.test(name)
 
@@ -428,9 +443,9 @@ const judgeNow: {
     return steady
   if (node.type === "ThisExpression") return steady
   // The place read under its name, as far as its keys are written out: `["lead"]` in `b.lead`, `[]` in `refs[id]`.
-  const readPath = O.getOrElse(
-    O.map(A.head(placesOf(node)), (place) => place.path),
-    (): ReadonlyArray<string> => []
+  const readPath = A.head(placesOf(node)).pipe(
+    O.map((place) => place.path),
+    O.getOrElse((): ReadonlyArray<string> => [])
   )
   const named: {
     (path: ReadonlyArray<string>): (name: string) => Verdict
@@ -549,9 +564,9 @@ const judgeCallNow: {
   (call: Node, scopes: ReadonlyArray<Scope>, depth: number): Verdict
 } = dual(3, (call: Node, scopes: ReadonlyArray<Scope>, depth: number): Verdict => {
   if (isHookCall(call, scopes)) return steady
-  const name = O.getOrElse(
-    O.map(child(call, "callee"), (callee) => calleeName(unwrapped(callee))),
-    () => ""
+  const name = child(call, "callee").pipe(
+    O.map((callee) => calleeName(unwrapped(callee))),
+    O.getOrElse(() => "")
   )
   if (!namedAsHook(name)) {
     return refused("a call makes its answer again on every draw (a function returned from a call, `.bind`)")
@@ -623,7 +638,10 @@ const topLevel: {
         const source = O.flatMap(child(declared, "source"), (literal) => O.liftPredicate(literal["value"], P.isString))
         const hooks = O.exists(source, isHookModule(hookModules))
         return A.map(nodes(declared["specifiers"]), (specifier) => {
-          const name = O.getOrElse(O.map(child(specifier, "local"), nameOf), () => "")
+          const name = child(specifier, "local").pipe(
+            O.map(nameOf),
+            O.getOrElse(() => "")
+          )
           return [
             name,
             Binding.Module({
@@ -647,7 +665,7 @@ const topLevel: {
                 found.name,
                 Binding.Module({
                   hooks: false,
-                  fn: O.filter(O.map(child(declarator, "init"), unwrapped), isFunction),
+                  fn: child(declarator, "init").pipe(O.map(unwrapped), O.filter(isFunction)),
                   init: child(declarator, "init"),
                   prop: found.prop,
                   reassigned: !constant && A.contains(written.reassigned, found.name),
@@ -1182,16 +1200,19 @@ export const readScreen = (input: {
     readonly scopes: ReadonlyArray<Scope>
   }): O.Option<Result.Result<Handed, Handed>> => {
     const { node, scopes } = input
-    const as = O.getOrElse(O.map(child(node, "name"), nameOf), () => "")
+    const as = child(node, "name").pipe(
+      O.map(nameOf),
+      O.getOrElse(() => "")
+    )
     const held = O.flatMap(child(node, "value"), (value) =>
       value.type === "JSXExpressionContainer" ? child(value, "expression") : O.none()
     )
-    return O.map(
-      O.filter(held, (value) => value.type !== "JSXEmptyExpression"),
-      (value) => {
+    return held.pipe(
+      O.filter((value) => value.type !== "JSXEmptyExpression"),
+      O.map((value) => {
         const handed = Handed.make({ line: lineAt(node.start), as, verdict: judge(value, scopes, {}) })
         return as === "ref" ? Result.succeed(handed) : Result.fail(handed)
-      }
+      })
     )
   }
   const subscriptionAt = (input: { readonly node: Node; readonly scopes: ReadonlyArray<Scope> }): O.Option<Handed> => {

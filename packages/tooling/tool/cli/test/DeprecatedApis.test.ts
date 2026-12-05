@@ -534,7 +534,7 @@ export const value = next
   // Pinned so a new engine that sees one of these fails here, and the list in docs/standards/deprecated-apis.md is put
   // right with it. Each is a use a person would call one.
   it.effect(
-    "does not see a use that no type carries or a parameter's default",
+    "finds the deprecated parameter default and leaves untyped uses alone",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const lines = yield* said(
         {
@@ -568,7 +568,11 @@ export const seen = old
         },
         {}
       )
-      expect(lines).toEqual([refused, "err: packages/use/src/Use.tsx:17:21  `old` is deprecated. use next"])
+      expect(lines).toEqual([
+        refused,
+        "err: packages/use/src/Use.tsx:7:35  `old` is deprecated. use next",
+        "err: packages/use/src/Use.tsx:17:21  `old` is deprecated. use next"
+      ])
     }),
     patience
   )

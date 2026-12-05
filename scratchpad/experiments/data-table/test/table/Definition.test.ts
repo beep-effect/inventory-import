@@ -544,16 +544,16 @@ describe("a definition held against its row and kit", () => {
             everyType,
             codeKit
           )
-          return Result.match(
-            Result.flatMap(checked, (proof) => Table.fromDefinition(everyType, codeKit, proof)),
-            {
+          return checked.pipe(
+            Result.flatMap((proof) => Table.fromDefinition(everyType, codeKit, proof)),
+            Result.match({
               onFailure: () => false,
               onSuccess: (table) =>
                 sameNames(
                   A.map(table.columns, ({ property }) => property.name),
                   properties
                 )
-            }
+            })
           )
         },
         { runs: 50 }

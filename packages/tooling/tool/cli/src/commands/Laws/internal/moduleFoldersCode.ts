@@ -533,11 +533,12 @@ export const placeTest: {
   const name = nameOf(file)
   return A.length(segments) > 1 && O.exists(A.head(segments), (first) => A.contains(pkg.modules, first))
     ? O.none()
-    : misplaced(ModuleFault.Enum.Test)(
-        O.match(moduleByStem(pkg.modules, stemOf(name)), {
+    : moduleByStem(pkg.modules, stemOf(name)).pipe(
+        O.match({
           onNone: () => chooseTestModule(pkg),
           onSome: (module) => `to ${pkg.testRoot}${module}/${name}`
-        })
+        }),
+        misplaced(ModuleFault.Enum.Test)
       )
 })
 

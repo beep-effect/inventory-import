@@ -53,16 +53,15 @@ export function PeoplePage() {
       <PageHeader>
         <PageHeaderContent>
           <PageHeaderTitle>People</PageHeaderTitle>
-          {O.match(
+          {O.all({ actor: who, data }).pipe(
             O.map(
-              O.all({ actor: who, data }),
               ({ actor, data }) =>
                 `${actor.organizationName} · ${data.length} ${data.length === 1 ? "person" : "people"}`
             ),
-            {
+            O.match({
               onSome: (line) => <PageHeaderLine>{line}</PageHeaderLine>,
               onNone: () => (O.isNone(error) ? <PageHeaderLine loading /> : null)
-            }
+            })
           )}
         </PageHeaderContent>
         {admin ? (

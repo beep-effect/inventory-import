@@ -5,18 +5,15 @@
  *
  * @packageDocumentation
  */
-
 import { useAtom, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
-import * as P from "effect/Predicate"
 import * as Str from "effect/String"
+import * as Atom from "effect/reactivity/Atom"
 
 import { PlusCircle, XCircle } from "lucide-react"
 import * as React from "react"
-
-import { numberFormatter } from "@beep/locale/Formatters"
 
 import { Button } from "@inventory/ui/components/button"
 import { boundsDraft, oneTimer } from "@inventory/ui/components/data-table/data-table-state"
@@ -27,14 +24,19 @@ import { Popover, PopoverContent, PopoverTrigger } from "@inventory/ui/component
 import { Separator } from "@inventory/ui/components/separator"
 import { Slider } from "@inventory/ui/components/slider"
 
-import { facetedRangeOf } from "./DataTableSliderFilter.atoms.ts"
 import { facetedRange, getRangeFilterBounds, getRangeStep, getValidRangeFilterBounds } from "./RangeFilter.rules.ts"
-
-const formatValue = numberFormatter(undefined, { maximumFractionDigits: 2 })
 
 const INVALID_RING_DELAY_MS = 500
 
-type RangeValue = readonly [number, number]
+type RangeValue = [number, number]
+
+/**
+ * The range of the column's values as the filter keeps it: read again and kept each time the filter opens, and read
+ * as the filter is drawn until it first opens (today's keeps it the same way).
+ */
+const facetedRangeOf = Atom.family((_instance: string) =>
+  Atom.make<O.Option<O.Option<readonly [number, number]>>>(O.none())
+)
 
 /**
  * What {@link DataTableSliderFilter} takes.
@@ -73,20 +75,28 @@ export const DataTableSliderFilter = ({
 }: DataTableSliderFilterProps) => {
   const dir = useDirection()
   const id = React.useId()
-  const unit = O.filter(unitOption, Str.isNonEmpty)
+  const unit = O.getOrUndefined(unitOption)
 
   const [facetedRangeKept, setFacetedRange] = useAtom(facetedRangeOf(id))
-  const facetedRangeNow = facetedRange(bounds)
-  const facetedRangeShown = O.isSome(facetedRangeKept) ? facetedRangeKept.value : facetedRangeNow
-  const [min, max] = O.isSome(facetedRangeShown) ? facetedRangeShown.value : [0, 100]
-  const hasNoValues = O.isNone(facetedRangeNow)
+  const facetedRangeNow = bounds.pipe(facetedRange, O.getOrUndefined)
+  const facetedRangeShown = facetedRangeKept.pipe(
+    O.getOrElse(() => facetedRange(bounds)),
+    O.getOrUndefined
+  )
+  const min = facetedRangeShown?.[0] ?? 0
+  const max = facetedRangeShown?.[1] ?? 100
+  const hasNoValues = facetedRangeNow === undefined
   const step = getRangeStep(min, max)
 
   function onOpenChange(open: boolean) {
     if (open) setFacetedRange(bounds.pipe(facetedRange, O.some))
   }
 
-  const range: RangeValue = O.isSome(value) ? value.value : [min, max]
+  const columnFilterValue: RangeValue | undefined = value.pipe(
+    O.map(([start, end]): RangeValue => [start, end]),
+    O.getOrUndefined
+  )
+  const range: RangeValue = columnFilterValue ?? [min, max]
   // The boxes' drafts and the ring's delay are atoms of this filter's own; the delay is cleared when it leaves.
   const [{ drafts, showInvalid }, setBounds] = useAtom(boundsDraft(id))
   const invalidTimer = useAtomValue(oneTimer(id))
@@ -104,17 +114,16 @@ export const DataTableSliderFilter = ({
     invalidTimer.start(() => setShowInvalid(true), INVALID_RING_DELAY_MS)
   }
 
-  function setRangeFilter(bounds: readonly [number | undefined, number | undefined]) {
-    const start = P.isNumber(bounds[0]) ? bounds[0] : min
-    const end = P.isNumber(bounds[1]) ? bounds[1] : max
+  function formatValue(value: number) {
+    return value.toLocaleString(undefined, { maximumFractionDigits: 2 })
+  }
+
+  function setRangeFilter([start = min, end = max]: readonly [number | undefined, number | undefined]) {
     onChange(start <= min && end >= max ? O.none() : O.some([start, end]))
   }
 
   function getInputValues(nextDrafts: readonly [string | null, string | null]): [string, string] {
-    return [
-      P.isString(nextDrafts[0]) ? nextDrafts[0] : range[0].toString(),
-      P.isString(nextDrafts[1]) ? nextDrafts[1] : range[1].toString()
-    ]
+    return [nextDrafts[0] ?? range[0].toString(), nextDrafts[1] ?? range[1].toString()]
   }
 
   const onDraftChange: {
@@ -127,14 +136,14 @@ export const DataTableSliderFilter = ({
     // An addition to today's: a number that is not one of the column's values is unreadable too.
     const nextBounds = O.filter(
       getValidRangeFilterBounds(getInputValues(nextDrafts), { bounds: [min, max] }),
-      ([start, end]) => (P.isUndefined(start) || readable(start)) && (P.isUndefined(end) || readable(end))
+      ([start, end]) => (start === undefined || readable(start)) && (end === undefined || readable(end))
     )
     O.match(nextBounds, { onNone: () => undefined, onSome: setRangeFilter })
     onInvalidChange(O.isNone(nextBounds))
   })
 
   function onDraftCommit() {
-    if (P.isNull(drafts[0]) && P.isNull(drafts[1])) return
+    if (drafts[0] === null && drafts[1] === null) return
 
     setRangeFilter(getRangeFilterBounds(getInputValues(drafts), { bounds: [min, max] }))
     setDrafts([null, null])
@@ -151,9 +160,11 @@ export const DataTableSliderFilter = ({
   }
 
   function onSliderValueChange(value: RangeValue) {
-    setDrafts([null, null])
-    onInvalidChange(false)
-    setRangeFilter(value)
+    if (A.isArray(value) && value.length === 2) {
+      setDrafts([null, null])
+      onInvalidChange(false)
+      setRangeFilter([value[0], value[1]])
+    }
   }
 
   function onReset(event: React.MouseEvent) {
@@ -166,8 +177,12 @@ export const DataTableSliderFilter = ({
   return (
     <Popover onOpenChange={onOpenChange}>
       <PopoverTrigger asChild>
-        <Button variant="outline" className="max-w-full shrink" disabled={hasNoValues && O.isNone(value)}>
-          {O.isSome(value) ? (
+        <Button
+          variant="outline"
+          className="max-w-full shrink"
+          disabled={hasNoValues && columnFilterValue === undefined}
+        >
+          {columnFilterValue !== undefined ? (
             <span
               aria-hidden="true"
               className="rounded-sm opacity-70 transition-opacity hover:opacity-100"
@@ -179,12 +194,12 @@ export const DataTableSliderFilter = ({
             <PlusCircle />
           )}
           <bdi className="truncate">{title}</bdi>
-          {O.isSome(value) ? (
+          {columnFilterValue !== undefined ? (
             <>
               <Separator orientation="vertical" className="mx-0.5 data-vertical:h-4 data-vertical:self-center" />
               <bdi className="truncate">
-                {formatValue(value.value[0])} - {formatValue(value.value[1])}
-                {A.map(O.toArray(unit), (label) => ` ${label}`)}
+                {formatValue(columnFilterValue[0])} - {formatValue(columnFilterValue[1])}
+                {unit !== undefined && Str.isNonEmpty(unit) ? ` ${unit}` : ""}
               </bdi>
             </>
           ) : null}
@@ -194,7 +209,7 @@ export const DataTableSliderFilter = ({
         <div className="flex flex-col gap-3">
           <p className="leading-none font-medium peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
             {title}
-            {A.map(O.toArray(unit), (label) => ` (${label})`)}
+            {unit !== undefined && Str.isNonEmpty(unit) ? ` (${unit})` : ""}
           </p>
           <div className="flex items-center gap-4" onBlur={onInputsBlur}>
             <Label htmlFor={`${id}-from`} className="sr-only">
@@ -206,13 +221,13 @@ export const DataTableSliderFilter = ({
                 type="number"
                 aria-valuemin={min}
                 aria-valuemax={max}
-                aria-invalid={(showInvalid && P.isString(drafts[0])) || undefined}
+                aria-invalid={(showInvalid && drafts[0] !== null) || undefined}
                 inputMode="numeric"
                 pattern="[0-9]*"
                 placeholder={min.toString()}
                 min={min}
                 max={max}
-                value={P.isString(drafts[0]) ? drafts[0] : range[0].toString()}
+                value={drafts[0] ?? range[0].toString()}
                 onChange={(event) => onDraftChange(0, event.target.value)}
                 onKeyDown={onInputKeyDown}
               />
@@ -226,13 +241,13 @@ export const DataTableSliderFilter = ({
                 type="number"
                 aria-valuemin={min}
                 aria-valuemax={max}
-                aria-invalid={(showInvalid && P.isString(drafts[1])) || undefined}
+                aria-invalid={(showInvalid && drafts[1] !== null) || undefined}
                 inputMode="numeric"
                 pattern="[0-9]*"
                 placeholder={max.toString()}
                 min={min}
                 max={max}
-                value={P.isString(drafts[1]) ? drafts[1] : range[1].toString()}
+                value={drafts[1] ?? range[1].toString()}
                 onChange={(event) => onDraftChange(1, event.target.value)}
                 onKeyDown={onInputKeyDown}
               />
@@ -246,12 +261,8 @@ export const DataTableSliderFilter = ({
             min={min}
             max={max}
             step={step}
-            value={[...range]}
-            onValueChange={(values) => {
-              if (values.length !== 2) return
-              const range = O.all([A.get(values, 0), A.get(values, 1)])
-              if (O.isSome(range)) onSliderValueChange(range.value)
-            }}
+            value={range}
+            onValueChange={onSliderValueChange}
           />
         </div>
         <Button aria-label={`Clear ${title} filter`} variant="outline" onClick={onReset}>

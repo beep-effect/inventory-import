@@ -62,7 +62,7 @@ export class OpenRouterSettings extends S.Opaque<OpenRouterSettings, { readonly 
       S.optionalKey,
       // A blank key, as an unset one, decodes to none: AI is off, never a failed start.
       S.decodeTo(KeyText.pipe(S.Redacted, S.Option), {
-        decode: SchemaGetter.transformOptional((given) => O.some(O.filter(given, holdsKey))),
+        decode: SchemaGetter.transformOptional((given) => given.pipe(O.filter(holdsKey), O.some)),
         encode: SchemaGetter.transformOptional(O.flatten)
       }),
       S.annotateKey({ description: "The OpenRouter key. None, or only spaces: AI is off" }),

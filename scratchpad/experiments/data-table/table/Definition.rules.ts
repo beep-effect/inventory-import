@@ -3,9 +3,7 @@
  *
  * @packageDocumentation
  */
-
 import * as A from "effect/Array"
-import * as Equivalence from "effect/Equivalence"
 import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
@@ -19,7 +17,7 @@ import type { ObjectType } from "../core/ObjectType/ObjectType.model.ts"
 import { orderable } from "../core/Ordering/Ordering.policy.ts"
 import type { PropertyDefinition } from "../core/Property/Property.model.ts"
 import { PropertyType } from "../core/Property/Property.model.ts"
-import { PropertyOrConstant, checkFormat, checkFormatSibling } from "../core/ValueFormat/index.ts"
+import { checkFormat, checkFormatSibling } from "../core/ValueFormat/index.ts"
 import type { HeldField } from "./Classify.rules.ts"
 import { heldMismatch, heldRepresentation } from "./Classify.rules.ts"
 import type { CellEntry, Kit } from "./Kit.ts"
@@ -55,10 +53,9 @@ class Checked {
   }
 
   /** Whether this is the same context that was checked. */
-  readonly holdsFor: {
-    (kit: Kit): (row: RowFacts) => boolean
-    (row: RowFacts, kit: Kit): boolean
-  } = dual(2, (row: RowFacts, kit: Kit): boolean => this.#row === row && this.#kit === kit)
+  holdsFor(row: RowFacts, kit: Kit): boolean {
+    return this.#row === row && this.#kit === kit
+  }
 }
 
 export type { Checked }
@@ -68,25 +65,20 @@ type CheckResult = Result.Result<Checked, A.NonEmptyReadonlyArray<DefinitionProb
 
 const problem = DefinitionProblem.cases
 const samePropertyType = S.toEquivalence(PropertyType)
-const sameDerivation = O.makeEquivalence(Equivalence.String)
 
-const derivedProblems: {
-  (row: RowFacts): (definition: TableDefinition) => Problems
-  (definition: TableDefinition, row: RowFacts): Problems
-} = dual(2, (definition: TableDefinition, row: RowFacts): Problems => {
+const derivedProblems = (definition: TableDefinition, row: RowFacts): Problems => {
   const saidByName = R.fromEntries(A.map(definition.derived, ({ property, derivation }) => [property, derivation]))
   const appliedByName = R.fromEntries(A.map(row.derived, ({ property, derivation }) => [property, derivation]))
   return A.flatMap(A.dedupe(A.appendAll(R.keys(saidByName), R.keys(appliedByName))), (property) => {
     const said = R.get(saidByName, property)
     const applied = R.get(appliedByName, property)
-    return sameDerivation(said, applied) ? [] : [problem.DerivedDiffers.make({ property, said, applied })]
+    return O.getOrUndefined(said) === O.getOrUndefined(applied)
+      ? []
+      : [problem.DerivedDiffers.make({ property, said, applied })]
   })
-})
+}
 
-const cellProblems: {
-  (type: PropertyType, entry: CellEntry, row: RowFacts): (column: PropertyApiName) => Problems
-  (column: PropertyApiName, type: PropertyType, entry: CellEntry, row: RowFacts): Problems
-} = dual(4, (column: PropertyApiName, type: PropertyType, entry: CellEntry, row: RowFacts): Problems => [
+const cellProblems = (column: PropertyApiName, type: PropertyType, entry: CellEntry, row: RowFacts): Problems => [
   ...(samePropertyType(type, entry.type)
     ? []
     : [problem.CellForAnotherType.make({ column, cell: entry.name, registered: entry.type, property: type })]),
@@ -94,123 +86,108 @@ const cellProblems: {
     O.match(R.get(row.objectType.properties, field), {
       onNone: (): Problems => [problem.CellReadsMissing.make({ column, cell: entry.name, field })],
       onSome: ({ dataType: actual, presence: actualPresence }): Problems => {
-        const held = R.get(row.held, field)
-        const found: HeldField = O.isSome(held) ? held.value : "Unknown"
+        const found = O.getOrElse(R.get(row.held, field), (): HeldField => "Unknown")
         const mismatch =
           samePropertyType(actual, expected) && (actualPresence !== "Optional" || expectedPresence === "Optional")
             ? heldMismatch(wanted, found, expected, [])
             : O.some({ expectedHeld: heldRepresentation(wanted), actualHeld: heldRepresentation(found), path: [] })
-        return A.map(O.toArray(mismatch), (held) =>
-          problem.CellReadIncompatible.make({
-            column,
-            cell: entry.name,
-            field,
-            expected,
-            actual,
-            expectedPresence,
-            actualPresence,
-            ...held
-          })
+        return mismatch.pipe(
+          O.toArray,
+          A.map((held) =>
+            problem.CellReadIncompatible.make({
+              column,
+              cell: entry.name,
+              field,
+              expected,
+              actual,
+              expectedPresence,
+              actualPresence,
+              ...held
+            })
+          )
         )
       }
     })
   )
-])
+]
 
-const columnProblems: {
-  (
-    definition: PropertyDefinition,
-    row: RowFacts,
-    kit: Kit,
-    tableOpening: TableDefinition["opening"]
-  ): (specification: ColumnDefinition) => Problems
-  (
-    specification: ColumnDefinition,
-    definition: PropertyDefinition,
-    row: RowFacts,
-    kit: Kit,
-    tableOpening: TableDefinition["opening"]
-  ): Problems
-} = dual(
-  5,
-  (
-    specification: ColumnDefinition,
-    definition: PropertyDefinition,
-    row: RowFacts,
-    kit: Kit,
-    tableOpening: TableDefinition["opening"]
-  ): Problems => {
-    const { property: column, parameters, without, opening, drawing } = specification
-    const properties = row.objectType.properties
-    const type = definition.dataType
-    const dataType = type.type
-    const inherited = inheritedOffers(kit, definition)
-    const offered = A.filter(inherited.filters, (input) => !A.contains(without.filters, input))
-    const facet = A.contains(offered, "Facet")
-    const range =
-      dataType === "Date"
-        ? A.contains(offered, "DateRange") &&
-          O.match(opening.filterKind, {
-            onNone: () => conditionKindOf(definition) === "Date",
-            onSome: (kind) => kind === "Date"
-          })
-        : A.contains(NumericKind.literals, dataType) && A.contains(offered, "Range")
-    const listed = PropertyType.guards.Array(type)
-      ? !PropertyType.guards.Array(type.elementType) &&
-        !PropertyType.guards.Struct(type.elementType) &&
-        A.contains(offered, "Contains")
-      : dataType !== "Struct" && facet
-    const parameterSiblings = A.flatMap(
-      A.getSomes([
-        parameters.currency,
-        parameters.unit,
-        parameters.standardUnit,
-        parameters.zone,
-        O.flatMap(parameters.affix, (affix) => affix.prefix),
-        O.flatMap(parameters.affix, (affix) => affix.postfix)
-      ]),
-      (source) => (PropertyOrConstant.guards.PropertyType(source) ? [source.propertyApiName] : [])
-    )
+const columnProblems = (
+  specification: ColumnDefinition,
+  definition: PropertyDefinition,
+  row: RowFacts,
+  kit: Kit,
+  tableOpening: TableDefinition["opening"]
+): Problems => {
+  const { property: column, parameters, without, opening, drawing } = specification
+  const properties = row.objectType.properties
+  const type = definition.dataType
+  const dataType = type.type
+  const inherited = inheritedOffers(kit, definition)
+  const offered = A.filter(inherited.filters, (input) => !A.contains(without.filters, input))
+  const facet = A.contains(offered, "Facet")
+  const kind = O.getOrElse(opening.filterKind, () => conditionKindOf(definition))
+  const range =
+    dataType === "Date"
+      ? kind === "Date" && A.contains(offered, "DateRange")
+      : A.contains(NumericKind.literals, dataType) && A.contains(offered, "Range")
+  const listed = PropertyType.guards.Array(type)
+    ? !PropertyType.guards.Array(type.elementType) &&
+      !PropertyType.guards.Struct(type.elementType) &&
+      A.contains(offered, "Contains")
+    : dataType !== "Struct" && facet
+  const parameterSiblings = A.flatMap(
+    A.getSomes([
+      parameters.currency,
+      parameters.unit,
+      parameters.standardUnit,
+      parameters.zone,
+      O.flatMap(parameters.affix, (affix) => affix.prefix),
+      O.flatMap(parameters.affix, (affix) => affix.postfix)
+    ]),
+    (source) => (source.type === "PropertyType" ? [source.propertyApiName] : [])
+  )
 
-    return [
-      ...ColumnDrawing.match(drawing, {
-        ByType: (): Problems => [],
-        Format: ({ rule }): Problems =>
-          A.map(checkFormat(rule, { name: column, type }, properties), (violation) =>
-            problem.FormatRefused.make({ column, violation })
-          ),
-        Cell: ({ name }): Problems =>
-          O.match(HashMap.get(kit.cells, name), {
+  return [
+    ...ColumnDrawing.match(drawing, {
+      ByType: (): Problems => [],
+      Format: ({ rule }): Problems =>
+        A.map(checkFormat(rule, { name: column, type }, properties), (violation) =>
+          problem.FormatRefused.make({ column, violation })
+        ),
+      Cell: ({ name }): Problems =>
+        kit.cells.pipe(
+          HashMap.get(name),
+          O.match({
             onNone: () => [problem.CellNotRegistered.make({ column, cell: name })],
             onSome: (entry) => cellProblems(column, type, entry, row)
           })
-      }),
-      ...A.map(A.flatMap(parameterSiblings, checkFormatSibling(column, properties)), (violation) =>
-        problem.ParameterRefused.make({ column, violation })
-      ),
-      ...A.flatMap(O.toArray(opening.filterKind), (kind) =>
-        kind === conditionKindOf(definition) || (kind === "Select" && facet)
-          ? []
-          : [problem.FilterKindNotFor.make({ column, kind, dataType })]
-      ),
-      ...(A.contains(tableOpening.rangeFilters, column) && !range
-        ? [problem.RangeFilterNotFor.make({ column, dataType })]
-        : []),
-      ...(A.contains(tableOpening.quickFacets, column) && !facet
-        ? [problem.QuickFacetNotFor.make({ column, dataType })]
-        : []),
-      ...(opening.listed && !listed ? [problem.ListedNotFor.make({ column, dataType })] : []),
-      ...A.map(
-        [
-          ...A.filter(without.filters, (offer) => !A.contains(inherited.filters, offer)),
-          ...A.filter(without.metrics, (offer) => !A.contains(inherited.metrics, offer)),
-          ...A.filter(without.groupings, (offer) => !A.contains(inherited.groupings, offer))
-        ],
-        (offer) => problem.RemovalNotOffered.make({ column, offer })
-      )
-    ]
-  }
-)
+        )
+    }),
+    ...A.map(A.flatMap(parameterSiblings, checkFormatSibling(column, properties)), (violation) =>
+      problem.ParameterRefused.make({ column, violation })
+    ),
+    ...A.flatMap(O.toArray(opening.filterKind), (kind) =>
+      kind === conditionKindOf(definition) || (kind === "Select" && facet)
+        ? []
+        : [problem.FilterKindNotFor.make({ column, kind, dataType })]
+    ),
+    ...(A.contains(tableOpening.rangeFilters, column) && !range
+      ? [problem.RangeFilterNotFor.make({ column, dataType })]
+      : []),
+    ...(A.contains(tableOpening.quickFacets, column) && !facet
+      ? [problem.QuickFacetNotFor.make({ column, dataType })]
+      : []),
+    ...(opening.listed && !listed ? [problem.ListedNotFor.make({ column, dataType })] : []),
+    ...A.map(
+      [
+        ...A.filter(without.filters, (offer) => !A.contains(inherited.filters, offer)),
+        ...A.filter(without.metrics, (offer) => !A.contains(inherited.metrics, offer)),
+        ...A.filter(without.groupings, (offer) => !A.contains(inherited.groupings, offer))
+      ],
+      (offer) => problem.RemovalNotOffered.make({ column, offer })
+    )
+  ]
+}
 
 /**
  * Holds a definition against its row and kit and collects every incompatibility.

@@ -107,7 +107,7 @@ layer(database)("HeldItems on D1, against its twin", (it) => {
     "reads the import's stored creates and its copies not put back, in the order written, of its organization only",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, ItemRowStore | HeldItems | Scope.Scope> {
       const d1 = { rows: yield* ItemRowStore, held: yield* HeldItems }
-      const memory = yield* Layer.build(Layer.provideMerge(HeldItemsMemory, itemRowsMemory))
+      const memory = yield* HeldItemsMemory.pipe(Layer.provideMerge(itemRowsMemory), Layer.build)
       const twin = { rows: Context.get(memory, ItemRowStore), held: Context.get(memory, HeldItems) }
       const run = yield* Effect.sync(() => Str.slice(0, 8)(SecureRandom.uuidV4Unsafe()))
       const kept = itemOf({ organizationId: prairie, sku: `KEPT-${run}` })

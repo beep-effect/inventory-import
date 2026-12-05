@@ -119,9 +119,12 @@ const refusedAs: {
     effect: Effect.Effect<A, E, R>,
     kind: abstract new (...args: never) => unknown
   ): Effect.Effect<void, A, R> =>
-    Effect.map(Effect.flip(effect), (error) => {
-      expect(error).toBeInstanceOf(kind)
-    })
+    effect.pipe(
+      Effect.flip,
+      Effect.map((error) => {
+        expect(error).toBeInstanceOf(kind)
+      })
+    )
 )
 /** Runs `effect` and expects what it answers. */
 const reads: {
@@ -190,8 +193,8 @@ describe("people", () => {
         assertDefined(admin)
         assertDefined(editor)
         assertDefined(viewer)
-        assertTrue(O.contains(admin.email, danaAccount.email))
-        assertTrue(O.contains(editor.email, marcusAccount.email))
+        admin.email.pipe(O.contains(danaAccount.email), assertTrue)
+        editor.email.pipe(O.contains(marcusAccount.email), assertTrue)
         assertNone(viewer.email)
         yield* refusedAs(add("sam@example.test", "editor").pipe(as(priya)), Forbidden)
         yield* refusedAs(add("sam@example.test", "editor").pipe(as(marcus)), Forbidden)
@@ -201,7 +204,7 @@ describe("people", () => {
         // Typed with spaces and capitals, found whatever the case the account was made with.
         const sam = yield* add("  SAM@example.TEST ", "editor").pipe(as(dana), Effect.flatMap(Effect.fromResult))
         expect([sam.name, sam.role]).toEqual(["Sam Okafor", "editor"])
-        assertTrue(O.contains(sam.email, samAccount.email))
+        sam.email.pipe(O.contains(samAccount.email), assertTrue)
         assertSome(sam.joinedAt, now)
         const people = yield* listPeople().pipe(as(dana))
         assertSome(
@@ -254,7 +257,9 @@ describe("people", () => {
         Forbidden | NotSignedIn | S.SchemaError | AddPersonProblem | Cause.NoSuchElementError | StorageUnavailable,
         MemberDirectory | PeopleStore | SecureRandom.SecureRandom
       > {
-        const added = yield* add(Redacted.value(elenaAccount.email), "editor").pipe(
+        const added = yield* elenaAccount.email.pipe(
+          Redacted.value,
+          add("editor"),
           as(dana),
           Effect.flatMap(Effect.fromResult)
         )
@@ -445,17 +450,18 @@ describe("people", () => {
       })
     ]
   })
-  const demotedMeanwhile = Layer.effect(
-    PeopleStore,
-    Effect.map(PeopleStore, (real) =>
+  const demotedMeanwhile = PeopleStore.pipe(
+    Effect.map((real) =>
       PeopleStore.of({
         ...real,
         setRole: Effect.fn("TestPeopleStore.setRole")((write) =>
           Effect.andThen(real.setRole(danaDemotesMarcus), real.setRole(write))
         )
       })
-    )
-  ).pipe(Layer.provideMerge(twoAdmins))
+    ),
+    Layer.effect(PeopleStore),
+    Layer.provideMerge(twoAdmins)
+  )
 
   layer(demotedMeanwhile)("two admins making each other editors at once", (it) => {
     it.effect(
@@ -599,7 +605,9 @@ describe("people", () => {
         AccessMemoryRef | MemberDirectory | PeopleStore | AuditTrailStore | SecureRandom.SecureRandom
       > {
         yield* removePerson(marcus.member.id).pipe(as(dana))
-        const added = yield* add(Redacted.value(marcusAccount.email), "editor").pipe(
+        const added = yield* marcusAccount.email.pipe(
+          Redacted.value,
+          add("editor"),
           as(dana),
           Effect.flatMap(Effect.fromResult)
         )

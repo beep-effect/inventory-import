@@ -4,7 +4,6 @@
  *
  * @packageDocumentation
  */
-
 import * as A from "effect/Array"
 import { dual, flow, pipe } from "effect/Function"
 import * as O from "effect/Option"
@@ -44,7 +43,7 @@ export const wordsOf: {
   (locale: string): (text: string) => ReadonlyArray<string>
   (text: string, locale: string): ReadonlyArray<string>
 } = dual(2, (text: string, locale: string): ReadonlyArray<string> =>
-  pipe(text, Str.split(/\s+/u), A.filter(Str.isNonEmpty), A.map(fold(locale)))
+  pipe(Str.trim(text), Str.split(/\s+/u), A.filter(Str.isNonEmpty), A.map(fold(locale)))
 )
 
 /**
@@ -69,17 +68,9 @@ export const searchColumn = <Row, A>(column: {
   readonly reader: PropertyReader<Row, A>
   readonly words?: (stored: string) => string
 }): SearchColumn<Row> => {
-  const words = O.fromUndefinedOr(column.words)
+  const words = column.words ?? ((stored: string) => stored)
   return {
-    texts: (row) =>
-      O.match(column.reader.value(row), {
-        onNone: A.empty<string>,
-        onSome: (value) =>
-          O.match(words, {
-            onNone: () => textsOf(value),
-            onSome: (say) => A.map(textsOf(value), say)
-          })
-      })
+    texts: (row) => O.match(column.reader.value(row), { onNone: A.empty<string>, onSome: flow(textsOf, A.map(words)) })
   }
 }
 
@@ -125,6 +116,9 @@ const isText = (type: PropertyType): boolean =>
     () => false
   )
 
+// The search box reads the table's named columns that hold text, or a list of texts, each as the person reads it (in
+// the owner's words where the column gives them, else as stored), as
+// decisions/2026-12-04-search-reads-the-text-columns-as-shown.md says.
 /**
  * The columns a table's search box reads: each named column of text or of a list of texts, in the owner's words where
  * the column gives them.
@@ -142,10 +136,11 @@ export const searchColumnsOf = <Row>(table: {
           O.map((reader) =>
             searchColumn({
               reader,
-              words: (stored: string) => {
-                const said = O.flatMap(column.words, (say) => say(stored))
-                return O.isSome(said) ? said.value : stored
-              }
+              words: (stored: string) =>
+                column.words.pipe(
+                  O.flatMap((say) => say(stored)),
+                  O.getOrElse(() => stored)
+                )
             })
           ),
           O.toArray

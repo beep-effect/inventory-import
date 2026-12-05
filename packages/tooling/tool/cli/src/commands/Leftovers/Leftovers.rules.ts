@@ -21,6 +21,7 @@ import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as Filter from "effect/Filter"
 import * as HashMap from "effect/HashMap"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 
@@ -157,12 +158,13 @@ const stackWorktree = (input: {
   readonly worktrees: ReadonlyArray<SeenWorktree>
   readonly root: SeenProcess
 }): O.Option<SeenWorktree> =>
-  O.orElse(
-    O.flatMap(input.root.cwd, (folder) => worktreeHolding({ worktrees: input.worktrees, folder })),
-    () =>
+  input.root.cwd.pipe(
+    O.flatMap((folder) => worktreeHolding({ worktrees: input.worktrees, folder })),
+    O.orElse(() =>
       A.findFirst(input.root.args, (arg) =>
         O.flatMap(checkoutOfArgument(arg), (folder) => worktreeHolding({ worktrees: input.worktrees, folder }))
       )
+    )
   )
 
 /** How long ago a process started, from the host's uptime; none when the uptime was not read. */
@@ -173,7 +175,7 @@ const processAge = (input: { readonly uptimeSeconds: O.Option<number>; readonly 
 
 /** How long ago a time was, never below zero. */
 const since = (input: { readonly now: DateTime.Utc; readonly then: DateTime.Utc }): Duration.Duration =>
-  Duration.max(DateTime.distance(input.then, input.now), Duration.zero)
+  input.then.pipe(DateTime.distance(input.now), Duration.max(Duration.zero))
 
 /** One dev stack as a leftover, from its first process. */
 const stackLeftover = (input: { readonly snapshot: LeftoverSnapshot; readonly root: SeenProcess }): Leftover => {
@@ -205,21 +207,17 @@ const stackLeftover = (input: { readonly snapshot: LeftoverSnapshot; readonly ro
       })
   return Leftover.make({
     kind: "DevStack",
-    where: O.getOrElse(
-      O.orElse(
-        O.map(worktree, (found) => found.entry.path),
-        () => root.cwd
-      ),
-      () => "(folder not readable)"
+    where: worktree.pipe(
+      O.map((found) => found.entry.path),
+      O.orElse(() => root.cwd),
+      O.getOrElse(() => "(folder not readable)")
     ),
     owner: O.some(
       supervised
         ? `pid ${root.stat.pid} ${programName(root)}, running`
         : `its alchemy dev is gone; sidecar pid ${root.stat.pid}`
     ),
-    size: A.isReadonlyArrayNonEmpty(resident)
-      ? O.some(ByteSize.kibibytes(A.reduce(resident, 0, (sum, kib) => sum + kib)))
-      : O.none(),
+    size: A.isReadonlyArrayNonEmpty(resident) ? O.some(ByteSize.kibibytes(Num.sumAll(resident))) : O.none(),
     age: processAge({ uptimeSeconds: snapshot.uptimeSeconds, startTicks: root.stat.startTicks }),
     target: LeftoverTarget.cases.Processes.make({
       group,
@@ -254,10 +252,13 @@ const startersOf = (snapshot: LeftoverSnapshot): ReadonlyArray<number> => {
   const climb = (at: { readonly pid: number; readonly seen: ReadonlyArray<number> }): ReadonlyArray<number> =>
     A.contains(at.seen, at.pid)
       ? at.seen
-      : O.match(HashMap.get(parents, at.pid), {
-          onNone: () => A.append(at.seen, at.pid),
-          onSome: (parent) => climb({ pid: parent, seen: A.append(at.seen, at.pid) })
-        })
+      : parents.pipe(
+          HashMap.get(at.pid),
+          O.match({
+            onNone: () => A.append(at.seen, at.pid),
+            onSome: (parent) => climb({ pid: parent, seen: A.append(at.seen, at.pid) })
+          })
+        )
   return climb({ pid: snapshot.self, seen: [] })
 }
 
@@ -317,11 +318,16 @@ const worktreeLeftover = (input: {
   return Leftover.make({
     kind: "Worktree",
     where: entry.path,
-    owner: O.some(
-      O.match(entry.branch, {
-        onNone: () => `detached at ${O.getOrElse(O.map(entry.head, Str.slice(0, 8)), () => "an unknown commit")}`,
+    owner: entry.branch.pipe(
+      O.match({
+        onNone: () =>
+          `detached at ${entry.head.pipe(
+            O.map(Str.slice(0, 8)),
+            O.getOrElse(() => "an unknown commit")
+          )}`,
         onSome: (branch) => `branch ${branch}`
-      })
+      }),
+      O.some
     ),
     size: O.none(),
     age: O.map(input.worktree.touched, (then) => since({ now: input.snapshot.now, then })),

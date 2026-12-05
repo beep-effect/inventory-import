@@ -82,9 +82,9 @@ function Crumbs(props: { readonly page: AppPage; readonly importId: O.Option<Imp
   return (
     <Breadcrumb>
       <BreadcrumbList className="flex-nowrap">
-        {O.match(
-          O.filter(actor, () => !short),
-          {
+        {actor.pipe(
+          O.filter(() => !short),
+          O.match({
             onNone: () => null,
             onSome: (actor) => (
               <>
@@ -94,7 +94,7 @@ function Crumbs(props: { readonly page: AppPage; readonly importId: O.Option<Imp
                 <BreadcrumbSeparator />
               </>
             )
-          }
+          })
         )}
         <BreadcrumbItem>
           {inImport ? (
@@ -105,9 +105,9 @@ function Crumbs(props: { readonly page: AppPage; readonly importId: O.Option<Imp
             <BreadcrumbPage>{props.page.label}</BreadcrumbPage>
           )}
         </BreadcrumbItem>
-        {O.match(
-          O.filter(fileName, () => inImport),
-          {
+        {fileName.pipe(
+          O.filter(() => inImport),
+          O.match({
             onNone: () => null,
             onSome: (fileName) => (
               <>
@@ -119,7 +119,7 @@ function Crumbs(props: { readonly page: AppPage; readonly importId: O.Option<Imp
                 </BreadcrumbItem>
               </>
             )
-          }
+          })
         )}
       </BreadcrumbList>
     </Breadcrumb>

@@ -384,19 +384,22 @@ export const make = (reader: Reader): Formatters => {
     const key = `${currency}/${digits}`
     const written = (format: Intl.NumberFormat): string =>
       isDecimalText(text) ? format.format(text) : BigDecimal.format(exact)
-    return O.match(MutableHashMap.get(moneyFormats, key), {
-      onSome: (format) => written(format),
-      onNone: () => {
-        const format = new Intl.NumberFormat(locale, {
-          style: "currency",
-          currency,
-          minimumFractionDigits: 2,
-          maximumFractionDigits: digits
-        })
-        MutableHashMap.set(moneyFormats, key, format)
-        return written(format)
-      }
-    })
+    return moneyFormats.pipe(
+      MutableHashMap.get(key),
+      O.match({
+        onSome: (format) => written(format),
+        onNone: () => {
+          const format = new Intl.NumberFormat(locale, {
+            style: "currency",
+            currency,
+            minimumFractionDigits: 2,
+            maximumFractionDigits: digits
+          })
+          MutableHashMap.set(moneyFormats, key, format)
+          return written(format)
+        }
+      })
+    )
   })
   const day: Formatters["day"] = (at) => DateTime.formatIntl(at, days)
   const moment: Formatters["moment"] = (at) => DateTime.formatIntl(at, moments)

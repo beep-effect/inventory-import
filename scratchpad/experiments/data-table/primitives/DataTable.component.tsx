@@ -15,10 +15,8 @@
  *
  * @packageDocumentation
  */
-
 import { useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
-import { dual } from "effect/Function"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 
@@ -43,10 +41,8 @@ import { WindowInput } from "../table/RowWindow.ts"
 import { ColumnPin } from "../table/TableView.ts"
 import { resizeKey } from "./ColumnResize.rules.ts"
 import { resizeSentence, widthSentence } from "./ColumnWords.rules.ts"
-import { scrollPadding } from "./DataTableFrame.rules.ts"
 import { GridScope } from "./GridFocus.atoms.ts"
 import { headingLine, totalsLine } from "./GridMove.rules.ts"
-import { GridLine } from "./GridMove.ts"
 import type { BodyLines } from "./GridRegion.runtime.ts"
 import { gridMarks } from "./GridRegion.runtime.ts"
 import { RowWindowScope } from "./RowWindow.atoms.ts"
@@ -72,7 +68,7 @@ export interface FrameColumn {
  * @category models
  */
 export interface DataTableLines extends BodyLines {
-  readonly draw: (position: { readonly index: number; readonly rowIndex: number | undefined }) => React.ReactNode
+  readonly draw: (index: number, rowIndex: number | undefined) => React.ReactNode
 }
 
 /**
@@ -128,6 +124,26 @@ const placeClass = (column: FrameColumn): string =>
 const pinMark = (column: FrameColumn): { readonly "data-pin"?: "start" } =>
   ColumnPin.is.Start(column.pin) ? { "data-pin": "start" } : {}
 
+// How wide the held columns are at each edge.
+const heldWidth = (columns: ReadonlyArray<FrameColumn>, pin: ColumnPin): number =>
+  A.reduce(
+    A.filter(columns, (column) => column.pin === pin),
+    0,
+    (sum, column) => Num.sum(sum, column.width)
+  )
+
+/**
+ * The scrolling region's inline padding: the held columns' widths at each edge, as today's `scroll-pt-10` keeps the
+ * held heading row clear. A cell the browser scrolls into view (a heading's menu reached with Tab, a focused cell) is
+ * brought to the held columns' inner edge, never left under them.
+ *
+ * @category rules
+ */
+export const scrollPadding = (columns: ReadonlyArray<FrameColumn>): React.CSSProperties => ({
+  scrollPaddingInlineStart: `${heldWidth(columns, "Start")}px`,
+  scrollPaddingInlineEnd: `${heldWidth(columns, "End")}px`
+})
+
 // A cell the keys can focus: never a Tab stop of its own (the grid's one stop is set as focus moves), its ring the
 // theme's, drawn inside the cell as a heading's menu draws its own.
 const cellFocus = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
@@ -143,10 +159,10 @@ const heldEdgeClass =
 // paints a cell's leading border where the table's grid has it, not where the held cell stands: once the region is
 // scrolled the border is gone from between the two held columns, and the held cell's background stops short of it, so
 // the cells scrolled underneath show through one pixel wide. The cell gives the border up and draws the same hairline
-// inside itself, on the side the table's cells keep theirs (`border-s`). Only a second held column is touched, so a
+// inside itself, on the side the table's cells keep theirs (`border-l`). Only a second held column is touched, so a
 // table with one held column or none is drawn as before.
 const heldSeamClass =
-  "[&_[data-pin=start]+[data-pin=start]]:border-s-0 [&_[data-pin=start]+[data-pin=start]]:inset-shadow-[1px_0_var(--border)]"
+  "[&_[data-pin=start]+[data-pin=start]]:border-l-0 [&_[data-pin=start]+[data-pin=start]]:inset-shadow-[1px_0_var(--border)]"
 
 const regionClass = `isolate rounded-md border min-h-0 scroll-pt-10 overflow-auto [&:has(thead>tr:nth-child(2))]:scroll-pt-20 [&:has(thead>tr:nth-child(3))]:scroll-pt-30 [&:has(tfoot)]:scroll-pb-10 [&:has(tfoot_[data-lines=two])]:scroll-pb-14 [&>[data-slot=table-container]]:overflow-visible ${heldEdgeClass} ${heldSeamClass}`
 
@@ -167,7 +183,7 @@ const GridRegion = (props: {
   return (
     <div
       ref={grid.ref}
-      onKeyDownCapture={(event) => grid.onKeyDownCapture({ event, body: props.body })}
+      onKeyDownCapture={(event) => grid.onKeyDownCapture(event, props.body)}
       onFocus={grid.onFocus}
       onBlur={grid.onBlur}
       onScroll={markScrolled}
@@ -186,11 +202,14 @@ const GridRegion = (props: {
  */
 export const DataTable = (props: DataTableProps) => {
   const lines = O.fromNullishOr(props.lines)
-  const windowed = O.filter(lines, (all) => isWindowed(all.outline.length))
+  const windowed = O.filter(lines, (all) => isWindowed(all.count))
   // While windowed, each row says its place among them all: the heading row first, the coverage line, the body, the
   // totals.
   const headRows = props.subhead === undefined ? 1 : 2
-  const count = O.isSome(lines) ? lines.value.outline.length : 0
+  const count = lines.pipe(
+    O.map((all) => all.count),
+    O.getOrElse(() => 0)
+  )
   const rowIndex = (index: number): number | undefined => (O.isSome(windowed) ? index : undefined)
   return (
     <div
@@ -233,7 +252,7 @@ export const DataTable = (props: DataTableProps) => {
                   </RowWindowScope.Provider>
                 ) : (
                   <TableBody>
-                    {A.map(all.outline, (_line, index) => all.draw({ index, rowIndex: undefined }))}
+                    {all.count > 0 ? A.map(A.range(0, all.count - 1), (index) => all.draw(index, undefined)) : null}
                   </TableBody>
                 )
             })}
@@ -256,15 +275,13 @@ export const DataTable = (props: DataTableProps) => {
   )
 }
 
-type DataTableSpacerProps = { readonly columns: number; readonly height: number }
-
 /**
  * The room of lines a long body does not draw: one row across every column, hidden from a screen reader, as tall as
  * the lines it stands for.
  *
  * @category components
  */
-export const DataTableSpacer = (props: DataTableSpacerProps) => (
+export const DataTableSpacer = (props: { readonly columns: number; readonly height: number }) => (
   <TableRow aria-hidden className="border-0 hover:bg-transparent">
     <TableCell colSpan={Num.max(props.columns, 1)} className="border-0 p-0" style={{ height: `${props.height}px` }} />
   </TableRow>
@@ -280,8 +297,9 @@ const WindowedBody = (props: { readonly lines: DataTableLines; readonly columns:
   const pitch = useAtomValue(kit.pitch)
   const stopLine = useAtomValue(useAtomValue(GridScope.use()).stopLine)
   const lines = props.lines
-  const tops = lineTops(A.map(lines.outline, (line) => heightOf(pitch, GridLine.guards.Group(line) ? "Group" : "Item")))
-  const keep = O.flatMap(stopLine, (key) => A.findFirstIndex(lines.outline, (line) => line.key === key))
+  const all = A.range(0, lines.count - 1)
+  const tops = lineTops(A.map(all, (index) => heightOf(pitch, lines.kindOf(index))))
+  const keep = O.flatMap(stopLine, (key) => A.findFirstIndex(all, (index) => lines.keyOf(index) === key))
   const window = rowWindow(
     tops,
     WindowInput.make({ offset: band.offset, viewport: band.viewport, overscan: overscanLines, keep })
@@ -297,7 +315,7 @@ const WindowedBody = (props: { readonly lines: DataTableLines; readonly columns:
           />
         ]
       : []),
-    ...A.map(A.range(segment.first, segment.last), (index) => lines.draw({ index, rowIndex: props.before + index + 1 }))
+    ...A.map(A.range(segment.first, segment.last), (index) => lines.draw(index, props.before + index + 1))
   ])
   return (
     <TableBody ref={kit.ref}>
@@ -318,7 +336,7 @@ export interface ColumnResize {
   readonly width: number
   readonly range: readonly [number, number]
   /** A drag begins at the pointer's `x`, in a frame `frame` pixels wide inside. */
-  readonly onStart: (pointer: { readonly x: number; readonly frame: number }) => void
+  readonly onStart: (x: number, frame: number) => void
   readonly onMove: (x: number) => void
   /** An arrow key: a step narrower (-1) or wider (1). */
   readonly onStep: (steps: -1 | 1) => void
@@ -331,28 +349,18 @@ const handleSlot = "column-resize-handle"
 const targetSelector = `[${gridMarks.target}]`
 
 // The frame's inner width: the table's container, as wide as the scrolling region inside its border.
-const frameWidth = (from: Element): number => {
-  const container = O.fromNullOr(from.closest("[data-slot=table-container]"))
-  return O.isSome(container) ? container.value.clientWidth : 0
-}
+const frameWidth = (from: Element): number =>
+  O.fromNullishOr(from.closest("[data-slot=table-container]")).pipe(
+    O.map((container) => container.clientWidth),
+    O.getOrElse(() => 0)
+  )
 
 // Focuses what the selector finds in a cell, else the cell itself (a heading with no menu).
-const focusIn: {
-  (selector: string): (cell: Element | null) => void
-  (cell: Element | null, selector: string): void
-} = dual(2, (cell: Element | null, selector: string): void =>
-  O.match(
-    O.orElse(O.fromNullishOr(cell?.querySelector<HTMLElement>(selector)), () =>
-      O.liftPredicate(cell, (node): node is HTMLElement => node instanceof HTMLElement)
-    ),
-    {
-      onNone: () => undefined,
-      onSome: (found) => found.focus()
-    }
-  )
-)
-
-type DataTableResizeHandleProps = { readonly resize: ColumnResize }
+const focusIn = (cell: Element | null, selector: string): void =>
+  O.match(O.fromNullishOr(cell?.querySelector<HTMLElement>(selector) ?? (cell instanceof HTMLElement ? cell : null)), {
+    onNone: () => undefined,
+    onSome: (found) => found.focus()
+  })
 
 /**
  * A heading's resize handle: a strip on its trailing edge that is not drawn at rest, shown while hovered, focused or
@@ -363,7 +371,7 @@ type DataTableResizeHandleProps = { readonly resize: ColumnResize }
  *
  * @category components
  */
-export const DataTableResizeHandle = (props: DataTableResizeHandleProps) => {
+export const DataTableResizeHandle = (props: { readonly resize: ColumnResize }) => {
   const resize = props.resize
   return (
     <div
@@ -381,7 +389,7 @@ export const DataTableResizeHandle = (props: DataTableResizeHandleProps) => {
         if (event.button !== 0) return
         event.preventDefault()
         event.currentTarget.setPointerCapture(event.pointerId)
-        resize.onStart({ x: event.clientX, frame: frameWidth(event.currentTarget) })
+        resize.onStart(event.clientX, frameWidth(event.currentTarget))
       }}
       onPointerMove={(event) => {
         if (event.currentTarget.hasPointerCapture(event.pointerId)) resize.onMove(event.clientX)
@@ -690,14 +698,12 @@ export const DataTableGroupRow = (props: DataTableGroupRowProps) => (
             style={{ paddingInlineStart: `${props.depth}rem` }}
           >
             {props.toggle}
-            {A.map(O.toArray(O.fromNullishOr(props.cells[index])), (value) => (
-              <span key="subtotal" className="shrink-0 tabular-nums">
-                {value}
-              </span>
-            ))}
+            {props.cells[index] === null || props.cells[index] === undefined ? null : (
+              <span className="shrink-0 tabular-nums">{props.cells[index]}</span>
+            )}
           </div>
         ) : (
-          props.cells[index]
+          (props.cells[index] ?? null)
         )}
       </TableCell>
     ))}

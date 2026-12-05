@@ -5,9 +5,7 @@
  *
  * @packageDocumentation
  */
-
 import * as A from "effect/Array"
-import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
@@ -37,7 +35,7 @@ import type { TableSummary } from "./table/Totals.ts"
 /**
  * How today's table draws a heading: its menu (`Menu`), the same with its label at the end for a column of numbers
  * (`MenuEnd`), or its label alone for a column it does not sort from its heading (`Label`). A `Label` heading's menu
- * lists Format and Group by alone, where they apply (`headingEntries`).
+ * lists Format and Group by alone, where they apply (`headingEntries` in `primitives/HeadingMenu.rules.ts`).
  *
  * @category models
  */
@@ -51,11 +49,6 @@ export const HeadingMode = LiteralKit(["Menu", "MenuEnd", "Label"]).pipe(
  * @category models
  */
 export type HeadingMode = typeof HeadingMode.Type
-
-/** Encoded heading modes. */
-export declare namespace HeadingMode {
-  export type Encoded = "Menu" | "MenuEnd" | "Label"
-}
 
 /**
  * What the menus read of a column: never its cells.
@@ -150,19 +143,15 @@ export interface TableBinding<Row> extends MenuBinding {
  */
 export const openingOf = <Row>(table: DefinedTable<Row>) => {
   const { definition, metadata } = table
-  const heading: {
-    (numeric: boolean): (plain: boolean) => HeadingMode
-    (plain: boolean, numeric: boolean): HeadingMode
-  } = dual(2, (plain: boolean, numeric: boolean): HeadingMode => (plain ? "Label" : numeric ? "MenuEnd" : "Menu"))
+  const heading = (plain: boolean, numeric: boolean): HeadingMode => (plain ? "Label" : numeric ? "MenuEnd" : "Menu")
   const propertyText = (name: string) => {
     const reader = A.findFirst(metadata.ordered, (column) => column.name === name)
-    return (row: Row): string => {
-      const text = O.filter(
-        O.flatMap(reader, (found) => found.value(row)),
-        P.isString
+    return (row: Row): string =>
+      reader.pipe(
+        O.flatMap((found) => found.value(row)),
+        O.filter(P.isString),
+        O.getOrElse(() => "")
       )
-      return A.join(O.toArray(text), "")
-    }
   }
   return {
     quickFacets: definition.opening.quickFacets,

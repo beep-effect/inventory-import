@@ -84,7 +84,6 @@ one says so.
 | --- | --- |
 | A value made from a deprecated one: the line that makes it is refused, the uses of the new name are not | `const bound = old`, then `bound` |
 | A value with no type | `untyped.old` where `untyped` is `any`; `Reflect.get(Lib, "old")` |
-| A bare parameter default (a default inside a pattern is seen) | `(value = old) => value` |
 | A deprecated parameter, at the call | `draw("card")` |
 | A key as a type or as one of several | `CardProps["text"]`, `Pick<CardProps, "text">`, `keyof CardProps`, `card[name]` with `name: "text" \| "label"` |
 | A property of a type made from the keys | `Record<keyof CardProps, string>` |

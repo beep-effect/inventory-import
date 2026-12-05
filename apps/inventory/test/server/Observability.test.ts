@@ -145,11 +145,9 @@ layer(production, { buildPerTest: true })("one cause with two reasons", (it) => 
   it.effect(
     "is written once, on one line that holds both reasons",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      yield* ErrorReporter.report(
-        Cause.combine(
-          Cause.die(new Error("The row just written could not be read back")),
-          Cause.die(new Error("The draft was closed twice"))
-        )
+      yield* Cause.die(new Error("The row just written could not be read back")).pipe(
+        Cause.combine(Cause.die(new Error("The draft was closed twice"))),
+        ErrorReporter.report
       )
       const lines = yield* written
       expect(lines).toHaveLength(1)

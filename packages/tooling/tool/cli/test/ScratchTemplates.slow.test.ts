@@ -314,7 +314,8 @@ describe("the scratchpad's templates", () => {
           yield* scratchNew({ name: "weakened", template: "verify", question: "" })
           const file = repo.join(scratch, "experiments/weakened/Weakened.aggregate.ts")
           const text = yield* repo.text(file)
-          const invariant = "NeverMoreThanTheLimit: (state) => state.counted >= 0 && state.counted <= LIMIT"
+          const invariant =
+            "NeverMoreThanTheLimit: (state) => Num.between(state.counted, { minimum: 0, maximum: LIMIT })"
           const transition = "TheCountRisesByOne: ({ before, after }) => after.counted === before.counted + 1"
           yield* repo.write(
             file,

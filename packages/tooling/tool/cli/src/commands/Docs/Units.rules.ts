@@ -49,7 +49,11 @@ const addresses = (input: {
       kind: "Step",
       parent: O.some(packet),
       row: O.fromUndefinedOr(lines[line - 1]),
-      state: O.map(O.filter(HashMap.get(cells, line), holds), (value) => Str.split(value, " ")[0])
+      state: cells.pipe(
+        HashMap.get(line),
+        O.filter(holds),
+        O.map((value) => Str.split(value, " ")[0])
+      )
     }))
   }
   const origin = A.findFirst(
@@ -91,8 +95,8 @@ export const unitIndex = (input: {
     ),
     unread: []
   })
-  return R.fromEntries(
-    Iterable.flatMap(graph.documents, ([path, doc]) =>
+  return graph.documents.pipe(
+    Iterable.flatMap(([path, doc]) =>
       A.filterMap(
         addresses({ graph, doc, source: sources[path] ?? "" }),
         Filter.fromPredicateOption((address): O.Option<readonly [string, Entry]> => {
@@ -113,7 +117,8 @@ export const unitIndex = (input: {
           ])
         })
       )
-    )
+    ),
+    R.fromEntries
   )
 }
 

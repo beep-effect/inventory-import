@@ -4,11 +4,11 @@
  *
  * @packageDocumentation
  */
-
 import { useAtom, useAtomValue } from "@effect/atom-react"
+import * as A from "effect/Array"
 import { dual } from "effect/Function"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
-import * as P from "effect/Predicate"
 import * as Str from "effect/String"
 
 import { cn } from "cn"
@@ -52,8 +52,9 @@ export const DataTableRangeFilter = ({
   className,
   ...props
 }: DataTableRangeFilterProps) => {
-  const startValue = getInputValue(value[0])
-  const endValue = getInputValue(value[1])
+  const bounds = O.getOrUndefined(boundsOption)
+
+  const [startValue, endValue] = A.map(value, getInputValue)
   // The boxes' drafts and the ring's delay are atoms of this filter's own; the delay is cleared when it leaves.
   const instance = React.useId()
   const [{ drafts, showInvalid }, setBounds] = useAtom(boundsDraft(instance))
@@ -74,14 +75,11 @@ export const DataTableRangeFilter = ({
   }
 
   function getInputValues(nextDrafts: readonly [string | null, string | null]): [string, string] {
-    return [
-      P.isString(nextDrafts[0]) ? nextDrafts[0] : startValue,
-      P.isString(nextDrafts[1]) ? nextDrafts[1] : endValue
-    ]
+    return [nextDrafts[0] ?? startValue ?? "", nextDrafts[1] ?? endValue ?? ""]
   }
 
   function onBoundsUpdate([start, end]: readonly [number | undefined, number | undefined]) {
-    onChange([P.isNumber(start) ? start.toString() : "", P.isNumber(end) ? end.toString() : ""])
+    onChange([start?.toString() ?? "", end?.toString() ?? ""])
   }
 
   const onDraftChange: {
@@ -97,7 +95,7 @@ export const DataTableRangeFilter = ({
   })
 
   function onDraftCommit() {
-    if (P.isNull(drafts[0]) && P.isNull(drafts[1])) return
+    if (drafts[0] === null && drafts[1] === null) return
 
     onBoundsUpdate(getRangeFilterBounds([startInput, endInput], {}))
     setDrafts([null, null])
@@ -125,10 +123,10 @@ export const DataTableRangeFilter = ({
         id={`${inputId}-min`}
         type="number"
         aria-label={`${label} minimum value`}
-        aria-invalid={(showInvalid && P.isString(drafts[0])) || undefined}
+        aria-invalid={(showInvalid && drafts[0] !== null) || undefined}
         data-slot="data-table-range-filter-min"
         inputMode="numeric"
-        placeholder={O.isSome(boundsOption) ? boundsOption.value[0].toString() : "Min"}
+        placeholder={bounds?.[0]?.toString() ?? "Min"}
         className="w-full min-w-20"
         value={startInput}
         onChange={(event) => onDraftChange(0, event.target.value)}
@@ -141,10 +139,10 @@ export const DataTableRangeFilter = ({
         id={`${inputId}-max`}
         type="number"
         aria-label={`${label} maximum value`}
-        aria-invalid={(showInvalid && P.isString(drafts[1])) || undefined}
+        aria-invalid={(showInvalid && drafts[1] !== null) || undefined}
         data-slot="data-table-range-filter-max"
         inputMode="numeric"
-        placeholder={O.isSome(boundsOption) ? boundsOption.value[1].toString() : "Max"}
+        placeholder={bounds?.[1]?.toString() ?? "Max"}
         className="w-full min-w-20"
         value={endInput}
         onChange={(event) => onDraftChange(1, event.target.value)}
@@ -155,5 +153,11 @@ export const DataTableRangeFilter = ({
 }
 
 function getInputValue(value: string) {
-  return Str.isEmpty(value) || Number.isNaN(Number(value)) ? "" : value
+  if (Str.isEmpty(Str.trim(value))) return value
+  return Num.parse(value).pipe(
+    O.filter((number) => !Number.isNaN(number)),
+    O.isSome
+  )
+    ? value
+    : ""
 }

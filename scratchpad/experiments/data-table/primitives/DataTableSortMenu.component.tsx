@@ -6,12 +6,11 @@
  *
  * @packageDocumentation
  */
-
 import { useAtom, useAtomMount, useAtomSet } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
-import * as P from "effect/Predicate"
 import * as Str from "effect/String"
+import * as Atom from "effect/reactivity/Atom"
 
 import { cn } from "cn"
 import { ArrowDownUp, ChevronsUpDown, GripVertical, Trash2 } from "lucide-react"
@@ -48,9 +47,10 @@ import {
   SortableOverlay
 } from "@inventory/ui/components/sortable"
 
-import { sortOpenOf, sortSelectorsOf, sortShortcutOf, sortTriggerOf } from "./DataTableSortMenu.atoms.ts"
 import { focusAfterDraw } from "./FocusAfterDraw.runtime.ts"
-import { getIsEditableTarget, getIsRemoveKey } from "./MenuKeys.rules.ts"
+import { getIsEditableTarget, getIsRemoveKey, getIsTableShortcutTarget } from "./MenuKeys.rules.ts"
+
+const SORT_SHORTCUT_KEY = "s"
 
 /** The two directions in today's words (`SORT_ORDERS`). */
 const sortOrders = [
@@ -64,6 +64,45 @@ const sortOrders = [
  * @category models
  */
 export type SortMenuDirection = (typeof sortOrders)[number]["value"]
+
+/** Whether one sort menu on screen is open, made for each menu (its `useId`). */
+const menuOpen = Atom.family((_instance: string) => Atom.make(false))
+
+/** One sort menu's trigger button, set by the button's ref. */
+const menuTrigger = Atom.family((_instance: string) => Atom.make<HTMLButtonElement | null>(null))
+
+/**
+ * Ctrl+Shift+S opens and closes one sort menu, from anywhere in its table (or the page, when its table is the first):
+ * the listener is on the window while the menu is on screen, and goes with the atom. A disabled trigger takes no
+ * shortcut, as today's `disabled` prop.
+ */
+const menuShortcut = Atom.family((instance: string) =>
+  Atom.readable((get) => {
+    const registry = get.registry
+    function onKeyDown(event: KeyboardEvent) {
+      const trigger = registry.get(menuTrigger(instance))
+      if (trigger?.disabled === true) return
+      const open = registry.get(menuOpen(instance))
+      if (!open && !getIsTableShortcutTarget(trigger, event.target)) {
+        return
+      }
+      if (getIsEditableTarget(event.target)) return
+
+      if (Str.toLowerCase(event.key) === SORT_SHORTCUT_KEY && (event.ctrlKey || event.metaKey) && event.shiftKey) {
+        event.preventDefault()
+        registry.set(menuOpen(instance), !open)
+      }
+    }
+
+    window.addEventListener("keydown", onKeyDown)
+    get.addFinalizer(() => window.removeEventListener("keydown", onKeyDown))
+  })
+)
+
+/** Which of one sort row's two lists is open, made for each row (its `useId`). */
+const itemSelectors = Atom.family((_instance: string) =>
+  Atom.make<{ readonly field: boolean; readonly direction: boolean }>({ field: false, direction: false })
+)
 
 /**
  * One key of the sort: the column it sorts by and which way.
@@ -109,25 +148,26 @@ export const DataTableSortMenu = ({
   const id = React.useId()
   const labelId = React.useId()
   const descriptionId = React.useId()
-  const [open, setOpen] = useAtom(sortOpenOf(id))
-  const setTrigger = useAtomSet(sortTriggerOf(id))
-  useAtomMount(sortShortcutOf(id))
+  const [open, setOpen] = useAtom(menuOpen(id))
+  const setTrigger = useAtomSet(menuTrigger(id))
+  useAtomMount(menuShortcut(id))
 
   // Worked out in each draw: the columns not sorting the rows yet, as today's list offers them.
   const columns = A.filter(sortable, (column) => !A.some(sorting, (sort) => sort.id === column.id))
-  const labelOf = (sortId: string) => {
-    const match = A.findFirst(sortable, (column) => column.id === sortId)
-    return O.isSome(match) ? match.value.label : sortId
-  }
+  const labelOf = (sortId: string) =>
+    A.findFirst(sortable, (column) => column.id === sortId).pipe(
+      O.map((column) => column.label),
+      O.getOrElse(() => sortId)
+    )
 
   function onSortAdd() {
-    const firstColumn = A.head(columns)
-    if (O.isNone(firstColumn)) return
+    const firstColumn = O.getOrUndefined(A.head(columns))
+    if (firstColumn === undefined) return
 
-    onSortingChange(A.append(sorting, { id: firstColumn.value.id, direction: "Asc" }))
+    onSortingChange(A.append(sorting, { id: firstColumn.id, direction: "Asc" }))
   }
 
-  function onSortUpdate({ sortId, updates }: { readonly sortId: string; readonly updates: Partial<SortMenuKey> }) {
+  function onSortUpdate(sortId: string, updates: Partial<SortMenuKey>) {
     onSortingChange(A.map(sorting, (sort) => (sort.id === sortId ? { ...sort, ...updates } : sort)))
   }
 
@@ -139,9 +179,9 @@ export const DataTableSortMenu = ({
     const left = A.filter(sorting, (item) => item.id !== sortId)
     // The next key's Remove (the one before when the last went), else "Add sort".
     const after = A.findFirstIndex(sorting, (item) => item.id === sortId)
-    const next = O.orElse(
-      O.flatMap(after, (at) => A.get(left, at)),
-      () => A.last(left)
+    const next = after.pipe(
+      O.flatMap((at) => A.get(left, at)),
+      O.orElse(() => A.last(left))
     )
     onSortingChange(left)
     focusAfterDraw(
@@ -251,7 +291,7 @@ interface DataTableSortItemProps {
   readonly label: string
   readonly sortItemId: string
   readonly columns: ReadonlyArray<{ readonly id: string; readonly label: string }>
-  readonly onSortUpdate: (change: { readonly sortId: string; readonly updates: Partial<SortMenuKey> }) => void
+  readonly onSortUpdate: (sortId: string, updates: Partial<SortMenuKey>) => void
   readonly onSortRemove: (sortId: string) => void
 }
 
@@ -262,7 +302,7 @@ function DataTableSortItem({ sort, label, sortItemId, columns, onSortUpdate, onS
   const directionListboxId = `${sortItemId}-direction-listbox`
 
   const [{ field: showFieldSelector, direction: showDirectionSelector }, setSelectors] = useAtom(
-    sortSelectorsOf(React.useId())
+    itemSelectors(React.useId())
   )
   const setShowFieldSelector = (open: boolean) => setSelectors((previous) => ({ ...previous, field: open }))
   const setShowDirectionSelector = (open: boolean) => setSelectors((previous) => ({ ...previous, direction: open }))
@@ -284,8 +324,8 @@ function DataTableSortItem({ sort, label, sortItemId, columns, onSortUpdate, onS
           open={showFieldSelector}
           onOpenChange={setShowFieldSelector}
           onValueChange={(columnId) => {
-            if (P.isUndefined(columnId) || Str.isEmpty(columnId)) return
-            onSortUpdate({ sortId: sort.id, updates: { id: columnId } })
+            if (columnId === undefined || Str.isEmpty(columnId)) return
+            onSortUpdate(sort.id, { id: columnId })
           }}
         >
           <FacetedTrigger asChild>
@@ -323,7 +363,7 @@ function DataTableSortItem({ sort, label, sortItemId, columns, onSortUpdate, onS
           open={showDirectionSelector}
           onOpenChange={setShowDirectionSelector}
           value={sort.direction}
-          onValueChange={(value: SortMenuDirection) => onSortUpdate({ sortId: sort.id, updates: { direction: value } })}
+          onValueChange={(value: SortMenuDirection) => onSortUpdate(sort.id, { direction: value })}
         >
           <SelectTrigger
             aria-controls={directionListboxId}
