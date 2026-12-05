@@ -6,7 +6,6 @@
 
 "use client"
 
-
 import { useAtom, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as O from "effect/Option"

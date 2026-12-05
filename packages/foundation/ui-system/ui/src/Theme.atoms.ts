@@ -50,8 +50,8 @@ const StoredTheme = S.Union([Theme, EarlierTheme])
 const readStored = S.decodeUnknownResult(StoredTheme)
 
 /**
- * What the person chose, kept in localStorage as the bare word. Not `Atom.kvs`: it stores JSON (`"dark"` in quotes),
- * which the pre-paint script (`public/theme-init.js`) does not read, and every choice already stored would be lost.
+ * Stores the person's theme choice in localStorage as a bare word. The script that selects the theme before
+ * first paint reads that same format. JSON encoding would put quotes around the word and hide existing choices.
  * The browser's storage may refuse (a private window, blocked site data, a full disk): a refused read is light, and a
  * refused write lasts until reload.
  *
