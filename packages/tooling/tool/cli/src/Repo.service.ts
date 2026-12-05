@@ -34,6 +34,7 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import { RepoError } from "./Cli.errors.ts"
 import { Manifest } from "./Repo.schema.ts"
 import { $I } from "./internal/identity.ts"
+import { toolThreadArgs } from "./internal/toolThreads.ts"
 
 /** One workspace: its folder (absolute) and its decoded `package.json`. */
 class Workspace extends S.Opaque<Workspace, { readonly brand: unique symbol }>()(
@@ -545,7 +546,7 @@ export class Repo extends Context.Service<Repo, RepoShape>()($I.id("Repo")) {
               Effect.mapError((cause) => failure({ path: command, message: cause.message }))
             )
             const handle = yield* spawner.spawn(
-              ChildProcess.make(command, args, {
+              ChildProcess.make(command, yield* toolThreadArgs({ tool: path.basename(command), args }), {
                 cwd: O.getOrElse(runOptions.cwd, () => root),
                 ...(O.isNone(runOptions.stdin)
                   ? {}
