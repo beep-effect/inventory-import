@@ -4,6 +4,7 @@
  * @packageDocumentation
  */
 
+import { flow } from "effect/Function"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
@@ -35,7 +36,7 @@ export const trialTurnstile = ({
   if (sitekey === undefined && O.isNone(secret)) return Result.succeed(O.none())
   const configured = O.all({
     sitekey: O.filter(O.fromUndefinedOr(sitekey), text),
-    secret: O.filter(secret, (value) => text(Redacted.value(value))),
+    secret: O.filter(secret, flow(Redacted.value<string>, text)),
     url: O.filter(origin(baseURL), (value) => value.protocol === "https:")
   })
   if (O.isNone(configured)) return Result.fail("The trial widget requires both keys and the deployed HTTPS origin.")
