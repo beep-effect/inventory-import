@@ -42,7 +42,7 @@ says the same, with its flags and an example.
 | `bun run db:reset` | `bun run beep app db reset`: Delete the local database and migrate an empty one |
 | `bun run dev` | `bun run beep app db migrate`: Record each re-housed migration under both its folder and its old file name, so checkouts from before and after the re-housing both run none again; apply the migrations and the seeds to the local database; and write a development secret; then `bun run --cwd apps/inventory cli/src/bin.main.ts dev local inventory` |
 | `bun run format` | Runs `oxfmt` |
-| `bun run lint:fix` | `bun run beep lint fix`: Repair what the lint and the import laws can repair, then format, over the files changed since `HEAD` (staged or not) and the untracked ones: oxlint `--fix` with each package's own config, then the `type-imports` and `sort-imports` configs, then oxfmt. With nothing changed it says so and does nothing; `--full` (`bun run lint:fix -- --full`) takes every file git knows. Every step runs even when one fails; what it cannot fix is printed and it exits 1. It is beep-effect's `lint:fix` (`biome check --write` on the changed files) for oxlint and oxfmt |
+| `bun run lint:fix` | `bun run beep lint fix`: Apply missedPipeableOpportunity suggestions until overlapping fixes settle, then lint and format, over the files changed since `HEAD` (staged or not) and the untracked ones: oxlint `--fix` with each package's own config, then the `type-imports` and `sort-imports` configs, then oxfmt. With nothing changed it says so and does nothing; `--full` (`bun run lint:fix -- --full`) takes every file git knows. Every step runs even when one fails; what it cannot fix is printed and it exits 1. It is beep-effect's `lint:fix` (`biome check --write` on the changed files) for oxlint and oxfmt |
 | `bun run lint` | `bun run beep check lint`: Every package's lint (oxlint) and the module-cycles law through turbo and the check's runner (`bun run lint`), as the root's line ran them. The runner gives turbo the host's widths and counts the run among the host's check runs. With the runner's `--continue`, a failing task no longer stops the rest: every task runs, and the failures are named at the end with their logs. A `TURBO_TOKEN` that is an `op://` reference is read through 1Password first, as for every runner command, and the run stops if that read fails. |
 | `bun run prepare` | Runs `effect-tsgo patch --typescript --oxlint --tsrs && bun run beep conflicts install` |
 | `bun run purge` | `bun run beep purge`: Remove ignored dist and dist-ssr builds, Turbo caches, installed node_modules, documentation models, generated workspace tests and the taxonomy app’s generated data. Keeps local databases, environment files outside build outputs, and bun.lock. Pass --lock to remove bun.lock too. Run bun install to restore dependencies. |
@@ -85,7 +85,7 @@ ledger rises once for a new rule").
 | `comment-paths:check` | No comment names a repository path, ours or upstream: code is named in backticks or linked with `{@link}`, but in the files its ledger lists (`docs/laws.md`) |
 | `component-names:check` | A .screen.tsx declares one component named for its stem; every component a .component.tsx exports starts with its stem (`docs/standards/building-screens.md`) |
 | `config-sync:check` | Write the configuration that follows from the workspaces: syncpack's sources and its list of the catalog's names, tsconfig references, each package's scripts, the paths that depend on a package's depth; say when a root task of `turbo.json` has no script, when an entry of the catalog that `.syncpackrc.json` pins exact is written as a range, and when `drizzle-kit` is not at `drizzle-orm`'s version or `@better-auth/drizzle-adapter` or `@better-auth/core` not at `better-auth`'s; and install when it wrote a package.json. `config-sync:check` (`--check`) only compares, `-- --dry-run` lists what would be written. |
-| `configs:check` | The root's own configuration files type-check (tsrs -p tsconfig.config.json) |
+| `configs:check` | Type-check the root configuration files and verify Effect diagnostics across the repository |
 | `conflict-markers:check` | No line of a merge conflict is left in any file git would commit, a Markdown code block excepted |
 | `cycles:check` | Check for circular imports with Oxlint |
 | `decision-pointers:check` | Each `decision: <slug>` line in a comment names one file of a `decisions/` folder whose `governs:` list names the file or its declaration, and every `governs:` entry resolves (`docs/laws.md`) |
@@ -368,7 +368,7 @@ The repository's rules over its own source
 | `bun run beep laws collections` | Every collection is HashMap, HashSet, MutableHashMap or MutableHashSet, never the native Map or Set, as a value or as a type, in any code file |
 | `bun run beep laws comment-paths` | No comment names a repository path, ours or upstream: code is named in backticks or linked with `{@link}`, but in the files its ledger lists (`docs/laws.md`) |
 | `bun run beep laws component-names` | A .screen.tsx declares one component named for its stem; every component a .component.tsx exports starts with its stem (`docs/standards/building-screens.md`) |
-| `bun run beep laws configs` | The root's own configuration files type-check (tsrs -p tsconfig.config.json) |
+| `bun run beep laws configs` | Type-check the root configuration files and verify Effect diagnostics across the repository |
 | `bun run beep laws conflict-markers` | No line of a merge conflict is left in any file git would commit, a Markdown code block excepted |
 | `bun run beep laws cycles` | Check for circular imports with Oxlint |
 | `bun run beep laws decision-pointers` | Each `decision: <slug>` line in a comment names one file of a `decisions/` folder whose `governs:` list names the file or its declaration, and every `governs:` entry resolves (`docs/laws.md`) |
@@ -473,7 +473,7 @@ The lint's fixers
 
 | Command | What it does |
 | --- | --- |
-| `bun run beep lint fix` | Repair what the lint and the import laws can repair, then format, over the files changed since `HEAD` (staged or not) and the untracked ones: oxlint `--fix` with each package's own config, then the `type-imports` and `sort-imports` configs, then oxfmt. With nothing changed it says so and does nothing; `--full` (`bun run lint:fix -- --full`) takes every file git knows. Every step runs even when one fails; what it cannot fix is printed and it exits 1. It is beep-effect's `lint:fix` (`biome check --write` on the changed files) for oxlint and oxfmt |
+| `bun run beep lint fix` | Apply missedPipeableOpportunity suggestions until overlapping fixes settle, then lint and format, over the files changed since `HEAD` (staged or not) and the untracked ones: oxlint `--fix` with each package's own config, then the `type-imports` and `sort-imports` configs, then oxfmt. With nothing changed it says so and does nothing; `--full` (`bun run lint:fix -- --full`) takes every file git knows. Every step runs even when one fails; what it cannot fix is printed and it exits 1. It is beep-effect's `lint:fix` (`biome check --write` on the changed files) for oxlint and oxfmt |
 
 ### `bun run beep mutants`
 
@@ -557,7 +557,7 @@ The scratchpad: experiments tried against the repository's packages, apart from 
 | `bun run beep scratch drop` | End an experiment that is not pursued: delete its folder and log what it taught |
 | `bun run beep scratch graduate` | End an experiment whose code moved into a package: delete its folder and log it |
 | `bun run beep scratch list` | The open experiments with their age and size, and the log of the ended ones |
-| `bun run beep scratch new` | Start an experiment in its own folder of the scratchpad, `scratchpad/experiments/<name>`, from a template whose test already passes. `bun run beep scratch test [name]` runs the experiments' tests, or one experiment's folder only (Vitest, Node); `bun run beep scratch check` holds the scratchpad's own rules (no install inside an experiment, a note for each) and runs the type-checker with the Effect diagnostics; `bun run beep scratch list` shows what is open with its age; `bun run beep scratch serve experiments/<name>` serves a screen on the first free port from 5273; `bun run beep scratch graduate <name> --to <path> --learned "<line>"` or `bun run beep scratch drop <name> --learned "<line>"` ends one. `bun run check`, the build and CI never read the scratchpad (`docs/scratchpad.md`) |
+| `bun run beep scratch new` | Start an experiment in its own folder of the scratchpad, `scratchpad/experiments/<name>`, from a template whose test already passes. `bun run beep scratch test [name]` runs the experiments' tests, or one experiment's folder only (Vitest, Node); `bun run beep scratch check` holds the scratchpad's own rules (no install inside an experiment, a note for each) and runs the type-checker with the Effect diagnostics; `bun run beep scratch list` shows what is open with its age; `bun run beep scratch serve experiments/<name>` serves a screen on the first free port from 5273; `bun run beep scratch graduate <name> --to <path> --learned "<line>"` or `bun run beep scratch drop <name> --learned "<line>"` ends one. `bun run check` and CI type-check scratchpad TypeScript with the shared Effect profile (`docs/scratchpad.md`) |
 | `bun run beep scratch serve` | Serve the scratchpad's pages with its own Vite server (scratchpad/vite.config.ts), for an experiment with a page; the scratchpad is no workspace and no check reads it |
 | `bun run beep scratch test` | Run every experiment's tests, or one experiment's only |
 
@@ -732,8 +732,10 @@ Guard application mapping requests and scrub captures
 | `bun run beep map cleanup` | Reconcile records from the target's exclusive capture session |
 | `bun run beep map introspect` | Send at most one GraphQL introspection request to the target, keep its dated answer or refusal in the raw folder, and refuse every later run. |
 | `bun run beep map operations` | Read a saved capture and bundles, group GraphQL operations by root fields and document hash, type them against the kept schema, and list rejected operations and unused root fields. Sends no request. |
+| `bun run beep map record` | Open the guarded browser headed and paused in Playwright's inspector to record a flow, with the target's lock held. Prints the run's folder, which holds the trace and the refusals. |
 | `bun run beep map scrub` | Read har, streams and secrets from stdin. With --manifest, read only {"secrets":[...]} from stdin and verify the saved files before printing the scrubbed bundle. |
 | `bun run beep map stack` | Name a target app's stack from a saved capture and bundles, each finding with its evidence. Sends no request to the target: the only requests are the pinned rules, fetched once into the cache, and one DNS query per apex host. |
+| `bun run beep map test` | Run a target's Playwright specs behind its guard: one worker, a trace of every test, the system's Chrome, the target's lock held. Specs import test and expect from @beep/app-map/playwright. |
 
 ### `bun run beep map capture`
 

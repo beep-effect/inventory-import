@@ -84,7 +84,11 @@ export const recordFlow = Effect.fn("Map.recordFlow")(function* (input: {
     try: () => context.tracing.start({ screenshots: true, snapshots: true, sources: false }),
     catch: () => "Could not start the trace"
   })
-  const page = yield* Effect.tryPromise({ try: () => context.newPage(), catch: () => "Could not open a page" })
+  // A persistent context opens with one blank tab: record in it rather than beside it.
+  const page = yield* A.match(context.pages(), {
+    onEmpty: () => Effect.tryPromise({ try: () => context.newPage(), catch: () => "Could not open a page" }),
+    onNonEmpty: (pages) => Effect.succeed(A.headNonEmpty(pages))
+  })
   yield* Effect.tryPromise({
     try: () => page.goto(input.url, { waitUntil: "domcontentloaded", timeout: 30000 }),
     catch: () => "The start address could not be opened"

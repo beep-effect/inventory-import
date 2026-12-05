@@ -32,6 +32,13 @@ run `init-agents` into `.scratch/` again and port what changed.
 - A module header (`/** ... @packageDocumentation */`) that names the plan and the seed, and the repository's format
   (double quotes, no semicolons) when the folder is this package's own.
 
+## From a recording
+
+`bun run beep map record --target <target.json> --url <start>` opens the guarded browser headed and paused in
+Playwright's inspector; its Record button writes the flow as code while the guard judges every request. Copy that code
+into a spec in the folder, change its import to `@beep/app-map/playwright` (the recorder writes `@playwright/test`),
+and give it the module header and step comments above. The run's folder it prints keeps the trace and the refusals.
+
 ## Replay it
 
 ```sh
