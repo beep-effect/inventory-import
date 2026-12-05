@@ -13,7 +13,6 @@ import type * as Digest from "effect/crypto/Digest"
 
 import type { RepoError } from "../../Cli.errors.ts"
 import { example } from "../../Door.data.ts"
-import { secretCaptureLive } from "./SecretCapture.layer.ts"
 import { receiptOf, secretFailure } from "./SecretCapture.rules.ts"
 import { GitHubMint, SecretReceipt } from "./SecretCapture.schema.ts"
 import { GitHubSecretProvider, SecretVault } from "./SecretCapture.service.ts"
@@ -81,7 +80,7 @@ const mint = Command.make(
     vault: Flag.String("vault").pipe(Flag.withDescription("Destination 1Password agent vault")),
     title: Flag.String("title").pipe(Flag.withDescription("Title of the new 1Password item"))
   },
-  (input) => mintGitHub(input).pipe(Effect.provide(secretCaptureLive))
+  mintGitHub
 ).pipe(
   Command.withDescription(
     "Mint a GitHub App installation token for one repository with read-only metadata access, then store and verify it in 1Password."

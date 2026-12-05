@@ -11,7 +11,7 @@ import { $I } from "../../internal/identity.ts"
 const GitHubId = S.String.check(S.isPattern(/^[1-9][0-9]*$/))
 
 /**
- * The GitHub installation, signing-key reference, and destination for a single capture.
+ * Public arguments to mint and store one installation token
  *
  * @category models
  */
@@ -31,7 +31,11 @@ export class GitHubMint extends S.Opaque<GitHubMint, { readonly brand: unique sy
 ) {}
 
 export declare namespace GitHubMint {
-  /** The command-line spelling of the mint arguments. */
+  /**
+   * The command-line spelling of the mint arguments.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly appId: string
     readonly installationId: string
@@ -43,7 +47,7 @@ export declare namespace GitHubMint {
 }
 
 /**
- * The metadata returned after a suppressed vault read succeeds.
+ * Reference and fingerprint of the stored value
  *
  * @category models
  */
@@ -61,7 +65,11 @@ export class SecretReceipt extends S.Opaque<SecretReceipt, { readonly brand: uni
 ) {}
 
 export declare namespace SecretReceipt {
-  /** The fields serialized to standard output. */
+  /**
+   * The fields serialized to standard output.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly reference: string
     readonly length: number
