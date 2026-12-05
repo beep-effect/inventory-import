@@ -1,8 +1,9 @@
 /**
- * What a safe fix gives and what the one applier makes of it: an edit of a span of text, the edits one place needs
- * (a rewrite, applied whole or not at all), why a rewrite was left for a later pass, and what one file came to. The one
- * thing not to break: every edit of a rewrite stands at offsets of the text the fix read, so the applier can write the
- * rewrites of every law in one go and refuse the ones that meet.
+ * What a safe fix gives and what the one applier makes of it: an edit of a span of text, the edits one place needs as
+ * a fix drafts them and as the runner names them by their law, why a rewrite was not written, a fix that failed, a
+ * rewrite written and where, and what one file came to. The one thing not to break: every edit of a rewrite stands at
+ * offsets of the text the fix read, so the applier can write the rewrites of every law in one go and refuse the ones
+ * that meet.
  *
  * @packageDocumentation
  */
@@ -13,13 +14,16 @@ import * as S from "effect/Schema"
 import { $I } from "../../internal/identity.ts"
 import { Unread } from "../Laws/internal/budget.ts"
 
+/** A count that starts at 1: a pass, or a line. */
+const FromOne = S.Int.check(S.isGreaterThanOrEqualTo(1))
+
 /**
  * One edit of a text: the span from start to end replaced by text, an insertion where they are equal
  *
  * **Details**
  *
  * `start` and `end` are offsets into the text the fix read, `end` the offset after the last character replaced. The
- * schema refuses a span that ends before it starts.
+ * schema refuses a span that ends before it starts; `accepted` refuses one that ends past the end of the text.
  *
  * @category models
  */
@@ -59,13 +63,48 @@ export declare namespace SpanEdit {
 }
 
 /**
- * The edits one place needs, written together or not at all
+ * What a fix gives for one place: the edits it needs, which the runner names by the fix's law
  *
  * **Details**
  *
- * `law` is the check name of the law whose fix made it, as `ListedSpec.check` spells it (`dual:check`). `at` is the
- * offset the place stands at, which orders a law's rewrites and names the place in a report. `what` says, as a short
- * clause, what was written.
+ * `at` is the offset the place stands at, which orders a law's rewrites and gives the line a report names. `what` says,
+ * as a short clause, what is written. A fix never names its own law: the runner adds the `check` of the law it ran.
+ *
+ * @category models
+ */
+export class RewriteDraft extends S.Opaque<RewriteDraft, { readonly brand: unique symbol }>()(
+  S.Struct({
+    at: S.Natural.pipe(S.annotateKey({ description: "The offset the place stands at, in the text the fix read" })),
+    what: S.NonEmptyString.pipe(S.annotateKey({ description: "What is written, as a short clause for the report" })),
+    edits: S.NonEmptyArray(SpanEdit.pipe(S.annotateKey({ description: "One edit the place needs" }))).pipe(
+      S.annotateKey({ description: "Every edit the place needs, each at offsets of the text the fix read" })
+    )
+  }).pipe(
+    $I.annotate("RewriteDraft", {
+      description: "What a fix gives for one place: the edits it needs, which the runner names by the fix's law"
+    })
+  )
+) {}
+export declare namespace RewriteDraft {
+  /**
+   * `RewriteDraft` on the wire.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly at: number
+    readonly what: string
+    readonly edits: A.NonEmptyReadonlyArray<SpanEdit.Encoded>
+  }
+}
+
+/**
+ * The edits one place needs, named by the law whose fix made them, written together or not at all
+ *
+ * **Details**
+ *
+ * A `RewriteDraft` with `law`, the check name of the law whose fix made it, as `ListedSpec.check` spells it
+ * (`dual:check`).
  *
  * @category models
  */
@@ -73,11 +112,15 @@ export class Rewrite extends S.Opaque<Rewrite, { readonly brand: unique symbol }
   S.Struct({
     law: S.NonEmptyString.pipe(S.annotateKey({ description: "The check name of the law whose fix made it" })),
     at: S.Natural.pipe(S.annotateKey({ description: "The offset the place stands at, in the text the fix read" })),
-    what: S.NonEmptyString.pipe(S.annotateKey({ description: "What was written, as a short clause for the report" })),
+    what: S.NonEmptyString.pipe(S.annotateKey({ description: "What is written, as a short clause for the report" })),
     edits: S.NonEmptyArray(SpanEdit.pipe(S.annotateKey({ description: "One edit the place needs" }))).pipe(
       S.annotateKey({ description: "Every edit the place needs, each at offsets of the text the fix read" })
     )
-  }).pipe($I.annotate("Rewrite", { description: "The edits one place needs, written together or not at all" }))
+  }).pipe(
+    $I.annotate("Rewrite", {
+      description: "The edits one place needs, named by the law whose fix made them, written together or not at all"
+    })
+  )
 ) {}
 export declare namespace Rewrite {
   /**
@@ -99,8 +142,9 @@ export declare namespace Rewrite {
  * **Details**
  *
  * `Overlapped`: one of its edits meets an edit of a rewrite accepted before it in the same pass; the next pass reads
- * the new text, and the fix proposes it again if it still applies. `SelfOverlapping`: two of its own edits meet, which
- * is a bug of the fix that made it, so it is never written and is reported.
+ * the new text, and the fix proposes it again if it still applies. The other two are faults of the fix that made it,
+ * never written and reported: `SelfOverlapping`, two of its own edits meet; `OutOfText`, an edit ends past the end of
+ * the text the fix read.
  *
  * @category models
  */
@@ -110,6 +154,9 @@ export const Deferral = S.TaggedUnion({
   },
   SelfOverlapping: {
     rewrite: Rewrite.pipe(S.annotateKey({ description: "The rewrite whose own edits meet, never written" }))
+  },
+  OutOfText: {
+    rewrite: Rewrite.pipe(S.annotateKey({ description: "The rewrite with an edit past the end of the text" }))
   }
 }).pipe($I.annotate("Deferral", { description: "Why a rewrite was not written in this pass" }))
 
@@ -161,15 +208,34 @@ export declare namespace Deferral {
     }
   }
   /**
+   * Narrows `Deferral` to records whose `_tag` is `"OutOfText"`.
+   *
+   * @category models
+   */
+  export type OutOfText = Extract<Deferral, { readonly _tag: "OutOfText" }>
+  /**
+   * The wire representation of the `OutOfText` case of `Deferral` is available as `Encoded`.
+   *
+   * @category models
+   */
+  export namespace OutOfText {
+    /**
+     * The `OutOfText` case of `Deferral` in its serialized form, with `rewrite`.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "OutOfText"
+      readonly rewrite: Rewrite.Encoded
+    }
+  }
+  /**
    * The encoded form accepted by the `Deferral` schema.
    *
    * @category models
    */
-  export type Encoded = Overlapped.Encoded | SelfOverlapping.Encoded
+  export type Encoded = Overlapped.Encoded | SelfOverlapping.Encoded | OutOfText.Encoded
 }
-
-/** Why a law did not read a text, named apart from the cases inside `FixEnd`'s namespace. */
-type UnreadEncoded = Unread.Encoded
 
 /**
  * How the fixing of one file ended
@@ -177,10 +243,10 @@ type UnreadEncoded = Unread.Encoded
  * **Details**
  *
  * `Settled`: the last pass wrote nothing, so the text is what every fix leaves as it is (or no fix reads the file).
- * `Unsettled`: the last pass still wrote: the one pass asked for, or the last the cap allows, where a fix that keeps
- * writing is caught. `Unreadable`: the text given could not be read, so nothing was written. `Broken`: the rewrites of
- * a pass made text that could not be read, a bug of the fixes `laws` names; that pass is dropped and the text before it
- * kept.
+ * `Unsettled`: the last pass the cap allows still wrote, and its text parses; a fix that keeps writing is caught here.
+ * `Unreadable`: the text given could not be read, so nothing was written. `Broken`: the rewrites of a pass made text
+ * that could not be read; `law` is the first law, in the order the laws are taken, whose rewrites broke it, and the
+ * text keeps the rewrites of that pass's laws before it.
  *
  * @category models
  */
@@ -191,10 +257,10 @@ export const FixEnd = S.TaggedUnion({
     unread: Unread.pipe(S.annotateKey({ description: "Why the text given could not be read" }))
   },
   Broken: {
-    laws: S.Array(S.String.pipe(S.annotateKey({ description: "The check name of one law" }))).pipe(
-      S.annotateKey({ description: "The laws whose rewrites made the text that could not be read" })
+    law: S.NonEmptyString.pipe(
+      S.annotateKey({ description: "The check name of the first law whose rewrites made text that could not be read" })
     ),
-    unread: Unread.pipe(S.annotateKey({ description: "Why the text they made could not be read" }))
+    unread: Unread.pipe(S.annotateKey({ description: "Why the text with its rewrites could not be read" }))
   }
 }).pipe($I.annotate("FixEnd", { description: "How the fixing of one file ended" }))
 
@@ -262,11 +328,11 @@ export declare namespace FixEnd {
      */
     export interface Encoded {
       readonly _tag: "Unreadable"
-      readonly unread: UnreadEncoded
+      readonly unread: Unread.Encoded
     }
   }
   /**
-   * Narrows `FixEnd` to records whose `_tag` is `"Broken"`. Read the decoded payload from `laws` and `unread`.
+   * Narrows `FixEnd` to records whose `_tag` is `"Broken"`. Read the decoded payload from `law` and `unread`.
    *
    * @category models
    */
@@ -278,14 +344,14 @@ export declare namespace FixEnd {
    */
   export namespace Broken {
     /**
-     * The `Broken` case of `FixEnd` in its serialized form, with `laws`, `unread`.
+     * The `Broken` case of `FixEnd` in its serialized form, with `law`, `unread`.
      *
      * @category models
      */
     export interface Encoded {
       readonly _tag: "Broken"
-      readonly laws: ReadonlyArray<string>
-      readonly unread: UnreadEncoded
+      readonly law: string
+      readonly unread: Unread.Encoded
     }
   }
   /**
@@ -325,6 +391,70 @@ export declare namespace Acceptance {
   export interface Encoded {
     readonly applied: ReadonlyArray<Rewrite.Encoded>
     readonly deferred: ReadonlyArray<Deferral.Encoded>
+  }
+}
+
+/**
+ * A law whose fix stopped on a file instead of giving its rewrites
+ *
+ * **Details**
+ *
+ * The fix threw, or made an edit or a rewrite its schema refuses. Its rewrites are not written in that pass; the other
+ * laws' are.
+ *
+ * @category models
+ */
+export class FixFailure extends S.Opaque<FixFailure, { readonly brand: unique symbol }>()(
+  S.Struct({
+    law: S.String.pipe(S.annotateKey({ description: "The check name of the law whose fix stopped" })),
+    message: S.String.pipe(S.annotateKey({ description: "What the fix said when it stopped" }))
+  }).pipe(
+    $I.annotate("FixFailure", { description: "A law whose fix stopped on a file instead of giving its rewrites" })
+  )
+) {}
+export declare namespace FixFailure {
+  /**
+   * `FixFailure` on the wire.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly law: string
+    readonly message: string
+  }
+}
+
+/**
+ * A rewrite written, with the pass that wrote it and the line it stands on
+ *
+ * **Details**
+ *
+ * `pass` counts from 1. `line` is the line of the rewrite's `at`, from 1, in the text that pass read: the line a report
+ * names for it.
+ *
+ * @category models
+ */
+export class AppliedRewrite extends S.Opaque<AppliedRewrite, { readonly brand: unique symbol }>()(
+  S.Struct({
+    rewrite: Rewrite.pipe(S.annotateKey({ description: "The rewrite written" })),
+    pass: FromOne.pipe(S.annotateKey({ description: "The pass that wrote it, from 1" })),
+    line: FromOne.pipe(S.annotateKey({ description: "The line it stands on, from 1, in the text that pass read" }))
+  }).pipe(
+    $I.annotate("AppliedRewrite", {
+      description: "A rewrite written, with the pass that wrote it and the line it stands on"
+    })
+  )
+) {}
+export declare namespace AppliedRewrite {
+  /**
+   * `AppliedRewrite` on the wire.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly rewrite: Rewrite.Encoded
+    readonly pass: number
+    readonly line: number
   }
 }
 
@@ -369,21 +499,25 @@ export declare namespace FixSubject {
  *
  * **Details**
  *
- * `text` is the file's text after the passes that were kept; nothing formats it. `applied` holds every rewrite written,
- * pass after pass, each at offsets of the text its own pass read. `deferred` holds what the last pass left, each with
- * why. `passes` counts the passes that read the text and gave it to the fixes: none when no fix reads the file or the
- * text given could not be read. `end` says how it ended.
+ * `text` is the file's text after the rewrites that were kept; once a rewrite is written, the runner has parsed it.
+ * Nothing formats it. `applied` holds every rewrite written, pass after pass, each with its pass and line. `deferred`
+ * and `failed` hold what the last pass left and the laws whose fix stopped in it. `passes` counts the passes that read
+ * the text and gave it to the fixes: none when no fix reads the file or the text given could not be read. `end` says
+ * how it ended.
  *
  * @category models
  */
 export class FixOutcome extends S.Opaque<FixOutcome, { readonly brand: unique symbol }>()(
   S.Struct({
-    text: S.String.pipe(S.annotateKey({ description: "The file's text after the passes that were kept" })),
-    applied: S.Array(Rewrite.pipe(S.annotateKey({ description: "One rewrite written" }))).pipe(
+    text: S.String.pipe(S.annotateKey({ description: "The file's text after the rewrites that were kept" })),
+    applied: S.Array(AppliedRewrite.pipe(S.annotateKey({ description: "One rewrite written" }))).pipe(
       S.annotateKey({ description: "Every rewrite written, pass after pass" })
     ),
     deferred: S.Array(Deferral.pipe(S.annotateKey({ description: "One rewrite not written, with why" }))).pipe(
       S.annotateKey({ description: "The rewrites the last pass did not write, each with why" })
+    ),
+    failed: S.Array(FixFailure.pipe(S.annotateKey({ description: "One law whose fix stopped" }))).pipe(
+      S.annotateKey({ description: "The laws whose fix stopped in the last pass" })
     ),
     passes: S.Natural.pipe(S.annotateKey({ description: "How many passes read the text and gave it to the fixes" })),
     end: FixEnd.pipe(S.annotateKey({ description: "How the fixing ended" }))
@@ -397,8 +531,9 @@ export declare namespace FixOutcome {
    */
   export interface Encoded {
     readonly text: string
-    readonly applied: ReadonlyArray<Rewrite.Encoded>
+    readonly applied: ReadonlyArray<AppliedRewrite.Encoded>
     readonly deferred: ReadonlyArray<Deferral.Encoded>
+    readonly failed: ReadonlyArray<FixFailure.Encoded>
     readonly passes: number
     readonly end: FixEnd.Encoded
   }

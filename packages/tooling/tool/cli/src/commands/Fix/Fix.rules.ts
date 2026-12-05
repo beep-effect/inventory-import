@@ -1,18 +1,56 @@
 /**
  * The one applier of span edits: which edits meet, which rewrites of a pass are written and which are left, and the
- * text with the written ones in. The one thing not to break: a rewrite is written whole or not at all, and no two edits
- * written in one pass meet, so every edit lands at the offsets of the text its fix read.
+ * text with the written ones in. The one thing not to break: a rewrite is written whole or not at all, no two edits
+ * written in one pass meet, and none lies past the end of the text, so every edit lands at the offsets of the text its
+ * fix read.
  *
  * @packageDocumentation
  */
 
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
+import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Str from "effect/String"
 
 import type { Rewrite, SpanEdit } from "./Fix.schema.ts"
 import { Acceptance, Deferral } from "./Fix.schema.ts"
+
+/**
+ * Whether an offset lies strictly inside a span: after its start and before its end.
+ *
+ * @category predicates
+ */
+export const strictlyInside: {
+  /**
+   * Data-last. Finding an offset at the start of a span outside it.
+   *
+   * **Example** (Finding an offset at the start of a span outside it)
+   *
+   * ```ts
+   * import { strictlyInside } from "./Fix.rules.ts"
+   *
+   * strictlyInside({ start: 2, end: 6 })(2) // => false
+   * ```
+   */
+  (span: { readonly start: number; readonly end: number }): (offset: number) => boolean
+  /**
+   * Data-first. Finding an offset inside a span.
+   *
+   * **Example** (Finding an offset inside a span)
+   *
+   * ```ts
+   * import { strictlyInside } from "./Fix.rules.ts"
+   *
+   * strictlyInside(4, { start: 2, end: 6 }) // => true
+   * ```
+   */
+  (offset: number, span: { readonly start: number; readonly end: number }): boolean
+} = dual(
+  2,
+  (offset: number, span: { readonly start: number; readonly end: number }): boolean =>
+    span.start < offset && offset < span.end
+)
 
 /**
  * Whether two edits of one text touch the same characters, so writing both would write some of them twice.
@@ -55,17 +93,37 @@ export const overlapping: {
    */
   (left: SpanEdit, right: SpanEdit): boolean
 } = dual(2, (left: SpanEdit, right: SpanEdit): boolean => {
-  const leftInserts = left.start === left.end
-  const rightInserts = right.start === right.end
-  if (leftInserts && rightInserts) return false
-  if (leftInserts) return right.start < left.start && left.start < right.end
-  if (rightInserts) return left.start < right.start && right.start < left.end
+  if (left.start === left.end) return right.start !== right.end && strictlyInside(left.start, right)
+  if (right.start === right.end) return strictlyInside(right.start, left)
   return left.start < right.end && right.start < left.end
 })
 
-/** Whether two edits of one rewrite meet: a bug of the fix that made it. */
+/** Whether two edits of one rewrite meet: a fault of the fix that made it. */
 const selfOverlapping = (rewrite: Rewrite): boolean =>
   A.some(rewrite.edits, (left, index) => A.some(A.drop(rewrite.edits, index + 1), (right) => overlapping(left, right)))
+
+/** Whether an edit of a rewrite ends past the end of a text `length` characters long: a fault of its fix. */
+const endsPast =
+  (length: number) =>
+  (rewrite: Rewrite): boolean =>
+    A.some(rewrite.edits, (edit) => edit.end > length)
+
+/** Why a rewrite is a fault of its fix, if it is one, for a text `length` characters long. */
+const faultOf =
+  (length: number) =>
+  (rewrite: Rewrite): O.Option<Deferral> => {
+    if (selfOverlapping(rewrite)) return O.some(Deferral.cases.SelfOverlapping.make({ rewrite }))
+    if (endsPast(length)(rewrite)) return O.some(Deferral.cases.OutOfText.make({ rewrite }))
+    return O.none()
+  }
+
+/** Whether a rewrite meets one already written: then it waits for a later pass. */
+const meetsWritten =
+  (written: ReadonlyArray<Rewrite>) =>
+  (rewrite: Rewrite): boolean =>
+    A.some(written, (taken) =>
+      A.some(taken.edits, (left) => A.some(rewrite.edits, (right) => overlapping(left, right)))
+    )
 
 /**
  * The rewrites of one pass that are written, and the ones left with why.
@@ -76,54 +134,79 @@ const selfOverlapping = (rewrite: Rewrite): boolean =>
  *
  * **Details**
  *
- * The rewrites are taken in the order given, which the caller sets: by law, then by offset. Each is written whole
+ * `length` is the length of the text the fixes read. The rewrites are taken in the order given, which the caller sets:
+ * by law, then by offset. A rewrite two of whose own edits meet is `SelfOverlapping`, and one with an edit that ends
+ * past the end of the text is `OutOfText`: each a fault of its fix, never written. Every other rewrite is written whole
  * unless one of its edits meets an edit of a rewrite written before it, and is then `Overlapped`, for the next pass to
- * propose again on the new text. A rewrite two of whose own edits meet is `SelfOverlapping` and is never written.
+ * propose again on the new text.
  *
  * **Gotchas**
  *
  * The first rewrite given wins a place two laws both rewrite, so the order of the laws is part of the result.
  *
- * **Example** (Leaving a rewrite that meets one already written)
- *
- * ```ts
- * import * as A from "effect/Array"
- * import { Rewrite, SpanEdit } from "./Fix.schema.ts"
- * import { accepted } from "./Fix.rules.ts"
- *
- * const first = Rewrite.make({
- *   law: "lets:check",
- *   at: 0,
- *   what: "let for var",
- *   edits: [SpanEdit.make({ start: 0, end: 3, text: "let" })]
- * })
- * const second = Rewrite.make({
- *   law: "consts:check",
- *   at: 0,
- *   what: "const for var",
- *   edits: [SpanEdit.make({ start: 0, end: 3, text: "const" })]
- * })
- * const pass = accepted([first, second])
- * A.map(pass.applied, (rewrite) => rewrite.law) // => ["lets:check"]
- * A.map(pass.deferred, (deferral) => deferral._tag) // => ["Overlapped"]
- * ```
- *
  * @category getters
  */
-export const accepted = (rewrites: ReadonlyArray<Rewrite>): Acceptance => {
+export const accepted: {
+  /**
+   * Data-last. Refusing an edit past the end of the text.
+   *
+   * **Example** (Refusing an edit past the end of the text)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import { Rewrite, SpanEdit } from "./Fix.schema.ts"
+   * import { accepted } from "./Fix.rules.ts"
+   *
+   * const past = Rewrite.make({
+   *   law: "semis:check",
+   *   at: 12,
+   *   what: "a semicolon",
+   *   edits: [SpanEdit.make({ start: 12, end: 12, text: ";" })]
+   * })
+   * const pass = accepted(9)([past])
+   * A.map(pass.deferred, (deferral) => deferral._tag) // => ["OutOfText"]
+   * ```
+   */
+  (length: number): (rewrites: ReadonlyArray<Rewrite>) => Acceptance
+  /**
+   * Data-first. Leaving a rewrite that meets one already written.
+   *
+   * **Example** (Leaving a rewrite that meets one already written)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import { Rewrite, SpanEdit } from "./Fix.schema.ts"
+   * import { accepted } from "./Fix.rules.ts"
+   *
+   * const first = Rewrite.make({
+   *   law: "lets:check",
+   *   at: 0,
+   *   what: "let for var",
+   *   edits: [SpanEdit.make({ start: 0, end: 3, text: "let" })]
+   * })
+   * const second = Rewrite.make({
+   *   law: "consts:check",
+   *   at: 0,
+   *   what: "const for var",
+   *   edits: [SpanEdit.make({ start: 0, end: 3, text: "const" })]
+   * })
+   * const pass = accepted([first, second], 9)
+   * A.map(pass.deferred, (deferral) => deferral._tag) // => ["Overlapped"]
+   * ```
+   */
+  (rewrites: ReadonlyArray<Rewrite>, length: number): Acceptance
+} = dual(2, (rewrites: ReadonlyArray<Rewrite>, length: number): Acceptance => {
   const walked = A.reduce(rewrites, { applied: A.empty<Rewrite>(), deferred: A.empty<Deferral>() }, (pass, rewrite) => {
-    if (selfOverlapping(rewrite)) {
-      return { ...pass, deferred: A.append(pass.deferred, Deferral.cases.SelfOverlapping.make({ rewrite })) }
-    }
-    const meets = A.some(pass.applied, (written) =>
-      A.some(written.edits, (left) => A.some(rewrite.edits, (right) => overlapping(left, right)))
+    const deferral = O.orElse(faultOf(length)(rewrite), () =>
+      meetsWritten(pass.applied)(rewrite) ? O.some(Deferral.cases.Overlapped.make({ rewrite })) : O.none()
     )
-    return meets
-      ? { ...pass, deferred: A.append(pass.deferred, Deferral.cases.Overlapped.make({ rewrite })) }
-      : { ...pass, applied: A.append(pass.applied, rewrite) }
+    return O.match(deferral, {
+      onNone: () => ({ applied: A.append(pass.applied, rewrite), deferred: pass.deferred }),
+      onSome: (left) => ({ applied: pass.applied, deferred: A.append(pass.deferred, left) })
+    })
   })
   return Acceptance.make(walked)
-}
+})
 
 /** An edit with the place it was given in, so edits that start at one offset keep the order they came in. */
 interface Placed {
@@ -151,8 +234,8 @@ const byStart: Order.Order<Placed> = Order.combine(
  *
  * **Gotchas**
  *
- * It does not refuse edits that meet: `accepted` does, and only its `applied` rewrites are given here. Of two edits that
- * meet, the later writes only past the end of the earlier. An offset past the end of the text is read as its end.
+ * It refuses nothing: `accepted` refuses edits that meet or lie past the end of the text, and only its `applied`
+ * rewrites are given here.
  *
  * @category converting
  */

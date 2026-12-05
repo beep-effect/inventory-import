@@ -1,7 +1,7 @@
 /**
  * The one-parse runner of the safe fixes, over laws made for the test: which laws a file is given to, one pass, the
- * passes to a fixed point, a rewrite left for a later pass, a fix that never settles, a fix that breaks the text, and
- * the service that runs it.
+ * passes to a fixed point, a rewrite left for a later pass, a fix that never settles, a fix that breaks the text, a fix
+ * that stops, and the service that runs it.
  *
  * @packageDocumentation
  */
@@ -14,9 +14,11 @@ import * as O from "effect/Option"
 import * as Str from "effect/String"
 
 import type { RepoError } from "../src/Cli.errors.ts"
-import { FixEnd, FixSubject, Rewrite, SpanEdit } from "../src/commands/Fix/Fix.schema.ts"
+import { Repo } from "../src/Repo.service.ts"
+import type { FixOutcome } from "../src/commands/Fix/Fix.schema.ts"
+import { FixEnd, FixSubject, RewriteDraft, SpanEdit } from "../src/commands/Fix/Fix.schema.ts"
 import { maxFixPasses } from "../src/commands/Fix/SafeFixes.data.ts"
-import { fixedOnce, fixedPoint, fixesFile } from "../src/commands/Fix/SafeFixes.rules.ts"
+import { fixedOnce, fixedPoint, fixesFile, leftAsIs } from "../src/commands/Fix/SafeFixes.rules.ts"
 import { SafeFixes } from "../src/commands/Fix/SafeFixes.service.ts"
 import { emptyChecksSpec } from "../src/commands/Laws/IdiomRules.check.ts"
 import type { ListedSource, ListedSpec } from "../src/commands/Laws/internal/listed.ts"
@@ -52,10 +54,9 @@ const toyLaw: {
 
 /** Every `var` of a declaration at the top of the file written `word`. */
 const keywordFix = (word: string): Exclude<ListedSpec["fix"], undefined> =>
-  dual(2, (program: Node, _read: ListedSource): ReadonlyArray<Rewrite> =>
+  dual(2, (program: Node, _read: ListedSource): ReadonlyArray<RewriteDraft> =>
     A.map(declarationsOf("var")(program), (statement) =>
-      Rewrite.make({
-        law: `${word}s:check`,
+      RewriteDraft.make({
         at: statement.start,
         what: `${word} for var`,
         edits: [SpanEdit.make({ start: statement.start, end: statement.start + 3, text: word })]
@@ -72,12 +73,11 @@ const consts = toyLaw("consts:check", keywordFix("const"))
 /** Every declaration at the top of the file not exported yet is exported, by a rewrite of its whole span. */
 const exportsLaw = toyLaw(
   "exports:check",
-  dual(2, (program: Node, read: ListedSource): ReadonlyArray<Rewrite> =>
+  dual(2, (program: Node, read: ListedSource): ReadonlyArray<RewriteDraft> =>
     A.map(
       A.filter(nodes(program["body"]), (statement) => statement.type === "VariableDeclaration"),
       (statement) =>
-        Rewrite.make({
-          law: "exports:check",
+        RewriteDraft.make({
           at: statement.start,
           what: "export for a declaration",
           edits: [
@@ -95,11 +95,10 @@ const exportsLaw = toyLaw(
 /** A `;` at the end of the file, every pass: a fix that never settles. */
 const forever = toyLaw(
   "forever:check",
-  dual(2, (_program: Node, read: ListedSource): ReadonlyArray<Rewrite> => {
+  dual(2, (_program: Node, read: ListedSource): ReadonlyArray<RewriteDraft> => {
     const end = Str.length(read.source)
     return A.of(
-      Rewrite.make({
-        law: "forever:check",
+      RewriteDraft.make({
         at: end,
         what: "one more ;",
         edits: [SpanEdit.make({ start: end, end, text: ";" })]
@@ -108,16 +107,15 @@ const forever = toyLaw(
   })
 )
 
-/** `let` becomes `let =`, which does not parse: a fix that breaks the text. */
+/** `let` becomes `let = =`, which does not parse: a fix that breaks the text. */
 const breaking = toyLaw(
   "breaking:check",
-  dual(2, (program: Node, _read: ListedSource): ReadonlyArray<Rewrite> =>
+  dual(2, (program: Node, _read: ListedSource): ReadonlyArray<RewriteDraft> =>
     A.map(declarationsOf("let")(program), (statement) =>
-      Rewrite.make({
-        law: "breaking:check",
+      RewriteDraft.make({
         at: statement.start,
-        what: "let =",
-        edits: [SpanEdit.make({ start: statement.start, end: statement.start + 3, text: "let =" })]
+        what: "let = =",
+        edits: [SpanEdit.make({ start: statement.start, end: statement.start + 3, text: "let = =" })]
       })
     )
   )
@@ -126,13 +124,26 @@ const breaking = toyLaw(
 /** Two edits that meet in one rewrite: a bug of its fix. */
 const tangled = toyLaw(
   "tangled:check",
-  dual(2, (_program: Node, _read: ListedSource): ReadonlyArray<Rewrite> =>
+  dual(2, (_program: Node, _read: ListedSource): ReadonlyArray<RewriteDraft> =>
     A.of(
-      Rewrite.make({
-        law: "tangled:check",
+      RewriteDraft.make({
         at: 0,
         what: "two edits that meet",
         edits: [SpanEdit.make({ start: 0, end: 3, text: "let" }), SpanEdit.make({ start: 1, end: 2, text: "x" })]
+      })
+    )
+  )
+)
+
+/** A fix that stops: the edit it makes runs backwards, which `SpanEdit` refuses. */
+const stopping = toyLaw(
+  "stopping:check",
+  dual(2, (_program: Node, _read: ListedSource): ReadonlyArray<RewriteDraft> =>
+    A.of(
+      RewriteDraft.make({
+        at: 0,
+        what: "an edit that runs backwards",
+        edits: [SpanEdit.make({ start: 3, end: 1, text: "" })]
       })
     )
   )
@@ -143,6 +154,12 @@ const refusing: ListedSpec = { ...lets, check: "refusing:check", readsFile: () =
 
 /** The file `fixedFile` with `source`. */
 const subjectOf = (source: string): FixSubject => FixSubject.make({ file: fixedFile, source, hashedKit: [] })
+
+/** Each rewrite written, as its law, its pass and its line. */
+const writtenOf = (
+  outcome: FixOutcome
+): ReadonlyArray<{ readonly law: string; readonly pass: number; readonly line: number }> =>
+  A.map(outcome.applied, (written) => ({ law: written.rewrite.law, pass: written.pass, line: written.line }))
 
 describe("fixesFile", () => {
   const at = (file: string): FixSubject => FixSubject.make({ file, source: "var a = 1", hashedKit: ["kit/Held.ts"] })
@@ -167,10 +184,14 @@ describe("fixesFile", () => {
 })
 
 describe("fixedOnce", () => {
-  it("gives the one tree to every law and writes their rewrites in one pass", () => {
+  it("gives the one tree to every law and writes their rewrites in one pass, each with its law, pass and line", () => {
     const pass = fixedOnce(subjectOf("var a = 1\nvar b = 2\n"), [lets, forever])
     expect(pass.text).toBe("let a = 1\nlet b = 2\n;")
-    expect(A.map(pass.applied, (rewrite) => rewrite.law)).toEqual(["lets:check", "lets:check", "forever:check"])
+    expect(writtenOf(pass)).toEqual([
+      { law: "lets:check", pass: 1, line: 1 },
+      { law: "lets:check", pass: 1, line: 2 },
+      { law: "forever:check", pass: 1, line: 3 }
+    ])
     expect(pass.passes).toBe(1)
     expect(pass.end).toEqual(FixEnd.cases.Unsettled.make({}))
   })
@@ -184,10 +205,7 @@ describe("fixedOnce", () => {
   })
 
   it("parses nothing and writes nothing for a file no law reads", () => {
-    const pass = fixedOnce(subjectOf("var a = 1\n"), [refusing])
-    expect(pass.text).toBe("var a = 1\n")
-    expect(pass.passes).toBe(0)
-    expect(pass.end).toEqual(FixEnd.cases.Settled.make({}))
+    expect(fixedOnce(subjectOf("var a = 1\n"), [refusing])).toEqual(leftAsIs("var a = 1\n"))
   })
 
   it("gives back a text that does not parse as it was, and says why", () => {
@@ -196,6 +214,14 @@ describe("fixedOnce", () => {
     expect(pass.applied).toEqual([])
     expect(pass.passes).toBe(0)
     expect(pass.end._tag).toBe("Unreadable")
+  })
+
+  it("parses the text its one pass wrote, and gives back the text it read when that does not parse", () => {
+    const pass = fixedOnce(subjectOf("let a = 1\n"), [breaking])
+    expect(pass.text).toBe("let a = 1\n")
+    expect(pass.applied).toEqual([])
+    expect(pass.passes).toBe(1)
+    expect(pass.end).toMatchObject({ _tag: "Broken", law: "breaking:check" })
   })
 })
 
@@ -210,7 +236,10 @@ describe("fixedPoint", () => {
   it("writes a rewrite left for meeting another in the next pass, on the new text", () => {
     const outcome = fixedPoint(subjectOf("var a = 1\n"), [lets, exportsLaw])
     expect(outcome.text).toBe("export let a = 1\n")
-    expect(A.map(outcome.applied, (rewrite) => rewrite.law)).toEqual(["lets:check", "exports:check"])
+    expect(writtenOf(outcome)).toEqual([
+      { law: "lets:check", pass: 1, line: 1 },
+      { law: "exports:check", pass: 2, line: 1 }
+    ])
     expect(outcome.passes).toBe(3)
     expect(outcome.deferred).toEqual([])
     expect(outcome.end).toEqual(FixEnd.cases.Settled.make({}))
@@ -229,16 +258,33 @@ describe("fixedPoint", () => {
     expect(outcome.text).toBe("let a = 1\n")
     expect(outcome.applied).toEqual([])
     expect(outcome.passes).toBe(1)
-    expect(FixEnd.guards.Broken(outcome.end) ? outcome.end.laws : []).toEqual(["breaking:check"])
+    expect(outcome.end).toMatchObject({ _tag: "Broken", law: "breaking:check" })
   })
 
   it("keeps the passes before the one that broke the text", () => {
     // The first pass writes `let`, which the second breaks: the second is dropped, the first kept.
     const outcome = fixedPoint(subjectOf("var a = 1\n"), [lets, breaking])
     expect(outcome.text).toBe("let a = 1\n")
-    expect(A.map(outcome.applied, (rewrite) => rewrite.law)).toEqual(["lets:check"])
+    expect(writtenOf(outcome)).toEqual([{ law: "lets:check", pass: 1, line: 1 }])
     expect(outcome.passes).toBe(2)
-    expect(FixEnd.guards.Broken(outcome.end) ? outcome.end.laws : []).toEqual(["breaking:check"])
+    expect(outcome.end).toMatchObject({ _tag: "Broken", law: "breaking:check" })
+  })
+
+  it("keeps the laws of a broken pass before the first that breaks it, and names only that one", () => {
+    // In one pass `lets` writes line 2, `breaking` line 1 and `forever` the end: only `lets` is kept.
+    const outcome = fixedPoint(subjectOf("let a = 1\nvar b = 2\n"), [lets, breaking, forever])
+    expect(outcome.text).toBe("let a = 1\nlet b = 2\n")
+    expect(writtenOf(outcome)).toEqual([{ law: "lets:check", pass: 1, line: 2 }])
+    expect(outcome.passes).toBe(1)
+    expect(outcome.end).toMatchObject({ _tag: "Broken", law: "breaking:check" })
+  })
+
+  it("lists a fix that stops, and writes the other laws' rewrites", () => {
+    const outcome = fixedPoint(subjectOf("var a = 1\n"), [stopping, lets])
+    expect(outcome.text).toBe("let a = 1\n")
+    expect(A.map(outcome.failed, (failure) => failure.law)).toEqual(["stopping:check"])
+    expect(A.every(outcome.failed, (failure) => Str.isNonEmpty(failure.message))).toBe(true)
+    expect(outcome.end).toEqual(FixEnd.cases.Settled.make({}))
   })
 
   it("reports a rewrite whose own edits meet, writes none of it, and settles", () => {
@@ -266,26 +312,57 @@ describe("expectFixedPoint", () => {
 })
 
 describe("SafeFixes", () => {
-  const fixed = Effect.gen(function* () {
+  /** `var a = 1` fixed as `file`, a path as the command was given it. */
+  const fixedAt = Effect.fnUntraced(function* (file: string): Effect.fn.Return<FixOutcome, never, SafeFixes> {
     const fixes = yield* SafeFixes
-    return yield* fixes.fixFile({ file: "src/a.ts", source: "var a = 1\n" })
+    return yield* fixes.fixFile({ file, source: "var a = 1\n" })
+  })
+
+  /** `var a = 1` fixed as the file at `fromRoot`, given as an absolute path. */
+  const fixedAbsolute = Effect.fnUntraced(function* (
+    fromRoot: string
+  ): Effect.fn.Return<FixOutcome, never, SafeFixes | Repo> {
+    const repo = yield* Repo
+    return yield* fixedAt(repo.join(repo.root, fromRoot))
   })
 
   it.effect(
     "fixes one file to its fixed point through the laws its layer is given, and formats nothing",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const outcome = yield* inTree({}, fixed.pipe(Effect.provide(SafeFixes.layerOf([lets, exportsLaw]))))
+      const outcome = yield* inTree({}, fixedAt("src/a.ts").pipe(Effect.provide(SafeFixes.layerOf([lets, exportsLaw]))))
       expect(outcome.text).toBe("export let a = 1\n")
       expect(outcome.end).toEqual(FixEnd.cases.Settled.make({}))
     })
   )
 
   it.effect(
-    "leaves every file as it was with no law to fix it",
+    "reads a path from the folder the command was started in, or an absolute one, from the repository's root",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const outcome = yield* inTree({}, fixed.pipe(Effect.provide(SafeFixes.layerOf([]))))
-      expect(outcome.text).toBe("var a = 1\n")
-      expect(outcome.passes).toBe(0)
+      // `lets` leaves out `generated/`: a path read from the wrong folder would miss that.
+      const fromGenerated = yield* inTree(
+        { "generated/.keep": "" },
+        fixedAt("a.ts").pipe(Effect.provide(SafeFixes.layerOf([lets]))),
+        "generated"
+      )
+      expect(fromGenerated).toEqual(leftAsIs("var a = 1\n"))
+      const absolute = yield* inTree({}, fixedAbsolute("src/a.ts").pipe(Effect.provide(SafeFixes.layerOf([lets]))))
+      expect(absolute.text).toBe("let a = 1\n")
+    })
+  )
+
+  it.effect(
+    "leaves a file outside the repository as it was, with no pass",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const outcome = yield* inTree({}, fixedAt("../elsewhere/a.ts").pipe(Effect.provide(SafeFixes.layerOf([lets]))))
+      expect(outcome).toEqual(leftAsIs("var a = 1\n"))
+    })
+  )
+
+  it.effect(
+    "leaves every file as it was with no law listed",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const outcome = yield* inTree({}, fixedAt("src/a.ts").pipe(Effect.provide(SafeFixes.layer)))
+      expect(outcome).toEqual(leftAsIs("var a = 1\n"))
     })
   )
 })

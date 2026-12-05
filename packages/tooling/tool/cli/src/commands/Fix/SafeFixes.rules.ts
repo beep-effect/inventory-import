@@ -1,41 +1,40 @@
 /**
  * The one-parse runner of the safe fixes: a file's text parsed once a pass, the one tree given to every law that has a
  * `fix` and reads the file, the rewrites written through the one applier, and the passes repeated until one writes
- * nothing or the cap is reached. The one thing not to break: it never throws on a file and never writes what it could
- * not read, so a text that does not parse, or a pass that makes one, leaves the last text that parsed.
+ * nothing or the cap is reached. The one thing not to break: it never throws on a file and never gives back text it
+ * could not read, so a text that does not parse is left as it was, and a pass that breaks the text keeps only the laws
+ * before the one that broke it.
  *
  * @packageDocumentation
  */
 
 import * as A from "effect/Array"
-import { dual } from "effect/Function"
+import { dual, pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
-import type { ListedSpec } from "../Laws/internal/listed.ts"
-import { exceptedIn } from "../Laws/internal/listed.ts"
+import type { Unread } from "../Laws/internal/budget.ts"
+import { linesOf } from "../Laws/internal/lines.ts"
+import type { ListedSource, ListedSpec } from "../Laws/internal/listed.ts"
+import { exceptedIn, readsFileOf } from "../Laws/internal/listed.ts"
+import type { Node } from "../Laws/internal/tryCode.ts"
 import { readProgram } from "../Laws/internal/tryCode.ts"
 import { accepted, appliedTo } from "./Fix.rules.ts"
-import type { Rewrite } from "./Fix.schema.ts"
-import { FixEnd, FixOutcome, FixSubject } from "./Fix.schema.ts"
+import type { Deferral, RewriteDraft } from "./Fix.schema.ts"
+import { AppliedRewrite, FixEnd, FixFailure, FixOutcome, FixSubject, Rewrite } from "./Fix.schema.ts"
 import { maxFixPasses } from "./SafeFixes.data.ts"
-
-/** A law's fix, once it is known to have one. */
-type Fix = Exclude<ListedSpec["fix"], undefined>
-
-/** Whether a path is a file of code, as the laws list them. */
-const isCode = (file: string): boolean => Str.match(/\.[cm]?[jt]sx?$/)(file).pipe(O.isSome)
 
 /**
  * Whether a law's fix is given a file: the law has a `fix` and reads the file, as its run over the tree would.
  *
  * **Details**
  *
- * The law reads the file when it is code, sits in no folder of `leftOut`, is not a file the kit holds by its hash when
- * the law leaves the kit out, and passes `readsFile` when the law has one. A file the law's exceptions name is not
- * fixed either: an exception holds an exact number of places, which a fix would leave wrong.
+ * The law reads the file as `readsFileOf` says: code, in no folder of `leftOut`, not a file the kit holds by its hash
+ * when the law leaves the kit out, and passing `readsFile` when the law has one. A file the law's exceptions name is
+ * not fixed either: an exception holds an exact number of places, which a fix would leave wrong.
  *
  * @category predicates
  */
@@ -51,13 +50,13 @@ export const fixesFile: {
    * import { emptyChecksSpec } from "../Laws/IdiomRules.check.ts"
    * import type { ListedSource, ListedSpec } from "../Laws/internal/listed.ts"
    * import type { Node } from "../Laws/internal/tryCode.ts"
-   * import type { Rewrite } from "./Fix.schema.ts"
+   * import type { RewriteDraft } from "./Fix.schema.ts"
    * import { FixSubject } from "./Fix.schema.ts"
    * import { fixesFile } from "./SafeFixes.rules.ts"
    *
    * const fixing: ListedSpec = {
    *   ...emptyChecksSpec,
-   *   fix: dual(2, (_program: Node, _read: ListedSource): ReadonlyArray<Rewrite> => A.empty())
+   *   fix: dual(2, (_program: Node, _read: ListedSource): ReadonlyArray<RewriteDraft> => A.empty())
    * }
    * const excepted = "packages/catalog/domain/src/Review/CellReading.rules.ts"
    * fixesFile(FixSubject.make({ file: excepted, source: "", hashedKit: [] }))(fixing) // => false
@@ -81,40 +80,243 @@ export const fixesFile: {
 } = dual(
   2,
   (spec: ListedSpec, subject: FixSubject): boolean =>
-    spec.fix !== undefined &&
-    isCode(subject.file) &&
-    !A.some(spec.leftOut, (path) => Str.startsWith(path)(subject.file)) &&
-    !(spec.leavesHashedKit && A.contains(subject.hashedKit, subject.file)) &&
-    (spec.readsFile === undefined || spec.readsFile(subject.file)) &&
-    exceptedIn(spec)(subject.file) === 0
+    spec.fix !== undefined && readsFileOf(spec, subject) && exceptedIn(spec)(subject.file) === 0
 )
 
-/** A law's rewrites by the offset each stands at; rewrites at one offset keep the order the fix gave. */
-const byAt: Order.Order<Rewrite> = Order.mapInput(Order.Number, (rewrite: Rewrite) => rewrite.at)
-
-/** The text as it was given, with nothing written, and how that ended. */
-const untouched = (at: { readonly source: string; readonly end: FixEnd }): FixOutcome =>
-  FixOutcome.make({ text: at.source, applied: [], deferred: [], passes: 0, end: at.end })
-
 /**
- * One pass of the safe fixes over one file: its text parsed once, the tree given to the fix of every law that reads
- * the file, and the rewrites they give written through the one applier.
+ * The text as it was given, with nothing written and no pass run, `Settled`.
  *
  * **When to use**
  *
- * Where one pass is wanted, as `fixedPoint` runs it; the hook and `lint:fix` run `fixedPoint`.
+ * For a file no fix is given: no law's fix reads it, or it lies outside the repository.
+ *
+ * **Example** (Leaving a text as it was)
+ *
+ * ```ts
+ * import { leftAsIs } from "./SafeFixes.rules.ts"
+ *
+ * leftAsIs("var a = 1").passes // => 0
+ * ```
+ *
+ * @category constructors
+ */
+export const leftAsIs = (source: string): FixOutcome =>
+  FixOutcome.make({
+    text: source,
+    applied: [],
+    deferred: [],
+    failed: [],
+    passes: 0,
+    end: FixEnd.cases.Settled.make({})
+  })
+
+/** A law's fix with the check name its rewrites carry. */
+interface Fixing {
+  readonly law: string
+  readonly fix: Exclude<ListedSpec["fix"], undefined>
+}
+
+/** What one pass wrote: its text, and the rewrites it wrote, left and could not get. */
+interface Written {
+  readonly text: string
+  readonly applied: ReadonlyArray<AppliedRewrite>
+  readonly deferred: ReadonlyArray<Deferral>
+  readonly failed: ReadonlyArray<FixFailure>
+}
+
+/** The passes from one parsed text on, with what the passes before it wrote. */
+interface Settling {
+  readonly subject: FixSubject
+  readonly fixings: ReadonlyArray<Fixing>
+  readonly program: Node
+  readonly comments: ReadonlyArray<unknown>
+  readonly kept: ReadonlyArray<AppliedRewrite>
+  readonly passes: number
+  readonly cap: number
+}
+
+/** A fix's drafts by the offset each stands at; drafts at one offset keep the order the fix gave. */
+const byAt: Order.Order<RewriteDraft> = Order.mapInput(Order.Number, (draft: RewriteDraft) => draft.at)
+
+/** What a fix said when it threw: its message, or a sentence of ours. */
+const thrownSaid = (cause: unknown): string =>
+  P.hasProperty(cause, "message") && P.isString(cause.message) && /\S/.test(cause.message)
+    ? cause.message
+    : "the fix stopped without saying why"
+
+/** A draft named by the law whose fix made it. */
+const stamped =
+  (law: string) =>
+  (draft: RewriteDraft): Rewrite =>
+    Rewrite.make({ law, at: draft.at, what: draft.what, edits: draft.edits })
+
+/** One law's fix given the tree: its rewrites by offset, each named by the law, or what the fix said when it stopped. */
+const rewritesOf =
+  (tree: { readonly program: Node; readonly read: ListedSource }) =>
+  (fixing: Fixing): Result.Result<ReadonlyArray<Rewrite>, FixFailure> =>
+    Result.try({
+      try: () => pipe(fixing.fix(tree.program, tree.read), A.sort(byAt), A.map(stamped(fixing.law))),
+      catch: (cause) => FixFailure.make({ law: fixing.law, message: thrownSaid(cause) })
+    })
+
+/** The fixes of the laws that read the file, each with its law's check name. */
+const fixingsOf =
+  (subject: FixSubject) =>
+  (spec: ListedSpec): ReadonlyArray<Fixing> =>
+    spec.fix !== undefined && fixesFile(spec, subject) ? A.of({ law: spec.check, fix: spec.fix }) : A.empty()
+
+/** One pass: the tree given to every law's fix, the rewrites accepted, and the text with them written. */
+const passWith = (at: { readonly settling: Settling; readonly pass: number }): Written => {
+  const { subject, program, comments } = at.settling
+  const read = { file: subject.file, source: subject.source, comments }
+  const [given, failed] = pipe(at.settling.fixings, A.map(rewritesOf({ program, read })), A.separate)
+  const pass = pipe(A.flatten(given), accepted(Str.length(subject.source)))
+  const lineOf = linesOf(subject.source)
+  const edits = A.flatMap(pass.applied, (rewrite) => rewrite.edits)
+  return {
+    text: appliedTo(subject.source, edits),
+    applied: A.map(pass.applied, (rewrite) =>
+      AppliedRewrite.make({ rewrite, pass: at.pass, line: lineOf(rewrite.at) })
+    ),
+    deferred: pass.deferred,
+    failed
+  }
+}
+
+/**
+ * The outcome of a pass whose text did not parse: the pass's rewrites written again law by law, in order, the longest
+ * run of laws whose text parses kept, and the first law past it named.
+ */
+const brokenAt = (at: {
+  readonly settling: Settling
+  readonly written: Written
+  readonly applied: A.NonEmptyReadonlyArray<AppliedRewrite>
+  readonly pass: number
+  readonly unread: Unread
+}): FixOutcome => {
+  const { subject } = at.settling
+  const laws = pipe(
+    at.applied,
+    A.map((written) => written.rewrite.law),
+    A.dedupe
+  )
+  const upTo = (count: number): ReadonlyArray<AppliedRewrite> => {
+    const taken = A.take(laws, count)
+    return A.filter(at.applied, (written) => A.contains(taken, written.rewrite.law))
+  }
+  const textUpTo = (count: number): string => {
+    const edits = A.flatMap(upTo(count), (written) => written.rewrite.edits)
+    return appliedTo(subject.source, edits)
+  }
+  // The text with every law's rewrites is known not to parse: the last law needs no parse of its own to be named.
+  const breaking = pipe(
+    A.dropRight(laws, 1),
+    A.findFirst((law, before) =>
+      pipe(
+        readProgram({ file: subject.file, source: textUpTo(before + 1) }),
+        Result.getFailure,
+        O.map((stopped) => ({ law, before, unread: stopped.unread }))
+      )
+    )
+  )
+  const found = O.getOrElse(breaking, () => ({
+    law: A.lastNonEmpty(laws),
+    before: A.length(laws) - 1,
+    unread: at.unread
+  }))
+  const keptOfPass = upTo(found.before)
+  return FixOutcome.make({
+    text: textUpTo(found.before),
+    applied: A.appendAll(at.settling.kept, keptOfPass),
+    deferred: at.written.deferred,
+    failed: at.written.failed,
+    passes: at.pass,
+    end: FixEnd.cases.Broken.make({ law: found.law, unread: found.unread })
+  })
+}
+
+/** The passes from a parsed text on, until one writes nothing, breaks the text, or is the last the cap allows. */
+const settled = (settling: Settling): FixOutcome => {
+  const pass = settling.passes + 1
+  const written = passWith({ settling, pass })
+  const applied = written.applied
+  const outcome = (last: { readonly text: string; readonly end: FixEnd }): FixOutcome =>
+    FixOutcome.make({
+      text: last.text,
+      applied: A.appendAll(settling.kept, applied),
+      deferred: written.deferred,
+      failed: written.failed,
+      passes: pass,
+      end: last.end
+    })
+  if (!A.isReadonlyArrayNonEmpty(applied)) {
+    return outcome({ text: settling.subject.source, end: FixEnd.cases.Settled.make({}) })
+  }
+  return Result.match(readProgram({ file: settling.subject.file, source: written.text }), {
+    onFailure: (stopped) => brokenAt({ settling, written, applied, pass, unread: stopped.unread }),
+    onSuccess: (tree) =>
+      pass >= settling.cap
+        ? outcome({ text: written.text, end: FixEnd.cases.Unsettled.make({}) })
+        : settled({
+            subject: FixSubject.make({
+              file: settling.subject.file,
+              source: written.text,
+              hashedKit: settling.subject.hashedKit
+            }),
+            fixings: settling.fixings,
+            program: tree.program,
+            comments: tree.comments,
+            kept: A.appendAll(settling.kept, applied),
+            passes: pass,
+            cap: settling.cap
+          })
+  })
+}
+
+/** The passes over one file, at most `cap` of them. */
+const fixedWithin = (at: {
+  readonly subject: FixSubject
+  readonly specs: ReadonlyArray<ListedSpec>
+  readonly cap: number
+}): FixOutcome => {
+  const fixings = A.flatMap(at.specs, fixingsOf(at.subject))
+  if (A.isReadonlyArrayEmpty(fixings)) return leftAsIs(at.subject.source)
+  return Result.match(readProgram(at.subject), {
+    onFailure: (stopped) =>
+      FixOutcome.make({
+        text: at.subject.source,
+        applied: [],
+        deferred: [],
+        failed: [],
+        passes: 0,
+        end: FixEnd.cases.Unreadable.make({ unread: stopped.unread })
+      }),
+    onSuccess: (tree) =>
+      settled({
+        subject: at.subject,
+        fixings,
+        program: tree.program,
+        comments: tree.comments,
+        kept: A.empty(),
+        passes: 0,
+        cap: at.cap
+      })
+  })
+}
+
+/**
+ * One pass of the safe fixes over one file: its text parsed once, the tree given to the fix of every law that reads
+ * the file, the rewrites they give written through the one applier, and the text they make parsed.
+ *
+ * **When to use**
+ *
+ * Where one pass is wanted, as a test of one fix runs it; the hook and `lint:fix` run `fixedPoint`.
  *
  * **Details**
  *
- * The rewrites are taken law by law in the order of `specs`, each law's by the offset they stand at, and `accepted`
- * decides which are written. A file no law's fix reads is not parsed: its text comes back with no pass and `Settled`. A
- * text that cannot be read comes back as it was, with no pass and `Unreadable`, saying why. Otherwise one pass ran, and
- * it ends `Settled` when it wrote nothing and `Unsettled` when it wrote.
- *
- * **Gotchas**
- *
- * The text it gives is not parsed again: whether the rewrites left code that parses is for the next pass to find, as
- * `fixedPoint` does.
+ * It is `fixedPoint` with a cap of one pass, and ends as it does: `Settled` when the pass wrote nothing, `Unsettled`
+ * when it wrote and its text parses, `Broken` when its text does not parse, and `Unreadable`, with no pass, when the
+ * text given does not.
  *
  * @category getters
  */
@@ -131,15 +333,15 @@ export const fixedOnce: {
    * import { emptyChecksSpec } from "../Laws/IdiomRules.check.ts"
    * import type { ListedSource, ListedSpec } from "../Laws/internal/listed.ts"
    * import type { Node } from "../Laws/internal/tryCode.ts"
-   * import { FixSubject, Rewrite, SpanEdit } from "./Fix.schema.ts"
+   * import { FixSubject, RewriteDraft, SpanEdit } from "./Fix.schema.ts"
    * import { fixedOnce } from "./SafeFixes.rules.ts"
    *
    * const lets: ListedSpec = {
    *   ...emptyChecksSpec,
    *   check: "lets:check",
-   *   fix: dual(2, (_program: Node, read: ListedSource): ReadonlyArray<Rewrite> =>
+   *   fix: dual(2, (_program: Node, read: ListedSource): ReadonlyArray<RewriteDraft> =>
    *     Str.startsWith("var ")(read.source)
-   *       ? A.of(Rewrite.make({ law: "lets:check", at: 0, what: "let for var", edits: [SpanEdit.make({ start: 0, end: 3, text: "let" })] }))
+   *       ? A.of(RewriteDraft.make({ at: 0, what: "let for var", edits: [SpanEdit.make({ start: 0, end: 3, text: "let" })] }))
    *       : A.empty()
    *   )
    * }
@@ -148,9 +350,9 @@ export const fixedOnce: {
    */
   (specs: ReadonlyArray<ListedSpec>): (subject: FixSubject) => FixOutcome
   /**
-   * Data-first. Giving back a text that does not parse.
+   * Data-first. Leaving a text that does not parse.
    *
-   * **Example** (Giving back a text that does not parse)
+   * **Example** (Leaving a text that does not parse)
    *
    * ```ts
    * import * as A from "effect/Array"
@@ -158,90 +360,21 @@ export const fixedOnce: {
    * import { emptyChecksSpec } from "../Laws/IdiomRules.check.ts"
    * import type { ListedSource, ListedSpec } from "../Laws/internal/listed.ts"
    * import type { Node } from "../Laws/internal/tryCode.ts"
-   * import type { Rewrite } from "./Fix.schema.ts"
+   * import type { RewriteDraft } from "./Fix.schema.ts"
    * import { FixSubject } from "./Fix.schema.ts"
    * import { fixedOnce } from "./SafeFixes.rules.ts"
    *
    * const fixing: ListedSpec = {
    *   ...emptyChecksSpec,
-   *   fix: dual(2, (_program: Node, _read: ListedSource): ReadonlyArray<Rewrite> => A.empty())
+   *   fix: dual(2, (_program: Node, _read: ListedSource): ReadonlyArray<RewriteDraft> => A.empty())
    * }
    * fixedOnce(FixSubject.make({ file: "src/a.ts", source: "let = = 1", hashedKit: [] }), [fixing]).end._tag // => "Unreadable"
    * ```
    */
   (subject: FixSubject, specs: ReadonlyArray<ListedSpec>): FixOutcome
-} = dual(2, (subject: FixSubject, specs: ReadonlyArray<ListedSpec>): FixOutcome => {
-  const fixes = A.flatMap(specs, (spec): ReadonlyArray<Fix> =>
-    spec.fix !== undefined && fixesFile(spec, subject) ? A.of(spec.fix) : A.empty()
-  )
-  if (A.isReadonlyArrayEmpty(fixes)) return untouched({ source: subject.source, end: FixEnd.cases.Settled.make({}) })
-  return Result.match(readProgram(subject), {
-    onFailure: (stopped) =>
-      untouched({ source: subject.source, end: FixEnd.cases.Unreadable.make({ unread: stopped.unread }) }),
-    onSuccess: ({ program, comments }) => {
-      const read = { file: subject.file, source: subject.source, comments }
-      const pass = accepted(A.flatMap(fixes, (fix) => A.sort(fix(program, read), byAt)))
-      return FixOutcome.make({
-        text: appliedTo(
-          subject.source,
-          A.flatMap(pass.applied, (rewrite) => rewrite.edits)
-        ),
-        applied: pass.applied,
-        deferred: pass.deferred,
-        passes: 1,
-        end: A.isReadonlyArrayEmpty(pass.applied) ? FixEnd.cases.Settled.make({}) : FixEnd.cases.Unsettled.make({})
-      })
-    }
-  })
-})
-
-/**
- * The passes from one text on, until one writes nothing, a text cannot be read, or the cap is reached.
- *
- * **Details**
- *
- * `kept` holds the rewrites of every pass before the last, and `last` the text the last pass read and what it wrote,
- * none before the first pass: a pass that cannot read the last one's text drops it and keeps the text it read.
- */
-const passedFrom = (at: {
-  readonly subject: FixSubject
-  readonly specs: ReadonlyArray<ListedSpec>
-  readonly kept: ReadonlyArray<Rewrite>
-  readonly passes: number
-  readonly last: O.Option<{ readonly source: string; readonly applied: ReadonlyArray<Rewrite> }>
-}): FixOutcome => {
-  const pass = fixedOnce(at.subject, at.specs)
-  const end = pass.end
-  if (FixEnd.guards.Unreadable(end)) {
-    const unread = end.unread
-    return O.match(at.last, {
-      onNone: () => pass,
-      onSome: (last) =>
-        FixOutcome.make({
-          text: last.source,
-          applied: at.kept,
-          deferred: [],
-          passes: at.passes,
-          end: FixEnd.cases.Broken.make({ laws: A.dedupe(A.map(last.applied, (rewrite) => rewrite.law)), unread })
-        })
-    })
-  }
-  // The file and the laws do not change from pass to pass, so only the first finds no fix that reads the file.
-  if (pass.passes === 0) return pass
-  const written = O.match(at.last, { onNone: () => at.kept, onSome: (last) => A.appendAll(at.kept, last.applied) })
-  const passes = at.passes + 1
-  const applied = A.appendAll(written, pass.applied)
-  if (A.isReadonlyArrayEmpty(pass.applied) || passes >= maxFixPasses) {
-    return FixOutcome.make({ text: pass.text, applied, deferred: pass.deferred, passes, end })
-  }
-  return passedFrom({
-    subject: FixSubject.make({ ...at.subject, source: pass.text }),
-    specs: at.specs,
-    kept: written,
-    passes,
-    last: O.some({ source: at.subject.source, applied: pass.applied })
-  })
-}
+} = dual(2, (subject: FixSubject, specs: ReadonlyArray<ListedSpec>): FixOutcome =>
+  fixedWithin({ subject, specs, cap: 1 })
+)
 
 /**
  * The safe fixes of one file, pass after pass, until a pass writes nothing or the cap is reached.
@@ -253,17 +386,18 @@ const passedFrom = (at: {
  *
  * **Details**
  *
- * Each pass is `fixedOnce` over the text the last one gave. It ends `Settled` at the first pass that writes nothing,
- * `Unsettled` when the last pass the cap allows (`maxFixPasses`) still wrote, which a fix that fights itself or another
- * reaches, and keeps the text of that pass. `applied` holds every rewrite written, each at offsets of the text its own
- * pass read; `deferred` what the last pass left. A text given that cannot be read ends `Unreadable`, unchanged. When a
- * pass makes a text that cannot be read, that pass is dropped: the outcome keeps the text it read and ends `Broken`,
- * naming the laws whose rewrites it wrote.
+ * The laws are taken in the order of `specs`, each law's rewrites by the offset they stand at, and `accepted` decides
+ * which are written. Each pass reads the text the last one gave and parses what it writes, once; that tree is the next
+ * pass's. It ends `Settled` at the first pass that writes nothing, and `Unsettled` when the last pass the cap allows
+ * (`maxFixPasses`) still wrote, which a fix that fights itself or another reaches; its text parses either way. A text
+ * given that cannot be read ends `Unreadable`, unchanged, with no pass. When a pass makes a text that cannot be read,
+ * its rewrites are written again law by law, in order: the text keeps the laws before the first whose rewrites break
+ * it, and the outcome ends `Broken`, naming that law. A fix that throws is listed in `failed`, and the other laws'
+ * rewrites are written. `applied` holds every rewrite written, with its pass and its line in the text that pass read.
  *
  * **Gotchas**
  *
- * The text of the last pass at the cap is not parsed again, so `Unsettled` does not say it parses. Nothing is formatted:
- * the caller runs oxfmt once after.
+ * Nothing is formatted: the caller runs oxfmt once after.
  *
  * @category getters
  */
@@ -280,15 +414,15 @@ export const fixedPoint: {
    * import { emptyChecksSpec } from "../Laws/IdiomRules.check.ts"
    * import type { ListedSource, ListedSpec } from "../Laws/internal/listed.ts"
    * import type { Node } from "../Laws/internal/tryCode.ts"
-   * import { FixSubject, Rewrite, SpanEdit } from "./Fix.schema.ts"
+   * import { FixSubject, RewriteDraft, SpanEdit } from "./Fix.schema.ts"
    * import { fixedPoint } from "./SafeFixes.rules.ts"
    *
    * const lets: ListedSpec = {
    *   ...emptyChecksSpec,
    *   check: "lets:check",
-   *   fix: dual(2, (_program: Node, read: ListedSource): ReadonlyArray<Rewrite> =>
+   *   fix: dual(2, (_program: Node, read: ListedSource): ReadonlyArray<RewriteDraft> =>
    *     Str.startsWith("var ")(read.source)
-   *       ? A.of(Rewrite.make({ law: "lets:check", at: 0, what: "let for var", edits: [SpanEdit.make({ start: 0, end: 3, text: "let" })] }))
+   *       ? A.of(RewriteDraft.make({ at: 0, what: "let for var", edits: [SpanEdit.make({ start: 0, end: 3, text: "let" })] }))
    *       : A.empty()
    *   )
    * }
@@ -308,15 +442,15 @@ export const fixedPoint: {
    * import { emptyChecksSpec } from "../Laws/IdiomRules.check.ts"
    * import type { ListedSource, ListedSpec } from "../Laws/internal/listed.ts"
    * import type { Node } from "../Laws/internal/tryCode.ts"
-   * import { FixSubject, Rewrite, SpanEdit } from "./Fix.schema.ts"
+   * import { FixSubject, RewriteDraft, SpanEdit } from "./Fix.schema.ts"
    * import { fixedPoint } from "./SafeFixes.rules.ts"
    *
    * const lets: ListedSpec = {
    *   ...emptyChecksSpec,
    *   check: "lets:check",
-   *   fix: dual(2, (_program: Node, read: ListedSource): ReadonlyArray<Rewrite> =>
+   *   fix: dual(2, (_program: Node, read: ListedSource): ReadonlyArray<RewriteDraft> =>
    *     Str.startsWith("var ")(read.source)
-   *       ? A.of(Rewrite.make({ law: "lets:check", at: 0, what: "let for var", edits: [SpanEdit.make({ start: 0, end: 3, text: "let" })] }))
+   *       ? A.of(RewriteDraft.make({ at: 0, what: "let for var", edits: [SpanEdit.make({ start: 0, end: 3, text: "let" })] }))
    *       : A.empty()
    *   )
    * }
@@ -325,5 +459,5 @@ export const fixedPoint: {
    */
   (subject: FixSubject, specs: ReadonlyArray<ListedSpec>): FixOutcome
 } = dual(2, (subject: FixSubject, specs: ReadonlyArray<ListedSpec>): FixOutcome =>
-  passedFrom({ subject, specs, kept: A.empty(), passes: 0, last: O.none() })
+  fixedWithin({ subject, specs, cap: maxFixPasses })
 )

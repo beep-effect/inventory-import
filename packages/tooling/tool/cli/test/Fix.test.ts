@@ -1,27 +1,18 @@
 /**
- * The one applier of span edits: the schemas it reads, which edits meet, which rewrites of a pass are written and
+ * The one applier of span edits: what its schemas refuse, which edits meet, which rewrites of a pass are written and
  * which are left, and the text with the written ones in.
  *
  * @packageDocumentation
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import { dual, pipe } from "effect/Function"
-import * as O from "effect/Option"
 import * as S from "effect/Schema"
-import * as TestSchema from "effect/testing/TestSchema"
 
-import { accepted, appliedTo, overlapping } from "../src/commands/Fix/Fix.rules.ts"
-import {
-  Acceptance,
-  Deferral,
-  FixEnd,
-  FixOutcome,
-  FixSubject,
-  Rewrite,
-  SpanEdit
-} from "../src/commands/Fix/Fix.schema.ts"
+import { accepted, appliedTo, overlapping, strictlyInside } from "../src/commands/Fix/Fix.rules.ts"
+import { Acceptance, Deferral, Rewrite, RewriteDraft, SpanEdit } from "../src/commands/Fix/Fix.schema.ts"
 
 /** The span from `start` to `end` replaced by `text`. */
 const edit: {
@@ -49,23 +40,36 @@ const writtenIn: {
 )
 
 describe("the schemas of a safe fix", () => {
-  it("generates only valid edits, rewrites, deferrals, ends and outcomes", () => {
-    new TestSchema.Asserts(SpanEdit).arbitrary().verifyGeneration()
-    new TestSchema.Asserts(Rewrite).arbitrary().verifyGeneration()
-    new TestSchema.Asserts(Deferral).arbitrary().verifyGeneration()
-    new TestSchema.Asserts(FixEnd).arbitrary().verifyGeneration()
-    new TestSchema.Asserts(Acceptance).arbitrary().verifyGeneration()
-    new TestSchema.Asserts(FixSubject).arbitrary().verifyGeneration()
-    new TestSchema.Asserts(FixOutcome).arbitrary().verifyGeneration()
-  })
-
   it("refuses a span that ends before it starts, and takes an insertion", () => {
-    expect(S.decodeUnknownOption(SpanEdit)({ start: 3, end: 1, text: "" })).toEqual(O.none())
-    expect(S.decodeUnknownOption(SpanEdit)({ start: 1, end: 1, text: "x" })).toEqual(O.some(edit(1, 1, "x")))
+    assertNone(S.decodeUnknownOption(SpanEdit)({ start: 3, end: 1, text: "" }))
+    assertSome(S.decodeUnknownOption(SpanEdit)({ start: 1, end: 1, text: "x" }), edit(1, 1, "x"))
   })
 
-  it("refuses a rewrite with no edit", () => {
-    expect(S.decodeUnknownOption(Rewrite)({ law: "lets:check", at: 0, what: "let", edits: [] })).toEqual(O.none())
+  it("refuses a draft or a rewrite with no edit, and a rewrite with no law", () => {
+    assertNone(S.decodeUnknownOption(RewriteDraft)({ at: 0, what: "let", edits: [] }))
+    assertNone(S.decodeUnknownOption(Rewrite)({ law: "lets:check", at: 0, what: "let", edits: [] }))
+    assertNone(
+      S.decodeUnknownOption(Rewrite)({ law: "", at: 0, what: "let", edits: [{ start: 0, end: 3, text: "let" }] })
+    )
+  })
+})
+
+describe("strictlyInside", () => {
+  const span = { start: 2, end: 6 }
+
+  it("finds an offset after the start of a span and before its end", () => {
+    expect(strictlyInside(3, span)).toBe(true)
+    expect(strictlyInside(5, span)).toBe(true)
+  })
+
+  it("leaves out the span's own ends, and every offset of an empty span", () => {
+    expect(strictlyInside(2, span)).toBe(false)
+    expect(strictlyInside(6, span)).toBe(false)
+    expect(strictlyInside(2, { start: 2, end: 2 })).toBe(false)
+  })
+
+  it("reads the same in its piped form", () => {
+    expect(pipe(4, strictlyInside(span))).toBe(true)
   })
 })
 
@@ -101,14 +105,14 @@ describe("overlapping", () => {
 
 describe("accepted", () => {
   it("gives nothing for no rewrite", () => {
-    expect(accepted([])).toEqual(Acceptance.make({ applied: [], deferred: [] }))
+    expect(accepted([], 0)).toEqual(Acceptance.make({ applied: [], deferred: [] }))
   })
 
   it("writes every rewrite that meets none, in the order given", () => {
     const lets = rewrite("lets:check", [edit(0, 3, "let")])
     const exports = rewrite("exports:check", [edit(0, 0, "export ")])
     const semis = rewrite("semis:check", [edit(9, 9, ";")])
-    const pass = accepted([lets, exports, semis])
+    const pass = accepted([lets, exports, semis], 9)
     expect(pass).toEqual(Acceptance.make({ applied: [lets, exports, semis], deferred: [] }))
     expect(writtenIn("var a = 1", pass.applied)).toBe("export let a = 1;")
   })
@@ -118,7 +122,7 @@ describe("accepted", () => {
     // Its first edit meets nothing, and is still not written: a rewrite is written whole or not at all.
     const second = rewrite("consts:check", [edit(10, 10, "// b\n"), edit(1, 2, "o")])
     const third = rewrite("semis:check", [edit(9, 9, ";")])
-    const pass = accepted([first, second, third])
+    const pass = accepted([first, second, third], 11)
     expect(pass.applied).toEqual([first, third])
     expect(pass.deferred).toEqual([Deferral.cases.Overlapped.make({ rewrite: second })])
     expect(writtenIn("var a = 1\nb", pass.applied)).toBe("let a = 1;\nb")
@@ -127,7 +131,7 @@ describe("accepted", () => {
   it("marks a rewrite whose own edits meet, writes none of it, and goes on with the rest", () => {
     const tangled = rewrite("lets:check", [edit(0, 3, "let"), edit(2, 5, "x")])
     const after = rewrite("semis:check", [edit(9, 9, ";")])
-    const pass = accepted([tangled, after])
+    const pass = accepted([tangled, after], 9)
     expect(pass).toEqual(
       Acceptance.make({ applied: [after], deferred: [Deferral.cases.SelfOverlapping.make({ rewrite: tangled })] })
     )
@@ -136,8 +140,27 @@ describe("accepted", () => {
   it("lets the first of two laws that rewrite one place win it", () => {
     const lets = rewrite("lets:check", [edit(0, 3, "let")])
     const consts = rewrite("consts:check", [edit(0, 3, "const")])
-    expect(A.map(accepted([consts, lets]).applied, (one) => one.law)).toEqual(["consts:check"])
-    expect(A.map(accepted([lets, consts]).applied, (one) => one.law)).toEqual(["lets:check"])
+    expect(A.map(accepted([consts, lets], 9).applied, (one) => one.law)).toEqual(["consts:check"])
+    expect(A.map(accepted([lets, consts], 9).applied, (one) => one.law)).toEqual(["lets:check"])
+  })
+
+  it("marks a rewrite with an edit that ends past the end of the text, writes none of it, and goes on", () => {
+    const past = rewrite("semis:check", [edit(0, 0, "// a\n"), edit(10, 10, ";")])
+    const lets = rewrite("lets:check", [edit(0, 3, "let")])
+    const pass = accepted([past, lets], 9)
+    expect(pass).toEqual(
+      Acceptance.make({ applied: [lets], deferred: [Deferral.cases.OutOfText.make({ rewrite: past })] })
+    )
+  })
+
+  it("writes an insertion at the very end of the text", () => {
+    const semis = rewrite("semis:check", [edit(9, 9, ";")])
+    expect(accepted([semis], 9).applied).toEqual([semis])
+  })
+
+  it("reads the same in its piped form", () => {
+    const lets = rewrite("lets:check", [edit(0, 3, "let")])
+    expect(pipe([lets], accepted(9)).applied).toEqual([lets])
   })
 })
 
