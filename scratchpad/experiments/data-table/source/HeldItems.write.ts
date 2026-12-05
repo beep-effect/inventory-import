@@ -27,34 +27,41 @@ import type { ResolvedColumn } from "../table/Resolve.ts"
 import type { DefinedTable } from "../table/Table.ts"
 import type { TableWrite } from "../table/TableWrite.ts"
 import { SaveRefused } from "../table/TableWrite.ts"
+import type { HeldSamples as Held } from "./HeldItems.service.ts"
 import { HeldItems } from "./HeldItems.service.ts"
 import type { ItemRow } from "./ItemsSource.service.ts"
-import { fileSamples } from "./ScratchItems.query.ts"
-import type { FileSample } from "./ScratchItems.query.ts"
+import { ItemSample } from "./ScratchItems.query.ts"
 
-type Held = Readonly<Record<FileSample, ReadonlyArray<StoredItem>>>
-
-// Where an item is held: its file, its place in the file, and the item.
+// Where an item is held: each sample holding it with its place there (the messy sample's items are also the long
+// sample's first copy), and the item.
 interface Found {
-  readonly sample: FileSample
-  readonly index: number
+  readonly places: A.NonEmptyReadonlyArray<readonly [ItemSample, number]>
   readonly item: StoredItem
 }
 
 const sameValue = S.toEquivalence(EditValue)
 const checkItem = S.decodeUnknownEffect(S.toType(StoredItem))
 
-const findItem = (held: Held, row: string): O.Option<Found> =>
-  A.findFirst(fileSamples, (sample) =>
-    O.map(A.findFirstWithIndex(held[sample], (item) => item.id === row), ([item, index]) => ({ sample, index, item }))
+const findItem = (held: Held, row: string): O.Option<Found> => {
+  const places = A.getSomes(
+    A.map(ItemSample.literals, (sample) =>
+      O.map(A.findFirstIndex(held[sample], (item) => item.id === row), (index) => [sample, index] as const)
+    )
   )
+  return A.isReadonlyArrayNonEmpty(places)
+    ? O.map(A.get(held[A.headNonEmpty(places)[0]], A.headNonEmpty(places)[1]), (item) => ({ places, item }))
+    : O.none()
+}
 
-const replaced = (held: Held, { sample, index }: Found, item: StoredItem): Held => ({
-  ...held,
-  [sample]: O.getOrElse(A.replace(held[sample], index, item), () => held[sample])
-})
+// The item written in every sample that holds it, so the long sample's first copy stays the messy items themselves.
+const replaced = (held: Held, { places }: Found, item: StoredItem): Held =>
+  A.reduce(places, held, (next, [sample, index]) => ({
+    ...next,
+    [sample]: O.getOrElse(A.replace(next[sample], index, item), () => next[sample])
+  }))
 
-const removed = (held: Held, { sample, index }: Found): Held => ({ ...held, [sample]: A.remove(held[sample], index) })
+const removed = (held: Held, { places }: Found): Held =>
+  A.reduce(places, held, (next, [sample, index]) => ({ ...next, [sample]: A.remove(next[sample], index) }))
 
 const problemOf = (column: ResolvedColumn<ItemRow>, words: string) =>
   EditProblem.make({ property: PropertyApiName.make(column.property.name), words })

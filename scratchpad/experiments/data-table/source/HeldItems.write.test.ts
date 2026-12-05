@@ -23,6 +23,7 @@ import { CellAt, CellEdit, EditValue, RecordKey } from "../table/Edit.ts"
 import { SaveRefused } from "../table/TableWrite.ts"
 import { HeldItems } from "./HeldItems.service.ts"
 import { heldItemsWrite } from "./HeldItems.write.ts"
+import { heldSamples } from "./LongSample.rules.ts"
 import { sampleItemsLayer } from "./SampleItems.layer.ts"
 import { SampleItems } from "./SampleItems.service.ts"
 import { ScratchItemsApi, scratchItemsLayer } from "./ScratchItems.layer.ts"
@@ -41,11 +42,11 @@ const editOf = (item: { readonly id: string; readonly revision: number }, proper
     revision
   })
 
-// A store of its own for each test, made from the samples as the layer makes it, with its writer and the harness's
-// meddling.
+// A store of its own for each test, made from the samples as the layer makes it but with a long sample of two copies,
+// with its writer and the harness's meddling.
 const fresh = Effect.gen(function* () {
   const samples = yield* SampleItems
-  const store = yield* SubscriptionRef.make(samples)
+  const store = yield* SubscriptionRef.make(heldSamples(samples, 2))
   const { write, meddle } = yield* heldItemsWrite(items).pipe(Effect.provideService(HeldItems, store))
   const first = A.headNonEmpty(samples.Messy as A.NonEmptyReadonlyArray<StoredItem>)
   const storedOf = (id: string) =>
@@ -123,6 +124,30 @@ layer(sampleItemsLayer)("the held items' one writer", (it) => {
       yield* meddle.remove(RecordKey.make(first.id))
       const refused = yield* Effect.flip(write.save(editOf(first, "quantityOnHand", whole(12))))
       expect(refused).toEqual(SaveRefused.Gone({ row: RecordKey.make(first.id) }))
+    })
+  )
+
+  it.effect(
+    "a copied row of the long sample saves like any other, and a messy item saved is the long sample's first copy too",
+    Effect.fnUntraced(function* () {
+      const { write, meddle, first, store } = yield* fresh
+      const start = yield* SubscriptionRef.get(store)
+      const copy = O.getOrThrow(A.get(start.Long, start.Messy.length))
+      expect(copy.name).toBe(`${first.name} (2)`)
+      const saved = yield* write.save(editOf(copy, "quantityOnHand", whole(12)))
+      expect(saved.quantityOnHand).toBe(12)
+      const copied = yield* write.save(editOf(first, "quantityOnHand", whole(7)))
+      const held = yield* SubscriptionRef.get(store)
+      const inLong = (id: string) => A.findFirst(held.Long, (item) => item.id === id)
+      expect(O.map(inLong(copy.id), (item) => [item.quantityOnHand, item.revision])).toEqual(
+        O.some([12, copy.revision + 1])
+      )
+      expect(inLong(first.id)).toEqual(A.findFirst(held.Messy, (item) => item.id === first.id))
+      expect(O.map(inLong(first.id), (item) => item.revision)).toEqual(O.some(copied.revision))
+      yield* meddle.remove(RecordKey.make(first.id))
+      const gone = yield* SubscriptionRef.get(store)
+      expect(A.some(gone.Long, (item) => item.id === first.id)).toBe(false)
+      expect(A.some(gone.Messy, (item) => item.id === first.id)).toBe(false)
     })
   )
 

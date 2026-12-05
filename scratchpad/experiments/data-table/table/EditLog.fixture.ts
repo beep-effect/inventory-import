@@ -24,6 +24,7 @@ import type { State as CellState } from "../primitives/CellEdit.state.ts"
 import { HeldItems } from "../source/HeldItems.service.ts"
 import { heldItemsWrite } from "../source/HeldItems.write.ts"
 import type { ItemRow } from "../source/ItemsSource.service.ts"
+import { heldSamples } from "../source/LongSample.rules.ts"
 import { SampleItems } from "../source/SampleItems.service.ts"
 import type { CellEdit, LogNote, Revision } from "./Edit.ts"
 import { CellAt, EditLog, EditProblem, EditValue, RecordKey, SentEdit, UndoRefused } from "./Edit.ts"
@@ -95,7 +96,7 @@ const answerOf = (row: RecordKey, result: Result.Result<ItemRow, SaveRefused<Ite
  */
 export const visitOf = Effect.fnUntraced(function* () {
   const samples = yield* SampleItems
-  const store = yield* SubscriptionRef.make(samples)
+  const store = yield* SubscriptionRef.make(heldSamples(samples, 1))
   const { write, meddle } = yield* heldItemsWrite(items).pipe(Effect.provideService(HeldItems, store))
   const log = yield* Ref.make(EditLog.make({}))
   const notes = yield* Ref.make<ReadonlyArray<LogNote>>([])
