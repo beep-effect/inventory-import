@@ -16,6 +16,8 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "../../../internal/identity.ts"
 
 /**
@@ -76,7 +78,22 @@ export const Unread = S.TaggedUnion({
 }).pipe(
   $I.annotate("Unread", {
     description: "Why a law did not read a file"
-  })
+  }),
+  withStatics((schema) => ({
+    /**
+     * What a law says of a file it did not read, for each reason.
+     *
+     * @example Unread.unreadSentence(Unread.cases.Large.make({})) // "the file is longer than the 1000000 characters a law reads: split it"
+     */
+    unreadSentence: schema.match({
+      Names: () =>
+        "the names here lead into each other too far for the law to read in the steps it allows a file this long: write it with fewer steps (one name for one value, given where it is used)",
+      Nested: () =>
+        "the code here is nested too deep to read: write it with fewer brackets, choices or operators inside one another (a name for a part, a list for many)",
+      Large: () => `the file is longer than the ${maxFileSize} characters a law reads: split it`,
+      Unparsed: ({ message }) => `the file could not be parsed (${message}): the law reads it once it parses`
+    })
+  }))
 )
 
 /** Why a law did not read a file. */
@@ -90,20 +107,6 @@ export declare namespace Unread {
     | { readonly _tag: "Large" }
     | { readonly _tag: "Unparsed"; readonly message: string }
 }
-
-/**
- * What a law says of a file it did not read, for each reason.
- *
- * @example unreadSentence(Unread.cases.Large.make({})) // "the file is longer than the 1000000 characters a law reads: split it"
- */
-export const unreadSentence: (unread: Unread) => string = Unread.match({
-  Names: () =>
-    "the names here lead into each other too far for the law to read in the steps it allows a file this long: write it with fewer steps (one name for one value, given where it is used)",
-  Nested: () =>
-    "the code here is nested too deep to read: write it with fewer brackets, choices or operators inside one another (a name for a part, a list for many)",
-  Large: () => `the file is longer than the ${maxFileSize} characters a law reads: split it`,
-  Unparsed: ({ message }) => `the file could not be parsed (${message}): the law reads it once it parses`
-})
 
 /** What a scan subject to a step budget spent, whether it read the whole file or stopped. */
 export const scanSpent = {

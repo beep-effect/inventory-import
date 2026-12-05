@@ -16,6 +16,7 @@ import * as Cookies from "effect/http/Cookies"
 
 import { Email } from "@beep/schema/Email"
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "./internal/identity.ts"
 
@@ -35,7 +36,10 @@ export class Credentials extends S.Opaque<Credentials, { readonly brand: unique 
     email: Email.pipe(S.annotateKey({ description: "The email the account signs in with" })),
     password: S.RedactedFromValue(Typed).pipe(S.annotateKey({ description: "The password as typed, never logged" }))
   }).pipe($I.annotate("Credentials", { description: "An email and its password, as typed on the sign-in form" }))
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+  static readonly decodeResult = S.decodeResult(this)
+}
 
 /**
  * `Credentials` on the wire.
@@ -60,7 +64,9 @@ export class NewAccount extends S.Opaque<NewAccount, { readonly brand: unique sy
     email: Email.pipe(S.annotateKey({ description: "The email the account will sign in with" })),
     password: S.RedactedFromValue(Typed).pipe(S.annotateKey({ description: "The password as typed, never logged" }))
   }).pipe($I.annotate("NewAccount", { description: "A new account, as typed on the sign-up form" }))
-) {}
+) {
+  static readonly decodeResult = S.decodeResult(this)
+}
 
 /**
  * `NewAccount` on the wire.
@@ -148,7 +154,9 @@ export class BetterAuthClientNotLoaded extends S.TaggedError<
   {
     description: "Better Auth's browser client could not be fetched"
   }
-) {}
+) {
+  static readonly is = S.is(this)
+}
 
 /**
  * `BetterAuthClientNotLoaded` on the wire.
@@ -215,7 +223,10 @@ export class ClientAnswer extends S.Opaque<ClientAnswer, { readonly brand: uniqu
       )
     ).pipe(S.annotateKey({ description: "The refusal, or none when Better Auth did what was asked" }))
   }).pipe($I.annotate("ClientAnswer", { description: "Whether Better Auth did what the browser asked" }))
-) {}
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
+  static readonly encodeEffect = S.encodeEffect(this)
+}
 
 /**
  * `ClientAnswer` as the client answers.
@@ -248,7 +259,10 @@ export declare namespace ClientAnswer {
 export const LoginMethod = LiteralKit(["email", "email-otp"]).pipe(
   $I.annotate("LoginMethod", {
     description: "A way of signing in, by the name Better Auth's Last Login Method plugin gives it"
-  })
+  }),
+  withStatics((schema) => ({
+    decodeUnknownOption: S.decodeUnknownOption(schema)
+  }))
 )
 
 export type LoginMethod = typeof LoginMethod.Type
@@ -281,4 +295,4 @@ export const lastLoginMethodCookie = "inventory.last_login_method"
  * @category converting
  */
 export const readLastLoginMethod = (header: string): O.Option<LoginMethod> =>
-  O.flatMap(R.get(Cookies.parseHeader(header), lastLoginMethodCookie), S.decodeUnknownOption(LoginMethod))
+  O.flatMap(R.get(Cookies.parseHeader(header), lastLoginMethodCookie), LoginMethod.decodeUnknownOption)

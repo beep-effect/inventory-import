@@ -492,9 +492,7 @@ export const stackProviders = Layer.mergeAll(Cloudflare.providers(), DomainCloud
   Layer.provideMerge(
     Layer.unwrap(
       Effect.map(Alchemy.Stage, (stage) =>
-        S.is(AuthIntegrationStageName)(stage) || S.is(AuthAccessPlan.fields.stage)(stage)
-          ? Neon.providers()
-          : Layer.empty
+        AuthIntegrationStageName.is(stage) || S.is(AuthAccessPlan.fields.stage)(stage) ? Neon.providers() : Layer.empty
       )
     )
   )

@@ -24,6 +24,7 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { MAX_COLUMN, MAX_ROW, XlsxAddress, XlsxRange } from "../XlsxAddress.schema.ts"
 import { XlsxValue } from "../XlsxCell.schema.ts"
@@ -83,7 +84,7 @@ const zero = Effect.succeed(0)
 const empty = Effect.succeed([])
 
 /** What a sheet's XML says beside its rows. */
-class SheetLayout extends S.Opaque<SheetLayout, { readonly brand: unique symbol }>()(
+export class SheetLayout extends S.Opaque<SheetLayout, { readonly brand: unique symbol }>()(
   S.Struct({
     declared: XlsxSheetInfo.fields.declared,
     rows: XlsxSheetCount.fields.rows.pipe(S.withConstructorDefault(zero)),
@@ -97,10 +98,23 @@ class SheetLayout extends S.Opaque<SheetLayout, { readonly brand: unique symbol 
       S.withConstructorDefault(Effect.succeed(false))
     )
   }).pipe($I.annotate("SheetLayout", { description: "Counts and layout of a parsed worksheet" }))
-) {}
+) {
+  /** Layout for a sheet whose rows were not read. */
+  static readonly empty: SheetLayout = SheetLayout.make({})
+}
 
-/** Layout for a sheet whose rows were not read. */
-export const emptyLayout: SheetLayout = SheetLayout.make({})
+export declare namespace SheetLayout {
+  export interface Encoded {
+    readonly declared?: XlsxSheetInfo.Encoded["declared"]
+    readonly rows: XlsxSheetCount.Encoded["rows"]
+    readonly rowsWithValues: XlsxSheetCount.Encoded["rowsWithValues"]
+    readonly cellsWithValues: XlsxSheetCount.Encoded["cellsWithValues"]
+    readonly lastRow: XlsxSheetCount.Encoded["lastRow"]
+    readonly merges: XlsxSheetOutline.Encoded["merges"]
+    readonly hiddenColumns: XlsxSheetOutline.Encoded["hiddenColumns"]
+    readonly unordered: boolean
+  }
+}
 
 const none: ReadonlyArray<ReadRow> = []
 /**
@@ -118,7 +132,10 @@ const cellTypeByName: Readonly<Record<string, CellType>> = CellType.Enum
 const XmlNumber = S.Trim.pipe(
   S.decodeTo(S.String.check(S.isPattern(/^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/))),
   S.decodeTo(S.FiniteFromString),
-  $I.annotate("XmlNumber", { description: "A finite decimal number in a worksheet cell" })
+  $I.annotate("XmlNumber", { description: "A finite decimal number in a worksheet cell" }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
 const XmlBoolean = S.Trim.pipe(
   S.decode(SchemaTransformation.toLowerCase()),
@@ -131,10 +148,11 @@ const XmlBoolean = S.Trim.pipe(
       encode: (value) => (value ? "1" : "0")
     })
   ),
-  $I.annotate("XmlBoolean", { description: "A worksheet boolean written as 0, 1, false or true" })
+  $I.annotate("XmlBoolean", { description: "A worksheet boolean written as 0, 1, false or true" }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
-const decodeNumber = S.decodeOption(XmlNumber)
-const decodeBoolean = S.decodeOption(XmlBoolean)
 const isoDate = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(\.\d+)?)?Z?)?$/
 /** A shared-text index as a cell writes it: whole decimal digits, nothing else (a blank is no index, not 0). */
 const sharedIndex = /^\d+$/
@@ -557,7 +575,7 @@ export class SheetReader {
       const written = unescaped(raw)
       return XlsxUnreadable.make({
         kind: "Unreadable",
-        raw: detached(S.is(XlsxErrorCode)(written) ? `'${written}` : written)
+        raw: detached(XlsxErrorCode.is(written) ? `'${written}` : written)
       })
     }
     if (this.cellType.current === "inlineStr") {
@@ -573,10 +591,10 @@ export class SheetReader {
           },
           str: () => XlsxText.make({ kind: "Text", text: detached(unescaped(raw)) }),
           b: () => {
-            const decoded = decodeBoolean(raw)
+            const decoded = XmlBoolean.decodeOption(raw)
             return O.match(decoded, { onNone: () => unreadable("Boolean"), onSome: (value) => (value ? yes : no) })
           },
-          e: (): XlsxValue => (S.is(XlsxErrorCode)(raw) ? XlsxError.make({ code: raw }) : unreadable("ErrorCode")),
+          e: (): XlsxValue => (XlsxErrorCode.is(raw) ? XlsxError.make({ code: raw }) : unreadable("ErrorCode")),
           d: () => {
             // A clock past 23:59:59 is no time of day: it would roll into another valid-looking date, so it is
             // unreadable. The fraction of a second is kept: rounding it is the format's to do, when it renders.
@@ -609,12 +627,10 @@ export class SheetReader {
         () => {
           const text = Str.trim(raw)
           if (Str.isEmpty(text)) return blank
-          const decoded = decodeNumber(raw)
+          const decoded = XmlNumber.decodeOption(raw)
           if (O.isNone(decoded)) return unreadable("Number")
           const number = decoded.value
-          return style.dated &&
-            S.is(XlsxSerial)(number) &&
-            number <= maxSerialOf(this.date1904 ? "Date1904" : "Date1900")
+          return style.dated && XlsxSerial.is(number) && number <= maxSerialOf(this.date1904 ? "Date1904" : "Date1900")
             ? XlsxDate.make({ kind: "Date", serial: number })
             : XlsxNumber.make({ kind: "Number", value: number })
         }

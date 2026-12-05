@@ -21,6 +21,8 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 import { getSchema } from "better-auth/db"
 import { generateDrizzleJson, generateMigration } from "drizzle-kit/api-postgres"
 
+import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
+
 import { AuthStore, composeAuth } from "@inventory/access-host/AuthComposition"
 import { authOptions } from "@inventory/access-host/AuthOptions"
 import { authPlugins } from "@inventory/access-host/AuthPlugins"
@@ -48,7 +50,7 @@ const snapshot = S.fromJsonString(
     prevIds: S.NonEmptyArray(S.String.check(S.isUUID())),
     ddl: S.Array(S.JsonObject)
   })
-)
+).pipe(withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema) })))
 
 /** Checks each migration on fresh PostgreSQL and compares the latest snapshot to the table declarations. */
 export const checkPostgresSchema = Effect.fn("auth.checkPostgresSchema")(function* (
@@ -74,10 +76,7 @@ export const checkPostgresSchema = Effect.fn("auth.checkPostgresSchema")(functio
   }
   const stored = yield* fs
     .readFileString(app.file(migrations, latest, "snapshot.json"))
-    .pipe(
-      Effect.flatMap(S.decodeEffect(snapshot)),
-      Effect.mapError(failed(`Read the PostgreSQL snapshot for ${latest}`))
-    )
+    .pipe(Effect.flatMap(snapshot.decodeEffect), Effect.mapError(failed(`Read the PostgreSQL snapshot for ${latest}`)))
   const declared = yield* Effect.tryPromise({
     try: () => generateDrizzleJson({ ...schema, directoryLink }),
     catch: failed("Read the PostgreSQL table declarations")

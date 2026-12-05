@@ -13,15 +13,12 @@
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
-import * as S from "effect/Schema"
 
 import type { Credentials, NewAccount, NewOrganization } from "./BetterAuthClient.schema.ts"
 import { BetterAuthClientNotLoaded, BetterAuthRefused, ClientAnswer } from "./BetterAuthClient.schema.ts"
 
 /** No answer came, or one that could not be read: nothing to say but that it failed. */
 const unanswered = () => BetterAuthRefused.make({ status: O.none(), sentence: O.none() })
-
-const decodeAnswer = S.decodeUnknownEffect(ClientAnswer)
 
 /** A call of Better Auth's client, as `Effect.promise` takes one: the type is the library's, so none is named here. */
 type ClientCall = Parameters<typeof Effect.promise>[0]
@@ -59,7 +56,7 @@ export interface BrowserClient {
 /** One call of the client: its Promise taken in here, its answer decoded, an error in it a `BetterAuthRefused`. */
 const asked = Effect.fnUntraced(function* (call: ClientCall): Effect.fn.Return<void, BetterAuthRefused> {
   const answer = yield* Effect.tryPromise({ try: call, catch: unanswered })
-  const { error } = yield* decodeAnswer(answer).pipe(Effect.mapError(unanswered))
+  const { error } = yield* ClientAnswer.decodeUnknownEffect(answer).pipe(Effect.mapError(unanswered))
   if (O.isSome(error)) return yield* error.value
 })
 

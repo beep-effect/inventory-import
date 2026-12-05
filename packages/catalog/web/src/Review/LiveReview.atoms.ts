@@ -165,15 +165,15 @@ const shownWith = ({ read, queue }: { readonly read: ReviewRead; readonly queue:
       if (isRefused(entry)) return decisions
       return QueuedCommand.match(entry.act.command, {
         DecideRow: ({ row, flags }) =>
-          O.match(S.decodeOption(FlagsText)(flags), {
+          O.match(FlagsText.decodeOption(flags), {
             onNone: () => decisions,
             onSome: (decision) => ({ ...decisions, [row]: decision })
           }),
         DecideGroup: ({ patch, rows }) =>
           O.match(
             O.all({
-              patches: S.decodeOption(GroupPatches)(patch),
-              rows: S.decodeOption(GroupRows)(rows)
+              patches: GroupPatches.decodeOption(patch),
+              rows: GroupRows.decodeOption(rows)
             }),
             {
               onNone: () => decisions,
@@ -223,7 +223,7 @@ export const liveReviewLinesOf = perKey((id: ImportId) =>
     return A.reduce(queue, R.empty<string, LineShown>(), (lines, entry) => {
       const { command } = entry.act
       if (!isRefused(entry) || !isRow(command) || HashSet.has(settling, entry.act.commandId)) return lines
-      const decision = S.decodeOption(FlagsText)(command.flags)
+      const decision = FlagsText.decodeOption(command.flags)
       const saved = O.map(
         A.findFirst(read.value.decisions, (row) => row.row === command.row),
         (row) => row.decision
@@ -582,7 +582,7 @@ const runQueue = apiRuntime.fn<Input>()(
               const chosen = pick.keep.decision
               const ours = A.findFirst(
                 picked,
-                ({ act }) => isRow(act.command) && Eq.equals(S.decodeOption(FlagsText)(act.command.flags), chosen)
+                ({ act }) => isRow(act.command) && Eq.equals(FlagsText.decodeOption(act.command.flags), chosen)
               )
               if (O.isNone(ours) || !isRow(ours.value.act.command) || O.isNone(chosen)) return
               const command = ours.value.act.command
@@ -693,7 +693,7 @@ const runQueue = apiRuntime.fn<Input>()(
                 queue: A.filter(acknowledged, (entry) => !HashSet.has(settled, entry.act.commandId))
               })
             }
-            if (!S.is(QueuedActRefused)(sent.failure))
+            if (!QueuedActRefused.is(sent.failure))
               return keep({ key, registry, queue: setEntry({ queue, entry: ActWaiting.make({ act }) }) })
             const refused = sent.failure
             const said = readerActFailure(registry.get(readerWording))({
@@ -724,7 +724,7 @@ const runQueue = apiRuntime.fn<Input>()(
           )
         )
         if (stillHere()) askAgain({ registry, id })
-        if (Result.isFailure(sent) && !S.is(QueuedActRefused)(sent.failure)) {
+        if (Result.isFailure(sent) && !QueuedActRefused.is(sent.failure)) {
           Cause.fail(sent.failure).pipe(showFailure)
           return
         }

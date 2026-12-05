@@ -14,7 +14,6 @@ import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
@@ -242,9 +241,9 @@ it.effect(
       })
       .pipe(Effect.orDie)
     const late = yield* Effect.flip(attemptQueuedReviewAct({ client: oldPage, act: inFlight.act })).pipe(Effect.orDie)
-    assertTrue(S.is(QueuedActRefused)(late))
+    assertTrue(QueuedActRefused.is(late))
     expect(late.outcome).toBe("Held")
-    assertTrue(S.is(DecideRow.DecidedSince)(late.rejection))
+    assertTrue(DecideRow.DecidedSince.is(late.rejection))
     yield* world.drain
     const stream = yield* newPage.ImportActs.list(importId).pipe(Effect.orDie)
     expect(stream.entries).toHaveLength(1)
@@ -264,7 +263,7 @@ it.effect(
       .DecideRow({ ...press, flags: '{"edits":{"name":"Hex bolt"}}', step: "rename-row-2" })
       .pipe(Effect.result)
     assertTrue(Result.isFailure(stale))
-    assertTrue(S.is(DecideRow.DecidedSince)(stale.failure))
+    assertTrue(DecideRow.DecidedSince.is(stale.failure))
     yield* world.drain
     const delivered = yield* two.ImportActs.list(importId).pipe(Effect.orDie)
     expect(delivered.entries).toHaveLength(1)
@@ -381,7 +380,7 @@ it.effect(
       command: DecideRow.Command.make({ ...press, step: "stale-row", flags: '{"edits":{"name":"Stale"}}' })
     })
     const refusal = yield* Effect.flip(attemptQueuedReviewAct({ client: behind, act })).pipe(Effect.orDie)
-    assertTrue(S.is(QueuedActRefused)(refusal))
+    assertTrue(QueuedActRefused.is(refusal))
     expect(refusal).toMatchObject({ outcome: "Held" })
     const picture = yield* behind.ImportReview({ importId }).pipe(Effect.orDie)
     expect(picture.own).toMatchObject({ "row-2": { change: 1, by: ana.id } })
@@ -398,7 +397,7 @@ it.effect(
     const firstTab = yield* world.memberAs(ana)
     const other = yield* world.memberAs(dana)
     const notice = ActionNotice.cases.ActionChanged.make({})
-    const noticeText = yield* S.decodeEffect(ActionNoticeText)(notice).pipe(Effect.orDie)
+    const noticeText = yield* ActionNoticeText.decodeEffect(notice).pipe(Effect.orDie)
     yield* firstTab.DecideRow({ ...press, notice: noticeText }, { commandId: firstId }).pipe(Effect.orDie)
     yield* world.drain
 
@@ -416,7 +415,7 @@ it.effect(
       selected,
       direction: "Undo"
     }).pipe(Effect.flatMap(Effect.fromOption), Effect.orDie)
-    assertTrue(S.is(UndoRowStep.Command)(undo.command))
+    assertTrue(UndoRowStep.Command.is(undo.command))
     expect(undo.command).toMatchObject({ undo: 1, row: press.row })
     yield* sendQueuedReviewAct({ client, act: undo }).pipe(Effect.orDie)
     yield* world.drain
@@ -434,7 +433,7 @@ it.effect(
       selected: offered,
       direction: "Redo"
     }).pipe(Effect.flatMap(Effect.fromOption), Effect.orDie)
-    assertTrue(S.is(DecideRow.Command)(redo.command))
+    assertTrue(DecideRow.Command.is(redo.command))
     expect(redo.command).toMatchObject({ redoes: O.some(1), flags: press.flags, sawUndone: 1, notice: noticeText })
     expect(redo.command).not.toMatchObject({ step: press.step })
     yield* sendQueuedReviewAct({ client, act: redo }).pipe(Effect.orDie)
@@ -506,7 +505,7 @@ it.effect(
     yield* client.DecideGroup(group).pipe(Effect.orDie)
     yield* world.drain
     const notice = ActionNotice.cases.ActionPutBack.make({})
-    const noticeText = yield* S.decodeEffect(ActionNoticeText)(notice).pipe(Effect.orDie)
+    const noticeText = yield* ActionNoticeText.decodeEffect(notice).pipe(Effect.orDie)
     const newer = { ...group, step: "group-2", seen: 1, patch: '[{"kind":"PutBack"}]', notice: noticeText }
     yield* client.DecideGroup(newer).pipe(Effect.orDie)
     yield* world.drain
@@ -526,7 +525,7 @@ it.effect(
       direction: "Undo"
     }).pipe(Effect.flatMap(Effect.fromOption), Effect.orDie)
     const refusal = yield* Effect.flip(sendQueuedReviewAct({ client, act: blocked })).pipe(Effect.orDie)
-    assertTrue(S.is(GroupedAfter)(refusal))
+    assertTrue(GroupedAfter.is(refusal))
     const stillPresent = yield* client.MySteps({ importId }).pipe(Effect.orDie)
     expect(stillPresent.entries).toContainEqual(olderStep)
     const undo = yield* queueHistoryPress({
@@ -553,7 +552,7 @@ it.effect(
       selected: offered,
       direction: "Redo"
     }).pipe(Effect.flatMap(Effect.fromOption), Effect.orDie)
-    assertTrue(S.is(DecideGroup.Command)(redo.command))
+    assertTrue(DecideGroup.Command.is(redo.command))
     expect(redo.command).toMatchObject({
       redoes: O.some(2),
       patch: newer.patch,
@@ -607,7 +606,7 @@ it.effect(
     const touched = QueuedReviewAct.make({ commandId: undoId, command: DecideRow.Command.make(press) })
     for (const act of [untouched, touched]) {
       const error = yield* Effect.flip(attemptQueuedReviewAct({ client, act })).pipe(Effect.orDie)
-      const refusal = yield* S.decodeUnknownEffect(QueuedActRefused)(error).pipe(Effect.orDie)
+      const refusal = yield* QueuedActRefused.decodeUnknownEffect(error).pipe(Effect.orDie)
       expect(refusal.outcome).toBe("ByTheGroupsRows")
       const early = yield* retryQueuedReviewAct({ client, act, refusal, read: before }).pipe(Effect.orDie)
       expect(early.kind).toBe("Hold")
@@ -825,7 +824,7 @@ it.effect(
       command: DecideRow.Command.make({ ...press, step: "closed-choice", flags: '{"edits":{"name":"Closed name"}}' })
     })
     const stale = yield* Effect.flip(attemptQueuedReviewAct({ client: sender, act: closedAct })).pipe(Effect.orDie)
-    assertTrue(S.is(QueuedActRefused)(stale))
+    assertTrue(QueuedActRefused.is(stale))
     expect(stale.outcome).toBe("Held")
     const browser = progressStorage(sharedStorage)
     const refused = ActNotSaved.make({
