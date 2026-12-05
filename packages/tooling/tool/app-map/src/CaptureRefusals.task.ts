@@ -3,12 +3,16 @@
  * @packageDocumentation
  */
 
-import * as Crypto from "node:crypto"
-
 import * as A from "effect/Array"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
+import * as MutableHashMap from "effect/MutableHashMap"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
+
+import { sha256 } from "@noble/hashes/sha2.js"
+import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils.js"
 
 const report = S.fromJsonString(
   S.Struct({
@@ -17,30 +21,61 @@ const report = S.fromJsonString(
   })
 )
 
+/**
+ * Count one refusal under a fixed label and its reason.
+ *
+ * @category models
+ */
+export interface Refusal {
+  (reason: string): (key: string) => void
+  (key: string, reason: string): void
+}
+
+/**
+ * The refusal counter of one capture session, its stop and the receipt it writes.
+ *
+ * @category models
+ */
+export interface CaptureRefusals {
+  readonly onRefusal: Refusal
+  readonly stop: (reason: string) => void
+  readonly untilStopped: <A, E, R>(work: Effect.Effect<A, E, R>) => Effect.Effect<A, E | string, R>
+  readonly isStopped: () => boolean
+  readonly receipt: Effect.Effect<string, S.SchemaError>
+}
+
 /** Keep request bodies, credentials and raw URLs out of the refusal receipt. A third identical refusal ends the run.
  * @category programs
  */
-export const captureRefusals = Effect.fn("Map.captureRefusals")(function* () {
-  const counts = new Map<string, number>()
+export const captureRefusals = Effect.fn("Map.captureRefusals")(function* (): Effect.fn.Return<CaptureRefusals> {
+  const counts = MutableHashMap.empty<string, number>()
+  // The receipt lists signatures in the order they were first refused.
+  let order: ReadonlyArray<string> = []
   const ended = yield* Deferred.make<never, string>()
   let stopped = false
   const stop = (reason: string) => {
     stopped = true
     Deferred.doneUnsafe(ended, Effect.fail(reason))
   }
+  const onRefusal: Refusal = dual(2, (key: string, reason: string): void => {
+    const signature = bytesToHex(sha256(utf8ToBytes(key + "\0" + reason)))
+    const previous = MutableHashMap.get(counts, signature)
+    if (O.isNone(previous)) order = A.append(order, signature)
+    const count = O.getOrElse(previous, () => 0) + 1
+    MutableHashMap.set(counts, signature, count)
+    if (count >= 3) stop("The same request was refused three times. The session ended.")
+  })
   return {
-    onRefusal: (key: string, reason: string) => {
-      const signature = Crypto.createHash("sha256").update(key).update("\0").update(reason).digest("hex")
-      const count = (counts.get(signature) ?? 0) + 1
-      counts.set(signature, count)
-      if (count >= 3) stop("The same request was refused three times. The session ended.")
-    },
+    onRefusal,
     stop,
-    untilStopped: <A, E, R>(work: Effect.Effect<A, E, R>) => work.pipe(Effect.raceFirst(Deferred.await(ended))),
+    untilStopped: (work) => work.pipe(Effect.raceFirst(Deferred.await(ended))),
     isStopped: () => stopped,
     receipt: Effect.suspend(() =>
       S.encodeEffect(report)({
-        refusals: A.map(A.fromIterable(counts), ([signature, count]) => ({ signature, count })),
+        refusals: A.map(order, (signature) => ({
+          signature,
+          count: O.getOrElse(MutableHashMap.get(counts, signature), () => 0)
+        })),
         stopped
       })
     )

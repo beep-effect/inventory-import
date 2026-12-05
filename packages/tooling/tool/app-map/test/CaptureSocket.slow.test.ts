@@ -8,6 +8,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import type * as FileSystem from "effect/FileSystem"
+import { dual } from "effect/Function"
 import type * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import type * as Scope from "effect/Scope"
@@ -20,7 +21,9 @@ import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import { buildSchema } from "graphql"
 
 import { installCaptureSocket } from "../src/CaptureSocket.task.ts"
-import { makeSessionPace, type SessionPace } from "../src/SessionPace.task.ts"
+import type { Decision } from "../src/Guard.rules.ts"
+import type { SessionPace } from "../src/SessionPace.task.ts"
+import { makeSessionPace } from "../src/SessionPace.task.ts"
 import { Target } from "../src/Target.schema.ts"
 import { fixtureBrowser } from "./fixtures/Browser.fixture.ts"
 import { originFor } from "./fixtures/Loopback.fixture.ts"
@@ -119,11 +122,14 @@ layer(NodeServices.layer)("capture WebSocket", (it) => {
       })
       const budget = yield* makeSessionPace(target)
       const counts: number[] = []
-      const request: SessionPace["request"] = (url, decide) =>
-        budget.request(url, (count) => {
-          counts.push(count)
-          return decide(count)
-        })
+      const request: SessionPace["request"] = dual(
+        2,
+        (url: string, decide: (count: number) => Decision): Effect.Effect<Decision> =>
+          budget.request(url, (count) => {
+            counts.push(count)
+            return decide(count)
+          })
+      )
       const refusals: Array<readonly [string, string]> = []
       const stops: string[] = []
       yield* installCaptureSocket({
@@ -133,9 +139,9 @@ layer(NodeServices.layer)("capture WebSocket", (it) => {
         schema: buildSchema(
           "type Query { ready: Boolean } type Subscription { tick: String } type Mutation { mark: Boolean }"
         ),
-        onRefusal: (key, reason) => {
+        onRefusal: dual(2, (key: string, reason: string): void => {
           refusals.push([key, reason])
-        },
+        }),
         stop: (reason) => {
           stops.push(reason)
         }

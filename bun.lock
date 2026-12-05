@@ -1005,6 +1005,7 @@
         "@beep/cli-help": "workspace:*",
         "@beep/identity": "workspace:*",
         "@beep/redaction": "workspace:*",
+        "@beep/schema": "workspace:*",
         "@beep/system-chrome": "workspace:*",
         "@effect/platform-bun": "catalog:",
         "@effect/platform-node-shared": "catalog:",

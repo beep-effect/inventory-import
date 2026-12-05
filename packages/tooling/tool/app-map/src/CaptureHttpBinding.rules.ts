@@ -6,6 +6,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
@@ -14,7 +15,7 @@ import * as Str from "effect/String"
 
 import type { GuardRequest } from "./Guard.schema.ts"
 import { matchHttpRule } from "./RequestGuard.rules.ts"
-import { type RecordList, Target } from "./Target.schema.ts"
+import { RecordList, Target } from "./Target.schema.ts"
 
 const json = S.fromJsonString(S.JsonObject)
 const decodeObject = S.decodeOption(json)
@@ -23,9 +24,18 @@ const identifier = S.NonEmptyString.check(S.isPattern(/^[A-Za-z0-9_-]+$/))
 const isId = S.is(identifier)
 const isVersion = S.is(S.NonEmptyString.check(S.isMaxLength(256)))
 const integerVersion = S.is(S.Int.check(S.isBetween({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER })))
-const own = (value: unknown, key: string): unknown =>
+const own: {
+  (key: string): (value: unknown) => unknown
+  (value: unknown, key: string): unknown
+} = dual(2, (value: unknown, key: string): unknown =>
   P.isObject(value) && !A.isArray(value) && R.has(value, key) ? value[key] : undefined
-const at = (value: unknown, path: string) => A.reduce(Str.split(path, "."), value, own)
+)
+const at: {
+  (path: string): (value: unknown) => unknown
+  (value: unknown, path: string): unknown
+} = dual(2, (value: unknown, path: string): unknown =>
+  A.reduce(Str.split(path, "."), value, (found, key) => own(found, key))
+)
 
 const simpleBody = (value: unknown): boolean =>
   !A.isArray(value) &&
@@ -35,13 +45,16 @@ const simpleBody = (value: unknown): boolean =>
       ([key, item]) => /^(?!__proto__$|constructor$|prototype$)[A-Za-z_][A-Za-z0-9_]*$/.test(key) && simpleBody(item)
     ))
 
-const setName = (object: S.JsonObject, path: ReadonlyArray<string>, name: string): S.JsonObject => {
+const setName: {
+  (path: ReadonlyArray<string>, name: string): (object: S.JsonObject) => S.JsonObject
+  (object: S.JsonObject, path: ReadonlyArray<string>, name: string): S.JsonObject
+} = dual(3, (object: S.JsonObject, path: ReadonlyArray<string>, name: string): S.JsonObject => {
   const [key, ...rest] = path
   if (key === undefined) return object
   const child = object[key]
-  if (rest.length === 0) return { ...object, [key]: name }
+  if (A.isReadonlyArrayEmpty(rest)) return { ...object, [key]: name }
   return S.is(S.JsonObject)(child) ? { ...object, [key]: setName(child, rest, name) } : object
-}
+})
 
 type Match = NonNullable<ReturnType<typeof matchHttpRule>>
 type Action = Exclude<Target["rules"][number]["action"], (typeof Target.action.cases.Call)["Type"]>
@@ -135,7 +148,7 @@ export const bindBusinessRoute = Effect.fn("Map.bindBusinessRoute")(function* (i
       if (!isId(returned)) return undefined
       if (
         (create || Target.action.guards.Child(action)) &&
-        A.some(records.entries, (entry) => entry._tag !== "Pending" && entry.id === returned)
+        A.some(records.entries, (entry) => !RecordList.entry.guards.Pending(entry) && entry.id === returned)
       )
         return undefined
       if (reply.version === undefined) return [{ id: returned }]

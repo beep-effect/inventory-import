@@ -17,7 +17,7 @@ const assets = "https://static.test/image.png"
 
 it.effect(
   "rechecks waiting reads at their individual expiry times and lets unrelated decisions proceed",
-  Effect.fnUntraced(function* () {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
     const pace = yield* makeSessionPace({ apiHost: "api.test", pace: { requestsPerMinute: 2, actionIntervalMs: 3000 } })
     const released: Array<bigint> = []
     const enter = pace
@@ -58,7 +58,7 @@ it.effect(
 
 it.effect(
   "spaces actions while polling reads use only the API budget",
-  Effect.fnUntraced(function* () {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
     const pace = yield* makeSessionPace({ apiHost: "api.test", pace: { requestsPerMinute: 1, actionIntervalMs: 3000 } })
     const first = yield* pace.action(Clock.monotonicTimeNanos)
     const second = yield* Effect.forkChild(pace.action(Clock.monotonicTimeNanos))
@@ -73,7 +73,7 @@ it.effect(
 
 it.effect(
   "counts only the named API paths when the API host also serves the page's assets",
-  Effect.fnUntraced(function* () {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
     const pace = yield* makeSessionPace({
       apiHost: "app.test",
       apiPaths: ["/api/"],
@@ -91,6 +91,7 @@ it.effect(
     yield* TestClock.adjust("59999 millis")
     expect(held.pollUnsafe()).toBeUndefined()
     yield* TestClock.adjust("1 millis")
-    expect(yield* Fiber.join(held)).toEqual(pass)
+    const joined = yield* Fiber.join(held)
+    expect(joined).toEqual(pass)
   })
 )

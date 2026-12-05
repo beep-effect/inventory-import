@@ -7,6 +7,8 @@
 import * as A from "effect/Array"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
+import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Queue from "effect/Queue"
@@ -18,20 +20,30 @@ import * as Str from "effect/String"
 import type { GraphQLSchema } from "graphql"
 import type { BrowserContext, WebSocketRoute } from "playwright-core"
 
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import type { Refusal } from "./CaptureRefusals.task.ts"
 import { Decision } from "./Guard.rules.ts"
 import { GuardRequest } from "./Guard.schema.ts"
 import type { RecordJournalShape } from "./RecordJournal.service.ts"
 import { guard } from "./RequestGuard.rules.ts"
 import type { SessionPace } from "./SessionPace.task.ts"
-import { RecordList, type Target } from "./Target.schema.ts"
+import type { Target } from "./Target.schema.ts"
+import { RecordList } from "./Target.schema.ts"
+import { $I } from "./internal/identity.ts"
+import { routeWebSockets } from "./internal/routes.ts"
 
-const frameJson = S.fromJsonString(
+class GraphqlFrame extends S.Opaque<GraphqlFrame, { readonly brand: unique symbol }>()(
   S.Struct({
-    type: S.String,
-    id: S.optionalKey(S.NonEmptyString.check(S.isMaxLength(128))),
-    payload: S.optionalKey(S.Json)
-  })
-)
+    type: S.String.pipe(S.annotateKey({ description: "The GraphQL WebSocket protocol's message type" })),
+    id: S.optionalKey(S.NonEmptyString.check(S.isMaxLength(128))).pipe(
+      S.annotateKey({ description: "The operation the message belongs to" })
+    ),
+    payload: S.optionalKey(S.Json).pipe(S.annotateKey({ description: "The message's payload, as sent" }))
+  }).pipe($I.annotate("GraphqlFrame", { description: "One GraphQL WebSocket message, in either protocol" }))
+) {}
+
+const frameJson = S.fromJsonString(GraphqlFrame)
 const decode = S.decodeOption(frameJson, { onExcessProperty: "error" })
 const encode = S.encodeResult(frameJson)
 const isObject = S.is(S.JsonObject)
@@ -40,8 +52,8 @@ const uncertain = "Could not safely handle the GraphQL WebSocket."
 // A local guard input to establish endpoint authority. The probe is never sent.
 const endpointProbe = '{"type":"subscribe","id":"endpoint","payload":{"query":"{__typename}"}}'
 
-type Frame = typeof frameJson.Type
-type Phase = "Opening" | "WaitingForAck" | "Ready"
+const Phase = LiteralKit(["Opening", "WaitingForAck", "Ready"])
+type Phase = typeof Phase.Type
 
 interface CaptureSocketInput {
   readonly context: BrowserContext
@@ -49,14 +61,14 @@ interface CaptureSocketInput {
   readonly pace: SessionPace
   readonly journal?: RecordJournalShape | undefined
   readonly schema?: GraphQLSchema | undefined
-  readonly onRefusal: (key: string, reason: string) => void
+  readonly onRefusal: Refusal
   readonly stop: (reason: string) => void
 }
 
 const readFrame = (message: string | Buffer) =>
   P.isString(message) && message.length <= maximumFrameLength ? decode(message) : O.none()
 
-const emptyControl = (frame: Frame): boolean =>
+const emptyControl = (frame: GraphqlFrame): boolean =>
   frame.id === undefined && (frame.payload == null || (isObject(frame.payload) && R.isEmptyRecord(frame.payload)))
 
 /**
@@ -76,16 +88,15 @@ export const installCaptureSocket = Effect.fn("Map.installCaptureSocket")(functi
 ): Effect.fn.Return<void, string> {
   const { context, target, pace, journal, schema, onRefusal, stop } = input
   const services = yield* Effect.context<never>()
-  const run = Effect.runPromiseWith(services)
   const fork = Effect.runForkWith(services)
   const emptyRecords = RecordList.make({ target: target.id, entries: [] })
-  const sockets = new Set<() => void>()
+  const sockets = MutableHashSet.empty<() => void>()
   let stopped = false
 
   const stopAll = () => {
     if (stopped) return
     stopped = true
-    for (const close of sockets) close()
+    for (const close of A.fromIterable(sockets)) close()
     stop(uncertain)
   }
 
@@ -96,15 +107,15 @@ export const installCaptureSocket = Effect.fn("Map.installCaptureSocket")(functi
     const parsed = URL.parse(url)
     const [protocol, ...others] = page.protocols()
     const modern = protocol === "graphql-transport-ws"
-    const active = new Set<string>()
-    let phase: Phase = "Opening"
+    const active = MutableHashSet.empty<string>()
+    let phase: Phase = Phase.Enum.Opening
     let downstream: WebSocketRoute | undefined
     let closed = false
 
     const finish = () => {
       if (closed) return false
       closed = true
-      sockets.delete(dispose)
+      MutableHashSet.remove(sockets, dispose)
       Deferred.doneUnsafe(ended, Effect.void)
       Queue.shutdownUnsafe(messages)
       return true
@@ -128,12 +139,19 @@ export const installCaptureSocket = Effect.fn("Map.installCaptureSocket")(functi
       fork(close(1000))
     }
 
-    const refuse = (key: string, reason: string) =>
+    const refuse: {
+      (reason: string): (key: string) => Effect.Effect<void>
+      (key: string, reason: string): Effect.Effect<void>
+    } = dual(2, (key: string, reason: string) =>
       Effect.suspend(() =>
         closed ? Effect.void : close(1008).pipe(Effect.tap(() => Effect.sync(() => onRefusal(key, reason))))
       ).pipe(Effect.catchCause(() => Effect.sync(stopAll)))
+    )
 
-    const request = (body: string, records: RecordList) =>
+    const request: {
+      (records: RecordList): (body: string) => Effect.Effect<Decision>
+      (body: string, records: RecordList): Effect.Effect<Decision>
+    } = dual(2, (body: string, records: RecordList) =>
       pace.request(url, (apiRequestsLastMinute) =>
         guard({
           target,
@@ -142,9 +160,10 @@ export const installCaptureSocket = Effect.fn("Map.installCaptureSocket")(functi
           req: GuardRequest.make({ url, method: "GET", headers: {}, body, socket: true, apiRequestsLastMinute })
         })
       )
+    )
 
     if (stopped) return yield* close(1000)
-    sockets.add(dispose)
+    MutableHashSet.add(sockets, dispose)
     page.onClose(dispose)
     page.onMessage((message) => {
       if (closed || stopped) return
@@ -186,8 +205,8 @@ export const installCaptureSocket = Effect.fn("Map.installCaptureSocket")(functi
       }
       const { id, type, payload } = decoded.value
       const control = id === undefined && (payload == null || isObject(payload))
-      if (control && type === "connection_ack" && phase === "WaitingForAck") {
-        phase = "Ready"
+      if (control && type === "connection_ack" && Phase.is.WaitingForAck(phase)) {
+        phase = Phase.Enum.Ready
         page.send(message)
         return
       }
@@ -195,19 +214,19 @@ export const installCaptureSocket = Effect.fn("Map.installCaptureSocket")(functi
         page.send(message)
         return
       }
-      if (!modern && control && type === "connection_error" && phase === "WaitingForAck") {
+      if (!modern && control && type === "connection_error" && Phase.is.WaitingForAck(phase)) {
         page.send(message)
         return
       }
-      if (phase === "Ready" && id !== undefined) {
+      if (Phase.is.Ready(phase) && id !== undefined) {
         const terminal =
           type === "complete"
             ? payload === undefined
             : type === "error" && (modern ? A.isArray(payload) : isObject(payload))
         const data = type === (modern ? "next" : "data") && isObject(payload)
         if (terminal || data) {
-          if (!active.has(id)) return
-          if (terminal) active.delete(id)
+          if (!MutableHashSet.has(active, id)) return
+          if (terminal) MutableHashSet.remove(active, id)
           page.send(message)
           return
         }
@@ -228,8 +247,8 @@ export const installCaptureSocket = Effect.fn("Map.installCaptureSocket")(functi
       if (Result.isFailure(encoded)) return yield* Effect.fail(uncertain)
       const body = encoded.success
 
-      if (type === "connection_init" && phase === "Opening" && emptyControl(frame)) {
-        phase = "WaitingForAck"
+      if (type === "connection_init" && Phase.is.Opening(phase) && emptyControl(frame)) {
+        phase = Phase.Enum.WaitingForAck
         server.send(body)
         return
       }
@@ -241,13 +260,21 @@ export const installCaptureSocket = Effect.fn("Map.installCaptureSocket")(functi
         server.send(body)
         return yield* close(1000)
       }
-      if (phase !== "Ready" || id === undefined)
+      if (!Phase.is.Ready(phase) || id === undefined)
         return yield* refuse("socket-frame", "The GraphQL WebSocket is not ready for this message.")
       if (type === (modern ? "complete" : "stop") && payload === undefined) {
-        if (active.delete(id)) server.send(body)
+        if (MutableHashSet.has(active, id)) {
+          MutableHashSet.remove(active, id)
+          server.send(body)
+        }
         return
       }
-      if (type !== (modern ? "subscribe" : "start") || !isObject(payload) || active.has(id) || active.size >= 128)
+      if (
+        type !== (modern ? "subscribe" : "start") ||
+        !isObject(payload) ||
+        MutableHashSet.has(active, id) ||
+        MutableHashSet.size(active) >= 128
+      )
         return yield* refuse("socket-operation", "Unsupported GraphQL WebSocket operation.")
       const current =
         journal === undefined ? Effect.succeed(emptyRecords) : journal.read.pipe(Effect.mapError(() => uncertain))
@@ -264,7 +291,7 @@ export const installCaptureSocket = Effect.fn("Map.installCaptureSocket")(functi
             ? decision.value.reason
             : "GraphQL WebSocket operation was not released."
         )
-      active.add(id)
+      MutableHashSet.add(active, id)
       server.send(body)
     })
 
@@ -281,13 +308,13 @@ export const installCaptureSocket = Effect.fn("Map.installCaptureSocket")(functi
     )
   })
 
-  yield* Effect.tryPromise({
-    try: () =>
-      context.routeWebSocket("**/*", (page) => run(handle(page).pipe(Effect.catchCause(() => Effect.sync(stopAll))))),
-    catch: () => "Could not install the capture WebSocket guard."
+  yield* routeWebSockets({
+    context,
+    failure: "Could not install the capture WebSocket guard.",
+    handle: (page) => handle(page).pipe(Effect.catchCause(() => Effect.sync(stopAll)))
   })
   context.once("close", () => {
     stopped = true
-    for (const close of sockets) close()
+    for (const close of A.fromIterable(sockets)) close()
   })
 })

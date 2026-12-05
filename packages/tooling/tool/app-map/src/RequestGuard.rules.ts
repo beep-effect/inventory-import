@@ -5,6 +5,7 @@
  */
 
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
@@ -191,9 +192,17 @@ const decide = (ctx: RequestContext): Decision => {
  *
  * @category predicates
  */
-export const countsAgainstBudget = (target: Pick<Target, "apiHost" | "apiPaths">, url: URL): boolean =>
-  url.host === target.apiHost &&
-  (target.apiPaths === undefined || A.some(target.apiPaths, (prefix) => Str.startsWith(prefix)(url.pathname)))
+export const countsAgainstBudget: {
+  /** Data-last. Whether the request at this URL spends the budget of the target it is given. */
+  (url: URL): (target: Pick<Target, "apiHost" | "apiPaths">) => boolean
+  /** Data-first. Whether the request at this URL spends the target's budget. */
+  (target: Pick<Target, "apiHost" | "apiPaths">, url: URL): boolean
+} = dual(
+  2,
+  (target: Pick<Target, "apiHost" | "apiPaths">, url: URL): boolean =>
+    url.host === target.apiHost &&
+    (target.apiPaths === undefined || A.some(target.apiPaths, (prefix) => Str.startsWith(prefix)(url.pathname)))
+)
 
 /** Apply the target policy to one request. No network or clock access occurs here.
  * @category getters

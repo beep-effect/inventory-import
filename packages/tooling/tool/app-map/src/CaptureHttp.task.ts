@@ -6,6 +6,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
@@ -17,12 +18,16 @@ import type { GraphQLSchema } from "graphql"
 import type { APIResponse, BrowserContext, Request, Route } from "playwright-core"
 
 import { bindBusinessRoute, businessRoute } from "./CaptureHttpBinding.rules.ts"
+import type { Refusal } from "./CaptureRefusals.task.ts"
 import { Decision, refuse } from "./Guard.rules.ts"
 import { GuardRequest } from "./Guard.schema.ts"
-import { RecordJournalError, type RecordJournalShape } from "./RecordJournal.service.ts"
+import type { RecordJournalShape } from "./RecordJournal.service.ts"
+import { RecordJournalError } from "./RecordJournal.service.ts"
 import { guard } from "./RequestGuard.rules.ts"
 import type { SessionPace } from "./SessionPace.task.ts"
-import { RecordList, type Target } from "./Target.schema.ts"
+import type { Target } from "./Target.schema.ts"
+import { RecordList } from "./Target.schema.ts"
+import { routeRequests } from "./internal/routes.ts"
 
 const deadlineMs = 5000
 const bodyLimit = 256 * 1024
@@ -33,7 +38,7 @@ const encodeJson = S.encodeOption(jsonBody)
 const jsonType = /^application\/json(?:\s*;\s*charset\s*=\s*(?:"utf-8"|utf-8))?$/i
 const graphqlType = /^application\/graphql(?:\s*;\s*charset\s*=\s*(?:"utf-8"|utf-8))?$/i
 const readMethod = (method: string) => A.contains(["GET", "HEAD", "OPTIONS"], method)
-const requestHeaders = new Set([
+const requestHeaders = HashSet.make(
   "accept",
   "accept-charset",
   "accept-encoding",
@@ -74,7 +79,7 @@ const requestHeaders = new Set([
   "x-csrf-token",
   "x-requested-with",
   "x-xsrf-token"
-])
+)
 const clientHint = /^sec-ch-ua(?:-[a-z-]+)?$/u
 const responseTransportHeader =
   /^(?:connection|content-encoding|content-length|keep-alive|set-cookie|te|trailer|transfer-encoding|upgrade)$/i
@@ -85,12 +90,12 @@ interface Owner {
   readonly pace: SessionPace
   readonly journal?: RecordJournalShape | undefined
   readonly schema?: GraphQLSchema | undefined
-  readonly onRefusal: (key: string, reason: string) => void
+  readonly onRefusal: Refusal
   readonly stop: (reason: string) => void
   readonly mayWrite: () => boolean
 }
 
-const graphQlEndpoint = (target: Target, url: URL | null) =>
+const graphQlEndpoint = ({ target, url }: { readonly target: Target; readonly url: URL | null }) =>
   url?.host === target.apiHost && A.contains(target.graphqlPaths, url.pathname)
 
 const captureRequest = Effect.fn("Map.captureHttpRequest")(function* ({
@@ -120,7 +125,7 @@ const captureRequest = Effect.fn("Map.captureHttpRequest")(function* ({
   for (const { name, value } of pairs) {
     const key = Str.toLowerCase(name)
     if (
-      (!requestHeaders.has(key) && !clientHint.test(key) && !A.contains(targetHeaders, key)) ||
+      (!HashSet.has(requestHeaders, key) && !clientHint.test(key) && !A.contains(targetHeaders, key)) ||
       R.has(headers, key) ||
       /[\r\n\0]/u.test(value) ||
       (key === "host" && value !== url.host) ||
@@ -135,7 +140,7 @@ const captureRequest = Effect.fn("Map.captureHttpRequest")(function* ({
   if (length !== undefined && (!/^\d+$/u.test(length) || Number(length) !== (raw?.length ?? 0)))
     return yield* Effect.fail("Incomplete HTTP body")
   const type = headers["content-type"] ?? ""
-  if (raw === null && !readMethod(method) && type !== "" && length !== "0")
+  if (raw === null && !readMethod(method) && Str.isNonEmpty(type) && length !== "0")
     return yield* Effect.fail("HTTP body unavailable")
 
   // Supply a fresh framing header for the exact bytes sent. An empty cookie header preserves browser omission.
@@ -204,7 +209,7 @@ const fetchReply = <A, E>({
     use,
     (response) =>
       Effect.tryPromise({ try: () => response.dispose(), catch: () => "Could not release HTTP reply" }).pipe(
-        Effect.ignore
+        Effect.ignore({ log: "Debug", message: "An HTTP reply was not released; the context's close releases it" })
       )
   )
 
@@ -232,8 +237,6 @@ export const installCaptureHttp = Effect.fn("Map.installCaptureHttp")(function* 
   owner: Owner
 ): Effect.fn.Return<void, string> {
   const { context, target, pace, journal, schema } = owner
-  const runtime = yield* Effect.context<never>()
-  const run = Effect.runPromiseWith(runtime)
   const empty = RecordList.make({ target: target.id, entries: [] })
   let stopped = false
   const stop = (reason: string) => {
@@ -244,7 +247,7 @@ export const installCaptureHttp = Effect.fn("Map.installCaptureHttp")(function* 
 
   const handle = Effect.fn("Map.handleCaptureHttp")(function* (route: Route): Effect.fn.Return<void, string> {
     const request = route.request()
-    const graphql = graphQlEndpoint(target, URL.parse(request.url()))
+    const graphql = graphQlEndpoint({ target, url: URL.parse(request.url()) })
     const withheld = (reason: string) => {
       owner.onRefusal(graphql ? "GraphQL" : "HTTP", reason)
       return graphql
@@ -257,7 +260,17 @@ export const installCaptureHttp = Effect.fn("Map.installCaptureHttp")(function* 
           })
         : Effect.tryPromise({ try: () => route.abort("blockedbyclient"), catch: () => "Could not refuse HTTP request" })
     }
-    const decide = (req: GuardRequest, records: RecordList, count: number, allowRecordWrite: boolean) =>
+    const decide = ({
+      req,
+      records,
+      count,
+      allowRecordWrite
+    }: {
+      readonly req: GuardRequest
+      readonly records: RecordList
+      readonly count: number
+      readonly allowRecordWrite: boolean
+    }) =>
       stopped
         ? refuse("Capture session stopped")
         : guard({
@@ -329,12 +342,12 @@ export const installCaptureHttp = Effect.fn("Map.installCaptureHttp")(function* 
             const outgoing = body.value === undefined ? req : GuardRequest.make({ ...req, body: body.value })
             return {
               decision: owner.mayWrite()
-                ? decide(outgoing, records, 0, true)
+                ? decide({ req: outgoing, records, count: 0, allowRecordWrite: true })
                 : refuse("Business writes require verified recording"),
               send: sendBusiness({
                 authorize: (count) =>
                   owner.mayWrite()
-                    ? decide(outgoing, records, count, true)
+                    ? decide({ req: outgoing, records, count, allowRecordWrite: true })
                     : refuse("Business writes require verified recording"),
                 outgoing,
                 records
@@ -358,7 +371,7 @@ export const installCaptureHttp = Effect.fn("Map.installCaptureHttp")(function* 
       journal === undefined
         ? empty
         : yield* journal.read.pipe(Effect.mapError(() => "Could not read the record journal"))
-    const decision = yield* pace.request(req.url, (count) => decide(req, records, count, false))
+    const decision = yield* pace.request(req.url, (count) => decide({ req, records, count, allowRecordWrite: false }))
     if (Decision.guards.PersistedQueryNotFound(decision))
       return yield* fulfill({
         route,
@@ -381,19 +394,20 @@ export const installCaptureHttp = Effect.fn("Map.installCaptureHttp")(function* 
     })
   })
 
-  yield* Effect.tryPromise({
-    try: () =>
-      context.route("**/*", (route) =>
-        run(
-          handle(route).pipe(
-            Effect.catchCause(() =>
-              Effect.sync(() => stop("HTTP handler could not settle the intercepted request")).pipe(
-                Effect.andThen(Effect.promise(() => route.abort("failed").catch(() => undefined)))
+  yield* routeRequests({
+    context,
+    failure: "Could not install the capture HTTP guard",
+    handle: (route) =>
+      handle(route).pipe(
+        Effect.catchCause(() =>
+          Effect.sync(() => stop("HTTP handler could not settle the intercepted request")).pipe(
+            Effect.andThen(
+              Effect.tryPromise({ try: () => route.abort("failed"), catch: () => "Could not abort HTTP request" }).pipe(
+                Effect.ignore({ log: "Debug", message: "An intercepted request was already settled when aborted" })
               )
             )
           )
         )
-      ),
-    catch: () => "Could not install the capture HTTP guard"
+      )
   })
 })

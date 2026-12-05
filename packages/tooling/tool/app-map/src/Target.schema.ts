@@ -56,38 +56,47 @@ class HttpRecordReply extends S.Opaque<HttpRecordReply, { readonly brand: unique
   }).pipe($I.annotate("HttpRecordReply", { description: "Single-record confirmation returned by a REST write" }))
 ) {}
 
-const httpCleanup = S.Struct({
-  operations: S.NonEmptyArray(text).pipe(
-    S.annotateKey({ description: "Journal operations that identify this record type" })
-  ),
-  origin: text.pipe(S.annotateKey({ description: "Exact origin of the target API" })),
-  route: path.pipe(S.annotateKey({ description: "Read and atomic DELETE route ending in /:id" })),
-  id: field.pipe(S.annotateKey({ description: "Identifier field in the live read" })),
-  name: field.pipe(S.annotateKey({ description: "Stored name field in the live read" })),
-  version: field.pipe(S.annotateKey({ description: "Concurrency token field in the live read" })),
-  versionType: S.Literals(["integer", "string"]).pipe(
-    S.annotateKey({ description: "Type of the server's version precondition" })
-  ),
-  versionKey: bodyKey.pipe(S.annotateKey({ description: "DELETE body key for the atomic version precondition" })),
-  commandKey: S.optionalKey(bodyKey).pipe(S.annotateKey({ description: "DELETE body key carrying the attempt UUID" })),
-  lookup: S.optionalKey(
-    S.Struct({
-      route: path.pipe(S.annotateKey({ description: "Exact-name HTTP search for the original record type" })),
-      queryKey: bodyKey.pipe(S.annotateKey({ description: "Query key for the complete journaled name" })),
-      items: field.pipe(S.annotateKey({ description: "Array of matching records in the response" })),
-      remaining: field.pipe(S.annotateKey({ description: "Number of additional records omitted by the search" })),
-      createdVersion: field.pipe(
-        S.annotateKey({ description: "Immutable version attributable to creation in each result" })
-      )
+class HttpCleanupAdapter extends S.Opaque<HttpCleanupAdapter, { readonly brand: unique symbol }>()(
+  S.Struct({
+    operations: S.NonEmptyArray(text).pipe(
+      S.annotateKey({ description: "Journal operations that identify this record type" })
+    ),
+    origin: text.pipe(S.annotateKey({ description: "Exact origin of the target API" })),
+    route: path.pipe(S.annotateKey({ description: "Read and atomic DELETE route ending in /:id" })),
+    id: field.pipe(S.annotateKey({ description: "Identifier field in the live read" })),
+    name: field.pipe(S.annotateKey({ description: "Stored name field in the live read" })),
+    version: field.pipe(S.annotateKey({ description: "Concurrency token field in the live read" })),
+    // literal-case: the words a target file stores, read as written
+    versionType: S.Literals(["integer", "string"]).pipe(
+      S.annotateKey({ description: "Type of the server's version precondition" })
+    ),
+    versionKey: bodyKey.pipe(S.annotateKey({ description: "DELETE body key for the atomic version precondition" })),
+    commandKey: S.optionalKey(bodyKey).pipe(
+      S.annotateKey({ description: "DELETE body key carrying the attempt UUID" })
+    ),
+    lookup: S.optionalKey(
+      S.Struct({
+        route: path.pipe(S.annotateKey({ description: "Exact-name HTTP search for the original record type" })),
+        queryKey: bodyKey.pipe(S.annotateKey({ description: "Query key for the complete journaled name" })),
+        items: field.pipe(S.annotateKey({ description: "Array of matching records in the response" })),
+        remaining: field.pipe(S.annotateKey({ description: "Number of additional records omitted by the search" })),
+        createdVersion: field.pipe(
+          S.annotateKey({ description: "Immutable version attributable to creation in each result" })
+        )
+      })
+    ).pipe(S.annotateKey({ description: "Optional exhaustive search that establishes the creation version" })),
+    requires: S.Array(
+      S.Struct({
+        field,
+        value: S.Union([S.String, S.Null, S.Boolean, S.Tuple([])])
+      })
+    ).pipe(S.annotateKey({ description: "Exact required values in the live record before removal" }))
+  }).pipe(
+    $I.annotate("HttpCleanupAdapter", {
+      description: "How to read and atomically remove one record type the capture created over HTTP"
     })
-  ).pipe(S.annotateKey({ description: "Optional exhaustive search that establishes the creation version" })),
-  requires: S.Array(
-    S.Struct({
-      field,
-      value: S.Union([S.String, S.Null, S.Boolean, S.Tuple([])])
-    })
-  ).pipe(S.annotateKey({ description: "Exact required values in the live record before removal" }))
-})
+  )
+) {}
 
 const entry = S.TaggedUnion({
   Pending: {
@@ -128,7 +137,9 @@ export class Target extends S.Opaque<Target, { readonly brand: unique symbol }>(
     hosts: S.NonEmptyArray(text).pipe(S.annotateKey({ description: "Hosts and ports the session may reach" })),
     apiHost: text.pipe(S.annotateKey({ description: "Host subject to the API request budget" })),
     // A host that also serves the page's scripts and styles would spend the budget on assets without this.
-    apiPaths: S.optionalKey(S.NonEmptyArray(path)).pipe(
+    apiPaths: path.pipe(
+      S.NonEmptyArray,
+      S.optionalKey,
       S.annotateKey({ description: "Path prefixes on the API host that count against the budget; absent counts all" })
     ),
     graphqlPaths: S.Array(path).pipe(S.annotateKey({ description: "Paths mapped to the saved GraphQL schema" })),
@@ -146,7 +157,9 @@ export class Target extends S.Opaque<Target, { readonly brand: unique symbol }>(
         )
       })
     ).pipe(S.annotateKey({ description: "Explicitly authorized operations" })),
-    httpCleanup: S.optionalKey(S.Array(httpCleanup)).pipe(
+    httpCleanup: HttpCleanupAdapter.pipe(
+      S.Array,
+      S.optionalKey,
       S.annotateKey({ description: "Version-conditional HTTP cleanup adapters" })
     ),
     prefix: S.optionalKey(text.check(S.isPattern(/^[A-Za-z0-9]{7,}[-_:]$/))).pipe(
@@ -180,7 +193,9 @@ export class Target extends S.Opaque<Target, { readonly brand: unique symbol }>(
         S.annotateKey({ description: "Allowed hosts whose network traffic may be recorded after sign-in" })
       ),
       // The app's own headers. Names that route, forward, override a method or frame a request stay refused.
-      requestHeaders: S.optionalKey(S.Array(requestHeader)).pipe(
+      requestHeaders: requestHeader.pipe(
+        S.Array,
+        S.optionalKey,
         S.annotateKey({ description: "Lowercase request headers the target's client sends beyond the standard set" })
       ),
       denyRoutes: S.Array(path).pipe(S.annotateKey({ description: "Routes that may never be recorded" })),

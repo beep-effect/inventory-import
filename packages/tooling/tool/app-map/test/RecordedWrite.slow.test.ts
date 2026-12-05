@@ -11,17 +11,23 @@ import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as Path from "effect/Path"
+import type * as PlatformError from "effect/PlatformError"
 import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import type * as HttpServerError from "effect/http/HttpServerError"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
+import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import * as G from "graphql"
 
 import { installCaptureHttp } from "../src/CaptureHttp.task.ts"
 import { recordNetwork } from "../src/Har.task.ts"
+import type { RecordJournalError } from "../src/RecordJournal.service.ts"
 import { RecordJournal } from "../src/RecordJournal.service.ts"
 import { makeSessionPace } from "../src/SessionPace.task.ts"
 import { RecordList, Target } from "../src/Target.schema.ts"
@@ -54,110 +60,120 @@ const recordJson = S.fromJsonString(RecordList)
 layer(NodeServices.layer)("guard-sent HTTP evidence", (it) => {
   it.effect(
     "records the transmitted create and its reply exactly once",
-    () =>
-      Effect.gen(function* () {
-        const fs = yield* FileSystem.FileSystem
-        const paths = yield* Path.Path
-        const { context, raw } = yield* fixtureBrowser()
-        const journalPath = paths.join(raw, "records.json")
-        const ledger: Array<{ body: string; reply: string; pending: RecordList }> = []
-        const seen: Array<string> = []
-        const selections: Array<RecordList> = []
-        const schema = G.buildSchema(
-          "type Query { items: String } type Mutation { ping: String, create(name: String!): String }"
-        )
-        const app = yield* originFor(
-          Effect.gen(function* () {
-            const request = yield* HttpServerRequest.HttpServerRequest
-            seen.push(request.method + " " + request.url)
-            if (request.url === "/" && request.method === "GET") return screen
-            if (request.url === "/graphql" && request.method === "POST")
-              return HttpServerResponse.text('{"data":{}}', {
-                contentType: "application/json",
-                status: request.headers.cookie === "fixture_session=ready" ? 200 : 401
-              })
-            if (request.url === "/items/item-1" && request.method === "PATCH") {
-              const pending = yield* fs.readFileString(journalPath).pipe(Effect.flatMap(S.decodeEffect(recordJson)))
-              selections.push(pending)
-              return HttpServerResponse.text('{"item":{"id":"item-1","version":2}}', {
-                contentType: "application/json"
-              })
-            }
-            if (request.url === "/redirect" && request.method === "GET") return HttpServerResponse.redirect("/landed")
-            if (request.url !== "/items" || request.method !== "POST") return HttpServerResponse.empty({ status: 404 })
-            const body = yield* request.text
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | HttpServerError.ServeError
+      | string
+      | ReadonlyArray<string>
+      | PlatformError.PlatformError
+      | S.SchemaError
+      | RecordJournalError,
+      FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope
+    > {
+      const fs = yield* FileSystem.FileSystem
+      const paths = yield* Path.Path
+      const { context, raw } = yield* fixtureBrowser()
+      const journalPath = paths.join(raw, "records.json")
+      const ledger: Array<{ readonly body: string; readonly reply: string; readonly pending: RecordList }> = []
+      const seen: Array<string> = []
+      const selections: Array<RecordList> = []
+      const schema = G.buildSchema(
+        "type Query { items: String } type Mutation { ping: String, create(name: String!): String }"
+      )
+      const app = yield* originFor(
+        Effect.gen(function* () {
+          const request = yield* HttpServerRequest.HttpServerRequest
+          seen.push(request.method + " " + request.url)
+          if (request.url === "/" && request.method === "GET") return screen
+          if (request.url === "/graphql" && request.method === "POST")
+            return HttpServerResponse.text('{"data":{}}', {
+              contentType: "application/json",
+              status: request.headers.cookie === "fixture_session=ready" ? 200 : 401
+            })
+          if (request.url === "/items/item-1" && request.method === "PATCH") {
             const pending = yield* fs.readFileString(journalPath).pipe(Effect.flatMap(S.decodeEffect(recordJson)))
-            const reply = yield* S.encodeEffect(receipt)({ id: "item-" + (ledger.length + 1), version: "1" })
-            ledger.push({ body, reply, pending })
-            if (ledger.length > 1) return HttpServerResponse.redirect("/landed", { status: 307 })
-            return HttpServerResponse.text(reply, { status: 201, contentType: "application/json" })
-          }).pipe(Effect.orDie)
-        )
-        const host = new URL(app).host
-        const action = Target.action.cases.Create.make({ nameField: "body.name" })
-        const target = yield* S.decodeEffect(Target)({
-          id: "write-fixture",
-          hosts: [host],
-          apiHost: host,
-          prefix: "Fixture1-",
-          graphqlPaths: ["/graphql"],
-          denyPaths: [],
-          rules: [
-            {
-              action,
-              address: Target.address.cases.Http.make({ method: "POST", route: "/items" }),
-              fields: ["body.name"],
-              idFields: [],
-              httpRecordReply: { status: 201, id: "id", version: "version" }
-            },
-            {
-              action: Target.action.cases.Update.make({ idField: "route.id" }),
-              address: Target.address.cases.Http.make({ method: "PATCH", route: "/items/:id" }),
-              fields: ["route.id", "body.label"],
-              idFields: ["route.id"],
-              httpRecordReply: { status: 200, id: "item.id", version: "item.version" }
-            },
-            {
-              action: Target.action.cases.Call.make({}),
-              address: Target.address.cases.Graphql.make({ field: "ping" }),
-              fields: [],
-              idFields: []
-            },
-            {
-              action: Target.action.cases.Create.make({ nameField: "name" }),
-              address: Target.address.cases.Graphql.make({ field: "create" }),
-              fields: ["name"],
-              idFields: []
-            }
-          ],
-          pace: { requestsPerMinute: 30, actionIntervalMs: 1000 },
-          capture: { recordHosts: [host], denyRoutes: [], denyDialogs: [], maskFields: [] },
-          components: [],
-          secrets: [],
-          folders: { raw, records: journalPath, lock: paths.join(raw, "lock"), map: paths.join(raw, "map") }
-        })
-        const services = yield* Layer.build(RecordJournal.layer(target))
-        const journal = yield* RecordJournal.pipe(Effect.provideContext(services))
-        let recording = false
-        const refusals: Array<[string, string]> = []
-        const stopped: Array<string> = []
-        yield* Effect.promise(() => context.setOffline(true))
-        const pace = yield* makeSessionPace(target)
-        yield* installCaptureHttp({
-          context,
-          target,
-          pace,
-          journal,
-          schema,
-          mayWrite: () => recording,
-          onRefusal: (key, reason) => refusals.push([key, reason]),
-          stop: (reason) => stopped.push(reason)
-        })
-        yield* Effect.promise(() => context.setOffline(false))
-        const page = yield* Effect.promise(() => context.newPage())
-        yield* Effect.promise(() => page.goto(app))
-        const probe = yield* Effect.promise(() =>
-          page.evaluate(`(() => {
+            selections.push(pending)
+            return HttpServerResponse.text('{"item":{"id":"item-1","version":2}}', {
+              contentType: "application/json"
+            })
+          }
+          if (request.url === "/redirect" && request.method === "GET") return HttpServerResponse.redirect("/landed")
+          if (request.url !== "/items" || request.method !== "POST") return HttpServerResponse.empty({ status: 404 })
+          const body = yield* request.text
+          const pending = yield* fs.readFileString(journalPath).pipe(Effect.flatMap(S.decodeEffect(recordJson)))
+          const reply = yield* S.encodeEffect(receipt)({ id: "item-" + (ledger.length + 1), version: "1" })
+          ledger.push({ body, reply, pending })
+          if (ledger.length > 1) return HttpServerResponse.redirect("/landed", { status: 307 })
+          return HttpServerResponse.text(reply, { status: 201, contentType: "application/json" })
+        }).pipe(Effect.orDie)
+      )
+      const host = new URL(app).host
+      const action = Target.action.cases.Create.make({ nameField: "body.name" })
+      const target = yield* S.decodeEffect(Target)({
+        id: "write-fixture",
+        hosts: [host],
+        apiHost: host,
+        prefix: "Fixture1-",
+        graphqlPaths: ["/graphql"],
+        denyPaths: [],
+        rules: [
+          {
+            action,
+            address: Target.address.cases.Http.make({ method: "POST", route: "/items" }),
+            fields: ["body.name"],
+            idFields: [],
+            httpRecordReply: { status: 201, id: "id", version: "version" }
+          },
+          {
+            action: Target.action.cases.Update.make({ idField: "route.id" }),
+            address: Target.address.cases.Http.make({ method: "PATCH", route: "/items/:id" }),
+            fields: ["route.id", "body.label"],
+            idFields: ["route.id"],
+            httpRecordReply: { status: 200, id: "item.id", version: "item.version" }
+          },
+          {
+            action: Target.action.cases.Call.make({}),
+            address: Target.address.cases.Graphql.make({ field: "ping" }),
+            fields: [],
+            idFields: []
+          },
+          {
+            action: Target.action.cases.Create.make({ nameField: "name" }),
+            address: Target.address.cases.Graphql.make({ field: "create" }),
+            fields: ["name"],
+            idFields: []
+          }
+        ],
+        pace: { requestsPerMinute: 30, actionIntervalMs: 1000 },
+        capture: { recordHosts: [host], denyRoutes: [], denyDialogs: [], maskFields: [] },
+        components: [],
+        secrets: [],
+        folders: { raw, records: journalPath, lock: paths.join(raw, "lock"), map: paths.join(raw, "map") }
+      })
+      const services = yield* Layer.build(RecordJournal.layer(target))
+      const journal = yield* RecordJournal.pipe(Effect.provideContext(services))
+      let recording = false
+      const refusals: Array<[string, string]> = []
+      const stopped: Array<string> = []
+      yield* Effect.promise(() => context.setOffline(true))
+      const pace = yield* makeSessionPace(target)
+      yield* installCaptureHttp({
+        context,
+        target,
+        pace,
+        journal,
+        schema,
+        mayWrite: () => recording,
+        onRefusal: dual(2, (key: string, reason: string): void => {
+          refusals.push([key, reason])
+        }),
+        stop: (reason) => stopped.push(reason)
+      })
+      yield* Effect.promise(() => context.setOffline(false))
+      const page = yield* Effect.promise(() => context.newPage())
+      yield* Effect.promise(() => page.goto(app))
+      const probe = yield* Effect.promise(() =>
+        page.evaluate(`(() => {
             const post = (route, body) =>
               fetch(route, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })
             const check = (reply) => reply.text().then((text) => ({ status: reply.status, text }))
@@ -170,97 +186,107 @@ layer(NodeServices.layer)("guard-sent HTTP evidence", (it) => {
               fetch("/redirect").then(() => false, () => true)
             ])
           })()`)
-        )
-        expect(probe).toEqual([
-          { status: 200, text: '{"data":{}}' },
-          { status: 200, text: '{"data":{}}' },
-          { status: 200, text: expect.stringContaining("PERSISTED_QUERY_NOT_FOUND") },
-          { status: 403, text: expect.stringContaining("FORBIDDEN") },
-          true,
-          true
-        ])
-        expect(A.filter(seen, (entry) => entry === "POST /graphql")).toHaveLength(2)
-        expect(seen).not.toContain("GET /landed")
-        expect(ledger).toHaveLength(0)
-        expect(refusals).toContainEqual(["GraphQL", "Business write binding unavailable"])
-        expect(refusals).toContainEqual(["HTTP", "Business writes require verified recording"])
+      )
+      expect(probe).toEqual([
+        { status: 200, text: '{"data":{}}' },
+        { status: 200, text: '{"data":{}}' },
+        { status: 200, text: expect.stringContaining("PERSISTED_QUERY_NOT_FOUND") },
+        { status: 403, text: expect.stringContaining("FORBIDDEN") },
+        true,
+        true
+      ])
+      expect(A.filter(seen, (entry) => entry === "POST /graphql")).toHaveLength(2)
+      expect(seen).not.toContain("GET /landed")
+      expect(ledger).toHaveLength(0)
+      expect(refusals).toContainEqual(["GraphQL", "Business write binding unavailable"])
+      expect(refusals).toContainEqual(["HTTP", "Business writes require verified recording"])
 
-        recording = true
-        const manifest = yield* recordNetwork({
-          context,
-          target,
-          targetDirectory: homedir(),
-          during: Effect.fnUntraced(function* (attach) {
-            yield* attach(page)
-            yield* Effect.promise(() => page.getByRole("button", { name: "Create" }).click())
-            yield* Effect.promise(() =>
-              page.getByText('201 {"id":"item-1","version":"1"}', { exact: true }).waitFor({ timeout: 8000 })
-            )
-          })
+      recording = true
+      const manifest = yield* recordNetwork({
+        context,
+        target,
+        targetDirectory: homedir(),
+        during: Effect.fnUntraced(function* (attach): Effect.fn.Return<void, string> {
+          yield* attach(page)
+          yield* Effect.promise(() => page.getByRole("button", { name: "Create" }).click())
+          yield* Effect.promise(() =>
+            page.getByText('201 {"id":"item-1","version":"1"}', { exact: true }).waitFor({ timeout: 8000 })
+          )
         })
-        expect(ledger).toHaveLength(1)
-        const [accepted] = ledger
-        assertTrue(accepted !== undefined)
-        const { name } = yield* S.decodeEffect(createBody)(accepted.body)
-        expect(name).toMatch(/^Fixture1-[a-f0-9-]{36}$/)
-        const [pending] = accepted.pending.entries
-        assertTrue(pending !== undefined)
-        expect(accepted.pending.entries).toEqual([
-          { _tag: "Pending", requestId: expect.any(String), operation: "POST /items", ids: [], name }
-        ])
-        const disk = yield* fs.readFileString(journalPath).pipe(Effect.flatMap(S.decodeEffect(recordJson)))
-        expect(disk.entries).toEqual([
-          ...accepted.pending.entries,
-          { _tag: "Confirmed", requestId: pending.requestId, operation: "POST /items", id: "item-1", version: "1" }
-        ])
-        const [har] = manifest.files
-        assertTrue(har !== undefined)
-        const saved = yield* fs.readFileString(har.path).pipe(Effect.flatMap(S.decodeEffect(entries)))
-        const writes = A.filter(saved.log.entries, (entry) => entry.request.method === "POST")
-        expect(writes).toHaveLength(1)
-        expect(writes[0]).toMatchObject({
-          request: { url: app + "/items", postData: { text: accepted.body } },
-          response: { status: 201, content: { text: accepted.reply } }
+      })
+      expect(ledger).toHaveLength(1)
+      const [accepted] = ledger
+      assertTrue(accepted !== undefined)
+      const { name } = yield* S.decodeEffect(createBody)(accepted.body)
+      expect(name).toMatch(/^Fixture1-[a-f0-9-]{36}$/)
+      const [pending] = accepted.pending.entries
+      assertTrue(pending !== undefined)
+      expect(accepted.pending.entries).toEqual([
+        RecordList.entry.cases.Pending.make({ requestId: pending.requestId, operation: "POST /items", ids: [], name })
+      ])
+      const disk = yield* fs.readFileString(journalPath).pipe(Effect.flatMap(S.decodeEffect(recordJson)))
+      expect(disk.entries).toEqual([
+        ...accepted.pending.entries,
+        RecordList.entry.cases.Confirmed.make({
+          requestId: pending.requestId,
+          operation: "POST /items",
+          id: "item-1",
+          version: "1"
         })
-        const updated = yield* Effect.promise(() =>
-          page.evaluate<number>(`fetch("/items/item-1", {
+      ])
+      const [har] = manifest.files
+      assertTrue(har !== undefined)
+      const saved = yield* fs.readFileString(har.path).pipe(Effect.flatMap(S.decodeEffect(entries)))
+      const writes = A.filter(saved.log.entries, (entry) => entry.request.method === "POST")
+      expect(writes).toHaveLength(1)
+      expect(writes[0]).toMatchObject({
+        request: { url: app + "/items", postData: { text: accepted.body } },
+        response: { status: 201, content: { text: accepted.reply } }
+      })
+      const updated = yield* Effect.promise(() =>
+        page.evaluate<number>(`fetch("/items/item-1", {
             method: "PATCH",
             headers: { "content-type": "application/json" },
             body: '{"label":"renamed"}'
           }).then((response) => response.status)`)
-        )
-        expect(updated).toBe(200)
-        expect(selections).toHaveLength(1)
-        expect(selections[0]?.entries[2]).toEqual({
-          _tag: "Pending",
-          requestId: expect.any(String),
+      )
+      expect(updated).toBe(200)
+      expect(selections).toHaveLength(1)
+      const selected = selections[0]?.entries[2]
+      assertTrue(selected !== undefined)
+      expect(selected).toEqual(
+        RecordList.entry.cases.Pending.make({
+          requestId: selected.requestId,
           operation: "PATCH /items/:id",
           ids: ["item-1"]
         })
-        const afterUpdate = yield* journal.read
-        expect(afterUpdate.entries[3]).toEqual({
-          _tag: "Confirmed",
-          requestId: selections[0]?.entries[2]?.requestId,
+      )
+      const afterUpdate = yield* journal.read
+      expect(afterUpdate.entries[3]).toEqual(
+        RecordList.entry.cases.Confirmed.make({
+          requestId: selected.requestId,
           operation: "PATCH /items/:id",
           id: "item-1",
           version: "2"
         })
+      )
 
-        const redirected = yield* Effect.promise(() =>
-          page.evaluate<boolean>(`fetch("/items", {
+      const redirected = yield* Effect.promise(() =>
+        page.evaluate<boolean>(`fetch("/items", {
               method: "POST",
               headers: { "content-type": "application/json" },
               body: '{"name":"another draft"}'
             }).then(() => false, () => true)`)
-        )
-        expect(redirected).toBe(true)
-        expect(A.some(seen, (entry) => Str.endsWith(entry, " /landed"))).toBe(false)
-        expect(ledger).toHaveLength(2)
-        expect(stopped).toEqual(["Business write could not be confirmed"])
-        const uncertain = yield* journal.read
-        expect(uncertain.entries).toHaveLength(5)
-        expect(uncertain.entries[4]?._tag).toBe("Pending")
-      }).pipe(Effect.scoped),
+      )
+      expect(redirected).toBe(true)
+      expect(A.some(seen, (entry) => Str.endsWith(entry, " /landed"))).toBe(false)
+      expect(ledger).toHaveLength(2)
+      expect(stopped).toEqual(["Business write could not be confirmed"])
+      const uncertain = yield* journal.read
+      expect(uncertain.entries).toHaveLength(5)
+      const last = uncertain.entries[4]
+      assertTrue(last !== undefined && RecordList.entry.guards.Pending(last))
+    }, Effect.scoped),
     { timeout: 15000 }
   )
 })
