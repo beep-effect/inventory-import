@@ -238,7 +238,7 @@ export const makeGrid: {
    * })
    * onTestFinished(() => { vi.unstubAllGlobals() })
    * const registry = AtomRegistry.make()
-   * const input = reviewTableInput(registry, ["brass", "steel"])
+   * const input = reviewTableInput({ registry, ids: ["brass", "steel"] })
    * const table = registry.get(regionTable(input))
    * const grid = registry.get(Atom.readable((ctx) => makeGrid(ctx)({ region: input.region, table })))
    * O.getOrNull(grid.indexOf("steel")) // => 1
@@ -267,7 +267,7 @@ export const makeGrid: {
    * })
    * onTestFinished(() => { vi.unstubAllGlobals() })
    * const registry = AtomRegistry.make()
-   * const input = reviewTableInput(registry, [])
+   * const input = reviewTableInput({ registry, ids: [] })
    * const table = registry.get(regionTable(input))
    * const grid = registry.get(Atom.readable((ctx) => makeGrid({ region: input.region, table }, ctx)))
    * O.isNone(grid.indexOf("steel")) // => true

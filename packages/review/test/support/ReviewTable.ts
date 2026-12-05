@@ -10,7 +10,8 @@ import { renderPhaseReactivity } from "@tanstack/table-core/reactivity"
 import * as English from "@beep/locale/English"
 
 import { proposing } from "@inventory/review/Draft/DraftStart.rules"
-import { HistoryStep, type HistoryPress } from "@inventory/review/Draft/values/HistoryStep.value"
+import type { HistoryPress } from "@inventory/review/Draft/values/HistoryStep.value"
+import { HistoryStep } from "@inventory/review/Draft/values/HistoryStep.value"
 import { ReviewHistory } from "@inventory/review/Draft/values/ReviewHistory.value"
 import type { RowView } from "@inventory/review/Draft/values/RowView.value"
 import type { RegionReader } from "@inventory/review/Region/RegionReader.atoms"
@@ -25,12 +26,19 @@ import {
   region
 } from "@inventory/review/Region/ReviewRegion.atoms"
 import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
-import { dataTableFeatures, type DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
+import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
+import { dataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 
 import type { RegionTableInput } from "../../src/Region/RegionTable.runtime.ts"
 
 /** A table with ready rows and no recorded decisions, backed by the review region's own atoms. */
-export const reviewTableInput = (registry: AtomRegistry.AtomRegistry, ids: ReadonlyArray<string>): RegionTableInput => {
+export const reviewTableInput = ({
+  registry,
+  ids
+}: {
+  readonly registry: AtomRegistry.AtomRegistry
+  readonly ids: ReadonlyArray<string>
+}): RegionTableInput => {
   const rows = A.map(ids, (id, index) => ReviewRow.make({ id, line: index + 1, cells: {} }))
   const decisions = Atom.make(proposing(rows))
   const model = registry.get(
@@ -60,8 +68,14 @@ export const reviewTableInput = (registry: AtomRegistry.AtomRegistry, ids: Reado
 }
 
 /** Gives the table a caller-owned Undo step and records the presses it sends while the region is present. */
-export const tableWithUndo = (registry: AtomRegistry.AtomRegistry, present: boolean) => {
-  const input = reviewTableInput(registry, ["brass"])
+export const tableWithUndo = ({
+  registry,
+  present
+}: {
+  readonly registry: AtomRegistry.AtomRegistry
+  readonly present: boolean
+}) => {
+  const input = reviewTableInput({ registry, ids: ["brass"] })
   const presses: Array<HistoryPress> = []
   const step = HistoryStep.make({ step: "edit-price", change: 1, label: "Edit price", kind: "Row", rows: ["brass"] })
   const stacks = Atom.make(ReviewHistory.make({ undo: [step], redo: [] }))

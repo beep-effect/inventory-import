@@ -140,7 +140,7 @@ export interface RegionTable {
      * })
      * onTestFinished(() => { vi.unstubAllGlobals() })
      * const registry = AtomRegistry.make()
-     * const fixture = tableWithUndo(registry, false)
+     * const fixture = tableWithUndo({ registry, present: false })
      * const table: RegionTable = fixture.table
      * table.run(O.none())(Action.cases.Undo.make({}))
      * fixture.presses.length // => 0
@@ -169,7 +169,7 @@ export interface RegionTable {
      * })
      * onTestFinished(() => { vi.unstubAllGlobals() })
      * const registry = AtomRegistry.make()
-     * const fixture = tableWithUndo(registry, true)
+     * const fixture = tableWithUndo({ registry, present: true })
      * const table: RegionTable = fixture.table
      * table.run(Action.cases.Undo.make({}), O.none())
      * A.map(fixture.presses, (press) => [press.direction, press.step.step]) // => [["Undo", "edit-price"]]
@@ -238,7 +238,7 @@ export const makeRegionTable: {
    * vi.mock("@inventory/ui/ContentWidth.browser", () => ({ sidebarWasOpen: () => true }))
    * onTestFinished(() => { vi.unstubAllGlobals() })
    * const registry = AtomRegistry.make()
-   * const input = reviewTableInput(registry, ["brass", "steel"])
+   * const input = reviewTableInput({ registry, ids: ["brass", "steel"] })
    * const table = registry.get(Atom.readable((ctx) => makeRegionTable(ctx)(input)))
    * A.map(registry.get(table.ordered), (view) => view.row.id) // => ["brass", "steel"]
    * registry.dispose()
@@ -260,7 +260,7 @@ export const makeRegionTable: {
    * vi.mock("@inventory/ui/ContentWidth.browser", () => ({ sidebarWasOpen: () => true }))
    * onTestFinished(() => { vi.unstubAllGlobals() })
    * const registry = AtomRegistry.make()
-   * const input = reviewTableInput(registry, ["brass"])
+   * const input = reviewTableInput({ registry, ids: ["brass"] })
    * const table = registry.get(Atom.readable((ctx) => makeRegionTable(input, ctx)))
    * registry.get(table.flagged).length // => 0
    * registry.dispose()
