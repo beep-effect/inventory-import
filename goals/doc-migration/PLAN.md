@@ -7,7 +7,7 @@ description: The sweeps of the doc-migration goal and their status.
 # Plan
 
 [SPEC](SPEC.md) holds the objective and acceptance; the [brief](../../explorations/documentation/BRIEF.md) holds the sketch and its rabbit holes.
-Status is `todo`, `doing`, `done` or `dropped`. Nothing is built yet.
+Status is `todo`, `doing`, `done` or `dropped`. The table tracks verification on landed main.
 
 | # | Step | Waits on | Status |
 | --- | --- | --- | --- |
@@ -17,6 +17,18 @@ Status is `todo`, `doing`, `done` or `dropped`. Nothing is built yet.
 | 4 | Overload blocks written on every dual | 1 | doing |
 | 5 | The loop's pass, package by package: written categories and comments | `doc-loop`, 1 | doing [package review on #1087](history/2026-12-04-verified-package-review.md) |
 | 6 | The ledgers removed | 2, 3, 4, 5 | doing |
+
+## Package migration receipts
+
+The table records which integration pull requests changed source in each package. Package closure also requires the live documentation laws and example suite to pass.
+
+| Pull requests | Packages |
+| --- | --- |
+| [#1087](https://github.com/beep-effect/inventory-import/pull/1087) | `@beep/agent-record`, `@beep/agent-record-ingest`, `@beep/agent-record-model`, `@beep/better-auth`, `@beep/browser`, `@beep/cli-help`, `@beep/csv`, `@beep/d1`, `@beep/doc-model`, `@beep/duckdb`, `@beep/infra`, `@beep/locale`, `@beep/observability`, `@beep/openrouter`, `@beep/schema`, `@beep/test-throw`, `@beep/unsafe-assert`, `@beep/utils`, `@beep/vocabulary`, `@beep/xlsx`, `@inventory/access-contract`, `@inventory/access-domain`, `@inventory/access-host`, `@inventory/access-web`, `@inventory/catalog-contract`, `@inventory/docs`, `@inventory/form`, `@inventory/kernel`, `@inventory/model-app`, `@inventory/taxonomy`, `@inventory/usage-contract`, `@inventory/usage-domain` |
+| [#1087](https://github.com/beep-effect/inventory-import/pull/1087), [#1297](https://github.com/beep-effect/inventory-import/pull/1297) | `@beep/repo-cli`, `@inventory/app`, `@inventory/catalog-host`, `@inventory/catalog-web`, `@inventory/client`, `@inventory/ontology`, `@inventory/review` |
+| Separate receipt to verify | `@beep/app-map`, `@beep/identity`, `@beep/redaction`, `@beep/system-chrome`, `@beep/types`, `@inventory/agent-briefings-host` |
+| [#1016](https://github.com/beep-effect/inventory-import/pull/1016), [#1087](https://github.com/beep-effect/inventory-import/pull/1087) | `@inventory/catalog-domain` |
+| [#1087](https://github.com/beep-effect/inventory-import/pull/1087), [#1167](https://github.com/beep-effect/inventory-import/pull/1167) | `@inventory/ui` |
 
 ## Blockers
 
