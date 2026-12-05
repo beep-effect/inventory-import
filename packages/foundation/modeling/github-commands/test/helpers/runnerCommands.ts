@@ -1,4 +1,5 @@
 import * as A from "effect/Array"
+import * as O from "effect/Option"
 import * as Str from "effect/String"
 
 /**
@@ -26,7 +27,7 @@ export const isDotNetWhitespace = (ch: string): boolean => DOT_NET_WHITESPACE.te
 /** Would the runner read this one line as a command, by either parser. */
 export const isCommand = (line: string): boolean => {
   let i = 0
-  while (i < line.length && isDotNetWhitespace(line[i] ?? "")) i++
+  while (O.exists(Str.charAt(line, i), isDotNetWhitespace)) i++
   return Str.slice(i, i + 2)(line) === "::" || Str.includes("##[")(line)
 }
 

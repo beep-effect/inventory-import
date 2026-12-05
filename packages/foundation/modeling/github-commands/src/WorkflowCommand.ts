@@ -122,13 +122,13 @@ const escapeMessage = flow(Str.replaceAll("%", "%25"), Str.replaceAll("\r", "%0D
 const escapeProperty = flow(escapeMessage, Str.replaceAll(":", "%3A"), Str.replaceAll(",", "%2C"))
 
 /** Map readable annotation fields onto GitHub's abbreviated wire names. */
-const annotation = (properties: AnnotationProperties.Encoded): CommandProperties => ({
-  title: properties.title,
-  file: properties.file,
-  line: properties.startLine,
-  endLine: properties.endLine,
-  col: properties.startColumn,
-  endColumn: properties.endColumn
+const annotation = (properties: AnnotationProperties.Encoded | undefined): CommandProperties => ({
+  title: properties?.title,
+  file: properties?.file,
+  line: properties?.startLine,
+  endLine: properties?.endLine,
+  col: properties?.startColumn,
+  endColumn: properties?.endColumn
 })
 
 /** The data-first and data-last signatures shared by `notice`, `warning` and `error`. */
@@ -141,7 +141,7 @@ interface AnnotationCommand {
 const annotationCommand = (name: "notice" | "warning" | "error"): AnnotationCommand =>
   dual(
     (args) => P.isString(args[0]),
-    (message: string, properties: AnnotationProperties.Encoded = {}): string =>
+    (message: string, properties?: AnnotationProperties.Encoded): string =>
       WorkflowCommand.render(name, annotation(properties), message)
   )
 

@@ -3,8 +3,9 @@ import { assertDefined, assertTrue } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { constant, dual } from "effect/Function"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -22,17 +23,16 @@ const oracleDecodedMessage = (value: string): string =>
   Str.replaceAll("%25", "%")(Str.replaceAll("%0A", "\n")(Str.replaceAll("%0D", "\r")(value)))
 const oracleDecodedProperty = (value: string): string =>
   oracleDecodedMessage(Str.replaceAll("%2C", ",")(Str.replaceAll("%3A", ":")(value)))
+const commandPattern = /^::([^ :]+)(?: ([\s\S]*?))?::([\s\S]*)$/
 const parse = (wire: string) => {
-  const match = /^::([^ :]+)(?: ([\s\S]*?))?::([\s\S]*)$/.exec(wire)
-  if (match === null) return assert.fail("Malformed workflow command")
+  const match = O.getOrThrow(Str.match(commandPattern)(wire))
   const name = match[1]
   const message = match[3]
   assertDefined(name)
   assertDefined(message)
   const properties = R.fromEntries(
-    A.map(match[2] === undefined ? [] : Str.split(match[2], ","), (entry) => {
-      const separator = O.getOrElse(Str.indexOf("=")(entry), constant(-1))
-      assertTrue(separator >= 0)
+    A.map(A.flatMap(A.fromOption(O.fromUndefinedOr(match[2])), Str.split(",")), (entry) => {
+      const separator = O.getOrThrow(Str.indexOf("=")(entry))
       return [Str.slice(0, separator)(entry), oracleDecodedProperty(Str.slice(separator + 1)(entry))] as const
     })
   )
@@ -99,7 +99,7 @@ describe("WorkflowCommand property floor", () => {
                 ["col", properties.startColumn],
                 ["endColumn", properties.endColumn]
               ] as const,
-              ([, value]) => value !== undefined
+              ([, value]) => P.isNotUndefined(value)
             ),
             ([key, value]) => [key, String(value)] as const
           )

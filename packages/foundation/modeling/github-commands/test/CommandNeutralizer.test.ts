@@ -1,4 +1,5 @@
 import { assert, describe, it } from "@effect/vitest"
+import { assertDefined } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import { dual, identity } from "effect/Function"
 import * as Result from "effect/Result"
@@ -104,12 +105,13 @@ describe("CommandNeutralizer: the runner's two parsers", () => {
   it("a V2 line gets a zero-width space in front, behind whatever whitespace it had", () => {
     for (const line of ["::error::x", "  ::add-mask::x", "\t::x", " ::x", "\u0085::x", " ::x"]) {
       const [out] = CommandNeutralizer.lines(line)
+      assertDefined(out)
       assert.strictEqual(
         out,
         `${ZWSP}${line}`,
         Result.getOrThrowWith(S.encodeUnknownResult(UnknownJson)(line), identity)
       )
-      assert.isFalse(isCommand(out ?? ""), Result.getOrThrowWith(S.encodeUnknownResult(UnknownJson)(line), identity))
+      assert.isFalse(isCommand(out), Result.getOrThrowWith(S.encodeUnknownResult(UnknownJson)(line), identity))
     }
   })
 
