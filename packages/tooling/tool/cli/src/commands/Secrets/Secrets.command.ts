@@ -36,13 +36,13 @@ const ReceiptJson = S.fromJsonString(SecretReceipt).pipe(
  * @category programs
  */
 export const mintGitHub = Effect.fnUntraced(function* (
-  input: GitHubMint.Encoded
+  input: Omit<GitHubMint.Encoded, "permissions"> & { readonly permissions?: Readonly<Record<string, string>> }
 ): Effect.fn.Return<void, RepoError, GitHubSecretProvider | SecretVault | Digest.Digest> {
-  const request = yield* GitHubMint.decodeEffect(input).pipe(
+  const request = yield* GitHubMint.decodeUnknownEffect(input).pipe(
     secretFailure({
       path: "secrets mint-github",
       message:
-        "Supply numeric App and installation IDs, one repository name, an op:// key reference, a vault, and an item title."
+        "Supply numeric App and installation IDs, one repository name, an op:// key reference, permissions as name=read or name=write, a vault, and an item title."
     })
   )
   const provider = yield* GitHubSecretProvider
@@ -255,16 +255,20 @@ const mint = Command.make(
     installationId: Flag.String("installation-id").pipe(Flag.withDescription("Numeric GitHub App installation ID")),
     repository: Flag.String("repository").pipe(Flag.withDescription("One repository name within the installation")),
     keyRef: Flag.String("key-ref").pipe(Flag.withDescription("op:// reference for the App signing key")),
+    permissions: Flag.KeyValuePair("permission").pipe(
+      Flag.withDescription("A permission the token is narrowed to, as name=read or name=write; repeat for more"),
+      Flag.withDefault({ metadata: "read" })
+    ),
     ...destinationFlags
   },
   mintGitHub
 ).pipe(
   Command.withDescription(
-    "Mint a GitHub App installation token for one repository with read-only metadata access, then store and verify it in 1Password."
+    "Mint a one-hour GitHub App installation token for one repository, narrowed to the permissions given (metadata read by default), then store and verify it in 1Password."
   ),
   example({
     words:
-      '--app-id 123 --installation-id 456 --repository inventory-import --key-ref "op://Agent/GitHub App/private_key" --vault Agent --title "GitHub installation token"',
+      '--app-id 123 --installation-id 456 --repository inventory-import --key-ref "op://Agent/GitHub App/private_key" --permission administration=read --vault Agent --title "GitHub installation token"',
     does: "Stores a one-hour token and prints its reference, length, prefix and hash"
   })
 )
