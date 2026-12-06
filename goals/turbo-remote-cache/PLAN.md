@@ -44,8 +44,17 @@ on standard input:
 - DankStation as `dankstation`.
 - dankserver as `dankserver`.
 - tbk-worker as `tbk-worker`.
-- beep-worker as `beep-worker`. Its Bun is 1.4.2, not the pinned 1.4.4, so its runs read the cache and publish
-  nothing until it is upgraded.
+- beep-worker as `beep-worker`.
+
+2026-12-05, beep-worker's Bun. A file `~/.local/bin/bun`, version 1.4.2, stood before the mise shims on `PATH`, so
+the repository's pin of 1.4.4 did not reach a run there: its runs read the cache and published nothing, and
+`patches:installed` failed. Now:
+
+- `~/.local/bin/bun` and `bunx` are links to the mise shims. The old files are beside them as `bun-1.4.2.bak` and
+  `bunx-1.4.2.bak`.
+- `~/.config/mise/config.toml` names `bun = "1.4.2"` as the machine's own Bun, so a project with no pin gets what it
+  got before. The file as it was is `config.toml.pre-bun-global.bak` beside it.
+- To undo: `mise unuse -g bun`, then move the two `.bak` files back over the links.
 
 Not enrolled, as [decided](../../explorations/turbo-remote-cache/decisions/2026-12-05-the-four-machines-with-1password-first.md):
 tom-pc-1-wsl and grok-bot-vm, which have neither the `op` shim nor the pinned toolchain yet.
