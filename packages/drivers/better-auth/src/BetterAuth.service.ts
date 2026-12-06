@@ -34,7 +34,7 @@ import * as HttpRouter from "effect/http/HttpRouter"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
 
-import type { BetterAuthOptions } from "better-auth"
+import type { Auth, BetterAuthOptions } from "better-auth"
 import { betterAuth } from "better-auth/minimal"
 import { createLocalJWKSet, decodeProtectedHeader, jwtVerify } from "jose"
 
@@ -184,16 +184,7 @@ export type McpBearerVerdict = Data.TaggedEnum<{
 export const McpBearerVerdict = Data.taggedEnum<McpBearerVerdict>()
 
 /** The auth instance's stored key set and consent rows, as the MCP check reads them. */
-interface GrantStore {
-  readonly $context: Promise<{
-    readonly adapter: {
-      readonly findMany: <Row>(query: {
-        readonly model: string
-        readonly where?: ReadonlyArray<{ readonly field: string; readonly value: string }>
-      }) => Promise<ReadonlyArray<Row> | null | undefined>
-    }
-  }>
-}
+type GrantStore = Pick<Auth, "$context">
 
 const bearerChallenge = (status: 401 | 403): Response => {
   const body = O.getOrElse(

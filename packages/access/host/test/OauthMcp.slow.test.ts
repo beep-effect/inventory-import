@@ -17,6 +17,8 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Cookies from "effect/http/Cookies"
 
+import type { oauthProvider } from "@better-auth/oauth-provider"
+import type { Auth } from "better-auth"
 import { betterAuth } from "better-auth"
 import { memoryAdapter } from "better-auth/adapters/memory"
 import { hashPassword } from "better-auth/crypto"
@@ -45,7 +47,12 @@ import { choices, rejectedAuthCall, secret } from "./support/authOptions.ts"
 
 const asGrant = (auth: object) => auth as never
 
-type Handled = { readonly handler: (request: Request) => Promise<Response> }
+type Handled = Pick<Auth, "handler">
+
+/** The OAuth provider's endpoints: the plugins are composed at run time, so the instance's own type lists none. */
+type OAuthApi = ReturnType<typeof oauthProvider>["endpoints"]
+
+const oauthApi = (auth: { readonly api: object }): OAuthApi => auth.api as never
 
 const jsonText = (value: unknown): string =>
   O.match(UnknownValue.FromJson.encodeOption(value), {
@@ -61,8 +68,8 @@ const clientFields = {
   redirect_uris: [redirectUri],
   token_endpoint_auth_method: "none",
   grant_types: ["authorization_code"],
-  response_types: ["code"],
-  application_type: "native",
+  response_types: ["code" as const],
+  application_type: "native" as const,
   require_pkce: true,
   scope: itemsReadScope
 }
@@ -163,14 +170,7 @@ const signIn = (auth: Handled, jar: { current: Cookies.Cookies }, email: string)
 const registerClient = (auth: { readonly api: object }, jar: Cookies.Cookies) =>
   Effect.tryPromise({
     try: () =>
-      (
-        auth.api as unknown as {
-          adminCreateOAuthClient: (input: {
-            body: Record<string, unknown>
-            headers: Headers
-          }) => Promise<{ readonly client_id: string }>
-        }
-      ).adminCreateOAuthClient({
+      oauthApi(auth).adminCreateOAuthClient({
         headers: withCookie(jar, new Headers({ origin: issuer })),
         body: clientFields
       }),
@@ -388,22 +388,11 @@ layer(ports)("OAuth and MCP", (it) => {
       expect(listed).toEqual(["org_a"])
       const headers = withCookie(jar.current, new Headers({ origin: issuer }))
       const consents = yield* Effect.tryPromise({
-        try: () =>
-          (
-            auth.api as unknown as {
-              getOAuthConsents: (input: { headers: Headers }) => Promise<ReadonlyArray<{ id: string }>>
-              deleteOAuthConsent: (input: { body: { id: string }; headers: Headers }) => Promise<unknown>
-            }
-          ).getOAuthConsents({ headers }),
+        try: () => oauthApi(auth).getOAuthConsents({ headers }),
         catch: rejectedAuthCall
       })
       yield* Effect.tryPromise({
-        try: () =>
-          (
-            auth.api as unknown as {
-              deleteOAuthConsent: (input: { body: { id: string }; headers: Headers }) => Promise<unknown>
-            }
-          ).deleteOAuthConsent({ body: { id: consents[0]?.id ?? "" }, headers }),
+        try: () => oauthApi(auth).deleteOAuthConsent({ body: { id: consents[0]?.id ?? "" }, headers }),
         catch: rejectedAuthCall
       })
       const after = yield* oauthConsentStands(asGrant(auth), {

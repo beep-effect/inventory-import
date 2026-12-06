@@ -15,7 +15,7 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import type { BetterAuthPlugin } from "better-auth"
+import type { BetterAuthPlugin, DBAdapter } from "better-auth"
 import {
   APIError,
   createAuthEndpoint,
@@ -127,14 +127,7 @@ interface ActivityLine {
   readonly operatorName: string
 }
 
-const record = (
-  create: (input: {
-    readonly model: string
-    readonly data: ActivityLine & { readonly createdAt: Date }
-  }) => Promise<unknown>,
-  line: ActivityLine,
-  createdAt: Date
-) =>
+const record = (create: DBAdapter["create"], line: ActivityLine, createdAt: Date) =>
   Effect.tryPromise({
     try: () => create({ model: "operatorActivity", data: { ...line, createdAt } }),
     catch: kept
