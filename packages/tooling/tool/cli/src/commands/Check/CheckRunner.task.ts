@@ -132,6 +132,25 @@ const ownRecord = Effect.fnUntraced(function* (input: {
  */
 const turboGrace = Duration.seconds(20)
 
+/**
+ * What the child is given for its cache. Only turbo is given a plan: its words and its environment, with the run's
+ * one line printed. Reading the plan never fails: what cannot be read gives a local run, said in that line.
+ */
+const childCache = Effect.fnUntraced(function* (input: {
+  readonly command: string
+  readonly words: ReadonlyArray<string>
+}): Effect.fn.Return<
+  { readonly args: ReadonlyArray<string>; readonly env: ReturnType<typeof planEnv> },
+  never,
+  TurboCache
+> {
+  if (input.command !== "turbo") return { args: A.empty<string>(), env: {} }
+  const turboCache = yield* TurboCache
+  const { plan, inputs } = yield* turboCache.read(input.words)
+  yield* Console.log(cacheLine({ plan, home: inputs.environment.home }))
+  return { args: planArgs(plan), env: planEnv(plan) }
+})
+
 /** The flags the runner sets itself, which it takes out of the caller's words so turbo reads each once. */
 const ownFlag = (arg: string): boolean =>
   arg === "--continue" ||
@@ -293,11 +312,7 @@ export const checkRunIn = Effect.fn("Check.run")(function* (input: {
     )
   )
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
-  // Only turbo is given a cache plan. Reading it never fails: what cannot be read gives a local run, said in its line.
-  const turboCache = yield* TurboCache
-  const cache = command.value === "turbo" ? yield* Effect.asSome(turboCache.read(A.drop(args, 1))) : O.none()
-  if (O.isSome(cache))
-    yield* Console.log(cacheLine({ plan: cache.value.plan, home: cache.value.inputs.environment.home }))
+  const cache = yield* childCache({ command: command.value, words: A.drop(args, 1) })
   const threads =
     O.isSome(host) && O.isSome(widths) && (!host.value.ci || host.value.pushStep)
       ? yield* compilerThreadEnv(Width.widthText(widths.value.vitest))
@@ -307,7 +322,7 @@ export const checkRunIn = Effect.fn("Check.run")(function* (input: {
     turboWords({
       args: A.drop(args, 1),
       widthArgs: O.match(widths, { onNone: () => A.empty<string>(), onSome: turboWidthArgs }),
-      cacheArgs: O.match(cache, { onNone: () => A.empty<string>(), onSome: ({ plan }) => planArgs(plan) }),
+      cacheArgs: cache.args,
       logArgs: ownsLog ? [`--log-file=${structuredPath}`] : []
     }),
     {
@@ -315,11 +330,7 @@ export const checkRunIn = Effect.fn("Check.run")(function* (input: {
       stdin: "inherit",
       stdout: "inherit",
       stderr: "inherit",
-      env: {
-        ...O.match(widths, { onNone: () => ({}), onSome: vitestWidthEnv }),
-        ...threads,
-        ...O.match(cache, { onNone: () => ({}), onSome: ({ plan }) => planEnv(plan) })
-      },
+      env: { ...O.match(widths, { onNone: () => ({}), onSome: vitestWidthEnv }), ...threads, ...cache.env },
       extendEnv: true,
       killSignal: "SIGINT",
       forceKillAfter: turboGrace

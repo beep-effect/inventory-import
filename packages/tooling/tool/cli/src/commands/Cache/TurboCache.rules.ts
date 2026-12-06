@@ -245,6 +245,17 @@ export const runFolderOf = (input: {
 }
 
 /**
+ * Why a token's reference gave no token, in words: the reading's own reason, or that nothing read it.
+ *
+ * @category getters
+ */
+export const unreadWhy: (reading: TokenReading) => string = TokenReading.match({
+  NotAsked: () => "it was not read",
+  Read: () => "it was not read",
+  Unread: ({ why }) => why
+})
+
+/**
  * The plan of one turbo run's cache, from everything it reads.
  *
  * **Details**
@@ -271,12 +282,7 @@ export const cachePlanOf = (inputs: CacheInputs): CachePlan => {
         Unread: () => O.none<Redacted.Redacted<string>>()
       })
     : O.some(choice.token)
-  if (O.isNone(token))
-    return local(
-      LocalWhy.cases.TokenUnread.make({
-        why: TokenReading.guards.Unread(inputs.reading) ? inputs.reading.why : "it was not read"
-      })
-    )
+  if (O.isNone(token)) return local(LocalWhy.cases.TokenUnread.make({ why: unreadWhy(inputs.reading) }))
   const settings = RemoteSettings.make({
     file: choice.file,
     api: choice.api,

@@ -28,9 +28,10 @@ import {
   defaultCacheTeam,
   enrollmentFaultsOf
 } from "./CacheEnrollment.schema.ts"
+import type { WorkerAnswer } from "./CacheWorker.schema.ts"
 import { WorkerCall, refusalCodeOf } from "./CacheWorker.schema.ts"
 import { CacheWorker } from "./CacheWorker.service.ts"
-import { SettingsChoice, referenceOf, settingsOf } from "./TurboCache.rules.ts"
+import { SettingsChoice, referenceOf, settingsOf, unreadWhy } from "./TurboCache.rules.ts"
 import type { CacheInputs, RuntimePin } from "./TurboCache.schema.ts"
 import { CachePlan, MachineFile, TokenReading, cacheLine, driftWords, onPin } from "./TurboCache.schema.ts"
 import { TurboCache } from "./TurboCache.service.ts"
@@ -78,7 +79,7 @@ export const cacheEnroll = Effect.fn("Cache.enroll")(function* (flags: {
   if (!TokenReading.guards.Read(reading))
     return yield* refused({
       path: enrollment.reference,
-      why: `The token could not be read from ${enrollment.reference} (${TokenReading.guards.Unread(reading) ? reading.why : "it was not read"}).`
+      why: `The token could not be read from ${enrollment.reference} (${unreadWhy(reading)}).`
     })
   const worker = yield* CacheWorker
   const answer = yield* worker.status(
@@ -202,9 +203,83 @@ const probeHash = Effect.fnUntraced(function* (): Effect.fn.Return<string, never
 })
 
 /**
+ * The probe of a plan that publishes nothing: no write, and a read of an address nothing was stored under. There a 404
+ * says the token may read, as a token that may not is refused with 401 or 403.
+ */
+const probeRead = Effect.fnUntraced(function* (input: {
+  readonly call: WorkerCall
+  readonly hash: string
+  readonly why: string
+}): Effect.fn.Return<void, RepoError, CacheWorker> {
+  const { call, hash } = input
+  const worker = yield* CacheWorker
+  yield* Console.log(`Write: skipped, this run publishes nothing (${input.why}).`)
+  const got = yield* worker.get({ call, hash })
+  const mayRead = got.status === 404 || got.status === 200
+  yield* Console.log(
+    `Read: GET /v8/artifacts/${hash} answered ${got.status}: ${mayRead ? "the token may read" : "the token may not read"}.`
+  )
+  if (!mayRead)
+    return yield* RepoError.make({ path: call.api, message: `The read failed: GET answered ${got.status}.` })
+  yield* Console.log("Probe passed: this machine reads the remote cache, and this run publishes nothing.")
+})
+
+/** What the Worker's answer to the probe's upload says: stored, or a token that only reads, or refused. */
+const writeWords = (put: WorkerAnswer): string => {
+  if (put.status === 200) return "stored"
+  const readOnly = put.status === 403 && O.contains(refusalCodeOf(new TextDecoder().decode(put.body)), "read_only")
+  return readOnly ? "reads, cannot write" : "refused"
+}
+
+/**
+ * What the read after the probe's upload says, and whether it passed. After a refused upload nothing is there to read
+ * back, and a 404 still says the token may read.
+ */
+const readBack = (input: {
+  readonly stored: boolean
+  readonly got: WorkerAnswer
+  readonly bytes: Uint8Array
+}): { readonly passed: boolean; readonly words: string } => {
+  const { got } = input
+  if (!input.stored)
+    return got.status === 404
+      ? { passed: true, words: "the token may read (nothing was stored to read back)" }
+      : { passed: false, words: "the token may not read" }
+  if (got.status !== 200) return { passed: false, words: "the stored bytes could not be read back" }
+  return Bytes.Equivalence(got.body, input.bytes)
+    ? { passed: true, words: "the bytes read back match" }
+    : { passed: false, words: "the bytes read back differ" }
+}
+
+/** The probe of a plan that writes: a few bytes stored under the hash, read back and compared. */
+const probeWrite = Effect.fnUntraced(function* (input: {
+  readonly call: WorkerCall
+  readonly hash: string
+}): Effect.fn.Return<void, RepoError, CacheWorker> {
+  const { call, hash } = input
+  const worker = yield* CacheWorker
+  const bytes = new TextEncoder().encode(`beep cache probe ${hash}`)
+  const put = yield* worker.put({ call, hash, bytes })
+  const stored = put.status === 200
+  yield* Console.log(`Write: PUT /v8/artifacts/${hash} answered ${put.status}: ${writeWords(put)}.`)
+  const got = yield* worker.get({ call, hash })
+  const read = readBack({ stored, got, bytes })
+  yield* Console.log(`Read: GET /v8/artifacts/${hash} answered ${got.status}: ${read.words}.`)
+  if (!read.passed)
+    return yield* RepoError.make({ path: call.api, message: `The read failed: GET answered ${got.status}.` })
+  if (!stored)
+    return yield* RepoError.make({
+      path: call.api,
+      message: `The plan writes the remote cache, and the Worker refused the write with ${put.status}.`
+    })
+  yield* Console.log("Probe passed: this machine reads and writes the remote cache.")
+})
+
+/**
  * Proves this machine's read and write with no turbo task: stores a few bytes under a hash of its own with the plan's
  * settings, reads them back and compares, printing each step's status. A token that only reads is told by the
- * Worker's `403 read_only`. Fails when the read fails, or when the plan writes and the write is refused.
+ * Worker's `403 read_only`. A plan that publishes nothing is not made to publish by its probe: the write is skipped.
+ * Fails when the read fails, or when the plan writes and the write is refused.
  *
  * @category programs
  */
@@ -215,8 +290,7 @@ export const cacheProbe = Effect.fn("Cache.probe")(function* (): Effect.fn.Retur
 > {
   const cache = yield* TurboCache
   const { inputs, plan } = yield* cache.read([])
-  const line = cacheLine({ plan, home: inputs.environment.home })
-  yield* Console.log(line)
+  yield* Console.log(cacheLine({ plan, home: inputs.environment.home }))
   const remote = remoteOf(plan)
   if (O.isNone(remote))
     return yield* RepoError.make({
@@ -224,49 +298,11 @@ export const cacheProbe = Effect.fn("Cache.probe")(function* (): Effect.fn.Retur
       message: "Nothing to probe: the plan above uses no remote cache."
     })
   const { call, publishesNot } = remote.value
-  const worker = yield* CacheWorker
   const hash = yield* probeHash()
-  const bytes = new TextEncoder().encode(`beep cache probe ${hash}`)
-  // A plan that publishes nothing is not made to publish by its probe: the write is skipped, and the read asks for an
-  // address nothing was stored under.
-  if (O.isSome(publishesNot)) {
-    yield* Console.log(`Write: skipped, this run publishes nothing (${publishesNot.value}).`)
-    const got = yield* worker.get({ call, hash })
-    // With nothing stored, a 404 says the token may read: a token that may not is refused with 401 or 403.
-    const mayRead = got.status === 404 || got.status === 200
-    yield* Console.log(
-      `Read: GET /v8/artifacts/${hash} answered ${got.status}: ${mayRead ? "the token may read" : "the token may not read"}.`
-    )
-    if (!mayRead)
-      return yield* RepoError.make({ path: call.api, message: `The read failed: GET answered ${got.status}.` })
-    return yield* Console.log("Probe passed: this machine reads the remote cache, and this run publishes nothing.")
-  }
-  const put = yield* worker.put({ call, hash, bytes })
-  const stored = put.status === 200
-  const readOnly = put.status === 403 && O.contains(refusalCodeOf(new TextDecoder().decode(put.body)), "read_only")
-  yield* Console.log(
-    `Write: PUT /v8/artifacts/${hash} answered ${put.status}: ${stored ? "stored" : readOnly ? "reads, cannot write" : "refused"}.`
-  )
-  const got = yield* worker.get({ call, hash })
-  // With nothing stored, a 404 still says the token may read: a token that may not is refused with 401 or 403.
-  const read = stored ? got.status === 200 && Bytes.Equivalence(got.body, bytes) : got.status === 404
-  const readWords = stored
-    ? got.status === 200
-      ? Bytes.Equivalence(got.body, bytes)
-        ? "the bytes read back match"
-        : "the bytes read back differ"
-      : "the stored bytes could not be read back"
-    : got.status === 404
-      ? "the token may read (nothing was stored to read back)"
-      : "the token may not read"
-  yield* Console.log(`Read: GET /v8/artifacts/${hash} answered ${got.status}: ${readWords}.`)
-  if (!read) return yield* RepoError.make({ path: call.api, message: `The read failed: GET answered ${got.status}.` })
-  if (!stored)
-    return yield* RepoError.make({
-      path: call.api,
-      message: `The plan writes the remote cache, and the Worker refused the write with ${put.status}.`
-    })
-  yield* Console.log("Probe passed: this machine reads and writes the remote cache.")
+  yield* O.match(publishesNot, {
+    onNone: () => probeWrite({ call, hash }),
+    onSome: (why) => probeRead({ call, hash, why })
+  })
 })
 
 /**
