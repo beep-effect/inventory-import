@@ -17,7 +17,7 @@ import * as Digest from "effect/crypto/Digest"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
-import { WholeTreeLaw } from "../src/commands/Check/WholeTreeLaws.schema.ts"
+import { WholeTreeLaw, wholeTreeReasons } from "../src/commands/Check/WholeTreeLaws.schema.ts"
 import { LawInputsFinding, lawInputs } from "../src/commands/Laws/LawInputs.check.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 
@@ -113,7 +113,7 @@ describe("laws law-inputs", () => {
       expect(found.failed).toBe(true)
       expect(printed(found)).toEqual([
         refusal,
-        `err:   ${own}: scripts:check names its inputs but is listed as reading the whole tree: take it off WholeTreeLaw, or take its inputs out`,
+        `err:   ${own}: scripts:check names its inputs but is listed as reading the whole tree (${wholeTreeReasons["scripts:check"]}): take it off WholeTreeLaw, or take its inputs out`,
         "err:   tracked-ignored:check is listed as reading the whole tree but is no law task: take it off WholeTreeLaw"
       ])
     })

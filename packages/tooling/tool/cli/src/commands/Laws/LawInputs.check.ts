@@ -20,10 +20,10 @@ import { err, out } from "../../Report.schema.ts"
 import { decodeJsonc } from "../../Text.schema.ts"
 import { isDocLedgerTask, lawPackageDir, lawsOf, rootTaskOf, taskNameOf } from "../../Turbo.schema.ts"
 import { $I } from "../../internal/identity.ts"
-import { WholeTreeLaw } from "../Check/WholeTreeLaws.schema.ts"
+import { WholeTreeLaw, wholeTreeReasons } from "../Check/WholeTreeLaws.schema.ts"
 
 /**
- * The tasks of a `turbo.json`, each with the inputs it names
+ * The tasks of a turbo.json, each with the inputs it names
  *
  * **Details**
  *
@@ -57,6 +57,12 @@ export declare namespace TaskInputsFile {
   export interface Encoded {
     readonly tasks: { readonly [key: string]: { readonly inputs?: ReadonlyArray<unknown> } }
   }
+}
+
+/** Why a listed task reads the whole tree, in brackets after a space; nothing for a task that is not listed. */
+const reasonOf = (task: string): string => {
+  const name = taskNameOf(task)
+  return S.is(WholeTreeLaw)(name) ? ` (${wholeTreeReasons[name]})` : ""
 }
 
 /**
@@ -112,7 +118,7 @@ export const LawInputsFinding = S.TaggedUnion({
         ),
       Listed: ({ file, task }) =>
         err(
-          `  ${file}: ${task} names its inputs but is listed as reading the whole tree: take it off WholeTreeLaw, or take its inputs out`
+          `  ${file}: ${task} names its inputs but is listed as reading the whole tree${reasonOf(task)}: take it off WholeTreeLaw, or take its inputs out`
         ),
       Stray: ({ task }) =>
         err(`  ${task} is listed as reading the whole tree but is no law task: take it off WholeTreeLaw`)
