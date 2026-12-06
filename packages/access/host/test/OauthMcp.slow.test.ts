@@ -39,6 +39,7 @@ import { AuthStore, composeAuth } from "@inventory/access-host/AuthComposition"
 import { authOptions } from "@inventory/access-host/AuthOptions"
 import { authPlugins } from "@inventory/access-host/AuthPlugins"
 import { itemsReadScope, loopbackIssuer, mcpResourceOf } from "@inventory/access-host/McpIssuer"
+import type { McpItemSourceShape } from "@inventory/access-host/McpItems"
 import { McpItemSource, McpRefused, listGrantedItems } from "@inventory/access-host/McpItems"
 import { registrationRefusal } from "@inventory/access-host/McpRegistration"
 import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
@@ -317,7 +318,7 @@ const membership = (seat: {
     joinedAt: O.none()
   })
 
-const list: McpItemSource["Service"]["list"] = Effect.fn("McpItemSource.list")((organizationId: string) =>
+const list: McpItemSourceShape["list"] = Effect.fn("McpItemSource.list")((organizationId: string) =>
   S.decodeEffect(S.Array(S.Json))([organizationId]).pipe(Effect.orDie)
 )
 
