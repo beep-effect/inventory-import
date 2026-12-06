@@ -431,9 +431,9 @@ const lawHookNames = A.make("defaults", "shapes", "idioms")
 
 /** The hint text a hook printed on standard output as Claude Code's JSON; empty when it printed none. */
 const hintOf = (out: string): string =>
-  O.getOrElse(
-    O.map(IdiomHookOutput.FromJson.decodeOption(Str.trim(out)), (said) => said.hookSpecificOutput.additionalContext),
-    () => ""
+  IdiomHookOutput.FromJson.decodeOption(Str.trim(out)).pipe(
+    O.map((said) => said.hookSpecificOutput.additionalContext),
+    O.getOrElse(() => "")
   )
 
 /**

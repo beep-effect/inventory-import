@@ -49,7 +49,7 @@ const noFixes: EditFixes = Layer.merge(SafeFixes.layerOf([]), ImportRepairs.laye
 /** The text of some bytes as they are, a byte order mark kept. */
 const textOf = (bytes: Uint8Array): string => new TextDecoder("utf-8", { ignoreBOM: true }).decode(bytes)
 
-/** `writtenOnce` with no fix on `src/a.ts`, `oxfmt` the checkout's formatter: what it did, and the bytes after. */
+/** `writtenOnce` with no fix on a source file, `oxfmt` the checkout's formatter: what it did, and the bytes after. */
 const formattedWith = Effect.fn("EditOnceTest.formattedWith")(function* (
   oxfmt: string
 ): Effect.fn.Return<readonly [EditWrite, Uint8Array], RepoError, Repo> {
@@ -151,14 +151,18 @@ describe("the deadline of hook edit's laws", () => {
     "says nothing once the deadline passes, and gives the answer of a stage that ends before it",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const started = yield* Deferred.make<void>()
-      const fiber = yield* withinDeadline(
-        Deferred.succeed(started, undefined).pipe(Effect.andThen(Effect.never), Effect.as(O.some("late")))
-      ).pipe(Effect.forkChild)
+      const fiber = yield* started.pipe(
+        Deferred.succeed(undefined),
+        Effect.andThen(Effect.never),
+        Effect.as(O.some("late")),
+        withinDeadline,
+        Effect.forkChild
+      )
       yield* Deferred.await(started)
       yield* TestClock.adjust(EDIT_HOOK_DEADLINE)
       const late = yield* Fiber.join(fiber)
       assertNone(late)
-      const quick = yield* withinDeadline(Effect.succeed(O.some("said")))
+      const quick = yield* Effect.succeedSome("said").pipe(withinDeadline)
       assertSome(quick, "said")
     })
   )
