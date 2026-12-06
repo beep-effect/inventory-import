@@ -13,6 +13,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
@@ -89,7 +90,7 @@ describe("an item's tags", () => {
     { refused: "an empty tag", tags: [""] }
   ])("refuse a write of tags with $refused", ({ tags }) =>
     Effect.flatMap(ItemFields.decodeEffect(stored), (item) =>
-      Effect.flip(ItemFields.encodeEffect(ItemFields.make({ ...item, tags }, { disableChecks: true })))
+      Effect.flip(ItemFields.encodeEffect(ItemFields.make(Struct.assign(item, { tags }), { disableChecks: true })))
     )
   )
 })
