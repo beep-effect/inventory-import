@@ -40,7 +40,7 @@ open. The four slow tests that finish a HAR time out on hosted CI ([trial 4](his
 | 21 | `map shapes` and the printer to Effect v4 Schema | 4 | 18 | done |
 | 22 | `map stack` and the `stack-evidence` skill | 5 | PR 1b merged | done [#1340](https://github.com/beep-effect/inventory-import/pull/1340) `2f6e88d` |
 | 23 | `map test` and `map record`; the planner, generator and healer ported into skills | 5 | PR 2 merged | doing [own-app trial](history/2026-12-05-map-test.md) |
-| 24 | Trial 7: the attack on the guard | 5 | 18, 23 | doing [trial record](history/2026-12-05-trial-7.md), [review decision](history/2026-12-05-trial-7-review.md); browser-wide guard `c71fab10`; capture on it and the #1341 cases `5a8b5913`; empty listed values, NDJSON call rules and ignored sockets by Benjamin's answers; guard-first, read sockets and the address in the stop count after the third review; awaiting independent review |
+| 24 | Trial 7: the attack on the guard | 5 | 18, 23 | doing [trial record](history/2026-12-05-trial-7.md), [review decision](history/2026-12-05-trial-7-review.md); browser-wide guard `c71fab10`; capture on it and the #1341 cases `5a8b5913`; empty listed values, NDJSON call rules and ignored sockets by Benjamin's answers; guard-first, read sockets and the address in the stop count after the third review; the fifth review's three gaps closed (offline-only install, the sign-in browser sends reads and sign-in only, startup page sockets refused); awaiting independent review |
 | 25 | Trial 8: the store's layout | 6 | 13, 16, 20, 21 | todo |
 | 26 | `map validate`, the `map-keeper` skill, the commands' rows in the docs | 6 | 25 | todo |
 | 27 | Close the goal: the SPEC's status, the Acceptance boxes, a closing note | closing | PR 6 merged | todo |
