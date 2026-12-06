@@ -123,7 +123,7 @@ export const keptQuery: {
   const local = Atom.keepAlive(Atom.make(TableQuery.empty))
   const read = Atom.make((get): AddressRead<TableQuery> =>
     TableKeep.match(get(keep), {
-      Address: ({ prefix }) => readQuery(entriesOf(get(location).params), { prefix, columns: options.columns }),
+      Address: ({ prefix }) => readQuery(entriesOf(get(location).params), { ...options, prefix }),
       Local: () => ({ value: get(local), refused: [] })
     })
   )
@@ -132,7 +132,7 @@ export const keptQuery: {
     (ctx, next: TableQuery) =>
       TableKeep.match(ctx.get(keep), {
         Address: ({ prefix }) => {
-          const prefixed = { prefix, columns: options.columns }
+          const prefixed = { ...options, prefix }
           writeOwned(ownsQueryKey(prefixed), writeQuery(next, prefixed))
         },
         Local: () => ctx.set(local, next)

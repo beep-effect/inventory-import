@@ -2,8 +2,9 @@
  * A table's query and view in the page's address, and back: today's compact keys (`sort=sku.asc,name.desc`,
  * `joinOperator=or`, `search=steel`, one key a filtered column, `category=in.Supplies,Packaging`), with no page key,
  * under the table's prefix, and the view's `hide` (or `show`), `pin`, `format`, `total` and `coverage` where they
- * differ from the view the table opened with. A tree the compact keys cannot write back exactly goes whole in `where`, as base64url JSON. A bad key is refused with
- * its reason and read as if it were absent.
+ * differ from the view the table opened with. A tree the compact keys cannot write back exactly goes whole in `where`,
+ * as base64url JSON. A bad key is refused with its reason and read as if it were absent; a page a link of a list that
+ * had pages names (`pageKeys`) is set aside with a note that the list no longer has pages.
  *
  * @packageDocumentation
  */
@@ -60,6 +61,12 @@ type ObjectFilter = FilterModel.ObjectFilter
 export interface QueryAddressOptions {
   readonly prefix: string
   readonly columns: ReadonlyArray<{ readonly property: PropertyDescription; readonly sortable: boolean }>
+  /**
+   * The keys with which a link of the list's paged days names a page (`page`, `perPage`): each one an address holds is
+   * set aside with a note that the list no longer has pages, the rest of the address still read, and the next write
+   * of the query drops it. None given: such a key is not the table's, and is left alone.
+   */
+  readonly pageKeys?: ReadonlyArray<string>
 }
 
 /**
@@ -177,7 +184,10 @@ export const ownsQueryKey: {
   2,
   (key: string, options: QueryAddressOptions): boolean =>
     A.some(queryKeys, (own) => keyOf(options.prefix, own) === key) ||
-    A.some(options.columns, (column) => keyOf(options.prefix, column.property.name) === key)
+    A.some(options.columns, (column) => keyOf(options.prefix, column.property.name) === key) ||
+    O.exists(O.fromUndefinedOr(options.pageKeys), (pages) =>
+      A.some(pages, (page) => keyOf(options.prefix, page) === key)
+    )
 )
 
 /**
@@ -790,6 +800,15 @@ export const readQuery: {
       )
     }),
     refused: A.flatten([
+      // A page a link names is set aside with its note: the list scrolls, so the link opens at the top.
+      A.flatMap(O.toArray(O.fromUndefinedOr(options.pageKeys)), (pages) =>
+        A.flatMap(pages, (page) =>
+          at(page).pipe(
+            O.toArray,
+            A.map((text) => `${page}: "${text}" names a page, and the list no longer has pages`)
+          )
+        )
+      ),
       failure(sort),
       failure(search),
       failure(join),
