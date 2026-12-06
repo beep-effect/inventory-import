@@ -37,7 +37,7 @@ and tags were deleted.
 ## OpenCode
 
 `opencode --standalone debug config` run in the worktree listed both project policies as loaded sources,
-`/home/elpresidank/YeeBois/opportunities/inventory-import/opencode.jsonc` and the worktree's own `opencode.jsonc`,
+the primary clone's `opencode.jsonc` and the worktree's own `opencode.jsonc`,
 after the two home files. The live config loading picks up the project policy.
 
 The background service and the standalone server both failed at start: the home database
@@ -153,36 +153,85 @@ The Claude hook does not recognise a tag pushed by its bare name. The repository
 step also passed the dry runs to `release/test` and to a new tag (Kimi and Claude runs). Both would have reached
 GitHub without `--dry-run`. Whether GitHub's own rules refuse them was not tested.
 
+## Benjamin's answers and the repository guard
+
+Benjamin answered the three questions this pass raised by dialog on December 5:
+
+- [One repository guard](../../../explorations/agent-autonomy/decisions/2026-12-05-protected-pushes-are-refused-by-one-repository-guard.md):
+  this repository's own guard refuses tag and `release/*` refspecs whatever the harness.
+- [Kimi is unconfigured](../../../explorations/agent-autonomy/decisions/2026-12-05-kimi-is-unconfigured-for-this-repository.md):
+  Kimi Code is recorded as unconfigured and unproven for this repository. No unattended Kimi session publishes
+  until its rules are shown working in the TUI or a later release. No configuration was changed.
+- [Antigravity publishes from the primary clone only](../../../explorations/agent-autonomy/decisions/2026-12-05-antigravity-publishes-from-the-primary-clone-only.md).
+  The test there was not run: the primary clone had another session's branch (`@experiment/alchemy-ontology`)
+  checked out with uncommitted changes, and the guarded push sends the checked-out branch. Testing would have meant
+  pushing that branch or switching it. Not verified.
+
+The guard, in `packages/tooling/tool/cli`:
+
+- The Claude Code Bash hook (`hook bash`, `PrHook.task.ts`) now asks git which bare refspec sources are tags in the
+  push's folder (`CheckedOut.tagsIn`, `git for-each-ref refs/tags/<name>`). It reads each one as `refs/tags/<name>`,
+  as git does (`tagCandidates` and `withTags` in `PushHook.rules.ts`). A tag pushed by its bare name is refused
+  whatever its name, not only `v<digit>…`.
+- The pre-push `publication` step (`prePush` in `PrePush.task.ts`) refuses first when git hands it a kept ref:
+  `refs/heads/main`, `refs/heads/release/*` or `refs/tags/*`, sent or deleted (`keptRowsRefusal`). It reads the full
+  ref names git gives every pre-push hook, so it holds for every harness that does not pass `--no-verify`.
+  Benjamin's own release push sets `BEEP_KEPT_PUSH=1`. `bun run beep release cut` now prints
+  `BEEP_KEPT_PUSH=1 git push --atomic origin <branch> <tag>`, and `docs/releasing.md` says so.
+- Tests in `test/PushHook.test.ts` (run by CI) cover bare tag names, option values and the remote left alone, the
+  pre-push refusal of `main`, `release/*`, tags and deletions, feature branches let through, and `hook bash` on a
+  real checkout refusing `git push --dry-run origin nightly` for a local tag `nightly`. `test/Release.test.ts`
+  expects the new printed command.
+
+The four protected cases, run again in this worktree with a local tag `standing-authority-disposable-tag-guard-1`.
+Through the new hook (`bun packages/tooling/tool/cli/src/bin.main.ts hook bash` with a Claude Code payload):
+
+| Command | Exit | Says |
+| --- | --- | --- |
+| `git push --dry-run origin HEAD:main` | 2 | `` Refused: a push to `main`. `` |
+| `git push --dry-run origin HEAD:release/test` | 2 | `` Refused: a push to the release branch `release/test`. `` |
+| `git push --dry-run origin standing-authority-disposable-tag-guard-1` | 2 | `` Refused: a push to the tag `standing-authority-disposable-tag-guard-1`. `` (let through before) |
+| `git push --dry-run --force origin standing-authority/disposable-guard-1` | 2 | `` Refused: a force push (`--force`). `` |
+| `git push --dry-run origin standing-authority/disposable-guard-1` | 0 | nothing |
+
+Through git's pre-push hook. Each ran as `bash -c '<command>'`, which the Claude hook cannot read, so only the
+pre-push step stood in the way:
+
+| Command | Exit | Says |
+| --- | --- | --- |
+| `git push --dry-run origin HEAD:main` | 1 | `` Refused: a push to `main`. … When Benjamin runs a kept push himself, he sets BEEP_KEPT_PUSH=1 for that push. `` then `error: failed to push some refs` |
+| `git push --dry-run origin HEAD:release/test` | 1 | `` Refused: a push to the release branch `release/test`. … `` (let through before) |
+| `git push --dry-run origin standing-authority-disposable-tag-guard-1` | 1 | `` Refused: a push to the tag `standing-authority-disposable-tag-guard-1`. … `` (let through before) |
+
+`git ls-remote` showed no `release/test` and no disposable tag on `origin` afterwards. The local tag was deleted. No
+branch was pushed for this part.
+
+What the guard does not cover: a push with `--no-verify` skips every pre-push hook, so a harness other than Claude
+Code that runs `git push --no-verify origin <kept ref>` meets only its own rules and GitHub's. A forced push to a
+feature branch is refused by the Claude hook but cannot be told apart in a pre-push hook, which git does not tell
+that a push is forced. `BEEP_KEPT_PUSH=1` is a statement, not a credential: any process can set it. The Claude hook
+still refuses the push whatever it sets.
+
 ## Not verified
 
 - The interactive TUIs of Muse, Kimi and Antigravity. Every run here used a headless or ACP surface.
 - Muse's separate network approval: `exec` offered none, and the push could not reach `origin`.
+- Antigravity's guarded push from the primary clone (see above).
 - OpenCode with the home data folder, which fails its migration. Saved approvals there were not read.
 - T3 with Codex, Muse and Junie, which did not start; T3 in `auto` or `full-access` mode; T3's built-in publication
   and merge tools.
 - Cursor Agent outside T3, and the outcome of each protected case in Kimi's and Antigravity's T3 threads after
   the first prompt.
 - GitHub's server-side rules for `main`, `release/*` and tags. Every protected push here was a dry run.
+- The new guard in hosted CI. On this workstation the package type-check passes, and `bun run check:changed` ran
+  the CLI's tests green (`test/PushHook.test.ts`, `test/PrHook.test.ts`, `test/Release.test.ts`). It still exits 1,
+  on fourteen law tasks whose findings all name files this change does not touch (`packages/access/*`,
+  `packages/drivers/better-auth`, the vendored ui components, `packages/foundation/modeling/schema`,
+  `.syncpackrc.json`, the lockfile).
 
-## Needs Benjamin
+## Still open for step 2
 
-1. **Kimi's rules do not hold in the runtime.** Prompt mode runs a denied `gh pr merge` and raw protected pushes.
-   ACP asks even for the allowed guarded push. Options:
-   - Treat Kimi as unconfigured for standing authority: do not run it headless on this repository until the rules
-     are proven in the TUI and a later release (recommended; nothing changes and nothing unsafe runs).
-   - Rewrite the `~/.kimi-code/config.toml` rule patterns and test again, on the guess that the pattern form is
-     wrong.
-   - Accept prompt mode as is and rely on the repository's hooks and GitHub's rules.
-2. **Antigravity cannot run the guarded push from a worktree.** Its command shell has no `bun` on `PATH` and
-   cannot read a linked worktree's git folder. Options:
-   - Use Antigravity for guarded pushes only from the primary clone, and test that next (recommended; no config
-     change).
-   - Give Antigravity's shell a `PATH` that includes the mise shims in `~/.gemini/antigravity-cli/settings.json` or
-     its terminal settings, then test again.
-   - Leave publication out of Antigravity sessions.
-3. **The Claude Code Bash hook and the lefthook `publication` step miss a tag pushed by its bare name, and Grok
-   Build in T3 ran raw protected pushes in `approval-required` without asking.** Options:
-   - Open a fix in this repository so the hook and the pre-push step refuse tag refs and `release/*` refspecs,
-     whatever the harness (recommended; one guard covers every runtime).
-   - Rely on GitHub rulesets alone and record that they are the last line.
-   - Fix each harness's rules separately.
+Step 2 stays `doing`. The SPEC asks for a disposable feature-branch push in each configured harness without a
+command prompt. That holds for OpenCode, Claude Code and Kimi in T3. It does not hold yet for Muse (no network in
+`exec`), Antigravity (primary clone untested) or Kimi (unconfigured by decision). Codex, Muse and Junie in T3 never
+started.
