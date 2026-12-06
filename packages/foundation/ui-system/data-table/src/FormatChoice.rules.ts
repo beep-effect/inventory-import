@@ -16,6 +16,7 @@ import * as Str from "effect/String"
 
 import * as React from "react"
 
+import { readerTags } from "@beep/locale/LocaleTag"
 import type { PropertyTypeKind } from "@beep/table-schema/DataTypeValues"
 import type { FormatParameters } from "@beep/table-schema/FormatChoice"
 import { FormatChoice, FormatChoiceId } from "@beep/table-schema/FormatChoice"
@@ -38,6 +39,7 @@ import type { DatetimePreset } from "@beep/table-schema/ValueFormatValues"
 import { NumberRatio, NumberScale } from "@beep/table-schema/ValueFormatValues"
 
 import { formatWords } from "./FormatWords.data.ts"
+import type { ReaderSettings } from "./Formatted.rules.ts"
 import { readerSettings } from "./Formatted.rules.ts"
 import { Drawn } from "./Kit.rules.ts"
 import type { PropertyDescription } from "./Metadata.rules.ts"
@@ -331,12 +333,12 @@ export const formatChoicesFor: {
 const oneOfTheUnit = FormatInput.cases.Number.make({ value: BigDecimal.fromBigInt(1n) })
 const figureOf = (text: string): O.Option<number> =>
   O.map(O.fromNullishOr(/-?\d[\d,]*(?:\.\d+)?/.exec(text)), ([found]) => Number(Str.replaceAll(",", "")(found)))
-// A number never reads the time, so any fixed moment draws the same figure.
+// A number never reads the time, so any fixed moment draws the same figure; English, so the figure reads back.
 const figureDrawnBy = (rule: ValueFormat): O.Option<number> =>
-  formatValue(oneOfTheUnit, rule, { ...readerSettings(DateTime.makeUnsafe(0)), sibling: () => O.none() }).pipe(
-    Result.getSuccess,
-    O.flatMap(figureOf)
-  )
+  formatValue(oneOfTheUnit, rule, {
+    ...readerSettings(DateTime.makeUnsafe(0), readerTags.english),
+    sibling: () => O.none()
+  }).pipe(Result.getSuccess, O.flatMap(figureOf))
 
 // the decision "a column that reads a unit lists only formats that keep it": a column
 // whose own format reads a unit from a sibling lists only the choices that keep that unit.
@@ -531,7 +533,7 @@ export const withFormat: {
       onNone: () => column,
       onSome: (choice) => ({
         ...column,
-        draw: dual(2, (row: Row, now: DateTime.Utc): Drawn => column.drawAs(row, choice.rule, now)),
+        draw: dual(2, (row: Row, reading: ReaderSettings): Drawn => column.drawAs(row, choice.rule, reading)),
         drawTotal: dual(
           5,
           (
@@ -539,14 +541,14 @@ export const withFormat: {
             as: PropertyTypeKind,
             _rule: O.Option<ValueFormat>,
             unit: O.Option<string>,
-            now: DateTime.Utc
-          ): Drawn => column.drawTotal(value, as, O.some(choice.rule), unit, now)
+            reading: ReaderSettings
+          ): Drawn => column.drawTotal(value, as, O.some(choice.rule), unit, reading)
         ),
         drawValue: dual(
           4,
-          (value: unknown, _rule: O.Option<ValueFormat>, unit: O.Option<string>, now: DateTime.Utc): Drawn =>
+          (value: unknown, _rule: O.Option<ValueFormat>, unit: O.Option<string>, reading: ReaderSettings): Drawn =>
             namingUnit(
-              column.drawValue(value, O.some(choice.rule), unit, now),
+              column.drawValue(value, O.some(choice.rule), unit, reading),
               A.isReadonlyArrayEmpty(siblingsOf(choice.rule)) ? unit : O.none()
             )
         ),

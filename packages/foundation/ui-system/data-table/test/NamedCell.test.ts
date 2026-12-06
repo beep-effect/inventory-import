@@ -12,10 +12,12 @@ import * as S from "effect/Schema"
 import * as React from "react"
 import * as ReactDOMServer from "react-dom/server"
 
+import { readerTags } from "@beep/locale/LocaleTag"
 import { CellName } from "@beep/table-schema/TableDefinition"
 
 import { CellMismatch } from "@inventory/data-table/Cell.component"
 import { asANumber } from "@inventory/data-table/FormatChoice.rules"
+import { readerSettings } from "@inventory/data-table/Formatted.rules"
 import type { CellEntry, CellProps } from "@inventory/data-table/Kit.rules"
 import { Drawn, Kit } from "@inventory/data-table/Kit.rules"
 import { Metadata } from "@inventory/data-table/Metadata.rules"
@@ -29,7 +31,7 @@ import { Cents, CentsType, Money, Sku, catalogKit, testFloor } from "./Table.fix
 import { TablePreview } from "./TablePreview.fixture.ts"
 
 // The moment every cell is drawn at.
-const now = DateTime.makeUnsafe("2024-01-04T10:00:00.000Z")
+const reading = readerSettings(DateTime.makeUnsafe("2024-01-04T10:00:00.000Z"), readerTags.english)
 
 const markup = (drawn: Drawn): string =>
   Drawn.$match(drawn, {
@@ -109,7 +111,7 @@ describe("Kit.withCells", () => {
     expect(twice.problems).toEqual([CellProblem.cases.CellNamedTwice.make({ cell: CellName.make("Code") })])
     const first = twice.cells.pipe(HashMap.get(CellName.make("Code")), O.getOrThrow)
     const table = TablePreview.of(metadata, twice).columns("code").column("code", { named: first })
-    expect(markup(O.getOrThrow(A.head(table.columns)).draw(line, now))).toBe("code not a sku")
+    expect(markup(O.getOrThrow(A.head(table.columns)).draw(line, reading))).toBe("code not a sku")
   })
 
   it("refuses a schema or a field the adapter cannot type, each path starting at the cell's name", () => {
@@ -153,13 +155,13 @@ describe("a named cell in a column", () => {
   const column = (name: string) => O.getOrThrow(A.findFirst(table.columns, (found) => found.property.name === name))
 
   it("draws a plain text its schema refuses as a Mismatch, and a stock code as the cell", () => {
-    const drawn = column("code").draw(line, now)
+    const drawn = column("code").draw(line, reading)
     expect(drawn).toEqual(Drawn.Mismatch({ expected: "@inventory/data-table/Sku" }))
     const screenWords = Drawn.$is("Mismatch")(drawn)
       ? ReactDOMServer.renderToStaticMarkup(React.createElement(CellMismatch, { expected: drawn.expected }))
       : ""
     expect(screenWords).toContain(">Not a valid sku</span>")
-    expect(markup(column("sku").draw(line, now))).toBe("sku ABC-1234")
+    expect(markup(column("sku").draw(line, reading))).toBe("sku ABC-1234")
   })
 
   it("is the property's own cell: from the property level, writing no format, with no nested problem", () => {
@@ -178,7 +180,7 @@ describe("a named cell in a column", () => {
   })
 
   it("receives the fields it declares from the row, and nothing else of it", () => {
-    expect(markup(column("at").draw(line, now))).toBe("2024-06-19T10:00:00.000Z by Sample import (by)")
+    expect(markup(column("at").draw(line, reading))).toBe("2024-06-19T10:00:00.000Z by Sample import (by)")
   })
 
   it("draws a row with a missing or wrong-typed sibling as a Mismatch", () => {
@@ -194,8 +196,8 @@ describe("a named cell in a column", () => {
     )
       .columns("at")
       .column("at", { named: named("AtBy") })
-    assertTrue(Drawn.$is("Mismatch")(O.getOrThrow(A.head(lacking.columns)).draw(without, now)))
-    assertTrue(Drawn.$is("Shown")(O.getOrThrow(A.head(lacking.columns)).draw(line, now)))
+    assertTrue(Drawn.$is("Mismatch")(O.getOrThrow(A.head(lacking.columns)).draw(without, reading)))
+    assertTrue(Drawn.$is("Shown")(O.getOrThrow(A.head(lacking.columns)).draw(line, reading)))
     const mistyped = TablePreview.of(
       Result.getOrThrow(
         Metadata.fromSchema(S.Struct({ code: S.String, at: S.DateTimeUtc, by: S.Int }), kit.valueTypes, {
@@ -207,7 +209,7 @@ describe("a named cell in a column", () => {
     )
       .columns("at")
       .column("at", { named: named("AtBy") })
-    assertTrue(Drawn.$is("Mismatch")(O.getOrThrow(A.head(mistyped.columns)).draw({ ...without, by: 3 }, now)))
+    assertTrue(Drawn.$is("Mismatch")(O.getOrThrow(A.head(mistyped.columns)).draw({ ...without, by: 3 }, reading)))
   })
 
   it("never calls its cell for a value with no row: its words stand in, else the column's type draws it", () => {
@@ -215,8 +217,8 @@ describe("a named cell in a column", () => {
       .columns("code")
       .column("code", { named: named("Code") })
     const code = O.getOrThrow(A.head(words.columns))
-    expect(markup(code.drawValue("A-1", O.none(), O.none(), now))).toBe("the code A-1")
-    expect(markup(column("at").drawValue(line.at, O.none(), O.none(), now))).toBe("2024-06-19T10:00:00.000Z")
+    expect(markup(code.drawValue("A-1", O.none(), O.none(), reading))).toBe("the code A-1")
+    expect(markup(column("at").drawValue(line.at, O.none(), O.none(), reading))).toBe("2024-06-19T10:00:00.000Z")
   })
 
   it("says its words, unless the screen's own override gives words", () => {

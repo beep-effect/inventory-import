@@ -19,6 +19,7 @@ import { day, when } from "@inventory/ui/Dates.rules"
 import type { ListColumn } from "@inventory/ui/ListTable.component"
 import { NotSet } from "@inventory/ui/NotSet.component"
 
+import * as English from "@beep/locale/English"
 import { formatWhole } from "@inventory/data-table/CellFormat.rules"
 
 const column = (id: keyof typeof widths, rest: Omit<ListColumn<StoredItem>, "id" | "label" | "width">): ListColumn<StoredItem> => ({
@@ -53,7 +54,7 @@ export const todaysColumns: ReadonlyArray<ListColumn<StoredItem>> = [
   column("quantityOnHand", {
     align: "right",
     value: O.some((row) => row.quantityOnHand),
-    cell: O.some((row) => `${formatWhole(row.quantityOnHand)} ${row.uom}`),
+    cell: O.some((row) => `${formatWhole(row.quantityOnHand, English.formatters)} ${row.uom}`),
     title: O.none()
   }),
   column("reorderPoint", {
@@ -61,7 +62,7 @@ export const todaysColumns: ReadonlyArray<ListColumn<StoredItem>> = [
     value: O.some((row) => O.getOrElse(row.reorderPoint, () => -1)),
     blank: (row) => O.isNone(row.reorderPoint),
     cell: O.some((row) =>
-      O.match(row.reorderPoint, { onNone: () => <NotSet />, onSome: (point) => `${formatWhole(point)} ${row.uom}` })
+      O.match(row.reorderPoint, { onNone: () => <NotSet />, onSome: (point) => `${formatWhole(point, English.formatters)} ${row.uom}` })
     ),
     title: O.none()
   }),

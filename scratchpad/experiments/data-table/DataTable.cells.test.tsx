@@ -12,6 +12,8 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Result from "effect/Result"
 import * as Stream from "effect/Stream"
+import { readerTags } from "@beep/locale/LocaleTag"
+import { readerSettings } from "@inventory/data-table/Formatted.rules"
 
 import { categories, categoryWords } from "@inventory/catalog-contract/values/Category.value"
 import { labels } from "@inventory/catalog-web/Items/ItemColumnLayout.data"
@@ -40,6 +42,7 @@ import { CellName } from "@beep/table-schema/TableDefinition"
 
 // The moment every cell is drawn at.
 const now = DateTime.makeUnsafe("2024-01-04T10:00:00.000Z")
+const reading = readerSettings(now, readerTags.english)
 
 const markup = (drawn: Drawn): string =>
   Drawn.$match(drawn, {
@@ -207,8 +210,8 @@ layer(scratchItemsLayer)("every sample row, by name", (it) => {
       const rows = A.flatten(samples)
       const differing = A.flatMap(rows, (row) =>
         A.map(
-          A.filter(A.zip(today.columns, byName.columns), ([was, is]) => markup(was.draw(row, now)) !== markup(is.draw(row, now))),
-          ([was, is]) => [row.sku, was.property.name, markup(was.draw(row, now)), markup(is.draw(row, now))]
+          A.filter(A.zip(today.columns, byName.columns), ([was, is]) => markup(was.draw(row, reading)) !== markup(is.draw(row, reading))),
+          ([was, is]) => [row.sku, was.property.name, markup(was.draw(row, reading)), markup(is.draw(row, reading))]
         )
       )
       const texts = (search: typeof itemsSearch) => A.map(rows, (row) => A.flatMap(search, (column) => column.texts(row)))
@@ -233,7 +236,7 @@ layer(scratchItemsLayer)("every sample row, by name", (it) => {
         A.map(rows, (row) =>
           O.match(byName.metadata.properties[name].value(row), {
             onNone: () => "None",
-            onSome: (value) => markup(columnOf(columns, name).drawValue(value, O.none(), O.none(), now))
+            onSome: (value) => markup(columnOf(columns, name).drawValue(value, O.none(), O.none(), reading))
           })
         )
       expect(A.map(["sku", "tags", "dimensions", "vendors", "createdAt"] as const, (name) => headings(byName.columns, name))).toEqual(
@@ -241,8 +244,8 @@ layer(scratchItemsLayer)("every sample row, by name", (it) => {
       )
       // Today's heading is the override's words alone; the value type's cell says the same words, titled.
       expect([
-        markup(columnOf(today.columns, "category").drawValue("Components", O.none(), O.none(), now)),
-        markup(columnOf(byName.columns, "category").drawValue("Components", O.none(), O.none(), now))
+        markup(columnOf(today.columns, "category").drawValue("Components", O.none(), O.none(), reading)),
+        markup(columnOf(byName.columns, "category").drawValue("Components", O.none(), O.none(), reading))
       ]).toEqual(["components", '<span title="components">components</span>'])
     })
   )

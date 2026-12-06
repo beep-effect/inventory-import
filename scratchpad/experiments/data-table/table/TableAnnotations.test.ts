@@ -7,6 +7,8 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as ReactDOMServer from "react-dom/server"
+import { readerTags } from "@beep/locale/LocaleTag"
+import { readerSettings } from "@inventory/data-table/Formatted.rules"
 
 import { itemsTable } from "../DataTable.data.tsx"
 import { EveryTypeRow, everyTypeKit, everyTypeMetadata, everyTypeRows, everyTypeTable } from "../EveryType.data.tsx"
@@ -32,6 +34,7 @@ import { layoutOf } from "@inventory/data-table/TableOpening.rules"
 
 // The moment every cell is drawn at.
 const now = DateTime.makeUnsafe("2024-01-04T10:00:00.000Z")
+const reading = readerSettings(now, readerTags.english)
 
 const keep = TableKeep.cases.Local.make({})
 const opening = TableOpening.make({})
@@ -73,7 +76,7 @@ const resolved = <Row>(table: DefinedTable<Row>) => A.map(table.columns, (column
 
 const drawn = <Row>(table: DefinedTable<Row>, row: Row) =>
   A.map(table.columns, (column) => {
-    const draw: Drawn = column.draw(row, now)
+    const draw: Drawn = column.draw(row, reading)
     return draw._tag === "Shown" ? ReactDOMServer.renderToStaticMarkup(draw.element) : draw._tag
   })
 

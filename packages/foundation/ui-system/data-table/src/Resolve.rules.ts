@@ -7,7 +7,6 @@
 
 import * as A from "effect/Array"
 import * as Data from "effect/Data"
-import type * as DateTime from "effect/DateTime"
 import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
@@ -29,7 +28,8 @@ import { PropertyDefinition, PropertyLabel, PropertyType } from "@beep/table-sch
 import { isValueOf, propertyLabel } from "@beep/table-schema/PropertyBehavior"
 import type { ValueFormat } from "@beep/table-schema/ValueFormat"
 
-import { drawFormatted, drawTotalFormatted, printFormatted, readerSettings, rowContext } from "./Formatted.rules.ts"
+import type { ReaderSettings } from "./Formatted.rules.ts"
+import { drawFormatted, drawTotalFormatted, printFormatted, rowContext } from "./Formatted.rules.ts"
 import type { CellEntry, CellProps, Component, Kit, ValueEntry } from "./Kit.rules.ts"
 import { Drawn } from "./Kit.rules.ts"
 import { defaultLabel } from "./Label.rules.ts"
@@ -138,10 +138,13 @@ export interface ResolvedColumn<Row> {
   readonly label: string
   /** Whether the column's value may be changed in its cell, as its definition says. */
   readonly access: ColumnAccess
-  /** Draws the row's value in its cell at a moment, which a relative time ("in 2 hours") is read from. */
+  /**
+   * Draws the row's value in its cell for a reader at a moment: their language, and the moment a relative time ("in 2
+   * hours") is read from.
+   */
   readonly draw: {
     /**
-     * Data-last: the moment first, for a pipe from the row.
+     * Data-last: the reader's settings first, for a pipe from the row.
      *
      * **Example** (An absent value of a required column is missing)
      *
@@ -149,13 +152,15 @@ export interface ResolvedColumn<Row> {
      * import * as DateTime from "effect/DateTime"
      * import { pipe } from "effect/Function"
      * import * as O from "effect/Option"
+     * import { readerTags } from "@beep/locale/LocaleTag"
      * import { IntegerType } from "@beep/table-schema/DataType"
      * import { PropertyDefinition } from "@beep/table-schema/Property"
      * import { floorKit } from "@inventory/data-table/FloorKit.data"
+     * import { readerSettings } from "@inventory/data-table/Formatted.rules"
      * import type { ResolvedColumn } from "@inventory/data-table/Resolve.rules"
      * import { resolveReader } from "@inventory/data-table/Resolve.rules"
      *
-     * const now = DateTime.makeUnsafe("2024-01-04T10:00:00.000Z")
+     * const reading = readerSettings(DateTime.makeUnsafe("2024-01-04T10:00:00.000Z"), readerTags.english)
      * const column: ResolvedColumn<{ readonly quantity: O.Option<number> }> = resolveReader(
      *   floorKit,
      *   {
@@ -167,25 +172,27 @@ export interface ResolvedColumn<Row> {
      *   },
      *   {}
      * )
-     * pipe({ quantity: O.none() }, column.draw(now))._tag // => "Missing"
+     * pipe({ quantity: O.none() }, column.draw(reading))._tag // => "Missing"
      * ```
      */
-    (now: DateTime.Utc): (row: Row) => Drawn
+    (reading: ReaderSettings): (row: Row) => Drawn
     /**
-     * Data-first: the row and the moment.
+     * Data-first: the row and the reader's settings.
      *
      * **Example** (Draw a quantity in its cell)
      *
      * ```ts
      * import * as DateTime from "effect/DateTime"
      * import * as O from "effect/Option"
+     * import { readerTags } from "@beep/locale/LocaleTag"
      * import { IntegerType } from "@beep/table-schema/DataType"
      * import { PropertyDefinition } from "@beep/table-schema/Property"
      * import { floorKit } from "@inventory/data-table/FloorKit.data"
+     * import { readerSettings } from "@inventory/data-table/Formatted.rules"
      * import type { ResolvedColumn } from "@inventory/data-table/Resolve.rules"
      * import { resolveReader } from "@inventory/data-table/Resolve.rules"
      *
-     * const now = DateTime.makeUnsafe("2024-01-04T10:00:00.000Z")
+     * const reading = readerSettings(DateTime.makeUnsafe("2024-01-04T10:00:00.000Z"), readerTags.english)
      * const column: ResolvedColumn<{ readonly quantity: O.Option<number> }> = resolveReader(
      *   floorKit,
      *   {
@@ -197,10 +204,10 @@ export interface ResolvedColumn<Row> {
      *   },
      *   {}
      * )
-     * column.draw({ quantity: O.some(12) }, now)._tag // => "Shown"
+     * column.draw({ quantity: O.some(12) }, reading)._tag // => "Shown"
      * ```
      */
-    (row: Row, now: DateTime.Utc): Drawn
+    (row: Row, reading: ReaderSettings): Drawn
   }
   /** The column's own formatting rule, when its override gives one: what `draw` prints with. */
   readonly format: O.Option<ValueFormat>
@@ -211,12 +218,12 @@ export interface ResolvedColumn<Row> {
    */
   readonly writes: O.Option<ValueFormat>
   /**
-   * Draws the row's value through a chosen rule instead of the column's own drawing, at a moment: absence and a value
-   * not of the column's type are said as `draw` says them; the rule's refusal is `Refused`.
+   * Draws the row's value through a chosen rule instead of the column's own drawing, for a reader at a moment: absence
+   * and a value not of the column's type are said as `draw` says them; the rule's refusal is `Refused`.
    */
   readonly drawAs: {
     /**
-     * Data-last: the rule and the moment first, for a pipe from the row.
+     * Data-last: the rule and the reader's settings first, for a pipe from the row.
      *
      * **Example** (An absent value is said as the column says it)
      *
@@ -224,14 +231,16 @@ export interface ResolvedColumn<Row> {
      * import * as DateTime from "effect/DateTime"
      * import { pipe } from "effect/Function"
      * import * as O from "effect/Option"
+     * import { readerTags } from "@beep/locale/LocaleTag"
      * import { IntegerType } from "@beep/table-schema/DataType"
      * import { PropertyDefinition } from "@beep/table-schema/Property"
      * import { floorKit } from "@inventory/data-table/FloorKit.data"
+     * import { readerSettings } from "@inventory/data-table/Formatted.rules"
      * import type { ResolvedColumn } from "@inventory/data-table/Resolve.rules"
      * import { resolveReader } from "@inventory/data-table/Resolve.rules"
      * import { asANumber } from "@inventory/data-table/FormatChoice.rules"
      *
-     * const now = DateTime.makeUnsafe("2024-01-04T10:00:00.000Z")
+     * const reading = readerSettings(DateTime.makeUnsafe("2024-01-04T10:00:00.000Z"), readerTags.english)
      * const column: ResolvedColumn<{ readonly quantity: O.Option<number> }> = resolveReader(
      *   floorKit,
      *   {
@@ -243,26 +252,28 @@ export interface ResolvedColumn<Row> {
      *   },
      *   {}
      * )
-     * pipe({ quantity: O.none() }, column.drawAs(asANumber, now))._tag // => "Missing"
+     * pipe({ quantity: O.none() }, column.drawAs(asANumber, reading))._tag // => "Missing"
      * ```
      */
-    (rule: ValueFormat, now: DateTime.Utc): (row: Row) => Drawn
+    (rule: ValueFormat, reading: ReaderSettings): (row: Row) => Drawn
     /**
-     * Data-first: the row, the rule and the moment.
+     * Data-first: the row, the rule and the reader's settings.
      *
      * **Example** (Draw a quantity as a number)
      *
      * ```ts
      * import * as DateTime from "effect/DateTime"
      * import * as O from "effect/Option"
+     * import { readerTags } from "@beep/locale/LocaleTag"
      * import { IntegerType } from "@beep/table-schema/DataType"
      * import { PropertyDefinition } from "@beep/table-schema/Property"
      * import { floorKit } from "@inventory/data-table/FloorKit.data"
+     * import { readerSettings } from "@inventory/data-table/Formatted.rules"
      * import type { ResolvedColumn } from "@inventory/data-table/Resolve.rules"
      * import { resolveReader } from "@inventory/data-table/Resolve.rules"
      * import { asANumber } from "@inventory/data-table/FormatChoice.rules"
      *
-     * const now = DateTime.makeUnsafe("2024-01-04T10:00:00.000Z")
+     * const reading = readerSettings(DateTime.makeUnsafe("2024-01-04T10:00:00.000Z"), readerTags.english)
      * const column: ResolvedColumn<{ readonly quantity: O.Option<number> }> = resolveReader(
      *   floorKit,
      *   {
@@ -274,18 +285,18 @@ export interface ResolvedColumn<Row> {
      *   },
      *   {}
      * )
-     * column.drawAs({ quantity: O.some(1234) }, asANumber, now)._tag // => "Shown"
+     * column.drawAs({ quantity: O.some(1234) }, asANumber, reading)._tag // => "Shown"
      * ```
      */
-    (row: Row, rule: ValueFormat, now: DateTime.Utc): Drawn
+    (row: Row, rule: ValueFormat, reading: ReaderSettings): Drawn
   }
   /**
-   * The row's value printed by a rule at a moment, for the Format menu's preview: none when blank, not its own, or
-   * refused.
+   * The row's value printed by a rule for a reader at a moment, for the Format menu's preview: none when blank, not its
+   * own, or refused.
    */
   readonly previewAs: {
     /**
-     * Data-last: the rule and the moment first, for a pipe from the row.
+     * Data-last: the rule and the reader's settings first, for a pipe from the row.
      *
      * **Example** (A blank value has no preview)
      *
@@ -293,14 +304,16 @@ export interface ResolvedColumn<Row> {
      * import * as DateTime from "effect/DateTime"
      * import { pipe } from "effect/Function"
      * import * as O from "effect/Option"
+     * import { readerTags } from "@beep/locale/LocaleTag"
      * import { IntegerType } from "@beep/table-schema/DataType"
      * import { PropertyDefinition } from "@beep/table-schema/Property"
      * import { floorKit } from "@inventory/data-table/FloorKit.data"
+     * import { readerSettings } from "@inventory/data-table/Formatted.rules"
      * import type { ResolvedColumn } from "@inventory/data-table/Resolve.rules"
      * import { resolveReader } from "@inventory/data-table/Resolve.rules"
      * import { asANumber } from "@inventory/data-table/FormatChoice.rules"
      *
-     * const now = DateTime.makeUnsafe("2024-01-04T10:00:00.000Z")
+     * const reading = readerSettings(DateTime.makeUnsafe("2024-01-04T10:00:00.000Z"), readerTags.english)
      * const column: ResolvedColumn<{ readonly quantity: O.Option<number> }> = resolveReader(
      *   floorKit,
      *   {
@@ -312,26 +325,28 @@ export interface ResolvedColumn<Row> {
      *   },
      *   {}
      * )
-     * pipe({ quantity: O.none() }, column.previewAs(asANumber, now)) // => O.none()
+     * pipe({ quantity: O.none() }, column.previewAs(asANumber, reading)) // => O.none()
      * ```
      */
-    (rule: ValueFormat, now: DateTime.Utc): (row: Row) => O.Option<string>
+    (rule: ValueFormat, reading: ReaderSettings): (row: Row) => O.Option<string>
     /**
-     * Data-first: the row, the rule and the moment.
+     * Data-first: the row, the rule and the reader's settings.
      *
      * **Example** (Preview a quantity as a number)
      *
      * ```ts
      * import * as DateTime from "effect/DateTime"
      * import * as O from "effect/Option"
+     * import { readerTags } from "@beep/locale/LocaleTag"
      * import { IntegerType } from "@beep/table-schema/DataType"
      * import { PropertyDefinition } from "@beep/table-schema/Property"
      * import { floorKit } from "@inventory/data-table/FloorKit.data"
+     * import { readerSettings } from "@inventory/data-table/Formatted.rules"
      * import type { ResolvedColumn } from "@inventory/data-table/Resolve.rules"
      * import { resolveReader } from "@inventory/data-table/Resolve.rules"
      * import { asANumber } from "@inventory/data-table/FormatChoice.rules"
      *
-     * const now = DateTime.makeUnsafe("2024-01-04T10:00:00.000Z")
+     * const reading = readerSettings(DateTime.makeUnsafe("2024-01-04T10:00:00.000Z"), readerTags.english)
      * const column: ResolvedColumn<{ readonly quantity: O.Option<number> }> = resolveReader(
      *   floorKit,
      *   {
@@ -343,33 +358,35 @@ export interface ResolvedColumn<Row> {
      *   },
      *   {}
      * )
-     * column.previewAs({ quantity: O.some(1234) }, asANumber, now) // => O.some("1,234")
+     * column.previewAs({ quantity: O.some(1234) }, asANumber, reading) // => O.some("1,234")
      * ```
      */
-    (row: Row, rule: ValueFormat, now: DateTime.Utc): O.Option<string>
+    (row: Row, rule: ValueFormat, reading: ReaderSettings): O.Option<string>
   }
   /**
-   * Draws a total worked out over the column's rows, with no row, at a moment: through the rule given (the chosen
-   * format, else the column's own) with every digit the value holds and its rows' one unit; with none, a value of the
-   * column's own data type that its value type admits by its value type's cell, any other (an average of unit costs
-   * with six decimals, a sum drawn as a whole number) by the floor of the data type it is drawn as.
+   * Draws a total worked out over the column's rows, with no row, for a reader at a moment: through the rule given (the
+   * chosen format, else the column's own) with every digit the value holds and its rows' one unit; with none, a value
+   * of the column's own data type that its value type admits by its value type's cell, any other (an average of unit
+   * costs with six decimals, a sum drawn as a whole number) by the floor of the data type it is drawn as.
    */
   readonly drawTotal: {
     /**
-     * Data-last: what it is drawn as, the rule, the unit and the moment first, for a total worked out later.
+     * Data-last: what it is drawn as, the rule, the unit and the reader's settings first, for a total worked out later.
      *
      * **Example** (A sum drawn by the column's own floor)
      *
      * ```ts
      * import * as DateTime from "effect/DateTime"
      * import * as O from "effect/Option"
+     * import { readerTags } from "@beep/locale/LocaleTag"
      * import { IntegerType } from "@beep/table-schema/DataType"
      * import { PropertyDefinition } from "@beep/table-schema/Property"
      * import { floorKit } from "@inventory/data-table/FloorKit.data"
+     * import { readerSettings } from "@inventory/data-table/Formatted.rules"
      * import type { ResolvedColumn } from "@inventory/data-table/Resolve.rules"
      * import { resolveReader } from "@inventory/data-table/Resolve.rules"
      *
-     * const now = DateTime.makeUnsafe("2024-01-04T10:00:00.000Z")
+     * const reading = readerSettings(DateTime.makeUnsafe("2024-01-04T10:00:00.000Z"), readerTags.english)
      * const column: ResolvedColumn<{ readonly quantity: O.Option<number> }> = resolveReader(
      *   floorKit,
      *   {
@@ -381,30 +398,32 @@ export interface ResolvedColumn<Row> {
      *   },
      *   {}
      * )
-     * column.drawTotal("Integer", O.none(), O.none(), now)(12)._tag // => "Shown"
+     * column.drawTotal("Integer", O.none(), O.none(), reading)(12)._tag // => "Shown"
      * ```
      */
     (
       as: PropertyTypeKind,
       rule: O.Option<ValueFormat>,
       unit: O.Option<string>,
-      now: DateTime.Utc
+      reading: ReaderSettings
     ): (value: unknown) => Drawn
     /**
-     * Data-first: the total, what it is drawn as, the rule, the unit and the moment.
+     * Data-first: the total, what it is drawn as, the rule, the unit and the reader's settings.
      *
      * **Example** (An average of whole numbers is drawn as a double)
      *
      * ```ts
      * import * as DateTime from "effect/DateTime"
      * import * as O from "effect/Option"
+     * import { readerTags } from "@beep/locale/LocaleTag"
      * import { IntegerType } from "@beep/table-schema/DataType"
      * import { PropertyDefinition } from "@beep/table-schema/Property"
      * import { floorKit } from "@inventory/data-table/FloorKit.data"
+     * import { readerSettings } from "@inventory/data-table/Formatted.rules"
      * import type { ResolvedColumn } from "@inventory/data-table/Resolve.rules"
      * import { resolveReader } from "@inventory/data-table/Resolve.rules"
      *
-     * const now = DateTime.makeUnsafe("2024-01-04T10:00:00.000Z")
+     * const reading = readerSettings(DateTime.makeUnsafe("2024-01-04T10:00:00.000Z"), readerTags.english)
      * const column: ResolvedColumn<{ readonly quantity: O.Option<number> }> = resolveReader(
      *   floorKit,
      *   {
@@ -416,7 +435,7 @@ export interface ResolvedColumn<Row> {
      *   },
      *   {}
      * )
-     * column.drawTotal(12.5, "Double", O.none(), O.none(), now)._tag // => "Shown"
+     * column.drawTotal(12.5, "Double", O.none(), O.none(), reading)._tag // => "Shown"
      * ```
      */
     (
@@ -424,32 +443,34 @@ export interface ResolvedColumn<Row> {
       as: PropertyTypeKind,
       rule: O.Option<ValueFormat>,
       unit: O.Option<string>,
-      now: DateTime.Utc
+      reading: ReaderSettings
     ): Drawn
   }
   /**
-   * Draws one value the column holds, with no row, at a moment, as its cell would: a group's heading. Through the rule
-   * given (the chosen format, else the column's own) with the unit given as the sibling it reads; with none, by the
-   * cell `draw` uses, except that the column's own cell (written or named) is never called, since it may read the row:
-   * its words stand in (a code reads in its owner's words), else the value type's cell or the floor's. Blank and a
-   * value not of the column's own are said as `draw` says them.
+   * Draws one value the column holds, with no row, for a reader at a moment, as its cell would: a group's heading.
+   * Through the rule given (the chosen format, else the column's own) with the unit given as the sibling it reads; with
+   * none, by the cell `draw` uses, except that the column's own cell (written or named) is never called, since it may
+   * read the row: its words stand in (a code reads in its owner's words), else the value type's cell or the floor's.
+   * Blank and a value not of the column's own are said as `draw` says them.
    */
   readonly drawValue: {
     /**
-     * Data-last: the rule, the unit and the moment first, for a group heading's value.
+     * Data-last: the rule, the unit and the reader's settings first, for a group heading's value.
      *
      * **Example** (A value not of the column's type is a mismatch)
      *
      * ```ts
      * import * as DateTime from "effect/DateTime"
      * import * as O from "effect/Option"
+     * import { readerTags } from "@beep/locale/LocaleTag"
      * import { IntegerType } from "@beep/table-schema/DataType"
      * import { PropertyDefinition } from "@beep/table-schema/Property"
      * import { floorKit } from "@inventory/data-table/FloorKit.data"
+     * import { readerSettings } from "@inventory/data-table/Formatted.rules"
      * import type { ResolvedColumn } from "@inventory/data-table/Resolve.rules"
      * import { resolveReader } from "@inventory/data-table/Resolve.rules"
      *
-     * const now = DateTime.makeUnsafe("2024-01-04T10:00:00.000Z")
+     * const reading = readerSettings(DateTime.makeUnsafe("2024-01-04T10:00:00.000Z"), readerTags.english)
      * const column: ResolvedColumn<{ readonly quantity: O.Option<number> }> = resolveReader(
      *   floorKit,
      *   {
@@ -461,26 +482,28 @@ export interface ResolvedColumn<Row> {
      *   },
      *   {}
      * )
-     * column.drawValue(O.none(), O.none(), now)("12")._tag // => "Mismatch"
+     * column.drawValue(O.none(), O.none(), reading)("12")._tag // => "Mismatch"
      * ```
      */
-    (rule: O.Option<ValueFormat>, unit: O.Option<string>, now: DateTime.Utc): (value: unknown) => Drawn
+    (rule: O.Option<ValueFormat>, unit: O.Option<string>, reading: ReaderSettings): (value: unknown) => Drawn
     /**
-     * Data-first: the value, the rule, the unit and the moment.
+     * Data-first: the value, the rule, the unit and the reader's settings.
      *
      * **Example** (Draw a heading's value through a rule)
      *
      * ```ts
      * import * as DateTime from "effect/DateTime"
      * import * as O from "effect/Option"
+     * import { readerTags } from "@beep/locale/LocaleTag"
      * import { IntegerType } from "@beep/table-schema/DataType"
      * import { PropertyDefinition } from "@beep/table-schema/Property"
      * import { floorKit } from "@inventory/data-table/FloorKit.data"
+     * import { readerSettings } from "@inventory/data-table/Formatted.rules"
      * import type { ResolvedColumn } from "@inventory/data-table/Resolve.rules"
      * import { resolveReader } from "@inventory/data-table/Resolve.rules"
      * import { asANumber } from "@inventory/data-table/FormatChoice.rules"
      *
-     * const now = DateTime.makeUnsafe("2024-01-04T10:00:00.000Z")
+     * const reading = readerSettings(DateTime.makeUnsafe("2024-01-04T10:00:00.000Z"), readerTags.english)
      * const column: ResolvedColumn<{ readonly quantity: O.Option<number> }> = resolveReader(
      *   floorKit,
      *   {
@@ -492,10 +515,10 @@ export interface ResolvedColumn<Row> {
      *   },
      *   {}
      * )
-     * column.drawValue(12, O.some(asANumber), O.none(), now)._tag // => "Shown"
+     * column.drawValue(12, O.some(asANumber), O.none(), reading)._tag // => "Shown"
      * ```
      */
-    (value: unknown, rule: O.Option<ValueFormat>, unit: O.Option<string>, now: DateTime.Utc): Drawn
+    (value: unknown, rule: O.Option<ValueFormat>, unit: O.Option<string>, reading: ReaderSettings): Drawn
   }
   /**
    * The column's format choices, its catalogue, which the Format menu lists and an address's choice is read against;
@@ -687,12 +710,14 @@ export const resolveReader: {
    * ```ts
    * import * as DateTime from "effect/DateTime"
    * import * as O from "effect/Option"
+   * import { readerTags } from "@beep/locale/LocaleTag"
    * import { StringType } from "@beep/table-schema/DataType"
    * import { PropertyDefinition } from "@beep/table-schema/Property"
    * import { floorKit } from "@inventory/data-table/FloorKit.data"
+   * import { readerSettings } from "@inventory/data-table/Formatted.rules"
    * import { resolveReader } from "@inventory/data-table/Resolve.rules"
    *
-   * const now = DateTime.makeUnsafe("2024-01-04T10:00:00.000Z")
+   * const reading = readerSettings(DateTime.makeUnsafe("2024-01-04T10:00:00.000Z"), readerTags.english)
    * const reader = {
    *   name: "name",
    *   definition: PropertyDefinition.make({ dataType: StringType.make({}) }),
@@ -700,7 +725,7 @@ export const resolveReader: {
    *   value: (row: { readonly name: O.Option<string> }) => row.name,
    *   reads: false
    * }
-   * resolveReader(floorKit, reader, {}).draw({ name: O.none() }, now)._tag // => "Missing"
+   * resolveReader(floorKit, reader, {}).draw({ name: O.none() }, reading)._tag // => "Missing"
    * ```
    */
   <Row, A>(kit: Kit, reader: PropertyReader<Row, A>, override: Override<Row, A>): ResolvedColumn<Row>
@@ -793,39 +818,38 @@ export const resolveReader: {
     })
   )
   const drawAs: {
-    (rule: ValueFormat, now: DateTime.Utc): (row: Row) => Drawn
-    (row: Row, rule: ValueFormat, now: DateTime.Utc): Drawn
-  } = dual(3, (row: Row, rule: ValueFormat, now: DateTime.Utc): Drawn =>
+    (rule: ValueFormat, reading: ReaderSettings): (row: Row) => Drawn
+    (row: Row, rule: ValueFormat, reading: ReaderSettings): Drawn
+  } = dual(3, (row: Row, rule: ValueFormat, reading: ReaderSettings): Drawn =>
     present(row, (value) =>
-      isOwn(value)
-        ? drawFormatted({ tag, value }, rule, rowContext(row, readerSettings(now)))
-        : Drawn.Mismatch({ expected: tag })
+      isOwn(value) ? drawFormatted({ tag, value }, rule, rowContext(row, reading)) : Drawn.Mismatch({ expected: tag })
     )
   )
   const previewAs: {
-    (rule: ValueFormat, now: DateTime.Utc): (row: Row) => O.Option<string>
-    (row: Row, rule: ValueFormat, now: DateTime.Utc): O.Option<string>
-  } = dual(3, (row: Row, rule: ValueFormat, now: DateTime.Utc): O.Option<string> =>
+    (rule: ValueFormat, reading: ReaderSettings): (row: Row) => O.Option<string>
+    (row: Row, rule: ValueFormat, reading: ReaderSettings): O.Option<string>
+  } = dual(3, (row: Row, rule: ValueFormat, reading: ReaderSettings): O.Option<string> =>
     reader.value(row).pipe(
       O.filter((value) => !isBlank(O.some(value)) && isOwn(value)),
-      O.flatMap((value) =>
-        Result.getSuccess(printFormatted({ tag, value }, rule, rowContext(row, readerSettings(now))))
-      )
+      O.flatMap((value) => Result.getSuccess(printFormatted({ tag, value }, rule, rowContext(row, reading))))
     )
   )
   // An override's cell reads the row as it is held (`get`), once the table's reading of it is of the column's type; a
   // named cell draws the table's value, and reads of the row only the fields it declares.
   const draw: {
-    (now: DateTime.Utc): (row: Row) => Drawn
-    (row: Row, now: DateTime.Utc): Drawn
-  } = dual(2, (row: Row, now: DateTime.Utc): Drawn =>
+    (reading: ReaderSettings): (row: Row) => Drawn
+    (row: Row, reading: ReaderSettings): Drawn
+  } = dual(2, (row: Row, reading: ReaderSettings): Drawn =>
     O.match(cell, {
       onSome: (own) =>
         present(row, (value) =>
           isOwn(value)
             ? O.match(reader.get(row), {
                 onNone: () => Drawn.Mismatch({ expected: tag }),
-                onSome: (held) => Drawn.Shown({ element: React.createElement(own, { value: held, property, row }) })
+                onSome: (held) =>
+                  Drawn.Shown({
+                    element: React.createElement(own, { value: held, property, row, formatters: reading.formatters })
+                  })
               })
             : Drawn.Mismatch({ expected: tag })
         ),
@@ -833,16 +857,16 @@ export const resolveReader: {
         O.match(named, {
           onSome: (entry) =>
             present(row, (value) =>
-              isOwn(value) ? entry.draw(value, property, row) : Drawn.Mismatch({ expected: tag })
+              isOwn(value) ? entry.draw(value, property, row, reading.formatters) : Drawn.Mismatch({ expected: tag })
             ),
           onNone: () =>
             O.match(format, {
-              onSome: (rule) => drawAs(row, rule, now),
+              onSome: (rule) => drawAs(row, rule, reading),
               onNone: () =>
                 present(row, (value) =>
                   O.match(byType, {
-                    onNone: () => kit.drawByDataType(tag, value, property),
-                    onSome: (entry) => entry.draw(value, property, kit.byDataType)
+                    onNone: () => kit.drawByDataType(tag, value, property, reading.formatters),
+                    onSome: (entry) => entry.draw(value, property, kit.byDataType, reading.formatters)
                   })
                 )
             })
@@ -854,14 +878,14 @@ export const resolveReader: {
       as: PropertyTypeKind,
       rule: O.Option<ValueFormat>,
       unit: O.Option<string>,
-      now: DateTime.Utc
+      reading: ReaderSettings
     ): (value: unknown) => Drawn
     (
       value: unknown,
       as: PropertyTypeKind,
       rule: O.Option<ValueFormat>,
       unit: O.Option<string>,
-      now: DateTime.Utc
+      reading: ReaderSettings
     ): Drawn
   } = dual(
     5,
@@ -870,12 +894,12 @@ export const resolveReader: {
       as: PropertyTypeKind,
       rule: O.Option<ValueFormat>,
       unit: O.Option<string>,
-      now: DateTime.Utc
+      reading: ReaderSettings
     ): Drawn =>
       rule.pipe(
         O.orElse(() => format),
         O.match({
-          onSome: (found) => drawTotalFormatted({ tag: as, value }, found, unit, now),
+          onSome: (found) => drawTotalFormatted({ tag: as, value }, found, unit, reading),
           onNone: () => {
             // The column read as the data type the total is drawn as, its name and label kept.
             const floor = () =>
@@ -890,17 +914,18 @@ export const resolveReader: {
                         name: property.name,
                         definition: PropertyDefinition.make({ ...property.definition, dataType })
                       })
-                    })
+                    }),
+                reading.formatters
               )
             return as !== tag
               ? floor()
               : O.match(byType, {
                   onNone: floor,
                   onSome: (entry) => {
-                    const drawn = entry.draw(value, property, kit.byDataType)
+                    const drawn = entry.draw(value, property, kit.byDataType, reading.formatters)
                     if (!Drawn.$is("Mismatch")(drawn)) return drawn
                     // A total its value type refuses: the entry's total cell, else the floor.
-                    const total = entry.drawTotal(value, property)
+                    const total = entry.drawTotal(value, property, reading.formatters)
                     return Drawn.$is("Mismatch")(total) ? floor() : total
                   }
                 })
@@ -909,9 +934,9 @@ export const resolveReader: {
       )
   )
   const drawValue: {
-    (rule: O.Option<ValueFormat>, unit: O.Option<string>, now: DateTime.Utc): (value: unknown) => Drawn
-    (value: unknown, rule: O.Option<ValueFormat>, unit: O.Option<string>, now: DateTime.Utc): Drawn
-  } = dual(4, (value: unknown, rule: O.Option<ValueFormat>, unit: O.Option<string>, now: DateTime.Utc): Drawn =>
+    (rule: O.Option<ValueFormat>, unit: O.Option<string>, reading: ReaderSettings): (value: unknown) => Drawn
+    (value: unknown, rule: O.Option<ValueFormat>, unit: O.Option<string>, reading: ReaderSettings): Drawn
+  } = dual(4, (value: unknown, rule: O.Option<ValueFormat>, unit: O.Option<string>, reading: ReaderSettings): Drawn =>
     isBlank(O.some(value))
       ? Drawn.Blank()
       : !isOwn(value)
@@ -919,13 +944,13 @@ export const resolveReader: {
         : rule.pipe(
             O.orElse(() => format),
             O.match({
-              onSome: (found) => drawFormatted({ tag, value }, found, { ...readerSettings(now), sibling: () => unit }),
+              onSome: (found) => drawFormatted({ tag, value }, found, { ...reading, sibling: () => unit }),
               onNone: () => {
                 // The cell the column draws with when no override's cell does: the same as `draw`.
                 const ownCell = () =>
                   O.match(byType, {
-                    onNone: () => kit.drawByDataType(tag, value, property),
-                    onSome: (entry) => entry.draw(value, property, kit.byDataType)
+                    onNone: () => kit.drawByDataType(tag, value, property, reading.formatters),
+                    onSome: (entry) => entry.draw(value, property, kit.byDataType, reading.formatters)
                   })
                 // The column's own cell may read the row, so its words stand in for it (a code reads in its owner's words).
                 return !drawsItself

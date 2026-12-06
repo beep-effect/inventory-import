@@ -8,16 +8,16 @@
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
 import type * as DateTime from "effect/DateTime"
-import { pipe } from "effect/Function"
+import { dual, pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 
+import type * as Formatters from "@beep/locale/Formatters"
 import type { CalendarDay } from "@beep/schema/LocalDate"
 import type { FormatRefusedReason } from "@beep/table-schema/ValueFormatBehavior"
 
 import { Code } from "@inventory/ui/Code.component"
-import { when } from "@inventory/ui/Dates.rules"
 import { NotSet } from "@inventory/ui/NotSet.component"
 import { Badge } from "@inventory/ui/components/badge"
 
@@ -51,7 +51,9 @@ type CellNumberProps = CellProps<number | bigint>
  *
  * @category constructors
  */
-export const CellNumber = (props: CellNumberProps) => <CellTitledText text={formatWhole(props.value)} />
+export const CellNumber = (props: CellNumberProps) => (
+  <CellTitledText text={formatWhole(props.value, props.formatters)} />
+)
 
 type CellFloatProps = CellProps<number>
 
@@ -60,7 +62,7 @@ type CellFloatProps = CellProps<number>
  *
  * @category constructors
  */
-export const CellFloat = (props: CellFloatProps) => <CellTitledText text={formatFloat(props.value)} />
+export const CellFloat = (props: CellFloatProps) => <CellTitledText text={formatFloat(props.value, props.formatters)} />
 
 type CellTextProps = CellProps<string>
 
@@ -79,7 +81,9 @@ type CellDecimalProps = CellProps<BigDecimal.BigDecimal>
  *
  * @category constructors
  */
-export const CellDecimal = (props: CellDecimalProps) => <CellTitledText text={formatDecimal(props.value)} />
+export const CellDecimal = (props: CellDecimalProps) => (
+  <CellTitledText text={formatDecimal(props.value, props.formatters)} />
+)
 
 type CellDateProps = CellProps<CalendarDay>
 
@@ -93,11 +97,12 @@ export const CellDate = (props: CellDateProps) => <span className="tabular-nums"
 type CellTimestampProps = CellProps<DateTime.Utc>
 
 /**
- * A moment in a cell, said as `when` says it.
+ * A moment in a cell, in the reader's language and zone: its day and its time to the minute.
  *
  * @category constructors
  */
-export const CellTimestamp = (props: CellTimestampProps) => when(props.value)
+export const CellTimestamp = (props: CellTimestampProps) =>
+  props.formatters.dateIn(props.value, props.formatters.reader.zone, "DayAndShortTime")
 
 type CellBooleanProps = CellProps<boolean>
 
@@ -134,19 +139,24 @@ export const CellTag = (props: CellTagProps) => {
   )
 }
 
-// One field's value in words, for a group of fields; a value with no words of its own is said to be not shown.
-const fieldText = (value: unknown): string =>
+// One field's value in words in the reader's language, for a group of fields; a value with no words of its own is
+// said to be not shown.
+const fieldText: {
+  (formatters: Formatters.Formatters): (value: unknown) => string
+  (value: unknown, formatters: Formatters.Formatters): string
+} = dual(2, (value: unknown, formatters: Formatters.Formatters): string =>
   P.isString(value)
     ? value
     : P.isNumber(value) || P.isBigInt(value)
-      ? formatWhole(value)
+      ? formatWhole(value, formatters)
       : P.isBoolean(value)
         ? value
           ? cellWords.yes
           : cellWords.no
         : BigDecimal.isBigDecimal(value)
-          ? formatDecimal(value)
+          ? formatDecimal(value, formatters)
           : cellWords.notShown
+)
 
 type CellFieldsProps = CellProps<{ readonly [field: string]: unknown }>
 
@@ -159,7 +169,7 @@ export const CellFields = (props: CellFieldsProps) => (
   <span className="text-muted-foreground">
     {pipe(
       R.toEntries(props.value),
-      A.map(([name, value]) => `${defaultLabel(name)}: ${fieldText(value)}`),
+      A.map(([name, value]) => `${defaultLabel(name)}: ${fieldText(value, props.formatters)}`),
       A.join(" · ")
     )}
   </span>
@@ -181,7 +191,7 @@ type CellMoneyProps = CellProps<BigDecimal.BigDecimal>
  *
  * @category constructors
  */
-export const CellMoney = (props: CellMoneyProps) => <CellTitledText text={formatMoney(props.value)} />
+export const CellMoney = (props: CellMoneyProps) => <CellTitledText text={formatMoney(props.value, props.formatters)} />
 
 type CellMoneyTotalProps = CellProps<BigDecimal.BigDecimal>
 
@@ -190,7 +200,7 @@ type CellMoneyTotalProps = CellProps<BigDecimal.BigDecimal>
  *
  * @category constructors
  */
-export const CellMoneyTotal = (props: CellMoneyTotalProps) => formatMoneyTotal(props.value)
+export const CellMoneyTotal = (props: CellMoneyTotalProps) => formatMoneyTotal(props.value, props.formatters)
 
 /**
  * An absent value the property allows: the cell says it is not set.

@@ -10,6 +10,8 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
+import { readerTags } from "@beep/locale/LocaleTag"
+import { readerSettings } from "@inventory/data-table/Formatted.rules"
 
 import { everyTypeMetadata, everyTypeRows, everyTypeSearch, everyTypeTable, everyTypeWords } from "../EveryType.data.tsx"
 import { allowedMetrics } from "@beep/table-schema/AggregationPolicy"
@@ -23,6 +25,7 @@ import { SummaryRequest, TotalRequest, TotalValue } from "@beep/table-schema/Tot
 
 // The moment every cell is drawn at.
 const now = DateTime.makeUnsafe("2024-01-04T10:00:00.000Z")
+const reading = readerSettings(now, readerTags.english)
 
 const table = Result.getOrThrow(everyTypeTable)
 const source = TableSource.held(Result.getOrThrow(everyTypeRows), Result.getOrThrow(everyTypeMetadata), {
@@ -82,7 +85,7 @@ describe("each data type's calculations in the totals row of the Every type tabl
       const drawn = A.getSomes(
         A.map(summary.totals, (total) =>
           TotalValue.guards.Value(total.result)
-            ? O.some(column.drawTotal(total.result.value, total.result.as, O.none(), total.result.unit, now)._tag)
+            ? O.some(column.drawTotal(total.result.value, total.result.as, O.none(), total.result.unit, reading)._tag)
             : O.none()
         )
       )

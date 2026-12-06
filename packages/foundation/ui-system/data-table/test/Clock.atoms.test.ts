@@ -4,6 +4,7 @@ import * as O from "effect/Option"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
+import { readerTags } from "@beep/locale/LocaleTag"
 import { TimestampType } from "@beep/table-schema/DataType"
 import { PropertyDefinition } from "@beep/table-schema/Property"
 import { DatetimeFormat } from "@beep/table-schema/ValueFormat"
@@ -11,6 +12,7 @@ import { DatetimeFormat } from "@beep/table-schema/ValueFormat"
 import { clock } from "@inventory/data-table/Clock.atoms"
 import { floorKit } from "@inventory/data-table/FloorKit.data"
 import { inReadersZone } from "@inventory/data-table/FormatChoice.rules"
+import { readerSettings } from "@inventory/data-table/Formatted.rules"
 import { resolveReader } from "@inventory/data-table/Resolve.rules"
 
 // The faked moment, and a row two hours after it.
@@ -35,8 +37,12 @@ describe("the table's clock", () => {
     const registry = AtomRegistry.make({ initialValues: [[clock, AsyncResult.success(now)]] })
     const faked = AsyncResult.value(registry.get(clock))
     expect(O.map(faked, DateTime.toEpochMillis)).toEqual(O.some(1704362400000))
-    expect(O.flatMap(faked, (moment) => column.previewAs(row, relative, moment))).toEqual(O.some("in 2 hours"))
-    expect(O.map(faked, (moment) => column.draw(row, moment)._tag)).toEqual(O.some("Shown"))
+    expect(
+      O.flatMap(faked, (moment) => column.previewAs(row, relative, readerSettings(moment, readerTags.english)))
+    ).toEqual(O.some("in 2 hours"))
+    expect(O.map(faked, (moment) => column.draw(row, readerSettings(moment, readerTags.english))._tag)).toEqual(
+      O.some("Shown")
+    )
     registry.dispose()
   })
 })

@@ -6,6 +6,7 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SchemaAST from "effect/SchemaAST"
 import * as Str from "effect/String"
+import * as English from "@beep/locale/English"
 
 import { UnitCost } from "@inventory/catalog-contract/Item/values/UnitCost.value"
 
@@ -18,7 +19,7 @@ import { leftOutSentence, untypedFieldSentence } from "@inventory/data-table/Unt
 // The identifier the table gives the unit cost's column: the one the catalog's schema declares.
 const unitCostIdentifier = O.fromNullishOr(SchemaAST.resolveIdentifier(UnitCost.ast))
 
-const moneyOf = (digits: string) => Effect.map(S.decodeEffect(UnitCost)(digits), formatMoney)
+const moneyOf = (digits: string) => Effect.map(S.decodeEffect(UnitCost)(digits), formatMoney(English.formatters))
 
 describe("formatMoney", () => {
   it.effect(
@@ -34,8 +35,8 @@ describe("formatMoney", () => {
 
 describe("formatWhole", () => {
   it("separates thousands", () => {
-    expect(formatWhole(1234567)).toBe("1,234,567")
-    expect(formatWhole(12345678901234567890n)).toBe("12,345,678,901,234,567,890")
+    expect(formatWhole(1234567, English.formatters)).toBe("1,234,567")
+    expect(formatWhole(12345678901234567890n, English.formatters)).toBe("12,345,678,901,234,567,890")
   })
 })
 
@@ -106,7 +107,7 @@ describe("untypedFieldSentence", () => {
 
 describe("a single-precision number", () => {
   it("reads in its fewest digits, as it was written", () => {
-    expect(A.map([Math.fround(1.1), Math.fround(2.2), Math.fround(1234.5), 0, Math.fround(-0.3)], formatFloat)).toEqual([
+    expect(A.map([Math.fround(1.1), Math.fround(2.2), Math.fround(1234.5), 0, Math.fround(-0.3)], (value) => formatFloat(value, English.formatters))).toEqual([
       "1.1",
       "2.2",
       "1,234.5",

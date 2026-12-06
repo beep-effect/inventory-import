@@ -219,6 +219,21 @@ and are now in the reader's chosen language, through the reader's `Formatters`, 
 ([decision](../../explorations/data-table/decisions/2026-12-05-the-sliders-bounds-are-written-in-the-readers-language.md)):
 `boundText` in `RangeFilter.rules.ts`, tested in English and Spanish, and the slider takes a `locale`.
 
+The cells follow too
+([decision](../../explorations/data-table/decisions/2026-12-05-the-tables-cells-are-written-in-the-readers-language.md)):
+cells, totals and the slider write numbers, money and dates through the reader's `Formatters`. A rule that draws now
+takes the reader's settings (`ReaderSettings`: the reader's formatters and the clock's moment) where it took the
+moment; `readerSettings(now, locale)` builds them, each language's formatters made once. A kit's cell receives the
+reader's `formatters` beside its value, and the floor's cells (`CellNumber`, `CellFloat`, `CellDecimal`, `CellMoney`,
+`CellMoneyTotal`, `CellTimestamp`, `CellFields`) write through them; `CellFormat.rules.ts`'s writers take them. The cell
+edit kit takes the reader's language as an atom for an edit's line. Left in English on purpose: the words around
+numbers (the count sentence of the search, the facet counts), the edit box's text (it is typed in English) and the
+Format menu's figure check. Tested in the package (`ReaderLanguage.test.tsx`: a number, money, a moment and a total, in
+Spanish and English); the experiment's 687 tests pass unchanged in English. Seen on screen at 1440x900: in English the
+Items and Every type tabs are byte for byte the screenshots taken before; with the reader set to Spanish, Items reads
+"26,99 US$" and "2455 BX" (Spanish groups from five digits), Every type reads "-32.768", "1.000.000.007", "0,005",
+"31 dic 2023, 18:30" and "Width: 3,5", and the Unit cost sum reads "20.580,0011 US$".
+
 The tests: the experiment's 973 became 687; per file, every moved test file declares as many tests in the package as
 it did in the experiment (213 declarations in 30 files: 207 moved, 6 added for the grid role, the search and the
 identity), and no file that stayed lost one. The package suite is not run here; it runs in CI.

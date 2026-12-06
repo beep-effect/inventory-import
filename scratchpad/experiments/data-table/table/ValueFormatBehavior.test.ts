@@ -6,6 +6,7 @@ import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as TestSchema from "effect/testing/TestSchema"
+import * as English from "@beep/locale/English"
 
 import * as Formatters from "@beep/locale/Formatters"
 import { Reader } from "@beep/locale/Reader"
@@ -134,7 +135,7 @@ describe("printing a number", () => {
         baseFormatOptions: NumberFormatOptions.make({ minimumFractionDigits: O.some(2), maximumFractionDigits: O.some(4) })
       })
     )
-    expect(printed(FormatInput.cases.Number.make({ value: cost }), dollars)).toBe(formatMoney(cost))
+    expect(printed(FormatInput.cases.Number.make({ value: cost }), dollars)).toBe(formatMoney(cost, English.formatters))
   })
 })
 

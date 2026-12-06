@@ -28,6 +28,7 @@ import type { BoxAddons } from "@inventory/data-table/CellEdit.atoms"
 import { cellEditKit } from "@inventory/data-table/CellEdit.atoms"
 import { queryWords } from "@inventory/data-table/QueryWords.data"
 import { itemsNoun } from "@inventory/data-table/QueryWords.rules"
+import { readerLocale } from "./primitives/ReaderLocale.atoms.ts"
 import { itemNoticeOf } from "./source/ItemNotices.rules.ts"
 import { itemReadingOf } from "./source/ItemReadings.data.ts"
 import type { ItemRow } from "./source/ItemsSource.service.ts"
@@ -81,6 +82,7 @@ export const itemsBinding = Result.map(
         write: itemsWrite,
         rowKey: opening.rowKey,
         titleOf: opening.titleOf,
+        locale: readerLocale,
         addons: itemAddons
       })
     ),

@@ -12,6 +12,7 @@ import * as R from "effect/Record"
 
 import { labels } from "@inventory/catalog-web/Items/ItemColumnLayout.data"
 
+import * as English from "@beep/locale/English"
 import { formatWhole } from "@inventory/data-table/CellFormat.rules"
 import { EditValue } from "@beep/table-schema/Edit"
 import type { ItemRow } from "./ItemsSource.service.ts"
@@ -35,9 +36,9 @@ export const uomNoticeSentence = (input: {
   readonly reorder: O.Option<number>
 }): string =>
   O.match(input.reorder, {
-    onNone: () => `${labels.quantityOnHand} ${noticeWords.willRead} ${formatWhole(input.quantity)} ${input.unit}`,
+    onNone: () => `${labels.quantityOnHand} ${noticeWords.willRead} ${formatWhole(input.quantity, English.formatters)} ${input.unit}`,
     onSome: (reorder) =>
-      `${labels.quantityOnHand} ${noticeWords.willRead} ${formatWhole(input.quantity)} ${input.unit}; ${labels.reorderPoint} ${formatWhole(reorder)} ${input.unit}`
+      `${labels.quantityOnHand} ${noticeWords.willRead} ${formatWhole(input.quantity, English.formatters)} ${input.unit}; ${labels.reorderPoint} ${formatWhole(reorder, English.formatters)} ${input.unit}`
   })
 
 /**

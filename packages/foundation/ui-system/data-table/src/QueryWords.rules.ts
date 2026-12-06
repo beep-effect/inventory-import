@@ -27,6 +27,9 @@ import type { ResolvedColumn } from "./Resolve.rules.ts"
 import { metricWords } from "./TotalsWords.data.ts"
 import { Counted } from "./values/Counted.value.ts"
 
+// The search's count is said in English words, so its figures are written in English too.
+const inEnglish = English.formatters
+
 /**
  * What a sentence reads of a column: its name, its label, its data type and its owner's words.
  *
@@ -68,7 +71,7 @@ export const countSentence: {
   (count: CountOf, noun: CountNoun): string
 } = dual(2, (count: CountOf, noun: CountNoun): string =>
   count.matching !== count.held
-    ? `${formatWhole(count.matching)} ${queryWords.of} ${formatWhole(count.held)} ${noun.many}`
+    ? `${formatWhole(count.matching, inEnglish)} ${queryWords.of} ${formatWhole(count.held, inEnglish)} ${noun.many}`
     : English.words.say(Counted.cases.Rows.make({ count: count.held, one: noun.one, many: noun.many }), countedBook)
 )
 

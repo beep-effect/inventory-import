@@ -18,6 +18,7 @@ import * as Str from "effect/String"
 import * as React from "react"
 
 import * as Formatters from "@beep/locale/Formatters"
+import type { LocaleTag } from "@beep/locale/LocaleTag"
 import { readerTags } from "@beep/locale/LocaleTag"
 import { Reader } from "@beep/locale/Reader"
 import { CalendarDay } from "@beep/schema/LocalDate"
@@ -110,27 +111,59 @@ export interface ReaderSettings {
   readonly now: DateTime.Utc
 }
 
-// The formatters of whoever reads the screen: English, as every cell of the app is written, in the browser's zone.
-const readerFormatters = Formatters.make(Reader.make({ tag: readerTags.english, zone: DateTime.zoneMakeLocal() }))
+// Each language's formatters in the browser's zone, built once: a cell's draw never builds a formatter.
+const formattersIn = (tag: LocaleTag): Formatters.Formatters =>
+  Formatters.make(Reader.make({ tag, zone: DateTime.zoneMakeLocal() }))
+const readerFormatters: { readonly [Tag in LocaleTag]: Formatters.Formatters } = {
+  [readerTags.english]: formattersIn(readerTags.english),
+  [readerTags.spanish]: formattersIn(readerTags.spanish),
+  [readerTags.mexicanSpanish]: formattersIn(readerTags.mexicanSpanish),
+  [readerTags.preview]: formattersIn(readerTags.preview)
+}
 
 /**
- * The settings of whoever reads the screen at a moment: English, as every cell of the app is written, the browser's
- * zone, and the moment given, which a relative time ("in 2 hours", "yesterday") is read from. The moment comes from
- * the table's clock (`clock` in `Clock.atoms`); nothing here reads the time.
- *
- * **Example** (Settings read at a known moment)
- *
- * ```ts
- * import * as DateTime from "effect/DateTime"
- * import { readerSettings } from "@inventory/data-table/Formatted.rules"
- *
- * const now = DateTime.makeUnsafe("2024-01-04T10:00:00.000Z")
- * DateTime.toEpochMillis(readerSettings(now).now) // => 1704362400000
- * ```
+ * The settings of whoever reads the screen at a moment: the reader's chosen language, the browser's zone, and the
+ * moment given, which a relative time ("in 2 hours", "yesterday") is read from. The moment comes from the table's clock
+ * (`clock` in `Clock.atoms`) and the language from the screen; nothing here reads either.
  *
  * @category constructors
  */
-export const readerSettings = (now: DateTime.Utc): ReaderSettings => ({ formatters: readerFormatters, now })
+export const readerSettings: {
+  /**
+   * Data-last: the reader's language first, for a pipe from the moment.
+   *
+   * **Example** (Settings read at a known moment)
+   *
+   * ```ts
+   * import * as DateTime from "effect/DateTime"
+   * import { pipe } from "effect/Function"
+   * import { readerTags } from "@beep/locale/LocaleTag"
+   * import { readerSettings } from "@inventory/data-table/Formatted.rules"
+   *
+   * const now = DateTime.makeUnsafe("2024-01-04T10:00:00.000Z")
+   * DateTime.toEpochMillis(pipe(now, readerSettings(readerTags.english)).now) // => 1704362400000
+   * ```
+   */
+  (locale: LocaleTag): (now: DateTime.Utc) => ReaderSettings
+  /**
+   * Data-first: the moment and the reader's language.
+   *
+   * **Example** (A Spanish reader's settings)
+   *
+   * ```ts
+   * import * as BigDecimal from "effect/BigDecimal"
+   * import * as DateTime from "effect/DateTime"
+   * import * as O from "effect/Option"
+   * import { NumberOptions } from "@beep/locale/Formatters"
+   * import { readerTags } from "@beep/locale/LocaleTag"
+   * import { readerSettings } from "@inventory/data-table/Formatted.rules"
+   *
+   * const reading = readerSettings(DateTime.makeUnsafe("2024-01-04T10:00:00.000Z"), readerTags.spanish)
+   * reading.formatters.number(BigDecimal.fromNumberUnsafe(12500.5), NumberOptions.make({})) // => O.some("12.500,5")
+   * ```
+   */
+  (now: DateTime.Utc, locale: LocaleTag): ReaderSettings
+} = dual(2, (now: DateTime.Utc, locale: LocaleTag): ReaderSettings => ({ formatters: readerFormatters[locale], now }))
 
 /**
  * The context a rule prints in for one row: the reader's settings, and each sibling read from the row by name.
@@ -147,11 +180,12 @@ export const rowContext: {
    * import * as DateTime from "effect/DateTime"
    * import { pipe } from "effect/Function"
    * import * as O from "effect/Option"
+   * import { readerTags } from "@beep/locale/LocaleTag"
    * import { PropertyApiName } from "@beep/table-schema/Identifier"
    * import { readerSettings, rowContext } from "@inventory/data-table/Formatted.rules"
    *
    * const now = DateTime.makeUnsafe("2024-01-04T10:00:00.000Z")
-   * pipe({ unit: "kg" }, rowContext(readerSettings(now))).sibling(PropertyApiName.make("unit")) // => O.some("kg")
+   * pipe({ unit: "kg" }, rowContext(readerSettings(now, readerTags.english))).sibling(PropertyApiName.make("unit")) // => O.some("kg")
    * ```
    */
   (settings: ReaderSettings): (row: unknown) => FormatContext
@@ -163,11 +197,12 @@ export const rowContext: {
    * ```ts
    * import * as DateTime from "effect/DateTime"
    * import * as O from "effect/Option"
+   * import { readerTags } from "@beep/locale/LocaleTag"
    * import { PropertyApiName } from "@beep/table-schema/Identifier"
    * import { readerSettings, rowContext } from "@inventory/data-table/Formatted.rules"
    *
    * const now = DateTime.makeUnsafe("2024-01-04T10:00:00.000Z")
-   * rowContext({ unit: "" }, readerSettings(now)).sibling(PropertyApiName.make("unit")) // => O.none()
+   * rowContext({ unit: "" }, readerSettings(now, readerTags.english)).sibling(PropertyApiName.make("unit")) // => O.none()
    * ```
    */
   (row: unknown, settings: ReaderSettings): FormatContext
@@ -206,11 +241,12 @@ export const printFormatted: {
    * import { pipe } from "effect/Function"
    * import * as O from "effect/Option"
    * import * as Result from "effect/Result"
+   * import { readerTags } from "@beep/locale/LocaleTag"
    * import { asANumber } from "@inventory/data-table/FormatChoice.rules"
    * import { printFormatted, readerSettings, rowContext } from "@inventory/data-table/Formatted.rules"
    *
    * const now = DateTime.makeUnsafe("2024-01-04T10:00:00.000Z")
-   * const printed = printFormatted(asANumber, rowContext({}, readerSettings(now)))({ tag: "Integer", value: "Bolt" })
+   * const printed = printFormatted(asANumber, rowContext({}, readerSettings(now, readerTags.english)))({ tag: "Integer", value: "Bolt" })
    * pipe(printed, Result.getFailure, O.map((refusal) => refusal.reason)) // => O.some("NotItsValue")
    * ```
    */
@@ -223,11 +259,12 @@ export const printFormatted: {
    * ```ts
    * import * as DateTime from "effect/DateTime"
    * import * as Result from "effect/Result"
+   * import { readerTags } from "@beep/locale/LocaleTag"
    * import { asANumber } from "@inventory/data-table/FormatChoice.rules"
    * import { printFormatted, readerSettings, rowContext } from "@inventory/data-table/Formatted.rules"
    *
    * const now = DateTime.makeUnsafe("2024-01-04T10:00:00.000Z")
-   * printFormatted({ tag: "Integer", value: 1234 }, asANumber, rowContext({}, readerSettings(now))) // => Result.succeed("1,234")
+   * printFormatted({ tag: "Integer", value: 1234 }, asANumber, rowContext({}, readerSettings(now, readerTags.english))) // => Result.succeed("1,234")
    * ```
    */
   (cell: TypedValue, rule: ValueFormat, context: FormatContext): Result.Result<string, FormatRefused>
@@ -252,11 +289,12 @@ export const drawFormatted: {
    *
    * ```ts
    * import * as DateTime from "effect/DateTime"
+   * import { readerTags } from "@beep/locale/LocaleTag"
    * import { asANumber } from "@inventory/data-table/FormatChoice.rules"
    * import { drawFormatted, readerSettings, rowContext } from "@inventory/data-table/Formatted.rules"
    *
    * const now = DateTime.makeUnsafe("2024-01-04T10:00:00.000Z")
-   * drawFormatted(asANumber, rowContext({}, readerSettings(now)))({ tag: "Boolean", value: true })._tag // => "Refused"
+   * drawFormatted(asANumber, rowContext({}, readerSettings(now, readerTags.english)))({ tag: "Boolean", value: true })._tag // => "Refused"
    * ```
    */
   (rule: ValueFormat, context: FormatContext): (cell: TypedValue) => Drawn
@@ -267,11 +305,12 @@ export const drawFormatted: {
    *
    * ```ts
    * import * as DateTime from "effect/DateTime"
+   * import { readerTags } from "@beep/locale/LocaleTag"
    * import { asANumber } from "@inventory/data-table/FormatChoice.rules"
    * import { drawFormatted, readerSettings, rowContext } from "@inventory/data-table/Formatted.rules"
    *
    * const now = DateTime.makeUnsafe("2024-01-04T10:00:00.000Z")
-   * drawFormatted({ tag: "Integer", value: 1234 }, asANumber, rowContext({}, readerSettings(now)))._tag // => "Shown"
+   * drawFormatted({ tag: "Integer", value: 1234 }, asANumber, rowContext({}, readerSettings(now, readerTags.english)))._tag // => "Shown"
    * ```
    */
   (cell: TypedValue, rule: ValueFormat, context: FormatContext): Drawn
@@ -343,6 +382,7 @@ export const everyDigit: {
    * import * as BigDecimal from "effect/BigDecimal"
    * import * as DateTime from "effect/DateTime"
    * import * as Result from "effect/Result"
+   * import { readerTags } from "@beep/locale/LocaleTag"
    * import { NumberFormat, NumberFormatOptions, ValueFormat } from "@beep/table-schema/ValueFormat"
    * import { FormatInput, formatValue } from "@beep/table-schema/ValueFormatBehavior"
    * import { everyDigit, readerSettings, rowContext } from "@inventory/data-table/Formatted.rules"
@@ -353,7 +393,7 @@ export const everyDigit: {
    *   format: NumberFormat.cases.Standard.make({ baseFormatOptions: NumberFormatOptions.make({}) })
    * })
    * const rule = everyDigit(plain, total)
-   * formatValue(total, rule, rowContext({}, readerSettings(now))) // => Result.succeed("20,580.0011")
+   * formatValue(total, rule, rowContext({}, readerSettings(now, readerTags.english))) // => Result.succeed("20,580.0011")
    * ```
    */
   (rule: ValueFormat, value: FormatInput): ValueFormat
@@ -403,47 +443,50 @@ export const everyDigit: {
 })
 
 /**
- * Draws a total through a rule at a moment: the value of the data type it is drawn as, every digit it holds kept
- * ({@link everyDigit}), and the one unit its rows share as every sibling the rule reads, since a total has no row.
+ * Draws a total through a rule for a reader at a moment: the value of the data type it is drawn as, every digit it
+ * holds kept ({@link everyDigit}), and the one unit its rows share as every sibling the rule reads, since a total has
+ * no row.
  *
  * @category formatting
  */
 export const drawTotalFormatted: {
   /**
-   * Data-last: the rule, the unit and the moment first, for drawing each total.
+   * Data-last: the rule, the unit and the reader's settings first, for drawing each total.
    *
    * **Example** (A list has no total to print)
    *
    * ```ts
    * import * as DateTime from "effect/DateTime"
    * import * as O from "effect/Option"
+   * import { readerTags } from "@beep/locale/LocaleTag"
    * import { asANumber } from "@inventory/data-table/FormatChoice.rules"
-   * import { drawTotalFormatted } from "@inventory/data-table/Formatted.rules"
+   * import { drawTotalFormatted, readerSettings } from "@inventory/data-table/Formatted.rules"
    *
-   * const now = DateTime.makeUnsafe("2024-01-04T10:00:00.000Z")
-   * drawTotalFormatted(asANumber, O.none(), now)({ tag: "Array", value: [] })._tag // => "Refused"
+   * const reading = readerSettings(DateTime.makeUnsafe("2024-01-04T10:00:00.000Z"), readerTags.english)
+   * drawTotalFormatted(asANumber, O.none(), reading)({ tag: "Array", value: [] })._tag // => "Refused"
    * ```
    */
-  (rule: ValueFormat, unit: O.Option<string>, now: DateTime.Utc): (cell: TypedValue) => Drawn
+  (rule: ValueFormat, unit: O.Option<string>, reading: ReaderSettings): (cell: TypedValue) => Drawn
   /**
-   * Data-first: the total, the rule, the unit and the moment.
+   * Data-first: the total, the rule, the unit and the reader's settings.
    *
    * **Example** (Draw a sum through a number's rule)
    *
    * ```ts
    * import * as DateTime from "effect/DateTime"
    * import * as O from "effect/Option"
+   * import { readerTags } from "@beep/locale/LocaleTag"
    * import { asANumber } from "@inventory/data-table/FormatChoice.rules"
-   * import { drawTotalFormatted } from "@inventory/data-table/Formatted.rules"
+   * import { drawTotalFormatted, readerSettings } from "@inventory/data-table/Formatted.rules"
    *
-   * const now = DateTime.makeUnsafe("2024-01-04T10:00:00.000Z")
-   * drawTotalFormatted({ tag: "Integer", value: 1234 }, asANumber, O.none(), now)._tag // => "Shown"
+   * const reading = readerSettings(DateTime.makeUnsafe("2024-01-04T10:00:00.000Z"), readerTags.english)
+   * drawTotalFormatted({ tag: "Integer", value: 1234 }, asANumber, O.none(), reading)._tag // => "Shown"
    * ```
    */
-  (cell: TypedValue, rule: ValueFormat, unit: O.Option<string>, now: DateTime.Utc): Drawn
-} = dual(4, (cell: TypedValue, rule: ValueFormat, unit: O.Option<string>, now: DateTime.Utc): Drawn =>
+  (cell: TypedValue, rule: ValueFormat, unit: O.Option<string>, reading: ReaderSettings): Drawn
+} = dual(4, (cell: TypedValue, rule: ValueFormat, unit: O.Option<string>, reading: ReaderSettings): Drawn =>
   O.match(formatInputOf(cell.tag, cell.value), {
     onNone: () => Drawn.Refused({ reason: "NotItsValue", text: `${cell.value}` }),
-    onSome: (input) => drawFormatted(cell, everyDigit(rule, input), { ...readerSettings(now), sibling: () => unit })
+    onSome: (input) => drawFormatted(cell, everyDigit(rule, input), { ...reading, sibling: () => unit })
   })
 )

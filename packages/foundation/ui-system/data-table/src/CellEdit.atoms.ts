@@ -14,7 +14,6 @@
  */
 
 import * as A from "effect/Array"
-import type * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { dual, memoize } from "effect/Function"
 import * as HashMap from "effect/HashMap"
@@ -28,6 +27,8 @@ import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { perKey } from "@beep/browser/PerKey"
+import * as English from "@beep/locale/English"
+import type { LocaleTag } from "@beep/locale/LocaleTag"
 import type { Revision } from "@beep/table-schema/Edit"
 import {
   CellAt,
@@ -66,6 +67,8 @@ import { editorOf } from "./EditPolicy.rules.ts"
 import type { ColumnReading, EditReading, ReadColumn } from "./EditReading.rules.ts"
 import { boxTextOf, readingOf, rowValueOf } from "./EditReading.rules.ts"
 import { checkWords, unreadWords } from "./EditWords.data.ts"
+import type { ReaderSettings } from "./Formatted.rules.ts"
+import { readerSettings } from "./Formatted.rules.ts"
 import { rowKeyOfLine } from "./GridMove.rules.ts"
 import type { Kit } from "./Kit.rules.ts"
 import type { Metadata } from "./Metadata.rules.ts"
@@ -110,6 +113,8 @@ export interface CellEditConfig<Row> {
   readonly write: Atom.Atom<AsyncResult.AsyncResult<O.Option<TableWrite<Row>>, unknown>>
   readonly rowKey: (row: Row) => string
   readonly titleOf: (row: Row) => string
+  /** The reader's language: an edit's line says its values in it, as the cells write them. */
+  readonly locale: Atom.Atom<LocaleTag>
   /** What a box shows beside what is typed, by the row: "$" before a cost, a quantity's unit after it. */
   readonly addons: {
     (row: Row): (property: string) => BoxAddons
@@ -460,7 +465,8 @@ export const cellEditKit = <Row>(config: CellEditConfig<Row>): Atom.Atom<CellEdi
       Blank: () => queryWords.notSet,
       NotOwn: ({ shown }) => shown,
       Boolean: ({ value: held }) => wordsOf(column, held),
-      Integer: ({ value: held }) => formatWhole(held),
+      // The box is typed in English, so its words are too.
+      Integer: ({ value: held }) => formatWhole(held, English.formatters),
       Decimal: () => boxTextIn(column, value),
       Date: () => boxTextIn(column, value),
       String: ({ value: held }) =>
@@ -480,8 +486,10 @@ export const cellEditKit = <Row>(config: CellEditConfig<Row>): Atom.Atom<CellEdi
       // The rows the source has given, none until it answers.
       const rowsNow = (): O.Option<ReadonlyArray<Row>> => AsyncResult.value(registry.get(config.rows))
       const writeNow = (): O.Option<TableWrite<Row>> => registry.get(config.write).pipe(AsyncResult.value, O.flatten)
-      // The time from the table's clock, none until its first reading answers.
-      const nowOf = (): O.Option<DateTime.Utc> => AsyncResult.value(registry.get(clock))
+      // The reader's settings: the time from the table's clock, none until its first reading answers, and the reader's
+      // language.
+      const readingOf = (): O.Option<ReaderSettings> =>
+        registry.get(clock).pipe(AsyncResult.value, O.map(readerSettings(registry.get(config.locale))))
       const rowOf = (key: string): O.Option<Row> =>
         O.flatMap(rowsNow(), (rows) => A.findFirst(rows, (row) => config.rowKey(row) === key))
       // Each record's name as it was when its editor opened: a record removed since is still named.
@@ -503,8 +511,8 @@ export const cellEditKit = <Row>(config: CellEditConfig<Row>): Atom.Atom<CellEdi
         (value: EditValue, row: RecordKey): (column: ResolvedColumn<Row>) => Spoken
         (column: ResolvedColumn<Row>, value: EditValue, row: RecordKey): Spoken
       } = dual(3, (column: ResolvedColumn<Row>, value: EditValue, row: RecordKey): Spoken =>
-        O.all({ found: rowOf(row), now: nowOf() }).pipe(
-          O.flatMap(({ found, now }) => cellSentence(column, found, value, now)),
+        O.all({ found: rowOf(row), reading: readingOf() }).pipe(
+          O.flatMap(({ found, reading }) => cellSentence(column, found, value, reading)),
           O.match({
             onSome: (text) => Spoken.cases.InSentence.make({ text }),
             onNone: () => Spoken.cases.InBox.make({})

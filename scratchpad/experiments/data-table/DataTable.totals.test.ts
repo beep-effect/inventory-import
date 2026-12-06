@@ -16,6 +16,7 @@ import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 import type * as React from "react"
 import * as ReactDOMServer from "react-dom/server"
+import { readerSettings } from "@inventory/data-table/Formatted.rules"
 
 import { itemsMetadata, itemsSearch, itemsTable, itemsWords } from "./DataTable.data.tsx"
 import { itemsDerived } from "./ItemsDerived.data.ts"
@@ -34,6 +35,7 @@ import { SummaryRequest, TotalRequest, TotalValue } from "@beep/table-schema/Tot
 
 // The moment every cell is drawn at.
 const now = DateTime.makeUnsafe("2024-01-04T10:00:00.000Z")
+const reading = readerSettings(now, readerTags.english)
 
 // What a drawn cell reads, its tags left out: a plain-text cell carries its text on hover too.
 const textOf = (element: React.ReactElement): string =>
@@ -216,7 +218,7 @@ layer(scratchItemsLayer)("the totals against the oracle", (it) => {
 describe("a total drawn in its column's money", () => {
   const unitCost = O.getOrThrow(A.findFirst(table.columns, (column) => column.property.name === "unitCost"))
   const drawnText = (value: BigDecimal.BigDecimal) =>
-    Drawn.$match(unitCost.drawTotal(value, "Decimal", O.none(), O.none(), now), {
+    Drawn.$match(unitCost.drawTotal(value, "Decimal", O.none(), O.none(), reading), {
       Blank: () => "BLANK",
       Missing: () => "MISSING",
       Shown: ({ element }) => textOf(element),

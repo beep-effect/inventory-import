@@ -14,6 +14,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import * as English from "@beep/locale/English"
+import type * as Formatters from "@beep/locale/Formatters"
 import { Currency, NumberOptions, NumberStyle } from "@beep/locale/Formatters"
 import { NumericKind, PropertyTypeKind } from "@beep/table-schema/DataTypeValues"
 import type { PropertyType } from "@beep/table-schema/Property"
@@ -25,9 +26,6 @@ import { readLowerCased } from "./Text.rules.ts"
 import { Counted } from "./values/Counted.value.ts"
 import { Said } from "./values/Said.value.ts"
 
-// Every cell of the app is written in English.
-const english = English.formatters
-
 // Up to four decimals, as a unit cost has: nothing is rounded.
 const money = NumberOptions.make({
   style: NumberStyle.cases.Currency.make({ code: Currency.Enum.USD }),
@@ -38,14 +36,15 @@ const money = NumberOptions.make({
 // Twenty decimals at most: a whole number shows whole, and a decimal keeps the digits it has.
 const plain = NumberOptions.make({ maximumFractionDigits: O.some(20) })
 
-// A decimal's digits through a format, read from its digits, or the digits as they are where the format refuses.
+// A decimal's digits through a format in the reader's language, read from its digits, or the digits as they are where
+// the format refuses.
 const throughDigits: {
-  (value: BigDecimal.BigDecimal): (options: NumberOptions) => string
-  (options: NumberOptions, value: BigDecimal.BigDecimal): string
+  (value: BigDecimal.BigDecimal, formatters: Formatters.Formatters): (options: NumberOptions) => string
+  (options: NumberOptions, value: BigDecimal.BigDecimal, formatters: Formatters.Formatters): string
 } = dual(
-  2,
-  (options: NumberOptions, value: BigDecimal.BigDecimal): string =>
-    english.number(value, options).pipe(
+  3,
+  (options: NumberOptions, value: BigDecimal.BigDecimal, formatters: Formatters.Formatters): string =>
+    formatters.number(value, options).pipe(
       O.match({
         onNone: () => Said.cases.AsWritten.make({ text: BigDecimal.format(value) }),
         onSome: (text) => Said.cases.InWords.make({ text })
@@ -54,35 +53,159 @@ const throughDigits: {
 )
 
 /**
- * A total of money in US dollars, read from the decimal's digits with every decimal it holds: "$0.00015".
+ * A total of money in US dollars in the reader's language, read from the decimal's digits with every decimal it
+ * holds: "$0.00015".
  *
  * @category formatting
  */
-export const formatMoneyTotal = (value: BigDecimal.BigDecimal): string => english.money(value, Currency.Enum.USD)
+export const formatMoneyTotal: {
+  /**
+   * Data-last: the reader's formatters first, for a pipe from the value.
+   *
+   * **Example** (A total in a pipe)
+   *
+   * ```ts
+   * import * as BigDecimal from "effect/BigDecimal"
+   * import { pipe } from "effect/Function"
+   * import * as English from "@beep/locale/English"
+   * import { formatMoneyTotal } from "@inventory/data-table/CellFormat.rules"
+   *
+   * pipe(BigDecimal.fromStringUnsafe("0.00015"), formatMoneyTotal(English.formatters)) // => "$0.00015"
+   * ```
+   */
+  (formatters: Formatters.Formatters): (value: BigDecimal.BigDecimal) => string
+  /**
+   * Data-first: the value and the reader's formatters.
+   *
+   * **Example** (A total of every digit)
+   *
+   * ```ts
+   * import * as BigDecimal from "effect/BigDecimal"
+   * import * as English from "@beep/locale/English"
+   * import { formatMoneyTotal } from "@inventory/data-table/CellFormat.rules"
+   *
+   * formatMoneyTotal(BigDecimal.fromStringUnsafe("12.5"), English.formatters) // => "$12.50"
+   * ```
+   */
+  (value: BigDecimal.BigDecimal, formatters: Formatters.Formatters): string
+} = dual(2, (value: BigDecimal.BigDecimal, formatters: Formatters.Formatters): string =>
+  formatters.money(value, Currency.Enum.USD)
+)
 
 /**
- * Money in US dollars, read from the decimal's digits: "$874.07", "$1.005", "$12.33".
+ * Money in US dollars in the reader's language, read from the decimal's digits: "$874.07", "$1.005", "$12.33".
  *
  * @category formatting
  */
-export const formatMoney = (value: BigDecimal.BigDecimal): string => throughDigits(money, value)
+export const formatMoney: {
+  /**
+   * Data-last: the reader's formatters first, for a pipe from the value.
+   *
+   * **Example** (Money in a pipe)
+   *
+   * ```ts
+   * import * as BigDecimal from "effect/BigDecimal"
+   * import { pipe } from "effect/Function"
+   * import * as English from "@beep/locale/English"
+   * import { formatMoney } from "@inventory/data-table/CellFormat.rules"
+   *
+   * pipe(BigDecimal.fromStringUnsafe("1.005"), formatMoney(English.formatters)) // => "$1.005"
+   * ```
+   */
+  (formatters: Formatters.Formatters): (value: BigDecimal.BigDecimal) => string
+  /**
+   * Data-first: the value and the reader's formatters.
+   *
+   * **Example** (Money to the cent)
+   *
+   * ```ts
+   * import * as BigDecimal from "effect/BigDecimal"
+   * import * as English from "@beep/locale/English"
+   * import { formatMoney } from "@inventory/data-table/CellFormat.rules"
+   *
+   * formatMoney(BigDecimal.fromStringUnsafe("874.07"), English.formatters) // => "$874.07"
+   * ```
+   */
+  (value: BigDecimal.BigDecimal, formatters: Formatters.Formatters): string
+} = dual(2, (value: BigDecimal.BigDecimal, formatters: Formatters.Formatters): string =>
+  throughDigits(money, value, formatters)
+)
 
 /**
- * A number with thousands separators: "1,234,567". It never rounds: a float keeps its decimals.
+ * A number with thousands separators in the reader's language: "1,234,567". It never rounds: a float keeps its
+ * decimals.
  *
  * @category formatting
  */
-export const formatWhole = (value: number | bigint): string =>
-  P.isBigInt(value) ? throughDigits(plain, BigDecimal.fromBigInt(value)) : english.count(value)
+export const formatWhole: {
+  /**
+   * Data-last: the reader's formatters first, for a pipe from the value.
+   *
+   * **Example** (A whole number in a pipe)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as English from "@beep/locale/English"
+   * import { formatWhole } from "@inventory/data-table/CellFormat.rules"
+   *
+   * pipe(1234567, formatWhole(English.formatters)) // => "1,234,567"
+   * ```
+   */
+  (formatters: Formatters.Formatters): (value: number | bigint) => string
+  /**
+   * Data-first: the value and the reader's formatters.
+   *
+   * **Example** (A big whole number)
+   *
+   * ```ts
+   * import * as English from "@beep/locale/English"
+   * import { formatWhole } from "@inventory/data-table/CellFormat.rules"
+   *
+   * formatWhole(1234567n, English.formatters) // => "1,234,567"
+   * ```
+   */
+  (value: number | bigint, formatters: Formatters.Formatters): string
+} = dual(2, (value: number | bigint, formatters: Formatters.Formatters): string =>
+  P.isBigInt(value) ? throughDigits(plain, BigDecimal.fromBigInt(value), formatters) : formatters.count(value)
+)
 
-/**
- * A calculation's count (Count, Filled, Distinct) as the totals row and a group's subtotal say it: "1,204".
- *
- * @category formatting
- */
 // PT5, not asked: a count is a number of rows, not a value of the column, so it is drawn as a plain whole number with
 // thousands separators, never in the column's format: 155, not $155.00 nor 155 EA.
-export const formatCount = (count: number): string => formatWhole(count)
+/**
+ * A calculation's count (Count, Filled, Distinct) as the totals row and a group's subtotal say it, in the reader's
+ * language: "1,204".
+ *
+ * @category formatting
+ */
+export const formatCount: {
+  /**
+   * Data-last: the reader's formatters first, for a pipe from the value.
+   *
+   * **Example** (A count in a pipe)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as English from "@beep/locale/English"
+   * import { formatCount } from "@inventory/data-table/CellFormat.rules"
+   *
+   * pipe(1204, formatCount(English.formatters)) // => "1,204"
+   * ```
+   */
+  (formatters: Formatters.Formatters): (value: number) => string
+  /**
+   * Data-first: the value and the reader's formatters.
+   *
+   * **Example** (A count)
+   *
+   * ```ts
+   * import * as English from "@beep/locale/English"
+   * import { formatCount } from "@inventory/data-table/CellFormat.rules"
+   *
+   * formatCount(155, English.formatters) // => "155"
+   * ```
+   */
+  (value: number, formatters: Formatters.Formatters): string
+} = dual(2, (value: number, formatters: Formatters.Formatters): string => formatWhole(value, formatters))
 
 /**
  * The fewest digits that read back as the same single-precision number: 1.100000023841858 held in a float is the 1.1
@@ -98,18 +221,79 @@ export const shortestFloat = (value: number): number =>
   })
 
 /**
- * A single-precision number with thousands separators, in its fewest digits: "1.1", not "1.100000023841858".
+ * A single-precision number with thousands separators in the reader's language, in its fewest digits: "1.1", not
+ * "1.100000023841858".
  *
  * @category formatting
  */
-export const formatFloat = (value: number): string => english.count(shortestFloat(value))
+export const formatFloat: {
+  /**
+   * Data-last: the reader's formatters first, for a pipe from the value.
+   *
+   * **Example** (A float in a pipe)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as English from "@beep/locale/English"
+   * import { formatFloat } from "@inventory/data-table/CellFormat.rules"
+   *
+   * pipe(Math.fround(1.1), formatFloat(English.formatters)) // => "1.1"
+   * ```
+   */
+  (formatters: Formatters.Formatters): (value: number) => string
+  /**
+   * Data-first: the value and the reader's formatters.
+   *
+   * **Example** (A float)
+   *
+   * ```ts
+   * import * as English from "@beep/locale/English"
+   * import { formatFloat } from "@inventory/data-table/CellFormat.rules"
+   *
+   * formatFloat(Math.fround(2.5), English.formatters) // => "2.5"
+   * ```
+   */
+  (value: number, formatters: Formatters.Formatters): string
+} = dual(2, (value: number, formatters: Formatters.Formatters): string => formatters.count(shortestFloat(value)))
 
 /**
- * A decimal with thousands separators, read from its digits.
+ * A decimal with thousands separators in the reader's language, read from its digits.
  *
  * @category formatting
  */
-export const formatDecimal = (value: BigDecimal.BigDecimal): string => throughDigits(plain, value)
+export const formatDecimal: {
+  /**
+   * Data-last: the reader's formatters first, for a pipe from the value.
+   *
+   * **Example** (A decimal in a pipe)
+   *
+   * ```ts
+   * import * as BigDecimal from "effect/BigDecimal"
+   * import { pipe } from "effect/Function"
+   * import * as English from "@beep/locale/English"
+   * import { formatDecimal } from "@inventory/data-table/CellFormat.rules"
+   *
+   * pipe(BigDecimal.fromStringUnsafe("1234.5"), formatDecimal(English.formatters)) // => "1,234.5"
+   * ```
+   */
+  (formatters: Formatters.Formatters): (value: BigDecimal.BigDecimal) => string
+  /**
+   * Data-first: the value and the reader's formatters.
+   *
+   * **Example** (A decimal)
+   *
+   * ```ts
+   * import * as BigDecimal from "effect/BigDecimal"
+   * import * as English from "@beep/locale/English"
+   * import { formatDecimal } from "@inventory/data-table/CellFormat.rules"
+   *
+   * formatDecimal(BigDecimal.fromStringUnsafe("0.125"), English.formatters) // => "0.125"
+   * ```
+   */
+  (value: BigDecimal.BigDecimal, formatters: Formatters.Formatters): string
+} = dual(2, (value: BigDecimal.BigDecimal, formatters: Formatters.Formatters): string =>
+  throughDigits(plain, value, formatters)
+)
 
 const isNumeric = S.is(NumericKind)
 

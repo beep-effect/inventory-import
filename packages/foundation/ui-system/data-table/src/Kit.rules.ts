@@ -18,6 +18,7 @@ import * as SchemaAST from "effect/SchemaAST"
 
 import * as React from "react"
 
+import type * as Formatters from "@beep/locale/Formatters"
 import type { GroupingOf, MetricOf } from "@beep/table-schema/AggregationPolicy"
 import { allowedGroupings, allowedMetrics } from "@beep/table-schema/AggregationPolicy"
 import type { PropertyTypeKind } from "@beep/table-schema/DataTypeValues"
@@ -58,6 +59,8 @@ export type Component<Props> = (props: Props) => React.ReactNode
 export interface CellProps<A> {
   readonly value: A
   readonly property: PropertyDescription
+  /** The reader's formatters: a cell writes its numbers, money and dates through them, in the reader's language. */
+  readonly formatters: Formatters.Formatters
 }
 
 /**
@@ -119,10 +122,25 @@ export const Drawn = Data.taggedEnum<Drawn>()
 
 // A cell is drawn as an element, never called as a function, so a cell may use hooks.
 const element: {
-  <A>(value: A, property: PropertyDescription): (cell: Component<CellProps<A>>) => React.ReactElement
-  <A>(cell: Component<CellProps<A>>, value: A, property: PropertyDescription): React.ReactElement
-} = dual(3, <A>(cell: Component<CellProps<A>>, value: A, property: PropertyDescription): React.ReactElement =>
-  React.createElement(cell, { value, property })
+  <A>(
+    value: A,
+    property: PropertyDescription,
+    formatters: Formatters.Formatters
+  ): (cell: Component<CellProps<A>>) => React.ReactElement
+  <A>(
+    cell: Component<CellProps<A>>,
+    value: A,
+    property: PropertyDescription,
+    formatters: Formatters.Formatters
+  ): React.ReactElement
+} = dual(
+  4,
+  <A>(
+    cell: Component<CellProps<A>>,
+    value: A,
+    property: PropertyDescription,
+    formatters: Formatters.Formatters
+  ): React.ReactElement => React.createElement(cell, { value, property, formatters })
 )
 
 // Draws a value through the floor. Generic in `T`, so `entries[tag]` and `isValue[tag]` belong to the same data type
@@ -133,21 +151,29 @@ const drawByDataType: {
   <T extends PropertyTypeKind>(
     tag: T,
     value: unknown,
-    property: PropertyDescription
+    property: PropertyDescription,
+    formatters: Formatters.Formatters
   ): (entries: DataTypeEntries) => Drawn
-  <T extends PropertyTypeKind>(entries: DataTypeEntries, tag: T, value: unknown, property: PropertyDescription): Drawn
-} = dual(
-  4,
   <T extends PropertyTypeKind>(
     entries: DataTypeEntries,
     tag: T,
     value: unknown,
-    property: PropertyDescription
+    property: PropertyDescription,
+    formatters: Formatters.Formatters
+  ): Drawn
+} = dual(
+  5,
+  <T extends PropertyTypeKind>(
+    entries: DataTypeEntries,
+    tag: T,
+    value: unknown,
+    property: PropertyDescription,
+    formatters: Formatters.Formatters
   ): Drawn => {
     const entry: Entry<DecodedValue[T], T> = entries[tag]
     const guard: P.Refinement<unknown, DecodedValue[T]> = isValue[tag]
     return guard(value) && isValueOf(property.definition.dataType)(value)
-      ? Drawn.Shown({ element: element(entry.cell, value, property) })
+      ? Drawn.Shown({ element: element(entry.cell, value, property, formatters) })
       : Drawn.Mismatch({ expected: tag })
   }
 )
@@ -158,30 +184,33 @@ const totalOf: {
     tag: T,
     value: unknown,
     property: PropertyDescription,
-    mismatch: () => Drawn
+    mismatch: () => Drawn,
+    formatters: Formatters.Formatters
   ): (cell: Component<CellProps<DecodedValue[T]>> | undefined) => Drawn
   <T extends PropertyTypeKind>(
     cell: Component<CellProps<DecodedValue[T]>> | undefined,
     tag: T,
     value: unknown,
     property: PropertyDescription,
-    mismatch: () => Drawn
+    mismatch: () => Drawn,
+    formatters: Formatters.Formatters
   ): Drawn
 } = dual(
-  5,
+  6,
   <T extends PropertyTypeKind>(
     cell: Component<CellProps<DecodedValue[T]>> | undefined,
     tag: T,
     value: unknown,
     property: PropertyDescription,
-    mismatch: () => Drawn
+    mismatch: () => Drawn,
+    formatters: Formatters.Formatters
   ): Drawn => {
     const guard: P.Refinement<unknown, DecodedValue[T]> = isValue[tag]
     return O.match(O.fromUndefinedOr(cell), {
       onNone: mismatch,
       onSome: (found) =>
         guard(value) && isValueOf(property.definition.dataType)(value)
-          ? Drawn.Shown({ element: element(found, value, property) })
+          ? Drawn.Shown({ element: element(found, value, property, formatters) })
           : mismatch()
     })
   }
@@ -258,13 +287,17 @@ class ValueEntry {
   readonly #valueEntry = "ValueEntry"
   readonly type: ValueType<unknown, PropertyTypeKind>
   readonly draw: {
-    (property: PropertyDescription, floor: DataTypeEntries): (value: unknown) => Drawn
-    (value: unknown, property: PropertyDescription, floor: DataTypeEntries): Drawn
+    (
+      property: PropertyDescription,
+      floor: DataTypeEntries,
+      formatters: Formatters.Formatters
+    ): (value: unknown) => Drawn
+    (value: unknown, property: PropertyDescription, floor: DataTypeEntries, formatters: Formatters.Formatters): Drawn
   }
   /** Draws a total its value type refuses through the entry's total cell; `Mismatch` when it has none. */
   readonly drawTotal: {
-    (property: PropertyDescription): (value: unknown) => Drawn
-    (value: unknown, property: PropertyDescription): Drawn
+    (property: PropertyDescription, formatters: Formatters.Formatters): (value: unknown) => Drawn
+    (value: unknown, property: PropertyDescription, formatters: Formatters.Formatters): Drawn
   }
   /** `None` when the entry only makes the value type known: the floor of its data type draws and offers. */
   readonly offers: O.Option<Offers>
@@ -280,12 +313,16 @@ class ValueEntry {
   constructor(
     type: ValueType<unknown, PropertyTypeKind>,
     draw: {
-      (property: PropertyDescription, floor: DataTypeEntries): (value: unknown) => Drawn
-      (value: unknown, property: PropertyDescription, floor: DataTypeEntries): Drawn
+      (
+        property: PropertyDescription,
+        floor: DataTypeEntries,
+        formatters: Formatters.Formatters
+      ): (value: unknown) => Drawn
+      (value: unknown, property: PropertyDescription, floor: DataTypeEntries, formatters: Formatters.Formatters): Drawn
     },
     drawTotal: {
-      (property: PropertyDescription): (value: unknown) => Drawn
-      (value: unknown, property: PropertyDescription): Drawn
+      (property: PropertyDescription, formatters: Formatters.Formatters): (value: unknown) => Drawn
+      (value: unknown, property: PropertyDescription, formatters: Formatters.Formatters): Drawn
     },
     offers: O.Option<Offers>,
     problems: ReadonlyArray<ValueTypeProblem>,
@@ -341,8 +378,8 @@ class CellEntry {
    * the row holds every field it reads), otherwise a `Mismatch`.
    */
   readonly draw: {
-    (property: PropertyDescription, row: unknown): (value: unknown) => Drawn
-    (value: unknown, property: PropertyDescription, row: unknown): Drawn
+    (property: PropertyDescription, row: unknown, formatters: Formatters.Formatters): (value: unknown) => Drawn
+    (value: unknown, property: PropertyDescription, row: unknown, formatters: Formatters.Formatters): Drawn
   }
   /** Its words for a value, when it says one in words; `None` for a value its schema does not admit. */
   readonly words: O.Option<(value: unknown) => O.Option<string>>
@@ -352,8 +389,8 @@ class CellEntry {
     valueType: O.Option<ValueTypeApiName>,
     reads: ReadonlyArray<CellRead>,
     draw: {
-      (property: PropertyDescription, row: unknown): (value: unknown) => Drawn
-      (value: unknown, property: PropertyDescription, row: unknown): Drawn
+      (property: PropertyDescription, row: unknown, formatters: Formatters.Formatters): (value: unknown) => Drawn
+      (value: unknown, property: PropertyDescription, row: unknown, formatters: Formatters.Formatters): Drawn
     },
     words: O.Option<(value: unknown) => O.Option<string>>
   ) {
@@ -435,10 +472,18 @@ const valueEntryOf: {
     onNone: () =>
       new ValueEntry(
         type,
-        dual(3, (value: unknown, property: PropertyDescription, floor: DataTypeEntries): Drawn =>
-          is(value) ? drawByDataType(floor, type.dataType, value, property) : mismatch()
+        dual(
+          4,
+          (
+            value: unknown,
+            property: PropertyDescription,
+            floor: DataTypeEntries,
+            formatters: Formatters.Formatters
+          ): Drawn => (is(value) ? drawByDataType(floor, type.dataType, value, property, formatters) : mismatch())
         ),
-        dual(2, (_value: unknown, _property: PropertyDescription): Drawn => mismatch()),
+        dual(3, (_value: unknown, _property: PropertyDescription, _formatters: Formatters.Formatters): Drawn =>
+          mismatch()
+        ),
         O.none(),
         [],
         O.none(),
@@ -472,13 +517,20 @@ const entryOf: {
     const policy = withinPolicy(type.dataType, entry)
     return new ValueEntry(
       type,
-      dual(3, (value: unknown, property: PropertyDescription, _floor: DataTypeEntries): Drawn =>
-        is(value) && isValueOf(property.definition.dataType)(value)
-          ? Drawn.Shown({ element: element(entry.cell, value, property) })
-          : mismatch()
+      dual(
+        4,
+        (
+          value: unknown,
+          property: PropertyDescription,
+          _floor: DataTypeEntries,
+          formatters: Formatters.Formatters
+        ): Drawn =>
+          is(value) && isValueOf(property.definition.dataType)(value)
+            ? Drawn.Shown({ element: element(entry.cell, value, property, formatters) })
+            : mismatch()
       ),
-      dual(2, (value: unknown, property: PropertyDescription): Drawn =>
-        totalOf(entry.total, type.dataType, value, property, mismatch)
+      dual(3, (value: unknown, property: PropertyDescription, formatters: Formatters.Formatters): Drawn =>
+        totalOf(entry.total, type.dataType, value, property, mismatch, formatters)
       ),
       O.some(policy.kept),
       A.map(A.match(policy.dropped, { onEmpty: () => [], onNonEmpty: (offers) => [offers] }), (offers) =>
@@ -540,13 +592,15 @@ const register: {
                 }
               )
             })),
-            dual(3, (drawn: unknown, property: PropertyDescription, row: unknown): Drawn =>
-              isValueOf(property.definition.dataType)(drawn)
-                ? O.match(cell.element(drawn, property, row), {
-                    onNone: mismatch,
-                    onSome: (element) => Drawn.Shown({ element })
-                  })
-                : mismatch()
+            dual(
+              4,
+              (drawn: unknown, property: PropertyDescription, row: unknown, formatters: Formatters.Formatters): Drawn =>
+                isValueOf(property.definition.dataType)(drawn)
+                  ? O.match(cell.element(drawn, property, row, formatters), {
+                      onNone: mismatch,
+                      onSome: (element) => Drawn.Shown({ element })
+                    })
+                  : mismatch()
             ),
             cell.words
           )
@@ -604,10 +658,12 @@ export class Kit<Cells extends CellsShape = {}> {
 
   /** Draws a present value through the floor of its data type: its guard, then its cell, or a `Mismatch`. */
   readonly drawByDataType: {
-    (value: unknown, property: PropertyDescription): (tag: PropertyTypeKind) => Drawn
-    (tag: PropertyTypeKind, value: unknown, property: PropertyDescription): Drawn
-  } = dual(3, (tag: PropertyTypeKind, value: unknown, property: PropertyDescription): Drawn =>
-    drawByDataType(this.byDataType, tag, value, property)
+    (value: unknown, property: PropertyDescription, formatters: Formatters.Formatters): (tag: PropertyTypeKind) => Drawn
+    (tag: PropertyTypeKind, value: unknown, property: PropertyDescription, formatters: Formatters.Formatters): Drawn
+  } = dual(
+    4,
+    (tag: PropertyTypeKind, value: unknown, property: PropertyDescription, formatters: Formatters.Formatters): Drawn =>
+      drawByDataType(this.byDataType, tag, value, property, formatters)
   )
 
   /** The words the floor of a data type says a value in, when it says one in words. */
