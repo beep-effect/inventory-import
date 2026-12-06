@@ -15,7 +15,7 @@ each from `main` as it then is and naming `goals/data-table`. Status is `todo`, 
 | 1 | The schemas package: `@beep/table-schema`, made with `bun run beep create-package table-schema --family foundation --kind modeling`; the pruned port from `scratchpad/experiments/data-table/core`, `TableDefinition`, `DefinitionProblem`, `DefinitionNote`, the table's other schemas, `ColumnAnnotation`, `TableAnnotation` and their `effect/Schema` augmentation moved in, written to every law; the experiment's tests of those files moved with them. Asks where a column's label comes from and how it is said in Spanish | CI green on the pull request with the moved tests; the command quoted in the body; no `react` in its `package.json` | — | doing |
 | 2 | The day's brand: `CalendarDay` in `@beep/schema` carries it, as a source patch in `vendor.json` with its reason; every place that passes a plain string for a day is fixed; the schemas package imports `CalendarDay` and its own `Day` goes | a type test refusing a plain string; `bun run beep vendor check` and CI green; `rg` finds no `Day` brand in the schemas package | 1 | doing |
 | 3 | The table package: `@inventory/data-table`, made with `bun run beep create-package data-table --family ui-system --layer library`; the adapter, the kit, `NamedCell`, the registries, `checkDefinition`, `Table.fromDefinition`, `definitionFromAnnotations`, the interpreter, `TableSource` and `TableWrite`, today's thirteen compositions as primitives, and the editing code (editors, edit log, hold in place) moved in with their tests. Asks whether the table becomes an ARIA grid now that its cells edit, and whether the search box gets a contract free of TanStack | CI green with the moved tests; the command quoted; no TanStack Table or `@tanstack/react-virtual` in its `package.json` | 2 | doing |
-| 4 | People on the new table, read only: its default definition an annotation on its row schema, checked; `ListTable` no longer imported there. Asks the day its page links stop opening a page | a `checkDefinition` test with no problem; a test that no column edits; seen on the preview beside `main` at 1440 by 900 and 390 by 844, the column menu, a facet count, the totals row, a grouping and the Format menu each used and written down; Enter, F2 and a double-click open nothing | 3 | todo |
+| 4 | People on the new table, read only: its default definition an annotation on its row schema, checked; `ListTable` no longer imported there. Asks the day its page links stop opening a page | a `checkDefinition` test with no problem; a test that no column edits; seen on the preview beside `main` at 1440 by 900 and 390 by 844, the column menu, a facet count, the totals row, a grouping and the Format menu each used and written down; Enter, F2 and a double-click open nothing | 3 | doing |
 | 5 | Result on the new table, read only, as step 4 for `packages/catalog/web/src/Result` in place of `RecordsTable` | as step 4, and a fresh import of the messy sample whose five outcomes add up to the rows in the file and match `main`, read on screen | 4 | todo |
 | 6 | Match on the new table, read only, as step 4 for `packages/catalog/web/src/Match` in place of `RecordsTable` | as step 4 | 5 | todo |
 | 7 | The provisional rules and known faults these lists meet: each of the brief's Deferred "Built as provisional" (eleven) and "Known and not yet fixed" (six) is checked against People, Result and Match; each one met is asked of Benjamin and answered in a decision file, or fixed with a test; each one not met is said with the reason (the undo chain's fault, for one, needs a list that edits) | the list below filled, one line each, each line a decision file, a pull request with its test, or "not met" with the reason; CI green | 6 | todo |
@@ -237,6 +237,37 @@ Items and Every type tabs are byte for byte the screenshots taken before; with t
 The tests: the experiment's 973 became 687; per file, every moved test file declares as many tests in the package as
 it did in the experiment (213 declarations in 30 files: 207 moved, 6 added for the grid role, the search and the
 identity), and no file that stayed lost one. The package suite is not run here; it runs in CI.
+
+## Step 4: People
+
+What changed so far:
+
+- The address: `QueryAddressOptions` gains `pageKeys`, the keys with which a link of a list's paged days names a page.
+  Each one a link holds is refused with `page: "3" names a page, and the list no longer has pages`, the rest of the
+  link is still read, and the key is the table's own, so the next write of the query drops it
+  ([decision](../../explorations/data-table/decisions/2026-12-05-a-people-link-that-names-a-page-is-noted-and-the-rest-read.md)).
+  It reuses the table's way of noting an address part it cannot read (`AddressRead.refused`, which `keptQuery`
+  exposes as `refused`). A table that names no page keys leaves them alone, as before. Tested in
+  `test/PageKeys.test.ts`. People will pass `page` and `perPage`, today's two keys.
+
+Searched again for the old table's users: the list in the specification holds, and three users are new since it was
+written. `@inventory/data-table` itself imports `oneTimer` from `@inventory/ui/components/data-table/data-table-state`
+(the filter menu, the range filter, the slider filter); the experiment's `reference/` keeps today's table to compare
+with; the repository CLI names `use-data-table` in two comments only.
+
+Held, waiting on Benjamin:
+
+- An admin's Role column is a role select and an admin's rows have Remove (a button that asks first). The new table
+  has no cell that holds a control: report 09 lists it as C10, "asked of Benjamin", and no decision answers it. The
+  definition (the Role column's cell, a Remove column), the screen and People's tests, which check the select and
+  Remove for an admin, wait on the answer.
+- The screen glue a list needs (the binding of a definition, rows, query, view and facets to the frame, the toolbar,
+  the menus, the address note) is in the experiment (`DerivedTable.binding.ts`, `DerivedTables.bindings.tsx`,
+  `DataTable.screen.tsx`, `DataTableMenus.component.tsx`, `DataTable.atoms.ts`), written over Items. People is the
+  first list to need it outside the experiment, so it moves into the package with this step, as a held list's table
+  that Result and Match reuse.
+
+Not yet seen on screen: nothing of People has moved.
 
 ## Step 7's list
 
