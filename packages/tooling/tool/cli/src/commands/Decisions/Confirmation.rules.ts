@@ -9,7 +9,6 @@ import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 
 import type { Linked } from "./Decisions.schema.ts"
 import { ChoiceKey, ConfirmedDecisions, DecisionState, DecisionsFinding } from "./Decisions.schema.ts"
@@ -49,7 +48,7 @@ export const confirmations = (linked: ReadonlyArray<Linked>) => {
         )
       ]
     }
-    const names = S.decodeUnknownOption(ConfirmedDecisions)(one.fields.confirms)
+    const names = ConfirmedDecisions.decodeUnknownOption(one.fields.confirms)
     if (O.isNone(names) || !one.confirmsQuoted) {
       return [refuse("write a non-empty YAML list of different quoted whole decision paths without .md or #part.")]
     }

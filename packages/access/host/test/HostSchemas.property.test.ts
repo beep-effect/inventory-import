@@ -15,6 +15,8 @@ import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as TestSchema from "effect/testing/TestSchema"
 
+import { UnknownValue } from "@beep/schema/Wire"
+
 import { InvalidAuthBaseUrl } from "@inventory/access-host/AuthOptions"
 import { StagePassword } from "@inventory/access-host/Config"
 import {
@@ -116,7 +118,6 @@ describe("the test account seed", () => {
 })
 
 /** A decoded row as JSON text, as a log line would print it. */
-const printed = S.encodeEffect(S.fromJsonString(S.Unknown))
 
 describe("the sign-in rows' boundary values", () => {
   it.effect(
@@ -137,16 +138,16 @@ describe("the sign-in rows' boundary values", () => {
         createdAt: "2026-11-13T00:00:00.000Z",
         updatedAt: "2026-11-13T00:00:00.000Z"
       }
-      const account = yield* S.decodeEffect(AuthAccountRow)(stored)
+      const account = yield* AuthAccountRow.decodeEffect(stored)
       expect(O.map(account.password, Redacted.value)).toEqual(O.some("salt:hash-hidden"))
       expect(O.map(account.accessToken, Redacted.value)).toEqual(O.some("access-hidden"))
       expect(account.refreshToken).toEqual(O.none())
-      const printedAccount = yield* printed(account)
+      const printedAccount = yield* UnknownValue.FromJson.encodeEffect(account)
       expect(printedAccount).not.toMatch(/hidden/)
-      const encodedAccount = yield* S.encodeEffect(AuthAccountRow)(account)
+      const encodedAccount = yield* AuthAccountRow.encodeEffect(account)
       expect(encodedAccount).toEqual(stored)
 
-      const session = yield* S.decodeEffect(SessionRow)({
+      const session = yield* SessionRow.decodeEffect({
         id: "ses_secret",
         expiresAt: "2026-11-20T00:00:00.000Z",
         token: "token-hidden",
@@ -163,7 +164,7 @@ describe("the sign-in rows' boundary values", () => {
       expect(Redacted.value(session.token)).toBe("token-hidden")
       expect(String(session.token)).not.toMatch(/hidden/)
 
-      const verification = yield* S.decodeEffect(VerificationRow)({
+      const verification = yield* VerificationRow.decodeEffect({
         id: "ver_secret",
         identifier: "reset-password:token-hidden",
         value: "proof-hidden",
@@ -175,10 +176,10 @@ describe("the sign-in rows' boundary values", () => {
         "reset-password:token-hidden",
         "proof-hidden"
       ])
-      const printedVerification = yield* printed(verification)
+      const printedVerification = yield* UnknownValue.FromJson.encodeEffect(verification)
       expect(printedVerification).not.toMatch(/hidden/)
 
-      const user = yield* S.decodeEffect(UserRow)({
+      const user = yield* UserRow.decodeEffect({
         id: "usr_secret",
         name: "Sam Secret",
         username: "sam_hidden",
@@ -195,7 +196,7 @@ describe("the sign-in rows' boundary values", () => {
         banExpires: null
       })
       expect(Redacted.value(user.email)).toBe("sam@hidden.test")
-      const printedUser = yield* printed(user)
+      const printedUser = yield* UnknownValue.FromJson.encodeEffect(user)
       expect(printedUser).not.toMatch(/hidden/)
     })
   )
@@ -204,9 +205,9 @@ describe("the sign-in rows' boundary values", () => {
     "decode rateLimit's last request from milliseconds to a moment and encode it back",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const stored = { id: "rl_1", key: "203.0.113.7/sign-in/email", count: 3, lastRequest: 1_763_000_000_123 }
-      const row = yield* S.decodeEffect(RateLimitRow)(stored)
+      const row = yield* RateLimitRow.decodeEffect(stored)
       expect(DateTime.toEpochMillis(row.lastRequest)).toBe(1_763_000_000_123)
-      const encoded = yield* S.encodeEffect(RateLimitRow)(row)
+      const encoded = yield* RateLimitRow.encodeEffect(row)
       expect(encoded).toEqual(stored)
     })
   )

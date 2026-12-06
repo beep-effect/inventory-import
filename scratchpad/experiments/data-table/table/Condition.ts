@@ -5,6 +5,7 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as S from "effect/Schema"
 
@@ -13,6 +14,9 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
 import { ScalarValue } from "../core/Value/Value.model.ts"
 import { $I } from "../internal/identity.ts"
+
+/** Whether a filter's text is empty or contains only whitespace. */
+export const isBlankText = S.is(S.String.check(S.isPattern(/^\s*$/u)))
 
 /**
  * What a condition asks of a column: today's comparisons (is, is not, contains, does not contain, the four bounds, is
@@ -65,7 +69,25 @@ export declare namespace ConditionOperator {
    *
    * @category type-level
    */
-  export type Encoded = typeof ConditionOperator.Encoded
+  export type Encoded =
+    | "Is"
+    | "IsNot"
+    | "Contains"
+    | "DoesNotContain"
+    | "StartsWith"
+    | "EndsWith"
+    | "Lt"
+    | "Lte"
+    | "Gt"
+    | "Gte"
+    | "Between"
+    | "IsAnyOf"
+    | "IsNoneOf"
+    | "HasAnyOf"
+    | "HasAllOf"
+    | "HasNoneOf"
+    | "IsNotSet"
+    | "IsSet"
 }
 
 /**
@@ -97,7 +119,7 @@ export declare namespace ConditionKind {
    *
    * @category type-level
    */
-  export type Encoded = typeof ConditionKind.Encoded
+  export type Encoded = "Text" | "Number" | "Date" | "Select" | "Boolean" | "List" | "Fields"
 }
 
 /**
@@ -127,7 +149,7 @@ export declare namespace Join {
    *
    * @category type-level
    */
-  export type Encoded = typeof Join.Encoded
+  export type Encoded = "And" | "Or"
 }
 
 /**
@@ -145,7 +167,9 @@ export const NoValueOperator = ConditionOperator.pick(["IsNotSet", "IsSet"]).pip
  * @category models
  */
 export type NoValueOperator = typeof NoValueOperator.Type
-
+export declare namespace NoValueOperator {
+  export type Encoded = "IsNotSet" | "IsSet"
+}
 
 /**
  * The operators that take one value.
@@ -171,7 +195,19 @@ export const OneValueOperator = ConditionOperator.pick([
  * @category models
  */
 export type OneValueOperator = typeof OneValueOperator.Type
-
+export declare namespace OneValueOperator {
+  export type Encoded =
+    | "Is"
+    | "IsNot"
+    | "Contains"
+    | "DoesNotContain"
+    | "StartsWith"
+    | "EndsWith"
+    | "Lt"
+    | "Lte"
+    | "Gt"
+    | "Gte"
+}
 
 /**
  * The operators that take both ends of a range.
@@ -188,14 +224,22 @@ export const TwoValueOperator = ConditionOperator.pick(["Between"]).pipe(
  * @category models
  */
 export type TwoValueOperator = typeof TwoValueOperator.Type
-
+export declare namespace TwoValueOperator {
+  export type Encoded = "Between"
+}
 
 /**
  * The operators that take one or more values chosen from a list.
  *
  * @category models
  */
-export const SeveralValueOperator = ConditionOperator.pick(["IsAnyOf", "IsNoneOf", "HasAnyOf", "HasAllOf", "HasNoneOf"]).pipe(
+export const SeveralValueOperator = ConditionOperator.pick([
+  "IsAnyOf",
+  "IsNoneOf",
+  "HasAnyOf",
+  "HasAllOf",
+  "HasNoneOf"
+]).pipe(
   $I.annotate("SeveralValueOperator", {
     description: "A filter condition's operator that takes one or more values chosen from a list."
   })
@@ -207,6 +251,9 @@ export const SeveralValueOperator = ConditionOperator.pick(["IsAnyOf", "IsNoneOf
  * @category models
  */
 export type SeveralValueOperator = typeof SeveralValueOperator.Type
+export declare namespace SeveralValueOperator {
+  export type Encoded = "IsAnyOf" | "IsNoneOf" | "HasAnyOf" | "HasAllOf" | "HasNoneOf"
+}
 
 const property = PropertyApiName.annotateKey({ description: "The property the condition tests." })
 
@@ -250,6 +297,51 @@ export const Condition = S.TaggedUnion({
  * @category models
  */
 export type Condition = typeof Condition.Type
+
+export declare namespace Condition {
+  export type None = Extract<Condition, { readonly _tag: "None" }>
+  export type One = Extract<Condition, { readonly _tag: "One" }>
+  export type Two = Extract<Condition, { readonly _tag: "Two" }>
+  export type Several = Extract<Condition, { readonly _tag: "Several" }>
+
+  export namespace None {
+    export interface Encoded {
+      readonly _tag: "None"
+      readonly property: PropertyApiName.Encoded
+      readonly operator: NoValueOperator.Encoded
+    }
+  }
+
+  export namespace One {
+    export interface Encoded {
+      readonly _tag: "One"
+      readonly property: PropertyApiName.Encoded
+      readonly operator: OneValueOperator.Encoded
+      readonly value: ScalarValue.Encoded
+    }
+  }
+
+  export namespace Two {
+    export interface Encoded {
+      readonly _tag: "Two"
+      readonly property: PropertyApiName.Encoded
+      readonly operator: TwoValueOperator.Encoded
+      readonly from: ScalarValue.Encoded
+      readonly to: ScalarValue.Encoded
+    }
+  }
+
+  export namespace Several {
+    export interface Encoded {
+      readonly _tag: "Several"
+      readonly property: PropertyApiName.Encoded
+      readonly operator: SeveralValueOperator.Encoded
+      readonly values: A.NonEmptyReadonlyArray<ScalarValue.Encoded>
+    }
+  }
+
+  export type Encoded = None.Encoded | One.Encoded | Two.Encoded | Several.Encoded
+}
 
 /**
  * The values a condition holds, in order: none, one, the two ends, or the values chosen.

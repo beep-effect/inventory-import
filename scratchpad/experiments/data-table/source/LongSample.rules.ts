@@ -5,6 +5,7 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
@@ -81,7 +82,9 @@ export const repeatSample: {
  * @category rules
  */
 export const heldSamples: {
-  (copies: number): (
+  (
+    copies: number
+  ): (
     files: Readonly<Record<FileSample, ReadonlyArray<StoredItem>>>
   ) => Readonly<Record<ItemSample, ReadonlyArray<StoredItem>>>
   (

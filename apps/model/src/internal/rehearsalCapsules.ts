@@ -33,7 +33,9 @@ class RehearsalCapsuleStats extends S.Opaque<RehearsalCapsuleStats, { readonly b
       description: "The stored ciphertext length; none when no part is stored."
     })
   }).pipe($I.annotate("RehearsalCapsuleStats", { description: "The stored extent of one capsule." }))
-) {}
+) {
+  static readonly decodeUnknownOption = S.decodeUnknownOption(RehearsalCapsuleStats)
+}
 
 declare namespace RehearsalCapsuleStats {
   /**
@@ -46,7 +48,6 @@ declare namespace RehearsalCapsuleStats {
     readonly bytes: number | null
   }
 }
-const decodeStats = S.decodeUnknownOption(RehearsalCapsuleStats)
 
 // Ciphertext is ASCII. Keeping it outside Workflow input/output also covers objects larger
 // than the provider's 1 MiB event limit. These two buffers have no application bindings.
@@ -75,7 +76,7 @@ const partCount: {
         .first()
     )
     // No row, no stored bytes or a part count that disagrees with the stored length all mean an incomplete capsule.
-    const complete = decodeStats(row).pipe(
+    const complete = RehearsalCapsuleStats.decodeUnknownOption(row).pipe(
       O.flatMap(({ parts, bytes }) =>
         bytes.pipe(
           O.filter((stored) => stored > 0 && stored <= maxCapsuleBytes && parts === Math.ceil(stored / partSize)),

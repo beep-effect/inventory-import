@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import { dual, flow, pipe } from "effect/Function"
 import * as O from "effect/Option"
@@ -13,6 +14,7 @@ import * as Str from "effect/String"
 import { PropertyType } from "../core/Property/Property.model.ts"
 import type { Metadata, PropertyReader } from "./Metadata.ts"
 import type { ResolvedColumn } from "./Resolve.ts"
+import { saidOf } from "./Said.ts"
 
 // Text matches with capitals and accents ignored, and no further (decision
 // text-matches-with-capitals-and-accents-ignored): both sides are decomposed (NFD), their combining marks removed and
@@ -42,10 +44,8 @@ export const fold = (locale: string): ((text: string) => string) =>
 export const wordsOf: {
   (locale: string): (text: string) => ReadonlyArray<string>
   (text: string, locale: string): ReadonlyArray<string>
-} = dual(
-  2,
-  (text: string, locale: string): ReadonlyArray<string> =>
-    pipe(Str.trim(text), Str.split(/\s+/u), A.filter(Str.isNonEmpty), A.map(fold(locale)))
+} = dual(2, (text: string, locale: string): ReadonlyArray<string> =>
+  pipe(text, Str.split(/\s+/u), A.filter(Str.isNonEmpty), A.map(fold(locale)))
 )
 
 /**
@@ -70,9 +70,17 @@ export const searchColumn = <Row, A>(column: {
   readonly reader: PropertyReader<Row, A>
   readonly words?: (stored: string) => string
 }): SearchColumn<Row> => {
-  const words = column.words ?? ((stored: string) => stored)
+  const words = O.fromUndefinedOr(column.words)
   return {
-    texts: (row) => O.match(column.reader.value(row), { onNone: A.empty<string>, onSome: flow(textsOf, A.map(words)) })
+    texts: (row) =>
+      O.match(column.reader.value(row), {
+        onNone: A.empty<string>,
+        onSome: (value) =>
+          O.match(words, {
+            onNone: () => textsOf(value),
+            onSome: (say) => A.map(textsOf(value), say)
+          })
+      })
   }
 }
 
@@ -88,20 +96,28 @@ export const matchesSearch: {
     locale: string
   ): (words: ReadonlyArray<string>) => (row: Row) => boolean
   <Row>(words: ReadonlyArray<string>, columns: ReadonlyArray<SearchColumn<Row>>, locale: string): (row: Row) => boolean
-} = dual(3, <Row>(
-  words: ReadonlyArray<string>,
-  columns: ReadonlyArray<SearchColumn<Row>>,
-  locale: string
-): ((row: Row) => boolean) => {
-  if (A.isReadonlyArrayEmpty(words)) {
-    return () => true
+} = dual(
+  3,
+  <Row>(
+    words: ReadonlyArray<string>,
+    columns: ReadonlyArray<SearchColumn<Row>>,
+    locale: string
+  ): ((row: Row) => boolean) => {
+    if (A.isReadonlyArrayEmpty(words)) {
+      return () => true
+    }
+    const folded = fold(locale)
+    return (row) => {
+      const haystack = folded(
+        A.join(
+          A.flatMap(columns, (column) => column.texts(row)),
+          " "
+        )
+      )
+      return A.every(words, (word) => Str.includes(word)(haystack))
+    }
   }
-  const folded = fold(locale)
-  return (row) => {
-    const haystack = folded(A.join(A.flatMap(columns, (column) => column.texts(row)), " "))
-    return A.every(words, (word) => Str.includes(word)(haystack))
-  }
-})
+)
 
 const isText = (type: PropertyType): boolean =>
   PropertyType.matchOrElse(
@@ -110,9 +126,6 @@ const isText = (type: PropertyType): boolean =>
     () => false
   )
 
-// The search box reads the table's named columns that hold text, or a list of texts, each as the person reads it (in
-// the owner's words where the column gives them, else as stored), as
-// decisions/2026-12-04-search-reads-the-text-columns-as-shown.md says.
 /**
  * The columns a table's search box reads: each named column of text or of a list of texts, in the owner's words where
  * the column gives them.
@@ -130,8 +143,7 @@ export const searchColumnsOf = <Row>(table: {
           O.map((reader) =>
             searchColumn({
               reader,
-              words: (stored: string) =>
-                column.words.pipe(O.flatMap(say => say(stored)), O.getOrElse(() => stored))
+              words: (stored: string) => saidOf(column, stored).text
             })
           ),
           O.toArray

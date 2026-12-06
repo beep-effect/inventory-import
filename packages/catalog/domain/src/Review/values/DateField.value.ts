@@ -4,6 +4,10 @@
  * @packageDocumentation
  */
 
+import * as S from "effect/Schema"
+
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { Field } from "@inventory/catalog-contract/values/Field.value"
 
 import { $I } from "../../internal/identity.ts"
@@ -19,7 +23,10 @@ import { $I } from "../../internal/identity.ts"
  */
 // literal-case: These members mirror the stored item field names.
 export const DateField = Field.pick(["firstReceivedOn", "discontinuedOn"]).pipe(
-  $I.annotate("DateField", { description: "The fields of an item that read as calendar dates." })
+  $I.annotate("DateField", { description: "The fields of an item that read as calendar dates." }),
+  withStatics((schema) => ({
+    decodeUnknownOption: S.decodeUnknownOption(schema)
+  }))
 )
 export type DateField = typeof DateField.Type
 export declare namespace DateField {

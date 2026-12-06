@@ -7,14 +7,10 @@
  *
  * @packageDocumentation
  */
-import * as Atom from "effect/reactivity/Atom"
 
 import { ListTable } from "@inventory/ui/ListTable.component"
 
-import { todaysColumns } from "./TodaysColumns.data.tsx"
-import { todaysRows } from "./TodaysTable.atoms.ts"
-
-const columnsAtom = Atom.make(todaysColumns)
+import { columns, todaysRows } from "./TodaysTable.atoms.ts"
 
 /**
  * Today's table over the selected sample's rows.
@@ -29,7 +25,7 @@ export const TodaysTable = () => (
     </p>
     <ListTable
       caption="Items, today's table"
-      columns={columnsAtom}
+      columns={columns}
       rows={todaysRows}
       rowKey={(row) => row.id}
       empty="No items yet."

@@ -18,6 +18,7 @@ import * as Str from "effect/String"
 import type { ColumnDef, RowData } from "@tanstack/react-table"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { stringify } from "@inventory/ui/Json.rules"
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
@@ -346,9 +347,13 @@ class ConfigInputKey extends S.Opaque<ConfigInputKey, { readonly brand: unique s
       description: "A data table's config input and its columns' configs, as its key holds them."
     })
   )
-) {}
-
-const decodeConfigInputKey = S.decodeResult(S.fromJsonString(ConfigInputKey))
+) {
+  static readonly FromJson = S.fromJsonString(ConfigInputKey).pipe(
+    withStatics((codec) => ({
+      decodeResult: S.decodeResult(codec)
+    }))
+  )
+}
 
 /**
  * Reconstruct a table configuration from its encoded key.
@@ -358,7 +363,7 @@ const decodeConfigInputKey = S.decodeResult(S.fromJsonString(ConfigInputKey))
 export function createConfigFromInputKey(key: string) {
   // The key is only ever written by `getConfigInputKey`; one it did not write throws, as `JSON.parse` threw.
   const options: DataTableConfigOptions<DataTableColumnConfigs> = Result.getOrThrowWith(
-    decodeConfigInputKey(key),
+    ConfigInputKey.FromJson.decodeResult(key),
     identity
   )
   return createDataTableConfig(options)

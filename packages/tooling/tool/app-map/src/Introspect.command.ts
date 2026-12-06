@@ -16,6 +16,7 @@ import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { examplesAt } from "@beep/cli-help/Mount"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { IntrospectError, introspect, recordKind } from "./Introspect.task.ts"
 import { IntrospectionRecord } from "./Introspection.schema.ts"
@@ -23,13 +24,13 @@ import { SecretReader } from "./SecretReader.service.ts"
 import { readTarget } from "./TargetFile.task.ts"
 
 const { example } = examplesAt("bun run beep map")
-const summary = S.fromJsonString(
+const SummaryFromJson = S.fromJsonString(
   S.Struct({
     file: S.String.pipe(S.annotateKey({ description: "Where the record is kept" })),
     outcome: S.String.pipe(S.annotateKey({ description: "The kind of record kept" })),
     date: S.String.pipe(S.annotateKey({ description: "When the record was written" }))
   })
-)
+).pipe(withStatics((codec) => ({ encodeEffect: S.encodeEffect(codec) })))
 
 /**
  * Send one introspection request to the target and keep the answer or the refusal with its date.
@@ -62,7 +63,7 @@ export const introspectCommand = Command.make(
     const kept = yield* introspect({ ...read, endpoint, token }).pipe(
       Effect.provide([FetchHttpClient.layer, SecretReader.layerOp])
     )
-    const said = yield* S.encodeEffect(summary)({
+    const said = yield* SummaryFromJson.encodeEffect({
       file: kept.file,
       outcome: recordKind(kept.record),
       date: kept.record.date

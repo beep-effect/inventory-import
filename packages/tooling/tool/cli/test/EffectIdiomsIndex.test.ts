@@ -25,6 +25,8 @@ import * as SemVer from "effect/SemVer"
 import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
 
+import { UnknownValue } from "@beep/schema/Wire"
+
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import type { EffectIdiomsError } from "../src/commands/EffectIdioms/EffectIdioms.errors.ts"
@@ -35,8 +37,7 @@ import {
   EffectInstalledModules,
   EffectModuleTables,
   EffectRootManifest,
-  TableProblem,
-  tableProblemSentence
+  TableProblem
 } from "../src/commands/EffectIdioms/EffectIdioms.schema.ts"
 import {
   classifyEffectModules,
@@ -61,7 +62,7 @@ import {
   EFFECT_MODULE_TABLES
 } from "../src/commands/EffectIdioms/EffectModuleNeeds.data.ts"
 import type { IdiomIndexDrift } from "../src/commands/IdiomIndex/IdiomIndex.schema.ts"
-import { IdiomIndexFile, idiomIndexDriftWords } from "../src/commands/IdiomIndex/IdiomIndex.schema.ts"
+import { IdiomIndexDriftChange, IdiomIndexFile } from "../src/commands/IdiomIndex/IdiomIndex.schema.ts"
 
 const STUB_EXPORTS = {
   ".": "./dist/index.js",
@@ -74,9 +75,8 @@ const STUB_EXPORTS = {
   "./a*b*": "./dist/never.js"
 }
 
-const encodeJson = S.encodeEffect(S.fromJsonString(S.Unknown))
-
-const fileText = (content: unknown) => (P.isString(content) ? Effect.succeed(content) : encodeJson(content))
+const fileText = (content: unknown) =>
+  P.isString(content) ? Effect.succeed(content) : UnknownValue.FromJson.encodeEffect(content)
 
 const STUB_DIST = [
   "index.js",
@@ -175,7 +175,8 @@ const failureMessage = <A, R>(effect: Effect.Effect<A, { readonly message: strin
     Effect.map((error) => error.message)
   )
 
-const driftView = (drift: IdiomIndexDrift): string => `${drift.file} ${idiomIndexDriftWords(drift.change)}`
+const driftView = (drift: IdiomIndexDrift): string =>
+  `${drift.file} ${IdiomIndexDriftChange.idiomIndexDriftWords(drift.change)}`
 
 const VERSION = SemVer.make({ major: 4, minor: 1, patch: 7 })
 
@@ -201,7 +202,7 @@ describe("effect module index helpers", () => {
   it.effect(
     "resolves exact keys, the most specific pattern and private targets",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const { exports } = yield* S.decodeEffect(EffectRootManifest)({ version: "4.1.7", exports: STUB_EXPORTS })
+      const { exports } = yield* EffectRootManifest.decodeEffect({ version: "4.1.7", exports: STUB_EXPORTS })
       assertSome(resolvePackageExport(exports, "./Schedule"), "./dist/Schedule.js")
       assertSome(resolvePackageExport(exports, "./sub/Leaf"), "./dist/sub/Leaf.js")
       assertSome(resolvePackageExport(exports, "./Exact"), "./dist/Elsewhere.js")
@@ -221,7 +222,10 @@ describe("effect module index helpers", () => {
       overlay: { "effect/A": "@beep/a", "effect/C": "@beep/c", "effect/Gone": "@beep/gone" }
     })
     expect(
-      A.map(effectModuleTableProblems(installedOf(["effect/A", "effect/B", "effect/C"]), tables), tableProblemSentence)
+      A.map(
+        effectModuleTableProblems(installedOf(["effect/A", "effect/B", "effect/C"]), tables),
+        TableProblem.tableProblemSentence
+      )
     ).toEqual([
       "unplaced: effect/C is in neither the needs nor the exclusion table",
       "doubled: effect/B is in both the needs and the exclusion table",

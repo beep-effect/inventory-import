@@ -5,6 +5,7 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
 import * as DateTime from "effect/DateTime"
@@ -16,19 +17,19 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Tuple from "effect/Tuple"
 
+import * as Formatters from "@beep/locale/Formatters"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../../internal/identity.ts"
 import type { PropertyApiName } from "../Identifier/Identifier.model.ts"
 import { Day } from "../Value/Value.model.ts"
-import { NumberFormat } from "./ValueFormat.model.ts"
-import type {
+import type { NumberFormatDuration, NumberFormatOptions, ValueFormat } from "./ValueFormat.model.ts"
+import {
   DatetimeFormat,
   DatetimeTimezone,
-  NumberFormatDuration,
-  NumberFormatOptions,
-  PropertyOrConstant,
-  ValueFormat
+  DurationFormatStyle,
+  NumberFormat,
+  PropertyOrConstant
 } from "./ValueFormat.model.ts"
 import { ValueFormat as ValueFormatSchema } from "./ValueFormat.model.ts"
 import { DatetimePreset } from "./ValueFormat.values.ts"
@@ -49,7 +50,13 @@ export class NumberInput extends S.Opaque<NumberInput, { readonly brand: unique 
     type: S.tag("Number"),
     value: S.BigDecimal.annotateKey({ description: "The number, exactly." })
   }).pipe($I.annotate("NumberInput", { description: "A number to print, held exactly as a decimal." }))
-) {
+) {}
+
+export declare namespace NumberInput {
+  export interface Encoded {
+    readonly type: "Number"
+    readonly value: BigDecimal.BigDecimal
+  }
 }
 
 /**
@@ -62,7 +69,13 @@ export class DayInput extends S.Opaque<DayInput, { readonly brand: unique symbol
     type: S.tag("Day"),
     value: Day.annotateKey({ description: "The day, year-month-day." })
   }).pipe($I.annotate("DayInput", { description: "A day on the calendar to print." }))
-) {
+) {}
+
+export declare namespace DayInput {
+  export interface Encoded {
+    readonly type: "Day"
+    readonly value: Day.Encoded
+  }
 }
 
 /**
@@ -75,7 +88,13 @@ export class InstantInput extends S.Opaque<InstantInput, { readonly brand: uniqu
     type: S.tag("Instant"),
     value: S.DateTimeUtc.annotateKey({ description: "The instant." })
   }).pipe($I.annotate("InstantInput", { description: "An instant to print." }))
-) {
+) {}
+
+export declare namespace InstantInput {
+  export interface Encoded {
+    readonly type: "Instant"
+    readonly value: DateTime.Utc
+  }
 }
 
 /**
@@ -88,7 +107,13 @@ export class FlagInput extends S.Opaque<FlagInput, { readonly brand: unique symb
     type: S.tag("Flag"),
     value: S.Boolean.annotateKey({ description: "The yes or no." })
   }).pipe($I.annotate("FlagInput", { description: "A yes or no to print." }))
-) {
+) {}
+
+export declare namespace FlagInput {
+  export interface Encoded {
+    readonly type: "Flag"
+    readonly value: boolean
+  }
 }
 
 /**
@@ -101,7 +126,13 @@ export class TextInput extends S.Opaque<TextInput, { readonly brand: unique symb
     type: S.tag("Text"),
     value: S.String.annotateKey({ description: "The text." })
   }).pipe($I.annotate("TextInput", { description: "A text to print." }))
-) {
+) {}
+
+export declare namespace TextInput {
+  export interface Encoded {
+    readonly type: "Text"
+    readonly value: string
+  }
 }
 
 /**
@@ -113,7 +144,9 @@ export const FormatInput = FormatInputKind.mapMembers(() =>
   Tuple.make(NumberInput, DayInput, InstantInput, FlagInput, TextInput)
 ).pipe(
   S.toTaggedUnion("type"),
-  $I.annotate("FormatInput", { description: "What a formatting rule prints: a number, a day, an instant, a flag, a text." })
+  $I.annotate("FormatInput", {
+    description: "What a formatting rule prints: a number, a day, an instant, a flag, a text."
+  })
 )
 
 /**
@@ -122,6 +155,14 @@ export const FormatInput = FormatInputKind.mapMembers(() =>
  * @category models
  */
 export type FormatInput = typeof FormatInput.Type
+export declare namespace FormatInput {
+  export type Encoded =
+    | NumberInput.Encoded
+    | DayInput.Encoded
+    | InstantInput.Encoded
+    | FlagInput.Encoded
+    | TextInput.Encoded
+}
 
 /**
  * Why a rule could not print a value.
@@ -145,6 +186,17 @@ export const FormatRefusedReason = LiteralKit([
  * @category models
  */
 export type FormatRefusedReason = typeof FormatRefusedReason.Type
+export declare namespace FormatRefusedReason {
+  export type Encoded =
+    | "NotItsValue"
+    | "NotACurrencyCode"
+    | "NotAUnit"
+    | "NotAnInteger"
+    | "NoLabel"
+    | "NoLookup"
+    | "NotAZone"
+    | "BadSettings"
+}
 
 /**
  * A value a rule could not print, with why and the text at fault: a currency code or a unit the locale does not know,
@@ -157,8 +209,7 @@ export class FormatRefused extends S.Opaque<FormatRefused, { readonly brand: uni
     reason: FormatRefusedReason.annotateKey({ description: "Why the rule could not print the value." }),
     text: S.String.annotateKey({ description: "The text at fault: the value, the code, the unit or the zone." })
   }).pipe($I.annotate("FormatRefused", { description: "A value a formatting rule could not print, with why." }))
-) {
-}
+) {}
 
 /**
  * Companion namespace for {@link FormatRefused}.
@@ -207,16 +258,18 @@ export interface FormatContext {
 export const siblingText: {
   (context: FormatContext): (source: PropertyOrConstant) => O.Option<string>
   (source: PropertyOrConstant, context: FormatContext): O.Option<string>
-} = dual(
-  2,
-  (source: PropertyOrConstant, context: FormatContext): O.Option<string> =>
-    source.type === "Constant"
-      ? O.some(source.value)
-      : O.filter(context.sibling(source.propertyApiName), Str.isNonEmpty)
+} = dual(2, (source: PropertyOrConstant, context: FormatContext): O.Option<string> =>
+  PropertyOrConstant.guards.Constant(source)
+    ? O.some(source.value)
+    : O.filter(context.sibling(source.propertyApiName), Str.isNonEmpty)
 )
 
-const refused = (reason: FormatRefusedReason, text: string): Result.Result<string, FormatRefused> =>
+const refused: {
+  (text: string): (reason: FormatRefusedReason) => Result.Result<string, FormatRefused>
+  (reason: FormatRefusedReason, text: string): Result.Result<string, FormatRefused>
+} = dual(2, (reason: FormatRefusedReason, text: string): Result.Result<string, FormatRefused> =>
   Result.fail(FormatRefused.make({ reason, text }))
+)
 
 // -----------------------------------------------------------------------------
 // Numbers
@@ -263,32 +316,55 @@ const intlOptions = (options: NumberFormatOptions): Intl.NumberFormatOptions => 
 
 // A decimal's own digits through Intl, so nothing passes through a float; a negative in parentheses where the rule
 // says. Intl rejecting the settings, the currency or the unit is a refusal of `reason`, never a throw.
-const throughIntl = (
-  value: BigDecimal.BigDecimal,
-  options: NumberFormatOptions,
-  extra: Intl.NumberFormatOptions,
-  context: FormatContext,
-  reason: FormatRefusedReason,
-  fault: string
-): Result.Result<string, FormatRefused> => {
-  const parenthesis = O.getOrElse(options.convertNegativeToParenthesis, () => false) && BigDecimal.isNegative(value)
-  const shown = parenthesis ? BigDecimal.abs(value) : value
-  const digits = BigDecimal.format(shown)
-  return Result.mapError(
-    Result.try(() => {
-      const format = new Intl.NumberFormat(context.locale, { ...intlOptions(options), ...extra })
-      const text = isNumericText(digits) ? format.format(digits) : digits
-      return parenthesis ? `(${text})` : text
-    }),
-    () => FormatRefused.make({ reason, text: fault })
-  )
-}
+const throughIntl: {
+  (
+    options: NumberFormatOptions,
+    extra: Intl.NumberFormatOptions,
+    context: FormatContext,
+    reason: FormatRefusedReason,
+    fault: string
+  ): (value: BigDecimal.BigDecimal) => Result.Result<string, FormatRefused>
+  (
+    value: BigDecimal.BigDecimal,
+    options: NumberFormatOptions,
+    extra: Intl.NumberFormatOptions,
+    context: FormatContext,
+    reason: FormatRefusedReason,
+    fault: string
+  ): Result.Result<string, FormatRefused>
+} = dual(
+  6,
+  (
+    value: BigDecimal.BigDecimal,
+    options: NumberFormatOptions,
+    extra: Intl.NumberFormatOptions,
+    context: FormatContext,
+    reason: FormatRefusedReason,
+    fault: string
+  ): Result.Result<string, FormatRefused> => {
+    const parenthesis = O.contains(options.convertNegativeToParenthesis, true) && BigDecimal.isNegative(value)
+    const shown = parenthesis ? BigDecimal.abs(value) : value
+    const digits = BigDecimal.format(shown)
+    return (
+      isNumericText(digits)
+        ? Formatters.forLanguageTag(context.locale).number(digits, { ...intlOptions(options), ...extra })
+        : Result.succeed(digits)
+    ).pipe(
+      Result.map((text) => (parenthesis ? `(${text})` : text)),
+      Result.mapError(() => FormatRefused.make({ reason, text: fault }))
+    )
+  }
+)
 
 // The decimal point moved `places` to the left, exactly: 3911 by 3 is 3.911, 0.125 by -2 is 12.5.
-const movePoint = (value: BigDecimal.BigDecimal, places: number): BigDecimal.BigDecimal =>
+const movePoint: {
+  (places: number): (value: BigDecimal.BigDecimal) => BigDecimal.BigDecimal
+  (value: BigDecimal.BigDecimal, places: number): BigDecimal.BigDecimal
+} = dual(2, (value: BigDecimal.BigDecimal, places: number): BigDecimal.BigDecimal =>
   BigDecimal.make(value.value, value.scale + places)
+)
 
-const scaleWords = { Thousands: [3, "K"], Millions: [6, "M"], Billions: [9, "B"] } as const
+const scaleSettings = { Thousands: [3, "K"], Millions: [6, "M"], Billions: [9, "B"] } as const
 
 // Changed in the port: a scale that caps its decimals and sets no significant digits keeps two significant digits
 // where the cap would give fewer, so 2,455 in millions reads 0.0025M, never 0M (a wrong number on screen); 2,455 in
@@ -298,7 +374,7 @@ const keptNonZero = (options: NumberFormatOptions): Intl.NumberFormatOptions =>
     ? { maximumSignificantDigits: 2, roundingPriority: "morePrecision" }
     : {}
 
-const ratioWords = { Percentage: [-2, "%"], PerMille: [-3, "‰"], BasisPoints: [-4, " bp"] } as const
+const ratioSettings = { Percentage: [-2, "%"], PerMille: [-3, "‰"], BasisPoints: [-4, " bp"] } as const
 
 const durationUnits = [
   { short: "d", one: "day", many: "days", ms: 86_400_000n },
@@ -314,53 +390,55 @@ const two = (value: bigint): string => pipe(`${value}`, Str.padStart(2, "0"))
 // A duration written by hand, so the tests (Node 22, which has no Intl.DurationFormat) and the screen agree: whole
 // parts of the units the precision keeps, the rest dropped (toward zero).
 const formatDuration: {
-  (value: BigDecimal.BigDecimal, rule: NumberFormatDuration): string,
+  (value: BigDecimal.BigDecimal, rule: NumberFormatDuration): string
   (rule: NumberFormatDuration): (value: BigDecimal.BigDecimal) => string
 } = dual(2, (value: BigDecimal.BigDecimal, rule: NumberFormatDuration): string => {
   const inMs = rule.inputUnit === "Seconds" ? movePoint(value, -3) : value
   const whole = BigDecimal.scale(inMs, 0).value
   const sign = whole < 0n ? "-" : ""
   const total = whole < 0n ? -whole : whole
-  if (rule.formatStyle.type === "Timecode") {
+  if (DurationFormatStyle.guards.Timecode(rule.formatStyle)) {
     const hours = total / 3_600_000n
     const minutes = (total % 3_600_000n) / 60_000n
     const seconds = (total % 60_000n) / 1000n
     return `${sign}${two(hours)}:${two(minutes)}:${two(seconds)}`
   }
-  const full = O.getOrElse(rule.formatStyle.showFullUnits, () => false)
-  const units = A.take(durationUnits, precisionDepth[O.getOrElse(rule.precision, () => "Auto" as const)])
+  const full = O.contains(rule.formatStyle.showFullUnits, true)
+  const units = O.match(rule.precision, {
+    onNone: () => durationUnits,
+    onSome: (precision) => A.take(durationUnits, precisionDepth[precision])
+  })
   const parts = A.map(units, (unit, index) => {
-    const above = index === 0 ? total : total % (A.getUnsafe(units, index - 1).ms)
+    const above = index === 0 ? total : total % A.getUnsafe(units, index - 1).ms
     return { unit, count: above / unit.ms }
   })
   const word = (part: (typeof parts)[number]) =>
     full ? `${part.count} ${part.count === 1n ? part.unit.one : part.unit.many}` : `${part.count}${part.unit.short}`
   const shown = A.filter(parts, (part) => part.count !== 0n)
-  const smallest = O.getOrElse(A.last(units), () => durationUnits[3])
-  const written = A.isReadonlyArrayNonEmpty(shown) ? shown : [{ unit: smallest, count: 0n }]
-  return `${sign}${A.join(A.map(written, word), " ")}`
+  const written = A.match(shown, {
+    onEmpty: () =>
+      O.match(A.last(units), {
+        onNone: () => word({ unit: durationUnits[3], count: 0n }),
+        onSome: (smallest) => word({ unit: smallest, count: 0n })
+      }),
+    onNonEmpty: (parts) => A.join(A.map(parts, word), " ")
+  })
+  return `${sign}${written}`
 })
 
 const formatNumber: {
+  (value: BigDecimal.BigDecimal, format: NumberFormat, context: FormatContext): Result.Result<string, FormatRefused>
+  (format: NumberFormat, context: FormatContext): (value: BigDecimal.BigDecimal) => Result.Result<string, FormatRefused>
+} = dual(
+  3,
   (
     value: BigDecimal.BigDecimal,
     format: NumberFormat,
     context: FormatContext
-  ): Result.Result<string, FormatRefused>,
-  (
-    format: NumberFormat,
-    context: FormatContext
-  ): (value: BigDecimal.BigDecimal) => Result.Result<string, FormatRefused>
-} = dual(3, (
-  value: BigDecimal.BigDecimal,
-  format: NumberFormat,
-  context: FormatContext
-): Result.Result<string, FormatRefused> => {
-  const plain = (options: NumberFormatOptions) => throughIntl(value, options, {}, context, "BadSettings", "")
+  ): Result.Result<string, FormatRefused> => {
+    const plain = (options: NumberFormatOptions) => throughIntl(value, options, {}, context, "BadSettings", "")
 
-  return NumberFormat.match(
-    format,
-    {
+    return NumberFormat.match(format, {
       Standard: (format) => plain(format.baseFormatOptions),
       FixedValues: (format) => {
         const key = BigDecimal.format(value)
@@ -368,49 +446,55 @@ const formatNumber: {
           ? refused("NotAnInteger", key)
           : O.match(R.get(format.values, key), { onNone: () => refused("NoLabel", key), onSome: Result.succeed })
       },
-      Currency: (format) => O.match(siblingText(format.currencyCode, context), {
-        onNone: () => plain(format.baseFormatOptions),
-        onSome: (code) =>
-          throughIntl(
-            value,
-            format.baseFormatOptions,
-            { style: "currency", currency: code, ...(format.style === "Compact" ? { notation: "compact" } : {}) },
-            context,
-            "NotACurrencyCode",
-            code
-          )
-      }),
-      StandardUnit: (format) => O.match(siblingText(format.unit, context), {
-        onNone: () => plain(format.baseFormatOptions),
-        onSome: (unit) =>
-          throughIntl(value, format.baseFormatOptions, { style: "unit", unit }, context, "NotAUnit", unit)
-      }),
-      CustomUnit: (format) => Result.map(plain(format.baseFormatOptions), (number) =>
-        O.match(siblingText(format.unit, context), { onNone: () => number, onSome: (unit) => `${number} ${unit}` })
-      ),
-      Affix: (format) => Result.map(plain(format.baseFormatOptions), (number) => {
-        const side = (source: O.Option<PropertyOrConstant>) =>
-          source.pipe(O.flatMap(found => siblingText(found, context)), O.getOrElse(() => ""))
-        return `${side(format.decoration.prefix)}${number}${side(format.decoration.postfix)}`
-      }),
+      Currency: (format) =>
+        O.match(siblingText(format.currencyCode, context), {
+          onNone: () => plain(format.baseFormatOptions),
+          onSome: (code) =>
+            throughIntl(
+              value,
+              format.baseFormatOptions,
+              { style: "currency", currency: code, ...(format.style === "Compact" ? { notation: "compact" } : {}) },
+              context,
+              "NotACurrencyCode",
+              code
+            )
+        }),
+      StandardUnit: (format) =>
+        O.match(siblingText(format.unit, context), {
+          onNone: () => plain(format.baseFormatOptions),
+          onSome: (unit) =>
+            throughIntl(value, format.baseFormatOptions, { style: "unit", unit }, context, "NotAUnit", unit)
+        }),
+      CustomUnit: (format) =>
+        Result.map(plain(format.baseFormatOptions), (number) =>
+          O.match(siblingText(format.unit, context), { onNone: () => number, onSome: (unit) => `${number} ${unit}` })
+        ),
+      Affix: (format) =>
+        Result.map(plain(format.baseFormatOptions), (number) => {
+          const prefix = O.flatMap(format.decoration.prefix, (found) => siblingText(found, context))
+          const postfix = O.flatMap(format.decoration.postfix, (found) => siblingText(found, context))
+          return A.join(A.getSomes([prefix, O.some(number), postfix]), "")
+        }),
       Duration: (format) => value.pipe(formatDuration(format), Result.succeed),
       Scale: (format) => {
-        const [places, suffix] = scaleWords[format.scaleType]
-        return Result.map(
-          throughIntl(movePoint(value, places), format.baseFormatOptions, keptNonZero(format.baseFormatOptions), context, "BadSettings", ""),
-          (number) => `${number}${suffix}`
+        const [places, suffix] = scaleSettings[format.scaleType]
+        return value.pipe(
+          movePoint(places),
+          throughIntl(format.baseFormatOptions, keptNonZero(format.baseFormatOptions), context, "BadSettings", ""),
+          Result.map((number) => `${number}${suffix}`)
         )
       },
       Ratio: (format) => {
-        const [places, suffix] = ratioWords[format.ratioType]
-        return Result.map(
-          throughIntl(movePoint(value, places), format.baseFormatOptions, {}, context, "BadSettings", ""),
-          (number) => `${number}${suffix}`
+        const [places, suffix] = ratioSettings[format.ratioType]
+        return value.pipe(
+          movePoint(places),
+          throughIntl(format.baseFormatOptions, {}, context, "BadSettings", ""),
+          Result.map((number) => `${number}${suffix}`)
         )
       }
-    }
-  )
-})
+    })
+  }
+)
 
 // -----------------------------------------------------------------------------
 // Days and instants
@@ -425,67 +509,54 @@ interface Moment {
   readonly second: string
 }
 
-const PatternToken = LiteralKit(
-  [
-    "yyyy",
-    "yy",
-    "MM",
-    "M",
-    "dd",
-    "d",
-    "HH",
-    "H",
-    "mm",
-    "ss"
-  ]
-)
+// literal-case: Unicode date pattern symbols are case-sensitive
+const PatternToken = LiteralKit(["yyyy", "yy", "MM", "M", "dd", "d", "HH", "H", "mm", "ss"])
 
-type PatternToken = typeof PatternToken.Type;
-const patternTokens = ["yyyy", "yy", "MM", "M", "dd", "d", "HH", "H", "mm", "ss"] as const
+type PatternToken = typeof PatternToken.Type
 
 const tokenText: {
-  (token: PatternToken, moment: Moment): string,
+  (token: PatternToken, moment: Moment): string
   (moment: Moment): (token: PatternToken) => string
-} = dual(2, (token: PatternToken, moment: Moment): string => PatternToken.match(token, {
-  yyyy: () => moment.year,
-  yy: () => Str.slice(-2)(moment.year),
-  MM: () => moment.month,
-  M: () => `${Number(moment.month)}`,
-  dd: () => moment.day,
-  d: () => `${Number(moment.day)}`,
-  HH: () => moment.hour,
-  H: () => `${Number(moment.hour)}`,
-  mm: () => moment.minute,
-  ss: () => moment.second
-}))
+} = dual(2, (token: PatternToken, moment: Moment): string =>
+  PatternToken.match(token, {
+    yyyy: () => moment.year,
+    yy: () => Str.slice(-2)(moment.year),
+    MM: () => moment.month,
+    M: () => `${Number(moment.month)}`,
+    dd: () => moment.day,
+    d: () => `${Number(moment.day)}`,
+    HH: () => moment.hour,
+    H: () => `${Number(moment.hour)}`,
+    mm: () => moment.minute,
+    ss: () => moment.second
+  })
+)
 
 // A pattern in the subset of the Unicode date pattern the experiment reads (yyyy yy MM M dd d HH H mm ss); every
 // other character is written as it is.
 const byPattern: {
-  (pattern: string, moment: Moment): string,
+  (pattern: string, moment: Moment): string
   (moment: Moment): (pattern: string) => string
 } = dual(2, (pattern: string, moment: Moment): string =>
   Str.isEmpty(pattern)
     ? ""
     : O.match(
-      A.findFirst(patternTokens, (token) => Str.startsWith(token)(pattern)),
-      {
-        onNone: () => `${Str.slice(0, 1)(pattern)}${byPattern(Str.slice(1)(pattern), moment)}`,
-        onSome: (token) => `${tokenText(token, moment)}${byPattern(Str.slice(token.length)(pattern), moment)}`
-      }
-    ))
+        A.findFirst(PatternToken.literals, (token) => Str.startsWith(token)(pattern)),
+        {
+          onNone: () => `${Str.slice(0, 1)(pattern)}${byPattern(Str.slice(1)(pattern), moment)}`,
+          onSome: (token) => `${tokenText(token, moment)}${byPattern(Str.slice(token.length)(pattern), moment)}`
+        }
+      )
+)
 
-const dayPattern = /^(\d{4})-(\d{2})-(\d{2})$/
-
-const dayMoment = (day: Day): Moment =>
-  O.fromNullishOr(dayPattern.exec(day)).pipe(O.map(match => ({
-    year: match[1] ?? "",
-    month: match[2] ?? "",
-    day: match[3] ?? "",
-    hour: "00",
-    minute: "00",
-    second: "00"
-})), O.getOrElse(() => ({ year: day, month: "", day: "", hour: "00", minute: "00", second: "00" })))
+const dayMoment = (day: Day): Moment => ({
+  year: Str.slice(day, 0, 4),
+  month: Str.slice(day, 5, 7),
+  day: Str.slice(day, 8, 10),
+  hour: "00",
+  minute: "00",
+  second: "00"
+})
 
 // The day at midnight UTC: printed in UTC, a day reads as itself in every zone.
 const dayMillis = (day: string): number => DateTime.toEpochMillis(DateTime.makeUnsafe(`${day}T00:00:00.000Z`))
@@ -500,131 +571,163 @@ const intlDate: {
     zone: string,
     millis: number,
     options: Intl.DateTimeFormatOptions
-  ): Result.Result<string, FormatRefused>,
+  ): Result.Result<string, FormatRefused>
   (
     zone: string,
     millis: number,
     options: Intl.DateTimeFormatOptions
   ): (context: FormatContext) => Result.Result<string, FormatRefused>
-} = dual(4, (
-  context: FormatContext,
-  zone: string,
-  millis: number,
-  options: Intl.DateTimeFormatOptions
-): Result.Result<string, FormatRefused> =>
-  Result.mapError(
-    Result.try(() => new Intl.DateTimeFormat(context.locale, { ...options, timeZone: zone }).format(millis)),
-    () => FormatRefused.make({ reason: "NotAZone", text: zone })
-  ))
+} = dual(
+  4,
+  (
+    context: FormatContext,
+    zone: string,
+    millis: number,
+    options: Intl.DateTimeFormatOptions
+  ): Result.Result<string, FormatRefused> =>
+    Result.mapError(Formatters.forLanguageTag(context.locale).dateTime(millis, { ...options, timeZone: zone }), () =>
+      FormatRefused.make({ reason: "NotAZone", text: zone })
+    )
+)
 
 // The year, month, day and clock of an instant in a zone, as two-digit text.
 const zonedMoment: {
-  (zone: string, millis: number): Result.Result<Moment, FormatRefused>,
+  (zone: string, millis: number): Result.Result<Moment, FormatRefused>
   (millis: number): (zone: string) => Result.Result<Moment, FormatRefused>
 } = dual(2, (zone: string, millis: number): Result.Result<Moment, FormatRefused> =>
-  Result.mapError(
-    Result.try(() => {
-      const parts = new Intl.DateTimeFormat("en-US", {
-        timeZone: zone,
-        year: "numeric",
-        month: "2-digit",
-        day: "2-digit",
-        hour: "2-digit",
-        minute: "2-digit",
-        second: "2-digit",
-        hourCycle: "h23"
-      }).formatToParts(millis)
-      const part = (type: Intl.DateTimeFormatPartTypes) =>
-        A.findFirst(parts, found => found.type === type).pipe(O.map(found => found.value), O.getOrElse(() => ""))
-      return {
-        year: part("year"),
-        month: part("month"),
-        day: part("day"),
-        hour: part("hour"),
-        minute: part("minute"),
-        second: part("second")
-      }
-    }),
-    () => FormatRefused.make({ reason: "NotAZone", text: zone })
-  ))
+  Formatters.forLanguageTag(Formatters.englishUnitedStates)
+    .dateTimeParts(millis, {
+      timeZone: zone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hourCycle: "h23"
+    })
+    .pipe(
+      Result.mapError(() => FormatRefused.make({ reason: "NotAZone", text: zone })),
+      Result.flatMap((parts) => {
+        const part = (type: Intl.DateTimeFormatPartTypes) =>
+          O.map(
+            A.findFirst(parts, (found) => found.type === type),
+            (found) => found.value
+          )
+        return O.match(
+          O.all({
+            year: part("year"),
+            month: part("month"),
+            day: part("day"),
+            hour: part("hour"),
+            minute: part("minute"),
+            second: part("second")
+          }),
+          {
+            onNone: () => Result.fail(FormatRefused.make({ reason: "NotAZone", text: zone })),
+            onSome: Result.succeed
+          }
+        )
+      })
+    )
+)
 
 const dayMs = 86_400_000
 
 const relative: {
-  (context: FormatContext, amount: number, unit: Intl.RelativeTimeFormatUnit): string,
+  (context: FormatContext, amount: number, unit: Intl.RelativeTimeFormatUnit): string
   (amount: number, unit: Intl.RelativeTimeFormatUnit): (context: FormatContext) => string
 } = dual(3, (context: FormatContext, amount: number, unit: Intl.RelativeTimeFormatUnit): string =>
-  new Intl.RelativeTimeFormat(context.locale, { numeric: "auto" }).format(amount, unit))
+  Formatters.forLanguageTag(context.locale).relativeTime(amount, unit)
+)
 
 const formatDay: {
-  (context: FormatContext, day: Day, format: DatetimeFormat): Result.Result<string, FormatRefused>,
+  (context: FormatContext, day: Day, format: DatetimeFormat): Result.Result<string, FormatRefused>
   (day: Day, format: DatetimeFormat): (context: FormatContext) => Result.Result<string, FormatRefused>
 } = dual(3, (context: FormatContext, day: Day, format: DatetimeFormat): Result.Result<string, FormatRefused> => {
-  if (format.type === "StringFormat") return Result.succeed(byPattern(format.pattern, dayMoment(day)))
+  if (DatetimeFormat.guards.StringFormat(format)) return Result.succeed(byPattern(format.pattern, dayMoment(day)))
   const preset: DatetimePreset = format.preset
-  return DatetimePreset.matchOrElse(preset, {
+  return DatetimePreset.matchOrElse(
+    preset,
+    {
       DateFormatDate: () => intlDate(context, "UTC", dayMillis(day), dayParts),
       DateFormatYearAndMonth: () => intlDate(context, "UTC", dayMillis(day), yearAndMonth),
       // Within a day of today (in the reader's zone): "yesterday", "today", "tomorrow"; else the day written out.
-      DateFormatRelativeToNow: () => Result.flatMap(zonedMoment(context.zone, DateTime.toEpochMillis(context.now)), (today) => {
-        const days = Math.round((dayMillis(day) - dayMillis(`${today.year}-${today.month}-${today.day}`)) / dayMs)
-        return Math.abs(days) <= 1
-          ? Result.succeed(relative(context, days, "day"))
-          : intlDate(context, "UTC", dayMillis(day), dayParts)
-      })
+      DateFormatRelativeToNow: () =>
+        Result.flatMap(zonedMoment(context.zone, DateTime.toEpochMillis(context.now)), (today) => {
+          const days = Math.round((dayMillis(day) - dayMillis(`${today.year}-${today.month}-${today.day}`)) / dayMs)
+          return Math.abs(days) <= 1
+            ? Result.succeed(relative(context, days, "day"))
+            : intlDate(context, "UTC", dayMillis(day), dayParts)
+        })
     },
     // A day has no time of day: the policy offers none of these on a day.
     () => refused("NotItsValue", day)
   )
 })
 
-
-const zoneOf: {
-  (timezone: DatetimeTimezone, context: FormatContext): string,
-  (context: FormatContext): (timezone: DatetimeTimezone) => string
-} = dual(2, (timezone: DatetimeTimezone, context: FormatContext): string =>
-  timezone.type === "User"
-    ? context.zone
-    : O.getOrElse(siblingText(timezone.zoneId, context), () => context.zone))
-
 // Within a day of now: the largest whole unit ("5 minutes ago", "in 2 hours"); else the date and time written out.
-const relativeInstant = (
-  instant: DateTime.Utc,
-  zone: string,
-  context: FormatContext
-): Result.Result<string, FormatRefused> => {
+const relativeInstant: {
+  (zone: string, context: FormatContext): (instant: DateTime.Utc) => Result.Result<string, FormatRefused>
+  (instant: DateTime.Utc, zone: string, context: FormatContext): Result.Result<string, FormatRefused>
+} = dual(3, (instant: DateTime.Utc, zone: string, context: FormatContext): Result.Result<string, FormatRefused> => {
   const seconds = Math.round((DateTime.toEpochMillis(instant) - DateTime.toEpochMillis(context.now)) / 1000)
   const size = Math.abs(seconds)
   return size >= 86_400
     ? intlDate(context, zone, DateTime.toEpochMillis(instant), dateTimeParts)
     : Result.succeed(
-      size >= 3600
-        ? relative(context, Math.trunc(seconds / 3600), "hour")
-        : size >= 60
-          ? relative(context, Math.trunc(seconds / 60), "minute")
-          : relative(context, seconds, "second")
-    )
-}
+        size >= 3600
+          ? relative(context, Math.trunc(seconds / 3600), "hour")
+          : size >= 60
+            ? relative(context, Math.trunc(seconds / 60), "minute")
+            : relative(context, seconds, "second")
+      )
+})
 
-const formatInstant = (
-  instant: DateTime.Utc,
-  format: DatetimeFormat,
-  timezone: DatetimeTimezone,
-  context: FormatContext
-): Result.Result<string, FormatRefused> => {
-  const zone = zoneOf(timezone, context)
-  const millis = DateTime.toEpochMillis(instant)
-  if (format.type === "StringFormat") return Result.map(zonedMoment(zone, millis), (moment) => byPattern(format.pattern, moment))
-  return DatetimePreset.match(format.preset, {
-    DateFormatDate: () => intlDate(context, zone, millis, dayParts),
-    DateFormatYearAndMonth: () => intlDate(context, zone, millis, yearAndMonth),
-    DateFormatDateTime: () => intlDate(context, zone, millis, dateTimeParts),
-    DateFormatDateTimeShort: () => intlDate(context, zone, millis, { dateStyle: "medium", timeStyle: "short" }),
-    DateFormatTime: () => intlDate(context, zone, millis, { timeStyle: "medium" }),
-    DateFormatIsoInstant: () => Result.succeed(pipe(instant, DateTime.formatIso)),
-    DateFormatRelativeToNow: () => relativeInstant(instant, zone, context)
-  })
-}
+const formatInstant: {
+  (
+    format: DatetimeFormat,
+    timezone: DatetimeTimezone,
+    context: FormatContext
+  ): (instant: DateTime.Utc) => Result.Result<string, FormatRefused>
+  (
+    instant: DateTime.Utc,
+    format: DatetimeFormat,
+    timezone: DatetimeTimezone,
+    context: FormatContext
+  ): Result.Result<string, FormatRefused>
+} = dual(
+  4,
+  (
+    instant: DateTime.Utc,
+    format: DatetimeFormat,
+    timezone: DatetimeTimezone,
+    context: FormatContext
+  ): Result.Result<string, FormatRefused> => {
+    const millis = DateTime.toEpochMillis(instant)
+    const render = (zone: string): Result.Result<string, FormatRefused> => {
+      if (DatetimeFormat.guards.StringFormat(format))
+        return Result.map(zonedMoment(zone, millis), (moment) => byPattern(format.pattern, moment))
+      return DatetimePreset.match(format.preset, {
+        DateFormatDate: () => intlDate(context, zone, millis, dayParts),
+        DateFormatYearAndMonth: () => intlDate(context, zone, millis, yearAndMonth),
+        DateFormatDateTime: () => intlDate(context, zone, millis, dateTimeParts),
+        DateFormatDateTimeShort: () => intlDate(context, zone, millis, { dateStyle: "medium", timeStyle: "short" }),
+        DateFormatTime: () => intlDate(context, zone, millis, { timeStyle: "medium" }),
+        DateFormatIsoInstant: () => Result.succeed(pipe(instant, DateTime.formatIso)),
+        DateFormatRelativeToNow: () => relativeInstant(instant, zone, context)
+      })
+    }
+    return DatetimeTimezone.match(timezone, {
+      User: () => render(context.zone),
+      Static: ({ zoneId }) =>
+        O.match(siblingText(zoneId, context), {
+          onNone: () => render(context.zone),
+          onSome: render
+        })
+    })
+  }
+)
 
 const inputText = (input: FormatInput): string =>
   FormatInput.match(input, {
@@ -646,19 +749,16 @@ const inputText = (input: FormatInput): string =>
 export const formatValue: {
   (rule: ValueFormat, context: FormatContext): (input: FormatInput) => Result.Result<string, FormatRefused>
   (input: FormatInput, rule: ValueFormat, context: FormatContext): Result.Result<string, FormatRefused>
-} = dual(
-  3,
-  (input: FormatInput, rule: ValueFormat, context: FormatContext): Result.Result<string, FormatRefused> => {
-    const other = () => refused("NotItsValue", inputText(input))
-    return ValueFormatSchema.match(rule, {
-      Number: ({ format }) => (input.type === "Number" ? formatNumber(input.value, format, context) : other()),
-      Date: ({ format }) => (input.type === "Day" ? formatDay(context, input.value, format) : other()),
-      Timestamp: ({ format, displayTimezone }) =>
-        input.type === "Instant" ? formatInstant(input.value, format, displayTimezone, context) : other(),
-      Boolean: ({ valueIfTrue, valueIfFalse }) =>
-        input.type === "Flag" ? Result.succeed(input.value ? valueIfTrue : valueIfFalse) : other(),
-      // No lookup of a platform identifier exists here.
-      KnownType: () => refused("NoLookup", inputText(input))
-    })
-  }
-)
+} = dual(3, (input: FormatInput, rule: ValueFormat, context: FormatContext): Result.Result<string, FormatRefused> => {
+  const other = () => refused("NotItsValue", inputText(input))
+  return ValueFormatSchema.match(rule, {
+    Number: ({ format }) => (FormatInput.guards.Number(input) ? formatNumber(input.value, format, context) : other()),
+    Date: ({ format }) => (FormatInput.guards.Day(input) ? formatDay(context, input.value, format) : other()),
+    Timestamp: ({ format, displayTimezone }) =>
+      FormatInput.guards.Instant(input) ? formatInstant(input.value, format, displayTimezone, context) : other(),
+    Boolean: ({ valueIfTrue, valueIfFalse }) =>
+      FormatInput.guards.Flag(input) ? Result.succeed(input.value ? valueIfTrue : valueIfFalse) : other(),
+    // No lookup of a platform identifier exists here.
+    KnownType: () => refused("NoLookup", inputText(input))
+  })
+})

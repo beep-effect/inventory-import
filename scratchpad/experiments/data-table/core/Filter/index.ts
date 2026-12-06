@@ -2,7 +2,6 @@
  * Object filters: the tagged filter tree, its operator tables and checks, and constructors for every operator.
  *
  * @packageDocumentation
- * @since 0.0.0
  */
 
 /**

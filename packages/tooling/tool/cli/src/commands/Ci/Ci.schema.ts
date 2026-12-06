@@ -18,6 +18,8 @@ import type * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "../../internal/identity.ts"
 
 const name = S.String.pipe(S.annotateKey({ description: "The variable's name, as the runner reads it" }))
@@ -296,7 +298,23 @@ export const LedgerBase = S.TaggedUnion({
     candidate: S.String.pipe(S.annotateKey({ description: "The candidate HEAD does not hold" }))
   },
   LawsOwn: {}
-}).pipe($I.annotate("LedgerBase", { description: "The commit the bans' ledgers are compared with on a push" }))
+}).pipe(
+  $I.annotate("LedgerBase", { description: "The commit the bans' ledgers are compared with on a push" }),
+  withStatics((schema) => ({
+    /**
+     * What the base step says, on standard output.
+     *
+     * @category rendering
+     */
+    ledgerBaseSentence: schema.match({
+      Candidate: ({ commit }) => `The bans' ledgers are compared with ${commit}`,
+      Joined: ({ candidate, commit }) =>
+        `The bans' ledgers are compared with ${commit}, where ${candidate} and this push meet`,
+      LawsOwn: () =>
+        "No candidate holds the ledgers: the law takes its own base (the merge base with main; on main, HEAD^1)"
+    })
+  }))
+)
 
 export type LedgerBase = typeof LedgerBase.Type
 export declare namespace LedgerBase {
@@ -508,7 +526,13 @@ export class SecurityReport extends S.Opaque<SecurityReport, { readonly brand: u
       )
     )
   }).pipe($I.annotate("SecurityReport", { description: "fallow's security report, as the comment reads it" }))
-) {}
+) {
+  static readonly FromJson = S.fromJsonString(SecurityReport).pipe(
+    withStatics((codec) => ({
+      decodeEffect: S.decodeEffect(codec)
+    }))
+  )
+}
 
 export declare namespace SecurityReport {
   /**
@@ -546,7 +570,24 @@ export const ReleaseHead = S.TaggedUnion({
     head: S.String.pipe(S.annotateKey({ description: "Where the branch is now" })),
     tagged: S.String.pipe(S.annotateKey({ description: "The commit the tag is on now" }))
   }
-}).pipe($I.annotate("ReleaseHead", { description: "Whether a release is still its branch's head and tag" }))
+}).pipe(
+  $I.annotate("ReleaseHead", { description: "Whether a release is still its branch's head and tag" }),
+  withStatics((schema) => ({
+    /**
+     * What production's step says on standard error when it refuses; nothing when the release may deploy.
+     *
+     * @category rendering
+     */
+    releaseHeadRefusal: schema.match({
+      Unknown: ({ branch, tag }) => O.some(`git could not say where ${branch} and ${tag} are, so nothing is deployed.`),
+      Current: () => O.none(),
+      Replaced: ({ branch, checked, head, tag, tagged }) =>
+        O.some(
+          `Not deploying ${tag} at ${checked}: ${branch} is at ${head} and ${tag} at ${tagged} now. A later release of this line took its place.`
+        )
+    })
+  }))
+)
 
 export type ReleaseHead = typeof ReleaseHead.Type
 export declare namespace ReleaseHead {
@@ -670,7 +711,17 @@ export class IssueComment extends S.Opaque<IssueComment, { readonly brand: uniqu
     id: S.Int.pipe(S.annotateKey({ description: "The comment's id" })),
     body: S.String.pipe(S.annotateKey({ description: "The comment's Markdown" }))
   }).pipe($I.annotate("IssueComment", { description: "A comment on an issue or a pull request" }))
-) {}
+) {
+  /** The JSON array of pages returned by GitHub's slurped pagination. */
+  static readonly PagesFromJson = IssueComment.pipe(
+    S.Array,
+    S.Array,
+    S.fromJsonString,
+    withStatics((codec) => ({
+      decodeEffect: S.decodeEffect(codec)
+    }))
+  )
+}
 
 export declare namespace IssueComment {
   /**
@@ -922,7 +973,24 @@ export const ReferenceMove = S.TaggedUnion({
     reference: commitKey("Where the point is"),
     checked: commitKey("The commit the run checked, which neither holds nor is held by it")
   }
-}).pipe($I.annotate("ReferenceMove", { description: "What one passing push run of main does to the reference point" }))
+}).pipe(
+  $I.annotate("ReferenceMove", { description: "What one passing push run of main does to the reference point" }),
+  withStatics((schema) => ({
+    /**
+     * The commit the step pushes the reference point to, for a move that makes or moves it; none otherwise.
+     *
+     * @category rules
+     */
+    referencePush: schema.match({
+      Unknown: () => O.none(),
+      NotOnMain: () => O.none(),
+      Start: ({ checked }) => O.some(checked),
+      Forward: ({ checked }) => O.some(checked),
+      Kept: () => O.none(),
+      Apart: () => O.none()
+    })
+  }))
+)
 
 export type ReferenceMove = typeof ReferenceMove.Type
 export declare namespace ReferenceMove {
