@@ -138,7 +138,10 @@ layer(NodeServices.layer)("sign-in hosts", (it) => {
       yield* Effect.promise(() => context.setOffline(false))
       // The refused attempt has a page of its own: its error page may still be loading and would interrupt a later visit.
       const refusedPage = yield* Effect.promise(() => context.newPage())
-      const early = yield* Effect.tryPromise({ try: () => refusedPage.goto(app + "/start"), catch: () => "refused" }).pipe(
+      const early = yield* Effect.tryPromise({
+        try: () => refusedPage.goto(app + "/start"),
+        catch: () => "refused"
+      }).pipe(
         Effect.as("opened"),
         Effect.orElseSucceed(() => "refused")
       )

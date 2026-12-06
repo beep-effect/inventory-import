@@ -89,11 +89,17 @@ export const captureCommand = Command.make(
     target: Flag.String("target").pipe(Flag.withDescription("Path to the target JSON file")),
     headless: Flag.Boolean("headless").pipe(
       Flag.withDescription("Run a preconfigured fixture without a visible browser")
+    ),
+    driverEndpoint: Flag.Boolean("driver-endpoint").pipe(
+      Flag.withDescription(
+        "Open a debugging port on 127.0.0.1 in the recording browser and print it as one JSON line once recording starts, so one driver acts inside the guarded browser. The port closes with the session."
+      )
     )
   },
   Effect.fn("Map.captureCommand")(function* ({
     target,
-    headless
+    headless,
+    driverEndpoint
   }): Effect.fn.Return<
     void,
     string | ReadonlyArray<string> | PlatformError.PlatformError | RecordJournalError | S.SchemaError,
@@ -110,6 +116,7 @@ export const captureCommand = Command.make(
       target: policy,
       targetDirectory: paths.dirname(paths.resolve(target)),
       headless,
+      driverEndpoint,
       install: (input) => installCaptureHttp(input).pipe(Effect.andThen(installCaptureSocket(input))),
       finish: stdio.stdin.pipe(Stream.decodeText(), Stream.splitLines, Stream.runHead, Effect.asVoid)
     })
@@ -129,6 +136,10 @@ export const captureCommand = Command.make(
   example({
     words: "--target <file>",
     does: "Starts a headed sign-in and records after the saved session passes its landing check"
+  }),
+  example({
+    words: "--target <file> --driver-endpoint",
+    does: "Records as above and prints where one driver attaches, such as playwright-cli attach --cdp=<cdpUrl>"
   }),
   example({ words: "check-owner --help", does: "Explains the offline session ownership check" }),
   Command.withSubcommands([checkOwner])
