@@ -8,17 +8,23 @@ import { sqliteTable, text } from "drizzle-orm/sqlite-core"
 
 import { date } from "@beep/d1/DrizzleColumn"
 
+import { oauthChecks } from "./internal/oauthChecks.ts"
+
 /**
  * Better Auth model `jwks`.
  *
  * @category models
  */
-export const jwks = sqliteTable("jwks", {
-  id: text("id").primaryKey(),
-  publicKey: text("publicKey").notNull(),
-  privateKey: text("privateKey").notNull(),
-  createdAt: date("createdAt").notNull(),
-  expiresAt: date("expiresAt"),
-  alg: text("alg"),
-  crv: text("crv")
-})
+export const jwks = sqliteTable(
+  "jwks",
+  {
+    id: text("id").primaryKey(),
+    publicKey: text("publicKey").notNull(),
+    privateKey: text("privateKey").notNull(),
+    createdAt: date("createdAt").notNull(),
+    expiresAt: date("expiresAt"),
+    alg: text("alg"),
+    crv: text("crv")
+  },
+  (table) => oauthChecks({ table: "jwks", columns: table })
+)

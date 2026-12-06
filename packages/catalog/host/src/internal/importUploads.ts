@@ -436,7 +436,7 @@ export const uploadsOf = Effect.fnUntraced(function* (
       activity: S.String,
       fact: S.fromJsonString(ActivityFact),
       at: D1Instant,
-      operator: S.NullOr(S.String)
+      operator: S.OptionFromNullOr(S.String)
     }),
     Result: NoRows,
     build: ({ request: r, db }) =>
