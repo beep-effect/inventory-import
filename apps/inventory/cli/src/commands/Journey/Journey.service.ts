@@ -171,7 +171,7 @@ export class Journey extends Context.Service<Journey, JourneyShape>()($I.id("Jou
 
 /**
  * One step of a journey in the browser: the page's promise, failing as `CommandFailed` with the sentence `message` when
- * it rejects.
+ * it rejects. The rejection itself is dropped, since a Playwright error can include the text typed into the page.
  *
  * @category constructors
  */
