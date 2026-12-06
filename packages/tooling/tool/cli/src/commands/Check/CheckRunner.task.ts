@@ -189,6 +189,38 @@ export const turboWords = (input: {
 }
 
 /**
+ * Read the memory every `memoryPollEvery` until it is back at the floor, or the wait reaches its limit, and say how the
+ * run starts. Memory that can no longer be read holds the run to nothing, as at the start: it starts with no memory cap.
+ */
+const waitForMemory = Effect.fnUntraced(function* ({
+  floor,
+  limit
+}: {
+  readonly floor: ReturnType<typeof memoryFloorOf>
+  readonly limit: O.Option<Duration.Duration>
+}): Effect.fn.Return<Gate, never, HostBudget> {
+  const budget = yield* HostBudget
+  const since = yield* Clock.currentTimeMillis
+  while (true) {
+    yield* Effect.sleep(memoryPollEvery)
+    const waited = Duration.millis((yield* Clock.currentTimeMillis) - since)
+    const next = yield* budget.memory
+    if (O.isNone(next)) {
+      yield* Console.log(
+        `Memory could not be read after ${Duration.format(waited)} of waiting, so it starts, held by no floor.`
+      )
+      return { start: O.none<MemoryAtStart>(), waited }
+    }
+    const back = !memoryShort({ memory: next.value, floor })
+    const gaveUp = !back && O.exists(limit, (most) => Duration.isGreaterThanOrEqualTo(waited, most))
+    if (back || gaveUp) {
+      yield* Console.log(memoryStartSentence({ memory: next.value, floor, waited, gaveUp }))
+      return { start: O.some(MemoryAtStart.make({ memory: next.value, floor })), waited }
+    }
+  }
+})
+
+/**
  * Waits while the host's available memory is under the floor, then gives what it read and how long it waited.
  *
  * **Details**
@@ -219,26 +251,230 @@ export const memoryGate = Effect.fn("Check.memoryGate")(function* (
   }
   const limit = host.ci ? O.some(ciMemoryWaitLimit) : O.none<Duration.Duration>()
   yield* Console.log(memoryWaitingSentence({ memory: first.value, floor, limit }))
-  const since = yield* Clock.currentTimeMillis
-  while (true) {
-    yield* Effect.sleep(memoryPollEvery)
-    const waited = Duration.millis((yield* Clock.currentTimeMillis) - since)
-    const next = yield* budget.memory
-    // Memory that can no longer be read holds the run to nothing, as at the start: it starts with no memory cap.
-    if (O.isNone(next)) {
-      yield* Console.log(
-        `Memory could not be read after ${Duration.format(waited)} of waiting, so it starts, held by no floor.`
+  return yield* waitForMemory({ floor, limit })
+})
+
+/** How long a run waited for memory, and what it read when it started. */
+interface Gate {
+  readonly start: O.Option<MemoryAtStart>
+  readonly waited: Duration.Duration
+}
+
+/** A run's place among the host's check runs: the host's readings, its memory gate, its count and its widths. */
+interface Placed {
+  readonly host: O.Option<HostReadings>
+  readonly gate: Gate
+  readonly run: HostRun
+  readonly widths: O.Option<ReturnType<typeof runWidths>>
+}
+
+/** What a caller asks of a check run. */
+interface CheckRunInput {
+  readonly args: ReadonlyArray<string>
+  readonly run?: HostRun
+  readonly lanes?: number
+  readonly memory?: Gate
+}
+
+/**
+ * Place a run among the host's: only turbo is given widths, and any other command (`check run -- <command>`) runs as
+ * it is written. A turbo run waits while memory is under the floor, before it is counted, unless its caller already
+ * waited for it; it is counted among the host's until it ends, unless its caller counted it, and takes its part of
+ * the widths when it is not alone.
+ */
+const placeRun = Effect.fnUntraced(function* (
+  input: CheckRunInput & { readonly command: string }
+): Effect.fn.Return<Placed, never, HostBudget | Scope.Scope> {
+  const budget = yield* HostBudget
+  if (input.command !== "turbo")
+    return { host: O.none(), gate: { start: O.none(), waited: Duration.zero }, run: uncountedRun, widths: O.none() }
+  const readings = yield* budget.readings
+  const gate = input.memory ?? (yield* memoryGate(readings))
+  const run = input.run ?? (yield* budget.joined)
+  const widths = runWidths({
+    args: A.drop(input.args, 1),
+    host: readings,
+    run,
+    lanes: input.lanes ?? 1,
+    ...O.match(gate.start, { onNone: () => ({}), onSome: (memory) => ({ memory }) })
+  })
+  yield* Console.log(widthsSentence({ widths, run }))
+  return { host: O.some(readings), gate, run, widths: O.some(widths) }
+})
+
+/** The compiler's thread count for a turbo run given widths, on a workstation or in the push step's run. */
+const threadEnvOf = ({ host, widths }: Placed) =>
+  O.isSome(host) && O.isSome(widths) && (!host.value.ci || host.value.pushStep)
+    ? compilerThreadEnv(Width.widthText(widths.value.vitest))
+    : Effect.succeed({})
+
+/**
+ * This run's record is the one new record. Two or more mean another check ran here at the same time: this run's is
+ * then the one whose command names every task this run asked for (`check laws` runs its longest laws beside the rest,
+ * each in a run of its own). None is taken when that does not settle it, rather than one that may be the other's.
+ */
+const freshRecord = ({
+  appeared,
+  args
+}: {
+  readonly appeared: O.Option<ReadonlyArray<Entry>>
+  readonly args: ReadonlyArray<string>
+}): Effect.Effect<O.Option<Entry>, never, Repo> =>
+  O.match(appeared, {
+    onNone: () => Effect.succeed(O.none<Entry>()),
+    onSome: (records) =>
+      records.length === 1
+        ? Effect.succeed(A.head(records))
+        : ownRecord({
+            records,
+            asked: O.match(
+              A.findFirstIndex(args, (arg) => arg === "run"),
+              {
+                onNone: () => A.empty<string>(),
+                onSome: (index) => A.filter(runnerWords(A.drop(args, index + 1)), (arg) => !Str.startsWith("-")(arg))
+              }
+            )
+          })
+  })
+
+/**
+ * The run being recorded, when there is one, is told of this turbo run, a failing one too: its widths, the runs the
+ * budget counted, and turbo's counts from this run's own summary (none when no summary is this run's).
+ */
+const noteTurbo = Effect.fnUntraced(function* ({
+  command,
+  args,
+  placed: { host, gate, run, widths },
+  fresh
+}: {
+  readonly command: string
+  readonly args: ReadonlyArray<string>
+  readonly placed: Placed
+  readonly fresh: O.Option<Entry>
+}): Effect.fn.Return<void, never, Repo> {
+  const recording = yield* CurrentRecording
+  if (O.isNone(recording) || command !== "turbo") return
+  const repo = yield* Repo
+  const counts = yield* O.match(fresh, {
+    onNone: () => Effect.succeed(O.none<TurboCounts>()),
+    onSome: (record) =>
+      repo
+        .json(TurboRunCounts)(record.path)
+        .pipe(
+          Effect.map((summary) => O.some(summary.execution)),
+          Effect.orElseSucceed(() => O.none<TurboCounts>())
+        )
+  })
+  yield* recording.value.note(
+    TurboNote.make({
+      words: noteWords(args),
+      turbo: O.map(widths, (chosen) => recordWidthOf(chosen.turbo)),
+      vitest: O.map(widths, (chosen) => recordWidthOf(chosen.vitest)),
+      runs: O.map(host, () => run.runs),
+      counts,
+      waited: O.map(host, () => gate.waited),
+      floorGib: O.flatMap(gate.start, (start) => MemoryFloor.floorGibOf(start.floor))
+    })
+  )
+})
+
+/** Keep the task output beside this run's record: its own log, or turbo's newest for a bare `--log-file`. */
+const keepTaskOutput = Effect.fnUntraced(function* ({
+  fresh,
+  choice,
+  structuredPath
+}: {
+  readonly fresh: O.Option<Entry>
+  readonly choice: LogChoice
+  readonly structuredPath: string
+}): Effect.fn.Return<void, never, Repo> {
+  if (O.isNone(fresh)) return
+  const repo = yield* Repo
+  let output = repo.resolve(repo.root, structuredPath)
+  if (LogChoice.guards.Latest(choice)) {
+    const logs = yield* repo.entries(repo.join(repo.root, ".turbo/logs")).pipe(Effect.orElseSucceed(() => []))
+    const latest = A.head(
+      A.sort(logs, (a: { readonly name: string }, b: { readonly name: string }) =>
+        a.name < b.name ? 1 : a.name > b.name ? -1 : 0
       )
-      return { start: O.none<MemoryAtStart>(), waited }
-    }
-    const reading = next.value
-    const back = !memoryShort({ memory: reading, floor })
-    const gaveUp = !back && O.exists(limit, (most) => Duration.isGreaterThanOrEqualTo(waited, most))
-    if (back || gaveUp) {
-      yield* Console.log(memoryStartSentence({ memory: reading, floor, waited, gaveUp }))
-      return { start: startOf(reading), waited }
-    }
+    )
+    output = latest.pipe(
+      O.map((entry) => entry.path),
+      O.getOrElse(() => output)
+    )
   }
+  yield* repo.text(output).pipe(
+    Effect.flatMap((text) => repo.write(Str.replace(/\.json$/, ".log")(fresh.value.path), text)),
+    Effect.catchTag("RepoError", (error) => Console.error(`Task output could not be saved: ${error.message}`))
+  )
+})
+
+/** Say why a run failed: its record's summary, or that no record of it can be read. */
+const reportFailures = Effect.fnUntraced(function* ({
+  overlapped,
+  fresh,
+  before,
+  structuredPath
+}: {
+  readonly overlapped: O.Option<ReadonlyArray<Entry>>
+  readonly fresh: O.Option<Entry>
+  readonly before: O.Option<ReadonlyArray<{ readonly name: string }>>
+  readonly structuredPath: string
+}): Effect.fn.Return<void, never, Repo> {
+  yield* Console.error("\nCheck failures")
+  if (O.isSome(overlapped)) {
+    yield* Console.error(
+      `Another check ran in this worktree at the same time: ${overlapped.value.length} new run records appeared, and none can be told to be this run's, so no failure summary is printed. This run's log is ${structuredPath}.`
+    )
+  }
+  yield* (
+    O.isSome(fresh)
+      ? checkSummary(fresh.value.path)
+      : Effect.succeed(
+          O.isSome(before) && O.isNone(overlapped)
+            ? [CheckFinding.cases.NoRun.make({ runs: ".turbo/runs (no new record from this run)" })]
+            : []
+        )
+  ).pipe(
+    Effect.flatMap((findings) =>
+      Effect.forEach(findings, (finding) => Console.error(checkSentence(finding).text), {
+        concurrency: 1,
+        discard: true
+      })
+    ),
+    Effect.catchTag("RepoError", (error) => Console.error(`Check summary unavailable: ${error.message}`))
+  )
+})
+
+/** Remove this run's own log, kept only where a failure could not be summarized: the failure sentence names it. */
+const dropOwnLog = Effect.fnUntraced(function* ({
+  ownsLog,
+  unsummarized,
+  structuredPath
+}: {
+  readonly ownsLog: boolean
+  readonly unsummarized: boolean
+  readonly structuredPath: string
+}): Effect.fn.Return<void, never, Repo> {
+  if (!ownsLog || unsummarized) return
+  const repo = yield* Repo
+  yield* repo
+    .remove(repo.resolve(repo.root, structuredPath))
+    .pipe(Effect.ignore({ log: "Debug", message: "This run's own log could not be removed" }))
+})
+
+/** Keep the ten newest run records, with their logs. */
+const pruneRecords = Effect.fnUntraced(function* (after: ReadonlyArray<Entry>): Effect.fn.Return<void, never, Repo> {
+  const repo = yield* Repo
+  yield* Effect.forEach(
+    A.drop(after, 10),
+    (entry) =>
+      Effect.all([repo.remove(entry.path), repo.remove(Str.replace(/\.json$/, ".log")(entry.path))], {
+        concurrency: 1,
+        discard: true
+      }),
+    { concurrency: 1, discard: true }
+  ).pipe(Effect.catchTag("RepoError", (error) => Console.error(`Run records could not be pruned: ${error.message}`)))
 })
 
 /**
@@ -260,12 +496,9 @@ export const memoryGate = Effect.fn("Check.memoryGate")(function* (
  *
  * @category programs
  */
-export const checkRunIn = Effect.fn("Check.run")(function* (input: {
-  readonly args: ReadonlyArray<string>
-  readonly run?: HostRun
-  readonly lanes?: number
-  readonly memory?: { readonly start: O.Option<MemoryAtStart>; readonly waited: Duration.Duration }
-}): Effect.fn.Return<
+export const checkRunIn = Effect.fn("Check.run")(function* (
+  input: CheckRunInput
+): Effect.fn.Return<
   void,
   RepoError | CheckRunFailed,
   Repo | HostBudget | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope
@@ -275,26 +508,7 @@ export const checkRunIn = Effect.fn("Check.run")(function* (input: {
   const command = A.head(args)
   if (O.isNone(command))
     return yield* RepoError.make({ path: "check run", message: "Supply a command, for example turbo run check" })
-  // Only turbo is given widths: any other command (`check run -- <command>`) runs as it is written.
-  const budget = yield* HostBudget
-  const host = command.value === "turbo" ? yield* Effect.asSome(budget.readings) : O.none()
-  // A run waits while memory is under the floor, before it is counted, unless its caller already waited for it.
-  const gate = O.isSome(host)
-    ? (input.memory ?? (yield* memoryGate(host.value)))
-    : { start: O.none<MemoryAtStart>(), waited: Duration.zero }
-  // This run is counted among the host's until it ends, unless its caller counted it, and takes its part of the
-  // widths when it is not alone.
-  const run = O.isSome(host) ? (input.run ?? (yield* budget.joined)) : uncountedRun
-  const widths = O.map(host, (readings) =>
-    runWidths({
-      args: A.drop(args, 1),
-      host: readings,
-      run,
-      lanes: input.lanes ?? 1,
-      ...O.match(gate.start, { onNone: () => ({}), onSome: (memory) => ({ memory }) })
-    })
-  )
-  if (O.isSome(widths)) yield* Console.log(widthsSentence({ widths: widths.value, run }))
+  const placed = yield* placeRun({ ...input, command: command.value })
   // A log of this run's own: two checks at once in one worktree never write, nor remove, each other's.
   const own = (yield* Random.nextIntBetween(0, 2_147_483_647)).toString(36)
   const choice = logChoiceOf({ args, own: `.turbo/check-output.${own}.json` })
@@ -312,15 +526,12 @@ export const checkRunIn = Effect.fn("Check.run")(function* (input: {
   )
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
   const tokenEnv = command.value === "turbo" ? yield* cacheTokenEnv() : {}
-  const threads =
-    O.isSome(host) && O.isSome(widths) && (!host.value.ci || host.value.pushStep)
-      ? yield* compilerThreadEnv(Width.widthText(widths.value.vitest))
-      : {}
+  const threads = yield* threadEnvOf(placed)
   const child = ChildProcess.make(
     command.value,
     turboWords({
       args: A.drop(args, 1),
-      widthArgs: O.match(widths, { onNone: () => A.empty<string>(), onSome: turboWidthArgs }),
+      widthArgs: O.match(placed.widths, { onNone: () => A.empty<string>(), onSome: turboWidthArgs }),
       logArgs: ownsLog ? [`--log-file=${structuredPath}`] : []
     }),
     {
@@ -328,7 +539,7 @@ export const checkRunIn = Effect.fn("Check.run")(function* (input: {
       stdin: "inherit",
       stdout: "inherit",
       stderr: "inherit",
-      env: { ...O.match(widths, { onNone: () => ({}), onSome: vitestWidthEnv }), ...threads, ...tokenEnv },
+      env: { ...O.match(placed.widths, { onNone: () => ({}), onSome: vitestWidthEnv }), ...threads, ...tokenEnv },
       extendEnv: true,
       killSignal: "SIGINT",
       forceKillAfter: turboGrace
@@ -358,114 +569,16 @@ export const checkRunIn = Effect.fn("Check.run")(function* (input: {
       Console.error(`Check summary unavailable: ${error.message}`).pipe(Effect.as([]))
     )
   )
-  // This run's record is the one new record. Two or more mean another check ran here at the same time: this run's is
-  // then the one whose command names every task this run asked for (`check laws` runs its longest laws beside the
-  // rest, each in a run of its own). None is taken when that does not settle it, rather than one that may be the other's.
   const appeared = O.map(before, (known) =>
     A.filter(after, (entry) => !A.some(known, (old) => old.name === entry.name))
   )
-  const fresh = yield* O.match(appeared, {
-    onNone: () => Effect.succeed(O.none<Entry>()),
-    onSome: (records) =>
-      records.length === 1
-        ? Effect.succeed(A.head(records))
-        : ownRecord({
-            records,
-            asked: O.match(
-              A.findFirstIndex(args, (arg) => arg === "run"),
-              {
-                onNone: () => A.empty<string>(),
-                onSome: (index) => A.filter(runnerWords(A.drop(args, index + 1)), (arg) => !Str.startsWith("-")(arg))
-              }
-            )
-          })
-  })
+  const fresh = yield* freshRecord({ appeared, args })
   const overlapped = O.filter(appeared, (records) => records.length > 1 && O.isNone(fresh))
-  // The run being recorded, when there is one, is told of this turbo run, a failing one too: its widths, the runs the
-  // budget counted, and turbo's counts from this run's own summary (none when no summary is this run's).
-  const recording = yield* CurrentRecording
-  if (O.isSome(recording) && command.value === "turbo") {
-    const counts = yield* O.match(fresh, {
-      onNone: () => Effect.succeed(O.none<TurboCounts>()),
-      onSome: (record) =>
-        repo
-          .json(TurboRunCounts)(record.path)
-          .pipe(
-            Effect.map((summary) => O.some(summary.execution)),
-            Effect.orElseSucceed(() => O.none<TurboCounts>())
-          )
-    })
-    yield* recording.value.note(
-      TurboNote.make({
-        words: noteWords(args),
-        turbo: O.map(widths, (chosen) => recordWidthOf(chosen.turbo)),
-        vitest: O.map(widths, (chosen) => recordWidthOf(chosen.vitest)),
-        runs: O.map(host, () => run.runs),
-        counts,
-        waited: O.map(host, () => gate.waited),
-        floorGib: O.flatMap(gate.start, (start) => MemoryFloor.floorGibOf(start.floor))
-      })
-    )
-  }
-  if (O.isSome(fresh)) {
-    let output = repo.resolve(repo.root, structuredPath)
-    if (LogChoice.guards.Latest(choice)) {
-      const logs = yield* repo.entries(repo.join(repo.root, ".turbo/logs")).pipe(Effect.orElseSucceed(() => []))
-      const latest = A.head(
-        A.sort(logs, (a: { readonly name: string }, b: { readonly name: string }) =>
-          a.name < b.name ? 1 : a.name > b.name ? -1 : 0
-        )
-      )
-      output = latest.pipe(
-        O.map((entry) => entry.path),
-        O.getOrElse(() => output)
-      )
-    }
-    yield* repo.text(output).pipe(
-      Effect.flatMap((text) => repo.write(Str.replace(/\.json$/, ".log")(fresh.value.path), text)),
-      Effect.catchTag("RepoError", (error) => Console.error(`Task output could not be saved: ${error.message}`))
-    )
-  }
-  if (code !== 0) {
-    yield* Console.error("\nCheck failures")
-    if (O.isSome(overlapped)) {
-      yield* Console.error(
-        `Another check ran in this worktree at the same time: ${overlapped.value.length} new run records appeared, and none can be told to be this run's, so no failure summary is printed. This run's log is ${structuredPath}.`
-      )
-    }
-    yield* (
-      O.isSome(fresh)
-        ? checkSummary(fresh.value.path)
-        : Effect.succeed(
-            O.isSome(before) && O.isNone(overlapped)
-              ? [CheckFinding.cases.NoRun.make({ runs: ".turbo/runs (no new record from this run)" })]
-              : []
-          )
-    ).pipe(
-      Effect.flatMap((findings) =>
-        Effect.forEach(findings, (finding) => Console.error(checkSentence(finding).text), {
-          concurrency: 1,
-          discard: true
-        })
-      ),
-      Effect.catchTag("RepoError", (error) => Console.error(`Check summary unavailable: ${error.message}`))
-    )
-  }
-  // Kept only where a failure could not be summarized: the sentence above names it.
-  if (ownsLog && !(O.isSome(overlapped) && code !== 0)) {
-    yield* repo
-      .remove(repo.resolve(repo.root, structuredPath))
-      .pipe(Effect.ignore({ log: "Debug", message: "This run's own log could not be removed" }))
-  }
-  yield* Effect.forEach(
-    A.drop(after, 10),
-    (entry) =>
-      Effect.all([repo.remove(entry.path), repo.remove(Str.replace(/\.json$/, ".log")(entry.path))], {
-        concurrency: 1,
-        discard: true
-      }),
-    { concurrency: 1, discard: true }
-  ).pipe(Effect.catchTag("RepoError", (error) => Console.error(`Run records could not be pruned: ${error.message}`)))
+  yield* noteTurbo({ command: command.value, args, placed, fresh })
+  yield* keepTaskOutput({ fresh, choice, structuredPath })
+  if (code !== 0) yield* reportFailures({ overlapped, fresh, before, structuredPath })
+  yield* dropOwnLog({ ownsLog, unsummarized: O.isSome(overlapped) && code !== 0, structuredPath })
+  yield* pruneRecords(after)
   if (code !== 0) return yield* CheckRunFailed.make({ code })
 }, Effect.scoped)
 
