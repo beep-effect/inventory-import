@@ -265,12 +265,16 @@ export const DataTableColumnHeader = ({ className, ...props }: DataTableColumnHe
           </DropdownMenuCheckboxItem>
         )}
         {A.contains(entries, "Format") && hasFormats(props.formats) && <FormatMenu formats={props.formats} />}
-        {A.contains(entries, "GroupBy") && props.grouping !== undefined && (
-          <DropdownMenuCheckboxItem icons="muted" checked={props.grouping.grouped} onClick={props.grouping.onToggle}>
-            <ListTree />
-            {groupWords.groupBy}
-          </DropdownMenuCheckboxItem>
-        )}
+        {A.contains(entries, "GroupBy") &&
+          O.match(O.fromUndefinedOr(props.grouping), {
+            onNone: () => null,
+            onSome: (grouping) => (
+              <DropdownMenuCheckboxItem icons="muted" checked={grouping.grouped} onClick={grouping.onToggle}>
+                <ListTree />
+                {groupWords.groupBy}
+              </DropdownMenuCheckboxItem>
+            )
+          })}
         {A.contains(entries, "MoveLeft") && (
           <ActionItem
             action={O.flatMap(moves, (move) => move.left)}
