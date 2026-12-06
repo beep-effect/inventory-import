@@ -152,13 +152,33 @@ Under `~/data-home/app-map/own-app-explorer/`, outside every repository. SHA-256
 
 The manifest names `requests.har` (`634588626ae0f52f…`) and an empty `streams.jsonl`; both matched their bytes.
 
+## Checks on tbk-worker
+
+Run on December 6 in a clean worktree of `app-mapping-tools/explorer` at `546d1fd34`, after `bun install`.
+
+| Command | Result |
+| --- | --- |
+| `bun run check` in `packages/tooling/tool/app-map` (`tsrs -p tsconfig.test.json`) | Passed, exit 0 |
+| `vitest run --project fast test/StateGraph.test.ts` | 8 of 8 passed |
+| `bun run test` in the package (`vitest run --project fast`, 14 files) | 88 of 88 passed |
+| `bun run check:changed` (base `f55a081d`, where HEAD and `origin/main` meet) | Failed: 58 of 117 tasks passed, 12 law tasks of `@beep/repo-cli` failed, about 40 minutes |
+
+`check:changed` named one changed file. `test-asserts:check` flagged `StateGraph.test.ts:256`: the Git-repository
+refusal test checked `Exit.isFailure` by hand. The test now flips the effect and asserts the refusal's message, "The
+snapshot must be saved outside every Git repository". After that fix, the package's type-check passed, lint found no
+errors, the fast tests passed 88 of 88, and `bun run beep laws test-asserts` no longer names app-map.
+
+The other failures name files outside this goal and were left alone: `boundaries`, `configs` (type errors in
+`packages/access/host`'s Drizzle tables and plugin), `format` (three `snapshot.json` files of
+`packages/infra/auth-integration`), `imports`, `internals`, `literal-case`, `promises`, `sort-imports`, `tags`,
+`throw`, `try`, and 18 of the 46 ledger laws (`packages/access/host`, `packages/drivers/better-auth`,
+`packages/kernel` and others). `check:changed` was not run again after the fix. App-map's lint warning,
+`no-useless-spread` in `Scrub.task.ts`, is in a file this branch does not change.
+
 ## Not checked
 
-- The tests in `packages/tooling/tool/app-map/test/StateGraph.test.ts` (eight: normalisation, overlay, tabs and
-  links, route templates, bundle paths, schema generation, the record-and-routes flow, and two kinds of refusal) and
-  the app-map package's typecheck have not run on CI or tbk-worker. Both ran once on this workstation before
-  Benjamin's rule of December 5 that no local test or type-check runs here (8 of 8 passed, typecheck clean); that
-  run is not counted as proof.
+- The tests in `packages/tooling/tool/app-map/test/StateGraph.test.ts` have not run on CI. They ran on tbk-worker
+  (above).
 
 - The walk from Codex (December 12).
 - `bun run beep map validate` on the graph: the command is pull request 6's.

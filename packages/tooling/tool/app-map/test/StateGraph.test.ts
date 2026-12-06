@@ -237,13 +237,13 @@ layer(Layer.mergeAll(NodeServices.layer, StateGraphStore.layer.pipe(Layer.provid
       "refuses a snapshot saved inside a Git repository",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
-        StateGraphError | PlatformError.PlatformError,
+        StateGraphError | PlatformError.PlatformError | StateReceipt,
         FileSystem.FileSystem | Path.Path | Scope.Scope | StateGraphStore
       > {
         const saved = yield* files
         const paths = yield* Path.Path
         const inside = paths.resolve("package.json")
-        const exit = yield* Effect.exit(
+        const refused = yield* Effect.flip(
           recordSnapshot({
             target: saved.target,
             graph: saved.graph,
@@ -253,7 +253,7 @@ layer(Layer.mergeAll(NodeServices.layer, StateGraphStore.layer.pipe(Layer.provid
             url: `http://${host}/items`
           })
         )
-        expect(Exit.isFailure(exit)).toBe(true)
+        expect(refused.message).toBe("The snapshot must be saved outside every Git repository")
       })
     )
   }
