@@ -21,6 +21,7 @@ import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredI
 import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { Draft } from "@inventory/catalog-domain/Import/values/Draft.value"
 import { OrganizationId } from "@inventory/kernel/Ids"
+import { ownValue } from "@inventory/kernel/Invariant"
 
 import { importBatch } from "../ImportBatch.table.ts"
 import { importChange } from "../ImportChange.table.ts"
@@ -28,7 +29,6 @@ import { importOutcome } from "../ImportOutcome.table.ts"
 import type { ImportStoreKit } from "./importKit.ts"
 import { Scope } from "./importKit.ts"
 import type { ImportReads } from "./importReads.ts"
-import { ownValue } from "./ownValue.ts"
 import { storageRefused } from "./storage.ts"
 
 /**
