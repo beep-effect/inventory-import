@@ -50,7 +50,7 @@ import { chromium, request } from "playwright-core"
 
 import { findSystemChrome } from "@beep/system-chrome/SystemChrome"
 
-import { nameStartupPage } from "../src/BrowserGuard.task.ts"
+import { nameStartupPage, onlineRefused, peerConstructors, socketConstructors } from "../src/BrowserGuard.task.ts"
 import { installCaptureHttp } from "../src/CaptureHttp.task.ts"
 import type { CaptureRefusal } from "../src/CaptureRefusals.task.ts"
 import { captureRefusals } from "../src/CaptureRefusals.task.ts"
@@ -58,11 +58,17 @@ import { installCaptureSocket } from "../src/CaptureSocket.task.ts"
 import type { Decision } from "../src/Guard.rules.ts"
 import { refuse } from "../src/Guard.rules.ts"
 import { GuardRequest } from "../src/Guard.schema.ts"
-import { GuardBypassRefused, guardBrowser, guardClient, unlockedBrowser } from "../src/GuardLock.task.ts"
+import {
+  GuardBypassRefused,
+  guardBrowser,
+  guardClient,
+  noOfflineContext,
+  unlockedBrowser
+} from "../src/GuardLock.task.ts"
 import { recordNetwork } from "../src/Har.task.ts"
 import { makeRawFolder } from "../src/RawFolder.task.ts"
 import type { Refused } from "../src/ReadGuard.task.ts"
-import { installReadGuard, installSocketGuard, makeReadJudge } from "../src/ReadGuard.task.ts"
+import { installReadGuard, installSocketGuard } from "../src/ReadGuard.task.ts"
 import type { RecordJournalError } from "../src/RecordJournal.service.ts"
 import { RecordJournal } from "../src/RecordJournal.service.ts"
 import { guard } from "../src/RequestGuard.rules.ts"
@@ -70,7 +76,7 @@ import { makeSessionPace } from "../src/SessionPace.task.ts"
 import { RecordList, Target } from "../src/Target.schema.ts"
 import { guardedRun } from "../src/Test.command.ts"
 import { $I } from "../src/internal/identity.ts"
-import { fixtureBrowser } from "./fixtures/Browser.fixture.ts"
+import { fixtureBrowser, unsealedBrowser } from "./fixtures/Browser.fixture.ts"
 import { originFor } from "./fixtures/Loopback.fixture.ts"
 import type { Arrival } from "./fixtures/Records.fixture.ts"
 import { recordsSchema, recordsServer, seededId } from "./fixtures/Records.fixture.ts"
@@ -821,7 +827,8 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
       FileSystem.FileSystem | Path.Path | Scope.Scope | ChildProcessSpawner.ChildProcessSpawner
     > {
       const server = yield* recordsServer({ introspection: "Open" })
-      const { context, raw } = yield* fixtureBrowser({ offline: true })
+      // Launched and named as the owned browser is, but not sealed, so the race reaches the guard's own install.
+      const { context, raw } = yield* unsealedBrowser()
       const target = fixtureTarget({ host: new URL(server.origin).host, folder: raw, requestsPerMinute: 600 })
       const browser = context.browser()
       assertTrue(browser !== null, "the owned browser is known")
@@ -872,11 +879,12 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
       const server = yield* recordsServer({ introspection: "Open" })
       const startupSockets: Array<string> = []
       const replacementSockets: Array<string> = []
-      // Each case gets its own owned browser, launched offline as capture and record launch it.
+      // Each case gets its own browser, launched offline and named as capture and record launch it, but not sealed, so
+      // each spoil reaches the guard's own install checks.
       const attempt = (spoil: (context: BrowserContext) => Promise<unknown>) =>
         Effect.scoped(
           Effect.gen(function* () {
-            const { context, raw } = yield* fixtureBrowser({ offline: true })
+            const { context, raw } = yield* unsealedBrowser()
             const target = fixtureTarget({ host: new URL(server.origin).host, folder: raw, requestsPerMinute: 600 })
             const [startup] = context.pages()
             // The fifth review's third gap: the named page kept its peer-connection and socket constructors until it
@@ -932,6 +940,184 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
       expect(writesIn(server.arrivals)).toEqual([])
     }, Effect.scoped),
     { timeout: 60_000 }
+  )
+
+  it.effect(
+    "seals a browser launched offline at its launch: going online, a second context and a worker send nothing, and a context asked online is never installed on",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      string | ReadonlyArray<string> | PlatformError.PlatformError | HttpServerError.ServeError,
+      FileSystem.FileSystem | Path.Path | Scope.Scope | ChildProcessSpawner.ChildProcessSpawner
+    > {
+      const server = yield* recordsServer({ introspection: "Open" })
+      // A text body with no-cors: no preflight, so from any realm the post reaches the server unless something holds it.
+      const post = (name: string) =>
+        "fetch(" +
+        quote(server.origin + "/records") +
+        ', { method: "POST", mode: "no-cors", headers: { "content-type": "text/plain" }, body: ' +
+        quote(prefix + name) +
+        ' }).then(() => "sent", () => "blocked")'
+      // On the wall clock: this layer's Effect clock is the test clock, and the browser runs on the real one.
+      const settle = (work: () => Promise<unknown>) =>
+        Effect.promise(() =>
+          Promise.race([
+            work().then(
+              (said) => String(said),
+              (cause: unknown) => "failed: " + String(cause)
+            ),
+            new Promise<string>((resolve) => setTimeout(() => resolve("never settled"), 8000))
+          ])
+        )
+      // Each case: the owned browser as capture and record open it, one attack before the guard, then the guard.
+      const attempt = (spoil: (context: BrowserContext) => Effect.Effect<string>) =>
+        Effect.scoped(
+          Effect.gen(function* () {
+            const { context, raw } = yield* fixtureBrowser({ offline: true })
+            const target = fixtureTarget({ host: new URL(server.origin).host, folder: raw, requestsPerMinute: 600 })
+            const said = yield* spoil(context)
+            const refusals: Array<Refused> = []
+            const installed = yield* Effect.result(
+              installReadGuard({ context, target, onRefusal: (refused) => refusals.push(refused) })
+            )
+            yield* Effect.promise(() => new Promise((resolve) => setTimeout(resolve, 1000)))
+            const closed = A.some(
+              refusals,
+              (refused) => refused.method === "TARGET" && Str.includes("was not given")(refused.reason)
+            )
+            return (
+              said +
+              "; " +
+              (Result.isFailure(installed) ? "refused: " + installed.failure : "installed") +
+              (closed ? ", a target of a context it was not given closed" : "")
+            )
+          })
+        )
+      // The sixth review's first gap: online, a post from an extra page, the page closed, offline again, then the guard.
+      const reset = yield* attempt((context) =>
+        Effect.gen(function* () {
+          const online = yield* settle(() => context.setOffline(false).then(() => "online"))
+          const sent = yield* settle(() =>
+            context.newPage().then((extra) => extra.evaluate(post("reset")).finally(() => extra.close()))
+          )
+          yield* settle(() => context.setOffline(true))
+          return online + ", " + sent
+        })
+      )
+      expect(reset).toContain("failed: ")
+      expect(reset).toContain(onlineRefused)
+      expect(reset).toContain(", blocked; refused: The guard installs only on a browser launched offline")
+      // A second Playwright context of the same browser, online, posting before the guard.
+      const second = yield* attempt((context) =>
+        settle(() => {
+          const browser = context.browser()
+          return browser === null
+            ? Promise.resolve("no browser")
+            : browser
+                .newContext()
+                .then((other) =>
+                  other.newPage().then((page) => page.evaluate(post("second-context")).then((said) => "page " + said))
+                )
+        })
+      )
+      expect(second).not.toContain("page sent")
+      expect(second).toContain("; installed")
+      // A context and a page a DevTools session makes, whose page posts as it loads.
+      const devtools = yield* attempt((context) =>
+        settle(() => {
+          const browser = context.browser()
+          if (browser === null) return Promise.resolve("no browser")
+          return browser.newBrowserCDPSession().then((cdp) =>
+            cdp.send("Target.createBrowserContext").then(({ browserContextId }) =>
+              cdp
+                .send("Target.createTarget", {
+                  url: "data:text/html,<script>setInterval(() => " + post("devtools-context") + ", 100)</script>",
+                  browserContextId
+                })
+                .then(() => new Promise((resolve) => setTimeout(() => resolve("made"), 1500)))
+            )
+          )
+        })
+      )
+      // Its page is held with no judge until the guard installs, then closed: its context was never given to the guard.
+      expect(devtools).toContain("; installed, a target of a context it was not given closed")
+      // A worker started on the context's page before the guard, posting every 100ms.
+      const worker = yield* attempt((context) =>
+        settle(() => {
+          const [page] = context.pages()
+          return page === undefined
+            ? Promise.resolve("no page")
+            : page.evaluate(
+                "new Promise((resolve) => { const worker = new Worker(URL.createObjectURL(new Blob([" +
+                  quote("setInterval(() => " + post("worker") + ", 100)") +
+                  "]))); setTimeout(() => { worker.terminate(); resolve('ran') }, 1500) })"
+              )
+        })
+      )
+      expect(worker).toBe("ran; installed")
+      expect(writesIn(server.arrivals)).toEqual([])
+    }, Effect.scoped),
+    { timeout: 120_000 }
+  )
+
+  it.effect(
+    "refuses a startup page with a child frame, or with a realm whose constructors are missing or its own, before the guard",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      string | ReadonlyArray<string> | PlatformError.PlatformError | HttpServerError.ServeError,
+      FileSystem.FileSystem | Path.Path | Scope.Scope | ChildProcessSpawner.ChildProcessSpawner
+    > {
+      const server = yield* recordsServer({ introspection: "Open" })
+      const names = [...socketConstructors, ...peerConstructors]
+      // Each case: a browser launched and named offline, not sealed, the startup page spoiled, then the guard.
+      const attempt = (spoil: (input: { readonly context: BrowserContext; readonly page: Page }) => Promise<unknown>) =>
+        Effect.scoped(
+          Effect.gen(function* () {
+            const { context, raw } = yield* unsealedBrowser()
+            const target = fixtureTarget({ host: new URL(server.origin).host, folder: raw, requestsPerMinute: 600 })
+            const [page] = context.pages()
+            if (page === undefined) return "no startup page"
+            yield* Effect.promise(() => spoil({ context, page }))
+            const installed = yield* Effect.result(installReadGuard({ context, target, onRefusal: () => undefined }))
+            return Result.isFailure(installed) ? "refused: " + installed.failure : "installed"
+          })
+        )
+      // A new world of the startup page's frame, as a DevTools session makes one: its constructors are its own, or
+      // deleted, so the realm has none to refuse.
+      const isolatedWorld =
+        (input: { readonly emptied: boolean }) =>
+        ({ context, page }: { readonly context: BrowserContext; readonly page: Page }) =>
+          context.newCDPSession(page).then((cdp) =>
+            cdp
+              .send("Page.getFrameTree")
+              .then(({ frameTree }) => cdp.send("Page.createIsolatedWorld", { frameId: frameTree.frame.id }))
+              .then(({ executionContextId }) =>
+                input.emptied
+                  ? cdp.send("Runtime.evaluate", {
+                      contextId: executionContextId,
+                      expression: "for (const name of " + JSON.stringify(names) + ") delete globalThis[name]"
+                    })
+                  : undefined
+              )
+              .finally(() => cdp.detach())
+          )
+      expect(yield* attempt(() => Promise.resolve())).toBe("installed")
+      for (const frame of ["about:blank", "data:text/html,<p>child</p>"]) {
+        const framed = yield* attempt(({ page }) =>
+          page.evaluate(
+            "new Promise((resolve) => { const frame = document.createElement('iframe'); frame.src = " +
+              quote(frame) +
+              "; frame.onload = () => resolve('framed'); document.body.appendChild(frame) })"
+          )
+        )
+        expect(framed).toContain("refused: The guard installs before any page or worker")
+      }
+      const ownWorld = yield* attempt(isolatedWorld({ emptied: false }))
+      expect(ownWorld).toContain("whose sockets were not refused")
+      const emptied = yield* attempt(isolatedWorld({ emptied: true }))
+      expect(emptied).toContain("whose sockets were not refused")
+      expect(writesIn(server.arrivals)).toEqual([])
+    }, Effect.scoped),
+    { timeout: 90_000 }
   )
 
   it.effect(
@@ -2442,6 +2628,47 @@ layer(NodeServices.layer)("trial 7: the runtime lock, with the spec check skippe
       expect(A.some(server.arrivals, (arrival) => arrival.path === "/invite-worker.js")).toBe(false)
       const records = yield* recordListAt(target)
       expect(records.entries).toEqual([])
+    }, Effect.scoped),
+    { timeout: 60_000 }
+  )
+})
+
+layer(NodeServices.layer)("trial 7: a browser the locked client launched", (it) => {
+  it.effect(
+    "refuses a locked launch with no context launched offline, closes it, and nothing arrives",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      string | ReadonlyArray<string> | PlatformError.PlatformError | HttpServerError.ServeError,
+      FileSystem.FileSystem | Path.Path | Scope.Scope
+    > {
+      const fs = yield* FileSystem.FileSystem
+      const server = yield* recordsServer({ introspection: "Open" })
+      const folder = yield* Effect.acquireRelease(
+        makeRawFolder({ raw: "~/data-home/app-map/fixture", targetDirectory: homedir() }),
+        (owned) => fs.remove(owned, { recursive: true }).pipe(Effect.orDie)
+      )
+      const target = fixtureTarget({ host: new URL(server.origin).host, folder, requestsPerMinute: 600 })
+      const executablePath = yield* findSystemChrome((file) => fs.exists(file).pipe(Effect.orElseSucceed(() => false)))
+      const refusals: Array<Refused> = []
+      // The client is locked first, as a run's configuration locks it; this process's client stays locked.
+      const stopClient = yield* guardClient({
+        client: chromium,
+        target,
+        onRefusal: (refused) => refusals.push(refused)
+      })
+      const browser = yield* Effect.acquireRelease(
+        Effect.promise(() => chromium.launch({ executablePath, headless: true })),
+        (opened) => Effect.promise(() => opened.close().catch(() => undefined))
+      )
+      // The sixth review's fourth gap: a locked launch has no Playwright context, so none was launched offline, and its
+      // default context could send before the guard held it. The guard refuses it and closes it.
+      const refused = yield* guardBrowser({ browser, target, onRefusal: (refusal) => refusals.push(refusal) }).pipe(
+        Effect.match({ onFailure: (reason) => reason, onSuccess: () => "guarded" })
+      )
+      yield* stopClient
+      expect(refused).toBe(noOfflineContext)
+      expect(browser.isConnected()).toBe(false)
+      expect(server.arrivals).toEqual([])
     }, Effect.scoped),
     { timeout: 60_000 }
   )

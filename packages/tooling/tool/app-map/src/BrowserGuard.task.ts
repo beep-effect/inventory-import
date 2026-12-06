@@ -18,11 +18,14 @@ import type { Browser, BrowserContext, Frame } from "playwright-core"
 
 import type { FailReason } from "./BrowserGuard.schema.ts"
 import {
-  AttachedTarget,
+  BrowserContexts,
   BrowserSession,
   DocumentTargetType,
   EvaluatedFlag,
+  ExecutionContextCreated,
+  FrameTree,
   NavigationHistory,
+  OnlineRefused,
   PostData,
   RequestPaused,
   TargetAttached,
@@ -131,6 +134,10 @@ export const peerConstructors: ReadonlyArray<string> = [
  */
 export const socketConstructors: ReadonlyArray<string> = ["WebSocket", "WebSocketStream", "WebTransport"]
 
+// The messages of the guard's own refusals, by which a realm's check knows them.
+const socketsMessage = "Sockets are refused under the mapping guard"
+const peersMessage = "Peer connections are refused under the mapping guard"
+
 /**
  * A script that makes each named global constructor a refusal that cannot be deleted or replaced
  *
@@ -162,18 +169,26 @@ export const refuseConstructors = (input: {
  */
 export const refuseWorkerSockets =
   "(() => {\n" +
-  refuseConstructors({ names: socketConstructors, message: "Sockets are refused under the mapping guard" }) +
+  refuseConstructors({ names: socketConstructors, message: socketsMessage }) +
   "\n" +
-  refuseConstructors({ names: peerConstructors, message: "Peer connections are refused under the mapping guard" }) +
+  refuseConstructors({ names: peerConstructors, message: peersMessage }) +
   "\n})()"
 
-// Whether every socket and peer-connection constructor the realm has is already a refusal: one the realm has and that
-// can still be replaced is the browser's own.
+// Whether a realm's socket and peer-connection constructors are the guard's refusals. A constructor counts only when it
+// cannot be replaced and a call throws the guard's own `SecurityError`; a missing name proves nothing, so `WebSocket`
+// and `RTCPeerConnection`, which every page realm has, must be present and refused.
 const socketsRefused =
-  "(() => " +
+  "(() => { const core = " +
+  JSON.stringify(["WebSocket", "RTCPeerConnection"]) +
+  "; const said = " +
+  JSON.stringify([socketsMessage, peersMessage]) +
+  "; return " +
   JSON.stringify([...socketConstructors, ...peerConstructors]) +
   ".every((name) => { const found = Object.getOwnPropertyDescriptor(globalThis, name); " +
-  "return found === undefined || found.configurable === false }))()"
+  "if (found === undefined) return !core.includes(name); " +
+  'if (found.configurable !== false || typeof found.value !== "function") return false; ' +
+  "try { new found.value(); return false } catch (cause) { " +
+  'return cause instanceof DOMException && cause.name === "SecurityError" && said.includes(cause.message) } }) })()'
 
 // Playwright's server-side DevTools session, whose calls the guard makes through `send`, `listenTo` and `childOf`.
 const isCdpSession = (value: unknown): value is object =>
@@ -212,12 +227,33 @@ const isToImpl = (value: unknown): value is ToImpl => P.isFunction(value)
 // The server side of each Playwright client connection the guard holds: the worker's lock takes `toImpl` off the
 // connection, so only the guard reaches the server objects. Compared by reference.
 let held: ReadonlyArray<{ readonly connection: object; readonly toImpl: ToImpl }> = []
+// The judge of one intercepted browser: what settles each held request, and where its refusals go.
+interface Judge {
+  readonly handle: RequestHandler
+  readonly onRefusal: (refused: Refused) => void
+}
+// One intercepted browser. Its judge is set once: a browser sealed at launch holds every request with none, refusing
+// it, until the first call that brings one. Only targets of the contexts named in `allowed` (by DevTools context id)
+// run; any other is closed before it runs. Refusals made before the judge wait for it in `early`.
+interface Install {
+  readonly connection: object
+  readonly done: Deferred.Deferred<void, string>
+  judge: O.Option<Judge>
+  early: ReadonlyArray<Refused>
+  allowed: ReadonlyArray<string>
+}
 // The browser connections the guard installs on, each with its one install: a browser is intercepted once, however
 // many contexts it makes, and a context that comes while the install runs waits for it before it goes online.
-let installs: ReadonlyArray<{ readonly connection: object; readonly done: Deferred.Deferred<void, string> }> = []
-// The contexts launched offline and not put online since: the only contexts the guard installs on. Compared by
-// reference.
+let installs: ReadonlyArray<Install> = []
+// The contexts launched offline, as the guard named them: the only contexts it installs on. Compared by reference.
 let offlineFromLaunch: ReadonlyArray<object> = []
+// The named contexts that went online, or were asked to, since they were named. The mark is one-way: going offline
+// again does not clear it, and the guard never installs on such a context.
+let wentOnline: ReadonlyArray<object> = []
+// The named contexts whose browser the guard holds with a judge: only these may go online.
+let judged: ReadonlyArray<object> = []
+// The DevTools id of each context Playwright gives none (a persistent context), once the guard learned it.
+let knownIds: ReadonlyArray<{ readonly context: object; readonly id: string }> = []
 // The worker targets the guard attached to while they waited, whose sockets it refused before it let them run.
 let heldWorkers: ReadonlyArray<string> = []
 
@@ -361,6 +397,7 @@ const decodeAttached = S.decodeUnknownOption(TargetAttached)
 const decodeDetached = S.decodeUnknownOption(TargetDetached)
 const decodePaused = S.decodeUnknownOption(RequestPaused)
 const decodeBody = S.decodeUnknownOption(PostData)
+const decodeRealm = S.decodeUnknownOption(ExecutionContextCreated)
 const isWorker = S.is(WorkerTargetType)
 const isDocument = S.is(DocumentTargetType)
 // literal-case: the target type the DevTools protocol reports for a page
@@ -383,8 +420,8 @@ const bodyOf = Effect.fnUntraced(function* ({
   const entries = request.postDataEntries
   if (entries !== undefined && A.isReadonlyArrayNonEmpty(entries)) {
     const parts = A.map(entries, (entry) => entry.bytes)
-    if (A.some(parts, P.isUndefined)) return yield* Effect.fail("Could not read a request's body")
-    const decoded = A.map(parts, (part) => Buffer.from(part ?? "", "base64"))
+    if (!A.every(parts, P.isString)) return yield* Effect.fail("Could not read a request's body")
+    const decoded = A.map(parts, (part) => Buffer.from(part, "base64"))
     const whole = new Uint8Array(A.reduce(decoded, 0, (length, part) => length + part.length))
     let at = 0
     for (const part of decoded) {
@@ -423,25 +460,63 @@ export const frameIdOf = (frame: Frame): O.Option<string> => {
  * holds every target. `openOwnedBrowser` names the context it launches offline, and the test lock names each context
  * it makes offline. A context named twice is named once.
  *
+ * The mark is one-way. Naming watches the context's server side: from then on, a call that would put it online before
+ * the guard holds its browser with a judge is refused ({@link onlineRefused}), and any such call, refused or not, marks
+ * the context as online for good. Going offline again does not clear the mark, and the guard never installs on it.
+ * A context whose server side the guard cannot reach is not named.
+ *
  * @category programs
  */
 export const nameOfflineContext = (context: BrowserContext): void => {
-  if (!A.some(offlineFromLaunch, (entry) => entry === context)) offlineFromLaunch = A.append(offlineFromLaunch, context)
+  if (A.some(offlineFromLaunch, (entry) => entry === context)) return
+  const server = serverOf(context)
+  const original: unknown = P.isObject(server) ? Reflect.get(server, "setOffline") : undefined
+  // A context whose server side the guard cannot watch is never named, and the guard does not install on it.
+  if (!P.isObject(server) || !P.isFunction(original)) return
+  Object.defineProperty(server, "setOffline", {
+    value: function (this: unknown, ...args: Array<unknown>): unknown {
+      // The server's `setOffline(progress, offline)`: anything but `true` puts the context online.
+      if (args[args.length - 1] !== true) {
+        wentOnline = A.append(wentOnline, context)
+        if (!A.some(judged, (entry) => entry === context))
+          return Promise.reject(OnlineRefused.make({ message: onlineRefused }))
+      }
+      return Reflect.apply(original, this, args)
+    },
+    writable: false,
+    configurable: false
+  })
+  offlineFromLaunch = A.append(offlineFromLaunch, context)
 }
 
-// A context named offline that Playwright's server does not say went online since.
+/**
+ * The guard's refusal of a context launched offline that is asked to go online before the guard holds its browser
+ *
+ * @category constants
+ */
+export const onlineRefused =
+  "A context launched offline goes online only once the guard holds its browser; it stays offline, and the guard " +
+  "will not install on it"
+
+// A context named offline that has never been online, nor asked to be, and that Playwright's server holds offline.
 const heldOffline = (context: BrowserContext): boolean => {
   const server = serverOf(context)
   const options: unknown = P.isObject(server) ? Reflect.get(server, "_options") : undefined
   return (
     A.some(offlineFromLaunch, (entry) => entry === context) &&
-    !(P.isObject(options) && Reflect.get(options, "offline") === false)
+    !A.some(wentOnline, (entry) => entry === context) &&
+    P.isObject(options) &&
+    Reflect.get(options, "offline") === true
   )
 }
 
 // The blank startup page of each owned browser's context, named by `openOwnedBrowser`: the one page the guard may find
 // at install, which it replaces. Compared by reference.
-let startupPages: ReadonlyArray<{ readonly context: object; readonly targetId: string }> = []
+let startupPages: ReadonlyArray<{
+  readonly context: object
+  readonly targetId: string
+  readonly browserContextId: string | undefined
+}> = []
 
 /**
  * Name the blank startup page of a persistent context launched offline, which the guard replaces when it installs
@@ -455,22 +530,37 @@ let startupPages: ReadonlyArray<{ readonly context: object; readonly targetId: s
  *
  * @category programs
  */
-export const nameStartupPage = (input: { readonly context: BrowserContext; readonly targetId: string }): void => {
+export const nameStartupPage = (input: {
+  readonly context: BrowserContext
+  readonly targetId: string
+  readonly browserContextId?: string
+}): void => {
   startupPages = A.append(
     A.filter(startupPages, (entry) => entry.context !== input.context),
-    { context: input.context, targetId: input.targetId }
+    { context: input.context, targetId: input.targetId, browserContextId: input.browserContextId }
   )
 }
 
-// Whether a page has only ever been `about:blank`: one history entry, at that address. Read over a session the guard
-// attaches for the question and detaches after.
+// The reason a target of a browser sealed with no judge yet is refused.
+const noJudgeYet = "The guard holds this browser and has no judge yet: nothing is sent until one is given"
+
+// The reason a target of a context the guard was not given is closed.
+const unnamedContextReason = (type: string): string =>
+  "A " + type + " of a browser context the guard was not given; it was closed before it ran"
+
+// Whether a page has only ever been `about:blank`, with no child frame, and whether every realm it has (each world of
+// its main frame: the page's own, Playwright's and any other) refuses sockets and peer connections. Read over a session
+// the guard attaches for the question and detaches after.
 const neverNavigated = Effect.fnUntraced(function* ({
   session,
   targetId
 }: {
   readonly session: object
   readonly targetId: string
-}): Effect.fn.Return<{ readonly navigated: boolean; readonly socketsRefused: boolean }, string> {
+}): Effect.fn.Return<
+  { readonly navigated: boolean; readonly framed: boolean; readonly socketsRefused: boolean },
+  string
+> {
   const attached = yield* send({
     session,
     method: "Target.attachToTarget",
@@ -479,29 +569,164 @@ const neverNavigated = Effect.fnUntraced(function* ({
     Effect.flatMap(S.decodeUnknownEffect(BrowserSession)),
     Effect.mapError(() => "Could not attach to the startup page")
   )
-  const page = call({ session, method: "createChildSession", args: [attached.sessionId, () => undefined] })
-  if (!isCdpSession(page)) return { navigated: true, socketsRefused: false }
+  let realms: ReadonlyArray<number> = []
+  const page = call({
+    session,
+    method: "createChildSession",
+    args: [
+      attached.sessionId,
+      (method: string, params: unknown) => {
+        if (method !== "Runtime.executionContextCreated") return
+        const created = decodeRealm(params)
+        if (O.isSome(created)) realms = A.append(realms, created.value.context.id)
+      }
+    ]
+  })
+  if (!isCdpSession(page)) return { navigated: true, framed: true, socketsRefused: false }
   const history = yield* send({ session: page, method: "Page.getNavigationHistory" }).pipe(
     Effect.flatMap(S.decodeUnknownEffect(NavigationHistory)),
     Effect.mapError(() => "Could not read the startup page's history")
   )
-  // Its sockets and peer connections were refused when it was named; a page that can still open one is not the one.
-  const refused = yield* send({
-    session: page,
-    method: "Runtime.evaluate",
-    params: { expression: socketsRefused, returnByValue: true }
-  }).pipe(
-    Effect.flatMap(S.decodeUnknownEffect(EvaluatedFlag)),
-    Effect.map((answer) => answer.result.value),
-    Effect.orElseSucceed(() => false)
+  // An `about:blank`, `blob:` or `data:` child frame is a realm the page's own refusal never reached.
+  const framed = yield* send({ session: page, method: "Page.getFrameTree" }).pipe(
+    Effect.flatMap(S.decodeUnknownEffect(FrameTree)),
+    Effect.map((tree) => A.isReadonlyArrayNonEmpty(tree.frameTree.childFrames ?? [])),
+    Effect.orElseSucceed(() => true)
+  )
+  // Chrome reports every realm the page has before it answers `Runtime.enable`. Its sockets and peer connections were
+  // refused in each when it was named; a page with a realm that can still open one, or with no realm, is not the one.
+  yield* send({ session: page, method: "Runtime.enable" }).pipe(Effect.orElseSucceed(() => undefined))
+  const answers = yield* Effect.forEach(
+    realms,
+    (contextId) =>
+      send({
+        session: page,
+        method: "Runtime.evaluate",
+        params: { expression: socketsRefused, returnByValue: true, contextId }
+      }).pipe(
+        Effect.flatMap(S.decodeUnknownEffect(EvaluatedFlag)),
+        Effect.map((answer) => answer.result.value),
+        Effect.orElseSucceed(() => false)
+      ),
+    { concurrency: 1 }
+  )
+  yield* send({ session: page, method: "Runtime.disable" }).pipe(
+    Effect.ignore({ log: "Debug", message: "The startup page's realms were already let go" })
   )
   yield* send({ session, method: "Target.detachFromTarget", params: { sessionId: attached.sessionId } }).pipe(
     Effect.ignore({ log: "Debug", message: "The startup page's session was already detached" })
   )
   return {
     navigated: !(history.entries.length === 1 && A.every(history.entries, (entry) => entry.url === "about:blank")),
-    socketsRefused: refused
+    framed,
+    socketsRefused: A.isReadonlyArrayNonEmpty(answers) && A.every(answers, (answer) => answer)
   }
+})
+
+// The DevTools context id of each context, as a target's `browserContextId` names it. A persistent context is the
+// browser's default context, which Playwright gives no id: Chrome names it, or the named startup page carries it.
+const contextIdsOf = Effect.fnUntraced(function* ({
+  root,
+  contexts
+}: {
+  readonly root: object
+  readonly contexts: ReadonlyArray<BrowserContext>
+}): Effect.fn.Return<ReadonlyArray<string>, string> {
+  const own = A.map(contexts, (context) => {
+    const server = serverOf(context)
+    const id: unknown = P.isObject(server) ? Reflect.get(server, "_browserContextId") : undefined
+    return P.isString(id)
+      ? O.some(id)
+      : O.map(
+          A.findFirst(knownIds, (entry) => entry.context === context),
+          (entry) => entry.id
+        )
+  })
+  if (A.every(own, O.isSome)) return A.getSomes(own)
+  const listed = yield* send({ session: root, method: "Target.getBrowserContexts" }).pipe(
+    Effect.flatMap(S.decodeUnknownEffect(BrowserContexts)),
+    Effect.mapError(() => "Could not list the browser's contexts")
+  )
+  const fallback = O.orElse(O.fromUndefinedOr(listed.defaultBrowserContextId), () =>
+    O.flatMap(
+      A.findFirst(startupPages, (entry) => A.some(contexts, (context) => context === entry.context)),
+      (entry) => O.fromUndefinedOr(entry.browserContextId)
+    )
+  )
+  if (O.isNone(fallback)) return yield* Effect.fail("Could not identify the browser's own context")
+  knownIds = A.appendAll(
+    knownIds,
+    A.flatMap(A.zip(contexts, own), ([context, id]) => (O.isNone(id) ? [{ context, id: fallback.value }] : []))
+  )
+  return A.map(
+    own,
+    O.getOrElse(() => fallback.value)
+  )
+})
+
+// Hold a browser: install once, then admit the contexts, set the judge if it has none, and put the contexts online
+// when a judge was given. Fails closed: the browser is closed before any refusal is returned.
+const holdWith = Effect.fnUntraced(function* (input: {
+  readonly owner: Browser | BrowserContext
+  readonly judge: O.Option<Judge>
+}): Effect.fn.Return<void, string> {
+  const { owner, judge } = input
+  const connection = yield* browserConnectionOf(owner)
+  const contexts = "contexts" in owner ? owner.contexts() : [owner]
+  const root: unknown = Reflect.get(connection, "rootSession")
+  if (!isCdpSession(root)) return yield* Effect.fail("The browser has no DevTools root session")
+  const closeBrowser = send({ session: root, method: "Browser.close" }).pipe(
+    Effect.ignore({ log: "Debug", message: "The browser was already closed" })
+  )
+  // No window: the guard never takes an online browser offline, whose pages could send while that round trip runs. A
+  // context that has been online, or was asked to be, refuses the install, and the browser is closed.
+  const refuseOnline = Effect.gen(function* () {
+    const wasOnline = A.filter(contexts, (context) => !heldOffline(context))
+    if (!A.isReadonlyArrayNonEmpty(wasOnline)) return
+    yield* closeBrowser
+    return yield* Effect.fail(
+      "The guard installs only on a browser launched offline, and " +
+        wasOnline.length +
+        " of its contexts had been online, or asked to go online; it was not installed, and the browser was closed"
+    )
+  })
+  yield* refuseOnline
+  const allowed = yield* contextIdsOf({ root, contexts }).pipe(Effect.tapError(() => closeBrowser))
+  const running = A.findFirst(installs, (entry) => entry.connection === connection)
+  if (O.isSome(running)) {
+    const install = running.value
+    // The waited install admits these contexts only once it holds the browser; until then they stay offline.
+    yield* Deferred.await(install.done)
+    install.allowed = A.appendAll(install.allowed, allowed)
+    if (O.isNone(install.judge) && O.isSome(judge)) {
+      install.judge = judge
+      const early = install.early
+      install.early = []
+      for (const refused of early) judge.value.onRefusal(refused)
+    }
+  } else {
+    const install: Install = { connection, done: yield* Deferred.make<void, string>(), judge, early: [], allowed }
+    installs = A.append(installs, install)
+    // Fail closed: an install that fails for any reason closes the browser before anything goes online.
+    const installed = yield* Effect.exit(
+      installHold({ install, root, contexts, closeBrowser }).pipe(Effect.tapError(() => closeBrowser))
+    )
+    yield* Deferred.done(install.done, installed)
+    yield* installed
+  }
+  // A context put online while this call waited is refused as well.
+  yield* refuseOnline
+  if (O.isNone(judge)) return
+  judged = A.appendAll(judged, contexts)
+  yield* Effect.forEach(
+    contexts,
+    (context) =>
+      Effect.tryPromise({
+        try: () => context.setOffline(false),
+        catch: () => "Could not put the browser online once the guard held it"
+      }),
+    { discard: true, concurrency: 1 }
+  )
 })
 
 /**
@@ -514,23 +739,26 @@ const neverNavigated = Effect.fnUntraced(function* ({
  * held alike. The handler settles each one: sends it, answers it in its server's place, or fails it. One the handler
  * fails on, or whose body cannot be read, is failed and handed to `onRefusal`. Every new target is attached to before
  * it runs (`waitForDebuggerOnStart`, flattened): a worker's socket and peer-connection constructors become refusals
- * ({@link refuseWorkerSockets}), its own new targets are attached to the same way, and only then is it resumed. A
- * target the guard fails to set up is closed; if it cannot be closed, the browser is. If the guard's session ends, the
- * browser is closed. A browser is intercepted once, however often this is called on it or its contexts.
+ * ({@link refuseWorkerSockets}), its own new targets are attached to the same way, and only then is it resumed. A page,
+ * frame or worker of a browser context the guard was not given is closed before it runs. A target the guard fails to
+ * set up is closed; if it cannot be closed, the browser is. If the guard's session ends, the browser is closed. A
+ * browser is intercepted once, however often this is called on it or its contexts; the first handler given is the one
+ * that judges.
  *
- * The guard comes first. It installs only on contexts created offline and never online since
+ * The guard comes first. It installs only on contexts created offline and never online since, nor asked to be
  * ({@link nameOfflineContext}): taking an online browser offline is a round trip, and a page made while it runs can
  * still send. It refuses to install when the browser already has a page, frame or worker: a target that ran before
  * the Fetch domain held it may already be sending, and closing it does not take back a request it gave the network.
  * It fails closed: a refused or failed install, and a target that appears while the guard installs, close the browser
- * before anything goes online. Only once the guard holds every target do the contexts go online; a call for another
- * context of a browser whose install is running waits for that install first.
+ * before anything goes online. Only once the guard holds every target with a handler do the contexts go online; a call
+ * for another context of a browser whose install is running waits for that install first.
  *
  * **Gotchas**
  *
  * A page's WebSocket is not held here: no DevTools domain holds a socket's handshake or frames. The page layer is
  * Playwright's `routeWebSocket`, which `installReadGuard` installs on each context. A persistent context opens with a
- * blank page: launched offline, `openOwnedBrowser` refuses its sockets and names it, and the guard replaces it.
+ * blank page: launched offline, `openOwnedBrowser` refuses its sockets, names it, and seals the browser
+ * ({@link sealBrowser}), which replaces it.
  *
  * @category programs
  */
@@ -539,58 +767,49 @@ export const holdBrowser = Effect.fn("Map.holdBrowser")(function* (input: {
   readonly handle: RequestHandler
   readonly onRefusal: (refused: Refused) => void
 }): Effect.fn.Return<void, string> {
-  const { owner, handle, onRefusal } = input
-  const connection = yield* browserConnectionOf(owner)
-  const contexts = "contexts" in owner ? owner.contexts() : [owner]
-  const goOnline = Effect.forEach(
-    contexts,
-    (context) =>
-      Effect.tryPromise({
-        try: () => context.setOffline(false),
-        catch: () => "Could not put the browser online once the guard held it"
-      }),
-    { discard: true }
-  )
-  const root: unknown = Reflect.get(connection, "rootSession")
-  if (!isCdpSession(root)) return yield* Effect.fail("The browser has no DevTools root session")
-  const closeBrowser = send({ session: root, method: "Browser.close" }).pipe(
-    Effect.ignore({ log: "Debug", message: "The browser was already closed" })
-  )
-  // No window: the guard never takes an online browser offline, whose pages could send while that round trip runs. A
-  // context that has been online refuses the install, and the browser is closed.
-  const wasOnline = A.filter(contexts, (context) => !heldOffline(context))
-  if (A.isReadonlyArrayNonEmpty(wasOnline)) {
-    yield* closeBrowser
-    return yield* Effect.fail(
-      "The guard installs only on a browser launched offline, and " +
-        wasOnline.length +
-        " of its contexts had been online; it was not installed, and the browser was closed"
-    )
-  }
-  const running = A.findFirst(installs, (entry) => entry.connection === connection)
-  if (O.isSome(running)) yield* Deferred.await(running.value.done)
-  else {
-    const done = yield* Deferred.make<void, string>()
-    installs = A.append(installs, { connection, done })
-    // Fail closed: an install that fails for any reason closes the browser before anything goes online.
-    const installed = yield* Effect.exit(
-      installHold({ handle, onRefusal, root, contexts, closeBrowser }).pipe(Effect.tapError(() => closeBrowser))
-    )
-    yield* Deferred.done(done, installed)
-    yield* installed
-  }
-  offlineFromLaunch = A.filter(offlineFromLaunch, (entry) => !A.some(contexts, (context) => context === entry))
-  yield* goOnline
+  yield* holdWith({ owner: input.owner, judge: O.some({ handle: input.handle, onRefusal: input.onRefusal }) })
+})
+
+/**
+ * Hold a browser launched offline at once, with no judge yet: every request of every target is refused, and its
+ * contexts stay offline, until {@link holdBrowser} gives it a handler
+ *
+ * **Details**
+ *
+ * `openOwnedBrowser` seals the browser it launches before it hands out the context, so no context, page or worker of
+ * that browser sends anything before interception is on. A context of the browser that the guard was not given, made
+ * by Playwright or by a DevTools session, runs nothing: each of its targets is closed before it runs. The refusals
+ * made before the handler are handed to the handler's `onRefusal` when it comes.
+ *
+ * @category programs
+ */
+export const sealBrowser = Effect.fn("Map.sealBrowser")(function* (
+  context: BrowserContext
+): Effect.fn.Return<void, string> {
+  yield* holdWith({ owner: context, judge: O.none() })
 })
 
 const installHold = Effect.fnUntraced(function* (input: {
-  readonly handle: RequestHandler
-  readonly onRefusal: (refused: Refused) => void
+  readonly install: Install
   readonly root: object
   readonly contexts: ReadonlyArray<BrowserContext>
   readonly closeBrowser: Effect.Effect<void>
 }): Effect.fn.Return<void, string> {
-  const { handle, onRefusal, root, contexts, closeBrowser } = input
+  const { install, root, contexts, closeBrowser } = input
+  // Each refusal goes to the judge's `onRefusal`, or waits for the judge.
+  const onRefusal = (refused: Refused): void =>
+    O.match(install.judge, {
+      onNone: () => {
+        install.early = A.append(install.early, refused)
+      },
+      onSome: (judge) => judge.onRefusal(refused)
+    })
+  // A browser sealed with no judge yet refuses every request.
+  const handle: RequestHandler = (request) =>
+    O.match(install.judge, {
+      onNone: () => Effect.fail(noJudgeYet),
+      onSome: (judge) => judge.handle(request)
+    })
   const running = yield* send({ session: root, method: "Target.getTargets" }).pipe(
     Effect.flatMap(S.decodeUnknownEffect(TargetList)),
     Effect.mapError(() => "Could not list the browser's targets")
@@ -747,6 +966,19 @@ const installHold = Effect.fnUntraced(function* (input: {
       }
       // The startup page is replaced once the guard holds everything; it is never resumed or set up.
       if (replaced) return
+      // A page, frame or worker of a context the guard was not given (made by Playwright, or by a DevTools session) is
+      // closed before it runs: no socket guard covers it, and it may never have been offline.
+      const contextId = event.value.targetInfo.browserContextId
+      if (
+        (isDocument(type) || isWorker(type)) &&
+        (contextId === undefined || !A.contains(install.allowed, contextId))
+      ) {
+        onRefusal({ method: "TARGET", url, reason: unnamedContextReason(type) })
+        Effect.runFork(
+          send({ session, method: "Target.closeTarget", params: { targetId } }).pipe(Effect.catch(() => closeBrowser))
+        )
+        return
+      }
       let child: unknown
       child = call({
         session: self,
@@ -760,12 +992,16 @@ const installHold = Effect.fnUntraced(function* (input: {
   session = created
   if (O.isSome(startup)) {
     const seen = yield* neverNavigated({ session: created, targetId: startup.value.targetId })
-    if (seen.navigated || !seen.socketsRefused) {
+    if (seen.navigated || seen.framed || !seen.socketsRefused) {
       yield* closeBrowser
       return yield* Effect.fail(
         "The guard installs before any page or worker, and the browser already has page " +
           startup.value.url +
-          (seen.navigated ? " that navigated" : " whose sockets were not refused") +
+          (seen.navigated
+            ? " that navigated"
+            : seen.framed
+              ? " with a child frame"
+              : " whose sockets were not refused") +
           "; it was not installed, and the browser was closed"
       )
     }
@@ -818,7 +1054,7 @@ const installHold = Effect.fnUntraced(function* (input: {
           try: () => page.waitForEvent("close", { timeout: 5000 }),
           catch: () => "The startup page did not close"
         }),
-      { discard: true }
+      { discard: true, concurrency: 1 }
     )
     yield* Effect.forEach(
       A.filter(contexts, (context) => !A.isReadonlyArrayNonEmpty(context.pages())),
@@ -827,7 +1063,7 @@ const installHold = Effect.fnUntraced(function* (input: {
           try: () => context.waitForEvent("page", { timeout: 5000 }),
           catch: () => "The page that replaced the startup page did not open"
         }),
-      { discard: true }
+      { discard: true, concurrency: 1 }
     )
   }
 })

@@ -1,6 +1,7 @@
 /**
- * A sign-in that crosses to a second host by redirect, then a token refresh on that host after landing. Redirects and
- * the sign-in host's other requests pass only while the person signs in; nothing on that host is recorded.
+ * A sign-in that crosses to a second host by redirect, then a token refresh on that host after landing. While the
+ * person signs in, the sign-in host gets redirects, reads and its listed sign-in call only: an unlisted post and the
+ * listed token write are held. Nothing on that host is recorded.
  * @packageDocumentation
  */
 
@@ -10,7 +11,9 @@ import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
+import * as Fiber from "effect/Fiber"
 import * as FileSystem from "effect/FileSystem"
 import { dual } from "effect/Function"
 import type * as Path from "effect/Path"
@@ -38,6 +41,9 @@ const cookie: {
   (value: string): (header: string | undefined) => boolean
   (header: string | undefined, value: string): boolean
 } = dual(2, (header: string | undefined, value: string): boolean => Str.includes(header ?? "", value))
+
+// Effect's sleep runs on the test clock here; the browser and the server run on the wall clock.
+const wallClock = (ms: number) => Effect.promise(() => new Promise<void>((resolve) => setTimeout(resolve, ms)))
 
 layer(NodeServices.layer)("sign-in hosts", (it) => {
   it.effect(
@@ -76,6 +82,8 @@ layer(NodeServices.layer)("sign-in hosts", (it) => {
               return HttpServerResponse.redirect(origins.app + "/callback", {
                 headers: { "set-cookie": "auth_session=ready; Path=/; HttpOnly" }
               })
+            if (request.url === "/oauth/sign-in" && request.method === "POST")
+              return HttpServerResponse.text("{}", { contentType: "application/json" })
             if (request.url === "/oauth/token" && request.method === "POST")
               return HttpServerResponse.text('{"token":"fresh"}', {
                 contentType: "application/json",
@@ -100,6 +108,12 @@ layer(NodeServices.layer)("sign-in hosts", (it) => {
           {
             address: Target.address.cases.Http.make({ method: "POST", route: "/oauth/token", host: authHost }),
             action: Target.action.cases.Call.make({ effect: "Write" }),
+            fields: [],
+            idFields: []
+          },
+          {
+            address: Target.address.cases.Http.make({ method: "POST", route: "/oauth/sign-in", host: authHost }),
+            action: Target.action.cases.Call.make({ effect: "SignIn" }),
             fields: [],
             idFields: []
           }
@@ -154,8 +168,25 @@ layer(NodeServices.layer)("sign-in hosts", (it) => {
       signingIn = true
       yield* Effect.promise(() => page.goto(app + "/start"))
       yield* Effect.promise(() => page.getByText("Fixture home", { exact: true }).waitFor({ timeout: 8000 }))
+      // Benjamin's choice, "Reads and SignIn rules only": still signing in, a page on the auth host reads, sends the
+      // listed sign-in call, and has an unlisted post and the listed token write held.
+      yield* Effect.promise(() => page.goto(auth + "/me"))
+      const signingInCalls = yield* Effect.promise(() =>
+        page.evaluate(`(() => {
+          const post = (route) =>
+            fetch(route, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" })
+              .then((reply) => reply.status, () => "refused")
+          return Promise.all([post("/oauth/sign-in"), post("/oauth/revoke"), post("/oauth/token")])
+        })()`)
+      )
+      expect(signingInCalls).toEqual([200, "refused", "refused"])
+      yield* Effect.promise(() => page.goto(app + "/home"))
       signingIn = false
-      expect(authSeen).toEqual(["GET /authorize"])
+      expect(A.filter(authSeen, (seen) => seen !== "GET /favicon.ico")).toEqual([
+        "GET /authorize",
+        "GET /me",
+        "POST /oauth/sign-in"
+      ])
 
       const manifest = yield* recordNetwork({
         context,
@@ -188,6 +219,8 @@ layer(NodeServices.layer)("sign-in hosts", (it) => {
       expect(A.filter(authSeen, (seen) => seen !== "GET /favicon.ico")).toEqual([
         "GET /authorize",
         "GET /me",
+        "POST /oauth/sign-in",
+        "GET /me",
         "POST /oauth/token"
       ])
       expect(refusals).toContainEqual(["HTTP", "Unlisted HTTP request"])
@@ -198,6 +231,74 @@ layer(NodeServices.layer)("sign-in hosts", (it) => {
       const urls = A.map(saved.log.entries, (entry) => entry.request.url)
       expect(urls).toContain(app + "/home")
       expect(A.filter(urls, (url) => new URL(url).host === authHost)).toEqual([])
+    }, Effect.scoped),
+    { timeout: 20000 }
+  )
+
+  it.effect(
+    "cancels a read still in its transport when the browser may release nothing more, so the server never finishes it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      HttpServerError.ServeError | string | ReadonlyArray<string> | PlatformError.PlatformError | S.SchemaError,
+      FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope
+    > {
+      const arrived = yield* Deferred.make<void>()
+      const finish = yield* Deferred.make<void>()
+      const answered: Array<string> = []
+      const app = yield* originFor(
+        Effect.gen(function* () {
+          const request = yield* HttpServerRequest.HttpServerRequest
+          if (request.url !== "/slow") return HttpServerResponse.html("<p>Sign in</p>")
+          yield* Deferred.succeed(arrived, undefined)
+          // Interruptible: a transport the browser's handler cancels closes the connection, and the read never ends.
+          yield* finish.pipe(Deferred.await, Effect.interruptible)
+          answered.push("slow")
+          return HttpServerResponse.text("{}", { contentType: "application/json" })
+        })
+      )
+      const { context } = yield* fixtureBrowser({ offline: true })
+      const host = new URL(app).host
+      const target = yield* S.decodeEffect(Target)({
+        id: "in-flight-fixture",
+        hosts: [host],
+        apiHost: host,
+        graphqlPaths: [],
+        denyPaths: [],
+        rules: [],
+        pace: { requestsPerMinute: 60, actionIntervalMs: 1000 },
+        capture: { recordHosts: [host], denyRoutes: [], denyDialogs: [], maskFields: [] },
+        components: [],
+        secrets: [],
+        folders: { raw: "~/data-home/app-map/fixture", lock: "~/data-home/app-map/fixture/lock", map: "~/map" }
+      })
+      // The sign-in browser's landing check, as capture signals it.
+      const landed = new AbortController()
+      yield* installCaptureHttp({
+        context,
+        target,
+        pace: yield* makeSessionPace(target),
+        mayWrite: () => false,
+        signingIn: () => true,
+        onRefusal: () => undefined,
+        stop: () => undefined,
+        released: landed.signal
+      })
+      const page = yield* Effect.promise(() => context.newPage())
+      yield* Effect.promise(() => page.goto(app + "/"))
+      const reading = yield* Effect.forkChild(
+        Effect.promise(() =>
+          page.evaluate<number | string>(`fetch("/slow").then((reply) => reply.status, () => "blocked")`)
+        )
+      )
+      // The read is on the server, inside capture's transport, when the landing check passes.
+      yield* Deferred.await(arrived)
+      landed.abort("landed")
+      yield* wallClock(300)
+      yield* Deferred.succeed(finish, undefined)
+      const said = yield* Fiber.join(reading)
+      yield* wallClock(300)
+      expect(said).toBe("blocked")
+      expect(answered).toEqual([])
     }, Effect.scoped),
     { timeout: 20000 }
   )

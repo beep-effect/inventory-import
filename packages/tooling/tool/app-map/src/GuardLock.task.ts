@@ -402,6 +402,15 @@ export const unlockedBrowser =
   "lock could reach the browser's own default context. It was not installed, and the browser was closed"
 
 /**
+ * The guard's refusal of a browser with no context launched offline, such as one `chromium.launch` made
+ *
+ * @category constants
+ */
+export const noOfflineContext =
+  "The guard installs only on a browser with a context launched offline: this one has none, and Chrome's own default " +
+  "context is never launched offline. It was not installed, and the browser was closed"
+
+/**
  * Lock a browser's Playwright client, guard every context it makes, and intercept the browser at once
  *
  * **Details**
@@ -414,6 +423,11 @@ export const unlockedBrowser =
  * offline, so on a browser made before the lock a DevTools session from before it could make a page there that sends
  * before the guard holds it. Any other browser is closed and refused, and nothing is locked.
  *
+ * A browser launched through the locked client with `chromium.launch` has no Playwright context, and its own default
+ * context is never launched offline: a page there could send before the guard holds it. Such a browser is closed and
+ * refused with {@link noOfflineContext}; launch it with `launchPersistentContext` and `offline: true` instead. On a
+ * browser the guard holds, a page, frame or worker of any context the guard was not given is closed before it runs.
+ *
  * @category programs
  */
 export const guardBrowser = Effect.fn("Map.guardBrowser")(function* (input: {
@@ -425,6 +439,10 @@ export const guardBrowser = Effect.fn("Map.guardBrowser")(function* (input: {
   if (!A.some(lockedBrowsers, (entry) => entry === browser)) {
     yield* Effect.promise(() => browser.close().catch(() => undefined))
     return yield* Effect.fail(unlockedBrowser)
+  }
+  if (!A.isReadonlyArrayNonEmpty(browser.contexts())) {
+    yield* Effect.promise(() => browser.close().catch(() => undefined))
+    return yield* Effect.fail(noOfflineContext)
   }
   const stop = yield* guardClient({ client: browser, target, onRefusal })
   yield* interceptBrowser({ owner: browser, judge: yield* makeReadJudge(target), onRefusal })

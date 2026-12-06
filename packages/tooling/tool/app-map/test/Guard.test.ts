@@ -18,7 +18,7 @@ import { buildSchema } from "graphql"
 
 import { Decision } from "../src/Guard.rules.ts"
 import { GuardRequest } from "../src/Guard.schema.ts"
-import { guard } from "../src/RequestGuard.rules.ts"
+import { guard, signInHostHeld } from "../src/RequestGuard.rules.ts"
 import { RecordList, Target } from "../src/Target.schema.ts"
 
 const json = (input: S.Json) => Result.getOrThrow(S.encodeResult(S.fromJsonString(S.Json))(input))
@@ -126,6 +126,13 @@ const signIn = Target.make({
       address: Target.address.cases.Http.make({ method: "POST", route: "/oauth/token", host: "auth.fixture.test" }),
       action: Target.action.cases.Call.make({ effect: "Write" }),
       fields: [],
+      idFields: []
+    },
+    // The sign-in post on a sign-in host that is not one of the target's hosts.
+    {
+      address: Target.address.cases.Http.make({ method: "POST", route: "/session", host: "login.fixture.test" }),
+      action: Target.action.cases.Call.make({ effect: "SignIn" }),
+      fields: ["body.user"],
       idFields: []
     }
   ]
@@ -389,14 +396,31 @@ describe("request policy", () => {
     expect(Decision.guards.Pass(socket("subscription { items }"))).toBe(true)
     expect(Decision.guards.Refuse(socket('mutation { remove(id:"own") }'))).toBe(true)
   })
-  it("passes any sign-in request to a sign-in host only while the person signs in", () => {
-    const login = { url: "https://login.fixture.test/session", headers: form, body: "user=a" }
+  it("passes only reads and the target's sign-in calls to a sign-in host, and only while the person signs in", () => {
+    const login = { url: "https://login.fixture.test/session", body: json({ user: "a" }) }
     expect(Decision.guards.Pass(run({ changes: { ...login, signingIn: true }, policy: signIn }))).toBe(true)
     expect(Decision.guards.Refuse(run({ changes: login, policy: signIn }))).toBe(true)
     const page = { url: "https://login.fixture.test/", method: "GET" }
     expect(Decision.guards.Pass(run({ changes: { ...page, signingIn: true }, policy: signIn }))).toBe(true)
     expect(Decision.guards.Refuse(run({ changes: page, policy: signIn }))).toBe(true)
     expect(Decision.guards.Refuse(run({ changes: { ...login, signingIn: true } }))).toBe(true)
+  })
+  // Benjamin's choice, "Reads and SignIn rules only": every other method to a sign-in host is held, listed or not.
+  it("holds an unlisted post, a listed write call and a form post to a sign-in host while the person signs in", () => {
+    const signingIn = (changes: Partial<GuardRequest>) =>
+      reasonOf(run({ changes: { ...changes, signingIn: true, writesHeld: true }, policy: signIn }))
+    expect(signingIn({ url: "https://auth.fixture.test/oauth/revoke", body: "{}" })).toBe(signInHostHeld)
+    expect(signingIn({ url: "https://login.fixture.test/elsewhere", body: "{}" })).toBe(signInHostHeld)
+    // The token call is listed, as a write: held until recording, not sent while the person signs in.
+    expect(signingIn({ url: "https://auth.fixture.test/oauth/token", body: "{}" })).toBe(signInHostHeld)
+    expect(signingIn({ url: "https://login.fixture.test/session", headers: form, body: "user=a" })).toBe(signInHostHeld)
+    expect(signingIn({ url: "https://login.fixture.test/session", method: "PUT", body: json({ user: "a" }) })).toBe(
+      signInHostHeld
+    )
+    expect(signingIn({ url: "https://login.fixture.test/session", body: json({ user: "a", other: "b" }) })).toBe(
+      "Unlisted argument or selector"
+    )
+    expect(signingIn({ url: "https://login.fixture.test/session", body: json({ user: "a" }) })).toBe("Pass")
   })
   it("keeps a sign-in host that is also a target host to its reads and call rules after sign-in", () => {
     const auth = (route: string) => ({ url: "https://auth.fixture.test" + route, body: "{}" })
@@ -422,6 +446,19 @@ describe("request policy", () => {
         rules: [
           {
             address: Target.address.cases.Http.make({ method: "POST", route: "/token", host: "elsewhere.test" }),
+            action: Target.action.cases.Call.make({ effect: "Write" }),
+            fields: [],
+            idFields: []
+          }
+        ]
+      })
+    ).toBe(false)
+    // A sign-in host that is not a target host carries sign-in calls only.
+    expect(
+      decodes({
+        rules: [
+          {
+            address: Target.address.cases.Http.make({ method: "POST", route: "/token", host: "login.fixture.test" }),
             action: Target.action.cases.Call.make({ effect: "Write" }),
             fields: [],
             idFields: []

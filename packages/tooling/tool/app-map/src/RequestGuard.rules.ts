@@ -18,7 +18,7 @@ import { judgeGraphql } from "./Graphql.rules.ts"
 import { Decision, judgeRule, pass, refuse } from "./Guard.rules.ts"
 import type { GuardRequest } from "./Guard.schema.ts"
 import type { RecordList } from "./Target.schema.ts"
-import { Target } from "./Target.schema.ts"
+import { CallEffect, Target } from "./Target.schema.ts"
 
 const json = S.decodeOption(S.fromJsonString(S.Json))
 const readJson = (body: string): unknown => {
@@ -102,7 +102,9 @@ const allowedOrigin = (ctx: RequestContext): boolean => reachable(ctx) && A.cont
 
 /**
  * Whether a request reaches one of the target's sign-in hosts while the person is still signing in. Such a request
- * passes by any method; once the landing check succeeds the host keeps only what its other entries allow.
+ * passes only as a read (`GET`, `HEAD` or `OPTIONS` with no body) or under one of the target's `SignIn` rules; every
+ * other method is held, listed or not. Once the landing check succeeds the host keeps only what its other entries
+ * allow.
  *
  * @category predicates
  */
@@ -329,8 +331,35 @@ const judgeEndpoint = (ctx: RequestContext): Decision => {
  */
 export const offTargetReason = "Origin is outside the target"
 
+/**
+ * The guard's reason for a request to a sign-in host, while the person signs in, that is neither a read nor one of
+ * the target's sign-in calls
+ *
+ * @category constants
+ */
+export const signInHostHeld =
+  "A sign-in host is sent reads and the target's sign-in calls only while the person signs in; this request is held"
+
+const signInCall = (rule: Target["rules"][number]): boolean =>
+  Target.action.guards.Call(rule.action) && CallEffect.is.SignIn(rule.action.effect)
+
+// While the person signs in, a sign-in host gets reads and the target's `SignIn` rules, and nothing else: an unlisted
+// call, a listed `Write` or `Read` call, and a socket are held.
+const judgeSignInHost = (ctx: RequestContext): Decision => {
+  const { req, target, url } = ctx
+  if (!reachable(ctx)) return refuse(offTargetReason)
+  if (req.socket) return refuse(signInHostHeld)
+  if (A.contains(["GET", "HEAD", "OPTIONS"], req.method) && req.body === undefined) return pass
+  const type = requestMediaType(ctx)
+  if (type === undefined) return refuse("Request override")
+  const match = matchHttpRule({ target, method: req.method, host: url.host, pathname: url.pathname })
+  if (match === undefined || !signInCall(match.rule) || Str.isNonEmpty(url.search) || type !== "application/json")
+    return refuse(signInHostHeld)
+  return judgeBody({ ctx, match, body: req.body === undefined ? {} : readJson(req.body) })
+}
+
 const decide = (ctx: RequestContext): Decision => {
-  if (signingInAt(ctx.target, ctx.req, ctx.url)) return reachable(ctx) ? pass : refuse(offTargetReason)
+  if (signingInAt(ctx.target, ctx.req, ctx.url)) return judgeSignInHost(ctx)
   if (!allowedOrigin(ctx)) return refuse(offTargetReason)
   if (deniedPath(ctx)) return refuse("Denied path")
   return judgeEndpoint(ctx)

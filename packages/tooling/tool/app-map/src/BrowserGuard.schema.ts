@@ -144,6 +144,106 @@ export declare namespace NavigationHistory {
 }
 
 /**
+ * `Target.getBrowserContexts`: the browser's contexts, and its default one when Chrome names it
+ *
+ * @category models
+ */
+export class BrowserContexts extends S.Opaque<BrowserContexts, { readonly brand: unique symbol }>()(
+  S.Struct({
+    browserContextIds: S.Array(S.String).pipe(S.annotateKey({ description: "Every context made after launch" })),
+    defaultBrowserContextId: S.optionalKey(S.String).pipe(
+      S.annotateKey({ description: "The context the browser launched with, when Chrome names it" })
+    )
+  }).pipe($I.annotate("BrowserContexts", { description: "The browser contexts a browser has" }))
+) {}
+export declare namespace BrowserContexts {
+  /**
+   * Fields carried by the encoded representation.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly browserContextIds: ReadonlyArray<string>
+    readonly defaultBrowserContextId?: string
+  }
+}
+
+/**
+ * `Runtime.executionContextCreated`: one realm of a page, in any frame and any world
+ *
+ * @category models
+ */
+export class ExecutionContextCreated extends S.Opaque<ExecutionContextCreated, { readonly brand: unique symbol }>()(
+  S.Struct({
+    context: S.Struct({
+      id: S.Int.pipe(S.annotateKey({ description: "The realm's identifier in the session that saw it" }))
+    }).pipe(S.annotateKey({ description: "The realm" }))
+  }).pipe($I.annotate("ExecutionContextCreated", { description: "A realm a page has" }))
+) {}
+export declare namespace ExecutionContextCreated {
+  /**
+   * Fields carried by the encoded representation.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly context: { readonly id: number }
+  }
+}
+
+/**
+ * `Page.getFrameTree`, read only for whether the page's main frame has any child frame
+ *
+ * @category models
+ */
+export class FrameTree extends S.Opaque<FrameTree, { readonly brand: unique symbol }>()(
+  S.Struct({
+    frameTree: S.Struct({
+      childFrames: S.Unknown.pipe(
+        S.Array,
+        S.optionalKey,
+        S.annotateKey({ description: "The main frame's child frames, of any address" })
+      )
+    }).pipe(S.annotateKey({ description: "The page's main frame" }))
+  }).pipe($I.annotate("FrameTree", { description: "The frames a page has" }))
+) {}
+export declare namespace FrameTree {
+  /**
+   * Fields carried by the encoded representation.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly frameTree: { readonly childFrames?: ReadonlyArray<unknown> }
+  }
+}
+
+/**
+ * A context named offline was asked to go online before the guard held its browser with a judge: refused, and the
+ * guard never installs on that context
+ *
+ * @category errors
+ */
+export class OnlineRefused extends S.TaggedError<OnlineRefused, { readonly brand: unique symbol }>(
+  $I.id("OnlineRefused")
+)(
+  "OnlineRefused",
+  { message: S.NonEmptyString.pipe(S.annotateKey({ description: "What was refused and why" })) },
+  { description: "A context launched offline asked to go online before the guard held its browser" }
+) {}
+export declare namespace OnlineRefused {
+  /**
+   * Fields carried by the encoded representation.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly _tag: "OnlineRefused"
+    readonly message: string
+  }
+}
+
+/**
  * The answer of `Runtime.evaluate` to a yes-or-no question, returned by value
  *
  * @category models
@@ -220,7 +320,9 @@ export class PausedRequest extends S.Opaque<PausedRequest, { readonly brand: uni
     method: S.String.pipe(S.annotateKey({ description: "The request's method" })),
     headers: S.Record(S.String, S.String).pipe(S.annotateKey({ description: "The request's headers" })),
     postData: S.optionalKey(S.String).pipe(S.annotateKey({ description: "The request's body, when Chrome sent it" })),
-    postDataEntries: PostDataEntry.pipe(S.Array, S.optionalKey).pipe(
+    postDataEntries: PostDataEntry.pipe(
+      S.Array,
+      S.optionalKey,
       S.annotateKey({ description: "The request's body as base64 parts, when Chrome sent it" })
     ),
     hasPostData: S.optionalKey(S.Boolean).pipe(S.annotateKey({ description: "Whether the request has a body" }))

@@ -48,6 +48,8 @@ interface CapturePolicy {
   readonly mayWrite: () => boolean
   readonly signingIn: () => boolean
   readonly observe: (request: HeldRequest) => Effect.Effect<void, string>
+  // Aborted when the sign-in browser's landing check passes: a transport still running then is cancelled.
+  readonly released?: AbortSignal
 }
 
 // The observer of held requests while the recording runs: it attaches an event source's frame before release.
@@ -219,6 +221,8 @@ export const captureSession = Effect.fn("Map.captureSession")(function* <E, R>(i
   // request it leaves unsettled as it closes stops nothing, and what it is refused then is logged, never counted.
   let signedIn = false
   let launches = 0
+  // The sign-in browser's own signal, aborted with its landing check.
+  const signInReleases = new AbortController()
   let observer: Observer | undefined
   let run: string | undefined
   return yield* withVerifiedSession({
@@ -264,7 +268,8 @@ export const captureSession = Effect.fn("Map.captureSession")(function* <E, R>(i
         // The sign-in browser never writes, whatever the recording browser is doing.
         mayWrite: () => !signInBrowser && recording && !control.isStopped(),
         signingIn: () => signingIn && !control.isStopped(),
-        observe: (request) => (observer === undefined ? Effect.void : observer(request))
+        observe: (request) => (observer === undefined ? Effect.void : observer(request)),
+        ...(signInBrowser ? { released: signInReleases.signal } : {})
       })
     },
     signIn: ({ context, pace }) =>
@@ -279,8 +284,10 @@ export const captureSession = Effect.fn("Map.captureSession")(function* <E, R>(i
           const landed = yield* landing({ page, session, timeout: input.headless ? 30000 : 0 })
           signingIn = false
           if (!landed) return yield* Effect.fail("The signed-in page changed during verification.")
-          // Its handler releases nothing from here on; offline, the browser cannot send what it has not yet sent.
+          // Its handler releases nothing from here on, and a request it is still carrying to its server is cancelled;
+          // offline, the browser cannot send what it has not yet sent.
           signedIn = true
+          signInReleases.abort(signInClosed)
           yield* Effect.tryPromise(() => context.setOffline(true)).pipe(
             Effect.ignore({ log: "Debug", message: "The sign-in browser closed before it was taken offline" })
           )

@@ -103,6 +103,9 @@ interface Owner {
   readonly signingIn?: (() => boolean) | undefined
   // Run before a request is answered, such as attaching the stream recorder to an event source's frame.
   readonly observe?: ((request: HeldRequest) => Effect.Effect<void, string>) | undefined
+  // Aborted once the browser may release nothing more (the sign-in browser's landing check): every transport the
+  // handler started is cancelled, and none starts after it.
+  readonly released?: AbortSignal | undefined
 }
 
 const graphQlEndpoint = ({ target, url }: { readonly target: Target; readonly url: URL | null }) =>
@@ -320,27 +323,34 @@ const streaming = (headers: Record<string, string>) =>
     headers["content-type"] ?? ""
   )
 
+// A transport started before `released` is aborted, and none starts after it: a request the browser held is never
+// carried to its server once the handler may release nothing more.
 const fetchReply = <A, E>({
   context,
   req,
+  released,
   use
 }: {
   readonly context: BrowserContext
   readonly req: GuardRequest
+  readonly released: AbortSignal | undefined
   readonly use: (response: APIResponse) => Effect.Effect<A, E>
 }) =>
   Effect.acquireUseRelease(
     Effect.tryPromise({
       try: () =>
-        context.request.fetch(req.url, {
-          method: req.method,
-          headers: req.headers,
-          ...(req.body === undefined ? {} : { data: Buffer.from(req.body, "utf8") }),
-          timeout: deadlineMs,
-          maxRedirects: 0,
-          maxRetries: 0,
-          failOnStatusCode: false
-        }),
+        released?.aborted === true
+          ? Promise.reject(released.reason)
+          : context.request.fetch(req.url, {
+              ...(released === undefined ? {} : { signal: released }),
+              method: req.method,
+              headers: req.headers,
+              ...(req.body === undefined ? {} : { data: Buffer.from(req.body, "utf8") }),
+              timeout: deadlineMs,
+              maxRedirects: 0,
+              maxRetries: 0,
+              failOnStatusCode: false
+            }),
       catch: () => "HTTP transport did not return a complete reply"
     }),
     use,
@@ -495,6 +505,7 @@ export const installCaptureHttp = Effect.fn("Map.installCaptureHttp")(function* 
         return yield* fetchReply({
           context,
           req: outgoing,
+          released: owner.released,
           use: Effect.fnUntraced(function* (response): Effect.fn.Return<
             ReadonlyArray<{ readonly id: string; readonly version?: string }>,
             string
@@ -571,6 +582,7 @@ export const installCaptureHttp = Effect.fn("Map.installCaptureHttp")(function* 
       return yield* fetchReply({
         context,
         req,
+        released: owner.released,
         use: (response) =>
           (redirect(response.status()) && !(signingIn && signInRedirect({ target, from: req.url, response }))) ||
           (streaming(response.headers()) && !ndjsonReply({ req, headers: response.headers() }))

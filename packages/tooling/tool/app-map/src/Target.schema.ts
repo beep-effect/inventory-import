@@ -287,13 +287,14 @@ export class Target extends S.Opaque<Target, { readonly brand: unique symbol }>(
           schemaFile: S.optionalKey(text).pipe(
             S.annotateKey({ description: "Previously saved GraphQL SDL or introspection result" })
           ),
-          // Sign-in often crosses hosts by redirect. Those hops pass only until the landing check succeeds.
+          // Sign-in often crosses hosts by redirect. Those hops, the host's reads and its SignIn rules pass only until the
+          // landing check succeeds; any other method is held.
           signInHosts: text.pipe(
             S.Array,
             S.optionalKey,
             S.annotateKey({
               description:
-                "Hosts and ports the person's sign-in may reach by any method and redirect, only before the landing check succeeds; never recorded"
+                "Hosts and ports the person's sign-in may reach by redirect and read, and post to only under the target's SignIn rules, only before the landing check succeeds; never recorded"
             })
           )
         })
@@ -359,16 +360,26 @@ export class Target extends S.Opaque<Target, { readonly brand: unique symbol }>(
       S.makeFilter(
         (target: {
           readonly hosts: ReadonlyArray<string>
-          readonly rules: ReadonlyArray<{ readonly address: { readonly _tag: string; readonly host?: string } }>
+          readonly rules: ReadonlyArray<{
+            readonly address: { readonly _tag: string; readonly host?: string }
+            readonly action: { readonly _tag: string; readonly effect?: string }
+          }>
           readonly capture: {
             readonly session?: { readonly signInHosts?: ReadonlyArray<string> }
             readonly recordHosts?: ReadonlyArray<string>
           }
         }) =>
-          A.every(target.rules, ({ address }) => address.host === undefined || A.contains(target.hosts, address.host)),
+          A.every(
+            target.rules,
+            ({ address, action }) =>
+              address.host === undefined ||
+              A.contains(target.hosts, address.host) ||
+              (action.effect === CallEffect.Enum.SignIn &&
+                A.contains(target.capture.session?.signInHosts ?? [], address.host))
+          ),
         {
           title: "Rule hosts",
-          description: "A rule's host must be one of the target's hosts."
+          description: "A rule's host must be one of the target's hosts, or a sign-in host for a sign-in call."
         }
       ),
       S.makeFilter(

@@ -89,7 +89,9 @@ export const captureCommand = Command.make(
   {
     target: Flag.String("target").pipe(Flag.withDescription("Path to the target JSON file")),
     headless: Flag.Boolean("headless").pipe(
-      Flag.withDescription("Run a preconfigured fixture without a visible browser")
+      Flag.withDescription(
+        "Run a preconfigured fixture without a visible browser; without it, the browser opens only on the hidden X display APP_MAP_HIDDEN_DISPLAY names"
+      )
     )
   },
   Effect.fn("Map.captureCommand")(function* ({
