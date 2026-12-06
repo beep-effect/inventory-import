@@ -26,10 +26,29 @@ const MemberAction = LiteralKit(["create", "update", "delete"]).pipe(
 const InvitationAction = LiteralKit(["create", "cancel"]).pipe(
   $I.annotate("InvitationAction", { description: "An invitation action the plugin can allow" })
 )
-// literal-case: Better Auth's organization plugin stores these action names in lowercase
-const TeamAction = LiteralKit(["create", "update", "delete"]).pipe(
-  $I.annotate("TeamAction", { description: "A team action the plugin can allow" })
-)
+
+/**
+ * A team action the plugin can allow
+ *
+ * @category models
+ */
+export const TeamActionName =
+  // literal-case: Better Auth's organization plugin stores these action names in lowercase
+  LiteralKit(["create", "update", "delete"]).pipe(
+    $I.annotate("TeamActionName", { description: "A team action the plugin can allow" })
+  )
+
+export type TeamActionName = typeof TeamActionName.Type
+export declare namespace TeamActionName {
+  /**
+   * The team action as Better Auth stores it.
+   *
+   * @category models
+   */
+  export type Encoded = "create" | "update" | "delete"
+}
+
+const TeamAction = TeamActionName
 // literal-case: Better Auth's organization plugin stores these action names in lowercase
 const AccessAction = LiteralKit(["create", "read", "update", "delete"]).pipe(
   $I.annotate("AccessAction", { description: "A defined-role action the plugin can allow" })
@@ -161,10 +180,3 @@ export declare namespace DefinedRoleName {
    */
   export type Encoded = string
 }
-
-/**
- * A team action the plugin can allow.
- *
- * @category models
- */
-export type TeamActionName = "create" | "update" | "delete"
