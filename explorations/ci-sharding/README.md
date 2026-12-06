@@ -17,7 +17,7 @@ Benjamin asked for CI to be sharded as beep-effect's is, because runs take long 
 
 ## Decisions
 
-Nine, all answered by Benjamin on 2026-12-05, each as recommended.
+Eleven, all answered by Benjamin on 2026-12-05, each as recommended.
 
 - [Both waits, queue time counted](decisions/2026-12-05-the-wait-is-both-work-and-queue.md)
 - [15 minutes at p95](decisions/2026-12-05-fifteen-minutes-at-p95.md)
@@ -28,6 +28,8 @@ Nine, all answered by Benjamin on 2026-12-05, each as recommended.
 - [A job is cut past eight minutes](decisions/2026-12-05-a-job-is-cut-past-eight-minutes.md)
 - [Short work is packed by weight](decisions/2026-12-05-short-work-is-packed-by-weight.md)
 - [The brief matches](decisions/2026-12-05-the-brief-matches-ci-plan-graduates.md)
+- [Only the merge queue creates its branches](decisions/2026-12-05-only-the-merge-queue-creates-its-branches.md)
+- [A release push keeps reading](decisions/2026-12-05-a-release-push-keeps-reading.md)
 
 ## Goal
 
@@ -47,3 +49,5 @@ Graduated on 2026-12-05 to [ci-plan](../../goals/ci-plan/SPEC.md), from [the bri
   `check.yml`, `shard-overflow.yml` and `ci-lane-economics` read (report 01).
 - 2026-12-05: two rounds of four decisions, each as recommended; the brief written and signed; graduated to
   `ci-plan`.
+- 2026-12-05: two decisions the goal's step 2 asked for: a ruleset keeps the queue's branches to the queue before
+  the cache-write environment admits them, and a release branch's push keeps reading.
