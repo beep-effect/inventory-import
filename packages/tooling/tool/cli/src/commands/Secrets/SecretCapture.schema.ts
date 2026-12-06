@@ -4,11 +4,66 @@
  * @packageDocumentation
  */
 
+import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../../internal/identity.ts"
 
 const GitHubId = S.String.check(S.isPattern(/^[1-9][0-9]*$/))
+
+/**
+ * The access an installation token may hold for one GitHub permission
+ *
+ * @category models
+ */
+// literal-case: GitHub spells its permission levels read and write.
+export const GitHubPermissionLevel = LiteralKit(["read", "write"]).pipe(
+  $I.annotate("GitHubPermissionLevel", {
+    description: "The access an installation token may hold for one GitHub permission"
+  })
+)
+export type GitHubPermissionLevel = typeof GitHubPermissionLevel.Type
+export declare namespace GitHubPermissionLevel {
+  /**
+   * `GitHubPermissionLevel` encodes as `"read"` or `"write"`.
+   *
+   * @category models
+   */
+  export type Encoded = "read" | "write"
+}
+
+/**
+ * The permissions one installation token is narrowed to, each a subset of the App's
+ *
+ * **Details**
+ *
+ * Keys are GitHub's permission names, such as `metadata` or `administration`. GitHub refuses a token request that
+ * asks for more than the installation holds.
+ *
+ * **Gotchas**
+ *
+ * An empty set is refused: GitHub reads a request without permissions as one for every permission the installation
+ * holds.
+ *
+ * @category models
+ */
+export const GitHubPermissions = S.Record(S.String.check(S.isPattern(/^[a-z][a-z_]*$/)), GitHubPermissionLevel).pipe(
+  S.check(S.isMinProperties(1)),
+  $I.annotate("GitHubPermissions", {
+    description: "The permissions one installation token is narrowed to, each a subset of the App's"
+  })
+)
+export type GitHubPermissions = typeof GitHubPermissions.Type
+export declare namespace GitHubPermissions {
+  /**
+   * The permission names and their levels, as GitHub's token request spells them.
+   *
+   * @category models
+   */
+  export type Encoded = { readonly [name: string]: GitHubPermissionLevel.Encoded }
+}
 
 /**
  * Public arguments to generate and store one password
@@ -51,10 +106,15 @@ export class GitHubMint extends S.Opaque<GitHubMint, { readonly brand: unique sy
     keyRef: S.String.check(S.isPattern(/^op:\/\/[^/\r\n]+\/[^/\r\n]+\/.+$/)).annotateKey({
       description: "1Password reference for the App private key"
     }),
+    permissions: GitHubPermissions.pipe(
+      S.withDecodingDefaultKey(Effect.succeed({ metadata: "read" as const }))
+    ).annotateKey({
+      description: "Permissions the token is narrowed to; metadata read when none are given"
+    }),
     ...PasswordDestination.fields
   }).pipe($I.annotate("GitHubMint", { description: "Public arguments to mint and store one installation token" }))
 ) {
-  static readonly decodeEffect = S.decodeEffect(GitHubMint)
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(GitHubMint)
 }
 
 export declare namespace GitHubMint {
@@ -68,6 +128,7 @@ export declare namespace GitHubMint {
     readonly installationId: string
     readonly repository: string
     readonly keyRef: string
+    readonly permissions?: GitHubPermissions.Encoded
     readonly vault: string
     readonly title: string
   }
