@@ -19,6 +19,7 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as Struct from "effect/Struct"
 
 import type { StoryFailure } from "@alchemy.run/domain/Story"
 import { Story } from "@alchemy.run/domain/Story"
@@ -374,7 +375,7 @@ export const partsOf = (unit: Unit): ReadonlyArray<Part> =>
         onNone: () => A.append(parts, Part.make({ patch: written.patch, rows: [written.row] })),
         onSome: (at) =>
           A.map(parts, (part, index) =>
-            index === at ? Part.make({ ...part, rows: A.append(part.rows, written.row) }) : part
+            index === at ? Part.make(Struct.assign(part, { rows: A.append(part.rows, written.row) })) : part
           )
       }
     )
@@ -1076,13 +1077,15 @@ export const modelSide = (input: {
           GroupCounted.Event.make({ change, step, rows: count, label: "group", by: actor.memberId, top: change })
         )
       )
-      groups = A.append(groups, {
-        ...GroupUnit.make({ change, undoneAt: 0, parts }),
-        step,
-        by: actor.memberId,
-        under: topGroup,
-        count
-      })
+      groups = A.append(
+        groups,
+        Struct.assign(GroupUnit.make({ change, undoneAt: 0, parts }), {
+          step,
+          by: actor.memberId,
+          under: topGroup,
+          count
+        })
+      )
       topGroup = change
       lastGroup = change
       touchedGroups = A.append(touchedGroups, step)

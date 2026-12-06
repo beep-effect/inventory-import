@@ -37,11 +37,11 @@ import { RepoError, Unencodable } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
-import { CodeFile, collapsedLine, readerOf } from "../../Text.schema.ts"
+import { CodeFile, readerOf } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
-import { silencedBy, silencings } from "./internal/directives.ts"
+import { silencedBy } from "./internal/directives.ts"
 import { committedFiles } from "./internal/listed.ts"
-import { oxlintReport } from "./internal/oxlintReport.ts"
+import { loosenedProfile, typedRuleReport, typedRuleSilencings } from "./internal/typedRule.ts"
 
 /** The profile, from the root. */
 const profile = ".oxlintrc.deprecated-apis.jsonc"
@@ -57,33 +57,6 @@ const profile = ".oxlintrc.deprecated-apis.jsonc"
  * Anything else git would commit is read, a new folder included.
  */
 const leftOut: ReadonlyArray<string> = [".agents/"]
-
-/** The profile as it must be: the one rule, an error, and nothing that turns it off or leaves a file out. */
-// literal-case: oxlint's own configuration words (rule levels, options, plugins, globs), as its profile holds them
-class Profile extends S.Opaque<Profile, { readonly brand: unique symbol }>()(
-  S.Struct({
-    $schema: S.optionalKey(S.String).pipe(S.annotateKey({ description: "oxlint's own schema, for an editor" })),
-    // literal-case: oxlint configuration value
-    plugins: S.Tuple([S.Literal("typescript")]).pipe(S.annotateKey({ description: "The one plugin the rule is in" })),
-    options: S.Struct({
-      typeAware: S.Literal(true).pipe(S.annotateKey({ description: "The rule reads types" }))
-    }).pipe(S.annotateKey({ description: "How oxlint runs" })),
-    // literal-case: oxlint configuration value
-    categories: S.Record(S.String, S.Literal("off")).pipe(
-      S.annotateKey({ description: "Every category of other rules, off" })
-    ),
-    rules: S.Struct({
-      // literal-case: oxlint configuration value
-      "typescript/no-deprecated": S.Literal("error").pipe(S.annotateKey({ description: "The rule, as an error" }))
-    }).pipe(S.annotateKey({ description: "The one rule" }))
-  }).pipe($I.annotate("Profile", { description: "The deprecated-API profile: one rule, an error, no exception" }))
-) {
-  static readonly FromJson = S.fromJsonString(Profile).pipe(
-    withStatics((codec) => ({
-      decodeEffect: S.decodeEffect(codec)
-    }))
-  )
-}
 
 /**
  * Whether a directive (`internal/directives.ts`) turns this rule off: it names it, under any plugin's spelling, or
@@ -409,9 +382,6 @@ class OwnersRequest extends S.Opaque<OwnersRequest, { readonly brand: unique sym
   )
 }
 
-/** A note as one line: its own line breaks and double spaces are the source comment's. */
-const oneLine = collapsedLine
-
 /**
  * Reads every code file git would commit, from the repository's root.
  *
@@ -424,11 +394,7 @@ export const deprecatedApis = Effect.fn("DeprecatedApis.deprecatedApis")(functio
 > {
   const repo = yield* Repo
   // The profile first: one that leaves a file out or turns the rule off answers nothing about the files.
-  const written = yield* repo.text(repo.join(repo.root, profile))
-  const loosened = yield* Profile.FromJson.decodeEffect(written, { onExcessProperty: "error", errors: "all" }).pipe(
-    Effect.as(O.none<string>()),
-    Effect.catch((cause) => Effect.succeedSome(oneLine(cause.message)))
-  )
+  const loosened = yield* loosenedProfile({ profile, rule: "typescript/no-deprecated" })
   if (O.isSome(loosened)) {
     return A.of<DeprecatedApisFinding>(DeprecatedApisFinding.cases.Loosened.make({ why: loosened.value }))
   }
@@ -469,58 +435,20 @@ export const deprecatedApis = Effect.fn("DeprecatedApis.deprecatedApis")(functio
     return named
   })
 
-  /** What oxlint found and how many files it read. It exits 1 when it found something; its report is still there. */
-  const linted = Effect.gen(function* () {
-    const oxlint = tool("oxlint")
-    const answer = yield* repo.run(
-      oxlint,
-      ["--config", repo.join(repo.root, profile), "--disable-nested-config", "--format", "json", ...files],
-      { env: { OXLINT_TSGOLINT_PATH: tool("tsrs-lint"), TSRS_FAST: "0" } }
-    )
-    return yield* S.decodeEffect(oxlintReport(repo.root))(answer.stdout).pipe(
-      Effect.mapError(() =>
-        RepoError.make({
-          path: oxlint,
-          message: `${oxlint} gave no report (exit ${answer.code}): ${Str.trim(`${answer.stdout}${answer.stderr}`)}`
-        })
-      )
-    )
-  })
-
-  /** Each comment that turns the rule off, in the files oxlint is handed: it would drop the finding without a word. */
-  const silenced = Effect.map(
-    Effect.forEach(
-      files,
-      (file) =>
-        Effect.map(repo.text(repo.join(repo.root, file)), (text) =>
-          A.map(silencings({ text, silences }), ({ directive, line }) =>
-            DeprecatedApisFinding.cases.Silenced.make({ place: `${file}:${line}`, directive })
-          )
-        ),
-      { concurrency: 16 }
-    ),
-    A.flatten
+  const [orphans, report, comments] = yield* Effect.all(
+    [unowned, typedRuleReport({ profile, files }), typedRuleSilencings({ files, silences })],
+    { concurrency: "unbounded" }
   )
-
-  const [orphans, report, comments] = yield* Effect.all([unowned, linted, silenced], { concurrency: "unbounded" })
   const unread =
-    report.number_of_files === A.length(files)
+    report.read === A.length(files)
       ? A.empty<DeprecatedApisFinding>()
       : A.of<DeprecatedApisFinding>(
-          DeprecatedApisFinding.cases.Unread.make({ listed: A.length(files), read: report.number_of_files })
+          DeprecatedApisFinding.cases.Unread.make({ listed: A.length(files), read: report.read })
         )
-  const uses = A.map(report.diagnostics, (diagnostic) =>
-    DeprecatedApisFinding.cases.At.make({
-      place: A.match(diagnostic.labels, {
-        onEmpty: () => diagnostic.filename,
-        onNonEmpty: ([first]) => `${diagnostic.filename}:${first.span.line}:${first.span.column}`
-      }),
-      note: oneLine(diagnostic.message)
-    })
-  )
+  const uses = A.map(report.uses, (use) => DeprecatedApisFinding.cases.At.make(use))
   const problems = A.flatten<ReadonlyArray<ReadonlyArray<DeprecatedApisFinding>>>([
     unread,
-    comments,
+    A.map(comments, (comment) => DeprecatedApisFinding.cases.Silenced.make(comment)),
     A.map(orphans, (file) => DeprecatedApisFinding.cases.Unowned.make({ file })),
     A.isReadonlyArrayNonEmpty(uses) ? [DeprecatedApisFinding.cases.Refused.make({}), ...uses] : []
   ])

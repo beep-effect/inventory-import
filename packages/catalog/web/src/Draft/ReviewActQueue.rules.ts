@@ -8,6 +8,7 @@ import * as A from "effect/Array"
 import * as Equivalence from "effect/Equivalence"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as Struct from "effect/Struct"
 
 import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
 import type { RequestId } from "@inventory/kernel/Ids"
@@ -288,10 +289,11 @@ export const applyReviewReceipt: {
       const { command } = entry.act
       if (!isRow(command) || saw <= command.saw) return ActWaiting.make({ act: entry.act })
       return ActWaiting.make({
-        act: QueuedReviewAct.make({
-          ...entry.act,
-          command: DecideRow.Command.make({ ...command, saw, covered: false, asItReads: false })
-        })
+        act: QueuedReviewAct.make(
+          Struct.assign(entry.act, {
+            command: DecideRow.Command.make({ ...command, saw, covered: false, asItReads: false })
+          })
+        )
       })
     })
   }
