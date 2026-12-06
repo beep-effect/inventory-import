@@ -10,7 +10,6 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Filter from "effect/Filter"
 import * as O from "effect/Option"
-import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import { SourceUnreadable } from "@beep/agent-record-model/AgentRecord"
@@ -25,8 +24,9 @@ import {
 } from "@beep/agent-record-model/Evidence"
 import type { SourceReaderShape } from "@beep/agent-record-model/SourceReader"
 import { Chunk, SourceFiles } from "@beep/agent-record-model/SourceReader"
-import { UnknownValue, jsonCollection } from "@beep/schema/Wire"
+import { jsonCollection } from "@beep/schema/Wire"
 
+import { jsonColumnsDecoded } from "./CaptureFile.task.ts"
 import type { LocalEnrollment } from "./LocalEnrollment.schema.ts"
 import { T3Page, T3Thread, T3ThreadId, t3ThreadOf } from "./T3Capture.schema.ts"
 
@@ -43,12 +43,7 @@ const threadFile = ({ id, source }: { readonly id: string; readonly source: Sour
   return isLegacy(source.capture) ? `${id}.t3-legacy.json` : `${id}.t3.json`
 }
 
-const decodeRow = (row: Readonly<Record<string, unknown>>) =>
-  R.map(row, (value, key) =>
-    key === "payload_json" || key === "metadata_json"
-      ? O.getOrElse(UnknownValue.FromJson.decodeUnknownOption(value), () => value)
-      : value
-  )
+const decodeRow = jsonColumnsDecoded(["payload_json", "metadata_json"])
 const scopeJson = jsonCollection(S.Tuple([S.NonEmptyString, S.NonEmptyString])).FromJson
 const enrolledThreads = `
   WITH enrolled AS (

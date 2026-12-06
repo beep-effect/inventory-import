@@ -11,7 +11,6 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
-import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -28,9 +27,9 @@ import {
 } from "@beep/agent-record-model/Evidence"
 import type { SourceReaderShape } from "@beep/agent-record-model/SourceReader"
 import { Chunk, SourceFiles } from "@beep/agent-record-model/SourceReader"
-import { UnknownValue, jsonCollection } from "@beep/schema/Wire"
+import { jsonCollection } from "@beep/schema/Wire"
 
-import { bytesCaptured, readLines } from "./CaptureFile.task.ts"
+import { bytesCaptured, jsonColumnsDecoded, readLines } from "./CaptureFile.task.ts"
 import { CodexPage, CodexThread, CodexThreadId, codexThreadOf } from "./CodexCapture.schema.ts"
 import type { LocalEnrollment } from "./LocalEnrollment.schema.ts"
 
@@ -50,12 +49,7 @@ const selected = `EXISTS (
   HAVING min(repository) = ? AND max(repository) = ?
 )`
 
-const normalizedRow = (row: Readonly<Record<string, unknown>>) =>
-  R.map(row, (value, key) =>
-    key === "item_json" || key === "error_json"
-      ? O.getOrElse(UnknownValue.FromJson.decodeUnknownOption(value), () => value)
-      : value
-  )
+const normalizedRow = jsonColumnsDecoded(["item_json", "error_json"])
 
 const historyQuery = (spec: { readonly table: string; readonly order: string }): string => `
   WITH changes AS (

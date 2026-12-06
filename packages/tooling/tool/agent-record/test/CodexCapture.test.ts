@@ -4,8 +4,6 @@
  * @packageDocumentation
  */
 
-import { DatabaseSync } from "node:sqlite"
-
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
@@ -45,6 +43,7 @@ import { sessionErasePlan } from "../src/Erase.rules.ts"
 import { openParquet, writePartition } from "../src/Parquet.task.ts"
 import { rebuild } from "../src/Rebuild.task.ts"
 import { repositorySessions } from "../src/RepositorySessions.task.ts"
+import { databaseFixture } from "./support/Database.fixture.ts"
 
 const repository = RepositoryName.make("example/widgets")
 const enrollment = LocalEnrollment.make({
@@ -52,12 +51,6 @@ const enrollment = LocalEnrollment.make({
   machine: MachineName.make("fixture"),
   repositories: [EnrolledRepository.make({ repository, clones: ["/fixture/widgets"] })]
 })
-const database = (file: string) =>
-  Effect.acquireRelease(
-    Effect.sync(() => new DatabaseSync(file)),
-    (db) => Effect.sync(() => db.close())
-  )
-
 type Needs = FileSystem.FileSystem | Path.Path | Scope.Scope | Digest.Digest | ChildProcessSpawner.ChildProcessSpawner
 type Fails =
   | PlatformError.PlatformError
@@ -76,8 +69,8 @@ layer(services)("Codex capture", (it) => {
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
       const directory = yield* fs.makeTempDirectoryScoped()
-      const state = yield* database(path.join(directory, "state_5.sqlite"))
-      const history = yield* database(path.join(directory, "thread_history_1.sqlite"))
+      const state = yield* databaseFixture(path.join(directory, "state_5.sqlite"))
+      const history = yield* databaseFixture(path.join(directory, "thread_history_1.sqlite"))
       state.exec(`
       CREATE TABLE threads (id TEXT PRIMARY KEY, created_at_ms INTEGER, created_at INTEGER, cwd TEXT, rollout_path TEXT,
         git_branch TEXT, model TEXT, reasoning_effort TEXT, cli_version TEXT, model_provider TEXT);
