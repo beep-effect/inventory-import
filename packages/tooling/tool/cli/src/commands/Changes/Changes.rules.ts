@@ -111,12 +111,9 @@ const pathRules: ReadonlyArray<
  */
 export const classOf = (path: string): PathClass => {
   const at = { path, base: baseOf(path) }
-  return O.getOrElse(
-    O.map(
-      A.findFirst(pathRules, ([, fits]) => fits(at)),
-      ([one]) => one
-    ),
-    (): PathClass => "Other"
+  return A.findFirst(pathRules, ([, fits]) => fits(at)).pipe(
+    O.map(([one]) => one),
+    O.getOrElse((): PathClass => "Other")
   )
 }
 
