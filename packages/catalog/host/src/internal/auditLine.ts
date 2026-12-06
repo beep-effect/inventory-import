@@ -19,14 +19,12 @@ import { sql } from "drizzle-orm"
 import { NoRows } from "@beep/d1/D1"
 import { D1Instant } from "@beep/d1/D1Instant"
 import { Drizzle } from "@beep/d1/Drizzle"
-import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { activity } from "@inventory/access-host/Activity.table"
 import { Activity, withActingOperator } from "@inventory/kernel/Activity"
 import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
 import { ActingOperator } from "@inventory/kernel/Actor"
 import { ActivityId, MemberId, OrganizationId, TraceId } from "@inventory/kernel/Ids"
-import { Invariant } from "@inventory/kernel/Invariant"
 
 import { $I } from "./identity.ts"
 
@@ -125,20 +123,13 @@ export declare namespace ActivityLine {
   export type Encoded = Line.Encoded
 }
 
-/** The operator column as the statements bind it: a name, or null when nobody signed in as the person. */
-const OperatorColumn = S.OptionFromNullOr(S.String).pipe(
-  withStatics((schema) => ({ encodeEffect: S.encodeEffect(schema) }))
-)
-
 /**
- * The operator's name while this session is signed in as the person, or null when the person signed in.
+ * The operator's name while this session is signed in as the person, or none when the person signed in.
  *
  * @category programs
  */
-export const actingOperatorName: Effect.Effect<string | null> = Effect.serviceOption(ActingOperator).pipe(
-  Effect.map(O.map((acting) => acting.name)),
-  Effect.flatMap(OperatorColumn.encodeEffect),
-  Effect.catch(() => Effect.die(Invariant.make({ message: "An operator's name did not encode as its column" })))
+export const actingOperatorName: Effect.Effect<O.Option<string>> = Effect.serviceOption(ActingOperator).pipe(
+  Effect.map(O.map((acting) => acting.name))
 )
 
 interface ActivityWho {
@@ -156,6 +147,8 @@ interface ActivityWhat {
   readonly fact: SQL | SQL.Aliased
 }
 
+// A type literal, not an interface: Drizzle's select takes a record with an index signature, which only a type
+// literal is given implicitly.
 type ActivityColumns = {
   readonly id: SQL.Aliased
   readonly organizationId: SQL.Aliased

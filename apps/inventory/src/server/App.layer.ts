@@ -39,7 +39,6 @@ import type { Identity } from "@inventory/kernel/Identity"
 import type { OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 import type { SessionLookup } from "@inventory/kernel/SessionLookup"
-import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { CatalogStoresD1 } from "@inventory/model-app/CatalogHost"
 
 import { Api, docsPath, openApiPath } from "../api/v1/Api.contract.ts"
@@ -157,26 +156,25 @@ export const makeRoutes = <E, R>(options: {
   )
 
 /**
- * The MCP route's item read, over the catalog's import store: the organization's stored items, encoded as JSON. The
- * Worker and the in-memory test app both use it, so the route reads what the Items screen reads.
+ * The catalog's items as the MCP list, over whatever provides `ImportStore`.
  *
  * @category layers
  */
-export const McpItemsFromImports = Layer.effect(
+export const McpItemSourceLive = Layer.effect(
   McpItemSource,
   Effect.gen(function* () {
     const imports = yield* ImportStore
-    const list: McpItemSourceShape["list"] = Effect.fn("McpItemSource.list")(function* (
-      organizationId: OrganizationId
-    ): Effect.fn.Return<ReadonlyArray<S.Json>, StorageUnavailable> {
-      const rows = yield* imports.items(organizationId)
-      return yield* StoredItem.Collection.encodeEffect(rows).pipe(
-        Effect.flatMap(S.decodeEffect(S.Array(S.Json))),
-        Effect.catch(() => Effect.die(Invariant.make({ message: "A stored item did not encode as JSON for MCP" })))
+    const list: McpItemSourceShape["list"] = (organizationId: OrganizationId) =>
+      imports.items(organizationId).pipe(
+        Effect.flatMap((rows) =>
+          StoredItem.Collection.encodeEffect(rows).pipe(
+            Effect.flatMap(S.decodeEffect(S.Array(S.Json))),
+            Effect.catch(() => Effect.die(Invariant.make({ message: "A stored item did not encode as JSON for MCP" })))
+          )
+        )
       )
-    })
     return McpItemSource.of({ list })
-  })
+  }).pipe(Effect.withSpan("App.mcpItems"))
 )
 
 /**
@@ -204,7 +202,7 @@ export const servicesWith = <E, R, ME, MR, SE, SR>(options: {
   const gateway = ModelAllowanceOverUsage.pipe(Layer.provide(reach))
   // The catalog: its two stores on D1, and suggestions and the table assistant, which use the model and the allowance.
   const catalog = CatalogLive.pipe(Layer.provide(Layer.merge(base, gateway)))
-  const mcpItems = McpItemsFromImports.pipe(Layer.provide(catalog))
+  const mcpItems = McpItemSourceLive.pipe(Layer.provide(catalog))
   // Confirm, Take back and Remove send their commands to the catalog's model, reading its rows and plans on D1.
   const commands = ImportCommandsOverCatalog.pipe(Layer.provide(Layer.mergeAll(reach, catalog, CatalogStoresD1)))
   return Layer.mergeAll(

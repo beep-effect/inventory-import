@@ -8,7 +8,6 @@
  * @packageDocumentation
  */
 
-import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -31,6 +30,7 @@ import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { DisplayName } from "@inventory/kernel/Text"
 
 import { namedOperators } from "./AccountRecovery.config.ts"
+import { namesOperator } from "./internal/operatorEmail.ts"
 import { requestSession, signedIn, webHeadersOf } from "./internal/signedIn.ts"
 import { sessionRefused } from "./internal/storage.ts"
 
@@ -47,11 +47,10 @@ export const SessionLookupLive: Layer.Layer<SessionLookup, never, BetterAuth | M
     const directory = yield* MemberDirectory
     const operators = yield* namedOperators.pipe(
       Effect.catchTag("ConfigError", () =>
-        Effect.die(Invariant.make({ message: "AUTH_OPERATOR_EMAILS did not read as a list of emails" }))
+        Effect.die(Invariant.make({ message: "AUTH_OPERATOR_EMAILS is not a comma-separated list of emails" }))
       )
     )
-    // Both sides are lowercased by their schemas (the setting's `EmailString`, the session's `AccountEmail`).
-    const operatorEmail = (email: string) => A.some(operators, (operator) => operator === email)
+    const operatorEmail = (email: string) => namesOperator(operators, email)
     const verdictOf: SessionLookupShape["verdictOf"] = Effect.fn("SessionLookup.verdictOf")(function* (
       headers: Headers.Headers
     ): Effect.fn.Return<SessionVerdict, NotSignedIn | StorageUnavailable> {

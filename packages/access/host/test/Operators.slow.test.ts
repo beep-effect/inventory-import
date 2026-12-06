@@ -7,11 +7,11 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
-import * as Cause from "effect/Cause"
+import type * as Cause from "effect/Cause"
 import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
-import { dual, pipe } from "effect/Function"
+import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -96,6 +96,15 @@ const stage = Effect.fnUntraced(function* (): Effect.fn.Return<
   const operatorHash = yield* hash(operator.password)
   const personHash = yield* hash(person.password)
   const adminHash = yield* hash(admin.password)
+  const account = ({ user, password }: { readonly user: typeof operator; readonly password: string }) => ({
+    id: `acct_${user.id}`,
+    userId: user.id,
+    accountId: user.id,
+    providerId: "credential",
+    password,
+    createdAt: at(0),
+    updatedAt: at(0)
+  })
   const store = {
     user: A.map([operator, person, admin], (user) => ({
       id: user.id,
@@ -105,22 +114,11 @@ const stage = Effect.fnUntraced(function* (): Effect.fn.Return<
       createdAt: at(0),
       updatedAt: at(0)
     })),
-    account: A.map(
-      [
-        { user: operator, password: operatorHash },
-        { user: person, password: personHash },
-        { user: admin, password: adminHash }
-      ],
-      ({ user, password }) => ({
-        id: `acct_${user.id}`,
-        userId: user.id,
-        accountId: user.id,
-        providerId: "credential",
-        password,
-        createdAt: at(0),
-        updatedAt: at(0)
-      })
-    ),
+    account: [
+      account({ user: operator, password: operatorHash }),
+      account({ user: person, password: personHash }),
+      account({ user: admin, password: adminHash })
+    ],
     session: [],
     verification: [],
     organization: [{ id: "org_prairie", name: "Prairie", slug: "prairie", createdAt: at(0) }],
@@ -197,15 +195,13 @@ const stage = Effect.fnUntraced(function* (): Effect.fn.Return<
   return { store, browser }
 })
 
-type Browser = ReturnType<Effect.Success<ReturnType<typeof stage>>["browser"]>
-type Answer = Effect.Effect<{ readonly status: number; readonly body: unknown }, AuthCallFailed>
-
-const signIn: {
-  (account: typeof operator): (browser: Browser) => Answer
-  (browser: Browser, account: typeof operator): Answer
-} = dual(2, (browser: Browser, account: typeof operator): Answer =>
-  browser.post({ path: "/sign-in/email", body: { email: account.email, password: account.password } })
-)
+const signIn = ({
+  browser,
+  account
+}: {
+  readonly browser: ReturnType<Effect.Success<ReturnType<typeof stage>>["browser"]>
+  readonly account: typeof operator
+}) => browser.post({ path: "/sign-in/email", body: { email: account.email, password: account.password } })
 
 describe("named operators", () => {
   it.effect(
@@ -213,7 +209,7 @@ describe("named operators", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed> {
       const { store, browser } = yield* stage()
       const organizationAdmin = browser()
-      const signedIn = yield* signIn(organizationAdmin, admin)
+      const signedIn = yield* signIn({ browser: organizationAdmin, account: admin })
       expect(signedIn.status).toBe(200)
       const banned = yield* organizationAdmin.post({ path: "/admin/ban-user", body: { userId: person.id } })
       expect(banned.status).toBe(403)
@@ -222,7 +218,7 @@ describe("named operators", () => {
       expect(O.exists(bannedPerson, (user) => user.banned === true)).toBe(false)
 
       const named = browser()
-      expect((yield* signIn(named, operator)).status).toBe(200)
+      expect((yield* signIn({ browser: named, account: operator })).status).toBe(200)
       const password = yield* named.post({
         path: "/admin/set-user-password",
         body: { userId: person.id, newPassword: "another-long-password" }
@@ -244,7 +240,7 @@ describe("named operators", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed | Cause.NoSuchElementError> {
       const { store, browser } = yield* stage()
       const named = browser()
-      expect((yield* signIn(named, operator)).status).toBe(200)
+      expect((yield* signIn({ browser: named, account: operator })).status).toBe(200)
       const impersonated = yield* named.post({ path: "/admin/impersonate-user", body: { userId: person.id } })
       expect(impersonated.status).toBe(200)
       const session = yield* Effect.fromOption(A.findFirst(store.session, (row) => row.impersonatedBy === operator.id))

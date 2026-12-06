@@ -56,13 +56,18 @@ const permissionKey: {
 const nameOf: {
   (memberId: string): (members: ReadonlyArray<Person>) => string
   (members: ReadonlyArray<Person>, memberId: string): string
-} = dual(2, (members: ReadonlyArray<Person>, memberId: string): string => {
-  const person = A.findFirst(members, (one) => one.memberId === memberId)
-  return O.match(person, { onNone: () => memberId, onSome: (one) => one.name })
-})
+} = dual(2, (members: ReadonlyArray<Person>, memberId: string): string =>
+  O.match(
+    A.findFirst(members, (one) => one.memberId === memberId),
+    {
+      onNone: () => memberId,
+      onSome: (one) => one.name
+    }
+  )
+)
 
 const membersOf = (peopleList: AsyncResult.AsyncResult<ReadonlyArray<Person>, unknown>): ReadonlyArray<Person> =>
-  pipe(AsyncResult.value(peopleList), O.toArray, A.flatten)
+  peopleList.pipe(AsyncResult.value, O.toArray, A.flatten)
 
 function CreateTeam() {
   const [name, setName] = useAtom(teamName)
@@ -274,10 +279,10 @@ function RoleLines() {
 
 function grantChoice(value: string): O.Option<{ readonly member: MemberId; readonly name: DefinedRoleName }> {
   const parts = Str.split(value, ":")
-  const member = MemberId.decodeOption(A.headNonEmpty(parts))
-  const role = O.flatMap(A.get(parts, 1), DefinedRoleName.decodeOption)
-  if (O.isNone(member) || O.isNone(role)) return O.none()
-  return O.some({ member: member.value, name: role.value })
+  return O.all({
+    member: A.get(parts, 0).pipe(O.flatMap(MemberId.decodeOption)),
+    name: A.get(parts, 1).pipe(O.flatMap(DefinedRoleName.decodeOption))
+  })
 }
 
 function GrantOption(props: { readonly person: Person; readonly role: DefinedRole }) {
@@ -290,7 +295,7 @@ function GrantOption(props: { readonly person: Person; readonly role: DefinedRol
 
 function GrantControl() {
   const grant = useAtomSet(grantNamedRole)
-  const roles = pipe(AsyncResult.value(useAtomValue(definedRoles)), O.toArray, A.flatten)
+  const roles = useAtomValue(definedRoles).pipe(AsyncResult.value, O.toArray, A.flatten)
   const members = membersOf(useAtomValue(people))
   useAtomMount(grantNamedRole)
   const choose = (value: string) => {

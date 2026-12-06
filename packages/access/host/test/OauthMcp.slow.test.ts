@@ -8,31 +8,23 @@
 
 import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
-import * as Cause from "effect/Cause"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
-import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
-import * as P from "effect/Predicate"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Cookies from "effect/http/Cookies"
 
-import type { oauthProvider } from "@better-auth/oauth-provider"
-import type { Auth } from "better-auth"
+import type { Auth, BetterAuthOptions } from "better-auth"
 import { betterAuth } from "better-auth"
+import type { MemoryDB } from "better-auth/adapters/memory"
 import { memoryAdapter } from "better-auth/adapters/memory"
 import { hashPassword } from "better-auth/crypto"
 
-import type { GrantStore } from "@beep/better-auth/BetterAuth"
-import {
-  McpBearerVerdict,
-  loopbackIssuer,
-  oauthConsentStands,
-  verifyMcpAccessToken
-} from "@beep/better-auth/BetterAuth"
+import { McpBearerVerdict, oauthConsentStands, verifyMcpAccessToken } from "@beep/better-auth/BetterAuth"
 import type { BetterAuthError } from "@beep/better-auth/BetterAuthError"
 import { UnknownValue } from "@beep/schema/Wire"
 
@@ -47,7 +39,7 @@ import type { MemberDirectory } from "@inventory/access-domain/Session/MemberDir
 import { AuthStore, composeAuth } from "@inventory/access-host/AuthComposition"
 import { authOptions } from "@inventory/access-host/AuthOptions"
 import { authPlugins } from "@inventory/access-host/AuthPlugins"
-import { itemsReadScope, mcpResourceOf } from "@inventory/access-host/McpIssuer"
+import { itemsReadScope, loopbackIssuer, mcpResourceOf } from "@inventory/access-host/McpIssuer"
 import type { McpItemSourceShape } from "@inventory/access-host/McpItems"
 import { McpItemSource, McpRefused, listGrantedItems } from "@inventory/access-host/McpItems"
 import { registrationRefusal } from "@inventory/access-host/McpRegistration"
@@ -61,35 +53,20 @@ import { choices, rejectedAuthCall, secret } from "./support/authOptions.ts"
 
 type Handled = Pick<Auth, "handler">
 
-/** The auth instance as the test reads it: its handler and its API. */
-type OpenedAuth = Handled & { readonly api: object }
+/** The auth instance as the test drives it: its handler, and the stored rows the MCP check reads. */
+type OpenedAuth = Pick<Auth, "handler" | "$context">
 
-/** A started auth instance, with the context its grants are read from. */
-interface Opened {
-  readonly auth: OpenedAuth
-  readonly grants: GrantStore
+/** A browser against one auth instance: its handler and the cookies it has been given. */
+interface Browser {
+  readonly auth: Handled
+  readonly jar: Ref.Ref<Cookies.Cookies>
 }
 
-/** The cookies a signed-in browser holds, updated as each answer sets more. */
-type Jar = MutableRef.MutableRef<Cookies.Cookies>
-
-/** The OAuth provider's endpoints: the plugins are composed at run time, so the instance's own type lists none. */
-type OAuthApi = ReturnType<typeof oauthProvider>["endpoints"]
-
-/** Whether the instance's API carries the OAuth provider's endpoints the test calls. */
-const isOAuthApi = (api: object): api is OAuthApi =>
-  P.hasProperty(api, "adminCreateOAuthClient") &&
-  P.hasProperty(api, "getOAuthConsents") &&
-  P.hasProperty(api, "deleteOAuthConsent")
-
-const oauthApi = Effect.fnUntraced(function* (auth: OpenedAuth): Effect.fn.Return<OAuthApi, AuthCallFailed> {
-  const api = auth.api
-  if (isOAuthApi(api)) return api
-  return yield* rejectedAuthCall("The auth instance has no OAuth provider endpoints")
-})
-
-const jsonText = (value: unknown): Effect.Effect<string, AuthCallFailed> =>
-  UnknownValue.FromJson.encodeEffect(value).pipe(Effect.mapError(rejectedAuthCall))
+/** One JSON request a browser sends: the path under the auth base and its body. */
+interface Posted {
+  readonly path: string
+  readonly body: unknown
+}
 
 const issuer = loopbackIssuer
 const resource = mcpResourceOf(issuer)
@@ -99,8 +76,8 @@ const clientFields = {
   redirect_uris: [redirectUri],
   token_endpoint_auth_method: "none",
   grant_types: ["authorization_code"],
-  response_types: ["code" as const],
-  application_type: "native" as const,
+  response_types: ["code"],
+  application_type: "native",
   require_pkce: true,
   scope: itemsReadScope
 }
@@ -116,9 +93,7 @@ const codeChallenge = Effect.tryPromise({
   catch: rejectedAuthCall
 }).pipe(Effect.map((digest) => Buffer.from(digest).toString("base64url")))
 
-type Store = Parameters<typeof memoryAdapter>[0]
-
-const store = Effect.fnUntraced(function* (): Effect.fn.Return<Store, AuthCallFailed> {
+const store = Effect.fnUntraced(function* (): Effect.fn.Return<MemoryDB, AuthCallFailed> {
   const password = yield* Effect.tryPromise({ try: () => hashPassword(ana.password), catch: rejectedAuthCall })
   return {
     user: [
@@ -158,153 +133,185 @@ const store = Effect.fnUntraced(function* (): Effect.fn.Return<Store, AuthCallFa
   }
 })
 
-const openAuth = Effect.fnUntraced(function* (): Effect.fn.Return<Opened, AuthCallFailed> {
+const openAuth = Effect.fnUntraced(function* (): Effect.fn.Return<OpenedAuth, AuthCallFailed> {
   const rows = yield* store()
   const database = memoryAdapter(rows)
   const rules = authOptions({ ...choices, baseURL: O.some(issuer), database, secret, rateLimit: false })
-  const auth = betterAuth(
-    composeAuth({
-      rules,
-      store: AuthStore.Enum.D1,
-      declared: authPlugins({
-        challenge: O.none(),
-        usernames: O.none(),
-        signInCodes: O.none(),
-        directory: O.none(),
-        passkeySite: O.none(),
-        issuer
-      })
+  const options: BetterAuthOptions = composeAuth({
+    rules,
+    store: AuthStore.Enum.D1,
+    declared: authPlugins({
+      challenge: O.none(),
+      usernames: O.none(),
+      signInCodes: O.none(),
+      directory: O.none(),
+      passkeySite: O.none(),
+      issuer
     })
-  )
-  const grants = yield* Effect.tryPromise({ try: () => auth.$context, catch: rejectedAuthCall })
-  return { auth, grants }
+  })
+  return betterAuth(options)
 })
 
-const withCookie = (input: { readonly jar: Jar; readonly headers: Headers }): Headers => {
-  const cookie = input.jar.pipe(MutableRef.get, Cookies.toCookieHeader)
-  if (Str.isNonEmpty(cookie)) input.headers.set("cookie", cookie)
-  return input.headers
-}
-
-const signIn = Effect.fnUntraced(function* (input: {
-  readonly auth: Handled
-  readonly jar: Jar
-  readonly email: string
-}): Effect.fn.Return<Response, AuthCallFailed> {
-  const headers = withCookie({
-    jar: input.jar,
-    headers: new Headers({ "content-type": "application/json", origin: issuer })
-  })
-  const body = yield* jsonText({ email: input.email, password: ana.password })
-  const response = yield* Effect.tryPromise({
-    try: () => input.auth.handler(new Request(`${issuer}/api/auth/sign-in/email`, { method: "POST", headers, body })),
-    catch: rejectedAuthCall
-  })
-  input.jar.pipe(MutableRef.update((jar) => Cookies.merge(jar, Cookies.fromSetCookie(response.headers.getSetCookie()))))
-  return response
+const openBrowser = Effect.fn("openBrowser")(function* (auth: Handled): Effect.fn.Return<Browser> {
+  const jar = yield* Ref.make(Cookies.empty)
+  return { auth, jar }
 })
 
-const registerClient = (input: { readonly api: OAuthApi; readonly jar: Jar }) =>
-  Effect.tryPromise({
-    try: () =>
-      input.api.adminCreateOAuthClient({
-        headers: withCookie({ jar: input.jar, headers: new Headers({ origin: issuer }) }),
-        body: clientFields
-      }),
-    catch: rejectedAuthCall
+/** Sends one request with the browser's cookies, and keeps the cookies the answer sets. */
+const send: {
+  (request: Request): (self: Browser) => Effect.Effect<Response, AuthCallFailed>
+  (self: Browser, request: Request): Effect.Effect<Response, AuthCallFailed>
+} = dual(
+  2,
+  Effect.fnUntraced(function* (self: Browser, request: Request): Effect.fn.Return<Response, AuthCallFailed> {
+    const jar = yield* Ref.get(self.jar)
+    const cookie = Cookies.toCookieHeader(jar)
+    if (Str.isNonEmpty(cookie)) request.headers.set("cookie", cookie)
+    const response = yield* Effect.tryPromise({ try: () => self.auth.handler(request), catch: rejectedAuthCall })
+    yield* Ref.update(self.jar, (kept) => Cookies.merge(kept, Cookies.fromSetCookie(response.headers.getSetCookie())))
+    return response
+  })
+)
+
+/** Posts one JSON body to a path under the auth base. */
+const post: {
+  (posted: Posted): (self: Browser) => Effect.Effect<Response, AuthCallFailed>
+  (self: Browser, posted: Posted): Effect.Effect<Response, AuthCallFailed>
+} = dual(
+  2,
+  Effect.fnUntraced(function* (self: Browser, posted: Posted): Effect.fn.Return<Response, AuthCallFailed> {
+    const body = yield* UnknownValue.FromJson.encodeEffect(posted.body).pipe(Effect.mapError(rejectedAuthCall))
+    return yield* send(
+      self,
+      new Request(`${issuer}/api/auth${posted.path}`, {
+        method: "POST",
+        headers: { "content-type": "application/json", origin: issuer },
+        body
+      })
+    )
+  })
+)
+
+const readJson = <A, I>(schema: S.Codec<A, I>) =>
+  Effect.fnUntraced(function* (response: Response): Effect.fn.Return<A, AuthCallFailed> {
+    const body = yield* Effect.tryPromise({ try: () => response.json(), catch: rejectedAuthCall })
+    return yield* S.decodeUnknownEffect(schema)(body).pipe(Effect.mapError(rejectedAuthCall))
   })
 
-const authorize = Effect.fn("authorize")((input: {
-  readonly auth: Handled
-  readonly jar: Jar
-  readonly clientId: string
-  readonly challenge: string
-}) => {
-  const url = new URL(`${issuer}/api/auth/oauth2/authorize`)
-  url.searchParams.set("response_type", "code")
-  url.searchParams.set("client_id", input.clientId)
-  url.searchParams.set("redirect_uri", redirectUri)
-  url.searchParams.set("code_challenge", input.challenge)
-  url.searchParams.set("code_challenge_method", "S256")
-  url.searchParams.set("scope", itemsReadScope)
-  url.searchParams.set("resource", resource)
-  url.searchParams.set("state", "state-1")
-  const headers = withCookie({ jar: input.jar, headers: new Headers({ origin: issuer }) })
-  return Effect.tryPromise({
-    try: () => input.auth.handler(new Request(url, { headers })),
-    catch: rejectedAuthCall
-  })
-})
+const readText = S.decodeUnknownEffect(S.String)
 
-const consent = Effect.fnUntraced(function* (input: {
-  readonly auth: Handled
-  readonly jar: Jar
-  readonly location: string
-  readonly accept: boolean
-}): Effect.fn.Return<Response, AuthCallFailed> {
-  const query = new URL(input.location, issuer).searchParams.toString()
-  const headers = withCookie({
-    jar: input.jar,
-    headers: new Headers({ "content-type": "application/json", origin: issuer })
-  })
-  const body = yield* jsonText({ accept: input.accept, oauth_query: query })
-  return yield* Effect.tryPromise({
-    try: () => input.auth.handler(new Request(`${issuer}/api/auth/oauth2/consent`, { method: "POST", headers, body })),
-    catch: rejectedAuthCall
-  })
-})
+/** The text a value must be: a missing header or query value fails the test with the value it was. */
+const present = (value: unknown): Effect.Effect<string, AuthCallFailed> =>
+  readText(value).pipe(Effect.mapError(rejectedAuthCall))
 
 class Redirected extends S.Opaque<Redirected, { readonly brand: unique symbol }>()(
   S.Struct({ url: S.String }).pipe(
     $I.annotate("Redirected", { description: "An authorization answer naming where to go next" })
   )
-) {
-  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
-}
+) {}
 
-const redirectedTo = (response: Response) =>
-  Effect.tryPromise({ try: () => response.json(), catch: rejectedAuthCall }).pipe(
-    Effect.flatMap((body) => Redirected.decodeUnknownEffect(body).pipe(Effect.mapError(rejectedAuthCall)))
+class RegisteredClient extends S.Opaque<RegisteredClient, { readonly brand: unique symbol }>()(
+  S.Struct({ client_id: S.String }).pipe(
+    $I.annotate("RegisteredClient", { description: "A registered OAuth client, as far as the test reads it" })
   )
+) {}
 
-const exchange = Effect.fn("exchange")((input: {
-  readonly auth: Handled
+class IssuedToken extends S.Opaque<IssuedToken, { readonly brand: unique symbol }>()(
+  S.Struct({ access_token: S.String }).pipe(
+    $I.annotate("IssuedToken", { description: "A token answer, as far as the test reads it" })
+  )
+) {}
+
+class StoredConsent extends S.Opaque<StoredConsent, { readonly brand: unique symbol }>()(
+  S.Struct({ id: S.String }).pipe(
+    $I.annotate("StoredConsent", { description: "One consent the signed-in person has given" })
+  )
+) {}
+
+const redirectedTo = readJson(Redirected)
+
+const signIn = Effect.fn("signIn")(function* (sent: {
+  readonly browser: Browser
+  readonly email: string
+}): Effect.fn.Return<Response, AuthCallFailed> {
+  return yield* post(sent.browser, { path: "/sign-in/email", body: { email: sent.email, password: ana.password } })
+})
+
+const registerOverHttp = Effect.fn("registerOverHttp")(function* (
+  browser: Browser
+): Effect.fn.Return<Response, AuthCallFailed> {
+  return yield* post(browser, { path: "/oauth2/create-client", body: clientFields })
+})
+
+const registerClient = Effect.fn("registerClient")(function* (
+  browser: Browser
+): Effect.fn.Return<string, AuthCallFailed> {
+  const response = yield* registerOverHttp(browser)
+  const client = yield* readJson(RegisteredClient)(response)
+  return client.client_id
+})
+
+const authorize = Effect.fn("authorize")(function* (sent: {
+  readonly browser: Browser
+  readonly clientId: string
+  readonly challenge: string
+}): Effect.fn.Return<Response, AuthCallFailed> {
+  const url = new URL(`${issuer}/api/auth/oauth2/authorize`)
+  url.searchParams.set("response_type", "code")
+  url.searchParams.set("client_id", sent.clientId)
+  url.searchParams.set("redirect_uri", redirectUri)
+  url.searchParams.set("code_challenge", sent.challenge)
+  url.searchParams.set("code_challenge_method", "S256")
+  url.searchParams.set("scope", itemsReadScope)
+  url.searchParams.set("resource", resource)
+  url.searchParams.set("state", "state-1")
+  return yield* send(sent.browser, new Request(url, { headers: { origin: issuer } }))
+})
+
+const consent = Effect.fn("consent")(function* (sent: {
+  readonly browser: Browser
+  readonly location: string
+  readonly accept: boolean
+}): Effect.fn.Return<Response, AuthCallFailed> {
+  const query = new URL(sent.location, issuer).searchParams.toString()
+  return yield* post(sent.browser, { path: "/oauth2/consent", body: { accept: sent.accept, oauth_query: query } })
+})
+
+const exchange = Effect.fn("exchange")(function* (sent: {
+  readonly browser: Browser
   readonly code: string
   readonly clientId: string
-}) => {
+}): Effect.fn.Return<Response, AuthCallFailed> {
   const body = new URLSearchParams({
     grant_type: "authorization_code",
-    code: input.code,
+    code: sent.code,
     redirect_uri: redirectUri,
-    client_id: input.clientId,
+    client_id: sent.clientId,
     code_verifier: verifier,
     resource
   })
-  return Effect.tryPromise({
-    try: () =>
-      input.auth.handler(
-        new Request(`${issuer}/api/auth/oauth2/token`, {
-          method: "POST",
-          headers: { "content-type": "application/x-www-form-urlencoded", origin: issuer },
-          body
-        })
-      ),
-    catch: rejectedAuthCall
-  })
+  return yield* send(
+    sent.browser,
+    new Request(`${issuer}/api/auth/oauth2/token`, {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded", origin: issuer },
+      body
+    })
+  )
 })
 
-const membership = (input: {
+const membership = (seat: {
   readonly id: string
   readonly organizationId: string
   readonly organizationName: string
 }) =>
   MemoryMembership.make({
     member: Member.make({
-      id: MemberId.make(input.id),
+      id: MemberId.make(seat.id),
       name: "Ana",
       role: "editor",
-      organizationId: OrganizationId.make(input.organizationId),
-      organizationName: input.organizationName
+      organizationId: OrganizationId.make(seat.organizationId),
+      organizationName: seat.organizationName
     }),
     link: MembershipLink.cases.Linked.make({ userId: UserId.make(ana.id) }),
     joinedAt: O.none()
@@ -325,8 +332,15 @@ const ports = Layer.mergeAll(
   Layer.succeed(McpItemSource, McpItemSource.of({ list }))
 )
 
-const ask = (input: { readonly organizationId: string; readonly consent: boolean }) =>
-  listGrantedItems({ consent: input.consent, userId: ana.id, email: ana.email, organizationId: input.organizationId })
+const ask = (grant: { readonly organizationId: string; readonly consent: boolean }) =>
+  listGrantedItems({ consent: grant.consent, userId: ana.id, email: ana.email, organizationId: grant.organizationId })
+
+/** Why a grant is refused, or "Listed" when it is not. */
+const refusal = (grant: { readonly organizationId: string; readonly consent: boolean }) =>
+  ask(grant).pipe(
+    Effect.as("Listed"),
+    Effect.catchTag("McpRefused", (refused) => Effect.succeed(refused.reason))
+  )
 
 const retire = Effect.fn("retire")(function* (organizationId: string): Effect.fn.Return<void, never, AccessMemoryRef> {
   const ref = yield* AccessMemoryRef
@@ -337,29 +351,13 @@ const retire = Effect.fn("retire")(function* (organizationId: string): Effect.fn
   yield* Ref.set(ref, AccessMemoryState.make({ accounts: state.accounts, memberships, lines: state.lines }))
 })
 
-const registerOverHttp = Effect.fnUntraced(function* (input: {
-  readonly auth: Handled
-  readonly jar: Jar
-}): Effect.fn.Return<Response, AuthCallFailed> {
-  const headers = withCookie({
-    jar: input.jar,
-    headers: new Headers({ "content-type": "application/json", origin: issuer })
-  })
-  const body = yield* jsonText(clientFields)
-  return yield* Effect.tryPromise({
-    try: () =>
-      input.auth.handler(new Request(`${issuer}/api/auth/oauth2/create-client`, { method: "POST", headers, body })),
-    catch: rejectedAuthCall
-  })
-})
-
-const registrationAttempt = Effect.fn("registrationAttempt")(function* (input: {
+const registrationAttempt = Effect.fn("registrationAttempt")(function* (attempt: {
   readonly auth: Handled
   readonly email: string
 }): Effect.fn.Return<{ readonly status: number; readonly text: string }, AuthCallFailed> {
-  const jar = MutableRef.make(Cookies.empty)
-  yield* signIn({ auth: input.auth, jar, email: input.email })
-  const response = yield* registerOverHttp({ auth: input.auth, jar })
+  const browser = yield* openBrowser(attempt.auth)
+  yield* signIn({ browser, email: attempt.email })
+  const response = yield* registerOverHttp(browser)
   const text = yield* Effect.tryPromise({ try: () => response.text(), catch: rejectedAuthCall })
   return { status: response.status, text }
 })
@@ -368,12 +366,12 @@ layer(ports)("OAuth and MCP", (it) => {
   it.effect(
     "closes the session-token route",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed> {
-      const { auth } = yield* openAuth()
-      const response = yield* Effect.tryPromise({
-        try: () =>
-          auth.handler(new Request(`${issuer}/api/auth/token`, { method: "POST", headers: { origin: issuer } })),
-        catch: rejectedAuthCall
-      })
+      const auth = yield* openAuth()
+      const browser = yield* openBrowser(auth)
+      const response = yield* send(
+        browser,
+        new Request(`${issuer}/api/auth/token`, { method: "POST", headers: { origin: issuer } })
+      )
       expect(response.status).toBe(404)
     })
   )
@@ -381,7 +379,7 @@ layer(ports)("OAuth and MCP", (it) => {
   it.effect(
     "refuses an editor and a viewer, and lets an admin register a client",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed> {
-      const { auth } = yield* openAuth()
+      const auth = yield* openAuth()
       const editor = yield* registrationAttempt({ auth, email: ed.email })
       expect(editor.status).toBe(403)
       expect(editor.text).toContain(registrationRefusal)
@@ -395,17 +393,16 @@ layer(ports)("OAuth and MCP", (it) => {
 
   it.effect(
     "gives no token when consent is denied",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed | Cause.NoSuchElementError> {
-      const { auth } = yield* openAuth()
-      const api = yield* oauthApi(auth)
-      const jar = MutableRef.make(Cookies.empty)
-      const signed = yield* signIn({ auth, jar, email: ana.email })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed> {
+      const auth = yield* openAuth()
+      const browser = yield* openBrowser(auth)
+      const signed = yield* signIn({ browser, email: ana.email })
       expect(signed.status).toBe(200)
-      const client = yield* registerClient({ api, jar })
+      const clientId = yield* registerClient(browser)
       const challenge = yield* codeChallenge
-      const started = yield* authorize({ auth, jar, clientId: client.client_id, challenge })
-      const location = yield* Effect.fromOption(O.fromNullishOr(started.headers.get("location")))
-      const denied = yield* consent({ auth, jar, location, accept: false })
+      const started = yield* authorize({ browser, clientId, challenge })
+      const location = yield* present(started.headers.get("location"))
+      const denied = yield* consent({ browser, location, accept: false })
       const next = yield* redirectedTo(denied)
       expect(next.url).toContain("access_denied")
       expect(next.url).not.toContain("code=")
@@ -416,66 +413,46 @@ layer(ports)("OAuth and MCP", (it) => {
     "verifies a consented token and refuses it once consent is gone",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      | AuthCallFailed
-      | Cause.NoSuchElementError
-      | BetterAuthError
-      | McpRefused
-      | StorageUnavailable
-      | ReadonlyArray<S.Json>,
+      AuthCallFailed | BetterAuthError | McpRefused | StorageUnavailable,
       MemberDirectory | McpItemSource
     > {
-      const { auth, grants } = yield* openAuth()
-      const api = yield* oauthApi(auth)
-      const jar = MutableRef.make(Cookies.empty)
-      yield* signIn({ auth, jar, email: ana.email })
-      const client = yield* registerClient({ api, jar })
+      const auth = yield* openAuth()
+      const browser = yield* openBrowser(auth)
+      yield* signIn({ browser, email: ana.email })
+      const clientId = yield* registerClient(browser)
       const challenge = yield* codeChallenge
-      const started = yield* authorize({ auth, jar, clientId: client.client_id, challenge })
-      const location = yield* Effect.fromOption(O.fromNullishOr(started.headers.get("location")))
-      const allowed = yield* consent({ auth, jar, location, accept: true })
+      const started = yield* authorize({ browser, clientId, challenge })
+      const location = yield* present(started.headers.get("location"))
+      const allowed = yield* consent({ browser, location, accept: true })
       const next = yield* redirectedTo(allowed)
-      const code = yield* Effect.fromOption(O.fromNullishOr(new URL(next.url).searchParams.get("code")))
-      const traded = yield* exchange({ auth, code, clientId: client.client_id })
-      const token = yield* Effect.tryPromise({ try: () => traded.json(), catch: rejectedAuthCall }).pipe(
-        Effect.flatMap((body) =>
-          S.decodeUnknownEffect(S.Struct({ access_token: S.String }))(body).pipe(Effect.mapError(rejectedAuthCall))
-        )
-      )
-      const verified = yield* verifyMcpAccessToken({
-        grants,
+      const code = yield* present(new URL(next.url).searchParams.get("code"))
+      const traded = yield* exchange({ browser, code, clientId })
+      const token = yield* readJson(IssuedToken)(traded)
+      const verified = yield* verifyMcpAccessToken(auth, {
         token: token.access_token,
-        rules: { issuer, audience: resource, scope: itemsReadScope }
+        issuer,
+        audience: resource,
+        scope: itemsReadScope
       })
       expect(McpBearerVerdict.$is("Verified")(verified)).toBe(true)
-      const keys = yield* Effect.tryPromise({
-        try: () => auth.handler(new Request(`${issuer}/api/auth/jwks`)),
-        catch: rejectedAuthCall
-      })
+      const keys = yield* send(browser, new Request(`${issuer}/api/auth/jwks`))
       expect(keys.status).toBe(200)
-      const stands = yield* oauthConsentStands({
-        grants,
-        consent: { userId: ana.id, clientId: client.client_id, referenceId: "org_a" }
-      })
+      const query = { userId: ana.id, clientId, referenceId: "org_a" }
+      const stands = yield* oauthConsentStands(auth, query)
       expect(stands).toBe(true)
       const listed = yield* ask({ organizationId: "org_a", consent: true })
       expect(listed).toEqual(["org_a"])
-      const headers = withCookie({ jar, headers: new Headers({ origin: issuer }) })
-      const consents = yield* Effect.tryPromise({
-        try: () => api.getOAuthConsents({ headers }),
-        catch: rejectedAuthCall
-      })
-      const first = yield* Effect.fromOption(A.head(consents))
-      yield* Effect.tryPromise({
-        try: () => api.deleteOAuthConsent({ body: { id: first.id }, headers }),
-        catch: rejectedAuthCall
-      })
-      const after = yield* oauthConsentStands({
-        grants,
-        consent: { userId: ana.id, clientId: client.client_id, referenceId: "org_a" }
-      })
+      const given = yield* send(
+        browser,
+        new Request(`${issuer}/api/auth/oauth2/get-consents`, { headers: { origin: issuer } })
+      )
+      const consents = yield* readJson(S.NonEmptyArray(StoredConsent))(given)
+      const removed = yield* post(browser, { path: "/oauth2/delete-consent", body: { id: consents[0].id } })
+      expect(removed.status).toBe(200)
+      const after = yield* oauthConsentStands(auth, query)
       expect(after).toBe(false)
-      const refused = yield* Effect.flip(ask({ organizationId: "org_a", consent: after }))
-      expect(McpRefused.is(refused) ? refused.reason : "").toBe("ConsentRevoked")
+      const refused = yield* refusal({ organizationId: "org_a", consent: after })
+      expect(refused).toBe("ConsentRevoked")
     })
   )
 })
@@ -485,7 +462,7 @@ layer(ports)("a removed member", (it) => {
     "refuses the removed organization and still lists the other",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      McpRefused | StorageUnavailable | ReadonlyArray<S.Json>,
+      McpRefused | StorageUnavailable,
       MemberDirectory | McpItemSource | AccessMemoryRef
     > {
       const first = yield* ask({ organizationId: "org_a", consent: true })
@@ -493,8 +470,8 @@ layer(ports)("a removed member", (it) => {
       const second = yield* ask({ organizationId: "org_b", consent: true })
       expect(second).toEqual(["org_b"])
       yield* retire("org_a")
-      const removed = yield* ask({ organizationId: "org_a", consent: true }).pipe(Effect.flip)
-      expect(McpRefused.is(removed) ? removed.reason : "").toBe("MemberRemoved")
+      const removed = yield* refusal({ organizationId: "org_a", consent: true })
+      expect(removed).toBe("MemberRemoved")
       const kept = yield* ask({ organizationId: "org_b", consent: true })
       expect(kept).toEqual(["org_b"])
     })

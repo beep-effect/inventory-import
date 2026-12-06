@@ -32,7 +32,7 @@ export const GroupAction = LiteralKit([
 export type GroupAction = typeof GroupAction.Type
 export declare namespace GroupAction {
   /**
-   * The action code stored on a team or defined-role audit line.
+   * The action code as the audit line stores it.
    *
    * @category models
    */
@@ -67,7 +67,7 @@ export class GroupRecord extends S.Opaque<GroupRecord, { readonly brand: unique 
 
 export declare namespace GroupRecord {
   /**
-   * The action code, English sentence and Activity fact of a team or defined-role audit line.
+   * The audit line as it is stored.
    *
    * @category models
    */
@@ -119,29 +119,20 @@ export const GroupChange = LiteralKit([
   .pipe($I.annotate("GroupChange", { description: "A team or defined-role change the audit records" }))
 
 export type GroupChange = typeof GroupChange.Type
-
 export declare namespace GroupChange {
   /**
-   * The team or defined-role change, with the names the audit line says.
+   * The change as plain words before decoding.
    *
    * @category models
    */
   export type Encoded =
-    | { readonly kind: "TeamCreated"; readonly team: DisplayName.Encoded }
-    | { readonly kind: "TeamRenamed"; readonly from: DisplayName.Encoded; readonly to: DisplayName.Encoded }
-    | { readonly kind: "TeamDeleted"; readonly team: DisplayName.Encoded }
-    | { readonly kind: "TeamMemberAdded"; readonly name: DisplayName.Encoded; readonly team: DisplayName.Encoded }
-    | { readonly kind: "TeamMemberRemoved"; readonly name: DisplayName.Encoded; readonly team: DisplayName.Encoded }
-    | {
-        readonly kind: "DefinedRoleGranted"
-        readonly name: DisplayName.Encoded
-        readonly role: DefinedRoleName.Encoded
-      }
-    | {
-        readonly kind: "DefinedRoleRevoked"
-        readonly name: DisplayName.Encoded
-        readonly role: DefinedRoleName.Encoded
-      }
+    | { readonly kind: "TeamCreated"; readonly team: string }
+    | { readonly kind: "TeamRenamed"; readonly from: string; readonly to: string }
+    | { readonly kind: "TeamDeleted"; readonly team: string }
+    | { readonly kind: "TeamMemberAdded"; readonly name: string; readonly team: string }
+    | { readonly kind: "TeamMemberRemoved"; readonly name: string; readonly team: string }
+    | { readonly kind: "DefinedRoleGranted"; readonly name: string; readonly role: string }
+    | { readonly kind: "DefinedRoleRevoked"; readonly name: string; readonly role: string }
 }
 
 /**

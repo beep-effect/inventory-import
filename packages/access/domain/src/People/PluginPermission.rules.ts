@@ -19,20 +19,12 @@ import {
 } from "@inventory/access-contract/People/values/PluginPermissions.value"
 import type { Role } from "@inventory/kernel/Role"
 
+/** The asked actions that the allowed list also holds. */
 const kept: {
   <A>(allowed: ReadonlyArray<A>): (asked: ReadonlyArray<A>) => ReadonlyArray<A>
   <A>(asked: ReadonlyArray<A>, allowed: ReadonlyArray<A>): ReadonlyArray<A>
 } = dual(2, <A>(asked: ReadonlyArray<A>, allowed: ReadonlyArray<A>): ReadonlyArray<A> =>
   A.filter(asked, (action) => A.contains(allowed, action))
-)
-
-const same: {
-  (right: ReadonlyArray<string>): (left: ReadonlyArray<string>) => boolean
-  (left: ReadonlyArray<string>, right: ReadonlyArray<string>): boolean
-} = dual(
-  2,
-  (left: ReadonlyArray<string>, right: ReadonlyArray<string>): boolean =>
-    left.length === right.length && A.every(left, (action) => A.contains(right, action))
 )
 
 /**
@@ -64,6 +56,14 @@ export const permissionsFitBase = (input: {
   readonly permissions: PluginPermissions.Encoded
 }): boolean => {
   const fitted = permissionsWithinBase(input)
+  const same: {
+    (right: ReadonlyArray<string>): (left: ReadonlyArray<string>) => boolean
+    (left: ReadonlyArray<string>, right: ReadonlyArray<string>): boolean
+  } = dual(
+    2,
+    (left: ReadonlyArray<string>, right: ReadonlyArray<string>): boolean =>
+      left.length === right.length && A.every(left, (action) => A.contains(right, action))
+  )
   return (
     same(fitted.organization, input.permissions.organization)
     && same(fitted.member, input.permissions.member)

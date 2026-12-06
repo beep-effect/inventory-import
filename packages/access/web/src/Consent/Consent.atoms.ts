@@ -7,7 +7,6 @@
 
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
-import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
@@ -23,29 +22,20 @@ import { location } from "@inventory/ui/Route.atoms"
 
 import { $I } from "../internal/identity.ts"
 
-/** The public fields of a registered OAuth client; a client that registered no name reads as "This application". */
 class PublicClient extends S.Opaque<PublicClient, { readonly brand: unique symbol }>()(
   S.Struct({
-    client_name: S.String.pipe(
-      S.withDecodingDefaultTypeKey(Effect.succeed("This application")),
-      S.annotateKey({ description: "The name the client registered" })
+    client_name: S.OptionFromOptionalNullOr(S.String).pipe(
+      S.annotateKey({ description: "The name the client registered, when it registered one" })
     )
   }).pipe($I.annotate("PublicClient", { description: "The public fields of a registered OAuth client" }))
 ) {}
 
-/** The consent endpoint's redirect. */
 class ConsentRedirect extends S.Opaque<ConsentRedirect, { readonly brand: unique symbol }>()(
   S.Struct({
     redirect: S.Literal(true).pipe(S.annotateKey({ description: "Better Auth always asks the page to follow `url`" })),
     url: S.String.pipe(S.annotateKey({ description: "Where the client goes next" }))
   }).pipe($I.annotate("ConsentRedirect", { description: "The consent endpoint's redirect" }))
 ) {}
-
-/** The schema an answer's body is read by, and the words said when it is not. */
-interface BodyReading<CS extends S.Constraint> {
-  readonly schema: CS
-  readonly failure: string
-}
 
 /**
  * The client id on the consent address, when the authorization redirect put one there.
@@ -66,33 +56,22 @@ const browserClient = Effect.fnUntraced(function* (): Effect.fn.Return<HttpClien
 const withCookies = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   effect.pipe(Effect.provideService(FetchHttpClient.RequestInit, { credentials: "include" }))
 
-const decodeBody: {
-  <CS extends S.Constraint>(
-    reading: BodyReading<CS>
-  ): (response: HttpClientResponse.HttpClientResponse) => Effect.Effect<CS["Type"], string, CS["DecodingServices"]>
-  <CS extends S.Constraint>(
-    response: HttpClientResponse.HttpClientResponse,
-    reading: BodyReading<CS>
-  ): Effect.Effect<CS["Type"], string, CS["DecodingServices"]>
-} = dual(
-  2,
-  <CS extends S.Constraint>(
-    response: HttpClientResponse.HttpClientResponse,
-    reading: BodyReading<CS>
-  ): Effect.Effect<CS["Type"], string, CS["DecodingServices"]> =>
+const decodeBody =
+  <CS extends S.Constraint>(expected: { readonly schema: CS; readonly failure: string }) =>
+  (response: HttpClientResponse.HttpClientResponse) =>
     response.pipe(
       HttpClientResponse.filterStatusOk,
-      Effect.flatMap(HttpIncomingMessage.schemaBodyJson(reading.schema)),
-      Effect.mapError(() => reading.failure)
+      Effect.flatMap(HttpIncomingMessage.schemaBodyJson(expected.schema)),
+      Effect.mapError(() => expected.failure)
     )
-)
 
 /**
- * The registered client's name. A missing client reads as a failure the screen says in words.
+ * The registered client's name, none when it registered none. A missing client reads as a failure the screen says in
+ * words.
  *
  * @category getters
  */
-export const consentClientName: Atom.Atom<AsyncResult.AsyncResult<string, string>> = Atom.make((get) => {
+export const consentClientName: Atom.Atom<AsyncResult.AsyncResult<O.Option<string>, string>> = Atom.make((get) => {
   const id = get(consentClientId)
   if (O.isNone(id)) return Effect.fail("This address does not name a client.")
   const unread = "This client could not be read."

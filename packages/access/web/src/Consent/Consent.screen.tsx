@@ -6,7 +6,6 @@
  */
 
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
-import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 
@@ -18,19 +17,29 @@ import { Skeleton } from "@inventory/ui/components/skeleton"
 
 import { consentClientName, decideConsent } from "./Consent.atoms.ts"
 
-const failureLine = (unsaid: string): ((cause: O.Option<string>) => React.ReactNode) =>
-  O.match({
-    onNone: () => <p className="text-sm text-destructive">{unsaid}</p>,
-    onSome: (said) => <p className="text-sm text-destructive">{said}</p>
-  })
+const failureLine = (failure: { readonly error: O.Option<string>; readonly fallback: string }): React.ReactNode => (
+  <p className="text-sm text-destructive">
+    {O.match(failure.error, {
+      onNone: () => failure.fallback,
+      onSome: (sentence) => <>{sentence}</>
+    })}
+  </p>
+)
 
-const clientLine = (name: AsyncResult.AsyncResult<string, string>): React.ReactNode => {
-  if (AsyncResult.isFailure(name)) return pipe(AsyncResult.error(name), failureLine("This client could not be read."))
+const clientLine = (name: AsyncResult.AsyncResult<O.Option<string>, string>): React.ReactNode => {
+  if (AsyncResult.isFailure(name))
+    return failureLine({ error: AsyncResult.error(name), fallback: "This client could not be read." })
   if (!AsyncResult.isSuccess(name) || name.waiting)
     return <Skeleton className="h-6 w-40" aria-label="Loading the client" />
   return (
     <p>
-      <span className="font-semibold">{name.value}</span> is asking to read the items of this organization.
+      <span className="font-semibold">
+        {O.match(name.value, {
+          onNone: () => "This application",
+          onSome: (registered) => <>{registered}</>
+        })}
+      </span>{" "}
+      is asking to read the items of this organization.
     </p>
   )
 }
@@ -57,12 +66,12 @@ export function Consent() {
         <div className="flex flex-col gap-3">
           {clientLine(name)}
           {AsyncResult.isFailure(decision)
-            ? pipe(AsyncResult.error(decision), failureLine("The choice could not be saved."))
+            ? failureLine({ error: AsyncResult.error(decision), fallback: "The choice could not be saved." })
             : null}
         </div>
       </CardContent>
-      <CardFooter className="justify-end">
-        <div className="flex gap-2">
+      <CardFooter>
+        <div className="flex w-full justify-end gap-2">
           <Button type="button" variant="outline" disabled={saving} onClick={() => decide(false)}>
             Deny
           </Button>

@@ -14,10 +14,8 @@ import { dual, pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
-import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
-import type { GenericEndpointContext } from "@better-auth/core"
 import type { BetterAuthPlugin, DBAdapter, Session, User } from "better-auth"
 import {
   APIError,
@@ -31,11 +29,11 @@ import { admin } from "better-auth/plugins/admin"
 import { userAc } from "better-auth/plugins/admin/access"
 
 import { hook } from "@beep/better-auth/Hooks"
-import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
 import { PluginStores } from "./AuthComposition.config.ts"
 import { $I } from "./internal/identity.ts"
+import { namesOperator } from "./internal/operatorEmail.ts"
 
 /** How long an operator may stay signed in as a person. */
 const impersonationHour = 60 * 60 * 1000
@@ -72,47 +70,33 @@ const kept = (cause: unknown) => (isAPIError(cause) ? cause : unavailable())
 
 interface OperatorSession {
   readonly user: { readonly id: string; readonly name: string; readonly email: string; readonly emailVerified: boolean }
-  readonly session: { readonly token: string; readonly impersonatedBy?: string | null }
+  readonly session: { readonly token: string }
 }
 
 class Impersonation extends S.Opaque<Impersonation, { readonly brand: unique symbol }>()(
-  S.Struct({ impersonatedBy: S.OptionFromOptionalNullOr(S.String) }).pipe(
-    $I.annotate("Impersonation", { description: "The operator a session impersonates for, when it is marked" })
-  )
+  S.Struct({
+    impersonatedBy: S.OptionFromOptionalNullOr(S.String).pipe(
+      S.annotateKey({ description: "The operator signed in as this person, when the session is marked" })
+    )
+  }).pipe($I.annotate("Impersonation", { description: "The operator a session impersonates for, when it is marked" }))
 ) {
   static readonly decodeUnknownOption = S.decodeUnknownOption(this)
 }
 
 const marked = (session: unknown) =>
-  O.exists(Impersonation.decodeUnknownOption(session), ({ impersonatedBy }) => O.exists(impersonatedBy, Str.isNonEmpty))
-
-/** An email compared whatever its case: decoding lowercases it. */
-const FoldedEmail = S.String.pipe(
-  S.decodeTo(S.String, SchemaTransformation.toLowerCase()),
-  withStatics((schema) => ({ decodeOption: S.decodeOption(schema) }))
-)
-
-class OperatorAccount extends S.Opaque<OperatorAccount, { readonly brand: unique symbol }>()(
-  S.Struct({ email: S.RedactedFromValue(FoldedEmail), emailVerified: S.Boolean }).pipe(
-    $I.annotate("OperatorAccount", {
-      description: "A signed-in account's email, lowercased, and whether it is verified"
-    })
-  )
-) {
-  static readonly decodeUnknownOption = S.decodeUnknownOption(this)
-}
+  O.match(Impersonation.decodeUnknownOption(session), {
+    onNone: () => false,
+    onSome: ({ impersonatedBy }) => O.exists(impersonatedBy, Str.isNonEmpty)
+  })
 
 /** A signed-in account on the named list, with a verified email. */
 const namedOperator: {
-  (operators: ReadonlyArray<string>): (user: unknown) => boolean
-  (user: unknown, operators: ReadonlyArray<string>): boolean
-} = dual(2, (user: unknown, operators: ReadonlyArray<string>): boolean =>
-  O.exists(
-    OperatorAccount.decodeUnknownOption(user),
-    (account) =>
-      account.emailVerified === true &&
-      A.some(operators, (operator) => O.contains(FoldedEmail.decodeOption(operator), Redacted.value(account.email)))
-  )
+  (user: { readonly email: string; readonly emailVerified: boolean }): (operators: ReadonlyArray<string>) => boolean
+  (operators: ReadonlyArray<string>, user: { readonly email: string; readonly emailVerified: boolean }): boolean
+} = dual(
+  2,
+  (operators: ReadonlyArray<string>, user: { readonly email: string; readonly emailVerified: boolean }): boolean =>
+    user.emailVerified === true && namesOperator(operators, user.email)
 )
 
 const accountOf = <Account extends { readonly id: string; readonly name: string }>(found: O.Option<Account>) =>
@@ -131,15 +115,15 @@ const clock = Effect.fn("Operators.clock")(function* (): Effect.fn.Return<
 
 const requireOperator = Effect.fn("Operators.require")(function* (input: {
   readonly operators: ReadonlyArray<string>
-  readonly ctx: GenericEndpointContext
+  readonly ctx: Parameters<typeof getAuthoritativeSessionFromCtx>[0]
 }): Effect.fn.Return<OperatorSession, APIError> {
   const found = yield* Effect.tryPromise({
     try: () => getAuthoritativeSessionFromCtx(input.ctx),
     catch: kept
-  }).pipe(Effect.map(O.fromNullishOr))
+  }).pipe(Effect.map(O.fromNullOr))
   if (O.isNone(found)) return yield* Effect.fail(APIError.fromStatus("UNAUTHORIZED"))
   const session = found.value
-  if (marked(session.session) || !namedOperator(session.user, input.operators))
+  if (marked(session.session) || !namedOperator(input.operators, session.user))
     return yield* Effect.fail(refused("OPERATOR_FORBIDDEN", "Only a named Inventory operator can do that."))
   return session
 })
@@ -152,256 +136,29 @@ interface ActivityLine {
   readonly operatorName: string
 }
 
-/** Writes one line of operator activity. */
+/** Where an activity line is written, and when it happened. */
+interface ActivityWrite {
+  readonly create: DBAdapter["create"]
+  readonly createdAt: Date
+}
+
 const record: {
-  (create: DBAdapter["create"], createdAt: Date): (line: ActivityLine) => Effect.Effect<unknown, APIError>
-  (line: ActivityLine, create: DBAdapter["create"], createdAt: Date): Effect.Effect<unknown, APIError>
-} = dual(3, (line: ActivityLine, create: DBAdapter["create"], createdAt: Date): Effect.Effect<unknown, APIError> =>
+  (write: ActivityWrite): (line: ActivityLine) => Effect.Effect<unknown, APIError>
+  (line: ActivityLine, write: ActivityWrite): Effect.Effect<unknown, APIError>
+} = dual(2, (line: ActivityLine, write: ActivityWrite): Effect.Effect<unknown, APIError> =>
   Effect.tryPromise({
-    try: () => create({ model: "operatorActivity", data: { ...line, createdAt } }),
+    try: () => write.create({ model: "operatorActivity", data: { ...line, createdAt: write.createdAt } }),
     catch: kept
   })
 )
 
-class UserBody extends S.Opaque<UserBody, { readonly brand: unique symbol }>()(
-  S.Struct({ userId: S.String, banReason: S.String.pipe(S.withDecodingDefault(Effect.succeed("No reason"))) }).pipe(
-    $I.annotate("UserBody", { description: "An operator request naming an account, and a ban's reason" })
-  )
-) {}
-
-class SessionBody extends S.Opaque<SessionBody, { readonly brand: unique symbol }>()(
-  S.Struct({ sessionToken: S.RedactedFromValue(S.String) }).pipe(
-    $I.annotate("SessionBody", { description: "An operator request naming one session by its token" })
-  )
-) {}
-
-const userBody = S.toStandardSchemaV1(UserBody)
-const sessionBody = S.toStandardSchemaV1(SessionBody)
-
-/** One operator request: the endpoint's context, its decoded body, and the named operator list. */
-interface OperatorCall<Body> {
-  readonly ctx: GenericEndpointContext
-  readonly body: Body
-  readonly operators: ReadonlyArray<string>
-}
-
-/** The account a request names, or `USER_NOT_FOUND`. */
-const targetOf = Effect.fn("Operators.target")(function* (
-  call: OperatorCall<UserBody>
-): Effect.fn.Return<User, APIError> {
-  return yield* Effect.tryPromise({
-    try: () => call.ctx.context.internalAdapter.findUserById(call.body.userId),
-    catch: kept
-  }).pipe(Effect.map(O.fromNullishOr), Effect.flatMap(accountOf))
-})
-
-const banning = Effect.fn("Operators.ban")(function* (
-  call: OperatorCall<UserBody>
-): Effect.fn.Return<{ readonly user: User }, APIError> {
-  const { ctx, body } = call
-  const actor = yield* requireOperator(call)
-  const { createdAt } = yield* clock()
-  if (body.userId === actor.user.id)
-    return yield* Effect.fail(
-      APIError.from("BAD_REQUEST", { code: "OPERATOR_FORBIDDEN", message: "You cannot ban your own account." })
-    )
-  const target = yield* targetOf(call)
-  const user = yield* Effect.tryPromise({
-    try: () =>
-      ctx.context.internalAdapter.updateUser(body.userId, {
-        banned: true,
-        banReason: body.banReason,
-        banExpires: null,
-        updatedAt: createdAt
-      }),
-    catch: kept
+const userBody = S.toStandardSchemaV1(
+  S.Struct({
+    userId: S.String,
+    banReason: S.String.pipe(S.withDecodingDefaultTypeKey(Effect.succeed("No reason")))
   })
-  yield* Effect.tryPromise({
-    try: () => ctx.context.internalAdapter.deleteUserSessions(body.userId),
-    catch: kept
-  })
-  yield* record(
-    {
-      action: "Banned",
-      memberId: target.id,
-      memberName: target.name,
-      operatorId: actor.user.id,
-      operatorName: actor.user.name
-    },
-    ctx.context.adapter.create,
-    createdAt
-  )
-  return { user }
-})
-
-const unbanning = Effect.fn("Operators.unban")(function* (
-  call: OperatorCall<UserBody>
-): Effect.fn.Return<{ readonly user: User }, APIError> {
-  const { ctx, body } = call
-  const actor = yield* requireOperator(call)
-  const { createdAt } = yield* clock()
-  const target = yield* targetOf(call)
-  const user = yield* Effect.tryPromise({
-    try: () =>
-      ctx.context.internalAdapter.updateUser(body.userId, {
-        banned: false,
-        banReason: null,
-        banExpires: null,
-        updatedAt: createdAt
-      }),
-    catch: kept
-  })
-  yield* record(
-    {
-      action: "Unbanned",
-      memberId: target.id,
-      memberName: target.name,
-      operatorId: actor.user.id,
-      operatorName: actor.user.name
-    },
-    ctx.context.adapter.create,
-    createdAt
-  )
-  return { user }
-})
-
-const endingSessions = Effect.fn("Operators.endSessions")(function* (
-  call: OperatorCall<UserBody>
-): Effect.fn.Return<{ readonly success: boolean }, APIError> {
-  const { ctx, body } = call
-  const actor = yield* requireOperator(call)
-  const { createdAt } = yield* clock()
-  const target = yield* targetOf(call)
-  yield* Effect.tryPromise({
-    try: () => ctx.context.internalAdapter.deleteUserSessions(body.userId),
-    catch: kept
-  })
-  yield* record(
-    {
-      action: "EndedSessions",
-      memberId: target.id,
-      memberName: target.name,
-      operatorId: actor.user.id,
-      operatorName: actor.user.name
-    },
-    ctx.context.adapter.create,
-    createdAt
-  )
-  return { success: true }
-})
-
-const endingSession = Effect.fn("Operators.endSession")(function* (
-  call: OperatorCall<SessionBody>
-): Effect.fn.Return<{ readonly success: boolean }, APIError> {
-  const { ctx, body } = call
-  const token = Redacted.value(body.sessionToken)
-  const actor = yield* requireOperator(call)
-  const { createdAt } = yield* clock()
-  const found = yield* Effect.tryPromise({
-    try: () => ctx.context.internalAdapter.findSession(token),
-    catch: kept
-  }).pipe(Effect.map(O.fromNullishOr))
-  yield* Effect.tryPromise({
-    try: () => ctx.context.internalAdapter.deleteSession(token),
-    catch: kept
-  })
-  yield* O.match(found, {
-    onNone: () => Effect.void,
-    onSome: (ended) =>
-      record(
-        {
-          action: "EndedSession",
-          memberId: ended.user.id,
-          memberName: ended.user.name,
-          operatorId: actor.user.id,
-          operatorName: actor.user.name
-        },
-        ctx.context.adapter.create,
-        createdAt
-      )
-  })
-  return { success: true }
-})
-
-const signingInAs = Effect.fn("Operators.signInAs")(function* (
-  call: OperatorCall<UserBody>
-): Effect.fn.Return<{ readonly session: Session; readonly user: User }, APIError> {
-  const { ctx, body } = call
-  const actor = yield* requireOperator(call)
-  const { createdAt, expiresAt } = yield* clock()
-  if (body.userId === actor.user.id)
-    return yield* Effect.fail(refused("OPERATOR_FORBIDDEN", "You cannot sign in as your own account."))
-  const target = yield* targetOf(call)
-  const created = yield* Effect.tryPromise({
-    try: () =>
-      ctx.context.internalAdapter.createSession(
-        target.id,
-        true,
-        { impersonatedBy: actor.user.id, impersonatorName: actor.user.name, expiresAt },
-        true
-      ),
-    catch: kept
-  }).pipe(Effect.map(O.fromNullishOr))
-  if (O.isNone(created)) return yield* Effect.fail(unavailable())
-  const session = created.value
-  deleteSessionCookie(ctx)
-  const remembered = yield* Effect.tryPromise({
-    try: () => ctx.getSignedCookie(ctx.context.authCookies.dontRememberToken.name, ctx.context.secret),
-    catch: kept
-  }).pipe(Effect.map(O.fromNullOr))
-  const adminCookie = ctx.context.createAuthCookie("admin_session")
-  yield* Effect.tryPromise({
-    try: () =>
-      ctx.setSignedCookie(
-        adminCookie.name,
-        O.match(remembered, {
-          onNone: () => `${actor.session.token}:`,
-          onSome: (value) => `${actor.session.token}:${value}`
-        }),
-        ctx.context.secret,
-        ctx.context.authCookies.sessionToken.attributes
-      ),
-    catch: kept
-  })
-  yield* Effect.tryPromise({
-    try: () => setSessionCookie(ctx, { session, user: target }, true),
-    catch: kept
-  })
-  yield* record(
-    {
-      action: "SignedInAs",
-      memberId: target.id,
-      memberName: target.name,
-      operatorId: actor.user.id,
-      operatorName: actor.user.name
-    },
-    ctx.context.adapter.create,
-    createdAt
-  )
-  return { session, user: target }
-})
-
-/** Refuses a password change while signed in as a person, and a membership change by or for an operator. */
-const guardingOperator = Effect.fn("Operators.guard")(function* (input: {
-  readonly ctx: GenericEndpointContext
-  readonly operators: ReadonlyArray<string>
-}): Effect.fn.Return<void, APIError> {
-  const { ctx, operators } = input
-  const found = yield* Effect.tryPromise({
-    try: () => getAuthoritativeSessionFromCtx(ctx),
-    catch: kept
-  }).pipe(Effect.map(O.fromNullishOr))
-  if (O.isNone(found)) return
-  const session = found.value
-  const impersonating = marked(session.session)
-  const operator = namedOperator(session.user, operators)
-  if (ctx.path === "/change-password" && impersonating)
-    return yield* Effect.fail(
-      refused("OPERATOR_CANNOT_SET_PASSWORD", "An operator cannot set a password while signed in as a person.")
-    )
-  if (A.contains(membershipPaths, ctx.path) && (operator || impersonating))
-    return yield* Effect.fail(refused("OPERATOR_CANNOT_CHANGE_MEMBERSHIP", "An operator cannot change a membership."))
-})
+)
+const sessionBody = S.toStandardSchemaV1(S.Struct({ sessionToken: S.RedactedFromValue(S.String) }))
 
 /**
  * The Admin plugin gated on the named operator list, plus the account activity it writes.
@@ -419,27 +176,198 @@ export const accountOperators = (input: { readonly operators: ReadonlyArray<stri
   const banUser = createAuthEndpoint(
     "/admin/ban-user",
     { method: "POST", body: userBody, requireHeaders: true },
-    (ctx) => hook(banning({ ctx, body: ctx.body, operators }))
+    Effect.fn("Operators.banUser")(function* (ctx): Effect.fn.Return<{ readonly user: User }, APIError> {
+      const actor = yield* requireOperator({ operators, ctx })
+      const { createdAt } = yield* clock()
+      if (ctx.body.userId === actor.user.id)
+        return yield* Effect.fail(
+          APIError.from("BAD_REQUEST", { code: "OPERATOR_FORBIDDEN", message: "You cannot ban your own account." })
+        )
+      const target = yield* Effect.tryPromise({
+        try: () => ctx.context.internalAdapter.findUserById(ctx.body.userId),
+        catch: kept
+      }).pipe(Effect.map(O.fromNullishOr), Effect.flatMap(accountOf))
+      const user = yield* Effect.tryPromise({
+        try: () =>
+          ctx.context.internalAdapter.updateUser(ctx.body.userId, {
+            banned: true,
+            banReason: ctx.body.banReason,
+            banExpires: null,
+            updatedAt: createdAt
+          }),
+        catch: kept
+      })
+      yield* Effect.tryPromise({
+        try: () => ctx.context.internalAdapter.deleteUserSessions(ctx.body.userId),
+        catch: kept
+      })
+      yield* record(
+        {
+          action: "Banned",
+          memberId: target.id,
+          memberName: target.name,
+          operatorId: actor.user.id,
+          operatorName: actor.user.name
+        },
+        { create: ctx.context.adapter.create, createdAt }
+      )
+      return { user }
+    }, hook)
   )
   const unbanUser = createAuthEndpoint(
     "/admin/unban-user",
     { method: "POST", body: userBody, requireHeaders: true },
-    (ctx) => hook(unbanning({ ctx, body: ctx.body, operators }))
+    Effect.fn("Operators.unbanUser")(function* (ctx): Effect.fn.Return<{ readonly user: User }, APIError> {
+      const actor = yield* requireOperator({ operators, ctx })
+      const { createdAt } = yield* clock()
+      const target = yield* Effect.tryPromise({
+        try: () => ctx.context.internalAdapter.findUserById(ctx.body.userId),
+        catch: kept
+      }).pipe(Effect.map(O.fromNullishOr), Effect.flatMap(accountOf))
+      const user = yield* Effect.tryPromise({
+        try: () =>
+          ctx.context.internalAdapter.updateUser(ctx.body.userId, {
+            banned: false,
+            banReason: null,
+            banExpires: null,
+            updatedAt: createdAt
+          }),
+        catch: kept
+      })
+      yield* record(
+        {
+          action: "Unbanned",
+          memberId: target.id,
+          memberName: target.name,
+          operatorId: actor.user.id,
+          operatorName: actor.user.name
+        },
+        { create: ctx.context.adapter.create, createdAt }
+      )
+      return { user }
+    }, hook)
   )
   const revokeUserSessions = createAuthEndpoint(
     "/admin/revoke-user-sessions",
     { method: "POST", body: userBody, requireHeaders: true },
-    (ctx) => hook(endingSessions({ ctx, body: ctx.body, operators }))
+    Effect.fn("Operators.revokeUserSessions")(function* (
+      ctx
+    ): Effect.fn.Return<{ readonly success: boolean }, APIError> {
+      const actor = yield* requireOperator({ operators, ctx })
+      const { createdAt } = yield* clock()
+      const target = yield* Effect.tryPromise({
+        try: () => ctx.context.internalAdapter.findUserById(ctx.body.userId),
+        catch: kept
+      }).pipe(Effect.map(O.fromNullishOr), Effect.flatMap(accountOf))
+      yield* Effect.tryPromise({
+        try: () => ctx.context.internalAdapter.deleteUserSessions(ctx.body.userId),
+        catch: kept
+      })
+      yield* record(
+        {
+          action: "EndedSessions",
+          memberId: target.id,
+          memberName: target.name,
+          operatorId: actor.user.id,
+          operatorName: actor.user.name
+        },
+        { create: ctx.context.adapter.create, createdAt }
+      )
+      return { success: true }
+    }, hook)
   )
   const revokeUserSession = createAuthEndpoint(
     "/admin/revoke-user-session",
     { method: "POST", body: sessionBody, requireHeaders: true },
-    (ctx) => hook(endingSession({ ctx, body: ctx.body, operators }))
+    Effect.fn("Operators.revokeUserSession")(function* (
+      ctx
+    ): Effect.fn.Return<{ readonly success: boolean }, APIError> {
+      const actor = yield* requireOperator({ operators, ctx })
+      const { createdAt } = yield* clock()
+      const token = Redacted.value(ctx.body.sessionToken)
+      const found = yield* Effect.tryPromise({
+        try: () => ctx.context.internalAdapter.findSession(token),
+        catch: kept
+      }).pipe(Effect.map(O.fromNullOr))
+      yield* Effect.tryPromise({
+        try: () => ctx.context.internalAdapter.deleteSession(token),
+        catch: kept
+      })
+      if (O.isSome(found))
+        yield* record(
+          {
+            action: "EndedSession",
+            memberId: found.value.user.id,
+            memberName: found.value.user.name,
+            operatorId: actor.user.id,
+            operatorName: actor.user.name
+          },
+          { create: ctx.context.adapter.create, createdAt }
+        )
+      return { success: true }
+    }, hook)
   )
   const impersonateUser = createAuthEndpoint(
     "/admin/impersonate-user",
     { method: "POST", body: userBody, requireHeaders: true },
-    (ctx) => hook(signingInAs({ ctx, body: ctx.body, operators }))
+    Effect.fn("Operators.impersonateUser")(function* (
+      ctx
+    ): Effect.fn.Return<{ readonly session: Session; readonly user: User }, APIError> {
+      const actor = yield* requireOperator({ operators, ctx })
+      const { createdAt, expiresAt } = yield* clock()
+      if (ctx.body.userId === actor.user.id)
+        return yield* Effect.fail(refused("OPERATOR_FORBIDDEN", "You cannot sign in as your own account."))
+      const target = yield* Effect.tryPromise({
+        try: () => ctx.context.internalAdapter.findUserById(ctx.body.userId),
+        catch: kept
+      }).pipe(Effect.map(O.fromNullishOr), Effect.flatMap(accountOf))
+      const created = yield* Effect.tryPromise({
+        try: () =>
+          ctx.context.internalAdapter.createSession(
+            target.id,
+            true,
+            { impersonatedBy: actor.user.id, impersonatorName: actor.user.name, expiresAt },
+            true
+          ),
+        catch: kept
+      }).pipe(Effect.map(O.fromNullOr))
+      if (O.isNone(created)) return yield* Effect.fail(unavailable())
+      const session = created.value
+      deleteSessionCookie(ctx)
+      const remembered = yield* Effect.tryPromise({
+        try: () => ctx.getSignedCookie(ctx.context.authCookies.dontRememberToken.name, ctx.context.secret),
+        catch: kept
+      }).pipe(Effect.map((cookie) => O.filter(O.fromNullOr(cookie), Str.isString)))
+      const adminCookie = ctx.context.createAuthCookie("admin_session")
+      yield* Effect.tryPromise({
+        try: () =>
+          ctx.setSignedCookie(
+            adminCookie.name,
+            O.match(remembered, {
+              onNone: () => `${actor.session.token}:`,
+              onSome: (choice) => `${actor.session.token}:${choice}`
+            }),
+            ctx.context.secret,
+            ctx.context.authCookies.sessionToken.attributes
+          ),
+        catch: kept
+      })
+      yield* Effect.tryPromise({
+        try: () => setSessionCookie(ctx, { session, user: target }, true),
+        catch: kept
+      })
+      yield* record(
+        {
+          action: "SignedInAs",
+          memberId: target.id,
+          memberName: target.name,
+          operatorId: actor.user.id,
+          operatorName: actor.user.name
+        },
+        { create: ctx.context.adapter.create, createdAt }
+      )
+      return { session, user: target }
+    }, hook)
   )
   const plugin: BetterAuthPlugin = {
     ...native,
@@ -456,7 +384,29 @@ export const accountOperators = (input: { readonly operators: ReadonlyArray<stri
       before: [
         {
           matcher: (context) => A.contains(membershipPaths, context.path) || context.path === "/change-password",
-          handler: createAuthMiddleware((ctx) => hook(guardingOperator({ ctx, operators })))
+          handler: createAuthMiddleware(
+            Effect.fn("Operators.guardMembership")(function* (ctx): Effect.fn.Return<void, APIError> {
+              const found = yield* Effect.tryPromise({
+                try: () => getAuthoritativeSessionFromCtx(ctx),
+                catch: kept
+              }).pipe(Effect.map(O.fromNullOr))
+              if (O.isNone(found)) return
+              const session = found.value
+              const impersonating = marked(session.session)
+              const operator = namedOperator(operators, session.user)
+              if (ctx.path === "/change-password" && impersonating)
+                return yield* Effect.fail(
+                  refused(
+                    "OPERATOR_CANNOT_SET_PASSWORD",
+                    "An operator cannot set a password while signed in as a person."
+                  )
+                )
+              if (A.contains(membershipPaths, ctx.path) && (operator || impersonating))
+                return yield* Effect.fail(
+                  refused("OPERATOR_CANNOT_CHANGE_MEMBERSHIP", "An operator cannot change a membership.")
+                )
+            }, hook)
+          )
         }
       ]
     }

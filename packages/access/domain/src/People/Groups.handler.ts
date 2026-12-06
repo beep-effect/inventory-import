@@ -33,7 +33,6 @@ import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { DisplayName, Sentence } from "@inventory/kernel/Text"
 
 import { activityLine } from "../internal/activityLine.ts"
-import type { GroupRecord } from "../internal/groupsAudit.ts"
 import { GroupChange, recordedOf } from "../internal/groupsAudit.ts"
 import { GroupStore } from "./GroupStore.port.ts"
 import { PeopleStore } from "./PeopleStore.port.ts"
@@ -60,10 +59,16 @@ const teamAndPerson = Effect.fnUntraced(function* (input: {
   return { team: team.value.name, name: person.value.name }
 })
 
+/** What one activity line says was done. */
+interface LineRecord {
+  readonly action: string
+  readonly detail: string
+}
+
 const lineFor: {
-  (record: GroupRecord): (actor: Member) => Effect.Effect<Activity, never, SecureRandom.SecureRandom>
-  (actor: Member, record: GroupRecord): Effect.Effect<Activity, never, SecureRandom.SecureRandom>
-} = dual(2, (actor: Member, record: GroupRecord): Effect.Effect<Activity, never, SecureRandom.SecureRandom> =>
+  (record: LineRecord): (actor: Member) => Effect.Effect<Activity, never, SecureRandom.SecureRandom>
+  (actor: Member, record: LineRecord): Effect.Effect<Activity, never, SecureRandom.SecureRandom>
+} = dual(2, (actor: Member, record: LineRecord): Effect.Effect<Activity, never, SecureRandom.SecureRandom> =>
   activityLine({ actor, action: record.action, detail: record.detail })
 )
 
