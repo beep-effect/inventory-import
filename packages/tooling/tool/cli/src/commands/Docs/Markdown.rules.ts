@@ -420,6 +420,54 @@ const pastSpace = (input: { readonly text: string; readonly from: number }): num
 const titleCloser = (char: string | undefined): O.Option<string> =>
   char === '"' ? O.some('"') : char === "'" ? O.some("'") : char === "(" ? O.some(")") : O.none()
 
+/** A destination read so far, and where the text after it starts. */
+interface DestinationRead {
+  readonly destination: string
+  readonly after: number
+}
+
+/** A destination written in angle brackets, `<...>`, at `at`: none when no `>` closes it on its line. */
+const angledDestination = ({ text, at }: { readonly text: string; readonly at: number }): O.Option<DestinationRead> => {
+  const close = Str.search(/[>\n<]/)(Str.slice(at + 1)(text))
+  if (O.isNone(close) || text[at + 1 + close.value] !== ">") return O.none()
+  return O.some({ destination: Str.slice(at + 1, at + 1 + close.value)(text), after: at + 1 + close.value + 1 })
+}
+
+/** One character of a bare destination: how far to move and the parentheses' depth after it, or none at its `)`. */
+const bareStep = ({
+  char,
+  depth
+}: {
+  readonly char: string | undefined
+  readonly depth: number
+}): O.Option<{ readonly skip: number; readonly depth: number }> => {
+  if (char === "\\") return O.some({ skip: 2, depth })
+  if (char === ")" && depth === 0) return O.none()
+  return O.some({ skip: 1, depth: char === "(" ? depth + 1 : char === ")" ? depth - 1 : depth })
+}
+
+/** A bare destination from `start` to white space or the `)` that closes the link, its own parentheses balanced. */
+const bareDestination = ({ text, start }: { readonly text: string; readonly start: number }): DestinationRead => {
+  let at = start
+  let depth = 0
+  while (at < text.length && !isSpace(text[at])) {
+    const step = bareStep({ char: text[at], depth })
+    if (O.isNone(step)) break
+    at += step.value.skip
+    depth = step.value.depth
+  }
+  return { destination: Str.slice(start, at)(text), after: at }
+}
+
+/** Where a link's text resumes past an optional title at `at`: none when the title does not close. */
+const pastTitle = ({ text, at }: { readonly text: string; readonly at: number }): O.Option<number> => {
+  const closer = titleCloser(text[at])
+  if (O.isNone(closer)) return O.some(at)
+  return O.map(Str.indexOf(closer.value)(Str.slice(at + 1)(text)), (close) =>
+    pastSpace({ text, from: at + 1 + close + 1 })
+  )
+}
+
 /**
  * The destination of an inline link whose `(` is just before `from`: where it starts, what it says and where its `)`
  * is, when the parentheses close after it and an optional title. None when this is no inline link.
@@ -433,35 +481,12 @@ const destinationAt = (input: {
   // With no `)` after it the parentheses cannot close: a run of `[a](` is not read to its end once a bracket.
   if (input.from > input.lastClose) return O.none()
   const start = pastSpace({ text, from: input.from })
-  let at = start
-  let destination = ""
-  if (text[at] === "<") {
-    const close = Str.search(/[>\n<]/)(Str.slice(at + 1)(text))
-    if (O.isNone(close) || text[at + 1 + close.value] !== ">") return O.none()
-    destination = Str.slice(at + 1, at + 1 + close.value)(text)
-    at = at + 1 + close.value + 1
-  } else {
-    let depth = 0
-    while (at < text.length && !isSpace(text[at])) {
-      const char = text[at]
-      if (char === "\\") at += 2
-      else if (char === ")" && depth === 0) break
-      else {
-        if (char === "(") depth += 1
-        if (char === ")") depth -= 1
-        at += 1
-      }
-    }
-    destination = Str.slice(start, at)(text)
-  }
-  at = pastSpace({ text, from: at })
-  const closer = titleCloser(text[at])
-  if (O.isSome(closer)) {
-    const close = Str.indexOf(closer.value)(Str.slice(at + 1)(text))
-    if (O.isNone(close)) return O.none()
-    at = pastSpace({ text, from: at + 1 + close.value + 1 })
-  }
-  return text[at] === ")" ? O.some({ start, destination, end: at }) : O.none()
+  const read = text[start] === "<" ? angledDestination({ text, at: start }) : O.some(bareDestination({ text, start }))
+  return O.flatMap(read, ({ destination, after }) =>
+    O.filter(pastTitle({ text, at: pastSpace({ text, from: after }) }), (end) => text[end] === ")").pipe(
+      O.map((end) => ({ start, destination, end }))
+    )
+  )
 }
 
 /** A destination with its backslash escapes undone: `a\_b.md` names `a_b.md`. */
@@ -563,6 +588,12 @@ const lineFinder = (block: ReadonlyArray<NumberedLine>): ((offset: number) => nu
  */
 const deepestBrackets = 32
 
+/** What one construct of a block holds, and where reading goes on after it. */
+interface Step {
+  readonly taken: ReadonlyArray<Taken>
+  readonly next: number
+}
+
 /** A link taken from a block, and whether it is one a link's text may not hold (an inline or reference link). */
 interface Taken {
   readonly link: WrittenLink
@@ -594,74 +625,89 @@ const linksOfBlock = (input: {
       O.map((definition) => WrittenLink.make({ line: definition.line, destination: definition.destination }))
     )
   const lastClose = Str.lastIndexOf(")")(text).pipe(O.getOrElse(() => -1))
+  // The link a pair of brackets from `at` to `close` makes, with what follows them, and the offset just past all of it.
+  const linkAfter = ({
+    at,
+    close
+  }: {
+    readonly at: number
+    readonly close: number
+  }): O.Option<readonly [WrittenLink, number]> => {
+    const after = text[close + 1]
+    const label = Str.slice(at + 1, close)(text)
+    if (after === "(")
+      return O.map(destinationAt({ text, from: close + 2, lastClose }), (inline) => [
+        WrittenLink.make({ line: lineAt(inline.start), destination: unescaped(inline.destination) }),
+        inline.end + 1
+      ])
+    if (after === "[")
+      return O.flatMap(HashMap.get(pairs, close + 1), (second) => {
+        const written = Str.slice(close + 2, second)(text)
+        return O.map(referenced(Str.isEmpty(labelOf(written)) ? label : written), (link) => [link, second + 1])
+      })
+    return O.map(referenced(label), (link) => [link, close + 1])
+  }
+  // An autolink at `at`, or the `<` read as text.
+  const autolinkAt = ({ at, until }: { readonly at: number; readonly until: number }): Step => {
+    const autolink = autolinkOf(Str.slice(at, until)(text))
+    if (O.isNone(autolink)) return { taken: [], next: at + 1 }
+    return {
+      taken: [{ link: WrittenLink.make({ line: lineAt(at), destination: autolink.value.destination }), nests: false }],
+      next: at + autolink.value.length
+    }
+  }
+  // A pair of brackets: the link it makes and the links its text holds, or, when it makes none or holds a link, its
+  // text's links, with what is after the brackets read on.
+  const bracketsAt = ({
+    at,
+    close,
+    depth
+  }: {
+    readonly at: number
+    readonly close: number
+    readonly depth: number
+  }): Step => {
+    const inner =
+      depth < deepestBrackets
+        ? A.fromIterable(scan({ from: at + 1, until: close, depth: depth + 1 }))
+        : A.empty<Taken>()
+    const isImage = text[at - 1] === "!" && text[at - 2] !== "\\"
+    const found = linkAfter({ at, close })
+    if (O.isSome(found) && (isImage || !A.some(inner, (held) => held.nests)))
+      return { taken: [{ link: found.value[0], nests: !isImage }, ...inner], next: found.value[1] }
+    return { taken: inner, next: close + 1 }
+  }
+  // What one construct an opener starts holds, and where reading goes on after it.
+  const stepAt = ({
+    at,
+    until,
+    depth,
+    char
+  }: {
+    readonly at: number
+    readonly until: number
+    readonly depth: number
+    readonly char: string
+  }): Step => {
+    if (char === "\\") return { taken: [], next: at + 2 }
+    if (char === "<") return autolinkAt({ at, until })
+    const close = HashMap.get(pairs, at)
+    if (O.isNone(close) || close.value >= until) return { taken: [], next: at + 1 }
+    return bracketsAt({ at, close: close.value, depth })
+  }
   // The links from `from` up to `until`, `depth` brackets in, each construct read once: past it when it is a link.
   const scan = function* (input: {
     readonly from: number
     readonly until: number
     readonly depth: number
   }): Iterable<Taken> {
-    const { from, until, depth } = input
-    let at = from
-    while (at < until) {
+    let at = input.from
+    while (at < input.until) {
       const next = nextMatch({ pattern: linkOpener, text, from: at })
-      if (O.isNone(next) || next.value.at >= until) break
-      at = next.value.at
-      const char = next.value.match
-      if (char === "\\") {
-        at += 2
-        continue
-      }
-      if (char === "<") {
-        const autolink = autolinkOf(Str.slice(at, until)(text))
-        if (O.isSome(autolink)) {
-          yield {
-            link: WrittenLink.make({ line: lineAt(at), destination: autolink.value.destination }),
-            nests: false
-          }
-          at += autolink.value.length
-        } else at += 1
-        continue
-      }
-      const close = HashMap.get(pairs, at)
-      if (O.isNone(close) || close.value >= until) {
-        at += 1
-        continue
-      }
-      const inner =
-        depth < deepestBrackets
-          ? A.fromIterable(scan({ from: at + 1, until: close.value, depth: depth + 1 }))
-          : A.empty<Taken>()
-      const isImage = text[at - 1] === "!" && text[at - 2] !== "\\"
-      const after = text[close.value + 1]
-      const label = Str.slice(at + 1, close.value)(text)
-      // The link the brackets make, and the offset just past all of it.
-      const found: O.Option<readonly [WrittenLink, number]> =
-        after === "("
-          ? O.map(destinationAt({ text, from: close.value + 2, lastClose }), (inline) => [
-              WrittenLink.make({ line: lineAt(inline.start), destination: unescaped(inline.destination) }),
-              inline.end + 1
-            ])
-          : after === "["
-            ? pairs.pipe(
-                HashMap.get(close.value + 1),
-                O.flatMap((second) => {
-                  const written = Str.slice(close.value + 2, second)(text)
-                  return O.map(referenced(Str.isEmpty(labelOf(written)) ? label : written), (link) => [
-                    link,
-                    second + 1
-                  ])
-                })
-              )
-            : O.map(referenced(label), (link) => [link, close.value + 1])
-      if (O.isSome(found) && (isImage || !A.some(inner, (held) => held.nests))) {
-        yield { link: found.value[0], nests: !isImage }
-        yield* inner
-        at = found.value[1]
-      } else {
-        // No link, or one whose text holds a link: its brackets are text, and what is after them is read on.
-        yield* inner
-        at = close.value + 1
-      }
+      if (O.isNone(next) || next.value.at >= input.until) break
+      const step = stepAt({ at: next.value.at, until: input.until, depth: input.depth, char: next.value.match })
+      yield* step.taken
+      at = step.next
     }
   }
   return A.fromIterable(Iterable.map(scan({ from: 0, until: text.length, depth: 0 }), (held) => held.link))
