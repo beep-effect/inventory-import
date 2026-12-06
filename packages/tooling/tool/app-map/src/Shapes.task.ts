@@ -18,21 +18,20 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { printEffectSchema } from "./EffectSchema.rules.ts"
 import { externalDirectory } from "./RawFolder.task.ts"
 import { ShapeInference } from "./ShapeInference.service.ts"
 import type { HarBody, ShapeInferenceFailed, ShapeRefused } from "./Shapes.schema.ts"
 import { HarExchange, ShapeFiles, ShapesReport } from "./Shapes.schema.ts"
-import { Target } from "./Target.schema.ts"
+import { NetworkArchive, Target } from "./Target.schema.ts"
 
-const bundleJson = S.fromJsonString(S.Struct({ har: S.String, streams: S.Array(S.String) }))
-const archiveJson = S.fromJsonString(
-  S.Struct({ log: S.StructWithRest(S.Struct({ entries: S.Array(S.JsonObject) }), [S.Record(S.String, S.Json)]) })
+const bundleJson = S.fromJsonString(S.Struct({ har: S.String, streams: S.Array(S.String) })).pipe(
+  withStatics((codec) => ({ decodeOption: S.decodeOption(codec) }))
 )
-const jsonText = S.fromJsonString(S.Json)
-const isJsonText = S.is(jsonText)
+const jsonText = S.fromJsonString(S.Json).pipe(withStatics((codec) => ({ is: S.is(codec) })))
 const prettyJson = S.encodeEffect(S.fromJsonString(S.Json, { space: 2 }))
-const decodeExchange = S.decodeUnknownEffect(HarExchange)
 const operationNamed = S.decodeOption(S.fromJsonString(S.Struct({ operationName: S.NonEmptyString })))
 const isJsonMedia = (mimeType: string) => /\bjson\b/i.test(mimeType)
 // An exchange of the API itself: whatever it sent was JSON, and it answered with JSON or with no body.
@@ -52,7 +51,7 @@ interface Body {
 // A sent or received body the archive kept as JSON text.
 const jsonBody = (body: O.Option<HarBody>): O.Option<string> =>
   O.flatMap(body, (one) =>
-    isJsonMedia(one.mimeType) && O.isNone(one.encoding) ? O.filter(one.text, isJsonText) : O.none()
+    isJsonMedia(one.mimeType) && O.isNone(one.encoding) ? O.filter(one.text, jsonText.is) : O.none()
   )
 
 // The target's own route template for a path, such as /items/:id, or the path itself.
@@ -111,16 +110,18 @@ export const writeShapes = Effect.fn("Map.writeShapes")(function* (input: {
   ShapeInference | FileSystem.FileSystem | Path.Path
 > {
   const { target } = input
-  const bundle = S.decodeOption(bundleJson)(input.capture)
+  const bundle = bundleJson.decodeOption(input.capture)
   const harText = O.isSome(bundle) ? bundle.value.har : input.capture
-  const archive = yield* S.decodeEffect(archiveJson)(harText).pipe(
+  const archive = yield* NetworkArchive.FromJson.decodeEffect(harText).pipe(
     Effect.mapError(() => "The capture is not an HTTP archive or a scrubbed bundle.")
   )
   const entries = archive.log.entries
   const exchanges = yield* Effect.forEach(
     entries,
     (entry, index) =>
-      decodeExchange(entry).pipe(Effect.mapError(() => `Entry ${index} of the capture is not an HTTP exchange.`)),
+      HarExchange.decodeUnknownEffect(entry).pipe(
+        Effect.mapError(() => `Entry ${index} of the capture is not an HTTP exchange.`)
+      ),
     { concurrency: 1 }
   )
   const onApi = A.flatMap(A.zip(entries, exchanges), ([entry, exchange]) => {

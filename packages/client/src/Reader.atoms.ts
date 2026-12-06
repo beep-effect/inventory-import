@@ -6,7 +6,6 @@
 
 import * as DateTime from "effect/DateTime"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import * as Atom from "effect/reactivity/Atom"
 
 import * as Formatters from "@beep/locale/Formatters"
@@ -29,7 +28,7 @@ const initialTag = globalThis.window?.initialReaderLanguage
  *
  * @category constants
  */
-export const readerLanguage = Atom.make<LocaleTag>(S.is(Shipped)(initialTag) ? initialTag : Shipped.Enum.en).pipe(
+export const readerLanguage = Atom.make<LocaleTag>(Shipped.is(initialTag) ? initialTag : Shipped.Enum.en).pipe(
   Atom.keepAlive
 )
 

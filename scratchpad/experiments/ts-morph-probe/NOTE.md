@@ -14,7 +14,7 @@ Can ts-morph 28 (TypeScript 6) read this TypeScript 7 workspace: exports, JSDoc,
 `TsMorphProbe.ts` opens each package's TypeScript project (and the projects it references) with ts-morph 28.0.0 and
 reads every own `src` file, the kit's hashed files left out: exports, doc blocks, call signatures, exported duals,
 links read to their declaration (through `getAliasedSymbol` for an imported name) and the checker's errors.
-`NodeFormat.test.ts` reads the module format TypeScript 6 gives a file. Both tests fail on what they claim: a file
+`test/NodeFormat.test.ts` reads the module format TypeScript 6 gives a file. Both tests fail on what they claim: a file
 that fails, a dual with one signature, an unexpected unresolved name, an imported link not read to its declaration,
 a module format that is not none.
 

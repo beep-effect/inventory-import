@@ -7,7 +7,6 @@
 import * as DateTime from "effect/DateTime"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 
 import { AuthEmail, AuthOrganizationId, AuthSession, AuthUserId } from "@beep/better-auth/BetterAuthSession"
 
@@ -38,7 +37,7 @@ export const sevenDayExpiry = DateTime.makeUnsafe("1970-01-08T00:00:00.000Z")
 export const danaSession = (expiresAt: DateTime.Utc) =>
   AuthSession.make({
     userId: AuthUserId.make(danaAccount.userId),
-    email: Result.getOrThrow(S.decodeResult(AuthEmail)(danaAccount.email)),
+    email: Result.getOrThrow(AuthEmail.decodeResult(danaAccount.email)),
     activeOrganizationId: O.some(AuthOrganizationId.make(dana.organizationId)),
     expiresAt
   })

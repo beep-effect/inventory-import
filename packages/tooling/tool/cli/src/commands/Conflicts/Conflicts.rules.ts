@@ -14,7 +14,7 @@ import * as Str from "effect/String"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import type { ReplayedMerge } from "./Conflicts.schema.ts"
-import { ConflictKind, kindWords } from "./Conflicts.schema.ts"
+import { ConflictKind } from "./Conflicts.schema.ts"
 
 /**
  * The kinds in the order the report gives them: the order `ConflictKind` lists them in.
@@ -136,7 +136,9 @@ export const censusLines: {
   const pairs = A.flatMap(conflicted, (merge) => A.dedupe(merge.files))
   const kinds = A.map(kindsInOrder, (kind) => {
     const files = A.filter(pairs, (file) => kindOf(file) === kind)
-    return out(`  ${kindWords(kind)}: ${A.length(files)} conflicts; worst ${orNone(named(A.take(counted(files), 3)))}`)
+    return out(
+      `  ${ConflictKind.kindWords(kind)}: ${A.length(files)} conflicts; worst ${orNone(named(A.take(counted(files), 3)))}`
+    )
   })
   return [
     out(

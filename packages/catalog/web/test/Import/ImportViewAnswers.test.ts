@@ -19,7 +19,7 @@ import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { OpenImports, PastImports, SuggestOutcome } from "@inventory/catalog-contract/Import/Import.read"
 import { PressPicture } from "@inventory/catalog-contract/Import/Press.payload"
 import { ProposalEvidence } from "@inventory/catalog-contract/Import/values/ProposalEvidence.value"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { SuggestionAnswer, SuggestionFallback } from "@inventory/catalog-contract/Import/values/SuggestionAnswer.value"
 import { SuggestionLine } from "@inventory/catalog-contract/Import/values/SuggestionLine.value"
 import { ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
@@ -78,7 +78,7 @@ describe("an answer put into the import's view", () => {
       registry.set(suggestFixes, importId)
       yield* settle
       // Three decisions are saved while the model works: the view moves to revision 13.
-      const decisions = { "row-1": decisionFromFlags({ out: true }) }
+      const decisions = { "row-1": RowDecision.fromFlags({ out: true }) }
       registry.set(read, viewAt({ revision: 13, decisions }))
       yield* Deferred.succeed(
         answer,
@@ -164,7 +164,11 @@ it.effect(
   "keeps the confirmed view until reopening answers and then refreshes both import lists",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
     const confirmed = viewAt({ revision: 10, status: "Imported" })
-    const reopened = viewAt({ revision: 11, status: "Open", decisions: { "row-1": decisionFromFlags({ out: true }) } })
+    const reopened = viewAt({
+      revision: 11,
+      status: "Open",
+      decisions: { "row-1": RowDecision.fromFlags({ out: true }) }
+    })
     const answer = yield* Deferred.make<ImportView>()
     const asked: Array<{ readonly id: typeof importId; readonly keptAlive: boolean }> = []
     let openReads = 0

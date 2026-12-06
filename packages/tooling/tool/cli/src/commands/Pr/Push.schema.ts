@@ -6,6 +6,8 @@
 
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "../../internal/identity.ts"
 
 /**
@@ -20,7 +22,12 @@ export const PushUrl = S.String.check(
       message: "Origin must push to beep-effect/inventory-import on GitHub."
     }
   )
-).pipe($I.annotate("PushUrl", { description: "A GitHub push URL for beep-effect/inventory-import" }))
+).pipe(
+  $I.annotate("PushUrl", { description: "A GitHub push URL for beep-effect/inventory-import" }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
+)
 
 export type PushUrl = typeof PushUrl.Type
 

@@ -13,6 +13,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../internal/identity.ts"
 import { ProfileJob } from "./CheckProfile.schema.ts"
@@ -86,7 +87,19 @@ export class CheckRunsPage extends S.Opaque<CheckRunsPage, { readonly brand: uni
   S.Struct({
     check_runs: S.Array(CheckRun).pipe(S.annotateKey({ description: "The checks of this page" }))
   }).pipe($I.annotate("CheckRunsPage", { description: "A page of a commit's checks" }))
-) {}
+) {
+  static readonly FromJson = S.fromJsonString(CheckRunsPage).pipe(
+    withStatics((codec) => ({
+      decodeEffect: S.decodeEffect(codec)
+    }))
+  )
+
+  static readonly Collection = S.Array(CheckRunsPage).pipe(
+    withStatics((collection) => ({
+      FromJson: S.fromJsonString(collection).pipe(withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec) })))
+    }))
+  )
+}
 
 export declare namespace CheckRunsPage {
   /**
@@ -203,7 +216,7 @@ export declare namespace ReplayLine {
 const Ended = LiteralKit(["success", "failure", "timed_out"])
 const Red = Ended.pick(["failure", "timed_out"])
 
-const isRed = (row: ReplayRow): boolean => O.exists(row.conclusion, S.is(Red))
+const isRed = (row: ReplayRow): boolean => O.exists(row.conclusion, Red.is)
 const isGreen = (row: ReplayRow): boolean => O.exists(row.conclusion, Ended.is.success)
 
 /**

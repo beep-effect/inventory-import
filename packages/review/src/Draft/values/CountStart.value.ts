@@ -21,7 +21,9 @@ export class CountStart extends S.Opaque<CountStart, { readonly brand: unique sy
   S.Struct({
     value: S.Natural.pipe(S.withConstructorDefault(Effect.succeed(0)), S.withDecodingDefaultTypeKey(Effect.succeed(0)))
   }).pipe($I.annotate("CountStart", { description: "A count before any member" }))
-) {}
+) {
+  static readonly is = S.is(this)
+}
 export declare namespace CountStart {
   /**
    * `CountStart` as it is encoded.

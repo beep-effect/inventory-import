@@ -12,7 +12,7 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
-import * as S from "effect/Schema"
+import type * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import type { BrowserContext, Tracing } from "playwright-core"
@@ -23,18 +23,16 @@ import { makeRawFolder } from "./RawFolder.task.ts"
 import type { AttachStreamTarget } from "./Streams.task.ts"
 import { writeStreams } from "./Streams.task.ts"
 import type { Target } from "./Target.schema.ts"
-import { CaptureManifest } from "./Target.schema.ts"
+import { CaptureManifest, NetworkArchive } from "./Target.schema.ts"
 import { withWorkerGuard } from "./WorkerGuard.task.ts"
-
-const archive = S.fromJsonString(
-  S.Struct({ log: S.StructWithRest(S.Struct({ entries: S.Array(S.JsonObject) }), [S.Record(S.String, S.Json)]) })
-)
 
 const readArchive = (file: string) =>
   FileSystem.FileSystem.pipe(
     Effect.flatMap((fs) => fs.readFileString(file)),
     Effect.flatMap((text) =>
-      S.decodeEffect(archive)(text).pipe(Effect.mapError(() => "Could not decode an incomplete network archive."))
+      NetworkArchive.FromJson.decodeEffect(text).pipe(
+        Effect.mapError(() => "Could not decode an incomplete network archive.")
+      )
     )
   )
 
@@ -107,7 +105,7 @@ const capture = Effect.fn("Map.captureArtifacts")(function* <E, R>(input: {
     )
   )
   const joined = paths.join(runFolder, "incomplete-network.har")
-  const encodedHar = yield* S.encodeEffect(S.fromJsonString(S.JsonObject))({
+  const encodedHar = yield* NetworkArchive.FromJson.encodeUnknownEffect({
     log: { ...browser.log, entries }
   }).pipe(Effect.mapError(() => "Could not encode the network archive."))
   yield* fs.writeFileString(joined, encodedHar, { flag: "wx", mode: 0o600 })
@@ -121,7 +119,7 @@ const capture = Effect.fn("Map.captureArtifacts")(function* <E, R>(input: {
     target: input.target.id
   })
   const manifest = CaptureManifest.make({ target: input.target.id, files: [...har.files, ...streamFile.files] })
-  const encoded = yield* S.encodeEffect(S.fromJsonString(CaptureManifest))(manifest).pipe(
+  const encoded = yield* CaptureManifest.FromJson.encodeEffect(manifest).pipe(
     Effect.mapError(() => "Could not encode the capture manifest.")
   )
   const temporary = paths.join(runFolder, "incomplete.manifest")

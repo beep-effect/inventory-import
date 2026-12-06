@@ -7,6 +7,8 @@
 
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "./internal/identity.ts"
 
 /**
@@ -21,7 +23,10 @@ import { $I } from "./internal/identity.ts"
 export const TabId = S.String.check(S.isUUID(4)).pipe(
   $I.annotate("TabId", {
     description: "A tab's id, a v4 UUID, the suffix of the browser locks another tab checks"
-  })
+  }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
 export type TabId = typeof TabId.Type
 export declare namespace TabId {

@@ -5,35 +5,47 @@
  *
  * @packageDocumentation
  */
+
+import { useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
+import * as AsyncResult from "effect/reactivity/AsyncResult"
 
+import type { Vendor } from "@inventory/catalog-contract/Item/values/Vendor.value"
 import type { Category } from "@inventory/catalog-contract/values/Category.value"
 import { categoryWords } from "@inventory/catalog-contract/values/Category.value"
-import type { Vendor } from "@inventory/catalog-contract/Item/values/Vendor.value"
 import type { DimensionsShown } from "@inventory/catalog-web/Items/ItemText.rules"
 import { dimensionsText, vendorsText } from "@inventory/catalog-web/Items/ItemText.rules"
 import { day, when } from "@inventory/ui/Dates.rules"
 
-import { TitledText } from "../primitives/Cell.component.tsx"
+import { CellTitledText } from "../primitives/Cell.component.tsx"
 import type { CellProps } from "../table/Kit.ts"
 import type { CellReadingProps } from "../table/NamedCell.ts"
+import { renderTime } from "./CatalogCells.atoms.ts"
+
+type CatalogCellsCategoryProps = CellProps<Category>
 
 /**
  * A category in the catalog's words ("raw-materials"), the words on hover too.
  *
  * @category components
  */
-export const CategoryCell = (props: CellProps<Category>) => <TitledText text={categoryWords[props.value]} />
+export const CatalogCellsCategory = (props: CatalogCellsCategoryProps) => (
+  <CellTitledText text={categoryWords[props.value]} />
+)
+
+type CatalogCellsDimensionsProps = CellProps<DimensionsShown>
 
 /**
  * A set of dimensions as one line: "78.8 × 56.9 × 2.6 cm", its digits lined up.
  *
  * @category components
  */
-export const DimensionsCell = (props: CellProps<DimensionsShown>) => (
+export const CatalogCellsDimensions = (props: CatalogCellsDimensionsProps) => (
   <span className="tabular-nums">{dimensionsText(props.value)}</span>
 )
+
+type CatalogCellsCommaListProps = CellProps<ReadonlyArray<string>>
 
 /**
  * A list of texts as one comma line, cut at the column's edge, the whole line on hover. An empty list is drawn blank
@@ -41,18 +53,20 @@ export const DimensionsCell = (props: CellProps<DimensionsShown>) => (
  *
  * @category components
  */
-export const CommaListCell = (props: CellProps<ReadonlyArray<string>>) => (
+export const CatalogCellsCommaList = (props: CatalogCellsCommaListProps) => (
   <span className="block truncate" title={A.join(props.value, ", ")}>
     {A.join(props.value, ", ")}
   </span>
 )
+
+type CatalogCellsVendorNamesProps = CellProps<ReadonlyArray<Vendor>>
 
 /**
  * An item's vendors as today's Items summary ("2 · Summit Polymers preferred"), every vendor's name on hover.
  *
  * @category components
  */
-export const VendorNamesCell = (props: CellProps<ReadonlyArray<Vendor>>) => (
+export const CatalogCellsVendorNames = (props: CatalogCellsVendorNamesProps) => (
   <span
     className="block truncate"
     title={A.join(
@@ -64,14 +78,23 @@ export const VendorNamesCell = (props: CellProps<ReadonlyArray<Vendor>>) => (
   </span>
 )
 
+type CatalogCellsAddedByProps = CellReadingProps<DateTime.Utc, { readonly createdBy: string }>
+
 /**
  * The day an item was added in words and who added it ("Dec 31, 2025 · Sample import"), the full time on hover: the
  * one cell that reads a field beside its value, `createdBy`, which it declares.
  *
  * @category components
  */
-export const AddedByCell = (props: CellReadingProps<DateTime.Utc, { readonly createdBy: string }>) => (
-  <span title={`${when(props.value)} · ${props.fields.createdBy}`}>
-    {day(props.value, DateTime.nowUnsafe())} · {props.fields.createdBy}
-  </span>
-)
+export const CatalogCellsAddedBy = (props: CatalogCellsAddedByProps) => {
+  const label = AsyncResult.match(useAtomValue(renderTime), {
+    onInitial: () => DateTime.formatIsoDateUtc(props.value),
+    onFailure: () => DateTime.formatIsoDateUtc(props.value),
+    onSuccess: ({ value }) => day(props.value, value)
+  })
+  return (
+    <span title={`${when(props.value)} · ${props.fields.createdBy}`}>
+      {label} · {props.fields.createdBy}
+    </span>
+  )
+}

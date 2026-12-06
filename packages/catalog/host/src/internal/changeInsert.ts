@@ -10,6 +10,7 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Struct from "effect/Struct"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import {
   Change,
@@ -118,7 +119,12 @@ export const ChangeInsert = S.Union([
       encode: ({ change, ...row }) => ({ ...changeToStored(change), ...row, basisFormat: "Case" as const })
     })
   ),
-  $I.annotate("ChangeInsert", { description: "One value a confirm writes that differs from the file" })
+  $I.annotate("ChangeInsert", { description: "One value a confirm writes that differs from the file" }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema),
+    encodeEffect: S.encodeEffect(schema),
+    equivalence: S.toEquivalence(schema)
+  }))
 )
 export type ChangeInsert = typeof ChangeInsert.Type
 

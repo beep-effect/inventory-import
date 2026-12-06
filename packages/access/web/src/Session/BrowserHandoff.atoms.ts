@@ -5,21 +5,38 @@
  */
 
 import * as Effect from "effect/Effect"
-import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as Atom from "effect/reactivity/Atom"
 
 import { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
+import { withStatics } from "@beep/schema/SchemaUtils"
+import { UnknownValue } from "@beep/schema/Wire"
 
 import { request } from "@inventory/client/Http.browser"
 
+import { $I } from "../internal/identity.ts"
 import { refreshSession } from "./Session.atoms.ts"
 
-const rejected = () => BetterAuthRefused.make({ status: O.none(), sentence: O.none() })
-const codeBody = S.fromJsonString(S.Struct({ token: S.NonEmptyString.pipe(S.RedactedFromValue) }))
-const decodeCode = S.decodeUnknownEffect(S.Struct({ token: S.NonEmptyString.pipe(S.RedactedFromValue) }))
-const accepted = S.decodeUnknownEffect(S.Struct({ status: S.Literal(true) }))
+class HandoffCode extends S.Opaque<HandoffCode, { readonly brand: unique symbol }>()(
+  S.Struct({ token: S.NonEmptyString.pipe(S.RedactedFromValue) }).pipe(
+    $I.annotate("HandoffCode", { description: "The code the issuing browser displays for handoff" })
+  )
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
+
+  static readonly FromJson = S.fromJsonString(this).pipe(
+    withStatics((wire) => ({ encodeUnknownEffect: S.encodeUnknownEffect(wire) }))
+  )
+}
+
+class HandoffAccepted extends S.Opaque<HandoffAccepted, { readonly brand: unique symbol }>()(
+  S.Struct({ status: S.Literal(true) }).pipe(
+    $I.annotate("HandoffAccepted", { description: "Confirmation that the receiving browser redeemed the handoff code" })
+  )
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
+}
 
 const post = ({ path, body }: { readonly path: string; readonly body: string }) =>
   request(path, {
@@ -31,13 +48,13 @@ const post = ({ path, body }: { readonly path: string; readonly body: string }) 
     redirect: "error",
     referrerPolicy: "same-origin"
   }).pipe(
-    Effect.mapError(rejected),
+    Effect.mapError(BetterAuthRefused.unanswered),
     Effect.flatMap((response) =>
       response.ok
-        ? Effect.tryPromise({ try: () => response.text(), catch: rejected }).pipe(
-            Effect.flatMap(S.decodeUnknownEffect(S.fromJsonString(S.Unknown)))
+        ? Effect.tryPromise({ try: () => response.text(), catch: BetterAuthRefused.unanswered }).pipe(
+            Effect.flatMap(UnknownValue.FromJson.decodeUnknownEffect)
           )
-        : Effect.fail(rejected())
+        : Effect.fail(BetterAuthRefused.unanswered())
     )
   )
 
@@ -55,7 +72,7 @@ export const handoffOpen = Atom.make(false)
  */
 export const startHandoff = Atom.fn(() =>
   post({ path: "/api/auth/browser-handoff/start", body: "{}" }).pipe(
-    Effect.flatMap(decodeCode),
+    Effect.flatMap(HandoffCode.decodeUnknownEffect),
     Effect.map(({ token }) => token)
   )
 )
@@ -66,9 +83,9 @@ export const startHandoff = Atom.fn(() =>
  * @category constants
  */
 export const redeemHandoff = Atom.fn((token: Redacted.Redacted<string>, get) =>
-  S.encodeEffect(codeBody)({ token }).pipe(
+  HandoffCode.FromJson.encodeUnknownEffect({ token }).pipe(
     Effect.flatMap((body) => post({ path: "/api/auth/browser-handoff/redeem", body })),
-    Effect.flatMap(accepted),
+    Effect.flatMap(HandoffAccepted.decodeUnknownEffect),
     Effect.tap(() => Effect.sync(() => get.set(refreshSession, undefined))),
     Effect.asVoid
   )

@@ -9,6 +9,8 @@ import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
+import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
+
 import { $I } from "./internal/identity.ts"
 
 /** The fraction of new request traces a stage sends. */
@@ -35,7 +37,11 @@ export const TraceSamplingSetting = S.Union([S.Literal(""), TraceSamplingRate]).
       encode: (rate) => rate
     })
   ),
-  $I.annotate("TraceSamplingSetting", { description: "The configured trace sampling rate, defaulted when empty" })
+  $I.annotate("TraceSamplingSetting", { description: "The configured trace sampling rate, defaulted when empty" }),
+  withStatics((schema) => ({
+    initial: defaultRate,
+    Decoded: S.toType(schema).pipe(withStatics((decoded) => ({ decodeEffect: S.decodeEffect(decoded) })))
+  }))
 )
 
 export type TraceSamplingSetting = typeof TraceSamplingSetting.Type
@@ -55,5 +61,5 @@ export declare namespace TraceSamplingSetting {
  * @category constants
  */
 export const traceSamplingRate = Config.schema(TraceSamplingSetting, "TELEMETRY_TRACE_SAMPLING_RATE").pipe(
-  Config.withDefault(defaultRate)
+  Config.withDefault(TraceSamplingSetting.initial)
 )
