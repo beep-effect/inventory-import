@@ -71,7 +71,7 @@ type Platform = FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildPro
  * The safe fixes and the import repairs the hook runs, over the repository they read: the checkout's own in
  * `hook edit`, a test's stand-ins in a test.
  *
- * @category models
+ * @category layers
  */
 export type EditFixes = Layer.Layer<SafeFixes | ImportRepairs, RepoError, Repo>
 

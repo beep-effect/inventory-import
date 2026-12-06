@@ -552,7 +552,11 @@ export declare namespace ImportRepair {
 }
 
 /**
- * What the imports law's repairs made of one text: the text, and the repairs that changed it, in the order they ran.
+ * What the imports law's repairs made of one text
+ *
+ * **Details**
+ *
+ * The text, and the repairs that changed it, in the order they ran.
  *
  * @category models
  */

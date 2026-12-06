@@ -82,7 +82,11 @@ export declare namespace EditOutcome {
 }
 
 /**
- * The ending of a file the edit hook formats, without its dot: the only word of a record line that comes from the file
+ * The ending of a file the edit hook formats, without its dot
+ *
+ * **Details**
+ *
+ * It is the only word of a record line that comes from the file.
  *
  * @category models
  */
@@ -117,7 +121,7 @@ export declare namespace EditEnding {
 }
 
 /**
- * The places one law's safe fix rewrote in the edited file.
+ * The places one law's safe fix rewrote in the edited file
  *
  * @category models
  */
@@ -141,7 +145,7 @@ export declare namespace LawFixed {
 }
 
 /**
- * What one judging law said when it refused the written file.
+ * What one judging law said when it refused the written file
  *
  * @category models
  */
@@ -167,12 +171,11 @@ export declare namespace LawRefused {
 }
 
 /**
- * What `hook edit` did with one edit: what it wrote, what the fixes and repairs made of the text, and how long the
- * fixing took.
+ * What hook edit did with one edit
  *
  * **Details**
  *
- * `fixed` and `repaired` hold what the written text carries: they are empty when nothing was written, or when the
+ * What it wrote, what the fixes and repairs made of the text, and how long the fixing took. `fixed` and `repaired` hold what the written text carries: they are empty when nothing was written, or when the
  * fixing ended other than `Settled` and the file was formatted only.
  *
  * @category models
@@ -217,11 +220,11 @@ export declare namespace EditDone {
 }
 
 /**
- * One law's counts in one call: the places its fix rewrote, and the lines its refusal said.
+ * One law's counts in one call of the edit hook
  *
  * **Details**
  *
- * `refusedLines` is not a count of places: the judging laws hand the hook their report as rendered lines, so it counts
+ * The places its fix rewrote, and the lines its refusal said. `refusedLines` is not a count of places: the judging laws hand the hook their report as rendered lines, so it counts
  * those lines, a heading or a summary line among them. A law that refuses one place says one line or more.
  *
  * @category models
@@ -250,7 +253,11 @@ export declare namespace LawCount {
 }
 
 /**
- * How long one call took, in whole milliseconds.
+ * How long one call of the edit hook took, in milliseconds
+ *
+ * **Details**
+ *
+ * Each time is in whole milliseconds.
  *
  * @category models
  */
@@ -279,11 +286,11 @@ export declare namespace EditTimes {
 }
 
 /**
- * One line of the edit hook's record: when a call began, how it ended, each law's counts and how long it took
+ * One line of the edit hook's record
  *
  * **Details**
  *
- * One line a call, appended to `<git common dir>/beep/edit-hook.ndjson`, which every worktree of the clone shares.
+ * When a call began, how it ended, each law's counts and how long it took. One line a call, appended to `<git common dir>/beep/edit-hook.ndjson`, which every worktree of the clone shares.
  * `laws` names only the laws that fixed or refused something. There is no path, no file name, no line and no code:
  * `ending` and the law names are the only words. `EditRecord.FromJson` is one line as JSON text, as it is appended
  * and read back.
@@ -377,6 +384,7 @@ const readFirst = "The file on disk now differs from what you wrote, so read it 
  *
  * ```ts
  * import * as O from "effect/Option"
+ * import * as Str from "effect/String"
  *
  * import { EditDone, LawFixed, editNotice } from "./EditOnce.schema.ts"
  *
@@ -391,9 +399,9 @@ const readFirst = "The file on disk now differs from what you wrote, so read it 
  *   failed: [],
  *   fixMs: 12
  * })
- * O.getOrElse(editNotice(done), () => "")
- * // => "The hook changed this file after your edit: it applied the safe fixes of hazards (1 place) and formatted it.
- * //     The file on disk now differs from what you wrote, so read it before your next edit."
+ * const notice = O.getOrElse(editNotice(done), () => "")
+ * Str.includes("it applied the safe fixes of hazards (1 place) and formatted it.")(notice) // => true
+ * Str.includes("The file on disk now differs from what you wrote, so read it before your next edit.")(notice) // => true
  * ```
  *
  * @category converting
@@ -423,12 +431,15 @@ const linesOf = countOf((refused: LawRefused) => refused.lines)
  * **Example** (A law that fixed and one that refused)
  *
  * ```ts
+ * import * as A from "effect/Array"
+ *
  * import { LawFixed, LawRefused, lawCountsOf } from "./EditOnce.schema.ts"
  *
- * lawCountsOf({
+ * const counts = lawCountsOf({
  *   fixed: [LawFixed.make({ law: "hazards", places: 2 })],
  *   refused: [LawRefused.make({ law: "shapes", lines: 3 })]
- * }).map(({ law, fixed, refusedLines }) => [law, fixed, refusedLines])
+ * })
+ * A.map(counts, ({ law, fixed, refusedLines }) => [law, fixed, refusedLines])
  * // => [["hazards", 2, 0], ["shapes", 0, 3]]
  * ```
  *
