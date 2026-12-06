@@ -11,6 +11,8 @@ options:
   - "Keep main's forced push"
 recommended: "Group forces and writes; push replays"
 answer: "Group forces and writes; push replays"
+superseded_by:
+  - "explorations/ci-sharding/decisions/2026-12-05-a-release-push-keeps-reading#a release branch's push still forces and writes"
 ---
 
 # The merge group forces and writes
