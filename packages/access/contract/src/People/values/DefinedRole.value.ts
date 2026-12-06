@@ -14,7 +14,7 @@ import { $I } from "../../internal/identity.ts"
 import { DefinedRoleName, PluginPermissions } from "./PluginPermissions.value.ts"
 
 /**
- * A role defined for one organization.
+ * A role an admin defined. It sits under admin, editor or viewer and can only take permissions away.
  *
  * @category models
  */
@@ -44,7 +44,11 @@ export declare namespace DefinedRole {
 }
 
 /**
- * A member who holds a defined role in this organization. Their stored role is still the base.
+ * A member holding a defined role in this organization
+ *
+ * **Details**
+ *
+ * Their stored role is still the base.
  *
  * @category models
  */

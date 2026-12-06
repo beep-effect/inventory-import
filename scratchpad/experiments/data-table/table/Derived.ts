@@ -7,12 +7,12 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 
 import type { PropertySpec, RowOf } from "./Metadata.ts"
-
 import type { DerivedProperty } from "./TableDefinition.ts"
 
 /**
@@ -27,7 +27,7 @@ export interface Derived<Source, Properties extends { readonly [name: string]: P
   /** The registry names used to compute the properties. */
   readonly entries: ReadonlyArray<DerivedProperty>
   /** The stored fields the derived values are computed from. */
-  readonly reads: ReadonlyArray<Extract<keyof Source, string>>
+  readonly reads: ReadonlyArray<string>
   /** The stored row with each derived value added, computed once. */
   readonly row: <Row extends Source>(source: Row) => Row & RowOf<Properties>
 }
@@ -40,8 +40,6 @@ export interface Derived<Source, Properties extends { readonly [name: string]: P
 export const readByDerived: {
   (path: ReadonlyArray<string>): (derived: { readonly reads: ReadonlyArray<string> }) => boolean
   (derived: { readonly reads: ReadonlyArray<string> }, path: ReadonlyArray<string>): boolean
-} = dual(
-  2,
-  (derived: { readonly reads: ReadonlyArray<string> }, path: ReadonlyArray<string>): boolean =>
-    O.exists(A.head(path), (field) => A.contains(derived.reads, field))
+} = dual(2, (derived: { readonly reads: ReadonlyArray<string> }, path: ReadonlyArray<string>): boolean =>
+  O.exists(A.head(path), (field) => A.contains(derived.reads, field))
 )

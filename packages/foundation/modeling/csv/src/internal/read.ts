@@ -9,6 +9,8 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { CsvDiagnostic } from "../CsvDiagnostic.schema.ts"
 import { CsvDelimiter } from "../CsvOptions.schema.ts"
 import { CsvDelimiterFound, CsvEncodingFound } from "../CsvRead.schema.ts"
@@ -18,16 +20,18 @@ import { MachineConfig, RawRecord } from "./machine.ts"
 const SepLineMatch = S.Tuple([
   S.String.annotateKey({ description: "The complete Excel separator hint" }),
   CsvDelimiter.annotateKey({ description: "The delimiter declared by the hint" })
-]).pipe($I.annotate("SepLineMatch", { description: "An Excel separator hint with a supported delimiter" }))
+]).pipe(
+  $I.annotate("SepLineMatch", { description: "An Excel separator hint with a supported delimiter" }),
+  withStatics((schema) => ({
+    decodeUnknownOption: S.decodeUnknownOption(schema)
+  }))
+)
 
 /** Recognizes a supported Excel separator hint at the start of the text.
  *
  * @category getters
  */
-export const readSepLine = flow(
-  Str.match(/^sep=([^\r\n])(?:\r\n|\n|\r)/),
-  O.flatMap(S.decodeUnknownOption(SepLineMatch))
-)
+export const readSepLine = flow(Str.match(/^sep=([^\r\n])(?:\r\n|\n|\r)/), O.flatMap(SepLineMatch.decodeUnknownOption))
 
 class Prepared extends S.Opaque<Prepared, { readonly brand: unique symbol }>()(
   S.Struct({

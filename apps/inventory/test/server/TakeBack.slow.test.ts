@@ -35,7 +35,7 @@ import type {
 } from "@inventory/catalog-contract/Import/Import.rejection"
 import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { RowReason } from "@inventory/catalog-contract/Import/values/RowReason.value"
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
@@ -123,7 +123,7 @@ layer(TypedApp)("a take-back after two confirms", (it) => {
             ...pressed(reopened),
             revision: reopened.revision,
             madeOn: { "row-55": reopened.revision },
-            set: { "row-55": decisionFromFlags({ accepted: ["unitCost"] }) },
+            set: { "row-55": RowDecision.fromFlags({ accepted: ["unitCost"] }) },
             clear: []
           })
         })
@@ -264,7 +264,7 @@ const importWithReplacement = Effect.fn("test.importWithReplacement")(function* 
         ...pressed(second),
         revision: second.revision,
         madeOn: { "row-2": second.revision },
-        set: { "row-2": decisionFromFlags({ stored: "Replace" }) },
+        set: { "row-2": RowDecision.fromFlags({ stored: "Replace" }) },
         clear: []
       })
     })

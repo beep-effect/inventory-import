@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
@@ -29,6 +30,9 @@ export const SearchText = S.String.check(S.isMaxLength(200)).pipe(
  * @category models
  */
 export type SearchText = typeof SearchText.Type
+export declare namespace SearchText {
+  export type Encoded = string
+}
 
 /**
  * A table's query: which rows (the port's filter tree), in what order (the port's sort keys, most significant first)

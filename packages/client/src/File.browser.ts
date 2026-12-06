@@ -28,7 +28,15 @@ export class FileMoved extends S.TaggedError<FileMoved, { readonly brand: unique
     cause: S.Defect({ includeStack: true }).annotateKey({ description: "What the browser rejected the read with" })
   },
   { description: "A chosen file that the browser could no longer read" }
-) {}
+) {
+  /** Preserve the cause of the rejected operation. */
+  static readonly fromCause = (cause: unknown) => FileMoved.make({ cause })
+
+  static readonly decodeEffect = S.decodeEffect(this)
+  static readonly encodeEffect = S.encodeEffect(this)
+  static readonly encodeOption = S.encodeOption(this)
+  static readonly is = S.is(this)
+}
 export declare namespace FileMoved {
   /**
    * `FileMoved` as it is encoded.
@@ -58,4 +66,4 @@ export declare namespace FileMoved {
  * @category programs
  */
 export const fileBytes = (file: Blob): Effect.Effect<ArrayBuffer, FileMoved> =>
-  Effect.tryPromise({ try: () => file.arrayBuffer(), catch: (cause) => FileMoved.make({ cause }) })
+  Effect.tryPromise({ try: () => file.arrayBuffer(), catch: FileMoved.fromCause })

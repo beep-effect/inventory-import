@@ -11,7 +11,7 @@ import * as Effect from "effect/Effect"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
-import { trackedIgnored, trackedIgnoredSentence } from "../src/commands/Laws/TrackedIgnored.check.ts"
+import { TrackedIgnoredFinding, trackedIgnored } from "../src/commands/Laws/TrackedIgnored.check.ts"
 import { inTree, onMain, printed } from "./support/tree.ts"
 
 const tree = {
@@ -29,7 +29,7 @@ describe("laws tracked-ignored", () => {
         Effect.gen(function* () {
           yield* onMain()
           const found = yield* trackedIgnored()
-          return render(trackedIgnoredSentence)(found)
+          return render(TrackedIgnoredFinding.trackedIgnoredSentence)(found)
         })
       )
       expect(report.failed).toBe(false)
@@ -47,7 +47,7 @@ describe("laws tracked-ignored", () => {
           yield* onMain()
           yield* repo.run("git", ["add", "-f", "packages/a/test/Encoded.types.test.ts"])
           const found = yield* trackedIgnored()
-          return render(trackedIgnoredSentence)(found)
+          return render(TrackedIgnoredFinding.trackedIgnoredSentence)(found)
         })
       )
       expect(report.failed).toBe(true)

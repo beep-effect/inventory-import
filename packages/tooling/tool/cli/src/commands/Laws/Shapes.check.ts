@@ -23,7 +23,7 @@
  * Not read by either, each by name: vendored code that another check holds byte for byte to its source (each file a
  * kit manifest under `packages/foundation/` hashes, read from the manifests, `bun run beep vendor check`; a manifest's
  * `local` files are read; the Alchemy packages under `vendor/`, `bun run beep vendor alchemy check`), the agent skills (`.agents/`,
- * `.codex/`), and the scratchpad, where the laws apply when an experiment graduates. The components and hooks under
+ * `.codex/`). The components and hooks under
  * `packages/foundation/ui-system/ui/` came from registries, but every one has been changed here since it was first
  * committed and nothing holds it to its registry, so they are read and listed like any other file.
  *
@@ -37,7 +37,6 @@
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 
-import { scratchpadFolder } from "../../Repo.schema.ts"
 import { ledgerShard } from "./internal/ledger.ts"
 import type { ListedSource, ListedSpec } from "./internal/listed.ts"
 import { listedLaw, listedSentence } from "./internal/listed.ts"
@@ -49,7 +48,7 @@ import type { Node } from "./internal/tryCode.ts"
  *
  * @category constants
  */
-export const shapesLeftOut: ReadonlyArray<string> = [".agents/", ".codex/", `${scratchpadFolder}/`, "vendor/"]
+export const shapesLeftOut: ReadonlyArray<string> = [".agents/", ".codex/", "vendor/"]
 
 /**
  * What the dual-helper law is.

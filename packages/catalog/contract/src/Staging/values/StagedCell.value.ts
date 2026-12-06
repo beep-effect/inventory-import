@@ -36,6 +36,10 @@ export class StagedCell extends S.Opaque<StagedCell, { readonly brand: unique sy
   /** Excel's display text when present, otherwise the underlying cell text. */
   static readonly shownText = (cell: StagedCell): string =>
     O.match(cell.shown, { onNone: () => cell.text, onSome: identity })
+
+  static readonly encodeEffect = S.encodeEffect(this)
+
+  static readonly isText = S.is(this.fields.text)
 }
 
 export declare namespace StagedCell {

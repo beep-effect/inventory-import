@@ -3,7 +3,6 @@
  * codecs every type universe shares.
  *
  * @packageDocumentation
- * @since 0.0.0
  */
 
 /**

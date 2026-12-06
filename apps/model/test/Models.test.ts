@@ -120,6 +120,8 @@ class TrialCount extends S.Opaque<TrialCount, { readonly brand: unique symbol }>
   }).annotate({ description: "The trial view's count of calls taken" })
 ) {
   static readonly take = (state: TrialCount): TrialCount => TrialCount.make({ taken: state.taken + 1 })
+
+  static readonly decodeEffect = S.decodeEffect(TrialCount)
 }
 
 it("generates valid trial view counts", () => {
@@ -127,7 +129,7 @@ it("generates valid trial view counts", () => {
 })
 
 it.effect("refuses a negative trial view count", () =>
-  S.decodeEffect(TrialCount)({ taken: -1 }).pipe(
+  TrialCount.decodeEffect({ taken: -1 }).pipe(
     Effect.flip,
     Effect.map((error) => expect(error).toBeInstanceOf(S.SchemaError))
   )

@@ -5,13 +5,13 @@ import * as Effect from "effect/Effect"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { render } from "../src/Report.schema.ts"
 import { planSteps } from "../src/commands/Docs/PlanChanges.check.ts"
-import { holds, planStatus, planStatusSentence, statusCells } from "../src/commands/Docs/PlanStatus.check.ts"
+import { PlanStatusFinding, holds, planStatus, statusCells } from "../src/commands/Docs/PlanStatus.check.ts"
 import { inTree, printed } from "./support/tree.ts"
 
 const plan = (rows: ReadonlyArray<string>) =>
   `---\ntype: Plan\n---\n\n# Plan\n\n| # | Step | Status |\n| --- | --- | --- |\n${A.join(rows, "\n")}\n\nA note.\n`
 
-const checked = Effect.map(planStatus(), render(planStatusSentence))
+const checked = Effect.map(planStatus(), render(PlanStatusFinding.planStatusSentence))
 
 describe("docs check, a plan's status cells", () => {
   it("holds each of the four words, alone or followed by one link", () => {

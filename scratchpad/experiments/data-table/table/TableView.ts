@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
@@ -43,7 +44,7 @@ export declare namespace ColumnPin {
    *
    * @category type-level
    */
-  export type Encoded = typeof ColumnPin.Encoded
+  export type Encoded = "Start" | "End" | "None"
 }
 
 /**
@@ -74,7 +75,7 @@ export declare namespace ColumnRun {
    *
    * @category type-level
    */
-  export type Encoded = typeof ColumnRun.Encoded
+  export type Encoded = "Start" | "None" | "End" | "Held"
 }
 
 /**
@@ -87,8 +88,7 @@ export const ColumnWidth = S.Int.check(
     { minimum: 48, maximum: 800 },
     {
       title: "Column width",
-      description: "A column's width in pixels, from 48 to 800.",
-      message: "Expected a column width from 48 to 800 pixels"
+      description: "A column's width in pixels, from 48 to 800."
     }
   )
 ).pipe($I.annotate("ColumnWidth", { description: "A column's width in pixels, from 48 to 800." }))
@@ -99,6 +99,9 @@ export const ColumnWidth = S.Int.check(
  * @category models
  */
 export type ColumnWidth = typeof ColumnWidth.Type
+export declare namespace ColumnWidth {
+  export type Encoded = number
+}
 
 /**
  * One column as the person sees it: hidden or shown, pinned or not, its width (none: the column takes the room
@@ -129,7 +132,9 @@ export class ColumnView extends S.Opaque<ColumnView, { readonly brand: unique sy
       S.withConstructorDefault(Effect.succeedNone)
     ),
     total: S.OptionFromOptionalKey(Calculation).pipe(
-      S.annotateKey({ description: "The calculation chosen under the column in the totals row; none when nothing is." }),
+      S.annotateKey({
+        description: "The calculation chosen under the column in the totals row; none when nothing is."
+      }),
       S.withConstructorDefault(Effect.succeedNone)
     )
   }).pipe($I.annotate("ColumnView", { description: "One column as the person sees it." }))
@@ -161,19 +166,14 @@ const eachOnce = S.makeFilter(
     A.dedupe(A.map(columns, (column) => column.property)).length === columns.length,
   {
     title: "Each column once",
-    description: "A view names each property at most once.",
-    message: "A view names a property twice"
+    description: "A view names each property at most once."
   }
 )
 
-const groupedOnce = S.makeFilter(
-  (names: ReadonlyArray<PropertyApiName>) => A.dedupe(names).length === names.length,
-  {
-    title: "Each grouping once",
-    description: "A view groups by each property at most once.",
-    message: "A view groups by a property twice"
-  }
-)
+const groupedOnce = S.makeFilter((names: ReadonlyArray<PropertyApiName>) => A.dedupe(names).length === names.length, {
+  title: "Each grouping once",
+  description: "A view groups by each property at most once."
+})
 
 /**
  * A table's view: its columns in display order, each property at most once, whether the coverage line under the

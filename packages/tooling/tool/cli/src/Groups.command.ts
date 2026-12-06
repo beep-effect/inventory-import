@@ -17,7 +17,6 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import * as Command from "effect/cli/Command"
 
 import { Group } from "./Group.schema.ts"
@@ -459,8 +458,6 @@ const groups = {
     )
 } satisfies Record<Group, unknown>
 
-const isGroup = S.is(Group)
-
 /**
  * Runs a call: the group its first word names, alone, or the whole tree when that word names none.
  *
@@ -468,7 +465,7 @@ const isGroup = S.is(Group)
  */
 export const run = (call: Call) =>
   A.head(call.args).pipe(
-    O.filter(isGroup),
+    O.filter(Group.is),
     O.match({
       onNone: () => whole(call),
       onSome: (group) => groups[group](call)

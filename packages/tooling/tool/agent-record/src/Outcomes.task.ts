@@ -78,7 +78,7 @@ export const mainTip = Effect.fn("outcomes.mainTip")(function* (
   if ((yield* git("rev-parse", "--is-shallow-repository")) !== "false")
     return yield* stopped("Use a full clone for the outcome sweep.")
   yield* git("fetch", "--no-tags", "origin", "refs/heads/main:refs/remotes/origin/main")
-  return yield* git("rev-parse", "refs/remotes/origin/main").pipe(Effect.flatMap(S.decodeEffect(CommitId)))
+  return yield* git("rev-parse", "refs/remotes/origin/main").pipe(Effect.flatMap(CommitId.decodeEffect))
 })
 
 const forgeFor = (enrolled: EnrolledRepository) => {
@@ -96,7 +96,7 @@ const forgeFor = (enrolled: EnrolledRepository) => {
       query:
         '[.[].check_runs[] | {name, conclusion: ({success:"Success", failure:"Failure", timed_out:"Failure", action_required:"Failure", startup_failure:"Failure", cancelled:"Cancelled", skipped:"Skipped"}[.conclusion // ""] // "Unknown")}]'
     }).pipe(
-      Effect.flatMap(S.decodeUnknownEffect(S.fromJsonString(S.Array(CheckRun)))),
+      Effect.flatMap(CheckRun.Collection.FromJson.decodeUnknownEffect),
       Effect.map((rows) =>
         A.isReadonlyArrayNonEmpty(rows)
           ? A.map(rows, (row) => ({ name: `${scope}: ${row.name}`, conclusion: row.conclusion }))
@@ -124,7 +124,7 @@ const forgeFor = (enrolled: EnrolledRepository) => {
   }): Effect.fn.Return<Merge, Failure, ProcessServices> {
     const pull = yield* pullRequest(commit.merge)
     const main = yield* checks("main")(commit.merge)
-    return yield* S.decodeEffect(Merge)({
+    return yield* Merge.decodeEffect({
       kind: "Merge",
       repository,
       ...commit,
@@ -168,7 +168,7 @@ const readCommit = Effect.fn("outcomes.readCommit")(function* (input: {
   if (mergedAt === undefined) return yield* stopped("Git did not return a commit timestamp.")
   const first = Str.isNonEmpty(parents) ? Str.split(parents, " ")[0] : null
   if (first !== input.previous) return yield* stopped("The checkpoint is outside first-parent main.")
-  const merge = yield* S.decodeEffect(CommitId)(sha)
+  const merge = yield* CommitId.decodeEffect(sha)
   return { merge, mergedAt }
 })
 

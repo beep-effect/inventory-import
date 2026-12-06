@@ -9,9 +9,10 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-import type { Line } from "../../Report.schema.ts"
 import { out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { builtText, readPatches } from "./PatchesRead.task.ts"
@@ -31,7 +32,22 @@ export const PatchesBuildFinding = S.TaggedUnion({
     patches: S.Int.pipe(S.annotateKey({ description: "How many patches it now holds" }))
   },
   Unchanged: { files: S.Int.pipe(S.annotateKey({ description: "How many files were compared" })) }
-}).pipe($I.annotate("PatchesBuildFinding", { description: "A file bun reads, written from its patches" }))
+}).pipe(
+  $I.annotate("PatchesBuildFinding", { description: "A file bun reads, written from its patches" }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    patchesBuildSentence: schema.match({
+      Built: ({ built, patches }) =>
+        out(`patches:build  wrote ${built} from ${patches} patch${patches === 1 ? "" : "es"}: run \`bun install\``),
+      Unchanged: ({ files }) =>
+        out(`patches:build OK  ${files} file${files === 1 ? " is" : "s are"} already what the patches say`)
+    })
+  }))
+)
 
 export type PatchesBuildFinding = typeof PatchesBuildFinding.Type
 
@@ -88,18 +104,6 @@ export declare namespace PatchesBuildFinding {
    */
   export type Encoded = Built.Encoded | Unchanged.Encoded
 }
-
-/**
- * The line each finding prints.
- *
- * @category formatting
- */
-export const patchesBuildSentence: (finding: PatchesBuildFinding) => Line = PatchesBuildFinding.match({
-  Built: ({ built, patches }) =>
-    out(`patches:build  wrote ${built} from ${patches} patch${patches === 1 ? "" : "es"}: run \`bun install\``),
-  Unchanged: ({ files }) =>
-    out(`patches:build OK  ${files} file${files === 1 ? " is" : "s are"} already what the patches say`)
-})
 
 /**
  * Writes each package's file from its patches, and says which it wrote.

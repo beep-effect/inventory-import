@@ -5,7 +5,7 @@ import { dual } from "effect/Function"
 import * as Str from "effect/String"
 
 import type { RepoError } from "../src/Cli.errors.ts"
-import { syncSentence } from "../src/Sync.schema.ts"
+import { SyncFinding } from "../src/Sync.schema.ts"
 import { asWritten, named, versionSync } from "../src/commands/VersionSync/VersionSync.task.ts"
 import { cycle, lines } from "./support/sync.ts"
 import { json } from "./support/tree.ts"
@@ -16,7 +16,7 @@ const run: {
   (options: RunOptions): (tree: Record<string, string>) => ReturnType<typeof cycle>
   (tree: Record<string, string>, options: RunOptions): ReturnType<typeof cycle>
 } = dual(2, (tree: Record<string, string>, { files = [] }: RunOptions): ReturnType<typeof cycle> =>
-  cycle({ tree, command: versionSync, sentence: syncSentence, files })
+  cycle({ tree, command: versionSync, sentence: SyncFinding.syncSentence, files })
 )
 
 const workflow: {

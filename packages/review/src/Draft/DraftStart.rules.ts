@@ -18,11 +18,11 @@ import { ReviewState } from "./values/ReviewState.value.ts"
 import type { SavedDecisions } from "./values/SavedDecisions.value.ts"
 
 /**
- * A review with no recorded decisions.
+ * The review state before a row has been changed.
  *
  * @category constructors
  */
-export const emptyState: ReviewState = ReviewState.make({ decisions: HashMap.empty() })
+export const emptyState: ReviewState = ReviewState.empty
 
 /**
  * Where a review starts when the rules' own fixes must be asked first (the default): every `row.applied` fix is

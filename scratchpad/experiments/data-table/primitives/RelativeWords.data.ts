@@ -3,6 +3,7 @@
  *
  * @packageDocumentation
  */
+
 import type { RelativeRange } from "../table/RelativeRange.ts"
 
 /**

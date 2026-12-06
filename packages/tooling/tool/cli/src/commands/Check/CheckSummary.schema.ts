@@ -10,6 +10,8 @@ import * as O from "effect/Option"
 import * as Runtime from "effect/Runtime"
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "../../internal/identity.ts"
 
 /**
@@ -142,7 +144,13 @@ export class TurboRun extends S.Class<TurboRun, { readonly brand: unique symbol 
     tasks: S.Array(TurboTask).pipe(S.annotateKey({ description: "Every task of the run" }))
   },
   { description: "Turbo's record of one run, as `--summarize` writes it" }
-) {}
+) {
+  static readonly FromJson = S.fromJsonString(TurboRun).pipe(
+    withStatics((codec) => ({
+      encodeResult: S.encodeResult(codec)
+    }))
+  )
+}
 export declare namespace TurboRun {
   /**
    * `TurboRun` on the wire.
@@ -323,6 +331,8 @@ export class CheckRunFailed extends S.TaggedError<CheckRunFailed, { readonly bra
   { description: "Turbo failed; preserve its exit code" }
 ) {
   override readonly [Runtime.errorExitCode] = this.code
+
+  static readonly is = S.is(CheckRunFailed)
 }
 export declare namespace CheckRunFailed {
   /**
@@ -350,7 +360,15 @@ export class TurboLogLine extends S.Opaque<TurboLogLine, { readonly brand: uniqu
     source: S.String.pipe(S.annotateKey({ description: "Turbo task id, or turbo for the runner's own output" })),
     text: S.String.pipe(S.annotateKey({ description: "One output line, without a task prefix" }))
   }).pipe($I.annotate("TurboLogLine", { description: "A task's output line in turbo's structured log" }))
-) {}
+) {
+  static readonly is = S.is(TurboLogLine)
+
+  static readonly Collection = S.Array(TurboLogLine).pipe(
+    withStatics((collection) => ({
+      FromJson: S.fromJsonString(collection).pipe(withStatics((codec) => ({ encodeResult: S.encodeResult(codec) })))
+    }))
+  )
+}
 export declare namespace TurboLogLine {
   /**
    * `TurboLogLine` on the wire.
