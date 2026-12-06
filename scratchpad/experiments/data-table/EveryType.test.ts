@@ -8,7 +8,7 @@ import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { everyTypeFacets, everyTypeKeep } from "./EveryType.atoms.ts"
-import { openingOf } from "./DerivedTable.binding.ts"
+import { openingOf } from "@inventory/data-table/HeldTable.rules"
 import * as Filter from "@beep/table-schema/FilterBehavior"
 import { PropertyApiName } from "@beep/table-schema/Identifier"
 import { Facet } from "@beep/table-schema/Facet"

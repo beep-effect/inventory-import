@@ -54,3 +54,6 @@ export const everyTypeViewBinding = Result.map(everyTypeTable, (table) => {
   const { view, refused } = keptView(everyTypeKeep, opened, choicesOf(table.columns))
   return { table, opened, view, refused, summary: everyTypeSummaryOf(view) }
 })
+
+/** Whether a table's list is being asked again: never, as the experiment holds its rows. */
+export const notWorking = Atom.make(false)
