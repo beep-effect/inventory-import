@@ -74,7 +74,7 @@ describe("Formatters.day and Formatters.moment", () => {
   })
 })
 
-describe("Formatters.list, pluralCategory and order", () => {
+describe("Formatters.list, pluralCategory, order and sortOrder", () => {
   it("joins a list as each language does", () => {
     expect([en.list(["a", "b", "c"]), es.list(["a", "b", "c"])]).toEqual(["a, b, and c", "a, b y c"])
   })
@@ -91,6 +91,16 @@ describe("Formatters.list, pluralCategory and order", () => {
 
   it("sorts words in the language's order", () => {
     expect(A.sort(["zeta", "Árbol", "abeja"], es.order)).toEqual(["abeja", "Árbol", "zeta"])
+  })
+
+  it("sorts names without case or accents, the digits in a name read as numbers", () => {
+    expect(A.sort(["Item 10", "item 2", "Árbol", "abeja"], en.sortOrder)).toEqual([
+      "abeja",
+      "Árbol",
+      "item 2",
+      "Item 10"
+    ])
+    expect([en.sortOrder("árbol", "Arbol"), en.order("árbol", "Arbol")]).toEqual([0, 1])
   })
 })
 

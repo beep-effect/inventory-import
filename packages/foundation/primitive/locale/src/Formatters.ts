@@ -361,6 +361,22 @@ export interface Formatters {
   readonly pluralCategory: (n: number) => PluralCategory
   /** The order the language sorts words in. */
   readonly order: Order.Order<string>
+  /**
+   * The order a person sorts names in: letters compared without case or accents, the digits in a name read as
+   * numbers, so "Item 2" comes before "Item 10".
+   *
+   * **Example** (Sort item names as a person reads them)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   *
+   * import * as English from "@beep/locale/English"
+   *
+   * A.sort(["Item 10", "item 2", "Árbol"], English.formatters.sortOrder)
+   * // => ["Árbol", "item 2", "Item 10"]
+   * ```
+   */
+  readonly sortOrder: Order.Order<string>
   /** A number written as its options say, from its exact digits; none when the engine refuses a setting, a currency or a unit. */
   readonly number: {
     /**
@@ -591,6 +607,7 @@ export const make = (reader: Reader): Formatters => {
   const lists = new Intl.ListFormat(locale, { type: "conjunction" })
   const plurals = new Intl.PluralRules(locale)
   const collator = new Intl.Collator(locale)
+  const sortCollator = new Intl.Collator(locale, { sensitivity: "base", numeric: true })
   const moneyFormats = MutableHashMap.empty<string, Intl.NumberFormat>()
 
   const count: Formatters["count"] = (n) => counts.format(n)
@@ -624,6 +641,7 @@ export const make = (reader: Reader): Formatters => {
   const list: Formatters["list"] = (items) => lists.format(items)
   const pluralCategory: Formatters["pluralCategory"] = (n) => plurals.select(n)
   const order: Formatters["order"] = (self, that) => Num.sign(collator.compare(self, that))
+  const sortOrder: Formatters["sortOrder"] = (self, that) => Num.sign(sortCollator.compare(self, that))
   const number: Formatters["number"] = dual(
     2,
     (amount: BigDecimal.BigDecimal, options: NumberOptions): O.Option<string> =>
@@ -643,5 +661,5 @@ export const make = (reader: Reader): Formatters => {
   const relative: Formatters["relative"] = dual(2, (amount: number, unit: RelativeUnit): string =>
     relatives.format(amount, relativeUnits[unit])
   )
-  return { reader, count, money, day, moment, list, pluralCategory, order, number, dateIn, relative }
+  return { reader, count, money, day, moment, list, pluralCategory, order, sortOrder, number, dateIn, relative }
 }
