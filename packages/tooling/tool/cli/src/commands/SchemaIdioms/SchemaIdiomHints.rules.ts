@@ -173,25 +173,24 @@ const isObjectExpression = (expression: Expression): expression is ObjectExpress
 
 const isCallExpression = (expression: Expression): expression is CallExpression => expression.type === "CallExpression"
 
-const isAlias: {
+/** A check of an expression that, under its brackets, is a name `named` accepts in the scope. */
+interface NameCheck {
   (scope: ScanScope): (expression: Expression) => boolean
   (expression: Expression, scope: ScanScope): boolean
-} = dual(2, (expression: Expression, scope: ScanScope): boolean => {
-  const node = unwrap(expression)
-  return node.type === syntaxNodeTypes.Identifier && HashSet.has(scope.aliases, node.name)
-})
+}
 
-const isIdentityComposer: {
-  (scope: ScanScope): (expression: Expression) => boolean
-  (expression: Expression, scope: ScanScope): boolean
-} = dual(2, (expression: Expression, scope: ScanScope): boolean => {
-  const node = unwrap(expression)
-  return (
-    node.type === syntaxNodeTypes.Identifier &&
-    Str.startsWith(IDENTITY_COMPOSER_PREFIX)(node.name) &&
-    scope.boundOnce(node.name)
-  )
-})
+/** The check of an expression that is a name `named` accepts in the scope. */
+const nameCheck = (named: (name: string, scope: ScanScope) => boolean): NameCheck =>
+  dual(2, (expression: Expression, scope: ScanScope): boolean => {
+    const node = unwrap(expression)
+    return node.type === syntaxNodeTypes.Identifier && named(node.name, scope)
+  })
+
+const isAlias = nameCheck((name, scope) => HashSet.has(scope.aliases, name))
+
+const isIdentityComposer = nameCheck(
+  (name, scope) => Str.startsWith(IDENTITY_COMPOSER_PREFIX)(name) && scope.boundOnce(name)
+)
 
 const calleeMember = (call: CallExpression): O.Option<readonly [object: Expression, name: string]> => {
   const callee = unwrap(call.callee)

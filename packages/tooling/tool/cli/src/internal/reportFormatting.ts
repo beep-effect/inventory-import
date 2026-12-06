@@ -92,3 +92,20 @@ export const plural: {
    */
   (count: number, one: string, many: string): string
 } = dual(3, (count: number, one: string, many: string): string => `${count} ${count === 1 ? one : many}`)
+
+/**
+ * Names in a sentence: `a`, `a and b`, `a, b and c`.
+ *
+ * **Example** (Naming three files)
+ *
+ * ```ts
+ * import { namesSaid } from "./reportFormatting.ts"
+ *
+ * namesSaid(["a.md", "b.md", "c.md"])
+ * // => "a.md, b.md and c.md"
+ * ```
+ *
+ * @category formatting
+ */
+export const namesSaid = (names: A.NonEmptyReadonlyArray<string>): string =>
+  names.length === 1 ? A.headNonEmpty(names) : `${A.join(A.initNonEmpty(names), ", ")} and ${A.lastNonEmpty(names)}`

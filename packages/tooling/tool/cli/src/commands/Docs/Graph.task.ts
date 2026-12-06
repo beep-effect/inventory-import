@@ -28,13 +28,17 @@ import type { RepoError } from "../../Cli.errors.ts"
 import { out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import type { Document, DocumentGraph } from "./Corpus.schema.ts"
-import { CorpusFolder, Edge, FileLine, Frontmatter, FrontmatterHolds, LinkTarget, RootPath } from "./Corpus.schema.ts"
+import {
+  CorpusFolder,
+  Edge,
+  Frontmatter,
+  FrontmatterHolds,
+  LinkTarget,
+  countKey,
+  documentFindingFields
+} from "./Corpus.schema.ts"
 import { Corpus } from "./Corpus.service.ts"
 import { DocumentTypeName } from "./DocumentType.schema.ts"
-
-const countKey = (description: string) => S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(S.annotateKey({ description }))
-const fileKey = RootPath.pipe(S.annotateKey({ description: "The document, from the repository's root" }))
-const lineKey = FileLine.pipe(S.annotateKey({ description: "The line, counted from 1 at the top of the file" }))
 
 /**
  * How many documents name one type
@@ -87,20 +91,7 @@ export const GraphFinding = S.TaggedUnion({
     external: countKey("How many links point outside the repository"),
     unparsed: countKey("How many frontmatter blocks are no YAML mapping")
   },
-  Unparsed: {
-    file: fileKey,
-    line: lineKey,
-    reason: S.NonEmptyString.pipe(S.annotateKey({ description: "Why the block is no YAML mapping" }))
-  },
-  Missing: {
-    file: fileKey,
-    line: lineKey,
-    written: S.NonEmptyString.pipe(S.annotateKey({ description: "The link's destination as written" }))
-  },
-  Unread: {
-    file: fileKey,
-    reason: S.NonEmptyString.pipe(S.annotateKey({ description: "Why it could not be read" }))
-  }
+  ...documentFindingFields
 }).pipe(
   $I.annotate("GraphFinding", { description: "What the corpus reader finds in the documents" }),
   withStatics((schema) => ({

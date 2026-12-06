@@ -29,13 +29,9 @@ import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import type { DocumentGraph } from "./Corpus.schema.ts"
-import { FileLine, RootPath } from "./Corpus.schema.ts"
+import { countKey, documentFindingFields } from "./Corpus.schema.ts"
 import { Corpus } from "./Corpus.service.ts"
 import { GraphFinding, graphFindings } from "./Graph.task.ts"
-
-const countKey = (description: string) => S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(S.annotateKey({ description }))
-const fileKey = RootPath.pipe(S.annotateKey({ description: "The document, from the repository's root" }))
-const lineKey = FileLine.pipe(S.annotateKey({ description: "The line, counted from 1 at the top of the file" }))
 
 /**
  * Frontmatter that is no YAML mapping or a link to nothing, refused; an unread document; or all held
@@ -48,20 +44,9 @@ const lineKey = FileLine.pipe(S.annotateKey({ description: "The line, counted fr
  * @category models
  */
 export const CorpusFinding = S.TaggedUnion({
-  NoMapping: {
-    file: fileKey,
-    line: lineKey,
-    reason: S.NonEmptyString.pipe(S.annotateKey({ description: "Why the block is no YAML mapping" }))
-  },
-  Missing: {
-    file: fileKey,
-    line: lineKey,
-    written: S.NonEmptyString.pipe(S.annotateKey({ description: "The link's destination as written" }))
-  },
-  Unread: {
-    file: fileKey,
-    reason: S.NonEmptyString.pipe(S.annotateKey({ description: "Why it could not be read" }))
-  },
+  NoMapping: documentFindingFields.Unparsed,
+  Missing: documentFindingFields.Missing,
+  Unread: documentFindingFields.Unread,
   Held: {
     documents: countKey("How many documents were read"),
     links: countKey("How many of their links name a path in the repository")
