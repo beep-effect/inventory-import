@@ -14,6 +14,7 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as Struct from "effect/Struct"
 
 import * as React from "react"
 import * as ReactDOMServer from "react-dom/server"
@@ -117,7 +118,7 @@ const shown: {
 it.effect(
   "renders a new change in the selected language and preserves the English on an older record",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-    const reader = Reader.make({ ...English.formatters.reader, tag: readerTags.preview })
+    const reader = Reader.make(Struct.assign(English.formatters.reader, { tag: readerTags.preview }))
     const words = wordsFor(Formatters.make(reader))
     const basis = O.getOrThrow(A.findFirst(decisionColumnsFor(words), (column) => column.id === "basis"))
     const current = yield* ChangeRecord.decodeEffect(typed)

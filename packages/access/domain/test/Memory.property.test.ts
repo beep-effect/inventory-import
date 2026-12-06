@@ -17,6 +17,7 @@ import * as Redacted from "effect/Redacted"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import { EmailToFind } from "@inventory/access-contract/People/values/EmailToFind.value"
@@ -91,7 +92,7 @@ describe("the access twin's initial state", () => {
       const made = AccessMemoryState.make({ ...seed, accounts })
       expect(made).toEqual({ ...empty, ...seed, accounts })
       const roundTripped = yield* AccessMemoryState.decodeEffect({
-        accounts: A.map(made.accounts, (account) => ({ ...account, email: Redacted.value(account.email) })),
+        accounts: A.map(made.accounts, (account) => Struct.assign(account, { email: Redacted.value(account.email) })),
         memberships: made.memberships
       })
       expect(roundTripped).toEqual(made)

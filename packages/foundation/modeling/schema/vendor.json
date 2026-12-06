@@ -477,8 +477,18 @@
     {
       "path": "test/SchemaUtils/defectDiagnostics.test.ts",
       "sourceSha256": "c46eb313a569278764cb20bce054fe78433da4cacbcf4202d78345d8370db1d0",
-      "sha256": "c46eb313a569278764cb20bce054fe78433da4cacbcf4202d78345d8370db1d0",
-      "rewrites": []
+      "sha256": "170bda0954e1d6642a4c48d56ac55a64508d7ed60b5340c7c1d2abb9eb559ba8",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "import * as S from \"effect/Schema\"; -> import * as S from \"effect/Schema\";\nimport * as Struct from \"effect/Struct\";",
+          "reason": "This repository's misused-spread law reads every committed code file, the vendored kit included: a value is copied with Struct.assign from effect/Struct, never a spread. Unnecessary once beep-effect's test does."
+        },
+        {
+          "change": "Failure.make({ operation: \"write\", ...defectDiagnostics(new Error(\"boom\")) }) -> Failure.make(Struct.assign({ operation: \"write\" }, defectDiagnostics(new Error(\"boom\"))))",
+          "reason": "As the patch above."
+        }
+      ]
     },
     {
       "path": "test/SchemaUtils/optionalDefect.test.ts",

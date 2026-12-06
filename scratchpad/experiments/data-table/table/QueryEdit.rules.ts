@@ -14,6 +14,7 @@ import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { getSomesStruct } from "@beep/utils/Option"
 
@@ -75,15 +76,17 @@ const withParts: {
       readonly within?: ReadonlyArray<WithinRange>
     }
   ): TableQuery =>
-    TableQuery.make({
-      ...query,
-      ...getSomesStruct({
-        where: O.fromNullishOr(parts.where),
-        orderBy: O.fromNullishOr(parts.orderBy),
-        search: O.fromNullishOr(parts.search),
-        within: O.fromNullishOr(parts.within)
-      })
-    })
+    TableQuery.make(
+      Struct.assign(
+        query,
+        getSomesStruct({
+          where: O.fromNullishOr(parts.where),
+          orderBy: O.fromNullishOr(parts.orderBy),
+          search: O.fromNullishOr(parts.search),
+          within: O.fromNullishOr(parts.within)
+        })
+      )
+    )
 )
 
 // -----------------------------------------------------------------------------
