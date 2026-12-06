@@ -11,11 +11,16 @@ import { useAtomMount, useAtomRefresh, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 
+import { ColumnPin } from "@beep/table-schema/TableView"
+
+import type { PeopleRow } from "@inventory/access-contract/People/values/PeopleRow.value"
 import { failureOf, sayError } from "@inventory/client/SayError.rules"
+import { HeldTable } from "@inventory/data-table/HeldTable.component"
+import type { DisplayColumn } from "@inventory/data-table/HeldTable.rules"
 import { hasRole } from "@inventory/kernel/Role"
-import { ListTable } from "@inventory/ui/ListTable.component"
 import {
   PageHeader,
   PageHeaderActions,
@@ -30,8 +35,9 @@ import { Button } from "@inventory/ui/components/button"
 
 import { actor as signedIn } from "../Session/Session.atoms.ts"
 import { AddPersonDialog } from "./AddPerson.component.tsx"
-import { people, peopleRows, remove, setRole } from "./People.atoms.ts"
-import { peopleColumns } from "./PeopleTable.atoms.ts"
+import { people, remove, setRole } from "./People.atoms.ts"
+import { adminPeopleBinding, peopleBinding } from "./PeopleTable.atoms.ts"
+import { peopleTable } from "./PeopleTable.data.ts"
 
 /** Who is in the organization and with what role. An admin adds people, changes roles and removes members here.
  *
@@ -45,7 +51,7 @@ export function PeoplePage() {
   // The two writes the list's cells make are mounted while the page is, so one under way is not let go.
   useAtomMount(setRole)
   useAtomMount(remove)
-  const columns = useAtomValue(peopleColumns)
+  const binding = admin ? adminPeopleBinding : peopleBinding
   const data = AsyncResult.value(list)
   const error = AsyncResult.isFailure(list) && !list.waiting ? failureOf(list.cause) : O.none()
   return (
@@ -90,24 +96,50 @@ export function PeoplePage() {
             onNone: () => (
               <TableSkeleton
                 caption="People in the organization"
-                columns={A.map(columns, (column) => ({
-                  label: O.some(column.label),
-                  ...R.getSomes({ width: column.width })
-                }))}
+                columns={Result.match(Result.all({ table: peopleTable, bound: binding }), {
+                  onFailure: () => [],
+                  onSuccess: ({ table, bound }) => {
+                    // In the places the table draws them: the name, the columns held at the start (the email), the
+                    // rest of the row's, then those held at the end (Remove).
+                    const labelled = (display: DisplayColumn<PeopleRow>) => ({
+                      label: O.some(display.label),
+                      width: display.width
+                    })
+                    const own = A.map(A.zip(table.columns, table.definition.columns), ([column, { opening }]) => ({
+                      label: O.some(column.label),
+                      ...R.getSomes({ width: opening.width })
+                    }))
+                    return A.flatten([
+                      A.take(own, 1),
+                      A.map(
+                        A.filter(bound.display, (display) => ColumnPin.is.Start(display.pin)),
+                        labelled
+                      ),
+                      A.drop(own, 1),
+                      A.map(
+                        A.filter(bound.display, (display) => !ColumnPin.is.Start(display.pin)),
+                        labelled
+                      )
+                    ])
+                  }
+                })}
               />
             ),
-            onSome: () => (
-              <ListTable
-                caption="People in the organization"
-                searchLabel="Search people"
-                columns={peopleColumns}
-                rows={peopleRows}
-                rowKey={({ person }) => person.memberId}
-                empty="Nobody is here yet."
-                updating={list.waiting}
-                urlState
-              />
-            )
+            onSome: () =>
+              Result.match(binding, {
+                // The table could not be read from People's row: said, never a guess at a table.
+                onFailure: () => <p role="alert">The people table could not be drawn. Reload the page.</p>,
+                onSuccess: (bound) => (
+                  // The gutters are the page's; the table fills what is left and scrolls inside its own frame.
+                  <div className="flex min-h-0 flex-1 flex-col px-4 pb-3 sm:px-9">
+                    <HeldTable
+                      key={bound.id}
+                      binding={bound}
+                      failed={<p role="alert">The people could not be shown. Reload the page.</p>}
+                    />
+                  </div>
+                )
+              })
           })
       })}
     </div>

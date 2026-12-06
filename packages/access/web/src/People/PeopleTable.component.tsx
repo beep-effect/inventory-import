@@ -1,15 +1,14 @@
 /**
- * The cells of the People list that draw more than a word: the name with "(you)", the email or "Not set", the role as
- * a choice for an admin, when they joined, and Remove with its question.
- *
- * **Gotchas**
- *
- * `PeopleTable.atoms.ts` calls each cell as a plain function while the list draws, so a cell here may not use a hook:
- * one that needs one draws a child component, as `AuditEventsTableWhenCell` draws `AuditEventsTableDate`.
+ * The cells of the People table that draw more than a word: the name with "(you)", the email or "Not set", the role as
+ * a choice for an admin, and Remove with its question. Each `…Cell` draws from what it is given, with no hook; the
+ * cell the table draws (`PeopleTableName`, `PeopleTableRole`, `PeopleTableEmail`, `PeopleTableRemove`) reads what its
+ * row's member needs from `PeopleCells.atoms.ts` and draws it. The role select and Remove are controls in their cells,
+ * never the table's cell editor: Tab reaches them, and the table stays a plain table.
  *
  * @packageDocumentation
  */
 
+import { useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
@@ -18,9 +17,11 @@ import * as S from "effect/Schema"
 import type * as React from "react"
 
 import type { Person } from "@inventory/access-contract/People/values/Person.value"
+import type { CellReadingProps } from "@inventory/data-table/NamedCell.rules"
+import type { MemberId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
 import { Role } from "@inventory/kernel/Role"
-import { when } from "@inventory/ui/Dates.rules"
+import type { DisplayName } from "@inventory/kernel/Text"
 import { NotSet } from "@inventory/ui/NotSet.component"
 import {
   AlertDialog,
@@ -38,6 +39,7 @@ import { NativeSelect, NativeSelectOption } from "@inventory/ui/components/nativ
 
 import { roleWords } from "../Access.data.ts"
 import { roleChoice } from "./People.rules.ts"
+import { personRowOf, removeCellOf, roleCellOf, youOf } from "./PeopleCells.atoms.ts"
 import type { PersonRow } from "./values/PersonRow.value.ts"
 
 const roles: ReadonlyArray<{ readonly value: Role; readonly label: string }> = A.map(Role.literals, (value) => ({
@@ -46,24 +48,39 @@ const roles: ReadonlyArray<{ readonly value: Role; readonly label: string }> = A
 }))
 
 /**
- * What the name cell takes: the person, and whether they are the one signed in.
+ * What the name cell takes: the name, and whether they are the one signed in.
  *
  * @category models
  */
-export type PeopleTableNameCellProps = { readonly person: Person; readonly you: boolean }
+export type PeopleTableNameCellProps = { readonly name: string; readonly you: boolean }
 
 /** A person's name. The signed-in person's own row says so: the role and Remove beside it act on themself.
  *
  * @category constructors
  */
-export function PeopleTableNameCell({ person, you }: PeopleTableNameCellProps) {
+export function PeopleTableNameCell({ name, you }: PeopleTableNameCellProps) {
   return you ? (
     <>
-      {person.name} <span className="font-normal text-muted-foreground">(you)</span>
+      {name} <span className="font-normal text-muted-foreground">(you)</span>
     </>
   ) : (
-    person.name
+    name
   )
+}
+
+/**
+ * What the table gives the name cell: the name, and the row's member.
+ *
+ * @category models
+ */
+export type PeopleTableNameProps = CellReadingProps<DisplayName, { readonly memberId: MemberId }>
+
+/** The name column's cell: the name, with "(you)" on the signed-in person's own row.
+ *
+ * @category constructors
+ */
+export function PeopleTableName({ value, fields }: PeopleTableNameProps) {
+  return <PeopleTableNameCell name={value} you={useAtomValue(youOf(fields.memberId))} />
 }
 
 /**
@@ -78,7 +95,33 @@ export type PeopleTableEmailCellProps = PersonRow
  * @category constructors
  */
 export function PeopleTableEmailCell({ person }: PeopleTableEmailCellProps) {
-  return O.match(person.email, { onNone: (): React.ReactNode => <NotSet />, onSome: Redacted.value })
+  return O.match(person.email, {
+    onNone: (): React.ReactNode => <NotSet />,
+    // Whole on hover, where the column cuts it short.
+    onSome: (email) => (
+      <span className="block truncate" title={Redacted.value(email)}>
+        {Redacted.value(email)}
+      </span>
+    )
+  })
+}
+
+/**
+ * What the email column's cell takes: the row's member.
+ *
+ * @category models
+ */
+export type PeopleTableEmailProps = { readonly memberId: MemberId }
+
+/** The email column's cell: the member's email, or "Not set".
+ *
+ * @category constructors
+ */
+export function PeopleTableEmail({ memberId }: PeopleTableEmailProps) {
+  return O.match(useAtomValue(personRowOf(memberId)), {
+    onNone: (): React.ReactNode => <NotSet />,
+    onSome: (row) => <PeopleTableEmailCell {...row} />
+  })
 }
 
 /**
@@ -122,18 +165,21 @@ export function PeopleTableRoleCell({ person, saving, admin, onRole }: PeopleTab
 }
 
 /**
- * What the joined cell takes: its row.
+ * What the table gives the role cell: the role, and the row's member.
  *
  * @category models
  */
-export type PeopleTableJoinedCellProps = PersonRow
+export type PeopleTableRoleProps = CellReadingProps<Role, { readonly memberId: MemberId }>
 
-/** When a person joined, or "Not set".
+/** The role column's cell: a choice for an admin, of anyone with an email; the role's word for everyone else.
  *
  * @category constructors
  */
-export function PeopleTableJoinedCell({ person }: PeopleTableJoinedCellProps) {
-  return O.match(person.joinedAt, { onNone: (): React.ReactNode => <NotSet />, onSome: when })
+export function PeopleTableRole({ value, fields }: PeopleTableRoleProps) {
+  return O.match(useAtomValue(roleCellOf(fields.memberId)), {
+    onNone: (): React.ReactNode => roleWords[value],
+    onSome: (props) => <PeopleTableRoleCell {...props} />
+  })
 }
 
 /**
@@ -174,4 +220,22 @@ export function PeopleTableRemoveCell({ person, actor, onRemove }: PeopleTableRe
       </AlertDialogContent>
     </AlertDialog>
   )
+}
+
+/**
+ * What the Remove column's cell takes: the row's member.
+ *
+ * @category models
+ */
+export type PeopleTableRemoveProps = { readonly memberId: MemberId }
+
+/** The Remove column's cell, which only an admin's table has.
+ *
+ * @category constructors
+ */
+export function PeopleTableRemove({ memberId }: PeopleTableRemoveProps) {
+  return O.match(useAtomValue(removeCellOf(memberId)), {
+    onNone: () => null,
+    onSome: (props) => <PeopleTableRemoveCell {...props} />
+  })
 }

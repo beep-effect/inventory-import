@@ -1,98 +1,99 @@
 /**
- * The People list's columns, for the person signed in: an admin's Role is a choice and their rows have Remove.
+ * The People table's bindings: its rows, read from the people list, its words, and the two columns the screen draws
+ * beside the row's own (the email, and Remove, which only an admin's table has).
  *
  * @packageDocumentation
  */
 
-import * as DateTime from "effect/DateTime"
-import * as O from "effect/Option"
-import * as Redacted from "effect/Redacted"
+import * as A from "effect/Array"
+import * as Result from "effect/Result"
 import * as Atom from "effect/reactivity/Atom"
 
-import type { Person } from "@inventory/access-contract/People/values/Person.value"
-import { hasRole } from "@inventory/kernel/Role"
-import { when } from "@inventory/ui/Dates.rules"
-import type { ListColumn } from "@inventory/ui/ListTable.component"
+import * as React from "react"
 
-import { roleWords } from "../Access.data.ts"
-import { actor as signedIn } from "../Session/Session.atoms.ts"
-import { changeRole, remove } from "./People.atoms.ts"
-import {
-  PeopleTableEmailCell,
-  PeopleTableJoinedCell,
-  PeopleTableNameCell,
-  PeopleTableRemoveCell,
-  PeopleTableRoleCell
-} from "./PeopleTable.component.tsx"
-import type { PersonRow } from "./values/PersonRow.value.ts"
+import { PeopleRow } from "@inventory/access-contract/People/values/PeopleRow.value"
+import { readerLanguage } from "@inventory/client/Reader.atoms"
+import { heldTableOf } from "@inventory/data-table/HeldTable.atoms"
+import type { DisplayColumn, HeldTableWords } from "@inventory/data-table/HeldTable.rules"
+
+import { people, peopleRows } from "./People.atoms.ts"
+import { PeopleTableEmail, PeopleTableRemove } from "./PeopleTable.component.tsx"
+import { peopleTable } from "./PeopleTable.data.ts"
 
 /**
- * The list's columns, for the person signed in: an admin's Role is a choice and their rows have Remove. The cells
- * write through the registry they are read in, so the columns are made again only when the person signed in changes.
+ * The rows of the People table, one for each person the list shows, with each optimistic change on top.
  *
  * @category getters
  */
-export const peopleColumns = Atom.readable((get): ReadonlyArray<ListColumn<PersonRow>> => {
-  const actor = get(signedIn)
-  const admin = O.exists(actor, (member) => hasRole(member.role, "admin"))
-  const registry = get.registry
-  const removePerson = (person: Person) => registry.set(remove, person)
-  return [
-    {
-      title: O.none(),
-      id: "name",
-      label: "Name",
-      width: O.some(280),
-      value: O.some(({ person }) => person.name),
-      // The signed-in person's own row says so: the role and Remove beside it act on themself.
-      cell: O.some(({ person }) =>
-        PeopleTableNameCell({ person, you: O.exists(actor, (member) => person.memberId === member.id) })
-      )
-    },
-    {
-      width: O.none(),
-      id: "email",
-      label: "Email",
-      value: O.some(({ person }) => O.match(person.email, { onNone: () => "", onSome: Redacted.value })),
-      cell: O.some(PeopleTableEmailCell),
-      title: O.some(({ person }) => O.match(person.email, { onNone: () => "Not set", onSome: Redacted.value })),
-      blank: ({ person }) => O.isNone(person.email)
-    },
-    {
-      title: O.none(),
-      id: "role",
-      label: "Role",
-      width: O.some(260),
-      // Admin, Editor, Viewer: in the order of what each may do, and alphabetical too.
-      value: O.some(({ person }) => roleWords[person.role]),
-      facet: true,
-      cell: O.some(({ person, saving }) =>
-        PeopleTableRoleCell({ person, saving, admin, onRole: (role) => changeRole(registry)(person, role) })
-      )
-    },
-    {
-      id: "joined",
-      label: "Joined",
-      width: O.some(190),
-      // Sorted by the moment itself, as ISO text.
-      value: O.some(({ person }) => O.match(person.joinedAt, { onNone: () => "", onSome: DateTime.formatIso })),
-      searchable: false,
-      cell: O.some(PeopleTableJoinedCell),
-      title: O.some(({ person }) => O.match(person.joinedAt, { onNone: () => "Not set", onSome: when })),
-      blank: ({ person }) => O.isNone(person.joinedAt)
-    },
-    ...(admin
-      ? [
-          {
-            title: O.none(),
-            value: O.none(),
-            id: "actions",
-            label: "Remove",
-            width: O.some(120),
-            end: true,
-            cell: O.some(({ person }: PersonRow) => PeopleTableRemoveCell({ person, actor, onRemove: removePerson }))
-          }
-        ]
-      : [])
-  ]
-})
+export const peopleTableRows = Atom.readable((get): ReadonlyArray<PeopleRow> =>
+  A.map(get(peopleRows), ({ person }) =>
+    PeopleRow.make({ memberId: person.memberId, name: person.name, role: person.role, joined: person.joinedAt })
+  )
+)
+
+// The list is being asked again: the search box shows it is working.
+const working = Atom.map(people, (list) => list.waiting)
+
+// The email, drawn by the screen: an email is redacted, and the table reads no redacted value. Held at the start
+// beside the name, so it stays the second column.
+const emailColumn: DisplayColumn<PeopleRow> = {
+  id: "email",
+  label: "Email",
+  width: 280,
+  pin: "Start",
+  cell: (row) => React.createElement(PeopleTableEmail, { memberId: row.memberId }),
+  blank: () => false
+}
+
+// Remove, which asks first: only an admin's table has it, held at the end.
+const removeColumn: DisplayColumn<PeopleRow> = {
+  id: "actions",
+  label: "Remove",
+  width: 120,
+  pin: "End",
+  cell: (row) => React.createElement(PeopleTableRemove, { memberId: row.memberId }),
+  blank: () => false
+}
+
+const peopleWords: HeldTableWords = {
+  noun: { one: "person", many: "people" },
+  search: "Search people",
+  noneMatch: "Nothing matches these filters.",
+  noneMatchSearch: { before: "Nothing matches “", after: "”", withFilters: " with these filters", end: "." },
+  clearSearch: "Clear the search",
+  none: "Nobody is here yet."
+}
+
+// The page's gutters and the table's frame: what the table cannot use of the page beside its columns, as on Items.
+const aroundTable = 74
+
+const bindingWith = (display: ReadonlyArray<DisplayColumn<PeopleRow>>) =>
+  Result.map(peopleTable, (table) =>
+    heldTableOf({
+      id: "people",
+      label: "People in the organization",
+      table,
+      rows: peopleTableRows,
+      locale: readerLanguage,
+      around: aroundTable,
+      words: peopleWords,
+      display,
+      // The list had pages: a link that names one is set aside with a note, and the rest of it is read.
+      pageKeys: ["page", "perPage"],
+      working
+    })
+  )
+
+/**
+ * The People table as anyone but an admin sees it: no Remove.
+ *
+ * @category constants
+ */
+export const peopleBinding = bindingWith([emailColumn])
+
+/**
+ * The People table as an admin sees it: Remove at the end of each row.
+ *
+ * @category constants
+ */
+export const adminPeopleBinding = bindingWith([emailColumn, removeColumn])

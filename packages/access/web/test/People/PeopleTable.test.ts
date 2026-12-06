@@ -1,0 +1,91 @@
+import { describe, expect, it } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
+import * as A from "effect/Array"
+import * as O from "effect/Option"
+import * as Result from "effect/Result"
+import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+
+import { vi } from "vitest"
+
+import { PeopleRow } from "@inventory/access-contract/People/values/PeopleRow.value"
+import { adminPeopleBinding, peopleBinding } from "@inventory/access-web/People/PeopleTable.atoms"
+import { peopleDefinition, peopleKit, peopleMetadata, peopleTable } from "@inventory/access-web/People/PeopleTable.data"
+import { checkDefinition, marksAnEdit } from "@inventory/data-table/Definition.rules"
+import { MemberId } from "@inventory/kernel/Ids"
+import { address } from "@inventory/ui/Route.atoms"
+
+// The table opens at the page's width, read from the window and the sidebar's cookie: a desk's 1440 pixels here.
+vi.hoisted(() => {
+  vi.stubGlobal("document", { cookie: "" })
+  vi.stubGlobal("window", Object.assign(new EventTarget(), { innerWidth: 1440 }))
+})
+
+describe("People's table, read from the annotation on its row", () => {
+  it("is a definition the check finds no problem with", () => {
+    const checked = Result.flatMap(
+      Result.all({ definition: peopleDefinition, metadata: peopleMetadata }),
+      ({ definition, metadata }) => checkDefinition(definition, metadata, peopleKit)
+    )
+    assertTrue(Result.isSuccess(checked))
+  })
+
+  it("opens with today's columns, words and order", () => {
+    assertTrue(Result.isSuccess(peopleTable))
+    const table = peopleTable.success
+    expect(A.map(table.columns, ({ property, label }) => [property.name, label])).toEqual([
+      ["name", "Name"],
+      ["role", "Role"],
+      ["joined", "Joined"]
+    ])
+    expect(A.map(table.definition.columns, ({ opening }) => [opening.width, opening.pin])).toEqual([
+      [O.some(280), "Start"],
+      [O.some(260), "None"],
+      [O.some(190), "None"]
+    ])
+    expect(table.definition.opening.quickFacets).toEqual(["role"])
+    expect(table.definition.opening.order).toEqual([])
+    // The email and Remove are drawn by the screen, the email second as today, Remove only in an admin's table.
+    const displayed = (binding: typeof peopleBinding) =>
+      Result.map(binding, ({ display }) => A.map(display, ({ id, label, pin }) => [id, label, pin]))
+    expect(displayed(peopleBinding)).toEqual(Result.succeed([["email", "Email", "Start"]]))
+    expect(displayed(adminPeopleBinding)).toEqual(
+      Result.succeed([
+        ["email", "Email", "Start"],
+        ["actions", "Remove", "End"]
+      ])
+    )
+  })
+
+  it("reads only: no column edits, and neither table offers editing in its cells", () => {
+    assertTrue(Result.isSuccess(peopleTable))
+    expect(marksAnEdit(peopleTable.success.definition.columns)).toBe(false)
+    expect(A.dedupe(A.map(peopleTable.success.definition.columns, ({ access }) => access))).toEqual(["Reads"])
+    for (const binding of [peopleBinding, adminPeopleBinding]) {
+      assertTrue(Result.isSuccess(binding))
+      expect(O.isNone(binding.success.edit)).toBe(true)
+    }
+  })
+
+  it("sets aside a link's page with a note and reads the rest of the link", () => {
+    assertTrue(Result.isSuccess(peopleBinding))
+    const binding = peopleBinding.success
+    const registry = AtomRegistry.make({ initialValues: [[address, "/people?page=2&perPage=50&search=sam"]] })
+    expect(registry.get(binding.query).search).toBe("sam")
+    expect(registry.get(binding.refused)).toEqual([
+      'page: "2" names a page, and the list no longer has pages',
+      'perPage: "50" names a page, and the list no longer has pages'
+    ])
+    // A link that names no page says nothing.
+    const plain = AtomRegistry.make({ initialValues: [[address, "/people?search=sam"]] })
+    expect(plain.get(binding.refused)).toEqual([])
+  })
+
+  it("holds one row for each person, keyed by the member", () => {
+    assertTrue(Result.isSuccess(peopleBinding))
+    expect(
+      peopleBinding.success.rowKey(
+        PeopleRow.make({ memberId: MemberId.make("mem_sam"), name: "Sam", role: "viewer", joined: O.none() })
+      )
+    ).toBe("mem_sam")
+  })
+})

@@ -1,0 +1,69 @@
+/**
+ * The People table's definition, read from the annotation on its row (`PeopleRow`), checked against the row and the
+ * People kit: the floor's cells and offers, with the name and the role drawn by People's own cells.
+ *
+ * @packageDocumentation
+ */
+
+import * as Result from "effect/Result"
+
+import { TableKeep } from "@beep/table-schema/TableAddress"
+
+import { PeopleRow } from "@inventory/access-contract/People/values/PeopleRow.value"
+import { checkDefinition } from "@inventory/data-table/Definition.rules"
+import { floorKit } from "@inventory/data-table/FloorKit.data"
+import { Kit } from "@inventory/data-table/Kit.rules"
+import { Metadata } from "@inventory/data-table/Metadata.rules"
+import { NamedCell } from "@inventory/data-table/NamedCell.rules"
+import { withDefinition } from "@inventory/data-table/Table.rules"
+import { definitionFromAnnotations } from "@inventory/data-table/TableAnnotations.rules"
+import { MemberId } from "@inventory/kernel/Ids"
+import { Role } from "@inventory/kernel/Role"
+import { DisplayName } from "@inventory/kernel/Text"
+
+import { roleWords } from "../Access.data.ts"
+import { PeopleTableName, PeopleTableRole } from "./PeopleTable.component.tsx"
+
+/**
+ * The floor, with the cells People's row names: the name with "(you)", and the role, a choice for an admin, read in
+ * its words wherever a value is said (the quick filter, the filter menu, the search).
+ *
+ * @category constants
+ */
+export const peopleKit = Kit.withCells(floorKit, {
+  PersonName: NamedCell.reading({ memberId: MemberId }, DisplayName, PeopleTableName),
+  PersonRole: NamedCell.reading({ memberId: MemberId }, Role, PeopleTableRole, (role) => roleWords[role])
+})
+
+/**
+ * Where People keeps its search, order and filters: in the address, as the list kept them, under no prefix.
+ *
+ * @category constants
+ */
+export const peopleKeep = TableKeep.cases.Address.make({ prefix: "" })
+
+/**
+ * The row as the table reads it: the member's id its key, the name its title.
+ *
+ * @category constants
+ */
+export const peopleMetadata = Metadata.fromSchema(PeopleRow, peopleKit.valueTypes, {
+  primaryKey: "memberId",
+  titleProperty: "name"
+})
+
+/**
+ * The table People opens with, as its row declares it.
+ *
+ * @category constants
+ */
+export const peopleDefinition = definitionFromAnnotations(PeopleRow, peopleKeep)
+
+/**
+ * The checked table: the annotation read, then checked against the row and the kit.
+ *
+ * @category constants
+ */
+export const peopleTable = Result.flatMap(peopleDefinition, (definition) =>
+  withDefinition(peopleMetadata, peopleKit, (metadata) => checkDefinition(definition, metadata, peopleKit))
+)
