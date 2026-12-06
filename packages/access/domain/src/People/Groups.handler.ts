@@ -7,6 +7,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
@@ -24,6 +25,7 @@ import { DefinedRole as DefinedRoleSchema } from "@inventory/access-contract/Peo
 import type { Team } from "@inventory/access-contract/People/values/Team.value"
 import { TeamId } from "@inventory/access-contract/People/values/Team.value"
 import type { Forbidden } from "@inventory/kernel/AccessError"
+import type { Activity } from "@inventory/kernel/Activity"
 import { CurrentActor, requireRole } from "@inventory/kernel/Actor"
 import type { MemberId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
@@ -57,19 +59,35 @@ const teamAndPerson = Effect.fnUntraced(function* (input: {
   return { team: team.value.name, name: person.value.name }
 })
 
-const lineFor = (actor: Member, record: { readonly action: string; readonly detail: string }) =>
-  activityLine({ actor, action: record.action, detail: record.detail })
+/** What one activity line says was done. */
+interface LineRecord {
+  readonly action: string
+  readonly detail: string
+}
 
-const teamNamed = Effect.fnUntraced(function* (
-  actor: Member,
-  id: TeamId
-): Effect.fn.Return<Team, GroupNotFound | StorageUnavailable, GroupStore> {
-  const store = yield* GroupStore
-  const teams = yield* store.listTeams(actor.organizationId)
-  const current = A.findFirst(teams, (team) => team.id === id)
-  if (O.isNone(current)) return yield* missingTeam
-  return current.value
-})
+const lineFor: {
+  (record: LineRecord): (actor: Member) => Effect.Effect<Activity, never, SecureRandom.SecureRandom>
+  (actor: Member, record: LineRecord): Effect.Effect<Activity, never, SecureRandom.SecureRandom>
+} = dual(2, (actor: Member, record: LineRecord): Effect.Effect<Activity, never, SecureRandom.SecureRandom> =>
+  activityLine({ actor, action: record.action, detail: record.detail })
+)
+
+const teamNamed: {
+  (id: TeamId): (actor: Member) => Effect.Effect<Team, GroupNotFound | StorageUnavailable, GroupStore>
+  (actor: Member, id: TeamId): Effect.Effect<Team, GroupNotFound | StorageUnavailable, GroupStore>
+} = dual(
+  2,
+  Effect.fnUntraced(function* (
+    actor: Member,
+    id: TeamId
+  ): Effect.fn.Return<Team, GroupNotFound | StorageUnavailable, GroupStore> {
+    const store = yield* GroupStore
+    const teams = yield* store.listTeams(actor.organizationId)
+    const current = A.findFirst(teams, (team) => team.id === id)
+    if (O.isNone(current)) return yield* missingTeam
+    return current.value
+  })
+)
 
 /**
  * The organization's teams.
