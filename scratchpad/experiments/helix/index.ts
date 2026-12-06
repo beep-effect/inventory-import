@@ -113,9 +113,10 @@ export function canonicalizeJson(value: unknown): unknown {
   if (A.isArray(value)) return A.map(value, canonicalizeJson)
   if (value === null || typeof value !== "object") return value
   return R.fromEntries(
-    R.toEntries(value)
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([key, entry]) => [key, canonicalizeJson(entry)])
+    pipe(
+      R.toEntries(value).sort(([a], [b]) => a.localeCompare(b)),
+      A.map(([key, entry]) => [key, canonicalizeJson(entry)])
+    )
   )
 }
 
