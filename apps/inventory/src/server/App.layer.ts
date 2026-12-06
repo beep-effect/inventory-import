@@ -154,6 +154,9 @@ export const makeRoutes = <E, R>(options: {
     Layer.provide(HttpApiMiddleware.layerProblemDetails({ includeDetails: true }))
   )
 
+/** What the MCP item list gives, as the access host declares it. */
+type McpItemSourceShape = McpItemSource["Service"]
+
 /**
  * The catalog's items as the MCP list, over whatever provides `ImportStore`.
  *
@@ -163,19 +166,16 @@ export const McpItemSourceLive = Layer.effect(
   McpItemSource,
   Effect.gen(function* () {
     const imports = yield* ImportStore
-    return {
-      list: (organizationId: OrganizationId) =>
-        imports.items(organizationId).pipe(
-          Effect.flatMap((rows) =>
-            StoredItem.Collection.encodeEffect(rows).pipe(
-              Effect.flatMap(S.decodeEffect(S.Array(S.Json))),
-              Effect.catch(() =>
-                Effect.die(Invariant.make({ message: "A stored item did not encode as JSON for MCP" }))
-              )
-            )
+    const list: McpItemSourceShape["list"] = (organizationId: OrganizationId) =>
+      imports.items(organizationId).pipe(
+        Effect.flatMap((rows) =>
+          StoredItem.Collection.encodeEffect(rows).pipe(
+            Effect.flatMap(S.decodeEffect(S.Array(S.Json))),
+            Effect.catch(() => Effect.die(Invariant.make({ message: "A stored item did not encode as JSON for MCP" })))
           )
         )
-    }
+      )
+    return McpItemSource.of({ list })
   }).pipe(Effect.withSpan("App.mcpItems"))
 )
 

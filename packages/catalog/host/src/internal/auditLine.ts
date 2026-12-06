@@ -124,12 +124,12 @@ export declare namespace ActivityLine {
 }
 
 /**
- * The operator's name while this session is signed in as the person, or null when the person signed in.
+ * The operator's name while this session is signed in as the person, or none when the person signed in.
  *
  * @category programs
  */
-export const actingOperatorName: Effect.Effect<string | null> = Effect.serviceOption(ActingOperator).pipe(
-  Effect.map(O.match({ onNone: () => null, onSome: (acting) => acting.name }))
+export const actingOperatorName: Effect.Effect<O.Option<string>> = Effect.serviceOption(ActingOperator).pipe(
+  Effect.map(O.map((acting) => acting.name))
 )
 
 interface ActivityWho {
@@ -147,19 +147,19 @@ interface ActivityWhat {
   readonly fact: SQL | SQL.Aliased
 }
 
-const columnsOf = (line: ActivityWho, rest: ActivityWhat) => ({
-  id: sql`${line.activity}`.as("id"),
-  organizationId: sql`${line.org}`.as("organizationId"),
-  actorId: sql`${line.actor}`.as("actorId"),
-  actorName: sql`${line.name}`.as("actorName"),
-  operator: sql`${line.operator}`.as("operator"),
-  action: rest.action,
-  detail: rest.detail,
-  createdAt: sql`${line.at}`.as("createdAt"),
-  fact: rest.fact
-})
-
-type ActivityColumns = ReturnType<typeof columnsOf>
+// A type literal, not an interface: Drizzle's select takes a record with an index signature, which only a type
+// literal is given implicitly.
+type ActivityColumns = {
+  readonly id: SQL.Aliased
+  readonly organizationId: SQL.Aliased
+  readonly actorId: SQL.Aliased
+  readonly actorName: SQL.Aliased
+  readonly operator: SQL.Aliased
+  readonly action: SQL | SQL.Aliased
+  readonly detail: SQL | SQL.Aliased
+  readonly createdAt: SQL.Aliased
+  readonly fact: SQL | SQL.Aliased
+}
 
 /**
  * The activity columns every catalog insert shares: who, the operator beside them, and what happened.
@@ -214,7 +214,17 @@ export const activityColumns: {
    * ```
    */
   (line: ActivityWho, rest: ActivityWhat): ActivityColumns
-} = dual(2, columnsOf)
+} = dual(2, (line: ActivityWho, rest: ActivityWhat): ActivityColumns => ({
+  id: sql`${line.activity}`.as("id"),
+  organizationId: sql`${line.org}`.as("organizationId"),
+  actorId: sql`${line.actor}`.as("actorId"),
+  actorName: sql`${line.name}`.as("actorName"),
+  operator: sql`${line.operator}`.as("operator"),
+  action: rest.action,
+  detail: rest.detail,
+  createdAt: sql`${line.at}`.as("createdAt"),
+  fact: rest.fact
+}))
 
 /**
  * The two original columns of a historical line, or the code of the fact recorded today.
