@@ -26,7 +26,6 @@ import * as Process from "node:process"
 import * as A from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
 import * as Cause from "effect/Cause"
-import * as Config from "effect/Config"
 import * as Console from "effect/Console"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
@@ -64,7 +63,7 @@ import {
   runSentence
 } from "./CheckRecord.schema.ts"
 import { CheckRunFailed } from "./CheckSummary.schema.ts"
-import { HostBudget } from "./HostBudget.service.ts"
+import { HostBudget, setVariable } from "./HostBudget.service.ts"
 import type { MeterWindow } from "./ProcessMeter.service.ts"
 import { ProcessMeter } from "./ProcessMeter.service.ts"
 import { ProcessTable } from "./ProcessTable.service.ts"
@@ -165,23 +164,15 @@ interface RecorderEnvironment {
   readonly home: O.Option<string>
 }
 
-/** A variable's value when it is set and not empty; none when it is not, or cannot be read. */
-const variable = (name: string) =>
-  Config.String(name).pipe(
-    Config.option,
-    Effect.map(O.filter(Str.isNonEmpty)),
-    Effect.orElseSucceed(() => O.none<string>())
-  )
-
 /** The environment a run starts in, as far as the recorder reads it. */
 const environment: Effect.Effect<RecorderEnvironment> = Effect.all(
   {
-    recordedBy: variable(recordedByVariable),
-    record: variable(recordVariable),
-    label: variable(labelVariable),
-    ci: variable("CI"),
-    cacheHome: variable("XDG_CACHE_HOME"),
-    home: variable("HOME")
+    recordedBy: setVariable(recordedByVariable),
+    record: setVariable(recordVariable),
+    label: setVariable(labelVariable),
+    ci: setVariable("CI"),
+    cacheHome: setVariable("XDG_CACHE_HOME"),
+    home: setVariable("HOME")
   },
   { concurrency: 1 }
 )

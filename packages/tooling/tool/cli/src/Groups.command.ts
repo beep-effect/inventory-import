@@ -64,6 +64,45 @@ const recorderLayer = (loaded: Effect.Success<typeof recording>) =>
     Layer.provideMerge(loaded.table.ProcessTable.layer)
   )
 
+/** The services a pull request's commands run with: GitHub, the merge gate's checks, a session's sources, a checkout. */
+const pullRequestModules = {
+  checkedOut: Effect.promise(() => import("./commands/Pr/CheckedOut.service.ts")),
+  gitHub: Effect.promise(() => import("./commands/Pr/GitHub.service.ts")),
+  mergeGitHub: Effect.promise(() => import("./commands/Pr/MergeGitHub.service.ts")),
+  mergeCheck: Effect.promise(() => import("./commands/Pr/MergeCheck.service.ts")),
+  sources: Effect.promise(() => import("./commands/Pr/SessionSources.service.ts"))
+}
+
+/** The layers of the pull request's services, once loaded. */
+const pullRequestLayers = (loaded: {
+  readonly [K in keyof typeof pullRequestModules]: Effect.Success<(typeof pullRequestModules)[K]>
+}) =>
+  [
+    loaded.gitHub.GitHubLive,
+    loaded.mergeGitHub.MergeGitHubLive,
+    loaded.mergeCheck.MergeCheckLive,
+    loaded.sources.SessionSourcesLive,
+    loaded.checkedOut.CheckedOutLive
+  ] as const
+
+/** The services `vendor alchemy` runs with: the library's registry over fetch, deflate and the refusing proxy. */
+const alchemyModules = {
+  registry: Effect.promise(() => import("./commands/Alchemy/AlchemyRegistry.service.ts")),
+  deflate: Effect.promise(() => import("./commands/Alchemy/Deflate.service.ts")),
+  proxy: Effect.promise(() => import("./commands/Alchemy/RefusingProxy.service.ts")),
+  fetchClient: Effect.promise(() => import("effect/http/FetchHttpClient"))
+}
+
+/** The layers of the library's services, once loaded. */
+const alchemyLayers = (loaded: {
+  readonly [K in keyof typeof alchemyModules]: Effect.Success<(typeof alchemyModules)[K]>
+}) =>
+  [
+    loaded.registry.AlchemyRegistry.layer.pipe(Layer.provide(loaded.fetchClient.layer)),
+    loaded.deflate.Deflate.layer,
+    loaded.proxy.RefusingProxy.layer
+  ] as const
+
 /** The guard a run starts beside each child it must not outlive, loaded for a group whose commands run such children. */
 const guarding = Effect.promise(() => import("./commands/Guard/RunGuard.service.ts"))
 
@@ -89,15 +128,8 @@ const whole = (call: Call) =>
       host: Effect.promise(() => import("./commands/Check/HostBudget.service.ts")),
       workstation: Effect.promise(() => import("./commands/Infra/Workstation.service.ts")),
       vitest: Effect.promise(() => import("./commands/Mutants/Vitest.service.ts")),
-      checkedOut: Effect.promise(() => import("./commands/Pr/CheckedOut.service.ts")),
-      gitHub: Effect.promise(() => import("./commands/Pr/GitHub.service.ts")),
-      mergeGitHub: Effect.promise(() => import("./commands/Pr/MergeGitHub.service.ts")),
-      mergeCheck: Effect.promise(() => import("./commands/Pr/MergeCheck.service.ts")),
-      sources: Effect.promise(() => import("./commands/Pr/SessionSources.service.ts")),
-      registry: Effect.promise(() => import("./commands/Alchemy/AlchemyRegistry.service.ts")),
-      deflate: Effect.promise(() => import("./commands/Alchemy/Deflate.service.ts")),
-      proxy: Effect.promise(() => import("./commands/Alchemy/RefusingProxy.service.ts")),
-      fetchClient: Effect.promise(() => import("effect/http/FetchHttpClient")),
+      ...pullRequestModules,
+      ...alchemyModules,
       secrets: Effect.promise(() => import("./commands/Secrets/SecretCapture.service.ts")),
       leftoverHost: Effect.promise(() => import("./commands/Leftovers/LeftoverHost.service.ts")),
       signals: Effect.promise(() => import("./commands/Check/ProcessSignals.service.ts")),
@@ -111,14 +143,8 @@ const whole = (call: Call) =>
         Layer.mergeAll(
           loaded.workstation.Workstation.layer,
           loaded.vitest.Vitest.layer,
-          loaded.gitHub.GitHubLive,
-          loaded.mergeGitHub.MergeGitHubLive,
-          loaded.mergeCheck.MergeCheckLive,
-          loaded.sources.SessionSourcesLive,
-          loaded.checkedOut.CheckedOutLive,
-          loaded.registry.AlchemyRegistry.layer.pipe(Layer.provide(loaded.fetchClient.layer)),
-          loaded.deflate.Deflate.layer,
-          loaded.proxy.RefusingProxy.layer,
+          ...pullRequestLayers(loaded),
+          ...alchemyLayers(loaded),
           loaded.secrets.secretCaptureLive,
           loaded.leftoverHost.LeftoverHost.layer.pipe(Layer.provide(loaded.recording.table.ProcessTable.layer)),
           loaded.signals.ProcessSignals.layer,
@@ -357,11 +383,7 @@ const groups = {
       Effect.all(
         {
           pr: Effect.promise(() => import("./commands/Pr/Pr.command.ts")),
-          checkedOut: Effect.promise(() => import("./commands/Pr/CheckedOut.service.ts")),
-          gitHub: Effect.promise(() => import("./commands/Pr/GitHub.service.ts")),
-          mergeGitHub: Effect.promise(() => import("./commands/Pr/MergeGitHub.service.ts")),
-          mergeCheck: Effect.promise(() => import("./commands/Pr/MergeCheck.service.ts")),
-          sources: Effect.promise(() => import("./commands/Pr/SessionSources.service.ts")),
+          ...pullRequestModules,
           host: Effect.promise(() => import("./commands/Check/HostBudget.service.ts")),
           table: Effect.promise(() => import("./commands/Check/ProcessTable.service.ts")),
           guarding,
@@ -372,11 +394,7 @@ const groups = {
       (loaded) =>
         given(
           Layer.mergeAll(
-            loaded.gitHub.GitHubLive,
-            loaded.mergeGitHub.MergeGitHubLive,
-            loaded.mergeCheck.MergeCheckLive,
-            loaded.sources.SessionSourcesLive,
-            loaded.checkedOut.CheckedOutLive,
+            ...pullRequestLayers(loaded),
             // The steps and turbo runs of this group (`pr ready` runs the whole preflight) are guarded; a group that
             // reaches `prePushProcess` or `checkRunIn` and does not provide `RunGuard` runs them unguarded.
             loaded.guarding.RunGuard.layer.pipe(Layer.provide(loaded.table.ProcessTable.layer))
@@ -434,22 +452,15 @@ const groups = {
       Effect.all(
         {
           vendor: Effect.promise(() => import("./commands/Vendor/Vendor.command.ts")),
-          registry: Effect.promise(() => import("./commands/Alchemy/AlchemyRegistry.service.ts")),
-          deflate: Effect.promise(() => import("./commands/Alchemy/Deflate.service.ts")),
-          proxy: Effect.promise(() => import("./commands/Alchemy/RefusingProxy.service.ts")),
-          fetchClient: Effect.promise(() => import("effect/http/FetchHttpClient")),
+          ...alchemyModules,
           repo
         },
         { concurrency: 1 }
       ),
       (loaded) =>
-        given(
-          Layer.mergeAll(
-            loaded.registry.AlchemyRegistry.layer.pipe(Layer.provide(loaded.fetchClient.layer)),
-            loaded.deflate.Deflate.layer,
-            loaded.proxy.RefusingProxy.layer
-          ).pipe(Layer.provideMerge(loaded.repo.Repo.layer()))
-        )(alone(loaded.vendor.vendorCommand)(call))
+        given(Layer.mergeAll(...alchemyLayers(loaded)).pipe(Layer.provideMerge(loaded.repo.Repo.layer())))(
+          alone(loaded.vendor.vendorCommand)(call)
+        )
     ),
   "version-sync": (call: Call) =>
     Effect.promise(() => import("./commands/VersionSync/VersionSync.command.ts")).pipe(

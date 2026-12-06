@@ -109,6 +109,18 @@ const memoryAt = Effect.fn("HostBudget.memory")(function* (
 })
 
 /**
+ * An environment variable's value when it is set and not empty; none when it is not, or cannot be read.
+ *
+ * @category programs
+ */
+export const setVariable = (name: string): Effect.Effect<O.Option<string>> =>
+  Config.String(name).pipe(
+    Config.option,
+    Effect.map(O.filter(Str.isNonEmpty)),
+    Effect.orElseSucceed(() => O.none<string>())
+  )
+
+/**
  * The host a check runs on, as far as how wide the run may go.
  *
  * @category services
@@ -124,14 +136,6 @@ export class HostBudget extends Context.Service<HostBudget, HostBudgetShape>()($
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
 
-      /** A variable's value when it is set and not empty. */
-      const given = (name: string) =>
-        Config.String(name).pipe(
-          Config.option,
-          Effect.map(O.filter(Str.isNonEmpty)),
-          Effect.orElseSucceed(() => O.none<string>())
-        )
-
       /** A variable read as a width its tool takes; one set to anything else is said and passed over. */
       const widthVariable = Effect.fnUntraced(function* (variable: {
         readonly name: string
@@ -139,7 +143,7 @@ export class HostBudget extends Context.Service<HostBudget, HostBudgetShape>()($
         readonly expected: string
       }): Effect.fn.Return<O.Option<string>> {
         const { name, schema, expected } = variable
-        const text = yield* given(name)
+        const text = yield* setVariable(name)
         if (O.isNone(text)) return O.none()
         const width = S.decodeOption(schema)(Str.trim(text.value))
         if (O.isNone(width)) yield* Console.error(`${name}=${text.value} is not ${expected}, so it is passed over.`)
@@ -148,7 +152,7 @@ export class HostBudget extends Context.Service<HostBudget, HostBudgetShape>()($
 
       /** A variable naming a file by its absolute path; one set to a relative path is said and passed over. */
       const absolute = Effect.fnUntraced(function* (name: string): Effect.fn.Return<O.Option<string>> {
-        const text = yield* given(name)
+        const text = yield* setVariable(name)
         if (O.isNone(text) || path.isAbsolute(text.value)) return text
         yield* Console.error(`${name}=${text.value} is not an absolute path, so it is passed over.`)
         return O.none()
@@ -158,7 +162,7 @@ export class HostBudget extends Context.Service<HostBudget, HostBudgetShape>()($
       const budgetPath = Effect.fnUntraced(function* (): Effect.fn.Return<O.Option<string>> {
         const named = yield* absolute(hostVariables.budget)
         if (O.isSome(named)) return named
-        const home = yield* given("HOME")
+        const home = yield* setVariable("HOME")
         return O.map(home, (folder) => path.join(folder, ".config", "beep", "host-budget.json"))
       })
 
@@ -202,8 +206,8 @@ export class HostBudget extends Context.Service<HostBudget, HostBudgetShape>()($
           schema: MemoryFloorText,
           expected: "a memory floor (GiB as a number, such as 24 or 12.5; 0 turns it off)"
         })
-        const ciVariable = yield* given("CI")
-        const pushRun = yield* given(hostVariables.run)
+        const ciVariable = yield* setVariable("CI")
+        const pushRun = yield* setVariable(hostVariables.run)
         const where = yield* budgetPath()
         const file = yield* budgetFile(where)
         return HostReadings.make({
@@ -250,7 +254,7 @@ export class HostBudget extends Context.Service<HostBudget, HostBudgetShape>()($
 
       /** The folder of the host's run files, under `$HOME`; none without a home. */
       const runsFolder = Effect.map(
-        given("HOME"),
+        setVariable("HOME"),
         O.map((home) => path.join(home, ".cache", "beep", runsFolderName))
       )
 
