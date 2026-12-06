@@ -69,6 +69,7 @@ import { SessionUnreadable } from "@inventory/access-web/Session/Session.runtime
 import { SessionRefused } from "@inventory/access-web/Session/values/SessionRefused.value"
 import type { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
 import { beforeOwnSwitch } from "@inventory/client/Member.atoms"
+import { storageOf } from "@inventory/client/TestStorage"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
@@ -143,22 +144,6 @@ vi.mock("@inventory/client/Http.browser", () => ({
       })
     })
 }))
-
-/** A storage that keeps what it is given in `kept`, as the browser's does. */
-const storageOf = (kept: Record<string, string>): Storage => ({
-  getItem: (key: string) => O.match(R.get(kept, key), { onNone: () => null, onSome: (value) => value }),
-  setItem: (key: string, value: string) => {
-    kept[key] = value
-  },
-  removeItem: (key: string) => {
-    delete kept[key]
-  },
-  key: (index: number) => O.match(A.get(R.keys(kept), index), { onNone: () => null, onSome: (key) => key }),
-  get length() {
-    return R.size(kept)
-  },
-  clear: () => undefined
-})
 
 /** A page whose browser keeps `shared` for every tab and `tab` for this one. */
 const openPage = (page: { readonly shared: Record<string, string>; readonly tab: Record<string, string> }) => {
