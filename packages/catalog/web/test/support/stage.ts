@@ -1,5 +1,6 @@
 /**
- * Files made in a test, read through the reader the browser uses and trimmed the way the browser stages them.
+ * A file read through the reader the browser uses and staged the way the upload stages it, for tests here and in the
+ * app.
  *
  * @packageDocumentation
  */
@@ -11,9 +12,9 @@ import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.rea
 import { stageTable } from "@inventory/catalog-domain/Staging/Staging.rules"
 import { readSpreadsheet } from "@inventory/catalog-web/Reading/Spreadsheet.rules"
 
-/** Reads and stages a file exactly as the upload screen does. */
+/** A file read and staged as the upload does it: what the server would hold. */
 export const stage = (file: File): Effect.Effect<StagedTable> =>
-  readSpreadsheet({ file, sheet: O.none(), onProgress: () => {} }).pipe(
+  readSpreadsheet({ onProgress: () => {}, sheet: O.none(), file }).pipe(
     Effect.map((table) => stageTable({ table })),
     Effect.orDie
   )

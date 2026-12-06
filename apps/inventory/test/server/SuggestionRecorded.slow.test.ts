@@ -35,6 +35,7 @@ import type {
 } from "@inventory/catalog-contract/Import/Import.rejection"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { NotOpen } from "@inventory/catalog-domain/Import/Import.rejection"
+import { stage } from "@inventory/catalog-web/StagedFile"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
@@ -44,7 +45,6 @@ import type { ModelsShape } from "../../src/server/Models.service.ts"
 import { Models } from "../../src/server/Models.service.ts"
 import type { TestApiNeeds } from "./support/app.ts"
 import { ModelsInMemory, as, logMark, loggedSince, testAppOn } from "./support/app.ts"
-import { stage } from "./support/files.ts"
 import { recorded } from "./support/model.ts"
 import { upload } from "./support/upload.ts"
 

@@ -22,12 +22,12 @@ import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { DraftMoved } from "@inventory/catalog-contract/Import/Import.rejection"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
+import { stage } from "@inventory/catalog-web/StagedFile"
 
 import clean from "../../public/samples/items_clean.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
 import type { TestApiNeeds, TestClient } from "./support/app.ts"
 import { TypedApp, as } from "./support/app.ts"
-import { stage } from "./support/files.ts"
 import { pressed } from "./support/press.ts"
 import { upload } from "./support/upload.ts"
 

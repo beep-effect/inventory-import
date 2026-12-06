@@ -34,7 +34,7 @@ import { noHistory, review } from "@inventory/catalog-domain/Review/Review.rules
 import clean from "../fixtures/samples/items_clean.csv?raw"
 import messy from "../fixtures/samples/items_messy.csv?raw"
 import { cost, digits } from "../support/cost.ts"
-import { stage } from "../support/files.ts"
+import { stage } from "../support/stage.ts"
 
 // Decisions are written here as the flags a draft stores, and read through `RowDecision.fromFlags`.
 const reviewOf: {

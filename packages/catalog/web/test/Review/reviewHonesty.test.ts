@@ -82,7 +82,8 @@ import { ReviewScreen, reviewScreen } from "../../src/Review/ReviewScreen.catalo
 // shown as "31.4", and the same status word kept in two places. A table wider than the screen is the review package's
 // own layout check.
 import { registryOnTestClock, registryStart, viewAt } from "../support/catalog.ts"
-import { sample, stage } from "../support/files.ts"
+import { sample } from "../support/files.ts"
+import { stage } from "../support/stage.ts"
 
 vi.mock("@inventory/ui/SaveFile.browser", () => ({ saveCsv: vi.fn() }))
 

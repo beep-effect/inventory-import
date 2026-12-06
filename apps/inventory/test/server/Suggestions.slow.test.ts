@@ -30,6 +30,7 @@ import { SuggestionAnswer } from "@inventory/catalog-contract/Import/values/Sugg
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
+import { stage } from "@inventory/catalog-web/StagedFile"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
@@ -37,7 +38,6 @@ import messy from "../../public/samples/items_messy.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
 import type { TestApiNeeds } from "./support/app.ts"
 import { TypedApp, as } from "./support/app.ts"
-import { stage } from "./support/files.ts"
 import { upload } from "./support/upload.ts"
 
 layer(TypedApp)("suggestions for an import", (it) => {

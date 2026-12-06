@@ -56,11 +56,11 @@ import { UndoLevel } from "@inventory/catalog-domain/Draft/values/UndoLevel.valu
 import { TakenBack } from "@inventory/catalog-domain/Import/values/TakenBack.value"
 import { noLevel } from "@inventory/catalog-domain/values/Level.value"
 import { DraftStoreD1 } from "@inventory/catalog-host/DraftStoreD1"
+import { stage } from "@inventory/catalog-web/StagedFile"
 import { OrganizationId } from "@inventory/kernel/Ids"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { TestDatabase } from "./support/app.ts"
-import { stage } from "./support/files.ts"
 
 const dana = "mem_dana"
 const marcus = "mem_marcus"

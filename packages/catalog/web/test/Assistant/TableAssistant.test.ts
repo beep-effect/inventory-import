@@ -31,12 +31,10 @@ import { ViewFilter } from "@inventory/catalog-web/Assistant/values/ViewFilter.v
 import { ViewState } from "@inventory/catalog-web/Assistant/values/ViewState.value"
 import { keptColumns } from "@inventory/catalog-web/Items/ItemColumns.atoms"
 import { provideMember } from "@inventory/client/Member.runtime"
-import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
-import { Member } from "@inventory/kernel/Member"
-import { DisplayName } from "@inventory/kernel/Text"
 import { StorageTwin } from "@inventory/ui/StorageTwin"
 
 import { writeConversation } from "../../src/Assistant/Conversation.browser.ts"
+import { memberOf as signedInAs } from "../support/session.ts"
 
 // The page's module asks how wide the window is when it is first read: a desk-wide page with no sidebar cookie.
 vi.hoisted(() => {
@@ -58,15 +56,7 @@ vi.hoisted(() => {
 vi.mock("sonner", () => ({ toast: Object.assign(() => 0, { dismiss: () => undefined, error: () => 0 }) }))
 
 const memberOf = ({ organization, id }: { readonly organization: string; readonly id: string }) =>
-  O.some(
-    Member.make({
-      id: MemberId.make(id),
-      name: DisplayName.make(id === "mem_dana" ? "Dana Whitfield" : "Marcus Reed"),
-      role: "admin",
-      organizationId: OrganizationId.make(organization),
-      organizationName: DisplayName.make(organization)
-    })
-  )
+  signedInAs({ id, organization, account: id === "mem_dana" ? "Dana Whitfield" : "Marcus Reed" })
 
 const table = "Items"
 

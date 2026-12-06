@@ -35,6 +35,7 @@ import type { UploadNotFound } from "@inventory/catalog-contract/Import/Import.r
 import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+import { stage } from "@inventory/catalog-web/StagedFile"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
@@ -43,7 +44,6 @@ import { Api } from "../../src/api/v1/Api.contract.ts"
 import type { Models } from "../../src/server/Models.service.ts"
 import type { TestApiNeeds } from "./support/app.ts"
 import { as, heldStores, testAppOn } from "./support/app.ts"
-import { stage } from "./support/files.ts"
 import { beginUpload, finishUpload, sendChunk } from "./support/upload.ts"
 
 const host = heldStores()
