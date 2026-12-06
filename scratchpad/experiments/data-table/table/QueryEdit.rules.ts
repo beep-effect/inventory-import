@@ -24,7 +24,7 @@ import type { SortDirection } from "../core/Ordering/Ordering.model.ts"
 import { PropertyOrdering } from "../core/Ordering/Ordering.model.ts"
 import { operandCodec, operandType } from "../core/Property/Property.behavior.ts"
 import type { PropertyDefinition } from "../core/Property/Property.model.ts"
-import { PropertySelector, PropertyType } from "../core/Property/Property.model.ts"
+import { PropertyType } from "../core/Property/Property.model.ts"
 import type { ScalarValue } from "../core/Value/Value.model.ts"
 import type { ConditionKind, ConditionOperator, Join } from "./Condition.ts"
 import {
@@ -40,6 +40,7 @@ import { FacetChoice } from "./Facet.ts"
 import type { PropertyDescription } from "./Metadata.ts"
 import type { FilterInput } from "./Offers.ts"
 import { sortable } from "./Order.rules.ts"
+import { filterPropertyName } from "./Readers.rules.ts"
 import type { RelativeRange } from "./RelativeRange.ts"
 import { WithinRange } from "./RelativeRange.ts"
 import type { ResolvedColumn } from "./Resolve.ts"
@@ -150,14 +151,11 @@ export const toFilter: (condition: Condition) => ObjectFilter = Condition.match(
     })
 })
 
-const byName = (filter: Filter.PropertyFilter): O.Option<PropertyApiName> =>
-  PropertySelector.matchOrElse(filter.property, { Property: ({ apiName }) => O.some(apiName) }, () => O.none())
-
 const one: {
   (operator: OneValueOperator, value: ScalarValue): (filter: Filter.PropertyFilter) => O.Option<Condition>
   (filter: Filter.PropertyFilter, operator: OneValueOperator, value: ScalarValue): O.Option<Condition>
 } = dual(3, (filter: Filter.PropertyFilter, operator: OneValueOperator, value: ScalarValue): O.Option<Condition> =>
-  O.map(byName(filter), (property) => Condition.cases.One.make({ property, operator, value }))
+  O.map(filterPropertyName(filter), (property) => Condition.cases.One.make({ property, operator, value }))
 )
 
 const several: {
@@ -178,7 +176,7 @@ const several: {
     values: ReadonlyArray<ScalarValue>
   ): O.Option<Condition> =>
     A.isReadonlyArrayNonEmpty(values)
-      ? O.map(byName(filter), (property) => Condition.cases.Several.make({ property, operator, values }))
+      ? O.map(filterPropertyName(filter), (property) => Condition.cases.Several.make({ property, operator, values }))
       : O.none()
 )
 
@@ -220,7 +218,7 @@ const containsAll: {
     least: number
   ): O.Option<{ readonly leaf: Filter.PropertyFilter; readonly values: A.NonEmptyReadonlyArray<ScalarValue> }> => {
     const leaves = A.filter(filters, isContains)
-    const named = A.flatMap(leaves, (leaf) => O.toArray(byName(leaf)))
+    const named = A.flatMap(leaves, (leaf) => O.toArray(filterPropertyName(leaf)))
     const names = A.dedupe(named)
     const values = A.map(leaves, (leaf) => leaf.value)
     return filters.length >= least &&
@@ -257,7 +255,7 @@ export const fromFilter: {
       Eq: (found) => one(found, "Is", found.value),
       Contains: (found) => several(found, "HasAnyOf", A.of(found.value)),
       IsNull: (found) =>
-        O.map(byName(found), (property) =>
+        O.map(filterPropertyName(found), (property) =>
           Condition.cases.None.make({ property, operator: found.value ? "IsNotSet" : "IsSet" })
         ),
       Or: (found) => O.flatMap(contained(found), ({ leaf, values }) => several(leaf, "HasAnyOf", values)),
@@ -279,7 +277,7 @@ export const fromFilter: {
               O.flatMap(({ low, high }) =>
                 isGte(low) && isLte(high)
                   ? pipe(
-                      O.zipWith(byName(low), byName(high), (from, to) => ({ from, to })),
+                      O.zipWith(filterPropertyName(low), filterPropertyName(high), (from, to) => ({ from, to })),
                       O.filter(({ from, to }) => from === to),
                       O.map(({ from: property }) =>
                         Condition.cases.Two.make({ property, operator: "Between", from: low.value, to: high.value })
@@ -417,7 +415,7 @@ const nothingChosen = FacetChoice.make({ values: [], blank: false })
 const isOn =
   (property: PropertyApiName) =>
   (filter: Filter.PropertyFilter): boolean =>
-    O.contains(byName(filter), property)
+    O.contains(filterPropertyName(filter), property)
 
 // The condition a quick facet writes, read back: an `In` of the values ticked, `IsNull` for "Not set" alone, or an
 // `Or` of the two. Any other shape on the property (a filter menu's "is none of") is not the facet's.

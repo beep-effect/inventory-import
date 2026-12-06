@@ -696,6 +696,15 @@ const writeWhole: {
   )
 )
 
+// The text the address holds under a key of this table, read with the table's prefix.
+const textAt =
+  (address: { readonly entries: ReadonlyArray<AddressEntry>; readonly prefix: string }) =>
+  (key: string): O.Option<string> =>
+    O.map(
+      A.findFirst(address.entries, ([found]) => found === keyOf(address.prefix, key)),
+      ([, text]) => text
+    )
+
 /**
  * Reads a table's query from the address: its sort, its search, and either the conditions of its column keys joined
  * by `joinOperator` (and when not said) in the order the address holds them, or the whole tree from `where`; and the
@@ -708,11 +717,7 @@ export const readQuery: {
   (options: QueryAddressOptions): (entries: ReadonlyArray<AddressEntry>) => AddressRead<TableQuery>
   (entries: ReadonlyArray<AddressEntry>, options: QueryAddressOptions): AddressRead<TableQuery>
 } = dual(2, (entries: ReadonlyArray<AddressEntry>, options: QueryAddressOptions): AddressRead<TableQuery> => {
-  const at = (key: string) =>
-    O.map(
-      A.findFirst(entries, ([found]) => found === keyOf(options.prefix, key)),
-      ([, text]) => text
-    )
+  const at = textAt({ entries, prefix: options.prefix })
   const named = (property: string) => A.findFirst(options.columns, (column) => column.property.name === property)
   // Each sort key on a column of this table that can be sorted; else the sort is refused, with the first key why.
   const sort = O.map(at("sort"), (text) =>
@@ -1096,11 +1101,7 @@ export const readView: {
   (options: ViewAddressOptions): (entries: ReadonlyArray<AddressEntry>) => AddressRead<TableView>
   (entries: ReadonlyArray<AddressEntry>, options: ViewAddressOptions): AddressRead<TableView>
 } = dual(2, (entries: ReadonlyArray<AddressEntry>, options: ViewAddressOptions): AddressRead<TableView> => {
-  const at = (key: string) =>
-    O.map(
-      A.findFirst(entries, ([found]) => found === keyOf(options.prefix, key)),
-      ([, text]) => text
-    )
+  const at = textAt({ entries, prefix: options.prefix })
   const known = (name: string) => A.some(options.base.columns, (column) => column.property === name)
   // `hide` names every hidden column; `show` the columns shown that the table opened hidden.
   const shown = O.map(at("show"), namesOf)

@@ -103,17 +103,23 @@ const changeColumn: {
   })
 )
 
+// A change of one column's hidden mark, worked out from the column as it was.
+type ColumnHiding = {
+  (property: PropertyApiName): (view: TableView) => TableView
+  (view: TableView, property: PropertyApiName): TableView
+}
+
+const hiding = (hidden: (column: ColumnView) => boolean): ColumnHiding =>
+  dual(2, (view: TableView, property: PropertyApiName): TableView =>
+    changeColumn(view, property, (column) => ColumnView.make({ ...column, hidden: hidden(column) }))
+  )
+
 /**
  * Hides a column, as its heading's "Hide" does; a hidden one stays hidden.
  *
  * @category rules
  */
-export const hideColumn: {
-  (property: PropertyApiName): (view: TableView) => TableView
-  (view: TableView, property: PropertyApiName): TableView
-} = dual(2, (view: TableView, property: PropertyApiName): TableView =>
-  changeColumn(view, property, (column) => ColumnView.make({ ...column, hidden: true }))
-)
+export const hideColumn: ColumnHiding = hiding(() => true)
 
 /**
  * Chooses a column's format by its id, or Default (none), in its place, as the heading's Format submenu does.
@@ -225,12 +231,7 @@ export const toggleGroup: {
  *
  * @category rules
  */
-export const toggleColumn: {
-  (property: PropertyApiName): (view: TableView) => TableView
-  (view: TableView, property: PropertyApiName): TableView
-} = dual(2, (view: TableView, property: PropertyApiName): TableView =>
-  changeColumn(view, property, (column) => ColumnView.make({ ...column, hidden: !column.hidden }))
-)
+export const toggleColumn: ColumnHiding = hiding((column) => !column.hidden)
 
 /**
  * The columns shown, in display order.
