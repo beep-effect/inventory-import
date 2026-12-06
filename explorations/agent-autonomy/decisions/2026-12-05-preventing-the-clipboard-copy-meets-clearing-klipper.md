@@ -1,6 +1,6 @@
 ---
 type: Decision
-title: "Preventing the clipboard copy meets "clears Klipper afterwards""
+title: 'Preventing the clipboard copy meets "clears Klipper afterwards"'
 date: 2026-12-05
 state: answered
 chose: benjamin

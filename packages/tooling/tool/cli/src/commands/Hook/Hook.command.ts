@@ -201,7 +201,7 @@ export const hookRedactCommand = Command.make("redact", {}, () => redactHook()).
     "After any tool: replace secret-shaped values in Claude Code's tool output before the model reads it. Says nothing when there are none"
   ),
   Command.withDescription(
-    "After any tool: read a Claude Code PostToolUse payload on standard input and, when its tool output holds a value of a known secret shape (a private key block, a GitHub, 1Password, OpenAI or Anthropic, Stripe, AWS, Slack or Google token, a JWT or an otpauth enrollment URI), print an answer whose updatedToolOutput is the same output with each such value replaced by [redacted <shape>]. A receipt's reference, length, prefix and hash pass unchanged. It prints nothing when nothing matches or the payload cannot be read, and always exits 0. A hygiene backstop, not a boundary"
+    "After any tool: read a Claude Code PostToolUse payload on standard input and, when its tool output holds a value of a known secret shape (a private key block, a GitHub, 1Password, OpenAI or Anthropic, Stripe, AWS, Slack or Google token, a JWT or an otpauth enrollment URI), print an answer whose updatedToolOutput is the same output with each such value replaced by [redacted <shape>]. A receipt's reference, length, prefix and hash pass unchanged. It prints nothing when nothing matches or the payload cannot be read, and always exits 0. A failed tool call is not covered: Claude Code sends it to PostToolUseFailure, whose answer cannot replace output, so a command that exits non-zero shows its output unredacted. A hygiene backstop, not a boundary"
   ),
   example({
     words: "< payload.json",
