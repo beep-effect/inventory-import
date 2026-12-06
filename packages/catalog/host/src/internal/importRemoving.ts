@@ -8,6 +8,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as Struct from "effect/Struct"
 
 import type { SQL } from "drizzle-orm"
 import { and, eq, exists, isNull, notExists, sql } from "drizzle-orm"
@@ -149,17 +150,18 @@ export const removingOf = Effect.fnUntraced(function* (
         // so the audit line is written first, while the check can still be true, and the import last.
         const answers = yield* batch([
           removedLine(
-            RemoveRequest.make({
-              ...Acting.ofMember(actor),
-              id: draft.id,
-              activity,
-              fact: (O.isNone(draft.confirmed)
-                ? ActivityFact.cases.RemovedOpen
-                : ActivityFact.cases.RemovedAfterTakeBack
-              ).make({ fileName: draft.fileName, rows: draft.rowCount }),
-              at,
-              operator
-            })
+            RemoveRequest.make(
+              Struct.assign(Acting.ofMember(actor), {
+                id: draft.id,
+                activity,
+                fact: (O.isNone(draft.confirmed)
+                  ? ActivityFact.cases.RemovedOpen
+                  : ActivityFact.cases.RemovedAfterTakeBack
+                ).make({ fileName: draft.fileName, rows: draft.rowCount }),
+                at,
+                operator
+              })
+            )
           ),
           ...A.map(removeChildren, (removeChild) => removeChild(scope)),
           removeDraft(scope)

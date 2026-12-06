@@ -12,6 +12,7 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import type { WordsShape } from "@beep/locale/Words"
 
@@ -521,7 +522,9 @@ export const matchSentence = ({
 const takeBackSentenceFor =
   (words: WordsShape) =>
   (taken: MatchTakeBack): string =>
-    takenPartsSentence({ ...taken, lead: matchSentence({ ...taken, by: O.some(taken.by), words }), words })
+    takenPartsSentence(
+      Struct.assign(taken, { lead: matchSentence(Struct.assign(taken, { by: O.some(taken.by), words })), words })
+    )
 
 /**
  * Explain what a column match took back in English.
@@ -601,7 +604,7 @@ export const takeBackLine = (input: {
   const count = taken.count - (taken.rows.length - rows.length)
   if (count <= 0) return O.none()
   const after = words.say((canDecide ? c.MatchReadAgain : c.MatchReadNow).make({}), reviewScreen)
-  return O.some(`${takeBackSentenceFor(words)({ ...taken, rows, count })} ${after}`)
+  return O.some(`${takeBackSentenceFor(words)(Struct.assign(taken, { rows, count }))} ${after}`)
 }
 
 /** A row's number in the file: 12 of "row-12". */

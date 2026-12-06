@@ -17,6 +17,7 @@ import type * as PlatformError from "effect/PlatformError"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
@@ -203,7 +204,10 @@ it.effect(
       branch: KnownText.make({ value: "feature" })
     }
     const observation = { merge, headRepository: O.some(repository), headBranch: O.some("feature"), claims: [] }
-    const repeated = { ...observation, merge: Merge.make({ ...merge, merge: CommitId.make(Str.repeat("b", 40)) }) }
+    const repeated = {
+      ...observation,
+      merge: Merge.make(Struct.assign(merge, { merge: CommitId.make(Str.repeat("b", 40)) }))
+    }
     for (const observations of [
       [observation, repeated],
       [{ ...observation, headRepository: O.some("another/widgets") }],
