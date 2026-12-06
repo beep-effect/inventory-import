@@ -11,6 +11,8 @@ options:
   - "Leave it off for now"
 recommended: "Add sending subdomain"
 answer: "Add sending subdomain"
+governs:
+  - packages/infra/src/AgentRecord.stack.ts
 ---
 
 I chose to add a Cloudflare Email Sending subdomain on beep-effect.com for

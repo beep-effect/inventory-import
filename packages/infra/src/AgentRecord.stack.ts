@@ -4,9 +4,9 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
-import * as O from "effect/Option"
 import * as Str from "effect/String"
 
 import * as Cloudflare from "@alchemy.run/cloudflare"
@@ -48,7 +48,7 @@ export default Alchemy.Stack(
     const zone = Cloudflare.Zone.Zone.lookup({ name: yield* Config.String("QUIET_ZONE") })
     yield* Cloudflare.Email.SendingSubdomain("QuietSender", {
       zoneId: zone.zoneId,
-      name: Str.slice(Str.indexOf("@")(from).pipe(O.getOrElse(() => -1)) + 1)(from),
+      name: A.lastNonEmpty(Str.split(from, "@")),
       previewEnabled: false
     })
     const email = yield* Cloudflare.Email.SendEmail("QUIET_EMAIL", {

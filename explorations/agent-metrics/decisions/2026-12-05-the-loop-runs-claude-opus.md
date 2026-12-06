@@ -13,6 +13,8 @@ options:
   - "Use the existing API key"
 recommended: "Sign in with ChatGPT"
 answer: "Codex out of usage. Use opus"
+governs:
+  - packages/tooling/tool/agent-record/src/WeeklyLoop.task.ts
 ---
 
 In my words: "Codex out of usage", then "Use opus". The private session that assesses the replay cases on the
