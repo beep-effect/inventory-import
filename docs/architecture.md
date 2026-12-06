@@ -439,7 +439,8 @@ packages/foundation/     Product-neutral packages: this repository's own @beep/c
                         @beep/lockfiles, @beep/sbom, @beep/yaml, @beep/toml, @beep/jsonc, @beep/jsonl, @beep/tsconfig,
                         @beep/glob, @beep/rdf, @beep/github-commands, @beep/github-references and
                         @beep/github-reporting, and the files they reach of @beep/spdx, @beep/text, @beep/package-json,
-                        @beep/managed-section and @beep/markdown. Also this repository's own
+                        @beep/managed-section and @beep/markdown, with @beep/iri, the RFC 3987 IRI schemas jsonc, text
+                        and rdf share. Also this repository's own
                         @beep/vocabulary (modeling/vocabulary): the model a vocabulary is written in, its coherence
                         rules and the makers of the typed helpers; it knows no term of the ERP. And
                         @beep/agent-record-model (modeling/agent-record-model): the coding-agent record's five layers

@@ -41,7 +41,7 @@ packet's decisions do not cover, are asked with the ask tool, and the step waits
 None for the packet. Opening either pull request waits until `main` is green after the 2026-12-05 drain.
 
 Benjamin answered the defaults and plural-helpers questions on 2026-12-05 (Choices made). semver, github-commands and
-github-references pass every law that reads them; the laws that still fail on this branch fail in files `main` brought
+github-references pass every law that reads them, and so does `@beep/iri` (ported 2026-12-06); the laws that still fail on this branch fail in files `main` brought
 (`packages/access`, `packages/drivers/better-auth`, `packages/infra`), not in this goal's.
 
 ## Choices made
@@ -66,4 +66,5 @@ github-references pass every law that reads them; the laws that still fail on th
   `O.fromNullOr` or `O.fromUndefinedOr` and `O.match`, two cases and no fallback; a test reads a `Result` with
   `Result.match` (or `assertFailure`), a record's entry with `R.get`, and the first item with `A.head`; a test that
   needs a word in capitals takes it from a table in its `test/support/` instead of folding case. Exempted readers so
-  far: semver's `internal/grammar.ts`, github-references' `ClosingList.ts` and `IssueReferences.ts`.
+  far: semver's `internal/grammar.ts`, github-references' `ClosingList.ts` and `IssueReferences.ts`, and iri's
+  `Iri.schema.ts` (a code-point scanner).

@@ -125,6 +125,8 @@
       "packages/foundation/modeling/glob/tsconfig.test.json",
       "packages/foundation/modeling/identity/tsconfig.json",
       "packages/foundation/modeling/identity/tsconfig.test.json",
+      "packages/foundation/modeling/iri/tsconfig.json",
+      "packages/foundation/modeling/iri/tsconfig.test.json",
       "packages/foundation/modeling/jsonc/tsconfig.json",
       "packages/foundation/modeling/jsonc/tsconfig.test.json",
       "packages/foundation/modeling/jsonl/tsconfig.json",

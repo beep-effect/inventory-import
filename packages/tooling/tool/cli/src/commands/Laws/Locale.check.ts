@@ -29,7 +29,8 @@ const readerTextLeftOut = [
   "apps/docs/",
   "packages/foundation/modeling/semver/",
   "packages/foundation/modeling/github-commands/",
-  "packages/foundation/modeling/github-references/"
+  "packages/foundation/modeling/github-references/",
+  "packages/foundation/modeling/iri/"
 ]
 
 /** Reader formatting goes through the shared locale package and catalogs are checked against their cases.
