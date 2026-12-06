@@ -236,7 +236,13 @@ export const DataTableSliderFilter = ({
           })}
         </Button>
       </PopoverTrigger>
-      <PopoverContent aria-label={`${title} filter`} dir={dir} align="start" className="flex w-auto flex-col gap-4">
+      <PopoverContent
+        aria-label={`${title} filter`}
+        dir={dir}
+        align="start"
+        size="stack"
+        className="flex w-auto flex-col"
+      >
         <div className="flex flex-col gap-3">
           <p className="leading-none font-medium peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
             {title}

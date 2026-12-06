@@ -71,8 +71,9 @@ export const DataTableTotal = (props: DataTableTotalProps) => (
         onSome: (calculation) => ({ title: totalsWords.calculations[calculation] })
       })}
       data-lines={props.twoLines ? "two" : "one"}
+      variant="total"
       className={cn(
-        "group/total flex h-full w-full min-w-0 flex-col justify-end px-2 py-2 tabular-nums hover:bg-accent focus-visible:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset data-[state=open]:bg-accent",
+        "group/total flex h-full w-full min-w-0 flex-col justify-end",
         props.twoLines ? "min-h-13" : "min-h-9",
         props.end ? "items-end text-end" : "items-start text-start"
       )}

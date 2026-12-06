@@ -141,7 +141,9 @@ const ProblemPopover = (props: { readonly id: string; readonly problem: O.Option
     side="bottom"
     align="start"
     sideOffset={2}
-    className="w-auto max-w-80 p-2 text-sm text-destructive"
+    variant="alert"
+    size="tight"
+    className="w-auto max-w-80"
     onOpenAutoFocus={(event) => event.preventDefault()}
     onCloseAutoFocus={(event) => event.preventDefault()}
   >
@@ -170,7 +172,7 @@ const BoxEditor = <Row,>(
     <Popover open={O.isSome(props.problem) && focusedHere && !calendar}>
       <PopoverAnchor asChild>
         <div {...editorMark} className="absolute inset-0 z-10">
-          <InputGroup className="h-full rounded-none bg-background">
+          <InputGroup variant="cell" className="h-full">
             {O.match(addons.start, {
               onNone: () => null,
               onSome: (start) => <InputGroupAddon>{start}</InputGroupAddon>
@@ -188,9 +190,7 @@ const BoxEditor = <Row,>(
               autoComplete="off"
               spellCheck={false}
               value={props.draft}
-              className={
-                EditorKind.is.Whole(props.kind) || EditorKind.is.Exact(props.kind) ? "text-end tabular-nums" : undefined
-              }
+              variant={EditorKind.is.Whole(props.kind) || EditorKind.is.Exact(props.kind) ? "figures" : "default"}
               onChange={(event) => kit.step(cell, Message.cases.Typed.make({ text: event.currentTarget.value }))}
               onKeyDown={(event) =>
                 O.map(editorKeyOf(props.kind, event), (pressed) => {
@@ -232,7 +232,8 @@ const BoxEditor = <Row,>(
                     {...editorMark}
                     aria-label={column.label}
                     align="end"
-                    className="w-auto p-0"
+                    size="flush"
+                    className="w-auto"
                     onEscapeKeyDown={(event) => {
                       event.preventDefault()
                       setCalendar(false)
@@ -305,7 +306,9 @@ const ChoiceEditor = <Row,>(
           aria-label={column.label}
           align="start"
           sideOffset={0}
-          className="w-auto max-w-80 min-w-(--radix-popover-trigger-width) rounded-none p-0"
+          variant="cell"
+          size="flush"
+          className="w-auto max-w-80 min-w-(--radix-popover-trigger-width)"
           onOpenAutoFocus={(event) => {
             event.preventDefault()
             if (event.currentTarget instanceof HTMLElement)
@@ -326,7 +329,7 @@ const ChoiceEditor = <Row,>(
         >
           <Command
             tabIndex={-1}
-            className="bg-transparent p-px outline-none"
+            variant="bare"
             loop
             {...O.match(shown, { onNone: () => ({}), onSome: (key) => ({ value: key }) })}
             onValueChange={(value: string) => setHighlight(O.some(value))}
@@ -342,7 +345,7 @@ const ChoiceEditor = <Row,>(
             }
           >
             <CommandList>
-              <CommandGroup className="p-1.5">
+              <CommandGroup size="roomy">
                 {A.map(choices, (choice) => (
                   <CommandItem
                     key={choice.key}
@@ -401,7 +404,9 @@ const AnsweredCell = <Row,>(
         side="bottom"
         align="start"
         sideOffset={2}
-        className="flex w-auto max-w-80 flex-col gap-2 p-2 text-sm"
+        variant="note"
+        size="tight-stack"
+        className="flex w-auto max-w-80 flex-col"
         onOpenAutoFocus={(event) => {
           event.preventDefault()
           if (StateOf.guards.Conflicted(props.state) && event.currentTarget instanceof HTMLElement)

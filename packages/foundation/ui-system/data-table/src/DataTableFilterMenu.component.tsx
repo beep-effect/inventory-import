@@ -191,7 +191,7 @@ export const DataTableFilterMenu = ({
             <ListFilter className="text-muted-foreground" />
             Filter
             {hasFilters && (
-              <Badge variant="secondary" className="h-[18.24px] px-[5.12px] font-mono text-[10.4px]">
+              <Badge variant="secondary" size="count">
                 {filters.length}
               </Badge>
             )}
@@ -201,7 +201,8 @@ export const DataTableFilterMenu = ({
           dir={dir}
           aria-describedby={descriptionId}
           aria-labelledby={labelId}
-          className="flex w-full max-w-(--radix-popover-content-available-width) flex-col gap-3.5 p-4 sm:min-w-95"
+          size="menu"
+          className="flex w-full max-w-(--radix-popover-content-available-width) flex-col sm:min-w-95"
           align={align}
           collisionPadding={16}
         >
@@ -217,7 +218,7 @@ export const DataTableFilterMenu = ({
             <SortableContent asChild>
               <div
                 role="list"
-                className="grid max-h-75 grid-cols-[minmax(4.5rem,auto)_auto_8rem_minmax(10rem,max-content)_auto_auto] gap-x-2 gap-y-2 overflow-y-auto p-1 max-md:max-h-[60svh] max-md:grid-cols-[minmax(4.5rem,auto)_minmax(0,1fr)_auto_auto] max-md:gap-y-4"
+                className="grid max-h-75 grid-cols-filter-row gap-x-2 gap-y-2 overflow-y-auto p-1 max-md:max-h-filter-list max-md:grid-cols-filter-row-narrow max-md:gap-y-4"
               >
                 {A.map(filters, (filter, index) => (
                   <DataTableFilterItem
@@ -249,10 +250,7 @@ export const DataTableFilterMenu = ({
         </PopoverContent>
       </Popover>
       <SortableOverlay>
-        <div
-          dir={dir}
-          className="grid size-full grid-cols-[minmax(4.5rem,auto)_8rem_8rem_minmax(10rem,1fr)_auto_auto] items-center gap-2"
-        >
+        <div dir={dir} className="grid size-full grid-cols-filter-drag items-center gap-2">
           <div className="h-8 rounded-lg bg-primary/10" />
           <div className="h-8 rounded-lg bg-primary/10" />
           <div className="h-8 rounded-lg bg-primary/10" />
@@ -439,10 +437,10 @@ function FilterJoinOperator({ index, joinOperator, listboxId, onJoinOperatorChan
 
   return (
     <Select value={joinOperator} onValueChange={(value: Join) => onJoinOperatorChange(value)}>
-      <SelectTrigger aria-label="Select join operator" aria-controls={listboxId} className="lowercase">
+      <SelectTrigger aria-label="Select join operator" aria-controls={listboxId} casing="lower">
         <SelectValue placeholder={joinWords[joinOperator]} />
       </SelectTrigger>
-      <SelectContent id={listboxId} position="popper" className="min-w-(--radix-select-trigger-width) lowercase">
+      <SelectContent id={listboxId} position="popper" casing="lower" className="min-w-(--radix-select-trigger-width)">
         <SelectGroup>
           {A.map(["And", "Or"] as const, (join) => (
             <SelectItem key={join} value={join}>
@@ -563,7 +561,8 @@ function FilterOperatorSelector({
       <SelectTrigger
         aria-controls={listboxId}
         aria-label={`${label} filter operator`}
-        className="w-32 lowercase max-md:col-span-3 max-md:col-start-2 max-md:row-start-2 max-md:w-full"
+        casing="lower"
+        className="w-32 max-md:col-span-3 max-md:col-start-2 max-md:row-start-2 max-md:w-full"
       >
         <div className="truncate">
           <SelectValue placeholder={chosen} />
@@ -572,7 +571,7 @@ function FilterOperatorSelector({
       <SelectContent id={listboxId}>
         <SelectGroup>
           {A.map(column.operators, (operator) => (
-            <SelectItem key={operator.value} value={operator.value} className="lowercase">
+            <SelectItem key={operator.value} value={operator.value} casing="lower">
               {operator.label}
             </SelectItem>
           ))}
@@ -718,7 +717,8 @@ function SelectFilterValue({
           aria-controls={listboxId}
           aria-label={`${column.label} filter value${multiple ? "s" : ""}`}
           variant="outline"
-          className="w-full hover:bg-muted/50 aria-expanded:bg-background dark:aria-expanded:bg-input/30"
+          look="field"
+          className="w-full"
         >
           <FacetedValue placeholder={`Select option${multiple ? "s" : ""}...`} />
         </Button>
@@ -808,7 +808,8 @@ function DateFilterValue({
           aria-controls={listboxId}
           aria-label={`${label} date filter`}
           variant="outline"
-          className={cn("w-full justify-start text-start", O.isNone(startDate) && "text-muted-foreground")}
+          look={O.isNone(startDate) ? "placeholder" : "default"}
+          className="w-full justify-start text-start"
         >
           <CalendarIcon />
           <bdi className="truncate">
@@ -816,7 +817,7 @@ function DateFilterValue({
           </bdi>
         </Button>
       </PopoverTrigger>
-      <PopoverContent dir={dir} id={listboxId} align="start" className="w-auto p-0">
+      <PopoverContent dir={dir} id={listboxId} align="start" size="flush" className="w-auto">
         {isTwo(draft.operator) ? (
           <Calendar
             aria-label={`Select ${label} date range`}

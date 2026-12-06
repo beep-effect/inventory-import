@@ -34,7 +34,7 @@ export interface DataTableToolbarProps {
  */
 export const DataTableToolbar = (props: DataTableToolbarProps) => (
   <div data-slot="data-table-toolbar" className="flex w-full flex-wrap items-start justify-between gap-2 p-1">
-    <div className="flex min-w-[min(100%,24rem)] flex-1 flex-wrap items-center gap-2">
+    <div className="flex min-w-toolbar-search flex-1 flex-wrap items-center gap-2">
       {props.search}
       {props.filtered && (
         <Button

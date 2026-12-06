@@ -123,9 +123,6 @@ export interface DataTableColumnHeaderProps {
   }
 }
 
-// The mark's place (right) comes from the dropdown menu component; here only the icon's colour.
-const menuItem = "[&_svg:not([class*='text-'])]:text-muted-foreground"
-
 const english = { ascending: "Asc", descending: "Desc", hide: "Hide" }
 
 // A choice's words, and beside them the column's first value drawn in it, in figures that line up.
@@ -142,11 +139,11 @@ const OptionText = (props: { readonly words: string; readonly preview: O.Option<
 // The Format submenu: Default first, ticked when nothing is chosen, then each choice, ticked when chosen.
 const FormatMenu = (props: { readonly formats: HeadingFormats }) => (
   <DropdownMenuSub>
-    <DropdownMenuSubTrigger className={menuItem}>
+    <DropdownMenuSubTrigger>
       <Type />
       {formatWords.menu}
     </DropdownMenuSubTrigger>
-    <DropdownMenuSubContent className="max-h-(--radix-dropdown-menu-content-available-height) w-max max-w-[min(36rem,calc(100vw-2rem))] min-w-56 overflow-y-auto">
+    <DropdownMenuSubContent className="max-h-(--radix-dropdown-menu-content-available-height) w-max max-w-submenu min-w-56 overflow-y-auto">
       <DropdownMenuCheckboxItem
         checked={O.isNone(props.formats.chosen)}
         onClick={() => props.formats.onChoose(O.none())}
@@ -188,7 +185,8 @@ const ActionItem = (props: {
  *
  * @category constructors
  */
-export const DataTableColumnHeader = (props: DataTableColumnHeaderProps) => {
+export const DataTableColumnHeader = ({ className, ...props }: DataTableColumnHeaderProps) => {
+  // The class a caller passes (`justify-end`) is taken apart from the rest, so the design lint reads it where it is set.
   const { labels = english } = props
   const moves = O.fromUndefinedOr(props.moves)
   const entries = headingEntries(headingFactsOf(props))
@@ -201,9 +199,9 @@ export const DataTableColumnHeader = (props: DataTableColumnHeaderProps) => {
   const icon = O.fromUndefinedOr(props.typeIcon)
   return !A.isReadonlyArrayNonEmpty(entries) ? (
     O.match(icon, {
-      onNone: () => <div className={cn("truncate", props.className)}>{props.label}</div>,
+      onNone: () => <div className={cn("truncate", className)}>{props.label}</div>,
       onSome: (Icon) => (
-        <div className={cn("flex min-w-0 items-center gap-1.5", props.className)}>
+        <div className={cn("flex min-w-0 items-center gap-1.5", className)}>
           <Icon aria-hidden="true" data-type-icon="" className="size-4 shrink-0 text-muted-foreground" />
           <span className="truncate">{props.label}</span>
         </div>
@@ -215,9 +213,10 @@ export const DataTableColumnHeader = (props: DataTableColumnHeaderProps) => {
         // The grid's keys reach it (the table is one tab stop): never a Tab stop of its own.
         tabIndex={-1}
         data-grid-target=""
+        variant="heading"
         className={cn(
-          "flex h-full min-h-9 w-full min-w-0 items-center justify-between gap-1.5 px-2 hover:bg-accent focus-visible:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset data-[state=open]:bg-accent rtl:flex-row-reverse [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground",
-          props.className
+          "flex h-full min-h-9 w-full min-w-0 items-center justify-between rtl:flex-row-reverse [&_svg]:size-4 [&_svg]:shrink-0",
+          className
         )}
       >
         {O.match(icon, {
@@ -235,13 +234,14 @@ export const DataTableColumnHeader = (props: DataTableColumnHeaderProps) => {
       <DropdownMenuContent
         align="start"
         sideOffset={0}
-        className="w-36 min-w-(--radix-dropdown-menu-trigger-width) data-closed:fill-mode-forwards"
+        close="hold"
+        className="w-36 min-w-(--radix-dropdown-menu-trigger-width)"
         onCloseAutoFocus={returnFocusInPlace}
       >
         {sorts && (
           <>
             <DropdownMenuCheckboxItem
-              className={menuItem}
+              icons="muted"
               checked={props.sorted === "Asc"}
               onClick={() => props.onSort("Asc")}
             >
@@ -249,7 +249,7 @@ export const DataTableColumnHeader = (props: DataTableColumnHeaderProps) => {
               {labels.ascending}
             </DropdownMenuCheckboxItem>
             <DropdownMenuCheckboxItem
-              className={menuItem}
+              icons="muted"
               checked={props.sorted === "Desc"}
               onClick={() => props.onSort("Desc")}
             >
@@ -259,18 +259,14 @@ export const DataTableColumnHeader = (props: DataTableColumnHeaderProps) => {
           </>
         )}
         {A.contains(entries, "Hide") && (
-          <DropdownMenuCheckboxItem className={menuItem} checked={false} onClick={props.onHide}>
+          <DropdownMenuCheckboxItem icons="muted" checked={false} onClick={props.onHide}>
             <EyeOff />
             {labels.hide}
           </DropdownMenuCheckboxItem>
         )}
         {A.contains(entries, "Format") && hasFormats(props.formats) && <FormatMenu formats={props.formats} />}
         {A.contains(entries, "GroupBy") && props.grouping !== undefined && (
-          <DropdownMenuCheckboxItem
-            className={menuItem}
-            checked={props.grouping.grouped}
-            onClick={props.grouping.onToggle}
-          >
+          <DropdownMenuCheckboxItem icons="muted" checked={props.grouping.grouped} onClick={props.grouping.onToggle}>
             <ListTree />
             {groupWords.groupBy}
           </DropdownMenuCheckboxItem>

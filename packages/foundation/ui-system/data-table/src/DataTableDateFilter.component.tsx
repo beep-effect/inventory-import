@@ -152,7 +152,7 @@ export const DataTableDateFilter = ({ title, locale, multiple, value, onChange, 
           {label}
         </Button>
       </PopoverTrigger>
-      <PopoverContent aria-label={`${title} filter`} dir={dir} className="w-auto p-0" align="start">
+      <PopoverContent aria-label={`${title} filter`} dir={dir} size="flush" className="w-auto" align="start">
         {quick === undefined ? null : (
           // Two a row, so the choices are never wider than the calendar under them, on a phone too.
           <div role="group" aria-label={quick.label} className="grid grid-cols-2 gap-1 border-b p-2">

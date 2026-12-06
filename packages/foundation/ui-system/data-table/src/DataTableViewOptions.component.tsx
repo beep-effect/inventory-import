@@ -260,8 +260,9 @@ const ReorderedRun = (props: {
               <Button
                 variant="ghost"
                 size="icon-xs"
+                look="handle"
                 tabIndex={-1}
-                className="absolute end-7 top-1/2 -translate-y-1/2 opacity-0 group-hover/reorder:opacity-100 focus-visible:opacity-100 data-dragging:opacity-100"
+                className="absolute end-7 top-1/2 -translate-y-1/2"
                 onKeyDown={keepFromList}
               >
                 <GripVertical />

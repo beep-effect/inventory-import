@@ -185,7 +185,7 @@ export const DataTableSortMenu = ({
             <ArrowDownUp className="text-muted-foreground" />
             Sort
             {A.isReadonlyArrayNonEmpty(sorting) && (
-              <Badge variant="secondary" className="h-[18.24px] px-[5.12px] font-mono text-[10.4px]">
+              <Badge variant="secondary" size="count">
                 {sorting.length}
               </Badge>
             )}
@@ -195,7 +195,8 @@ export const DataTableSortMenu = ({
           dir={dir}
           aria-labelledby={labelId}
           aria-describedby={descriptionId}
-          className="flex w-full max-w-(--radix-popover-content-available-width) flex-col gap-3.5 p-4 sm:min-w-95"
+          size="menu"
+          className="flex w-full max-w-(--radix-popover-content-available-width) flex-col sm:min-w-95"
           align={align}
           collisionPadding={16}
           id={contentId}

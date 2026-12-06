@@ -138,7 +138,7 @@ export const DataTableGroupMenu = (props: DataTableGroupMenuProps) => {
             >
               <ListTree className="text-muted-foreground" />
               {groupWords.group}
-              <Badge variant="secondary" className="h-[18.24px] px-[5.12px] font-mono text-[10.4px]">
+              <Badge variant="secondary" size="count">
                 {props.keys.length}
               </Badge>
             </Button>
@@ -160,7 +160,8 @@ export const DataTableGroupMenu = (props: DataTableGroupMenuProps) => {
           dir={dir}
           aria-labelledby={labelId}
           aria-describedby={descriptionId}
-          className="flex w-full max-w-(--radix-popover-content-available-width) flex-col gap-3.5 p-4 sm:min-w-80"
+          size="menu"
+          className="flex w-full max-w-(--radix-popover-content-available-width) flex-col sm:min-w-80"
           align={props.align}
           collisionPadding={16}
           id={contentId}
