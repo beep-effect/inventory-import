@@ -9,6 +9,7 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
 import * as English from "@beep/locale/English"
 import * as Formatters from "@beep/locale/Formatters"
@@ -22,7 +23,7 @@ import { makeForms } from "@inventory/form/Form.runtime"
 import { $I } from "../../src/internal/identity.ts"
 
 it("says wrong field types and unmatched choices in Spanish", () => {
-  const reader = Reader.make({ ...English.formatters.reader, tag: readerTags.spanish })
+  const reader = Reader.make(Struct.assign(English.formatters.reader, { tag: readerTags.spanish }))
   const words = wordsFor(Formatters.make(reader))
   const named = S.String.pipe($I.annotate("FormName", { description: "A name entered in a form" }))
   const choice = S.Union([named, S.Finite]).pipe(

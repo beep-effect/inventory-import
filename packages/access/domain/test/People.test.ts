@@ -19,6 +19,7 @@ import * as Redacted from "effect/Redacted"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as TestClock from "effect/testing/TestClock"
 
@@ -588,11 +589,12 @@ describe("people", () => {
         const retired = A.findFirst(state.memberships, (row) => row.member.id === self)
         assertSome(
           retired,
-          MemoryMembership.make({
-            ...dana,
-            member: Member.make({ ...dana.member, role: "editor" }),
-            link: MembershipLink.cases.Removed.make({})
-          })
+          MemoryMembership.make(
+            Struct.assign(dana, {
+              member: Member.make(Struct.assign(dana.member, { role: "editor" } as const)),
+              link: MembershipLink.cases.Removed.make({})
+            })
+          )
         )
         const directory = yield* MemberDirectory
         const historicalMember = yield* directory.byId(self)
@@ -635,7 +637,7 @@ describe("people", () => {
         const state = yield* Ref.get(ref)
         assertSome(
           A.findFirst(state.memberships, (row) => row.member.id === marcus.member.id),
-          MemoryMembership.make({ ...marcus, link: MembershipLink.cases.Removed.make({}) })
+          MemoryMembership.make(Struct.assign(marcus, { link: MembershipLink.cases.Removed.make({}) }))
         )
         const actor = yield* actorOf(O.some(signedIn({ ...marcusAccount, active: dana.member.organizationId })))
         expect(actor.id).toBe(added.memberId)
@@ -686,10 +688,11 @@ describe("people", () => {
         MemberDirectory | PeopleStore | AuditTrailStore | SecureRandom.SecureRandom
       > {
         yield* changeRole({ member: marcus.member.id, command: ChangeRole.make({ role: "admin" }) }).pipe(as(dana))
-        expect(MemoryMembership.withRole(marcus, "admin")).toEqual({
-          ...marcus,
-          member: { ...marcus.member, role: "admin" }
-        })
+        expect(MemoryMembership.withRole(marcus, "admin")).toEqual(
+          Struct.assign(marcus, {
+            member: Struct.assign(marcus.member, { role: "admin" })
+          })
+        )
         yield* removePerson(dana.member.id).pipe(as(dana))
         const people = yield* listPeople().pipe(as(marcus))
         assertNone(A.findFirst(people, (person) => person.memberId === dana.member.id))
