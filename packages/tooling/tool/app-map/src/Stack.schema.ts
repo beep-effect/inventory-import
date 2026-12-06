@@ -14,6 +14,7 @@ import * as CliError from "effect/cli/CliError"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils"
+import { withJsonText } from "@beep/schema/Wire"
 
 import { $I } from "./internal/identity.ts"
 
@@ -86,9 +87,7 @@ export class TechnologyRules extends S.Opaque<TechnologyRules, { readonly brand:
  */
 export const TechnologyFile = S.Record(S.String, TechnologyRule).pipe(
   $I.annotate("TechnologyFile", { description: "One rules file: technologies by name" }),
-  withStatics((schema) => ({
-    FromJson: S.fromJsonString(schema).pipe(withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec) })))
-  }))
+  withJsonText
 )
 export type TechnologyFile = typeof TechnologyFile.Type
 export declare namespace TechnologyFile {
@@ -108,12 +107,7 @@ export declare namespace TechnologyFile {
 export const CategoryFile = S.Record(
   S.String,
   S.Struct({ name: text.pipe(S.annotateKey({ description: "Category name" })) })
-).pipe(
-  $I.annotate("CategoryFile", { description: "The rules' category list: a name by number" }),
-  withStatics((schema) => ({
-    FromJson: S.fromJsonString(schema).pipe(withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec) })))
-  }))
-)
+).pipe($I.annotate("CategoryFile", { description: "The rules' category list: a name by number" }), withJsonText)
 export type CategoryFile = typeof CategoryFile.Type
 export declare namespace CategoryFile {
   /**
@@ -183,9 +177,7 @@ export class LibrarySignature extends S.Opaque<LibrarySignature, { readonly bran
  */
 export const SignatureSet = S.Record(S.String, LibrarySignature).pipe(
   $I.annotate("SignatureSet", { description: "The library signatures of one pinned commit, by library" }),
-  withStatics((schema) => ({
-    FromJson: S.fromJsonString(schema).pipe(withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec) })))
-  }))
+  withJsonText
 )
 export type SignatureSet = typeof SignatureSet.Type
 export declare namespace SignatureSet {

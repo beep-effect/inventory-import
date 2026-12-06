@@ -415,6 +415,45 @@ export const tagOrLegacy = <const Current extends string, const Legacy extends s
   )
 
 /**
+ * A schema with its JSON text as `FromJson`: the codec a command decodes a file or a tool's JSON output with, or
+ * encodes for one, ready to run.
+ *
+ * **Details**
+ *
+ * `FromJson` carries `decodeEffect`, `decodeUnknownEffect`, `encodeEffect` and `encodeResult` of that codec. A schema
+ * that needs a service to encode is refused by the type, since `encodeResult` runs without one.
+ *
+ * **Example** (Reading a rules file by name)
+ *
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import * as S from "effect/Schema"
+ *
+ * import { withJsonText } from "@beep/schema/Wire"
+ *
+ * const Rules = S.Record(S.String, S.Finite).pipe(withJsonText)
+ *
+ * const rules = await Effect.runPromise(Rules.FromJson.decodeEffect('{"react":1}'))
+ * rules["react"] // => 1
+ * ```
+ *
+ * @category combinators
+ */
+export const withJsonText = <Schema extends S.Top & { readonly EncodingServices: never }>(schema: Schema) =>
+  schema.pipe(
+    withStatics((self) => ({
+      FromJson: S.fromJsonString(self).pipe(
+        withStatics((codec) => ({
+          decodeEffect: S.decodeEffect(codec),
+          decodeUnknownEffect: S.decodeUnknownEffect(codec),
+          encodeEffect: S.encodeEffect(codec),
+          encodeResult: S.encodeResult(codec)
+        }))
+      )
+    }))
+  )
+
+/**
  * A list of `item`, with the list's JSON text as `FromJson`: the codec a command decodes a tool's JSON output with, or
  * encodes a list for a file with, ready to run.
  *
@@ -442,15 +481,4 @@ export const tagOrLegacy = <const Current extends string, const Legacy extends s
  * @category constructors
  */
 export const jsonCollection = <Item extends S.Top & { readonly EncodingServices: never }>(item: Item) =>
-  S.Array(item).pipe(
-    withStatics((collection) => ({
-      FromJson: S.fromJsonString(collection).pipe(
-        withStatics((codec) => ({
-          decodeEffect: S.decodeEffect(codec),
-          decodeUnknownEffect: S.decodeUnknownEffect(codec),
-          encodeEffect: S.encodeEffect(codec),
-          encodeResult: S.encodeResult(codec)
-        }))
-      )
-    }))
-  )
+  S.Array(item).pipe(withJsonText)
