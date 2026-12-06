@@ -16,7 +16,7 @@ import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import type { FixOutcome } from "../Fix/Fix.schema.ts"
 import { Deferral, FixEnd } from "../Fix/Fix.schema.ts"
-import { unreadSentence } from "../Laws/internal/budget.ts"
+import { Unread } from "../Laws/internal/budget.ts"
 import { LawFixed, SafeFixFile, SafeFixesRun } from "./LintFix.schema.ts"
 
 /** Why a file is left as it was: the laws concerned and what happened. */
@@ -40,9 +40,12 @@ const endLeft = (outcome: FixOutcome): O.Option<LeftWhy> =>
     Unsettled: () =>
       O.some({ laws: lastPassLaws(outcome), why: `the fixes still wrote at the last of ${outcome.passes} passes` }),
     Unreadable: ({ unread }) =>
-      O.some({ laws: A.empty<string>(), why: `it could not be read: ${unreadSentence(unread)}` }),
+      O.some({ laws: A.empty<string>(), why: `it could not be read: ${Unread.unreadSentence(unread)}` }),
     Broken: ({ law, unread }) =>
-      O.some({ laws: A.of(law), why: `the rewrites made text that could not be read: ${unreadSentence(unread)}` })
+      O.some({
+        laws: A.of(law),
+        why: `the rewrites made text that could not be read: ${Unread.unreadSentence(unread)}`
+      })
   })
 
 /** A law that stopped on the file, and what was said of it. */
