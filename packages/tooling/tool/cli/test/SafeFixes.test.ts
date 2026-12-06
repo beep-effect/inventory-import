@@ -24,7 +24,7 @@ import { emptyChecksSpec } from "../src/commands/Laws/IdiomRules.check.ts"
 import type { ListedSource, ListedSpec } from "../src/commands/Laws/internal/listed.ts"
 import type { Node } from "../src/commands/Laws/internal/tryCode.ts"
 import { nodes } from "../src/commands/Laws/internal/tryCode.ts"
-import { expectFixedPoint, fixedFile } from "./support/fixes.ts"
+import { expectFixedPoint, fixedFile, withFixes } from "./support/fixes.ts"
 import { inTree } from "./support/tree.ts"
 
 /** The declarations at the top of a file written with `kind` (`var`, `let`). */
@@ -329,7 +329,7 @@ describe("SafeFixes", () => {
   it.effect(
     "fixes one file to its fixed point through the laws its layer is given, and formats nothing",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const outcome = yield* inTree({}, fixedAt("src/a.ts").pipe(Effect.provide(SafeFixes.layerOf([lets, exportsLaw]))))
+      const outcome = yield* inTree({}, fixedAt("src/a.ts").pipe(withFixes(SafeFixes.layerOf([lets, exportsLaw]))))
       expect(outcome.text).toBe("export let a = 1\n")
       expect(outcome.end).toEqual(FixEnd.cases.Settled.make({}))
     })
@@ -341,11 +341,11 @@ describe("SafeFixes", () => {
       // `lets` leaves out `generated/`: a path read from the wrong folder would miss that.
       const fromGenerated = yield* inTree(
         { "generated/.keep": "" },
-        fixedAt("a.ts").pipe(Effect.provide(SafeFixes.layerOf([lets]))),
+        fixedAt("a.ts").pipe(withFixes(SafeFixes.layerOf([lets]))),
         "generated"
       )
       expect(fromGenerated).toEqual(leftAsIs("var a = 1\n"))
-      const absolute = yield* inTree({}, fixedAbsolute("src/a.ts").pipe(Effect.provide(SafeFixes.layerOf([lets]))))
+      const absolute = yield* inTree({}, fixedAbsolute("src/a.ts").pipe(withFixes(SafeFixes.layerOf([lets]))))
       expect(absolute.text).toBe("let a = 1\n")
     })
   )
@@ -353,7 +353,7 @@ describe("SafeFixes", () => {
   it.effect(
     "leaves a file outside the repository as it was, with no pass",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const outcome = yield* inTree({}, fixedAt("../elsewhere/a.ts").pipe(Effect.provide(SafeFixes.layerOf([lets]))))
+      const outcome = yield* inTree({}, fixedAt("../elsewhere/a.ts").pipe(withFixes(SafeFixes.layerOf([lets]))))
       expect(outcome).toEqual(leftAsIs("var a = 1\n"))
     })
   )
@@ -361,7 +361,7 @@ describe("SafeFixes", () => {
   it.effect(
     "leaves every file as it was with no law listed",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const outcome = yield* inTree({}, fixedAt("src/a.ts").pipe(Effect.provide(SafeFixes.layer)))
+      const outcome = yield* inTree({}, fixedAt("src/a.ts").pipe(withFixes(SafeFixes.layer)))
       expect(outcome).toEqual(leftAsIs("var a = 1\n"))
     })
   )

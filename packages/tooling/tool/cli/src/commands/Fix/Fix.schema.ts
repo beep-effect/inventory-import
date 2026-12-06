@@ -76,7 +76,7 @@ export class RewriteDraft extends S.Opaque<RewriteDraft, { readonly brand: uniqu
   S.Struct({
     at: S.Natural.pipe(S.annotateKey({ description: "The offset the place stands at, in the text the fix read" })),
     what: S.NonEmptyString.pipe(S.annotateKey({ description: "What is written, as a short clause for the report" })),
-    edits: S.NonEmptyArray(SpanEdit.pipe(S.annotateKey({ description: "One edit the place needs" }))).pipe(
+    edits: S.NonEmptyArray(SpanEdit).pipe(
       S.annotateKey({ description: "Every edit the place needs, each at offsets of the text the fix read" })
     )
   }).pipe(
@@ -113,7 +113,7 @@ export class Rewrite extends S.Opaque<Rewrite, { readonly brand: unique symbol }
     law: S.NonEmptyString.pipe(S.annotateKey({ description: "The check name of the law whose fix made it" })),
     at: S.Natural.pipe(S.annotateKey({ description: "The offset the place stands at, in the text the fix read" })),
     what: S.NonEmptyString.pipe(S.annotateKey({ description: "What is written, as a short clause for the report" })),
-    edits: S.NonEmptyArray(SpanEdit.pipe(S.annotateKey({ description: "One edit the place needs" }))).pipe(
+    edits: S.NonEmptyArray(SpanEdit).pipe(
       S.annotateKey({ description: "Every edit the place needs, each at offsets of the text the fix read" })
     )
   }).pipe(
@@ -374,7 +374,7 @@ export declare namespace FixEnd {
  */
 export class Acceptance extends S.Opaque<Acceptance, { readonly brand: unique symbol }>()(
   S.Struct({
-    applied: S.Array(Rewrite.pipe(S.annotateKey({ description: "One rewrite written in this pass" }))).pipe(
+    applied: S.Array(Rewrite).pipe(
       S.annotateKey({ description: "The rewrites written in this pass, in the order they were given" })
     ),
     deferred: S.Array(Deferral.pipe(S.annotateKey({ description: "One rewrite not written, with why" }))).pipe(
@@ -510,15 +510,11 @@ export declare namespace FixSubject {
 export class FixOutcome extends S.Opaque<FixOutcome, { readonly brand: unique symbol }>()(
   S.Struct({
     text: S.String.pipe(S.annotateKey({ description: "The file's text after the rewrites that were kept" })),
-    applied: S.Array(AppliedRewrite.pipe(S.annotateKey({ description: "One rewrite written" }))).pipe(
-      S.annotateKey({ description: "Every rewrite written, pass after pass" })
-    ),
+    applied: S.Array(AppliedRewrite).pipe(S.annotateKey({ description: "Every rewrite written, pass after pass" })),
     deferred: S.Array(Deferral.pipe(S.annotateKey({ description: "One rewrite not written, with why" }))).pipe(
       S.annotateKey({ description: "The rewrites the last pass did not write, each with why" })
     ),
-    failed: S.Array(FixFailure.pipe(S.annotateKey({ description: "One law whose fix stopped" }))).pipe(
-      S.annotateKey({ description: "The laws whose fix stopped in the last pass" })
-    ),
+    failed: S.Array(FixFailure).pipe(S.annotateKey({ description: "The laws whose fix stopped in the last pass" })),
     passes: S.Natural.pipe(S.annotateKey({ description: "How many passes read the text and gave it to the fixes" })),
     end: FixEnd.pipe(S.annotateKey({ description: "How the fixing ended" }))
   }).pipe($I.annotate("FixOutcome", { description: "What the safe fixes made of one file" }))
