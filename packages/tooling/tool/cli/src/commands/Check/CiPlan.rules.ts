@@ -147,15 +147,6 @@ const partitionIn = (table: ReadonlyArray<Partition>) => (id: PartitionId) =>
 const nameIn = (table: ReadonlyArray<Partition>) => (id: PartitionId) =>
   O.match(partitionIn(table)(id), { onNone: () => id, onSome: (partition) => partition.name })
 
-/** A count of changed files, in words. */
-const changedFiles = (count: number): string => `${count} changed file${count === 1 ? "" : "s"}`
-
-/** Why a partition was left out, as a person reads it. */
-const reasonText: (reason: LeftOutReason) => string = LeftOutReason.match({
-  DocumentsOnly: ({ files }) => `documents only (${changedFiles(files)}), which reach no package task`,
-  NotReached: ({ sentence }) => sentence
-})
-
 /**
  * The plan as a person reads it: a heading with the event and the count, each partition it allocates with its job's
  * name, required name, weight and reason, and each it leaves out with its reason.
@@ -177,21 +168,11 @@ export const planLines = (input: {
   )
   const skips = A.map(
     plan.leftOut,
-    (entry) => `  left out  ${nameIn(table)(entry.partition)} [${entry.partition}]: ${reasonText(entry.reason)}`
+    (entry) =>
+      `  left out  ${nameIn(table)(entry.partition)} [${entry.partition}]: ${LeftOutReason.leftOutSentence(entry.reason)}`
   )
   return [`ci plan (${plan.event}): ${plan.allocated.length} of ${total} partitions allocated`, ...runs, ...skips]
 }
-
-/**
- * The words a job prints for a gap in its plan.
- *
- * @category formatting
- */
-export const gapText: (gap: PlanGap) => string = PlanGap.match({
-  NotHeld: ({ partition }) => `the plan this run was given does not hold ${partition}, the partition this job runs`,
-  LeftOutWithWork: ({ partition }) =>
-    `the plan this run was given leaves out ${partition}, which the same event and change give work: a check that would not run`
-})
 
 /**
  * The partitions a plan allocates that answer to one required name, by id, in the table's order.

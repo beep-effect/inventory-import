@@ -127,7 +127,11 @@ export class ImportView extends S.Class<ImportView, { readonly brand: unique sym
     description:
       "One file on its way in, without its rows (those are fetched once from `table`, since they never change)"
   }
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
+  static readonly encodeEffect = S.encodeEffect(this)
+}
 export declare namespace ImportView {
   /**
    * `ImportView` on the wire.
@@ -248,7 +252,9 @@ export class OpenImports extends S.Opaque<OpenImports, { readonly brand: unique 
         "The organization's imports nobody has confirmed yet, so the first screen can offer to continue or remove each"
     })
   )
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+}
 export declare namespace OpenImports {
   /**
    * `OpenImports` on the wire.
@@ -286,7 +292,9 @@ export class PastImports extends S.Opaque<PastImports, { readonly brand: unique 
       }),
     older: S.Natural.annotateKey({ description: "How many more there are, older than those listed. Zero when all are" })
   }).pipe($I.annotate("PastImports", { description: "The organization's confirmed imports, newest first" }))
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+}
 export declare namespace PastImports {
   /**
    * `PastImports` on the wire.

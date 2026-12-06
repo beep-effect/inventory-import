@@ -30,8 +30,6 @@ import { $I } from "./internal/identity.ts"
 const retention = Duration.hours(24)
 const epoch = DateTime.makeUnsafe(0)
 const pageSize = 100
-const ExpiryCutoff = ConfirmPlanExpiryPage.fields.before
-const ExpiryCandidates = S.Array(ExpiringConfirmPlan)
 
 /** Said when a step's recorded result no longer reads: the run stops, and the next hour's sweeps again. */
 const stoppedUnread = "Confirm plan sweep stopped: a step's recorded result no longer reads; the next run sweeps again"
@@ -105,12 +103,12 @@ export const makeConfirmPlanSweep = Effect.gen(function* () {
       "expiry cutoff",
       DateTime.now.pipe(
         Effect.map((now) => DateTime.max(epoch, DateTime.subtractDuration(now, retention))),
-        Effect.flatMap(S.encodeEffect(ExpiryCutoff)),
+        Effect.flatMap(ConfirmPlanExpiryPage.Cutoff.encodeEffect),
         Effect.catchTag("SchemaError", () =>
           Effect.die(Invariant.make({ message: "The sweep's expiry cutoff, a time it worked out, did not encode" }))
         )
       )
-    ).pipe(Effect.flatMap(S.decodeUnknownEffect(ExpiryCutoff)), Effect.option)
+    ).pipe(Effect.flatMap(ConfirmPlanExpiryPage.Cutoff.decodeUnknownEffect), Effect.option)
     // A step's result is read back from what the run recorded, which a deploy since may no longer read: the run stops,
     // and the next hour's run starts afresh.
     if (O.isNone(cutoff)) {
@@ -125,7 +123,7 @@ export const makeConfirmPlanSweep = Effect.gen(function* () {
         step,
         Effect.suspend(() => plans.expired(page)).pipe(
           Effect.catchTag("StorageUnavailable", d1Failed(step)),
-          Effect.flatMap(S.encodeEffect(ExpiryCandidates)),
+          Effect.flatMap(ExpiringConfirmPlan.Collection.encodeEffect),
           Effect.catchTag("SchemaError", () =>
             Effect.die(
               Invariant.make({ message: "A page of expiring confirm plans, as the store read them, did not encode" })
@@ -133,7 +131,7 @@ export const makeConfirmPlanSweep = Effect.gen(function* () {
           )
         )
       ).pipe(
-        Effect.flatMap(S.decodeUnknownEffect(ExpiryCandidates)),
+        Effect.flatMap(ExpiringConfirmPlan.Collection.decodeUnknownEffect),
         Effect.asSome,
         Effect.catchTags({
           SchemaError: () =>

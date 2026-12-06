@@ -4,11 +4,13 @@
  *
  * @packageDocumentation
  */
+
 import { useAtom, useAtomValue } from "@effect/atom-react"
-import * as Num from "effect/Number"
-import * as A from "effect/Array"
 import { dual } from "effect/Function"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { cn } from "cn"
@@ -17,7 +19,7 @@ import * as React from "react"
 import { boundsDraft, oneTimer } from "@inventory/ui/components/data-table/data-table-state"
 import { Input } from "@inventory/ui/components/input"
 
-import { getRangeFilterBounds, getValidRangeFilterBounds } from "./RangeFilter.rules.ts"
+import { getRangeFilterBounds, getValidRangeFilterBounds, unbounded } from "./RangeFilter.rules.ts"
 
 const INVALID_RING_DELAY_MS = 500
 
@@ -52,9 +54,8 @@ export const DataTableRangeFilter = ({
   className,
   ...props
 }: DataTableRangeFilterProps) => {
-  const bounds = O.getOrUndefined(boundsOption)
-
-  const [startValue, endValue] = A.map(value, getInputValue)
+  const startValue = getInputValue(value[0])
+  const endValue = getInputValue(value[1])
   // The boxes' drafts and the ring's delay are atoms of this filter's own; the delay is cleared when it leaves.
   const instance = React.useId()
   const [{ drafts, showInvalid }, setBounds] = useAtom(boundsDraft(instance))
@@ -75,11 +76,14 @@ export const DataTableRangeFilter = ({
   }
 
   function getInputValues(nextDrafts: readonly [string | null, string | null]): [string, string] {
-    return [nextDrafts[0] ?? startValue ?? "", nextDrafts[1] ?? endValue ?? ""]
+    return [
+      P.isString(nextDrafts[0]) ? nextDrafts[0] : startValue,
+      P.isString(nextDrafts[1]) ? nextDrafts[1] : endValue
+    ]
   }
 
   function onBoundsUpdate([start, end]: readonly [number | undefined, number | undefined]) {
-    onChange([start?.toString() ?? "", end?.toString() ?? ""])
+    onChange([P.isNumber(start) ? start.toString() : "", P.isNumber(end) ? end.toString() : ""])
   }
 
   const onDraftChange: {
@@ -89,15 +93,15 @@ export const DataTableRangeFilter = ({
     const nextDrafts: [string | null, string | null] = index === 0 ? [value, drafts[1]] : [drafts[0], value]
     setDrafts(nextDrafts)
 
-    const nextBounds = getValidRangeFilterBounds(getInputValues(nextDrafts), {})
+    const nextBounds = getValidRangeFilterBounds(getInputValues(nextDrafts), unbounded)
     O.match(nextBounds, { onNone: () => undefined, onSome: onBoundsUpdate })
     onInvalidChange(O.isNone(nextBounds))
   })
 
   function onDraftCommit() {
-    if (drafts[0] === null && drafts[1] === null) return
+    if (P.isNull(drafts[0]) && P.isNull(drafts[1])) return
 
-    onBoundsUpdate(getRangeFilterBounds([startInput, endInput], {}))
+    onBoundsUpdate(getRangeFilterBounds([startInput, endInput], unbounded))
     setDrafts([null, null])
     onInvalidChange(false)
   }
@@ -123,10 +127,10 @@ export const DataTableRangeFilter = ({
         id={`${inputId}-min`}
         type="number"
         aria-label={`${label} minimum value`}
-        aria-invalid={(showInvalid && drafts[0] !== null) || undefined}
+        aria-invalid={(showInvalid && P.isString(drafts[0])) || undefined}
         data-slot="data-table-range-filter-min"
         inputMode="numeric"
-        placeholder={bounds?.[0]?.toString() ?? "Min"}
+        placeholder={O.match(boundsOption, { onNone: () => "Min", onSome: ([low]) => low.toString() })}
         className="w-full min-w-20"
         value={startInput}
         onChange={(event) => onDraftChange(0, event.target.value)}
@@ -139,10 +143,10 @@ export const DataTableRangeFilter = ({
         id={`${inputId}-max`}
         type="number"
         aria-label={`${label} maximum value`}
-        aria-invalid={(showInvalid && drafts[1] !== null) || undefined}
+        aria-invalid={(showInvalid && P.isString(drafts[1])) || undefined}
         data-slot="data-table-range-filter-max"
         inputMode="numeric"
-        placeholder={bounds?.[1]?.toString() ?? "Max"}
+        placeholder={O.match(boundsOption, { onNone: () => "Max", onSome: ([, high]) => high.toString() })}
         className="w-full min-w-20"
         value={endInput}
         onChange={(event) => onDraftChange(1, event.target.value)}
@@ -152,7 +156,15 @@ export const DataTableRangeFilter = ({
   )
 }
 
+// A box's text without its spaces at either end, as the schema trims it.
+const trimmedText = S.decodeOption(S.Trim)
+
 function getInputValue(value: string) {
-  if (Str.isEmpty(Str.trim(value))) return value
-  return Num.parse(value).pipe(O.filter((number) => !Number.isNaN(number)), O.isSome) ? value : ""
+  if (O.exists(trimmedText(value), Str.isEmpty)) return value
+  return Num.parse(value).pipe(
+    O.filter((number) => !Number.isNaN(number)),
+    O.isSome
+  )
+    ? value
+    : ""
 }

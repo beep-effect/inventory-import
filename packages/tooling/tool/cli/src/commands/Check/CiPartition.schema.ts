@@ -9,6 +9,7 @@
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../internal/identity.ts"
 import { CiEvent } from "../Ci/Census.schema.ts"
@@ -35,7 +36,17 @@ export const PartitionId = LiteralKit([
   "mutants",
   "reason"
 ]).pipe(
-  $I.annotate("PartitionId", { description: "One partition of CI, as a run's matrix and the plan command name it" })
+  $I.annotate("PartitionId", { description: "One partition of CI, as a run's matrix and the plan command name it" }),
+  withStatics((schema) => ({
+    /**
+     * A list of partitions, and its JSON text, as a workflow reads the list each required name waits for.
+     */
+    Collection: S.Array(schema).pipe(
+      withStatics((collection) => ({
+        FromJson: S.fromJsonString(collection).pipe(withStatics((codec) => ({ encodeEffect: S.encodeEffect(codec) })))
+      }))
+    )
+  }))
 )
 
 export type PartitionId = typeof PartitionId.Type
@@ -642,7 +653,21 @@ export const LeftOutReason = S.TaggedUnion({
   NotReached: {
     sentence: S.NonEmptyString.pipe(S.annotateKey({ description: "The profile's sentence for the partition" }))
   }
-}).pipe($I.annotate("LeftOutReason", { description: "Why a run's plan leaves a partition out" }))
+}).pipe(
+  $I.annotate("LeftOutReason", { description: "Why a run's plan leaves a partition out" }),
+  withStatics((schema) => ({
+    /**
+     * Why a partition was left out, as a person reads it.
+     *
+     * @category formatting
+     */
+    leftOutSentence: schema.match({
+      DocumentsOnly: ({ files }) =>
+        `documents only (${files} changed file${files === 1 ? "" : "s"}), which reach no package task`,
+      NotReached: ({ sentence }) => sentence
+    })
+  }))
+)
 
 export type LeftOutReason = typeof LeftOutReason.Type
 
@@ -765,7 +790,14 @@ export class CiPlan extends S.Opaque<CiPlan, { readonly brand: unique symbol }>(
       description: "The partitions one run of CI allocates, and each it leaves out with its reason"
     })
   )
-) {}
+) {
+  static readonly FromJson = S.fromJsonString(CiPlan).pipe(
+    withStatics((codec) => ({
+      decodeEffect: S.decodeEffect(codec),
+      encodeEffect: S.encodeEffect(codec)
+    }))
+  )
+}
 
 export declare namespace CiPlan {
   /**
@@ -793,7 +825,21 @@ export declare namespace CiPlan {
 export const PlanGap = S.TaggedUnion({
   NotHeld: { partition: PartitionId },
   LeftOutWithWork: { partition: PartitionId }
-}).pipe($I.annotate("PlanGap", { description: "What a published plan gets wrong for one partition's job" }))
+}).pipe(
+  $I.annotate("PlanGap", { description: "What a published plan gets wrong for one partition's job" }),
+  withStatics((schema) => ({
+    /**
+     * The words a job prints for a gap in its plan.
+     *
+     * @category formatting
+     */
+    gapSentence: schema.match({
+      NotHeld: ({ partition }) => `the plan this run was given does not hold ${partition}, the partition this job runs`,
+      LeftOutWithWork: ({ partition }) =>
+        `the plan this run was given leaves out ${partition}, which the same event and change give work: a check that would not run`
+    })
+  }))
+)
 
 export type PlanGap = typeof PlanGap.Type
 
@@ -892,7 +938,13 @@ export class MatrixRow extends S.Opaque<MatrixRow, { readonly brand: unique symb
         "One row of a run's matrix: the partition a job runs, its name in the checks list and the required name it answers to"
     })
   )
-) {}
+) {
+  static readonly Collection = S.Array(MatrixRow).pipe(
+    withStatics((collection) => ({
+      FromJson: S.fromJsonString(collection).pipe(withStatics((codec) => ({ encodeEffect: S.encodeEffect(codec) })))
+    }))
+  )
+}
 
 export declare namespace MatrixRow {
   /**

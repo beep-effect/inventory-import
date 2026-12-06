@@ -41,7 +41,9 @@ export class StaleAccept extends S.Opaque<StaleAccept, { readonly brand: unique 
       description: "A decision made before a column it rests on was matched again: not applied"
     })
   )
-) {}
+) {
+  static readonly equivalence = S.toEquivalence(this)
+}
 export declare namespace StaleAccept {
   /**
    * `StaleAccept` on the wire.

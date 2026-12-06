@@ -5,12 +5,13 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { betterAuth } from "better-auth"
 import { memoryAdapter } from "better-auth/adapters/memory"
 import { vi } from "vitest"
+
+import { UnknownValue } from "@beep/schema/Wire"
 
 import { authOptions } from "@inventory/access-host/AuthOptions"
 
@@ -50,8 +51,6 @@ const authWith = (pwnedPasswordCheck: boolean) =>
     })
   )
 
-const toJson = S.encodeEffect(S.fromJsonString(S.Unknown))
-
 /** A sign-up as the app's own page sends it. */
 const signUp: {
   (email: string): (auth: ReturnType<typeof authWith>) => Effect.Effect<Response>
@@ -59,7 +58,9 @@ const signUp: {
 } = dual(
   2,
   Effect.fnUntraced(function* (auth: ReturnType<typeof authWith>, email: string): Effect.fn.Return<Response, never> {
-    const body = yield* toJson({ name: "Someone", email, password: breached }).pipe(Effect.orDie)
+    const body = yield* UnknownValue.FromJson.encodeEffect({ name: "Someone", email, password: breached }).pipe(
+      Effect.orDie
+    )
     return yield* Effect.promise(() =>
       auth.handler(
         new Request("http://localhost/api/auth/sign-up/email", {

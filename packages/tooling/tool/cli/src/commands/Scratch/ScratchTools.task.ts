@@ -12,6 +12,8 @@ import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import type { RepoError } from "../../Cli.errors.ts"
 import { scratchpadFolder } from "../../Repo.schema.ts"
 import { Repo, toolDisplay } from "../../Repo.service.ts"
@@ -92,14 +94,17 @@ export const bunTypes: Install = Effect.gen(function* () {
 export type Listing = Effect.Effect<ReadonlyArray<string>, RepoError, Repo>
 
 // An absolute path to a TypeScript file, as the compiler lists it.
-const AbsoluteTsPath = S.String.check(S.isPattern(/^(?:\/|[A-Za-z]:[\\/]).*\.[cm]?tsx?$/))
-const isAbsoluteTsPath = S.is(AbsoluteTsPath)
+const AbsoluteTsPath = S.String.check(S.isPattern(/^(?:\/|[A-Za-z]:[\\/]).*\.[cm]?tsx?$/)).pipe(
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
+)
 
 // What the compiler prints for `--listFilesOnly`, read as its TypeScript files; encoded, one a line.
 const ProgramFiles = S.String.pipe(
   S.decodeTo(S.Array(AbsoluteTsPath), {
     decode: SchemaGetter.transform((output: string) =>
-      A.filter(A.map(Str.split("\n")(output), Str.trim), isAbsoluteTsPath)
+      A.filter(A.map(Str.split("\n")(output), Str.trim), AbsoluteTsPath.is)
     ),
     encode: SchemaGetter.transform((files: ReadonlyArray<string>) =>
       A.join(
@@ -157,13 +162,24 @@ export type RunTests = (
   folder: string
 ) => Effect.Effect<{ readonly code: number; readonly output: string }, RepoError, Repo>
 
+const installWith = Effect.fn("Scratch.installWith")(function* (
+  args: ReadonlyArray<string>
+): Effect.fn.Return<Effect.Success<Install>, RepoError, Repo> {
+  const repo = yield* Repo
+  const answer = yield* repo.run("bun", args, { cwd: repo.join(repo.root, scratchpad) })
+  return toolDisplay(answer)
+})
+
 /**
- * `bun install` in the scratchpad, which has its own lockfile: the root's install is never touched.
+ * Update the scratchpad's lockfile after changing its declared dependencies.
  *
  * @category programs
  */
-export const bunInstall: Install = Effect.gen(function* () {
-  const repo = yield* Repo
-  const answer = yield* repo.run("bun", ["install"], { cwd: repo.join(repo.root, scratchpad) })
-  return toolDisplay(answer)
-})
+export const bunInstall: Install = installWith(["install"])
+
+/**
+ * Restore the scratchpad's locked dependencies without allowing Bun to rewrite the lockfile.
+ *
+ * @category programs
+ */
+export const bunFrozenInstall: Install = installWith(["install", "--frozen-lockfile"])

@@ -79,7 +79,7 @@ type RootInput = { readonly task: TurboTask; readonly glob: string }
 /** The inputs a `turbo.json` names from the repository's root, each with the task that names it. */
 const rootInputs = (turbo: TurboInputs): ReadonlyArray<RootInput> =>
   A.flatMap(R.toEntries(turbo.tasks), ([key, { inputs }]) =>
-    A.flatMap(O.toArray(S.decodeOption(TurboTaskKey)(key)), (task) =>
+    A.flatMap(O.toArray(TurboTaskKey.decodeOption(key)), (task) =>
       A.flatMap(
         A.flatMap(
           inputs,

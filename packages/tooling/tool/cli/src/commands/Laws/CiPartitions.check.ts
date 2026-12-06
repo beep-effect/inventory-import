@@ -5,7 +5,7 @@
  * **Details**
  *
  * The law reads the workspaces, never the workflow. A unit of work is one workspace's task among the full tier's
- * (`tierTasks("full")`) that the workspace has a script for, and each half of the root laws. Each is held once: by
+ * (`CheckTier.tierTasks("full")`) that the workspace has a script for, and each half of the root laws. Each is held once: by
  * one partition whole, or by partitions that run every part of it (`SLOW_SHARD`), each part once. A package added to
  * the repository lands in the partition whose selection takes every other one; a partition that names a workspace
  * the repository does not have, a profile rule that names one, or an id given twice is refused too.
@@ -19,6 +19,8 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import type { RepoError } from "../../Cli.errors.ts"
 import type { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
@@ -27,10 +29,13 @@ import { $I } from "../../internal/identity.ts"
 import { workspacePackages } from "../Check/CheckChange.task.ts"
 import type { ProfilePackage } from "../Check/CheckProfile.schema.ts"
 import { JobRule, jobs } from "../Check/CheckProfile.schema.ts"
-import { tierTasks } from "../Check/CheckTier.schema.ts"
+import { CheckTier } from "../Check/CheckTier.schema.ts"
 import type { Partition, PartitionId } from "../Check/CiPartition.schema.ts"
 import { LawsShard, PackageSelection, PartitionReach, PartitionWork } from "../Check/CiPartition.schema.ts"
 import { partitions } from "../Check/CiPartitions.data.ts"
+
+const named = (held: ReadonlyArray<string>): string =>
+  A.isReadonlyArrayNonEmpty(held) ? A.join(held, ", ") : "no partition"
 
 const unit = S.NonEmptyString.pipe(
   S.annotateKey({ description: "The unit of work: a workspace's task as `<package>#<task>`, or a half of the laws" })
@@ -62,7 +67,30 @@ export const CiPartitionsFinding = S.TaggedUnion({
 }).pipe(
   $I.annotate("CiPartitionsFinding", {
     description: "Every unit of CI's work held once by the partition table, or each way it is not"
-  })
+  }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category formatting
+     */
+    ciPartitionsSentence: schema.match({
+      Held: ({ partitions: count, units }) =>
+        out(
+          `ci-partitions:check OK  the ${count} partitions of CiPartitions.data.ts hold each of the ${units} units of CI's work once`
+        ),
+      Refused: () =>
+        err("ci-partitions:check FAIL  the partition table (CiPartitions.data.ts) does not hold CI's work once:"),
+      Missing: ({ unit: name, held }) =>
+        err(`  ${name} is not held whole: held by ${named(held)}. Add it to a partition, or give every part of it one`),
+      Twice: ({ unit: name, held }) =>
+        err(`  ${name} is held more than once, by ${named(held)}. Leave it in one partition`),
+      UnknownName: ({ partition, name }) =>
+        err(`  ${partition} names ${name}, which no workspace is. Name the package as its package.json does`),
+      UnknownRule: ({ partition, why }) => err(`  ${partition}'s profile rule does not exist: ${why}`),
+      SameId: ({ partition }) => err(`  ${partition} is the id of more than one partition. Give each its own`)
+    })
+  }))
 )
 
 export type CiPartitionsFinding = typeof CiPartitionsFinding.Type
@@ -284,7 +312,12 @@ const holdingsOf =
   (partition: Partition): ReadonlyArray<Holding> =>
     PartitionWork.match({
       Packages: ({ selection }) =>
-        holdingsOfTasks({ partition, packages: selected(packages)(selection), tasks: tierTasks("ci"), part: whole }),
+        holdingsOfTasks({
+          partition,
+          packages: selected(packages)(selection),
+          tasks: CheckTier.tierTasks("ci"),
+          part: whole
+        }),
       Turbo: ({ tasks, selection, slowShard }) =>
         holdingsOfTasks({
           partition,
@@ -392,7 +425,7 @@ export const partitionFindings = (input: {
   const units = [
     ...A.flatMap(packages, (pkg) =>
       A.map(
-        A.filter(tierTasks("full"), (task) => A.contains(pkg.scripts, task)),
+        A.filter(CheckTier.tierTasks("full"), (task) => A.contains(pkg.scripts, task)),
         (task) => `${pkg.name}#${task}`
       )
     ),
@@ -427,29 +460,4 @@ export const ciPartitions = Effect.fn("CiPartitions.ciPartitions")(function* ():
 > {
   const packages = yield* workspacePackages()
   return partitionFindings({ packages, table: partitions })
-})
-
-const named = (held: ReadonlyArray<string>): string =>
-  A.isReadonlyArrayNonEmpty(held) ? A.join(held, ", ") : "no partition"
-
-/**
- * The line each finding prints.
- *
- * @category formatting
- */
-export const ciPartitionsSentence: (finding: CiPartitionsFinding) => Line = CiPartitionsFinding.match({
-  Held: ({ partitions: count, units }) =>
-    out(
-      `ci-partitions:check OK  the ${count} partitions of CiPartitions.data.ts hold each of the ${units} units of CI's work once`
-    ),
-  Refused: () =>
-    err("ci-partitions:check FAIL  the partition table (CiPartitions.data.ts) does not hold CI's work once:"),
-  Missing: ({ unit: name, held }) =>
-    err(`  ${name} is not held whole: held by ${named(held)}. Add it to a partition, or give every part of it one`),
-  Twice: ({ unit: name, held }) =>
-    err(`  ${name} is held more than once, by ${named(held)}. Leave it in one partition`),
-  UnknownName: ({ partition, name }) =>
-    err(`  ${partition} names ${name}, which no workspace is. Name the package as its package.json does`),
-  UnknownRule: ({ partition, why }) => err(`  ${partition}'s profile rule does not exist: ${why}`),
-  SameId: ({ partition }) => err(`  ${partition} is the id of more than one partition. Give each its own`)
 })

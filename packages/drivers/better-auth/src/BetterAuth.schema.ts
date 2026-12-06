@@ -18,6 +18,7 @@ import * as Tuple from "effect/Tuple"
 
 import { Email } from "@beep/schema/Email"
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { BetterAuthSettings } from "./BetterAuth.config.ts"
 import { BetterAuthConfigError } from "./BetterAuth.errors.ts"
@@ -82,7 +83,12 @@ export declare namespace AuthOrganizationId {
  *
  * @category models
  */
-export const AuthEmail = Email.pipe($I.annotate("AuthEmail", { description: "The email an account signs in with" }))
+export const AuthEmail = Email.pipe(
+  $I.annotate("AuthEmail", { description: "The email an account signs in with" }),
+  withStatics((schema) => ({
+    decodeResult: S.decodeResult(schema)
+  }))
+)
 
 export type AuthEmail = typeof AuthEmail.Type
 
@@ -142,7 +148,7 @@ export declare namespace AuthSession {
   export interface Encoded {
     readonly userId: AuthUserId.Encoded
     readonly email: AuthEmail.Encoded
-    readonly impersonatorName?: string | null
+    readonly impersonatorName?: string | null | undefined
     readonly activeOrganizationId?: AuthOrganizationId.Encoded | null | undefined
     readonly expiresAt: DateTime.Utc
   }
@@ -164,7 +170,7 @@ export const AuthSessionAnswer = S.OptionFromNullOr(
       userId: AuthUserId,
       activeOrganizationId: AuthSession.fields.activeOrganizationId,
       expiresAt: S.DateTimeUtcFromDate,
-      impersonatorName: S.NonEmptyString.pipe(S.NullOr, S.optionalKey)
+      impersonatorName: S.NonEmptyString.pipe(S.OptionFromOptionalNullOr)
     }),
     user: S.Struct({ email: AuthEmail })
   }).pipe(
@@ -177,21 +183,28 @@ export const AuthSessionAnswer = S.OptionFromNullOr(
             email: user.email,
             activeOrganizationId: session.activeOrganizationId,
             expiresAt: session.expiresAt,
-            impersonatorName: O.filter(O.fromNullishOr(session.impersonatorName), (name) => Str.isNonEmpty(name))
+            impersonatorName: session.impersonatorName
           }),
         encode: ({ userId, email, activeOrganizationId, expiresAt, impersonatorName }) => ({
           session: {
             userId,
             activeOrganizationId,
             expiresAt,
-            impersonatorName: O.getOrNull(impersonatorName ?? O.none())
+            impersonatorName
           },
           user: { email }
         })
       })
     )
   )
-).pipe($I.annotate("AuthSessionAnswer", { description: "Better Auth's getSession answer, as far as it is read" }))
+).pipe(
+  $I.annotate("AuthSessionAnswer", { description: "Better Auth's getSession answer, as far as it is read" }),
+  withStatics((schema) => ({
+    decodeUnknownEffect: S.decodeUnknownEffect(schema),
+    encodeEffect: S.encodeEffect(schema),
+    encodeResult: S.encodeResult(schema)
+  }))
+)
 
 export type AuthSessionAnswer = typeof AuthSessionAnswer.Type
 
@@ -206,7 +219,7 @@ export declare namespace AuthSessionAnswer {
       readonly userId: AuthUserId.Encoded
       readonly activeOrganizationId?: AuthOrganizationId.Encoded | null | undefined
       readonly expiresAt: Date
-      readonly impersonatorName?: string | null
+      readonly impersonatorName?: string | null | undefined
     }
     readonly user: { readonly email: AuthEmail.Encoded }
   } | null
@@ -218,7 +231,80 @@ export declare namespace AuthSessionAnswer {
  *
  * @category converting
  */
-export const authSessionOf = (answer: unknown) => S.decodeUnknownEffect(AuthSessionAnswer)(answer)
+export const authSessionOf = (answer: unknown) => AuthSessionAnswer.decodeUnknownEffect(answer)
+
+/**
+ * The public half of one signing key, as a JSON Web Key
+ *
+ * **Details**
+ *
+ * The members of a public JWK that verify a signature: its key type and, by type, its curve and point or its
+ * modulus and exponent. A private member is never read.
+ *
+ * @category models
+ */
+export class PublicSigningJwk extends S.Opaque<PublicSigningJwk, { readonly brand: unique symbol }>()(
+  S.Struct({
+    kty: S.String.pipe(S.annotateKey({ description: "The key type: OKP, EC or RSA" })),
+    crv: S.String.pipe(S.optionalKey, S.annotateKey({ description: "The curve of an OKP or EC key" })),
+    x: S.String.pipe(S.optionalKey, S.annotateKey({ description: "The public point's x of an OKP or EC key" })),
+    y: S.String.pipe(S.optionalKey, S.annotateKey({ description: "The public point's y of an EC key" })),
+    n: S.String.pipe(S.optionalKey, S.annotateKey({ description: "The modulus of an RSA key" })),
+    e: S.String.pipe(S.optionalKey, S.annotateKey({ description: "The exponent of an RSA key" }))
+  }).pipe($I.annotate("PublicSigningJwk", { description: "The public half of one signing key, as a JSON Web Key" }))
+) {}
+
+export declare namespace PublicSigningJwk {
+  /**
+   * The key type and the public members its type has.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly kty: string
+    readonly crv?: string
+    readonly x?: string
+    readonly y?: string
+    readonly n?: string
+    readonly e?: string
+  }
+}
+
+/**
+ * One signing key as Better Auth's JWT plugin stores it
+ *
+ * **Details**
+ *
+ * One row of the key table, read for what verifies a token: its id, which a token names as its `kid`, its public JWK
+ * and, once it is rotated out, when it expires. A row that does not read so verifies nothing.
+ *
+ * @category models
+ */
+export class StoredSigningKey extends S.Opaque<StoredSigningKey, { readonly brand: unique symbol }>()(
+  S.Struct({
+    id: S.String.pipe(S.annotateKey({ description: "The key's id, which a token it signed names as its kid" })),
+    publicKey: S.fromJsonString(PublicSigningJwk).pipe(
+      S.annotateKey({ description: "The public JWK, stored as JSON text" })
+    ),
+    expiresAt: S.DateTimeUtcFromDate.pipe(
+      S.annotateKey({ description: "When the key stops verifying. None: it has not been rotated out" }),
+      S.OptionFromOptionalNullOr
+    )
+  }).pipe($I.annotate("StoredSigningKey", { description: "One signing key as Better Auth's JWT plugin stores it" }))
+) {}
+
+export declare namespace StoredSigningKey {
+  /**
+   * The row's id, its public JWK as JSON text, and its expiry when it has one.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly id: string
+    readonly publicKey: string
+    readonly expiresAt?: Date | null | undefined
+  }
+}
 
 const maximumEndpointLength = 200
 
@@ -233,7 +319,10 @@ const maximumEndpointLength = 200
  * @category models
  */
 export const AuthEndpoint = S.String.check(S.isMinLength(1), S.isMaxLength(maximumEndpointLength)).pipe(
-  $I.annotate("AuthEndpoint", { description: "The Better Auth endpoint a request is for, under the base path" })
+  $I.annotate("AuthEndpoint", { description: "The Better Auth endpoint a request is for, under the base path" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
 
 export type AuthEndpoint = typeof AuthEndpoint.Type
@@ -387,7 +476,10 @@ export const RoutePath = S.String.pipe(
       encode: SchemaGetter.passthrough<string>()
     })
   ),
-  $I.annotate("RoutePath", { description: "A route's path without its trailing slashes" })
+  $I.annotate("RoutePath", { description: "A route's path without its trailing slashes" }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
 
 export type RoutePath = typeof RoutePath.Type
@@ -444,7 +536,12 @@ export class AuthDriverOptions extends S.Opaque<AuthDriverOptions, { readonly br
     ),
     $I.annotate("AuthDriverOptions", { description: "Better Auth options read by the driver" })
   )
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
+  static readonly encodeEffect = S.encodeEffect(this)
+  static readonly is = S.is(this)
+}
 
 export declare namespace AuthDriverOptions {
   /**

@@ -10,7 +10,12 @@ import { dual } from "effect/Function"
 import type * as O from "effect/Option"
 import * as S from "effect/Schema"
 
-const decodeBrowserDateText = S.decodeOption(S.DateFromString.pipe(S.decodeTo(S.DateTimeUtcFromDate)))
+import { withStatics } from "@beep/schema/SchemaUtils"
+
+const BrowserDateText = S.DateFromString.pipe(
+  S.decodeTo(S.DateTimeUtcFromDate),
+  withStatics((schema) => ({ decodeOption: S.decodeOption(schema) }))
+)
 
 /**
  * Decode text from a browser date control or clipboard using the browser's legacy date grammar.
@@ -18,7 +23,7 @@ const decodeBrowserDateText = S.decodeOption(S.DateFromString.pipe(S.decodeTo(S.
  *
  * @category converting
  */
-export const readBrowserDateText = (text: string): O.Option<DateTime.Utc> => decodeBrowserDateText(text)
+export const readBrowserDateText = (text: string): O.Option<DateTime.Utc> => BrowserDateText.decodeOption(text)
 
 const dateTime = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" })
 

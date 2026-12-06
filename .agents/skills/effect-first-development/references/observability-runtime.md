@@ -153,6 +153,7 @@ const dataLast = pipe("hello", prefixTag("info"))
 ### 14) JSON parse / stringify with Schema
 
 ```ts
+import { withStatics } from "@beep/schema/SchemaUtils"
 import { $I } from "./internal/identity.ts"
 import * as Effect from "effect/Effect";
 import * as S from "effect/Schema"
@@ -173,18 +174,14 @@ export class User extends S.Opaque<User, { readonly brand: unique symbol }>()(
   }).pipe($I.annotate("User", {
     description: "User payload carried as JSON."
   }))
-) {}
-
-const UserJson = S.fromJsonString(User)
-
-const decodeUserJson = S.decodeUnknownEffect(UserJson)
-const encodeUserJson = S.encodeUnknownEffect(UserJson)
-
-const decodeUnknownJson = S.decodeUnknownEffect(S.fromJsonString(S.Unknown))
-const encodeUnknownJson = S.encodeUnknownEffect(S.fromJsonString(S.Unknown))
+) {
+  static readonly FromJson = S.fromJsonString(User).pipe(
+    withStatics((schema) => ({ decodeUnknownEffect: S.decodeUnknownEffect(schema) }))
+  )
+}
 
 const decodeUserJsonAtBoundary = (input: unknown) =>
-  decodeUserJson(input).pipe(
+  User.FromJson.decodeUnknownEffect(input).pipe(
     Effect.mapError((error) => new UserJsonCodecError({ message: error.message }))
   )
 ```

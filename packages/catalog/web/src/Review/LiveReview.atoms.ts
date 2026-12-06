@@ -82,13 +82,7 @@ import { Outcome } from "../Draft/values/Outcome.value.ts"
 import { QueuedCommand } from "../Draft/values/QueuedCommand.value.ts"
 import { QueuedReviewAct } from "../Draft/values/QueuedReviewAct.value.ts"
 import { Retry } from "../Draft/values/Retry.value.ts"
-import {
-  ActHeld,
-  ActNotSaved,
-  ActWaiting,
-  ReviewActEntry,
-  ReviewActState
-} from "../Draft/values/ReviewActEntry.value.ts"
+import { ActHeld, ActNotSaved, ActWaiting, ReviewActEntry } from "../Draft/values/ReviewActEntry.value.ts"
 import { Side } from "../Draft/values/Side.value.ts"
 import { importViewOf } from "../Import/ImportView.atoms.ts"
 import { importReviewOf } from "../Import/Imports.atoms.ts"
@@ -113,9 +107,6 @@ const history = perKey((id: ImportId) =>
 const changes = catalogModel.watched((client, id: ImportId) => client.ImportActs.watch(id))
 
 type Queue = ReadonlyArray<ReviewActEntry>
-/** An entry the model refused: held for a choice, or not saved. */
-const isRefused = ReviewActEntry.isAnyOf([ReviewActState.Enum.Held, ReviewActState.Enum.NotSaved])
-const empty: Queue = []
 const queueStorage = progressStorage(sharedStorage)
 const activeRunsOf = perKey((_key: string) => Atom.make(0).pipe(Atom.keepAlive))
 const queueLock = perKey((_key: string) => Atom.make(Semaphore.makeUnsafe(1)).pipe(Atom.keepAlive))
@@ -132,7 +123,7 @@ const keptQueue = perKey((id: ImportId) =>
   Atom.readable((get) =>
     get(queueKey(id)).pipe(
       O.flatMap((key) => get(tabQueueOf(key))),
-      O.match({ onNone: () => empty, onSome: (queue) => queue })
+      O.match({ onNone: () => ReviewActEntry.Collection.empty, onSome: (queue) => queue })
     )
   )
 )
@@ -162,7 +153,7 @@ export const liveReviewNotSavedOf = perKey((id: ImportId) =>
   Atom.readable((get) => {
     const queue = get(keptQueue(id))
     const sending = O.exists(get(queueKey(id)), (key) => get(activeRunsOf(key)) > 0)
-    return sending ? A.countBy(queue, isRefused) : queue.length
+    return sending ? A.countBy(queue, ReviewActEntry.isRefused) : queue.length
   })
 )
 
@@ -171,18 +162,18 @@ const shownWith = ({ read, queue }: { readonly read: ReviewRead; readonly queue:
     queue,
     R.fromEntries(A.map(read.decisions, (row): readonly [string, RowDecision] => [row.row, row.decision])),
     (decisions, entry) => {
-      if (isRefused(entry)) return decisions
+      if (ReviewActEntry.isRefused(entry)) return decisions
       return QueuedCommand.match(entry.act.command, {
         DecideRow: ({ row, flags }) =>
-          O.match(S.decodeOption(FlagsText)(flags), {
+          O.match(FlagsText.decodeOption(flags), {
             onNone: () => decisions,
             onSome: (decision) => ({ ...decisions, [row]: decision })
           }),
         DecideGroup: ({ patch, rows }) =>
           O.match(
             O.all({
-              patches: S.decodeOption(GroupPatches)(patch),
-              rows: S.decodeOption(GroupRows)(rows)
+              patches: GroupPatches.decodeOption(patch),
+              rows: GroupRows.decodeOption(rows)
             }),
             {
               onNone: () => decisions,
@@ -244,8 +235,9 @@ export const liveReviewLinesOf = perKey((id: ImportId) =>
       queue,
       Filter.fromPredicateOption((entry) => {
         const { command } = entry.act
-        if (!isRefused(entry) || !isRow(command) || HashSet.has(settling, entry.act.commandId)) return O.none()
-        const decision = S.decodeOption(FlagsText)(command.flags)
+        if (!ReviewActEntry.isRefused(entry) || !isRow(command) || HashSet.has(settling, entry.act.commandId))
+          return O.none()
+        const decision = FlagsText.decodeOption(command.flags)
         const saved = O.map(
           A.findFirst(read.value.decisions, (row) => row.row === command.row),
           (row) => row.decision
@@ -293,7 +285,7 @@ export const liveReviewRefusalsOf = perKey((id: ImportId) =>
   Atom.readable((get) =>
     A.getSomes(
       A.map(get(keptQueue(id)), (entry) => {
-        if (!isRefused(entry) || isRow(entry.act.command)) return O.none()
+        if (!ReviewActEntry.isRefused(entry) || isRow(entry.act.command)) return O.none()
         return O.map(entry.refusal, ({ rejection }) => ({
           commandId: entry.act.commandId,
           sentence: readerActFailure(get(readerWording))({ command: entry.act.command, rejection }).sentence,
@@ -461,7 +453,7 @@ const setEntry = ({ queue, entry }: { readonly queue: Queue; readonly entry: Rev
   A.map(queue, (current) => (current.act.commandId === entry.act.commandId ? entry : current))
 
 const queueIn = ({ registry, key }: { readonly registry: Registry; readonly key: string }): Queue =>
-  O.match(registry.get(tabQueueOf(key)), { onNone: () => empty, onSome: (queue) => queue })
+  O.match(registry.get(tabQueueOf(key)), { onNone: () => ReviewActEntry.Collection.empty, onSome: (queue) => queue })
 
 const takeUp = Effect.fnUntraced(function* ({
   key,
@@ -560,7 +552,11 @@ const runQueue = apiRuntime.fn<Input>()(
         Effect.gen(function* () {
           if (O.isSome(registry.get(tabQueueOf(key)))) return
           const stored = yield* restoreReviewQueue({ key, storage: queueStorage })
-          remember({ registry, key, queue: O.match(stored, { onNone: () => empty, onSome: resumeActs }) })
+          remember({
+            registry,
+            key,
+            queue: O.match(stored, { onNone: () => ReviewActEntry.Collection.empty, onSome: resumeActs })
+          })
           yield* takeUp({ key, tab: input.tab, registry, stillHere })
         })
       )
@@ -611,7 +607,8 @@ const runQueue = apiRuntime.fn<Input>()(
               const queue = queueIn({ registry, key })
               const picked = A.filter(
                 queue,
-                (entry) => isRefused(entry) && isRow(entry.act.command) && entry.act.command.row === pick.rowId
+                (entry) =>
+                  ReviewActEntry.isRefused(entry) && isRow(entry.act.command) && entry.act.command.row === pick.rowId
               )
               const settling = settlingIds(queue)
               if (A.some(picked, ({ act }) => HashSet.has(settling, act.commandId))) return
@@ -622,7 +619,7 @@ const runQueue = apiRuntime.fn<Input>()(
               const chosen = pick.keep.decision
               const ours = A.findFirst(
                 picked,
-                ({ act }) => isRow(act.command) && Eq.equals(S.decodeOption(FlagsText)(act.command.flags), chosen)
+                ({ act }) => isRow(act.command) && Eq.equals(FlagsText.decodeOption(act.command.flags), chosen)
               )
               if (O.isNone(ours) || !isRow(ours.value.act.command) || O.isNone(chosen)) return
               const command = ours.value.act.command
@@ -738,7 +735,7 @@ const runQueue = apiRuntime.fn<Input>()(
                 queue: A.filter(acknowledged, (entry) => !HashSet.has(settled, entry.act.commandId))
               })
             }
-            if (!S.is(QueuedActRefused)(sent.failure))
+            if (!QueuedActRefused.is(sent.failure))
               return keep({ key, registry, queue: setEntry({ queue, entry: ActWaiting.make({ act }) }) })
             const refused = sent.failure
             const said = readerActFailure(registry.get(readerWording))({
@@ -782,7 +779,7 @@ const runQueue = apiRuntime.fn<Input>()(
           )
         )
         if (stillHere()) askAgain({ registry, id })
-        if (Result.isFailure(sent) && !S.is(QueuedActRefused)(sent.failure)) {
+        if (Result.isFailure(sent) && !QueuedActRefused.is(sent.failure)) {
           Cause.fail(sent.failure).pipe(showFailure)
           return
         }

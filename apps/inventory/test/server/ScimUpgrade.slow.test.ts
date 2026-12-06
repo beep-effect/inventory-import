@@ -27,6 +27,7 @@ import type { BetterAuthShape } from "@beep/better-auth/BetterAuth"
 import { BetterAuth } from "@beep/better-auth/BetterAuth"
 import { BetterAuthSettings } from "@beep/better-auth/BetterAuthConfig"
 import { D1, D1Binding } from "@beep/d1/D1"
+import { UnknownValue } from "@beep/schema/Wire"
 
 import { SignInCodeDelivery, SyntheticMailbox } from "@inventory/access-domain/Session/SignInCodeDelivery.port"
 import {
@@ -54,7 +55,7 @@ import { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
-import { memberPathOf } from "@inventory/model-app/HostedModel"
+import { HostedModel } from "@inventory/model-app/HostedModel"
 import { authDatabaseOver } from "@inventory/model-app/SignIn"
 
 import { temporaryPostgres } from "../../cli/src/commands/Auth/TemporaryPostgres.resource.ts"
@@ -132,7 +133,7 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
           new Request(testOrigin + "/api/auth/sign-in/email", {
             method: "POST",
             headers: { "content-type": "application/json", origin: testOrigin, "sec-fetch-site": "same-origin" },
-            body: yield* S.encodeEffect(S.fromJsonString(S.Unknown))({
+            body: yield* UnknownValue.FromJson.encodeEffect({
               email,
               password: testAccountPassword
             })
@@ -177,7 +178,7 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
       yield* seedLegacyCatalog(source)
       const draftId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c63")
       const readHistory = (http: HttpClient.HttpClient) =>
-        CatalogMemberApi.clientHttp("http://model" + memberPathOf("catalog") + "/mem_dana").pipe(
+        CatalogMemberApi.clientHttp("http://model" + HostedModel.memberPath("catalog") + "/mem_dana").pipe(
           Effect.provideService(HttpClient.HttpClient, http),
           Effect.flatMap((client) => client.MySteps({ importId: draftId }, { headers: { cookie }, atLeast: [] })),
           Effect.result
@@ -340,7 +341,7 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
         readonly resource: unknown
         readonly site: typeof newSite
       }): Effect.fn.Return<Response, S.SchemaError> {
-        const body = yield* S.encodeEffect(S.fromJsonString(S.Unknown))(input.resource)
+        const body = yield* UnknownValue.FromJson.encodeEffect(input.resource)
         return yield* input.site.serve(
           new Request(testOrigin + "/api/auth/scim/v2/" + input.path, {
             method: input.method,
@@ -414,7 +415,7 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
       )
       expect(oldRole).toBe("admin")
       const blocked = yield* modelRead
-      expect(Result.isFailure(blocked) && S.is(NotSignedIn)(blocked.failure)).toBe(true)
+      expect(Result.isFailure(blocked) && NotSignedIn.is(blocked.failure)).toBe(true)
       const authority = yield* AccessAdaptersD1.pipe(
         Layer.provide(shared.database),
         Layer.merge(SecureRandom.layerWebCrypto),
@@ -451,9 +452,9 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
       const displayed = yield* newSite.serve(get(draftPath))
       expect(displayed.status).toBe(200)
       const displayedBody: unknown = yield* Effect.promise(() => displayed.json())
-      const view = yield* S.decodeUnknownEffect(ImportView)(displayedBody)
+      const view = yield* ImportView.decodeUnknownEffect(displayedBody)
       expect(view.id).toBe(draftId)
-      const confirm = yield* S.encodeEffect(S.fromJsonString(S.Unknown))({
+      const confirm = yield* UnknownValue.FromJson.encodeEffect({
         ...pressed(view),
         revision: view.revision,
         madeOn: {},
@@ -478,7 +479,7 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
       expect(afterRefusal).toEqual(beforeRemoval)
       yield* review.assertClosed
       const afterDeactivation = yield* modelRead
-      expect(Result.isFailure(afterDeactivation) && S.is(NotSignedIn)(afterDeactivation.failure)).toBe(true)
+      expect(Result.isFailure(afterDeactivation) && NotSignedIn.is(afterDeactivation.failure)).toBe(true)
       expect((yield* newSite.serve(northlineRequest())).status).toBe(200)
       const remaining = yield* Effect.promise(() =>
         pool.query<{ readonly count: number }>('SELECT count(*)::int AS count FROM session WHERE "userId"=$1', [
@@ -646,7 +647,7 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
         readonly path: string
         readonly data: unknown
       }): Effect.fn.Return<Response, S.SchemaError> {
-        const body = yield* S.encodeEffect(S.fromJsonString(S.Unknown))(data)
+        const body = yield* UnknownValue.FromJson.encodeEffect(data)
         return yield* site.serve(
           new Request(testOrigin + "/api/auth/" + path, {
             method: "POST",

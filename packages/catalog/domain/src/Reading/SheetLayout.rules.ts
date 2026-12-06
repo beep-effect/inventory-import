@@ -98,7 +98,6 @@ export const headerSearchRows = 20
  *
  * @category constructors
  */
-export const emptyCell: Cell = Cell.make({ type: "Empty", text: "" })
 
 const plainNumber = new Intl.NumberFormat("en-US", { useGrouping: false, maximumSignificantDigits: 15 })
 
@@ -411,7 +410,7 @@ const layoutSheet = Effect.fn("SheetLayout.layoutSheet")(function* (input: {
     Row.make({
       rowNumber: row.rowNumber,
       cells: A.makeBy(width, (k) =>
-        O.match(A.get(row.cells, firstColumn + k), { onNone: () => emptyCell, onSome: identity })
+        O.match(A.get(row.cells, firstColumn + k), { onNone: () => Cell.empty, onSome: identity })
       ),
       extra: A.filterMap(row.cells, (cell, c) =>
         !Num.between(c, { minimum: firstColumn, maximum: lastColumn }) && !CellType.is.Empty(cell.type)

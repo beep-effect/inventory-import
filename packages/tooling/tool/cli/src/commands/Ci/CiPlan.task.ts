@@ -17,23 +17,18 @@ import { CheckFailed, RepoError } from "../../Cli.errors.ts"
 import type { Repo } from "../../Repo.service.ts"
 import { readChange } from "../Check/CheckProfile.command.ts"
 import { ChangeRead } from "../Check/CheckProfile.schema.ts"
-import type { PartitionId } from "../Check/CiPartition.schema.ts"
-import { CiPlan, MatrixRow } from "../Check/CiPartition.schema.ts"
+import { CiPlan, MatrixRow, PartitionId, PlanGap } from "../Check/CiPartition.schema.ts"
 import { partitions } from "../Check/CiPartitions.data.ts"
-import { allocatedFor, gapText, leftOut, matrixRows, planFor, planLines } from "../Check/CiPlan.rules.ts"
+import { allocatedFor, leftOut, matrixRows, planFor, planLines } from "../Check/CiPlan.rules.ts"
 import { CiEvent } from "./Census.schema.ts"
 import { RunnerLine } from "./Ci.schema.ts"
 import { Runner } from "./Runner.service.ts"
-
-const planJson = S.fromJsonString(CiPlan)
-const rowsJson = S.fromJsonString(S.Array(MatrixRow))
-const idsJson = S.fromJsonString(S.Array(S.String))
 
 /** The run's event, `GITHUB_EVENT_NAME`; a workstation, which names none, plans as a pull request does. */
 const eventOfRun = Config.schema(CiEvent, "GITHUB_EVENT_NAME").pipe(Config.withDefault("pull_request"))
 
 /** The plan the plan job published, `PLAN`, when the job was given one. */
-const publishedPlan = Config.option(Config.schema(planJson, "PLAN"))
+const publishedPlan = Config.option(Config.schema(CiPlan.FromJson, "PLAN"))
 
 /** A setting that could not be read, as the CLI's own failure. */
 const unreadSetting = (cause: Config.ConfigError) =>
@@ -56,16 +51,16 @@ const changeOf = Effect.fn("Ci.plan.change")(function* (input: {
 /** Writes the matrix, each required name's list and the plan itself to the step's outputs. */
 const writeOutputs = Effect.fn("Ci.plan.outputs")(function* (plan: CiPlan): Effect.fn.Return<void, RepoError, Runner> {
   const runner = yield* Runner
-  const matrix = yield* S.encodeEffect(rowsJson)(matrixRows({ plan, table: partitions })).pipe(
+  const matrix = yield* MatrixRow.Collection.FromJson.encodeEffect(matrixRows({ plan, table: partitions })).pipe(
     Effect.mapError(unwritten)
   )
-  const check = yield* S.encodeEffect(idsJson)(allocatedFor({ plan, table: partitions, required: "Check" })).pipe(
-    Effect.mapError(unwritten)
-  )
-  const proofs = yield* S.encodeEffect(idsJson)(allocatedFor({ plan, table: partitions, required: "Proofs" })).pipe(
-    Effect.mapError(unwritten)
-  )
-  const whole = yield* S.encodeEffect(planJson)(plan).pipe(Effect.mapError(unwritten))
+  const check = yield* PartitionId.Collection.FromJson.encodeEffect(
+    allocatedFor({ plan, table: partitions, required: "Check" })
+  ).pipe(Effect.mapError(unwritten))
+  const proofs = yield* PartitionId.Collection.FromJson.encodeEffect(
+    allocatedFor({ plan, table: partitions, required: "Proofs" })
+  ).pipe(Effect.mapError(unwritten))
+  const whole = yield* CiPlan.FromJson.encodeEffect(plan).pipe(Effect.mapError(unwritten))
   yield* runner.output([
     RunnerLine.cases.Plain.make({ name: "matrix", value: `{"include":${matrix}}` }),
     RunnerLine.cases.Plain.make({ name: "check", value: check }),
@@ -84,10 +79,14 @@ const verifyPlan = Effect.fn("Ci.plan.verify")(function* (input: {
   const plan = O.getOrElse(published, () => input.derived)
   const gaps = leftOut({ plan, partition: input.partition, change: input.change, table: partitions })
   if (A.isReadonlyArrayNonEmpty(gaps)) {
-    yield* Effect.forEach(gaps, (gap) => Console.error(`ci plan --verify ${input.partition}: ${gapText(gap)}`), {
-      concurrency: 1,
-      discard: true
-    })
+    yield* Effect.forEach(
+      gaps,
+      (gap) => Console.error(`ci plan --verify ${input.partition}: ${PlanGap.gapSentence(gap)}`),
+      {
+        concurrency: 1,
+        discard: true
+      }
+    )
     return yield* CheckFailed.make({})
   }
   yield* Console.log(

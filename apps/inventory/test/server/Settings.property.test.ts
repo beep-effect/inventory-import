@@ -10,7 +10,6 @@ import { describe, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as Exit from "effect/Exit"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import { OtlpSignal, OtlpStatus } from "../../src/api/Otlp.contract.ts"
@@ -29,7 +28,7 @@ describe("an address setting", () => {
 
   // Only that it fails: the words are Effect's, not this app's.
   it("refuses text that is not a URL", () => {
-    assertTrue(S.decodeExit(OptionalUrl)("not a url").pipe(Exit.isFailure))
+    assertTrue(OptionalUrl.decodeExit("not a url").pipe(Exit.isFailure))
   })
 
   it("generates only valid values", () => asserts.arbitrary().verifyGeneration(runs))

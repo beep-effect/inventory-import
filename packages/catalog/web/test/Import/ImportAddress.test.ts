@@ -10,7 +10,6 @@ import { assertFalse, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import { pipe } from "effect/Function"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { importAddress, importInAddress, stepInAddress } from "@inventory/catalog-web/Import/ImportAddress.rules"
@@ -40,8 +39,8 @@ describe("the address of an import's step", () => {
 describe("the steps an address can name", () => {
   it("are the four the page shows, in its order, spelled as the address writes them", () => {
     expect(ImportStep.literals).toEqual(["upload", "match", "review", "result"])
-    assertTrue(S.is(ImportStep)("match"))
-    assertFalse(S.is(ImportStep)("Match"))
+    assertTrue(ImportStep.is("match"))
+    assertFalse(ImportStep.is("Match"))
   })
 
   it("name no step for any other word, nor for a step in another case", () => {

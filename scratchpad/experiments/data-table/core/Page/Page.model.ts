@@ -1,3 +1,9 @@
+/**
+ * Cursor pagination: the request a caller sends and the page of results that comes back.
+ *
+ * @packageDocumentation
+ */
+
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as S from "effect/Schema"
@@ -5,13 +11,6 @@ import * as S from "effect/Schema"
 import type * as Identity from "@beep/identity/Identity"
 
 import { $I } from "../../internal/identity.ts"
-
-/**
- * Cursor pagination: the request a caller sends and the page of results that comes back.
- *
- * @packageDocumentation
- * @since 0.0.0
- */
 
 // -----------------------------------------------------------------------------
 // Cursor and counters
@@ -68,7 +67,7 @@ export declare namespace PageToken {
    * @category type-level
    * @since 0.0.0
    */
-  export type Encoded = typeof PageToken.Encoded
+  export type Encoded = string
 }
 
 /**
@@ -95,14 +94,10 @@ export declare namespace PageToken {
  * @since 0.0.0
  */
 export const PageSize = S.Int.check(
-  S.isGreaterThanOrEqualTo(
-    1,
-    {
-      title: "Page Size",
-      description: "A page size of at least one item.",
-      message: "Expected a page size of at least one item"
-    }
-  )
+  S.isGreaterThanOrEqualTo(1, {
+    title: "Page Size",
+    description: "A page size of at least one item."
+  })
 ).pipe(
   $I.annotate("PageSize", {
     description: "Largest number of items a caller is willing to receive in one page."
@@ -130,7 +125,7 @@ export declare namespace PageSize {
    * @category type-level
    * @since 0.0.0
    */
-  export type Encoded = typeof PageSize.Encoded
+  export type Encoded = number
 }
 
 /**
@@ -172,14 +167,10 @@ export declare namespace PageSize {
  * @since 0.0.0
  */
 export const TotalCount = S.BigIntFromString.check(
-  S.isGreaterThanOrEqualToBigInt(
-    BigInt("0"),
-    {
-      title: "Total Count",
-      description: "A count of items that is zero or more.",
-      message: "Expected a total count of zero or more"
-    }
-  )
+  S.isGreaterThanOrEqualToBigInt(BigInt("0"), {
+    title: "Total Count",
+    description: "A count of items that is zero or more."
+  })
 ).pipe(
   $I.annotate("TotalCount", {
     description: "Number of items across every page of a listing, carried on the wire as a decimal string."
@@ -207,7 +198,7 @@ export declare namespace TotalCount {
    * @category type-level
    * @since 0.0.0
    */
-  export type Encoded = typeof TotalCount.Encoded
+  export type Encoded = string
 }
 
 // -----------------------------------------------------------------------------
@@ -280,10 +271,13 @@ export declare namespace PageRequest {
 // Response
 // -----------------------------------------------------------------------------
 
-const pageImpl = <const Identifier extends string, Item extends S.Constraint>(
-  identifier: Identity.Name<Identifier>,
-  item: Item
-) =>
+const pageImpl = <const Identifier extends string, Item extends S.Constraint>({
+  identifier,
+  item
+}: {
+  readonly identifier: Identity.Name<Identifier>
+  readonly item: Item
+}) =>
   S.Struct({
     data: S.Array(item).annotateKey({ description: "Items of this page, in the order the endpoint returned them." }),
     nextPageToken: S.OptionFromOptionalKey(PageToken).pipe(
@@ -368,4 +362,10 @@ export const Page: {
     identifier: Identity.Name<Identifier>,
     item: Item
   ): ReturnType<typeof pageImpl<Identifier, Item>>
-} = dual(2, pageImpl)
+} = dual(
+  2,
+  <const Identifier extends string, Item extends S.Constraint>(
+    identifier: Identity.Name<Identifier>,
+    item: Item
+  ): ReturnType<typeof pageImpl<Identifier, Item>> => pageImpl({ identifier, item })
+)
