@@ -677,9 +677,14 @@ const bindingNames = (name: ts.BindingName): ReadonlyArray<ts.Identifier> =>
     ? [name]
     : A.flatMap(name.elements, (element) => (ts.isBindingElement(element) ? bindingNames(element.name) : []))
 
-const rootsOf = (statement: ts.Statement): ReadonlyArray<Root> => {
-  if (ts.isVariableStatement(statement)) {
-    return A.flatMap(statement.declarationList.declarations, (declaration) =>
+type RootReader = (statement: ts.Statement) => O.Option<ReadonlyArray<Root>>
+
+// Each name a variable statement binds, destructured names included; a `const` holds a twin.
+const variableRoots: RootReader = (statement) => {
+  if (!ts.isVariableStatement(statement)) return O.none()
+  const twin = (statement.declarationList.flags & ts.NodeFlags.Const) !== 0 ? "Holds" : "None"
+  return O.some(
+    A.flatMap(statement.declarationList.declarations, (declaration) =>
       A.map(bindingNames(declaration.name), (name): Root => ({
         name: name.text,
         bucket: "Value",
@@ -688,56 +693,75 @@ const rootsOf = (statement: ts.Statement): ReadonlyArray<Root> => {
         rangeNode: ts.isIdentifier(declaration.name) ? declaration : name,
         membersHost: declaration,
         declaration: ts.isIdentifier(declaration.name) ? O.some(declaration) : O.none(),
-        twin: (statement.declarationList.flags & ts.NodeFlags.Const) !== 0 ? "Holds" : "None"
+        twin
       }))
     )
-  }
-  if (ts.isFunctionDeclaration(statement) || ts.isClassDeclaration(statement)) {
-    const name = isDefault(statement) ? "default" : statement.name?.text
-    if (name === undefined) return []
-    return [
-      {
-        name,
-        bucket: "Value",
-        nameNode: statement.name ?? statement,
-        docHost: statement,
-        rangeNode: statement,
-        membersHost: statement,
-        declaration: O.some(statement),
-        twin: ts.isClassDeclaration(statement) && !isDefault(statement) ? "Holds" : "None"
-      }
-    ]
-  }
-  if (ts.isExportAssignment(statement)) {
-    return [
-      {
-        name: statement.isExportEquals === true ? "export=" : "default",
-        bucket: "Value",
-        nameNode: statement.expression,
-        docHost: statement,
-        rangeNode: statement,
-        membersHost: statement.expression,
-        declaration: O.some(statement),
-        twin: "None"
-      }
-    ]
-  }
-  if (ts.isInterfaceDeclaration(statement) || ts.isTypeAliasDeclaration(statement)) {
-    return [
-      {
-        name: statement.name.text,
-        bucket: "Type",
-        nameNode: statement.name,
-        docHost: statement,
-        rangeNode: statement,
-        membersHost: statement,
-        declaration: O.some(statement),
-        twin: ts.isInterfaceDeclaration(statement) ? "Interface" : "Type"
-      }
-    ]
-  }
-  return A.empty<Root>()
+  )
 }
+
+// A function or a class, by its name or as the default; a named class holds a twin.
+const declaredRoots: RootReader = (statement) => {
+  if (!ts.isFunctionDeclaration(statement) && !ts.isClassDeclaration(statement)) return O.none()
+  const exported = isDefault(statement)
+  const named = O.fromNullishOr(statement.name)
+  const name = exported ? O.some("default") : O.map(named, (identifier) => identifier.text)
+  if (O.isNone(name)) return O.some([])
+  const twin = ts.isClassDeclaration(statement) && !exported ? "Holds" : "None"
+  return O.some([
+    {
+      name: name.value,
+      bucket: "Value",
+      nameNode: O.getOrElse(named, (): ts.Node => statement),
+      docHost: statement,
+      rangeNode: statement,
+      membersHost: statement,
+      declaration: O.some(statement),
+      twin
+    }
+  ])
+}
+
+// `export default` and `export =`.
+const assignedRoots: RootReader = (statement) =>
+  ts.isExportAssignment(statement)
+    ? O.some([
+        {
+          name: statement.isExportEquals === true ? "export=" : "default",
+          bucket: "Value",
+          nameNode: statement.expression,
+          docHost: statement,
+          rangeNode: statement,
+          membersHost: statement.expression,
+          declaration: O.some(statement),
+          twin: "None"
+        }
+      ])
+    : O.none()
+
+// An interface or a type alias, a twin of the value of its name.
+const typeRoots: RootReader = (statement) =>
+  ts.isInterfaceDeclaration(statement) || ts.isTypeAliasDeclaration(statement)
+    ? O.some([
+        {
+          name: statement.name.text,
+          bucket: "Type",
+          nameNode: statement.name,
+          docHost: statement,
+          rangeNode: statement,
+          membersHost: statement,
+          declaration: O.some(statement),
+          twin: ts.isInterfaceDeclaration(statement) ? "Interface" : "Type"
+        }
+      ])
+    : O.none()
+
+const rootReaders: ReadonlyArray<RootReader> = [variableRoots, declaredRoots, assignedRoots, typeRoots]
+
+const rootsOf = (statement: ts.Statement): ReadonlyArray<Root> =>
+  O.getOrElse(
+    A.findFirst(rootReaders, (read): O.Option<ReadonlyArray<Root>> => read(statement)),
+    () => A.empty<Root>()
+  )
 
 // A type, an interface or a namespace at the root of a file, by its record's place, which may be a value's twin.
 interface TwinCandidate {
