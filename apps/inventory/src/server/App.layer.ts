@@ -28,6 +28,7 @@ import type { OpenRouter } from "@beep/openrouter/OpenRouter"
 
 import { authReferenceUrl } from "@inventory/access-host/AuthReference"
 import type { AccessLive } from "@inventory/access-host/Host"
+import type { McpItemSourceShape } from "@inventory/access-host/McpItems"
 import { McpItemSource, McpRoute } from "@inventory/access-host/McpItems"
 import { readerMiddleware } from "@inventory/access-host/ReaderMiddleware"
 import { SignInRoute } from "@inventory/access-host/SignIn"
@@ -153,9 +154,6 @@ export const makeRoutes = <E, R>(options: {
     Layer.provide(RequestValidationLive),
     Layer.provide(HttpApiMiddleware.layerProblemDetails({ includeDetails: true }))
   )
-
-/** What the MCP item list gives, as the access host declares it. */
-type McpItemSourceShape = McpItemSource["Service"]
 
 /**
  * The catalog's items as the MCP list, over whatever provides `ImportStore`.

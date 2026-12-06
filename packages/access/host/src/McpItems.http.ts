@@ -64,7 +64,7 @@ export declare namespace McpRefused {
 /**
  * What the MCP endpoint reads the items through.
  *
- * @category models
+ * @category services
  */
 export interface McpItemSourceShape {
   /** The organization's items, encoded as JSON. */

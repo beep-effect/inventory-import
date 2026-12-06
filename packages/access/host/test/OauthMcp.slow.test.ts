@@ -26,6 +26,7 @@ import { hashPassword } from "better-auth/crypto"
 
 import { McpBearerVerdict, oauthConsentStands, verifyMcpAccessToken } from "@beep/better-auth/BetterAuth"
 import type { BetterAuthError } from "@beep/better-auth/BetterAuthError"
+import { UnknownValue } from "@beep/schema/Wire"
 
 import {
   AccessMemoryRef,
@@ -86,8 +87,6 @@ const vie = { id: "user_vie", email: "vie@example.test" }
 const verifier = Str.repeat(48)("a")
 
 const at = (millis: number): Date => DateTime.toDateUtc(DateTime.makeUnsafe(millis))
-
-const encodeJson = S.encodeEffect(S.fromJsonString(S.Unknown))
 
 const codeChallenge = Effect.tryPromise({
   try: () => crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)),
@@ -181,7 +180,7 @@ const post: {
 } = dual(
   2,
   Effect.fnUntraced(function* (self: Browser, posted: Posted): Effect.fn.Return<Response, AuthCallFailed> {
-    const body = yield* encodeJson(posted.body).pipe(Effect.mapError(rejectedAuthCall))
+    const body = yield* UnknownValue.FromJson.encodeEffect(posted.body).pipe(Effect.mapError(rejectedAuthCall))
     return yield* send(
       self,
       new Request(`${issuer}/api/auth${posted.path}`, {

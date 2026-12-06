@@ -234,7 +234,70 @@ const bearerToken = (request: Request): O.Option<string> =>
  * @category programs
  */
 export const verifyMcpAccessToken: {
+  /**
+   * Data-last: the check first, to ask it of an auth instance later.
+   *
+   * **Example** (Refusing a text that is not an access token)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   *
+   * import type { BetterAuthOptions } from "better-auth"
+   * import { memoryAdapter } from "better-auth/adapters/memory"
+   * import { betterAuth } from "better-auth/minimal"
+   *
+   * import { verifyMcpAccessToken } from "@beep/better-auth/BetterAuth"
+   *
+   * const options: BetterAuthOptions = {
+   *   baseURL: "https://inventory.example",
+   *   database: memoryAdapter({ jwks: [] }),
+   *   secret: "an-example-secret-long-enough-for-better-auth"
+   * }
+   * const auth = betterAuth(options)
+   * const check = verifyMcpAccessToken({
+   *   token: "not-a-token",
+   *   issuer: "https://inventory.example",
+   *   audience: "https://inventory.example/mcp",
+   *   scope: "items:read"
+   * })
+   * const verdict = await Effect.runPromise(check(auth))
+   * verdict._tag
+   * // => "Rejected"
+   * ```
+   */
   (check: BearerCheck): (self: GrantStore) => Effect.Effect<McpBearerVerdict, BetterAuthError>
+  /**
+   * Data-first: the auth instance and the check.
+   *
+   * **Example** (Refusing a token that is not one)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   *
+   * import type { BetterAuthOptions } from "better-auth"
+   * import { memoryAdapter } from "better-auth/adapters/memory"
+   * import { betterAuth } from "better-auth/minimal"
+   *
+   * import { verifyMcpAccessToken } from "@beep/better-auth/BetterAuth"
+   *
+   * const options: BetterAuthOptions = {
+   *   baseURL: "https://inventory.example",
+   *   database: memoryAdapter({ jwks: [] }),
+   *   secret: "an-example-secret-long-enough-for-better-auth"
+   * }
+   * const auth = betterAuth(options)
+   * const verdict = await Effect.runPromise(
+   *   verifyMcpAccessToken(auth, {
+   *     token: "not-a-token",
+   *     issuer: "https://inventory.example",
+   *     audience: "https://inventory.example/mcp",
+   *     scope: "items:read"
+   *   })
+   * )
+   * verdict._tag
+   * // => "Rejected"
+   * ```
+   */
   (self: GrantStore, check: BearerCheck): Effect.Effect<McpBearerVerdict, BetterAuthError>
 } = dual(
   2,
@@ -279,7 +342,88 @@ export const verifyMcpAccessToken: {
  * @category predicates
  */
 export const oauthConsentStands: {
+  /**
+   * Data-last: the query first, to ask it of an auth instance later.
+   *
+   * **Example** (No consent is stored yet)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   *
+   * import type { BetterAuthOptions } from "better-auth"
+   * import { memoryAdapter } from "better-auth/adapters/memory"
+   * import { betterAuth } from "better-auth/minimal"
+   *
+   * import { oauthConsentStands } from "@beep/better-auth/BetterAuth"
+   *
+   * const options: BetterAuthOptions = {
+   *   baseURL: "https://inventory.example",
+   *   database: memoryAdapter({ oauthConsent: [] }),
+   *   secret: "an-example-secret-long-enough-for-better-auth",
+   *   // The OAuth provider plugin declares the consent table; this stand-in declares only that.
+   *   plugins: [
+   *     {
+   *       id: "consents",
+   *       schema: {
+   *         oauthConsent: {
+   *           fields: {
+   *             userId: { type: "string" },
+   *             clientId: { type: "string" },
+   *             referenceId: { type: "string" }
+   *           }
+   *         }
+   *       }
+   *     }
+   *   ]
+   * }
+   * const auth = betterAuth(options)
+   * const stands = oauthConsentStands({ userId: "user_ana", clientId: "client_reader", referenceId: "org_a" })
+   * await Effect.runPromise(stands(auth))
+   * // => false
+   * ```
+   */
   (query: ConsentQuery): (self: GrantStore) => Effect.Effect<boolean, BetterAuthError>
+  /**
+   * Data-first: the auth instance and the query.
+   *
+   * **Example** (Asking for a consent that was never given)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   *
+   * import type { BetterAuthOptions } from "better-auth"
+   * import { memoryAdapter } from "better-auth/adapters/memory"
+   * import { betterAuth } from "better-auth/minimal"
+   *
+   * import { oauthConsentStands } from "@beep/better-auth/BetterAuth"
+   *
+   * const options: BetterAuthOptions = {
+   *   baseURL: "https://inventory.example",
+   *   database: memoryAdapter({ oauthConsent: [] }),
+   *   secret: "an-example-secret-long-enough-for-better-auth",
+   *   // The OAuth provider plugin declares the consent table; this stand-in declares only that.
+   *   plugins: [
+   *     {
+   *       id: "consents",
+   *       schema: {
+   *         oauthConsent: {
+   *           fields: {
+   *             userId: { type: "string" },
+   *             clientId: { type: "string" },
+   *             referenceId: { type: "string" }
+   *           }
+   *         }
+   *       }
+   *     }
+   *   ]
+   * }
+   * const auth = betterAuth(options)
+   * await Effect.runPromise(
+   *   oauthConsentStands(auth, { userId: "user_ana", clientId: "client_reader", referenceId: "org_a" })
+   * )
+   * // => false
+   * ```
+   */
   (self: GrantStore, query: ConsentQuery): Effect.Effect<boolean, BetterAuthError>
 } = dual(
   2,

@@ -28,7 +28,7 @@ const InvitationAction = LiteralKit(["create", "cancel"]).pipe(
 )
 
 /**
- * A team action the plugin can allow.
+ * A team action the plugin can allow
  *
  * @category models
  */

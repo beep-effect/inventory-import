@@ -12,7 +12,7 @@ import { $I } from "../internal/identity.ts"
 /**
  * What the operator service holds: only that the signed-in account is a named operator.
  *
- * @category models
+ * @category services
  */
 export interface OperatorMembershipShape {
   /** Always true: the service is provided only for a named operator. */

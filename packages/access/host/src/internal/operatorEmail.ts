@@ -20,7 +20,31 @@ const emailOf = S.decodeOption(EmailString)
  * @category predicates
  */
 export const namesOperator: {
+  /**
+   * Data-last: the email first, to ask each list about one account.
+   *
+   * **Example** (Finding an operator whatever the case)
+   *
+   * ```ts
+   * import { namesOperator } from "./operatorEmail.ts"
+   *
+   * namesOperator("Ops@Example.com")(["ops@example.com"])
+   * // => true
+   * ```
+   */
   (email: string): (operators: ReadonlyArray<string>) => boolean
+  /**
+   * Data-first: the named list and the email.
+   *
+   * **Example** (A text that is not an email names no operator)
+   *
+   * ```ts
+   * import { namesOperator } from "./operatorEmail.ts"
+   *
+   * namesOperator(["ops@example.com"], "ops")
+   * // => false
+   * ```
+   */
   (operators: ReadonlyArray<string>, email: string): boolean
 } = dual(2, (operators: ReadonlyArray<string>, email: string): boolean =>
   O.exists(emailOf(email), (address) =>
