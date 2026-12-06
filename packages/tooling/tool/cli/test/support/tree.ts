@@ -19,10 +19,11 @@ import * as Path from "effect/Path"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
+
+import { UnknownValue } from "@beep/schema/Wire"
 
 import type { RepoError } from "../../src/Cli.errors.ts"
 import { Repo } from "../../src/Repo.service.ts"
@@ -52,8 +53,7 @@ export type Tree = Readonly<Record<string, string>>
 /** A law's ledger file, for a test of a law that has one: a law with none has "", which no test writes. */
 export const ledgerOf = (spec: { readonly ledger: O.Option<string> }): string => O.getOrElse(spec.ledger, () => "")
 
-export const json = (value: unknown): string =>
-  S.encodeUnknownResult(S.fromJsonString(S.Unknown))(value).pipe(Result.getOrThrow)
+export const json = (value: unknown): string => UnknownValue.FromJson.encodeUnknownResult(value).pipe(Result.getOrThrow)
 
 /** What a rule may ask for: the repository, and a process of its own. */
 type Rule<A, E, R> = Effect.Effect<A, E, R>

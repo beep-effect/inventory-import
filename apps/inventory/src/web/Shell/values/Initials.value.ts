@@ -11,6 +11,8 @@ import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
+
 import { $I } from "../../../internal/identity.ts"
 
 /**
@@ -30,7 +32,8 @@ export const Initials = S.String.pipe(
     encode: SchemaGetter.passthrough()
   }),
   S.decodeTo(S.String, { decode: SchemaGetter.toUpperCase(), encode: SchemaGetter.passthrough() }),
-  $I.annotate("Initials", { description: "The two initials shown in the signed-in person's avatar" })
+  $I.annotate("Initials", { description: "The two initials shown in the signed-in person's avatar" }),
+  withStatics((schema) => ({ decodeOption: S.decodeOption(schema) }))
 )
 
 export type Initials = typeof Initials.Type

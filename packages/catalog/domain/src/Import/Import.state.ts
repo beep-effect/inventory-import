@@ -10,6 +10,7 @@ import * as S from "effect/Schema"
 import type * as Types from "effect/Types"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../internal/identity.ts"
 import { Change } from "../values/Change.value.ts"
@@ -196,7 +197,9 @@ export class Open extends S.Opaque<Open, { readonly brand: unique symbol }>()(
       S.withConstructorDefault(zero)
     )
   }).pipe($I.annotate("Open", { description: "An import that is open for review" }))
-) {}
+) {
+  static readonly is = S.is(this)
+}
 export declare namespace Open {
   /**
    * The `Open` shape as it is encoded.
@@ -357,7 +360,10 @@ export const State = S.Union([Unstaged, Open, Imported, TakenBack, Removed]).pip
   $I.annotate("ImportState", {
     description: "Where one import is in its life, with its counts and the number of its last change"
   }),
-  S.toTaggedUnion("status")
+  S.toTaggedUnion("status"),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
 export type State = typeof State.Type
 export declare namespace State {

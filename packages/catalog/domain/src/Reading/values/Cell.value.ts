@@ -43,7 +43,10 @@ export class Cell extends S.Opaque<Cell, { readonly brand: unique symbol }>()(
       description: "One cell as the file holds it: its type, its text with nothing coerced, and how it shows."
     })
   )
-) {}
+) {
+  /** A blank cell, as the reader represents it. */
+  static readonly empty = this.make({ type: "Empty", text: "" })
+}
 export declare namespace Cell {
   /**
    * The `Cell` shape as it is encoded.

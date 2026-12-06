@@ -36,9 +36,16 @@ export class CurrentActor extends Context.Service<CurrentActor, CurrentActorShap
  *
  * @category services
  */
-export class ActingOperator extends Context.Service<ActingOperator, { readonly name: DisplayName }>()(
-  $I.id("ActingOperator")
-) {}
+export interface ActingOperatorShape {
+  readonly name: DisplayName
+}
+
+/**
+ * The operator signed in as the current person, provided while the session is marked.
+ *
+ * @category services
+ */
+export class ActingOperator extends Context.Service<ActingOperator, ActingOperatorShape>()($I.id("ActingOperator")) {}
 
 /**
  * Fails with `Forbidden` unless the current actor has at least `minimum`, and, when an agent is acting for them,

@@ -19,7 +19,9 @@ import type { ObjectLiteralExpression, SourceFile } from "ts-morph"
 import { Node, Project, SyntaxKind, VariableDeclarationKind } from "ts-morph"
 
 import { Entry, sourceHashOf } from "@beep/locale/Entry"
+import { UnknownValue } from "@beep/schema/Wire"
 
+import { $I } from "../../../../src/internal/identity.ts"
 import { App } from "../../App.service.ts"
 import { CommandFailed } from "../../Cli.errors.ts"
 
@@ -35,9 +37,15 @@ export const readCatalogFile = Effect.fn("I18n.readCatalogFile")(function* (
     .pipe(Effect.mapError(() => catalogFailure({ path, message: "Could not read the file" })))
 })
 
-const decodeBook = S.decodeUnknownEffect(
-  S.Struct({ en: S.Record(S.String, S.NonEmptyString), es: S.Record(S.String, Entry) })
-)
+class CatalogBook extends S.Opaque<CatalogBook, { readonly brand: unique symbol }>()(
+  S.Struct({ en: S.Record(S.String, S.NonEmptyString), es: S.Record(S.String, Entry) }).pipe(
+    $I.annotate("CatalogBook", {
+      description: "English source messages and the corresponding editable Spanish entries"
+    })
+  )
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(CatalogBook)
+}
 
 export interface MissingRow {
   readonly key: string
@@ -318,7 +326,7 @@ export const catalogRows = Effect.fn("I18n.catalogRows")(function* (): Effect.fn
             read: readSpanishEntry({ imported, unsupported: unsupportedSpanish }),
             unsupported: unsupportedSpanish
           })
-          const current = yield* decodeBook({ en, es }).pipe(
+          const current = yield* CatalogBook.decodeUnknownEffect({ en, es }).pipe(
             Effect.mapError((error) =>
               catalogFailure({ path, message: `Invalid entries for ${book}: ${error.message}` })
             )
@@ -369,15 +377,15 @@ export const setTranslation = Effect.fn("I18n.setTranslation")(function* (input:
   if (entryImport === undefined) row.file.addImportDeclaration({ namedImports: ["modelEntry"], moduleSpecifier })
   else if (!A.some(entryImport.getNamedImports(), (name) => name.getName() === "modelEntry"))
     entryImport.addNamedImport("modelEntry")
-  const encode = S.encodeEffect(S.fromJsonString(S.Unknown))
-  const data = yield* encode({
+
+  const data = yield* UnknownValue.FromJson.encodeEffect({
     text: input.text,
     sourceHash: row.sourceHash,
     model: input.model,
     on: input.on,
     reviewed: false
   })
-  const name = yield* encode(row.name)
+  const name = yield* UnknownValue.FromJson.encodeEffect(row.name)
   const initializer = `modelEntry(${data})`
   const existing = A.findFirst(row.spanish.getProperties(), (property) => {
     if (!Node.isPropertyAssignment(property)) return false

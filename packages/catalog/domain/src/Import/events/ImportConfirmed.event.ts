@@ -43,7 +43,10 @@ export class Event extends Domain.Event(
   $I.named("ImportConfirmed", {
     description: "The import was confirmed: how many rows were created, updated, already there and not imported"
   })
-) {}
+) {
+  static readonly decodeUnknownOption = S.decodeUnknownOption(this)
+  static readonly is = S.is(this)
+}
 
 /**
  * Turns an open import into an imported one with the confirm's four outcomes; any other state is left as it was.

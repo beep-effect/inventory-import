@@ -15,7 +15,6 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
-import * as S from "effect/Schema"
 import * as Headers from "effect/http/Headers"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
@@ -165,7 +164,7 @@ export const SignInRoute = BetterAuth.route({
       }
       // The method and the headers are the sender's: one the source's schema refuses (a method of over 16
       // characters, say) is refused as a request from another site, never answered as our fault.
-      const read = yield* S.decodeEffect(RequestSource)(encoded).pipe(Effect.option)
+      const read = yield* RequestSource.decodeEffect(encoded).pipe(Effect.option)
       if (O.isNone(read)) {
         yield* Effect.logWarning("Refused a sign-in request whose method or origin could not be read")
         const unread = yield* refused

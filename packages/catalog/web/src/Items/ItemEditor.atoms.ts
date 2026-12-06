@@ -160,7 +160,6 @@ const editAgain = (input: {
 }
 
 /** An edit as the JSON text that goes on the wire, to weigh it before it is sent; none when it cannot be encoded. */
-const editOnTheWire = S.encodeOption(S.fromJsonString(S.toCodecJson(ItemEdit)))
 
 /** The request that saves one item, counted as out from when it is sent until it has answered or failed. */
 const sendEdit = (id: StoredItem["id"]) =>
@@ -176,7 +175,7 @@ const sendEdit = (id: StoredItem["id"]) =>
     count(1)
     // Sent so that it reaches the server even when the page is left right after Save, while the browser can keep it:
     // a description may be long enough (32,767 characters) to weigh more than that, and is then sent as before.
-    const kept = O.exists(editOnTheWire(save.edit), fitsPastThePage)
+    const kept = O.exists(ItemEdit.FromJson.encodeOption(save.edit), fitsPastThePage)
     return yield* catalogApi
       .send((api) => {
         const edit = api.items.edit({ params: { id }, payload: save.edit })

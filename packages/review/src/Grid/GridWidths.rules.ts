@@ -24,7 +24,7 @@ import { appliedFix } from "../Draft/values/AppliedHow.value.ts"
 import { CellMark, markSourceOf } from "../Draft/values/CellMark.value.ts"
 import { Entry } from "../Draft/values/Entry.value.ts"
 import { MarkSource } from "../Draft/values/MarkSource.value.ts"
-import { RowView, rivalOf } from "../Draft/values/RowView.value.ts"
+import { RowView } from "../Draft/values/RowView.value.ts"
 import { TotalCells } from "../Draft/values/TotalCells.value.ts"
 import type { RowActionFor } from "../Region/ReviewRegion.runtime.ts"
 import { Choice } from "../Region/values/Choice.value.ts"
@@ -318,7 +318,12 @@ export const actionsFit = (input: {
 }): number => {
   if (input.readOnly) return actionsQuiet
   // A row left out for a kept row offers that row and a new value: two answers, in the least width.
-  if (!A.some(input.entries, (entry) => !isEntryRow(entry) || isNeeds(entry.view) || O.isSome(rivalOf(entry.view))))
+  if (
+    !A.some(
+      input.entries,
+      (entry) => !isEntryRow(entry) || isNeeds(entry.view) || O.isSome(RowView.rivalOf(entry.view))
+    )
+  )
     return actionsQuiet
   const widest = A.reduce(input.entries, 0, (widest, entry) => {
     if (!isEntryRow(entry) || !isNeeds(entry.view)) return widest

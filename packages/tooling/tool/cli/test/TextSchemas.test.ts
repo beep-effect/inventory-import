@@ -86,7 +86,7 @@ describe("a quoted line", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const texts = ["", " ", "a", "  a\n  b ", "\t(x:\r\n number)\u00a0=>\u2003y\n", "one  two\n\nthree", "\n\n"]
       for (const text of texts) {
-        const decoded = yield* S.decodeEffect(CollapsedLine)(text)
+        const decoded = yield* CollapsedLine.decodeEffect(text)
         expect(decoded).toBe(collapsedLine(text))
       }
     })

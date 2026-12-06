@@ -17,6 +17,8 @@ import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import type { BrowserContext } from "playwright-core"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { serveCleanup } from "./CleanupControl.task.ts"
 import type { DriverEndpoint } from "./DriverEndpoint.schema.ts"
 import { cleanupHttpRecords } from "./HttpCleanup.task.ts"
@@ -29,13 +31,13 @@ import type { SessionPace } from "./SessionPace.task.ts"
 import { makeSessionPace } from "./SessionPace.task.ts"
 import type { Target } from "./Target.schema.ts"
 
-const sessionCheck = S.fromJsonString(
+const SessionCheckFromJson = S.fromJsonString(
   S.Struct({
     checkedAt: S.String,
     signedIn: S.Boolean,
     landingSurface: S.NonEmptyString
   })
-)
+).pipe(withStatics((codec) => ({ encodeEffect: S.encodeEffect(codec) })))
 
 interface BrowserSession {
   readonly context: BrowserContext
@@ -127,7 +129,7 @@ export const withVerifiedSession = Effect.fn("Map.withVerifiedSession")(function
       const { context, journal } = yield* open(true)
       const landing = yield* input.inspect({ context, pace })
       const now = yield* DateTime.now
-      const encoded = yield* S.encodeEffect(sessionCheck)({
+      const encoded = yield* SessionCheckFromJson.encodeEffect({
         checkedAt: DateTime.formatIso(now),
         signedIn: landing.signedIn,
         landingSurface: landing.landingSurface

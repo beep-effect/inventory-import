@@ -13,7 +13,6 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 
 import type { DocApi, DocModule } from "@beep/doc-model/DocModel.schema"
 import { DocLinkResolution, DocModel } from "@beep/doc-model/DocModel.schema"
@@ -342,7 +341,7 @@ const extracted = inTree(
             packages: A.filter(packages, (pkg) => pkg.dir === "packages/fixture"),
             generatedAt: O.none()
           })
-          return yield* S.encodeEffect(DocModel)(model).pipe(Effect.orDie)
+          return yield* DocModel.encodeEffect(model).pipe(Effect.orDie)
         }),
         built
       )

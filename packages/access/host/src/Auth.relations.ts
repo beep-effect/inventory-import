@@ -25,7 +25,6 @@ import { team } from "./Team.table.ts"
 import { teamMember } from "./TeamMember.table.ts"
 import { user } from "./User.table.ts"
 import { verification } from "./Verification.table.ts"
-import { groupRelations } from "./internal/groupRelations.ts"
 
 /**
  * Better Auth's tables, keyed by the model name its adapter addresses each by.
@@ -60,5 +59,34 @@ export const authRelations = defineRelations(authTables, (r) => ({
     members: r.many.member({ from: r.user.id, to: r.member.userId }),
     invitations: r.many.invitation({ from: r.user.id, to: r.invitation.inviterId })
   },
-  ...groupRelations(r)
+  session: {
+    user: r.one.user({ from: r.session.userId, to: r.user.id })
+  },
+  account: {
+    user: r.one.user({ from: r.account.userId, to: r.user.id })
+  },
+  organization: {
+    members: r.many.member({ from: r.organization.id, to: r.member.organizationId }),
+    invitations: r.many.invitation({ from: r.organization.id, to: r.invitation.organizationId }),
+    teams: r.many.team({ from: r.organization.id, to: r.team.organizationId })
+  },
+  team: {
+    organization: r.one.organization({ from: r.team.organizationId, to: r.organization.id }),
+    teamMember: r.many.teamMember({ from: r.team.id, to: r.teamMember.teamId })
+  },
+  teamMember: {
+    team: r.one.team({ from: r.teamMember.teamId, to: r.team.id }),
+    user: r.one.user({ from: r.teamMember.userId, to: r.user.id })
+  },
+  organizationRole: {
+    organization: r.one.organization({ from: r.organizationRole.organizationId, to: r.organization.id })
+  },
+  member: {
+    organization: r.one.organization({ from: r.member.organizationId, to: r.organization.id }),
+    user: r.one.user({ from: r.member.userId, to: r.user.id })
+  },
+  invitation: {
+    organization: r.one.organization({ from: r.invitation.organizationId, to: r.organization.id }),
+    user: r.one.user({ from: r.invitation.inviterId, to: r.user.id })
+  }
 }))

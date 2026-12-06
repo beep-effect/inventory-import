@@ -36,6 +36,7 @@ import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { RepoError } from "../../Cli.errors.ts"
 import { RawChanges, readCherryPickedFrom, readStatusPaths } from "../../GitAnswer.schema.ts"
@@ -108,7 +109,12 @@ export { versionOf } from "./ReleaseVersion.rules.ts"
  */
 export const CommitSha = S.String.check(
   S.isPattern(/^[0-9a-f]{40}$/, { expected: "a commit's full hash: forty lowercase hexadecimal digits" })
-).pipe($I.annotate("ReleaseCommitSha", { description: "A commit's full hash" }))
+).pipe(
+  $I.annotate("ReleaseCommitSha", { description: "A commit's full hash" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
+)
 
 export type CommitSha = typeof CommitSha.Type
 
@@ -239,7 +245,77 @@ export const ReleaseFinding = S.TaggedUnion({
     step: S.String.pipe(S.annotateKey({ description: "What git was asked to do" })),
     said: S.String.pipe(S.annotateKey({ description: "What git said" }))
   }
-}).pipe($I.annotate("ReleaseFinding", { description: "The release made, or why none was" }))
+}).pipe(
+  $I.annotate("ReleaseFinding", { description: "The release made, or why none was" }),
+  withStatics((schema) => ({
+    /**
+     * What each finding prints: one line, several for a list.
+     *
+     * @category rendering
+     */
+    releaseSentence: schema.match({
+      Released: ({ branch, changed, cut, tag }) =>
+        out(
+          A.join(
+            [
+              `release OK  ${tag} is tagged on ${branch}${cut ? ", a new branch from main" : ""}. Nothing was pushed.`,
+              ...pickedLines(changed),
+              "  Push the branch and the tag together. Production deploys once CI passes on the branch and the production environment's reviewer approves:",
+              `  git push --atomic origin ${branch} ${tag}`
+            ],
+            "\n"
+          )
+        ),
+      Dirty: ({ files }) =>
+        refused([
+          "the tree has changes not committed, so nothing was made: commit them or set them aside first",
+          ...files
+        ]),
+      WrongBranch: ({ branch, kind }) =>
+        refused([
+          ReleaseKind.is.patch(kind)
+            ? `a patch is tagged on its release branch (release/<major>.<minor>), and this is ${branch}: switch to it`
+            : `a ${kind} release is cut from main, and ${branch} is not where main is: run it on main, with no release branch of that version left behind`
+        ]),
+      NotHigher: ({ highest, version }) =>
+        refused([`v${version} is not above v${highest}, already released: a version only goes up`]),
+      NoPatchBase: ({ branch }) =>
+        refused([
+          `${branch} has no release tag yet, so there is nothing to patch: its first release is a minor or major one`
+        ]),
+      NothingNew: ({ tag }) =>
+        refused([`nothing has landed on this branch since ${tag}: cherry-pick a fix from main first`]),
+      NotOnMain: ({ commits }) =>
+        refused([
+          "a patch carries only fixes already on origin/main, and these are not (land each on main, then `git cherry-pick -x` it here):",
+          ...commits
+        ]),
+      Merged: ({ commits }) =>
+        refused([
+          "a patch is made of cherry-picks, and these are merges, whose changes cannot be compared with main's (take them off the branch, then `git cherry-pick -x` each fix):",
+          ...commits
+        ]),
+      NotOriginMain: ({ here, there }) =>
+        refused([
+          `main here (${here}) is not where origin/main is (${there}): a release is cut from main as the remote holds it. Pull, or land what is only here through a pull request, then run it again`
+        ]),
+      Behind: ({ branch, tag }) =>
+        refused([
+          `${branch} here does not hold ${tag}, the last release of its line: pull the branch, then run it again`
+        ]),
+      CheckFailed: ({ code }) =>
+        refused([
+          `\`bun run check:full\` failed (exit ${code}), so nothing was made: a release is cut only from a green check`
+        ]),
+      BaseRefused: ({ tag, why }) =>
+        refused([
+          `${tag}, the release this patch would stand on, is not one that may deploy, so nothing on top of it may. If it was never pushed, push it with its branch; if it was made by hand, an admin deletes or replaces it. Then run it again. The deploy guard says:`,
+          ...why
+        ]),
+      GitFailed: ({ said, step }) => refused([`git could not ${step}: ${said}`])
+    })
+  }))
+)
 
 export type ReleaseFinding = typeof ReleaseFinding.Type
 export declare namespace ReleaseFinding {
@@ -577,68 +653,6 @@ const pickedLines = (changed: ReadonlyArray<string>) =>
     : []
 
 /**
- * What each finding prints: one line, several for a list.
- *
- * @category formatting
- */
-export const releaseSentence: (finding: ReleaseFinding) => Line = ReleaseFinding.match({
-  Released: ({ branch, changed, cut, tag }) =>
-    out(
-      A.join(
-        [
-          `release OK  ${tag} is tagged on ${branch}${cut ? ", a new branch from main" : ""}. Nothing was pushed.`,
-          ...pickedLines(changed),
-          "  Push the branch and the tag together. Production deploys once CI passes on the branch and the production environment's reviewer approves:",
-          `  git push --atomic origin ${branch} ${tag}`
-        ],
-        "\n"
-      )
-    ),
-  Dirty: ({ files }) =>
-    refused(["the tree has changes not committed, so nothing was made: commit them or set them aside first", ...files]),
-  WrongBranch: ({ branch, kind }) =>
-    refused([
-      ReleaseKind.is.patch(kind)
-        ? `a patch is tagged on its release branch (release/<major>.<minor>), and this is ${branch}: switch to it`
-        : `a ${kind} release is cut from main, and ${branch} is not where main is: run it on main, with no release branch of that version left behind`
-    ]),
-  NotHigher: ({ highest, version }) =>
-    refused([`v${version} is not above v${highest}, already released: a version only goes up`]),
-  NoPatchBase: ({ branch }) =>
-    refused([
-      `${branch} has no release tag yet, so there is nothing to patch: its first release is a minor or major one`
-    ]),
-  NothingNew: ({ tag }) =>
-    refused([`nothing has landed on this branch since ${tag}: cherry-pick a fix from main first`]),
-  NotOnMain: ({ commits }) =>
-    refused([
-      "a patch carries only fixes already on origin/main, and these are not (land each on main, then `git cherry-pick -x` it here):",
-      ...commits
-    ]),
-  Merged: ({ commits }) =>
-    refused([
-      "a patch is made of cherry-picks, and these are merges, whose changes cannot be compared with main's (take them off the branch, then `git cherry-pick -x` each fix):",
-      ...commits
-    ]),
-  NotOriginMain: ({ here, there }) =>
-    refused([
-      `main here (${here}) is not where origin/main is (${there}): a release is cut from main as the remote holds it. Pull, or land what is only here through a pull request, then run it again`
-    ]),
-  Behind: ({ branch, tag }) =>
-    refused([`${branch} here does not hold ${tag}, the last release of its line: pull the branch, then run it again`]),
-  CheckFailed: ({ code }) =>
-    refused([
-      `\`bun run check:full\` failed (exit ${code}), so nothing was made: a release is cut only from a green check`
-    ]),
-  BaseRefused: ({ tag, why }) =>
-    refused([
-      `${tag}, the release this patch would stand on, is not one that may deploy, so nothing on top of it may. If it was never pushed, push it with its branch; if it was made by hand, an admin deletes or replaces it. Then run it again. The deploy guard says:`,
-      ...why
-    ]),
-  GitFailed: ({ said, step }) => refused([`git could not ${step}: ${said}`])
-})
-
-/**
  * The full check at the pre-write release gate.
  *
  * @category services
@@ -968,7 +982,10 @@ const onReleaseBranch: {
     const base = yield* verifyTag(lastTag)
     if (O.isNone(deployable(base))) {
       return yield* stop(
-        ReleaseFinding.cases.BaseRefused.make({ tag: lastTag, why: A.map(base, (one) => tagSentence(one).text) })
+        ReleaseFinding.cases.BaseRefused.make({
+          tag: lastTag,
+          why: A.map(base, (one) => TagFinding.tagSentence(one).text)
+        })
       )
     }
     const since = yield* git("list the commits since the last tag", ["rev-list", `${lastTag}..HEAD`])
@@ -1138,7 +1155,66 @@ export const TagFinding = S.TaggedUnion({
     tag: S.String.pipe(S.annotateKey({ description: "The tag" })),
     said: S.String.pipe(S.annotateKey({ description: "What git was asked and what it said" }))
   }
-}).pipe($I.annotate("TagFinding", { description: "Whether a tag may deploy production" }))
+}).pipe(
+  $I.annotate("TagFinding", { description: "Whether a tag may deploy production" }),
+  withStatics((schema) => ({
+    /**
+     * What each tag finding prints.
+     *
+     * @category rendering
+     */
+    tagSentence: schema.match({
+      MayDeploy: ({ branch, changed, tag }) =>
+        out(
+          A.join([`release verify OK  ${tag} is an annotated release tag on ${branch}`, ...pickedLines(changed)], "\n")
+        ),
+      NoTag: ({ branch, commit }) =>
+        out(
+          `release verify NONE  ${branch} is at ${commit}, which carries no release tag: nothing deploys. A release is pushed as branch and tag together`
+        ),
+      Moved: ({ branch, commit }) =>
+        out(`release verify NONE  ${commit} is no longer the head of ${branch}: nothing deploys for it`),
+      NotAReleaseBranch: ({ branch }) =>
+        refused([
+          `"${branch}" is not a release branch (release/<major>.<minor>): only a release branch deploys production`
+        ]),
+      SeveralTags: ({ commit, tags }) =>
+        refused([
+          `${commit} carries more than one release tag, and a release commit carries one: ${A.join(tags, ", ")}`
+        ]),
+      NotAVersion: ({ tag }) =>
+        refused([`"${tag}" is not a release tag (v<major>.<minor>.<patch>): only a release tag deploys production`]),
+      NotAnnotated: ({ tag }) =>
+        refused([
+          `${tag} is a lightweight tag: \`bun run beep release cut\` makes an annotated one, and only that deploys`
+        ]),
+      NotOnBranch: ({ branch, tag }) =>
+        refused([
+          `${tag} is not on ${branch} as the remote holds it: a release tag deploys only from its own release branch, never from main`
+        ]),
+      OnMain: ({ tag }) =>
+        refused([
+          `${tag} is on a commit main holds: main never deploys production, and a release commit is on its release branch only`
+        ]),
+      NotAReleaseCommit: ({ tag, why }) =>
+        refused([`${tag} is not on a release commit as \`bun run beep release cut\` makes one: ${why}`]),
+      OtherLine: ({ branch, tag }) =>
+        refused([
+          `${tag} is not a release of ${branch}, the branch CI passed on: a release deploys only from the head of its own line's branch`
+        ]),
+      CarriesMore: ({ commits, tag }) =>
+        refused([
+          `${tag} carries what origin/main does not hold, and a release carries only what landed on main:`,
+          ...commits
+        ]),
+      UnderRefused: ({ before, tag }) =>
+        refused([
+          `${tag} stands on ${before}, which is not a release that may deploy (the next line says why), so ${tag} may not either: an admin deletes or replaces ${before}`
+        ]),
+      CannotTell: ({ said, tag }) => refused([`whether ${tag} may deploy could not be told, so it may not: ${said}`])
+    })
+  }))
+)
 
 export type TagFinding = typeof TagFinding.Type
 export declare namespace TagFinding {
@@ -1483,58 +1559,6 @@ export declare namespace TagFinding {
     | CannotTell.Encoded
 }
 
-/**
- * What each tag finding prints.
- *
- * @category formatting
- */
-export const tagSentence: (finding: TagFinding) => Line = TagFinding.match({
-  MayDeploy: ({ branch, changed, tag }) =>
-    out(A.join([`release verify OK  ${tag} is an annotated release tag on ${branch}`, ...pickedLines(changed)], "\n")),
-  NoTag: ({ branch, commit }) =>
-    out(
-      `release verify NONE  ${branch} is at ${commit}, which carries no release tag: nothing deploys. A release is pushed as branch and tag together`
-    ),
-  Moved: ({ branch, commit }) =>
-    out(`release verify NONE  ${commit} is no longer the head of ${branch}: nothing deploys for it`),
-  NotAReleaseBranch: ({ branch }) =>
-    refused([
-      `"${branch}" is not a release branch (release/<major>.<minor>): only a release branch deploys production`
-    ]),
-  SeveralTags: ({ commit, tags }) =>
-    refused([`${commit} carries more than one release tag, and a release commit carries one: ${A.join(tags, ", ")}`]),
-  NotAVersion: ({ tag }) =>
-    refused([`"${tag}" is not a release tag (v<major>.<minor>.<patch>): only a release tag deploys production`]),
-  NotAnnotated: ({ tag }) =>
-    refused([
-      `${tag} is a lightweight tag: \`bun run beep release cut\` makes an annotated one, and only that deploys`
-    ]),
-  NotOnBranch: ({ branch, tag }) =>
-    refused([
-      `${tag} is not on ${branch} as the remote holds it: a release tag deploys only from its own release branch, never from main`
-    ]),
-  OnMain: ({ tag }) =>
-    refused([
-      `${tag} is on a commit main holds: main never deploys production, and a release commit is on its release branch only`
-    ]),
-  NotAReleaseCommit: ({ tag, why }) =>
-    refused([`${tag} is not on a release commit as \`bun run beep release cut\` makes one: ${why}`]),
-  OtherLine: ({ branch, tag }) =>
-    refused([
-      `${tag} is not a release of ${branch}, the branch CI passed on: a release deploys only from the head of its own line's branch`
-    ]),
-  CarriesMore: ({ commits, tag }) =>
-    refused([
-      `${tag} carries what origin/main does not hold, and a release carries only what landed on main:`,
-      ...commits
-    ]),
-  UnderRefused: ({ before, tag }) =>
-    refused([
-      `${tag} stands on ${before}, which is not a release that may deploy (the next line says why), so ${tag} may not either: an admin deletes or replaces ${before}`
-    ]),
-  CannotTell: ({ said, tag }) => refused([`whether ${tag} may deploy could not be told, so it may not: ${said}`])
-})
-
 /** One question to git in `release verify`: its exit code, what it printed and what it said. */
 const asked = Effect.fn("Release.asked")(function* (
   args: ReadonlyArray<string>
@@ -1625,7 +1649,7 @@ const tagPathProblem = Effect.fnUntraced(function* ({
   // a NUL, so no file name can be read as another. Only the three files `release` writes, each still a plain file.
   const changes = yield* asked(["diff", "--no-renames", "--raw", "--no-abbrev", "-z", under, commit])
   if (changes.code !== 0) return O.some(cannotReadTag(tag)("read what the commit changes", changes.said))
-  const read = yield* S.decodeEffect(RawChanges)(changes.raw).pipe(Effect.option)
+  const read = yield* RawChanges.decodeEffect(changes.raw).pipe(Effect.option)
   if (O.isNone(read))
     return O.some(cannotReadTag(tag)("read what the commit changes", "a line of its answer is no change"))
   const changed = read.value
@@ -1879,7 +1903,7 @@ export const verifyHead = Effect.fn("Release.verifyHead")(function* (input: {
   } = dual(2, (step: string, said: string) =>
     A.of<TagFinding>(TagFinding.cases.CannotTell.make({ tag: commit, said: `git could not ${step}: ${said}` }))
   )
-  if (!S.is(CommitSha)(input.commit)) {
+  if (!CommitSha.is(input.commit)) {
     return cannotTell("read the commit", `"${input.commit}" is not a commit's full hash`)
   }
   const head = yield* asked(["rev-parse", "--verify", `refs/remotes/origin/${branch}^{commit}`])

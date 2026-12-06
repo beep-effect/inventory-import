@@ -6,8 +6,10 @@
  *
  * @packageDocumentation
  */
-import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import * as S from "effect/Schema"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
 import { $I } from "../internal/identity.ts"
@@ -39,7 +41,7 @@ export declare namespace RelativeRange {
    *
    * @category type-level
    */
-  export type Encoded = typeof RelativeRange.Encoded
+  export type Encoded = "Last7Days" | "Last30Days" | "ThisMonth" | "ThisYear"
 }
 
 /**
