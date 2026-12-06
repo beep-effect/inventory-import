@@ -257,7 +257,7 @@ export const statedBy =
   (sources: ReadonlyArray<Sourced>) =>
   (entry: Entry): ReadonlyArray<Statement> =>
     A.filterMap(
-      A.filter(sources, ({ source }) => source instanceof ReadFrom || source.event.tag === entry.event._tag),
+      A.filter(sources, ({ source }) => source instanceof ReadFrom || S.is(source.event)(entry.event)),
       Filter.fromPredicateOption(({ property, source }: Sourced) =>
         O.map(source instanceof ReadFrom ? source.read(entry.state) : source.read(entry.event), (value) => ({
           property,

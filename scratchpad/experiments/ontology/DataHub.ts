@@ -116,6 +116,7 @@ export declare namespace Glossary {
 }
 
 /** The kinds of entity a glossary is written as; each one's aspect is its name followed by `Info`. */
+// literal-case: DataHub names its entity types so on the wire
 const GlossaryEntity = LiteralKit(["glossaryNode", "glossaryTerm"]).pipe(
   $I.annotate("GlossaryEntity", { description: "A kind of entity a DataHub glossary is written as." })
 )

@@ -37,7 +37,7 @@ import { $I } from "./internal/identity.ts"
  *
  * @category models
  */
-export const Iri = S.String.check(S.isPattern(/^https?:\/\/(?:(?![<>"{}|\\^`])[!-\uFFFF])+$/), S.isMaxLength(600)).pipe(
+export const Iri = S.String.check(S.isPattern(/^https?:\/\/[!#-;=?-[\]_a-z~-\uFFFF]+$/), S.isMaxLength(600)).pipe(
   $I.annotate("Iri", { description: "An absolute IRI" }),
   withStatics((schema) => ({
     decodeUnknownOption: S.decodeUnknownOption(schema),

@@ -179,6 +179,7 @@
       "packages/usage/contract/tsconfig.test.json",
       "packages/usage/domain/tsconfig.json",
       "packages/usage/domain/tsconfig.test.json",
+      "scratchpad/tsconfig.helix-tmp.json",
       "scratchpad/tsconfig.json",
       "tsconfig.config.json"
     ]

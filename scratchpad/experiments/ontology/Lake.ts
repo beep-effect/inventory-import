@@ -842,7 +842,7 @@ export const ddl: {
  * @category errors
  */
 export class WriteError extends S.TaggedError<WriteError, { readonly brand: unique symbol }>($I.id("WriteError"))(
-  "Lake.WriteError",
+  "LakeWriteError",
   {
     message: S.String.pipe(S.annotateKey({ description: "Which rows were refused, and where" })),
     cause: S.Defect({ includeStack: true }).pipe(S.annotateKey({ description: "What the writer failed with" }))
@@ -857,7 +857,7 @@ export declare namespace WriteError {
    * @category models
    */
   export interface Encoded {
-    readonly _tag: "Lake.WriteError"
+    readonly _tag: "LakeWriteError"
     readonly message: string
     readonly cause: unknown
   }
@@ -1049,7 +1049,7 @@ export const eventsToLayer: {
         /** An entry as a row, when its event is one the projection keeps. */
         const rowsOf = (entry: EventEntry) =>
           O.match(
-            A.findLast(projection.events, (event) => event.tag === entry.event._tag),
+            A.findLast(projection.events, (event) => S.is(event)(entry.event)),
             {
               onNone: () => Effect.succeed(A.empty<Row>()),
               onSome: (event) =>
@@ -1060,7 +1060,7 @@ export const eventsToLayer: {
                   Effect.map((fields) => [
                     Row.make(
                       {
-                        term: entry.event._tag,
+                        term: event.tag,
                         subject: asText(subjectOf(entry.key)),
                         op: Op.Enum.event,
                         ...noValue,

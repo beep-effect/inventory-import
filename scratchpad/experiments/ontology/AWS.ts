@@ -22,7 +22,7 @@ import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 
 import * as AWSBindings from "@alchemy.run/aws/AWSBindings"
-import { Query } from "@alchemy.run/aws/Athena/Query"
+import { AthenaQueryFailed, Query } from "@alchemy.run/aws/Athena/Query"
 import type { WorkGroup } from "@alchemy.run/aws/Athena/WorkGroup"
 import { WorkGroup as AthenaWorkGroup } from "@alchemy.run/aws/Athena/WorkGroup"
 import { Glossary as ZoneGlossary } from "@alchemy.run/aws/DataZone/Glossary"
@@ -585,7 +585,7 @@ export const Athena = (
         }).pipe(
           Effect.mapError((cause) =>
             StoreError.make({
-              message: `Athena refused${detail(P.isTagged(cause, "AthenaQueryFailed") ? O.fromUndefinedOr(cause.reason) : O.none())}: ${sql}`,
+              message: `Athena refused${detail(cause instanceof AthenaQueryFailed ? O.fromUndefinedOr(cause.reason) : O.none())}: ${sql}`,
               cause
             })
           )

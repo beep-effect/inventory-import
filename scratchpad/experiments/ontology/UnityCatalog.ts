@@ -151,11 +151,13 @@ export declare namespace UnityCatalogTable {
 }
 
 /** The error codes Unity Catalog answers with when the schema it was asked for is not there. */
+// literal-case: Unity Catalog's own error codes, as its API answers them
 const SchemaMissing = LiteralKit(["SCHEMA_NOT_FOUND", "NOT_FOUND"]).pipe(
   $I.annotate("SchemaMissing", { description: "The codes of a schema that is not there." })
 )
 
 /** The error codes Unity Catalog answers with when the table it was asked for is not there. */
+// literal-case: Unity Catalog's own error codes, as its API answers them
 const TableMissing = LiteralKit(["TABLE_NOT_FOUND", "NOT_FOUND"]).pipe(
   $I.annotate("TableMissing", { description: "The codes of a table that is not there." })
 )
@@ -226,6 +228,7 @@ class TableRequest extends S.Opaque<TableRequest, { readonly brand: unique symbo
     name: S.String,
     catalog_name: S.String,
     schema_name: S.String,
+    // literal-case: Unity Catalog's own table type, as its API answers it
     table_type: S.tag("EXTERNAL"),
     data_source_format: S.String,
     storage_location: S.String,
