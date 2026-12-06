@@ -163,6 +163,8 @@
         "$TURBO_ROOT$/.gitignore",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        // The kit's manifests name the files the law leaves out.
+        "$TURBO_ROOT$/packages/foundation/**/vendor.json",
         "!$TURBO_ROOT$/**/node_modules/**",
         "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
@@ -420,11 +422,18 @@
       "outputs": []
     },
     "docs:check": {
+      // Decisions and plans are read against those of main, and main is no file turbo can hash: never replayed from the
+      // cache.
+      "cache": false,
       "dependsOn": ["transit"],
       "inputs": [
         "$TURBO_ROOT$/DECISIONS.md",
-        // The help of the app's and the ontology's CLIs, read through their help-tree commands.
+        // The help of the app's, the ontology's, the agent record's and the app map's CLIs, read through their
+        // help-tree commands, and the app's manifest for its commands' page.
         "$TURBO_ROOT$/apps/inventory/cli/src/**",
+        "$TURBO_ROOT$/apps/inventory/package.json",
+        "$TURBO_ROOT$/packages/tooling/tool/agent-record/src/**",
+        "$TURBO_ROOT$/packages/tooling/tool/app-map/src/**",
         "$TURBO_ROOT$/packages/ontology/src/**",
         "$TURBO_ROOT$/packages/foundation/primitive/cli-help/src/**",
         "$TURBO_ROOT$/VERDICTS.md",
@@ -597,6 +606,7 @@
         "$TURBO_ROOT$/scratchpad/**/*.{ts,tsx,mts,mjs}",
         "$TURBO_ROOT$/apps/**/*.{ts,tsx,mts,mjs}",
         "$TURBO_ROOT$/packages/**/*.{ts,tsx,mts,mjs}",
+        "$TURBO_ROOT$/scripts/*.{mjs,ts}",
         "$TURBO_ROOT$/apps/**/package.json",
         "$TURBO_ROOT$/packages/**/package.json",
         "$TURBO_ROOT$/packages/**/vendor.json",
@@ -821,6 +831,8 @@
       "inputs": [
         "$TURBO_ROOT$/packages/**/package.json",
         "$TURBO_ROOT$/packages/**/turbo.json",
+        // The mutants' tasks walk from each package's mutants file and the files it names.
+        "$TURBO_ROOT$/packages/**/mutants/mutants.json",
         "$TURBO_ROOT$/packages/**/*.{ts,tsx}",
         "!$TURBO_ROOT$/**/node_modules/**",
         "src/**",
