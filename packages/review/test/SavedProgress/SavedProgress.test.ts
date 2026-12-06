@@ -22,6 +22,7 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as Tracer from "effect/Tracer"
 import type { KeyValueStoreError } from "effect/persistence/KeyValueStore"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
@@ -175,7 +176,7 @@ describe("saved progress", () => {
       expect(decoded.unticked).toEqual({})
 
       const unticked = { "unit:each": ["row-1", "row-3"], "cost:30.46": ["row-2"] }
-      const withTicks = SavedProgress.make({ ...decoded, unticked })
+      const withTicks = SavedProgress.make(Struct.assign(decoded, { unticked }))
       const text = yield* SavedProgress.FromJson.encodeEffect(withTicks)
       const read = yield* SavedProgress.FromJson.decodeEffect(text)
       expect(read).toEqual(withTicks)

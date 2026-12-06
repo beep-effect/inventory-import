@@ -13,6 +13,7 @@ import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
 import { and, asc, eq, lt, notExists, sql } from "drizzle-orm"
 
@@ -149,7 +150,7 @@ export const ConfirmPlanStoreD1: Layer.Layer<ConfirmPlanStore, never, D1 | D1Cli
             // The piece's JSON is written before the statement is built, so one it cannot write is refused at encode.
             encodePiece(value).pipe(
               Effect.mapError(D1Error.during("Encode", 0)),
-              Effect.flatMap((text) => insert({ ...key, position, payload: text }))
+              Effect.flatMap((text) => insert(Struct.assign(key, { position, payload: text })))
             )
           )
         )
@@ -266,7 +267,7 @@ export const ConfirmPlanStoreD1: Layer.Layer<ConfirmPlanStore, never, D1 | D1Cli
         yield* batch([
           ...rowPieces.write(key, rows),
           ...replacementPieces.write(key, compared),
-          seal({ ...key, importId: plan.draft, stagedAt, seen, shown, planAt, digest })
+          seal(Struct.assign(key, { importId: plan.draft, stagedAt, seen, shown, planAt, digest }))
         ])
         const saved = yield* get(key)
         return yield* O.match(saved, {
