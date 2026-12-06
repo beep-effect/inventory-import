@@ -39,12 +39,25 @@ const buttonVariants = cva(
         "icon-lg": "size-10",
         // Local additions: 44px targets for a phone.
         touch: "h-11 px-4 has-[>svg]:px-3",
-        "icon-touch": "size-11"
+        "icon-touch": "size-11",
+        // Local addition: a button in a table row (a group's toggle in @inventory/data-table), 28px tall, tight at its
+        // start: `sm` with its padding taken in.
+        row: "h-7 gap-1.5 rounded-md px-1 has-[>svg]:px-2.5"
+      },
+      // Local addition, laid over the variant: `placeholder` is a field that shows what to pick, not a value yet
+      // ("Pick a date"); `field` is an outline button that opens a list of choices and keeps its background while open;
+      // `handle` is a drag handle shown only while its row (`group/reorder`) is hovered, it is focused or dragged.
+      look: {
+        default: "",
+        placeholder: "text-muted-foreground",
+        field: "hover:bg-muted/50 aria-expanded:bg-background dark:aria-expanded:bg-input/30",
+        handle: "opacity-0 group-hover/reorder:opacity-100 focus-visible:opacity-100 data-dragging:opacity-100"
       }
     },
     defaultVariants: {
       variant: "default",
-      size: "default"
+      size: "default",
+      look: "default"
     }
   }
 )
@@ -53,6 +66,7 @@ function Button({
   className,
   variant = "default",
   size = "default",
+  look = "default",
   asChild = false,
   ...props
 }: React.ComponentProps<"button"> &
@@ -66,7 +80,7 @@ function Button({
       data-slot="button"
       data-variant={variant}
       data-size={size}
-      className={cn(buttonVariants({ variant, size, className }))}
+      className={cn(buttonVariants({ variant, size, look, className }))}
       {...props}
     />
   )

@@ -203,6 +203,9 @@
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
+  /* The muted tint laid over the background as one opaque colour (`bg-muted/50` cannot hide what is under it): a held
+     table cell's hover and a group's row, which the rows scrolling sideways pass beneath. */
+  --color-muted-solid: color-mix(in srgb, var(--muted) 50%, var(--background));
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
@@ -244,6 +247,17 @@
   --grid-template-columns-label-value: auto minmax(0, 1fr);
   /* The same on a phone card, with the label column at least 6rem so values line up. */
   --grid-template-columns-field-value: minmax(6rem, auto) minmax(0, 1fr);
+  /* The data table (@inventory/data-table). The search and quick filters take a line of their own below 24rem. */
+  --min-width-toolbar-search: min(100%, 24rem);
+  /* A heading's Format submenu at its widest (`max-w-submenu`): as wide as its longest choice, never past the window.
+     A container width, so the design lint reads it on a component. */
+  --container-submenu: min(36rem, calc(100vw - 2rem));
+  /* The filter menu's rows: the join, the column, the operator, the value, then two buttons; on a phone the operator
+     moves to a line of its own under the column. Dragging a row draws this shape. */
+  --grid-template-columns-filter-row: minmax(4.5rem, auto) auto 8rem minmax(10rem, max-content) auto auto;
+  --grid-template-columns-filter-row-narrow: minmax(4.5rem, auto) minmax(0, 1fr) auto auto;
+  --grid-template-columns-filter-drag: minmax(4.5rem, auto) 8rem 8rem minmax(10rem, 1fr) auto auto;
+  --max-height-filter-list: 60svh;
   /* A progress bar whose end nobody knows yet (a workbook being opened): a third of the bar slides across. */
   --animate-progress-slide: progress-slide 1.2s ease-in-out infinite;
   @keyframes progress-slide {
@@ -260,6 +274,32 @@
 @utility cv-auto {
   content-visibility: auto;
   contain-intrinsic-size: auto 8rem;
+}
+
+/*
+ * The data table's scrolling region (@inventory/data-table, `DataTable.component.tsx`). The browser does not move the
+ * scroll to keep a row in place while a long body swaps the rows it draws.
+ */
+@utility overflow-anchor-none {
+  overflow-anchor: none;
+}
+
+/*
+ * The columns held at the start draw a hairline on their trailing edge while the region is scrolled sideways
+ * (`data-scrolled`): a column's divider is the next cell's leading border, which scrolls under the held ones. At rest
+ * nothing is added. The heading and the totals keep their own hairline below and above.
+ */
+@utility held-edge {
+  @apply [--held-edge:-1px] rtl:[--held-edge:1px] [&[data-scrolled]_tbody_[data-pin=start]:not(:has(+[data-pin=start]))]:shadow-[inset_var(--held-edge)_0_var(--border)] [&[data-scrolled]_tfoot_[data-pin=start]:not(:has(+[data-pin=start]))]:shadow-[inset_0_1px_0_var(--border),inset_var(--held-edge)_0_var(--border)] [&[data-scrolled]_thead_[data-pin=start]:not(:has(+[data-pin=start]))]:shadow-[inset_0_-1px_0_var(--border),inset_var(--held-edge)_0_var(--border)];
+}
+
+/*
+ * A held column that follows a held column draws its own divider: with collapsed borders the browser paints a cell's
+ * leading border where the table's grid has it, not where the held cell stands, so once scrolled the cells underneath
+ * would show through one pixel wide. The cell gives the border up and draws the same hairline inside itself.
+ */
+@utility held-seam {
+  @apply [&_[data-pin=start]+[data-pin=start]]:border-s-0 [&_[data-pin=start]+[data-pin=start]]:inset-shadow-[1px_0_var(--border)];
 }
 
 @layer base {

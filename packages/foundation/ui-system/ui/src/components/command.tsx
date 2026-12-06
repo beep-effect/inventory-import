@@ -1,20 +1,27 @@
+import type { VariantProps } from "class-variance-authority"
+import { cva } from "class-variance-authority"
 import { Command as CommandPrimitive } from "cmdk"
 import { cn } from "cn"
 import { SearchIcon } from "lucide-react"
 
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@inventory/ui/components/dialog"
 
-function Command({ className, ...props }: React.ComponentProps<typeof CommandPrimitive>) {
-  return (
-    <CommandPrimitive
-      data-slot="command"
-      className={cn(
-        "flex h-full w-full flex-col overflow-hidden rounded-md bg-popover text-popover-foreground",
-        className
-      )}
-      {...props}
-    />
-  )
+// Local addition: `variant="bare"` is a list inside a panel that already draws the popover (a cell's choices): no
+// background or outline of its own, a pixel inside the panel's edge.
+const commandVariants = cva(
+  "flex h-full w-full flex-col overflow-hidden rounded-md bg-popover text-popover-foreground",
+  {
+    variants: { variant: { default: "", bare: "bg-transparent p-px outline-none" } },
+    defaultVariants: { variant: "default" }
+  }
+)
+
+function Command({
+  className,
+  variant = "default",
+  ...props
+}: React.ComponentProps<typeof CommandPrimitive> & VariantProps<typeof commandVariants>) {
+  return <CommandPrimitive data-slot="command" className={cn(commandVariants({ variant }), className)} {...props} />
 }
 
 function CommandDialog({
@@ -75,14 +82,24 @@ function CommandEmpty({ ...props }: React.ComponentProps<typeof CommandPrimitive
   return <CommandPrimitive.Empty data-slot="command-empty" className="py-6 text-center text-sm" {...props} />
 }
 
-function CommandGroup({ className, ...props }: React.ComponentProps<typeof CommandPrimitive.Group>) {
+// Local addition: `size="roomy"` gives the group's choices a little more room from the list's edge.
+const commandGroupVariants = cva(
+  "overflow-hidden p-1 text-foreground [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground",
+  {
+    variants: { size: { default: "", roomy: "p-1.5" } },
+    defaultVariants: { size: "default" }
+  }
+)
+
+function CommandGroup({
+  className,
+  size = "default",
+  ...props
+}: React.ComponentProps<typeof CommandPrimitive.Group> & VariantProps<typeof commandGroupVariants>) {
   return (
     <CommandPrimitive.Group
       data-slot="command-group"
-      className={cn(
-        "overflow-hidden p-1 text-foreground [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground",
-        className
-      )}
+      className={cn(commandGroupVariants({ size }), className)}
       {...props}
     />
   )

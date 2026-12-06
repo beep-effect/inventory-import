@@ -1,3 +1,5 @@
+import type { VariantProps } from "class-variance-authority"
+import { cva } from "class-variance-authority"
 import { cn } from "cn"
 import { Popover as PopoverPrimitive } from "radix-ui"
 
@@ -9,22 +11,48 @@ function PopoverTrigger({ ...props }: React.ComponentProps<typeof PopoverPrimiti
   return <PopoverPrimitive.Trigger data-slot="popover-trigger" {...props} />
 }
 
+// Local additions. `variant`: `cell` is square, laid over a table cell it edits; `note` is a few words of text;
+// `alert` says what is wrong in red. `size`: `flush` holds a calendar or a list edge to edge; `tight` is a small note;
+// `tight-stack` a small note of several parts; `stack` a filter's parts; `menu` the table's Filter, Sort and Group
+// panels, a little closer than `stack`.
+const popoverContentVariants = cva(
+  "z-50 w-72 origin-(--radix-popover-content-transform-origin) rounded-md border bg-popover p-4 text-popover-foreground shadow-md outline-hidden data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95",
+  {
+    variants: {
+      variant: {
+        default: "",
+        cell: "rounded-none",
+        note: "text-sm",
+        alert: "text-sm text-destructive"
+      },
+      size: {
+        default: "",
+        flush: "p-0",
+        tight: "p-2",
+        "tight-stack": "gap-2 p-2",
+        stack: "gap-4",
+        menu: "gap-3.5"
+      }
+    },
+    defaultVariants: { variant: "default", size: "default" }
+  }
+)
+
 function PopoverContent({
   className,
   align = "center",
   sideOffset = 4,
+  variant = "default",
+  size = "default",
   ...props
-}: React.ComponentProps<typeof PopoverPrimitive.Content>) {
+}: React.ComponentProps<typeof PopoverPrimitive.Content> & VariantProps<typeof popoverContentVariants>) {
   return (
     <PopoverPrimitive.Portal>
       <PopoverPrimitive.Content
         data-slot="popover-content"
         align={align}
         sideOffset={sideOffset}
-        className={cn(
-          "z-50 w-72 origin-(--radix-popover-content-transform-origin) rounded-md border bg-popover p-4 text-popover-foreground shadow-md outline-hidden data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95",
-          className
-        )}
+        className={cn(popoverContentVariants({ variant, size }), className)}
         {...props}
       />
     </PopoverPrimitive.Portal>

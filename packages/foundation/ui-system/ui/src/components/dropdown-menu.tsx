@@ -1,5 +1,7 @@
 "use client"
 
+import type { VariantProps } from "class-variance-authority"
+import { cva } from "class-variance-authority"
 import { cn } from "cn"
 import { CheckIcon, ChevronRightIcon, CircleIcon } from "lucide-react"
 import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui"
@@ -12,24 +14,57 @@ function DropdownMenuPortal({ ...props }: React.ComponentProps<typeof DropdownMe
   return <DropdownMenuPrimitive.Portal data-slot="dropdown-menu-portal" {...props} />
 }
 
-function DropdownMenuTrigger({ ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Trigger>) {
-  return <DropdownMenuPrimitive.Trigger data-slot="dropdown-menu-trigger" {...props} />
+// Local addition: a trigger that fills a table cell (@inventory/data-table): `heading` is a column's heading, its icons
+// quiet; `total` a totals cell's calculation, in figures that line up. Both draw the hover, the open menu and the
+// focus ring inside the cell. With no variant the trigger draws nothing of its own, as before.
+const dropdownMenuTriggerVariants = cva("", {
+  variants: {
+    variant: {
+      default: "",
+      heading:
+        "gap-1.5 px-2 hover:bg-accent focus-visible:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset data-[state=open]:bg-accent [&_svg]:text-muted-foreground",
+      total:
+        "px-2 py-2 tabular-nums hover:bg-accent focus-visible:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset data-[state=open]:bg-accent"
+    }
+  },
+  defaultVariants: { variant: "default" }
+})
+
+function DropdownMenuTrigger({
+  className,
+  variant = "default",
+  ...props
+}: React.ComponentProps<typeof DropdownMenuPrimitive.Trigger> & VariantProps<typeof dropdownMenuTriggerVariants>) {
+  return (
+    <DropdownMenuPrimitive.Trigger
+      data-slot="dropdown-menu-trigger"
+      className={variant === "default" ? className : cn(dropdownMenuTriggerVariants({ variant }), className)}
+      {...props}
+    />
+  )
 }
+
+// Local addition: `close="hold"` keeps a closing menu's last frame until it is gone, so it does not flash back.
+const dropdownMenuContentVariants = cva(
+  "z-50 max-h-(--radix-dropdown-menu-content-available-height) min-w-[8rem] origin-(--radix-dropdown-menu-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-md data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95",
+  {
+    variants: { close: { default: "", hold: "data-closed:fill-mode-forwards" } },
+    defaultVariants: { close: "default" }
+  }
+)
 
 function DropdownMenuContent({
   className,
   sideOffset = 4,
+  close = "default",
   ...props
-}: React.ComponentProps<typeof DropdownMenuPrimitive.Content>) {
+}: React.ComponentProps<typeof DropdownMenuPrimitive.Content> & VariantProps<typeof dropdownMenuContentVariants>) {
   return (
     <DropdownMenuPrimitive.Portal>
       <DropdownMenuPrimitive.Content
         data-slot="dropdown-menu-content"
         sideOffset={sideOffset}
-        className={cn(
-          "z-50 max-h-(--radix-dropdown-menu-content-available-height) min-w-[8rem] origin-(--radix-dropdown-menu-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-md data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95",
-          className
-        )}
+        className={cn(dropdownMenuContentVariants({ close }), className)}
         {...props}
       />
     </DropdownMenuPrimitive.Portal>
@@ -66,19 +101,27 @@ function DropdownMenuItem({
 // Local change, for the checkbox and the radio item: the tick or dot sits on the right and the item starts at the
 // menu's own padding, so an item's icon lines up with the icons of plain items in the same menu (shadcn's
 // "checkboxes with icons" layout). The registry copy keeps a left gutter for the mark.
+// Local addition: `icons="muted"` draws the item's icons quiet, as a sub-menu's trigger draws its own.
+const dropdownMenuCheckboxItemVariants = cva(
+  "relative flex cursor-default items-center gap-2 rounded-sm py-1.5 pr-8 pl-2 text-sm outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  {
+    variants: { icons: { default: "", muted: "[&_svg:not([class*='text-'])]:text-muted-foreground" } },
+    defaultVariants: { icons: "default" }
+  }
+)
+
 function DropdownMenuCheckboxItem({
   className,
   children,
   checked,
+  icons = "default",
   ...props
-}: React.ComponentProps<typeof DropdownMenuPrimitive.CheckboxItem>) {
+}: React.ComponentProps<typeof DropdownMenuPrimitive.CheckboxItem> &
+  VariantProps<typeof dropdownMenuCheckboxItemVariants>) {
   return (
     <DropdownMenuPrimitive.CheckboxItem
       data-slot="dropdown-menu-checkbox-item"
-      className={cn(
-        "relative flex cursor-default items-center gap-2 rounded-sm py-1.5 pr-8 pl-2 text-sm outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
-        className
-      )}
+      className={cn(dropdownMenuCheckboxItemVariants({ icons }), className)}
       checked={checked}
       {...props}
     >
