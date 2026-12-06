@@ -56,7 +56,10 @@ const faultStop: (deferral: Deferral) => O.Option<Stop> = Deferral.match({
   Overlapped: () => O.none<Stop>(),
   SelfOverlapping: ({ rewrite }) => O.some({ law: rewrite.law, message: `${rewrite.what}: two of its own edits meet` }),
   OutOfText: ({ rewrite }) =>
-    O.some({ law: rewrite.law, message: `${rewrite.what}: an edit ends past the end of the text` })
+    O.some({
+      law: rewrite.law,
+      message: `${rewrite.what}: an edit ends before it starts or past the end of the text`
+    })
 })
 
 /** Every stop on the file: each fix that stopped, then each rewrite a fix gave and could not write. */
@@ -94,7 +97,8 @@ const settledFile = (at: {
 /**
  * What `lint:fix` makes of the safe fixes' outcome for one file: `Fixed` when they settled and changed its text,
  * `Unchanged` when they wrote nothing, and `Left`, with the laws and why, when a fix stopped or gave a rewrite it could
- * not write (its own edits meet, or one ends past the text), the fixes did not settle, or a text could not be read.
+ * not write (its own edits meet, or one ends before it starts or past the text), the fixes did not settle, or a text
+ * could not be read.
  *
  * **When to use**
  *

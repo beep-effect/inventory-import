@@ -307,7 +307,7 @@ describe("lint:fix's safe fixes", () => {
     return yield* repo.text(repo.join(repo.root, file))
   })
 
-  /** A law whose fix stops on every file it reads: its one edit runs backwards, which its schema refuses. */
+  /** A law whose fix stops on every file it reads: its draft says nothing of what is written, which `RewriteDraft` refuses. */
   const stopping: ListedSpec = {
     ...hazardsSpec,
     check: "stopping:check",
@@ -315,8 +315,8 @@ describe("lint:fix's safe fixes", () => {
       A.of(
         RewriteDraft.make({
           at: 0,
-          what: "an edit that runs backwards",
-          edits: [SpanEdit.make({ start: 3, end: 1, text: "" })]
+          what: "",
+          edits: [SpanEdit.make({ start: 0, end: 0, text: "" })]
         })
       )
     )
