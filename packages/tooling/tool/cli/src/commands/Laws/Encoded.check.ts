@@ -35,7 +35,7 @@ import { Repo } from "../../Repo.service.ts"
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { shapesLeftOut } from "./Shapes.check.ts"
-import { generatedTestSources } from "./internal/generatedTestSources.ts"
+import { askedSources } from "./internal/generatedTestSources.ts"
 import { asOwner, exportName } from "./internal/importPathsCode.ts"
 import { unlistedCase } from "./internal/listed.ts"
 import { writtenEncodeds } from "./internal/shapesCode.ts"
@@ -290,16 +290,15 @@ export const encodedTests = Effect.fn("Encoded.encodedTests")(function* (
 ): Effect.fn.Return<ReadonlyArray<EncodedFinding>, RepoError, Repo> {
   const repo = yield* Repo
   const write = run.write
-  // The one package asked for, as a folder from the root.
-  const only = O.map(run.only, (folder) => repo.relative(repo.resolve(folder), repo.root))
-  const inventory = yield* generatedTestSources()
-  if (Result.isFailure(inventory)) return [EncodedFinding.cases.Unlisted.make({ why: inventory.failure })]
-  const { everyPackage, sourcesFor } = inventory.success
-  if (O.isSome(only) && !A.contains(everyPackage, only.value)) {
-    return [EncodedFinding.cases.NoPackage.make({ folder: only.value })]
-  }
   // The packages this run writes or checks: the one asked for, or all of them.
-  const packages = O.match(only, { onNone: () => everyPackage, onSome: A.of })
+  const asked = yield* askedSources<EncodedFinding>({
+    only: run.only,
+    unlisted: (why) => EncodedFinding.cases.Unlisted.make({ why }),
+    noPackage: (folder) => EncodedFinding.cases.NoPackage.make({ folder })
+  })
+  if (Result.isFailure(asked)) return [asked.failure]
+  const { packages, sources } = asked.success
+  const { sourcesFor } = sources
   // What each package exports: a test imports an exported file by the package's name (imports.md, IM-4).
   const workspaces = yield* repo.workspaces
   const emptyOutputs = R.fromEntries(

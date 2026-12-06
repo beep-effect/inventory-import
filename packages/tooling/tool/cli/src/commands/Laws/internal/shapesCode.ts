@@ -60,7 +60,7 @@ import * as Str from "effect/String"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { Node } from "./tryCode.ts"
-import { children, isNode, syntaxNodeTypes } from "./tryCode.ts"
+import { children, isNode, keyedChildren, syntaxNodeTypes } from "./tryCode.ts"
 
 /**
  * The names a helper's parameter takes when it is the value the helper acts on.
@@ -581,17 +581,6 @@ interface Step {
   readonly inProperty: boolean
   readonly inTest: boolean
 }
-
-/** A node's children, each with the field of it they stand in. */
-const keyedChildren = (node: Node): ReadonlyArray<readonly [string, Node]> =>
-  A.flatMap(R.toEntries(node), ([key, value]) =>
-    key === "parent"
-      ? []
-      : A.map(
-          A.isArray(value) ? A.filter(value, isNode) : isNode(value) ? [value] : [],
-          (child) => [key, child] as const
-        )
-  )
 
 /**
  * Where a property is not `readonly`: a signature, an index signature, a class's field of any kind, a parameter
@@ -1277,16 +1266,24 @@ export const generatorsNotDual = (program: Node): ReadonlyArray<number> => {
 /** A React hook's name, `use` and a capital: a data-last hook would be called from the function it returns. */
 const isHookName = (name: string): boolean => /^use[A-Z0-9]/.test(name)
 
-/** The declarations a module's own statement makes, through `export` and `export default`. */
-const declaredAt = (statement: Node): ReadonlyArray<Node> => {
+/** What a module's own statement declares: the declaration under `export` or `export default`, or the statement. */
+const ownDeclaration = (statement: Node): ReadonlyArray<Node> => {
   const declared =
     statement.type === "ExportNamedDeclaration" || statement.type === "ExportDefaultDeclaration"
       ? statement["declaration"]
       : statement
-  if (!isNode(declared)) return []
-  if (declared.type === "FunctionDeclaration") return [declared]
-  return declared.type === "VariableDeclaration" ? nodesIn(declared["declarations"]) : []
+  return isNode(declared) ? [declared] : []
 }
+
+/** The declarations a module's own statement makes, through `export` and `export default`. */
+const declaredAt = (statement: Node): ReadonlyArray<Node> =>
+  A.flatMap(ownDeclaration(statement), (declared) =>
+    declared.type === "FunctionDeclaration"
+      ? [declared]
+      : declared.type === "VariableDeclaration"
+        ? nodesIn(declared["declarations"])
+        : []
+  )
 
 /**
  * Where a plain function given a name at module scope takes two values or more and is not `dual`, whatever its values
@@ -1371,11 +1368,8 @@ export const htmlViewHelperOffsets = (program: Node): ReadonlyArray<number> => {
 
 /** The classes a module's own statement declares: `class X {}`, exported or not, and `const X = class {}`. */
 const classesAt = (statement: Node): ReadonlyArray<Node> => {
-  const declared =
-    statement.type === "ExportNamedDeclaration" || statement.type === "ExportDefaultDeclaration"
-      ? statement["declaration"]
-      : statement
-  if (!isNode(declared)) return []
+  const [declared] = ownDeclaration(statement)
+  if (declared === undefined) return []
   if (declared.type === "ClassDeclaration") return [declared]
   if (declared.type !== "VariableDeclaration") return []
   return A.flatMap(nodesIn(declared["declarations"]), (declarator: Node): ReadonlyArray<Node> => {

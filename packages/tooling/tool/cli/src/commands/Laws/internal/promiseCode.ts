@@ -20,7 +20,6 @@ import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
-import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
@@ -29,7 +28,7 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 import { $I } from "../../../internal/identity.ts"
 import { Unread } from "./budget.ts"
 import type { Node } from "./tryCode.ts"
-import { identifierName, isNode, lawReadOf, memberProperty, syntaxNodeTypes } from "./tryCode.ts"
+import { identifierName, isNode, keyedChildren, lawReadOf, memberProperty, syntaxNodeTypes } from "./tryCode.ts"
 
 /**
  * What use of a Promise appeared
@@ -173,14 +172,7 @@ interface Placed {
 
 /** A node's children, each with the field it stands in. */
 const placedUnder = (parent: Node): ReadonlyArray<Placed> =>
-  A.flatMap(R.toEntries(parent), ([key, value]) =>
-    key === "parent"
-      ? []
-      : A.map(A.isArray(value) ? A.filter(value, isNode) : isNode(value) ? [value] : [], (node) => ({
-          node,
-          within: O.some({ parent, key })
-        }))
-  )
+  A.map(keyedChildren(parent), ([key, node]) => ({ node, within: O.some({ parent, key }) }))
 
 /**
  * What a reference to `Promise` is, by where it stands: made (`new`), asked a member of (`Promise.all`, called or

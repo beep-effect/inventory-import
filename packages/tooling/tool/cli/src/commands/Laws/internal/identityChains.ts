@@ -848,6 +848,19 @@ export interface Chain {
   readonly steps: ReadonlyArray<Step>
 }
 
+/** The chain of a call's first argument, its steps carried on by `more`: the call alone when it has none. */
+const chainedFrom = (
+  call: { readonly at: Node; readonly args: ReadonlyArray<Node>; readonly context: Context },
+  more: (steps: ReadonlyArray<Step>) => ReadonlyArray<Step>
+): Chain =>
+  O.match(A.head(call.args), {
+    onNone: () => ({ base: call.at, steps: [] }),
+    onSome: (self) => {
+      const inner = chainOf(self, call.context)
+      return { base: inner.base, steps: more(inner.steps) }
+    }
+  })
+
 /**
  * Read the base expression and ordered steps of an identity construction chain.
  *
@@ -917,16 +930,9 @@ export const chainOf: {
   // `$I.annotate(schema, "X", r)`: the schema is the chain, the call its last step.
   const verb = composerVerb(at, context)
   if (O.contains(verb, "annotate") && A.length(args) >= 3)
-    return O.match(A.head(args), {
-      onNone: () => ({ base: at, steps: [] }),
-      onSome: (self) => {
-        const inner = chainOf(self, context)
-        return {
-          base: inner.base,
-          steps: A.append(inner.steps, { name: "annotate", slot: slotOf(at, context), node: at })
-        }
-      }
-    })
+    return chainedFrom({ at, args, context }, (steps) =>
+      A.append(steps, { name: "annotate", slot: slotOf(at, context), node: at })
+    )
   // `pipe(schema, ...steps)` from effect/Function.
   if (
     O.exists(identifierOf(callee), (name) =>
@@ -945,13 +951,7 @@ export const chainOf: {
         )
     )
   )
-    return O.match(A.head(args), {
-      onNone: () => ({ base: at, steps: [] }),
-      onSome: (self) => {
-        const inner = chainOf(self, context)
-        return { base: inner.base, steps: A.appendAll(inner.steps, A.map(A.drop(args, 1), stepOf(context))) }
-      }
-    })
+    return chainedFrom({ at, args, context }, (steps) => A.appendAll(steps, A.map(A.drop(args, 1), stepOf(context))))
   if (callee.type !== "MemberExpression") return { base: at, steps: [] }
   const method = propertyOf(callee)
   const object = O.getOrElse(bareAt(callee, "object"), () => callee)

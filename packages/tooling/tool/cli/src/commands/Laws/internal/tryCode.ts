@@ -380,9 +380,31 @@ export const typeIs: {
  *
  * @category getters
  */
-export const children = (node: Node): ReadonlyArray<Node> =>
+export const children = (node: Node): ReadonlyArray<Node> => A.map(keyedChildren(node), ([, next]) => next)
+
+/**
+ * A node's children, each with the field of it they stand in, its parent left out.
+ *
+ * **Example** (The fields of a member's children)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ *
+ * import { keyedChildren } from "./tryCode.ts"
+ *
+ * const name = (n: string, start: number) => ({ type: "Identifier", name: n, start, end: start + 1 })
+ * const member = { type: "MemberExpression", object: name("a", 0), property: name("b", 2), start: 0, end: 3 }
+ * A.map(keyedChildren(member), ([key]) => key)
+ * // => ["object", "property"]
+ * ```
+ *
+ * @category getters
+ */
+export const keyedChildren = (node: Node): ReadonlyArray<readonly [string, Node]> =>
   A.flatMap(R.toEntries(node), ([key, value]) =>
-    key === "parent" ? [] : A.isArray(value) ? A.filter(value, isNode) : isNode(value) ? [value] : []
+    key === "parent"
+      ? []
+      : A.map(A.isArray(value) ? A.filter(value, isNode) : isNode(value) ? [value] : [], (next) => [key, next] as const)
   )
 
 /**
