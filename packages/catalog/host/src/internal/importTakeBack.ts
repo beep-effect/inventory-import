@@ -271,7 +271,7 @@ export const takeBackOf = Effect.fnUntraced(function* (
       ...TakeBackScope.fields,
       activity: S.String,
       fileName: S.String,
-      operator: S.NullOr(S.String)
+      operator: S.OptionFromNullOr(S.String)
     }),
     Result: NoRows,
     build: ({ request: r, db }) => {
