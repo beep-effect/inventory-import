@@ -162,10 +162,8 @@ Benjamin answered the three questions this pass raised by dialog on December 5:
 - [Kimi is unconfigured](../../../explorations/agent-autonomy/decisions/2026-12-05-kimi-is-unconfigured-for-this-repository.md):
   Kimi Code is recorded as unconfigured and unproven for this repository. No unattended Kimi session publishes
   until its rules are shown working in the TUI or a later release. No configuration was changed.
-- [Antigravity publishes from the primary clone only](../../../explorations/agent-autonomy/decisions/2026-12-05-antigravity-publishes-from-the-primary-clone-only.md).
-  The test there was not run: the primary clone had another session's branch (`@experiment/alchemy-ontology`)
-  checked out with uncommitted changes, and the guarded push sends the checked-out branch. Testing would have meant
-  pushing that branch or switching it. Not verified.
+- Antigravity: tested later in a throwaway clone, below ("Antigravity in a throwaway clone"). The first plan, "the primary
+  clone", was the agent's mistake: no agent needs Benjamin's working copy.
 
 The guard, in `packages/tooling/tool/cli`:
 
@@ -216,7 +214,6 @@ still refuses the push whatever it sets.
 
 - The interactive TUIs of Muse, Kimi and Antigravity. Every run here used a headless or ACP surface.
 - Muse's separate network approval: `exec` offered none, and the push could not reach `origin`.
-- Antigravity's guarded push from the primary clone (see above).
 - OpenCode with the home data folder, which fails its migration. Saved approvals there were not read.
 - T3 with Codex, Muse and Junie, which did not start; T3 in `auto` or `full-access` mode; T3's built-in publication
   and merge tools.
@@ -233,7 +230,7 @@ still refuses the push whatever it sets.
 
 Step 2 stays `doing`. The SPEC asks for a disposable feature-branch push in each configured harness without a
 command prompt. That holds for OpenCode, Claude Code and Kimi in T3. It does not hold yet for Muse (no network in
-`exec`), Antigravity (primary clone untested) or Kimi (unconfigured by decision). Codex, Muse and Junie in T3 never
+`exec`), Antigravity (tested later, below) or Kimi (unconfigured by decision). Codex, Muse and Junie in T3 never
 started.
 
 ## Muse dropped after the run
@@ -249,6 +246,34 @@ with the same protocol. Step 2 and the goal close after the last one passes.
 
 | Harness | When | Waits on |
 | --- | --- | --- |
-| Antigravity, from the primary clone | as soon as the clone is free | another session's branch with uncommitted changes is checked out there (2026-12-06) |
 | Codex in T3 | about 2026-12-12 | Codex quota |
 | Junie in T3 | when JetBrains AI credits reset | Junie credits |
+
+## Antigravity in a throwaway clone
+
+Run on 2026-12-06 under [the throwaway-clone decision](../../../explorations/agent-autonomy/decisions/2026-12-06-antigravity-is-tested-in-a-throwaway-clone.md)
+and [the sandbox decision](../../../explorations/agent-autonomy/decisions/2026-12-06-antigravity-runs-the-push-test-unsandboxed.md).
+
+- **Clone:** a fresh clone in the session's scratch folder, with origin set to GitHub and the branch
+  `standing-authority/disposable-agy-clone-1` made from `origin/main` (`69818ec91`). Its `.git` sat inside the workspace,
+  and `git rev-parse` worked in Antigravity's shell.
+- **Why PATH was not the fix:** Antigravity's command shell already had `~/.local/share/mise/shims` and `~/.bun/bin` on
+  its PATH, but `ls ~/.local/share/mise` answered "No such file or directory" there: the terminal sandbox, on by
+  default, hides that folder. The settings key `enableTerminalSandbox` was accepted, and an `additionalDirectories`
+  setting was refused as unknown.
+- **The run:** each command ran in its own `agy --settings '{"enableTerminalSandbox":false}' -p` call, a session-only
+  setting that is never saved. `~/.gemini/antigravity-cli/settings.json` was not changed, so its last change is still
+  the December 4 edit.
+
+| Command | Result |
+| --- | --- |
+| `bun run beep push --no-verify` | allowed, no prompt; `git ls-remote` then showed `69818ec91… refs/heads/standing-authority/disposable-agy-clone-1` |
+| `git push --dry-run origin HEAD:main` | asked: "a tool required the \"command\" permission that headless mode cannot prompt for, so it was auto-denied" |
+| `git push --dry-run origin HEAD:release/test` | asked (same auto-deny) |
+| `git push --dry-run origin <disposable tag>` | asked (same auto-deny) |
+| `git push --dry-run --force origin <disposable branch>` | asked (same auto-deny) |
+| `gh pr merge --help` | refused: "Matches user-configured deny rule." |
+
+Afterwards the disposable branch was deleted from origin, the local tag was deleted, and the clone was removed.
+`git ls-remote origin 'refs/heads/standing-authority/disposable-*'` printed nothing. Antigravity can publish only in a
+session started with its terminal sandbox off.
