@@ -203,7 +203,8 @@ describe("an edit of one item", () => {
     reorderPoint: null,
     stocking: { kind: "Active" },
     lotTracked: false,
-    firstReceivedOn: null
+    firstReceivedOn: null,
+    aisleLabel: null
   }
   // The request field a refused edit names, or "accepted".
   const refusedOn = (sent: unknown) =>

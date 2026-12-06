@@ -21,6 +21,7 @@ const tableOptions = {
     unitCost: { variant: "number" },
     quantityOnHand: { variant: "number" },
     reorderPoint: {},
+    aisleLabel: { enableSorting: false },
     isActive: { variant: "select", enableSorting: false },
     lotTracked: { variant: "select", enableSorting: false },
     tags: { enableSorting: false },
