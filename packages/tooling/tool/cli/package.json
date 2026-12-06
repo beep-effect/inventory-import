@@ -56,6 +56,7 @@
     "imports:check": "bun src/bin.main.ts laws imports",
     "internals:check": "bun src/bin.main.ts laws internals",
     "keys:check": "bun src/bin.main.ts laws keys",
+    "law-inputs:check": "bun src/bin.main.ts laws law-inputs",
     "ledger-laws:check": "bun src/bin.main.ts check ledger-laws",
     "lint": "oxlint --quiet src test",
     "literal-aliases:check": "bun src/bin.main.ts laws literal-aliases",
