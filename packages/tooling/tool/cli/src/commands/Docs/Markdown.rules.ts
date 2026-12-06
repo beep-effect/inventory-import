@@ -641,10 +641,13 @@ const linksOfBlock = (input: {
         inline.end + 1
       ])
     if (after === "[")
-      return O.flatMap(HashMap.get(pairs, close + 1), (second) => {
-        const written = Str.slice(close + 2, second)(text)
-        return O.map(referenced(Str.isEmpty(labelOf(written)) ? label : written), (link) => [link, second + 1])
-      })
+      return pairs.pipe(
+        HashMap.get(close + 1),
+        O.flatMap((second) => {
+          const written = Str.slice(close + 2, second)(text)
+          return O.map(referenced(Str.isEmpty(labelOf(written)) ? label : written), (link) => [link, second + 1])
+        })
+      )
     return O.map(referenced(label), (link) => [link, close + 1])
   }
   // An autolink at `at`, or the `<` read as text.
