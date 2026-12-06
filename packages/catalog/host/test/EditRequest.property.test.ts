@@ -58,6 +58,7 @@ it.effect.each([
     asserts.encoding().succeedEffect(
       EditRequest.make({
         ...request,
+        operator: O.none(),
         at: DateTime.makeUnsafe(at),
         edit: ItemEdit.make({
           ...columns,

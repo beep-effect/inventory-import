@@ -34,6 +34,18 @@ export class GroupNotFound extends S.TaggedError<GroupNotFound, { readonly brand
   static readonly is = S.is(this)
 }
 
+export declare namespace GroupNotFound {
+  /**
+   * The refusal on the wire.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly _tag: "GroupNotFound"
+    readonly reason: string
+  }
+}
+
 /**
  * The person has no sign-in account, so they cannot be added to a team
  *
@@ -49,12 +61,24 @@ export class TeamMemberRefused extends S.TaggedError<TeamMemberRefused, { readon
     httpApiStatus: 409
   }
 ) {
-  /** A refusal: one Info line, with no stack. */
+  /** A conflict: one Warn line, with no stack. */
   override get [ErrorReporter.severity](): LogLevel.Severity {
-    return "Info"
+    return "Warn"
   }
 
   static readonly is = S.is(this)
+}
+
+export declare namespace TeamMemberRefused {
+  /**
+   * The refusal on the wire.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly _tag: "TeamMemberRefused"
+    readonly reason: string
+  }
 }
 
 /**
@@ -72,10 +96,22 @@ export class DefinedRoleRefused extends S.TaggedError<DefinedRoleRefused, { read
     httpApiStatus: 409
   }
 ) {
-  /** A refusal: one Info line, with no stack. */
+  /** A conflict: one Warn line, with no stack. */
   override get [ErrorReporter.severity](): LogLevel.Severity {
-    return "Info"
+    return "Warn"
   }
 
   static readonly is = S.is(this)
+}
+
+export declare namespace DefinedRoleRefused {
+  /**
+   * The refusal on the wire.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly _tag: "DefinedRoleRefused"
+    readonly reason: string
+  }
 }
