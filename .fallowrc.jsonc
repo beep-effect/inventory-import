@@ -266,7 +266,14 @@
       // erases drizzle's relation types (`r.member.userId` stops existing), which is why main took the shared
       // groupRelations helper out (b925964ce); each dialect keeps its own typed relations.
       "dup:aeb3dd3f:2", // the user's relations
-      "dup:b2a2a00d:2" // the session, account, organization, team, role, member and invitation relations
+      "dup:b2a2a00d:2", // the session, account, organization, team, role, member and invitation relations
+      // The Better Auth column kinds of each database, d1ColumnKinds (sqlite-core's text and integer) and
+      // trialColumnKinds (pg-core's), which the shared table columns in access-host internal/authColumns.ts are built
+      // from. The chains read alike but call each dialect's own builder: PgColumnBuilder does not extend drizzle's
+      // ColumnBuilder, so a kind generic over both builders types its column from the constraint and erases it, the
+      // failure b925964ce took the earlier shared team columns out for.
+      "dup:eecf31fe:2", // the text, integer and count kinds
+      "dup:9fc4136c:2" // the reference kinds: owned by, optionally owned by, cleared with
     ]
   },
   "health": { "maxCyclomatic": 7, "maxCognitive": 10, "ignore": ["packages/foundation/ui-system/ui/src/components/**"] }
