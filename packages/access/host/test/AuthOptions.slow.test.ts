@@ -29,7 +29,11 @@ const makeStore = (): Record<string, Array<Record<string, unknown>>> => ({
   account: [],
   verification: [],
   member: [],
-  organization: []
+  invitation: [],
+  organization: [],
+  organizationRole: [],
+  team: [],
+  teamMember: []
 })
 
 it.effect(
