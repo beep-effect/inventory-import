@@ -184,10 +184,9 @@ export class RunsPage extends S.Opaque<RunsPage, { readonly brand: unique symbol
     workflow_runs: S.Array(WorkflowRun).pipe(S.annotateKey({ description: "The runs on this page" }))
   }).pipe($I.annotate("RunsPage", { description: "A page of the run listing" }))
 ) {
-  static readonly Collection = S.Array(RunsPage).pipe(
-    withStatics((collection) => ({
-      FromJson: S.fromJsonString(collection).pipe(withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec) })))
-    }))
+  /** One page as a line of JSON, as `gh api --paginate --jq 'tojson'` prints it. */
+  static readonly FromJson = S.fromJsonString(RunsPage).pipe(
+    withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec) }))
   )
 }
 
@@ -213,10 +212,9 @@ export class JobsPage extends S.Opaque<JobsPage, { readonly brand: unique symbol
     jobs: S.Array(WorkflowJob).pipe(S.annotateKey({ description: "The jobs on this page" }))
   }).pipe($I.annotate("JobsPage", { description: "A page of a run's jobs" }))
 ) {
-  static readonly Collection = S.Array(JobsPage).pipe(
-    withStatics((collection) => ({
-      FromJson: S.fromJsonString(collection).pipe(withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec) })))
-    }))
+  /** One page as a line of JSON: as `gh api --paginate --jq 'tojson'` prints it, and as the census's cache keeps it. */
+  static readonly FromJson = S.fromJsonString(JobsPage).pipe(
+    withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec), encodeEffect: S.encodeEffect(codec) }))
   )
 }
 

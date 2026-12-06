@@ -14,6 +14,7 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 import * as Activity from "effect/workflow/Activity"
 import type * as WorkflowEngine from "effect/workflow/WorkflowEngine"
 
@@ -366,7 +367,7 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
         name: "TakeBackItems.finished",
         execute: disagreed().pipe(
           Effect.andThen(
-            imports.send(MarkItemsTakenBack.Command.make({ importId, takeBack: change, ...done }), {
+            imports.send(MarkItemsTakenBack.Command.make(Struct.assign({ importId, takeBack: change }, done)), {
               commandId: `items-taken-back/${importId}/${change}`
             })
           ),

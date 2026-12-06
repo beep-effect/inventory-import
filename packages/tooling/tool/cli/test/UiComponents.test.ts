@@ -12,6 +12,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Result from "effect/Result"
+import * as Struct from "effect/Struct"
 import * as Digest from "effect/crypto/Digest"
 
 import { expectTypeOf } from "vitest"
@@ -31,7 +32,7 @@ const none = PropsType.cases.None.make({})
 const found = (source: string) =>
   Result.map(
     uiComponentsIn({ file: "Panel.component.tsx", source }),
-    A.map((one: UiComponent) => ({ ...one }))
+    A.map((one: UiComponent) => Struct.assign(one, {}))
   )
 
 /** Only the names of the components a source declares. */

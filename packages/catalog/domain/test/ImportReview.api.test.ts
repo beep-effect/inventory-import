@@ -24,6 +24,7 @@ import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as Struct from "effect/Struct"
 import type { RpcClientError } from "effect/rpc/RpcClientError"
 
 import type { QueryError } from "@alchemy.run/domain/Api"
@@ -236,10 +237,11 @@ const hostedOn = Effect.fnUntraced(function* (
 ): Effect.fn.Return<Hosted, never, Scope.Scope> {
   const removed = yield* Ref.make(HashSet.empty<string>())
   const store = yield* Layer.build(drafts)
-  yield* Ref.update(Context.get(store, DraftRowsMemory).ref, (state) => ({
-    ...state,
-    compared: HashMap.set(state.compared, importId, compared)
-  }))
+  yield* Ref.update(Context.get(store, DraftRowsMemory).ref, (state) =>
+    Struct.assign(state, {
+      compared: HashMap.set(state.compared, importId, compared)
+    })
+  )
   const memory = yield* memoryOnTestClock
   const model = yield* Layer.build(
     Catalog.layer(CatalogHandlers).pipe(
@@ -613,10 +615,11 @@ describe("ImportReview, when a fact is past the place", () => {
         patch: leaveOutPatch,
         rows: rowsThreeAndFour
       })
-      yield* Ref.update(written, (state) => ({
-        ...state,
-        facts: HashMap.modify(state.facts, importId, (facts) => [...facts, later, laterGroup])
-      }))
+      yield* Ref.update(written, (state) =>
+        Struct.assign(state, {
+          facts: HashMap.modify(state.facts, importId, (facts) => [...facts, later, laterGroup])
+        })
+      )
       const read = yield* asAna.member.ImportReview({ importId })
       const byHeading = yield* ColumnsText.decodeUnknownEffect(columnsByHeading)
       expect(read.place).toEqual(DraftPlace.make({ change: 0, standing: "Open" }))

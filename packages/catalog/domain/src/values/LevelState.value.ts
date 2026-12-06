@@ -8,6 +8,7 @@
 
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
+import * as Struct from "effect/Struct"
 import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
@@ -260,18 +261,18 @@ export const LevelStateFromLevel = S.Union([
   NoLevelFields.pipe(
     S.decodeTo(NoLevel, {
       decode: SchemaGetter.transform(() => NoLevel.make({})),
-      encode: SchemaGetter.transform(() => NoLevelFields.make({ ...noLevel }))
+      encode: SchemaGetter.transform(() => NoLevelFields.make(Struct.assign(noLevel, {})))
     })
   ),
   LetGoFields.pipe(
     S.decodeTo(LetGo, {
       decode: SchemaGetter.transform(() => LetGo.make({})),
-      encode: SchemaGetter.transform(() => LetGoFields.make({ ...letGo }))
+      encode: SchemaGetter.transform(() => LetGoFields.make(Struct.assign(letGo, {})))
     })
   ),
   KeptFields.pipe(
     S.decodeTo(KeptLevel, {
-      decode: SchemaGetter.transform((level) => KeptLevel.make({ ...level })),
+      decode: SchemaGetter.transform((level) => KeptLevel.make(Struct.assign(level, {}))),
       encode: SchemaGetter.transform(({ kind: _kind, ...level }: KeptLevel.Encoded) => KeptFields.make(level))
     })
   )
