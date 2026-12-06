@@ -64,10 +64,10 @@ describe("the access twin's initial state", () => {
     "constructs and decodes empty tables when a seed leaves them out",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       expect(AccessMemoryState.make({})).toEqual(empty)
-      const decoded = yield* S.decodeEffect(AccessMemoryState)({})
+      const decoded = yield* AccessMemoryState.decodeEffect({})
       expect(decoded).toEqual(empty)
       expect(AccessSeedInput.make({})).toEqual(empty)
-      const decodedSeed = yield* S.decodeEffect(AccessSeedInput)({})
+      const decodedSeed = yield* AccessSeedInput.decodeEffect({})
       expect(decodedSeed).toEqual(empty)
     })
   )
@@ -78,19 +78,19 @@ describe("the access twin's initial state", () => {
       const emailKey = samAccount.email
       const account = MemoryAccount.make({ ...samAccount, emailKey })
       expect(AccessMemoryState.make({ accounts: [account] })).toEqual({ ...empty, accounts: [account] })
-      const decoded = yield* S.decodeEffect(AccessMemoryState)({ memberships: [dana] })
+      const decoded = yield* AccessMemoryState.decodeEffect({ memberships: [dana] })
       expect(decoded).toEqual({ ...empty, memberships: [dana] })
       const accounts = yield* Effect.forEach(
         seed.accounts,
         (seedAccount) =>
-          Effect.map(S.decodeEffect(EmailToFind)(seedAccount.email), (key) =>
+          Effect.map(EmailToFind.decodeEffect(seedAccount.email), (key) =>
             MemoryAccount.make({ ...seedAccount, email: key, emailKey: key })
           ),
         { concurrency: 1 }
       )
       const made = AccessMemoryState.make({ ...seed, accounts })
       expect(made).toEqual({ ...empty, ...seed, accounts })
-      const roundTripped = yield* S.decodeEffect(AccessMemoryState)({
+      const roundTripped = yield* AccessMemoryState.decodeEffect({
         accounts: A.map(made.accounts, (account) => ({ ...account, email: Redacted.value(account.email) })),
         memberships: made.memberships
       })
@@ -102,27 +102,27 @@ describe("the access twin's initial state", () => {
     "generates only valid states",
     [Arbitrary.schema(AccessMemoryState)],
     ([state]) => {
-      expect(S.is(AccessMemoryState)(state)).toBe(true)
+      expect(AccessMemoryState.is(state)).toBe(true)
     },
     { arbitrary: { runs: 50 } }
   )
 })
 
 it.prop("generates valid memory memberships", [Arbitrary.schema(MemoryMembership)], ([row]) => {
-  expect(S.is(MemoryMembership)(row)).toBe(true)
+  expect(MemoryMembership.is(row)).toBe(true)
 })
 
 it.prop(
   "generates valid memory accounts with keys normalized from their own emails",
   [Arbitrary.schema(MemoryAccount)],
   ([row]) => {
-    expect(S.is(MemoryAccount)(row)).toBe(true)
+    expect(MemoryAccount.is(row)).toBe(true)
     expect(Eq.equals(row.email, row.emailKey)).toBe(true)
   }
 )
 
 const memoryAccount = new TestSchema.Asserts(MemoryAccount)
-const unrelatedKey = { ...samAccount, emailKey: Result.getOrThrow(S.decodeResult(EmailToFind)("another@example.test")) }
+const unrelatedKey = { ...samAccount, emailKey: Result.getOrThrow(EmailToFind.decodeResult("another@example.test")) }
 
 it("cannot construct a memory account with an unrelated normalized key", () => {
   assertNone(MemoryAccount.makeOption(unrelatedKey))

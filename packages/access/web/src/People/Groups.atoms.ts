@@ -5,6 +5,7 @@
  */
 
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as Atom from "effect/reactivity/Atom"
@@ -58,19 +59,38 @@ export const definedGrants = shown(
   accessApi.query((api) => api.people.listGrants(), { keep: "Unwatched", reactivityKeys: O.some(accessKeys.roles) })
 )
 
-/** The name typed for a new team. */
+/**
+ * The name typed for a new team.
+ *
+ * @category constants
+ */
 export const teamName = Atom.make("")
 
-/** The base a new defined role sits under. */
+/**
+ * The base a new defined role sits under.
+ *
+ * @category constants
+ */
 export const roleBase = Atom.make<Role>("editor")
 
-/** The name typed for a new defined role. */
+/**
+ * The name typed for a new defined role.
+ *
+ * @category constants
+ */
 export const roleName = Atom.make("")
 
-/** Plugin actions taken away from the base, as `resource:action`. */
+/**
+ * Plugin actions taken away from the base, as `resource:action`.
+ *
+ * @category constants
+ */
 export const takenAway = Atom.make(HashSet.empty<string>())
 
-const permissionKey = (resource: string, action: string): string => `${resource}:${action}`
+const permissionKey: {
+  (action: string): (resource: string) => string
+  (resource: string, action: string): string
+} = dual(2, (resource: string, action: string): string => `${resource}:${action}`)
 
 /**
  * The plugin permissions still kept: the base, minus what was taken away.
@@ -80,8 +100,12 @@ const permissionKey = (resource: string, action: string): string => `${resource}
 export const keptPermissions = Atom.readable((get): PluginPermissions => {
   const base = pluginPermissionsOf(get(roleBase))
   const away = get(takenAway)
-  const keep = <Action extends string>(resource: string, actions: ReadonlyArray<Action>): ReadonlyArray<Action> =>
+  const keep: {
+    <Action extends string>(actions: ReadonlyArray<Action>): (resource: string) => ReadonlyArray<Action>
+    <Action extends string>(resource: string, actions: ReadonlyArray<Action>): ReadonlyArray<Action>
+  } = dual(2, <Action extends string>(resource: string, actions: ReadonlyArray<Action>): ReadonlyArray<Action> =>
     A.filter(actions, (action) => !HashSet.has(away, permissionKey(resource, action)))
+  )
   return PluginPermissions.make({
     organization: keep("organization", base.organization),
     member: keep("member", base.member),

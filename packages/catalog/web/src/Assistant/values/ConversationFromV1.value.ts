@@ -13,6 +13,8 @@ import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import type * as Types from "effect/Types"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { AiProvider } from "@inventory/catalog-contract/Answer/values/AiProvider.value"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 
@@ -84,7 +86,10 @@ export const ConversationFromV1 = ConversationV1.pipe(
     decode: SchemaGetter.transform(fromV1),
     encode: SchemaGetter.forbidden(() => "A conversation is written as version 2, never as version 1")
   }),
-  $I.annotate("ConversationFromV1", { description: "A saved version 1 conversation read as version 2" })
+  $I.annotate("ConversationFromV1", { description: "A saved version 1 conversation read as version 2" }),
+  withStatics((schema) => ({
+    decodeUnknownOption: S.decodeUnknownOption(schema)
+  }))
 )
 
 export type ConversationFromV1 = typeof ConversationFromV1.Type

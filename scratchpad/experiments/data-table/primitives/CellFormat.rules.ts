@@ -4,21 +4,26 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
 import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
+
+import { englishUnitedStates, numberFormatter } from "@beep/locale/Formatters"
 
 import { NumericKind, PropertyTypeKind } from "../core/DataType/DataType.values.ts"
 import type { PropertyType } from "../core/Property/Property.model.ts"
 import { defaultLabel } from "../table/Label.rules.ts"
 import { cellWords } from "./CellWords.data.ts"
+import { countWithNoun } from "./CountPhrase.catalog.ts"
 
 // Up to four decimals, as a unit cost has: nothing is rounded. A decimal string is formatted exactly (Intl's
 // NumberFormat v3 string support: Node 22 and current browsers).
-const money = new Intl.NumberFormat("en-US", {
+const money = numberFormatter(englishUnitedStates, {
   style: "currency",
   currency: "USD",
   minimumFractionDigits: 2,
@@ -26,7 +31,20 @@ const money = new Intl.NumberFormat("en-US", {
 })
 
 // Twenty decimals at most: a whole number shows whole, and a float keeps the digits it has.
-const plain = new Intl.NumberFormat("en-US", { maximumFractionDigits: 20 })
+const plain = numberFormatter(englishUnitedStates, { maximumFractionDigits: 20 })
+
+/**
+ * A facet's item count, grouped for the reader's current locale.
+ *
+ * @category formatting
+ */
+export const formatFacetCount = numberFormatter(undefined, {})
+
+const lowerCaseText = S.decodeOption(S.String.pipe(S.decodeTo(S.String, SchemaTransformation.toLowerCase())))
+
+// "Not a valid unit cost": the label in lower case, as a sentence says it.
+const notValidSentence = (label: string): string =>
+  O.match(lowerCaseText(label), { onNone: () => `Not a valid ${label}`, onSome: (lower) => `Not a valid ${lower}` })
 
 const numericText = /^-?\d+(?:\.\d+)?(?:e[+-]?\d+)?$/i
 
@@ -34,13 +52,15 @@ const numericText = /^-?\d+(?:\.\d+)?(?:e[+-]?\d+)?$/i
 const isNumericText = (text: string): text is `${number}` => numericText.test(text)
 
 // A decimal's digits through a format, or the digits as they are when they are not plain decimal text.
-const throughDigits = (format: Intl.NumberFormat, value: BigDecimal.BigDecimal): string => {
-  const digits = BigDecimal.format(value)
-  return isNumericText(digits) ? format.format(digits) : digits
-}
+const throughDigits =
+  (format: ReturnType<typeof numberFormatter>) =>
+  (value: BigDecimal.BigDecimal): string => {
+    const digits = BigDecimal.format(value)
+    return isNumericText(digits) ? format(digits) : digits
+  }
 
 // Money with every decimal a total holds: a median between two costs keeps the fifth decimal its halving gave.
-const moneyTotal = new Intl.NumberFormat("en-US", {
+const moneyTotal = numberFormatter(englishUnitedStates, {
   style: "currency",
   currency: "USD",
   minimumFractionDigits: 2,
@@ -52,21 +72,21 @@ const moneyTotal = new Intl.NumberFormat("en-US", {
  *
  * @category formatting
  */
-export const formatMoneyTotal = (value: BigDecimal.BigDecimal): string => throughDigits(moneyTotal, value)
+export const formatMoneyTotal = throughDigits(moneyTotal)
 
 /**
  * Money in US dollars, read from the decimal's digits: "$874.07", "$1.005", "$12.33".
  *
  * @category formatting
  */
-export const formatMoney = (value: BigDecimal.BigDecimal): string => throughDigits(money, value)
+export const formatMoney = throughDigits(money)
 
 /**
  * A number with thousands separators: "1,234,567". It never rounds: a float keeps its decimals.
  *
  * @category formatting
  */
-export const formatWhole = (value: number | bigint): string => plain.format(value)
+export const formatWhole = (value: number | bigint): string => plain(value)
 
 /**
  * A calculation's count (Count, Filled, Distinct) as the totals row and a group's subtotal say it: "1,204".
@@ -83,28 +103,27 @@ export const formatCount = (count: number): string => formatWhole(count)
  *
  * @category formatting
  */
-export const shortestFloat = (value: number): number =>
-  O.getOrElse(
-    A.findFirst(A.range(1, 17), (digits) => {
-      const candidate = Number(value.toPrecision(digits))
-      return Math.fround(candidate) === value ? O.some(candidate) : O.none()
-    }),
-    () => value
-  )
+export const shortestFloat = (value: number): number => {
+  for (let digits = 1; digits <= 17; digits++) {
+    const candidate = Number(value.toPrecision(digits))
+    if (Math.fround(candidate) === value) return candidate
+  }
+  return value
+}
 
 /**
  * A single-precision number with thousands separators, in its fewest digits: "1.1", not "1.100000023841858".
  *
  * @category formatting
  */
-export const formatFloat = (value: number): string => plain.format(shortestFloat(value))
+export const formatFloat = (value: number): string => plain(shortestFloat(value))
 
 /**
  * A decimal with thousands separators, read from its digits.
  *
  * @category formatting
  */
-export const formatDecimal = (value: BigDecimal.BigDecimal): string => throughDigits(plain, value)
+export const formatDecimal = throughDigits(plain)
 
 const isNumeric = S.is(NumericKind)
 
@@ -126,7 +145,7 @@ export const mismatchSentence = (expected: string): string =>
   isKind(expected)
     ? `Not ${cellWords.kinds[expected]}`
     : // A value type's identity is "<package>/<Name>" ("@inventory/catalog-contract/UnitCost"): its last part names it.
-      `Not a valid ${pipe(expected, Str.split("/"), A.lastNonEmpty, defaultLabel, Str.toLowerCase)}`
+      pipe(expected, Str.split("/"), A.lastNonEmpty, defaultLabel, notValidSentence)
 
 /**
  * A count of items: "1 item", "3 items".
@@ -134,4 +153,4 @@ export const mismatchSentence = (expected: string): string =>
  * @category formatting
  */
 export const itemCountSentence = (count: number): string =>
-  `${formatWhole(count)} ${count === 1 ? cellWords.item : cellWords.items}`
+  countWithNoun({ count, text: formatWhole(count), one: cellWords.item, many: cellWords.items })

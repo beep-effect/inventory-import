@@ -92,7 +92,7 @@ describe("the model, as the app sees it", () => {
           "AI suggestions are off: no AI key is set."
         ])
         const error = yield* ask.pipe(Effect.flip)
-        expect(S.is(AiUnavailable)(error)).toBe(true)
+        expect(AiUnavailable.is(error)).toBe(true)
         expect([error.kind, error.retryable, error.reason]).toEqual(["NoKey", false, modelSentences.NoKey])
         const ruled = yield* ask.pipe(answeredByRules(() => ({ greeting: "Hello (from the rules)" })))
         expect(ruled).toEqual({

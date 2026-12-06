@@ -10,6 +10,8 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "./internal/identity.ts"
 
 /**
@@ -26,7 +28,10 @@ export const DisplayName = S.String.check(S.isMinLength(1), S.isMaxLength(200), 
   $I.annotate("DisplayName", {
     description: "A name people read. Not unique and can change, so it never decides a permission",
     examples: ["Marcus Oyelaran"]
-  })
+  }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
 
 export type DisplayName = typeof DisplayName.Type
@@ -123,7 +128,13 @@ export const Instant = InstantText.pipe(S.decodeTo(S.DateTimeUtcFromString))
       $I.named("Instant", {
         description: "A moment the server recorded, as an ISO 8601 instant in UTC"
       })
-    )
+    ),
+    withStatics((schema) => ({
+      decodeEffect: S.decodeEffect(schema),
+      decodeOption: S.decodeOption(schema),
+      decodeUnknownEffect: S.decodeUnknownEffect(schema),
+      encodeEffect: S.encodeEffect(schema)
+    }))
   )
 
 export type Instant = typeof Instant.Type
