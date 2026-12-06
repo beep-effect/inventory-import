@@ -142,6 +142,19 @@ interface Reader {
   quoteDepth: number
 }
 
+/** The reader and the line it is reading. */
+interface LineRead {
+  readonly reader: Reader
+  readonly line: NumberedLine
+}
+
+/** The reader, and where a line's text starts and the list item it opens, if it opens one. */
+interface Placed {
+  readonly reader: Reader
+  readonly indent: number
+  readonly item: O.Option<number>
+}
+
 /** Close the block being gathered, if there is one. */
 const flush = (reader: Reader): void => {
   if (A.isReadonlyArrayEmpty(reader.current)) return
@@ -150,10 +163,11 @@ const flush = (reader: Reader): void => {
 }
 
 /** A line that opens no item, indented to the content of the list it follows, is that item's. */
-const inItem = (reader: Reader, indent: number): boolean => reader.listAt > 0 && indent >= reader.listAt
+const inItem = ({ reader, indent }: { readonly reader: Reader; readonly indent: number }): boolean =>
+  reader.listAt > 0 && indent >= reader.listAt
 
 /** Whether an open fence takes the line: a line with fewer quote markers than it opened in has closed the quote, and it. */
-const inFence = (reader: Reader, line: NumberedLine): boolean => {
+const inFence = ({ reader, line }: LineRead): boolean => {
   if (O.isNone(reader.fence)) return false
   const fence = reader.fence.value
   const inner = unquoted({ text: line.text, most: fence.depth })
@@ -167,7 +181,7 @@ const inFence = (reader: Reader, line: NumberedLine): boolean => {
 }
 
 /** Whether an open HTML comment takes the line, closing at its `-->` or where its quote ends. */
-const inComment = (reader: Reader, line: NumberedLine): boolean => {
+const inComment = ({ reader, line }: LineRead): boolean => {
   if (O.isNone(reader.comment)) return false
   const inner = unquoted({ text: line.text, most: reader.comment.value })
   if (inner.depth !== reader.comment.value) {
@@ -186,7 +200,7 @@ const opensBlock = (quoted: Quoted): boolean =>
   opensComment(quoted.rest)
 
 /** A line of a quoted paragraph written without its markers continues it (a lazy line), unless it opens a block. */
-const continuesLazily = (reader: Reader, quoted: Quoted): boolean =>
+const continuesLazily = ({ reader, quoted }: { readonly reader: Reader; readonly quoted: Quoted }): boolean =>
   quoted.depth < reader.quoteDepth &&
   !A.isReadonlyArrayEmpty(reader.current) &&
   !reader.inIndented &&
@@ -194,9 +208,9 @@ const continuesLazily = (reader: Reader, quoted: Quoted): boolean =>
   !opensBlock(quoted)
 
 /** Move the reader to a line's quote depth; whether the line was taken as a lazy line of the block before. */
-const enterQuote = (reader: Reader, line: NumberedLine, quoted: Quoted): boolean => {
+const enterQuote = ({ reader, line, quoted }: LineRead & { readonly quoted: Quoted }): boolean => {
   if (quoted.depth === reader.quoteDepth) return false
-  if (continuesLazily(reader, quoted)) {
+  if (continuesLazily({ reader, quoted })) {
     reader.current.push({ number: line.number, text: quoted.rest })
     return true
   }
@@ -209,15 +223,15 @@ const enterQuote = (reader: Reader, line: NumberedLine, quoted: Quoted): boolean
 }
 
 /** After a blank line, a line indented less than the list's content, and opening no item, has left the list. */
-const leaveList = (reader: Reader, indent: number, item: O.Option<number>): void => {
+const leaveList = ({ reader, indent, item }: Placed): void => {
   if (reader.afterBlank && indent < reader.listAt && O.isNone(item)) reader.listAt = 0
 }
 
 /** Whether a line belongs to an indented code block, the one open or one it opens after a blank line. */
-const inIndentedCode = (reader: Reader, indent: number, item: O.Option<number>): boolean => {
+const inIndentedCode = ({ reader, indent, item }: Placed): boolean => {
   if (reader.inIndented && indent >= reader.indentedAt) return true
   reader.inIndented = false
-  leaveList(reader, indent, item)
+  leaveList({ reader, indent, item })
   if (!reader.afterBlank || indent < reader.listAt + 4) return false
   flush(reader)
   reader.inIndented = true
@@ -226,19 +240,19 @@ const inIndentedCode = (reader: Reader, indent: number, item: O.Option<number>):
 }
 
 /** Whether a line opens a fenced code block, alone or as a list item's first line. */
-const opensFence = (reader: Reader, line: NumberedLine, indent: number, item: O.Option<number>): boolean => {
+const opensFence = ({ reader, line, indent, item }: Placed & { readonly line: NumberedLine }): boolean => {
   const content = O.isSome(item) ? Str.replace(/^[ \t]*(?:[-*+]|\d{1,9}[.)])[ \t]+/, "")(line.text) : line.text
   const opened = fenceOf({ text: content, depth: reader.quoteDepth })
   if (O.isNone(opened) || indent > reader.listAt + 3) return false
   flush(reader)
   reader.fence = opened
-  reader.fenceIndent = O.getOrElse(item, () => (inItem(reader, indent) ? reader.listAt : 0))
+  reader.fenceIndent = O.getOrElse(item, () => (inItem({ reader, indent }) ? reader.listAt : 0))
   reader.listAt = reader.fenceIndent
   return true
 }
 
 /** Place a line of prose: a comment it opens, a list item, a block of one line, or the block being gathered. */
-const placeLine = (reader: Reader, line: NumberedLine, indent: number, item: O.Option<number>): void => {
+const placeLine = ({ reader, line, indent, item }: Placed & { readonly line: NumberedLine }): void => {
   if (opensComment(line.text)) {
     flush(reader)
     if (!closesOwnComment(line.text)) reader.comment = O.some(reader.quoteDepth)
@@ -253,18 +267,18 @@ const placeLine = (reader: Reader, line: NumberedLine, indent: number, item: O.O
   }
   if (standsAlone(line.text)) {
     flush(reader)
-    reader.out.push({ lines: [line], inItem: inItem(reader, indent) })
+    reader.out.push({ lines: [line], inItem: inItem({ reader, indent }) })
     return
   }
-  if (A.isReadonlyArrayEmpty(reader.current)) reader.currentInItem = inItem(reader, indent)
+  if (A.isReadonlyArrayEmpty(reader.current)) reader.currentInItem = inItem({ reader, indent })
   reader.current.push(line)
 }
 
 /** Read one line of the body into the blocks. */
-const readLine = (reader: Reader, line: NumberedLine): void => {
-  if (inFence(reader, line) || inComment(reader, line)) return
+const readLine = ({ reader, line }: LineRead): void => {
+  if (inFence({ reader, line }) || inComment({ reader, line })) return
   const quoted = unquoted({ text: line.text, most: Number.POSITIVE_INFINITY })
-  if (enterQuote(reader, line, quoted)) return
+  if (enterQuote({ reader, line, quoted })) return
   const own = { number: line.number, text: quoted.rest }
   if (isBlank(own.text)) {
     flush(reader)
@@ -273,10 +287,10 @@ const readLine = (reader: Reader, line: NumberedLine): void => {
   }
   const indent = indentOf(own.text)
   const item = listItemOf(own.text)
-  if (inIndentedCode(reader, indent, item)) return
+  if (inIndentedCode({ reader, indent, item })) return
   reader.afterBlank = false
-  if (opensFence(reader, own, indent, item)) return
-  placeLine(reader, own, indent, item)
+  if (opensFence({ reader, line: own, indent, item })) return
+  placeLine({ reader, line: own, indent, item })
 }
 
 /**
@@ -297,7 +311,7 @@ const proseBlocks = (lines: ReadonlyArray<NumberedLine>): ReadonlyArray<ProseBlo
     afterBlank: true,
     quoteDepth: 0
   }
-  for (const line of lines) readLine(reader, line)
+  for (const line of lines) readLine({ reader, line })
   flush(reader)
   return reader.out
 }
