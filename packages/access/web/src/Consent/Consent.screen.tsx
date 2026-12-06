@@ -18,17 +18,14 @@ import { Skeleton } from "@inventory/ui/components/skeleton"
 
 import { consentClientName, decideConsent } from "./Consent.atoms.ts"
 
+const failureLine = (unsaid: string): ((cause: O.Option<string>) => React.ReactNode) =>
+  O.match({
+    onNone: () => <p className="text-sm text-destructive">{unsaid}</p>,
+    onSome: (said) => <p className="text-sm text-destructive">{said}</p>
+  })
+
 const clientLine = (name: AsyncResult.AsyncResult<string, string>): React.ReactNode => {
-  if (AsyncResult.isFailure(name))
-    return (
-      <p className="text-sm text-destructive">
-        {pipe(
-          name,
-          AsyncResult.error,
-          O.getOrElse(() => "This client could not be read.")
-        )}
-      </p>
-    )
+  if (AsyncResult.isFailure(name)) return pipe(AsyncResult.error(name), failureLine("This client could not be read."))
   if (!AsyncResult.isSuccess(name) || name.waiting)
     return <Skeleton className="h-6 w-40" aria-label="Loading the client" />
   return (
@@ -56,25 +53,23 @@ export function Consent() {
         </CardTitle>
         <CardDescription>This grants one scope. You can revoke it later.</CardDescription>
       </CardHeader>
-      <CardContent className="flex flex-col gap-3">
-        {clientLine(name)}
-        {AsyncResult.isFailure(decision) ? (
-          <p className="text-sm text-destructive">
-            {pipe(
-              decision,
-              AsyncResult.error,
-              O.getOrElse(() => "The choice could not be saved.")
-            )}
-          </p>
-        ) : null}
+      <CardContent>
+        <div className="flex flex-col gap-3">
+          {clientLine(name)}
+          {AsyncResult.isFailure(decision)
+            ? pipe(AsyncResult.error(decision), failureLine("The choice could not be saved."))
+            : null}
+        </div>
       </CardContent>
-      <CardFooter className="justify-end gap-2">
-        <Button type="button" variant="outline" disabled={saving} onClick={() => decide(false)}>
-          Deny
-        </Button>
-        <Button type="button" disabled={saving} onClick={() => decide(true)}>
-          Allow
-        </Button>
+      <CardFooter className="justify-end">
+        <div className="flex gap-2">
+          <Button type="button" variant="outline" disabled={saving} onClick={() => decide(false)}>
+            Deny
+          </Button>
+          <Button type="button" disabled={saving} onClick={() => decide(true)}>
+            Allow
+          </Button>
+        </div>
       </CardFooter>
     </Card>
   )
