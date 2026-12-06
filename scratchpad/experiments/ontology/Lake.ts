@@ -1179,10 +1179,12 @@ export const SqlWriter = (options: Options): Layer.Layer<Writer, NotCompilable, 
     )
   )
 
+/** NUL, which no table's name holds: it fences the mark below. */
+const nul = String.fromCharCode(0)
 /** Where a table's name goes in a statement written before the name is known. */
-const unnamed = `"\u0000lake\u0000"`
+const unnamed = `"${nul}lake${nul}"`
 /** The mark, as any dialect's rendering leaves it. */
-const marked = /["`]\u0000lake\u0000["`]/g
+const marked = new RegExp(`["\`]${nul}lake${nul}["\`]`, "g")
 
 /** A row written here follows every row there is. */
 const next = `COALESCE(MAX("seq"), 0) + 1`

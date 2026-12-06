@@ -4768,3 +4768,6 @@
 //   BatchEntry,
 //   QueryParamType
 // }
+
+// The port above is set aside while it is reworked; the module exports nothing until it returns.
+export {}

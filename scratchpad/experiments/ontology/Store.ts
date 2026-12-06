@@ -209,7 +209,7 @@ export const MemoryStore = <Name extends string>(ontology: Ontology<Name, any>):
     }
     // The answers over the facts as they are now, made again after every write.
     const now = MutableRef.make(new Moment())
-    const answers = memoize((_: Moment): Evaluation => evaluate(ontology, facts))
+    const answers = memoize<Moment, Evaluation>(() => evaluate(ontology, facts))
     const evaluation = (): Evaluation => now.pipe(MutableRef.get, answers)
     const write = (change: () => void) =>
       Effect.sync(() => {
