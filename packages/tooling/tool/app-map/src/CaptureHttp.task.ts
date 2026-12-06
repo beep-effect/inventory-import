@@ -10,12 +10,13 @@ import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import type { GraphQLSchema } from "graphql"
 import type { APIResponse, BrowserContext, Request, Route } from "playwright-core"
+
+import { JsonValue } from "@beep/schema/Wire"
 
 import { bindBusinessRoute, businessRoute } from "./CaptureHttpBinding.rules.ts"
 import type { Refusal } from "./CaptureRefusals.task.ts"
@@ -32,9 +33,6 @@ import { routeRequests } from "./internal/routes.ts"
 const deadlineMs = 5000
 const bodyLimit = 256 * 1024
 const utf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true })
-const jsonBody = S.fromJsonString(S.Json)
-const decodeJson = S.decodeOption(jsonBody)
-const encodeJson = S.encodeOption(jsonBody)
 const jsonType = /^application\/json(?:\s*;\s*charset\s*=\s*(?:"utf-8"|utf-8))?$/i
 const graphqlType = /^application\/graphql(?:\s*;\s*charset\s*=\s*(?:"utf-8"|utf-8))?$/i
 const readMethod = (method: string) => A.contains(["GET", "HEAD", "OPTIONS"], method)
@@ -258,7 +256,9 @@ const decodeBody = Effect.fn("Map.decodeCaptureHttpBody")(function* (input: {
   if (graphql && graphqlType.test(type)) return text
   if (!jsonType.test(type)) return yield* Effect.fail("Unsupported HTTP media type")
   // Guard and server consume the same canonical JSON bytes.
-  const canonical = O.flatMap(decodeJson(text), encodeJson)
+  const canonical = O.flatMap(JsonValue.FromJson.decodeOption(text), (value) =>
+    Result.getSuccess(JsonValue.FromJson.encodeResult(value))
+  )
   return O.isSome(canonical) ? canonical.value : yield* Effect.fail("Invalid HTTP JSON body")
 })
 
@@ -411,7 +411,7 @@ export const installCaptureHttp = Effect.fn("Map.installCaptureHttp")(function* 
     const unconfirmed = Effect.fnUntraced(function* (
       error: RecordJournalError | string
     ): Effect.fn.Return<void, string> {
-      if (S.is(RecordJournalError)(error) && Decision.guards.Refuse(error.decision))
+      if (RecordJournalError.is(error) && Decision.guards.Refuse(error.decision))
         return yield* withheld(error.decision.reason)
       stop("Business write could not be confirmed")
       return yield* withheld("Business write could not be confirmed")

@@ -1,10 +1,12 @@
 /**
  * The shared turbo cache in `ci.yml` (goals/ci-cache, step 5), read from the file GitHub runs and parsed as YAML: each
  * job that runs a cached turbo task takes "The shared cache" step (`bun run beep ci shared-cache`) before its first
- * turbo step, with the four settings word for word, and names the write environment only on a push to main once the
- * repository's stack wrote the settings. A job that runs turbo and is in neither list fails here, so a new job is
- * given the cache or a reason it has none. What the command does with the settings, with them and without, is
- * `Ci.test.ts`'s.
+ * turbo step, with the four settings word for word, and names the write environment only for a merge group and a push
+ * to main the merge queue did not make, once the repository's stack wrote the settings. A job that runs turbo and is
+ * in neither list fails here, so a new job is given the cache or a reason it has none. Each expression is also read as
+ * GitHub reads it, for a pull request, a merge group, the queue's push to main, another push to main and a release
+ * branch: the group forces and writes, the queue's push replays. What the command does with the settings, with them
+ * and without, is `Ci.test.ts`'s.
  *
  * @packageDocumentation
  */
@@ -15,6 +17,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -59,20 +62,28 @@ const ciWorkflow = Effect.fn("ciWorkflow")(function* (): Effect.fn.Return<Workfl
 // literal-case: job names of the CI workflow
 const shared = ["rest", "laws", "web", "slow", "model"] as const
 
+/** The jobs whose turbo step runs with `--force` when the run writes. `model` writes and never forces. */
+// literal-case: job names of the CI workflow
+const forced = ["rest", "laws", "web", "slow"] as const
+
 /**
  * The jobs that run turbo and take no shared cache. `reason`: its one task is never cached (packages/ontology/
- * turbo.json), and a push to main does not run it with `--force`, so a write there could keep a workstation's result.
+ * turbo.json), and no run forces it, so a write there could keep a workstation's result.
  */
 const localOnly = ["reason"] as const
 
-const onMain = "github.event_name == 'push' && github.ref == 'refs/heads/main'"
-const writeEnvironment = `\${{ ${onMain} && vars.TURBO_CACHE_API != '' && 'turbo-cache-write' || null }}`
+/** The runs that write the shared cache: a merge group, and a push to main the merge queue did not make. */
+const writes =
+  "(github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && " +
+  "github.event.pusher.name != 'github-merge-queue[bot]')"
+const writeEnvironment = `\${{ ${writes} && vars.TURBO_CACHE_API != '' && 'turbo-cache-write' || null }}`
 const settings = {
   API: "${{ vars.TURBO_CACHE_API }}",
   TEAM: "${{ vars.TURBO_CACHE_TEAM }}",
-  TOKEN: `\${{ ${onMain} && secrets.TURBO_CACHE_WRITE_TOKEN || secrets.TURBO_CACHE_READ_TOKEN }}`,
-  MODE: `\${{ ${onMain} && 'local:rw,remote:rw' || 'local:rw,remote:r' }}`
+  TOKEN: `\${{ ${writes} && secrets.TURBO_CACHE_WRITE_TOKEN || secrets.TURBO_CACHE_READ_TOKEN }}`,
+  MODE: `\${{ ${writes} && 'local:rw,remote:rw' || 'local:rw,remote:r' }}`
 }
+const force = `\${{ ${writes} && '--force' || '' }}`
 
 /** A step that runs turbo: directly, or through the check's `packages` and `laws` groups. */
 const runsTurbo = (step: Step) =>
@@ -105,6 +116,150 @@ const cacheOf = (job: Job) => {
   }
 }
 
+/** The expressions (`${{ ... }}`) in a step's command. */
+const expressionsIn = (run: string): ReadonlyArray<string> =>
+  A.map(A.fromIterable(Str.matchAll(/\$\{\{.*?\}\}/g)(run)), (found) => found[0])
+
+/** The expression that adds `--force` to a job's turbo step, if the job has one. */
+const forceOf = (job: Job) =>
+  A.findFirst(
+    A.flatMap(job.steps ?? [], (step) => expressionsIn(step.run ?? "")),
+    Str.includes("'--force'")
+  )
+
+/**
+ * A reading of a GitHub Actions expression, as far as this workflow's cache expressions go: quoted strings, `null`,
+ * context paths, `!`, `==` and `!=` (strings compared without regard to case), `&&`, `||` and parentheses. `&&` and
+ * `||` give one of their operands, as GitHub's do; a missing path is `null`. Anything else is not read, and the test
+ * fails on it.
+ */
+const wordsOf = (expression: string): ReadonlyArray<string> =>
+  A.map(
+    A.fromIterable(Str.matchAll(/'(?:[^']|'')*'|==|!=|&&|\|\||[!()]|[A-Za-z_][\w.-]*|\S/g)(expression)),
+    (found) => found[0]
+  )
+
+const truthy = (value: unknown) =>
+  !(value === null || value === false || value === 0 || (P.isString(value) && Str.isEmpty(value)))
+
+/** Whether two values are equal, as GitHub's `==` has them: two strings without regard to case. */
+const equalTo = (right: unknown) => (left: unknown) =>
+  P.isString(left) && P.isString(right) ? Str.toLowerCase(left) === Str.toLowerCase(right) : left === right
+
+type Reading = O.Option<readonly [unknown, number]>
+
+/** The value of one `${{ ... }}` in a context, or none when it is not read whole. */
+const evaluate = (context: unknown) => (expression: string) =>
+  O.flatMap(Str.match(/^\$\{\{([\s\S]*)\}\}$/)(expression), ([, inner]) => {
+    const words = wordsOf(inner ?? "")
+    const wordAt = (at: number) => O.getOrUndefined(A.get(words, at))
+    const lookup = (path: string): unknown =>
+      A.reduce(Str.split(".")(path), context, (at: unknown, key) =>
+        P.isObject(at) && P.hasProperty(at, key) ? (at[key] ?? null) : null
+      )
+    const primary = (at: number): Reading => {
+      const word = wordAt(at)
+      if (word === undefined) return O.none()
+      if (word === "(") {
+        return O.flatMap(either(at + 1), ([value, next]) =>
+          wordAt(next) === ")" ? O.some([value, next + 1] as const) : O.none()
+        )
+      }
+      if (word === "!") return O.map(primary(at + 1), ([value, next]) => [!truthy(value), next] as const)
+      if (word === "null") return O.some([null, at + 1] as const)
+      if (Str.startsWith("'")(word)) return O.some([Str.replaceAll("''", "'")(Str.slice(1, -1)(word)), at + 1] as const)
+      if (/^[A-Za-z_]/.test(word)) return O.some([lookup(word), at + 1] as const)
+      return O.none()
+    }
+    const comparison = (at: number): Reading =>
+      O.flatMap(primary(at), ([left, next]) => {
+        const operator = wordAt(next)
+        if (operator !== "==" && operator !== "!=") return O.some([left, next] as const)
+        return O.map(primary(next + 1), ([right, after]) => {
+          const same = equalTo(right)(left)
+          return [operator === "==" ? same : !same, after] as const
+        })
+      })
+    const both = (at: number): Reading =>
+      O.flatMap(comparison(at), ([left, next]) =>
+        wordAt(next) === "&&"
+          ? O.map(both(next + 1), ([right, after]) => [truthy(left) ? right : left, after] as const)
+          : O.some([left, next] as const)
+      )
+    const either = (at: number): Reading =>
+      O.flatMap(both(at), ([left, next]) =>
+        wordAt(next) === "||"
+          ? O.map(either(next + 1), ([right, after]) => [truthy(left) ? left : right, after] as const)
+          : O.some([left, next] as const)
+      )
+    return O.flatMap(either(0), ([value, next]) => (next === words.length ? O.some(value) : O.none()))
+  })
+
+/** The runs that reach the expressions, and whether each writes the shared cache. */
+const runs = [
+  { run: "a pull request", github: { event_name: "pull_request", ref: "refs/pull/7/merge", event: {} }, writes: false },
+  {
+    run: "a merge group",
+    github: { event_name: "merge_group", ref: "refs/heads/gh-readonly-queue/main/pr-7-0123abc", event: {} },
+    writes: true
+  },
+  {
+    run: "the merge queue's push to main",
+    github: { event_name: "push", ref: "refs/heads/main", event: { pusher: { name: "github-merge-queue[bot]" } } },
+    writes: false
+  },
+  {
+    run: "a push to main the queue did not make",
+    github: { event_name: "push", ref: "refs/heads/main", event: { pusher: { name: "someone" } } },
+    writes: true
+  },
+  {
+    run: "a push to main that names no pusher",
+    github: { event_name: "push", ref: "refs/heads/main", event: {} },
+    writes: true
+  },
+  {
+    run: "a push to a release branch",
+    github: { event_name: "push", ref: "refs/heads/release/1.0", event: { pusher: { name: "someone" } } },
+    writes: false
+  }
+] as const
+
+const vars = { TURBO_CACHE_API: "https://cache.example", TURBO_CACHE_TEAM: "inventory" }
+const readSecret = { TURBO_CACHE_READ_TOKEN: "read" }
+/** The write token is a secret of the write environment alone: a job that does not name it does not see it. */
+const secretsOf = (environment: O.Option<unknown>) =>
+  O.contains(environment, "turbo-cache-write") ? { ...readSecret, TURBO_CACHE_WRITE_TOKEN: "write" } : readSecret
+
+type Run = (typeof runs)[number]
+
+/** What a job's environment, token, mode and force read as on one run, as GitHub reads them. */
+const seenOn = (run: Run) => (job: Job) => {
+  const environment = evaluate({ github: run.github, vars })(job.environment ?? "")
+  const read = evaluate({ github: run.github, vars, secrets: secretsOf(environment) })
+  const env = cacheOf(job).env ?? {}
+  return {
+    environment,
+    token: read(String(env.TOKEN)),
+    mode: read(String(env.MODE)),
+    force: O.flatMap(forceOf(job), read)
+  }
+}
+
+const writing = { environment: "turbo-cache-write", token: "write", mode: "local:rw,remote:rw", force: "--force" }
+const reading = { environment: null, token: "read", mode: "local:rw,remote:r", force: "" }
+
+/** What they should read: the write settings on a run that writes, the read settings on any other. */
+const expectedOn = (run: Run) => (name: string) => {
+  const side = run.writes ? writing : reading
+  return {
+    environment: O.some(side.environment),
+    token: O.some(side.token),
+    mode: O.some(side.mode),
+    force: A.contains(forced, name) ? O.some(side.force) : O.none()
+  }
+}
+
 const byName = Str.Order
 
 layer(here)("the shared cache in ci.yml", (it) => {
@@ -123,6 +278,57 @@ layer(here)("the shared cache in ci.yml", (it) => {
       const { jobs } = yield* ciWorkflow()
       const expected = { environment: writeEnvironment, cacheFirst: true, name: "The shared cache", env: settings }
       for (const name of shared) expect(O.map(R.get(jobs, name), cacheOf), name).toEqual(O.some(expected))
+    })
+  )
+
+  it.effect(
+    "the jobs that force do so on the runs that write, and no other job forces",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError, Repo> {
+      const { jobs } = yield* ciWorkflow()
+      const forcing = R.keys(R.filter(jobs, (job) => O.isSome(forceOf(job))))
+      expect(A.sort(forcing, byName)).toEqual(A.sort([...forced], byName))
+      for (const name of forced) expect(O.flatMap(R.get(jobs, name), forceOf), name).toEqual(O.some(force))
+    })
+  )
+
+  it.effect(
+    "a merge group and a push to main the queue did not make force and write; every other run replays and reads",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError, Repo> {
+      const cached = R.toEntries(R.filter((yield* ciWorkflow()).jobs, (_, name) => A.contains(shared, name)))
+      expect(
+        A.sort(
+          A.map(cached, ([name]) => name),
+          byName
+        )
+      ).toEqual(A.sort([...shared], byName))
+      const cases = A.flatMap(runs, (run) =>
+        A.map(cached, ([name, job]) => ({
+          on: `${name}, ${run.run}`,
+          seen: seenOn(run)(job),
+          expected: expectedOn(run)(name)
+        }))
+      )
+      for (const { on, seen, expected } of cases) expect(seen, on).toEqual(expected)
+    })
+  )
+
+  it.effect(
+    "before the stack wrote the settings, a merge group names no environment and has no write token",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError, Repo> {
+      const cached = R.toEntries(R.filter((yield* ciWorkflow()).jobs, (_, name) => A.contains(shared, name)))
+      expect(
+        A.sort(
+          A.map(cached, ([name]) => name),
+          byName
+        )
+      ).toEqual(A.sort([...shared], byName))
+      const github = runs[1].github
+      for (const [name, job] of cached) {
+        const environment = evaluate({ github, vars: { TURBO_CACHE_API: "" } })(job.environment ?? "")
+        expect(environment, name).toEqual(O.some(null))
+        const context = { github, vars: { TURBO_CACHE_API: "" }, secrets: secretsOf(environment) }
+        expect(evaluate(context)(settings.TOKEN), name).toEqual(O.some("read"))
+      }
     })
   )
 

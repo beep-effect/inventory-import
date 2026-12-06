@@ -18,6 +18,7 @@ import * as Tuple from "effect/Tuple"
 
 import { Email } from "@beep/schema/Email"
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { BetterAuthSettings } from "./BetterAuth.config.ts"
 import { BetterAuthConfigError } from "./BetterAuth.errors.ts"
@@ -82,7 +83,12 @@ export declare namespace AuthOrganizationId {
  *
  * @category models
  */
-export const AuthEmail = Email.pipe($I.annotate("AuthEmail", { description: "The email an account signs in with" }))
+export const AuthEmail = Email.pipe(
+  $I.annotate("AuthEmail", { description: "The email an account signs in with" }),
+  withStatics((schema) => ({
+    decodeResult: S.decodeResult(schema)
+  }))
+)
 
 export type AuthEmail = typeof AuthEmail.Type
 
@@ -191,7 +197,14 @@ export const AuthSessionAnswer = S.OptionFromNullOr(
       })
     )
   )
-).pipe($I.annotate("AuthSessionAnswer", { description: "Better Auth's getSession answer, as far as it is read" }))
+).pipe(
+  $I.annotate("AuthSessionAnswer", { description: "Better Auth's getSession answer, as far as it is read" }),
+  withStatics((schema) => ({
+    decodeUnknownEffect: S.decodeUnknownEffect(schema),
+    encodeEffect: S.encodeEffect(schema),
+    encodeResult: S.encodeResult(schema)
+  }))
+)
 
 export type AuthSessionAnswer = typeof AuthSessionAnswer.Type
 
@@ -218,7 +231,7 @@ export declare namespace AuthSessionAnswer {
  *
  * @category converting
  */
-export const authSessionOf = (answer: unknown) => S.decodeUnknownEffect(AuthSessionAnswer)(answer)
+export const authSessionOf = (answer: unknown) => AuthSessionAnswer.decodeUnknownEffect(answer)
 
 const maximumEndpointLength = 200
 
@@ -233,7 +246,10 @@ const maximumEndpointLength = 200
  * @category models
  */
 export const AuthEndpoint = S.String.check(S.isMinLength(1), S.isMaxLength(maximumEndpointLength)).pipe(
-  $I.annotate("AuthEndpoint", { description: "The Better Auth endpoint a request is for, under the base path" })
+  $I.annotate("AuthEndpoint", { description: "The Better Auth endpoint a request is for, under the base path" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
 
 export type AuthEndpoint = typeof AuthEndpoint.Type
@@ -387,7 +403,10 @@ export const RoutePath = S.String.pipe(
       encode: SchemaGetter.passthrough<string>()
     })
   ),
-  $I.annotate("RoutePath", { description: "A route's path without its trailing slashes" })
+  $I.annotate("RoutePath", { description: "A route's path without its trailing slashes" }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
 
 export type RoutePath = typeof RoutePath.Type
@@ -444,7 +463,12 @@ export class AuthDriverOptions extends S.Opaque<AuthDriverOptions, { readonly br
     ),
     $I.annotate("AuthDriverOptions", { description: "Better Auth options read by the driver" })
   )
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
+  static readonly encodeEffect = S.encodeEffect(this)
+  static readonly is = S.is(this)
+}
 
 export declare namespace AuthDriverOptions {
   /**

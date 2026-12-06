@@ -35,7 +35,9 @@ export class Event extends Domain.Event(
     by: S.String
   },
   $I.named("ImportStaged", { description: "A file was staged for review" })
-) {}
+) {
+  static readonly is = S.is(this)
+}
 
 /**
  * Makes an open import of the staged file, its organization, rows and columns, with every count at zero.

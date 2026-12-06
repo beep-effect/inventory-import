@@ -19,7 +19,7 @@ import { CrossSiteRequest } from "@inventory/kernel/AccessError"
 import { RequestSource } from "@inventory/kernel/SameOrigin"
 
 import { logRefused } from "../../src/server/SameOrigin.layer.ts"
-import { SafeRedirectPath, safeRedirectPath } from "../../src/server/Security.rules.ts"
+import { SafeRedirectPath } from "../../src/server/Security.rules.ts"
 import {
   TestFetch,
   inMemoryApp,
@@ -61,7 +61,9 @@ class OpenApiDocument extends S.Opaque<OpenApiDocument, { readonly brand: unique
       securitySchemes: S.Record(S.String, S.Unknown)
     })
   }).annotate({ description: "The OpenAPI document fields inspected by the security test." })
-) {}
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(OpenApiDocument)
+}
 
 // A request to the table assistant: a POST any member may send, so it stands for every write in these tests.
 const view = viewRequest
@@ -134,7 +136,7 @@ layer(App)("the API over HTTP", (it) => {
       const crossSite = yield* write({ "sec-fetch-site": "cross-site", origin: "https://elsewhere.example" })
       expect(crossSite.status).toBe(403)
       // The answer is the typed refusal: it decodes as one, or the test stops here.
-      yield* S.decodeUnknownEffect(CrossSiteRequest)(crossSite.json)
+      yield* CrossSiteRequest.decodeUnknownEffect(crossSite.json)
       const sibling = yield* write({ "sec-fetch-site": "same-site" })
       expect(sibling.status).toBe(403)
       const oldBrowser = yield* write({ origin: "https://elsewhere.example" })
@@ -296,7 +298,7 @@ layer(App)("the API over HTTP", (it) => {
         body: O.some({ ...view("  "), table: Str.repeat(41)("x") })
       })
       expect(twoWrong.status).toBe(400)
-      const problem = yield* S.decodeUnknownEffect(RequestRejected)(twoWrong.json)
+      const problem = yield* RequestRejected.decodeUnknownEffect(twoWrong.json)
       expect(A.map(problem.errors, (issue) => issue.path)).toEqual([
         ["payload", "prompt"],
         ["payload", "table"]
@@ -308,7 +310,7 @@ layer(App)("the API over HTTP", (it) => {
         path: "/api/v1/assistant/view",
         body: O.some({ ...view("x"), prompt: undefined })
       })
-      const absent = yield* S.decodeUnknownEffect(RequestRejected)(missing.json)
+      const absent = yield* RequestRejected.decodeUnknownEffect(missing.json)
       expect(absent.errors).toEqual([{ path: ["payload", "prompt"], issue: Issue.cases.MissingKey.make({}) }])
     })
   )
@@ -347,7 +349,7 @@ layer(App)("the API over HTTP", (it) => {
         body: O.some({ ...confirmPress, set: {}, clear: A.makeBy(200, (index) => index), madeOn: {} })
       })
       expect(response.status).toBe(400)
-      const problem = yield* S.decodeUnknownEffect(RequestRejected)(response.json)
+      const problem = yield* RequestRejected.decodeUnknownEffect(response.json)
       expect(problem.errors.length).toBe(32)
       expect(response.json).toHaveProperty("more", true)
       expect(new TextEncoder().encode(response.text).byteLength).toBeLessThanOrEqual(8192)
@@ -367,7 +369,7 @@ layer(App)("the API over HTTP", (it) => {
         body: O.some({ ...confirmPress, set, clear, madeOn: {} })
       })
       expect(response.status).toBe(400)
-      const problem = yield* S.decodeUnknownEffect(RequestRejected)(response.json)
+      const problem = yield* RequestRejected.decodeUnknownEffect(response.json)
       expect(problem.more).toBe(true)
       expect(A.map(problem.errors, (issue) => issue.path)).toEqual(
         A.makeBy(32, (index) => ["payload", "clear", `row-${index + 1}`])
@@ -393,7 +395,7 @@ layer(App)("the API over HTTP", (it) => {
       expect(document.text).toContain("The file column's position, from 0; null for none, on purpose")
       expect(document.text).toContain("True when trying again may work: a busy or down provider, or a bad answer")
       // The session cookie is the one scheme, required wherever a 401 can come back, and the session answer is open.
-      const spec = yield* S.decodeUnknownEffect(OpenApiDocument)(document.json)
+      const spec = yield* OpenApiDocument.decodeUnknownEffect(document.json)
       expect(spec.components.schemas["AuditTrail"]).toMatchObject({ items: { title: "Activity.json" } })
       expect(spec.components.schemas["LeadDaysCount"]).toMatchObject({
         description: "Days from order to delivery; null when not given",
@@ -456,12 +458,12 @@ layer(App)("the API over HTTP", (it) => {
 })
 
 it("sends a person back only to a path on this site", () => {
-  expect(safeRedirectPath("/imports/42?tab=review#row-3")).toEqual(O.some("/imports/42?tab=review#row-3"))
-  expect(safeRedirectPath("https://elsewhere.example/")).toEqual(O.none())
-  expect(safeRedirectPath("//elsewhere.example/")).toEqual(O.none())
-  expect(safeRedirectPath("/\\elsewhere.example/")).toEqual(O.none())
-  expect(safeRedirectPath("javascript:alert(1)")).toEqual(O.none())
-  expect(safeRedirectPath("imports")).toEqual(O.none())
+  expect(SafeRedirectPath.decodeOption("/imports/42?tab=review#row-3")).toEqual(O.some("/imports/42?tab=review#row-3"))
+  expect(SafeRedirectPath.decodeOption("https://elsewhere.example/")).toEqual(O.none())
+  expect(SafeRedirectPath.decodeOption("//elsewhere.example/")).toEqual(O.none())
+  expect(SafeRedirectPath.decodeOption("/\\elsewhere.example/")).toEqual(O.none())
+  expect(SafeRedirectPath.decodeOption("javascript:alert(1)")).toEqual(O.none())
+  expect(SafeRedirectPath.decodeOption("imports")).toEqual(O.none())
 })
 
 it.effect(

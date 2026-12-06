@@ -20,8 +20,9 @@ class FontFamilies extends S.Opaque<FontFamilies, { readonly brand: unique symbo
     sans: fontFamilyWithDefault("sans-serif").annotateKey({ description: "Computed sans-serif font stack" }),
     mono: fontFamilyWithDefault("monospace").annotateKey({ description: "Computed monospace font stack" })
   }).pipe($I.annotate("FontFamilies", { description: "Font stacks used when measuring a table cell." }))
-) {}
-const readFamilies = S.decodeOption(FontFamilies)
+) {
+  static readonly decodeOption = S.decodeOption(FontFamilies)
+}
 
 // The outer Option distinguishes not initialized from a browser that has no 2D context.
 let context: O.Option<O.Option<CanvasRenderingContext2D>> = O.none()
@@ -42,7 +43,7 @@ const fontFamilies = (): O.Option<FontFamilies> =>
     onSome: O.some,
     onNone: () => {
       const style = getComputedStyle(document.documentElement)
-      const read = readFamilies({
+      const read = FontFamilies.decodeOption({
         sans: style.getPropertyValue("--font-sans"),
         mono: style.getPropertyValue("--font-mono")
       })

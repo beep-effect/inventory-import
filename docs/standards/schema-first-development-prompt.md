@@ -651,53 +651,32 @@ matcher, and assert that a state the unions exclude (a locked item
 that lists URLs) cannot survive a decode. Decoding drops an undeclared key; it
 does not refuse the input.
 
-### Pattern 6: Call codecs as Effect/Schema free functions; attach only domain helpers
+### Pattern 6: Schema-owned operations and values
 
-**Rationale:** Guards, decoders, encoders and equivalences are upstream free
-functions over the schema (`S.is`, `S.decodeUnknownOption`,
-`S.toEquivalence`, ...). Effect caches each schema's parser per AST, so
-`S.is(EntityId)(value)` at a call site allocates a closure and reuses the
-schema's parser. Use the free functions for codecs and keep schema statics
-for behavior whose meaning belongs to the domain (SF-8).
-
-**Smell:**
+Keep the schema visible at the call site. `Row.decodeUnknownEffect(input)` names the owner, input contract and result. A second binding such as `const decodeRow = Row.decodeUnknownEffect` makes the reader look elsewhere for that information.
 
 ```ts
-import { withStatics } from "@beep/schema/SchemaUtils/withStatics";
-import * as S from "effect/Schema";
+import { withStatics } from "@beep/schema/SchemaUtils"
+import * as Effect from "effect/Effect"
+import * as S from "effect/Schema"
 
-const EntityIdBase = S.String.pipe(S.brand("EntityId"));
-export const EntityId = EntityIdBase.pipe(
-  withStatics((schema) => ({
-    decodeOption: S.decodeUnknownOption(schema),
-    equivalence: S.toEquivalence(schema),
-  }))
-);
+import { $I } from "./internal/identity.ts"
+
+export class State extends S.Opaque<State, { readonly brand: unique symbol }>()(
+  S.Struct({
+    values: S.Array(S.String).pipe(S.withConstructorDefault(Effect.succeed(["one", "two"])))
+  }).pipe($I.annotate("State", { description: "The current values" }))
+) {
+  static readonly empty = State.make({ values: [] })
+  static readonly is = S.is(State)
+  static readonly equivalence = S.toEquivalence(State)
+  static readonly FromJson = S.fromJsonString(State).pipe(
+    withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema) }))
+  )
+}
 ```
 
-**Target:**
-
-```ts
-import * as S from "effect/Schema";
-
-const EntityIdBase = S.String.pipe(S.brand("EntityId"));
-export const EntityId = EntityIdBase;
-
-// at the call site, or hoisted once when a module calls it repeatedly
-const decodeEntityId = S.decodeUnknownOption(EntityId);
-const sameEntityId = S.toEquivalence(EntityId);
-```
-
-`withStatics` is available for domain helpers
-(constructors such as `create` or `fromParts`, renderers such as `toHtml`).
-
-**Carve-out:** A codec bound with parse options belongs in one named
-module-level function next to the schema, so every caller shares the options.
-Avoid attaching unrelated algorithms, runtime services, or functions that
-create an import cycle.
-
-**Proof:** Review the diff for codec facades or a helper wall under SF-8,
-and test that the schema remains constructible and decodable.
+Here `State.make({})` starts with two values. `State.empty` explicitly has none. The field's constructor default leaves missing wire input subject to the decoder's original rule. The JSON view returns a validated state. For a schema declared as a constant, attach its used operations with the same last `withStatics` step. Preserve existing case matchers, error mapping, assertion narrowing and parser options. See [SF-8](schema-first.md#sf-8-call-pure-data-operations-on-the-owning-schema).
 
 ### Pattern 7: Keep decoding and JSON in Effect/Schema
 
@@ -719,13 +698,17 @@ const payload = JSON.parse(text) as TaskInput;
 **Target:**
 
 ```ts
-import * as S from "effect/Schema";
+import { withStatics } from "@beep/schema/SchemaUtils"
+import * as S from "effect/Schema"
 
-const TaskInput = S.Struct({ id: S.String, title: S.String });
-type TaskInput = typeof TaskInput.Type;
-const TaskInputFromJson = S.fromJsonString(TaskInput);
-const decodeTaskInput = S.decodeUnknownEffect(TaskInput);
-const decodeTaskInputJson = S.decodeUnknownEffect(TaskInputFromJson);
+const TaskInput = S.Struct({ id: S.String, title: S.String }).pipe(
+  withStatics((value) => ({
+    decodeUnknownEffect: S.decodeUnknownEffect(value),
+    FromJson: S.fromJsonString(value).pipe(
+      withStatics((text) => ({ decodeEffect: S.decodeEffect(text) }))
+    )
+  }))
+)
 ```
 
 Map the resulting Schema issue into the existing typed error belonging to the
