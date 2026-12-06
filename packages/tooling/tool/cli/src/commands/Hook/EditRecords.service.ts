@@ -105,9 +105,7 @@ const cloneRecords = Effect.fn("EditRecords.cloneRecords")(function* (): Effect.
 > {
   const file = yield* cloneRecordFile().pipe(
     Effect.catchCause((cause) =>
-      Effect.logDebug("The edit hook's record has no file; no line is written", cause).pipe(
-        Effect.as(O.none<string>())
-      )
+      Effect.logDebug("The edit hook's record has no file; no line is written", cause).pipe(Effect.as(O.none<string>()))
     )
   )
   return yield* editRecordsAt(file)

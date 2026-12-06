@@ -725,9 +725,13 @@ const recordsIn = Effect.fn("HookCommandTest.recordsIn")(function* (
 > {
   const fs = yield* FileSystem.FileSystem
   const text = yield* fs.readFileString(file)
-  const lines = yield* Effect.forEach(A.filter(Str.split("\n")(text), Str.isNonEmpty), (line) => EditRecord.FromJson.decodeEffect(line), {
-    concurrency: 1
-  })
+  const lines = yield* Effect.forEach(
+    A.filter(Str.split("\n")(text), Str.isNonEmpty),
+    (line) => EditRecord.FromJson.decodeEffect(line),
+    {
+      concurrency: 1
+    }
+  )
   return { text, lines }
 })
 
@@ -747,7 +751,8 @@ const recordFile = Effect.fn("HookCommandTest.recordFile")(function* (): Effect.
 const recordedAt = (file: string) => within(EditRecords.layerAt(file))
 
 /** Each law of a record line, as the case compares it. */
-const countsOf = (line: EditRecord) => A.map(line.laws, ({ law, fixed, refusedLines }) => [law, fixed, refusedLines] as const)
+const countsOf = (line: EditRecord) =>
+  A.map(line.laws, ({ law, fixed, refusedLines }) => [law, fixed, refusedLines] as const)
 
 layer(services, { timeout: "120 seconds" })("hook edit's fixes, notice and record", (it) => {
   it.effect(
@@ -794,7 +799,8 @@ layer(services, { timeout: "120 seconds" })("hook edit's fixes, notice and recor
       const record = yield* recordFile()
       const ran = yield* hooked({
         hook: "edit",
-        stdin: edit(path.join(folder, "edited.ts")) }).pipe(recordedAt(record))
+        stdin: edit(path.join(folder, "edited.ts"))
+      }).pipe(recordedAt(record))
       assertFailure(ran.ended, HookRefused.make({}))
       expect(ran.out).toBe("")
       const said = A.join(ran.err, "\n")
@@ -823,7 +829,8 @@ layer(services, { timeout: "120 seconds" })("hook edit's fixes, notice and recor
       const record = yield* recordFile()
       const ran = yield* hooked({
         hook: "edit",
-        stdin: edit(path.join(folder, "notes.md")) }).pipe(recordedAt(record))
+        stdin: edit(path.join(folder, "notes.md"))
+      }).pipe(recordedAt(record))
       silent(ran)
       const text = yield* fs.readFileString(path.join(folder, "notes.md"))
       expect(text).toBe("#   notes\n")
@@ -850,8 +857,7 @@ layer(services, { timeout: "120 seconds" })("hook edit's fixes, notice and recor
       const record = yield* recordFile()
       const twice = yield* Effect.forEach(
         ["good.ts", "good.ts"],
-        (name) =>
-          hooked({ hook: "edit", stdin: edit(path.join(folder, name)) }).pipe(recordedAt(record)),
+        (name) => hooked({ hook: "edit", stdin: edit(path.join(folder, name)) }).pipe(recordedAt(record)),
         { concurrency: 1 }
       )
       A.forEach(twice, silent)
@@ -859,7 +865,8 @@ layer(services, { timeout: "120 seconds" })("hook edit's fixes, notice and recor
       expect(A.map(lines, (line) => line.outcome)).toEqual(["Passed", "Passed"])
       const unwritable = yield* hooked({
         hook: "edit",
-        stdin: edit(path.join(folder, "fixed.ts")) }).pipe(recordedAt(folder))
+        stdin: edit(path.join(folder, "fixed.ts"))
+      }).pipe(recordedAt(folder))
       assertSuccess(unwritable.ended, undefined)
       expect([unwritable.err, Str.startsWith("The hook changed this file")(hintOf(unwritable.out))]).toEqual([[], true])
       const fixed = yield* fs.readFileString(path.join(folder, "fixed.ts"))
