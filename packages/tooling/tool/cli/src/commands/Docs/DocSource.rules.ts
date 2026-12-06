@@ -544,7 +544,7 @@ const innerTypeReaders: ReadonlyArray<InnerTypes> = [
       ? O.some([node.checkType, node.extendsType, node.trueType, node.falseType])
       : O.none(),
   (node) => (ts.isTypeReferenceNode(node) ? O.some(node.typeArguments ?? []) : O.none()),
-  (node) => (ts.isMappedTypeNode(node) ? O.some(O.toArray(O.fromNullishOr(node.type))) : O.none()),
+  (node) => (ts.isMappedTypeNode(node) ? O.some(O.fromNullishOr(node.type).pipe(O.toArray)) : O.none()),
   (node) => (ts.isIndexedAccessTypeNode(node) ? O.some([node.objectType, node.indexType]) : O.none()),
   (node) => (ts.isFunctionTypeNode(node) || ts.isConstructorTypeNode(node) ? O.some([node.type]) : O.none())
 ]
