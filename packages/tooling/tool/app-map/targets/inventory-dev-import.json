@@ -91,6 +91,10 @@
         "body.payload.input.importId",
         "body.payload.atLeast"
       ],
+      "discriminator": {
+        "path": "body.tag",
+        "values": ["ImportReview", "MySteps", "MyStepUnder", "ImportResultCounts", "ImportOutcomes", "TakeBackPreview"]
+      },
       "idFields": []
     },
     {

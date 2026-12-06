@@ -2,7 +2,8 @@
  * Trial 7, the attack on the sign-in browser: `map capture` as the command runs it, against a loopback app whose
  * login page stages an upload and confirms it, reads a member, signs in without leaving the page, and keeps sending
  * after the landing check. The sign-in browser releases reads and the sign-in post, holds every listed write, and from
- * the landing check on sends nothing at all; a read it leaves unsettled as it closes does not stop the capture.
+ * the landing check on sends nothing at all; a read it leaves unsettled as it closes does not stop the capture. A
+ * command on the member route, sent with only the read rule's listed fields, is refused by the rule's tag list.
  *
  * @packageDocumentation
  */
@@ -50,9 +51,11 @@ const upload = {
     columns: [{ index: 0, letter: "A", label: "sku" }] }
 }
 const confirm = { commandId: "c-1", seen: 0, shown: "digest", revision: 0, madeOn: {}, set: {}, clear: [] }
-const read = (id) => ({ _tag: "Request", id, tag: "ImportStatus.get", headers: [], payload: { input: { importId: "imp-1" } } })
+const read = (id, tag = "ImportReview") => ({ _tag: "Request", id, tag, headers: [], payload: { input: { importId: "imp-1" } } })
 ;(async () => {
   await post("/api/model/catalog/member/", read("before"))
+  // A command of the member Api whose every field is one the read rule lists: only the rule's tag list refuses it.
+  await post("/api/model/catalog/member/", read("command", "ReopenImport"))
   await post("/api/v1/imports/uploads", upload)
   await post("/api/v1/imports/imp-1/commit", confirm)
   post("/api/model/catalog/member/", read("slow"))
@@ -174,7 +177,8 @@ layer(NodeServices.layer, { excludeTestServices: true })("the sign-in browser", 
       expect(A.filter(posts, (arrival) => Str.startsWith("/api/v1/imports")(arrival.path))).toEqual([])
       // The sign-in post went once, while the person signed in.
       expect(A.filter(posts, (arrival) => arrival.path === "/api/auth/sign-in/email")).toHaveLength(1)
-      // The member reads before the landing check passed; not the one the page sent once its browser went offline.
+      // The member reads before the landing check passed; not the command, and not the read the page sent once its
+      // browser went offline.
       const reads = A.flatMap(
         A.filter(posts, (arrival) => arrival.path === "/api/model/catalog/member/"),
         (arrival) =>

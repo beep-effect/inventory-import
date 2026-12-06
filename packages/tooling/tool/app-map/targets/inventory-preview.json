@@ -93,6 +93,10 @@
         "body.payload.atLeast.stream",
         "body.payload.atLeast.version"
       ],
+      "discriminator": {
+        "path": "body.tag",
+        "values": ["ImportReview", "MySteps", "MyStepUnder", "ImportResultCounts", "ImportOutcomes", "TakeBackPreview"]
+      },
       "idFields": []
     },
     {

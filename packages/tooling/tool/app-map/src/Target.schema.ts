@@ -223,6 +223,17 @@ export class Target extends S.Opaque<Target, { readonly brand: unique symbol }>(
           S.optionalKey,
           S.annotateKey({ description: "Listed argument paths whose value must be an empty array or an empty object" })
         ),
+        // A route that carries reads and commands alike, told apart by one field: listing that field alone would pass
+        // any value there, so a command whose other fields happen to be listed would pass as a read.
+        discriminator: S.Struct({
+          path: field.pipe(S.annotateKey({ description: "Argument path whose value names the operation" })),
+          values: S.NonEmptyArray(text).pipe(
+            S.annotateKey({ description: "Operation names the rule allows at that path" })
+          )
+        }).pipe(
+          S.optionalKey,
+          S.annotateKey({ description: "The one argument that names the operation, and the names the rule allows" })
+        ),
         httpRecordReply: HttpRecordReply.pipe(
           S.annotateKey({ description: "Explicit confirmation mapping for a single REST business write" }),
           S.optionalKey
@@ -235,6 +246,14 @@ export class Target extends S.Opaque<Target, { readonly brand: unique symbol }>(
             {
               title: "Empty fields listed",
               description: "Each of a rule's empty-only paths must also be one of its fields."
+            }
+          ),
+          S.makeFilter(
+            (rule: { readonly fields: ReadonlyArray<string>; readonly discriminator?: { readonly path: string } }) =>
+              rule.discriminator === undefined || A.contains(rule.fields, rule.discriminator.path),
+            {
+              title: "Discriminator listed",
+              description: "A rule's discriminator path must also be one of its fields."
             }
           )
         )
@@ -451,6 +470,7 @@ export declare namespace Target {
       readonly idFields: ReadonlyArray<string>
       readonly fields: ReadonlyArray<string>
       readonly emptyFields?: ReadonlyArray<string>
+      readonly discriminator?: { readonly path: string; readonly values: readonly [string, ...ReadonlyArray<string>] }
       readonly httpRecordReply?: { readonly status: number; readonly id: string; readonly version?: string }
     }>
     readonly httpCleanup?: ReadonlyArray<{

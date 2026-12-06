@@ -209,12 +209,34 @@ const authorizeOwner = ({
   return A.isReadonlyArrayNonEmpty(ids) && A.every(ids, (id) => owns({ records, id })) ? pass : refuse("Unowned record")
 }
 
+// One string at the discriminator's path, among the rule's names; a missing, repeated or other value is refused.
+const outsideDiscriminator = ({
+  args,
+  discriminator
+}: {
+  readonly args: RuleInput["args"]
+  readonly discriminator: NonNullable<Rule["discriminator"]>
+}): O.Option<string> => {
+  const found = exactlyAt({ value: args, path: Str.split(discriminator.path, ".") })
+  if (A.isReadonlyArrayEmpty(found))
+    return O.some("No value at " + discriminator.path + ", which must name an allowed operation")
+  const [value, ...others] = found
+  if (A.isReadonlyArrayEmpty(others) && P.isString(value) && A.contains(discriminator.values, value)) return O.none()
+  const shown = JSON.stringify(A.isReadonlyArrayEmpty(others) ? value : found)
+  return O.some("The value " + shown + " at " + discriminator.path + ", which the rule does not allow")
+}
+
 /**
  * Apply an exact rule to the arguments that the server would receive.
  *
  * @category getters
  */
 export const judgeRule = (input: RuleInput): Decision => {
+  const named =
+    input.rule.discriminator === undefined
+      ? O.none()
+      : outsideDiscriminator({ args: input.args, discriminator: input.rule.discriminator })
+  if (O.isSome(named)) return refuse(named.value)
   const filled = firstFilled({ args: input.args, paths: input.rule.emptyFields ?? [] })
   if (O.isSome(filled)) return refuse("A value at " + filled.value + ", which must be empty")
   if (!allowedShape({ value: input.args, path: "", fields: input.rule.fields }))

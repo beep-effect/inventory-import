@@ -3,7 +3,13 @@
  * @packageDocumentation
  */
 
-import { describe, expect, it } from "@effect/vitest"
+import * as NodeServices from "@effect/platform-node/NodeServices"
+import { describe, expect, it, layer } from "@effect/vitest"
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
+import * as Path from "effect/Path"
+import type * as PlatformError from "effect/PlatformError"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -514,5 +520,96 @@ describe("a browser that is not recording", () => {
   it("still sends a plain read and a GraphQL query", () => {
     expect(held({ url: "https://fixture.test/items", method: "GET", writesHeld: true })).toBe("Pass")
     expect(held({ ...document("{ items }"), writesHeld: true })).toBe("Pass")
+  })
+})
+
+// The member route carries the Api's queries and its commands alike, told apart by `tag`. Each shipped own-app target
+// lists the queries only, so a command whose other fields are all listed is still refused, before recording or during.
+const memberLine = (line: S.Json) => json(line) + "\n"
+const ownTargets = ["inventory-preview.json", "inventory-dev-import.json"]
+layer(NodeServices.layer)("a read rule that lists the operations it allows", (it) => {
+  const member = Effect.fnUntraced(function* (
+    file: string
+  ): Effect.fn.Return<
+    (body: string, changes: Partial<GuardRequest>) => string,
+    PlatformError.PlatformError | S.SchemaError,
+    FileSystem.FileSystem | Path.Path
+  > {
+    const fs = yield* FileSystem.FileSystem
+    const paths = yield* Path.Path
+    const policy = yield* S.decodeEffect(S.fromJsonString(Target))(
+      yield* fs.readFileString(paths.join(import.meta.dirname, "..", "targets", file))
+    )
+    return (body: string, changes: Partial<GuardRequest>) =>
+      reasonOf(
+        guard({
+          target: policy,
+          records: RecordList.make({ target: policy.id, entries: [] }),
+          req: GuardRequest.make({
+            ...base,
+            url: "http://" + policy.hosts[0] + "/api/model/catalog/member/",
+            headers: { "content-type": "application/x-ndjson" },
+            body,
+            ...changes
+          })
+        })
+      )
+  })
+  const signInBrowser = { writesHeld: true, signingIn: true }
+  const recording = {}
+  it.effect("passes a query tag, from the sign-in browser and while recording", () =>
+    Effect.forEach(ownTargets, (file) =>
+      Effect.map(member(file), (send) => {
+        const query = memberLine({
+          _tag: "Request",
+          id: 0,
+          tag: "ImportReview",
+          payload: { input: { importId: "i" }, atLeast: [] },
+          headers: []
+        })
+        expect([file, send(query, signInBrowser), send(query, recording)]).toEqual([file, "Pass", "Pass"])
+      })
+    )
+  )
+  it.effect("refuses a command tag sent with only listed fields, naming the path and the value", () =>
+    Effect.forEach(ownTargets, (file) =>
+      Effect.map(member(file), (send) => {
+        const command = memberLine({
+          _tag: "Request",
+          id: 1,
+          tag: "ReopenImport",
+          payload: { input: { importId: "i" } },
+          headers: []
+        })
+        const reason = 'The value "ReopenImport" at body.tag, which the rule does not allow'
+        expect([file, send(command, signInBrowser), send(command, recording)]).toEqual([file, reason, reason])
+      })
+    )
+  )
+  it.effect("refuses a line with no tag, and one whose tag is not a name", () =>
+    Effect.forEach(ownTargets, (file) =>
+      Effect.map(member(file), (send) => {
+        const untagged = memberLine({ _tag: "Request", id: 2, payload: { input: { importId: "i" } }, headers: [] })
+        const listed = memberLine({ _tag: "Request", id: 3, tag: ["ImportReview"], headers: [] })
+        expect([file, send(untagged, recording), send(listed, signInBrowser)]).toEqual([
+          file,
+          "No value at body.tag, which must name an allowed operation",
+          'The value ["ImportReview"] at body.tag, which the rule does not allow'
+        ])
+      })
+    )
+  )
+  it("decodes no rule whose discriminator is missing its path or is not one of its fields", () => {
+    const [rule] = encoded.rules
+    const decode = (discriminator: unknown) =>
+      Result.isSuccess(
+        S.decodeUnknownResult(Target)({ ...encoded, rules: [{ ...rule, discriminator }, ...A.drop(encoded.rules, 1)] })
+      )
+    expect([
+      decode({ path: "input.name", values: ["A"] }),
+      decode({ values: ["A"] }),
+      decode({ path: "input.elsewhere", values: ["A"] }),
+      decode({ path: "input.name", values: [] })
+    ]).toEqual([true, false, false, false])
   })
 })
