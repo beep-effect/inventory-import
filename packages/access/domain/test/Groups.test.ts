@@ -7,9 +7,11 @@
 
 import { describe, expect, it, layer } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
+import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import {
@@ -23,7 +25,9 @@ import {
   GroupNotFound,
   TeamMemberRefused
 } from "@inventory/access-contract/People/Groups.rejection"
+import type { DefinedRole } from "@inventory/access-contract/People/values/DefinedRole.value"
 import { adminPluginPermissions } from "@inventory/access-contract/People/values/PluginPermissions.value"
+import type { Team } from "@inventory/access-contract/People/values/Team.value"
 import { accessMemory } from "@inventory/access-domain/Access.memory"
 import {
   addTeamMember,
@@ -36,11 +40,23 @@ import {
 import { teamActionAllowed } from "@inventory/access-domain/People/PluginPermission.rules"
 import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
 import { Forbidden } from "@inventory/kernel/AccessError"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { DisplayName } from "@inventory/kernel/Text"
 
 import { as, dana, danaAtSupply, elena, marcus, priya, seed } from "./support.ts"
 
 const App = Layer.mergeAll(accessMemory(seed), SecureRandom.layerWebCrypto)
+
+/** What a story may fail with; a flipped step's success is its failure. */
+type Failure =
+  | Cause.NoSuchElementError
+  | DefinedRole
+  | DefinedRoleRefused
+  | Forbidden
+  | GroupNotFound
+  | StorageUnavailable
+  | Team
+  | TeamMemberRefused
 
 describe("team permissions", () => {
   it("follows the stored role when no defined role is held", () => {
@@ -56,10 +72,10 @@ describe("team permissions", () => {
   })
 
   it("takes a team action away from an admin and ignores a permission the base does not have", () => {
-    const reduced = { ...adminPluginPermissions, team: ["create", "update"] as const }
+    const reduced = Struct.assign(adminPluginPermissions, { team: ["create", "update"] as const })
     expect(teamActionAllowed({ role: "admin", defined: O.some(reduced), action: "delete" })).toBe(false)
     expect(teamActionAllowed({ role: "admin", defined: O.some(reduced), action: "create" })).toBe(true)
-    const inflated = { ...adminPluginPermissions, team: ["create", "update", "delete"] as const }
+    const inflated = Struct.assign(adminPluginPermissions, { team: ["create", "update", "delete"] as const })
     expect(teamActionAllowed({ role: "editor", defined: O.some(inflated), action: "create" })).toBe(false)
   })
 })
@@ -67,7 +83,7 @@ describe("team permissions", () => {
 layer(App)("teams and defined roles", (it) => {
   it.effect(
     "lets an admin group this organization's members and refuses someone from another organization",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Layer.Success<typeof App>> {
       const team = yield* as(dana)(createTeam(CreateTeam.make({ name: DisplayName.make("Floor") })))
       const added = yield* as(dana)(
         addTeamMember({ id: team.id, command: AddTeamMember.make({ memberId: dana.member.id }) })
@@ -88,7 +104,7 @@ layer(App)("teams and defined roles", (it) => {
 
   it.effect(
     "refuses an editor creating a team",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Layer.Success<typeof App>> {
       const failure = yield* createTeam(CreateTeam.make({ name: DisplayName.make("Nope") })).pipe(
         as(marcus),
         Effect.flip
@@ -99,7 +115,7 @@ layer(App)("teams and defined roles", (it) => {
 
   it.effect(
     "keeps a defined role under its base and leaves the same person in another organization alone",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Layer.Success<typeof App>> {
       const beyond = yield* defineRole(
         DefineRole.make({
           name: "floor-lead",
@@ -113,7 +129,7 @@ layer(App)("teams and defined roles", (it) => {
           DefineRole.make({
             name: "floor-lead",
             base: "admin",
-            permissions: { ...adminPluginPermissions, team: ["create", "update"] }
+            permissions: Struct.assign(adminPluginPermissions, { team: ["create", "update"] as const })
           })
         )
       )

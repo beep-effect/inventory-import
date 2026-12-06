@@ -7,6 +7,7 @@
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
@@ -206,7 +207,7 @@ export const update: {
                 save: ItemSave.make({
                   base: state.base,
                   opened: state.opened,
-                  edit: ItemEdit.make({ ...edited, revision: state.base.revision }),
+                  edit: ItemEdit.make(Struct.assign(edited, { revision: state.base.revision })),
                   typed
                 })
               })
