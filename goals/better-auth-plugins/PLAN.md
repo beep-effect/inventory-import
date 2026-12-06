@@ -23,7 +23,7 @@ The [SPEC](SPEC.md) holds the capabilities and their acceptance checks. A step t
 | 11 | Teams, Team Permissions and Dynamic Access Control on the one membership authority. | 3 | doing |
 | 12 | Admin: operators named in a stage setting, with marked impersonation of at most an hour. | 3 | doing |
 | 13 | SSO with OIDC and SAML, domain verification and provisioning, with the Prairie and Northline proof repeated. | 4, 9 | todo |
-| 14 | The remaining SCIM lifecycle: reactivation, deletion, group changes and a second directory. | 4 | todo |
+| 14 | The remaining SCIM lifecycle: reactivation, deletion, group changes and a second directory. | 4 | doing |
 | 15 | OAuth Provider, JWT and the read-only MCP client, with consent revoked and the member removed. | 4 | doing |
 | 16 | Device Authorization and CIMD. | 15 | todo |
 | 17 | API Key and Agent Auth. | 15 | todo |
