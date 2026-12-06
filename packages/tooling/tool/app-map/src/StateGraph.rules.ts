@@ -25,7 +25,10 @@ const volatile = /^(?:ref=.*|cursor=.*|active|focused)$/
 const bracketed = /\[([^\]]*)\]/g
 /** One snapshot line: `- role "name" [attributes]…`, the name optional. Both drivers write this form. */
 const node = /^\s*-\s+([A-Za-z]+)(?:\s+"((?:[^"\\]|\\.)*)")?(.*)$/
-const urlLine = /^\s*-\s+\/url:\s*(\S+)\s*$/
+/** A link's address line, as the Playwright CLI writes it: bare, or in YAML's quotes when it needs them. */
+const urlLine = /^\s*-\s+\/url:\s*(?:"((?:[^"\\]|\\.)*)"|'([^']*)'|(\S+))\s*$/
+/** A path to a file (a download, a sample, an asset) rather than a page. */
+const fileEnding = /\.[A-Za-z0-9]{1,5}$/
 const overlayRoles = HashSet.make("dialog", "alertdialog", "menu")
 
 const lines = (text: string): ReadonlyArray<string> => Str.split(text, /\r?\n/)
@@ -61,8 +64,23 @@ export const normaliseSnapshot = (snapshot: string): string =>
 
 const unquote = (name: string): string => pipe(name, Str.replace(/\\"/g, '"'), Str.replace(/\\\\/g, "\\"))
 
-const isSelected = (attributes: string): boolean =>
-  A.some(A.flatMap(groupsOf(attributes), tokens), (token) => token === "selected" || token === "selected=true")
+interface SnapshotNode {
+  readonly role: string
+  readonly name: string
+  readonly rest: string
+}
+
+const hasMark = (input: { readonly attributes: string; readonly mark: string }): boolean =>
+  A.some(
+    A.flatMap(groupsOf(input.attributes), tokens),
+    (token) => token === input.mark || token === `${input.mark}=true`
+  )
+
+/** A tab that is selected, or a toggle button that is pressed: the view a tab group or a toggle group shows. */
+const isChosenView = (entry: SnapshotNode): boolean =>
+  Str.isNonEmpty(entry.name) &&
+  ((entry.role === "tab" && hasMark({ attributes: entry.rest, mark: "selected" })) ||
+    (entry.role === "button" && hasMark({ attributes: entry.rest, mark: "pressed" })))
 
 const idSegment = [
   /^\d+$/,
@@ -119,12 +137,6 @@ export const routeTemplate = (input: {
   )
 }
 
-interface SnapshotNode {
-  readonly role: string
-  readonly name: string
-  readonly rest: string
-}
-
 const nodeOf = (line: string): O.Option<SnapshotNode> =>
   O.map(O.fromNullishOr(node.exec(line)), ([, role, name, rest]) => ({
     role: role ?? "",
@@ -137,7 +149,9 @@ const nodeOf = (line: string): O.Option<SnapshotNode> =>
  *
  * **Details**
  *
- * The overlay is the last dialog, alert dialog or menu in the snapshot, the one drawn on top. Links are read from
+ * The overlay is the last dialog, alert dialog or menu in the snapshot, the one drawn on top. The tabs are the
+ * selected tabs and the pressed toggle buttons, each name with its digits written as `0`, so a count beside a view's
+ * name does not make another state. Links are read from
  * the `/url:` lines the Playwright CLI writes under a link; a driver whose snapshot carries no address gives none.
  *
  * @category programs
@@ -157,30 +171,42 @@ export const readSnapshot = (
   )
   const tabs = pipe(
     nodes,
-    A.filter((entry) => entry.role === "tab" && Str.isNonEmpty(entry.name) && isSelected(entry.rest)),
-    A.map((entry) => entry.name),
+    A.filter(isChosenView),
+    A.map((entry) => pipe(entry.name, Str.replace(/\d+/g, "0"))),
     A.dedupe,
     A.sort(Order.String)
   )
   const links = A.getSomes(
-    A.map(all, (line) => O.flatMap(O.fromNullishOr(urlLine.exec(line)), ([, url]) => O.fromNullishOr(url)))
+    A.map(all, (line) =>
+      O.flatMap(O.fromNullishOr(urlLine.exec(line)), ([, double, single, bare]) =>
+        O.fromNullishOr(double === undefined ? (single ?? bare) : unquote(double))
+      )
+    )
   )
   return { overlay, tabs, links }
 }
 
 /**
- * The path of a link when it stays on one of the target's hosts, relative or absolute
+ * The path of a link when it stays on one of the target's hosts and names a page
+ *
+ * **Details**
+ *
+ * A relative path, or an absolute address on one of the hosts. A fragment alone stays on the page, and a path with a
+ * file ending is a download or an asset, so neither is a route.
  *
  * @category programs
  */
-export const linkPath = (input: { readonly link: string; readonly hosts: ReadonlyArray<string> }): O.Option<string> =>
-  Str.startsWith(input.link, "/") && !Str.startsWith(input.link, "//")
-    ? O.some(input.link)
-    : pipe(
-        O.liftThrowable(() => new URL(input.link))(),
-        O.filter((url) => A.contains(input.hosts, url.host)),
-        O.map((url) => url.pathname)
-      )
+export const linkPath = (input: { readonly link: string; readonly hosts: ReadonlyArray<string> }): O.Option<string> => {
+  const path =
+    Str.startsWith(input.link, "/") && !Str.startsWith(input.link, "//")
+      ? O.some(input.link)
+      : pipe(
+          O.liftThrowable(() => new URL(input.link))(),
+          O.filter((url) => A.contains(input.hosts, url.host)),
+          O.map((url) => url.pathname)
+        )
+  return O.filter(path, (found) => !fileEnding.test(O.getOrElse(A.head(Str.split(found, /[?#]/)), () => found)))
+}
 
 /**
  * A state's id: the first sixteen hex digits of the SHA-256 of its route, overlay, tabs and snapshot hash

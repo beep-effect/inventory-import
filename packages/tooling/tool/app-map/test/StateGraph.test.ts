@@ -54,12 +54,18 @@ const items = `- banner [ref=e1]:
     - /url: http://localhost:5173/people
   - link "Elsewhere" [ref=e4]:
     - /url: https://elsewhere.example.test/x
+  - link "Skip to content" [ref=e10]:
+    - /url: "#main"
+  - link "Download the sample" [ref=e11]:
+    - /url: /samples/items_messy.csv
 - main [ref=e5]:
   - heading "Items" [level=1] [ref=e6]
   - text: 149 items, 12:04
   - tablist [ref=e7]:
     - tab "Decisions" [selected] [ref=e8]
     - tab "Events" [ref=e9]
+  - button "Imports 3" [pressed] [ref=e12]
+  - button "Decisions 2" [ref=e13]
 `
 
 const itemsLater = pipe(items, Str.replace("149 items, 12:04", "150 items, 12:05"), Str.replaceAll("ref=e", "ref=f"))
@@ -82,8 +88,14 @@ describe("map state, pure parts", () => {
   it("reads the overlay on top, the selected tabs and the links", () => {
     const facts = readSnapshot(withDialog)
     expect(O.map(facts.overlay, (overlay) => [overlay.role, overlay.name])).toEqual(O.some(["dialog", "Add a person"]))
-    expect(facts.tabs).toEqual(["Decisions"])
-    expect(facts.links).toEqual(["/items", "http://localhost:5173/people", "https://elsewhere.example.test/x"])
+    expect(facts.tabs).toEqual(["Decisions", "Imports 0"])
+    expect(facts.links).toEqual([
+      "/items",
+      "http://localhost:5173/people",
+      "https://elsewhere.example.test/x",
+      "#main",
+      "/samples/items_messy.csv"
+    ])
     expect(readSnapshot(items).overlay).toEqual(O.none())
   })
 
@@ -99,8 +111,20 @@ describe("map state, pure parts", () => {
     expect(routeTemplate({ path: "/imports/abc", templates: ["/imports/:import"] })).toBe("/imports/:import")
   })
 
-  it("reads page paths from a bundle and leaves out files, API paths and long paths", () => {
-    const text = `const a="/items",b='/people/',c=\`/activity\`,d="/api/v1/items",e="/assets/app.js",f="/a/b/c/d/e/f/g",g="/teams/$team",h="no/slash",i="/"`
+  it("reads page paths where a router keeps them and leaves out files, API paths, long paths and comparisons", () => {
+    const text = A.join(
+      [
+        'const pages={"/items":()=>a,"/people/":()=>b};',
+        "nav({to:`/activity`});",
+        'const api={"/api/v1/items":1};',
+        'link({href:"/assets/app.js"});',
+        'r({path:"/a/b/c/d/e/f/g"});',
+        'r({path:"/teams/$team"});',
+        'if(e==="/settings")go();',
+        'const x={"no/slash":1}'
+      ],
+      ""
+    )
     const found = A.map(bundlePaths({ text, target: ownApp("/tmp") }), (path) => path.route)
     expect(found).toEqual(["/items", "/people", "/activity", "/teams/:team"])
   })
@@ -149,7 +173,7 @@ layer(Layer.mergeAll(NodeServices.layer, StateGraphStore.layer.pipe(Layer.provid
         const first = yield* recordSnapshot({ ...base, snapshot: saved.items, url: `http://${host}/items` })
         expect(first.added).toBe(true)
         expect(first.state.route).toBe("/items")
-        expect(first.state.tabs).toEqual(["Decisions"])
+        expect(first.state.tabs).toEqual(["Decisions", "Imports 0"])
         expect(first.state.links).toEqual(["/items", "/people"])
 
         const again = yield* recordSnapshot({
@@ -172,7 +196,10 @@ layer(Layer.mergeAll(NodeServices.layer, StateGraphStore.layer.pipe(Layer.provid
         expect(opened.states).toBe(2)
         expect(O.map(opened.state.overlay, (overlay) => overlay.name)).toEqual(O.some("Add a person"))
 
-        yield* fs.writeFileString(paths.join(saved.bundles, "app.js"), `x="/activity";y="/sign-in";z="/items"`)
+        yield* fs.writeFileString(
+          paths.join(saved.bundles, "app.js"),
+          `({"/activity":a,"/sign-in":b,"/items":c});fetch("/reports")`
+        )
         const report = yield* readRoutes({ target: saved.target, graph: saved.graph, bundles: O.some(saved.bundles) })
         expect(A.map(report.routes, (route) => [route.route, route.status])).toEqual([
           ["/activity", "Unreached"],

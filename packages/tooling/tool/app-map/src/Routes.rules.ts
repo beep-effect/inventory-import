@@ -18,7 +18,13 @@ import type { RouteTemplate, StateGraph } from "./StateGraph.schema.ts"
 import type { Target } from "./Target.schema.ts"
 
 /** A quoted literal that is a path: a slash, then segments of letters, digits and `-._~:$`. */
-const pathLiteral = /(["'`])(\/[A-Za-z][A-Za-z0-9\-._~:$/]*)\1/g
+/**
+ * A quoted path where a router keeps one: the key of an object (`"/people": () => …`, a table of pages) or the value
+ * of `path`, `to`, `href`, `pathname` or `from`. A path compared or fetched elsewhere in a bundle is an endpoint more
+ * often than a page, so it is not read.
+ */
+const routedPath =
+  /(?:\b(?:path|to|href|pathname|from)\s*:\s*(["'`])(\/[A-Za-z][A-Za-z0-9\-._~:$/]*)\1)|(?:(["'`])(\/[A-Za-z][A-Za-z0-9\-._~:$/]*)\3\s*:)/g
 const fileEnding = /\.[A-Za-z0-9]{1,5}$/
 const maxSegments = 6
 
@@ -41,17 +47,19 @@ interface BundlePath {
  *
  * **Details**
  *
- * A quoted string is read as a page path when it starts with a slash and a letter, has at most six segments, no
- * empty segment and no file ending, and is not under one of the target's API paths. A `$name` segment (the form
- * file-based routers write) reads as `:name`. A path that is only data in the bundle is kept too: `map routes` lists
- * it as unreached, for the walk or a person to rule out.
+ * A quoted string is read as a page path when a router would keep it there (an object's key, or the value of
+ * `path`, `to`, `href`, `pathname` or `from`), it starts with a slash and a letter, has at most six segments, no empty
+ * segment and no file ending, and is not under one of the target's API paths. A `$name` segment (the form file-based
+ * routers write) reads as `:name`. A client library's table of endpoints passes the same test, so a path found only in
+ * a bundle is a guess: `map routes` lists it as unreached, for the walk or a person to rule out.
  *
  * @category programs
  */
 export const bundlePaths = (input: { readonly text: string; readonly target: Target }): ReadonlyArray<BundlePath> => {
   const apiPaths = O.getOrElse(O.fromNullishOr(input.target.apiPaths), (): ReadonlyArray<string> => [])
   const found = A.getSomes(
-    A.map(A.fromIterable(Str.matchAll(input.text, pathLiteral)), ([, , literal]): O.Option<BundlePath> => {
+    A.map(A.fromIterable(Str.matchAll(input.text, routedPath)), ([, , asValue, , asKey]): O.Option<BundlePath> => {
+      const literal = asValue ?? asKey
       if (literal === undefined) return O.none()
       const trimmed = literal.length > 1 && Str.endsWith(literal, "/") ? Str.slice(literal, 0, -1) : literal
       const segments = Str.split(Str.slice(trimmed, 1), "/")

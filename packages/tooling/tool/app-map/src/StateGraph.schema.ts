@@ -128,8 +128,8 @@ export class GraphState extends S.Opaque<GraphState, { readonly brand: unique sy
       S.annotateKey({ description: "The dialog or menu open, when one is" }),
       S.OptionFromOptionalKey
     ),
-    tabs: S.Array(text.pipe(S.annotateKey({ description: "A selected tab's name" }))).pipe(
-      S.annotateKey({ description: "The selected tabs, sorted" })
+    tabs: S.Array(text.pipe(S.annotateKey({ description: "A selected tab's or pressed toggle's name" }))).pipe(
+      S.annotateKey({ description: "The selected tabs and pressed toggle buttons, digits written as 0, sorted" })
     ),
     hash: sha256.pipe(S.annotateKey({ description: "SHA-256 of the normalised snapshot" })),
     snapshot: SnapshotFile.pipe(S.annotateKey({ description: "The raw snapshot the state was read from" })),
