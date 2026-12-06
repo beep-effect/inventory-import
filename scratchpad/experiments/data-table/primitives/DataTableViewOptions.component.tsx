@@ -76,21 +76,21 @@ export interface DataTableViewOptionsProps {
   readonly columns: ReadonlyArray<ViewColumn>
   readonly onToggle: (id: string) => void
   /** The listed columns in a new order, as a grip's drag or keys leave them; none offers no grip. */
-  readonly onReorder?: (order: ReadonlyArray<string>) => void
+  readonly onReorder: O.Option<(order: ReadonlyArray<string>) => void>
   /** The coverage line under the headings: its words, whether it is on, and its switch; none offers no switch. */
-  readonly coverage?: {
+  readonly coverage: O.Option<{
     readonly label: string
     readonly on: boolean
     readonly onSwitch: () => void
-  }
+  }>
   /** The headings' type icons: its words, whether they are on, and its switch, under Coverage; none offers none. */
-  readonly typeIcons?: {
+  readonly typeIcons: O.Option<{
     readonly label: string
     readonly on: boolean
     readonly onSwitch: () => void
-  }
+  }>
   /** "Reset columns": the table's defined order, widths and pins; none offers no entry (nothing was moved, pinned or sized). */
-  readonly onReset?: () => void
+  readonly onReset: O.Option<() => void>
   /** Today's word overrides. */
   readonly labels?: {
     readonly view: string
@@ -350,7 +350,10 @@ export const DataTableViewOptions = ({ labels: words = english, ...props }: Data
       multiple
       value={A.appendAll(
         shown,
-        A.appendAll(coverage?.on === true ? [coverageValue] : [], typeIcons?.on === true ? [typeIconsValue] : [])
+        A.appendAll(
+          O.exists(coverage, (found) => found.on) ? [coverageValue] : [],
+          O.exists(typeIcons, (found) => found.on) ? [typeIconsValue] : []
+        )
       )}
       // Each opening starts with an empty search box, as the list did when it held its own.
       onOpenChange={() => setSearch("")}
@@ -366,70 +369,84 @@ export const DataTableViewOptions = ({ labels: words = english, ...props }: Data
           placeholder={words.search}
           value={search}
           onValueChange={setSearch}
-          onKeyDown={(event) => {
-            if (props.onReorder !== undefined)
-              stepKey({ event, columns: props.columns, onReorder: props.onReorder, say })
-          }}
+          onKeyDown={(event) =>
+            O.match(props.onReorder, {
+              onNone: () => undefined,
+              onSome: (onReorder) => stepKey({ event, columns: props.columns, onReorder, say })
+            })
+          }
         />
         {/* A search ranks the list by moving its options; emptying the box does not move them back, so the list is drawn
           afresh then, in the table's order, and the option next to a column is the one Ctrl+Up or Ctrl+Down steps past. */}
         <FacetedList key={rankedBySearch(search) ? "ranked" : "in-order"}>
           <FacetedEmpty>{words.empty}</FacetedEmpty>
-          {props.onReorder === undefined ? (
-            <FacetedGroup>
-              {A.map(props.columns, (column) => (
-                <FacetedItem key={column.id} value={column.id} onSelect={() => props.onToggle(column.id)}>
-                  <bdi className="truncate">{column.label}</bdi>
-                  <FacetedItemIndicator />
-                </FacetedItem>
-              ))}
-            </FacetedGroup>
-          ) : (
-            <ReorderedColumns columns={props.columns} onToggle={props.onToggle} onReorder={props.onReorder} />
-          )}
-          {P.isUndefined(coverage) && P.isUndefined(typeIcons) ? null : (
+          {O.match(props.onReorder, {
+            onNone: () => (
+              <FacetedGroup>
+                {A.map(props.columns, (column) => (
+                  <FacetedItem key={column.id} value={column.id} onSelect={() => props.onToggle(column.id)}>
+                    <bdi className="truncate">{column.label}</bdi>
+                    <FacetedItemIndicator />
+                  </FacetedItem>
+                ))}
+              </FacetedGroup>
+            ),
+            onSome: (onReorder) => (
+              <ReorderedColumns columns={props.columns} onToggle={props.onToggle} onReorder={onReorder} />
+            )
+          })}
+          {O.isNone(coverage) && O.isNone(typeIcons) ? null : (
             <>
               <FacetedSeparator />
               <FacetedGroup>
-                {P.isUndefined(coverage) ? null : (
-                  <FacetedItem value={coverageValue} keywords={[coverage.label]} onSelect={coverage.onSwitch}>
-                    {coverage.label}
-                    <FacetedItemIndicator />
-                  </FacetedItem>
-                )}
-                {P.isUndefined(typeIcons) ? null : (
-                  <FacetedItem value={typeIconsValue} keywords={[typeIcons.label]} onSelect={typeIcons.onSwitch}>
-                    {typeIcons.label}
-                    <FacetedItemIndicator />
-                  </FacetedItem>
-                )}
+                {O.match(coverage, {
+                  onNone: () => null,
+                  onSome: (found) => (
+                    <FacetedItem value={coverageValue} keywords={[found.label]} onSelect={found.onSwitch}>
+                      {found.label}
+                      <FacetedItemIndicator />
+                    </FacetedItem>
+                  )
+                })}
+                {O.match(typeIcons, {
+                  onNone: () => null,
+                  onSome: (found) => (
+                    <FacetedItem value={typeIconsValue} keywords={[found.label]} onSelect={found.onSwitch}>
+                      {found.label}
+                      <FacetedItemIndicator />
+                    </FacetedItem>
+                  )
+                })}
               </FacetedGroup>
             </>
           )}
-          {props.onReset === undefined ? null : (
-            // The list's footer action, composed as `FacetedClear` draws Clear filters: apart, centred, and an action,
-            // so it says no ticked state.
-            <>
-              <FacetedSeparator />
-              <FacetedGroup>
-                <FacetedItem
-                  value={resetValue}
-                  keywords={[words.reset]}
-                  // The entry leaves the list once the columns are back: the search is emptied, so the list shows every
-                  // column with the first highlighted, and the live region says what happened.
-                  onSelect={() => {
-                    setSearch("")
-                    say(columnWords.reset)
-                    props.onReset?.()
-                  }}
-                  aria-checked={undefined}
-                  className="justify-center text-center"
-                >
-                  {words.reset}
-                </FacetedItem>
-              </FacetedGroup>
-            </>
-          )}
+          {O.match(props.onReset, {
+            onNone: () => null,
+            onSome: (onReset) => (
+              // The list's footer action, composed as `FacetedClear` draws Clear filters: apart, centred, and an
+              // action, so it says no ticked state.
+              <>
+                <FacetedSeparator />
+                <FacetedGroup>
+                  <FacetedItem
+                    value={resetValue}
+                    keywords={[words.reset]}
+                    // The entry leaves the list once the columns are back: the search is emptied, so the list shows
+                    // every column with the first highlighted, and the live region says what happened.
+                    onSelect={() => {
+                      setSearch("")
+                      say(columnWords.reset)
+                      onReset()
+                    }}
+                    aria-checked={undefined}
+                    className="justify-center text-center"
+                  >
+                    {words.reset}
+                  </FacetedItem>
+                </FacetedGroup>
+              </>
+            )
+          })}
         </FacetedList>
         <div aria-live="polite" className="sr-only">
           {said}
