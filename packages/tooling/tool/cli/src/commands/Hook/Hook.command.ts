@@ -6,8 +6,9 @@
  *
  * The Bash hook checks pull request provenance, reserved pushes and obsolete root scripts. It loads the guard
  * only for commands that could match. The ask hook refuses a question whose first option is not the one
- * marked "(Recommended)". The edit hooks check defaults, shapes, unions, idioms and failures against
- * the edited file’s checkout. Match suggestions and schema-idiom hints are advisory.
+ * marked "(Recommended)". The edit hook formats the edited file once and checks defaults, shapes, unions, idioms
+ * and failures against the edited file’s checkout; the three older edit hooks stay for checkouts that still call
+ * them. Match suggestions and schema-idiom hints are advisory.
  *
  * Each hook loads its laws on demand. A missing or unreadable payload exits successfully without output.
  * Hook command names appear as literals so an invocation from another checkout can discover them.
@@ -76,6 +77,13 @@ const lawHook = (hook: LawHook) =>
     yield* edit.lawHookMain({ hook, payload })
   })
 
+/** `hook edit`'s program: the formatter and the laws are loaded when it runs. */
+const editHook = Effect.fn("Hook.edit")(function* (): Effect.fn.Return<void, HookRefused, HookServices> {
+  const payload = yield* hookPayload
+  const edit = yield* Effect.promise(() => import("./EditOnce.task.ts"))
+  yield* edit.editHookMain(payload)
+})
+
 /** `hook schema-idiom`'s program: the scanner is loaded when it runs. */
 const schemaIdiomHook = Effect.fn("Hook.schemaIdiom")(function* (): Effect.fn.Return<void, never, HookServices> {
   const payload = yield* hookPayload
@@ -98,6 +106,24 @@ export const hookBashCommand = Command.make("bash", {}, () => bashHook()).pipe(
   example({
     words: "< payload.json",
     does: "Refuses with exit 2 a saved payload's pull request body without its footer, or a push kept for Benjamin"
+  })
+)
+
+/**
+ * `hook edit`.
+ *
+ * @category programs
+ */
+export const hookEditCommand = Command.make("edit", {}, () => editHook()).pipe(
+  Command.withShortDescription(
+    "After an edit: apply the safe fixes and the Effect-import repair to the file Claude Code's payload names, format it with its checkout's oxfmt, write it once, then run the defaults, shapes and idioms laws on it and refuse with exit 2 when one refuses"
+  ),
+  Command.withDescription(
+    "After an edit: read a Claude Code PostToolUse payload for an edit on standard input and read the file once. For a code file, apply the safe fixes of every law that has one and then the imports law's Effect-import repair (never its path repair) to the text, within 5 seconds; a fix that stops, fixing that does not settle, text that no longer parses, the bound passing and any failure of the fixing keep the text read, and a law's fix leaves a file that law's ledger holds places for. Format the text with its checkout's oxfmt on standard input, and write it only when it changed and the file still holds, byte for byte, what was read. Then run the laws of `hook defaults`, `hook shapes` and `hook idioms` on the file as written, in that order, within what is left of 15 seconds from the read, and say what those three say: their refusals on standard error with exit 2, then, when the write held more than formatting, a notice that the file on disk differs, then the idioms hint, each past a blank line; with no refusal, the notice and the idioms hint on standard output. Every call appends one line of counts, with no path and no code, to `beep/edit-hook.ndjson` in the git common dir. A payload it cannot read, a file that is gone, outside a checkout or of an ending oxfmt does not format, a file that changed under it, an oxfmt that fails, laws past the deadline and a failure of the hook itself say nothing but the notice and exit 0. A file in another checkout is judged by that checkout's own `hook edit`, or, where it has none or it exits with neither 0 nor 2, by its oxfmt and its three hooks; this checkout's fixes never run on it. `.claude/settings.json` calls it after every Edit, Write and MultiEdit, in place of `laws format-hook` and the three hooks, which ran at once, the formatter writing the file while the laws read it."
+  ),
+  example({
+    words: "< payload.json",
+    does: "Fixes and formats the file a saved payload names and runs the defaults, shapes and idioms laws on it"
   })
 )
 
@@ -194,6 +220,7 @@ export const hookCommand = Command.make("hook").pipe(
     A.make(
       hookBashCommand,
       hookAskCommand,
+      hookEditCommand,
       hookDefaultsCommand,
       hookShapesCommand,
       hookIdiomsCommand,

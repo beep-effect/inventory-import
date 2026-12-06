@@ -535,14 +535,15 @@ export const fnReturnCommand = Command.make("fn-return", {}, () =>
 )
 
 /**
- * `laws format-hook`: Claude Code's `PostToolUse` hook on `Edit`, `Write` and `MultiEdit`. Reads the payload from
- * standard input and formats the file it names with its checkout's oxfmt (imports.md, IM-1); never refuses.
+ * `laws format-hook`: the formatter of Claude Code's `PostToolUse` hook on `Edit`, `Write` and `MultiEdit` before
+ * `hook edit` took its place. Reads the payload from standard input and formats the file it names with its checkout's
+ * oxfmt (imports.md, IM-1); never refuses. It stays for a checkout whose settings still call it.
  *
  * @category programs
  */
 export const formatHookCommand = Command.make("format-hook", {}, () => formatHookMain()).pipe(
   Command.withDescription(
-    "The edit hook after Edit, Write and MultiEdit: formats the file Claude Code's payload names with its checkout's oxfmt"
+    "Formats the file Claude Code's payload names with its checkout's oxfmt, for a checkout whose settings still call it; the edit hook is now hook edit, which formats the file and runs the laws"
   ),
   example({
     words: "< payload.json",
@@ -1689,7 +1690,7 @@ export const optionIdentityCommand = Command.make("option-identity", {}, () =>
     "Where the defaults law does not read, an Option with a fallback is O.getOrElse, never O.match with an identity onSome, but in the files listed"
   ),
   Command.withDescription(
-    "Where the defaults law (`defaults:check`) does not read (packages/tooling, the kit's vendored folders, `apps/inventory/cli`), an Option with a fallback is O.getOrElse, never O.match with an identity onSome (one whose `onSome` gives its value back), but in the files its ledger lists (`docs/laws.md`)"
+    "Where the defaults law (`defaults:check`) does not read (packages/tooling, `apps/inventory/cli`; never the kit's vendored components), an Option with a fallback is O.getOrElse, never O.match with an identity onSome (one whose `onSome` gives its value back), but in the files its ledger lists (`docs/laws.md`)"
   ),
   example({ does: "Checks that an Option with a fallback is O.getOrElse, never O.match with an identity" })
 )

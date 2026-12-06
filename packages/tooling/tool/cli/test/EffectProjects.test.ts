@@ -11,6 +11,7 @@ import * as Digest from "effect/crypto/Digest"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
+import { SafeFixes } from "../src/commands/Fix/SafeFixes.service.ts"
 import { checkEffectProjects } from "../src/commands/Laws/EffectProjects.check.ts"
 import { lintFix } from "../src/commands/Lint/LintFix.task.ts"
 import { noCheck } from "../src/commands/Scratch/ScratchDirectives.rules.ts"
@@ -84,10 +85,10 @@ describe("Effect project coverage", () => {
         yield* repo.write(repo.join(repo.root, source), dataFirst).pipe(Effect.orDie)
         const rejected = yield* Effect.flip(checkEffectProjects())
         expect(rejected.message).toContain(`${source}:5:25 effect(missedPipeableOpportunity)`)
-        yield* lintFix(false)
+        yield* lintFix({ full: false, safeFixes: SafeFixes.layer })
         const fixed = yield* repo.text(repo.join(repo.root, source))
         expect(fixed).toContain("key.pipe(O.filter(Str.isNonEmpty), O.map(Redacted.make))")
-        yield* lintFix(false)
+        yield* lintFix({ full: false, safeFixes: SafeFixes.layer })
         const repeated = yield* repo.text(repo.join(repo.root, source))
         expect(repeated).toBe(fixed)
         const repaired = yield* Effect.result(checkEffectProjects())
