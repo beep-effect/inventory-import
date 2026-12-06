@@ -168,6 +168,19 @@ interface Facets {
 
 const noFacets: Facets = { form: O.none(), role: O.none(), overloads: [], annotations: O.none() }
 
+// The expression that gives a declaration its value: an export assignment's, or a variable's initializer.
+const valueExpression = (declaration: ts.Node): ts.Expression | undefined => {
+  if (ts.isExportAssignment(declaration)) return declaration.expression
+  return ts.isVariableDeclaration(declaration) ? declaration.initializer : undefined
+}
+
+// Whether a dual declares both its data-first and its data-last overload.
+const bothForms = (overloads: ReadonlyArray<DocOverload.Encoded>): boolean =>
+  A.every(["DataFirst", "DataLast"], (form) => A.some(overloads, (overload) => overload.form === form))
+
+// The forms whose annotations are read.
+const annotatedForms: ReadonlyArray<DocForm.Encoded> = ["Schema", "Class", "Constant"]
+
 const emptyBlock: Pick<DocApi.Encoded, "description" | "examples" | "tags" | "see" | "links"> = {
   description: { lead: null, whenToUse: null, details: null, gotchas: null },
   examples: [],
@@ -349,6 +362,19 @@ const diagnostic =
   (message: string) =>
   (range: DocRange.Encoded): DocDiagnostic.Encoded => ({ code, message, range })
 
+// What a dual missing an overload is told: its shared block's lead when it has none, and both overloads.
+const incompleteDual = (site: {
+  readonly name: string
+  readonly range: DocRange.Encoded
+  readonly lead: string | null
+}): ReadonlyArray<DocDiagnostic.Encoded> => {
+  const at = diagnostic("dual-overload")
+  return [
+    ...(site.lead === null ? [at(`${site.name}: The dual needs a shared block with a lead`)(site.range)] : []),
+    at(`${site.name}: Declare the data-first and data-last overloads with their blocks`)(site.range)
+  ]
+}
+
 interface ReadLink {
   readonly written: WrittenLink
   readonly node: LinkNode
@@ -461,17 +487,27 @@ const signatureOf =
     return A.isReadonlyArrayEmpty(lines) ? null : A.join(lines, "\n")
   }
 
+type NamedMember =
+  | ts.PropertySignature
+  | ts.MethodSignature
+  | ts.PropertyDeclaration
+  | ts.MethodDeclaration
+  | ts.GetAccessorDeclaration
+  | ts.SetAccessorDeclaration
+
+const namedMemberKinds: ReadonlyArray<(member: ts.Node) => member is NamedMember> = [
+  ts.isPropertySignature,
+  ts.isMethodSignature,
+  ts.isPropertyDeclaration,
+  ts.isMethodDeclaration,
+  ts.isGetAccessorDeclaration,
+  ts.isSetAccessorDeclaration
+]
+
+const isNamedMember = (member: ts.Node): member is NamedMember => A.some(namedMemberKinds, (is) => is(member))
+
 const memberName = (member: ts.TypeElement | ts.ClassElement): O.Option<string> => {
-  if (!(
-    ts.isPropertySignature(member) ||
-    ts.isMethodSignature(member) ||
-    ts.isPropertyDeclaration(member) ||
-    ts.isMethodDeclaration(member) ||
-    ts.isGetAccessorDeclaration(member) ||
-    ts.isSetAccessorDeclaration(member)
-  )) {
-    return O.none()
-  }
+  if (!isNamedMember(member)) return O.none()
   const name = member.name
   if (ts.isPrivateIdentifier(name)) return O.none()
   const written = ts.isComputedPropertyName(name) ? name.expression.getText() : name.getText()
@@ -496,31 +532,37 @@ interface Member {
   readonly members: ReadonlyArray<Member>
 }
 
+type InnerTypes = (node: ts.TypeNode) => O.Option<ReadonlyArray<ts.TypeNode>>
+
+// The type nodes a type written in place is made of, by its kind, tried in order.
+const innerTypeReaders: ReadonlyArray<InnerTypes> = [
+  (node) => (ts.isUnionTypeNode(node) || ts.isIntersectionTypeNode(node) ? O.some(node.types) : O.none()),
+  (node) => (ts.isParenthesizedTypeNode(node) || ts.isTypeOperatorNode(node) ? O.some([node.type]) : O.none()),
+  (node) => (ts.isArrayTypeNode(node) ? O.some([node.elementType]) : O.none()),
+  (node) =>
+    ts.isConditionalTypeNode(node)
+      ? O.some([node.checkType, node.extendsType, node.trueType, node.falseType])
+      : O.none(),
+  (node) => (ts.isTypeReferenceNode(node) ? O.some(node.typeArguments ?? []) : O.none()),
+  (node) => (ts.isMappedTypeNode(node) ? O.some(O.toArray(O.fromNullishOr(node.type))) : O.none()),
+  (node) => (ts.isIndexedAccessTypeNode(node) ? O.some([node.objectType, node.indexType]) : O.none()),
+  (node) => (ts.isFunctionTypeNode(node) || ts.isConstructorTypeNode(node) ? O.some([node.type]) : O.none())
+]
+
+const innerTypes = (node: ts.TypeNode): ReadonlyArray<ts.TypeNode> =>
+  O.getOrElse(
+    A.findFirst(innerTypeReaders, (read): O.Option<ReadonlyArray<ts.TypeNode>> => read(node)),
+    () => A.empty<ts.TypeNode>()
+  )
+
 // The documented members of a type written in place: Effect's `parseMembersFromTsType`.
 const membersOfType = (type: O.Option<ts.TypeNode>): ReadonlyArray<Member> =>
   O.match(type, {
     onNone: () => A.empty<Member>(),
-    onSome: (node): ReadonlyArray<Member> => {
-      if (ts.isTypeLiteralNode(node)) return membersOf(node.members)
-      if (ts.isUnionTypeNode(node) || ts.isIntersectionTypeNode(node)) {
-        return A.flatMap(node.types, (item) => membersOfType(O.some(item)))
-      }
-      if (ts.isParenthesizedTypeNode(node) || ts.isTypeOperatorNode(node)) return membersOfType(O.some(node.type))
-      if (ts.isArrayTypeNode(node)) return membersOfType(O.some(node.elementType))
-      if (ts.isConditionalTypeNode(node)) {
-        return A.flatMap([node.checkType, node.extendsType, node.trueType, node.falseType], (item) =>
-          membersOfType(O.some(item))
-        )
-      }
-      if (ts.isTypeReferenceNode(node))
-        return A.flatMap(node.typeArguments ?? [], (item) => membersOfType(O.some(item)))
-      if (ts.isMappedTypeNode(node)) return membersOfType(O.fromNullishOr(node.type))
-      if (ts.isIndexedAccessTypeNode(node)) {
-        return A.flatMap([node.objectType, node.indexType], (item) => membersOfType(O.some(item)))
-      }
-      if (ts.isFunctionTypeNode(node) || ts.isConstructorTypeNode(node)) return membersOfType(O.some(node.type))
-      return A.empty<Member>()
-    }
+    onSome: (node): ReadonlyArray<Member> =>
+      ts.isTypeLiteralNode(node)
+        ? membersOf(node.members)
+        : A.flatMap(innerTypes(node), (item) => membersOfType(O.some(item)))
   })
 
 // The members of an interface, a class or a type literal that carry a block: Effect's `parseTsMembers`, private ones
@@ -676,6 +718,37 @@ const bindingNames = (name: ts.BindingName): ReadonlyArray<ts.Identifier> =>
   ts.isIdentifier(name)
     ? [name]
     : A.flatMap(name.elements, (element) => (ts.isBindingElement(element) ? bindingNames(element.name) : []))
+
+// A name an export list passes on, read as a type when the list, the name or what it names is only a type.
+const specifierRoot = ({
+  checker,
+  statement,
+  specifier
+}: {
+  readonly checker: ts.TypeChecker
+  readonly statement: ts.ExportDeclaration
+  readonly specifier: ts.ExportSpecifier
+}): Root => {
+  const target = O.map(O.fromNullishOr(checker.getSymbolAtLocation(specifier.name)), (symbol) =>
+    (symbol.flags & ts.SymbolFlags.Alias) === 0 ? symbol : checker.getAliasedSymbol(symbol)
+  )
+  const typeOnly =
+    statement.isTypeOnly ||
+    specifier.isTypeOnly ||
+    O.exists(target, (symbol) => (symbol.flags & ts.SymbolFlags.Value) === 0)
+  const from = statement.moduleSpecifier?.getText() ?? ""
+  return {
+    name: specifier.name.getText(),
+    bucket: typeOnly ? "Type" : "Value",
+    nameNode: specifier.name,
+    docHost: specifier,
+    rangeNode: specifier,
+    membersHost: specifier,
+    codePrefix: `${statement.isTypeOnly}:${from}`,
+    declaration: O.flatMap(target, declarationOf),
+    twin: "None"
+  }
+}
 
 type RootReader = (statement: ts.Statement) => O.Option<ReadonlyArray<Root>>
 
@@ -978,50 +1051,28 @@ export const readSource = (input: {
     return O.match(facetsOf({ imports, checker: context.checker })(declaration), {
       onNone: () => noFacets,
       onSome: (found): Facets => {
-        const call = dualCall({ imports, checker: context.checker })(
-          ts.isExportAssignment(declaration)
-            ? declaration.expression
-            : ts.isVariableDeclaration(declaration)
-              ? declaration.initializer
-              : undefined
-        )
-        const overloads =
-          O.isSome(call) && O.isSome(of.dual)
-            ? overloadsOf({ checker: context.checker, root: context.root, readSignature })({
-                name: of.dual.value.name,
-                nameNode,
-                file: declaration.getSourceFile(),
-                call: call.value,
-                range: of.dual.value.range
-              })
-            : A.empty<DocOverload.Encoded>()
-        const incomplete =
-          found.form === "Dual" &&
-          O.isSome(of.dual) &&
-          !A.every(["DataFirst", "DataLast"], (form) => A.some(overloads, (overload) => overload.form === form))
-        if (incomplete && O.isSome(of.dual)) {
-          const site = of.dual.value
-          const at = diagnostic("dual-overload")
-          diagnostics = Chunk.appendAll(
-            diagnostics,
-            Chunk.fromIterable([
-              ...(site.lead === null
-                ? [at(`${site.name}: The dual needs a shared block with a lead`)(site.range)]
-                : []),
-              at(`${site.name}: Declare the data-first and data-last overloads with their blocks`)(site.range)
-            ])
-          )
-        }
+        const call = dualCall({ imports, checker: context.checker })(valueExpression(declaration))
+        const overloads = O.match(O.all({ call, dual: of.dual }), {
+          onNone: () => A.empty<DocOverload.Encoded>(),
+          onSome: ({ call, dual }) =>
+            overloadsOf({ checker: context.checker, root: context.root, readSignature })({
+              name: dual.name,
+              nameNode,
+              file: declaration.getSourceFile(),
+              call,
+              range: dual.range
+            })
+        })
+        const incomplete = O.filter(of.dual, () => found.form === "Dual" && !bothForms(overloads))
+        if (O.isSome(incomplete))
+          diagnostics = Chunk.appendAll(diagnostics, Chunk.fromIterable(incompleteDual(incomplete.value)))
         const form: DocForm.Encoded =
-          found.form === "Dual" && (incomplete || O.isNone(of.dual)) ? "Function" : found.form
+          found.form === "Dual" && (O.isSome(incomplete) || O.isNone(of.dual)) ? "Function" : found.form
         return {
           form: O.some(form),
           role: found.role,
-          overloads: incomplete ? [] : overloads,
-          annotations:
-            form === "Schema" || form === "Class" || form === "Constant"
-              ? annotationsOf(imports)(declaration)
-              : O.none()
+          overloads: O.isSome(incomplete) ? [] : overloads,
+          annotations: A.contains(annotatedForms, form) ? annotationsOf(imports)(declaration) : O.none()
         }
       }
     })
@@ -1204,56 +1255,44 @@ export const readSource = (input: {
     }
   const overloaded = MutableHashSet.empty<string>()
   const moduleParts = moduleBlockOf(sourceFile)
-  A.forEach(sourceFile.statements, (statement) => {
-    if (ts.isExportDeclaration(statement)) {
-      const clause = statement.exportClause
-      if (clause === undefined) return
-      if (ts.isNamespaceExport(clause)) {
-        const block = read(declarationDoc(statement))
-        const api = make({
-          scope: "Namespace",
-          bucket: null,
-          apiName: clause.name.text,
-          localName: clause.name.text,
-          signature: statement.getText(),
-          parentApiName: null,
-          namespacePath: [clause.name.text],
-          memberPath: [],
-          sourcePath: ["namespaces", namespaceIndex],
-          range: rangeOf(statement),
-          block,
-          facets: { ...noFacets, form: O.some("Namespace") }
-        })
-        apis = Chunk.append(apis, api)
-        capture({ api, block, code: [statement] })
-        namespaceIndex += 1
-        return
-      }
-      // A name's block is written in the braces, or above the statement for every name it lists: read once.
-      const statementBlock = read(declarationDoc(statement))
-      A.forEach(clause.elements, (specifier) => {
-        const target = O.map(O.fromNullishOr(context.checker.getSymbolAtLocation(specifier.name)), (symbol) =>
-          (symbol.flags & ts.SymbolFlags.Alias) === 0 ? symbol : context.checker.getAliasedSymbol(symbol)
-        )
-        const typeOnly =
-          statement.isTypeOnly ||
-          specifier.isTypeOnly ||
-          O.exists(target, (symbol) => (symbol.flags & ts.SymbolFlags.Value) === 0)
-        const name = specifier.name.getText()
-        addRoot(statementBlock)({
-          name,
-          bucket: typeOnly ? "Type" : "Value",
-          nameNode: specifier.name,
-          docHost: specifier,
-          rangeNode: specifier,
-          membersHost: specifier,
-          codePrefix: `${statement.isTypeOnly}:${statement.moduleSpecifier?.getText() ?? ""}`,
-          declaration: O.flatMap(target, declarationOf),
-          twin: "None"
-        })
+  const addExports = (statement: ts.ExportDeclaration): void => {
+    const clause = statement.exportClause
+    if (clause === undefined) return
+    if (ts.isNamespaceExport(clause)) {
+      const block = read(declarationDoc(statement))
+      const api = make({
+        scope: "Namespace",
+        bucket: null,
+        apiName: clause.name.text,
+        localName: clause.name.text,
+        signature: statement.getText(),
+        parentApiName: null,
+        namespacePath: [clause.name.text],
+        memberPath: [],
+        sourcePath: ["namespaces", namespaceIndex],
+        range: rangeOf(statement),
+        block,
+        facets: { ...noFacets, form: O.some("Namespace") }
       })
+      apis = Chunk.append(apis, api)
+      capture({ api, block, code: [statement] })
+      namespaceIndex += 1
       return
     }
+    // A name's block is written in the braces, or above the statement for every name it lists: read once.
+    const statementBlock = read(declarationDoc(statement))
+    A.forEach(clause.elements, (specifier) =>
+      addRoot(statementBlock)(specifierRoot({ checker: context.checker, statement, specifier }))
+    )
+  }
+  // An overloaded function is one record, read from its first declaration: a later one repeats it.
+  const repeatsOverload = (statement: ts.Statement): boolean => {
+    if (!ts.isFunctionDeclaration(statement) || statement.name === undefined) return false
+    if (MutableHashSet.has(overloaded, statement.name.text)) return true
+    MutableHashSet.add(overloaded, statement.name.text)
+    return false
+  }
+  const addStatement = (statement: ts.Statement): void => {
     if (!isExported(statement) && !ts.isExportAssignment(statement)) return
     if (ts.isModuleDeclaration(statement)) {
       addNamespace({ node: statement, outer: [], sourcePath: ["namespaces", namespaceIndex] })
@@ -1264,13 +1303,12 @@ export const readSource = (input: {
       diagnostics = Chunk.append(diagnostics, diagnostic("enum")("Enums are not allowed")(rangeOf(statement)))
       return
     }
-    if (ts.isFunctionDeclaration(statement) && statement.name !== undefined) {
-      // An overloaded function is one record, read from its first declaration.
-      if (MutableHashSet.has(overloaded, statement.name.text)) return
-      MutableHashSet.add(overloaded, statement.name.text)
-    }
+    if (repeatsOverload(statement)) return
     A.forEach(rootsOf(statement), addRoot(read(declarationDoc(statement))))
-  })
+  }
+  A.forEach(sourceFile.statements, (statement) =>
+    ts.isExportDeclaration(statement) ? addExports(statement) : addStatement(statement)
+  )
   const memberDiagnostics = memberOverloads({
     file: context.file,
     source: sourceFile,
