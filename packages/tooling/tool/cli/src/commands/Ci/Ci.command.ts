@@ -22,6 +22,8 @@
  * - `ci leftovers [--remove] [--legacy-in <folder>]…`: what the publication check left, and its removal.
  * - `ci census [--since <instant>] [--until <instant>] [--json]`: a census of `ci.yml`'s runs in a window, their wait
  *   for a runner and their work.
+ * - `ci census-pulls [--since <instant>] [--until <instant>] [--json]`: runs and billed job-minutes for each merged pull
+ *   request, and the time from a push to both required gates by class of change.
  *
  * @packageDocumentation
  */
@@ -39,6 +41,7 @@ import * as Flag from "effect/cli/Flag"
 import { example } from "../../Door.data.ts"
 import { ProcessTable } from "../Check/ProcessTable.service.ts"
 import { ciCensusCommand } from "./Census.command.ts"
+import { ciCensusPullsCommand } from "./CensusPulls.command.ts"
 import {
   ledgerBaseStep,
   maskDeployEmails,
@@ -348,7 +351,8 @@ export const ciSteps = A.make(
   ciPrePushCommand,
   ciPreflightCommand,
   ciLeftoversCommand,
-  ciCensusCommand
+  ciCensusCommand,
+  ciCensusPullsCommand
 )
 
 /**
