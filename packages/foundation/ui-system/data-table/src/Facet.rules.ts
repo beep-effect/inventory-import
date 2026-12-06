@@ -248,6 +248,7 @@ export const facetValues: {
    * import * as O from "effect/Option"
    * import * as Result from "effect/Result"
    * import * as S from "effect/Schema"
+   * import { readerTags } from "@beep/locale/LocaleTag"
    * import { Facet, FacetRequest } from "@beep/table-schema/Facet"
    * import { PropertyApiName } from "@beep/table-schema/Identifier"
    * import { TableQuery } from "@beep/table-schema/TableQuery"
@@ -263,7 +264,7 @@ export const facetValues: {
    * ]
    * const request = FacetRequest.cases.Values.make({ property: PropertyApiName.make("unit"), limit: 1 })
    * const facet = Result.flatMap(metadata, (found) =>
-   *   pipe({ rows, metadata: found, options: { locale: "en", search: [] } }, facetValues(TableQuery.empty, request))
+   *   pipe({ rows, metadata: found, options: { locale: readerTags.english, search: [] } }, facetValues(TableQuery.empty, request))
    * )
    * pipe(facet, Result.getSuccess, O.filter(Facet.guards.Values), O.map((found) => found.truncated)) // => O.some(true)
    * ```
@@ -280,6 +281,7 @@ export const facetValues: {
    * import * as O from "effect/Option"
    * import * as Result from "effect/Result"
    * import * as S from "effect/Schema"
+   * import { readerTags } from "@beep/locale/LocaleTag"
    * import { Facet, FacetRequest } from "@beep/table-schema/Facet"
    * import { PropertyApiName } from "@beep/table-schema/Identifier"
    * import { TableQuery } from "@beep/table-schema/TableQuery"
@@ -296,7 +298,7 @@ export const facetValues: {
    * ]
    * const request = FacetRequest.cases.Values.make({ property: PropertyApiName.make("unit") })
    * const facet = Result.flatMap(metadata, (found) =>
-   *   facetValues({ rows, metadata: found, options: { locale: "en", search: [] } }, TableQuery.empty, request)
+   *   facetValues({ rows, metadata: found, options: { locale: readerTags.english, search: [] } }, TableQuery.empty, request)
    * )
    * pipe(
    *   facet,
@@ -394,6 +396,7 @@ export const facetBounds: {
    * import * as O from "effect/Option"
    * import * as Result from "effect/Result"
    * import * as S from "effect/Schema"
+   * import { readerTags } from "@beep/locale/LocaleTag"
    * import { Facet } from "@beep/table-schema/Facet"
    * import { PropertyApiName } from "@beep/table-schema/Identifier"
    * import { TableQuery } from "@beep/table-schema/TableQuery"
@@ -408,7 +411,7 @@ export const facetBounds: {
    *   { sku: "B", unit: "" }
    * ]
    * const bounds = Result.flatMap(metadata, (found) =>
-   *   pipe({ rows, metadata: found, options: { locale: "en", search: [] } }, facetBounds(TableQuery.empty, PropertyApiName.make("unit")))
+   *   pipe({ rows, metadata: found, options: { locale: readerTags.english, search: [] } }, facetBounds(TableQuery.empty, PropertyApiName.make("unit")))
    * )
    * pipe(bounds, Result.getSuccess, O.filter(Facet.guards.Bounds), O.map((found) => [found.blank, O.isNone(found.min)])) // => O.some([2, true])
    * ```
@@ -424,6 +427,7 @@ export const facetBounds: {
    * import * as O from "effect/Option"
    * import * as Result from "effect/Result"
    * import * as S from "effect/Schema"
+   * import { readerTags } from "@beep/locale/LocaleTag"
    * import { Facet } from "@beep/table-schema/Facet"
    * import { PropertyApiName } from "@beep/table-schema/Identifier"
    * import { TableQuery } from "@beep/table-schema/TableQuery"
@@ -438,7 +442,7 @@ export const facetBounds: {
    *   { sku: "B", unit: "BX" }
    * ]
    * const bounds = Result.flatMap(metadata, (found) =>
-   *   facetBounds({ rows, metadata: found, options: { locale: "en", search: [] } }, TableQuery.empty, PropertyApiName.make("unit"))
+   *   facetBounds({ rows, metadata: found, options: { locale: readerTags.english, search: [] } }, TableQuery.empty, PropertyApiName.make("unit"))
    * )
    * pipe(bounds, Result.getSuccess, O.filter(Facet.guards.Bounds), O.map((found) => O.isSome(found.min) && O.isSome(found.max))) // => O.some(true)
    * ```

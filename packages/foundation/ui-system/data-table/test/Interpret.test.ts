@@ -10,6 +10,7 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import type { LocaleTag } from "@beep/locale/LocaleTag"
 import { readerTags } from "@beep/locale/LocaleTag"
 import * as DataType from "@beep/table-schema/DataType"
 import { PropertyTypeKind } from "@beep/table-schema/DataTypeValues"
@@ -317,13 +318,13 @@ const item = (fields: Partial<Item>): Item => ({
 
 const day = S.decodeOption(DateValue)
 
-const itemOptions = (locale: string): HeldOptions<Item> => ({
+const itemOptions = (locale: LocaleTag): HeldOptions<Item> => ({
   locale,
   search: [searchColumn({ reader: items.properties.name }), searchColumn({ reader: items.properties.note })]
 })
 
 const runIn =
-  (locale: string) =>
+  (locale: LocaleTag) =>
   (query: TableQuery, rows: ReadonlyArray<Item>): ReadonlyArray<Item> =>
     Result.getOrThrow(interpret(query, rows, items, itemOptions(locale))).rows
 const run = runIn(readerTags.english)
@@ -383,7 +384,7 @@ describe("a column of codes", () => {
   // Stored codes whose words order differently from the codes: "Zinc" reads "anode", "Apple" reads "pome".
   const words: Readonly<Record<string, string>> = { Zinc: "anode", Apple: "pome", Mango: "drupe" }
   const say = (value: unknown) => O.fromUndefinedOr(typeof value === "string" ? words[value] : undefined)
-  const withWords = (locale: string): HeldOptions<Item> => ({
+  const withWords = (locale: LocaleTag): HeldOptions<Item> => ({
     ...itemOptions(locale),
     words: [{ property: "note", say }]
   })

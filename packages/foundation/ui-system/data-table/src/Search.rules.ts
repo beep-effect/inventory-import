@@ -11,6 +11,7 @@ import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Str from "effect/String"
 
+import type { LocaleTag } from "@beep/locale/LocaleTag"
 import { PropertyType } from "@beep/table-schema/Property"
 
 import type { Metadata, PropertyReader } from "./Metadata.rules.ts"
@@ -34,7 +35,7 @@ import { saidOf } from "./Said.rules.ts"
  *
  * @category converting
  */
-export const fold = (locale: string): ((text: string) => string) =>
+export const fold = (locale: LocaleTag): ((text: string) => string) =>
   flow(Str.normalize("NFD"), Str.replace(/\p{M}/gu, ""), Str.toLocaleLowerCase(locale))
 
 /**
@@ -55,7 +56,7 @@ export const wordsOf: {
    * pipe("  Crème  Brûlée ", wordsOf("en")) // => ["creme", "brulee"]
    * ```
    */
-  (locale: string): (text: string) => ReadonlyArray<string>
+  (locale: LocaleTag): (text: string) => ReadonlyArray<string>
   /**
    * Data-first: the typed text and the locale.
    *
@@ -67,8 +68,8 @@ export const wordsOf: {
    * wordsOf("   ", "en") // => []
    * ```
    */
-  (text: string, locale: string): ReadonlyArray<string>
-} = dual(2, (text: string, locale: string): ReadonlyArray<string> =>
+  (text: string, locale: LocaleTag): ReadonlyArray<string>
+} = dual(2, (text: string, locale: LocaleTag): ReadonlyArray<string> =>
   pipe(text, Str.split(/\s+/u), A.filter(Str.isNonEmpty), A.map(fold(locale)))
 )
 
@@ -130,7 +131,7 @@ export const matchesSearch: {
    */
   <Row>(
     columns: ReadonlyArray<SearchColumn<Row>>,
-    locale: string
+    locale: LocaleTag
   ): (words: ReadonlyArray<string>) => (row: Row) => boolean
   /**
    * Data-first: the words, the searched columns and the locale; the answer reads one row.
@@ -147,13 +148,17 @@ export const matchesSearch: {
    * matches({ name: "Crème brûlée" }) // => false
    * ```
    */
-  <Row>(words: ReadonlyArray<string>, columns: ReadonlyArray<SearchColumn<Row>>, locale: string): (row: Row) => boolean
+  <Row>(
+    words: ReadonlyArray<string>,
+    columns: ReadonlyArray<SearchColumn<Row>>,
+    locale: LocaleTag
+  ): (row: Row) => boolean
 } = dual(
   3,
   <Row>(
     words: ReadonlyArray<string>,
     columns: ReadonlyArray<SearchColumn<Row>>,
-    locale: string
+    locale: LocaleTag
   ): ((row: Row) => boolean) => {
     if (A.isReadonlyArrayEmpty(words)) {
       return () => true

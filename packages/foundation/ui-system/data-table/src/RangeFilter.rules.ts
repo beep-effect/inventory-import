@@ -14,6 +14,8 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import type { LocaleTag } from "@beep/locale/LocaleTag"
+
 import { isBlankText } from "./Text.rules.ts"
 import { RangeBoxText } from "./values/BoundsDraft.value.ts"
 
@@ -343,9 +345,9 @@ export const dayOfDate = (date: Date): string => {
 // the month in full, day and year, as today's Items button writes it: "January 3, 2024" in English (decision
 // a-picked-days-month-is-written-in-full). Text that is not a day reads as written.
 const dayInSentence: {
-  (locale: string): (day: string) => string
-  (day: string, locale: string): string
-} = dual(2, (day: string, locale: string): string =>
+  (locale: LocaleTag): (day: string) => string
+  (day: string, locale: LocaleTag): string
+} = dual(2, (day: string, locale: LocaleTag): string =>
   dateOfDay(day).pipe(
     O.flatMap(() => DateTime.make(`${day}T00:00:00.000Z`)),
     O.match({
@@ -378,7 +380,7 @@ export const daysLabel: {
    * pipe("2024-01-03", daysLabel(O.none(), "en")) // => "January 3, 2024"
    * ```
    */
-  (to: O.Option<string>, locale: string): (from: string) => string
+  (to: O.Option<string>, locale: LocaleTag): (from: string) => string
   /**
    * Data-first: the first day, the last day and the locale.
    *
@@ -391,8 +393,8 @@ export const daysLabel: {
    * daysLabel("2024-01-03", O.some("2024-02-01"), "en") // => "January 3, 2024 - February 1, 2024"
    * ```
    */
-  (from: string, to: O.Option<string>, locale: string): string
-} = dual(3, (from: string, to: O.Option<string>, locale: string): string =>
+  (from: string, to: O.Option<string>, locale: LocaleTag): string
+} = dual(3, (from: string, to: O.Option<string>, locale: LocaleTag): string =>
   to.pipe(
     O.filter((last) => last !== from),
     O.match({

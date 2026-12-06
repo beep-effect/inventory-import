@@ -15,6 +15,7 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { readerTags } from "@beep/locale/LocaleTag"
 import type { ConditionKind, ConditionOperator, Join } from "@beep/table-schema/Condition"
 import {
   Condition,
@@ -2336,7 +2337,7 @@ const isOneValue = S.is(OneValueOperator)
 const isTwoValue = S.is(TwoValueOperator)
 
 // Whether a range's two read ends are in order (a start equal to its end is one value). A range is offered only on
-// numbers and days, which no language orders differently, so no locale is asked for. Ends the codec cannot read are
+// numbers and days, which no language orders differently, so English serves. Ends the codec cannot read are
 // left to the interpreter, which refuses them.
 const inOrder: {
   (from: ScalarValue, to: ScalarValue): (column: { readonly property: PropertyDescription }) => boolean
@@ -2344,7 +2345,7 @@ const inOrder: {
 } = dual(3, (column: { readonly property: PropertyDescription }, from: ScalarValue, to: ScalarValue): boolean => {
   const type = column.property.definition.dataType
   const decode = S.decodeUnknownResult(operandCodec(type))
-  return O.match(sortable(operandType(type), "und"), {
+  return O.match(sortable(operandType(type), readerTags.english), {
     onNone: () => true,
     onSome: (scalar) =>
       Result.match(Result.all([decode(from), decode(to)]), {

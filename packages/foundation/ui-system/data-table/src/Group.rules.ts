@@ -166,6 +166,7 @@ export const levelReader: {
    * import { pipe } from "effect/Function"
    * import * as Result from "effect/Result"
    * import * as S from "effect/Schema"
+   * import { readerTags } from "@beep/locale/LocaleTag"
    * import { GroupLevel } from "@beep/table-schema/Group"
    * import { PropertyApiName } from "@beep/table-schema/Identifier"
    * import { levelReader } from "@inventory/data-table/Group.rules"
@@ -176,7 +177,7 @@ export const levelReader: {
    * const metadata = Metadata.fromSchema(Item, ValueTypes.empty, { primaryKey: "sku", titleProperty: "unit" })
    * const level = GroupLevel.make({ property: PropertyApiName.make("colour") })
    * Result.map(metadata, (found) =>
-   *   Result.isFailure(pipe({ rows: [], metadata: found, options: { locale: "en", search: [] } }, levelReader(level)))
+   *   Result.isFailure(pipe({ rows: [], metadata: found, options: { locale: readerTags.english, search: [] } }, levelReader(level)))
    * ) // => Result.succeed(true)
    * ```
    */
@@ -191,6 +192,7 @@ export const levelReader: {
    * import * as O from "effect/Option"
    * import * as Result from "effect/Result"
    * import * as S from "effect/Schema"
+   * import { readerTags } from "@beep/locale/LocaleTag"
    * import { GroupLevel } from "@beep/table-schema/Group"
    * import { PropertyApiName } from "@beep/table-schema/Identifier"
    * import { levelReader } from "@inventory/data-table/Group.rules"
@@ -201,7 +203,7 @@ export const levelReader: {
    * const metadata = Metadata.fromSchema(Item, ValueTypes.empty, { primaryKey: "sku", titleProperty: "unit" })
    * const level = GroupLevel.make({ property: PropertyApiName.make("unit") })
    * const reader = Result.flatMap(metadata, (found) =>
-   *   levelReader({ rows: [], metadata: found, options: { locale: "en", search: [] } }, level)
+   *   levelReader({ rows: [], metadata: found, options: { locale: readerTags.english, search: [] } }, level)
    * )
    * pipe(reader, Result.getSuccess, O.map((found) => found.property)) // => O.some("unit")
    * ```
@@ -368,6 +370,7 @@ export const groupTree: {
    * import * as O from "effect/Option"
    * import * as Result from "effect/Result"
    * import * as S from "effect/Schema"
+   * import { readerTags } from "@beep/locale/LocaleTag"
    * import { GroupLevel } from "@beep/table-schema/Group"
    * import { PropertyApiName } from "@beep/table-schema/Identifier"
    * import { groupTree, levelReader } from "@inventory/data-table/Group.rules"
@@ -383,7 +386,7 @@ export const groupTree: {
    * ]
    * const level = GroupLevel.make({ property: PropertyApiName.make("unit") })
    * const tree = Result.flatMap(metadata, (found) =>
-   *   Result.flatMap(levelReader({ rows, metadata: found, options: { locale: "en", search: [] } }, level), (reader) =>
+   *   Result.flatMap(levelReader({ rows, metadata: found, options: { locale: readerTags.english, search: [] } }, level), (reader) =>
    *     groupTree(rows, [reader], () => Result.succeed([]), (row) => row.sku)
    *   )
    * )

@@ -12,6 +12,7 @@ import * as Result from "effect/Result"
 import * as Stream from "effect/Stream"
 
 import { itemsDerived } from "./ItemsDerived.data.ts"
+import { readerTags } from "@beep/locale/LocaleTag"
 import * as FilterModel from "@beep/table-schema/Filter"
 import * as FilterBehavior from "@beep/table-schema/FilterBehavior"
 import { PropertyApiName } from "@beep/table-schema/Identifier"
@@ -26,7 +27,7 @@ const metadata = Result.getOrThrow(itemsMetadata)
 
 // The search reads the items table's text columns as shown (the name, the SKU, the category in the catalog's words, the
 // unit and the tags), as decisions/2026-12-04-search-reads-the-text-columns-as-shown.md says.
-const options = { locale: "en", search: itemsSearch, words: itemsWords }
+const options = { locale: readerTags.english, search: itemsSearch, words: itemsWords }
 
 const key = (property: string, direction: "Asc" | "Desc") =>
   PropertyOrdering.make({ property: PropertyApiName.make(property), direction: O.some(direction) })

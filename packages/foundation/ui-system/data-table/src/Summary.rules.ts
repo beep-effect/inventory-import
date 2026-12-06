@@ -173,6 +173,7 @@ export const summarize: {
    * import * as O from "effect/Option"
    * import * as Result from "effect/Result"
    * import * as S from "effect/Schema"
+   * import { readerTags } from "@beep/locale/LocaleTag"
    * import * as FilterBehavior from "@beep/table-schema/FilterBehavior"
    * import { TableQuery } from "@beep/table-schema/TableQuery"
    * import { SummaryRequest } from "@beep/table-schema/Totals"
@@ -193,7 +194,7 @@ export const summarize: {
    *   metadata,
    *   Result.getSuccess,
    *   O.flatMap((found) =>
-   *     pipe({ rows, metadata: found, options: { locale: "en", search: [] } }, summarize(query, request), Result.getSuccess)
+   *     pipe({ rows, metadata: found, options: { locale: readerTags.english, search: [] } }, summarize(query, request), Result.getSuccess)
    *   ),
    *   O.map((summary) => summary.rows)
    * ) // => O.some(1)
@@ -210,6 +211,7 @@ export const summarize: {
    * import * as O from "effect/Option"
    * import * as Result from "effect/Result"
    * import * as S from "effect/Schema"
+   * import { readerTags } from "@beep/locale/LocaleTag"
    * import { TableQuery } from "@beep/table-schema/TableQuery"
    * import { SummaryRequest } from "@beep/table-schema/Totals"
    * import { Metadata } from "@inventory/data-table/Metadata.rules"
@@ -228,7 +230,7 @@ export const summarize: {
    *   Result.getSuccess,
    *   O.flatMap((found) =>
    *     Result.getSuccess(
-   *       summarize({ rows, metadata: found, options: { locale: "en", search: [] } }, TableQuery.empty, request)
+   *       summarize({ rows, metadata: found, options: { locale: readerTags.english, search: [] } }, TableQuery.empty, request)
    *     )
    *   ),
    *   O.map((summary) => summary.rows)

@@ -19,6 +19,7 @@ import { CalendarIcon, ChevronsUpDown, GripVertical, ListFilter, Trash2 } from "
 import * as React from "react"
 
 import * as English from "@beep/locale/English"
+import type { LocaleTag } from "@beep/locale/LocaleTag"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import type { ConditionOperator, Join } from "@beep/table-schema/Condition"
 import { ConditionKind, NoValueOperator, SeveralValueOperator, TwoValueOperator } from "@beep/table-schema/Condition"
@@ -118,7 +119,7 @@ export interface DataTableFilterMenuProps {
   readonly rows: ReadonlyArray<FilterMenuRow>
   readonly join: Join
   /** The reader's language as an Intl locale: a picked day reads in its words on the filter's button. */
-  readonly locale: string
+  readonly locale: LocaleTag
   readonly disabled?: boolean
   readonly align?: "start" | "center" | "end"
   readonly onAdd: () => void
@@ -270,7 +271,7 @@ interface DataTableFilterItemProps {
   readonly filterItemId: string
   readonly joinOperator: Join
   readonly columns: ReadonlyArray<FilterMenuColumn>
-  readonly locale: string
+  readonly locale: LocaleTag
   readonly onJoinOperatorChange: (value: Join) => void
   readonly onFilterUpdate: {
     (draft: RowDraft): (key: string) => void
@@ -584,7 +585,7 @@ function FilterOperatorSelector({
 interface FilterValueInputProps extends FilterSelectorProps {
   readonly draft: RowDraft
   readonly column: FilterMenuColumn
-  readonly locale: string
+  readonly locale: LocaleTag
   readonly inputId: string
 }
 

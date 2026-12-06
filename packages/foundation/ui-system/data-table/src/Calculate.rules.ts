@@ -17,6 +17,7 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import type { LocaleTag } from "@beep/locale/LocaleTag"
 import { CalendarDay } from "@beep/schema/LocalDate"
 import type { PropertyTypeKind } from "@beep/table-schema/DataTypeValues"
 import { PropertyType } from "@beep/table-schema/Property"
@@ -45,7 +46,7 @@ export interface TotalCell {
 export interface TotalColumn {
   readonly type: PropertyType
   readonly readsUnit: boolean
-  readonly locale: string
+  readonly locale: LocaleTag
 }
 
 // -----------------------------------------------------------------------------
@@ -417,9 +418,9 @@ const fieldOf: {
 // Whether two values of a type are the same: a scalar by its data type's equality (1.5 and 1.50 are one decimal, two
 // instants at the same time one instant), a group of fields field by field, a list element by element.
 const equalsOf: {
-  (locale: string): (type: PropertyType) => (self: unknown, that: unknown) => boolean
-  (type: PropertyType, locale: string): (self: unknown, that: unknown) => boolean
-} = dual(2, (type: PropertyType, locale: string): ((self: unknown, that: unknown) => boolean) =>
+  (locale: LocaleTag): (type: PropertyType) => (self: unknown, that: unknown) => boolean
+  (type: PropertyType, locale: LocaleTag): (self: unknown, that: unknown) => boolean
+} = dual(2, (type: PropertyType, locale: LocaleTag): ((self: unknown, that: unknown) => boolean) =>
   PropertyType.matchOrElse(
     type,
     {
@@ -519,10 +520,11 @@ export const calculate: {
    * ```ts
    * import { pipe } from "effect/Function"
    * import * as O from "effect/Option"
+   * import { readerTags } from "@beep/locale/LocaleTag"
    * import { IntegerType } from "@beep/table-schema/DataType"
    * import { calculate } from "@inventory/data-table/Calculate.rules"
    *
-   * const column = { type: IntegerType.make({}), readsUnit: false, locale: "en" }
+   * const column = { type: IntegerType.make({}), readsUnit: false, locale: readerTags.english }
    * const cells = [
    *   { value: O.some(4), unit: O.none() },
    *   { value: O.none(), unit: O.none() },
@@ -539,10 +541,11 @@ export const calculate: {
    *
    * ```ts
    * import * as O from "effect/Option"
+   * import { readerTags } from "@beep/locale/LocaleTag"
    * import { IntegerType } from "@beep/table-schema/DataType"
    * import { calculate } from "@inventory/data-table/Calculate.rules"
    *
-   * const column = { type: IntegerType.make({}), readsUnit: true, locale: "en" }
+   * const column = { type: IntegerType.make({}), readsUnit: true, locale: readerTags.english }
    * const cells = [
    *   { value: O.some(4), unit: O.some("kg") },
    *   { value: O.some(6), unit: O.some("lb") }

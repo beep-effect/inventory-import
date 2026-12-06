@@ -13,6 +13,7 @@ import * as Result from "effect/Result"
 import * as Stream from "effect/Stream"
 
 import { itemsDerived } from "../ItemsDerived.data.ts"
+import { readerTags } from "@beep/locale/LocaleTag"
 import * as Filter from "@beep/table-schema/FilterBehavior"
 import { PropertyApiName } from "@beep/table-schema/Identifier"
 import { itemsMetadata, itemsSearch, itemsWords } from "../DataTable.data.tsx"
@@ -26,7 +27,7 @@ import { TableQuery } from "@beep/table-schema/TableQuery"
 import { TableSource } from "@inventory/data-table/TableSource.rules"
 
 const metadata = Result.getOrThrow(itemsMetadata)
-const options = { locale: "en", search: itemsSearch, words: itemsWords }
+const options = { locale: readerTags.english, search: itemsSearch, words: itemsWords }
 const name = PropertyApiName.make
 
 const messyRows = Effect.flatMap(ScratchItemsApi.clientInProcess, (api) =>

@@ -15,6 +15,7 @@ import * as TestClock from "effect/testing/TestClock"
 
 import { itemsMetadata, itemsSearch, itemsTable, itemsWords } from "./DataTable.data.tsx"
 import { itemsDerived } from "./ItemsDerived.data.ts"
+import { readerTags } from "@beep/locale/LocaleTag"
 import { PropertyApiName } from "@beep/table-schema/Identifier"
 import { ScratchItemsApi, scratchItemsLayer } from "./source/ScratchItems.layer.ts"
 import { ItemSample } from "./source/ScratchItems.query.ts"
@@ -31,7 +32,7 @@ import { SummaryRequest } from "@beep/table-schema/Totals"
 
 const metadata = Result.getOrThrow(itemsMetadata)
 const table = Result.getOrThrow(itemsTable)
-const options = { locale: "en", search: itemsSearch, words: itemsWords }
+const options = { locale: readerTags.english, search: itemsSearch, words: itemsWords }
 const addressOptions = { prefix: "", columns: table.columns }
 
 const messyRows = Effect.flatMap(ScratchItemsApi.clientInProcess, (api) =>

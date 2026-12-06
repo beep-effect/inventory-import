@@ -15,6 +15,8 @@ import { CalendarIcon, XCircle } from "lucide-react"
 import type * as React from "react"
 import type { DateRange } from "react-day-picker"
 
+import type { LocaleTag } from "@beep/locale/LocaleTag"
+
 import { Button } from "@inventory/ui/components/button"
 import { Calendar } from "@inventory/ui/components/calendar"
 import { useDirection } from "@inventory/ui/components/direction"
@@ -41,7 +43,7 @@ export interface ChosenDays {
 export interface DataTableDateFilterProps {
   readonly title: string
   /** The reader's language as an Intl locale: the chosen days read in its words on the button. */
-  readonly locale: string
+  readonly locale: LocaleTag
   /** A first and a last day (today's `multiple`), or one day. */
   readonly multiple: boolean
   readonly value: O.Option<ChosenDays>

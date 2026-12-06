@@ -19,6 +19,7 @@ import * as ReactDOMServer from "react-dom/server"
 
 import { itemsMetadata, itemsSearch, itemsTable, itemsWords } from "./DataTable.data.tsx"
 import { itemsDerived } from "./ItemsDerived.data.ts"
+import { readerTags } from "@beep/locale/LocaleTag"
 import * as Filter from "@beep/table-schema/FilterBehavior"
 import { PropertyApiName } from "@beep/table-schema/Identifier"
 import { ScratchItemsApi, scratchItemsLayer } from "./source/ScratchItems.layer.ts"
@@ -38,7 +39,7 @@ const textOf = (element: React.ReactElement): string =>
 
 const metadata = Result.getOrThrow(itemsMetadata)
 const table = Result.getOrThrow(itemsTable)
-const options = { locale: "en", search: itemsSearch, words: itemsWords }
+const options = { locale: readerTags.english, search: itemsSearch, words: itemsWords }
 
 const messyRows = Effect.flatMap(ScratchItemsApi.clientInProcess, (api) =>
   api.ScratchItems.entries({ sample: ItemSample.Enum.Messy }).pipe(Stream.runCollect, Effect.map(A.map(itemsDerived.row)))

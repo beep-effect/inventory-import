@@ -10,12 +10,14 @@ import * as BigDecimal from "effect/BigDecimal"
 import * as DateTime from "effect/DateTime"
 import type * as Equivalence from "effect/Equivalence"
 import { dual } from "effect/Function"
-import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
 import * as Str from "effect/String"
 
+import * as Formatters from "@beep/locale/Formatters"
+import type { LocaleTag } from "@beep/locale/LocaleTag"
+import { Reader } from "@beep/locale/Reader"
 import type { SharedValueKind } from "@beep/table-schema/DataTypeValues"
 import type { PropertyOrdering } from "@beep/table-schema/Ordering"
 import { orderable } from "@beep/table-schema/OrderingPolicy"
@@ -27,9 +29,9 @@ import type { ResolvedColumn } from "./Resolve.rules.ts"
 import { saidOf } from "./Said.rules.ts"
 
 /**
- * Text in the person's language (decision text-sorts-in-the-persons-language): one collator, letters compared without
- * case or accents (base sensitivity), the digits in a name read as numbers, so "Item 2" comes before "Item 10". The
- * one function that builds it.
+ * Text in the person's language (decision text-sorts-in-the-persons-language): the reader's sort order from
+ * `@beep/locale`, letters compared without case or accents, the digits in a name read as numbers, so "Item 2" comes
+ * before "Item 10".
  *
  * **Example** (Order names as a person reads them)
  *
@@ -42,10 +44,8 @@ import { saidOf } from "./Said.rules.ts"
  *
  * @category getters
  */
-export const textOrder = (locale: string): Order.Order<string> => {
-  const collator = new Intl.Collator(locale, { sensitivity: "base", numeric: true })
-  return Order.make((self, that) => Num.sign(collator.compare(self, that)))
-}
+export const textOrder = (locale: LocaleTag): Order.Order<string> =>
+  Formatters.make(Reader.make({ tag: locale, zone: DateTime.zoneMakeNamedUnsafe("UTC") })).sortOrder
 
 // A sort puts No before Yes ascending, as a spreadsheet sorts FALSE before TRUE, and Yes first descending
 // (decision a-yes-group-comes-first-and-a-sort-puts-no-first). Groups take the other order: `groupOrder`.
@@ -83,7 +83,7 @@ const same: {
 // The order and equality of each scalar data type over its decoded values. A decimal is never read as a float, a long
 // is a bigint, a day compares as its `YYYY-MM-DD` text, an instant by its time; text orders in the person's language
 // and is equal only when it is the same text (a code).
-const scalars = (locale: string): { readonly [T in SharedValueKind]: Scalar } => ({
+const scalars = (locale: LocaleTag): { readonly [T in SharedValueKind]: Scalar } => ({
   Boolean: scalar(isValue.Boolean, booleanOrder, same),
   Byte: scalar(isValue.Byte, Order.Number, same),
   Short: scalar(isValue.Short, Order.Number, same),
@@ -119,7 +119,7 @@ export const sortable: {
    * pipe(ArrayType.make({ elementType: StringType.make({}) }), sortable("en"), O.isNone) // => true
    * ```
    */
-  (locale: string): (type: PropertyType) => O.Option<Scalar>
+  (locale: LocaleTag): (type: PropertyType) => O.Option<Scalar>
   /**
    * Data-first: the property type and the person's language.
    *
@@ -133,8 +133,8 @@ export const sortable: {
    * O.map(sortable(IntegerType.make({}), "en"), (scalar) => scalar.equals(2, 2)) // => O.some(true)
    * ```
    */
-  (type: PropertyType, locale: string): O.Option<Scalar>
-} = dual(2, (type: PropertyType, locale: string): O.Option<Scalar> =>
+  (type: PropertyType, locale: LocaleTag): O.Option<Scalar>
+} = dual(2, (type: PropertyType, locale: LocaleTag): O.Option<Scalar> =>
   PropertyType.guards.Array(type) || PropertyType.guards.Struct(type) || !orderable[type.type]
     ? O.none()
     : O.some(scalars(locale)[type.type])
@@ -160,7 +160,7 @@ export const valueOrder: {
    * pipe(IntegerType.make({}), valueOrder("en"), O.map((order) => order(1, 2))) // => O.some(-1)
    * ```
    */
-  (locale: string): (type: PropertyType) => O.Option<Order.Order<unknown>>
+  (locale: LocaleTag): (type: PropertyType) => O.Option<Order.Order<unknown>>
   /**
    * Data-first: the property type and the person's language.
    *
@@ -175,8 +175,8 @@ export const valueOrder: {
    * O.isNone(valueOrder(ArrayType.make({ elementType: StringType.make({}) }), "en")) // => true
    * ```
    */
-  (type: PropertyType, locale: string): O.Option<Order.Order<unknown>>
-} = dual(2, (type: PropertyType, locale: string): O.Option<Order.Order<unknown>> =>
+  (type: PropertyType, locale: LocaleTag): O.Option<Order.Order<unknown>>
+} = dual(2, (type: PropertyType, locale: LocaleTag): O.Option<Order.Order<unknown>> =>
   O.map(sortable(type, locale), (found) => found.order)
 )
 
@@ -251,7 +251,7 @@ export interface CodeWords {
  * @category models
  */
 export interface OrderReading {
-  readonly locale: string
+  readonly locale: LocaleTag
   readonly words?: ReadonlyArray<CodeWords> | undefined
 }
 

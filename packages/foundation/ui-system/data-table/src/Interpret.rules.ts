@@ -10,6 +10,7 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 
+import type { LocaleTag } from "@beep/locale/LocaleTag"
 import { checkOrdering } from "@beep/table-schema/OrderingPolicy"
 import { QueryRefused } from "@beep/table-schema/QueryRefused"
 import type { TableQuery } from "@beep/table-schema/TableQuery"
@@ -40,7 +41,7 @@ export interface TableRows<Row> {
  * @category models
  */
 export interface HeldOptions<Row> {
-  readonly locale: string
+  readonly locale: LocaleTag
   readonly search: ReadonlyArray<SearchColumn<Row>>
   readonly words?: ReadonlyArray<CodeWords> | undefined
 }

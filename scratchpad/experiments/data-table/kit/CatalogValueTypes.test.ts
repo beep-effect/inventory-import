@@ -11,6 +11,7 @@ import { IsoDate } from "@inventory/catalog-contract/Item/values/IsoDate.value"
 import type * as React from "react"
 import * as ReactDOMServer from "react-dom/server"
 
+import { readerTags } from "@beep/locale/LocaleTag"
 import * as Filter from "@beep/table-schema/FilterBehavior"
 import { PropertyApiName } from "@beep/table-schema/Identifier"
 import { PropertyOrdering } from "@beep/table-schema/Ordering"
@@ -55,7 +56,7 @@ const said = (drawn: Drawn): string =>
     Shown: ({ element }) => textOf(element)
   })
 
-const options = { locale: "en", search: [] }
+const options = { locale: readerTags.english, search: [] }
 const codesOf = (query: TableQuery) =>
   A.map(Result.getOrThrow(interpret(query, deliveries, metadata, options)).rows, (row) => row.code)
 const byArrival = TableQuery.make({

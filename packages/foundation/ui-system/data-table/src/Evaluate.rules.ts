@@ -13,6 +13,7 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import type { LocaleTag } from "@beep/locale/LocaleTag"
 import type { ObjectFilter } from "@beep/table-schema/Filter"
 import { And, Not, Or, PropertyFilter } from "@beep/table-schema/Filter"
 import { foldFilter } from "@beep/table-schema/FilterBehavior"
@@ -184,9 +185,9 @@ type Compare = {
 // the decision "text sorts in the persons language" decides the sort only, and the filter's orderings are
 // assumed to follow it.
 const textTest: {
-  (test: (value: string, operand: string) => boolean): (locale: string) => Compare
-  (locale: string, test: (value: string, operand: string) => boolean): Compare
-} = dual(2, (locale: string, test: (value: string, operand: string) => boolean): Compare =>
+  (test: (value: string, operand: string) => boolean): (locale: LocaleTag) => Compare
+  (locale: LocaleTag, test: (value: string, operand: string) => boolean): Compare
+} = dual(2, (locale: LocaleTag, test: (value: string, operand: string) => boolean): Compare =>
   dual(
     2,
     (candidate: unknown, operand: unknown): boolean =>
@@ -196,9 +197,9 @@ const textTest: {
 
 // One leaf's test of one non-blank value of the row against one decoded operand.
 const comparisonOf: {
-  (scalar: Scalar, locale: string): (leaf: PropertyFilter) => Compare
-  (leaf: PropertyFilter, scalar: Scalar, locale: string): Compare
-} = dual(3, (leaf: PropertyFilter, scalar: Scalar, locale: string): Compare => {
+  (scalar: Scalar, locale: LocaleTag): (leaf: PropertyFilter) => Compare
+  (leaf: PropertyFilter, scalar: Scalar, locale: LocaleTag): Compare
+} = dual(3, (leaf: PropertyFilter, scalar: Scalar, locale: LocaleTag): Compare => {
   const order = (holds: (sign: number) => boolean): Compare =>
     dual(2, (candidate: unknown, operand: unknown): boolean => holds(scalar.order(candidate, operand)))
   const equals: Compare = dual(2, scalar.equals)
@@ -225,14 +226,14 @@ const leafPredicate: {
     read: (row: Row) => O.Option<unknown>,
     type: PropertyType,
     operands: ReadonlyArray<unknown>,
-    locale: string
+    locale: LocaleTag
   ): (leaf: PropertyFilter) => P.Predicate<Row>
   <Row>(
     leaf: PropertyFilter,
     read: (row: Row) => O.Option<unknown>,
     type: PropertyType,
     operands: ReadonlyArray<unknown>,
-    locale: string
+    locale: LocaleTag
   ): P.Predicate<Row>
 } = dual(
   5,
@@ -241,7 +242,7 @@ const leafPredicate: {
     read: (row: Row) => O.Option<unknown>,
     type: PropertyType,
     operands: ReadonlyArray<unknown>,
-    locale: string
+    locale: LocaleTag
   ): P.Predicate<Row> => {
     if (PropertyFilter.guards.IsNull(leaf)) {
       const wanted = leaf.value
@@ -317,7 +318,7 @@ export const compileFilter: {
    * Result.map(keeps, (keep) => keep({ sku: "A", name: "Bolt", unit: "EA" })) // => Result.succeed(true)
    * ```
    */
-  <Row>(metadata: Metadata<Row>, locale: string): (filter: ObjectFilter) => Compiled<Row>
+  <Row>(metadata: Metadata<Row>, locale: LocaleTag): (filter: ObjectFilter) => Compiled<Row>
   /**
    * Data-first: the filter, the metadata and the person's language.
    *
@@ -336,8 +337,8 @@ export const compileFilter: {
    * Result.map(metadata, (found) => Result.isFailure(compileFilter(FilterBehavior.eq("colour", "red"), found, "en"))) // => Result.succeed(true)
    * ```
    */
-  <Row>(filter: ObjectFilter, metadata: Metadata<Row>, locale: string): Compiled<Row>
-} = dual(3, <Row>(filter: ObjectFilter, metadata: Metadata<Row>, locale: string): Compiled<Row> => {
+  <Row>(filter: ObjectFilter, metadata: Metadata<Row>, locale: LocaleTag): Compiled<Row>
+} = dual(3, <Row>(filter: ObjectFilter, metadata: Metadata<Row>, locale: LocaleTag): Compiled<Row> => {
   const tree = retarget(metadata, filter)
   const violations = checkFilter(tree, metadata.objectType.properties)
   if (A.isReadonlyArrayNonEmpty(violations)) {
