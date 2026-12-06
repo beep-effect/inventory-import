@@ -9,6 +9,7 @@ import { assert, describe, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -63,45 +64,90 @@ const corpus = [
   '{"a":"\\q", "b":1}'
 ]
 
-const triples = (edits: ReadonlyArray<{ offset: number; length: number; content: string }>) =>
+const triples = (edits: ReadonlyArray<{ readonly offset: number; readonly length: number; readonly content: string }>) =>
   A.map(edits, (edit) => [edit.offset, edit.length, edit.content] as const)
 
 const triplesToEdits = (edits: ReadonlyArray<JsoncEdit>): Array<jsoncParser.Edit> =>
   A.map(edits, (edit) => ({ offset: edit.offset, length: edit.length, content: edit.content }))
 
-const oracleFormat = (text: string, options: jsoncParser.FormattingOptions, range?: jsoncParser.Range) =>
-  triples(jsoncParser.format(text, range, options))
+type Triples = ReadonlyArray<readonly [number, number, string]>
 
-const kitFormat = (text: string, options: jsoncParser.FormattingOptions, range?: jsoncParser.Range) =>
-  O.fromUndefinedOr(range).pipe(
+const oracleFormat: {
+  (options: jsoncParser.FormattingOptions, range: O.Option<jsoncParser.Range>): (text: string) => Triples
+  (text: string, options: jsoncParser.FormattingOptions, range: O.Option<jsoncParser.Range>): Triples
+} = dual(3, (text: string, options: jsoncParser.FormattingOptions, range: O.Option<jsoncParser.Range>): Triples =>
+  range.pipe(
+    O.match({
+      onNone: () => triples(jsoncParser.format(text, undefined, options)),
+      onSome: (given) => triples(jsoncParser.format(text, given, options))
+    })
+  )
+)
+
+const kitFormat: {
+  (options: jsoncParser.FormattingOptions, range: O.Option<jsoncParser.Range>): (text: string) => Triples
+  (text: string, options: jsoncParser.FormattingOptions, range: O.Option<jsoncParser.Range>): Triples
+} = dual(3, (text: string, options: jsoncParser.FormattingOptions, range: O.Option<jsoncParser.Range>): Triples =>
+  range.pipe(
     O.match({
       onNone: () => JsoncFormatter.format(text, undefined, options),
       onSome: (given) => JsoncFormatter.format(text, JsoncRange.make(given), options)
     }),
     triples
   )
+)
 
-const oracleModify = (
-  text: string,
-  path: ReadonlyArray<string | number>,
-  value: unknown,
-  options: jsoncParser.ModificationOptions
-): Result.Result<string, string> =>
-  Result.try({
-    try: () => jsoncParser.applyEdits(text, jsoncParser.modify(text, [...path], value, options)),
-    catch: String
-  })
+const oracleModify: {
+  (
+    path: ReadonlyArray<string | number>,
+    value: unknown,
+    options: jsoncParser.ModificationOptions
+  ): (text: string) => Result.Result<string, string>
+  (
+    text: string,
+    path: ReadonlyArray<string | number>,
+    value: unknown,
+    options: jsoncParser.ModificationOptions
+  ): Result.Result<string, string>
+} = dual(
+  4,
+  (
+    text: string,
+    path: ReadonlyArray<string | number>,
+    value: unknown,
+    options: jsoncParser.ModificationOptions
+  ): Result.Result<string, string> =>
+    Result.try({
+      try: () => jsoncParser.applyEdits(text, jsoncParser.modify(text, [...path], value, options)),
+      catch: String
+    })
+)
 
-const kitModify = (
-  text: string,
-  path: ReadonlyArray<string | number>,
-  value: unknown,
-  options: { readonly isArrayInsertion?: boolean; readonly insertionIndex?: number }
-): Result.Result<string, string> =>
-  JsoncModifier.modifyWithFormattingResult(text, path, value, { formattingOptions: formatting, ...options }).pipe(
-    Result.map((edits) => JsoncEdit.applyAll(text, edits)),
-    Result.mapError((error) => error._tag)
-  )
+const kitModify: {
+  (
+    path: ReadonlyArray<string | number>,
+    value: unknown,
+    options: { readonly isArrayInsertion?: boolean; readonly insertionIndex?: number }
+  ): (text: string) => Result.Result<string, string>
+  (
+    text: string,
+    path: ReadonlyArray<string | number>,
+    value: unknown,
+    options: { readonly isArrayInsertion?: boolean; readonly insertionIndex?: number }
+  ): Result.Result<string, string>
+} = dual(
+  4,
+  (
+    text: string,
+    path: ReadonlyArray<string | number>,
+    value: unknown,
+    options: { readonly isArrayInsertion?: boolean; readonly insertionIndex?: number }
+  ): Result.Result<string, string> =>
+    JsoncModifier.modifyWithFormattingResult(text, path, value, { formattingOptions: formatting, ...options }).pipe(
+      Result.map((edits) => JsoncEdit.applyAll(text, edits)),
+      Result.mapError((error) => error._tag)
+    )
+)
 
 describe("jsonc-parser oracle: the formatter and the formatted modifier match jsonc-parser byte for byte", () => {
   describe("JsoncFormatter.format", () => {
@@ -114,10 +160,10 @@ describe("jsonc-parser oracle: the formatter and the formatted modifier match js
       ]
       for (const text of corpus) {
         for (const options of optionSets) {
-          assert.deepStrictEqual(kitFormat(text, options), oracleFormat(text, options))
+          assert.deepStrictEqual(kitFormat(text, options, O.none()), oracleFormat(text, options, O.none()))
           for (let offset = 0; offset < text.length; offset += 7) {
             const range = { offset, length: Math.min(5, text.length - offset) }
-            assert.deepStrictEqual(kitFormat(text, options, range), oracleFormat(text, options, range))
+            assert.deepStrictEqual(kitFormat(text, options, O.some(range)), oracleFormat(text, options, O.some(range)))
           }
         }
       }
@@ -127,8 +173,8 @@ describe("jsonc-parser oracle: the formatter and the formatted modifier match js
       "matches jsonc-parser on compact JSON",
       [Arbitrary.schema(S.Json)],
       Effect.fnUntraced(function* ([value]): Effect.fn.Return<void, JsoncStringifyError> {
-        const compact = yield* Jsonc.stringify(value, JsoncStringifyOptions.make({ tabSize: 0 }))
-        assert.deepStrictEqual(kitFormat(compact, formatting), oracleFormat(compact, formatting))
+        const compact = yield* Jsonc.stringifyWith(value, JsoncStringifyOptions.make({ tabSize: 0 }))
+        assert.deepStrictEqual(kitFormat(compact, formatting, O.none()), oracleFormat(compact, formatting, O.none()))
       })
     )
   })

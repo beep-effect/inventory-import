@@ -72,6 +72,7 @@ export const JsoncVisitorEvent = S.TaggedUnion({
   ArrayBegin: { ...Span, path: JsoncPath },
   ArrayEnd: Span,
   LiteralValue: { ...Span, value: S.Unknown, path: JsoncPath },
+  // literal-case: the two JSON separator characters themselves
   Separator: { ...Span, character: S.Literals([",", ":"]) },
   Comment: Span,
   Error: { ...Span, code: JsoncParseErrorCode }
@@ -82,6 +83,67 @@ export const JsoncVisitorEvent = S.TaggedUnion({
 )
 
 export type JsoncVisitorEvent = typeof JsoncVisitorEvent.Type
+export declare namespace JsoncVisitorEvent {
+  /**
+   * `JsoncVisitorEvent` as it is encoded.
+   *
+   * @category models
+   */
+  export type Encoded =
+    | {
+        readonly _tag: "Error"
+        readonly code:
+          | "NestingDepthExceeded"
+          | "UnexpectedEndOfComment"
+          | "UnexpectedEndOfString"
+          | "UnexpectedEndOfNumber"
+          | "InvalidUnicode"
+          | "InvalidEscapeCharacter"
+          | "InvalidCharacter"
+          | "InvalidSymbol"
+          | "InvalidNumberFormat"
+          | "PropertyNameExpected"
+          | "ValueExpected"
+          | "ColonExpected"
+          | "CommaExpected"
+          | "CloseBraceExpected"
+          | "CloseBracketExpected"
+          | "EndOfFileExpected"
+          | "InvalidCommentToken"
+        readonly offset: number
+        readonly length: number
+      }
+    | {
+        readonly _tag: "ObjectBegin"
+        readonly path: readonly (string | number)[]
+        readonly offset: number
+        readonly length: number
+      }
+    | {
+        readonly _tag: "ObjectProperty"
+        readonly property: string
+        readonly path: readonly (string | number)[]
+        readonly offset: number
+        readonly length: number
+      }
+    | {
+        readonly _tag: "ArrayBegin"
+        readonly path: readonly (string | number)[]
+        readonly offset: number
+        readonly length: number
+      }
+    | {
+        readonly _tag: "LiteralValue"
+        readonly value: unknown
+        readonly path: readonly (string | number)[]
+        readonly offset: number
+        readonly length: number
+      }
+    | { readonly _tag: "Separator"; readonly character: "," | ":"; readonly offset: number; readonly length: number }
+    | { readonly _tag: "ObjectEnd"; readonly offset: number; readonly length: number }
+    | { readonly _tag: "ArrayEnd"; readonly offset: number; readonly length: number }
+    | { readonly _tag: "Comment"; readonly offset: number; readonly length: number }
+}
 
 /**
  * Walks JSONC text as a lazy `Stream` of typed events without building an
@@ -199,7 +261,10 @@ type Events = Generator<JsoncVisitorEvent, void>
 
 type SeparatorCharacter = Extract<JsoncVisitorEvent, { readonly _tag: "Separator" }>["character"]
 
-function* visitGen(text: string, disallowComments: boolean): Events {
+const visitGen: {
+  (disallowComments: boolean): (text: string) => Events
+  (text: string, disallowComments: boolean): Events
+} = dual(2, function* (text: string, disallowComments: boolean): Events {
   const scanner = createScanner(text, false)
   let path = A.empty<JsoncSegment>()
   let depth = 0
@@ -277,10 +342,11 @@ function* visitGen(text: string, disallowComments: boolean): Events {
     }
   }
 
-  function* entrySeparatorFalseWhenTrailingCommaCloses(
-    closer: SyntaxKind,
-    needsComma: boolean
-  ): Generator<JsoncVisitorEvent, boolean> {
+  function* entrySeparatorFalseWhenTrailingCommaCloses(entry: {
+    readonly closer: SyntaxKind
+    readonly needsComma: boolean
+  }): Generator<JsoncVisitorEvent, boolean> {
+    const { closer, needsComma } = entry
     if (SyntaxKind.is.Comma(scanner.getToken())) {
       yield separator(",")
       yield* scanNext()
@@ -292,7 +358,12 @@ function* visitGen(text: string, disallowComments: boolean): Events {
     return true
   }
 
-  function* closeContainer(closer: SyntaxKind, end: () => JsoncVisitorEvent, missing: JsoncParseErrorCode): Events {
+  function* closeContainer(container: {
+    readonly closer: SyntaxKind
+    readonly end: () => JsoncVisitorEvent
+    readonly missing: JsoncParseErrorCode
+  }): Events {
+    const { closer, end, missing } = container
     if (scanner.getToken() === closer) {
       yield end()
       yield* scanNext()
@@ -337,13 +408,17 @@ function* visitGen(text: string, disallowComments: boolean): Events {
     while (
       !SyntaxKind.is.CloseBrace(scanner.getToken()) &&
       !SyntaxKind.is.EOF(scanner.getToken()) &&
-      (yield* entrySeparatorFalseWhenTrailingCommaCloses("CloseBrace", needsComma))
+      (yield* entrySeparatorFalseWhenTrailingCommaCloses({ closer: "CloseBrace", needsComma }))
     ) {
       if (yield* visitPropertyAnsweringWhetherCommaNowRequired()) {
         needsComma = true
       }
     }
-    yield* closeContainer("CloseBrace", () => JsoncVisitorEvent.cases.ObjectEnd.make(span()), "CloseBraceExpected")
+    yield* closeContainer({
+      closer: "CloseBrace",
+      end: () => JsoncVisitorEvent.cases.ObjectEnd.make(span()),
+      missing: "CloseBraceExpected"
+    })
   }
 
   function* visitArray(): Events {
@@ -352,7 +427,7 @@ function* visitGen(text: string, disallowComments: boolean): Events {
     let index = 0
     let needsComma = false
     while (!SyntaxKind.is.CloseBracket(scanner.getToken()) && !SyntaxKind.is.EOF(scanner.getToken())) {
-      if (!(yield* entrySeparatorFalseWhenTrailingCommaCloses("CloseBracket", needsComma))) {
+      if (!(yield* entrySeparatorFalseWhenTrailingCommaCloses({ closer: "CloseBracket", needsComma }))) {
         break
       }
       path = A.append(path, index)
@@ -361,7 +436,11 @@ function* visitGen(text: string, disallowComments: boolean): Events {
       index++
       needsComma = true
     }
-    yield* closeContainer("CloseBracket", () => JsoncVisitorEvent.cases.ArrayEnd.make(span()), "CloseBracketExpected")
+    yield* closeContainer({
+      closer: "CloseBracket",
+      end: () => JsoncVisitorEvent.cases.ArrayEnd.make(span()),
+      missing: "CloseBracketExpected"
+    })
   }
 
   yield* scanNext()
@@ -371,4 +450,4 @@ function* visitGen(text: string, disallowComments: boolean): Events {
       yield error("EndOfFileExpected")
     }
   }
-}
+})

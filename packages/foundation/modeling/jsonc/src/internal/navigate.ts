@@ -10,38 +10,13 @@ import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 
-import { LiteralKit } from "@beep/schema/LiteralKit"
-
 import type { JsoncSegment } from "../JsoncNode.ts"
+import { NavigateContainer } from "../JsoncNode.ts"
 import { $I } from "./identity.ts"
 import type { SyntaxKind } from "./scanner.ts"
 import { createScanner } from "./scanner.ts"
 import type { SkipCursor } from "./skip.ts"
 import { skipBalancedValue } from "./skip.ts"
-
-/**
- * The JSONC container kind a path segment addresses.
- *
- * **Details**
- *
- * The container kind a path segment addresses: a string key enters an object, a number enters an array.
- *
- * **Example** (Guard a container kind)
- *
- * ```ts
- * import { NavigateContainer } from "./navigate.ts"
- *
- * NavigateContainer.is.object("object") // => true
- * NavigateContainer.is.object("array") // => false
- * ```
- *
- * @category models
- */
-export const NavigateContainer = LiteralKit(["object", "array"]).pipe(
-  $I.annotate("NavigateContainer", { description: "The JSONC container kind a path segment addresses." })
-)
-
-export type NavigateContainer = typeof NavigateContainer.Type
 
 /**
  * Where a JSONC path resolves in the source text: a located value, an insertion point, a structural mismatch or no
@@ -103,6 +78,39 @@ export const NavigateResult = S.TaggedUnion({
 )
 
 export type NavigateResult = typeof NavigateResult.Type
+export declare namespace NavigateResult {
+  /**
+   * `NavigateResult` as it is encoded.
+   *
+   * @category models
+   */
+  export type Encoded =
+    | { readonly _tag: "Mismatch"; readonly depth: number; readonly expected: "object" | "array" }
+    | {
+        readonly _tag: "Located"
+        readonly container: "object" | "array"
+        readonly keyStart: number
+        readonly valueStart: number
+        readonly valueEnd: number
+        readonly commaBefore: O.Option<number>
+        readonly commaAfter: O.Option<number>
+      }
+    | {
+        readonly _tag: "Insert"
+        readonly container: "object" | "array"
+        readonly at: number
+        readonly isFirst: boolean
+        readonly depth: number
+      }
+    | { readonly _tag: "NoOp" }
+
+  /**
+   * The `Insert` case: where a missing member or element goes.
+   *
+   * @category models
+   */
+  export type Insert = Extract<NavigateResult, { readonly _tag: "Insert" }>
+}
 
 /**
  * Resolve `path` against `text`, returning where the target is or where it
@@ -190,12 +198,15 @@ export const navigate: {
 
   const isOpen = (closer: SyntaxKind): boolean => currentToken !== closer && currentToken !== "EOF"
 
-  const closesAfterSeparator = (due: boolean, closer: SyntaxKind): boolean => {
+  const closesAfterSeparator: {
+    (closer: SyntaxKind): (due: boolean) => boolean
+    (due: boolean, closer: SyntaxKind): boolean
+  } = dual(2, (due: boolean, closer: SyntaxKind): boolean => {
     if (!due || currentToken !== "Comma") return false
     lastSeparatorComma = O.some(scanner.getTokenOffset())
     currentToken = scanner.scan()
     return currentToken === closer
-  }
+  })
 
   const scanMemberLeavingCursorOnMatchingValue = (segment: string): O.Option<number> => {
     if (currentToken !== "String") {

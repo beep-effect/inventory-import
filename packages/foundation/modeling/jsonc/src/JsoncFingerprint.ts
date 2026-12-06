@@ -20,7 +20,7 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual, flow, identity } from "effect/Function"
-import * as I from "effect/Iterable"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
@@ -86,6 +86,21 @@ export const JsoncCanonicalizeErrorCode = LiteralKit([
 )
 
 export type JsoncCanonicalizeErrorCode = typeof JsoncCanonicalizeErrorCode.Type
+export declare namespace JsoncCanonicalizeErrorCode {
+  /**
+   * `JsoncCanonicalizeErrorCode` as it is encoded.
+   *
+   * @category models
+   */
+  export type Encoded =
+    | "UnrepresentableValue"
+    | "BigIntValue"
+    | "NonFiniteNumber"
+    | "LoneSurrogate"
+    | "NonPlainObject"
+    | "NestingDepthExceeded"
+    | "InvalidDigest"
+}
 
 /**
  * A value that has no RFC 8785 canonical form, located by JSON pointer.
@@ -142,6 +157,26 @@ export class JsoncCanonicalizeError extends S.TaggedError<JsoncCanonicalizeError
     return `Canonical JSON serialization failed: ${this.code} at "${this.path}" — ${this.detail}`
   }
 }
+export declare namespace JsoncCanonicalizeError {
+  /**
+   * `JsoncCanonicalizeError` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly _tag: "JsoncCanonicalizeError"
+    readonly code:
+      | "UnrepresentableValue"
+      | "BigIntValue"
+      | "NonFiniteNumber"
+      | "LoneSurrogate"
+      | "NonPlainObject"
+      | "NestingDepthExceeded"
+      | "InvalidDigest"
+    readonly path: string
+    readonly detail: string
+  }
+}
 
 /**
  * Whether an object member read as undefined is left out of the canonical form or refused.
@@ -168,8 +203,8 @@ export class JsoncCanonicalizeError extends S.TaggedError<JsoncCanonicalizeError
  *
  * const options = JsoncCanonicalizeOptions.make({ omitUndefinedMembers: true })
  *
- * Result.getOrThrow(JsoncFingerprint.canonicalizeResult({ b: 1, a: undefined }, options)) // => '{"b":1}'
- * Result.isFailure(JsoncFingerprint.canonicalizeResult([undefined], options)) // => true
+ * Result.getOrThrow(JsoncFingerprint.canonicalizeResultWith({ b: 1, a: undefined }, options)) // => '{"b":1}'
+ * Result.isFailure(JsoncFingerprint.canonicalizeResultWith([undefined], options)) // => true
  * JsoncCanonicalizeOptions.make({}).omitUndefinedMembers // => false
  * ```
  *
@@ -187,6 +222,16 @@ export class JsoncCanonicalizeOptions extends S.Opaque<JsoncCanonicalizeOptions,
     })
   )
 ) {}
+export declare namespace JsoncCanonicalizeOptions {
+  /**
+   * `JsoncCanonicalizeOptions` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly omitUndefinedMembers?: boolean
+  }
+}
 
 /**
  * Line-ending normalization applied before hashing raw text.
@@ -223,6 +268,16 @@ export class JsoncTextHashOptions extends S.Opaque<JsoncTextHashOptions, { reado
     })
   )
 ) {}
+export declare namespace JsoncTextHashOptions {
+  /**
+   * `JsoncTextHashOptions` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly normalizeEol?: boolean
+  }
+}
 
 /**
  * The synchronous SHA-256 implementation the `Result` twins hash through,
@@ -337,11 +392,11 @@ const emitMembers: {
   <K, A>(
     keys: Iterable<K>,
     member: (key: K) => Result.Result<A, JsoncCanonicalizeError>
-  ): Result.Result<Array<A>, JsoncCanonicalizeError> => Result.all(I.map(keys, member))
+  ): Result.Result<Array<A>, JsoncCanonicalizeError> => Result.all(Iterable.map(keys, member))
 )
 
 const indices = (value: ReadonlyArray<unknown>): Iterable<number> =>
-  I.takeWhile(I.range(0), (index) => index < value.length)
+  Iterable.takeWhile(Iterable.range(0), (index) => index < value.length)
 
 const emitArray: {
   (value: ReadonlyArray<unknown>, path: string, walk: Walk): Emit
@@ -380,17 +435,28 @@ const emitRecord: {
 
 const isFiniteNumber = S.is(S.Finite)
 
-const emitNumber = (value: number, path: string): Emit =>
+const emitNumber: {
+  (path: string): (value: number) => Emit
+  (value: number, path: string): Emit
+} = dual(2, (value: number, path: string): Emit =>
   isFiniteNumber(value)
     ? Result.succeed(emitScalarTotalOnFiniteWellFormedInput(value))
     : fail("NonFiniteNumber", path, `${String(value)} has no canonical JSON representation`)
+)
 
-const emitString = (value: string, path: string): Emit =>
+const emitString: {
+  (path: string): (value: string) => Emit
+  (value: string, path: string): Emit
+} = dual(2, (value: string, path: string): Emit =>
   value.isWellFormed()
     ? Result.succeed(emitScalarTotalOnFiniteWellFormedInput(value))
     : fail("LoneSurrogate", path, "string contains an unpaired surrogate; RFC 8785 requires well-formed Unicode")
+)
 
-const emitPrimitive = (value: unknown, path: string): Emit => {
+const emitPrimitive: {
+  (path: string): (value: unknown) => Emit
+  (value: unknown, path: string): Emit
+} = dual(2, (value: unknown, path: string): Emit => {
   if (P.isNull(value) || P.isBoolean(value)) {
     return Result.succeed(emitScalarTotalOnFiniteWellFormedInput(value))
   }
@@ -404,13 +470,12 @@ const emitPrimitive = (value: unknown, path: string): Emit => {
     return fail("BigIntValue", path, "bigint values cannot be represented in JSON")
   }
   return fail("UnrepresentableValue", path, `${typeof value} values have no JSON representation`)
-}
+})
 
-const emitContainer = (
-  value: Array<unknown> | { readonly [x: PropertyKey]: unknown },
-  path: string,
-  walk: Walk
-): Emit => {
+const emitContainer: {
+  (path: string, walk: Walk): (value: Array<unknown> | { readonly [x: PropertyKey]: unknown }) => Emit
+  (value: Array<unknown> | { readonly [x: PropertyKey]: unknown }, path: string, walk: Walk): Emit
+} = dual(3, (value: Array<unknown> | { readonly [x: PropertyKey]: unknown }, path: string, walk: Walk): Emit => {
   if (walk.depth >= MAX_NESTING_DEPTH) {
     return fail(
       "NestingDepthExceeded",
@@ -419,7 +484,7 @@ const emitContainer = (
     )
   }
   return A.isArray(value) ? emitArray(value, path, walk) : emitRecord(value, path, walk)
-}
+})
 
 const emit: {
   (value: unknown, path: string, walk: Walk): Emit
@@ -469,7 +534,7 @@ const digestHexResult: {
   )
 )
 
-const digestHex = Effect.fnUntraced(function* (text: string) {
+const digestHex = Effect.fnUntraced(function* (text: string): Effect.fn.Return<string, never, Digest.Digest> {
   const crypto = yield* Digest.Digest
   const digest = yield* crypto.digest(Digest.sha256, encoder.encode(text))
   return Hex.encode(digest)
@@ -550,17 +615,56 @@ export abstract class JsoncFingerprint {
    *
    * const options = JsoncCanonicalizeOptions.make({ omitUndefinedMembers: true })
    *
-   * Result.getOrThrow(JsoncFingerprint.canonicalizeResult({ a: 1, b: undefined }, options)) // => '{"a":1}'
+   * Result.getOrThrow(JsoncFingerprint.canonicalizeResultWith({ a: 1, b: undefined }, options)) // => '{"a":1}'
    * Result.isFailure(JsoncFingerprint.canonicalizeResult({ a: 1, b: undefined })) // => true
-   * Result.isFailure(JsoncFingerprint.canonicalizeResult({ a: Number.NaN }, options)) // => true
+   * Result.isFailure(JsoncFingerprint.canonicalizeResultWith({ a: Number.NaN }, options)) // => true
    * ```
    */
-  static canonicalizeResult(
-    value: unknown,
-    options?: JsoncCanonicalizeOptions
-  ): Result.Result<string, JsoncCanonicalizeError> {
-    return emit(value, Str.empty, startWalk(options))
+  static canonicalizeResult(value: unknown): Result.Result<string, JsoncCanonicalizeError> {
+    return emit(value, Str.empty, startWalk(JsoncCanonicalizeOptions.make({})))
   }
+
+  /**
+   * {@link JsoncFingerprint.canonicalizeResult} with its options stated.
+   *
+   * **Details**
+   *
+   * The options say how an `undefined` member is read; the canonical text and
+   * the failure channel are otherwise the same.
+   */
+  static readonly canonicalizeResultWith: {
+    /**
+     * Data-last: the arguments first, giving a function of the value, for a pipe.
+     *
+     * **Example** (Omit undefined members, data-last)
+     *
+     * ```ts
+     * import { pipe } from "effect/Function"
+     * import * as Result from "effect/Result"
+     * import { JsoncCanonicalizeOptions, JsoncFingerprint } from "@beep/jsonc/JsoncFingerprint"
+     *
+     * const omitting = JsoncCanonicalizeOptions.make({ omitUndefinedMembers: true })
+     * pipe({ b: undefined, a: 1 }, JsoncFingerprint.canonicalizeResultWith(omitting), Result.getOrThrow) // => '{"a":1}'
+     * ```
+     */
+    (options: JsoncCanonicalizeOptions): (value: unknown) => Result.Result<string, JsoncCanonicalizeError>
+    /**
+     * Data-first: the value and every argument in one call.
+     *
+     * **Example** (Omit undefined members)
+     *
+     * ```ts
+     * import * as Result from "effect/Result"
+     * import { JsoncCanonicalizeOptions, JsoncFingerprint } from "@beep/jsonc/JsoncFingerprint"
+     *
+     * const omitting = JsoncCanonicalizeOptions.make({ omitUndefinedMembers: true })
+     * Result.getOrThrow(JsoncFingerprint.canonicalizeResultWith({ b: undefined, a: 1 }, omitting)) // => '{"a":1}'
+     * ```
+     */
+    (value: unknown, options: JsoncCanonicalizeOptions): Result.Result<string, JsoncCanonicalizeError>
+  } = dual(2, (value: unknown, options: JsoncCanonicalizeOptions): Result.Result<string, JsoncCanonicalizeError> =>
+    emit(value, Str.empty, startWalk(options))
+  )
 
   /**
    * Serialize a JSON value to its RFC 8785 canonical text.
@@ -580,9 +684,51 @@ export abstract class JsoncFingerprint {
    * Effect.runSync(JsoncFingerprint.canonicalize([1, "x", true])) // => '[1,"x",true]'
    * ```
    */
-  static readonly canonicalize = Effect.fn("JsoncFingerprint.canonicalize")(
-    (value: unknown, options?: JsoncCanonicalizeOptions) =>
-      Effect.fromResult(JsoncFingerprint.canonicalizeResult(value, options))
+  static readonly canonicalize = Effect.fn("JsoncFingerprint.canonicalize")((value: unknown) =>
+    Effect.fromResult(JsoncFingerprint.canonicalizeResult(value))
+  )
+
+  /**
+   * {@link JsoncFingerprint.canonicalize} with its options stated.
+   *
+   * **Details**
+   *
+   * Defined in terms of {@link JsoncFingerprint.canonicalizeResultWith}.
+   */
+  static readonly canonicalizeWith: {
+    /**
+     * Data-last: the arguments first, giving a function of the value, for a pipe.
+     *
+     * **Example** (Omit undefined members inside an Effect, data-last)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { pipe } from "effect/Function"
+     * import { JsoncCanonicalizeOptions, JsoncFingerprint } from "@beep/jsonc/JsoncFingerprint"
+     *
+     * const omitting = JsoncCanonicalizeOptions.make({ omitUndefinedMembers: true })
+     * pipe({ a: undefined }, JsoncFingerprint.canonicalizeWith(omitting), Effect.runSync) // => "{}"
+     * ```
+     */
+    (options: JsoncCanonicalizeOptions): (value: unknown) => Effect.Effect<string, JsoncCanonicalizeError>
+    /**
+     * Data-first: the value and every argument in one call.
+     *
+     * **Example** (Omit undefined members inside an Effect)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { JsoncCanonicalizeOptions, JsoncFingerprint } from "@beep/jsonc/JsoncFingerprint"
+     *
+     * const omitting = JsoncCanonicalizeOptions.make({ omitUndefinedMembers: true })
+     * Effect.runSync(JsoncFingerprint.canonicalizeWith({ a: undefined }, omitting)) // => "{}"
+     * ```
+     */
+    (value: unknown, options: JsoncCanonicalizeOptions): Effect.Effect<string, JsoncCanonicalizeError>
+  } = dual(2, (value: unknown, options: JsoncCanonicalizeOptions): Effect.Effect<string, JsoncCanonicalizeError> =>
+    Effect.fromResult(JsoncFingerprint.canonicalizeResultWith(value, options)).pipe(
+      Effect.withSpan("JsoncFingerprint.canonicalizeWith")
+    )
   )
 
   /**
@@ -610,12 +756,9 @@ export abstract class JsoncFingerprint {
    * Str.includes("BigIntValue")(refused.pipe(Result.flip, Result.getOrThrow).message) // => true
    * ```
    */
-  static canonicalizeSchemaResult(
-    value: unknown,
-    options?: JsoncCanonicalizeOptions
-  ): Result.Result<string, S.SchemaError> {
+  static canonicalizeSchemaResult(value: unknown): Result.Result<string, S.SchemaError> {
     return Result.mapError(
-      JsoncFingerprint.canonicalizeResult(value, options),
+      JsoncFingerprint.canonicalizeResult(value),
       (error) => new S.SchemaError(new SchemaIssue.InvalidValue({ message: error.message }))
     )
   }
@@ -708,7 +851,15 @@ export abstract class JsoncFingerprint {
       digest: JsoncDigest,
       options?: JsoncCanonicalizeOptions
     ): Result.Result<string, JsoncCanonicalizeError> =>
-      Result.flatMap(JsoncFingerprint.canonicalizeResult(value, options), digestHexResult(digest))
+      Result.flatMap(
+        O.fromUndefinedOr(options).pipe(
+          O.match({
+            onNone: () => JsoncFingerprint.canonicalizeResult(value),
+            onSome: (stated) => JsoncFingerprint.canonicalizeResultWith(value, stated)
+          })
+        ),
+        digestHexResult(digest)
+      )
   )
 
   /**
@@ -734,11 +885,69 @@ export abstract class JsoncFingerprint {
    * ```
    */
   static readonly hash = Effect.fn("JsoncFingerprint.hash")(
+    (value: unknown): Effect.Effect<string, JsoncCanonicalizeError, Digest.Digest> =>
+      JsoncFingerprint.canonicalizeResult(value).pipe(Effect.fromResult, Effect.flatMap(digestHex))
+  )
+
+  /**
+   * {@link JsoncFingerprint.hash} with its canonicalization options stated.
+   *
+   * **Details**
+   *
+   * The digest is SHA-256 of {@link JsoncFingerprint.canonicalizeResultWith},
+   * hex-encoded, from the ambient `Digest` service.
+   */
+  static readonly hashWith: {
+    /**
+     * Data-last: the arguments first, giving a function of the value, for a pipe.
+     *
+     * **Example** (Hash with undefined members omitted, data-last)
+     *
+     * ```ts
+     * import * as Digest from "effect/crypto/Digest"
+     * import * as Effect from "effect/Effect"
+     * import { pipe } from "effect/Function"
+     * import { JsoncCanonicalizeOptions, JsoncFingerprint } from "@beep/jsonc/JsoncFingerprint"
+     *
+     * const omitting = JsoncCanonicalizeOptions.make({ omitUndefinedMembers: true })
+     * const hex = await pipe(
+     *   { a: 1 },
+     *   JsoncFingerprint.hashWith(omitting),
+     *   Effect.provide(Digest.layerWebCrypto),
+     *   Effect.runPromise
+     * )
+     * hex.length // => 64
+     * ```
+     */
     (
-      value: unknown,
-      options?: JsoncCanonicalizeOptions
-    ): Effect.Effect<string, JsoncCanonicalizeError, Digest.Digest> =>
-      JsoncFingerprint.canonicalizeResult(value, options).pipe(Effect.fromResult, Effect.flatMap(digestHex))
+      options: JsoncCanonicalizeOptions
+    ): (value: unknown) => Effect.Effect<string, JsoncCanonicalizeError, Digest.Digest>
+    /**
+     * Data-first: the value and every argument in one call.
+     *
+     * **Example** (Hash with undefined members omitted)
+     *
+     * ```ts
+     * import * as Digest from "effect/crypto/Digest"
+     * import * as Effect from "effect/Effect"
+     * import { JsoncCanonicalizeOptions, JsoncFingerprint } from "@beep/jsonc/JsoncFingerprint"
+     *
+     * const omitting = JsoncCanonicalizeOptions.make({ omitUndefinedMembers: true })
+     * const hex = await Effect.runPromise(
+     *   JsoncFingerprint.hashWith({ a: 1 }, omitting).pipe(Effect.provide(Digest.layerWebCrypto))
+     * )
+     * hex.length // => 64
+     * ```
+     */
+    (value: unknown, options: JsoncCanonicalizeOptions): Effect.Effect<string, JsoncCanonicalizeError, Digest.Digest>
+  } = dual(
+    2,
+    (value: unknown, options: JsoncCanonicalizeOptions): Effect.Effect<string, JsoncCanonicalizeError, Digest.Digest> =>
+      JsoncFingerprint.canonicalizeResultWith(value, options).pipe(
+        Effect.fromResult,
+        Effect.flatMap(digestHex),
+        Effect.withSpan("JsoncFingerprint.hashWith")
+      )
   )
 
   /**
@@ -866,11 +1075,6 @@ export abstract class JsoncFingerprint {
   } = dual(
     (args) => P.isString(args[0]),
     (text: string, options?: JsoncTextHashOptions): Effect.Effect<string, never, Digest.Digest> =>
-      hashTextTraced(text, options)
+      digestHex(prepareText(text, options)).pipe(Effect.withSpan("JsoncFingerprint.hashText"))
   )
 }
-
-const hashTextTraced = Effect.fn("JsoncFingerprint.hashText")(
-  (text: string, options?: JsoncTextHashOptions): Effect.Effect<string, never, Digest.Digest> =>
-    digestHex(prepareText(text, options))
-)

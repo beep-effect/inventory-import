@@ -68,6 +68,31 @@ export const ParseCode = LiteralKit([
 )
 
 export type ParseCode = typeof ParseCode.Type
+export declare namespace ParseCode {
+  /**
+   * `ParseCode` as it is encoded.
+   *
+   * @category models
+   */
+  export type Encoded =
+    | "NestingDepthExceeded"
+    | "UnexpectedEndOfComment"
+    | "UnexpectedEndOfString"
+    | "UnexpectedEndOfNumber"
+    | "InvalidUnicode"
+    | "InvalidEscapeCharacter"
+    | "InvalidCharacter"
+    | "InvalidSymbol"
+    | "InvalidNumberFormat"
+    | "PropertyNameExpected"
+    | "ValueExpected"
+    | "ColonExpected"
+    | "CommaExpected"
+    | "CloseBraceExpected"
+    | "CloseBracketExpected"
+    | "EndOfFileExpected"
+    | "InvalidCommentToken"
+}
 
 /**
  * A parse error with its token span, before line and character are derived.
@@ -100,6 +125,35 @@ export class RawParseError extends S.Opaque<RawParseError, { readonly brand: uni
     })
   )
 ) {}
+export declare namespace RawParseError {
+  /**
+   * `RawParseError` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly code:
+      | "NestingDepthExceeded"
+      | "UnexpectedEndOfComment"
+      | "UnexpectedEndOfString"
+      | "UnexpectedEndOfNumber"
+      | "InvalidUnicode"
+      | "InvalidEscapeCharacter"
+      | "InvalidCharacter"
+      | "InvalidSymbol"
+      | "InvalidNumberFormat"
+      | "PropertyNameExpected"
+      | "ValueExpected"
+      | "ColonExpected"
+      | "CommaExpected"
+      | "CloseBraceExpected"
+      | "CloseBracketExpected"
+      | "EndOfFileExpected"
+      | "InvalidCommentToken"
+    readonly offset: number
+    readonly length: number
+  }
+}
 
 /**
  * Resolved parser behaviour flags with every field present.
@@ -133,6 +187,18 @@ export class ParseFlags extends S.Opaque<ParseFlags, { readonly brand: unique sy
     })
   )
 ) {}
+export declare namespace ParseFlags {
+  /**
+   * `ParseFlags` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly disallowComments: boolean
+    readonly allowTrailingComma: boolean
+    readonly allowEmptyContent: boolean
+  }
+}
 
 /**
  * A recovered plain value together with every parse error encountered.
@@ -164,6 +230,38 @@ export class ParseValueResult extends S.Opaque<ParseValueResult, { readonly bran
     })
   )
 ) {}
+export declare namespace ParseValueResult {
+  /**
+   * `ParseValueResult` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly value: unknown
+    readonly errors: ReadonlyArray<{
+      readonly code:
+        | "NestingDepthExceeded"
+        | "UnexpectedEndOfComment"
+        | "UnexpectedEndOfString"
+        | "UnexpectedEndOfNumber"
+        | "InvalidUnicode"
+        | "InvalidEscapeCharacter"
+        | "InvalidCharacter"
+        | "InvalidSymbol"
+        | "InvalidNumberFormat"
+        | "PropertyNameExpected"
+        | "ValueExpected"
+        | "ColonExpected"
+        | "CommaExpected"
+        | "CloseBraceExpected"
+        | "CloseBracketExpected"
+        | "EndOfFileExpected"
+        | "InvalidCommentToken"
+      readonly offset: number
+      readonly length: number
+    }>
+  }
+}
 
 /**
  * A recovered AST root, absent for empty input, together with every parse error encountered.
@@ -195,6 +293,45 @@ export class ParseTreeResult extends S.Opaque<ParseTreeResult, { readonly brand:
     })
   )
 ) {}
+export declare namespace ParseTreeResult {
+  /**
+   * `ParseTreeResult` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly root: O.Option<{
+      readonly length: number
+      readonly offset: number
+      readonly type: "string" | "number" | "boolean" | "object" | "array" | "property" | "null"
+      readonly value?: unknown
+      readonly colonOffset?: number
+      readonly children?: ReadonlyArray<JsoncNode.Encoded>
+    }>
+    readonly errors: ReadonlyArray<{
+      readonly code:
+        | "NestingDepthExceeded"
+        | "UnexpectedEndOfComment"
+        | "UnexpectedEndOfString"
+        | "UnexpectedEndOfNumber"
+        | "InvalidUnicode"
+        | "InvalidEscapeCharacter"
+        | "InvalidCharacter"
+        | "InvalidSymbol"
+        | "InvalidNumberFormat"
+        | "PropertyNameExpected"
+        | "ValueExpected"
+        | "ColonExpected"
+        | "CommaExpected"
+        | "CloseBraceExpected"
+        | "CloseBracketExpected"
+        | "EndOfFileExpected"
+        | "InvalidCommentToken"
+      readonly offset: number
+      readonly length: number
+    }>
+  }
+}
 
 /**
  * The single scan-error to parse-code translation, shared by the parser and
@@ -364,7 +501,10 @@ const run: {
       Match.orElse(O.none<unknown>)
     )
 
-  const parseElements = <T>(parse: () => O.Option<T>, items: Array<T>): void => {
+  const parseElements: {
+    <T>(items: Array<T>): (parse: () => O.Option<T>) => void
+    <T>(parse: () => O.Option<T>, items: Array<T>): void
+  } = dual(2, <T>(parse: () => O.Option<T>, items: Array<T>): void => {
     let needsComma = false
     while (
       currentTokenUnnarrowed() !== "CloseBracket" &&
@@ -379,7 +519,7 @@ const run: {
       }
       needsComma = true
     }
-  }
+  })
 
   const parseMembers = (memberRequiresComma: () => boolean): void => {
     let needsComma = false

@@ -2,6 +2,7 @@ import { assert, describe, it } from "@effect/vitest"
 import { assertDefined, assertFailure, assertInstanceOf, assertSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -11,9 +12,13 @@ import { Jsonc, JsoncStringifyError } from "@beep/jsonc/Jsonc"
 import { JsoncEdit, JsoncFormattingOptions } from "@beep/jsonc/JsoncEdit"
 import { JsoncModificationError, JsoncModifier, JsoncModifyOptions } from "@beep/jsonc/JsoncModifier"
 
-import { NavigateContainer } from "../src/internal/navigate.ts"
+import { NavigateContainer } from "@beep/jsonc/JsoncNode"
+import { throwInTest } from "@beep/test-throw"
 
-const apply = (text: string, edits: ReadonlyArray<JsoncEdit>): string => JsoncEdit.applyAll(text, edits)
+const apply: {
+  (edits: ReadonlyArray<JsoncEdit>): (text: string) => string
+  (text: string, edits: ReadonlyArray<JsoncEdit>): string
+} = dual(2, (text: string, edits: ReadonlyArray<JsoncEdit>): string => JsoncEdit.applyAll(text, edits))
 
 describe("JsoncModifier", () => {
   describe("schemas", () => {
@@ -398,9 +403,7 @@ describe("JsoncModifier", () => {
         const circular: Record<string, unknown> = {}
         circular.self = circular
         const throwing = {
-          toJSON: (): never => {
-            throw new RangeError("toJSON refused")
-          }
+          toJSON: (): never => throwInTest(new RangeError("toJSON refused"))
         }
         const wholeDocumentReplaceAndInsertPaths = [[], ["a"], ["b"]]
         for (const path of wholeDocumentReplaceAndInsertPaths) {
@@ -474,7 +477,15 @@ describe("JsoncModifier", () => {
   })
 
   describe("tabSize", () => {
-    const widthWith = (tabSize: number, insertSpaces: boolean) => ({ formattingOptions: { tabSize, insertSpaces } })
+    const widthWith: {
+      (insertSpaces: boolean): (tabSize: number) => { readonly formattingOptions: { readonly tabSize: number; readonly insertSpaces: boolean } }
+      (tabSize: number, insertSpaces: boolean): { readonly formattingOptions: { readonly tabSize: number; readonly insertSpaces: boolean } }
+    } = dual(
+      2,
+      (tabSize: number, insertSpaces: boolean): { readonly formattingOptions: { readonly tabSize: number; readonly insertSpaces: boolean } } => ({
+        formattingOptions: { tabSize, insertSpaces }
+      })
+    )
     const width = (tabSize: number) => widthWith(tabSize, true)
     const contents = (edits: ReadonlyArray<JsoncEdit>): ReadonlyArray<string> => A.map(edits, (edit) => edit.content)
     const isModifyOptions = S.is(JsoncModifyOptions)

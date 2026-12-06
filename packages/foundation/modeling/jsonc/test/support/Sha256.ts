@@ -1,3 +1,4 @@
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 
@@ -79,9 +80,15 @@ const INITIAL = Uint32Array.of(
   0x5be0cd19
 )
 
-const rotr = (value: number, bits: number): number => (value >>> bits) | (value << (32 - bits))
+const rotr: {
+  (bits: number): (value: number) => number
+  (value: number, bits: number): number
+} = dual(2, (value: number, bits: number): number => (value >>> bits) | (value << (32 - bits)))
 
-const at = (words: Uint32Array, index: number): number => O.getOrThrow(O.fromUndefinedOr(words[index]))
+const at: {
+  (index: number): (words: Uint32Array) => number
+  (words: Uint32Array, index: number): number
+} = dual(2, (words: Uint32Array, index: number): number => O.getOrThrow(O.fromUndefinedOr(words[index])))
 
 const padWith0x80ZerosAndBigEndianBitLength = (bytes: Uint8Array): DataView => {
   const bitLength = bytes.length * 8
@@ -95,7 +102,10 @@ const padWith0x80ZerosAndBigEndianBitLength = (bytes: Uint8Array): DataView => {
   return view
 }
 
-const expandMessageScheduleOfOneBlock = (view: DataView, offset: number, w: Uint32Array): void => {
+const expandMessageScheduleOfOneBlock: {
+  (offset: number, w: Uint32Array): (view: DataView) => void
+  (view: DataView, offset: number, w: Uint32Array): void
+} = dual(3, (view: DataView, offset: number, w: Uint32Array): void => {
   for (let t = 0; t < 16; t++) {
     w[t] = view.getUint32(offset + t * 4)
   }
@@ -106,18 +116,24 @@ const expandMessageScheduleOfOneBlock = (view: DataView, offset: number, w: Uint
     const s1 = rotr(w2, 17) ^ rotr(w2, 19) ^ (w2 >>> 10)
     w[t] = (at(w, t - 16) + s0 + at(w, t - 7) + s1) >>> 0
   }
-}
+})
 
-const compressionRoundOverWorkingVariablesAThroughH = (v: Uint32Array, k: number, wt: number): void => {
+const compressionRoundOverWorkingVariablesAThroughH: {
+  (k: number, wt: number): (v: Uint32Array) => void
+  (v: Uint32Array, k: number, wt: number): void
+} = dual(3, (v: Uint32Array, k: number, wt: number): void => {
   const [a, b, c, d, e, f, g, h] = [at(v, 0), at(v, 1), at(v, 2), at(v, 3), at(v, 4), at(v, 5), at(v, 6), at(v, 7)]
   const temp1 = (h + (rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25)) + ((e & f) ^ (~e & g)) + k + wt) >>> 0
   const temp2 = ((rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) >>> 0
   v.copyWithin(1, 0, 7)
   v[4] = (d + temp1) >>> 0
   v[0] = (temp1 + temp2) >>> 0
-}
+})
 
-const compressScheduledBlockIntoState = (state: Uint32Array, w: Uint32Array): void => {
+const compressScheduledBlockIntoState: {
+  (w: Uint32Array): (state: Uint32Array) => void
+  (state: Uint32Array, w: Uint32Array): void
+} = dual(2, (state: Uint32Array, w: Uint32Array): void => {
   const v = Uint32Array.from(state)
   for (let t = 0; t < 64; t++) {
     compressionRoundOverWorkingVariablesAThroughH(v, at(K, t), at(w, t))
@@ -125,7 +141,7 @@ const compressScheduledBlockIntoState = (state: Uint32Array, w: Uint32Array): vo
   for (let i = 0; i < 8; i++) {
     state[i] = (at(state, i) + at(v, i)) >>> 0
   }
-}
+})
 
 /**
  * Computes the 32-byte SHA-256 digest of `bytes` synchronously.

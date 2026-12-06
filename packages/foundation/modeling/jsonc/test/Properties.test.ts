@@ -4,7 +4,7 @@ import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
-import { pipe } from "effect/Function"
+import { dual, pipe } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
@@ -56,10 +56,21 @@ const jsonEquivalent = S.toEquivalence(S.Json)
 const compact = JsoncStringifyOptions.make({ tabSize: 0 })
 const commentsRejected = JsoncParseOptions.make({ disallowComments: true })
 
-const parseJson = Effect.fnUntraced(function* (text: string, options?: JsoncParseOptions) {
-  const parsed1 = yield* Jsonc.parse(text, options)
-  return yield* decodeJson(parsed1)
-})
+const parseJsonWith: {
+  (options: JsoncParseOptions): (text: string) => Effect.Effect<S.Json, S.SchemaError | JsoncParseError>
+  (text: string, options: JsoncParseOptions): Effect.Effect<S.Json, S.SchemaError | JsoncParseError>
+} = dual(
+  2,
+  Effect.fnUntraced(function* (
+    text: string,
+    options: JsoncParseOptions
+  ): Effect.fn.Return<S.Json, S.SchemaError | JsoncParseError> {
+    const parsed1 = yield* Jsonc.parse(text, options)
+    return yield* decodeJson(parsed1)
+  })
+)
+
+const parseJson = (text: string) => parseJsonWith(text, JsoncParseOptions.make({}))
 
 const members = (value: unknown): ReadonlyArray<readonly [string, unknown]> => {
   if (A.isArray(value)) {
@@ -105,7 +116,10 @@ const isWellFormedSoRfc8785CanonicalizationIsTotal = (value: unknown): boolean =
 const leaves = (value: unknown): number =>
   A.isArray(value) || P.isObject(value) ? A.reduce(members(value), 0, (count, [, item]) => count + leaves(item)) : 1
 
-const at = (value: unknown, path: JsoncPath): O.Option<unknown> =>
+const at: {
+  (path: JsoncPath): (value: unknown) => O.Option<unknown>
+  (value: unknown, path: JsoncPath): O.Option<unknown>
+} = dual(2, (value: unknown, path: JsoncPath): O.Option<unknown> =>
   A.reduce(path, O.some(value), (current, segment) =>
     O.flatMap(current, (node) => {
       if (P.isString(segment)) {
@@ -114,6 +128,7 @@ const at = (value: unknown, path: JsoncPath): O.Option<unknown> =>
       return A.isArray(node) ? A.get(node, segment) : O.none()
     })
   )
+)
 
 const onlyWhitespace = (text: string): boolean => /^\s*$/u.test(text)
 
@@ -122,35 +137,57 @@ const lineBreaks = (text: string): number => Str.split(text, "\n").length - 1
 const decorateBetweenTokensWithCommentsAndTrailingCommas = (json: string): string =>
   `// lead\n${pipe(json, Str.replace(/\n(\s*[}\]])/g, ",\n$1"), Str.replaceAll("\n", "\n/* c */"))} /* tail */`
 
-const render = Effect.fnUntraced(function* (value: S.Json, options: JsoncStringifyOptions) {
-  const stringify2 = yield* Jsonc.stringify(value, options)
-  return decorateBetweenTokensWithCommentsAndTrailingCommas(stringify2)
-})
+const render: {
+  (options: JsoncStringifyOptions): (value: S.Json) => Effect.Effect<string, JsoncStringifyError>
+  (value: S.Json, options: JsoncStringifyOptions): Effect.Effect<string, JsoncStringifyError>
+} = dual(
+  2,
+  Effect.fnUntraced(function* (
+    value: S.Json,
+    options: JsoncStringifyOptions
+  ): Effect.fn.Return<string, JsoncStringifyError> {
+    const stringify2 = yield* Jsonc.stringifyWith(value, options)
+    return decorateBetweenTokensWithCommentsAndTrailingCommas(stringify2)
+  })
+)
 
-const FormattingSampleWithAnEolAFormatterCanHonour = S.Struct({
-  tabSize: S.Int.check(S.isBetween({ minimum: 0, maximum: 8 })),
-  insertSpaces: S.Boolean,
-  eol: S.Literals(["\n", "\r\n"]),
-  insertFinalNewline: S.Boolean,
-  keepLines: S.Boolean
-})
+class FormattingSampleWithAnEolAFormatterCanHonour extends S.Opaque<
+  FormattingSampleWithAnEolAFormatterCanHonour,
+  { readonly brand: unique symbol }
+>()(
+  S.Struct({
+    tabSize: S.Int.check(S.isBetween({ minimum: 0, maximum: 8 })),
+    insertSpaces: S.Boolean,
+    // literal-case: the line endings the formatter writes
+    eol: S.Literals(["\n", "\r\n"]),
+    insertFinalNewline: S.Boolean,
+    keepLines: S.Boolean
+  })
+) {}
 
-const ConfigWithNonIdentitySizeEncoding = S.Struct({
-  name: S.String,
-  port: S.Int,
-  size: S.BigIntFromString,
-  enabled: S.Boolean,
-  tags: S.Array(S.String),
-  extra: S.optionalKey(S.Json)
-})
+class ConfigWithNonIdentitySizeEncoding extends S.Opaque<
+  ConfigWithNonIdentitySizeEncoding,
+  { readonly brand: unique symbol }
+>()(
+  S.Struct({
+    name: S.String,
+    port: S.Int,
+    size: S.BigIntFromString,
+    enabled: S.Boolean,
+    tags: S.Array(S.String),
+    extra: S.optionalKey(S.Json)
+  })
+) {}
 const decodeConfigJsonc = S.decodeEffect(Jsonc.schema(ConfigWithNonIdentitySizeEncoding))
 const configEquivalent = S.toEquivalence(ConfigWithNonIdentitySizeEncoding)
 
-const Document = S.Struct({ alpha: S.Json, beta: S.Json, gamma: S.Json })
+const documentMembers = { alpha: S.Json, beta: S.Json, gamma: S.Json }
+// literal-case: member names of the test's JSON documents
 const MemberKey = S.Literals(["alpha", "beta", "gamma"])
 
 const wellFormedJson = Arbitrary.schema(S.Json).pipe(Arbitrary.filter(isWellFormedSoRfc8785CanonicalizationIsTotal))
 
+// literal-case: characters the JSONC scanner reads
 const nearMissTextOfJsoncScannerCharacters = S.Literals([
   "{",
   "}",
@@ -177,6 +214,7 @@ const nearMissTextOfJsoncScannerCharacters = S.Literals([
   "\u2028"
 ]).pipe(S.Array, Arbitrary.schema, Arbitrary.map(A.join("")))
 
+// literal-case: characters the JSONC scanner reads
 const lineText = S.Literals(["a", " ", "\n", "\r", "\r\n", "{", "\u00e9"]).pipe(
   S.Array,
   Arbitrary.schema,
@@ -186,7 +224,10 @@ const lineText = S.Literals(["a", " ", "\n", "\r", "\r\n", "{", "\u00e9"]).pipe(
 const RealWebCryptoThroughCoreLayers = Layer.mergeAll(Digest.layerWebCrypto, SecureRandom.layerWebCrypto)
 const syncDigest: JsoncDigest = sha256
 
-const roundTrips = <T, E>(name: string, schema: S.Codec<T, E>): void => {
+const roundTrips: {
+  <T, E>(schema: S.Codec<T, E>): (name: string) => void
+  <T, E>(name: string, schema: S.Codec<T, E>): void
+} = dual(2, <T, E>(name: string, schema: S.Codec<T, E>): void => {
   const encode = S.encodeEffect(schema)
   const decode = S.decodeEffect(schema)
   const equivalent = S.toEquivalence(schema)
@@ -202,7 +243,7 @@ const roundTrips = <T, E>(name: string, schema: S.Codec<T, E>): void => {
     }),
     runs
   )
-}
+})
 
 describe("jsonc property floor (effected-port goal 11.4, D10), not repeating the properties Jsonc.test.ts and JsoncFormatter.test.ts already hold", () => {
   describe("schemas round-trip", () => {
@@ -285,7 +326,7 @@ describe("jsonc property floor (effected-port goal 11.4, D10), not repeating the
         const render7 = yield* render(value, rendering)
         const parsed = yield* parseJson(render7)
         assertTrue(jsonEquivalent(parsed, value))
-        const stringify27 = yield* Jsonc.stringify(parsed, restringify)
+        const stringify27 = yield* Jsonc.stringifyWith(parsed, restringify)
         const parsedJson = yield* parseJson(stringify27)
         assertTrue(jsonEquivalent(parsedJson, parsed))
       }),
@@ -339,11 +380,11 @@ describe("jsonc property floor (effected-port goal 11.4, D10), not repeating the
         const text = yield* render(value, rendering)
         const stripped = Jsonc.stripComments(text)
         assert.strictEqual(Jsonc.stripComments(stripped), stripped)
-        const parsedJson9 = yield* parseJson(stripped, commentsRejected)
+        const parsedJson9 = yield* parseJsonWith(stripped, commentsRejected)
         assertTrue(jsonEquivalent(parsedJson9, value))
-        const blanked = Jsonc.stripComments(text, " ")
+        const blanked = Jsonc.replaceComments(text, " ")
         assert.strictEqual(blanked.length, text.length)
-        const parsedJson10 = yield* parseJson(blanked, commentsRejected)
+        const parsedJson10 = yield* parseJsonWith(blanked, commentsRejected)
         assertTrue(jsonEquivalent(parsedJson10, value))
       }),
       runs
@@ -355,7 +396,7 @@ describe("jsonc property floor (effected-port goal 11.4, D10), not repeating the
       Effect.fnUntraced(function* ([text]): Effect.fn.Return<void> {
         const stripped = Jsonc.stripComments(text)
         assert.strictEqual(Jsonc.stripComments(stripped), stripped)
-        assert.strictEqual(Jsonc.stripComments(text, " ").length, text.length)
+        assert.strictEqual(Jsonc.replaceComments(text, " ").length, text.length)
       }),
       runs
     )
@@ -365,7 +406,7 @@ describe("jsonc property floor (effected-port goal 11.4, D10), not repeating the
       [Arbitrary.schema(S.Json), Arbitrary.schema(JsoncStringifyOptions)],
       Effect.fnUntraced(function* ([value, rendering]): Effect.fn.Return<void, JsoncStringifyError> {
         const text = yield* render(value, rendering)
-        const stringify11 = yield* Jsonc.stringify(reverseKeys(value), compact)
+        const stringify11 = yield* Jsonc.stringifyWith(reverseKeys(value), compact)
         assertTrue(Jsonc.equals(text, stringify11))
         assertTrue(Jsonc.equalsValue(text, value))
         assertFalse(Jsonc.equalsValue(text, [value]))
@@ -380,7 +421,7 @@ describe("jsonc property floor (effected-port goal 11.4, D10), not repeating the
         void,
         JsoncParseError | JsoncStringifyError | Cause.NoSuchElementError
       > {
-        const json = yield* Jsonc.stringify(value, rendering)
+        const json = yield* Jsonc.stringifyWith(value, rendering)
         const text = decorateBetweenTokensWithCommentsAndTrailingCommas(json)
         const parsed = yield* Jsonc.parse(text)
         const parsedTree12 = yield* Jsonc.parseTree(text)
@@ -452,7 +493,7 @@ describe("jsonc property floor (effected-port goal 11.4, D10), not repeating the
     it.effect.prop(
       "replacing a member edits exactly the value's span, and nothing else",
       [
-        Arbitrary.schema(Document),
+        Arbitrary.schema(S.Struct(documentMembers)),
         Arbitrary.schema(MemberKey),
         Arbitrary.schema(S.Json),
         Arbitrary.schema(JsoncStringifyOptions)
@@ -480,7 +521,11 @@ describe("jsonc property floor (effected-port goal 11.4, D10), not repeating the
 
     it.effect.prop(
       "deleting a member keeps every other member and the document's outer comments",
-      [Arbitrary.schema(Document), Arbitrary.schema(MemberKey), Arbitrary.schema(JsoncStringifyOptions)],
+      [
+        Arbitrary.schema(S.Struct(documentMembers)),
+        Arbitrary.schema(MemberKey),
+        Arbitrary.schema(JsoncStringifyOptions)
+      ],
       Effect.fnUntraced(function* ([document, key, rendering]): Effect.fn.Return<
         void,
         JsoncModificationError | JsoncParseError | JsoncStringifyError | S.SchemaError
@@ -499,7 +544,7 @@ describe("jsonc property floor (effected-port goal 11.4, D10), not repeating the
     it.effect.prop(
       "inserting a member is one pure insertion that changes no existing byte",
       [
-        Arbitrary.schema(Document),
+        Arbitrary.schema(S.Struct(documentMembers)),
         Arbitrary.schema(S.Json),
         Arbitrary.schema(JsoncStringifyOptions),
         Arbitrary.schema(FormattingSampleWithAnEolAFormatterCanHonour)
@@ -533,7 +578,7 @@ describe("jsonc property floor (effected-port goal 11.4, D10), not repeating the
         const parsed29 = yield* Jsonc.parse(canonical)
         const canonicalize19 = yield* JsoncFingerprint.canonicalize(parsed29)
         assert.strictEqual(canonicalize19, canonical)
-        const parsedJson20 = yield* parseJson(canonical, commentsRejected)
+        const parsedJson20 = yield* parseJsonWith(canonical, commentsRejected)
         assertTrue(jsonEquivalent(parsedJson20, value))
         const canonicalize21 = yield* JsoncFingerprint.canonicalize(reverseKeys(value))
         assert.strictEqual(canonicalize21, canonical)
@@ -549,10 +594,10 @@ describe("jsonc property floor (effected-port goal 11.4, D10), not repeating the
       Effect.fnUntraced(function* ([value]): Effect.fn.Return<void, JsoncCanonicalizeError> {
         const omitting = JsoncCanonicalizeOptions.make({ omitUndefinedMembers: true })
         const canonical = yield* JsoncFingerprint.canonicalize(value)
-        const unchanged = yield* JsoncFingerprint.canonicalize(value, omitting)
+        const unchanged = yield* JsoncFingerprint.canonicalizeWith(value, omitting)
         assert.strictEqual(unchanged, canonical)
         const sparse = withUnsetMembers(value)
-        const omitted = yield* JsoncFingerprint.canonicalize(sparse, omitting)
+        const omitted = yield* JsoncFingerprint.canonicalizeWith(sparse, omitting)
         assert.strictEqual(omitted, canonical)
         assert.strictEqual(
           Result.isFailure(JsoncFingerprint.canonicalizeResult(sparse)),

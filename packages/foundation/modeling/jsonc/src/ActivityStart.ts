@@ -56,6 +56,26 @@ export const ActivityPin = S.TaggedUnion({
 )
 
 export type ActivityPin = typeof ActivityPin.Type
+export declare namespace ActivityPin {
+  /**
+   * `ActivityPin` as it is encoded.
+   *
+   * @category models
+   */
+  export type Encoded =
+    | { readonly _tag: "Engine"; readonly engine: string; readonly edition: string }
+    | { readonly _tag: "Model"; readonly model: string; readonly version: string }
+}
+
+const PromptDigest = Sha256PrefixedDigest.pipe(
+  $I.annotate("PromptDigest", { description: "Digest of the prompt, when the run is a model call." })
+)
+
+const OptionalPromptDigest = PromptDigest.pipe(
+  S.annotateKey({ description: "Digest of the prompt, when the run is a model call." }),
+  S.OptionFromOptionalKey,
+  $I.annotate("OptionalPromptDigest", { description: "The prompt's digest, a key the record may leave out." })
+)
 
 /**
  * The fields of an activity known when it starts. An activity record that
@@ -77,14 +97,20 @@ export type ActivityPin = typeof ActivityPin.Type
  * @category models
  */
 export const ActivityStartFields = {
-  operation: IRI.annotateKey({ description: "The IRI of the registry term naming the operation." }),
-  pin: ActivityPin,
-  promptDigest: Sha256PrefixedDigest.pipe(
-    S.annotateKey({ description: "Digest of the prompt, when the run is a model call." }),
-    S.OptionFromOptionalKey
+  operation: IRI.pipe(
+    $I.annotate("Operation", { description: "The IRI of the registry term naming the operation." }),
+    S.annotateKey({ description: "The IRI of the registry term naming the operation." })
   ),
-  used: CanonicalHashSet(ContentHash).annotateKey({ description: "Entities the run read." }),
-  started: S.DateTimeUtcFromMillis.annotateKey({ description: "When the run started, in epoch milliseconds." })
+  pin: ActivityPin,
+  promptDigest: OptionalPromptDigest,
+  used: CanonicalHashSet(ContentHash).pipe(
+    $I.annotate("Used", { description: "Entities the run read." }),
+    S.annotateKey({ description: "Entities the run read." })
+  ),
+  started: S.DateTimeUtcFromMillis.pipe(
+    $I.annotate("Started", { description: "When the run started, in epoch milliseconds." }),
+    S.annotateKey({ description: "When the run started, in epoch milliseconds." })
+  )
 }
 
 /**
@@ -121,6 +147,22 @@ export class ActivityStart extends S.Opaque<ActivityStart, { readonly brand: uni
     $I.annotate("ActivityStart", { description: "The start-time facts of one activity run." })
   )
 ) {}
+export declare namespace ActivityStart {
+  /**
+   * `ActivityStart` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly operation: string
+    readonly pin:
+      | { readonly _tag: "Engine"; readonly engine: string; readonly edition: string }
+      | { readonly _tag: "Model"; readonly model: string; readonly version: string }
+    readonly used: readonly `sha256:${string}`[]
+    readonly started: number
+    readonly promptDigest?: `sha256:${string}`
+  }
+}
 
 /**
  * The start-time fields of any record that carries them: an
@@ -175,7 +217,7 @@ export const ActivityPreimage = definePreimage({
   }
 })
 
-const toPreimage = (start: ActivityStartView): typeof ActivityPreimage.schema.Type => [
+const toPreimage = (start: ActivityStartView): (typeof ActivityPreimage.schema)["Type"] => [
   start.operation,
   start.pin,
   start.promptDigest,

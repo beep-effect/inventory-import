@@ -20,6 +20,7 @@ import {
 } from "@beep/jsonc/JsoncFingerprint"
 
 import { sha256, toHex } from "./support/Sha256.ts"
+import { throwInTest } from "@beep/test-throw"
 
 const RealWebCryptoThroughCoreLayers = Layer.mergeAll(Digest.layerWebCrypto, SecureRandom.layerWebCrypto)
 
@@ -208,7 +209,7 @@ describe("JsoncFingerprint", () => {
       Object.defineProperty(root, "boom", {
         enumerable: true,
         get() {
-          throw new Error("hostile getter")
+          return throwInTest(new Error("hostile getter"))
         }
       })
       assert.deepStrictEqual([failure(root).code, failure(root).path], ["UnrepresentableValue", "/boom"])
@@ -216,7 +217,7 @@ describe("JsoncFingerprint", () => {
       const items: Array<number> = [1, 2]
       Object.defineProperty(items, 1, {
         get() {
-          throw new Error("hostile index getter")
+          return throwInTest(new Error("hostile index getter"))
         }
       })
       assert.strictEqual(failure(items).path, "/1")
@@ -231,7 +232,7 @@ describe("JsoncFingerprint", () => {
           {},
           {
             getPrototypeOf() {
-              throw new Error("prototype trap")
+              return throwInTest(new Error("prototype trap"))
             }
           }
         ),
@@ -239,7 +240,7 @@ describe("JsoncFingerprint", () => {
           {},
           {
             ownKeys() {
-              throw new Error("keys trap")
+              return throwInTest(new Error("keys trap"))
             }
           }
         ),
@@ -247,13 +248,13 @@ describe("JsoncFingerprint", () => {
           { a: 1 },
           {
             getOwnPropertyDescriptor() {
-              throw new Error("descriptor trap")
+              return throwInTest(new Error("descriptor trap"))
             }
           }
         ),
         new Proxy([], {
           get(target, key, receiver) {
-            if (key === "length") throw new Error("length trap")
+            if (key === "length") return throwInTest(new Error("length trap"))
             return Reflect.get(target, key, receiver)
           }
         })
@@ -289,11 +290,11 @@ describe("JsoncFingerprint", () => {
         {
           getPrototypeOf() {
             inspections++
-            throw new Error("later prototype inspected")
+            return throwInTest(new Error("later prototype inspected"))
           },
           ownKeys() {
             inspections++
-            throw new Error("later keys inspected")
+            return throwInTest(new Error("later keys inspected"))
           }
         }
       )
@@ -302,16 +303,17 @@ describe("JsoncFingerprint", () => {
       assert.strictEqual(inspections, 0)
     })
 
-    it.effect("reports Proxy metadata failures through the Effect error channel", () => {
-      const proxy = new Proxy(
-        {},
-        {
-          ownKeys() {
-            throw new Error("keys trap")
+    it.effect(
+      "reports Proxy metadata failures through the Effect error channel",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+        const proxy = new Proxy(
+          {},
+          {
+            ownKeys() {
+              return throwInTest(new Error("keys trap"))
+            }
           }
-        }
-      )
-      return Effect.gen(function* () {
+        )
         const result = yield* Effect.result(JsoncFingerprint.canonicalize({ nested: proxy }))
         assertFailure(
           result,
@@ -322,7 +324,7 @@ describe("JsoncFingerprint", () => {
           })
         )
       })
-    })
+    )
 
     it("stops at the first failing member and never reads a later one", () => {
       let reads = 0
@@ -359,7 +361,7 @@ describe("JsoncFingerprint", () => {
         {},
         {
           getPrototypeOf() {
-            throw new Error("later member observed")
+            return throwInTest(new Error("later member observed"))
           }
         }
       )
@@ -418,7 +420,7 @@ describe("JsoncFingerprint", () => {
       Object.defineProperty(throwingFirst, "a", {
         enumerable: true,
         get() {
-          throw new Error("hostile getter")
+          return throwInTest(new Error("hostile getter"))
         }
       })
       const getterError = failure(throwingFirst)
@@ -507,8 +509,8 @@ describe("JsoncFingerprint", () => {
 
     it("answers every class outside plain JSON with one code and pointer, whatever the options", () => {
       for (const [label, value, code, path] of refused) {
-        for (const options of [undefined, refusing, omitting]) {
-          const error = failureOfResult(JsoncFingerprint.canonicalizeResult(value, options))
+        for (const options of [JsoncCanonicalizeOptions.make({}), refusing, omitting]) {
+          const error = failureOfResult(JsoncFingerprint.canonicalizeResultWith(value, options))
           assert.deepStrictEqual([label, error.code, error.path], [label, code, path])
         }
       }
@@ -522,9 +524,9 @@ describe("JsoncFingerprint", () => {
         deep = { next: deep }
       }
       for (const value of [cyclic, deep]) {
-        for (const options of [undefined, refusing, omitting]) {
+        for (const options of [JsoncCanonicalizeOptions.make({}), refusing, omitting]) {
           assert.strictEqual(
-            failureOfResult(JsoncFingerprint.canonicalizeResult(value, options)).code,
+            failureOfResult(JsoncFingerprint.canonicalizeResultWith(value, options)).code,
             "NestingDepthExceeded"
           )
         }
@@ -533,8 +535,8 @@ describe("JsoncFingerprint", () => {
 
     it("refuses an undefined object member by default and with the option off", () => {
       const value = { a: 1, b: undefined }
-      for (const options of [undefined, refusing]) {
-        const error = failureOfResult(JsoncFingerprint.canonicalizeResult(value, options))
+      for (const options of [JsoncCanonicalizeOptions.make({}), refusing]) {
+        const error = failureOfResult(JsoncFingerprint.canonicalizeResultWith(value, options))
         assert.deepStrictEqual([error.code, error.path], ["UnrepresentableValue", "/b"])
       }
     })
@@ -545,10 +547,13 @@ describe("JsoncFingerprint", () => {
 
     it("leaves out undefined members at every depth and nothing else", () => {
       const value = { z: undefined, a: 1, c: { d: undefined, e: [{ f: undefined, g: null }, []] }, b: {} }
-      assertSuccess(JsoncFingerprint.canonicalizeResult(value, omitting), '{"a":1,"b":{},"c":{"e":[{"g":null},[]]}}')
-      assertSuccess(JsoncFingerprint.canonicalizeResult({ a: undefined }, omitting), "{}")
       assertSuccess(
-        JsoncFingerprint.canonicalizeResult({ a: null, b: 0, c: "", d: false }, omitting),
+        JsoncFingerprint.canonicalizeResultWith(value, omitting),
+        '{"a":1,"b":{},"c":{"e":[{"g":null},[]]}}'
+      )
+      assertSuccess(JsoncFingerprint.canonicalizeResultWith({ a: undefined }, omitting), "{}")
+      assertSuccess(
+        JsoncFingerprint.canonicalizeResultWith({ a: null, b: 0, c: "", d: false }, omitting),
         '{"a":null,"b":0,"c":"","d":false}'
       )
     })
@@ -557,11 +562,11 @@ describe("JsoncFingerprint", () => {
       const sparse = { id: "e1", packetId: undefined, closeout: { status: "open", proposed: undefined } }
       const dense = { id: "e1", closeout: { status: "open" } }
       assert.deepStrictEqual(
-        JsoncFingerprint.canonicalizeResult(sparse, omitting),
+        JsoncFingerprint.canonicalizeResultWith(sparse, omitting),
         JsoncFingerprint.canonicalizeResult(dense)
       )
       assert.deepStrictEqual(
-        JsoncFingerprint.canonicalizeResult(dense, omitting),
+        JsoncFingerprint.canonicalizeResultWith(dense, omitting),
         JsoncFingerprint.canonicalizeResult(dense)
       )
     })
@@ -576,13 +581,13 @@ describe("JsoncFingerprint", () => {
           return undefined
         }
       })
-      assertSuccess(JsoncFingerprint.canonicalizeResult(value, omitting), '{"a":1}')
+      assertSuccess(JsoncFingerprint.canonicalizeResultWith(value, omitting), '{"a":1}')
       assert.strictEqual(reads, 1)
     })
 
     it("still fails typed at the first refused member in sorted order", () => {
       const error = failureOfResult(
-        JsoncFingerprint.canonicalizeResult({ a: undefined, b: Number.NaN, c: 1n }, omitting)
+        JsoncFingerprint.canonicalizeResultWith({ a: undefined, b: Number.NaN, c: 1n }, omitting)
       )
       assert.deepStrictEqual([error.code, error.path], ["NonFiniteNumber", "/b"])
     })
@@ -601,7 +606,7 @@ describe("JsoncFingerprint", () => {
       "reaches canonicalize",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, JsoncCanonicalizeError | string> {
         const sparse = { a: 1, b: undefined }
-        const canonical = yield* JsoncFingerprint.canonicalize(sparse, omitting)
+        const canonical = yield* JsoncFingerprint.canonicalizeWith(sparse, omitting)
         assert.strictEqual(canonical, '{"a":1}')
         const refused = yield* Effect.flip(JsoncFingerprint.canonicalize(sparse))
         assert.deepStrictEqual(refused, failure(sparse))
@@ -616,7 +621,7 @@ describe("JsoncFingerprint", () => {
         const omitting = JsoncCanonicalizeOptions.make({ omitUndefinedMembers: true })
         const sparse = { a: 1, b: undefined }
         const dense = yield* JsoncFingerprint.hash({ a: 1 })
-        const omitted = yield* JsoncFingerprint.hash(sparse, omitting)
+        const omitted = yield* JsoncFingerprint.hashWith(sparse, omitting)
         assert.strictEqual(omitted, dense)
         const refused = yield* Effect.flip(JsoncFingerprint.hash(sparse))
         assert.deepStrictEqual(refused, failure(sparse))
@@ -721,7 +726,7 @@ describe("JsoncFingerprint", () => {
     })
 
     it("fails typed with InvalidDigest when the digest is not 32 bytes wide", () => {
-      const twentyBytes: JsoncDigest = (bytes) => sha256(bytes).slice(0, 20)
+      const twentyBytes: JsoncDigest = (bytes) => sha256(bytes).subarray(0, 20)
       for (const result of [
         JsoncFingerprint.hashResult({ a: 1 }, twentyBytes),
         JsoncFingerprint.hashTextResult("abc", twentyBytes)
@@ -734,12 +739,12 @@ describe("JsoncFingerprint", () => {
     })
 
     it("fails typed with InvalidDigest when the digest throws an Error or a plain value", () => {
-      const unknownAlgorithm: JsoncDigest = () => {
-        throw new Error("Digest method not supported")
-      }
+      const unknownAlgorithm: JsoncDigest = () => throwInTest(new Error("Digest method not supported"))
       assert.throws(() => unknownAlgorithm(new Uint8Array(0)))
-      const plain: JsoncDigest = () => {
-        throw "boom"
+      // A generator's throw raises a value that is not an Error, as a hostile digest may.
+      const plain: JsoncDigest = (bytes) => {
+        ;(function* (): Generator<never, void> {})().throw("boom")
+        return bytes
       }
       for (const result of [
         JsoncFingerprint.hashResult({ a: 1 }, unknownAlgorithm),
@@ -790,15 +795,11 @@ describe("JsoncFingerprint", () => {
     it("never reads an iteration method, so a throwing getter or method is not run", () => {
       for (const name of methods) {
         const getter = Object.defineProperty([1, 2], name, {
-          get: (): never => {
-            throw new Error(`${String(name)} getter executed`)
-          }
+          get: (): never => throwInTest(new Error(`${String(name)} getter executed`))
         })
         assertSuccess(JsoncFingerprint.canonicalizeResult(getter), "[1,2]")
         const method = Object.defineProperty([1, 2], name, {
-          value: (): never => {
-            throw new Error(`${String(name)} executed`)
-          }
+          value: (): never => throwInTest(new Error(`${String(name)} executed`))
         })
         assertSuccess(JsoncFingerprint.canonicalizeResult([method]), "[[1,2]]")
         assertSuccess(

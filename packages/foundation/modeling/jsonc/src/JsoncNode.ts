@@ -51,6 +51,14 @@ export const JsoncSegment = S.Union([S.String, S.Natural]).pipe(
 )
 
 export type JsoncSegment = typeof JsoncSegment.Type
+export declare namespace JsoncSegment {
+  /**
+   * `JsoncSegment` as it is encoded.
+   *
+   * @category models
+   */
+  export type Encoded = string | number
+}
 
 /**
  * An ordered list of segments locating a value inside a JSONC document.
@@ -79,6 +87,14 @@ export const JsoncPath = S.Array(JsoncSegment).pipe(
 )
 
 export type JsoncPath = typeof JsoncPath.Type
+export declare namespace JsoncPath {
+  /**
+   * `JsoncPath` as it is encoded.
+   *
+   * @category models
+   */
+  export type Encoded = readonly (string | number)[]
+}
 
 /**
  * The kind of a JSONC AST node.
@@ -108,6 +124,7 @@ export type JsoncPath = typeof JsoncPath.Type
  *
  * @category models
  */
+// literal-case: jsonc-parser's node type names, which the oracle tests compare
 export const JsoncNodeType = LiteralKit(["object", "array", "property", "string", "number", "boolean", "null"]).pipe(
   $I.annotate("JsoncNodeType", {
     description: "The kind of a JSONC AST node."
@@ -115,6 +132,14 @@ export const JsoncNodeType = LiteralKit(["object", "array", "property", "string"
 )
 
 export type JsoncNodeType = typeof JsoncNodeType.Type
+export declare namespace JsoncNodeType {
+  /**
+   * `JsoncNodeType` as it is encoded.
+   *
+   * @category models
+   */
+  export type Encoded = "string" | "number" | "boolean" | "object" | "array" | "property" | "null"
+}
 
 /**
  * An immutable JSONC AST node with a tight source span and optional children.
@@ -267,7 +292,7 @@ export declare namespace JsoncNode {
    *
    * @category models
    */
-  export type Encoded = {
+  export interface Encoded {
     readonly type: JsoncNodeType
     readonly offset: number
     readonly length: number
@@ -507,3 +532,36 @@ const evaluateNode: {
     null: thunkNodeValue
   })
 })
+
+/**
+ * The JSONC container kind a path segment addresses.
+ *
+ * **Details**
+ *
+ * The container kind a path segment addresses: a string key enters an object, a number enters an array.
+ *
+ * **Example** (Guard a container kind)
+ *
+ * ```ts
+ * import { NavigateContainer } from "@beep/jsonc/JsoncNode"
+ *
+ * NavigateContainer.is.object("object") // => true
+ * NavigateContainer.is.object("array") // => false
+ * ```
+ *
+ * @category models
+ */
+// literal-case: jsonc-parser's container node types, the words of `JsoncNodeType`
+export const NavigateContainer = LiteralKit(["object", "array"]).pipe(
+  $I.annotate("NavigateContainer", { description: "The JSONC container kind a path segment addresses." })
+)
+
+export type NavigateContainer = typeof NavigateContainer.Type
+export declare namespace NavigateContainer {
+  /**
+   * `NavigateContainer` as it is encoded.
+   *
+   * @category models
+   */
+  export type Encoded = "object" | "array"
+}

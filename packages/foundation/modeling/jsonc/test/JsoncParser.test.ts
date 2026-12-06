@@ -1,7 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
-import { pipe } from "effect/Function"
+import { dual, pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
@@ -19,11 +19,19 @@ import {
 } from "../src/internal/parser.ts"
 
 const flags = ParseFlags.make({})
-const codesWith = (text: string, options: ParseFlags): ReadonlyArray<string> =>
+const codesWith: {
+  (options: ParseFlags): (text: string) => ReadonlyArray<string>
+  (text: string, options: ParseFlags): ReadonlyArray<string>
+} = dual(2, (text: string, options: ParseFlags): ReadonlyArray<string> =>
   A.map(parseValue(text, options).errors, (e) => e.code)
+)
 const codes = (text: string): ReadonlyArray<string> => codesWith(text, flags)
-const treeCodesWith = (text: string, options: ParseFlags): ReadonlyArray<string> =>
+const treeCodesWith: {
+  (options: ParseFlags): (text: string) => ReadonlyArray<string>
+  (text: string, options: ParseFlags): ReadonlyArray<string>
+} = dual(2, (text: string, options: ParseFlags): ReadonlyArray<string> =>
   A.map(parseTree(text, options).errors, (e) => e.code)
+)
 const treeCodes = (text: string): ReadonlyArray<string> => treeCodesWith(text, flags)
 const deep = (depth: number): string => `${Str.repeat(depth)("[")}1${Str.repeat(depth)("]")}`
 

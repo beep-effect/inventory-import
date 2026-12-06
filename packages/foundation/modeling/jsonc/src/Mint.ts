@@ -20,7 +20,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { constVoid } from "effect/Function"
+import { constVoid, dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
@@ -49,29 +49,65 @@ const prefixHex = (hex: string): ContentHash => ContentHash.make(`sha256:${hex}`
  * Requires core's `Digest.Digest` service. Fails with the canonical JSON
  * owner's {@link JsoncCanonicalizeError} when the preimage is not plain JSON.
  *
- * **Example** (Mint under a domain tag)
- *
- * ```ts
- * import * as Digest from "effect/crypto/Digest"
- * import * as Effect from "effect/Effect"
- * import { DomainTag } from "@beep/schema/ContentHash"
- * import { mintContentHash } from "@beep/jsonc/Mint"
- * import * as Str from "effect/String"
- *
- * const hash = await Effect.runPromise(mintContentHash(DomainTag.make("example/v1"), ["a", 1]).pipe(Effect.provide(Digest.layerWebCrypto)))
- *
- * Str.startsWith("sha256:")(hash) // => true
- * ```
- *
  * @category constructors
  */
-export const mintContentHash = Effect.fn("Mint.mintContentHash")(function* (
-  domainTag: DomainTag,
-  preimage: ReadonlyArray<unknown>
-): Effect.fn.Return<ContentHash, JsoncCanonicalizeError, Digest.Digest> {
-  const hex = yield* JsoncFingerprint.hash(A.prepend(preimage, domainTag))
-  return prefixHex(hex)
-})
+export const mintContentHash: {
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Mint under a domain tag, data-last)
+   *
+   * ```ts
+   * import * as Digest from "effect/crypto/Digest"
+   * import * as Effect from "effect/Effect"
+   * import { pipe } from "effect/Function"
+   * import * as Str from "effect/String"
+   * import { DomainTag } from "@beep/schema/ContentHash"
+   * import { mintContentHash } from "@beep/jsonc/Mint"
+   *
+   * const hash = await pipe(
+   *   DomainTag.make("example/v1"),
+   *   mintContentHash(["a", 1]),
+   *   Effect.provide(Digest.layerWebCrypto),
+   *   Effect.runPromise
+   * )
+   * Str.startsWith("sha256:")(hash) // => true
+   * ```
+   */
+  (
+    preimage: ReadonlyArray<unknown>
+  ): (domainTag: DomainTag) => Effect.Effect<ContentHash, JsoncCanonicalizeError, Digest.Digest>
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Mint under a domain tag)
+   *
+   * ```ts
+   * import * as Digest from "effect/crypto/Digest"
+   * import * as Effect from "effect/Effect"
+   * import { DomainTag } from "@beep/schema/ContentHash"
+   * import { mintContentHash } from "@beep/jsonc/Mint"
+   * import * as Str from "effect/String"
+   *
+   * const hash = await Effect.runPromise(mintContentHash(DomainTag.make("example/v1"), ["a", 1]).pipe(Effect.provide(Digest.layerWebCrypto)))
+   *
+   * Str.startsWith("sha256:")(hash) // => true
+   * ```
+   */
+  (
+    domainTag: DomainTag,
+    preimage: ReadonlyArray<unknown>
+  ): Effect.Effect<ContentHash, JsoncCanonicalizeError, Digest.Digest>
+} = dual(
+  2,
+  Effect.fn("Mint.mintContentHash")(function* (
+    domainTag: DomainTag,
+    preimage: ReadonlyArray<unknown>
+  ): Effect.fn.Return<ContentHash, JsoncCanonicalizeError, Digest.Digest> {
+    const hex = yield* JsoncFingerprint.hash(A.prepend(preimage, domainTag))
+    return prefixHex(hex)
+  })
+)
 
 /**
  * {@link mintContentHash} over a caller-supplied synchronous SHA-256: the same
@@ -158,6 +194,19 @@ export class PreimageGoldenMismatch extends S.TaggedError<PreimageGoldenMismatch
     return `Preimage ${this.domainTag} mints ${this.actual}, but its golden vector records ${this.expected}; a changed preimage needs a new domain tag`
   }
 }
+export declare namespace PreimageGoldenMismatch {
+  /**
+   * `PreimageGoldenMismatch` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly _tag: "PreimageGoldenMismatch"
+    readonly domainTag: string
+    readonly expected: `sha256:${string}`
+    readonly actual: `sha256:${string}`
+  }
+}
 
 /**
  * A domain tag declared by more than one preimage.
@@ -203,6 +252,17 @@ export class DuplicateDomainTag extends S.TaggedError<DuplicateDomainTag, { read
    */
   override get message(): string {
     return `Domain tag ${this.domainTag} is declared by more than one preimage`
+  }
+}
+export declare namespace DuplicateDomainTag {
+  /**
+   * `DuplicateDomainTag` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly _tag: "DuplicateDomainTag"
+    readonly domainTag: string
   }
 }
 
@@ -262,6 +322,19 @@ export class PreimageGoldenNotCanonical extends S.TaggedError<
    */
   override get message(): string {
     return `Preimage ${this.domainTag} records the golden preimage ${this.recorded}, but its canonical encoded form is ${this.canonical}`
+  }
+}
+export declare namespace PreimageGoldenNotCanonical {
+  /**
+   * `PreimageGoldenNotCanonical` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly _tag: "PreimageGoldenNotCanonical"
+    readonly domainTag: string
+    readonly recorded: string
+    readonly canonical: string
   }
 }
 
@@ -599,10 +672,14 @@ export class PreimageRegistry {
    */
   static make(preimages: Iterable<Preimage.Any>): Result.Result<PreimageRegistry, DuplicateDomainTag> {
     const declared = A.fromIterable(preimages)
-    const isRepeat = (preimage: Preimage.Any, index: number): boolean =>
+    const isRepeat: {
+      (index: number): (preimage: Preimage.Any) => boolean
+      (preimage: Preimage.Any, index: number): boolean
+    } = dual(2, (preimage: Preimage.Any, index: number): boolean =>
       A.findFirstIndex(declared, (other) => other.domainTag === preimage.domainTag).pipe(
         O.exists((first) => first !== index)
       )
+    )
     return O.match(A.findFirst(declared, isRepeat), {
       onNone: () =>
         Result.succeed(

@@ -4,9 +4,9 @@ import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
-import { pipe } from "effect/Function"
+import { dual, pipe } from "effect/Function"
 import * as HashSet from "effect/HashSet"
-import * as N from "effect/Number"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
@@ -35,13 +35,14 @@ import { fcRuns } from "./support/fcRuns.ts"
 
 const runs = { arbitrary: fcRuns(100) }
 
-const Probe = S.Struct({
-  label: WellFormedText,
-  count: S.Int,
-  tags: CanonicalHashSet(WellFormedText),
-  nested: S.Struct({ note: WellFormedText, flags: CanonicalHashSet(WellFormedText) })
-})
-type Probe = typeof Probe.Type
+class Probe extends S.Opaque<Probe, { readonly brand: unique symbol }>()(
+  S.Struct({
+    label: WellFormedText,
+    count: S.Int,
+    tags: CanonicalHashSet(WellFormedText),
+    nested: S.Struct({ note: WellFormedText, flags: CanonicalHashSet(WellFormedText) })
+  })
+) {}
 
 const ProbeDomainTag = DomainTag.make("probe/v1")
 
@@ -61,18 +62,26 @@ const mintProbe = ProbePreimage.mintResult(sha256)
 const sameProbe = S.toEquivalence(Probe)
 const isContentHash = S.is(ContentHash)
 
-const ScrambleWeights = S.Struct({
-  outerKeys: S.Tuple([S.Int, S.Int, S.Int, S.Int]),
-  nestedKeys: S.Tuple([S.Int, S.Int]),
-  tags: S.Array(S.Int),
-  flags: S.Array(S.Int)
-})
-type ScrambleWeights = typeof ScrambleWeights.Type
+class ScrambleWeights extends S.Opaque<ScrambleWeights, { readonly brand: unique symbol }>()(
+  S.Struct({
+    outerKeys: S.Tuple([S.Int, S.Int, S.Int, S.Int]),
+    nestedKeys: S.Tuple([S.Int, S.Int]),
+    tags: S.Array(S.Int),
+    flags: S.Array(S.Int)
+  })
+) {}
 
-const weightAt = (weights: ReadonlyArray<number>, index: number): number =>
+const weightAt: {
+  (index: number): (weights: ReadonlyArray<number>) => number
+  (weights: ReadonlyArray<number>, index: number): number
+} = dual(2, (weights: ReadonlyArray<number>, index: number): number =>
   A.isReadonlyArrayNonEmpty(weights) ? A.getUnsafe(weights, index % weights.length) : 0
+)
 
-const byWeight = <Item>(items: ReadonlyArray<Item>, weights: ReadonlyArray<number>): Array<Item> =>
+const byWeight: {
+  <Item>(weights: ReadonlyArray<number>): (items: ReadonlyArray<Item>) => Array<Item>
+  <Item>(items: ReadonlyArray<Item>, weights: ReadonlyArray<number>): Array<Item>
+} = dual(2, <Item>(items: ReadonlyArray<Item>, weights: ReadonlyArray<number>): Array<Item> =>
   pipe(
     A.zip(
       items,
@@ -81,23 +90,36 @@ const byWeight = <Item>(items: ReadonlyArray<Item>, weights: ReadonlyArray<numbe
     A.sort(Order.mapInput(Order.Number, ([, weight]: readonly [Item, number]) => weight)),
     A.map(([item]) => item)
   )
+)
 
-const reorderKeys = (record: R.ReadonlyRecord<string, unknown>, weights: ReadonlyArray<number>) =>
+const reorderKeys: {
+  (weights: ReadonlyArray<number>): (record: R.ReadonlyRecord<string, unknown>) => Record<string, unknown>
+  (record: R.ReadonlyRecord<string, unknown>, weights: ReadonlyArray<number>): Record<string, unknown>
+} = dual(2, (record: R.ReadonlyRecord<string, unknown>, weights: ReadonlyArray<number>): Record<string, unknown> =>
   R.fromEntries(byWeight(R.toEntries(record), weights))
+)
 
-const shuffleByWeightRepeatingEvenWeighted = (
-  members: ReadonlyArray<string>,
-  weights: ReadonlyArray<number>
-): Array<string> =>
+const shuffleByWeightRepeatingEvenWeighted: {
+  (weights: ReadonlyArray<number>): (members: ReadonlyArray<string>) => Array<string>
+  (members: ReadonlyArray<string>, weights: ReadonlyArray<number>): Array<string>
+} = dual(2, (members: ReadonlyArray<string>, weights: ReadonlyArray<number>): Array<string> =>
   A.appendAll(
     byWeight(members, weights),
-    A.filter(members, (_, index) => N.remainder(weightAt(weights, index), 2) === 0)
+    A.filter(members, (_, index) => Num.remainder(weightAt(weights, index), 2) === 0)
   )
+)
 
-const scrambleKeys = (encoded: typeof Probe.Encoded, scramble: ScrambleWeights) =>
+const scrambleKeys: {
+  (scramble: ScrambleWeights): (encoded: (typeof Probe)["Encoded"]) => Record<string, unknown>
+  (encoded: (typeof Probe)["Encoded"], scramble: ScrambleWeights): Record<string, unknown>
+} = dual(2, (encoded: (typeof Probe)["Encoded"], scramble: ScrambleWeights): Record<string, unknown> =>
   reorderKeys({ ...encoded, nested: reorderKeys(encoded.nested, scramble.nestedKeys) }, scramble.outerKeys)
+)
 
-const scrambleAll = (encoded: typeof Probe.Encoded, scramble: ScrambleWeights) =>
+const scrambleAll: {
+  (scramble: ScrambleWeights): (encoded: (typeof Probe)["Encoded"]) => Record<string, unknown>
+  (encoded: (typeof Probe)["Encoded"], scramble: ScrambleWeights): Record<string, unknown>
+} = dual(2, (encoded: (typeof Probe)["Encoded"], scramble: ScrambleWeights): Record<string, unknown> =>
   scrambleKeys(
     {
       ...encoded,
@@ -106,6 +128,7 @@ const scrambleAll = (encoded: typeof Probe.Encoded, scramble: ScrambleWeights) =
     },
     scramble
   )
+)
 
 const ProbeTwoDecodedScramblesAndTheirHashes = Arbitrary.all([
   Arbitrary.schema(Probe),
@@ -177,7 +200,7 @@ describe("ContentHash laws: RFC 8785 sorts object keys only, so set order rests 
     "L0-2 another domain or another version of one domain hashes the same preimage apart",
     [Probe],
     ([probe]) => {
-      const encoded = Result.getOrThrow(encodeProbe(probe))
+      const encoded = Result.getOrThrow(encodeProbe(Probe.make(probe)))
       const hashes = A.map(["probe/v1", "probe/v2", "other/v1"], (tag) =>
         Result.getOrThrow(mint(DomainTag.make(tag), [encoded]))
       )
@@ -190,7 +213,10 @@ describe("ContentHash laws: RFC 8785 sorts object keys only, so set order rests 
     it.effect.prop(
       "L0-2 the Digest-service minting function equals its Result twin",
       [Probe],
-      ([probe]) => ProbePreimage.mint([probe]).pipe(Effect.map((hash) => assertSuccess(mintProbe([probe]), hash))),
+      ([probe]) =>
+        ProbePreimage.mint([Probe.make(probe)]).pipe(
+          Effect.map((hash) => assertSuccess(mintProbe([Probe.make(probe)]), hash))
+        ),
       runs
     )
 

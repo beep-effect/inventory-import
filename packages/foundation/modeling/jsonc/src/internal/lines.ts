@@ -7,10 +7,13 @@
 import { dual } from "effect/Function"
 import * as Str from "effect/String"
 
-const isLineBreakAt = (text: string, offset: number): boolean => {
+const isLineBreakAt: {
+  (offset: number): (text: string) => boolean
+  (text: string, offset: number): boolean
+} = dual(2, (text: string, offset: number): boolean => {
   const ch = Str.substring(offset, offset + 1)(text)
   return ch === "\r" || ch === "\n"
-}
+})
 
 /**
  * Widen `[start, end)` to whole lines: back to the start of the line holding

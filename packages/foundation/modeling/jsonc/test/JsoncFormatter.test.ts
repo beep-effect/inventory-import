@@ -1,6 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -139,19 +140,21 @@ describe("JsoncFormatter", () => {
   })
 
   describe("idempotence (property)", () => {
-    const Sample = S.Struct({
-      name: S.String,
-      count: S.Int,
-      nested: S.Struct({ flag: S.Boolean }),
-      items: S.Array(S.Int)
-    })
+    class Sample extends S.Opaque<Sample, { readonly brand: unique symbol }>()(
+      S.Struct({
+        name: S.String,
+        count: S.Int,
+        nested: S.Struct({ flag: S.Boolean }),
+        items: S.Array(S.Int)
+      })
+    ) {}
     const encodeSample = S.encodeEffect(S.fromJsonString(Sample))
 
     it.effect.prop(
       "formatting a formatted document is a no-op",
       [Sample],
       Effect.fnUntraced(function* ([value]): Effect.fn.Return<void, S.SchemaError> {
-        const encodedSample = yield* encodeSample(value)
+        const encodedSample = yield* encodeSample(Sample.make(value))
         const once = JsoncFormatter.formatToString(encodedSample)
         assert.strictEqual(JsoncFormatter.formatToString(once), once)
         assert.deepStrictEqual(JsoncFormatter.format(once), [])
@@ -160,9 +163,16 @@ describe("JsoncFormatter", () => {
   })
 
   describe("tabSize", () => {
-    const formatWith = (text: string, tabSize: number, insertSpaces: boolean): string =>
+    const formatWith: {
+      (tabSize: number, insertSpaces: boolean): (text: string) => string
+      (text: string, tabSize: number, insertSpaces: boolean): string
+    } = dual(3, (text: string, tabSize: number, insertSpaces: boolean): string =>
       JsoncFormatter.formatToString(text, undefined, { tabSize, insertSpaces })
-    const format = (text: string, tabSize: number): string => formatWith(text, tabSize, true)
+    )
+    const format: {
+      (tabSize: number): (text: string) => string
+      (text: string, tabSize: number): string
+    } = dual(2, (text: string, tabSize: number): string => formatWith(text, tabSize, true))
     const isOptionsLike = S.is(JsoncFormattingOptionsLike)
 
     it("accepts a fractional width, truncated toward zero", () => {

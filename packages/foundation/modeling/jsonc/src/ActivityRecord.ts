@@ -13,7 +13,7 @@
 
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
-import * as Equal from "effect/Equal"
+import * as Eq from "effect/Equal"
 import * as HashSet from "effect/HashSet"
 import * as S from "effect/Schema"
 import type * as Digest from "effect/crypto/Digest"
@@ -31,7 +31,7 @@ import { $I } from "./internal/identity.ts"
  *
  * **Details**
  *
- * How an attributed run ended: `completed` on success, `failed` on a typed failure. A defect or an interruption
+ * How an attributed run ended: `Completed` on success, `Failed` on a typed failure. A defect or an interruption
  * records no activity.
  *
  * **Example** (Check an outcome)
@@ -39,16 +39,24 @@ import { $I } from "./internal/identity.ts"
  * ```ts
  * import { ActivityOutcome } from "@beep/jsonc/ActivityRecord"
  *
- * ActivityOutcome.is.failed("failed") // => true
+ * ActivityOutcome.is.Failed("Failed") // => true
  * ```
  *
  * @category models
  */
-export const ActivityOutcome = LiteralKit(["completed", "failed"]).pipe(
+export const ActivityOutcome = LiteralKit(["Completed", "Failed"]).pipe(
   $I.annotate("ActivityOutcome", { description: "How an attributed activity run ended." })
 )
 
 export type ActivityOutcome = typeof ActivityOutcome.Type
+export declare namespace ActivityOutcome {
+  /**
+   * `ActivityOutcome` as it is encoded.
+   *
+   * @category models
+   */
+  export type Encoded = "Completed" | "Failed"
+}
 
 /**
  * The completed record of one activity run.
@@ -84,10 +92,10 @@ export type ActivityOutcome = typeof ActivityOutcome.Type
  *   start,
  *   generated: HashSet.empty(),
  *   ended: DateTime.makeUnsafe(5),
- *   outcome: "completed",
+ *   outcome: "Completed",
  * })
  *
- * record.outcome // => "completed"
+ * record.outcome // => "Completed"
  * ```
  *
  * @category models
@@ -112,7 +120,7 @@ export class ActivityRecord extends S.Opaque<ActivityRecord, { readonly brand: u
       ),
       S.makeFilter(
         (record: { readonly generated: HashSet.HashSet<ContentHash>; readonly outcome: ActivityOutcome }) =>
-          ActivityOutcome.is.completed(record.outcome) || HashSet.isEmpty(record.generated),
+          ActivityOutcome.is.Completed(record.outcome) || HashSet.isEmpty(record.generated),
         {
           title: "Failed Activity Generates Nothing",
           description: "A failed activity run generated no entity.",
@@ -122,6 +130,28 @@ export class ActivityRecord extends S.Opaque<ActivityRecord, { readonly brand: u
     )
     .pipe($I.annotate("ActivityRecord", { description: "The completed record of one activity run." }))
 ) {}
+export declare namespace ActivityRecord {
+  /**
+   * `ActivityRecord` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly id: `sha256:${string}`
+    readonly start: {
+      readonly operation: string
+      readonly pin:
+        | { readonly _tag: "Engine"; readonly engine: string; readonly edition: string }
+        | { readonly _tag: "Model"; readonly model: string; readonly version: string }
+      readonly used: readonly `sha256:${string}`[]
+      readonly started: number
+      readonly promptDigest?: `sha256:${string}`
+    }
+    readonly generated: readonly `sha256:${string}`[]
+    readonly ended: number
+    readonly outcome: "Completed" | "Failed"
+  }
+}
 
 /**
  * Why an activity record failed verification.
@@ -135,16 +165,24 @@ export class ActivityRecord extends S.Opaque<ActivityRecord, { readonly brand: u
  * ```ts
  * import { ActivityRecordInvalidReason } from "@beep/jsonc/ActivityRecord"
  *
- * ActivityRecordInvalidReason.is["id-mismatch"]("id-mismatch") // => true
+ * ActivityRecordInvalidReason.is.IdMismatch("IdMismatch") // => true
  * ```
  *
  * @category models
  */
-export const ActivityRecordInvalidReason = LiteralKit(["id-mismatch"]).pipe(
+export const ActivityRecordInvalidReason = LiteralKit(["IdMismatch"]).pipe(
   $I.annotate("ActivityRecordInvalidReason", { description: "Why an activity record failed verification." })
 )
 
 export type ActivityRecordInvalidReason = typeof ActivityRecordInvalidReason.Type
+export declare namespace ActivityRecordInvalidReason {
+  /**
+   * `ActivityRecordInvalidReason` as it is encoded.
+   *
+   * @category models
+   */
+  export type Encoded = "IdMismatch"
+}
 
 /**
  * An activity record whose id does not match its start.
@@ -154,7 +192,7 @@ export type ActivityRecordInvalidReason = typeof ActivityRecordInvalidReason.Typ
  * ```ts
  * import { ActivityRecordInvalid } from "@beep/jsonc/ActivityRecord"
  *
- * ActivityRecordInvalid.make({ reason: "id-mismatch" }).reason // => "id-mismatch"
+ * ActivityRecordInvalid.make({ reason: "IdMismatch" }).reason // => "IdMismatch"
  * ```
  *
  * @category errors
@@ -168,6 +206,17 @@ export class ActivityRecordInvalid extends S.TaggedError<ActivityRecordInvalid, 
     description: "An activity record whose id does not match its start."
   }
 ) {}
+export declare namespace ActivityRecordInvalid {
+  /**
+   * `ActivityRecordInvalid` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly _tag: "ActivityRecordInvalid"
+    readonly reason: "IdMismatch"
+  }
+}
 
 /**
  * Re-mint a record's id from its start and refuse it when the ids differ.
@@ -199,13 +248,13 @@ export class ActivityRecordInvalid extends S.TaggedError<ActivityRecordInvalid, 
  *     start,
  *     generated: HashSet.empty(),
  *     ended: DateTime.makeUnsafe(5),
- *     outcome: "completed",
+ *     outcome: "Completed",
  *   })
  *   return yield* verifyActivityRecord(record)
  * })
  *
  * const verified = await Effect.runPromise(program.pipe(Effect.provide(Digest.layerWebCrypto)))
- * verified.outcome // => "completed"
+ * verified.outcome // => "Completed"
  * ```
  *
  * @category predicates
@@ -214,6 +263,6 @@ export const verifyActivityRecord = Effect.fn("ActivityRecord.verify")(function*
   record: ActivityRecord
 ): Effect.fn.Return<ActivityRecord, ActivityRecordInvalid | PreimageMintError, Digest.Digest> {
   const id = yield* mintActivityId(record.start)
-  if (!Equal.equals(id, record.id)) return yield* ActivityRecordInvalid.make({ reason: "id-mismatch" })
+  if (!Eq.equals(id, record.id)) return yield* ActivityRecordInvalid.make({ reason: "IdMismatch" })
   return record
 })

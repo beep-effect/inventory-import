@@ -2,7 +2,7 @@ import { assert, describe, it } from "@effect/vitest"
 import { assertFailure, assertNone, assertSome, assertSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as Equal from "effect/Equal"
+import * as Eq from "effect/Equal"
 import { identity } from "effect/Function"
 import * as Hash from "effect/Hash"
 import * as O from "effect/Option"
@@ -108,7 +108,7 @@ describe("JsoncNode", () => {
       })
       const encoded = Result.getOrThrow(S.encodeResult(JsoncNode)(node))
       const decoded = Result.getOrThrow(S.decodeResult(JsoncNode)(encoded))
-      assert.isTrue(Equal.equals(node, decoded))
+      assert.isTrue(Eq.equals(node, decoded))
       assertFailure(
         Result.mapError(
           S.decodeResult(JsoncNode)({ type: "array", offset: Number.NEGATIVE_INFINITY, length: 0 }),
@@ -130,7 +130,7 @@ describe("JsoncNode", () => {
     it("makeNodeUnsafe builds an instance equal to a validated one", () => {
       const unsafe = makeNodeUnsafe({ type: "string", offset: 0, length: 3, value: "x" })
       assert.instanceOf(unsafe, JsoncNode)
-      assert.isTrue(Equal.equals(unsafe, JsoncNode.make({ type: "string", offset: 0, length: 3, value: "x" })))
+      assert.isTrue(Eq.equals(unsafe, JsoncNode.make({ type: "string", offset: 0, length: 3, value: "x" })))
     })
   })
 
@@ -395,8 +395,8 @@ describe("JsoncNode", () => {
       const a = JsoncNode.make({ type: "string", offset: 0, length: 3, value: "x" })
       const b = JsoncNode.make({ type: "string", offset: 0, length: 3, value: "x" })
       const c = JsoncNode.make({ type: "string", offset: 0, length: 3, value: "y" })
-      assert.isTrue(Equal.equals(a, b))
-      assert.isFalse(Equal.equals(a, c))
+      assert.isTrue(Eq.equals(a, b))
+      assert.isFalse(Eq.equals(a, c))
       assert.strictEqual(Hash.hash(a), Hash.hash(b))
     })
   })

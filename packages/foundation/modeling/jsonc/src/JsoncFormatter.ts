@@ -160,25 +160,32 @@ export abstract class JsoncFormatter {
   )
 }
 
-const documentEol = (text: string, fallback: string): string =>
+const documentEol: {
+  (fallback: string): (text: string) => string
+  (text: string, fallback: string): string
+} = dual(2, (text: string, fallback: string): string =>
   O.match(Str.match(/\r\n?|\n/)(text), { onNone: () => fallback, onSome: (found) => found[0] })
+)
 
-const leadingIndentLevel = (text: string, tabSize: number): number => {
+const leadingIndentLevel: {
+  (tabSize: number): (text: string) => number
+  (text: string, tabSize: number): number
+} = dual(2, (text: string, tabSize: number): number => {
   const tabWidthZeroReadAsFour = tabSize === 0 ? 4 : tabSize
   const leading = Str.slice(0, text.length - Str.replace(/^[ \t]+/, "")(text).length)(text)
   const tabs = Str.split(leading, "\t").length - 1
   return Math.floor((leading.length - tabs + tabs * tabWidthZeroReadAsFour) / tabWidthZeroReadAsFour)
-}
+})
 
 interface FormatRun {
-  readonly edits: Array<JsoncEdit>
+  readonly edits: ReadonlyArray<JsoncEdit>
   readonly eol: string
   readonly formatTextStart: number
-  hasError: boolean
-  indentLevel: number
+  readonly hasError: boolean
+  readonly indentLevel: number
   readonly indentUnit: string
   readonly initialIndentLevel: number
-  lineBreaks: number
+  readonly lineBreaks: number
   readonly options: JsoncFormattingOptions
   readonly ranged: boolean
   readonly rangeEnd: number
@@ -187,7 +194,10 @@ interface FormatRun {
   readonly text: string
 }
 
-const makeRun = (text: string, range: O.Option<JsoncRange>, options: JsoncFormattingOptions): FormatRun => {
+const makeRun: {
+  (range: O.Option<JsoncRange>, options: JsoncFormattingOptions): (text: string) => FormatRun
+  (text: string, range: O.Option<JsoncRange>, options: JsoncFormattingOptions): FormatRun
+} = dual(3, (text: string, range: O.Option<JsoncRange>, options: JsoncFormattingOptions): FormatRun => {
   const rangeStart = O.match(range, { onNone: thunk0, onSome: (r) => r.offset })
   const rangeEnd = O.match(range, { onNone: () => text.length, onSome: (r) => r.offset + r.length })
   const [formatTextStart, formatTextEnd] = O.isSome(range)
@@ -210,9 +220,12 @@ const makeRun = (text: string, range: O.Option<JsoncRange>, options: JsoncFormat
     lineBreaks: 0,
     indentLevel: 0
   }
-}
+})
 
-const indentOf = (run: FormatRun, level: number): string => Str.repeat(level)(run.indentUnit)
+const indentOf: {
+  (level: number): (run: FormatRun) => string
+  (run: FormatRun, level: number): string
+} = dual(2, (run: FormatRun, level: number): string => Str.repeat(level)(run.indentUnit))
 
 const newLinesAndIndent = (run: FormatRun): string =>
   (run.lineBreaks > 1 ? Str.repeat(run.lineBreaks)(run.eol) : run.eol) +
@@ -231,14 +244,22 @@ const scanNext = (run: FormatRun): SyntaxKind => {
   return token
 }
 
-const inRange = (run: FormatRun, start: number, end: number): boolean =>
-  !run.ranged || (start < run.rangeEnd && end > run.rangeStart)
+const inRange: {
+  (start: number, end: number): (run: FormatRun) => boolean
+  (run: FormatRun, start: number, end: number): boolean
+} = dual(
+  3,
+  (run: FormatRun, start: number, end: number): boolean => !run.ranged || (start < run.rangeEnd && end > run.rangeStart)
+)
 
-const addEdit = (run: FormatRun, content: string, start: number, end: number): void => {
+const addEdit: {
+  (content: string, start: number, end: number): (run: FormatRun) => void
+  (run: FormatRun, content: string, start: number, end: number): void
+} = dual(4, (run: FormatRun, content: string, start: number, end: number): void => {
   if (!run.hasError && inRange(run, start, end) && Str.substring(start, end)(run.text) !== content) {
     accumulation.append(run.edits, JsoncEdit.make({ offset: start, length: end - start, content }))
   }
-}
+})
 
 const tokenStart = (run: FormatRun): number => run.scanner.getTokenOffset() + run.formatTextStart
 const tokenEnd = (run: FormatRun): number => tokenStart(run) + run.scanner.getTokenLength()
@@ -254,7 +275,10 @@ interface Gap {
 const opensIt = (gap: Gap): boolean =>
   SyntaxKind.is.CloseBrace(gap.second) ? SyntaxKind.is.OpenBrace(gap.first) : SyntaxKind.is.OpenBracket(gap.first)
 
-const closerGap = (run: FormatRun, gap: Gap): string => {
+const closerGap: {
+  (gap: Gap): (run: FormatRun) => string
+  (run: FormatRun, gap: Gap): string
+} = dual(2, (run: FormatRun, gap: Gap): string => {
   const isMatchedEmptyContainer = opensIt(gap)
   if (!isMatchedEmptyContainer) {
     run.indentLevel--
@@ -263,15 +287,22 @@ const closerGap = (run: FormatRun, gap: Gap): string => {
     return newLinesAndIndent(run)
   }
   return run.options.keepLines ? " " : gap.contentChosenSoFar
-}
+})
 
 const breakOrSpace = (run: FormatRun): string =>
   !run.options.keepLines || run.lineBreaks > 0 ? newLinesAndIndent(run) : " "
-const keptBreakOr = (run: FormatRun, otherwise: () => string): string =>
+const keptBreakOr: {
+  (otherwise: () => string): (run: FormatRun) => string
+  (run: FormatRun, otherwise: () => string): string
+} = dual(2, (run: FormatRun, otherwise: () => string): string =>
   keptBreak(run) ? newLinesAndIndent(run) : otherwise()
+)
 const spaceUnlessBreak = (gap: Gap): string => (gap.needsLineBreak ? gap.contentChosenSoFar : " ")
 
-const tokenGap: (run: FormatRun, gap: Gap) => string = (run, gap) =>
+const tokenGap: {
+  (gap: Gap): (run: FormatRun) => string
+  (run: FormatRun, gap: Gap): string
+} = dual(2, (run: FormatRun, gap: Gap): string =>
   Match.value(gap.first).pipe(
     Match.when(isOpener, () => {
       run.indentLevel++
@@ -288,8 +319,12 @@ const tokenGap: (run: FormatRun, gap: Gap) => string = (run, gap) =>
       keptBreakOr(run, () => (isComment(gap.second) && !gap.needsLineBreak ? " " : gap.contentChosenSoFar))
     )
   )
+)
 
-const isStructuralError = (run: FormatRun, gap: Gap): boolean => {
+const isStructuralError: {
+  (gap: Gap): (run: FormatRun) => boolean
+  (run: FormatRun, gap: Gap): boolean
+} = dual(2, (run: FormatRun, gap: Gap): boolean => {
   if (SyntaxKind.is.Unknown(gap.first)) {
     return true
   }
@@ -299,13 +334,16 @@ const isStructuralError = (run: FormatRun, gap: Gap): boolean => {
     SyntaxKind.is.Comma(gap.second) ||
     SyntaxKind.is.EOF(gap.second)
   return isValueEndNeedingCommaCommentOrEof(gap.first) && !allowed
-}
+})
 
-const openGap = (run: FormatRun, gap: Gap): string => {
+const openGap: {
+  (gap: Gap): (run: FormatRun) => string
+  (run: FormatRun, gap: Gap): string
+} = dual(2, (run: FormatRun, gap: Gap): string => {
   const content = tokenGap(run, gap)
   run.hasError = run.hasError || isStructuralError(run, gap)
   return run.lineBreaks > 0 && isComment(gap.second) ? newLinesAndIndent(run) : content
-}
+})
 
 const finalGap = (run: FormatRun): string => {
   if (keptBreak(run)) {
@@ -314,28 +352,109 @@ const finalGap = (run: FormatRun): string => {
   return run.options.insertFinalNewline ? run.eol : ""
 }
 
-const sameLineComments = (run: FormatRun, firstEnd: number) => {
-  let end = firstEnd
-  let second = scanNext(run)
-  let needsLineBreak = false
-  let contentChosenSoFar = ""
-  while (run.lineBreaks === 0 && isComment(second)) {
-    addEdit(run, " ", end, tokenStart(run))
-    end = tokenEnd(run)
-    needsLineBreak = SyntaxKind.is.LineComment(second)
-    contentChosenSoFar = needsLineBreak ? newLinesAndIndent(run) : ""
-    second = scanNext(run)
+const sameLineComments: {
+  (firstEnd: number): (run: FormatRun) => {
+    readonly end: number
+    second:
+      | "OpenBrace"
+      | "CloseBrace"
+      | "OpenBracket"
+      | "CloseBracket"
+      | "Comma"
+      | "Colon"
+      | "Null"
+      | "True"
+      | "False"
+      | "String"
+      | "Number"
+      | "LineComment"
+      | "BlockComment"
+      | "LineBreak"
+      | "Trivia"
+      | "Unknown"
+      | "EOF"
+    readonly needsLineBreak: boolean
+    readonly contentChosenSoFar: string
   }
-  return { end, second, needsLineBreak, contentChosenSoFar }
-}
+  (
+    run: FormatRun,
+    firstEnd: number
+  ): {
+    readonly end: number
+    second:
+      | "OpenBrace"
+      | "CloseBrace"
+      | "OpenBracket"
+      | "CloseBracket"
+      | "Comma"
+      | "Colon"
+      | "Null"
+      | "True"
+      | "False"
+      | "String"
+      | "Number"
+      | "LineComment"
+      | "BlockComment"
+      | "LineBreak"
+      | "Trivia"
+      | "Unknown"
+      | "EOF"
+    readonly needsLineBreak: boolean
+    readonly contentChosenSoFar: string
+  }
+} = dual(
+  2,
+  (
+    run: FormatRun,
+    firstEnd: number
+  ): {
+    readonly end: number
+    second:
+      | "OpenBrace"
+      | "CloseBrace"
+      | "OpenBracket"
+      | "CloseBracket"
+      | "Comma"
+      | "Colon"
+      | "Null"
+      | "True"
+      | "False"
+      | "String"
+      | "Number"
+      | "LineComment"
+      | "BlockComment"
+      | "LineBreak"
+      | "Trivia"
+      | "Unknown"
+      | "EOF"
+    readonly needsLineBreak: boolean
+    readonly contentChosenSoFar: string
+  } => {
+    let end = firstEnd
+    let second = scanNext(run)
+    let needsLineBreak = false
+    let contentChosenSoFar = ""
+    while (run.lineBreaks === 0 && isComment(second)) {
+      addEdit(run, " ", end, tokenStart(run))
+      end = tokenEnd(run)
+      needsLineBreak = SyntaxKind.is.LineComment(second)
+      contentChosenSoFar = needsLineBreak ? newLinesAndIndent(run) : ""
+      second = scanNext(run)
+    }
+    return { end, second, needsLineBreak, contentChosenSoFar }
+  }
+)
 
-const formatGapAfterTokenReturningNext = (run: FormatRun, first: SyntaxKind): SyntaxKind => {
+const formatGapAfterTokenReturningNext: {
+  (first: SyntaxKind): (run: FormatRun) => SyntaxKind
+  (run: FormatRun, first: SyntaxKind): SyntaxKind
+} = dual(2, (run: FormatRun, first: SyntaxKind): SyntaxKind => {
   const { end, second, needsLineBreak, contentChosenSoFar } = sameLineComments(run, tokenEnd(run))
   const gap: Gap = { first, second, needsLineBreak, contentChosenSoFar }
   const content = isCloser(second) ? closerGap(run, gap) : openGap(run, gap)
   addEdit(run, SyntaxKind.is.EOF(second) ? finalGap(run) : content, end, tokenStart(run))
   return second
-}
+})
 
 const formatImpl: {
   (text: string, range: O.Option<JsoncRange>, options: JsoncFormattingOptions): ReadonlyArray<JsoncEdit>

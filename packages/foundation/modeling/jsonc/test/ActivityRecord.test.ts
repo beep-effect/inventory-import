@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
@@ -11,6 +12,7 @@ import { IRI } from "@beep/iri/Iri"
 import { ActivityRecord, ActivityRecordInvalid, verifyActivityRecord } from "@beep/jsonc/ActivityRecord"
 import { ActivityPin, ActivityStart, mintActivityId } from "@beep/jsonc/ActivityStart"
 import type { JsoncCanonicalizeError } from "@beep/jsonc/JsoncFingerprint"
+import type { PreimageMintError } from "@beep/jsonc/Mint"
 import { ContentHash } from "@beep/schema/ContentHash"
 
 const decodeRecord = S.decodeUnknownEffect(ActivityRecord)
@@ -19,7 +21,10 @@ const encodeRecord = S.encodeEffect(ActivityRecord)
 
 const entity = ContentHash.make(`sha256:${Str.repeat(64)("a")}`)
 
-const startOf = (started: number, operation: string) =>
+const startOf: {
+  (operation: string): (started: number) => ActivityStart
+  (started: number, operation: string): ActivityStart
+} = dual(2, (started: number, operation: string): ActivityStart =>
   ActivityStart.make({
     operation: IRI.make(operation),
     pin: ActivityPin.cases.Engine.make({ engine: "langextract", edition: "1.0.0" }),
@@ -27,19 +32,29 @@ const startOf = (started: number, operation: string) =>
     used: HashSet.make(entity),
     started: DateTime.makeUnsafe(started)
   })
+)
 
 const startAt = (started: number) => startOf(started, "https://example.org/ops/extract")
 
-const recordFor = Effect.fnUntraced(function* (start: ActivityStart, ended: number) {
-  const id = yield* mintActivityId(start)
-  return ActivityRecord.make({
-    id,
-    start,
-    generated: HashSet.empty(),
-    ended: DateTime.makeUnsafe(ended),
-    outcome: "completed"
+const recordFor: {
+  (ended: number): (start: ActivityStart) => Effect.Effect<ActivityRecord, PreimageMintError, Digest.Digest>
+  (start: ActivityStart, ended: number): Effect.Effect<ActivityRecord, PreimageMintError, Digest.Digest>
+} = dual(
+  2,
+  Effect.fnUntraced(function* (
+    start: ActivityStart,
+    ended: number
+  ): Effect.fn.Return<ActivityRecord, PreimageMintError, Digest.Digest> {
+    const id = yield* mintActivityId(start)
+    return ActivityRecord.make({
+      id,
+      start,
+      generated: HashSet.empty(),
+      ended: DateTime.makeUnsafe(ended),
+      outcome: "Completed"
+    })
   })
-})
+)
 
 describe("ActivityRecord", () => {
   it.layer(Digest.layerWebCrypto)("verification", (it) => {
@@ -70,7 +85,7 @@ describe("ActivityRecord", () => {
         const record = yield* recordFor(startAt(10), 20)
         const tampered = ActivityRecord.make({ ...record, start: startOf(10, "https://example.org/ops/other") })
         const refusal = yield* Effect.flip(verifyActivityRecord(tampered))
-        expect(refusal).toEqual(ActivityRecordInvalid.make({ reason: "id-mismatch" }))
+        expect(refusal).toEqual(ActivityRecordInvalid.make({ reason: "IdMismatch" }))
       })
     )
 
@@ -90,11 +105,11 @@ describe("ActivityRecord", () => {
         const record = yield* recordFor(startAt(10), 20)
         const encoded = yield* encodeRecord(record)
         const failedWithOutput = yield* Effect.exit(
-          decodeRecord({ ...encoded, outcome: "failed", generated: [entity] })
+          decodeRecord({ ...encoded, outcome: "Failed", generated: [entity] })
         )
-        const failedEmpty = yield* decodeRecord({ ...encoded, outcome: "failed" })
+        const failedEmpty = yield* decodeRecord({ ...encoded, outcome: "Failed" })
         expect(failedWithOutput._tag).toBe("Failure")
-        expect(failedEmpty.outcome).toBe("failed")
+        expect(failedEmpty.outcome).toBe("Failed")
       })
     )
   })

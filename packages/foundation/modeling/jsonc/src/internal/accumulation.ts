@@ -4,6 +4,8 @@
  * @packageDocumentation
  */
 
+import { dual } from "effect/Function"
+
 /**
  * In-place accumulation shared by JSONC parsing, scanning and formatting.
  *
@@ -24,8 +26,13 @@
  *
  * @category constants
  */
-export const accumulation = {
-  append<T>(items: Array<T>, item: T): void {
-    items.push(item)
+export const accumulation: {
+  append: {
+    <T>(item: T): (items: Array<T>) => void
+    <T>(items: Array<T>, item: T): void
   }
+} = {
+  append: dual(2, <T>(items: Array<T>, item: T): void => {
+    items.push(item)
+  })
 }

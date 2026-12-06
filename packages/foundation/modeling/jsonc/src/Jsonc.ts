@@ -71,6 +71,31 @@ export const JsoncParseErrorCode = LiteralKit(ParseCode.literals).pipe(
 )
 
 export type JsoncParseErrorCode = typeof JsoncParseErrorCode.Type
+export declare namespace JsoncParseErrorCode {
+  /**
+   * `JsoncParseErrorCode` as it is encoded.
+   *
+   * @category models
+   */
+  export type Encoded =
+    | "NestingDepthExceeded"
+    | "UnexpectedEndOfComment"
+    | "UnexpectedEndOfString"
+    | "UnexpectedEndOfNumber"
+    | "InvalidUnicode"
+    | "InvalidEscapeCharacter"
+    | "InvalidCharacter"
+    | "InvalidSymbol"
+    | "InvalidNumberFormat"
+    | "PropertyNameExpected"
+    | "ValueExpected"
+    | "ColonExpected"
+    | "CommaExpected"
+    | "CloseBraceExpected"
+    | "CloseBracketExpected"
+    | "EndOfFileExpected"
+    | "InvalidCommentToken"
+}
 
 /**
  * A recovered parse error with its offset, length, line and character.
@@ -110,6 +135,37 @@ export class JsoncParseErrorDetail extends S.Opaque<JsoncParseErrorDetail, { rea
     })
   )
 ) {}
+export declare namespace JsoncParseErrorDetail {
+  /**
+   * `JsoncParseErrorDetail` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly code:
+      | "NestingDepthExceeded"
+      | "UnexpectedEndOfComment"
+      | "UnexpectedEndOfString"
+      | "UnexpectedEndOfNumber"
+      | "InvalidUnicode"
+      | "InvalidEscapeCharacter"
+      | "InvalidCharacter"
+      | "InvalidSymbol"
+      | "InvalidNumberFormat"
+      | "PropertyNameExpected"
+      | "ValueExpected"
+      | "ColonExpected"
+      | "CommaExpected"
+      | "CloseBraceExpected"
+      | "CloseBracketExpected"
+      | "EndOfFileExpected"
+      | "InvalidCommentToken"
+    readonly offset: number
+    readonly length: number
+    readonly line: number
+    readonly character: number
+  }
+}
 
 /**
  * Every parse error recovered from one JSONC document, with the source text.
@@ -173,6 +229,41 @@ export class JsoncParseError extends S.TaggedError<JsoncParseError, { readonly b
     return `JSONC parse failed with ${count} error${count === 1 ? "" : "s"}: ${summary}`
   }
 }
+export declare namespace JsoncParseError {
+  /**
+   * `JsoncParseError` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly _tag: "JsoncParseError"
+    readonly errors: ReadonlyArray<{
+      readonly code:
+        | "NestingDepthExceeded"
+        | "UnexpectedEndOfComment"
+        | "UnexpectedEndOfString"
+        | "UnexpectedEndOfNumber"
+        | "InvalidUnicode"
+        | "InvalidEscapeCharacter"
+        | "InvalidCharacter"
+        | "InvalidSymbol"
+        | "InvalidNumberFormat"
+        | "PropertyNameExpected"
+        | "ValueExpected"
+        | "ColonExpected"
+        | "CommaExpected"
+        | "CloseBraceExpected"
+        | "CloseBracketExpected"
+        | "EndOfFileExpected"
+        | "InvalidCommentToken"
+      readonly offset: number
+      readonly length: number
+      readonly line: number
+      readonly character: number
+    }>
+    readonly input: string
+  }
+}
 
 /**
  * Comment, trailing-comma and empty-content behaviour of the JSONC parser.
@@ -224,6 +315,18 @@ export class JsoncParseOptions extends S.Opaque<JsoncParseOptions, { readonly br
     })
   )
 ) {}
+export declare namespace JsoncParseOptions {
+  /**
+   * `JsoncParseOptions` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly disallowComments?: boolean
+    readonly allowTrailingComma?: boolean
+    readonly allowEmptyContent?: boolean
+  }
+}
 
 /**
  * Why a value could not be serialized to JSON text.
@@ -262,6 +365,14 @@ export const JsoncStringifyErrorCode = LiteralKit([
 )
 
 export type JsoncStringifyErrorCode = typeof JsoncStringifyErrorCode.Type
+export declare namespace JsoncStringifyErrorCode {
+  /**
+   * `JsoncStringifyErrorCode` as it is encoded.
+   *
+   * @category models
+   */
+  export type Encoded = "BigIntValue" | "CircularReference" | "TopLevelUnrepresentable" | "SerializationFailed"
+}
 
 /**
  * Indentation settings for JSON emission.
@@ -285,7 +396,7 @@ export type JsoncStringifyErrorCode = typeof JsoncStringifyErrorCode.Type
  *
  * const compact = JsoncStringifyOptions.make({ tabSize: 0 })
  *
- * Result.getOrThrow(Jsonc.stringifyResult({ a: [1] }, compact)) // => '{"a":[1]}'
+ * Result.getOrThrow(Jsonc.stringifyResultWith({ a: [1] }, compact)) // => '{"a":[1]}'
  * ```
  *
  * @category models
@@ -303,6 +414,17 @@ export class JsoncStringifyOptions extends S.Opaque<JsoncStringifyOptions, { rea
     })
   )
 ) {}
+export declare namespace JsoncStringifyOptions {
+  /**
+   * `JsoncStringifyOptions` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly tabSize?: number
+    readonly insertSpaces?: boolean
+  }
+}
 
 /**
  * A value that could not be serialized to JSON text, with the reason.
@@ -363,6 +485,19 @@ export class JsoncStringifyError extends S.TaggedError<JsoncStringifyError, { re
     return `JSONC stringify failed: ${this.code} — ${this.detail}`
   }
 }
+export declare namespace JsoncStringifyError {
+  /**
+   * `JsoncStringifyError` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly _tag: "JsoncStringifyError"
+    readonly code: "BigIntValue" | "CircularReference" | "TopLevelUnrepresentable" | "SerializationFailed"
+    readonly detail: string
+    readonly value: unknown
+  }
+}
 
 const toFlags = (options?: JsoncParseOptions): ParseFlags =>
   O.match(O.fromUndefinedOr(options), {
@@ -391,11 +526,10 @@ const aggregate: {
     : O.none()
 )
 
-const arraysEqualReadingSparseHolesAsUndefined = (
-  a: ReadonlyArray<unknown>,
-  b: ReadonlyArray<unknown>,
-  depth: number
-): boolean => {
+const arraysEqualReadingSparseHolesAsUndefined: {
+  (b: ReadonlyArray<unknown>, depth: number): (a: ReadonlyArray<unknown>) => boolean
+  (a: ReadonlyArray<unknown>, b: ReadonlyArray<unknown>, depth: number): boolean
+} = dual(3, (a: ReadonlyArray<unknown>, b: ReadonlyArray<unknown>, depth: number): boolean => {
   if (a.length !== b.length) {
     return false
   }
@@ -405,18 +539,21 @@ const arraysEqualReadingSparseHolesAsUndefined = (
     }
   }
   return true
-}
+})
 
-const recordsEqual = (
-  a: Readonly<Record<PropertyKey, unknown>>,
-  b: Readonly<Record<PropertyKey, unknown>>,
-  depth: number
-): boolean => {
-  const aKeys = R.keys(a)
-  return (
-    aKeys.length === R.keys(b).length && A.every(aKeys, (key) => R.has(b, key) && deepEqual(a[key], b[key], depth + 1))
-  )
-}
+const recordsEqual: {
+  (b: Readonly<Record<PropertyKey, unknown>>, depth: number): (a: Readonly<Record<PropertyKey, unknown>>) => boolean
+  (a: Readonly<Record<PropertyKey, unknown>>, b: Readonly<Record<PropertyKey, unknown>>, depth: number): boolean
+} = dual(
+  3,
+  (a: Readonly<Record<PropertyKey, unknown>>, b: Readonly<Record<PropertyKey, unknown>>, depth: number): boolean => {
+    const aKeys = R.keys(a)
+    return (
+      aKeys.length === R.keys(b).length &&
+      A.every(aKeys, (key) => R.has(b, key) && deepEqual(a[key], b[key], depth + 1))
+    )
+  }
+)
 
 const deepEqual: {
   (a: unknown, b: unknown, depth: number): boolean
@@ -443,6 +580,28 @@ const topLevelUnrepresentableDetail =
 
 const isBigIntByInternalSlotWithoutRunningValueCode = (value: unknown): boolean =>
   Result.isSuccess(Result.try(() => BigInt.prototype.valueOf.call(value)))
+
+const commentsRewritten: {
+  (rewrite: (comment: string) => string): (text: string) => string
+  (text: string, rewrite: (comment: string) => string): string
+} = dual(2, (text: string, rewrite: (comment: string) => string): string => {
+  const scanner = createScanner(text)
+  const parts: Array<string> = []
+  let lastOffset = 0
+  let kind = scanner.scan()
+  while (kind !== "EOF") {
+    if (isComment(kind)) {
+      const offset = scanner.getTokenOffset()
+      const length = scanner.getTokenLength()
+      accumulation.append(parts, Str.substring(lastOffset, offset)(text))
+      accumulation.append(parts, rewrite(Str.substring(offset, offset + length)(text)))
+      lastOffset = offset + length
+    }
+    kind = scanner.scan()
+  }
+  accumulation.append(parts, Str.substring(lastOffset)(text))
+  return A.join(parts, Str.empty)
+})
 
 const blankComment: {
   (comment: string, replaceCh: string): string
@@ -601,7 +760,8 @@ export abstract class Jsonc {
     (options?: JsoncParseOptions): (text: string) => Effect.Effect<unknown, JsoncParseError>
   } = dual(
     (args) => P.isString(args[0]),
-    (text: string, options?: JsoncParseOptions): Effect.Effect<unknown, JsoncParseError> => parseTraced(text, options)
+    (text: string, options?: JsoncParseOptions): Effect.Effect<unknown, JsoncParseError> =>
+      Effect.fromResult(Jsonc.parseResult(text, options)).pipe(Effect.withSpan("Jsonc.parse"))
   )
 
   /**
@@ -723,7 +883,7 @@ export abstract class Jsonc {
   } = dual(
     (args) => P.isString(args[0]),
     (text: string, options?: JsoncParseOptions): Effect.Effect<O.Option<JsoncNode>, JsoncParseError> =>
-      parseTreeTraced(text, options)
+      Effect.fromResult(Jsonc.parseTreeResult(text, options)).pipe(Effect.withSpan("Jsonc.parseTree"))
   )
 
   /**
@@ -756,11 +916,50 @@ export abstract class Jsonc {
    * Result.isFailure(bad) && bad.failure.code // => "BigIntValue"
    * ```
    */
-  static stringifyResult(value: unknown, options?: JsoncStringifyOptions): Result.Result<string, JsoncStringifyError> {
-    const space = O.match(O.fromUndefinedOr(options), {
-      onNone: () => spaceOf(JsoncStringifyOptions.make({})),
-      onSome: spaceOf
-    })
+  static stringifyResult(value: unknown): Result.Result<string, JsoncStringifyError> {
+    return Jsonc.stringifyResultWith(value, JsoncStringifyOptions.make({}))
+  }
+
+  /**
+   * Stringify a plain JavaScript value as JSON text with the given options,
+   * synchronously, returning a `Result`.
+   *
+   * **Details**
+   *
+   * {@link Jsonc.stringifyResult} with its options stated: the indent comes
+   * from `tabSize` and `insertSpaces`, and a `tabSize` of 0 writes compact
+   * JSON. The failure channel is the same.
+   */
+  static readonly stringifyResultWith: {
+    /**
+     * Data-last: the arguments first, giving a function of the value, for a pipe.
+     *
+     * **Example** (Compact output, data-last)
+     *
+     * ```ts
+     * import { pipe } from "effect/Function"
+     * import * as Result from "effect/Result"
+     * import { Jsonc, JsoncStringifyOptions } from "@beep/jsonc/Jsonc"
+     *
+     * pipe([1, 2], Jsonc.stringifyResultWith(JsoncStringifyOptions.make({ tabSize: 0 })), Result.getOrThrow) // => "[1,2]"
+     * ```
+     */
+    (options: JsoncStringifyOptions): (value: unknown) => Result.Result<string, JsoncStringifyError>
+    /**
+     * Data-first: the value and every argument in one call.
+     *
+     * **Example** (Compact output)
+     *
+     * ```ts
+     * import * as Result from "effect/Result"
+     * import { Jsonc, JsoncStringifyOptions } from "@beep/jsonc/Jsonc"
+     *
+     * Result.getOrThrow(Jsonc.stringifyResultWith([1, 2], JsoncStringifyOptions.make({ tabSize: 0 }))) // => "[1,2]"
+     * ```
+     */
+    (value: unknown, options: JsoncStringifyOptions): Result.Result<string, JsoncStringifyError>
+  } = dual(2, (value: unknown, options: JsoncStringifyOptions): Result.Result<string, JsoncStringifyError> => {
+    const space = spaceOf(options)
     let codeClassifiedByReplacerAheadOfCodec: JsoncStringifyErrorCode = JsoncStringifyErrorCode.Enum.SerializationFailed
     let awaitingRootAfterToJson = true
     // The engine refuses a bigint, primitive or boxed, the moment the replacer returns one, so after a failure the
@@ -776,7 +975,10 @@ export abstract class Jsonc {
         codeClassifiedByReplacerAheadOfCodec = JsoncStringifyErrorCode.Enum.TopLevelUnrepresentable
       }
     }
-    const popToHolderFlagCycleThenOpen = (holder: unknown, current: object): void => {
+    const popToHolderFlagCycleThenOpen: {
+      (current: object): (holder: unknown) => void
+      (holder: unknown, current: object): void
+    } = dual(2, (holder: unknown, current: object): void => {
       while (A.isArrayNonEmpty(openAncestorsPoppedInPlace) && A.lastNonEmpty(openAncestorsPoppedInPlace) !== holder) {
         openAncestorsPoppedInPlace.pop()
       }
@@ -784,7 +986,7 @@ export abstract class Jsonc {
         codeClassifiedByReplacerAheadOfCodec = JsoncStringifyErrorCode.Enum.CircularReference
       }
       openAncestorsPoppedInPlace.push(current)
-    }
+    })
     const codec = S.fromJsonString(S.Unknown, {
       space,
       replacer: function (this: unknown, _key: string, current: unknown): unknown {
@@ -809,7 +1011,7 @@ export abstract class Jsonc {
         })
       )
     )
-  }
+  })
 
   /**
    * Stringify a plain JavaScript value as JSON text.
@@ -829,8 +1031,48 @@ export abstract class Jsonc {
    * Effect.runSync(Jsonc.stringify([1, 2])) // => '[\n  1,\n  2\n]'
    * ```
    */
-  static readonly stringify = Effect.fn("Jsonc.stringify")((value: unknown, options?: JsoncStringifyOptions) =>
-    Effect.fromResult(Jsonc.stringifyResult(value, options))
+  static readonly stringify = Effect.fn("Jsonc.stringify")((value: unknown) =>
+    Effect.fromResult(Jsonc.stringifyResult(value))
+  )
+
+  /**
+   * Stringify a plain JavaScript value as JSON text with the given options.
+   *
+   * **Details**
+   *
+   * {@link Jsonc.stringify} with its options stated; defined in terms of
+   * {@link Jsonc.stringifyResultWith}.
+   */
+  static readonly stringifyWith: {
+    /**
+     * Data-last: the arguments first, giving a function of the value, for a pipe.
+     *
+     * **Example** (Four-space indent inside an Effect, data-last)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { pipe } from "effect/Function"
+     * import { Jsonc, JsoncStringifyOptions } from "@beep/jsonc/Jsonc"
+     *
+     * pipe([1], Jsonc.stringifyWith(JsoncStringifyOptions.make({ tabSize: 4 })), Effect.runSync) // => '[\n    1\n]'
+     * ```
+     */
+    (options: JsoncStringifyOptions): (value: unknown) => Effect.Effect<string, JsoncStringifyError>
+    /**
+     * Data-first: the value and every argument in one call.
+     *
+     * **Example** (Four-space indent inside an Effect)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { Jsonc, JsoncStringifyOptions } from "@beep/jsonc/Jsonc"
+     *
+     * Effect.runSync(Jsonc.stringifyWith([1], JsoncStringifyOptions.make({ tabSize: 4 }))) // => '[\n    1\n]'
+     * ```
+     */
+    (value: unknown, options: JsoncStringifyOptions): Effect.Effect<string, JsoncStringifyError>
+  } = dual(2, (value: unknown, options: JsoncStringifyOptions): Effect.Effect<string, JsoncStringifyError> =>
+    Effect.fromResult(Jsonc.stringifyResultWith(value, options)).pipe(Effect.withSpan("Jsonc.stringifyWith"))
   )
 
   /**
@@ -838,39 +1080,58 @@ export abstract class Jsonc {
    *
    * **Details**
    *
-   * Pass `replaceCh` (for example `" "`) to replace each comment character
-   * instead of deleting it, keeping every offset stable; line breaks inside
-   * block comments are kept either way. Pure and total.
+   * Line breaks inside block comments are kept. To keep every offset stable,
+   * use {@link Jsonc.replaceComments} instead. Pure and total.
    *
-   * **Example** (Strip and blank out comments)
+   * **Example** (Strip comments)
    *
    * ```ts
    * import { Jsonc } from "@beep/jsonc/Jsonc"
    *
    * Jsonc.stripComments('{ "a": 1 /* c *\/ }') // => '{ "a": 1  }'
-   * Jsonc.stripComments('{ "a": 1 /* c *\/ }', " ") // => '{ "a": 1         }'
    * ```
    */
-  static stripComments(text: string, replaceCh?: string): string {
-    const scanner = createScanner(text)
-    const parts: Array<string> = []
-    let lastOffset = 0
-    let kind = scanner.scan()
-    while (kind !== "EOF") {
-      if (isComment(kind)) {
-        const offset = scanner.getTokenOffset()
-        const length = scanner.getTokenLength()
-        accumulation.append(parts, Str.substring(lastOffset, offset)(text))
-        if (P.isString(replaceCh)) {
-          accumulation.append(parts, blankComment(Str.substring(offset, offset + length)(text), replaceCh))
-        }
-        lastOffset = offset + length
-      }
-      kind = scanner.scan()
-    }
-    accumulation.append(parts, Str.substring(lastOffset)(text))
-    return A.join(parts, Str.empty)
+  static stripComments(text: string): string {
+    return commentsRewritten(text, () => Str.empty)
   }
+
+  /**
+   * Replace each comment character in JSONC with `replaceCh`.
+   *
+   * **Details**
+   *
+   * Every offset stays where it was; line breaks inside block comments are
+   * kept. Pure and total.
+   */
+  static readonly replaceComments: {
+    /**
+     * Data-last: the arguments first, giving a function of the value, for a pipe.
+     *
+     * **Example** (Blank out comments, data-last)
+     *
+     * ```ts
+     * import { pipe } from "effect/Function"
+     * import { Jsonc } from "@beep/jsonc/Jsonc"
+     *
+     * pipe('{ "a": 1 /* c *\/ }', Jsonc.replaceComments(" ")) // => '{ "a": 1         }'
+     * ```
+     */
+    (replaceCh: string): (text: string) => string
+    /**
+     * Data-first: the value and every argument in one call.
+     *
+     * **Example** (Blank out comments)
+     *
+     * ```ts
+     * import { Jsonc } from "@beep/jsonc/Jsonc"
+     *
+     * Jsonc.replaceComments('{ "a": 1 /* c *\/ }', " ") // => '{ "a": 1         }'
+     * ```
+     */
+    (text: string, replaceCh: string): string
+  } = dual(2, (text: string, replaceCh: string): string =>
+    commentsRewritten(text, (comment) => blankComment(comment, replaceCh))
+  )
 
   /**
    * Compare two JSONC strings for semantic equality.
@@ -1091,11 +1352,3 @@ export abstract class Jsonc {
     }
   }
 }
-
-const parseTreeTraced = Effect.fn("Jsonc.parseTree")((text: string, options?: JsoncParseOptions) =>
-  Effect.fromResult(Jsonc.parseTreeResult(text, options))
-)
-
-const parseTraced = Effect.fn("Jsonc.parse")((text: string, options?: JsoncParseOptions) =>
-  Effect.fromResult(Jsonc.parseResult(text, options))
-)

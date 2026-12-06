@@ -58,6 +58,17 @@ export class JsoncRange extends S.Opaque<JsoncRange, { readonly brand: unique sy
     })
   )
 ) {}
+export declare namespace JsoncRange {
+  /**
+   * `JsoncRange` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly offset: number
+    readonly length: number
+  }
+}
 
 /**
  * Indentation, line-ending and line-preservation settings for JSONC formatting.
@@ -115,12 +126,28 @@ export class JsoncFormattingOptions extends S.Opaque<JsoncFormattingOptions, { r
     })
   )
 ) {}
+export declare namespace JsoncFormattingOptions {
+  /**
+   * `JsoncFormattingOptions` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly tabSize?: number
+    readonly insertSpaces?: boolean
+    readonly eol?: string
+    readonly insertFinalNewline?: boolean
+    readonly keepLines?: boolean
+  }
+}
 
 /**
- * Formatting options accepted at call sites: the encoded side of
- * {@link JsoncFormattingOptions}, where every field is optional, so a plain
- * literal such as `{ insertSpaces: false }` is accepted alongside a
- * constructed instance.
+ * Formatting options as a call site writes them, every field optional.
+ *
+ * **Details**
+ *
+ * The encoded side of {@link JsoncFormattingOptions}, so a plain literal such
+ * as `{ insertSpaces: false }` is accepted alongside a constructed instance.
  *
  * **Example** (Normalize a literal into the canonical class)
  *
@@ -136,9 +163,27 @@ export class JsoncFormattingOptions extends S.Opaque<JsoncFormattingOptions, { r
  *
  * @category models
  */
-export const JsoncFormattingOptionsLike = S.toEncoded(JsoncFormattingOptions)
+export const JsoncFormattingOptionsLike = S.toEncoded(JsoncFormattingOptions).pipe(
+  $I.annotate("JsoncFormattingOptionsLike", {
+    description: "Formatting options as a call site writes them, every field optional."
+  })
+)
 
 export type JsoncFormattingOptionsLike = typeof JsoncFormattingOptionsLike.Type
+export declare namespace JsoncFormattingOptionsLike {
+  /**
+   * `JsoncFormattingOptionsLike` as it is encoded.
+   *
+   * @category models
+   */
+  export type Encoded = {
+    readonly tabSize?: number
+    readonly insertSpaces?: boolean
+    readonly eol?: string
+    readonly insertFinalNewline?: boolean
+    readonly keepLines?: boolean
+  }
+}
 
 /**
  * Two edits passed to JsoncEdit.applyAll overlap.
@@ -189,6 +234,18 @@ export class JsoncEditOverlapError extends S.TaggedError<JsoncEditOverlapError, 
    */
   override get message(): string {
     return `JsoncEdit.applyAll received overlapping edits at offsets ${this.lower} and ${this.upper}`
+  }
+}
+export declare namespace JsoncEditOverlapError {
+  /**
+   * `JsoncEditOverlapError` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly _tag: "JsoncEditOverlapError"
+    readonly lower: number
+    readonly upper: number
   }
 }
 
@@ -354,4 +411,16 @@ export class JsoncEdit extends S.Opaque<JsoncEdit, { readonly brand: unique symb
   } = dual(2, (text: string, edits: ReadonlyArray<JsoncEdit>): string =>
     Result.match(JsoncEdit.applyAllResult(text, edits), { onFailure: defect, onSuccess: identity })
   )
+}
+export declare namespace JsoncEdit {
+  /**
+   * `JsoncEdit` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly offset: number
+    readonly length: number
+    readonly content: string
+  }
 }

@@ -4,8 +4,9 @@ import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
-import * as Equal from "effect/Equal"
+import * as Eq from "effect/Equal"
 import * as Exit from "effect/Exit"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
@@ -30,6 +31,7 @@ import * as Text from "@beep/utils/Text"
 
 import { accumulation } from "../src/internal/accumulation.ts"
 import { ParseFlags, parseTree as parseTreeRaw, parseValue as parseValueRaw } from "../src/internal/parser.ts"
+import { throwInTest } from "@beep/test-throw"
 
 const deeplyNested = `${Str.repeat(20000)("[")}1${Str.repeat(20000)("]")}`
 
@@ -83,7 +85,7 @@ describe("Jsonc", () => {
 
     it("constructs and decodes finite parse-error positions, rejecting non-finite fields", () => {
       for (const value of [-1, 0.5, -0.5, Number.MAX_SAFE_INTEGER + 1]) {
-        const input: typeof JsoncParseErrorDetail.Encoded = {
+        const input: JsoncParseErrorDetail.Encoded = {
           code: "ValueExpected",
           offset: value,
           length: value,
@@ -292,7 +294,7 @@ describe("Jsonc", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<void, JsoncParseError> {
         const parsedTree6 = yield* Jsonc.parseTree(
           `[${A.join(
-            Array.from({ length: 10_000 }, (_, i) => `${i}`),
+            A.makeBy(10_000, (i) => `${i}`),
             ","
           )}]`
         )
@@ -329,7 +331,7 @@ describe("Jsonc", () => {
             })
           ]
         })
-        assert.isTrue(Equal.equals(parsed, handBuilt))
+        assert.isTrue(Eq.equals(parsed, handBuilt))
       })
     )
   })
@@ -353,7 +355,7 @@ describe("Jsonc", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<void, JsoncParseError | void> {
         const viaEffect = yield* Jsonc.parseTree('{ "a": [1, 2] }')
         const viaResult = Result.getOrThrow(Jsonc.parseTreeResult('{ "a": [1, 2] }'))
-        assert.isTrue(Equal.equals(viaEffect, viaResult))
+        assert.isTrue(Eq.equals(viaEffect, viaResult))
         const effectError = yield* failureOf(Jsonc.parseTree("{ bad }"))
         assert.deepStrictEqual(effectError, failure(Jsonc.parseTreeResult("{ bad }")))
       })
@@ -369,10 +371,10 @@ describe("Jsonc", () => {
 
     it("preserves offsets and line breaks when a replacement character is given", () => {
       const input = '{ "a": 1 // comment\n}'
-      const stripped = Jsonc.stripComments(input, " ")
+      const stripped = Jsonc.replaceComments(input, " ")
       assert.strictEqual(stripped.length, input.length)
       assertSuccess(Jsonc.parseResult(stripped), { a: 1 })
-      assert.strictEqual(Jsonc.stripComments("/* a\r\nb */1", "x"), "xxxx\r\nxxxx1")
+      assert.strictEqual(Jsonc.replaceComments("/* a\r\nb */1", "x"), "xxxx\r\nxxxx1")
     })
   })
 
@@ -398,7 +400,7 @@ describe("Jsonc", () => {
       assert.strictEqual(error.value, value)
       const shared = { leaf: 1 }
       assertSuccess(
-        Jsonc.stringifyResult({ a: shared, b: shared }, JsoncStringifyOptions.make({ tabSize: 0 })),
+        Jsonc.stringifyResultWith({ a: shared, b: shared }, JsoncStringifyOptions.make({ tabSize: 0 })),
         '{"a":{"leaf":1},"b":{"leaf":1}}'
       )
       const inner: Record<string, unknown> = { b: {} }
@@ -434,7 +436,7 @@ describe("Jsonc", () => {
     it("nested unrepresentables follow JSON.stringify semantics (dropped in objects, null in arrays)", () => {
       const value = { keep: 1, drop: undefined, fn: () => 1, arr: [undefined, () => 1, 2] }
       assertSuccess(
-        Jsonc.stringifyResult(value, JsoncStringifyOptions.make({ tabSize: 0 })),
+        Jsonc.stringifyResultWith(value, JsoncStringifyOptions.make({ tabSize: 0 })),
         '{"keep":1,"arr":[null,null,2]}'
       )
     })
@@ -442,21 +444,19 @@ describe("Jsonc", () => {
     it("honors the tabSize and insertSpaces knobs", () => {
       const value = { a: [1] }
       assertSuccess(
-        Jsonc.stringifyResult(value, JsoncStringifyOptions.make({ tabSize: 4 })),
+        Jsonc.stringifyResultWith(value, JsoncStringifyOptions.make({ tabSize: 4 })),
         '{\n    "a": [\n        1\n    ]\n}'
       )
       assertSuccess(
-        Jsonc.stringifyResult(value, JsoncStringifyOptions.make({ insertSpaces: false })),
+        Jsonc.stringifyResultWith(value, JsoncStringifyOptions.make({ insertSpaces: false })),
         '{\n\t"a": [\n\t\t1\n\t]\n}'
       )
-      assertSuccess(Jsonc.stringifyResult(value, JsoncStringifyOptions.make({ tabSize: 0 })), '{"a":[1]}')
+      assertSuccess(Jsonc.stringifyResultWith(value, JsoncStringifyOptions.make({ tabSize: 0 })), '{"a":[1]}')
     })
 
     it("a throwing toJSON fails typed with SerializationFailed", () => {
       const bomb = {
-        toJSON: () => {
-          throw new RangeError("boom")
-        }
+        toJSON: () => throwInTest(new RangeError("boom"))
       }
       const error = failure(Jsonc.stringifyResult(bomb))
       assert.strictEqual(
@@ -498,7 +498,10 @@ describe("Jsonc", () => {
           let work = 0
           const append = accumulation.append
           let implementation = append
-          const metered = <T>(items: Array<T>, item: T): void => {
+          const metered: {
+            <T>(item: T): (items: Array<T>) => void
+            <T>(items: Array<T>, item: T): void
+          } = dual(2, <T>(items: Array<T>, item: T): void => {
             implementation(
               new Proxy(items, {
                 get(target, key, receiver) {
@@ -512,7 +515,7 @@ describe("Jsonc", () => {
               }),
               item
             )
-          }
+          })
           yield* Effect.acquireRelease(
             Effect.sync(() => {
               accumulation.append = metered
@@ -534,11 +537,11 @@ describe("Jsonc", () => {
           assert.isAbove(medium, small)
           assert.strictEqual(large - medium, 2 * (medium - small))
 
-          implementation = <T>(items: Array<T>, item: T): void => {
+          implementation = dual(2, <T>(items: Array<T>, item: T): void => {
             const copied = A.append(items, item)
             items.length = 0
             for (const previous of copied) append(items, previous)
-          }
+          })
           const badSmall = workAt(32)
           const badMedium = workAt(64)
           const badLarge = workAt(128)
@@ -606,7 +609,7 @@ describe("Jsonc", () => {
         Object.defineProperty(value, 1, {
           get: () => {
             reads++
-            throw new RangeError("later getter")
+            return throwInTest(new RangeError("later getter"))
           }
         })
         assert.isFalse(Jsonc.equalsValue(nested ? "[[1,2]]" : "[1,2]", nested ? [value] : value))
@@ -695,7 +698,9 @@ describe("Jsonc", () => {
   })
 
   describe("schema pipeline", () => {
-    const Config = S.Struct({ name: S.String, version: S.Finite })
+    class Config extends S.Opaque<Config, { readonly brand: unique symbol }>()(
+      S.Struct({ name: S.String, version: S.Finite })
+    ) {}
 
     it.effect(
       "JsoncFromString decodes commented input to unknown and encodes back to JSON",
@@ -711,7 +716,7 @@ describe("Jsonc", () => {
       "schema(Target) decodes JSONC straight into a domain value",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
         const config = yield* S.decodeEffect(Jsonc.schema(Config))('{ "name": "app", "version": 1 /* v1 */ }')
-        assert.deepStrictEqual(config, { name: "app", version: 1 })
+        assert.deepStrictEqual(config, Config.make({ name: "app", version: 1 }))
         const strict = Jsonc.schema(Config, JsoncParseOptions.make({ allowTrailingComma: false }))
         assertFailure(
           Result.mapError(S.decodeResult(strict)('{ "name": "app", "version": 1, }'), (error) => error._tag),
@@ -801,12 +806,14 @@ describe("Jsonc", () => {
 
   describe("parse ∘ stripComments agreement (property)", () => {
     const IntWithoutTheNegativeZeroJsonCannotCarry = S.Int.check(S.makeFilter((n) => !Object.is(n, -0)))
-    const Sample = S.Struct({
-      name: S.String,
-      count: IntWithoutTheNegativeZeroJsonCannotCarry,
-      enabled: S.Boolean,
-      tags: S.Array(S.String)
-    })
+    class Sample extends S.Opaque<Sample, { readonly brand: unique symbol }>()(
+      S.Struct({
+        name: S.String,
+        count: IntWithoutTheNegativeZeroJsonCannotCarry,
+        enabled: S.Boolean,
+        tags: S.Array(S.String)
+      })
+    ) {}
     const encodeSample = S.encodeEffect(S.fromJsonString(Sample))
     const decodeSample = S.decodeEffect(S.fromJsonString(Sample))
 
@@ -814,7 +821,7 @@ describe("Jsonc", () => {
       "parse agrees with the JSON codec on comment-free-equivalent input",
       [Sample],
       Effect.fnUntraced(function* ([value]): Effect.fn.Return<void, JsoncParseError | S.SchemaError> {
-        const json = yield* encodeSample(value)
+        const json = yield* encodeSample(Sample.make(value))
         const commented = `${Str.slice(0, -1)(json)} /* trailing */ }`
         const decodedSample = yield* decodeSample(Jsonc.stripComments(commented))
         assert.deepStrictEqual(decodedSample, value)
@@ -837,41 +844,37 @@ describe("Jsonc", () => {
   describe("stripComments replacement text", () => {
     it("inserts replaceCh verbatim, replacement-pattern tokens included", () => {
       assert.strictEqual(
-        Jsonc.stripComments("1/*x*/", "$&"),
+        Jsonc.replaceComments("1/*x*/", "$&"),
         "1$&$&$&$&$&",
         "upstream parity: replaceCh lands verbatim once per comment code unit, so String.prototype.replace's $ sequences stay literal"
       )
-      assert.strictEqual(Jsonc.stripComments("1/*x*/", "$$"), "1$$$$$$$$$$")
-      assert.strictEqual(Jsonc.stripComments("/* ab */1", "$'"), "$'$'$'$'$'$'$'$'1")
-      assert.strictEqual(Jsonc.stripComments("/* ab */1", "$`"), "$`$`$`$`$`$`$`$`1")
-      assert.strictEqual(Jsonc.stripComments("/* ab */1", "$1"), "$1$1$1$1$1$1$1$11")
-      assert.strictEqual(Jsonc.stripComments("/* a\r\nb */1 // t\n2", "$&"), "$&$&$&$&\r\n$&$&$&$&1 $&$&$&$&\n2")
-      assert.strictEqual(Jsonc.stripComments('"// kept" // c', "$'"), "\"// kept\" $'$'$'$'")
+      assert.strictEqual(Jsonc.replaceComments("1/*x*/", "$$"), "1$$$$$$$$$$")
+      assert.strictEqual(Jsonc.replaceComments("/* ab */1", "$'"), "$'$'$'$'$'$'$'$'1")
+      assert.strictEqual(Jsonc.replaceComments("/* ab */1", "$`"), "$`$`$`$`$`$`$`$`1")
+      assert.strictEqual(Jsonc.replaceComments("/* ab */1", "$1"), "$1$1$1$1$1$1$1$11")
+      assert.strictEqual(Jsonc.replaceComments("/* a\r\nb */1 // t\n2", "$&"), "$&$&$&$&\r\n$&$&$&$&1 $&$&$&$&\n2")
+      assert.strictEqual(Jsonc.replaceComments('"// kept" // c', "$'"), "\"// kept\" $'$'$'$'")
     })
 
     it("counts UTF-16 code units and takes an empty or multi-character replacement", () => {
-      assert.strictEqual(Jsonc.stripComments("/* \u{1F600} */1", "x"), "xxxxxxxx1")
-      assert.strictEqual(Jsonc.stripComments("// only", "ab"), "ababababababab")
-      assert.strictEqual(Jsonc.stripComments("/* a\r\nb */1 // t\n2", ""), "\r\n1 \n2")
+      assert.strictEqual(Jsonc.replaceComments("/* \u{1F600} */1", "x"), "xxxxxxxx1")
+      assert.strictEqual(Jsonc.replaceComments("// only", "ab"), "ababababababab")
+      assert.strictEqual(Jsonc.replaceComments("/* a\r\nb */1 // t\n2", ""), "\r\n1 \n2")
     })
   })
 
   describe("stringifyResult failure classification", () => {
     const circular: Record<string, unknown> = {}
     circular.self = circular
-    const throwing = (error: unknown) => ({
-      toJSON: (): never => {
-        throw error
-      }
+    const throwing = (error: Error) => ({
+      toJSON: (): never => throwInTest(error)
     })
 
     it("classifies a boxed bigint as BigIntValue, top level and nested", () => {
       const boxed: unknown = Object(1n)
       const bare: unknown = Object.setPrototypeOf(Object(2n), null)
       const boxClassifiedByInternalSlotNeverByItsValueOf: unknown = Object.assign(Object(3n), {
-        valueOf: (): never => {
-          throw new Error("valueOf executed")
-        }
+        valueOf: (): never => throwInTest(new Error("valueOf executed"))
       })
       for (const value of [
         boxed,
@@ -931,7 +934,7 @@ describe("Jsonc", () => {
         const getter = {
           a: {
             get b(): never {
-              throw new TypeError(message)
+              return throwInTest(new TypeError(message))
             }
           }
         }
@@ -942,7 +945,7 @@ describe("Jsonc", () => {
 
   describe("stringify tabSize, leaving widths strictly between 0 and 1 untested because V8 and JavaScriptCore disagree and both lab and upstream defer to the engine", () => {
     const value = { a: [1] }
-    const text = (tabSize: number) => Jsonc.stringifyResult(value, JsoncStringifyOptions.make({ tabSize }))
+    const text = (tabSize: number) => Jsonc.stringifyResultWith(value, JsoncStringifyOptions.make({ tabSize }))
     const decodeOptions = S.decodeUnknownResult(JsoncStringifyOptions)
 
     it("accepts any finite width, truncated and clamped as JSON.stringify does", () => {
@@ -956,7 +959,7 @@ describe("Jsonc", () => {
         assertSuccess(text(width), ten)
       }
       assertSuccess(
-        Jsonc.stringifyResult(value, JsoncStringifyOptions.make({ tabSize: -1, insertSpaces: false })),
+        Jsonc.stringifyResultWith(value, JsoncStringifyOptions.make({ tabSize: -1, insertSpaces: false })),
         '{\n\t"a": [\n\t\t1\n\t]\n}'
       )
       assertSuccess(

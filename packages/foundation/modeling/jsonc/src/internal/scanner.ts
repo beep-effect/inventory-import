@@ -41,6 +41,7 @@ import { $I } from "./identity.ts"
  *
  * @category models
  */
+// literal-case: jsonc-parser's `SyntaxKind` token names
 export const SyntaxKind = LiteralKit([
   "OpenBrace",
   "CloseBrace",
@@ -66,6 +67,31 @@ export const SyntaxKind = LiteralKit([
 )
 
 export type SyntaxKind = typeof SyntaxKind.Type
+export declare namespace SyntaxKind {
+  /**
+   * `SyntaxKind` as it is encoded.
+   *
+   * @category models
+   */
+  export type Encoded =
+    | "Null"
+    | "Unknown"
+    | "String"
+    | "Number"
+    | "OpenBrace"
+    | "CloseBrace"
+    | "OpenBracket"
+    | "CloseBracket"
+    | "Comma"
+    | "Colon"
+    | "True"
+    | "False"
+    | "LineComment"
+    | "BlockComment"
+    | "LineBreak"
+    | "Trivia"
+    | "EOF"
+}
 
 /**
  * Lexical error codes the JSONC scanner attaches to a token.
@@ -106,6 +132,22 @@ export const ScanError = LiteralKit([
 )
 
 export type ScanError = typeof ScanError.Type
+export declare namespace ScanError {
+  /**
+   * `ScanError` as it is encoded.
+   *
+   * @category models
+   */
+  export type Encoded =
+    | "None"
+    | "UnexpectedEndOfComment"
+    | "UnexpectedEndOfString"
+    | "UnexpectedEndOfNumber"
+    | "InvalidUnicode"
+    | "InvalidEscapeCharacter"
+    | "InvalidCharacter"
+    | "InvalidSymbol"
+}
 
 /**
  * Stateful cursor over JSONC text that produces tokens on demand.

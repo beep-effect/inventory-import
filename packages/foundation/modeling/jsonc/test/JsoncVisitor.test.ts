@@ -2,6 +2,7 @@ import { assert, describe, it } from "@effect/vitest"
 import { assertDefined, assertFailure, assertSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -12,11 +13,19 @@ import type { JsoncParseError } from "@beep/jsonc/Jsonc"
 import { Jsonc, JsoncParseOptions } from "@beep/jsonc/Jsonc"
 import { JsoncVisitor, JsoncVisitorEvent } from "@beep/jsonc/JsoncVisitor"
 
-const collect = (text: string, options?: JsoncParseOptions) => Stream.runCollect(JsoncVisitor.visit(text, options))
-const tags = (text: string, options?: JsoncParseOptions) =>
+const lenient = JsoncParseOptions.make({})
+const collect: {
+  (options: JsoncParseOptions): (text: string) => Effect.Effect<Array<JsoncVisitorEvent>>
+  (text: string, options: JsoncParseOptions): Effect.Effect<Array<JsoncVisitorEvent>>
+} = dual(2, (text: string, options: JsoncParseOptions) => Stream.runCollect(JsoncVisitor.visit(text, options)))
+const tags: {
+  (options: JsoncParseOptions): (text: string) => Effect.Effect<Array<JsoncVisitorEvent["_tag"]>>
+  (text: string, options: JsoncParseOptions): Effect.Effect<Array<JsoncVisitorEvent["_tag"]>>
+} = dual(2, (text: string, options: JsoncParseOptions) =>
   Effect.map(collect(text, options), (events) => A.map(events, (e) => e._tag))
+)
 const errorCodes = (text: string) =>
-  Effect.map(collect(text), (events) => A.map(A.filter(events, JsoncVisitorEvent.guards.Error), (e) => e.code))
+  Effect.map(collect(text, lenient), (events) => A.map(A.filter(events, JsoncVisitorEvent.guards.Error), (e) => e.code))
 
 describe("JsoncVisitor", () => {
   describe("schema", () => {
@@ -58,7 +67,7 @@ describe("JsoncVisitor", () => {
     it.effect(
       "emits a well-formed event sequence for an object",
       Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-        const tags1 = yield* tags('{ "a": 1 }')
+        const tags1 = yield* tags('{ "a": 1 }', lenient)
         assert.deepStrictEqual(tags1, ["ObjectBegin", "ObjectProperty", "Separator", "LiteralValue", "ObjectEnd"])
       })
     )
@@ -66,7 +75,7 @@ describe("JsoncVisitor", () => {
     it.effect(
       "emits every literal kind with its decoded value and path",
       Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-        const events = yield* collect('[1, "s", true, false, null, { "k": 2 }]')
+        const events = yield* collect('[1, "s", true, false, null, { "k": 2 }]', lenient)
         const literals = A.filter(events, JsoncVisitorEvent.guards.LiteralValue)
         assert.deepStrictEqual(
           A.map(literals, (e) => e.value),
@@ -105,7 +114,7 @@ describe("JsoncVisitor", () => {
     it.effect(
       "emits Comment events by default and Error when comments are disallowed",
       Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-        const tags2 = yield* tags("/* a */ 1 // c")
+        const tags2 = yield* tags("/* a */ 1 // c", lenient)
         assert.deepStrictEqual(tags2, ["Comment", "LiteralValue", "Comment"])
         const disallowed = yield* collect('{ "a": 1 } // c', JsoncParseOptions.make({ disallowComments: true }))
         assert.deepStrictEqual(
@@ -152,9 +161,9 @@ describe("JsoncVisitor", () => {
     it.effect(
       "emits nothing for an empty document",
       Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-        const tags3 = yield* tags("")
+        const tags3 = yield* tags("", lenient)
         assert.deepStrictEqual(tags3, [])
-        const tags4 = yield* tags("  \n")
+        const tags4 = yield* tags("  \n", lenient)
         assert.deepStrictEqual(tags4, [])
       })
     )
@@ -164,7 +173,7 @@ describe("JsoncVisitor", () => {
     it.effect(
       "terminates with bounded events on an invalid array element",
       Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-        const events = yield* collect("[@]")
+        const events = yield* collect("[@]", lenient)
         assert.deepStrictEqual(
           A.map(events, (e) => e._tag),
           ["ArrayBegin", "Error", "Error", "ArrayEnd"]
@@ -175,7 +184,7 @@ describe("JsoncVisitor", () => {
     it.effect(
       "does not consume a container closer during recovery",
       Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-        const tags5 = yield* tags('{ "a": }')
+        const tags5 = yield* tags('{ "a": }', lenient)
         assert.deepStrictEqual(tags5, ["ObjectBegin", "ObjectProperty", "Separator", "Error", "ObjectEnd"])
       })
     )
@@ -205,7 +214,7 @@ describe("JsoncVisitor", () => {
     it.effect(
       "accepts trailing commas and emits their separators",
       Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-        const tags14 = yield* tags('{ "a": 1, }')
+        const tags14 = yield* tags('{ "a": 1, }', lenient)
         assert.deepStrictEqual(tags14, [
           "ObjectBegin",
           "ObjectProperty",
@@ -214,7 +223,7 @@ describe("JsoncVisitor", () => {
           "Separator",
           "ObjectEnd"
         ])
-        const tags15 = yield* tags("[1, ]")
+        const tags15 = yield* tags("[1, ]", lenient)
         assert.deepStrictEqual(tags15, ["ArrayBegin", "LiteralValue", "Separator", "ArrayEnd"])
       })
     )
@@ -240,7 +249,7 @@ describe("JsoncVisitor", () => {
           ['"abc\\', "abc"],
           ['"\\', ""]
         ] as const) {
-          const events = yield* collect(text)
+          const events = yield* collect(text, lenient)
           const literal = O.getOrThrow(A.findFirst(events, JsoncVisitorEvent.guards.LiteralValue))
           assert.strictEqual(literal.value, expected)
           assert.deepStrictEqual(
