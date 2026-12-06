@@ -1,0 +1,53 @@
+{
+  "id": "inventory-preview-signed-in",
+  "hosts": ["localhost:4173"],
+  "apiHost": "localhost:4173",
+  "apiPaths": ["/api/"],
+  "graphqlPaths": [],
+  "denyPaths": [],
+  "rules": [
+    {
+      "address": {
+        "_tag": "Http",
+        "method": "POST",
+        "route": "/api/auth/sign-in/email"
+      },
+      "action": {
+        "_tag": "Call"
+      },
+      "fields": ["body.email", "body.password"],
+      "idFields": []
+    }
+  ],
+  "pace": {
+    "requestsPerMinute": 120,
+    "actionIntervalMs": 500
+  },
+  "capture": {
+    "session": {
+      "startUrl": "http://localhost:4173/",
+      "landingUrl": "http://localhost:4173/",
+      "signedInSelector": "text=dana@example-works.test",
+      "landingSurface": "The local preview signed in as the first test account"
+    },
+    "recordHosts": ["localhost:4173"],
+    "requestHeaders": ["x-reader-time-zone", "x-page-member"],
+    "denyRoutes": ["/api/v1/identity/session"],
+    "denyDialogs": [],
+    "maskFields": ["input[type=password]", "input[autocomplete=one-time-code]"]
+  },
+  "components": [
+    {
+      "pattern": "[data-slot]",
+      "name": "data-slot",
+      "nameFrom": "data-slot",
+      "variants": ["data-variant", "data-size"]
+    }
+  ],
+  "secrets": [],
+  "folders": {
+    "raw": "~/data-home/app-map/own-app-preview/raw",
+    "lock": "~/data-home/app-map/own-app-preview/session.lock",
+    "map": "~/data-home/app-map/own-app-preview/map"
+  }
+}

@@ -58,7 +58,10 @@ export const componentsCommand = Command.make(
       Flag.atLeast(0)
     ),
     headless: Flag.Boolean("headless").pipe(
-      Flag.withDescription("Run without a visible browser; the target's landing must come up signed in by itself")
+      Flag.withDescription(
+        "Run without a visible browser; the target's landing must come up signed in by itself. With a window, keep the system pointer off it, or a hover is not shown"
+      ),
+      Flag.withDefault(false)
     )
   },
   Effect.fn("Map.componentsCommand")(function* ({

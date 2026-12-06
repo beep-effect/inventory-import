@@ -11,10 +11,11 @@ import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import type { FoundElement } from "./Components.schema.ts"
-import { FiberReading } from "./Components.schema.ts"
+import type { ComponentEntry, FoundElement } from "./Components.schema.ts"
+import { ComponentStyles, FiberReading } from "./Components.schema.ts"
 import type { Target } from "./Target.schema.ts"
 
 /** One component rule of a target. */
@@ -136,6 +137,28 @@ export const readFibers = (found: ReadonlyArray<FoundElement>): FiberReading => 
     unreadable: distinct(A.filter(names, (name) => !readableName(name)))
   })
 }
+
+const sameStyles = S.toEquivalence(ComponentStyles)
+
+/**
+ * Whether a hovered shot failed to show the hover its styles read
+ *
+ * **Details**
+ *
+ * The styles are read with the pointer over the element; when they differ from the element's at rest but the
+ * screenshot's bytes are the same as at rest, the hover was gone by the time the screenshot was taken. In a browser
+ * with a window, the system's own pointer over the window does that.
+ *
+ * @category predicates
+ */
+export const hoverUnseen: {
+  (rest: ComponentEntry): (hover: ComponentEntry) => boolean
+  (hover: ComponentEntry, rest: ComponentEntry): boolean
+} = dual(
+  2,
+  (hover: ComponentEntry, rest: ComponentEntry): boolean =>
+    hover.shot.sha256 === rest.shot.sha256 && !sameStyles(hover.styles, rest.styles)
+)
 
 /**
  * The reason a route is kept off film, when the target's capture deny list or deny paths name it

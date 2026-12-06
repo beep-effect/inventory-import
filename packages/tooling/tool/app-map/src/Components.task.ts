@@ -18,7 +18,7 @@ import { sha256 } from "@noble/hashes/sha2.js"
 import { bytesToHex } from "@noble/hashes/utils.js"
 
 import { ComponentPage } from "./ComponentPage.service.ts"
-import { chooseElements, deniedRoute, readFibers, readableName } from "./Components.rules.ts"
+import { chooseElements, deniedRoute, hoverUnseen, readFibers, readableName } from "./Components.rules.ts"
 import type { ComponentState, FoundElement } from "./Components.schema.ts"
 import {
   ComponentEntry,
@@ -36,6 +36,35 @@ interface Walked {
   readonly found: ReadonlyArray<FoundElement>
   readonly entries: ReadonlyArray<ComponentEntry>
   readonly missed: ReadonlyArray<MissedShot>
+}
+
+/** What one state of one element gave: its entry, or why it was missed. */
+interface StateShot {
+  readonly entry: O.Option<ComponentEntry>
+  readonly missed: O.Option<MissedShot>
+}
+
+const unseenHover =
+  "The screenshot did not show the hover the styles read; keep the system pointer off a visible browser's window"
+
+// A hovered shot whose bytes are the rest shot's, while its styles changed, is listed as missed, not as an entry.
+const seenHovers = (shots: ReadonlyArray<StateShot>): ReadonlyArray<StateShot> => {
+  const rest = A.findFirst(A.getSomes(A.map(shots, ({ entry }) => entry)), (entry) => entry.state === "Rest")
+  return A.map(shots, (shot) =>
+    O.match(
+      O.filter(
+        shot.entry,
+        (entry) => entry.state === "Hover" && O.exists(rest, (atRest) => hoverUnseen(entry, atRest))
+      ),
+      {
+        onNone: () => shot,
+        onSome: ({ component, variant, state, route }) => ({
+          entry: O.none(),
+          missed: O.some(MissedShot.make({ component, variant, state, route, reason: unseenHover }))
+        })
+      }
+    )
+  )
 }
 
 const statesOf = (element: FoundElement): ReadonlyArray<ComponentState> =>
@@ -113,7 +142,7 @@ export const readComponents = Effect.fn("Map.readComponents")(function* (input: 
                     )
                   ),
                 { concurrency: 1 }
-              ),
+              ).pipe(Effect.map(seenHovers)),
             { concurrency: 1 }
           )
           const results = A.flatten(shot)

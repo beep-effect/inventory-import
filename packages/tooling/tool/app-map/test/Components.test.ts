@@ -24,8 +24,14 @@ import { bytesToHex } from "@noble/hashes/utils.js"
 
 import type { ComponentPageShape } from "../src/ComponentPage.service.ts"
 import { ComponentPage } from "../src/ComponentPage.service.ts"
-import { chooseElements, deniedRoute, readFibers, readableName } from "../src/Components.rules.ts"
-import { ComponentStyles, ComponentsError, FoundElement } from "../src/Components.schema.ts"
+import { chooseElements, deniedRoute, hoverUnseen, readFibers, readableName } from "../src/Components.rules.ts"
+import {
+  ComponentEntry,
+  ComponentShot,
+  ComponentStyles,
+  ComponentsError,
+  FoundElement
+} from "../src/Components.schema.ts"
 import { readComponents } from "../src/Components.task.ts"
 import { Target } from "../src/Target.schema.ts"
 import { parseColor, readTokens } from "../src/Tokens.rules.ts"
@@ -132,6 +138,30 @@ describe("component rules", () => {
       ["Button"],
       ["BZ"]
     ])
+  })
+
+  it("names a hovered shot that shows nothing of the hover its styles read", () => {
+    const entry = (input: { readonly state: "Rest" | "Hover"; readonly sha256: string; readonly background: string }) =>
+      ComponentEntry.make({
+        component: "button",
+        rule: "[data-slot]",
+        variant: {},
+        state: input.state,
+        route: "/",
+        fiber: O.none(),
+        styles: styles({ backgroundColor: input.background }),
+        shot: ComponentShot.make({ path: "/raw/shot.png", sha256: input.sha256 })
+      })
+    const rest = entry({ state: "Rest", sha256: "a".repeat(64), background: "rgb(33, 78, 33)" })
+    expect(hoverUnseen(entry({ state: "Hover", sha256: "a".repeat(64), background: "rgb(40, 90, 40)" }), rest)).toBe(
+      true
+    )
+    expect(hoverUnseen(entry({ state: "Hover", sha256: "b".repeat(64), background: "rgb(40, 90, 40)" }), rest)).toBe(
+      false
+    )
+    expect(hoverUnseen(entry({ state: "Hover", sha256: "a".repeat(64), background: "rgb(33, 78, 33)" }), rest)).toBe(
+      false
+    )
   })
 })
 
