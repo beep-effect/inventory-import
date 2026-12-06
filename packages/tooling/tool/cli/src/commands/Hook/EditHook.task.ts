@@ -29,6 +29,8 @@ import * as Str from "effect/String"
 import type * as Digest from "effect/crypto/Digest"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import type { HookRefused, RepoError } from "../../Cli.errors.ts"
 import type { ToolAnswer } from "../../Repo.service.ts"
 import { Repo } from "../../Repo.service.ts"
@@ -36,7 +38,7 @@ import type { Report } from "../../Report.schema.ts"
 import { render } from "../../Report.schema.ts"
 import { IdiomHookOutput } from "../IdiomHook/IdiomHook.schema.ts"
 import { collections, collectionsSentence } from "../Laws/Collections.check.ts"
-import { defaults, defaultsSentence, exemptions } from "../Laws/Defaults.check.ts"
+import { DefaultsFinding, defaults, exemptions } from "../Laws/Defaults.check.ts"
 import {
   causeString,
   causeStringSentence,
@@ -60,10 +62,11 @@ import {
   nativeArrays,
   nativeArraysSentence
 } from "../Laws/IdiomRules.check.ts"
+import { schemaOperationHints } from "../Laws/SchemaOperations.check.ts"
 import { checkoutOf } from "../Laws/Scripts.check.ts"
-import { sweepFiles, sweepSentence } from "../Laws/Sweep.check.ts"
-import { SwitchFinding, readSwitches, readsSwitches, switchFindingSentence } from "../Laws/Switch.check.ts"
-import { unionsFiles, unionsSentence } from "../Laws/Unions.check.ts"
+import { SweepFinding, sweepFiles } from "../Laws/Sweep.check.ts"
+import { SwitchFinding, readSwitches, readsSwitches } from "../Laws/Switch.check.ts"
+import { UnionsFinding, unionsFiles } from "../Laws/Unions.check.ts"
 import { LawRead } from "../Laws/internal/budget.ts"
 import { SCHEMA_IDIOM_STATE_ENV, schemaIdiomHookOutput } from "../SchemaIdioms/SchemaIdiomsHook.task.ts"
 import { filterIdiomHints } from "./FilterIdioms.rules.ts"
@@ -92,13 +95,16 @@ interface LawHookSpec {
 const lawHooks: { readonly [hook in LawHook]: LawHookSpec } = {
   defaults: {
     endings: typeScriptFile,
-    laws: [(file) => Effect.map(defaults([file], { write: false, exempt: exemptions }), render(defaultsSentence))]
+    laws: [
+      (file) =>
+        Effect.map(defaults([file], { write: false, exempt: exemptions }), render(DefaultsFinding.defaultsSentence))
+    ]
   },
   shapes: {
     endings: typeScriptFile,
     laws: [
-      (file) => Effect.map(sweepFiles([file]), render(sweepSentence)),
-      (file) => Effect.map(unionsFiles([file]), render(unionsSentence))
+      (file) => Effect.map(sweepFiles([file]), render(SweepFinding.sweepSentence)),
+      (file) => Effect.map(unionsFiles([file]), render(UnionsFinding.unionsSentence))
     ]
   },
   idioms: {
@@ -134,8 +140,6 @@ export interface Edited {
   readonly root: string
 }
 
-const decodeEdit = S.decodeUnknownOption(S.fromJsonString(FormatHookInput))
-
 /**
  * The file a payload names, when it ends as `endings` asks, is there and is in a checkout; none otherwise.
  *
@@ -145,7 +149,7 @@ export const editedIn = Effect.fn("EditHook.editedIn")(function* (input: {
   readonly payload: string
   readonly endings: RegExp
 }): Effect.fn.Return<O.Option<Edited>, RepoError, Repo | Path.Path> {
-  const decoded = decodeEdit(input.payload)
+  const decoded = FormatHookInput.FromJson.decodeUnknownOption(input.payload)
   if (O.isNone(decoded)) return O.none()
   const path = yield* Path.Path
   const repo = yield* Repo
@@ -197,16 +201,19 @@ const lawWords = Effect.fn("EditHook.lawWords")(function* (input: {
   return A.flatten(said)
 })
 
-const encodeHint = S.encodeEffect(S.fromJsonString(IdiomHookOutput))
-
 /**
- * The syntax-based idiom suggestions for the edited file, one a line, as plain text; empty when there are none.
+ * The idiom suggestions for the edited file, one a line, as plain text; empty when there are none.
+ *
+ * **Details**
+ *
+ * The syntax-based hints come first, then the schema-ownership hints read from the file's own checkout; ownership
+ * hints that cannot be read say nothing.
  *
  * @category programs
  */
 export const idiomHints = Effect.fn("EditHook.idiomHints")(function* (
   edited: Edited
-): Effect.fn.Return<string, RepoError, Repo> {
+): Effect.fn.Return<string, RepoError, Repo | Platform> {
   const repo = yield* Repo
   const file = repo.relative(edited.file, edited.root)
   if (!readsSwitches(file)) return ""
@@ -219,12 +226,17 @@ export const idiomHints = Effect.fn("EditHook.idiomHints")(function* (
         A.map(
           found,
           ({ line, inExample }) =>
-            switchFindingSentence(SwitchFinding.cases.At.make({ place: `Line ${line}`, inExample })).text
+            SwitchFinding.switchFindingSentence(SwitchFinding.cases.At.make({ place: `Line ${line}`, inExample })).text
         ),
         schemaFile.test(file) ? filterIdiomHints({ file, source }) : []
       )
   })
-  return A.join(A.appendAll(syntaxHints, temporalIdiomHints({ file, source })), "\n")
+  const ownership = schemaOperationHints({ root: edited.root, file })
+  const inCheckout: Effect.Effect<ReadonlyArray<string>, RepoError, Repo | Platform> = repo.root === edited.root
+    ? ownership
+    : ownership.pipe(within(Repo.layer({ cwd: edited.root })))
+  const ownershipHints = yield* inCheckout.pipe(Effect.catchCause(() => Effect.succeed(A.empty<string>())))
+  return A.join(A.appendAll(A.appendAll(syntaxHints, temporalIdiomHints({ file, source })), ownershipHints), "\n")
 })
 
 /**
@@ -382,7 +394,9 @@ export const sayAnswer = Effect.fn("EditHook.sayAnswer")(function* (
   }
   if (Str.isEmpty(hint)) return
   const line = yield* Effect.option(
-    encodeHint(IdiomHookOutput.make({ hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: hint } }))
+    IdiomHookOutput.FromJson.encodeEffect(
+      IdiomHookOutput.make({ hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: hint } })
+    )
   )
   if (O.isNone(line)) return
   const stdio = yield* Stdio.Stdio
@@ -408,7 +422,12 @@ export const lawHookMain = Effect.fn("EditHook.lawHookMain")(function* (input: {
 const variable = (name: string) => Config.option(Config.String(name)).pipe(Config.map(O.filter(Str.isNonEmpty)))
 
 // The user's id as `id -u` prints it: a whole number, the line's white space around it.
-const Uid = S.Trim.pipe(S.decodeTo(S.FiniteFromString.check(S.isInt(), S.isGreaterThanOrEqualTo(0))))
+const Uid = S.Trim.pipe(
+  S.decodeTo(S.FiniteFromString.check(S.isInt(), S.isGreaterThanOrEqualTo(0))),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema)
+  }))
+)
 
 /**
  * The file that remembers the schema idiom hints a session saw, for a checkout, as the shell hook made it: in an
@@ -431,7 +450,7 @@ export const schemaIdiomState = Effect.fn("EditHook.schemaIdiomState")(function*
     O.getOrElse(() => "/tmp")
   )
   const id = yield* repo.run("id", ["-u"])
-  const read = yield* S.decodeEffect(Uid)(id.stdout).pipe(Effect.option)
+  const read = yield* Uid.decodeEffect(id.stdout).pipe(Effect.option)
   if (id.code !== 0 || O.isNone(read)) return O.none()
   const uid = read.value
   const folder = path.join(under, `beep-schema-idiom-${uid}`)

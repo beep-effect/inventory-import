@@ -69,7 +69,9 @@ class Addressed extends S.Opaque<Addressed, { readonly brand: unique symbol }>()
       description: "What a request's address names: the model, and for a live read the member"
     })
   )
-) {}
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(Addressed)
+}
 
 /** The encoded form of `Addressed`: the route's path parameters. */
 declare namespace Addressed {
@@ -80,7 +82,7 @@ declare namespace Addressed {
 }
 
 /** The route's path parameters, decoded; every parameter is a string or absent, so the decode cannot fail. */
-const addressedNow = Effect.flatMap(HttpRouter.params, S.decodeUnknownEffect(Addressed)).pipe(
+const addressedNow = Effect.flatMap(HttpRouter.params, Addressed.decodeUnknownEffect).pipe(
   Effect.catchTag("SchemaError", () =>
     Effect.die(
       Invariant.make({ message: "The model route's path parameters, each a string or absent, did not decode" })
@@ -100,8 +102,8 @@ const memberAt = ({
     const candidates = url.searchParams.getAll(modelLiveMemberParam)
     if (candidates.length > 1) return O.none()
     const query = A.head(candidates)
-    if (O.isNone(suffix)) return O.flatMap(query, S.decodeOption(MemberId))
-    const legacy = S.decodeOption(MemberId)(suffix.value)
+    if (O.isNone(suffix)) return O.flatMap(query, MemberId.decodeOption)
+    const legacy = MemberId.decodeOption(suffix.value)
     return O.isNone(query) ? legacy : O.filter(legacy, (id) => id === query.value)
   })
 
@@ -121,7 +123,7 @@ const forward = (models: Models["Service"]) =>
       return yield* refusedAsCrossSite
     }
     // Judged first, so a page of another site is not told which models there are.
-    const named: O.Option<HostedModel> = O.flatMap(addressed.model, S.decodeUnknownOption(HostedModel))
+    const named: O.Option<HostedModel> = O.flatMap(addressed.model, HostedModel.decodeUnknownOption)
     if (O.isNone(named)) return HttpServerResponse.empty({ status: 404 })
     const model = named.value
     if (!upgrade) return yield* models.member({ model, request, addressedMember: O.none() })

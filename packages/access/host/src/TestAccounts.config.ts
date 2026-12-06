@@ -19,6 +19,8 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
@@ -228,7 +230,11 @@ export declare namespace SeededAccount {
  * @category models
  */
 export const SeedList = S.Array(SeededAccount).pipe(
-  $I.annotate("SeedList", { description: "The local test accounts in sign-in order" })
+  $I.annotate("SeedList", { description: "The local test accounts in sign-in order" }),
+  withStatics((schema) => ({
+    decodeResult: S.decodeResult(schema),
+    encodeResult: S.encodeResult(schema)
+  }))
 )
 
 export type SeedList = typeof SeedList.Type
@@ -247,7 +253,7 @@ export declare namespace SeedList {
  *
  * @category constants
  */
-export const decodedSeededAccounts = S.decodeResult(SeedList)([
+export const decodedSeededAccounts = SeedList.decodeResult([
   {
     userId: "usr_dana",
     name: "Dana Whitfield",
@@ -288,6 +294,6 @@ export const decodedSeededAccounts = S.decodeResult(SeedList)([
  *
  * @category constants
  */
-export const seededAccounts = S.encodeResult(SeedList)(decodedSeededAccounts).pipe(
+export const seededAccounts = SeedList.encodeResult(decodedSeededAccounts).pipe(
   Result.getOrThrowWith(() => Invariant.make({ message: "The local test account seed is invalid." }))
 )

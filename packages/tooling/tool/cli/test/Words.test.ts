@@ -23,7 +23,7 @@ import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import type { Report } from "../src/Report.schema.ts"
 import { render } from "../src/Report.schema.ts"
-import { WordsFinding, words, wordsLedger, wordsSentence } from "../src/commands/Laws/Words.check.ts"
+import { WordsFinding, words, wordsLedger } from "../src/commands/Laws/Words.check.ts"
 import { foundIn } from "../src/commands/Laws/internal/budget.ts"
 import { readWords } from "../src/commands/Laws/internal/wordsCode.ts"
 import { stoppedIn } from "./support/shapes.ts"
@@ -56,7 +56,7 @@ const inRepositoryAfter = Effect.fn("inRepositoryAfter")(function* (
     discard: true
   })
   const found = yield* words()
-  return render(wordsSentence)(found)
+  return render(WordsFinding.wordsSentence)(found)
 })
 
 const inRepository = inRepositoryAfter({})
@@ -279,7 +279,8 @@ export const FieldWords = S.String
     } = dual(
       2,
       (kind: "TableOutsideData" | "ValueWords", tables: boolean) =>
-        wordsSentence(WordsFinding.cases.At.make({ place: "a.ts:1", name: "statusWords", kind, tables })).text
+        WordsFinding.wordsSentence(WordsFinding.cases.At.make({ place: "a.ts:1", name: "statusWords", kind, tables }))
+          .text
     )
     expect(said("TableOutsideData", true)).toContain("move it to the .data.ts of its module")
     expect(said("ValueWords", true)).toContain("or write the table as an object literal in a .data.ts")

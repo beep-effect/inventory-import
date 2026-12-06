@@ -94,7 +94,9 @@ export class Committed extends S.Opaque<Committed, { readonly brand: unique symb
   S.Struct({
     commits: S.Array(Commit).annotateKey({ description: "Every write the command committed" })
   }).pipe($I.annotate("Committed", { description: "A model command's receipt, as far as the kit reads it" }))
-) {}
+) {
+  static readonly is = S.is(this)
+}
 export declare namespace Committed {
   /**
    * `Committed` on the wire.

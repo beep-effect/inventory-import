@@ -119,7 +119,7 @@ export const stagingToken: Effect.Effect<
 export const stagingCloudflareConfig = Effect.gen(function* () {
   const stage = yield* Alchemy.Stage
   const config = yield* ConfigProvider.ConfigProvider
-  if (!S.is(StagingStageName)(stage)) return config
+  if (!StagingStageName.is(stage)) return config
 
   if (!(yield* exactTrueOf(stagingDeployEnabled))) {
     return yield* StagingIsolationRefused.make({

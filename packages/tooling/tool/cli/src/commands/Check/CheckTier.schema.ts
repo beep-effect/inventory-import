@@ -6,6 +6,7 @@
  */
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../internal/identity.ts"
 
@@ -21,7 +22,31 @@ import { $I } from "../../internal/identity.ts"
  */
 // literal-case: typed on the command line (`beep check run --tier loop|ci|full`, the root package.json scripts)
 export const CheckTier = LiteralKit(["loop", "ci", "full"]).pipe(
-  $I.annotate("CheckTier", { description: "A tier of the check: loop, ci or full" })
+  $I.annotate("CheckTier", { description: "A tier of the check: loop, ci or full" }),
+  withStatics((schema) => ({
+    /**
+     * The package tasks each tier runs, in the order turbo is given them.
+     *
+     * @example CheckTier.tierTasks("ci") // ["check", "lint", "test", "build"]
+     */
+    tierTasks: schema.match({
+      loop: (): ReadonlyArray<string> => ["check", "lint", "test", "prove"],
+      ci: (): ReadonlyArray<string> => ["check", "lint", "test", "build"],
+      full: (): ReadonlyArray<string> => [
+        "check",
+        "lint",
+        "test",
+        "prove",
+        "verify",
+        "fold",
+        "mutants:sample",
+        "test:slow",
+        "test:live",
+        "reason",
+        "build"
+      ]
+    })
+  }))
 )
 
 export type CheckTier = typeof CheckTier.Type
@@ -36,37 +61,6 @@ export declare namespace CheckTier {
 }
 
 /**
- * The package tasks each tier runs, in the order turbo is given them.
- *
- * **Example** (The package tasks each tier runs, in the order turbo is given them)
- *
- * ```ts
- * import { tierTasks } from "./CheckTier.schema.ts"
- *
- * tierTasks("ci") // => ["check", "lint", "test", "build"]
- * ```
- *
- * @category constants
- */
-export const tierTasks = CheckTier.match({
-  loop: (): ReadonlyArray<string> => ["check", "lint", "test", "prove"],
-  ci: (): ReadonlyArray<string> => ["check", "lint", "test", "build"],
-  full: (): ReadonlyArray<string> => [
-    "check",
-    "lint",
-    "test",
-    "prove",
-    "verify",
-    "fold",
-    "mutants:sample",
-    "test:slow",
-    "test:live",
-    "reason",
-    "build"
-  ]
-})
-
-/**
  * What the root's test, lint and build run through the check's runner
  *
  * **Details**
@@ -79,7 +73,25 @@ export const tierTasks = CheckTier.match({
  */
 // literal-case: typed on the command line (`beep check tests|lint|build`, the root package.json's test, lint and build)
 export const RootRun = LiteralKit(["tests", "lint", "build"]).pipe(
-  $I.annotate("RootRun", { description: "What the root's test, lint and build run through the check's runner" })
+  $I.annotate("RootRun", { description: "What the root's test, lint and build run through the check's runner" }),
+  withStatics((schema) => ({
+    /**
+     * The tasks a root line gives turbo, in the order its line gave them
+     *
+     * **Details**
+     *
+     * `tests` gives the fast tests, the models' proofs, Verify's search, the slow tests and the live test; `lint` gives
+     * the scratchpad and package linters and the module-cycles law; `build` gives the production build. Nothing is checked less than
+     * when each line called turbo itself.
+     *
+     * @category getters
+     */
+    rootRunTasks: schema.match({
+      tests: (): ReadonlyArray<string> => ["test", "prove", "verify", "test:slow", "test:live"],
+      lint: (): ReadonlyArray<string> => ["lint", "@beep/repo-cli#cycles:check", "@beep/repo-cli#scratch-lint:check"],
+      build: (): ReadonlyArray<string> => ["build"]
+    })
+  }))
 )
 
 export type RootRun = typeof RootRun.Type
@@ -92,23 +104,6 @@ export declare namespace RootRun {
    */
   export type Encoded = "tests" | "lint" | "build"
 }
-
-/**
- * The tasks a root line gives turbo, in the order its line gave them
- *
- * **Details**
- *
- * `tests` gives the fast tests, the models' proofs, Verify's search, the slow tests and the live test; `lint` gives
- * the scratchpad and package linters and the module-cycles law; `build` gives the production build. Nothing is checked less than
- * when each line called turbo itself.
- *
- * @category getters
- */
-export const rootRunTasks = RootRun.match({
-  tests: (): ReadonlyArray<string> => ["test", "prove", "verify", "test:slow", "test:live"],
-  lint: (): ReadonlyArray<string> => ["lint", "@beep/repo-cli#cycles:check", "@beep/repo-cli#scratch-lint:check"],
-  build: (): ReadonlyArray<string> => ["build"]
-})
 
 /**
  * The tasks `check proofs` gives turbo: the models' proofs, Verify's search, the fold and a sample of the mutants, as

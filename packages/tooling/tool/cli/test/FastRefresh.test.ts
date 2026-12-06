@@ -19,10 +19,10 @@ import type { RepoShape } from "../src/Repo.service.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import {
+  FastRefreshFinding,
   fastRefresh,
   fastRefreshLedger,
-  fastRefreshProfile,
-  fastRefreshSentence
+  fastRefreshProfile
 } from "../src/commands/Laws/FastRefresh.check.ts"
 import { fastRefreshProfileSource } from "./support/rootSources.ts"
 import type { Tree } from "./support/tree.ts"
@@ -53,7 +53,7 @@ const inRepository = Effect.fn("inRepository")(function* (
     discard: true
   })
   const found = yield* fastRefresh()
-  return printed(render(fastRefreshSentence)(found))
+  return printed(render(FastRefreshFinding.fastRefreshSentence)(found))
 })
 
 const screen = "packages/review/src/Panel.tsx"

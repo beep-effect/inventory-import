@@ -27,15 +27,13 @@ import { refusalFor } from "./PrHook.rules.ts"
 import { PrHookInput } from "./PrHook.schema.ts"
 import { needsBranch, pushRefusal, pushesOf } from "./PushHook.rules.ts"
 
-const decodeInput = S.decodeUnknownOption(S.fromJsonString(PrHookInput))
-
 /**
  * The refusal of a pull request body for one payload, or none.
  *
  * @category getters
  */
 export const prHookOutput = (stdin: string): O.Option<string> =>
-  O.flatMap(decodeInput(stdin), (input) => refusalFor(input.tool_input.command))
+  O.flatMap(PrHookInput.FromJson.decodeUnknownOption(stdin), (input) => refusalFor(input.tool_input.command))
 
 /**
  * The refusal of a push for one payload, or none: each push of its command read in its folder, the checked-out
@@ -86,7 +84,7 @@ export const pushHookOutput: {
     stdin: string,
     home: O.Option<string>
   ): Effect.fn.Return<O.Option<string>, never, CheckedOut> {
-    const input = decodeInput(stdin)
+    const input = PrHookInput.FromJson.decodeUnknownOption(stdin)
     if (O.isNone(input)) return O.none()
     const checkedOut = yield* CheckedOut
     const pushes = pushesOf(input.value.tool_input.command, { cwd: input.value.cwd, home })
@@ -120,7 +118,7 @@ const elsewhere = /(^|[\s;&|(])(cd|pushd)\s|--cwd|--filter/
 export const scriptHookOutput = Effect.fn("Pr.scriptHookOutput")(function* (
   stdin: string
 ): Effect.fn.Return<O.Option<string>, never, FileSystem.FileSystem | Path.Path> {
-  const input = decodeInput(stdin)
+  const input = PrHookInput.FromJson.decodeUnknownOption(stdin)
   if (O.isNone(input) || O.isNone(input.value.cwd)) return O.none()
   const command = input.value.tool_input.command
   if (O.isSome(Str.match(elsewhere)(command))) return O.none()

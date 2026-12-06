@@ -15,6 +15,8 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "../../internal/identity.ts"
 
 /**
@@ -84,7 +86,11 @@ export class AskPayload extends S.Opaque<AskPayload, { readonly brand: unique sy
       questions: S.Array(AskQuestion).pipe(S.annotateKey({ description: "The questions of the call" }))
     }).pipe(S.annotateKey({ description: "What the agent asked" }))
   }).pipe($I.annotate("AskPayload", { description: "The PreToolUse payload of an AskUserQuestion call" }))
-) {}
+) {
+  static readonly FromJson = S.fromJsonString(AskPayload).pipe(
+    withStatics((codec) => ({ decodeUnknownOption: S.decodeUnknownOption(codec) }))
+  )
+}
 export declare namespace AskPayload {
   /**
    * `AskPayload` on the wire.
@@ -95,8 +101,6 @@ export declare namespace AskPayload {
     readonly tool_input: { readonly questions: ReadonlyArray<AskQuestion.Encoded> }
   }
 }
-
-const decodePayload = S.decodeUnknownOption(S.fromJsonString(AskPayload))
 
 /** The mark a recommended option's label ends with. */
 const recommendedMark = "(Recommended)"
@@ -128,7 +132,7 @@ const questionFault = (question: AskQuestion): O.Option<string> => {
  * @category predicates
  */
 export const askRefusal = (payload: string): O.Option<string> =>
-  O.flatMap(decodePayload(payload), (decoded) => {
+  O.flatMap(AskPayload.FromJson.decodeUnknownOption(payload), (decoded) => {
     const faults = A.filterMap(decoded.tool_input.questions, Filter.fromPredicateOption(questionFault))
     return A.isReadonlyArrayEmpty(faults)
       ? O.none()
