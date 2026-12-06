@@ -9,7 +9,6 @@
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import * as S from "effect/Schema"
 
 import { englishWords, fitReasonText } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { changeDecidedBy } from "@inventory/catalog-contract/Import/values/Change.value"
@@ -82,7 +81,7 @@ export const confirmPlan = (input: {
   readonly authors: Readonly<Record<string, string>>
 }): ConfirmPlan => {
   const { review, authors } = input
-  const who = (rowId: string): O.Option<DisplayName> => O.flatMap(R.get(authors, rowId), S.decodeOption(DisplayName))
+  const who = (rowId: string): O.Option<DisplayName> => O.flatMap(R.get(authors, rowId), DisplayName.decodeOption)
   const rows = A.map(review.rows, (row): PlannedRow => {
     const at = {
       rowNumber: row.rowNumber,

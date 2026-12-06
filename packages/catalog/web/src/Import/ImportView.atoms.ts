@@ -8,7 +8,6 @@
 
 import * as Cause from "effect/Cause"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 
@@ -56,7 +55,7 @@ export const followRemovalOf = perKey((id: ImportId) =>
         importViewShownOf(id),
         (result) => {
           if (!AsyncResult.isFailure(result) || result.waiting) return
-          const gone = result.cause.pipe(Cause.findErrorOption, O.filter(S.is(ImportNotFound)))
+          const gone = result.cause.pipe(Cause.findErrorOption, O.filter(ImportNotFound.is))
           if (O.isSome(gone)) removedHere({ registry, id, error: gone.value })
         },
         { immediate: true }

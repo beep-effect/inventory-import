@@ -6,8 +6,9 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+import { UnknownValue } from "@beep/schema/Wire"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
@@ -93,9 +94,7 @@ describe("thirty-day rework", () => {
           json({ person: "octocat", machine: "laptop", repositories: [{ repository, clones: [repo.root] }] })
         )
         const read = (merge: string) =>
-          docsRework({ repository, enrollment, merge }).pipe(
-            Effect.flatMap(S.decodeEffect(S.fromJsonString(S.Unknown)))
-          )
+          docsRework({ repository, enrollment, merge }).pipe(Effect.flatMap(UnknownValue.FromJson.decodeEffect))
         for (const [original, by] of [
           [invalidMinimum, negative],
           [invalidFee, waived],

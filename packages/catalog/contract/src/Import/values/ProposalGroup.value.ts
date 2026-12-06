@@ -9,6 +9,8 @@ import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "../../internal/identity.ts"
 import { Field } from "../../values/Field.value.ts"
 
@@ -77,7 +79,9 @@ export const proposalGroupKey = ProposalGroup.match({
 })
 
 const g = ProposalGroup.cases
-const readGroupParts = S.decodeUnknownOption(S.Tuple([S.String, Field, S.String]))
+const GroupParts = S.Tuple([S.String, Field, S.String]).pipe(
+  withStatics((schema) => ({ decodeUnknownOption: S.decodeUnknownOption(schema) }))
+)
 const discontinued = "discontinued:ask:"
 const preferred = "vendors:preferred:"
 
@@ -108,7 +112,7 @@ const readGroup = (key: string): ProposalGroup => {
   if (key === "unitCost:decimal-comma") return g.DecimalComma.make({})
   if (Str.startsWith(discontinued)(key)) return g.Discontinued.make({ row: Str.slice(discontinued.length)(key) })
   if (Str.startsWith(preferred)(key)) return g.Preferred.make({ row: Str.slice(preferred.length)(key) })
-  const parts = O.flatMap(Str.match(/^([^:]+):(.*)$/s)(key), readGroupParts)
+  const parts = O.flatMap(Str.match(/^([^:]+):(.*)$/s)(key), GroupParts.decodeUnknownOption)
   return O.match(parts, {
     onNone: () => g.Legacy.make({ key }),
     onSome: ([, field, tail]) => readFieldGroup({ key, field, tail })

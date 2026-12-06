@@ -12,7 +12,6 @@ import type * as Cause from "effect/Cause"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as Atom from "effect/reactivity/Atom"
@@ -164,7 +163,7 @@ describe("the review's confirm", () => {
       yield* settle
       expect([t.sent(), t.confirming()]).toEqual([[{ revision: 10, madeOn: {}, set: {}, clear: [] }], true])
       const first = yield* Effect.fromOption(A.head(t.confirms))
-      expect([S.is(ConfirmId)(first.payload.commandId), first.payload.seen, first.payload.shown]).toEqual([true, 0, ""])
+      expect([ConfirmId.is(first.payload.commandId), first.payload.seen, first.payload.shown]).toEqual([true, 0, ""])
       expect(first.keptAlive).toBe(true)
       // Pressed again while it is out: nothing more goes.
       t.press()

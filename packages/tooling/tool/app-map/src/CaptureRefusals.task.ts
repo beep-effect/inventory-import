@@ -14,12 +14,14 @@ import * as S from "effect/Schema"
 import { sha256 } from "@noble/hashes/sha2.js"
 import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils.js"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 const report = S.fromJsonString(
   S.Struct({
     refusals: S.Array(S.Struct({ signature: S.String, count: S.Int })),
     stopped: S.Boolean
   })
-)
+).pipe(withStatics((codec) => ({ encodeEffect: S.encodeEffect(codec) })))
 
 /**
  * Count one refusal under a fixed label and its reason.
@@ -104,7 +106,7 @@ export const captureRefusals = Effect.fn("Map.captureRefusals")(function* (): Ef
     untilStopped: (work) => work.pipe(Effect.raceFirst(Deferred.await(ended))),
     isStopped: () => stopped,
     receipt: Effect.suspend(() =>
-      S.encodeEffect(report)({
+      report.encodeEffect({
         refusals: A.map(order, (signature) => ({
           signature,
           count: counts.pipe(

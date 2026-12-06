@@ -8,6 +8,8 @@
  *
  * @packageDocumentation
  */
+
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
@@ -31,7 +33,11 @@ export interface CellReadingProps<A, Fields> extends CellProps<A> {
   readonly fields: Fields
 }
 
-const noFields = S.Struct({}).ast
+class NoCellFields extends S.Opaque<NoCellFields, { readonly brand: unique symbol }>()(
+  S.Struct({}).pipe($I.annotate("NoCellFields", { description: "A cell that depends only on its own value." }))
+) {}
+
+const noFields = NoCellFields.ast
 
 /**
  * A cell registered under a name. Made only by {@link NamedCell.of} and {@link NamedCell.reading}, so its value's type
@@ -41,7 +47,9 @@ const noFields = S.Struct({}).ast
  * @category models
  */
 export class NamedCell<A> {
-  readonly #namedCell = "NamedCell"
+  #namedCell() {
+    // Its presence identifies instances in the static guard.
+  }
   /** The schema of the value the cell draws, on its decoded side: the kit classifies it to the property type it fits. */
   readonly schema: S.Codec<A, unknown>
   /** The schema's own guard, built once: a value that is no `A` never reaches the cell. */
@@ -52,7 +60,10 @@ export class NamedCell<A> {
    * The cell drawn for a value and its row: `None` when the value is no `A` or the row lacks a field the cell reads,
    * so the column says a mismatch rather than guessing.
    */
-  readonly element: (value: unknown, property: PropertyDescription, row: unknown) => O.Option<React.ReactElement>
+  readonly element: {
+    (property: PropertyDescription, row: unknown): (value: unknown) => O.Option<React.ReactElement>
+    (value: unknown, property: PropertyDescription, row: unknown): O.Option<React.ReactElement>
+  }
   /** The words a value reads in, where the cell says it in words: `None` for a value that is no `A`. */
   readonly words: O.Option<(value: unknown) => O.Option<string>>
   private constructor(
@@ -65,7 +76,7 @@ export class NamedCell<A> {
     this.schema = schema
     this.isValue = isValue
     this.reads = reads
-    this.element = element
+    this.element = dual(3, element)
     this.words = O.map(
       words,
       (say) =>
@@ -82,46 +93,71 @@ export class NamedCell<A> {
    *
    * @example NamedCell.of(S.Array(S.String), CommaList) // a list of texts in one comma line
    */
-  static readonly of = <A>(
-    schema: S.Codec<A, unknown>,
-    cell: Component<CellProps<NoInfer<A>>>,
-    words?: (value: NoInfer<A>) => string
-  ): NamedCell<A> => {
-    const isValue: (input: unknown) => input is A = S.is(schema)
-    return new NamedCell(
-      schema,
-      isValue,
-      noFields,
-      (value, property) => (isValue(value) ? O.some(React.createElement(cell, { value, property })) : O.none()),
-      O.fromUndefinedOr(words)
-    )
-  }
+  static readonly of: {
+    <A>(cell: Component<CellProps<A>>, words?: (value: A) => string): (schema: S.Codec<A, unknown>) => NamedCell<A>
+    <A>(
+      schema: S.Codec<A, unknown>,
+      cell: Component<CellProps<NoInfer<A>>>,
+      words?: (value: NoInfer<A>) => string
+    ): NamedCell<A>
+  } = dual(
+    (args) => S.isSchema(args[0]),
+    <A>(
+      schema: S.Codec<A, unknown>,
+      cell: Component<CellProps<NoInfer<A>>>,
+      words?: (value: NoInfer<A>) => string
+    ): NamedCell<A> => {
+      const isValue: (input: unknown) => input is A = S.is(schema)
+      return new NamedCell(
+        schema,
+        isValue,
+        noFields,
+        (value, property) => (isValue(value) ? O.some(React.createElement(cell, { value, property })) : O.none()),
+        O.fromUndefinedOr(words)
+      )
+    }
+  )
 
   /**
    * A cell that reads other fields of its row beside its value: `NamedCell.reading({ createdBy: S.String },
    * S.DateTimeUtc, AddedBy)`. The cell receives the declared fields alone, decoded from the row; a row that lacks one,
    * or holds it as another type, draws a mismatch, and the definition's check refuses such a column beforehand.
    */
-  static readonly reading = <const Fields extends S.Struct.Fields, A>(
-    fields: Fields,
-    schema: S.Codec<A, unknown>,
-    cell: Component<CellReadingProps<NoInfer<A>, S.Struct.Type<NoInfer<Fields>>>>,
-    words?: (value: NoInfer<A>) => string
-  ): NamedCell<A> => {
-    const isValue: (input: unknown) => input is A = S.is(schema)
-    const projected = S.toType(S.Struct(fields))
-    const readFields = S.decodeUnknownOption(projected)
-    return new NamedCell(
-      schema,
-      isValue,
-      projected.ast,
-      (value, property, row) =>
-        isValue(value)
-          ? O.map(readFields(row), (read) => React.createElement(cell, { value, property, fields: read }))
-          : O.none(),
-      O.fromUndefinedOr(words)
-    )
-  }
+  static readonly reading: {
+    <const Fields extends S.Struct.Fields, A>(
+      schema: S.Codec<A, unknown>,
+      cell: Component<CellReadingProps<NoInfer<A>, S.Struct.Type<Fields>>>,
+      words?: (value: NoInfer<A>) => string
+    ): (fields: Fields) => NamedCell<A>
+    <const Fields extends S.Struct.Fields, A>(
+      fields: Fields,
+      schema: S.Codec<A, unknown>,
+      cell: Component<CellReadingProps<NoInfer<A>, S.Struct.Type<NoInfer<Fields>>>>,
+      words?: (value: NoInfer<A>) => string
+    ): NamedCell<A>
+  } = dual(
+    (args) => !S.isSchema(args[0]),
+    <const Fields extends S.Struct.Fields, A>(
+      fields: Fields,
+      schema: S.Codec<A, unknown>,
+      cell: Component<CellReadingProps<NoInfer<A>, S.Struct.Type<NoInfer<Fields>>>>,
+      words?: (value: NoInfer<A>) => string
+    ): NamedCell<A> => {
+      const isValue: (input: unknown) => input is A = S.is(schema)
+      const projected = S.toType(S.Struct(fields))
+      const readFields = S.decodeUnknownOption(projected)
+      return new NamedCell(
+        schema,
+        isValue,
+        projected.ast,
+        (value, property, row) =>
+          isValue(value)
+            ? O.map(readFields(row), (read) => React.createElement(cell, { value, property, fields: read }))
+            : O.none(),
+        O.fromUndefinedOr(words)
+      )
+    }
+  )
 }
 
 /**
@@ -170,7 +206,7 @@ export declare namespace CellProblem {
     export interface Encoded {
       readonly _tag: "CellShapeRefused"
       readonly cell: CellName.Encoded
-      readonly fields: readonly [UntypedField.Encoded, ...Array<UntypedField.Encoded>]
+      readonly fields: readonly [UntypedField.Encoded, ...ReadonlyArray<UntypedField.Encoded>]
     }
   }
   /** A second cell of a name already taken. */

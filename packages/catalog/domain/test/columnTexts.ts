@@ -9,7 +9,6 @@
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 
 import { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { ColumnPick } from "@inventory/catalog-contract/Import/values/ColumnPick.value"
@@ -44,7 +43,7 @@ const headings: ReadonlyArray<ColumnMatch> = [
 
 /** The headings' matches with the given ones after them: a field's last match is the one read. */
 const textOf = (...matches: ReadonlyArray<ColumnMatch>): Columns =>
-  O.getOrThrow(S.encodeOption(ColumnsText)(fieldColumnsOf([...headings, ...matches])))
+  O.getOrThrow(ColumnsText.encodeOption(fieldColumnsOf([...headings, ...matches])))
 
 /** Every field as the file's headings give it. */
 export const columnsByHeading = textOf()

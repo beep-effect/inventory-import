@@ -10,7 +10,6 @@ import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
-import * as S from "effect/Schema"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 
@@ -51,7 +50,7 @@ export const browserIndexCommand = Command.make(
   },
   ({ output }) =>
     publicIndex.pipe(
-      Effect.flatMap(S.encodeEffect(S.fromJsonString(Taxonomy))),
+      Effect.flatMap(Taxonomy.FromJson.encodeEffect),
       Effect.flatMap((content) =>
         O.match(output, {
           onNone: () => Console.log(content),

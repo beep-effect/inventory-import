@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
 import type * as DateTime from "effect/DateTime"
@@ -23,32 +24,59 @@ import type { FormatRefusedReason } from "../core/ValueFormat/ValueFormat.behavi
 import type { CellProps } from "../table/Kit.ts"
 import { defaultLabel } from "../table/Label.rules.ts"
 import { isBlank } from "../table/Order.rules.ts"
-import { formatDecimal, formatFloat, formatMoney, formatMoneyTotal, formatWhole, itemCountSentence, mismatchSentence } from "./CellFormat.rules.ts"
+import {
+  formatDecimal,
+  formatFloat,
+  formatMoney,
+  formatMoneyTotal,
+  formatWhole,
+  itemCountSentence,
+  mismatchSentence
+} from "./CellFormat.rules.ts"
 import { cellWords } from "./CellWords.data.ts"
 
 // A cell's text with that text on hover, as today's held list sets a plain-text cell: a column cut short still says
 // the whole value.
-const TitledText = (props: { readonly text: string }) => <span title={props.text}>{props.text}</span>
+type CellTitledTextProps = { readonly text: string }
 
-const NumberCell = (props: CellProps<number | bigint>) => <TitledText text={formatWhole(props.value)} />
+const CellTitledText = (props: CellTitledTextProps) => <span title={props.text}>{props.text}</span>
 
-const FloatCell = (props: CellProps<number>) => <TitledText text={formatFloat(props.value)} />
+type CellNumberProps = CellProps<number | bigint>
+
+const CellNumber = (props: CellNumberProps) => <CellTitledText text={formatWhole(props.value)} />
+
+type CellFloatProps = CellProps<number>
+
+const CellFloat = (props: CellFloatProps) => <CellTitledText text={formatFloat(props.value)} />
 
 // An empty text is blank to the whole interpreter (R5, `isBlank`): the cell says it as one, as "is empty" finds it.
-const TextCell = (props: CellProps<string>) => (isBlank(O.some(props.value)) ? <NotSet /> : <TitledText text={props.value} />)
+type CellTextProps = CellProps<string>
 
-const DecimalCell = (props: CellProps<BigDecimal.BigDecimal>) => <TitledText text={formatDecimal(props.value)} />
+const CellText = (props: CellTextProps) =>
+  isBlank(O.some(props.value)) ? <NotSet /> : <CellTitledText text={props.value} />
+
+type CellDecimalProps = CellProps<BigDecimal.BigDecimal>
+
+const CellDecimal = (props: CellDecimalProps) => <CellTitledText text={formatDecimal(props.value)} />
 
 // A day reads as written, year-month-day, in figures that line up (and with no hover title, as today's Items day
-// cells), as decisions/2026-12-04-a-day-in-a-table-reads-as-written.md says.
-const DateCell = (props: CellProps<Day>) => <span className="tabular-nums">{props.value}</span>
+// cells).
+type CellDateProps = CellProps<Day>
 
-const TimestampCell = (props: CellProps<DateTime.Utc>) => when(props.value)
+const CellDate = (props: CellDateProps) => <span className="tabular-nums">{props.value}</span>
 
-const BooleanCell = (props: CellProps<boolean>) => <TitledText text={props.value ? cellWords.yes : cellWords.no} />
+type CellTimestampProps = CellProps<DateTime.Utc>
+
+const CellTimestamp = (props: CellTimestampProps) => when(props.value)
+
+type CellBooleanProps = CellProps<boolean>
+
+const CellBoolean = (props: CellBooleanProps) => <CellTitledText text={props.value ? cellWords.yes : cellWords.no} />
 
 // A list: its words as outline badges, anything else counted. An empty list is a value that is not set.
-const TagCell = (props: CellProps<ReadonlyArray<unknown>>) => {
+type CellTagProps = CellProps<ReadonlyArray<unknown>>
+
+const CellTag = (props: CellTagProps) => {
   const words = A.filter(props.value, P.isString)
   const others = props.value.length - words.length
   return A.isReadonlyArrayEmpty(props.value) ? (
@@ -79,7 +107,9 @@ const fieldText = (value: unknown): string =>
           ? formatDecimal(value)
           : cellWords.notShown
 
-const FieldsCell = (props: CellProps<{ readonly [field: string]: unknown }>) => (
+type CellFieldsProps = CellProps<{ readonly [field: string]: unknown }>
+
+const CellFields = (props: CellFieldsProps) => (
   <span className="text-muted-foreground">
     {pipe(
       R.toEntries(props.value),
@@ -89,16 +119,22 @@ const FieldsCell = (props: CellProps<{ readonly [field: string]: unknown }>) => 
   </span>
 )
 
-const CodeCell = (props: CellProps<string>) => <Code>{props.value}</Code>
+type CellCodeProps = CellProps<string>
 
-const MoneyCell = (props: CellProps<UnitCost>) => <TitledText text={formatMoney(props.value)} />
+const CellCode = (props: CellCodeProps) => <Code>{props.value}</Code>
 
-const MoneyTotalCell = (props: CellProps<BigDecimal.BigDecimal>) => formatMoneyTotal(props.value)
+type CellMoneyProps = CellProps<UnitCost>
 
-const BlankCell = () => <NotSet />
+const CellMoney = (props: CellMoneyProps) => <CellTitledText text={formatMoney(props.value)} />
+
+type CellMoneyTotalProps = CellProps<BigDecimal.BigDecimal>
+
+const CellMoneyTotal = (props: CellMoneyTotalProps) => formatMoneyTotal(props.value)
+
+const CellBlank = () => <NotSet />
 
 // A required value that is missing: the reason, in ink, on the red-tinted cell the row draws.
-const MissingCell = () => cellWords.missing
+const CellMissing = () => cellWords.missing
 
 /**
  * What the mismatch cell takes: what the column expected.
@@ -109,7 +145,9 @@ export interface MismatchProps {
   readonly expected: string
 }
 
-const MismatchCell = (props: MismatchProps) => (
+type CellMismatchProps = MismatchProps
+
+const CellMismatch = (props: CellMismatchProps) => (
   <span className="text-destructive">{mismatchSentence(props.expected)}</span>
 )
 
@@ -123,27 +161,28 @@ export interface RefusedProps {
   readonly text: string
 }
 
-const RefusedCell = (props: RefusedProps) => (
+type CellRefusedProps = RefusedProps
+
+const CellRefused = (props: CellRefusedProps) => (
   <span className="text-destructive">{`${cellWords.refused[props.reason]}: ${props.text}`}</span>
 )
 
-// Exported under the data types' names; declared with a suffix, so no global (Number, Boolean, Date) is shadowed.
 export {
-  BlankCell as Blank,
-  BooleanCell as Boolean,
-  CodeCell as Code,
-  DateCell as Date,
-  DecimalCell as Decimal,
-  FieldsCell as Fields,
-  FloatCell as Float,
-  MismatchCell as Mismatch,
-  MissingCell as Missing,
-  MoneyCell as Money,
-  MoneyTotalCell as MoneyTotal,
-  NumberCell as Number,
-  RefusedCell as Refused,
-  TagCell as Tag,
-  TextCell as Text,
-  TitledText,
-  TimestampCell as Timestamp
+  CellBlank,
+  CellBoolean,
+  CellCode,
+  CellDate,
+  CellDecimal,
+  CellFields,
+  CellFloat,
+  CellMismatch,
+  CellMissing,
+  CellMoney,
+  CellMoneyTotal,
+  CellNumber,
+  CellRefused,
+  CellTag,
+  CellText,
+  CellTitledText,
+  CellTimestamp
 }
