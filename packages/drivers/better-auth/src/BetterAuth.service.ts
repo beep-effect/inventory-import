@@ -34,12 +34,13 @@ import * as HttpRouter from "effect/http/HttpRouter"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
 
-import type { BetterAuthOptions } from "better-auth"
+import type { Auth, BetterAuthOptions } from "better-auth"
 import { betterAuth } from "better-auth/minimal"
 import { createLocalJWKSet, decodeProtectedHeader, jwtVerify } from "jose"
 
 import type { SpanAttributes } from "@beep/observability/Keys"
 import * as Span from "@beep/observability/Span"
+import { UnknownValue } from "@beep/schema/Wire"
 
 import type { BetterAuthSettings } from "./BetterAuth.config.ts"
 import { BetterAuthConfigError, BetterAuthError, BetterAuthInvariant } from "./BetterAuth.errors.ts"
@@ -170,32 +171,24 @@ const endpointTemplate: {
     )
 )
 
+export type McpBearerVerdict = Data.TaggedEnum<{
+  Verified: { readonly claims: Readonly<Record<string, unknown>> }
+  Rejected: { readonly response: Response }
+}>
+
 /**
  * A verified MCP access token, or the response that refuses it.
  *
  * @category models
  */
-export type McpBearerVerdict = Data.TaggedEnum<{
-  Verified: { readonly claims: Readonly<Record<string, unknown>> }
-  Rejected: { readonly response: Response }
-}>
 export const McpBearerVerdict = Data.taggedEnum<McpBearerVerdict>()
 
 /** The auth instance's stored key set and consent rows, as the MCP check reads them. */
-interface GrantStore {
-  readonly $context: Promise<{
-    readonly adapter: {
-      readonly findMany: <Row>(query: {
-        readonly model: string
-        readonly where?: ReadonlyArray<{ readonly field: string; readonly value: string }>
-      }) => Promise<ReadonlyArray<Row> | null | undefined>
-    }
-  }>
-}
+type GrantStore = Pick<Auth, "$context">
 
 const bearerChallenge = (status: 401 | 403): Response => {
   const body = O.getOrElse(
-    S.encodeOption(S.fromJsonString(S.Unknown))({
+    UnknownValue.FromJson.encodeOption({
       error: status === 401 ? "invalid_token" : "insufficient_scope"
     }),
     () => "{}"
@@ -217,7 +210,7 @@ const expiryMillis = (expiresAt: unknown): number => {
   return Number.NaN
 }
 
-const readJson = (text: string): O.Option<unknown> => S.decodeOption(S.fromJsonString(S.Unknown))(text)
+const readJson = (text: string): O.Option<unknown> => UnknownValue.FromJson.decodeOption(text)
 
 const asJwk = (value: unknown): O.Option<Record<string, unknown>> =>
   typeof value === "object" && value !== null ? O.some(value as Record<string, unknown>) : O.none()

@@ -7,6 +7,7 @@
 
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as Str from "effect/String"
 
 import type { GenericEndpointContext } from "@better-auth/core"
 import type { BetterAuthPlugin } from "better-auth"
@@ -27,7 +28,7 @@ const registersClient = (path: string | undefined): boolean =>
 const organizationOf = (session: object): O.Option<string> => {
   if (!("activeOrganizationId" in session)) return O.none()
   const id = session.activeOrganizationId
-  return typeof id === "string" && id.length > 0 ? O.some(id) : O.none()
+  return typeof id === "string" && Str.isNonEmpty(id) ? O.some(id) : O.none()
 }
 
 const refused = () => HookRefused.make({ message: registrationRefusal })

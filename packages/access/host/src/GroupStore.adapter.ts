@@ -145,9 +145,7 @@ export const GroupStoreD1: Layer.Layer<GroupStore, never, D1 | D1Client.D1Client
               Team.make({
                 id,
                 name: first.value.name,
-                members: A.flatMap(group, (row) =>
-                  O.match(row.memberId, { onNone: () => [], onSome: (memberId) => [memberId] })
-                )
+                members: A.getSomes(A.map(group, (row) => row.memberId))
               })
             ]
           })
@@ -201,7 +199,7 @@ export const GroupStoreD1: Layer.Layer<GroupStore, never, D1 | D1Client.D1Client
     const renameTeam: GroupStoreShape["renameTeam"] = Effect.fn("GroupStore.renameTeam")(function* (input) {
       const at = yield* DateTime.now
       const [rows] = yield* batch([rename({ ...input, at })]).pipe(writeRefused("GroupStore.renameTeam"))
-      if (rows.length === 0) return yield* missing("That team is not in this organization.")
+      if (A.isReadonlyArrayEmpty(rows)) return yield* missing("That team is not in this organization.")
       yield* record(input)
       return yield* teamNow(input.organization, input.id)
     })
@@ -214,7 +212,7 @@ export const GroupStoreD1: Layer.Layer<GroupStore, never, D1 | D1Client.D1Client
 
     const deleteTeam: GroupStoreShape["deleteTeam"] = Effect.fn("GroupStore.deleteTeam")(function* (input) {
       const [rows] = yield* batch([removeTeam(input)]).pipe(writeRefused("GroupStore.deleteTeam"))
-      if (rows.length === 0) return yield* missing("That team is not in this organization.")
+      if (A.isReadonlyArrayEmpty(rows)) return yield* missing("That team is not in this organization.")
       yield* record(input)
     })
 
@@ -371,7 +369,7 @@ export const GroupStoreD1: Layer.Layer<GroupStore, never, D1 | D1Client.D1Client
           at
         })
       ]).pipe(writeRefused("GroupStore.defineRole"))
-      if (rows.length === 0) {
+      if (A.isReadonlyArrayEmpty(rows)) {
         return yield* refused(`${input.role.name} is already a role in this organization.`)
       }
       return input.role
@@ -439,7 +437,7 @@ export const GroupStoreD1: Layer.Layer<GroupStore, never, D1 | D1Client.D1Client
       const [rows] = yield* batch([
         writeGrant({ organization: input.organization, member: input.member, name: input.name })
       ]).pipe(writeRefused("GroupStore.grant"))
-      if (rows.length === 0) return yield* missing("That person is not in this organization.")
+      if (A.isReadonlyArrayEmpty(rows)) return yield* missing("That person is not in this organization.")
       yield* record(input)
       return DefinedRoleGrant.make({ memberId: input.member, name: input.name })
     })

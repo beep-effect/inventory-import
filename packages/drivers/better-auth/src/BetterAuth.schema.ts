@@ -148,7 +148,7 @@ export declare namespace AuthSession {
   export interface Encoded {
     readonly userId: AuthUserId.Encoded
     readonly email: AuthEmail.Encoded
-    readonly impersonatorName?: string | null
+    readonly impersonatorName?: string | null | undefined
     readonly activeOrganizationId?: AuthOrganizationId.Encoded | null | undefined
     readonly expiresAt: DateTime.Utc
   }

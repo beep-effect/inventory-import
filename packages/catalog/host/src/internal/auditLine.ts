@@ -167,7 +167,52 @@ type ActivityColumns = ReturnType<typeof columnsOf>
  * @category constructors
  */
 export const activityColumns: {
+  /**
+   * Data-last: the what first, for a pipe.
+   *
+   * **Example** (Piping who the line is about)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   *
+   * import { sql } from "drizzle-orm"
+   *
+   * import { activityColumns } from "./auditLine.ts"
+   *
+   * const what = { action: sql`action`, detail: sql`detail`, fact: sql`fact` }
+   * const who = {
+   *   activity: "act_1",
+   *   org: "org_1",
+   *   actor: "mem_1",
+   *   name: "Ada",
+   *   operator: null,
+   *   at: "2026-01-01T00:00:00.000Z"
+   * }
+   * pipe(who, activityColumns(what)).id
+   * ```
+   */
   (rest: ActivityWhat): (line: ActivityWho) => ActivityColumns
+  /**
+   * Data-first: who the line is about, then what happened.
+   *
+   * **Example** (Naming the actor column)
+   *
+   * ```ts
+   * import { sql } from "drizzle-orm"
+   *
+   * import { activityColumns } from "./auditLine.ts"
+   *
+   * const who = {
+   *   activity: "act_1",
+   *   org: "org_1",
+   *   actor: "mem_1",
+   *   name: "Ada",
+   *   operator: null,
+   *   at: "2026-01-01T00:00:00.000Z"
+   * }
+   * activityColumns(who, { action: sql`action`, detail: sql`detail`, fact: sql`fact` }).actorId
+   * ```
+   */
   (line: ActivityWho, rest: ActivityWhat): ActivityColumns
 } = dual(2, columnsOf)
 
