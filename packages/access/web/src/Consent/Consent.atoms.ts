@@ -18,26 +18,24 @@ import * as HttpIncomingMessage from "effect/http/HttpIncomingMessage"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 
-import { withStatics } from "@beep/schema/SchemaUtils"
-
 import { location } from "@inventory/ui/Route.atoms"
 
 import { $I } from "../internal/identity.ts"
 
-const PublicClient = S.Struct({
-  client_name: S.String.pipe(S.annotateKey({ description: "The name the client registered" }), S.optionalKey)
-}).pipe(
-  $I.annotate("PublicClient", { description: "The public fields of a registered OAuth client" }),
-  withStatics((schema) => ({ decodeUnknownEffect: S.decodeUnknownEffect(schema) }))
-)
+class PublicClient extends S.Opaque<PublicClient, { readonly brand: unique symbol }>()(
+  S.Struct({
+    client_name: S.OptionFromOptionalNullOr(S.String).pipe(
+      S.annotateKey({ description: "The name the client registered, when it registered one" })
+    )
+  }).pipe($I.annotate("PublicClient", { description: "The public fields of a registered OAuth client" }))
+) {}
 
-const ConsentRedirect = S.Struct({
-  redirect: S.Literal(true).pipe(S.annotateKey({ description: "Better Auth always asks the page to follow `url`" })),
-  url: S.String.pipe(S.annotateKey({ description: "Where the client goes next" }))
-}).pipe(
-  $I.annotate("ConsentRedirect", { description: "The consent endpoint's redirect" }),
-  withStatics((schema) => ({ decodeUnknownEffect: S.decodeUnknownEffect(schema) }))
-)
+class ConsentRedirect extends S.Opaque<ConsentRedirect, { readonly brand: unique symbol }>()(
+  S.Struct({
+    redirect: S.Literal(true).pipe(S.annotateKey({ description: "Better Auth always asks the page to follow `url`" })),
+    url: S.String.pipe(S.annotateKey({ description: "Where the client goes next" }))
+  }).pipe($I.annotate("ConsentRedirect", { description: "The consent endpoint's redirect" }))
+) {}
 
 /**
  * The client id on the consent address, when the authorization redirect put one there.
@@ -59,20 +57,21 @@ const withCookies = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   effect.pipe(Effect.provideService(FetchHttpClient.RequestInit, { credentials: "include" }))
 
 const decodeBody =
-  <CS extends S.Constraint>(schema: CS, failure: string) =>
+  <CS extends S.Constraint>(expected: { readonly schema: CS; readonly failure: string }) =>
   (response: HttpClientResponse.HttpClientResponse) =>
     response.pipe(
       HttpClientResponse.filterStatusOk,
-      Effect.flatMap(HttpIncomingMessage.schemaBodyJson(schema)),
-      Effect.mapError(() => failure)
+      Effect.flatMap(HttpIncomingMessage.schemaBodyJson(expected.schema)),
+      Effect.mapError(() => expected.failure)
     )
 
 /**
- * The registered client's name. A missing client reads as a failure the screen says in words.
+ * The registered client's name, none when it registered none. A missing client reads as a failure the screen says in
+ * words.
  *
  * @category getters
  */
-export const consentClientName: Atom.Atom<AsyncResult.AsyncResult<string, string>> = Atom.make((get) => {
+export const consentClientName: Atom.Atom<AsyncResult.AsyncResult<O.Option<string>, string>> = Atom.make((get) => {
   const id = get(consentClientId)
   if (O.isNone(id)) return Effect.fail("This address does not name a client.")
   const unread = "This client could not be read."
@@ -81,8 +80,8 @@ export const consentClientName: Atom.Atom<AsyncResult.AsyncResult<string, string
       client.get(`/api/auth/oauth2/public-client?client_id=${encodeURIComponent(id.value)}`).pipe(withCookies)
     ),
     Effect.mapError(() => unread),
-    Effect.flatMap(decodeBody(PublicClient, unread)),
-    Effect.map((client) => O.fromNullishOr(client.client_name).pipe(O.getOrElse(() => "This application")))
+    Effect.flatMap(decodeBody({ schema: PublicClient, failure: unread })),
+    Effect.map((client) => client.client_name)
   )
 })
 
@@ -102,7 +101,7 @@ export const decideConsent = Atom.fn((accept: boolean, get) => {
         .pipe(withCookies)
     ),
     Effect.mapError(() => unsaved),
-    Effect.flatMap(decodeBody(ConsentRedirect, unsaved)),
+    Effect.flatMap(decodeBody({ schema: ConsentRedirect, failure: unsaved })),
     Effect.tap((answer) => Effect.sync(() => window.location.assign(answer.url)))
   )
 })

@@ -6,7 +6,6 @@
  */
 
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
-import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 
@@ -18,22 +17,29 @@ import { Skeleton } from "@inventory/ui/components/skeleton"
 
 import { consentClientName, decideConsent } from "./Consent.atoms.ts"
 
-const clientLine = (name: AsyncResult.AsyncResult<string, string>): React.ReactNode => {
+const failureLine = (failure: { readonly error: O.Option<string>; readonly fallback: string }): React.ReactNode => (
+  <p className="text-sm text-destructive">
+    {O.match(failure.error, {
+      onNone: () => failure.fallback,
+      onSome: (sentence) => <>{sentence}</>
+    })}
+  </p>
+)
+
+const clientLine = (name: AsyncResult.AsyncResult<O.Option<string>, string>): React.ReactNode => {
   if (AsyncResult.isFailure(name))
-    return (
-      <p className="text-sm text-destructive">
-        {pipe(
-          name,
-          AsyncResult.error,
-          O.getOrElse(() => "This client could not be read.")
-        )}
-      </p>
-    )
+    return failureLine({ error: AsyncResult.error(name), fallback: "This client could not be read." })
   if (!AsyncResult.isSuccess(name) || name.waiting)
     return <Skeleton className="h-6 w-40" aria-label="Loading the client" />
   return (
     <p>
-      <span className="font-semibold">{name.value}</span> is asking to read the items of this organization.
+      <span className="font-semibold">
+        {O.match(name.value, {
+          onNone: () => "This application",
+          onSome: (registered) => <>{registered}</>
+        })}
+      </span>{" "}
+      is asking to read the items of this organization.
     </p>
   )
 }
@@ -59,15 +65,9 @@ export function Consent() {
       <CardContent>
         <div className="flex flex-col gap-3">
           {clientLine(name)}
-          {AsyncResult.isFailure(decision) ? (
-            <p className="text-sm text-destructive">
-              {pipe(
-                decision,
-                AsyncResult.error,
-                O.getOrElse(() => "The choice could not be saved.")
-              )}
-            </p>
-          ) : null}
+          {AsyncResult.isFailure(decision)
+            ? failureLine({ error: AsyncResult.error(decision), fallback: "The choice could not be saved." })
+            : null}
         </div>
       </CardContent>
       <CardFooter>

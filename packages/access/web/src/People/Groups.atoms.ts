@@ -5,6 +5,7 @@
  */
 
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as Atom from "effect/reactivity/Atom"
@@ -86,7 +87,10 @@ export const roleName = Atom.make("")
  */
 export const takenAway = Atom.make(HashSet.empty<string>())
 
-const permissionKey = (resource: string, action: string): string => `${resource}:${action}`
+const permissionKey: {
+  (action: string): (resource: string) => string
+  (resource: string, action: string): string
+} = dual(2, (resource: string, action: string): string => `${resource}:${action}`)
 
 /**
  * The plugin permissions still kept: the base, minus what was taken away.
@@ -96,8 +100,12 @@ const permissionKey = (resource: string, action: string): string => `${resource}
 export const keptPermissions = Atom.readable((get): PluginPermissions => {
   const base = pluginPermissionsOf(get(roleBase))
   const away = get(takenAway)
-  const keep = <Action extends string>(resource: string, actions: ReadonlyArray<Action>): ReadonlyArray<Action> =>
+  const keep: {
+    <Action extends string>(actions: ReadonlyArray<Action>): (resource: string) => ReadonlyArray<Action>
+    <Action extends string>(resource: string, actions: ReadonlyArray<Action>): ReadonlyArray<Action>
+  } = dual(2, <Action extends string>(resource: string, actions: ReadonlyArray<Action>): ReadonlyArray<Action> =>
     A.filter(actions, (action) => !HashSet.has(away, permissionKey(resource, action)))
+  )
   return PluginPermissions.make({
     organization: keep("organization", base.organization),
     member: keep("member", base.member),
