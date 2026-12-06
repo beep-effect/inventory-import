@@ -241,3 +241,14 @@ started.
 Benjamin dropped Muse as a publishing harness for this repository ([decision](../../../explorations/agent-autonomy/decisions/2026-12-05-muse-is-dropped-for-claude-opus.md)):
 "no don't use muse use claude opus". The Muse gaps above, both `muse exec` and T3, no longer hold step 2 open.
 Claude Code on Opus covers that role, and its results are above.
+
+## Retests still due
+
+They run as each becomes able ([decision](../../../explorations/agent-autonomy/decisions/2026-12-06-the-remaining-harness-retests-run-when-able.md)),
+with the same protocol. Step 2 and the goal close after the last one passes.
+
+| Harness | When | Waits on |
+| --- | --- | --- |
+| Antigravity, from the primary clone | as soon as the clone is free | another session's branch with uncommitted changes is checked out there (2026-12-06) |
+| Codex in T3 | about 2026-12-12 | Codex quota |
+| Junie in T3 | when JetBrains AI credits reset | Junie credits |

@@ -18,12 +18,3 @@ place with a dated backup, except for the obsolete credential backup slated for 
 | 3 | Inventory Import | Read every plan's held steps. Release the procedural holds and cite the decision for each reserved action. | 2 | done |
 | 4 | Home directory | Prune the Inventory Import memory index and retire obsolete single-use authorization notes. | 3 | done |
 | 5 | beep-effect, then DankStation Ops | Update their equivalent merge and deploy asks, one repository pull request at a time, and record both in this plan. | 4 | done |
-
-Step 2's remaining retests run as each becomes able ([decision](../../explorations/agent-autonomy/decisions/2026-12-06-the-remaining-harness-retests-run-when-able.md)).
-The goal closes after the last one passes.
-
-| Harness | When | Waits on |
-| --- | --- | --- |
-| Antigravity, from the primary clone | as soon as the clone is free | another session's branch with uncommitted changes is checked out there (2026-12-06) |
-| Codex in T3 | about 2026-12-12 | Codex quota |
-| Junie in T3 | when JetBrains AI credits reset | Junie credits |
