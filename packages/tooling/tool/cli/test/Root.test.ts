@@ -47,6 +47,7 @@ import type { MergeGitHub } from "../src/commands/Pr/MergeGitHub.service.ts"
 import { MergeGitHubLive } from "../src/commands/Pr/MergeGitHub.service.ts"
 import type { SessionSources } from "../src/commands/Pr/SessionSources.service.ts"
 import { SessionSourcesLive } from "../src/commands/Pr/SessionSources.service.ts"
+import type { PageSecretSource } from "../src/commands/Secrets/PageCapture.service.ts"
 import type { GitHubSecretProvider, SecretVault } from "../src/commands/Secrets/SecretCapture.service.ts"
 import { secretCaptureLive } from "../src/commands/Secrets/SecretCapture.service.ts"
 import { consoleMark, linesSince } from "./support/console.ts"
@@ -156,6 +157,7 @@ layer(services)("beep, the root command", (it) => {
       | FileSystem.FileSystem
       | GitHub
       | GitHubSecretProvider
+      | PageSecretSource
       | SecretVault
       | HostBudget
       | LeftoverHost
@@ -194,6 +196,7 @@ layer(services)("beep, the root command", (it) => {
       | FileSystem.FileSystem
       | GitHub
       | GitHubSecretProvider
+      | PageSecretSource
       | SecretVault
       | HostBudget
       | LeftoverHost

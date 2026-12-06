@@ -18,9 +18,10 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { RepoError } from "../../Cli.errors.ts"
 import { example } from "../../Door.data.ts"
+import { PageSecretSource } from "./PageCapture.service.ts"
 import { withPrivateClipboard } from "./PrivateClipboard.task.ts"
 import { receiptOf, secretFailure } from "./SecretCapture.rules.ts"
-import { GitHubMint, PasswordDestination, SecretReceipt } from "./SecretCapture.schema.ts"
+import { GitHubMint, PageCapture, PasswordDestination, SecretReceipt } from "./SecretCapture.schema.ts"
 import { GitHubSecretProvider, SecretVault, decodeEnrollmentQr, readSecretPaste } from "./SecretCapture.service.ts"
 
 const ReceiptJson = S.fromJsonString(SecretReceipt).pipe(
@@ -152,6 +153,60 @@ export const importLocalSecret = Effect.fnUntraced(function* (
   yield* Console.log(document)
 }, Effect.withTracerEnabled(false))
 
+/**
+ * Reads a value shown once in the agent browser, stores it, conceals the page and prints the receipt.
+ *
+ * @category programs
+ */
+export const capturePage = Effect.fnUntraced(function* (
+  input: PageCapture.Encoded
+): Effect.fn.Return<void, RepoError, PageSecretSource | SecretVault | Digest.Digest> {
+  const request = yield* PageCapture.decodeEffect(input).pipe(
+    secretFailure({
+      path: "secrets capture-page",
+      message:
+        "Supply the start of the tab's HTTPS address (origin and path, or a localhost fixture), one CSS selector, a vault and an item title."
+    })
+  )
+  const source = yield* PageSecretSource
+  const vault = yield* SecretVault
+  const value = yield* Effect.suspend(() => source.read(request))
+  const document = yield* Effect.suspend(() => vault.store({ destination: request, value })).pipe(
+    Effect.flatMap((reference) => receiptOf(reference)(value)),
+    Effect.flatMap(ReceiptJson.encodeEffect),
+    secretFailure({
+      path: "op",
+      message:
+        "Could not confirm the vault write and receipt. The page still shows the value, blurred. Run op-doctor and inspect the requested vault before retrying."
+    })
+  )
+  yield* Effect.suspend(() => source.conceal({ request, value })).pipe(
+    Effect.catch((failure) => Console.error(failure.message))
+  )
+  yield* Console.log(document)
+}, Effect.withTracerEnabled(false))
+
+const capture = Command.make(
+  "capture-page",
+  {
+    ...destinationFlags,
+    page: Flag.String("page").pipe(
+      Flag.withDescription("Start of the address of the one open agent-browser tab that shows the value")
+    ),
+    selector: Flag.String("selector").pipe(Flag.withDescription("CSS selector of the one element showing the value"))
+  },
+  capturePage
+).pipe(
+  Command.withDescription(
+    "Blur and read a value shown once in the hidden agent browser, store it in 1Password, conceal it in the page, then print its receipt."
+  ),
+  example({
+    words:
+      '--page https://github.com/settings/tokens --selector "#new-oauth-token" --vault Agent --title "GitHub token"',
+    does: "Stores the token the page shows once and replaces it in the page"
+  })
+)
+
 const importQr = Command.make(
   "import-qr",
   { ...destinationFlags, image: Flag.String("image").pipe(Flag.withDescription("Path to the enrollment QR image")) },
@@ -222,5 +277,5 @@ const mint = Command.make(
 export const secretsCommand = Command.make("secrets").pipe(
   Command.withDescription("Write secrets directly to 1Password and print their receipts."),
   example({ words: "--help", does: "Lists the secret capture commands" }),
-  Command.withSubcommands([generate, importQr, mint, paste])
+  Command.withSubcommands([capture, generate, importQr, mint, paste])
 )

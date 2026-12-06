@@ -104,3 +104,70 @@ export declare namespace SecretReceipt {
     readonly hash: string
   }
 }
+
+/**
+ * Public arguments to capture one value shown once in the agent browser
+ *
+ * @category models
+ */
+export class PageCapture extends S.Opaque<PageCapture, { readonly brand: unique symbol }>()(
+  S.Struct({
+    page: S.String.check(
+      S.isPattern(
+        /^(?:https:\/\/[a-z0-9.-]+(?::[0-9]{1,5})?|http:\/\/(?:localhost|127\.0\.0\.1)(?::[0-9]{1,5})?)\/\S*$/u
+      )
+    ).annotateKey({
+      description: "Start of the open tab's address: an HTTPS origin and path, or a loopback fixture"
+    }),
+    selector: S.NonEmptyString.check(S.isMaxLength(512)).annotateKey({
+      description: "CSS selector that matches only the element showing the value"
+    }),
+    ...PasswordDestination.fields
+  }).pipe(
+    $I.annotate("PageCapture", { description: "Public arguments to capture one value shown once in the agent browser" })
+  )
+) {
+  static readonly decodeEffect = S.decodeEffect(PageCapture)
+}
+
+export declare namespace PageCapture {
+  /**
+   * The command-line spelling of the page capture arguments.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly page: string
+    readonly selector: string
+    readonly vault: string
+    readonly title: string
+  }
+}
+
+/**
+ * One target listed by the browser's DevTools endpoint
+ *
+ * @category models
+ */
+export class DevToolsPage extends S.Opaque<DevToolsPage, { readonly brand: unique symbol }>()(
+  S.Struct({
+    type: S.String.annotateKey({ description: "Target kind, such as page or service_worker" }),
+    url: S.String.annotateKey({ description: "Address the target shows" }),
+    webSocketDebuggerUrl: S.OptionFromOptionalKey(S.String).annotateKey({
+      description: "Loopback WebSocket of the target's DevTools session, when the browser offers one"
+    })
+  }).pipe($I.annotate("DevToolsPage", { description: "One target listed by the browser's DevTools endpoint" }))
+) {}
+
+export declare namespace DevToolsPage {
+  /**
+   * The target as the DevTools endpoint writes it.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly type: string
+    readonly url: string
+    readonly webSocketDebuggerUrl?: string
+  }
+}

@@ -30,11 +30,13 @@ import type * as HttpClientError from "effect/http/HttpClientError"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
+import * as Socket from "effect/socket/Socket"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { RepoError } from "../../Cli.errors.ts"
 import { $I } from "../../internal/identity.ts"
+import { devToolsLive, pageSecretSourceLive } from "./PageCapture.service.ts"
 import { receiptOf, secretFailure } from "./SecretCapture.rules.ts"
 import type { GitHubMint, PasswordDestination, SecretReceipt } from "./SecretCapture.schema.ts"
 /**
@@ -474,12 +476,21 @@ export const gitHubSecretProvider = Layer.effect(
 )
 
 /**
- * The live transports of the mint command, with redirects disabled for the authenticated requests.
+ * The live transports of the secret commands, with redirects disabled for the authenticated requests.
  *
  * @category layers
  */
-export const secretCaptureLive = Layer.merge(
+export const secretCaptureLive = Layer.mergeAll(
   secretVaultLive,
+  pageSecretSourceLive.pipe(
+    Layer.provide(devToolsLive),
+    Layer.provide(
+      Layer.merge(
+        FetchHttpClient.layer.pipe(Layer.provide(Layer.succeed(FetchHttpClient.RequestInit, { redirect: "error" }))),
+        Socket.layerWebSocketConstructorGlobal
+      )
+    )
+  ),
   gitHubSecretProvider.pipe(
     Layer.provide(
       Layer.merge(
