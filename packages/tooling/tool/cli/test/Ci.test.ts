@@ -71,9 +71,25 @@ const standIn = (input: {
     kept(`comment on #${comment.number} in ${comment.repository}: ${comment.body}`)
   const openIssue: CiGitHubShape["openIssue"] = (issue) =>
     kept(`open "${issue.title}" labelled ${issue.label} in ${issue.repository}: ${issue.body}`)
+  const repository: CiGitHubShape["repository"] = O.getOrElse(O.fromUndefinedOr(input.given.repository), () =>
+    unexpected("repository")()
+  )
+  const runsIn: CiGitHubShape["runsIn"] = O.getOrElse(O.fromUndefinedOr(input.given.runsIn), () => unexpected("runsIn"))
+  const jobsOf: CiGitHubShape["jobsOf"] = O.getOrElse(O.fromUndefinedOr(input.given.jobsOf), () => unexpected("jobsOf"))
   return Layer.succeed(
     CiGitHub,
-    CiGitHub.of({ passingPushHeads, pullRequestLabels, comments, editComment, addComment, openWithLabel, openIssue })
+    CiGitHub.of({
+      passingPushHeads,
+      pullRequestLabels,
+      comments,
+      editComment,
+      addComment,
+      openWithLabel,
+      openIssue,
+      repository,
+      runsIn,
+      jobsOf
+    })
   )
 }
 
@@ -137,7 +153,7 @@ const step = Effect.fn("CiTest.step")(function* (
   )
   const ended = Result.match(result, {
     onSuccess: () => "ok",
-    onFailure: (error) => (S.is(CheckFailed)(error) ? "stopped" : S.is(RepoError)(error) ? error.message : `${error}`)
+    onFailure: (error) => (CheckFailed.is(error) ? "stopped" : RepoError.is(error) ? error.message : `${error}`)
   })
   const logs = yield* TestConsole.logLines
   const errors = yield* TestConsole.errorLines

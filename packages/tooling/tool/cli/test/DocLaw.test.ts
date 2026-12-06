@@ -1,5 +1,6 @@
 /**
- * The cached documentation findings and the workspace's ledger are checked at separate steps.
+ * The cached documentation findings are extracted per package and checked over the workspace, where no
+ * documentation law has a ledger: one place in any package fails the check.
  *
  * @packageDocumentation
  */
@@ -11,7 +12,6 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Command from "effect/cli/Command"
 
@@ -46,8 +46,11 @@ const packages = {
   [`${packageA}/tsconfig.json`]: "{}",
   [`${packageB}/tsconfig.json`]: "{}"
 }
-const local = { local: true, list: false, write: false }
-const aggregate = { law: O.some("doc-blocks" as const), list: false, write: false }
+const local = { local: true, list: false }
+const aggregate = { law: O.some("doc-blocks" as const), list: false }
+const emptyFindings = json({ files: [], places: [] })
+const onePlace = (at: string) =>
+  json({ files: [at], places: [{ file: at, key: at, offset: 0, message: "Give this export a lead" }] })
 const ledgersCli = Command.runWith(docLedgersCommand, { version: "0.0.0" })
 
 const gitTree = (input: {
@@ -92,34 +95,36 @@ const withGit =
       Effect.flatMap((context) => Effect.provideContext(effect, context))
     )
 
-describe("documentation ledger", () => {
+describe("documentation laws over the workspace", () => {
   it.effect("the shared command defaults to all laws and accepts a single law with list", () => {
-    const emptyFindings = json({ files: [], places: [] })
     const cached = R.fromEntries(
       A.flatMap([packageA, packageB], (folder) =>
         A.map(docLawNames, (law) => [`${folder}/.data/docs/${law}.json`, emptyFindings] as const)
       )
     )
     return inTree(
-      { ...packages, ...cached, [blocks]: "broken" },
+      { ...packages, ...cached, [`${packageA}/.data/docs/doc-blocks.json`]: onePlace(file) },
       Effect.gen(function* () {
         yield* ledgersCli(["doc-tags", "--list"])
         const result = yield* Effect.result(ledgersCli([]))
-        expect(Result.isFailure(result) && S.is(CheckFailed)(result.failure)).toBe(true)
-      }).pipe(withGit({ shard: tags, before: "{}" }))
+        expect(Result.isFailure(result) && CheckFailed.is(result.failure)).toBe(true)
+      })
     )
   })
 
-  it.effect("writing the first ledger requires one named law and a workspace check", () =>
+  it.effect("a ledger written by hand, at the root or in a package, lets no place through", () =>
     inTree(
-      manifests,
+      {
+        ...packages,
+        [`${packageA}/.data/docs/doc-blocks.json`]: onePlace(file),
+        [`${packageB}/.data/docs/doc-blocks.json`]: emptyFindings,
+        [blocks]: json({ [file]: 1 }),
+        [`${packageA}/${blocks}`]: json({ [file]: 1 })
+      },
       Effect.gen(function* () {
-        yield* Effect.flip(ledgersCli(["--write"]))
-        yield* Effect.flip(ledgersCli(["doc-blocks", "--write"]))
-        const pkg = yield* Effect.result(documentationLaw("doc-blocks")({ ...local, write: true }))
-        expect(Result.isFailure(pkg) && S.is(CheckFailed)(pkg.failure)).toBe(true)
-      }),
-      packageA
+        const result = yield* Effect.result(documentationLedgers(aggregate))
+        expect(Result.isFailure(result) && CheckFailed.is(result.failure)).toBe(true)
+      })
     )
   )
 
@@ -158,51 +163,26 @@ describe("documentation ledger", () => {
       packages,
       Effect.gen(function* () {
         const result = yield* Effect.result(documentationFindings({ list: false }))
-        expect(Result.isFailure(result) && S.is(CheckFailed)(result.failure)).toBe(true)
+        expect(Result.isFailure(result) && CheckFailed.is(result.failure)).toBe(true)
       }),
       packageA
     )
   )
 
-  it.effect("the workspace check refuses two packages spending the same allowance", () => {
-    const thirdPackage = "packages/three"
-    const thirdFile = `${thirdPackage}/src/Copy.ts`
-    const cached = (at: string) =>
-      json({ files: [at], places: [{ file: at, key: at, offset: 0, message: "Give this export a lead" }] })
-    return inTree(
-      {
-        ...packages,
-        [`${thirdPackage}/package.json`]: json({ name: "three", scripts: { "docs:model": "model" } }),
-        [`${thirdPackage}/tsconfig.json`]: "{}",
-        [`${packageA}/.data/docs/doc-blocks.json`]: cached(file),
-        [`${packageB}/.data/docs/doc-blocks.json`]: cached(secondFile),
-        [`${thirdPackage}/.data/docs/doc-blocks.json`]: cached(thirdFile),
-        [`${packageA}/${blocks}`]: json({ [file]: 1 }),
-        [`${packageB}/${blocks}`]: json({ [secondFile]: { places: 1, from: [file] } }),
-        [`${thirdPackage}/${blocks}`]: json({ [thirdFile]: { places: 1, from: [file] } })
-      },
-      Effect.gen(function* () {
-        const result = yield* Effect.result(documentationLedgers(aggregate))
-        expect(Result.isFailure(result) && S.is(CheckFailed)(result.failure)).toBe(true)
-      }).pipe(withGit({ shard: blocks, before: json({ [file]: 1 }) }))
-    )
-  })
-
-  it.effect("the workspace check opens every shard again with unchanged cached findings", () =>
+  it.effect("the workspace check passes with no place in any package and fails on one in any", () =>
     inTree(
       {
         ...packages,
-        [`${packageA}/.data/docs/doc-blocks.json`]: json({ files: [], places: [] }),
-        [`${packageB}/.data/docs/doc-blocks.json`]: json({ files: [], places: [] })
+        [`${packageA}/.data/docs/doc-blocks.json`]: emptyFindings,
+        [`${packageB}/.data/docs/doc-blocks.json`]: emptyFindings
       },
       Effect.gen(function* () {
         const repo = yield* Repo
-        const check = documentationLedgers(aggregate)
-        yield* check
-        yield* repo.write(repo.join(repo.root, blocks), "broken")
-        const result = yield* Effect.result(check)
-        expect(Result.isFailure(result) && S.is(CheckFailed)(result.failure)).toBe(true)
-      }).pipe(withGit({ shard: blocks, before: "{}" }))
+        yield* documentationLedgers(aggregate)
+        yield* repo.write(repo.join(repo.root, `${packageB}/.data/docs/doc-blocks.json`), onePlace(secondFile))
+        const result = yield* Effect.result(documentationLedgers(aggregate))
+        expect(Result.isFailure(result) && CheckFailed.is(result.failure)).toBe(true)
+      })
     )
   )
 
@@ -211,11 +191,11 @@ describe("documentation ledger", () => {
       { ...packages, [`${packageB}/package.json`]: json({ name: "two" }) },
       Effect.gen(function* () {
         const result = yield* Effect.result(documentationLedgers(aggregate))
-        expect(Result.isFailure(result) && S.is(RepoError)(result.failure) && result.failure.message).toBe(
+        expect(Result.isFailure(result) && RepoError.is(result.failure) && result.failure.message).toBe(
           "missing docs:model in packages/two"
         )
         const publicLaw = yield* Effect.result(documentationLaw("doc-blocks")({ ...local, local: false }))
-        expect(Result.isFailure(publicLaw) && S.is(RepoError)(publicLaw.failure) && publicLaw.failure.message).toBe(
+        expect(Result.isFailure(publicLaw) && RepoError.is(publicLaw.failure) && publicLaw.failure.message).toBe(
           "missing docs:model in packages/two"
         )
       })
@@ -227,7 +207,7 @@ describe("documentation ledger", () => {
       { ...packages, [`${packageA}/.data/docs/doc-blocks.json`]: json({ files: [], places: [] }) },
       Effect.gen(function* () {
         const result = yield* Effect.result(documentationLedgers(aggregate))
-        expect(Result.isFailure(result) && S.is(RepoError)(result.failure) && result.failure.message).toContain(
+        expect(Result.isFailure(result) && RepoError.is(result.failure) && result.failure.message).toContain(
           "missing documentation artifact packages/two/.data/docs/doc-blocks.json"
         )
       })
@@ -239,14 +219,16 @@ describe("documentation ledger", () => {
       packages,
       Effect.gen(function* () {
         const result = yield* Effect.result(documentationLaw("doc-blocks")(local))
-        expect(Result.isFailure(result) && S.is(RepoError)(result.failure) && result.failure.message).toContain(
+        expect(Result.isFailure(result) && RepoError.is(result.failure) && result.failure.message).toContain(
           "missing documentation artifact packages/one/.data/docs/model.json"
         )
       }),
       packageA
     )
   )
+})
 
+describe("ledger history over tag keys", () => {
   it.effect("a carried forbidden tag keeps its tag kind", () => {
     const old = `${file}#@example`
     const next = `${secondFile}#@author`
@@ -272,19 +254,16 @@ describe("documentation ledger", () => {
     )
   })
 
-  it.effect("the initial writer sees a shard added after the branch left main", () =>
+  it.effect("main is seen holding a shard added after the branch left main", () =>
     inTree(
       manifests,
-      Effect.gen(function* () {
-        const existing = yield* ledgerOnMain(blocks)
-        expect(existing).toBe(true)
-        const result = yield* Effect.result(documentationLedgers({ ...aggregate, write: true }))
-        expect(Result.isFailure(result) && S.is(CheckFailed)(result.failure)).toBe(true)
-      }).pipe(withGit({ shard: blocks, before: "{}", noBaseLedger: true }))
+      Effect.map(ledgerOnMain(blocks), (existing) => expect(existing).toBe(true)).pipe(
+        withGit({ shard: blocks, before: "{}", noBaseLedger: true })
+      )
     )
   )
 
-  it.effect("the initial writer refuses an unreadable origin/main even with a readable local main", () =>
+  it.effect("reading main refuses an unreadable origin/main even with a readable local main", () =>
     inTree(
       manifests,
       ledgerOnMain(blocks).pipe(
@@ -298,7 +277,7 @@ describe("documentation ledger", () => {
     )
   )
 
-  it.effect("the initial writer refuses an unreadable main tree", () =>
+  it.effect("reading main refuses an unreadable main tree", () =>
     inTree(
       manifests,
       ledgerOnMain(blocks).pipe(

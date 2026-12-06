@@ -18,6 +18,8 @@ import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { GitHub } from "../Pr/GitHub.service.ts"
@@ -35,7 +37,14 @@ import { docLoopWorkstation, docVerifierModel, reviewDocTargets, verifyDocFindin
 import type { FingerprintSource } from "./DocSource.rules.ts"
 import { stalePackage } from "./DocStale.task.ts"
 
-const proseLedger = S.String.check(S.isPattern(/^[a-f0-9]{64}$/)).pipe(S.Array, S.fromJsonString)
+const proseLedger = S.String.check(S.isPattern(/^[a-f0-9]{64}$/)).pipe(
+  S.Array,
+  S.fromJsonString,
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema),
+    encodeEffect: S.encodeEffect(schema)
+  }))
+)
 const encoder = new TextEncoder()
 const batchSize = 40
 const batchCharacters = 80_000
@@ -157,12 +166,14 @@ const fixesFor = Effect.fn("Docs.loopFixesFor")(function* (
   batch: ReadonlyArray<FindingWithVerdict>
 ): Effect.fn.Return<
   ReadonlyArray<ConfirmedCommentEdit & { readonly file: string }>,
-  RepoError,
-  Repo | FileSystem.FileSystem
+  RepoError | Config.ConfigError,
+  Repo | ChildProcessSpawner.ChildProcessSpawner
 > {
+  const repo = yield* Repo
   const confirmed = A.filter(batch, ({ verdict }) => verdict.decision === "Confirmed")
-  const replacements = yield* proposeDocFixes(
-    A.map(confirmed, ({ target, finding, verdict }) => ({
+  const replacements = yield* proposeDocFixes({
+    cwd: repo.root,
+    findings: A.map(confirmed, ({ target, finding, verdict }) => ({
       id: finding.id,
       text: target.text,
       code: target.code,
@@ -171,7 +182,7 @@ const fixesFor = Effect.fn("Docs.loopFixesFor")(function* (
       reason: finding.reason,
       verification: verdict.reason
     }))
-  )
+  })
   return yield* Effect.forEach(
     confirmed,
     Effect.fnUntraced(function* ({
@@ -385,9 +396,9 @@ const readProseLedger = Effect.fn("Docs.readProseLedger")(function* (
   const existed = yield* repo.exists(prosePath)
   const originalLedger = existed ? yield* repo.text(prosePath) : ""
   const already = existed
-    ? yield* S.decodeEffect(proseLedger)(originalLedger).pipe(
-        Effect.mapError((error) => refused({ path: proseFile, message: error.message }))
-      )
+    ? yield* proseLedger
+        .decodeEffect(originalLedger)
+        .pipe(Effect.mapError((error) => refused({ path: proseFile, message: error.message })))
     : A.empty<string>()
   return { existed, originalLedger, already }
 })
@@ -500,9 +511,9 @@ export const runDocLoop = Effect.fn("Docs.runLoop")(function* (input: {
     { concurrency: 4 }
   )
   const hashes = A.sort(A.dedupe(A.map(A.flatten(nextProse), (target) => target.id)), Order.String)
-  const encoded = yield* S.encodeEffect(proseLedger)(hashes).pipe(
-    Effect.mapError((error) => refused({ path: proseFile, message: error.message }))
-  )
+  const encoded = yield* proseLedger
+    .encodeEffect(hashes)
+    .pipe(Effect.mapError((error) => refused({ path: proseFile, message: error.message })))
   const newLedger = `${encoded}\n`
   yield* Effect.forEach(
     modules,

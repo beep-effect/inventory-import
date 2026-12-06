@@ -3,7 +3,7 @@ import { assertNone, assertTrue } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
+import type * as S from "effect/Schema"
 
 import { testAccountPassword } from "@inventory/access-host/TestAccounts"
 import { TooManyRequests } from "@inventory/kernel/AccessError"
@@ -38,7 +38,7 @@ layer(signInApp({ ...signInStart, limit: RefusesOne }), { timeout: "60 seconds" 
         const signIn = yield* refused.send("/api/auth/sign-in/email", { method: "POST", body: O.some(dana), extra: {} })
         expect(signIn.status).toBe(429)
         // The app's own refusal, not Better Auth's: it decodes as one, or the test stops here.
-        const refusal = yield* S.decodeUnknownEffect(TooManyRequests)(signIn.json)
+        const refusal = yield* TooManyRequests.decodeUnknownEffect(signIn.json)
         expect(refusal.reason).toBe("Too many attempts from this address. Wait a minute, then try again.")
         // The right password signed nobody in.
         assertNone(refused.cookie())

@@ -345,3 +345,22 @@ the opening layout and cleared the layout changes from the address. The long sam
 35 row elements mounted at the top and 46 in the middle. At 390 × 844, Brass Washer M6 headed the first card
 and the document was 390 px wide. Every type opened with 40 rows and its String column pinned. Filtering
 for Yes showed 11 rows and kept the address empty.
+
+## Rows editing in a cell adds or changes
+
+Steps 1 to 11 of [report 11](11-editing-in-a-cell.md#8-the-steps), built on `data-table/slice-8-editing`. With nothing
+edited the Derived tab reads as before (headings at their set widths, row 1, the totals, one `tabindex="0"`); the
+harness row gains Role and Someone else. Seen at 1440x900 light and dark and at 390x844 light and dark; the
+experiment's NOTE.md, "Editing a value in its cell", records what was typed and read.
+
+| # | Feature | State | Note |
+| --- | --- | --- | --- |
+| E1 | Editing a value in its cell (changes 57) | Same, plus | Items today edits a row in its form editor; the Derived tab's Items table also edits a cell where it stands, for an editor only. Enter, F2 or a double-click opens the DataGrid's editor, carried over: a box for a text, a number or a day (with "$" or the row's unit beside it, a day's calendar), a list for a code or a yes or no. Enter saves and keeps focus on the cell; Escape never saves. Seen. The row editor at the end stays an Items goal. |
+| E2 | Refused values | Same, plus | A value its column cannot hold is said by the box and on the line under the toolbar, in Items' words where Items has them and the five decided sentences where it has none. Seen: 21.5 in Qty on hand. |
+| E3 | The line under the toolbar | Same, plus | Names the record, the column, the old value and the new, with Undo; Ctrl+Z undoes this visit's saves newest first, and says why when it cannot. Seen: two undos on one row; a refused undo on a row edited by hand. |
+| E4 | Someone else's save, a gone item | Same, plus | A conflict offers "Take" the stored value or "Save" the person's, neither preselected; a save to an item no longer stored says it may have been taken back with its import. Seen on rows edited by hand (Save as someone else, Remove). |
+| E5 | The UoM notice | Same, plus | The UoM list says what the quantities will read in the highlighted unit before it saves. Seen. |
+| E6 | Held in place | Same, plus | An edited row keeps its place while focus is in it, with a quiet line saying it will leave the filter, move into another group or move in the order; counts and totals read what is stored at once. Seen under a filter, a sort and a grouping. The words for a sort are provisional. |
+| E7 | A viewer | Same | No editor opens and nothing on screen changes for a viewer. Seen (harness Viewer). |
+| E8 | A phone's card | Same | Nothing edits in place on a card (decided). Seen at 390x844. |
+| E9 | Every type | Missing | Its table does not edit: its binding gives no write side. |

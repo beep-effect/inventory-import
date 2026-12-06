@@ -15,6 +15,7 @@
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
 import { nullAsNone } from "@beep/schema/Wire"
 
 import { $I } from "../internal/identity.ts"
@@ -38,7 +39,8 @@ export const maxDescriptionLength = 32_767
  *
  * What a person sends to change one item by hand: the plain values it should have afterwards, and the revision they
  * saw. The SKU is not among them (it is the item's identity), nor are tags, dimensions and vendors, which only an
- * import writes. The aisle label is the other way round: only an edit writes it, never an import. An edit made on an older revision is refused instead of overwriting a change the person did not see.
+ * import writes. The aisle label is the other way round: only an edit writes it, never an import. An edit made on an
+ * older revision is refused instead of overwriting a change the person did not see.
  * What an item cannot be is refused by this schema, as a 400 that names the field: a name of only spaces, a day that
  * is not on the calendar, and (through `Stocking`) discontinued and active at once.
  *
@@ -96,7 +98,17 @@ export class ItemEdit extends S.Opaque<ItemEdit, { readonly brand: unique symbol
       description: "The plain values one item should have after an edit, and the revision it was made on"
     })
   )
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
+  static readonly encodeEffect = S.encodeEffect(this)
+
+  static readonly FromJson = this.pipe(
+    S.toCodecJson,
+    S.fromJsonString,
+    withStatics((schema) => ({ encodeOption: S.encodeOption(schema) }))
+  )
+}
 export declare namespace ItemEdit {
   /**
    * `ItemEdit` on the wire.

@@ -37,7 +37,16 @@ import { account } from "@inventory/access-host/Account.table"
 import { activity } from "@inventory/access-host/Activity.table"
 import { StoredActivity } from "@inventory/access-host/AuditTrailStoreD1"
 import { invitation } from "@inventory/access-host/Invitation.table"
+import { jwks } from "@inventory/access-host/Jwks.table"
 import { member } from "@inventory/access-host/Member.table"
+import { oauthAccessToken } from "@inventory/access-host/OauthAccessToken.table"
+import { oauthClient } from "@inventory/access-host/OauthClient.table"
+import { oauthClientAssertion } from "@inventory/access-host/OauthClientAssertion.table"
+import { oauthClientResource } from "@inventory/access-host/OauthClientResource.table"
+import { oauthConsent } from "@inventory/access-host/OauthConsent.table"
+import { oauthRefreshToken } from "@inventory/access-host/OauthRefreshToken.table"
+import { oauthResource } from "@inventory/access-host/OauthResource.table"
+import { operatorActivity } from "@inventory/access-host/OperatorActivity.table"
 import { organization } from "@inventory/access-host/Organization.table"
 import { rateLimit } from "@inventory/access-host/RateLimit.table"
 import { session } from "@inventory/access-host/Session.table"
@@ -49,6 +58,7 @@ import {
   AuthAccountRow,
   InvitationRow,
   MemberRow,
+  OperatorActionRow,
   OrganizationRow,
   RateLimitRow,
   SessionRow,
@@ -69,7 +79,16 @@ const accessTables: ReadonlyArray<SQLiteTable> = [
   verification,
   invitation,
   rateLimit,
-  activity
+  operatorActivity,
+  activity,
+  jwks,
+  oauthClient,
+  oauthResource,
+  oauthClientResource,
+  oauthRefreshToken,
+  oauthAccessToken,
+  oauthConsent,
+  oauthClientAssertion
 ]
 
 layer(Database, { timeout: "60 seconds" })("access's tables on the database the migrations build", (it) => {
@@ -148,7 +167,8 @@ layer(Database, { timeout: "60 seconds" })("access's tables on the database the 
         ["agent", 0],
         ["createdAt", 0],
         ["reference", 0],
-        ["fact", 0]
+        ["fact", 0],
+        ["operator", 0]
       ])
       expect(A.sort(A.getSomes(A.map(activities.checks, (check) => check.name)), Str.Order)).toEqual(
         A.sort(
@@ -163,6 +183,7 @@ layer(Database, { timeout: "60 seconds" })("access's tables on the database the 
             "activity_createdAt_encoded",
             "activity_reference_encoded",
             "activity_fact_encoded",
+            "activity_operator_encoded",
             "activity_reference_trace"
           ],
           Str.Order
@@ -239,7 +260,11 @@ const userRow = UserRow.make({
   createdAt: DateTime.makeUnsafe(at),
   updatedAt: DateTime.makeUnsafe(later),
   language: O.some(readerTags.spanish),
-  timeZone: O.none()
+  timeZone: O.none(),
+  role: O.none(),
+  banned: O.none(),
+  banReason: O.none(),
+  banExpires: O.none()
 })
 const memberRow = MemberRow.make({
   id: MemberId.make("mem_round"),
@@ -247,6 +272,7 @@ const memberRow = MemberRow.make({
   userId: O.some(userRow.id),
   name: "Rhea Round",
   role: "admin",
+  definedRole: O.none(),
   createdAt: DateTime.makeUnsafe(at),
   removedAt: O.none()
 })
@@ -259,7 +285,10 @@ const sessionRow = SessionRow.make({
   ipAddress: O.some("203.0.113.7"),
   userAgent: O.none(),
   userId: userRow.id,
-  activeOrganizationId: O.some(organizationRow.id)
+  activeOrganizationId: O.some(organizationRow.id),
+  activeTeamId: O.none(),
+  impersonatedBy: O.none(),
+  impersonatorName: O.none()
 })
 const accountRow = AuthAccountRow.make({
   id: "acc_round",
@@ -284,6 +313,15 @@ const verificationRow = VerificationRow.make({
   createdAt: DateTime.makeUnsafe(at),
   updatedAt: DateTime.makeUnsafe(at)
 })
+const operatorActionRow = OperatorActionRow.make({
+  id: "opa_round",
+  operatorId: "usr_round",
+  operatorName: "Casey Operator",
+  memberId: "usr_member",
+  memberName: "Dana Member",
+  action: "SignedInAs",
+  createdAt: DateTime.makeUnsafe(at)
+})
 const invitationRow = InvitationRow.make({
   id: "inv_round",
   organizationId: organizationRow.id,
@@ -292,7 +330,8 @@ const invitationRow = InvitationRow.make({
   status: "pending",
   expiresAt: DateTime.makeUnsafe(later),
   createdAt: DateTime.makeUnsafe(at),
-  inviterId: userRow.id
+  inviterId: userRow.id,
+  teamId: O.none()
 })
 const rateLimitRow = RateLimitRow.make({
   id: "rl_round",
@@ -309,6 +348,7 @@ const activityRow = StoredActivity.make({
   action: "Changed a role",
   detail: "Made Rhea an admin",
   agent: O.none(),
+  operator: O.none(),
   reference: O.some(TraceId.make("0123456789abcdef0123456789abcdef")),
   createdAt: DateTime.makeUnsafe(at)
 })
@@ -406,6 +446,13 @@ layer(Database, { timeout: "60 seconds" })("one row of each access table through
             row: rateLimitRow,
             id: "rl_round"
           }),
+          operatorActivity: roundTrip({
+            Row: OperatorActionRow,
+            table: operatorActivity,
+            key: operatorActivity.id,
+            row: operatorActionRow,
+            id: "opa_round"
+          }),
           activity: roundTrip({
             Row: StoredActivity,
             table: activity,
@@ -425,6 +472,7 @@ layer(Database, { timeout: "60 seconds" })("one row of each access table through
         verification: [verificationRow],
         invitation: [invitationRow],
         rateLimit: [rateLimitRow],
+        operatorActivity: [operatorActionRow],
         activity: [activityRow]
       })
       // `toEqual` passes on any two Redacted values, so each secret and email is compared opened.

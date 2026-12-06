@@ -8,6 +8,9 @@
 
 `create-beep-app`: how to use his project starter tool, which made this repository (`beep.json` records the modules).
 
+`stack-evidence`: this repository's own, for `bun run beep map stack` (goals/app-mapping-tools): the public records to read
+about a target app's stack and how each finding cites its evidence.
+
 `documentation`: this repository's own, written here. It teaches the documentation standard
 (`docs/standards/documentation.md`) with worked examples from `packages/catalog/domain`, and that standard wins where
 the two disagree.
@@ -28,7 +31,7 @@ are from commit `2fb6ca05b3a` (copied again on 2026-11-29); the second holds
 They still name beep-effect's standards and paths in places; those are corrected as this repository takes on that
 layout. The `effect-first-development` and `schema-first-development` entrypoints adapt their identity examples to
 this repository's owned `@beep/identity/Identity` composer. Keep those adaptations when refreshing either skill
-from beep-effect. See the [package composer and its three verbs](../../docs/standards/identity.md).
+from beep-effect. Preserve the local SF-8 guidance for schema-owned codecs, views and presets when refreshing these skills or crispen. See the [package composer and its three verbs](../../docs/standards/identity.md).
 
 The paths they name that are not here, and what stands in (checked 2026-11-23):
 

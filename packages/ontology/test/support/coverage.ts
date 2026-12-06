@@ -21,6 +21,7 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
 import type { Vocabulary } from "@beep/vocabulary/Model"
 
 import report from "../../../../explorations/erp-ontology/research/18-party-slice-terms.md?raw"
@@ -74,7 +75,12 @@ const Cells = S.Tuple([
   S.String.annotateKey({ description: "The Sutton type cell" }),
   S.String.annotateKey({ description: "The field cell" }),
   S.String.annotateKey({ description: "The placement cell" })
-]).pipe($I.annotate("Cells", { description: "The three cells of a coverage table row" }))
+]).pipe(
+  $I.annotate("Cells", { description: "The three cells of a coverage table row" }),
+  withStatics((schema) => ({
+    decodeUnknownOption: S.decodeUnknownOption(schema)
+  }))
+)
 
 /** The names a cell gives in backticks, in order. */
 const namesIn = (cell: string): ReadonlyArray<string> =>
@@ -97,16 +103,15 @@ const sectionLines = (text: string): ReadonlyArray<string> => {
 
 /**
  * The table's rows, each as its Sutton types, the field cell, the names it gives and the "Placed as" cell. A row is a
- * line that starts with a type in backticks; the header and its rule start otherwise.
- *
- * @example coverageRows(coverageReport)[1] // [["Company"], "`id`", ["id"], "`sourceId`"]
+ * line that starts with a type in backticks; the header and its rule start otherwise. The `Company` row whose field
+ * cell is `id` gives the names `id` and is placed as `sourceId`.
  */
 export const coverageRows = (text: string): ReadonlyArray<Row> =>
   A.flatMap(
     A.filter(sectionLines(text), (line) => Str.startsWith("| `")(line)),
     (line: string) => {
       const cells = Str.split(Str.slice(2, -2)(line), " | ")
-      return S.decodeUnknownOption(Cells, { onExcessProperty: "error" })(cells).pipe(
+      return Cells.decodeUnknownOption(cells, { onExcessProperty: "error" }).pipe(
         O.map(([types, field, placedAs]) => Row.make([namesIn(types), field, namesIn(field), placedAs])),
         A.fromOption
       )
@@ -127,8 +132,6 @@ const placementOf = (placedAs: string): string =>
 /**
  * The schemes the paragraph after the table names, each a backticked name after "is" in one of its clauses: "`ContactType`
  * is `ContactTypeScheme`" names `ContactTypeScheme`, and "`CompanyKind` chooses a class and is no scheme" names none.
- *
- * @example enumSchemes(coverageReport) // ["AccountStatusScheme", "ContactTypeScheme", "ContactPurposeScheme", "MembershipStatusScheme"]
  */
 export const enumSchemes = (text: string): ReadonlyArray<string> => {
   const lines = sectionLines(text)
@@ -155,8 +158,7 @@ export const enumSchemes = (text: string): ReadonlyArray<string> => {
  * Sutton type whose record names no class; an enums paragraph that names no scheme, or a scheme it names that the
  * module lacks; and an excused word that is no longer in its row's cell or has become a term. The text with no row is
  * one fault, so a moved heading can never read as a table that agrees, and so is the enums paragraph naming no scheme.
- *
- * @example coverageFaults({ report: coverageReport, vocabulary }) // []
+ * A report that agrees with the vocabulary has no fault.
  */
 export const coverageFaults = (input: {
   readonly report: string

@@ -11,7 +11,6 @@ import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
-import * as S from "effect/Schema"
 
 import { createColumnHelper } from "@tanstack/react-table"
 
@@ -127,12 +126,13 @@ const valuesOf = (listed: Counted) =>
     A.map((entry) => entry.value),
     A.take(100)
   )
+
 /**
- * Show the category’s display name when known and preserve an unrecognized filter value.
+ * Display the catalog label for a known category, or the original text for an older value.
  *
  * @category formatting
  */
-export const categoryLabel = (value: string): string => (S.is(Category)(value) ? categoryWords[value] : value)
+export const categoryLabel = (value: string): string => (Category.is(value) ? categoryWords[value] : value)
 
 /**
  * Build the item column catalog using the filter values available for the current results.

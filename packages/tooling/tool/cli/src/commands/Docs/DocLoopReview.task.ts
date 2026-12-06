@@ -17,6 +17,9 @@ import * as Str from "effect/String"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+import { UnknownValue } from "@beep/schema/Wire"
+
 import { RepoError } from "../../Cli.errors.ts"
 import { $I } from "../../internal/identity.ts"
 import { isDocReviewTarget, reviewEvidence, validateDocFindings, validateDocVerdicts } from "./DocLoopReview.rules.ts"
@@ -112,7 +115,13 @@ class ClaudeSubscription extends S.Opaque<ClaudeSubscription, { readonly brand: 
     authMethod: S.String.pipe(S.annotateKey({ description: "The active authentication route" })),
     apiProvider: S.String.pipe(S.annotateKey({ description: "The service that will receive the request" }))
   }).pipe($I.annotate("ClaudeSubscription", { description: "Claude Code's authentication status" }))
-) {}
+) {
+  static readonly FromJson = S.fromJsonString(ClaudeSubscription).pipe(
+    withStatics((codec) => ({
+      decodeEffect: S.decodeEffect(codec)
+    }))
+  )
+}
 
 class ClaudeEnvelope extends S.Opaque<ClaudeEnvelope, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -127,13 +136,26 @@ class ClaudeEnvelope extends S.Opaque<ClaudeEnvelope, { readonly brand: unique s
       S.OptionFromOptionalKey
     )
   }).pipe($I.annotate("ClaudeEnvelope", { description: "Claude Code's final JSON response" }))
-) {}
+) {
+  static readonly FromJson = S.fromJsonString(ClaudeEnvelope).pipe(
+    withStatics((codec) => ({
+      decodeOption: S.decodeOption(codec)
+    }))
+  )
+}
 
-const decodeSubscription = S.decodeEffect(S.fromJsonString(ClaudeSubscription))
-const readEnvelope = S.decodeOption(S.fromJsonString(ClaudeEnvelope))
-const writeJson = S.encodeEffect(S.fromJsonString(S.Unknown))
-
-const structuredReview = Effect.fn("DocLoop.structuredReview")(function* (call: {
+/**
+ * Runs one tool-free Opus session on the Claude Code subscription and returns its structured answer, not yet decoded.
+ *
+ * **Details**
+ *
+ * The session has no tools, no project settings, no MCP servers and keeps no session. The input goes in as JSON on
+ * standard input, the instruction as the system prompt, and the answer must match the JSON schema of `output`. It
+ * refuses off the workstation, without the subscription sign-in, after five minutes, and on a run that ends in error.
+ *
+ * @category programs
+ */
+export const structuredReview = Effect.fn("DocLoop.structuredReview")(function* (call: {
   readonly cwd: string
   readonly purpose: string
   readonly instruction: string
@@ -148,17 +170,17 @@ const structuredReview = Effect.fn("DocLoop.structuredReview")(function* (call: 
     )
   )
   if (auth.code !== 0) return yield* unavailable(`Claude Code authentication status exited ${auth.code}.`)
-  const status = yield* decodeSubscription(auth.stdout).pipe(
+  const status = yield* ClaudeSubscription.FromJson.decodeEffect(auth.stdout).pipe(
     Effect.mapError(() => unavailable("Claude Code authentication status returned an invalid response."))
   )
   if (!status.loggedIn || status.authMethod !== "claude.ai" || status.apiProvider !== "firstParty") {
     return yield* unavailable("The documentation loop requires the Claude Code subscription sign-in.")
   }
   const output = S.toJsonSchemaDocument(call.output)
-  const outputSchema = yield* writeJson({ ...output.schema, $defs: output.definitions }).pipe(
+  const outputSchema = yield* UnknownValue.FromJson.encodeEffect({ ...output.schema, $defs: output.definitions }).pipe(
     Effect.mapError(() => unavailable(`The ${call.purpose} response schema could not be encoded.`))
   )
-  const prompt = yield* writeJson(call.input).pipe(
+  const prompt = yield* UnknownValue.FromJson.encodeEffect(call.input).pipe(
     Effect.mapError(() => unavailable(`The ${call.purpose} review input could not be encoded.`))
   )
   const answer = yield* claudeProcess({
@@ -195,7 +217,7 @@ const structuredReview = Effect.fn("DocLoop.structuredReview")(function* (call: 
   )
   const diagnostic = Str.trim(answer.stderr)
   // Claude may return a JSON error alongside a nonzero exit.
-  const envelope = readEnvelope(answer.stdout)
+  const envelope = ClaudeEnvelope.FromJson.decodeOption(answer.stdout)
   if (answer.code !== 0 || O.exists(envelope, (received) => received.is_error || received.subtype !== "success")) {
     const failure = envelope.pipe(
       O.map((received) => O.getOrElse(received.result, () => received.subtype)),

@@ -35,6 +35,7 @@ import { D1Instant } from "@beep/d1/D1Instant"
 import type { DrizzleBuilders } from "@beep/d1/Drizzle"
 import { Drizzle } from "@beep/d1/Drizzle"
 import * as Span from "@beep/observability/Span"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { activity } from "@inventory/access-host/Activity.table"
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
@@ -62,6 +63,7 @@ import { Member } from "@inventory/kernel/Member"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { item } from "./Item.table.ts"
+import { actingOperatorName, activityColumns } from "./internal/auditLine.ts"
 import { $I } from "./internal/identity.ts"
 import { StoredItemFromRow } from "./internal/itemRow.ts"
 import { itemSelection } from "./internal/itemSelection.ts"
@@ -183,9 +185,14 @@ const FilterOperand = S.Union([
   listOperand(operators.inArray),
   listOperand(operators.notInArray),
   rangeOperand(operators.isBetween)
-]).pipe(S.annotate({ description: "An operator paired with the operand shape it needs" }), S.toTaggedUnion("operator"))
+]).pipe(
+  S.annotate({ description: "An operator paired with the operand shape it needs" }),
+  S.toTaggedUnion("operator"),
+  withStatics((schema) => ({
+    decodeUnknownOption: S.decodeUnknownOption(schema)
+  }))
+)
 type FilterOperand = typeof FilterOperand.Type
-const readOperand = S.decodeUnknownOption(FilterOperand)
 const emptyOperand = FilterOperand.isAnyOf(["isEmpty", "isNotEmpty"])
 const equalOperand = FilterOperand.isAnyOf(["eq", "ne"])
 const arrayOperand = FilterOperand.isAnyOf(["inArray", "notInArray"])
@@ -194,12 +201,21 @@ const FlagOperand = S.Union([
   S.Literal("true").transform(1),
   // literal-case: data-table URL filters send the boolean text "false"
   S.Literal("false").transform(0)
-])
-const readFlag = S.decodeUnknownOption(FlagOperand)
+]).pipe(
+  withStatics((schema) => ({
+    decodeUnknownOption: S.decodeUnknownOption(schema)
+  }))
+)
 
-const StringList = S.String.pipe(S.Array, S.fromJsonString).annotate({
-  description: "A list of values bound as one JSON parameter and read with json_each"
-})
+const StringList = S.String.pipe(S.Array, S.fromJsonString)
+  .annotate({
+    description: "A list of values bound as one JSON parameter and read with json_each"
+  })
+  .pipe(
+    withStatics((schema) => ({
+      encodeEffect: S.encodeEffect(schema)
+    }))
+  )
 const PageCount = S.Array(S.Struct({ n: S.Int })).annotate({
   description: "COUNT(*) of the filtered items"
 })
@@ -312,6 +328,7 @@ export class EditRequest extends S.Opaque<EditRequest, { readonly brand: unique 
     id: S.String,
     activity: S.String,
     at: D1Instant,
+    operator: S.OptionFromNullOr(S.String),
     edit: itemEditProjection
   }).pipe(
     $I.annotate("EditRequest", { description: "One edit of one item, by whom, with the revision it was made on" })
@@ -331,6 +348,7 @@ export declare namespace EditRequest {
     readonly id: string
     readonly activity: string
     readonly at: D1Instant.Encoded
+    readonly operator: string | null
     readonly edit: {
       readonly revision: ItemEdit.Encoded["revision"]
       readonly columns: {
@@ -446,7 +464,7 @@ export const ItemStoreD1 = Layer.effect(
         // literal-case: names of searchable D1 columns
         columns: A.NonEmptyReadonlyArray<"name" | "sku" | "description">
       ): Effect.fn.Return<SQL, never> {
-        const json = yield* S.encodeEffect(StringList)(patterns).pipe(
+        const json = yield* StringList.encodeEffect(patterns).pipe(
           ownValue("Items.anyLike: the search patterns did not encode as a JSON list")
         )
         const tests = A.map(columns, (column) => sql`${item[column]} LIKE value ESCAPE '\\'`)
@@ -635,7 +653,7 @@ export const ItemStoreD1 = Layer.effect(
         )
       }
       if (!arrayOperand(operand)) return O.none()
-      const json = yield* S.encodeEffect(StringList)(A.map(operand.value, valueOf)).pipe(
+      const json = yield* StringList.encodeEffect(A.map(operand.value, valueOf)).pipe(
         ownValue("Items.page: a filter's list of values did not encode as a JSON list")
       )
       return O.some(
@@ -652,12 +670,12 @@ export const ItemStoreD1 = Layer.effect(
     } = dual(2, (column: SQL, operand: FilterOperand): O.Option<SQL> => {
       const { operator } = operand
       if (equalOperand(operand)) {
-        return O.map(readFlag(operand.value), (flag) =>
+        return O.map(FlagOperand.decodeUnknownOption(operand.value), (flag) =>
           FilterOperator.is.eq(operator) ? sql`(${column} = ${flag})` : sql`(${column} <> ${flag})`
         )
       }
       if (!arrayOperand(operand)) return O.none()
-      const flags = A.dedupe(A.filterMap(operand.value, Filter.fromPredicateOption(readFlag)))
+      const flags = A.dedupe(A.filterMap(operand.value, Filter.fromPredicateOption(FlagOperand.decodeUnknownOption)))
       if (!A.isReadonlyArrayNonEmpty(flags)) return O.none()
       return O.some(
         FilterOperator.is.inArray(operator) ? sql`(${inArray(column, flags)})` : sql`(${notInArray(column, flags)})`
@@ -707,7 +725,7 @@ export const ItemStoreD1 = Layer.effect(
     const condition = Effect.fn("Items.condition")(function* (
       filter: ItemFilter
     ): Effect.fn.Return<O.Option<SQL>, never> {
-      const operand = readOperand(filter)
+      const operand = FilterOperand.decodeUnknownOption(filter)
       if (O.isNone(operand)) return O.none()
       const stored = filterColumns[filter.id]
       // The cost is exact text in the table and a number in a comparison.
@@ -895,18 +913,15 @@ export const ItemStoreD1 = Layer.effect(
       build: ({ request: r, db }) =>
         db.insert(activity).select(
           db
-            .select({
-              id: sql`${r.activity}`.as("id"),
-              organizationId: sql`${r.org}`.as("organizationId"),
-              actorId: sql`${r.actor}`.as("actorId"),
-              actorName: sql`${r.name}`.as("actorName"),
-              action: sql`'ItemEdited'`.as("action"),
-              detail: sql`''`.as("detail"),
-              createdAt: sql`${r.at}`.as("createdAt"),
-              fact: sql`json_object('_tag', 'ItemEdited', 'sku', ${item.sku}, 'name', ${r.edit.columns.name})`.as(
-                "fact"
-              )
-            })
+            .select(
+              activityColumns(r, {
+                action: sql`'ItemEdited'`.as("action"),
+                detail: sql`''`.as("detail"),
+                fact: sql`json_object('_tag', 'ItemEdited', 'sku', ${item.sku}, 'name', ${r.edit.columns.name})`.as(
+                  "fact"
+                )
+              })
+            )
             .from(item)
             .where(and(eq(item.organizationId, r.org), eq(item.id, r.id), editable({ db, r })))
         )
@@ -940,6 +955,7 @@ export const ItemStoreD1 = Layer.effect(
           const { actor, change } = options
           const at = yield* DateTime.now
           const activity = yield* random.uuidV4()
+          const operator = yield* actingOperatorName
           const request = EditRequest.make({
             org: actor.organizationId,
             actor: actor.id,
@@ -947,6 +963,7 @@ export const ItemStoreD1 = Layer.effect(
             id: self,
             activity,
             at,
+            operator,
             edit: change
           })
           const [, edited] = yield* batch([editedLine(request), editItem(request)])

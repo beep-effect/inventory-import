@@ -23,6 +23,7 @@ import type { Pool } from "pg"
 import type { BetterAuthShape } from "@beep/better-auth/BetterAuth"
 import { BetterAuth } from "@beep/better-auth/BetterAuth"
 import { D1Binding } from "@beep/d1/D1"
+import { JsonValue } from "@beep/schema/Wire"
 
 import { trialSignIn } from "@inventory/access-host/TrialSignIn"
 
@@ -34,7 +35,7 @@ const operatorEmail = "operator@example.test"
 const memberEmail = "member@example.test"
 const password = "a-password-for-the-recovery-fixture"
 const operationId = "a55d7f83-59d6-463f-9542-41db49c7c575"
-const jsonText = (value: S.Json) => S.encodeEffect(S.fromJsonString(S.Json))(value).pipe(Effect.orDie)
+const jsonText = (value: S.Json) => JsonValue.FromJson.encodeEffect(value).pipe(Effect.orDie)
 
 // Only account creation uses the setup API. Every browser session is issued by the trial handler.
 const createAccountOn = (pool: Pool) => {
@@ -79,7 +80,16 @@ const trialBrowser = (auth: BetterAuthShape) => {
     )
   const select = (input: { readonly current: string; readonly account: string }) =>
     post({ path: "browser-accounts/select", body: input })
-  return { signIn, list, select }
+  const remaining = () =>
+    send({ path: "browser-accounts/remaining", init: { method: "GET" } }).pipe(
+      Effect.tap((response) => Effect.sync(() => expect(response.status).toBe(200))),
+      Effect.flatMap((response) =>
+        Effect.promise(() => response.text()).pipe(Effect.flatMap(S.decodeUnknownEffect(S.fromJsonString(S.Json))))
+      )
+    )
+  const continueAs = (account: string) => post({ path: "browser-accounts/continue", body: { account } })
+  const session = () => send({ path: "get-session", init: { method: "GET" } })
+  return { signIn, list, select, remaining, continueAs, session }
 }
 
 const requests = (auth: BetterAuthShape) => ({
@@ -322,6 +332,62 @@ layer(Layer.merge(TestDatabase, NodeFileSystem.layer))("account-private authenti
       expect(entries.entries[0]).toMatchObject({ actorId: f.member, actorName: "Trial Member" })
     }),
     60000
+  )
+
+  it.effect(
+    "offers the account still signed in on a shared browser after the active member is reset, and opens it only when chosen",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Effect.Error<typeof fixture> | Effect.Error<ReturnType<BetterAuthShape["handle"]>> | S.SchemaError,
+      D1Binding | FileSystem.FileSystem | Scope.Scope
+    > {
+      const f = yield* fixture
+      const target = f.member
+      const chosen = yield* f.shared.select({ current: f.other, account: target })
+      expect(chosen.status).toBe(200)
+      const read1 = yield* f.shared.list()
+      expect(read1).toMatchObject({ current: target })
+      const read2 = yield* f.shared.remaining()
+      expect(read2).toEqual({ accounts: [] })
+      const whileActive = yield* f.shared.continueAs(f.other)
+      expect(whileActive.status).toBe(409)
+      const read3 = yield* f.shared.list()
+      expect(read3).toMatchObject({ current: target })
+
+      const reset = yield* f.reset({
+        target,
+        factorId: "factor-" + target,
+        operationId,
+        cookie: f.operatorCookie,
+        identityVerified: true
+      })
+      expect(reset.status).toBe(200)
+
+      const closed = yield* f.shared.session()
+      const read4 = yield* Effect.promise(() => closed.text())
+      expect(read4).toBe("null")
+      const read5 = yield* f.shared.remaining()
+      expect(read5).toEqual({
+        accounts: [{ id: f.other, name: "Other Member", email: "other@example.test" }]
+      })
+      const stillClosed = yield* f.shared.session()
+      const read6 = yield* Effect.promise(() => stillClosed.text())
+      expect(read6).toBe("null")
+      const recoveredChoice = yield* f.shared.continueAs(target)
+      expect(recoveredChoice.status).toBe(409)
+
+      const continued = yield* f.shared.continueAs(f.other)
+      expect(continued.status).toBe(200)
+      const read7 = yield* f.shared.list()
+      expect(read7).toEqual({
+        current: f.other,
+        accounts: [{ id: f.other, name: "Other Member", email: "other@example.test" }]
+      })
+      const read8 = yield* f.shared.remaining()
+      expect(read8).toEqual({ accounts: [] })
+      const otherState = yield* securityState({ pool: f.pool, target: f.other })
+      expect(otherState).toEqual([enrolled])
+    })
   )
 
   it.effect(

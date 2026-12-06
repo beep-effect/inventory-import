@@ -16,7 +16,7 @@ import * as Flag from "effect/cli/Flag"
 import { examples } from "../../Door.data.ts"
 import { emit } from "../../Report.schema.ts"
 import type { MutantsFinding } from "./Mutants.task.ts"
-import { mutants, mutantsSentence } from "./Mutants.task.ts"
+import { MutantsFinding as MutantsFindingSchema, mutants } from "./Mutants.task.ts"
 import { patchMutantsCommand } from "./PatchMutants.command.ts"
 
 const folder = Argument.String("package").pipe(
@@ -63,7 +63,7 @@ const proofLimit = Flag.Int("proof-limit").pipe(
 )
 
 const said = (finding: MutantsFinding) => {
-  const line = mutantsSentence(finding)
+  const line = MutantsFindingSchema.mutantsSentence(finding)
   return line.to === "Out" ? Console.log(line.text) : Console.error(line.text)
 }
 
@@ -75,7 +75,7 @@ const said = (finding: MutantsFinding) => {
 export const mutantsCommand = Command.make(
   "mutants",
   { folder, all, sample, list, only, except, jobs, keep, baseline, nice, timeout, proofLimit },
-  (flags) => Effect.flatMap(mutants(flags, said), emit(mutantsSentence))
+  (flags) => Effect.flatMap(mutants(flags, said), emit(MutantsFindingSchema.mutantsSentence))
 ).pipe(
   Command.withShortDescription(
     "Run a domain package's mutants, each one change to its source in a copy, against its proof and the stories"

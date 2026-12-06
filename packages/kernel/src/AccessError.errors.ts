@@ -14,6 +14,7 @@ import type { Book } from "@beep/locale/Catalog"
 import * as English from "@beep/locale/English"
 import { modelEntry } from "@beep/locale/Entry"
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { Role } from "./Role.schema.ts"
 import { $I } from "./internal/identity.ts"
@@ -38,8 +39,14 @@ export const AccessReason = S.TaggedUnion({
   MemberRole: { role: Role, organization: S.String, required: Role },
   AgentRole: { agent: S.String, maxRole: Role, required: Role },
   NeedsEditor: { organization: S.String },
-  FinishUpload: { organization: S.String }
-}).pipe($I.annotate("AccessReason", { description: "The access decision explained to the person making the request" }))
+  FinishUpload: { organization: S.String },
+  OperatorMembership: { organization: S.String }
+}).pipe(
+  $I.annotate("AccessReason", { description: "The access decision explained to the person making the request" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
+)
 export type AccessReason = typeof AccessReason.Type
 export declare namespace AccessReason {
   /**
@@ -69,6 +76,7 @@ export declare namespace AccessReason {
       }
     | { readonly _tag: "NeedsEditor"; readonly organization: string }
     | { readonly _tag: "FinishUpload"; readonly organization: string }
+    | { readonly _tag: "OperatorMembership"; readonly organization: string }
 }
 /**
  * Messages explaining why a request needs a different sign-in or organization.
@@ -89,7 +97,9 @@ export const accessReasons = {
     AgentRole:
       "{$agent} acts for you with at most the {$maxRole} role. This needs the {$required} role. Do this yourself to continue.",
     NeedsEditor: "Your role does not allow this in {$organization}. This needs the editor role: ask an admin there.",
-    FinishUpload: "Finishing an upload in {$organization} needs the editor role: ask an admin there."
+    FinishUpload: "Finishing an upload in {$organization} needs the editor role: ask an admin there.",
+    OperatorMembership:
+      "An operator cannot change memberships in {$organization}. Ask another admin of {$organization} to make the change."
   },
   es: {
     SignIn: modelEntry({
@@ -167,6 +177,13 @@ export const accessReasons = {
       sourceHash: "6e79c1970311f53df5fec0b2613303c59878d92feae59dde0d2c2b1691c73668",
       model: "anthropic/claude-haiku-5.5",
       on: "2026-12-03",
+      reviewed: false
+    }),
+    OperatorMembership: modelEntry({
+      text: "Un operador no puede cambiar las pertenencias en {$organization}. Pida a otro administrador de {$organization} que haga el cambio.",
+      sourceHash: "1d1e95fd84d87df847136c82fe623aaac04f2b62d1d6257bbabcbf6971a39eb0",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-05",
       reviewed: false
     })
   },
@@ -257,6 +274,14 @@ export class NotSignedIn extends S.TaggedError<NotSignedIn, { readonly brand: un
       })
     }
   }
+
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
+  static readonly is = S.is(this)
+
+  /** The refusal as a JSON value for the API. */
+  static readonly JsonValue = S.toCodecJson(this).pipe(
+    withStatics((schema) => ({ encodeEffect: S.encodeEffect(schema) }))
+  )
 }
 
 export declare namespace NotSignedIn {
@@ -291,7 +316,8 @@ export class Forbidden extends S.TaggedError<Forbidden, { readonly brand: unique
       AccessReason.cases.MemberRole,
       AccessReason.cases.AgentRole,
       AccessReason.cases.NeedsEditor,
-      AccessReason.cases.FinishUpload
+      AccessReason.cases.FinishUpload,
+      AccessReason.cases.OperatorMembership
     ]),
     required: Role.pipe(S.annotateKey({ description: "The lowest role that may do this." }))
   },
@@ -307,6 +333,9 @@ export class Forbidden extends S.TaggedError<Forbidden, { readonly brand: unique
   override get [ErrorReporter.severity](): LogLevel.Severity {
     return "Info"
   }
+
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
+  static readonly is = S.is(this)
 }
 
 export declare namespace Forbidden {
@@ -319,7 +348,7 @@ export declare namespace Forbidden {
     readonly _tag: "Forbidden"
     readonly detail: Extract<
       AccessReason.Encoded,
-      { readonly _tag: "MemberRole" | "AgentRole" | "NeedsEditor" | "FinishUpload" }
+      { readonly _tag: "MemberRole" | "AgentRole" | "NeedsEditor" | "FinishUpload" | "OperatorMembership" }
     >
     readonly required: Role.Encoded
   }
@@ -352,6 +381,8 @@ export class CrossSiteRequest extends S.TaggedError<CrossSiteRequest, { readonly
   override get [ErrorReporter.severity](): LogLevel.Severity {
     return "Info"
   }
+
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
 }
 
 export declare namespace CrossSiteRequest {
@@ -393,6 +424,8 @@ export class TooManyRequests extends S.TaggedError<TooManyRequests, { readonly b
   override get [ErrorReporter.severity](): LogLevel.Severity {
     return "Warn"
   }
+
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
 }
 
 export declare namespace TooManyRequests {

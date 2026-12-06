@@ -1,6 +1,7 @@
 /**
  * The four laws on comments, each over every code file git would commit but what the shapes laws leave out and the
- * kit's hashed files, tests included, each with a ledger of today's places that only falls (`ListedSpec`):
+ * kit's hashed files, tests included (`ListedSpec`). `provenance:check` and `comment-paths:check` keep a ledger of
+ * today's places that only falls; `decision-pointers:check` and `hazards:check` have none, so any place fails them:
  *
  * **Details**
  *
@@ -18,10 +19,7 @@
  *   the **Gotchas** section of its doc block. Another spelling of the mark, or the mark outside a body, is refused.
  *
  * A prose `//` comment stays legal: no law judges prose. What each reads, and what it passes, is in the header of
- * `commentsCode.ts`. `laws comment-ledgers` writes a ledger from the tree, and again on each run while main holds
- * none of it, so a branch that merges main takes main's new places into its first ledger; once main holds a part, the
- * ledger is left as it is and a number only falls: an empty ledger is written as its root part, `{}`, so main holds it
- * at nothing.
+ * `commentsCode.ts`. A law with no ledger reads none, so no branch can write one back in.
  *
  * decision: a-comment-carries-no-provenance-but-one-checked-pointer
  * decision: no-path-in-a-comment-code-is-named-or-linked
@@ -42,9 +40,10 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { baseName, isDecisionFile, isNamed, slugOfFile } from "../Decisions/Decisions.rules.ts"
@@ -127,7 +126,7 @@ export const hazardsSpec: ListedSpec = {
   check: "hazards:check",
   rule: "every hazard is a line // hazard: in a function's body, or the Gotchas section of a declaration's doc block",
   instead: `a hazard marked in another form: inside a function's body write a line comment of its own, // hazard: <what can go wrong>, in that spelling; on a declaration, or in a doc block, write it in the **Gotchas** section of the declaration's doc block; see ${standard}`,
-  ledger: O.some(ledgerShard("hazards")),
+  ledger: O.none(),
   leftOut: commentsLeftOut,
   leavesHashedKit: true,
   offsets: dual(2, (program: Node, read: ListedSource): ReadonlyArray<number> =>
@@ -155,7 +154,7 @@ const lists = (input: {
   readonly at: number
 }): boolean =>
   A.some(input.decision.governs, ({ written }) =>
-    O.exists(S.decodeOption(GovernsLine)(written), (entry) =>
+    O.exists(GovernsLine.decodeOption(written), (entry) =>
       entry.file === input.file
         ? O.match(entry.declaration, {
             onNone: () => true,
@@ -174,7 +173,7 @@ export const decisionPointersSpec = (decisions: ReadonlyArray<DecisionAt>): List
   check: "decision-pointers:check",
   rule: "every decision pointer names one decision file, whose governs list names the file or the declaration",
   instead: `a decision pointer that does not hold: a pointer is a line of its own, decision: <slug>, which names one file of a decisions/ folder, <date>-<slug>.md (a frozen DECISIONS.md entry has no file, so give it one with bun run beep decisions move), and that decision's frontmatter lists what it governs, one line a file or a declaration, governs: then  - <file> or  - <file>#<name>; fix the slug, or add this file or its declaration to the list; see ${standard}`,
-  ledger: O.some(ledgerShard("decision-pointers")),
+  ledger: O.none(),
   leftOut: commentsLeftOut,
   leavesHashedKit: true,
   offsets: dual(2, (program: Node, read: ListedSource): ReadonlyArray<number> =>
@@ -261,7 +260,7 @@ const entryProblem = Effect.fn("Comments.entryProblem")(function* (input: {
 }): Effect.fn.Return<O.Option<string>, RepoError, Repo> {
   const repo = yield* Repo
   const place = `${input.decision.file}:${input.line}`
-  const decoded = S.decodeOption(GovernsLine)(input.written)
+  const decoded = GovernsLine.decodeOption(input.written)
   if (O.isNone(decoded))
     return O.some(`${place}  governs ${input.written}, which is no file: write <file> or <file>#<name>`)
   const entry = decoded.value
@@ -386,7 +385,7 @@ export const hazardsSentence = listedSentence(hazardsSpec)
 export const decisionPointersSentence = listedSentence(decisionPointersSpec([]))
 
 /**
- * What the comment-ledgers command did with a law's ledger.
+ * What writing a law's opening ledger did.
  *
  * **Details**
  *
@@ -409,7 +408,23 @@ export const LedgerWritten = S.TaggedUnion({
   Unlisted: {
     why: S.String.pipe(S.annotateKey({ description: "What git or the ledger said, so nothing was written" }))
   }
-}).pipe($I.annotate("LedgerWritten", { description: "What the comment-ledgers command did with a law's ledger." }))
+}).pipe(
+  $I.annotate("LedgerWritten", { description: "What writing a law's opening ledger did." }),
+  withStatics((schema) => ({
+    /**
+     * The line each answer of an opening-ledger write prints.
+     *
+     * @category rendering
+     */
+    ledgerWrittenSentence: schema.match({
+      Wrote: ({ check, ledger, files, places }) =>
+        out(`${check}  wrote ${ledger} in each package: ${places} places in ${files} files, which may only fall now`),
+      Written: ({ check, ledger }) =>
+        out(`${check}  ${ledger} is on main already, and only falls: lower a number by hand to what its file holds`),
+      Unlisted: ({ why }) => err(`nothing was written: ${why}`)
+    })
+  }))
+)
 
 export type LedgerWritten = typeof LedgerWritten.Type
 
@@ -430,19 +445,6 @@ export declare namespace LedgerWritten {
     | { readonly _tag: "Written"; readonly check: string; readonly ledger: string }
     | { readonly _tag: "Unlisted"; readonly why: string }
 }
-
-/**
- * The line each answer of `laws comment-ledgers` prints.
- *
- * @category formatting
- */
-export const ledgerWrittenSentence: (found: LedgerWritten) => Line = LedgerWritten.match({
-  Wrote: ({ check, ledger, files, places }) =>
-    out(`${check}  wrote ${ledger} in each package: ${places} places in ${files} files, which may only fall now`),
-  Written: ({ check, ledger }) =>
-    out(`${check}  ${ledger} is on main already, and only falls: lower a number by hand to what its file holds`),
-  Unlisted: ({ why }) => err(`nothing was written: ${why}`)
-})
 
 /**
  * One law's ledger written from the places its law finds in every file it reads, over what the tree holds of it. Until
@@ -490,24 +492,4 @@ export const firstLedger = Effect.fn("Comments.firstLedger")(function* (
     files: A.length(R.keys(ledger)),
     places: Num.sumAll(R.values(ledger))
   })
-})
-
-/**
- * `laws comment-ledgers`: each comment law's ledger written from what its law finds, while main holds none of it; a
- * ledger main holds is left as it is, since it only falls.
- *
- * @category programs
- */
-export const commentLedgers = Effect.fn("Comments.commentLedgers")(function* (): Effect.fn.Return<
-  ReadonlyArray<LedgerWritten>,
-  RepoError,
-  Repo
-> {
-  const goals = yield* goalNames()
-  const decisions = yield* decisionFiles()
-  return yield* Effect.forEach(
-    [provenanceSpec(goals), commentPathsSpec, decisionPointersSpec(decisions), hazardsSpec],
-    firstLedger,
-    { concurrency: 1 }
-  )
 })

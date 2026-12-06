@@ -32,6 +32,7 @@ import { AccessMemoryRef, MembershipLink, MemoryMembership, accessMemory } from 
 import { recentActivity } from "@inventory/access-domain/Activity/Activity.handler"
 import type { AuditTrailStore } from "@inventory/access-domain/Activity/AuditTrailStore.port"
 import { noAccount } from "@inventory/access-domain/People/AddPerson.rules"
+import { OperatorMembership } from "@inventory/access-domain/People/OperatorMembership.port"
 import { addPerson, changeRole, listPeople, removePerson } from "@inventory/access-domain/People/People.handler"
 import type { PeopleStoreShape } from "@inventory/access-domain/People/PeopleStore.port"
 import {
@@ -105,7 +106,7 @@ const add: {
     Result.Result<Person, AddPersonProblem>,
     Forbidden | S.SchemaError | StorageUnavailable,
     CurrentActor | PeopleStore | SecureRandom.SecureRandom
-  > => Effect.flatMap(S.decodeEffect(AddPerson)({ email, role }), addPerson)
+  > => Effect.flatMap(AddPerson.decodeEffect({ email, role }), addPerson)
 )
 /** Runs `effect`, which must be refused, and expects the refusal to be of `kind`. */
 const refusedAs: {
@@ -152,7 +153,7 @@ describe("people", () => {
         const people = yield* listPeople().pipe(as(dana))
         const person = yield* Effect.fromOption(A.findFirst(people, (row) => O.isSome(row.email)))
         const lookup = yield* add("Nobody@Example.test", "viewer").pipe(as(dana))
-        const searched = yield* S.decodeEffect(EmailToFind)("nobody@example.test")
+        const searched = yield* EmailToFind.decodeEffect("nobody@example.test")
         assertFailure(lookup, noAccount(searched))
         expect(Redacted.value(lookup.failure.problem)).toBe("Nobody has signed up with nobody@example.test yet.")
         const lines: Array<string> = []
@@ -198,6 +199,23 @@ describe("people", () => {
         assertNone(viewer.email)
         yield* refusedAs(add("sam@example.test", "editor").pipe(as(priya)), Forbidden)
         yield* refusedAs(add("sam@example.test", "editor").pipe(as(marcus)), Forbidden)
+        const held = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+          effect.pipe(as(dana), Effect.provideService(OperatorMembership, { held: true }), Effect.result)
+        const refusal = (outcome: Result.Result<unknown, unknown>) =>
+          Result.match(outcome, {
+            onFailure: (error) => (Forbidden.is(error) ? error.reason : ""),
+            onSuccess: () => ""
+          })
+        const sentence =
+          "An operator cannot change memberships in Example Works (test). Ask another admin of Example Works (test) to make the change."
+        const added = yield* held(add("sam@example.test", "editor"))
+        const changed = yield* held(
+          changeRole({ member: marcus.member.id, command: ChangeRole.make({ role: "viewer" }) })
+        )
+        const removed = yield* held(removePerson(marcus.member.id))
+        expect(refusal(added)).toBe(sentence)
+        expect(refusal(changed)).toBe(sentence)
+        expect(refusal(removed)).toBe(sentence)
 
         const now = DateTime.makeUnsafe("2026-02-03T04:05:06.000Z")
         yield* now.pipe(DateTime.toEpochMillis, TestClock.setTime)

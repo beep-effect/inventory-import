@@ -10,6 +10,7 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
 import { nullAsNone } from "@beep/schema/Wire"
 
 import { Instant } from "@inventory/kernel/Text"
@@ -54,6 +55,14 @@ export class StoredItem extends S.Opaque<StoredItem, { readonly brand: unique sy
     // Checked again: a stored item's fields are `ItemFields`' own, so nothing the item held is refused here.
     return ItemFields.make(fields)
   }
+
+  static readonly encodeEffect = S.encodeEffect(this)
+
+  /** A list of stored items. */
+  static readonly Collection = this.pipe(
+    S.Array,
+    withStatics((items) => ({ encodeEffect: S.encodeEffect(items) }))
+  )
 }
 export declare namespace StoredItem {
   /**

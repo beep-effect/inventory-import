@@ -22,9 +22,10 @@ import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { decodeJsonc } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
@@ -139,7 +140,28 @@ export const FallowProjectsFinding = S.TaggedUnion({
 }).pipe(
   $I.annotate("FallowProjectsFinding", {
     description: "Every TypeScript project that compiles files named for fallow's type-aware pass, or what is wrong"
-  })
+  }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    fallowProjectsSentence: schema.match({
+      Named: ({ count }) =>
+        out(
+          `fallow-projects:check OK  the ${count} TypeScript projects that compile files are each named in typeAware.projects of ${configFile}`
+        ),
+      Refused: () => err(`fallow-projects:check FAIL  typeAware.projects in ${configFile}:`),
+      Unlisted: ({ why }) => err(`  git could not list the files: ${why}`),
+      Missing: ({ config }) =>
+        err(
+          `  ${config} compiles files and is not named: add it, or the type-aware pass reports its files as no-project`
+        ),
+      Unknown: ({ config }) =>
+        err(`  ${config} is named and is no tsconfig git would commit that compiles files: take it out`)
+    })
+  }))
 )
 
 export type FallowProjectsFinding = typeof FallowProjectsFinding.Type
@@ -157,24 +179,6 @@ export declare namespace FallowProjectsFinding {
     | { readonly _tag: "Unknown"; readonly config: string }
 }
 
-/**
- * The line each finding prints.
- *
- * @category formatting
- */
-export const fallowProjectsSentence: (finding: FallowProjectsFinding) => Line = FallowProjectsFinding.match({
-  Named: ({ count }) =>
-    out(
-      `fallow-projects:check OK  the ${count} TypeScript projects that compile files are each named in typeAware.projects of ${configFile}`
-    ),
-  Refused: () => err(`fallow-projects:check FAIL  typeAware.projects in ${configFile}:`),
-  Unlisted: ({ why }) => err(`  git could not list the files: ${why}`),
-  Missing: ({ config }) =>
-    err(`  ${config} compiles files and is not named: add it, or the type-aware pass reports its files as no-project`),
-  Unknown: ({ config }) =>
-    err(`  ${config} is named and is no tsconfig git would commit that compiles files: take it out`)
-})
-
 const isProjectName = (file: string) => /(?:^|\/)tsconfig(?:\.[^/]+)?\.json$/.test(file)
 const isProfile = (file: string) => /(?:^|\/)tsconfig\.base\.json$/.test(file)
 
@@ -183,14 +187,17 @@ const FolderGlob = S.String.check(S.isPattern(/^.+\/\*\*$/)).pipe(
   S.decodeTo(S.String, {
     decode: SchemaGetter.transform((pattern: string) => Str.slice(0, -2)(pattern)),
     encode: SchemaGetter.transform((folder: string) => `${folder}**`)
-  })
+  }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
 
 // The folders `<folder>/**` patterns leave out, each with its closing slash.
 const ignoredFolders = (patterns: ReadonlyArray<string>) =>
   A.filterMap(
     patterns,
-    Filter.fromPredicateOption((pattern) => S.decodeOption(FolderGlob)(pattern))
+    Filter.fromPredicateOption((pattern) => FolderGlob.decodeOption(pattern))
   )
 
 /**

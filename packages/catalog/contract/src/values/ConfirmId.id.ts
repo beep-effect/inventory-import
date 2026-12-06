@@ -7,6 +7,8 @@
 
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "../internal/identity.ts"
 import { Uuid } from "./Uuid.value.ts"
 
@@ -21,7 +23,12 @@ import { Uuid } from "./Uuid.value.ts"
  */
 export const ConfirmId = Uuid.pipe(
   S.brand("ConfirmId"),
-  $I.annotate("ConfirmId", { description: "One confirm of an import: what a take-back names" })
+  $I.annotate("ConfirmId", { description: "One confirm of an import: what a take-back names" }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema),
+    decodeOption: S.decodeOption(schema),
+    is: S.is(schema)
+  }))
 )
 export type ConfirmId = typeof ConfirmId.Type
 export declare namespace ConfirmId {

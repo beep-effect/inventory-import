@@ -47,6 +47,7 @@ it.effect(
       detail: "Nothing was written.",
       reference: O.none(),
       agent: O.none(),
+      operator: O.none(),
       createdAt: DateTime.makeUnsafe("2026-11-30T10:00:00Z")
     })
     const matching = Activity.json.make({

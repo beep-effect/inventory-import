@@ -25,16 +25,18 @@ import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { recordHar } from "../src/Har.task.ts"
 import { Target } from "../src/Target.schema.ts"
 import { fixtureBrowser } from "./fixtures/Browser.fixture.ts"
 import { originFor } from "./fixtures/Loopback.fixture.ts"
 
-const har = S.fromJsonString(
+const HarFromJson = S.fromJsonString(
   S.Struct({
     log: S.Struct({ entries: S.Array(S.Struct({ request: S.Struct({ url: S.String }) })) })
   })
-)
+).pipe(withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec) })))
 
 // A hung browser call fails with the name of its step, not the test's bare timeout.
 const step =
@@ -45,9 +47,7 @@ const step =
     )
 
 layer(NodeServices.layer)("post-sign-in recording", (it) => {
-  // Skipped: on the hosted runner this test hangs past its own step timeouts until the hook times out, so it never
-  // fails with a step name. It comes back when that hang is found and fixed.
-  it.effect.skip(
+  it.effect(
     "keeps the ordinary read and excludes each side of the sign-in exchange",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
@@ -57,7 +57,8 @@ layer(NodeServices.layer)("post-sign-in recording", (it) => {
       const fs = yield* FileSystem.FileSystem
       const paths = yield* Path.Path
       const home = homedir()
-      const { raw, context } = yield* fixtureBrowser().pipe(step("open browser"))
+      // The servers open before the browser so that the browser, and every connection it or its request client holds,
+      // closes first: a server's close waits for its open connections.
       const auth = yield* originFor(
         HttpServerRequest.HttpServerRequest.pipe(
           Effect.map((req) =>
@@ -82,6 +83,7 @@ layer(NodeServices.layer)("post-sign-in recording", (it) => {
           )
         )
       )
+      const { raw, context } = yield* fixtureBrowser().pipe(step("open browser"))
       const target = Target.make({
         id: "har-fixture",
         hosts: [new URL(app).host, new URL(auth).host],
@@ -147,7 +149,7 @@ layer(NodeServices.layer)("post-sign-in recording", (it) => {
       const saved = yield* fs.readFileString(entry.path)
       const digest = yield* Effect.promise(() => crypto.subtle.digest("SHA-256", new TextEncoder().encode(saved)))
       expect(Hex.encode(new Uint8Array(digest))).toBe(entry.sha256)
-      const decoded = yield* S.decodeEffect(har)(saved)
+      const decoded = yield* HarFromJson.decodeEffect(saved)
       const urls = A.map(decoded.log.entries, (entry) => entry.request.url)
       expect(urls).toContain(app + "/after")
       expect(urls).not.toContain(app + "/before")

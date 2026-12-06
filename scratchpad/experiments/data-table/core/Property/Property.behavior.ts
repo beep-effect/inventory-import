@@ -2,8 +2,8 @@
  * Projections from a property type to the codecs of its values, and from a selector to the type it addresses.
  *
  * @packageDocumentation
- * @since 0.0.0
  */
+
 import * as A from "effect/Array"
 import { dual, pipe } from "effect/Function"
 import * as O from "effect/Option"
@@ -194,7 +194,10 @@ export const operandCodec = (type: PropertyType): S.Codec<unknown, ScalarValue> 
 // Selector -> the type it addresses
 // -----------------------------------------------------------------------------
 
-const structFieldType = (type: PropertyType, field: StructFieldApiName): O.Option<PropertyType> =>
+const structFieldType: {
+  (field: StructFieldApiName): (type: PropertyType) => O.Option<PropertyType>
+  (type: PropertyType, field: StructFieldApiName): O.Option<PropertyType>
+} = dual(2, (type: PropertyType, field: StructFieldApiName): O.Option<PropertyType> =>
   PropertyType.matchOrElse(
     type,
     {
@@ -208,6 +211,7 @@ const structFieldType = (type: PropertyType, field: StructFieldApiName): O.Optio
     },
     O.none<PropertyType>
   )
+)
 
 const selectIn = (properties: Readonly<Record<PropertyApiName, PropertyDefinition>>) => {
   const select: (selector: PropertySelector) => O.Option<O.Option<PropertyType>> = PropertySelector.match({
@@ -249,13 +253,17 @@ export const selectedType: {
 
 // A struct field's value: a field that may be absent may be missing, null or `None`, and an `Option` is read through;
 // a required field is held to its type as it stands.
-const fieldConforms = (field: StructFieldType, raw: unknown): boolean =>
+const fieldConforms: {
+  (raw: unknown): (field: StructFieldType) => boolean
+  (field: StructFieldType, raw: unknown): boolean
+} = dual(2, (field: StructFieldType, raw: unknown): boolean =>
   field.presence === "Required"
     ? isValueOf(field.dataType)(raw)
     : O.match(O.isOption(raw) ? raw : P.isNullish(raw) ? O.none() : O.some(raw), {
         onNone: () => true,
         onSome: isValueOf(field.dataType)
       })
+)
 
 /**
  * Whether a value is of a property type all the way down: a scalar by its tag's guard, an array when every element

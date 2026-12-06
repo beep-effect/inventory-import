@@ -7,9 +7,11 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import { dual, pipe } from "effect/Function"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Str from "effect/String"
@@ -29,17 +31,23 @@ const dayPattern = /^(\d{4})-(\d{2})-(\d{2})$/
 // today's filter reads it (`startOfDay` and `endOfDay` set the local clock): each person filters by their own
 // calendar, and "today" is the day their clock says. Every instant below is made and read here, so another zone
 // changes this one place.
-const localInstant = (day: string, later: number, hours: number, minutes: number, seconds: number, ms: number) =>
-  O.flatMap(O.fromNullishOr(dayPattern.exec(day)), (match) => {
-    const [, year, month, date] = A.map(match, Number)
-    if (year === undefined || month === undefined || date === undefined) return O.none<DateTime.Utc>()
-    const made = DateTime.mutate(DateTime.makeUnsafe(0), (draft) => {
-      draft.setFullYear(year, month - 1, date + later)
-      draft.setHours(hours, minutes, seconds, ms)
+const localInstant: {
+  (later: number, hours: number, minutes: number, seconds: number, ms: number): (day: string) => O.Option<DateTime.Utc>
+  (day: string, later: number, hours: number, minutes: number, seconds: number, ms: number): O.Option<DateTime.Utc>
+} = dual(6, (day: string, later: number, hours: number, minutes: number, seconds: number, ms: number) =>
+  Str.match(day, dayPattern).pipe(
+    O.flatMap((match) => O.all([A.get(match, 1), A.get(match, 2), A.get(match, 3)])),
+    O.flatMap(([year, month, date]) => O.all([Num.parse(year), Num.parse(month), Num.parse(date)])),
+    O.flatMap(([year, month, date]) => {
+      const made = DateTime.mutate(DateTime.makeUnsafe(0), (draft) => {
+        draft.setFullYear(year, month - 1, date + later)
+        draft.setHours(hours, minutes, seconds, ms)
+      })
+      // A day the month does not have rolls into the next month.
+      return later === 0 && dayOf(made) !== day ? O.none() : O.some(made)
     })
-    // A day that does not exist ("2024-02-30") rolls into the next month: it is not a day.
-    return later === 0 && dayOf(made) !== day ? O.none() : O.some(made)
-  })
+  )
+)
 
 const startOf = (day: string) => localInstant(day, 0, 0, 0, 0, 0)
 const endOf = (day: string) => localInstant(day, 0, 23, 59, 59, 999)
@@ -72,6 +80,44 @@ export const holdsInstants = (column: { readonly property: PropertyDescription }
   PropertyType.guards.Timestamp(column.property.definition.dataType)
 
 /**
+ * The first and the last instant of a run of days in the reader's zone.
+ *
+ * @category models
+ */
+export interface InstantSpan {
+  readonly start: DateTime.Utc
+  readonly end: DateTime.Utc
+}
+
+/**
+ * The instants a run of days covers in the reader's zone, from the start of its first day to the end of its last:
+ * none for a text that is not a day, or a run that ends before it starts.
+ *
+ * @category converting
+ */
+export const instantsOfDays: {
+  (to: string): (from: string) => O.Option<InstantSpan>
+  (from: string, to: string): O.Option<InstantSpan>
+} = dual(2, (from: string, to: string): O.Option<InstantSpan> =>
+  startOf(from).pipe(
+    O.zipWith(endOf(to), (start, end): InstantSpan => ({ start, end })),
+    O.filter(({ start, end }) => DateTime.toEpochMillis(start) <= DateTime.toEpochMillis(end))
+  )
+)
+
+/**
+ * The port's filter keeping a column of instants within a span: on or after its start and on or before its end.
+ *
+ * @category converting
+ */
+export const betweenInstants: {
+  (span: InstantSpan): (property: PropertyApiName) => ObjectFilter
+  (property: PropertyApiName, span: InstantSpan): ObjectFilter
+} = dual(2, (property: PropertyApiName, span: InstantSpan): ObjectFilter =>
+  Filter.every([Filter.gte(property, iso(span.start)), Filter.lte(property, iso(span.end))])
+)
+
+/**
  * The port's filter for a day picked against a column of instants, or none for a comparison a day does not drive or
  * a text that is not a day (a range needs both, in order).
  *
@@ -87,11 +133,25 @@ export const instantFilterOfDays: {
     const isDay = (start: DateTime.Utc) => (next: DateTime.Utc) =>
       Filter.every([Filter.gte(property, iso(start)), Filter.lt(property, iso(next))])
     const on = (day: string) => O.zipWith(startOf(day), nextStartOf(day), (start, next) => isDay(start)(next))
-    const bound = (
-      instant: (day: string) => O.Option<DateTime.Utc>,
-      leaf: (property: PropertyApiName, operand: string) => ObjectFilter
-    ) =>
-      first.pipe(O.flatMap(instant), O.map(at => leaf(property, iso(at))))
+    const bound: {
+      (
+        leaf: (property: PropertyApiName, operand: string) => ObjectFilter
+      ): (instant: (day: string) => O.Option<DateTime.Utc>) => O.Option<ObjectFilter>
+      (
+        instant: (day: string) => O.Option<DateTime.Utc>,
+        leaf: (property: PropertyApiName, operand: string) => ObjectFilter
+      ): O.Option<ObjectFilter>
+    } = dual(
+      2,
+      (
+        instant: (day: string) => O.Option<DateTime.Utc>,
+        leaf: (property: PropertyApiName, operand: string) => ObjectFilter
+      ) =>
+        first.pipe(
+          O.flatMap(instant),
+          O.map((at) => leaf(property, iso(at)))
+        )
+    )
     return ConditionOperator.matchOrElse(
       operator,
       {
@@ -102,7 +162,10 @@ export const instantFilterOfDays: {
         Lte: () => bound(endOf, Filter.lte),
         Gt: () => bound(endOf, Filter.gt),
         Between: () =>
-          first.pipe(O.flatMap(startOf), O.zipWith(A.get(days, 1).pipe(O.filter(Str.isNonEmpty), O.flatMap(endOf)), (start, end) => ({ start, end })), O.filter(({ start, end }) => DateTime.toEpochMillis(start) <= DateTime.toEpochMillis(end)), O.map(({ start, end }) => Filter.every([Filter.gte(property, iso(start)), Filter.lte(property, iso(end))])))
+          O.all([first, O.filter(A.get(days, 1), Str.isNonEmpty)]).pipe(
+            O.flatMap(([from, to]) => instantsOfDays(from, to)),
+            O.map((span) => betweenInstants(property, span))
+          )
       },
       () => O.none<ObjectFilter>()
     )
@@ -137,29 +200,45 @@ const endsDay = boundsDay(endOf)
  *
  * @category rules
  */
-export const daysOfInstantFilter = (
-  filter: ObjectFilter
-): O.Option<RowDraft> => {
-  const leaf = (
-    operator: ConditionOperator,
-    found: Filter.PropertyFilter & { readonly value: unknown },
-    day: (value: unknown) => O.Option<string>
-  ): O.Option<RowDraft> =>
-    O.flatMap(nameOf(found), (property) => O.map(day(found.value), (text) => ({ property, operator, texts: A.of(text) })))
+export const daysOfInstantFilter = (filter: ObjectFilter): O.Option<RowDraft> => {
+  const leaf: {
+    (
+      found: Filter.PropertyFilter & { readonly value: unknown },
+      day: (value: unknown) => O.Option<string>
+    ): (operator: ConditionOperator) => O.Option<RowDraft>
+    (
+      operator: ConditionOperator,
+      found: Filter.PropertyFilter & { readonly value: unknown },
+      day: (value: unknown) => O.Option<string>
+    ): O.Option<RowDraft>
+  } = dual(
+    3,
+    (
+      operator: ConditionOperator,
+      found: Filter.PropertyFilter & { readonly value: unknown },
+      day: (value: unknown) => O.Option<string>
+    ): O.Option<RowDraft> =>
+      O.flatMap(nameOf(found), (property) =>
+        O.map(day(found.value), (text) => ({ property, operator, texts: A.of(text) }))
+      )
+  )
   // "is" a day: from its start to the start of the next; "between": from a start to an end.
   const range = (filters: ReadonlyArray<ObjectFilter>): O.Option<RowDraft> => {
-    const [low, high] = filters
-    if (filters.length !== 2 || low === undefined || high === undefined || !Filter.ObjectFilter.guards.Gte(low)) {
-      return O.none()
-    }
-    const onLow = (property: PropertyApiName) => (other: Filter.PropertyFilter) =>
-      O.contains(nameOf(other), property)
+    if (filters.length !== 2) return O.none()
+    const pair = O.all([A.head(filters), A.get(filters, 1)])
+    if (O.isNone(pair)) return O.none()
+    const [low, high] = pair.value
+    if (!Filter.ObjectFilter.guards.Gte(low)) return O.none()
+    const onLow = (property: PropertyApiName) => (other: Filter.PropertyFilter) => O.contains(nameOf(other), property)
     return O.flatMap(nameOf(low), (property) =>
       O.flatMap(startsDay(low.value), (from) => {
         if (Filter.ObjectFilter.guards.Lt(high) && onLow(property)(high)) {
           return O.flatMap(startsDay(high.value), (next) =>
             O.flatMap(nextStartOf(from), (expected) =>
-              startOf(next).pipe(O.filter(found => DateTime.toEpochMillis(found) === DateTime.toEpochMillis(expected)), O.map((): RowDraft => ({ property, operator: "Is", texts: A.of(from) })))
+              startOf(next).pipe(
+                O.filter((found) => DateTime.toEpochMillis(found) === DateTime.toEpochMillis(expected)),
+                O.map((): RowDraft => ({ property, operator: "Is", texts: A.of(from) }))
+              )
             )
           )
         }
@@ -180,7 +259,10 @@ export const daysOfInstantFilter = (
       And: ({ filters }) => range(filters),
       Not: ({ filter: inner }) =>
         Filter.ObjectFilter.guards.And(inner)
-          ? range(inner.filters).pipe(O.filter(read => ConditionOperator.is.Is(read.operator)), O.map((read): RowDraft => ({ ...read, operator: "IsNot" })))
+          ? range(inner.filters).pipe(
+              O.filter((read) => ConditionOperator.is.Is(read.operator)),
+              O.map((read): RowDraft => ({ ...read, operator: "IsNot" }))
+            )
           : O.none()
     },
     () => O.none()

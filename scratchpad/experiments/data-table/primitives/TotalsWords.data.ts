@@ -5,6 +5,7 @@
  *
  * @packageDocumentation
  */
+
 import type { PropertyMetricKind } from "../core/Aggregation/Aggregation.model.ts"
 import type { Calculation } from "../table/Totals.ts"
 

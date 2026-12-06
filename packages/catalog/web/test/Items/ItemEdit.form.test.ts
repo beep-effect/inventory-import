@@ -19,6 +19,8 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
+import { UnknownValue } from "@beep/schema/Wire"
+
 import { ItemEdit, maxDescriptionLength } from "@inventory/catalog-contract/Item/Item.read"
 import { maxAisleLabelLength } from "@inventory/catalog-contract/Item/values/AisleLabel.value"
 import { Count } from "@inventory/catalog-contract/Item/values/Count.value"
@@ -48,7 +50,7 @@ import { sha256 } from "../support/promised.ts"
 const fingerprint = Effect.fnUntraced(function* (
   verdicts: ReadonlyArray<unknown>
 ): Effect.fn.Return<string, S.SchemaError | DigestFailed> {
-  const json = yield* S.encodeEffect(S.fromJsonString(S.Unknown))(verdicts)
+  const json = yield* UnknownValue.FromJson.encodeEffect(verdicts)
   const bytes = new TextEncoder().encode(json)
   const digest = yield* sha256(bytes)
   return A.join(
@@ -144,7 +146,6 @@ const sweep: ReadonlyArray<ItemBoxes.Encoded> = A.flatMap([good, bad], (base) =>
 ])
 
 /** The edit on the wire, as the browser's client sends it. */
-const onTheWire = S.encodeEffect(ItemEdit)
 
 describe("the item form against the recorded reader verdicts", () => {
   it.effect(
@@ -160,7 +161,7 @@ describe("the item form against the recorded reader verdicts", () => {
             },
             onSuccess: (edited) =>
               // The aisle label came after the fingerprint: it is left out of it and asserted on its own below.
-              onTheWire(ItemEdit.make({ ...edited, revision })).pipe(
+              ItemEdit.encodeEffect(ItemEdit.make({ ...edited, revision })).pipe(
                 Effect.map((wire) => ["edit", Struct.omit(wire, ["aisleLabel"])])
               )
           })
@@ -254,8 +255,8 @@ describe("a stored item's boxes against formOf", () => {
         Effect.fnUntraced(function* (item): Effect.fn.Return<void, S.SchemaError | Problems> {
           const boxes = yield* boxesOf(item)
           const edited = yield* Effect.fromResult(itemEditForm.read(boxes))
-          const back = yield* onTheWire(ItemEdit.make({ ...edited, revision }))
-          const asStored = yield* onTheWire(ItemEdit.make({ ...item, revision }))
+          const back = yield* ItemEdit.encodeEffect(ItemEdit.make({ ...edited, revision }))
+          const asStored = yield* ItemEdit.encodeEffect(ItemEdit.make({ ...item, revision }))
           expect(back).toEqual(asStored)
         }),
         { concurrency: 1, discard: true }
@@ -295,14 +296,14 @@ describe("the item form's sentences", () => {
         Effect.fnUntraced(function* (aisleLabel): Effect.fn.Return<void, S.SchemaError | Problems> {
           const edited = yield* Effect.fromResult(itemEditForm.read({ ...good, aisleLabel }))
           expect(edited.aisleLabel).toEqual(O.none())
-          const sent = yield* onTheWire(ItemEdit.make({ ...edited, revision: 1 }))
+          const sent = yield* ItemEdit.encodeEffect(ItemEdit.make({ ...edited, revision: 1 }))
           expect(sent.aisleLabel).toBeNull()
         }),
         { discard: true }
       )
       const edited = yield* Effect.fromResult(itemEditForm.read({ ...good, aisleLabel: "  A3  " }))
       expect(edited.aisleLabel).toEqual(O.some("A3"))
-      const sent = yield* onTheWire(ItemEdit.make({ ...edited, revision: 1 }))
+      const sent = yield* ItemEdit.encodeEffect(ItemEdit.make({ ...edited, revision: 1 }))
       expect(sent.aisleLabel).toBe("A3")
     })
   )
@@ -341,7 +342,7 @@ describe("the item form's sentences", () => {
       const edited = yield* Effect.fromResult(
         itemEditForm.read({ ...good, description: Str.repeat(maxDescriptionLength)("x") })
       )
-      const sent = yield* onTheWire(ItemEdit.make({ ...edited, revision: 1 }))
+      const sent = yield* ItemEdit.encodeEffect(ItemEdit.make({ ...edited, revision: 1 }))
       expect(sent.name).toBe("Steel Coil")
     })
   )
@@ -358,7 +359,7 @@ it.effect(
       seed: 42,
       count: 40
     })
-    expect(A.every(quantities, S.is(Count))).toBe(true)
+    expect(A.every(quantities, Count.is)).toBe(true)
     expect(A.every(reorder, S.is(S.Option(Count)))).toBe(true)
   })
 )

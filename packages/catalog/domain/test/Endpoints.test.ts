@@ -45,8 +45,7 @@ import { englishSuggestionLine } from "@inventory/catalog-contract/Import/Sugges
 import { ProposalReading } from "@inventory/catalog-contract/Import/values/Proposal.value"
 import { ProposalEvidence } from "@inventory/catalog-contract/Import/values/ProposalEvidence.value"
 import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
-import type { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { SuggestionAnswer } from "@inventory/catalog-contract/Import/values/SuggestionAnswer.value"
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
@@ -124,7 +123,7 @@ const landed = Effect.fnUntraced(function* (input: {
   readonly row: string
   readonly decision: RowDecision
 }): Effect.fn.Return<void> {
-  const json = yield* S.encodeEffect(FlagsText)(input.decision).pipe(Effect.orDie)
+  const json = yield* FlagsText.encodeEffect(input.decision).pipe(Effect.orDie)
   yield* Ref.update(input.memory, (state) => ({
     ...state,
     drafts: A.map(state.drafts, (entry) => {
@@ -424,7 +423,7 @@ describe("an import, over the twins", () => {
                 ...confirmPress(),
                 revision: second.revision,
                 madeOn: { "row-2": second.revision },
-                set: { "row-2": decisionFromFlags({ stored: "Replace" }) },
+                set: { "row-2": RowDecision.fromFlags({ stored: "Replace" }) },
                 clear: []
               },
               { disableChecks: true }
@@ -570,7 +569,7 @@ layer(Layer.provideMerge(instrumentedImports, App))("sparse import details", (it
               memory,
               id,
               row: "row-5",
-              decision: decisionFromFlags({ edits: { name: `Copper Plate ${call}` } })
+              decision: RowDecision.fromFlags({ edits: { name: `Copper Plate ${call}` } })
             })
           }
           return yield* inner.decisions(id, organizationId)
@@ -865,7 +864,7 @@ layer(withCrypto(catalogMemory))("items pages", (it) => {
         ["1", "AAA-0002"],
         ["2", "AAA-0001"]
       ] as const) {
-        const query = yield* S.decodeEffect(ItemQueryParams)({
+        const query = yield* ItemQueryParams.decodeEffect({
           page,
           perPage: "1",
           sort: '[{"id":"name","desc":true}]',
@@ -883,7 +882,7 @@ layer(withCrypto(catalogMemory))("items pages", (it) => {
         ["and", "", []],
         ["or", "Oak", ["AAA-0001"]]
       ] as const) {
-        const query = yield* S.decodeEffect(ItemQueryParams)({
+        const query = yield* ItemQueryParams.decodeEffect({
           page: "1",
           perPage: "10",
           sort: '[{"id":"sku","desc":false}]',
@@ -1012,8 +1011,8 @@ layer(Layer.fresh(App))("decision history after take-back", (it) => {
               revision: view.revision,
               madeOn: { "row-2": view.revision, "row-3": view.revision },
               set: {
-                "row-2": decisionFromFlags({ accepted: ["name"] }),
-                "row-3": decisionFromFlags({ edits: { name: "Steel Bolt, large" } })
+                "row-2": RowDecision.fromFlags({ accepted: ["name"] }),
+                "row-3": RowDecision.fromFlags({ edits: { name: "Steel Bolt, large" } })
               },
               clear: []
             },
@@ -1249,7 +1248,7 @@ describe("a confirm another write overtakes after the handler checked its revisi
           write: ConfirmWrite
         ): Effect.fn.Return<Confirmed, StorageUnavailable> {
           if (!(yield* Ref.getAndSet(raced, true))) {
-            yield* landed({ memory, id: write.draft, row: "row-2", decision: decisionFromFlags({ out: true }) })
+            yield* landed({ memory, id: write.draft, row: "row-2", decision: RowDecision.fromFlags({ out: true }) })
           }
           return yield* inner.commit(write)
         })
@@ -1268,7 +1267,7 @@ describe("a confirm another write overtakes after the handler checked its revisi
             })
             .pipe(as(marcus))
         )
-        expect(S.is(DraftMoved)(refused) ? refused.revision : refused).toBe(view.revision + 1)
+        expect(DraftMoved.is(refused) ? refused.revision : refused).toBe(view.revision + 1)
         // Nothing of the confirm: no item, the import still open with Dana's decision, no line for an import.
         const stored = yield* items.list().pipe(as(marcus))
         const still = yield* imports.get({ query: { row: [] }, params }).pipe(as(marcus))
@@ -1314,7 +1313,7 @@ describe("a revision the draft has not reached", () => {
             })
             .pipe(as(marcus))
         )
-        assertTrue(S.is(RevisionAhead)(confirm))
+        assertTrue(RevisionAhead.is(confirm))
         const still = yield* imports.get({ query: { row: [] }, params }).pipe(as(marcus))
         expect([still.status, still.revision, R.keys(still.decisions)]).toEqual(["Open", view.revision, []])
       })

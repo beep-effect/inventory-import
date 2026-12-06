@@ -5,19 +5,20 @@
  */
 
 import * as Effect from "effect/Effect"
-import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Atom from "effect/reactivity/Atom"
 
 import { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
+import { withStatics } from "@beep/schema/SchemaUtils"
+import { UnknownValue } from "@beep/schema/Wire"
 
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { request } from "@inventory/client/Http.browser"
 import { UserId } from "@inventory/kernel/Ids"
 
+import { $I } from "../internal/identity.ts"
 import { refreshSession } from "./Session.atoms.ts"
 
-const refused = () => BetterAuthRefused.make({ status: O.none(), sentence: O.none() })
 const load = (input: { readonly path: string; readonly init: RequestInit }) =>
   request("/api/auth/browser-accounts/" + input.path, {
     ...input.init,
@@ -26,27 +27,59 @@ const load = (input: { readonly path: string; readonly init: RequestInit }) =>
     redirect: "error",
     referrerPolicy: "same-origin"
   }).pipe(
-    Effect.mapError(refused),
+    Effect.mapError(BetterAuthRefused.unanswered),
     Effect.flatMap((response) =>
       response.ok
-        ? Effect.tryPromise({ try: () => response.text(), catch: refused }).pipe(
-            Effect.flatMap(S.decodeUnknownEffect(S.fromJsonString(S.Unknown)))
+        ? Effect.tryPromise({ try: () => response.text(), catch: BetterAuthRefused.unanswered }).pipe(
+            Effect.flatMap(UnknownValue.FromJson.decodeUnknownEffect)
           )
-        : Effect.fail(refused())
+        : Effect.fail(BetterAuthRefused.unanswered())
     )
   )
-const decodeList = S.decodeUnknownEffect(
+class BrowserAccountsAnswer extends S.Opaque<BrowserAccountsAnswer, { readonly brand: unique symbol }>()(
   S.Struct({
     current: UserId,
     accounts: S.Array(S.Struct({ id: UserId, name: S.String, email: AccountEmail }))
-  })
-)
-const currentBody = S.fromJsonString(S.Struct({ current: UserId }))
-const selectionBody = S.fromJsonString(S.Struct({ current: UserId, account: UserId }))
-const accepted = S.decodeUnknownEffect(S.Struct({ status: S.Literal(true) }))
+  }).pipe(
+    $I.annotate("BrowserAccountsAnswer", {
+      description: "The active account and the accounts remembered in this browser"
+    })
+  )
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
+}
+
+class RememberAccount extends S.Opaque<RememberAccount, { readonly brand: unique symbol }>()(
+  S.Struct({ current: UserId }).pipe(
+    $I.annotate("RememberAccount", { description: "An account to remember on this browser" })
+  )
+) {
+  static readonly FromJson = S.fromJsonString(this).pipe(
+    withStatics((wire) => ({ encodeUnknownEffect: S.encodeUnknownEffect(wire) }))
+  )
+}
+
+class SelectAccount extends S.Opaque<SelectAccount, { readonly brand: unique symbol }>()(
+  S.Struct({ current: UserId, account: UserId }).pipe(
+    $I.annotate("SelectAccount", { description: "The active account and the remembered account to change" })
+  )
+) {
+  static readonly FromJson = S.fromJsonString(this).pipe(
+    withStatics((wire) => ({ encodeUnknownEffect: S.encodeUnknownEffect(wire) }))
+  )
+}
+
+class BrowserAccountAccepted extends S.Opaque<BrowserAccountAccepted, { readonly brand: unique symbol }>()(
+  S.Struct({ status: S.Literal(true) }).pipe(
+    $I.annotate("BrowserAccountAccepted", { description: "Confirmation that the browser account operation succeeded" })
+  )
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
+}
+
 const post = (path: string) => (body: string) =>
   load({ path, init: { method: "POST", body, headers: { "content-type": "application/json" } } }).pipe(
-    Effect.flatMap(accepted)
+    Effect.flatMap(BrowserAccountAccepted.decodeUnknownEffect)
   )
 
 /**
@@ -62,7 +95,7 @@ export const browserAccountsOpen = Atom.make(false)
  * @category constants
  */
 export const browserAccounts = Atom.make(
-  load({ path: "list", init: { method: "GET" } }).pipe(Effect.flatMap(decodeList))
+  load({ path: "list", init: { method: "GET" } }).pipe(Effect.flatMap(BrowserAccountsAnswer.decodeUnknownEffect))
 )
 
 /**
@@ -71,7 +104,7 @@ export const browserAccounts = Atom.make(
  * @category constants
  */
 export const rememberAccount = Atom.fn((current: UserId) =>
-  S.encodeEffect(currentBody)({ current }).pipe(Effect.flatMap(post("remember")))
+  RememberAccount.FromJson.encodeUnknownEffect({ current }).pipe(Effect.flatMap(post("remember")))
 )
 
 /**
@@ -88,7 +121,7 @@ export const changeBrowserAccount = Atom.fn(
     },
     get
   ) =>
-    S.encodeEffect(selectionBody)({ current: input.current, account: input.account }).pipe(
+    SelectAccount.FromJson.encodeUnknownEffect({ current: input.current, account: input.account }).pipe(
       Effect.flatMap(post(input.path)),
       Effect.tap(() =>
         Effect.sync(() => {
@@ -98,4 +131,44 @@ export const changeBrowserAccount = Atom.fn(
         })
       )
     )
+)
+
+const decodeRemaining = S.decodeUnknownEffect(
+  S.Struct({ accounts: S.Array(S.Struct({ id: UserId, name: S.String, email: AccountEmail })) })
+)
+class ContinueAccount extends S.Opaque<ContinueAccount, { readonly brand: unique symbol }>()(
+  S.Struct({ account: UserId }).pipe(
+    $I.annotate("ContinueAccount", { description: "The account a browser continues with after a session ends" })
+  )
+) {
+  static readonly FromJson = S.fromJsonString(this).pipe(
+    withStatics((wire) => ({ encodeUnknownEffect: S.encodeUnknownEffect(wire) }))
+  )
+}
+
+/**
+ * Accounts still signed in on this browser after the active one's session ended. Empty while an account is active.
+ *
+ * @category constants
+ */
+export const remainingAccounts = Atom.make(
+  load({ path: "remaining", init: { method: "GET" } }).pipe(Effect.flatMap(decodeRemaining))
+)
+
+/**
+ * Open the account someone chose on the signed-out page, then ask who is signed in again.
+ *
+ * @category constants
+ */
+export const continueAsAccount = Atom.fn((account: UserId, get) =>
+  ContinueAccount.FromJson.encodeUnknownEffect({ account }).pipe(
+    Effect.flatMap(post("continue")),
+    Effect.tap(() =>
+      Effect.sync(() => {
+        get.refresh(remainingAccounts)
+        get.refresh(browserAccounts)
+        get.set(refreshSession, undefined)
+      })
+    )
+  )
 )

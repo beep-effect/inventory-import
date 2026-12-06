@@ -21,6 +21,7 @@ import type * as Headers from "effect/http/Headers"
 import type { NotSignedIn } from "./AccessError.errors.ts"
 import { Member } from "./Member.schema.ts"
 import type { StorageUnavailable } from "./Storage.errors.ts"
+import { DisplayName } from "./Text.schema.ts"
 import { $I } from "./internal/identity.ts"
 
 /** The most time a session verdict may be trusted. */
@@ -52,7 +53,13 @@ const trustedFor = Duration.minutes(1)
  * })
  * const at = DateTime.makeUnsafe("2026-11-27T09:00:00.000Z")
  *
- * const verdict = SessionVerdict.judged({ member: dana, at, sessionEnds: O.none() })
+ * const verdict = SessionVerdict.judged({
+ *   member: dana,
+ *   at,
+ *   sessionEnds: O.none(),
+ *   operator: false,
+ *   impersonator: O.none()
+ * })
  * DateTime.formatIso(verdict.until) // => "2026-11-27T09:01:00.000Z"
  * ```
  *
@@ -61,6 +68,18 @@ const trustedFor = Duration.minutes(1)
 export class SessionVerdict extends S.Opaque<SessionVerdict, { readonly brand: unique symbol }>()(
   S.Struct({
     member: S.suspend(() => Member).pipe(S.annotateKey({ description: "The member the request acts as" })),
+    operator: S.Boolean.pipe(
+      S.annotateKey({
+        description:
+          "Whether the signed-in account is on the named operator list. Those accounts cannot change memberships"
+      })
+    ),
+    impersonator: DisplayName.pipe(
+      S.annotateKey({
+        description: "The operator signed in as this person. None: the person signed in themselves"
+      }),
+      S.OptionFromNullOr
+    ),
     until: S.DateTimeUtc.pipe(
       S.annotateKey({
         description:
@@ -82,10 +101,14 @@ export class SessionVerdict extends S.Opaque<SessionVerdict, { readonly brand: u
     readonly member: Member
     readonly at: DateTime.Utc
     readonly sessionEnds: O.Option<DateTime.Utc>
+    readonly operator: boolean
+    readonly impersonator: O.Option<DisplayName>
   }): SessionVerdict => {
     const atMost = DateTime.addDuration(made.at, trustedFor)
     return SessionVerdict.make({
       member: made.member,
+      operator: made.operator,
+      impersonator: made.impersonator,
       until: O.match(made.sessionEnds, { onNone: () => atMost, onSome: (end) => DateTime.min(end, atMost) })
     })
   }
@@ -95,6 +118,9 @@ export class SessionVerdict extends S.Opaque<SessionVerdict, { readonly brand: u
    * email.
    */
   static readonly annotations = (verdict: SessionVerdict) => Member.annotations(verdict.member)
+
+  static readonly decodeEffect = S.decodeEffect(this)
+  static readonly encodeEffect = S.encodeEffect(this)
 }
 
 export declare namespace SessionVerdict {
@@ -105,6 +131,8 @@ export declare namespace SessionVerdict {
    */
   export interface Encoded {
     readonly member: Member.Encoded
+    readonly operator: boolean
+    readonly impersonator: DisplayName.Encoded | null
     readonly until: DateTime.Utc
   }
 }

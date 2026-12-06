@@ -89,6 +89,7 @@ export declare namespace FailedWrite {
           readonly actionLabel?: string
           readonly detail: string
           readonly agent: string | null
+          readonly operator: string | null
           readonly reference: string | null
           readonly createdAt: string
         }
@@ -106,6 +107,7 @@ export declare namespace FailedWrite {
           readonly actionLabel?: string
           readonly detail: string
           readonly agent: string | null
+          readonly operator: string | null
           readonly reference: string | null
           readonly createdAt: string
         }

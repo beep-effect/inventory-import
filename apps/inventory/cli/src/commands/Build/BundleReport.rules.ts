@@ -15,6 +15,8 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
+
 import { CommandFailed } from "../../Cli.errors.ts"
 
 /** The parts of `rollup-plugin-visualizer`'s raw data the report reads; the rest of the file is ignored. */
@@ -37,7 +39,7 @@ const VisualizerData = S.fromJsonString(
       }).pipe(S.encodeKeys({ rendered: "renderedLength", brotli: "brotliLength" }))
     ).pipe(S.annotateKey({ description: "Every part of a module in a chunk, by its id, read as its sizes" }))
   })
-)
+).pipe(withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema) })))
 
 /** Bytes rendered and bytes after brotli. */
 interface Sizes {
@@ -69,10 +71,7 @@ export const bundleFolder = ".scratch/bundle"
 export const treemapLine = "Treemap: .scratch/bundle/client.html"
 
 /**
- * Bytes in kilobytes, one decimal.
- *
- * @example
- * kb(2048) // "2.0 kB"
+ * Bytes in kilobytes, one decimal: 2048 bytes read "2.0 kB".
  *
  * @category rules
  */
@@ -81,9 +80,10 @@ export const kb = (bytes: number): string => `${(bytes / 1024).toFixed(1)} kB`
 /**
  * Groups a module by its package name or by the first two folders beneath the app source root.
  *
- * @example
- * ownerOf("/repo/node_modules/@tanstack/react-table/build/index.js") // "@tanstack/react-table"
- * ownerOf("/repo/apps/inventory/src/web/Activity/ActivityPage.screen.tsx") // "src/web/Activity"
+ * **Details**
+ *
+ * A module under `node_modules` is grouped by its package, a scoped one such as `@tanstack/react-table` by both
+ * parts. A module of the app's own source is grouped by its first two folders, such as the web's `Activity` folder.
  *
  * @category rules
  */
@@ -132,7 +132,7 @@ export const reportLines = Effect.fn("build.reportLines")(function* (input: {
   readonly text: string
   readonly filter: string
 }): Effect.fn.Return<ReadonlyArray<string>, CommandFailed> {
-  const data = yield* S.decodeEffect(VisualizerData)(input.text).pipe(
+  const data = yield* VisualizerData.decodeEffect(input.text).pipe(
     Effect.mapError((cause) =>
       CommandFailed.make({
         file: bundleFolder,

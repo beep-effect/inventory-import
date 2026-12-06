@@ -238,7 +238,9 @@ export class ItemBoxes extends S.Opaque<ItemBoxes, { readonly brand: unique symb
     discontinuedOn: DiscontinuedField.annotateKey({ description: "The discontinued date, blank for none" }),
     aisleLabel: AisleLabelField.annotateKey({ description: "The aisle label, blank for none" })
   }).pipe($I.annotate("ItemBoxes", { description: "The item editor's boxes, each read as the import reads a cell" }))
-) {}
+) {
+  static readonly encodeResult = S.encodeResult(this)
+}
 
 export declare namespace ItemBoxes {
   /**
@@ -367,7 +369,7 @@ export const itemAcross = [
  * @category converting
  */
 export const encodeBoxesOf = (item: StoredItem): Result.Result<ItemBoxes.Encoded, S.SchemaError> =>
-  S.encodeResult(ItemBoxes)(
+  ItemBoxes.encodeResult(
     ItemBoxes.make({
       name: item.name,
       description: item.description,

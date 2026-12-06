@@ -27,8 +27,8 @@ import { DocLinkResolution, DocModel } from "@beep/doc-model/DocModel.schema"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo, toolAnswer } from "../src/Repo.service.ts"
-import { DocExtractorLive } from "../src/commands/Docs/DocExtract.service.ts"
-import { ModelFinding, docsModel, modelSentence } from "../src/commands/Docs/DocModel.task.ts"
+import { DocExtractor, DocExtractorLive } from "../src/commands/Docs/DocExtract.service.ts"
+import { ModelFinding, docsModel } from "../src/commands/Docs/DocModel.task.ts"
 import { inTree, json, onMain, repoRunLayer } from "./support/tree.ts"
 
 const shapes = `/**
@@ -298,7 +298,49 @@ const { Resolved, Unresolved } = DocLinkResolution.cases
 const byName = (apis: ReadonlyArray<DocApi.Encoded>) => (apiName: string) =>
   O.getOrThrow(A.findFirst(apis, (api) => api.apiName === apiName && api.moduleName === "@fixture/docs/Shapes"))
 
+const uses = 'import { EventEmitter } from "events"\nexport const made = (): unknown => EventEmitter\n'
+
+/** One repository at `prefix`, whose package imports an untyped package found only above every repository's root. */
+const placed = (prefix: string) => ({
+  "node_modules/events/package.json": json({ name: "events", version: "3.3.0", main: "events.js" }),
+  [`${prefix}/package.json`]: json({ name: "root", workspaces: ["packages/*"] }),
+  [`${prefix}/tsconfig.base.json`]: json({ compilerOptions }),
+  [`${prefix}/packages/fixture/package.json`]: json({ name: "@fixture/docs", type: "module" }),
+  [`${prefix}/packages/fixture/tsconfig.json`]: json({ extends: "../../tsconfig.base.json", include: ["src"] }),
+  [`${prefix}/packages/fixture/src/Uses.ts`]: uses
+})
+
+/** The fixture package's inputs' hash, in the repository at `prefix`. */
+const hashAt = (prefix: string) =>
+  inTree(
+    placed(prefix),
+    Effect.gen(function* () {
+      yield* onMain()
+      const extractor = yield* Layer.build(DocExtractorLive)
+      return yield* Effect.gen(function* () {
+        const docs = yield* DocExtractor
+        const packages = yield* docs.packages
+        const workspaceHash = yield* docs.workspaceHash(packages)
+        return yield* docs.inputHash({
+          packages: A.filter(packages, (pkg) => pkg.dir === "packages/fixture"),
+          workspaceHash
+        })
+      }).pipe(Effect.provideContext(extractor))
+    }),
+    prefix
+  )
+
 describe("docs model", () => {
+  it.effect(
+    "hashes the same commit the same wherever its checkout is, and nothing above its root",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const shallow = yield* hashAt("near")
+      const deep = yield* hashAt("far/down/the/tree")
+      expect(deep).toBe(shallow)
+    }),
+    { timeout: 60_000 }
+  )
+
   it.effect(
     "reuses the workspace and package fingerprints prepared by the model task graph",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError> {
@@ -319,7 +361,7 @@ describe("docs model", () => {
           yield* docsModel(consume).pipe(Effect.provideContext(extractor))
           const modelPath = repo.join(repo.cwd, ".data/docs/model.json")
           const stagedText = yield* repo.text(modelPath)
-          const staged = yield* S.decodeEffect(S.fromJsonString(DocModel))(stagedText)
+          const staged = yield* DocModel.FromJson.decodeEffect(stagedText)
           assertSome(staged.inputHash, hash)
           yield* docsModel(local).pipe(Effect.provideContext(extractor))
           const directText = yield* repo.text(modelPath)
@@ -378,8 +420,8 @@ describe("docs model", () => {
     "reads each form of export of a fixture package into a model that decodes",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError> {
       const { findings, text, kit } = yield* extracted
-      const model = yield* S.decodeEffect(S.fromJsonString(DocModel))(text)
-      const encoded = yield* S.encodeEffect(DocModel)(model)
+      const model = yield* DocModel.FromJson.decodeEffect(text)
+      const encoded = yield* DocModel.encodeEffect(model)
       const api = byName(encoded.apis)
 
       expect(A.map(encoded.modules, (module) => module.moduleName)).toEqual([
@@ -458,7 +500,7 @@ describe("docs model", () => {
 
       // A link to a name nothing declares is listed, with its line.
       expect(api("origin").links[0]?.resolution).toEqual(Unresolved.make({ reason: "NotFound", candidates: [] }))
-      expect(A.map(A.drop(findings, 1), (finding) => modelSentence(finding).text)).toEqual([
+      expect(A.map(A.drop(findings, 1), (finding) => ModelFinding.modelSentence(finding).text)).toEqual([
         "  link resolves to no record  packages/fixture/src/Shapes.ts:46  {@link Missing}  no record of that name"
       ])
 
@@ -518,7 +560,7 @@ describe("docs model", () => {
       expect(api("Hidden").description.lead).toBe("The hidden value, passed on.")
 
       // A kit file held by its hash is no module of the model; the kit package's own file is.
-      const kitModel = yield* S.decodeEffect(S.fromJsonString(DocModel))(kit)
+      const kitModel = yield* DocModel.FromJson.decodeEffect(kit)
       expect(A.map(kitModel.modules, (module) => module.moduleName)).toEqual(["@fixture/kit/Local"])
 
       expect(api("Hidden").importable).toBe(true)

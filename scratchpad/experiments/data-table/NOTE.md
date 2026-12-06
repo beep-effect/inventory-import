@@ -17,7 +17,7 @@ Slice 2's own controls named below were deleted in step A; its pure rules stay.
 
 - `bun run beep scratch test data-table`: the port's core, the adapter, the kit and resolution, the formatting, and
   every sample row drawn through the derived table.
-- `bun run beep scratch check`: the type-checker with the Effect diagnostics. `table/Table.types.ts` holds the
+- `bun run beep scratch check`: the type-checker with the Effect diagnostics. `test/table/Table.types.ts` holds the
   type-level attacks (`@ts-expect-error` lines); only this check reads it.
 - `bun run beep scratch serve`, then open `/experiments/data-table/` at the address Vite prints (5273, or the next
   free port).
@@ -55,7 +55,7 @@ The layers, bottom up:
   no problems.
 - Every cell of every sample row draws: 155 rows of `items_messy.csv` give 1,373 cells shown and 22 blank, 25 rows of
   `items_clean.csv` give 222 shown and 3 blank, none missing and no mismatch in either. Every blank is in First
-  received on (`DataTable.test.ts`). Every value, an override's too, is held to its column's data type all the way
+  received on (`test/DataTable.test.ts`). Every value, an override's too, is held to its column's data type all the way
   down (`isValueOf`) before a cell receives it, so this covers every named column.
 - Where each column's cell comes from (`from.cell`): SKU, category and quantity on hand from property overrides,
   unit cost from its value type, every other column from its data type. First received on is from the data type too: its value type is only made
@@ -140,9 +140,9 @@ the ones still open are listed once, under "Still provisional" at the end.
 ### What was found
 
 - All 22 oracle queries (computed by hand over the 155 messy rows, outside the interpreter) agree on count, first three
-  and last SKU (`DataTable.oracle.test.ts`).
+  and last SKU (`test/DataTable.oracle.test.ts`).
 - The sample cannot prove the collator: its names sort the same by the locale collator and by code units. The
-  interpreter's fixtures prove it (`table/Interpret.test.ts`).
+  interpreter's fixtures prove it (`test/table/Interpret.test.ts`).
 - The design system's `TableSearch` component takes a TanStack table, which this is not. Its atoms (`BoxScope` from
   `@inventory/ui/TableSearch.atoms`) take a narrower shape, a `get`/`subscribe`/`setGlobalFilter` view of a search;
   `Search.runtime.ts` gives the query's search that shape through the registry, and `Search.component.tsx` draws the
@@ -315,7 +315,7 @@ Seen on screen after the fixes (1440x900, then 390x844), keyboard only where it 
   draws them on Qty on hand, Unit cost and First received, and the Today's tab draws today's own over the same rows
   (`reference/TodaysMenus.component.tsx`).
 - A code sorts by the words shown (`codeWordsOf`), and one matrix test of thirteen data types
-  (`table/FilterMenu.matrix.test.ts`): the comparisons offered, the leaves they write, and each leaf withheld, with why.
+  (`test/table/FilterMenu.matrix.test.ts`): the comparisons offered, the leaves they write, and each leaf withheld, with why.
 
 ### Seen on screen, 2026-12-04 (1440x900, `.scratch/shots/parity-B-*`)
 
@@ -526,7 +526,7 @@ Seen on screen after the fixes (1440x900, then 390x844), keyboard only where it 
 ### Seen on screen, 2026-12-04 (`.scratch/shots/build2-B-*`)
 
 The oracle is a throwaway script in the session scratchpad (never committed): Python's Decimal over the stored rows of
-the messy sample, apart from the engine. Its numbers are also written into `DataTable.totals.test.ts`, which compares
+the messy sample, apart from the engine. Its numbers are also written into `test/DataTable.totals.test.ts`, which compares
 every calculation of every column in four slices with them.
 
 - Derived, nothing chosen, 1440x900 light: the same headings, rows, widths and chrome as build A's screenshot, and the
@@ -567,7 +567,7 @@ every calculation of every column in four slices with them.
 - Which columns may group rows comes from the port's `allowedGroupings`, read by the data type's tag
   (`table/Group.rules.ts`, `groups`): every scalar type groups, a list and a group of fields never do (decision
   no-grouping-by-a-list-column). The kit now reads each type's groupings from the policy; one matrix test holds the
-  thirteen rows to it (`table/Group.matrix.test.ts`).
+  thirteen rows to it (`test/table/Group.matrix.test.ts`).
 - The tree (`groupTree`), pure: at each level a group for each value (and each unit beside it, PG1, decided:
   `decisions/2026-12-04-a-quantity-groups-by-its-value-and-unit.md`), Not set for the blank ones, in the column's own
   order (a code by the words shown) with Not set last; each group's count and the totals row's calculations over its
@@ -602,8 +602,8 @@ every calculation of every column in four slices with them.
 ### Seen on screen, 2026-12-04 (`.scratch/shots/build2-C-*`)
 
 The oracle is a throwaway script in the session scratchpad (never committed), Python over the stored rows of the messy
-sample; its group counts and subtotals are also written into `DataTable.groups.test.ts`, its range counts into
-`DataTable.relative.test.ts`.
+sample; its group counts and subtotals are also written into `test/DataTable.groups.test.ts`, its range counts into
+`test/DataTable.relative.test.ts`.
 
 - Derived, nothing chosen, 1440x900 light: the same headings, rows, widths and cell text as build B's screenshot, and a
   Group button between Filter and View. The added button makes the toolbar wrap at 1440: the search is alone on its row
@@ -742,7 +742,7 @@ experiment's `Day` ("a calendar day reads as written", "the day brand stays loca
 - Discontinued (`ItemsDerived.data.ts`) reads the stocking's instant through `catalogDayOf`. The Today's tab writes
   both days as main's Items cells do (`DateTime.formatIsoDateUtc`), sorts by that text, and its menus' calendar reads
   the instant's epoch milliseconds (`DateTime.toEpochMillis`, the same number `Date.parse` gave the text).
-- Tests: the 15 that failed pass with the oracle numbers unchanged; `kit/CatalogValueTypes.test.ts` holds that a day
+- Tests: the 15 that failed pass with the oracle numbers unchanged; `test/kit/CatalogValueTypes.test.ts` holds that a day
   reads as written with the zone set to America/Noronha (midnight UTC is 22:00 the evening before) and Europe/Moscow
   (03:00 that morning) in values, cells, an "is" filter and the order; that a day is found by identity under names no
   catalog field has; that an override gets the instant; that an instant not at midnight UTC draws as Mismatch; and that
@@ -837,7 +837,7 @@ experiment's `Day` ("a calendar day reads as written", "the day brand stays loca
   list Number, and its Timestamp no longer lists "Date and time, short" (its Asia/Tokyo variant stays). Qty on hand and
   Reorder point keep Number: their Default carries the unit.
 - The test that reads every choice now reads Default too, on Every type and on the Items table over the messy sample,
-  each with one more row received, discontinued and added at the moment it runs (`table/FormatChoice.matrix.test.ts`).
+  each with one more row received, discontinued and added at the moment it runs (`test/table/FormatChoice.matrix.test.ts`).
   What it holds: no two entries of a menu read the same for every value a column can hold. It does not hold for the
   Items data alone: no day there is within a day of today, so "Relative to today, within a day" reads as Date on First
   received and Discontinued, and as Date and time on Added, in all 155 rows.
@@ -849,7 +849,7 @@ experiment's `Day` ("a calendar day reads as written", "the day brand stays loca
   still shows that it falls back to the date.
 - The calendar's days on a column of instants are tested against the filter menu's own row (`rowFrom`, `queryOfRows`)
   on Every type's instant, and against the rows whose local day the platform's clock puts there
-  (`table/QueryEdit.test.ts`). The totals cell's test reads the visible text in order, a name drawn screen-reader-only
+  (`test/table/QueryEdit.test.ts`). The totals cell's test reads the visible text in order, a name drawn screen-reader-only
   or transparent not read, instead of class names. Today's columns moved to `reference/TodaysColumns.data.tsx`, where a
   test holds that Added sorts by time (Jan 2 before Jan 10) and that a card leaves off exactly what Derived draws as
   blank, row by row. The other four fixes of the second review (the Today's header's count, its skeleton and failed
@@ -928,9 +928,9 @@ path where it is built; none is provisional now.
 
 - A throwaway oracle (session scratchpad, never committed) worked out the average Unit cost with Python's Decimal,
   quantized half to even to 4 decimals: all 155 rows 132.7742 (exact 132.77420064...), Supplies 26.4157, Finished
-  goods 429.9904, UoM BX 16.0883, and each group of Category then UoM. `DataTable.totals.test.ts` and
-  `DataTable.groups.test.ts` hold those numbers; `table/Calculate.test.ts` holds a stated scale's half-to-even ties
-  (0.125 to 0.12, 0.135 to 0.14) and `table/Metadata.test.ts` that the cost's stated decimals are the most `UnitCost`
+  goods 429.9904, UoM BX 16.0883, and each group of Category then UoM. `test/DataTable.totals.test.ts` and
+  `test/DataTable.groups.test.ts` hold those numbers; `test/table/Calculate.test.ts` holds a stated scale's half-to-even ties
+  (0.125 to 0.12, 0.135 to 0.14) and `test/table/Metadata.test.ts` that the cost's stated decimals are the most `UnitCost`
   admits.
 
 ### Seen on screen, 2026-12-04 (1440x900 light, `.scratch/shots/build2-answers-*`)
@@ -954,7 +954,7 @@ Benjamin answered four more by dialog. One went against what was built; three co
   chose against what was built. One rule says which entries any heading's menu holds: `headingEntries` in
   `primitives/HeadingMenu.rules.ts` (Sort and Hide only where today's heading offers them; Format and Group by where
   they apply), read by `DataTableColumnHeader`, which is its label alone when the rule lists nothing. The screen says
-  only whether today's heading is plain (`HeadingMode.Label`); `headingHasMenu` is gone. `primitives/HeadingMenu.test.ts`
+  only whether today's heading is plain (`HeadingMode.Label`); `headingHasMenu` is gone. `test/primitives/HeadingMenu.test.ts`
   holds a sortable column, a plain column with both, with one, with none; `DataTable.component.test.tsx` that a plain
   heading's trigger is the same markup as a sortable one's.
 - PC1, the Group button: an icon alone until rows are grouped
@@ -1054,8 +1054,8 @@ The tab keeps saying in its note above the table that it is a held list, not the
   pinned columns (`runOf`, `stepInList`). A live region says each move by the column's label and its place among the
   listed columns ("Unit cost moved to position 3 of 14 columns."), and a refused step says why.
 - The cards follow the table's order; their heading stays the title column.
-- Tests: `table/TableView.moves.test.ts`, `table/TableAddress.moves.test.ts`, `primitives/ColumnResize.test.ts`, and
-  `table/ViewGestures.property.test.ts`, which runs gesture sequences (moves, the View list's reorder, pins, hides,
+- Tests: `test/table/TableView.moves.test.ts`, `test/table/TableAddress.moves.test.ts`, `test/primitives/ColumnResize.test.ts`, and
+  `test/table/ViewGestures.property.test.ts`, which runs gesture sequences (moves, the View list's reorder, pins, hides,
   widths) on both tables. A move never loses or repeats a column, the view stays grouped by pin, a definition-pinned
   column keeps its place, and every width is whole and from 48 to 800. Pin then Unpin moves only its column, and the
   address reads every view back. A drag sets the whole width that a layout model written in the test (each column
@@ -1138,7 +1138,7 @@ The tab keeps saying in its note above the table that it is a held list, not the
   Enter and Escape to it and keeps every other key from moving off it.
 - A heading's or a total's menu now gives focus back to its button without scrolling (`returnFocusInPlace`). Before,
   Escape from a totals menu scrolled the rows by 666 px; seen at build A's last commit and gone after.
-- Tests: `primitives/GridMove.test.ts` (each case of the ruling), `primitives/GridMove.property.test.ts` (over any
+- Tests: `test/primitives/GridMove.test.ts` (each case of the ruling), `test/primitives/GridMove.property.test.ts` (over any
   outline of groups, rows and columns: a key lands on a cell that exists, the stop names one, Down then Up and Right
   then Left come back, the page keys stay in the body, Ctrl+Home and Ctrl+End are fixed points, a cell scrolled into
   view lies in the room that shows rows), and markup tests on the frame (lines and columns marked, no `tabindex="0"`
@@ -1197,7 +1197,7 @@ The tab keeps saying in its note above the table that it is a held list, not the
   (`freePrefixes`) and an id of its own, so every id, SKU and name across copies is distinct, and the names that
   repeat inside the held sample repeat inside each copy exactly as there. The scratch source builds it once, on the
   first read of "Long" (`Effect.cached`), never at load. It is the file switch's third choice,
-  "items_messy.csv × 97"; the first two stay the files they were (`fileSamples`). Held by `source/LongSample.test.ts`
+  "items_messy.csv × 97"; the first two stay the files they were (`fileSamples`). Held by `test/source/LongSample.test.ts`
   (count, distinct ids and SKUs, every SKU valid, every row encodes and decodes, the quantity and unit-cost sums 97
   times Messy's).
 - The window rule, pure: `table/RowWindow.ts` (a run of lines with the room above it, a window, its input, a line's
@@ -1207,8 +1207,8 @@ The tab keeps saying in its note above the table that it is a held list, not the
   window the room below, drawn as spacer rows, so the region scrolls as if every line were drawn. The view is rounded
   to steps of four lines (`scrollBand`), so a scroll works the window out again every four lines, not every pixel.
   The lines' heights are measured from the drawn rows, the median per kind (`measuredPitch`), 37 px until measured.
-  Held by `table/RowWindow.test.ts` (the cases of 15,035 lines at the top, the middle, past the end and with a kept
-  line) and `table/RowWindow.property.test.ts` (over any heights, view and kept line: the rooms and the drawn lines
+  Held by `test/table/RowWindow.test.ts` (the cases of 15,035 lines at the top, the middle, past the end and with a kept
+  line) and `test/table/RowWindow.property.test.ts` (over any heights, view and kept line: the rooms and the drawn lines
   add up to the body's height, the runs are in order and apart, every line the view meets is drawn, the kept line is
   drawn, no more is drawn than the view, the overscan and the kept line need; a view in steps holds the view).
 - The frame. Only the body reads the window: `primitives/RowWindow.atoms.ts` holds one frame's view in steps and
@@ -1224,12 +1224,12 @@ The tab keeps saying in its note above the table that it is a held list, not the
   arrows move over every line. A key that lands on a line not drawn sets the stop; the window keeps that line, and
   the grid focuses it after the next draw and scrolls it clear of the heading and the totals. The focused line stays
   drawn while the region is scrolled away from it, so focus is never lost to a scroll.
-- The screen draws each line's element once a screen draw (`drawnLines` in `DataTable.screen.tsx`), so a scroll
+- The screen draws each line's element once a screen draw (`drawnLines` in `DataTableScreen.screen.tsx`), so a scroll
   draws only the lines new to the window. Before that cache a fast scroll dropped frames (long tasks to 145 ms).
 - The totals and groups are worked out again only when what they are asked changes (`summaryOf` in
   `DataTable.atoms.ts` compares the request by its schema): moving, pinning, sizing a column or opening a group no
   longer reruns them (critique F19). Closing a group on Long went from 466 to 320 ms.
-- Markup tests on the frame (`primitives/DataTable.component.test.tsx`): 155 and 500 lines draw every row with no
+- Markup tests on the frame (`test/primitives/DataTable.component.test.tsx`): 155 and 500 lines draw every row with no
   row count, row index, spacer or anchoring class; 2,000 lines draw 43 rows, a spacer of the rest's height, row
   count 2002 and row indexes 1, 2 and 2002.
 
@@ -1282,7 +1282,7 @@ The tab keeps saying in its note above the table that it is a held list, not the
 
 - `pin=` reads as a set again, in the definition's order (`?pin=sku.start,name.start` draws Name, then SKU, as the
   reader at `9f4b6a91e` did). A person who pins Unit cost, then SKU, gets `order=` beside `pin=`, which keeps the
-  order they pinned in. `table/TableAddress.moves.test.ts` reads eight old addresses against values captured from
+  order they pinned in. `test/table/TableAddress.moves.test.ts` reads eight old addresses against values captured from
   that commit's own reader (`placeHeld` over its view), out-of-order `pin=` and Every type's refused pin included.
 - A key the address holds twice (`?width=name.300&width=name.200`, `?sort=name.desc&sort=sku.asc`) reads the first
   and says the second in the address note: `width: "name.200" is a second width key`.
@@ -1343,14 +1343,14 @@ Benjamin's fifteen answers on moving, pinning, sizing, the keys and long lists, 
 | --- | --- | --- |
 | A long list is windowed by a rule of our own, not `@tanstack/react-virtual` | `rowWindow` | `table/RowWindow.rules.ts` |
 | A plain table with the arrow keys, no `role="grid"` | the `Table` | `primitives/DataTable.component.tsx` |
-| A card's heading stays the name; its lines follow the table's order | `titleAt`, the card builder | `table/TitleColumn.rules.ts`, `DataTable.screen.tsx` |
+| A card's heading stays the name; its lines follow the table's order | `titleAt`, the card builder | `table/TitleColumn.rules.ts`, `DataTableScreen.screen.tsx` |
 | Pin to start is offered while the pins and the widest other column fit | `leavesRoom` | `table/TableView.rules.ts` |
 | Pins a narrower screen cannot hold scroll with the rest, stay in the link, and a note names them | `heldInRoom` | `table/TableView.rules.ts` |
 | Headings with a menu move and pin; every column of the view resizes | `movesWithItsMenu`, `resizable` | `primitives/HeadingMenu.rules.ts` |
 | F2 on a heading reaches its resize handle; a key press is 8 px | `resizeKey`, `widthStep` | `primitives/ColumnResize.rules.ts`, `table/TableView.rules.ts` |
 | An unpinned column returns to its defined place | `unpinColumn` | `table/TableView.rules.ts` |
 | A list of more than 500 rows draws only the rows near the view | `virtualFrom` | `table/RowWindow.rules.ts` |
-| A phone's cards are not windowed; the cost stays recorded here (15,035 cards on Long, the first after 6.2 s) | the card list | `DataTable.screen.tsx` |
+| A phone's cards are not windowed; the cost stays recorded here (15,035 cards on Long, the first after 6.2 s) | the card list | `DataTableScreen.screen.tsx` |
 | Ctrl+Home and Ctrl+End move focus and leave the rows where they are | `gridIntent` | `primitives/GridMove.rules.ts` |
 | A key a link says twice reads the first; the note names the second | `secondKeys` | `table/TableAddress.rules.ts` |
 
@@ -1363,7 +1363,7 @@ How many rows beyond the view are drawn (`overscanLines`, ten) was not asked: it
   keys still read. A column the table's definition holds at the end stays there whatever `pin=` names, and a
   `<column>.end` naming it is not refused, since the writer repeats the definition's pins beside a person's. No
   definition holds a view column at the end today (Every type's Blanks is a display column). Held by
-  `table/TableAddress.moves.test.ts`; the property that reads back every written view no longer makes end pins, which
+  `test/table/TableAddress.moves.test.ts`; the property that reads back every written view no longer makes end pins, which
   no person can.
 - **A group's button and the totals' row count sit under the title column.** One rule, `titleAt`
   (`table/TitleColumn.rules.ts`), names the title column's place among the drawn columns (the title property's, else
@@ -1373,15 +1373,15 @@ How many rows beyond the view are drawn (`overscanLines`, ten) was not asked: it
   title column takes the count's place there, as it did when the title column was first; a calculation under a column
   drawn first stays in that column's cell and the count stays under the title. The grid needs no change: a group's
   row is one stop whose focus target is its button wherever it is, and a click on the button names the title's
-  column. Held by `table/TitleColumn.test.ts` (with a property) and `primitives/DataTableGroupRow.component.test.tsx`.
+  column. Held by `test/table/TitleColumn.test.ts` (with a property) and `test/primitives/DataTableGroupRow.component.test.tsx`.
 - **View offers "Reset columns".** `laidOutApart` (`table/TableView.rules.ts`) says whether the order, a width or a
   pin differs from the view the table opened with; `resetColumns` puts back the definition's order, widths and pins
   and keeps which columns are shown, their formats and calculations, the coverage line and the grouping (sort, filter
   and search are the query's, not the view's). The address then writes no `order=`, `width=` or `pin=`. The entry ends
   the View list after its own separator, composed as `FacetedClear` draws Clear filters (a centred item in its own
   group, no ticked state), since `FacetedClear` itself clears the list's selection. At rest the screen passes no
-  `onReset` and the list is as before. Held by `table/TableView.moves.test.ts` and a property in
-  `table/ViewGestures.property.test.ts` (reset of any gestures equals the definition's layout with the same shown
+  `onReset` and the list is as before. Held by `test/table/TableView.moves.test.ts` and a property in
+  `test/table/ViewGestures.property.test.ts` (reset of any gestures equals the definition's layout with the same shown
   columns, is not apart, is its own reset, and writes no layout key; the entry is offered exactly while the layout
   differs).
 - **Two held columns' edge** (a fix after the review, `2e9f467e4`): a second column held at the start draws its own
@@ -1454,7 +1454,7 @@ Three claims of an automated review, each checked against the code before anythi
   request unequal to the one before, and `Atom.withEquality` let the summary run again over every row. A test
   comparing the requests by the atom's own equality failed before. The screen and the groups match an answer back to
   a column by its property, never by its place, so the request now lists them in the table's own order of columns;
-  the groupings keep the order chosen (`table/TotalChoice.rules.test.ts`).
+  the groupings keep the order chosen (`test/table/TotalChoice.rules.test.ts`).
 - **F2, Ctrl+Up and Ctrl+Down after a search (true).** Seen on screen before the fix: typed "Tags" in the View list,
   emptied the box (Ctrl+A, Backspace): the list read Tags, SKU, Category, ...; Ctrl+Down on Tags moved it past First
   received to "position 10 of 14", not past SKU, the option shown below it. After the fix the list is drawn afresh
@@ -1500,8 +1500,8 @@ fit it.
 drawing, so a definition's column drawn as not held still offers no Pin, Unpin or Move. The edge line, the sticky
 offsets and the scroll padding read the drawn slot's pin, so they follow it. With every held column let go nothing is
 held, so the view drawn always leaves room (`leavesRoom`). Tests: the finding's case and a person's pin let go before
-the definition's (`table/TableView.moves.test.ts`), and a property over any gestures and any room from 0 to 2,600
-(`table/ViewGestures.property.test.ts`): the drawn view leaves room or holds nothing, the released columns are exactly
+the definition's (`test/table/TableView.moves.test.ts`), and a property over any gestures and any room from 0 to 2,600
+(`test/table/ViewGestures.property.test.ts`): the drawn view leaves room or holds nothing, the released columns are exactly
 the held ones drawn as not held, each once, a person's before the definition's, and the drawn view differs from the
 given one only in those pins.
 
@@ -1560,6 +1560,11 @@ settles what each assumes; each is one named place, so an answer is a small chan
 - How far past the view rows are drawn (`overscanLines`, `table/RowWindow.rules.ts`): ten lines each side. A tuning
   value, not asked; `virtualFrom` beside it is decided.
 
+- The quiet line under an edited row held in place when the sort moves it (`heldWords.reorders`,
+  `primitives/EditWords.data.ts`): "Its place in the order changes when you move on." The report gives the words for a
+  row that leaves the filter and one that changes group, not for a sort; these are new. For an item no longer stored,
+  the line under it reuses the decided gone words.
+
 Open too, with no marker in the code: R19, R20, R21, R29, the `aria-sort` rule and the range's two ends (see "Choices
 of slice 2"), a missing required value's words (see "Choices of slice 1"), and whether a number box reads "1,000"
 (one of the packet's open questions; no number box is built yet, so nothing carries it).
@@ -1602,22 +1607,22 @@ overscan.
   and `widthRange` read), so each label reads whole beside its icon at its set width, as the decision's rationale
   has it ("would widen some columns so their labels still read whole"); at rest nothing is added. The view and the
   address keep a column's own width: a resize handle sizes the column as drawn and writes it less the icon room, so
-  its value reads the drawn width ("134 pixels" for Unit cost one step wider, written `width=unitCost.112`). Held by `primitives/TypeIcon.test.ts`,
-  `table/TableAddress.test.ts`, `table/TableView.property.test.ts` and the gestures' address property
-  (`table/ViewGestures.property.test.ts`, which now switches the icons among its gestures).
+  its value reads the drawn width ("134 pixels" for Unit cost one step wider, written `width=unitCost.112`). Held by `test/primitives/TypeIcon.test.ts`,
+  `test/table/TableAddress.test.ts`, `test/table/TableView.property.test.ts` and the gestures' address property
+  (`test/table/ViewGestures.property.test.ts`, which now switches the icons among its gestures).
 - **The phone's cards do not change.** The decision speaks of headings only and cards have none, so the switch does
   nothing on a phone; with `?icons=on` at 390x844 no icon is drawn.
 - **The Yes group first.** `groupOrder` flips a yes or no's order for its groups; the sort keeps `booleanOrder`.
-  Rows inside a group still follow the query's order. Held by `table/Interpret.test.ts` and
-  `DataTable.groups.test.ts` (grouped by Active "true 141, false 14" whichever way the rows sort; grouped by Category
+  Rows inside a group still follow the query's order. Held by `test/table/Interpret.test.ts` and
+  `test/DataTable.groups.test.ts` (grouped by Active "true 141, false 14" whichever way the rows sort; grouped by Category
   and sorted by Active, each group's rows read No first ascending and Yes first descending).
 - **A picked day in words.** `daysLabel(from, to, locale)` prints each end at its UTC midnight with `Intl` through
   `DateTime.formatUtc` (month short, day, year, as the decision words it: "Jan 3, 2024"; today's button writes the
   month in full, "January 3, 2024", so the two differ there, handed up), so the day cannot slip in a zone west of
   Greenwich; text that is not a day reads as written. The calendar filter's button and the filter menu's value read
   the reader's locale from one atom, `readerLocale`, moved to `primitives/ReaderLocale.atoms.ts` (the screen's atoms
-  import it from there). Held by `primitives/RangeFilter.test.ts` with fixed locales ("en", "es", "en-GB") and
-  `primitives/DataTableDateFilter.component.test.tsx`.
+  import it from there). Held by `test/primitives/RangeFilter.test.ts` with fixed locales ("en", "es", "en-GB") and
+  `test/primitives/DataTableDateFilter.component.test.tsx`.
 
 ### Seen on screen, 2026-12-05 (`.scratch/shots/build6-*`)
 
@@ -1662,7 +1667,7 @@ overscan.
   85). At 1440x900 at rest the headings read as before at 250, 130, 170, 105, 130, 170, 122, 290 px, no icon, one
   `tabindex="0"`. With the icons on at 1440 the table's least width is 1270 px (1094 and 22 for each of eight); Unit
   cost's handle read 126 (least 70, most 822), one step right read 134 and the address `width=unitCost.112`. Held by
-  `table/TableView.moves.test.ts`.
+  `test/table/TableView.moves.test.ts`.
 - **A picked day's month.** Not changed, handed up. Today's Items button writes a picked day with the month in full
   (`formatDate` in `packages/foundation/ui-system/ui/src/components/data-table/format.ts`: en-US, month "long"), so
   Feb 27, 2024 reads "February 27, 2024" there and "Feb 27, 2024" here (checked with `Intl` in the browser, the same
@@ -1702,7 +1707,7 @@ What was built. Nothing on screen changes and no table is made from a definition
 - `table/FormatChoice.ts`: `FormatParameters.patterns` gains a decoding default of `[]` and its written-out `Encoded`
   makes it optional, so a parameters object in JSON need not write `"patterns": []`; the key annotations of the
   fields that are not classes come first.
-- `table/TableDefinition.property.test.ts`: each new schema generates only valid values (`TestSchema`); a definition
+- `test/table/TableDefinition.property.test.ts`: each new schema generates only valid values (`TestSchema`); a definition
   and a problem encode and decode back to themselves; any generated columns with an opening that names them decode,
   and encode and decode back to an equivalent definition (`S.toEquivalence`); the report's Items JSON decodes with
   every default where a key is left out; an unknown key (on the table and inside a column's opening), a cell and a
@@ -1909,3 +1914,360 @@ Category, choosing Sum under Unit cost gave $554.7511 for the 29 components and 
 The browser console recorded zero errors and zero warnings during the final recheck. The wider interaction pass,
 including phone cards, keyboard controls and the long list, is in the
 [parity checklist](../../../explorations/data-table/research/09-parity-checklist.md#checks-after-switching-the-screens-to-table-definitions).
+
+## Editing a value in its cell
+
+Steps 1 to 11 of section 8 of
+[the editing report](../../../explorations/data-table/research/11-editing-in-a-cell.md#8-the-steps) are built,
+one commit each (step 9's list notice had a fix of its own). The Derived tab's Items table edits in its cells for an
+editor; with nothing edited it reads as before.
+
+### What is built
+
+- The schemas (`table/Edit.ts`, `table/TableWrite.ts`). `ColumnAccess` (Reads, Edits); `EditValue`, a tagged union of
+  Blank, NotOwn and the five kinds that edit; `RecordKey`; `Revision`; `CellAt`, `CellEdit` and `SavedEdit`, each
+  extending the one before; `EditProblem`; `EditLog`. `SaveRefused` (Invalid, ChangedMeanwhile, NotAllowed,
+  Unavailable, Gone) and the `TableWrite` contract. `DecimalText` is exported from `core/Value/Value.model.ts`.
+- The policy (`table/Edit.policy.ts`). `EditorKind`, `editorKind` by data type (Boolean, Integer, Decimal, String
+  and Date edit; the other eight are None), and `editorOf`, which gives Choice to a text column that lists its values.
+  The matrix test covers all thirteen types, every column of Every type and the Items columns.
+- The readings (`table/EditReading.rules.ts`). There are three levels, and the most specific wins: the table's own
+  reading, then the value type's (`ValueType.reading`; the catalog's cost and day say one), then the floor, which
+  reads through `operandOf`. `readingOf` gives one `fieldCodec` per column. `ValueType` gains `write`, the value
+  written back as the row holds it, which only a value type made by `ValueType.reading` has. The Items table's
+  readings are in `source/ItemReadings.data.ts`, over `readCount`, `readUnitCost` and `readDate`, and use Items'
+  form sentences word for word.
+- The definition. `access` is a required field of every column in `TableDefinition`, with no default. The builder's
+  `edit: true` writes it, and the Items table marks its eight columns. `checkDefinition` refuses two cases, each
+  naming its column: a derived column marked to edit (`DerivedDoesNotEdit`), and a column whose type has no editor
+  (`KindDoesNotEdit`, which also names the type).
+- The store and the write.
+  - `source/HeldItems.service.ts` holds one `SubscriptionRef` of the samples' items, the long sample's included
+    (`heldSamples`, `source/LongSample.rules.ts`). The query's handler reads it on each page, and `scratchItemsLayer`
+    provides it beside the API with `Layer.provideMerge`.
+  - `sampleRows` is now a read-only stream atom that collects the pages again on each change of the store.
+  - `source/HeldItems.write.ts` builds `save` and the harness's `meddle` (`saveAsSomeoneElse`, `remove`) over the
+    Items table. `save` writes with `SubscriptionRef.modifySomeEffect`, so a refusal and the already-stored answer
+    publish nothing. It checks the item whole against `S.toType(StoredItem)`, so -5 is Invalid whatever the box let
+    through, and it stores the item at one revision more.
+  - `source/ItemsWrite.service.ts` is the service tag and its layer.
+- The machine (`primitives/CellEdit.state.ts`). One cell's editing: `State` (Reading, Editing, Saving, Refused,
+  Conflicted), `Message`, `Intent` (Save, Move, Log), `Refusal`, `Leave`, `DraftReading`, `SaveAnswer`, `initial`
+  and `update`. Its transition table is example tests, state by message, every dash included
+  (`CellEdit.state.test.ts`). Section 2.4's six invariants are property tests over arbitrary states and message
+  sequences (`CellEdit.state.property.test.ts`).
+- The log and undo (`table/EditLog.rules.ts`). `sending` marks a row's save or undo as out. `afterSent` gives the log
+  after an answer and the line's notes. `undoOf` gives the next undo, or why none. `forgetRow` drops a row whose
+  undo was refused before sending. The line's sentences are `earlierDroppedSentence`, `cannotUndoSentence` and
+  `undoRefusedSentence`, with their words in `primitives/EditWords.data.ts` (`logWords`). `SentEdit`, `LogNote` and
+  `UndoRefused` are schemas in `table/Edit.ts`. The tests run on the held items through `test/table/EditLog.fixture.ts`,
+  a visit with its own store, log and editor, which records who made each write:
+  - three examples, as section 2.5 lists them;
+  - an undo of a row changed since;
+  - an undo while a save is out;
+  - the rule of 2026-12-05;
+  - two properties of section 2.5;
+  - the property of a meddle between Opened and Confirmed, over the machine and the held source.
+- The keys (`primitives/EditKeys.ts`, `primitives/EditKeys.rules.ts`), beside the grid's own key rules.
+  - `editKeyOf` reads a press while no editor is open: Ctrl+Z or Cmd+Z alone is `Undo`, a plain F2 is `F2`, and the
+    rest is `gridKeyOf`'s. From inside an editor it reads nothing.
+  - `editIntent` says what the key does for an `EditAccess` (Viewer, or Editor with the ids of the columns that
+    edit). It answers `Edit`, `Explain`, `Undo`, or the grid's own intent.
+  - `editorKeyOf` reads the keys of an open editor: Enter, Tab, Shift+Tab and Escape.
+  - `getIsEditableTarget` (`MenuKeys.rules.ts`) also counts anything inside `[data-cell-editor]`. Its test reads the
+    pure `isEditableElement` it now calls, since the tests run on Node with no DOM.
+  - Tests: "/", Ctrl+K, Ctrl+Shift+S and F, Backspace and Delete never reach `Edit` or `Undo`; a property that an
+    edit opens only on a plain Enter or F2 and an undo only on Ctrl+Z or Cmd+Z alone; every grid key but Enter still
+    does what the grid does; the menus' shortcuts do nothing from a list's item or a calendar's day inside an editor.
+    Each kind has a sequence of keys alone that ends in a `Save`, through the Items table's own boxes: Text, Whole,
+    Exact and Day by typing then Enter, Whole by typing then Tab, and Choice by Down then Enter.
+- Tests: 1028 in 75 files, up from 952 in 70, after step 5; 1074 in 79 after step 7; 1098 in 80 after step 8. They cover each schema's generation and round trip; the policy matrix;
+  section 3.2's table with Items' words; `read(show(v)) = v` for each kind; 1.005 read exactly; Items and Every type
+  with no problems; both definition refusals; each of section 8's write tests; and the revision property over random
+  sequences of saves, meddles and removals.
+
+### What steps 9 and 10 built
+
+- The editors (`primitives/CellEditor.component.tsx`), the DataGrid's carried over onto the installed components
+  (decision the-editors-are-the-datagrids-carried-over):
+  - a box over the cell (`InputGroup`, `InputGroupInput`) for Text, Whole, Exact and Day, its text selected as it
+    opens, with what the row says beside it: "$" before Unit cost, the row's unit after Qty on hand and Reorder point
+    (`itemAddons`, `DerivedTables.bindings.tsx`); a Day box has the calendar's button beside it (`Calendar` in a
+    `Popover`), read and written by the date filter's own `dateOfDay` and `dayOfDate`;
+  - a list in a popover anchored to the cell (`Command`) for Choice: the cell's value stays drawn under it, the value
+    the editor opened on is checked and highlighted, a pick saves at once, Tab leaves with nothing picked, Escape
+    abandons; under the list, the column's notice of the highlighted value (UoM: "Qty on hand will read 2,455 EA;
+    Reorder point 312 EA", `source/ItemNotices.rules.ts`);
+  - a box's refusal in words in a popover tied to the box (`aria-describedby`), in the destructive colour;
+  - the cell while it saves: a spinner and the value being saved, muted, `aria-busy`;
+  - a refusal for good (no longer allowed, gone) and a conflict, in a popover while focus is on the cell. The conflict
+    says "Someone saved this item meanwhile: Qty on hand is now 1,681." with two outline buttons, "Take 1,681" and
+    "Save 12"; neither is filled, since neither is the default.
+  Every part, portaled or not, is marked `data-cell-editor`. No raw button or input, theme tokens only, and no filled
+  button: the one filled primary of the surface stays the toolbar's.
+- The atoms (`primitives/CellEdit.atoms.ts`). `cellEditKit` makes a table's editing once: each cell's machine as an
+  atom keyed by table, row and property (`Atom.family`, kept alive, so a cell scrolled out of a long list keeps its
+  state); the log; the line; the last cell opened; and a cell waiting to open while its row has a save out, opened
+  once the save answers Saved. A Save intent runs `TableWrite.save` with `Effect.runFork`; its answer is turned into
+  a `SaveAnswer` (`answerOf`, which gives Gone its words) and sent as `Answered`. `access` is Editor, with the
+  definition's columns marked to edit, when the screen holds a write side, and Viewer otherwise.
+- The line under the toolbar (`EditLineBar`, `primitives/EditLine.ts`): the record, the column, the old value and
+  the new ("Brass Pallet Wrap · Qty on hand: 1,680 to 12 · Undo"), an undo's ("12 back to 1,680"), a refused value's
+  sentence, a conflict, and a refused undo's. It draws nothing, and takes no room, until the first.
+- The keys and the grid (`GridRegion.runtime.ts`). The handler reads `editKeyOf` and `editIntent`; a double-click is
+  `doubleClickIntent`, the same choice as F2. Tab and Shift+Tab after a box move to the next or previous column of the
+  row that edits (`tabTarget`), and stay on the cell at the row's last; Tab again leaves the grid.
+- The screen. `DataTable.atoms.ts` composes `itemsWriteLayer` over `scratchItemsLayer` with `Layer.provideMerge`, so
+  the write side shares the one store. `itemsWrite` reads `Effect.serviceOption(ItemsWrite)` for the harness's
+  Editor and gives none for its Viewer (`harnessRole`). `itemsMeddle` is the harness's hands. The harness row gains,
+  on the Derived tab, a Role group (Editor, Viewer) and a Someone else group ("Save as someone else", "Remove"), each
+  acting on the cell the last editor opened on; pressing one keeps focus where it is, so an open editor stays open.
+  `theirValue` (`primitives/CellEditor.rules.ts`) is what someone else saves: a whole number one more, a yes or no
+  turned over, the next of a list, a text with "(theirs)".
+- Held in place (`table/HoldInPlace.rules.ts`, decision an-edited-row-holds-its-place-while-focus-is-in-it). An editor
+  opened on a row records the row's place among the drawn lines (`TableBinding.hold`); `holdInPlace` draws the lines
+  with the row put back there, as the table holds it now. The counts, group counts and totals read what is stored at
+  once. A quiet line under the row says what it will do (`heldMove`): "No longer in this filter: it goes when you move
+  on.", "Now in supplies: it moves when you move on." (the group in its heading's words), that its place in the order
+  changes, or, for an item no longer stored, the gone words. Focus leaving the row lets it go (`GridEdit.focusLine`):
+  to a cell of another line, or out of the grid but not into an editor's own parts.
+- Tests: 1111 in 84 files, up from 1098 in 80: `theirValue`; the double-click and `tabTarget`; the line's sentences;
+  the UoM notice; `holdInPlace` and `heldMove` by example, and `holdInPlace`'s property (the held row drawn once, at
+  its place or last, the others in the query's order).
+
+### Differences from the report
+
+- `RowKey` is `RecordKey`: the identity test refuses a second `RowKey`, because `FilterMenu.ts` has one.
+- `EditValue.NotOwn` carries `shown`, the words its cell said, so that the line under the decision on an edit over a
+  value its column cannot hold can name the old value.
+- `access` sits in the definition schema (`ColumnDefinition`) and is required. The report put `edit` on `Override`;
+  that is still how the builder says it. An annotation can never make a column edit: `ColumnAnnotation` has no
+  `access`, and an annotated column reads.
+- The two refusals are `DefinitionProblem`s, not `TableProblem`s, since the definition is what the tables are now
+  built from.
+- Who may edit is not in the definition. By decision the-editor-role-edits-a-cell, it goes to the table from its
+  screen: the screen provides `ItemsWrite` or does not.
+- `ValueType.write` takes `unknown`, and `ValueReading`'s members are methods. With `(value: A)`, a `ValueType<A>`
+  could not stand in the kit's `ValueType<unknown>` list.
+- The store is keyed by `ItemSample`, the long sample's 15,035 items included, made from the messy items when the
+  store is made (decision the-long-samples-rows-edit-like-any-other). The long sample's first copy is the messy items
+  themselves, with their ids, so a save or a removal writes the item in every sample that holds it.
+- `sampleRows` scopes each collection (`Effect.scoped`), because the stream form of `runtime.atom` gives no `Scope`
+  and the in-process client needs one.
+- The floor's and the store's words are new and are not Items' own:
+  - "<Column> is empty. It needs a value."
+  - "<Column> is not one of its values. Pick one from the list."
+  - "<Column> is not a text."
+  - "<Column> does not change here." for NotAllowed.
+  - "<Column> cannot hold <value>." for Invalid from the store's check.
+- A test of "5.5" in Reorder point is added to section 3.2's table.
+- The matrix test's round trip for each kind is in `EditReading.test.ts`, as property tests per kind.
+- `update` is a dual, `update(state, cell, message)` or `update(cell, message)(state)`. It answers
+  `{ state, intents }`, as Items' `ItemEditor.state.ts` does, not a tuple.
+- `Refusal`'s identifier is `CellEditRefusal`, since `QueryRefused.ts` already declares a `Refusal`.
+- Two cases the report's table does not name now close the editor with nothing sent, so that no save carries its
+  own before (invariant 2):
+  - a ChangedMeanwhile whose stored value is the very value sent;
+  - a KeptMine whose stored value is already the person's.
+- A confirm by focus leaving (`Away`) is a dash in Refused, as the report says of every state but Editing. Note (f)
+  read alone would send it again.
+- Invariant 1 is tested from every state but Saving. Saving has no editor to press Escape in, and a KeptMine after its
+  answer is a new choice by the person.
+- `afterSent` takes a `SentEdit` (Save or Undo), not a bare edit. It answers the log and a list of notes rather than
+  one optional sentence, since one answer can both drop earlier entries and be an edit that cannot be undone. The
+  words are made by the sentence rules from the record's name, so the rules stay free of the rows.
+- `undoOf` takes each row's revision as the table holds it (a `HashMap`), not the rows. A row it does not hold is
+  gone, and is ChangedSince.
+- `UndoRefused` has no `NotOwn` case. By the decision of 2026-12-05 an edit over a value its column cannot hold never
+  enters the log: its save gives the `CannotUndo` note. Its line names the column and the old value,
+  as the decision asks and the report's sentence did not: "Brass Pallet Wrap · Qty on hand: set to 21 · Qty on hand
+  cannot hold 21.5, so this cannot be undone." "cannot hold" is the five-sentence decision's word.
+- The chain counts a save as this visit's only when it was answered one revision on from the revision it was sent at.
+  A revision rises by one with each write. A save answered at another revision wrote nothing: someone else had stored
+  the very value. That save drops the row's earlier entries and does not join the log.
+- Known limit, not fixed. Someone else may store the very value typed exactly one revision after the one the editor
+  opened on. The answer is then the same as for this visit's own write: Items' "safe to send twice" answers the stored
+  item and does not say who wrote it. The log takes that save as this visit's, and its undo puts the opened value back
+  over a value the person typed themselves. The property test states this case: an undo passes over another's
+  write only when a save of this visit was answered with it, at the same value. Telling the two apart needs a source
+  that says whether it wrote.
+- `editIntent` wraps the grid's intent in `EditIntent.Grid` rather than adding three cases to `GridIntent`, so
+  `gridIntent` and the screen's handler are untouched. `editKeyOf` takes whether the press is inside an editor, a
+  boolean the runtime gets from `getIsEditableTarget`, rather than the target.
+- A viewer's Enter on a body cell is what `gridIntent` answers today, `Stay`, not the report's `Pass`. The built grid
+  keeps Enter on a cell with no control from the browser. F2 and a viewer's Ctrl+Z are `Pass`.
+- An editor's Ctrl+Z is `Undo` even on a resize handle or a heading's control, "anywhere in the grid" as the report's
+  table says.
+- `editorKeyOf` and `EditorKey` (Confirm, Keep, Abandon) are new. The report names the editor's keys in a table but no
+  rule. With a list open, Tab is `Keep`: it leaves with the opened value, so the machine closes it and sends nothing.
+- A double-click is not a key and has no rule here; step 9 opens the editor on it with the same `Edit`/`Explain` choice.
+- The calendar's own keys (its button, arrows, Enter) are not tested, and the calendar was not opened on screen: no
+  Items column on the Derived tab at rest is a Day that edits.
+- A typed value refused is said in two places: by the box, in a popover tied to it, and on the line, naming the record.
+  The decision on the five sentences puts them on the line; the box's popover is the DataGrid's place for them. The
+  line names the cell its refusal or conflict is about (`EditLine.about`), and Escape in that cell's editor, or taking
+  the stored value, clears it (`lineAfterStep`, `primitives/EditLine.rules.ts`; decision
+  a-quantity-below-zero-is-refused-in-its-own-words). A saved edit's line, and another cell's refusal, stay.
+- A number or a day on the line, in the conflict and in a cell while it saves reads as its cell prints it
+  (`cellWords`, `primitives/EditLine.rules.ts`): through the rule the column's cell writes with and the row's siblings,
+  so "Unit cost: $0.57 to $1.005" and "Qty on hand: 1,680 BX to 12 BX" (the unit, since the cell shows it), and the
+  conflict's buttons "Take 14 BX" and "Save 30 BX". This differs from the line decision's own example ("Qty on hand: 8
+  to 12"), which predates the decision that a value reads the same in its cell and on the line. A list's value keeps
+  its owner's words; a value with no cell words (a blank, a row no longer stored) is written as its box writes it.
+- A whole number below 0 in Qty on hand or Reorder point reads "<Column> cannot be below 0." (`belowZeroWords`,
+  `belowZeroSentence`), naming the column by its heading: the table's own reading is now given the column
+  (`CellEditConfig.own` takes a `ReadColumn`). 21.5, -21.5 and -0 keep Items' whole-number sentence.
+- The report's "Show" link to a held row (section 5) is not built.
+- The machine's Log intent is not used: `afterSent` writes the log on every answer.
+- The held row is recorded when its editor opens, not when its save answers, so its place is the one the person saw.
+  Its note for a sort that moves it, and for an item no longer stored, are not in the report (see "Still
+  provisional").
+- The harness row grows by two groups on the Derived tab. The table, its toolbar and its totals are as before.
+
+### Seen on screen
+
+Step 8 changed `getIsEditableTarget`, which the grid's key handler calls. At 1440 × 900 on the Derived tab, after
+"155 items" and 300 ms, the grid had one `tabindex="0"`, on the Name heading. Each key was pressed and the focused cell
+read:
+- Down went to row 1, column 1: "Brass Washer M6".
+- Right went to row 1, column 2: "AAT-7076".
+- End went to row 1, column 8: "Not set".
+- Home went back to "Brass Washer M6".
+- Ctrl+End went to the totals' last cell: "Calculate", row 156, column 8.
+- Ctrl+Home went back to the Name heading.
+- Enter on the heading opened its menu: "Move right", "Pin to start". Escape closed it.
+
+All as before. 390 × 844 and dark mode were not seen.
+
+On the Derived tab at rest at 1440 × 900, after the store change:
+- The set widths (each heading's `style.width`) of Name, SKU, Category, UoM, Unit cost, Qty on hand, Active and
+  Vendors were 200, 104, 136, 84, 104, 136, 98 and 232 px. Their drawn boxes are about 1.25 times that, and not
+  because of zoom: the page's zoom is 1. The table's `min-width` is the widths' sum, 1094 px, and the fixed-layout
+  table stretches to fill its 1366 px container, each column by 1366 / 1094. The bar's figures are the set widths.
+- Row 1 read: Brass Washer M6, AAT-7076, components, BX, $26.99, 2,455 BX, Yes, Not set.
+- The totals row read "155 items", then seven "Calculate".
+- The toolbar's controls were present: Sort, Filter, the quick facets and the sample buttons.
+- The grid had one `tabindex="0"`. The page showed no alert.
+
+390 × 844 and dark mode were not seen for this step.
+
+### Seen on screen, steps 9 to 11 (`.scratch/shots/edit-*`, in the primary clone's `.scratch`)
+
+On a fresh page each time, after the totals row and 300 ms. Light at 1440 × 900 unless said.
+- Nothing edited: headings Name, SKU, Category, UoM, Unit cost, Qty on hand, Active, Vendors at set widths 200, 104,
+  136, 84, 104, 136, 98, 232 (drawn about 1.25 times that, the 1094 px table stretched to its 1366 px container);
+  row 1 Brass Washer M6, AAT-7076, components,
+  BX, $26.99, 2,455 BX, Yes, Not set; totals "155 items" then seven "Calculate"; the same toolbar; one
+  `tabindex="0"` in the table; no line under the toolbar. The harness row adds "Role: Editor, Viewer" and "Someone
+  else: Save as someone else, Remove" (both off until an editor has opened).
+- Row 12 (Brass Pallet Wrap), Qty on hand, Enter: a box holding "1680", all selected, "BX" after it. Typed 12, Enter:
+  the cell reads "12 BX", focus stays on it, and the line reads "Brass Pallet Wrap · Qty on hand: 1680 to 12 · Undo"
+  (after the change to whole numbers, "1,680 to 12", seen in dark).
+- Enter, typed 21.5, Enter: the box stays, red, with "Quantity on hand is not a whole number. Write it as digits, for
+  example 120." under it and on the line after "Brass Pallet Wrap · ". Escape: the cell reads 12 BX again.
+- Enter, typed 99, Escape: the cell still reads 12 BX, the line unchanged. Escape never saved.
+- Category on row 12, Enter: the list raw-materials, components, finished-goods, packaging (checked and
+  highlighted), supplies. Down, Enter: the cell reads "supplies"; the line "Brass Pallet Wrap · Category: packaging to
+  supplies · Undo".
+- Ctrl+Z: Category back to packaging, the line "… Category: supplies back to packaging · Undo". Ctrl+Z again: Qty on
+  hand back to 1,680 BX, the line "… Qty on hand: 12 back to 1680", with no Undo left.
+- Viewer, then Enter on Qty on hand: the page's HTML length was the same before and after (848,816), no box, no line.
+- Editor again, a double-click on Unit cost: a box holding "0.57" with "$" before it.
+- Tab from that box: focus on Qty on hand's cell, no editor open, nothing saved. Enter, Tab: focus stays on Qty on
+  hand (the row's last column that edits). Tab again: focus left the grid (the page's body).
+- Seen on a row edited by hand (Save as someone else): Enter on Qty on hand, "Save as someone else" (the box stayed
+  open), typed 12, Enter: "Someone saved this item meanwhile: Qty on hand is now 1,681." with "Take 1,681" and
+  "Save 12"; the line said the same after "Brass Pallet Wrap · ". "Save 12": the cell reads 12 BX, the line "Qty on
+  hand: 1,681 to 12 · Undo".
+- Seen on a row edited by hand (Save as someone else): then "Save as someone else" (13) and Ctrl+Z: "Not undone:
+  someone changed Brass Pallet Wrap since." and the cell reads 13 BX.
+- Seen on a row edited by hand (Remove): under the packaging filter, Enter on Fiberglass Void Fill's Qty on hand,
+  Remove: the row stays, with "No longer in this filter: it goes when you move on." under it (since changed to the
+  gone words) and the count 26; typed 5, Enter: the popover and the line read "This item is not there any more: it
+  may have been taken back with its import."
+- Held under a filter (Category is packaging, 28 items): Fiberglass Crate's Category to supplies. The row stays third
+  with "No longer in this filter: it goes when you move on." under it; the count reads 27. Down: it is gone.
+- Held under a sort (Qty on hand ascending): Stainless Stool, third, 0 to 9,000. It stays third with "Its place in
+  the order changes when you move on." Up: it is gone from the top.
+- Held under a grouping (Category): Oak Hinge in components to supplies. It stays under components (whose heading
+  already reads 28 items) with "Now in supplies: it moves when you move on." Down: it is under "Category: supplies ·
+  38 items".
+- Dark at 1440 × 900: the UoM list on row 1 with "Qty on hand will read 2,455 EA" under it after Up to EA; the
+  refused box and its words; the line after a save. Readable, on the theme's colours.
+- 390 × 844, light and dark: the cards as before; a double-click and Enter on Brass Washer M6's card opened nothing,
+  no `data-cell-editor`, no line, no table; the document 390 px wide. A phone's card does not edit in place.
+- The console, on a fresh page through a save, an undo, a refused value and Escape: no error and no warning, only
+  React's DevTools note. The one error of the session was a module being replaced while it was being edited.
+
+### What is not done
+
+- The calendar was not opened on screen, and Every type does not edit (its binding has no edit).
+- A save on the long sample takes about a second (see "The checker's faults, fixed"): every save collects the
+  selected sample's pages again through the query.
+- The report's "Show" link is not built.
+- The known limit of the chain (someone else storing the very value one revision on) stands.
+
+## The checker's faults, fixed
+
+A sceptical checker found five faults in editing a cell; Benjamin decided them in
+[the long sample's rows edit like any other](../../../decisions/2026-12-05-the-long-samples-rows-edit-like-any-other.md)
+and [a quantity below zero is refused in its own words](../../../decisions/2026-12-05-a-quantity-below-zero-is-refused-in-its-own-words.md).
+One commit each; each was reproduced first, on screen or in a test.
+
+### What changed
+
+- The long sample's rows save. The store holds all three samples (`heldSamples(files, longCopies)`); the query reads
+  the selected one from it, and the long sample's memo in the query's handler is gone. A save or a removal writes every
+  sample holding the item. Tests: a copied row saves, a messy item saved is the long sample's first copy too, and a
+  removal leaves neither. The write tests' store holds a long sample of two copies, the log fixture's one copy, so
+  they stay fast.
+- "-5" in Qty on hand reads "Qty on hand cannot be below 0." (Reorder point: "Reorder point cannot be below 0."). The
+  test that expected the whole-number sentence for -5 was wrong and now expects this one.
+- The line clears a refused value on Escape and the conflict on "Take <value>" (`lineAfterStep`, with tests).
+- The line writes each value as its cell prints it (`cellWords`, with tests that the cell prints the same).
+- This note's 1.25 is the table stretching to its container, not zoom (above).
+
+### Seen on screen, 2026-12-05 (1440 × 900, light)
+
+- The Derived tab at rest, on a fresh page after "155 items" and 300 ms: headings Name, SKU, Category, UoM, Unit
+  cost, Qty on hand, Active, Vendors at set widths 200, 104, 136, 84, 104, 136, 98, 232 (drawn 250, 130, 170, 105,
+  130, 170, 122, 290; zoom 1; the table's min-width 1094 px, drawn 1366 px in a 1366 px container); row 1 Brass Washer
+  M6, AAT-7076, components, BX, $26.99, 2,455 BX, Yes, Not set; totals "155 items" then seven "Calculate"; the toolbar
+  as before (the three sample buttons, the tabs, the harness's Role and Someone else, the quick facets, Sort, Filter,
+  View); one `tabindex="0"` in the table; no alert; no line under the toolbar.
+- The long sample: "items_messy.csv × 97" read "15,035 items" 1.1 s after the click. Scrolled by the wheel to the
+  middle (row 7,426 of 15,035, Stainless Bearing 608 (49), 4,869 EA), Enter on Qty on hand: a box holding "4869";
+  typed 12, Enter: the cell reads "12 EA" and the line "Stainless Bearing 608 (49) · Qty on hand: 4,869 to 12 · Undo"
+  (before the line's values took their cell's unit). From Enter to the cell settled (not busy, reading the new value):
+  1,035, 1,050 and 966 ms for three saves in the middle, 967 ms for "Fiberglass Crate (2)" (a copied row, row 2,
+  3,911 BX to 7: the cell reads "7 BX", the line "Fiberglass Crate (2) · Qty on hand: 3,911 to 7 · Undo"). Before
+  this fix each of these answered the gone sentence. These times were measured with the first fix alone; the later
+  three change only words.
+- Why a save there takes about a second: a profile of one save (1.8 s under the profiler) spent about 0.73 s in the
+  in-process query client, which sends all 15,035 items again, a page at a time, each through `StoredItem`'s schema;
+  about 0.28 s working the rows and the held source out again from the new list; and about 0.29 s in React's
+  development-build prop diffing. Not fixed: the small fix, the table reading the store's changes directly instead of
+  collecting the query's pages, keeps the one store but stops the table reading through the hosted query, which is a
+  choice for Benjamin. A fix that keeps the query would patch the changed row into the rows held instead of collecting
+  them again, which is not small.
+- Brass Pallet Wrap, Qty on hand, Enter, typed -5, Enter: the box stays, with "Qty on hand cannot be below 0." in its
+  popover and on the line after "Brass Pallet Wrap · ". Escape: the line is gone, the cell reads 1,680 BX. Typed 21.5,
+  Enter: "Quantity on hand is not a whole number. Write it as digits, for example 120." as before.
+- Typed 12, Enter: the line "Brass Pallet Wrap · Qty on hand: 1,680 to 12" with Undo (before the cell-words fix). Typed
+  21.5, Enter: the refusal on the line; Escape: no line under the toolbar (before the fix it kept the refusal).
+- Seen on a row edited by hand (Save as someone else): Enter, "Save as someone else", typed 20, Enter: "Someone saved
+  this item meanwhile: Qty on hand is now 13." on the line; "Take 13": the cell reads 13 BX and there is no line
+  (before the fix it kept the conflict sentence).
+- Unit cost of Brass Pallet Wrap, Enter: a box holding "0.57"; typed 1.005, Enter: the cell reads "$1.005", the line
+  "Brass Pallet Wrap · Unit cost: $0.57 to $1.005" (before: "0.57 to 1.005"). Qty on hand, typed 12, Enter: the cell
+  "12 BX", the line "Qty on hand: 1,680 BX to 12 BX". A conflict then said "Qty on hand is now 14 BX." with the
+  buttons "Take 14 BX" and "Save 30 BX".
+- The console: only React's DevTools note on each load.
+
+390 × 844 and dark mode were not seen for these fixes.
+
+### What is not done
+
+- A save on the long sample still takes about a second (above).
+- Tests: 1124 in 85 files, up from 1111 in 84.
+

@@ -15,7 +15,6 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
-import * as S from "effect/Schema"
 import * as Headers from "effect/http/Headers"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
@@ -37,11 +36,13 @@ import { CrossSiteRequest } from "@inventory/kernel/AccessError"
 import { Invariant } from "@inventory/kernel/Invariant"
 import { RequestSource } from "@inventory/kernel/SameOrigin"
 
+import { namedOperators } from "./AccountRecovery.config.ts"
 import { authSettings } from "./Auth.config.ts"
 import { AuthStore, composeAuth } from "./AuthComposition.config.ts"
 import { authAdapterOptions, authDatabase } from "./AuthDatabase.config.ts"
 import { authOptions } from "./AuthOptions.config.ts"
 import { authPlugins } from "./AuthPlugins.config.ts"
+import { mcpIssuer } from "./McpIssuer.config.ts"
 import { testAccountPassword } from "./TestAccounts.config.ts"
 
 /**
@@ -73,6 +74,7 @@ export const signIn = (options: {
   Layer.unwrap(
     Effect.gen(function* () {
       const registry = yield* Effect.serviceOption(UsernameDirectory)
+      const operators = yield* namedOperators
       const settings = yield* authSettings({ production: options.production })
       const context = yield* Effect.context()
       return BetterAuth.layer(
@@ -112,7 +114,9 @@ export const signIn = (options: {
               challenge: O.none(),
               usernames: O.map(registry, ({ client }) => client),
               signInCodes: options.signInCodes,
-              directory: O.none()
+              directory: O.none(),
+              issuer: mcpIssuer(resolved.baseURL),
+              operators
             })
           })
           return options.configureReference(composed)
@@ -160,7 +164,7 @@ export const SignInRoute = BetterAuth.route({
       }
       // The method and the headers are the sender's: one the source's schema refuses (a method of over 16
       // characters, say) is refused as a request from another site, never answered as our fault.
-      const read = yield* S.decodeEffect(RequestSource)(encoded).pipe(Effect.option)
+      const read = yield* RequestSource.decodeEffect(encoded).pipe(Effect.option)
       if (O.isNone(read)) {
         yield* Effect.logWarning("Refused a sign-in request whose method or origin could not be read")
         const unread = yield* refused

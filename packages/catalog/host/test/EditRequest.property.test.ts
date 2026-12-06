@@ -22,7 +22,8 @@ const request = {
   actor: MemberId.make("mem_marcus"),
   name: "Marcus Oyelaran",
   id: "item",
-  activity: "edit"
+  activity: "edit",
+  operator: null
 }
 const columns = {
   name: "Oak Shelf",
@@ -32,7 +33,8 @@ const columns = {
   unitCost: "2",
   quantityOnHand: 12,
   reorderPoint: 5,
-  firstReceivedOn: "2026-10-01"
+  firstReceivedOn: "2026-10-01",
+  aisleLabel: "Aisle 4"
 } as const
 
 it("generates valid edit requests", () => {
@@ -57,6 +59,7 @@ it.effect.each([
     asserts.encoding().succeedEffect(
       EditRequest.make({
         ...request,
+        operator: O.none(),
         at: DateTime.makeUnsafe(at),
         edit: ItemEdit.make({
           ...columns,
@@ -64,6 +67,7 @@ it.effect.each([
           unitCost: BigDecimal.fromStringUnsafe(columns.unitCost),
           reorderPoint: O.some(columns.reorderPoint),
           firstReceivedOn: O.some(DateTime.makeUnsafe(columns.firstReceivedOn)),
+          aisleLabel: O.some(columns.aisleLabel),
           revision: 3,
           stocking,
           lotTracked

@@ -31,6 +31,7 @@ import { D1Error } from "@beep/d1/D1Error"
 import * as Meter from "@beep/observability/Meter"
 import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
+import { UnknownValue } from "@beep/schema/Wire"
 
 import { Invariant } from "@inventory/kernel/Invariant"
 
@@ -256,7 +257,7 @@ it.effect(
     )
     expect(instances).toEqual([expect.any(String), instances[0], expect.any(String), instances[0]])
     expect(instances[2]).not.toBe(instances[0])
-    const fromJson = S.decodeUnknownEffect(S.fromJsonString(S.Unknown))
+
     const expected = [
       { count: 1, startTimeUnixNano: "1000000000", timeUnixNano: "3000000000" },
       { count: 2, startTimeUnixNano: "1000000000", timeUnixNano: "4000000000" },
@@ -264,7 +265,7 @@ it.effect(
       { count: 3, startTimeUnixNano: "1000000000", timeUnixNano: "6000000000" }
     ]
     for (const [body, { count, ...times }] of A.zip(batches, expected)) {
-      const batch = yield* fromJson(body).pipe(Effect.orDie)
+      const batch = yield* UnknownValue.FromJson.decodeUnknownEffect(body).pipe(Effect.orDie)
       expect(batch).toMatchObject({
         resourceMetrics: [
           {
@@ -315,9 +316,9 @@ it.live(
       )
     const traceBody = bodyOfSignal("/v1/traces")
     const logBody = bodyOfSignal("/v1/logs")
-    const decode = S.decodeUnknownEffect(S.fromJsonString(S.Unknown))
-    const trace = yield* decode(traceBody)
-    const logs = yield* decode(logBody)
+
+    const trace = yield* UnknownValue.FromJson.decodeUnknownEffect(traceBody)
+    const logs = yield* UnknownValue.FromJson.decodeUnknownEffect(logBody)
     const accessAttributes = [
       { key: "http.method", value: { stringValue: "OTHER" } },
       { key: "http.status", value: { intValue: 200 } },
@@ -384,7 +385,7 @@ it.live(
       A.map(([, body]) => body),
       A.join("")
     )
-    const trace = yield* S.decodeEffect(S.fromJsonString(S.Unknown))(traces)
+    const trace = yield* UnknownValue.FromJson.decodeEffect(traces)
     expect(trace).toMatchObject({
       resourceSpans: [
         {

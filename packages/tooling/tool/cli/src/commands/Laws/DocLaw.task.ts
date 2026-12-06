@@ -1,6 +1,6 @@
 /**
- * Package tasks cache findings from the documentation model. A workspace task compares the combined findings
- * with the ledger and its history.
+ * Package tasks cache findings from the documentation model. A workspace task checks the combined findings, and
+ * since no documentation law has a ledger, one place found anywhere fails it.
  *
  * @packageDocumentation
  */
@@ -10,10 +10,8 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
-import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
-import * as Str from "effect/String"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { DocModel } from "@beep/doc-model/DocModel.schema"
@@ -35,7 +33,6 @@ import type { DocLaw } from "./DocLaw.data.ts"
 import { docChecks, docLawNames } from "./DocLaw.data.ts"
 import type { DocPlace } from "./DocLaw.schema.ts"
 import { DocLinkTargets, DocPackageFindings } from "./DocLaw.schema.ts"
-import { ledgerAgainst, ledgerOnMain, ledgerShard, readLedger, writeLedger } from "./internal/ledger.ts"
 
 const modelWorkspaces = Effect.fn("DocLaw.modelWorkspaces")(function* (): Effect.fn.Return<
   ReadonlyArray<Workspace>,
@@ -86,7 +83,7 @@ const maintenancePlaces = Effect.fn("DocLaw.maintenancePlaces")(function* ({
   readonly model: DocModel.Encoded
 }): Effect.fn.Return<ReadonlyArray<DocPlace.Encoded>, RepoError, Repo> {
   const repo = yield* Repo
-  const decoded = yield* S.decodeEffect(DocModel)(model).pipe(
+  const decoded = yield* DocModel.decodeEffect(model).pipe(
     Effect.mapError((cause) => RepoError.make({ path: ".data/docs/model.json", message: cause.message }))
   )
   if (law === "doc-annotation-leads") {
@@ -198,7 +195,7 @@ const extracted = Effect.fn("DocLaw.extracted")(function* (input: {
   const { places } = findings
   const lines = list ? A.map(places, (place) => out(`${place.file}:${place.offset}  ${place.message}`)) : []
   const path = repo.join(repo.cwd, findingsPath(law))
-  const json = yield* S.encodeEffect(S.fromJsonString(DocPackageFindings))(findings).pipe(
+  const json = yield* DocPackageFindings.FromJson.encodeEffect(findings).pipe(
     Effect.mapError((cause) => RepoError.make({ path, message: cause.message }))
   )
   yield* repo.write(path, `${json}\n`)
@@ -221,109 +218,54 @@ const cachedFindings = Effect.fn("DocLaw.cachedFindings")(function* (
   })
 })
 
-const shardsOf = (law: DocLaw) => (law === "doc-categories" ? A.map(categoryRules, (rule) => `${law}-${rule}`) : [law])
-
-const compareShard = Effect.fn("DocLaw.compareShard")(function* (input: {
-  readonly name: string
-  readonly findings: DocPackageFindings
-  readonly write: boolean
-}): Effect.fn.Return<ReadonlyArray<Line>, RepoError, Repo> {
-  const { name, findings, write } = input
-  const shard = ledgerShard(name)
-  const { files, places } = findings
-  const byKey = A.groupBy(places, (place) => place.key)
-  const counts = R.map(byKey, A.length)
-  if (write) {
-    yield* writeLedger({ shard, ledger: counts })
-    return [out(`${name}: wrote ${A.length(places)} places`)]
+/**
+ * One law's findings over the workspace, held at none: the law has no ledger, so every place fails, listed under its
+ * key (a file, or a file and the category rule it breaks) with its offset and what it says.
+ */
+const againstNone =
+  (law: DocLaw) =>
+  (findings: DocPackageFindings): ReadonlyArray<Line> => {
+    const byKey = A.sortWith(
+      R.toEntries(A.groupBy(findings.places, (place) => place.key)),
+      ([key]) => key,
+      Order.String
+    )
+    const refused = A.flatMap(byKey, ([key, places]) => [
+      err(`${key}  ${A.length(places)} places, and the law allows none: fix them`),
+      ...A.map(places, (place) => err(`  ${place.offset}: ${place.message}`))
+    ])
+    return [...refused, out(`${law}: ${A.length(findings.places)} places`)]
   }
-  const read = yield* readLedger(shard)
-  if (Result.isFailure(read)) return [err(read.failure)]
-  const ledger = read.success
-  const keys = A.sort(A.dedupe([...R.keys(ledger), ...R.keys(counts)]), Order.String)
-  const changes = A.flatMap(keys, (key) => {
-    const held = ledger[key] ?? 0
-    const found = counts[key] ?? 0
-    return held === found
-      ? []
-      : [
-          err(
-            `${key}  ledger holds ${held}, found ${found}: ${found < held ? "lower the ledger" : "fix the new places"}`
-          ),
-          ...A.map(byKey[key] ?? [], (p) => err(`  ${p.offset}: ${p.message}`))
-        ]
-  })
-  const history = yield* ledgerAgainst({
-    path: shard,
-    now: ledger,
-    files,
-    ...(name === "doc-tags" ? { keySeparator: "#@" } : {})
-  })
-  return [...changes, ...A.map(history, err), out(`${name}: ${A.length(places)} places`)]
-})
 
 const findingsOf = (law: DocLaw) =>
   Effect.fn("DocLaw.check")(function* (options: {
     readonly local: boolean
-    readonly write: boolean
     readonly list: boolean
   }): Effect.fn.Return<ReadonlyArray<Line>, RepoError, Repo> {
-    const shards = shardsOf(law)
-    if (
-      options.write &&
-      (options.local ||
-        (yield* Effect.map(
-          Effect.findFirst(shards, (name) => ledgerOnMain(ledgerShard(name))),
-          O.isSome
-        )))
-    ) {
-      return [err(`${law}: the initial ledger can only be written for the whole workspace before main holds it`)]
-    }
     if (options.local) {
       const model = yield* readPackageModel()
       return yield* extracted({ law, model, list: options.list })
     }
     const findings = yield* cachedFindings(law)
-    const { files, places } = findings
-    const lines = options.list ? A.map(places, (place) => out(`${place.file}:${place.offset}  ${place.message}`)) : []
-    const compared = yield* Effect.forEach(
-      shards,
-      (name) => {
-        const forShard =
-          law === "doc-categories"
-            ? DocPackageFindings.make({
-                files,
-                places: A.map(
-                  A.filter(places, (place) => Str.endsWith(`#@${Str.slice(law.length + 1)(name)}`)(place.key)),
-                  (place) => ({ ...place, key: place.file })
-                )
-              })
-            : findings
-        return compareShard({ name, findings: forShard, write: options.write })
-      },
-      { concurrency: 1 }
-    )
-    return [...lines, ...A.flatten(compared)]
+    const lines = options.list
+      ? A.map(findings.places, (place) => out(`${place.file}:${place.offset}  ${place.message}`))
+      : []
+    return [...lines, ...againstNone(law)(findings)]
   })
 
 /**
- * Checks the ledger for each selected law from the package findings restored by Turbo.
+ * Checks each selected law over the package findings restored by Turbo: a documentation law has no ledger, so any
+ * place it finds fails the check.
  *
  * @category programs
  */
 export const documentationLedgers = Effect.fn("DocLaw.workspace")(function* (flags: {
   readonly law: O.Option<DocLaw>
-  readonly write: boolean
   readonly list: boolean
 }): Effect.fn.Return<void, CheckFailed | RepoError, Repo> {
-  const print = emit((line: Line) => line)
-  if (flags.write && O.isNone(flags.law)) {
-    yield* print([err("doc-ledgers: give one documentation law when writing its initial ledger")])
-    return
-  }
   const laws = O.match(flags.law, { onNone: () => docLawNames, onSome: A.of })
   const findings = yield* Effect.forEach(laws, (law) => findingsOf(law)({ ...flags, local: false }), { concurrency: 1 })
-  yield* print(A.flatten(findings))
+  yield* emit((line: Line) => line)(A.flatten(findings))
 })
 
 /**
@@ -350,14 +292,14 @@ export const documentationFindings = Effect.fn("DocLaw.findings")(function* (fla
 })
 
 /**
- * Checks the workspace ledger after package extraction, or runs an explicit read or write.
+ * Extracts one law's findings of the package it runs in (`--local`), or extracts every package's and checks the
+ * workspace's at none.
  *
  * @category programs
  */
 export const documentationLaw = (law: DocLaw) =>
   Effect.fn("DocLaw.run")(function* (flags: {
     readonly local: boolean
-    readonly write: boolean
     readonly list: boolean
   }): Effect.fn.Return<
     void,

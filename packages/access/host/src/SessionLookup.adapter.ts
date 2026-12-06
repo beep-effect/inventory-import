@@ -12,7 +12,7 @@ import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
+import * as Redacted from "effect/Redacted"
 import * as Headers from "effect/http/Headers"
 
 import { BetterAuth } from "@beep/better-auth/BetterAuth"
@@ -22,11 +22,15 @@ import { pageMemberHeader } from "@inventory/access-contract/Access.contract"
 import { accessHandlers } from "@inventory/access-domain/Access.handlers"
 import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
 import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
+import { Invariant } from "@inventory/kernel/Invariant"
 import { Member, MemberKey } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
+import { DisplayName } from "@inventory/kernel/Text"
 
+import { namedOperators } from "./AccountRecovery.config.ts"
+import { namesOperator } from "./internal/operatorEmail.ts"
 import { requestSession, signedIn, webHeadersOf } from "./internal/signedIn.ts"
 import { sessionRefused } from "./internal/storage.ts"
 
@@ -41,6 +45,12 @@ export const SessionLookupLive: Layer.Layer<SessionLookup, never, BetterAuth | M
   Effect.gen(function* () {
     const auth = yield* BetterAuth
     const directory = yield* MemberDirectory
+    const operators = yield* namedOperators.pipe(
+      Effect.catchTag("ConfigError", () =>
+        Effect.die(Invariant.make({ message: "AUTH_OPERATOR_EMAILS is not a comma-separated list of emails" }))
+      )
+    )
+    const operatorEmail = (email: string) => namesOperator(operators, email)
     const verdictOf: SessionLookupShape["verdictOf"] = Effect.fn("SessionLookup.verdictOf")(function* (
       headers: Headers.Headers
     ): Effect.fn.Return<SessionVerdict, NotSignedIn | StorageUnavailable> {
@@ -54,7 +64,7 @@ export const SessionLookupLive: Layer.Layer<SessionLookup, never, BetterAuth | M
       // member's page and is refused the same way.
       const named = Headers.get(headers, pageMemberHeader)
       if (O.isSome(named)) {
-        const page = yield* Effect.option(S.decodeEffect(MemberKey)(named.value))
+        const page = yield* Effect.option(MemberKey.decodeEffect(named.value))
         if (!O.contains(page, Member.key(member))) {
           return yield* NotSignedIn.make({
             detail: AccessReason.cases.AnotherMember.make({}),
@@ -67,7 +77,11 @@ export const SessionLookupLive: Layer.Layer<SessionLookup, never, BetterAuth | M
       const verdict = SessionVerdict.judged({
         member,
         at: now,
-        sessionEnds: O.map(session, (signedInAs) => signedInAs.expiresAt)
+        sessionEnds: O.map(session, (signedInAs) => signedInAs.expiresAt),
+        operator: O.exists(user, (signedInAs) => operatorEmail(signedInAs.email.pipe(Redacted.value))),
+        impersonator: O.flatMap(session, (signedInAs) =>
+          O.flatMap(signedInAs.impersonatorName, (name) => DisplayName.decodeOption(name))
+        )
       })
       yield* Span.note(SessionVerdict.annotations(verdict))
       return verdict

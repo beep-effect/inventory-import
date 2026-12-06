@@ -8,6 +8,8 @@ import { expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
@@ -15,7 +17,14 @@ import * as UndoGroup from "@inventory/catalog-domain/Review/commands/UndoGroup.
 import { QueuedReviewAct } from "@inventory/catalog-web/Draft/values/QueuedReviewAct.value"
 import { RequestId } from "@inventory/kernel/Ids"
 
-const StoredActs = QueuedReviewAct.pipe(S.Array, S.fromJsonString)
+const StoredActs = QueuedReviewAct.pipe(
+  S.Array,
+  S.fromJsonString,
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema),
+    encodeEffect: S.encodeEffect(schema)
+  }))
+)
 
 it.effect(
   "restores ordered acts with their original command ids and the model's command input",
@@ -44,8 +53,8 @@ it.effect(
         command: UndoGroup.Command.make({ importId, step: "earlier-group", undo: 1, opening: 0, seen: 2 })
       })
     ]
-    const encoded = yield* S.encodeEffect(StoredActs)(acts)
-    const restored = yield* S.decodeEffect(StoredActs)(encoded)
+    const encoded = yield* StoredActs.encodeEffect(acts)
+    const restored = yield* StoredActs.decodeEffect(encoded)
     expect(restored).toEqual(acts)
   })
 )

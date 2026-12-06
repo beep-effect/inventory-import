@@ -45,6 +45,7 @@ Each packet keeps its research and decisions. Graduated packets also record deci
 A decision reaching outside its own packet may name a goal, a numbered step or an exploration in one
 `decides:` field. For example, `decides: goals/forms#7` puts that decision in the forms goal's packet.
 
+- [Turbo's remote cache for every agent, worktree and machine](turbo-remote-cache/README.md) (graduated): one enrollment per machine through the CLI and a write token per machine, so every worktree reads and writes the shared turbo cache. Its [goal](../goals/turbo-remote-cache/SPEC.md) follows the approved brief.
 - [Worktree local development](worktree-local-dev/README.md) examines named local app URLs and private Docker services for concurrent agent worktrees.
 - [Architectural boundaries](architectural-boundaries/README.md) tests which import boundaries Oxlint can enforce against the repository's existing law.
 - [Better Auth for inventory](better-auth/README.md) graduated to [auth-provider-foundations](../goals/auth-provider-foundations/SPEC.md) on 2026-12-03. It covers provider setup, Access migrations and authentication for people, organizations and software clients.
@@ -134,6 +135,20 @@ A decision reaching outside its own packet may name a goal, a numbered step or a
 - [change-taxonomy](change-taxonomy/README.md): names and a closed vocabulary for CI jobs, pull requests and commits,
   so the history can be queried, fed to a knowledge base and read by a later change ontology. Opened on 2026-12-04;
   a census of `main`, two divergent runs and four decisions, answered.
+
+- [codemods](codemods/README.md): which codemods and deterministic lint fixes to write so a refused change is
+  repaired by a command, the ledgers empty by sweep, and the checks cost less to run. Opened on 2026-12-05; a census
+  of 89 laws by how each can be repaired, a report on engines and costs and fifteen decisions. Graduated to the goal
+  `safe-fixes` (2026-12-05), not yet begun.
+
+- [ci-sharding](ci-sharding/README.md): whether and how the CI check is cut into shards as beep-effect's is, so a
+  run answers sooner without waiting longer for a runner. One report and nine decisions. Graduated to the goal
+  `ci-plan` (2026-12-05), started.
+
+- [check-selection](check-selection/README.md): how a change comes to run only the checks it can fail, locally and
+  in CI. beep-effect's system read, this repository's runs measured, and sixteen decisions: on top of `ci-plan`, a
+  nightly full run backs every skip, the laws run before the heavy jobs start, and a law runs when the change
+  touches what it reads. Graduated to the goal `check-selection` (2026-12-05), not yet begun.
 
 An exploration that has graduated stays here, with its research and its decisions: the goals link to them, and
 nothing is deleted (Benjamin, 2026-11-29). `rg '^status:' explorations/*/README.md` lists where each stands.
