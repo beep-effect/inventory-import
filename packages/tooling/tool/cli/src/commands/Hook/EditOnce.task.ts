@@ -49,6 +49,7 @@ import { RepoError } from "../../Cli.errors.ts"
 import type { ToolAnswer } from "../../Repo.service.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { FixOutcome, ImportRepair } from "../Fix/Fix.schema.ts"
+import { FixEnd } from "../Fix/Fix.schema.ts"
 import { ImportRepairs } from "../Fix/ImportRepairs.service.ts"
 import { SafeFixes } from "../Fix/SafeFixes.service.ts"
 import { formatHook, formatted } from "../Laws/FormatHook.task.ts"
@@ -211,7 +212,14 @@ const lawsFixed = (outcome: FixOutcome): ReadonlyArray<LawFixed> =>
  * after it.
  */
 const endOf = (outcome: FixOutcome): FixStageEnd =>
-  A.isReadonlyArrayNonEmpty(outcome.failed) ? "Erred" : outcome.end._tag
+  A.isReadonlyArrayNonEmpty(outcome.failed)
+    ? "Erred"
+    : FixEnd.match(outcome.end, {
+        Settled: (): FixStageEnd => "Settled",
+        Unsettled: (): FixStageEnd => "Unsettled",
+        Unreadable: (): FixStageEnd => "Unreadable",
+        Broken: (): FixStageEnd => "Broken"
+      })
 
 /**
  * The safe fixes of the text read, then the imports law's repairs of their text. Any end of the fixes but settled
