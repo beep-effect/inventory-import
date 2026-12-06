@@ -16,7 +16,7 @@ Benjamin started this goal on 2026-12-04. [Start decision](../../explorations/ag
 | # | Repository or location | Step | Waits on | Status |
 | --- | --- | --- | --- | --- |
 | 1 | Inventory Import | Register and install the private organization GitHub App and store its key blind. Prove one-hour installation mint and scoped access. | agent sign-in and blind secret capture | done [history](history/2026-12-05-step-1-github-app.md) |
-| 2 | Inventory Import | Bootstrap Cloudflare's token-minting credential and prove scoped, expiring tokens with readback. | 1 | todo |
+| 2 | Inventory Import | Bootstrap Cloudflare's token-minting credential and prove scoped, expiring tokens with readback. | 1 | done [history](history/2026-12-05-step-2-cloudflare-minter.md) |
 | 3 | Inventory Import | Move GitHub environments, repo and queue rulesets, branch settings and cache configuration to code. Run the cache probes. | 1 | todo |
 | 4 | Inventory Import | Move preview Access, signup allowlist and HTTPS redirect to Alchemy where supported. Verify the preview and staging acceptance paths, rotation and the dedicated stage. | 2 | todo |
 | 5 | Inventory Import | Close the doc-site deploy and hosted Alchemy move holds as their dependencies are ready. Record proofs and remaining conditional holds against report 02. | 3, 4 | todo |
@@ -29,3 +29,6 @@ Each is detailed in the step's history note.
 | --- | --- | --- | --- |
 | 2026-12-05 | 1 | GitHub `beep-effect` | Registered the private App `beep-agents` (ID 6078965) and installed it on `inventory-import` only (installation 189532413). |
 | 2026-12-05 | 1 | 1Password `BEEP_SECRETS` | `beep-agents GitHub App` holds the key and secrets; two witness token items, the first empty (see the note), the second revoked. |
+| 2026-12-05 | 2 | Cloudflare user `elpresidank@pm.me` | Created the user token `beep-agents token minter` ("Create additional tokens", expires 2027-12-06); minted and revoked one 15-minute Access token. |
+| 2026-12-05 | 2 | Cloudflare preview account `29979135…` | Created and deleted one reusable Access policy as the allowed-edit witness. |
+| 2026-12-05 | 2 | 1Password `BEEP_SECRETS` | `Cloudflare token minter (beep-agents)` holds the minter; one revoked witness token item. |
