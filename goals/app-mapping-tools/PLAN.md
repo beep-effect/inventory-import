@@ -26,7 +26,7 @@ open. The four slow tests that finish a HAR time out on hosted CI ([trial 4](his
 | 7 | The capture itself: HAR and streams, recording only after sign-in | 1b | 6 | doing [HAR proof](history/trial-4-streams.md) |
 | 8 | `map cleanup` | 1b | 6 | done [own-app cleanup](history/2026-12-05-cleanup-inspection.md#own-app-cleanup-command) |
 | 9 | Trial 4: the streaming fixture | 1b | 7 | doing [trial 4](history/trial-4-streams.md#result) |
-| 10 | Trial 1: the driver | 2 | PR 1b merged | todo |
+| 10 | Trial 1: the driver | 2 | PR 1b merged | doing [trial 1](history/trial-1-driver.md#result): the Claude Code runs are done; the Codex runs wait on its usage limit |
 | 11 | Trial 2: the MCP servers under bunx | 2 | PR 1b merged | todo |
 | 12 | Trial 6: who asks for a source map, Firecrawl against a preview deploy among them | 2 | 10, 11 | todo |
 | 13 | The `explorer` skill and `map routes` | 2 | 10 | todo |
