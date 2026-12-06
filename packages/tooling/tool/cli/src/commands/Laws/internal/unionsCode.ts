@@ -35,17 +35,17 @@
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
-import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../../../internal/identity.ts"
 import type { Unread } from "./budget.ts"
+import { textOf } from "./identitySyntax.ts"
 import { bare } from "./idiomsCode.ts"
 import { nodesOf } from "./shapesCode.ts"
 import type { Node } from "./tryCode.ts"
-import { identifierName, isNode, lawReadOf, nodes, syntaxNodeTypes } from "./tryCode.ts"
+import { identifierName, isNode, lawReadOf, nodes } from "./tryCode.ts"
 
 /**
  * A discriminator compared by hand or an S.Union of structs with no toTaggedUnion
@@ -169,15 +169,7 @@ const isStructWritten = (node: unknown): boolean => {
 }
 
 /** The word a string, or a template with no `${}`, says. */
-const wordOf = (node: unknown): O.Option<string> => {
-  const value = bare(node)
-  if (!isNode(value)) return O.none()
-  if (value.type === syntaxNodeTypes.Literal) return O.liftPredicate(value["value"], P.isString)
-  if (value.type !== "TemplateLiteral" || !A.isReadonlyArrayEmpty(nodes(value["expressions"]))) return O.none()
-  return O.flatMap(A.head(nodes(value["quasis"])), (quasi) =>
-    P.isObject(quasi["value"]) ? O.liftPredicate(quasi["value"]["cooked"], P.isString) : O.none()
-  )
-}
+const wordOf = (node: unknown): O.Option<string> => O.flatMap(O.liftPredicate(bare(node), isNode), textOf)
 
 /** The calls whose words are a union's members: `S.Literal`, `S.Literals`, `S.tag` and `S.TaggedStruct`'s tag. */
 const wordCalls: ReadonlyArray<string> = ["Literal", "Literals", "tag", "TaggedStruct"]

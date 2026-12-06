@@ -48,21 +48,18 @@ import * as Str from "effect/String"
 
 import type {
   Argument,
-  BindingPattern,
-  BindingRestElement,
   CallExpression,
   Expression,
   Node,
   ObjectExpression,
   ObjectProperty,
-  ParamPattern,
   ParseResult,
   Program,
   Statement
 } from "oxc-parser"
 import { visitorKeys } from "oxc-parser"
 
-import { parseIdiomSource } from "../IdiomHook/IdiomHook.rules.ts"
+import { bindingNames, parseIdiomSource } from "../IdiomHook/IdiomHook.rules.ts"
 import { syntaxNodeTypes } from "../Laws/internal/tryCode.ts"
 import type { SchemaIdiomHintInput, SchemaIdiomTell, SchemaPrimitiveHead } from "./SchemaIdiomHints.schema.ts"
 import { HintablePath, SchemaIdiomHint } from "./SchemaIdiomHints.schema.ts"
@@ -136,8 +133,6 @@ type TextSpan = {
   readonly start: number
   readonly end: number
 }
-
-type BindingNode = BindingPattern | BindingRestElement | ParamPattern
 
 /**
  * Whether a path is a TypeScript source file the hint reads: `.ts`, `.tsx`,
@@ -311,24 +306,6 @@ const fieldsOf: {
 
 const isFieldProperty = (property: ObjectExpression["properties"][number]): property is ObjectProperty =>
   property.type === syntaxNodeTypes.Property && property.kind === "init" && !property.method && !property.computed
-
-const boundNames = (node: BindingNode | null): ReadonlyArray<string> =>
-  P.isNull(node)
-    ? A.empty()
-    : Match.type<BindingNode>().pipe(
-        Match.discriminators("type")({
-          Identifier: (binding) => A.of(binding.name),
-          ObjectPattern: (binding) =>
-            A.flatMap(binding.properties, (property) =>
-              property.type === "RestElement" ? boundNames(property.argument) : boundNames(property.value)
-            ),
-          ArrayPattern: (binding) => A.flatMap(binding.elements, boundNames),
-          AssignmentPattern: (binding) => boundNames(binding.left),
-          RestElement: (binding) => boundNames(binding.argument),
-          TSParameterProperty: (binding) => boundNames(binding.parameter)
-        }),
-        Match.exhaustive
-      )(node)
 
 const occurrences = (names: Iterable<string>): HashMap.HashMap<string, number> =>
   Iterable.reduce(names, HashMap.empty<string, number>(), (counts, name) =>
@@ -539,21 +516,21 @@ function* syntaxNodes(program: Program): Generator<Node> {
 const bindingsAt = (node: Node): ReadonlyArray<string> =>
   Match.value(node).pipe(
     Match.discriminators("type")({
-      VariableDeclarator: ({ id }) => boundNames(id),
-      ClassDeclaration: ({ id }) => boundNames(id),
-      ClassExpression: ({ id }) => boundNames(id),
-      TSImportEqualsDeclaration: ({ id }) => boundNames(id),
-      TSEnumDeclaration: ({ id }) => boundNames(id),
-      FunctionDeclaration: ({ id, params }) => A.appendAll(boundNames(id), A.flatMap(params, boundNames)),
-      FunctionExpression: ({ id, params }) => A.appendAll(boundNames(id), A.flatMap(params, boundNames)),
-      TSDeclareFunction: ({ id, params }) => A.appendAll(boundNames(id), A.flatMap(params, boundNames)),
-      TSEmptyBodyFunctionExpression: ({ params }) => A.flatMap(params, boundNames),
-      ArrowFunctionExpression: ({ params }) => A.flatMap(params, boundNames),
-      CatchClause: ({ param }) => boundNames(param),
-      ImportSpecifier: ({ local }) => boundNames(local),
-      ImportDefaultSpecifier: ({ local }) => boundNames(local),
-      ImportNamespaceSpecifier: ({ local }) => boundNames(local),
-      TSModuleDeclaration: ({ id }) => (id.type === syntaxNodeTypes.Identifier ? boundNames(id) : [])
+      VariableDeclarator: ({ id }) => bindingNames(id),
+      ClassDeclaration: ({ id }) => bindingNames(id),
+      ClassExpression: ({ id }) => bindingNames(id),
+      TSImportEqualsDeclaration: ({ id }) => bindingNames(id),
+      TSEnumDeclaration: ({ id }) => bindingNames(id),
+      FunctionDeclaration: ({ id, params }) => A.appendAll(bindingNames(id), A.flatMap(params, bindingNames)),
+      FunctionExpression: ({ id, params }) => A.appendAll(bindingNames(id), A.flatMap(params, bindingNames)),
+      TSDeclareFunction: ({ id, params }) => A.appendAll(bindingNames(id), A.flatMap(params, bindingNames)),
+      TSEmptyBodyFunctionExpression: ({ params }) => A.flatMap(params, bindingNames),
+      ArrowFunctionExpression: ({ params }) => A.flatMap(params, bindingNames),
+      CatchClause: ({ param }) => bindingNames(param),
+      ImportSpecifier: ({ local }) => bindingNames(local),
+      ImportDefaultSpecifier: ({ local }) => bindingNames(local),
+      ImportNamespaceSpecifier: ({ local }) => bindingNames(local),
+      TSModuleDeclaration: ({ id }) => (id.type === syntaxNodeTypes.Identifier ? bindingNames(id) : [])
     }),
     Match.orElse(A.empty<string>)
   )
@@ -586,7 +563,7 @@ export const schemaIdiomHintsOfParse: {
    * ```ts
    * import { schemaIdiomHintsOfParse } from "./SchemaIdiomHints.rules.ts"
    * import * as O from "effect/Option"
-   * import { parseIdiomSource } from "../IdiomHook/IdiomHook.rules.ts"
+   * import { bindingNames, parseIdiomSource } from "../IdiomHook/IdiomHook.rules.ts"
    * import { SchemaIdiomHintInput } from "./SchemaIdiomHints.schema.ts"
    *
    * const input = SchemaIdiomHintInput.make({ file: "row.ts", text: "export const Row =", written: O.none() })
@@ -603,7 +580,7 @@ export const schemaIdiomHintsOfParse: {
    * ```ts
    * import { schemaIdiomHintsOfParse } from "./SchemaIdiomHints.rules.ts"
    * import * as O from "effect/Option"
-   * import { parseIdiomSource } from "../IdiomHook/IdiomHook.rules.ts"
+   * import { bindingNames, parseIdiomSource } from "../IdiomHook/IdiomHook.rules.ts"
    * import { SchemaIdiomHintInput } from "./SchemaIdiomHints.schema.ts"
    *
    * const input = SchemaIdiomHintInput.make({ file: "row.ts", text: "import * as S from \"effect/Schema\"; export const Row = S.Struct({ createdAt: S.DateFromString });", written: O.none() })

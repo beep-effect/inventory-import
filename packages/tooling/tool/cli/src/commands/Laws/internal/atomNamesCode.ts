@@ -50,7 +50,6 @@ import * as Filter from "effect/Filter"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
-import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -58,18 +57,18 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../../../internal/identity.ts"
 import { endingOf } from "../Kinds.schema.ts"
-import type { Stopped } from "./budget.ts"
 import { LawRead } from "./budget.ts"
 import { bare } from "./idiomsCode.ts"
 import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
 import {
   child,
+  declarationOf,
   isNode,
   isPipe,
+  lawReadOf,
   nameOf,
   nodes,
-  readProgram,
   sourceOf,
   specifierName,
   syntaxNodeTypes
@@ -249,12 +248,6 @@ const joinMakers = (all: ReadonlyArray<Makers>): Makers => ({
   types: A.flatMap(all, (one) => one.types)
 })
 
-/** The declaration a top-level statement holds: an export's declaration, or the statement itself. */
-const heldBy = (statement: Node): O.Option<Node> =>
-  statement.type === "ExportNamedDeclaration" || statement.type === "ExportDefaultDeclaration"
-    ? child(statement, "declaration")
-    : O.some(statement)
-
 /**
  * The names a binding pattern binds: an identifier's, or each of a destructuring's, defaults and rests included. Also
  * read by block-files' rule `holds` (`uiHoldsCode.ts`), for the names a UI file exports.
@@ -431,7 +424,7 @@ export const atomNamesOf = ({
 }): ReadonlyArray<AtomNameAt> => {
   const body = nodes(program["body"])
   const lineAt = linesOf(source)
-  const declarations = A.filterMap(body, Filter.fromPredicateOption(heldBy))
+  const declarations = A.filterMap(body, Filter.fromPredicateOption(declarationOf))
   // The file that declares `perKey` (`@beep/browser`'s `PerKey.runtime.ts`) calls it by its own name.
   const ownPerKey = A.flatMap(declarations, (declaration) =>
     A.filter(
@@ -484,14 +477,14 @@ export const atomNamesOf = ({
   const locals = A.flatMap(body, (statement) =>
     statement.type === "ImportDeclaration" || statement.type === "ExportAllDeclaration"
       ? []
-      : O.match(heldBy(statement), { onNone: () => [], onSome: declared })
+      : O.match(declarationOf(statement), { onNone: () => [], onSome: declared })
   )
   const typesOnly = (name: string): boolean =>
     !A.some(locals, (local) => local.name === name) &&
     (A.contains(makers.types, name) ||
       A.some(body, (statement) =>
         O.exists(
-          heldBy(statement),
+          declarationOf(statement),
           (declaration) => A.contains(typeDeclarations, declaration.type) && idOf(declaration) === name
         )
       ))
@@ -553,12 +546,9 @@ const idOf = (node: Node): string => O.match(child(node, "id"), { onNone: () => 
  *
  * @category getters
  */
-export const readAtomNames = (input: { readonly file: string; readonly source: string }): AtomNamesRead => {
-  const { file, source } = input
-  const lineAt = linesOf(source)
-  const unreadAt = (stopped: Stopped): AtomNamesRead =>
-    LawRead.Stopped({ line: lineAt(stopped.at), unread: stopped.unread })
-  const whole = readProgram({ file, source })
-  if (Result.isFailure(whole)) return unreadAt(whole.failure)
-  return LawRead.Read({ found: atomNamesOf({ program: whole.success.program, source }) })
-}
+export const readAtomNames = (input: { readonly file: string; readonly source: string }): AtomNamesRead =>
+  lawReadOf({
+    ...input,
+    stopped: (at): AtomNamesRead => LawRead.Stopped(at),
+    read: ({ program }): AtomNamesRead => LawRead.Read({ found: atomNamesOf({ program, source: input.source }) })
+  })

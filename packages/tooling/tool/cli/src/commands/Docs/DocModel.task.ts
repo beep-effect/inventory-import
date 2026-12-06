@@ -29,6 +29,7 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { out } from "../../Report.schema.ts"
+import { lineAt } from "../../Sync.rules.ts"
 import { $I } from "../../internal/identity.ts"
 import { WholeMillis, stopwatch } from "../../internal/time.ts"
 import { DocLinkTargets } from "../Laws/DocLaw.schema.ts"
@@ -221,12 +222,6 @@ const Stored = S.fromJsonString(
 // Every link of a record, with the file it is written in.
 const linksOf = (api: DocApi.Encoded): ReadonlyArray<readonly [string, DocLink.Encoded]> =>
   A.map([...api.links, ...A.flatMap(api.see, (see) => see.links)], (link) => [api.source.file, link] as const)
-
-// The line, from 1, of an offset in a text.
-const lineAt =
-  (text: string) =>
-  (offset: number): number =>
-    A.length(Str.split(Str.slice(0, offset)(text), "\n"))
 
 /**
  * Each link of a model that resolves to no record, with the line it is on, in the order of the records.

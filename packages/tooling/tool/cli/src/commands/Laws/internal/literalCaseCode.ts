@@ -55,6 +55,7 @@ import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
 import type { Unread } from "./budget.ts"
+import { textOf } from "./identitySyntax.ts"
 import { bare } from "./idiomsCode.ts"
 import type { Node } from "./tryCode.ts"
 import { children, identifierName, isNode, lawReadOf, nodes, sourceOf, syntaxNodeTypes } from "./tryCode.ts"
@@ -173,18 +174,10 @@ export const isPascalCase = (member: string): boolean =>
   Str.isEmpty(member) || (isPascalWord(member) && pascalWord(member) === member)
 
 /** The member a string node says, with where it starts: a string literal, or a template with no `${}`. */
-const stringAt = (node: unknown): O.Option<{ readonly member: string; readonly at: number }> => {
-  const value = bare(node)
-  if (!isNode(value)) return O.none()
-  if (value.type === syntaxNodeTypes.Literal)
-    return O.map(O.liftPredicate(value["value"], P.isString), (member) => ({ member, at: value.start }))
-  if (value.type !== "TemplateLiteral" || !A.isReadonlyArrayEmpty(nodes(value["expressions"]))) return O.none()
-  return O.flatMap(A.head(nodes(value["quasis"])), (quasi) =>
-    P.isObject(quasi["value"]) && P.isString(quasi["value"]["cooked"])
-      ? O.some({ member: quasi["value"]["cooked"], at: value.start })
-      : O.none()
+const stringAt = (node: unknown): O.Option<{ readonly member: string; readonly at: number }> =>
+  O.flatMap(O.liftPredicate(bare(node), isNode), (value) =>
+    O.map(textOf(value), (member) => ({ member, at: value.start }))
   )
-}
 
 /** The local names an import gives: a namespace's of `module`, or `name`'s of `module`. */
 const importedAs = (input: {

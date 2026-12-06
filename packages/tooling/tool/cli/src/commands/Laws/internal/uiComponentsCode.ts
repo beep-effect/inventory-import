@@ -52,7 +52,7 @@ import { bare, isNamed } from "./idiomsCode.ts"
 import { linesOf } from "./lines.ts"
 import { nodesOf } from "./shapesCode.ts"
 import type { Node } from "./tryCode.ts"
-import { child, isNode, nameOf, nodes, readParsed, specifierName } from "./tryCode.ts"
+import { child, declarationOf, isNode, nameOf, nodes, readParsed, specifierName } from "./tryCode.ts"
 
 /**
  * How deep a module is read for components
@@ -603,12 +603,6 @@ const declarationsOf = ({ source, drawn }: { readonly source: string; readonly d
     }
 }
 
-/** The declaration a top-level statement holds: an export's declaration, or the statement itself. */
-const heldBy = (statement: Node): O.Option<Node> =>
-  statement.type === "ExportNamedDeclaration" || statement.type === "ExportDefaultDeclaration"
-    ? child(statement, "declaration")
-    : O.some(statement)
-
 /** Found components in the order they are declared. */
 const byStart: Order.Order<Declared> = Order.mapInput(Order.Number, (found: Declared) => found.start)
 
@@ -661,7 +655,10 @@ export const uiComponentsWithPropsOf = ({
     ...found,
     inline: A.appendAll(found.inline, exportsOf(found.name))
   }))
-  const topStarts = A.map(A.filterMap(body, Filter.fromPredicateOption(heldBy)), (declaration) => declaration.start)
+  const topStarts = A.map(
+    A.filterMap(body, Filter.fromPredicateOption(declarationOf)),
+    (declaration) => declaration.start
+  )
   const inner = ComponentDepth.is.Any(depth)
     ? A.flatMap(
         A.filter(

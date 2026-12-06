@@ -39,11 +39,12 @@ import * as Str from "effect/String"
 import type { RepoError } from "../../Cli.errors.ts"
 import { scratchpadFolder } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
+import { lineAt } from "../../Sync.rules.ts"
 import { readLines } from "../../Text.schema.ts"
 import { EffectImportsFinding } from "./EffectImports.schema.ts"
 import { judgeCode, repairCode } from "./internal/effectImportsCode.ts"
 import type { Installed } from "./internal/effectImportsJudge.ts"
-import { judgeText, lineOf } from "./internal/effectImportsJudge.ts"
+import { judgeText } from "./internal/effectImportsJudge.ts"
 import type { Layout } from "./internal/importPathsCode.ts"
 import { asOwner, judgePaths, repairPaths } from "./internal/importPathsCode.ts"
 import { vendoredFolders } from "./internal/uiPackages.ts"
@@ -236,7 +237,7 @@ export const effectImports: {
           : { text: effectRepaired.text, left: [] }
         const repaired = { text: pathsRepaired.text, left: A.appendAll(effectRepaired.left, pathsRepaired.left) }
         if (repaired.text !== original) yield* repo.write(absolute, repaired.text)
-        const line = lineOf(repaired.text)
+        const line = lineAt(repaired.text)
         return {
           problems: A.appendAll<EffectImportsFinding, EffectImportsFinding>(
             A.map(repaired.left, (left) => EffectImportsFinding.cases.Left.make({ file, left })),
@@ -263,7 +264,7 @@ export const effectImports: {
           A.map(judgeText(installed)(text), (hit): EffectImportsFinding =>
             EffectImportsFinding.cases.Fault.make({
               file,
-              line: lineOf(text)(hit.offset),
+              line: lineAt(text)(hit.offset),
               inComment: hit.inComment,
               fault: hit.fault
             })

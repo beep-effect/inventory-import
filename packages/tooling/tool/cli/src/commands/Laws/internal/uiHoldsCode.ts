@@ -77,7 +77,6 @@ import { dual } from "effect/Function"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
-import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -93,7 +92,18 @@ import { bare } from "./idiomsCode.ts"
 import { linesOf } from "./lines.ts"
 import { nodesOf } from "./shapesCode.ts"
 import type { Node } from "./tryCode.ts"
-import { child, isNode, nameOf, nodes, readParsed, specifierName, syntaxNodeTypes } from "./tryCode.ts"
+import {
+  child,
+  declarationOf,
+  dottedProperty,
+  isNode,
+  nameOf,
+  nodes,
+  readParsed,
+  sourceOf,
+  specifierName,
+  syntaxNodeTypes
+} from "./tryCode.ts"
 import { CapitalName, ComponentExport, uiComponentsOf } from "./uiComponentsCode.ts"
 
 /**
@@ -285,19 +295,6 @@ const unwrapped = (node: unknown): unknown => {
 const identifierOf = (node: unknown): string =>
   isNode(node) && node.type === syntaxNodeTypes.Identifier ? nameOf(node) : ""
 
-/** A member's property name, when it is `object.property` written with a dot. */
-const propertyOf = (node: unknown): O.Option<string> =>
-  isNode(node) && node.type === "MemberExpression" && node["computed"] !== true
-    ? O.map(child(node, "property"), nameOf)
-    : O.none()
-
-/** A module specifier's text, or "" when the statement names none. */
-const sourceOf = (statement: Node): string =>
-  O.match(child(statement, "source"), {
-    onNone: () => "",
-    onSome: (source) => (P.isString(source["value"]) ? source["value"] : "")
-  })
-
 /** The modules whose capitalised members make a schema, and the one maker of a literal list. */
 const schemaModule = "effect/Schema"
 const literalKitModule = "@beep/schema/LiteralKit"
@@ -381,7 +378,7 @@ const isSchema: {
   const value = unwrapped(node)
   if (!isNode(value)) return false
   const ofNamespace = (member: unknown): boolean =>
-    O.exists(propertyOf(member), isSchemaWord) &&
+    O.exists(dottedProperty(member), isSchemaWord) &&
     isNode(member) &&
     A.contains(names.namespaces, identifierOf(unwrapped(member["object"])))
   if (value.type === "MemberExpression") return ofNamespace(value)
@@ -389,7 +386,7 @@ const isSchema: {
   const callee = unwrapped(value["callee"])
   if (A.contains(names.makers, identifierOf(callee))) return true
   if (ofNamespace(callee)) return true
-  if (isNode(callee) && O.exists(propertyOf(callee), (word) => A.contains(schemaKeeping, word)))
+  if (isNode(callee) && O.exists(dottedProperty(callee), (word) => A.contains(schemaKeeping, word)))
     return isSchema(callee["object"], names)
   return isNode(callee) && callee.type === "CallExpression" && isSchema(callee, names)
 })
@@ -400,7 +397,8 @@ const isTaggedError = (superClass: unknown): boolean => {
   if (!isNode(value)) return false
   if (value.type === "CallExpression") return isTaggedError(value["callee"])
   return (
-    identifierOf(value) === "TaggedError" || O.exists(propertyOf(value), (word) => Str.startsWith("TaggedError")(word))
+    identifierOf(value) === "TaggedError" ||
+    O.exists(dottedProperty(value), (word) => Str.startsWith("TaggedError")(word))
   )
 }
 
@@ -408,14 +406,14 @@ const isTaggedError = (superClass: unknown): boolean => {
 const makesFunction = (call: Node): boolean => {
   const callee = unwrapped(call["callee"])
   if (A.contains(["dual", "flow"], identifierOf(callee))) return true
-  if (O.exists(propertyOf(callee), (word) => word === "fn" || word === "fnUntraced")) return true
+  if (O.exists(dottedProperty(callee), (word) => word === "fn" || word === "fnUntraced")) return true
   return isNode(callee) && callee.type === "CallExpression" && makesFunction(callee)
 }
 
 /** Whether a call makes a React context: `createContext(…)`, or `React.createContext(…)`. */
 const makesContext = (call: Node): boolean => {
   const callee = unwrapped(call["callee"])
-  return identifierOf(callee) === "createContext" || O.contains(propertyOf(callee), "createContext")
+  return identifierOf(callee) === "createContext" || O.contains(dottedProperty(callee), "createContext")
 }
 
 /** Whether a node draws JSX anywhere in it. */
@@ -526,12 +524,6 @@ const localsOf: {
     onSome: (id) => [{ name: nameOf(id), start: id.start, form: formOfValue(declaration, names), type }]
   })
 })
-
-/** The declaration a top-level statement holds: an export's declaration, or the statement itself. */
-const declarationOf = (statement: Node): O.Option<Node> =>
-  statement.type === "ExportNamedDeclaration" || statement.type === "ExportDefaultDeclaration"
-    ? child(statement, "declaration")
-    : O.some(statement)
 
 const unknownValue: OwnForm = "Value"
 

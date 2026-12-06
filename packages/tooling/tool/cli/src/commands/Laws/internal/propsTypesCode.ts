@@ -40,7 +40,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { $I } from "../../../internal/identity.ts"
 import { LawRead } from "./budget.ts"
 import type { Node } from "./tryCode.ts"
-import { child, lawReadOf, nameOf, nodes } from "./tryCode.ts"
+import { child, declarationOf, lawReadOf, nameOf, nodes } from "./tryCode.ts"
 import type { UiComponent } from "./uiComponentsCode.ts"
 import { PropsType, uiComponentsOf } from "./uiComponentsCode.ts"
 
@@ -104,16 +104,11 @@ export type PropsTypesRead = LawRead<PropsTypesAt>
 export const propsNameOf = (component: string): string => `${component}Props`
 
 /** The type a top-level statement declares, bare or exported: a type alias's or an interface's name. */
-const typeDeclaredBy = (statement: Node): O.Option<string> => {
-  const declaration =
-    statement.type === "ExportNamedDeclaration" || statement.type === "ExportDefaultDeclaration"
-      ? child(statement, "declaration")
-      : O.some(statement)
-  return declaration.pipe(
+const typeDeclaredBy = (statement: Node): O.Option<string> =>
+  declarationOf(statement).pipe(
     O.filter((declared) => declared.type === "TSTypeAliasDeclaration" || declared.type === "TSInterfaceDeclaration"),
     O.flatMap((declared) => O.map(child(declared, "id"), nameOf))
   )
-}
 
 /**
  * The names of the types a module declares at its top, exported or not: type aliases and interfaces.

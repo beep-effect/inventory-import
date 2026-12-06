@@ -34,7 +34,16 @@ import { $I } from "../../../internal/identity.ts"
 import { linesOf } from "./lines.ts"
 import { isIdentityMatch } from "./loopLawsCode.ts"
 import type { Node } from "./tryCode.ts"
-import { child, children, isNode, syntaxNodeTypes, stringField as text } from "./tryCode.ts"
+import {
+  child,
+  children,
+  dottedProperty,
+  expressionWrappers,
+  isNode,
+  syntaxNodeTypes,
+  stringField as text,
+  unwrapped
+} from "./tryCode.ts"
 
 /** The four ways code answers a question its schema should have answered. */
 const DefaultsKind = LiteralKit(["Fallback", "Absence", "Unwrap", "Normalise"]).pipe(
@@ -156,17 +165,6 @@ export declare namespace DefaultsRead {
  */
 export type { DefaultsPlace }
 
-// What a comparison's side is once its brackets and its type notes are taken off: `(x as Y)!` is `x`.
-const wrappers = ["ParenthesizedExpression", "TSAsExpression", "TSNonNullExpression", "TSSatisfiesExpression"]
-const bare = (node: Node): Node => {
-  let at = node
-  for (let inner = child(at, "expression"); A.contains(wrappers, at.type) && O.isSome(inner);) {
-    at = inner.value
-    inner = child(at, "expression")
-  }
-  return at
-}
-
 const named: {
   (name: string): (node: Node) => boolean
   (node: Node, name: string): boolean
@@ -227,22 +225,18 @@ export const whatIsCounted: ReadonlyArray<string> = [
 
 // These additions deliberately stay syntactic: a branch in a test may skip its assertions; only a literal
 // onNone data literal is an invented value. A schema wrapper must consume this optionalKey, never a neighbouring field.
-const memberName = (node: Node): O.Option<string> =>
-  node.type === "MemberExpression" && node["computed"] !== true
-    ? O.flatMap(child(node, "property"), (property) => text(property, "name"))
-    : O.none()
 const memberOf: {
   (module: string, name: string): (node: Node) => boolean
   (node: Node, module: string, name: string): boolean
 } = dual(
   3,
   (node: Node, module: string, name: string): boolean =>
-    O.exists(memberName(node), (own) => own === name) &&
+    O.exists(dottedProperty(node), (own) => own === name) &&
     O.exists(child(node, "object"), (object) => named(object, module))
 )
 const argumentsOf = (node: Node): ReadonlyArray<Node> =>
   A.isArray(node["arguments"]) ? A.filter(node["arguments"], isNode) : []
-const called = (node: Node): Node => O.getOrElse(child(bare(node), "callee"), () => bare(node))
+const called = (node: Node): Node => O.getOrElse(child(unwrapped(node), "callee"), () => unwrapped(node))
 const propertyIs: {
   (name: string): (node: Node) => boolean
   (node: Node, name: string): boolean
@@ -260,7 +254,7 @@ const decodingWrapper = (node: Node): boolean => {
   if (O.exists(child(callee, "object"), (object) => named(object, "S"))) {
     if (
       O.exists(
-        memberName(callee),
+        dottedProperty(callee),
         (name) => Str.startsWith("OptionFrom")(name) || Str.startsWith("withDecodingDefault")(name)
       )
     )
@@ -287,7 +281,7 @@ const optionalIsWrapped: {
 } = dual(2, (node: Node, ancestors: ReadonlyArray<Node>): boolean => {
   let current = node
   for (const parent of A.reverse(ancestors)) {
-    if (A.contains(wrappers, parent.type)) {
+    if (A.contains(expressionWrappers, parent.type)) {
       current = parent
       continue
     }
@@ -297,7 +291,7 @@ const optionalIsWrapped: {
     }
     if (parent.type !== "CallExpression") return false
     if (parent["callee"] === current) {
-      if (O.exists(memberName(current), (name) => name === "pipe") && A.some(argumentsOf(parent), decodingWrapper))
+      if (O.exists(dottedProperty(current), (name) => name === "pipe") && A.some(argumentsOf(parent), decodingWrapper))
         return true
       current = parent
       continue
@@ -306,7 +300,7 @@ const optionalIsWrapped: {
     const index = A.findFirstIndex(args, (argument) => argument === current)
     if (O.isNone(index)) return false
     const callee = called(parent)
-    const piping = O.exists(memberName(callee), (name) => name === "pipe") || named(callee, "pipe")
+    const piping = O.exists(dottedProperty(callee), (name) => name === "pipe") || named(callee, "pipe")
     if (piping && A.some(A.drop(args, index.value + 1), decodingWrapper)) return true
     if (!piping && decodingWrapper(parent)) return true
     if (!piping) return false
@@ -315,7 +309,7 @@ const optionalIsWrapped: {
   return false
 })
 const literalFallback = (node: Node): boolean => {
-  const value = bare(node)
+  const value = unwrapped(node)
   return (
     (value.type === syntaxNodeTypes.Literal &&
       (P.isNumber(value["value"]) ||
@@ -350,7 +344,7 @@ const testGuard: {
   for (const parent of A.reverse(ancestors)) {
     if ((parent.type === "IfStatement" || parent.type === "ConditionalExpression") && parent["test"] === current)
       return true
-    if (!A.contains([...wrappers, "UnaryExpression", "LogicalExpression", "BinaryExpression"], parent.type))
+    if (!A.contains([...expressionWrappers, "UnaryExpression", "LogicalExpression", "BinaryExpression"], parent.type))
       return false
     current = parent
   }
@@ -466,7 +460,7 @@ const kindOf: {
     ancestors: ReadonlyArray<Node>
   ): O.Option<DefaultsKind> => {
     if (src && !test && node.type === "CallExpression") {
-      const callee = O.map(child(node, "callee"), bare)
+      const callee = O.map(child(node, "callee"), unwrapped)
       if (
         O.exists(
           callee,
@@ -491,7 +485,7 @@ const kindOf: {
           parent,
           (one) =>
             one.type === "CallExpression" &&
-            (named(called(one), "pipe") || O.exists(memberName(called(one)), (name) => name === "pipe")) &&
+            (named(called(one), "pipe") || O.exists(dottedProperty(called(one)), (name) => name === "pipe")) &&
             A.some(
               argumentsOf(one),
               (argument, index) => argument === node && (!named(called(one), "pipe") || index > 0)
@@ -533,15 +527,15 @@ const kindOf: {
     if (node.type === "AssignmentPattern" && !screen) return O.some(DefaultsKind.Enum.Fallback)
     if (
       ((node.type === "LogicalExpression" && is("||")) || (node.type === "AssignmentExpression" && is("||="))) &&
-      O.exists(child(node, "right"), (right) => A.contains(writtenOut, bare(right).type))
+      O.exists(child(node, "right"), (right) => A.contains(writtenOut, unwrapped(right).type))
     ) {
       return O.some(DefaultsKind.Enum.Fallback)
     }
     if (node.type === "BinaryExpression" && O.exists(operator, (own) => A.contains(comparisons, own))) {
       return O.flatMap(child(node, "left"), (left) =>
         O.flatMap(child(node, "right"), (right) => {
-          const one = bare(left)
-          const other = bare(right)
+          const one = unwrapped(left)
+          const other = unwrapped(right)
           if (
             screen &&
             (is("===") || is("!==")) &&

@@ -318,6 +318,83 @@ export const memberProperty = (member: Node): O.Option<string> => {
 }
 
 /**
+ * A member's name read after a dot (`x.then`); none for a bracketed member or anything else.
+ *
+ * **Example** (Reading the property of a dotted member)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { dottedProperty } from "./tryCode.ts"
+ *
+ * const property = { type: "Identifier", name: "then", start: 2, end: 6 }
+ * dottedProperty({ type: "MemberExpression", computed: false, property, start: 0, end: 6 }) // => O.some("then")
+ * ```
+ *
+ * @category getters
+ */
+export const dottedProperty = (node: unknown): O.Option<string> =>
+  isNode(node) && node.type === "MemberExpression" && node["computed"] !== true
+    ? O.flatMap(child(node, "property"), (property) => stringField(property, "name"))
+    : O.none()
+
+/**
+ * What a top-level statement declares: the declaration inside an `export`, or the statement itself.
+ *
+ * **Example** (Reading the declaration an export holds)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { declarationOf } from "./tryCode.ts"
+ *
+ * const declaration = { type: "VariableDeclaration", start: 7, end: 20 }
+ * const statement = { type: "ExportNamedDeclaration", declaration, start: 0, end: 20 }
+ * O.map(declarationOf(statement), (node) => node.type) // => O.some("VariableDeclaration")
+ * ```
+ *
+ * @category getters
+ */
+export const declarationOf = (statement: Node): O.Option<Node> =>
+  statement.type === "ExportNamedDeclaration" || statement.type === "ExportDefaultDeclaration"
+    ? child(statement, "declaration")
+    : O.some(statement)
+
+/**
+ * The kinds of node that wrap an expression without changing its value: brackets, `as`, `satisfies` and `!`.
+ *
+ * @category constants
+ */
+export const expressionWrappers: ReadonlyArray<string> = [
+  "ParenthesizedExpression",
+  "TSAsExpression",
+  "TSNonNullExpression",
+  "TSSatisfiesExpression"
+]
+
+/**
+ * An expression without the brackets, `as`, `satisfies` and `!` around it.
+ *
+ * **Example** (Unwrapping a bracketed `as` expression)
+ *
+ * ```ts
+ * import { unwrapped } from "./tryCode.ts"
+ *
+ * const name = { type: "Identifier", name: "sku", start: 1, end: 4 }
+ * const cast = { type: "TSAsExpression", expression: name, start: 1, end: 14 }
+ * unwrapped({ type: "ParenthesizedExpression", expression: cast, start: 0, end: 15 }).type // => "Identifier"
+ * ```
+ *
+ * @category getters
+ */
+export const unwrapped = (node: Node): Node => {
+  let at = node
+  for (let inner = child(at, "expression"); A.contains(expressionWrappers, at.type) && O.isSome(inner);) {
+    at = inner.value
+    inner = child(at, "expression")
+  }
+  return at
+}
+
+/**
  * Whether a callee is `<something>.pipe`, read after a dot.
  *
  * @category predicates

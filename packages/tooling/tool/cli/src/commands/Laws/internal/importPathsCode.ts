@@ -17,7 +17,6 @@
  */
 
 import * as A from "effect/Array"
-import * as Chunk from "effect/Chunk"
 import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
@@ -27,6 +26,7 @@ import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 
+import { normalizedPath } from "../../../Specifier.schema.ts"
 import { resolveExport } from "../Boundaries.check.ts"
 import { ImportFault, RepairLeft } from "../EffectImports.schema.ts"
 import {
@@ -104,16 +104,6 @@ export const reactNames: Readonly<Record<string, string>> = {
 // literal-case: file extensions
 const codeEndings = [".ts", ".tsx", ".mts", ".js", ".jsx", ".mjs"] as const
 
-/**
- * `a/b/../c/./d` as `a/c/d`.
- *
- * @category converting
- */
-export const normalize = (path: string): string =>
-  A.reduce(Str.split("/")(path), Chunk.empty<string>(), (so, part) =>
-    part === "." || Str.isEmpty(part) ? so : part === ".." ? Chunk.drop(so, 1) : Chunk.prepend(so, part)
-  ).pipe(Chunk.reverse, A.join("/"))
-
 const dirOf = (file: string): string => {
   const at = Str.lastIndexOf("/")(file)
   return O.isSome(at) ? Str.slice(0, at.value)(file) : ""
@@ -140,7 +130,7 @@ const fileOf: {
   (layout: Layout, from: string): (specifier: string) => O.Option<string>
   (specifier: string, layout: Layout, from: string): O.Option<string>
 } = dual(3, (specifier: string, layout: Layout, from: string): O.Option<string> => {
-  const joined = normalize(`${dirOf(from)}/${Str.replace(/\?.*$/, "")(specifier)}`)
+  const joined = normalizedPath(`${dirOf(from)}/${Str.replace(/\?.*$/, "")(specifier)}`)
   const stem = Str.replace(/\.(m?js|jsx)$/, "")(joined)
   const candidates = A.flatten([
     [joined],
@@ -180,7 +170,7 @@ const exportedAs: {
     return O.match(targetPath(target), {
       onNone: () => [],
       onSome: (written) => {
-        const full = normalize(`${owner.dir}/${written}`)
+        const full = normalizedPath(`${owner.dir}/${written}`)
         const parts = Str.split("*")(full)
         if (parts.length === 1) return full === file ? [[0, key] as const] : []
         const [prefix = "", suffix = ""] = parts
@@ -194,7 +184,7 @@ const exportedAs: {
   const backToFile = (key: string) =>
     resolveExport({ exports: owner.exports, subpath: key }).pipe(
       O.flatMap(targetPath),
-      O.exists((written) => normalize(`${owner.dir}/${written}`) === file)
+      O.exists((written) => normalizedPath(`${owner.dir}/${written}`) === file)
     )
   return O.map(
     A.head(
@@ -241,7 +231,7 @@ const fileOfName: {
 } = dual(2, (owner: Owner, specifier: string): O.Option<string> =>
   resolveExport({ exports: owner.exports, subpath: `.${Str.slice(owner.name.length)(specifier)}` }).pipe(
     O.flatMap(targetPath),
-    O.map((written) => normalize(`${owner.dir}/${written}`))
+    O.map((written) => normalizedPath(`${owner.dir}/${written}`))
   )
 )
 

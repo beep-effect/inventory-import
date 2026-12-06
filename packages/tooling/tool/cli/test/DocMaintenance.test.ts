@@ -9,7 +9,6 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import type * as FileSystem from "effect/FileSystem"
-import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
@@ -17,6 +16,7 @@ import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { CheckFailed } from "../src/Cli.errors.ts"
+import { given } from "../src/Groups.command.ts"
 import { Repo } from "../src/Repo.service.ts"
 import type { CheckRunFailed } from "../src/commands/Check/CheckSummary.schema.ts"
 import type { HostBudget } from "../src/commands/Check/HostBudget.service.ts"
@@ -43,12 +43,6 @@ const extractFindings = Effect.fn("DocMaintenanceTest.extractFindings")(function
   yield* documentationLaw(law)({ local: true, list: false })
   return yield* repo.json(DocPackageFindings)(repo.join(repo.cwd, `.data/docs/${law}.json`))
 })
-const withExtractor = <Value, Error, Services>(test: Effect.Effect<Value, Error, Services>) =>
-  DocExtractorLive.pipe(
-    Layer.build,
-    Effect.flatMap((extractor) => Effect.provideContext(test, extractor))
-  )
-
 const source = A.join(
   [
     'import * as Domain from "@alchemy.run/domain"',
@@ -116,7 +110,7 @@ describe("documentation record maintenance", () => {
           expect((yield* fix)[0]?.text).toContain("0 places changed")
           const afterSecond = yield* repo.text(path)
           expect(afterSecond).toBe(repaired)
-        }).pipe(withExtractor),
+        }).pipe(given(DocExtractorLive)),
         pkgDir
       ),
     60_000
@@ -563,7 +557,7 @@ describe("documentation record maintenance", () => {
           expect((yield* fix)[0]?.text).toContain("0 places changed")
           const afterSecond = yield* repo.text(path)
           expect(afterSecond).toBe(afterFirst)
-        }).pipe(withExtractor),
+        }).pipe(given(DocExtractorLive)),
         pkgDir
       ),
     60_000
@@ -633,7 +627,7 @@ describe("documentation record maintenance", () => {
           }
           const afterSecond = yield* repo.text(path)
           expect(afterSecond).toBe(repaired)
-        }).pipe(withExtractor),
+        }).pipe(given(DocExtractorLive)),
         pkgDir
       ),
     60_000

@@ -277,7 +277,7 @@ export const nativeArrayCalls: {
   (program: Node, read: ListedSource): ReadonlyArray<number>
 } = dual(2, (program: Node, read: ListedSource): ReadonlyArray<number> => {
   if (!TypeScriptFile.is(read.file)) return []
-  const modules = namespaceImports(program)
+  const modules = namespaceImports(nodes(program["body"]))
   return A.flatMap(nodesOf(program), (node): ReadonlyArray<number> =>
     A.some(memberCallees(node), (callee) => isNativeArrayMember(callee, modules)) ? [node.start] : []
   )
@@ -316,9 +316,24 @@ const namespaceName = (specifier: Node): ReadonlyArray<string> => {
     : []
 }
 
-/** The names a file's `import * as X from "…"` binds: a call on one is a module's function, never a method. */
-const namespaceImports = (program: Node): ReadonlyArray<string> =>
-  A.flatMap(nodes(program["body"]), (statement) =>
+/**
+ * The names a module's top-level statements bind with `import * as X from "…"`: a call on one is a module's function,
+ * never a method.
+ *
+ * **Example** (Reading the namespace a module imports)
+ *
+ * ```ts
+ * import { namespaceImports } from "./idiomsCode.ts"
+ *
+ * const local = { type: "Identifier", name: "A", start: 12, end: 13 }
+ * const specifier = { type: "ImportNamespaceSpecifier", local, start: 7, end: 13 }
+ * namespaceImports([{ type: "ImportDeclaration", specifiers: [specifier], start: 0, end: 34 }]) // => ["A"]
+ * ```
+ *
+ * @category getters
+ */
+export const namespaceImports = (body: ReadonlyArray<Node>): ReadonlyArray<string> =>
+  A.flatMap(body, (statement) =>
     statement.type === "ImportDeclaration" ? A.flatMap(nodes(statement["specifiers"]), namespaceName) : []
   )
 

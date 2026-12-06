@@ -13,7 +13,6 @@ import { describe, expect, it } from "@effect/vitest"
 import { assertFailure, assertSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Config from "effect/Config"
-import * as ConfigProvider from "effect/ConfigProvider"
 import * as Context from "effect/Context"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
@@ -64,17 +63,12 @@ import {
   runPrePushStep
 } from "../src/commands/Ci/PrePushPlan.task.ts"
 import { consoleMark, linesSince } from "./support/console.ts"
+import { withEnv } from "./support/pr.ts"
 import { meminfoText, tableInMemory } from "./support/proc.ts"
 import { inTree, json } from "./support/tree.ts"
 
 /** What a test here may fail with: the repository, a variable, the platform. */
 type Failure = RepoError | Config.ConfigError | PlatformError | S.SchemaError | CheckRunFailed | CliError.CliError
-
-/** The environment a run starts in: nothing set but what the test names. */
-const withEnvironment =
-  (env: Readonly<Record<string, string>>) =>
-  <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
-    Effect.provideService(effect, ConfigProvider.ConfigProvider, ConfigProvider.fromUnknown(env))
 
 /** The plan a push makes when every CI profile selects its job, the documents' selection as `documents` says. */
 const planWith = (documents: boolean) =>
@@ -89,7 +83,7 @@ const planWith = (documents: boolean) =>
       const fs = yield* FileSystem.FileSystem
       yield* fs.chmod(repo.join(repo.root, "bin/bun"), 0o755)
       return yield* prePushPlan({ cwd: repo.root, base: "0123abc" }).pipe(
-        withEnvironment({ PATH: `${repo.join(repo.root, "bin")}:/usr/bin:/bin` })
+        withEnv({ PATH: `${repo.join(repo.root, "bin")}:/usr/bin:/bin` })
       )
     })
   )
@@ -417,7 +411,7 @@ describe("a step's environment", () => {
           const repo = yield* Repo
           const fs = yield* FileSystem.FileSystem
           const shared = repo.join(repo.root, "shared")
-          const env = yield* prepareStepCache(repo.root).pipe(withEnvironment({ TURBO_CACHE_DIR: shared }))
+          const env = yield* prepareStepCache(repo.root).pipe(withEnv({ TURBO_CACHE_DIR: shared }))
           const view = env["TURBO_CACHE_DIR"]
           const archive = yield* fs.readFileString(`${view}/${hash}.tar.zst`)
           expect(archive).toBe("archive")
@@ -452,7 +446,7 @@ describe("a step's environment", () => {
             capture: true
           }).pipe(
             Effect.provideService(CurrentPush, pushAt(runFile)),
-            withEnvironment({ PATH: path, TURBO_CONCURRENCY: "9", TURBO_CACHE_DIR: "/shared", VITEST_MAX_WORKERS: "9" })
+            withEnv({ PATH: path, TURBO_CONCURRENCY: "9", TURBO_CACHE_DIR: "/shared", VITEST_MAX_WORKERS: "9" })
           )
           return { answer, root: repo.root }
         })
@@ -486,7 +480,7 @@ describe("a step's environment", () => {
             tmp: repo.root,
             step: { name: "Shows its environment", args: ["-e", showsEnvironment] },
             capture: true
-          }).pipe(withEnvironment({ PATH: path }))
+          }).pipe(withEnv({ PATH: path }))
         })
       )
       expect(said.code).toBe(0)
@@ -545,7 +539,7 @@ describe("what the push replayed", () => {
             { name: "Starts no turbo", args: ["-e", "0"] },
             { name: "Writes one summary", args: ["-e", summary({ name: "c", attempted: 4, cached: 0 })] }
           ]
-        }).pipe(withEnvironment({ PATH: path, TURBO_CACHE_DIR: "/shared" }))
+        }).pipe(withEnv({ PATH: path, TURBO_CACHE_DIR: "/shared" }))
         expect(total).toEqual(O.some(TurboCounts.make({ attempted: 9, cached: 3, failed: 0 })))
         const [logs] = yield* linesSince(mark)
         expect(A.filter(A.map(logs, String), Str.startsWith("REPLAYED"))).toEqual([
@@ -604,7 +598,7 @@ describe("a step's first line", () => {
             tmp: repo.root,
             step: { name: "Says nothing", args: ["-e", "0"] },
             capture: true
-          }).pipe(Effect.provideService(CurrentPush, pushAt(runFile)), withEnvironment({ PATH: path }))
+          }).pipe(Effect.provideService(CurrentPush, pushAt(runFile)), withEnv({ PATH: path }))
           const [logs] = yield* linesSince(mark)
           return logs
         })
@@ -639,7 +633,7 @@ describe("a push among the host's check runs", () => {
               const again = yield* CurrentPush
               return { push, again, names: yield* names }
             }).pipe(asPush)
-          ).pipe(Effect.provideService(HostBudget, host), withEnvironment({ HOME: repo.root }))
+          ).pipe(Effect.provideService(HostBudget, host), withEnv({ HOME: repo.root }))
           return { ...during, after: yield* names, root: repo.root }
         })
       )
@@ -713,7 +707,7 @@ describe("a push among the host's check runs", () => {
                   Effect.provideService(CheckRecorder, recorder),
                   Effect.provideService(HostBudget, host),
                   // The step's environment as the hook gives it: the clone's home, the push's run and budget file.
-                  withEnvironment({
+                  withEnv({
                     HOME: repo.join(repo.root, "clone-home"),
                     BEEP_HOST_BUDGET: repo.join(repo.root, "host/budget.json"),
                     BEEP_HOST_RUN: repo.join(runs, push),

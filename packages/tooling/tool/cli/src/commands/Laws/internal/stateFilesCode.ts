@@ -20,7 +20,6 @@
  */
 
 import * as A from "effect/Array"
-import * as Chunk from "effect/Chunk"
 import * as Filter from "effect/Filter"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
@@ -29,6 +28,7 @@ import * as Str from "effect/String"
 
 import { parseSync } from "oxc-parser"
 
+import { normalizedPath } from "../../../Specifier.schema.ts"
 import { $I } from "../../../internal/identity.ts"
 import { resolveExport } from "../Boundaries.check.ts"
 import { linesOf } from "./lines.ts"
@@ -277,10 +277,6 @@ export const readModuleImports = (input: {
 }
 
 /** A path from the root with each `.` and `..` worked out: `packages/x/src/a/../b.ts` is `packages/x/src/b.ts`. */
-const normalised = (path: string): string =>
-  A.reduce(Str.split("/")(path), Chunk.empty<string>(), (kept, part) =>
-    part === "." || Str.isEmpty(part) ? kept : part === ".." ? Chunk.drop(kept, 1) : Chunk.prepend(kept, part)
-  ).pipe(Chunk.reverse, A.join("/"))
 
 /** The folder of a path from the root: `packages/x/src` of `packages/x/src/a.ts`. */
 const folderOf = (path: string): string => A.join(A.dropRight(Str.split("/")(path), 1), "/")
@@ -317,7 +313,7 @@ export const resolveModule = (input: {
   readonly packages: ReadonlyArray<NamedPackage>
 }): O.Option<string> =>
   Str.startsWith("./")(input.specifier) || Str.startsWith("../")(input.specifier)
-    ? O.some(normalised(`${folderOf(input.importer)}/${input.specifier}`))
+    ? O.some(normalizedPath(`${folderOf(input.importer)}/${input.specifier}`))
     : O.flatMap(
         A.findFirst(
           input.packages,
@@ -329,7 +325,7 @@ export const resolveModule = (input: {
             subpath: `.${Str.slice(Str.length(one.name))(input.specifier)}`
           }).pipe(
             O.filter(P.isString),
-            O.map((target) => normalised(`${one.dir}/${target}`))
+            O.map((target) => normalizedPath(`${one.dir}/${target}`))
           )
       )
 

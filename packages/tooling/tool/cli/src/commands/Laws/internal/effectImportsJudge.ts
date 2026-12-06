@@ -357,16 +357,6 @@ const statementsIn = (text: string): ReadonlyArray<Found> =>
   }))
 
 /**
- * The line a character offset is on, from 1.
- *
- * @category getters
- */
-export const lineOf =
-  (text: string) =>
-  (offset: number): number =>
-    Str.split("\n")(Str.slice(0, offset)(text)).length
-
-/**
  * The wrong import statements in a stretch of prose or comment, each with the offset it starts at.
  *
  * @category converting

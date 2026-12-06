@@ -55,6 +55,7 @@ import { isWrittenExample } from "../Docs/Examples.rules.ts"
 import { Importer, Layer, endingOf, kinds, renamed } from "./Kinds.schema.ts"
 import type { WrittenImport } from "./internal/importsCode.ts"
 import { readImports, readWrittenImports } from "./internal/importsCode.ts"
+import { targetsOf } from "./internal/internalsCode.ts"
 import { PatternReading, readPatternKey } from "./internal/patternKeysCode.ts"
 import type { Node } from "./internal/tryCode.ts"
 import { child, children, isNode, nodes, stringValueOf } from "./internal/tryCode.ts"
@@ -1349,16 +1350,6 @@ export const drizzleNamed = (specifier: string): O.Option<string> =>
  * @category constants
  */
 export const webDriverEntries: ReadonlyArray<string> = ["@beep/better-auth/Client", "@beep/better-auth/ClientSchema"]
-
-/** Every string a target of `exports` or `imports` holds: itself, or each of its conditions'. */
-const targetsOf = (target: unknown): ReadonlyArray<string> =>
-  P.isString(target)
-    ? A.of(target)
-    : A.isArray(target)
-      ? A.flatMap(target, targetsOf)
-      : P.isObject(target)
-        ? A.flatMap(R.values(target), targetsOf)
-        : A.empty<string>()
 
 /** A package.json's `imports` map, when it has one. */
 class ImportsMap extends S.Opaque<ImportsMap, { readonly brand: unique symbol }>()(

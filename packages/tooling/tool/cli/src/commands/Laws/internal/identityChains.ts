@@ -11,6 +11,7 @@ import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
+import { normalizedPath } from "../../../Specifier.schema.ts"
 import type { DeclarationKind, Described, Naming } from "./identityModels.ts"
 import { keepsIdentifier } from "./identityModels.ts"
 import type { Imported, bindingsOf } from "./identitySyntax.ts"
@@ -21,7 +22,6 @@ import {
   bareAt,
   callPartsOf,
   chainRoot,
-  identifierOf,
   list,
   memberNames,
   ordinaryReceiver,
@@ -32,7 +32,7 @@ import {
   textOf
 } from "./identitySyntax.ts"
 import type { Node } from "./tryCode.ts"
-import { child as field, syntaxNodeTypes } from "./tryCode.ts"
+import { child as field, identifierName, syntaxNodeTypes } from "./tryCode.ts"
 
 /**
  * Resolves the operation that follows a naming annotation to its defining module.
@@ -148,7 +148,7 @@ export const isBlockCall = (input: {
   O.exists(
     bareAt(input.call, "callee"),
     (callee) =>
-      identifierOf(callee).pipe(
+      identifierName(callee).pipe(
         O.flatMap((name) => HashMap.get(input.imports, name)),
         O.exists(
           (imported) =>
@@ -250,24 +250,6 @@ export const isIdentityModule = (module: string): boolean => module === "@beep/i
  * @category predicates
  */
 export const isIdentityFileImport = (module: string): boolean => /(^|\/)internal\/identity(\.ts)?$/.test(module)
-
-/**
- * A path joined and normalised: `a/b/../c` is `a/c`.
- *
- * @category converting
- */
-export const normalised = (path: string): string => {
-  function* retained() {
-    let parents = 0
-    for (const part of A.reverse(Str.split(path, "/"))) {
-      if (part === "." || Str.isEmpty(part)) continue
-      if (part === "..") parents += 1
-      else if (parents > 0) parents -= 1
-      else yield part
-    }
-  }
-  return A.join(A.reverse(A.fromIterable(retained())), "/")
-}
 
 /**
  * The folder of a path from the root.
@@ -818,7 +800,7 @@ export const stepName = (step: Node): string => {
   const at = bare(step)
   if (at.type !== "CallExpression") return at.type
   return bareAt(at, "callee").pipe(
-    O.flatMap((callee) => (callee.type === "MemberExpression" ? propertyOf(callee) : identifierOf(callee))),
+    O.flatMap((callee) => (callee.type === "MemberExpression" ? propertyOf(callee) : identifierName(callee))),
     O.getOrElse(() => "call")
   )
 }
@@ -935,14 +917,14 @@ export const chainOf: {
     )
   // `pipe(schema, ...steps)` from effect/Function.
   if (
-    O.exists(identifierOf(callee), (name) =>
+    O.exists(identifierName(callee), (name) =>
       context.imports.pipe(
         HashMap.get(name),
         O.exists((imported) => imported.module === functionModule)
       )
     ) &&
     O.exists(
-      identifierOf(callee),
+      identifierName(callee),
       (name) =>
         name === "pipe" ||
         context.imports.pipe(
@@ -957,7 +939,7 @@ export const chainOf: {
   const object = O.getOrElse(bareAt(callee, "object"), () => callee)
   // A call on a module (`S.Struct(...)`) or on the composer is the base; a call on any other name steps from it.
   const onModule = O.exists(
-    identifierOf(object),
+    identifierName(object),
     (name) =>
       context.imports.pipe(
         HashMap.get(name),
@@ -988,7 +970,7 @@ export const chainOf: {
 export const isLiteralKitCall = (node: Node): boolean =>
   node.type === "CallExpression" &&
   bareAt(node, "callee").pipe(
-    O.flatMap(identifierOf),
+    O.flatMap(identifierName),
     O.exists((name) => name === "LiteralKit")
   )
 
@@ -1160,8 +1142,8 @@ const describedFromSteps = (steps: ReadonlyArray<Step>): Described =>
  * @category getters
  */
 export const relativePath = (at: { readonly from: string; readonly to: string }): string => {
-  const from = A.filter(Str.split(normalised(folderOf(at.from)), "/"), Str.isNonEmpty)
-  const to = A.filter(Str.split(normalised(at.to), "/"), Str.isNonEmpty)
+  const from = A.filter(Str.split(normalizedPath(folderOf(at.from)), "/"), Str.isNonEmpty)
+  const to = A.filter(Str.split(normalizedPath(at.to), "/"), Str.isNonEmpty)
   const common = A.length(A.takeWhile(A.zip(from, to), ([left, right]) => left === right))
   // One `..` for each folder of the file below the folder the two share (`replicate` gives at least one).
   const up = A.map(A.drop(from, common), () => "..")

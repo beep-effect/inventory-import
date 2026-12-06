@@ -19,6 +19,7 @@ import * as Str from "effect/String"
 
 import { parseSync } from "oxc-parser"
 
+import { normalizedPath } from "../../../Specifier.schema.ts"
 import {
   classMakers,
   contextModule,
@@ -31,7 +32,6 @@ import {
   lastSegment,
   middlewareModules,
   modelModule,
-  normalised,
   preservesName,
   relativePath,
   schemaMakers,
@@ -48,7 +48,6 @@ import {
   bindingsOf,
   callPartsOf,
   chainRoot,
-  identifierOf,
   importsOf,
   list,
   localNamedExports,
@@ -60,8 +59,9 @@ import {
   textOf,
   wrappers
 } from "./identitySyntax.ts"
+import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
-import { children, child as field, isNode, preorder, syntaxNodeTypes } from "./tryCode.ts"
+import { children, child as field, identifierName, isNode, preorder, syntaxNodeTypes } from "./tryCode.ts"
 
 /**
  * The source, package identity and conflict information used to plan identity repairs for one file.
@@ -174,12 +174,7 @@ export const fixIdentity = (input: FixInput): FixOutput => {
   const identityPath = `${input.package.root}/src/internal/identity.ts`
 
   const lines = Str.split(source, "\n")
-  const starts = A.scan(lines, 0, (start, line) => start + line.length + 1)
-  const lineOf = (offset: number): number =>
-    O.getOrElse(
-      A.findLastIndex(starts, (start) => start <= offset),
-      () => 0
-    ) + 1
+  const lineOf = linesOf(source)
   const textAt = (offset: number): string =>
     A.get(lines, lineOf(offset) - 1).pipe(
       O.getOrElse(() => ""),
@@ -239,7 +234,7 @@ export const fixIdentity = (input: FixInput): FixOutput => {
   const ownIdentity = `${input.package.root}/src/internal/identity`
   const isOwnIdentity = (module: string): boolean =>
     Str.startsWith(".")(module)
-      ? Str.replace(/\.ts$/, "")(normalised(`${folderOf(file)}/${module}`)) === ownIdentity
+      ? Str.replace(/\.ts$/, "")(normalizedPath(`${folderOf(file)}/${module}`)) === ownIdentity
       : false
   const isNewImport = (statement: Node): boolean =>
     field(statement, "source").pipe(O.flatMap(textOf), O.exists(isOwnIdentity)) &&
@@ -248,7 +243,7 @@ export const fixIdentity = (input: FixInput): FixOutput => {
       (specifier) =>
         specifier.type === "ImportSpecifier" &&
         field(specifier, "imported").pipe(
-          O.flatMap(identifierOf),
+          O.flatMap(identifierName),
           O.exists((name) => name === "$I")
         )
     )
@@ -267,7 +262,7 @@ export const fixIdentity = (input: FixInput): FixOutput => {
   const oldImportNames = A.flatMap(oldImports, (statement) =>
     A.filterMap(
       list(statement, "specifiers"),
-      Filter.fromPredicateOption((specifier) => O.flatMap(field(specifier, "local"), identifierOf))
+      Filter.fromPredicateOption((specifier) => O.flatMap(field(specifier, "local"), identifierName))
     )
   )
   const composerLike = (name: string): boolean => /^\$[A-Za-z0-9]*$/.test(name)
@@ -279,7 +274,7 @@ export const fixIdentity = (input: FixInput): FixOutput => {
   } = dual(2, (node: Node, names: ReadonlyArray<string>): O.Option<Node> => {
     const at = bare(node)
     if (at.type === syntaxNodeTypes.Identifier)
-      return O.exists(identifierOf(at), (name) => A.contains(names, name)) ? O.some(at) : O.none()
+      return O.exists(identifierName(at), (name) => A.contains(names, name)) ? O.some(at) : O.none()
     if (at.type !== "CallExpression") return O.none()
     return O.flatMap(bareAt(at, "callee"), (callee) =>
       callee.type === "MemberExpression" && O.contains(propertyOf(callee), "create")
@@ -297,7 +292,7 @@ export const fixIdentity = (input: FixInput): FixOutput => {
       if (A.length(declarators) !== 1) return O.none()
       return O.flatMap(A.head(declarators), (declarator) =>
         field(declarator, "id").pipe(
-          O.flatMap(identifierOf),
+          O.flatMap(identifierName),
           O.flatMap((name) =>
             O.flatMap(bareAt(declarator, "init"), (init) =>
               init.type === "CallExpression" && O.isSome(createRoot(init, oldImportNames))
@@ -466,7 +461,7 @@ export const fixIdentity = (input: FixInput): FixOutput => {
     const parts = callPartsOf(node)
     if (Result.isFailure(parts)) return { base: parts.failure, steps: [] }
     const { args, at, callee } = parts.success
-    const isPipe = O.exists(identifierOf(callee), (name) =>
+    const isPipe = O.exists(identifierName(callee), (name) =>
       imports.pipe(
         HashMap.get(name),
         O.exists((imported) => imported.module === functionModule && O.contains(imported.imported, "pipe"))
@@ -490,7 +485,7 @@ export const fixIdentity = (input: FixInput): FixOutput => {
     const method = O.getOrElse(propertyOf(callee), () => "call")
     const object = O.getOrElse(bareAt(callee, "object"), () => callee)
     const onModule = O.exists(
-      identifierOf(object),
+      identifierName(object),
       (name) =>
         imports.pipe(
           HashMap.get(name),
@@ -1148,7 +1143,7 @@ export const fixIdentity = (input: FixInput): FixOutput => {
     const first = outer.pipe(O.flatMap(bareAt("callee")), O.filter(call))
     return O.all({
       className: field(node, "id").pipe(
-        O.flatMap(identifierOf),
+        O.flatMap(identifierName),
         O.orElse(() => scope.binding)
       ),
       outer,
@@ -1310,7 +1305,7 @@ export const fixIdentity = (input: FixInput): FixOutput => {
     if (object.pipe(O.map(resolve), O.exists(ordinaryReceiver))) return O.none()
     if (
       object.pipe(
-        O.flatMap(identifierOf),
+        O.flatMap(identifierName),
         O.exists((name) => HashMap.has(imports, name) || isComposer(name))
       )
     )
@@ -1390,14 +1385,14 @@ export const fixIdentity = (input: FixInput): FixOutput => {
       inFunction: scope.inFunction || runsPerCaller(node),
       binding: O.none()
     }
-    const binding = O.flatMap(field(node, "id"), identifierOf)
+    const binding = O.flatMap(field(node, "id"), identifierName)
     if (node.type === "VariableDeclarator") return { ...scope, binding }
     if (A.contains(classNodes, node.type)) return { ...inner, binding: O.orElse(binding, () => scope.binding) }
     return inner
   }
   type Location = { readonly node: Node; readonly parent: O.Option<Node>; readonly scope: Scope }
   const variableRule = ({ node, scope }: Location): Iterable<Finding> =>
-    O.all({ name: O.flatMap(field(node, "id"), identifierOf), init: bareAt(node, "init") }).pipe(
+    O.all({ name: O.flatMap(field(node, "id"), identifierName), init: bareAt(node, "init") }).pipe(
       O.match({
         onNone: () => undefined,
         onSome: ({ name, init }) => constRule({ name, init, scope, exported: HashSet.has(exported, name) })
@@ -1430,7 +1425,7 @@ export const fixIdentity = (input: FixInput): FixOutput => {
       !A.contains(["VariableDeclarator", "ClassDeclaration", "ClassExpression"], node.type)
     )
       return O.none()
-    const name = field(node, "id").pipe(O.flatMap(identifierOf), O.map(Str.capitalize))
+    const name = field(node, "id").pipe(O.flatMap(identifierName), O.map(Str.capitalize))
     return O.flatMap(name, (name) => HashMap.get(conflicts, name))
   }
 
@@ -1486,7 +1481,7 @@ export const fixIdentity = (input: FixInput): FixOutput => {
     )
   )
   const oldUse = ([node, parent]: readonly [Node, O.Option<Node>]): boolean => {
-    if (node.type !== syntaxNodeTypes.Identifier || !O.exists(identifierOf(node), isOld)) return false
+    if (node.type !== syntaxNodeTypes.Identifier || !O.exists(identifierName(node), isOld)) return false
     const propertyKey = O.flatMap(parent, (above) => {
       if (above["computed"] === true) return O.none()
       if (above.type === "MemberExpression") return field(above, "property")
@@ -1535,7 +1530,7 @@ export const fixIdentity = (input: FixInput): FixOutput => {
   const mixed = A.filter(oldImports, (statement) =>
     A.some(
       list(statement, "specifiers"),
-      (specifier) => !field(specifier, "local").pipe(O.flatMap(identifierOf), O.exists(composerLike))
+      (specifier) => !field(specifier, "local").pipe(O.flatMap(identifierName), O.exists(composerLike))
     )
   )
   if (!A.isReadonlyArrayEmpty(mixed))

@@ -631,18 +631,7 @@ export const mutableProperties = (program: Node): ReadonlyArray<number> => {
 }
 
 /** The names a file gives Effect's Schema module, imported whole from "effect/Schema". */
-const schemaModules = (all: ReadonlyArray<Node>): ReadonlyArray<string> =>
-  A.flatMap(all, (node) => {
-    if (node.type !== "ImportDeclaration" || !isNode(node["source"]) || node["source"]["value"] !== "effect/Schema")
-      return []
-    return A.flatMap(nodesIn(node["specifiers"]), (specifier) =>
-      specifier.type === "ImportNamespaceSpecifier" &&
-      isNode(specifier["local"]) &&
-      P.isString(specifier["local"]["name"])
-        ? [specifier["local"]["name"]]
-        : []
-    )
-  })
+const schemaModules = (all: ReadonlyArray<Node>): ReadonlyArray<string> => namespaceOf({ all, module: "effect/Schema" })
 
 const nameOf = (node: unknown): O.Option<string> =>
   isNode(node) && node.type === syntaxNodeTypes.Identifier && P.isString(node["name"]) ? O.some(node["name"]) : O.none()
@@ -1510,13 +1499,6 @@ export const typesNotDual = (program: Node): ReadonlyArray<number> =>
       : []
   })
 
-/** The values a function returns, its own `return`s and an arrow's expression, not a function's inside it. */
-const returnsOf = (fn: Node): ReadonlyArray<unknown> => {
-  const body = fn["body"]
-  if (!isNode(body)) return []
-  return body.type === "BlockStatement" ? A.map(returnStatements(body), (statement) => statement["argument"]) : [body]
-}
-
 /** What a value is under parentheses only: `satisfies` and `as` give it a type, so they are not looked through. */
 const bare = (node: unknown): unknown =>
   isNode(node) && node.type === "ParenthesizedExpression" ? bare(node["expression"]) : node
@@ -1553,7 +1535,7 @@ const ownObjects = (all: ReadonlyArray<Standing>): ReadonlyArray<Node> => {
   const roots = [
     ...A.flatMap(all, ({ node }) => (untypedConst(node) ? O.toArray(objectOf(node["init"])) : [])),
     ...A.flatMap(named, (fn) =>
-      isNode(fn["returnType"]) ? [] : A.flatMap(returnsOf(fn), (value) => O.toArray(objectOf(value)))
+      isNode(fn["returnType"]) ? [] : A.flatMap(ownReturns(fn), (value) => O.toArray(objectOf(value)))
     )
   ]
   return A.fromIterable(

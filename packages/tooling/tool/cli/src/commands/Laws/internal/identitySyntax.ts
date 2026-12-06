@@ -14,10 +14,9 @@ import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
-import * as Str from "effect/String"
 
 import type { Node } from "./tryCode.ts"
-import { children, child as field, nodes, preorder, syntaxNodeTypes } from "./tryCode.ts"
+import { children, child as field, identifierName, nodes, preorder, syntaxNodeTypes } from "./tryCode.ts"
 
 /**
  * Read the child nodes in an array-valued property, ignoring non-node elements.
@@ -184,24 +183,14 @@ export const argumentAt: {
   (call: Node, index: number): O.Option<Node>
 } = dual(2, (call: Node, index: number): O.Option<Node> => A.get(argumentsOf(call), index))
 
-/**
- * Read the name of an identifier node when it has a string spelling.
- *
- * @category getters
- */
-export const identifierOf = (node: Node): O.Option<string> =>
-  (node.type === syntaxNodeTypes.Identifier || node.type === "IdentifierName") && P.isString(node["name"])
-    ? O.some(node["name"])
-    : O.none()
-
 /** Local names introduced by a declaration in a named export. */
 const declaredNames = (declaration: Node): ReadonlyArray<string> =>
   declaration.type === "VariableDeclaration"
     ? A.filterMap(
         list(declaration, "declarations"),
-        Filter.fromPredicateOption((declarator) => O.flatMap(field(declarator, "id"), identifierOf))
+        Filter.fromPredicateOption((declarator) => O.flatMap(field(declarator, "id"), identifierName))
       )
-    : field(declaration, "id").pipe(O.flatMap(identifierOf), A.fromOption)
+    : field(declaration, "id").pipe(O.flatMap(identifierName), A.fromOption)
 
 /**
  * Local names of a named export. The fixer also reserves individually type-only names in a mixed export list.
@@ -221,7 +210,7 @@ export const localNamedExports = (input: {
     Filter.fromPredicateOption((specifier) =>
       !includeTypeSpecifiers && specifier["exportKind"] === "type"
         ? O.none()
-        : O.flatMap(field(specifier, "local"), identifierOf)
+        : O.flatMap(field(specifier, "local"), identifierName)
     )
   )
   return A.appendAll(declared, listed)
@@ -247,7 +236,7 @@ export const textOf = (node: Node): O.Option<string> => {
  */
 export const propertyOf = (member: Node): O.Option<string> =>
   O.flatMap(field(member, "property"), (property) =>
-    member["computed"] === true ? textOf(property) : identifierOf(property)
+    member["computed"] === true ? textOf(property) : identifierName(property)
   )
 
 /**
@@ -259,7 +248,7 @@ export const memberNames = (node: Node): O.Option<{ readonly object: string; rea
   const member = bare(node)
   if (member.type !== "MemberExpression") return O.none()
   return bareAt(member, "object").pipe(
-    O.flatMap(identifierOf),
+    O.flatMap(identifierName),
     O.flatMap((object) => O.map(propertyOf(member), (property) => ({ object, property })))
   )
 }
@@ -271,7 +260,7 @@ export const memberNames = (node: Node): O.Option<{ readonly object: string; rea
  */
 export const rootOf = (node: Node): O.Option<string> => {
   const at = bare(node)
-  if (at.type === syntaxNodeTypes.Identifier) return identifierOf(at)
+  if (at.type === syntaxNodeTypes.Identifier) return identifierName(at)
   if (at.type === "MemberExpression") return O.flatMap(bareAt(at, "object"), rootOf)
   if (at.type === "CallExpression") return O.flatMap(bareAt(at, "callee"), rootOf)
   if (at.type === "TaggedTemplateExpression") return O.flatMap(bareAt(at, "tag"), rootOf)
@@ -288,21 +277,6 @@ export const chainRoot = (node: Node): O.Option<{ readonly object: string; reado
   if (at.type === "CallExpression") return O.flatMap(bareAt(at, "callee"), chainRoot)
   if (at.type !== "MemberExpression") return O.none()
   return O.orElse(memberNames(at), () => O.flatMap(bareAt(at, "object"), chainRoot))
-}
-
-/**
- * The line, from 1, of each offset.
- *
- * @category getters
- */
-export const linesOf = (source: string): ((offset: number) => number) => {
-  // Each line's first offset: the one before it, its length and its newline.
-  const starts = A.scan(Str.split(source, "\n"), 0, (start, line) => start + line.length + 1)
-  return (offset) =>
-    O.getOrElse(
-      A.findLastIndex(starts, (start) => start <= offset),
-      () => 0
-    ) + 1
 }
 
 // The file's imports
@@ -335,10 +309,12 @@ export const importsOf = (program: Node): HashMap.HashMap<string, Imported> =>
           onSome: (module) =>
             A.flatMap(list(statement, "specifiers"), (specifier): ReadonlyArray<readonly [string, Imported]> => {
               if (specifier["importKind"] === "type") return []
-              const local = O.flatMap(field(specifier, "local"), identifierOf)
+              const local = O.flatMap(field(specifier, "local"), identifierName)
               const imported =
                 specifier.type === "ImportSpecifier"
-                  ? O.flatMap(field(specifier, "imported"), (name) => O.orElse(identifierOf(name), () => textOf(name)))
+                  ? O.flatMap(field(specifier, "imported"), (name) =>
+                      O.orElse(identifierName(name), () => textOf(name))
+                    )
                   : O.none()
               return O.match(local, {
                 onNone: () => [],
@@ -359,7 +335,7 @@ export const importsOf = (program: Node): HashMap.HashMap<string, Imported> =>
  */
 export const propertyName = (property: Node): O.Option<string> =>
   O.flatMap(field(property, "key"), (key) =>
-    property["computed"] === true ? textOf(key) : O.orElse(identifierOf(key), () => textOf(key))
+    property["computed"] === true ? textOf(key) : O.orElse(identifierName(key), () => textOf(key))
   )
 
 /**
@@ -425,9 +401,9 @@ export const bindingsOf = (program: Node) => {
     for (const prop of list(pattern, "properties")) {
       const target = field(prop, "value")
       if (O.isNone(target)) continue
-      const name = identifierOf(target.value)
+      const name = identifierName(target.value)
       const property = O.flatMap(field(prop, "key"), (key) =>
-        prop["computed"] === true ? textOf(key) : O.orElse(identifierOf(key), () => textOf(key))
+        prop["computed"] === true ? textOf(key) : O.orElse(identifierName(key), () => textOf(key))
       )
       if (O.isSome(name) && O.isSome(property))
         yield { name: name.value, node: target.value, pick: { object, property: property.value } }
@@ -448,7 +424,7 @@ export const bindingsOf = (program: Node) => {
         }
       }
       pattern.pipe(
-        O.flatMap(identifierOf),
+        O.flatMap(identifierName),
         O.map((name) => {
           MutableHashMap.set(frame.values, name, constant ? O.getOrElse(init, () => decl) : decl)
         })
@@ -464,7 +440,7 @@ export const bindingsOf = (program: Node) => {
     const local: Frame = opensFrame(node) ? { outer: O.some(frame), values: MutableHashMap.empty() } : frame
     if (node.type === "FunctionDeclaration")
       field(node, "id").pipe(
-        O.flatMap(identifierOf),
+        O.flatMap(identifierName),
         O.map((name) => MutableHashMap.set(frame.values, name, node))
       )
     return { node, frame: local }
@@ -481,7 +457,7 @@ export const bindingsOf = (program: Node) => {
       const { node, frame } = location
       if (node.type === "VariableDeclaration") yield* variableBindings(location)
       A.forEach(list(node, "params"), (param) =>
-        O.map(identifierOf(param), (name) => MutableHashMap.set(frame.values, name, param))
+        O.map(identifierName(param), (name) => MutableHashMap.set(frame.values, name, param))
       )
       if (node.type === syntaxNodeTypes.Identifier) yield { kind: "scope", node, frame }
     }
@@ -495,7 +471,7 @@ export const bindingsOf = (program: Node) => {
         : { ...indexed, picked: HashMap.set(indexed.picked, entry.node, entry.pick) }
   )
   const binding = (node: Node): O.Option<Node> => {
-    const name = identifierOf(node)
+    const name = identifierName(node)
     if (O.isNone(name)) return O.none()
     let frame = HashMap.get(scopes, node)
     while (O.isSome(frame)) {
@@ -518,7 +494,7 @@ export const bindingsOf = (program: Node) => {
   }
   const unboundName = (node: Node): O.Option<string> => {
     const value = resolve(node)
-    return O.isNone(binding(value)) ? identifierOf(value) : O.none()
+    return O.isNone(binding(value)) ? identifierName(value) : O.none()
   }
   const member = (node: Node): O.Option<{ readonly object: string; readonly property: string }> => {
     const at = resolve(node)

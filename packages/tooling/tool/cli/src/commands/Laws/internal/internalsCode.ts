@@ -26,10 +26,10 @@ import * as Str from "effect/String"
 
 import { parseSync } from "oxc-parser"
 
+import { normalizedPath } from "../../../Specifier.schema.ts"
 import type { InternalsRule } from "../Internals.schema.ts"
 import { Break, FileClass } from "../Internals.schema.ts"
 import type { Layer } from "../Kinds.schema.ts"
-import { normalize } from "./importPathsCode.ts"
 import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
 import { child, children, isNode, nameOf, nodes, specifierName, stringValueOf, syntaxNodeTypes } from "./tryCode.ts"
@@ -688,7 +688,7 @@ const fileNamed = (input: {
   readonly from: string
   readonly specifier: string
 }): O.Option<FileRead> => {
-  const joined = normalize(`${dirOf(input.from)}/${withoutQuery(input.specifier)}`)
+  const joined = normalizedPath(`${dirOf(input.from)}/${withoutQuery(input.specifier)}`)
   return A.head(
     A.filterMap(
       [joined, `${joined}.ts`, `${joined}.tsx`, `${joined}/index.ts`, `${joined}/index.tsx`],
@@ -764,7 +764,9 @@ const fileBreaks = (input: {
     onSome: (exports) => waysInto({ exports, within: file.within })
   })
   const targetOf = (link: Link): O.Option<string> =>
-    isRelative(link.specifier) ? O.some(normalize(`${dirOf(file.within)}/${withoutQuery(link.specifier)}`)) : O.none()
+    isRelative(link.specifier)
+      ? O.some(normalizedPath(`${dirOf(file.within)}/${withoutQuery(link.specifier)}`))
+      : O.none()
   const intoInternal = (link: Link): boolean => O.exists(targetOf(link), isInternalPath)
   const comesBack = (link: Link): boolean =>
     O.exists(

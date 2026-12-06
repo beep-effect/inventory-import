@@ -32,8 +32,13 @@ const alone =
       call.args
     )
 
-/** Runs with a layer's services, built in the scope of the whole run (`bin.main.ts`). */
-const given =
+/**
+ * Runs with a layer's services, built in the scope of the whole run (`bin.main.ts`): the run still needs a `Scope`, and
+ * the services are let go when that scope closes.
+ *
+ * @category combinators
+ */
+export const given =
   <ROut, LayerE, RIn>(layer: Layer.Layer<ROut, LayerE, RIn>) =>
   <A, E, R>(run: Effect.Effect<A, E, R>) =>
     layer.pipe(
