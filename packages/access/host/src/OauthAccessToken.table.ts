@@ -12,6 +12,7 @@ import { oauthClient } from "./OauthClient.table.ts"
 import { oauthRefreshToken } from "./OauthRefreshToken.table.ts"
 import { session } from "./Session.table.ts"
 import { user } from "./User.table.ts"
+import { oauthChecks } from "./internal/oauthChecks.ts"
 
 /**
  * Better Auth model `oauthAccessToken`.
@@ -40,6 +41,7 @@ export const oauthAccessToken = sqliteTable(
     scopes: text("scopes").notNull()
   },
   (t) => [
+    ...oauthChecks({ table: "oauthAccessToken", columns: t }),
     index("oauthAccessToken_clientId_idx").on(t.clientId),
     index("oauthAccessToken_sessionId_idx").on(t.sessionId),
     index("oauthAccessToken_userId_idx").on(t.userId),
