@@ -102,11 +102,14 @@ export const overlapping: {
 const selfOverlapping = (rewrite: Rewrite): boolean =>
   A.some(rewrite.edits, (left, index) => A.some(A.drop(rewrite.edits, index + 1), (right) => overlapping(left, right)))
 
-/** Whether an edit of a rewrite ends past the end of a text `length` characters long: a fault of its fix. */
+/**
+ * Whether an edit of a rewrite lies outside a text `length` characters long, ending past its end or before the edit
+ * starts: a fault of its fix.
+ */
 const endsPast =
   (length: number) =>
   (rewrite: Rewrite): boolean =>
-    A.some(rewrite.edits, (edit) => edit.end > length)
+    A.some(rewrite.edits, (edit) => edit.end > length || edit.start > edit.end)
 
 /** Why a rewrite is a fault of its fix, if it is one, for a text `length` characters long. */
 const faultOf =
@@ -136,9 +139,9 @@ const meetsWritten =
  *
  * `length` is the length of the text the fixes read. The rewrites are taken in the order given, which the caller sets:
  * by law, then by offset. A rewrite two of whose own edits meet is `SelfOverlapping`, and one with an edit that ends
- * past the end of the text is `OutOfText`: each a fault of its fix, never written. Every other rewrite is written whole
- * unless one of its edits meets an edit of a rewrite written before it, and is then `Overlapped`, for the next pass to
- * propose again on the new text.
+ * before it starts or past the end of the text is `OutOfText`: each a fault of its fix, never written. Every other
+ * rewrite is written whole unless one of its edits meets an edit of a rewrite written before it, and is then
+ * `Overlapped`, for the next pass to propose again on the new text.
  *
  * **Gotchas**
  *

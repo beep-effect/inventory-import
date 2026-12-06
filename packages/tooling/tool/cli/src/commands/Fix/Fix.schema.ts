@@ -23,7 +23,7 @@ const FromOne = S.Int.check(S.isGreaterThanOrEqualTo(1))
  * **Details**
  *
  * `start` and `end` are offsets into the text the fix read, `end` the offset after the last character replaced. The
- * schema refuses a span that ends before it starts; `accepted` refuses one that ends past the end of the text.
+ * schema takes any two offsets; `accepted` refuses a span that ends before it starts or past the end of the text.
  *
  * @category models
  */
@@ -36,18 +36,11 @@ export class SpanEdit extends S.Opaque<SpanEdit, { readonly brand: unique symbol
       S.annotateKey({ description: "Where it ends: the offset after its last character, the start for an insertion" })
     ),
     text: S.String.pipe(S.annotateKey({ description: "The text written in its place" }))
-  })
-    .check(
-      S.makeFilter((edit: { readonly start: number; readonly end: number }) => edit.start <= edit.end, {
-        expected: "a span that starts at or before it ends"
-      })
-    )
-    .pipe(
-      $I.annotate("SpanEdit", {
-        description:
-          "One edit of a text: the span from start to end replaced by text, an insertion where they are equal"
-      })
-    )
+  }).pipe(
+    $I.annotate("SpanEdit", {
+      description: "One edit of a text: the span from start to end replaced by text, an insertion where they are equal"
+    })
+  )
 ) {}
 export declare namespace SpanEdit {
   /**
@@ -143,8 +136,8 @@ export declare namespace Rewrite {
  *
  * `Overlapped`: one of its edits meets an edit of a rewrite accepted before it in the same pass; the next pass reads
  * the new text, and the fix proposes it again if it still applies. The other two are faults of the fix that made it,
- * never written and reported: `SelfOverlapping`, two of its own edits meet; `OutOfText`, an edit ends past the end of
- * the text the fix read.
+ * never written and reported: `SelfOverlapping`, two of its own edits meet; `OutOfText`, an edit ends before it
+ * starts or past the end of the text the fix read.
  *
  * @category models
  */
@@ -156,7 +149,9 @@ export const Deferral = S.TaggedUnion({
     rewrite: Rewrite.pipe(S.annotateKey({ description: "The rewrite whose own edits meet, never written" }))
   },
   OutOfText: {
-    rewrite: Rewrite.pipe(S.annotateKey({ description: "The rewrite with an edit past the end of the text" }))
+    rewrite: Rewrite.pipe(
+      S.annotateKey({ description: "The rewrite with an edit that ends before it starts or past the end of the text" })
+    )
   }
 }).pipe($I.annotate("Deferral", { description: "Why a rewrite was not written in this pass" }))
 

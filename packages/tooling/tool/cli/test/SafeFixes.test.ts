@@ -7,16 +7,17 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertSome, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { dual } from "effect/Function"
+import { dual, pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import type { FixOutcome } from "../src/commands/Fix/Fix.schema.ts"
-import { FixEnd, FixSubject, RewriteDraft, SpanEdit } from "../src/commands/Fix/Fix.schema.ts"
+import { Deferral, FixEnd, FixSubject, RewriteDraft, SpanEdit } from "../src/commands/Fix/Fix.schema.ts"
 import { maxFixPasses } from "../src/commands/Fix/SafeFixes.data.ts"
 import { fixedOnce, fixedPoint, fixesFile, leftAsIs } from "../src/commands/Fix/SafeFixes.rules.ts"
 import { SafeFixes } from "../src/commands/Fix/SafeFixes.service.ts"
@@ -26,6 +27,14 @@ import type { Node } from "../src/commands/Laws/internal/tryCode.ts"
 import { nodes } from "../src/commands/Laws/internal/tryCode.ts"
 import { expectFixedPoint, fixedFile, withFixes } from "./support/fixes.ts"
 import { inTree } from "./support/tree.ts"
+
+/** The law a fixing names as the one whose rewrites broke the text, when it ended `Broken`. */
+const brokenBy = (end: FixEnd): O.Option<string> =>
+  pipe(
+    end,
+    O.liftPredicate(FixEnd.guards.Broken),
+    O.map((broken) => broken.law)
+  )
 
 /** The declarations at the top of a file written with `kind` (`var`, `let`). */
 const declarationsOf =
@@ -213,7 +222,7 @@ describe("fixedOnce", () => {
     expect(pass.text).toBe("let = = 1\n")
     expect(pass.applied).toEqual([])
     expect(pass.passes).toBe(0)
-    expect(pass.end._tag).toBe("Unreadable")
+    assertTrue(FixEnd.guards.Unreadable(pass.end))
   })
 
   it("parses the text its one pass wrote, and gives back the text it read when that does not parse", () => {
@@ -221,7 +230,7 @@ describe("fixedOnce", () => {
     expect(pass.text).toBe("let a = 1\n")
     expect(pass.applied).toEqual([])
     expect(pass.passes).toBe(1)
-    expect(pass.end).toMatchObject({ _tag: "Broken", law: "breaking:check" })
+    assertSome(brokenBy(pass.end), "breaking:check")
   })
 })
 
@@ -258,7 +267,7 @@ describe("fixedPoint", () => {
     expect(outcome.text).toBe("let a = 1\n")
     expect(outcome.applied).toEqual([])
     expect(outcome.passes).toBe(1)
-    expect(outcome.end).toMatchObject({ _tag: "Broken", law: "breaking:check" })
+    assertSome(brokenBy(outcome.end), "breaking:check")
   })
 
   it("keeps the passes before the one that broke the text", () => {
@@ -267,7 +276,7 @@ describe("fixedPoint", () => {
     expect(outcome.text).toBe("let a = 1\n")
     expect(writtenOf(outcome)).toEqual([{ law: "lets:check", pass: 1, line: 1 }])
     expect(outcome.passes).toBe(2)
-    expect(outcome.end).toMatchObject({ _tag: "Broken", law: "breaking:check" })
+    assertSome(brokenBy(outcome.end), "breaking:check")
   })
 
   it("keeps the laws of a broken pass before the first that breaks it, and names only that one", () => {
@@ -276,7 +285,7 @@ describe("fixedPoint", () => {
     expect(outcome.text).toBe("let a = 1\nlet b = 2\n")
     expect(writtenOf(outcome)).toEqual([{ law: "lets:check", pass: 1, line: 2 }])
     expect(outcome.passes).toBe(1)
-    expect(outcome.end).toMatchObject({ _tag: "Broken", law: "breaking:check" })
+    assertSome(brokenBy(outcome.end), "breaking:check")
   })
 
   it("lists a fix that stops, and writes the other laws' rewrites", () => {
@@ -291,7 +300,7 @@ describe("fixedPoint", () => {
     const outcome = fixedPoint(subjectOf("var a = 1\n"), [tangled])
     expect(outcome.text).toBe("var a = 1\n")
     expect(outcome.passes).toBe(1)
-    expect(A.map(outcome.deferred, (deferral) => deferral._tag)).toEqual(["SelfOverlapping"])
+    expect(A.map(outcome.deferred, Deferral.guards.SelfOverlapping)).toEqual([true])
     expect(outcome.end).toEqual(FixEnd.cases.Settled.make({}))
   })
 
@@ -300,7 +309,7 @@ describe("fixedPoint", () => {
     expect(fixedPoint(subjectOf("var a = 1\n"), []).passes).toBe(0)
     const unread = fixedPoint(subjectOf("let = = 1\n"), [lets])
     expect(unread.text).toBe("let = = 1\n")
-    expect(unread.end._tag).toBe("Unreadable")
+    assertTrue(FixEnd.guards.Unreadable(unread.end))
   })
 })
 

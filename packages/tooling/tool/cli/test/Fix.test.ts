@@ -40,8 +40,8 @@ const writtenIn: {
 )
 
 describe("the schemas of a safe fix", () => {
-  it("refuses a span that ends before it starts, and takes an insertion", () => {
-    assertNone(S.decodeOption(SpanEdit)({ start: 3, end: 1, text: "" }))
+  it("takes a replacement and an insertion", () => {
+    assertSome(S.decodeOption(SpanEdit)({ start: 0, end: 3, text: "let" }), edit(0, 3, "let"))
     assertSome(S.decodeOption(SpanEdit)({ start: 1, end: 1, text: "x" }), edit(1, 1, "x"))
   })
 
@@ -148,6 +148,14 @@ describe("accepted", () => {
     const pass = accepted([past, lets], 9)
     expect(pass).toEqual(
       Acceptance.make({ applied: [lets], deferred: [Deferral.cases.OutOfText.make({ rewrite: past })] })
+    )
+  })
+
+  it("marks a rewrite with an edit that ends before it starts, and writes none of it", () => {
+    const backwards = rewrite("semis:check", [edit(5, 2, ";")])
+    const lets = rewrite("lets:check", [edit(0, 3, "let")])
+    expect(accepted([backwards, lets], 9)).toEqual(
+      Acceptance.make({ applied: [lets], deferred: [Deferral.cases.OutOfText.make({ rewrite: backwards })] })
     )
   })
 
