@@ -419,12 +419,15 @@ const leftWhole = (program: Node): boolean =>
  * import { parsedAs } from "./tryCode.ts"
  *
  * const file = "packages/x/test/a.test.ts"
- * const source = [
- *   'import { expect } from "@effect/vitest"',
- *   'import { assertTrue } from "@effect/vitest/utils"',
- *   "expect(S.is(Row)(row)).toBe(true)",
- *   ""
- * ].join("\n")
+ * const source = A.join(
+ *   [
+ *     'import { expect } from "@effect/vitest"',
+ *     'import { assertTrue } from "@effect/vitest/utils"',
+ *     "expect(S.is(Row)(row)).toBe(true)",
+ *     ""
+ *   ],
+ *   "\n"
+ * )
  * const parsed = parsedAs({ file, source })
  * const program = O.getOrThrow(parsed.program)
  * const drafts = testAssertsRewrites({ program, read: { file, source, comments: parsed.comments } })

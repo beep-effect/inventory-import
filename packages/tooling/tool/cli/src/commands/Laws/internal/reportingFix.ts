@@ -165,8 +165,8 @@ const infoTaggedError =
 /** The starts of the nodes inside a `declare` block (`declare module`, `declare global`), where no body is written. */
 const ambientStarts = (all: ReadonlyArray<Node>): ReadonlyArray<number> =>
   A.flatMap(
-    A.filter(all, (node) => node.type === "TSModuleDeclaration" && node["declare"] === true),
-    (block) => A.map(nodesOf(block), (node) => node.start)
+    A.filter(all, (node): boolean => node.type === "TSModuleDeclaration" && node["declare"] === true),
+    (block: Node) => A.map(nodesOf(block), (node) => node.start)
   )
 
 /** The names the file's classes extend by a bare name: such a subclass may declare the key as a field. */

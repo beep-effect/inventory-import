@@ -169,7 +169,7 @@ describe("lint:fix's reading of the safe fixes", () => {
       safeFixFileOf({ file: "src/a.ts", before: "a", outcome: outcomeOf({ text: "b", end, laws: ["hazards:check"] }) })
     )
     assertTrue(A.every(left, SafeFixFile.guards.Left))
-    expect(A.flatMap(A.filter(left, SafeFixFile.guards.Left), (file) => file.laws)).toEqual([
+    expect(A.flatMap(left, (file) => (SafeFixFile.guards.Left(file) ? file.laws : []))).toEqual([
       "hazards:check",
       "hazards:check"
     ])
@@ -417,7 +417,7 @@ describe("lint:fix's safe fixes", () => {
         yield* repo.write(repo.join(repo.root, fixedFile), marked)
         const unmade = Layer.effect(
           SafeFixes,
-          Effect.fail(RepoError.make({ path: "laws", message: "the laws could not be listed" }))
+          RepoError.make({ path: "laws", message: "the laws could not be listed" }).pipe(Effect.fail)
         )
         const exit = yield* Effect.exit(lintFix({ full: false, safeFixes: unmade }))
         assertTrue(Exit.isFailure(exit))
@@ -441,7 +441,7 @@ describe("lint:fix's safe fixes", () => {
         yield* repo.run("git", ["add", fixedFile])
         const unmade = Layer.effect(
           SafeFixes,
-          Effect.fail(RepoError.make({ path: "laws", message: "the laws could not be listed" }))
+          RepoError.make({ path: "laws", message: "the laws could not be listed" }).pipe(Effect.fail)
         )
         // It never fails, so any failure here fails the test.
         yield* lintFixStaged(unmade)

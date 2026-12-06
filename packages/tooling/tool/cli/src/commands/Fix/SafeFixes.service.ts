@@ -69,7 +69,7 @@ const outsideRoot = (fromRoot: string): boolean => fromRoot === ".." || Str.star
 /** What the members of `SafeFixes` are made from: the laws, in order, and how the UI packages' roots are read. */
 interface SafeFixesInput {
   readonly specs: ReadonlyArray<ListedSpec>
-  readonly uiRoots: Effect.Effect<ReadonlyArray<string>, unknown, Repo>
+  readonly uiRoots: Effect.Effect<ReadonlyArray<string>, RepoError, Repo>
 }
 
 /**
