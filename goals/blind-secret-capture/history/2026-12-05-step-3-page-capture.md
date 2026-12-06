@@ -56,3 +56,12 @@ any run. The lane closed its tabs, stopped that Chrome and its display, and left
 
 Not covered: a live provider's one-time page (GitHub's new token page) and the sign-in service on `:97` itself.
 The [agent sign-in skill](../../../.agents/skills/agent-sign-in/SKILL.md) now describes the capture.
+
+## Later fix: empty stored values
+
+The fake `op` above read its template from a real pipe, so it could not see a fault in the real one. The vault write
+handed `op item create -` the template on a runtime stream, which `op` ignores. `capture-page`, `paste`, `import-qr`
+and `mint-github` could therefore store an item with an empty field and still print a receipt. The consoles-as-code lane
+found it on a live mint on 2026-12-05 and fixed it in 1fdf659dc, cherry-picked here: the template now reaches `op`
+through `sh -c 'cat | exec op "$@"'`, and the read-back compares the stored value with the one written. No live item
+was made by the proofs in this note, so none needs repair.
