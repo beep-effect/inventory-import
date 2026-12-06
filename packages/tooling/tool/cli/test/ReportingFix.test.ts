@@ -21,7 +21,7 @@ import { SafeFixes } from "../src/commands/Fix/SafeFixes.service.ts"
 import { reportingSpec } from "../src/commands/Laws/Failures.check.ts"
 import { reportingRewrites } from "../src/commands/Laws/internal/reportingFix.ts"
 import { parsedAs } from "../src/commands/Laws/internal/tryCode.ts"
-import { expectFixedPoint, fixedFile, fixedTestFile } from "./support/fixes.ts"
+import { expectFixedPoint, fixedFile, fixedTestFile, withFixes } from "./support/fixes.ts"
 import { inTree } from "./support/tree.ts"
 
 /** The imports of a file that already reads both names, and `S`. */
@@ -249,14 +249,14 @@ describe("SafeFixes with the registry's laws, reporting among them", () => {
     "gives a refusal its getter in a source file, and leaves a file the law does not read",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const source = `import * as S from "effect/Schema"\nclass Gone extends S.TaggedError<Gone>()("Gone", {}, { httpApiStatus: 404 }) {}\n`
-      const code = yield* inTree({}, fixedAt({ file: fixedFile, source }).pipe(Effect.provide(SafeFixes.layer)))
+      const code = yield* inTree({}, fixedAt({ file: fixedFile, source }).pipe(withFixes(SafeFixes.layer)))
       expect(code.text).toBe(
         `import * as S from "effect/Schema"\nimport * as ErrorReporter from "effect/ErrorReporter"\nimport type * as LogLevel from "effect/LogLevel"\nclass Gone extends S.TaggedError<Gone>()("Gone", {}, { httpApiStatus: 404 }) {${getter}\n}\n`
       )
       expect(code.end).toEqual(FixEnd.cases.Settled.make({}))
       const vendored = yield* inTree(
         {},
-        fixedAt({ file: "vendor/fixed/a.ts", source }).pipe(Effect.provide(SafeFixes.layer))
+        fixedAt({ file: "vendor/fixed/a.ts", source }).pipe(withFixes(SafeFixes.layer))
       )
       expect(vendored.text).toBe(source)
       expect(vendored.applied).toEqual([])

@@ -18,7 +18,7 @@ import { SafeFixes } from "../src/commands/Fix/SafeFixes.service.ts"
 import { optionIdentitySpec } from "../src/commands/Laws/LoopLaws.check.ts"
 import { foundIn } from "../src/commands/Laws/internal/budget.ts"
 import { readListed } from "../src/commands/Laws/internal/listed.ts"
-import { expectFixedPointAt } from "./support/fixes.ts"
+import { expectFixedPointAt, withFixes } from "./support/fixes.ts"
 import { inTree } from "./support/tree.ts"
 
 /** A file the law reads: tooling, where the defaults law does not. */
@@ -416,7 +416,7 @@ describe("option-identity's fix through the service", () => {
     "is in the registry of laws with a safe fix, which SafeFixes runs",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const source = `${identityLine}${optionLine}export const value = O.match(found, { onNone: () => 0, onSome: identity })\n`
-      const outcome = yield* inTree({}, fixedBy(source).pipe(Effect.provide(SafeFixes.layer)))
+      const outcome = yield* inTree({}, fixedBy(source).pipe(withFixes(SafeFixes.layer)))
       expect(outcome.text).toBe(`${optionLine}export const value = O.getOrElse(found, () => 0)\n`)
       expect(outcome.end).toEqual(FixEnd.cases.Settled.make({}))
     })

@@ -25,7 +25,7 @@ import { testAssertsSpec } from "../src/commands/Laws/LoopLaws.check.ts"
 import { readsOf, within } from "../src/commands/Laws/internal/fixReads.ts"
 import { testAssertsRewrites } from "../src/commands/Laws/internal/testAssertsFix.ts"
 import { child, nameOf, nodes, parsedAs } from "../src/commands/Laws/internal/tryCode.ts"
-import { expectFixedPointAt, fixedFile, fixedTestFile } from "./support/fixes.ts"
+import { expectFixedPointAt, fixedFile, fixedTestFile, withFixes } from "./support/fixes.ts"
 import { inTree } from "./support/tree.ts"
 
 /** Imports that every row reads elsewhere too, so a row's rewrite changes no import. */
@@ -508,10 +508,10 @@ describe("SafeFixes with the registry's laws, for test-asserts", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const source =
         'import { expect } from "@effect/vitest"\nimport * as O from "effect/Option"\nexpect(O.isNone(found)).toBe(true)\n'
-      const tested = yield* inTree({}, fixedAt({ file: fixedTestFile, source }).pipe(Effect.provide(SafeFixes.layer)))
+      const tested = yield* inTree({}, fixedAt({ file: fixedTestFile, source }).pipe(withFixes(SafeFixes.layer)))
       expect(tested.text).toBe('import { assertNone } from "@effect/vitest/utils"\nassertNone(found)\n')
       expect(tested.end).toEqual(FixEnd.cases.Settled.make({}))
-      const code = yield* inTree({}, fixedAt({ file: fixedFile, source }).pipe(Effect.provide(SafeFixes.layer)))
+      const code = yield* inTree({}, fixedAt({ file: fixedFile, source }).pipe(withFixes(SafeFixes.layer)))
       expect(code.text).toBe(source)
       expect(code.applied).toEqual([])
     })

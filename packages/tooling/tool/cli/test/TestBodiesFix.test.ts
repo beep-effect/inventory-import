@@ -20,7 +20,7 @@ import { SafeFixes } from "../src/commands/Fix/SafeFixes.service.ts"
 import { optionIdentitySpec, testBodiesSpec } from "../src/commands/Laws/LoopLaws.check.ts"
 import { testBodyRewrites } from "../src/commands/Laws/internal/loopLawsCode.ts"
 import { parsedAs } from "../src/commands/Laws/internal/tryCode.ts"
-import { expectFixedPointAt, fixedFile, fixedTestFile } from "./support/fixes.ts"
+import { expectFixedPointAt, fixedFile, fixedTestFile, withFixes } from "./support/fixes.ts"
 import { inTree } from "./support/tree.ts"
 
 /** The import every rewritten file has: `Effect` is the module and nothing else. */
@@ -243,10 +243,10 @@ describe("SafeFixes with the registry's laws", () => {
     "fixes a test file's arrow bodies, and leaves a source file as it was",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const source = `${header}it.effect("a", () => Effect.scoped(Effect.gen(function* () {})))\n`
-      const tested = yield* inTree({}, fixedAt({ file: fixedTestFile, source }).pipe(Effect.provide(SafeFixes.layer)))
+      const tested = yield* inTree({}, fixedAt({ file: fixedTestFile, source }).pipe(withFixes(SafeFixes.layer)))
       expect(tested.text).toBe(`${header}it.effect("a", Effect.fnUntraced(function* () {}, Effect.scoped))\n`)
       expect(tested.end).toEqual(FixEnd.cases.Settled.make({}))
-      const code = yield* inTree({}, fixedAt({ file: fixedFile, source }).pipe(Effect.provide(SafeFixes.layer)))
+      const code = yield* inTree({}, fixedAt({ file: fixedFile, source }).pipe(withFixes(SafeFixes.layer)))
       expect(code.text).toBe(source)
       expect(code.applied).toEqual([])
     })

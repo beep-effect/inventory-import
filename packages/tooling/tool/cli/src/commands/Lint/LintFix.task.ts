@@ -14,7 +14,7 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Formatter from "effect/Formatter"
 import { pipe } from "effect/Function"
-import type * as Layer from "effect/Layer"
+import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import type * as PlatformError from "effect/PlatformError"
 import * as R from "effect/Record"
@@ -303,14 +303,16 @@ const safeFixesOver = Effect.fn("LintFix.safeFixesOver")(function* (
 /**
  * The laws' safe fixes with `SafeFixes` made from `safeFixes`, printed as `safeFixesLines` says; whether they left a
  * problem. A failure to make `SafeFixes`, to read or to write stops them and counts as a problem, as the imports
- * repair's does, and the fixers after them still run.
+ * repair's does, and the fixers after them still run. The layer is built for this step alone and its services handed
+ * over, since this is no entry point; its scope closes when the step ends.
  */
 const runSafeFixes = (at: {
   readonly input: LintFixInput
   readonly safeFixes: Layer.Layer<SafeFixes, RepoError, Repo>
 }): Effect.Effect<boolean, never, Repo> =>
-  safeFixesOver(at.input).pipe(
-    Effect.provide(at.safeFixes),
+  Layer.build(at.safeFixes).pipe(
+    Effect.flatMap((built) => Effect.provideContext(safeFixesOver(at.input), built)),
+    Effect.scoped,
     Effect.catchTag("RepoError", (error) =>
       Console.error(`lint:fix: the safe fixes could not run: ${error.message}`).pipe(Effect.as(true))
     )
