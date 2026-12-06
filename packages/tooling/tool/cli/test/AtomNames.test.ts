@@ -18,7 +18,7 @@ import * as Digest from "effect/crypto/Digest"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
-import { atomNames, atomNamesLedger, atomNamesSentence } from "../src/commands/Laws/AtomNames.check.ts"
+import { AtomNamesFinding, atomNames, atomNamesLedger } from "../src/commands/Laws/AtomNames.check.ts"
 import { faultOf, isAtomsFile, readAtomNames } from "../src/commands/Laws/internal/atomNamesCode.ts"
 import { foundIn } from "../src/commands/Laws/internal/budget.ts"
 import type { Tree } from "./support/tree.ts"
@@ -78,7 +78,7 @@ const inRepository = Effect.fn("inRepository")(function* (
     discard: true
   })
   const found = yield* atomNames()
-  return printed(render(atomNamesSentence)(found))
+  return printed(render(AtomNamesFinding.atomNamesSentence)(found))
 })
 
 const notRead = `the exported names of .atoms.ts files in UI packages and scratchpad experiment source are read, not their tests or the kit's vendored folders, and not noun against verb nor a name ending in Of or Scope made otherwise, which review holds; the files in ${atomNamesLedger} are listed`
@@ -363,7 +363,7 @@ describe("laws atom-names, over a repository", () => {
           yield* repo.run("git", ["mv", file, moved])
           yield* repo.write(repo.join(repo.root, ledgerPart), json({ [moved]: 2 }))
           const found = yield* atomNames()
-          return printed(render(atomNamesSentence)(found))
+          return printed(render(AtomNamesFinding.atomNamesSentence)(found))
         })
       )
       expect(followed).toEqual([expect.stringContaining("out: atom-names:check OK  no new misnamed export")])

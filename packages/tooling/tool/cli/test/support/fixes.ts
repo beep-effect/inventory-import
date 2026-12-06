@@ -6,10 +6,16 @@
  */
 
 import { expect } from "@effect/vitest"
+import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as Layer from "effect/Layer"
+import type * as Scope from "effect/Scope"
 
+import type { RepoError } from "../../src/Cli.errors.ts"
+import type { Repo } from "../../src/Repo.service.ts"
 import { FixEnd, FixSubject } from "../../src/commands/Fix/Fix.schema.ts"
 import { fixedOnce, fixedPoint, fixesFile } from "../../src/commands/Fix/SafeFixes.rules.ts"
+import type { SafeFixes } from "../../src/commands/Fix/SafeFixes.service.ts"
 import type { ListedSpec } from "../../src/commands/Laws/internal/listed.ts"
 
 /** The file a fix is tried on: code in a package's source, which a law that reads code reads. */
@@ -43,3 +49,14 @@ export const expectFixedPoint: {
   (source: string): (spec: ListedSpec) => void
   (spec: ListedSpec, source: string): void
 } = dual(2, (spec: ListedSpec, source: string): void => expectFixedPointAt(spec, { file: fixedFile, source }))
+
+/**
+ * Runs `rule` with the safe fixes `layer` gives, built for the one test: a test is no entry point, so the layer is
+ * built and its services handed over, never provided as a layer.
+ */
+export const withFixes =
+  (layer: Layer.Layer<SafeFixes, RepoError, Repo>) =>
+  <A, E, R>(
+    rule: Effect.Effect<A, E, R>
+  ): Effect.Effect<A, E | RepoError, Exclude<R, SafeFixes> | Repo | Scope.Scope> =>
+    Layer.build(layer).pipe(Effect.flatMap((built) => Effect.provideContext(rule, built)))

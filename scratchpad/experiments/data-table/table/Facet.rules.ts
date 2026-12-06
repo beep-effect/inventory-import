@@ -26,6 +26,7 @@ import type { FacetRequest } from "./Facet.ts"
 import { Facet, FacetValue } from "./Facet.ts"
 import type { HeldOptions } from "./Interpret.rules.ts"
 import type { Metadata, PropertyReader } from "./Metadata.ts"
+import type { Scalar } from "./Order.rules.ts"
 import { isBlank, isBlankFor, orderByCodeLabel, sortable } from "./Order.rules.ts"
 import { conditionsOf, joinOf } from "./QueryEdit.rules.ts"
 import type { Refusal } from "./QueryRefused.ts"
@@ -152,6 +153,9 @@ const collect = <A>(results: ReadonlyArray<Counted<A>>): Counted<ReadonlyArray<A
   return A.isReadonlyArrayNonEmpty(refused) ? Result.fail(refused) : Result.succeed(A.getSuccesses(results))
 }
 
+// A type with no order of its own (a list, a group): no value is its own, none sorts before another, none equals another.
+const unordered: Scalar = { is: () => false, order: Order.make<unknown>(() => 0), equals: () => false }
+
 /**
  * The values of one column with their counts: the codes its property declares (listed even at 0), then every other
  * value the held rows hold, at most `limit` of them, listed in the order the column sorts by (`orderByCodeLabel`: a code by the
@@ -173,60 +177,63 @@ export const facetValues: {
     onSome: (reader) => {
       const type = reader.definition.dataType
       const isList = PropertyType.guards.Array(type)
-      const sortableType = sortable(operandType(type), options.locale)
-      const own = O.isSome(sortableType)
-        ? sortableType.value
-        : { is: () => false, order: Order.make<unknown>(() => 0), equals: () => false }
-      const blankOf = isBlankFor(own.is)
-      const found = A.flatMap(rows, (row) =>
-        O.match(reader.value(row), {
+      // The values listed by the type's own order; a type with none lists them by `unordered`.
+      const valuesBy = (own: Scalar): Counted<Facet> => {
+        const blankOf = isBlankFor(own.is)
+        const found = A.flatMap(rows, (row) =>
+          O.match(reader.value(row), {
+            onNone: A.empty<unknown>,
+            onSome: (value) => A.filter(elementsOf(value), (element) => !blankOf(O.some(element)))
+          })
+        )
+        // A yes or no lists Yes before No, as today's Items lists a flag's values; every other value in its own order.
+        const valueOrder = PropertyType.guards.Boolean(type) ? Order.flip(own.order) : own.order
+        const distinctFound = A.sort(A.dedupeWith(found, own.equals), valueOrder)
+        const decode = S.decodeUnknownOption(operandCodec(type))
+        const declaredValues = O.match(reader.definition.options, {
           onNone: A.empty<unknown>,
-          onSome: (value) => A.filter(elementsOf(value), (element) => !blankOf(O.some(element)))
+          onSome: (codes) => A.filterMap(codes, (code) => Result.fromOption(decode(code), () => undefined))
         })
-      )
-      // A yes or no lists Yes before No, as today's Items lists a flag's values; every other value in its own order.
-      const valueOrder = PropertyType.guards.Boolean(type) ? Order.flip(own.order) : own.order
-      const distinctFound = A.sort(A.dedupeWith(found, own.equals), valueOrder)
-      const decode = S.decodeUnknownOption(operandCodec(type))
-      const declaredValues = O.match(reader.definition.options, {
-        onNone: A.empty<unknown>,
-        onSome: (codes) => A.filterMap(codes, (code) => Result.fromOption(decode(code), () => undefined))
-      })
-      const candidates = A.appendAll(
-        declaredValues,
-        A.filter(distinctFound, (value) => !A.some(declaredValues, (code) => own.equals(code, value)))
-      )
-      const encode = S.encodeUnknownOption(operandCodec(type))
-      // The values kept are listed in the order the column sorts by: a code by the words shown, a yes or no Yes first.
-      const listOrder = PropertyType.guards.Boolean(type)
-        ? valueOrder
-        : orderByCodeLabel(own.order, property, type, options)
-      const listed = A.flatMap(A.sort(A.take(candidates, request.limit), listOrder), (value) =>
-        O.toArray(encode(value))
-      )
-      const count = counter(held, query)
-      const leafOf = (value: ScalarValue): ObjectFilter =>
-        isList ? Filter.contains(property, value) : Filter.eq(property, value)
-      return Result.flatMap(
-        collect(
-          A.map(listed, (value) =>
-            Result.map(count(facetScope(query, property, leafOf(value))), (counted) =>
-              FacetValue.make({ value, count: counted })
+        const candidates = A.appendAll(
+          declaredValues,
+          A.filter(distinctFound, (value) => !A.some(declaredValues, (code) => own.equals(code, value)))
+        )
+        const encode = S.encodeUnknownOption(operandCodec(type))
+        // The values kept are listed in the order the column sorts by: a code by the words shown, a yes or no Yes first.
+        const listOrder = PropertyType.guards.Boolean(type)
+          ? valueOrder
+          : orderByCodeLabel(own.order, property, type, options)
+        const listed = A.flatMap(A.sort(A.take(candidates, request.limit), listOrder), (value) =>
+          O.toArray(encode(value))
+        )
+        const count = counter(held, query)
+        const leafOf = (value: ScalarValue): ObjectFilter =>
+          isList ? Filter.contains(property, value) : Filter.eq(property, value)
+        return Result.flatMap(
+          collect(
+            A.map(listed, (value) =>
+              Result.map(count(facetScope(query, property, leafOf(value))), (counted) =>
+                FacetValue.make({ value, count: counted })
+              )
             )
-          )
-        ),
-        (values) =>
-          Result.map(count(facetScope(query, property, Filter.isNull(property))), (blank) =>
-            Facet.cases.Values.make({
-              property,
-              values,
-              blank,
-              held: A.filter(rows, (row) => (isList ? isBlank : blankOf)(reader.value(row))).length,
-              distinct: distinctFound.length,
-              truncated: candidates.length > request.limit
-            })
-          )
-      )
+          ),
+          (values) =>
+            Result.map(count(facetScope(query, property, Filter.isNull(property))), (blank) =>
+              Facet.cases.Values.make({
+                property,
+                values,
+                blank,
+                held: A.filter(rows, (row) => (isList ? isBlank : blankOf)(reader.value(row))).length,
+                distinct: distinctFound.length,
+                truncated: candidates.length > request.limit
+              })
+            )
+        )
+      }
+      return O.match(sortable(operandType(type), options.locale), {
+        onNone: () => valuesBy(unordered),
+        onSome: valuesBy
+      })
     }
   })
 })

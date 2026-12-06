@@ -33,7 +33,7 @@ import { toolThreadArgs } from "../../internal/toolThreads.ts"
 import { safeFixSpecs } from "../Fix/SafeFixes.data.ts"
 import { SafeFixes } from "../Fix/SafeFixes.service.ts"
 import { effectImports } from "../Laws/EffectImports.check.ts"
-import { effectImportsSentence } from "../Laws/EffectImports.schema.ts"
+import { EffectImportsFinding } from "../Laws/EffectImports.schema.ts"
 import type { Ledger } from "../Laws/internal/ledger.ts"
 import { readLedger } from "../Laws/internal/ledger.ts"
 import type { ListedSpec } from "../Laws/internal/listed.ts"
@@ -165,7 +165,7 @@ const repairImports = Effect.fn("LintFix.imports")(function* (
   // With no file named the law reads every file, which is what `--full` asks.
   const named = input.scope === "every" ? A.empty<string>() : A.map(input.files, (file) => repo.join(repo.root, file))
   return yield* effectImports(named, true).pipe(
-    Effect.map(render(effectImportsSentence)),
+    Effect.map(render(EffectImportsFinding.effectImportsSentence)),
     Effect.tap((report) => printLines(report.lines)),
     Effect.map((report) => report.failed),
     Effect.catchTag("RepoError", (error) =>

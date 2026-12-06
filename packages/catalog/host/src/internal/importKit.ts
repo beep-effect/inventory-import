@@ -55,9 +55,9 @@ import { Acting, ItemInsert, OutcomeInsert } from "./importRows.ts"
 import { jsonPieces, piece } from "./pieces.ts"
 import { drizzleReads } from "./reads.ts"
 
-const RowsJson = StagedRow.pipe(S.Array, S.fromJsonString)
+const RowsJson = StagedRow.Collection.FromJson
 const DecisionJson = S.fromJsonString(RowDecision)
-const ChoicesJson = MappingChoice.pipe(S.Array, S.fromJsonString)
+const ChoicesJson = MappingChoice.Collection.FromJson
 // One stored item a question to the review read, at its revision.
 class ItemRead extends S.Opaque<ItemRead, { readonly brand: unique symbol }>()(
   S.Struct({ id: ItemId, revision: S.Int }).pipe(
@@ -189,7 +189,7 @@ const ChangeRow = StoredChangeRow.pipe(
           "takenBack"
         ]),
         recordedHow: StoredChangeRow.guards.Legacy(row)
-          ? O.some(S.is(ChangeHowWords)(row.how) ? row.how : changeHowWords[row.how])
+          ? O.some(ChangeHowWords.is(row.how) ? row.how : changeHowWords[row.how])
           : O.none(),
         change: changeFromStored(row)
       })

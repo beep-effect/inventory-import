@@ -29,7 +29,9 @@ class StoredColumns extends S.Opaque<StoredColumns, { readonly brand: unique sym
     ...fields,
     ...stockingColumns
   }).pipe($I.annotate("StoredColumns", { description: "An item as stored by SQLite" }))
-) {}
+) {
+  static readonly is = S.is(this)
+}
 
 /**
  * The stored fields selected by both item readers.
@@ -47,7 +49,7 @@ class StockedRow extends S.Opaque<StockedRow, { readonly brand: unique symbol }>
 ) {}
 
 type RowValues = Omit<StoredColumns, "brand">
-const GeneratedRow = S.declare<RowValues>(S.is(StoredColumns), {
+const GeneratedRow = S.declare<RowValues>(StoredColumns.is, {
   description: "An item row generated from the stocking states the table allows",
   toCodecArbitrary: () =>
     S.link<RowValues>()(StockedRow, {
@@ -76,7 +78,12 @@ export class ItemRow extends S.Opaque<ItemRow, { readonly brand: unique symbol }
     S.decodeTo(GeneratedRow),
     $I.annotate("ItemRow", { description: "An item row as SQLite stores it" })
   )
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
+  static readonly encodeEffect = S.encodeEffect(this)
+  static readonly equivalence = S.toEquivalence(this)
+}
 
 export declare namespace ItemRow {
   /**

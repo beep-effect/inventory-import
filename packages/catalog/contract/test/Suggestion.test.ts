@@ -2,7 +2,6 @@ import { describe, it } from "@effect/vitest"
 import { assertSome } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import { ProposalEvidence } from "@inventory/catalog-contract/Import/values/ProposalEvidence.value"
@@ -35,14 +34,13 @@ describe("a suggestion before it is stored", () => {
   )
 
   it("names the field a suggestion is for: its own for a column, its kind's for a row's cell", () => {
-    const decode = S.decodeUnknownOption(NewSuggestion)
     const cell = { rowId: "row-7", rowNumber: 7, from: "coils", to: "components", ...said }
     for (const [made, field] of [
       [{ kind: "Name", ...cell }, "name"],
       [{ kind: "Category", ...cell }, "category"],
       [{ kind: "Column", field: "uom", column: 3, heading: "Unit", ...said }, "uom"]
     ] as const) {
-      assertSome(O.map(decode(made), suggestionField), field)
+      assertSome(O.map(NewSuggestion.decodeUnknownOption(made), suggestionField), field)
     }
   })
 })

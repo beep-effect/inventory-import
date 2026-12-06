@@ -220,8 +220,14 @@ interface ListRead {
 
 const listStart: ListRead = { items: Chunk.empty(), item: "", quoted: false, wasQuoted: false, skip: false }
 
-const readItem = ({ item, wasQuoted }: ListRead): string =>
-  wasQuoted ? item : Result.match(decodeBareItem(item), { onSuccess: identity, onFailure: () => item })
+// The list with its finished item added: a quoted item as written, a bare one trimmed.
+const withItem = ({ items, item, wasQuoted }: ListRead): Chunk.Chunk<string> =>
+  wasQuoted
+    ? Chunk.append(items, item)
+    : Result.match(decodeBareItem(item), {
+        onSuccess: (bare) => Chunk.append(items, bare),
+        onFailure: () => Chunk.append(items, item)
+      })
 
 const readList = (text: string): ReadonlyArray<string> => {
   const units = Str.split(text, "")
@@ -235,13 +241,13 @@ const readList = (text: string): ReadonlyArray<string> => {
         : unit === "," && !at.quoted
           ? {
               ...at,
-              items: Chunk.append(at.items, readItem(at)),
+              items: withItem(at),
               item: "",
               wasQuoted: false
             }
           : { ...at, item: `${at.item}${unit}` }
   )
-  return Str.isEmpty(text) ? [] : end.items.pipe(Chunk.append(readItem(end)), Chunk.toReadonlyArray)
+  return Str.isEmpty(text) ? [] : Chunk.toReadonlyArray(withItem(end))
 }
 
 // -----------------------------------------------------------------------------
@@ -649,16 +655,12 @@ const writeCompact: {
   (options: QueryAddressOptions, compactSort: boolean): (query: TableQuery) => ReadonlyArray<AddressEntry>
   (query: TableQuery, options: QueryAddressOptions, compactSort: boolean): ReadonlyArray<AddressEntry>
 } = dual(3, (query: TableQuery, options: QueryAddressOptions, compactSort: boolean): ReadonlyArray<AddressEntry> => {
+  const sortEntry = (text: string): ReadonlyArray<AddressEntry> => [[keyOf(options.prefix, "sort"), text]]
   const sort: ReadonlyArray<AddressEntry> = A.isReadonlyArrayEmpty(query.orderBy)
     ? []
-    : [
-        [
-          keyOf(options.prefix, "sort"),
-          compactSort
-            ? sortText(query.orderBy)
-            : Result.match(encodeOrderingJson(query.orderBy), { onSuccess: identity, onFailure: () => "[]" })
-        ]
-      ]
+    : compactSort
+      ? sortEntry(sortText(query.orderBy))
+      : Result.match(encodeOrderingJson(query.orderBy), { onSuccess: sortEntry, onFailure: () => sortEntry("[]") })
   const search: ReadonlyArray<AddressEntry> = Str.isEmpty(query.search)
     ? []
     : [[keyOf(options.prefix, "search"), query.search]]

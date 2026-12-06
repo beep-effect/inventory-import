@@ -164,11 +164,8 @@ const sayOf: {
   (id: string, step: "lifted" | "over" | "dropped" | "putBack"): (columns: ReadonlyArray<ViewColumn>) => string
   (columns: ReadonlyArray<ViewColumn>, id: string, step: "lifted" | "over" | "dropped" | "putBack"): string
 } = dual(3, (columns: ReadonlyArray<ViewColumn>, id: string, step: "lifted" | "over" | "dropped" | "putBack"): string =>
-  placeOf(columns, id).pipe(
-    O.map((at) => movingSentence({ ...at, step })),
-    O.toArray,
-    A.join("")
-  )
+  // A column the list no longer holds is said nothing of: dnd-kit says nothing for an empty sentence.
+  O.match(placeOf(columns, id), { onNone: () => "", onSome: (at) => movingSentence({ ...at, step }) })
 )
 
 // The drag's words by the columns' labels and places in the whole list: dnd-kit's own say a column's id and count
@@ -336,14 +333,12 @@ const stepKey = ({
  *
  * @category components
  */
-export const DataTableViewOptions = (props: DataTableViewOptionsProps) => {
+export const DataTableViewOptions = ({ labels: words = english, ...props }: DataTableViewOptionsProps) => {
   const dir = useDirection()
   const said = useAtomValue(viewListSaid)
   const say = useAtomSet(viewListSaid)
   const search = useAtomValue(viewListSearch)
   const setSearch = useAtomSet(viewListSearch)
-  const labels = O.fromUndefinedOr(props.labels)
-  const words = O.isSome(labels) ? labels.value : english
   const coverage = props.coverage
   const typeIcons = props.typeIcons
   const shown = A.map(

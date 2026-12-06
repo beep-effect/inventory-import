@@ -46,15 +46,15 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { ModuleSpecifierParts, readModuleSpecifier } from "../../Specifier.schema.ts"
 import { decodeJsonc } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
-import { unreadSentence } from "./internal/budget.ts"
+import { Unread } from "./internal/budget.ts"
 import { linesOf } from "./internal/lines.ts"
 import { helperNames, makerNames, matchOntologyTermsRead, readOntologyTerms } from "./internal/ontologyTermsCode.ts"
 
@@ -159,7 +159,19 @@ class TsConfig extends S.Opaque<TsConfig, { readonly brand: unique symbol }>()(
  * @category models
  */
 export const OntologyRule = LiteralKit(["Rule1", "Rule1B", "Rule3", "Rule4", "Rule5", "Rule6", "Rule7"]).pipe(
-  $I.annotate("OntologyRule", { description: "A rule of report 14 section 6.7" })
+  $I.annotate("OntologyRule", { description: "A rule of report 14 section 6.7" }),
+  withStatics((schema) => ({
+    /** Each rule as report 14 section 6.7 numbers it, the way a finding line names it. */
+    ruleWords: schema.match({
+      Rule1: () => "1",
+      Rule1B: () => "1b",
+      Rule3: () => "3",
+      Rule4: () => "4",
+      Rule5: () => "5",
+      Rule6: () => "6",
+      Rule7: () => "7"
+    })
+  }))
 )
 
 export type OntologyRule = typeof OntologyRule.Type
@@ -172,17 +184,6 @@ export declare namespace OntologyRule {
    */
   export type Encoded = "Rule1" | "Rule1B" | "Rule3" | "Rule4" | "Rule5" | "Rule6" | "Rule7"
 }
-
-/** Each rule as report 14 section 6.7 numbers it, the way a finding line names it. */
-const ruleWords: (rule: OntologyRule) => string = OntologyRule.match({
-  Rule1: () => "1",
-  Rule1B: () => "1b",
-  Rule3: () => "3",
-  Rule4: () => "4",
-  Rule5: () => "5",
-  Rule6: () => "6",
-  Rule7: () => "7"
-})
 
 /**
  * The marks and the vocabulary are used as the thread's design says, or each place they are not
@@ -213,7 +214,25 @@ export const OntologyTermsFinding = S.TaggedUnion({
 }).pipe(
   $I.annotate("OntologyTermsFinding", {
     description: "The marks and the vocabulary are used as the thread's design says, or each place they are not"
-  })
+  }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    ontologyTermsSentence: schema.match({
+      Clean: () =>
+        out(
+          "ontology-terms:check OK  every mark is a typed helper's, where a gate reads it, and only the ontology package loads the vocabulary"
+        ),
+      Refused: () =>
+        err("ontology-terms:check FAIL  the vocabulary's marks or its module are used as the design forbids:"),
+      Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
+      At: ({ file, line, rule, what }) => err(`${file}:${line}  rule ${OntologyRule.ruleWords(rule)}: ${what}`),
+      Unread: ({ file, line, why }) => err(`${file}:${line}  ${why}`)
+    })
+  }))
 )
 
 export type OntologyTermsFinding = typeof OntologyTermsFinding.Type
@@ -339,22 +358,6 @@ export declare namespace OntologyTermsFinding {
    */
   export type Encoded = Clean.Encoded | Refused.Encoded | Unlisted.Encoded | At.Encoded | Unread.Encoded
 }
-
-/**
- * The line each finding prints.
- *
- * @category formatting
- */
-export const ontologyTermsSentence: (finding: OntologyTermsFinding) => Line = OntologyTermsFinding.match({
-  Clean: () =>
-    out(
-      "ontology-terms:check OK  every mark is a typed helper's, where a gate reads it, and only the ontology package loads the vocabulary"
-    ),
-  Refused: () => err("ontology-terms:check FAIL  the vocabulary's marks or its module are used as the design forbids:"),
-  Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
-  At: ({ file, line, rule, what }) => err(`${file}:${line}  rule ${ruleWords(rule)}: ${what}`),
-  Unread: ({ file, line, why }) => err(`${file}:${line}  ${why}`)
-})
 
 /** A refusal's line; a finding with no place sorts first. */
 const lineOf = (finding: OntologyTermsFinding): number =>
@@ -705,7 +708,7 @@ export const ontologyTerms = Effect.fn("OntologyTerms.ontologyTerms")(function* 
             OntologyTermsFinding.cases.Unread.make({
               file,
               line,
-              why: unreadSentence(unread)
+              why: Unread.unreadSentence(unread)
             })
           ],
           Read: (read) => {

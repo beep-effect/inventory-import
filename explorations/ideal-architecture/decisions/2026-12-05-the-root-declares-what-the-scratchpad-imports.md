@@ -2,7 +2,7 @@
 type: Decision
 title: "The root declares what the scratchpad imports"
 date: 2026-12-05
-state: answered
+state: superseded
 chose: benjamin
 asked: dialog
 options:
@@ -11,6 +11,8 @@ options:
   - "Ignore those names globally"
 recommended: "Root declares them"
 answer: "Root declares them"
+superseded_by:
+  - "explorations/ideal-architecture/decisions/2026-12-05-fallow-reads-the-scratchpad-as-its-own-workspace"
 ---
 
 I was asked how the scratchpad meets Fallow's unlisted-dependency rule, now that Fallow reads the experiments as it

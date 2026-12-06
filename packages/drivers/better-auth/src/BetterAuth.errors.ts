@@ -4,6 +4,7 @@
  * @packageDocumentation
  */
 
+import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
@@ -90,7 +91,17 @@ export class BetterAuthError extends S.TaggedError<BetterAuthError, { readonly b
     )
   },
   { description: "A call into Better Auth failed" }
-) {}
+) {
+  /** Keep the original cause and identify the Better Auth operation that failed. */
+  static readonly fromOperationError = (operation: BetterAuthOperation) => (cause: unknown) =>
+    BetterAuthError.make({ operation, cause })
+
+  /** Translate failure of the named operation while preserving the Effect error channel. */
+  static readonly mapError = (operation: BetterAuthOperation) =>
+    Effect.mapError(BetterAuthError.fromOperationError(operation))
+
+  static readonly encodeEffect = S.encodeEffect(this)
+}
 
 export declare namespace BetterAuthError {
   /**

@@ -135,9 +135,13 @@ export const readOutline: {
     O.map(heightOf),
     O.filter((height) => height > 0)
   )
-  const line = O.isSome(measured) ? measured.value : estimatedLine
+  // A page is as many lines as fit: of a drawn line's height, else of the height a line is drawn at.
+  const page = O.match(measured, {
+    onNone: () => pageLines(room, estimatedLine),
+    onSome: (line) => pageLines(room, line)
+  })
   return A.isReadonlyArrayNonEmpty(lines) && A.isReadonlyArrayNonEmpty(columns)
-    ? O.some(GridOutline.make({ lines, columns, page: pageLines(room, line) }))
+    ? O.some(GridOutline.make({ lines, columns, page }))
     : O.none()
 })
 

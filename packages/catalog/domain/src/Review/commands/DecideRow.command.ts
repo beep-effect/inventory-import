@@ -12,6 +12,8 @@ import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { CurrentActor } from "../../Actor/Actor.context.ts"
 import { Session } from "../../Actor/Session.middleware.ts"
 import { commandText } from "../../CommandText.rules.ts"
@@ -49,7 +51,10 @@ export class DecidedSince extends Domain.Rejection(
   $I.named("DecidedSince", {
     description: "Someone decided the row since the sender last saw it: whose decision is there"
   })
-) {}
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
+  static readonly is = S.is(this)
+}
 
 /**
  * The decision the sender saw was taken back, and an older one is there again: whose
@@ -141,7 +146,14 @@ export class Command extends Domain.Command(
   $I.named("DecideRow", {
     description: "Decide one row of an import's review, naming the decision the sender saw there"
   })
-) {}
+) {
+  /** The rejection schemas this command declares, checked together at its caller. */
+  static readonly Rejection = S.Union(this.rejects).pipe(withStatics((schema) => ({ is: S.is(schema) })))
+
+  static readonly decodeEffect = S.decodeEffect(this)
+  static readonly encodeEffect = S.encodeEffect(this)
+  static readonly is = S.is(this)
+}
 
 export declare namespace Command {
   /**

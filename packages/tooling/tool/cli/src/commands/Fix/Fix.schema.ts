@@ -23,7 +23,7 @@ const FromOne = S.Int.check(S.isGreaterThanOrEqualTo(1))
  * **Details**
  *
  * `start` and `end` are offsets into the text the fix read, `end` the offset after the last character replaced. The
- * schema refuses a span that ends before it starts; `accepted` refuses one that ends past the end of the text.
+ * schema takes any two offsets; `accepted` refuses a span that ends before it starts or past the end of the text.
  *
  * @category models
  */
@@ -36,18 +36,11 @@ export class SpanEdit extends S.Opaque<SpanEdit, { readonly brand: unique symbol
       S.annotateKey({ description: "Where it ends: the offset after its last character, the start for an insertion" })
     ),
     text: S.String.pipe(S.annotateKey({ description: "The text written in its place" }))
-  })
-    .check(
-      S.makeFilter((edit: { readonly start: number; readonly end: number }) => edit.start <= edit.end, {
-        expected: "a span that starts at or before it ends"
-      })
-    )
-    .pipe(
-      $I.annotate("SpanEdit", {
-        description:
-          "One edit of a text: the span from start to end replaced by text, an insertion where they are equal"
-      })
-    )
+  }).pipe(
+    $I.annotate("SpanEdit", {
+      description: "One edit of a text: the span from start to end replaced by text, an insertion where they are equal"
+    })
+  )
 ) {}
 export declare namespace SpanEdit {
   /**
@@ -76,7 +69,7 @@ export class RewriteDraft extends S.Opaque<RewriteDraft, { readonly brand: uniqu
   S.Struct({
     at: S.Natural.pipe(S.annotateKey({ description: "The offset the place stands at, in the text the fix read" })),
     what: S.NonEmptyString.pipe(S.annotateKey({ description: "What is written, as a short clause for the report" })),
-    edits: S.NonEmptyArray(SpanEdit.pipe(S.annotateKey({ description: "One edit the place needs" }))).pipe(
+    edits: S.NonEmptyArray(SpanEdit).pipe(
       S.annotateKey({ description: "Every edit the place needs, each at offsets of the text the fix read" })
     )
   }).pipe(
@@ -113,7 +106,7 @@ export class Rewrite extends S.Opaque<Rewrite, { readonly brand: unique symbol }
     law: S.NonEmptyString.pipe(S.annotateKey({ description: "The check name of the law whose fix made it" })),
     at: S.Natural.pipe(S.annotateKey({ description: "The offset the place stands at, in the text the fix read" })),
     what: S.NonEmptyString.pipe(S.annotateKey({ description: "What is written, as a short clause for the report" })),
-    edits: S.NonEmptyArray(SpanEdit.pipe(S.annotateKey({ description: "One edit the place needs" }))).pipe(
+    edits: S.NonEmptyArray(SpanEdit).pipe(
       S.annotateKey({ description: "Every edit the place needs, each at offsets of the text the fix read" })
     )
   }).pipe(
@@ -143,8 +136,8 @@ export declare namespace Rewrite {
  *
  * `Overlapped`: one of its edits meets an edit of a rewrite accepted before it in the same pass; the next pass reads
  * the new text, and the fix proposes it again if it still applies. The other two are faults of the fix that made it,
- * never written and reported: `SelfOverlapping`, two of its own edits meet; `OutOfText`, an edit ends past the end of
- * the text the fix read.
+ * never written and reported: `SelfOverlapping`, two of its own edits meet; `OutOfText`, an edit ends before it
+ * starts or past the end of the text the fix read.
  *
  * @category models
  */
@@ -156,7 +149,9 @@ export const Deferral = S.TaggedUnion({
     rewrite: Rewrite.pipe(S.annotateKey({ description: "The rewrite whose own edits meet, never written" }))
   },
   OutOfText: {
-    rewrite: Rewrite.pipe(S.annotateKey({ description: "The rewrite with an edit past the end of the text" }))
+    rewrite: Rewrite.pipe(
+      S.annotateKey({ description: "The rewrite with an edit that ends before it starts or past the end of the text" })
+    )
   }
 }).pipe($I.annotate("Deferral", { description: "Why a rewrite was not written in this pass" }))
 
@@ -374,7 +369,7 @@ export declare namespace FixEnd {
  */
 export class Acceptance extends S.Opaque<Acceptance, { readonly brand: unique symbol }>()(
   S.Struct({
-    applied: S.Array(Rewrite.pipe(S.annotateKey({ description: "One rewrite written in this pass" }))).pipe(
+    applied: S.Array(Rewrite).pipe(
       S.annotateKey({ description: "The rewrites written in this pass, in the order they were given" })
     ),
     deferred: S.Array(Deferral.pipe(S.annotateKey({ description: "One rewrite not written, with why" }))).pipe(
@@ -510,15 +505,11 @@ export declare namespace FixSubject {
 export class FixOutcome extends S.Opaque<FixOutcome, { readonly brand: unique symbol }>()(
   S.Struct({
     text: S.String.pipe(S.annotateKey({ description: "The file's text after the rewrites that were kept" })),
-    applied: S.Array(AppliedRewrite.pipe(S.annotateKey({ description: "One rewrite written" }))).pipe(
-      S.annotateKey({ description: "Every rewrite written, pass after pass" })
-    ),
+    applied: S.Array(AppliedRewrite).pipe(S.annotateKey({ description: "Every rewrite written, pass after pass" })),
     deferred: S.Array(Deferral.pipe(S.annotateKey({ description: "One rewrite not written, with why" }))).pipe(
       S.annotateKey({ description: "The rewrites the last pass did not write, each with why" })
     ),
-    failed: S.Array(FixFailure.pipe(S.annotateKey({ description: "One law whose fix stopped" }))).pipe(
-      S.annotateKey({ description: "The laws whose fix stopped in the last pass" })
-    ),
+    failed: S.Array(FixFailure).pipe(S.annotateKey({ description: "The laws whose fix stopped in the last pass" })),
     passes: S.Natural.pipe(S.annotateKey({ description: "How many passes read the text and gave it to the fixes" })),
     end: FixEnd.pipe(S.annotateKey({ description: "How the fixing ended" }))
   }).pipe($I.annotate("FixOutcome", { description: "What the safe fixes made of one file" }))

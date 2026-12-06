@@ -4,7 +4,11 @@
  * @packageDocumentation
  */
 
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
+
+import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 
 import { $I } from "../../../internal/identity.ts"
 
@@ -20,6 +24,13 @@ import { $I } from "../../../internal/identity.ts"
 export const MonthComparison = S.Trim.pipe(
   $I.annotate("MonthComparison", {
     description: "Whitespace-insensitive comparison of a monthly stock cell"
+  }),
+  withStatics((schema) => {
+    const decodeOption = S.decodeOption(schema)
+    return {
+      /** Whether the cell's comparison text begins with a minus sign. */
+      hasNegativePrefix: (cell: string) => O.exists(decodeOption(cell), Str.startsWith("-"))
+    }
   })
 )
 

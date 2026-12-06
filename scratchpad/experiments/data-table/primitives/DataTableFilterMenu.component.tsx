@@ -535,7 +535,9 @@ function FilterOperatorSelector({
         className="w-32 lowercase max-md:col-span-3 max-md:col-start-2 max-md:row-start-2 max-md:w-full"
       >
         <div className="truncate">
-          <SelectValue placeholder={O.isSome(chosen) ? chosen.value.label : draft.operator} />
+          <SelectValue
+            placeholder={O.match(chosen, { onNone: () => draft.operator, onSome: (found) => found.label })}
+          />
         </div>
       </SelectTrigger>
       <SelectContent id={listboxId}>
@@ -559,6 +561,8 @@ interface FilterValueInputProps extends FilterSelectorProps {
 
 function FilterValueInput(props: FilterValueInputProps) {
   const { filterKey, draft, column, inputId, onFilterUpdate } = props
+  // A box the draft has no text for yet shows empty.
+  const [firstText = "", secondText = ""] = draft.texts
 
   if (isNoValue(draft.operator)) {
     return (
@@ -580,7 +584,7 @@ function FilterValueInput(props: FilterValueInputProps) {
           label={column.label}
           inputId={inputId}
           bounds={O.none()}
-          value={[A.get(draft.texts, 0).pipe(O.toArray, A.join("")), A.get(draft.texts, 1).pipe(O.toArray, A.join(""))]}
+          value={[firstText, secondText]}
           onChange={(value) => onFilterUpdate({ key: filterKey, draft: { ...draft, texts: value } })}
         />
       )
@@ -609,6 +613,8 @@ function FilterValueInput(props: FilterValueInputProps) {
 function TypedFilterValue({ filterKey, draft, column, inputId, onFilterUpdate }: FilterValueInputProps) {
   const pause = useAtomValue(oneTimer(React.useId()))
   const isText = ConditionKind.is.Text(column.kind)
+  // A box the draft has no text for yet shows empty.
+  const [typedText = ""] = draft.texts
   return (
     <Input
       id={inputId}
@@ -616,7 +622,7 @@ function TypedFilterValue({ filterKey, draft, column, inputId, onFilterUpdate }:
       aria-label={`${column.label} filter value`}
       inputMode={isText ? undefined : "numeric"}
       placeholder="Enter a value..."
-      defaultValue={A.get(draft.texts, 0).pipe(O.toArray, A.join(""))}
+      defaultValue={typedText}
       onChange={(event) => {
         const text = event.target.value
         pause.start(() => onFilterUpdate({ key: filterKey, draft: { ...draft, texts: [text] } }), TYPING_PAUSE_MS)
@@ -635,6 +641,7 @@ function BooleanFilterValue({
   onFilterUpdate
 }: FilterValueInputProps) {
   const listboxId = `${inputId}-listbox`
+  const [chosen = ""] = draft.texts
 
   return (
     <Select
@@ -642,7 +649,7 @@ function BooleanFilterValue({
       onOpenChange={onOpenChange}
       // Controlled from the start: "" shows the placeholder, where today's undefined made the select uncontrolled
       // until a value was chosen (React warned of the change).
-      value={A.get(draft.texts, 0).pipe(O.toArray, A.join(""))}
+      value={chosen}
       onValueChange={(value) => onFilterUpdate({ key: filterKey, draft: { ...draft, texts: [value] } })}
     >
       <SelectTrigger
@@ -676,6 +683,8 @@ function SelectFilterValue({
   const dir = useDirection()
   const listboxId = `${inputId}-listbox`
   const multiple = isSeveral(draft.operator)
+  // Nothing ticked reads "", as today's.
+  const [ticked = ""] = draft.texts
   const items = A.map(column.options, (option) => ({ label: option.label, value: option.value }))
 
   const faceted = (control: React.ReactNode) => (
@@ -729,7 +738,7 @@ function SelectFilterValue({
       onOpenChange={onOpenChange}
       // Controlled when empty too, as today's (its value is then ""): undefined made the list keep its own last pick,
       // so a value unticked showed again.
-      value={A.get(draft.texts, 0).pipe(O.toArray, A.join(""))}
+      value={ticked}
       onValueChange={(value) =>
         onFilterUpdate({ key: filterKey, draft: { ...draft, texts: P.isUndefined(value) ? [] : [value] } })
       }
