@@ -138,14 +138,18 @@ describe("the deadline of hook edit's laws", () => {
     "says nothing once the deadline passes, and gives the answer of a stage that ends before it",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const started = yield* Deferred.make<void>()
-      const fiber = yield* withinDeadline(
-        Deferred.succeed(started, undefined).pipe(Effect.andThen(Effect.never), Effect.as(O.some("late")))
-      ).pipe(Effect.forkChild)
+      const fiber = yield* started.pipe(
+        Deferred.succeed(undefined),
+        Effect.andThen(Effect.never),
+        Effect.as(O.some("late")),
+        withinDeadline,
+        Effect.forkChild
+      )
       yield* Deferred.await(started)
       yield* TestClock.adjust(EDIT_HOOK_DEADLINE)
       const late = yield* Fiber.join(fiber)
       assertNone(late)
-      const quick = yield* withinDeadline(Effect.succeed(O.some("said")))
+      const quick = yield* Effect.succeedSome("said").pipe(withinDeadline)
       assertSome(quick, "said")
     })
   )
