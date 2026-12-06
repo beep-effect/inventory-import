@@ -11,6 +11,7 @@ import { date } from "@beep/d1/DrizzleColumn"
 import { oauthClient } from "./OauthClient.table.ts"
 import { session } from "./Session.table.ts"
 import { user } from "./User.table.ts"
+import { oauthChecks } from "./internal/oauthChecks.ts"
 
 /**
  * Better Auth model `oauthRefreshToken`.
@@ -44,6 +45,7 @@ export const oauthRefreshToken = sqliteTable(
     scopes: text("scopes").notNull()
   },
   (t) => [
+    ...oauthChecks({ table: "oauthRefreshToken", columns: t }),
     index("oauthRefreshToken_clientId_idx").on(t.clientId),
     index("oauthRefreshToken_sessionId_idx").on(t.sessionId),
     index("oauthRefreshToken_userId_idx").on(t.userId),

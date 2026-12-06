@@ -12,6 +12,7 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as O from "effect/Option"
 
 import type { SignInCodeDeliveryShape } from "@inventory/access-domain/Session/SignInCodeDelivery.port"
@@ -21,7 +22,7 @@ import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
 import { signInCodes } from "./AuthOptions.config.ts"
 import { authenticator } from "./Authenticator.config.ts"
 import { browserHandoff } from "./BrowserHandoff.config.ts"
-import { loopbackIssuer, oauthAndMcp } from "./McpIssuer.config.ts"
+import { mcpIssuer, oauthAndMcp } from "./McpIssuer.config.ts"
 import { accountOperators } from "./Operators.config.ts"
 import { stagePasskeys } from "./Passkey.config.ts"
 import { memberUsernames } from "./Username.config.ts"
@@ -51,10 +52,10 @@ export const authPlugins = (input: {
   /** Accounts named as operators. None means the stage named nobody. */
   readonly operators?: ReadonlyArray<string>
 }): ReadonlyArray<AuthPluginDeclaration> => [
-  oauthAndMcp(input.issuer ?? loopbackIssuer),
+  oauthAndMcp(O.fromUndefinedOr(input.issuer).pipe(mcpIssuer)),
   ...O.toArray(input.challenge),
   authenticator,
-  accountOperators({ operators: input.operators ?? [] }),
+  accountOperators({ operators: O.fromUndefinedOr(input.operators).pipe(O.toArray, A.flatten) }),
   ...O.toArray(O.fromUndefinedOr(input.recovery)),
   ...input.passkeySite.pipe(O.map(stagePasskeys), O.toArray),
   ...input.usernames.pipe(O.map(memberUsernames), O.toArray),

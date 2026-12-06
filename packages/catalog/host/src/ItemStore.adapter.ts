@@ -328,7 +328,7 @@ export class EditRequest extends S.Opaque<EditRequest, { readonly brand: unique 
     id: S.String,
     activity: S.String,
     at: D1Instant,
-    operator: S.NullOr(S.String),
+    operator: S.OptionFromNullOr(S.String),
     edit: itemEditProjection
   }).pipe(
     $I.annotate("EditRequest", { description: "One edit of one item, by whom, with the revision it was made on" })
