@@ -514,4 +514,39 @@ layer(fixture)("the D1 Items endpoints", (it) => {
       expect(edits).toEqual([])
     })
   )
+  it.effect(
+    "stores an aisle label an edit gives, reads it back, clears it to NULL, and leaves other items without one",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Forbidden | ItemChanged | ItemNotFound | SqlError.SqlError | StorageUnavailable,
+      ItemsNeeds | SqlClient.SqlClient
+    > {
+      const items = yield* itemsEndpoints
+      const sql = yield* SqlClient.SqlClient
+      const listed = yield* items.list()
+      const target = A.findFirst(listed, (item) => item.sku === "ABC-0004")
+      assertTrue(O.isSome(target), "the edit target must exist")
+      // An item the import created has no aisle label.
+      assertNone(target.value.aisleLabel)
+      const labelled = yield* items.edit({
+        params: { id: target.value.id },
+        payload: ItemEdit.make({ ...target.value, aisleLabel: O.some("Aisle 12, bay 4") })
+      })
+      expect(labelled.aisleLabel).toEqual(O.some("Aisle 12, bay 4"))
+      // Read again from D1, as a reload does.
+      const reread = A.findFirst(yield* items.list(), (item) => item.id === target.value.id)
+      expect(O.map(reread, (item) => item.aisleLabel)).toEqual(O.some(O.some("Aisle 12, bay 4")))
+      const cleared = yield* items.edit({
+        params: { id: target.value.id },
+        payload: ItemEdit.make({ ...labelled, aisleLabel: O.none() })
+      })
+      assertNone(cleared.aisleLabel)
+      const stored =
+        yield* sql`SELECT sku, aisleLabel FROM item WHERE organizationId = ${editor.organizationId} AND sku IN ('ABC-0003', 'ABC-0004') ORDER BY sku`
+      expect(stored).toEqual([
+        { sku: "ABC-0003", aisleLabel: null },
+        { sku: "ABC-0004", aisleLabel: null }
+      ])
+    })
+  )
 })

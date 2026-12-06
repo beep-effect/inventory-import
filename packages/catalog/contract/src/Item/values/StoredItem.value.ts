@@ -1,11 +1,16 @@
 /**
  * An item as stored for one organization, and the item itself without what storing it added. The one thing not to
- * break: `revision` is 1 as the import created it, one more after each change.
+ * break: `revision` is 1 as the import created it, one more after each change. The aisle label is kept here, not in
+ * `ItemFields`: only an edit gives it, so an import never reads, compares or clears it.
  *
  * @packageDocumentation
  */
 
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
+
+import { nullAsNone } from "@beep/schema/Wire"
 
 import { Instant } from "@inventory/kernel/Text"
 
@@ -13,6 +18,7 @@ import { personName } from "../../internal/described.ts"
 import { $I } from "../../internal/identity.ts"
 import type { Category } from "../../values/Category.value.ts"
 import { ItemId } from "../../values/ItemId.id.ts"
+import { AisleLabel } from "./AisleLabel.value.ts"
 import type { Dimensions } from "./Dimensions.value.ts"
 import { ItemFields } from "./ItemFields.value.ts"
 import type { Stocking } from "./Stocking.value.ts"
@@ -28,6 +34,10 @@ export class StoredItem extends S.Opaque<StoredItem, { readonly brand: unique sy
   S.Struct({
     id: ItemId.annotateKey({ description: "The item's id, given when the import created it" }),
     ...ItemFields.fields,
+    aisleLabel: AisleLabel.pipe(
+      nullAsNone({ description: "Where on the floor the item is kept; null until an edit gives it one" }),
+      S.withConstructorDefault(Effect.succeed(O.none()))
+    ),
     createdAt: Instant.pipe(S.annotateKey({ description: "When the import created the item" })),
     createdBy: personName("Who confirmed the import that created the item"),
     revision: S.Int.check(S.isGreaterThanOrEqualTo(1)).annotateKey({
@@ -38,9 +48,9 @@ export class StoredItem extends S.Opaque<StoredItem, { readonly brand: unique sy
     })
   }).pipe($I.annotate("StoredItem", { description: "An item as stored for one organization" }))
 ) {
-  /** The item's fields without its id, creation metadata, or revision. */
+  /** The item's fields without its id, aisle label, creation metadata, or revision: what an import writes. */
   static readonly fieldsOf = (item: StoredItem): ItemFields => {
-    const { id: _id, createdAt: _at, createdBy: _by, revision: _revision, ...fields } = item
+    const { id: _id, aisleLabel: _aisle, createdAt: _at, createdBy: _by, revision: _revision, ...fields } = item
     // Checked again: a stored item's fields are `ItemFields`' own, so nothing the item held is refused here.
     return ItemFields.make(fields)
   }
@@ -67,6 +77,7 @@ export declare namespace StoredItem {
     readonly firstReceivedOn: string | null
     readonly dimensions: Dimensions.Encoded | null
     readonly vendors: ReadonlyArray<Vendor.Encoded>
+    readonly aisleLabel: string | null
     readonly createdAt: string
     readonly createdBy: string
     readonly revision: number

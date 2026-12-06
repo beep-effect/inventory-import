@@ -19,6 +19,7 @@ import { nullAsNone } from "@beep/schema/Wire"
 
 import { $I } from "../internal/identity.ts"
 import { Category } from "../values/Category.value.ts"
+import { AisleLabel } from "./values/AisleLabel.value.ts"
 import { ItemFields } from "./values/ItemFields.value.ts"
 import { Stocking } from "./values/Stocking.value.ts"
 import { Uom } from "./values/Uom.value.ts"
@@ -37,7 +38,7 @@ export const maxDescriptionLength = 32_767
  *
  * What a person sends to change one item by hand: the plain values it should have afterwards, and the revision they
  * saw. The SKU is not among them (it is the item's identity), nor are tags, dimensions and vendors, which only an
- * import writes. An edit made on an older revision is refused instead of overwriting a change the person did not see.
+ * import writes. The aisle label is the other way round: only an edit writes it, never an import. An edit made on an older revision is refused instead of overwriting a change the person did not see.
  * What an item cannot be is refused by this schema, as a 400 that names the field: a name of only spaces, a day that
  * is not on the calendar, and (through `Stocking`) discontinued and active at once.
  *
@@ -81,7 +82,15 @@ export class ItemEdit extends S.Opaque<ItemEdit, { readonly brand: unique symbol
     }),
     firstReceivedOn: ItemFields.fields.firstReceivedOn.annotateKey({
       messageMissingKey: "Give the first received date, or null for none."
-    })
+    }),
+    // Trimmed before its checks, as the name is.
+    aisleLabel: S.String.pipe(S.decodeTo(AisleLabel, SchemaTransformation.trim())).pipe(
+      nullAsNone({
+        description:
+          "Where on the floor the item is kept, 1 to 64 characters; spaces round it are trimmed; null for none",
+        messageMissingKey: "Give the aisle label, or null for none."
+      })
+    )
   }).pipe(
     $I.annotate("ItemEdit", {
       description: "The plain values one item should have after an edit, and the revision it was made on"
@@ -106,5 +115,6 @@ export declare namespace ItemEdit {
     readonly stocking: Stocking.Encoded
     readonly lotTracked: boolean
     readonly firstReceivedOn: string | null
+    readonly aisleLabel: string | null
   }
 }

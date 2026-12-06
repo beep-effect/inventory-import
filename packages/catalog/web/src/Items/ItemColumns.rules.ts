@@ -27,6 +27,7 @@ import type { DataTableFeatures } from "@inventory/ui/components/data-table/data
 import {
   ItemCellActive,
   ItemCellAdded,
+  ItemCellAisleLabel,
   ItemCellCategory,
   ItemCellDimensions,
   ItemCellDiscontinued,
@@ -173,6 +174,12 @@ export const itemsCatalog = (facets: O.Option<ItemFacets>): ColumnCatalog => [
     filterable: false,
     values: []
   }),
+  catalogColumn("aisleLabel", "Aisle label", "Text", {
+    sortable: false,
+    hideable: true,
+    filterable: false,
+    values: []
+  }),
   catalogColumn("isActive", "Active", "Text", { sortable: false, hideable: true, filterable: false, values: [] }),
   catalogColumn("lotTracked", "Lot tracked", "Text", {
     sortable: false,
@@ -274,6 +281,13 @@ export const buildColumns = (canImport: boolean) => {
       cell: ItemCellReorderPoint,
       meta: { label: labels.reorderPoint },
       size: widths.reorderPoint[0]
+    }),
+    col.accessor((item) => O.getOrElse(item.aisleLabel, () => ""), {
+      id: "aisleLabel",
+      header: labels.aisleLabel,
+      cell: ItemCellAisleLabel,
+      meta: { label: labels.aisleLabel },
+      size: widths.aisleLabel[0]
     }),
     col.accessor((item) => isActive(item.stocking), {
       id: "isActive",
