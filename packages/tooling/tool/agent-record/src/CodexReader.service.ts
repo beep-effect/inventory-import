@@ -28,8 +28,7 @@ import {
 } from "@beep/agent-record-model/Evidence"
 import type { SourceReaderShape } from "@beep/agent-record-model/SourceReader"
 import { Chunk, SourceFiles } from "@beep/agent-record-model/SourceReader"
-import { withStatics } from "@beep/schema/SchemaUtils"
-import { UnknownValue } from "@beep/schema/Wire"
+import { UnknownValue, jsonCollection } from "@beep/schema/Wire"
 
 import { bytesCaptured, readLines } from "./CaptureFile.task.ts"
 import { CodexPage, CodexThread, CodexThreadId, codexThreadOf } from "./CodexCapture.schema.ts"
@@ -41,13 +40,7 @@ const realtime = SqliteChanges.make({ table: "thread_realtime_items", column: "r
 const state = Rewritten.make({})
 const rollout = AppendOnly.make({})
 const captures = [state, items, turns, realtime, rollout]
-const scopeJson = S.Tuple([S.NonEmptyString, S.NonEmptyString]).pipe(
-  S.Array,
-  S.fromJsonString,
-  withStatics((schema) => ({
-    encodeEffect: S.encodeEffect(schema)
-  }))
-)
+const scopeJson = jsonCollection(S.Tuple([S.NonEmptyString, S.NonEmptyString])).FromJson
 
 const selected = `EXISTS (
   SELECT count(*) FROM (

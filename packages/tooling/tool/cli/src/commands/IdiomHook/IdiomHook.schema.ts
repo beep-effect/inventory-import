@@ -18,6 +18,7 @@ import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils"
+import { withJsonText } from "@beep/schema/Wire"
 
 import { $I } from "../../internal/identity.ts"
 
@@ -116,13 +117,7 @@ export const IdiomHookInput = HookToolName.mapMembers(() =>
   $I.annotate("IdiomHookInput", {
     description: "The Claude Code PostToolUse payloads the idiom hook reads, keyed by tool_name: Edit or Write."
   }),
-  withStatics((schema) => ({
-    FromJson: S.fromJsonString(schema).pipe(
-      withStatics((codec) => ({
-        decodeUnknownEffect: S.decodeUnknownEffect(codec)
-      }))
-    )
-  }))
+  withJsonText
 )
 export type IdiomHookInput = typeof IdiomHookInput.Type
 export declare namespace IdiomHookInput {
@@ -230,13 +225,7 @@ export const IdiomHintKey = S.NonEmptyArray(S.String.pipe(S.annotateKey({ descri
   $I.annotate("IdiomHintKey", {
     description: "The (session, file, ...key parts) array a shown hint is remembered by, before it is digested."
   }),
-  withStatics((schema) => ({
-    FromJson: S.fromJsonString(schema).pipe(
-      withStatics((codec) => ({
-        encodeEffect: S.encodeEffect(codec)
-      }))
-    )
-  }))
+  withJsonText
 )
 export type IdiomHintKey = typeof IdiomHintKey.Type
 export declare namespace IdiomHintKey {
@@ -275,14 +264,7 @@ export const IdiomSeenHints = S.Array(S.String.pipe(S.annotateKey({ description:
   $I.annotate("IdiomSeenHints", {
     description: "Entries of the hint state file, oldest first; only SHA-256 digest entries are kept."
   }),
-  withStatics((schema) => ({
-    FromJson: S.fromJsonString(schema).pipe(
-      withStatics((codec) => ({
-        decodeUnknownEffect: S.decodeUnknownEffect(codec),
-        encodeEffect: S.encodeEffect(codec)
-      }))
-    )
-  }))
+  withJsonText
 )
 export type IdiomSeenHints = typeof IdiomSeenHints.Type
 export declare namespace IdiomSeenHints {

@@ -25,8 +25,7 @@ import {
 } from "@beep/agent-record-model/Evidence"
 import type { SourceReaderShape } from "@beep/agent-record-model/SourceReader"
 import { Chunk, SourceFiles } from "@beep/agent-record-model/SourceReader"
-import { withStatics } from "@beep/schema/SchemaUtils"
-import { UnknownValue } from "@beep/schema/Wire"
+import { UnknownValue, jsonCollection } from "@beep/schema/Wire"
 
 import type { LocalEnrollment } from "./LocalEnrollment.schema.ts"
 import { T3Page, T3Thread, T3ThreadId, t3ThreadOf } from "./T3Capture.schema.ts"
@@ -50,13 +49,7 @@ const decodeRow = (row: Readonly<Record<string, unknown>>) =>
       ? O.getOrElse(UnknownValue.FromJson.decodeUnknownOption(value), () => value)
       : value
   )
-const scopeJson = S.Tuple([S.NonEmptyString, S.NonEmptyString]).pipe(
-  S.Array,
-  S.fromJsonString,
-  withStatics((schema) => ({
-    encodeEffect: S.encodeEffect(schema)
-  }))
-)
+const scopeJson = jsonCollection(S.Tuple([S.NonEmptyString, S.NonEmptyString])).FromJson
 const enrolledThreads = `
   WITH enrolled AS (
     SELECT json_extract(value, '$[0]') AS clone, json_extract(value, '$[1]') AS repository

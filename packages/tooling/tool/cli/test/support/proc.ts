@@ -174,6 +174,25 @@ const unknownCwd: ProcessTableShape["cwd"] = Effect.fn("ProcessTable.cwd")(funct
 })
 
 /**
+ * A process table held in memory over the reads a fixture gives: the host's uptime, boot, namespace and mounts are
+ * unknown, no process ignores a hangup, and no process's folder or open files are read.
+ */
+const heldTable = (
+  reads: Pick<ProcessTableShape, "stats" | "stat" | "memory" | "commandLine" | "self" | "gone">
+): ProcessTableShape =>
+  ProcessTable.of({
+    ...reads,
+    cwd: unknownCwd,
+    openPaths: Effect.succeed(A.empty<string>()),
+    uptime: Effect.succeedNone,
+    host: Effect.succeedNone,
+    boot: Effect.succeedNone,
+    pidNamespace: Effect.succeedNone,
+    mounts: Effect.succeedNone,
+    hangupIgnored: Effect.succeed(false)
+  })
+
+/**
  * A process table held in memory: this process (pid 100) alone, so a sample does no I/O and the test clock alone drives
  * it. Each listing of the table adds one to `listings`, so a test counts the samples taken.
  */
@@ -198,36 +217,16 @@ export const tableInMemory = (listings: Ref.Ref<number>): Layer.Layer<ProcessTab
     ): Effect.fn.Return<O.Option<string>> {
       return yield* Effect.succeedNone
     })
-    const uptime: ProcessTableShape["uptime"] = Effect.succeedNone
-    const host: ProcessTableShape["host"] = Effect.succeedNone
-    const self: ProcessTableShape["self"] = Effect.succeed(own)
     // Nothing of the host is read: no boot, no namespace, no mounts, and no pid ever proved gone.
-    const boot: ProcessTableShape["boot"] = Effect.succeedNone
-    const pidNamespace: ProcessTableShape["pidNamespace"] = Effect.succeedNone
-    const gone: ProcessTableShape["gone"] = Effect.fn("ProcessTable.gone")(function* (
-      _pid: number
-    ): Effect.fn.Return<boolean> {
-      return yield* Effect.succeed(false)
-    })
-    const mounts: ProcessTableShape["mounts"] = Effect.succeedNone
-    const hangupIgnored: ProcessTableShape["hangupIgnored"] = Effect.succeed(false)
-    const cwd: ProcessTableShape["cwd"] = unknownCwd
-    const openPaths: ProcessTableShape["openPaths"] = Effect.succeed(A.empty<string>())
-    return ProcessTable.of({
+    return heldTable({
       stats,
       stat,
       memory,
       commandLine,
-      cwd,
-      openPaths,
-      uptime,
-      host,
-      self,
-      boot,
-      pidNamespace,
-      gone,
-      mounts,
-      hangupIgnored
+      self: Effect.succeed(own),
+      gone: Effect.fn("ProcessTable.gone")(function* (_pid: number): Effect.fn.Return<boolean> {
+        return yield* Effect.succeed(false)
+      })
     })
   })
 
@@ -292,38 +291,18 @@ export const tableOver = (input: {
         cmdlineOf
       )
     })
-    const uptime: ProcessTableShape["uptime"] = Effect.succeedNone
-    const host: ProcessTableShape["host"] = Effect.succeedNone
-    const self: ProcessTableShape["self"] = Effect.flatMap(stat(input.self), (own) =>
-      Effect.fromOption(own, () => ProcUnreadable.make({ reason: `${input.self}/stat could not be read` }))
-    )
-    const boot: ProcessTableShape["boot"] = Effect.succeedNone
-    const pidNamespace: ProcessTableShape["pidNamespace"] = Effect.succeedNone
-    const gone: ProcessTableShape["gone"] = Effect.fn("ProcessTable.gone")(function* (
-      pid: number
-    ): Effect.fn.Return<boolean> {
-      const rows = yield* Ref.get(direct)
-      return !A.contains(hidden, pid) && !A.some(rows, (row) => row.pid === pid)
-    })
-    const mounts: ProcessTableShape["mounts"] = Effect.succeedNone
-    const hangupIgnored: ProcessTableShape["hangupIgnored"] = Effect.succeed(false)
-    const cwd: ProcessTableShape["cwd"] = unknownCwd
-    const openPaths: ProcessTableShape["openPaths"] = Effect.succeed(A.empty<string>())
-    return ProcessTable.of({
+    return heldTable({
       stats,
       stat,
       memory,
       commandLine,
-      cwd,
-      openPaths,
-      uptime,
-      host,
-      self,
-      boot,
-      pidNamespace,
-      gone,
-      mounts,
-      hangupIgnored
+      self: Effect.flatMap(stat(input.self), (own) =>
+        Effect.fromOption(own, () => ProcUnreadable.make({ reason: `${input.self}/stat could not be read` }))
+      ),
+      gone: Effect.fn("ProcessTable.gone")(function* (pid: number): Effect.fn.Return<boolean> {
+        const rows = yield* Ref.get(direct)
+        return !A.contains(hidden, pid) && !A.some(rows, (row) => row.pid === pid)
+      })
     })
   })
 
