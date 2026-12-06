@@ -23,6 +23,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 import * as Tuple from "effect/Tuple"
 
 import { Invariant } from "@inventory/kernel/Invariant"
@@ -87,7 +88,9 @@ const withRecord: {
     item: ItemInstance,
     record: { readonly fields: string; readonly version: string }
   ): ItemRowsState["rows"] =>
-    HashMap.modify(rows, item, (row) => ItemRow.make({ ...row, fields: record.fields, version: record.version }))
+    HashMap.modify(rows, item, (row) =>
+      ItemRow.make(Struct.assign(row, { fields: record.fields, version: record.version }))
+    )
 )
 
 /**
@@ -104,7 +107,7 @@ const restoring: {
   )
   return A.map(state.copies, (copy) =>
     copy.item === write.item && copy.importId === write.importId && !copy.restored && O.contains(now, copy.replacedBy)
-      ? ReplacedCopy.make({ ...copy, restored: true })
+      ? ReplacedCopy.make(Struct.assign(copy, { restored: true }))
       : copy
   )
 })
@@ -115,14 +118,14 @@ const applied: {
   (state: ItemRowsState, write: ItemRowWrite): ItemRowsState
 } = dual(2, (state: ItemRowsState, write: ItemRowWrite): ItemRowsState =>
   ItemRowWrite.match(write, {
-    Created: (w) => ({ ...state, rows: HashMap.set(state.rows, w.row.item, w.row) }),
-    Replaced: (w) => ({
-      ...state,
-      rows: withRecord(state.rows, w.copy.item, w),
-      copies: A.append(state.copies, w.copy)
-    }),
-    Restored: (w) => ({ ...state, rows: withRecord(state.rows, w.item, w), copies: restoring(state, w) }),
-    Removed: (w) => ({ ...state, rows: HashMap.remove(state.rows, w.item) })
+    Created: (w) => Struct.assign(state, { rows: HashMap.set(state.rows, w.row.item, w.row) }),
+    Replaced: (w) =>
+      Struct.assign(state, {
+        rows: withRecord(state.rows, w.copy.item, w),
+        copies: A.append(state.copies, w.copy)
+      }),
+    Restored: (w) => Struct.assign(state, { rows: withRecord(state.rows, w.item, w), copies: restoring(state, w) }),
+    Removed: (w) => Struct.assign(state, { rows: HashMap.remove(state.rows, w.item) })
   })
 )
 
@@ -195,7 +198,9 @@ export const writeOnce: {
 } = dual(2, (state: ItemRowsState, write: ItemRowWrite): ItemRowsState => {
   // The mark a write leaves is its place: its event's stream and number, as the D1 marker row is keyed.
   const mark = write.place
-  return HashSet.has(state.marks, mark) ? state : { ...applied(state, write), marks: HashSet.add(state.marks, mark) }
+  return HashSet.has(state.marks, mark)
+    ? state
+    : Struct.assign(applied(state, write), { marks: HashSet.add(state.marks, mark) })
 })
 
 /**

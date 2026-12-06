@@ -10,6 +10,7 @@ import * as FileSystem from "effect/FileSystem"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import type * as Scope from "effect/Scope"
+import * as Struct from "effect/Struct"
 
 import { CleanupReport, requestCleanup, serveCleanup } from "../src/CleanupControl.task.ts"
 import type { RecordJournalError } from "../src/RecordJournal.service.ts"
@@ -61,7 +62,7 @@ layer(NodeServices.layer)("cleanup session control", (it) => {
               return report
             })
           })
-          const other = Target.make({ ...target, prefix: "Another1-" })
+          const other = Target.make(Struct.assign(target, { prefix: "Another1-" }))
           // The owner refuses another policy: the request fails, so flipping it succeeds.
           yield* Effect.flip(requestCleanup(other))
           expect(calls).toBe(0)

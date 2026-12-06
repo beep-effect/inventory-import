@@ -9,6 +9,7 @@ import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo, toolAnswer } from "../src/Repo.service.ts"
@@ -197,7 +198,7 @@ prFixtures("pr open", (it) => {
             Repo | GitHub | SessionSources
           > {
             yield* openPr(request)
-            return yield* openPr(openRequest({ ...request, title: O.none(), bodyFile: O.none() }))
+            return yield* openPr(openRequest(Struct.assign(request, { title: O.none(), bodyFile: O.none() })))
           })
         })
         const writes = yield* Ref.get(github.writes)
@@ -250,7 +251,11 @@ prFixtures("pr open", (it) => {
         const repo = yield* Repo
         yield* onBranch({ branch: "chore/sweep", pushed: true })
         yield* repo.write(repo.join(repo.root, "body.md"), BODY)
-        const { result, github } = yield* withStandIns(openPr(openRequest({ ...request, sweep: true })), [], {})
+        const { result, github } = yield* withStandIns(
+          openPr(openRequest(Struct.assign(request, { sweep: true }))),
+          [],
+          {}
+        )
         const created = yield* Ref.get(github.created)
         const sweeps = yield* Ref.get(github.sweeps)
         expect(prOutcomeIs.Opened(result)).toBe(true)
@@ -268,7 +273,11 @@ prFixtures("pr open", (it) => {
         const branch = `agent-loop/proposal-${Str.repeat("a", 40)}`
         yield* onBranch({ branch, pushed: true })
         yield* repo.write(repo.join(repo.root, "body.md"), BODY)
-        const { result, github } = yield* withStandIns(openPr(openRequest({ ...request, agentLoop: true })), [], {})
+        const { result, github } = yield* withStandIns(
+          openPr(openRequest(Struct.assign(request, { agentLoop: true }))),
+          [],
+          {}
+        )
         const created = yield* Ref.get(github.created)
         expect(prOutcomeIs.Opened(result)).toBe(true)
         expect(A.map(created, (made) => made.labels)).toEqual([["agent-loop"]])
@@ -291,7 +300,7 @@ prFixtures("pr open", (it) => {
             table: SESSION.table,
             scenario: (github) =>
               Ref.set(github.sweeps, [other]).pipe(
-                Effect.andThen(openPr(openRequest({ ...request, sweep: true })).pipe(Effect.flip))
+                Effect.andThen(openPr(openRequest(Struct.assign(request, { sweep: true }))).pipe(Effect.flip))
               )
           })
           expect(refused.message).toBe(
@@ -334,7 +343,7 @@ prFixtures("pr open", (it) => {
           ])
           const none = yield* Ref.get(github.created)
           expect(none).toEqual([])
-          const opened = yield* openPr(openRequest({ ...request, revert: true })).pipe(withEnv(SESSION.env))
+          const opened = yield* openPr(openRequest(Struct.assign(request, { revert: true }))).pipe(withEnv(SESSION.env))
           expect(prOutcomeIs.Opened(opened)).toBe(true)
         })
       )
@@ -441,7 +450,7 @@ prFixtures("pr open", (it) => {
       Effect.gen(function* () {
         yield* onBranch({ branch: "feat/demo", pushed: true })
         const { result } = yield* withStandIns(
-          openPr(openRequest({ ...request, title: O.none() })).pipe(Effect.flip),
+          openPr(openRequest(Struct.assign(request, { title: O.none() }))).pipe(Effect.flip),
           [],
           {}
         )
