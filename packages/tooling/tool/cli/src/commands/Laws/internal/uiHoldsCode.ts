@@ -83,6 +83,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../../internal/identity.ts"
 import { SpecifierKind, UiHolds } from "../Kinds.schema.ts"
@@ -149,7 +150,20 @@ export declare namespace ExportForm {
  * @category models
  */
 export const OwnForm = ExportForm.omit(["HandedOn"]).pipe(
-  $I.annotate("OwnForm", { description: "What an exported value of a UI file is by its own syntax" })
+  $I.annotate("OwnForm", { description: "What an exported value of a UI file is by its own syntax" }),
+  withStatics((schema) => ({
+    homesOf: schema.match({
+      Function: () => ["rules"],
+      Constant: () => ["data"],
+      Schema: () => ["value", "schema"],
+      Hook: () => ["hook"],
+      Context: () => ["hook"],
+      Jsx: () => ["component"],
+      Component: () => ["component"],
+      Error: () => [],
+      Value: () => []
+    })
+  }))
 )
 
 export type OwnForm = typeof OwnForm.Type
@@ -330,11 +344,14 @@ const importsOf = (statement: Node): ReadonlyArray<Imported> => {
 }
 
 /** Whether a member's name is a schema's: a capital (`Struct`, `String`, `Class`), or `suspend`. */
-const isSchemaWord = (word: string): boolean => S.is(CapitalName)(word) || word === "suspend"
+const isSchemaWord = (word: string): boolean => CapitalName.is(word) || word === "suspend"
 
 /** A hook's name: `use` and a capital letter. */
-const HookName = S.String.check(S.isPattern(/^use[A-Z]/))
-const isHookName = S.is(HookName)
+const HookName = S.String.check(S.isPattern(/^use[A-Z]/)).pipe(
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
+)
 
 /** The names a file reads schemas through: its namespaces of `effect/Schema`, and its named makers. */
 interface SchemaNames {
@@ -498,7 +515,7 @@ const localsOf: {
             id.type !== syntaxNodeTypes.Identifier &&
             isNode(init) &&
             init.type === "CallExpression" &&
-            A.some(bound, (one) => isHookName(nameOf(one)))
+            A.some(bound, (one) => HookName.is(nameOf(one)))
           return A.map(bound, (one) => ({
             name: nameOf(one),
             start: one.start,
@@ -585,7 +602,7 @@ export const uiExportsOf = ({
     (form: OwnForm): (local: string) => OwnForm
     (local: string, form: OwnForm): OwnForm
   } = dual(2, (local: string, form: OwnForm): OwnForm =>
-    S.is(SettledForm)(form) ? form : A.contains(componentNames, local) ? "Component" : isHookName(local) ? "Hook" : form
+    SettledForm.is(form) ? form : A.contains(componentNames, local) ? "Component" : HookName.is(local) ? "Hook" : form
   )
 
   /** A value this module declares, exported under `name` at `start`, as `form` says. */
@@ -703,7 +720,7 @@ export const uiExportsOf = ({
  * The kind a specifier names by its ending, written with its extension, without one (`./Draft.atoms`) or with the
  * `.js` a compiled path takes (`./Draft.atoms.js`).
  */
-const kindOfSpecifier = (written: string): O.Option<string> => O.flatten(S.decodeOption(SpecifierKind)(written))
+const kindOfSpecifier = (written: string): O.Option<string> => O.flatten(SpecifierKind.decodeOption(written))
 
 /** What each row refuses by form, beside a hand-on from another kind, which every row refuses. */
 const refusedForms: (holds: UiHolds) => ReadonlyArray<ExportForm> = UiHolds.match({
@@ -763,13 +780,13 @@ export const refusedIn: {
   if (UiHolds.is.Entry(holds)) return true
   if (isHandedOn(exported))
     return O.exists(kindOfSpecifier(exported.from), (kind) => kind !== ending && kind !== "state")
-  if (UiHolds.is.Hooks(holds)) return !S.is(HookForm)(exported.form)
+  if (UiHolds.is.Hooks(holds)) return !HookForm.is(exported.form)
   // Outside a hook file a context is the value the syntax cannot tell.
   const form = OwnForm.is.Context(exported.form) ? unknownValue : exported.form
   // A capitalised value a screen or a component file exports may be a component the syntax does not show: an opaque
   // call, or a value that draws JSX the finder does not name (a flat compound, `Object.assign(() => <tr />, { Cell })`).
-  if (UiHolds.is.Components(holds) && S.is(UnseenComponentForm)(form))
-    return !S.is(CapitalName)(exported.name) && exported.name !== "default"
+  if (UiHolds.is.Components(holds) && UnseenComponentForm.is(form))
+    return !CapitalName.is(exported.name) && exported.name !== "default"
   return A.contains(refusedForms(holds), form)
 })
 

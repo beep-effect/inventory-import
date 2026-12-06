@@ -24,8 +24,7 @@ import {
   ceilingWidths,
   checkWidths,
   runWidths,
-  sharedWidths,
-  widthText
+  sharedWidths
 } from "../src/commands/Check/HostBudget.schema.ts"
 import { testHost } from "./support/tree.ts"
 
@@ -53,7 +52,7 @@ const hostWith = (input: {
   })
 
 /** A width's count: every width here is one. */
-const count = (width: Width) => Number(widthText(width))
+const count = (width: Width) => Number(Width.widthText(width))
 
 const runOf = (runs: number) => HostRun.make({ runs, file: O.none() })
 

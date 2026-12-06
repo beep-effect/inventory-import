@@ -1,17 +1,17 @@
+/**
+ * Which filter operators and operands a property type admits, and the check of a filter against an object type.
+ *
+ * @packageDocumentation
+ */
+
 import * as A from "effect/Array"
-import { dual, flow, identity, pipe } from "effect/Function"
+import { dual, identity, pipe } from "effect/Function"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
-/**
- * Which filter operators and operands a property type admits, and the check of a filter against an object type.
- *
- * @packageDocumentation
- * @since 0.0.0
- */
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../../internal/identity.ts"
@@ -66,7 +66,7 @@ export declare namespace FilterOperator {
    * @category type-level
    * @since 0.0.0
    */
-  export type Encoded = typeof FilterOperator.Encoded
+  export type Encoded = ObjectFilter.Encoded["type"]
 }
 
 /**
@@ -113,7 +113,7 @@ export declare namespace PropertyOperator {
    * @category type-level
    * @since 0.0.0
    */
-  export type Encoded = typeof PropertyOperator.Encoded
+  export type Encoded = Exclude<FilterOperator.Encoded, "And" | "Or" | "Not">
 }
 
 /**
@@ -157,7 +157,7 @@ export declare namespace ComparisonOperator {
    * @category type-level
    * @since 0.0.0
    */
-  export type Encoded = typeof ComparisonOperator.Encoded
+  export type Encoded = "Lt" | "Gt" | "Lte" | "Gte" | "Eq"
 }
 
 /**
@@ -201,7 +201,7 @@ export declare namespace MembershipOperator {
    * @category type-level
    * @since 0.0.0
    */
-  export type Encoded = typeof MembershipOperator.Encoded
+  export type Encoded = "In" | "IsNull" | "Contains"
 }
 
 /**
@@ -241,7 +241,7 @@ export declare namespace TextOperator {
    *
    * @category type-level
    */
-  export type Encoded = typeof TextOperator.Encoded
+  export type Encoded = "ContainsText" | "StartsWith" | "EndsWith"
 }
 
 /**
@@ -285,7 +285,7 @@ export declare namespace LogicalOperator {
    * @category type-level
    * @since 0.0.0
    */
-  export type Encoded = typeof LogicalOperator.Encoded
+  export type Encoded = "And" | "Or" | "Not"
 }
 
 // -----------------------------------------------------------------------------
@@ -425,7 +425,7 @@ export declare namespace OperandFamily {
    * @category type-level
    * @since 0.0.0
    */
-  export type Encoded = typeof OperandFamily.Encoded
+  export type Encoded = "Text" | "Number" | "Boolean"
 }
 
 /**
@@ -747,7 +747,10 @@ const comparandsOf: (filter: PropertyFilter) => ReadonlyArray<ScalarValue> = Pro
   EndsWith: oneComparand
 })
 
-const checkTyped = (filter: PropertyFilter, dataType: PropertyType): ReadonlyArray<FilterViolation> => {
+const checkTyped: {
+  (dataType: PropertyType): (filter: PropertyFilter) => ReadonlyArray<FilterViolation>
+  (filter: PropertyFilter, dataType: PropertyType): ReadonlyArray<FilterViolation>
+} = dual(2, (filter: PropertyFilter, dataType: PropertyType): ReadonlyArray<FilterViolation> => {
   const allowed = operatorsOf(dataType)
   const expected = operandsOf(dataType)
   return A.contains(allowed, filter.type)
@@ -774,7 +777,7 @@ const checkTyped = (filter: PropertyFilter, dataType: PropertyType): ReadonlyArr
           allowed
         })
       )
-}
+})
 
 const checkProperty = (properties: PropertyTable) => {
   // Outer none: the selector names something the table does not declare.
@@ -784,10 +787,10 @@ const checkProperty = (properties: PropertyTable) => {
     O.match(resolve(filter.property), {
       onNone: () => A.of(UnknownProperty.make({ operator: filter.type, property: filter.property })),
       // Declared, but of a type a property table cannot tell: nothing to check the operator against.
-      onSome: flow(
-        O.map((dataType) => checkTyped(filter, dataType)),
-        O.getOrElse(A.empty<FilterViolation>)
-      )
+      onSome: O.match({
+        onNone: A.empty<FilterViolation>,
+        onSome: (dataType) => checkTyped(filter, dataType)
+      })
     })
 }
 

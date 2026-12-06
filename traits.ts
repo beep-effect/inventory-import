@@ -20,7 +20,6 @@ export default {
     ".repos/**",
     ".claude/**",
     ".scratch/**",
-    "scratchpad/**",
     "**/dist/**",
     "packages/foundation/ui-system/ui/src/components/**",
     "packages/foundation/ui-system/ui/src/hooks/**",

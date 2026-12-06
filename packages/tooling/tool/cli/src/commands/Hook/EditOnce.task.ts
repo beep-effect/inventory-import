@@ -315,7 +315,7 @@ const answered = ({ code, stderr }: ToolAnswer): boolean => code === 0 || (code 
 const askedAnswer = Effect.fn("EditOnce.askedAnswer")(function* (input: {
   readonly edited: Edited
   readonly asked: ToolAnswer
-}): Effect.fn.Return<O.Option<LawHookAnswer>, never, Repo> {
+}): Effect.fn.Return<O.Option<LawHookAnswer>, never, Repo | Platform> {
   if (input.asked.code === 2) return O.some({ refusal: O.some(input.asked.stderr), hint: "", refused: [] })
   if (O.isNone(Str.match(codeFile)(input.edited.file))) return O.none()
   const hint = yield* idiomHints(input.edited).pipe(Effect.orElseSucceed(() => ""))

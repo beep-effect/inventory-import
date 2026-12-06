@@ -14,7 +14,6 @@ import * as Layer from "effect/Layer"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as R from "effect/Record"
-import * as S from "effect/Schema"
 import * as HttpClient from "effect/http/HttpClient"
 import type * as HttpClientError from "effect/http/HttpClientError"
 
@@ -95,14 +94,14 @@ export class StackSources extends Context.Service<StackSources, StackSourcesShap
           cached({ path: paths.join("webappanalyzer", rulesCommit, name), url: `${rulesAddress}${name}` })
         const loadTechnologies = Effect.gen(function* () {
           const categories = yield* rule("categories.json").pipe(
-            Effect.flatMap(S.decodeEffect(S.fromJsonString(CategoryFile))),
+            Effect.flatMap(CategoryFile.FromJson.decodeEffect),
             Effect.mapError(() => failure("Could not decode the pinned category list"))
           )
           const files = yield* Effect.forEach(
             technologyFiles,
             (name) =>
               rule(name).pipe(
-                Effect.flatMap(S.decodeEffect(S.fromJsonString(TechnologyFile))),
+                Effect.flatMap(TechnologyFile.FromJson.decodeEffect),
                 Effect.mapBoth({
                   onSuccess: (technologies) => ({ name, technologies }),
                   onFailure: () => failure(`Could not decode the pinned rules file ${name}`)
@@ -120,7 +119,7 @@ export class StackSources extends Context.Service<StackSources, StackSourcesShap
           path: paths.join("retire", signaturesCommit, "jsrepository-v5.json"),
           url: signaturesAddress
         }).pipe(
-          Effect.flatMap((text) => S.decodeEffect(S.fromJsonString(SignatureSet))(Retire.replaceVersion(text))),
+          Effect.flatMap((text) => SignatureSet.FromJson.decodeEffect(Retire.replaceVersion(text))),
           Effect.mapError(() => failure("Could not decode the pinned library signatures"))
         )
         const technologies: StackSourcesShape["technologies"] = yield* Effect.cached(loadTechnologies)

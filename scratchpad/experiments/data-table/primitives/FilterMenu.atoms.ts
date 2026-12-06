@@ -4,11 +4,12 @@
  *
  * @packageDocumentation
  */
+
 import * as ScopedAtom from "@effect/atom-react/ScopedAtom"
 import * as Atom from "effect/reactivity/Atom"
 
-import { FilterMenuState } from "../table/FilterMenu.ts"
 import { menuJoin, menuRows, queryOfRows } from "../table/FilterMenu.rules.ts"
+import { FilterMenuState } from "../table/FilterMenu.ts"
 import type { TableQuery } from "../table/TableQuery.ts"
 
 /** One drawn filter menu's link to the table's query. */

@@ -26,7 +26,6 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Ref from "effect/Ref"
-import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import type * as RpcClientError from "effect/rpc/RpcClientError"
 
@@ -34,7 +33,7 @@ import type { CommandIdReused } from "@alchemy.run/domain/Command"
 import type { ConsistencyTimeout } from "@alchemy.run/domain/View"
 import { RuntimeContext } from "alchemy/RuntimeContext"
 
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { Actor } from "@inventory/catalog-domain/Actor/Actor.context"
@@ -288,12 +287,12 @@ const takenBackOf = (state: DraftRowsState) => HashMap.get(state.takenBack, id)
 const placeOf = (state: DraftRowsState) => HashMap.get(state.places, id)
 
 const decisionRow: {
-  (flags: Parameters<typeof decisionFromFlags>[0], holds: number, by: string): (row: string) => DecisionRow
-  (row: string, flags: Parameters<typeof decisionFromFlags>[0], holds: number, by: string): DecisionRow
-} = dual(4, (row: string, flags: Parameters<typeof decisionFromFlags>[0], holds: number, by: string): DecisionRow =>
+  (flags: Parameters<typeof RowDecision.fromFlags>[0], holds: number, by: string): (row: string) => DecisionRow
+  (row: string, flags: Parameters<typeof RowDecision.fromFlags>[0], holds: number, by: string): DecisionRow
+} = dual(4, (row: string, flags: Parameters<typeof RowDecision.fromFlags>[0], holds: number, by: string): DecisionRow =>
   DecisionRow.make({
     row: RowId.make(row),
-    decision: decisionFromFlags(flags),
+    decision: RowDecision.fromFlags(flags),
     holds,
     by
   })
@@ -631,11 +630,10 @@ describe("DraftRows, through the handler its Layer builds", () => {
     )
 
     describe("its Matched a column line", () => {
-      const isMatchLine = S.is(DraftMatchActivity)
       const linesOf = (state: DraftRowsState) =>
         state.activity.pipe(
           HashMap.get(id),
-          O.map((lines) => A.filter(lines, isMatchLine))
+          O.map((lines) => A.filter(lines, DraftMatchActivity.is))
         )
       const recorded = ofImport(
         ColumnMatched.Event.make({

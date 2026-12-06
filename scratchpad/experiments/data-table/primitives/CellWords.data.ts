@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+
 import type { PropertyTypeKind } from "../core/DataType/DataType.values.ts"
 import type { FormatRefusedReason } from "../core/ValueFormat/ValueFormat.behavior.ts"
 

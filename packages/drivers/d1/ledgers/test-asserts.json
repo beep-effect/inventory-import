@@ -1,6 +1,4 @@
 {
-  "packages/drivers/d1/test/D1.slow.test.ts": 7,
-  "packages/drivers/d1/test/D1Boundaries.test.ts": 5,
   "packages/drivers/d1/test/D1Instant.property.test.ts": 2,
-  "packages/drivers/d1/test/D1Schemas.property.test.ts": 2
+  "packages/drivers/d1/test/D1Schemas.property.test.ts": 1
 }

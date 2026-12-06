@@ -5,9 +5,10 @@
  * **Details**
  *
  * The Bash hook checks pull request provenance, reserved pushes and obsolete root scripts. It loads the guard
- * only for commands that could match. The edit hook formats the edited file once and checks defaults, shapes,
- * unions, idioms and failures against the edited file’s checkout; the three older edit hooks stay for checkouts that
- * still call them. Match suggestions and schema-idiom hints are advisory.
+ * only for commands that could match. The ask hook refuses a question whose first option is not the one
+ * marked "(Recommended)". The edit hook formats the edited file once and checks defaults, shapes, unions, idioms
+ * and failures against the edited file’s checkout; the three older edit hooks stay for checkouts that still call
+ * them. Match suggestions and schema-idiom hints are advisory.
  *
  * Each hook loads its laws on demand. A missing or unreadable payload exits successfully without output.
  * Hook command names appear as literals so an invocation from another checkout can discover them.
@@ -57,6 +58,14 @@ const bashHook = Effect.fn("Hook.bash")(function* (): Effect.fn.Return<void, Hoo
       )
     )
   )
+  if (O.isSome(said)) return yield* refuse(said.value)
+})
+
+/** `hook ask`'s program: the rule is loaded when it runs. */
+const askHook = Effect.fn("Hook.ask")(function* (): Effect.fn.Return<void, HookRefused, Stdio.Stdio> {
+  const payload = yield* hookPayload
+  const { askRefusal } = yield* Effect.promise(() => import("./AskHook.rules.ts"))
+  const said = askRefusal(payload)
   if (O.isSome(said)) return yield* refuse(said.value)
 })
 
@@ -115,6 +124,24 @@ export const hookEditCommand = Command.make("edit", {}, () => editHook()).pipe(
   example({
     words: "< payload.json",
     does: "Fixes and formats the file a saved payload names and runs the defaults, shapes and idioms laws on it"
+  })
+)
+
+/**
+ * `hook ask`.
+ *
+ * @category programs
+ */
+export const hookAskCommand = Command.make("ask", {}, () => askHook()).pipe(
+  Command.withShortDescription(
+    'Before AskUserQuestion: refuse, with exit 2, a question whose first option is not the only one whose label ends "(Recommended)". Says nothing otherwise'
+  ),
+  Command.withDescription(
+    'Before AskUserQuestion: read a Claude Code PreToolUse payload for AskUserQuestion on standard input and refuse it, with the questions at fault on standard error and exit 2, when a question has no option whose label ends "(Recommended)", more than one, or that option is not the first (CLAUDE.md, "Decisions by dialog"). A payload it cannot read says nothing and exits 0. `.claude/settings.json` calls it before every AskUserQuestion call'
+  ),
+  example({
+    words: "< payload.json",
+    does: "Refuses with exit 2 a saved payload's question whose recommended option is missing or not first"
   })
 )
 
@@ -192,6 +219,7 @@ export const hookCommand = Command.make("hook").pipe(
   Command.withSubcommands(
     A.make(
       hookBashCommand,
+      hookAskCommand,
       hookEditCommand,
       hookDefaultsCommand,
       hookShapesCommand,

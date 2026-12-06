@@ -10,7 +10,6 @@
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 
 import type { TestAccount } from "@inventory/access-contract/Session/values/TestAccount.value"
@@ -38,7 +37,7 @@ export const refusalOf = <E>(result: AsyncResult.AsyncResult<void, E>): O.Option
     O.flatMap((cause) =>
       cause.pipe(
         Cause.findErrorOption,
-        O.filter(S.is(OrganizationNameRefused)),
+        O.filter(OrganizationNameRefused.is),
         O.match({
           // A client that did not load says why in the line itself ("A newer version is out. Reload to carry on."): the
           // line has no title of its own.
@@ -46,7 +45,7 @@ export const refusalOf = <E>(result: AsyncResult.AsyncResult<void, E>): O.Option
             cause.pipe(
               sayCause({ fields: {} }),
               O.map((said) =>
-                cause.pipe(Cause.findErrorOption, O.exists(S.is(ChunkNotLoaded)))
+                cause.pipe(Cause.findErrorOption, O.exists(ChunkNotLoaded.is))
                   ? { ...said, sentence: `${said.title}. ${said.sentence}` }
                   : said
               )
@@ -64,7 +63,7 @@ export const refusalOf = <E>(result: AsyncResult.AsyncResult<void, E>): O.Option
 export const reloadOffered = <A, E>(result: AsyncResult.AsyncResult<A, E>): boolean =>
   result.pipe(
     failed,
-    O.exists((cause) => cause.pipe(Cause.findErrorOption, O.exists(S.is(ChunkNotLoaded))))
+    O.exists((cause) => cause.pipe(Cause.findErrorOption, O.exists(ChunkNotLoaded.is)))
   )
 
 /** Where the account belongs, and as what: one line per organization ("Admin, Example Works (test)").

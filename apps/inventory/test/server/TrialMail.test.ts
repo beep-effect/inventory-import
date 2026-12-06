@@ -9,6 +9,7 @@ import * as HttpClient from "effect/http/HttpClient"
 import type * as HttpClientRequest from "effect/http/HttpClientRequest"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
 
+import { UnknownValue } from "@beep/schema/Wire"
 import { throwInTest } from "@beep/test-throw"
 
 import { SignInCodeUndelivered } from "@inventory/access-domain/Session/SignInCodeDelivery.port"
@@ -70,9 +71,7 @@ describe("the trial's mail bindings", () => {
 
 const recipient = "operator@example.test"
 const code = "123456"
-const decodeMessage = S.decodeUnknownEffect(SignInCodeMessage)
-const messageTo = (to: string) => decodeMessage({ to, code })
-const decodeBody = S.decodeUnknownEffect(S.fromJsonString(S.Unknown))
+const messageTo = (to: string) => SignInCodeMessage.decodeUnknownEffect({ to, code })
 
 const resendAnswering = (response: Response) => {
   const sent: Array<HttpClientRequest.HttpClientRequest> = []
@@ -112,7 +111,7 @@ describe("the Resend trial sender", () => {
       expect(request.headers.authorization).toBe("Bearer synthetic")
       assertInstanceOf(request.body, HttpBody.Uint8Array)
       const text = new TextDecoder().decode(request.body.body)
-      const body = yield* decodeBody(text)
+      const body = yield* UnknownValue.FromJson.decodeUnknownEffect(text)
       expect(body).toEqual({
         from: sender,
         to: [recipient],

@@ -41,7 +41,7 @@ const strict = { onExcessProperty: "error", errors: "all" } as const
  *
  * @category programs
  */
-export const threadContext = Effect.map(S.decodeEffect(Vocabulary, strict)(vocabulary), (decoded) =>
+export const threadContext = Effect.map(Vocabulary.decodeEffect(vocabulary, strict), (decoded) =>
   LiftContext.make({
     vocabulary: decoded,
     prefix: "inv",

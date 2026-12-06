@@ -21,6 +21,7 @@ import { memoryAdapter } from "better-auth/adapters/memory"
 import { hashPassword } from "better-auth/crypto"
 
 import { oauthConsentStands, verifyMcpAccessToken } from "@beep/better-auth/BetterAuth"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import {
   AccessMemoryRef,
@@ -210,11 +211,13 @@ const consent = (
   })
 }
 
-const Redirected = S.Struct({ url: S.String })
+const Redirected = S.Struct({ url: S.String }).pipe(
+  withStatics((schema) => ({ decodeUnknownEffect: S.decodeUnknownEffect(schema) }))
+)
 
 const redirectedTo = (response: Response) =>
   Effect.tryPromise({ try: () => response.json(), catch: rejectedAuthCall }).pipe(
-    Effect.flatMap((body) => S.decodeUnknownEffect(Redirected)(body).pipe(Effect.mapError(rejectedAuthCall)))
+    Effect.flatMap((body) => Redirected.decodeUnknownEffect(body).pipe(Effect.mapError(rejectedAuthCall)))
   )
 
 const exchange = (auth: { handler: (request: Request) => Promise<Response> }, code: string, clientId: string) => {
@@ -407,7 +410,7 @@ describe("OAuth and MCP", () => {
       })
       expect(after).toBe(false)
       const refused = yield* ask("org_a", after).pipe(Effect.flip, Effect.provide(ports))
-      expect(S.is(McpRefused)(refused) ? refused.reason : "").toBe("ConsentRevoked")
+      expect(McpRefused.is(refused) ? refused.reason : "").toBe("ConsentRevoked")
     })
   )
 })
@@ -421,7 +424,7 @@ layer(ports)("a removed member", (it) => {
       expect(second).toEqual(["org_b"])
       yield* retire("org_a")
       const removed = yield* ask("org_a", true).pipe(Effect.flip)
-      expect(S.is(McpRefused)(removed) ? removed.reason : "").toBe("MemberRemoved")
+      expect(McpRefused.is(removed) ? removed.reason : "").toBe("MemberRemoved")
       const kept = yield* ask("org_b", true)
       expect(kept).toEqual(["org_b"])
     })

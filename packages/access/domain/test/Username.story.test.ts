@@ -38,13 +38,13 @@ const bob = UserId.make("account-bob")
 it.effect(
   "decodes only the permitted ASCII spelling before comparing claim keys",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-    const mixed = yield* S.decodeEffect(TypedUsername)("dANA")
-    const symbols = yield* S.decodeEffect(TypedUsername)("A_9")
+    const mixed = yield* TypedUsername.decodeEffect("dANA")
+    const symbols = yield* TypedUsername.decodeEffect("A_9")
     expect(mixed).toBe(dana)
     expect(symbols).toBe("a_9")
-    expect(S.decodeOption(TypedUsername)("Kate")).toEqual(O.none())
-    expect(S.decodeOption(TypedUsername)("al")).toEqual(O.none())
-    expect(S.decodeOption(TypedUsername)(Str.repeat("a", 31))).toEqual(O.none())
+    expect(TypedUsername.decodeOption("Kate")).toEqual(O.none())
+    expect(TypedUsername.decodeOption("al")).toEqual(O.none())
+    expect(TypedUsername.decodeOption(Str.repeat("a", 31))).toEqual(O.none())
   })
 )
 

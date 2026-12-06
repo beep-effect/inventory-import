@@ -27,6 +27,7 @@ import * as Str from "effect/String"
 import { parseSync } from "oxc-parser"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../../internal/identity.ts"
 import type { Stopped } from "./budget.ts"
@@ -153,9 +154,9 @@ class StringValued extends S.Opaque<StringValued, { readonly brand: unique symbo
   S.Struct({ value: S.String }).pipe(
     $I.annotate("StringValued", { description: "A node of the syntax tree whose value is a text" })
   )
-) {}
-
-const decodeStringValued = S.decodeUnknownOption(StringValued)
+) {
+  static readonly decodeUnknownOption = S.decodeUnknownOption(StringValued)
+}
 
 /**
  * The text `value` of a node, read through its schema; none when the node holds no text there (goals/schema-and-unions,
@@ -163,7 +164,8 @@ const decodeStringValued = S.decodeUnknownOption(StringValued)
  *
  * @category getters
  */
-export const stringValueOf = (node: Node): O.Option<string> => O.map(decodeStringValued(node), ({ value }) => value)
+export const stringValueOf = (node: Node): O.Option<string> =>
+  O.map(StringValued.decodeUnknownOption(node), ({ value }) => value)
 
 /**
  * A module specifier's text, or "" when the node holds none.
@@ -254,7 +256,14 @@ export const children = (node: Node): ReadonlyArray<Node> =>
  * @category models
  */
 export const TryForm = LiteralKit(["Catch", "Finally", "Both"]).pipe(
-  $I.annotate("TryForm", { description: "Which clauses appear beside the try block" })
+  $I.annotate("TryForm", { description: "Which clauses appear beside the try block" }),
+  withStatics((schema) => ({
+    formWords: schema.match({
+      Catch: () => "with a catch",
+      Finally: () => "with a finally",
+      Both: () => "with a catch and a finally"
+    })
+  }))
 )
 export type TryForm = typeof TryForm.Type
 export declare namespace TryForm {

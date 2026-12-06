@@ -1,8 +1,12 @@
+/**
+ * Names used by table metadata and property selectors.
+ *
+ * @packageDocumentation
+ */
+
 import * as S from "effect/Schema"
 
 import { $I } from "../../internal/identity.ts"
-
-/** Names used by table metadata and property selectors. */
 
 // -----------------------------------------------------------------------------
 // API names
@@ -53,7 +57,7 @@ export declare namespace ObjectTypeApiName {
    * @category type-level
    * @since 0.0.0
    */
-  export type Encoded = typeof ObjectTypeApiName.Encoded
+  export type Encoded = string
 }
 
 /**
@@ -90,7 +94,7 @@ export declare namespace PropertyApiName {
    * @category type-level
    * @since 0.0.0
    */
-  export type Encoded = typeof PropertyApiName.Encoded
+  export type Encoded = string
 }
 
 /**
@@ -127,7 +131,7 @@ export declare namespace StructFieldApiName {
    * @category type-level
    * @since 0.0.0
    */
-  export type Encoded = typeof StructFieldApiName.Encoded
+  export type Encoded = string
 }
 
 /**
@@ -164,5 +168,5 @@ export declare namespace ValueTypeApiName {
    * @category type-level
    * @since 0.0.0
    */
-  export type Encoded = typeof ValueTypeApiName.Encoded
+  export type Encoded = string
 }

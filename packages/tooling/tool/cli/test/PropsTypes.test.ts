@@ -21,12 +21,7 @@ import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import type { Report } from "../src/Report.schema.ts"
 import { render } from "../src/Report.schema.ts"
-import {
-  PropsTypesFinding,
-  isPropsTypesFile,
-  propsTypes,
-  propsTypesSentence
-} from "../src/commands/Laws/PropsTypes.check.ts"
+import { PropsTypesFinding, isPropsTypesFile, propsTypes } from "../src/commands/Laws/PropsTypes.check.ts"
 import { foundIn } from "../src/commands/Laws/internal/budget.ts"
 import { readPropsTypes } from "../src/commands/Laws/internal/propsTypesCode.ts"
 import { keptNoticesSource, pageHeaderSource, viewsSource } from "./support/rootSources.ts"
@@ -69,7 +64,7 @@ const inRepositoryAfter = Effect.fn("inRepositoryAfter")(function* (
     discard: true
   })
   const found = yield* propsTypes()
-  return render(propsTypesSentence)(found)
+  return render(PropsTypesFinding.propsTypesSentence)(found)
 })
 
 const inRepository = inRepositoryAfter({})
@@ -79,7 +74,7 @@ const places = (report: Report) =>
   A.map(printed(report), (line) => O.getOrElse(A.head(Str.split("  ")(line)), () => line))
 
 const notRead =
-  "every .tsx of a UI package's src/ and an app's src/web/ is read but tests and the kit's vendored folders; the files in ledgers/props-types.json are listed"
+  ".tsx files in UI package source and scratchpad experiment source are read but tests and the kit's vendored folders; the files in ledgers/props-types.json are listed"
 
 const standard = "see docs/standards/building-screens.md"
 
@@ -193,11 +188,14 @@ export function Screen() { return <><MatchStep /><Cell at={1} /><PhoneDrawer /><
       ])
     })
 
-    it("reads only a UI package's .tsx source: no test, no vendored folder, no .ts", () => {
+    it("reads .tsx in UI package and experiment source and skips tests and vendored files", () => {
       const read = isPropsTypesFile(["packages/stock/web/src/", "apps/shop/src/web/"])
       expect(read("packages/stock/web/src/Panel.component.tsx")).toBe(true)
       expect(read("packages/stock/web/src/internal/parts.tsx")).toBe(true)
       expect(read("apps/shop/src/web/pages/Items.screen.tsx")).toBe(true)
+      expect(read("scratchpad/experiments/probe/Probe.tsx")).toBe(true)
+      expect(read("scratchpad/experiments/probe/Probe.ts")).toBe(false)
+      expect(read("scratchpad/experiments/probe/test/Probe.tsx")).toBe(false)
       expect(read("packages/stock/web/src/Panel.rules.ts")).toBe(false)
       expect(read("packages/stock/web/src/Panel.test.tsx")).toBe(false)
       expect(read("packages/stock/web/test/Panel.test.tsx")).toBe(false)
@@ -272,7 +270,7 @@ export function Why(props: WhyProps) { return <b /> }
       (component: string, fault: "Written" | "Misnamed" | "Anonymous", written: string): ReadonlyArray<string>
     } = dual(3, (component: string, fault: "Written" | "Misnamed" | "Anonymous", written: string) =>
       printed(
-        render(propsTypesSentence)([
+        render(PropsTypesFinding.propsTypesSentence)([
           PropsTypesFinding.cases.At.make({
             place: "packages/stock/web/src/Panel.component.tsx:3",
             component,

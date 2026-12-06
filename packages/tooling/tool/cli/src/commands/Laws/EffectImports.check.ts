@@ -20,8 +20,7 @@
  *
  * It reads code under `apps`, `packages`, `scripts` and `test`, the examples in their comments, and the standing
  * documents. The vendored kit packages (a `vendor.json` at their root) are not this repository's to change and are
- * skipped. The scratchpad (`scratchpad/`) is left out by name: an experiment is tried there under the type-checker
- * only, and this law applies to its code when it graduates into a package. With `write`, code that can be repaired
+ * skipped. With `write`, code that can be repaired
  * mechanically is repaired first; documents are checked, never rewritten: a sentence around an import has to be
  * reworded by a person.
  *
@@ -67,7 +66,7 @@ const standingDocuments = PathFilter.select(
 )
 
 // literal-case: repository folder names
-const codeRoots = ["apps", "packages", "scripts", "test"] as const
+const codeRoots = ["apps", "packages", scratchpadFolder, "scripts", "test"] as const
 /** The folder the app's `@/` names. */
 const web = "apps/inventory/src/web"
 /** The shadcn components of `@inventory/ui`, which keep the aliases `components.json` writes (IM-5). */
@@ -164,7 +163,7 @@ export interface ImportsReading {
 
 /**
  * What the imports law reads of the checkout the repository is in: its installed Effect packages, the files git would
- * commit under `apps`, `packages`, `scripts` and `test` (`.ts`, `.tsx`, `.mts`, `.mjs`) but the vendored ones, the
+ * commit under `apps`, `packages`, `scratchpad`, `scripts` and `test` (`.ts`, `.tsx`, `.mts`, `.mjs`) but the vendored ones, the
  * root's scripts, and its workspaces. It is read once for a run of the law, and once for a call of the edit hook.
  *
  * @category programs
@@ -179,9 +178,7 @@ export const importsReading = Effect.fn("EffectImports.importsReading")(function
   const vendorRecords = yield* trackedFiles(["*vendor.json"])
   const vendored = A.map(vendorRecords, (file) => `${repo.dirname(file)}/`)
   const isVendored = (file: string) =>
-    A.some(vendored, (dir) => Str.startsWith(dir)(file)) ||
-    Str.includes("/dist/")(file) ||
-    Str.startsWith(`${scratchpadFolder}/`)(file)
+    A.some(vendored, (dir) => Str.startsWith(dir)(file)) || Str.includes("/dist/")(file)
   const inRoots = yield* trackedFiles(
     A.flatMap(codeRoots, (root) => A.map(extensions, (extension) => `${root}/**/*.${extension}`))
   )
@@ -208,8 +205,8 @@ export const importsReading = Effect.fn("EffectImports.importsReading")(function
 })
 
 /**
- * Whether the imports law could read a file, from its path from the root alone: under `apps`, `packages`, `scripts` or
- * `test`, with an ending it reads. A file that passes may still be left out, as vendored or not known to git.
+ * Whether the imports law could read a file, from its path from the root alone: under `apps`, `packages`,
+ * `scratchpad`, `scripts` or `test`, with an ending it reads. A file that passes may still be left out, as vendored or not known to git.
  *
  * **Example** (Reading a file of a package, and not a document)
  *

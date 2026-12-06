@@ -8,7 +8,6 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder"
 import * as HttpApiError from "effect/http-api/HttpApiError"
@@ -104,7 +103,7 @@ export const rebuildHandlers = (env: IngestBindings) => {
             O.isNone(object)
               ? Effect.succeed(null)
               : Effect.tryPromise({ try: () => object.value.text(), catch: failed }).pipe(
-                  Effect.flatMap(S.decodeEffect(CommitId)),
+                  Effect.flatMap(CommitId.decodeEffect),
                   Effect.mapError(failed)
                 )
           )
@@ -124,7 +123,7 @@ export const rebuildHandlers = (env: IngestBindings) => {
           const root = `outcomes/${payload.repository}`
           const key = `${root}/checkpoint`
           const advance = yield* prepareAdvance({ key, previous: query.previous, briefings: O.none() })
-          const text = yield* S.encodeEffect(S.fromJsonString(Merge))(payload).pipe(Effect.mapError(failed))
+          const text = yield* Merge.FromJson.encodeEffect(payload).pipe(Effect.mapError(failed))
           // A retry after a lost checkpoint write keeps the first observation for this commit.
           const created = yield* Effect.tryPromise({
             try: () => bucket.put(`${root}/merges/${payload.merge}.json`, text, { onlyIf: { etagDoesNotMatch: "*" } }),
@@ -183,7 +182,7 @@ export const rebuildHandlers = (env: IngestBindings) => {
       )
       .handle("briefing", ({ query, payload, request }) =>
         authorize(request.headers.authorization).pipe(
-          Effect.andThen(S.encodeEffect(S.fromJsonString(Briefing))(payload).pipe(Effect.mapError(failed))),
+          Effect.andThen(Briefing.FromJson.encodeEffect(payload).pipe(Effect.mapError(failed))),
           Effect.flatMap((body) => storeOnce({ key: briefingKey({ ...query, ...payload }), body }))
         )
       )

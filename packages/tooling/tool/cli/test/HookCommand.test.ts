@@ -24,7 +24,6 @@ import type * as PlatformError from "effect/PlatformError"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as Runtime from "effect/Runtime"
-import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import type * as Stdio from "effect/Stdio"
 import * as Str from "effect/String"
@@ -430,12 +429,10 @@ export const unshadowed = (a: Utc.Utc) => Utc.toEpochMillis(a) - 1
 /** The three hooks `hook edit` replaces, in the order it says their words. */
 const lawHookNames = A.make("defaults", "shapes", "idioms")
 
-const decodeHint = S.decodeUnknownOption(S.fromJsonString(IdiomHookOutput))
-
 /** The hint text a hook printed on standard output as Claude Code's JSON; empty when it printed none. */
 const hintOf = (out: string): string =>
   O.getOrElse(
-    O.map(decodeHint(Str.trim(out)), (said) => said.hookSpecificOutput.additionalContext),
+    O.map(IdiomHookOutput.FromJson.decodeOption(Str.trim(out)), (said) => said.hookSpecificOutput.additionalContext),
     () => ""
   )
 

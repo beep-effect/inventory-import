@@ -6,6 +6,8 @@
  *
  * @packageDocumentation
  */
+
+import type * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
@@ -21,18 +23,21 @@ const Room = S.Finite.check(S.isGreaterThanOrEqualTo(0))
  *
  * @category models
  */
-export const RowSegment = S.Struct({
-  first: Index.annotateKey({ description: "The run's first line." }),
-  last: Index.annotateKey({ description: "The run's last line, drawn too." }),
-  spacer: Room.annotateKey({ description: "The room above the run's first line, after the run before it." })
-}).pipe($I.annotate("RowSegment", { description: "One run of lines drawn and the room above it." }))
+export class RowSegment extends S.Opaque<RowSegment, { readonly brand: unique symbol }>()(
+  S.Struct({
+    first: Index.annotateKey({ description: "The run's first line." }),
+    last: Index.annotateKey({ description: "The run's last line, drawn too." }),
+    spacer: Room.annotateKey({ description: "The room above the run's first line, after the run before it." })
+  }).pipe($I.annotate("RowSegment", { description: "One run of lines drawn and the room above it." }))
+) {}
 
-/**
- * Runtime type of {@link RowSegment}.
- *
- * @category models
- */
-export type RowSegment = typeof RowSegment.Type
+export declare namespace RowSegment {
+  export interface Encoded {
+    readonly first: number
+    readonly last: number
+    readonly spacer: number
+  }
+}
 
 /**
  * The lines a long body draws: its runs in order (the lines near the view, and the line kept drawn when it lies
@@ -40,17 +45,19 @@ export type RowSegment = typeof RowSegment.Type
  *
  * @category models
  */
-export const RowWindow = S.Struct({
-  segments: S.Array(RowSegment),
-  tail: Room.annotateKey({ description: "The room below the last run's last line." })
-}).pipe($I.annotate("RowWindow", { description: "The runs of lines a long body draws, and the room below them." }))
+export class RowWindow extends S.Opaque<RowWindow, { readonly brand: unique symbol }>()(
+  S.Struct({
+    segments: S.Array(RowSegment),
+    tail: Room.annotateKey({ description: "The room below the last run's last line." })
+  }).pipe($I.annotate("RowWindow", { description: "The runs of lines a long body draws, and the room below them." }))
+) {}
 
-/**
- * Runtime type of {@link RowWindow}.
- *
- * @category models
- */
-export type RowWindow = typeof RowWindow.Type
+export declare namespace RowWindow {
+  export interface Encoded {
+    readonly segments: ReadonlyArray<RowSegment.Encoded>
+    readonly tail: number
+  }
+}
 
 /**
  * What a window is worked out from: how far into the body the view starts (`offset`), how tall the view is
@@ -59,19 +66,23 @@ export type RowWindow = typeof RowWindow.Type
  *
  * @category models
  */
-export const WindowInput = S.Struct({
-  offset: S.Finite.annotateKey({ description: "How far into the body the view starts, in pixels." }),
-  viewport: Room.annotateKey({ description: "How tall the view is, in pixels." }),
-  overscan: Index.annotateKey({ description: "How many lines beyond the view are drawn on each side." }),
-  keep: S.Option(Index).annotateKey({ description: "The line drawn wherever the view is: the focused one." })
-}).pipe($I.annotate("WindowInput", { description: "What a long body's window is worked out from." }))
+export class WindowInput extends S.Opaque<WindowInput, { readonly brand: unique symbol }>()(
+  S.Struct({
+    offset: S.Finite.annotateKey({ description: "How far into the body the view starts, in pixels." }),
+    viewport: Room.annotateKey({ description: "How tall the view is, in pixels." }),
+    overscan: Index.annotateKey({ description: "How many lines beyond the view are drawn on each side." }),
+    keep: S.Option(Index).annotateKey({ description: "The line drawn wherever the view is: the focused one." })
+  }).pipe($I.annotate("WindowInput", { description: "What a long body's window is worked out from." }))
+) {}
 
-/**
- * Runtime type of {@link WindowInput}.
- *
- * @category models
- */
-export type WindowInput = typeof WindowInput.Type
+export declare namespace WindowInput {
+  export interface Encoded {
+    readonly offset: number
+    readonly viewport: number
+    readonly overscan: number
+    readonly keep: O.Option<number>
+  }
+}
 
 /**
  * The kinds of line a body draws: an item's row and a group's row.
@@ -88,6 +99,9 @@ export const BodyLineKind = LiteralKit(["Item", "Group"]).pipe(
  * @category models
  */
 export type BodyLineKind = typeof BodyLineKind.Type
+export declare namespace BodyLineKind {
+  export type Encoded = "Item" | "Group"
+}
 
 /**
  * How tall a line of each kind is drawn, in pixels, as measured on screen: an item's row and a group's row. Each is
@@ -95,17 +109,19 @@ export type BodyLineKind = typeof BodyLineKind.Type
  *
  * @category models
  */
-export const LinePitch = S.Struct({
-  item: S.Finite.check(S.isGreaterThan(0)).annotateKey({ description: "An item's row, in pixels." }),
-  group: S.Finite.check(S.isGreaterThan(0)).annotateKey({ description: "A group's row, in pixels." })
-}).pipe($I.annotate("LinePitch", { description: "How tall an item's row and a group's row are drawn." }))
+export class LinePitch extends S.Opaque<LinePitch, { readonly brand: unique symbol }>()(
+  S.Struct({
+    item: S.Finite.check(S.isGreaterThan(0)).annotateKey({ description: "An item's row, in pixels." }),
+    group: S.Finite.check(S.isGreaterThan(0)).annotateKey({ description: "A group's row, in pixels." })
+  }).pipe($I.annotate("LinePitch", { description: "How tall an item's row and a group's row are drawn." }))
+) {}
 
-/**
- * Runtime type of {@link LinePitch}.
- *
- * @category models
- */
-export type LinePitch = typeof LinePitch.Type
+export declare namespace LinePitch {
+  export interface Encoded {
+    readonly item: number
+    readonly group: number
+  }
+}
 
 /**
  * How much of the body the view shows, rounded out to whole steps so the window is worked out again only when the
@@ -114,14 +130,16 @@ export type LinePitch = typeof LinePitch.Type
  *
  * @category models
  */
-export const ScrollBand = S.Struct({
-  offset: Room.annotateKey({ description: "Where the view starts, rounded down to a step." }),
-  viewport: Room.annotateKey({ description: "How tall the view is, rounded up to a step, and one step more." })
-}).pipe($I.annotate("ScrollBand", { description: "The span of the body the view shows, in whole steps." }))
+export class ScrollBand extends S.Opaque<ScrollBand, { readonly brand: unique symbol }>()(
+  S.Struct({
+    offset: Room.annotateKey({ description: "Where the view starts, rounded down to a step." }),
+    viewport: Room.annotateKey({ description: "How tall the view is, rounded up to a step, and one step more." })
+  }).pipe($I.annotate("ScrollBand", { description: "The span of the body the view shows, in whole steps." }))
+) {}
 
-/**
- * Runtime type of {@link ScrollBand}.
- *
- * @category models
- */
-export type ScrollBand = typeof ScrollBand.Type
+export declare namespace ScrollBand {
+  export interface Encoded {
+    readonly offset: number
+    readonly viewport: number
+  }
+}

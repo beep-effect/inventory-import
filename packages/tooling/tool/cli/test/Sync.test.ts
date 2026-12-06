@@ -216,7 +216,7 @@ describe("a plan's repairs, generated from the schema", () => {
       found: "old",
       expected: "new"
     })
-    const plan = (second: Drift) => S.decodeOption(Plan)({ checked: 1, drifts: [first, second], problems: [] })
+    const plan = (second: Drift) => Plan.decodeOption({ checked: 1, drifts: [first, second], problems: [] })
     assertNone(plan(Drift.make({ ...first, text: "different" })))
     expect(plan(Drift.make({ ...first }))).toEqual(
       O.some(Plan.make({ checked: 1, drifts: [first, first], problems: [] }))
@@ -231,7 +231,7 @@ describe("a plan's repairs, generated from the schema", () => {
     ([candidates, offset]) => {
       const valid = A.filterMap(
         candidates,
-        Filter.fromPredicateOption((candidate) => S.decodeOption(Drift)(candidate))
+        Filter.fromPredicateOption((candidate) => Drift.decodeOption(candidate))
       )
       const start = offset % 10
       const at: {
@@ -246,7 +246,7 @@ describe("a plan's repairs, generated from the schema", () => {
         [at(start, start, "same"), at(start, start, "same")],
         [at(start, start, "first"), at(start, start, "second")]
       ]) {
-        const plan = S.decodeOption(Plan)({ checked: drifts.length, drifts, problems: [] })
+        const plan = Plan.decodeOption({ checked: drifts.length, drifts, problems: [] })
         expect(O.isSome(plan)).toBe(permitted(drifts))
       }
     }

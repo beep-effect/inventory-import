@@ -18,6 +18,7 @@ import * as HttpServerResponse from "effect/http/HttpServerResponse"
 import type { BetterAuthShape } from "@beep/better-auth/BetterAuth"
 import { BetterAuth } from "@beep/better-auth/BetterAuth"
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
@@ -30,7 +31,7 @@ import { itemsReadScope, mcpIssuer, mcpResourceOf } from "./McpIssuer.config.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
- * Why an MCP call that presented a token is still refused.
+ * An MCP call was refused after the token was read
  *
  * @category errors
  */
@@ -42,7 +43,9 @@ export class McpRefused extends S.TaggedError<McpRefused, { readonly brand: uniq
     )
   },
   { description: "An MCP call was refused after the token was read" }
-) {}
+) {
+  static readonly is = S.is(this)
+}
 
 export declare namespace McpRefused {
   /**
@@ -73,7 +76,10 @@ const GrantClaims = S.Struct({
   client_id: S.String.pipe(S.annotateKey({ description: "The registered client" })),
   organization_id: S.String.pipe(S.annotateKey({ description: "The organization the grant names" })),
   email: S.String.pipe(S.annotateKey({ description: "The person's sign-in email" }))
-}).pipe($I.annotate("GrantClaims", { description: "The claims an MCP access token carries for one organization" }))
+}).pipe(
+  $I.annotate("GrantClaims", { description: "The claims an MCP access token carries for one organization" }),
+  withStatics((schema) => ({ decodeUnknownEffect: S.decodeUnknownEffect(schema) }))
+)
 
 const RpcCall = S.Struct({
   jsonrpc: S.Literal("2.0").pipe(S.annotateKey({ description: "JSON-RPC version" })),
@@ -82,7 +88,12 @@ const RpcCall = S.Struct({
   params: S.Struct({
     name: S.String.pipe(S.annotateKey({ description: "The tool name" }), S.optionalKey)
   }).pipe(S.annotateKey({ description: "The method's arguments" }), S.optionalKey)
-}).pipe($I.annotate("RpcCall", { description: "One JSON-RPC call to the MCP endpoint" }))
+}).pipe(
+  $I.annotate("RpcCall", { description: "One JSON-RPC call to the MCP endpoint" }),
+  withStatics((schema) => ({
+    FromJson: S.fromJsonString(schema).pipe(withStatics((wire) => ({ decodeEffect: S.decodeEffect(wire) })))
+  }))
+)
 
 const tool = {
   name: "list_items",
@@ -102,7 +113,7 @@ const json = (status: number, body: unknown): HttpServerResponse.HttpServerRespo
   )
 
 const refusalReason = (error: unknown): McpRefused["reason"] =>
-  S.is(McpRefused)(error) ? error.reason : "UnreadableGrant"
+  McpRefused.is(error) ? error.reason : "UnreadableGrant"
 
 const refusedCall = (id: string | number | null, error: unknown) =>
   json(403, { jsonrpc: "2.0", id, error: { code: -32001, message: sentence[refusalReason(error)] } })
@@ -122,7 +133,7 @@ const discoveryAnswer = (call: {
 
 const readRpc = (web: Request) =>
   Effect.tryPromise({ try: () => web.text(), catch: () => "" }).pipe(
-    Effect.flatMap((text) => S.decodeEffect(S.fromJsonString(RpcCall))(text)),
+    Effect.flatMap((text) => RpcCall.FromJson.decodeEffect(text)),
     Effect.option
   )
 
@@ -157,7 +168,7 @@ const listedAnswer = Effect.fn("mcp.listed")(function* (input: {
 /**
  * The items of the organization the grant names, after the consent row and the current membership are both still there.
  *
- * @category effects
+ * @category programs
  */
 export const listGrantedItems = Effect.fn("mcp.listGrantedItems")(function* (grant: {
   readonly consent: boolean
@@ -166,13 +177,13 @@ export const listGrantedItems = Effect.fn("mcp.listGrantedItems")(function* (gra
   readonly organizationId: string
 }): Effect.fn.Return<ReadonlyArray<S.Json>, McpRefused | StorageUnavailable, MemberDirectory | McpItemSource> {
   if (!grant.consent) return yield* Effect.fail(McpRefused.make({ reason: "ConsentRevoked" }))
-  const userId = yield* S.decodeEffect(UserId)(grant.userId).pipe(
+  const userId = yield* UserId.decodeEffect(grant.userId).pipe(
     Effect.mapError(() => McpRefused.make({ reason: "UnreadableGrant" }))
   )
-  const email = yield* S.decodeEffect(AccountEmail)(grant.email).pipe(
+  const email = yield* AccountEmail.decodeEffect(grant.email).pipe(
     Effect.mapError(() => McpRefused.make({ reason: "UnreadableGrant" }))
   )
-  const organizationId = yield* S.decodeEffect(OrganizationId)(grant.organizationId).pipe(
+  const organizationId = yield* OrganizationId.decodeEffect(grant.organizationId).pipe(
     Effect.mapError(() => McpRefused.make({ reason: "UnreadableGrant" }))
   )
   const directory = yield* MemberDirectory
@@ -216,7 +227,7 @@ const answerVerified = Effect.fn("mcp.verified")(function* (
   bearer: NonNullable<BetterAuthShape["mcpBearer"]>,
   claims: Readonly<Record<string, unknown>>
 ): Effect.fn.Return<HttpServerResponse.HttpServerResponse, never, MemberDirectory | McpItemSource> {
-  const decoded = yield* S.decodeUnknownEffect(GrantClaims)(claims).pipe(Effect.option)
+  const decoded = yield* GrantClaims.decodeUnknownEffect(claims).pipe(Effect.option)
   if (O.isNone(decoded)) return json(401, { error: "invalid_token" })
   const call = yield* readRpc(web)
   if (O.isNone(call)) {
@@ -258,5 +269,9 @@ export const McpRoute = HttpRouter.use(
   })
 )
 
-/** The tool's name, for the tests that call it. */
+/**
+ * The tool's name, for the tests that call it.
+ *
+ * @category constants
+ */
 export const listItemsTool = tool.name

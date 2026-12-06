@@ -24,6 +24,8 @@ import * as Str from "effect/String"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { makeRawFolder } from "../src/RawFolder.task.ts"
 import { Target } from "../src/Target.schema.ts"
 import { $I } from "../src/internal/identity.ts"
@@ -39,7 +41,9 @@ declare namespace RegisteredProcess {
     readonly startTicks: string
   }
 }
-const registered = S.fromJsonString(S.Struct({ owner: RegisteredProcess, browser: RegisteredProcess }))
+const RegisteredOwnerFromJson = S.fromJsonString(
+  S.Struct({ owner: RegisteredProcess, browser: RegisteredProcess })
+).pipe(withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec) })))
 
 layer(NodeServices.layer, { excludeTestServices: true })("capture owner", (it) => {
   it.effect.runIf(Process.platform === "linux")(
@@ -70,7 +74,7 @@ layer(NodeServices.layer, { excludeTestServices: true })("capture owner", (it) =
         folders: { raw: paths.join(fixture, "raw"), lock: paths.join(fixture, "lock"), map: paths.join(fixture, "map") }
       })
       const targetFile = paths.join(fixture, "target.json")
-      const encoded = yield* S.encodeEffect(S.fromJsonString(Target))(policy)
+      const encoded = yield* Target.FromJson.encodeEffect(policy)
       yield* fs.writeFileString(targetFile, encoded)
       const start = (hold: boolean) =>
         spawner.spawn(
@@ -92,7 +96,7 @@ layer(NodeServices.layer, { excludeTestServices: true })("capture owner", (it) =
       const line = yield* Effect.fromOption(ready)
       expect(line).toContain("Offline browser ready")
       const saved = yield* fs.readFileString(receiptFile)
-      const receipt = yield* S.decodeEffect(registered)(saved)
+      const receipt = yield* RegisteredOwnerFromJson.decodeEffect(saved)
       expect(receipt.owner.pid).toBe(owner.pid)
       const statPath = "/proc/" + receipt.browser.pid + "/stat"
       const command = yield* fs.readFileString("/proc/" + receipt.browser.pid + "/cmdline")

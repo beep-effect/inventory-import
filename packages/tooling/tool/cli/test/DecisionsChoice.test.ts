@@ -12,7 +12,6 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Command from "effect/cli/Command"
 
@@ -114,7 +113,7 @@ describe("the who-chose fields of one decision", () => {
     const read = choiceOf({ chose: "benjamin", asked: "chat", options: ["a", "b"], recommended: "a", answer: "b" })
     expect(read.unread).toEqual([])
     expect(agreementOf(read.choice)).toBe("Against")
-    assertFalse(S.is(OfferedOptions)(["a", "a"]))
+    assertFalse(OfferedOptions.is(["a", "a"]))
     expect(A.map(choiceOf({ chose: "agent", options: "a, b", answer: 3 }).unread, (one) => one.key)).toEqual([
       "chose",
       "options",
@@ -450,7 +449,7 @@ describe("decision review cases", () => {
       { ...missingLabel, key: "chose" },
       { ...forbidden, key: "options" }
     ])
-      assertFalse(S.is(ChoiceFinding)(invalid))
+      assertFalse(ChoiceFinding.is(invalid))
   })
 
   it("gives the appropriate example for each field repair, including an old open decision", () => {
