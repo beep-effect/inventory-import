@@ -16,7 +16,7 @@ import { endingOf } from "../Laws/Kinds.schema.ts"
 import type { LoggedCommit } from "./Changes.schema.ts"
 import { ChangeClass, PathClass } from "./Changes.schema.ts"
 
-/** The endings of the module kinds that declare a schema a wire or a store reads, from the module-kinds registry. */
+/** The endings of the module kinds that declare a schema a wire or a store reads. */
 const schemaEndings: ReadonlyArray<string> = [
   "id",
   "value",
@@ -41,6 +41,52 @@ const startsWithAny =
   (path: string): boolean =>
     A.some(prefixes, (prefix) => Str.startsWith(prefix)(path))
 
+/** Each class but the last with the test a path passes to be of it, in the order they are tried. */
+const pathRules: ReadonlyArray<
+  readonly [PathClass, (at: { readonly path: string; readonly base: string }) => boolean]
+> = [
+  [
+    "Decision",
+    ({ path, base }) => /(^|\/)decisions\/[^/]+\.md$/.test(path) || base === "DECISIONS.md" || base === "VERDICTS.md"
+  ],
+  ["Packet", ({ path }) => startsWithAny(["explorations/", "goals/"])(path)],
+  [
+    "Agent",
+    ({ path, base }) =>
+      startsWithAny([".agents/", ".claude/", ".codex/"])(path) || base === "AGENTS.md" || base === "CLAUDE.md"
+  ],
+  [
+    "Generated",
+    ({ path, base }) =>
+      /(^|\/)ledgers\/[^/]+\.json$/.test(path) ||
+      Str.endsWith(".lock.json")(base) ||
+      A.contains(["defaults-baseline.json", "Encoded.types.test.ts"], base) ||
+      Str.endsWith(".ttl")(base) ||
+      A.contains(generatedPages, path)
+  ],
+  ["Docs", ({ base }) => /\.mdx?$/.test(base)],
+  ["Scratch", ({ path }) => Str.startsWith("scratchpad/")(path)],
+  ["Ci", ({ path }) => Str.startsWith(".github/")(path)],
+  [
+    "Dependency",
+    ({ path, base }) => A.contains(["bun.lock", "package.json"], base) || startsWithAny(["patches/", "vendor/"])(path)
+  ],
+  [
+    "Config",
+    ({ base }) =>
+      A.contains(["turbo.json", "lefthook.yml"], base) ||
+      /^tsconfig.*\.json$/.test(base) ||
+      Str.endsWith(".jsonc")(base) ||
+      Str.startsWith(".")(base)
+  ],
+  ["Migration", ({ path }) => /(^|\/)migrations\//.test(path)],
+  ["Test", ({ path, base }) => /\.test\.tsx?$/.test(base) || /(^|\/)test\//.test(path)],
+  ["Ui", ({ path, base }) => /\.(tsx|css)$/.test(base) || O.contains(endingOf(path), "atoms")],
+  ["Schema", ({ path }) => O.exists(endingOf(path), (ending) => A.contains(schemaEndings, ending))],
+  ["Tooling", ({ path }) => startsWithAny(["packages/tooling/", "scripts/"])(path)],
+  ["Source", ({ base }) => /\.(ts|mts|js|mjs|sql)$/.test(base)]
+]
+
 /**
  * The class of a changed path, the first that fits: a decision (a file of a `decisions/` folder, a `DECISIONS.md` or
  * `VERDICTS.md`), the rest of a packet (`explorations/`, `goals/`), an agent's guidance (`.agents/`, `.claude/`,
@@ -64,40 +110,14 @@ const startsWithAny =
  * @category getters
  */
 export const classOf = (path: string): PathClass => {
-  const base = baseOf(path)
-  if (/(^|\/)decisions\/[^/]+\.md$/.test(path) || base === "DECISIONS.md" || base === "VERDICTS.md") return "Decision"
-  if (startsWithAny(["explorations/", "goals/"])(path)) return "Packet"
-  if (startsWithAny([".agents/", ".claude/", ".codex/"])(path) || base === "AGENTS.md" || base === "CLAUDE.md")
-    return "Agent"
-  if (
-    /(^|\/)ledgers\/[^/]+\.json$/.test(path) ||
-    Str.endsWith(".lock.json")(base) ||
-    base === "defaults-baseline.json" ||
-    base === "Encoded.types.test.ts" ||
-    Str.endsWith(".ttl")(base) ||
-    A.contains(generatedPages, path)
+  const at = { path, base: baseOf(path) }
+  return O.getOrElse(
+    O.map(
+      A.findFirst(pathRules, ([, fits]) => fits(at)),
+      ([one]) => one
+    ),
+    (): PathClass => "Other"
   )
-    return "Generated"
-  if (Str.endsWith(".md")(base) || Str.endsWith(".mdx")(base)) return "Docs"
-  if (Str.startsWith("scratchpad/")(path)) return "Scratch"
-  if (Str.startsWith(".github/")(path)) return "Ci"
-  if (base === "bun.lock" || base === "package.json" || startsWithAny(["patches/", "vendor/"])(path))
-    return "Dependency"
-  if (
-    base === "turbo.json" ||
-    /^tsconfig.*\.json$/.test(base) ||
-    Str.endsWith(".jsonc")(base) ||
-    base === "lefthook.yml" ||
-    Str.startsWith(".")(base)
-  )
-    return "Config"
-  if (/(^|\/)migrations\//.test(path)) return "Migration"
-  if (/\.test\.tsx?$/.test(base) || /(^|\/)test\//.test(path)) return "Test"
-  if (Str.endsWith(".tsx")(base) || Str.endsWith(".css")(base) || O.contains(endingOf(path), "atoms")) return "Ui"
-  if (O.exists(endingOf(path), (ending) => A.contains(schemaEndings, ending))) return "Schema"
-  if (startsWithAny(["packages/tooling/", "scripts/"])(path)) return "Tooling"
-  if (/\.(ts|mts|js|mjs|sql)$/.test(base)) return "Source"
-  return "Other"
 }
 
 /** The type, the scope when one is written, of a conventional header; none for a subject that is not one. */
@@ -184,15 +204,18 @@ export const changeClassesOf = (paths: ReadonlyArray<string>): ReadonlyArray<Cha
   return A.filter(ChangeClass.literals, (one) => A.contains(found, one))
 }
 
+/** The most first, then by name. */
+const byCountThenName: Order.Order<readonly [string, number]> = Order.combine(
+  Order.mapInput(Order.flip(Order.Number), (pair: readonly [string, number]) => pair[1]),
+  Order.mapInput(Order.String, (pair: readonly [string, number]) => pair[0])
+)
+
 /** How many times each value is in `values`, the most first, then by name. */
-const counted = (values: ReadonlyArray<string>): ReadonlyArray<readonly [string, number]> =>
-  A.sort(
-    A.map(A.dedupe(values), (value) => [value, A.length(A.filter(values, (one) => one === value))] as const),
-    Order.combine(
-      Order.mapInput(Order.flip(Order.Number), ([, count]: readonly [string, number]) => count),
-      Order.mapInput(Order.String, ([value]: readonly [string, number]) => value)
-    )
-  )
+const counted = (values: ReadonlyArray<string>): ReadonlyArray<readonly [string, number]> => {
+  const distinct = A.dedupe(values)
+  const counts = A.map(distinct, (value) => A.length(A.filter(values, (one) => one === value)))
+  return A.sort(A.zip(distinct, counts), byCountThenName)
+}
 
 const named = (pairs: ReadonlyArray<readonly [string, number]>): string =>
   Str.isEmpty(

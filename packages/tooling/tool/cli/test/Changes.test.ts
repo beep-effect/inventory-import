@@ -9,8 +9,17 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
+import { expectTypeOf } from "vitest"
+
 import { censusLines, changeClassesOf, classOf, placeOfScope } from "../src/commands/Changes/Changes.rules.ts"
-import { LoggedCommit, LoggedCommits } from "../src/commands/Changes/Changes.schema.ts"
+import { ChangeClass, LoggedCommit, LoggedCommits, PathClass } from "../src/commands/Changes/Changes.schema.ts"
+
+describe("the encoded sides", () => {
+  it("writes out what ChangeClass and PathClass encode as", () => {
+    expectTypeOf<ChangeClass.Encoded>().toEqualTypeOf<typeof ChangeClass.Encoded>()
+    expectTypeOf<PathClass.Encoded>().toEqualTypeOf<typeof PathClass.Encoded>()
+  })
+})
 
 describe("classOf", () => {
   it("gives each path the first class that fits", () => {

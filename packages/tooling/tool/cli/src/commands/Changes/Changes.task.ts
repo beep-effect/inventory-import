@@ -16,14 +16,6 @@ import { readLine } from "../../Text.schema.ts"
 import { censusLines } from "./Changes.rules.ts"
 import { readLoggedCommits } from "./Changes.schema.ts"
 
-/** The commit a revision names, or a failure that says it names none. */
-const commitOf = Effect.fn("Changes.commitOf")(function* (revision: string): Effect.fn.Return<string, RepoError, Repo> {
-  const repo = yield* Repo
-  const answer = yield* repo.run("git", ["rev-parse", "--verify", "--quiet", `${revision}^{commit}`])
-  if (answer.code !== 0) return yield* RepoError.make({ path: revision, message: `${revision} names no commit here` })
-  return yield* readLine(answer.stdout)
-})
-
 /**
  * The census of the commits `at` reaches, merges left out; with `limit`, only that many, the newest.
  *
@@ -34,7 +26,9 @@ export const census = Effect.fn("Changes.census")(function* (input: {
   readonly limit: O.Option<number>
 }): Effect.fn.Return<ReadonlyArray<Line>, RepoError, Repo> {
   const repo = yield* Repo
-  const at = yield* commitOf(input.at)
+  const tip = yield* repo.run("git", ["log", "-1", "--format=%H", input.at, "--"])
+  if (tip.code !== 0) return yield* RepoError.make({ path: input.at, message: `${input.at} names no commit here` })
+  const at = yield* readLine(tip.stdout)
   const listed = yield* repo.run("git", [
     "log",
     "--no-merges",
