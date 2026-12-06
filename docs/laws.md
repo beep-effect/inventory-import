@@ -474,8 +474,10 @@ copied tests included, with no override.
   `bun run lint:fix` applies them first, before the imports repair, oxlint and oxfmt, to every code file in its scope
   (the changed files, every file with `--full`, the wholly staged files with `--staged`, which the pre-commit hook
   runs and whose fixes join the commit); each file is fixed to its fixed point and written once, so a second run
-  changes nothing. A file a ledger of one of these laws names is left for a person or a sweep, until the runner leaves a
-  ledgered place itself. A file a fix could not finish (the fix stopped, the fixes did not settle, the text could not
+  changes nothing. A law's fix leaves a file that law's ledger holds places for, as the runner of the safe fixes
+  guards it for the edit hook too, and the file's other laws still fix it; a sweep, which lowers the ledger, fixes
+  it. A ledger that cannot be read holds nothing, so its law fixes the files it reads, and the law's own run reports
+  the ledger. A file a fix could not finish (the fix stopped, the fixes did not settle, the text could not
   be read) is left as it was and named, and the run says so as it does for any fixer that left a problem. It prints,
   for each law, the places and files it fixed. Its tests are `packages/tooling/tool/cli/test/LintFix.test.ts`.
 - **Shapes** (Benjamin, 2026-11-29; `docs/standards/shapes.md` and SF-9 in `docs/standards/schema-first.md`): a

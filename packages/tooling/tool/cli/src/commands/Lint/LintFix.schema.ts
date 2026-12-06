@@ -279,10 +279,9 @@ export declare namespace LawFixed {
  *
  * **Details**
  *
- * `fixed` holds each law that wrote, by its check name; `left` the files left as they were, each with why; `ledgered`
- * the files a registered law's ledger names, which the run leaves to a person until the runner of the safe fixes
- * leaves a ledgered place itself; `unreadLedgers` what was said of a ledger that could not be read, in which case
- * every file is left.
+ * `fixed` holds each law that wrote, by its check name; `left` the files left as they were, each with why. A law's
+ * fix leaves a file that law's ledger holds places for: the runner of the safe fixes guards it (`LedgerGuard`), so
+ * the run neither counts nor names such a file.
  *
  * @category models
  */
@@ -291,12 +290,6 @@ export class SafeFixesRun extends S.Opaque<SafeFixesRun, { readonly brand: uniqu
     fixed: S.Array(LawFixed).pipe(S.annotateKey({ description: "Each law that wrote, by its check name" })),
     left: S.Array(SafeFixFile.cases.Left.pipe(S.annotateKey({ description: "One file left as it was" }))).pipe(
       S.annotateKey({ description: "The files left as they were, each with why" })
-    ),
-    ledgered: S.Array(S.NonEmptyString.pipe(S.annotateKey({ description: "One file a ledger names" }))).pipe(
-      S.annotateKey({ description: "The files a registered law's ledger names, not fixed" })
-    ),
-    unreadLedgers: S.Array(S.String.pipe(S.annotateKey({ description: "What was said of one ledger" }))).pipe(
-      S.annotateKey({ description: "What was said of each ledger that could not be read" })
     )
   }).pipe($I.annotate("SafeFixesRun", { description: "What the safe fixes did in a lint:fix run" }))
 ) {}
@@ -309,8 +302,6 @@ export declare namespace SafeFixesRun {
   export interface Encoded {
     readonly fixed: ReadonlyArray<LawFixed.Encoded>
     readonly left: ReadonlyArray<SafeFixFile.Left.Encoded>
-    readonly ledgered: ReadonlyArray<string>
-    readonly unreadLedgers: ReadonlyArray<string>
   }
 }
 

@@ -15,10 +15,7 @@ import * as FileSystem from "effect/FileSystem"
 import * as Formatter from "effect/Formatter"
 import { pipe } from "effect/Function"
 import * as Layer from "effect/Layer"
-import * as O from "effect/Option"
 import type * as PlatformError from "effect/PlatformError"
-import * as R from "effect/Record"
-import * as Result from "effect/Result"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as ChildProcess from "effect/process/ChildProcess"
@@ -30,13 +27,9 @@ import type { Line } from "../../Report.schema.ts"
 import { render } from "../../Report.schema.ts"
 import { readEntries } from "../../Text.schema.ts"
 import { toolThreadArgs } from "../../internal/toolThreads.ts"
-import { safeFixSpecs } from "../Fix/SafeFixes.data.ts"
 import { SafeFixes } from "../Fix/SafeFixes.service.ts"
 import { effectImports } from "../Laws/EffectImports.check.ts"
 import { EffectImportsFinding } from "../Laws/EffectImports.schema.ts"
-import type { Ledger } from "../Laws/internal/ledger.ts"
-import { readLedger } from "../Laws/internal/ledger.ts"
-import type { ListedSpec } from "../Laws/internal/listed.ts"
 import { safeFixFileOf, safeFixesLeftProblems, safeFixesLines, safeFixesRun } from "./LintFix.rules.ts"
 import type { LintFixStep } from "./LintFix.schema.ts"
 import { LintFixInput, SafeFixFile, isLinted, lintFixPlan } from "./LintFix.schema.ts"
@@ -184,68 +177,6 @@ const printLines = (lines: ReadonlyArray<Line>): Effect.Effect<void> =>
 /** The label of the safe fixes, printed before they run and named when they left a problem. */
 const safeFixesLabel = "safe fixes (the laws' own repairs)"
 
-/** The ledgers of `specs`' laws, each read once as the listed harness reads it (`readLedger`). */
-const registeredLedgers = Effect.fn("LintFix.registeredLedgers")(function* (
-  specs: ReadonlyArray<ListedSpec>
-): Effect.fn.Return<ReadonlyArray<Result.Result<Ledger, string>>, RepoError, Repo> {
-  const paths = A.dedupe(A.flatMap(specs, (spec) => O.toArray(spec.ledger)))
-  return yield* Effect.forEach(paths, (path) => readLedger(path), { concurrency: 1 })
-})
-
-/**
- * Whether one of the ledgers that could be read names a file; a ledger that could not be read names none.
- *
- * **When to use**
- *
- * For the files `lint:fix` prints as named by a ledger: an unreadable ledger holds every file (`ledgerHolds`) without
- * naming any.
- *
- * **Example** (Naming no file from an unreadable ledger)
- *
- * ```ts
- * import * as Result from "effect/Result"
- * import { ledgerNames } from "./LintFix.task.ts"
- *
- * ledgerNames([Result.succeed({ "packages/x/test/a.test.ts": 2 })])("packages/x/test/a.test.ts") // => true
- * ledgerNames([Result.fail("not JSON")])("packages/x/test/a.test.ts") // => false
- * ```
- *
- * @category predicates
- */
-export const ledgerNames =
-  (ledgers: ReadonlyArray<Result.Result<Ledger, string>>) =>
-  (file: string): boolean =>
-    A.some(A.getSuccesses(ledgers), (ledger) => R.has(ledger, file))
-
-/**
- * Whether `lint:fix` leaves a file's safe fixes to its laws' ledgers: one of the ledgers read names it, or one could not
- * be read, so which files it names is not known.
- *
- * **Details**
- *
- * A fix written to a file a ledger holds places for lowers that file's count, and the law's run over the whole tree
- * then refuses the ledger as `Fell` until its number is lowered by hand (`standingOf`). So `lint:fix` fixes no file a
- * ledger of a law with a safe fix names. The runner's own ledger guard on the fix subject replaces this when it lands:
- * it leaves only the ledgered laws' places, and lets a sweep fix them on purpose.
- *
- * **Example** (Leaving a file a ledger names)
- *
- * ```ts
- * import * as Result from "effect/Result"
- * import { ledgerHolds } from "./LintFix.task.ts"
- *
- * const held = ledgerHolds([Result.succeed({ "packages/x/test/a.test.ts": 2 })])
- * held("packages/x/test/a.test.ts") // => true
- * held("packages/x/test/b.test.ts") // => false
- * ```
- *
- * @category predicates
- */
-export const ledgerHolds =
-  (ledgers: ReadonlyArray<Result.Result<Ledger, string>>) =>
-  (file: string): boolean =>
-    A.some(ledgers, Result.isFailure) || ledgerNames(ledgers)(file)
-
 /**
  * One file's safe fixes: its text read, fixed to its fixed point, and written back once, only when they settled,
  * changed it, and the file on disk is still the text that was read. A file that cannot be read or written is left and
@@ -278,24 +209,23 @@ const safeFixFile = Effect.fn("LintFix.safeFixFile")(
     )
 )
 
-/** The laws' safe fixes over the code files of `input` that no ledger of theirs names; whether they left a problem. */
+/**
+ * The laws' safe fixes over the code files of `input`; whether they left a problem.
+ *
+ * **Details**
+ *
+ * `SafeFixes` guards the ledgers: a law's fix leaves a file that law's ledger holds places for, since a fix there
+ * would lower the count and the law's run over the whole tree would then refuse the ledger as `Fell`. The file's
+ * other laws still fix it. A ledger that cannot be read holds nothing, so its law fixes every file it reads, and the
+ * law's own run reports the ledger.
+ */
 const safeFixesOver = Effect.fn("LintFix.safeFixesOver")(function* (
   input: LintFixInput
 ): Effect.fn.Return<boolean, RepoError, Repo | SafeFixes> {
   yield* Console.log(`lint:fix: ${safeFixesLabel}`)
-  const ledgers = yield* registeredLedgers(safeFixSpecs)
-  const held = ledgerHolds(ledgers)
   const code = A.filter(A.dedupe(input.files), isLinted)
-  const files = yield* Effect.forEach(
-    A.filter(code, (file) => !held(file)),
-    (file) => safeFixFile(file),
-    { concurrency: 1 }
-  )
-  const run = safeFixesRun({
-    files,
-    ledgered: A.filter(code, ledgerNames(ledgers)),
-    unreadLedgers: A.flatMap(ledgers, (ledger) => O.toArray(Result.getFailure(ledger)))
-  })
+  const files = yield* Effect.forEach(code, (file) => safeFixFile(file), { concurrency: 1 })
+  const run = safeFixesRun({ files })
   yield* printLines(safeFixesLines(run))
   return safeFixesLeftProblems(run)
 })

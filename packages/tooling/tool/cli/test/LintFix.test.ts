@@ -5,7 +5,7 @@ import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
-import * as Result from "effect/Result"
+import * as O from "effect/Option"
 import * as Str from "effect/String"
 
 import { RepoError } from "../src/Cli.errors.ts"
@@ -24,7 +24,6 @@ import { SafeFixes } from "../src/commands/Fix/SafeFixes.service.ts"
 import { hazardsSpec } from "../src/commands/Laws/Comments.check.ts"
 import { testAssertsSpec } from "../src/commands/Laws/LoopLaws.check.ts"
 import { Unread } from "../src/commands/Laws/internal/budget.ts"
-import type { Ledger } from "../src/commands/Laws/internal/ledger.ts"
 import type { ListedSource, ListedSpec } from "../src/commands/Laws/internal/listed.ts"
 import type { Node } from "../src/commands/Laws/internal/tryCode.ts"
 import {
@@ -34,7 +33,7 @@ import {
   safeFixesRun
 } from "../src/commands/Lint/LintFix.rules.ts"
 import { LintFixInput, SafeFixFile, lintFixPlan } from "../src/commands/Lint/LintFix.schema.ts"
-import { ledgerHolds, ledgerNames, lintFix, lintFixStaged } from "../src/commands/Lint/LintFix.task.ts"
+import { lintFix, lintFixStaged } from "../src/commands/Lint/LintFix.task.ts"
 import { fixedFile, fixedTestFile } from "./support/fixes.ts"
 import { inTree, json, ledgerOf, onMain } from "./support/tree.ts"
 
@@ -182,15 +181,12 @@ describe("lint:fix's reading of the safe fixes", () => {
         SafeFixFile.cases.Fixed.make({ file: "src/b.ts", laws: ["hazards:check", "hazards:check"] }),
         SafeFixFile.cases.Unchanged.make({ file: "src/c.ts" }),
         SafeFixFile.cases.Left.make({ file: "src/d.ts", laws: [], why: "it could not be read" })
-      ],
-      ledgered: ["src/e.ts"],
-      unreadLedgers: []
+      ]
     })
     expect(A.map(safeFixesLines(run), (line) => [line.to, line.text])).toEqual([
       ["Out", "lint:fix: safe fixes: hazards:check: 3 places in 2 files"],
       ["Out", "lint:fix: safe fixes: test-asserts:check: 1 place in 1 file"],
-      ["Err", "lint:fix: safe fixes: src/d.ts left as it was: it could not be read"],
-      ["Out", "lint:fix: safe fixes: 1 file a law's ledger names left as they are, for a person or a sweep: src/e.ts"]
+      ["Err", "lint:fix: safe fixes: src/d.ts left as it was: it could not be read"]
     ])
     expect(safeFixesLeftProblems(run)).toBe(true)
   })
@@ -376,7 +372,7 @@ describe("lint:fix's safe fixes", () => {
     )
   )
 
-  it.effect("leaves a file a ledger of a law with a safe fix names, and does not fail", () =>
+  it.effect("fixes a file one law's ledger holds by the other laws, and does not fail", () =>
     inTree(
       { ...tools, [ledgerOf(testAssertsSpec)]: json({ [fixedTestFile]: 1 }) },
       Effect.gen(function* () {
@@ -385,7 +381,24 @@ describe("lint:fix's safe fixes", () => {
         yield* onMain()
         yield* repo.write(repo.join(repo.root, fixedTestFile), marked)
         yield* lintFix({ full: false, safeFixes: SafeFixes.layer })
-        const left = yield* textOf(fixedTestFile)
+        const fixed = yield* textOf(fixedTestFile)
+        expect(fixed).toBe(fixedMark)
+      })
+    )
+  )
+
+  it.effect("leaves a file to the law whose ledger holds it, and does not fail", () =>
+    inTree(
+      tools,
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        yield* executable()
+        yield* onMain()
+        yield* repo.write(repo.join(repo.root, fixedFile), marked)
+        const ledgered: ListedSpec = { ...hazardsSpec, ledger: O.some("ledgers/hazards.json") }
+        yield* repo.write(repo.join(repo.root, "ledgers/hazards.json"), json({ [fixedFile]: 1 }))
+        yield* lintFix({ full: false, safeFixes: SafeFixes.layerOf([ledgered]) })
+        const left = yield* textOf(fixedFile)
         expect(left).toBe(marked)
       })
     )
@@ -482,22 +495,4 @@ describe("lint:fix's safe fixes", () => {
       })
     )
   )
-
-  it("holds a file a ledger names, and every file when a ledger could not be read", () => {
-    const held = ledgerHolds([Result.succeed({ [fixedTestFile]: 2 })])
-    expect(held(fixedTestFile)).toBe(true)
-    expect(held(fixedFile)).toBe(false)
-    expect(ledgerHolds([Result.fail("not JSON")])(fixedFile)).toBe(true)
-    expect(ledgerHolds([])(fixedFile)).toBe(false)
-  })
-
-  it("names only the files a ledger that could be read names, none from one that could not", () => {
-    const ledgers: ReadonlyArray<Result.Result<Ledger, string>> = [
-      Result.succeed({ [fixedTestFile]: 2 }),
-      Result.fail("not JSON")
-    ]
-    expect(ledgerNames(ledgers)(fixedTestFile)).toBe(true)
-    expect(ledgerNames(ledgers)(fixedFile)).toBe(false)
-    expect(ledgerHolds(ledgers)(fixedFile)).toBe(true)
-  })
 })

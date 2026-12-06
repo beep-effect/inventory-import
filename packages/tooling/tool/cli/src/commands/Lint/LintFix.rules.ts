@@ -155,7 +155,7 @@ const lawFixedIn =
 
 /**
  * What the safe fixes did over a run: each law that wrote, by its check name in alphabetical order, with its files and
- * places; the files left as they were; the files a ledger names; and what was said of a ledger that could not be read.
+ * places, and the files left as they were.
  *
  * **Example** (Counting one law's places over two files)
  *
@@ -167,16 +167,12 @@ const lawFixedIn =
  *   SafeFixFile.cases.Fixed.make({ file: "src/a.ts", laws: ["hazards:check", "hazards:check"] }),
  *   SafeFixFile.cases.Fixed.make({ file: "src/b.ts", laws: ["hazards:check"] })
  * ]
- * safeFixesRun({ files, ledgered: [], unreadLedgers: [] }).fixed[0]?.places // => 3
+ * safeFixesRun({ files }).fixed[0]?.places // => 3
  * ```
  *
  * @category constructors
  */
-export const safeFixesRun = (at: {
-  readonly files: ReadonlyArray<SafeFixFile>
-  readonly ledgered: ReadonlyArray<string>
-  readonly unreadLedgers: ReadonlyArray<string>
-}): SafeFixesRun => {
+export const safeFixesRun = (at: { readonly files: ReadonlyArray<SafeFixFile> }): SafeFixesRun => {
   const fixed = A.filter(at.files, SafeFixFile.guards.Fixed)
   const laws = pipe(
     A.flatMap(fixed, (file) => file.laws),
@@ -185,9 +181,7 @@ export const safeFixesRun = (at: {
   )
   return SafeFixesRun.make({
     fixed: A.map(laws, lawFixedIn(fixed)),
-    left: A.filter(at.files, SafeFixFile.guards.Left),
-    ledgered: at.ledgered,
-    unreadLedgers: at.unreadLedgers
+    left: A.filter(at.files, SafeFixFile.guards.Left)
   })
 }
 
@@ -205,22 +199,9 @@ const files = counted({ one: "file", many: "files" })
 const lawsWords = (laws: ReadonlyArray<string>): string =>
   A.isReadonlyArrayEmpty(laws) ? "" : ` (${A.join(laws, ", ")})`
 
-/** The line for the files a ledger names, when there are any. */
-const ledgeredLines = (ledgered: ReadonlyArray<string>): ReadonlyArray<Line> =>
-  A.match(ledgered, {
-    onEmpty: () => A.empty<Line>(),
-    onNonEmpty: (named) =>
-      A.of(
-        out(
-          `lint:fix: safe fixes: ${files(A.length(named))} a law's ledger names left as they are, for a person or a sweep: ${A.join(named, ", ")}`
-        )
-      )
-  })
-
 /**
  * What `lint:fix` prints for the safe fixes: a line to standard output for each law that wrote, with its places and
- * files; a line to standard error for each file left as it was, with the laws and why, and for each ledger that could
- * not be read; and one line naming the files a ledger names.
+ * files, and a line to standard error for each file left as it was, with the laws and why.
  *
  * **Example** (Printing one law's places)
  *
@@ -230,9 +211,7 @@ const ledgeredLines = (ledgered: ReadonlyArray<string>): ReadonlyArray<Line> =>
  *
  * const run = SafeFixesRun.make({
  *   fixed: [LawFixed.make({ law: "hazards:check", files: 1, places: 2 })],
- *   left: [],
- *   ledgered: [],
- *   unreadLedgers: []
+ *   left: []
  * })
  * safeFixesLines(run)[0]?.text // => "lint:fix: safe fixes: hazards:check: 2 places in 1 file"
  * ```
@@ -244,16 +223,11 @@ export const safeFixesLines = (run: SafeFixesRun): ReadonlyArray<Line> =>
     A.map(run.fixed, (law) => out(`lint:fix: safe fixes: ${law.law}: ${places(law.places)} in ${files(law.files)}`)),
     A.map(run.left, (left) =>
       err(`lint:fix: safe fixes: ${left.file}${lawsWords(left.laws)} left as it was: ${left.why}`)
-    ),
-    A.map(run.unreadLedgers, (said) =>
-      err(`lint:fix: safe fixes: a ledger could not be read, so no file was fixed: ${said}`)
-    ),
-    ledgeredLines(run.ledgered)
+    )
   ])
 
 /**
- * Whether the safe fixes left a problem: a file left as it was, or a ledger that could not be read. `lint:fix` counts
- * it as a fixer that left problems.
+ * Whether the safe fixes left a problem: a file left as it was. `lint:fix` counts it as a fixer that left problems.
  *
  * **Example** (Finding no problem in a run that only wrote)
  *
@@ -263,14 +237,11 @@ export const safeFixesLines = (run: SafeFixesRun): ReadonlyArray<Line> =>
  *
  * const run = SafeFixesRun.make({
  *   fixed: [LawFixed.make({ law: "hazards:check", files: 1, places: 1 })],
- *   left: [],
- *   ledgered: ["src/held.ts"],
- *   unreadLedgers: []
+ *   left: []
  * })
  * safeFixesLeftProblems(run) // => false
  * ```
  *
  * @category predicates
  */
-export const safeFixesLeftProblems = (run: SafeFixesRun): boolean =>
-  A.isReadonlyArrayNonEmpty(run.left) || A.isReadonlyArrayNonEmpty(run.unreadLedgers)
+export const safeFixesLeftProblems = (run: SafeFixesRun): boolean => A.isReadonlyArrayNonEmpty(run.left)
