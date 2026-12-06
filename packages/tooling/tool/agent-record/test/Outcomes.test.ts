@@ -20,6 +20,8 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { Miniflare, convertV4MiniflareOptions } from "miniflare"
 
+import { UnknownValue } from "@beep/schema/Wire"
+
 import { workerScript } from "./support/Worker.fixture.ts"
 
 layer(NodeServices.layer)("scheduled outcome sweep", (it) => {
@@ -91,7 +93,7 @@ layer(NodeServices.layer)("scheduled outcome sweep", (it) => {
       )
       const url = (yield* Effect.promise(() => worker.ready)).origin
       const enrollment = path.join(root, "enrollment.json")
-      const enrollmentText = yield* S.encodeEffect(S.fromJsonString(S.Unknown))({
+      const enrollmentText = yield* UnknownValue.FromJson.encodeEffect({
         worker: url,
         person: "test",
         machine: "test",
@@ -159,7 +161,7 @@ echo "$data" | jq -c "$8"
       const last = yield* git(repo)("rev-parse", "HEAD")
 
       // Another sweep commits the first pending row between our checkpoint read and our PUT.
-      const competingRow = yield* S.encodeEffect(S.fromJsonString(S.Unknown))({
+      const competingRow = yield* UnknownValue.FromJson.encodeEffect({
         kind: "Merge",
         repository: "invented/widgets",
         merge: next,

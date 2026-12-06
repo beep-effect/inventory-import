@@ -4,7 +4,11 @@
  * @packageDocumentation
  */
 
+import * as Formatter from "effect/Formatter"
+import type * as PlatformError from "effect/PlatformError"
+import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
@@ -32,6 +36,13 @@ export class SourceUnreadable extends S.TaggedError<SourceUnreadable, { readonly
   },
   { description: "A harness's store could not be read" }
 ) {
+  /** Name the source file, including the platform diagnosis when available. */
+  static readonly fromError = (file: string) => (error: PlatformError.PlatformError) =>
+    SourceUnreadable.make({
+      file,
+      reason: Str.isNonEmpty(error.message) ? error.message : "the platform said nothing"
+    })
+
   /** The file and the reason, in one sentence. */
   override get message(): string {
     return `Could not read ${this.file}: ${this.reason}`
@@ -164,6 +175,14 @@ export class TableUnreadable extends S.TaggedError<TableUnreadable, { readonly b
   },
   { description: "A Witness table could not be read" }
 ) {
+  /** Preserve the query engine's diagnostic. */
+  static readonly fromQueryError = (table: WitnessTable) => (cause: unknown) =>
+    TableUnreadable.make({ table, reason: P.isString(cause) ? cause : Formatter.format(cause) })
+
+  /** Report an invalid row without including its private contents. */
+  static readonly fromRowDecodeError = (table: WitnessTable) => (_cause: S.SchemaError) =>
+    TableUnreadable.make({ table, reason: "invalid Witness row" })
+
   /** The table and the reason, in one sentence. */
   override get message(): string {
     return `Could not read the ${this.table} table: ${this.reason}`
@@ -202,6 +221,10 @@ export class CandidateStoreFailed extends S.TaggedError<CandidateStoreFailed, { 
   },
   { description: "The store of replay candidates could not be read or written" }
 ) {
+  /** Retain the codec diagnosis for a stored candidate. */
+  static readonly fromError = (key: string) => (error: S.SchemaError) =>
+    CandidateStoreFailed.make({ key, reason: error.message })
+
   /** The key and the reason, in one sentence. */
   override get message(): string {
     return `The store of replay candidates failed at ${this.key}: ${this.reason}`

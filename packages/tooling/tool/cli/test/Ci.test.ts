@@ -161,7 +161,7 @@ const step = Effect.fn("CiTest.step")(function* (
   )
   const ended = Result.match(result, {
     onSuccess: () => "ok",
-    onFailure: (error) => (S.is(CheckFailed)(error) ? "stopped" : S.is(RepoError)(error) ? error.message : `${error}`)
+    onFailure: (error) => (CheckFailed.is(error) ? "stopped" : RepoError.is(error) ? error.message : `${error}`)
   })
   const logs = yield* TestConsole.logLines
   const errors = yield* TestConsole.errorLines

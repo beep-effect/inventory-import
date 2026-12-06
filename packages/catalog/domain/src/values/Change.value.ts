@@ -10,6 +10,8 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "../internal/identity.ts"
 
 /**
@@ -22,7 +24,10 @@ import { $I } from "../internal/identity.ts"
  * @category models
  */
 export const Change = S.Int.pipe(
-  $I.annotate("Change", { description: "A change of an import's review, named by its number; 0 for none" })
+  $I.annotate("Change", { description: "A change of an import's review, named by its number; 0 for none" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
 export type Change = typeof Change.Type
 export declare namespace Change {
@@ -89,7 +94,12 @@ export const HeldChange = S.Union([
       encode: SchemaGetter.transformOptional(O.flatten)
     })
   )
-]).pipe($I.annotate("HeldChange", { description: "The change of the decision a row holds, or none: 0 on the wire" }))
+]).pipe(
+  $I.annotate("HeldChange", { description: "The change of the decision a row holds, or none: 0 on the wire" }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
+)
 export type HeldChange = typeof HeldChange.Type
 export declare namespace HeldChange {
   /**

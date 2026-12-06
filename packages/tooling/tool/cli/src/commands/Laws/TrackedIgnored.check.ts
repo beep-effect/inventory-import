@@ -20,9 +20,10 @@ import * as Order from "effect/Order"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { readLine } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
@@ -43,7 +44,24 @@ export const TrackedIgnoredFinding = S.TaggedUnion({
 }).pipe(
   $I.annotate("TrackedIgnoredFinding", {
     description: "No tracked file that .gitignore names, or a refusal and each such file"
-  })
+  }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    trackedIgnoredSentence: schema.match({
+      Clean: () => out("tracked-ignored:check OK  no tracked file is one .gitignore names"),
+      Refused: () =>
+        err(
+          "tracked-ignored:check FAIL  a file .gitignore names is tracked, so two lanes that each write it meet there. Stop\n" +
+            "    tracking it (git rm --cached <file>; the file stays on disk), or, when it is a source after all, take it out\n" +
+            "    of .gitignore (explorations/merge-conflicts/decisions/2026-12-03-laws-page-sorted-and-no-tracked-ignored-file.md):"
+        ),
+      At: ({ file }) => err(`  ${file}`)
+    })
+  }))
 )
 
 export type TrackedIgnoredFinding = typeof TrackedIgnoredFinding.Type
@@ -120,22 +138,6 @@ export declare namespace TrackedIgnoredFinding {
    */
   export type Encoded = Clean.Encoded | Refused.Encoded | At.Encoded
 }
-
-/**
- * The line each finding prints.
- *
- * @category formatting
- */
-export const trackedIgnoredSentence: (finding: TrackedIgnoredFinding) => Line = TrackedIgnoredFinding.match({
-  Clean: () => out("tracked-ignored:check OK  no tracked file is one .gitignore names"),
-  Refused: () =>
-    err(
-      "tracked-ignored:check FAIL  a file .gitignore names is tracked, so two lanes that each write it meet there. Stop\n" +
-        "    tracking it (git rm --cached <file>; the file stays on disk), or, when it is a source after all, take it out\n" +
-        "    of .gitignore (explorations/merge-conflicts/decisions/2026-12-03-laws-page-sorted-and-no-tracked-ignored-file.md):"
-    ),
-  At: ({ file }) => err(`  ${file}`)
-})
 
 /**
  * Asks git for every tracked file that `.gitignore` names.

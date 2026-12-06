@@ -16,7 +16,6 @@ import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Schedule from "effect/Schedule"
-import * as S from "effect/Schema"
 
 import { RepoError } from "../../Cli.errors.ts"
 import { censusLines, censusOf, halves, spanFits, toMeasure } from "./Census.rules.ts"
@@ -215,7 +214,7 @@ export const census = Effect.fn("Census.census")(function* (
     return
   }
   if (options.json) {
-    const text = yield* S.encodeEffect(S.fromJsonString(Census))(take.census.value).pipe(
+    const text = yield* Census.FromJson.encodeEffect(take.census.value).pipe(
       Effect.mapError((cause) => RepoError.make({ path: "ci census", message: cause.message }))
     )
     yield* Console.log(text)

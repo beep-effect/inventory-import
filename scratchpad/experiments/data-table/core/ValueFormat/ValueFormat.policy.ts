@@ -5,6 +5,7 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
@@ -17,9 +18,16 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { $I } from "../../internal/identity.ts"
 import { PropertyTypeKind } from "../DataType/DataType.values.ts"
 import { PropertyApiName } from "../Identifier/Identifier.model.ts"
-import type { PropertyDefinition, PropertyType } from "../Property/Property.model.ts"
-import type { PropertyOrConstant, ValueFormat } from "./ValueFormat.model.ts"
-import { NumberFormat, ValueFormat as ValueFormatSchema } from "./ValueFormat.model.ts"
+import type { PropertyDefinition } from "../Property/Property.model.ts"
+import { PropertyType } from "../Property/Property.model.ts"
+import type { ValueFormat } from "./ValueFormat.model.ts"
+import {
+  DatetimeFormat,
+  DatetimeTimezone,
+  NumberFormat,
+  PropertyOrConstant,
+  ValueFormat as ValueFormatSchema
+} from "./ValueFormat.model.ts"
 import { DatetimePreset, NumberFormatKind, ValueFormatKind } from "./ValueFormat.values.ts"
 
 // -----------------------------------------------------------------------------
@@ -359,7 +367,7 @@ export declare namespace FormatViolation {
 type PropertyTable = Readonly<Record<PropertyApiName, PropertyDefinition>>
 
 const lookupOf = (source: PropertyOrConstant): ReadonlyArray<PropertyApiName> =>
-  source.type === "PropertyType" ? [source.propertyApiName] : []
+  PropertyOrConstant.guards.PropertyType(source) ? [source.propertyApiName] : []
 
 const optionalLookup = (source: O.Option<PropertyOrConstant>): ReadonlyArray<PropertyApiName> =>
   O.match(source, { onNone: () => [], onSome: lookupOf })
@@ -384,14 +392,16 @@ export const siblingsOf = (rule: ValueFormat): ReadonlyArray<PropertyApiName> =>
         Scale: () => [],
         Ratio: () => []
       }),
-    Timestamp: ({ displayTimezone }) => (displayTimezone.type === "Static" ? lookupOf(displayTimezone.zoneId) : []),
+    Timestamp: ({ displayTimezone }) =>
+      DatetimeTimezone.guards.Static(displayTimezone) ? lookupOf(displayTimezone.zoneId) : [],
     Date: () => [],
     Boolean: () => [],
     KnownType: () => []
   })
 
 const presetOf = (rule: ValueFormat): O.Option<DatetimePreset> =>
-  (rule.type === "Date" || rule.type === "Timestamp") && rule.format.type === "LocalizedFormat"
+  (ValueFormatSchema.guards.Date(rule) || ValueFormatSchema.guards.Timestamp(rule)) &&
+  DatetimeFormat.guards.LocalizedFormat(rule.format)
     ? O.some(rule.format.preset)
     : O.none()
 
@@ -403,14 +413,16 @@ const presetOf = (rule: ValueFormat): O.Option<DatetimePreset> =>
 export const checkFormatSibling: {
   (property: PropertyApiName, properties: PropertyTable): (sibling: PropertyApiName) => ReadonlyArray<FormatViolation>
   (sibling: PropertyApiName, property: PropertyApiName, properties: PropertyTable): ReadonlyArray<FormatViolation>
-} = dual(3, (sibling: PropertyApiName, property: PropertyApiName, properties: PropertyTable): ReadonlyArray<FormatViolation> =>
-  O.match(R.get(properties, sibling), {
-    onNone: () => [SiblingMissing.make({ property, sibling })],
-    onSome: (definition) =>
-      definition.dataType.type === "String"
-        ? []
-        : [SiblingNotText.make({ property, sibling, siblingType: definition.dataType.type })]
-  })
+} = dual(
+  3,
+  (sibling: PropertyApiName, property: PropertyApiName, properties: PropertyTable): ReadonlyArray<FormatViolation> =>
+    O.match(R.get(properties, sibling), {
+      onNone: () => [SiblingMissing.make({ property, sibling })],
+      onSome: (definition) =>
+        PropertyType.guards.String(definition.dataType)
+          ? []
+          : [SiblingNotText.make({ property, sibling, siblingType: definition.dataType.type })]
+    })
 )
 
 /**
@@ -443,7 +455,9 @@ export const checkFormat: {
       ? []
       : [FormatNotAllowed.make({ property: property.name, kind: rule.type, propertyType: tag, allowed: kinds })]
     const number: ReadonlyArray<FormatViolation> =
-      rule.type === "Number" && A.contains(kinds, rule.type) && !A.contains(allowedNumberFormats[tag], rule.format.type)
+      ValueFormatSchema.guards.Number(rule) &&
+      A.contains(kinds, rule.type) &&
+      !A.contains(allowedNumberFormats[tag], rule.format.type)
         ? [
             NumberFormatNotAllowed.make({
               property: property.name,
@@ -453,17 +467,20 @@ export const checkFormat: {
             })
           ]
         : []
-    const preset: ReadonlyArray<FormatViolation> = presetOf(rule).pipe(O.filter(found => A.contains(kinds, rule.type) && !A.contains(allowedDatetimePresets[tag], found)), O.match({
-    onNone: () => [],
-    onSome: found => [
-        PresetNotAllowed.make({
+    const preset: ReadonlyArray<FormatViolation> = presetOf(rule).pipe(
+      O.filter((found) => A.contains(kinds, rule.type) && !A.contains(allowedDatetimePresets[tag], found)),
+      O.match({
+        onNone: () => [],
+        onSome: (found) => [
+          PresetNotAllowed.make({
             property: property.name,
             preset: found,
             propertyType: tag,
             allowed: allowedDatetimePresets[tag]
-        })
-    ]
-}))
+          })
+        ]
+      })
+    )
     return A.flatten([kind, number, preset, A.flatMap(siblingsOf(rule), checkFormatSibling(property.name, properties))])
   }
 )

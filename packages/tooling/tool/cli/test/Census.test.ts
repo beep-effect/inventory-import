@@ -349,9 +349,9 @@ describe("the census", () => {
   it.effect(
     "is written as JSON and read back as itself",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const text = yield* S.encodeEffect(S.fromJsonString(Census))(found)
-      const back = yield* S.decodeEffect(S.fromJsonString(Census))(text)
-      const again = yield* S.encodeEffect(S.fromJsonString(Census))(back)
+      const text = yield* Census.FromJson.encodeEffect(found)
+      const back = yield* Census.FromJson.decodeEffect(text)
+      const again = yield* Census.FromJson.encodeEffect(back)
       expect(again).toBe(text)
       expect(back.jobs.length).toBe(found.jobs.length)
     })

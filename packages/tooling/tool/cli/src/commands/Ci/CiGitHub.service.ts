@@ -19,14 +19,18 @@ import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import type * as FileSystem from "effect/FileSystem"
+import { pipe } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import type * as Path from "effect/Path"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
+import * as Str from "effect/String"
+
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { RepoError } from "../../Cli.errors.ts"
-import { ghOf, ghUndecoded } from "../../Gh.task.ts"
+import { ghOf } from "../../Gh.task.ts"
 import { Repo } from "../../Repo.service.ts"
 import { $I } from "../../internal/identity.ts"
 import { spanQuery } from "./Census.rules.ts"
@@ -281,7 +285,13 @@ class RunOnWire extends S.Opaque<RunOnWire, { readonly brand: unique symbol }>()
   S.Struct({ headSha: S.String.pipe(S.annotateKey({ description: "The commit the run checked" })) }).pipe(
     $I.annotate("RunOnWire", { description: "A workflow run as gh lists it" })
   )
-) {}
+) {
+  static readonly Collection = S.Array(RunOnWire).pipe(
+    withStatics((collection) => ({
+      FromJson: S.fromJsonString(collection).pipe(withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec) })))
+    }))
+  )
+}
 
 /** One issue as GitHub's list gives it: a pull request carries `pull_request`. */
 class IssueOnWire extends S.Opaque<IssueOnWire, { readonly brand: unique symbol }>()(
@@ -303,7 +313,14 @@ const OpenIssueFromWire = IssueOnWire.pipe(
       encode: (open: OpenIssue) =>
         IssueOnWire.make({ number: open.number, pull_request: open.pullRequest ? O.some({}) : O.none() })
     })
-  )
+  ),
+  withStatics((schema) => ({
+    Collection: S.Array(schema).pipe(
+      withStatics((collection) => ({
+        FromJson: S.fromJsonString(collection).pipe(withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec) })))
+      }))
+    )
+  }))
 )
 
 /** What `gh repo view --json nameWithOwner` prints. */
@@ -311,7 +328,13 @@ class RepositoryName extends S.Opaque<RepositoryName, { readonly brand: unique s
   S.Struct({ nameWithOwner: repository }).pipe(
     $I.annotate("RepositoryName", { description: "The repository gh repo view names" })
   )
-) {}
+) {
+  static readonly FromJson = S.fromJsonString(RepositoryName).pipe(
+    withStatics((codec) => ({
+      decodeEffect: S.decodeEffect(codec)
+    }))
+  )
+}
 
 /** The core quota as `gh api rate_limit` gives it: `reset` in seconds since the epoch. */
 class CoreOnWire extends S.Opaque<CoreOnWire, { readonly brand: unique symbol }>()(
@@ -327,12 +350,28 @@ class RateLimitOnWire extends S.Opaque<RateLimitOnWire, { readonly brand: unique
   S.Struct({
     resources: S.Struct({ core: CoreOnWire }).pipe(S.annotateKey({ description: "The quota of each API" }))
   }).pipe($I.annotate("RateLimitOnWire", { description: "The document gh api rate_limit prints" }))
-) {}
+) {
+  static readonly FromJson = S.fromJsonString(RateLimitOnWire).pipe(
+    withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec) }))
+  )
+}
+
+/**
+ * The lines `gh api --paginate --jq tojson` prints, one page of JSON each. Pages are read so, not with `--slurp`,
+ * since an older `gh` (2.46 on one of the machines) does not have it.
+ */
+const pageLines = (said: string): ReadonlyArray<string> => pipe(said, Str.split("\n"), A.filter(Str.isNonEmpty))
 
 /** The document that sets a comment's body. */
 class CommentDocument extends S.Opaque<CommentDocument, { readonly brand: unique symbol }>()(
   S.Struct({ body }).pipe($I.annotate("CommentDocument", { description: "The JSON a comment is written with" }))
-) {}
+) {
+  static readonly FromJson = S.fromJsonString(CommentDocument).pipe(
+    withStatics((codec) => ({
+      encodeEffect: S.encodeEffect(codec)
+    }))
+  )
+}
 
 /** The document that opens an issue. */
 class IssueDocument extends S.Opaque<IssueDocument, { readonly brand: unique symbol }>()(
@@ -341,7 +380,13 @@ class IssueDocument extends S.Opaque<IssueDocument, { readonly brand: unique sym
     body,
     labels: S.Array(S.String).pipe(S.annotateKey({ description: "The labels it carries" }))
   }).pipe($I.annotate("IssueDocument", { description: "The JSON an issue is opened with" }))
-) {}
+) {
+  static readonly FromJson = S.fromJsonString(IssueDocument).pipe(
+    withStatics((codec) => ({
+      encodeEffect: S.encodeEffect(codec)
+    }))
+  )
+}
 
 /** The real GitHub over a cache of attempts' jobs given to it. */
 const CiGitHubOverCache: Layer.Layer<CiGitHub, never, Repo | CensusCache> = Layer.effect(
@@ -351,6 +396,22 @@ const CiGitHubOverCache: Layer.Layer<CiGitHub, never, Repo | CensusCache> = Laye
     const cache = yield* CensusCache
 
     const gh = ghOf(repo)
+
+    /** A run's or an attempt's jobs, every page of a hundred, read one page a line. */
+    const jobPages = Effect.fn("CiGitHub.jobPages")(function* (read: {
+      readonly step: string
+      readonly path: string
+    }): Effect.fn.Return<ReadonlyArray<WorkflowJob>, RepoError> {
+      const said = yield* gh({
+        step: read.step,
+        args: ["api", "-X", "GET", read.path, "-f", "per_page=100", "--paginate", "--jq", "tojson"],
+        stdin: ""
+      })
+      const pages = yield* Effect.forEach(pageLines(said), (line) =>
+        JobsPage.FromJson.decodeEffect(line).pipe(Effect.mapError(RepoError.fromGhCodecError(read.step)))
+      )
+      return A.flatMap(pages, (page) => page.jobs)
+    })
 
     /** Sends a JSON document to a path of GitHub's API. */
     const send = Effect.fn("CiGitHub.send")(function* (call: {
@@ -391,8 +452,8 @@ const CiGitHubOverCache: Layer.Layer<CiGitHub, never, Repo | CensusCache> = Laye
         ],
         stdin: ""
       })
-      const runs = yield* S.decodeEffect(RunOnWire.pipe(S.Array, S.fromJsonString))(said).pipe(
-        Effect.mapError(ghUndecoded(step))
+      const runs = yield* RunOnWire.Collection.FromJson.decodeEffect(said).pipe(
+        Effect.mapError(RepoError.fromGhCodecError(step))
       )
       return A.map(runs, (run) => run.headSha)
     })
@@ -402,7 +463,9 @@ const CiGitHubOverCache: Layer.Layer<CiGitHub, never, Repo | CensusCache> = Laye
     ): Effect.fn.Return<PullRequestLabels, RepoError> {
       const step = `Reading the current labels of pull request #${pull.number}`
       const said = yield* gh({ step, args: ["api", `repos/${pull.repository}/pulls/${pull.number}`], stdin: "" })
-      return yield* S.decodeEffect(S.fromJsonString(PullRequestLabels))(said).pipe(Effect.mapError(ghUndecoded(step)))
+      return yield* PullRequestLabels.FromJson.decodeEffect(said).pipe(
+        Effect.mapError(RepoError.fromGhCodecError(step))
+      )
     })
 
     const comments: CiGitHubShape["comments"] = Effect.fn("CiGitHub.comments")(function* (
@@ -414,15 +477,15 @@ const CiGitHubOverCache: Layer.Layer<CiGitHub, never, Repo | CensusCache> = Laye
         args: ["api", `repos/${issue.repository}/issues/${issue.number}/comments`, "--paginate", "--slurp"],
         stdin: ""
       })
-      const pages = yield* S.decodeEffect(IssueComment.pipe(S.Array, S.Array, S.fromJsonString))(said).pipe(
-        Effect.mapError(ghUndecoded(step))
+      const pages = yield* IssueComment.PagesFromJson.decodeEffect(said).pipe(
+        Effect.mapError(RepoError.fromGhCodecError(step))
       )
       return A.flatten(pages)
     })
 
     const commentText = (step: string) => (text: string) =>
-      S.encodeEffect(S.fromJsonString(CommentDocument))(CommentDocument.make({ body: text })).pipe(
-        Effect.mapError(ghUndecoded(step))
+      CommentDocument.FromJson.encodeEffect(CommentDocument.make({ body: text })).pipe(
+        Effect.mapError(RepoError.fromGhCodecError(step))
       )
 
     const editComment: CiGitHubShape["editComment"] = Effect.fn("CiGitHub.editComment")(function* (
@@ -466,8 +529,8 @@ const CiGitHubOverCache: Layer.Layer<CiGitHub, never, Repo | CensusCache> = Laye
         ],
         stdin: ""
       })
-      return yield* S.decodeEffect(OpenIssueFromWire.pipe(S.Array, S.fromJsonString))(said).pipe(
-        Effect.mapError(ghUndecoded(step))
+      return yield* OpenIssueFromWire.Collection.FromJson.decodeEffect(said).pipe(
+        Effect.mapError(RepoError.fromGhCodecError(step))
       )
     })
 
@@ -475,17 +538,17 @@ const CiGitHubOverCache: Layer.Layer<CiGitHub, never, Repo | CensusCache> = Laye
       issue: NewIssue
     ): Effect.fn.Return<void, RepoError> {
       const step = `Opening the issue "${issue.title}"`
-      const document = yield* S.encodeEffect(S.fromJsonString(IssueDocument))(
+      const document = yield* IssueDocument.FromJson.encodeEffect(
         IssueDocument.make({ title: issue.title, body: issue.body, labels: A.of(issue.label) })
-      ).pipe(Effect.mapError(ghUndecoded(step)))
+      ).pipe(Effect.mapError(RepoError.fromGhCodecError(step)))
       yield* send({ step, method: "POST", path: `repos/${issue.repository}/issues`, document })
     })
 
     const repository: CiGitHubShape["repository"] = Effect.gen(function* () {
       const step = "Naming the checkout's repository"
       const said = yield* gh({ step, args: ["repo", "view", "--json", "nameWithOwner"], stdin: "" })
-      const named = yield* S.decodeEffect(S.fromJsonString(RepositoryName))(said).pipe(
-        Effect.mapError(ghUndecoded(step))
+      const named = yield* RepositoryName.FromJson.decodeEffect(said).pipe(
+        Effect.mapError(RepoError.fromGhCodecError(step))
       )
       return named.nameWithOwner
     }).pipe(Effect.withSpan("CiGitHub.repository"))
@@ -508,12 +571,13 @@ const CiGitHubOverCache: Layer.Layer<CiGitHub, never, Repo | CensusCache> = Laye
           "-f",
           "per_page=100",
           "--paginate",
-          "--slurp"
+          "--jq",
+          "tojson"
         ],
         stdin: ""
       })
-      const pages = yield* S.decodeEffect(RunsPage.pipe(S.Array, S.fromJsonString))(said).pipe(
-        Effect.mapError(ghUndecoded(step))
+      const pages = yield* Effect.forEach(pageLines(said), (line) =>
+        RunsPage.FromJson.decodeEffect(line).pipe(Effect.mapError(RepoError.fromGhCodecError(step)))
       )
       return SpanListing.make({
         span: query.span,
@@ -525,50 +589,18 @@ const CiGitHubOverCache: Layer.Layer<CiGitHub, never, Repo | CensusCache> = Laye
     const jobsOf: CiGitHubShape["jobsOf"] = Effect.fn("CiGitHub.jobsOf")(function* (
       run: RunRef
     ): Effect.fn.Return<ReadonlyArray<WorkflowJob>, RepoError> {
-      const step = `Reading the jobs of run ${run.id}`
-      const said = yield* gh({
-        step,
-        args: [
-          "api",
-          "-X",
-          "GET",
-          `repos/${run.repository}/actions/runs/${run.id}/jobs`,
-          "-f",
-          "per_page=100",
-          "--paginate",
-          "--slurp"
-        ],
-        stdin: ""
+      return yield* jobPages({
+        step: `Reading the jobs of run ${run.id}`,
+        path: `repos/${run.repository}/actions/runs/${run.id}/jobs`
       })
-      const pages = yield* S.decodeEffect(JobsPage.pipe(S.Array, S.fromJsonString))(said).pipe(
-        Effect.mapError(ghUndecoded(step))
-      )
-      return A.flatMap(pages, (page) => page.jobs)
     })
 
     const attemptJobs: CiGitHubShape["attemptJobs"] = Effect.fn("CiGitHub.attemptJobs")(function* (
       attempt: AttemptRef
     ): Effect.fn.Return<ReadonlyArray<WorkflowJob>, RepoError> {
-      const step = `Reading the jobs of run ${attempt.id}, attempt ${attempt.attempt}`
-      const fresh = Effect.gen(function* () {
-        const said = yield* gh({
-          step,
-          args: [
-            "api",
-            "-X",
-            "GET",
-            `repos/${attempt.repository}/actions/runs/${attempt.id}/attempts/${attempt.attempt}/jobs`,
-            "-f",
-            "per_page=100",
-            "--paginate",
-            "--slurp"
-          ],
-          stdin: ""
-        })
-        const pages = yield* S.decodeEffect(JobsPage.pipe(S.Array, S.fromJsonString))(said).pipe(
-          Effect.mapError(ghUndecoded(step))
-        )
-        return A.flatMap(pages, (page) => page.jobs)
+      const fresh = jobPages({
+        step: `Reading the jobs of run ${attempt.id}, attempt ${attempt.attempt}`,
+        path: `repos/${attempt.repository}/actions/runs/${attempt.id}/attempts/${attempt.attempt}/jobs`
       })
       return yield* cache.through({ attempt, fresh })
     })
@@ -576,8 +608,8 @@ const CiGitHubOverCache: Layer.Layer<CiGitHub, never, Repo | CensusCache> = Laye
     const coreQuota: CiGitHubShape["coreQuota"] = Effect.gen(function* () {
       const step = "Reading the account's core quota"
       const said = yield* gh({ step, args: ["api", "rate_limit"], stdin: "" })
-      const limits = yield* S.decodeEffect(S.fromJsonString(RateLimitOnWire))(said).pipe(
-        Effect.mapError(ghUndecoded(step))
+      const limits = yield* RateLimitOnWire.FromJson.decodeEffect(said).pipe(
+        Effect.mapError(RepoError.fromGhCodecError(step))
       )
       const core = limits.resources.core
       return CoreQuota.make({

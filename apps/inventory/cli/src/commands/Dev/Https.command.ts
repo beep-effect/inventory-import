@@ -48,13 +48,7 @@ const made = Effect.fn("dev.https.made")(function* (
     .pipe(Effect.orElseSucceed(() => ({ stdout: "", stderr: "", code: 1 })))
   if (version.code !== 0) return yield* CommandFailed.make({ message: noCertificate })
   const folder = app.file(".wrangler", "certs")
-  yield* fs
-    .makeDirectory(folder, { recursive: true })
-    .pipe(
-      Effect.mapError((cause) =>
-        CommandFailed.make({ file: folder, message: `${folder} could not be made: ${cause.message}` })
-      )
-    )
+  yield* fs.makeDirectory(folder, { recursive: true }).pipe(CommandFailed.mapMakeDirectoryError(folder))
   const code = yield* app.attach({ command: "mkcert", args: mkcertArgs(pair), env: {} })
   if (code !== 0) return yield* ToolExited.make({ tool: "mkcert", code })
   yield* Effect.forEach(madeLines, (line) => Console.log(line), { concurrency: 1, discard: true })
@@ -84,14 +78,7 @@ export const https = Effect.fn("dev.https")(function* (input: {
   // Vite as `bun run dev` starts it, through the installed Vite executable: under bun's runtime the Cloudflare plugin's
   // workerd cannot be reached ("ECONNREFUSED ... __vite_plugin_cloudflare_get_export_types__").
   const vite = yield* app.installed(".bin/vite")
-  const read = (path: string) =>
-    fs
-      .readFileString(path)
-      .pipe(
-        Effect.mapError((cause) =>
-          CommandFailed.make({ file: path, message: `${path} could not be read: ${cause.message}` })
-        )
-      )
+  const read = (path: string) => fs.readFileString(path).pipe(CommandFailed.mapReadError(path))
   const certPem = yield* read(pair.cert)
   const keyPem = yield* read(pair.key).pipe(Effect.map(Redacted.make))
   const code = yield* app.attach({

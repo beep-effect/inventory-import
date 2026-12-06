@@ -7,6 +7,8 @@
 
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
 
@@ -134,7 +136,10 @@ export const ItemsAsRead = S.Union([SkippedComparison, PerformedComparison]).pip
   $I.annotate("ItemsAsRead", {
     description: "Whether the review was asked, and the read set its judgement depends on"
   }),
-  S.toTaggedUnion("kind")
+  S.toTaggedUnion("kind"),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
 export type ItemsAsRead = typeof ItemsAsRead.Type
 export declare namespace ItemsAsRead {

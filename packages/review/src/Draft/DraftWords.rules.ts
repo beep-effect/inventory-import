@@ -16,6 +16,7 @@ import * as Str from "effect/String"
 import type { CsvRecord } from "@beep/csv/CsvTable"
 import * as English from "@beep/locale/English"
 import type { WordsShape } from "@beep/locale/Words"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { RegionControl, regionControls } from "../Region/RegionControls.catalog.ts"
 import { Choice } from "../Region/values/Choice.value.ts"
@@ -302,7 +303,7 @@ export const choicesOf = (fix: {
 }): O.Option<A.NonEmptyReadonlyArray<string>> =>
   O.map(
     O.liftPredicate(fix, (fix) => O.match(fix.confidence, { onNone: () => true, onSome: Confidence.is.Low })),
-    (fix) => [fix.to, ...A.filter(fix.why.alternatives, S.is(CellText))] as const
+    (fix) => [fix.to, ...A.filter(fix.why.alternatives, CellText.is)] as const
   )
 
 /**
@@ -435,8 +436,11 @@ export const columnFor: {
 /** A number as a cell writes it plainly: digits, thousands commas and a decimal part, with a minus before it. */
 const PlainNumber = S.String.check(
   S.isPattern(/^-?\d[\d,]*(\.\d+)?$/, { expected: "a plain number, such as 1,200 or -3.5" })
+).pipe(
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
-const isPlainNumber = S.is(PlainNumber)
 
 /**
  * A cell's text as its column draws it: through `display`, then with the row's unit after a plain number when the
@@ -502,7 +506,7 @@ export const shownWith: {
           onNone: () => shown,
           onSome: (text) => {
             const unit = ReviewText.comparison(text)
-            return Str.isNonEmpty(unit) && isPlainNumber(ReviewText.comparison(shown)) ? `${shown} ${unit}` : shown
+            return Str.isNonEmpty(unit) && PlainNumber.is(ReviewText.comparison(shown)) ? `${shown} ${unit}` : shown
           }
         })
     })

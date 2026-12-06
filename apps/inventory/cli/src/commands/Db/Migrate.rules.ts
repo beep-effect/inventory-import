@@ -14,6 +14,8 @@ import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
+
 /**
  * The fourteen migrations that need both flat-file and folder ledger rows. Each folder name starts with the
  * original file's UTC commit time in fourteen digits. Migrations created directly in folders need only one row.
@@ -108,7 +110,7 @@ const ExecuteAnswer = S.fromJsonString(
       }).pipe(S.annotateKey({ description: "The error that stopped the statements" }))
     }).annotateKey({ description: "The error wrangler printed in place of an answer" })
   ])
-)
+).pipe(withStatics((schema) => ({ decodeOption: S.decodeOption(schema) })))
 
 /** What D1 says of the statement on a database with no ledger yet: one wrangler has never migrated. */
 const noLedger = /no such table: d1_migrations/
@@ -125,7 +127,7 @@ const noLedger = /no such table: d1_migrations/
  * @category rules
  */
 export const addedRows = (stdout: string): O.Option<number> =>
-  O.flatMap(S.decodeOption(ExecuteAnswer)(stdout), (answer) =>
+  O.flatMap(ExecuteAnswer.decodeOption(stdout), (answer) =>
     "error" in answer
       ? noLedger.test(answer.error.text)
         ? O.some(0)

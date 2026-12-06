@@ -103,8 +103,6 @@ const safeRepository = (repository: string): boolean =>
 const ended = (jobs: ReadonlyArray<WorkflowJob>): boolean =>
   A.isReadonlyArrayNonEmpty(jobs) && A.every(jobs, (job) => O.isSome(job.completed_at))
 
-const jobsJson = S.fromJsonString(JobsPage)
-
 /**
  * The cache on disk, under the cache home the environment names, made over a file system and paths.
  *
@@ -134,7 +132,7 @@ export const makeCensusCache: Effect.Effect<CensusCacheShape, never, FileSystem.
       const file = fileOf(attempt)
       if (O.isNone(file)) return O.none()
       return yield* fs.readFileString(file.value).pipe(
-        Effect.flatMap(S.decodeEffect(jobsJson)),
+        Effect.flatMap(JobsPage.FromJson.decodeEffect),
         Effect.map((page) => O.some(page.jobs)),
         Effect.orElseSucceed(() => O.none<ReadonlyArray<WorkflowJob>>())
       )
@@ -145,7 +143,7 @@ export const makeCensusCache: Effect.Effect<CensusCacheShape, never, FileSystem.
       readonly file: string
       readonly jobs: ReadonlyArray<WorkflowJob>
     }): Effect.fn.Return<void, PlatformError.PlatformError | S.SchemaError> {
-      const text = yield* S.encodeEffect(jobsJson)(JobsPage.make({ jobs: stored.jobs }))
+      const text = yield* JobsPage.FromJson.encodeEffect(JobsPage.make({ jobs: stored.jobs }))
       yield* fs.makeDirectory(path.dirname(stored.file), { recursive: true })
       yield* fs.writeFileString(stored.file, text)
     })

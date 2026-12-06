@@ -7,6 +7,7 @@
 import * as S from "effect/Schema"
 
 import { DocSource, DocTwin } from "@beep/doc-model/DocModel.schema"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../internal/identity.ts"
 
@@ -56,7 +57,13 @@ export class DocPackageFindings extends S.Opaque<DocPackageFindings, { readonly 
     files: S.Array(S.String).pipe(S.annotateKey({ description: "All source files the law read" })),
     places: DocPlace.pipe(S.toEncoded, S.Array, S.annotateKey({ description: "The places that break the law" }))
   }).pipe($I.annotate("DocPackageFindings", { description: "Cached documentation law findings for one package" }))
-) {}
+) {
+  static readonly FromJson = S.fromJsonString(DocPackageFindings).pipe(
+    withStatics((codec) => ({
+      encodeEffect: S.encodeEffect(codec)
+    }))
+  )
+}
 
 export declare namespace DocPackageFindings {
   /**

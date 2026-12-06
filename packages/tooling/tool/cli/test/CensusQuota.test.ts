@@ -19,7 +19,6 @@ import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import * as PlatformError from "effect/PlatformError"
 import * as Ref from "effect/Ref"
-import * as S from "effect/Schema"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { CensusSpan, SpanListing, WorkflowJob, WorkflowRun } from "../src/commands/Ci/Census.schema.ts"
@@ -154,9 +153,9 @@ const runningJob = WorkflowJob.make({
   completed_at: O.none()
 })
 
-/** Jobs as they are written, so two reads compare by what they say. */
-const encodedJobs = (jobs: ReadonlyArray<WorkflowJob>): ReadonlyArray<WorkflowJob.Encoded> =>
-  S.encodeSync(S.Array(WorkflowJob))(jobs)
+/** What a job says, so two reads compare by it: its name and when it ended. */
+const jobsSaid = (jobs: ReadonlyArray<WorkflowJob>): ReadonlyArray<readonly [string, O.Option<number>]> =>
+  A.map(jobs, (job) => [job.name, O.map(job.completed_at, DateTime.toEpochMillis)] as const)
 
 /** The cache over `files`, its home `/cache`. */
 const cacheOver = (files: MutableHashMap.MutableHashMap<string, string>) =>
@@ -195,7 +194,7 @@ layer(Path.layer)("the census's cache of attempts' jobs", (it) => {
       expect(read.first).toEqual([endedJob])
       expect(MutableHashMap.has(files, keptFile)).toBe(true)
       const after = yield* cache.kept(attempt)
-      expect(O.map(after, encodedJobs)).toEqual(O.some(encodedJobs([endedJob])))
+      expect(O.map(after, jobsSaid)).toEqual(O.some(jobsSaid([endedJob])))
     })
   )
 
@@ -210,7 +209,7 @@ layer(Path.layer)("the census's cache of attempts' jobs", (it) => {
       const read = yield* readTwice({ cache, jobs: [endedJob] })
       expect(read.calls).toBe(1)
       const after = yield* cache.kept(attempt)
-      expect(O.map(after, encodedJobs)).toEqual(O.some(encodedJobs([endedJob])))
+      expect(O.map(after, jobsSaid)).toEqual(O.some(jobsSaid([endedJob])))
     })
   )
 

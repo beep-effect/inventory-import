@@ -14,6 +14,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { RepositoryName } from "./Common.schema.ts"
 import { $I } from "./internal/identity.ts"
@@ -24,7 +25,20 @@ import { $I } from "./internal/identity.ts"
  * @category models
  */
 export const ChangeKind = LiteralKit(["Skill", "Rule", "Hook", "Doc"]).pipe(
-  $I.annotate("ChangeKind", { description: "What the loop's pull request changes" })
+  $I.annotate("ChangeKind", { description: "What the loop's pull request changes" }),
+  withStatics((schema) => ({
+    /**
+     * The change kind, in the words the pull request body uses.
+     *
+     * @category getters
+     */
+    changeWords: schema.match({
+      Skill: () => "skill",
+      Rule: () => "rule",
+      Hook: () => "hook",
+      Doc: () => "doc"
+    })
+  }))
 )
 export type ChangeKind = typeof ChangeKind.Type
 export declare namespace ChangeKind {
@@ -42,7 +56,18 @@ export declare namespace ChangeKind {
  * @category models
  */
 export const Measure = LiteralKit(["ReworkRate", "RedMainRate"]).pipe(
-  $I.annotate("Measure", { description: "The outcome rate a loop pull request expects to lower" })
+  $I.annotate("Measure", { description: "The outcome rate a loop pull request expects to lower" }),
+  withStatics((schema) => ({
+    /**
+     * The measure, in the words the pull request body uses.
+     *
+     * @category getters
+     */
+    measureWords: schema.match({
+      ReworkRate: () => "the thirty-day rework rate",
+      RedMainRate: () => "the red-main rate"
+    })
+  }))
 )
 export type Measure = typeof Measure.Type
 export declare namespace Measure {
@@ -53,28 +78,6 @@ export declare namespace Measure {
    */
   export type Encoded = Measure
 }
-
-/**
- * The measure, in the words the pull request body uses.
- *
- * @category getters
- */
-export const measureWords = Measure.match({
-  ReworkRate: () => "the thirty-day rework rate",
-  RedMainRate: () => "the red-main rate"
-})
-
-/**
- * The change kind, in the words the pull request body uses.
- *
- * @category getters
- */
-export const changeWords = ChangeKind.match({
-  Skill: () => "skill",
-  Rule: () => "rule",
-  Hook: () => "hook",
-  Doc: () => "doc"
-})
 
 /**
  * The fewest failing cases the loop must show, and the fewest days they must span, before it opens a pull request.
@@ -150,7 +153,11 @@ export class LoopProposal extends S.Opaque<LoopProposal, { readonly brand: uniqu
       )
     )
     .pipe($I.annotate("LoopProposal", { description: "What a loop pull request states" }))
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(LoopProposal)
+  static readonly decodeOption = S.decodeOption(LoopProposal)
+  static readonly is = S.is(LoopProposal)
+}
 
 export declare namespace LoopProposal {
   /**
@@ -182,7 +189,7 @@ export const loopBody = (proposal: LoopProposal): string =>
     [
       `Opened by the agent loop (label \`${loopLabel}\`).`,
       "",
-      `Changes one ${changeWords(proposal.kind)}: \`${proposal.path}\`.`,
+      `Changes one ${ChangeKind.changeWords(proposal.kind)}: \`${proposal.path}\`.`,
       "",
       `Pattern: ${proposal.pattern}`,
       "",
@@ -193,7 +200,7 @@ export const loopBody = (proposal: LoopProposal): string =>
       `| Sessions it could not judge | ${proposal.notJudged} |`,
       `| Days the cases span | ${proposal.spanDays} |`,
       "",
-      `Expects to lower ${measureWords(proposal.expects)}. Read this pull request's own outcome rows starting on ${proposal.settleBy}, at least thirty days after merge.`
+      `Expects to lower ${Measure.measureWords(proposal.expects)}. Read this pull request's own outcome rows starting on ${proposal.settleBy}, at least thirty days after merge.`
     ],
     "\n"
   )

@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as Data from "effect/Data"
 import { dual } from "effect/Function"
@@ -17,19 +18,19 @@ import * as React from "react"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { GroupByKind, PropertyMetricKind } from "../core/Aggregation/Aggregation.model.ts"
-import type { PropertyTypeKind } from "../core/DataType/DataType.values.ts"
+import { PropertyTypeKind } from "../core/DataType/DataType.values.ts"
+import { DecimalType, DoubleType, IntegerType, LongType } from "../core/DataType/index.ts"
 import type { ValueTypeApiName } from "../core/Identifier/Identifier.model.ts"
 import { orderable } from "../core/Ordering/Ordering.policy.ts"
 import { isValueOf } from "../core/Property/Property.behavior.ts"
-import { DecimalType, DoubleType, IntegerType, LongType } from "../core/DataType/index.ts"
+import { PropertyType } from "../core/Property/Property.model.ts"
 import { PropertyDefinition } from "../core/Property/Property.model.ts"
-import type { PropertyType } from "../core/Property/Property.model.ts"
 import type { ValueFormat } from "../core/ValueFormat/index.ts"
 import { $I } from "../internal/identity.ts"
+import { ColumnAccess } from "./Edit.ts"
 import type { FormatChoice, FormatParameters } from "./FormatChoice.ts"
 import { drawFormatted, drawTotalFormatted, printFormatted, readerSettings, rowContext } from "./Formatted.ts"
 import type { CellEntry, CellProps, Component, Kit, ValueEntry } from "./Kit.ts"
-import { ColumnAccess } from "./Edit.ts"
 import { Drawn } from "./Kit.ts"
 import { defaultLabel } from "./Label.rules.ts"
 import type { ColumnName, Metadata, Present, PropertyDescription, PropertyReader } from "./Metadata.ts"
@@ -63,7 +64,7 @@ export declare namespace Level {
    *
    * @category type-level
    */
-  export type Encoded = typeof Level.Encoded
+  export type Encoded = "Property" | "ValueType" | "DataType"
 }
 
 /**
@@ -77,10 +78,8 @@ export interface Removals {
   readonly groupings?: ReadonlyArray<GroupByKind>
 }
 
-// Only a property override's cell receives the row beside its value, and a value type's and the floor's cells receive
-// the value alone, as explorations/data-table/decisions/2026-12-04-only-an-override-reads-the-row.md says (its answer
-// restated by explorations/data-table/decisions/2026-12-04-a-format-may-read-the-sibling-it-names.md, which superseded
-// only its rejection of a sibling unit).
+// A property override cell receives the row. Value-type and floor cells receive the value; a format rule can also
+// read the sibling it names.
 /**
  * What an override's cell receives: its value, its property, and the whole row, typed.
  *
@@ -133,20 +132,17 @@ export interface Override<Row, A> {
  */
 export type ColumnProblem = Data.TaggedEnum<{
   /** The property names a value type the kit has on another data type: the floor drew it instead. */
-  ValueTypeOnOtherDataType: {
+  readonly ValueTypeOnOtherDataType: {
     readonly identity: ValueTypeApiName
     readonly entry: PropertyTypeKind
     readonly property: PropertyTypeKind
   }
   /**
    * The column holds a value its floor cell cannot draw as its own: a value with its own value type's entry below the
-   * top (a vendor's unit cost), or a list or a group of fields inside a list or a group. That such a column is reported
-   * here, its nested value type's identity kept, is decided
-   * (explorations/data-table/decisions/2026-12-04-a-nested-value-keeps-its-identity-and-is-reported.md). PROVISIONAL:
-   * how a nested value is drawn is not; that decision leaves it to the cells' step, and until then the floor draws it
-   * as a count, never bare (its column problem says why), or as "not shown". Not asked yet.
+   * top (a vendor’s unit cost), or a list or group of fields inside a list or group. The report keeps the nested
+   * identity. The floor draws such values as a count or as "not shown".
    */
-  NestedNotDrawn: { readonly path: ReadonlyArray<string> }
+  readonly NestedNotDrawn: { readonly path: ReadonlyArray<string> }
 }>
 
 /**
@@ -180,16 +176,25 @@ export interface ResolvedColumn<Row> {
    * Draws the row's value through a chosen rule instead of the column's own drawing: absence and a value not of the
    * column's type are said as `draw` says them; the rule's refusal is `Refused`.
    */
-  readonly drawAs: (row: Row, rule: ValueFormat) => Drawn
+  readonly drawAs: {
+    (rule: ValueFormat): (row: Row) => Drawn
+    (row: Row, rule: ValueFormat): Drawn
+  }
   /** The row's value printed by a rule, for the Format menu's preview: none when blank, not its own, or refused. */
-  readonly previewAs: (row: Row, rule: ValueFormat) => O.Option<string>
+  readonly previewAs: {
+    (rule: ValueFormat): (row: Row) => O.Option<string>
+    (row: Row, rule: ValueFormat): O.Option<string>
+  }
   /**
    * Draws a total worked out over the column's rows, with no row: through the rule given (the chosen format, else the
    * column's own) with every digit the value holds and its rows' one unit; with none, a value of the column's own data
    * type that its value type admits by its value type's cell, any other (an average of unit costs with six decimals, a
    * sum drawn as a whole number) by the floor of the data type it is drawn as.
    */
-  readonly drawTotal: (value: unknown, as: PropertyTypeKind, rule: O.Option<ValueFormat>, unit: O.Option<string>) => Drawn
+  readonly drawTotal: {
+    (as: PropertyTypeKind, rule: O.Option<ValueFormat>, unit: O.Option<string>): (value: unknown) => Drawn
+    (value: unknown, as: PropertyTypeKind, rule: O.Option<ValueFormat>, unit: O.Option<string>): Drawn
+  }
   /**
    * Draws one value the column holds, with no row, as its cell would: a group's heading. Through the rule given (the
    * chosen format, else the column's own) with the unit given as the sibling it reads; with none, by the cell `draw`
@@ -197,7 +202,10 @@ export interface ResolvedColumn<Row> {
    * stand in (a code reads in its owner's words), else the value type's cell or the floor's. Blank and a value not of
    * the column's own are said as `draw` says them.
    */
-  readonly drawValue: (value: unknown, rule: O.Option<ValueFormat>, unit: O.Option<string>) => Drawn
+  readonly drawValue: {
+    (rule: O.Option<ValueFormat>, unit: O.Option<string>): (value: unknown) => Drawn
+    (value: unknown, rule: O.Option<ValueFormat>, unit: O.Option<string>): Drawn
+  }
   /**
    * The column's format choices, its catalogue, which the Format menu lists and an address's choice is read against;
    * set by the table, which knows the column's siblings.
@@ -218,15 +226,18 @@ export interface ResolvedColumn<Row> {
 }
 
 // The first place inside a column's type that the floor's list or fields cell cannot draw as its own, by path.
-const nestedNotDrawn = (kit: Kit, type: PropertyType, path: ReadonlyArray<string>): O.Option<ReadonlyArray<string>> => {
+const nestedNotDrawn: {
+  (type: PropertyType, path: ReadonlyArray<string>): (kit: Kit) => O.Option<ReadonlyArray<string>>
+  (kit: Kit, type: PropertyType, path: ReadonlyArray<string>): O.Option<ReadonlyArray<string>>
+} = dual(3, (kit: Kit, type: PropertyType, path: ReadonlyArray<string>): O.Option<ReadonlyArray<string>> => {
   const entryOf = (identity: O.Option<ValueTypeApiName>) =>
     O.flatMap(identity, (found) => HashMap.get(kit.byValueType, found))
-  const container = (inner: PropertyType) => inner.type === "Array" || inner.type === "Struct"
-  return type.type === "Array"
+  const container = (inner: PropertyType) => PropertyType.isAnyOf(["Array", "Struct"])(inner)
+  return PropertyType.guards.Array(type)
     ? type.elementValueTypeApiName.pipe(entryOf, O.isSome) || container(type.elementType)
       ? O.some(A.append(path, "[]"))
       : nestedNotDrawn(kit, type.elementType, A.append(path, "[]"))
-    : type.type === "Struct"
+    : PropertyType.guards.Struct(type)
       ? A.findFirst(type.fields, (field) => {
           const at = A.append(path, field.apiName)
           return field.valueTypeApiName.pipe(entryOf, O.isSome) || container(field.dataType)
@@ -234,38 +245,65 @@ const nestedNotDrawn = (kit: Kit, type: PropertyType, path: ReadonlyArray<string
             : nestedNotDrawn(kit, field.dataType, at)
         })
       : O.none()
-}
+})
 
-const removing = <N extends string>(names: ReadonlyArray<N>, removed: ReadonlyArray<N> | undefined): Array<N> => {
-  const gone = O.getOrElse(O.fromUndefinedOr(removed), (): ReadonlyArray<N> => [])
-  return A.filter(names, (name) => !A.contains(gone, name))
-}
+const removing: {
+  <N extends string>(removed: ReadonlyArray<N> | undefined): (names: ReadonlyArray<N>) => Array<N>
+  <N extends string>(names: ReadonlyArray<N>, removed: ReadonlyArray<N> | undefined): Array<N>
+} = dual(2, <N extends string>(names: ReadonlyArray<N>, removed: ReadonlyArray<N> | undefined): Array<N> =>
+  O.match(O.fromUndefinedOr(removed), {
+    onNone: () => A.copy(names),
+    onSome: (gone) => A.filter(names, (name) => !A.contains(gone, name))
+  })
+)
 
 // The data types a total is drawn as when it is not the column's own (a sum of bytes is a whole number, an average a
 // decimal, a sum of floats a double): the floor's cell of that type holds the value to it.
-const drawnAs = (as: PropertyTypeKind): O.Option<PropertyType> => {
-  switch (as) {
-    case "Integer":
-      return O.some(IntegerType.make({}))
-    case "Long":
-      return O.some(LongType.make({}))
-    case "Decimal":
-      return O.some(DecimalType.make({}))
-    case "Double":
-      return O.some(DoubleType.make({}))
-    default:
-      return O.none()
-  }
+const drawnAs = (as: PropertyTypeKind): O.Option<PropertyType> =>
+  PropertyTypeKind.matchOrElse(
+    as,
+    {
+      Integer: () => IntegerType.makeOption({}),
+      Long: () => LongType.makeOption({}),
+      Decimal: () => DecimalType.makeOption({}),
+      Double: () => DoubleType.makeOption({})
+    },
+    O.none
+  )
+
+const entryFor: {
+  (definition: PropertyDefinition): (kit: Kit) => O.Option<ValueEntry>
+  (kit: Kit, definition: PropertyDefinition): O.Option<ValueEntry>
+} = dual(2, (kit: Kit, definition: PropertyDefinition): O.Option<ValueEntry> =>
+  O.flatMap(definition.valueTypeApiName, (identity) => HashMap.get(kit.byValueType, identity))
+)
+
+const matchingType: {
+  (tag: PropertyTypeKind): (entry: O.Option<ValueEntry>) => O.Option<ValueEntry>
+  (entry: O.Option<ValueEntry>, tag: PropertyTypeKind): O.Option<ValueEntry>
+} = dual(2, (entry: O.Option<ValueEntry>, tag: PropertyTypeKind): O.Option<ValueEntry> =>
+  O.filter(entry, (found) => found.type.dataType === tag)
+)
+
+// The offers a column inherits, with the level that gave them: its value type's own where its entry gives some, else
+// its data type's floor, which offers for every data type.
+interface Inherited {
+  readonly level: Level
+  readonly offers: Offers
 }
 
-const entryFor = (kit: Kit, definition: PropertyDefinition): O.Option<ValueEntry> =>
-  O.flatMap(definition.valueTypeApiName, (identity) => HashMap.get(kit.byValueType, identity))
-
-const matchingType = (entry: O.Option<ValueEntry>, tag: PropertyTypeKind): O.Option<ValueEntry> =>
-  O.filter(entry, (found) => found.type.dataType === tag)
-
-const offersFrom = (kit: Kit, tag: PropertyTypeKind, entry: O.Option<ValueEntry>): Offers =>
-  entry.pipe(O.flatMap(found => found.offers), O.getOrElse(() => kit.offersByDataType(tag)))
+const inheritFrom: {
+  (tag: PropertyTypeKind, entry: O.Option<ValueEntry>): (kit: Kit) => Inherited
+  (kit: Kit, tag: PropertyTypeKind, entry: O.Option<ValueEntry>): Inherited
+} = dual(3, (kit: Kit, tag: PropertyTypeKind, entry: O.Option<ValueEntry>): Inherited =>
+  entry.pipe(
+    O.flatMap((found) => found.offers),
+    O.match({
+      onNone: (): Inherited => ({ level: Level.Enum.DataType, offers: kit.offersByDataType(tag) }),
+      onSome: (offers): Inherited => ({ level: Level.Enum.ValueType, offers })
+    })
+  )
+)
 
 /**
  * The offers a property inherits before a column takes any of them away.
@@ -277,7 +315,7 @@ export const inheritedOffers: {
   (kit: Kit, definition: PropertyDefinition): Offers
 } = dual(2, (kit: Kit, definition: PropertyDefinition): Offers => {
   const tag = definition.dataType.type
-  return offersFrom(kit, tag, matchingType(entryFor(kit, definition), tag))
+  return inheritFrom(kit, tag, matchingType(entryFor(kit, definition), tag)).offers
 })
 
 /**
@@ -300,10 +338,10 @@ export const resolveReader: {
   <Row, A>(kit: Kit, reader: PropertyReader<Row, A>, override: Override<Row, A>): ResolvedColumn<Row>
 } = dual(3, <Row, A>(kit: Kit, reader: PropertyReader<Row, A>, override: Override<Row, A>): ResolvedColumn<Row> => {
   const property: PropertyDescription = { name: reader.name, definition: reader.definition }
-  const cell = override.cell
+  const cell = O.fromUndefinedOr(override.cell)
   const named = O.fromUndefinedOr(override.named)
   // The column's own cell, written on the screen or named in the kit: the property level, which reads its row.
-  const drawsItself = cell !== undefined || O.isSome(named)
+  const drawsItself = O.isSome(cell) || O.isSome(named)
   const tag = property.definition.dataType.type
   const found = entryFor(kit, property.definition)
   const byType = matchingType(found, tag)
@@ -313,24 +351,36 @@ export const resolveReader: {
       onSome: (entry) =>
         entry.type.dataType === tag
           ? []
-          : property.definition.valueTypeApiName.pipe(O.toArray, A.map(identity => ColumnProblem.ValueTypeOnOtherDataType({ identity, entry: entry.type.dataType, property: tag })))
+          : property.definition.valueTypeApiName.pipe(
+              O.toArray,
+              A.map((identity) =>
+                ColumnProblem.ValueTypeOnOtherDataType({ identity, entry: entry.type.dataType, property: tag })
+              )
+            )
     }),
     // A nested value the floor cannot draw is a problem only when the floor draws it: a property's own cell, written
     // or named, draws the whole value itself.
     !drawsItself
-      ? nestedNotDrawn(kit, property.definition.dataType, [property.name]).pipe(O.toArray, A.map(path => ColumnProblem.NestedNotDrawn({ path })))
+      ? nestedNotDrawn(kit, property.definition.dataType, [property.name]).pipe(
+          O.toArray,
+          A.map((path) => ColumnProblem.NestedNotDrawn({ path }))
+        )
       : []
   )
-  const typeOffers = O.flatMap(byType, (entry) => entry.offers)
-  const lower = offersFrom(kit, tag, byType)
+  const inherited = inheritFrom(kit, tag, byType)
+  const lower = inherited.offers
   const required = property.definition.presence === "Required"
   // The column's own values: of its data type, and one of its codes where the property lists them (a literal union
   // such as the category). The reader gives `A` only for such a value, so a value this admits is read as `A`; a typed
   // operand that is not a code ("Foo", "raw-materials") is not, and gets no owner's words.
   const ofItsType = isValueOf(property.definition.dataType)
   // A list of codes holds codes only.
-  const isCode = (codes: ReadonlyArray<string>, value: unknown): boolean =>
+  const isCode: {
+    (value: unknown): (codes: ReadonlyArray<string>) => boolean
+    (codes: ReadonlyArray<string>, value: unknown): boolean
+  } = dual(2, (codes: ReadonlyArray<string>, value: unknown): boolean =>
     A.isArray(value) ? A.every(value, (element) => isCode(codes, element)) : A.some(codes, (code) => code === value)
+  )
   const isOwn = (value: unknown): boolean =>
     ofItsType(value) &&
     O.match(property.definition.options, { onNone: () => true, onSome: (codes) => isCode(codes, value) })
@@ -352,41 +402,66 @@ export const resolveReader: {
         (value: unknown): O.Option<string> =>
           isHeld(value) ? O.some(say(value)) : O.none()
     ),
-    named.pipe(O.flatMap(entry => entry.words), O.map(ofOwn)),
-    byType.pipe(O.flatMap(entry => entry.words), O.map(ofOwn)),
+    named.pipe(
+      O.flatMap((entry) => entry.words),
+      O.map(ofOwn)
+    ),
+    byType.pipe(
+      O.flatMap((entry) => entry.words),
+      O.map(ofOwn)
+    ),
     kit.wordsByDataType(tag)
   ])
   const format = O.fromUndefinedOr(override.format)
   // Absence and a blank value are said alike whatever draws the value. The value is the table's (`value`): a held value
   // its value type reads (a catalog day held as an instant) is drawn as what it reads as.
-  const present = (row: Row, drawValue: (value: unknown) => Drawn): Drawn =>
+  const present: {
+    (drawValue: (value: unknown) => Drawn): (row: Row) => Drawn
+    (row: Row, drawValue: (value: unknown) => Drawn): Drawn
+  } = dual(2, (row: Row, drawValue: (value: unknown) => Drawn): Drawn =>
     O.match(reader.value(row), {
       onNone: () => (required ? Drawn.Missing() : Drawn.Blank()),
       onSome: (value) => (isBlank(O.some(value)) ? Drawn.Blank() : drawValue(value))
     })
-  const drawAs = (row: Row, rule: ValueFormat): Drawn =>
+  )
+  const drawAs: {
+    (rule: ValueFormat): (row: Row) => Drawn
+    (row: Row, rule: ValueFormat): Drawn
+  } = dual(2, (row: Row, rule: ValueFormat): Drawn =>
     present(row, (value) =>
       isOwn(value)
         ? drawFormatted({ tag, value }, rule, rowContext(row, readerSettings()))
         : Drawn.Mismatch({ expected: tag })
     )
-  const previewAs = (row: Row, rule: ValueFormat): O.Option<string> =>
-    reader.value(row).pipe(O.filter(value => !isBlank(O.some(value)) && isOwn(value)), O.flatMap(value => Result.getSuccess(printFormatted({ tag, value }, rule, rowContext(row, readerSettings())))))
+  )
+  const previewAs: {
+    (rule: ValueFormat): (row: Row) => O.Option<string>
+    (row: Row, rule: ValueFormat): O.Option<string>
+  } = dual(2, (row: Row, rule: ValueFormat): O.Option<string> =>
+    reader.value(row).pipe(
+      O.filter((value) => !isBlank(O.some(value)) && isOwn(value)),
+      O.flatMap((value) => Result.getSuccess(printFormatted({ tag, value }, rule, rowContext(row, readerSettings()))))
+    )
+  )
   // An override's cell reads the row as it is held (`get`), once the table's reading of it is of the column's type; a
   // named cell draws the table's value, and reads of the row only the fields it declares.
   const draw = (row: Row): Drawn =>
-    cell !== undefined
-      ? present(row, (value) =>
+    O.match(cell, {
+      onSome: (render) =>
+        present(row, (value) =>
           isOwn(value)
             ? O.match(reader.get(row), {
                 onNone: () => Drawn.Mismatch({ expected: tag }),
-                onSome: (held) => Drawn.Shown({ element: React.createElement(cell, { value: held, property, row }) })
+                onSome: (held) => Drawn.Shown({ element: React.createElement(render, { value: held, property, row }) })
               })
             : Drawn.Mismatch({ expected: tag })
-        )
-      : O.match(named, {
+        ),
+      onNone: () =>
+        O.match(named, {
           onSome: (entry) =>
-            present(row, (value) => (isOwn(value) ? entry.draw(value, property, row) : Drawn.Mismatch({ expected: tag }))),
+            present(row, (value) =>
+              isOwn(value) ? entry.draw(value, property, row) : Drawn.Mismatch({ expected: tag })
+            ),
           onNone: () =>
             O.match(format, {
               onSome: (rule) => drawAs(row, rule),
@@ -399,55 +474,88 @@ export const resolveReader: {
                 )
             })
         })
-  const drawTotal = (value: unknown, as: PropertyTypeKind, rule: O.Option<ValueFormat>, unit: O.Option<string>): Drawn =>
-    rule.pipe(O.orElse(() => format), O.match({
-    onSome: found => drawTotalFormatted({ tag: as, value }, found, unit),
-    onNone: () => {
-        // The column read as the data type the total is drawn as, its name and label kept.
-        const floor = () => kit.drawByDataType(as, value, as === tag ? property : O.match(drawnAs(as), {
-            onNone: () => property,
-            onSome: dataType => ({
-                name: property.name,
-                definition: PropertyDefinition.make({ ...property.definition, dataType })
-            })
-        }));
-        return as !== tag ? floor() : O.match(byType, {
-            onNone: floor,
-            onSome: entry => {
-                const drawn = entry.draw(value, property, kit.byDataType);
-                if (drawn._tag !== "Mismatch") return drawn;
-                // A total its value type refuses: the entry's total cell, else the floor.
-                const total = entry.drawTotal(value, property);
-                return total._tag === "Mismatch" ? floor() : total;
-            }
-        });
-    }
-}))
-  const drawValue = (value: unknown, rule: O.Option<ValueFormat>, unit: O.Option<string>): Drawn =>
+    })
+  const drawTotal: {
+    (as: PropertyTypeKind, rule: O.Option<ValueFormat>, unit: O.Option<string>): (value: unknown) => Drawn
+    (value: unknown, as: PropertyTypeKind, rule: O.Option<ValueFormat>, unit: O.Option<string>): Drawn
+  } = dual(4, (value: unknown, as: PropertyTypeKind, rule: O.Option<ValueFormat>, unit: O.Option<string>): Drawn =>
+    rule.pipe(
+      O.orElse(() => format),
+      O.match({
+        onSome: (found) => drawTotalFormatted({ tag: as, value }, found, unit),
+        onNone: () => {
+          // The column read as the data type the total is drawn as, its name and label kept.
+          const floor = () =>
+            kit.drawByDataType(
+              as,
+              value,
+              as === tag
+                ? property
+                : O.match(drawnAs(as), {
+                    onNone: () => property,
+                    onSome: (dataType) => ({
+                      name: property.name,
+                      definition: PropertyDefinition.make({ ...property.definition, dataType })
+                    })
+                  })
+            )
+          return as !== tag
+            ? floor()
+            : O.match(byType, {
+                onNone: floor,
+                onSome: (entry) => {
+                  const drawn = entry.draw(value, property, kit.byDataType)
+                  if (!Drawn.$is("Mismatch")(drawn)) return drawn
+                  // A total its value type refuses: the entry's total cell, else the floor.
+                  const total = entry.drawTotal(value, property)
+                  return Drawn.$is("Mismatch")(total) ? floor() : total
+                }
+              })
+        }
+      })
+    )
+  )
+  const drawValue: {
+    (rule: O.Option<ValueFormat>, unit: O.Option<string>): (value: unknown) => Drawn
+    (value: unknown, rule: O.Option<ValueFormat>, unit: O.Option<string>): Drawn
+  } = dual(3, (value: unknown, rule: O.Option<ValueFormat>, unit: O.Option<string>): Drawn =>
     isBlank(O.some(value))
       ? Drawn.Blank()
       : !isOwn(value)
         ? Drawn.Mismatch({ expected: tag })
-        : rule.pipe(O.orElse(() => format), O.match({
-    onSome: found => drawFormatted({ tag, value }, found, { ...readerSettings(), sibling: () => unit }),
-    onNone: () => {
-        // The cell the column draws with when no override's cell does: the same as `draw`.
-        const ownCell = () => O.match(byType, {
-            onNone: () => kit.drawByDataType(tag, value, property),
-            onSome: entry => entry.draw(value, property, kit.byDataType)
-        });
-        // The column's own cell may read the row, so its words stand in for it (a code reads in its owner's words).
-        return !drawsItself ? ownCell() : words.pipe(O.flatMap(say => say(value)), O.match({
-    onSome: text => Drawn.Shown({ element: React.createElement(React.Fragment, null, text) }),
-    onNone: ownCell
-}));
-    }
-}))
+        : rule.pipe(
+            O.orElse(() => format),
+            O.match({
+              onSome: (found) => drawFormatted({ tag, value }, found, { ...readerSettings(), sibling: () => unit }),
+              onNone: () => {
+                // The cell the column draws with when no override's cell does: the same as `draw`.
+                const ownCell = () =>
+                  O.match(byType, {
+                    onNone: () => kit.drawByDataType(tag, value, property),
+                    onSome: (entry) => entry.draw(value, property, kit.byDataType)
+                  })
+                // The column's own cell may read the row, so its words stand in for it (a code reads in its owner's words).
+                return !drawsItself
+                  ? ownCell()
+                  : words.pipe(
+                      O.flatMap((say) => say(value)),
+                      O.match({
+                        onSome: (text) => Drawn.Shown({ element: React.createElement(React.Fragment, null, text) }),
+                        onNone: ownCell
+                      })
+                    )
+              }
+            })
+          )
+  )
+  // The labels a column may have, first wins: its own, the property's title, and its name in sentence case, always.
+  const labels = A.append(
+    A.getSomes([O.fromUndefinedOr(override.label), property.definition.displayName]),
+    defaultLabel(property.name)
+  )
   return {
     property,
-    label: O.getOrElse(O.fromUndefinedOr(override.label), () =>
-      O.getOrElse(property.definition.displayName, () => defaultLabel(property.name))
-    ),
+    label: A.headNonEmpty(labels),
     access: override.edit === true ? ColumnAccess.Enum.Edits : ColumnAccess.Enum.Reads,
     draw,
     format,
@@ -471,8 +579,8 @@ export const resolveReader: {
     sortable: orderable[tag],
     from: {
       // A value type made known without an entry is drawn by the floor's cell (through its schema's guard).
-      cell: drawsItself || O.isSome(format) ? "Property" : O.isSome(typeOffers) ? "ValueType" : "DataType",
-      offers: override.without !== undefined ? "Property" : O.isSome(typeOffers) ? "ValueType" : "DataType"
+      cell: drawsItself || O.isSome(format) ? Level.Enum.Property : inherited.level,
+      offers: O.isSome(O.fromUndefinedOr(override.without)) ? Level.Enum.Property : inherited.level
     },
     problems
   }
@@ -502,5 +610,5 @@ export const resolve: {
     metadata: Metadata<Row>,
     name: K,
     override: Override<Row, Present<Row[K]>>
-  ): ResolvedColumn<Row> => resolveReader(kit, metadata.properties[name], override)
+  ): ResolvedColumn<Row> => resolveReader(kit, metadata.property(name), override)
 )

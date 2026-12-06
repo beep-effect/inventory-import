@@ -19,6 +19,8 @@ import * as Schedule from "effect/Schedule"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
@@ -45,7 +47,12 @@ class Ledger extends S.Opaque<Ledger, { readonly brand: unique symbol }>()(
   }).pipe($I.annotate("Ledger", { description: "One package's acknowledged documentation fingerprints" }))
 ) {}
 
-const LedgerJson = S.fromJsonString(Ledger, { space: 2 })
+const LedgerJson = S.fromJsonString(Ledger, { space: 2 }).pipe(
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema),
+    encodeEffect: S.encodeEffect(schema)
+  }))
+)
 const byId: Order.Order<readonly [string, string]> = Order.mapInput(Order.String, ([id]) => id)
 const encoder = new TextEncoder()
 
@@ -310,7 +317,7 @@ const openLedger = Effect.fn("Docs.openLedger")(function* (input: {
 }): Effect.fn.Return<{ readonly original: string; readonly ledger: LedgerState }, RepoError, Repo> {
   const repo = yield* Repo
   const original = yield* repo.text(input.file)
-  const ledger = yield* S.decodeEffect(LedgerJson)(original).pipe(
+  const ledger = yield* LedgerJson.decodeEffect(original).pipe(
     Effect.mapError((cause) => RepoError.make({ path: input.output, message: cause.message }))
   )
   return { original, ledger }
@@ -391,7 +398,7 @@ const ledgerText = Effect.fn("Docs.ledgerText")(function* (input: {
   )
   const unchanged = S.toEquivalence(Ledger.fields.exports)(ledger.exports, data)
   const keepBase = input.exists && unchanged && !A.some(current, (row) => row.acknowledged)
-  const encoded = yield* S.encodeEffect(LedgerJson)(
+  const encoded = yield* LedgerJson.encodeEffect(
     Ledger.make({ base: keepBase ? ledger.base : input.head, exports: data })
   ).pipe(Effect.mapError((cause) => RepoError.make({ path: input.output, message: cause.message })))
   return `${encoded}\n`
@@ -475,8 +482,7 @@ export const stalePackage = Effect.fn("Docs.stalePackage")(function* (
   const fs = yield* FileSystem.FileSystem
   const directory = repo.join(repo.root, input.pkg.dir, ".data", "docs")
   const lock = repo.join(directory, "review.lock")
-  const unreadable = (cause: { readonly message: string }) => RepoError.make({ path: lock, message: cause.message })
-  yield* fs.makeDirectory(directory, { recursive: true }).pipe(Effect.mapError(unreadable))
+  yield* fs.makeDirectory(directory, { recursive: true }).pipe(Effect.mapError(RepoError.fromPathError(lock)))
   return yield* Effect.acquireUseRelease(
     fs.makeDirectory(lock).pipe(
       Effect.retry({
@@ -484,7 +490,7 @@ export const stalePackage = Effect.fn("Docs.stalePackage")(function* (
         times: 600,
         schedule: Schedule.spaced("100 millis")
       }),
-      Effect.mapError(unreadable)
+      Effect.mapError(RepoError.fromPathError(lock))
     ),
     () => readQueue(input),
     () =>
