@@ -12,11 +12,19 @@ import * as HashSet from "effect/HashSet"
 import * as Iterable from "effect/Iterable"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
-import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 
 import type { Node } from "./tryCode.ts"
-import { children, child as field, identifierName, nodes, preorder, syntaxNodeTypes } from "./tryCode.ts"
+import {
+  children,
+  child as field,
+  identifierName,
+  memberProperty,
+  nodes,
+  preorder,
+  syntaxNodeTypes,
+  textOf
+} from "./tryCode.ts"
 
 /**
  * Read the child nodes in an array-valued property, ignoring non-node elements.
@@ -217,29 +225,6 @@ export const localNamedExports = (input: {
 }
 
 /**
- * The text a node writes out: a string, or a template with nothing put into it.
- *
- * @category getters
- */
-export const textOf = (node: Node): O.Option<string> => {
-  if (node.type === syntaxNodeTypes.Literal) return O.liftPredicate(node["value"], P.isString)
-  if (node.type !== "TemplateLiteral" || !A.isReadonlyArrayEmpty(list(node, "expressions"))) return O.none()
-  return O.flatMap(A.head(list(node, "quasis")), (quasi) =>
-    P.isObject(quasi["value"]) && P.isString(quasi["value"]["cooked"]) ? O.some(quasi["value"]["cooked"]) : O.none()
-  )
-}
-
-/**
- * A member's name, after a dot or in brackets as a string.
- *
- * @category getters
- */
-export const propertyOf = (member: Node): O.Option<string> =>
-  O.flatMap(field(member, "property"), (property) =>
-    member["computed"] === true ? textOf(property) : identifierName(property)
-  )
-
-/**
  * `object.property` with the object a bare identifier: both names.
  *
  * @category getters
@@ -249,7 +234,7 @@ export const memberNames = (node: Node): O.Option<{ readonly object: string; rea
   if (member.type !== "MemberExpression") return O.none()
   return bareAt(member, "object").pipe(
     O.flatMap(identifierName),
-    O.flatMap((object) => O.map(propertyOf(member), (property) => ({ object, property })))
+    O.flatMap((object) => O.map(memberProperty(member), (property) => ({ object, property })))
   )
 }
 
@@ -500,7 +485,7 @@ export const bindingsOf = (program: Node) => {
     const at = resolve(node)
     const pick = HashMap.get(picked, at)
     const receiver = O.isSome(pick) ? O.some(pick.value.object) : bareAt(at, "object")
-    const property = O.isSome(pick) ? O.some(pick.value.property) : propertyOf(at)
+    const property = O.isSome(pick) ? O.some(pick.value.property) : memberProperty(at)
     return O.all({ object: O.flatMap(receiver, unboundName), property })
   }
   return { resolve, unboundName, member }

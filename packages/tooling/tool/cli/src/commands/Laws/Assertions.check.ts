@@ -85,7 +85,7 @@ import {
 } from "./internal/ledger.ts"
 import { ledgerSaidCase, silencedCase } from "./internal/listed.ts"
 import type { Node } from "./internal/tryCode.ts"
-import { children, isNode, parsedAs, syntaxNodeTypes } from "./internal/tryCode.ts"
+import { children, isNode, namespaceImports, parsedAs, syntaxNodeTypes } from "./internal/tryCode.ts"
 
 /**
  * The configuration oxlint runs the ban with, from the root.
@@ -422,7 +422,8 @@ export const castUses = (input: { readonly file: string; readonly source: string
   const read = parsedAs(input)
   if (O.isNone(read.program)) return []
   const { nodes, parents } = walked(read.program.value)
-  const namespaces = A.flatMap(nodes, functionNamespaces)
+  // The names the file gives effect/Function as a namespace (`import * as F`).
+  const namespaces = namespaceImports(A.filter(nodes, fromFunction))
   const found = A.filter(
     nodes,
     (node) => reachesCastDirectly(node, parents.get(node)) || reachesCastThrough(node, namespaces)
@@ -433,14 +434,6 @@ export const castUses = (input: { readonly file: string; readonly source: string
 const isCast = (node: unknown): boolean => O.contains(nameOf(node), "cast")
 
 const fromFunction = (node: Node): boolean => isNode(node["source"]) && isFunctionModule(node["source"]["value"])
-
-/** The names a file gives effect/Function as a namespace (`import * as F`). */
-const functionNamespaces = (node: Node): ReadonlyArray<string> =>
-  node.type === "ImportDeclaration" && fromFunction(node)
-    ? A.flatMap(children(node), (specifier) =>
-        specifier.type === "ImportNamespaceSpecifier" ? O.toArray(nameOf(specifier["local"])) : []
-      )
-    : []
 
 /** A named import of `cast`, under any alias, or a re-export of it, named or with `export *`. */
 const reachesCastDirectly: {

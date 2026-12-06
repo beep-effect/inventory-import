@@ -54,14 +54,21 @@ import {
   memberNames,
   ordinaryReceiver,
   propertyIn,
-  propertyOf,
   rootOf,
-  textOf,
   wrappers
 } from "./identitySyntax.ts"
 import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
-import { children, child as field, identifierName, isNode, preorder, syntaxNodeTypes } from "./tryCode.ts"
+import {
+  children,
+  child as field,
+  identifierName,
+  isNode,
+  memberProperty,
+  preorder,
+  syntaxNodeTypes,
+  textOf
+} from "./tryCode.ts"
 
 /**
  * The source, package identity and conflict information used to plan identity repairs for one file.
@@ -277,7 +284,7 @@ export const fixIdentity = (input: FixInput): FixOutput => {
       return O.exists(identifierName(at), (name) => A.contains(names, name)) ? O.some(at) : O.none()
     if (at.type !== "CallExpression") return O.none()
     return O.flatMap(bareAt(at, "callee"), (callee) =>
-      callee.type === "MemberExpression" && O.contains(propertyOf(callee), "create")
+      callee.type === "MemberExpression" && O.contains(memberProperty(callee), "create")
         ? O.flatMap(bareAt(callee, "object"), (object) => createRoot(object, names))
         : O.none()
     )
@@ -381,7 +388,7 @@ export const fixIdentity = (input: FixInput): FixOutput => {
           object.type === "CallExpression" &&
           O.exists(
             bareAt(object, "callee"),
-            (c) => c.type === "MemberExpression" && O.contains(propertyOf(c), "pipe")
+            (c) => c.type === "MemberExpression" && O.contains(memberProperty(c), "pipe")
           ) &&
           !A.isReadonlyArrayEmpty(argumentsOf(object))
       )
@@ -402,7 +409,7 @@ export const fixIdentity = (input: FixInput): FixOutput => {
       O.flatMap((member) =>
         member.type === "MemberExpression" &&
         O.exists(bareAt(member, "object"), (object) => object.start === call.start && object.end === call.end) &&
-        O.contains(propertyOf(member), "pipe")
+        O.contains(memberProperty(member), "pipe")
           ? parentOf(member)
           : O.none()
       ),
@@ -482,7 +489,7 @@ export const fixIdentity = (input: FixInput): FixOutput => {
         }
       })
     if (callee.type !== "MemberExpression") return { base: at, steps: [] }
-    const method = O.getOrElse(propertyOf(callee), () => "call")
+    const method = O.getOrElse(memberProperty(callee), () => "call")
     const object = O.getOrElse(bareAt(callee, "object"), () => callee)
     const onModule = O.exists(
       identifierName(object),
@@ -725,7 +732,7 @@ export const fixIdentity = (input: FixInput): FixOutput => {
             ]
           })
       })
-    if (O.exists(holderCallee, (c) => c.type === "MemberExpression" && O.contains(propertyOf(c), "annotate")))
+    if (O.exists(holderCallee, (c) => c.type === "MemberExpression" && O.contains(memberProperty(c), "annotate")))
       return holderCallee.pipe(
         O.flatMap((c) => field(c, "property")),
         O.match({
@@ -819,7 +826,7 @@ export const fixIdentity = (input: FixInput): FixOutput => {
     if (callee.type !== "MemberExpression") return
     const root = O.flatMap(bareAt(callee, "object"), (object) => createRoot(object, oldNames))
     if (O.isNone(root)) return
-    const verb = O.getOrElse(propertyOf(callee), () => "")
+    const verb = O.getOrElse(memberProperty(callee), () => "")
     if (verb === "create") return // A `create` the aliases did not take is left whole: the root stays, and the file with it.
     MutableHashSet.add(taken, node.start)
     return oldCall({ node, parent, callee, root: root.value, verb })
@@ -828,7 +835,7 @@ export const fixIdentity = (input: FixInput): FixOutput => {
   const isOldMake = (node: Node): boolean => {
     if (node.type !== "CallExpression") return false
     const callee = O.filter(bareAt(node, "callee"), (callee) => callee.type === "MemberExpression")
-    if (!callee.pipe(O.flatMap(propertyOf), O.contains("make"))) return false
+    if (!callee.pipe(O.flatMap(memberProperty), O.contains("make"))) return false
     return callee.pipe(
       O.flatMap(bareAt("object")),
       O.exists((object) => O.isSome(createRoot(object, oldNames)))
@@ -1300,7 +1307,7 @@ export const fixIdentity = (input: FixInput): FixOutput => {
   const methodAnnotation = (node: Node): O.Option<Node> => {
     if (node.type !== "CallExpression") return O.none()
     const callee = O.filter(bareAt(node, "callee"), (node) => node.type === "MemberExpression")
-    if (!callee.pipe(O.flatMap(propertyOf), O.contains("annotate"))) return O.none()
+    if (!callee.pipe(O.flatMap(memberProperty), O.contains("annotate"))) return O.none()
     const object = O.flatMap(callee, bareAt("object"))
     if (object.pipe(O.map(resolve), O.exists(ordinaryReceiver))) return O.none()
     if (

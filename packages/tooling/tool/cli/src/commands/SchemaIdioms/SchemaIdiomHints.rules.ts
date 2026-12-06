@@ -563,7 +563,7 @@ export const schemaIdiomHintsOfParse: {
    * ```ts
    * import { schemaIdiomHintsOfParse } from "./SchemaIdiomHints.rules.ts"
    * import * as O from "effect/Option"
-   * import { bindingNames, parseIdiomSource } from "../IdiomHook/IdiomHook.rules.ts"
+   * import { parseIdiomSource } from "../IdiomHook/IdiomHook.rules.ts"
    * import { SchemaIdiomHintInput } from "./SchemaIdiomHints.schema.ts"
    *
    * const input = SchemaIdiomHintInput.make({ file: "row.ts", text: "export const Row =", written: O.none() })
@@ -580,7 +580,7 @@ export const schemaIdiomHintsOfParse: {
    * ```ts
    * import { schemaIdiomHintsOfParse } from "./SchemaIdiomHints.rules.ts"
    * import * as O from "effect/Option"
-   * import { bindingNames, parseIdiomSource } from "../IdiomHook/IdiomHook.rules.ts"
+   * import { parseIdiomSource } from "../IdiomHook/IdiomHook.rules.ts"
    * import { SchemaIdiomHintInput } from "./SchemaIdiomHints.schema.ts"
    *
    * const input = SchemaIdiomHintInput.make({ file: "row.ts", text: "import * as S from \"effect/Schema\"; export const Row = S.Struct({ createdAt: S.DateFromString });", written: O.none() })

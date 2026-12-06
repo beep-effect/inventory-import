@@ -27,12 +27,10 @@ import {
   ordinaryReceiver,
   propertyIn,
   propertyName,
-  propertyOf,
-  rootOf,
-  textOf
+  rootOf
 } from "./identitySyntax.ts"
 import type { Node } from "./tryCode.ts"
-import { child as field, identifierName, syntaxNodeTypes } from "./tryCode.ts"
+import { child as field, identifierName, memberProperty, syntaxNodeTypes, textOf } from "./tryCode.ts"
 
 /**
  * Resolves the operation that follows a naming annotation to its defining module.
@@ -54,7 +52,7 @@ export const preservesName = (at: {
   const name =
     callee.value.type === "MemberExpression"
       ? O.isNone(entry.value.imported)
-        ? propertyOf(callee.value)
+        ? memberProperty(callee.value)
         : O.none()
       : entry.value.imported
   return O.exists(name, (verb) =>
@@ -754,7 +752,7 @@ export const slotOf: {
   }
   if (at.type === "CallExpression" && O.exists(rootOf(at), isOldComposer)) {
     const verbName = O.flatMap(bareAt(at, "callee"), (callee) =>
-      callee.type === "MemberExpression" ? propertyOf(callee) : O.none()
+      callee.type === "MemberExpression" ? memberProperty(callee) : O.none()
     )
     if (O.exists(verbName, (name) => A.contains(oldVerbs, name)))
       return {
@@ -800,7 +798,7 @@ export const stepName = (step: Node): string => {
   const at = bare(step)
   if (at.type !== "CallExpression") return at.type
   return bareAt(at, "callee").pipe(
-    O.flatMap((callee) => (callee.type === "MemberExpression" ? propertyOf(callee) : identifierName(callee))),
+    O.flatMap((callee) => (callee.type === "MemberExpression" ? memberProperty(callee) : identifierName(callee))),
     O.getOrElse(() => "call")
   )
 }
@@ -935,7 +933,7 @@ export const chainOf: {
   )
     return chainedFrom({ at, args, context }, (steps) => A.appendAll(steps, A.map(A.drop(args, 1), stepOf(context))))
   if (callee.type !== "MemberExpression") return { base: at, steps: [] }
-  const method = propertyOf(callee)
+  const method = memberProperty(callee)
   const object = O.getOrElse(bareAt(callee, "object"), () => callee)
   // A call on a module (`S.Struct(...)`) or on the composer is the base; a call on any other name steps from it.
   const onModule = O.exists(

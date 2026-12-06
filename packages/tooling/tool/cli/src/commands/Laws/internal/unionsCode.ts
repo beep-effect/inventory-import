@@ -41,11 +41,10 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../../../internal/identity.ts"
 import type { Unread } from "./budget.ts"
-import { textOf } from "./identitySyntax.ts"
 import { bare } from "./idiomsCode.ts"
 import { nodesOf } from "./shapesCode.ts"
 import type { Node } from "./tryCode.ts"
-import { identifierName, isNode, lawReadOf, nodes } from "./tryCode.ts"
+import { identifierName, isNode, lawReadOf, nodes, textOf } from "./tryCode.ts"
 
 /**
  * A discriminator compared by hand or an S.Union of structs with no toTaggedUnion

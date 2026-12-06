@@ -42,10 +42,10 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../../../internal/identity.ts"
 import { LawRead } from "./budget.ts"
-import { bare, isNamed, namespaceImports } from "./idiomsCode.ts"
+import { bare, isNamed } from "./idiomsCode.ts"
 import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
-import { child, declarationOf, isNode, lawReadOf, nameOf, nodes, syntaxNodeTypes } from "./tryCode.ts"
+import { child, declarationOf, isNode, lawReadOf, nameOf, namespaceImports, nodes, syntaxNodeTypes } from "./tryCode.ts"
 
 /**
  * What a name ending Words or Sentence breaks

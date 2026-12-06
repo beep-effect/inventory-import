@@ -63,13 +63,11 @@ import {
   memberNames,
   ordinaryReceiver,
   propertyIn,
-  propertyOf,
-  textOf,
   wrappers
 } from "./identitySyntax.ts"
 import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
-import { children, child as field, identifierName, isNode, syntaxNodeTypes } from "./tryCode.ts"
+import { children, child as field, identifierName, isNode, memberProperty, syntaxNodeTypes, textOf } from "./tryCode.ts"
 
 /**
  * Surround a name with double quotes for use in a suggested source edit.
@@ -212,7 +210,7 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
     const seen = HashSet.add(at.seen, object)
     if (object.type === "MemberExpression") {
       const inner = O.flatMap(bareAt(object, "object"), (base) =>
-        O.flatMap(propertyOf(object), (key) => memberValue({ object: base, key, seen }))
+        O.flatMap(memberProperty(object), (key) => memberValue({ object: base, key, seen }))
       )
       return O.flatMap(inner, (base) => memberValue({ object: base, key: at.key, seen }))
     }
@@ -244,7 +242,7 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
     const next = HashMap.set(reachable, value, at.name)
     if (value.type === "MemberExpression") {
       const member = O.flatMap(bareAt(value, "object"), (object) =>
-        O.flatMap(propertyOf(value), (key) => memberValue({ object, key, seen: HashSet.empty() }))
+        O.flatMap(memberProperty(value), (key) => memberValue({ object, key, seen: HashSet.empty() }))
       )
       return O.match(member, { onNone: () => next, onSome: (node) => expose(next, { node, name: at.name }) })
     }
@@ -1084,7 +1082,7 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
   // A hand-written identifier, wherever it is written: the declarations' own records are taken off later.
   const rememberAnnotation = (node: Node): void => {
     const callee = bareAt(node, "callee")
-    const verb = O.flatMap(callee, propertyOf)
+    const verb = O.flatMap(callee, memberProperty)
     if (!O.exists(verb, (key) => A.contains(["annotate", "annotateEncoded", "annotateKey"], key))) return
     const receiver = callee.pipe(O.flatMap(bareAt("object")), O.map(resolve))
     if (!O.exists(receiver, ordinaryReceiver)) markRecord(A.last(argumentsOf(node)))
@@ -1348,7 +1346,7 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
           if (above.type === "MemberExpression")
             return (
               above["computed"] !== true &&
-              O.exists(propertyOf(above), (p) => A.contains(["id", "annotate", "named"], p))
+              O.exists(memberProperty(above), (p) => A.contains(["id", "annotate", "named"], p))
             )
           if (above.type === "CallExpression")
             return (
@@ -1695,7 +1693,7 @@ const makerIn = (at: {
   const namespace = (node: Node) => O.exists(imported(node), (entry) => entry.namespace)
   return (node: Node): boolean => {
     if (node.type === "MemberExpression")
-      return O.contains(propertyOf(node), "make") && O.exists(bareAt(node, "object"), namespace)
+      return O.contains(memberProperty(node), "make") && O.exists(bareAt(node, "object"), namespace)
     if (node.type === "VariableDeclarator") {
       const id = field(node, "id")
       return (

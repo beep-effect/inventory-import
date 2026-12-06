@@ -55,10 +55,9 @@ import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
 import type { Unread } from "./budget.ts"
-import { textOf } from "./identitySyntax.ts"
 import { bare } from "./idiomsCode.ts"
 import type { Node } from "./tryCode.ts"
-import { children, identifierName, isNode, lawReadOf, nodes, sourceOf, syntaxNodeTypes } from "./tryCode.ts"
+import { children, identifierName, isNode, lawReadOf, nodes, sourceOf, syntaxNodeTypes, textOf } from "./tryCode.ts"
 
 /**
  * One member that is not PascalCase: its line, from 1, the member as written, and the word to write instead.

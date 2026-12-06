@@ -295,7 +295,60 @@ export const specifierName = (node: O.Option<Node>): string =>
       named.type === syntaxNodeTypes.Literal ? O.getOrElse(stringValueOf(named), () => "") : nameOf(named)
   })
 /**
- * A member's name: an identifier after a dot, or a string in brackets (`x["then"]`).
+ * The text a node writes out: a string, or a template with nothing put into it.
+ *
+ * **Example** (Reading a template with nothing put into it)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { textOf } from "./tryCode.ts"
+ *
+ * const quasi = { type: "TemplateElement", value: { raw: "then", cooked: "then" }, start: 1, end: 5 }
+ * textOf({ type: "TemplateLiteral", expressions: [], quasis: [quasi], start: 0, end: 6 }) // => O.some("then")
+ * ```
+ *
+ * @category getters
+ */
+export const textOf = (node: Node): O.Option<string> => {
+  if (node.type === syntaxNodeTypes.Literal) return O.liftPredicate(node["value"], P.isString)
+  if (node.type !== "TemplateLiteral" || !A.isReadonlyArrayEmpty(nodes(node["expressions"]))) return O.none()
+  return O.flatMap(A.head(nodes(node["quasis"])), (quasi) =>
+    P.isObject(quasi["value"]) && P.isString(quasi["value"]["cooked"]) ? O.some(quasi["value"]["cooked"]) : O.none()
+  )
+}
+
+/** The name a namespace specifier binds (`* as X`), or none for any other specifier. */
+const namespaceName = (specifier: Node): ReadonlyArray<string> => {
+  const local = specifier["local"]
+  return specifier.type === "ImportNamespaceSpecifier" && isNode(local) && P.isString(local["name"])
+    ? [local["name"]]
+    : []
+}
+
+/**
+ * The names a module's top-level statements bind with `import * as X from "…"`: a call on one is a module's function,
+ * never a method.
+ *
+ * **Example** (Reading the namespace a module imports)
+ *
+ * ```ts
+ * import { namespaceImports } from "./tryCode.ts"
+ *
+ * const local = { type: "Identifier", name: "A", start: 12, end: 13 }
+ * const specifier = { type: "ImportNamespaceSpecifier", local, start: 7, end: 13 }
+ * namespaceImports([{ type: "ImportDeclaration", specifiers: [specifier], start: 0, end: 34 }]) // => ["A"]
+ * ```
+ *
+ * @category getters
+ */
+export const namespaceImports = (body: ReadonlyArray<Node>): ReadonlyArray<string> =>
+  A.flatMap(body, (statement) =>
+    statement.type === "ImportDeclaration" ? A.flatMap(nodes(statement["specifiers"]), namespaceName) : []
+  )
+
+/**
+ * A member's name: an identifier after a dot, or a string or a template with nothing put into it in brackets
+ * (`x["then"]`, ``x[`then`]``).
  *
  * **Example** (Reading a property written in brackets)
  *
@@ -309,13 +362,10 @@ export const specifierName = (node: O.Option<Node>): string =>
  *
  * @category getters
  */
-export const memberProperty = (member: Node): O.Option<string> => {
-  const property = member["property"]
-  if (member["computed"] !== true) return identifierName(property)
-  return isNode(property) && property.type === syntaxNodeTypes.Literal && P.isString(property["value"])
-    ? O.some(property["value"])
-    : O.none()
-}
+export const memberProperty = (member: Node): O.Option<string> =>
+  O.flatMap(child(member, "property"), (property) =>
+    member["computed"] === true ? textOf(property) : identifierName(property)
+  )
 
 /**
  * A member's name read after a dot (`x.then`); none for a bracketed member or anything else.

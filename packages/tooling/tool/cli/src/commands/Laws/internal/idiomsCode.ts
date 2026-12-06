@@ -38,7 +38,7 @@ import { ConfigFile, TestFile, TypeScriptFile } from "../../../Text.schema.ts"
 import type { ListedSource } from "./listed.ts"
 import { nodesOf } from "./shapesCode.ts"
 import type { Node } from "./tryCode.ts"
-import { isNode, nodes, stringValueOf, syntaxNodeTypes } from "./tryCode.ts"
+import { isNode, namespaceImports, nodes, stringValueOf, syntaxNodeTypes } from "./tryCode.ts"
 import { isVendoredUi } from "./uiPackages.ts"
 
 /** What `.length` is compared with to test for emptiness: every comparison. */
@@ -307,35 +307,6 @@ const isGuards = (object: unknown): boolean =>
   object.type === "MemberExpression" &&
   object["computed"] !== true &&
   isNamed(object["property"], ["guards"])
-
-/** The name a namespace specifier binds (`* as X`), or none for any other specifier. */
-const namespaceName = (specifier: Node): ReadonlyArray<string> => {
-  const local = specifier["local"]
-  return specifier.type === "ImportNamespaceSpecifier" && isNode(local) && P.isString(local["name"])
-    ? [local["name"]]
-    : []
-}
-
-/**
- * The names a module's top-level statements bind with `import * as X from "…"`: a call on one is a module's function,
- * never a method.
- *
- * **Example** (Reading the namespace a module imports)
- *
- * ```ts
- * import { namespaceImports } from "./idiomsCode.ts"
- *
- * const local = { type: "Identifier", name: "A", start: 12, end: 13 }
- * const specifier = { type: "ImportNamespaceSpecifier", local, start: 7, end: 13 }
- * namespaceImports([{ type: "ImportDeclaration", specifiers: [specifier], start: 0, end: 34 }]) // => ["A"]
- * ```
- *
- * @category getters
- */
-export const namespaceImports = (body: ReadonlyArray<Node>): ReadonlyArray<string> =>
-  A.flatMap(body, (statement) =>
-    statement.type === "ImportDeclaration" ? A.flatMap(nodes(statement["specifiers"]), namespaceName) : []
-  )
 
 /** One comment, as `oxc-parser` gives it. */
 interface Comment {

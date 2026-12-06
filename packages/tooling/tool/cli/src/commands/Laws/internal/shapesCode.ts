@@ -60,7 +60,7 @@ import * as Str from "effect/String"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { Node } from "./tryCode.ts"
-import { children, isNode, keyedChildren, syntaxNodeTypes } from "./tryCode.ts"
+import { children, isNode, keyedChildren, namespaceImports, syntaxNodeTypes } from "./tryCode.ts"
 
 /**
  * The names a helper's parameter takes when it is the value the helper acts on.
@@ -1308,13 +1308,7 @@ export const plainHelpersNotDual = (program: Node): ReadonlyArray<number> => {
 }
 
 const namespaceOf = (input: { readonly all: ReadonlyArray<Node>; readonly module: string }): ReadonlyArray<string> =>
-  A.flatMap(input.all, (node) =>
-    node.type === "ImportDeclaration" && isNode(node["source"]) && node["source"]["value"] === input.module
-      ? A.flatMap(nodesIn(node["specifiers"]), (specifier) =>
-          specifier.type === "ImportNamespaceSpecifier" ? O.toArray(nameOf(specifier["local"])) : []
-        )
-      : []
-  )
+  namespaceImports(A.filter(input.all, (node) => isNode(node["source"]) && node["source"]["value"] === input.module))
 
 const qualifiedType = (annotation: unknown): ReadonlyArray<string> =>
   isNode(annotation) && isNode(annotation["typeAnnotation"]) && annotation["typeAnnotation"].type === "TSTypeReference"
