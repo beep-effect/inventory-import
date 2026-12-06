@@ -5,7 +5,10 @@
  * @packageDocumentation
  */
 
+import * as Cause from "effect/Cause"
+import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
+import * as Match from "effect/Match"
 import * as Tracer from "effect/Tracer"
 
 /** A recording tracer: the tracer itself, the layer that installs it, and the spans it started, oldest first. */
@@ -31,3 +34,14 @@ export const recordingTracer = (options?: { readonly onStart?: (name: string) =>
   })
   return { tracer, layer: Layer.succeed(Tracer.Tracer, tracer), spans: () => ended }
 }
+
+/**
+ * Whether a span ended because its fiber was interrupted, and for no other reason.
+ *
+ * @category predicates
+ */
+export const endedInterrupted = (span: Tracer.NativeSpan): boolean =>
+  Match.valueTags(span.status, {
+    Started: () => false,
+    Ended: ({ exit }) => Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause)
+  })

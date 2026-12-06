@@ -10,13 +10,11 @@
 import { expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
-import * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import type * as Fiber from "effect/Fiber"
 import * as Layer from "effect/Layer"
-import * as Match from "effect/Match"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -36,15 +34,8 @@ import type { RequestExports } from "../../src/server/RequestTelemetry.service.t
 import { Collector, RequestTelemetry } from "../../src/server/RequestTelemetry.service.ts"
 import { TestApp, afterAnswerInto, settingsLayer, settled, testOrigin, testSettings } from "./support/app.ts"
 import { pressed } from "./support/press.ts"
-import { recordingTracer } from "./support/spans.ts"
+import { endedInterrupted, recordingTracer } from "./support/spans.ts"
 import { upload } from "./support/upload.ts"
-
-/** Whether a span ended because its fiber was interrupted, and for no other reason. */
-const endedInterrupted = (span: Tracer.NativeSpan): boolean =>
-  Match.valueTags(span.status, {
-    Started: () => false,
-    Ended: ({ exit }) => Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause)
-  })
 
 /** A span of the model's live read of an import's rows, which its caller closes once it has answered. */
 const answeredLiveRead = (span: Tracer.NativeSpan): boolean => span.attributes.get("rpc.method") === "ImportReview"
