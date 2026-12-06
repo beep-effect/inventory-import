@@ -132,7 +132,7 @@ A decision reaching outside its own packet may name a goal, a numbered step or a
   claims, 100 sceptic verdicts), a brief read twice by critics and four decisions. Graduated to the goal
   `app-mapping-tools` (2026-12-04), not yet begun.
 
-- [change-taxonomy](change-taxonomy/README.md): names and a closed vocabulary for CI jobs, pull requests and commits,
+- [change-taxonomy](change-taxonomy/README.md) (graduated to [commit-record](../goals/commit-record/SPEC.md)): names and a closed vocabulary for CI jobs, pull requests and commits,
   so the history can be queried, fed to a knowledge base and read by a later change ontology. Opened on 2026-12-04;
   a census of `main`, two divergent runs and four decisions, answered.
 

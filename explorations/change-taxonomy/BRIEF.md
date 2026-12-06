@@ -6,8 +6,9 @@ description: A commit says where it changed in its scope and what kind of change
 
 # Brief
 
-Not signed. Written on 2026-12-05 from the nine answered decisions in [decisions](decisions/); Benjamin signs it,
-or asks for changes, by dialog.
+Signed. Benjamin said [it matches](decisions/2026-12-05-the-change-taxonomy-brief-matches.md) on 2026-12-05. It is
+written from the answered decisions in [decisions](decisions/), and graduates to
+[commit-record](../../goals/commit-record/SPEC.md).
 
 ## Problem
 
