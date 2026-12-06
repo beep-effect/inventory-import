@@ -40,7 +40,6 @@ import { createLocalJWKSet, decodeProtectedHeader, jwtVerify } from "jose"
 
 import type { SpanAttributes } from "@beep/observability/Keys"
 import * as Span from "@beep/observability/Span"
-import { UnknownValue } from "@beep/schema/Wire"
 
 import type { BetterAuthSettings } from "./BetterAuth.config.ts"
 import { BetterAuthConfigError, BetterAuthError, BetterAuthInvariant } from "./BetterAuth.errors.ts"
@@ -50,6 +49,7 @@ import {
   AuthEndpoint,
   AuthSecret,
   RoutePath,
+  StoredSigningKey,
   authSessionOf,
   resolveAuthSecret
 } from "./BetterAuth.schema.ts"
@@ -172,8 +172,8 @@ const endpointTemplate: {
 )
 
 export type McpBearerVerdict = Data.TaggedEnum<{
-  Verified: { readonly claims: Readonly<Record<string, unknown>> }
-  Rejected: { readonly response: Response }
+  readonly Verified: { readonly claims: Readonly<Record<string, unknown>> }
+  readonly Rejected: { readonly response: Response }
 }>
 
 /**
@@ -186,75 +186,46 @@ export const McpBearerVerdict = Data.taggedEnum<McpBearerVerdict>()
 /** The auth instance's stored key set and consent rows, as the MCP check reads them. */
 type GrantStore = Pick<Auth, "$context">
 
-const bearerChallenge = (status: 401 | 403): Response => {
-  const body = O.getOrElse(
-    UnknownValue.FromJson.encodeOption({
-      error: status === 401 ? "invalid_token" : "insufficient_scope"
-    }),
-    () => "{}"
-  )
-  return new Response(body, {
-    status,
-    headers: { "content-type": "application/json", "www-authenticate": "Bearer" }
-  })
+/** The issuer, audience and scope a bearer token must carry. */
+interface BearerAudience {
+  readonly issuer: string
+  readonly audience: string
+  readonly scope: string
+}
+
+/** What one bearer check is asked: the token, and the issuer, audience and scope it must carry. */
+interface BearerCheck extends BearerAudience {
+  readonly token: string
+}
+
+/** Whose consent row is asked for: the user, the client and the organization it names. */
+interface ConsentQuery {
+  readonly userId: string
+  readonly clientId: string
+  readonly referenceId: string
 }
 
 const rejected = (status: 401 | 403): McpBearerVerdict =>
-  McpBearerVerdict.Rejected({ response: bearerChallenge(status) })
-
-type StoredKey = { readonly id?: string; readonly publicKey?: string; readonly expiresAt?: unknown }
-
-const expiryMillis = (expiresAt: unknown): number => {
-  if (expiresAt instanceof Date) return expiresAt.getTime()
-  if (typeof expiresAt === "string") return Date.parse(expiresAt)
-  return Number.NaN
-}
-
-const readJson = (text: string): O.Option<unknown> => UnknownValue.FromJson.decodeOption(text)
-
-const asJwk = (value: unknown): O.Option<Record<string, unknown>> =>
-  typeof value === "object" && value !== null ? O.some(value as Record<string, unknown>) : O.none()
-
-const withKid = (jwk: Record<string, unknown>, id: string | undefined): Record<string, unknown> =>
-  typeof jwk.kid === "string" ? jwk : { ...jwk, kid: id }
-
-const publicJwk = (row: StoredKey): O.Option<Record<string, unknown>> => {
-  if (typeof row.publicKey !== "string") return O.none()
-  return readJson(row.publicKey).pipe(
-    O.flatMap(asJwk),
-    O.map((jwk) => withKid(jwk, row.id))
-  )
-}
-
-const liveKey = (row: StoredKey, now: number): O.Option<Record<string, unknown>> => {
-  const expires = expiryMillis(row.expiresAt)
-  if (!Number.isNaN(expires) && expires <= now) return O.none()
-  return publicJwk(row)
-}
-
-const storedKeys = (rows: ReadonlyArray<StoredKey>, now: number): ReadonlyArray<Record<string, unknown>> =>
-  A.flatMap(rows, (row) => {
-    const key = liveKey(row, now)
-    return O.isNone(key) ? A.empty<Record<string, unknown>>() : [key.value]
+  McpBearerVerdict.Rejected({
+    response: Response.json(
+      { error: status === 401 ? "invalid_token" : "insufficient_scope" },
+      { status, headers: { "www-authenticate": "Bearer" } }
+    )
   })
+
+const readStoredKey = S.decodeUnknownOption(StoredSigningKey)
 
 const decodeHeader = O.liftThrowable(decodeProtectedHeader)
 
-const isAccessToken = (token: string): boolean =>
-  decodeHeader(token).pipe(
-    O.map((header) => header.typ === "at+jwt"),
-    O.getOrElse(() => false)
+const isAccessToken = (token: string): boolean => O.exists(decodeHeader(token), (header) => header.typ === "at+jwt")
+
+const bearerPattern = /^bearer +(\S+) *$/i
+
+const bearerToken = (request: Request): O.Option<string> =>
+  O.fromNullishOr(request.headers.get("authorization")).pipe(
+    O.flatMap((header) => O.fromNullishOr(bearerPattern.exec(header))),
+    O.flatMap((match) => O.fromNullishOr(match[1]))
   )
-
-const grantsScope = (scope: unknown, required: string): boolean =>
-  typeof scope === "string" && A.contains(Str.split(" ")(scope), required)
-
-const bearerToken = (request: Request): O.Option<string> => {
-  const header = O.getOrElse(O.fromNullishOr(request.headers.get("authorization")), () => "")
-  if (!Str.startsWith("bearer ")(Str.toLowerCase(header))) return O.none()
-  const token = Str.trim(Str.slice(header, "bearer ".length))
-  return Str.isEmpty(token) ? O.none() : O.some(token)
-}
 
 /**
  * Verifies one bearer access token against the auth instance's key set: signature, issuer, audience, expiry, the
@@ -262,67 +233,79 @@ const bearerToken = (request: Request): O.Option<string> => {
  *
  * @category programs
  */
-export const verifyMcpAccessToken = Effect.fn("BetterAuth.verifyMcpAccessToken")(function* (
-  auth: GrantStore,
-  token: string,
-  options: { readonly issuer: string; readonly audience: string; readonly scope: string }
-): Effect.fn.Return<McpBearerVerdict, BetterAuthError> {
-  if (!isAccessToken(token)) return rejected(401)
-  const context = yield* Effect.tryPromise({
-    try: () => auth.$context,
-    catch: BetterAuthError.fromOperationError("Handle")
+export const verifyMcpAccessToken: {
+  (check: BearerCheck): (self: GrantStore) => Effect.Effect<McpBearerVerdict, BetterAuthError>
+  (self: GrantStore, check: BearerCheck): Effect.Effect<McpBearerVerdict, BetterAuthError>
+} = dual(
+  2,
+  Effect.fn("BetterAuth.verifyMcpAccessToken")(function* (
+    self: GrantStore,
+    check: BearerCheck
+  ): Effect.fn.Return<McpBearerVerdict, BetterAuthError> {
+    if (!isAccessToken(check.token)) return rejected(401)
+    const context = yield* Effect.tryPromise({
+      try: () => self.$context,
+      catch: BetterAuthError.fromOperationError("Handle")
+    })
+    const rows = yield* Effect.tryPromise({
+      try: () => context.adapter.findMany<unknown>({ model: "jwks" }),
+      catch: BetterAuthError.fromOperationError("Handle")
+    })
+    const now = yield* DateTime.now
+    const keys = A.filterMap(
+      rows,
+      Filter.fromPredicateOption((row: unknown) =>
+        readStoredKey(row).pipe(
+          O.filter((key) => O.match(key.expiresAt, { onNone: () => true, onSome: DateTime.isGreaterThan(now) })),
+          O.map((key) => ({ ...key.publicKey, kid: key.id }))
+        )
+      )
+    )
+    const verified = yield* Effect.tryPromise({
+      try: () =>
+        jwtVerify(check.token, createLocalJWKSet({ keys }), { issuer: check.issuer, audience: check.audience }),
+      catch: () => "unverified"
+    }).pipe(Effect.option)
+    if (O.isNone(verified)) return rejected(401)
+    const { scope } = verified.value.payload
+    if (!P.isString(scope) || !A.contains(Str.split(" ")(scope), check.scope)) return rejected(403)
+    return McpBearerVerdict.Verified({ claims: { ...verified.value.payload } })
   })
-  const rows = yield* Effect.tryPromise({
-    try: () => context.adapter.findMany<StoredKey>({ model: "jwks" }),
-    catch: BetterAuthError.fromOperationError("Handle")
-  })
-  const instant = yield* DateTime.now
-  const now = DateTime.toEpochMillis(instant)
-  const keys = storedKeys(
-    O.getOrElse(O.fromNullishOr(rows), () => A.empty<StoredKey>()),
-    now
-  )
-  if (keys.length === 0) return rejected(401)
-  const verified = yield* Effect.tryPromise({
-    try: () =>
-      jwtVerify(token, createLocalJWKSet({ keys: keys as never }), {
-        issuer: options.issuer,
-        audience: options.audience
-      }),
-    catch: () => "unverified"
-  }).pipe(Effect.option)
-  if (O.isNone(verified)) return rejected(401)
-  if (!grantsScope(verified.value.payload.scope, options.scope)) return rejected(403)
-  return McpBearerVerdict.Verified({ claims: { ...verified.value.payload } })
-})
+)
 
 /**
  * Whether a consent row still ties this user, client and organization together.
  *
  * @category predicates
  */
-export const oauthConsentStands = Effect.fn("BetterAuth.oauthConsentStands")(function* (
-  auth: GrantStore,
-  input: { readonly userId: string; readonly clientId: string; readonly referenceId: string }
-): Effect.fn.Return<boolean, BetterAuthError> {
-  const context = yield* Effect.tryPromise({
-    try: () => auth.$context,
-    catch: BetterAuthError.fromOperationError("Handle")
+export const oauthConsentStands: {
+  (query: ConsentQuery): (self: GrantStore) => Effect.Effect<boolean, BetterAuthError>
+  (self: GrantStore, query: ConsentQuery): Effect.Effect<boolean, BetterAuthError>
+} = dual(
+  2,
+  Effect.fn("BetterAuth.oauthConsentStands")(function* (
+    self: GrantStore,
+    query: ConsentQuery
+  ): Effect.fn.Return<boolean, BetterAuthError> {
+    const context = yield* Effect.tryPromise({
+      try: () => self.$context,
+      catch: BetterAuthError.fromOperationError("Handle")
+    })
+    const rows = yield* Effect.tryPromise({
+      try: () =>
+        context.adapter.findMany<unknown>({
+          model: "oauthConsent",
+          where: [
+            { field: "userId", value: query.userId },
+            { field: "clientId", value: query.clientId },
+            { field: "referenceId", value: query.referenceId }
+          ]
+        }),
+      catch: BetterAuthError.fromOperationError("Handle")
+    })
+    return A.isReadonlyArrayNonEmpty(rows)
   })
-  const rows = yield* Effect.tryPromise({
-    try: () =>
-      context.adapter.findMany<{ readonly id?: string }>({
-        model: "oauthConsent",
-        where: [
-          { field: "userId", value: input.userId },
-          { field: "clientId", value: input.clientId },
-          { field: "referenceId", value: input.referenceId }
-        ]
-      }),
-    catch: BetterAuthError.fromOperationError("Handle")
-  })
-  return A.isReadonlyArrayNonEmpty(O.fromNullishOr(rows).pipe(O.getOrElse(() => A.empty<{ readonly id?: string }>())))
-})
+)
 
 /**
  * Better Auth for one isolate: its HTTP handler, the session lookup, and the MCP bearer check when the site mounts it.
@@ -346,15 +329,11 @@ export interface BetterAuthShape {
    * instance. Absent on a test double that only reads sessions.
    */
   readonly mcpBearer?: {
-    readonly verify: (
-      request: Request,
-      options: { readonly issuer: string; readonly audience: string; readonly scope: string }
-    ) => Effect.Effect<McpBearerVerdict, BetterAuthError>
-    readonly consentStands: (input: {
-      readonly userId: string
-      readonly clientId: string
-      readonly referenceId: string
-    }) => Effect.Effect<boolean, BetterAuthError>
+    readonly verify: {
+      (options: BearerAudience): (request: Request) => Effect.Effect<McpBearerVerdict, BetterAuthError>
+      (request: Request, options: BearerAudience): Effect.Effect<McpBearerVerdict, BetterAuthError>
+    }
+    readonly consentStands: (query: ConsentQuery) => Effect.Effect<boolean, BetterAuthError>
   }
 }
 
@@ -518,13 +497,14 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
             yield* Span.note({ "auth.signed_in": O.isSome(found) })
             return found
           }, Span.outcome())
-          const mcpBearer: NonNullable<BetterAuthShape["mcpBearer"]> = {
-            verify: (request, options) =>
+          const mcpBearer: BetterAuthShape["mcpBearer"] = {
+            verify: dual(2, (request: Request, options: BearerAudience) =>
               O.match(bearerToken(request), {
                 onNone: () => Effect.succeed(rejected(401)),
-                onSome: (token) => verifyMcpAccessToken(auth as unknown as GrantStore, token, options)
-              }),
-            consentStands: (input) => oauthConsentStands(auth as unknown as GrantStore, input)
+                onSome: (token) => verifyMcpAccessToken(auth, { ...options, token })
+              })
+            ),
+            consentStands: (query) => oauthConsentStands(auth, query)
           }
           return BetterAuth.of({ publicOrigin, handle, endpoint, session, mcpBearer })
         }).pipe(Effect.withSpan("BetterAuth.layer"))
