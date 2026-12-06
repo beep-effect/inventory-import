@@ -266,7 +266,8 @@ What moved:
 - The held list's table is the package's now: `HeldTable.rules.ts` (the binding: `HeldTableBinding`, `DisplayColumn`,
   `HeldTableWords`, `openingOf`), `HeldTable.atoms.ts` (`heldTableOf`, a binding from a checked table and the atom of
   its rows: query and view kept where the definition says, opened at the page's width, rows, facets and totals from a
-  held source), `HeldTableMenus.component.tsx` and `HeldTable.component.tsx` (the frame, the toolbar, the menus, the
+  held source), `HeldLine.rules.ts` (a shown column and a body line as tagged unions), `HeldTableMenus.component.tsx` and
+  `HeldTable.component.tsx` (the frame, the toolbar, the menus, the
   totals row, the cards, the address note). The locale, the search's working state and the empty row's words come from
   the binding, not from the experiment's Items. The experiment draws its two tables with it.
 - The package no longer imports the old table: its filter menu, range filter and slider keep their own timer
