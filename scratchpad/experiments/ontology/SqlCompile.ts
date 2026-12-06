@@ -164,7 +164,7 @@ export declare namespace Table {
    */
   export interface Encoded {
     readonly name: string
-    readonly key: readonly [Column.Encoded, ...Array<Column.Encoded>]
+    readonly key: readonly [Column.Encoded, ...ReadonlyArray<Column.Encoded>]
     readonly columns: ReadonlyArray<Column.Encoded>
     readonly indexed: ReadonlyArray<string>
   }

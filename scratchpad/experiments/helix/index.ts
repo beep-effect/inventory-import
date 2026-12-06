@@ -1,3 +1,9 @@
+/**
+ * A parked helix experiment, kept as comments to read, not to run: the file exports nothing, so nothing may import it.
+ *
+ * @packageDocumentation
+ */
+
 // import * as A from "effect/Array"
 // import { dual, pipe } from "effect/Function"
 // import * as P from "effect/Predicate"

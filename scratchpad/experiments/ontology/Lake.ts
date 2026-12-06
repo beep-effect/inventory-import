@@ -276,9 +276,6 @@ export declare namespace Options {
   }
 }
 
-/** A row is made of what it was given: a number its column cannot hold is written as NULL, not refused. */
-const unchecked: S.MakeOptions = { disableChecks: true }
-
 /** A text, as a SQL literal: a single quote inside it is doubled. */
 const text = (value: string): string => `'${Str.replaceAll("'", "''")(value)}'`
 
@@ -326,8 +323,9 @@ const cellsOf: {
     onNone: () => noValue,
     onSome: (given) =>
       ValueType.match(type, {
-        integer: () => ({ ...noValue, integer: Number(given) }),
-        decimal: () => ({ ...noValue, decimal: Number(given) }),
+        // A number its column cannot hold is written as NULL, not refused.
+        integer: () => ({ ...noValue, integer: O.getOrNull(O.liftPredicate(Number(given), S.is(S.Int))) }),
+        decimal: () => ({ ...noValue, decimal: O.getOrNull(O.liftPredicate(Number(given), S.is(S.Finite))) }),
         boolean: () => ({ ...noValue, boolean: Boolean(given) }),
         string: () => ({ ...noValue, text: P.isString(given) ? given : jsonText(given) }),
         json: () => ({ ...noValue, text: jsonText(given) })
@@ -355,7 +353,7 @@ interface Said {
 }
 
 const rowOf = ({ term, individual, op, order, cells }: Said): Row =>
-  Row.make({ term, subject: asText(individual), op, ...cells, seq: order.seq, at: order.at }, unchecked)
+  Row.make({ term, subject: asText(individual), op, ...cells, seq: order.seq, at: order.at })
 
 /**
  * An ontology laid out for a lake: the rows its statements are written as, and the statements that make its table and
@@ -1058,18 +1056,15 @@ export const eventsToLayer: {
                     S.encodeUnknownEffect(JsonText)(P.isObject(encoded) ? R.remove(encoded, "_tag") : {})
                   ),
                   Effect.map((fields) => [
-                    Row.make(
-                      {
-                        term: event.tag,
-                        subject: asText(subjectOf(entry.key)),
-                        op: Op.Enum.event,
-                        ...noValue,
-                        text: fields,
-                        seq: entry.position,
-                        at: DateTime.toEpochMillis(entry.envelope.at)
-                      },
-                      unchecked
-                    )
+                    Row.make({
+                      term: event.tag,
+                      subject: asText(subjectOf(entry.key)),
+                      op: Op.Enum.event,
+                      ...noValue,
+                      text: fields,
+                      seq: entry.position,
+                      at: DateTime.toEpochMillis(entry.envelope.at)
+                    })
                   ])
                 )
             }

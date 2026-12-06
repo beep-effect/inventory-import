@@ -174,7 +174,7 @@ export declare namespace DataRange {
   export interface Encoded {
     readonly datatype: XsdDatatype.Encoded
     readonly facets?: ReadonlyArray<Facet.Encoded>
-    readonly oneOf?: readonly [Primitive.Encoded, ...Array<Primitive.Encoded>]
+    readonly oneOf?: readonly [Primitive.Encoded, ...ReadonlyArray<Primitive.Encoded>]
     readonly unstated?: ReadonlyArray<string>
   }
 }
