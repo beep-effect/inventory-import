@@ -200,7 +200,7 @@ const placesOf =
   (facts: Facts) =>
   (refused: ReadonlyArray<number>): ReadonlyArray<Place> => {
     const all = nodesOf(facts.program)
-    const classes = A.sortWith(A.filter(all, isClass), (cls) => cls.start, Num.Order)
+    const classes = A.sortWith(A.filter(all, isClass), (cls: Node) => cls.start, Num.Order)
     const standing = standsAlone({ extended: extendedNames(classes), ambient: ambientStarts(all) })
     const written = A.filter(
       classes,

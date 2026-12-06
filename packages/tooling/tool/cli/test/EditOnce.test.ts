@@ -152,13 +152,11 @@ describe("the deadline of hook edit's laws", () => {
     "says nothing once the deadline passes, and gives the answer of a stage that ends before it",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const started = yield* Deferred.make<void>()
-      const fiber = yield* started.pipe(
-        Deferred.succeed(undefined),
+      const stage: Effect.Effect<O.Option<string>> = Deferred.succeed(started, undefined).pipe(
         Effect.andThen(Effect.never),
-        Effect.as(O.some("late")),
-        withinDeadline,
-        Effect.forkChild
+        Effect.as(O.some("late"))
       )
+      const fiber = yield* stage.pipe(withinDeadline, Effect.forkChild)
       yield* Deferred.await(started)
       yield* TestClock.adjust(EDIT_HOOK_DEADLINE)
       const late = yield* Fiber.join(fiber)
@@ -192,21 +190,15 @@ const fixesOf = (specs: ReadonlyArray<ListedSpec>): EditFixes =>
   Layer.merge(SafeFixes.layerOf(specs), ImportRepairs.layerNone)
 
 /** Safe fixes that write `stageFile` while they run, as another edit would, and then give `let a = 1`. */
-const writesTheFileWhileFixing: EditFixes = Layer.merge(
-  Layer.effect(
-    SafeFixes,
-    Repo.use(Effect.succeed).pipe(
-      Effect.map((repo) => {
-        const fixFile: SafeFixesShape["fixFile"] = Effect.fn("SafeFixes.fixFile")(() =>
-          repo
-            .write(repo.join(repo.root, stageFile), "changed\n")
-            .pipe(Effect.orDie, Effect.as(leftAsIs("let a = 1\n")))
-        )
-        return SafeFixes.of({ fixFile })
-      })
+const writesTheFileWhileFixing: EditFixes = Repo.use(Effect.succeed).pipe(
+  Effect.map((repo) => {
+    const fixFile: SafeFixesShape["fixFile"] = Effect.fn("SafeFixes.fixFile")(() =>
+      repo.write(repo.join(repo.root, stageFile), "changed\n").pipe(Effect.orDie, Effect.as(leftAsIs("let a = 1\n")))
     )
-  ),
-  ImportRepairs.layerNone
+    return SafeFixes.of({ fixFile })
+  }),
+  Layer.effect(SafeFixes),
+  Layer.merge(ImportRepairs.layerNone)
 )
 
 /** What a fix that throws past the runner would throw. */
