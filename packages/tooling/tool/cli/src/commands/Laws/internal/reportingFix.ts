@@ -11,6 +11,7 @@
 
 import * as A from "effect/Array"
 import { pipe } from "effect/Function"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 
@@ -191,12 +192,15 @@ const standsAlone =
 /** The place a class is: where it stands and its body. */
 const placeOf = (cls: Node): O.Option<Place> => O.map(child(cls, "body"), (body) => ({ at: cls.start, body }))
 
-/** The classes the law refuses that the fix may write: plain, on `TaggedError`, asking Info, standing alone. */
+/**
+ * The classes the law refuses that the fix may write: plain, on `TaggedError`, asking Info, standing alone, in the
+ * order the file has them (`nodesOf` walks the last child first), so one rewrite of them all stands at the first.
+ */
 const placesOf =
   (facts: Facts) =>
   (refused: ReadonlyArray<number>): ReadonlyArray<Place> => {
     const all = nodesOf(facts.program)
-    const classes = A.filter(all, isClass)
+    const classes = A.sortWith(A.filter(all, isClass), (cls) => cls.start, Num.Order)
     const standing = standsAlone({ extended: extendedNames(classes), ambient: ambientStarts(all) })
     const written = A.filter(
       classes,
