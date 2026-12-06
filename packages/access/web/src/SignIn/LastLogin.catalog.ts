@@ -16,7 +16,9 @@ export const lastLoginBook = {
   cases: LoginMethod,
   en: {
     email: "You last signed in with a password on this browser.",
-    "email-otp": "You last signed in with an email code on this browser."
+    "email-otp": "You last signed in with an email code on this browser.",
+    google: "You last signed in with Google on this browser.",
+    microsoft: "You last signed in with Microsoft on this browser."
   },
   es: {},
   "es-MX": {}
