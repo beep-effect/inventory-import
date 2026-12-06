@@ -574,9 +574,8 @@ layer(NodeServices.layer)("a read rule that lists the operations it allows", (it
   > {
     const fs = yield* FileSystem.FileSystem
     const paths = yield* Path.Path
-    const policy = yield* S.decodeEffect(S.fromJsonString(Target))(
-      yield* fs.readFileString(paths.join(import.meta.dirname, "..", "targets", file))
-    )
+    const text = yield* fs.readFileString(paths.join(import.meta.dirname, "..", "targets", file))
+    const policy = yield* S.decodeEffect(S.fromJsonString(Target))(text)
     return (body: string, changes: Partial<GuardRequest>) =>
       reasonOf(
         guard({
@@ -595,45 +594,54 @@ layer(NodeServices.layer)("a read rule that lists the operations it allows", (it
   const signInBrowser = { writesHeld: true, signingIn: true }
   const recording = {}
   it.effect("passes a query tag, from the sign-in browser and while recording", () =>
-    Effect.forEach(ownTargets, (file) =>
-      Effect.map(member(file), (send) => {
-        const query = memberLine({
-          _tag: "Request",
-          id: 0,
-          tag: "ImportReview",
-          payload: { input: { importId: "i" }, atLeast: [] },
-          headers: []
-        })
-        expect([file, send(query, signInBrowser), send(query, recording)]).toEqual([file, "Pass", "Pass"])
-      })
+    Effect.forEach(
+      ownTargets,
+      (file) =>
+        Effect.map(member(file), (send) => {
+          const query = memberLine({
+            _tag: "Request",
+            id: 0,
+            tag: "ImportReview",
+            payload: { input: { importId: "i" }, atLeast: [] },
+            headers: []
+          })
+          expect([file, send(query, signInBrowser), send(query, recording)]).toEqual([file, "Pass", "Pass"])
+        }),
+      { concurrency: 1 }
     )
   )
   it.effect("refuses a command tag sent with only listed fields, naming the path and the value", () =>
-    Effect.forEach(ownTargets, (file) =>
-      Effect.map(member(file), (send) => {
-        const command = memberLine({
-          _tag: "Request",
-          id: 1,
-          tag: "ReopenImport",
-          payload: { input: { importId: "i" } },
-          headers: []
-        })
-        const reason = 'The value "ReopenImport" at body.tag, which the rule does not allow'
-        expect([file, send(command, signInBrowser), send(command, recording)]).toEqual([file, reason, reason])
-      })
+    Effect.forEach(
+      ownTargets,
+      (file) =>
+        Effect.map(member(file), (send) => {
+          const command = memberLine({
+            _tag: "Request",
+            id: 1,
+            tag: "ReopenImport",
+            payload: { input: { importId: "i" } },
+            headers: []
+          })
+          const reason = 'The value "ReopenImport" at body.tag, which the rule does not allow'
+          expect([file, send(command, signInBrowser), send(command, recording)]).toEqual([file, reason, reason])
+        }),
+      { concurrency: 1 }
     )
   )
   it.effect("refuses a line with no tag, and one whose tag is not a name", () =>
-    Effect.forEach(ownTargets, (file) =>
-      Effect.map(member(file), (send) => {
-        const untagged = memberLine({ _tag: "Request", id: 2, payload: { input: { importId: "i" } }, headers: [] })
-        const listed = memberLine({ _tag: "Request", id: 3, tag: ["ImportReview"], headers: [] })
-        expect([file, send(untagged, recording), send(listed, signInBrowser)]).toEqual([
-          file,
-          "No value at body.tag, which must name an allowed operation",
-          'The value ["ImportReview"] at body.tag, which the rule does not allow'
-        ])
-      })
+    Effect.forEach(
+      ownTargets,
+      (file) =>
+        Effect.map(member(file), (send) => {
+          const untagged = memberLine({ _tag: "Request", id: 2, payload: { input: { importId: "i" } }, headers: [] })
+          const listed = memberLine({ _tag: "Request", id: 3, tag: ["ImportReview"], headers: [] })
+          expect([file, send(untagged, recording), send(listed, signInBrowser)]).toEqual([
+            file,
+            "No value at body.tag, which must name an allowed operation",
+            'The value ["ImportReview"] at body.tag, which the rule does not allow'
+          ])
+        }),
+      { concurrency: 1 }
     )
   )
   it("decodes no rule whose discriminator is missing its path or is not one of its fields", () => {

@@ -12,7 +12,6 @@ import { expect, it, layer } from "@effect/vitest"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
-import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
@@ -43,7 +42,7 @@ const servers = (owners: Readonly<Record<number, DisplayOwner>>) => {
       owners[display.number] ??
         DisplayOwner.cases.Absent.make({ reason: "no X server holds /tmp/.X" + display.number + "-lock" })
     )
-  return Layer.succeed(DisplayServer, DisplayServer.of({ owner }))
+  return DisplayServer.of({ owner })
 }
 
 const machine = servers({
@@ -65,7 +64,7 @@ const machine = servers({
 const headed = (input: {
   readonly hiddenDisplay: string
   readonly env?: Readonly<Record<string, string | undefined>>
-  readonly owners?: Layer.Layer<DisplayServer>
+  readonly owners?: DisplayServerShape
 }) =>
   launchDisplay({
     headless: false,
@@ -73,7 +72,7 @@ const headed = (input: {
     hiddenDisplay: O.some(input.hiddenDisplay),
     env: input.env ?? desktop
   }).pipe(
-    Effect.provide(input.owners ?? machine),
+    Effect.provideService(DisplayServer, input.owners ?? machine),
     Effect.match({ onFailure: (reason) => reason, onSuccess: (launch) => "launched on " + launch.env.DISPLAY })
   )
 
@@ -82,7 +81,7 @@ it.effect(
   Effect.fnUntraced(function* (): Effect.fn.Return<void> {
     for (const hiddenDisplay of [O.none(), O.some(""), O.some("wayland-0"), O.some("host:0")]) {
       const refused = yield* launchDisplay({ headless: false, onScreen: false, hiddenDisplay, env: desktop }).pipe(
-        Effect.provide(machine),
+        Effect.provideService(DisplayServer, machine),
         Effect.match({ onFailure: (reason) => reason, onSuccess: () => "launched" })
       )
       expect(refused).toBe(noHiddenDisplay)
@@ -100,7 +99,7 @@ it.effect(
       onScreen: false,
       hiddenDisplay: O.some(":97"),
       env: desktop
-    }).pipe(Effect.provide(machine))
+    }).pipe(Effect.provideService(DisplayServer, machine))
     expect(launch.env).toEqual({ DISPLAY: ":97", HOME: "/home/person" })
     expect(launch.args).toEqual(["--ozone-platform=x11"])
   })
@@ -112,7 +111,7 @@ it.effect(
     for (const hiddenDisplay of [O.none(), O.some(":97")])
       for (const onScreen of [false, true]) {
         const launch = yield* launchDisplay({ headless: true, onScreen, hiddenDisplay, env: desktop }).pipe(
-          Effect.provide(machine)
+          Effect.provideService(DisplayServer, machine)
         )
         expect(launch.env).toEqual({ HOME: "/home/person" })
         expect(launch.args).toEqual(["--ozone-platform=headless"])
@@ -125,7 +124,7 @@ it.effect(
   Effect.fnUntraced(function* (): Effect.fn.Return<void, string> {
     for (const hiddenDisplay of [O.none(), O.some(":97")]) {
       const launch = yield* launchDisplay({ headless: false, onScreen: true, hiddenDisplay, env: desktop }).pipe(
-        Effect.provide(machine)
+        Effect.provideService(DisplayServer, machine)
       )
       expect(launch.env).toEqual(desktop)
       expect(launch.args).toEqual([])
@@ -139,8 +138,10 @@ it.effect(
     const lying = servers({ 0: xvfb(":0"), 1: xvfb(":1") })
     for (const name of [":0", ":0.0", ":1"]) {
       const reason = "displays :0 and :1 are the ones a desktop session takes first"
-      expect(yield* headed({ hiddenDisplay: name })).toBe(notHiddenDisplay({ value: name, reason }))
-      expect(yield* headed({ hiddenDisplay: name, owners: lying })).toBe(notHiddenDisplay({ value: name, reason }))
+      const onMachine = yield* headed({ hiddenDisplay: name })
+      const onLying = yield* headed({ hiddenDisplay: name, owners: lying })
+      expect(onMachine).toBe(notHiddenDisplay({ value: name, reason }))
+      expect(onLying).toBe(notHiddenDisplay({ value: name, reason }))
     }
   })
 )
@@ -150,11 +151,13 @@ it.effect(
   Effect.fnUntraced(function* (): Effect.fn.Return<void> {
     for (const own of [":42", ":42.0", "unix:42", "localhost:42.0"]) {
       const env = { ...desktop, DISPLAY: own }
-      expect(yield* headed({ hiddenDisplay: ":42", env })).toBe(
+      const said = yield* headed({ hiddenDisplay: ":42", env })
+      expect(said).toBe(
         notHiddenDisplay({ value: ":42", reason: "it is this session's own display (DISPLAY is " + own + ")" })
       )
     }
-    expect(yield* headed({ hiddenDisplay: ":42", env: { HOME: "/home/person" } })).toBe("launched on :42")
+    const elsewhere = yield* headed({ hiddenDisplay: ":42", env: { HOME: "/home/person" } })
+    expect(elsewhere).toBe("launched on :42")
   })
 )
 
@@ -170,10 +173,12 @@ it.effect(
 it.effect(
   "refuses a display a screen server holds, and an Xvfb that holds the lock but was started for another display",
   Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-    expect(yield* headed({ hiddenDisplay: ":50" })).toBe(
+    const xorg = yield* headed({ hiddenDisplay: ":50" })
+    const elsewhere = yield* headed({ hiddenDisplay: ":60" })
+    expect(xorg).toBe(
       notHiddenDisplay({ value: ":50", reason: "its server is Xorg, not Xvfb or Xvnc, so it may draw on a screen" })
     )
-    expect(yield* headed({ hiddenDisplay: ":60" })).toBe(
+    expect(elsewhere).toBe(
       notHiddenDisplay({ value: ":60", reason: "the Xvfb that holds its lock was not started for :60" })
     )
   })
@@ -182,10 +187,13 @@ it.effect(
 it.effect(
   "opens on a display an Xvfb started for it serves, and on an Xvnc the same way",
   Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-    expect(yield* headed({ hiddenDisplay: ":97" })).toBe("launched on :97")
-    expect(yield* headed({ hiddenDisplay: ":97.0" })).toBe("launched on :97.0")
     const vnc = servers({ 98: DisplayOwner.cases.Running.make({ program: "Xvnc", arguments: ["Xvnc", ":98"] }) })
-    expect(yield* headed({ hiddenDisplay: ":98", owners: vnc })).toBe("launched on :98")
+    const display = yield* headed({ hiddenDisplay: ":97" })
+    const screen = yield* headed({ hiddenDisplay: ":97.0" })
+    const onVnc = yield* headed({ hiddenDisplay: ":98", owners: vnc })
+    expect(display).toBe("launched on :97")
+    expect(screen).toBe("launched on :97.0")
+    expect(onVnc).toBe("launched on :98")
   })
 )
 
@@ -225,7 +233,7 @@ layer(NodeServices.layer)("the display server read from lock files and the proce
   const ownerOf = ({ paths, name }: { readonly paths: DisplayServerPaths; readonly name: string }) =>
     S.decodeEffect(XDisplayFromName)(name).pipe(
       Effect.flatMap((display) => DisplayServer.use((server) => server.owner(display))),
-      Effect.provide(DisplayServer.layerFrom(paths))
+      Effect.provideServiceEffect(DisplayServer, DisplayServer.makeFrom(paths))
     )
 
   it.effect(
@@ -239,7 +247,8 @@ layer(NodeServices.layer)("the display server read from lock files and the proce
         program: "/usr/bin/Xvfb",
         commandLine: "/usr/bin/Xvfb\u0000:97\u0000-nolisten\u0000tcp\u0000"
       })
-      expect(yield* ownerOf({ paths, name: ":97" })).toEqual(
+      const owner = yield* ownerOf({ paths, name: ":97" })
+      expect(owner).toEqual(
         DisplayOwner.cases.Running.make({ program: "Xvfb", arguments: ["/usr/bin/Xvfb", ":97", "-nolisten", "tcp"] })
       )
       const none = yield* ownerOf({ paths, name: ":96" })
@@ -249,7 +258,7 @@ layer(NodeServices.layer)("the display server read from lock files and the proce
         onScreen: false,
         hiddenDisplay: O.some(":97"),
         env: desktop
-      }).pipe(Effect.provide(DisplayServer.layerFrom(paths)))
+      }).pipe(Effect.provideServiceEffect(DisplayServer, DisplayServer.makeFrom(paths)))
       expect(launched.env).toEqual({ DISPLAY: ":97", HOME: "/home/person" })
     }, Effect.scoped)
   )
@@ -271,7 +280,7 @@ layer(NodeServices.layer)("the display server read from lock files and the proce
         hiddenDisplay: O.some(":97"),
         env: desktop
       }).pipe(
-        Effect.provide(DisplayServer.layerFrom(paths)),
+        Effect.provideServiceEffect(DisplayServer, DisplayServer.makeFrom(paths)),
         Effect.match({ onFailure: (reason) => reason, onSuccess: () => "launched" })
       )
       expect(said).toBe(
@@ -288,7 +297,7 @@ layer(NodeServices.layer)("the display server read from lock files and the proce
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, FileSystem.FileSystem> {
       const owner = yield* S.decodeEffect(XDisplayFromName)(":0").pipe(
         Effect.flatMap((display) => DisplayServer.use((server) => server.owner(display))),
-        Effect.provide(DisplayServer.layer)
+        Effect.provideServiceEffect(DisplayServer, DisplayServer.make)
       )
       expect(DisplayOwner.guards.Running(owner) && (owner.program === "Xvfb" || owner.program === "Xvnc")).toBe(false)
     })

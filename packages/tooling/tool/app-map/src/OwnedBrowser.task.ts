@@ -124,7 +124,7 @@ export const launchDisplay = Effect.fn("Map.launchDisplay")(function* (input: {
  *
  * `withVerifiedSession` runs it for the recording browser before the sign-in browser opens, so a run that could not
  * open its recording browser on the hidden display stops before the person signs in. The display is proven hidden by
- * this machine's lock files and process table (`DisplayServer.layer`).
+ * this machine's lock files and process table (`DisplayServer.make`).
  *
  * @category programs
  */
@@ -139,7 +139,9 @@ export const launchSettings = Effect.fn("Map.launchSettings")(function* (input: 
   const hiddenDisplay = yield* Config.option(Config.String("APP_MAP_HIDDEN_DISPLAY")).pipe(
     Effect.mapError(() => "Could not read the hidden display setting")
   )
-  return yield* launchDisplay({ ...input, hiddenDisplay, env: process.env }).pipe(Effect.provide(DisplayServer.layer))
+  return yield* launchDisplay({ ...input, hiddenDisplay, env: process.env }).pipe(
+    Effect.provideServiceEffect(DisplayServer, DisplayServer.make)
+  )
 })
 
 // Make the startup page's socket and peer-connection constructors refusals in every realm it has: the page's own world
