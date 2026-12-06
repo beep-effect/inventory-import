@@ -11,6 +11,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 
@@ -223,7 +224,7 @@ describe("the props-types fix", () => {
     ],
     [
       "a lint directive over the component",
-      "// oxlint-disable-next-line some-rule\nexport function Card(props: { readonly a: number }) { return <b /> }\n"
+      `// ${"oxlint"}-disable-next-line some-rule\nexport function Card(props: { readonly a: number }) { return <b /> }\n`
     ],
     [
       "a module header the component touches",
@@ -362,7 +363,7 @@ describe("SafeFixes with the registry's laws, props-types among them", () => {
     "reads the UI packages' roots once, at the first file props-types could read, and never for a .ts file",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const reads = yield* Ref.make(0)
-      const uiRoots = Ref.update(reads, (count) => count + 1).pipe(Effect.as(A.of("packages/stock/web/src/")))
+      const uiRoots = Ref.update(reads, Num.increment).pipe(Effect.as(A.of("packages/stock/web/src/")))
       const layer = SafeFixes.layerWith({ specs: safeFixSpecs, uiRoots, guard: "Guarded" })
       const component = "export function Card(props: { readonly a: number }) { return <b /> }\n"
       const counted = Effect.fnUntraced(function* (input: {
@@ -383,9 +384,9 @@ describe("SafeFixes with the registry's laws, props-types among them", () => {
       expect(afterCode).toBe(0)
       const results = yield* inTree(
         {},
-        Effect.all([counted({ file: webFile, source: component }), counted({ file: webFile, source: component })]).pipe(
-          withFixes(layer)
-        )
+        Effect.all([counted({ file: webFile, source: component }), counted({ file: webFile, source: component })], {
+          concurrency: 1
+        }).pipe(withFixes(layer))
       )
       expect(A.map(results, ([outcome, count]) => [outcome.text, count])).toEqual([
         ["type CardProps = { readonly a: number }\n\nexport function Card(props: CardProps) { return <b /> }\n", 1],

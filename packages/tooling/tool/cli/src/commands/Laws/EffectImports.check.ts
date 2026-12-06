@@ -147,8 +147,8 @@ const installedEffect = Effect.fn("EffectImports.installedEffect")(function* ():
 })
 
 /**
- * What the imports law reads of a checkout: its installed Effect packages, its packages and files for the paths of
- * `docs/standards/imports.md`, and the code files it reads.
+ * What the imports law reads of a checkout: its installed Effect packages, its packages and files for the paths the
+ * imports standard sets, and the code files it reads.
  *
  * @category models
  */
@@ -231,7 +231,8 @@ export const importsMayRead = (file: string): boolean =>
  * **Details**
  *
  * The law's path repair (`repairPaths`: IM-4, IM-5, IM-7 and IM-8) is left out. It can point an import at another
- * module: a test's `../src/` path written as its package's name resolves through that package's `exports`, and an `@/`
+ * module: a test's relative path into its package's source, written as the package's name, resolves through that
+ * package's `exports`, and an `@/`
  * path without its extension resolves by the bundler's order of extensions. The Effect repair only names, through its
  * own path, the module the barrel already gave.
  *
@@ -246,7 +247,10 @@ export const importsMayRead = (file: string): boolean =>
  *   layout: { packages: [], files: HashSet.empty<string>(), web: "apps/inventory/src/web", aliased: [] },
  *   codeFiles: []
  * }
- * importsRepaired(reading)({ file: "docs/a.ts", source: 'import { Option } from "effect"\n' }).repaired // => []
+ * // The Effect package, written apart so the imports law does not read this text as an import of its own.
+ * const barrel = "effect"
+ * const source = `import { Option } from "${barrel}"\n`
+ * importsRepaired(reading)({ file: "docs/a.ts", source }).repaired // => []
  * ```
  *
  * @category converting

@@ -121,14 +121,17 @@ export interface HandNarrowing {
 const assertedOf = (node: Node): O.Option<HandNarrowing> =>
   O.flatMap(callOf(node), ({ args, callee }) =>
     calledAs(["assertTrue", "assertFalse"])(callee)
-      ? O.map(O.filter(A.head(args), isNarrowingGuard), (guard): HandNarrowing => ({
-          call: node,
-          assertCall: node,
-          assert: callee,
-          guard,
-          expected: O.none(),
-          byHand: true
-        }))
+      ? A.head(args).pipe(
+          O.filter(isNarrowingGuard),
+          O.map((guard): HandNarrowing => ({
+            call: node,
+            assertCall: node,
+            assert: callee,
+            guard,
+            expected: O.none(),
+            byHand: true
+          }))
+        )
       : O.none()
   )
 
@@ -136,7 +139,10 @@ const assertedOf = (node: Node): O.Option<HandNarrowing> =>
 const expectCallOf = (assertCall: Node): O.Option<{ readonly assert: Node; readonly guard: Node }> =>
   O.flatMap(callOf(assertCall), ({ args, callee }) =>
     calledAs(["expect"])(callee)
-      ? O.map(O.filter(A.head(args), isExpectedGuard), (guard) => ({ assert: callee, guard }))
+      ? A.head(args).pipe(
+          O.filter(isExpectedGuard),
+          O.map((guard) => ({ assert: callee, guard }))
+        )
       : O.none()
   )
 
@@ -148,15 +154,18 @@ const expectedOf = (node: Node): O.Option<HandNarrowing> =>
       O.filter(isBooleanLiteral),
       O.filter(() => O.exists(memberNames(callee), ({ name }) => name === "toBe")),
       O.flatMap((literal) =>
-        O.flatMap(O.map(child(callee, "object"), unwrapped), (assertCall) =>
-          O.map(expectCallOf(assertCall), ({ assert, guard }): HandNarrowing => ({
-            call: node,
-            assertCall,
-            assert,
-            guard,
-            expected: O.some(literal),
-            byHand: isNarrowingGuard(guard)
-          }))
+        child(callee, "object").pipe(
+          O.map(unwrapped),
+          O.flatMap((assertCall) =>
+            O.map(expectCallOf(assertCall), ({ assert, guard }): HandNarrowing => ({
+              call: node,
+              assertCall,
+              assert,
+              guard,
+              expected: O.some(literal),
+              byHand: isNarrowingGuard(guard)
+            }))
+          )
         )
       )
     )
@@ -509,20 +518,21 @@ const isMovable = (generator: Node): boolean =>
 const movableGeneratorOf = (node: Node): O.Option<Node> => O.filter(onlyArgumentOf({ node, name: "gen" }), isMovable)
 
 /** The generator an arrow's body runs, and whether the body is `Effect.scoped(Effect.gen(G))`, not `Effect.gen(G)`. */
-interface BodyShape {
+interface GeneratorBody {
   readonly generator: Node
   readonly scoped: boolean
 }
 
 /** What an arrow's body runs, when it is `Effect.gen(G)` or `Effect.scoped(Effect.gen(G))` and nothing more. */
-const bodyShapeOf = (body: Node): O.Option<BodyShape> =>
-  O.orElse(
-    O.map(movableGeneratorOf(body), (generator): BodyShape => ({ generator, scoped: false })),
-    () =>
-      O.map(O.flatMap(onlyArgumentOf({ node: body, name: "scoped" }), movableGeneratorOf), (generator): BodyShape => ({
-        generator,
-        scoped: true
-      }))
+const bodyShapeOf = (body: Node): O.Option<GeneratorBody> =>
+  movableGeneratorOf(body).pipe(
+    O.map((generator): GeneratorBody => ({ generator, scoped: false })),
+    O.orElse(() =>
+      onlyArgumentOf({ node: body, name: "scoped" }).pipe(
+        O.flatMap(movableGeneratorOf),
+        O.map((generator): GeneratorBody => ({ generator, scoped: true }))
+      )
+    )
   )
 
 /** Whether a parameter is one plain name: not destructured, defaulted or rest, and with no decorator. */
@@ -580,8 +590,10 @@ const rewriteOf = (at: { readonly source: string; readonly arrow: Node }): O.Opt
     O.liftPredicate(at.arrow, isPlainArrow),
     O.flatMap((arrow: Node) => child(arrow, "body")),
     O.flatMap(bodyShapeOf),
-    O.filter((shape: BodyShape) => !commentOutside({ source: at.source, arrow: at.arrow, generator: shape.generator })),
-    O.flatMap((shape: BodyShape) =>
+    O.filter(
+      (shape: GeneratorBody) => !commentOutside({ source: at.source, arrow: at.arrow, generator: shape.generator })
+    ),
+    O.flatMap((shape: GeneratorBody) =>
       O.map(
         generatorText({ source: at.source, generator: shape.generator, parameter: A.head(nodes(at.arrow["params"])) }),
         (generator) =>

@@ -29,16 +29,19 @@ import { expectFixedPointAt, fixedFile, fixedTestFile, withFixes } from "./suppo
 import { inTree } from "./support/tree.ts"
 
 /** Imports that every row reads elsewhere too, so a row's rewrite changes no import. */
-const header = [
-  'import { expect, it } from "@effect/vitest"',
-  'import { assertFalse, assertNone, assertTrue } from "@effect/vitest/utils"',
-  'import * as O from "effect/Option"',
-  "it.skip",
-  "expect(O.none()).toBe(O.none())",
-  "assertTrue(true)",
-  "assertFalse(false)",
-  ""
-].join("\n")
+const header = A.join(
+  [
+    'import { expect, it } from "@effect/vitest"',
+    'import { assertFalse, assertNone, assertTrue } from "@effect/vitest/utils"',
+    'import * as O from "effect/Option"',
+    "it.skip",
+    "expect(O.none()).toBe(O.none())",
+    "assertTrue(true)",
+    "assertFalse(false)",
+    ""
+  ],
+  "\n"
+)
 
 /** `source` read as the test file `fixedTestFile` and fixed to its fixed point by the test-asserts fix alone. */
 const fixedText = (source: string): string =>
@@ -85,7 +88,9 @@ const unreadImports = (source: string): ReadonlyArray<string> =>
     onSome: (program) => {
       const imports = A.filter(nodes(program["body"]), (statement) => statement.type === "ImportDeclaration")
       const names = A.flatMap(imports, (declaration) =>
-        A.flatMap(nodes(declaration["specifiers"]), (specifier) => A.map(O.toArray(child(specifier, "local")), nameOf))
+        A.flatMap(nodes(declaration["specifiers"]), (specifier) =>
+          child(specifier, "local").pipe(O.toArray, A.map(nameOf))
+        )
       )
       return A.filter(
         names,
@@ -411,43 +416,52 @@ describe("the test-asserts fix beside the other fixes of the registry", () => {
   const all = "packages/tooling/x/test/a.test.ts"
 
   /** An arrow test body that holds a test-asserts place and an option-identity place. */
-  const source = [
-    'import { expect, it } from "@effect/vitest"',
-    'import { assertNone } from "@effect/vitest/utils"',
-    'import * as Effect from "effect/Effect"',
-    'import * as O from "effect/Option"',
-    'it.effect("a", () => Effect.gen(function* () {',
-    "  expect(O.isNone(found)).toBe(true)",
-    "  yield* Effect.succeed(O.match(found, { onNone: () => 0, onSome: (n) => n }))",
-    "}))",
-    ""
-  ].join("\n")
+  const source = A.join(
+    [
+      'import { expect, it } from "@effect/vitest"',
+      'import { assertNone } from "@effect/vitest/utils"',
+      'import * as Effect from "effect/Effect"',
+      'import * as O from "effect/Option"',
+      'it.effect("a", () => Effect.gen(function* () {',
+      "  expect(O.isNone(found)).toBe(true)",
+      "  yield* Effect.succeed(O.match(found, { onNone: () => 0, onSome: (n) => n }))",
+      "}))",
+      ""
+    ],
+    "\n"
+  )
 
   /** What the three fixes make of it. */
-  const after = [
-    'import { it } from "@effect/vitest"',
-    'import { assertNone } from "@effect/vitest/utils"',
-    'import * as Effect from "effect/Effect"',
-    'import * as O from "effect/Option"',
-    'it.effect("a", Effect.fnUntraced(function* () {',
-    "  assertNone(found)",
-    "  yield* Effect.succeed(O.getOrElse(found, () => 0))",
-    "}))",
-    ""
-  ].join("\n")
+  const after = A.join(
+    [
+      'import { it } from "@effect/vitest"',
+      'import { assertNone } from "@effect/vitest/utils"',
+      'import * as Effect from "effect/Effect"',
+      'import * as O from "effect/Option"',
+      'it.effect("a", Effect.fnUntraced(function* () {',
+      "  assertNone(found)",
+      "  yield* Effect.succeed(O.getOrElse(found, () => 0))",
+      "}))",
+      ""
+    ],
+    "\n"
+  )
 
   it("writes an import a deferred place keeps in the same pass as the place that drops its other read", () => {
-    const deferred = [
-      'import { expect, it } from "@effect/vitest"',
-      'import { assertNone, assertTrue } from "@effect/vitest/utils"',
-      'import * as O from "effect/Option"',
-      "it.skip",
-      "expect(1).toBe(1)",
-      "assertNone(O.none())",
-      "assertTrue(O.isNone(found))",
-      "expect(S.is(Row)(O.match(row, { onNone: () => fallback, onSome: (a) => a }))).toBe(true)",
-      ""
-    ].join("\n")
+    const deferred = A.join(
+      [
+        'import { expect, it } from "@effect/vitest"',
+        'import { assertNone, assertTrue } from "@effect/vitest/utils"',
+        'import * as O from "effect/Option"',
+        "it.skip",
+        "expect(1).toBe(1)",
+        "assertNone(O.none())",
+        "assertTrue(O.isNone(found))",
+        "expect(S.is(Row)(O.match(row, { onNone: () => fallback, onSome: (a) => a }))).toBe(true)",
+        ""
+      ],
+      "\n"
+    )
     const lines = Str.split("\n")(deferred)
     const first = fixedOnce(FixSubject.make({ file: all, source: deferred, hashedKit: [] }), safeFixSpecs)
     expect(A.map(first.applied, (written) => written.rewrite.law)).toEqual(["option-identity:check"])

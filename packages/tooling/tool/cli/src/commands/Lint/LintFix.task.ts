@@ -348,10 +348,8 @@ const addBatch = 400
 /**
  * What the pre-commit hook's run prints when a read, a write or git stops it outside the safe fixes (whose own stop,
  * `SafeFixes` that cannot be made included, is printed as a left problem): the commit goes ahead.
- *
- * @category programs
  */
-export const stagedStopped = (error: RepoError): Effect.Effect<void> =>
+const stagedStopped = (error: RepoError): Effect.Effect<void> =>
   Console.error(
     `lint:fix --staged: stopped: ${error.message}. Fixes made before it stopped may be in the working tree or the index; \`git status\` and \`git diff\` show them, and the commit goes ahead.`
   )

@@ -62,7 +62,7 @@ export declare namespace LawHook {
 }
 
 /**
- * What `hook edit` did to the file it read
+ * What hook edit did to the file it read
  *
  * **Details**
  *

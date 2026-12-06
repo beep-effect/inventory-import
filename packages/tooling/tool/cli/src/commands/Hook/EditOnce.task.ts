@@ -33,7 +33,7 @@ import * as Effect from "effect/Effect"
 import type * as FileSystem from "effect/FileSystem"
 import { pipe } from "effect/Function"
 import * as Layer from "effect/Layer"
-import * as N from "effect/Number"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import type * as Path from "effect/Path"
 import * as R from "effect/Record"
@@ -45,7 +45,7 @@ import type * as Digest from "effect/crypto/Digest"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import type { HookRefused } from "../../Cli.errors.ts"
-import { RepoError } from "../../Cli.errors.ts"
+import { RepoError, Unencodable } from "../../Cli.errors.ts"
 import type { ToolAnswer } from "../../Repo.service.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { FixOutcome, ImportRepair } from "../Fix/Fix.schema.ts"
@@ -71,7 +71,7 @@ type Platform = FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildPro
  * The safe fixes and the import repairs the hook runs, over the repository they read: the checkout's own in
  * `hook edit`, a test's stand-ins in a test.
  *
- * @category models
+ * @category layers
  */
 export type EditFixes = Layer.Layer<SafeFixes | ImportRepairs, RepoError, Repo>
 
@@ -80,7 +80,8 @@ const hereFixes: EditFixes = Layer.merge(SafeFixes.layer, ImportRepairs.layer)
 
 /**
  * How long the laws may take once the file is written: past it the hook says nothing and exits 0, inside the 20 s
- * timeout `.claude/settings.json` gives it, past which Claude Code would kill it and show the person an error.
+ * timeout the hook's entry in Claude Code's project settings gives it, past which Claude Code would kill it and show
+ * the person an error.
  *
  * @category constants
  */
@@ -111,12 +112,12 @@ export const withinDeadline = <A, E, R>(stage: Effect.Effect<O.Option<A>, E, R>)
 
 /** The whole milliseconds from `started` (a clock reading) to now, never below 0. */
 const msSince = (started: number): Effect.Effect<number> =>
-  Effect.map(Clock.currentTimeMillis, (now) => N.max(0, now - started))
+  Effect.map(Clock.currentTimeMillis, (now) => Num.max(0, now - started))
 
 /** What is left of {@link EDIT_HOOK_DEADLINE} for a call that began at `started` (a clock reading). */
 const timeLeft = (started: number): Effect.Effect<Duration.Duration> =>
   Effect.map(msSince(started), (spent) =>
-    Duration.max(Duration.subtract(EDIT_HOOK_DEADLINE, Duration.millis(spent)), Duration.zero)
+    EDIT_HOOK_DEADLINE.pipe(Duration.subtract(Duration.millis(spent)), Duration.max(Duration.zero))
   )
 
 /** The byte order mark a file may begin with; it is kept as the file had it, and oxfmt never sees it. */
@@ -458,12 +459,14 @@ const recordOf = (at: {
  * The record the context holds, as a test gives one (`EditRecords.layerAt`, `EditRecords.layerNone`), else the record of
  * the clone the repository is in (`EditRecords.layer`).
  */
-const recordsHere: Effect.Effect<EditRecordsShape, never, Repo | FileSystem.FileSystem | Path.Path> = Effect.flatMap(
-  Effect.serviceOption(EditRecords),
-  O.match({
-    onNone: () => Effect.service(EditRecords).pipe(within(EditRecords.layer)),
-    onSome: Effect.succeed
-  })
+const recordsHere: Effect.Effect<EditRecordsShape, never, Repo | FileSystem.FileSystem | Path.Path> = EditRecords.pipe(
+  Effect.serviceOption,
+  Effect.flatMap(
+    O.match({
+      onNone: () => Effect.service(EditRecords).pipe(within(EditRecords.layer)),
+      onSome: Effect.succeed
+    })
+  )
 )
 
 /**
@@ -486,7 +489,10 @@ const recordedCall = Effect.fn("EditOnce.recordedCall")(function* (input: {
   )
   const total = yield* msSince(started)
   const records = yield* recordsHere
-  const line = yield* Effect.try(() => recordOf({ began, call, total })).pipe(Effect.option)
+  const line = yield* Effect.try({
+    try: () => recordOf({ began, call, total }),
+    catch: () => Unencodable.make({ message: "The edit hook's record line" })
+  }).pipe(Effect.option)
   yield* O.match(line, { onNone: () => Effect.void, onSome: records.append })
   return call.answer
 })

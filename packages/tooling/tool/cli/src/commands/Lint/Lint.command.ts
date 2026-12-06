@@ -4,13 +4,12 @@
  * @packageDocumentation
  */
 
-import * as Effect from "effect/Effect"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 
 import { example, examples } from "../../Door.data.ts"
 import { SafeFixes } from "../Fix/SafeFixes.service.ts"
-import { lintFix, lintFixStaged, stagedStopped } from "./LintFix.task.ts"
+import { lintFix, lintFixStaged } from "./LintFix.task.ts"
 
 const full = Flag.Boolean("full").pipe(
   Flag.withDescription("Fix every file git knows, not only the files changed since HEAD"),
@@ -31,9 +30,7 @@ const staged = Flag.Boolean("staged").pipe(
  * @category programs
  */
 export const lintFixCommand = Command.make("fix", { full, staged }, (flags) =>
-  flags.staged
-    ? lintFixStaged(SafeFixes.layer).pipe(Effect.catchTag("RepoError", stagedStopped))
-    : lintFix({ full: flags.full, safeFixes: SafeFixes.layer })
+  flags.staged ? lintFixStaged(SafeFixes.layer) : lintFix({ full: flags.full, safeFixes: SafeFixes.layer })
 ).pipe(
   Command.withShortDescription(
     "the laws' safe fixes, laws imports --write, Effect pipe suggestions, oxlint --fix (each package's lint, type-imports, sort-imports), then oxfmt, over the files changed since HEAD and the untracked ones; --full for every file, --staged for the pre-commit hook"

@@ -17,10 +17,11 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as TestClock from "effect/testing/TestClock"
 
-import type { RepoError } from "../src/Cli.errors.ts"
+import { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { ImportRepairs } from "../src/commands/Fix/ImportRepairs.service.ts"
 import { leftAsIs } from "../src/commands/Fix/SafeFixes.rules.ts"
+import type { SafeFixesShape } from "../src/commands/Fix/SafeFixes.service.ts"
 import { SafeFixes } from "../src/commands/Fix/SafeFixes.service.ts"
 import type { EditDone } from "../src/commands/Hook/EditOnce.schema.ts"
 import { editNotice } from "../src/commands/Hook/EditOnce.schema.ts"
@@ -49,7 +50,7 @@ const noFixes: EditFixes = Layer.merge(SafeFixes.layerOf([]), ImportRepairs.laye
 /** The text of some bytes as they are, a byte order mark kept. */
 const textOf = (bytes: Uint8Array): string => new TextDecoder("utf-8", { ignoreBOM: true }).decode(bytes)
 
-/** `writtenOnce` with no fix on `src/a.ts`, `oxfmt` the checkout's formatter: what it did, and the bytes after. */
+/** `writtenOnce` with no fix on a source file, `oxfmt` the checkout's formatter: what it did, and the bytes after. */
 const formattedWith = Effect.fn("EditOnceTest.formattedWith")(function* (
   oxfmt: string
 ): Effect.fn.Return<readonly [EditWrite, Uint8Array], RepoError, Repo> {
@@ -151,14 +152,18 @@ describe("the deadline of hook edit's laws", () => {
     "says nothing once the deadline passes, and gives the answer of a stage that ends before it",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const started = yield* Deferred.make<void>()
-      const fiber = yield* withinDeadline(
-        Deferred.succeed(started, undefined).pipe(Effect.andThen(Effect.never), Effect.as(O.some("late")))
-      ).pipe(Effect.forkChild)
+      const fiber = yield* started.pipe(
+        Deferred.succeed(undefined),
+        Effect.andThen(Effect.never),
+        Effect.as(O.some("late")),
+        withinDeadline,
+        Effect.forkChild
+      )
       yield* Deferred.await(started)
       yield* TestClock.adjust(EDIT_HOOK_DEADLINE)
       const late = yield* Fiber.join(fiber)
       assertNone(late)
-      const quick = yield* withinDeadline(Effect.succeed(O.some("said")))
+      const quick = yield* Effect.succeedSome("said").pipe(withinDeadline)
       assertSome(quick, "said")
     })
   )
@@ -190,21 +195,29 @@ const fixesOf = (specs: ReadonlyArray<ListedSpec>): EditFixes =>
 const writesTheFileWhileFixing: EditFixes = Layer.merge(
   Layer.effect(
     SafeFixes,
-    Effect.map(Repo.use(Effect.succeed), (repo) =>
-      SafeFixes.of({
-        fixFile: () =>
+    Repo.use(Effect.succeed).pipe(
+      Effect.map((repo) => {
+        const fixFile: SafeFixesShape["fixFile"] = Effect.fn("SafeFixes.fixFile")(() =>
           repo
             .write(repo.join(repo.root, stageFile), "changed\n")
             .pipe(Effect.orDie, Effect.as(leftAsIs("let a = 1\n")))
+        )
+        return SafeFixes.of({ fixFile })
       })
     )
   ),
   ImportRepairs.layerNone
 )
 
+/** What a fix that throws past the runner would throw. */
+const thrown = RepoError.make({ path: stageFile, message: "a fix threw past the runner" })
+
 /** Safe fixes that die on every file, as a fix that throws past the runner would. */
 const dying: EditFixes = Layer.merge(
-  Layer.succeed(SafeFixes, SafeFixes.of({ fixFile: () => Effect.die("a fix that throws") })),
+  Layer.sync(SafeFixes, () => {
+    const fixFile: SafeFixesShape["fixFile"] = Effect.fn("SafeFixes.fixFile")(() => Effect.die(thrown))
+    return SafeFixes.of({ fixFile })
+  }),
   ImportRepairs.layerNone
 )
 

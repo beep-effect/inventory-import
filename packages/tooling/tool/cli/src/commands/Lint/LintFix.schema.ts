@@ -254,16 +254,16 @@ export declare namespace SafeFixFile {
  *
  * @category models
  */
-export class LawFixed extends S.Opaque<LawFixed, { readonly brand: unique symbol }>()(
+export class LintLawFixed extends S.Opaque<LintLawFixed, { readonly brand: unique symbol }>()(
   S.Struct({
     law: S.NonEmptyString.pipe(S.annotateKey({ description: "The law's check name" })),
     files: S.Natural.pipe(S.annotateKey({ description: "The files it wrote in" })),
     places: S.Natural.pipe(S.annotateKey({ description: "The places it wrote" }))
-  }).pipe($I.annotate("LawFixed", { description: "One law's safe fixes in a lint:fix run" }))
+  }).pipe($I.annotate("LintLawFixed", { description: "One law's safe fixes in a lint:fix run" }))
 ) {}
-export declare namespace LawFixed {
+export declare namespace LintLawFixed {
   /**
-   * `LawFixed` on the wire.
+   * `LintLawFixed` on the wire.
    *
    * @category models
    */
@@ -287,7 +287,7 @@ export declare namespace LawFixed {
  */
 export class SafeFixesRun extends S.Opaque<SafeFixesRun, { readonly brand: unique symbol }>()(
   S.Struct({
-    fixed: S.Array(LawFixed).pipe(S.annotateKey({ description: "Each law that wrote, by its check name" })),
+    fixed: S.Array(LintLawFixed).pipe(S.annotateKey({ description: "Each law that wrote, by its check name" })),
     left: S.Array(SafeFixFile.cases.Left.pipe(S.annotateKey({ description: "One file left as it was" }))).pipe(
       S.annotateKey({ description: "The files left as they were, each with why" })
     )
@@ -300,7 +300,7 @@ export declare namespace SafeFixesRun {
    * @category models
    */
   export interface Encoded {
-    readonly fixed: ReadonlyArray<LawFixed.Encoded>
+    readonly fixed: ReadonlyArray<LintLawFixed.Encoded>
     readonly left: ReadonlyArray<SafeFixFile.Left.Encoded>
   }
 }

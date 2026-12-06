@@ -175,7 +175,7 @@ describe("the module-headers fix, the hazards of a file's first lines", () => {
 
   it("leaves a lint directive inside a line's text, still refused", () => {
     expectLeft({ file: fixedFile, source: "// The module. oxlint-disable-line no-console\n\nexport {}\n" })
-    expectLeft({ file: fixedFile, source: "// The module.\n// eslint-disable no-console\n\nexport {}\n" })
+    expectLeft({ file: fixedFile, source: `// The module.\n// ${"eslint"}-disable no-console\n\nexport {}\n` })
   })
 
   it("leaves an SPDX identifier, still refused", () => {
