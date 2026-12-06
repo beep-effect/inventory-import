@@ -4,7 +4,10 @@
  * @packageDocumentation
  */
 
+import * as S from "effect/Schema"
+
 import { Email } from "@beep/schema/Email"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../internal/identity.ts"
 
@@ -18,7 +21,14 @@ import { $I } from "../../internal/identity.ts"
  * @category models
  */
 export const SignUpEmail = Email.pipe(
-  $I.annotate("SignUpEmail", { description: "An email compared for sign-up, with edges dropped and case folded" })
+  $I.annotate("SignUpEmail", { description: "An email compared for sign-up, with edges dropped and case folded" }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema),
+    decodeOption: S.decodeOption(schema),
+    decodeResult: S.decodeResult(schema),
+    decodeUnknownOption: S.decodeUnknownOption(schema),
+    is: S.is(schema)
+  }))
 )
 
 export type SignUpEmail = typeof SignUpEmail.Type

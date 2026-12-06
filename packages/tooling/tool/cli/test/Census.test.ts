@@ -13,6 +13,7 @@ import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Ref from "effect/Ref"
@@ -32,7 +33,7 @@ import {
   toMeasure
 } from "../src/commands/Ci/Census.rules.ts"
 import type { Conclusion } from "../src/commands/Ci/Census.schema.ts"
-import { CensusSpan, RunRead, SpanListing, WorkflowJob, WorkflowRun } from "../src/commands/Ci/Census.schema.ts"
+import { Census, CensusSpan, RunRead, SpanListing, WorkflowJob, WorkflowRun } from "../src/commands/Ci/Census.schema.ts"
 import { censusIn, ghAtOnce } from "../src/commands/Ci/Census.task.ts"
 import type { CiGitHubShape } from "../src/commands/Ci/CiGitHub.service.ts"
 import { CiGitHub, RunRef, RunsQuery } from "../src/commands/Ci/CiGitHub.service.ts"
@@ -62,7 +63,10 @@ const runOf = (fields: {
   WorkflowRun.make({
     id: fields.id,
     event: O.getOrElse(O.fromUndefinedOr(fields.event), () => "pull_request"),
-    conclusion: O.some(O.getOrElse(O.fromUndefinedOr(fields.conclusion), (): Conclusion => "success")),
+    conclusion: O.fromUndefinedOr(fields.conclusion).pipe(
+      O.getOrElse((): Conclusion => "success"),
+      O.some
+    ),
     head_branch: O.fromUndefinedOr(fields.branch),
     run_attempt: O.getOrElse(O.fromUndefinedOr(fields.attempt), () => 1),
     created_at: at(fields.made)
@@ -78,7 +82,10 @@ const jobOf = (fields: {
 }): WorkflowJob =>
   WorkflowJob.make({
     name: fields.name,
-    conclusion: O.some(O.getOrElse(O.fromUndefinedOr(fields.conclusion), (): Conclusion => "success")),
+    conclusion: O.fromUndefinedOr(fields.conclusion).pipe(
+      O.getOrElse((): Conclusion => "success"),
+      O.some
+    ),
     created_at: at(fields.made),
     started_at: O.map(O.fromUndefinedOr(fields.started), at),
     completed_at: O.map(O.fromUndefinedOr(fields.completed), at)
@@ -127,7 +134,7 @@ describe("percentile, by nearest rank", () => {
   })
 
   it("is the nineteenth of twenty at p95, and the twentieth at p100", () => {
-    const twenty = seconds(A.makeBy(20, (index) => index + 1))
+    const twenty = seconds(A.makeBy(20, Num.increment))
     expect(secondsOf(percentile(twenty, 95))).toEqual(O.some(19))
     expect(secondsOf(percentile(twenty, 100))).toEqual(O.some(20))
   })
@@ -319,6 +326,17 @@ describe("the census", () => {
     ])
   })
 
+  it.effect(
+    "is written as JSON and read back as itself",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const text = yield* Census.FromJson.encodeEffect(found)
+      const back = yield* Census.FromJson.decodeEffect(text)
+      const again = yield* Census.FromJson.encodeEffect(back)
+      expect(again).toBe(text)
+      expect(back.jobs.length).toBe(found.jobs.length)
+    })
+  )
+
   it("says a window with no failed push of main was green", () => {
     const green = censusOf({
       span,
@@ -382,11 +400,11 @@ describe("the census program, against a stand-in GitHub", () => {
       const jobsOf: CiGitHubShape["jobsOf"] = Effect.fnUntraced(function* (
         run: RunRef
       ): Effect.fn.Return<ReadonlyArray<WorkflowJob>> {
-        const now = yield* Ref.updateAndGet(going, (count) => count + 1)
+        const now = yield* Ref.updateAndGet(going, Num.increment)
         yield* Ref.update(most, (seen) => Math.max(seen, now))
         yield* Effect.yieldNow
         yield* Effect.yieldNow
-        yield* Ref.update(going, (count) => count - 1)
+        yield* Ref.update(going, Num.decrement)
         yield* Ref.update(read, A.append(run.id))
         return A.empty<WorkflowJob>()
       })
@@ -395,7 +413,7 @@ describe("the census program, against a stand-in GitHub", () => {
       )
       const readIds = yield* Ref.get(read)
       const mostAtOnce = yield* Ref.get(most)
-      expect(A.sort(readIds, Order.Number)).toEqual(A.makeBy(12, (index) => index + 1))
+      expect(A.sort(readIds, Order.Number)).toEqual(A.makeBy(12, Num.increment))
       expect(mostAtOnce).toBeLessThanOrEqual(ghAtOnce)
       expect(O.map(A.head(found.events), (tally) => tally.completed)).toEqual(O.some(12))
     })

@@ -8,6 +8,7 @@
  */
 
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
@@ -122,23 +123,98 @@ export declare namespace ActivityLine {
   export type Encoded = Line.Encoded
 }
 
-/** The operator's name while this session is signed in as the person, or null when the person signed in. */
-export const actingOperatorName: Effect.Effect<string | null> = Effect.serviceOption(ActingOperator).pipe(
-  Effect.map(O.match({ onNone: () => null, onSome: (acting) => acting.name }))
+/**
+ * The operator's name while this session is signed in as the person, or none when the person signed in.
+ *
+ * @category programs
+ */
+export const actingOperatorName: Effect.Effect<O.Option<string>> = Effect.serviceOption(ActingOperator).pipe(
+  Effect.map(O.map((acting) => acting.name))
 )
 
-/** The activity columns every catalog insert shares: who, the operator beside them, and what happened. */
-export const activityColumns = (
-  line: {
-    readonly activity: string
-    readonly org: string
-    readonly actor: string
-    readonly name: string
-    readonly operator: string | null
-    readonly at: string
-  },
-  rest: { readonly action: SQL; readonly detail: SQL; readonly fact: SQL }
-) => ({
+interface ActivityWho {
+  readonly activity: string
+  readonly org: string
+  readonly actor: string
+  readonly name: string
+  readonly operator: string | null
+  readonly at: string
+}
+
+interface ActivityWhat {
+  readonly action: SQL | SQL.Aliased
+  readonly detail: SQL | SQL.Aliased
+  readonly fact: SQL | SQL.Aliased
+}
+
+// A type literal, not an interface: Drizzle's select takes a record with an index signature, which only a type
+// literal is given implicitly.
+type ActivityColumns = {
+  readonly id: SQL.Aliased
+  readonly organizationId: SQL.Aliased
+  readonly actorId: SQL.Aliased
+  readonly actorName: SQL.Aliased
+  readonly operator: SQL.Aliased
+  readonly action: SQL | SQL.Aliased
+  readonly detail: SQL | SQL.Aliased
+  readonly createdAt: SQL.Aliased
+  readonly fact: SQL | SQL.Aliased
+}
+
+/**
+ * The activity columns every catalog insert shares: who, the operator beside them, and what happened.
+ *
+ * @category constructors
+ */
+export const activityColumns: {
+  /**
+   * Data-last: the what first, for a pipe.
+   *
+   * **Example** (Piping who the line is about)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   *
+   * import { sql } from "drizzle-orm"
+   *
+   * import { activityColumns } from "./auditLine.ts"
+   *
+   * const what = { action: sql`action`, detail: sql`detail`, fact: sql`fact` }
+   * const who = {
+   *   activity: "act_1",
+   *   org: "org_1",
+   *   actor: "mem_1",
+   *   name: "Ada",
+   *   operator: null,
+   *   at: "2026-01-01T00:00:00.000Z"
+   * }
+   * pipe(who, activityColumns(what)).id
+   * ```
+   */
+  (rest: ActivityWhat): (line: ActivityWho) => ActivityColumns
+  /**
+   * Data-first: who the line is about, then what happened.
+   *
+   * **Example** (Naming the actor column)
+   *
+   * ```ts
+   * import { sql } from "drizzle-orm"
+   *
+   * import { activityColumns } from "./auditLine.ts"
+   *
+   * const who = {
+   *   activity: "act_1",
+   *   org: "org_1",
+   *   actor: "mem_1",
+   *   name: "Ada",
+   *   operator: null,
+   *   at: "2026-01-01T00:00:00.000Z"
+   * }
+   * activityColumns(who, { action: sql`action`, detail: sql`detail`, fact: sql`fact` }).actorId
+   * ```
+   */
+  (line: ActivityWho, rest: ActivityWhat): ActivityColumns
+} = dual(2, (line: ActivityWho, rest: ActivityWhat): ActivityColumns => ({
   id: sql`${line.activity}`.as("id"),
   organizationId: sql`${line.org}`.as("organizationId"),
   actorId: sql`${line.actor}`.as("actorId"),
@@ -148,7 +224,7 @@ export const activityColumns = (
   detail: rest.detail,
   createdAt: sql`${line.at}`.as("createdAt"),
   fact: rest.fact
-})
+}))
 
 /**
  * The two original columns of a historical line, or the code of the fact recorded today.

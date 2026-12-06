@@ -194,7 +194,7 @@ export const reply: {
    */
   (state: ImportState.State, events: ReadonlyArray<unknown>): { readonly outcome: Outcome }
 } = dual(2, (_state: ImportState.State, events: ReadonlyArray<unknown>) => ({
-  outcome: A.some(events, S.is(ConfirmPlanFenced.Event))
+  outcome: A.some(events, ConfirmPlanFenced.Event.is)
     ? Outcome.cases.FencedUnused.make({})
     : Outcome.cases.KeepAccepted.make({})
 }))

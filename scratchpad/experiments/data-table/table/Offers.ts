@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
@@ -28,9 +29,7 @@ export const FilterInput = LiteralKit([
   "Contains",
   "Text",
   "Exact"
-]).pipe(
-  $I.annotate("FilterInput", { description: "A control that writes filter leaves for one column." })
-)
+]).pipe($I.annotate("FilterInput", { description: "A control that writes filter leaves for one column." }))
 
 /**
  * Runtime type of {@link FilterInput}.
@@ -50,7 +49,7 @@ export declare namespace FilterInput {
    *
    * @category type-level
    */
-  export type Encoded = typeof FilterInput.Encoded
+  export type Encoded = "Facet" | "Range" | "DateRange" | "Toggle" | "Blank" | "Contains" | "Text" | "Exact"
 }
 
 /**

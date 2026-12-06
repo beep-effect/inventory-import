@@ -62,11 +62,11 @@ export const stackCommand = Command.make(
   }): Effect.fn.Return<void, StackError | S.SchemaError, FileSystem.FileSystem | StackSources | StackDns | Path.Path> {
     const fs = yield* FileSystem.FileSystem
     const policy = yield* fs.readFileString(target).pipe(
-      Effect.flatMap(S.decodeEffect(S.fromJsonString(Target))),
+      Effect.flatMap(Target.FromJson.decodeEffect),
       Effect.mapError(() => StackError.make({ message: "Invalid target file" }))
     )
     const report = yield* readStack({ target: policy, capture, bundles })
-    const encoded = yield* S.encodeEffect(S.fromJsonString(StackReport))(report)
+    const encoded = yield* StackReport.FromJson.encodeEffect(report)
     yield* Console.log(encoded)
   })
 ).pipe(

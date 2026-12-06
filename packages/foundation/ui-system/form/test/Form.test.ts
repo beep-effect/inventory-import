@@ -78,19 +78,25 @@ class BadRequest extends S.TaggedError<BadRequest, { readonly brand: unique symb
     ).annotateKey({ description: "Every refusal the server reports by box" })
   },
   { description: "The server refused the supplier and gave issues by path" }
-) {}
+) {
+  static readonly is = S.is(BadRequest)
+}
 
 class Offline extends S.TaggedError<Offline, { readonly brand: unique symbol }>($I.id("Offline"))(
   "Offline",
   {},
   { description: "The supplier could not be sent while offline" }
-) {}
+) {
+  static readonly is = S.is(Offline)
+}
 
 class Down extends S.TaggedError<Down, { readonly brand: unique symbol }>($I.id("Down"))(
   "Down",
   { reference: S.String.annotateKey({ description: "The reference for a failure on our side" }) },
   { description: "The submit may have failed on our side" }
-) {}
+) {
+  static readonly is = S.is(Down)
+}
 
 const downSaid = "It may not have gone through. Reload the page to see what is stored."
 const downReference = "7c6fb59b0e2d4a1f9c3b5d7e8f0a1b2c"
@@ -101,9 +107,9 @@ const forms = makeForms({
       Cause.findErrorOption,
       O.match({
         onSome: (error) =>
-          S.is(Down)(error)
+          Down.is(error)
             ? { sentence: downSaid, reference: O.some(error.reference) }
-            : plainSentence(S.is(Offline)(error) ? "You are offline. Nothing was saved." : "Something went wrong."),
+            : plainSentence(Offline.is(error) ? "You are offline. Nothing was saved." : "Something went wrong."),
         onNone: () =>
           cause.pipe(
             Cause.findDefect,
@@ -116,7 +122,7 @@ const forms = makeForms({
       }),
       O.some
     ),
-  issues: (error) => (S.is(BadRequest)(error) ? O.some(error.issues) : O.none())
+  issues: (error) => (BadRequest.is(error) ? O.some(error.issues) : O.none())
 })
 
 const supplierStandingWords = { Active: "active", Inactive: "inactive", Closed: "Closed" } as const
@@ -662,7 +668,7 @@ describe("a refusal put back on the form", () => {
   it("prefers server paths to a tag mapping and leaves an unsaid failure empty", () => {
     const definition = makeForms({
       say: () => O.none(),
-      issues: (error) => (S.is(BadRequest)(error) ? O.some(error.issues) : O.none())
+      issues: (error) => (BadRequest.is(error) ? O.some(error.issues) : O.none())
     }).make({
       schema: SupplierForm,
       submit: dual(
@@ -1036,9 +1042,9 @@ describe("form schemas", () => {
   it("keeps constructor defaults out of decoding", () => {
     expect(FormSentence.make({ sentence: "Try again." })).toEqual({ sentence: "Try again.", reference: O.none() })
     expect(Problems.make({})).toEqual({ form: O.none(), fields: {} })
-    assertNone(S.decodeUnknownOption(FormSentence)({ sentence: "Try again." }))
-    assertNone(S.decodeUnknownOption(Problems)({ fields: {} }))
-    assertNone(S.decodeUnknownOption(Problems)({ form: O.none() }))
+    assertNone(FormSentence.decodeUnknownOption({ sentence: "Try again." }))
+    assertNone(Problems.decodeUnknownOption({ fields: {} }))
+    assertNone(Problems.decodeUnknownOption({ form: O.none() }))
   })
 
   it("documents the defaulted keys", () => {

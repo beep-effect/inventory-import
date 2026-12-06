@@ -8,6 +8,8 @@
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "../../internal/identity.ts"
 
 // What a generated file is drawn from: its name and its text. A browser file has no schema of its own to draw one.
@@ -34,7 +36,12 @@ export const BrowserFile = S.instanceOf(File, {
       decode: SchemaGetter.transform((drawn: DrawnFile) => new File([drawn.text], drawn.name)),
       encode: SchemaGetter.forbiddenEncoding
     })
-}).pipe($I.annotate("BrowserFile", { description: "A file copied to the reader worker by the browser" }))
+}).pipe(
+  $I.annotate("BrowserFile", { description: "A file copied to the reader worker by the browser" }),
+  withStatics((schema) => ({
+    encodeEffect: S.encodeEffect(schema)
+  }))
+)
 
 export type BrowserFile = typeof BrowserFile.Type
 export declare namespace BrowserFile {

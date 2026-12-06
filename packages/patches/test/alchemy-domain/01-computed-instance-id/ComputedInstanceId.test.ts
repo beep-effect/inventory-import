@@ -41,9 +41,9 @@ layer(NodeServices.layer)("a rule a decision breaks, where keyOf builds the id f
       assertTrue(O.isSome(witness), Prove.renderDecision(report))
 
       const { state, command, events, after } = witness.value
-      assertTrue(S.is(WriteCard)(command), "expected a WriteCard command in the counterexample")
+      assertTrue(WriteCard.is(command), "expected a WriteCard command in the counterexample")
       const event = A.head(events)
-      assertTrue(O.isSome(event) && S.is(CardWritten)(event.value), "expected a recorded CardWritten event")
+      assertTrue(O.isSome(event) && CardWritten.is(event.value), "expected a recorded CardWritten event")
       expect(event.value.by).toBe(command.by)
 
       const snapshot = S.is(S.Struct({ card: Card.definition.state }))
@@ -78,7 +78,7 @@ layer(NodeServices.layer)("a rule a decision breaks, where keyOf builds the id f
       const snapshot = S.is(S.Struct({ spare: Card.definition.state, card: Card.definition.state }))
       assertTrue(snapshot(state), "expected the prior state of both cards")
       assertTrue(snapshot(after), "expected the resulting state of both cards")
-      assertTrue(S.is(WriteCard)(command), "expected a WriteCard command in the counterexample")
+      assertTrue(WriteCard.is(command), "expected a WriteCard command in the counterexample")
       expect(state.card.by).not.toBe("")
       expect(state.card.by).not.toBe(command.by)
       expect(events).toEqual([CardWritten.make({ by: command.by })])

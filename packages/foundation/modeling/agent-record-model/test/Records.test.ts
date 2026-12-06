@@ -95,24 +95,24 @@ describe("a sample of each record decodes", () => {
         writer: originalWriter,
         cursor: { kind: "bytes", from: 0, to: 512 }
       }
-      const read = yield* S.decodeUnknownEffect(Manifest)({
+      const read = yield* Manifest.decodeUnknownEffect({
         writer: originalWriter,
         createdAt: at,
         segments: [oldSegment],
         redactions: [{ kind: "githubToken", count: 2 }]
       })
-      const next = yield* S.encodeEffect(Manifest)(read)
+      const next = yield* Manifest.encodeEffect(read)
       expect(next.writer.account.kind).toBe("Unknown")
       expect(next.segments[0].source).toEqual({ ...source, root: "/archive/unknown" })
       expect(next.segments[0].cursor.kind).toBe("Bytes")
       expect(next.redactions).toEqual([{ kind: "GitHubToken", count: 2 }])
-      const receipt = yield* S.decodeUnknownEffect(Receipt)({
+      const receipt = yield* Receipt.decodeUnknownEffect({
         source: originalSource,
         writer: originalWriter,
         ranAt: at,
         coverage: { kind: "idle" }
       })
-      expect((yield* S.encodeEffect(Receipt)(receipt)).coverage.kind).toBe("Idle")
+      expect((yield* Receipt.encodeEffect(receipt)).coverage.kind).toBe("Idle")
     })
   )
 
@@ -210,16 +210,14 @@ describe("a sample of each record decodes", () => {
 })
 
 describe("a run's settings take no default", () => {
-  const decode = S.decodeUnknownOption(RunSettings)
-
   it("refuses settings with one left out", () => {
     for (const key of R.keys(settings)) {
-      assertNone(decode(R.remove(settings, key)))
+      assertNone(RunSettings.decodeUnknownOption(R.remove(settings, key)))
     }
   })
 
   it("reads a setting written as unknown as unknown, never as a value", () => {
-    const read = decode({ ...settings, effort: unknown, ultracode: unknown })
+    const read = RunSettings.decodeUnknownOption({ ...settings, effort: unknown, ultracode: unknown })
     assertSome(
       O.map(read, ({ effort, ultracode }) => [effort.kind, ultracode.kind]),
       ["Unknown", "Unknown"]
@@ -227,7 +225,7 @@ describe("a run's settings take no default", () => {
   })
 
   it("refuses a known setting with no value", () => {
-    assertNone(decode({ ...settings, fastMode: { kind: "Known" } }))
+    assertNone(RunSettings.decodeUnknownOption({ ...settings, fastMode: { kind: "Known" } }))
   })
 })
 

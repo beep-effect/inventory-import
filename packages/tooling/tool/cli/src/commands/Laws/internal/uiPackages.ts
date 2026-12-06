@@ -29,8 +29,9 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import type { RepoError } from "../../../Cli.errors.ts"
+import { scratchpadFolder } from "../../../Repo.schema.ts"
 import { Repo } from "../../../Repo.service.ts"
-import { FolderPath } from "../../../Text.schema.ts"
+import { CodeFile, FolderPath, TestFile } from "../../../Text.schema.ts"
 import { $I } from "../../../internal/identity.ts"
 import { Layer, layerOf } from "../Kinds.schema.ts"
 
@@ -144,6 +145,36 @@ export const vendoredPathspecs: ReadonlyArray<string> = A.map(kitVendored, (fold
  */
 export const isVendoredUi = (file: string): boolean => A.some(vendoredFolders, (folder) => Str.startsWith(folder)(file))
 
+const scratchExperiments = `${scratchpadFolder}/experiments/`
+
+const scratchArtifacts: ReadonlyArray<string> = [".state", "node_modules", "dist", "dist-ssr"]
+
+/**
+ * Whether a file is experiment source that can be inspected by UI laws.
+ *
+ * **Details**
+ *
+ * The laws still select the relevant constructs or file kinds. Scratchpad experiments have no UI package or layer.
+ *
+ * **Example** (Selecting an experiment component)
+ *
+ * ```ts
+ * import { isScratchSource } from "./uiPackages.ts"
+ *
+ * isScratchSource("scratchpad/experiments/probe/Probe.component.tsx") // => true
+ * isScratchSource("scratchpad/experiments/probe/test/Probe.component.tsx") // => false
+ * ```
+ *
+ * @category predicates
+ */
+export const isScratchSource = (file: string): boolean =>
+  Str.startsWith(scratchExperiments)(file) &&
+  /^[^/]+\/.+/.test(Str.slice(scratchExperiments.length)(file)) &&
+  CodeFile.is(file) &&
+  !TestFile.is(file) &&
+  !/\.d\.[cm]?ts$/.test(file) &&
+  !A.some(Str.split(file, "/"), (part) => A.contains(scratchArtifacts, part))
+
 /**
  * The folders of screen code the fast-refresh ban reads, from the root: the app's `src/web/` and four packages, each
  * under `src/`. It is that law's own list as of 2026-11-30, written out, not derived from `uiPackages`: the build's
@@ -233,7 +264,7 @@ export const uiPackageOf = (workspace: {
   readonly family: O.Option<string>
   readonly layer: O.Option<string>
 }): O.Option<UiPackage> =>
-  O.flatMap(S.decodeOption(FolderPath)(workspace.dir), (dir) =>
+  O.flatMap(FolderPath.decodeOption(workspace.dir), (dir) =>
     O.flatMap(layerOf(workspace), (layer) =>
       layer === "app"
         ? O.some(UiPackage.make({ dir, layer, folder: `${dir}${appWeb}` }))

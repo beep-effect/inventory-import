@@ -48,16 +48,14 @@ export const shapesCommand = Command.make(
     const fs = yield* FileSystem.FileSystem
     const paths = yield* Path.Path
     const file = yield* fs.readFileString(target)
-    const policy = yield* S.decodeEffect(S.fromJsonString(Target))(file).pipe(
-      Effect.mapError(() => "Invalid target file")
-    )
+    const policy = yield* Target.FromJson.decodeEffect(file).pipe(Effect.mapError(() => "Invalid target file"))
     const text = yield* fs.readFileString(capture)
     const report = yield* writeShapes({
       target: policy,
       targetDirectory: paths.dirname(paths.resolve(target)),
       capture: text
     })
-    const encoded = yield* S.encodeEffect(S.fromJsonString(ShapesReport))(report)
+    const encoded = yield* ShapesReport.FromJson.encodeEffect(report)
     yield* Console.log(encoded)
   })
 ).pipe(

@@ -9,8 +9,9 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+import { UnknownValue } from "@beep/schema/Wire"
 
 import { buildCommand } from "../src/commands/Build/Build.command.ts"
 import { kb, ownerOf, treemapLine } from "../src/commands/Build/BundleReport.rules.ts"
@@ -22,8 +23,7 @@ const report = (input: { readonly tree: Tree; readonly args: ReadonlyArray<strin
   ranIn({ tree: input.tree, run: cliOf(buildCommand)(["build", "report", ...input.args]) })
 
 /** JSON text for the file the test writes. */
-const json = (value: unknown): string =>
-  S.encodeUnknownResult(S.fromJsonString(S.Unknown))(value).pipe(Result.getOrThrow)
+const json = (value: unknown): string => UnknownValue.FromJson.encodeUnknownResult(value).pipe(Result.getOrThrow)
 
 const visualizer = json({
   nodeMetas: {

@@ -42,6 +42,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { RepoError } from "../../Cli.errors.ts"
 import type { Line } from "../../Report.schema.ts"
@@ -70,7 +71,10 @@ export const okfVersion = "0.3"
  */
 // literal-case: the file names OKF reserves
 export const ReservedName = LiteralKit(["index.md", "log.md"]).pipe(
-  $I.annotate("ReservedName", { description: "A file name OKF 0.3 reserves at every level of a bundle" })
+  $I.annotate("ReservedName", { description: "A file name OKF 0.3 reserves at every level of a bundle" }),
+  withStatics((schema) => ({
+    decodeUnknownOption: S.decodeUnknownOption(schema)
+  }))
 )
 
 export type ReservedName = typeof ReservedName.Type
@@ -111,7 +115,12 @@ export const ConceptKey = LiteralKit([
   "computation",
   "executor",
   "attester"
-]).pipe($I.annotate("ConceptKey", { description: "A key OKF 0.3 defines for a concept and not for a bundle" }))
+]).pipe(
+  $I.annotate("ConceptKey", { description: "A key OKF 0.3 defines for a concept and not for a bundle" }),
+  withStatics((schema) => ({
+    decodeUnknownResult: S.decodeUnknownResult(schema)
+  }))
+)
 
 export type ConceptKey = typeof ConceptKey.Type
 
@@ -175,7 +184,15 @@ export declare namespace BundleTextKey {
  * @category models
  */
 export const TypeFault = LiteralKit(["Absent", "Empty", "NotText"]).pipe(
-  $I.annotate("TypeFault", { description: "Why a document's frontmatter names no type" })
+  $I.annotate("TypeFault", { description: "Why a document's frontmatter names no type" }),
+  withStatics((schema) => ({
+    /** Why a document names no type, said. */
+    typeFaultSaid: schema.match({
+      Absent: () => "has no `type`",
+      Empty: () => "has a `type` with nothing in it",
+      NotText: () => "has a `type` that is not text"
+    })
+  }))
 )
 
 export type TypeFault = typeof TypeFault.Type
@@ -276,7 +293,83 @@ export const OkfFinding = S.TaggedUnion({
   $I.annotate("OkfFinding", {
     description:
       "A document refused against OKF 0.3 with its file and line, the bundles that declare no version, or all held"
-  })
+  }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints: a refusal to standard error, the rest to standard output.
+     *
+     * @category rendering
+     */
+    okfSentence: schema.match({
+      NoFrontmatter: ({ file }) =>
+        fail(
+          `${file}:1 has no frontmatter. Every document opens with a --- line, \`type: <its kind>\` and the rest of its\n` +
+            `    frontmatter, and a --- line; only an index.md or a log.md may go without ${cite("§3.2, §4.1")}.`
+        ),
+      NoType: ({ file, line, fault }) =>
+        fail(
+          `${file}:${line} ${TypeFault.typeFaultSaid(fault)}. Every document's frontmatter names its kind in words,\n` +
+            `    \`type: Note\` say, as its neighbours do ${cite("§4.1")}.`
+        ),
+      ReservedFrontmatter: ({ file, line, reserved }) =>
+        fail(
+          ReservedName.match({
+            "index.md": () =>
+              `${file}:${line} is an index.md below its bundle's root and has frontmatter, which only the root's index.md\n` +
+              `    may have: take the block out, or move what it says into the body ${cite("§8")}.`,
+            "log.md": () =>
+              `${file}:${line} is a log.md and has frontmatter, which a log.md never has: take the block out ${cite("§9")}.`
+          })(reserved)
+        ),
+      ConceptKeyInIndex: ({ file, line, key }) =>
+        fail(
+          `${file}:${line} gives the bundle's root index.md the key \`${key}\`, which OKF defines for a concept. Its\n` +
+            `    frontmatter holds okf_version, title, description, license and keys of our own; take \`${key}\` out ${cite("§8.1")}.`
+        ),
+      WrongVersion: ({ file, line, written }) =>
+        fail(
+          `${file}:${line} declares okf_version ${written}; the bundles are held to OKF ${okfVersion}: write\n` +
+            `    okf_version: "${okfVersion}", in quotes ${cite("§8.1, §12")}.`
+        ),
+      NotText: ({ file, line, key }) =>
+        fail(
+          `${file}:${line} gives the bundle's \`${key}\` a value that is not text: write it as words ${cite("§8.1")}.`
+        ),
+      NoSection: ({ file }) =>
+        fail(
+          `${file} is an index.md with no heading: it lists what is beside it in sections, each under a heading\n` +
+            `    (# A group, then * [Title](file.md) - what it is) ${cite("§8")}.`
+        ),
+      LogDate: ({ file, line, heading }) =>
+        fail(
+          `${file}:${line} heads a group of log.md with "${heading}", which is no date: each level-two heading is a\n` +
+            `    day written YYYY-MM-DD ${cite("§9")}.`
+        ),
+      LogOrder: ({ file, line, date, previous }) =>
+        fail(
+          `${file}:${line} dates a group ${DateTime.formatIsoDateUtc(date)}, after one dated ${DateTime.formatIsoDateUtc(previous)}: a log.md has one group a day, the newest\n` +
+            `    first ${cite("§9")}.`
+        ),
+      NothingRead: () =>
+        fail(
+          "no document of docs/, goals/, explorations/ or decisions/ was read, so nothing was held to OKF 0.3: run it\n" +
+            "    in the repository, where git lists them."
+        ),
+      NoRootIndex: ({ folders }) =>
+        fail(
+          `${said(A.map(folders, (folder) => `${folder}/`))} ${folders.length === 1 ? "has" : "have"} no index.md at the root declaring okf_version: each folder of\n` +
+            `    the corpus is a bundle whose root index.md says \`okf_version: "${okfVersion}"\`, a heading and a link to what the\n` +
+            `    folder holds, and lists no packet ${cite("§8.1")}.`
+        ),
+      Held: ({ folders, reserved }) =>
+        out(
+          `docs:check OK  ${A.reduce(folders, 0, (sum, count) => sum + count.documents)} documents held to OKF ${okfVersion}: ${A.join(
+            A.map(folders, ({ folder, documents }) => `${documents} in ${folder}/`),
+            ", "
+          )}; ${reserved} of them an index.md or a log.md, held to the format's rule for one`
+        )
+    })
+  }))
 )
 
 export type OkfFinding = typeof OkfFinding.Type
@@ -590,89 +683,9 @@ const cite = (section: string): string => `(OKF 0.3, ${section}; docs/laws.md)`
 const said = (names: A.NonEmptyReadonlyArray<string>): string =>
   names.length === 1 ? A.headNonEmpty(names) : `${A.join(A.initNonEmpty(names), ", ")} and ${A.lastNonEmpty(names)}`
 
-/** Why a document names no type, said. */
-const typeFaultSaid: (fault: TypeFault) => string = TypeFault.match({
-  Absent: () => "has no `type`",
-  Empty: () => "has a `type` with nothing in it",
-  NotText: () => "has a `type` that is not text"
-})
-
-/**
- * The line each finding prints: a refusal to standard error, the rest to standard output.
- *
- * @category formatting
- */
-export const okfSentence: (finding: OkfFinding) => Line = OkfFinding.match({
-  NoFrontmatter: ({ file }) =>
-    fail(
-      `${file}:1 has no frontmatter. Every document opens with a --- line, \`type: <its kind>\` and the rest of its\n` +
-        `    frontmatter, and a --- line; only an index.md or a log.md may go without ${cite("§3.2, §4.1")}.`
-    ),
-  NoType: ({ file, line, fault }) =>
-    fail(
-      `${file}:${line} ${typeFaultSaid(fault)}. Every document's frontmatter names its kind in words,\n` +
-        `    \`type: Note\` say, as its neighbours do ${cite("§4.1")}.`
-    ),
-  ReservedFrontmatter: ({ file, line, reserved }) =>
-    fail(
-      ReservedName.match({
-        "index.md": () =>
-          `${file}:${line} is an index.md below its bundle's root and has frontmatter, which only the root's index.md\n` +
-          `    may have: take the block out, or move what it says into the body ${cite("§8")}.`,
-        "log.md": () =>
-          `${file}:${line} is a log.md and has frontmatter, which a log.md never has: take the block out ${cite("§9")}.`
-      })(reserved)
-    ),
-  ConceptKeyInIndex: ({ file, line, key }) =>
-    fail(
-      `${file}:${line} gives the bundle's root index.md the key \`${key}\`, which OKF defines for a concept. Its\n` +
-        `    frontmatter holds okf_version, title, description, license and keys of our own; take \`${key}\` out ${cite("§8.1")}.`
-    ),
-  WrongVersion: ({ file, line, written }) =>
-    fail(
-      `${file}:${line} declares okf_version ${written}; the bundles are held to OKF ${okfVersion}: write\n` +
-        `    okf_version: "${okfVersion}", in quotes ${cite("§8.1, §12")}.`
-    ),
-  NotText: ({ file, line, key }) =>
-    fail(`${file}:${line} gives the bundle's \`${key}\` a value that is not text: write it as words ${cite("§8.1")}.`),
-  NoSection: ({ file }) =>
-    fail(
-      `${file} is an index.md with no heading: it lists what is beside it in sections, each under a heading\n` +
-        `    (# A group, then * [Title](file.md) - what it is) ${cite("§8")}.`
-    ),
-  LogDate: ({ file, line, heading }) =>
-    fail(
-      `${file}:${line} heads a group of log.md with "${heading}", which is no date: each level-two heading is a\n` +
-        `    day written YYYY-MM-DD ${cite("§9")}.`
-    ),
-  LogOrder: ({ file, line, date, previous }) =>
-    fail(
-      `${file}:${line} dates a group ${DateTime.formatIsoDateUtc(date)}, after one dated ${DateTime.formatIsoDateUtc(previous)}: a log.md has one group a day, the newest\n` +
-        `    first ${cite("§9")}.`
-    ),
-  NothingRead: () =>
-    fail(
-      "no document of docs/, goals/, explorations/ or decisions/ was read, so nothing was held to OKF 0.3: run it\n" +
-        "    in the repository, where git lists them."
-    ),
-  NoRootIndex: ({ folders }) =>
-    fail(
-      `${said(A.map(folders, (folder) => `${folder}/`))} ${folders.length === 1 ? "has" : "have"} no index.md at the root declaring okf_version: each folder of\n` +
-        `    the corpus is a bundle whose root index.md says \`okf_version: "${okfVersion}"\`, a heading and a link to what the\n` +
-        `    folder holds, and lists no packet ${cite("§8.1")}.`
-    ),
-  Held: ({ folders, reserved }) =>
-    out(
-      `docs:check OK  ${A.reduce(folders, 0, (sum, count) => sum + count.documents)} documents held to OKF ${okfVersion}: ${A.join(
-        A.map(folders, ({ folder, documents }) => `${documents} in ${folder}/`),
-        ", "
-      )}; ${reserved} of them an index.md or a log.md, held to the format's rule for one`
-    )
-})
-
 /** The reserved name a document's file has, if any. */
 const reservedOf = (path: string): O.Option<ReservedName> =>
-  O.flatMap(A.last(Str.split("/")(path)), (name) => S.decodeUnknownOption(ReservedName)(name))
+  O.flatMap(A.last(Str.split("/")(path)), (name) => ReservedName.decodeUnknownOption(name))
 
 /** Whether the document is the index immediately inside its bundle root. */
 const isRootIndex = (document: Document): boolean => document.path === `${document.folder}/index.md`
@@ -727,7 +740,7 @@ const rootIndexFindings = (input: {
   readonly keys: { readonly [key: string]: number }
 }): ReadonlyArray<OkfFinding> => {
   const { file, fields, keys } = input
-  const conceptKeys = A.filterMap(R.keys(keys), (key) => S.decodeUnknownResult(ConceptKey)(key))
+  const conceptKeys = A.filterMap(R.keys(keys), (key) => ConceptKey.decodeUnknownResult(key))
   const version = pipe(
     R.get(fields, "okf_version"),
     O.filter((given) => isGiven(given) && given !== okfVersion),
@@ -763,7 +776,7 @@ const logFindings = (document: Document): ReadonlyArray<OkfFinding> => {
     dated,
     O.none<CivilDay>(),
     (last, heading): readonly [O.Option<CivilDay>, O.Option<OkfFinding>] =>
-      O.match(S.decodeOption(CivilDay)(heading.text), {
+      O.match(CivilDay.decodeOption(heading.text), {
         onNone: () => [
           last,
           O.some(OkfFinding.cases.LogDate.make({ file, line: heading.line, heading: heading.text }))

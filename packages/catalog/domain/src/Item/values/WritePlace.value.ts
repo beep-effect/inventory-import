@@ -8,6 +8,8 @@ import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as Tuple from "effect/Tuple"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "../../internal/identity.ts"
 
 /**
@@ -65,7 +67,10 @@ export const WriteMark = S.TemplateLiteralParser([
     decode: SchemaGetter.transform(([stream, , seq]) => ({ stream, seq })),
     encode: SchemaGetter.transform(({ stream, seq }: WritePlace.Encoded) => Tuple.make(stream, ":", seq))
   }),
-  $I.annotate("WriteMark", { description: "The mark a write leaves: its event's stream and number" })
+  $I.annotate("WriteMark", { description: "The mark a write leaves: its event's stream and number" }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
 export type WriteMark = typeof WriteMark.Type
 export declare namespace WriteMark {
