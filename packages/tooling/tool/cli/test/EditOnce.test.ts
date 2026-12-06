@@ -17,10 +17,11 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as TestClock from "effect/testing/TestClock"
 
-import type { RepoError } from "../src/Cli.errors.ts"
+import { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { ImportRepairs } from "../src/commands/Fix/ImportRepairs.service.ts"
 import { leftAsIs } from "../src/commands/Fix/SafeFixes.rules.ts"
+import type { SafeFixesShape } from "../src/commands/Fix/SafeFixes.service.ts"
 import { SafeFixes } from "../src/commands/Fix/SafeFixes.service.ts"
 import type { EditDone } from "../src/commands/Hook/EditOnce.schema.ts"
 import { editNotice } from "../src/commands/Hook/EditOnce.schema.ts"
@@ -194,21 +195,29 @@ const fixesOf = (specs: ReadonlyArray<ListedSpec>): EditFixes =>
 const writesTheFileWhileFixing: EditFixes = Layer.merge(
   Layer.effect(
     SafeFixes,
-    Effect.map(Repo.use(Effect.succeed), (repo) =>
-      SafeFixes.of({
-        fixFile: () =>
+    Repo.use(Effect.succeed).pipe(
+      Effect.map((repo) => {
+        const fixFile: SafeFixesShape["fixFile"] = Effect.fn("SafeFixes.fixFile")(() =>
           repo
             .write(repo.join(repo.root, stageFile), "changed\n")
             .pipe(Effect.orDie, Effect.as(leftAsIs("let a = 1\n")))
+        )
+        return SafeFixes.of({ fixFile })
       })
     )
   ),
   ImportRepairs.layerNone
 )
 
+/** What a fix that throws past the runner would throw. */
+const thrown = RepoError.make({ path: stageFile, message: "a fix threw past the runner" })
+
 /** Safe fixes that die on every file, as a fix that throws past the runner would. */
 const dying: EditFixes = Layer.merge(
-  Layer.succeed(SafeFixes, SafeFixes.of({ fixFile: () => Effect.die("a fix that throws") })),
+  Layer.sync(SafeFixes, () => {
+    const fixFile: SafeFixesShape["fixFile"] = Effect.fn("SafeFixes.fixFile")(() => Effect.die(thrown))
+    return SafeFixes.of({ fixFile })
+  }),
   ImportRepairs.layerNone
 )
 

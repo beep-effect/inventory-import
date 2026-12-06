@@ -72,11 +72,15 @@ const editRecordsAt = Effect.fn("EditRecords.editRecordsAt")(function* (
   const path = yield* Path.Path
   /** Moves a file past the limit aside, replacing the one moved before; best effort, as two hooks may race to it. */
   const rotated = (to: string): Effect.Effect<void> =>
-    Effect.flatMap(Effect.option(fs.stat(to)), (info) =>
-      O.exists(info, ({ size }) => ByteSize.isGreaterThan(size, recordLimit))
-        ? fs.rename(to, archiveOf(to))
-        : Effect.void
-    ).pipe(Effect.catchCause(() => Effect.void))
+    fs.stat(to).pipe(
+      Effect.option,
+      Effect.flatMap((info) =>
+        O.exists(info, ({ size }) => ByteSize.isGreaterThan(size, recordLimit))
+          ? fs.rename(to, archiveOf(to))
+          : Effect.void
+      ),
+      Effect.ignoreCause({ log: "Debug", message: "The edit hook's full record was not moved aside" })
+    )
   const appended = Effect.fnUntraced(function* (at: {
     readonly to: string
     readonly record: EditRecord

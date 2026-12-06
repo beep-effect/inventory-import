@@ -96,14 +96,11 @@ const ledgersOf = (specs: ReadonlyArray<ListedSpec>): Effect.Effect<ReadonlyArra
   Effect.forEach(
     specs,
     (spec) =>
-      O.match(spec.ledger, {
-        onNone: () => Effect.succeed<Ledger>({}),
-        onSome: (path) =>
-          Effect.map(
-            readLedger(path),
-            Result.getOrElse((): Ledger => ({}))
-          )
-      }).pipe(
+      spec.ledger.pipe(
+        O.match({
+          onNone: (): Effect.Effect<Ledger, RepoError, Repo> => Effect.succeed({}),
+          onSome: (path) => readLedger(path).pipe(Effect.map(Result.getOrElse((): Ledger => ({}))))
+        }),
         Effect.orElseSucceed((): Ledger => ({})),
         Effect.map((ledger): LawLedger => ({ check: spec.check, ledger }))
       ),
