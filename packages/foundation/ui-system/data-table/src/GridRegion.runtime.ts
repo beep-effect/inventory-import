@@ -256,8 +256,8 @@ const reveal: {
     onSome: (cell) => {
       const box = region.getBoundingClientRect()
       const rtl = getComputedStyle(region).direction === "rtl"
-      const start = px(region.style.scrollPaddingInlineStart)
-      const end = px(region.style.scrollPaddingInlineEnd)
+      const start = px(region.style.getPropertyValue("--held-start"))
+      const end = px(region.style.getPropertyValue("--held-end"))
       const top = box.top + region.clientTop
       const left = box.left + region.clientLeft
       const port = GridBox.make({
@@ -270,7 +270,7 @@ const reveal: {
       const delta = revealDelta({
         cell: GridBox.make({ top: drawn.top, bottom: drawn.bottom, left: drawn.left, right: drawn.right }),
         port,
-        held: { x: cell.style.position === "sticky", y: isWithin(cell, "thead,tfoot") }
+        held: { x: cell.hasAttribute("data-pin"), y: isWithin(cell, "thead,tfoot") }
       })
       if (delta.x !== 0 || delta.y !== 0) region.scrollBy({ left: delta.x, top: delta.y })
     }

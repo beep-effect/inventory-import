@@ -77,6 +77,19 @@ const Lines = (props: { readonly lines: ReadonlyArray<CardLine> }) => (
   </dl>
 )
 
+// The custom properties a style sets, the one way a value worked out on screen reaches a class.
+type StyleVariables = { readonly [variable: `--${string}`]: string }
+
+// A group's heading, a step in a level: its start padding grows by a rem a level.
+const GroupHeading = (props: { readonly depth: number; readonly children: React.ReactNode }) => {
+  const indent: StyleVariables = { "--group-indent": `calc(${props.depth}rem + 0.75rem)` }
+  return (
+    <li className="border-b py-1 ps-(--group-indent) pe-3 sm:pe-8" style={indent}>
+      {props.children}
+    </li>
+  )
+}
+
 /**
  * The rows as cards.
  *
@@ -96,13 +109,9 @@ export const DataTableCards = (props: DataTableCardsProps) => (
               <Lines lines={row.lines} />
             </li>
           ) : (
-            <li
-              key={row.key}
-              className="border-b px-3 py-1 sm:px-8"
-              style={{ paddingInlineStart: `calc(${row.depth}rem + 0.75rem)` }}
-            >
+            <GroupHeading key={row.key} depth={row.depth}>
               {row.heading}
-            </li>
+            </GroupHeading>
           )
         )}
       </ul>

@@ -112,59 +112,34 @@ export interface DataTableProps {
   readonly className?: string
 }
 
-// A cell's place, as today's `getColumnPinningStyle` sets it: sticky at its offset with z-index 20 when held, else
-// relative; its width the column's.
-const placeStyle = (column: FrameColumn): React.CSSProperties =>
+// The custom properties a style sets, the one way a value worked out on screen reaches a class.
+type StyleVariables = { readonly [variable: `--${string}`]: string }
+
+// A cell's place, as today's `getColumnPinningStyle` sets it: its width the column's, and a held cell sticky at its
+// offset from its edge with z-index 20, else relative. Each cell sets its column's width and offset as `--column-width`
+// and `--column-offset`; a held cell is marked with its edge (`pinMark`).
+const placeClass =
+  "relative w-(--column-width) overflow-hidden data-pin:sticky data-pin:z-20 data-[pin=end]:end-(--column-offset) data-[pin=start]:start-(--column-offset)"
+
+// A held cell says at which edge it is held: the place classes read it, and the region draws the held columns'
+// trailing edge (`held-edge`, `held-seam` in the theme) at the start.
+const pinMark = (column: FrameColumn): { readonly "data-pin"?: "start" | "end" } =>
   ColumnPin.match(column.pin, {
-    Start: (): React.CSSProperties => ({
-      insetInlineStart: `${column.offset}px`,
-      position: "sticky",
-      width: `${column.width}px`,
-      zIndex: 20
-    }),
-    End: (): React.CSSProperties => ({
-      insetInlineEnd: `${column.offset}px`,
-      position: "sticky",
-      width: `${column.width}px`,
-      zIndex: 20
-    }),
-    None: (): React.CSSProperties => ({ position: "relative", width: `${column.width}px` })
+    Start: () => ({ "data-pin": "start" as const }),
+    End: () => ({ "data-pin": "end" as const }),
+    None: () => ({})
   })
 
-const heldClass =
-  "overflow-hidden bg-background transition-colors group-hover/row:bg-[color-mix(in_srgb,var(--muted)_50%,var(--background))] group-has-aria-expanded/row:bg-[color-mix(in_srgb,var(--muted)_50%,var(--background))] group-data-[state=selected]/row:bg-muted"
-
 // Today's `getCellClassName`: a held cell keeps the row's background under it, the hover colour mixed in.
-const placeClass = (column: FrameColumn): string =>
-  ColumnPin.match(column.pin, { Start: () => heldClass, End: () => heldClass, None: () => "overflow-hidden" })
+const placeOf = (column: FrameColumn): "default" | "held" => (ColumnPin.is.None(column.pin) ? "default" : "held")
 
-// A cell held at the start says so, so the region can draw the held columns' trailing edge (`regionClass`).
-const pinMark = (column: FrameColumn): { readonly "data-pin"?: "start" } =>
-  ColumnPin.is.Start(column.pin) ? { "data-pin": "start" } : {}
+// The scrolling region: the held heading row and totals kept clear as it scrolls (`scroll-pt-*`, `scroll-pb-*`), the
+// held columns too (`scrollPadding`, read as `--held-start` and `--held-end`), and the held columns' edges drawn while
+// it is scrolled sideways (`held-edge`, `held-seam`).
+const regionClass =
+  "isolate held-edge held-seam min-h-0 scroll-pt-10 scroll-ps-(--held-start) scroll-pe-(--held-end) overflow-auto rounded-md border [&:has(tfoot)]:scroll-pb-10 [&:has(tfoot_[data-lines=two])]:scroll-pb-14 [&:has(thead>tr:nth-child(2))]:scroll-pt-20 [&:has(thead>tr:nth-child(3))]:scroll-pt-30 [&>[data-slot=table-container]]:overflow-visible"
 
-// A cell the keys can focus: never a Tab stop of its own (the grid's one stop is set as focus moves), its ring the
-// theme's, drawn inside the cell as a heading's menu draws its own.
-const cellFocus = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
-
-// The columns held at the start draw a hairline on their trailing edge while the region is scrolled sideways: a
-// column's divider is the next cell's leading border, which scrolls under the held ones, so without it the held
-// column has no edge and the half-hidden column's text runs into it. At rest (not scrolled) nothing is added, so the
-// look is unchanged. The heading and the totals keep their own hairline below and above.
-const heldEdgeClass =
-  "[--held-edge:-1px] rtl:[--held-edge:1px] [&[data-scrolled]_tbody_[data-pin=start]:not(:has(+[data-pin=start]))]:shadow-[inset_var(--held-edge)_0_var(--border)] [&[data-scrolled]_thead_[data-pin=start]:not(:has(+[data-pin=start]))]:shadow-[inset_0_-1px_0_var(--border),inset_var(--held-edge)_0_var(--border)] [&[data-scrolled]_tfoot_[data-pin=start]:not(:has(+[data-pin=start]))]:shadow-[inset_0_1px_0_var(--border),inset_var(--held-edge)_0_var(--border)]"
-
-// A held column that follows a held column draws its own divider. The table's borders are collapsed, so the browser
-// paints a cell's leading border where the table's grid has it, not where the held cell stands: once the region is
-// scrolled the border is gone from between the two held columns, and the held cell's background stops short of it, so
-// the cells scrolled underneath show through one pixel wide. The cell gives the border up and draws the same hairline
-// inside itself, on the side the table's cells keep theirs (`border-l`). Only a second held column is touched, so a
-// table with one held column or none is drawn as before.
-const heldSeamClass =
-  "[&_[data-pin=start]+[data-pin=start]]:border-s-0 [&_[data-pin=start]+[data-pin=start]]:inset-shadow-[1px_0_var(--border)]"
-
-const regionClass = `isolate rounded-md border min-h-0 scroll-pt-10 overflow-auto [&:has(thead>tr:nth-child(2))]:scroll-pt-20 [&:has(thead>tr:nth-child(3))]:scroll-pt-30 [&:has(tfoot)]:scroll-pb-10 [&:has(tfoot_[data-lines=two])]:scroll-pb-14 [&>[data-slot=table-container]]:overflow-visible ${heldEdgeClass} ${heldSeamClass}`
-
-// Marks the region while it is scrolled sideways (either way, for a right-to-left table), for `heldEdgeClass`.
+// Marks the region while it is scrolled sideways (either way, for a right-to-left table), for the theme's `held-edge`.
 const markScrolled = (event: React.UIEvent<HTMLDivElement>): void => {
   event.currentTarget.toggleAttribute("data-scrolled", event.currentTarget.scrollLeft !== 0)
 }
@@ -179,6 +154,11 @@ const GridRegion = (props: {
   readonly children: React.ReactNode
 }) => {
   const grid = useAtomValue(GridScope.use())
+  const padding = scrollPadding(props.columns)
+  const held: StyleVariables = {
+    "--held-start": String(padding.scrollPaddingInlineStart),
+    "--held-end": String(padding.scrollPaddingInlineEnd)
+  }
   return (
     <div
       ref={grid.ref}
@@ -192,8 +172,8 @@ const GridRegion = (props: {
       onFocus={(event) => grid.onFocus(event, props.edit)}
       onBlur={(event) => grid.onBlur(event, props.edit)}
       onScroll={markScrolled}
-      className={O.isSome(props.body) ? `${regionClass} [overflow-anchor:none]` : regionClass}
-      style={scrollPadding(props.columns)}
+      className={cn(regionClass, O.isSome(props.body) && "overflow-anchor-none")}
+      style={held}
     >
       {props.children}
     </div>
@@ -212,6 +192,9 @@ export const DataTable = (props: DataTableProps) => {
   // totals.
   const headRows = props.subhead === undefined ? 1 : 2
   const rowIndex = (index: number): number | undefined => (O.isSome(windowed) ? index : undefined)
+  const width: StyleVariables = {
+    "--table-width": `${A.reduce(props.columns, 0, (sum, column) => Num.sum(sum, column.width))}px`
+  }
   return (
     <div
       data-slot="data-table"
@@ -226,16 +209,16 @@ export const DataTable = (props: DataTableProps) => {
           stop; a table whose definition marks a column to edit is a grid, so typing into a cell meets no single-letter
           shortcut of the reader. */}
           <Table
-            className="table-fixed"
+            className="min-w-(--table-width) table-fixed"
             {...(props.grid === true ? { role: "grid" } : {})}
             aria-label={props.label}
             aria-rowcount={O.match(windowed, {
               onNone: () => undefined,
               onSome: (all) => headRows + all.count + (props.foot === undefined ? 0 : 1)
             })}
-            style={{ minWidth: `${A.reduce(props.columns, 0, (sum, column) => Num.sum(sum, column.width))}px` }}
+            style={width}
           >
-            <TableHeader className="sticky top-0 z-30 bg-background [&_th]:shadow-[inset_0_-1px_0_var(--border)] [&_tr]:border-b-0">
+            <TableHeader variant="held" className="sticky top-0 z-30">
               <TableRow
                 className="group/row"
                 aria-rowindex={rowIndex(1)}
@@ -244,7 +227,7 @@ export const DataTable = (props: DataTableProps) => {
                 {props.head}
               </TableRow>
               {props.subhead === undefined ? null : (
-                <TableRow className="hover:bg-transparent" aria-rowindex={rowIndex(2)}>
+                <TableRow variant="still" aria-rowindex={rowIndex(2)}>
                   {props.subhead}
                 </TableRow>
               )}
@@ -264,9 +247,9 @@ export const DataTable = (props: DataTableProps) => {
             })}
             {props.foot === undefined ? null : (
               // Held at the foot as the headings are at the top: a hairline above it, no colour of its own.
-              <TableFooter className="sticky bottom-0 z-30 border-t-0 bg-background font-normal [&_td]:shadow-[inset_0_1px_0_var(--border)] [&>tr]:border-b-0">
+              <TableFooter variant="held" className="sticky bottom-0 z-30">
                 <TableRow
-                  className="hover:bg-transparent"
+                  variant="still"
                   aria-rowindex={O.match(windowed, {
                     onNone: () => undefined,
                     onSome: (all) => headRows + all.count + 1
@@ -292,11 +275,14 @@ type DataTableSpacerProps = { readonly columns: number; readonly height: number 
  *
  * @category constructors
  */
-export const DataTableSpacer = (props: DataTableSpacerProps) => (
-  <TableRow aria-hidden className="border-0 hover:bg-transparent">
-    <TableCell colSpan={Num.max(props.columns, 1)} className="border-0 p-0" style={{ height: `${props.height}px` }} />
-  </TableRow>
-)
+export const DataTableSpacer = (props: DataTableSpacerProps) => {
+  const room: StyleVariables = { "--spacer-height": `${props.height}px` }
+  return (
+    <TableRow aria-hidden variant="spacer">
+      <TableCell colSpan={Num.max(props.columns, 1)} size="spacer" className="h-(--spacer-height)" style={room} />
+    </TableRow>
+  )
+}
 
 // A long body: the lines near the view and the line holding the grid's tab stop, each run of them after a spacer as
 // tall as the lines it leaves out, and one after the last. It alone reads the view and the stop, so a scroll or a key
@@ -462,33 +448,42 @@ export interface DataTableHeadProps {
  *
  * @category constructors
  */
-export const DataTableHead = (props: DataTableHeadProps) => (
-  <TableHead
-    aria-sort={props.sort}
-    className={cn(placeClass(props.column), cellFocus, "has-[>[data-slot=dropdown-menu-trigger]]:p-0")}
-    style={placeStyle(props.column)}
-    {...pinMark(props.column)}
-    tabIndex={-1}
-    {...{ [gridMarks.column]: props.column.id }}
-    {...(props.resize === undefined
-      ? {}
-      : {
-          onKeyDown: (event: React.KeyboardEvent<HTMLTableCellElement>) => {
-            if (
-              event.target === event.currentTarget ||
-              (event.target instanceof Element && event.target.matches(targetSelector))
-            )
-              O.map(resizeKey(event.key, "Heading"), () => {
-                event.preventDefault()
-                focusIn(event.currentTarget, `[data-slot=${handleSlot}]`)
-              })
-          }
-        })}
-  >
-    {props.children}
-    {props.resize === undefined ? null : <DataTableResizeHandle resize={props.resize} />}
-  </TableHead>
-)
+export const DataTableHead = (props: DataTableHeadProps) => {
+  const place: StyleVariables = {
+    "--column-width": `${props.column.width}px`,
+    "--column-offset": `${props.column.offset}px`
+  }
+  return (
+    <TableHead
+      aria-sort={props.sort}
+      place={placeOf(props.column)}
+      focus="grid"
+      size="menu"
+      className={placeClass}
+      style={place}
+      {...pinMark(props.column)}
+      tabIndex={-1}
+      {...{ [gridMarks.column]: props.column.id }}
+      {...(props.resize === undefined
+        ? {}
+        : {
+            onKeyDown: (event: React.KeyboardEvent<HTMLTableCellElement>) => {
+              if (
+                event.target === event.currentTarget ||
+                (event.target instanceof Element && event.target.matches(targetSelector))
+              )
+                O.map(resizeKey(event.key, "Heading"), () => {
+                  event.preventDefault()
+                  focusIn(event.currentTarget, `[data-slot=${handleSlot}]`)
+                })
+            }
+          })}
+    >
+      {props.children}
+      {props.resize === undefined ? null : <DataTableResizeHandle resize={props.resize} />}
+    </TableHead>
+  )
+}
 
 /**
  * What {@link DataTableRow} takes.
@@ -535,17 +530,26 @@ export interface DataTableCellProps {
  *
  * @category constructors
  */
-export const DataTableCell = (props: DataTableCellProps) => (
-  <TableCell
-    className={cn(cellFocus, placeClass(props.column), props.refused && "bg-danger text-danger-foreground")}
-    style={placeStyle(props.column)}
-    {...pinMark(props.column)}
-    tabIndex={-1}
-    {...{ [gridMarks.column]: props.column.id }}
-  >
-    {props.children}
-  </TableCell>
-)
+export const DataTableCell = (props: DataTableCellProps) => {
+  const place: StyleVariables = {
+    "--column-width": `${props.column.width}px`,
+    "--column-offset": `${props.column.offset}px`
+  }
+  return (
+    <TableCell
+      place={placeOf(props.column)}
+      focus="grid"
+      tone={props.refused ? "refused" : "default"}
+      className={placeClass}
+      style={place}
+      {...pinMark(props.column)}
+      tabIndex={-1}
+      {...{ [gridMarks.column]: props.column.id }}
+    >
+      {props.children}
+    </TableCell>
+  )
+}
 
 /**
  * What {@link DataTableEmpty} takes.
@@ -587,15 +591,23 @@ export interface DataTableSubheadProps {
  *
  * @category constructors
  */
-export const DataTableSubhead = (props: DataTableSubheadProps) => (
-  <TableHead
-    className={cn(placeClass(props.column), "h-6 py-0 text-xs tabular-nums", props.end && "text-end")}
-    style={placeStyle(props.column)}
-    {...pinMark(props.column)}
-  >
-    {props.children}
-  </TableHead>
-)
+export const DataTableSubhead = (props: DataTableSubheadProps) => {
+  const place: StyleVariables = {
+    "--column-width": `${props.column.width}px`,
+    "--column-offset": `${props.column.offset}px`
+  }
+  return (
+    <TableHead
+      place={placeOf(props.column)}
+      size="sub"
+      className={cn(placeClass, props.end && "text-end")}
+      style={place}
+      {...pinMark(props.column)}
+    >
+      {props.children}
+    </TableHead>
+  )
+}
 
 /**
  * What {@link DataTableFootCell} takes.
@@ -612,18 +624,27 @@ export interface DataTableFootCellProps {
  *
  * @category constructors
  */
-export const DataTableFootCell = (props: DataTableFootCellProps) => (
-  <TableCell
-    // Words in a cell that holds no menu sit on the lower line, as a calculation's result does when the row is two high.
-    className={cn(placeClass(props.column), cellFocus, "align-bottom has-[>[data-slot=dropdown-menu-trigger]]:p-0")}
-    style={placeStyle(props.column)}
-    {...pinMark(props.column)}
-    tabIndex={-1}
-    {...{ [gridMarks.column]: props.column.id }}
-  >
-    {props.children}
-  </TableCell>
-)
+export const DataTableFootCell = (props: DataTableFootCellProps) => {
+  const place: StyleVariables = {
+    "--column-width": `${props.column.width}px`,
+    "--column-offset": `${props.column.offset}px`
+  }
+  return (
+    <TableCell
+      place={placeOf(props.column)}
+      focus="grid"
+      size="menu"
+      // Words in a cell that holds no menu sit on the lower line, as a calculation's result does when the row is two high.
+      className={cn(placeClass, "align-bottom")}
+      style={place}
+      {...pinMark(props.column)}
+      tabIndex={-1}
+      {...{ [gridMarks.column]: props.column.id }}
+    >
+      {props.children}
+    </TableCell>
+  )
+}
 
 /**
  * What {@link DataTableGroupToggle} takes.
@@ -649,13 +670,13 @@ export interface DataTableGroupToggleProps {
 export const DataTableGroupToggle = (props: DataTableGroupToggleProps) => (
   <Button
     variant="ghost"
-    size="sm"
+    size="row"
     tabIndex={-1}
     {...{ [gridMarks.target]: "" }}
     aria-expanded={props.open}
     onClick={props.onToggle}
     // It may shrink, its value truncating, so the title column's subtotal beside it is never cut.
-    className="h-7 max-w-full min-w-0 shrink justify-start gap-1.5 px-1 font-medium"
+    className="max-w-full min-w-0 shrink justify-start"
   >
     <ChevronRight className={cn("transition-transform rtl:-scale-x-100", props.open && "rotate-90 rtl:scale-x-100")} />
     <span className="sr-only">{props.label}: </span>
@@ -702,35 +723,35 @@ export const DataTableGroupRow = (props: DataTableGroupRowProps) => (
     aria-rowindex={props.rowIndex}
     {...{ [gridMarks.line]: props.line, [gridMarks.kind]: "Group", [gridMarks.open]: String(props.open) }}
   >
-    {A.map(props.columns, (column, index) => (
-      <TableCell
-        key={column.id}
-        tabIndex={-1}
-        {...{ [gridMarks.column]: column.id }}
-        className={cn(
-          cellFocus,
-          placeClass(column),
-          "bg-[color-mix(in_srgb,var(--muted)_50%,var(--background))] py-1 tabular-nums",
-          props.end[index] === true && "text-end"
-        )}
-        style={placeStyle(column)}
-        {...pinMark(column)}
-      >
-        {isTitleColumn(props.titleAt, index) ? (
-          <div
-            className="flex min-w-0 items-center justify-between gap-2"
-            style={{ paddingInlineStart: `${props.depth}rem` }}
-          >
-            {props.toggle}
-            {O.match(O.fromNullishOr(props.cells[index]), {
-              onNone: () => null,
-              onSome: (shown) => <span className="shrink-0 tabular-nums">{shown}</span>
-            })}
-          </div>
-        ) : (
-          O.match(O.fromNullishOr(props.cells[index]), { onNone: () => null, onSome: (shown) => <>{shown}</> })
-        )}
-      </TableCell>
-    ))}
+    {A.map(props.columns, (column, index) => {
+      const place: StyleVariables = { "--column-width": `${column.width}px`, "--column-offset": `${column.offset}px` }
+      const indent: StyleVariables = { "--group-indent": `${props.depth}rem` }
+      return (
+        <TableCell
+          key={column.id}
+          tabIndex={-1}
+          {...{ [gridMarks.column]: column.id }}
+          place={placeOf(column)}
+          focus="grid"
+          tone="group"
+          size="group"
+          className={cn(placeClass, props.end[index] === true && "text-end")}
+          style={place}
+          {...pinMark(column)}
+        >
+          {isTitleColumn(props.titleAt, index) ? (
+            <div className="flex min-w-0 items-center justify-between gap-2 ps-(--group-indent)" style={indent}>
+              {props.toggle}
+              {O.match(O.fromNullishOr(props.cells[index]), {
+                onNone: () => null,
+                onSome: (shown) => <span className="shrink-0 tabular-nums">{shown}</span>
+              })}
+            </div>
+          ) : (
+            O.match(O.fromNullishOr(props.cells[index]), { onNone: () => null, onSome: (shown) => <>{shown}</> })
+          )}
+        </TableCell>
+      )
+    })}
   </TableRow>
 )
