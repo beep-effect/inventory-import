@@ -280,10 +280,7 @@ describe("SafeFixes with the registry's laws, for module headers", () => {
       expect(fixed.text).toBe(`${headerOf("What the module is for.")}\n\nexport const a = 1\n`)
       expect(fixed.end).toEqual(FixEnd.cases.Settled.make({}))
       const touching = "// What the module is for.\nexport const a = 1\n"
-      const left = yield* inTree(
-        {},
-        fixedAt({ file: fixedFile, source: touching }).pipe(withFixes(SafeFixes.layer))
-      )
+      const left = yield* inTree({}, fixedAt({ file: fixedFile, source: touching }).pipe(withFixes(SafeFixes.layer)))
       expect(left.text).toBe(touching)
       expect(left.applied).toEqual([])
     })

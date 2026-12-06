@@ -307,7 +307,7 @@ describe("lint:fix's safe fixes", () => {
     return yield* repo.text(repo.join(repo.root, file))
   })
 
-  /** A law whose fix stops on every file it reads: its draft says nothing of what is written, which `RewriteDraft` refuses. */
+  /** A law whose fix stops on every file: its draft says nothing of what is written, which `RewriteDraft` refuses. */
   const stopping: ListedSpec = {
     ...hazardsSpec,
     check: "stopping:check",

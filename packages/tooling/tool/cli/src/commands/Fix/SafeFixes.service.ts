@@ -38,9 +38,9 @@ export interface SafeFixesShape {
    *
    * **Details**
    *
-   * Nothing is written to the file. `input.file` is read as a law's run reads a file it is asked about: from the folder the command was started in, or
-   * absolute, and then taken from the repository's root. A file outside the root is not fixed: its text comes back
-   * unchanged, with no pass, `Settled`.
+   * Nothing is written to the file. `input.file` is read as a law's run reads a file it is asked about: from the folder
+   * the command was started in, or absolute, and then taken from the repository's root. A file outside the root is not
+   * fixed: its text comes back unchanged, with no pass, `Settled`.
    */
   readonly fixFile: (input: { readonly file: string; readonly source: string }) => Effect.Effect<FixOutcome>
 }
