@@ -413,3 +413,44 @@ export const tagOrLegacy = <const Current extends string, const Legacy extends s
       })
     )
   )
+
+/**
+ * A list of `item`, with the list's JSON text as `FromJson`: the codec a command decodes a tool's JSON output with, or
+ * encodes a list for a file with, ready to run.
+ *
+ * **Details**
+ *
+ * `FromJson` carries `decodeEffect`, `decodeUnknownEffect`, `encodeEffect` and `encodeResult` of that codec, so a
+ * caller reads `Item.Collection.FromJson.decodeEffect(text)` without building the codec again. An item that needs a
+ * service to encode is refused by the type, since `encodeResult` runs without one.
+ *
+ * **Example** (Reading the runs a tool printed)
+ *
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import * as S from "effect/Schema"
+ *
+ * import { jsonCollection } from "@beep/schema/Wire"
+ *
+ * const Run = S.Struct({ headSha: S.String })
+ * const Runs = jsonCollection(Run)
+ *
+ * const runs = await Effect.runPromise(Runs.FromJson.decodeEffect('[{"headSha":"abc"}]'))
+ * runs[0]?.headSha // => "abc"
+ * ```
+ *
+ * @category constructors
+ */
+export const jsonCollection = <Item extends S.Top & { readonly EncodingServices: never }>(item: Item) =>
+  S.Array(item).pipe(
+    withStatics((collection) => ({
+      FromJson: S.fromJsonString(collection).pipe(
+        withStatics((codec) => ({
+          decodeEffect: S.decodeEffect(codec),
+          decodeUnknownEffect: S.decodeUnknownEffect(codec),
+          encodeEffect: S.encodeEffect(codec),
+          encodeResult: S.encodeResult(codec)
+        }))
+      )
+    }))
+  )

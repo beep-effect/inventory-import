@@ -14,6 +14,7 @@ import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils"
+import { jsonCollection } from "@beep/schema/Wire"
 
 import { $I } from "../../internal/identity.ts"
 import { ProfileJob } from "./CheckProfile.schema.ts"
@@ -94,11 +95,7 @@ export class CheckRunsPage extends S.Opaque<CheckRunsPage, { readonly brand: uni
     }))
   )
 
-  static readonly Collection = S.Array(CheckRunsPage).pipe(
-    withStatics((collection) => ({
-      FromJson: S.fromJsonString(collection).pipe(withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec) })))
-    }))
-  )
+  static readonly Collection = jsonCollection(CheckRunsPage)
 }
 
 export declare namespace CheckRunsPage {

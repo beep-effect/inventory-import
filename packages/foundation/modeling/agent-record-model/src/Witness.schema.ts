@@ -13,6 +13,7 @@ import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils"
+import { jsonCollection } from "@beep/schema/Wire"
 
 import { SessionBriefingReads } from "./Briefing.schema.ts"
 import { FlagSetting, Harness, RepositoryName, Sha256, TextSetting, Writer } from "./Common.schema.ts"
@@ -185,11 +186,7 @@ export class WitnessSession extends S.Opaque<WitnessSession, { readonly brand: u
     }))
   )
 
-  static readonly Collection = S.Array(WitnessSession).pipe(
-    withStatics((collection) => ({
-      FromJson: S.fromJsonString(collection).pipe(withStatics((codec) => ({ encodeEffect: S.encodeEffect(codec) })))
-    }))
-  )
+  static readonly Collection = jsonCollection(WitnessSession)
 }
 
 export declare namespace WitnessSession {
