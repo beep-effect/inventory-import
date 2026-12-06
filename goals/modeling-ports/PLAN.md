@@ -38,7 +38,8 @@ packet's decisions do not cover, are asked with the ask tool, and the step waits
 
 ## Current blocker
 
-None for the packet. Opening either pull request waits until `main` is green after the 2026-12-05 drain.
+None. `main` turned green on 2026-12-06 (#1368, `bda63a045`); the packet's pull request is open. The port continues on
+`modeling-ports/port` and opens its pull request when every law passes.
 
 ## Choices made
 
