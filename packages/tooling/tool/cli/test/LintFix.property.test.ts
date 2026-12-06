@@ -7,12 +7,12 @@
 import { describe, it } from "@effect/vitest"
 import * as TestSchema from "effect/testing/TestSchema"
 
-import { LawFixed, SafeFixFile, SafeFixesRun } from "../src/commands/Lint/LintFix.schema.ts"
+import { LintLawFixed, SafeFixFile, SafeFixesRun } from "../src/commands/Lint/LintFix.schema.ts"
 
 describe("the schemas of lint:fix's safe fixes", () => {
   it("generate only valid files, laws and runs", () => {
     new TestSchema.Asserts(SafeFixFile).arbitrary().verifyGeneration()
-    new TestSchema.Asserts(LawFixed).arbitrary().verifyGeneration()
+    new TestSchema.Asserts(LintLawFixed).arbitrary().verifyGeneration()
     new TestSchema.Asserts(SafeFixesRun).arbitrary().verifyGeneration()
   })
 })
