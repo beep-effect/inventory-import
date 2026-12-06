@@ -629,6 +629,49 @@ interface Root {
   readonly twin: "Holds" | DocTwinForm.Encoded | "None"
 }
 
+/** A function declaration's overloads written in this file, by the symbol its name has. */
+const localOverloads = ({
+  declaration,
+  sourceFile,
+  checker
+}: {
+  readonly declaration: ts.Node
+  readonly sourceFile: ts.SourceFile
+  readonly checker: ts.TypeChecker
+}): ReadonlyArray<ts.Node> =>
+  declaration.getSourceFile() === sourceFile && ts.isFunctionDeclaration(declaration) && declaration.name !== undefined
+    ? A.filter(
+        checker.getSymbolAtLocation(declaration.name)?.getDeclarations() ?? [],
+        (node) => ts.isFunctionDeclaration(node) && node.getSourceFile() === sourceFile
+      )
+    : []
+
+/**
+ * The nodes a declaration's fingerprint covers: its range, and its declaration when that is apart in this file, or
+ * its overloads, and a block-scoped `const`'s flags as the fingerprint's prefix.
+ */
+const fingerprintOf = ({
+  root,
+  declaration,
+  sourceFile,
+  checker
+}: {
+  readonly root: Root
+  readonly declaration: ts.Node
+  readonly sourceFile: ts.SourceFile
+  readonly checker: ts.TypeChecker
+}): { readonly code: ReadonlyArray<ts.Node>; readonly prefix: string } => {
+  const overloads = localOverloads({ declaration, sourceFile, checker })
+  const apart = declaration.getSourceFile() === sourceFile && declaration !== root.rangeNode
+  const alone = declaration === root.rangeNode ? overloads : [root.rangeNode, ...overloads]
+  const code = A.isReadonlyArrayEmpty(overloads) ? (apart ? [root.rangeNode, declaration] : [root.rangeNode]) : alone
+  const prefix =
+    ts.isVariableDeclaration(declaration) && ts.isVariableDeclarationList(declaration.parent)
+      ? `${declaration.parent.flags & ts.NodeFlags.BlockScoped}`
+      : ""
+  return { code, prefix }
+}
+
 const bindingNames = (name: ts.BindingName): ReadonlyArray<ts.Identifier> =>
   ts.isIdentifier(name)
     ? [name]
@@ -1049,25 +1092,7 @@ export const readSource = (input: {
       apis = Chunk.append(apis, api)
       if (input.captureFingerprints === true) {
         const declaration = O.getOrElse(root.declaration, () => root.docHost)
-        const local = declaration.getSourceFile() === sourceFile
-        const overloads =
-          local && ts.isFunctionDeclaration(declaration) && declaration.name !== undefined
-            ? A.filter(
-                context.checker.getSymbolAtLocation(declaration.name)?.getDeclarations() ?? [],
-                (node) => ts.isFunctionDeclaration(node) && node.getSourceFile() === sourceFile
-              )
-            : []
-        const code = A.isReadonlyArrayEmpty(overloads)
-          ? local && declaration !== root.rangeNode
-            ? [root.rangeNode, declaration]
-            : [root.rangeNode]
-          : declaration === root.rangeNode
-            ? overloads
-            : [root.rangeNode, ...overloads]
-        const prefix =
-          ts.isVariableDeclaration(declaration) && ts.isVariableDeclarationList(declaration.parent)
-            ? `${declaration.parent.flags & ts.NodeFlags.BlockScoped}`
-            : ""
+        const { code, prefix } = fingerprintOf({ root, declaration, sourceFile, checker: context.checker })
         capture({ api, block, code, prefix: root.codePrefix ?? prefix, alias: root.codePrefix !== undefined })
       }
       trackTwin(root)({ binding: apiName, sourcePath })
