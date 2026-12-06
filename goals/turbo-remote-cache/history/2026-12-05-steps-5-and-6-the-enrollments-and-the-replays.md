@@ -30,6 +30,9 @@ failed)" once, and the run went on and passed.
 
 Left of step 6: a worktree's task read as "cached" in a pull request's own CI log, which needs a pull request.
 
-Found on the way and not this goal's: on beep-worker `patches:installed` fails, because `bun install` under Bun 1.4.2
-does not apply `packages/patches/alchemy-domain.patch`. A check there fails until its Bun is the pinned 1.4.4,
-whatever the cache does.
+Found on the way: on beep-worker `patches:installed` failed, because `bun install` under Bun 1.4.2 does not apply
+`packages/patches/alchemy-domain.patch`. A file `~/.local/bin/bun` stood before the mise shims on `PATH` there. It is
+now a link to the shim, with 1.4.2 kept as that machine's own Bun for a project with no pin. In a fresh worktree
+after that, `bun run beep patches installed` passed for 7 patched packages, `cache status` printed "remote read and
+write as beep-worker", `cache probe` stored and read back, and the `@beep/csv` check gave "4 successful, 4 total" with
+3 cached. So all four machines now read and write.
