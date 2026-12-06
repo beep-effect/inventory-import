@@ -1,7 +1,7 @@
 ---
 type: Reference
 title: "Skills and sub-agents"
-description: "Which skill is used when and how here, and the sub-agents: who writes what, the three-line brief, owners and hand-backs in a split, and the read-only reviewers."
+description: "Which skill is used when and how here, and the sub-agents: who writes what, the three-line brief, owners and hand-backs in a split, and the read-only reviewers. And the launchers that spend Claude API credits when the weekly limit is spent."
 ---
 
 # Skills and sub-agents
@@ -134,3 +134,18 @@ The agents in `.claude/agents/` each read their own rules: a brief never restate
   None of them writes code. Check each finding against the current code before fixing it.
 - A hand-back gives the pull request address if there is one. Put open questions and options under **Needs Benjamin**
   for the orchestrator to ask. If nothing needs his attention, say "Nothing needs Benjamin."
+
+## When the Claude weekly limit is spent
+
+Each of Benjamin's Claude subscriptions comes with a short-lived $200 promotional API credit in its own Claude
+Console org (the 2026-12-05 grants expire 2026-12-11). It pays for API traffic, not for an interactive Claude Code
+session, which the org refuses with "Credit balance too low". Three workstation launchers spend it. Each takes the
+org (`pm`, `oip`, `gmail` or `krieg`) first and reads that org's key from 1Password:
+
+- `grokc <org>` opens Grok Build on Claude Opus 5.5 through Anthropic's Messages API, for interactive work.
+- `opencode-credits <org> run -m anthropic/claude-opus-5-5 "<prompt>"` runs OpenCode.
+- `claude-credits <org> -p "<prompt>"` runs headless Claude Code.
+
+The setup, the 1Password items and what was verified are in beep-effect's
+[agent pools runbook](https://github.com/beep-effect/beep-effect/blob/main/docs/runbooks/agent-pools.md#console-api-credits-included-with-each-subscription).
+Keep Console auto-reload and paid usage credits off: an org whose credit runs out is done, not topped up.
