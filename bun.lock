@@ -5,6 +5,7 @@
     "": {
       "name": "inventory-import",
       "devDependencies": {
+        "@alchemy.run/cloudflare": "2.0.0-beta.88-480c28e",
         "@alchemy.run/domain": "2.0.0-beta.88-480c28e",
         "@effect/ai-openrouter": "catalog:",
         "@effect/atom-react": "catalog:",

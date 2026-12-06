@@ -210,7 +210,7 @@ const textField: { (length: number): (text: string) => Uint8Array; (text: string
   2,
   (text: string, length: number): Uint8Array => {
     const field = new Uint8Array(length)
-    field.set(encoder.encode(Str.replace(/[^\u0000-\u007f]/gu, "?")(text)).subarray(0, length))
+    field.set(encoder.encode(Str.replace(/\P{ASCII}/gu, "?")(text)).subarray(0, length))
     return field
   }
 )
@@ -294,9 +294,7 @@ const paxFields = (member: TarMember): ReadonlyArray<readonly [string, string]> 
   ]
   return [
     ...A.filterMap(strings, ([keyword, text, length]) =>
-      !/^[\u0000-\u007f]*$/u.test(text) || text.length > length
-        ? Result.succeed([keyword, text] as const)
-        : Result.failVoid
+      !/^\p{ASCII}*$/u.test(text) || text.length > length ? Result.succeed([keyword, text] as const) : Result.failVoid
     ),
     ...A.filterMap(numbers, ([keyword, value, digits]) =>
       overflows({ value, digits }) ? Result.succeed([keyword, `${value}`] as const) : Result.failVoid

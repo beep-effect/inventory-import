@@ -39,6 +39,9 @@
     // Independent experiments run through Vite, HtmlServer and Vitest, outside the production workspace graph.
     "scratchpad/{vite,vitest}.config.ts",
     "scratchpad/experiments/*/{web.main,entry.server,vite.config}.{ts,tsx}",
+    // The ontology experiment ports a library whose every module is a subpath of its public surface (its core, Facts,
+    // Mention and each store and catalog adapter); nothing in the repository imports it yet.
+    "scratchpad/experiments/ontology/*.ts",
     "scratchpad/experiments/*/test/**/*.test.{ts,tsx}"
   ],
   // A package's type tests (`test/**/*.types.ts`, at any depth of packages/) are read by the type-check, not imported;
@@ -179,6 +182,7 @@
       "packages/usage/contract/tsconfig.test.json",
       "packages/usage/domain/tsconfig.json",
       "packages/usage/domain/tsconfig.test.json",
+      "scratchpad/tsconfig.helix-tmp.json",
       "scratchpad/tsconfig.json",
       "tsconfig.config.json"
     ]

@@ -15,7 +15,6 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 
-import * as React from "react"
 import { toast } from "sonner"
 
 import { focusReturned } from "@beep/browser/Focus"
@@ -221,10 +220,9 @@ export function ReviewBody(props: ReviewBodyProps) {
   const notices = useAtomValue(modelMatchNoticesOf(view.id))
   const dismissNotice = useAtomSet(dismissModelMatchNoticeOf(view.id))
   const matchNotices = A.map(notices, ({ key, text }) => ({ key, text, dismiss: () => dismissNotice(key) }))
-  const waitingAlert = React.useRef<HTMLDivElement>(null)
   const importBlocked = () => {
     if (registry.get(liveReviewWaitingOf(view.id)) === 0) return false
-    goThere(O.fromNullOr(waitingAlert.current))
+    goThere(O.fromNullOr(document.querySelector<HTMLElement>(`[data-review-waiting="${CSS.escape(view.id)}"]`)))
     return true
   }
   const commit = () => {
@@ -348,12 +346,7 @@ export function ReviewBody(props: ReviewBodyProps) {
     <AboveReview
       lines={
         <>
-          <ReviewLines
-            waitingRef={waitingAlert}
-            id={view.id}
-            canDecide={props.canImport}
-            onSettle={(picks) => settleModel(picks)}
-          />
+          <ReviewLines id={view.id} canDecide={props.canImport} onSettle={(picks) => settleModel(picks)} />
           <ReviewRefusals id={view.id} />
           <NotImportedYet why={heldBack} replacing={replacing} />
           <NotSavedYet rows={notSaved} onSaveAgain={() => retryModel()} />

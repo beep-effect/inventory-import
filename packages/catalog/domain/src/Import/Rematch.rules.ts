@@ -382,7 +382,7 @@ export const columnAt = (input: {
  * the SKU (`fields`, in the item's order) were matched again since it was made. Each names the revision its column is
  * looked up on: the one the decision was made on, or one before it when the column the field read is not known.
  * `decided` tells one making of the decision from another: the revision a request names for the row (the same on every
- * try of it), or for a stored decision the revision it was saved at. `then` is the decision as the person made it;
+ * try of it), or for a stored decision the revision it was saved at. `asMade` is the decision as the person made it;
  * `now` is the same decision with the parts the re-match takes back in any case (accepts and undone fixes of a field
  * matched again) already taken out: what the row reads as now.
  *
@@ -393,7 +393,7 @@ export class ComparisonQuestion extends S.Opaque<ComparisonQuestion, { readonly 
     rowId: S.String,
     fields: S.Array(S.Struct({ field: Field, made: S.Finite })),
     decided: S.Finite,
-    then: RowDecision,
+    asMade: RowDecision,
     now: RowDecision
   }).pipe(
     $I.annotate("ComparisonQuestion", {
@@ -411,7 +411,7 @@ export declare namespace ComparisonQuestion {
     readonly rowId: string
     readonly fields: ReadonlyArray<{ readonly field: Field.Encoded; readonly made: number }>
     readonly decided: number
-    readonly then: RowDecision.Encoded
+    readonly asMade: RowDecision.Encoded
     readonly now: RowDecision.Encoded
   }
 }
@@ -515,7 +515,7 @@ export const comparisonQuestions = (input: {
         rowId,
         fields: A.map(moved, (field) => ({ field, made })),
         decided: made,
-        then: decision,
+        asMade: decision,
         now
       })
     ]
@@ -621,11 +621,11 @@ const beforeOnly: {
 } = dual(2, (question: ComparisonQuestion, field: Field): RowDecision => ({
   ...question.now,
   accepted: A.filter(
-    question.then.accepted,
+    question.asMade.accepted,
     (accepted) => accepted === field || A.contains(question.now.accepted, accepted)
   ),
   reverted: A.filter(
-    question.then.reverted,
+    question.asMade.reverted,
     (reverted) => reverted === field || A.contains(question.now.reverted, reverted)
   )
 }))
@@ -661,7 +661,11 @@ export const comparisonsChanged = (input: {
   readonly questions: ReadonlyArray<ComparisonQuestion>
 }): ReadonlyArray<ComparisonChanged> => {
   const now = columnsOf({ head: StagedHead.make(input.table), choices: input.choices })
-  return changedComparisons({ ...input, now, then: columnAt({ choices: input.choices, moves: input.moves, now }) })
+  return changedComparisons({
+    ...input,
+    now,
+    columnThen: columnAt({ choices: input.choices, moves: input.moves, now })
+  })
 }
 
 /** What a comparison with the stored items is worked out from: the file, and what the review reads beside it. */
@@ -674,20 +678,20 @@ type ComparedWith = {
 }
 
 // The one judgement of a comparison, whichever way the columns are known: `choices` and `now` say what every field
-// reads after the match, `then` the column a field read on a past revision or matching (none when it is not known).
+// reads after the match, `columnThen` the column a field read on a past revision or matching (none when it is not known).
 const changedComparisons = (
   input: ComparedWith & {
     readonly choices: ReadonlyArray<MappingChoice>
     readonly now: (field: Field) => O.Option<number>
-    readonly then: ColumnThen
+    readonly columnThen: ColumnThen
     readonly questions: ReadonlyArray<ComparisonQuestion>
   }
 ): ReadonlyArray<ComparisonChanged> => {
-  const { now, then } = input
+  const { now, columnThen } = input
   const read = A.map(input.questions, (question) => ({
     question,
     moved: A.filter(
-      A.map(question.fields, ({ field, made }) => ({ field, was: then(field, made) })),
+      A.map(question.fields, ({ field, made }) => ({ field, was: columnThen(field, made) })),
       ({ field, was }) => !O.exists(was, (column) => sameColumn(column, now(field)))
     )
   }))
@@ -766,7 +770,7 @@ const changedComparisons = (
       )
     })
   )
-  const changed = otherwise(asked, ({ question }) => question.then)
+  const changed = otherwise(asked, ({ question }) => question.asMade)
   // Only to name a row two or more fields moved under: which of them changes the comparison alone.
   const alone = otherwise(
     A.flatMap(changed, ({ question, pins }) =>
@@ -985,7 +989,7 @@ const atMatch = (
         )
       ],
       // What the row read as when the match landed, from what stood then.
-      then: row.own.pipe(
+      readThen: row.own.pipe(
         O.filter(ownJudged),
         O.map((own) => own.decision),
         readThrough(judgedLaid)
@@ -1006,19 +1010,19 @@ const atMatch = (
       : A.flatMap(R.toEntries(byColumns), ([rowId, judged]): ReadonlyArray<ComparisonQuestion> =>
           // A row with a Replace or Keep-stored judged has a decision judged, so it reads as one on both sides.
           storedJudged(judged.row)
-            ? judged.then.pipe(
+            ? judged.readThen.pipe(
                 O.zipWith(
                   judged.row.own.pipe(
                     O.filter(ownJudged),
                     O.map((own) => own.decision),
                     readThrough(A.filter(judged.row.laid, (part) => groupJudged(part.group)))
                   ),
-                  (then, now) =>
+                  (asMade, now) =>
                     ComparisonQuestion.make({
                       rowId,
                       fields: A.map(others, (field) => ({ field, made: before.matching })),
                       decided: before.matching,
-                      then,
+                      asMade,
                       now
                     })
                 ),
@@ -1034,7 +1038,7 @@ const atMatch = (
             ...input,
             choices: choicesOf(now),
             now,
-            then: dual(2, (field: Field, _made: number): O.Option<O.Option<number>> => O.some(was(field))),
+            columnThen: dual(2, (field: Field, _made: number): O.Option<O.Option<number>> => O.some(was(field))),
             questions
           }),
           (row) => [row.rowId, row.field] as const
@@ -1063,7 +1067,7 @@ const atMatch = (
               : Result.failVoid
           )
         ],
-        then: judged.then
+        readThen: judged.readThen
       })
     })
   )
@@ -1383,7 +1387,7 @@ const sameQuestion: {
     && a.decided === b.decided
     && a.fields.length === b.fields.length
     && A.every(a.fields, ({ field }, index) => field === b.fields[index]?.field)
-    && sameDecision(a.then, b.then)
+    && sameDecision(a.asMade, b.asMade)
 )
 
 /**
@@ -1404,7 +1408,7 @@ const sameQuestion: {
  *
  * const decision = RowDecision.fromFlags({ stored: "Replace" })
  * const question = ComparisonQuestion.make({
- *   rowId: "row-2", fields: [{ field: "unitCost", made: 1 }], decided: 2, then: decision, now: decision
+ *   rowId: "row-2", fields: [{ field: "unitCost", made: 1 }], decided: 2, asMade: decision, now: decision
  * })
  * const changed = [ComparisonChanged.make({ rowId: "row-2", field: "unitCost" })]
  * const retried = answeredAcrossTries({
@@ -1524,7 +1528,7 @@ export declare namespace HeldTries {
  * })
  * const decision = RowDecision.fromFlags({ stored: "Replace" })
  * const question = ComparisonQuestion.make({
- *   rowId: "row-2", fields: [{ field: "unitCost", made: 1 }], decided: 2, then: decision, now: decision
+ *   rowId: "row-2", fields: [{ field: "unitCost", made: 1 }], decided: 2, asMade: decision, now: decision
  * })
  * const changed = [ComparisonChanged.make({ rowId: "row-2", field: "unitCost" })]
  * const first = heldToTries({ earlier: O.none(), head, choices: [], moves: [], questions: [question], changed: [] })

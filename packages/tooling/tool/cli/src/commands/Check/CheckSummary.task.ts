@@ -4,6 +4,8 @@
  * @packageDocumentation
  */
 
+import * as Util from "node:util"
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Num from "effect/Number"
@@ -43,7 +45,7 @@ const LogLineNumber = S.FiniteFromString.pipe(
 )
 
 const clean = (text: string) =>
-  Str.trim(Str.replace(/^[@\w/-]+:[a-z][\w:-]*: /i, "")(Str.replace(/\u001b\[[0-?]*[ -/]*[@-~]/g, "")(text)))
+  Str.trim(Str.replace(/^[@\w/-]+:[a-z][\w:-]*: /i, "")(Util.stripVTControlCharacters(text)))
 // The runner's echo of the command (`$ bun ...`) and its closing `error: script "x" exited` say nothing to fix.
 const noise = (text: string) => /^\$ |^error: script "/.test(text)
 // A runner's own verdict on what failed: Vitest's `FAIL` and `×`, an assertion, a TypeScript error, a falsified
