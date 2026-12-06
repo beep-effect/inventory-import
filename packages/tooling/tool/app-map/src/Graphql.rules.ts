@@ -47,6 +47,8 @@ interface Context {
   readonly method: string
   readonly socket: boolean
   readonly allowRecordWrite?: boolean | undefined
+  readonly writesHeld?: boolean | undefined
+  readonly signingIn?: boolean | undefined
 }
 
 const decodeEnvelope = S.decodeUnknownOption(
@@ -117,7 +119,9 @@ const mutation = ({
     rule,
     args,
     schemaIds: ids,
-    allowRecordWrite: ctx.allowRecordWrite
+    allowRecordWrite: ctx.allowRecordWrite,
+    writesHeld: ctx.writesHeld,
+    signingIn: ctx.signingIn
   })
 }
 

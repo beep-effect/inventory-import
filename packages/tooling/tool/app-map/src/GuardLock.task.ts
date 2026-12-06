@@ -20,7 +20,7 @@ import * as S from "effect/Schema"
 import type { Browser, BrowserContext } from "playwright-core"
 
 import type { Refused } from "./BrowserGuard.task.ts"
-import { holdServerAccess, holdServerLaunch, interceptBrowser } from "./BrowserGuard.task.ts"
+import { holdServerAccess, holdServerLaunch, interceptBrowser, nameOfflineContext } from "./BrowserGuard.task.ts"
 import { installReadGuard, makeReadJudge } from "./ReadGuard.task.ts"
 import type { Target } from "./Target.schema.ts"
 import { $I } from "./internal/identity.ts"
@@ -374,10 +374,14 @@ export const guardClient = Effect.fn("Map.guardClient")(function* (input: {
     )
   const hooks: ContextHooks = {
     // A service worker's requests leave no page, so no context may allow one, whatever a spec asks.
+    // Every context is made offline, whatever a spec asks, so the guard installs with no window: it puts the context
+    // online once it holds the browser.
     runBeforeCreateBrowserContext: async (options) => {
       options.serviceWorkers = "block"
+      options.offline = true
     },
-    runAfterCreateBrowserContext: (context) => Effect.runPromise(install(context))
+    runAfterCreateBrowserContext: (context) =>
+      Effect.runPromise(Effect.sync(() => nameOfflineContext(context)).pipe(Effect.andThen(install(context))))
   }
   instrumentation.addListener(hooks)
   return Effect.sync(() => instrumentation.removeListener(hooks))

@@ -63,7 +63,7 @@ const target = Target.make({
     },
     {
       address: Target.address.cases.Http.make({ method: "POST", route: "/refresh" }),
-      action: Target.action.cases.Call.make({}),
+      action: Target.action.cases.Call.make({ effect: "Write" }),
       fields: [],
       idFields: []
     },
@@ -118,7 +118,7 @@ const signIn = Target.make({
     ...target.rules,
     {
       address: Target.address.cases.Http.make({ method: "POST", route: "/oauth/token", host: "auth.fixture.test" }),
-      action: Target.action.cases.Call.make({}),
+      action: Target.action.cases.Call.make({ effect: "Write" }),
       fields: [],
       idFields: []
     }
@@ -132,13 +132,13 @@ const calls = Target.make({
     ...target.rules,
     {
       address: Target.address.cases.Http.make({ method: "POST", route: "/notes" }),
-      action: Target.action.cases.Call.make({}),
+      action: Target.action.cases.Call.make({ effect: "Write" }),
       fields: ["body.notes", "body.madeOn", "body.where"],
       idFields: []
     },
     {
       address: Target.address.cases.Http.make({ method: "POST", route: "/rpc" }),
-      action: Target.action.cases.Call.make({}),
+      action: Target.action.cases.Call.make({ effect: "Write" }),
       fields: ["body.tag", "body.id"],
       idFields: []
     },
@@ -416,7 +416,7 @@ describe("request policy", () => {
         rules: [
           {
             address: Target.address.cases.Http.make({ method: "POST", route: "/token", host: "elsewhere.test" }),
-            action: Target.action.cases.Call.make({}),
+            action: Target.action.cases.Call.make({ effect: "Write" }),
             fields: [],
             idFields: []
           }
@@ -458,5 +458,61 @@ describe("request policy", () => {
     expect(reasonOf(run(post({ route: "/unlisted", body: '{"tag":"A"}\n', type: ndjson })))).toBe(
       "Unlisted HTTP request"
     )
+  })
+})
+
+// The own app's calls as the preview target names them: what each one does on the server, not its route, decides
+// whether a browser that is not recording may send it.
+const ownApp = Target.make({
+  ...target,
+  rules: [
+    ...target.rules,
+    {
+      address: Target.address.cases.Http.make({ method: "POST", route: "/api/auth/sign-in/email" }),
+      action: Target.action.cases.Call.make({ effect: "SignIn" }),
+      fields: ["body.email", "body.password"],
+      idFields: []
+    },
+    {
+      address: Target.address.cases.Http.make({ method: "POST", route: "/api/model/catalog/member/" }),
+      action: Target.action.cases.Call.make({ effect: "Read" }),
+      fields: ["body._tag", "body.id", "body.tag", "body.payload.input.importId"],
+      idFields: []
+    },
+    {
+      address: Target.address.cases.Http.make({ method: "POST", route: "/api/v1/imports/uploads" }),
+      action: Target.action.cases.Call.make({ effect: "Write" }),
+      fields: ["body.key", "body.chunkCount"],
+      idFields: []
+    }
+  ]
+})
+const held = (changes: Partial<GuardRequest>) =>
+  reasonOf(run({ policy: ownApp, list: RecordList.make({ target: ownApp.id, entries: [] }), changes }))
+const memberRead = json({ _tag: "Request", id: "1", tag: "ImportStatus.get", payload: { input: { importId: "i" } } })
+
+describe("a browser that is not recording", () => {
+  it("sends a read call, and a sign-in call only while the person signs in", () => {
+    expect(held({ ...post({ route: "/api/model/catalog/member/", body: memberRead }).changes, writesHeld: true })).toBe(
+      "Pass"
+    )
+    const signIn = post({ route: "/api/auth/sign-in/email", body: json({ email: "a@b.test", password: "x" }) }).changes
+    expect(held({ ...signIn, writesHeld: true, signingIn: true })).toBe("Pass")
+    expect(held({ ...signIn, writesHeld: true })).toBe("A listed write is held until recording")
+  })
+  it("holds a write call, and every create, update, delete and child", () => {
+    const upload = post({ route: "/api/v1/imports/uploads", body: json({ key: "k", chunkCount: 1 }) }).changes
+    expect(held({ ...upload, writesHeld: true, signingIn: true })).toBe("A listed write is held until recording")
+    expect(held({ ...upload })).toBe("Pass")
+    expect(held({ ...post({ route: "/refresh", body: "{}" }).changes, writesHeld: true })).toBe(
+      "A listed write is held until recording"
+    )
+    expect(held({ ...document('mutation { add(input: { name: "Fixture1-a" }) }'), writesHeld: true })).toBe(
+      "A listed write is held until recording"
+    )
+  })
+  it("still sends a plain read and a GraphQL query", () => {
+    expect(held({ url: "https://fixture.test/items", method: "GET", writesHeld: true })).toBe("Pass")
+    expect(held({ ...document("{ items }"), writesHeld: true })).toBe("Pass")
   })
 })

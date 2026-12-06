@@ -19,7 +19,7 @@ import { chromium } from "playwright-core"
 
 import { findSystemChrome } from "@beep/system-chrome/SystemChrome"
 
-import { nameStartupPage } from "./BrowserGuard.task.ts"
+import { nameOfflineContext, nameStartupPage, refuseWorkerSockets } from "./BrowserGuard.task.ts"
 import { externalDirectory } from "./RawFolder.task.ts"
 import type { SessionLease } from "./SessionLock.task.ts"
 import { sessionLock } from "./SessionLock.task.ts"
@@ -65,8 +65,9 @@ export const openOwnedBrowser = Effect.fn("Map.openOwnedBrowser")(function* (inp
     }),
     (opened) => Effect.promise(() => opened.close())
   )
-  // The blank page a persistent context opens with has run nothing. Launched offline, it is named to the guard, which
-  // replaces it (a headed Chrome quits when its last window closes); launched online, it is closed before any guard.
+  // The blank page a persistent context opens with has run nothing. Launched offline, its sockets and peer connections
+  // are refused at once and it is named to the guard, which replaces it (a headed Chrome quits when its last window
+  // closes); launched online, it is closed, and the guard will not install on that browser.
   if (!input.offline)
     yield* Effect.forEach(
       A.filter(context.pages(), (page) => page.url() === "about:blank"),
@@ -84,8 +85,20 @@ export const openOwnedBrowser = Effect.fn("Map.openOwnedBrowser")(function* (inp
   if (input.offline) {
     const { targetInfos } = yield* Effect.promise(() => session.send("Target.getTargets"))
     const blank = A.filter(targetInfos, (target) => isPage(target.type) && target.url === "about:blank")
-    if (blank.length === 1 && A.isReadonlyArrayNonEmpty(blank))
+    const pages = context.pages()
+    if (
+      blank.length === 1 &&
+      A.isReadonlyArrayNonEmpty(blank) &&
+      pages.length === 1 &&
+      A.isReadonlyArrayNonEmpty(pages)
+    ) {
+      yield* Effect.tryPromise({
+        try: () => A.headNonEmpty(pages).evaluate(refuseWorkerSockets),
+        catch: () => "Could not refuse the startup page's sockets."
+      })
       nameStartupPage({ context, targetId: A.headNonEmpty(blank).targetId })
+    }
+    nameOfflineContext(context)
   }
   yield* Effect.promise(() => session.detach())
   const chrome = A.findFirst(info.processInfo, (entry) => isBrowserProcess(entry))

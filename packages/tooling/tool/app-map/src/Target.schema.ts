@@ -7,6 +7,8 @@
 import * as A from "effect/Array"
 import * as S from "effect/Schema"
 
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import { $I } from "./internal/identity.ts"
 
 const text = S.NonEmptyString
@@ -31,6 +33,29 @@ const address = S.TaggedUnion({
   }
 })
 
+/**
+ * What a listed call does on the server: it reads, it signs the person in, or it writes
+ *
+ * **Details**
+ *
+ * Before recording, a browser sends a `Read` call, and a `SignIn` call only while the person signs in; every `Write`
+ * call, like every create, update, delete and child, is held until the recording browser may write.
+ *
+ * @category models
+ */
+export const CallEffect = LiteralKit(["Read", "SignIn", "Write"]).pipe(
+  $I.annotate("CallEffect", { description: "What a listed call does on the server: reads, signs in, or writes" })
+)
+export type CallEffect = typeof CallEffect.Type
+export declare namespace CallEffect {
+  /**
+   * Fields carried by the encoded representation.
+   *
+   * @category models
+   */
+  export type Encoded = CallEffect
+}
+
 const action = S.TaggedUnion({
   Create: {
     nameField: field.pipe(S.annotateKey({ description: "Argument path carrying the new record name" }))
@@ -44,7 +69,11 @@ const action = S.TaggedUnion({
   Child: {
     parentField: field.pipe(S.annotateKey({ description: "Argument path selecting the owned parent" }))
   },
-  Call: {}
+  Call: {
+    effect: CallEffect.pipe(
+      S.annotateKey({ description: "What the call does: Read and SignIn may be sent before recording, Write may not" })
+    )
+  }
 })
 
 const bodyKey = text.check(S.isPattern(/^(?!__proto__$|constructor$|prototype$)[A-Za-z_][A-Za-z0-9_]*$/))
@@ -418,7 +447,7 @@ export declare namespace Target {
         | { readonly _tag: "Update"; readonly idField: string }
         | { readonly _tag: "Delete"; readonly idField: string }
         | { readonly _tag: "Child"; readonly parentField: string }
-        | { readonly _tag: "Call" }
+        | { readonly _tag: "Call"; readonly effect: "Read" | "SignIn" | "Write" }
       readonly idFields: ReadonlyArray<string>
       readonly fields: ReadonlyArray<string>
       readonly emptyFields?: ReadonlyArray<string>

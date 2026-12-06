@@ -144,6 +144,29 @@ export declare namespace NavigationHistory {
 }
 
 /**
+ * The answer of `Runtime.evaluate` to a yes-or-no question, returned by value
+ *
+ * @category models
+ */
+export class EvaluatedFlag extends S.Opaque<EvaluatedFlag, { readonly brand: unique symbol }>()(
+  S.Struct({
+    result: S.Struct({
+      value: S.Boolean.pipe(S.annotateKey({ description: "The answer the page gave" }))
+    }).pipe(S.annotateKey({ description: "The evaluated value" }))
+  }).pipe($I.annotate("EvaluatedFlag", { description: "The answer of an evaluation to a yes-or-no question" }))
+) {}
+export declare namespace EvaluatedFlag {
+  /**
+   * Fields carried by the encoded representation.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly result: { readonly value: boolean }
+  }
+}
+
+/**
  * `Target.detachedFromTarget`: a session ended
  *
  * @category models

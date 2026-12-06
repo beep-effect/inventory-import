@@ -13,7 +13,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { openRequests } from "./RecordList.rules.ts"
-import { RecordList, Target } from "./Target.schema.ts"
+import { CallEffect, RecordList, Target } from "./Target.schema.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
@@ -46,6 +46,13 @@ export const pass = Decision.cases.Pass.make({})
  */
 export const refuse = (reason: string): Decision => Decision.cases.Refuse.make({ reason })
 type Rule = Target["rules"][number]
+
+/**
+ * The guard's reason for a listed write from a browser that is not recording
+ *
+ * @category constants
+ */
+export const heldUntilRecording = "A listed write is held until recording"
 
 const owns = ({ records, id }: { readonly records: RecordList; readonly id: unknown }): boolean => {
   if (!P.isString(id)) return false
@@ -123,7 +130,25 @@ interface RuleInput {
   readonly args: Readonly<Record<string, unknown>>
   readonly schemaIds: ReadonlyArray<unknown>
   readonly allowRecordWrite?: boolean | undefined
+  /** Whether listed writes are held: the browser that sends the request is not recording. */
+  readonly writesHeld?: boolean | undefined
+  /** Whether the person is still signing in, before the landing check succeeds. */
+  readonly signingIn?: boolean | undefined
 }
+
+/**
+ * Whether a browser that is not recording may send a request a rule matched: a `Read` call, and a `SignIn` call while
+ * the person signs in. A `Write` call, a create, an update, a delete and a child are held until recording.
+ *
+ * **Details**
+ *
+ * The answer comes from the rule's declared action alone, never from its address: a target names what each call does.
+ *
+ * @category predicates
+ */
+export const sentBeforeRecording = (input: { readonly action: Rule["action"]; readonly signingIn: boolean }): boolean =>
+  Target.action.guards.Call(input.action) &&
+  (CallEffect.is.Read(input.action.effect) || (input.signingIn && CallEffect.is.SignIn(input.action.effect)))
 
 const referencesOwned = ({ target, records, rule, args, schemaIds }: RuleInput): boolean => {
   const referenced = A.flatMap(rule.idFields, (key) => valuesAt({ value: args, path: Str.split(key, ".") }))
@@ -155,6 +180,8 @@ const authorizeCreate = (input: {
 const authorizeWrite = (input: RuleInput): Decision => {
   const { records, rule, args } = input
   const action = rule.action
+  if (input.writesHeld === true && !sentBeforeRecording({ action, signingIn: input.signingIn === true }))
+    return refuse(heldUntilRecording)
   if (Target.action.guards.Call(action)) return pass
   if (input.allowRecordWrite === false) return refuse("Business write binding unavailable")
   const prefix = writePrefix(input)

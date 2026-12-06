@@ -135,7 +135,7 @@ layer(NodeServices.layer)("guard-sent HTTP evidence", (it) => {
       )
       // The servers open before the browser so that the browser, and every connection it or its request client holds,
       // closes first: a server's close waits for its open connections.
-      const { context, raw } = yield* fixtureBrowser()
+      const { context, raw } = yield* fixtureBrowser({ offline: true })
       const journalPath = paths.join(raw, "records.json")
       const host = new URL(app).host
       const action = Target.action.cases.Create.make({ nameField: "body.name" })
@@ -162,7 +162,7 @@ layer(NodeServices.layer)("guard-sent HTTP evidence", (it) => {
             httpRecordReply: { status: 200, id: "item.id", version: "item.version" }
           },
           {
-            action: Target.action.cases.Call.make({}),
+            action: Target.action.cases.Call.make({ effect: "Read" }),
             address: Target.address.cases.Graphql.make({ field: "ping" }),
             fields: [],
             idFields: []
@@ -228,7 +228,8 @@ layer(NodeServices.layer)("guard-sent HTTP evidence", (it) => {
       expect(A.filter(seen, (entry) => entry === "POST /graphql")).toHaveLength(2)
       expect(seen).not.toContain("GET /landed")
       expect(ledger).toHaveLength(0)
-      expect(refusals).toContainEqual(["GraphQL", "Business write binding unavailable"])
+      // Before recording, a listed write is held whatever its action; the guard says so before it looks for a binding.
+      expect(refusals).toContainEqual(["GraphQL", "A listed write is held until recording"])
       expect(refusals).toContainEqual(["HTTP", "Business writes require verified recording"])
 
       recording = true

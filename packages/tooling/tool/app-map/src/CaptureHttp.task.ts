@@ -453,7 +453,8 @@ export const installCaptureHttp = Effect.fn("Map.installCaptureHttp")(function* 
             schema,
             records,
             allowRecordWrite,
-            req: GuardRequest.make({ ...req, apiRequestsLastMinute: count })
+            // Until the recording browser may write, a listed call is sent only when its rule reads, or signs in.
+            req: GuardRequest.make({ ...req, apiRequestsLastMinute: count, writesHeld: !owner.mayWrite() })
           })
 
     // A write the journal could not confirm stops the session, unless the guard refused it.

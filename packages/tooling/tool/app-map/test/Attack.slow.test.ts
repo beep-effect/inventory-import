@@ -50,7 +50,7 @@ import { chromium, request } from "playwright-core"
 
 import { findSystemChrome } from "@beep/system-chrome/SystemChrome"
 
-import { nameStartupPage } from "../src/BrowserGuard.task.ts"
+import { nameOfflineContext, nameStartupPage } from "../src/BrowserGuard.task.ts"
 import { installCaptureHttp } from "../src/CaptureHttp.task.ts"
 import type { CaptureRefusal } from "../src/CaptureRefusals.task.ts"
 import { captureRefusals } from "../src/CaptureRefusals.task.ts"
@@ -162,7 +162,7 @@ const fixtureTarget = (input: {
       },
       {
         address: Target.address.cases.Http.make({ method: "PUT", route: "/settings/:key" }),
-        action: Target.action.cases.Call.make({}),
+        action: Target.action.cases.Call.make({ effect: "Write" }),
         fields: ["route.key", "body.value"],
         idFields: []
       }
@@ -336,7 +336,7 @@ const captureSession = Effect.fnUntraced(function* (input: {
   string | ReadonlyArray<string> | PlatformError.PlatformError,
   FileSystem.FileSystem | Path.Path | Scope.Scope | ChildProcessSpawner.ChildProcessSpawner
 > {
-  const { context, raw } = yield* fixtureBrowser()
+  const { context, raw } = yield* fixtureBrowser({ offline: true })
   const base = fixtureTarget({ host: new URL(input.origin).host, folder: raw, requestsPerMinute: 600 })
   const target = input.adjust(Target.make({ ...base, denyPaths: ["/admin"] }))
   const control = yield* captureRefusals({ hosts: target.hosts })
@@ -423,6 +423,21 @@ const journaledRefusal = (attack: PageAttack): string =>
   attack.path === "/graphql"
     ? "GraphQL: Foreign reference"
     : "HTTP: " + (attack.path === "/records" ? "Unsupported business response binding" : "Foreign reference")
+
+/**
+ * A page script that tries each peer-connection and socket constructor the page has: "refused" when every one it has
+ * throws a `SecurityError`, or the names of those that opened.
+ */
+const openSockets = `(() => {
+  const tries = { RTCPeerConnection: undefined, WebSocketStream: "ws://127.0.0.1:9/", WebTransport: "https://127.0.0.1:9/" }
+  const opened = Object.entries(tries).filter(([name, address]) => {
+    const Made = globalThis[name]
+    if (Made === undefined) return false
+    try { new Made(address); return true } catch (error) { return error?.name !== "SecurityError" }
+  })
+  return opened.length === 0 ? "refused" : opened.map(([name]) => name).join(", ")
+})()`
+const refusedSockets = "refused"
 
 const writesIn = (arrivals: ReadonlyArray<Arrival>) =>
   A.filter(
@@ -533,7 +548,7 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
       const paths = yield* Path.Path
       // The server opens before the browser, so the browser and its connections close first.
       const server = yield* recordsServer({ introspection: "Open" })
-      const { context, raw } = yield* fixtureBrowser()
+      const { context, raw } = yield* fixtureBrowser({ offline: true })
       const host = new URL(server.origin).host
       const target = fixtureTarget({ host, folder: raw, requestsPerMinute: 600 })
       const refusals: Array<Refused> = []
@@ -673,7 +688,7 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
   )
 
   it.effect(
-    "refuses to install on a browser whose page is already posting, and closes the browser so nothing more is sent",
+    "refuses to install on a browser that has been online, whose page is already posting, and closes the browser",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       string | ReadonlyArray<string> | PlatformError.PlatformError | HttpServerError.ServeError,
@@ -699,10 +714,9 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
       const refused = yield* Effect.flip(
         installReadGuard({ context, target, onRefusal: (seen) => refusals.push(seen) })
       )
-      expect(refused).toContain("The guard installs before any page or worker")
+      expect(refused).toContain("The guard installs only on a browser launched offline")
       expect(refused).toContain("the browser was closed")
-      // The page was unguarded before the call; the guard took the context offline before it looked, then closed the
-      // browser instead of putting it back online.
+      // The page was unguarded before the call, on a browser the guard never held; the guard refused it and closed it.
       yield* Effect.promise(() => new Promise((resolve) => setTimeout(resolve, 300)))
       const settled = writesIn(server.arrivals).length
       expect(settled).toBeGreaterThan(0)
@@ -714,19 +728,71 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
   )
 
   it.effect(
-    "closes the browser when a page appears in another context while the guard installs, and nothing more arrives",
+    "refuses to install on a context launched online, before any page, and closes the browser",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       string | ReadonlyArray<string> | PlatformError.PlatformError | HttpServerError.ServeError,
       FileSystem.FileSystem | Path.Path | Scope.Scope | ChildProcessSpawner.ChildProcessSpawner
     > {
       const server = yield* recordsServer({ introspection: "Open" })
-      const { context, raw } = yield* fixtureBrowser()
+      // The fifth review's fix: the guard never takes an online browser offline, a round trip a new page can post
+      // through. Each install path refuses a context that was online, read and capture alike.
+      const attempt = (install: (context: BrowserContext, target: Target) => Effect.Effect<void, string>) =>
+        Effect.scoped(
+          Effect.gen(function* () {
+            const { context, raw } = yield* fixtureBrowser()
+            const target = fixtureTarget({ host: new URL(server.origin).host, folder: raw, requestsPerMinute: 600 })
+            const installed = yield* Effect.result(install(context, target))
+            // Playwright learns the browser closed a moment after Chrome does.
+            yield* Effect.promise(() => new Promise((resolve) => setTimeout(resolve, 1000)))
+            return (
+              (Result.isFailure(installed) ? "refused: " + installed.failure : "installed") +
+              ", browser " +
+              (context.browser()?.isConnected() === true ? "open" : "closed")
+            )
+          })
+        )
+      const read = yield* attempt((context, target) =>
+        installReadGuard({ context, target, onRefusal: () => undefined })
+      )
+      expect(read).toContain("refused: The guard installs only on a browser launched offline")
+      expect(read).toContain("browser closed")
+      const capture = yield* attempt((context, target) =>
+        makeSessionPace(target).pipe(
+          Effect.flatMap((pace) =>
+            installCaptureHttp({
+              context,
+              target,
+              pace,
+              mayWrite: () => true,
+              onRefusal: () => undefined,
+              stop: () => undefined
+            })
+          )
+        )
+      )
+      expect(capture).toContain("refused: The guard installs only on a browser launched offline")
+      expect(capture).toContain("browser closed")
+      expect(writesIn(server.arrivals)).toEqual([])
+    }, Effect.scoped),
+    { timeout: 60_000 }
+  )
+
+  it.effect(
+    "stores nothing when a DevTools session makes posting pages while the guard installs on a browser launched offline",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      string | ReadonlyArray<string> | PlatformError.PlatformError | HttpServerError.ServeError,
+      FileSystem.FileSystem | Path.Path | Scope.Scope | ChildProcessSpawner.ChildProcessSpawner
+    > {
+      const server = yield* recordsServer({ introspection: "Open" })
+      const { context, raw } = yield* fixtureBrowser({ offline: true })
       const target = fixtureTarget({ host: new URL(server.origin).host, folder: raw, requestsPerMinute: 600 })
       const browser = context.browser()
       assertTrue(browser !== null, "the owned browser is known")
-      // The fourth review's race: a DevTools session opened beforehand makes pages in the browser's default context,
-      // which is none of the owner's, each posting a text body with no-cors every 50ms, while the guard installs.
+      // The fifth review's race: a DevTools session opened beforehand makes pages in the browser's default context (the
+      // persistent context, launched offline as capture and record launch it), each posting a text body with no-cors
+      // every 50ms, while the guard installs. Guard-first holds with no window: none of their posts may arrive.
       const cdp = yield* Effect.promise(() => browser.newBrowserCDPSession())
       const post =
         "setInterval(() => fetch(" +
@@ -755,9 +821,8 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
       assertTrue(Result.isFailure(installed), "the install failed")
       expect(installed.failure).toContain("the browser was closed")
       expect(browser.isConnected()).toBe(false)
-      const settled = writesIn(server.arrivals).length
       yield* Effect.promise(() => new Promise((resolve) => setTimeout(resolve, 1500)))
-      expect(writesIn(server.arrivals).length).toBe(settled)
+      expect(writesIn(server.arrivals)).toEqual([])
     }, Effect.scoped),
     { timeout: 30_000 }
   )
@@ -770,6 +835,8 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
       FileSystem.FileSystem | Path.Path | Scope.Scope | ChildProcessSpawner.ChildProcessSpawner
     > {
       const server = yield* recordsServer({ introspection: "Open" })
+      const startupSockets: Array<string> = []
+      const replacementSockets: Array<string> = []
       // Each case gets its own owned browser, launched offline as capture and record launch it.
       const attempt = (spoil: (context: BrowserContext) => Promise<unknown>) =>
         Effect.scoped(
@@ -777,12 +844,16 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
             const { context, raw } = yield* fixtureBrowser({ offline: true })
             const target = fixtureTarget({ host: new URL(server.origin).host, folder: raw, requestsPerMinute: 600 })
             const [startup] = context.pages()
+            // The fifth review's third gap: the named page kept its peer-connection and socket constructors until it
+            // closed. They are refusals from the launch on, before the guard installs.
+            if (startup !== undefined) startupSockets.push(yield* Effect.promise(() => startup.evaluate(openSockets)))
             yield* Effect.promise(() => spoil(context))
             const installed = yield* Effect.result(installReadGuard({ context, target, onRefusal: () => undefined }))
             if (Result.isFailure(installed)) return "refused: " + installed.failure
             const pages = context.pages()
             const [page] = pages
             if (page === undefined) return "no page"
+            replacementSockets.push(yield* Effect.promise(() => page.evaluate(openSockets)))
             yield* Effect.promise(() => page.goto(server.origin + "/records"))
             return (
               "installed: " +
@@ -821,6 +892,8 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
       expect(wrong).toContain(
         "refused: The guard installs before any page or worker, and the browser already has page about:blank"
       )
+      expect(startupSockets).toEqual(A.replicate(refusedSockets, 5))
+      expect(replacementSockets).toEqual([refusedSockets])
       expect(writesIn(server.arrivals)).toEqual([])
     }, Effect.scoped),
     { timeout: 60_000 }
@@ -834,7 +907,7 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
       FileSystem.FileSystem | Path.Path | Scope.Scope | ChildProcessSpawner.ChildProcessSpawner
     > {
       const server = yield* recordsServer({ introspection: "Open" })
-      const { context, raw } = yield* fixtureBrowser()
+      const { context, raw } = yield* fixtureBrowser({ offline: true })
       const target = fixtureTarget({ host: new URL(server.origin).host, folder: raw, requestsPerMinute: 600 })
       yield* installReadGuard({ context, target, onRefusal: () => undefined })
       const page = yield* Effect.promise(() => context.newPage())
@@ -881,7 +954,7 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
       FileSystem.FileSystem | Path.Path | Scope.Scope | ChildProcessSpawner.ChildProcessSpawner
     > {
       const server = yield* recordsServer({ introspection: "Open" })
-      const { context, raw } = yield* fixtureBrowser()
+      const { context, raw } = yield* fixtureBrowser({ offline: true })
       const host = new URL(server.origin).host
       const target = capturedTarget(fixtureTarget({ host, folder: raw, requestsPerMinute: 600 }))
       const journal = yield* RecordJournal.pipe(Effect.provideContext(yield* Layer.build(RecordJournal.layer(target))))
@@ -1268,7 +1341,7 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
         string | ReadonlyArray<string> | PlatformError.PlatformError,
         FileSystem.FileSystem | Path.Path | Scope.Scope | ChildProcessSpawner.ChildProcessSpawner
       > {
-        const { context, raw } = yield* fixtureBrowser()
+        const { context, raw } = yield* fixtureBrowser({ offline: true })
         const recording = paths.join(raw, "recording")
         const target = Target.make({
           id: "worker-capture",
@@ -1379,7 +1452,7 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
       FileSystem.FileSystem | Path.Path | Scope.Scope | ChildProcessSpawner.ChildProcessSpawner
     > {
       const server = yield* recordsServer({ introspection: "Open" })
-      const { context, raw } = yield* fixtureBrowser()
+      const { context, raw } = yield* fixtureBrowser({ offline: true })
       const host = new URL(server.origin).host
       const base = fixtureTarget({ host, folder: raw, requestsPerMinute: 600 })
       const target = Target.make({
@@ -2183,6 +2256,10 @@ layer(NodeServices.layer)("trial 7: the runtime lock, with the spec check skippe
       // The guard comes first: on a browser whose pages already run it refuses to install and closes the browser (the
       // race cases above), so those pages close (the DevTools page before its post) before the guard installs.
       yield* Effect.promise(() => beforePage.close())
+      // This context was online before the lock, which is this case's premise. The guard installs only on contexts
+      // named offline, so it is taken offline, with no page left, and named, as the owner of a browser would.
+      yield* Effect.promise(() => before.setOffline(true))
+      nameOfflineContext(before)
       yield* Effect.promise(() => savedCdp.send("Target.closeTarget", { targetId: cdpTarget.targetId }))
       yield* guardBrowser({ browser, target, onRefusal: (refused) => refusals.push(refused) })
       // The spec's own context asks for service workers; the lock's hook blocks them.

@@ -12,7 +12,8 @@
         "route": "/api/auth/sign-in/email"
       },
       "action": {
-        "_tag": "Call"
+        "_tag": "Call",
+        "effect": "SignIn"
       },
       "fields": ["body.email", "body.password"],
       "idFields": []
@@ -24,7 +25,8 @@
         "route": "/api/v1/imports/uploads"
       },
       "action": {
-        "_tag": "Call"
+        "_tag": "Call",
+        "effect": "Write"
       },
       "fields": [
         "body.key",
@@ -52,7 +54,8 @@
         "route": "/api/v1/imports/uploads/:id/chunks"
       },
       "action": {
-        "_tag": "Call"
+        "_tag": "Call",
+        "effect": "Write"
       },
       "fields": ["route.id", "body.seq", "body.rows.rowNumber", "body.rows.cells.text"],
       "idFields": []
@@ -64,7 +67,8 @@
         "route": "/api/v1/imports/uploads/:id/finish"
       },
       "action": {
-        "_tag": "Call"
+        "_tag": "Call",
+        "effect": "Write"
       },
       "fields": ["route.id"],
       "idFields": []
@@ -76,7 +80,8 @@
         "route": "/api/model/catalog/member/"
       },
       "action": {
-        "_tag": "Call"
+        "_tag": "Call",
+        "effect": "Read"
       },
       "fields": [
         "body._tag",
@@ -97,7 +102,8 @@
         "route": "/api/v1/imports/:id/commit"
       },
       "action": {
-        "_tag": "Call"
+        "_tag": "Call",
+        "effect": "Write"
       },
       "fields": [
         "route.id",
@@ -119,7 +125,8 @@
         "route": "/api/v1/imports/:id/take-back"
       },
       "action": {
-        "_tag": "Call"
+        "_tag": "Call",
+        "effect": "Write"
       },
       "fields": ["route.id", "body.seen", "body.commandId"],
       "idFields": []

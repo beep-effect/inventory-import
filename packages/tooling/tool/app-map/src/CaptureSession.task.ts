@@ -22,7 +22,7 @@ import type { HeldRequest } from "./BrowserGuard.task.ts"
 import { frameIdOf } from "./BrowserGuard.task.ts"
 import { CaptureFinalizerDefect } from "./Capture.errors.ts"
 import type { Refusal } from "./CaptureRefusals.task.ts"
-import { captureRefusals } from "./CaptureRefusals.task.ts"
+import { captureRefusals, signInClosed } from "./CaptureRefusals.task.ts"
 import { readCaptureSchema } from "./CaptureSchema.task.ts"
 import { Decision } from "./Guard.rules.ts"
 import { GuardRequest } from "./Guard.schema.ts"
@@ -214,8 +214,9 @@ export const captureSession = Effect.fn("Map.captureSession")(function* <E, R>(i
   let recording = false
   // Sign-in hosts and sign-in redirects pass only on the first launch, until the landing check succeeds.
   let signingIn = false
-  // The sign-in browser closes once its landing check passes. A request it leaves unsettled as it closes, cut off by
-  // the close, stops nothing: that browser records nothing and may not write, and its handler releases nothing more.
+  // The sign-in browser goes offline and closes once its landing check passes. It never sends a listed write (the
+  // guard holds every write while `mayWrite` is false), and from the landing check on it sends nothing at all: a
+  // request it leaves unsettled as it closes stops nothing, and what it is refused then is logged, never counted.
   let signedIn = false
   let launches = 0
   let observer: Observer | undefined
@@ -254,11 +255,14 @@ export const captureSession = Effect.fn("Map.captureSession")(function* <E, R>(i
           offline()
         },
         onRefusal: (refused) => {
+          if (signInBrowser && signedIn) return control.onRefusal({ ...refused, key: signInClosed })
           control.onRefusal(refused)
           offline()
         },
-        isStopped: control.isStopped,
-        mayWrite: () => recording && !control.isStopped(),
+        // The sign-in browser releases nothing once its landing check passed.
+        isStopped: () => control.isStopped() || (signInBrowser && signedIn),
+        // The sign-in browser never writes, whatever the recording browser is doing.
+        mayWrite: () => !signInBrowser && recording && !control.isStopped(),
         signingIn: () => signingIn && !control.isStopped(),
         observe: (request) => (observer === undefined ? Effect.void : observer(request))
       })
@@ -275,7 +279,11 @@ export const captureSession = Effect.fn("Map.captureSession")(function* <E, R>(i
           const landed = yield* landing({ page, session, timeout: input.headless ? 30000 : 0 })
           signingIn = false
           if (!landed) return yield* Effect.fail("The signed-in page changed during verification.")
+          // Its handler releases nothing from here on; offline, the browser cannot send what it has not yet sent.
           signedIn = true
+          yield* Effect.tryPromise(() => context.setOffline(true)).pipe(
+            Effect.ignore({ log: "Debug", message: "The sign-in browser closed before it was taken offline" })
+          )
         }).pipe(
           Effect.ensuring(
             Effect.sync(() => {

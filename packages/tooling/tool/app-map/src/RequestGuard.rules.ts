@@ -248,7 +248,9 @@ const judgeBody = ({
         rule: match.rule,
         args: { body, route: match.route },
         schemaIds: [],
-        allowRecordWrite: ctx.allowRecordWrite
+        allowRecordWrite: ctx.allowRecordWrite,
+        writesHeld: ctx.req.writesHeld,
+        signingIn: ctx.req.signingIn
       })
     : refuse("Invalid HTTP body")
 
@@ -306,7 +308,16 @@ const judgeEndpoint = (ctx: RequestContext): Decision => {
   if (!graphqlPath(ctx)) return judgeHttp({ ctx, type })
   if (schema === undefined) return refuse("GraphQL schema unavailable")
   return judgeGraphql({
-    ctx: { target, records, schema, method: req.method, socket: req.socket, allowRecordWrite },
+    ctx: {
+      target,
+      records,
+      schema,
+      method: req.method,
+      socket: req.socket,
+      allowRecordWrite,
+      writesHeld: req.writesHeld,
+      signingIn: req.signingIn
+    },
     envelope: graphqlEnvelope({ ctx, type })
   })
 }

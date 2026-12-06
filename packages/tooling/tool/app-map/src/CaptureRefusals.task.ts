@@ -79,6 +79,14 @@ export interface CaptureRefusals {
  */
 export const ignoredSocket = "socket-ignored"
 
+/**
+ * The label of a request the sign-in browser sends after its landing check passed: that browser is offline and
+ * closing, releases nothing more, and records nothing, so its refusals are logged and never counted
+ *
+ * @category constants
+ */
+export const signInClosed = "sign-in-closed"
+
 // The labels of a socket's upgrade refusal: a socket to a host the target does not list is refused for that alone.
 const upgradeKeys = ["socket-upgrade"]
 const readMethods = ["GET", "HEAD"]
@@ -116,7 +124,7 @@ export const captureRefusals = Effect.fn("Map.captureRefusals")(function* (input
     if (O.isNone(previous)) order = A.append(order, signature)
     const count = O.getOrElse(previous, () => 0) + 1
     MutableHashMap.set(counts, signature, count)
-    if (count >= 3 && key !== ignoredSocket && !offTarget)
+    if (count >= 3 && key !== ignoredSocket && key !== signInClosed && !offTarget)
       stop("The same request was refused three times. The session ended.")
   }
   return {

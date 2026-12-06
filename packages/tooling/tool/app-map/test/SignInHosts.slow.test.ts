@@ -87,7 +87,7 @@ layer(NodeServices.layer)("sign-in hosts", (it) => {
       )
       origins.app = app
       origins.auth = auth
-      const { context } = yield* fixtureBrowser()
+      const { context } = yield* fixtureBrowser({ offline: true })
       const appHost = new URL(app).host
       const authHost = new URL(auth).host
       const target = yield* S.decodeEffect(Target)({
@@ -99,7 +99,7 @@ layer(NodeServices.layer)("sign-in hosts", (it) => {
         rules: [
           {
             address: Target.address.cases.Http.make({ method: "POST", route: "/oauth/token", host: authHost }),
-            action: Target.action.cases.Call.make({}),
+            action: Target.action.cases.Call.make({ effect: "Write" }),
             fields: [],
             idFields: []
           }
@@ -124,19 +124,19 @@ layer(NodeServices.layer)("sign-in hosts", (it) => {
       })
       const refusals: Array<[string, string]> = []
       let signingIn = false
-      yield* Effect.promise(() => context.setOffline(true))
+      // A listed write is held until recording: the token refresh below is sent while the session records.
+      let recording = false
       yield* installCaptureHttp({
         context,
         target,
         pace: yield* makeSessionPace(target),
-        mayWrite: () => false,
+        mayWrite: () => recording,
         signingIn: () => signingIn,
         onRefusal: ({ key, reason }: CaptureRefusal): void => {
           refusals.push([key, reason])
         },
         stop: () => undefined
       })
-      yield* Effect.promise(() => context.setOffline(false))
       // The refused attempt has a page of its own: its error page may still be loading and would interrupt a later visit.
       const refusedPage = yield* Effect.promise(() => context.newPage())
       const early = yield* Effect.tryPromise({
@@ -162,6 +162,7 @@ layer(NodeServices.layer)("sign-in hosts", (it) => {
         target,
         targetDirectory: homedir(),
         during: Effect.fnUntraced(function* (attach): Effect.fn.Return<void, string> {
+          recording = true
           yield* attach(page)
           yield* Effect.promise(() => page.goto(auth + "/me"))
           const calls = yield* Effect.promise(() =>
