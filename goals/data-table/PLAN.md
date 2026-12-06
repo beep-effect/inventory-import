@@ -255,19 +255,43 @@ written. `@inventory/data-table` itself imports `oneTimer` from `@inventory/ui/c
 (the filter menu, the range filter, the slider filter); the experiment's `reference/` keeps today's table to compare
 with; the repository CLI names `use-data-table` in two comments only.
 
-Held, waiting on Benjamin:
+C10 answered ([decision](../../explorations/data-table/decisions/2026-12-05-peoples-role-select-and-remove-stay-controls-in-their-cells.md)):
+the role select is drawn by a People cell, Remove is a column only an admin's table has, and neither is the table's
+cell editor. The table's grid leaves a control it did not mark alone (`markStop` resets only the tab stops it marked,
+and its keys return early on an unmarked control), so Tab reaches the select and Remove, and Enter, F2 and a
+double-click open nothing: People's columns all read.
 
-- An admin's Role column is a role select and an admin's rows have Remove (a button that asks first). The new table
-  has no cell that holds a control: report 09 lists it as C10, "asked of Benjamin", and no decision answers it. The
-  definition (the Role column's cell, a Remove column), the screen and People's tests, which check the select and
-  Remove for an admin, wait on the answer.
-- The screen glue a list needs (the binding of a definition, rows, query, view and facets to the frame, the toolbar,
-  the menus, the address note) is in the experiment (`DerivedTable.binding.ts`, `DerivedTables.bindings.tsx`,
-  `DataTable.screen.tsx`, `DataTableMenus.component.tsx`, `DataTable.atoms.ts`), written over Items. People is the
-  first list to need it outside the experiment, so it moves into the package with this step, as a held list's table
-  that Result and Match reuse.
+What moved:
 
-Not yet seen on screen: nothing of People has moved.
+- The held list's table is the package's now: `HeldTable.rules.ts` (the binding: `HeldTableBinding`, `DisplayColumn`,
+  `HeldTableWords`, `openingOf`), `HeldTable.atoms.ts` (`heldTableOf`, a binding from a checked table and the atom of
+  its rows: query and view kept where the definition says, opened at the page's width, rows, facets and totals from a
+  held source), `HeldTableMenus.component.tsx` and `HeldTable.component.tsx` (the frame, the toolbar, the menus, the
+  totals row, the cards, the address note). The locale, the search's working state and the empty row's words come from
+  the binding, not from the experiment's Items. The experiment draws its two tables with it.
+- The package no longer imports the old table: its filter menu, range filter and slider keep their own timer
+  (`Timer.atoms.ts`).
+
+People:
+
+- The row: `PeopleRow` in `@inventory/access-contract` (which gains `@beep/table-schema`), built from `Person`'s
+  fields, never sent; the HTTP schema and its OpenAPI document are unchanged. Its annotation is the definition: the
+  name (cell `PersonName`, 280 wide, held at the start), the role (cell `PersonRole`, 260, its values listed) and when
+  they joined (`joined`, 190, drawn by the floor's Timestamp cell); the role a quick filter, the name always shown, no
+  order of its own. `checkDefinition` finds no problem (`test/People/PeopleTable.test.ts`).
+- The email is not a field of the row: an email field is redacted (SF-2, the schema-types law refuses a clear one),
+  and the table cannot read a redacted value. The screen draws it as a column of its own beside the name. Asked of
+  Benjamin, below.
+- The kit: the floor with `PersonName` (the name, "(you)" on the signed-in person's row) and `PersonRole` (a select for
+  an admin, of anyone with an email, its word otherwise, read in `roleWords` wherever a value is said). Each reads the
+  row's `memberId` and finds the rest in `PeopleCells.atoms.ts`.
+- The bindings: `peopleBinding` and `adminPeopleBinding` (with Remove), kept in the address under no prefix, `page` and
+  `perPage` passed as the page keys. `PeoplePage` draws `HeldTable`; `ListTable` is no longer imported in People.
+
+Asked of Benjamin: how People's email is a column the table can search, sort and filter, as it was, while an email
+field is redacted.
+
+Not yet seen on screen: no app server or browser was run for People; it is seen on the pull request's preview.
 
 ## Step 7's list
 
