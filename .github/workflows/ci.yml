@@ -201,8 +201,8 @@ jobs:
             artifact: turbo-runs-documentation
     name: ${{ matrix.name }}
     runs-on: ubuntu-latest
-    # A forced run of the root laws took 824 s on main (run 47604922766) and was cancelled at 15 minutes in every
-    # merge group once the group forced (goals/ci-plan, step 2). The room stays until step 4 cuts the job in two.
+    # A merge group forces, so the root laws run uncached in every group: about fourteen minutes, which the room
+    # here has to cover or no group ever passes.
     timeout-minutes: 30
     # A job's permissions replace the workflow's: the bans' ledgers are compared, on a push, with the last commit of the
     # branch whose run passed, so this job alone reads the runs.
