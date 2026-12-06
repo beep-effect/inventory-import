@@ -65,6 +65,21 @@ Use the display and authority printed by the command and initiate the copy on th
 dialog uses that display without a desktop session bus. The command confirms that the capture browser and
 display have closed before writing to the vault. Without the flag, it opens a disposable profile.
 
+### Capture a value a page shows once
+
+When a page shows a new token or key once, take no screenshot, snapshot or page-text read after the form that
+reveals it. Pick a CSS selector for the element from the page's structure (ids, classes and tag names, never its
+text), and run, while the sign-in service runs:
+
+```sh
+bun run beep secrets capture-page --page https://github.com/settings/tokens --selector "#new-oauth-token" --vault Agent --title "GitHub token"
+```
+
+`--page` is the start of the one open tab's address. The command blurs the element, reads it over DevTools into
+the command alone, stores it in 1Password, replaces every copy in the page with `[stored in 1Password]` and prints
+the four-field receipt. If the vault write fails, the value stays on the page, blurred: run the command again and
+take no snapshot until it succeeds.
+
 ## Sign in or confirm access
 
 1. Check the page's origin and the account it asks for before you focus a field.

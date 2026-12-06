@@ -18,10 +18,17 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { RepoError } from "../../Cli.errors.ts"
 import { example } from "../../Door.data.ts"
+import { PageSecretSource } from "./PageCapture.service.ts"
 import { withPrivateClipboard } from "./PrivateClipboard.task.ts"
 import { receiptOf, secretFailure } from "./SecretCapture.rules.ts"
-import { GitHubMint, PasswordDestination, SecretReceipt } from "./SecretCapture.schema.ts"
-import { GitHubSecretProvider, SecretVault, decodeEnrollmentQr, readSecretPaste } from "./SecretCapture.service.ts"
+import { CloudflareMint, GitHubMint, PageCapture, PasswordDestination, SecretReceipt } from "./SecretCapture.schema.ts"
+import {
+  CloudflareSecretProvider,
+  GitHubSecretProvider,
+  SecretVault,
+  decodeEnrollmentQr,
+  readSecretPaste
+} from "./SecretCapture.service.ts"
 
 const ReceiptJson = S.fromJsonString(SecretReceipt).pipe(
   withStatics((schema) => ({
@@ -35,13 +42,13 @@ const ReceiptJson = S.fromJsonString(SecretReceipt).pipe(
  * @category programs
  */
 export const mintGitHub = Effect.fnUntraced(function* (
-  input: GitHubMint.Encoded
+  input: Omit<GitHubMint.Encoded, "permissions"> & { readonly permissions?: Readonly<Record<string, string>> }
 ): Effect.fn.Return<void, RepoError, GitHubSecretProvider | SecretVault | Digest.Digest> {
-  const request = yield* GitHubMint.decodeEffect(input).pipe(
+  const request = yield* GitHubMint.decodeUnknownEffect(input).pipe(
     secretFailure({
       path: "secrets mint-github",
       message:
-        "Supply numeric App and installation IDs, one repository name, an op:// key reference, a vault, and an item title."
+        "Supply numeric App and installation IDs, one repository name, an op:// key reference, permissions as name=read or name=write, a vault, and an item title."
     })
   )
   const provider = yield* GitHubSecretProvider
@@ -73,6 +80,57 @@ export const mintGitHub = Effect.fnUntraced(function* (
     Effect.flatMap(ReceiptJson.encodeEffect),
     secretFailure({
       path: "secrets mint-github",
+      message:
+        "The item was written, but its receipt could not be encoded. Inspect the requested vault before retrying."
+    })
+  )
+  yield* Console.log(document)
+}, Effect.withTracerEnabled(false))
+
+/**
+ * Mints an expiring Cloudflare token, stores and verifies it, then prints the four-field JSON receipt.
+ *
+ * @category programs
+ */
+export const mintCloudflare = Effect.fnUntraced(function* (
+  input: Omit<CloudflareMint.Encoded, "permissionGroups"> & { readonly permissionGroups: ReadonlyArray<string> }
+): Effect.fn.Return<void, RepoError, CloudflareSecretProvider | SecretVault | Digest.Digest> {
+  const request = yield* CloudflareMint.decodeUnknownEffect(input).pipe(
+    secretFailure({
+      path: "secrets mint-cloudflare",
+      message:
+        "Supply an op:// reference for the minting credential, a 32-character account ID, at least one permission group ID, minutes from 5 to 1440, a vault, and an item title."
+    })
+  )
+  const provider = yield* CloudflareSecretProvider
+  const vault = yield* SecretVault
+  const minted = yield* Effect.suspend(() => provider.mint(request)).pipe(
+    secretFailure({
+      path: "cloudflare",
+      message:
+        "Cloudflare token minting failed. Check the account ID, the permission group IDs and the 1Password reference of the minting credential."
+    })
+  )
+  const reference = yield* Effect.suspend(() => vault.store({ destination: request, value: minted.token })).pipe(
+    secretFailure({
+      path: "op",
+      message:
+        "1Password could not confirm the write and read-back. Run op-doctor and inspect the requested vault before retrying."
+    }),
+    Effect.onError(() =>
+      Effect.suspend(() => provider.revoke({ request, id: minted.id })).pipe(
+        secretFailure({
+          path: "cloudflare",
+          message: "Cloudflare could not confirm revocation. The token still expires at its set time."
+        }),
+        Effect.catch((failure) => Console.error(failure.message))
+      )
+    )
+  )
+  const document = yield* Effect.suspend(() => receiptOf(reference)(minted.token)).pipe(
+    Effect.flatMap(ReceiptJson.encodeEffect),
+    secretFailure({
+      path: "secrets mint-cloudflare",
       message:
         "The item was written, but its receipt could not be encoded. Inspect the requested vault before retrying."
     })
@@ -152,6 +210,60 @@ export const importLocalSecret = Effect.fnUntraced(function* (
   yield* Console.log(document)
 }, Effect.withTracerEnabled(false))
 
+/**
+ * Reads a value shown once in the agent browser, stores it, conceals the page and prints the receipt.
+ *
+ * @category programs
+ */
+export const capturePage = Effect.fnUntraced(function* (
+  input: PageCapture.Encoded
+): Effect.fn.Return<void, RepoError, PageSecretSource | SecretVault | Digest.Digest> {
+  const request = yield* PageCapture.decodeEffect(input).pipe(
+    secretFailure({
+      path: "secrets capture-page",
+      message:
+        "Supply the start of the tab's HTTPS address (origin and path, or a localhost fixture), one CSS selector, a vault and an item title."
+    })
+  )
+  const source = yield* PageSecretSource
+  const vault = yield* SecretVault
+  const value = yield* Effect.suspend(() => source.read(request))
+  const document = yield* Effect.suspend(() => vault.store({ destination: request, value })).pipe(
+    Effect.flatMap((reference) => receiptOf(reference)(value)),
+    Effect.flatMap(ReceiptJson.encodeEffect),
+    secretFailure({
+      path: "op",
+      message:
+        "Could not confirm the vault write and receipt. The page still shows the value, blurred. Run op-doctor and inspect the requested vault before retrying."
+    })
+  )
+  yield* Effect.suspend(() => source.conceal({ request, value })).pipe(
+    Effect.catch((failure) => Console.error(failure.message))
+  )
+  yield* Console.log(document)
+}, Effect.withTracerEnabled(false))
+
+const capture = Command.make(
+  "capture-page",
+  {
+    ...destinationFlags,
+    page: Flag.String("page").pipe(
+      Flag.withDescription("Start of the address of the one open agent-browser tab that shows the value")
+    ),
+    selector: Flag.String("selector").pipe(Flag.withDescription("CSS selector of the one element showing the value"))
+  },
+  capturePage
+).pipe(
+  Command.withDescription(
+    "Blur and read a value shown once in the hidden agent browser, store it in 1Password, conceal it in the page, then print its receipt."
+  ),
+  example({
+    words:
+      '--page https://github.com/settings/tokens --selector "#new-oauth-token" --vault Agent --title "GitHub token"',
+    does: "Stores the token the page shows once and replaces it in the page"
+  })
+)
+
 const importQr = Command.make(
   "import-qr",
   { ...destinationFlags, image: Flag.String("image").pipe(Flag.withDescription("Path to the enrollment QR image")) },
@@ -200,17 +312,50 @@ const mint = Command.make(
     installationId: Flag.String("installation-id").pipe(Flag.withDescription("Numeric GitHub App installation ID")),
     repository: Flag.String("repository").pipe(Flag.withDescription("One repository name within the installation")),
     keyRef: Flag.String("key-ref").pipe(Flag.withDescription("op:// reference for the App signing key")),
+    permissions: Flag.KeyValuePair("permission").pipe(
+      Flag.withDescription("A permission the token is narrowed to, as name=read or name=write; repeat for more"),
+      Flag.withDefault({ metadata: "read" })
+    ),
     ...destinationFlags
   },
   mintGitHub
 ).pipe(
   Command.withDescription(
-    "Mint a GitHub App installation token for one repository with read-only metadata access, then store and verify it in 1Password."
+    "Mint a one-hour GitHub App installation token for one repository, narrowed to the permissions given (metadata read by default), then store and verify it in 1Password."
   ),
   example({
     words:
-      '--app-id 123 --installation-id 456 --repository inventory-import --key-ref "op://Agent/GitHub App/private_key" --vault Agent --title "GitHub installation token"',
+      '--app-id 123 --installation-id 456 --repository inventory-import --key-ref "op://Agent/GitHub App/private_key" --permission administration=read --vault Agent --title "GitHub installation token"',
     does: "Stores a one-hour token and prints its reference, length, prefix and hash"
+  })
+)
+
+const mintCf = Command.make(
+  "mint-cloudflare",
+  {
+    keyRef: Flag.String("key-ref").pipe(
+      Flag.withDescription("op:// reference for the Cloudflare token-minting credential")
+    ),
+    accountId: Flag.String("account-id").pipe(Flag.withDescription("The one Cloudflare account the token reaches")),
+    permissionGroups: Flag.String("permission-group").pipe(
+      Flag.atLeast(1),
+      Flag.withDescription("ID of an account permission group the token holds; repeat for more")
+    ),
+    minutes: Flag.Int("minutes").pipe(
+      Flag.withDescription("Minutes until the token expires, from 5 to 1440"),
+      Flag.withDefault(60)
+    ),
+    ...destinationFlags
+  },
+  mintCloudflare
+).pipe(
+  Command.withDescription(
+    "Mint an expiring Cloudflare token for one account and the permission groups given, then store and verify it in 1Password."
+  ),
+  example({
+    words:
+      '--key-ref "op://Agent/Cloudflare token minter/password" --account-id 0123456789abcdef0123456789abcdef --permission-group 1e13c5124ca64b72b1969a67e8829049 --minutes 30 --vault Agent --title "Cloudflare Access token"',
+    does: "Stores a token that edits Access apps and policies for 30 minutes and prints its receipt"
   })
 )
 
@@ -222,5 +367,5 @@ const mint = Command.make(
 export const secretsCommand = Command.make("secrets").pipe(
   Command.withDescription("Write secrets directly to 1Password and print their receipts."),
   example({ words: "--help", does: "Lists the secret capture commands" }),
-  Command.withSubcommands([generate, importQr, mint, paste])
+  Command.withSubcommands([capture, generate, importQr, mint, mintCf, paste])
 )
