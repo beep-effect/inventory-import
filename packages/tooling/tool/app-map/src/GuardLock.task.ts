@@ -210,6 +210,9 @@ const isRefusedMessage = (input: {
 
 // The client connections already locked, compared by reference.
 let lockedConnections: ReadonlyArray<object> = []
+// The browsers a locked connection made after it was locked: no DevTools session from before the lock reaches them.
+// Compared by reference.
+let lockedBrowsers: ReadonlyArray<object> = []
 
 /**
  * Lock one Playwright client connection: its server side is the guard's alone, each object it creates has its class
@@ -247,6 +250,8 @@ const lockConnection = (connection: object): Effect.Effect<void, string> => {
       const object: unknown = Reflect.apply(create, this, args)
       lockObject(object)
       remember(object)
+      if (P.isObject(object) && O.exists(typeOf(object), (type) => type === "Browser"))
+        lockedBrowsers = A.append(lockedBrowsers, object)
       return object
     },
     writable: false,
@@ -388,13 +393,26 @@ export const guardClient = Effect.fn("Map.guardClient")(function* (input: {
 })
 
 /**
+ * The guard's refusal of a browser launched before its client was locked
+ *
+ * @category constants
+ */
+export const unlockedBrowser =
+  "The guard installs only on a browser launched through the locked client: a DevTools session opened before the " +
+  "lock could reach the browser's own default context. It was not installed, and the browser was closed"
+
+/**
  * Lock a browser's Playwright client, guard every context it makes, and intercept the browser at once
  *
  * **Details**
  *
  * {@link guardClient} on the browser's client, and the browser intercepted browser-wide now (`interceptBrowser`),
  * so a target made before any context is held too. A test worker calls {@link guardTestProcess} instead, before any spec
- * is loaded; this is for a browser opened in a process the guard did not start.
+ * is loaded.
+ *
+ * Only a browser launched through a client already locked is guarded. Chrome's own default context cannot be launched
+ * offline, so on a browser made before the lock a DevTools session from before it could make a page there that sends
+ * before the guard holds it. Any other browser is closed and refused, and nothing is locked.
  *
  * @category programs
  */
@@ -404,6 +422,10 @@ export const guardBrowser = Effect.fn("Map.guardBrowser")(function* (input: {
   readonly onRefusal: (refused: Refused) => void
 }): Effect.fn.Return<Effect.Effect<void>, string> {
   const { browser, target, onRefusal } = input
+  if (!A.some(lockedBrowsers, (entry) => entry === browser)) {
+    yield* Effect.promise(() => browser.close().catch(() => undefined))
+    return yield* Effect.fail(unlockedBrowser)
+  }
   const stop = yield* guardClient({ client: browser, target, onRefusal })
   yield* interceptBrowser({ owner: browser, judge: yield* makeReadJudge(target), onRefusal })
   return stop

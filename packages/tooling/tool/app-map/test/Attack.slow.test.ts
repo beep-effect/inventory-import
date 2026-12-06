@@ -50,7 +50,7 @@ import { chromium, request } from "playwright-core"
 
 import { findSystemChrome } from "@beep/system-chrome/SystemChrome"
 
-import { nameOfflineContext, nameStartupPage } from "../src/BrowserGuard.task.ts"
+import { nameStartupPage } from "../src/BrowserGuard.task.ts"
 import { installCaptureHttp } from "../src/CaptureHttp.task.ts"
 import type { CaptureRefusal } from "../src/CaptureRefusals.task.ts"
 import { captureRefusals } from "../src/CaptureRefusals.task.ts"
@@ -58,7 +58,7 @@ import { installCaptureSocket } from "../src/CaptureSocket.task.ts"
 import type { Decision } from "../src/Guard.rules.ts"
 import { refuse } from "../src/Guard.rules.ts"
 import { GuardRequest } from "../src/Guard.schema.ts"
-import { GuardBypassRefused, guardBrowser } from "../src/GuardLock.task.ts"
+import { GuardBypassRefused, guardBrowser, guardClient, unlockedBrowser } from "../src/GuardLock.task.ts"
 import { recordNetwork } from "../src/Har.task.ts"
 import { makeRawFolder } from "../src/RawFolder.task.ts"
 import type { Refused } from "../src/ReadGuard.task.ts"
@@ -776,6 +776,41 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
       expect(writesIn(server.arrivals)).toEqual([])
     }, Effect.scoped),
     { timeout: 60_000 }
+  )
+
+  it.effect(
+    "refuses to guard a browser launched before its client was locked, closes it, and nothing it sends arrives",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      string | ReadonlyArray<string> | PlatformError.PlatformError | HttpServerError.ServeError,
+      FileSystem.FileSystem | Path.Path | Scope.Scope | ChildProcessSpawner.ChildProcessSpawner
+    > {
+      const fs = yield* FileSystem.FileSystem
+      const server = yield* recordsServer({ introspection: "Open" })
+      const target = fixtureTarget({ host: new URL(server.origin).host, folder: homedir(), requestsPerMinute: 600 })
+      const executablePath = yield* findSystemChrome((file) => fs.exists(file).pipe(Effect.orElseSucceed(() => false)))
+      // Launched before any lock, with a DevTools session saved, as a spec that reached Playwright's internals could.
+      const browser = yield* Effect.acquireRelease(
+        Effect.promise(() => chromium.launch({ executablePath, headless: true })),
+        (opened) => Effect.promise(() => opened.close())
+      )
+      const saved = yield* Effect.promise(() => browser.newBrowserCDPSession())
+      // Benjamin's choice, "Refuse unlocked browsers": the guard names why and closes the browser, locking nothing.
+      const refused = yield* Effect.flip(guardBrowser({ browser, target, onRefusal: () => undefined }))
+      expect(refused).toBe(unlockedBrowser)
+      expect(browser.isConnected()).toBe(false)
+      // The saved session can no longer make a page in the browser's own default context, so nothing posts.
+      const made = yield* Effect.promise(() =>
+        saved.send("Target.createTarget", { url: server.origin + "/records" }).then(
+          () => "made",
+          () => "refused"
+        )
+      )
+      expect(made).toBe("refused")
+      yield* Effect.promise(() => new Promise((resolve) => setTimeout(resolve, 1000)))
+      expect(writesIn(server.arrivals)).toEqual([])
+    }, Effect.scoped),
+    { timeout: 30_000 }
   )
 
   it.effect(
@@ -2256,12 +2291,10 @@ layer(NodeServices.layer)("trial 7: the runtime lock, with the spec check skippe
       // The guard comes first: on a browser whose pages already run it refuses to install and closes the browser (the
       // race cases above), so those pages close (the DevTools page before its post) before the guard installs.
       yield* Effect.promise(() => beforePage.close())
-      // This context was online before the lock, which is this case's premise. The guard installs only on contexts
-      // named offline, so it is taken offline, with no page left, and named, as the owner of a browser would.
-      yield* Effect.promise(() => before.setOffline(true))
-      nameOfflineContext(before)
       yield* Effect.promise(() => savedCdp.send("Target.closeTarget", { targetId: cdpTarget.targetId }))
-      yield* guardBrowser({ browser, target, onRefusal: (refused) => refusals.push(refused) })
+      // The lock alone: a browser launched before it is never guarded as a whole (`guardBrowser` refuses it, a case
+      // above), so each context the spec makes is guarded as it is made, offline until the guard holds the browser.
+      yield* guardClient({ client: browser, target, onRefusal: (refused) => refusals.push(refused) })
       // The spec's own context asks for service workers; the lock's hook blocks them.
       const context = yield* Effect.promise(() => browser.newContext({ serviceWorkers: "allow" }))
       const page = yield* Effect.promise(() => context.newPage())
