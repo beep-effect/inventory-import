@@ -36,7 +36,7 @@ const spacesTheAssignment = "#!/bin/sh\nsed 's/a=1/a = 1/'\n"
 /** The text of some bytes as they are, a byte order mark kept. */
 const textOf = (bytes: Uint8Array): string => new TextDecoder("utf-8", { ignoreBOM: true }).decode(bytes)
 
-/** `formattedOnce` on `src/a.ts` with `oxfmt` as the checkout's formatter: what it did, and the file's bytes after. */
+/** `formattedOnce` on a source file with `oxfmt` as the checkout's formatter: what it did, and the file's bytes after. */
 const formattedWith = Effect.fn("EditOnceTest.formattedWith")(function* (
   oxfmt: string
 ): Effect.fn.Return<readonly [EditWrite, Uint8Array], RepoError, Repo> {

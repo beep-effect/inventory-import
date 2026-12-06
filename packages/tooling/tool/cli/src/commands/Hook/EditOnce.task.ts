@@ -43,7 +43,8 @@ type Platform = FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildPro
 
 /**
  * How long the laws may take once the file is written: past it the hook says nothing and exits 0, inside the 20 s
- * timeout `.claude/settings.json` gives it, past which Claude Code would kill it and show the person an error.
+ * timeout the hook's entry in Claude Code's project settings gives it, past which Claude Code would kill it and show
+ * the person an error.
  *
  * @category constants
  */
