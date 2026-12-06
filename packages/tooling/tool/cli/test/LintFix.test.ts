@@ -1,4 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
@@ -113,7 +114,7 @@ describe("lint:fix's reading of the safe fixes", () => {
 
   it("calls a file no fix wrote unchanged", () => {
     const outcome = outcomeOf({ text: "a", end: settled })
-    expect(safeFixFileOf({ file: "src/a.ts", before: "a", outcome })._tag).toBe("Unchanged")
+    assertTrue(SafeFixFile.guards.Unchanged(safeFixFileOf({ file: "src/a.ts", before: "a", outcome })))
   })
 
   it("leaves a file whose fix stopped, even when another law wrote, naming the law and what it said", () => {
@@ -154,7 +155,7 @@ describe("lint:fix's reading of the safe fixes", () => {
       laws: ["hazards:check"],
       deferred: [Deferral.cases.Overlapped.make({ rewrite: rewriteOf("hazards:check") })]
     })
-    expect(safeFixFileOf({ file: "src/a.ts", before: "a", outcome })._tag).toBe("Fixed")
+    assertTrue(SafeFixFile.guards.Fixed(safeFixFileOf({ file: "src/a.ts", before: "a", outcome })))
   })
 
   it("leaves a file that did not settle, that could not be read or that a law's rewrites broke", () => {
@@ -167,7 +168,7 @@ describe("lint:fix's reading of the safe fixes", () => {
     const left = A.map(ends, (end) =>
       safeFixFileOf({ file: "src/a.ts", before: "a", outcome: outcomeOf({ text: "b", end, laws: ["hazards:check"] }) })
     )
-    expect(A.map(left, (file) => file._tag)).toEqual(["Left", "Left", "Left"])
+    assertTrue(A.every(left, SafeFixFile.guards.Left))
     expect(A.flatMap(A.filter(left, SafeFixFile.guards.Left), (file) => file.laws)).toEqual([
       "hazards:check",
       "hazards:check"

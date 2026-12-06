@@ -208,8 +208,8 @@ describe("fixedOnce", () => {
   it("gives the first law listed a place two laws rewrite, and leaves the other's rewrite", () => {
     const pass = fixedOnce(subjectOf("var a = 1\n"), [consts, lets])
     expect(pass.text).toBe("const a = 1\n")
-    expect(A.map(pass.deferred, (deferral) => [deferral._tag, deferral.rewrite.law])).toEqual([
-      ["Overlapped", "lets:check"]
+    expect(A.map(pass.deferred, (deferral) => [Deferral.guards.Overlapped(deferral), deferral.rewrite.law])).toEqual([
+      [true, "lets:check"]
     ])
   })
 
