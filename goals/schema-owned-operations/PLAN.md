@@ -13,7 +13,7 @@ description: Record architecture choices, inventory and migrate consumers in par
 | 3 | Migrate by owner and update every caller, including tests. | done |
 | 4 | Turn verified tells into deterministic checks with positive and negative fixtures. | done |
 | 5 | Reconcile the standard, skills, edit hook and advisory trait. | done |
-| 6 | Repeat the census, run behavioral and publication checks and establish merge readiness of the single PR. | doing |
+| 6 | Repeat the census, run behavioral and publication checks and establish merge readiness of the single PR. | done |
 
 ## Verification
 
@@ -41,3 +41,16 @@ branch's patches, and every hash in `packages/foundation/modeling/schema/vendor.
 Benjamin's workstation rule of December 5 holds: no local tests, type checks or law runs. The merge is verified by
 hosted CI on the pull request only, and nothing in this section was run locally. Main's own CI was queued at the time,
 so the pull request opens once main is green, per the drain hold.
+
+## Closeout (December 5)
+
+#1365 merged at `61a1c0c26` as `cc83d6349` by bypass, on Benjamin's order to merge every open pull request while main
+was red, so no run of its own head proved it. Main's run on `764a94aeb` then flagged three named structs on #1365's
+lines in `packages/access/host`; their fix travelled with #1368 as `776a11994`. #1368 merged as `bda63a045`, and
+main's run [47604922766](https://github.com/beep-effect/inventory-import/actions/runs/47604922766) passed all 15 jobs
+with this goal's code in it. Benjamin chose to close the goal against that run
+([decision](../../explorations/ideal-architecture/decisions/2026-12-05-schema-owned-operations-closes-once-main-is-green.md)).
+
+Follow-up: `JsonValue.FromJson` in `packages/foundation/modeling/schema/src/Wire.schema.ts` offers `decodeOption`,
+`decodeResult`, `encodeEffect` and `encodeResult` only; `decodeEffect`, `decodeUnknownEffect` and `encodeOption` are
+added when a consumer needs them.
