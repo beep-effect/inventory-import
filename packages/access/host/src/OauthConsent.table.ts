@@ -10,6 +10,7 @@ import { date } from "@beep/d1/DrizzleColumn"
 
 import { oauthClient } from "./OauthClient.table.ts"
 import { user } from "./User.table.ts"
+import { oauthChecks } from "./internal/oauthChecks.ts"
 
 /**
  * Better Auth model `oauthConsent`.
@@ -31,5 +32,9 @@ export const oauthConsent = sqliteTable(
     createdAt: date("createdAt").notNull(),
     updatedAt: date("updatedAt").notNull()
   },
-  (t) => [index("oauthConsent_clientId_idx").on(t.clientId), index("oauthConsent_userId_idx").on(t.userId)]
+  (t) => [
+    ...oauthChecks({ table: "oauthConsent", columns: t }),
+    index("oauthConsent_clientId_idx").on(t.clientId),
+    index("oauthConsent_userId_idx").on(t.userId)
+  ]
 )
