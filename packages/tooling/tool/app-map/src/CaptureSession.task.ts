@@ -182,6 +182,7 @@ export const captureSession = Effect.fn("Map.captureSession")(function* <E, R>(i
   readonly target: Target
   readonly targetDirectory: string
   readonly headless: boolean
+  readonly signInOnScreen?: boolean
   readonly install: (policy: CapturePolicy) => Effect.Effect<void, string>
   readonly finish: Effect.Effect<void, E, R>
 }): Effect.fn.Return<
@@ -229,6 +230,7 @@ export const captureSession = Effect.fn("Map.captureSession")(function* <E, R>(i
     target,
     targetDirectory,
     headless: input.headless,
+    signInOnScreen: input.signInOnScreen ?? false,
     onDirectory: (directory) => {
       run = directory
     },

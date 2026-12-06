@@ -18,7 +18,7 @@ import type { BrowserContext } from "playwright-core"
 
 import { serveCleanup } from "./CleanupControl.task.ts"
 import { cleanupHttpRecords } from "./HttpCleanup.task.ts"
-import { openOwnedBrowser } from "./OwnedBrowser.task.ts"
+import { launchSettings, openOwnedBrowser } from "./OwnedBrowser.task.ts"
 import { makeRawFolder } from "./RawFolder.task.ts"
 import type { RecordJournalError, RecordJournalShape } from "./RecordJournal.service.ts"
 import { RecordJournal } from "./RecordJournal.service.ts"
@@ -60,12 +60,16 @@ interface Landing {
  * first browser closes and the second launch reuses its private profile. The raw directory retains
  * the small verification receipt even when the signed-in state was lost.
  *
+ * Only the sign-in browser may open on the person's own screen (`signInOnScreen`); the recording browser opens on the
+ * hidden display, and a run that cannot open it there is refused before the sign-in browser opens.
+ *
  * @category programs
  */
 export const withVerifiedSession = Effect.fn("Map.withVerifiedSession")(function* <A, E, R>(input: {
   readonly target: Target
   readonly targetDirectory: string
   readonly headless: boolean
+  readonly signInOnScreen?: boolean
   readonly onDirectory?: (directory: string) => void
   readonly installGuard: (session: JournaledSession) => Effect.Effect<void, E, R>
   readonly signIn: (session: BrowserSession) => Effect.Effect<void, E, R>
@@ -76,42 +80,47 @@ export const withVerifiedSession = Effect.fn("Map.withVerifiedSession")(function
   E | string | ReadonlyArray<string> | PlatformError.PlatformError | RecordJournalError,
   FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope | R
 > {
+  // The recording browser always opens hidden: a run that cannot open it there stops before the person signs in.
+  yield* launchSettings({ headless: input.headless, onScreen: false })
   const fs = yield* FileSystem.FileSystem
   const paths = yield* Path.Path
   const directory = yield* makeRawFolder({ raw: input.target.folders.raw, targetDirectory: input.targetDirectory })
   input.onDirectory?.(directory)
   const pace = yield* makeSessionPace(input.target)
   const lease = yield* sessionLock({ lock: input.target.folders.lock, targetDirectory: input.targetDirectory })
-  const open = Effect.gen(function* () {
-    const context = yield* openOwnedBrowser({
-      raw: directory,
-      targetDirectory: input.targetDirectory,
-      lease,
-      lock: input.target.folders.lock,
-      offline: true,
-      headless: input.headless
+  const open = (onScreen: boolean) =>
+    Effect.gen(function* () {
+      const context = yield* openOwnedBrowser({
+        raw: directory,
+        targetDirectory: input.targetDirectory,
+        lease,
+        lock: input.target.folders.lock,
+        offline: true,
+        headless: input.headless,
+        onScreen
+      })
+      const journal =
+        input.target.folders.records === undefined || input.target.prefix === undefined
+          ? undefined
+          : yield* Layer.build(RecordJournal.layer(input.target)).pipe(
+              Effect.flatMap((services) => RecordJournal.pipe(Effect.provideContext(services))),
+              Effect.scoped
+            )
+      yield* input.installGuard({ context, pace, journal })
+      yield* Effect.tryPromise({
+        try: () => context.setOffline(false),
+        catch: () => "Could not enable the guarded browser."
+      })
+      return { context, journal }
     })
-    const journal =
-      input.target.folders.records === undefined || input.target.prefix === undefined
-        ? undefined
-        : yield* Layer.build(RecordJournal.layer(input.target)).pipe(
-            Effect.flatMap((services) => RecordJournal.pipe(Effect.provideContext(services))),
-            Effect.scoped
-          )
-    yield* input.installGuard({ context, pace, journal })
-    yield* Effect.tryPromise({
-      try: () => context.setOffline(false),
-      catch: () => "Could not enable the guarded browser."
-    })
-    return { context, journal }
-  })
-  yield* open.pipe(
+  // Only the sign-in browser may open on the person's own screen, and only when they asked for it.
+  yield* open(input.signInOnScreen ?? false).pipe(
     Effect.flatMap(({ context }) => input.signIn({ context, pace })),
     Effect.scoped
   )
   return yield* Effect.scoped(
     Effect.gen(function* () {
-      const { context, journal } = yield* open
+      const { context, journal } = yield* open(false)
       const landing = yield* input.inspect({ context, pace })
       const now = yield* DateTime.now
       const encoded = yield* S.encodeEffect(sessionCheck)({

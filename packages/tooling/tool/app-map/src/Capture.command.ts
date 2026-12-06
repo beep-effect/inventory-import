@@ -92,11 +92,17 @@ export const captureCommand = Command.make(
       Flag.withDescription(
         "Run a preconfigured fixture without a visible browser; without it, the browser opens only on the hidden X display APP_MAP_HIDDEN_DISPLAY names"
       )
+    ),
+    signInOnScreen: Flag.Boolean("sign-in-on-screen").pipe(
+      Flag.withDescription(
+        "Open the sign-in browser on your own screen so you can sign in yourself; the recording browser stays on the hidden display"
+      )
     )
   },
   Effect.fn("Map.captureCommand")(function* ({
     target,
-    headless
+    headless,
+    signInOnScreen
   }): Effect.fn.Return<
     void,
     string | ReadonlyArray<string> | PlatformError.PlatformError | RecordJournalError | S.SchemaError,
@@ -113,6 +119,7 @@ export const captureCommand = Command.make(
       target: policy,
       targetDirectory: paths.dirname(paths.resolve(target)),
       headless,
+      signInOnScreen,
       // Sockets first: the page guard refuses a socket kind no route can hold, and capture's own socket route, the later
       // one, takes every WebSocket. Then the browser-wide hold, which installs only on a browser with no page yet.
       install: (input) =>

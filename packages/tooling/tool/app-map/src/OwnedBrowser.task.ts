@@ -37,7 +37,8 @@ const isPage = S.is(S.Literal("page"))
  * @category constants
  */
 export const noHiddenDisplay =
-  "A headed owned browser opens only on a hidden X display: set APP_MAP_HIDDEN_DISPLAY to one, such as :97; it was not launched"
+  "A headed owned browser opens only on a hidden X display: set APP_MAP_HIDDEN_DISPLAY to one, such as :97. Only map " +
+  "capture's sign-in browser may open on your own screen, with --sign-in-on-screen; it was not launched"
 
 // An X display name, such as :97 or :97.0.
 const isXDisplay = S.is(S.String.check(S.isPattern(/^:\d+(?:\.\d+)?$/)))
@@ -47,14 +48,17 @@ const isXDisplay = S.is(S.String.check(S.isPattern(/^:\d+(?:\.\d+)?$/)))
  *
  * **Details**
  *
- * Neither launch inherits `WAYLAND_DISPLAY`. A headless launch has no `DISPLAY` either and runs on Chrome's headless
- * platform. A headed launch runs on X11, on the hidden display `hiddenDisplay` names, and is refused with
- * `noHiddenDisplay` when none is named.
+ * A headless launch inherits neither `WAYLAND_DISPLAY` nor `DISPLAY` and runs on Chrome's headless platform. A headed
+ * launch runs on X11, on the hidden display `hiddenDisplay` names, with no `WAYLAND_DISPLAY`, and is refused with
+ * `noHiddenDisplay` when none is named. The one exception is `onScreen`, which only `map capture`'s sign-in browser
+ * passes, and only when the person asked for it with `--sign-in-on-screen`: that headed launch opens on their own
+ * display, as their session names it, so they can sign in themselves.
  *
  * @category programs
  */
 export const launchDisplay = (input: {
   readonly headless: boolean
+  readonly onScreen: boolean
   readonly hiddenDisplay: O.Option<string>
   readonly env: Readonly<Record<string, string | undefined>>
 }): Effect.Effect<
@@ -63,11 +67,35 @@ export const launchDisplay = (input: {
 > => {
   const env = R.remove(R.remove(input.env, "WAYLAND_DISPLAY"), "DISPLAY")
   if (input.headless) return Effect.succeed({ env, args: ["--ozone-platform=headless"] })
+  if (input.onScreen) return Effect.succeed({ env: input.env, args: [] })
   const display = O.filter(input.hiddenDisplay, isXDisplay)
   return O.isNone(display)
     ? Effect.fail(noHiddenDisplay)
     : Effect.succeed({ env: { ...env, DISPLAY: display.value }, args: ["--ozone-platform=x11"] })
 }
+
+/**
+ * The launch settings of an owned browser, read from this process's environment (`launchDisplay`)
+ *
+ * **Details**
+ *
+ * `withVerifiedSession` runs it for the recording browser before the sign-in browser opens, so a run that could not
+ * open its recording browser on the hidden display stops before the person signs in.
+ *
+ * @category programs
+ */
+export const launchSettings = Effect.fn("Map.launchSettings")(function* (input: {
+  readonly headless: boolean
+  readonly onScreen: boolean
+}): Effect.fn.Return<
+  { readonly env: Readonly<Record<string, string | undefined>>; readonly args: ReadonlyArray<string> },
+  string
+> {
+  const hiddenDisplay = yield* Config.option(Config.String("APP_MAP_HIDDEN_DISPLAY")).pipe(
+    Effect.mapError(() => "Could not read the hidden display setting")
+  )
+  return yield* launchDisplay({ ...input, hiddenDisplay, env: process.env })
+})
 
 // Make the startup page's socket and peer-connection constructors refusals in every realm it has: the page's own world
 // and every other world of its frame, Playwright's among them. The guard checks each of them when it seals the browser.
@@ -158,8 +186,9 @@ export const nameLaunchedOffline = Effect.fn("Map.nameLaunchedOffline")(function
  * request of every target with no judge yet (`sealBrowser`), so nothing any context, page or worker of the browser
  * does is sent until the owner installs its guard.
  *
- * The browser never opens on the person's own screen: it launches headless, or headed only on the hidden X display
- * `APP_MAP_HIDDEN_DISPLAY` names (`launchDisplay`), and is refused before launch when none is named.
+ * The browser launches headless, or headed only on the hidden X display `APP_MAP_HIDDEN_DISPLAY` names
+ * (`launchDisplay`), and is refused before launch when none is named. `onScreen` puts a headed launch on the person's
+ * own display instead; only `map capture`'s sign-in browser passes it, when the person asked for it.
  *
  * @category programs
  */
@@ -170,6 +199,7 @@ export const openOwnedBrowser = Effect.fn("Map.openOwnedBrowser")(function* (inp
   readonly lease?: SessionLease
   readonly offline: boolean
   readonly headless?: boolean
+  readonly onScreen?: boolean
 }): Effect.fn.Return<
   BrowserContext,
   string | ReadonlyArray<string> | PlatformError.PlatformError,
@@ -179,10 +209,7 @@ export const openOwnedBrowser = Effect.fn("Map.openOwnedBrowser")(function* (inp
   const paths = yield* Path.Path
   const executablePath = yield* findSystemChrome((file) => fs.exists(file).pipe(Effect.orElseSucceed(() => false)))
   const raw = yield* externalDirectory(input)
-  const hiddenDisplay = yield* Config.option(Config.String("APP_MAP_HIDDEN_DISPLAY")).pipe(
-    Effect.mapError(() => "Could not read the hidden display setting")
-  )
-  const display = yield* launchDisplay({ headless: input.headless ?? true, hiddenDisplay, env: process.env })
+  const display = yield* launchSettings({ headless: input.headless ?? true, onScreen: input.onScreen ?? false })
   const lease = input.lease ?? (yield* sessionLock(input))
   yield* lease.beforeLaunch
   const context = yield* Effect.acquireRelease(
