@@ -59,7 +59,7 @@ import InventoryDev, { localStackState } from "@beep/infra/InventoryDev"
 import { ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { fields } from "@inventory/catalog-contract/values/Field.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
@@ -81,7 +81,7 @@ import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
-import { memberPathOf, serverPathOf } from "@inventory/model-app/HostedModel"
+import { HostedModel } from "@inventory/model-app/HostedModel"
 import { HostedModels, modelsOn } from "@inventory/model-app/Models"
 import { SessionSaidPerCall } from "@inventory/usage-domain/Actor/Session.middleware"
 import { AllowanceNotFound } from "@inventory/usage-domain/Allowance/Allowance.rejection"
@@ -158,12 +158,16 @@ class Offer extends S.Opaque<Offer, { readonly brand: unique symbol }>()(
       testAccounts: S.Struct({ password: S.String, accounts: S.Array(S.Struct({ email: S.String })) })
     })
   }).annotate({ description: "The sign-in offer sent by the app." })
-) {}
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(Offer)
+}
 class SignInSecret extends S.Opaque<SignInSecret, { readonly brand: unique symbol }>()(
   S.Struct({ attr: S.Struct({ text: S.Redacted(S.String) }) }).annotate({
     description: "The redacted sign-in secret persisted by the stack."
   })
-) {}
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(SignInSecret)
+}
 
 /** What the site says of a signed-in session: the member it acts as (ids only are read here). */
 class Ready extends S.Opaque<Ready, { readonly brand: unique symbol }>()(
@@ -171,21 +175,27 @@ class Ready extends S.Opaque<Ready, { readonly brand: unique symbol }>()(
     status: S.Literal("Ready"),
     actor: S.Struct({ id: MemberId, organizationId: OrganizationId })
   }).annotate({ description: "The signed-in member reported by the stack." })
-) {}
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(Ready)
+}
 
 /** The model's Worker as the stack's state records it: the address `alchemy dev` serves it on. */
 class ServedAt extends S.Opaque<ServedAt, { readonly brand: unique symbol }>()(
   S.Struct({ attr: S.Struct({ url: S.String }) }).annotate({
     description: "The persisted address where the app is served."
   })
-) {}
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(ServedAt)
+}
 
 /** What the site says of a signed-in session, the member whole: what the in-memory run's session lookup reads. */
 class ReadyMember extends S.Opaque<ReadyMember, { readonly brand: unique symbol }>()(
   S.Struct({ status: S.Literal("Ready"), actor: Member }).annotate({
     description: "The ready member returned by the session endpoint."
   })
-) {}
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(ReadyMember)
+}
 
 /**
  * A test account signed in on the site over HTTP, as the sign-in page does: the first the page offers, or the one with
@@ -223,7 +233,7 @@ const signInAs: {
     // Signed out, the page offers the test accounts and their password (a personal stage's are the repository's).
     const signedOut = yield* http.get(`${url}/api/v1/identity/session`)
     const signedOutBody = yield* signedOut.json
-    const offer = yield* S.decodeUnknownEffect(Offer)(signedOutBody)
+    const offer = yield* Offer.decodeUnknownEffect(signedOutBody)
     const accounts = offer.features.testAccounts.accounts
     const account = yield* email.pipe(
       O.match({
@@ -269,7 +279,7 @@ const memberOf: {
     const response = yield* http.execute(
       HttpClientRequest.get(`${url}/api/v1/identity/session`).pipe(HttpClientRequest.setHeader("cookie", cookie))
     )
-    const ready = yield* Effect.flatMap(response.json, S.decodeUnknownEffect(Ready))
+    const ready = yield* Effect.flatMap(response.json, Ready.decodeUnknownEffect)
     return ready.actor
   })
 )
@@ -281,7 +291,7 @@ const modelWorkerUrl = Effect.gen(function* () {
   const fqns = yield* state.list({ stack: "inventory", stage: stageName })
   const fqn = yield* Effect.fromOption(A.findFirst(fqns, (name) => Str.endsWith("ModelWorker")(name)))
   const persisted = yield* state.get({ stack: "inventory", stage: stageName, fqn })
-  const served = yield* S.decodeUnknownEffect(ServedAt)(persisted)
+  const served = yield* ServedAt.decodeUnknownEffect(persisted)
   return Str.replace(/\/$/, "")(served.attr.url)
 })
 
@@ -330,12 +340,18 @@ const sessionsOverSite = (url: string) => {
             )
           ),
           Effect.flatMap((response) => response.json),
-          Effect.flatMap(S.decodeUnknownEffect(ReadyMember)),
+          Effect.flatMap(ReadyMember.decodeUnknownEffect),
           Effect.mapError(() => NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) }))
         )
         MutableHashMap.set(seen, ready.actor.id, ready.actor)
         const at = yield* DateTime.now
-        return SessionVerdict.judged({ member: ready.actor, at, sessionEnds: O.none() })
+        return SessionVerdict.judged({
+          member: ready.actor,
+          at,
+          sessionEnds: O.none(),
+          operator: false,
+          impersonator: O.none()
+        })
       })
       const memberNow: SessionLookupShape["memberNow"] = Effect.fn("SessionLookup.memberNow")(
         function* (asked): Effect.fn.Return<O.Option<Member>, never> {
@@ -402,7 +418,7 @@ test(
     const member = yield* CatalogMemberApi.clientHttp(`${url}/api/model/catalog/member`)
     const headers = { cookie: sent, origin: url }
     const completion = yield* member.ImportStatus.events(staged.id, { headers }).pipe(
-      Stream.filter((entry) => P.hasProperty(entry, "event") && S.is(ItemsWritten.Event)(entry.event)),
+      Stream.filter((entry) => P.hasProperty(entry, "event") && ItemsWritten.Event.is(entry.event)),
       Stream.runHead,
       Effect.timeout("30 seconds")
     )
@@ -435,7 +451,7 @@ test(
       stage: stageName,
       fqn: O.match(secretFqn, { onNone: () => "", onSome: (fqn) => fqn })
     })
-    const secret = yield* S.decodeUnknownEffect(SignInSecret)(persisted)
+    const secret = yield* SignInSecret.decodeUnknownEffect(persisted)
     const text = Redacted.value(secret.attr.text)
     deepStrictEqual(text.length, 64)
     const fs = yield* FileSystem.FileSystem
@@ -479,11 +495,11 @@ test(
     const member = yield* CatalogMemberApi.clientHttp(`${url}/api/model/catalog/member`)
     const decided = yield* Effect.forEach(
       [
-        { row: "row-55", step: "accept-55", decision: decisionFromFlags({ accepted: ["unitCost"] }) },
-        { row: "row-18", step: "revert-18", decision: decisionFromFlags({ reverted: ["uom"] }) }
+        { row: "row-55", step: "accept-55", decision: RowDecision.fromFlags({ accepted: ["unitCost"] }) },
+        { row: "row-18", step: "revert-18", decision: RowDecision.fromFlags({ reverted: ["uom"] }) }
       ],
       (act) =>
-        Effect.flatMap(S.encodeEffect(FlagsText)(act.decision), (flags) =>
+        Effect.flatMap(FlagsText.encodeEffect(act.decision), (flags) =>
           member.DecideRow(
             {
               importId: staged.id,
@@ -516,7 +532,7 @@ test(
     })
 
     const completion = yield* member.ImportStatus.events(staged.id, { headers }).pipe(
-      Stream.filter((entry) => P.hasProperty(entry, "event") && S.is(ItemsWritten.Event)(entry.event)),
+      Stream.filter((entry) => P.hasProperty(entry, "event") && ItemsWritten.Event.is(entry.event)),
       Stream.runHead,
       Effect.timeout("30 seconds")
     )
@@ -530,7 +546,7 @@ test(
     const event = yield* Effect.fromOption(
       A.findFirst(
         A.map(history.entries, (entry) => entry.event),
-        S.is(ImportConfirmed.Event)
+        ImportConfirmed.Event.is
       )
     )
     deepStrictEqual(event.plan, press.commandId)
@@ -604,7 +620,9 @@ test(
     ]
 
     // On Durable Objects, at the address `alchemy dev` gives the model's Worker.
-    const onObjects = yield* UsageServerApi.clientHttp(`${model}${serverPathOf("usage")}`).pipe(Effect.flatMap(calls))
+    const onObjects = yield* UsageServerApi.clientHttp(`${model}${HostedModel.serverPath("usage")}`).pipe(
+      Effect.flatMap(calls)
+    )
     // In memory, on the model Worker's own composition (`modelsOn`), judged over the same sessions.
     const built = yield* Layer.build(
       modelsOn({
@@ -628,7 +646,7 @@ test(
     const [forty, fortyFirst, viewerCheck, elsewhere, firstsNext, nobody] = onObjects
     deepStrictEqual(A.every(forty, Result.isSuccess), true)
     deepStrictEqual(
-      [S.is(DayUsedUp)(fortyFirst), S.is(NotPermitted)(viewerCheck), S.is(AllowanceNotFound)(elsewhere), firstsNext],
+      [DayUsedUp.is(fortyFirst), NotPermitted.is(viewerCheck), AllowanceNotFound.is(elsewhere), firstsNext],
       [true, true, true, "accepted"]
     )
     deepStrictEqual(nobody, NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) }))
@@ -719,10 +737,10 @@ test(
     const cookie = yield* signInAs(url, O.some("dana@example-works.test"))
     const actor = yield* memberOf(url, cookie)
     const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c62")
-    const columns = yield* S.encodeEffect(ColumnsText)(
+    const columns = yield* ColumnsText.encodeEffect(
       fieldColumnsOf(A.map(fields, (field) => ColumnMatch.cases.None.make({ field })))
     )
-    const server = yield* CatalogServerApi.clientHttp(`${model}${serverPathOf("catalog")}`)
+    const server = yield* CatalogServerApi.clientHttp(`${model}${HostedModel.serverPath("catalog")}`)
     const receipt = yield* server.StageImport(
       { importId, fileName: "catalog-host.csv", rows: 3, columns },
       { headers: { cookie }, consistency: "strong" }
@@ -803,8 +821,8 @@ test(
     const cookie = yield* signIn(url)
     const member = yield* memberOf(url, cookie)
     const withCookie = { headers: { cookie } }
-    const server = yield* UsageServerApi.clientHttp(`${model}${serverPathOf("usage")}`)
-    const reader = yield* UsageMemberApi.clientHttp(`${model}${memberPathOf("usage")}/${member.id}`)
+    const server = yield* UsageServerApi.clientHttp(`${model}${HostedModel.serverPath("usage")}`)
+    const reader = yield* UsageMemberApi.clientHttp(`${model}${HostedModel.memberPath("usage")}/${member.id}`)
 
     // Decided as the member the cookie names: their organization's count goes up by the call.
     const before = yield* reader.AllowanceToday.get(member.organizationId, { ...withCookie, atLeast: [] })
@@ -818,7 +836,7 @@ test(
     const elsewhere = yield* server
       .TakeCall({ organizationId: OrganizationId.make(`${member.organizationId}-other`), purpose: "View" }, withCookie)
       .pipe(answerOf)
-    deepStrictEqual(S.is(AllowanceNotFound)(elsewhere), true)
+    deepStrictEqual(AllowanceNotFound.is(elsewhere), true)
 
     // No cookie: refused with the sentence to sign in, and nothing is taken.
     const signedOut = yield* server.TakeCall({ organizationId: member.organizationId, purpose: "View" }).pipe(answerOf)
@@ -839,10 +857,10 @@ test(
     const cookie = yield* signInAs(url, O.some("dana@example-works.test"))
     const member = yield* memberOf(url, cookie)
     const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c64")
-    const columns = yield* S.encodeEffect(ColumnsText)(
+    const columns = yield* ColumnsText.encodeEffect(
       fieldColumnsOf(A.map(fields, (field) => ColumnMatch.cases.None.make({ field })))
     )
-    const server = yield* CatalogServerApi.clientHttp(`${model}${serverPathOf("catalog")}`)
+    const server = yield* CatalogServerApi.clientHttp(`${model}${HostedModel.serverPath("catalog")}`)
     yield* server.StageImport(
       { importId, fileName: "watch-catalog.csv", rows: 3, columns },
       { headers: { cookie }, consistency: "strong" }
@@ -882,12 +900,12 @@ test(
     const http = yield* HttpClient.HttpClient
     const cookie = yield* signIn(url)
     const member = yield* memberOf(url, cookie)
-    const server = yield* UsageServerApi.clientHttp(`${model}${serverPathOf("usage")}`)
+    const server = yield* UsageServerApi.clientHttp(`${model}${HostedModel.serverPath("usage")}`)
     yield* server.TakeCall({ organizationId: member.organizationId, purpose: "View" }, { headers: { cookie } })
     const sockets = yield* socketsWithCookie(cookie)
-    const reader = yield* UsageMemberApi.clientWebSocket(`${model}${memberPathOf("usage")}/${member.id}`).pipe(
-      Effect.provideService(Socket.WebSocketConstructor, sockets)
-    )
+    const reader = yield* UsageMemberApi.clientWebSocket(
+      `${model}${HostedModel.memberPath("usage")}/${member.id}`
+    ).pipe(Effect.provideService(Socket.WebSocketConstructor, sockets))
     const delivered = yield* Queue.unbounded<unknown>()
     const watching = yield* reader.AllowanceToday.watch(member.organizationId).pipe(
       Stream.runForEach((snapshot) => Queue.offer(delivered, snapshot)),

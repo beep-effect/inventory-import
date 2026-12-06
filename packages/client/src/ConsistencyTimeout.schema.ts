@@ -31,7 +31,9 @@ export class ConsistencyTimeout extends S.Opaque<ConsistencyTimeout, { readonly 
       description: "A read or a command that waited longer than its timeout for a view to catch up"
     })
   )
-) {}
+) {
+  static readonly is = S.is(this)
+}
 export declare namespace ConsistencyTimeout {
   /**
    * `ConsistencyTimeout` on the wire, as the library's class encodes it.

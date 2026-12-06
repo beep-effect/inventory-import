@@ -57,7 +57,7 @@ describe("a row id read into where its item is", () => {
     const texts = ["row-07", "row-0", "row-8.0", "row-8.", "row-1.5e2", "row-12345678", "row-8.10000", "row 8", "8"]
     A.forEach(texts, (text) => {
       assertFalse(rowIdPattern.test(text))
-      assertNone(S.decodeUnknownOption(RowPositionFromRowId)(text))
+      assertNone(RowPositionFromRowId.decodeUnknownOption(text))
     })
   })
 
@@ -66,9 +66,9 @@ describe("a row id read into where its item is", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       new TestSchema.Asserts(RowPosition).arbitrary().verifyGeneration()
       for (const text of ["row-1", "row-56", "row-8.2", "row-9999999"]) {
-        assertTrue(S.is(RowId)(text))
-        const position = yield* S.decodeUnknownEffect(RowPositionFromRowId)(text)
-        const written = yield* S.encodeEffect(RowPositionFromRowId)(position)
+        assertTrue(RowId.is(text))
+        const position = yield* RowPositionFromRowId.decodeUnknownEffect(text)
+        const written = yield* RowPositionFromRowId.encodeEffect(position)
         expect(written).toBe(text)
       }
     })
@@ -134,7 +134,7 @@ describe("the Field registry", () => {
   })
 
   it("gives each field one entry a FieldInfo accepts", () => {
-    assertTrue(A.every(fields, (field) => S.is(FieldInfo)(fieldInfo(field)) && S.is(Field)(field)))
+    assertTrue(A.every(fields, (field) => FieldInfo.is(fieldInfo(field)) && Field.is(field)))
     new TestSchema.Asserts(FieldInfo).arbitrary().verifyGeneration()
   })
 })
@@ -167,6 +167,6 @@ describe("each command's refusals, closed once", () => {
     const gone = ItemNotFound.make({ reason: "Gone." })
     assertTrue(EditRejection.isAnyOf(["ItemNotFound"])(gone))
     const notFound = UploadNotFound.make({ detail: ReviewFailure.cases.MissingUpload.make({}) })
-    assertFalse(S.is(RemoveRejection)(notFound))
+    assertFalse(RemoveRejection.is(notFound))
   })
 })

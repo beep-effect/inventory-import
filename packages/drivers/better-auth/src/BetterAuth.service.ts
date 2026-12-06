@@ -15,6 +15,8 @@
 
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
+import * as Data from "effect/Data"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Filter from "effect/Filter"
 import { dual, identity } from "effect/Function"
@@ -32,14 +34,14 @@ import * as HttpRouter from "effect/http/HttpRouter"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
 
-import type { BetterAuthOptions } from "better-auth"
+import type { Auth, BetterAuthOptions } from "better-auth"
 import { betterAuth } from "better-auth/minimal"
+import { createLocalJWKSet, decodeProtectedHeader, jwtVerify } from "jose"
 
 import type { SpanAttributes } from "@beep/observability/Keys"
 import * as Span from "@beep/observability/Span"
 
 import type { BetterAuthSettings } from "./BetterAuth.config.ts"
-import type { BetterAuthOperation } from "./BetterAuth.errors.ts"
 import { BetterAuthConfigError, BetterAuthError, BetterAuthInvariant } from "./BetterAuth.errors.ts"
 import type { AuthSession } from "./BetterAuth.schema.ts"
 import {
@@ -47,6 +49,7 @@ import {
   AuthEndpoint,
   AuthSecret,
   RoutePath,
+  StoredSigningKey,
   authSessionOf,
   resolveAuthSecret
 } from "./BetterAuth.schema.ts"
@@ -119,8 +122,6 @@ const ephemeralSecret = Effect.fn("BetterAuth.ephemeralSecret")(function* (): Ef
   return Redacted.make(Base64.encode(bytes))
 })
 
-const failedAt = (operation: BetterAuthOperation) => (cause: unknown) => BetterAuthError.make({ operation, cause })
-
 const parseUrl = S.decodeUnknownOption(S.URLFromString)
 
 interface TraceRoute {
@@ -146,7 +147,7 @@ const endpointTemplate: {
       O.filter(({ pathname }) => Str.startsWith(`${basePath}/`)(pathname)),
       O.map(({ pathname }) => Str.slice(Str.length(basePath))(pathname)),
       O.filter((suffix) => !Str.includes("//")(suffix)),
-      O.flatMap((suffix) => O.map(S.decodeOption(RoutePath)(suffix), (path) => ({ suffix, path }))),
+      O.flatMap((suffix) => O.map(RoutePath.decodeOption(suffix), (path) => ({ suffix, path }))),
       O.flatMap(({ suffix, path }) => {
         const trailingSlash = Str.endsWith("/")(suffix)
         const segments = Str.split("/")(path)
@@ -170,8 +171,288 @@ const endpointTemplate: {
     )
 )
 
+export type McpBearerVerdict = Data.TaggedEnum<{
+  readonly Verified: { readonly claims: Readonly<Record<string, unknown>> }
+  readonly Rejected: { readonly response: Response }
+}>
+
 /**
- * What Better Auth does for one isolate: its HTTP handler, a session lookup, and the public origin.
+ * A verified MCP access token, or the response that refuses it.
+ *
+ * @category models
+ */
+export const McpBearerVerdict = Data.taggedEnum<McpBearerVerdict>()
+
+/** The auth instance's stored key set and consent rows, as the MCP check reads them. */
+type GrantStore = Pick<Auth, "$context">
+
+/** The issuer, audience and scope a bearer token must carry. */
+interface BearerAudience {
+  readonly issuer: string
+  readonly audience: string
+  readonly scope: string
+}
+
+/** What one bearer check is asked: the token, and the issuer, audience and scope it must carry. */
+interface BearerCheck extends BearerAudience {
+  readonly token: string
+}
+
+/** Whose consent row is asked for: the user, the client and the organization it names. */
+interface ConsentQuery {
+  readonly userId: string
+  readonly clientId: string
+  readonly referenceId: string
+}
+
+const rejected = (status: 401 | 403): McpBearerVerdict =>
+  McpBearerVerdict.Rejected({
+    response: Response.json(
+      { error: status === 401 ? "invalid_token" : "insufficient_scope" },
+      { status, headers: { "www-authenticate": "Bearer" } }
+    )
+  })
+
+const readStoredKey = S.decodeUnknownOption(StoredSigningKey)
+
+const decodeHeader = O.liftThrowable(decodeProtectedHeader)
+
+const isAccessToken = (token: string): boolean => O.exists(decodeHeader(token), (header) => header.typ === "at+jwt")
+
+const bearerPattern = /^bearer +(\S+) *$/i
+
+const bearerToken = (request: Request): O.Option<string> =>
+  O.fromNullishOr(request.headers.get("authorization")).pipe(
+    O.flatMap((header) => O.fromNullishOr(bearerPattern.exec(header))),
+    O.flatMap((match) => O.fromNullishOr(match[1]))
+  )
+
+/**
+ * Verifies one bearer access token against the auth instance's key set: signature, issuer, audience, expiry, the
+ * `at+jwt` type and the required scope.
+ *
+ * @category programs
+ */
+export const verifyMcpAccessToken: {
+  /**
+   * Data-last: the check first, to ask it of an auth instance later.
+   *
+   * **Example** (Refusing a text that is not an access token)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   *
+   * import type { BetterAuthOptions } from "better-auth"
+   * import { memoryAdapter } from "better-auth/adapters/memory"
+   * import { betterAuth } from "better-auth/minimal"
+   *
+   * import { verifyMcpAccessToken } from "@beep/better-auth/BetterAuth"
+   *
+   * const options: BetterAuthOptions = {
+   *   baseURL: "https://inventory.example",
+   *   database: memoryAdapter({ jwks: [] }),
+   *   secret: "an-example-secret-long-enough-for-better-auth"
+   * }
+   * const auth = betterAuth(options)
+   * const check = verifyMcpAccessToken({
+   *   token: "not-a-token",
+   *   issuer: "https://inventory.example",
+   *   audience: "https://inventory.example/mcp",
+   *   scope: "items:read"
+   * })
+   * const verdict = await Effect.runPromise(check(auth))
+   * verdict._tag
+   * // => "Rejected"
+   * ```
+   */
+  (check: BearerCheck): (self: GrantStore) => Effect.Effect<McpBearerVerdict, BetterAuthError>
+  /**
+   * Data-first: the auth instance and the check.
+   *
+   * **Example** (Refusing a token that is not one)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   *
+   * import type { BetterAuthOptions } from "better-auth"
+   * import { memoryAdapter } from "better-auth/adapters/memory"
+   * import { betterAuth } from "better-auth/minimal"
+   *
+   * import { verifyMcpAccessToken } from "@beep/better-auth/BetterAuth"
+   *
+   * const options: BetterAuthOptions = {
+   *   baseURL: "https://inventory.example",
+   *   database: memoryAdapter({ jwks: [] }),
+   *   secret: "an-example-secret-long-enough-for-better-auth"
+   * }
+   * const auth = betterAuth(options)
+   * const verdict = await Effect.runPromise(
+   *   verifyMcpAccessToken(auth, {
+   *     token: "not-a-token",
+   *     issuer: "https://inventory.example",
+   *     audience: "https://inventory.example/mcp",
+   *     scope: "items:read"
+   *   })
+   * )
+   * verdict._tag
+   * // => "Rejected"
+   * ```
+   */
+  (self: GrantStore, check: BearerCheck): Effect.Effect<McpBearerVerdict, BetterAuthError>
+} = dual(
+  2,
+  Effect.fn("BetterAuth.verifyMcpAccessToken")(function* (
+    self: GrantStore,
+    check: BearerCheck
+  ): Effect.fn.Return<McpBearerVerdict, BetterAuthError> {
+    if (!isAccessToken(check.token)) return rejected(401)
+    const context = yield* Effect.tryPromise({
+      try: () => self.$context,
+      catch: BetterAuthError.fromOperationError("Handle")
+    })
+    const rows = yield* Effect.tryPromise({
+      try: () => context.adapter.findMany<unknown>({ model: "jwks" }),
+      catch: BetterAuthError.fromOperationError("Handle")
+    })
+    const now = yield* DateTime.now
+    const keys = A.filterMap(
+      rows,
+      Filter.fromPredicateOption((row: unknown) =>
+        readStoredKey(row).pipe(
+          O.filter((key) => O.match(key.expiresAt, { onNone: () => true, onSome: DateTime.isGreaterThan(now) })),
+          O.map((key) => ({ ...key.publicKey, kid: key.id }))
+        )
+      )
+    )
+    const verified = yield* Effect.tryPromise({
+      try: () =>
+        jwtVerify(check.token, createLocalJWKSet({ keys }), { issuer: check.issuer, audience: check.audience }),
+      catch: () => "unverified"
+    }).pipe(Effect.option)
+    if (O.isNone(verified)) return rejected(401)
+    const { scope } = verified.value.payload
+    if (!P.isString(scope) || !A.contains(Str.split(" ")(scope), check.scope)) return rejected(403)
+    return McpBearerVerdict.Verified({ claims: { ...verified.value.payload } })
+  })
+)
+
+/**
+ * Whether a consent row still ties this user, client and organization together.
+ *
+ * @category predicates
+ */
+export const oauthConsentStands: {
+  /**
+   * Data-last: the query first, to ask it of an auth instance later.
+   *
+   * **Example** (No consent is stored yet)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   *
+   * import type { BetterAuthOptions } from "better-auth"
+   * import { memoryAdapter } from "better-auth/adapters/memory"
+   * import { betterAuth } from "better-auth/minimal"
+   *
+   * import { oauthConsentStands } from "@beep/better-auth/BetterAuth"
+   *
+   * const options: BetterAuthOptions = {
+   *   baseURL: "https://inventory.example",
+   *   database: memoryAdapter({ oauthConsent: [] }),
+   *   secret: "an-example-secret-long-enough-for-better-auth",
+   *   // The OAuth provider plugin declares the consent table; this stand-in declares only that.
+   *   plugins: [
+   *     {
+   *       id: "consents",
+   *       schema: {
+   *         oauthConsent: {
+   *           fields: {
+   *             userId: { type: "string" },
+   *             clientId: { type: "string" },
+   *             referenceId: { type: "string" }
+   *           }
+   *         }
+   *       }
+   *     }
+   *   ]
+   * }
+   * const auth = betterAuth(options)
+   * const stands = oauthConsentStands({ userId: "user_ana", clientId: "client_reader", referenceId: "org_a" })
+   * await Effect.runPromise(stands(auth))
+   * // => false
+   * ```
+   */
+  (query: ConsentQuery): (self: GrantStore) => Effect.Effect<boolean, BetterAuthError>
+  /**
+   * Data-first: the auth instance and the query.
+   *
+   * **Example** (Asking for a consent that was never given)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   *
+   * import type { BetterAuthOptions } from "better-auth"
+   * import { memoryAdapter } from "better-auth/adapters/memory"
+   * import { betterAuth } from "better-auth/minimal"
+   *
+   * import { oauthConsentStands } from "@beep/better-auth/BetterAuth"
+   *
+   * const options: BetterAuthOptions = {
+   *   baseURL: "https://inventory.example",
+   *   database: memoryAdapter({ oauthConsent: [] }),
+   *   secret: "an-example-secret-long-enough-for-better-auth",
+   *   // The OAuth provider plugin declares the consent table; this stand-in declares only that.
+   *   plugins: [
+   *     {
+   *       id: "consents",
+   *       schema: {
+   *         oauthConsent: {
+   *           fields: {
+   *             userId: { type: "string" },
+   *             clientId: { type: "string" },
+   *             referenceId: { type: "string" }
+   *           }
+   *         }
+   *       }
+   *     }
+   *   ]
+   * }
+   * const auth = betterAuth(options)
+   * await Effect.runPromise(
+   *   oauthConsentStands(auth, { userId: "user_ana", clientId: "client_reader", referenceId: "org_a" })
+   * )
+   * // => false
+   * ```
+   */
+  (self: GrantStore, query: ConsentQuery): Effect.Effect<boolean, BetterAuthError>
+} = dual(
+  2,
+  Effect.fn("BetterAuth.oauthConsentStands")(function* (
+    self: GrantStore,
+    query: ConsentQuery
+  ): Effect.fn.Return<boolean, BetterAuthError> {
+    const context = yield* Effect.tryPromise({
+      try: () => self.$context,
+      catch: BetterAuthError.fromOperationError("Handle")
+    })
+    const rows = yield* Effect.tryPromise({
+      try: () =>
+        context.adapter.findMany<unknown>({
+          model: "oauthConsent",
+          where: [
+            { field: "userId", value: query.userId },
+            { field: "clientId", value: query.clientId },
+            { field: "referenceId", value: query.referenceId }
+          ]
+        }),
+      catch: BetterAuthError.fromOperationError("Handle")
+    })
+    return A.isReadonlyArrayNonEmpty(rows)
+  })
+)
+
+/**
+ * Better Auth for one isolate: its HTTP handler, the session lookup, and the MCP bearer check when the site mounts it.
  *
  * @category services
  */
@@ -187,6 +468,17 @@ export interface BetterAuthShape {
    * own address, not that one, so a cross-site check is told it.
    */
   readonly publicOrigin: O.Option<string>
+  /**
+   * Verifies an MCP access token and reads whether its consent row is still stored. Present on the site's auth
+   * instance. Absent on a test double that only reads sessions.
+   */
+  readonly mcpBearer?: {
+    readonly verify: {
+      (options: BearerAudience): (request: Request) => Effect.Effect<McpBearerVerdict, BetterAuthError>
+      (request: Request, options: BearerAudience): Effect.Effect<McpBearerVerdict, BetterAuthError>
+    }
+    readonly consentStands: (query: ConsentQuery) => Effect.Effect<boolean, BetterAuthError>
+  }
 }
 
 /**
@@ -278,22 +570,22 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
           )
           // Better Auth starts its database adapter and plugins when it is made, in a Promise it awaits only on the
           // first request. A setup that cannot start fails here, so the Worker does not report itself ready.
-          yield* Effect.tryPromise({ try: () => auth.$context, catch: failedAt("Start") })
+          yield* Effect.tryPromise({ try: () => auth.$context, catch: BetterAuthError.fromOperationError("Start") })
           // The options read back are the ones `options(...)` gave it just above.
-          const { basePath, skipTrailingSlashes } = yield* S.decodeEffect(AuthDriverOptions)(auth.options).pipe(
+          const { basePath, skipTrailingSlashes } = yield* AuthDriverOptions.decodeEffect(auth.options).pipe(
             Effect.catchTag("SchemaError", () =>
               Effect.die(BetterAuthInvariant.make({ message: "The options given to Better Auth did not read back" }))
             )
           )
           const tracePrefix = parseUrl(auth.options.baseURL).pipe(
-            O.flatMap(({ pathname }) => S.decodeOption(RoutePath)(pathname)),
+            O.flatMap(({ pathname }) => RoutePath.decodeOption(pathname)),
             O.filter(Str.isNonEmpty),
             O.match({ onNone: () => basePath, onSome: identity })
           )
           const routes = A.filterMap(
             R.values(auth.api),
             Filter.fromPredicateOption((endpoint): O.Option<TraceRoute> => {
-              if (!P.hasProperty(endpoint, "path") || !S.is(AuthEndpoint)(endpoint.path)) return O.none()
+              if (!P.hasProperty(endpoint, "path") || !AuthEndpoint.is(endpoint.path)) return O.none()
               const { options: routing } = endpoint
               if (
                 P.hasProperty(routing, "metadata") &&
@@ -302,7 +594,7 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
               )
                 return O.none()
               const { method } = routing
-              return O.map(S.decodeOption(RoutePath)(endpoint.path), (path) => ({
+              return O.map(RoutePath.decodeOption(endpoint.path), (path) => ({
                 template: endpoint.path,
                 methods: A.isArray(method) ? method : [method],
                 trailingSlash: Str.endsWith("/")(endpoint.path),
@@ -325,7 +617,7 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
             })
             const response = yield* Effect.tryPromise({
               try: () => auth.handler(request),
-              catch: failedAt("Handle")
+              catch: BetterAuthError.fromOperationError("Handle")
             }).pipe(
               Effect.catchTag("BetterAuthError", (failure) =>
                 auth.options.onAPIError?.throw === true
@@ -343,13 +635,22 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
           ): Effect.fn.Return<O.Option<AuthSession>, BetterAuthError> {
             const answer = yield* Effect.tryPromise({
               try: () => auth.api.getSession({ headers }),
-              catch: failedAt("Session")
+              catch: BetterAuthError.fromOperationError("Session")
             })
-            const found = yield* authSessionOf(answer).pipe(Effect.mapError(failedAt("Session")))
+            const found = yield* authSessionOf(answer).pipe(BetterAuthError.mapError("Session"))
             yield* Span.note({ "auth.signed_in": O.isSome(found) })
             return found
           }, Span.outcome())
-          return BetterAuth.of({ publicOrigin, handle, endpoint, session })
+          const mcpBearer: BetterAuthShape["mcpBearer"] = {
+            verify: dual(2, (request: Request, options: BearerAudience) =>
+              O.match(bearerToken(request), {
+                onNone: () => Effect.succeed(rejected(401)),
+                onSome: (token) => verifyMcpAccessToken(auth, { ...options, token })
+              })
+            ),
+            consentStands: (query) => oauthConsentStands(auth, query)
+          }
+          return BetterAuth.of({ publicOrigin, handle, endpoint, session, mcpBearer })
         }).pipe(Effect.withSpan("BetterAuth.layer"))
       ).pipe(Layer.provide(SecureRandom.layerWebCrypto))
   )

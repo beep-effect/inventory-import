@@ -27,6 +27,7 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { Curie, VocabShape } from "./Vocab.ts"
 import { $I } from "./internal/identity.ts"
@@ -286,7 +287,12 @@ declare module "effect/Schema" {
  */
 export const MarkedName = S.String.check(
   S.isPattern(/^[A-Za-z][A-Za-z0-9_-]{0,31}:[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$/)
-).pipe($I.annotate("MarkedName", { description: "A CURIE a mark names, prefix:local" }))
+).pipe(
+  $I.annotate("MarkedName", { description: "A CURIE a mark names, prefix:local" }),
+  withStatics((schema) => ({
+    decodeUnknownResult: S.decodeUnknownResult(schema)
+  }))
+)
 export type MarkedName = typeof MarkedName.Type
 
 export declare namespace MarkedName {
@@ -428,7 +434,9 @@ export class NodeStepRead extends S.Opaque<NodeStepRead, { readonly brand: uniqu
     S.encodeKeys({ direction: "reverse" }),
     $I.annotate("NodeStepRead", { description: "A step of a lift that makes a node" })
   )
-) {}
+) {
+  static readonly is = S.is(NodeStepRead)
+}
 
 export declare namespace NodeStepRead {
   /**
@@ -486,7 +494,12 @@ export const LiftPathRead = S.TupleWithRest(S.Tuple([]), [
   ValueStepRead.annotateKey({ description: "The last step, which gives the field's value" }).pipe(
     S.Opaque<ValueStepRead>()
   )
-]).pipe($I.annotate("LiftPathRead", { description: "Node steps, then one value step" }))
+]).pipe(
+  $I.annotate("LiftPathRead", { description: "Node steps, then one value step" }),
+  withStatics((schema) => ({
+    decodeUnknownEffect: S.decodeUnknownEffect(schema)
+  }))
+)
 export type LiftPathRead = typeof LiftPathRead.Type
 
 export declare namespace LiftPathRead {
@@ -530,8 +543,6 @@ export declare namespace LiftRoute {
   }
 }
 
-const isNodeStep = S.is(NodeStepRead)
-
 /**
  * A lift path read as its node steps and its value step
  *
@@ -554,7 +565,7 @@ export const LiftRouteFromPath = LiftPathRead.pipe(
           onSome: (last) =>
             Effect.succeed(
               LiftRoute.make({
-                nodes: A.filter(A.dropRight(path, 1), isNodeStep),
+                nodes: A.filter(A.dropRight(path, 1), NodeStepRead.is),
                 value: ValueStepRead.make({ property: last.property })
               })
             )
@@ -562,7 +573,10 @@ export const LiftRouteFromPath = LiftPathRead.pipe(
       encode: (route: LiftRoute) => Effect.succeed<LiftPathRead>([...route.nodes, route.value])
     })
   ),
-  $I.annotate("LiftRouteFromPath", { description: "A lift path read as its node steps and its value step" })
+  $I.annotate("LiftRouteFromPath", { description: "A lift path read as its node steps and its value step" }),
+  withStatics((schema) => ({
+    decodeUnknownResult: S.decodeUnknownResult(schema)
+  }))
 )
 export type LiftRouteFromPath = typeof LiftRouteFromPath.Type
 export declare namespace LiftRouteFromPath {
@@ -758,7 +772,15 @@ export const NoTermRead = NoTermKind.mapMembers(() =>
     BookkeepingNoTermRead,
     DeferredNoTermRead
   )
-).pipe(S.toTaggedUnion("reason"), $I.annotate("NoTermRead", { description: "Why a position stands for no term" }))
+).pipe(
+  S.toTaggedUnion("reason"),
+  $I.annotate("NoTermRead", { description: "Why a position stands for no term" }),
+  withStatics((schema) => ({
+    decodeUnknownEffect: S.decodeUnknownEffect(schema),
+    decodeUnknownResult: S.decodeUnknownResult(schema),
+    is: S.is(schema)
+  }))
+)
 export type NoTermRead = typeof NoTermRead.Type
 
 export declare namespace NoTermRead {
@@ -942,7 +964,9 @@ export class SeveralMarks extends S.Opaque<SeveralMarks, { readonly brand: uniqu
       S.annotateKey({ description: "The keys found together, in the order term, path, noTerm" })
     )
   }).pipe($I.annotate("SeveralMarks", { description: "A position with more than one mark" }))
-) {}
+) {
+  static readonly is = S.is(SeveralMarks)
+}
 
 export declare namespace SeveralMarks {
   /**
@@ -997,7 +1021,13 @@ export declare namespace MalformedMark {
  */
 export const MarkReading = ReadingKind.mapMembers(() =>
   Tuple.make(Unmarked, TermReading, PathReading, NoTermReading, SeveralMarks, MalformedMark)
-).pipe(S.toTaggedUnion("kind"), $I.annotate("MarkReading", { description: "What one position is marked with" }))
+).pipe(
+  S.toTaggedUnion("kind"),
+  $I.annotate("MarkReading", { description: "What one position is marked with" }),
+  withStatics((schema) => ({
+    equivalence: S.toEquivalence(schema)
+  }))
+)
 export type MarkReading = typeof MarkReading.Type
 
 export declare namespace MarkReading {
@@ -1094,17 +1124,17 @@ const readOne: {
 } = dual(2, (value: unknown, key: MarkKey): MarkReading =>
   MarkKey.match(key, {
     term: () =>
-      Result.match(S.decodeUnknownResult(MarkedName, strict)(value), {
+      Result.match(MarkedName.decodeUnknownResult(value, strict), {
         onFailure: malformed(key),
         onSuccess: (term) => TermReading.make({ term })
       }),
     path: () =>
-      Result.match(S.decodeUnknownResult(LiftRouteFromPath, strict)(value), {
+      Result.match(LiftRouteFromPath.decodeUnknownResult(value, strict), {
         onFailure: malformed(key),
         onSuccess: (path) => PathReading.make({ path })
       }),
     noTerm: () =>
-      Result.match(S.decodeUnknownResult(NoTermRead, strict)(value), {
+      Result.match(NoTermRead.decodeUnknownResult(value, strict), {
         onFailure: malformed(key),
         onSuccess: (noTerm) => NoTermReading.make({ noTerm })
       })

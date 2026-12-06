@@ -14,7 +14,6 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { vi } from "vitest"
@@ -127,11 +126,18 @@ const twoFinds = handing({ [a]: 1, [b]: 1 })
 
 describe("a ledger may rise once, for a rule its law newly reads", () => {
   it("a marker is one rule at least, each named, and no other key", () => {
-    const decode = S.decodeUnknownResult(S.fromJsonString(LedgerReads), { onExcessProperty: "error" })
-    expect(Result.isSuccess(decode(both))).toBe(true)
-    expect(Result.isFailure(decode(json({ reads: [] })))).toBe(true)
-    expect(Result.isFailure(decode(json({ reads: [""] })))).toBe(true)
-    expect(Result.isFailure(decode(json({ reads: rules, note: "x" })))).toBe(true)
+    expect(Result.isSuccess(LedgerReads.FromJson.decodeUnknownResult(both, { onExcessProperty: "error" }))).toBe(true)
+    expect(
+      Result.isFailure(LedgerReads.FromJson.decodeUnknownResult(json({ reads: [] }), { onExcessProperty: "error" }))
+    ).toBe(true)
+    expect(
+      Result.isFailure(LedgerReads.FromJson.decodeUnknownResult(json({ reads: [""] }), { onExcessProperty: "error" }))
+    ).toBe(true)
+    expect(
+      Result.isFailure(
+        LedgerReads.FromJson.decodeUnknownResult(json({ reads: rules, note: "x" }), { onExcessProperty: "error" })
+      )
+    ).toBe(true)
     expect(marker).toBe("ledgers/demo.reads.json")
   })
 

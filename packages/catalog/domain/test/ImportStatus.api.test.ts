@@ -21,7 +21,6 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Queue from "effect/Queue"
 import * as Ref from "effect/Ref"
-import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import type { RpcClientError } from "effect/rpc/RpcClientError"
@@ -102,9 +101,9 @@ const elena: Actor = Actor.make({
 
 /** What a refusal says, as plain data a test compares; anything else is left as it came, so a diff shows it whole. */
 const told = (refusal: unknown): unknown =>
-  S.is(ImportNotFound)(refusal)
+  ImportNotFound.is(refusal)
     ? { refused: refusal._tag, reason: refusal.reason }
-    : S.is(NotSignedIn)(refusal)
+    : NotSignedIn.is(refusal)
       ? { refused: refusal._tag }
       : refusal
 
@@ -296,7 +295,7 @@ describe("ImportActs, read in process through Session", () => {
       yield* draftsApplied(receipts[1])
       const peeked = yield* acts.peek(importId)
       const first = yield* Effect.fromOption(O.fromNullOr(peeked))
-      expect(S.is(ColumnMatched.Event)(first.event)).toBe(true)
+      expect(ColumnMatched.Event.is(first.event)).toBe(true)
       expect(first).toMatchObject({ envelope: { seq: 1 }, event: { change: 1 } })
       yield* asAna.member
         .MatchColumn({ importId, columns: skuInB, saw: 1, opening: 0 })

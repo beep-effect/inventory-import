@@ -34,6 +34,8 @@ export class FormSentence extends S.Opaque<FormSentence, { readonly brand: uniqu
   )
 ) {
   static readonly is = S.is(FormSentence)
+
+  static readonly decodeUnknownOption = S.decodeUnknownOption(FormSentence)
 }
 
 export declare namespace FormSentence {

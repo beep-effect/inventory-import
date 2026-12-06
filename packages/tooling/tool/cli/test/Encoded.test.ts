@@ -14,13 +14,7 @@ import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import type { Report } from "../src/Report.schema.ts"
 import { render } from "../src/Report.schema.ts"
-import {
-  EncodedFinding,
-  EncodedRun,
-  encodedSentence,
-  encodedTestFile,
-  encodedTests
-} from "../src/commands/Laws/Encoded.check.ts"
+import { EncodedFinding, EncodedRun, encodedTestFile, encodedTests } from "../src/commands/Laws/Encoded.check.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 
 /** A package whose one schema writes its Encoded out. */
@@ -52,7 +46,7 @@ const writing = Effect.fnUntraced(function* (
   const found = yield* encodedTests(EncodedRun.make({ write: true, only }))
   const a = yield* repo.exists(repo.join(repo.root, "packages/a", encodedTestFile))
   const b = yield* repo.exists(repo.join(repo.root, "packages/b", encodedTestFile))
-  return { report: render(encodedSentence)(found), a, b }
+  return { report: render(EncodedFinding.encodedSentence)(found), a, b }
 })
 
 describe("laws encoded --package", () => {
@@ -119,7 +113,7 @@ describe("laws encoded --package", () => {
       expect(result.b).toBe(false)
       expect(printed(result.report)).toEqual([
         "out: encoded:write wrote packages/a/test/Encoded.types.test.ts",
-        "out: encoded:write OK  each written-out Encoded has its drift test: 1 in 1 packages (.agents/, .codex/, scratchpad/, vendor/ and the kit's hashed files are not read)"
+        "out: encoded:write OK  each written-out Encoded has its drift test: 1 in 1 packages (.agents/, .codex/, vendor/ and the kit's hashed files are not read)"
       ])
     })
   )

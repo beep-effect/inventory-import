@@ -7,6 +7,7 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
@@ -20,10 +21,10 @@ import { fieldCodec } from "@inventory/form/Form.rules"
 import { PropertyTypeKind } from "../core/DataType/DataType.values.ts"
 import { Presence, PropertyType } from "../core/Property/Property.model.ts"
 import { isValue } from "../core/Value/Value.behavior.ts"
-import { DecimalText, Day, formatPlainDecimal } from "../core/Value/Value.model.ts"
-import { belowZeroWords, emptyWords, unreadWords } from "../primitives/EditWords.data.ts"
-import { EditValue } from "./Edit.ts"
+import { Day, DecimalText, formatPlainDecimal } from "../core/Value/Value.model.ts"
+import { refusedWords, unreadWords } from "../primitives/EditWords.data.ts"
 import { editorOf } from "./Edit.policy.ts"
+import { EditValue } from "./Edit.ts"
 import type { Kit } from "./Kit.ts"
 import type { Metadata, PropertyDescription } from "./Metadata.ts"
 import { operandOf } from "./QueryEdit.rules.ts"
@@ -71,14 +72,42 @@ export const unreadSentence = (column: ReadColumn): string =>
  *
  * @category formatting
  */
-export const emptySentence = (column: ReadColumn): string => `${column.label} ${emptyWords}`
+export const emptySentence = (column: ReadColumn): string => `${column.label} ${refusedWords.empty}`
 
 /**
  * What a box says of a whole number below 0 in a column that counts from 0.
  *
  * @category formatting
  */
-export const belowZeroSentence = (column: ReadColumn): string => `${column.label} ${belowZeroWords}`
+export const belowZeroSentence = (column: ReadColumn): string => `${column.label} ${refusedWords.belowZero}`
+
+/**
+ * A value held in a column as the edit's value: of the column's data type, its own case; any other value, or a value
+ * of a type that does not edit, `NotOwn`, with the words a cell says of it.
+ *
+ * @category converting
+ */
+export const asEditValue: {
+  (value: unknown): (kind: PropertyTypeKind) => EditValue
+  (kind: PropertyTypeKind, value: unknown): EditValue
+} = dual(2, (kind: PropertyTypeKind, value: unknown): EditValue => {
+  const notOwn = () => EditValue.cases.NotOwn.make({ shown: String(value) })
+  return PropertyTypeKind.match(kind, {
+    Boolean: () => (isValue.Boolean(value) ? EditValue.cases.Boolean.make({ value }) : notOwn()),
+    Integer: () => (isValue.Integer(value) ? EditValue.cases.Integer.make({ value }) : notOwn()),
+    Decimal: () => (isValue.Decimal(value) ? EditValue.cases.Decimal.make({ value }) : notOwn()),
+    String: () => (isValue.String(value) ? EditValue.cases.String.make({ value }) : notOwn()),
+    Date: () => (isValue.Date(value) ? EditValue.cases.Date.make({ value }) : notOwn()),
+    Byte: notOwn,
+    Short: notOwn,
+    Long: notOwn,
+    Float: notOwn,
+    Double: notOwn,
+    Timestamp: notOwn,
+    Array: notOwn,
+    Struct: notOwn
+  })
+})
 
 /**
  * A value of the column's data type as the edit's value: none for a value not of that type, or of a type that does
@@ -90,21 +119,7 @@ export const editValueOf: {
   (value: unknown): (kind: PropertyTypeKind) => O.Option<EditValue>
   (kind: PropertyTypeKind, value: unknown): O.Option<EditValue>
 } = dual(2, (kind: PropertyTypeKind, value: unknown): O.Option<EditValue> =>
-  PropertyTypeKind.match(kind, {
-    Boolean: () => (isValue.Boolean(value) ? O.some(EditValue.cases.Boolean.make({ value })) : O.none()),
-    Integer: () => (isValue.Integer(value) ? O.some(EditValue.cases.Integer.make({ value })) : O.none()),
-    Decimal: () => (isValue.Decimal(value) ? O.some(EditValue.cases.Decimal.make({ value })) : O.none()),
-    String: () => (isValue.String(value) ? O.some(EditValue.cases.String.make({ value })) : O.none()),
-    Date: () => (isValue.Date(value) ? O.some(EditValue.cases.Date.make({ value })) : O.none()),
-    Byte: () => O.none(),
-    Short: () => O.none(),
-    Long: () => O.none(),
-    Float: () => O.none(),
-    Double: () => O.none(),
-    Timestamp: () => O.none(),
-    Array: () => O.none(),
-    Struct: () => O.none()
-  })
+  O.filter(O.some(asEditValue(kind, value)), (edit) => !EditValue.guards.NotOwn(edit))
 )
 
 /**
@@ -118,13 +133,13 @@ export const rowValueOf: {
   <Row>(metadata: Metadata<Row>, column: ReadColumn, row: Row): EditValue
 } = dual(3, <Row>(metadata: Metadata<Row>, column: ReadColumn, row: Row): EditValue => {
   const reader = A.findFirst(metadata.ordered, (property) => property.name === column.property.name)
-  return O.match(O.flatMap(reader, (property) => property.value(row)), {
-    onNone: () => EditValue.cases.Blank.make({}),
-    onSome: (value) =>
-      O.getOrElse(editValueOf(column.property.definition.dataType.type, value), () =>
-        EditValue.cases.NotOwn.make({ shown: String(value) })
-      )
-  })
+  return reader.pipe(
+    O.flatMap((property) => property.value(row)),
+    O.match({
+      onNone: () => EditValue.cases.Blank.make({}),
+      onSome: (value) => asEditValue(column.property.definition.dataType.type, value)
+    })
+  )
 })
 
 /**
@@ -141,6 +156,10 @@ export const heldOf: (value: EditValue) => O.Option<unknown> = EditValue.match({
   String: ({ value }) => O.some(value),
   Date: ({ value }) => O.some(value)
 })
+
+// Whether a box holds nothing but spaces, read through the schema's own trim.
+const trimmedText = S.decodeOption(S.Trim)
+const isBlankText = (text: string): boolean => O.exists(trimmedText(text), Str.isEmpty)
 
 // Every level writes a blank as an empty box and a value not of the column's own as the words its cell said, so the
 // editor opens on what the person saw.
@@ -159,17 +178,27 @@ const shownBy =
 
 // An empty box reads as blank where the column may be empty, and is refused where it may not. A text is empty only
 // when nothing is typed: its spaces are the person's (decision typed-text-is-trimmed-only-where-its-column-says).
-const orBlank =
+const orBlank: {
+  (
+    read: (text: string) => Result.Result<EditValue, string>
+  ): (column: ReadColumn) => (text: string) => Result.Result<EditValue, string>
+  (
+    column: ReadColumn,
+    read: (text: string) => Result.Result<EditValue, string>
+  ): (text: string) => Result.Result<EditValue, string>
+} = dual(
+  2,
   (column: ReadColumn, read: (text: string) => Result.Result<EditValue, string>) =>
-  (text: string): Result.Result<EditValue, string> => {
-    const kind = column.property.definition.dataType.type
-    const empty = PropertyTypeKind.is.String(kind) ? Str.isEmpty(text) : Str.isEmpty(Str.trim(text))
-    return !empty
-      ? read(text)
-      : Presence.is.Required(column.property.definition.presence)
-        ? Result.fail(emptySentence(column))
-        : Result.succeed(EditValue.cases.Blank.make({}))
-  }
+    (text: string): Result.Result<EditValue, string> => {
+      const kind = column.property.definition.dataType.type
+      const empty = PropertyTypeKind.is.String(kind) ? Str.isEmpty(text) : isBlankText(text)
+      return !empty
+        ? read(text)
+        : Presence.is.Required(column.property.definition.presence)
+          ? Result.fail(emptySentence(column))
+          : Result.succeed(EditValue.cases.Blank.make({}))
+    }
+)
 
 const decodeDecimal = S.decodeUnknownOption(DecimalText)
 const decodeDay = S.decodeUnknownOption(Day)
@@ -199,21 +228,30 @@ export const floorReading = (column: ReadColumn): ColumnReading => {
               A.contains(options, text) ? Result.succeed(EditValue.cases.String.make({ value: text })) : unread
           }),
         Decimal: () =>
-          O.match(O.flatMap(operand(text), decodeDecimal), {
-            onNone: () => unread,
-            onSome: (value) => Result.succeed(EditValue.cases.Decimal.make({ value }))
-          }),
+          operand(text).pipe(
+            O.flatMap(decodeDecimal),
+            O.match({
+              onNone: () => unread,
+              onSome: (value) => Result.succeed(EditValue.cases.Decimal.make({ value }))
+            })
+          ),
         Date: () =>
-          O.match(O.flatMap(operand(text), decodeDay), {
-            onNone: () => unread,
-            onSome: (value) => Result.succeed(EditValue.cases.Date.make({ value }))
-          })
+          operand(text).pipe(
+            O.flatMap(decodeDay),
+            O.match({
+              onNone: () => unread,
+              onSome: (value) => Result.succeed(EditValue.cases.Date.make({ value }))
+            })
+          )
       },
       ({ type }) =>
-        O.match(O.flatMap(operand(text), (value) => editValueOf(type, value)), {
-          onNone: () => unread,
-          onSome: Result.succeed
-        })
+        operand(text).pipe(
+          O.flatMap((value) => editValueOf(type, value)),
+          O.match({
+            onNone: () => unread,
+            onSome: Result.succeed
+          })
+        )
     )
   return { read: orBlank(column, read), show: shownBy(showFloor) }
 }
@@ -230,19 +268,39 @@ export const valueTypeReading: {
 } = dual(2, (column: ReadColumn, reading: ValueReading<unknown>): ColumnReading => {
   const kind = column.property.definition.dataType.type
   const read = (text: string): Result.Result<EditValue, string> =>
-    O.match(O.flatMap(reading.read(text), (value) => editValueOf(kind, value)), {
-      onNone: () => Result.fail(reading.unread(column.label)),
-      onSome: Result.succeed
-    })
+    reading.read(text).pipe(
+      O.flatMap((value) => editValueOf(kind, value)),
+      O.match({
+        onNone: () => Result.fail(reading.unread(column.label)),
+        onSome: Result.succeed
+      })
+    )
   return { read: orBlank(column, read), show: shownBy((held) => reading.show(held)) }
 })
 
-const kitReading = (kit: Kit, column: ReadColumn): O.Option<ColumnReading> =>
+const kitReading: {
+  (column: ReadColumn): (kit: Kit) => O.Option<ColumnReading>
+  (kit: Kit, column: ReadColumn): O.Option<ColumnReading>
+} = dual(2, (kit: Kit, column: ReadColumn): O.Option<ColumnReading> =>
   column.property.definition.valueTypeApiName.pipe(
     O.flatMap((name) => HashMap.get(kit.valueTypes.known, name)),
     O.flatMap((type: ValueType<unknown, PropertyTypeKind>) => type.reading),
     O.map((reading) => valueTypeReading(column, reading))
   )
+)
+
+// The reading of a column's box, given to what reads with it: the column's own, where its table names one, else its
+// value type's, where the owner says one, else the floor's, which reads every column.
+const withBoxReading = <A>(input: {
+  readonly kit: Kit
+  readonly column: ReadColumn
+  readonly own: O.Option<ColumnReading>
+  readonly use: (reading: ColumnReading) => A
+}): A =>
+  O.match(input.own.pipe(O.orElse(() => kitReading(input.kit, input.column))), {
+    onNone: () => input.use(floorReading(input.column)),
+    onSome: input.use
+  })
 
 /**
  * The reading of a column's box: the column's own, where its table names one, else its value type's, where the owner
@@ -253,10 +311,27 @@ const kitReading = (kit: Kit, column: ReadColumn): O.Option<ColumnReading> =>
 export const readingOf: {
   (column: ReadColumn, own: O.Option<ColumnReading>): (kit: Kit) => EditReading
   (kit: Kit, column: ReadColumn, own: O.Option<ColumnReading>): EditReading
-} = dual(3, (kit: Kit, column: ReadColumn, own: O.Option<ColumnReading>): EditReading => {
-  const reading = O.getOrElse(O.orElse(own, () => kitReading(kit, column)), () => floorReading(column))
-  return fieldCodec(S.toType(EditValue))({ read: (text) => reading.read(text), show: (value) => reading.show(value) })
-})
+} = dual(3, (kit: Kit, column: ReadColumn, own: O.Option<ColumnReading>): EditReading =>
+  withBoxReading({
+    kit,
+    column,
+    own,
+    use: (reading) =>
+      fieldCodec(S.toType(EditValue))({ read: (text) => reading.read(text), show: (value) => reading.show(value) })
+  })
+)
+
+/**
+ * A value as the column's box writes it, by the same reading as {@link readingOf}: what the box shows for it.
+ *
+ * @category formatting
+ */
+export const boxShows: {
+  (column: ReadColumn, own: O.Option<ColumnReading>, value: EditValue): (kit: Kit) => string
+  (kit: Kit, column: ReadColumn, own: O.Option<ColumnReading>, value: EditValue): string
+} = dual(4, (kit: Kit, column: ReadColumn, own: O.Option<ColumnReading>, value: EditValue): string =>
+  withBoxReading({ kit, column, own, use: (reading) => reading.show(value) })
+)
 
 /**
  * The column's own reading, written once: from the value the reader gives to the edit's value, and back to the text.
@@ -273,7 +348,7 @@ export const ownReading = <V>(reading: {
   readonly emptyReadsBlank: boolean
 }): ColumnReading => ({
   read: (text) =>
-    reading.emptyReadsBlank && Str.isEmpty(Str.trim(text))
+    reading.emptyReadsBlank && isBlankText(text)
       ? Result.succeed(EditValue.cases.Blank.make({}))
       : Result.map(reading.read(text), reading.as),
   show: (value) => O.match(reading.from(value), { onNone: () => shownBy(String)(value), onSome: reading.show })

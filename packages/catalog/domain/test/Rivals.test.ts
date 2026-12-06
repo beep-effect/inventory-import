@@ -13,7 +13,7 @@ import * as O from "effect/Option"
 
 import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { OutcomeReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { RowLocation, RowReason } from "@inventory/catalog-contract/Import/values/RowReason.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
@@ -62,7 +62,7 @@ const rowOf: {
 } = dual(2, (decisions: SavedDecisions, id: string): ReviewedRow =>
   O.getOrThrow(A.findFirst(reviewed(decisions).rows, (row) => row.id === id))
 )
-const kept = decisionFromFlags({ kept: true })
+const kept = RowDecision.fromFlags({ kept: true })
 const row2 = RowLocation.make({ rowNumber: 2, label: O.none() })
 const copyOfRow2 = RowReason.cases.KeptCopy.make({ kept: row2 })
 const clashWithRow2 = RowReason.cases.KeptClash.make({ sku: "AAA-0001", kept: row2 })
@@ -137,18 +137,18 @@ describe("a keep and its rivals", () => {
       ...noHistory,
       table: rival,
       choices: [],
-      decisions: { "row-2": kept, "row-3": decisionFromFlags({ accepted: ["uom"] }) },
+      decisions: { "row-2": kept, "row-3": RowDecision.fromFlags({ accepted: ["uom"] }) },
       storedItems: []
     })
     expect(A.map(current.rows, (row) => [row.status, row.leftOutFor])).toEqual([
       ["Ready", O.none()],
       ["Out", O.some("row-2")]
     ])
-    expect(standingOf(decisionFromFlags({ accepted: ["uom"], reverted: ["name"] }))).toBe("Undecided")
+    expect(standingOf(RowDecision.fromFlags({ accepted: ["uom"], reverted: ["name"] }))).toBe("Undecided")
   })
 
   it("a rival someone kept or typed a value on keeps its decision: it and the kept row both wait", () => {
-    const typed = { "row-2": kept, "row-3": decisionFromFlags({ edits: { name: "Oak Crate, large" } }) }
+    const typed = { "row-2": kept, "row-3": RowDecision.fromFlags({ edits: { name: "Oak Crate, large" } }) }
     expect(statuses(typed)).toEqual(["Needs", "Needs", "Out", "Ready"])
     // The kept row names the row it still has to be told from, not the one left out for it.
     expect(A.map(rowOf(typed, "row-2").problems, (problem) => problem.rivals)).toEqual([["row-3"]])
@@ -165,7 +165,7 @@ describe("a keep and its rivals", () => {
   })
 
   it("a rival the person left out stays out in their words, and is no clash", () => {
-    const decisions = { "row-2": kept, "row-3": decisionFromFlags({ out: true }) }
+    const decisions = { "row-2": kept, "row-3": RowDecision.fromFlags({ out: true }) }
     expect(statuses(decisions)).toEqual(["Ready", "Out", "Out", "Ready"])
     expect([rowOf(decisions, "row-3").reason, rowOf(decisions, "row-3").leftOutFor]).toEqual([
       O.some(RowReason.cases.LeftOut.make({})),
@@ -174,13 +174,13 @@ describe("a keep and its rivals", () => {
   })
 
   it("a keep replaced or left out lets each rival read from its own decision again", () => {
-    expect(statuses({ "row-2": decisionFromFlags({ out: true, kept: true }) })).toEqual([
+    expect(statuses({ "row-2": RowDecision.fromFlags({ out: true, kept: true }) })).toEqual([
       "Out",
       "Needs",
       "Needs",
       "Ready"
     ])
-    expect(statuses({ "row-2": decisionFromFlags({ out: true, kept: true }), "row-3": kept })).toEqual([
+    expect(statuses({ "row-2": RowDecision.fromFlags({ out: true, kept: true }), "row-3": kept })).toEqual([
       "Out",
       "Ready",
       "Out",

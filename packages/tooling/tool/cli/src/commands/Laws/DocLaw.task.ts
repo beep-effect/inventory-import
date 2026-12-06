@@ -83,7 +83,7 @@ const maintenancePlaces = Effect.fn("DocLaw.maintenancePlaces")(function* ({
   readonly model: DocModel.Encoded
 }): Effect.fn.Return<ReadonlyArray<DocPlace.Encoded>, RepoError, Repo> {
   const repo = yield* Repo
-  const decoded = yield* S.decodeEffect(DocModel)(model).pipe(
+  const decoded = yield* DocModel.decodeEffect(model).pipe(
     Effect.mapError((cause) => RepoError.make({ path: ".data/docs/model.json", message: cause.message }))
   )
   if (law === "doc-annotation-leads") {
@@ -195,7 +195,7 @@ const extracted = Effect.fn("DocLaw.extracted")(function* (input: {
   const { places } = findings
   const lines = list ? A.map(places, (place) => out(`${place.file}:${place.offset}  ${place.message}`)) : []
   const path = repo.join(repo.cwd, findingsPath(law))
-  const json = yield* S.encodeEffect(S.fromJsonString(DocPackageFindings))(findings).pipe(
+  const json = yield* DocPackageFindings.FromJson.encodeEffect(findings).pipe(
     Effect.mapError((cause) => RepoError.make({ path, message: cause.message }))
   )
   yield* repo.write(path, `${json}\n`)

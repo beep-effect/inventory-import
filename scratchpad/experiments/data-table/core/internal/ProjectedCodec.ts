@@ -11,8 +11,8 @@
  * data.
  *
  * @packageDocumentation
- * @since 0.0.0
  */
+
 import * as A from "effect/Array"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"

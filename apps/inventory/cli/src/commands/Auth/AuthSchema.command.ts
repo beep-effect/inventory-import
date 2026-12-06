@@ -53,22 +53,20 @@ const migrated = Effect.fn("auth.migrated")(function* (): Effect.fn.Return<
   const app = yield* App
   const fs = yield* FileSystem.FileSystem
   const folder = app.file("migrations")
-  const unreadable = (cause: { readonly message: string }) =>
-    CommandFailed.make({ file: folder, message: `${folder} could not be read: ${cause.message}` })
-  const names = yield* fs.readDirectory(folder).pipe(Effect.mapError(unreadable))
+  const names = yield* fs.readDirectory(folder).pipe(CommandFailed.mapReadError(folder))
   const migrations = yield* Effect.filter(
     A.sort(
       A.filter(names, (name) => migrationFolder.test(name)),
       Order.String
     ),
-    (name) => fs.exists(app.file("migrations", name, "migration.sql")).pipe(Effect.mapError(unreadable))
+    (name) => fs.exists(app.file("migrations", name, "migration.sql")).pipe(CommandFailed.mapReadError(folder))
   )
   const db = new DatabaseSync(":memory:")
   yield* Effect.forEach(
     migrations,
     Effect.fnUntraced(function* (name): Effect.fn.Return<void, CommandFailed> {
       const file = `migrations/${name}/migration.sql`
-      const sql = yield* fs.readFileString(app.file(file)).pipe(Effect.mapError(unreadable))
+      const sql = yield* fs.readFileString(app.file(file)).pipe(CommandFailed.mapReadError(folder))
       yield* Effect.try({
         try: () => db.exec(sql),
         catch: (cause) =>

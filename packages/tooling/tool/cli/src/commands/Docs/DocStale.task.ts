@@ -19,6 +19,8 @@ import * as Schedule from "effect/Schedule"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
@@ -45,7 +47,12 @@ class Ledger extends S.Opaque<Ledger, { readonly brand: unique symbol }>()(
   }).pipe($I.annotate("Ledger", { description: "One package's acknowledged documentation fingerprints" }))
 ) {}
 
-const LedgerJson = S.fromJsonString(Ledger, { space: 2 })
+const LedgerJson = S.fromJsonString(Ledger, { space: 2 }).pipe(
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema),
+    encodeEffect: S.encodeEffect(schema)
+  }))
+)
 const byId: Order.Order<readonly [string, string]> = Order.mapInput(Order.String, ([id]) => id)
 const encoder = new TextEncoder()
 
@@ -293,6 +300,143 @@ interface PackageQueue {
   readonly update: O.Option<{ readonly before: string; readonly after: string }>
 }
 
+type LedgerState = Pick<Ledger, "base" | "exports">
+
+interface QueueRow {
+  readonly row: readonly [string, string]
+  readonly source: FingerprintSource
+  readonly candidate: boolean
+  readonly acknowledged: boolean
+}
+
+const emptyLedger: LedgerState = { base: null, exports: R.empty<string, string>() }
+
+const openLedger = Effect.fn("Docs.openLedger")(function* (input: {
+  readonly file: string
+  readonly output: string
+}): Effect.fn.Return<{ readonly original: string; readonly ledger: LedgerState }, RepoError, Repo> {
+  const repo = yield* Repo
+  const original = yield* repo.text(input.file)
+  const ledger = yield* LedgerJson.decodeEffect(original).pipe(
+    Effect.mapError((cause) => RepoError.make({ path: input.output, message: cause.message }))
+  )
+  return { original, ledger }
+})
+
+const resolvedHead = Effect.fn("Docs.resolvedHead")(function* (): Effect.fn.Return<string | null, RepoError, Repo> {
+  const repo = yield* Repo
+  const resolved = yield* repo.run("git", ["rev-parse", "--verify", "--quiet", "HEAD"])
+  return resolved.code === 0 ? Str.trim(resolved.stdout) : null
+})
+
+// The recorded code digest a source is compared with: the ledger's own entry when it can be trusted as is,
+// otherwise the code that stood beside this documentation block in history.
+const previousCode = (input: {
+  readonly source: FingerprintSource
+  readonly block: string
+  readonly seed: boolean
+  readonly changed: HashSet.HashSet<string>
+  readonly history: O.Option<ReturnType<typeof historicalBaseline>>
+  readonly savedAt: (file: string) => O.Option<string>
+}): Effect.Effect<O.Option<string>, RepoError> => {
+  const { source, history, savedAt } = input
+  const savedCode = savedAt(source.file)
+  const trusted = O.isSome(savedCode) && !HashSet.has(input.changed, source.file)
+  if (input.seed || input.block === "-" || O.isNone(history) || trusted) return Effect.succeed(savedCode)
+  return history.value({ source, savedAt })
+}
+
+const queueRow = Effect.fnUntraced(function* (input: {
+  readonly pkg: DocPackage
+  readonly ledger: LedgerState
+  readonly seed: boolean
+  readonly reviewed: ReadonlyArray<string>
+  readonly changed: HashSet.HashSet<string>
+  readonly history: O.Option<ReturnType<typeof historicalBaseline>>
+  readonly source: FingerprintSource
+}): Effect.fn.Return<QueueRow, RepoError, Repo> {
+  const { pkg, ledger, source } = input
+  const repo = yield* Repo
+  const code = yield* repo.sha256(encoder.encode(source.code))
+  const block = yield* O.match(source.block, {
+    onNone: () => Effect.succeed("-"),
+    onSome: ({ text }) => repo.sha256(encoder.encode(text))
+  })
+  const moduleAt = (file: string) =>
+    moduleOf({
+      packageName: pkg.name,
+      exports: pkg.exports,
+      underSrc: Str.slice(`${pkg.dir}/src/`.length)(file)
+    }).moduleName
+  const savedAt = (file: string) => {
+    const id =
+      file === source.file ? source.id : Str.replace(`:${moduleAt(source.file)}.`, `:${moduleAt(file)}.`)(source.id)
+    return R.get(ledger.exports, id).pipe(O.filter(Str.endsWith(`:${block}`)), O.map(Str.slice(0, 64)))
+  }
+  const previous = yield* previousCode({ ...input, block, savedAt })
+  const stale = O.exists(previous, (prior) => block !== "-" && prior !== code)
+  const acknowledged = stale && A.contains(input.reviewed, source.id)
+  const candidate = stale && !acknowledged
+  const fingerprint = candidate ? `${O.getOrElse(previous, () => code)}:${block}` : `${code}:${block}`
+  return { row: [source.id, fingerprint] as const, source, candidate, acknowledged }
+})
+
+// The ledger text these rows give. The recorded base moves to HEAD whenever an entry changes or is acknowledged.
+const ledgerText = Effect.fn("Docs.ledgerText")(function* (input: {
+  readonly exists: boolean
+  readonly ledger: LedgerState
+  readonly current: ReadonlyArray<QueueRow>
+  readonly head: string | null
+  readonly output: string
+}): Effect.fn.Return<string, RepoError> {
+  const { ledger, current } = input
+  const data = R.fromEntries(
+    A.sort(
+      A.map(current, (one) => one.row),
+      byId
+    )
+  )
+  const unchanged = S.toEquivalence(Ledger.fields.exports)(ledger.exports, data)
+  const keepBase = input.exists && unchanged && !A.some(current, (row) => row.acknowledged)
+  const encoded = yield* LedgerJson.encodeEffect(
+    Ledger.make({ base: keepBase ? ledger.base : input.head, exports: data })
+  ).pipe(Effect.mapError((cause) => RepoError.make({ path: input.output, message: cause.message })))
+  return `${encoded}\n`
+})
+
+const refuseUnknownIds = Effect.fn("Docs.refuseUnknownIds")(function* (input: {
+  readonly reviewed: ReadonlyArray<string>
+  readonly sources: ReadonlyArray<FingerprintSource>
+  readonly output: string
+}): Effect.fn.Return<void, RepoError> {
+  const absent = A.filter(input.reviewed, (id) => !A.some(input.sources, (source) => source.id === id))
+  if (A.isReadonlyArrayNonEmpty(absent))
+    return yield* RepoError.make({
+      path: input.output,
+      message: `no documented export has these IDs: ${A.join(absent, ", ")}`
+    })
+})
+
+// A plain read leaves the ledger alone. A seed, a write or a preview computes its next text.
+const recordsLedger = (input: StaleOptions): boolean => input.seed || input.write || input.preview === true
+
+// A preview reports the update without writing it.
+const saveLedger = Effect.fn("Docs.saveLedger")(function* (input: {
+  readonly queue: PackageQueue
+  readonly seed: boolean
+  readonly write: boolean
+  readonly file: string
+  readonly original: string
+  readonly ledger: Parameters<typeof ledgerText>[0]
+}): Effect.fn.Return<PackageQueue, RepoError, Repo | FileSystem.FileSystem> {
+  const { file, seed } = input
+  const text = yield* ledgerText(input.ledger)
+  if (text === input.original) return input.queue
+  const update = O.some({ before: input.original, after: text })
+  const written = (seed || input.write) && (yield* writeLedger({ file, text, seed }))
+  return { ...input.queue, written, update }
+})
+
 const readQueue = Effect.fn("Docs.readQueue")(function* (
   input: StaleOptions
 ): Effect.fn.Return<PackageQueue, RepoError, Repo | DocExtractor | FileSystem.FileSystem> {
@@ -302,87 +446,27 @@ const readQueue = Effect.fn("Docs.readQueue")(function* (
   const output = `${pkg.dir}/ledgers/docs-reviewed.json`
   const file = repo.join(repo.root, output)
   const exists = yield* repo.exists(file)
-  if ((exists && seed) || (!exists && !seed))
-    return { candidates: [], output, missing: !exists, written: false, update: O.none() }
+  // Seeding needs a missing ledger, and every other mode needs an existing one.
+  if (exists === seed) return { candidates: [], output, missing: !exists, written: false, update: O.none() }
 
-  const unreadable = (cause: S.SchemaError) => RepoError.make({ path: output, message: cause.message })
-  const original = exists ? yield* repo.text(file) : ""
-  const ledger = exists
-    ? yield* S.decodeEffect(LedgerJson)(original).pipe(Effect.mapError(unreadable))
-    : { base: null, exports: R.empty<string, string>() }
-  const resolved = yield* repo.run("git", ["rev-parse", "--verify", "--quiet", "HEAD"])
-  const head = resolved.code === 0 ? Str.trim(resolved.stdout) : null
+  const { original, ledger } = exists ? yield* openLedger({ file, output }) : { original: "", ledger: emptyLedger }
+  const head = yield* resolvedHead()
   const changed = yield* changedSince({ pkg, base: ledger.base, head })
   const sources = yield* extractor.fingerprintSources(pkg)
   const history = head === null ? O.none() : O.some(historicalBaseline({ pkg, repo, head, commits: changed.commits }))
   const current = yield* Effect.forEach(
     sources,
-    Effect.fnUntraced(function* (source): Effect.fn.Return<
-      {
-        readonly row: readonly [string, string]
-        readonly source: FingerprintSource
-        readonly candidate: boolean
-        readonly acknowledged: boolean
-      },
-      RepoError
-    > {
-      const code = yield* repo.sha256(encoder.encode(source.code))
-      const block = O.isSome(source.block) ? yield* repo.sha256(encoder.encode(source.block.value.text)) : "-"
-      const fingerprint = `${code}:${block}`
-      const moduleAt = (file: string) =>
-        moduleOf({
-          packageName: pkg.name,
-          exports: pkg.exports,
-          underSrc: Str.slice(`${pkg.dir}/src/`.length)(file)
-        }).moduleName
-      const savedAt = (file: string) => {
-        const id =
-          file === source.file ? source.id : Str.replace(`:${moduleAt(source.file)}.`, `:${moduleAt(file)}.`)(source.id)
-        return R.get(ledger.exports, id).pipe(O.filter(Str.endsWith(`:${block}`)), O.map(Str.slice(0, 64)))
-      }
-      const savedCode = savedAt(source.file)
-      const previous = yield* seed ||
-      block === "-" ||
-      O.isNone(history) ||
-      (O.isSome(savedCode) && !HashSet.has(changed.paths, source.file))
-        ? Effect.succeed(savedCode)
-        : history.value({ source, savedAt })
-      const stale = O.exists(previous, (prior) => block !== "-" && prior !== code)
-      const acknowledged = stale && A.contains(reviewed, source.id)
-      const candidate = stale && !acknowledged
-      const row = [source.id, candidate ? `${O.getOrElse(previous, () => code)}:${block}` : fingerprint] as const
-      return { row, source, candidate, acknowledged }
-    }),
+    (source) => queueRow({ pkg, ledger, seed, reviewed, changed: changed.paths, history, source }),
     { concurrency: 1 }
   )
-  const absent = A.filter(reviewed, (id) => !A.some(sources, (source) => source.id === id))
-  if (A.isReadonlyArrayNonEmpty(absent))
-    return yield* RepoError.make({
-      path: output,
-      message: `no documented export has these IDs: ${A.join(absent, ", ")}`
-    })
+  yield* refuseUnknownIds({ reviewed, sources, output })
   const candidates = A.map(
     A.filter(current, (one) => one.candidate),
     ({ source }) => source
   )
-  if (!seed && !write && input.preview !== true)
-    return { candidates, output, missing: false, written: false, update: O.none() }
-
-  const data = R.fromEntries(
-    A.sort(
-      A.map(current, (one) => one.row),
-      byId
-    )
-  )
-  const unchanged = S.toEquivalence(Ledger.fields.exports)(ledger.exports, data)
-  const base = exists && unchanged && !A.some(current, (row) => row.acknowledged) ? ledger.base : head
-  const encoded = yield* S.encodeEffect(LedgerJson)(Ledger.make({ base, exports: data })).pipe(
-    Effect.mapError(unreadable)
-  )
-  const text = `${encoded}\n`
-  const update = text === original ? O.none() : O.some({ before: original, after: text })
-  const written = (seed || write) && O.isSome(update) && (yield* writeLedger({ file, text, seed }))
-  return { candidates, output, missing: false, written, update }
+  const queue: PackageQueue = { candidates, output, missing: false, written: false, update: O.none() }
+  if (!recordsLedger(input)) return queue
+  return yield* saveLedger({ queue, seed, write, file, original, ledger: { exists, ledger, current, head, output } })
 })
 
 /**
@@ -398,8 +482,7 @@ export const stalePackage = Effect.fn("Docs.stalePackage")(function* (
   const fs = yield* FileSystem.FileSystem
   const directory = repo.join(repo.root, input.pkg.dir, ".data", "docs")
   const lock = repo.join(directory, "review.lock")
-  const unreadable = (cause: { readonly message: string }) => RepoError.make({ path: lock, message: cause.message })
-  yield* fs.makeDirectory(directory, { recursive: true }).pipe(Effect.mapError(unreadable))
+  yield* fs.makeDirectory(directory, { recursive: true }).pipe(Effect.mapError(RepoError.fromPathError(lock)))
   return yield* Effect.acquireUseRelease(
     fs.makeDirectory(lock).pipe(
       Effect.retry({
@@ -407,7 +490,7 @@ export const stalePackage = Effect.fn("Docs.stalePackage")(function* (
         times: 600,
         schedule: Schedule.spaced("100 millis")
       }),
-      Effect.mapError(unreadable)
+      Effect.mapError(RepoError.fromPathError(lock))
     ),
     () => readQueue(input),
     () =>

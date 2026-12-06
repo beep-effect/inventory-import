@@ -1,21 +1,22 @@
+import { describe, expect, it } from "@effect/vitest"
 /**
  * Policy fixtures for the pure guard. Requests are data and never leave this test.
  * @packageDocumentation
  */
-
-import { describe, expect, it } from "@effect/vitest"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { buildSchema } from "graphql"
 
+import { JsonValue } from "@beep/schema/Wire"
+
 import { Decision } from "../src/Guard.rules.ts"
 import { GuardRequest } from "../src/Guard.schema.ts"
 import { guard } from "../src/RequestGuard.rules.ts"
 import { RecordList, Target } from "../src/Target.schema.ts"
 
-const json = (input: S.Json) => Result.getOrThrow(S.encodeResult(S.fromJsonString(S.Json))(input))
+const json = (input: S.Json) => Result.getOrThrow(JsonValue.FromJson.encodeResult(input))
 
 const schema = buildSchema(`
   input Link { owner: ID! }
@@ -98,6 +99,33 @@ const run = ({
 }): Decision.Encoded =>
   guard({ target: policy, records: list, req: GuardRequest.make({ ...base, ...changes }), schema })
 const document = (query: string) => ({ body: json({ query }) })
+const encoded = Result.getOrThrow(Target.encodeResult(target))
+// The auth host is also one of the target's hosts, so after sign-in it keeps reads and its one call rule.
+const signIn = Target.make({
+  ...target,
+  hosts: [...target.hosts, "auth.fixture.test"],
+  capture: {
+    ...target.capture,
+    recordHosts: ["fixture.test"],
+    session: {
+      startUrl: "https://fixture.test/",
+      landingUrl: "https://fixture.test/home",
+      signedInSelector: "main",
+      landingSurface: "Fixture home",
+      signInHosts: ["auth.fixture.test", "login.fixture.test"]
+    }
+  },
+  rules: [
+    ...target.rules,
+    {
+      address: Target.address.cases.Http.make({ method: "POST", route: "/oauth/token", host: "auth.fixture.test" }),
+      action: Target.action.cases.Call.make({}),
+      fields: [],
+      idFields: []
+    }
+  ]
+})
+const form = { "content-type": "application/x-www-form-urlencoded" }
 const foreignEdit = 'mutation { edit(ids:["other"]) }'
 
 describe("request policy", () => {
@@ -248,6 +276,36 @@ describe("request policy", () => {
     expect(Decision.guards.Pass(run({ changes: asset }))).toBe(true)
     expect(Decision.guards.Hold(run({ changes: { ...asset, elapsedSincePreviousActionMs: 50 } }))).toBe(true)
   })
+  it("admits the target's own request headers and refuses routing, override and framing names", () => {
+    const accepts = (name: string) =>
+      Result.isSuccess(Target.decodeResult({ ...encoded, capture: { ...encoded.capture, requestHeaders: [name] } }))
+    for (const name of ["x-reader-time-zone", "apollographql-client-name", "x-client-version"])
+      expect(accepts(name)).toBe(true)
+    for (const name of [
+      "x-forwarded-host",
+      "forwarded",
+      "x-http-method-override",
+      "x-original-url",
+      "x-rewrite-url",
+      "host",
+      "cookie",
+      "transfer-encoding",
+      "te",
+      "via",
+      "X-Reader-Time-Zone",
+      "x-a\r\nb"
+    ])
+      expect(accepts(name)).toBe(false)
+  })
+  it("holds only the named API paths when the API host also serves assets", () => {
+    const scoped = Target.make({ ...target, apiPaths: ["/graphql"] })
+    const script = { url: "https://fixture.test/assets/index.js", method: "GET", apiRequestsLastMinute: 2 }
+    expect(Decision.guards.Pass(run({ changes: script, policy: scoped }))).toBe(true)
+    expect(Decision.guards.Hold(run({ changes: script }))).toBe(true)
+    expect(
+      Decision.guards.Hold(run({ changes: { ...document("{items}"), apiRequestsLastMinute: 2 }, policy: scoped }))
+    ).toBe(true)
+  })
   it("rejects source maps, unlisted hosts, support hosts and denied paths", () => {
     for (const url of [
       "https://fixture.test/app.js.map",
@@ -286,5 +344,46 @@ describe("request policy", () => {
       })
     expect(Decision.guards.Pass(socket("subscription { items }"))).toBe(true)
     expect(Decision.guards.Refuse(socket('mutation { remove(id:"own") }'))).toBe(true)
+  })
+  it("passes any sign-in request to a sign-in host only while the person signs in", () => {
+    const login = { url: "https://login.fixture.test/session", headers: form, body: "user=a" }
+    expect(Decision.guards.Pass(run({ changes: { ...login, signingIn: true }, policy: signIn }))).toBe(true)
+    expect(Decision.guards.Refuse(run({ changes: login, policy: signIn }))).toBe(true)
+    const page = { url: "https://login.fixture.test/", method: "GET" }
+    expect(Decision.guards.Pass(run({ changes: { ...page, signingIn: true }, policy: signIn }))).toBe(true)
+    expect(Decision.guards.Refuse(run({ changes: page, policy: signIn }))).toBe(true)
+    expect(Decision.guards.Refuse(run({ changes: { ...login, signingIn: true } }))).toBe(true)
+  })
+  it("keeps a sign-in host that is also a target host to its reads and call rules after sign-in", () => {
+    const auth = (route: string) => ({ url: "https://auth.fixture.test" + route, body: "{}" })
+    expect(Decision.guards.Pass(run({ changes: auth("/oauth/token"), policy: signIn }))).toBe(true)
+    expect(Decision.guards.Refuse(run({ changes: auth("/oauth/revoke"), policy: signIn }))).toBe(true)
+    expect(
+      Decision.guards.Pass(run({ changes: { url: "https://auth.fixture.test/me", method: "GET" }, policy: signIn }))
+    ).toBe(true)
+    expect(Decision.guards.Refuse(run({ changes: { url: "https://fixture.test/oauth/token" }, policy: signIn }))).toBe(
+      true
+    )
+  })
+  it("refuses a sign-in host that is recorded and a rule on a host outside the target", () => {
+    const signInEncoded = Result.getOrThrow(Target.encodeResult(signIn))
+    const decodes = (changes: Partial<Target.Encoded>) =>
+      Result.isSuccess(Target.decodeResult({ ...signInEncoded, ...changes }))
+    expect(decodes({})).toBe(true)
+    expect(
+      decodes({ capture: { ...signInEncoded.capture, recordHosts: ["fixture.test", "login.fixture.test"] } })
+    ).toBe(false)
+    expect(
+      decodes({
+        rules: [
+          {
+            address: Target.address.cases.Http.make({ method: "POST", route: "/token", host: "elsewhere.test" }),
+            action: Target.action.cases.Call.make({}),
+            fields: [],
+            idFields: []
+          }
+        ]
+      })
+    ).toBe(false)
   })
 })

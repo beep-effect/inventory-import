@@ -48,7 +48,9 @@ export class ViewCommand extends S.Opaque<ViewCommand, { readonly brand: unique 
       description: "The changes to make to the table's view, and what was asked that they cannot do"
     })
   )
-) {}
+) {
+  static readonly decodeUnknownResult = S.decodeUnknownResult(this)
+}
 export declare namespace ViewCommand {
   /**
    * `ViewCommand` on the wire.
