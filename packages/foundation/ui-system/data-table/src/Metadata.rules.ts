@@ -26,6 +26,7 @@ import type { ColumnName } from "@beep/table-schema/TableAnnotations"
 import type { DerivedProperty } from "@beep/table-schema/TableDefinition"
 import { UntypedField, UntypedReason } from "@beep/table-schema/UntypedField.schema"
 import type { DecodedValue } from "@beep/table-schema/ValueBehavior"
+import { unsafeAssert } from "@beep/unsafe-assert"
 
 import type { HeldField } from "./Classify.rules.ts"
 import { classify, symbolKey } from "./Classify.rules.ts"
@@ -323,7 +324,10 @@ export class Metadata<Row> {
       const properties = R.fromEntries(A.map(ordered, (reader) => [reader.name, reader] as const))
       return new Metadata<Row>(
         objectType,
-        properties as unknown as Metadata<Row>["properties"],
+        unsafeAssert<Metadata<Row>["properties"]>(
+          properties,
+          "produces `Present<Row[K]>` so each column has the type of its row's field"
+        ),
         ordered,
         valueTypes,
         derived,

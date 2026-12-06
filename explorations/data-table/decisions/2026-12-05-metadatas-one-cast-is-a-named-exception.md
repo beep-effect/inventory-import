@@ -13,7 +13,7 @@ recommended: "Allow this one cast, named"
 answer: "Allow this one cast, named"
 ---
 
-Question: the table package keeps one cast, in `Metadata.rules.ts`, which produces `Present<Row[K]>` so each column
+Question: the table package keeps one cast, in `packages/foundation/ui-system/data-table/src/Metadata.rules.ts`, which produces `Present<Row[K]>` so each column
 has the type of its row's field. The assertions law refuses every cast. What happens?
 
 Answer: this one cast stays as a named exception with its reason, and columns keep their typed properties. "I chose;
