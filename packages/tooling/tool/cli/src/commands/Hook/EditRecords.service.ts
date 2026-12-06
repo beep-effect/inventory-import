@@ -20,14 +20,13 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
-import * as S from "effect/Schema"
+import type * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { $I } from "../../internal/identity.ts"
-import type { EditRecord } from "./EditOnce.schema.ts"
-import { EditRecordText } from "./EditOnce.schema.ts"
+import { EditRecord } from "./EditOnce.schema.ts"
 
 /**
  * What the edit hook asks of its record.
@@ -82,7 +81,7 @@ const editRecordsAt = Effect.fn("EditRecords.editRecordsAt")(function* (
     readonly to: string
     readonly record: EditRecord
   }): Effect.fn.Return<void, S.SchemaError | PlatformError.PlatformError> {
-    const text = yield* S.encodeEffect(EditRecordText)(at.record)
+    const text = yield* EditRecord.FromJson.encodeEffect(at.record)
     yield* fs.makeDirectory(path.dirname(at.to), { recursive: true })
     yield* rotated(at.to)
     yield* fs.writeFileString(at.to, `${text}\n`, { flag: "a" })

@@ -24,6 +24,7 @@ import type * as PlatformError from "effect/PlatformError"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as Runtime from "effect/Runtime"
+import type * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import type * as Stdio from "effect/Stdio"
 import * as Str from "effect/String"
@@ -37,8 +38,7 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { HookRefused } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
-import type { EditRecord } from "../src/commands/Hook/EditOnce.schema.ts"
-import { EditRecordText } from "../src/commands/Hook/EditOnce.schema.ts"
+import { EditRecord } from "../src/commands/Hook/EditOnce.schema.ts"
 import { EditRecords } from "../src/commands/Hook/EditRecords.service.ts"
 import { hookCommand } from "../src/commands/Hook/Hook.command.ts"
 import { within } from "../src/commands/Hook/Hook.task.ts"
@@ -725,7 +725,7 @@ const recordsIn = Effect.fn("HookCommandTest.recordsIn")(function* (
 > {
   const fs = yield* FileSystem.FileSystem
   const text = yield* fs.readFileString(file)
-  const lines = yield* Effect.forEach(A.filter(Str.split("\n")(text), Str.isNonEmpty), S.decodeEffect(EditRecordText), {
+  const lines = yield* Effect.forEach(A.filter(Str.split("\n")(text), Str.isNonEmpty), (line) => EditRecord.FromJson.decodeEffect(line), {
     concurrency: 1
   })
   return { text, lines }

@@ -12,6 +12,7 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../internal/identity.ts"
 import { ImportRepair } from "../Fix/Fix.schema.ts"
@@ -284,7 +285,8 @@ export declare namespace EditTimes {
  *
  * One line a call, appended to `<git common dir>/beep/edit-hook.ndjson`, which every worktree of the clone shares.
  * `laws` names only the laws that fixed or refused something. There is no path, no file name, no line and no code:
- * `ending` and the law names are the only words.
+ * `ending` and the law names are the only words. `EditRecord.FromJson` is one line as JSON text, as it is appended
+ * and read back.
  *
  * @category models
  */
@@ -310,7 +312,14 @@ export class EditRecord extends S.Opaque<EditRecord, { readonly brand: unique sy
     ),
     ms: EditTimes.pipe(S.annotateKey({ description: "How long the call took" }))
   }).pipe($I.annotate("EditRecord", { description: "One line of the edit hook's record" }))
-) {}
+) {
+  static readonly FromJson = S.fromJsonString(EditRecord).pipe(
+    withStatics((codec) => ({
+      decodeEffect: S.decodeEffect(codec),
+      encodeEffect: S.encodeEffect(codec)
+    }))
+  )
+}
 
 export declare namespace EditRecord {
   /**
@@ -331,26 +340,6 @@ export declare namespace EditRecord {
     readonly laws: ReadonlyArray<LawCount.Encoded>
     readonly ms: EditTimes.Encoded
   }
-}
-
-/**
- * One line of the edit hook's record as JSON text, as it is appended and read back.
- *
- * @category models
- */
-export const EditRecordText = S.fromJsonString(EditRecord).pipe(
-  $I.annotate("EditRecordText", { description: "One line of the edit hook's record, as JSON text" })
-)
-
-export type EditRecordText = typeof EditRecordText.Type
-
-export declare namespace EditRecordText {
-  /**
-   * `EditRecordText` as it is written.
-   *
-   * @category models
-   */
-  export type Encoded = string
 }
 
 /** Words joined as a sentence lists them: `a`, `a and b`, `a, b, and c`. */

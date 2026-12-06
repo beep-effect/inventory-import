@@ -9,7 +9,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
+import type * as S from "effect/Schema"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import {
@@ -17,7 +17,6 @@ import {
   EditEnding,
   EditOutcome,
   EditRecord,
-  EditRecordText,
   EditTimes,
   FixStageEnd,
   LawCount,
@@ -64,10 +63,10 @@ describe("the schemas of hook edit's outcome and record", () => {
         laws: [LawCount.make({ law: "option-identity", fixed: 2, refusedLines: 0 })],
         ms: EditTimes.make({ fix: 40, total: 900 })
       })
-      const text = yield* S.encodeEffect(EditRecordText)(line)
+      const text = yield* EditRecord.FromJson.encodeEffect(line)
       expect(text).toContain('"law":"option-identity","fixed":2,"refusedLines":0')
       expect(text).toContain('"at":"2026-12-05T10:00:00.000Z"')
-      const back = yield* S.decodeEffect(EditRecordText)(text)
+      const back = yield* EditRecord.FromJson.decodeEffect(text)
       expect(back.laws).toEqual(line.laws)
     })
   )
