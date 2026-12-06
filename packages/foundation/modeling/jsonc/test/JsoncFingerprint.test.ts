@@ -3,6 +3,7 @@ import { assertFailure, assertSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -194,7 +195,7 @@ describe("JsoncFingerprint", () => {
 
     it("rejects non-plain objects and ignores toJSON", () => {
       assert.strictEqual(failure(DateTime.makeUnsafe(0).pipe(DateTime.toDateUtc)).code, "NonPlainObject")
-      assert.strictEqual(failure({ when: new Map() }).path, "/when")
+      assert.strictEqual(failure({ when: HashMap.empty() }).path, "/when")
       assert.strictEqual(failure({ toJSON: () => 1 }).code, "UnrepresentableValue")
     })
 
@@ -499,7 +500,7 @@ describe("JsoncFingerprint", () => {
       ["unpaired surrogate in a member key", { "k\uDC00": 1 }, "LoneSurrogate", "/k\uDC00"],
       ["unpaired surrogate in the key of an undefined member", { "k\uDC00": undefined }, "LoneSurrogate", "/k\uDC00"],
       ["Date", { d: DateTime.makeUnsafe(0).pipe(DateTime.toDateUtc) }, "NonPlainObject", "/d"],
-      ["Map", { m: new Map() }, "NonPlainObject", "/m"],
+      ["HashMap", { m: HashMap.empty() }, "NonPlainObject", "/m"],
       ["typed array", { u: new Uint8Array(1) }, "NonPlainObject", "/u"],
       ["class instance", { p: new Point() }, "NonPlainObject", "/p"]
     ]

@@ -19,7 +19,7 @@ const encodeRecord = S.encodeEffect(ActivityRecord)
 
 const entity = ContentHash.make(`sha256:${Str.repeat(64)("a")}`)
 
-const startAt = (started: number, operation = "https://example.org/ops/extract") =>
+const startOf = (started: number, operation: string) =>
   ActivityStart.make({
     operation: IRI.make(operation),
     pin: ActivityPin.cases.Engine.make({ engine: "langextract", edition: "1.0.0" }),
@@ -27,6 +27,8 @@ const startAt = (started: number, operation = "https://example.org/ops/extract")
     used: HashSet.make(entity),
     started: DateTime.makeUnsafe(started)
   })
+
+const startAt = (started: number) => startOf(started, "https://example.org/ops/extract")
 
 const recordFor = Effect.fnUntraced(function* (start: ActivityStart, ended: number) {
   const id = yield* mintActivityId(start)
@@ -66,7 +68,7 @@ describe("ActivityRecord", () => {
         Digest.Digest
       > {
         const record = yield* recordFor(startAt(10), 20)
-        const tampered = ActivityRecord.make({ ...record, start: startAt(10, "https://example.org/ops/other") })
+        const tampered = ActivityRecord.make({ ...record, start: startOf(10, "https://example.org/ops/other") })
         const refusal = yield* Effect.flip(verifyActivityRecord(tampered))
         expect(refusal).toEqual(ActivityRecordInvalid.make({ reason: "id-mismatch" }))
       })

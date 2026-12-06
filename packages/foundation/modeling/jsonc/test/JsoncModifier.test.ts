@@ -474,7 +474,8 @@ describe("JsoncModifier", () => {
   })
 
   describe("tabSize", () => {
-    const width = (tabSize: number, insertSpaces = true) => ({ formattingOptions: { tabSize, insertSpaces } })
+    const widthWith = (tabSize: number, insertSpaces: boolean) => ({ formattingOptions: { tabSize, insertSpaces } })
+    const width = (tabSize: number) => widthWith(tabSize, true)
     const contents = (edits: ReadonlyArray<JsoncEdit>): ReadonlyArray<string> => A.map(edits, (edit) => edit.content)
     const isModifyOptions = S.is(JsoncModifyOptions)
 
@@ -505,7 +506,7 @@ describe("JsoncModifier", () => {
       "ignores the width when indenting with tabs",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, JsoncModificationError | JsoncStringifyError> {
         for (const tabSize of [-2, -1, 1.5]) {
-          const modify38 = yield* JsoncModifier.modify("{}", ["a"], 1, width(tabSize, false))
+          const modify38 = yield* JsoncModifier.modify("{}", ["a"], 1, widthWith(tabSize, false))
           assert.deepStrictEqual(contents(modify38), ['\n\t"a": 1\n'])
         }
       })

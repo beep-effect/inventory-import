@@ -33,7 +33,30 @@ const isLineBreakAt = (text: string, offset: number): boolean => {
  * @category getters
  */
 export const lineSpan: {
+  /**
+   * Data-first: the text, then the span to widen.
+   *
+   * **Example** (Widen a span in place)
+   *
+   * ```ts
+   * import { lineSpan } from "./lines.ts"
+   *
+   * lineSpan("a\nbcd\ne", 3, 4) // => [2, 5]
+   * ```
+   */
   (text: string, start: number, end: number): readonly [number, number]
+  /**
+   * Data-last: the span first, for a pipe.
+   *
+   * **Example** (Widen a span in a pipe)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import { lineSpan } from "./lines.ts"
+   *
+   * pipe("a\nbcd\ne", lineSpan(3, 4)) // => [2, 5]
+   * ```
+   */
   (start: number, end: number): (text: string) => readonly [number, number]
 } = dual(3, (text: string, start: number, end: number): readonly [number, number] => {
   let from = start

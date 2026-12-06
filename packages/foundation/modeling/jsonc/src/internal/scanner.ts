@@ -21,6 +21,8 @@ import { accumulation } from "./accumulation.ts"
 import { $I } from "./identity.ts"
 
 /**
+ * Token kinds produced by the JSONC scanner.
+ *
  * **Details**
  *
  * `Trivia` is a run of whitespace, `LineBreak` one line terminator (`\r\n`
@@ -66,9 +68,11 @@ export const SyntaxKind = LiteralKit([
 export type SyntaxKind = typeof SyntaxKind.Type
 
 /**
- * Scanner-level lexical error codes attached to the current token.
+ * Lexical error codes the JSONC scanner attaches to a token.
  *
  * **Details**
+ *
+ * Scanner-level lexical error codes attached to the current token.
  *
  * `None` marks a clean token. The parser maps every other code to a public
  * `JsoncParseErrorCode` through `scanErrorToCode`.
@@ -112,7 +116,7 @@ export type ScanError = typeof ScanError.Type
  * the first `scan` the token is `Unknown` at offset zero.
  *
  * @see {@link createScanner} for the constructor.
- * @category services
+ * @category models
  */
 export interface Scanner {
   /** Return the current token's {@link SyntaxKind} without advancing. */
@@ -229,7 +233,30 @@ const punctuationKind = (ch: number): SyntaxKind => punctuationKindPrecomputedPe
  * @category constructors
  */
 export const createScanner: {
+  /**
+   * Data-last: whether to skip trivia, for a pipe.
+   *
+   * **Example** (Scan a document in a pipe)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import { createScanner } from "./scanner.ts"
+   *
+   * pipe(" [1]", createScanner(false)).scan() // => "Trivia"
+   * ```
+   */
   (ignoreTrivia?: boolean): (text: string) => Scanner
+  /**
+   * Data-first: the text, then whether to skip trivia.
+   *
+   * **Example** (Scan a document)
+   *
+   * ```ts
+   * import { createScanner } from "./scanner.ts"
+   *
+   * createScanner("[1]", true).scan() // => "OpenBracket"
+   * ```
+   */
   (text: string, ignoreTrivia?: boolean): Scanner
 } = dual(
   (args) => P.isString(args[0]),

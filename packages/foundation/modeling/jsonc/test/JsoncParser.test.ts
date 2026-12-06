@@ -19,10 +19,12 @@ import {
 } from "../src/internal/parser.ts"
 
 const flags = ParseFlags.make({})
-const codes = (text: string, options = flags): ReadonlyArray<string> =>
+const codesWith = (text: string, options: ParseFlags): ReadonlyArray<string> =>
   A.map(parseValue(text, options).errors, (e) => e.code)
-const treeCodes = (text: string, options = flags): ReadonlyArray<string> =>
+const codes = (text: string): ReadonlyArray<string> => codesWith(text, flags)
+const treeCodesWith = (text: string, options: ParseFlags): ReadonlyArray<string> =>
   A.map(parseTree(text, options).errors, (e) => e.code)
+const treeCodes = (text: string): ReadonlyArray<string> => treeCodesWith(text, flags)
 const deep = (depth: number): string => `${Str.repeat(depth)("[")}1${Str.repeat(depth)("]")}`
 
 describe("internal/parser", () => {
@@ -96,8 +98,8 @@ describe("internal/parser", () => {
 
     it("rejects a trailing comma when allowTrailingComma is off", () => {
       const strict = ParseFlags.make({ allowTrailingComma: false })
-      assert.deepStrictEqual(codes("[1,]", strict), ["ValueExpected"])
-      assert.deepStrictEqual(codes('{"a":1,}', strict), ["PropertyNameExpected"])
+      assert.deepStrictEqual(codesWith("[1,]", strict), ["ValueExpected"])
+      assert.deepStrictEqual(codesWith('{"a":1,}', strict), ["PropertyNameExpected"])
       assert.deepStrictEqual(codes("[1,]"), [])
     })
 
@@ -155,8 +157,8 @@ describe("internal/parser", () => {
     it("rejects comments only when disallowComments is set", () => {
       const strict = ParseFlags.make({ disallowComments: true })
       assert.deepStrictEqual(codes("1 // c"), [])
-      assert.deepStrictEqual(codes("1 // c", strict), ["InvalidCommentToken"])
-      assert.deepStrictEqual(codes("/* a */ 1 /* b */", strict), ["InvalidCommentToken", "InvalidCommentToken"])
+      assert.deepStrictEqual(codesWith("1 // c", strict), ["InvalidCommentToken"])
+      assert.deepStrictEqual(codesWith("/* a */ 1 /* b */", strict), ["InvalidCommentToken", "InvalidCommentToken"])
     })
 
     it("caps nesting with one deduplicated NestingDepthExceeded error and a bounded placeholder", () => {
@@ -182,7 +184,7 @@ describe("internal/parser", () => {
     it("builds leaves for every scalar kind with tight spans", () => {
       const root = O.getOrThrow(parseTree('[1, "s", true, false, null]', flags).root)
       assert.deepStrictEqual(
-        A.map(root.children ?? [], (child) => [child.type, child.value, child.length]),
+        A.map(O.fromUndefinedOr(root.children).pipe(O.getOrThrow), (child) => [child.type, child.value, child.length]),
         [
           ["number", 1, 1],
           ["string", "s", 3],
@@ -200,8 +202,8 @@ describe("internal/parser", () => {
       assert.deepStrictEqual(treeCodes("[1"), ["CloseBracketExpected"])
       assert.deepStrictEqual(treeCodes('{"a":1'), ["CloseBraceExpected"])
       assert.deepStrictEqual(treeCodes("[@]"), ["InvalidCharacter", "ValueExpected"])
-      assert.deepStrictEqual(treeCodes("[1,]", ParseFlags.make({ allowTrailingComma: false })), ["ValueExpected"])
-      assert.deepStrictEqual(treeCodes('{"a":1,}', ParseFlags.make({ allowTrailingComma: false })), [
+      assert.deepStrictEqual(treeCodesWith("[1,]", ParseFlags.make({ allowTrailingComma: false })), ["ValueExpected"])
+      assert.deepStrictEqual(treeCodesWith('{"a":1,}', ParseFlags.make({ allowTrailingComma: false })), [
         "PropertyNameExpected"
       ])
     })

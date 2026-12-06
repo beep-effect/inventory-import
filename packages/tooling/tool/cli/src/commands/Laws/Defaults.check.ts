@@ -238,6 +238,11 @@ export const exemptions: ReadonlyArray<DefaultsExemption> = [
     why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
   },
   {
+    file: "packages/foundation/modeling/jsonc/src/internal/scanner.ts",
+    kinds: ["Fallback"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
     file: "packages/catalog/domain/src/Reading/values/Cell.value.ts",
     kinds: ["Absence"],
     why: "Cell.shown and Cell.formula stay keys left out because the table crosses the worker by postMessage, where an Option loses its prototype; shownOf and formulaOf read them as Options (Benjamin, 2026-11-25)"

@@ -25,12 +25,16 @@ import { defect } from "@beep/utils/Defect"
 import { $I } from "./internal/identity.ts"
 
 /**
- * A range within a JSONC document, expressed as a zero-based character
- * `offset` and a `length` in UTF-16 code units.
+ * A character span inside a JSONC document.
  *
  * **When to use**
  *
  * Use with `JsoncFormatter.format` to restrict formatting to a region.
+ *
+ * **Details**
+ *
+ * A range within a JSONC document, expressed as a zero-based character `offset` and a `length` in UTF-16 code
+ * units.
  *
  * **Example** (Describe the first four characters)
  *
@@ -56,10 +60,12 @@ export class JsoncRange extends S.Opaque<JsoncRange, { readonly brand: unique sy
 ) {}
 
 /**
- * Options controlling JSONC formatting. Every field has a schema default, so
- * `JsoncFormattingOptions.make({})` is the canonical style.
+ * Indentation, line-ending and line-preservation settings for JSONC formatting.
  *
  * **Details**
+ *
+ * Options controlling JSONC formatting. Every field has a schema default, so `JsoncFormattingOptions.make({})` is
+ * the canonical style.
  *
  * - `tabSize`: indent width in columns when `insertSpaces` is `true`. Defaults
  *   to `2`. Any finite number is accepted: a fractional width is truncated
@@ -135,9 +141,11 @@ export const JsoncFormattingOptionsLike = S.toEncoded(JsoncFormattingOptions)
 export type JsoncFormattingOptionsLike = typeof JsoncFormattingOptionsLike.Type
 
 /**
- * Raised by {@link JsoncEdit.applyAllResult} when two edits overlap.
+ * Two edits passed to JsoncEdit.applyAll overlap.
  *
  * **Details**
+ *
+ * Raised by {@link JsoncEdit.applyAllResult} when two edits overlap.
  *
  * Overlapping edits are a programmer error: neither `JsoncFormatter` nor
  * `JsoncModifier` ever produces them. `lower` and `upper` carry the offsets of
@@ -174,8 +182,9 @@ export class JsoncEditOverlapError extends S.TaggedError<JsoncEditOverlapError, 
    *
    * ```ts
    * import { JsoncEditOverlapError } from "@beep/jsonc/JsoncEdit"
+   * import * as Str from "effect/String"
    *
-   * JsoncEditOverlapError.make({ lower: 0, upper: 2 }).message.endsWith("offsets 0 and 2") // => true
+   * Str.endsWith("offsets 0 and 2")(JsoncEditOverlapError.make({ lower: 0, upper: 2 }).message) // => true
    * ```
    */
   override get message(): string {
@@ -191,8 +200,12 @@ const byOffsetThenLengthDescendingLikeJsoncParserApplyEdits = Order.flip(
 )
 
 /**
- * A non-mutating text edit: replace the span `[offset, offset + length)` with
- * `content`. Set `length` to `0` to insert and `content` to `""` to delete.
+ * A replacement of one character span with new content.
+ *
+ * **Details**
+ *
+ * A non-mutating text edit: replace the span `[offset, offset + length)` with `content`. Set `length` to `0` to
+ * insert and `content` to `""` to delete.
  *
  * **Example** (Apply a single replacement)
  *
@@ -242,7 +255,32 @@ export class JsoncEdit extends S.Opaque<JsoncEdit, { readonly brand: unique symb
    * ```
    */
   static readonly applyAllResult: {
+    /**
+     * Data-first: the text, then the edits.
+     *
+     * **Example** (Apply edits)
+     *
+     * ```ts
+     * import * as Result from "effect/Result"
+     * import { JsoncEdit } from "@beep/jsonc/JsoncEdit"
+     *
+     * Result.getOrThrow(JsoncEdit.applyAllResult("abc", [JsoncEdit.make({ offset: 1, length: 1, content: "X" })])) // => "aXc"
+     * ```
+     */
     (text: string, edits: ReadonlyArray<JsoncEdit>): Result.Result<string, JsoncEditOverlapError>
+    /**
+     * Data-last: the edits first, for a pipe.
+     *
+     * **Example** (Apply edits in a pipe)
+     *
+     * ```ts
+     * import { pipe } from "effect/Function"
+     * import * as Result from "effect/Result"
+     * import { JsoncEdit } from "@beep/jsonc/JsoncEdit"
+     *
+     * Result.getOrThrow(pipe("abc", JsoncEdit.applyAllResult([JsoncEdit.make({ offset: 0, length: 0, content: "_" })]))) // => "_abc"
+     * ```
+     */
     (edits: ReadonlyArray<JsoncEdit>): (text: string) => Result.Result<string, JsoncEditOverlapError>
   } = dual(2, (text: string, edits: ReadonlyArray<JsoncEdit>): Result.Result<string, JsoncEditOverlapError> => {
     const sorted = A.sort(edits, byOffsetThenLengthDescendingLikeJsoncParserApplyEdits)
@@ -288,7 +326,30 @@ export class JsoncEdit extends S.Opaque<JsoncEdit, { readonly brand: unique symb
    * ```
    */
   static readonly applyAll: {
+    /**
+     * Data-first: the text, then the edits.
+     *
+     * **Example** (Apply edits)
+     *
+     * ```ts
+     * import { JsoncEdit } from "@beep/jsonc/JsoncEdit"
+     *
+     * JsoncEdit.applyAll("abc", [JsoncEdit.make({ offset: 2, length: 1, content: "Z" })]) // => "abZ"
+     * ```
+     */
     (text: string, edits: ReadonlyArray<JsoncEdit>): string
+    /**
+     * Data-last: the edits first, for a pipe.
+     *
+     * **Example** (Apply edits in a pipe)
+     *
+     * ```ts
+     * import { pipe } from "effect/Function"
+     * import { JsoncEdit } from "@beep/jsonc/JsoncEdit"
+     *
+     * pipe("abc", JsoncEdit.applyAll([JsoncEdit.make({ offset: 3, length: 0, content: "!" })])) // => "abc!"
+     * ```
+     */
     (edits: ReadonlyArray<JsoncEdit>): (text: string) => string
   } = dual(2, (text: string, edits: ReadonlyArray<JsoncEdit>): string =>
     Result.match(JsoncEdit.applyAllResult(text, edits), { onFailure: defect, onSuccess: identity })

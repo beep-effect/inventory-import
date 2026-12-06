@@ -3,7 +3,7 @@ import { assertFailure, assertNone, assertSome, assertSuccess } from "@effect/vi
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Equal from "effect/Equal"
-import { constant, identity } from "effect/Function"
+import { identity } from "effect/Function"
 import * as Hash from "effect/Hash"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
@@ -183,7 +183,7 @@ describe("JsoncNode", () => {
     it("finds the innermost node at an offset and its path", () => {
       const text = '{ "a": { "b": 42 } }'
       const root = tree(text)
-      const offset = O.getOrElse(Str.indexOf("42")(text), constant(-1))
+      const offset = O.getOrThrow(Str.indexOf("42")(text))
       assertSome(
         O.map(root.findAtOffset(offset), (node) => node.type),
         "number"
@@ -201,13 +201,13 @@ describe("JsoncNode", () => {
       const text = '{ "a": 1 , "b": [1 , 2] }'
       const root = tree(text)
       assertSome(
-        O.map(root.findAtOffset(O.getOrElse(Str.indexOf(",")(text), constant(-1))), (node) => node.type),
+        O.map(root.findAtOffset(O.getOrThrow(Str.indexOf(",")(text))), (node) => node.type),
         "object"
       )
-      assertSome(root.pathAt(O.getOrElse(Str.indexOf(",")(text), constant(-1))), [])
-      assertSome(root.pathAt(O.getOrElse(Str.lastIndexOf(",")(text), constant(-1))), ["b"])
-      assertSome(root.pathAt(O.getOrElse(Str.indexOf('"a"')(text), constant(-1))), ["a"])
-      assertSome(root.pathAt(O.getOrElse(Str.indexOf("2")(text), constant(-1))), ["b", 1])
+      assertSome(root.pathAt(O.getOrThrow(Str.indexOf(",")(text))), [])
+      assertSome(root.pathAt(O.getOrThrow(Str.lastIndexOf(",")(text))), ["b"])
+      assertSome(root.pathAt(O.getOrThrow(Str.indexOf('"a"')(text))), ["a"])
+      assertSome(root.pathAt(O.getOrThrow(Str.indexOf("2")(text))), ["b", 1])
     })
 
     it("ignores non-property children of an object and resolves within a property node", () => {
@@ -377,21 +377,15 @@ describe("JsoncNode", () => {
   describe("offset discipline", () => {
     it("node spans never swallow trailing whitespace or comments", () => {
       const text = '{ "a": 1   // trailing\n}'
-      const valueNode = tree(text).children?.[0]?.children?.[1]
-      assert.strictEqual(
-        Str.substring(valueNode?.offset ?? 0, (valueNode?.offset ?? 0) + (valueNode?.length ?? 0))(text),
-        "1"
-      )
+      const valueNode = O.getOrThrow(tree(text).find(["a"]))
+      assert.strictEqual(Str.substring(valueNode.offset, valueNode.offset + valueNode.length)(text), "1")
     })
 
     it("string value spans stop at the closing quote and array spans at the bracket", () => {
       const text = '[ "hello"  , 2 ]   '
       const root = tree(text)
-      const first = root.children?.[0]
-      assert.strictEqual(
-        Str.substring(first?.offset ?? 0, (first?.offset ?? 0) + (first?.length ?? 0))(text),
-        '"hello"'
-      )
+      const first = O.getOrThrow(root.find([0]))
+      assert.strictEqual(Str.substring(first.offset, first.offset + first.length)(text), '"hello"')
       assert.strictEqual(Str.substring(root.offset, root.offset + root.length)(text), '[ "hello"  , 2 ]')
     })
   })

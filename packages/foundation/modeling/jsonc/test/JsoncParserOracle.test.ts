@@ -9,6 +9,7 @@ import { assert, describe, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
@@ -72,7 +73,13 @@ const oracleFormat = (text: string, options: jsoncParser.FormattingOptions, rang
   triples(jsoncParser.format(text, range, options))
 
 const kitFormat = (text: string, options: jsoncParser.FormattingOptions, range?: jsoncParser.Range) =>
-  triples(JsoncFormatter.format(text, range === undefined ? undefined : JsoncRange.make(range), options))
+  O.fromUndefinedOr(range).pipe(
+    O.match({
+      onNone: () => JsoncFormatter.format(text, undefined, options),
+      onSome: (given) => JsoncFormatter.format(text, JsoncRange.make(given), options)
+    }),
+    triples
+  )
 
 const oracleModify = (
   text: string,
@@ -176,7 +183,10 @@ describe("jsonc-parser oracle: the formatter and the formatted modifier match js
         const oracle = oracleModify(document, path, value, {
           formattingOptions: formatting,
           ...(options.isArrayInsertion === true ? { isArrayInsertion: true } : {}),
-          ...(options.insertionIndex === undefined ? {} : { getInsertionIndex: () => options.insertionIndex ?? 0 })
+          ...O.match(O.fromUndefinedOr(options.insertionIndex), {
+            onNone: () => ({}),
+            onSome: (index) => ({ getInsertionIndex: () => index })
+          })
         })
         const throws = Result.mapError(() => "throws")
         assert.deepStrictEqual(throws(kitModify(document, path, value, options)), throws(oracle))

@@ -27,12 +27,16 @@ import type { PreimageMintError } from "./Mint.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
- * How an attributed run ended: `completed` on success, `failed` on a typed
- * failure. A defect or an interruption records no activity.
+ * How an attributed activity run ended.
+ *
+ * **Details**
+ *
+ * How an attributed run ended: `completed` on success, `failed` on a typed failure. A defect or an interruption
+ * records no activity.
  *
  * **Example** (Check an outcome)
  *
- * ```ts import.meta.vitest name="Check an outcome"
+ * ```ts
  * import { ActivityOutcome } from "@beep/jsonc/ActivityRecord"
  *
  * ActivityOutcome.is.failed("failed") // => true
@@ -47,10 +51,12 @@ export const ActivityOutcome = LiteralKit(["completed", "failed"]).pipe(
 export type ActivityOutcome = typeof ActivityOutcome.Type
 
 /**
- * One `prov:Activity`: the id minted from its start, the start-time facts,
- * what it generated, when it ended and how.
+ * The completed record of one activity run.
  *
  * **Details**
+ *
+ * One `prov:Activity`: the id minted from its start, the start-time facts, what it generated, when it ended and
+ * how.
  *
  * The record never ends before it starts, and a failed run generated nothing.
  *
@@ -60,6 +66,7 @@ export type ActivityOutcome = typeof ActivityOutcome.Type
  * import * as DateTime from "effect/DateTime"
  * import * as HashSet from "effect/HashSet"
  * import * as O from "effect/Option"
+ * import * as Str from "effect/String"
  * import { IRI } from "@beep/iri/Iri"
  * import { ActivityId, ContentHash } from "@beep/schema/ContentHash"
  * import { ActivityPin, ActivityStart } from "@beep/jsonc/ActivityStart"
@@ -73,7 +80,7 @@ export type ActivityOutcome = typeof ActivityOutcome.Type
  *   started: DateTime.makeUnsafe(0),
  * })
  * const record = ActivityRecord.make({
- *   id: ActivityId.make(ContentHash.make(`sha256:${"0".repeat(64)}`)),
+ *   id: ActivityId.make(ContentHash.make(`sha256:${Str.repeat(64)("0")}`)),
  *   start,
  *   generated: HashSet.empty(),
  *   ended: DateTime.makeUnsafe(5),
@@ -117,17 +124,21 @@ export class ActivityRecord extends S.Opaque<ActivityRecord, { readonly brand: u
 ) {}
 
 /**
+ * Why an activity record failed verification.
+ *
+ * **Details**
+ *
  * Why {@link verifyActivityRecord} refused a record.
  *
  * **Example** (Check a refusal reason)
  *
- * ```ts import.meta.vitest name="Check a refusal reason"
+ * ```ts
  * import { ActivityRecordInvalidReason } from "@beep/jsonc/ActivityRecord"
  *
  * ActivityRecordInvalidReason.is["id-mismatch"]("id-mismatch") // => true
  * ```
  *
- * @category errors
+ * @category models
  */
 export const ActivityRecordInvalidReason = LiteralKit(["id-mismatch"]).pipe(
   $I.annotate("ActivityRecordInvalidReason", { description: "Why an activity record failed verification." })
@@ -136,9 +147,11 @@ export const ActivityRecordInvalidReason = LiteralKit(["id-mismatch"]).pipe(
 export type ActivityRecordInvalidReason = typeof ActivityRecordInvalidReason.Type
 
 /**
+ * An activity record whose id does not match its start.
+ *
  * **Example** (Build a refusal)
  *
- * ```ts import.meta.vitest name="Build a refusal"
+ * ```ts
  * import { ActivityRecordInvalid } from "@beep/jsonc/ActivityRecord"
  *
  * ActivityRecordInvalid.make({ reason: "id-mismatch" }).reason // => "id-mismatch"
@@ -163,16 +176,39 @@ export class ActivityRecordInvalid extends S.TaggedError<ActivityRecordInvalid, 
  *
  * ```ts
  * import * as Digest from "effect/crypto/Digest"
+ * import * as DateTime from "effect/DateTime"
  * import * as Effect from "effect/Effect"
- * import { verifyActivityRecord, type ActivityRecord } from "@beep/jsonc/ActivityRecord"
+ * import * as HashSet from "effect/HashSet"
+ * import * as O from "effect/Option"
+ * import { IRI } from "@beep/iri/Iri"
+ * import { ActivityRecord, verifyActivityRecord } from "@beep/jsonc/ActivityRecord"
+ * import { ActivityPin, ActivityStart, mintActivityId } from "@beep/jsonc/ActivityStart"
  *
- * const check = (record: ActivityRecord) =>
- *   verifyActivityRecord(record).pipe(Effect.provide(Digest.layerWebCrypto))
+ * const start = ActivityStart.make({
+ *   operation: IRI.make("https://example.org/ops/extract"),
+ *   pin: ActivityPin.cases.Engine.make({ engine: "langextract", edition: "1.0.0" }),
+ *   promptDigest: O.none(),
+ *   used: HashSet.empty(),
+ *   started: DateTime.makeUnsafe(0),
+ * })
  *
- * console.log(check)
+ * const program = Effect.gen(function* () {
+ *   const id = yield* mintActivityId(start)
+ *   const record = ActivityRecord.make({
+ *     id,
+ *     start,
+ *     generated: HashSet.empty(),
+ *     ended: DateTime.makeUnsafe(5),
+ *     outcome: "completed",
+ *   })
+ *   return yield* verifyActivityRecord(record)
+ * })
+ *
+ * const verified = await Effect.runPromise(program.pipe(Effect.provide(Digest.layerWebCrypto)))
+ * verified.outcome // => "completed"
  * ```
  *
- * @category validation
+ * @category predicates
  */
 export const verifyActivityRecord = Effect.fn("ActivityRecord.verify")(function* (
   record: ActivityRecord

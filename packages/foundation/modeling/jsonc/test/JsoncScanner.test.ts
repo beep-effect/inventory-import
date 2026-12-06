@@ -14,8 +14,7 @@ const tokens = (scanner: Scanner): ReadonlyArray<readonly [SyntaxKind, string, S
   return out
 }
 
-const kinds = (text: string, ignoreTrivia = false): ReadonlyArray<SyntaxKind> =>
-  A.map(tokens(createScanner(text, ignoreTrivia)), ([kind]) => kind)
+const kinds = (text: string): ReadonlyArray<SyntaxKind> => A.map(tokens(createScanner(text, false)), ([kind]) => kind)
 
 const single = (text: string): readonly [SyntaxKind, string, ScanError] => {
   const scanner = createScanner(text)

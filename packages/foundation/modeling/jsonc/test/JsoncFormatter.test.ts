@@ -160,8 +160,9 @@ describe("JsoncFormatter", () => {
   })
 
   describe("tabSize", () => {
-    const format = (text: string, tabSize: number, insertSpaces = true): string =>
+    const formatWith = (text: string, tabSize: number, insertSpaces: boolean): string =>
       JsoncFormatter.formatToString(text, undefined, { tabSize, insertSpaces })
+    const format = (text: string, tabSize: number): string => formatWith(text, tabSize, true)
     const isOptionsLike = S.is(JsoncFormattingOptionsLike)
 
     it("accepts a fractional width, truncated toward zero", () => {
@@ -180,7 +181,7 @@ describe("JsoncFormatter", () => {
 
     it("ignores the width when indenting with tabs", () => {
       for (const tabSize of [-2, -1, 1.5]) {
-        assert.strictEqual(format('{"a":[1]}', tabSize, false), '{\n\t"a": [\n\t\t1\n\t]\n}')
+        assert.strictEqual(formatWith('{"a":[1]}', tabSize, false), '{\n\t"a": [\n\t\t1\n\t]\n}')
       }
     })
 

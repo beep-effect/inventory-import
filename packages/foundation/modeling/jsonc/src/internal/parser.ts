@@ -25,8 +25,12 @@ import type { SkipCursor } from "./skip.ts"
 import { skipBalancedValue } from "./skip.ts"
 
 /**
- * The parse-error code vocabulary shared by the parser, the visitor and the
- * public `JsoncParseErrorCode` kit the facade derives from it.
+ * Parse-error codes the recovering JSONC parser can report.
+ *
+ * **Details**
+ *
+ * The parse-error code vocabulary shared by the parser, the visitor and the public `JsoncParseErrorCode` kit the
+ * facade derives from it.
  *
  * **Example** (Guard a code with the kit)
  *
@@ -66,8 +70,12 @@ export const ParseCode = LiteralKit([
 export type ParseCode = typeof ParseCode.Type
 
 /**
- * One recovered parse error as the parser records it: the code plus the
- * offending token's span. The facade adds `line`/`character`.
+ * A parse error with its token span, before line and character are derived.
+ *
+ * **Details**
+ *
+ * One recovered parse error as the parser records it: the code plus the offending token's span. The facade adds
+ * `line`/`character`.
  *
  * **Example** (Construct a raw error record)
  *
@@ -94,8 +102,12 @@ export class RawParseError extends S.Opaque<RawParseError, { readonly brand: uni
 ) {}
 
 /**
- * Resolved parse flags, every field present. The facade decodes its public
- * `JsoncParseOptions` into this shape before calling the parser.
+ * Resolved parser behaviour flags with every field present.
+ *
+ * **Details**
+ *
+ * Resolved parse flags, every field present. The facade decodes its public `JsoncParseOptions` into this shape
+ * before calling the parser.
  *
  * **Example** (Construct the JSONC defaults)
  *
@@ -123,6 +135,10 @@ export class ParseFlags extends S.Opaque<ParseFlags, { readonly brand: unique sy
 ) {}
 
 /**
+ * A recovered plain value together with every parse error encountered.
+ *
+ * **Details**
+ *
  * Value-mode recovery result: the recovered value plus every error met.
  *
  * **Example** (Inspect a value-mode result)
@@ -150,8 +166,11 @@ export class ParseValueResult extends S.Opaque<ParseValueResult, { readonly bran
 ) {}
 
 /**
- * Tree-mode recovery result: the root node, absent for empty input, plus every
- * error met.
+ * A recovered AST root, absent for empty input, together with every parse error encountered.
+ *
+ * **Details**
+ *
+ * Tree-mode recovery result: the root node, absent for empty input, plus every error met.
  *
  * **Example** (Inspect a tree-mode result)
  *
@@ -189,6 +208,7 @@ export class ParseTreeResult extends S.Opaque<ParseTreeResult, { readonly brand:
  * **Example** (Translate scanner codes)
  *
  * ```ts
+ * import * as O from "effect/Option"
  * import { scanErrorToCode } from "./parser.ts"
  *
  * scanErrorToCode("UnexpectedEndOfNumber") // => O.some("InvalidNumberFormat")
@@ -558,17 +578,41 @@ const run: {
  *
  * ```ts
  * import { ParseFlags, parseValue } from "./parser.ts"
+ * import * as A from "effect/Array"
  *
  * const { value, errors } = parseValue('{ "a": 1 "b": 2 }', ParseFlags.make({}))
  *
  * value // => { a: 1, b: 2 }
- * errors.map((e) => e.code) // => ["CommaExpected"]
+ * A.map(errors, (e) => e.code) // => ["CommaExpected"]
  * ```
  *
  * @category converting
  */
 export const parseValue: {
+  /**
+   * Data-first: the text, then the flags.
+   *
+   * **Example** (Parse a value)
+   *
+   * ```ts
+   * import { ParseFlags, parseValue } from "./parser.ts"
+   *
+   * parseValue("[1, 2]", ParseFlags.make({})).value // => [1, 2]
+   * ```
+   */
   (text: string, flags: ParseFlags): ParseValueResult
+  /**
+   * Data-last: the flags first, for a pipe.
+   *
+   * **Example** (Parse a value in a pipe)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import { ParseFlags, parseValue } from "./parser.ts"
+   *
+   * pipe("[1, 2]", parseValue(ParseFlags.make({}))).value // => [1, 2]
+   * ```
+   */
   (flags: ParseFlags): (text: string) => ParseValueResult
 } = dual(2, (text: string, flags: ParseFlags): ParseValueResult => {
   const { value, errors } = run(text, flags, false)
@@ -602,7 +646,32 @@ export const parseValue: {
  * @category converting
  */
 export const parseTree: {
+  /**
+   * Data-first: the text, then the flags.
+   *
+   * **Example** (Parse a tree)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import { ParseFlags, parseTree } from "./parser.ts"
+   *
+   * A.length(parseTree("[1,]", ParseFlags.make({})).errors) // => 0
+   * ```
+   */
   (text: string, flags: ParseFlags): ParseTreeResult
+  /**
+   * Data-last: the flags first, for a pipe.
+   *
+   * **Example** (Parse a tree in a pipe)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import { pipe } from "effect/Function"
+   * import { ParseFlags, parseTree } from "./parser.ts"
+   *
+   * A.length(pipe("[1,]", parseTree(ParseFlags.make({ allowTrailingComma: false }))).errors) // => 1
+   * ```
+   */
   (flags: ParseFlags): (text: string) => ParseTreeResult
 } = dual(2, (text: string, flags: ParseFlags): ParseTreeResult => {
   const { root, errors } = run(text, flags, true)

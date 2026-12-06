@@ -36,6 +36,8 @@ import { skipBalancedValue } from "./internal/skip.ts"
 const Span = { offset: S.Finite, length: S.Finite }
 
 /**
+ * One event of a JSONC document walk: structure, values, separators, comments or recovered errors.
+ *
  * **Details**
  *
  * Every variant carries `offset` and `length`; `ObjectBegin`, `ArrayBegin`,
@@ -121,6 +123,7 @@ export abstract class JsoncVisitor {
    * import * as Effect from "effect/Effect"
    * import * as Stream from "effect/Stream"
    * import { JsoncVisitor, JsoncVisitorEvent } from "@beep/jsonc/JsoncVisitor"
+   * import * as A from "effect/Array"
    *
    * const first = JsoncVisitor.visit('{ "a": 1, "b": 2 }').pipe(
    *   Stream.filter(JsoncVisitorEvent.guards.LiteralValue),
@@ -128,11 +131,42 @@ export abstract class JsoncVisitor {
    *   Stream.runCollect
    * )
    *
-   * Effect.runSync(first).map((event) => event.value) // => [1]
+   * first.pipe(Effect.runSync, A.map((event) => event.value)) // => [1]
    * ```
    */
   static readonly visit: {
+    /**
+     * Data-first: the text, then the options.
+     *
+     * **Example** (Count the events)
+     *
+     * ```ts
+     * import * as A from "effect/Array"
+     * import * as Effect from "effect/Effect"
+     * import * as Stream from "effect/Stream"
+     * import { JsoncParseOptions } from "@beep/jsonc/Jsonc"
+     * import { JsoncVisitor } from "@beep/jsonc/JsoncVisitor"
+     *
+     * JsoncVisitor.visit("[1]", JsoncParseOptions.make({})).pipe(Stream.runCollect, Effect.runSync, A.length) > 0 // => true
+     * ```
+     */
     (text: string, options?: JsoncParseOptions): Stream.Stream<JsoncVisitorEvent>
+    /**
+     * Data-last: the options first, for a pipe.
+     *
+     * **Example** (Count the events in a pipe)
+     *
+     * ```ts
+     * import * as A from "effect/Array"
+     * import * as Effect from "effect/Effect"
+     * import { pipe } from "effect/Function"
+     * import * as Stream from "effect/Stream"
+     * import { JsoncParseOptions } from "@beep/jsonc/Jsonc"
+     * import { JsoncVisitor } from "@beep/jsonc/JsoncVisitor"
+     *
+     * pipe("[1]", JsoncVisitor.visit(JsoncParseOptions.make({})), Stream.runCollect, Effect.runSync, A.length) > 0 // => true
+     * ```
+     */
     (options?: JsoncParseOptions): (text: string) => Stream.Stream<JsoncVisitorEvent>
   } = dual(
     (args) => P.isString(args[0]),

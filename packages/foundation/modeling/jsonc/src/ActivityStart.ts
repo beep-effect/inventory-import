@@ -1,6 +1,6 @@
 /**
  * The facts of a `prov:Activity` run known when it starts, and the
- * `activity/v1` preimage that mints its {@link ActivityId} from exactly those
+ * `activity/v1` preimage that mints its `ActivityId` from exactly those
  * facts.
  *
  * **Details**
@@ -28,8 +28,11 @@ import { definePreimage } from "./Mint.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
- * The agent or engine a run was associated with: a model and its version, or
- * an engine and its edition.
+ * The model pin or engine edition an activity run was associated with.
+ *
+ * **Details**
+ *
+ * The agent or engine a run was associated with: a model and its version, or an engine and its edition.
  *
  * **Example** (Pin a model run)
  *
@@ -64,10 +67,11 @@ export type ActivityPin = typeof ActivityPin.Type
  * ```ts
  * import * as S from "effect/Schema"
  * import { ActivityStartFields } from "@beep/jsonc/ActivityStart"
+ * import * as R from "effect/Record"
  *
  * const Activity = S.Struct({ ...ActivityStartFields, ended: S.DateTimeUtcFromMillis })
  *
- * Object.keys(Activity.fields).length // => 6
+ * R.keys(Activity.fields).length // => 6
  * ```
  *
  * @category models
@@ -84,6 +88,10 @@ export const ActivityStartFields = {
 }
 
 /**
+ * The start-time facts of one activity run.
+ *
+ * **Details**
+ *
  * What is known when one activity run starts.
  *
  * **Example** (Record a run start)
@@ -188,6 +196,7 @@ const toPreimage = (start: ActivityStartView): typeof ActivityPreimage.schema.Ty
  * import * as O from "effect/Option"
  * import { IRI } from "@beep/iri/Iri"
  * import { ActivityPin, ActivityStart, mintActivityId } from "@beep/jsonc/ActivityStart"
+ * import * as Str from "effect/String"
  *
  * const start = ActivityStart.make({
  *   operation: IRI.make("https://example.org/ops/extract"),
@@ -197,7 +206,8 @@ const toPreimage = (start: ActivityStartView): typeof ActivityPreimage.schema.Ty
  *   started: DateTime.makeUnsafe(0),
  * })
  *
- * Effect.runPromise(mintActivityId(start).pipe(Effect.provide(Digest.layerWebCrypto))).then(console.log)
+ * const id = await Effect.runPromise(mintActivityId(start).pipe(Effect.provide(Digest.layerWebCrypto)))
+ * Str.startsWith("sha256:")(id) // => true
  * ```
  *
  * @category constructors

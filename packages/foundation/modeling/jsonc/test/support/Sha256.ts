@@ -1,3 +1,4 @@
+import * as O from "effect/Option"
 import * as Str from "effect/String"
 
 const K = Uint32Array.of(
@@ -80,7 +81,7 @@ const INITIAL = Uint32Array.of(
 
 const rotr = (value: number, bits: number): number => (value >>> bits) | (value << (32 - bits))
 
-const at = (words: Uint32Array, index: number): number => words[index] ?? 0
+const at = (words: Uint32Array, index: number): number => O.getOrThrow(O.fromUndefinedOr(words[index]))
 
 const padWith0x80ZerosAndBigEndianBitLength = (bytes: Uint8Array): DataView => {
   const bitLength = bytes.length * 8

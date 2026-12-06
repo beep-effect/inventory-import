@@ -20,8 +20,11 @@ import type { SkipCursor } from "./skip.ts"
 import { skipBalancedValue } from "./skip.ts"
 
 /**
- * The container kind a path segment addresses: a string key enters an object,
- * a number enters an array.
+ * The JSONC container kind a path segment addresses.
+ *
+ * **Details**
+ *
+ * The container kind a path segment addresses: a string key enters an object, a number enters an array.
  *
  * **Example** (Guard a container kind)
  *
@@ -41,9 +44,12 @@ export const NavigateContainer = LiteralKit(["object", "array"]).pipe(
 export type NavigateContainer = typeof NavigateContainer.Type
 
 /**
- * Structural outcomes of locating a path in the original JSONC text.
+ * Where a JSONC path resolves in the source text: a located value, an insertion point, a structural mismatch or no
+ * edit.
  *
  * **Details**
+ *
+ * Structural outcomes of locating a path in the original JSONC text.
  *
  * - `Located`: the target exists. `keyStart` is the property key's offset (or
  *   the element's value offset in an array), `valueStart`/`valueEnd` bound the
@@ -66,12 +72,13 @@ export type NavigateContainer = typeof NavigateContainer.Type
  * const result = navigate('{ "a": 1, "b": 2 }', ["b"])
  *
  * NavigateResult.guards.Located(result) // => true
- * console.log(NavigateResult.match(result, {
+ * NavigateResult.match(result, {
  *   Located: (r) => r.valueStart,
  *   Insert: (r) => r.at,
  *   Mismatch: (r) => r.depth,
  *   NoOp: () => -1,
- * })) // 15
+ * })
+ * // => 15
  * ```
  *
  * @category models
@@ -121,7 +128,30 @@ export type NavigateResult = typeof NavigateResult.Type
  * @category converting
  */
 export const navigate: {
+  /**
+   * Data-first: the text, then the path.
+   *
+   * **Example** (Locate a key)
+   *
+   * ```ts
+   * import { navigate, NavigateResult } from "./navigate.ts"
+   *
+   * NavigateResult.guards.Located(navigate('{ "a": 1 }', ["a"])) // => true
+   * ```
+   */
   (text: string, path: A.NonEmptyReadonlyArray<JsoncSegment>): NavigateResult
+  /**
+   * Data-last: the path first, for a pipe.
+   *
+   * **Example** (Locate a key in a pipe)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import { navigate, NavigateResult } from "./navigate.ts"
+   *
+   * NavigateResult.guards.Insert(pipe("{}", navigate(["a"]))) // => true
+   * ```
+   */
   (path: A.NonEmptyReadonlyArray<JsoncSegment>): (text: string) => NavigateResult
 } = dual(2, (text: string, path: A.NonEmptyReadonlyArray<JsoncSegment>): NavigateResult => {
   const scanner = createScanner(text, true)

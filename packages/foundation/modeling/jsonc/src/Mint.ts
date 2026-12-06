@@ -5,7 +5,7 @@
  *
  * **Details**
  *
- * A minted identifier is the {@link ContentHash} of the RFC 8785 canonical
+ * A minted identifier is the `ContentHash` of the RFC 8785 canonical
  * JSON of `[domainTag, ...preimage]`, computed by {@link JsoncFingerprint}, the
  * one canonical JSON owner. Canonical JSON sorts object keys only, so every
  * set-valued field must reach the preimage already sorted: a preimage schema
@@ -36,7 +36,7 @@ import { $I } from "./internal/identity.ts"
 const prefixHex = (hex: string): ContentHash => ContentHash.make(`sha256:${hex}`)
 
 /**
- * Mint a {@link ContentHash}: the SHA-256 of the canonical JSON of
+ * Mint a `ContentHash`: the SHA-256 of the canonical JSON of
  * `[domainTag, ...preimage]`.
  *
  * **When to use**
@@ -56,10 +56,11 @@ const prefixHex = (hex: string): ContentHash => ContentHash.make(`sha256:${hex}`
  * import * as Effect from "effect/Effect"
  * import { DomainTag } from "@beep/schema/ContentHash"
  * import { mintContentHash } from "@beep/jsonc/Mint"
+ * import * as Str from "effect/String"
  *
- * const program = mintContentHash(DomainTag.make("example/v1"), ["a", 1]).pipe(Effect.provide(Digest.layerWebCrypto))
+ * const hash = await Effect.runPromise(mintContentHash(DomainTag.make("example/v1"), ["a", 1]).pipe(Effect.provide(Digest.layerWebCrypto)))
  *
- * Effect.runPromise(program).then((hash) => console.log(hash.startsWith("sha256:"))) // true
+ * Str.startsWith("sha256:")(hash) // => true
  * ```
  *
  * @category constructors
@@ -102,19 +103,24 @@ export const mintContentHashResult =
     Result.map(JsoncFingerprint.hashResult(A.prepend(preimage, domainTag), digest), prefixHex)
 
 /**
- * A golden vector's recorded hash differs from the hash its preimage mints
- * today: the preimage changed without a new domain tag.
+ * A preimage's committed golden hash differs from the hash it mints; bump the domain tag.
+ *
+ * **Details**
+ *
+ * A golden vector's recorded hash differs from the hash its preimage mints today: the preimage changed without a
+ * new domain tag.
  *
  * **Example** (Read the mismatch)
  *
  * ```ts
  * import { ContentHash, DomainTag } from "@beep/schema/ContentHash"
  * import { PreimageGoldenMismatch } from "@beep/jsonc/Mint"
+ * import * as Str from "effect/String"
  *
  * const hash = ContentHash.make("sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")
  * const error = PreimageGoldenMismatch.make({ domainTag: DomainTag.make("example/v1"), expected: hash, actual: hash })
  *
- * error.message.startsWith("Preimage example/v1") // => true
+ * Str.startsWith("Preimage example/v1")(error.message) // => true
  * ```
  *
  * @category errors
@@ -140,11 +146,12 @@ export class PreimageGoldenMismatch extends S.TaggedError<PreimageGoldenMismatch
    * ```ts
    * import { ContentHash, DomainTag } from "@beep/schema/ContentHash"
    * import { PreimageGoldenMismatch } from "@beep/jsonc/Mint"
+   * import * as Str from "effect/String"
    *
    * const hash = ContentHash.make("sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")
    * const error = PreimageGoldenMismatch.make({ domainTag: DomainTag.make("example/v1"), expected: hash, actual: hash })
    *
-   * error.message.endsWith("needs a new domain tag") // => true
+   * Str.endsWith("needs a new domain tag")(error.message) // => true
    * ```
    */
   override get message(): string {
@@ -153,8 +160,11 @@ export class PreimageGoldenMismatch extends S.TaggedError<PreimageGoldenMismatch
 }
 
 /**
- * Two preimage declarations share one domain tag, so their identifiers could
- * collide.
+ * A domain tag declared by more than one preimage.
+ *
+ * **Details**
+ *
+ * Two preimage declarations share one domain tag, so their identifiers could collide.
  *
  * **Example** (Read the duplicate tag)
  *
@@ -187,8 +197,8 @@ export class DuplicateDomainTag extends S.TaggedError<DuplicateDomainTag, { read
    * import { DomainTag } from "@beep/schema/ContentHash"
    * import { DuplicateDomainTag } from "@beep/jsonc/Mint"
    *
-   * console.log(DuplicateDomainTag.make({ domainTag: DomainTag.make("example/v1") }).message)
-   * // "Domain tag example/v1 is declared by more than one preimage"
+   * DuplicateDomainTag.make({ domainTag: DomainTag.make("example/v1") }).message
+   * // => "Domain tag example/v1 is declared by more than one preimage"
    * ```
    */
   override get message(): string {
@@ -197,9 +207,12 @@ export class DuplicateDomainTag extends S.TaggedError<DuplicateDomainTag, { read
 }
 
 /**
- * A golden vector's recorded preimage is not the canonical encoded form of
- * the value it decodes to, such as a set recorded unsorted or with a repeat:
- * the committed bytes would differ from the bytes that are hashed.
+ * A golden vector's recorded preimage differs from its canonical encoded form.
+ *
+ * **Details**
+ *
+ * A golden vector's recorded preimage is not the canonical encoded form of the value it decodes to, such as a set
+ * recorded unsorted or with a repeat: the committed bytes would differ from the bytes that are hashed.
  *
  * **Example** (Read the canonical form)
  *
@@ -240,10 +253,11 @@ export class PreimageGoldenNotCanonical extends S.TaggedError<
    * ```ts
    * import { DomainTag } from "@beep/schema/ContentHash"
    * import { PreimageGoldenNotCanonical } from "@beep/jsonc/Mint"
+   * import * as Str from "effect/String"
    *
    * const error = PreimageGoldenNotCanonical.make({ domainTag: DomainTag.make("example/v1"), recorded: "[2]", canonical: "[1]" })
    *
-   * error.message.startsWith("Preimage example/v1") // => true
+   * Str.startsWith("Preimage example/v1")(error.message) // => true
    * ```
    */
   override get message(): string {
@@ -285,6 +299,9 @@ export type PreimageMintError = S.SchemaError | JsoncCanonicalizeError
  * result to be the recorded preimage byte for byte, then mints it and compares
  * the hash with the recorded one.
  *
+ * `Value` is the decoded preimage the caller supplies; `Encoded` is the plain JSON elements hashed after the
+ * domain tag.
+ *
  * **Example** (Mint through a preimage)
  *
  * ```ts
@@ -303,13 +320,10 @@ export type PreimageMintError = S.SchemaError | JsoncCanonicalizeError
  *   },
  * })
  *
- * Effect.runPromise(Example.mint(["a"]).pipe(Effect.provide(Digest.layerWebCrypto))).then((hash) =>
- *   console.log(hash.length)
- * ) // 71
+ * const hash = await Effect.runPromise(Example.mint(["a"]).pipe(Effect.provide(Digest.layerWebCrypto)))
+ * hash.length // => 71
  * ```
  *
- * @typeParam Value - The decoded preimage the caller supplies.
- * @typeParam Encoded - The plain JSON elements hashed after the domain tag.
  * @category models
  */
 export class Preimage<Value, Encoded extends ReadonlyArray<unknown>> {
@@ -345,6 +359,7 @@ export class Preimage<Value, Encoded extends ReadonlyArray<unknown>> {
    * import * as S from "effect/Schema"
    * import { ContentHash, DomainTag } from "@beep/schema/ContentHash"
    * import { definePreimage } from "@beep/jsonc/Mint"
+   * import * as Str from "effect/String"
    *
    * const Example = definePreimage({
    *   domainTag: DomainTag.make("example/v1"),
@@ -355,7 +370,8 @@ export class Preimage<Value, Encoded extends ReadonlyArray<unknown>> {
    *   },
    * })
    *
-   * Effect.runPromise(Example.mint([1]).pipe(Effect.provide(Digest.layerWebCrypto))).then(console.log)
+   * const hash = await Effect.runPromise(Example.mint([1]).pipe(Effect.provide(Digest.layerWebCrypto)))
+   * Str.startsWith("sha256:")(hash) // => true
    * ```
    */
   readonly mint = Effect.fn("Preimage.mint")(
@@ -450,7 +466,8 @@ export class Preimage<Value, Encoded extends ReadonlyArray<unknown>> {
    *   },
    * })
    *
-   * Effect.runPromiseExit(Example.verifyGolden().pipe(Effect.provide(Digest.layerWebCrypto))).then(console.log)
+   * const exit = await Effect.runPromiseExit(Example.verifyGolden().pipe(Effect.provide(Digest.layerWebCrypto)))
+   * exit._tag // => "Failure"
    * ```
    */
   readonly verifyGolden = Effect.fn("Preimage.verifyGolden")(
@@ -493,6 +510,11 @@ export class Preimage<Value, Encoded extends ReadonlyArray<unknown>> {
  * every declaration in a {@link PreimageRegistry} so a duplicate tag is refused
  * and every golden is checked.
  *
+ * **Details**
+ *
+ * `Value` is the decoded preimage the caller supplies; `Encoded` is the plain JSON elements hashed after the
+ * domain tag.
+ *
  * **Example** (Declare a preimage)
  *
  * ```ts
@@ -512,8 +534,6 @@ export class Preimage<Value, Encoded extends ReadonlyArray<unknown>> {
  * Example.domainTag // => "example/v1"
  * ```
  *
- * @typeParam Value - The decoded preimage the caller supplies.
- * @typeParam Encoded - The plain JSON elements hashed after the domain tag.
  * @category constructors
  */
 export const definePreimage = <Value, Encoded extends ReadonlyArray<unknown>>(
@@ -653,7 +673,8 @@ export class PreimageRegistry {
    *
    * const registry = Result.getOrThrow(PreimageRegistry.make([]))
    *
-   * Effect.runPromise(registry.verifyGoldens().pipe(Effect.provide(Digest.layerWebCrypto))).then(console.log)
+   * const exit = await Effect.runPromiseExit(registry.verifyGoldens().pipe(Effect.provide(Digest.layerWebCrypto)))
+   * exit._tag // => "Success"
    * ```
    */
   readonly verifyGoldens = Effect.fn("PreimageRegistry.verifyGoldens")(

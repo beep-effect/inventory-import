@@ -18,7 +18,7 @@ import { SyntaxKind } from "./scanner.ts"
  * navigator's trivia-ignoring closure. The skip stays agnostic of how tokens
  * are produced or what bookkeeping advancing entails.
  *
- * @category services
+ * @category models
  */
 export interface SkipCursor {
   /** Advance the cursor past the current token. */
@@ -57,6 +57,7 @@ const tokenEnd = (cursor: SkipCursor): number => cursor.tokenStart() + cursor.to
  * **Example** (Skip a nested value through a hand-built cursor)
  *
  * ```ts
+ * import * as Str from "effect/String"
  * import { createScanner } from "./scanner.ts"
  * import { skipBalancedValue } from "./skip.ts"
  *
@@ -76,7 +77,7 @@ const tokenEnd = (cursor: SkipCursor): number => cursor.tokenStart() + cursor.to
  *   tokenLength: () => scanner.getTokenLength(),
  * })
  *
- * text.slice(4, end) // => '{"a": [2]}'
+ * Str.slice(4, end)(text) // => '{"a": [2]}'
  * scanner.getToken() // => "Comma"
  * ```
  *

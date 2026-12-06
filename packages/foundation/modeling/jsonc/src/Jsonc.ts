@@ -48,8 +48,11 @@ import {
 import { SyntaxKind, createScanner } from "./internal/scanner.ts"
 
 /**
- * The public parse-error code vocabulary, appearing as the `code` field of
- * {@link JsoncParseErrorDetail}.
+ * The code of one recovered JSONC parse error.
+ *
+ * **Details**
+ *
+ * The public parse-error code vocabulary, appearing as the `code` field of {@link JsoncParseErrorDetail}.
  *
  * **Example** (Guard a code with the kit)
  *
@@ -70,21 +73,26 @@ export const JsoncParseErrorCode = LiteralKit(ParseCode.literals).pipe(
 export type JsoncParseErrorCode = typeof JsoncParseErrorCode.Type
 
 /**
- * One recovered parse error: its code and its exact position as `offset` and
- * `length` plus zero-based `line` and `character`.
+ * A recovered parse error with its offset, length, line and character.
+ *
+ * **Details**
+ *
+ * One recovered parse error: its code and its exact position as `offset` and `length` plus zero-based `line` and
+ * `character`.
  *
  * **Example** (Read the first detail of a failed parse)
  *
  * ```ts
  * import * as Result from "effect/Result"
  * import { Jsonc } from "@beep/jsonc/Jsonc"
+ * import * as A from "effect/Array"
+ * import * as O from "effect/Option"
  *
  * const result = Jsonc.parseResult('{ "a": }')
  *
- * if (Result.isFailure(result)) {
- *   result.failure.errors[0]?.code // => "ValueExpected"
- *   result.failure.errors[0]?.character // => 7
- * }
+ * const detail = O.getOrThrow(A.head(result.pipe(Result.flip, Result.getOrThrow).errors))
+ * detail.code // => "ValueExpected"
+ * detail.character // => 7
  * ```
  *
  * @category models
@@ -104,10 +112,12 @@ export class JsoncParseErrorDetail extends S.Opaque<JsoncParseErrorDetail, { rea
 ) {}
 
 /**
- * Error-recovery parse failure: aggregates every {@link JsoncParseErrorDetail}
- * encountered so a single failure reports the whole batch.
+ * Every parse error recovered from one JSONC document, with the source text.
  *
  * **Details**
+ *
+ * Error-recovery parse failure: aggregates every {@link JsoncParseErrorDetail} encountered so a single failure
+ * reports the whole batch.
  *
  * Raised by {@link Jsonc.parse}, {@link Jsonc.parseTree} and the decode
  * direction of the schema factories. The `message` renders each position
@@ -122,9 +132,7 @@ export class JsoncParseErrorDetail extends S.Opaque<JsoncParseErrorDetail, { rea
  *
  * const result = Jsonc.parseResult('{ "a": }')
  *
- * if (Result.isFailure(result)) {
- *   result.failure.message // => "JSONC parse failed with 1 error: ValueExpected at 1:8"
- * }
+ * result.pipe(Result.flip, Result.getOrThrow).message // => "JSONC parse failed with 1 error: ValueExpected at 1:8"
  * ```
  *
  * @category errors
@@ -167,10 +175,12 @@ export class JsoncParseError extends S.TaggedError<JsoncParseError, { readonly b
 }
 
 /**
- * Options controlling parse behavior. Every field has a schema default, so
- * `JsoncParseOptions.make({})` is the JSONC convention.
+ * Comment, trailing-comma and empty-content behaviour of the JSONC parser.
  *
  * **Details**
+ *
+ * Options controlling parse behavior. Every field has a schema default, so `JsoncParseOptions.make({})` is the
+ * JSONC convention.
  *
  * - `disallowComments`: reject line and block comments as a parse error.
  *   Defaults to `false`.
@@ -216,10 +226,11 @@ export class JsoncParseOptions extends S.Opaque<JsoncParseOptions, { readonly br
 ) {}
 
 /**
- * The public stringify-error code vocabulary, appearing as the `code` field of
- * {@link JsoncStringifyError}.
+ * Why a value could not be serialized to JSON text.
  *
  * **Details**
+ *
+ * The public stringify-error code vocabulary, appearing as the `code` field of {@link JsoncStringifyError}.
  *
  * - `CircularReference`: the value contains a reference cycle.
  * - `BigIntValue`: the value contains a `bigint` anywhere, primitive or boxed
@@ -253,9 +264,11 @@ export const JsoncStringifyErrorCode = LiteralKit([
 export type JsoncStringifyErrorCode = typeof JsoncStringifyErrorCode.Type
 
 /**
- * Options controlling stringify behavior. Every field has a schema default.
+ * Indentation settings for JSON emission.
  *
  * **Details**
+ *
+ * Options controlling stringify behavior. Every field has a schema default.
  *
  * - `tabSize`: indent width in spaces when `insertSpaces` is `true`. Defaults
  *   to `2`; `0` produces compact single-line output. Any finite number is
@@ -292,10 +305,12 @@ export class JsoncStringifyOptions extends S.Opaque<JsoncStringifyOptions, { rea
 ) {}
 
 /**
- * Stringification failure: a {@link JsoncStringifyErrorCode} naming the
- * failure mode, a human-readable `detail` and the offending `value`.
+ * A value that could not be serialized to JSON text, with the reason.
  *
  * **Details**
+ *
+ * Stringification failure: a {@link JsoncStringifyErrorCode} naming the failure mode, a human-readable `detail` and
+ * the offending `value`.
  *
  * Raised by {@link Jsonc.stringify}, {@link Jsonc.stringifyResult} and the
  * encode direction of the schema factories. The `code` carries the reason.
@@ -311,9 +326,7 @@ export class JsoncStringifyOptions extends S.Opaque<JsoncStringifyOptions, { rea
  *
  * const result = Jsonc.stringifyResult({ n: 1n })
  *
- * if (Result.isFailure(result)) {
- *   result.failure.code // => "BigIntValue"
- * }
+ * result.pipe(Result.flip, Result.getOrThrow).code // => "BigIntValue"
  * ```
  *
  * @category errors
@@ -339,10 +352,11 @@ export class JsoncStringifyError extends S.TaggedError<JsoncStringifyError, { re
    * ```ts
    * import * as Result from "effect/Result"
    * import { Jsonc } from "@beep/jsonc/Jsonc"
+   * import * as Str from "effect/String"
    *
    * const result = Jsonc.stringifyResult(undefined)
    *
-   * Result.isFailure(result) && result.failure.message.startsWith("JSONC stringify failed: TopLevelUnrepresentable") // => true
+   * Str.startsWith("JSONC stringify failed: TopLevelUnrepresentable")(result.pipe(Result.flip, Result.getOrThrow).message) // => true
    * ```
    */
   override get message(): string {
@@ -446,7 +460,7 @@ const blankComment: {
  * functions derived from it once.
  *
  * @see {@link Jsonc.bind} for the constructor.
- * @category services
+ * @category models
  */
 export interface JsoncBoundCodec<T, RD = never, RE = never> {
   /** Decode JSONC text into a validated `T`. */
@@ -500,7 +514,32 @@ export abstract class Jsonc {
    * ```
    */
   static readonly parseResult: {
+    /**
+     * Data-first: the text, then the options.
+     *
+     * **Example** (Parse with options)
+     *
+     * ```ts
+     * import * as Result from "effect/Result"
+     * import { Jsonc, JsoncParseOptions } from "@beep/jsonc/Jsonc"
+     *
+     * Result.isFailure(Jsonc.parseResult("1 // c", JsoncParseOptions.make({ disallowComments: true }))) // => true
+     * ```
+     */
     (text: string, options?: JsoncParseOptions): Result.Result<unknown, JsoncParseError>
+    /**
+     * Data-last: the options first, for a pipe.
+     *
+     * **Example** (Parse in a pipe)
+     *
+     * ```ts
+     * import { pipe } from "effect/Function"
+     * import * as Result from "effect/Result"
+     * import { Jsonc, JsoncParseOptions } from "@beep/jsonc/Jsonc"
+     *
+     * Result.getOrThrow(pipe("[1, 2, ]", Jsonc.parseResult(JsoncParseOptions.make({})))) // => [1, 2]
+     * ```
+     */
     (options?: JsoncParseOptions): (text: string) => Result.Result<unknown, JsoncParseError>
   } = dual(
     (args) => P.isString(args[0]),
@@ -533,13 +572,36 @@ export abstract class Jsonc {
    * ```
    */
   static readonly parse: {
+    /**
+     * Data-first: the text, then the options.
+     *
+     * **Example** (Parse with options)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { Jsonc, JsoncParseOptions } from "@beep/jsonc/Jsonc"
+     *
+     * Effect.runSync(Jsonc.parse("[1, 2, ]", JsoncParseOptions.make({}))) // => [1, 2]
+     * ```
+     */
     (text: string, options?: JsoncParseOptions): Effect.Effect<unknown, JsoncParseError>
+    /**
+     * Data-last: the options first, for a pipe.
+     *
+     * **Example** (Parse in a pipe)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { pipe } from "effect/Function"
+     * import { Jsonc, JsoncParseOptions } from "@beep/jsonc/Jsonc"
+     *
+     * Effect.runSync(pipe("[1]", Jsonc.parse(JsoncParseOptions.make({})))) // => [1]
+     * ```
+     */
     (options?: JsoncParseOptions): (text: string) => Effect.Effect<unknown, JsoncParseError>
   } = dual(
     (args) => P.isString(args[0]),
-    Effect.fn("Jsonc.parse")((text: string, options?: JsoncParseOptions) =>
-      Effect.fromResult(Jsonc.parseResult(text, options))
-    )
+    (text: string, options?: JsoncParseOptions): Effect.Effect<unknown, JsoncParseError> => parseTraced(text, options)
   )
 
   /**
@@ -565,7 +627,34 @@ export abstract class Jsonc {
    * ```
    */
   static readonly parseTreeResult: {
+    /**
+     * Data-first: the text, then the options.
+     *
+     * **Example** (Parse a tree with options)
+     *
+     * ```ts
+     * import * as O from "effect/Option"
+     * import * as Result from "effect/Result"
+     * import { Jsonc, JsoncParseOptions } from "@beep/jsonc/Jsonc"
+     *
+     * Jsonc.parseTreeResult("", JsoncParseOptions.make({ allowEmptyContent: true })).pipe(Result.getOrThrow, O.isNone) // => true
+     * ```
+     */
     (text: string, options?: JsoncParseOptions): Result.Result<O.Option<JsoncNode>, JsoncParseError>
+    /**
+     * Data-last: the options first, for a pipe.
+     *
+     * **Example** (Parse a tree in a pipe)
+     *
+     * ```ts
+     * import { pipe } from "effect/Function"
+     * import * as O from "effect/Option"
+     * import * as Result from "effect/Result"
+     * import { Jsonc, JsoncParseOptions } from "@beep/jsonc/Jsonc"
+     *
+     * pipe("[1]", Jsonc.parseTreeResult(JsoncParseOptions.make({})), Result.getOrThrow, O.isSome) // => true
+     * ```
+     */
     (options?: JsoncParseOptions): (text: string) => Result.Result<O.Option<JsoncNode>, JsoncParseError>
   } = dual(
     (args) => P.isString(args[0]),
@@ -598,17 +687,43 @@ export abstract class Jsonc {
    *   O.flatMap(root, (node) => node.find(["a", 1]))
    * )
    *
-   * O.map(Effect.runSync(program), (node) => node.value) // => O.some(20)
+   * program.pipe(Effect.runSync, O.map((node) => node.value)) // => O.some(20)
    * ```
    */
   static readonly parseTree: {
+    /**
+     * Data-first: the text, then the options.
+     *
+     * **Example** (Parse a tree with options)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import * as O from "effect/Option"
+     * import { Jsonc, JsoncParseOptions } from "@beep/jsonc/Jsonc"
+     *
+     * Jsonc.parseTree("[1]", JsoncParseOptions.make({})).pipe(Effect.runSync, O.isSome) // => true
+     * ```
+     */
     (text: string, options?: JsoncParseOptions): Effect.Effect<O.Option<JsoncNode>, JsoncParseError>
+    /**
+     * Data-last: the options first, for a pipe.
+     *
+     * **Example** (Parse a tree in a pipe)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { pipe } from "effect/Function"
+     * import * as O from "effect/Option"
+     * import { Jsonc, JsoncParseOptions } from "@beep/jsonc/Jsonc"
+     *
+     * pipe("", Jsonc.parseTree(JsoncParseOptions.make({ allowEmptyContent: true })), Effect.runSync, O.isNone) // => true
+     * ```
+     */
     (options?: JsoncParseOptions): (text: string) => Effect.Effect<O.Option<JsoncNode>, JsoncParseError>
   } = dual(
     (args) => P.isString(args[0]),
-    Effect.fn("Jsonc.parseTree")((text: string, options?: JsoncParseOptions) =>
-      Effect.fromResult(Jsonc.parseTreeResult(text, options))
-    )
+    (text: string, options?: JsoncParseOptions): Effect.Effect<O.Option<JsoncNode>, JsoncParseError> =>
+      parseTreeTraced(text, options)
   )
 
   /**
@@ -776,7 +891,30 @@ export abstract class Jsonc {
    * ```
    */
   static readonly equals: {
+    /**
+     * Data-first: both texts.
+     *
+     * **Example** (Compare two texts)
+     *
+     * ```ts
+     * import { Jsonc } from "@beep/jsonc/Jsonc"
+     *
+     * Jsonc.equals("[1, 2]", "[1,2] // same") // => true
+     * ```
+     */
     (a: string, b: string): boolean
+    /**
+     * Data-last: the second text first, for a pipe.
+     *
+     * **Example** (Compare in a pipe)
+     *
+     * ```ts
+     * import { pipe } from "effect/Function"
+     * import { Jsonc } from "@beep/jsonc/Jsonc"
+     *
+     * pipe("[1, 2]", Jsonc.equals("[2, 1]")) // => false
+     * ```
+     */
     (b: string): (a: string) => boolean
   } = dual(2, (a: string, b: string): boolean => {
     const ra = parseValueInternal(a, toFlags())
@@ -798,7 +936,30 @@ export abstract class Jsonc {
    * ```
    */
   static readonly equalsValue: {
+    /**
+     * Data-first: the text, then the value.
+     *
+     * **Example** (Compare text with a value)
+     *
+     * ```ts
+     * import { Jsonc } from "@beep/jsonc/Jsonc"
+     *
+     * Jsonc.equalsValue("[1, 2]", [1, 2]) // => true
+     * ```
+     */
     (text: string, value: unknown): boolean
+    /**
+     * Data-last: the value first, for a pipe.
+     *
+     * **Example** (Compare in a pipe)
+     *
+     * ```ts
+     * import { pipe } from "effect/Function"
+     * import { Jsonc } from "@beep/jsonc/Jsonc"
+     *
+     * pipe('{ "a": 1 }', Jsonc.equalsValue({ a: 2 })) // => false
+     * ```
+     */
     (value: unknown): (text: string) => boolean
   } = dual(2, (text: string, value: unknown): boolean => {
     const r = parseValueInternal(text, toFlags())
@@ -930,3 +1091,11 @@ export abstract class Jsonc {
     }
   }
 }
+
+const parseTreeTraced = Effect.fn("Jsonc.parseTree")((text: string, options?: JsoncParseOptions) =>
+  Effect.fromResult(Jsonc.parseTreeResult(text, options))
+)
+
+const parseTraced = Effect.fn("Jsonc.parse")((text: string, options?: JsoncParseOptions) =>
+  Effect.fromResult(Jsonc.parseResult(text, options))
+)

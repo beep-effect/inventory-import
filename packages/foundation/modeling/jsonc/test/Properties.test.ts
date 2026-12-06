@@ -115,6 +115,8 @@ const at = (value: unknown, path: JsoncPath): O.Option<unknown> =>
     })
   )
 
+const onlyWhitespace = (text: string): boolean => /^\s*$/u.test(text)
+
 const lineBreaks = (text: string): number => Str.split(text, "\n").length - 1
 
 const decorateBetweenTokensWithCommentsAndTrailingCommas = (json: string): string =>
@@ -415,8 +417,8 @@ describe("jsonc property floor (effected-port goal 11.4, D10), not repeating the
       > {
         const text = yield* render(value, rendering)
         for (const edit of JsoncFormatter.format(text, undefined, formatting)) {
-          assert.strictEqual(Str.trim(Str.substring(edit.offset, edit.offset + edit.length)(text)), "")
-          assert.strictEqual(Str.trim(edit.content), "")
+          assertTrue(onlyWhitespace(Str.substring(edit.offset, edit.offset + edit.length)(text)))
+          assertTrue(onlyWhitespace(edit.content))
         }
         const once = JsoncFormatter.formatToString(text, undefined, formatting)
         assert.strictEqual(JsoncFormatter.formatToString(once, undefined, formatting), once)
@@ -433,8 +435,8 @@ describe("jsonc property floor (effected-port goal 11.4, D10), not repeating the
       Effect.fnUntraced(function* ([text, formatting]): Effect.fn.Return<void> {
         const edits = JsoncFormatter.format(text, undefined, formatting)
         for (const edit of edits) {
-          assert.strictEqual(Str.trim(Str.substring(edit.offset, edit.offset + edit.length)(text)), "")
-          assert.strictEqual(Str.trim(edit.content), "")
+          assertTrue(onlyWhitespace(Str.substring(edit.offset, edit.offset + edit.length)(text)))
+          assertTrue(onlyWhitespace(edit.content))
         }
         assert.strictEqual(
           JsoncFormatter.formatToString(text, undefined, formatting),

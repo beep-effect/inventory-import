@@ -241,8 +241,7 @@ describe("JsoncVisitor", () => {
           ['"\\', ""]
         ] as const) {
           const events = yield* collect(text)
-          const literal = O.getOrUndefined(A.findFirst(events, JsoncVisitorEvent.guards.LiteralValue))
-          assertDefined(literal)
+          const literal = O.getOrThrow(A.findFirst(events, JsoncVisitorEvent.guards.LiteralValue))
           assert.strictEqual(literal.value, expected)
           assert.deepStrictEqual(
             A.map(A.filter(events, JsoncVisitorEvent.guards.Error), (e) => e.code),

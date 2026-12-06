@@ -26,8 +26,11 @@ import { $I } from "./internal/identity.ts"
 import { MAX_NESTING_DEPTH } from "./internal/limits.ts"
 
 /**
- * A single path segment: a `string` for object property keys or a
- * non-negative integer for array indices.
+ * One step of a JSONC path: an object key or a non-negative array index.
+ *
+ * **Details**
+ *
+ * A single path segment: a `string` for object property keys or a non-negative integer for array indices.
  *
  * **Example** (Guard a segment kind)
  *
@@ -50,8 +53,12 @@ export const JsoncSegment = S.Union([S.String, S.Natural]).pipe(
 export type JsoncSegment = typeof JsoncSegment.Type
 
 /**
- * An ordered sequence of {@link JsoncSegment} values describing a location
- * within a JSONC document tree. The empty path names the document root.
+ * An ordered list of segments locating a value inside a JSONC document.
+ *
+ * **Details**
+ *
+ * An ordered sequence of {@link JsoncSegment} values describing a location within a JSONC document tree. The empty
+ * path names the document root.
  *
  * **Example** (Validate a path)
  *
@@ -74,8 +81,12 @@ export const JsoncPath = S.Array(JsoncSegment).pipe(
 export type JsoncPath = typeof JsoncPath.Type
 
 /**
- * Discriminator values for JSONC AST node types: the JSON value types, the
- * structural types `object` and `array`, and the `property` key-value pair.
+ * The kind of a JSONC AST node.
+ *
+ * **Details**
+ *
+ * Discriminator values for JSONC AST node types: the JSON value types, the structural types `object` and `array`,
+ * and the `property` key-value pair.
  *
  * **Example** (Branch on a node type with the kit matcher)
  *
@@ -106,9 +117,11 @@ export const JsoncNodeType = LiteralKit(["object", "array", "property", "string"
 export type JsoncNodeType = typeof JsoncNodeType.Type
 
 /**
- * An immutable JSONC AST node produced by `Jsonc.parseTree`.
+ * An immutable JSONC AST node with a tight source span and optional children.
  *
  * **Details**
+ *
+ * An immutable JSONC AST node produced by `Jsonc.parseTree`.
  *
  * The `parent` field present in Microsoft's `jsonc-parser` is intentionally
  * omitted: circular references would break structural equality, serialization
@@ -136,10 +149,10 @@ export type JsoncNodeType = typeof JsoncNodeType.Type
  * import * as Result from "effect/Result"
  * import { Jsonc } from "@beep/jsonc/Jsonc"
  *
- * const root = O.getOrThrow(Result.getOrThrow(Jsonc.parseTreeResult('{ "a": [10, 20] }')))
+ * const root = Jsonc.parseTreeResult('{ "a": [10, 20] }').pipe(Result.getOrThrow, O.getOrThrow)
  *
  * O.map(root.find(["a", 1]), (node) => node.value) // => O.some(20)
- * root.pathAt(10) // => O.some(["a", 0])
+ * root.pathAt(9) // => O.some(["a", 0])
  * ```
  *
  * @category models
@@ -174,7 +187,7 @@ export class JsoncNode extends S.Class<JsoncNode, { readonly brand: unique symbo
    * import * as Result from "effect/Result"
    * import { Jsonc } from "@beep/jsonc/Jsonc"
    *
-   * const root = O.getOrThrow(Result.getOrThrow(Jsonc.parseTreeResult('{ "a": { "b": [10, 20] } }')))
+   * const root = Jsonc.parseTreeResult('{ "a": { "b": [10, 20] } }').pipe(Result.getOrThrow, O.getOrThrow)
    *
    * O.map(root.find(["a", "b", 1]), (node) => node.value) // => O.some(20)
    * root.find(["missing"]) // => O.none()
@@ -193,11 +206,12 @@ export class JsoncNode extends S.Class<JsoncNode, { readonly brand: unique symbo
    * import * as O from "effect/Option"
    * import * as Result from "effect/Result"
    * import { Jsonc } from "@beep/jsonc/Jsonc"
+   * import * as Str from "effect/String"
    *
    * const text = '{ "a": { "b": 42 } }'
-   * const root = O.getOrThrow(Result.getOrThrow(Jsonc.parseTreeResult(text)))
+   * const root = Jsonc.parseTreeResult(text).pipe(Result.getOrThrow, O.getOrThrow)
    *
-   * O.map(root.findAtOffset(text.indexOf("42")), (node) => node.type) // => O.some("number")
+   * O.map(root.findAtOffset(O.getOrThrow(Str.indexOf("42")(text))), (node) => node.type) // => O.some("number")
    * ```
    */
   findAtOffset(offset: number): O.Option<JsoncNode> {
@@ -214,11 +228,12 @@ export class JsoncNode extends S.Class<JsoncNode, { readonly brand: unique symbo
    * import * as O from "effect/Option"
    * import * as Result from "effect/Result"
    * import { Jsonc } from "@beep/jsonc/Jsonc"
+   * import * as Str from "effect/String"
    *
    * const text = '{ "a": { "b": 42 } }'
-   * const root = O.getOrThrow(Result.getOrThrow(Jsonc.parseTreeResult(text)))
+   * const root = Jsonc.parseTreeResult(text).pipe(Result.getOrThrow, O.getOrThrow)
    *
-   * root.pathAt(text.indexOf("42")) // => O.some(["a", "b"])
+   * root.pathAt(O.getOrThrow(Str.indexOf("42")(text))) // => O.some(["a", "b"])
    * ```
    */
   pathAt(offset: number): O.Option<JsoncPath> {
@@ -236,7 +251,7 @@ export class JsoncNode extends S.Class<JsoncNode, { readonly brand: unique symbo
    * import * as Result from "effect/Result"
    * import { Jsonc } from "@beep/jsonc/Jsonc"
    *
-   * const root = O.getOrThrow(Result.getOrThrow(Jsonc.parseTreeResult('{ "x": [1, { "y": true }] }')))
+   * const root = Jsonc.parseTreeResult('{ "x": [1, { "y": true }] }').pipe(Result.getOrThrow, O.getOrThrow)
    *
    * root.toValue() // => { x: [1, { y: true }] }
    * ```

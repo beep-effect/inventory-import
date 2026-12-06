@@ -44,8 +44,8 @@ const isValueEndNeedingCommaCommentOrEof = S.is(
  * ```ts
  * import { JsoncFormatter } from "@beep/jsonc/JsoncFormatter"
  *
- * console.log(JsoncFormatter.formatToString('{"a":1,"b":[1,2]} // keep'))
- * // '{\n  "a": 1,\n  "b": [\n    1,\n    2\n  ]\n} // keep'
+ * JsoncFormatter.formatToString('{"a":1,"b":[1,2]} // keep')
+ * // => '{\n  "a": 1,\n  "b": [\n    1,\n    2\n  ]\n} // keep'
  * ```
  *
  * @category services
@@ -68,14 +68,42 @@ export abstract class JsoncFormatter {
    *
    * ```ts
    * import { JsoncFormatter } from "@beep/jsonc/JsoncFormatter"
+   * import * as A from "effect/Array"
    *
    * const edits = JsoncFormatter.format('{"a":1}')
    *
-   * edits.map((edit) => edit.content) // => ["\n  ", " ", "\n"]
+   * A.map(edits, (edit) => edit.content) // => ["\n  ", " ", "\n"]
    * ```
    */
   static readonly format: {
+    /**
+     * Data-first: the text, the range, then the options.
+     *
+     * **Example** (Format a range)
+     *
+     * ```ts
+     * import * as A from "effect/Array"
+     * import { JsoncFormattingOptions, JsoncRange } from "@beep/jsonc/JsoncEdit"
+     * import { JsoncFormatter } from "@beep/jsonc/JsoncFormatter"
+     *
+     * A.length(JsoncFormatter.format('{"a":1}', JsoncRange.make({ offset: 0, length: 7 }), JsoncFormattingOptions.make({}))) // => 3
+     * ```
+     */
     (text: string, range?: JsoncRange, options?: JsoncFormattingOptionsLike): ReadonlyArray<JsoncEdit>
+    /**
+     * Data-last: the range and options first, for a pipe.
+     *
+     * **Example** (Format in a pipe)
+     *
+     * ```ts
+     * import * as A from "effect/Array"
+     * import { pipe } from "effect/Function"
+     * import { JsoncFormattingOptions } from "@beep/jsonc/JsoncEdit"
+     * import { JsoncFormatter } from "@beep/jsonc/JsoncFormatter"
+     *
+     * A.length(pipe('{"a":1}', JsoncFormatter.format(undefined, JsoncFormattingOptions.make({})))) // => 3
+     * ```
+     */
     (range?: JsoncRange, options?: JsoncFormattingOptionsLike): (text: string) => ReadonlyArray<JsoncEdit>
   } = dual(
     (args) => P.isString(args[0]),
@@ -98,7 +126,32 @@ export abstract class JsoncFormatter {
    * ```
    */
   static readonly formatToString: {
+    /**
+     * Data-first: the text, the range, then the options.
+     *
+     * **Example** (Format a document)
+     *
+     * ```ts
+     * import { JsoncFormattingOptions } from "@beep/jsonc/JsoncEdit"
+     * import { JsoncFormatter } from "@beep/jsonc/JsoncFormatter"
+     *
+     * JsoncFormatter.formatToString("[1]", undefined, JsoncFormattingOptions.make({ tabSize: 4 })) // => "[\n    1\n]"
+     * ```
+     */
     (text: string, range?: JsoncRange, options?: JsoncFormattingOptionsLike): string
+    /**
+     * Data-last: the range and options first, for a pipe.
+     *
+     * **Example** (Format in a pipe)
+     *
+     * ```ts
+     * import { pipe } from "effect/Function"
+     * import { JsoncFormattingOptions } from "@beep/jsonc/JsoncEdit"
+     * import { JsoncFormatter } from "@beep/jsonc/JsoncFormatter"
+     *
+     * pipe("[1]", JsoncFormatter.formatToString(undefined, JsoncFormattingOptions.make({}))) // => "[\n  1\n]"
+     * ```
+     */
     (range?: JsoncRange, options?: JsoncFormattingOptionsLike): (text: string) => string
   } = dual(
     (args) => P.isString(args[0]),
