@@ -14,6 +14,7 @@
 
 import * as Duration from "effect/Duration"
 import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils"
@@ -311,10 +312,34 @@ export declare namespace RunRead {
 
 const count = (description: string) => S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(S.annotateKey({ description }))
 
-/** A time a percentile gives: finite, which its JSON can hold. */
-const finiteTime = S.DurationFromMillis.check(
-  S.makeFilter((time: Duration.Duration) => Duration.isFinite(time), { expected: "a finite duration" })
+/** The most a test draws for a time: a day, in milliseconds. */
+const longestDrawn = 86_400_000
+
+/**
+ * A finite duration
+ *
+ * **Details**
+ *
+ * A test draws one as whole milliseconds from none to a day, so every draw is finite: a `Duration` drawn as a whole
+ * is infinite half the time, and a census holds dozens of times, so a filter on the whole would throw nearly every
+ * census away.
+ */
+const FiniteDuration = S.declare(
+  (time: unknown): time is Duration.Duration => Duration.isDuration(time) && Duration.isFinite(time)
+).pipe(
+  $I.annotate("FiniteDuration", {
+    description: "A finite duration",
+    expected: "a finite duration",
+    toCodecArbitrary: () =>
+      S.link<Duration.Duration>()(S.Int.check(S.isBetween({ minimum: 0, maximum: longestDrawn })), {
+        decode: SchemaGetter.transform(Duration.millis),
+        encode: SchemaGetter.forbiddenEncoding
+      })
+  })
 )
+
+/** A time a percentile gives: finite, which its JSON can hold. */
+const finiteTime = S.DurationFromMillis.pipe(S.decodeTo(FiniteDuration))
 
 const percentileKey = (description: string) => finiteTime.pipe(S.annotateKey({ description }), S.OptionFromNullOr)
 
