@@ -7,6 +7,7 @@
 
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
@@ -18,26 +19,33 @@ import * as HttpIncomingMessage from "effect/http/HttpIncomingMessage"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 
-import { withStatics } from "@beep/schema/SchemaUtils"
-
 import { location } from "@inventory/ui/Route.atoms"
 
 import { $I } from "../internal/identity.ts"
 
-const PublicClient = S.Struct({
-  client_name: S.String.pipe(S.annotateKey({ description: "The name the client registered" }), S.optionalKey)
-}).pipe(
-  $I.annotate("PublicClient", { description: "The public fields of a registered OAuth client" }),
-  withStatics((schema) => ({ decodeUnknownEffect: S.decodeUnknownEffect(schema) }))
-)
+/** The public fields of a registered OAuth client; a client that registered no name reads as "This application". */
+class PublicClient extends S.Opaque<PublicClient, { readonly brand: unique symbol }>()(
+  S.Struct({
+    client_name: S.String.pipe(
+      S.withDecodingDefaultTypeKey(Effect.succeed("This application")),
+      S.annotateKey({ description: "The name the client registered" })
+    )
+  }).pipe($I.annotate("PublicClient", { description: "The public fields of a registered OAuth client" }))
+) {}
 
-const ConsentRedirect = S.Struct({
-  redirect: S.Literal(true).pipe(S.annotateKey({ description: "Better Auth always asks the page to follow `url`" })),
-  url: S.String.pipe(S.annotateKey({ description: "Where the client goes next" }))
-}).pipe(
-  $I.annotate("ConsentRedirect", { description: "The consent endpoint's redirect" }),
-  withStatics((schema) => ({ decodeUnknownEffect: S.decodeUnknownEffect(schema) }))
-)
+/** The consent endpoint's redirect. */
+class ConsentRedirect extends S.Opaque<ConsentRedirect, { readonly brand: unique symbol }>()(
+  S.Struct({
+    redirect: S.Literal(true).pipe(S.annotateKey({ description: "Better Auth always asks the page to follow `url`" })),
+    url: S.String.pipe(S.annotateKey({ description: "Where the client goes next" }))
+  }).pipe($I.annotate("ConsentRedirect", { description: "The consent endpoint's redirect" }))
+) {}
+
+/** The schema an answer's body is read by, and the words said when it is not. */
+interface BodyReading<CS extends S.Constraint> {
+  readonly schema: CS
+  readonly failure: string
+}
 
 /**
  * The client id on the consent address, when the authorization redirect put one there.
@@ -58,14 +66,26 @@ const browserClient = Effect.fnUntraced(function* (): Effect.fn.Return<HttpClien
 const withCookies = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   effect.pipe(Effect.provideService(FetchHttpClient.RequestInit, { credentials: "include" }))
 
-const decodeBody =
-  <CS extends S.Constraint>(schema: CS, failure: string) =>
-  (response: HttpClientResponse.HttpClientResponse) =>
+const decodeBody: {
+  <CS extends S.Constraint>(
+    reading: BodyReading<CS>
+  ): (response: HttpClientResponse.HttpClientResponse) => Effect.Effect<CS["Type"], string, CS["DecodingServices"]>
+  <CS extends S.Constraint>(
+    response: HttpClientResponse.HttpClientResponse,
+    reading: BodyReading<CS>
+  ): Effect.Effect<CS["Type"], string, CS["DecodingServices"]>
+} = dual(
+  2,
+  <CS extends S.Constraint>(
+    response: HttpClientResponse.HttpClientResponse,
+    reading: BodyReading<CS>
+  ): Effect.Effect<CS["Type"], string, CS["DecodingServices"]> =>
     response.pipe(
       HttpClientResponse.filterStatusOk,
-      Effect.flatMap(HttpIncomingMessage.schemaBodyJson(schema)),
-      Effect.mapError(() => failure)
+      Effect.flatMap(HttpIncomingMessage.schemaBodyJson(reading.schema)),
+      Effect.mapError(() => reading.failure)
     )
+)
 
 /**
  * The registered client's name. A missing client reads as a failure the screen says in words.
@@ -81,8 +101,8 @@ export const consentClientName: Atom.Atom<AsyncResult.AsyncResult<string, string
       client.get(`/api/auth/oauth2/public-client?client_id=${encodeURIComponent(id.value)}`).pipe(withCookies)
     ),
     Effect.mapError(() => unread),
-    Effect.flatMap(decodeBody(PublicClient, unread)),
-    Effect.map((client) => O.fromNullishOr(client.client_name).pipe(O.getOrElse(() => "This application")))
+    Effect.flatMap(decodeBody({ schema: PublicClient, failure: unread })),
+    Effect.map((client) => client.client_name)
   )
 })
 
@@ -102,7 +122,7 @@ export const decideConsent = Atom.fn((accept: boolean, get) => {
         .pipe(withCookies)
     ),
     Effect.mapError(() => unsaved),
-    Effect.flatMap(decodeBody(ConsentRedirect, unsaved)),
+    Effect.flatMap(decodeBody({ schema: ConsentRedirect, failure: unsaved })),
     Effect.tap((answer) => Effect.sync(() => window.location.assign(answer.url)))
   )
 })

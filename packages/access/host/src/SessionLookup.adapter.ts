@@ -14,7 +14,6 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
-import * as Str from "effect/String"
 import * as Headers from "effect/http/Headers"
 
 import { BetterAuth } from "@beep/better-auth/BetterAuth"
@@ -24,6 +23,7 @@ import { pageMemberHeader } from "@inventory/access-contract/Access.contract"
 import { accessHandlers } from "@inventory/access-domain/Access.handlers"
 import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
 import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
+import { Invariant } from "@inventory/kernel/Invariant"
 import { Member, MemberKey } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
@@ -45,9 +45,13 @@ export const SessionLookupLive: Layer.Layer<SessionLookup, never, BetterAuth | M
   Effect.gen(function* () {
     const auth = yield* BetterAuth
     const directory = yield* MemberDirectory
-    const operators = yield* namedOperators.pipe(Effect.orDie)
-    const operatorEmail = (email: string) =>
-      A.some(operators, (operator) => Str.toLowerCase(operator) === Str.toLowerCase(email))
+    const operators = yield* namedOperators.pipe(
+      Effect.catchTag("ConfigError", () =>
+        Effect.die(Invariant.make({ message: "AUTH_OPERATOR_EMAILS did not read as a list of emails" }))
+      )
+    )
+    // Both sides are lowercased by their schemas (the setting's `EmailString`, the session's `AccountEmail`).
+    const operatorEmail = (email: string) => A.some(operators, (operator) => operator === email)
     const verdictOf: SessionLookupShape["verdictOf"] = Effect.fn("SessionLookup.verdictOf")(function* (
       headers: Headers.Headers
     ): Effect.fn.Return<SessionVerdict, NotSignedIn | StorageUnavailable> {

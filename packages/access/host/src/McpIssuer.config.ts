@@ -8,7 +8,6 @@
 
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
-import * as Str from "effect/String"
 
 import { mcp } from "@better-auth/mcp"
 import { jwt } from "better-auth/plugins"
@@ -16,6 +15,7 @@ import { jwt } from "better-auth/plugins"
 import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
 import { PluginStores } from "./AuthComposition.config.ts"
 import { mcpRegistration } from "./McpRegistration.config.ts"
+import { $I } from "./internal/identity.ts"
 
 /**
  * The issuer used when no public origin is configured. Loopback HTTP is the only non-HTTPS resource the MCP plugin
@@ -53,6 +53,20 @@ export const mcpResourceOf = (issuer: string): string => `${issuer}/mcp`
  */
 export const consentPath = "/consent"
 
+/** The organization a session is working in, when it names one. */
+class ActiveOrganization extends S.Opaque<ActiveOrganization, { readonly brand: unique symbol }>()(
+  S.Struct({
+    activeOrganizationId: S.NonEmptyString.pipe(
+      S.annotateKey({ description: "The organization the session last chose" })
+    )
+  }).pipe($I.annotate("ActiveOrganization", { description: "The organization a session is working in" }))
+) {
+  static readonly decodeUnknownOption = S.decodeUnknownOption(this)
+}
+
+/** The consent reference of a session that names no organization: Better Auth reads an empty one as none. */
+const noConsentReference = ""
+
 /**
  * JWT and MCP for one issuer. The consent is stored against the session's active organization, and that id is a claim
  * on the access token (`organization_id`). The session `/token` route is closed.
@@ -75,10 +89,8 @@ export const oauthAndMcp = (issuer: string): AuthPluginDeclaration => {
       page: consentPath,
       shouldRedirect: () => false,
       consentReferenceId: ({ session }) =>
-        S.decodeUnknownOption(S.Struct({ activeOrganizationId: S.String.pipe(S.optionalKey) }))(session).pipe(
-          O.flatMap((row) => O.fromUndefinedOr(row.activeOrganizationId)),
-          O.filter(Str.isNonEmpty),
-          O.getOrUndefined
+        ActiveOrganization.decodeUnknownOption(session).pipe(
+          O.match({ onNone: () => noConsentReference, onSome: ({ activeOrganizationId }) => activeOrganizationId })
         )
     },
     customAccessTokenClaims: ({ user, referenceId }) => ({

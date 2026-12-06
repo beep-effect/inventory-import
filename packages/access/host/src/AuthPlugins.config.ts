@@ -12,7 +12,9 @@
  * @packageDocumentation
  */
 
+import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
 
 import type { SignInCodeDeliveryShape } from "@inventory/access-domain/Session/SignInCodeDelivery.port"
 import type { UsernameClient } from "@inventory/access-domain/Username/UsernameDirectory.port"
@@ -26,6 +28,21 @@ import { accountOperators } from "./Operators.config.ts"
 import { stagePasskeys } from "./Passkey.config.ts"
 import { memberUsernames } from "./Username.config.ts"
 import { browserAccounts } from "./internal/browserAccounts.ts"
+import { $I } from "./internal/identity.ts"
+
+/** The two choices a construction may leave out, each with what it starts as. */
+class LeftOutChoices extends S.Opaque<LeftOutChoices, { readonly brand: unique symbol }>()(
+  S.Struct({
+    issuer: S.String.pipe(
+      S.annotateKey({ description: "The origin that signs MCP access tokens. Left out: the loopback issuer" }),
+      S.withConstructorDefault(Effect.succeed(loopbackIssuer))
+    ),
+    operators: S.Array(S.String).pipe(
+      S.annotateKey({ description: "Accounts named as operators. Left out: nobody" }),
+      S.withConstructorDefault(Effect.succeed([]))
+    )
+  }).pipe($I.annotate("LeftOutChoices", { description: "The plugin list's choices that start with a value" }))
+) {}
 
 /**
  * Every plugin this app adds to the base rules, in order. A part that needs a runtime value (a delivery, a
@@ -50,16 +67,19 @@ export const authPlugins = (input: {
   readonly issuer?: string
   /** Accounts named as operators. None means the stage named nobody. */
   readonly operators?: ReadonlyArray<string>
-}): ReadonlyArray<AuthPluginDeclaration> => [
-  oauthAndMcp(input.issuer ?? loopbackIssuer),
-  ...O.toArray(input.challenge),
-  authenticator,
-  accountOperators({ operators: input.operators ?? [] }),
-  ...O.toArray(O.fromUndefinedOr(input.recovery)),
-  ...input.passkeySite.pipe(O.map(stagePasskeys), O.toArray),
-  ...input.usernames.pipe(O.map(memberUsernames), O.toArray),
-  browserAccounts,
-  browserHandoff,
-  ...input.signInCodes.pipe(O.map(signInCodes), O.toArray),
-  ...O.toArray(input.directory)
-]
+}): ReadonlyArray<AuthPluginDeclaration> => {
+  const { issuer, operators } = LeftOutChoices.make(input)
+  return [
+    oauthAndMcp(issuer),
+    ...O.toArray(input.challenge),
+    authenticator,
+    accountOperators({ operators }),
+    ...O.toArray(O.fromUndefinedOr(input.recovery)),
+    ...input.passkeySite.pipe(O.map(stagePasskeys), O.toArray),
+    ...input.usernames.pipe(O.map(memberUsernames), O.toArray),
+    browserAccounts,
+    browserHandoff,
+    ...input.signInCodes.pipe(O.map(signInCodes), O.toArray),
+    ...O.toArray(input.directory)
+  ]
+}

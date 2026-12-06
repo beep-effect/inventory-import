@@ -28,6 +28,7 @@ import type { OpenRouter } from "@beep/openrouter/OpenRouter"
 
 import { authReferenceUrl } from "@inventory/access-host/AuthReference"
 import type { AccessLive } from "@inventory/access-host/Host"
+import type { McpItemSourceShape } from "@inventory/access-host/McpItems"
 import { McpItemSource, McpRoute } from "@inventory/access-host/McpItems"
 import { readerMiddleware } from "@inventory/access-host/ReaderMiddleware"
 import { SignInRoute } from "@inventory/access-host/SignIn"
@@ -35,8 +36,10 @@ import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.v
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { CatalogLive } from "@inventory/catalog-host/Host"
 import type { Identity } from "@inventory/kernel/Identity"
+import type { OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 import type { SessionLookup } from "@inventory/kernel/SessionLookup"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { CatalogStoresD1 } from "@inventory/model-app/CatalogHost"
 
 import { Api, docsPath, openApiPath } from "../api/v1/Api.contract.ts"
@@ -163,15 +166,16 @@ export const McpItemsFromImports = Layer.effect(
   McpItemSource,
   Effect.gen(function* () {
     const imports = yield* ImportStore
-    return {
-      list: Effect.fn("McpItemSource.list")(function* (organizationId) {
-        const rows = yield* imports.items(organizationId)
-        return yield* StoredItem.Collection.encodeEffect(rows).pipe(
-          Effect.flatMap(S.decodeEffect(S.Array(S.Json))),
-          Effect.catch(() => Effect.die(Invariant.make({ message: "A stored item did not encode as JSON for MCP" })))
-        )
-      })
-    }
+    const list: McpItemSourceShape["list"] = Effect.fn("McpItemSource.list")(function* (
+      organizationId: OrganizationId
+    ): Effect.fn.Return<ReadonlyArray<S.Json>, StorageUnavailable> {
+      const rows = yield* imports.items(organizationId)
+      return yield* StoredItem.Collection.encodeEffect(rows).pipe(
+        Effect.flatMap(S.decodeEffect(S.Array(S.Json))),
+        Effect.catch(() => Effect.die(Invariant.make({ message: "A stored item did not encode as JSON for MCP" })))
+      )
+    })
+    return McpItemSource.of({ list })
   })
 )
 

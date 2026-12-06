@@ -163,8 +163,22 @@ export declare namespace DefinedRoleName {
 }
 
 /**
- * A team action the plugin can allow.
+ * A team action the plugin can allow
+ *
+ * **Details**
+ *
+ * The same action names the plugin stores in a role's team list.
  *
  * @category models
  */
-export type TeamActionName = "create" | "update" | "delete"
+export const TeamActionName = TeamAction
+
+export type TeamActionName = typeof TeamActionName.Type
+export declare namespace TeamActionName {
+  /**
+   * The team action name as the plugin stores it.
+   *
+   * @category models
+   */
+  export type Encoded = "create" | "update" | "delete"
+}

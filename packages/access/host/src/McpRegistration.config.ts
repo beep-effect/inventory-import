@@ -33,13 +33,17 @@ const organizationOf = (session: object): O.Option<string> => {
 
 const refused = () => HookRefused.make({ message: registrationRefusal })
 
-const membership = (ctx: GenericEndpointContext, userId: string, organizationId: string) =>
+const membership = (input: {
+  readonly ctx: GenericEndpointContext
+  readonly userId: string
+  readonly organizationId: string
+}) =>
   Effect.promise(() =>
-    ctx.context.adapter.findOne<{ readonly role?: unknown }>({
+    input.ctx.context.adapter.findOne<{ readonly role?: unknown }>({
       model: "member",
       where: [
-        { field: "userId", value: userId },
-        { field: "organizationId", value: organizationId }
+        { field: "userId", value: input.userId },
+        { field: "organizationId", value: input.organizationId }
       ]
     })
   )
@@ -52,7 +56,7 @@ const guardRegistration = Effect.fn("guardRegistration")(function* (
   if (O.isNone(session)) return yield* refused()
   const organizationId = organizationOf(session.value.session)
   if (O.isNone(organizationId)) return yield* refused()
-  const row = yield* membership(ctx, session.value.user.id, organizationId.value)
+  const row = yield* membership({ ctx, userId: session.value.user.id, organizationId: organizationId.value })
   if (row?.role !== "admin") return yield* refused()
 })
 

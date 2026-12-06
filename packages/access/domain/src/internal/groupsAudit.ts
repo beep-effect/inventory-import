@@ -30,6 +30,21 @@ export const GroupAction = LiteralKit([
 ]).pipe($I.annotate("GroupAction", { description: "The action recorded for a team or a defined role" }))
 
 export type GroupAction = typeof GroupAction.Type
+export declare namespace GroupAction {
+  /**
+   * The action code stored on a team or defined-role audit line.
+   *
+   * @category models
+   */
+  export type Encoded =
+    | "CreatedTeam"
+    | "RenamedTeam"
+    | "DeletedTeam"
+    | "AddedTeamMember"
+    | "RemovedTeamMember"
+    | "GrantedDefinedRole"
+    | "RevokedDefinedRole"
+}
 
 /**
  * An audit line for a team or a defined role
@@ -49,6 +64,19 @@ export class GroupRecord extends S.Opaque<GroupRecord, { readonly brand: unique 
     )
   }).pipe($I.annotate("GroupRecord", { description: "An audit line for a team or a defined role" }))
 ) {}
+
+export declare namespace GroupRecord {
+  /**
+   * The action code, English sentence and Activity fact of a team or defined-role audit line.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly action: GroupAction.Encoded
+    readonly detail: string
+    readonly fact: ActivityFact.Encoded
+  }
+}
 
 /**
  * A team or defined-role change the audit records
@@ -91,6 +119,30 @@ export const GroupChange = LiteralKit([
   .pipe($I.annotate("GroupChange", { description: "A team or defined-role change the audit records" }))
 
 export type GroupChange = typeof GroupChange.Type
+
+export declare namespace GroupChange {
+  /**
+   * The team or defined-role change, with the names the audit line says.
+   *
+   * @category models
+   */
+  export type Encoded =
+    | { readonly kind: "TeamCreated"; readonly team: DisplayName.Encoded }
+    | { readonly kind: "TeamRenamed"; readonly from: DisplayName.Encoded; readonly to: DisplayName.Encoded }
+    | { readonly kind: "TeamDeleted"; readonly team: DisplayName.Encoded }
+    | { readonly kind: "TeamMemberAdded"; readonly name: DisplayName.Encoded; readonly team: DisplayName.Encoded }
+    | { readonly kind: "TeamMemberRemoved"; readonly name: DisplayName.Encoded; readonly team: DisplayName.Encoded }
+    | {
+        readonly kind: "DefinedRoleGranted"
+        readonly name: DisplayName.Encoded
+        readonly role: DefinedRoleName.Encoded
+      }
+    | {
+        readonly kind: "DefinedRoleRevoked"
+        readonly name: DisplayName.Encoded
+        readonly role: DefinedRoleName.Encoded
+      }
+}
 
 /**
  * The stored action, the English detail, and the fact, in the same words as the Activity catalog.

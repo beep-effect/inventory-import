@@ -10,10 +10,19 @@ import * as Context from "effect/Context"
 import { $I } from "../internal/identity.ts"
 
 /**
+ * What the operator membership holds: only that it is there.
+ *
+ * @category services
+ */
+export interface OperatorMembershipShape {
+  readonly held: true
+}
+
+/**
  * The operator account making this request.
  *
  * @category services
  */
-export class OperatorMembership extends Context.Service<OperatorMembership, { readonly held: true }>()(
+export class OperatorMembership extends Context.Service<OperatorMembership, OperatorMembershipShape>()(
   $I.id("OperatorMembership")
 ) {}

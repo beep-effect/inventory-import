@@ -314,6 +314,12 @@ interface Cells {
 
 const noValue: Cells = { text: null, integer: null, decimal: null, boolean: null }
 
+/** A number its column can hold, or NULL: a number it cannot hold is written as NULL, not refused. */
+const heldBy =
+  (fits: (value: number) => boolean) =>
+  (value: number): number | null =>
+    fits(value) ? value : null
+
 /** A value, or none, as the cells of a row. */
 const cellsOf: {
   (type: ValueType): (value: O.Option<unknown>) => Cells
@@ -323,9 +329,8 @@ const cellsOf: {
     onNone: () => noValue,
     onSome: (given) =>
       ValueType.match(type, {
-        // A number its column cannot hold is written as NULL, not refused.
-        integer: () => ({ ...noValue, integer: O.getOrNull(O.liftPredicate(Number(given), S.is(S.Int))) }),
-        decimal: () => ({ ...noValue, decimal: O.getOrNull(O.liftPredicate(Number(given), S.is(S.Finite))) }),
+        integer: () => ({ ...noValue, integer: heldBy(S.is(S.Int))(Number(given)) }),
+        decimal: () => ({ ...noValue, decimal: heldBy(S.is(S.Finite))(Number(given)) }),
         boolean: () => ({ ...noValue, boolean: Boolean(given) }),
         string: () => ({ ...noValue, text: P.isString(given) ? given : jsonText(given) }),
         json: () => ({ ...noValue, text: jsonText(given) })

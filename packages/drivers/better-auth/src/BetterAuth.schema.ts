@@ -170,7 +170,7 @@ export const AuthSessionAnswer = S.OptionFromNullOr(
       userId: AuthUserId,
       activeOrganizationId: AuthSession.fields.activeOrganizationId,
       expiresAt: S.DateTimeUtcFromDate,
-      impersonatorName: S.NonEmptyString.pipe(S.NullOr, S.optionalKey)
+      impersonatorName: S.OptionFromOptionalNullOr(S.NonEmptyString, { onNoneEncoding: null })
     }),
     user: S.Struct({ email: AuthEmail })
   }).pipe(
@@ -183,14 +183,14 @@ export const AuthSessionAnswer = S.OptionFromNullOr(
             email: user.email,
             activeOrganizationId: session.activeOrganizationId,
             expiresAt: session.expiresAt,
-            impersonatorName: O.filter(O.fromNullishOr(session.impersonatorName), (name) => Str.isNonEmpty(name))
+            impersonatorName: session.impersonatorName
           }),
         encode: ({ userId, email, activeOrganizationId, expiresAt, impersonatorName }) => ({
           session: {
             userId,
             activeOrganizationId,
             expiresAt,
-            impersonatorName: O.getOrNull(impersonatorName ?? O.none())
+            impersonatorName
           },
           user: { email }
         })
@@ -219,7 +219,7 @@ export declare namespace AuthSessionAnswer {
       readonly userId: AuthUserId.Encoded
       readonly activeOrganizationId?: AuthOrganizationId.Encoded | null | undefined
       readonly expiresAt: Date
-      readonly impersonatorName?: string | null
+      readonly impersonatorName?: string | null | undefined
     }
     readonly user: { readonly email: AuthEmail.Encoded }
   } | null

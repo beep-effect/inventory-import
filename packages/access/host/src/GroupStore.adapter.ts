@@ -8,6 +8,7 @@ import type * as D1Client from "@effect/sql-d1/D1Client"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
@@ -32,7 +33,9 @@ import { grantBeforeBase, permissionsFitBase } from "@inventory/access-domain/Pe
 import { Activity } from "@inventory/kernel/Activity"
 import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
 import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
+import { Invariant } from "@inventory/kernel/Invariant"
 import { Role } from "@inventory/kernel/Role"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { DisplayName, Sentence } from "@inventory/kernel/Text"
 
 import { activity } from "./Activity.table.ts"
@@ -40,35 +43,65 @@ import { member } from "./Member.table.ts"
 import { organizationRole } from "./OrganizationRole.table.ts"
 import { team } from "./Team.table.ts"
 import { teamMember } from "./TeamMember.table.ts"
+import { $I } from "./internal/identity.ts"
 import { drizzleReads } from "./internal/reads.ts"
 import { readRefused, writeRefused } from "./internal/storage.ts"
 
 const missing = (reason: string) => GroupNotFound.make({ reason: Sentence.make(reason) })
 const refused = (reason: string) => DefinedRoleRefused.make({ reason: Sentence.make(reason) })
 
-const TeamLine = S.Struct({
-  id: TeamId,
-  name: DisplayName,
-  memberId: MemberId.pipe(S.OptionFromNullOr)
-})
+/** One team and one of its members, or none for a team with no members. */
+class TeamLine extends S.Opaque<TeamLine, { readonly brand: unique symbol }>()(
+  S.Struct({
+    id: TeamId.pipe(S.annotateKey({ description: "The team's id" })),
+    name: DisplayName.pipe(S.annotateKey({ description: "The team's name" })),
+    memberId: MemberId.pipe(S.OptionFromNullOr, S.annotateKey({ description: "One current member, or none" }))
+  }).pipe($I.annotate("TeamLine", { description: "One team and one of its current members, read from D1" }))
+) {}
 
-const RoleLine = S.Struct({
-  role: DefinedRoleName,
-  base: Role,
-  permission: PluginPermissions.FromJson
-})
+/** One defined role as its row stores it. */
+class RoleLine extends S.Opaque<RoleLine, { readonly brand: unique symbol }>()(
+  S.Struct({
+    role: DefinedRoleName.pipe(S.annotateKey({ description: "The defined role's name" })),
+    base: Role.pipe(S.annotateKey({ description: "The stored role it sits under" })),
+    permission: PluginPermissions.FromJson.pipe(S.annotateKey({ description: "The permissions it keeps, as JSON" }))
+  }).pipe($I.annotate("RoleLine", { description: "One defined role, read from D1" }))
+) {}
 
-const GrantLine = S.Struct({
-  memberId: MemberId,
-  definedRole: DefinedRoleName
-})
+/** One member holding a defined role. */
+class GrantLine extends S.Opaque<GrantLine, { readonly brand: unique symbol }>()(
+  S.Struct({
+    memberId: MemberId.pipe(S.annotateKey({ description: "The member holding the defined role" })),
+    definedRole: DefinedRoleName.pipe(S.annotateKey({ description: "The defined role they hold" }))
+  }).pipe($I.annotate("GrantLine", { description: "One member's defined role, read from D1" }))
+) {}
 
-const MemberLine = S.Struct({
-  id: MemberId,
-  name: DisplayName,
-  role: Role,
-  userId: UserId.pipe(S.OptionFromNullOr)
-})
+/** One current member of the organization. */
+class MemberLine extends S.Opaque<MemberLine, { readonly brand: unique symbol }>()(
+  S.Struct({
+    id: MemberId.pipe(S.annotateKey({ description: "The member's id" })),
+    name: DisplayName.pipe(S.annotateKey({ description: "The member's name" })),
+    role: Role.pipe(S.annotateKey({ description: "The member's stored role" })),
+    userId: UserId.pipe(S.OptionFromNullOr, S.annotateKey({ description: "Their sign-in account, or none" }))
+  }).pipe($I.annotate("MemberLine", { description: "One current member, read from D1" }))
+) {}
+
+/** A team to write, in its organization, with the time of the write. */
+class TeamNamed extends S.Opaque<TeamNamed, { readonly brand: unique symbol }>()(
+  S.Struct({
+    id: TeamId.pipe(S.annotateKey({ description: "The team's id" })),
+    organization: OrganizationId.pipe(S.annotateKey({ description: "The organization the team is in" })),
+    name: DisplayName.pipe(S.annotateKey({ description: "The team's name" })),
+    at: S.DateTimeUtc.pipe(S.annotateKey({ description: "When the write happens" }))
+  }).pipe($I.annotate("TeamNamed", { description: "A team name to write, with the time of the write" }))
+) {}
+
+const teamWhere: {
+  (organization: string): (id: string) => ReturnType<typeof and>
+  (id: string, organization: string): ReturnType<typeof and>
+} = dual(2, (id: string, organization: string): ReturnType<typeof and> =>
+  and(eq(team.id, id), eq(team.organizationId, organization))
+)
 
 /**
  * `GroupStore` over `team`, `teamMember`, `organizationRole` and `member.definedRole`.
@@ -103,12 +136,12 @@ export const GroupStoreD1: Layer.Layer<GroupStore, never, D1 | D1Client.D1Client
     })
     const record = (input: { readonly line: Activity; readonly fact: ActivityFact }) =>
       ActivityFact.FromJson.encodeEffect(input.fact).pipe(
-        Effect.orDie,
+        Effect.catchTag("SchemaError", () =>
+          Effect.die(Invariant.make({ message: "GroupStore.activity: an audit fact did not encode as JSON" }))
+        ),
         Effect.flatMap((fact) => batch([note({ line: input.line, fact })])),
         writeRefused("GroupStore.activity")
       )
-    const teamWhere = (id: string, organization: string) => and(eq(team.id, id), eq(team.organizationId, organization))
-    const TeamNamed = S.Struct({ id: TeamId, organization: OrganizationId, name: DisplayName, at: S.DateTimeUtc })
     const TeamKey = S.Array(S.Struct({ id: TeamId }))
 
     const teamLines = SqlSchema.findAll({
@@ -152,7 +185,10 @@ export const GroupStoreD1: Layer.Layer<GroupStore, never, D1 | D1Client.D1Client
         }),
         readRefused("GroupStore.listTeams")
       )
-    const teamNow = (organization: OrganizationId, id: TeamId) =>
+    const teamNow: {
+      (id: TeamId): (organization: OrganizationId) => Effect.Effect<Team, GroupNotFound | StorageUnavailable>
+      (organization: OrganizationId, id: TeamId): Effect.Effect<Team, GroupNotFound | StorageUnavailable>
+    } = dual(2, (organization: OrganizationId, id: TeamId): Effect.Effect<Team, GroupNotFound | StorageUnavailable> =>
       listTeams(organization).pipe(
         Effect.flatMap((found) =>
           Effect.fromOption(
@@ -161,6 +197,7 @@ export const GroupStoreD1: Layer.Layer<GroupStore, never, D1 | D1Client.D1Client
           )
         )
       )
+    )
 
     const insertTeam = yield* Drizzle.statement({
       Request: TeamNamed,
@@ -178,12 +215,16 @@ export const GroupStoreD1: Layer.Layer<GroupStore, never, D1 | D1Client.D1Client
           .returning({ id: team.id })
     })
 
-    const createTeam: GroupStoreShape["createTeam"] = Effect.fn("GroupStore.createTeam")(function* (input) {
-      const at = yield* DateTime.now
-      yield* batch([insertTeam({ ...input, at })]).pipe(writeRefused("GroupStore.createTeam"))
-      yield* record(input)
-      return Team.make({ id: input.id, name: input.name, members: [] })
-    })
+    const createTeam: GroupStoreShape["createTeam"] = Effect.fn("GroupStore.createTeam")(
+      function* (input): Effect.fn.Return<Team, StorageUnavailable> {
+        const at = yield* DateTime.now
+        yield* batch([
+          insertTeam(TeamNamed.make({ id: input.id, organization: input.organization, name: input.name, at }))
+        ]).pipe(writeRefused("GroupStore.createTeam"))
+        yield* record(input)
+        return Team.make({ id: input.id, name: input.name, members: [] })
+      }
+    )
 
     const rename = yield* Drizzle.statement({
       Request: TeamNamed,
@@ -196,13 +237,17 @@ export const GroupStoreD1: Layer.Layer<GroupStore, never, D1 | D1Client.D1Client
           .returning({ id: team.id })
     })
 
-    const renameTeam: GroupStoreShape["renameTeam"] = Effect.fn("GroupStore.renameTeam")(function* (input) {
-      const at = yield* DateTime.now
-      const [rows] = yield* batch([rename({ ...input, at })]).pipe(writeRefused("GroupStore.renameTeam"))
-      if (A.isReadonlyArrayEmpty(rows)) return yield* missing("That team is not in this organization.")
-      yield* record(input)
-      return yield* teamNow(input.organization, input.id)
-    })
+    const renameTeam: GroupStoreShape["renameTeam"] = Effect.fn("GroupStore.renameTeam")(
+      function* (input): Effect.fn.Return<Team, GroupNotFound | StorageUnavailable> {
+        const at = yield* DateTime.now
+        const [rows] = yield* batch([
+          rename(TeamNamed.make({ id: input.id, organization: input.organization, name: input.name, at }))
+        ]).pipe(writeRefused("GroupStore.renameTeam"))
+        if (A.isReadonlyArrayEmpty(rows)) return yield* missing("That team is not in this organization.")
+        yield* record(input)
+        return yield* teamNow(input.organization, input.id)
+      }
+    )
 
     const removeTeam = yield* Drizzle.statement({
       Request: S.Struct({ id: TeamId, organization: OrganizationId }),
@@ -210,11 +255,13 @@ export const GroupStoreD1: Layer.Layer<GroupStore, never, D1 | D1Client.D1Client
       build: ({ request: r, db }) => db.delete(team).where(teamWhere(r.id, r.organization)).returning({ id: team.id })
     })
 
-    const deleteTeam: GroupStoreShape["deleteTeam"] = Effect.fn("GroupStore.deleteTeam")(function* (input) {
-      const [rows] = yield* batch([removeTeam(input)]).pipe(writeRefused("GroupStore.deleteTeam"))
-      if (A.isReadonlyArrayEmpty(rows)) return yield* missing("That team is not in this organization.")
-      yield* record(input)
-    })
+    const deleteTeam: GroupStoreShape["deleteTeam"] = Effect.fn("GroupStore.deleteTeam")(
+      function* (input): Effect.fn.Return<void, GroupNotFound | StorageUnavailable> {
+        const [rows] = yield* batch([removeTeam(input)]).pipe(writeRefused("GroupStore.deleteTeam"))
+        if (A.isReadonlyArrayEmpty(rows)) return yield* missing("That team is not in this organization.")
+        yield* record(input)
+      }
+    )
 
     const findMember = SqlSchema.findOneOption({
       Request: S.Struct({ organization: OrganizationId, member: MemberId }),
@@ -251,30 +298,32 @@ export const GroupStoreD1: Layer.Layer<GroupStore, never, D1 | D1Client.D1Client
           .returning({ id: teamMember.id })
     })
 
-    const addMember: GroupStoreShape["addMember"] = Effect.fn("GroupStore.addMember")(function* (input) {
-      const found = yield* findMember({ organization: input.organization, member: input.member }).pipe(
-        readRefused("GroupStore.addMember")
-      )
-      if (O.isNone(found)) return yield* missing("That person is not in this organization.")
-      if (O.isNone(found.value.userId)) {
-        return yield* TeamMemberRefused.make({
-          reason: Sentence.make(`${found.value.name} has no sign-in account, so they cannot join a team.`)
-        })
+    const addMember: GroupStoreShape["addMember"] = Effect.fn("GroupStore.addMember")(
+      function* (input): Effect.fn.Return<Team, GroupNotFound | TeamMemberRefused | StorageUnavailable> {
+        const found = yield* findMember({ organization: input.organization, member: input.member }).pipe(
+          readRefused("GroupStore.addMember")
+        )
+        if (O.isNone(found)) return yield* missing("That person is not in this organization.")
+        if (O.isNone(found.value.userId)) {
+          return yield* TeamMemberRefused.make({
+            reason: Sentence.make(`${found.value.name} has no sign-in account, so they cannot join a team.`)
+          })
+        }
+        const at = yield* DateTime.now
+        const userId = found.value.userId.value
+        yield* batch([
+          insertMember({
+            id: `${input.id}_${userId}`,
+            teamId: input.id,
+            userId,
+            key: `${input.id}:${userId}`,
+            at
+          })
+        ]).pipe(writeRefused("GroupStore.addMember"))
+        yield* record(input)
+        return yield* teamNow(input.organization, input.id)
       }
-      const at = yield* DateTime.now
-      const userId = found.value.userId.value
-      yield* batch([
-        insertMember({
-          id: `${input.id}_${userId}`,
-          teamId: input.id,
-          userId,
-          key: `${input.id}:${userId}`,
-          at
-        })
-      ]).pipe(writeRefused("GroupStore.addMember"))
-      yield* record(input)
-      return yield* teamNow(input.organization, input.id)
-    })
+    )
 
     const deleteMember = yield* Drizzle.statement({
       Request: S.Struct({ teamId: TeamId, userId: UserId }),
@@ -286,18 +335,20 @@ export const GroupStoreD1: Layer.Layer<GroupStore, never, D1 | D1Client.D1Client
           .returning({ id: teamMember.id })
     })
 
-    const removeMember: GroupStoreShape["removeMember"] = Effect.fn("GroupStore.removeMember")(function* (input) {
-      const found = yield* findMember({ organization: input.organization, member: input.member }).pipe(
-        readRefused("GroupStore.removeMember")
-      )
-      if (O.isSome(found) && O.isSome(found.value.userId)) {
-        yield* batch([deleteMember({ teamId: input.id, userId: found.value.userId.value })]).pipe(
-          writeRefused("GroupStore.removeMember")
+    const removeMember: GroupStoreShape["removeMember"] = Effect.fn("GroupStore.removeMember")(
+      function* (input): Effect.fn.Return<Team, GroupNotFound | StorageUnavailable> {
+        const found = yield* findMember({ organization: input.organization, member: input.member }).pipe(
+          readRefused("GroupStore.removeMember")
         )
-        yield* record(input)
+        if (O.isSome(found) && O.isSome(found.value.userId)) {
+          yield* batch([deleteMember({ teamId: input.id, userId: found.value.userId.value })]).pipe(
+            writeRefused("GroupStore.removeMember")
+          )
+          yield* record(input)
+        }
+        return yield* teamNow(input.organization, input.id)
       }
-      return yield* teamNow(input.organization, input.id)
-    })
+    )
 
     const roleLines = SqlSchema.findAll({
       Request: OrganizationId,
@@ -349,31 +400,33 @@ export const GroupStoreD1: Layer.Layer<GroupStore, never, D1 | D1Client.D1Client
           .returning({ id: organizationRole.id })
     })
 
-    const defineRole: GroupStoreShape["defineRole"] = Effect.fn("GroupStore.defineRole")(function* (input) {
-      if (!permissionsFitBase({ base: input.role.base, permissions: input.role.permissions })) {
-        return yield* refused(
-          `A ${input.role.base} role can only keep permissions that ${input.role.base} already has.`
-        )
+    const defineRole: GroupStoreShape["defineRole"] = Effect.fn("GroupStore.defineRole")(
+      function* (input): Effect.fn.Return<DefinedRole, DefinedRoleRefused | StorageUnavailable> {
+        if (!permissionsFitBase({ base: input.role.base, permissions: input.role.permissions })) {
+          return yield* refused(
+            `A ${input.role.base} role can only keep permissions that ${input.role.base} already has.`
+          )
+        }
+        const at = yield* DateTime.now
+        const permission = yield* PluginPermissions.FromJson.encodeEffect(
+          PluginPermissions.make(input.role.permissions)
+        ).pipe(Effect.mapError(() => refused("That role's permissions could not be stored.")))
+        const [rows] = yield* batch([
+          insertRole({
+            id: input.id,
+            organization: input.organization,
+            name: input.role.name,
+            base: input.role.base,
+            permission,
+            at
+          })
+        ]).pipe(writeRefused("GroupStore.defineRole"))
+        if (A.isReadonlyArrayEmpty(rows)) {
+          return yield* refused(`${input.role.name} is already a role in this organization.`)
+        }
+        return input.role
       }
-      const at = yield* DateTime.now
-      const permission = yield* PluginPermissions.FromJson.encodeEffect(
-        PluginPermissions.make(input.role.permissions)
-      ).pipe(Effect.mapError(() => refused("That role's permissions could not be stored.")))
-      const [rows] = yield* batch([
-        insertRole({
-          id: input.id,
-          organization: input.organization,
-          name: input.role.name,
-          base: input.role.base,
-          permission,
-          at
-        })
-      ]).pipe(writeRefused("GroupStore.defineRole"))
-      if (A.isReadonlyArrayEmpty(rows)) {
-        return yield* refused(`${input.role.name} is already a role in this organization.`)
-      }
-      return input.role
-    })
+    )
 
     const grantLines = SqlSchema.findAll({
       Request: OrganizationId,
@@ -416,7 +469,10 @@ export const GroupStoreD1: Layer.Layer<GroupStore, never, D1 | D1Client.D1Client
           .returning({ id: member.id })
     })
 
-    const grant: GroupStoreShape["grant"] = Effect.fn("GroupStore.grant")(function* (input) {
+    const grant: GroupStoreShape["grant"] = Effect.fn("GroupStore.grant")(function* (input): Effect.fn.Return<
+      DefinedRoleGrant,
+      GroupNotFound | DefinedRoleRefused | StorageUnavailable
+    > {
       const found = yield* findMember({ organization: input.organization, member: input.member }).pipe(
         readRefused("GroupStore.grant")
       )
@@ -442,7 +498,10 @@ export const GroupStoreD1: Layer.Layer<GroupStore, never, D1 | D1Client.D1Client
       return DefinedRoleGrant.make({ memberId: input.member, name: input.name })
     })
 
-    const revoke: GroupStoreShape["revoke"] = Effect.fn("GroupStore.revoke")(function* (input) {
+    const revoke: GroupStoreShape["revoke"] = Effect.fn("GroupStore.revoke")(function* (input): Effect.fn.Return<
+      void,
+      GroupNotFound | StorageUnavailable
+    > {
       const holding = yield* listGrants(input.organization)
       if (!A.some(holding, (grant) => grant.memberId === input.member)) {
         return yield* missing("That person does not hold a defined role.")
