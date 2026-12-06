@@ -28,7 +28,13 @@ worktree on any of these machines name a task's result alike. The fourth task, `
 A reference to an item that does not exist gave "Cache: local only, the cache token could not be read (op read
 failed)" once, and the run went on and passed.
 
-Left of step 6: a worktree's task read as "cached" in a pull request's own CI log, which needs a pull request.
+The last of step 6, on 2026-12-06, in pull request #1376. At the branch's head `ce33303a5`, a worktree on tbk-worker
+ran the CLI's type-check with `--force` and an empty local folder: `@beep/repo-cli#check` had the hash
+`efb8618288df7e25` and was stored on the Worker with `encoded:write` (`84ce2e7bb046519f`) and `examples:write`
+(`7ad37b898cf20e81`). The pull request's CI at that commit (run 47615292525, "Check, test and build of the CLI and the
+catalog's domain") printed "cache hit, replaying logs" with each of the three hashes, and closed with "8 cached, 11
+total". A pull request's run only reads the cache, and no run of `main` had this branch's files, so what CI replayed
+is what the worktree stored. So step 6 is done.
 
 Found on the way: on beep-worker `patches:installed` failed, because `bun install` under Bun 1.4.2 does not apply
 `packages/patches/alchemy-domain.patch`. A file `~/.local/bin/bun` stood before the mise shims on `PATH` there. It is

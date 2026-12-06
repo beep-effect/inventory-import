@@ -15,7 +15,7 @@ The [specification](SPEC.md) lists the acceptance checks.
 | 3 | The service that reads the machine's file, the pins, the runtime's versions and the token; `runCheck` takes its plan in place of `cacheTokenEnv`, names the local folder, and prints the one line when the remote cache is skipped | done |
 | 4 | `cache enroll`, `cache status` and `cache probe` on the repository's CLI, with the generated command page | done |
 | 5 | The three tokens from Alchemy state into 1Password (`dankserver` and `tbk-worker` in their own vaults, `beep-worker` in `BEEP_SECRETS`); the four machines enrolled; `cache probe` on each | done |
-| 6 | The replay on tbk-worker between two worktrees, and a worktree's task "cached" in its pull request's CI | doing |
+| 6 | The replay on tbk-worker between two worktrees, and a worktree's task "cached" in its pull request's CI | done |
 | 7 | DankStation's primary `.env` loses its three cache lines; `.env.example`, the agent guide and a page on enrolling a machine | todo |
 
 ## Account changes
