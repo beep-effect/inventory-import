@@ -471,6 +471,20 @@ export const inventory = Effect.gen(function* () {
         assets
       })
 
+  // Production sends a plain-HTTP request for its address to the same address over HTTPS, path and query kept. The
+  // zone is looked up, never managed. A Page Rule matches the production host alone and is a record of its own: the
+  // zone's redirect phase holds the beep-effect website's rule for www, which a Ruleset would own and overwrite, and
+  // the zone-wide setting would change the zone's other hosts too.
+  // decision: 2026-12-06-the-https-redirect-is-added-as-code-and-benjamin-approves-the-apply
+  if (StagePlan.guards.Production(plan)) {
+    const zone = Cloudflare.Zone.Zone.lookup({ name: plan.address.zone })
+    yield* Cloudflare.PageRule.PageRule("HttpsRedirect", {
+      zoneId: zone.zoneId,
+      target: `http://${plan.address.hostname}/*`,
+      actions: [{ id: "always_use_https" }]
+    })
+  }
+
   const docsHost = StagePlan.guards.Staging(plan) ? yield* textOf("DOCS_PUBLIC_HOSTNAME") : O.none()
   const docs = yield* docsHost.pipe(
     O.map((hostname) =>
