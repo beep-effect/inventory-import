@@ -1,7 +1,7 @@
 ---
 type: History
 title: Trial 5, React names on the production build
-description: Trial 5 answered no from our own probe; on the own app's production build every fiber carried a minified name, so the component rules stay the only key. agent-browser's react tree was not run.
+description: Trial 5 answered no from our own probe; on the own app's production build, signed out and signed in, the app's own components carried minified names, so the component rules stay the only key. agent-browser's react tree was not run.
 ---
 
 # Trial 5, React names on the production build
@@ -69,6 +69,76 @@ What the screenshots showed, looked at one by one (`run-eCme6H`):
 | 4, 8 | "The page answered for [data-slot] in a form it should not have" | Playwright evaluates a string as an expression and never calls it; each probe is now sent as a call of its source |
 | 11, 14, 17 | Passed, each at its first try | 14 keeps only readable names on entries; 17 denies the identity session route |
 
+## The signed-in walk
+
+Benjamin asked for it: the SPEC box asks for one entry per component, variant and state, and the signed-out
+screen's 19 elements do not show that.
+
+**What ran.** The local preview as above, with the target
+[`targets/inventory-preview-signed-in.json`](../../../packages/tooling/tool/app-map/targets/inventory-preview-signed-in.json):
+the preview target with one call rule, the development sign-in (`POST /api/auth/sign-in/email`, `body.email` and
+`body.password`), and a landing check that waits for the test account's address on screen. `map components` ran
+headed on a hidden X display (`Xvfb :97`), with `WAYLAND_DISPLAY` unset and `XDG_SESSION_TYPE=x11`; the recording
+Chromium's GPU process ran with `--ozone-platform=x11`. `xdotool` typed `dana@example-works.test` in "Email or
+username" and `local-test-password` in "Password" and clicked "Sign in". The session check read `signedIn: true` for
+"The local preview signed in as the first test account" on each run.
+
+**The import, outside the guard.** This branch's guard cannot carry the import (see below), so the clean sample went
+through in a plain Chromium on the same hidden display, with its own throwaway profile, writing only to the local
+database:
+
+- "Use items_clean.csv": Review "25 rows read", Needs a decision 0, Ready 25, All 25, "Import 25 items".
+- The Ready tab, clicked: selected, the same 25 rows.
+- The "Why flagged?" sheet, opened from the toolbar: "No row on screen is flagged. Choose another view, or clear the
+  search." Closed with Escape.
+- "Import 25 items": Result "Imported items_clean.csv", Not imported 0, Imported 25, Already there 0, All 25.
+
+**The review under the guard.** The review has its own address (`/?import=<id>&step=review`), so `map components`
+was given it as a route (run `run-IcWXe8`). The guard refused the review's model-service read,
+`POST /api/model/catalog/member/` (the app's NDJSON stream), four times and a second request three times, and the
+session ended: "The same request was refused three times." No shot was taken. Carrying that read, and the import's
+live-status sockets, is what trial-7's guard work adds on `app-mapping-tools/trial-7` (an NDJSON call rule, named
+read sockets); the upload's Web Worker and the confirm's empty `set` and `clear` are refused here too. So the review,
+its tabs and dialog, and the Result screen were seen by eye in the plain browser, not shot by `map components`.
+
+**The run over the signed-in screens** (`run-7Hpg7X`, after the import): routes `/`, `/items`, `/activity` and
+`/people`.
+
+- 449 entries, 17 missed, 0 routes skipped; the refusals receipt was empty and the session was not stopped.
+- 67 components and 76 component and variant pairs: for instance `button` in six variant and size pairs (`default`
+  `default`, `ghost` `sm`, `link` `sm`, `outline` `default`, `outline` `icon`, `outline` `sm`), `badge` `secondary`,
+  `dialog-trigger`, `alert-dialog-trigger`, `popover-trigger`, `select-trigger`, `native-select` (`default`, `sm`),
+  `faceted-trigger`, the table's parts and the sidebar's.
+- By state: 210 at rest, 193 hovered, 46 focused. The 17 missed were each "A component took no hover" (13 on
+  `/people`: the table's parts, a select, a menu trigger).
+- Every entry's SHA-256 matched its screenshot's bytes. The archive holds only `GET`s on `localhost:4173`: the
+  pages, `/api/v1/items/page` and `/facets`, `/api/v1/activity`, `/api/v1/people` and its roles, grants and teams,
+  `/api/v1/imports/open`, `/past` and `/changes`, and `/api/otlp/status`.
+- Looked at: `shot-0216.png` (`table-container`, `/items`, at rest) shows the imported items (Steel Coil `BKM-0586`,
+  Nylon Sheet 4x8, Rubber Pallet Wrap, …), "Rows per page 20", "Page 1 of 2"; `shot-0405.png` (`dialog-trigger`,
+  `/people`) is the green "Add a person" button.
+- The tokens: 15 colours, 7 dimensions, 2 font family lists, 3 font weights.
+
+An earlier run on `/` and `/items` before the import (`run-CetgBE`) gave 160 entries, 0 missed, no refusal.
+
+**Fibers, signed in.** 557 elements, all with a fiber, 9 with a name that reads: `ChevronDown` once (an icon
+library's component, above `native-select-icon`) and `TooltipProviderContext` eight times (a React context, not a
+component). Every one of the app's own components carried a minified name (`AYe`, `Cu`, `RZ`, `a`, `ts` and the
+like) or a library's `Primitive.*` or `Slot.Slot`. So the answer stays no.
+
+**A hover the screenshot did not show.** In `run-7Hpg7X`, 21 elements had different styles hovered than at rest and
+yet the same screenshot bytes: "Add a person" read `rgb(33, 78, 33)` at rest and `oklab(0.380052 -0.0710231
+0.0523909)` hovered, in one image. The system pointer, left over the window by `xdotool`, took the hover back before
+the screenshot; trial 5's headless runs had no system pointer. Run `run-e4ihdp` on `/people`, with the pointer moved
+off the window first, shot all three such elements hovered with bytes of their own. `map components` now lists a
+hovered shot whose bytes are its rest shot's while its styles changed as missed ("The screenshot did not show the
+hover the styles read; …"), not as an entry. That check was written after these runs and has not run.
+
+**Taken back.** On the Result screen, "Take back this import", then in the dialog ("This removes the 25 items that
+items_clean.csv created.") "Take back 25 items": "Took back items_clean.csv", Taken back 25. Items then read
+"0 items", "No items yet. Import a file to create them." The preview, both browsers and the hidden display were
+stopped; ports 4173 and 4174 were free.
+
 ## Clips
 
 `bun run beep map clip` was run on a video made from three of `run-eCme6H`'s screenshots (the `button` at rest,
@@ -80,9 +150,12 @@ target's raw folder").
 
 ## Not checked
 
-- Fibers on a signed-in screen: the walk stopped at the signed-out first screen.
+- `map components` on the review, its tabs and dialog, and the Result screen: this branch's guard refuses the review's
+  NDJSON read, so they were seen by eye in a plain browser, not shot.
+- The hover check in `map components` (a hovered shot that shows nothing of the hover) was written after the walk.
 - agent-browser's react tree.
 - A clip of a real interaction from a driver: that waits on trial 1's choice.
-- `test/Components.test.ts` and the package's type-check ran once on this workstation on the final source (7 passed,
-  no type error), before that night's rule against local test runs; `test/Clip.test.ts`, written after, has not run.
+- `test/Components.test.ts` and the package's type-check ran once on this workstation (7 passed, no type error),
+  before that night's rule against local test runs and before the hover check and its test case were added;
+  `test/Clip.test.ts`, written after, has not run.
   Neither test file has run on hosted CI.

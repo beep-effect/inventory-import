@@ -88,7 +88,9 @@ Pull request 3:
 
 - [x] `bun run beep map components --target <own-app target>` writes one entry per component, variant and state,
       each with the path and hash of a screenshot that is not in the repository.
-      [Trial 5, the passing run](history/trial-5-fibers.md#the-passing-run).
+      [Trial 5, the passing run](history/trial-5-fibers.md#the-passing-run) signed out, and
+      [the signed-in walk](history/trial-5-fibers.md#the-signed-in-walk): 449 entries for 67 components, 76
+      component and variant pairs, at rest, hovered and focused.
 - [x] `history/` holds trial 5's record: whether fibers gave readable names on the own app's production build.
       [Trial 5](history/trial-5-fibers.md#result): no.
 
