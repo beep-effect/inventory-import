@@ -21,13 +21,13 @@ import { $I } from "../../internal/identity.ts"
  *
  * **Details**
  *
- * The fifteen classes Benjamin chose on 2026-12-05 (explorations/change-taxonomy, research 04 and the decision
- * "fifteen change classes"), each mapped there to the checks a change of it needs. Every class but `doc-comment` is
+ * Fifteen classes, each with the checks a change of it needs. Every class but `doc-comment` is
  * derived from a changed path's `PathClass`; `doc-comment` (a doc block in source, every changed line a comment) is the
  * one an author adds, since a path cannot show it.
  *
  * @category models
  */
+// literal-case: the values of the Change-Class commit trailer, written in lowercase in commit messages as git trailers are
 export const ChangeClass = LiteralKit([
   "decision",
   "packet",
@@ -81,7 +81,7 @@ export declare namespace ChangeClass {
  *
  * **Details**
  *
- * The class of one path a commit changed, read from the path alone (explorations/change-taxonomy, research 04): a
+ * The class of one path a commit changed, read from the path alone: a
  * decision, the rest of a packet, an agent's guidance, a generated file, other documentation, the scratchpad, a CI
  * workflow, a dependency, a configuration file, a migration, a test, a screen, a schema, the repository's tooling,
  * other source, or anything else. The first that fits is the one: a test of a screen is a test.

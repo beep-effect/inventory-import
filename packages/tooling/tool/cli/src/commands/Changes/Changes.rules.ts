@@ -16,7 +16,7 @@ import { endingOf } from "../Laws/Kinds.schema.ts"
 import type { LoggedCommit } from "./Changes.schema.ts"
 import { ChangeClass, PathClass } from "./Changes.schema.ts"
 
-/** The endings of the module kinds that declare a schema a wire or a store reads (docs/map.md). */
+/** The endings of the module kinds that declare a schema a wire or a store reads, from the module-kinds registry. */
 const schemaEndings: ReadonlyArray<string> = [
   "id",
   "value",
@@ -131,8 +131,7 @@ const placeOf = (input: {
 }
 
 /**
- * The scopes that are synonyms of a place, each with the place it names (explorations/change-taxonomy, the decision
- * "scope aliases for synonyms"). History is read through the same table.
+ * The scopes that are synonyms of a place, each with the place it names. History is read through the same table.
  */
 const scopeAliases: ReadonlyArray<readonly [alias: string, place: string]> = [
   ["cli", "repo-cli"],
@@ -219,10 +218,6 @@ const classesOf = (commit: LoggedCommit): ReadonlyArray<PathClass> =>
  * The census of `commits` (a log without merges, newest first): how many commits touch each path class and how many
  * touch it alone, how many classes a commit touches, the class sets each declared type comes with, the `docs`
  * commits that touch code, and how often a declared scope names a place the commit touched.
- *
- * **Details**
- *
- * explorations/change-taxonomy, research 04.
  *
  * @category formatting
  */

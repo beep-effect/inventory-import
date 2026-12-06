@@ -1,6 +1,6 @@
 /**
  * Measures the history's changes: the class of each path a commit changed, beside the type and scope its header
- * declares (explorations/change-taxonomy).
+ * declares.
  *
  * @packageDocumentation
  */
