@@ -299,7 +299,7 @@ describe("the item form's sentences", () => {
           const sent = yield* ItemEdit.encodeEffect(ItemEdit.make({ ...edited, revision: 1 }))
           expect(sent.aisleLabel).toBeNull()
         }),
-        { discard: true }
+        { concurrency: 1, discard: true }
       )
       const edited = yield* Effect.fromResult(itemEditForm.read({ ...good, aisleLabel: "  A3  " }))
       expect(edited.aisleLabel).toEqual(O.some("A3"))

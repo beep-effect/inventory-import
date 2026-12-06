@@ -18,6 +18,10 @@ import { $I } from "../../internal/identity.ts"
 export const maxAisleLabelLength = 64
 
 /**
+ * Where on the floor the item is kept, as plain text of 1 to 64 characters
+ *
+ * **Details**
+ *
  * An aisle label: plain text of 1 to `maxAisleLabelLength` characters, with no space at either end.
  *
  * @category models

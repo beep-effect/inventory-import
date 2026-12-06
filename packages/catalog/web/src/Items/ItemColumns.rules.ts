@@ -282,7 +282,7 @@ export const buildColumns = (canImport: boolean) => {
       meta: { label: labels.reorderPoint },
       size: widths.reorderPoint[0]
     }),
-    col.accessor((item) => O.getOrElse(item.aisleLabel, () => ""), {
+    col.accessor("aisleLabel", {
       id: "aisleLabel",
       header: labels.aisleLabel,
       cell: ItemCellAisleLabel,

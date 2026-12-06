@@ -314,7 +314,8 @@ describe("an import, over the twins", () => {
           reorderPoint: crate.reorderPoint,
           stocking: crate.stocking,
           lotTracked: crate.lotTracked,
-          firstReceivedOn: crate.firstReceivedOn
+          firstReceivedOn: crate.firstReceivedOn,
+          aisleLabel: crate.aisleLabel
         })
         yield* refusedAs(items.edit({ params: { id: crate.id }, payload: edit }).pipe(as(priya)), Forbidden)
         const edited = yield* items.edit({ params: { id: crate.id }, payload: edit }).pipe(as(dana))

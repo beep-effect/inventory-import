@@ -1,7 +1,8 @@
 import { expect, layer } from "@effect/vitest"
-import { assertNone, assertTrue } from "@effect/vitest/utils"
+import { assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
+import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
@@ -517,26 +518,26 @@ layer(fixture)("the D1 Items endpoints", (it) => {
     "stores an aisle label an edit gives, reads it back, clears it to NULL, and leaves other items without one",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      Forbidden | ItemChanged | ItemNotFound | SqlError.SqlError | StorageUnavailable,
+      Cause.NoSuchElementError | Forbidden | ItemChanged | ItemNotFound | SqlError.SqlError | StorageUnavailable,
       ItemsNeeds | SqlClient.SqlClient
     > {
       const items = yield* itemsEndpoints
       const sql = yield* SqlClient.SqlClient
       const listed = yield* items.list()
-      const target = A.findFirst(listed, (item) => item.sku === "ABC-0004")
-      assertTrue(O.isSome(target), "the edit target must exist")
+      const target = yield* Effect.fromOption(A.findFirst(listed, (item) => item.sku === "ABC-0004"))
       // An item the import created has no aisle label.
-      assertNone(target.value.aisleLabel)
+      assertNone(target.aisleLabel)
       const labelled = yield* items.edit({
-        params: { id: target.value.id },
-        payload: ItemEdit.make({ ...target.value, aisleLabel: O.some("Aisle 12, bay 4") })
+        params: { id: target.id },
+        payload: ItemEdit.make({ ...target, aisleLabel: O.some("Aisle 12, bay 4") })
       })
-      expect(labelled.aisleLabel).toEqual(O.some("Aisle 12, bay 4"))
+      assertSome(labelled.aisleLabel, "Aisle 12, bay 4")
       // Read again from D1, as a reload does.
-      const reread = A.findFirst(yield* items.list(), (item) => item.id === target.value.id)
-      expect(O.map(reread, (item) => item.aisleLabel)).toEqual(O.some(O.some("Aisle 12, bay 4")))
+      const relisted = yield* items.list()
+      const reread = yield* Effect.fromOption(A.findFirst(relisted, (item) => item.id === target.id))
+      assertSome(reread.aisleLabel, "Aisle 12, bay 4")
       const cleared = yield* items.edit({
-        params: { id: target.value.id },
+        params: { id: target.id },
         payload: ItemEdit.make({ ...labelled, aisleLabel: O.none() })
       })
       assertNone(cleared.aisleLabel)

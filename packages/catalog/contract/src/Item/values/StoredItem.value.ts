@@ -7,7 +7,6 @@
  */
 
 import * as Effect from "effect/Effect"
-import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
@@ -37,7 +36,7 @@ export class StoredItem extends S.Opaque<StoredItem, { readonly brand: unique sy
     ...ItemFields.fields,
     aisleLabel: AisleLabel.pipe(
       nullAsNone({ description: "Where on the floor the item is kept; null until an edit gives it one" }),
-      S.withConstructorDefault(Effect.succeed(O.none()))
+      S.withConstructorDefault(Effect.succeedNone)
     ),
     createdAt: Instant.pipe(S.annotateKey({ description: "When the import created the item" })),
     createdBy: personName("Who confirmed the import that created the item"),

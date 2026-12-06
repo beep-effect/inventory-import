@@ -20,7 +20,7 @@ import { nullAsNone } from "@beep/schema/Wire"
 
 import { $I } from "../internal/identity.ts"
 import { Category } from "../values/Category.value.ts"
-import { AisleLabel } from "./values/AisleLabel.value.ts"
+import { maxAisleLabelLength } from "./values/AisleLabel.value.ts"
 import { ItemFields } from "./values/ItemFields.value.ts"
 import { Stocking } from "./values/Stocking.value.ts"
 import { Uom } from "./values/Uom.value.ts"
@@ -85,8 +85,13 @@ export class ItemEdit extends S.Opaque<ItemEdit, { readonly brand: unique symbol
     firstReceivedOn: ItemFields.fields.firstReceivedOn.annotateKey({
       messageMissingKey: "Give the first received date, or null for none."
     }),
-    // Trimmed before its checks, as the name is.
-    aisleLabel: S.String.pipe(S.decodeTo(AisleLabel, SchemaTransformation.trim())).pipe(
+    // Trimmed before its checks, as the name is; the checks are AisleLabel's, on an unnamed schema, so the API
+    // document holds the named AisleLabel once.
+    aisleLabel: S.String.pipe(
+      S.decodeTo(
+        S.String.check(S.isMinLength(1), S.isMaxLength(maxAisleLabelLength), S.isTrimmed()),
+        SchemaTransformation.trim()
+      ),
       nullAsNone({
         description:
           "Where on the floor the item is kept, 1 to 64 characters; spaces round it are trimmed; null for none",
