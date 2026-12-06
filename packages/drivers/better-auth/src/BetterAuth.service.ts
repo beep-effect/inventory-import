@@ -215,6 +215,30 @@ const rejected = (status: 401 | 403): McpBearerVerdict =>
 
 const readStoredKey = S.decodeUnknownOption(StoredSigningKey)
 
+/** What one read of stored rows asks Better Auth's adapter: the model, and the fields its rows must hold. */
+type RowQuery = Parameters<Awaited<Auth["$context"]>["adapter"]["findMany"]>[0]
+
+/** The rows of one Better Auth model that a query names, read through the auth instance's own adapter. */
+const storedRows: {
+  (query: RowQuery): (self: GrantStore) => Effect.Effect<ReadonlyArray<unknown>, BetterAuthError>
+  (self: GrantStore, query: RowQuery): Effect.Effect<ReadonlyArray<unknown>, BetterAuthError>
+} = dual(
+  2,
+  Effect.fnUntraced(function* (
+    self: GrantStore,
+    query: RowQuery
+  ): Effect.fn.Return<ReadonlyArray<unknown>, BetterAuthError> {
+    const context = yield* Effect.tryPromise({
+      try: () => self.$context,
+      catch: BetterAuthError.fromOperationError("Handle")
+    })
+    return yield* Effect.tryPromise({
+      try: () => context.adapter.findMany<unknown>(query),
+      catch: BetterAuthError.fromOperationError("Handle")
+    })
+  })
+)
+
 const decodeHeader = O.liftThrowable(decodeProtectedHeader)
 
 const isAccessToken = (token: string): boolean => O.exists(decodeHeader(token), (header) => header.typ === "at+jwt")
@@ -306,14 +330,7 @@ export const verifyMcpAccessToken: {
     check: BearerCheck
   ): Effect.fn.Return<McpBearerVerdict, BetterAuthError> {
     if (!isAccessToken(check.token)) return rejected(401)
-    const context = yield* Effect.tryPromise({
-      try: () => self.$context,
-      catch: BetterAuthError.fromOperationError("Handle")
-    })
-    const rows = yield* Effect.tryPromise({
-      try: () => context.adapter.findMany<unknown>({ model: "jwks" }),
-      catch: BetterAuthError.fromOperationError("Handle")
-    })
+    const rows = yield* storedRows(self, { model: "jwks" })
     const now = yield* DateTime.now
     const keys = A.filterMap(
       rows,
@@ -431,21 +448,13 @@ export const oauthConsentStands: {
     self: GrantStore,
     query: ConsentQuery
   ): Effect.fn.Return<boolean, BetterAuthError> {
-    const context = yield* Effect.tryPromise({
-      try: () => self.$context,
-      catch: BetterAuthError.fromOperationError("Handle")
-    })
-    const rows = yield* Effect.tryPromise({
-      try: () =>
-        context.adapter.findMany<unknown>({
-          model: "oauthConsent",
-          where: [
-            { field: "userId", value: query.userId },
-            { field: "clientId", value: query.clientId },
-            { field: "referenceId", value: query.referenceId }
-          ]
-        }),
-      catch: BetterAuthError.fromOperationError("Handle")
+    const rows = yield* storedRows(self, {
+      model: "oauthConsent",
+      where: [
+        { field: "userId", value: query.userId },
+        { field: "clientId", value: query.clientId },
+        { field: "referenceId", value: query.referenceId }
+      ]
     })
     return A.isReadonlyArrayNonEmpty(rows)
   })
