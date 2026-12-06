@@ -117,18 +117,17 @@ describe("what a census says about its calls", () => {
 const memoryFileSystem = (files: MutableHashMap.MutableHashMap<string, string>): FileSystem.FileSystem =>
   FileSystem.makeNoop({
     readFileString: (file) =>
-      O.match(MutableHashMap.get(files, file), {
-        onNone: () =>
-          Effect.fail(
-            PlatformError.systemError({
-              _tag: "NotFound",
-              module: "FileSystem",
-              method: "readFileString",
-              pathOrDescriptor: file
-            })
-          ),
-        onSome: Effect.succeed
-      }),
+      files.pipe(
+        MutableHashMap.get(file),
+        Effect.fromOption,
+        Effect.mapError(() =>
+          PlatformError.badArgument({
+            module: "FileSystem",
+            method: "readFileString",
+            description: `${file} is not there`
+          })
+        )
+      ),
     makeDirectory: () => Effect.void,
     writeFileString: (file, text) => Effect.asVoid(Effect.sync(() => MutableHashMap.set(files, file, text)))
   })

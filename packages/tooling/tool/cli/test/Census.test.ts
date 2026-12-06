@@ -35,8 +35,9 @@ import {
 import type { Conclusion } from "../src/commands/Ci/Census.schema.ts"
 import { Census, CensusSpan, RunRead, SpanListing, WorkflowJob, WorkflowRun } from "../src/commands/Ci/Census.schema.ts"
 import { censusIn, ghAtOnce, runsWithJobs } from "../src/commands/Ci/Census.task.ts"
-import type { AttemptRef } from "../src/commands/Ci/CensusCache.service.ts"
+import type { AttemptRef, CensusCacheShape } from "../src/commands/Ci/CensusCache.service.ts"
 import { CensusCache } from "../src/commands/Ci/CensusCache.service.ts"
+import type { CensusTake } from "../src/commands/Ci/CensusQuota.schema.ts"
 import { CoreQuota } from "../src/commands/Ci/CensusQuota.schema.ts"
 import type { CiGitHubShape } from "../src/commands/Ci/CiGitHub.service.ts"
 import { CiGitHub, RunsQuery } from "../src/commands/Ci/CiGitHub.service.ts"
@@ -136,8 +137,8 @@ const standIn = (given: Partial<CiGitHubShape>) => {
 
 /** A cache that keeps nothing: every attempt is read fresh. */
 const emptyCache = CensusCache.of({
-  kept: () => Effect.succeed(O.none()),
-  through: (read) => read.fresh
+  kept: Effect.fn("CensusCache.kept")(() => Effect.succeedNone),
+  through: Effect.fn("CensusCache.through")((read: Parameters<CensusCacheShape["through"]>[0]) => read.fresh)
 })
 
 describe("percentile, by nearest rank", () => {
@@ -485,7 +486,7 @@ describe("the census program, against a stand-in GitHub", () => {
 
   it.effect(
     "refuses, in words, a census that would take more than half of what remains",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, CensusTake> {
       const listed = A.makeBy(5, (index) => runOf({ id: index + 1, made: "2026-12-01T01:00:00Z" }))
       const runsIn: CiGitHubShape["runsIn"] = (query) =>
         Effect.succeed(SpanListing.make({ span: query.span, total: listed.length, runs: listed }))

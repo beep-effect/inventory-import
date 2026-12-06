@@ -407,8 +407,10 @@ const CiGitHubOverCache: Layer.Layer<CiGitHub, never, Repo | CensusCache> = Laye
         args: ["api", "-X", "GET", read.path, "-f", "per_page=100", "--paginate", "--jq", "tojson"],
         stdin: ""
       })
-      const pages = yield* Effect.forEach(pageLines(said), (line) =>
-        JobsPage.FromJson.decodeEffect(line).pipe(Effect.mapError(RepoError.fromGhCodecError(read.step)))
+      const pages = yield* Effect.forEach(
+        pageLines(said),
+        (line) => JobsPage.FromJson.decodeEffect(line).pipe(Effect.mapError(RepoError.fromGhCodecError(read.step))),
+        { concurrency: 1 }
       )
       return A.flatMap(pages, (page) => page.jobs)
     })
@@ -576,8 +578,10 @@ const CiGitHubOverCache: Layer.Layer<CiGitHub, never, Repo | CensusCache> = Laye
         ],
         stdin: ""
       })
-      const pages = yield* Effect.forEach(pageLines(said), (line) =>
-        RunsPage.FromJson.decodeEffect(line).pipe(Effect.mapError(RepoError.fromGhCodecError(step)))
+      const pages = yield* Effect.forEach(
+        pageLines(said),
+        (line) => RunsPage.FromJson.decodeEffect(line).pipe(Effect.mapError(RepoError.fromGhCodecError(step))),
+        { concurrency: 1 }
       )
       return SpanListing.make({
         span: query.span,

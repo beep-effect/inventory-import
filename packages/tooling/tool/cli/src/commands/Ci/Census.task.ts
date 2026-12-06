@@ -52,7 +52,8 @@ interface CensusOptions {
 }
 
 /**
- * Every listing of a window's completed runs of `ci.yml`: one when it fits, else each half listed the same way.
+ * Every listing made of a window's completed runs of `ci.yml`: one when it fits, else that one (which reached
+ * GitHub's cap and counts only for its calls) and each half's listings. A listing's runs count when it fits.
  *
  * @category programs
  */
@@ -65,8 +66,16 @@ export const listingsOf = Effect.fn("Census.listingsOf")(function* (
   const [early, late] = halves(query.span)
   const first = yield* listingsOf(RunsQuery.make({ repository: query.repository, span: early }))
   const second = yield* listingsOf(RunsQuery.make({ repository: query.repository, span: late }))
-  return A.appendAll(first, second)
+  return pipe(A.of(listing), A.appendAll(first), A.appendAll(second))
 })
+
+/** The runs of the listings that fit; a listing that reached the cap was listed again by halves. */
+const runsListed = (listings: ReadonlyArray<SpanListing>): ReadonlyArray<WorkflowRun> =>
+  pipe(
+    listings,
+    A.filter(spanFits),
+    A.flatMap((listing) => listing.runs)
+  )
 
 /**
  * Every completed run of `ci.yml` made in a window: one listing when it fits, else each half listed the same way.
@@ -77,7 +86,7 @@ export const runsOf = Effect.fn("Census.runsOf")(function* (
   query: RunsQuery
 ): Effect.fn.Return<ReadonlyArray<WorkflowRun>, RepoError, CiGitHub> {
   const listings = yield* listingsOf(query)
-  return A.flatMap(listings, (listing) => listing.runs)
+  return runsListed(listings)
 })
 
 /** What a guarded read of a window is given. */
@@ -117,7 +126,7 @@ export const runsWithJobs = Effect.fn("Census.runsWithJobs")(function* (
   const cache = yield* CensusCache
   const before = yield* github.coreQuota.pipe(ghAgain)
   const listings = yield* listingsOf(options.query)
-  const listed = A.flatMap(listings, (listing) => listing.runs)
+  const listed = runsListed(listings)
   const repository = options.query.repository
   const looked = yield* Effect.forEach(
     options.choose(listed),

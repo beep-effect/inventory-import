@@ -28,6 +28,8 @@ import * as TestConsole from "effect/testing/TestConsole"
 import { CheckFailed, RepoError } from "../src/Cli.errors.ts"
 import { Repo, toolAnswer } from "../src/Repo.service.ts"
 import { HostBudget } from "../src/commands/Check/HostBudget.service.ts"
+import type { CensusCacheShape } from "../src/commands/Ci/CensusCache.service.ts"
+import { CensusCache } from "../src/commands/Ci/CensusCache.service.ts"
 import { ciSteps } from "../src/commands/Ci/Ci.command.ts"
 import { securityMarker, sharedCache } from "../src/commands/Ci/Ci.rules.ts"
 import { IssueComment, OpenIssue } from "../src/commands/Ci/Ci.schema.ts"
@@ -98,6 +100,16 @@ const standIn = (input: {
       attemptJobs,
       coreQuota
     })
+  ).pipe(
+    Layer.merge(
+      Layer.succeed(
+        CensusCache,
+        CensusCache.of({
+          kept: Effect.fn("CensusCache.kept")(() => Effect.succeedNone),
+          through: Effect.fn("CensusCache.through")((read: Parameters<CensusCacheShape["through"]>[0]) => read.fresh)
+        })
+      )
+    )
   )
 }
 
