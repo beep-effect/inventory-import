@@ -1993,7 +1993,7 @@ editor; with nothing edited it reads as before.
   - a box over the cell (`InputGroup`, `InputGroupInput`) for Text, Whole, Exact and Day, its text selected as it
     opens, with what the row says beside it: "$" before Unit cost, the row's unit after Qty on hand and Reorder point
     (`itemAddons`, `DerivedTables.bindings.tsx`); a Day box has the calendar's button beside it (`Calendar` in a
-    `Popover`), read and written by the date filter's own `dateOfDay` and `dayOfDate`;
+    `Popover`), read and written by the date filter's own `dateOfDay` and the data table's `formatFilterDate`;
   - a list in a popover anchored to the cell (`Command`) for Choice: the cell's value stays drawn under it, the value
     the editor opened on is checked and highlighted, a pick saves at once, Tab leaves with nothing picked, Escape
     abandons; under the list, the column's notice of the highlighted value (UoM: "Qty on hand will read 2,455 EA;
