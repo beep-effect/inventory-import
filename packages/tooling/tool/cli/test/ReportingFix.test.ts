@@ -10,6 +10,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 
 import type { RepoError } from "../src/Cli.errors.ts"
@@ -206,7 +207,8 @@ describe("the reporting fix", () => {
     })
     const places = refused(source)
     expect(A.length(places)).toBe(2)
-    expect(A.map(drafts, (draft) => draft.at)).toEqual(A.take(places, 1))
+    // The law lists its places as its walk meets them, the last class first; in the file's order the 404 comes first.
+    expect(A.map(drafts, (draft) => draft.at)).toEqual(A.take(A.sort(places, Num.Order), 1))
   })
 
   it("writes nothing in a file the law does not read: a vendored file and a test", () => {

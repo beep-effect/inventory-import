@@ -78,7 +78,7 @@ const outsideRoot = (fromRoot: string): boolean => fromRoot === ".." || Str.star
  */
 interface SafeFixesInput {
   readonly specs: ReadonlyArray<ListedSpec>
-  readonly uiRoots: Effect.Effect<ReadonlyArray<string>, unknown, Repo>
+  readonly uiRoots: Effect.Effect<ReadonlyArray<string>, RepoError, Repo>
   readonly guard: LedgerGuard
 }
 

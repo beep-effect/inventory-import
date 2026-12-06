@@ -17,7 +17,7 @@ import { err, out } from "../../Report.schema.ts"
 import type { FixOutcome } from "../Fix/Fix.schema.ts"
 import { Deferral, FixEnd } from "../Fix/Fix.schema.ts"
 import { Unread } from "../Laws/internal/budget.ts"
-import { LawFixed, SafeFixFile, SafeFixesRun } from "./LintFix.schema.ts"
+import { LintLawFixed, SafeFixFile, SafeFixesRun } from "./LintFix.schema.ts"
 
 /** Why a file is left as it was: the laws concerned and what happened. */
 interface LeftWhy {
@@ -146,8 +146,8 @@ const timesIn =
 /** One law's count over the fixed files: the files it wrote in and the places it wrote. */
 const lawFixedIn =
   (fixed: ReadonlyArray<SafeFixFile.Fixed>) =>
-  (law: string): LawFixed =>
-    LawFixed.make({
+  (law: string): LintLawFixed =>
+    LintLawFixed.make({
       law,
       files: A.length(A.filter(fixed, (file) => A.contains(file.laws, law))),
       places: timesIn(A.flatMap(fixed, (file) => file.laws))(law)
@@ -206,11 +206,11 @@ const lawsWords = (laws: ReadonlyArray<string>): string =>
  * **Example** (Printing one law's places)
  *
  * ```ts
- * import { LawFixed, SafeFixesRun } from "./LintFix.schema.ts"
+ * import { LintLawFixed, SafeFixesRun } from "./LintFix.schema.ts"
  * import { safeFixesLines } from "./LintFix.rules.ts"
  *
  * const run = SafeFixesRun.make({
- *   fixed: [LawFixed.make({ law: "hazards:check", files: 1, places: 2 })],
+ *   fixed: [LintLawFixed.make({ law: "hazards:check", files: 1, places: 2 })],
  *   left: []
  * })
  * safeFixesLines(run)[0]?.text // => "lint:fix: safe fixes: hazards:check: 2 places in 1 file"
@@ -232,11 +232,11 @@ export const safeFixesLines = (run: SafeFixesRun): ReadonlyArray<Line> =>
  * **Example** (Finding no problem in a run that only wrote)
  *
  * ```ts
- * import { LawFixed, SafeFixesRun } from "./LintFix.schema.ts"
+ * import { LintLawFixed, SafeFixesRun } from "./LintFix.schema.ts"
  * import { safeFixesLeftProblems } from "./LintFix.rules.ts"
  *
  * const run = SafeFixesRun.make({
- *   fixed: [LawFixed.make({ law: "hazards:check", files: 1, places: 1 })],
+ *   fixed: [LintLawFixed.make({ law: "hazards:check", files: 1, places: 1 })],
  *   left: []
  * })
  * safeFixesLeftProblems(run) // => false

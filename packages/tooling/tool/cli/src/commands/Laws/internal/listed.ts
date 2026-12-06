@@ -156,6 +156,7 @@ export interface ListedSpec {
      * import * as O from "effect/Option"
      * import * as Str from "effect/String"
      * import { RewriteDraft, SpanEdit } from "../../Fix/Fix.schema.ts"
+     * import { emptyChecksSpec } from "../IdiomRules.check.ts"
      * import type { ListedSource, ListedSpec } from "./listed.ts"
      * import type { Node } from "./tryCode.ts"
      * import { parsedAs } from "./tryCode.ts"
@@ -172,7 +173,8 @@ export interface ListedSpec {
      * const parsed = parsedAs({ file, source })
      * const program = O.getOrThrow(parsed.program)
      * const read = { file, source, comments: parsed.comments }
-     * const drafts = lets(read)(program)
+     * const spec: ListedSpec = { ...emptyChecksSpec, fix: lets }
+     * const drafts = spec.fix?.(read)(program) ?? []
      * A.length(drafts) // => 1
      * ```
      */
@@ -188,6 +190,7 @@ export interface ListedSpec {
      * import * as O from "effect/Option"
      * import * as Str from "effect/String"
      * import { RewriteDraft, SpanEdit } from "../../Fix/Fix.schema.ts"
+     * import { emptyChecksSpec } from "../IdiomRules.check.ts"
      * import type { ListedSource, ListedSpec } from "./listed.ts"
      * import type { Node } from "./tryCode.ts"
      * import { parsedAs } from "./tryCode.ts"
@@ -204,7 +207,8 @@ export interface ListedSpec {
      * const parsed = parsedAs({ file, source })
      * const program = O.getOrThrow(parsed.program)
      * const read = { file, source, comments: parsed.comments }
-     * const drafts = lets(program, read)
+     * const spec: ListedSpec = { ...emptyChecksSpec, fix: lets }
+     * const drafts = spec.fix?.(program, read) ?? []
      * A.length(drafts) // => 0
      * ```
      */

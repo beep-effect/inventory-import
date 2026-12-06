@@ -344,12 +344,15 @@ export const optionIdentityRewrites: {
    * import { parsedAs } from "./tryCode.ts"
    *
    * const file = "packages/tooling/x/src/a.ts"
-   * const source = [
-   *   'import { identity } from "effect/Function"',
-   *   'import * as O from "effect/Option"',
-   *   "export const n = O.match(x, { onNone: () => 0, onSome: identity })",
-   *   ""
-   * ].join("\n")
+   * const source = A.join(
+   *   [
+   *     'import { identity } from "effect/Function"',
+   *     'import * as O from "effect/Option"',
+   *     "export const n = O.match(x, { onNone: () => 0, onSome: identity })",
+   *     ""
+   *   ],
+   *   "\n"
+   * )
    * const parsed = parsedAs({ file, source })
    * const program = O.getOrThrow(parsed.program)
    * const drafts = optionIdentityRewrites(program, { file, source, comments: parsed.comments })
