@@ -449,11 +449,12 @@ const paramOwner = ({
   if (!A.some(bindings, (binding) => bindingHas(binding, name))) return O.none()
   if (!drawsComponent({ scope, owner })) return O.some(false)
   return O.some(
-    O.exists(
-      A.head(bindings),
-      (param) =>
-        bindingHas(param, name) &&
-        (param.type === syntaxNodeTypes.Identifier ? propRead(value) : value.type === syntaxNodeTypes.Identifier)
+    A.head(bindings).pipe(
+      O.exists(
+        (param) =>
+          bindingHas(param, name) &&
+          (param.type === syntaxNodeTypes.Identifier ? propRead(value) : value.type === syntaxNodeTypes.Identifier)
+      )
     )
   )
 }
@@ -565,7 +566,8 @@ const kindRules: ReadonlyArray<(read: KindRead) => O.Option<DefaultsKind>> = [
   // An unwrap called in code outside tests.
   ({ node, src, test }) =>
     when({
-      found: src && !test && node.type === "CallExpression" && O.exists(O.map(child(node, "callee"), bare), isUnwrap),
+      found:
+        src && !test && node.type === "CallExpression" && child(node, "callee").pipe(O.map(bare), O.exists(isUnwrap)),
       kind: DefaultsKind.Enum.Fallback
     }),
   // An unwrap handed to a pipe outside tests.

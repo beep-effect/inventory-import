@@ -295,7 +295,8 @@ const checkVerdicts = Effect.fnUntraced(function* ({
 }): Effect.fn.Return<void, RepoError, Repo> {
   if (!HashMap.has(graph.documents, verdictsOrigin.path)) return
   const repo = yield* Repo
-  const hash = yield* repo.sha256(yield* repo.bytes(repo.join(root, verdictsOrigin.path)))
+  const bytes = yield* repo.bytes(repo.join(root, verdictsOrigin.path))
+  const hash = yield* repo.sha256(bytes)
   // After the origin sweep the freeze manifest owns later authorized changes to the verdicts.
   const expected = HashMap.has(graph.documents, sweepHistory)
     ? (yield* frozenLogs())[verdictsOrigin.path]
@@ -376,7 +377,8 @@ export const docsMigrateOrigins = Effect.fn("Docs.migrateOrigins")(function* (
   const root = yield* fs.realPath(repo.root)
   for (const unread of graph.unread)
     return yield* RepoError.make({ path: unread.path, message: unread.path + ": " + unread.reason })
-  yield* Effect.forEach(HashMap.values(graph.documents), (doc) => checkOrigin({ graph, doc }), { discard: true })
+  const documents = HashMap.values(graph.documents)
+  yield* Effect.forEach(documents, (doc) => checkOrigin({ graph, doc }), { concurrency: 1, discard: true })
   const close = HashMap.has(graph.documents, commandHistory) && !HashMap.has(graph.documents, sweepHistory)
   yield* checkVerdicts({ graph, root, close })
   const edits = yield* Effect.forEach(

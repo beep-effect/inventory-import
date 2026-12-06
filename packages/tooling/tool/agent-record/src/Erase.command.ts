@@ -73,7 +73,6 @@ interface Target {
 }
 
 type Client = Effect.Success<ReturnType<typeof remote>>["erase"]
-type Status = Effect.Success<ReturnType<Client["status"]>>
 
 /** Each way the flags can be given wrongly, with what to say. */
 const flagRules: ReadonlyArray<readonly [(input: EraseInput) => boolean, string]> = [
@@ -132,7 +131,7 @@ const secretTarget = Effect.fnUntraced(function* ({
   readonly reason: string
   readonly fingerprint: string
   readonly byteLength: number
-}): Effect.fn.Return<Target, S.SchemaError | RebuildStopped> {
+}): Effect.fn.Return<Target, S.SchemaError | RebuildStopped, Digest.Digest> {
   if (!Number.isSafeInteger(byteLength) || byteLength <= 0) return yield* stop("Give a positive UTF-8 byte length.")
   const value = yield* Sha256.decodeEffect(fingerprint)
   const target: Fingerprint = { fingerprint: value, byteLength }
@@ -143,7 +142,7 @@ const secretTarget = Effect.fnUntraced(function* ({
 })
 
 /** What the flags ask to erase: a session or a secret. */
-const targetOf = (input: EraseInput): Effect.Effect<Target, S.SchemaError | RebuildStopped> => {
+const targetOf = (input: EraseInput): Effect.Effect<Target, S.SchemaError | RebuildStopped, Digest.Digest> => {
   if (O.isSome(input.session)) return sessionTarget({ input, session: input.session.value })
   if (O.isSome(input.fingerprint) && O.isSome(input.byteLength))
     return secretTarget({
@@ -197,30 +196,32 @@ const sessionEdits = Effect.fnUntraced(function* ({
 const startErase = Effect.fnUntraced(function* ({
   client,
   url,
-  state,
+  revision,
   request,
   target,
   reason
 }: {
   readonly client: Client
   readonly url: string
-  readonly state: Status
+  readonly revision: EraseBatch["revision"] | undefined
   readonly request: Sha256
   readonly target: Target
   readonly reason: string
 }): Effect.fn.Return<Sha256, Failure, Needs> {
-  if (state.revision === undefined)
-    return yield* stop("The Worker did not supply an evidence revision. No erase started.")
+  if (revision === undefined) return yield* stop("The Worker did not supply an evidence revision. No erase started.")
   const snapshot = yield* eraseSnapshot(url)
   const { erased, edits } =
     target.fingerprint === undefined
       ? yield* sessionEdits({ snapshot, erased: target.erased })
-      : { erased: target.erased, edits: yield* fingerprintEdits({ snapshot, target: target.fingerprint }) }
+      : yield* fingerprintEdits({ snapshot, target: target.fingerprint }).pipe(
+          Effect.map((found) => ({ erased: target.erased, edits: found }))
+        )
   if (!A.isReadonlyArrayNonEmpty(edits)) return yield* stop("No matching evidence objects. No erase started.")
   const digest = yield* Digest.Digest
   const nonce = yield* SecureRandom.SecureRandom.use((r) => r.uuidV4())
-  const operation = Sha256.make(yield* digest.digestHex(Digest.sha256, new TextEncoder().encode(nonce)))
-  const batch = EraseBatch.make({ operation, request, revision: state.revision, erased, reason, edits })
+  const id = yield* digest.digestHex(Digest.sha256, new TextEncoder().encode(nonce))
+  const operation = Sha256.make(id)
+  const batch = EraseBatch.make({ operation, request, revision, erased, reason, edits })
   yield* client
     .start({ payload: batch })
     .pipe(
@@ -258,7 +259,8 @@ const runErase = Effect.fn("agents.erase")(function* (input: EraseInput): Effect
     input.reason,
     target.fingerprint?.byteLength ?? 0
   ])
-  const request = Sha256.make(yield* digest.digestHex(Digest.sha256, new TextEncoder().encode(signature)))
+  const identifier = yield* digest.digestHex(Digest.sha256, new TextEncoder().encode(signature))
+  const request = Sha256.make(identifier)
   const state = yield* client
     .status()
     .pipe(
@@ -270,7 +272,7 @@ const runErase = Effect.fn("agents.erase")(function* (input: EraseInput): Effect
     return yield* stop("Another erase is unfinished. Resume its original command first.")
   const operation =
     state.operation === undefined
-      ? yield* startErase({ client, url, state, request, target, reason: input.reason })
+      ? yield* startErase({ client, url, revision: state.revision, request, target, reason: input.reason })
       : state.operation
   yield* applyAll({ client, operation })
   const published = yield* publishSharedRebuild({ url, erase: true })
