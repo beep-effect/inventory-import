@@ -96,9 +96,9 @@ const refusedTypes = (input: { readonly program: Node; readonly source: string }
  *
  * Its run over the tree is `propsTypes`, which holds the places to the ledger; this spec is what the runner of the
  * safe fixes is given. Its files are the ones `isPropsTypesFile` takes, so `readsUi` is given the UI packages' source
- * roots (`scopedToUi`); until then it reads no file.
+ * roots (`scopedToUi`); until then it reads only scratchpad experiment source (`isScratchSource`).
  *
- * **Example** (Reading no file until the UI packages are known)
+ * **Example** (Reading no UI package file until the UI packages are known)
  *
  * ```ts
  * import { propsTypesSpec } from "./PropsTypes.check.ts"

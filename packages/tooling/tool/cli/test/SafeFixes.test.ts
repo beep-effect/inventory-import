@@ -7,25 +7,34 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertSome, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { dual } from "effect/Function"
+import { dual, pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import type { FixOutcome, LedgerGuard } from "../src/commands/Fix/Fix.schema.ts"
-import { FixEnd, FixSubject, RewriteDraft, SpanEdit } from "../src/commands/Fix/Fix.schema.ts"
+import { Deferral, FixEnd, FixSubject, RewriteDraft, SpanEdit } from "../src/commands/Fix/Fix.schema.ts"
 import { maxFixPasses } from "../src/commands/Fix/SafeFixes.data.ts"
 import { fixedOnce, fixedPoint, fixesFile, leftAsIs } from "../src/commands/Fix/SafeFixes.rules.ts"
 import { SafeFixes } from "../src/commands/Fix/SafeFixes.service.ts"
 import { emptyChecksSpec } from "../src/commands/Laws/IdiomRules.check.ts"
 import type { ListedSource, ListedSpec } from "../src/commands/Laws/internal/listed.ts"
 import type { Node } from "../src/commands/Laws/internal/tryCode.ts"
-import { expectFixedPoint, fixedFile } from "./support/fixes.ts"
+import { expectFixedPoint, fixedFile, withFixes } from "./support/fixes.ts"
 import { declarationsOf, exportsLaw, keywordFix, lets, stopping, toyLaw } from "./support/toyLaws.ts"
 import { inTree } from "./support/tree.ts"
+
+/** The law a fixing names as the one whose rewrites broke the text, when it ended `Broken`. */
+const brokenBy = (end: FixEnd): O.Option<string> =>
+  pipe(
+    end,
+    O.liftPredicate(FixEnd.guards.Broken),
+    O.map((broken) => broken.law)
+  )
 
 /** `var` becomes `const`: the same span as `lets`, written differently. */
 const consts = toyLaw("consts:check", keywordFix("const"))
@@ -129,8 +138,8 @@ describe("fixedOnce", () => {
   it("gives the first law listed a place two laws rewrite, and leaves the other's rewrite", () => {
     const pass = fixedOnce(subjectOf("var a = 1\n"), [consts, lets])
     expect(pass.text).toBe("const a = 1\n")
-    expect(A.map(pass.deferred, (deferral) => [deferral._tag, deferral.rewrite.law])).toEqual([
-      ["Overlapped", "lets:check"]
+    expect(A.map(pass.deferred, (deferral) => [Deferral.guards.Overlapped(deferral), deferral.rewrite.law])).toEqual([
+      [true, "lets:check"]
     ])
   })
 
@@ -143,7 +152,7 @@ describe("fixedOnce", () => {
     expect(pass.text).toBe("let = = 1\n")
     expect(pass.applied).toEqual([])
     expect(pass.passes).toBe(0)
-    expect(pass.end._tag).toBe("Unreadable")
+    assertTrue(FixEnd.guards.Unreadable(pass.end))
   })
 
   it("parses the text its one pass wrote, and gives back the text it read when that does not parse", () => {
@@ -151,7 +160,7 @@ describe("fixedOnce", () => {
     expect(pass.text).toBe("let a = 1\n")
     expect(pass.applied).toEqual([])
     expect(pass.passes).toBe(1)
-    expect(pass.end).toMatchObject({ _tag: "Broken", law: "breaking:check" })
+    assertSome(brokenBy(pass.end), "breaking:check")
   })
 })
 
@@ -188,7 +197,7 @@ describe("fixedPoint", () => {
     expect(outcome.text).toBe("let a = 1\n")
     expect(outcome.applied).toEqual([])
     expect(outcome.passes).toBe(1)
-    expect(outcome.end).toMatchObject({ _tag: "Broken", law: "breaking:check" })
+    assertSome(brokenBy(outcome.end), "breaking:check")
   })
 
   it("keeps the passes before the one that broke the text", () => {
@@ -197,7 +206,7 @@ describe("fixedPoint", () => {
     expect(outcome.text).toBe("let a = 1\n")
     expect(writtenOf(outcome)).toEqual([{ law: "lets:check", pass: 1, line: 1 }])
     expect(outcome.passes).toBe(2)
-    expect(outcome.end).toMatchObject({ _tag: "Broken", law: "breaking:check" })
+    assertSome(brokenBy(outcome.end), "breaking:check")
   })
 
   it("keeps the laws of a broken pass before the first that breaks it, and names only that one", () => {
@@ -206,7 +215,7 @@ describe("fixedPoint", () => {
     expect(outcome.text).toBe("let a = 1\nlet b = 2\n")
     expect(writtenOf(outcome)).toEqual([{ law: "lets:check", pass: 1, line: 2 }])
     expect(outcome.passes).toBe(1)
-    expect(outcome.end).toMatchObject({ _tag: "Broken", law: "breaking:check" })
+    assertSome(brokenBy(outcome.end), "breaking:check")
   })
 
   it("lists a fix that stops, and writes the other laws' rewrites", () => {
@@ -221,7 +230,7 @@ describe("fixedPoint", () => {
     const outcome = fixedPoint(subjectOf("var a = 1\n"), [tangled])
     expect(outcome.text).toBe("var a = 1\n")
     expect(outcome.passes).toBe(1)
-    expect(A.map(outcome.deferred, (deferral) => deferral._tag)).toEqual(["SelfOverlapping"])
+    expect(A.map(outcome.deferred, Deferral.guards.SelfOverlapping)).toEqual([true])
     expect(outcome.end).toEqual(FixEnd.cases.Settled.make({}))
   })
 
@@ -230,7 +239,7 @@ describe("fixedPoint", () => {
     expect(fixedPoint(subjectOf("var a = 1\n"), []).passes).toBe(0)
     const unread = fixedPoint(subjectOf("let = = 1\n"), [lets])
     expect(unread.text).toBe("let = = 1\n")
-    expect(unread.end._tag).toBe("Unreadable")
+    assertTrue(FixEnd.guards.Unreadable(unread.end))
   })
 })
 
@@ -259,7 +268,7 @@ describe("SafeFixes", () => {
   it.effect(
     "fixes one file to its fixed point through the laws its layer is given, and formats nothing",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const outcome = yield* inTree({}, fixedAt("src/a.ts").pipe(Effect.provide(SafeFixes.layerOf([lets, exportsLaw]))))
+      const outcome = yield* inTree({}, fixedAt("src/a.ts").pipe(withFixes(SafeFixes.layerOf([lets, exportsLaw]))))
       expect(outcome.text).toBe("export let a = 1\n")
       expect(outcome.end).toEqual(FixEnd.cases.Settled.make({}))
     })
@@ -271,11 +280,11 @@ describe("SafeFixes", () => {
       // `lets` leaves out `generated/`: a path read from the wrong folder would miss that.
       const fromGenerated = yield* inTree(
         { "generated/.keep": "" },
-        fixedAt("a.ts").pipe(Effect.provide(SafeFixes.layerOf([lets]))),
+        fixedAt("a.ts").pipe(withFixes(SafeFixes.layerOf([lets]))),
         "generated"
       )
       expect(fromGenerated).toEqual(leftAsIs("var a = 1\n"))
-      const absolute = yield* inTree({}, fixedAbsolute("src/a.ts").pipe(Effect.provide(SafeFixes.layerOf([lets]))))
+      const absolute = yield* inTree({}, fixedAbsolute("src/a.ts").pipe(withFixes(SafeFixes.layerOf([lets]))))
       expect(absolute.text).toBe("let a = 1\n")
     })
   )
@@ -283,7 +292,7 @@ describe("SafeFixes", () => {
   it.effect(
     "leaves a file outside the repository as it was, with no pass",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const outcome = yield* inTree({}, fixedAt("../elsewhere/a.ts").pipe(Effect.provide(SafeFixes.layerOf([lets]))))
+      const outcome = yield* inTree({}, fixedAt("../elsewhere/a.ts").pipe(withFixes(SafeFixes.layerOf([lets]))))
       expect(outcome).toEqual(leftAsIs("var a = 1\n"))
     })
   )
@@ -322,7 +331,7 @@ describe("SafeFixes", () => {
   it.effect(
     "leaves every file as it was with no law given",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const outcome = yield* inTree({}, fixedAt("src/a.ts").pipe(Effect.provide(SafeFixes.layerOf([]))))
+      const outcome = yield* inTree({}, fixedAt("src/a.ts").pipe(withFixes(SafeFixes.layerOf([]))))
       expect(outcome).toEqual(leftAsIs("var a = 1\n"))
     })
   )

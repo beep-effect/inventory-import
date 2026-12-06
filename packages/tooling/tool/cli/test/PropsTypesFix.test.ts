@@ -24,7 +24,7 @@ import { propsTypesSpec } from "../src/commands/Laws/PropsTypes.check.ts"
 import { scopedToUi } from "../src/commands/Laws/internal/listed.ts"
 import { propsTypesRewrites } from "../src/commands/Laws/internal/propsTypesFix.ts"
 import { parsedAs } from "../src/commands/Laws/internal/tryCode.ts"
-import { expectFixedPointAt } from "./support/fixes.ts"
+import { expectFixedPointAt, withFixes } from "./support/fixes.ts"
 import type { Tree } from "./support/tree.ts"
 import { inTree, json } from "./support/tree.ts"
 
@@ -282,7 +282,7 @@ describe("the props-types fix", () => {
     )
   })
 
-  it("reads no file before the UI packages are known", () => {
+  it("reads no UI package file before the UI packages are known", () => {
     const subject = FixSubject.make({
       file: webFile,
       source: "export function Card(props: { readonly a: number }) { return <b /> }\n",
@@ -329,14 +329,14 @@ describe("SafeFixes with the registry's laws, props-types among them", () => {
     "declares the props type in a UI package's component, and leaves a file of a package that is not UI",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const source = "export function Card(props: { readonly a: number }) { return <b /> }\n"
-      const web = yield* inTree(packages, fixedAt({ file: webFile, source }).pipe(Effect.provide(SafeFixes.layer)))
+      const web = yield* inTree(packages, fixedAt({ file: webFile, source }).pipe(withFixes(SafeFixes.layer)))
       expect(web.text).toBe(
         "type CardProps = { readonly a: number }\n\nexport function Card(props: CardProps) { return <b /> }\n"
       )
       expect(web.end).toEqual(FixEnd.cases.Settled.make({}))
       const host = yield* inTree(
         packages,
-        fixedAt({ file: "packages/stock/host/src/Panel.tsx", source }).pipe(Effect.provide(SafeFixes.layer))
+        fixedAt({ file: "packages/stock/host/src/Panel.tsx", source }).pipe(withFixes(SafeFixes.layer))
       )
       expect(host.text).toBe(source)
       expect(host.applied).toEqual([])
@@ -349,7 +349,7 @@ describe("SafeFixes with the registry's laws, props-types among them", () => {
       const source =
         "export function Card(props: { readonly a: number }) {\n  // HAZARD - the cache is shared\n  return <b />\n}\n"
       const broken: Tree = { ...packages, "packages/broken/package.json": "{ not json" }
-      const outcome = yield* inTree(broken, fixedAt({ file: webFile, source }).pipe(Effect.provide(SafeFixes.layer)))
+      const outcome = yield* inTree(broken, fixedAt({ file: webFile, source }).pipe(withFixes(SafeFixes.layer)))
       expect(outcome.text).toBe(
         "export function Card(props: { readonly a: number }) {\n  // hazard: the cache is shared\n  return <b />\n}\n"
       )
@@ -376,7 +376,7 @@ describe("SafeFixes with the registry's laws, props-types among them", () => {
       const [code, afterCode] = yield* inTree(
         {},
         counted({ file: "packages/stock/web/src/Panel.rules.ts", source: "export const a = 1\n" }).pipe(
-          Effect.provide(layer)
+          withFixes(layer)
         )
       )
       expect(code.applied).toEqual([])
@@ -384,7 +384,7 @@ describe("SafeFixes with the registry's laws, props-types among them", () => {
       const results = yield* inTree(
         {},
         Effect.all([counted({ file: webFile, source: component }), counted({ file: webFile, source: component })]).pipe(
-          Effect.provide(layer)
+          withFixes(layer)
         )
       )
       expect(A.map(results, ([outcome, count]) => [outcome.text, count])).toEqual([

@@ -21,7 +21,7 @@ import { SafeFixes } from "../src/commands/Fix/SafeFixes.service.ts"
 import { hazardsSpec } from "../src/commands/Laws/Comments.check.ts"
 import { hazardRewrites } from "../src/commands/Laws/internal/commentsCode.ts"
 import { parsedAs } from "../src/commands/Laws/internal/tryCode.ts"
-import { expectFixedPoint, fixedFile } from "./support/fixes.ts"
+import { expectFixedPoint, fixedFile, withFixes } from "./support/fixes.ts"
 import { inTree } from "./support/tree.ts"
 
 /** `lines` as the body of a function, each line given as it stands in it. */
@@ -160,12 +160,12 @@ describe("SafeFixes with the registry's laws", () => {
     "writes a hazard's mark in a source file, and leaves a file the law does not read",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const source = inBody("  // HAZARD - the cache is shared")
-      const code = yield* inTree({}, fixedAt({ file: fixedFile, source }).pipe(Effect.provide(SafeFixes.layer)))
+      const code = yield* inTree({}, fixedAt({ file: fixedFile, source }).pipe(withFixes(SafeFixes.layer)))
       expect(code.text).toBe(inBody("  // hazard: the cache is shared"))
       expect(code.end).toEqual(FixEnd.cases.Settled.make({}))
       const vendored = yield* inTree(
         {},
-        fixedAt({ file: "vendor/fixed/a.ts", source }).pipe(Effect.provide(SafeFixes.layer))
+        fixedAt({ file: "vendor/fixed/a.ts", source }).pipe(withFixes(SafeFixes.layer))
       )
       expect(vendored.text).toBe(source)
       expect(vendored.applied).toEqual([])

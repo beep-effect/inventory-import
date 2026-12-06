@@ -9,6 +9,7 @@
 
 import * as A from "effect/Array"
 import { pipe } from "effect/Function"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
@@ -304,7 +305,7 @@ export interface Span {
 }
 
 /**
- * Whether an offset lies in a span: at its start or after, and before its end.
+ * Whether an offset lies in a span: at its start or after, and before its end (offsets are whole numbers).
  *
  * **Example** (Reading the end of a span as outside it)
  *
@@ -320,7 +321,7 @@ export interface Span {
 export const within =
   (span: Span) =>
   (offset: number): boolean =>
-    span.start <= offset && offset < span.end
+    Num.between(offset, { minimum: span.start, maximum: span.end - 1 })
 
 /** The span of a comment the parser gave, when it has one. */
 const spanOf = (comment: unknown): O.Option<Span> =>

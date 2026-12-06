@@ -22,7 +22,7 @@ import { SafeFixes } from "../src/commands/Fix/SafeFixes.service.ts"
 import { moduleHeadersSpec } from "../src/commands/Laws/IdiomRules.check.ts"
 import { moduleHeaderRewrites } from "../src/commands/Laws/internal/moduleHeadersFix.ts"
 import { parsedAs } from "../src/commands/Laws/internal/tryCode.ts"
-import { expectFixedPointAt, fixedFile, fixedTestFile } from "./support/fixes.ts"
+import { expectFixedPointAt, fixedFile, fixedTestFile, withFixes } from "./support/fixes.ts"
 import { inTree } from "./support/tree.ts"
 
 /** The header the fix writes for one line of words, lines ended by `\n`. */
@@ -276,14 +276,11 @@ describe("SafeFixes with the registry's laws, for module headers", () => {
     "writes a // header as JSDoc, and leaves one that touches the first statement",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const source = "// What the module is for.\n\nexport const a = 1\n"
-      const fixed = yield* inTree({}, fixedAt({ file: fixedFile, source }).pipe(Effect.provide(SafeFixes.layer)))
+      const fixed = yield* inTree({}, fixedAt({ file: fixedFile, source }).pipe(withFixes(SafeFixes.layer)))
       expect(fixed.text).toBe(`${headerOf("What the module is for.")}\n\nexport const a = 1\n`)
       expect(fixed.end).toEqual(FixEnd.cases.Settled.make({}))
       const touching = "// What the module is for.\nexport const a = 1\n"
-      const left = yield* inTree(
-        {},
-        fixedAt({ file: fixedFile, source: touching }).pipe(Effect.provide(SafeFixes.layer))
-      )
+      const left = yield* inTree({}, fixedAt({ file: fixedFile, source: touching }).pipe(withFixes(SafeFixes.layer)))
       expect(left.text).toBe(touching)
       expect(left.applied).toEqual([])
     })
