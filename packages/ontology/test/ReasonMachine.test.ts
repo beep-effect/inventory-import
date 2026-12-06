@@ -32,6 +32,7 @@ import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Sink from "effect/Sink"
 import * as Stream from "effect/Stream"
+import * as Struct from "effect/Struct"
 import * as Digest from "effect/crypto/Digest"
 import * as HttpClient from "effect/http/HttpClient"
 import type * as HttpClientRequest from "effect/http/HttpClientRequest"
@@ -367,7 +368,7 @@ layer(liveUnderTest, { buildPerTest: true })("the reasoner machine", (it) => {
         yield* Deferred.succeed(state.allowSpawn, undefined)
       }
       const running = yield* Effect.forkChild(
-        machine.robot(RobotRequest.make({ ...request, command: "validate-profile" }))
+        machine.robot(RobotRequest.make(Struct.assign(request, { command: "validate-profile" } as const)))
       )
       if (spawn === "delayed") {
         yield* Deferred.await(state.spawning)
@@ -394,7 +395,9 @@ layer(liveUnderTest, { buildPerTest: true })("the reasoner machine", (it) => {
       yield* Ref.set(state.process, "Succeed")
       yield* Ref.set(state.operations, [])
       yield* Ref.set(state.released, 0)
-      const profile = yield* machine.robot(RobotRequest.make({ ...request, command: "validate-profile" }))
+      const profile = yield* machine.robot(
+        RobotRequest.make(Struct.assign(request, { command: "validate-profile" } as const))
+      )
       const reason = yield* machine.robot(request)
       const operations = yield* Ref.get(state.operations)
       expect(operations).toStrictEqual([
@@ -548,7 +551,7 @@ layer(liveUnderTest, { buildPerTest: true })("the reasoner machine", (it) => {
     > {
       const machine = yield* Machine
       const state = yield* Fixture
-      const profile = RobotRequest.make({ ...request, command: "validate-profile" })
+      const profile = RobotRequest.make(Struct.assign(request, { command: "validate-profile" } as const))
       yield* Ref.set(state.process, "Fail")
       yield* Ref.set(state.reportThere, false)
       const unwritten = yield* machine.robot(profile)

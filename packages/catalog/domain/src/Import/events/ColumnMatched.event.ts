@@ -7,6 +7,7 @@
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
 import * as Domain from "@alchemy.run/domain"
 
@@ -105,6 +106,6 @@ export const evolve: {
   (s: ImportState.State, e: Event): ImportState.State
 } = dual(2, (s: ImportState.State, e: Event): ImportState.State =>
   ImportState.guards.Open(s)
-    ? ImportState.Open.make({ ...s, changes: e.change, matching: e.matching, columns: e.columns })
+    ? ImportState.Open.make(Struct.assign(s, { changes: e.change, matching: e.matching, columns: e.columns }))
     : s
 )

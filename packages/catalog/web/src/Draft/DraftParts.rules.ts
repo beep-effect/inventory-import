@@ -10,6 +10,7 @@ import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
+import * as Struct from "effect/Struct"
 
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { RowPlace, hasKeep } from "@inventory/catalog-contract/Import/values/RowPlace.value"
@@ -84,22 +85,23 @@ export const withParts: {
   (stays: (part: string) => boolean): (change: O.Option<RowDecision>) => O.Option<RowDecision>
 } = dual(2, (change: O.Option<RowDecision>, stays: (part: string) => boolean): O.Option<RowDecision> =>
   O.map(change, (decision) =>
-    RowDecision.fromParts({
-      ...decision,
-      accepted: A.filter(decision.accepted, (field) => stays(`accept:${field}`)),
-      reverted: A.filter(decision.reverted, (field) => stays(`undo:${field}`)),
-      stored: StoredChoice.match(decision.stored, {
-        Undecided: () => decision.stored,
-        Keep: () => (stays("stored:keep") ? decision.stored : StoredChoice.cases.Undecided.make({})),
-        Replace: () => (stays("stored:replace") ? decision.stored : StoredChoice.cases.Undecided.make({}))
-      }),
-      place:
-        !hasKeep(decision) || stays("twin")
-          ? decision.place
-          : RowPlace.guards.LeftOut(decision.place)
-            ? RowPlace.cases.LeftOut.make({ wasKept: false })
-            : RowPlace.cases.Open.make({})
-    })
+    RowDecision.fromParts(
+      Struct.assign(decision, {
+        accepted: A.filter(decision.accepted, (field) => stays(`accept:${field}`)),
+        reverted: A.filter(decision.reverted, (field) => stays(`undo:${field}`)),
+        stored: StoredChoice.match(decision.stored, {
+          Undecided: () => decision.stored,
+          Keep: () => (stays("stored:keep") ? decision.stored : StoredChoice.cases.Undecided.make({})),
+          Replace: () => (stays("stored:replace") ? decision.stored : StoredChoice.cases.Undecided.make({}))
+        }),
+        place:
+          !hasKeep(decision) || stays("twin")
+            ? decision.place
+            : RowPlace.guards.LeftOut(decision.place)
+              ? RowPlace.cases.LeftOut.make({ wasKept: false })
+              : RowPlace.cases.Open.make({})
+      })
+    )
   )
 )
 
@@ -285,7 +287,8 @@ export const firstSent: {
 } = dual(2, (draft: State, side: Side): Side =>
   O.match(matchWithin(draft, side), {
     onNone: () => side,
-    onSome: (match) => Side.make({ ...side, decision: withParts(side.decision, (part) => dateOf(side, part) < match) })
+    onSome: (match) =>
+      Side.make(Struct.assign(side, { decision: withParts(side.decision, (part) => dateOf(side, part) < match) }))
   })
 )
 

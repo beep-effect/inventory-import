@@ -13,6 +13,7 @@ import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as TestClock from "effect/testing/TestClock"
 import * as TestConsole from "effect/testing/TestConsole"
 
@@ -310,7 +311,7 @@ layer(Layer.merge(Hosted, ConfirmPlanStoreMemory))("confirm plan sweep", (it) =>
       const mark = (yield* TestConsole.logLines).length
       sweep.tasks
         .mockReturnValueOnce(Effect.succeed(10))
-        .mockReturnValueOnce(Effect.succeed([first, { ...second, generation: "" }]))
+        .mockReturnValueOnce(Effect.succeed([first, Struct.assign(second, { generation: "" })]))
       yield* sweep.run
       expect(A.map(sweep.tasks.mock.calls, ([{ name }]) => name)).toEqual(["expiry cutoff", "expired page 0"])
       const remaining = yield* Ref.get(sweep.remaining)
