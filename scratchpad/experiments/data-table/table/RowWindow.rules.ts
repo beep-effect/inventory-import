@@ -11,6 +11,7 @@ import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
+import * as Struct from "effect/Struct"
 
 import type { BodyLineKind, WindowInput } from "./RowWindow.ts"
 import { LinePitch, RowSegment, RowWindow, ScrollBand } from "./RowWindow.ts"
@@ -186,10 +187,19 @@ export const measuredPitch: {
           (sample) => sample.pitch
         )
       )
-    return LinePitch.make({
-      item: O.getOrElse(of("Item"), () => now.item),
-      group: O.getOrElse(of("Group"), () => now.group)
-    })
+    const withItem = of("Item").pipe(
+      O.match({
+        onNone: () => now,
+        onSome: (item) => Struct.assign(now, { item })
+      })
+    )
+    return of("Group").pipe(
+      O.match({
+        onNone: () => withItem,
+        onSome: (group) => Struct.assign(withItem, { group })
+      }),
+      (fields) => LinePitch.make(fields)
+    )
   }
 )
 
