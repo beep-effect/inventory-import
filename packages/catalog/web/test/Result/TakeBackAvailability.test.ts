@@ -11,6 +11,7 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
+import * as Struct from "effect/Struct"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
@@ -111,23 +112,24 @@ describe("taking back from the Result", () => {
   )
 
   it("waits for a fresh press and rejects a finished snapshot from an earlier confirm", () => {
-    const stale = viewAt({ ...view, press: O.some(PressPicture.make({ seen: 3, shown: "old" })) })
-    const reconfirmed = viewAt({
-      ...view,
-      takeBack: TakeBackState.make({ ...view.takeBack, confirms: [plan, nextPlan] })
-    })
+    const stale = viewAt(Struct.assign(view, { press: O.some(PressPicture.make({ seen: 3, shown: "old" })) }))
+    const reconfirmed = viewAt(
+      Struct.assign(view, {
+        takeBack: TakeBackState.make(Struct.assign(view.takeBack, { confirms: [plan, nextPlan] }))
+      })
+    )
     expect(takeBackAvailability({ view: stale, status: snapshot(written) })).toBe("Refresh")
     expect(takeBackAvailability({ view: reconfirmed, status: snapshot(written) })).toBe("Refresh")
     expect(takeBackAvailability({ view, status: snapshot(written) })).toBe("Ready")
   })
 
   it("keeps the legacy D1 path and the retry after the model already accepted take-back", () => {
-    const legacy = viewAt({ ...view, legacyReview: true, press: O.none() })
+    const legacy = viewAt(Struct.assign(view, { legacyReview: true, press: O.none() }))
     const takenBack = ImportTakenBack.evolve(
       written,
       ImportTakenBack.Event.make({ change: 5, removed: 1, kept: 0, restored: 0, keptReplaced: 0, by: "ana" })
     )
-    const retry = viewAt({ ...view, press: O.some(PressPicture.make({ seen: 5, shown: "new" })) })
+    const retry = viewAt(Struct.assign(view, { press: O.some(PressPicture.make({ seen: 5, shown: "new" })) }))
     expect(takeBackAvailability({ view: legacy, status: AsyncResult.initial() })).toBe("Ready")
     expect(takeBackAvailability({ view, status: snapshot(takenBack) })).toBe("Refresh")
     expect(takeBackAvailability({ view: retry, status: snapshot(takenBack) })).toBe("Ready")

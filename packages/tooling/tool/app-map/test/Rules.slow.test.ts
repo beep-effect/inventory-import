@@ -17,6 +17,7 @@ import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as HttpClient from "effect/http/HttpClient"
 import type * as HttpClientError from "effect/http/HttpClientError"
@@ -177,13 +178,14 @@ const guardedClient = Effect.fnUntraced(function* (origin: string): Effect.fn.Re
   })
   const own = ({ id, operation }: { readonly id: string; readonly operation: string }) =>
     Ref.update(list, (records) =>
-      RecordList.make({
-        ...records,
-        entries: [
-          ...records.entries,
-          RecordList.entry.cases.Confirmed.make({ requestId: operation + "-" + id, operation, id, version: "1" })
-        ]
-      })
+      RecordList.make(
+        Struct.assign(records, {
+          entries: [
+            ...records.entries,
+            RecordList.entry.cases.Confirmed.make({ requestId: operation + "-" + id, operation, id, version: "1" })
+          ]
+        })
+      )
     )
   return { send, own, judge, sent }
 })
