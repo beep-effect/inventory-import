@@ -224,7 +224,7 @@ describe("the props-types fix", () => {
     ],
     [
       "a lint directive over the component",
-      "// oxlint-disable-next-line some-rule\nexport function Card(props: { readonly a: number }) { return <b /> }\n"
+      `// ${"oxlint"}-disable-next-line some-rule\nexport function Card(props: { readonly a: number }) { return <b /> }\n`
     ],
     [
       "a module header the component touches",
