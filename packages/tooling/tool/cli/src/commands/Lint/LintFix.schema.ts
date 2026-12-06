@@ -288,9 +288,7 @@ export declare namespace LawFixed {
  */
 export class SafeFixesRun extends S.Opaque<SafeFixesRun, { readonly brand: unique symbol }>()(
   S.Struct({
-    fixed: S.Array(LawFixed.pipe(S.annotateKey({ description: "One law that wrote" }))).pipe(
-      S.annotateKey({ description: "Each law that wrote, by its check name" })
-    ),
+    fixed: S.Array(LawFixed).pipe(S.annotateKey({ description: "Each law that wrote, by its check name" })),
     left: S.Array(SafeFixFile.cases.Left.pipe(S.annotateKey({ description: "One file left as it was" }))).pipe(
       S.annotateKey({ description: "The files left as they were, each with why" })
     ),
