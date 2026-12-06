@@ -120,15 +120,15 @@ const readsLength = (value: unknown): boolean => {
   const node = bare(value)
   if (!isNode(node)) return false
   if (node.type === "MemberExpression") return node["computed"] !== true && isNamed(node["property"], ["length"])
-  if (node.type !== "CallExpression") return false
-  const callee = bare(node["callee"])
-  return (
-    isNode(callee) &&
-    callee.type === "MemberExpression" &&
-    isNamed(callee["object"], lengthModules) &&
-    isNamed(callee["property"], ["length"])
-  )
+  return node.type === "CallExpression" && callsLength(bare(node["callee"]))
 }
+
+/** Whether a callee is the length function of `effect/Array` or `effect/String`: `A.length`, `Str.length`. */
+const callsLength = (callee: unknown): boolean =>
+  isNode(callee) &&
+  callee.type === "MemberExpression" &&
+  isNamed(callee["object"], lengthModules) &&
+  isNamed(callee["property"], ["length"])
 
 const isNumber: {
   (number: number): (value: unknown) => boolean
@@ -151,12 +151,24 @@ const comparesLength = (node: Node): boolean => {
   const left = node["left"]
   const right = node["right"]
   if (!A.contains(comparisons, operator)) return false
-  if ((readsLength(left) && isNumber(right, 0)) || (isNumber(left, 0) && readsLength(right))) return true
   return (
-    (readsLength(left) && isNumber(right, 1) && (operator === ">=" || operator === "<")) ||
-    (isNumber(left, 1) && readsLength(right) && (operator === "<=" || operator === ">"))
+    lengthAgainst({ length: left, number: right, bound: 0 }) ||
+    lengthAgainst({ length: right, number: left, bound: 0 }) ||
+    (lengthAgainst({ length: left, number: right, bound: 1 }) && A.contains([">=", "<"], operator)) ||
+    (lengthAgainst({ length: right, number: left, bound: 1 }) && A.contains(["<=", ">"], operator))
   )
 }
+
+/** Whether one side of a comparison reads a length and the other is the given number. */
+const lengthAgainst = ({
+  length,
+  number,
+  bound
+}: {
+  readonly length: unknown
+  readonly number: unknown
+  readonly bound: number
+}): boolean => readsLength(length) && isNumber(number, bound)
 
 /** The values a node uses as a condition: a statement's or a `?:`'s test, `&&` and `||` operands, `Boolean(…)`. */
 const conditionsOf = (node: Node): ReadonlyArray<unknown> =>
@@ -196,20 +208,25 @@ const conditionsOf = (node: Node): ReadonlyArray<unknown> =>
  *
  * @category getters
  */
-export const emptinessTests = (program: Node): ReadonlyArray<number> =>
-  A.flatMap(nodesOf(program), (node): ReadonlyArray<number> => {
-    if (node.type === "BinaryExpression") {
-      const emptyText =
-        A.contains(equalities, operatorOf(node)) && (isEmptyText(node["left"]) || isEmptyText(node["right"]))
-      return comparesLength(node) || emptyText ? [node.start] : []
-    }
-    if (node.type === "UnaryExpression")
-      return operatorOf(node) === "!" && readsLength(node["argument"]) ? [node.start] : []
-    return A.flatMap(conditionsOf(node), (condition): ReadonlyArray<number> => {
-      const tested = bare(condition)
-      return isNode(tested) && readsLength(tested) ? [tested.start] : []
-    })
-  })
+export const emptinessTests = (program: Node): ReadonlyArray<number> => A.flatMap(nodesOf(program), emptinessTestsAt)
+
+/** Whether a comparison tests text against the empty string by equality. */
+const comparesEmptyText = (node: Node): boolean =>
+  A.contains(equalities, operatorOf(node)) && (isEmptyText(node["left"]) || isEmptyText(node["right"]))
+
+/** The offset of a condition that tests a length for truth, if it does. */
+const lengthCondition = (condition: unknown): ReadonlyArray<number> => {
+  const tested = bare(condition)
+  return isNode(tested) && readsLength(tested) ? [tested.start] : []
+}
+
+/** The emptiness tests one node of the tree makes: a comparison, a `!` of a length, or a length as a condition. */
+const emptinessTestsAt = (node: Node): ReadonlyArray<number> => {
+  if (node.type === "BinaryExpression") return comparesLength(node) || comparesEmptyText(node) ? [node.start] : []
+  if (node.type === "UnaryExpression")
+    return operatorOf(node) === "!" && readsLength(node["argument"]) ? [node.start] : []
+  return A.flatMap(conditionsOf(node), lengthCondition)
+}
 
 /** The array methods `preferEffectArray` leaves alone, each with its `effect/Array` twin. */
 const nativeArrayMethods: ReadonlyArray<string> = [

@@ -557,8 +557,7 @@ const declarationsOf = ({ source, drawn }: { readonly source: string; readonly d
    */
   return (top: boolean) =>
     (statement: Node): ReadonlyArray<Declared> => {
-      const isExport = statement.type === "ExportNamedDeclaration" || statement.type === "ExportDefaultDeclaration"
-      const declared = isExport ? child(statement, "declaration") : O.some(statement)
+      const declared = heldBy(statement)
       if (O.isNone(declared)) return []
       const declaration = declared.value
       const inline = (name: string): ReadonlyArray<ComponentExport> =>
@@ -567,23 +566,15 @@ const declarationsOf = ({ source, drawn }: { readonly source: string; readonly d
           : statement.type === "ExportDefaultDeclaration"
             ? [ComponentExport.cases.Default.make({})]
             : []
-      // A default export with no name (`export default function (…)`, `export default (…) => …`) that draws JSX is a
-      // component found under the empty name, so a law can ask for one rather than pass it unread.
-      const unnamed = bare(declaration)
-      if (
-        statement.type === "ExportDefaultDeclaration" &&
-        isNode(unnamed) &&
-        isFunction(unnamed) &&
-        Str.isEmpty(idOf(unnamed)) &&
-        drawsJsx(unnamed)
-      )
+      const unnamed = unnamedComponent({ statement, declaration })
+      if (O.isSome(unnamed))
         return [
           {
             name: "",
             declared: ComponentDeclared.Enum.Function,
-            start: unnamed.start,
-            props: propsOf({ fn: unnamed, call: O.none() }),
-            propsNode: propsNodeOf({ fn: unnamed, call: O.none() }),
+            start: unnamed.value.start,
+            props: propsOf({ fn: unnamed.value, call: O.none() }),
+            propsNode: propsNodeOf({ fn: unnamed.value, call: O.none() }),
             inline: [ComponentExport.cases.Default.make({})]
           }
         ]
@@ -602,7 +593,7 @@ const declarationsOf = ({ source, drawn }: { readonly source: string; readonly d
             ]
           : []
       }
-      if (declaration.type === "VariableDeclaration" && declaration["kind"] === "const")
+      if (isConstDeclaration(declaration))
         return A.filterMap(
           nodes(declaration["declarations"]),
           Filter.fromPredicateOption((declarator) =>
@@ -612,6 +603,31 @@ const declarationsOf = ({ source, drawn }: { readonly source: string; readonly d
       return []
     }
 }
+
+/**
+ * A default export with no name (`export default function (…)`, `export default (…) => …`) that draws JSX: a component
+ * found under the empty name, so a law can ask for one rather than pass it unread.
+ */
+const unnamedComponent = ({
+  statement,
+  declaration
+}: {
+  readonly statement: Node
+  readonly declaration: Node
+}): O.Option<Node> => {
+  const unnamed = bare(declaration)
+  return statement.type === "ExportDefaultDeclaration" &&
+    isNode(unnamed) &&
+    isFunction(unnamed) &&
+    Str.isEmpty(idOf(unnamed)) &&
+    drawsJsx(unnamed)
+    ? O.some(unnamed)
+    : O.none()
+}
+
+/** Whether a declaration is a `const` one. */
+const isConstDeclaration = (declaration: Node): boolean =>
+  declaration.type === "VariableDeclaration" && declaration["kind"] === "const"
 
 /** The declaration a top-level statement holds: an export's declaration, or the statement itself. */
 const heldBy = (statement: Node): O.Option<Node> =>
