@@ -12,9 +12,8 @@ import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
-import * as Layer from "effect/Layer"
 import * as Path from "effect/Path"
-import type * as PlatformError from "effect/PlatformError"
+import * as PlatformError from "effect/PlatformError"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 
@@ -60,19 +59,25 @@ layer(NodeServices.layer, { timeout: "60 seconds" })("oauth column checks", (it)
     > {
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
-      const directory = yield* path.fromFileUrl(new URL("../../migrations/", import.meta.url))
-      const names = A.sort(yield* fs.readDirectory(directory), Str.Order)
+      const directory = yield* path
+        .fromFileUrl(new URL("../../migrations/", import.meta.url))
+        .pipe(Effect.mapError((cause) => PlatformError.badArgument({ module: "Path", method: "fromFileUrl", cause })))
+      const listed = yield* fs.readDirectory(directory)
+      const names = A.sort(listed, Str.Order)
       const earlier = A.filter(names, (name) => name < migration)
-      const file = path.join(yield* fs.makeTempDirectoryScoped({ prefix: "oauth-rebuild-" }), "rebuild.sqlite")
+      const temporary = yield* fs.makeTempDirectoryScoped({ prefix: "oauth-rebuild-" })
+      const file = path.join(temporary, "rebuild.sqlite")
       {
         using db = new DatabaseSync(file)
         for (const folder of earlier) {
-          db.exec(yield* fs.readFileString(path.join(directory, folder, "migration.sql")))
+          const earlierSql = yield* fs.readFileString(path.join(directory, folder, "migration.sql"))
+          db.exec(earlierSql)
         }
         db.exec("PRAGMA foreign_keys = ON")
         expect(db.prepare("PRAGMA foreign_keys").get()).toEqual({ foreign_keys: 1 })
         db.exec(seed)
-        db.exec(yield* fs.readFileString(path.join(directory, migration, "migration.sql")))
+        const rebuild = yield* fs.readFileString(path.join(directory, migration, "migration.sql"))
+        db.exec(rebuild)
         expect(db.prepare("SELECT count(*) AS n FROM oauthClient").get()).toEqual({ n: 1 })
         expect(db.prepare("SELECT count(*) AS n FROM oauthResource").get()).toEqual({ n: 1 })
         expect(db.prepare("SELECT count(*) AS n FROM oauthRefreshToken").get()).toEqual({ n: 1 })
