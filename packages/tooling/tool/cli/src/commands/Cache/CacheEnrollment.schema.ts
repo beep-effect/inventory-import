@@ -12,6 +12,8 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { UnknownValue } from "@beep/schema/Wire"
+
 import { $I } from "../../internal/identity.ts"
 
 /**
@@ -222,7 +224,7 @@ const isFields = S.is(S.Record(S.String, S.Unknown))
  * @category getters
  */
 export const enrollmentTextFaultOf = (text: string): O.Option<string> =>
-  S.decodeOption(S.fromJsonString(S.Unknown))(text).pipe(
+  UnknownValue.FromJson.decodeOption(text).pipe(
     O.match({
       onNone: () => O.some("it is not valid JSON"),
       onSome: (value) =>
