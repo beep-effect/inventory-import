@@ -2,7 +2,7 @@
 type: Decision
 title: "Codex on the rebuild machine signs in with ChatGPT, never the API key"
 date: 2026-12-05
-state: answered
+state: superseded
 chose: benjamin
 asked: dialog
 decides: goals/agent-loop#3
@@ -11,6 +11,8 @@ options:
   - "Use the existing API key"
 recommended: "Sign in with ChatGPT"
 answer: "Sign in with ChatGPT"
+superseded_by:
+  - "explorations/agent-metrics/decisions/2026-12-05-the-loop-runs-claude-opus"
 ---
 
 I chose that the weekly loop's headless Codex session on the rebuild machine signs in with ChatGPT, on my existing
