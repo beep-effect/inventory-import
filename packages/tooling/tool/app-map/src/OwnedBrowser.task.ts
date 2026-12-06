@@ -22,6 +22,9 @@ import { chromium } from "playwright-core"
 import { findSystemChrome } from "@beep/system-chrome/SystemChrome"
 
 import { nameOfflineContext, nameStartupPage, refuseWorkerSockets, sealBrowser } from "./BrowserGuard.task.ts"
+import { DisplayServer } from "./DisplayServer.service.ts"
+import type { XDisplay } from "./HiddenDisplay.schema.ts"
+import { DisplayOwner, VirtualXServer, XDisplayFromName } from "./HiddenDisplay.schema.ts"
 import { externalDirectory } from "./RawFolder.task.ts"
 import type { SessionLease } from "./SessionLock.task.ts"
 import { sessionLock } from "./SessionLock.task.ts"
@@ -40,8 +43,44 @@ export const noHiddenDisplay =
   "A headed owned browser opens only on a hidden X display: set APP_MAP_HIDDEN_DISPLAY to one, such as :97. Only map " +
   "capture's sign-in browser may open on your own screen, with --sign-in-on-screen; it was not launched"
 
-// An X display name, such as :97 or :97.0.
-const isXDisplay = S.is(S.String.check(S.isPattern(/^:\d+(?:\.\d+)?$/)))
+/**
+ * Why a headed owned browser was not launched on the display `APP_MAP_HIDDEN_DISPLAY` names: that display could not be
+ * proven hidden
+ *
+ * @category constants
+ */
+export const notHiddenDisplay = ({ value, reason }: { readonly value: string; readonly reason: string }): string =>
+  "APP_MAP_HIDDEN_DISPLAY is " +
+  value +
+  ", which is not a hidden display: " +
+  reason +
+  ". A headed owned browser opens only on a display that Xvfb or Xvnc serves, such as the agent display service's " +
+  ":97; it was not launched"
+
+const decodeDisplay = S.decodeOption(XDisplayFromName)
+const isVirtualServer = S.is(VirtualXServer)
+// The display number of the session's own DISPLAY, whatever host or screen it names.
+const sessionDisplay = /:(\d{1,5})(?:\.\d{1,3})?$/
+
+// Prove the named display is a hidden server, or say why it is not. Nothing here connects to it or opens a window, and
+// whatever it cannot decide is refused.
+const proveHidden = Effect.fnUntraced(function* (input: {
+  readonly display: XDisplay
+  readonly env: Readonly<Record<string, string | undefined>>
+}): Effect.fn.Return<void, string, DisplayServer> {
+  const { display, env } = input
+  const refuse = (reason: string) => Effect.fail(notHiddenDisplay({ value: display.name, reason }))
+  if (display.number <= 1) return yield* refuse("displays :0 and :1 are the ones a desktop session takes first")
+  const own = env.DISPLAY === undefined ? null : sessionDisplay.exec(env.DISPLAY)
+  if (own !== null && Number.parseInt(own[1] ?? "", 10) === display.number)
+    return yield* refuse("it is this session's own display (DISPLAY is " + env.DISPLAY + ")")
+  const owner = yield* (yield* DisplayServer).owner(display)
+  if (DisplayOwner.guards.Absent(owner)) return yield* refuse(owner.reason)
+  if (!isVirtualServer(owner.program))
+    return yield* refuse("its server is " + owner.program + ", not Xvfb or Xvnc, so it may draw on a screen")
+  if (!A.contains(owner.arguments, ":" + display.number))
+    return yield* refuse("the " + owner.program + " that holds its lock was not started for :" + display.number)
+})
 
 /**
  * The environment and flags Chrome launches with, so the owned browser never reaches the person's own screen
@@ -50,29 +89,33 @@ const isXDisplay = S.is(S.String.check(S.isPattern(/^:\d+(?:\.\d+)?$/)))
  *
  * A headless launch inherits neither `WAYLAND_DISPLAY` nor `DISPLAY` and runs on Chrome's headless platform. A headed
  * launch runs on X11, on the hidden display `hiddenDisplay` names, with no `WAYLAND_DISPLAY`, and is refused with
- * `noHiddenDisplay` when none is named. The one exception is `onScreen`, which only `map capture`'s sign-in browser
- * passes, and only when the person asked for it with `--sign-in-on-screen`: that headed launch opens on their own
- * display, as their session names it, so they can sign in themselves.
+ * `noHiddenDisplay` when none is named or the name is not a local X display. The named display must also be proven
+ * hidden, or the launch is refused with `notHiddenDisplay` and the reason: it is not `:0` or `:1`, not the session's
+ * own `DISPLAY`, and `DisplayServer` finds an Xvfb or Xvnc started for that display holding its lock file and socket.
+ * Xwayland, a desktop's Xorg, and a display nothing serves are refused. The one exception is `onScreen`, which only
+ * `map capture`'s sign-in browser passes, and only when the person asked for it with `--sign-in-on-screen`: that headed
+ * launch opens on their own display, as their session names it, so they can sign in themselves.
  *
  * @category programs
  */
-export const launchDisplay = (input: {
+export const launchDisplay = Effect.fn("Map.launchDisplay")(function* (input: {
   readonly headless: boolean
   readonly onScreen: boolean
   readonly hiddenDisplay: O.Option<string>
   readonly env: Readonly<Record<string, string | undefined>>
-}): Effect.Effect<
+}): Effect.fn.Return<
   { readonly env: Readonly<Record<string, string | undefined>>; readonly args: ReadonlyArray<string> },
-  string
-> => {
+  string,
+  DisplayServer
+> {
   const env = R.remove(R.remove(input.env, "WAYLAND_DISPLAY"), "DISPLAY")
-  if (input.headless) return Effect.succeed({ env, args: ["--ozone-platform=headless"] })
-  if (input.onScreen) return Effect.succeed({ env: input.env, args: [] })
-  const display = O.filter(input.hiddenDisplay, isXDisplay)
-  return O.isNone(display)
-    ? Effect.fail(noHiddenDisplay)
-    : Effect.succeed({ env: { ...env, DISPLAY: display.value }, args: ["--ozone-platform=x11"] })
-}
+  if (input.headless) return { env, args: ["--ozone-platform=headless"] }
+  if (input.onScreen) return { env: input.env, args: [] }
+  const display = O.flatMap(input.hiddenDisplay, decodeDisplay)
+  if (O.isNone(display)) return yield* Effect.fail(noHiddenDisplay)
+  yield* proveHidden({ display: display.value, env: input.env })
+  return { env: { ...env, DISPLAY: display.value.name }, args: ["--ozone-platform=x11"] }
+})
 
 /**
  * The launch settings of an owned browser, read from this process's environment (`launchDisplay`)
@@ -80,7 +123,8 @@ export const launchDisplay = (input: {
  * **Details**
  *
  * `withVerifiedSession` runs it for the recording browser before the sign-in browser opens, so a run that could not
- * open its recording browser on the hidden display stops before the person signs in.
+ * open its recording browser on the hidden display stops before the person signs in. The display is proven hidden by
+ * this machine's lock files and process table (`DisplayServer.layer`).
  *
  * @category programs
  */
@@ -89,12 +133,13 @@ export const launchSettings = Effect.fn("Map.launchSettings")(function* (input: 
   readonly onScreen: boolean
 }): Effect.fn.Return<
   { readonly env: Readonly<Record<string, string | undefined>>; readonly args: ReadonlyArray<string> },
-  string
+  string,
+  FileSystem.FileSystem
 > {
   const hiddenDisplay = yield* Config.option(Config.String("APP_MAP_HIDDEN_DISPLAY")).pipe(
     Effect.mapError(() => "Could not read the hidden display setting")
   )
-  return yield* launchDisplay({ ...input, hiddenDisplay, env: process.env })
+  return yield* launchDisplay({ ...input, hiddenDisplay, env: process.env }).pipe(Effect.provide(DisplayServer.layer))
 })
 
 // Make the startup page's socket and peer-connection constructors refusals in every realm it has: the page's own world
