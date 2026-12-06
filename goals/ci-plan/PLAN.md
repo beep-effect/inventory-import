@@ -12,8 +12,8 @@ One pull request a step; steps 1 and 2 are the first slice and may land in eithe
 | # | Step | Waits on | Status |
 | --- | --- | --- | --- |
 | 1 | The census: `bun run beep ci census` over a window of `ci.yml` runs, per event and per job, wait and work at p50 and p95, and the time to each required name's answer. The baseline of the week before step 2 is written here | nothing | doing |
-| 1b | The census is given a quota guard: it reads GitHub's remaining core quota before it starts and refuses, in words, a window whose calls (one listing a hundred runs, one of jobs a run) would take more than half of what is left; `--budget` overrides. The baseline week is run after it lands, in a quiet hour | 1 merged and `main` green | todo |
-| 2 | The forced run moves to the merge group: `ci.yml`'s token, mode, force and environment expressions; the `turbo-cache-write` environment admits `gh-readonly-queue/main/*` (through the API while the stack's deploy is held, [#1157](https://github.com/beep-effect/inventory-import/issues/1157), and in `packages/infra` so the two agree); the hook's fingerprint of `ci.yml`. One merged pull request is read for a forced group and a replayed push | nothing | doing |
+| 1b | The census is given a quota guard: it reads GitHub's remaining core quota before it starts and refuses, in words, a window whose calls (one listing a hundred runs, one of jobs a run) would take more than half of what is left; `--budget` overrides. The baseline week is run after it lands, in a quiet hour | 1 merged and `main` green | doing |
+| 2 | The forced run moves to the merge group: `ci.yml`'s token, mode, force and environment expressions; the `turbo-cache-write` environment admits `gh-readonly-queue/main/*` (through the API while the stack's deploy is held, [#1157](https://github.com/beep-effect/inventory-import/issues/1157), and in `packages/infra` so the two agree); the hook's fingerprint of `ci.yml`. One merged pull request is read for a forced group and a replayed push | nothing | done |
 | 3a | The plan, without the workflow: `Partition` and `CiPlan` schemas, the table (each partition naming the rule of `CheckProfile.schema.ts` that says what reaches it, its weight and, where it runs alone, the reason), `bun run beep ci plan` printing the matrix for an event and a change, the derive-again check a job runs, and the law that holds the table to the workspace. `ci.yml` is not touched | 1, for the weights | doing |
 | 3b | The planned matrix in `ci.yml`: a plan job, the jobs allocated from its output, each deriving the plan again, short work packed by weight, the two aggregates passing a stated skip; the hook reading the table; the fingerprint | 2 and 3a, which change the same file and the table | todo |
 | 4 | The cuts: the root laws and the CLI with the catalog's domain, cut in the table by what turbo's kept times show, until no job's work passes 8 minutes at p95 | 3b | todo |
@@ -52,3 +52,14 @@ Not taken yet. One afternoon is in [report 01](../../explorations/ci-sharding/re
   green, and the queue was emptied meanwhile. Step 4's cut of the root laws is brought forward.
 - 2026-12-06. `Census.property.test.ts` ("generate only valid values") failed #1393's run once with "Property
   exhausted": a generator that discards most draws. Step 1b's pull request builds its values by construction.
+- 2026-12-06. Step 1b merged at 05:29 UTC as 1287bbd55 (#1390), through a merge group that passed every job. The
+  baseline week is still to run, in a quiet hour, with `--budget`.
+- 2026-12-06. Step 2 read on #1390, from job durations (the turbo logs were not read). Its merge group, run
+  47611530144, ran forced: the CLI with the catalog's domain 632 s, all but the two longest 720 s, the slow tests
+  with the data grid 434 s, the root laws 832 s, which is 68 s under the limit of that hour. The queue's push to
+  `main`, run 47613314222, replayed: the CLI with the catalog's domain 44 s, the slow tests 101 s, the app's slow
+  tests' first half 29 s. Two jobs did not come down with it: the root laws took 525 s and all but the two longest
+  319 s on the push, so they hold work the cache does not cover. Step 4 has to find it.
+- 2026-12-06. #1393 merged at 07:50 UTC as c4e8877b8: the root laws have 30 minutes until step 4 cuts them, and the
+  limit comes back down with that cut. The queue has landed pull requests since (`main` green at 04c4a8920).
+- 2026-12-06. Step 3a (#1391) green at b4b90c128 with `main` merged in, and entered the queue at 12:25 UTC.
