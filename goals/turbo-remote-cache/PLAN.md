@@ -20,4 +20,32 @@ The [specification](SPEC.md) lists the acceptance checks.
 
 ## Account changes
 
-None yet. Each token minted, each 1Password item made and each machine enrolled is written here with its date.
+Each token minted, each 1Password item made and each machine enrolled is written here with its date. No item holds
+more than its token, and no file here or on a machine holds a token.
+
+2026-12-05, the cache Worker:
+
+- `beep-worker`, `dankserver` and `tbk-worker` became write principals of the team `inventory`, by beep-effect
+  [#3749](https://github.com/beep-effect/beep-effect/pull/3749). Its gate merged it and deployed the Worker.
+- A token was minted for each of the three by that deploy and kept in the Alchemy state of beep-effect's `prod`
+  stage. `dankstation` was a principal already, with its token.
+
+2026-12-05, 1Password, each item an API credential whose `credential` field is the token, sent from Alchemy state
+on standard input:
+
+- `Inventory turbo cache tbk-worker` in the vault `tbk-worker-development`.
+- `Inventory turbo cache dankserver` in the vault `dankserver-worker-development`.
+- `Inventory turbo cache beep-worker` in the vault `BEEP_SECRETS`.
+- `Inventory turbo cache dankstation` in `BEEP_SECRETS` was there before and is unchanged.
+
+2026-12-05, the machines, each with `bun run beep cache enroll`, which wrote
+`~/.config/beep/inventory-import/turbo-cache.json` for the machine's user:
+
+- DankStation as `dankstation`.
+- dankserver as `dankserver`.
+- tbk-worker as `tbk-worker`.
+- beep-worker as `beep-worker`. Its Bun is 1.4.2, not the pinned 1.4.4, so its runs read the cache and publish
+  nothing until it is upgraded.
+
+Not enrolled, as [decided](../../explorations/turbo-remote-cache/decisions/2026-12-05-the-four-machines-with-1password-first.md):
+tom-pc-1-wsl and grok-bot-vm, which have neither the `op` shim nor the pinned toolchain yet.
