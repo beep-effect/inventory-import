@@ -1,4 +1,6 @@
-/* The design system's theme, and the files Tailwind reads class names from: this folder and the components. */
+/* The design system's theme, and the files Tailwind reads class names from: this folder, the components and the table
+   package the screen draws with. */
 @import "@inventory/ui/theme.css";
 @source "./";
 @source "../../../packages/foundation/ui-system/ui/src";
+@source "../../../packages/foundation/ui-system/data-table/src";
