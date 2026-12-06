@@ -3,8 +3,8 @@ type: Exploration
 title: Change taxonomy
 description: Names and a closed vocabulary for CI jobs, pull requests and commits, so the history can be queried, fed to a knowledge base and later read by a change ontology that runs only the checks a change needs.
 status: active
-stage: research
-next: A brief for the commit check and the census as goals; the CI job names wait for ci-plan step 3.
+stage: shape
+next: Benjamin signs the brief (one goal, commit-record) or asks for changes; the CI job names wait for ci-plan step 3.
 ---
 
 # Change taxonomy
@@ -18,7 +18,9 @@ that picks the minimum checks, as beep-effect's ten-minute-certainty work does (
 | [01 What the history says](research/01-what-the-history-says.md) | 3,680 commits, 99.4% conventional, but 182 scopes mixing places, kinds and goals; branch commits stay on `main`; no label or job name classifies anything; beep-effect's lesson is to derive the class from the diff and its consumers. |
 | [02 Pull request taxonomy, divergent run](research/02-pull-request-taxonomy-ideation.md) | Labels as marks computed by CI; the author's type checked against the derived profile; typed lineage for trials, retries and reverts. |
 | [03 Commit taxonomy, divergent run](research/03-commit-taxonomy-ideation.md) | Trailers as the schema; scope as a key into the workspace graph with the kind of change in its own field; the merge commit as the record, notes for history; commitlint's parser inside a beep command. |
-| [04 The change-class census](research/04-change-class-census.md) | `beep changes census` over 4,920 commits: 65% touch two path classes or more, 22% of `docs` commits change doc comments in source, 61% of scopes name no place touched; fifteen proposed `Change-Class` values, each mapped to its checks, and four questions. |
+| [04 The change-class census](research/04-change-class-census.md) | `beep changes census` over 4,920 commits: 65% touch two path classes or more, 22% of `docs` commits change doc comments in source, 61% of scopes name no place touched; fifteen proposed `Change-Class` values, each mapped to its checks, and four questions; read through the answers, unresolved scopes fall from 61% to 20%. |
+
+The [brief](BRIEF.md) (not signed) shapes one goal, `commit-record`: `beep commits check`, the pre-filled trailers, the record in the merge commit and `beep commits query`.
 
 ## Decisions
 
@@ -56,3 +58,5 @@ All five answered by Benjamin, each as recommended.
   over `main` (report 04).
 - 2026-12-05: report 04's four questions answered as recommended: the trailer pre-filled from paths, a `doc-comment`
   class, scope aliases for synonyms with kind words and goal slugs out of the scope, and the fifteen classes.
+- 2026-12-05: the answers built into `changes census` (`ChangeClass`, the alias table), the census run again, and
+  the brief written for one goal, `commit-record`; it waits for Benjamin to sign.

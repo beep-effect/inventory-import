@@ -17,6 +17,66 @@ import { readerOf } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
 
 /**
+ * The kind of change a commit made, the value of its `Change-Class` trailer
+ *
+ * **Details**
+ *
+ * The fifteen classes Benjamin chose on 2026-12-05 (explorations/change-taxonomy, research 04 and the decision
+ * "fifteen change classes"), each mapped there to the checks a change of it needs. Every class but `doc-comment` is
+ * derived from a changed path's `PathClass`; `doc-comment` (a doc block in source, every changed line a comment) is the
+ * one an author adds, since a path cannot show it.
+ *
+ * @category models
+ */
+export const ChangeClass = LiteralKit([
+  "decision",
+  "packet",
+  "guidance",
+  "docs",
+  "doc-comment",
+  "schema",
+  "ui",
+  "logic",
+  "test",
+  "migration",
+  "tooling",
+  "generated",
+  "build",
+  "scratch",
+  "other"
+]).pipe(
+  $I.annotate("ChangeClass", {
+    description: "The kind of change a commit made, the value of its `Change-Class` trailer"
+  })
+)
+
+export type ChangeClass = typeof ChangeClass.Type
+
+export declare namespace ChangeClass {
+  /**
+   * `ChangeClass` encodes as one of its fifteen names.
+   *
+   * @category models
+   */
+  export type Encoded =
+    | "decision"
+    | "packet"
+    | "guidance"
+    | "docs"
+    | "doc-comment"
+    | "schema"
+    | "ui"
+    | "logic"
+    | "test"
+    | "migration"
+    | "tooling"
+    | "generated"
+    | "build"
+    | "scratch"
+    | "other"
+}
+
+/**
  * The class of a changed path: what kind of file it is to a check that has to run for it
  *
  * **Details**
@@ -72,6 +132,30 @@ export const PathClass = LiteralKit([
       Tooling: () => true,
       Source: () => true,
       Other: () => true
+    }),
+    /**
+     * The change class a path of the class gives a commit: a dependency, configuration and a CI workflow are all
+     * `build`, other source is `logic`, an agent's guidance is `guidance`.
+     *
+     * @category getters
+     */
+    changeClass: schema.match({
+      Decision: (): ChangeClass => "decision",
+      Packet: (): ChangeClass => "packet",
+      Agent: (): ChangeClass => "guidance",
+      Generated: (): ChangeClass => "generated",
+      Docs: (): ChangeClass => "docs",
+      Scratch: (): ChangeClass => "scratch",
+      Ci: (): ChangeClass => "build",
+      Dependency: (): ChangeClass => "build",
+      Config: (): ChangeClass => "build",
+      Migration: (): ChangeClass => "migration",
+      Test: (): ChangeClass => "test",
+      Ui: (): ChangeClass => "ui",
+      Schema: (): ChangeClass => "schema",
+      Tooling: (): ChangeClass => "tooling",
+      Source: (): ChangeClass => "logic",
+      Other: (): ChangeClass => "other"
     })
   }))
 )

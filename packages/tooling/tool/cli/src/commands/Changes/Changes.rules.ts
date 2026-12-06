@@ -14,7 +14,7 @@ import type { Line } from "../../Report.schema.ts"
 import { out } from "../../Report.schema.ts"
 import { endingOf } from "../Laws/Kinds.schema.ts"
 import type { LoggedCommit } from "./Changes.schema.ts"
-import { PathClass } from "./Changes.schema.ts"
+import { ChangeClass, PathClass } from "./Changes.schema.ts"
 
 /** The endings of the module kinds that declare a schema a wire or a store reads (docs/map.md). */
 const schemaEndings: ReadonlyArray<string> = [
@@ -108,13 +108,15 @@ const headerOf = (subject: string): O.Option<readonly [type: string, scope: O.Op
   )
 
 /**
- * The place of a path: the workspace that holds it, named without its npm scope (`catalog-domain`), else a packet
- * (`goal:drizzle`, `exploration:identity`), `ci` for a workflow, `repo` for anything else.
+ * The place of a path: `scratch` for the scratchpad, else the workspace that holds it, named without its npm scope
+ * (`catalog-domain`), else a packet (`goal:drizzle`, `exploration:identity`), `repo` for anything else, a workflow
+ * included (`ci` is a kind of change, the decision "scope aliases for synonyms").
  */
 const placeOf = (input: {
   readonly path: string
   readonly workspaces: ReadonlyArray<readonly [dir: string, name: string]>
 }): string => {
+  if (Str.startsWith("scratchpad/")(input.path)) return "scratch"
   const holding = A.filter(input.workspaces, ([dir]) => Str.startsWith(`${dir}/`)(input.path))
   const deepest = A.last(
     A.sort(
@@ -125,7 +127,62 @@ const placeOf = (input: {
   if (O.isSome(deepest)) return O.getOrElse(A.last(Str.split("/")(deepest.value[1])), () => deepest.value[1])
   const packet = Str.match(/^(goals|explorations)\/([^/]+)\//)(input.path)
   if (O.isSome(packet)) return `${packet.value[1] === "goals" ? "goal" : "exploration"}:${packet.value[2] ?? ""}`
-  return Str.startsWith(".github/")(input.path) ? "ci" : "repo"
+  return "repo"
+}
+
+/**
+ * The scopes that are synonyms of a place, each with the place it names (explorations/change-taxonomy, the decision
+ * "scope aliases for synonyms"). History is read through the same table.
+ */
+const scopeAliases: ReadonlyArray<readonly [alias: string, place: string]> = [
+  ["cli", "repo-cli"],
+  ["tool", "repo-cli"],
+  ["tooling", "repo-cli"],
+  ["inventory", "app"],
+  ["scratchpad", "scratch"]
+]
+
+/** The scopes that name a kind of change, not a place: each leaves the scope for the `Change-Class` trailer. */
+const kindScopes: ReadonlyArray<string> = ["decisions", "goals", "explorations", "docs", "laws", "ci"]
+
+/**
+ * The place a written scope names, read through the alias table: `cli` names `repo-cli`, a scope with no alias names
+ * itself.
+ *
+ * **Example** (A scope read through the alias table)
+ *
+ * ```ts
+ * import { placeOfScope } from "./Changes.rules.ts"
+ *
+ * placeOfScope("tool") // => "repo-cli"
+ * placeOfScope("catalog-domain") // => "catalog-domain"
+ * ```
+ *
+ * @category getters
+ */
+export const placeOfScope = (scope: string): string =>
+  A.findFirst(scopeAliases, ([alias]) => alias === scope).pipe(
+    O.map(([, place]) => place),
+    O.getOrElse(() => scope)
+  )
+
+/**
+ * The change classes a commit's paths give it, each once, in the order `ChangeClass` lists them. Never
+ * `doc-comment`: that one the author adds.
+ *
+ * **Example** (The change classes of a commit's paths)
+ *
+ * ```ts
+ * import { changeClassesOf } from "./Changes.rules.ts"
+ *
+ * changeClassesOf(["bun.lock", "packages/catalog/domain/src/Item/Item.rules.ts"]) // => ["logic", "build"]
+ * ```
+ *
+ * @category getters
+ */
+export const changeClassesOf = (paths: ReadonlyArray<string>): ReadonlyArray<ChangeClass> => {
+  const found = A.map(paths, (path) => PathClass.changeClass(classOf(path)))
+  return A.filter(ChangeClass.literals, (one) => A.contains(found, one))
 }
 
 /** How many times each value is in `values`, the most first, then by name. */
@@ -215,15 +272,38 @@ export const censusLines = (input: {
       A.filter(classes, (one) => PathClass.isCode(one) && one !== "Generated")
     )
   )
+  const goalSlugs = A.dedupe(
+    A.getSomes(
+      A.flatMap(commits, (commit) =>
+        A.map(commit.paths, (path) =>
+          O.flatMap(Str.match(/^goals\/([^/]+)\//)(path), (found) => O.fromNullishOr(found[1]))
+        )
+      )
+    )
+  )
+  const changeSets = counted(A.map(commits, (commit) => A.join(changeClassesOf(commit.paths), "+")))
+  const changeCounts = A.map(ChangeClass.literals, (one) => {
+    const touching = A.length(A.filter(commits, (commit) => A.contains(changeClassesOf(commit.paths), one)))
+    return `${one} ${touching}`
+  })
   const scoped = A.getSomes(
     A.map(withClasses, ([commit]) =>
       O.flatMap(headerOf(commit.subject), ([, scope]) =>
         O.map(scope, (written) => {
           const places = A.dedupe(A.map(commit.paths, (path) => placeOf({ path, workspaces: input.workspaces })))
           const family = A.dedupe(A.getSomes(A.map(places, (place) => A.head(Str.split("-")(place)))))
+          const place = placeOfScope(written)
           return [
             written,
-            A.contains(places, written) ? "place" : A.contains(family, written) ? "family" : "neither"
+            A.contains(places, place)
+              ? "place"
+              : A.contains(family, place)
+                ? "family"
+                : A.contains(kindScopes, written)
+                  ? "kind"
+                  : A.contains(goalSlugs, written)
+                    ? "goal"
+                    : "neither"
           ] as const
         })
       )
@@ -253,10 +333,12 @@ export const censusLines = (input: {
     ...A.map(A.take(docsTouchingCode, 5), ([commit, classes]) =>
       out(`  ${Str.slice(0, 9)(commit.commit)} ${A.join(classes, "+")}: ${commit.subject}`)
     ),
+    out(`change classes, commits touching each: ${A.join(changeCounts, ", ")}`),
+    out(`  the most common change-class sets: ${named(A.take(changeSets, 12))}`),
     out(
-      `declared scopes: ${A.length(scoped)}; a place the commit touched ${scopeCount("place")}, its family ${scopeCount("family")}, neither ${scopeCount("neither")}; no scope ${A.length(conventional) - A.length(scoped)}`
+      `declared scopes, read through the aliases: ${A.length(scoped)}; a place the commit touched ${scopeCount("place")}, its family ${scopeCount("family")}, a kind of change ${scopeCount("kind")}, a goal ${scopeCount("goal")}, neither ${scopeCount("neither")}; no scope ${A.length(conventional) - A.length(scoped)}`
     ),
-    out(`  scopes that name no place touched, the most first: ${named(A.take(unplaced, 20))}`),
+    out(`  scopes that name none of those, the most first: ${named(A.take(unplaced, 20))}`),
     out(`places touched, the most first: ${named(A.take(places, 25))}`)
   ]
 }

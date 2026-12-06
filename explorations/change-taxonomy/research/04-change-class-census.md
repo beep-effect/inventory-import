@@ -166,6 +166,34 @@ All four answered on 2026-12-05, each as recommended; each answer is a file in [
    - *Five, as `check profile` decides today* (documents, code, rules, scratch, unknown): no new granularity, nothing
      for a selector to skip.
 
+## Read through the answers
+
+Run again on 2026-12-05 at the same `origin/main` (`69818ec91`), after Benjamin's four answers were built into the
+command: each path's class gives its commit a `Change-Class` (`PathClass.changeClass`), and a scope is read through
+the alias table before it is compared with the places touched (`placeOfScope`). A workflow's place is now `repo` and
+the scratchpad's `scratch`, since `ci` is a class and `scratch` the scratchpad's scope.
+
+**Commits touching each change class:** test 2,490, packet 1,836, logic 1,735, tooling 1,193, generated 1,021,
+schema 957, decision 907, docs 864, build 801, ui 647, scratch 270, guidance 258, other 247, migration 48,
+doc-comment 0 (no path shows it). **The most common sets:** packet 484, test 328, decision+packet 225, logic+test 221,
+scratch 188, decision 185, logic 150, tooling 141, test+tooling 125, generated 80, schema+logic+test 71,
+ui+logic+test 61.
+
+**Scopes, read through the aliases:**
+
+| The scope names | Before | After |
+| --- | ---: | ---: |
+| a place the commit touched | 1,045 | 1,609 |
+| that place's family | 240 | 238 |
+| a kind of change (now a class) | (in neither) | 427 |
+| a goal (now an `Advances:` trailer) | (in neither) | 341 |
+| none of these | 1,977 (61%) | 647 (20%) |
+
+The 647 left, the most first: `auth` 132, `ui` 30 (a scope used for screens in many workspaces), `catalog` 21,
+`review` 20, `catalog-model` 18, `secrets` 17, `deps` 15, `security` 15, then exploration slugs (`erp-ontology`,
+`alchemy-domain`) and words such as `dev`, `test`, `schema`, `qa`. `auth` is most of it: the work that became
+`access-*` and `better-auth`, a candidate for the alias table. Exploration slugs, like goal slugs, are the why.
+
 ## Not measured
 
 - Hunk-level classes (`doc-comment`) and a schema's encoded side changing: both need the diff's lines, not its paths.

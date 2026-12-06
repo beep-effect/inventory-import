@@ -9,7 +9,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
-import { censusLines, classOf } from "../src/commands/Changes/Changes.rules.ts"
+import { censusLines, changeClassesOf, classOf, placeOfScope } from "../src/commands/Changes/Changes.rules.ts"
 import { LoggedCommit, LoggedCommits } from "../src/commands/Changes/Changes.schema.ts"
 
 describe("classOf", () => {
@@ -30,6 +30,30 @@ describe("classOf", () => {
     expect(classOf("packages/tooling/tool/cli/src/Groups.command.ts")).toBe("Tooling")
     expect(classOf("packages/catalog/domain/src/Item/Item.rules.ts")).toBe("Source")
     expect(classOf("apps/inventory/public/samples/messy.xlsx")).toBe("Other")
+  })
+})
+
+describe("changeClassesOf", () => {
+  it("gives a commit's paths their change classes, each once, in ChangeClass's order", () => {
+    expect(
+      changeClassesOf([
+        "bun.lock",
+        ".github/workflows/ci.yml",
+        "packages/catalog/domain/src/Item/Item.rules.ts",
+        "CLAUDE.md"
+      ])
+    ).toEqual(["guidance", "logic", "build"])
+    expect(changeClassesOf(["scratchpad/data-table/src/Grid.tsx"])).toEqual(["scratch"])
+  })
+})
+
+describe("placeOfScope", () => {
+  it("reads a synonym through the alias table and leaves any other scope as written", () => {
+    expect(placeOfScope("cli")).toBe("repo-cli")
+    expect(placeOfScope("tooling")).toBe("repo-cli")
+    expect(placeOfScope("inventory")).toBe("app")
+    expect(placeOfScope("scratchpad")).toBe("scratch")
+    expect(placeOfScope("catalog-domain")).toBe("catalog-domain")
   })
 })
 
@@ -75,6 +99,7 @@ describe("censusLines", () => {
     )
     expect(text).toContain("2 commits that changed a file")
     expect(text).toContain("docs commits that touch code: 1 of 1")
-    expect(text).toContain("a place the commit touched 1, its family 0, neither 1")
+    expect(text).toContain("a place the commit touched 2, its family 0, a kind of change 0, a goal 0, neither 0")
+    expect(text).toContain("change classes, commits touching each: decision 0")
   })
 })
