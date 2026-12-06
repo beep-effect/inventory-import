@@ -6,7 +6,7 @@
  */
 
 import { expect, it } from "@effect/vitest"
-import { assertExitFailure } from "@effect/vitest/utils"
+import { assertExitFailure, assertExitSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Console from "effect/Console"
@@ -53,7 +53,7 @@ const shownOnce = [tab("https://github.com/settings/tokens/new"), tab("https://e
 const ReceiptKeys = S.fromJsonString(SecretReceipt).pipe(S.decodeUnknownEffect)
 
 const exercise = Effect.fnUntraced(function* ({
-  pages = shownOnce,
+  pages: listed = shownOnce,
   shown = { kind: "One", value: canary },
   concealed = { kind: "Concealed", replaced: 3 },
   stored = Effect.succeed(reference),
@@ -73,7 +73,7 @@ const exercise = Effect.fnUntraced(function* ({
 }> {
   const steps = yield* Ref.make(A.empty<string>())
   const expressions = yield* Ref.make(A.empty<string>())
-  const pagesOf: DevToolsShape["pages"] = Ref.update(steps, A.append("pages")).pipe(Effect.as(pages))
+  const pages: DevToolsShape["pages"] = Ref.update(steps, A.append("pages")).pipe(Effect.as(listed))
   const evaluate: DevToolsShape["evaluate"] = ({ expression }) => {
     const text = Redacted.value(expression)
     const isRead = Str.startsWith(`(${readInPage})`)(text)
@@ -82,7 +82,7 @@ const exercise = Effect.fnUntraced(function* ({
       Effect.as(isRead ? shown : concealed)
     )
   }
-  const devTools = Layer.succeed(DevTools, DevTools.of({ pages: pagesOf, evaluate }))
+  const devTools = Layer.succeed(DevTools, DevTools.of({ pages, evaluate }))
   const store: SecretVaultShape["store"] = ({ value }) => {
     expect(Redacted.value(value) === canary).toBe(true)
     return Ref.update(steps, A.append("store")).pipe(Effect.andThen(stored))
@@ -136,7 +136,7 @@ it.effect(
   "reads the one shown value, stores it, conceals the page and prints only the four receipt fields",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
     const run = yield* exercise({})
-    expect(Exit.isSuccess(run.exit)).toBe(true)
+    assertExitSuccess(run.exit, undefined)
     expect(run.steps).toEqual(["pages", "read", "store", "pages", "conceal"])
     expect(run.stderr).toEqual([])
     expect(run.stdout).toHaveLength(1)
@@ -212,7 +212,7 @@ it.effect(
   "prints the receipt and a warning when the page cannot be concealed after the write",
   Effect.fnUntraced(function* (): Effect.fn.Return<void> {
     const run = yield* exercise({ concealed: { kind: "Concealed", replaced: 0 } })
-    expect(Exit.isSuccess(run.exit)).toBe(true)
+    assertExitSuccess(run.exit, undefined)
     expect(run.steps).toEqual(["pages", "read", "store", "pages", "conceal"])
     expect(run.stdout).toHaveLength(1)
     expect(run.stderr).toEqual([
