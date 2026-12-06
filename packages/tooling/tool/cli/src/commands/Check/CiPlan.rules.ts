@@ -62,8 +62,8 @@ export const planFor = (input: {
       : A.map(table, (partition) =>
           Result.succeed(Allocation.make({ partition: partition.id, why: `a ${event} event runs every partition` }))
         )
-  const allocated = A.flatMap(entries, (entry) => O.toArray(Result.getSuccess(entry)))
-  const leftOut = A.flatMap(entries, (entry) => O.toArray(Result.getFailure(entry)))
+  const allocated = A.flatMap(entries, (entry) => entry.pipe(Result.getSuccess, O.toArray))
+  const leftOut = A.flatMap(entries, (entry) => entry.pipe(Result.getFailure, O.toArray))
   return CiPlan.make({ event, allocated, leftOut })
 }
 
@@ -199,9 +199,10 @@ export const matrixRows = (input: {
   readonly table: ReadonlyArray<Partition>
 }): ReadonlyArray<MatrixRow> =>
   A.flatMap(held(input.plan), (id) =>
-    O.toArray(
-      O.map(partitionIn(input.table)(id), (partition) =>
+    partitionIn(input.table)(id).pipe(
+      O.map((partition) =>
         MatrixRow.make({ partition: partition.id, name: partition.name, required: partition.required })
-      )
+      ),
+      O.toArray
     )
   )

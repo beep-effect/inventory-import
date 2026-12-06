@@ -15,6 +15,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
@@ -23,7 +24,6 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { RepoError } from "../../Cli.errors.ts"
 import type { Repo } from "../../Repo.service.ts"
-import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { workspacePackages } from "../Check/CheckChange.task.ts"
@@ -335,10 +335,7 @@ const holdingsOf =
 /** Whether the parts of a unit are each of one count, each index from 1 to it once. */
 const partsComplete = (parts: ReadonlyArray<{ readonly index: number; readonly count: number }>): boolean =>
   A.every(parts, (part) => part.count === parts.length) &&
-  A.every(
-    A.makeBy(parts.length, (at) => at + 1),
-    (index) => A.some(parts, (part) => part.index === index)
-  )
+  A.every(A.makeBy(parts.length, Num.increment), (index) => A.some(parts, (part) => part.index === index))
 
 /** What one unit of work's holds come to: nothing when it is held once, else the finding. */
 const verdict = (input: {
@@ -367,7 +364,13 @@ const namesOf = (partition: Partition): ReadonlyArray<string> => {
   return PartitionWork.match({
     Packages: ({ selection }) => ofSelection(selection),
     Turbo: ({ selection, slowShard }) =>
-      A.appendAll(ofSelection(selection), O.toArray(O.map(slowShard, (shard) => shard.package))),
+      A.appendAll(
+        ofSelection(selection),
+        slowShard.pipe(
+          O.map((shard) => shard.package),
+          O.toArray
+        )
+      ),
     Laws: () => A.empty<string>(),
     Journeys: () => A.empty<string>()
   })(partition.work)

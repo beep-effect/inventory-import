@@ -13,7 +13,13 @@ import * as O from "effect/Option"
 
 import { ChangeRead, ProfilePackage } from "../src/commands/Check/CheckProfile.schema.ts"
 import type { PartitionId } from "../src/commands/Check/CiPartition.schema.ts"
-import { CiPlan, PackageSelection, Partition, PartitionWork } from "../src/commands/Check/CiPartition.schema.ts"
+import {
+  CiPlan,
+  LeftOutReason,
+  PackageSelection,
+  Partition,
+  PartitionWork
+} from "../src/commands/Check/CiPartition.schema.ts"
 import { partitions } from "../src/commands/Check/CiPartitions.data.ts"
 import { leftOut, matrixRows, packByWeight, planFor, planLines } from "../src/commands/Check/CiPlan.rules.ts"
 import type { CiEvent } from "../src/commands/Ci/Census.schema.ts"
@@ -100,13 +106,14 @@ describe("the partition table", () => {
 
   it("holds each unit of work of the fixture repository once", () => {
     const findings = partitionFindings({ packages, table: partitions })
-    expect(A.map(findings, (finding) => finding._tag)).toEqual(["Held"])
+    expect(findings).toHaveLength(1)
+    expect(A.every(findings, CiPartitionsFinding.guards.Held)).toBe(true)
   })
 
   it("refuses a table with a package's partition removed, naming its tasks", () => {
     const table = A.filter(partitions, (partition) => partition.id !== "web")
     const findings = partitionFindings({ packages, table })
-    expect(A.head(findings).pipe(O.map((finding) => finding._tag))).toEqual(O.some("Refused"))
+    expect(A.head(findings).pipe(O.exists(CiPartitionsFinding.guards.Refused))).toBe(true)
     const missing = A.filter(findings, CiPartitionsFinding.guards.Missing)
     expect(A.map(missing, (finding) => finding.unit)).toEqual([
       "@inventory/catalog-web#check",
@@ -165,7 +172,7 @@ describe("the plan of a run", () => {
       table: partitions
     })
     expect(ids(plan)).toEqual(["laws-root", "laws-documentation"])
-    expect(A.every(plan.leftOut, (entry) => entry.reason._tag === "DocumentsOnly")).toBe(true)
+    expect(A.every(plan.leftOut, (entry) => LeftOutReason.guards.DocumentsOnly(entry.reason))).toBe(true)
     expect(A.appendAll(ids(plan), leftIds(plan))).toHaveLength(13)
   })
 
@@ -184,7 +191,7 @@ describe("the plan of a run", () => {
       "slow-app-first"
     ])
     expect(leftIds(plan)).toEqual(["web", "two-reviewers", "prove", "verify", "fold", "mutants", "reason"])
-    expect(A.every(plan.leftOut, (entry) => entry.reason._tag === "NotReached")).toBe(true)
+    expect(A.every(plan.leftOut, (entry) => LeftOutReason.guards.NotReached(entry.reason))).toBe(true)
   })
 
   it("a merge group and a push allocate every partition, whatever the change", () => {

@@ -30,11 +30,10 @@ export const ciPlanCommand = Command.make(
       ),
       Flag.withDefault(false)
     ),
-    verify: Flag.String("verify").pipe(
+    verify: Flag.Literals("verify", PartitionId.literals).pipe(
       Flag.withDescription(
         "Check the plan given in PLAN for this partition's job: fail when it does not hold the partition or leaves out one with work"
       ),
-      Flag.withSchema(PartitionId),
       Flag.optional
     )
   },
