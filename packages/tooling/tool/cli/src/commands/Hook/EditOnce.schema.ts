@@ -182,9 +182,7 @@ export class EditDone extends S.Opaque<EditDone, { readonly brand: unique symbol
     formatted: S.Boolean.pipe(S.annotateKey({ description: "Whether oxfmt changed the text it was given" })),
     fixEnd: FixStageEnd.pipe(S.annotateKey({ description: "How the fixing ended" })),
     passes: S.Natural.pipe(S.annotateKey({ description: "How many passes the safe fixes ran" })),
-    fixed: S.Array(LawFixed.pipe(S.annotateKey({ description: "One law whose fix the written text carries" }))).pipe(
-      S.annotateKey({ description: "The laws whose fixes the written text carries" })
-    ),
+    fixed: S.Array(LawFixed).pipe(S.annotateKey({ description: "The laws whose fixes the written text carries" })),
     repaired: S.Array(ImportRepair.pipe(S.annotateKey({ description: "One repair of the imports law" }))).pipe(
       S.annotateKey({ description: "The repairs of the imports law the written text carries" })
     ),
@@ -307,7 +305,7 @@ export class EditRecord extends S.Opaque<EditRecord, { readonly brand: unique sy
     failed: S.Array(S.NonEmptyString.pipe(S.annotateKey({ description: "One law whose fix stopped" }))).pipe(
       S.annotateKey({ description: "The laws whose fix stopped on the text" })
     ),
-    laws: S.Array(LawCount.pipe(S.annotateKey({ description: "One law that fixed or refused something" }))).pipe(
+    laws: S.Array(LawCount).pipe(
       S.annotateKey({ description: "Each law that fixed or refused something, with its counts" })
     ),
     ms: EditTimes.pipe(S.annotateKey({ description: "How long the call took" }))
