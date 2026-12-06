@@ -9,6 +9,7 @@
 
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Str from "effect/String"
@@ -109,7 +110,7 @@ const selfOverlapping = (rewrite: Rewrite): boolean =>
 const endsPast =
   (length: number) =>
   (rewrite: Rewrite): boolean =>
-    A.some(rewrite.edits, (edit) => edit.end > length || edit.start > edit.end)
+    A.some(rewrite.edits, (edit) => !Num.between(edit.end, { minimum: edit.start, maximum: length }))
 
 /** Why a rewrite is a fault of its fix, if it is one, for a text `length` characters long. */
 const faultOf =
