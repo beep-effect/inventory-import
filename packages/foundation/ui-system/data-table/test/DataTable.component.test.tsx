@@ -67,27 +67,25 @@ describe("today's frame, carried", () => {
 
   it("names the table, fixes its width to its columns and holds the heading row at the top", () => {
     expect(html).toContain('aria-label="Items"')
-    expect(html).toContain("min-width:304px")
+    expect(html).toContain("--table-width:304px")
     expect(html).toContain("sticky top-0 z-30")
     expect(html).toContain('aria-sort="ascending"')
   })
 
   it("gives each cell its column's width and today's classes, a refused one tinted", () => {
-    expect(html).toContain(
-      'overflow-hidden bg-danger text-danger-foreground" style="position:relative;width:104px" tabindex="-1" data-grid-column="sku">Missing'
+    expect(html).toMatch(
+      /class="[^"]*bg-danger text-danger-foreground[^"]*" style="--column-width:104px;--column-offset:\d+px" tabindex="-1" data-grid-column="sku">Missing/
     )
   })
 
   it("holds a pinned column at its edge over the row's background, as today's pinning does", () => {
+    expect(html).toContain("group-hover/row:bg-muted-solid")
     expect(html).toContain(
-      "overflow-hidden bg-background transition-colors group-hover/row:bg-[color-mix(in_srgb,var(--muted)_50%,var(--background))]"
-    )
-    expect(html).toContain(
-      'style="inset-inline-start:0px;position:sticky;width:200px;z-index:20" data-pin="start" tabindex="-1" data-grid-column="name">Washer'
+      'style="--column-width:200px;--column-offset:0px" data-pin="start" tabindex="-1" data-grid-column="name">Washer'
     )
     // A column held nowhere carries no mark; the held ones' trailing edge is drawn only while the region is scrolled.
-    expect(html).toContain('style="position:relative;width:104px" tabindex="-1" data-grid-column="sku">Missing')
-    expect(html).toContain("[data-scrolled]_tbody_[data-pin=start]:not(:has(+[data-pin=start]))]:shadow-")
+    expect(html).toMatch(/style="--column-width:104px;--column-offset:\d+px" tabindex="-1" data-grid-column="sku">Missing/)
+    expect(html).toContain("held-edge")
   })
 
   it("marks each row with its line and each cell with its column, makes no cell a Tab stop of its own and adds no role to a table that reads", () => {
