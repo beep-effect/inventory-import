@@ -91,6 +91,8 @@ export const queryWords = {
   clearTheSearch: "Clear the search",
   searchItems: "Search items",
   refused: "The table could not apply this:",
+  /** What the address held that the table could not read: "The address held … left out: x; y." */
+  addressRefused: { before: "The address held what this table could not read, so it was left out: ", after: "." },
   cannotCompare: { before: "cannot be compared with “", after: "”." },
   cannotSort: "cannot be sorted.",
   notAColumn: "is not a column of this table.",
