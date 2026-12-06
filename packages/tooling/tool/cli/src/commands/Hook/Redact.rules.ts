@@ -2,6 +2,11 @@
  * Replaces secret-shaped text anywhere in a tool's output and builds the PostToolUse answer. A hygiene backstop:
  * an agent with vault access can still read a secret through its authorized route.
  *
+ * **Gotchas**
+ *
+ * A failed tool call reaches PostToolUseFailure, whose answer cannot replace output, so the output of a command
+ * that exits non-zero reaches the model unredacted.
+ *
  * @packageDocumentation
  */
 

@@ -46,13 +46,17 @@ counted canary occurrences in the stream output and in the stored session transc
 | Grep, content mode | `1:token=[redacted GitHubToken]` | redacted |
 | Bash `cat >&2; exit 3` | the canary in full | the canary in full |
 
-## What remains
+## Gaps Benjamin accepted
 
 - **A failed tool call.** Claude Code sends a failed call to `PostToolUseFailure`, whose answer cannot replace
-  the output. A command that exits non-zero shows its output unredacted. The capture commands print only fixed
-  messages on failure, so they do not reach this path. Closing it would mean rewriting every Bash command before
-  it runs. That choice is Benjamin's.
-- **Sessions outside this repository.** The hook runs only where this repository's settings apply. A home entry in
-  `~/.claude/settings.json` needs a checkout that always holds the command. Which checkout that is, is Benjamin's
-  choice. No home file was edited.
+  the output. A command that exits non-zero shows its output unredacted, and the stored transcript keeps it. The
+  capture commands print only fixed messages on failure, so they do not reach this path. Benjamin chose to accept
+  and document this gap rather than rewrite every Bash command before it runs
+  ([decision](../../../explorations/agent-autonomy/decisions/2026-12-05-failed-tool-output-is-left-unredacted.md)).
+  The hook's help text and the rules module's doc block say the same.
+- **Sessions outside this repository.** The hook runs only where this repository's settings apply. Benjamin chose
+  to keep it there ([decision](../../../explorations/agent-autonomy/decisions/2026-12-05-the-redaction-hook-runs-in-this-repository-only.md)).
+  No home file was edited.
 - MCP tool output was not exercised live.
+
+Step 5 is done.
