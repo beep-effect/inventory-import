@@ -537,7 +537,11 @@ export const rateLimit = pgTable("rateLimit", {
   lastRequest: bigint("lastRequest", { mode: "number" }).notNull()
 })
 
-/** Better Auth model `jwks`. */
+/**
+ * Better Auth model `jwks`.
+ *
+ * @category constants
+ */
 export const jwks = pgTable("jwks", {
   id: text("id").primaryKey(),
   publicKey: text("publicKey").notNull(),
@@ -548,7 +552,11 @@ export const jwks = pgTable("jwks", {
   crv: text("crv")
 })
 
-/** Better Auth model `oauthClient`. */
+/**
+ * Better Auth model `oauthClient`.
+ *
+ * @category constants
+ */
 export const oauthClient = pgTable(
   "oauthClient",
   {
@@ -592,7 +600,11 @@ export const oauthClient = pgTable(
   (table) => [index("oauthClient_userId_idx").on(table.userId)]
 )
 
-/** Better Auth model `oauthResource`. */
+/**
+ * Better Auth model `oauthResource`.
+ *
+ * @category constants
+ */
 export const oauthResource = pgTable("oauthResource", {
   id: text("id").primaryKey(),
   identifier: text("identifier").notNull().unique(),
@@ -611,7 +623,11 @@ export const oauthResource = pgTable("oauthResource", {
   metadata: jsonb("metadata")
 })
 
-/** Better Auth model `oauthClientResource`. */
+/**
+ * Better Auth model `oauthClientResource`.
+ *
+ * @category constants
+ */
 export const oauthClientResource = pgTable(
   "oauthClientResource",
   {
@@ -632,7 +648,11 @@ export const oauthClientResource = pgTable(
   ]
 )
 
-/** Better Auth model `oauthRefreshToken`. */
+/**
+ * Better Auth model `oauthRefreshToken`.
+ *
+ * @category constants
+ */
 export const oauthRefreshToken = pgTable(
   "oauthRefreshToken",
   {
@@ -667,7 +687,11 @@ export const oauthRefreshToken = pgTable(
   ]
 )
 
-/** Better Auth model `oauthAccessToken`. */
+/**
+ * Better Auth model `oauthAccessToken`.
+ *
+ * @category constants
+ */
 export const oauthAccessToken = pgTable(
   "oauthAccessToken",
   {
@@ -698,7 +722,11 @@ export const oauthAccessToken = pgTable(
   ]
 )
 
-/** Better Auth model `oauthConsent`. */
+/**
+ * Better Auth model `oauthConsent`.
+ *
+ * @category constants
+ */
 export const oauthConsent = pgTable(
   "oauthConsent",
   {
@@ -717,7 +745,11 @@ export const oauthConsent = pgTable(
   (table) => [index("oauthConsent_clientId_idx").on(table.clientId), index("oauthConsent_userId_idx").on(table.userId)]
 )
 
-/** Better Auth model `oauthClientAssertion`. */
+/**
+ * Better Auth model `oauthClientAssertion`.
+ *
+ * @category constants
+ */
 export const oauthClientAssertion = pgTable("oauthClientAssertion", {
   id: text("id").primaryKey(),
   expiresAt: timestamp("expiresAt").notNull()
