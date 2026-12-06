@@ -29,7 +29,7 @@ import { DefinedRoleName, PluginPermissions } from "@inventory/access-contract/P
 import { Team, TeamId } from "@inventory/access-contract/People/values/Team.value"
 import type { GroupStoreShape } from "@inventory/access-domain/People/GroupStore.port"
 import { GroupStore } from "@inventory/access-domain/People/GroupStore.port"
-import { grantBeforeBase, permissionsFitBase } from "@inventory/access-domain/People/PluginPermission.rules"
+import { grantBeforeBase, roleWithinBase } from "@inventory/access-domain/People/PluginPermission.rules"
 import { Activity } from "@inventory/kernel/Activity"
 import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
 import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
@@ -396,11 +396,7 @@ export const GroupStoreD1: Layer.Layer<GroupStore, never, D1 | D1Client.D1Client
     const defineRole: GroupStoreShape["defineRole"] = Effect.fn("GroupStore.defineRole")(function* (
       input: Parameters<GroupStoreShape["defineRole"]>[0]
     ): Effect.fn.Return<DefinedRole, DefinedRoleRefused | StorageUnavailable> {
-      if (!permissionsFitBase({ base: input.role.base, permissions: input.role.permissions })) {
-        return yield* refused(
-          `A ${input.role.base} role can only keep permissions that ${input.role.base} already has.`
-        )
-      }
+      yield* roleWithinBase(input.role)
       const at = yield* DateTime.now
       const permission = yield* PluginPermissions.FromJson.encodeEffect(
         PluginPermissions.make(input.role.permissions)
