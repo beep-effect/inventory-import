@@ -42,6 +42,7 @@ import {
 } from "../../table/TableView.rules.ts"
 import { ColumnView, TableView } from "../../table/TableView.ts"
 import { calculationsOf } from "../../table/TotalChoice.rules.ts"
+import { passed } from "./Checks.fixture.ts"
 
 const columns = Result.match(itemsTable, { onFailure: () => [], onSuccess: (table) => table.columns })
 const page = { prefix: "", columns }
@@ -117,10 +118,6 @@ const sameQuery: {
   2,
   (a: TableQuery, b: TableQuery): boolean => Result.getOrThrow(queryJson(a)) === Result.getOrThrow(queryJson(b))
 )
-
-const passed = <A, E>(result: Arbitrary.CheckResult<A, E>) => {
-  expect(Arbitrary.formatCheckFailure(result)).toBeUndefined()
-}
 
 describe("a table's query in the address", () => {
   it("writes today's compact keys: the sort, the search, one key a filtered column, the join", () => {

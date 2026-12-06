@@ -29,6 +29,7 @@ import { Metadata } from "../../table/Metadata.ts"
 import type { UntypedField } from "../../table/UntypedField.schema.ts"
 import { UntypedReason } from "../../table/UntypedField.schema.ts"
 import { ValueType, ValueTypeProblem, ValueTypes } from "../../table/ValueType.ts"
+import { refusals } from "./Checks.fixture.ts"
 
 // -----------------------------------------------------------------------------
 // What a test reads of a derived property
@@ -66,11 +67,6 @@ const definitionOf: {
 
 // A refusal fails the test with the refused fields themselves.
 const succeeded = <A>(result: Result.Result<A, A.NonEmptyReadonlyArray<UntypedField>>): A => Result.getOrThrow(result)
-
-const refusals = <A>(
-  result: Result.Result<A, A.NonEmptyReadonlyArray<UntypedField>>
-): ReadonlyArray<{ readonly path: ReadonlyArray<string>; readonly reason: unknown }> =>
-  result.pipe(Result.flip, Result.getOrThrow)
 
 // A row of one String key and the field under test.
 const deriveField: {
