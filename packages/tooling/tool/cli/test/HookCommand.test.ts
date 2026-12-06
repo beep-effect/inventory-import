@@ -744,7 +744,7 @@ const recordFile = Effect.fn("HookCommandTest.recordFile")(function* (): Effect.
 })
 
 /** Runs a hook with its record in `file`, in place of the none every case has. */
-const recordedAt = (file: string) => Effect.provide(EditRecords.layerAt(file))
+const recordedAt = (file: string) => within(EditRecords.layerAt(file))
 
 /** Each law of a record line, as the case compares it. */
 const countsOf = (line: EditRecord) => A.map(line.laws, ({ law, fixed, refusedLines }) => [law, fixed, refusedLines] as const)

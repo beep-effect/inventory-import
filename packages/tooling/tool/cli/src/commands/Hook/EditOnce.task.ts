@@ -61,6 +61,7 @@ import type { EditRecordsShape } from "./EditRecords.service.ts"
 import { EditRecords } from "./EditRecords.service.ts"
 import { codeFile } from "./Hook.rules.ts"
 import { EditWrite } from "./Hook.schema.ts"
+import { within } from "./Hook.task.ts"
 
 /** What the hook needs of the platform: files, paths, processes and a digest. */
 type Platform = FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner | Digest.Digest
@@ -246,7 +247,7 @@ const fixStage = (input: {
   O.isNone(Str.match(codeFile)(input.file))
     ? Effect.succeed(formattedOnly({ source: input.source, end: "NotRun", counts: counted }))
     : fixedText(input).pipe(
-        Effect.provide(input.fixes),
+        within(input.fixes),
         Effect.timeoutOption(FIX_STAGE_BOUND),
         Effect.map(O.getOrElse(() => formattedOnly({ source: input.source, end: "OutOfTime", counts: counted }))),
         Effect.catchCause((cause) =>
@@ -452,7 +453,7 @@ const recordOf = (at: {
 const recordsHere: Effect.Effect<EditRecordsShape, never, Repo | FileSystem.FileSystem | Path.Path> = Effect.flatMap(
   Effect.serviceOption(EditRecords),
   O.match({
-    onNone: () => Effect.provide(Effect.service(EditRecords), EditRecords.layer),
+    onNone: () => Effect.service(EditRecords).pipe(within(EditRecords.layer)),
     onSome: Effect.succeed
   })
 )

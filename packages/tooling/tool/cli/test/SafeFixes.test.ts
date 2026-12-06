@@ -304,7 +304,7 @@ describe("SafeFixes", () => {
       const tree = { "ledgers/lets.json": '{\n  "src/held.ts": 2\n}\n' }
       const fixedWith = (guard: LedgerGuard) =>
         Effect.all([fixedAt("src/held.ts"), fixedAt("src/free.ts")], { concurrency: 1 }).pipe(
-          Effect.provide(SafeFixes.layerWith({ specs: [ledgered, exportsLaw], uiRoots: Effect.succeed([]), guard }))
+          withFixes(SafeFixes.layerWith({ specs: [ledgered, exportsLaw], uiRoots: Effect.succeed([]), guard }))
         )
       const [held, free] = yield* inTree(tree, fixedWith("Guarded"))
       expect(held.text).toBe("export var a = 1\n")
@@ -322,7 +322,7 @@ describe("SafeFixes", () => {
       const broken: ListedSpec = { ...exportsLaw, ledger: O.some("ledgers/broken.json") }
       const outcome = yield* inTree(
         { "ledgers/broken.json": "not json" },
-        fixedAt("src/held.ts").pipe(Effect.provide(SafeFixes.layerOf([missing, broken])))
+        fixedAt("src/held.ts").pipe(withFixes(SafeFixes.layerOf([missing, broken])))
       )
       expect(outcome.text).toBe("export let a = 1\n")
     })
