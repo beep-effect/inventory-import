@@ -42,10 +42,55 @@ sign-up allowlist are in Alchemy already; nothing was moved.
 The preview witnesses Access and the HTTP-to-HTTPS redirect. Staging serves plain HTTP and has no Access; whether
 staging should sit behind Access is not recorded in this packet.
 
+## The production HTTPS redirect, as code (2026-12-06)
+
+Benjamin chose to have the redirect added to the production stack, and to approve its apply himself
+([decision](../../../explorations/agent-autonomy/decisions/2026-12-06-the-https-redirect-is-added-as-code-and-benjamin-approves-the-apply.md)).
+Nothing was applied.
+
+Read first, through the production profile's Cloudflare login (2026-12-06 01:37 UTC), on zone `beep-effect.com`
+(`82866058…`, Free plan):
+
+| Request | Answer |
+| --- | --- |
+| `http://inventory.beep-effect.com/` | 200, no redirect |
+| `http://beep-effect.com/` | 200, no redirect |
+| setting `always_use_https` | `off` |
+| `http_request_dynamic_redirect` entrypoint | one rule, `alchemy:worker:beepeffectweb-website-prod-…:redirect:www.beep-effect.com` (www to the apex), written by the beep-effect website's Worker |
+| Page Rules | none |
+
+So the redirect could not be the first shape tried, a `Cloudflare.Ruleset.Ruleset` on that phase: the resource owns
+the whole phase entrypoint, its plan read "adopted", and its apply would have replaced the website's www rule. The
+zone-wide `always_use_https` setting would also change the apex and www. `Inventory.stack.ts` now declares, for the
+production plan only, a `Cloudflare.PageRule.PageRule` "HttpsRedirect" on the looked-up zone: target
+`http://inventory.beep-effect.com/*`, action Always Use HTTPS. It is a record of its own and touches no other rule.
+Page Rules are Cloudflare's legacy product (the Free plan allows three); the choice is put to Benjamin in the
+hand-back. `GitHub.stack.ts` gives the production deploy token Page Rules Write, so a CI production deploy can read
+and keep the rule; that token changes when the GitHub stack is next applied (step 3).
+
+Plan, a dry run (`DEPLOY_WITHOUT_MODEL_KEY=true bunx alchemy plan --stage prod --profile inventory-production
+--include HttpsRedirect --detailed`): "Plan: 1 to create", `[HttpsRedirect] create`, actions `always_use_https`,
+target `http://inventory.beep-effect.com/*`, zone `82866058…`. The same plan without `--include` lists seven other creates
+and two updates (the model Worker, its bindings, the backfills, `Database`, `Website`), none of them from this change,
+so the apply must keep `--include HttpsRedirect`:
+
+```sh
+DEPLOY_WITHOUT_MODEL_KEY=true bunx alchemy deploy --stage prod --profile inventory-production --include HttpsRedirect
+```
+
+That apply is Benjamin's. Afterwards `curl -I http://inventory.beep-effect.com/` should answer 301 to the `https://`
+address, and `http://beep-effect.com/` should still answer as before.
+
+## Staging waits on Benjamin
+
+Benjamin creates or names the staging Cloudflare account
+([decision](../../../explorations/agent-autonomy/decisions/2026-12-06-benjamin-names-the-staging-account.md)). No account
+was created. Until he names it, the staging part of this step waits: the staging stack and its Access policy, the
+agent-written staging admin item, the dedicated stage, and a preview-token rotation that reruns staging setup. The
+GitHub stack's apply (step 3) waits on the same account.
+
 ## Not done
 
-- The production HTTPS redirect: it is a production zone setting, so it goes through the production approval gate.
+- The production redirect's apply: Benjamin's.
 - A working email PIN: it needs an inbox on the allowlist.
-- The agent-written staging admin item, the dedicated staging account and stage, and a preview-token rotation that
-  reruns staging setup. The staging account does not exist under this login; creating an account is a step for
-  Benjamin's choice (it may carry a plan).
+- Everything under "Staging waits on Benjamin".

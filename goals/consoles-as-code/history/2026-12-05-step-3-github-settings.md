@@ -20,6 +20,10 @@ back, and ran the cache probes that need no push.
 
 No GitHub or Cloudflare setting was changed. The state store was read with `--read-only`.
 
+| When (UTC) | Where | Change |
+| --- | --- | --- |
+| 2026-12-06 01:35 | Alchemy state of `inventory-github/prod` (production profile's Cloudflare state store) | `alchemy state rm` of the twelve stale records below ([decision](../../../explorations/agent-autonomy/decisions/2026-12-06-stale-github-stack-records-are-removed-and-re-adopted.md)). Nothing on GitHub was touched. |
+
 ## Why the plan replaces twelve resources
 
 `bunx alchemy state read --read-only --profile inventory-production -c packages/infra/src/GitHub.stack.ts
@@ -84,9 +88,58 @@ that does not exist:
 The cross-team 403 is witnessed for both tokens. The workstation-to-CI replay is not: it needs a local write followed
 by a CI run of the same commit, which waits on a push.
 
+## Issue 1157: stale records removed (2026-12-06 01:35 UTC)
+
+Benjamin chose to remove the stale records and re-adopt the live resources. Before the removal the masked state
+(`state read --read-only -r`, secret values shown as `<redacted>`) was kept out of the repository at
+`.scratch/consoles-as-code/inventory-github-prod-state-2026-12-06-before-rm.masked.json` in the main checkout
+(sha256 `29fb8b05…`). Alchemy has no `state write`, so it is a record of what was removed, not a restore point; the
+secret values it held are the 1Password items the stack reads.
+
+Removed, each with `bunx alchemy state rm --profile inventory-production -c packages/infra/src/GitHub.stack.ts
+inventory-github/prod/<name>`, each answering "Deleted state at …": `Main`, `ReferencePoint`, `ReleaseBranches`,
+`ReleaseTags`, `Repository`, `Production`, `Staging`, `Preview`, `TurboCacheWrite`, `TurboCacheApi`,
+`TurboCacheTeam`, `TurboCacheReadToken`. The fifteen other records were kept.
+
+### The plan before and after
+
+A full plan of this stack cannot be made with real inputs yet: the stack refuses without a staging account distinct
+from preview and production, and that account waits on Benjamin (step 4). The plan below was made as a dry run
+(`bunx alchemy plan --adopt --stage prod --profile inventory-production packages/infra/src/GitHub.stack.ts`) with real
+values for everything else and three stand-ins: `STAGING_CLOUDFLARE_ACCOUNT_ID`, `STAGING_CLOUDFLARE_API_TOKEN` and
+`STAGING_TEST_ACCOUNT_PASSWORD`. Production's and the preview's account ids came from the state's variables,
+`PRODUCTION_APPROVER` was `kriegcloud` and `DEPLOY_WITHOUT_MODEL_KEY` `true`, as the live environment holds. Nothing
+was applied. `--adopt` is needed: the `merge queue branches` ruleset is live but has no record, and a ruleset found by
+name is reported as not owned.
+
+| | Before the removal | After |
+| --- | --- | --- |
+| Summary | 2 create, 1 update, 1 adopt, 15 replace | 10 create, 12 update, 5 adopt, 0 replace, 0 delete |
+| The four rulesets of 1157 | replace | adopt, no declared property change |
+| `MergeQueueBranches` ruleset | adopt | adopt |
+| `Repository`, the four environments, `TurboCacheApi`, `TurboCacheTeam`, `TurboCacheReadToken` | replace | create |
+| Secrets and variables under the environments | noop | update (the environment is known only after apply) |
+
+"Create" here takes over the live setting, it does not make a second one: these providers have no `read`, and their
+create looks first. `Environment` is GitHub's create-or-update PUT, `Variable` reads the variable and patches it,
+`Secret` is a PUT, and `Repository` finds the repository by name and only syncs `deleteBranchOnMerge`
+(`node_modules/@alchemy.run/github/src/*.ts`, `reconcile`). The environment settings declared match the live ones
+read back above.
+
+What an apply would change, beyond adopting:
+
+- The `main` ruleset: the stack declares three required checks, "Check, test and build", "Proofs and search of the
+  model" and "Not held"; the live ruleset requires the first two only (read 2026-12-06 01:37). Adopting writes the
+  third. It is main's own code (`requiredChecks`), and `hold.yml` runs the job.
+- Staging: the stack writes `STAGING_CLOUDFLARE_ACCOUNT_ID`, `STAGING_CLOUDFLARE_API_TOKEN`, `STAGING_TEST_ACCOUNT_PASSWORD`
+  and the two account-boundary variables where the live `staging` environment holds `CLOUDFLARE_ACCOUNT_ID` (the
+  preview account), `CLOUDFLARE_API_TOKEN` and `PREVIEW_TEST_ACCOUNT_PASSWORD`. These are the staging isolation
+  decision's change, made with the real staging values only.
+- `ProductionDeployToken`: Page Rules Write added for the production HTTPS redirect (step 4).
+
 ## What step 3 still needs
 
-- The stack's state repaired so the old `kriegcloud` generations are dropped without deleting anything, then a plan
-  that reads no replace, then the deploy. The repair is Benjamin's to choose (see the hand-back).
+- The apply, with `--adopt`, once Benjamin has named the staging account: it is the same plan with the stand-ins
+  replaced, and it must again read no replace and no delete before it runs.
 - `auth-integration` and `DOCS_PUBLIC_HOSTNAME` brought into the stack, or recorded as left out.
 - The workstation-to-CI replay.
