@@ -579,6 +579,7 @@ Write secrets directly to 1Password and print their receipts.
 | `bun run beep secrets generate-password` | Generate and store a password in 1Password, then print its receipt after read-back. |
 | `bun run beep secrets import-qr` | Store a TOTP enrollment QR from a local image, then print its receipt after read-back. |
 | `bun run beep secrets mint-github` | Mint a one-hour GitHub App installation token for one repository, narrowed to the permissions given (metadata read by default), then store and verify it in 1Password. |
+| `bun run beep secrets mint-cloudflare` | Mint an expiring Cloudflare token for one account and the permission groups given, then store and verify it in 1Password. |
 | `bun run beep secrets paste` | Accept one copy and paste on a private display in a masked KDE dialog, then print its receipt. |
 
 ### `bun run beep scripts`
