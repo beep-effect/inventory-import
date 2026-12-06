@@ -64,8 +64,8 @@ the whole phase entrypoint, its plan read "adopted", and its apply would have re
 zone-wide `always_use_https` setting would also change the apex and www. `Inventory.stack.ts` now declares, for the
 production plan only, a `Cloudflare.PageRule.PageRule` "HttpsRedirect" on the looked-up zone: target
 `http://inventory.beep-effect.com/*`, action Always Use HTTPS. It is a record of its own and touches no other rule.
-Page Rules are Cloudflare's legacy product (the Free plan allows three); the choice is put to Benjamin in the
-hand-back. `GitHub.stack.ts` gives the production deploy token Page Rules Write, so a CI production deploy can read
+Page Rules are Cloudflare's legacy product (the Free plan allows three); Benjamin chose this shape
+([decision](../../../explorations/agent-autonomy/decisions/2026-12-06-the-https-redirect-is-a-host-scoped-page-rule.md)). `GitHub.stack.ts` gives the production deploy token Page Rules Write, so a CI production deploy can read
 and keep the rule; that token changes when the GitHub stack is next applied (step 3).
 
 Plan, a dry run (`DEPLOY_WITHOUT_MODEL_KEY=true bunx alchemy plan --stage prod --profile inventory-production
