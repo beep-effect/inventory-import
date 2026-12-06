@@ -235,3 +235,9 @@ Step 2 stays `doing`. The SPEC asks for a disposable feature-branch push in each
 command prompt. That holds for OpenCode, Claude Code and Kimi in T3. It does not hold yet for Muse (no network in
 `exec`), Antigravity (primary clone untested) or Kimi (unconfigured by decision). Codex, Muse and Junie in T3 never
 started.
+
+## Muse dropped after the run
+
+Benjamin dropped Muse as a publishing harness for this repository ([decision](../../../explorations/agent-autonomy/decisions/2026-12-05-muse-is-dropped-for-claude-opus.md)):
+"no don't use muse use claude opus". The Muse gaps above, both `muse exec` and T3, no longer hold step 2 open.
+Claude Code on Opus covers that role, and its results are above.
