@@ -45,3 +45,10 @@ Not taken yet. One afternoon is in [report 01](../../explorations/ci-sharding/re
   for a forced, writing group and a replayed push.
 - 2026-12-05. From the check-selection session: `ci census` fails on tbk-worker before any call, its `gh` (2.46)
   having no `--slurp`. Step 1b's pull request is to read pages without it or say the version it needs.
+- 2026-12-06. `main` went green at bda63a045 (run 47604922766) and the queue was used again. Merge groups are
+  created under ruleset 28833065 (first: run 47606822138). Every group was then cancelled in "The root laws" at
+  the job's 15 minutes: a group forces since #1354, and the root laws uncached took 824 s on `main`'s push and
+  longer in a group. #1393 gives the job 30 minutes as a stopgap; Benjamin chose that it lands by bypass once
+  green, and the queue was emptied meanwhile. Step 4's cut of the root laws is brought forward.
+- 2026-12-06. `Census.property.test.ts` ("generate only valid values") failed #1393's run once with "Property
+  exhausted": a generator that discards most draws. Step 1b's pull request builds its values by construction.
