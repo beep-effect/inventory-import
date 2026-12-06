@@ -86,9 +86,11 @@ Pull request 2:
 
 Pull request 3:
 
-- [ ] `bun run beep map components --target <own-app target>` writes one entry per component, variant and state,
+- [x] `bun run beep map components --target <own-app target>` writes one entry per component, variant and state,
       each with the path and hash of a screenshot that is not in the repository.
-- [ ] `history/` holds trial 5's record: whether fibers gave readable names on the own app's production build.
+      [Trial 5, the passing run](history/trial-5-fibers.md#the-passing-run).
+- [x] `history/` holds trial 5's record: whether fibers gave readable names on the own app's production build.
+      [Trial 5](history/trial-5-fibers.md#result): no.
 
 Pull request 4:
 

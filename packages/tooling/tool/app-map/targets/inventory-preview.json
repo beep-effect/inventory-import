@@ -19,7 +19,7 @@
     },
     "recordHosts": ["localhost:4173"],
     "requestHeaders": ["x-reader-time-zone", "x-page-member"],
-    "denyRoutes": [],
+    "denyRoutes": ["/api/v1/identity/session"],
     "denyDialogs": [],
     "maskFields": ["input[type=password]", "input[autocomplete=one-time-code]"]
   },
