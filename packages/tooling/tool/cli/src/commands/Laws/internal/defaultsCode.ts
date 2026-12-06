@@ -439,6 +439,147 @@ const ownProp: {
   return false
 })
 
+/** A node as the defaults law reads it: the node, the kind of file it is in, and the nodes above it. */
+interface KindRead {
+  readonly node: Node
+  readonly screen: boolean
+  readonly test: boolean
+  readonly business: boolean
+  readonly src: boolean
+  readonly ancestors: ReadonlyArray<Node>
+}
+
+/** Whether a node names an unwrap that throws or runs: `Result.getOrThrow`, `O.getOrThrow`, `Effect.runSync`. */
+const isUnwrap = (one: Node): boolean =>
+  memberOf(one, "Result", "getOrThrow") || memberOf(one, "O", "getOrThrow") || memberOf(one, "Effect", "runSync")
+
+/** Whether a call is a `pipe` that takes `node` as one of its steps. */
+const pipesIn = ({ call, node }: { readonly call: Node; readonly node: Node }): boolean =>
+  call.type === "CallExpression" &&
+  (named(called(call), "pipe") || O.exists(memberName(called(call)), (name) => name === "pipe")) &&
+  A.some(argumentsOf(call), (argument, index) => argument === node && (!named(called(call), "pipe") || index > 0))
+
+/** Whether an `onNone` is a function of no values that gives a literal back. */
+const literalOnNone = (value: Node): boolean =>
+  value.type === "ArrowFunctionExpression" &&
+  value["async"] !== true &&
+  A.isArray(value["params"]) &&
+  A.isArrayEmpty(value["params"]) &&
+  O.exists(child(value, "body"), literalFallback)
+
+/** Whether a node's operator is the one written. */
+const operatorIs = ({ node, written }: { readonly node: Node; readonly written: string }): boolean =>
+  O.exists(text(node, "operator"), (own) => own === written)
+
+/** Whether a screen compares its own prop with `undefined`, which says whether it was given, not a fallback. */
+const screenPropCheck = ({
+  read,
+  one,
+  other
+}: {
+  readonly read: KindRead
+  readonly one: Node
+  readonly other: Node
+}): boolean =>
+  read.screen &&
+  (operatorIs({ node: read.node, written: "===" }) || operatorIs({ node: read.node, written: "!==" })) &&
+  ((named(one, "undefined") && ownProp(other, read.ancestors)) ||
+    (named(other, "undefined") && ownProp(one, read.ancestors)))
+
+/** Whether either side of a comparison asks for a missing value. */
+const comparesMissing = ({ one, other }: { readonly one: Node; readonly other: Node }): boolean =>
+  isMissing(one) || isMissing(other) || isTypeofMissing(one, other) || isTypeofMissing(other, one)
+
+/** A comparison with a missing value: an absence, but a screen's check of its own prop. */
+const comparisonKind = (read: KindRead): O.Option<DefaultsKind> => {
+  const { node } = read
+  if (node.type !== "BinaryExpression" || !O.exists(text(node, "operator"), (own) => A.contains(comparisons, own)))
+    return O.none()
+  return O.flatMap(child(node, "left"), (left) =>
+    O.flatMap(child(node, "right"), (right) => {
+      const sides = { one: bare(left), other: bare(right) }
+      if (screenPropCheck({ read, ...sides })) return O.none()
+      return comparesMissing(sides) ? O.some(DefaultsKind.Enum.Absence) : O.none()
+    })
+  )
+}
+
+/** A member a fallback, an unwrap or a clean-up is called by, a clean-up not on a schema module. */
+const memberKind = ({ node }: KindRead): O.Option<DefaultsKind> => {
+  if (node.type !== "MemberExpression" || node["computed"] === true) return O.none()
+  return O.flatMap(child(node, "property"), (property) =>
+    O.flatMap(text(property, "name"), (name) => {
+      if (A.contains(fallbacks, name)) return O.some(DefaultsKind.Enum.Fallback)
+      if (A.contains(unwraps, name)) return O.some(DefaultsKind.Enum.Unwrap)
+      const onSchema = O.exists(child(node, "object"), (object) =>
+        A.some(schemaModules, (module) => named(object, module))
+      )
+      return A.contains(cleanUps, name) && !onSchema ? O.some(DefaultsKind.Enum.Normalise) : O.none()
+    })
+  )
+}
+
+/** The kind a rule finds, when it finds one. */
+const when = ({ found, kind }: { readonly found: boolean; readonly kind: DefaultsKind }): O.Option<DefaultsKind> =>
+  found ? O.some(kind) : O.none()
+
+/** The defaults law's rules over one node, in the order they are tried. */
+const kindRules: ReadonlyArray<(read: KindRead) => O.Option<DefaultsKind>> = [
+  // An unwrap called in code outside tests.
+  ({ node, src, test }) =>
+    when({
+      found: src && !test && node.type === "CallExpression" && O.exists(O.map(child(node, "callee"), bare), isUnwrap),
+      kind: DefaultsKind.Enum.Fallback
+    }),
+  // An unwrap handed to a pipe outside tests.
+  ({ node, src, test, ancestors }) =>
+    when({
+      found: src && !test && isUnwrap(node) && O.exists(A.last(ancestors), (call) => pipesIn({ call, node })),
+      kind: DefaultsKind.Enum.Fallback
+    }),
+  ({ node, test, ancestors }) => when({ found: test && testGuard(node, ancestors), kind: DefaultsKind.Enum.Absence }),
+  // `O.match(x, { onNone: () => 0, onSome: identity })` is `O.getOrElse(x, () => 0)` written so the getOrElse is
+  // not seen: the same fallback, counted once, at the call.
+  ({ node }) => when({ found: isIdentityMatch(node), kind: DefaultsKind.Enum.Fallback }),
+  // An `onNone` giving a literal back; inside an O.match that gives its value back, the whole call is the one place,
+  // counted there.
+  ({ node, business, ancestors }) =>
+    when({
+      found:
+        business &&
+        node.type === syntaxNodeTypes.Property &&
+        node["computed"] !== true &&
+        propertyIs(node, "onNone") &&
+        !O.exists(A.get(ancestors, A.length(ancestors) - 2), isIdentityMatch) &&
+        O.exists(child(node, "value"), literalOnNone),
+      kind: DefaultsKind.Enum.Fallback
+    }),
+  ({ node, business, ancestors }) =>
+    when({
+      found: business && memberOf(node, "S", "optionalKey") && !optionalIsWrapped(node, ancestors),
+      kind: DefaultsKind.Enum.Absence
+    }),
+  ({ node }) =>
+    when({
+      found:
+        (node.type === "LogicalExpression" && operatorIs({ node, written: "??" })) ||
+        (node.type === "AssignmentExpression" && operatorIs({ node, written: "??=" })),
+      kind: DefaultsKind.Enum.Fallback
+    }),
+  // `(n = 0) =>` and `const { n = 0 } = x`: the same fallback, written where the name is bound.
+  ({ node, screen }) => when({ found: node.type === "AssignmentPattern" && !screen, kind: DefaultsKind.Enum.Fallback }),
+  ({ node }) =>
+    when({
+      found:
+        ((node.type === "LogicalExpression" && operatorIs({ node, written: "||" })) ||
+          (node.type === "AssignmentExpression" && operatorIs({ node, written: "||=" }))) &&
+        O.exists(child(node, "right"), (right) => A.contains(writtenOut, bare(right).type)),
+      kind: DefaultsKind.Enum.Fallback
+    }),
+  comparisonKind,
+  memberKind
+]
+
 const kindOf: {
   (
     screen: boolean,
@@ -465,107 +606,10 @@ const kindOf: {
     src: boolean,
     ancestors: ReadonlyArray<Node>
   ): O.Option<DefaultsKind> => {
-    if (src && !test && node.type === "CallExpression") {
-      const callee = O.map(child(node, "callee"), bare)
-      if (
-        O.exists(
-          callee,
-          (one) =>
-            memberOf(one, "Result", "getOrThrow") ||
-            memberOf(one, "O", "getOrThrow") ||
-            memberOf(one, "Effect", "runSync")
-        )
-      )
-        return O.some(DefaultsKind.Enum.Fallback)
-    }
-    if (
-      src &&
-      !test &&
-      (memberOf(node, "Result", "getOrThrow") ||
-        memberOf(node, "O", "getOrThrow") ||
-        memberOf(node, "Effect", "runSync"))
-    ) {
-      const parent = A.last(ancestors)
-      if (
-        O.exists(
-          parent,
-          (one) =>
-            one.type === "CallExpression" &&
-            (named(called(one), "pipe") || O.exists(memberName(called(one)), (name) => name === "pipe")) &&
-            A.some(
-              argumentsOf(one),
-              (argument, index) => argument === node && (!named(called(one), "pipe") || index > 0)
-            )
-        )
-      )
-        return O.some(DefaultsKind.Enum.Fallback)
-    }
-    if (test && testGuard(node, ancestors)) return O.some(DefaultsKind.Enum.Absence)
-    // `O.match(x, { onNone: () => 0, onSome: identity })` is `O.getOrElse(x, () => 0)` written so the getOrElse is
-    // not seen: the same fallback, counted once, at the call.
-    if (isIdentityMatch(node)) return O.some(DefaultsKind.Enum.Fallback)
-    if (
-      business &&
-      node.type === syntaxNodeTypes.Property &&
-      node["computed"] !== true &&
-      propertyIs(node, "onNone") &&
-      // Inside an O.match that gives its value back, the whole call is the one place, counted there.
-      !O.exists(A.get(ancestors, A.length(ancestors) - 2), isIdentityMatch) &&
-      O.exists(
-        child(node, "value"),
-        (value) =>
-          value.type === "ArrowFunctionExpression" &&
-          value["async"] !== true &&
-          A.isArray(value["params"]) &&
-          A.isArrayEmpty(value["params"]) &&
-          O.exists(child(value, "body"), literalFallback)
-      )
-    )
-      return O.some(DefaultsKind.Enum.Fallback)
-    if (business && memberOf(node, "S", "optionalKey") && !optionalIsWrapped(node, ancestors))
-      return O.some(DefaultsKind.Enum.Absence)
-
-    const operator = text(node, "operator")
-    const is = (written: string): boolean => O.exists(operator, (own) => own === written)
-    if (node.type === "LogicalExpression" && is("??")) return O.some(DefaultsKind.Enum.Fallback)
-    if (node.type === "AssignmentExpression" && is("??=")) return O.some(DefaultsKind.Enum.Fallback)
-    // `(n = 0) =>` and `const { n = 0 } = x`: the same fallback, written where the name is bound.
-    if (node.type === "AssignmentPattern" && !screen) return O.some(DefaultsKind.Enum.Fallback)
-    if (
-      ((node.type === "LogicalExpression" && is("||")) || (node.type === "AssignmentExpression" && is("||="))) &&
-      O.exists(child(node, "right"), (right) => A.contains(writtenOut, bare(right).type))
-    ) {
-      return O.some(DefaultsKind.Enum.Fallback)
-    }
-    if (node.type === "BinaryExpression" && O.exists(operator, (own) => A.contains(comparisons, own))) {
-      return O.flatMap(child(node, "left"), (left) =>
-        O.flatMap(child(node, "right"), (right) => {
-          const one = bare(left)
-          const other = bare(right)
-          if (
-            screen &&
-            (is("===") || is("!==")) &&
-            ((named(one, "undefined") && ownProp(other, ancestors)) ||
-              (named(other, "undefined") && ownProp(one, ancestors)))
-          )
-            return O.none()
-          return isMissing(one) || isMissing(other) || isTypeofMissing(one, other) || isTypeofMissing(other, one)
-            ? O.some(DefaultsKind.Enum.Absence)
-            : O.none()
-        })
-      )
-    }
-    if (node.type === "MemberExpression" && node["computed"] !== true) {
-      return O.flatMap(child(node, "property"), (property) =>
-        O.flatMap(text(property, "name"), (name) => {
-          if (A.contains(fallbacks, name)) return O.some(DefaultsKind.Enum.Fallback)
-          if (A.contains(unwraps, name)) return O.some(DefaultsKind.Enum.Unwrap)
-          const onSchema = O.exists(child(node, "object"), (object) =>
-            A.some(schemaModules, (module) => named(object, module))
-          )
-          return A.contains(cleanUps, name) && !onSchema ? O.some(DefaultsKind.Enum.Normalise) : O.none()
-        })
-      )
+    const read: KindRead = { node, screen, test, business, src, ancestors }
+    for (const rule of kindRules) {
+      const kind = rule(read)
+      if (O.isSome(kind)) return kind
     }
     return O.none()
   }
