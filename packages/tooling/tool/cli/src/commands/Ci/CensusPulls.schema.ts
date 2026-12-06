@@ -20,6 +20,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../../internal/identity.ts"
 import { CensusSpan, CiEvent } from "./Census.schema.ts"
+import { RunsWithJobs } from "./CensusQuota.schema.ts"
 
 const repository = S.String.pipe(S.annotateKey({ description: "The repository, <owner>/<name>" }))
 
@@ -552,5 +553,38 @@ export declare namespace PullsCensus {
     readonly gateRerunsLeftOut: number
     readonly gates: ReadonlyArray<ClassGates.Encoded>
     readonly allGates: GateTimes.Encoded
+  }
+}
+
+/**
+ * A census of each merged pull request's cost and the read it came from
+ *
+ * **Details**
+ *
+ * The census is none while the read left runs for the next census: a table of part of the runs would read as the
+ * whole, and the pull requests are not read until every run is.
+ *
+ * @category models
+ */
+export class PullsCensusTake extends S.Opaque<PullsCensusTake, { readonly brand: unique symbol }>()(
+  S.Struct({
+    census: S.OptionFromNullOr(PullsCensus),
+    read: RunsWithJobs
+  }).pipe(
+    $I.annotate("PullsCensusTake", {
+      description: "A census of each merged pull request's cost and the read it came from"
+    })
+  )
+) {}
+
+export declare namespace PullsCensusTake {
+  /**
+   * `PullsCensusTake` on the wire.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly census: PullsCensus.Encoded | null
+    readonly read: RunsWithJobs.Encoded
   }
 }

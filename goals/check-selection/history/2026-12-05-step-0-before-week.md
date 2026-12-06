@@ -1,7 +1,7 @@
 ---
 type: History
 title: check-selection step 0, the before week's method
-description: What each count of the "before" week is and which command reads it, and why the week itself waits for ci-plan's census quota guard.
+description: What each count of the "before" week is and which command reads it, through ci census's quota guard and cache.
 ---
 
 # Step 0: the method of the "before" week
@@ -24,8 +24,8 @@ lacks ([SPEC](../SPEC.md), acceptance 1).
   code when any changed path is not a document, documents when every path is one and the list is whole, unread
   otherwise. Pull requests and their files are read through GraphQL, not REST.
 
-The week itself is read once ci-plan's census quota guard (its step 1b) has merged: a seven-day read is several
-thousand calls to GitHub's REST API, which the guard and its disk cache keep within the hourly quota.
+`ci census-pulls` reads the runs and their jobs through `ci census`'s quota guard and disk cache, so a seven-day read
+stays within GitHub's hourly quota and a second read of the window makes only its listing calls.
 
 The plan's "Before and after" section and its "Blocker" sentence are rewritten in a branch that changes only
 Markdown, as the plan law asks; this branch changes code.

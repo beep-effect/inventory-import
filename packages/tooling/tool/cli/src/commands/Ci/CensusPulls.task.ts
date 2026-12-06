@@ -20,10 +20,9 @@ import { CensusSpan } from "./Census.schema.ts"
 import { runsWithJobs } from "./Census.task.ts"
 import type { CensusCache } from "./CensusCache.service.ts"
 import { pullsCensusLines, pullsCensusOf } from "./CensusPulls.rules.ts"
-import { PullsCensus, PullsQuery } from "./CensusPulls.schema.ts"
+import { PullsCensus, PullsCensusTake, PullsQuery } from "./CensusPulls.schema.ts"
 import { CensusPullsGitHub } from "./CensusPulls.service.ts"
 import { partialText, summaryLine } from "./CensusQuota.rules.ts"
-import type { RunsWithJobs } from "./CensusQuota.schema.ts"
 import { CiGitHub, RunsQuery } from "./CiGitHub.service.ts"
 
 /** What `ci census-pulls` is given on its command line. */
@@ -49,21 +48,17 @@ const everyRunOnce = (listed: ReadonlyArray<WorkflowRun>): ReadonlyArray<Workflo
 export const pullsCensusIn = Effect.fn("CensusPulls.pullsCensusIn")(function* (input: {
   readonly query: RunsQuery
   readonly budget: O.Option<number>
-}): Effect.fn.Return<
-  { readonly census: O.Option<PullsCensus>; readonly read: RunsWithJobs },
-  RepoError,
-  CiGitHub | CensusCache | CensusPullsGitHub
-> {
+}): Effect.fn.Return<PullsCensusTake, RepoError, CiGitHub | CensusCache | CensusPullsGitHub> {
   const pullsGitHub = yield* CensusPullsGitHub
   const read = yield* runsWithJobs({ query: input.query, choose: everyRunOnce, budget: input.budget })
-  if (read.plan.left > 0) return { census: O.none<PullsCensus>(), read }
+  if (read.plan.left > 0) return PullsCensusTake.make({ census: O.none<PullsCensus>(), read })
   const pulls = yield* pullsGitHub.pullRequestsSince(
     PullsQuery.make({ repository: input.query.repository, since: input.query.span.since })
   )
-  return {
+  return PullsCensusTake.make({
     census: O.some(pullsCensusOf({ span: input.query.span, listed: read.listed, reads: read.reads, pulls })),
     read
-  }
+  })
 })
 
 /**
