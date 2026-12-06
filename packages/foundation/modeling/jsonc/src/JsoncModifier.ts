@@ -1,0 +1,945 @@
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
+import * as O from "effect/Option"
+import * as P from "effect/Predicate"
+import * as R from "effect/Record"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+
+/**
+ * Structural JSONC modification: compute the edits needed to set, replace or
+ * delete a value at a path, without mutating the source.
+ *
+ * **Details**
+ *
+ * Navigation goes through the scanner-based `navigate`; this
+ * module owns only edit synthesis and the `JsoncModificationError` it raises
+ * on a navigation miss.
+ *
+ * @packageDocumentation
+ */
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import type { JsoncStringifyError } from "./Jsonc.ts"
+import { Jsonc, JsoncStringifyOptions } from "./Jsonc.ts"
+import { JsoncEdit, JsoncFormattingOptions, JsoncFormattingOptionsLike, JsoncRange } from "./JsoncEdit.schema.ts"
+import { JsoncFormatter } from "./JsoncFormatter.ts"
+import type { JsoncNode, JsoncPath, JsoncSegment } from "./JsoncNode.ts"
+import { JsoncNodeType } from "./JsoncNode.ts"
+import { $I } from "./internal/identity.ts"
+import { lineSpan } from "./internal/lines.ts"
+import { NavigateContainer, NavigateResult, navigate } from "./internal/navigate.ts"
+import { ParseFlags, parseTree } from "./internal/parser.ts"
+
+/**
+ * Raised when `JsoncModifier.modify` cannot navigate the requested path: the
+ * value at `depth` is not the container kind the next segment requires.
+ *
+ * **Details**
+ *
+ * - `path`: the full path passed to `JsoncModifier.modify`.
+ * - `expected`: the container kind the segment at `depth` required.
+ * - `depth`: the 1-based index into `path` where navigation failed.
+ * - `offset`: reserved for a source-position annotation. `modify` reports the
+ *   mismatch structurally and never sets it; when present, the message names it.
+ *
+ * The mismatch is carried as typed fields rather than a prose reason.
+ *
+ * **Example** (Inspect a structural mismatch)
+ *
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import { JsoncModifier } from "@beep/jsonc/JsoncModifier"
+ *
+ * const error = Effect.runSync(Effect.flip(JsoncModifier.modify('{ "a": 1 }', ["a", "b"], 2)))
+ *
+ * error._tag // => "JsoncModificationError"
+ * error.message // => "Modification failed at path [a, b]: expected object at depth 2"
+ * ```
+ *
+ * @category errors
+ */
+export class JsoncModificationError extends S.TaggedError<JsoncModificationError, { readonly brand: unique symbol }>(
+  $I.id("JsoncModificationError")
+)(
+  "JsoncModificationError",
+  {
+    path: S.Array(S.Union([S.String, S.Finite])),
+    expected: NavigateContainer,
+    depth: S.Finite,
+    offset: S.optionalKey(S.Finite)
+  },
+  {
+    description: "A path could not be navigated because a value was not the required container kind."
+  }
+) {
+  /**
+   * Render the path, the optional source offset, the expected container kind
+   * and the failing depth.
+   *
+   * **Example** (Read the rendered message)
+   *
+   * ```ts
+   * import { JsoncModificationError } from "@beep/jsonc/JsoncModifier"
+   *
+   * const error = JsoncModificationError.make({ path: ["a", 0], expected: "array", depth: 2 })
+   * const located = JsoncModificationError.make({ path: ["a", 0], expected: "array", depth: 2, offset: 7 })
+   *
+   * error.message // => "Modification failed at path [a, 0]: expected array at depth 2"
+   * located.message // => "Modification failed at path [a, 0] (offset 7): expected array at depth 2"
+   * ```
+   */
+  override get message(): string {
+    const at = O.match(O.fromUndefinedOr(this.offset), {
+      onNone: () => Str.empty,
+      onSome: (offset) => ` (offset ${offset})`
+    })
+    return `Modification failed at path [${A.join(A.map(this.path, String), ", ")}]${at}: expected ${this.expected} at depth ${this.depth}`
+  }
+}
+
+/**
+ * **Details**
+ *
+ * `formattingOptions` accepts a {@link JsoncFormattingOptions} instance or a
+ * plain literal; only `tabSize`, `insertSpaces` and `eol` affect generated
+ * content. Modelled as a struct so callers pass a literal at the boundary.
+ *
+ * **Example** (Insert with tabs)
+ *
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import { JsoncEdit } from "@beep/jsonc/JsoncEdit"
+ * import { JsoncModifier } from "@beep/jsonc/JsoncModifier"
+ *
+ * const edits = Effect.runSync(JsoncModifier.modify("{}", ["a"], { b: 1 }, { formattingOptions: { insertSpaces: false } }))
+ *
+ * JsoncEdit.applyAll("{}", edits) // => '{\n\t"a": {\n\t\t"b": 1\n\t}\n}'
+ * ```
+ *
+ * @category models
+ */
+export class JsoncModifyOptions extends S.Opaque<JsoncModifyOptions, { readonly brand: unique symbol }>()(
+  S.Struct({
+    formattingOptions: S.optionalKey(JsoncFormattingOptionsLike)
+  }).pipe(
+    $I.annotate("JsoncModifyOptions", {
+      description: "Formatting controls for content generated by JsoncModifier.modify."
+    })
+  )
+) {}
+
+export declare namespace JsoncModifyOptions {
+  /**
+   * The literal options bag accepted by {@link JsoncModifier.modify}: the
+   * encoded side of {@link JsoncModifyOptions}, so a plain literal such as
+   * `{ formattingOptions: { insertSpaces: false } }` is accepted.
+   *
+   * @category models
+   */
+  export type Encoded = typeof JsoncModifyOptions.Encoded
+}
+
+/**
+ * Why `JsoncModifier.modifyWithFormatting` could not place an edit although
+ * every container on the path had the right kind.
+ *
+ * **Details**
+ *
+ * - `DeleteInEmptyDocument`: a delete whose parent path does not exist.
+ * - `IndexOutOfRange`: an array index or `insertionIndex` past the end of
+ *   its container.
+ *
+ * **Example** (Guard a placement failure)
+ *
+ * ```ts
+ * import { JsoncPlacementFailure } from "@beep/jsonc/JsoncModifier"
+ *
+ * JsoncPlacementFailure.is.IndexOutOfRange("IndexOutOfRange") // => true
+ * ```
+ *
+ * @category models
+ */
+export const JsoncPlacementFailure = LiteralKit(["DeleteInEmptyDocument", "IndexOutOfRange"]).pipe(
+  $I.annotate("JsoncPlacementFailure", {
+    description: "Why a formatted modification could not be placed in the document."
+  })
+)
+
+export type JsoncPlacementFailure = typeof JsoncPlacementFailure.Type
+
+/**
+ * Raised when `JsoncModifier.modifyWithFormatting` cannot place its edit: a
+ * delete under a missing parent, or an index past the end of its container.
+ *
+ * **Example** (Read the rendered message)
+ *
+ * ```ts
+ * import { JsoncPlacementError } from "@beep/jsonc/JsoncModifier"
+ *
+ * const error = JsoncPlacementError.make({ path: ["a", 3], reason: "IndexOutOfRange" })
+ *
+ * error.message // => "Modification failed at path [a, 3]: IndexOutOfRange"
+ * ```
+ *
+ * @category errors
+ */
+export class JsoncPlacementError extends S.TaggedError<JsoncPlacementError, { readonly brand: unique symbol }>(
+  $I.id("JsoncPlacementError")
+)(
+  "JsoncPlacementError",
+  {
+    path: S.Array(S.Union([S.String, S.Finite])),
+    reason: JsoncPlacementFailure
+  },
+  {
+    description:
+      "A formatted modification could not be placed: a delete under a missing parent or an index past the end."
+  }
+) {
+  /**
+   * Render the path and the reason.
+   *
+   * **Example** (Read the rendered message)
+   *
+   * ```ts
+   * import { JsoncPlacementError } from "@beep/jsonc/JsoncModifier"
+   *
+   * console.log(JsoncPlacementError.make({ path: [], reason: "DeleteInEmptyDocument" }).message)
+   * // "Modification failed at path []: DeleteInEmptyDocument"
+   * ```
+   */
+  override get message(): string {
+    return `Modification failed at path [${A.join(A.map(this.path, String), ", ")}]: ${this.reason}`
+  }
+}
+
+/**
+ * **Details**
+ *
+ * - `formattingOptions`: when present, the edit is followed by a format pass
+ *   over the lines it touches and the two are merged into one edit; when
+ *   absent, the raw edit with compact JSON content is returned.
+ * - `isArrayInsertion`: a numeric last segment inserts before that index
+ *   instead of replacing the element there.
+ * - `insertionIndex`: where a new object property goes among its siblings
+ *   (default: after the last one).
+ *
+ * **Example** (Insert a property first)
+ *
+ * ```ts
+ * import * as Result from "effect/Result"
+ * import { JsoncEdit } from "@beep/jsonc/JsoncEdit"
+ * import { JsoncModifier } from "@beep/jsonc/JsoncModifier"
+ *
+ * const text = '{\n  "b": 1\n}'
+ * const edits = Result.getOrThrow(
+ *   JsoncModifier.modifyWithFormattingResult(text, ["a"], 0, { formattingOptions: {}, insertionIndex: 0 })
+ * )
+ *
+ * JsoncEdit.applyAll(text, edits) // => '{\n  "a": 0,\n  "b": 1\n}'
+ * ```
+ *
+ * @category models
+ */
+export class JsoncFormattedModifyOptions extends S.Opaque<
+  JsoncFormattedModifyOptions,
+  { readonly brand: unique symbol }
+>()(
+  S.Struct({
+    formattingOptions: S.optionalKey(JsoncFormattingOptionsLike),
+    isArrayInsertion: S.optionalKey(S.Boolean),
+    insertionIndex: S.optionalKey(S.Natural)
+  }).pipe(
+    $I.annotate("JsoncFormattedModifyOptions", {
+      description: "Formatting, array-insertion and property-position controls for a formatted modification."
+    })
+  )
+) {}
+
+export declare namespace JsoncFormattedModifyOptions {
+  /**
+   * The plain options literal `JsoncModifier.modifyWithFormatting` accepts.
+   *
+   * @category models
+   */
+  export type Encoded = typeof JsoncFormattedModifyOptions.Encoded
+}
+
+const edits = (...items: ReadonlyArray<JsoncEdit>): ReadonlyArray<JsoncEdit> => items
+
+type Modify = Effect.Effect<ReadonlyArray<JsoncEdit>, JsoncStringifyError | JsoncModificationError>
+
+type FormattedModify = Result.Result<
+  ReadonlyArray<JsoncEdit>,
+  JsoncStringifyError | JsoncModificationError | JsoncPlacementError
+>
+
+const compactJson = JsoncStringifyOptions.make({ tabSize: 0 })
+const serializeCompact = (value: unknown): Result.Result<string, JsoncStringifyError> =>
+  Jsonc.stringifyResult(value, compactJson)
+const upstreamDefaultTreeFlagsWithErrorsIgnored = ParseFlags.make({ allowTrailingComma: false })
+
+const valueOfProperty = (property: JsoncNode): O.Option<JsoncNode> =>
+  O.fromUndefinedOr(property.children).pipe(
+    O.filter((pair) => pair.length === 2),
+    O.flatMap(A.get(1))
+  )
+
+const hasKey: {
+  (property: JsoncNode, key: string): boolean
+  (key: string): (property: JsoncNode) => boolean
+} = dual(2, (property: JsoncNode, key: string): boolean =>
+  O.fromUndefinedOr(property.children).pipe(
+    O.flatMap(A.head),
+    O.exists((keyNode) => keyNode.value === key)
+  )
+)
+
+const firstValuedPropertyIndexOf: {
+  (children: ReadonlyArray<JsoncNode>, key: string): O.Option<number>
+  (key: string): (children: ReadonlyArray<JsoncNode>) => O.Option<number>
+} = dual(2, (children: ReadonlyArray<JsoncNode>, key: string): O.Option<number> =>
+  A.findFirstIndex(children, (property) => O.isSome(valueOfProperty(property)) && hasKey(property, key))
+)
+
+const childOf: {
+  (node: JsoncNode, segment: JsoncSegment): O.Option<JsoncNode>
+  (segment: JsoncSegment): (node: JsoncNode) => O.Option<JsoncNode>
+} = dual(2, (node: JsoncNode, segment: JsoncSegment): O.Option<JsoncNode> => {
+  const children = O.fromUndefinedOr(node.children)
+  if (P.isString(segment)) {
+    return JsoncNodeType.is.object(node.type)
+      ? O.flatMap(children, (properties) =>
+          O.flatMap(firstValuedPropertyIndexOf(properties, segment), (index) =>
+            O.flatMap(A.get(properties, index), valueOfProperty)
+          )
+        )
+      : O.none()
+  }
+  return JsoncNodeType.is.array(node.type) ? O.flatMap(children, A.get(segment)) : O.none()
+})
+
+const locate: {
+  (root: O.Option<JsoncNode>, path: ReadonlyArray<JsoncSegment>): O.Option<JsoncNode>
+  (path: ReadonlyArray<JsoncSegment>): (root: O.Option<JsoncNode>) => O.Option<JsoncNode>
+} = dual(2, (root: O.Option<JsoncNode>, path: ReadonlyArray<JsoncSegment>): O.Option<JsoncNode> =>
+  A.reduce(path, root, (current, segment) => O.flatMap(current, childOf(segment)))
+)
+
+const rawEdit: {
+  (offset: number, length: number, content: string): JsoncEdit
+  (length: number, content: string): (offset: number) => JsoncEdit
+} = dual(3, (offset: number, length: number, content: string): JsoncEdit => JsoncEdit.make({ offset, length, content }))
+
+const end = (node: JsoncNode): number => node.offset + node.length
+
+const placementError: {
+  (path: JsoncPath, reason: JsoncPlacementFailure): Result.Result<never, JsoncPlacementError>
+  (reason: JsoncPlacementFailure): (path: JsoncPath) => Result.Result<never, JsoncPlacementError>
+} = dual(2, (path: JsoncPath, reason: JsoncPlacementFailure): Result.Result<never, JsoncPlacementError> =>
+  Result.fail(JsoncPlacementError.make({ path, reason }))
+)
+
+type PlacedEdit = Result.Result<O.Option<JsoncEdit>, JsoncStringifyError | JsoncPlacementError>
+
+const deleteProperty: {
+  (parent: JsoncNode, children: ReadonlyArray<JsoncNode>, index: number): O.Option<JsoncEdit>
+  (children: ReadonlyArray<JsoncNode>, index: number): (parent: JsoncNode) => O.Option<JsoncEdit>
+} = dual(3, (parent: JsoncNode, children: ReadonlyArray<JsoncNode>, index: number): O.Option<JsoncEdit> =>
+  O.map(A.get(children, index), (property) => {
+    const removeBegin = O.match(A.get(children, index - 1), { onNone: () => parent.offset + 1, onSome: end })
+    const removeEnd = O.match(index === 0 ? A.get(children, 1) : O.none(), {
+      onNone: () => end(property),
+      onSome: (next) => next.offset
+    })
+    return rawEdit(removeBegin, removeEnd - removeBegin, "")
+  })
+)
+
+const insertProperty: {
+  (parent: JsoncNode, children: ReadonlyArray<JsoncNode>, property: string, index: number): JsoncEdit
+  (children: ReadonlyArray<JsoncNode>, property: string, index: number): (parent: JsoncNode) => JsoncEdit
+} = dual(4, (parent: JsoncNode, children: ReadonlyArray<JsoncNode>, property: string, index: number): JsoncEdit =>
+  O.match(A.get(children, index - 1), {
+    onNone: () => rawEdit(parent.offset + 1, 0, A.isReadonlyArrayEmpty(children) ? property : `${property},`),
+    onSome: (previous) => rawEdit(end(previous), 0, `,${property}`)
+  })
+)
+
+const newProperty: {
+  (key: string, value: unknown): Result.Result<string, JsoncStringifyError>
+  (value: unknown): (key: string) => Result.Result<string, JsoncStringifyError>
+} = dual(2, (key: string, value: unknown): Result.Result<string, JsoncStringifyError> =>
+  Result.flatMap(serializeCompact(key), (name) =>
+    Result.map(serializeCompact(value), (content) => `${name}: ${content}`)
+  )
+)
+
+const objectEdit: {
+  (
+    parent: JsoncNode,
+    children: ReadonlyArray<JsoncNode>,
+    path: JsoncPath,
+    key: string,
+    value: unknown,
+    insertionIndex: O.Option<number>
+  ): PlacedEdit
+  (
+    children: ReadonlyArray<JsoncNode>,
+    path: JsoncPath,
+    key: string,
+    value: unknown,
+    insertionIndex: O.Option<number>
+  ): (parent: JsoncNode) => PlacedEdit
+} = dual(
+  6,
+  (
+    parent: JsoncNode,
+    children: ReadonlyArray<JsoncNode>,
+    path: JsoncPath,
+    key: string,
+    value: unknown,
+    insertionIndex: O.Option<number>
+  ): PlacedEdit => {
+    const insertAt = (index: number): PlacedEdit =>
+      index > children.length
+        ? placementError(path, "IndexOutOfRange")
+        : Result.map(newProperty(key, value), (property) => O.some(insertProperty(parent, children, property, index)))
+    return O.match(firstValuedPropertyIndexOf(children, key), {
+      onNone: () =>
+        P.isUndefined(value)
+          ? Result.succeed(O.none())
+          : O.match(insertionIndex, { onNone: () => insertAt(children.length), onSome: insertAt }),
+      onSome: (existing) =>
+        P.isUndefined(value)
+          ? Result.succeed(deleteProperty(parent, children, existing))
+          : A.get(children, existing).pipe(
+              O.flatMap(valueOfProperty),
+              O.match({
+                onNone: () => Result.succeed(O.none()),
+                onSome: (valueNode) =>
+                  Result.map(serializeCompact(value), (content) =>
+                    O.some(rawEdit(valueNode.offset, valueNode.length, content))
+                  )
+              })
+            )
+    })
+  }
+)
+
+const deleteElement: {
+  (parent: JsoncNode, children: ReadonlyArray<JsoncNode>, path: JsoncPath, index: number): PlacedEdit
+  (children: ReadonlyArray<JsoncNode>, path: JsoncPath, index: number): (parent: JsoncNode) => PlacedEdit
+} = dual(4, (parent: JsoncNode, children: ReadonlyArray<JsoncNode>, path: JsoncPath, index: number): PlacedEdit => {
+  if (children.length === 1) {
+    return Result.succeed(O.some(rawEdit(parent.offset + 1, parent.length - 2, "")))
+  }
+  const following = index === children.length - 1 ? O.none() : A.get(children, index + 1)
+  return O.match(A.get(children, index), {
+    onNone: () => placementError(path, "IndexOutOfRange"),
+    onSome: (removed) =>
+      O.match(following, {
+        onNone: () =>
+          O.match(A.get(children, index - 1), {
+            onNone: () => placementError(path, "IndexOutOfRange"),
+            onSome: (previous) => Result.succeed(O.some(rawEdit(end(previous), end(removed) - end(previous), "")))
+          }),
+        onSome: (next) => Result.succeed(O.some(rawEdit(removed.offset, next.offset - removed.offset, "")))
+      })
+  })
+})
+
+const setElement: {
+  (
+    parent: JsoncNode,
+    children: ReadonlyArray<JsoncNode>,
+    index: number,
+    content: string,
+    isArrayInsertion: boolean
+  ): JsoncEdit
+  (
+    children: ReadonlyArray<JsoncNode>,
+    index: number,
+    content: string,
+    isArrayInsertion: boolean
+  ): (parent: JsoncNode) => JsoncEdit
+} = dual(
+  5,
+  (
+    parent: JsoncNode,
+    children: ReadonlyArray<JsoncNode>,
+    index: number,
+    content: string,
+    isArrayInsertion: boolean
+  ): JsoncEdit =>
+    O.match(isArrayInsertion ? O.none() : A.get(children, index), {
+      onSome: (replaced) => rawEdit(replaced.offset, replaced.length, content),
+      onNone: () =>
+        O.match(index === 0 ? O.none() : A.get(children, Math.min(index, children.length) - 1), {
+          onNone: () => rawEdit(parent.offset + 1, 0, A.isReadonlyArrayEmpty(children) ? content : `${content},`),
+          onSome: (previous) => rawEdit(end(previous), 0, `,${content}`)
+        })
+    })
+)
+
+const arrayEdit: {
+  (
+    parent: JsoncNode,
+    children: ReadonlyArray<JsoncNode>,
+    path: JsoncPath,
+    index: number,
+    value: unknown,
+    isArrayInsertion: boolean
+  ): PlacedEdit
+  (
+    children: ReadonlyArray<JsoncNode>,
+    path: JsoncPath,
+    index: number,
+    value: unknown,
+    isArrayInsertion: boolean
+  ): (parent: JsoncNode) => PlacedEdit
+} = dual(
+  6,
+  (
+    parent: JsoncNode,
+    children: ReadonlyArray<JsoncNode>,
+    path: JsoncPath,
+    index: number,
+    value: unknown,
+    isArrayInsertion: boolean
+  ): PlacedEdit =>
+    P.isUndefined(value)
+      ? deleteElement(parent, children, path, index)
+      : Result.map(serializeCompact(value), (content) =>
+          O.some(setElement(parent, children, index, content, isArrayInsertion))
+        )
+)
+
+interface DeepestParent {
+  readonly depth: number
+  readonly parent: O.Option<JsoncNode>
+  readonly wrappedInMissingContainers: unknown
+}
+
+const deepestParent: {
+  (root: O.Option<JsoncNode>, path: JsoncPath, value: unknown): DeepestParent
+  (path: JsoncPath, value: unknown): (root: O.Option<JsoncNode>) => DeepestParent
+} = dual(3, (root: O.Option<JsoncNode>, path: JsoncPath, value: unknown): DeepestParent => {
+  let depth = path.length
+  let wrappedInMissingContainers = value
+  let parent = O.none<JsoncNode>()
+  for (const segment of A.reverse(path)) {
+    parent = locate(root, A.take(path, depth - 1))
+    if (O.isSome(parent) || P.isUndefined(wrappedInMissingContainers)) {
+      break
+    }
+    wrappedInMissingContainers = P.isString(segment)
+      ? R.singleton(segment, wrappedInMissingContainers)
+      : A.of(wrappedInMissingContainers)
+    depth--
+  }
+  return { depth, wrappedInMissingContainers, parent }
+})
+
+const documentEdit: {
+  (root: O.Option<JsoncNode>, path: JsoncPath, wrappedInMissingContainers: unknown): PlacedEdit
+  (path: JsoncPath, wrappedInMissingContainers: unknown): (root: O.Option<JsoncNode>) => PlacedEdit
+} = dual(3, (root: O.Option<JsoncNode>, path: JsoncPath, wrappedInMissingContainers: unknown): PlacedEdit =>
+  P.isUndefined(wrappedInMissingContainers)
+    ? placementError(path, "DeleteInEmptyDocument")
+    : Result.map(serializeCompact(wrappedInMissingContainers), (content) =>
+        root.pipe(
+          O.match({
+            onNone: () => rawEdit(0, 0, content),
+            onSome: (node) => rawEdit(node.offset, node.length, content)
+          }),
+          O.some
+        )
+      )
+)
+
+type ContainerEdit = Result.Result<
+  O.Option<JsoncEdit>,
+  JsoncStringifyError | JsoncModificationError | JsoncPlacementError
+>
+
+const containerEdit: {
+  (
+    node: JsoncNode,
+    path: JsoncPath,
+    depth: number,
+    wrappedInMissingContainers: unknown,
+    options: O.Option<JsoncFormattedModifyOptions.Encoded>
+  ): ContainerEdit
+  (
+    path: JsoncPath,
+    depth: number,
+    wrappedInMissingContainers: unknown,
+    options: O.Option<JsoncFormattedModifyOptions.Encoded>
+  ): (node: JsoncNode) => ContainerEdit
+} = dual(
+  5,
+  (
+    node: JsoncNode,
+    path: JsoncPath,
+    depth: number,
+    wrappedInMissingContainers: unknown,
+    options: O.Option<JsoncFormattedModifyOptions.Encoded>
+  ): ContainerEdit => {
+    const editIn = (segment: JsoncSegment, children: ReadonlyArray<JsoncNode>): ContainerEdit => {
+      if (JsoncNodeType.is.object(node.type) && P.isString(segment)) {
+        return objectEdit(
+          node,
+          children,
+          path,
+          segment,
+          wrappedInMissingContainers,
+          O.flatMap(options, (given) => O.fromUndefinedOr(given.insertionIndex))
+        )
+      }
+      if (JsoncNodeType.is.array(node.type) && P.isNumber(segment)) {
+        return arrayEdit(
+          node,
+          children,
+          path,
+          segment,
+          wrappedInMissingContainers,
+          O.exists(options, (given) => given.isArrayInsertion === true)
+        )
+      }
+      return Result.fail(
+        JsoncModificationError.make({ path, expected: P.isString(segment) ? "object" : "array", depth })
+      )
+    }
+    return O.match(A.get(path, depth - 1), {
+      onNone: () => Result.succeed(O.none()),
+      onSome: (segment) =>
+        O.match(O.fromUndefinedOr(node.children), {
+          onNone: () => editIn(segment, A.empty()),
+          onSome: (children) => editIn(segment, children)
+        })
+    })
+  }
+)
+
+const placeEdit: {
+  (text: string, path: JsoncPath, value: unknown, options: O.Option<JsoncFormattedModifyOptions.Encoded>): ContainerEdit
+  (
+    path: JsoncPath,
+    value: unknown,
+    options: O.Option<JsoncFormattedModifyOptions.Encoded>
+  ): (text: string) => ContainerEdit
+} = dual(
+  4,
+  (
+    text: string,
+    path: JsoncPath,
+    value: unknown,
+    options: O.Option<JsoncFormattedModifyOptions.Encoded>
+  ): ContainerEdit => {
+    const root = parseTree(text, upstreamDefaultTreeFlagsWithErrorsIgnored).root
+    const { depth, wrappedInMissingContainers, parent } = deepestParent(root, path, value)
+    return O.match(parent, {
+      onNone: () => documentEdit(root, path, wrappedInMissingContainers),
+      onSome: (node) => containerEdit(node, path, depth, wrappedInMissingContainers, options)
+    })
+  }
+)
+
+const spliceEdit: {
+  (text: string, edit: JsoncEdit): string
+  (edit: JsoncEdit): (text: string) => string
+} = dual(
+  2,
+  (text: string, edit: JsoncEdit): string =>
+    Str.substring(0, edit.offset)(text) + edit.content + Str.substring(edit.offset + edit.length)(text)
+)
+
+const withFormatting: {
+  (text: string, edit: JsoncEdit, formatting: JsoncFormattingOptionsLike): JsoncEdit
+  (edit: JsoncEdit, formatting: JsoncFormattingOptionsLike): (text: string) => JsoncEdit
+} = dual(3, (text: string, edit: JsoncEdit, formatting: JsoncFormattingOptionsLike): JsoncEdit => {
+  let next = spliceEdit(text, edit)
+  const touched = edit.offset + edit.content.length
+  const isInsertionOrRemovalFormattingWholeLines = edit.length === 0 || edit.content.length === 0
+  let [begin, finish] = isInsertionOrRemovalFormattingWholeLines
+    ? lineSpan(next, edit.offset, touched)
+    : [edit.offset, touched]
+  const formats = JsoncFormatter.format(next, JsoncRange.make({ offset: begin, length: finish - begin }), {
+    ...formatting,
+    keepLines: false
+  })
+  for (const format of A.reverse(formats)) {
+    next = spliceEdit(next, format)
+    begin = Math.min(begin, format.offset)
+    finish = Math.max(finish, format.offset + format.length) + format.content.length - format.length
+  }
+  return rawEdit(begin, text.length - (next.length - finish) - begin, Str.substring(begin, finish)(next))
+})
+
+const modifyWithFormattingImpl: {
+  (
+    text: string,
+    path: JsoncPath,
+    value: unknown,
+    options: O.Option<JsoncFormattedModifyOptions.Encoded>
+  ): FormattedModify
+  (
+    path: JsoncPath,
+    value: unknown,
+    options: O.Option<JsoncFormattedModifyOptions.Encoded>
+  ): (text: string) => FormattedModify
+} = dual(
+  4,
+  (
+    text: string,
+    path: JsoncPath,
+    value: unknown,
+    options: O.Option<JsoncFormattedModifyOptions.Encoded>
+  ): FormattedModify =>
+    Result.map(placeEdit(text, path, value, options), (placed) =>
+      O.match(placed, {
+        onNone: () => edits(),
+        onSome: (edit) =>
+          options.pipe(
+            O.flatMap((given) => O.fromUndefinedOr(given.formattingOptions)),
+            O.match({
+              onNone: () => edits(edit),
+              onSome: (formatting) => edits(withFormatting(text, edit, formatting))
+            })
+          )
+      })
+    )
+)
+
+/**
+ * Sets, replaces or deletes a value at a path in JSONC text, as byte-minimal
+ * edits that leave comments and formatting elsewhere untouched. Not
+ * instantiable.
+ *
+ * **Example** (Change one value and keep the comment)
+ *
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import { JsoncEdit } from "@beep/jsonc/JsoncEdit"
+ * import { JsoncModifier } from "@beep/jsonc/JsoncModifier"
+ *
+ * const text = '{\n  // dev port\n  "port": 3000\n}'
+ * const edits = Effect.runSync(JsoncModifier.modify(text, ["port"], 8080))
+ *
+ * JsoncEdit.applyAll(text, edits) // => '{\n  // dev port\n  "port": 8080\n}'
+ * ```
+ *
+ * @category services
+ */
+export abstract class JsoncModifier {
+  /**
+   * Compute the edits that set, replace or delete `value` at `path` in `text`.
+   *
+   * **Details**
+   *
+   * Passing `value === undefined` deletes the target property or element,
+   * including its surrounding comma. A missing insertion target appends after
+   * the last property or element, with multi-line values re-indented to the
+   * insertion depth. Line breaks inside a generated value stay `\n`, as
+   * `JSON.stringify` writes them; the configured `eol` applies only to the
+   * line breaks around an inserted entry. The empty path replaces the whole
+   * document.
+   * Fails with {@link JsoncModificationError} on a structural mismatch and
+   * with `JsoncStringifyError` when `value` cannot be serialized.
+   *
+   * **Example** (Insert one member and delete another)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import { JsoncEdit } from "@beep/jsonc/JsoncEdit"
+   * import { JsoncModifier } from "@beep/jsonc/JsoncModifier"
+   *
+   * const text = '{ "port": 3000, "debug": true }'
+   * const inserted = JsoncEdit.applyAll(text, Effect.runSync(JsoncModifier.modify(text, ["host"], "localhost")))
+   *
+   * inserted // => '{ "port": 3000, "debug": true,\n  "host": "localhost" }'
+   * JsoncEdit.applyAll(text, Effect.runSync(JsoncModifier.modify(text, ["debug"], undefined))) // => '{ "port": 3000 }'
+   * ```
+   */
+  static readonly modify: {
+    (text: string, path: JsoncPath, value: unknown, options?: JsoncModifyOptions.Encoded): Modify
+    (path: JsoncPath, value: unknown, options?: JsoncModifyOptions.Encoded): (text: string) => Modify
+  } = dual(
+    (args) => P.isString(args[0]),
+    Effect.fn("JsoncModifier.modify")(function* (
+      text: string,
+      path: JsoncPath,
+      value: unknown,
+      options?: JsoncModifyOptions.Encoded
+    ) {
+      const fmt = O.fromUndefinedOr(options).pipe(
+        O.flatMap((given) => O.fromUndefinedOr(given.formattingOptions)),
+        O.match({
+          onNone: () => JsoncFormattingOptions.make({}),
+          onSome: (formatting) => JsoncFormattingOptions.make(formatting)
+        })
+      )
+      const indentUnit = fmt.insertSpaces ? Str.repeat(fmt.tabSize)(" ") : "\t"
+      const stringifyOptions = JsoncStringifyOptions.make({
+        tabSize: fmt.tabSize,
+        insertSpaces: fmt.insertSpaces
+      })
+      const serialize = (): Effect.Effect<string, JsoncStringifyError> => Jsonc.stringify(value, stringifyOptions)
+      const deleting = P.isUndefined(value)
+
+      if (!A.isReadonlyArrayNonEmpty(path)) {
+        const content = deleting ? Str.empty : yield* serialize()
+        return edits(JsoncEdit.make({ offset: 0, length: text.length, content }))
+      }
+
+      const insertEdit = Effect.fnUntraced(function* (
+        insert: typeof NavigateResult.cases.Insert.Type
+      ): Effect.fn.Return<ReadonlyArray<JsoncEdit>, JsoncStringifyError> {
+        const indent = Str.repeat(insert.depth)(indentUnit)
+        const outdent = Str.repeat(insert.depth - 1)(indentUnit)
+        const reindentLfBreaksToInsertionDepth = Str.replaceAll("\n", `\n${indent}`)
+        const serialize1 = yield* serialize()
+        const serialized = reindentLfBreaksToInsertionDepth(serialize1)
+        const entry = NavigateContainer.is.object(insert.container)
+          ? `${yield* Jsonc.stringify(String(A.lastNonEmpty(path)))}: ${serialized}`
+          : serialized
+        const content = insert.isFirst
+          ? `${fmt.eol}${indent}${entry}${fmt.eol}${outdent}`
+          : `,${fmt.eol}${indent}${entry}`
+        return edits(
+          JsoncEdit.make({
+            offset: insert.at,
+            length: 0,
+            content
+          })
+        )
+      })
+
+      return yield* NavigateResult.match(navigate(text, path), {
+        Mismatch: ({ depth, expected }): Modify =>
+          Effect.fail(
+            JsoncModificationError.make({
+              path,
+              expected,
+              depth
+            })
+          ),
+        NoOp: (): Modify => Effect.succeed(edits()),
+        Located: (located): Modify => {
+          if (!deleting) {
+            return Effect.map(serialize(), (content) =>
+              edits(
+                JsoncEdit.make({
+                  offset: located.valueStart,
+                  length: located.valueEnd - located.valueStart,
+                  content
+                })
+              )
+            )
+          }
+          const [removeStart, removeEnd] = O.match(located.commaBefore, {
+            onSome: (comma): readonly [number, number] => [comma, located.valueEnd],
+            onNone: (): readonly [number, number] => [
+              located.keyStart,
+              O.match(located.commaAfter, { onNone: () => located.valueEnd, onSome: (comma) => comma + 1 })
+            ]
+          })
+          return Effect.succeed(
+            edits(
+              JsoncEdit.make({
+                offset: removeStart,
+                length: removeEnd - removeStart,
+                content: ""
+              })
+            )
+          )
+        },
+        Insert: (insert): Modify => (deleting ? Effect.succeed(edits()) : insertEdit(insert))
+      })
+    })
+  )
+
+  /**
+   * Compute the edit that sets, replaces or deletes the value at `path`, then
+   * formats the lines it touches, as one edit.
+   *
+   * **Details**
+   *
+   * A port of `modify` from Microsoft's `jsonc-parser` 3.3.1, byte for byte:
+   * the value is written as compact JSON and, when `formattingOptions` is
+   * given, the touched lines are formatted with them. Missing parents are
+   * created by wrapping the value; deleting a missing property is a no-op.
+   * Use {@link JsoncModifier.modify} for byte-minimal edits instead.
+   *
+   * **Gotchas**
+   *
+   * One deliberate divergence: deleting the last element of an array ends at
+   * the element. jsonc-parser ends that removal two characters before the
+   * closing bracket, so `[1,2]` becomes `[12]` and a trailing comment is cut.
+   *
+   * **Example** (Replace a nested value)
+   *
+   * ```ts
+   * import * as Result from "effect/Result"
+   * import { JsoncEdit } from "@beep/jsonc/JsoncEdit"
+   * import { JsoncModifier } from "@beep/jsonc/JsoncModifier"
+   *
+   * const text = '{\n  "a": 1 // keep\n}'
+   * const edits = Result.getOrThrow(
+   *   JsoncModifier.modifyWithFormattingResult(text, ["a"], { b: [] }, { formattingOptions: {} })
+   * )
+   *
+   * JsoncEdit.applyAll(text, edits) // => '{\n  "a": {\n    "b": []\n  } // keep\n}'
+   * ```
+   */
+  static readonly modifyWithFormattingResult: {
+    (text: string, path: JsoncPath, value: unknown, options?: JsoncFormattedModifyOptions.Encoded): FormattedModify
+    (path: JsoncPath, value: unknown, options?: JsoncFormattedModifyOptions.Encoded): (text: string) => FormattedModify
+  } = dual(
+    (args) => P.isString(args[0]),
+    (text: string, path: JsoncPath, value: unknown, options?: JsoncFormattedModifyOptions.Encoded): FormattedModify =>
+      modifyWithFormattingImpl(text, path, value, O.fromUndefinedOr(options))
+  )
+
+  /**
+   * Effect twin of {@link JsoncModifier.modifyWithFormattingResult}.
+   *
+   * **Example** (Delete a property)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import { JsoncEdit } from "@beep/jsonc/JsoncEdit"
+   * import { JsoncModifier } from "@beep/jsonc/JsoncModifier"
+   *
+   * const text = '{\n  "a": 1,\n  "b": 2\n}'
+   * const edits = Effect.runSync(JsoncModifier.modifyWithFormatting(text, ["b"], undefined, { formattingOptions: {} }))
+   *
+   * JsoncEdit.applyAll(text, edits) // => '{\n  "a": 1\n}'
+   * ```
+   */
+  static readonly modifyWithFormatting: {
+    (
+      text: string,
+      path: JsoncPath,
+      value: unknown,
+      options?: JsoncFormattedModifyOptions.Encoded
+    ): Effect.Effect<ReadonlyArray<JsoncEdit>, JsoncStringifyError | JsoncModificationError | JsoncPlacementError>
+    (
+      path: JsoncPath,
+      value: unknown,
+      options?: JsoncFormattedModifyOptions.Encoded
+    ): (
+      text: string
+    ) => Effect.Effect<ReadonlyArray<JsoncEdit>, JsoncStringifyError | JsoncModificationError | JsoncPlacementError>
+  } = dual(
+    (args) => P.isString(args[0]),
+    Effect.fn("JsoncModifier.modifyWithFormatting")(
+      (text: string, path: JsoncPath, value: unknown, options?: JsoncFormattedModifyOptions.Encoded) =>
+        Effect.fromResult(modifyWithFormattingImpl(text, path, value, O.fromUndefinedOr(options)))
+    )
+  )
+}

@@ -2,12 +2,22 @@
   "name": "@beep/jsonc",
   "version": "0.0.0",
   "private": true,
-  "description": "JSONC parsing, editing and formatting as Effect schemas and pure functions",
+  "description": "JSONC parsing, editing, formatting and RFC 8785 fingerprinting as Effect schemas and pure functions",
   "license": "MIT",
   "type": "module",
   "sideEffects": [],
   "exports": {
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./ActivityRecord": "./src/ActivityRecord.ts",
+    "./ActivityStart": "./src/ActivityStart.ts",
+    "./Jsonc": "./src/Jsonc.ts",
+    "./JsoncEdit": "./src/JsoncEdit.schema.ts",
+    "./JsoncFingerprint": "./src/JsoncFingerprint.ts",
+    "./JsoncFormatter": "./src/JsoncFormatter.ts",
+    "./JsoncModifier": "./src/JsoncModifier.ts",
+    "./JsoncNode": "./src/JsoncNode.ts",
+    "./JsoncVisitor": "./src/JsoncVisitor.ts",
+    "./Mint": "./src/Mint.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.test.json",
@@ -21,11 +31,15 @@
   },
   "dependencies": {
     "@beep/identity": "workspace:*",
+    "@beep/iri": "workspace:*",
+    "@beep/schema": "workspace:*",
+    "@beep/utils": "workspace:*",
     "effect": "catalog:"
   },
   "devDependencies": {
     "@effect/vitest": "catalog:",
     "@types/node": "catalog:",
+    "jsonc-parser": "3.3.1",
     "vitest": "catalog:"
   },
   "beep": {

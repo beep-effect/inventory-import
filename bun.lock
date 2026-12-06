@@ -685,11 +685,15 @@
       "version": "0.0.0",
       "dependencies": {
         "@beep/identity": "workspace:*",
+        "@beep/iri": "workspace:*",
+        "@beep/schema": "workspace:*",
+        "@beep/utils": "workspace:*",
         "effect": "catalog:",
       },
       "devDependencies": {
         "@effect/vitest": "catalog:",
         "@types/node": "catalog:",
+        "jsonc-parser": "3.3.1",
         "vitest": "catalog:",
       },
     },
