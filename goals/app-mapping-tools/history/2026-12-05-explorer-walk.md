@@ -90,8 +90,22 @@ name a route:
 | Unreached | 13 paths, every one a key of Better Auth's client endpoint table: `/delete-user`, `/passkey/authenticate`, `/passkey/register`, `/revoke-other-sessions`, `/revoke-sessions`, `/sign-out` and seven `/two-factor/*` |
 | Denied | none in this run |
 
-None of the Unreached paths is a page of the app; the three named as reads were visited and showed the fallback, and
-the rest name an action and were not visited (the skill's rule).
+Before the three visits `map routes` listed 16 Unreached paths. All 16 were endpoint keys of the auth client (Better
+Auth) that `bundlePaths` read from the built scripts, and none is a page of the app. Benjamin chose to keep such paths
+as Unreached guesses rather than give them a status of their own; a later walk that finds them in the way may raise
+a "Named only" status. What each turned out to be:
+
+| Path | Visited | What it turned out to be |
+| --- | --- | --- |
+| `/organization/get-full-organization` | yes (s029) | not a page: the client's fallback draws the Import step |
+| `/organization/list-user-teams` | yes (s030) | not a page: the fallback, as above |
+| `/two-factor/get-totp-uri` | yes (s031) | not a page: the fallback, as above |
+| `/delete-user` | no, its name is an action | an auth client endpoint key, not visited |
+| `/passkey/authenticate`, `/passkey/register` | no, action names | auth client endpoint keys, not visited |
+| `/revoke-other-sessions`, `/revoke-sessions` | no, action names | auth client endpoint keys, not visited |
+| `/sign-out` | no, an action name | an auth client endpoint key, not visited |
+| `/two-factor/disable`, `/two-factor/enable`, `/two-factor/generate-backup-codes`, `/two-factor/send-otp` | no, action names | auth client endpoint keys, not visited |
+| `/two-factor/verify-backup-code`, `/two-factor/verify-otp`, `/two-factor/verify-totp` | no, action names | auth client endpoint keys, not visited |
 
 ## What the walk changed in the code
 
@@ -139,6 +153,12 @@ Under `~/data-home/app-map/own-app-explorer/`, outside every repository. SHA-256
 The manifest names `requests.har` (`634588626ae0f52f…`) and an empty `streams.jsonl`; both matched their bytes.
 
 ## Not checked
+
+- The tests in `packages/tooling/tool/app-map/test/StateGraph.test.ts` (eight: normalisation, overlay, tabs and
+  links, route templates, bundle paths, schema generation, the record-and-routes flow, and two kinds of refusal) and
+  the app-map package's typecheck have not run on CI or tbk-worker. Both ran once on this workstation before
+  Benjamin's rule of December 5 that no local test or type-check runs here (8 of 8 passed, typecheck clean); that
+  run is not counted as proof.
 
 - The walk from Codex (December 12).
 - `bun run beep map validate` on the graph: the command is pull request 6's.
