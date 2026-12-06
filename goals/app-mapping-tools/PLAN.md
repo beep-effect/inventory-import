@@ -30,7 +30,7 @@ authorized the browser and local server work required by this goal. Routine vali
 | 13 | The `explorer` skill and `map routes` | 2 | 10 | todo |
 | 14 | Firecrawl's MCP server pinned; the skill's public-site section | 2 | 12 | todo |
 | 15 | Playwright MCP 0.0.86 in its four places | 2 | 11 | done [trial 2](history/trial-2-bunx.md) |
-| 16 | `map components`; trial 5 | 3 | PR 2 merged | doing: built and walked on the own app's preview, [trial 5](history/trial-5-fibers.md#result) answered no; `test/Components.test.ts` has not run on hosted CI |
+| 16 | `map components`; trial 5 | 3 | PR 2 merged | doing: built and walked on the own app's preview, [trial 5](history/trial-5-fibers.md#result) answered no; `test/Components.test.ts` passed once locally (7), not yet on hosted CI |
 | 17 | Clips; design tokens | 3 | 12, 16 | doing: tokens from computed styles in `map components` and `map clip` (ffmpeg, [trial 5](history/trial-5-fibers.md#clips)) built; `test/Clip.test.ts` has not run. Missing: clips from the chosen driver wait on step 10 (trial 1, its Codex runs); dembrandt waits on step 12 (trial 6, whether it asks for a `.map` file), which waits on step 10 |
 | 18 | The record fixture, as GraphQL and as REST | 4 | PR 1b merged | done [#1338](https://github.com/beep-effect/inventory-import/pull/1338), [hosted](https://github.com/beep-effect/inventory-import/actions/runs/47546626740) |
 | 19 | `map introspect` | 4 | 18 | done [#1338](https://github.com/beep-effect/inventory-import/pull/1338), [hosted](https://github.com/beep-effect/inventory-import/actions/runs/47546626740) |

@@ -83,5 +83,6 @@ target's raw folder").
 - Fibers on a signed-in screen: the walk stopped at the signed-out first screen.
 - agent-browser's react tree.
 - A clip of a real interaction from a driver: that waits on trial 1's choice.
-- `test/Components.test.ts` ran once on this workstation (7 passed) before tonight's rule against local test runs;
-  `test/Clip.test.ts` has not run. Neither has run on hosted CI.
+- `test/Components.test.ts` and the package's type-check ran once on this workstation on the final source (7 passed,
+  no type error), before that night's rule against local test runs; `test/Clip.test.ts`, written after, has not run.
+  Neither test file has run on hosted CI.
