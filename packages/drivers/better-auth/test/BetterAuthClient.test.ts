@@ -15,6 +15,7 @@ import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
 import { vi } from "vitest"
 
@@ -44,7 +45,7 @@ describe("Better Auth's browser client requests", () => {
   const credentials = Result.getOrThrow(
     Credentials.decodeResult({ email: "dana@example-works.test", password: "  a-long-password  " })
   )
-  const account = NewAccount.make({ ...credentials, name: "Dana" })
+  const account = NewAccount.make(Struct.assign(credentials, { name: "Dana" }))
 
   it.effect.each([
     {

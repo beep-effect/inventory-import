@@ -13,6 +13,7 @@ import * as Filter from "effect/Filter"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
 import { expectTypeOf } from "vitest"
 
@@ -38,13 +39,15 @@ describe("keepsAnAdmin", () => {
       const member = MemberId.make("mem_target")
       const target = AdminCandidate.make({ memberId: member, role: "admin", linked: true })
       const others = A.map(rows, (row, index) =>
-        AdminCandidate.make({ ...row, memberId: MemberId.make(`mem_${index}`) })
+        AdminCandidate.make(Struct.assign(row, { memberId: MemberId.make(`mem_${index}`) }))
       )
       const members = A.prepend(others, target)
       const after = A.filterMap(
         members,
         Filter.fromPredicateOption((each) =>
-          each.memberId === member ? O.map(next, (role) => AdminCandidate.make({ ...each, role })) : O.some(each)
+          each.memberId === member
+            ? O.map(next, (role) => AdminCandidate.make(Struct.assign(each, { role })))
+            : O.some(each)
         )
       )
       expect(keepsAnAdmin({ members, member, next })).toBe(admins(after) > 0)
