@@ -1183,6 +1183,46 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
   )
 
   it.effect(
+    "a read the page lets go of while capture holds it does not stop the session, and the next call is released",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      string | ReadonlyArray<string> | PlatformError.PlatformError | HttpServerError.ServeError,
+      FileSystem.FileSystem | Path.Path | Scope.Scope | ChildProcessSpawner.ChildProcessSpawner
+    > {
+      const server = yield* recordsServer({ introspection: "Open" })
+      const said = yield* captureSession({
+        origin: server.origin,
+        adjust: (target) => target,
+        drive: Effect.fnUntraced(function* ({ page }: { readonly page: Page }): Effect.fn.Return<string> {
+          // The page aborts the read before its reply comes back, as a screen does when it moves on.
+          const aborted = yield* Effect.promise(() =>
+            page.evaluate((url) => {
+              const controller = new AbortController()
+              setTimeout(() => controller.abort(), 100)
+              return fetch(url, { signal: controller.signal }).then(
+                () => "answered",
+                () => "aborted"
+              )
+            }, server.origin + "/slow")
+          )
+          // The reply arrives after the abort, with no request left to deliver it to.
+          yield* Effect.promise(() => new Promise((resolve) => setTimeout(resolve, 800)))
+          const next = yield* send({
+            page,
+            url: server.origin + "/settings/theme",
+            method: "PUT",
+            body: JSON.stringify({ value: "after-abort" })
+          })
+          return aborted + ", " + next
+        })
+      })
+      expect(said).toBe("aborted, sent 200, running")
+      expect(A.some(server.arrivals, (arrival) => arrival.method === "GET" && arrival.path === "/slow")).toBe(true)
+    }, Effect.scoped),
+    { timeout: 60_000 }
+  )
+
+  it.effect(
     "capture admits a dedicated worker the guard held: its read is recorded, its write refused; a shared worker still ends it",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,

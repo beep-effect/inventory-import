@@ -30,7 +30,8 @@ import type { SessionPace } from "./SessionPace.task.ts"
 import type { Target } from "./Target.schema.ts"
 import { RecordList } from "./Target.schema.ts"
 
-const deadlineMs = 5000
+// A call may wait on the server before it answers: the own app's confirm waits up to 10 s for its stored rows.
+const deadlineMs = 15000
 const bodyLimit = 256 * 1024
 const utf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true })
 const encoder = new TextEncoder()
@@ -349,8 +350,18 @@ const fetchReply = <A, E>({
       )
   )
 
-const fulfill = ({ request, reply }: { readonly request: HeldRequest; readonly reply: HeldReply }) =>
-  request.fulfill(reply).pipe(Effect.mapError(() => "Could not deliver HTTP reply"))
+// A page may let go of a request while capture answers it (a fetch it aborted, a page it left). The browser then has
+// no request to answer, and nothing of it can be sent: the browser releases a held request only on capture's word.
+const fulfill = ({
+  request,
+  reply
+}: {
+  readonly request: HeldRequest
+  readonly reply: HeldReply
+}): Effect.Effect<void, string> =>
+  request
+    .fulfill(reply)
+    .pipe(Effect.ignore({ log: "Debug", message: "The page let go of a request before its reply was delivered" }))
 
 const jsonReply = ({ status, json }: { readonly status: number; readonly json: S.Json }): HeldReply => ({
   status,

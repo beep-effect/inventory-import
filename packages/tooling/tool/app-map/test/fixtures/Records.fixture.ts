@@ -192,6 +192,15 @@ const created = { status: 201 }
 const routes: ReadonlyArray<RestRoute> = [
   { method: "GET", path: /^\/records$/, answer: ({ store }) => HttpServerResponse.json(store.all()) },
   {
+    // A read that answers after a pause, so a page can let go of it while capture holds it.
+    method: "GET",
+    path: /^\/slow$/,
+    answer: ({ store }) =>
+      Effect.promise(() => new Promise((resolve) => setTimeout(resolve, 400))).pipe(
+        Effect.andThen(HttpServerResponse.json(store.all()))
+      )
+  },
+  {
     method: "GET",
     path: /^\/invite-worker\.js$/,
     answer: () => Effect.succeed(HttpServerResponse.text(inviteWorker, { contentType: "application/javascript" }))
