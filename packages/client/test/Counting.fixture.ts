@@ -79,7 +79,9 @@ export class Bump extends Domain.Command("Bump", {
 /** A take would leave the counter below zero: refused, and nothing is recorded. */
 export class BelowZero extends Domain.Rejection("BelowZero", {
   total: S.Int.annotateKey({ description: "The counter's total, which the take would pass" })
-}) {}
+}) {
+  static readonly is = S.is(this)
+}
 
 /** The commands' session: who sends, or `NotSignedIn` when nobody is signed in. Its server half is the test's. */
 export class Signed extends RpcMiddleware.Service<Signed>()("@inventory/client/test/Counting.fixture/Signed", {

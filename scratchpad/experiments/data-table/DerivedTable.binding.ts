@@ -5,22 +5,25 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import type * as AsyncResult from "effect/reactivity/AsyncResult"
-
-import { LiteralKit } from "@beep/schema/LiteralKit"
 import type * as Atom from "effect/reactivity/Atom"
 
 import type * as React from "react"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { PropertyApiName } from "./core/Identifier/Identifier.model.ts"
 import type { PropertyOrdering } from "./core/Ordering/Ordering.model.ts"
 import { $I } from "./internal/identity.ts"
 import type { CellEditKit } from "./primitives/CellEdit.atoms.ts"
 import { alignsRight } from "./primitives/CellFormat.rules.ts"
+import type { CountNoun } from "./primitives/QueryWords.rules.ts"
 import type { ConditionKind } from "./table/Condition.ts"
 import type { Facet } from "./table/Facet.ts"
 import type { Held } from "./table/HoldInPlace.rules.ts"
@@ -32,12 +35,11 @@ import type { TableQuery } from "./table/TableQuery.ts"
 import type { ColumnPin } from "./table/TableView.ts"
 import type { TableView } from "./table/TableView.ts"
 import type { TableSummary } from "./table/Totals.ts"
-import type { CountNoun } from "./primitives/QueryWords.rules.ts"
 
 /**
  * How today's table draws a heading: its menu (`Menu`), the same with its label at the end for a column of numbers
  * (`MenuEnd`), or its label alone for a column it does not sort from its heading (`Label`). A `Label` heading's menu
- * lists Format and Group by alone, where they apply (`headingEntries` in `primitives/HeadingMenu.rules.ts`).
+ * lists Format and Group by alone, where they apply (`headingEntries`).
  *
  * @category models
  */
@@ -51,6 +53,11 @@ export const HeadingMode = LiteralKit(["Menu", "MenuEnd", "Label"]).pipe(
  * @category models
  */
 export type HeadingMode = typeof HeadingMode.Type
+
+/** Encoded heading modes. */
+export declare namespace HeadingMode {
+  export type Encoded = "Menu" | "MenuEnd" | "Label"
+}
 
 /**
  * What the menus read of a column: never its cells.
@@ -149,24 +156,35 @@ export interface TableBinding<Row> extends MenuBinding {
  */
 export const openingOf = <Row>(table: DefinedTable<Row>) => {
   const { definition, metadata } = table
-  const heading = (plain: boolean, numeric: boolean): HeadingMode => plain ? "Label" : numeric ? "MenuEnd" : "Menu"
+  const heading: {
+    (numeric: boolean): (plain: boolean) => HeadingMode
+    (plain: boolean, numeric: boolean): HeadingMode
+  } = dual(2, (plain: boolean, numeric: boolean): HeadingMode => (plain ? "Label" : numeric ? "MenuEnd" : "Menu"))
   const propertyText = (name: string) => {
     const reader = A.findFirst(metadata.ordered, (column) => column.name === name)
-    return (row: Row): string => reader.pipe(O.flatMap(found => found.value(row)), O.filter(P.isString), O.getOrElse(() => ""))
+    // The row's text in the property; a row holding no text there has none to give.
+    return (row: Row): string =>
+      reader.pipe(
+        O.flatMap((found) => found.value(row)),
+        O.match({ onNone: () => "", onSome: (value) => (P.isString(value) ? value : "") })
+      )
   }
   return {
     quickFacets: definition.opening.quickFacets,
-    headings: R.fromEntries(A.map(
-      A.zip(table.columns, definition.columns),
-      ([column, specification]): readonly [string, HeadingMode] => [
+    headings: R.fromEntries(
+      A.map(A.zip(table.columns, definition.columns), ([column, specification]): readonly [string, HeadingMode] => [
         specification.property,
         heading(specification.opening.plainHeading, alignsRight(column.property.definition.dataType))
-      ]
-    )),
+      ])
+    ),
     alwaysShown: definition.opening.alwaysShown,
-    filterKinds: R.fromEntries(A.getSomes(A.map(definition.columns, ({ property, opening }) =>
-      O.map(opening.filterKind, (kind) => [property, kind] as const)
-    ))),
+    filterKinds: R.fromEntries(
+      A.getSomes(
+        A.map(definition.columns, ({ property, opening }) =>
+          O.map(opening.filterKind, (kind) => [property, kind] as const)
+        )
+      )
+    ),
     rangeFilters: definition.opening.rangeFilters,
     defaultOrder: definition.opening.order,
     rowKey: propertyText(metadata.objectType.primaryKey),

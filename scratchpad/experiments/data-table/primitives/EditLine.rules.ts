@@ -5,6 +5,7 @@
  *
  * @packageDocumentation
  */
+
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
@@ -28,13 +29,11 @@ const sameCell = S.toEquivalence(CellAt)
 export const lineAfterStep: {
   (cell: CellAt, message: Message): (line: O.Option<EditLine>) => O.Option<EditLine>
   (line: O.Option<EditLine>, cell: CellAt, message: Message): O.Option<EditLine>
-} = dual(
-  3,
-  (line: O.Option<EditLine>, cell: CellAt, message: Message): O.Option<EditLine> =>
-    (Message.guards.Abandoned(message) || Message.guards.TookStored(message)) &&
-    O.exists(line, (said) => O.exists(said.about, (about) => sameCell(about, cell)))
-      ? O.none()
-      : line
+} = dual(3, (line: O.Option<EditLine>, cell: CellAt, message: Message): O.Option<EditLine> =>
+  (Message.guards.Abandoned(message) || Message.guards.TookStored(message)) &&
+  O.exists(line, (said) => O.exists(said.about, (about) => sameCell(about, cell)))
+    ? O.none()
+    : line
 )
 
 /**
@@ -45,15 +44,17 @@ export const lineAfterStep: {
  *
  * @category formatting
  */
-export const cellWords: {
+export const cellSentence: {
   <Row>(row: Row, value: EditValue): (column: ResolvedColumn<Row>) => O.Option<string>
   <Row>(column: ResolvedColumn<Row>, row: Row, value: EditValue): O.Option<string>
-} = dual(
-  3,
-  <Row>(column: ResolvedColumn<Row>, row: Row, value: EditValue): O.Option<string> =>
-    O.flatMap(O.all({ rule: column.writes, held: heldOf(value) }), ({ rule, held }) =>
-      Result.getSuccess(
-        printFormatted({ tag: column.property.definition.dataType.type, value: held }, rule, rowContext(row, readerSettings()))
+} = dual(3, <Row>(column: ResolvedColumn<Row>, row: Row, value: EditValue): O.Option<string> =>
+  O.flatMap(O.all({ rule: column.writes, held: heldOf(value) }), ({ rule, held }) =>
+    Result.getSuccess(
+      printFormatted(
+        { tag: column.property.definition.dataType.type, value: held },
+        rule,
+        rowContext(row, readerSettings())
       )
     )
+  )
 )

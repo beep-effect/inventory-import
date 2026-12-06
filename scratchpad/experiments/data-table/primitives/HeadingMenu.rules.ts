@@ -5,13 +5,16 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
-import type * as O from "effect/Option"
+import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../internal/identity.ts"
+import type { DataTableColumnHeaderProps, HeadingFormats } from "./DataTableColumnHeader.component.tsx"
 
 /**
  * One entry of a heading's menu, in the order the menu lists them: Sort (today's Asc and Desc), Hide, Format,
@@ -19,7 +22,16 @@ import { $I } from "../internal/identity.ts"
  *
  * @category models
  */
-export const HeadingEntry = LiteralKit(["Sort", "Hide", "Format", "GroupBy", "MoveLeft", "MoveRight", "Pin", "Unpin"]).pipe(
+export const HeadingEntry = LiteralKit([
+  "Sort",
+  "Hide",
+  "Format",
+  "GroupBy",
+  "MoveLeft",
+  "MoveRight",
+  "Pin",
+  "Unpin"
+]).pipe(
   $I.annotate("HeadingEntry", {
     description: "One entry of a heading's menu: Sort, Hide, Format, Group by, Move left, Move right, Pin or Unpin."
   })
@@ -31,6 +43,9 @@ export const HeadingEntry = LiteralKit(["Sort", "Hide", "Format", "GroupBy", "Mo
  * @category models
  */
 export type HeadingEntry = typeof HeadingEntry.Type
+export declare namespace HeadingEntry {
+  export type Encoded = "Sort" | "Hide" | "Format" | "GroupBy" | "MoveLeft" | "MoveRight" | "Pin" | "Unpin"
+}
 
 /**
  * What a heading's menu is decided from: whether today's table shows the heading as a plain label, and what its column
@@ -83,7 +98,7 @@ export declare namespace HeadingFacts {
 }
 
 // A heading today's table shows as a plain label offers only Format and Group by where they apply, never Asc, Desc or
-// Hide, as decisions/2026-12-04-a-plain-heading-gains-a-menu-for-format-and-group.md says.
+// Hide.
 const sorts = (facts: HeadingFacts): boolean => !facts.plain && facts.sortable
 const hides = (facts: HeadingFacts): boolean => !facts.plain && facts.hideable
 
@@ -112,10 +127,8 @@ export const movesWithItsMenu = (facts: HeadingFacts): boolean =>
  *
  * @category predicates
  */
-export const resizable = (heading: {
-  readonly ofTheView: boolean
-  readonly facts: O.Option<HeadingFacts>
-}): boolean => heading.ofTheView
+export const resizable = (heading: { readonly ofTheView: boolean; readonly facts: O.Option<HeadingFacts> }): boolean =>
+  heading.ofTheView
 
 const offered: { readonly [Entry in HeadingEntry]: (facts: HeadingFacts) => boolean } = {
   Sort: sorts,
@@ -135,3 +148,25 @@ const offered: { readonly [Entry in HeadingEntry]: (facts: HeadingFacts) => bool
  */
 export const headingEntries = (facts: HeadingFacts): ReadonlyArray<HeadingEntry> =>
   A.filter(HeadingEntry.literals, (entry) => offered[entry](facts))
+
+export const hasFormats = (formats: HeadingFormats | undefined): formats is HeadingFormats =>
+  P.isNotUndefined(formats) && A.isReadonlyArrayNonEmpty(formats.options)
+
+/**
+ * What a heading offers, read from what it is given: the one place a heading's facts are made, for its menu
+ * (`headingEntries`) and for whether it is sized (`resizable`).
+ *
+ * @category constructors
+ */
+export const headingFactsOf = (props: DataTableColumnHeaderProps): HeadingFacts =>
+  HeadingFacts.make({
+    plain: props.plain === true,
+    sortable: props.canSort,
+    hideable: props.canHide,
+    formats: hasFormats(props.formats),
+    groups: P.isNotUndefined(props.grouping),
+    moveLeft: O.exists(O.fromUndefinedOr(props.moves), (moves) => O.isSome(moves.left)),
+    moveRight: O.exists(O.fromUndefinedOr(props.moves), (moves) => O.isSome(moves.right)),
+    pinnable: O.exists(O.fromUndefinedOr(props.moves), (moves) => O.isSome(moves.pin)),
+    unpinnable: O.exists(O.fromUndefinedOr(props.moves), (moves) => O.isSome(moves.unpin))
+  })

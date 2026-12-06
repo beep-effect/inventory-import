@@ -33,6 +33,7 @@ import * as Alchemy from "alchemy"
 import * as Output from "alchemy/Output"
 import * as Secrets from "alchemy/Secrets"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
 import * as O from "@beep/utils/Option"
 
 import ModelWorker, {
@@ -78,6 +79,15 @@ import {
   stagingCloudflareConfigLayer,
   stagingTokenVariable
 } from "./internal/staging.ts"
+
+const DocumentationHostname = Hostname.pipe(
+  S.check(
+    S.makeFilter((name) => Str.endsWith(".beep-effect.com")(name) && name !== "inventory.beep-effect.com", {
+      expected: "DOCS_PUBLIC_HOSTNAME to be an available subdomain of beep-effect.com"
+    })
+  ),
+  withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema) }))
+)
 
 /**
  * The primary and fallback models for deployed stages. The local Worker configuration uses the same pair.
@@ -486,13 +496,7 @@ export const inventory = Effect.gen(function* () {
   const docsHost = StagePlan.guards.Staging(plan) ? yield* textOf("DOCS_PUBLIC_HOSTNAME") : O.none()
   const docs = yield* docsHost.pipe(
     O.map((hostname) =>
-      S.decodeEffect(
-        Hostname.check(
-          S.makeFilter((name) => Str.endsWith(".beep-effect.com")(name) && name !== "inventory.beep-effect.com", {
-            expected: "DOCS_PUBLIC_HOSTNAME to be an available subdomain of beep-effect.com"
-          })
-        )
-      )(hostname).pipe(
+      DocumentationHostname.decodeEffect(hostname).pipe(
         Effect.flatMap((domain) =>
           Cloudflare.Website.StaticSite("Documentation", {
             cwd: path.resolve(import.meta.dirname, "../../.."),
@@ -561,9 +565,7 @@ export const stackProviders = Layer.mergeAll(Cloudflare.providers(), DomainCloud
   Layer.provideMerge(
     Alchemy.Stage.pipe(
       Effect.map((stage) =>
-        S.is(AuthIntegrationStageName)(stage) || S.is(AuthAccessPlan.fields.stage)(stage)
-          ? Neon.providers()
-          : Layer.empty
+        AuthIntegrationStageName.is(stage) || AuthAccessPlan.isStage(stage) ? Neon.providers() : Layer.empty
       ),
       Layer.unwrap
     )

@@ -12,7 +12,6 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Command from "effect/cli/Command"
 
@@ -108,7 +107,7 @@ describe("documentation laws over the workspace", () => {
       Effect.gen(function* () {
         yield* ledgersCli(["doc-tags", "--list"])
         const result = yield* Effect.result(ledgersCli([]))
-        expect(Result.isFailure(result) && S.is(CheckFailed)(result.failure)).toBe(true)
+        expect(Result.isFailure(result) && CheckFailed.is(result.failure)).toBe(true)
       })
     )
   })
@@ -124,7 +123,7 @@ describe("documentation laws over the workspace", () => {
       },
       Effect.gen(function* () {
         const result = yield* Effect.result(documentationLedgers(aggregate))
-        expect(Result.isFailure(result) && S.is(CheckFailed)(result.failure)).toBe(true)
+        expect(Result.isFailure(result) && CheckFailed.is(result.failure)).toBe(true)
       })
     )
   )
@@ -164,7 +163,7 @@ describe("documentation laws over the workspace", () => {
       packages,
       Effect.gen(function* () {
         const result = yield* Effect.result(documentationFindings({ list: false }))
-        expect(Result.isFailure(result) && S.is(CheckFailed)(result.failure)).toBe(true)
+        expect(Result.isFailure(result) && CheckFailed.is(result.failure)).toBe(true)
       }),
       packageA
     )
@@ -182,7 +181,7 @@ describe("documentation laws over the workspace", () => {
         yield* documentationLedgers(aggregate)
         yield* repo.write(repo.join(repo.root, `${packageB}/.data/docs/doc-blocks.json`), onePlace(secondFile))
         const result = yield* Effect.result(documentationLedgers(aggregate))
-        expect(Result.isFailure(result) && S.is(CheckFailed)(result.failure)).toBe(true)
+        expect(Result.isFailure(result) && CheckFailed.is(result.failure)).toBe(true)
       })
     )
   )
@@ -192,11 +191,11 @@ describe("documentation laws over the workspace", () => {
       { ...packages, [`${packageB}/package.json`]: json({ name: "two" }) },
       Effect.gen(function* () {
         const result = yield* Effect.result(documentationLedgers(aggregate))
-        expect(Result.isFailure(result) && S.is(RepoError)(result.failure) && result.failure.message).toBe(
+        expect(Result.isFailure(result) && RepoError.is(result.failure) && result.failure.message).toBe(
           "missing docs:model in packages/two"
         )
         const publicLaw = yield* Effect.result(documentationLaw("doc-blocks")({ ...local, local: false }))
-        expect(Result.isFailure(publicLaw) && S.is(RepoError)(publicLaw.failure) && publicLaw.failure.message).toBe(
+        expect(Result.isFailure(publicLaw) && RepoError.is(publicLaw.failure) && publicLaw.failure.message).toBe(
           "missing docs:model in packages/two"
         )
       })
@@ -208,7 +207,7 @@ describe("documentation laws over the workspace", () => {
       { ...packages, [`${packageA}/.data/docs/doc-blocks.json`]: json({ files: [], places: [] }) },
       Effect.gen(function* () {
         const result = yield* Effect.result(documentationLedgers(aggregate))
-        expect(Result.isFailure(result) && S.is(RepoError)(result.failure) && result.failure.message).toContain(
+        expect(Result.isFailure(result) && RepoError.is(result.failure) && result.failure.message).toContain(
           "missing documentation artifact packages/two/.data/docs/doc-blocks.json"
         )
       })
@@ -220,7 +219,7 @@ describe("documentation laws over the workspace", () => {
       packages,
       Effect.gen(function* () {
         const result = yield* Effect.result(documentationLaw("doc-blocks")(local))
-        expect(Result.isFailure(result) && S.is(RepoError)(result.failure) && result.failure.message).toContain(
+        expect(Result.isFailure(result) && RepoError.is(result.failure) && result.failure.message).toContain(
           "missing documentation artifact packages/one/.data/docs/model.json"
         )
       }),

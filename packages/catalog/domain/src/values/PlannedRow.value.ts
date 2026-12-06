@@ -10,6 +10,7 @@ import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { Change } from "@inventory/catalog-contract/Import/values/Change.value"
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
@@ -234,7 +235,10 @@ export const PlannedRow = PlannedStatus.mapMembers(() =>
   Tuple.make(PlannedReady, PlannedUpdate, PlannedAlready, PlannedNotImported)
 ).pipe(
   $I.annotate("PlannedRow", { description: "What a confirm does with one item of the file" }),
-  S.toTaggedUnion("status")
+  S.toTaggedUnion("status"),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
 export type PlannedRow = typeof PlannedRow.Type
 export declare namespace PlannedRow {

@@ -22,7 +22,6 @@
   "ignorePatterns": [
     ".agents/**",
     ".codex/**",
-    "scratchpad/**",
     "vendor/**",
     "**/node_modules/**",
     "**/dist/**",

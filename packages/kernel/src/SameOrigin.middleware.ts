@@ -20,6 +20,7 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as HttpApiMiddleware from "effect/http-api/HttpApiMiddleware"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { CrossSiteRequest } from "./AccessError.errors.ts"
 import { $I } from "./internal/identity.ts"
@@ -54,7 +55,10 @@ const WebOrigin = S.String.check(
   S.makeFilter(isWebOrigin, { description: "An http or https origin with no credentials, path, query or fragment" })
 ).pipe($I.annotate("WebOrigin", { description: "An Origin header as a browser writes it for a web page" }))
 const SaidOrigin = S.Union([OpaqueOrigin, WebOrigin]).pipe(
-  $I.annotate("SaidOrigin", { description: "An Origin header a browser could have sent" })
+  $I.annotate("SaidOrigin", { description: "An Origin header a browser could have sent" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
 /** What a log writes in place of a header no browser would send: the sender wrote it, so it is never copied. */
 const unreadable = "unreadable"
@@ -83,7 +87,9 @@ class ComparedSource extends S.Opaque<ComparedSource, { readonly brand: unique s
       description: "Only the request fields used for the same-origin decision, canonicalized for comparison"
     })
   )
-) {}
+) {
+  static readonly decodeOption = S.decodeOption(this)
+}
 
 /**
  * What the cross-site rule reads from one request
@@ -132,10 +138,10 @@ export class RequestSource extends S.Opaque<RequestSource, { readonly brand: uni
    */
   static readonly allows = (source: Pick<RequestSource, "method" | "fetchSite" | "origin" | "own">): boolean =>
     // A source that somehow fails to decode is refused: O.exists returns false for None.
-    O.exists(S.decodeOption(ComparedSource)(source), (compared) => {
-      if (S.is(ReadMethod)(compared.method)) return true
+    O.exists(ComparedSource.decodeOption(source), (compared) => {
+      if (ReadMethod.is(compared.method)) return true
       return compared.fetchSite.pipe(
-        O.map(S.is(OwnFetchSite)),
+        O.map(OwnFetchSite.is),
         O.orElse(() => O.map(compared.origin, (origin) => A.contains(compared.own, origin))),
         O.match({ onNone: () => true, onSome: identity })
       )
@@ -151,9 +157,13 @@ export class RequestSource extends S.Opaque<RequestSource, { readonly brand: uni
     source: Pick<RequestSource, "fetchSite" | "origin">
   ): { readonly "http.origin"?: string; readonly "http.sec_fetch_site"?: string } =>
     R.getSomes({
-      "http.origin": O.map(source.origin, (raw) => (S.is(SaidOrigin)(raw) ? raw : unreadable)),
-      "http.sec_fetch_site": O.map(source.fetchSite, (raw) => (S.is(FetchSite)(raw) ? raw : unreadable))
+      "http.origin": O.map(source.origin, (raw) => (SaidOrigin.is(raw) ? raw : unreadable)),
+      "http.sec_fetch_site": O.map(source.fetchSite, (raw) => (FetchSite.is(raw) ? raw : unreadable))
     })
+
+  static readonly decodeEffect = S.decodeEffect(this)
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
+  static readonly encodeEffect = S.encodeEffect(this)
 }
 
 export declare namespace RequestSource {

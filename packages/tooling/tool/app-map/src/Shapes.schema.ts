@@ -9,6 +9,8 @@
 import * as S from "effect/Schema"
 import * as CliError from "effect/cli/CliError"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "./internal/identity.ts"
 
 const text = S.NonEmptyString
@@ -54,7 +56,9 @@ export class HarExchange extends S.Opaque<HarExchange, { readonly brand: unique 
       content: HarBody.pipe(S.annotateKey({ description: "Body of the response" }))
     }).pipe(S.annotateKey({ description: "The response as received" }))
   }).pipe($I.annotate("HarExchange", { description: "One request and its response as an HTTP archive records them" }))
-) {}
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(HarExchange)
+}
 
 /**
  * The JSON Schema construct the printer has no Effect Schema for
@@ -177,7 +181,11 @@ export class ShapesReport extends S.Opaque<ShapesReport, { readonly brand: uniqu
       S.OptionFromOptionalKey
     )
   }).pipe($I.annotate("ShapesReport", { description: "What map shapes wrote for one capture" }))
-) {}
+) {
+  static readonly FromJson = S.fromJsonString(ShapesReport).pipe(
+    withStatics((codec) => ({ encodeEffect: S.encodeEffect(codec) }))
+  )
+}
 
 export declare namespace HarBody {
   /**

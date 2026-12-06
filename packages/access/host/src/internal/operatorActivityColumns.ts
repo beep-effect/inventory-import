@@ -9,15 +9,15 @@
  *
  * @category constructors
  */
-export const operatorActivityFields = <Id, Required, Instant>(
-  text: (name: string) => { readonly primaryKey: () => Id; readonly notNull: () => Required },
-  createdAt: Instant
-) => ({
-  id: text("id").primaryKey(),
-  operatorId: text("operatorId").notNull(),
-  operatorName: text("operatorName").notNull(),
-  memberId: text("memberId").notNull(),
-  memberName: text("memberName").notNull(),
-  action: text("action").notNull(),
-  createdAt
+export const operatorActivityFields = <Id, Required, Instant>(input: {
+  readonly text: (name: string) => { readonly primaryKey: () => Id; readonly notNull: () => Required }
+  readonly createdAt: Instant
+}) => ({
+  id: input.text("id").primaryKey(),
+  operatorId: input.text("operatorId").notNull(),
+  operatorName: input.text("operatorName").notNull(),
+  memberId: input.text("memberId").notNull(),
+  memberName: input.text("memberName").notNull(),
+  action: input.text("action").notNull(),
+  createdAt: input.createdAt
 })

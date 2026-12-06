@@ -54,7 +54,9 @@ export class Event extends Domain.Event(
   $I.named("ActCounted", {
     description: "One act on one row was taken: what the row now holds, whose it is, and who acted"
   })
-) {}
+) {
+  static readonly is = S.is(this)
+}
 
 export declare namespace Event {
   /**

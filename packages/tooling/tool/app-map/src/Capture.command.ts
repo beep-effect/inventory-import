@@ -18,6 +18,7 @@ import * as Flag from "effect/cli/Flag"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { examplesAt } from "@beep/cli-help/Mount"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { CaptureFinalizerDefect } from "./Capture.errors.ts"
 import { installCaptureHttp } from "./CaptureHttp.task.ts"
@@ -46,9 +47,7 @@ const checkOwner = Command.make(
     const stdio = yield* Stdio.Stdio
     const targetDirectory = paths.dirname(paths.resolve(target))
     const text = yield* fs.readFileString(target)
-    const policy = yield* S.decodeEffect(S.fromJsonString(Target))(text).pipe(
-      Effect.mapError(() => "Invalid target file.")
-    )
+    const policy = yield* Target.FromJson.decodeEffect(text).pipe(Effect.mapError(() => "Invalid target file."))
     const raw = yield* Effect.acquireRelease(makeRawFolder({ raw: policy.folders.raw, targetDirectory }), (dir) =>
       fs
         .remove(dir, { recursive: true })
@@ -72,13 +71,13 @@ const checkOwner = Command.make(
   })
 )
 
-const captureReceipt = S.fromJsonString(
+const CaptureReceiptFromJson = S.fromJsonString(
   S.Struct({
     sessionCheck: S.NonEmptyString,
     refusals: S.NonEmptyString,
     manifest: S.NonEmptyString
   })
-)
+).pipe(withStatics((codec) => ({ encodeEffect: S.encodeEffect(codec) })))
 
 /** Record the verified browser session under the target owner.
  * @category programs
@@ -103,9 +102,7 @@ export const captureCommand = Command.make(
     const paths = yield* Path.Path
     const stdio = yield* Stdio.Stdio
     const config = yield* fs.readFileString(target)
-    const policy = yield* S.decodeEffect(S.fromJsonString(Target))(config).pipe(
-      Effect.mapError(() => "Invalid target file.")
-    )
+    const policy = yield* Target.FromJson.decodeEffect(config).pipe(Effect.mapError(() => "Invalid target file."))
     const run = yield* captureSession({
       target: policy,
       targetDirectory: paths.dirname(paths.resolve(target)),
@@ -115,7 +112,7 @@ export const captureCommand = Command.make(
     })
     const [archive] = run.result.files
     if (archive === undefined) return yield* Effect.fail("The capture produced no archive")
-    const receipt = yield* S.encodeEffect(captureReceipt)({
+    const receipt = yield* CaptureReceiptFromJson.encodeEffect({
       sessionCheck: run.receipt,
       refusals: paths.join(paths.dirname(run.receipt), "refusals.json"),
       manifest: paths.join(paths.dirname(archive.path), "manifest.json")

@@ -173,6 +173,9 @@ export class Activity extends Model.Class<Activity>($I.id("Activity"))(
 ) {
   /** Keep the public title of the audit-trail item when the model identifier changes. */
   static override readonly json = super.json.annotate({ title: "Activity.json" })
+
+  static readonly decodeEffect = S.decodeEffect(this)
+  static readonly encodeEffect = S.encodeEffect(this)
 }
 
 /**

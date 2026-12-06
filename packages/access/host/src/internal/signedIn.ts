@@ -14,6 +14,7 @@ import * as SchemaGetter from "effect/SchemaGetter"
 
 import type { BetterAuthShape } from "@beep/better-auth/BetterAuth"
 import { AuthSession } from "@beep/better-auth/BetterAuthSession"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { SignedInUser } from "@inventory/access-domain/Session/values/SignedInUser.value"
 import { OrganizationId, UserId } from "@inventory/kernel/Ids"
@@ -42,7 +43,10 @@ export const SignedInUserFromAuthSession = S.toType(AuthSession).pipe(
     ),
     encode: SchemaGetter.forbidden(() => "a signed-in user is never written back as a Better Auth session")
   }),
-  $I.annotate("SignedInUserFromAuthSession", { description: "The signed-in user a Better Auth session names" })
+  $I.annotate("SignedInUserFromAuthSession", { description: "The signed-in user a Better Auth session names" }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema)
+  }))
 )
 
 export type SignedInUserFromAuthSession = typeof SignedInUserFromAuthSession.Type
@@ -64,7 +68,7 @@ export declare namespace SignedInUserFromAuthSession {
  */
 export const signedIn = (session: O.Option<AuthSession>): Effect.Effect<O.Option<SignedInUser>> =>
   session.pipe(
-    O.map(S.decodeEffect(SignedInUserFromAuthSession)),
+    O.map(SignedInUserFromAuthSession.decodeEffect),
     Effect.transposeOption,
     Effect.catchTag("SchemaError", () =>
       Effect.die(Invariant.make({ message: "a decoded Better Auth session did not read as a signed-in user" }))

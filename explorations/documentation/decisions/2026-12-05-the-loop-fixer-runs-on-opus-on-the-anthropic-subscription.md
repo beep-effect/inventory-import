@@ -4,6 +4,8 @@ title: "The loop's fixer runs on Claude Opus 5.5 on the Anthropic subscription"
 date: 2026-12-05
 state: answered
 decides: goals/doc-loop
+governs:
+  - packages/tooling/tool/cli/src/commands/Docs/DocLoopFix.task.ts
 chose: benjamin
 asked: dialog
 options:
