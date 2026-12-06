@@ -10,6 +10,7 @@ import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as Struct from "effect/Struct"
 
 import * as Filter from "../core/Filter/index.ts"
 import type { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
@@ -139,10 +140,11 @@ export const resolveWithin: {
   O.match(withinFilter(query, metadata, today, O.none()), {
     onNone: () => query,
     onSome: (ranges) =>
-      TableQuery.make({
-        ...query,
-        where: query.where.pipe(O.toArray, A.append(ranges), Filter.every, O.some),
-        within: []
-      })
+      TableQuery.make(
+        Struct.assign(query, {
+          where: query.where.pipe(O.toArray, A.append(ranges), Filter.every, O.some),
+          within: []
+        })
+      )
   })
 )

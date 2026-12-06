@@ -27,6 +27,7 @@ import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import * as oxigraph from "oxigraph"
 
@@ -537,7 +538,7 @@ describe("gate 8, the must-fail cases of CQ-P06", () => {
       const n = yield* names
       const rows = yield* Member.Collection.decodeUnknownEffect(threadRows)
       const changed = A.map(rows, (row) =>
-        row.id === "test_RaviWorks" ? Member.make({ ...row, role: "editor" }) : row
+        row.id === "test_RaviWorks" ? Member.make(Struct.assign(row, { role: "editor" } as const)) : row
       )
       expect(A.map(rows, (row) => row.role)).toStrictEqual(["admin", "viewer"])
       expect(A.map(changed, (row) => row.role)).toStrictEqual(["editor", "viewer"])

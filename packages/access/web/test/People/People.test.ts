@@ -7,6 +7,7 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as Struct from "effect/Struct"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as HttpBody from "effect/http/HttpBody"
 import * as HttpClient from "effect/http/HttpClient"
@@ -67,8 +68,8 @@ const sam = Person.make({
   role: "viewer",
   joinedAt: O.none()
 })
-const reconciledSam = Person.make({ ...sam, name: "Samuel Okafor" })
-const danaAsEditor = Person.make({ ...dana, role: "editor" })
+const reconciledSam = Person.make(Struct.assign(sam, { name: "Samuel Okafor" }))
+const danaAsEditor = Person.make(Struct.assign(dana, { role: "editor" } as const))
 const admin = Member.make({
   id: dana.memberId,
   name: DisplayName.make(dana.name),
@@ -229,8 +230,10 @@ it.effect.each([
     readonly canEdit: boolean
   }): Effect.fn.Return<void, S.SchemaError, Scope.Scope> {
     table.mockClear()
-    const actor = Member.make({ ...admin, role })
-    const withoutEmail = Person.make({ ...sam, memberId: MemberId.make("mem_lee"), name: "Lee", email: O.none() })
+    const actor = Member.make(Struct.assign(admin, { role }))
+    const withoutEmail = Person.make(
+      Struct.assign(sam, { memberId: MemberId.make("mem_lee"), name: "Lee", email: O.none() })
+    )
     const body = yield* Person.Collection.JsonValue.encodeEffect([sam, dana, withoutEmail])
     const arrived = yield* Deferred.make<string>()
     const answer = yield* Deferred.make<Response>()

@@ -12,6 +12,7 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { UnknownValue } from "@beep/schema/Wire"
 import { Vocabulary } from "@beep/vocabulary/Model"
@@ -62,7 +63,7 @@ describe("public vocabulary index", () => {
       const index = yield* publicIndex
       const json = yield* Taxonomy.FromJson.encodeEffect(index)
       const published = yield* UnknownValue.FromJson.decodeEffect(json)
-      expect(published).toEqual({ ...index, version: vocabulary.version })
+      expect(published).toEqual(Struct.assign(index, { version: vocabulary.version }))
       expect(R.keys(index)).toEqual(["version", "terms"])
 
       const ids = A.map(index.terms, (term) => term.id)

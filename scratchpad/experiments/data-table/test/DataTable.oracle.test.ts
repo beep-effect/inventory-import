@@ -14,6 +14,7 @@ import * as Result from "effect/Result"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import type * as RpcClientError from "effect/rpc/RpcClientError"
 
 import type { Internals } from "@alchemy.run/domain/Model"
@@ -107,7 +108,7 @@ const oracle: ReadonlyArray<readonly [string, TableQuery, Expected]> = [
   ],
   [
     "Q5b names starting with steel, sorted",
-    TableQuery.make({ ...where(Filter.startsWith("name", "steel")), orderBy: [key("name", "Asc")] }),
+    TableQuery.make(Struct.assign(where(Filter.startsWith("name", "steel")), { orderBy: [key("name", "Asc")] })),
     { count: 11, first: ["MAS-4587", "NNW-7155", "CHM-1251"], last: "GCV-0767" }
   ],
   [
@@ -122,7 +123,9 @@ const oracle: ReadonlyArray<readonly [string, TableQuery, Expected]> = [
   ],
   [
     "Q7s Supplies and under 500, by quantity",
-    TableQuery.make({ ...where(Filter.every([supplies, underFiveHundred])), orderBy: [key("quantityOnHand", "Asc")] }),
+    TableQuery.make(
+      Struct.assign(where(Filter.every([supplies, underFiveHundred])), { orderBy: [key("quantityOnHand", "Asc")] })
+    ),
     { count: 13, first: ["RTN-7687", "KVV-6957", "APR-9544"], last: "TFT-7337" }
   ],
   [

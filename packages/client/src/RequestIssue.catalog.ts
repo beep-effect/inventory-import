@@ -13,6 +13,7 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import type { Book } from "@beep/locale/Catalog"
 import * as English from "@beep/locale/English"
@@ -434,5 +435,5 @@ export const sayLocatedIssue: {
    */
   (issue: LocatedIssue, fields: Readonly<Record<string, string>>): string
 } = dual(2, (issue: LocatedIssue, fields: Readonly<Record<string, string>>): string =>
-  locatedIssueFor(English.words)({ ...issue, fields })
+  locatedIssueFor(English.words)(Struct.assign(issue, { fields }))
 )

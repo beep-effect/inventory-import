@@ -12,6 +12,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import {
@@ -59,7 +60,9 @@ describe("a row's below text", () => {
   it.effect(
     "reads both history sentinels and writes back the current one",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const level = Level.make({ ...noLevel, change: 4, by: "Dana", step: "row-7", madeOn: 2, label: "Typed" })
+      const level = Level.make(
+        Struct.assign(noLevel, { change: 4, by: "Dana", step: "row-7", madeOn: 2, label: "Typed" })
+      )
       const sealed = seal({ level, below: "" })
       const sealedLetGo = seal({ level: letGo, below: CUT })
       const asserts = new TestSchema.Asserts(BelowStateFromText)
@@ -88,7 +91,7 @@ describe("a row's below text", () => {
     expect(SealedHistoryText.decodeUnknownOption(history(""))).toEqual(O.some(history("")))
     const flags = (text: string): string =>
       seal({
-        level: Level.make({ ...noLevel, flags: text, flagsSize: text.length }),
+        level: Level.make(Struct.assign(noLevel, { flags: text, flagsSize: text.length })),
         below: ""
       })
     expect(SealedHistoryText.decodeUnknownOption(flags("cut"))).toEqual(O.some(flags("cut")))
@@ -131,39 +134,38 @@ describe("what lies under a row's decision", () => {
   it.effect(
     "reads noLevel as nothing, letGo as a level let go and a level from change 1 as kept, and writes back the same fields",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const level = Level.make({
-        ...noLevel,
-        change: 4,
-        by: "Dana",
-        step: "row-7",
-        madeOn: 2,
-        label: "Typed",
-        bySize: 4
-      })
-      const kept = KeptLevel.make({ ...level })
+      const level = Level.make(
+        Struct.assign(noLevel, {
+          change: 4,
+          by: "Dana",
+          step: "row-7",
+          madeOn: 2,
+          label: "Typed",
+          bySize: 4
+        })
+      )
+      const kept = KeptLevel.make(Struct.assign(level, {}))
       const asserts = new TestSchema.Asserts(LevelStateFromLevel)
       const decoding = asserts.decoding()
-      yield* decoding.succeedEffect({ ...noLevel }, NoLevel.make({}))
-      yield* decoding.succeedEffect({ ...letGo }, LetGo.make({}))
-      yield* decoding.succeedEffect({ ...level }, kept)
+      yield* decoding.succeedEffect(Struct.assign(noLevel, {}), NoLevel.make({}))
+      yield* decoding.succeedEffect(Struct.assign(letGo, {}), LetGo.make({}))
+      yield* decoding.succeedEffect(Struct.assign(level, {}), kept)
       const encoding = asserts.encoding()
-      yield* encoding.succeedEffect(NoLevel.make({}), { ...noLevel })
-      yield* encoding.succeedEffect(LetGo.make({}), { ...letGo })
-      yield* encoding.succeedEffect(kept, { ...level })
+      yield* encoding.succeedEffect(NoLevel.make({}), Struct.assign(noLevel, {}))
+      yield* encoding.succeedEffect(LetGo.make({}), Struct.assign(letGo, {}))
+      yield* encoding.succeedEffect(kept, Struct.assign(level, {}))
     })
   )
 
   it("refuses a change of 0 or -1 with texts and a change below -1, and generates only states it reads", () => {
-    assertNone(LevelStateFromLevel.decodeOption({ ...noLevel, by: "Dana", bySize: 4 }))
-    assertNone(LevelStateFromLevel.decodeOption({ ...letGo, label: "Typed", labelSize: 5 }))
-    assertNone(LevelStateFromLevel.decodeOption({ ...noLevel, change: -2 }))
+    assertNone(LevelStateFromLevel.decodeOption(Struct.assign(noLevel, { by: "Dana", bySize: 4 })))
+    assertNone(LevelStateFromLevel.decodeOption(Struct.assign(letGo, { label: "Typed", labelSize: 5 })))
+    assertNone(LevelStateFromLevel.decodeOption(Struct.assign(noLevel, { change: -2 })))
     new TestSchema.Asserts(LevelState).arbitrary().verifyGeneration()
     const words = LevelState.match({ None: () => "none", LetGo: () => "let go", Kept: ({ change }) => `${change}` })
-    expect(A.map([NoLevel.make({}), LetGo.make({}), KeptLevel.make({ ...noLevel, change: 3 })], words)).toEqual([
-      "none",
-      "let go",
-      "3"
-    ])
+    expect(
+      A.map([NoLevel.make({}), LetGo.make({}), KeptLevel.make(Struct.assign(noLevel, { change: 3 }))], words)
+    ).toEqual(["none", "let go", "3"])
   })
 })
 
