@@ -7,18 +7,15 @@
  */
 
 import { useAtom, useAtomValue } from "@effect/atom-react"
-import * as BigDecimal from "effect/BigDecimal"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
-import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { PlusCircle, XCircle } from "lucide-react"
 import * as React from "react"
 
-import * as English from "@beep/locale/English"
-import { NumberOptions } from "@beep/locale/Formatters"
+import type { LocaleTag } from "@beep/locale/LocaleTag"
 
 import { Button } from "@inventory/ui/components/button"
 import { oneTimer } from "@inventory/ui/components/data-table/data-table-state"
@@ -31,6 +28,7 @@ import { Slider } from "@inventory/ui/components/slider"
 
 import { boundsDraftOf, facetedRangeOf } from "./DataTableSliderFilter.atoms.ts"
 import {
+  boundText,
   boxText,
   chosenRange,
   getRangeFilterBounds,
@@ -38,24 +36,10 @@ import {
   getValidRangeFilterBounds,
   sliderSpan
 } from "./RangeFilter.rules.ts"
-import type { Says } from "./Said.rules.ts"
-import { saidOf } from "./Said.rules.ts"
 import { BoundsDraft, RangeBoxText } from "./values/BoundsDraft.value.ts"
 import { KeptBounds } from "./values/KeptBounds.value.ts"
 
 const INVALID_RING_DELAY_MS = 500
-
-// A bound as the boxes show it: two decimals at most.
-const twoDecimals = NumberOptions.make({ maximumFractionDigits: O.some(2) })
-
-// A bound in words with two decimals at most, else as written.
-const inTwoDecimals: Says = {
-  words: O.some((value) =>
-    P.isNumber(value)
-      ? BigDecimal.fromNumber(value).pipe(O.flatMap((amount) => English.formatters.number(amount, twoDecimals)))
-      : O.none()
-  )
-}
 
 // The slider's two ends, as it hands them over.
 const readSliderEnds = S.decodeUnknownOption(S.Tuple([S.Finite, S.Finite]))
@@ -67,6 +51,8 @@ const readSliderEnds = S.decodeUnknownOption(S.Tuple([S.Finite, S.Finite]))
  */
 export interface DataTableSliderFilterProps {
   readonly title: string
+  /** The reader's language as an Intl locale: the bounds read in its words. */
+  readonly locale: LocaleTag
   /** The column's unit, said after the range and in the heading ("Qty on hand (EA)"). */
   readonly unit: O.Option<string>
   /** The column's lowest and highest value under the other filters (its facet's bounds); none when no row has one. */
@@ -89,6 +75,7 @@ export interface DataTableSliderFilterProps {
  */
 export const DataTableSliderFilter = ({
   title,
+  locale,
   unit: unitOption,
   bounds,
   value,
@@ -139,7 +126,7 @@ export const DataTableSliderFilter = ({
   }
 
   function formatValue(amount: number) {
-    return saidOf(inTwoDecimals, amount).text
+    return boundText(amount, locale)
   }
 
   function setRangeFilter(ends: readonly [O.Option<number>, O.Option<number>]) {

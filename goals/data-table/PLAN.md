@@ -25,8 +25,6 @@ each from `main` as it then is and naming `goals/data-table`. Status is `todo`, 
 
 - Nothing open before step 1. The packages are `@beep/table-schema` and `@inventory/data-table`
   ([decision](../../explorations/data-table/decisions/2026-12-05-the-packages-are-table-schema-and-data-table.md)).
-- Step 3, for Benjamin: which language the slider filter's bounds are written in (see "Step 3: after the four
-  answers").
 
 ## Step 1: what moved and what stayed
 
@@ -216,8 +214,10 @@ outlined.
 Behaviour checked against the decisions: the counted words were English only before the move and are still; money
 shows 2 to 4 decimals as before ("$26.99"); the en-GB case was one expectation in the range filter's test, not a
 test, and en-GB is not a language the app offers. Number edge cases differ through `@beep/locale` (-0 reads "0";
-a float of more than 20 decimals shows them). The slider filter's bounds were written in the browser's language and
-are now in English; the law refuses the browser's language, so which one is Benjamin's (Open).
+a float of more than 20 decimals shows them). The slider filter's bounds were written in the browser's language
+and are now in the reader's chosen language, through the reader's `Formatters`, two decimals at most
+([decision](../../explorations/data-table/decisions/2026-12-05-the-sliders-bounds-are-written-in-the-readers-language.md)):
+`boundText` in `RangeFilter.rules.ts`, tested in English and Spanish, and the slider takes a `locale`.
 
 The tests: the experiment's 973 became 687; per file, every moved test file declares as many tests in the package as
 it did in the experiment (213 declarations in 30 files: 207 moved, 6 added for the grid role, the search and the

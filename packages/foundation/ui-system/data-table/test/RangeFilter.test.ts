@@ -4,6 +4,7 @@ import * as O from "effect/Option"
 import { readerTags } from "@beep/locale/LocaleTag"
 
 import {
+  boundText,
   dateOfDay,
   dayOfDate,
   daysLabel,
@@ -50,6 +51,15 @@ describe("the slider's rules", () => {
       getValidRangeFilterBounds(["1e", ""], {}),
       getValidRangeFilterBounds(["", "7"], {})
     ]).toEqual([O.some([O.some(10), O.some(500)]), O.none(), O.none(), O.none(), O.some([O.none(), O.some(7)])])
+  })
+
+  it("writes a bound in the reader's language, two decimals at most", () => {
+    expect([
+      boundText(12_500.5, readerTags.english),
+      boundText(12_500.5, readerTags.spanish),
+      boundText(4.567, readerTags.english),
+      boundText(4.567, readerTags.spanish)
+    ]).toEqual(["12,500.5", "12.500,5", "4.57", "4,57"])
   })
 })
 

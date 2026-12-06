@@ -237,12 +237,14 @@ const RangeSlider = (props: { readonly table: MenuBinding; readonly column: Menu
   const query = useAtomValue(props.table.query)
   const setQuery = useAtomSet(props.table.query)
   const property = PropertyApiName.make(props.column.property.name)
+  const locale = useAtomValue(readerLocale)
   const bounds = O.flatMap(boundsOf(useFacets(props.table), property), (facet) =>
     O.flatMap(facet.min, (min) => O.map(facet.max, (max) => [Number(min), Number(max)] as const))
   )
   return (
     <DataTableSliderFilter
       title={props.column.label}
+      locale={locale}
       unit={O.none()}
       bounds={bounds}
       value={O.map(rangeChosen(query, property), ([from, to]) => [Number(from), Number(to)] as const)}

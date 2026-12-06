@@ -7,19 +7,27 @@
  */
 
 import * as A from "effect/Array"
+import * as BigDecimal from "effect/BigDecimal"
 import * as DateTime from "effect/DateTime"
 import { dual, pipe } from "effect/Function"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import * as Formatters from "@beep/locale/Formatters"
 import type { LocaleTag } from "@beep/locale/LocaleTag"
+import { Reader } from "@beep/locale/Reader"
 
+import { saidOf } from "./Said.rules.ts"
 import { isBlankText } from "./Text.rules.ts"
 import { RangeBoxText } from "./values/BoundsDraft.value.ts"
 
 const CALENDAR_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/
+
+// A bound as the slider says it: two decimals at most.
+const twoDecimals = Formatters.NumberOptions.make({ maximumFractionDigits: O.some(2) })
 
 // A day's text matched as its whole, its year, month and day, each read as a number.
 const readDayParts = S.decodeUnknownOption(S.Tuple([S.Unknown, S.Finite, S.Finite, S.Finite]))
@@ -234,6 +242,54 @@ export const boxText: {
 } = dual(2, (box: RangeBoxText, held: string): string =>
   RangeBoxText.match(box, { Typed: ({ text }) => text, Settled: () => held })
 )
+
+/**
+ * A bound of the slider as its words say it: in the reader's language, two decimals at most, and as written where no
+ * number reads it.
+ *
+ * @category formatting
+ */
+export const boundText: {
+  /**
+   * Data-last: the reader's language first, for a pipe from the bound.
+   *
+   * **Example** (A Spanish reader's thousands)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import { readerTags } from "@beep/locale/LocaleTag"
+   * import { boundText } from "@inventory/data-table/RangeFilter.rules"
+   *
+   * pipe(12_500.5, boundText(readerTags.spanish)) // => "12.500,5"
+   * ```
+   */
+  (locale: LocaleTag): (amount: number) => string
+  /**
+   * Data-first: the bound and the reader's language.
+   *
+   * **Example** (An English reader's two decimals)
+   *
+   * ```ts
+   * import { readerTags } from "@beep/locale/LocaleTag"
+   * import { boundText } from "@inventory/data-table/RangeFilter.rules"
+   *
+   * boundText(4.567, readerTags.english) // => "4.57"
+   * ```
+   */
+  (amount: number, locale: LocaleTag): string
+} = dual(2, (amount: number, locale: LocaleTag): string => {
+  const formatters = Formatters.make(Reader.make({ tag: locale, zone: DateTime.zoneMakeNamedUnsafe("UTC") }))
+  return saidOf(
+    {
+      words: O.some((value) =>
+        P.isNumber(value)
+          ? BigDecimal.fromNumber(value).pipe(O.flatMap((bound) => formatters.number(bound, twoDecimals)))
+          : O.none()
+      )
+    },
+    amount
+  ).text
+})
 
 /**
  * The range a slider filter chooses from two ends over the span the slider is drawn over: an end left empty is the
