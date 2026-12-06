@@ -217,6 +217,7 @@ const Stored = S.fromJsonString(
     decodeOption: S.decodeOption(schema)
   }))
 )
+type Stored = typeof Stored.Type
 
 // Every link of a record, with the file it is written in.
 const linksOf = (api: DocApi.Encoded): ReadonlyArray<readonly [string, DocLink.Encoded]> =>
@@ -410,7 +411,7 @@ const storedModel = Effect.fnUntraced(function* ({
 }: {
   readonly path: string
   readonly hash: string
-}): Effect.fn.Return<O.Option<typeof Stored.Type>, RepoError, Repo> {
+}): Effect.fn.Return<O.Option<Stored>, RepoError, Repo> {
   const repo = yield* Repo
   const written = (yield* repo.exists(path)) ? yield* Effect.asSome(repo.text(path)) : O.none<string>()
   return written.pipe(
@@ -425,7 +426,7 @@ const writeTargets = Effect.fnUntraced(function* ({
   encoded
 }: {
   readonly target: ModelTarget
-  readonly encoded: typeof DocModel.Encoded
+  readonly encoded: DocModel.Encoded
 }): Effect.fn.Return<void, RepoError, Repo> {
   if (!target.local || O.isNone(target.one)) return
   const repo = yield* Repo
@@ -445,7 +446,7 @@ const writeTargets = Effect.fnUntraced(function* ({
 })
 
 /** The links a model's records and modules write, see-tags and signatures included. */
-const linkCount = (encoded: typeof DocModel.Encoded): number =>
+const linkCount = (encoded: DocModel.Encoded): number =>
   A.length(A.flatMap(encoded.apis, linksOf)) +
   A.reduce(
     encoded.modules,
