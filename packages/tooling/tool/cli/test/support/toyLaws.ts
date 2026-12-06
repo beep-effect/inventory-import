@@ -78,15 +78,15 @@ export const exportsLaw = toyLaw(
   )
 )
 
-/** A fix that stops: the edit it makes runs backwards, which `SpanEdit` refuses. */
+/** A fix that stops: the draft it makes says nothing of what is written, which `RewriteDraft` refuses. */
 export const stopping = toyLaw(
   "stopping:check",
   dual(2, (_program: Node, _read: ListedSource): ReadonlyArray<RewriteDraft> =>
     A.of(
       RewriteDraft.make({
         at: 0,
-        what: "an edit that runs backwards",
-        edits: [SpanEdit.make({ start: 3, end: 1, text: "" })]
+        what: "",
+        edits: [SpanEdit.make({ start: 0, end: 0, text: "" })]
       })
     )
   )
