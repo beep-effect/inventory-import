@@ -35,6 +35,7 @@ import type { TransferStopped } from "./AgentRecordTool.errors.ts"
 import { RebuildStopped } from "./AgentRecordTool.errors.ts"
 import { example } from "./Door.data.ts"
 import { selectSession } from "./Erase.rules.ts"
+import type { EraseSnapshot } from "./EraseSnapshot.task.ts"
 import { eraseSnapshot } from "./EraseSnapshot.task.ts"
 import type { Fingerprint } from "./Fingerprint.task.ts"
 import { scanChunks } from "./Fingerprint.task.ts"
@@ -53,7 +54,8 @@ type Needs =
   | Scope.Scope
 type Failure = Config.ConfigError | S.SchemaError | RebuildStopped | PlatformError.PlatformError | TransferStopped
 
-const runErase = Effect.fn("agents.erase")(function* (input: {
+/** What an erase was asked for on the command line. */
+interface EraseInput {
   readonly worker: O.Option<string>
   readonly session: O.Option<string>
   readonly harness: O.Option<"ClaudeCode" | "T3Code" | "Codex" | "Grok">
@@ -62,52 +64,201 @@ const runErase = Effect.fn("agents.erase")(function* (input: {
   readonly person: O.Option<string>
   readonly machine: O.Option<string>
   readonly reason: string
-}): Effect.fn.Return<string, Failure, Needs> {
-  if (Str.isEmpty(Str.trim(input.reason)) || O.isSome(input.session) === O.isSome(input.fingerprint))
-    return yield* stop("Give a reason and exactly one of --session or --fingerprint.")
-  if (O.isSome(input.person) !== O.isSome(input.machine) || (O.isSome(input.person) && O.isNone(input.session)))
-    return yield* stop("Use --person and --machine together for a session erase.")
-  if (O.isSome(input.fingerprint) !== O.isSome(input.byteLength))
-    return yield* stop("A fingerprint erase requires its original UTF-8 --byte-length.")
-  if (O.isSome(input.harness) && O.isNone(input.session)) return yield* stop("Use --harness only with --session.")
-  let erased: Erased
-  let fingerprint: Fingerprint | undefined
-  if (O.isSome(input.session)) {
-    if (input.session.value === "." || input.session.value === ".." || !/^[^/\\\s]+$/.test(input.session.value))
-      return yield* stop("Give a session identifier without a path.")
-    const sender =
-      O.isSome(input.person) && O.isSome(input.machine)
-        ? yield* EvidenceSender.decodeEffect({ person: input.person.value, machine: input.machine.value })
-        : undefined
-    erased = ErasedSession.make({
-      harness: O.getOrElse(input.harness, () => "ClaudeCode"),
-      sessionId: input.session.value,
-      ...(sender !== undefined ? { sender } : {})
+}
+
+/** What is erased, and the secret's fingerprint when a secret is. */
+interface Target {
+  readonly erased: Erased
+  readonly fingerprint: Fingerprint | undefined
+}
+
+type Client = Effect.Success<ReturnType<typeof remote>>["erase"]
+type Status = Effect.Success<ReturnType<Client["status"]>>
+
+/** Each way the flags can be given wrongly, with what to say. */
+const flagRules: ReadonlyArray<readonly [(input: EraseInput) => boolean, string]> = [
+  [
+    (input) => Str.isEmpty(Str.trim(input.reason)) || O.isSome(input.session) === O.isSome(input.fingerprint),
+    "Give a reason and exactly one of --session or --fingerprint."
+  ],
+  [
+    (input) =>
+      O.isSome(input.person) !== O.isSome(input.machine) || (O.isSome(input.person) && O.isNone(input.session)),
+    "Use --person and --machine together for a session erase."
+  ],
+  [
+    (input) => O.isSome(input.fingerprint) !== O.isSome(input.byteLength),
+    "A fingerprint erase requires its original UTF-8 --byte-length."
+  ],
+  [(input) => O.isSome(input.harness) && O.isNone(input.session), "Use --harness only with --session."]
+]
+
+/** Refuse flags given wrongly, with the first rule they break. */
+const checkFlags = (input: EraseInput): Effect.Effect<void, RebuildStopped> => {
+  const broken = A.findFirst(flagRules, ([breaks]) => breaks(input))
+  return O.isSome(broken) ? Effect.fail(stop(broken.value[1])) : Effect.void
+}
+
+/** Whether a session identifier is a bare name, no path. */
+const isBareSession = (session: string): boolean => session !== "." && session !== ".." && /^[^/\\\s]+$/.test(session)
+
+/** A session to erase, from the sender the flags name when they name one. */
+const sessionTarget = Effect.fnUntraced(function* ({
+  input,
+  session
+}: {
+  readonly input: EraseInput
+  readonly session: string
+}): Effect.fn.Return<Target, S.SchemaError | RebuildStopped> {
+  if (!isBareSession(session)) return yield* stop("Give a session identifier without a path.")
+  const sender =
+    O.isSome(input.person) && O.isSome(input.machine)
+      ? yield* EvidenceSender.decodeEffect({ person: input.person.value, machine: input.machine.value })
+      : undefined
+  const erased = ErasedSession.make({
+    harness: O.getOrElse(input.harness, () => "ClaudeCode"),
+    sessionId: session,
+    ...(sender !== undefined ? { sender } : {})
+  })
+  return { erased, fingerprint: undefined }
+})
+
+/** A secret to erase by its fingerprint, refused when the reason itself holds it. */
+const secretTarget = Effect.fnUntraced(function* ({
+  reason,
+  fingerprint,
+  byteLength
+}: {
+  readonly reason: string
+  readonly fingerprint: string
+  readonly byteLength: number
+}): Effect.fn.Return<Target, S.SchemaError | RebuildStopped> {
+  if (!Number.isSafeInteger(byteLength) || byteLength <= 0) return yield* stop("Give a positive UTF-8 byte length.")
+  const value = yield* Sha256.decodeEffect(fingerprint)
+  const target: Fingerprint = { fingerprint: value, byteLength }
+  const matches = yield* scanChunks({ target, chunks: [{ key: "reason", bytes: new TextEncoder().encode(reason) }] })
+  if (HashSet.size(matches) > 0)
+    return yield* stop("The reason contains the value selected for erasure. Give a reason without the secret.")
+  return { erased: ErasedSecret.make({ fingerprint: value }), fingerprint: target }
+})
+
+/** What the flags ask to erase: a session or a secret. */
+const targetOf = (input: EraseInput): Effect.Effect<Target, S.SchemaError | RebuildStopped> => {
+  if (O.isSome(input.session)) return sessionTarget({ input, session: input.session.value })
+  if (O.isSome(input.fingerprint) && O.isSome(input.byteLength))
+    return secretTarget({
+      reason: input.reason,
+      fingerprint: input.fingerprint.value,
+      byteLength: input.byteLength.value
     })
-  } else if (
-    O.isSome(input.fingerprint) &&
-    O.isSome(input.byteLength) &&
-    Number.isSafeInteger(input.byteLength.value) &&
-    input.byteLength.value > 0
-  ) {
-    const value = yield* Sha256.decodeEffect(input.fingerprint.value)
-    fingerprint = { fingerprint: value, byteLength: input.byteLength.value }
-    erased = ErasedSecret.make({ fingerprint: value })
-    const matches = yield* scanChunks({
-      target: fingerprint,
-      chunks: [{ key: "reason", bytes: new TextEncoder().encode(input.reason) }]
-    })
-    if (HashSet.size(matches) > 0)
-      return yield* stop("The reason contains the value selected for erasure. Give a reason without the secret.")
-  } else return yield* stop("Give a positive UTF-8 byte length.")
+  return Effect.fail(stop("Give a positive UTF-8 byte length."))
+}
+
+/** The edits that erase a session: its sender chosen from the captures, and each object it touches as last scanned. */
+const sessionEdits = Effect.fnUntraced(function* ({
+  snapshot,
+  erased
+}: {
+  readonly snapshot: EraseSnapshot
+  readonly erased: Erased
+}): Effect.fn.Return<{ readonly erased: Erased; readonly edits: ReadonlyArray<EraseEdit> }, RebuildStopped> {
+  if (!Erased.guards.Session(erased)) return yield* stop("A session target is required.")
+  const selected = yield* Effect.fromResult(
+    selectSession({ captures: snapshot.captures, target: ErasedSession.make(erased) })
+  ).pipe(
+    Effect.mapError((senders) =>
+      stop(
+        A.isReadonlyArrayEmpty(senders)
+          ? "No matching session in the captured manifests."
+          : `Choose --person and --machine from ${A.join(
+              A.map(senders, (s) => `${s.person}/${s.machine}`),
+              ", "
+            )}. No objects changed.`
+      )
+    )
+  )
+  const changes = Result.all(
+    Iterable.flatMap(selected.updates, (update) =>
+      Iterable.map([update.manifestKey, ...update.blobs], (key) => {
+        const old = HashMap.get(snapshot.objects, key)
+        if (O.isNone(old)) return Result.fail(stop("A selected object was not scanned. No erase started."))
+        const retained =
+          key === update.manifestKey && O.isSome(update.retained)
+            ? { retained: Manifest.make(update.retained.value) }
+            : {}
+        return Result.succeed(EraseEdit.make({ key, before: old.value.digest, ...retained }))
+      })
+    )
+  )
+  return { erased: selected.erased, edits: yield* Effect.fromResult(changes) }
+})
+
+/** Journal a new erase on the Worker, from the evidence as it is now, and give its operation. */
+const startErase = Effect.fnUntraced(function* ({
+  client,
+  url,
+  state,
+  request,
+  target,
+  reason
+}: {
+  readonly client: Client
+  readonly url: string
+  readonly state: Status
+  readonly request: Sha256
+  readonly target: Target
+  readonly reason: string
+}): Effect.fn.Return<Sha256, Failure, Needs> {
+  if (state.revision === undefined)
+    return yield* stop("The Worker did not supply an evidence revision. No erase started.")
+  const snapshot = yield* eraseSnapshot(url)
+  const { erased, edits } =
+    target.fingerprint === undefined
+      ? yield* sessionEdits({ snapshot, erased: target.erased })
+      : { erased: target.erased, edits: yield* fingerprintEdits({ snapshot, target: target.fingerprint }) }
+  if (!A.isReadonlyArrayNonEmpty(edits)) return yield* stop("No matching evidence objects. No erase started.")
+  const digest = yield* Digest.Digest
+  const nonce = yield* SecureRandom.SecureRandom.use((r) => r.uuidV4())
+  const operation = Sha256.make(yield* digest.digestHex(Digest.sha256, new TextEncoder().encode(nonce)))
+  const batch = EraseBatch.make({ operation, request, revision: state.revision, erased, reason, edits })
+  yield* client
+    .start({ payload: batch })
+    .pipe(
+      Effect.mapError(() => stop("Could not confirm the erase journal. Rerun the same command to check its state."))
+    )
+  return operation
+})
+
+/** Apply a journaled erase's edits until the Worker says they all hold. */
+const applyAll = Effect.fnUntraced(function* ({
+  client,
+  operation
+}: {
+  readonly client: Client
+  readonly operation: Sha256
+}): Effect.fn.Return<void, RebuildStopped> {
+  let applied = false
+  while (!applied) {
+    applied = yield* client
+      .apply({ params: { operation } })
+      .pipe(Effect.mapError(() => stop("Could not confirm the evidence edits. Rerun this erase to resume.")))
+  }
+})
+
+const runErase = Effect.fn("agents.erase")(function* (input: EraseInput): Effect.fn.Return<string, Failure, Needs> {
+  yield* checkFlags(input)
+  const target = yield* targetOf(input)
   const origin = O.isSome(input.worker) ? input.worker.value : yield* Config.String("AGENT_RECORD_WORKER")
   const url = yield* urlOf(origin)
   const credential = yield* Config.Redacted("AGENT_RECORD_ERASE")
   const client = (yield* remote({ url, credential })).erase
   const digest = yield* Digest.Digest
-  const signature = yield* UnknownValue.FromJson.encodeEffect([erased, input.reason, fingerprint?.byteLength ?? 0])
-  const identifier = yield* digest.digestHex(Digest.sha256, new TextEncoder().encode(signature))
-  const request = Sha256.make(identifier)
+  const signature = yield* UnknownValue.FromJson.encodeEffect([
+    target.erased,
+    input.reason,
+    target.fingerprint?.byteLength ?? 0
+  ])
+  const request = Sha256.make(yield* digest.digestHex(Digest.sha256, new TextEncoder().encode(signature)))
   const state = yield* client
     .status()
     .pipe(
@@ -115,70 +266,20 @@ const runErase = Effect.fn("agents.erase")(function* (input: {
         stop("Could not authorize erase. Check the dedicated erase credential and its operator binding.")
       )
     )
-  let operation = state.operation
-  if (operation !== undefined && state.request !== request)
+  if (state.operation !== undefined && state.request !== request)
     return yield* stop("Another erase is unfinished. Resume its original command first.")
-  if (operation === undefined) {
-    if (state.revision === undefined)
-      return yield* stop("The Worker did not supply an evidence revision. No erase started.")
-    const snapshot = yield* eraseSnapshot(url)
-    let edits: ReadonlyArray<EraseEdit>
-    if (fingerprint !== undefined) edits = yield* fingerprintEdits({ snapshot, target: fingerprint })
-    else {
-      if (!Erased.guards.Session(erased)) return yield* stop("A session target is required.")
-      const selected = yield* Effect.fromResult(
-        selectSession({ captures: snapshot.captures, target: ErasedSession.make(erased) })
-      ).pipe(
-        Effect.mapError((senders) =>
-          stop(
-            A.isReadonlyArrayEmpty(senders)
-              ? "No matching session in the captured manifests."
-              : `Choose --person and --machine from ${A.join(
-                  A.map(senders, (s) => `${s.person}/${s.machine}`),
-                  ", "
-                )}. No objects changed.`
-          )
-        )
-      )
-      erased = selected.erased
-      const changes = Result.all(
-        Iterable.flatMap(selected.updates, (update) =>
-          Iterable.map([update.manifestKey, ...update.blobs], (key) => {
-            const old = HashMap.get(snapshot.objects, key)
-            if (O.isNone(old)) return Result.fail(stop("A selected object was not scanned. No erase started."))
-            const retained =
-              key === update.manifestKey && O.isSome(update.retained)
-                ? { retained: Manifest.make(update.retained.value) }
-                : {}
-            return Result.succeed(EraseEdit.make({ key, before: old.value.digest, ...retained }))
-          })
-        )
-      )
-      edits = yield* Effect.fromResult(changes)
-    }
-    if (!A.isReadonlyArrayNonEmpty(edits)) return yield* stop("No matching evidence objects. No erase started.")
-    const nonce = yield* SecureRandom.SecureRandom.use((r) => r.uuidV4())
-    const id = yield* digest.digestHex(Digest.sha256, new TextEncoder().encode(nonce))
-    operation = Sha256.make(id)
-    const batch = EraseBatch.make({ operation, request, revision: state.revision, erased, reason: input.reason, edits })
-    yield* client
-      .start({ payload: batch })
-      .pipe(
-        Effect.mapError(() => stop("Could not confirm the erase journal. Rerun the same command to check its state."))
-      )
-  }
-  let applied = false
-  while (!applied) {
-    applied = yield* client
-      .apply({ params: { operation } })
-      .pipe(Effect.mapError(() => stop("Could not confirm the evidence edits. Rerun this erase to resume.")))
-  }
+  const operation =
+    state.operation === undefined
+      ? yield* startErase({ client, url, state, request, target, reason: input.reason })
+      : state.operation
+  yield* applyAll({ client, operation })
   const published = yield* publishSharedRebuild({ url, erase: true })
   yield* client
     .finish({ params: { operation }, query: { generation: published.generation } })
     .pipe(Effect.mapError(() => stop("Could not confirm Witness cleanup. Rerun this erase to resume.")))
   return `Erase complete. Tombstone ${operation}. ${published.summary}`
 })
+
 const optionalText = (input: { readonly name: string; readonly description: string }) =>
   Flag.String(input.name).pipe(Flag.withDescription(input.description), Flag.optional)
 
