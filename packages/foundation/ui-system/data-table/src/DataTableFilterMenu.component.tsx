@@ -28,7 +28,6 @@ import { PropertyApiName } from "@beep/table-schema/Identifier"
 import { Badge } from "@inventory/ui/components/badge"
 import { Button } from "@inventory/ui/components/button"
 import { Calendar } from "@inventory/ui/components/calendar"
-import { oneTimer } from "@inventory/ui/components/data-table/data-table-state"
 import { useDirection } from "@inventory/ui/components/direction"
 import {
   Faceted,
@@ -71,6 +70,7 @@ import { draftOf, textsFor } from "./FilterMenu.rules.ts"
 import { getIsEditableTarget, getIsRemoveKey } from "./MenuKeys.rules.ts"
 import { joinWords } from "./QueryWords.data.ts"
 import { dateOfDay, dayOfDate, daysLabel } from "./RangeFilter.rules.ts"
+import { timerOf } from "./Timer.atoms.ts"
 import type { FilterMenuRow } from "./values/FilterMenuState.value.ts"
 import type { RowDraft } from "./values/FilterMenuState.value.ts"
 
@@ -638,7 +638,7 @@ function FilterValueInput(props: FilterValueInputProps) {
 
 // One typed value, filtering after today's pause; keyed by its field and comparison where it is drawn.
 function TypedFilterValue({ filterKey, draft, column, inputId, onFilterUpdate }: FilterValueInputProps) {
-  const pause = useAtomValue(oneTimer(React.useId()))
+  const pause = useAtomValue(timerOf(React.useId()))
   const isText = ConditionKind.is.Text(column.kind)
   return (
     <Input

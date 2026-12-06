@@ -13,12 +13,12 @@ import * as O from "effect/Option"
 import { cn } from "cn"
 import * as React from "react"
 
-import { oneTimer } from "@inventory/ui/components/data-table/data-table-state"
 import { Input } from "@inventory/ui/components/input"
 
 import { boundsDraftOf } from "./DataTableSliderFilter.atoms.ts"
 import { boxText, getRangeFilterBounds, getValidRangeFilterBounds } from "./RangeFilter.rules.ts"
 import { isBlankText } from "./Text.rules.ts"
+import { timerOf } from "./Timer.atoms.ts"
 import { BoundsDraft, RangeBoxText } from "./values/BoundsDraft.value.ts"
 
 const INVALID_RING_DELAY_MS = 500
@@ -58,7 +58,7 @@ export const DataTableRangeFilter = ({
   // The boxes' drafts and the ring's delay are atoms of this filter's own; the delay is cleared when it leaves.
   const instance = React.useId()
   const [draft, setDraft] = useAtom(boundsDraftOf(instance))
-  const invalidTimer = useAtomValue(oneTimer(instance))
+  const invalidTimer = useAtomValue(timerOf(instance))
   const setBoxes: {
     (end: RangeBoxText): (start: RangeBoxText) => void
     (start: RangeBoxText, end: RangeBoxText): void

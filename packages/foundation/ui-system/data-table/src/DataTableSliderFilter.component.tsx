@@ -18,7 +18,6 @@ import * as React from "react"
 import type { LocaleTag } from "@beep/locale/LocaleTag"
 
 import { Button } from "@inventory/ui/components/button"
-import { oneTimer } from "@inventory/ui/components/data-table/data-table-state"
 import { useDirection } from "@inventory/ui/components/direction"
 import { InputGroup, InputGroupInput } from "@inventory/ui/components/input-group"
 import { Label } from "@inventory/ui/components/label"
@@ -36,6 +35,7 @@ import {
   getValidRangeFilterBounds,
   sliderSpan
 } from "./RangeFilter.rules.ts"
+import { timerOf } from "./Timer.atoms.ts"
 import { BoundsDraft, RangeBoxText } from "./values/BoundsDraft.value.ts"
 import { KeptBounds } from "./values/KeptBounds.value.ts"
 
@@ -104,7 +104,7 @@ export const DataTableSliderFilter = ({
     O.match(value, { onNone: () => String(index === 0 ? min : max), onSome: (range) => String(range[index]) })
   // The boxes' drafts and the ring's delay are atoms of this filter's own; the delay is cleared when it leaves.
   const [draft, setDraft] = useAtom(boundsDraftOf(id))
-  const invalidTimer = useAtomValue(oneTimer(id))
+  const invalidTimer = useAtomValue(timerOf(id))
   const setBoxes: {
     (end: RangeBoxText): (start: RangeBoxText) => void
     (start: RangeBoxText, end: RangeBoxText): void

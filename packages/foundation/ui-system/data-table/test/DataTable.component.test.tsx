@@ -84,7 +84,9 @@ describe("today's frame, carried", () => {
       'style="--column-width:200px;--column-offset:0px" data-pin="start" tabindex="-1" data-grid-column="name">Washer'
     )
     // A column held nowhere carries no mark; the held ones' trailing edge is drawn only while the region is scrolled.
-    expect(html).toMatch(/style="--column-width:104px;--column-offset:\d+px" tabindex="-1" data-grid-column="sku">Missing/)
+    expect(html).toMatch(
+      /style="--column-width:104px;--column-offset:\d+px" tabindex="-1" data-grid-column="sku">Missing/
+    )
     expect(html).toContain("held-edge")
   })
 

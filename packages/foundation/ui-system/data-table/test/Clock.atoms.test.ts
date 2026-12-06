@@ -13,6 +13,7 @@ import { clock } from "@inventory/data-table/Clock.atoms"
 import { floorKit } from "@inventory/data-table/FloorKit.data"
 import { inReadersZone } from "@inventory/data-table/FormatChoice.rules"
 import { readerSettings } from "@inventory/data-table/Formatted.rules"
+import { Drawn } from "@inventory/data-table/Kit.rules"
 import { resolveReader } from "@inventory/data-table/Resolve.rules"
 
 // The faked moment, and a row two hours after it.
@@ -40,9 +41,9 @@ describe("the table's clock", () => {
     expect(
       O.flatMap(faked, (moment) => column.previewAs(row, relative, readerSettings(moment, readerTags.english)))
     ).toEqual(O.some("in 2 hours"))
-    expect(O.map(faked, (moment) => column.draw(row, readerSettings(moment, readerTags.english))._tag)).toEqual(
-      O.some("Shown")
-    )
+    expect(
+      O.exists(faked, (moment) => Drawn.$is("Shown")(column.draw(row, readerSettings(moment, readerTags.english))))
+    ).toBe(true)
     registry.dispose()
   })
 })
