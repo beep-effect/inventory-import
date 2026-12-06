@@ -587,7 +587,10 @@ const phoneTotalsOf = <Row,>(input: {
 const linesOf = <Row,>(input: {
   readonly entries: ReadonlyArray<Entry<Row>>
   readonly lineOf: (entry: Entry<Row>) => string
-  readonly drawEntry: (entry: Entry<Row>, rowIndex: number | undefined) => React.ReactNode
+  readonly drawEntry: {
+    (rowIndex: number | undefined): (entry: Entry<Row>) => React.ReactNode
+    (entry: Entry<Row>, rowIndex: number | undefined): React.ReactNode
+  }
 }): DataTableLines => {
   const drawnLines = MutableHashMap.empty<number, { readonly element: React.ReactNode }>()
   const drawLine = ({ index, rowIndex }: { readonly index: number; readonly rowIndex: number | undefined }) => {
@@ -858,7 +861,7 @@ const DerivedTable = <Row,>(props: {
                   A.findFirst(view.columns, (entry) => entry.property === id),
                   { onNone: () => undefined, onSome: (entry) => setView(toggleColumn(view, entry.property)) }
                 ),
-              onReorder: (listed) =>
+              onReorder: O.some((listed: ReadonlyArray<string>) =>
                 O.map(
                   reorderColumns(
                     view,
@@ -866,18 +869,19 @@ const DerivedTable = <Row,>(props: {
                     A.map(listed, (id) => PropertyApiName.make(id))
                   ),
                   (next) => setView(next)
-                ),
-              coverage: {
+                )
+              ),
+              coverage: O.some({
                 label: totalsWords.coverage,
                 on: view.coverage,
                 onSwitch: () => setView(switchCoverage(view))
-              },
-              typeIcons: {
+              }),
+              typeIcons: O.some({
                 label: columnWords.typeIcons,
                 on: view.typeIcons,
                 onSwitch: () => setView(switchTypeIcons(view))
-              },
-              ...(laidOutApart(view, opened) ? { onReset: () => setView(resetColumns(view, opened)) } : {})
+              }),
+              onReset: laidOutApart(view, opened) ? O.some(() => setView(resetColumns(view, opened))) : O.none()
             }}
           />
         </React.Suspense>
