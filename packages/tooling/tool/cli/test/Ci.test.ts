@@ -46,6 +46,15 @@ class Unexpected extends S.TaggedError<Unexpected, { readonly brand: unique symb
   message: S.String
 }) {}
 
+/** A cache that keeps nothing: every attempt is read fresh. */
+const emptyCache = () => {
+  const kept: CensusCacheShape["kept"] = Effect.fn("CensusCache.kept")(() => Effect.succeedNone)
+  const through: CensusCacheShape["through"] = Effect.fn("CensusCache.through")(
+    (read: Parameters<CensusCacheShape["through"]>[0]) => read.fresh
+  )
+  return Layer.succeed(CensusCache, CensusCache.of({ kept, through }))
+}
+
 /** A GitHub that answers only what it is given, and keeps each write it is asked for. */
 const standIn = (input: {
   readonly given: Partial<CiGitHubShape>
@@ -100,17 +109,7 @@ const standIn = (input: {
       attemptJobs,
       coreQuota
     })
-  ).pipe(
-    Layer.merge(
-      Layer.succeed(
-        CensusCache,
-        CensusCache.of({
-          kept: Effect.fn("CensusCache.kept")(() => Effect.succeedNone),
-          through: Effect.fn("CensusCache.through")((read: Parameters<CensusCacheShape["through"]>[0]) => read.fresh)
-        })
-      )
-    )
-  )
+  ).pipe(Layer.merge(emptyCache()))
 }
 
 /** What one run of a step did: its lines on each stream, the runner's two files, and how it ended. */
