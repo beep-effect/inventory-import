@@ -6,6 +6,8 @@
 
 import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import * as Str from "effect/String"
 
 import * as Cloudflare from "@alchemy.run/cloudflare"
 import * as Alchemy from "alchemy"
@@ -40,6 +42,15 @@ export default Alchemy.Stack(
     const eraseMachine = yield* Config.String("ERASE_MACHINE")
     const from = yield* Config.String("QUIET_FROM")
     const to = yield* Config.String("QUIET_TO")
+    // decision: 2026-12-05-the-quiet-notice-sends-from-a-new-subdomain
+    // The sender's domain is its own Email Sending subdomain: Cloudflare adds only that subdomain's records, and
+    // keeps no copy of a notice.
+    const zone = Cloudflare.Zone.Zone.lookup({ name: yield* Config.String("QUIET_ZONE") })
+    yield* Cloudflare.Email.SendingSubdomain("QuietSender", {
+      zoneId: zone.zoneId,
+      name: Str.slice(Str.indexOf("@")(from).pipe(O.getOrElse(() => -1)) + 1)(from),
+      previewEnabled: false
+    })
     const email = yield* Cloudflare.Email.SendEmail("QUIET_EMAIL", {
       destinationAddress: to,
       allowedSenderAddresses: [from]
