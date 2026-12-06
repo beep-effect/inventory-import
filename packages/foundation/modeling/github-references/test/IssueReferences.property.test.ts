@@ -6,6 +6,7 @@ import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
 import { fcRuns } from "./support/fcRuns.ts"
+import { shouted } from "./support/spellings.ts"
 
 const runs = { arbitrary: fcRuns(100) }
 const roundTrips: {
@@ -27,7 +28,7 @@ const roundTrips: {
   )
 })
 
-import { constant, dual } from "effect/Function"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 
@@ -78,10 +79,7 @@ describe("IssueReferences property floor", () => {
     [Arbitrary.schema(Sample), Arbitrary.schema(S.String)],
     ([sample, noise]) =>
       Effect.sync(() => {
-        for (const text of [
-          ` ${Str.toUpperCase(sample.keyword)}${sample.colon ? ":" : ""}\t#00${sample.issue} `,
-          noise
-        ]) {
+        for (const text of [` ${shouted(sample.keyword)}${sample.colon ? ":" : ""}\t#00${sample.issue} `, noise]) {
           const parsed = G.parseBareLineReference(text)
           const canonical = O.match(parsed, { onNone: () => "", onSome: stringifyBare })
           assert.deepStrictEqual(G.parseBareLineReference(canonical), parsed)
@@ -100,7 +98,7 @@ describe("IssueReferences property floor", () => {
       Effect.sync(() => {
         for (const text of [
           "ignored\n" +
-            Str.toUpperCase(sample.keyword) +
+            shouted(sample.keyword) +
             ": #00" +
             sample.issue +
             "\r\n" +
@@ -126,7 +124,7 @@ describe("IssueReferences property floor", () => {
           ["\t", "\n", "\r\n", "\v", "\f", "\u00a0", "\u2028"],
           (gap) =>
             "prefix " +
-            Str.toUpperCase(sample.keyword) +
+            shouted(sample.keyword) +
             gap +
             "#00" +
             sample.issue +
@@ -139,7 +137,7 @@ describe("IssueReferences property floor", () => {
         for (const text of [...structured, noise]) {
           const parsed = G.harvestIssueReferences(text)
           if (A.contains(structured, text)) {
-            const secondStart = O.getOrElse(Str.indexOf(" and ")(text), constant(-1)) + 5
+            const secondStart = O.getOrThrow(Str.indexOf(" and ")(text)) + 5
             assert.deepStrictEqual(parsed, [
               G.IssueReference.make({
                 keyword: sample.keyword,
@@ -172,7 +170,7 @@ describe("IssueReferences property floor", () => {
     [Arbitrary.schema(Sample)],
     ([sample]) =>
       Effect.sync(() => {
-        const inline = `${Str.toUpperCase(sample.keyword)} #${sample.issue}`
+        const inline = `${shouted(sample.keyword)} #${sample.issue}`
         assert.deepStrictEqual(
           A.map(G.harvestIssueReferences(`${inline}; ${inline}`), ({ keyword, issueNumber }) => ({
             keyword,

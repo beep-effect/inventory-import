@@ -19,7 +19,6 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaIssue from "effect/SchemaIssue"
 import * as SchemaTransformation from "effect/SchemaTransformation"
-import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { defect } from "@beep/utils/Defect"
@@ -84,7 +83,10 @@ export class InvalidVersionError extends S.TaggedError<InvalidVersionError, { re
    */
   override get message(): string {
     const base = `Invalid version string: "${this.input}"`
-    return this.position !== undefined ? `${base} at position ${this.position}` : base
+    return O.match(O.fromUndefinedOr(this.position), {
+      onNone: () => base,
+      onSome: (position) => `${base} at position ${position}`
+    })
   }
 }
 export declare namespace InvalidVersionError {
@@ -125,6 +127,9 @@ const prereleaseSuffix = String.raw`(-${prereleasePart}(\.${prereleasePart})*)?`
 const buildSuffix = String.raw`(\+[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?`
 const pinnableVersionPattern = new RegExp(`^${versionCore}${prereleaseSuffix}$`, "u")
 const exactVersionPattern = new RegExp(`^${versionCore}${prereleaseSuffix}${buildSuffix}$`, "u")
+/** Text that starts or ends with whitespace, which a strict version refuses. */
+const outerSpacePattern = /^\s|\s$/u
+const hasOuterSpace = (input: string): boolean => outerSpacePattern.test(input)
 
 // No lookahead: a JSON Schema pattern and any other regex engine read these patterns the same way.
 const prereleaseIdentifier = S.Union([
@@ -450,7 +455,7 @@ export class SemVer extends S.Class<SemVer, { readonly brand: unique symbol }>($
    * @category predicates
    */
   static isValid(input: string): boolean {
-    return input === Str.trim(input) && Result.isSuccess(SemVer.parseResult(input))
+    return !hasOuterSpace(input) && Result.isSuccess(SemVer.parseResult(input))
   }
 
   /**
@@ -477,7 +482,7 @@ export class SemVer extends S.Class<SemVer, { readonly brand: unique symbol }>($
    * @category predicates
    */
   static isPinnable(input: string): boolean {
-    if (input !== Str.trim(input)) {
+    if (hasOuterSpace(input)) {
       return false
     }
     const parsed = SemVer.parseResult(input)
@@ -879,11 +884,12 @@ export class SemVer extends S.Class<SemVer, { readonly brand: unique symbol }>($
    * @category combinators
    */
   static max(versions: ReadonlyArray<SemVer>): O.Option<SemVer> {
-    let best: SemVer | undefined
-    for (const v of versions) {
-      if (best === undefined || v.gt(best)) best = v
-    }
-    return best === undefined ? O.none() : O.some(best)
+    return A.reduce(versions, O.none<SemVer>(), (best, v) =>
+      O.match(best, {
+        onNone: () => O.some(v),
+        onSome: (held) => (v.gt(held) ? O.some(v) : best)
+      })
+    )
   }
 
   /**
@@ -903,11 +909,12 @@ export class SemVer extends S.Class<SemVer, { readonly brand: unique symbol }>($
    * @category combinators
    */
   static min(versions: ReadonlyArray<SemVer>): O.Option<SemVer> {
-    let best: SemVer | undefined
-    for (const v of versions) {
-      if (best === undefined || v.lt(best)) best = v
-    }
-    return best === undefined ? O.none() : O.some(best)
+    return A.reduce(versions, O.none<SemVer>(), (best, v) =>
+      O.match(best, {
+        onNone: () => O.some(v),
+        onSome: (held) => (v.lt(held) ? O.some(v) : best)
+      })
+    )
   }
 
   /**
@@ -1434,9 +1441,9 @@ export class SemVerBump {
    * @category combinators
    */
   major(): SemVer {
-    return Result.getOrElse(
+    return Result.match(
       Result.try(() => SemVer.make({ major: this.v.major + 1, minor: 0, patch: 0, prerelease: [], build: [] })),
-      overflow("major")
+      { onFailure: overflow("major"), onSuccess: F.identity }
     )
   }
 
@@ -1454,11 +1461,11 @@ export class SemVerBump {
    * @category combinators
    */
   minor(): SemVer {
-    return Result.getOrElse(
+    return Result.match(
       Result.try(() =>
         SemVer.make({ major: this.v.major, minor: this.v.minor + 1, patch: 0, prerelease: [], build: [] })
       ),
-      overflow("minor")
+      { onFailure: overflow("minor"), onSuccess: F.identity }
     )
   }
 
@@ -1476,7 +1483,7 @@ export class SemVerBump {
    * @category combinators
    */
   patch(): SemVer {
-    return Result.getOrElse(
+    return Result.match(
       Result.try(() =>
         SemVer.make({
           major: this.v.major,
@@ -1486,7 +1493,7 @@ export class SemVerBump {
           build: []
         })
       ),
-      overflow("patch")
+      { onFailure: overflow("patch"), onSuccess: F.identity }
     )
   }
 
@@ -1514,35 +1521,35 @@ export class SemVerBump {
     const { major, minor, patch } = this.v
     const pre = this.v.prerelease
 
+    const named = O.fromUndefinedOr(id)
+
     if (A.isReadonlyArrayEmpty(pre)) {
-      return Result.getOrElse(
+      return Result.match(
         Result.try(() =>
           SemVer.make({
             major,
             minor,
             patch: patch + 1,
-            prerelease: id !== undefined ? [id, 0] : [0],
+            prerelease: O.match(named, { onNone: () => [0], onSome: (one) => [one, 0] }),
             build: []
           })
         ),
-        overflow("patch")
+        { onFailure: overflow("patch"), onSuccess: F.identity }
       )
     }
 
-    if (id !== undefined) {
-      const currentPrefix = P.isString(pre[0]) ? pre[0] : null
-      if (currentPrefix !== id) {
-        return SemVer.make({ major, minor, patch, prerelease: [id, 0], build: [] })
-      }
+    const switched = O.filter(named, (one) => !(P.isString(pre[0]) && pre[0] === one))
+    if (O.isSome(switched)) {
+      return SemVer.make({ major, minor, patch, prerelease: [switched.value, 0], build: [] })
     }
 
     const last = pre[pre.length - 1]
     if (P.isNumber(last)) {
       const next: Array<string | number> = [...pre]
       next[next.length - 1] = last + 1
-      return Result.getOrElse(
+      return Result.match(
         Result.try(() => SemVer.make({ major, minor, patch, prerelease: next, build: [] })),
-        overflow("prerelease")
+        { onFailure: overflow("prerelease"), onSuccess: F.identity }
       )
     }
 

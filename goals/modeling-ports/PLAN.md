@@ -40,16 +40,9 @@ packet's decisions do not cover, are asked with the ask tool, and the step waits
 
 None for the packet. Opening either pull request waits until `main` is green after the 2026-12-05 drain.
 
-The port waits on Benjamin for two laws (2026-12-05):
-
-- **defaults** refuses `=== undefined`, `??`, `O.getOrElse` and case folding, and its baseline must hold zero for a
-  new file. semver has 76 such places (54 in src, 22 in tests) and github-references 46 (15 and 31), most in the character-level parsers;
-  upstream's counts suggest thousands across the twenty. github-commands was rewritten to zero. The csv and xlsx
-  parsers already carry exemptions Benjamin granted in `Defaults.check.ts`; the port adds none without his word.
-- **plural-helpers** refuses semver's two error messages that choose `constraint(s)` and `version(s)` by count, which
-  its upstream tests assert.
-
-`@beep/iri` and every package after it wait on the answer, as each package passes every law before the next.
+Benjamin answered the defaults and plural-helpers questions on 2026-12-05 (Choices made). semver, github-commands and
+github-references pass every law that reads them; the laws that still fail on this branch fail in files `main` brought
+(`packages/access`, `packages/drivers/better-auth`, `packages/infra`), not in this goal's.
 
 ## Choices made
 
@@ -69,3 +62,8 @@ The port waits on Benjamin for two laws (2026-12-05):
   csv and xlsx readers are; every other place, tests included, is rewritten ([decision](../../explorations/ideal-architecture/decisions/2026-12-05-modeling-port-readers-take-the-csv-defaults-exemption.md)).
 - 2026-12-05: the ported folders join the locale laws' English-only list, so semver's count-chosen messages stay
   ([decision](../../explorations/ideal-architecture/decisions/2026-12-05-modeling-libraries-stay-english.md)).
+- 2026-12-05: the defaults law's places outside the readers are rewritten one way each: a nullable value is read with
+  `O.fromNullOr` or `O.fromUndefinedOr` and `O.match`, two cases and no fallback; a test reads a `Result` with
+  `Result.match` (or `assertFailure`), a record's entry with `R.get`, and the first item with `A.head`; a test that
+  needs a word in capitals takes it from a table in its `test/support/` instead of folding case. Exempted readers so
+  far: semver's `internal/grammar.ts`, github-references' `ClosingList.ts` and `IssueReferences.ts`.

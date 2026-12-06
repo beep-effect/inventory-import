@@ -24,6 +24,7 @@ const Version = VersionParts.mapFields((fields) => ({
   patch: Component,
   // literal-case: prerelease and build identifiers as SemVer versions spell them
   prerelease: S.Array(S.Union([Component, S.Literals(["alpha", "RC", "01a", "-", "beta-2"])])),
+  // literal-case: build identifiers as SemVer versions spell them
   build: S.Array(S.Literals(["001", "Build", "sha-1", "-"]))
 }))
 const Comparator = ComparatorParts.mapFields((fields) => ({ ...fields, version: Version }))

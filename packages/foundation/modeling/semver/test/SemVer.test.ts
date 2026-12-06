@@ -70,8 +70,7 @@ const assertVersionStringValidation: {
 } = dual(3, (name: string, schema: S.Codec<string, string>, valid: (input: string) => boolean): void => {
   for (const input of versionStringInputs) {
     const result = S.decodeResult(schema)(input)
-    assert.strictEqual(Result.isSuccess(result), valid(input), `${name}: ${input}`)
-    if (Result.isSuccess(result)) assert.strictEqual(result.success, input)
+    assert.deepStrictEqual(Result.getSuccess(result), valid(input) ? O.some(input) : O.none(), `${name}: ${input}`)
   }
 })
 
@@ -81,7 +80,14 @@ const expectGroupKeysAndFirstGroupMembers: {
 } = dual(3, (versions: ReadonlyArray<SemVer>, strategy: "minor" | "patch", keys: ReadonlyArray<string>): void => {
   const grouped = SemVer.groupBy(versions, strategy)
   assert.deepStrictEqual(R.keys(grouped), keys)
-  assert.deepStrictEqual(A.map(grouped[keys[0] ?? ""] ?? [], String), ["1.0.0-alpha", "1.0.0+z", "1.0.0+a"])
+  assert.deepStrictEqual(
+    pipe(
+      A.head(keys),
+      O.flatMap((key) => R.get(grouped, key)),
+      O.map(A.map(String))
+    ),
+    O.some(["1.0.0-alpha", "1.0.0+z", "1.0.0+a"])
+  )
 })
 
 describe("SemVer", () => {
@@ -316,9 +322,16 @@ describe("SemVer", () => {
     })
 
     it("carries the underlying schema failure as the error's cause", () => {
-      const error = Result.try(() => SemVer.of(MAX, 0, 0).bump.major()).pipe(Result.flip, Result.getOrUndefined)
-      assert.instanceOf(error, SemVerBumpOverflowError)
-      assert.isDefined(error.cause)
+      Result.match(
+        Result.try(() => SemVer.of(MAX, 0, 0).bump.major()),
+        {
+          onSuccess: () => assert.fail("expected the bump to overflow"),
+          onFailure: (error) => {
+            assert.instanceOf(error, SemVerBumpOverflowError)
+            assert.isDefined(error.cause)
+          }
+        }
+      )
     })
 
     it("one below the cap bumps normally (control)", () => {
@@ -356,7 +369,7 @@ describe("SemVer", () => {
     it("groupBy returns an immutable record keyed by strategy", () => {
       const grouped = SemVer.groupBy([SemVer.of(1, 0, 0), SemVer.of(1, 5, 0), SemVer.of(2, 0, 0)], "major")
       assert.deepStrictEqual(R.keys(grouped), ["1", "2"])
-      assert.deepStrictEqual(A.map(grouped["1"] ?? [], String), ["1.0.0", "1.5.0"])
+      assert.deepStrictEqual(O.map(R.get(grouped, "1"), A.map(String)), O.some(["1.0.0", "1.5.0"]))
     })
 
     it("latestByMajor / latestByMinor keep the highest per group", () => {
@@ -398,21 +411,25 @@ describe("SemVer", () => {
 
     it("parseResult succeeds with a real SemVer", () => {
       const result = SemVer.parseResult("1.2.3-beta.1+build.42")
-      if (Result.isFailure(result)) {
-        return assert.fail("expected a successful parse")
-      }
-      assert.instanceOf(result.success, SemVer)
-      assert.strictEqual(result.success.toString(), "1.2.3-beta.1+build.42")
+      Result.match(result, {
+        onFailure: () => assert.fail("expected a successful parse"),
+        onSuccess: (value) => {
+          assert.instanceOf(value, SemVer)
+          assert.strictEqual(value.toString(), "1.2.3-beta.1+build.42")
+        }
+      })
     })
 
     it("parseResult carries the typed failure, not a throw", () => {
       const result = SemVer.parseResult("01.2.3")
-      if (Result.isSuccess(result)) {
-        return assert.fail("expected a typed parse failure")
-      }
-      assert.instanceOf(result.failure, InvalidVersionError)
-      assert.strictEqual(result.failure.input, "01.2.3")
-      assert.strictEqual(result.failure.position, 0)
+      Result.match(result, {
+        onSuccess: () => assert.fail("expected a typed parse failure"),
+        onFailure: (error) => {
+          assert.instanceOf(error, InvalidVersionError)
+          assert.strictEqual(error.input, "01.2.3")
+          assert.strictEqual(error.position, 0)
+        }
+      })
     })
   })
 
@@ -471,28 +488,32 @@ describe("SemVer", () => {
 
     it("ExactVersionString accepts exactly what isValid accepts, and the type stays string", () => {
       const accepted = decodeExact("1.2.3+build.42")
-      if (Result.isFailure(accepted)) {
-        return assert.fail("a valid version string must decode")
-      }
-      assert.strictEqual(accepted.success, "1.2.3+build.42")
-      const padded = decodeExact(" 1.2.3")
-      assertFailure(padded, padded.pipe(Result.flip, Result.getOrThrow))
-      const range = decodeExact("^1.2.3")
-      assertFailure(range, range.pipe(Result.flip, Result.getOrThrow))
-      const tag = decodeExact("latest")
-      assertFailure(tag, tag.pipe(Result.flip, Result.getOrThrow))
+      Result.match(accepted, {
+        onFailure: () => assert.fail("a valid version string must decode"),
+        onSuccess: (value) => {
+          assert.strictEqual(value, "1.2.3+build.42")
+          const padded = decodeExact(" 1.2.3")
+          assertFailure(padded, padded.pipe(Result.flip, Result.getOrThrow))
+          const range = decodeExact("^1.2.3")
+          assertFailure(range, range.pipe(Result.flip, Result.getOrThrow))
+          const tag = decodeExact("latest")
+          assertFailure(tag, tag.pipe(Result.flip, Result.getOrThrow))
+        }
+      })
     })
 
     it("PinnableVersionString additionally refuses build metadata", () => {
       const accepted = decodePinnable("10.0.0-rc.1")
-      if (Result.isFailure(accepted)) {
-        return assert.fail("a pinnable version string must decode")
-      }
-      assert.strictEqual(accepted.success, "10.0.0-rc.1")
-      const build = decodePinnable("1.2.3+build.42")
-      assertFailure(build, build.pipe(Result.flip, Result.getOrThrow))
-      const padded = decodePinnable(" 1.2.3")
-      assertFailure(padded, padded.pipe(Result.flip, Result.getOrThrow))
+      Result.match(accepted, {
+        onFailure: () => assert.fail("a pinnable version string must decode"),
+        onSuccess: (value) => {
+          assert.strictEqual(value, "10.0.0-rc.1")
+          const build = decodePinnable("1.2.3+build.42")
+          assertFailure(build, build.pipe(Result.flip, Result.getOrThrow))
+          const padded = decodePinnable(" 1.2.3")
+          assertFailure(padded, padded.pipe(Result.flip, Result.getOrThrow))
+        }
+      })
     })
   })
 
@@ -575,9 +596,10 @@ describe("SemVer round-1 regressions", () => {
         ["prerelease", () => SemVer.of(1, 0, 0, ["alpha", max]).bump.prerelease()]
       ] as const
       for (const [component, bump] of rows) {
-        const result = Result.try(bump)
-        if (Result.isSuccess(result)) return assert.fail("expected bump to fail")
-        const error = result.failure
+        const error = Result.match(Result.try(bump), {
+          onSuccess: () => assert.fail("expected bump to fail"),
+          onFailure: (failure) => failure
+        })
         if (!S.is(SemVerBumpOverflowError)(error)) return assert.fail("expected a tagged overflow error")
         assert.strictEqual(error.component, component)
         assert.include(error.message, `bumping "${component}"`)
@@ -625,7 +647,10 @@ describe("SemVer round-1 regressions", () => {
     ]
     const major = SemVer.groupBy(versions, "major")
     assert.deepStrictEqual(R.keys(major), ["1", "2"])
-    assert.deepStrictEqual(A.map(major["1"] ?? [], String), ["1.0.0-alpha", "1.0.0+z", "1.0.0+a", "1.5.1"])
+    assert.deepStrictEqual(
+      O.map(R.get(major, "1"), A.map(String)),
+      O.some(["1.0.0-alpha", "1.0.0+z", "1.0.0+a", "1.5.1"])
+    )
     expectGroupKeysAndFirstGroupMembers(versions, "minor", ["1.0", "1.5", "2.0"])
     expectGroupKeysAndFirstGroupMembers(versions, "patch", ["1.0.0", "1.5.1", "2.0.0"])
     assert.deepStrictEqual(SemVer.groupBy([], "major"), {})

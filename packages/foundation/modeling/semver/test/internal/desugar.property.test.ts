@@ -2,6 +2,7 @@ import { assert, describe, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import { ComparatorOperator } from "@beep/semver/ComparatorOperator"
@@ -31,14 +32,14 @@ const parts = (sample: Sample): PartialParts.Encoded => ({
   prerelease: [],
   build: []
 })
-const spelling = (value: PartialParts.Encoded): string =>
-  value.major === null
+const spelling = (sample: Sample): string =>
+  sample.depth < 1
     ? "*"
-    : value.minor === null
-      ? `${value.major}`
-      : value.patch === null
-        ? `${value.major}.${value.minor}`
-        : `${value.major}.${value.minor}.${value.patch}`
+    : sample.depth < 2
+      ? `${sample.major}`
+      : sample.depth < 3
+        ? `${sample.major}.${sample.minor}`
+        : `${sample.major}.${sample.minor}.${sample.patch}`
 const faithful: {
   (expanded: ReadonlyArray<ComparatorParts>): (input: string) => void
   (input: string, expanded: ReadonlyArray<ComparatorParts>): void
@@ -61,7 +62,7 @@ describe("desugar property floor", () => {
     ([sample]) =>
       Effect.sync(() => {
         const value = parts(sample)
-        faithful(`~${spelling(value)}`, desugarTilde(value))
+        faithful(`~${spelling(sample)}`, desugarTilde(value))
       }),
     runs
   )
@@ -71,7 +72,7 @@ describe("desugar property floor", () => {
     ([sample]) =>
       Effect.sync(() => {
         const value = parts(sample)
-        faithful(`^${spelling(value)}`, desugarCaret(value))
+        faithful(`^${spelling(sample)}`, desugarCaret(value))
       }),
     runs
   )
@@ -82,7 +83,15 @@ describe("desugar property floor", () => {
       Effect.sync(() => {
         const value = parts(sample)
         const expanded = desugarXRange(operator, value)
-        faithful(`${operator ?? ""}${spelling(value)}`, expanded)
+        faithful(
+          O.fromNullOr(operator).pipe(
+            O.match({
+              onNone: () => spelling(sample),
+              onSome: (written) => `${written}${spelling(sample)}`
+            })
+          ),
+          expanded
+        )
         assert.deepStrictEqual(desugarXRange(value)(operator), expanded)
       }),
     runs
@@ -95,7 +104,7 @@ describe("desugar property floor", () => {
         const lower = parts(lowerSample)
         const upper = parts(upperSample)
         const expanded = desugarHyphen(lower, upper)
-        faithful(`${spelling(lower)} - ${spelling(upper)}`, expanded)
+        faithful(`${spelling(lowerSample)} - ${spelling(upperSample)}`, expanded)
         assert.deepStrictEqual(desugarHyphen(upper)(lower), expanded)
       }),
     runs

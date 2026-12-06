@@ -188,7 +188,7 @@ export declare namespace ClosingList {
    */
   export interface Encoded {
     readonly keyword: ClosingKeyword.Encoded
-    readonly issueNumbers: readonly [number, ...Array<number>]
+    readonly issueNumbers: readonly [number, ...ReadonlyArray<number>]
   }
 }
 
@@ -244,7 +244,7 @@ export declare namespace ReferenceList {
   export interface Encoded {
     readonly keyword: ListKeyword.Encoded
     readonly closing: boolean
-    readonly issueNumbers: readonly [number, ...Array<number>]
+    readonly issueNumbers: readonly [number, ...ReadonlyArray<number>]
   }
 }
 
@@ -629,7 +629,7 @@ export declare namespace HarvestedReferenceList {
   export interface Encoded {
     readonly keyword: ListKeyword.Encoded
     readonly closing: boolean
-    readonly issueNumbers: readonly [number, ...Array<number>]
+    readonly issueNumbers: readonly [number, ...ReadonlyArray<number>]
     readonly start: number
     readonly end: number
   }

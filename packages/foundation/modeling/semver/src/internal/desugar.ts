@@ -7,6 +7,7 @@
 
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import type { ComparatorOperator } from "../ComparatorOperator.schema.ts"
@@ -76,6 +77,35 @@ const comp: {
   ComparatorParts.make({ operator, version })
 )
 
+/** A component the range wrote, or none where it left a wildcard or nothing. */
+const known = O.fromNullOr
+
+/** The lower bound of a range that names its major and minor: its patch, or zero where it names none. */
+const floorOf: {
+  (p: PartialParts.Encoded, major: number, minor: number): VersionParts
+  (major: number, minor: number): (p: PartialParts.Encoded) => VersionParts
+} = dual(3, (p: PartialParts.Encoded, major: number, minor: number): VersionParts =>
+  O.match(known(p.patch), {
+    onNone: () => sv(major, minor, 0, p.prerelease),
+    onSome: (patch) => sv(major, minor, patch, p.prerelease)
+  })
+)
+
+/**
+ * The first version a caret range refuses: the next major, or below major zero the next minor, or below minor zero
+ * the next patch (the next minor where no patch is written).
+ */
+const caretCeiling: {
+  (patch: O.Option<number>, major: number, minor: number): VersionParts
+  (major: number, minor: number): (patch: O.Option<number>) => VersionParts
+} = dual(3, (patch: O.Option<number>, major: number, minor: number): VersionParts =>
+  major !== 0
+    ? sv(major + 1, 0, 0, [0])
+    : minor !== 0
+      ? sv(0, minor + 1, 0, [0])
+      : O.match(patch, { onNone: () => sv(0, 1, 0, [0]), onSome: (written) => sv(0, 0, written + 1, [0]) })
+)
+
 const everyStableVersion = (): ReadonlyArray<ComparatorParts> => [comp(">=", sv(0, 0, 0))]
 
 const admitNoVersion = (): ReadonlyArray<ComparatorParts> => [comp("<", sv(0, 0, 0, [0]))]
@@ -103,18 +133,15 @@ const admitNoVersion = (): ReadonlyArray<ComparatorParts> => [comp("<", sv(0, 0,
  *
  * @category converting
  */
-export const desugarTilde = (p: PartialParts.Encoded): ReadonlyArray<ComparatorParts> => {
-  if (p.major === null) return everyStableVersion()
-  const major = p.major
-  const minor = p.minor
-  const patch = p.patch ?? 0
-
-  if (minor === null) {
-    return [comp(">=", sv(major, 0, 0)), comp("<", sv(major + 1, 0, 0, [0]))]
-  }
-
-  return [comp(">=", sv(major, minor, patch, p.prerelease)), comp("<", sv(major, minor + 1, 0, [0]))]
-}
+export const desugarTilde = (p: PartialParts.Encoded): ReadonlyArray<ComparatorParts> =>
+  O.match(known(p.major), {
+    onNone: everyStableVersion,
+    onSome: (major) =>
+      O.match(known(p.minor), {
+        onNone: () => [comp(">=", sv(major, 0, 0)), comp("<", sv(major + 1, 0, 0, [0]))],
+        onSome: (minor) => [comp(">=", floorOf(p, major, minor)), comp("<", sv(major, minor + 1, 0, [0]))]
+      })
+  })
 
 /**
  * Desugar a caret range (`^1.2.3`) into a `>=`/`<` comparator pair per npm's
@@ -140,41 +167,34 @@ export const desugarTilde = (p: PartialParts.Encoded): ReadonlyArray<ComparatorP
  *
  * @category converting
  */
-export const desugarCaret = (p: PartialParts.Encoded): ReadonlyArray<ComparatorParts> => {
-  if (p.major === null) return everyStableVersion()
-  const major = p.major
-  const minor = p.minor
-  const patch = p.patch
-
-  const lower = minor === null ? sv(major, 0, 0) : sv(major, minor, patch ?? 0, p.prerelease)
-
-  if (major !== 0) {
-    return [comp(">=", lower), comp("<", sv(major + 1, 0, 0, [0]))]
-  }
-
-  if (minor === null) {
-    return [comp(">=", lower), comp("<", sv(1, 0, 0, [0]))]
-  }
-
-  if (minor !== 0) {
-    return [comp(">=", lower), comp("<", sv(0, minor + 1, 0, [0]))]
-  }
-
-  if (patch === null) {
-    return [comp(">=", lower), comp("<", sv(0, 1, 0, [0]))]
-  }
-
-  if (patch !== 0) {
-    return [comp(">=", lower), comp("<", sv(0, 0, patch + 1, [0]))]
-  }
-
-  return [comp(">=", lower), comp("<", sv(0, 0, 1, [0]))]
-}
+export const desugarCaret = (p: PartialParts.Encoded): ReadonlyArray<ComparatorParts> =>
+  O.match(known(p.major), {
+    onNone: everyStableVersion,
+    onSome: (major) =>
+      O.match(known(p.minor), {
+        onNone: () => [comp(">=", sv(major, 0, 0)), comp("<", sv(major + 1, 0, 0, [0]))],
+        onSome: (minor) => [comp(">=", floorOf(p, major, minor)), comp("<", caretCeiling(known(p.patch), major, minor))]
+      })
+  })
 
 const desugarWildcardMajor = (operator: ComparatorOperator | null): ReadonlyArray<ComparatorParts> => {
   const isStrictAgainstWildcard = operator === "<" || operator === ">"
   return isStrictAgainstWildcard ? admitNoVersion() : everyStableVersion()
 }
+
+/** The expansion of the operator written, or of `=` where none is: a bare range means exactly its versions. */
+const expansionOf = (
+  operator: ComparatorOperator | null
+): ((floor: VersionParts, ceiling: VersionParts) => ReadonlyArray<ComparatorParts>) =>
+  O.match(known(operator), { onNone: () => wildcardExpansions["="], onSome: (written) => wildcardExpansions[written] })
+
+/** The comparator of the operator written, or of `=` where none is: a bare version means exactly that version. */
+const writtenComparator: {
+  (operator: ComparatorOperator | null, version: VersionParts): ComparatorParts
+  (version: VersionParts): (operator: ComparatorOperator | null) => ComparatorParts
+} = dual(2, (operator: ComparatorOperator | null, version: VersionParts): ComparatorParts =>
+  O.match(known(operator), { onNone: () => comp("=", version), onSome: (written) => comp(written, version) })
+)
 
 const lowestPrereleaseOfCore = (v: VersionParts): VersionParts => sv(v.major, v.minor, v.patch, [0])
 
@@ -239,35 +259,53 @@ export const desugarXRange: {
    */
   (operator: ComparatorOperator | null, p: PartialParts.Encoded): ReadonlyArray<ComparatorParts>
 } = dual(2, (operator: ComparatorOperator | null, p: PartialParts.Encoded): ReadonlyArray<ComparatorParts> => {
-  const { major, minor, patch } = p
-
-  if (major !== null && minor !== null && patch !== null) {
-    return [comp(operator ?? "=", sv(major, minor, patch, p.prerelease, p.build))]
-  }
-
-  if (major === null) return desugarWildcardMajor(operator)
-
-  const expand = wildcardExpansions[operator ?? "="]
-  return minor === null
-    ? expand(sv(major, 0, 0), sv(major + 1, 0, 0))
-    : expand(sv(major, minor, 0), sv(major, minor + 1, 0))
+  const expand = expansionOf(operator)
+  return O.match(known(p.major), {
+    onNone: () => desugarWildcardMajor(operator),
+    onSome: (major) =>
+      O.match(known(p.minor), {
+        onNone: () => expand(sv(major, 0, 0), sv(major + 1, 0, 0)),
+        onSome: (minor) =>
+          O.match(known(p.patch), {
+            onNone: () => expand(sv(major, minor, 0), sv(major, minor + 1, 0)),
+            onSome: (patch) => [writtenComparator(operator, sv(major, minor, patch, p.prerelease, p.build))]
+          })
+      })
+  })
 })
 
-const hyphenFloor = (lower: PartialParts.Encoded): ReadonlyArray<ComparatorParts> => {
-  const { major, minor, patch } = lower
-  if (major === null) return []
-  if (minor === null) return [comp(">=", sv(major, 0, 0))]
-  return [comp(">=", patch === null ? sv(major, minor, 0) : sv(major, minor, patch, lower.prerelease))]
-}
+const hyphenFloor = (lower: PartialParts.Encoded): ReadonlyArray<ComparatorParts> =>
+  O.match(known(lower.major), {
+    onNone: () => [],
+    onSome: (major) =>
+      O.match(known(lower.minor), {
+        onNone: () => [comp(">=", sv(major, 0, 0))],
+        onSome: (minor) => [
+          comp(
+            ">=",
+            O.match(known(lower.patch), {
+              onNone: () => sv(major, minor, 0),
+              onSome: (patch) => sv(major, minor, patch, lower.prerelease)
+            })
+          )
+        ]
+      })
+  })
 
-const hyphenCeiling = (upper: PartialParts.Encoded): ReadonlyArray<ComparatorParts> => {
-  const { major, minor, patch } = upper
-  if (major === null) return []
-  if (minor === null) return [comp("<", sv(major + 1, 0, 0, [0]))]
-  return [
-    patch === null ? comp("<", sv(major, minor + 1, 0, [0])) : comp("<=", sv(major, minor, patch, upper.prerelease))
-  ]
-}
+const hyphenCeiling = (upper: PartialParts.Encoded): ReadonlyArray<ComparatorParts> =>
+  O.match(known(upper.major), {
+    onNone: () => [],
+    onSome: (major) =>
+      O.match(known(upper.minor), {
+        onNone: () => [comp("<", sv(major + 1, 0, 0, [0]))],
+        onSome: (minor) => [
+          O.match(known(upper.patch), {
+            onNone: () => comp("<", sv(major, minor + 1, 0, [0])),
+            onSome: (patch) => comp("<=", sv(major, minor, patch, upper.prerelease))
+          })
+        ]
+      })
+  })
 
 /**
  * Desugar a hyphen range (`1.2.3 - 2.3.4`) into a comparator pair: `>=` the

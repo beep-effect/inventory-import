@@ -1,4 +1,5 @@
 import { assert, describe, it, vi } from "@effect/vitest"
+import { assertFailure } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
@@ -153,7 +154,10 @@ describe("grammar coverage", () => {
           [parseVersion, parseComparator, parseRange],
           (parse) =>
             Effect.sync(() =>
-              assert.strictEqual(Result.try(() => parse("1.2.3")).pipe(Result.flip, Result.getOrUndefined), defect)
+              assertFailure(
+                Result.try(() => parse("1.2.3")),
+                defect
+              )
             ),
           { concurrency: 1 }
         ),

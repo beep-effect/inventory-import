@@ -26,11 +26,15 @@ const readerTextLeftOut = [
   "packages/tooling/",
   "packages/infra/",
   "apps/inventory/cli/",
-  "apps/docs/"
+  "apps/docs/",
+  "packages/foundation/modeling/semver/",
+  "packages/foundation/modeling/github-commands/",
+  "packages/foundation/modeling/github-references/"
 ]
 
 /** Reader formatting goes through the shared locale package and catalogs are checked against their cases.
- * Repository tooling, deployment code and the app CLI stay English under the docs-and-cli-stay-english decision.
+ * Repository tooling, deployment code and the app CLI stay English under the docs-and-cli-stay-english decision, and so
+ * do the ported modeling libraries, each folder named, whose messages are for developers.
  *
  * @category constants
  */

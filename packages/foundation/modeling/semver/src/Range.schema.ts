@@ -83,7 +83,10 @@ export class InvalidRangeError extends S.TaggedError<
    */
   override get message(): string {
     const base = `Invalid range expression: "${this.input}"`
-    return this.position !== undefined ? `${base} at position ${this.position}` : base
+    return O.match(O.fromUndefinedOr(this.position), {
+      onNone: () => base,
+      onSome: (position) => `${base} at position ${position}`
+    })
   }
 }
 export declare namespace InvalidRangeError {
@@ -109,13 +112,16 @@ export type ComparatorSet = ReadonlyArray<Comparator>
 
 const pickSatisfying =
   (replaces: (candidate: SemVer, best: SemVer) => boolean) =>
-  (versions: ReadonlyArray<SemVer>, range: Range): O.Option<SemVer> => {
-    let best: SemVer | undefined
-    for (const v of versions) {
-      if (range.test(v) && (best === undefined || replaces(v, best))) best = v
-    }
-    return O.fromUndefinedOr(best)
-  }
+  (versions: ReadonlyArray<SemVer>, range: Range): O.Option<SemVer> =>
+    A.reduce(
+      A.filter(versions, (v) => range.test(v)),
+      O.none<SemVer>(),
+      (best, v) =>
+        O.match(best, {
+          onNone: () => O.some(v),
+          onSome: (held) => (replaces(v, held) ? O.some(v) : best)
+        })
+    )
 
 /**
  * A SemVer range expression: a union (OR) of ComparatorSets. Supports node-semver syntax — hyphen ranges (`1.0.0 - 2.0.0`), X-ranges (`1.x`, `*`), tilde (`~1.2.3`), caret (`^1.2.3`) and `||` unions — which parsing desugars into primitive comparators and normalizes.
@@ -1095,10 +1101,7 @@ const intersectSets: {
   const permitted = A.filter(tuples, (tuple) => admitsTuple(a, tuple) && admitsTuple(b, tuple))
   const stable = projectPrereleaseBoundsOntoStableDomain(merged)
   return [
-    ...stable.pipe(
-      O.map(A.of),
-      O.getOrElse(() => [])
-    ),
+    ...O.toArray(stable),
     ...A.map(permitted, (tuple) => [
       ...merged,
       Comparator.make({

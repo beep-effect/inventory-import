@@ -6,6 +6,7 @@ import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
 import { fcRuns } from "./support/fcRuns.ts"
+import { shouted } from "./support/spellings.ts"
 
 const runs = { arbitrary: fcRuns(100) }
 const roundTrips: {
@@ -88,7 +89,7 @@ const singleProperty: {
       Effect.sync(() => {
         const line =
           " " +
-          Str.toUpperCase(sample.keyword) +
+          shouted(sample.keyword) +
           (sample.colon ? ":" : "") +
           "\t" +
           A.join(
@@ -128,7 +129,7 @@ const arrayProperty: {
             A.map(sample.issues, (issue) => `#00${issue}`),
             sample.separator
           )
-          const line = `${Str.toUpperCase(sample.keyword) + (sample.colon ? ":" : "")}\t${items}`
+          const line = `${shouted(sample.keyword) + (sample.colon ? ":" : "")}\t${items}`
           for (const text of [
             line,
             `ignored\n${line}\r\n${line}`,
@@ -177,7 +178,7 @@ describe("ClosingList property floor", () => {
       Effect.sync(() => {
         const issues = A.appendAll(sample.issues, sample.issues)
         const line =
-          Str.toUpperCase(sample.keyword) +
+          shouted(sample.keyword) +
           " " +
           A.join(
             A.map(issues, (issue) => `#${issue}`),

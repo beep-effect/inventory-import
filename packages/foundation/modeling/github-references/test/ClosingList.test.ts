@@ -3,7 +3,6 @@ import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { constant } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
@@ -26,11 +25,14 @@ import {
 import { CLOSING_KEYWORDS, ClosingKeyword } from "@beep/github-references/IssueReferences"
 
 import { fcRuns } from "./support/fcRuns.ts"
+import { capitalized } from "./support/spellings.ts"
+
+/** The issue numbers of the first list found, if one was. */
+const firstNumbers = (
+  lists: ReadonlyArray<{ readonly issueNumbers: ReadonlyArray<number> }>
+): O.Option<ReadonlyArray<number>> => O.map(A.head(lists), (list) => [...list.issueNumbers])
 
 const isHarvestedReferenceLists = S.is(S.Array(HarvestedReferenceList))
-
-const capitalized = (word: string): string =>
-  Str.charAt(0)(word).pipe(O.getOrElse(constant("")), Str.toUpperCase) + Str.slice(1)(word)
 
 describe("ClosingList.parseClosingList: pure functions get pure tests, with no layer at all", () => {
   it("exports exactly the three reference keywords", () => {
@@ -326,8 +328,8 @@ describe("ClosingList.review regressions", () => {
       ReferenceList.make({ keyword: "refs", closing: false, issueNumbers: [3] }),
       ReferenceList.make({ keyword: "fixes", closing: true, issueNumbers: [4] })
     ])
-    const refsStart = O.getOrElse(Str.indexOf("ReFs")(text), constant(-1))
-    const fixesStart = O.getOrElse(Str.indexOf("FiXeS")(text), constant(-1))
+    const refsStart = O.getOrThrow(Str.indexOf("ReFs")(text))
+    const fixesStart = O.getOrThrow(Str.indexOf("FiXeS")(text))
     assert.deepStrictEqual(harvestReferenceLists(text), [
       HarvestedReferenceList.make({
         keyword: "refs",
@@ -461,33 +463,33 @@ describe("ClosingList.harvestReferenceLists", () => {
     assert.lengthOf(found, 1)
     assert.strictEqual(found[0]?.keyword, "refs")
     assert.isFalse(found[0]?.closing)
-    assert.deepStrictEqual([...(found[0]?.issueNumbers ?? [])], [4, 5, 6])
+    assert.deepStrictEqual(firstNumbers(found), O.some([4, 5, 6]))
   })
 
   it("parses the comma, and, and Oxford separators inside one candidate", () => {
     const found = harvestReferenceLists("This resolves #1, #2, and #3 at last")
     assert.lengthOf(found, 1)
-    assert.deepStrictEqual([...(found[0]?.issueNumbers ?? [])], [1, 2, 3])
+    assert.deepStrictEqual(firstNumbers(found), O.some([1, 2, 3]))
   })
 
   it("lowercases the keyword to canonical form and keeps duplicates", () => {
     const found = harvestReferenceLists("CLOSES #1, #1 and #2")
     assert.strictEqual(found[0]?.keyword, "closes")
-    assert.deepStrictEqual([...(found[0]?.issueNumbers ?? [])], [1, 1, 2])
+    assert.deepStrictEqual(firstNumbers(found), O.some([1, 1, 2]))
   })
 
   it("crosses a newline between keyword and first item, but never inside a list", () => {
     const gapped = harvestReferenceLists("closes\n#1, #2")
     assert.deepStrictEqual(
-      [...(gapped[0]?.issueNumbers ?? [])],
-      [1, 2],
+      firstNumbers(gapped),
+      O.some([1, 2]),
       "the keyword-to-first-item gap mirrors the inline dialect's \\s+"
     )
     const split = harvestReferenceLists("closes #1,\n#2")
     assert.lengthOf(split, 1)
     assert.deepStrictEqual(
-      [...(split[0]?.issueNumbers ?? [])],
-      [1],
+      firstNumbers(split),
+      O.some([1]),
       "list continuation stays [ \\t]-only: a later line makes its own claims, so the newline ends the list at #1"
     )
   })
@@ -521,13 +523,13 @@ describe("ClosingList.harvestReferenceLists", () => {
 
   it("keeps Number.MAX_SAFE_INTEGER itself — the guard is strict, not fuzzy", () => {
     const found = harvestReferenceLists(`closes #${Number.MAX_SAFE_INTEGER}`)
-    assert.deepStrictEqual([...(found[0]?.issueNumbers ?? [])], [Number.MAX_SAFE_INTEGER])
+    assert.deepStrictEqual(firstNumbers(found), O.some([Number.MAX_SAFE_INTEGER]))
   })
 
   it("keeps the separator case-sensitive while the keyword is not", () => {
     const found = harvestReferenceLists("closes #1 AND #2")
     assert.lengthOf(found, 1)
-    assert.deepStrictEqual([...(found[0]?.issueNumbers ?? [])], [1])
+    assert.deepStrictEqual(firstNumbers(found), O.some([1]))
   })
 
   it("yields nothing from prose with no references, and from empty text", () => {
@@ -541,10 +543,10 @@ describe("ClosingList.harvestReferenceLists", () => {
     const newlines = Str.repeat(100_000)("\n")
     assert.deepStrictEqual(harvestReferenceLists(`closes${tabs}x`), [])
     const gapped = harvestReferenceLists(`closes${newlines}#1`)
-    assert.deepStrictEqual([...(gapped[0]?.issueNumbers ?? [])], [1])
+    assert.deepStrictEqual(firstNumbers(gapped), O.some([1]))
     const dangling = harvestReferenceLists(`closes #1,${tabs}and#2`)
     assert.lengthOf(dangling, 1)
-    assert.deepStrictEqual([...(dangling[0]?.issueNumbers ?? [])], [1])
+    assert.deepStrictEqual(firstNumbers(dangling), O.some([1]))
   })
 })
 
@@ -552,7 +554,7 @@ describe("ClosingList.collectReferenceLists", () => {
   it("collects a colon trailer line the inline harvest cannot see", () => {
     const lists = collectReferenceLists("Closes: #1, #2")
     assert.lengthOf(lists, 1)
-    assert.deepStrictEqual([...(lists[0]?.issueNumbers ?? [])], [1, 2])
+    assert.deepStrictEqual(firstNumbers(lists), O.some([1, 2]))
     assert.isTrue(lists[0]?.closing)
   })
 

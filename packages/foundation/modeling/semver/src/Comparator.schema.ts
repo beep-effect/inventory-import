@@ -6,6 +6,7 @@
  */
 
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaIssue from "effect/SchemaIssue"
@@ -77,7 +78,10 @@ export class InvalidComparatorError extends S.TaggedError<
    */
   override get message(): string {
     const base = `Invalid comparator: "${this.input}"`
-    return this.position !== undefined ? `${base} at position ${this.position}` : base
+    return O.match(O.fromUndefinedOr(this.position), {
+      onNone: () => base,
+      onSome: (position) => `${base} at position ${position}`
+    })
   }
 }
 export declare namespace InvalidComparatorError {

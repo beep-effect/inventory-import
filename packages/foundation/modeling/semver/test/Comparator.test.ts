@@ -131,21 +131,25 @@ describe("Comparator", () => {
 
     it("parseResult succeeds with a real Comparator", () => {
       const result = Comparator.parseResult(">=1.2.3")
-      if (Result.isFailure(result)) {
-        return assert.fail("expected a successful parse")
-      }
-      assert.instanceOf(result.success, Comparator)
-      assert.strictEqual(result.success.operator, ">=")
-      assert.strictEqual(result.success.version.toString(), "1.2.3")
+      Result.match(result, {
+        onFailure: () => assert.fail("expected a successful parse"),
+        onSuccess: (value) => {
+          assert.instanceOf(value, Comparator)
+          assert.strictEqual(value.operator, ">=")
+          assert.strictEqual(value.version.toString(), "1.2.3")
+        }
+      })
     })
 
     it("parseResult carries the typed failure, not a throw", () => {
       const result = Comparator.parseResult("~>1.2.3")
-      if (Result.isSuccess(result)) {
-        return assert.fail("expected a typed parse failure")
-      }
-      assert.instanceOf(result.failure, InvalidComparatorError)
-      assert.strictEqual(result.failure.input, "~>1.2.3")
+      Result.match(result, {
+        onSuccess: () => assert.fail("expected a typed parse failure"),
+        onFailure: (error) => {
+          assert.instanceOf(error, InvalidComparatorError)
+          assert.strictEqual(error.input, "~>1.2.3")
+        }
+      })
     })
   })
 })

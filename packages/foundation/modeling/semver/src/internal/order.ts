@@ -7,6 +7,7 @@
 
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
+import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 
@@ -160,10 +161,14 @@ export const versionConstructor = <A>(
       major: number,
       minor: number,
       patch: number,
-      prerelease: ReadonlyArray<string | number> = [],
-      build: ReadonlyArray<string> = []
-    ): A => make({ major, minor, patch, prerelease, build })
+      prerelease?: ReadonlyArray<string | number>,
+      build?: ReadonlyArray<string>
+    ): A => make({ major, minor, patch, prerelease: identifiersOf(prerelease), build: identifiersOf(build) })
   )
+
+/** The identifiers given, or none: a version written without them has no prerelease or build. */
+const identifiersOf = <X>(given: ReadonlyArray<X> | undefined): ReadonlyArray<X> =>
+  O.match(O.fromUndefinedOr(given), { onNone: A.empty<X>, onSome: A.copy<X> })
 
 const sign = (n: number): -1 | 0 | 1 => (n < 0 ? -1 : n > 0 ? 1 : 0)
 

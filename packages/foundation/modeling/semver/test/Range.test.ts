@@ -421,20 +421,24 @@ describe("Range", () => {
 
     it("parseResult succeeds with a normalized Range", () => {
       const result = Range.parseResult("^1.0.0")
-      if (Result.isFailure(result)) {
-        return assert.fail("expected a successful parse")
-      }
-      assert.instanceOf(result.success, Range)
-      assert.strictEqual(result.success.toString(), ">=1.0.0 <2.0.0-0")
+      Result.match(result, {
+        onFailure: () => assert.fail("expected a successful parse"),
+        onSuccess: (value) => {
+          assert.instanceOf(value, Range)
+          assert.strictEqual(value.toString(), ">=1.0.0 <2.0.0-0")
+        }
+      })
     })
 
     it("parseResult carries the typed failure, not a throw", () => {
       const result = Range.parseResult("~>1.2.3")
-      if (Result.isSuccess(result)) {
-        return assert.fail("expected a typed parse failure")
-      }
-      assert.instanceOf(result.failure, InvalidRangeError)
-      assert.strictEqual(result.failure.input, "~>1.2.3")
+      Result.match(result, {
+        onSuccess: () => assert.fail("expected a typed parse failure"),
+        onFailure: (error) => {
+          assert.instanceOf(error, InvalidRangeError)
+          assert.strictEqual(error.input, "~>1.2.3")
+        }
+      })
     })
 
     const intersectRows: ReadonlyArray<readonly [label: string, a: string, b: string]> = [
@@ -476,11 +480,13 @@ describe("Range", () => {
         const left = yield* Range.parse("^1.0.0")
         const right = yield* Range.parse("^2.0.0")
         const result = Range.intersectResult(left, right)
-        if (Result.isSuccess(result)) {
-          return assert.fail("expected a typed intersection failure")
-        }
-        assert.instanceOf(result.failure, UnsatisfiableConstraintError)
-        assert.deepStrictEqual([...result.failure.constraints], [left, right])
+        Result.match(result, {
+          onSuccess: () => assert.fail("expected a typed intersection failure"),
+          onFailure: (error) => {
+            assert.instanceOf(error, UnsatisfiableConstraintError)
+            assert.deepStrictEqual([...error.constraints], [left, right])
+          }
+        })
       })
     )
   })
@@ -654,9 +660,13 @@ describe("Range round-1 regressions, added without changing the upstream asserti
         "1.9007199254740991.x"
       ]) {
         const result = Range.parseResult(input)
-        if (Result.isSuccess(result)) return assert.fail(`expected overflow failure for ${input}`)
-        assert.instanceOf(result.failure, InvalidRangeError)
-        assert.strictEqual(result.failure.input, input)
+        Result.match(result, {
+          onSuccess: () => assert.fail(`expected overflow failure for ${input}`),
+          onFailure: (error) => {
+            assert.instanceOf(error, InvalidRangeError)
+            assert.strictEqual(error.input, input)
+          }
+        })
         const error = yield* Effect.flip(Range.parse(input))
         assert.instanceOf(error, InvalidRangeError)
         assert.strictEqual(error.input, input)

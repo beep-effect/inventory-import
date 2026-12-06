@@ -1,7 +1,6 @@
 import { assert, describe, it } from "@effect/vitest"
 import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
-import { constant } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
@@ -17,10 +16,9 @@ import {
   parseBareLines
 } from "@beep/github-references/IssueReferences"
 
-const isIssueReferences = S.is(S.Array(IssueReference))
+import { capitalized, shouted } from "./support/spellings.ts"
 
-const capitalized = (word: string): string =>
-  Str.charAt(0)(word).pipe(O.getOrElse(constant("")), Str.toUpperCase) + Str.slice(1)(word)
+const isIssueReferences = S.is(S.Array(IssueReference))
 
 describe("IssueReferences.harvestIssueReferences: pure classes get pure tests, with no layer at all", () => {
   it("exports exactly the nine documented keywords", () => {
@@ -32,7 +30,7 @@ describe("IssueReferences.harvestIssueReferences: pure classes get pure tests, w
 
   it("finds every documented keyword, whatever the case and the backtracked alternation order, lowercased to canonical form", () => {
     for (const keyword of CLOSING_KEYWORDS) {
-      for (const spelled of [keyword, Str.toUpperCase(keyword), capitalized(keyword)]) {
+      for (const spelled of [keyword, shouted(keyword), capitalized(keyword)]) {
         const found = harvestIssueReferences(`This ${spelled} #12 today`)
         assert.lengthOf(found, 1, spelled)
         assert.strictEqual(found[0]?.keyword, keyword, spelled)
@@ -195,7 +193,7 @@ describe("IssueReferences.review regressions", () => {
 
   it("continues after malformed and unsafe candidates without rounding or losing offsets", () => {
     const text = "fixes #oops closes #9007199254740993 resolves #4"
-    const start = O.getOrElse(Str.indexOf("resolves #4")(text), constant(-1))
+    const start = O.getOrThrow(Str.indexOf("resolves #4")(text))
     assert.deepStrictEqual(harvestIssueReferences(text), [
       IssueReference.make({ issueNumber: 4, keyword: "resolves", start, end: text.length })
     ])
@@ -210,8 +208,8 @@ describe("IssueReferences.review regressions", () => {
       BareLineReference.make({ issueNumber: 12, keyword: "closes" }),
       BareLineReference.make({ issueNumber: 13, keyword: "fixed" })
     ])
-    const fixedStart = O.getOrElse(Str.indexOf("FiXeD")(text), constant(-1))
-    const resolvesStart = O.getOrElse(Str.indexOf("ReSoLvEs")(text), constant(-1))
+    const fixedStart = O.getOrThrow(Str.indexOf("FiXeD")(text))
+    const resolvesStart = O.getOrThrow(Str.indexOf("ReSoLvEs")(text))
     assert.deepStrictEqual(harvestIssueReferences(text), [
       IssueReference.make({
         issueNumber: 13,
@@ -232,12 +230,7 @@ describe("IssueReferences.review regressions", () => {
 describe("IssueReferences.parseBareLineReference", () => {
   it("accepts every keyword, with and without the colon, whatever the case", () => {
     for (const keyword of CLOSING_KEYWORDS) {
-      for (const line of [
-        `${keyword} #7`,
-        `${keyword}: #7`,
-        `${capitalized(keyword)}: #7`,
-        `${Str.toUpperCase(keyword)} #7`
-      ]) {
+      for (const line of [`${keyword} #7`, `${keyword}: #7`, `${capitalized(keyword)}: #7`, `${shouted(keyword)} #7`]) {
         const parsed = parseBareLineReference(line)
         assert.doesNotThrow(() => assertSome(parsed, O.getOrThrow(parsed)), line)
         const reference = O.getOrThrow(parsed)
