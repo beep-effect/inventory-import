@@ -15,8 +15,8 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
-import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Struct from "effect/Struct"
+import * as AsyncResult from "effect/reactivity/AsyncResult"
 import type * as Atom from "effect/reactivity/Atom"
 
 import type { MenuBinding, MenuColumn } from "./DerivedTable.binding.ts"
@@ -255,20 +255,24 @@ const FilterMenuRows = (props: { readonly table: MenuBinding }) => {
         O.match(A.head(columns), {
           onNone: () => undefined,
           onSome: (column) =>
-            setState((now) => Struct.assign(now, {
-              made: now.made + 1,
-              rows: A.append(
-                now.rows,
-                rowOf(`row-${now.made}`, {
-                  property: PropertyApiName.make(column.id),
-                  operator: A.headNonEmpty(column.operators).value,
-                  texts: []
-                })
-              )
-            }))
+            setState((now) =>
+              Struct.assign(now, {
+                made: now.made + 1,
+                rows: A.append(
+                  now.rows,
+                  rowOf(`row-${now.made}`, {
+                    property: PropertyApiName.make(column.id),
+                    operator: A.headNonEmpty(column.operators).value,
+                    texts: []
+                  })
+                )
+              })
+            )
         })
       }
-      onChange={({ key, draft }) => setState((now) => Struct.assign(now, { rows: replaceRow(now.rows, rowOf(key, draft)) }))}
+      onChange={({ key, draft }) =>
+        setState((now) => Struct.assign(now, { rows: replaceRow(now.rows, rowOf(key, draft)) }))
+      }
       onRemove={(key) => setState((now) => Struct.assign(now, { rows: A.filter(now.rows, (row) => row.key !== key) }))}
       onReorder={(rows) => setState((now) => Struct.assign(now, { rows }))}
       onJoin={(join) => setState((now) => Struct.assign(now, { join }))}

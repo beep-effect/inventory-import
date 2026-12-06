@@ -16,8 +16,8 @@ import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Str from "effect/String"
-import * as Atom from "effect/reactivity/Atom"
 import * as Struct from "effect/Struct"
+import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import type * as React from "react"
@@ -386,7 +386,10 @@ export const gridRegion: {
     if (O.isSome(targetOf(region, cell))) {
       update((now) => GridState.make(Struct.assign(now, { pending: O.none() })))
       focusCell(region, cell)
-    } else update((now) => GridState.make(Struct.assign(now, { pending: O.some({ cell, until: performance.now() + pendingFor }) })))
+    } else
+      update((now) =>
+        GridState.make(Struct.assign(now, { pending: O.some({ cell, until: performance.now() + pendingFor }) }))
+      )
   })
   // A pending cell now drawn is focused; one not drawn yet keeps the stop where the key set it (the drawn rows do not
   // hold its line yet, so settling now would move the stop off it), until it is given up.
@@ -414,7 +417,8 @@ export const gridRegion: {
           reveal(region, target)
         }
       })
-      if (!sameFocus(now.stop, next)) update((current) => GridState.make(Struct.assign(current, { stop: O.some(next) })))
+      if (!sameFocus(now.stop, next))
+        update((current) => GridState.make(Struct.assign(current, { stop: O.some(next) })))
     })
   return {
     stopLine: Atom.map(state, (now) => O.map(now.stop, (stop) => stop.cell.line)).pipe(

@@ -145,7 +145,9 @@ describe("the log's rules", () => {
       SaveAnswer.cases.Saved.make({ saved: 2 })
     )
     expect(saved.log.edits).toEqual([])
-    expect(saved.notes).toEqual([LogNote.cases.CannotUndo.make({ edit: SavedEdit.make(Struct.assign(edit, { saved: 2 })) })])
+    expect(saved.notes).toEqual([
+      LogNote.cases.CannotUndo.make({ edit: SavedEdit.make(Struct.assign(edit, { saved: 2 })) })
+    ])
     expect(undoOf(saved.log, HashMap.make([row, 2]))).toEqual(Result.fail(UndoRefused.cases.Nothing.make({})))
     expect(cannotUndoSentence({ title: "Brass Pallet Wrap", label: "Qty on hand", old: "21.5", now: "21" })).toBe(
       "Brass Pallet Wrap · Qty on hand: set to 21 · Qty on hand cannot hold 21.5, so this cannot be undone."

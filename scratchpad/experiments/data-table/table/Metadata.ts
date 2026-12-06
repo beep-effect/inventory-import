@@ -456,9 +456,11 @@ export class Metadata<Row> {
         )
       )
       return Metadata.fromProperties<Row & RowOf<Properties>>({
-        objectType: ObjectType.make(Struct.assign(metadata.objectType, {
-          properties: { ...metadata.objectType.properties, ...added }
-        })),
+        objectType: ObjectType.make(
+          Struct.assign(metadata.objectType, {
+            properties: { ...metadata.objectType.properties, ...added }
+          })
+        ),
         valueTypes: metadata.valueTypes,
         derived: A.appendAll(metadata.derived, derived.entries),
         held: {

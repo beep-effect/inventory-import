@@ -123,7 +123,9 @@ const oracle: ReadonlyArray<readonly [string, TableQuery, Expected]> = [
   ],
   [
     "Q7s Supplies and under 500, by quantity",
-    TableQuery.make(Struct.assign(where(Filter.every([supplies, underFiveHundred])), { orderBy: [key("quantityOnHand", "Asc")] })),
+    TableQuery.make(
+      Struct.assign(where(Filter.every([supplies, underFiveHundred])), { orderBy: [key("quantityOnHand", "Asc")] })
+    ),
     { count: 13, first: ["RTN-7687", "KVV-6957", "APR-9544"], last: "TFT-7337" }
   ],
   [

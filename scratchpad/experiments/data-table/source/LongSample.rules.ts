@@ -64,11 +64,13 @@ export const repeatSample: {
     A.flatMap(prefixes, (prefix, at) => {
       const copy = at + 2
       return A.map(rows, (row, i) =>
-        StoredItem.make(Struct.assign(row, {
-          id: ItemId.make(`00000003-0000-4000-8000-${Str.padStart(`${copy * 1000 + i}`, 12, "0")}`),
-          name: `${row.name} (${copy})`,
-          sku: `${prefix}-${Str.padStart(`${i}`, 4, "0")}`
-        }))
+        StoredItem.make(
+          Struct.assign(row, {
+            id: ItemId.make(`00000003-0000-4000-8000-${Str.padStart(`${copy * 1000 + i}`, 12, "0")}`),
+            name: `${row.name} (${copy})`,
+            sku: `${prefix}-${Str.padStart(`${i}`, 4, "0")}`
+          })
+        )
       )
     })
   )

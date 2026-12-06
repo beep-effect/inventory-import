@@ -8,8 +8,8 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaAST from "effect/SchemaAST"
 import * as Str from "effect/String"
-import * as TestSchema from "effect/testing/TestSchema"
 import * as Struct from "effect/Struct"
+import * as TestSchema from "effect/testing/TestSchema"
 
 import { PropertyApiName } from "../../core/Identifier/Identifier.model.ts"
 import { PropertyOrdering } from "../../core/Ordering/Ordering.model.ts"
@@ -69,20 +69,22 @@ describe("a table's definition as a schema", () => {
         (generated) => {
           const names = A.map(generated.columns, (column) => column.property)
           // The opening's names depend on the generated columns, so construct it from those columns.
-          const definition = TableDefinition.make(Struct.assign(generated, {
-            opening: TableOpening.make({
-              order: [PropertyOrdering.make({ property: names[0], direction: O.some("Desc") })],
-              quickFacets: A.take(names, 2),
-              rangeFilters: A.reverse(A.take(names, 2)),
-              alwaysShown: A.takeRight(
-                A.map(
-                  A.filter(generated.columns, (column) => O.isNone(column.opening.stepsAside)),
-                  (column) => column.property
-                ),
-                1
-              )
+          const definition = TableDefinition.make(
+            Struct.assign(generated, {
+              opening: TableOpening.make({
+                order: [PropertyOrdering.make({ property: names[0], direction: O.some("Desc") })],
+                quickFacets: A.take(names, 2),
+                rangeFilters: A.reverse(A.take(names, 2)),
+                alwaysShown: A.takeRight(
+                  A.map(
+                    A.filter(generated.columns, (column) => O.isNone(column.opening.stepsAside)),
+                    (column) => column.property
+                  ),
+                  1
+                )
+              })
             })
-          }))
+          )
           return (
             isDefinition(definition) &&
             S.encodeResult(TableDefinition)(definition).pipe(

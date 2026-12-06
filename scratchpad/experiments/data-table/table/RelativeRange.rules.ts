@@ -140,9 +140,11 @@ export const resolveWithin: {
   O.match(withinFilter(query, metadata, today, O.none()), {
     onNone: () => query,
     onSome: (ranges) =>
-      TableQuery.make(Struct.assign(query, {
-        where: query.where.pipe(O.toArray, A.append(ranges), Filter.every, O.some),
-        within: []
-      }))
+      TableQuery.make(
+        Struct.assign(query, {
+          where: query.where.pipe(O.toArray, A.append(ranges), Filter.every, O.some),
+          within: []
+        })
+      )
   })
 )

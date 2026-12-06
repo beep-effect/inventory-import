@@ -171,17 +171,19 @@ const widened: {
 } = dual(3, (options: NumberFormatOptions, digits: number, least: number): NumberFormatOptions =>
   O.isSome(options.maximumFractionDigits) || O.isSome(options.maximumSignificantDigits)
     ? options
-    : NumberFormatOptions.make(Struct.assign(options, {
-        maximumFractionDigits: O.some(
-          Math.min(
-            100,
-            O.match(options.minimumFractionDigits, {
-              onNone: () => Math.max(digits, least),
-              onSome: (minimum) => Math.max(digits, minimum)
-            })
+    : NumberFormatOptions.make(
+        Struct.assign(options, {
+          maximumFractionDigits: O.some(
+            Math.min(
+              100,
+              O.match(options.minimumFractionDigits, {
+                onNone: () => Math.max(digits, least),
+                onSome: (minimum) => Math.max(digits, minimum)
+              })
+            )
           )
-        )
-      }))
+        })
+      )
 )
 
 /**
@@ -204,31 +206,41 @@ export const everyDigit: {
     {
       Standard: (format) =>
         remade(
-          NumberFormat.cases.Standard.make(Struct.assign(format, {
-            baseFormatOptions: widened(format.baseFormatOptions, digits, 0)
-          }))
+          NumberFormat.cases.Standard.make(
+            Struct.assign(format, {
+              baseFormatOptions: widened(format.baseFormatOptions, digits, 0)
+            })
+          )
         ),
       Currency: (format) =>
         remade(
-          NumberFormat.cases.Currency.make(Struct.assign(format, {
-            baseFormatOptions: widened(format.baseFormatOptions, digits, 2)
-          }))
+          NumberFormat.cases.Currency.make(
+            Struct.assign(format, {
+              baseFormatOptions: widened(format.baseFormatOptions, digits, 2)
+            })
+          )
         ),
       StandardUnit: (format) =>
         remade(
-          NumberFormat.cases.StandardUnit.make(Struct.assign(format, {
-            baseFormatOptions: widened(format.baseFormatOptions, digits, 0)
-          }))
+          NumberFormat.cases.StandardUnit.make(
+            Struct.assign(format, {
+              baseFormatOptions: widened(format.baseFormatOptions, digits, 0)
+            })
+          )
         ),
       CustomUnit: (format) =>
         remade(
-          NumberFormat.cases.CustomUnit.make(Struct.assign(format, {
-            baseFormatOptions: widened(format.baseFormatOptions, digits, 0)
-          }))
+          NumberFormat.cases.CustomUnit.make(
+            Struct.assign(format, {
+              baseFormatOptions: widened(format.baseFormatOptions, digits, 0)
+            })
+          )
         ),
       Affix: (format) =>
         remade(
-          NumberFormat.cases.Affix.make(Struct.assign(format, { baseFormatOptions: widened(format.baseFormatOptions, digits, 0) }))
+          NumberFormat.cases.Affix.make(
+            Struct.assign(format, { baseFormatOptions: widened(format.baseFormatOptions, digits, 0) })
+          )
         )
     },
     () => rule

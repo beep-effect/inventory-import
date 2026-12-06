@@ -124,7 +124,9 @@ export class ObjectType extends S.Class<ObjectType, { readonly brand: unique sym
               R.set(record.titleProperty, titleDefinition),
               R.set(
                 record.primaryKey,
-                PropertyDefinition.make(Struct.assign(primaryKeyDefinition, { dataType: primaryKeyType(primaryKeyKind) }))
+                PropertyDefinition.make(
+                  Struct.assign(primaryKeyDefinition, { dataType: primaryKeyType(primaryKeyKind) })
+                )
               )
             )
           })

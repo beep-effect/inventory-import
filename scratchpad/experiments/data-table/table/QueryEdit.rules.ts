@@ -76,12 +76,17 @@ const withParts: {
       readonly within?: ReadonlyArray<WithinRange>
     }
   ): TableQuery =>
-    TableQuery.make(Struct.assign(query, getSomesStruct({
-        where: O.fromNullishOr(parts.where),
-        orderBy: O.fromNullishOr(parts.orderBy),
-        search: O.fromNullishOr(parts.search),
-        within: O.fromNullishOr(parts.within)
-      })))
+    TableQuery.make(
+      Struct.assign(
+        query,
+        getSomesStruct({
+          where: O.fromNullishOr(parts.where),
+          orderBy: O.fromNullishOr(parts.orderBy),
+          search: O.fromNullishOr(parts.search),
+          within: O.fromNullishOr(parts.within)
+        })
+      )
+    )
 )
 
 // -----------------------------------------------------------------------------

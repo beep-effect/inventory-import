@@ -143,7 +143,9 @@ const readColumn: {
         onNone: () => Result.succeed(ColumnDefinition.make({ property: name, access: ColumnAccess.Enum.Reads })),
         onSome: (annotation) =>
           isColumnAnnotation(annotation)
-            ? Result.succeed(ColumnDefinition.make(Struct.assign(annotation, { property: name, access: ColumnAccess.Enum.Reads })))
+            ? Result.succeed(
+                ColumnDefinition.make(Struct.assign(annotation, { property: name, access: ColumnAccess.Enum.Reads }))
+              )
             : Result.fail(problem.AnnotationNotRead.make({ field: name }))
       })
   })

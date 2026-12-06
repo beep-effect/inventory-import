@@ -218,7 +218,9 @@ describe.each(R.toEntries(bases))("gestures on the %s view", (_table, base) => {
       A.forEach(view.columns, (column, index) => {
         const shown = O.getOrThrow(A.get(drawn.view.columns, index))
         expect(shown).toEqual(
-          A.contains(drawn.released, column.property) ? ColumnView.make(Struct.assign(column, { pin: "None" } as const)) : column
+          A.contains(drawn.released, column.property)
+            ? ColumnView.make(Struct.assign(column, { pin: "None" } as const))
+            : column
         )
       })
       expect(Struct.assign(drawn.view, { columns: [] })).toEqual(Struct.assign(view, { columns: [] }))

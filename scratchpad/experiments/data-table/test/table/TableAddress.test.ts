@@ -7,8 +7,8 @@ import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
-import * as Base64Url from "effect/encoding/Base64Url"
 import * as Struct from "effect/Struct"
+import * as Base64Url from "effect/encoding/Base64Url"
 
 import { itemsLayout, itemsTable } from "../../DataTable.data.tsx"
 import * as Filter from "../../core/Filter/index.ts"
@@ -317,7 +317,9 @@ describe("a table's view in the address", () => {
   } = dual(3, (view: TableView, property: string, id: O.Option<string>) =>
     TableView.make({
       columns: A.map(view.columns, (column) =>
-        column.property === property ? ColumnView.make(Struct.assign(column, { format: O.map(id, FormatChoiceId.make) })) : column
+        column.property === property
+          ? ColumnView.make(Struct.assign(column, { format: O.map(id, FormatChoiceId.make) }))
+          : column
       )
     })
   )
@@ -453,20 +455,22 @@ describe("a table's view in the address", () => {
               A.filter(list, ([at]) => at === index),
               column,
               (now, [, change]) =>
-                ColumnView.make(Struct.assign(now, {
-                  hidden: change === "Hidden" ? true : change === "Shown" ? false : now.hidden,
-                  // A person pins to the start only; a link's pin to the end is refused (its own test).
-                  pin: change === "Start" || change === "None" ? change : now.pin,
-                  format:
-                    change === "Default"
-                      ? O.none()
-                      : change === "Format0" || change === "Format1" || change === "Format5"
-                        ? O.orElse(
-                            nth(now.property, change === "Format0" ? 0 : change === "Format1" ? 1 : 5),
-                            () => now.format
-                          )
-                        : now.format
-                }))
+                ColumnView.make(
+                  Struct.assign(now, {
+                    hidden: change === "Hidden" ? true : change === "Shown" ? false : now.hidden,
+                    // A person pins to the start only; a link's pin to the end is refused (its own test).
+                    pin: change === "Start" || change === "None" ? change : now.pin,
+                    format:
+                      change === "Default"
+                        ? O.none()
+                        : change === "Format0" || change === "Format1" || change === "Format5"
+                          ? O.orElse(
+                              nth(now.property, change === "Format0" ? 0 : change === "Format1" ? 1 : 5),
+                              () => now.format
+                            )
+                          : now.format
+                  })
+                )
             )
           )
         })
@@ -479,11 +483,13 @@ describe("a table's view in the address", () => {
         groupByPin(
           TableView.make({
             columns: A.map(view.columns, (column, index) =>
-              ColumnView.make(Struct.assign(column, {
-                pin: A.some(view.columns, (found) => found.pin !== "None")
-                  ? column.pin
-                  : A.get(base.columns, index).pipe(O.getOrThrow).pin
-              }))
+              ColumnView.make(
+                Struct.assign(column, {
+                  pin: A.some(view.columns, (found) => found.pin !== "None")
+                    ? column.pin
+                    : A.get(base.columns, index).pipe(O.getOrThrow).pin
+                })
+              )
             )
           })
         )
