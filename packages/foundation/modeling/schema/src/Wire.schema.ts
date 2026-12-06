@@ -323,34 +323,6 @@ export const codecStatics = <Schema extends S.Codec<unknown, unknown>>(schema: S
 })
 
 /**
- * The JSON text view a stored value carries: `FromJson`, the schema read from and written to JSON text, with its
- * `encodeEffect`.
- *
- * **When to use**
- *
- * Handed to `withStatics`, last in the pipe of a value a row or a browser keeps as JSON text.
- *
- * **Example** (A stored list written as JSON text)
- *
- * ```ts
- * import * as Effect from "effect/Effect"
- * import * as S from "effect/Schema"
- * import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
- * import { jsonTextStatics } from "@beep/schema/Wire"
- *
- * const Names = S.Array(S.String).pipe(withStatics(jsonTextStatics))
- *
- * Effect.runSync(Names.FromJson.encodeEffect(["bolt", "nut"]))
- * // => '["bolt","nut"]'
- * ```
- *
- * @category constructors
- */
-export const jsonTextStatics = <Schema extends S.Codec<unknown, unknown>>(schema: Schema) => ({
-  FromJson: S.fromJsonString(schema).pipe(withStatics((wire) => ({ encodeEffect: S.encodeEffect(wire) })))
-})
-
-/**
  * A value awaiting domain validation
  *
  * **Details**

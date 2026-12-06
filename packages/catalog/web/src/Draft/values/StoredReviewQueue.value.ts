@@ -6,8 +6,7 @@
 
 import * as S from "effect/Schema"
 
-import { withStatics } from "@beep/schema/SchemaUtils"
-import { jsonTextStatics } from "@beep/schema/Wire"
+import { withJsonText } from "@beep/schema/Wire"
 
 import { $I } from "../../internal/identity.ts"
 import { ReviewActEntry } from "./ReviewActEntry.value.ts"
@@ -27,7 +26,7 @@ export const StoredReviewQueue = ReviewActEntry.pipe(
   $I.annotate("StoredReviewQueue", {
     description: "A tab's staged review acts in order, or no saved entry"
   }),
-  withStatics(jsonTextStatics)
+  withJsonText
 )
 export type StoredReviewQueue = typeof StoredReviewQueue.Type
 export declare namespace StoredReviewQueue {

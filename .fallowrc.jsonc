@@ -260,7 +260,13 @@
       // The count-with-noun helper in catalog-domain Words.rules.ts and review DraftWords.rules.ts. Neither package
       // depends on the other, and `laws plural-helpers` refuses a new plural helper anywhere: both stay listed debt
       // until plural words come from the message catalog.
-      "dup:6fbe5e8e:2"
+      "dup:6fbe5e8e:2",
+      // The Better Auth relations, D1's `defineRelations` in access-host Auth.relations.ts and the PostgreSQL trial's
+      // `defineRelationsPart` in TrialSchema.config.ts, over different table sets. A builder generic over both schemas
+      // erases drizzle's relation types (`r.member.userId` stops existing), which is why main took the shared
+      // groupRelations helper out (b925964ce); each dialect keeps its own typed relations.
+      "dup:aeb3dd3f:2", // the user's relations
+      "dup:b2a2a00d:2" // the session, account, organization, team, role, member and invitation relations
     ]
   },
   "health": { "maxCyclomatic": 7, "maxCognitive": 10, "ignore": ["packages/foundation/ui-system/ui/src/components/**"] }

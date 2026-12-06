@@ -13,8 +13,7 @@ import * as Atom from "effect/reactivity/Atom"
 
 import { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
 import { perKey } from "@beep/browser/PerKey"
-import { withStatics } from "@beep/schema/SchemaUtils"
-import { UnknownValue, jsonTextStatics } from "@beep/schema/Wire"
+import { UnknownValue, withJsonText } from "@beep/schema/Wire"
 
 import { request } from "@inventory/client/Http.browser"
 import { UserId } from "@inventory/kernel/Ids"
@@ -45,7 +44,7 @@ class AuthenticatorMaterial extends S.Opaque<AuthenticatorMaterial, { readonly b
   static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
 }
 
-const AuthenticatorFields = S.Record(S.String, S.Union([S.String, S.Boolean])).pipe(withStatics(jsonTextStatics))
+const AuthenticatorFields = S.Record(S.String, S.Union([S.String, S.Boolean])).pipe(withJsonText)
 
 const json = Effect.fnUntraced(function* (input: {
   readonly path: string

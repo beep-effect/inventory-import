@@ -12,7 +12,7 @@ import { SourceHash, modelEntry } from "@beep/locale/Entry"
 import { LocaleTag } from "@beep/locale/LocaleTag"
 import type { WordsShape } from "@beep/locale/Words"
 import { withStatics } from "@beep/schema/SchemaUtils"
-import { jsonTextStatics } from "@beep/schema/Wire"
+import { withJsonText } from "@beep/schema/Wire"
 
 import { Role } from "./Role.schema.ts"
 import { $I } from "./internal/identity.ts"
@@ -171,7 +171,7 @@ export const ActivityFact = S.TaggedUnion({
   TookBack: { fileName: S.String, removed: S.Natural, restored: S.Natural, kept: S.Natural }
 }).pipe(
   $I.annotate("ActivityFact", { description: "The recorded details of an action shown in Activity" }),
-  withStatics(jsonTextStatics)
+  withJsonText
 )
 export type MatchPart = typeof MatchPart.Type
 export declare namespace MatchPart {
