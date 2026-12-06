@@ -379,7 +379,7 @@
     },
     "direction-classes:check": { "cache": false },
     "docs:check": {
-      // Decisions and plans are compared with main's, and main is no file turbo can hash: never replayed from the
+      // Decisions and plans are read against those of main, and main is no file turbo can hash: never replayed from the
       // cache.
       "cache": false,
       "dependsOn": ["transit"],
