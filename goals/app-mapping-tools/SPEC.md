@@ -125,7 +125,7 @@ Pull request 5:
       refused before it reaches the server, and the record list matches what the server logged.
 - [ ] `bun run beep map test --target <own-app target>` replays the flow the test skills wrote, with one worker and
       a trace.
-- [ ] `bun run beep map stack` on a saved capture of the own app names its stack with the evidence for each
+- [x] `bun run beep map stack` on a saved capture of the own app names its stack with the evidence for each
       finding, and sends no request but the one DNS query per apex.
 
 Pull request 6:
