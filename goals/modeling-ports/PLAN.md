@@ -66,5 +66,9 @@ github-references pass every law that reads them, and so does `@beep/iri` (porte
   `O.fromNullOr` or `O.fromUndefinedOr` and `O.match`, two cases and no fallback; a test reads a `Result` with
   `Result.match` (or `assertFailure`), a record's entry with `R.get`, and the first item with `A.head`; a test that
   needs a word in capitals takes it from a table in its `test/support/` instead of folding case. Exempted readers so
-  far: semver's `internal/grammar.ts`, github-references' `ClosingList.ts` and `IssueReferences.ts`, and iri's
-  `Iri.schema.ts` (a code-point scanner).
+  far: semver's `internal/grammar.ts`, github-references' `ClosingList.ts` and `IssueReferences.ts`, iri's
+  `Iri.schema.ts` (a code-point scanner) and jsonc's `internal/scanner.ts` (Fallback only).
+- 2026-12-06: from jsonc, two more rewrites. A `dual` chosen by a predicate whose body is an `Effect.fn` calls a
+  module-level `Effect.fn` from a plain arrow, since the doc model counts an `Effect.fn`'s rest parameter as one and
+  then reads both overloads as data-first. A test that shows a native `Map` or `Set` is refused shows it with
+  `HashMap` or `HashSet`, which the collections law allows.
