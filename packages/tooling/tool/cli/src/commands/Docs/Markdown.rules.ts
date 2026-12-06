@@ -27,6 +27,7 @@ import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as Iterable from "effect/Iterable"
 import * as MutableHashMap from "effect/MutableHashMap"
+import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 
@@ -126,21 +127,33 @@ interface ProseBlock {
 }
 
 /** What the reader of prose blocks knows between lines, and the blocks it has finished. */
-interface Reader {
-  readonly out: Array<ProseBlock>
+interface Reading {
+  readonly out: ReadonlyArray<ProseBlock>
   // The block being gathered, and whether it began inside a list item.
-  current: Array<NumberedLine>
-  currentInItem: boolean
-  fence: O.Option<Fence>
-  fenceIndent: number
+  readonly current: ReadonlyArray<NumberedLine>
+  readonly currentInItem: boolean
+  readonly fence: O.Option<Fence>
+  readonly fenceIndent: number
   // The quote depth an HTML comment opened in, while one is open.
-  comment: O.Option<number>
-  inIndented: boolean
-  indentedAt: number
-  listAt: number
-  afterBlank: boolean
-  quoteDepth: number
+  readonly comment: O.Option<number>
+  readonly inIndented: boolean
+  readonly indentedAt: number
+  readonly listAt: number
+  readonly afterBlank: boolean
+  readonly quoteDepth: number
 }
+
+/** The reading as it stands, changed line by line. */
+type Reader = MutableRef.MutableRef<Reading>
+
+/** Change some of what the reader knows. */
+const change = ({ reader, to }: { readonly reader: Reader; readonly to: Partial<Reading> }): void => {
+  MutableRef.update(reader, (reading) => ({ ...reading, ...to }))
+}
+
+/** Add a line to the block being gathered. */
+const gather = ({ reader, line }: { readonly reader: Reader; readonly line: NumberedLine }): void =>
+  change({ reader, to: { current: A.append(MutableRef.get(reader).current, line) } })
 
 /** The reader and the line it is reading. */
 interface LineRead {
@@ -157,38 +170,42 @@ interface Placed {
 
 /** Close the block being gathered, if there is one. */
 const flush = (reader: Reader): void => {
-  if (A.isReadonlyArrayEmpty(reader.current)) return
-  reader.out.push({ lines: reader.current, inItem: reader.currentInItem })
-  reader.current = []
+  const { current, currentInItem, out } = MutableRef.get(reader)
+  if (A.isReadonlyArrayEmpty(current)) return
+  change({ reader, to: { out: A.append(out, { lines: current, inItem: currentInItem }), current: [] } })
 }
 
 /** A line that opens no item, indented to the content of the list it follows, is that item's. */
-const inItem = ({ reader, indent }: { readonly reader: Reader; readonly indent: number }): boolean =>
-  reader.listAt > 0 && indent >= reader.listAt
+const inItem = ({ reader, indent }: { readonly reader: Reader; readonly indent: number }): boolean => {
+  const { listAt } = MutableRef.get(reader)
+  return listAt > 0 && indent >= listAt
+}
 
 /** Whether an open fence takes the line: a line with fewer quote markers than it opened in has closed the quote, and it. */
 const inFence = ({ reader, line }: LineRead): boolean => {
-  if (O.isNone(reader.fence)) return false
-  const fence = reader.fence.value
+  const { fence: open, fenceIndent } = MutableRef.get(reader)
+  if (O.isNone(open)) return false
+  const fence = open.value
   const inner = unquoted({ text: line.text, most: fence.depth })
   const indent = indentOf(inner.rest)
-  if (inner.depth !== fence.depth || (!isBlank(inner.rest) && indent < reader.fenceIndent)) {
-    reader.fence = O.none()
+  if (inner.depth !== fence.depth || (!isBlank(inner.rest) && indent < fenceIndent)) {
+    change({ reader, to: { fence: O.none() } })
     return false
   }
-  if (indent <= reader.fenceIndent + 3 && closes({ fence, text: inner.rest })) reader.fence = O.none()
+  if (indent <= fenceIndent + 3 && closes({ fence, text: inner.rest })) change({ reader, to: { fence: O.none() } })
   return true
 }
 
 /** Whether an open HTML comment takes the line, closing at its `-->` or where its quote ends. */
 const inComment = ({ reader, line }: LineRead): boolean => {
-  if (O.isNone(reader.comment)) return false
-  const inner = unquoted({ text: line.text, most: reader.comment.value })
-  if (inner.depth !== reader.comment.value) {
-    reader.comment = O.none()
+  const { comment } = MutableRef.get(reader)
+  if (O.isNone(comment)) return false
+  const inner = unquoted({ text: line.text, most: comment.value })
+  if (inner.depth !== comment.value) {
+    change({ reader, to: { comment: O.none() } })
     return false
   }
-  if (Str.includes("-->")(inner.rest)) reader.comment = O.none()
+  if (Str.includes("-->")(inner.rest)) change({ reader, to: { comment: O.none() } })
   return true
 }
 
@@ -200,54 +217,54 @@ const opensBlock = (quoted: Quoted): boolean =>
   opensComment(quoted.rest)
 
 /** A line of a quoted paragraph written without its markers continues it (a lazy line), unless it opens a block. */
-const continuesLazily = ({ reader, quoted }: { readonly reader: Reader; readonly quoted: Quoted }): boolean =>
-  quoted.depth < reader.quoteDepth &&
-  !A.isReadonlyArrayEmpty(reader.current) &&
-  !reader.inIndented &&
+const continuesLazily = ({ reading, quoted }: { readonly reading: Reading; readonly quoted: Quoted }): boolean =>
+  quoted.depth < reading.quoteDepth &&
+  !A.isReadonlyArrayEmpty(reading.current) &&
+  !reading.inIndented &&
   !isBlank(quoted.rest) &&
   !opensBlock(quoted)
 
 /** Move the reader to a line's quote depth; whether the line was taken as a lazy line of the block before. */
 const enterQuote = ({ reader, line, quoted }: LineRead & { readonly quoted: Quoted }): boolean => {
-  if (quoted.depth === reader.quoteDepth) return false
-  if (continuesLazily({ reader, quoted })) {
-    reader.current.push({ number: line.number, text: quoted.rest })
+  const reading = MutableRef.get(reader)
+  if (quoted.depth === reading.quoteDepth) return false
+  if (continuesLazily({ reading, quoted })) {
+    gather({ reader, line: { number: line.number, text: quoted.rest } })
     return true
   }
   flush(reader)
-  reader.quoteDepth = quoted.depth
-  reader.afterBlank = true
-  reader.inIndented = false
-  reader.listAt = 0
+  change({ reader, to: { quoteDepth: quoted.depth, afterBlank: true, inIndented: false, listAt: 0 } })
   return false
 }
 
 /** After a blank line, a line indented less than the list's content, and opening no item, has left the list. */
 const leaveList = ({ reader, indent, item }: Placed): void => {
-  if (reader.afterBlank && indent < reader.listAt && O.isNone(item)) reader.listAt = 0
+  const { afterBlank, listAt } = MutableRef.get(reader)
+  if (afterBlank && indent < listAt && O.isNone(item)) change({ reader, to: { listAt: 0 } })
 }
 
 /** Whether a line belongs to an indented code block, the one open or one it opens after a blank line. */
 const inIndentedCode = ({ reader, indent, item }: Placed): boolean => {
-  if (reader.inIndented && indent >= reader.indentedAt) return true
-  reader.inIndented = false
+  const { inIndented, indentedAt } = MutableRef.get(reader)
+  if (inIndented && indent >= indentedAt) return true
+  change({ reader, to: { inIndented: false } })
   leaveList({ reader, indent, item })
-  if (!reader.afterBlank || indent < reader.listAt + 4) return false
+  const { afterBlank, listAt } = MutableRef.get(reader)
+  if (!afterBlank || indent < listAt + 4) return false
   flush(reader)
-  reader.inIndented = true
-  reader.indentedAt = reader.listAt + 4
+  change({ reader, to: { inIndented: true, indentedAt: listAt + 4 } })
   return true
 }
 
 /** Whether a line opens a fenced code block, alone or as a list item's first line. */
 const opensFence = ({ reader, line, indent, item }: Placed & { readonly line: NumberedLine }): boolean => {
+  const { quoteDepth, listAt } = MutableRef.get(reader)
   const content = O.isSome(item) ? Str.replace(/^[ \t]*(?:[-*+]|\d{1,9}[.)])[ \t]+/, "")(line.text) : line.text
-  const opened = fenceOf({ text: content, depth: reader.quoteDepth })
-  if (O.isNone(opened) || indent > reader.listAt + 3) return false
+  const opened = fenceOf({ text: content, depth: quoteDepth })
+  if (O.isNone(opened) || indent > listAt + 3) return false
   flush(reader)
-  reader.fence = opened
-  reader.fenceIndent = O.getOrElse(item, () => (inItem({ reader, indent }) ? reader.listAt : 0))
-  reader.listAt = reader.fenceIndent
+  const fenceIndent = O.getOrElse(item, () => (inItem({ reader, indent }) ? listAt : 0))
+  change({ reader, to: { fence: opened, fenceIndent, listAt: fenceIndent } })
   return true
 }
 
@@ -255,23 +272,24 @@ const opensFence = ({ reader, line, indent, item }: Placed & { readonly line: Nu
 const placeLine = ({ reader, line, indent, item }: Placed & { readonly line: NumberedLine }): void => {
   if (opensComment(line.text)) {
     flush(reader)
-    if (!closesOwnComment(line.text)) reader.comment = O.some(reader.quoteDepth)
+    if (!closesOwnComment(line.text)) change({ reader, to: { comment: O.some(MutableRef.get(reader).quoteDepth) } })
     return
   }
   if (O.isSome(item)) {
     flush(reader)
-    reader.listAt = item.value
-    reader.currentInItem = false
-    reader.current.push(line)
+    change({ reader, to: { listAt: item.value, currentInItem: false } })
+    gather({ reader, line })
     return
   }
   if (standsAlone(line.text)) {
     flush(reader)
-    reader.out.push({ lines: [line], inItem: inItem({ reader, indent }) })
+    const block = { lines: [line], inItem: inItem({ reader, indent }) }
+    change({ reader, to: { out: A.append(MutableRef.get(reader).out, block) } })
     return
   }
-  if (A.isReadonlyArrayEmpty(reader.current)) reader.currentInItem = inItem({ reader, indent })
-  reader.current.push(line)
+  if (A.isReadonlyArrayEmpty(MutableRef.get(reader).current))
+    change({ reader, to: { currentInItem: inItem({ reader, indent }) } })
+  gather({ reader, line })
 }
 
 /** Read one line of the body into the blocks. */
@@ -282,13 +300,13 @@ const readLine = ({ reader, line }: LineRead): void => {
   const own = { number: line.number, text: quoted.rest }
   if (isBlank(own.text)) {
     flush(reader)
-    reader.afterBlank = true
+    change({ reader, to: { afterBlank: true } })
     return
   }
   const indent = indentOf(own.text)
   const item = listItemOf(own.text)
   if (inIndentedCode({ reader, indent, item })) return
-  reader.afterBlank = false
+  change({ reader, to: { afterBlank: false } })
   if (opensFence({ reader, line: own, indent, item })) return
   placeLine({ reader, line: own, indent, item })
 }
@@ -298,7 +316,7 @@ const readLine = ({ reader, line }: LineRead): void => {
  * heading or a table row each its own block, and every line of a code block or an HTML comment left out.
  */
 const proseBlocks = (lines: ReadonlyArray<NumberedLine>): ReadonlyArray<ProseBlock> => {
-  const reader: Reader = {
+  const reader: Reader = MutableRef.make<Reading>({
     out: [],
     current: [],
     currentInItem: false,
@@ -310,10 +328,10 @@ const proseBlocks = (lines: ReadonlyArray<NumberedLine>): ReadonlyArray<ProseBlo
     listAt: 0,
     afterBlank: true,
     quoteDepth: 0
-  }
+  })
   for (const line of lines) readLine({ reader, line })
   flush(reader)
-  return reader.out
+  return MutableRef.get(reader).out
 }
 
 /** A stretch of text as spaces, its line breaks kept, so every offset after it stays where it was. */
