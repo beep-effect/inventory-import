@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Arbitrary from "effect/Arbitrary"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
@@ -23,6 +24,9 @@ import { Table, TableProblem } from "@inventory/data-table/Table.rules"
 import { itemsDefinitionJson } from "../../../../packages/foundation/modeling/table-schema/test/TableDefinition.fixture.ts"
 import type { DefinitionProblem } from "@beep/table-schema/TableDefinition"
 import { TableDefinition } from "@beep/table-schema/TableDefinition"
+
+// The moment every cell is drawn at.
+const now = DateTime.makeUnsafe("2024-01-04T10:00:00.000Z")
 
 const sameNames = S.toEquivalence(S.Array(S.String))
 const everyType = Result.getOrThrow(everyTypeMetadata)
@@ -164,11 +168,11 @@ describe("a definition held against its row and kit", () => {
       : drawn?._tag
     const optionalRow = S.decodeResult(FlagAsOption)
     expect(A.map([{ id: "a", flag: true }, { id: "b" }], (input) =>
-      text(optionTable.columns[0]?.draw(Result.getOrThrow(optionalRow(input))))
+      text(optionTable.columns[0]?.draw(Result.getOrThrow(optionalRow(input)), now))
     )).toEqual(["yes", "missing"])
-    expect(text(plainTable.columns[0]?.draw({ id: "c", flag: false }))).toBe("no")
-    expect(text(nullableTable.columns[0]?.draw({ id: "d", flag: true }))).toBe("yes")
-    expect(text(nullableTable.columns[0]?.draw({ id: "e", flag: null }))).toBe("null")
+    expect(text(plainTable.columns[0]?.draw({ id: "c", flag: false }, now))).toBe("no")
+    expect(text(nullableTable.columns[0]?.draw({ id: "d", flag: true }, now))).toBe("yes")
+    expect(text(nullableTable.columns[0]?.draw({ id: "e", flag: null }, now))).toBe("null")
     expect(A.map([plain, nullable], (row) => decodeDefinition(column("OptionFlag"), row, kit).pipe(Result.flip, Result.getOrThrow)))
       .toMatchObject([
         [{ _tag: "CellReadIncompatible", column: "id", field: "flag", expectedHeld: "Option", actualHeld: "Plain" }],
@@ -216,7 +220,7 @@ describe("a definition held against its row and kit", () => {
       history: [{ flag: O.none() }, { flag: O.some(false) }]
     })
     expect(A.map(table.columns, (column) => {
-      const drawn = column.draw(row)
+      const drawn = column.draw(row, now)
       return drawn._tag === "Shown" ? ReactDOMServer.renderToStaticMarkup(drawn.element) : drawn._tag
     })).toEqual(["yes", "missing, no"])
     expect(decodeDefinition(input, nullableMetadata, kit).pipe(Result.flip, Result.getOrThrow)).toMatchObject([

@@ -6,6 +6,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
@@ -18,6 +19,9 @@ import { CellAt, EditValue, RecordKey } from "@beep/table-schema/Edit"
 import { Message } from "@inventory/data-table/values/Message.value"
 import { EditLine } from "@inventory/data-table/values/EditLine.value"
 import { cellSentence, lineAfterStep } from "@inventory/data-table/EditLine.rules"
+
+// The moment every cell is drawn at.
+const now = DateTime.makeUnsafe("2024-01-04T10:00:00.000Z")
 
 const cellOf = (row: string, property: string) =>
   CellAt.make({ row: RecordKey.make(row), property: PropertyApiName.make(property) })
@@ -80,11 +84,11 @@ describe("a value on the line, as its cell prints it", () => {
       const wrap = itemsDerived.row(O.getOrThrow(A.findFirst(Messy, (item) => item.name === "Brass Pallet Wrap")))
       const cost = columnOf("unitCost")
       const quantity = columnOf("quantityOnHand")
-      expect(cellSentence(cost, wrap, decimal("0.57"))).toEqual(O.some("$0.57"))
-      expect(cellSentence(cost, wrap, decimal("1.005"))).toEqual(O.some("$1.005"))
-      expect(cellSentence(quantity, wrap, EditValue.cases.Integer.make({ value: 1680 }))).toEqual(O.some("1,680 BX"))
+      expect(cellSentence(cost, wrap, decimal("0.57"), now)).toEqual(O.some("$0.57"))
+      expect(cellSentence(cost, wrap, decimal("1.005"), now)).toEqual(O.some("$1.005"))
+      expect(cellSentence(quantity, wrap, EditValue.cases.Integer.make({ value: 1680 }), now)).toEqual(O.some("1,680 BX"))
       // The cell itself prints the same.
-      expect(O.getOrThrow(cost.previewAs(wrap, O.getOrThrow(cost.writes)))).toBe("$0.57")
+      expect(O.getOrThrow(cost.previewAs(wrap, O.getOrThrow(cost.writes), now))).toBe("$0.57")
     })
   )
 
@@ -93,8 +97,8 @@ describe("a value on the line, as its cell prints it", () => {
     Effect.fnUntraced(function* () {
       const { Messy } = yield* loadSampleItems()
       const row = itemsDerived.row(O.getOrThrow(A.head(Messy)))
-      expect(cellSentence(columnOf("unitCost"), row, EditValue.cases.Blank.make({}))).toEqual(O.none())
-      expect(cellSentence(columnOf("quantityOnHand"), row, EditValue.cases.NotOwn.make({ shown: "21.5" }))).toEqual(
+      expect(cellSentence(columnOf("unitCost"), row, EditValue.cases.Blank.make({}), now)).toEqual(O.none())
+      expect(cellSentence(columnOf("quantityOnHand"), row, EditValue.cases.NotOwn.make({ shown: "21.5" }), now)).toEqual(
         O.none()
       )
     })

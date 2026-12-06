@@ -5,6 +5,7 @@
  * @packageDocumentation
  */
 
+import type * as DateTime from "effect/DateTime"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
@@ -23,19 +24,21 @@ import type { ResolvedColumn } from "./Resolve.rules.ts"
 export type KeyColumn = Pick<ResolvedColumn<never>, "property" | "drawValue">
 
 /**
- * A group's value drawn as its column's cell draws it: the key read back from the wire into the column's own value,
- * then drawn through the column's chosen format (else its own) with the group's unit, else by its cell, row-free.
- * Not set is `Blank`, which the heading says in words; a key the column cannot read back is a mismatch, never a guess.
+ * A group's value drawn as its column's cell draws it, at a moment: the key read back from the wire into the column's
+ * own value, then drawn through the column's chosen format (else its own) with the group's unit, else by its cell,
+ * row-free. Not set is `Blank`, which the heading says in words; a key the column cannot read back is a mismatch, never
+ * a guess.
  *
  * @category getters
  */
 export const drawKey: {
   /**
-   * Data-last: the group's key first, for a pipe from the column.
+   * Data-last: the group's key and the moment first, for a pipe from the column.
    *
    * **Example** (Not set is blank)
    *
    * ```ts
+   * import * as DateTime from "effect/DateTime"
    * import { pipe } from "effect/Function"
    * import * as O from "effect/Option"
    * import { IntegerType } from "@beep/table-schema/DataType"
@@ -45,6 +48,7 @@ export const drawKey: {
    * import { drawKey } from "@inventory/data-table/GroupHeading.rules"
    * import { resolveReader } from "@inventory/data-table/Resolve.rules"
    *
+   * const now = DateTime.makeUnsafe("2024-01-04T10:00:00.000Z")
    * const column = resolveReader(
    *   floorKit,
    *   {
@@ -56,16 +60,17 @@ export const drawKey: {
    *   },
    *   {}
    * )
-   * pipe(column, drawKey(GroupedValue.cases.NotSet.make({})))._tag // => "Blank"
+   * pipe(column, drawKey(GroupedValue.cases.NotSet.make({}), now))._tag // => "Blank"
    * ```
    */
-  (key: GroupedValue): (column: KeyColumn) => Drawn
+  (key: GroupedValue, now: DateTime.Utc): (column: KeyColumn) => Drawn
   /**
-   * Data-first: the column and the group's key.
+   * Data-first: the column, the group's key and the moment.
    *
    * **Example** (A key the column cannot read back is a mismatch)
    *
    * ```ts
+   * import * as DateTime from "effect/DateTime"
    * import * as O from "effect/Option"
    * import { IntegerType } from "@beep/table-schema/DataType"
    * import { GroupedValue } from "@beep/table-schema/Group"
@@ -74,6 +79,7 @@ export const drawKey: {
    * import { drawKey } from "@inventory/data-table/GroupHeading.rules"
    * import { resolveReader } from "@inventory/data-table/Resolve.rules"
    *
+   * const now = DateTime.makeUnsafe("2024-01-04T10:00:00.000Z")
    * const column = resolveReader(
    *   floorKit,
    *   {
@@ -85,17 +91,17 @@ export const drawKey: {
    *   },
    *   {}
    * )
-   * drawKey(column, GroupedValue.cases.Value.make({ value: "twelve", unit: O.none() }))._tag // => "Mismatch"
+   * drawKey(column, GroupedValue.cases.Value.make({ value: "twelve", unit: O.none() }), now)._tag // => "Mismatch"
    * ```
    */
-  (column: KeyColumn, key: GroupedValue): Drawn
-} = dual(2, (column: KeyColumn, key: GroupedValue): Drawn =>
+  (column: KeyColumn, key: GroupedValue, now: DateTime.Utc): Drawn
+} = dual(3, (column: KeyColumn, key: GroupedValue, now: DateTime.Utc): Drawn =>
   GroupedValue.match(key, {
     NotSet: () => Drawn.Blank(),
     Value: ({ value, unit }) =>
       O.match(S.decodeOption(operandCodec(column.property.definition.dataType))(value), {
         onNone: () => Drawn.Mismatch({ expected: column.property.definition.dataType.type }),
-        onSome: (decoded) => column.drawValue(decoded, O.none(), unit)
+        onSome: (decoded) => column.drawValue(decoded, O.none(), unit, now)
       })
   })
 )

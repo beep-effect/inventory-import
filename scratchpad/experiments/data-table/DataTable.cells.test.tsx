@@ -38,6 +38,9 @@ import { searchColumnsOf } from "@inventory/data-table/Search.rules"
 import { TablePreview } from "../../../packages/foundation/ui-system/data-table/test/TablePreview.fixture.ts"
 import { CellName } from "@beep/table-schema/TableDefinition"
 
+// The moment every cell is drawn at.
+const now = DateTime.makeUnsafe("2024-01-04T10:00:00.000Z")
+
 const markup = (drawn: Drawn): string =>
   Drawn.$match(drawn, {
     Blank: () => "Blank",
@@ -204,8 +207,8 @@ layer(scratchItemsLayer)("every sample row, by name", (it) => {
       const rows = A.flatten(samples)
       const differing = A.flatMap(rows, (row) =>
         A.map(
-          A.filter(A.zip(today.columns, byName.columns), ([was, is]) => markup(was.draw(row)) !== markup(is.draw(row))),
-          ([was, is]) => [row.sku, was.property.name, markup(was.draw(row)), markup(is.draw(row))]
+          A.filter(A.zip(today.columns, byName.columns), ([was, is]) => markup(was.draw(row, now)) !== markup(is.draw(row, now))),
+          ([was, is]) => [row.sku, was.property.name, markup(was.draw(row, now)), markup(is.draw(row, now))]
         )
       )
       const texts = (search: typeof itemsSearch) => A.map(rows, (row) => A.flatMap(search, (column) => column.texts(row)))
@@ -230,7 +233,7 @@ layer(scratchItemsLayer)("every sample row, by name", (it) => {
         A.map(rows, (row) =>
           O.match(byName.metadata.properties[name].value(row), {
             onNone: () => "None",
-            onSome: (value) => markup(columnOf(columns, name).drawValue(value, O.none(), O.none()))
+            onSome: (value) => markup(columnOf(columns, name).drawValue(value, O.none(), O.none(), now))
           })
         )
       expect(A.map(["sku", "tags", "dimensions", "vendors", "createdAt"] as const, (name) => headings(byName.columns, name))).toEqual(
@@ -238,8 +241,8 @@ layer(scratchItemsLayer)("every sample row, by name", (it) => {
       )
       // Today's heading is the override's words alone; the value type's cell says the same words, titled.
       expect([
-        markup(columnOf(today.columns, "category").drawValue("Components", O.none(), O.none())),
-        markup(columnOf(byName.columns, "category").drawValue("Components", O.none(), O.none()))
+        markup(columnOf(today.columns, "category").drawValue("Components", O.none(), O.none(), now)),
+        markup(columnOf(byName.columns, "category").drawValue("Components", O.none(), O.none(), now))
       ]).toEqual(["components", '<span title="components">components</span>'])
     })
   )

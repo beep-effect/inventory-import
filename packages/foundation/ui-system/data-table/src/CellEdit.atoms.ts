@@ -14,6 +14,7 @@
  */
 
 import * as A from "effect/Array"
+import type * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { dual, memoize } from "effect/Function"
 import * as HashMap from "effect/HashMap"
@@ -46,6 +47,7 @@ import { PropertyType } from "@beep/table-schema/Property"
 import { initial } from "./CellEdit.data.ts"
 import { update } from "./CellEdit.rules.ts"
 import { formatWhole } from "./CellFormat.rules.ts"
+import { clock } from "./Clock.atoms.ts"
 import { cellSentence, lineAfterStep, nameOfRecord } from "./EditLine.rules.ts"
 import {
   afterSent,
@@ -478,6 +480,8 @@ export const cellEditKit = <Row>(config: CellEditConfig<Row>): Atom.Atom<CellEdi
       // The rows the source has given, none until it answers.
       const rowsNow = (): O.Option<ReadonlyArray<Row>> => AsyncResult.value(registry.get(config.rows))
       const writeNow = (): O.Option<TableWrite<Row>> => registry.get(config.write).pipe(AsyncResult.value, O.flatten)
+      // The time from the table's clock, none until its first reading answers.
+      const nowOf = (): O.Option<DateTime.Utc> => AsyncResult.value(registry.get(clock))
       const rowOf = (key: string): O.Option<Row> =>
         O.flatMap(rowsNow(), (rows) => A.findFirst(rows, (row) => config.rowKey(row) === key))
       // Each record's name as it was when its editor opened: a record removed since is still named.
@@ -499,8 +503,8 @@ export const cellEditKit = <Row>(config: CellEditConfig<Row>): Atom.Atom<CellEdi
         (value: EditValue, row: RecordKey): (column: ResolvedColumn<Row>) => Spoken
         (column: ResolvedColumn<Row>, value: EditValue, row: RecordKey): Spoken
       } = dual(3, (column: ResolvedColumn<Row>, value: EditValue, row: RecordKey): Spoken =>
-        rowOf(row).pipe(
-          O.flatMap((found) => cellSentence(column, found, value)),
+        O.all({ found: rowOf(row), now: nowOf() }).pipe(
+          O.flatMap(({ found, now }) => cellSentence(column, found, value, now)),
           O.match({
             onSome: (text) => Spoken.cases.InSentence.make({ text }),
             onNone: () => Spoken.cases.InBox.make({})

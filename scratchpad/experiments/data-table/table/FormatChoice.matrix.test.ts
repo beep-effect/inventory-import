@@ -171,21 +171,21 @@ describe("a column whose own format reads a unit lists only the choices that kee
 // Two choices of one column that read the same for every value are one choice listed twice: "ISO 8601" and "ISO 8601,
 // in Asia/Tokyo" read the same instant in UTC whatever the zone; a choice that reads as Default does for every value
 // ("Currency (USD)" on Unit cost, as its money cell writes it) is Default listed twice. Default reads as the column's cell
-// does, its tags left out.
+// does, its tags left out. Every reading is at `now`, the moment the rows near today were made at.
 const textOf = (element: React.ReactElement): string =>
   Str.replace(/<[^>]*>/g, "")(ReactDOMServer.renderToStaticMarkup(element))
 
-const twinsOf = <Row>(column: ResolvedColumn<Row>, rows: ReadonlyArray<Row>): ReadonlyArray<string> => {
+const twinsOf = <Row>(column: ResolvedColumn<Row>, rows: ReadonlyArray<Row>, now: DateTime.Utc): ReadonlyArray<string> => {
   const joined = (read: (row: Row) => string) => A.join(A.map(rows, read), "\u001f")
   const readings = A.prepend(
     A.map(column.formats, (found) => ({
       id: `${found.id}`,
-      read: joined((row) => O.getOrElse(column.previewAs(row, found.rule), () => ""))
+      read: joined((row) => O.getOrElse(column.previewAs(row, found.rule, now), () => ""))
     })),
     {
       id: "Default",
       read: joined((row) =>
-        Drawn.$match(column.draw(row), {
+        Drawn.$match(column.draw(row, now), {
           Shown: ({ element }) => textOf(element),
           Blank: () => "",
           Missing: () => "",
@@ -219,7 +219,7 @@ describe("each column's format choices on the Every type table", () => {
   it.each(A.map(columns, (column) => [column.property.name, column] as const))(
     "%s lists no two choices, Default among them, that read the same for every row",
     (_, column) => {
-      expect(twinsOf(column, rows)).toEqual([])
+      expect(twinsOf(column, rows, now)).toEqual([])
     }
   )
 })
@@ -245,7 +245,7 @@ layer(scratchItemsLayer)("each column's format choices on the Items table", (it)
         createdAt: DateTime.formatIso(now)
       })
       const rows = A.map(A.append(stored, received), itemsDerived.row)
-      expect(R.fromEntries(A.map(table.columns, (column) => [column.property.name, twinsOf(column, rows)] as const))).toEqual(
+      expect(R.fromEntries(A.map(table.columns, (column) => [column.property.name, twinsOf(column, rows, now)] as const))).toEqual(
         R.fromEntries(A.map(table.columns, (column) => [column.property.name, []] as const))
       )
     })

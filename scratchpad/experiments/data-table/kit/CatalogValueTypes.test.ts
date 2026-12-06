@@ -23,6 +23,9 @@ import { catalogDayOf, catalogValueTypes } from "./CatalogValueTypes.data.ts"
 import { experimentKit } from "./ExperimentKit.data.ts"
 import { TablePreview } from "../../../../packages/foundation/ui-system/data-table/test/TablePreview.fixture.ts"
 
+// The moment every cell is drawn at.
+const now = DateTime.makeUnsafe("2024-01-04T10:00:00.000Z")
+
 // A row of the catalog's days under names no catalog field has: the day is found by IsoDate's identity, never by a name.
 const Delivery = S.Struct({
   code: S.String,
@@ -82,7 +85,7 @@ const readIn = (zone: string) =>
     return {
       localClock: `${local.getDate()} ${local.getHours()}:00`,
       values: A.map(deliveries, (row) => O.getOrNull(metadata.properties.arrived.value(row))),
-      cells: A.map(deliveries, (row) => [said(columnOf("arrived").draw(row)), said(columnOf("returned").draw(row))]),
+      cells: A.map(deliveries, (row) => [said(columnOf("arrived").draw(row, now)), said(columnOf("returned").draw(row, now))]),
       onTheNineteenth: codesOf(TableQuery.make({ where: O.some(Filter.eq("arrived", "2024-06-19")), orderBy: [] })),
       ordered: codesOf(byArrival)
     }
@@ -124,7 +127,7 @@ describe("the catalog's day in the table", () => {
     const withOverride = TablePreview.of(metadata, experimentKit)
       .columns("arrived")
       .column("arrived", { cell: ({ value }) => `held ${DateTime.formatIso(value)}` })
-    expect(A.map(deliveries, (row) => said(O.getOrThrow(A.head(withOverride.columns)).draw(row)))).toEqual([
+    expect(A.map(deliveries, (row) => said(O.getOrThrow(A.head(withOverride.columns)).draw(row, now)))).toEqual([
       "held 2024-06-19T00:00:00.000Z",
       "held 2024-06-18T00:00:00.000Z",
       "held 2024-06-20T00:00:00.000Z"
@@ -134,7 +137,7 @@ describe("the catalog's day in the table", () => {
   it("keeps an instant that is not midnight UTC as held, so its cell says Mismatch, never a day beside it", () => {
     const late = { ...first, arrived: DateTime.makeUnsafe("2024-06-19T22:00:00.000Z") }
     expect(O.getOrNull(metadata.properties.arrived.value(late))).toBe(late.arrived)
-    expect(said(columnOf("arrived").draw(late))).toBe("Mismatch")
+    expect(said(columnOf("arrived").draw(late, now))).toBe("Mismatch")
     expect(O.isNone(catalogDayOf(late.arrived))).toBe(true)
   })
 

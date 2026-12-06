@@ -6,6 +6,7 @@
  * @packageDocumentation
  */
 
+import type * as DateTime from "effect/DateTime"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
@@ -76,20 +77,21 @@ export const lineAfterStep: {
 )
 
 /**
- * A value as the row's cell would print it, by the rule the column's cell writes with and the row's siblings: a cost
- * with its symbol ("$1.005"), a count with the unit its cell shows ("1,680 BX"). None for a blank, a value not of the
- * column's own, a column whose cell prints by no rule (it draws itself), or a value the rule refuses: the line then
- * says it as the box writes it.
+ * A value as the row's cell would print it at a moment, by the rule the column's cell writes with and the row's
+ * siblings: a cost with its symbol ("$1.005"), a count with the unit its cell shows ("1,680 BX"). None for a blank, a
+ * value not of the column's own, a column whose cell prints by no rule (it draws itself), or a value the rule refuses:
+ * the line then says it as the box writes it.
  *
  * @category formatting
  */
 export const cellSentence: {
   /**
-   * Data-last: the row and the value first, for saying it in a column.
+   * Data-last: the row, the value and the moment first, for saying it in a column.
    *
    * **Example** (A blank has no sentence)
    *
    * ```ts
+   * import * as DateTime from "effect/DateTime"
    * import * as O from "effect/Option"
    * import { IntegerType } from "@beep/table-schema/DataType"
    * import { EditValue } from "@beep/table-schema/Edit"
@@ -98,6 +100,7 @@ export const cellSentence: {
    * import { floorKit } from "@inventory/data-table/FloorKit.data"
    * import { resolveReader } from "@inventory/data-table/Resolve.rules"
    *
+   * const now = DateTime.makeUnsafe("2024-01-04T10:00:00.000Z")
    * const column = resolveReader(
    *   floorKit,
    *   {
@@ -110,16 +113,17 @@ export const cellSentence: {
    *   {}
    * )
    * const row: { readonly quantity: O.Option<number> } = { quantity: O.none() }
-   * cellSentence(row, EditValue.cases.Blank.make({}))(column) // => O.none()
+   * cellSentence(row, EditValue.cases.Blank.make({}), now)(column) // => O.none()
    * ```
    */
-  <Row>(row: Row, value: EditValue): (column: ResolvedColumn<Row>) => O.Option<string>
+  <Row>(row: Row, value: EditValue, now: DateTime.Utc): (column: ResolvedColumn<Row>) => O.Option<string>
   /**
-   * Data-first: the column, the row and the value.
+   * Data-first: the column, the row, the value and the moment.
    *
    * **Example** (A count as its cell prints it)
    *
    * ```ts
+   * import * as DateTime from "effect/DateTime"
    * import * as O from "effect/Option"
    * import { IntegerType } from "@beep/table-schema/DataType"
    * import { EditValue } from "@beep/table-schema/Edit"
@@ -128,6 +132,7 @@ export const cellSentence: {
    * import { floorKit } from "@inventory/data-table/FloorKit.data"
    * import { resolveReader } from "@inventory/data-table/Resolve.rules"
    *
+   * const now = DateTime.makeUnsafe("2024-01-04T10:00:00.000Z")
    * const column = resolveReader(
    *   floorKit,
    *   {
@@ -139,17 +144,17 @@ export const cellSentence: {
    *   },
    *   {}
    * )
-   * cellSentence(column, { quantity: O.some(1680) }, EditValue.cases.Integer.make({ value: 1680 })) // => O.some("1,680")
+   * cellSentence(column, { quantity: O.some(1680) }, EditValue.cases.Integer.make({ value: 1680 }), now) // => O.some("1,680")
    * ```
    */
-  <Row>(column: ResolvedColumn<Row>, row: Row, value: EditValue): O.Option<string>
-} = dual(3, <Row>(column: ResolvedColumn<Row>, row: Row, value: EditValue): O.Option<string> =>
+  <Row>(column: ResolvedColumn<Row>, row: Row, value: EditValue, now: DateTime.Utc): O.Option<string>
+} = dual(4, <Row>(column: ResolvedColumn<Row>, row: Row, value: EditValue, now: DateTime.Utc): O.Option<string> =>
   O.flatMap(O.all({ rule: column.writes, held: heldOf(value) }), ({ rule, held }) =>
     Result.getSuccess(
       printFormatted(
         { tag: column.property.definition.dataType.type, value: held },
         rule,
-        rowContext(row, readerSettings())
+        rowContext(row, readerSettings(now))
       )
     )
   )

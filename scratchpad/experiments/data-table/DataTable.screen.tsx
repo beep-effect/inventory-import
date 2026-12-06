@@ -11,6 +11,7 @@
  */
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
+import type * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
@@ -107,6 +108,7 @@ import type { GroupPath } from "@beep/table-schema/Group"
 import { groups, pathOf } from "@inventory/data-table/Group.rules"
 import { heldMove, heldMoveSentence, holdInPlace } from "@inventory/data-table/HoldInPlace.rules"
 import { drawKey } from "@inventory/data-table/GroupHeading.rules"
+import { clock } from "@inventory/data-table/Clock.atoms"
 import { ColumnAccess } from "@beep/table-schema/Edit"
 import { Drawn } from "@inventory/data-table/Kit.rules"
 import {
@@ -230,10 +232,10 @@ const QuickFacet = <Row,>(props: { readonly binding: TableBinding<Row>; readonly
   )
 }
 
-// What a cell holds, set as today's Items cells set it: numbers at the end in figures that line up, the title in
-// semibold with the whole title on hover.
-const cellContent = <Row,>(binding: TableBinding<Row>, column: ResolvedColumn<Row>, row: Row): React.ReactNode => {
-  const drawn = column.draw(row)
+// What a cell holds at the clock's moment, set as today's Items cells set it: numbers at the end in figures that line
+// up, the title in semibold with the whole title on hover.
+const cellContent = <Row,>(binding: TableBinding<Row>, column: ResolvedColumn<Row>, row: Row, now: DateTime.Utc): React.ReactNode => {
+  const drawn = column.draw(row, now)
   const inner = Drawn.$match(drawn, {
     Blank: () => <CellBlank />,
     Missing: () => <CellMissing />,
@@ -265,14 +267,14 @@ const drawnContent = (drawn: Drawn): React.ReactNode =>
 
 // What a calculation gave, as its cell reads it: a count in plain figures (PT5, `formatCount`: "133 of 155" for Filled), a value in the
 // column's format (the chosen one, else its own), or why there is no number, muted.
-const totalContent = <Row,>(column: ResolvedColumn<Row>, result: TotalValue): React.ReactNode =>
+const totalContent = <Row,>(column: ResolvedColumn<Row>, result: TotalValue, now: DateTime.Utc): React.ReactNode =>
   TotalValue.match(result, {
     Counted: ({ count, of }) =>
       O.match(of, {
         onNone: () => formatCount(count),
         onSome: (rows) => `${formatCount(count)} ${totalsWords.of} ${formatCount(rows)}`
       }),
-    Value: ({ value, as, unit }) => drawnContent(column.drawTotal(value, as, O.none(), unit)),
+    Value: ({ value, as, unit }) => drawnContent(column.drawTotal(value, as, O.none(), unit, now)),
     NotSet: () => <span className="text-muted-foreground">{totalsWords.notSet}</span>,
     MixedUnits: ({ units }) => (
       <span className="text-muted-foreground" title={A.join(units, ", ")}>
@@ -396,8 +398,11 @@ const DerivedTable = <Row,>(props: {
   readonly held: number
   /** Editing in the cells, and who may: none draws every cell as it reads. */
   readonly edit: O.Option<{ readonly kit: CellEditKit<Row>; readonly access: EditAccess }>
+  /** The clock's moment every cell is drawn at. */
+  readonly now: DateTime.Utc
 }) => {
   const binding = props.binding
+  const now = props.now
   const query = useAtomValue(binding.query)
   const setQuery = useAtomSet(binding.query)
   const hold = useAtomValue(binding.hold)
@@ -515,19 +520,19 @@ const DerivedTable = <Row,>(props: {
     // The Format submenu: each choice beside the column's first value of the shown rows drawn in it, worked out here
     // so that no row reaches the heading.
     const own = O.getOrElse(columnNamed(binding, name), () => column)
-    const firstShown = A.findFirst(props.rows, (row) => Drawn.$is("Shown")(own.draw(row)))
+    const firstShown = A.findFirst(props.rows, (row) => Drawn.$is("Shown")(own.draw(row, now)))
     const formats = (): HeadingFormats => ({
       options: A.map(own.formats, (choice) => ({
         id: choice.id,
         words: choice.words,
-        preview: O.flatMap(firstShown, (row) => own.previewAs(row, choice.rule))
+        preview: O.flatMap(firstShown, (row) => own.previewAs(row, choice.rule, now))
       })),
       chosen: O.flatMap(
         A.findFirst(view.columns, (entry) => entry.property === name),
         (entry) => entry.format
       ),
       defaultPreview: O.flatMap(firstShown, (row) => {
-        const drawn = own.draw(row)
+        const drawn = own.draw(row, now)
         return drawn._tag === "Shown" ? O.some(drawn.element) : O.none()
       }),
       onChoose: (id) => setView(chooseFormat(view, PropertyApiName.make(name), O.map(id, FormatChoiceId.make)))
@@ -669,9 +674,9 @@ const DerivedTable = <Row,>(props: {
       />
     )
   const drawn = (slot: Slot<Row>, row: Row): React.ReactNode =>
-    slot.kind === "Display" ? slot.display.cell(row) : cellContent(binding, slot.column, row)
+    slot.kind === "Display" ? slot.display.cell(row) : cellContent(binding, slot.column, row, now)
   const isBlank = (slot: Slot<Row>, row: Row): boolean =>
-    slot.kind === "Display" ? slot.display.blank(row) : Drawn.$is("Blank")(slot.column.draw(row))
+    slot.kind === "Display" ? slot.display.blank(row) : Drawn.$is("Blank")(slot.column.draw(row, now))
   // The calculation chosen under a column, when the column offers it (an address's other choice is refused there).
   const chosenOf = (column: ResolvedColumn<Row>): O.Option<Calculation> =>
     A.findFirst(view.columns, entry => entry.property === column.property.name).pipe(O.flatMap(entry => entry.total), O.filter(total => offers(column, total)))
@@ -705,7 +710,7 @@ const DerivedTable = <Row,>(props: {
           chosen={chosenOf(slot.column)}
           result={O.match(chosenOf(slot.column), {
             onNone: () => (isTitleColumn(titleIndex, index) ? O.some<React.ReactNode>(count) : O.none()),
-            onSome: () => O.map(resultOf(slot.column), (result): React.ReactNode => totalContent(slot.column, result))
+            onSome: () => O.map(resultOf(slot.column), (result): React.ReactNode => totalContent(slot.column, result, now))
           })}
           end={alignsRight(slot.column.property.definition.dataType)}
           twoLines={twoLines}
@@ -743,7 +748,7 @@ const DerivedTable = <Row,>(props: {
               id: slot.id,
               label: `${slot.column.label} · ${totalsWords.calculations[calculation]}`,
               // A total is a figure, or the words for why there is none: at the line's end, as the cards' numbers are.
-              content: <div className="text-end tabular-nums">{totalContent(slot.column, result)}</div>
+              content: <div className="text-end tabular-nums">{totalContent(slot.column, result, now)}</div>
             })
           )
     )
@@ -874,7 +879,7 @@ const DerivedTable = <Row,>(props: {
     const value = O.match(column, {
       onNone: () => null,
       onSome: (found) => {
-        const drawnKey = drawKey(found, entry.node.key)
+        const drawnKey = drawKey(found, entry.node.key, now)
         return Drawn.$is("Blank")(drawnKey) ? queryWords.notSet : drawnContent(drawnKey)
       }
     })
@@ -892,7 +897,7 @@ const DerivedTable = <Row,>(props: {
   const subtotalOf = (node: GroupNode, slot: Slot<Row>): React.ReactNode =>
     slot.kind === "Display"
       ? null
-      : chosenOf(slot.column).pipe(O.flatMap(() => O.map(A.findFirst(node.subtotals, total => total.property === slot.column.property.name), total => totalContent(slot.column, total.result))), O.getOrNull)
+      : chosenOf(slot.column).pipe(O.flatMap(() => O.map(A.findFirst(node.subtotals, total => total.property === slot.column.property.name), total => totalContent(slot.column, total.result, now))), O.getOrNull)
   // A card's heading is the table's title column where it is shown, else the first column drawn (`titleAt`); its lines
   // are the other columns in the table's order, so a moved or pinned column moves its line and never becomes the
   // heading (decided: a card's heading stays the name and its lines follow the order).
@@ -934,9 +939,9 @@ const DerivedTable = <Row,>(props: {
           const row = entry.row
           const refused =
             slot.kind === "Property" &&
-            (Drawn.$is("Mismatch")(slot.column.draw(row)) ||
-              Drawn.$is("Missing")(slot.column.draw(row)) ||
-              Drawn.$is("Refused")(slot.column.draw(row)))
+            (Drawn.$is("Mismatch")(slot.column.draw(row, now)) ||
+              Drawn.$is("Missing")(slot.column.draw(row, now)) ||
+              Drawn.$is("Refused")(slot.column.draw(row, now)))
           return (
             <DataTableCell key={slot.id} column={place(slot)} refused={refused}>
               {slot.kind === "Property" && ColumnAccess.is.Edits(slot.column.access)
@@ -1075,28 +1080,39 @@ const EditingTable = <Row,>(props: {
   readonly rows: ReadonlyArray<Row>
   readonly held: number
   readonly kit: Atom.Atom<CellEditKit<Row>>
+  readonly now: DateTime.Utc
 }) => {
   const kit = useAtomValue(props.kit)
   const access = useAtomValue(kit.access)
-  return <DerivedTable binding={props.binding} rows={props.rows} held={props.held} edit={O.some({ kit, access })} />
+  return <DerivedTable binding={props.binding} rows={props.rows} held={props.held} edit={O.some({ kit, access })} now={props.now} />
 }
 
+// The table drawn at the clock's moment: until the clock first answers, the skeleton the table shows while its rows
+// load, never a cell drawn at a made-up time.
 const EditedTable = <Row,>(props: {
   readonly binding: TableBinding<Row>
   readonly rows: ReadonlyArray<Row>
   readonly held: number
 }) =>
-  O.match(props.binding.edit, {
-    onNone: () => (
-      <DerivedTable
-        binding={props.binding}
-        rows={props.rows}
-        held={props.held}
-        edit={O.none<{ readonly kit: CellEditKit<Row>; readonly access: EditAccess }>()}
-      />
-    ),
-    onSome: (kit) => <EditingTable binding={props.binding} rows={props.rows} held={props.held} kit={kit} />
-  })
+  useAtomValue(clock).pipe(
+    AsyncResult.value,
+    O.match({
+      onNone: () => <BoundSkeleton binding={props.binding} />,
+      onSome: (now) =>
+        O.match(props.binding.edit, {
+          onNone: () => (
+            <DerivedTable
+              binding={props.binding}
+              rows={props.rows}
+              held={props.held}
+              edit={O.none<{ readonly kit: CellEditKit<Row>; readonly access: EditAccess }>()}
+              now={now}
+            />
+          ),
+          onSome: (kit) => <EditingTable binding={props.binding} rows={props.rows} held={props.held} kit={kit} now={now} />
+        })
+    })
+  )
 
 const BoundTable = <Row,>(props: {
   readonly binding: TableBinding<Row>

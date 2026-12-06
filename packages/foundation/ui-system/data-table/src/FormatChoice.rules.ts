@@ -7,6 +7,7 @@
 
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
+import * as DateTime from "effect/DateTime"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
@@ -330,8 +331,9 @@ export const formatChoicesFor: {
 const oneOfTheUnit = FormatInput.cases.Number.make({ value: BigDecimal.fromBigInt(1n) })
 const figureOf = (text: string): O.Option<number> =>
   O.map(O.fromNullishOr(/-?\d[\d,]*(?:\.\d+)?/.exec(text)), ([found]) => Number(Str.replaceAll(",", "")(found)))
+// A number never reads the time, so any fixed moment draws the same figure.
 const figureDrawnBy = (rule: ValueFormat): O.Option<number> =>
-  formatValue(oneOfTheUnit, rule, { ...readerSettings(), sibling: () => O.none() }).pipe(
+  formatValue(oneOfTheUnit, rule, { ...readerSettings(DateTime.makeUnsafe(0)), sibling: () => O.none() }).pipe(
     Result.getSuccess,
     O.flatMap(figureOf)
   )
@@ -529,17 +531,24 @@ export const withFormat: {
       onNone: () => column,
       onSome: (choice) => ({
         ...column,
-        draw: (row: Row) => column.drawAs(row, choice.rule),
+        draw: dual(2, (row: Row, now: DateTime.Utc): Drawn => column.drawAs(row, choice.rule, now)),
         drawTotal: dual(
-          4,
-          (value: unknown, as: PropertyTypeKind, _rule: O.Option<ValueFormat>, unit: O.Option<string>): Drawn =>
-            column.drawTotal(value, as, O.some(choice.rule), unit)
+          5,
+          (
+            value: unknown,
+            as: PropertyTypeKind,
+            _rule: O.Option<ValueFormat>,
+            unit: O.Option<string>,
+            now: DateTime.Utc
+          ): Drawn => column.drawTotal(value, as, O.some(choice.rule), unit, now)
         ),
-        drawValue: dual(3, (value: unknown, _rule: O.Option<ValueFormat>, unit: O.Option<string>): Drawn =>
-          namingUnit(
-            column.drawValue(value, O.some(choice.rule), unit),
-            A.isReadonlyArrayEmpty(siblingsOf(choice.rule)) ? unit : O.none()
-          )
+        drawValue: dual(
+          4,
+          (value: unknown, _rule: O.Option<ValueFormat>, unit: O.Option<string>, now: DateTime.Utc): Drawn =>
+            namingUnit(
+              column.drawValue(value, O.some(choice.rule), unit, now),
+              A.isReadonlyArrayEmpty(siblingsOf(choice.rule)) ? unit : O.none()
+            )
         ),
         words: O.orElse(wordsOfRule(choice.rule), () => column.words)
       })

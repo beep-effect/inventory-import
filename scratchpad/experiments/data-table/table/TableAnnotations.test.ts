@@ -1,5 +1,6 @@
 import { describe, expect, it, layer } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
@@ -28,6 +29,9 @@ import { definitionFromAnnotations } from "@inventory/data-table/TableAnnotation
 import { ColumnOpening, TableOpening } from "@beep/table-schema/TableDefinition"
 import type { TableDefinition } from "@beep/table-schema/TableDefinition"
 import { layoutOf } from "@inventory/data-table/TableOpening.rules"
+
+// The moment every cell is drawn at.
+const now = DateTime.makeUnsafe("2024-01-04T10:00:00.000Z")
 
 const keep = TableKeep.cases.Local.make({})
 const opening = TableOpening.make({})
@@ -69,7 +73,7 @@ const resolved = <Row>(table: DefinedTable<Row>) => A.map(table.columns, (column
 
 const drawn = <Row>(table: DefinedTable<Row>, row: Row) =>
   A.map(table.columns, (column) => {
-    const draw: Drawn = column.draw(row)
+    const draw: Drawn = column.draw(row, now)
     return draw._tag === "Shown" ? ReactDOMServer.renderToStaticMarkup(draw.element) : draw._tag
   })
 

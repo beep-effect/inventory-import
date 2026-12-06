@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
@@ -20,6 +21,9 @@ import { DataTableCards } from "@inventory/data-table/DataTableCards.component"
 import { DataTableGroupMenu } from "@inventory/data-table/DataTableGroupMenu.component"
 import { TitlePlace } from "@inventory/data-table/values/TitlePlace.value"
 
+// The moment every cell is drawn at.
+const now = DateTime.makeUnsafe("2024-01-04T10:00:00.000Z")
+
 // What a drawn cell reads, its tags left out: a plain-text cell carries its text on hover too.
 const textOf = (element: React.ReactElement): string =>
   Str.replace(/<[^>]*>/g, "")(ReactDOMServer.renderToStaticMarkup(element))
@@ -35,7 +39,7 @@ const toggle = (open: boolean) => (
 const columns = Result.getOrThrow(itemsTable).columns
 const columnNamed = (name: string) => O.getOrThrow(A.findFirst(columns, (column) => column.property.name === name))
 const keyText = (name: string, key: GroupedValue) =>
-  Drawn.$match(drawKey(columnNamed(name), key), {
+  Drawn.$match(drawKey(columnNamed(name), key, now), {
     Blank: () => "BLANK",
     Missing: () => "MISSING",
     Shown: ({ element }) => textOf(element),
@@ -139,7 +143,7 @@ describe("a group's row, its button and its heading", () => {
   it("names a group's unit whatever format is chosen, so 0 BX and 0 EA never read the same", () => {
     const plain = withFormat(columnNamed("quantityOnHand"), O.some(FormatChoiceId.make("Number.Standard")))
     const heading = (unit: string) =>
-      Drawn.$match(drawKey(plain, GroupedValue.cases.Value.make({ value: 0, unit: O.some(unit) })), {
+      Drawn.$match(drawKey(plain, GroupedValue.cases.Value.make({ value: 0, unit: O.some(unit) }), now), {
         Blank: () => "BLANK",
         Missing: () => "MISSING",
         Shown: ({ element }) => textOf(element),

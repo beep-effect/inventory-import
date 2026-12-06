@@ -36,6 +36,9 @@ import { facetRequestsOf } from "@inventory/data-table/TableOpening.rules"
 import { TableQuery } from "@beep/table-schema/TableQuery"
 import { TableKeep } from "@beep/table-schema/TableAddress"
 
+// The moment every cell is drawn at.
+const now = DateTime.makeUnsafe("2024-01-04T10:00:00.000Z")
+
 // What a drawn cell reads, its tags left out: a plain-text cell carries its text on hover too.
 const textOf = (element: React.ReactElement): string =>
   Str.replace(/<[^>]*>/g, "")(ReactDOMServer.renderToStaticMarkup(element))
@@ -234,7 +237,7 @@ layer(scratchItemsLayer)("every sample row", (it) => {
       const counts = yield* Effect.forEach(fileSamples, (sample) =>
         api.ScratchItems.entries({ sample }).pipe(Stream.runCollect, Effect.map(stored => {
     const rows = A.map(stored, itemsDerived.row);
-    const drawn = A.flatMap(rows, row => A.map(columns, column => ({ name: column.property.name, tag: column.draw(row)._tag })));
+    const drawn = A.flatMap(rows, row => A.map(columns, column => ({ name: column.property.name, tag: column.draw(row, now)._tag })));
     const blank = A.filter(drawn, cell => cell.tag === "Blank");
     return {
         sample,
@@ -286,7 +289,7 @@ layer(scratchItemsLayer)("every sample row", (it) => {
           O.flatMap(
             A.findFirst(columns, (column) => column.property.name === name),
             (column) => {
-              const drawn = column.draw(row)
+              const drawn = column.draw(row, now)
               return drawn._tag === "Shown" ? O.some(textOf(drawn.element)) : O.none()
             }
           )
@@ -302,7 +305,7 @@ layer(scratchItemsLayer)("every sample row", (it) => {
           O.flatMap(
             A.findFirst(columns, (column) => column.property.name === name),
             (column) => {
-              const drawn = column.draw(row)
+              const drawn = column.draw(row, now)
               return drawn._tag === "Shown" ? O.some(ReactDOMServer.renderToStaticMarkup(drawn.element)) : O.none()
             }
           )
@@ -334,7 +337,7 @@ layer(scratchItemsLayer)("every sample row", (it) => {
           Refused: ({ reason, text }) => `Refused ${reason} ${text}`,
           Shown: ({ element }) => textOf(element)
         })
-      const chosen = (name: string, id: string) => text(withFormat(named(name), O.some(FormatChoiceId.make(id))).draw(row))
+      const chosen = (name: string, id: string) => text(withFormat(named(name), O.some(FormatChoiceId.make(id))).draw(row, now))
       expect([
         chosen("quantityOnHand", "Number.Scale.Thousands"),
         chosen("quantityOnHand", "Number.Standard"),
@@ -343,11 +346,11 @@ layer(scratchItemsLayer)("every sample row", (it) => {
         chosen("unitCost", "Number.Currency.Compact"),
         chosen("firstReceivedOn", "Date.DateFormatDate"),
         chosen("quantityOnHand", "Not.A.Choice"),
-        text(withFormat(named("quantityOnHand"), O.none()).draw(row))
+        text(withFormat(named("quantityOnHand"), O.none()).draw(row, now))
       ]).toEqual(["3.9K", "3,911", "3,911 BX", "$4.58", "$4.6", "Wed, Jan 3, 2024", "3,911 BX", "3,911 BX"])
       const quantity = named("quantityOnHand")
       expect(
-        A.map(A.take(quantity.formats, 4), (choice) => [choice.words, O.getOrElse(quantity.previewAs(row, choice.rule), () => "")])
+        A.map(A.take(quantity.formats, 4), (choice) => [choice.words, O.getOrElse(quantity.previewAs(row, choice.rule, now), () => "")])
       ).toEqual([
         ["Number", "3,911"],
         ["Thousands", "3.9K"],
@@ -385,20 +388,20 @@ layer(scratchItemsLayer)("every sample row", (it) => {
       const read = (name: string) => {
         const column = named(name)
         const chosen = withFormat(column, O.some(words))
-        const active = O.getOrThrow(A.findFirst(rows, (row) => shown(column.draw(row)) === "Yes"))
-        const inactive = O.getOrThrow(A.findFirst(rows, (row) => shown(column.draw(row)) === "No"))
+        const active = O.getOrThrow(A.findFirst(rows, (row) => shown(column.draw(row, now)) === "Yes"))
+        const inactive = O.getOrThrow(A.findFirst(rows, (row) => shown(column.draw(row, now)) === "No"))
         return {
           menu: A.map(column.formats, (choice) => [choice.id, choice.words]),
           // Default: today's Yes and No, in the cell and in the words the facet list and the filter menu read.
-          before: [shown(column.draw(active)), shown(column.draw(inactive)), said(column, true), said(column, false)],
+          before: [shown(column.draw(active, now)), shown(column.draw(inactive, now)), said(column, true), said(column, false)],
           // The pair chosen: the cell (the card draws the same), the words, and a group's value.
           after: [
-            shown(chosen.draw(active)),
-            shown(chosen.draw(inactive)),
+            shown(chosen.draw(active, now)),
+            shown(chosen.draw(inactive, now)),
             said(chosen, true),
             said(chosen, false),
-            shown(chosen.drawValue(true, O.none(), O.none())),
-            shown(chosen.drawValue(false, O.none(), O.none()))
+            shown(chosen.drawValue(true, O.none(), O.none(), now)),
+            shown(chosen.drawValue(false, O.none(), O.none(), now))
           ]
         }
       }
@@ -428,7 +431,7 @@ layer(scratchItemsLayer)("every sample row", (it) => {
           {
             onNone: () => "no column",
             onSome: (column) =>
-              Drawn.$match(column.draw(row), {
+              Drawn.$match(column.draw(row, now), {
                 Blank: () => "Not set",
                 Missing: () => "Missing",
                 Mismatch: () => "Mismatch",

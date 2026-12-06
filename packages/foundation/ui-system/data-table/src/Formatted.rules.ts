@@ -114,12 +114,23 @@ export interface ReaderSettings {
 const readerFormatters = Formatters.make(Reader.make({ tag: readerTags.english, zone: DateTime.zoneMakeLocal() }))
 
 /**
- * The settings of whoever reads the screen: English, as every cell of the app is written, the browser's zone, and the
- * moment of drawing.
+ * The settings of whoever reads the screen at a moment: English, as every cell of the app is written, the browser's
+ * zone, and the moment given, which a relative time ("in 2 hours", "yesterday") is read from. The moment comes from
+ * the table's clock (`clock` in `Clock.atoms`); nothing here reads the time.
+ *
+ * **Example** (Settings read at a known moment)
+ *
+ * ```ts
+ * import * as DateTime from "effect/DateTime"
+ * import { readerSettings } from "@inventory/data-table/Formatted.rules"
+ *
+ * const now = DateTime.makeUnsafe("2024-01-04T10:00:00.000Z")
+ * DateTime.toEpochMillis(readerSettings(now).now) // => 1704362400000
+ * ```
  *
  * @category constructors
  */
-export const readerSettings = (): ReaderSettings => ({ formatters: readerFormatters, now: DateTime.nowUnsafe() })
+export const readerSettings = (now: DateTime.Utc): ReaderSettings => ({ formatters: readerFormatters, now })
 
 /**
  * The context a rule prints in for one row: the reader's settings, and each sibling read from the row by name.
@@ -133,12 +144,14 @@ export const rowContext: {
    * **Example** (A rule reads the row's unit)
    *
    * ```ts
+   * import * as DateTime from "effect/DateTime"
    * import { pipe } from "effect/Function"
    * import * as O from "effect/Option"
    * import { PropertyApiName } from "@beep/table-schema/Identifier"
    * import { readerSettings, rowContext } from "@inventory/data-table/Formatted.rules"
    *
-   * pipe({ unit: "kg" }, rowContext(readerSettings())).sibling(PropertyApiName.make("unit")) // => O.some("kg")
+   * const now = DateTime.makeUnsafe("2024-01-04T10:00:00.000Z")
+   * pipe({ unit: "kg" }, rowContext(readerSettings(now))).sibling(PropertyApiName.make("unit")) // => O.some("kg")
    * ```
    */
   (settings: ReaderSettings): (row: unknown) => FormatContext
@@ -148,11 +161,13 @@ export const rowContext: {
    * **Example** (An empty sibling reads as none)
    *
    * ```ts
+   * import * as DateTime from "effect/DateTime"
    * import * as O from "effect/Option"
    * import { PropertyApiName } from "@beep/table-schema/Identifier"
    * import { readerSettings, rowContext } from "@inventory/data-table/Formatted.rules"
    *
-   * rowContext({ unit: "" }, readerSettings()).sibling(PropertyApiName.make("unit")) // => O.none()
+   * const now = DateTime.makeUnsafe("2024-01-04T10:00:00.000Z")
+   * rowContext({ unit: "" }, readerSettings(now)).sibling(PropertyApiName.make("unit")) // => O.none()
    * ```
    */
   (row: unknown, settings: ReaderSettings): FormatContext
@@ -187,13 +202,15 @@ export const printFormatted: {
    * **Example** (A value not of the column's type is not printed)
    *
    * ```ts
+   * import * as DateTime from "effect/DateTime"
    * import { pipe } from "effect/Function"
    * import * as O from "effect/Option"
    * import * as Result from "effect/Result"
    * import { asANumber } from "@inventory/data-table/FormatChoice.rules"
    * import { printFormatted, readerSettings, rowContext } from "@inventory/data-table/Formatted.rules"
    *
-   * const printed = printFormatted(asANumber, rowContext({}, readerSettings()))({ tag: "Integer", value: "Bolt" })
+   * const now = DateTime.makeUnsafe("2024-01-04T10:00:00.000Z")
+   * const printed = printFormatted(asANumber, rowContext({}, readerSettings(now)))({ tag: "Integer", value: "Bolt" })
    * pipe(printed, Result.getFailure, O.map((refusal) => refusal.reason)) // => O.some("NotItsValue")
    * ```
    */
@@ -204,11 +221,13 @@ export const printFormatted: {
    * **Example** (Print a whole number with its separators)
    *
    * ```ts
+   * import * as DateTime from "effect/DateTime"
    * import * as Result from "effect/Result"
    * import { asANumber } from "@inventory/data-table/FormatChoice.rules"
    * import { printFormatted, readerSettings, rowContext } from "@inventory/data-table/Formatted.rules"
    *
-   * printFormatted({ tag: "Integer", value: 1234 }, asANumber, rowContext({}, readerSettings())) // => Result.succeed("1,234")
+   * const now = DateTime.makeUnsafe("2024-01-04T10:00:00.000Z")
+   * printFormatted({ tag: "Integer", value: 1234 }, asANumber, rowContext({}, readerSettings(now))) // => Result.succeed("1,234")
    * ```
    */
   (cell: TypedValue, rule: ValueFormat, context: FormatContext): Result.Result<string, FormatRefused>
@@ -232,10 +251,12 @@ export const drawFormatted: {
    * **Example** (A yes or no under a number's rule is refused)
    *
    * ```ts
+   * import * as DateTime from "effect/DateTime"
    * import { asANumber } from "@inventory/data-table/FormatChoice.rules"
    * import { drawFormatted, readerSettings, rowContext } from "@inventory/data-table/Formatted.rules"
    *
-   * drawFormatted(asANumber, rowContext({}, readerSettings()))({ tag: "Boolean", value: true })._tag // => "Refused"
+   * const now = DateTime.makeUnsafe("2024-01-04T10:00:00.000Z")
+   * drawFormatted(asANumber, rowContext({}, readerSettings(now)))({ tag: "Boolean", value: true })._tag // => "Refused"
    * ```
    */
   (rule: ValueFormat, context: FormatContext): (cell: TypedValue) => Drawn
@@ -245,10 +266,12 @@ export const drawFormatted: {
    * **Example** (Draw a whole number through a rule)
    *
    * ```ts
+   * import * as DateTime from "effect/DateTime"
    * import { asANumber } from "@inventory/data-table/FormatChoice.rules"
    * import { drawFormatted, readerSettings, rowContext } from "@inventory/data-table/Formatted.rules"
    *
-   * drawFormatted({ tag: "Integer", value: 1234 }, asANumber, rowContext({}, readerSettings()))._tag // => "Shown"
+   * const now = DateTime.makeUnsafe("2024-01-04T10:00:00.000Z")
+   * drawFormatted({ tag: "Integer", value: 1234 }, asANumber, rowContext({}, readerSettings(now)))._tag // => "Shown"
    * ```
    */
   (cell: TypedValue, rule: ValueFormat, context: FormatContext): Drawn
@@ -318,17 +341,19 @@ export const everyDigit: {
    *
    * ```ts
    * import * as BigDecimal from "effect/BigDecimal"
+   * import * as DateTime from "effect/DateTime"
    * import * as Result from "effect/Result"
    * import { NumberFormat, NumberFormatOptions, ValueFormat } from "@beep/table-schema/ValueFormat"
    * import { FormatInput, formatValue } from "@beep/table-schema/ValueFormatBehavior"
    * import { everyDigit, readerSettings, rowContext } from "@inventory/data-table/Formatted.rules"
    *
+   * const now = DateTime.makeUnsafe("2024-01-04T10:00:00.000Z")
    * const total = FormatInput.cases.Number.make({ value: BigDecimal.fromStringUnsafe("20580.0011") })
    * const plain = ValueFormat.cases.Number.make({
    *   format: NumberFormat.cases.Standard.make({ baseFormatOptions: NumberFormatOptions.make({}) })
    * })
    * const rule = everyDigit(plain, total)
-   * formatValue(total, rule, rowContext({}, readerSettings())) // => Result.succeed("20,580.0011")
+   * formatValue(total, rule, rowContext({}, readerSettings(now))) // => Result.succeed("20,580.0011")
    * ```
    */
   (rule: ValueFormat, value: FormatInput): ValueFormat
@@ -378,43 +403,47 @@ export const everyDigit: {
 })
 
 /**
- * Draws a total through a rule: the value of the data type it is drawn as, every digit it holds kept
+ * Draws a total through a rule at a moment: the value of the data type it is drawn as, every digit it holds kept
  * ({@link everyDigit}), and the one unit its rows share as every sibling the rule reads, since a total has no row.
  *
  * @category formatting
  */
 export const drawTotalFormatted: {
   /**
-   * Data-last: the rule and the unit first, for drawing each total.
+   * Data-last: the rule, the unit and the moment first, for drawing each total.
    *
    * **Example** (A list has no total to print)
    *
    * ```ts
+   * import * as DateTime from "effect/DateTime"
    * import * as O from "effect/Option"
    * import { asANumber } from "@inventory/data-table/FormatChoice.rules"
    * import { drawTotalFormatted } from "@inventory/data-table/Formatted.rules"
    *
-   * drawTotalFormatted(asANumber, O.none())({ tag: "Array", value: [] })._tag // => "Refused"
+   * const now = DateTime.makeUnsafe("2024-01-04T10:00:00.000Z")
+   * drawTotalFormatted(asANumber, O.none(), now)({ tag: "Array", value: [] })._tag // => "Refused"
    * ```
    */
-  (rule: ValueFormat, unit: O.Option<string>): (cell: TypedValue) => Drawn
+  (rule: ValueFormat, unit: O.Option<string>, now: DateTime.Utc): (cell: TypedValue) => Drawn
   /**
-   * Data-first: the total, the rule and the unit.
+   * Data-first: the total, the rule, the unit and the moment.
    *
    * **Example** (Draw a sum through a number's rule)
    *
    * ```ts
+   * import * as DateTime from "effect/DateTime"
    * import * as O from "effect/Option"
    * import { asANumber } from "@inventory/data-table/FormatChoice.rules"
    * import { drawTotalFormatted } from "@inventory/data-table/Formatted.rules"
    *
-   * drawTotalFormatted({ tag: "Integer", value: 1234 }, asANumber, O.none())._tag // => "Shown"
+   * const now = DateTime.makeUnsafe("2024-01-04T10:00:00.000Z")
+   * drawTotalFormatted({ tag: "Integer", value: 1234 }, asANumber, O.none(), now)._tag // => "Shown"
    * ```
    */
-  (cell: TypedValue, rule: ValueFormat, unit: O.Option<string>): Drawn
-} = dual(3, (cell: TypedValue, rule: ValueFormat, unit: O.Option<string>): Drawn =>
+  (cell: TypedValue, rule: ValueFormat, unit: O.Option<string>, now: DateTime.Utc): Drawn
+} = dual(4, (cell: TypedValue, rule: ValueFormat, unit: O.Option<string>, now: DateTime.Utc): Drawn =>
   O.match(formatInputOf(cell.tag, cell.value), {
     onNone: () => Drawn.Refused({ reason: "NotItsValue", text: `${cell.value}` }),
-    onSome: (input) => drawFormatted(cell, everyDigit(rule, input), { ...readerSettings(), sibling: () => unit })
+    onSome: (input) => drawFormatted(cell, everyDigit(rule, input), { ...readerSettings(now), sibling: () => unit })
   })
 )

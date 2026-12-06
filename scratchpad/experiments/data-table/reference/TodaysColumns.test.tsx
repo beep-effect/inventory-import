@@ -4,6 +4,7 @@
  */
 import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
@@ -17,6 +18,9 @@ import { itemsDerived } from "../ItemsDerived.data.ts"
 import { ScratchItemsApi, scratchItemsLayer } from "../source/ScratchItems.layer.ts"
 import { ItemSample } from "../source/ScratchItems.query.ts"
 import { todaysColumns } from "./TodaysColumns.data.tsx"
+
+// The moment every cell is drawn at.
+const now = DateTime.makeUnsafe("2024-01-04T10:00:00.000Z")
 
 const storedRows = Effect.flatMap(ScratchItemsApi.clientInProcess, (api) =>
   Stream.runCollect(api.ScratchItems.entries({ sample: ItemSample.Enum.Messy }))
@@ -44,7 +48,7 @@ layer(scratchItemsLayer)("today's Items columns on the reference tab", (it) => {
       const derived = Result.getOrThrow(itemsTable)
       const leftOff = A.flatMap(derived.columns, (column) =>
         A.map(rows, (row) => {
-          const blank = column.draw(itemsDerived.row(row))._tag === "Blank"
+          const blank = column.draw(itemsDerived.row(row), now)._tag === "Blank"
           const todays = O.match(
             A.findFirst(todaysColumns, (found) => found.id === column.property.name),
             { onNone: () => "no column", onSome: (found) => (found.blank === undefined ? false : found.blank(row)) }

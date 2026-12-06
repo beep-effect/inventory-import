@@ -32,6 +32,9 @@ import { summaryRequestOf } from "@inventory/data-table/TotalChoice.rules"
 import type { Calculation } from "@beep/table-schema/Totals"
 import { SummaryRequest, TotalRequest, TotalValue } from "@beep/table-schema/Totals"
 
+// The moment every cell is drawn at.
+const now = DateTime.makeUnsafe("2024-01-04T10:00:00.000Z")
+
 // What a drawn cell reads, its tags left out: a plain-text cell carries its text on hover too.
 const textOf = (element: React.ReactElement): string =>
   Str.replace(/<[^>]*>/g, "")(ReactDOMServer.renderToStaticMarkup(element))
@@ -213,7 +216,7 @@ layer(scratchItemsLayer)("the totals against the oracle", (it) => {
 describe("a total drawn in its column's money", () => {
   const unitCost = O.getOrThrow(A.findFirst(table.columns, (column) => column.property.name === "unitCost"))
   const drawnText = (value: BigDecimal.BigDecimal) =>
-    Drawn.$match(unitCost.drawTotal(value, "Decimal", O.none(), O.none()), {
+    Drawn.$match(unitCost.drawTotal(value, "Decimal", O.none(), O.none(), now), {
       Blank: () => "BLANK",
       Missing: () => "MISSING",
       Shown: ({ element }) => textOf(element),
