@@ -16,6 +16,8 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
+import { loopbackIssuer } from "@beep/better-auth/BetterAuth"
+
 import type { SignInCodeDeliveryShape } from "@inventory/access-domain/Session/SignInCodeDelivery.port"
 import type { UsernameClient } from "@inventory/access-domain/Username/UsernameDirectory.port"
 
@@ -23,7 +25,7 @@ import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
 import { signInCodes } from "./AuthOptions.config.ts"
 import { authenticator } from "./Authenticator.config.ts"
 import { browserHandoff } from "./BrowserHandoff.config.ts"
-import { loopbackIssuer, oauthAndMcp } from "./McpIssuer.config.ts"
+import { oauthAndMcp } from "./McpIssuer.config.ts"
 import { accountOperators } from "./Operators.config.ts"
 import { stagePasskeys } from "./Passkey.config.ts"
 import { memberUsernames } from "./Username.config.ts"

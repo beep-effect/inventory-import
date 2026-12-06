@@ -18,26 +18,11 @@ import { mcpRegistration } from "./McpRegistration.config.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
- * The issuer used when no public origin is configured. Loopback HTTP is the only non-HTTPS resource the MCP plugin
- * accepts, and it is the audience the development tokens carry.
- *
- * @category constants
- */
-export const loopbackIssuer = "http://127.0.0.1"
-
-/**
  * The one scope a registered MCP client may be granted: read the items of the consenting member's organization.
  *
  * @category constants
  */
 export const itemsReadScope = "items:read"
-
-/**
- * The origin that signs MCP tokens: the configured public origin, or the loopback issuer when none is set.
- *
- * @category getters
- */
-export const mcpIssuer = (origin: O.Option<string>): string => O.getOrElse(origin, () => loopbackIssuer)
 
 /**
  * The protected resource identifier access tokens are bound to.

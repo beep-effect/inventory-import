@@ -27,7 +27,12 @@ import { memoryAdapter } from "better-auth/adapters/memory"
 import { hashPassword } from "better-auth/crypto"
 
 import type { GrantStore } from "@beep/better-auth/BetterAuth"
-import { McpBearerVerdict, oauthConsentStands, verifyMcpAccessToken } from "@beep/better-auth/BetterAuth"
+import {
+  McpBearerVerdict,
+  loopbackIssuer,
+  oauthConsentStands,
+  verifyMcpAccessToken
+} from "@beep/better-auth/BetterAuth"
 import type { BetterAuthError } from "@beep/better-auth/BetterAuthError"
 import { UnknownValue } from "@beep/schema/Wire"
 
@@ -42,7 +47,7 @@ import type { MemberDirectory } from "@inventory/access-domain/Session/MemberDir
 import { AuthStore, composeAuth } from "@inventory/access-host/AuthComposition"
 import { authOptions } from "@inventory/access-host/AuthOptions"
 import { authPlugins } from "@inventory/access-host/AuthPlugins"
-import { itemsReadScope, loopbackIssuer, mcpResourceOf } from "@inventory/access-host/McpIssuer"
+import { itemsReadScope, mcpResourceOf } from "@inventory/access-host/McpIssuer"
 import type { McpItemSourceShape } from "@inventory/access-host/McpItems"
 import { McpItemSource, McpRefused, listGrantedItems } from "@inventory/access-host/McpItems"
 import { registrationRefusal } from "@inventory/access-host/McpRegistration"
