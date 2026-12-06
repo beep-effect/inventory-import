@@ -8,7 +8,6 @@
 import * as A from "effect/Array"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
-import * as S from "effect/Schema"
 
 import { RepoError } from "../../Cli.errors.ts"
 import { readPullMerges } from "../../GitAnswer.schema.ts"
@@ -61,7 +60,7 @@ export const checkReplay = Effect.fn("Check.replay")(function* (): Effect.fn.Ret
         `repos/{owner}/{repo}/commits/${commit}/check-runs?per_page=100`
       ])
       if (answer.code !== 0) return yield* RepoError.make({ path: `#${pull}`, message: answer.stderr })
-      const pages = yield* S.decodeEffect(CheckRunsPage.pipe(S.Array, S.fromJsonString))(answer.stdout).pipe(
+      const pages = yield* CheckRunsPage.Collection.FromJson.decodeEffect(answer.stdout).pipe(
         Effect.mapError((cause) => RepoError.make({ path: `#${pull}`, message: cause.message }))
       )
       const runs = A.flatMap(pages, (page) => page.check_runs)

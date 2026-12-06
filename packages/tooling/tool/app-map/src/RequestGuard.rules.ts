@@ -5,13 +5,15 @@
  */
 
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import type { GraphQLSchema } from "graphql"
+
+import { JsonValue } from "@beep/schema/Wire"
 
 import { judgeGraphql } from "./Graphql.rules.ts"
 import { Decision, judgeRule, pass, refuse } from "./Guard.rules.ts"
@@ -19,9 +21,8 @@ import type { GuardRequest } from "./Guard.schema.ts"
 import type { RecordList } from "./Target.schema.ts"
 import { Target } from "./Target.schema.ts"
 
-const json = S.decodeOption(S.fromJsonString(S.Json))
 const readJson = (body: string): unknown => {
-  const decoded = json(body)
+  const decoded = JsonValue.FromJson.decodeOption(body)
   return O.isSome(decoded) ? decoded.value : undefined
 }
 
@@ -35,6 +36,34 @@ const envelopeFromUrl = (url: URL): unknown => {
   return args
 }
 
+const unsafeParameter = ({
+  params,
+  key,
+  value
+}: {
+  readonly params: Record<string, string>
+  readonly key: string
+  readonly value: string
+}) =>
+  !/^[A-Za-z0-9_-]+$/.test(value) || R.has(params, key) || A.contains(["__proto__", "constructor", "prototype"], key)
+
+// Match one template segment, binding it into params when it is a parameter; false when it does not match.
+const bindSegment = ({
+  params,
+  segment,
+  value
+}: {
+  readonly params: Record<string, string>
+  readonly segment: string
+  readonly value: string
+}): boolean => {
+  if (!/^:[a-zA-Z_]\w*$/.test(segment)) return segment === value
+  const key = Str.slice(segment, 1)
+  if (unsafeParameter({ params, key, value })) return false
+  params[key] = value
+  return true
+}
+
 const bindings = ({ template, path }: { readonly template: string; readonly path: string }) => {
   const segments = Str.split(template, "/")
   const values = Str.split(path, "/")
@@ -42,9 +71,7 @@ const bindings = ({ template, path }: { readonly template: string; readonly path
   const params: Record<string, string> = {}
   for (const [i, segment] of segments.entries()) {
     const value = values[i]
-    if (value === undefined) return undefined
-    if (/^:[a-zA-Z_]\w*$/.test(segment) && /^[A-Za-z0-9_-]+$/.test(value)) params[Str.slice(segment, 1)] = value
-    else if (segment !== value) return undefined
+    if (value === undefined || !bindSegment({ params, segment, value })) return undefined
   }
   return params
 }
@@ -55,6 +82,7 @@ interface RequestContext {
   readonly req: GuardRequest
   readonly url: URL
   readonly schema?: GraphQLSchema | undefined
+  readonly allowRecordWrite?: boolean | undefined
 }
 
 const allowedTransport = ({ req, url }: RequestContext): boolean => {
@@ -64,12 +92,77 @@ const allowedTransport = ({ req, url }: RequestContext): boolean => {
   return A.contains(["http:", "ws:"], url.protocol) && A.contains(["localhost", "127.0.0.1", "[::1]"], url.hostname)
 }
 
-const allowedOrigin = (ctx: RequestContext): boolean =>
+const reachable = (ctx: RequestContext): boolean =>
   allowedTransport(ctx) &&
   Str.isEmpty(ctx.url.username) &&
   Str.isEmpty(ctx.url.password) &&
-  A.contains(ctx.target.hosts, ctx.url.host) &&
   !/(?:^|[.-])(?:staging|support)(?:[.-]|$)/i.test(ctx.url.hostname)
+
+const allowedOrigin = (ctx: RequestContext): boolean => reachable(ctx) && A.contains(ctx.target.hosts, ctx.url.host)
+
+/**
+ * Whether a request reaches one of the target's sign-in hosts while the person is still signing in. Such a request
+ * passes by any method; once the landing check succeeds the host keeps only what its other entries allow.
+ *
+ * @category predicates
+ */
+export const signingInAt: {
+  /**
+   * Data-last: the request and its URL first, for a pipe over targets.
+   *
+   * **Example** (Checking a sign-in step in a pipe)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import { signingInAt } from "./RequestGuard.rules.ts"
+   *
+   * const capture = {
+   *   session: {
+   *     startUrl: "https://app.test/",
+   *     landingUrl: "https://app.test/home",
+   *     signedInSelector: "main",
+   *     landingSurface: "Home",
+   *     signInHosts: ["auth.test"]
+   *   },
+   *   denyRoutes: [],
+   *   denyDialogs: [],
+   *   maskFields: []
+   * }
+   * pipe({ capture }, signingInAt({ signingIn: true }, new URL("https://auth.test/login")))
+   * // => true
+   * ```
+   */
+  (req: Pick<GuardRequest, "signingIn">, url: URL): (target: Pick<Target, "capture">) => boolean
+  /**
+   * Data-first: the target, the request and its URL.
+   *
+   * **Example** (Refusing the sign-in allowance after landing)
+   *
+   * ```ts
+   * import { signingInAt } from "./RequestGuard.rules.ts"
+   *
+   * const capture = {
+   *   session: {
+   *     startUrl: "https://app.test/",
+   *     landingUrl: "https://app.test/home",
+   *     signedInSelector: "main",
+   *     landingSurface: "Home",
+   *     signInHosts: ["auth.test"]
+   *   },
+   *   denyRoutes: [],
+   *   denyDialogs: [],
+   *   maskFields: []
+   * }
+   * signingInAt({ capture }, { signingIn: false }, new URL("https://auth.test/login"))
+   * // => false
+   * ```
+   */
+  (target: Pick<Target, "capture">, req: Pick<GuardRequest, "signingIn">, url: URL): boolean
+} = dual(
+  3,
+  (target: Pick<Target, "capture">, req: Pick<GuardRequest, "signingIn">, url: URL): boolean =>
+    req.signingIn === true && A.contains(target.capture.session?.signInHosts ?? [], url.host)
+)
 
 const deniedPath = ({ target, url }: RequestContext): boolean =>
   /[%;\\]|\/\/|\.map(?:$|\/)/i.test(url.pathname) ||
@@ -104,22 +197,53 @@ const ambiguousEndpoint = ({ target, url }: RequestContext): boolean =>
     (path) => Str.toLowerCase(path) === Str.toLowerCase(Str.replace(url.pathname, /\/+$/, ""))
   ) || A.some(["query", "operationName", "variables", "extensions"], (key) => url.searchParams.has(key))
 
-const httpWrite = ({ target, records, req, url }: RequestContext): Decision => {
+/** Identify one REST rule and the path parameters it binds.
+ * @category getters
+ */
+export const matchHttpRule = ({
+  target,
+  method,
+  host,
+  pathname
+}: {
+  readonly target: Target
+  readonly method: string
+  readonly host: string
+  readonly pathname: string
+}) => {
   const matches = A.flatMap(target.rules, (rule) => {
-    if (!Target.address.guards.Http(rule.address) || rule.address.method !== req.method) return []
-    const route = bindings({ template: rule.address.route, path: url.pathname })
+    if (
+      !Target.address.guards.Http(rule.address) ||
+      rule.address.method !== method ||
+      (rule.address.host ?? target.apiHost) !== host
+    )
+      return []
+    const route = bindings({ template: rule.address.route, path: pathname })
     return route === undefined ? [] : [{ rule, route }]
   })
-  const match = matches.length === 1 ? matches[0] : undefined
+  return matches.length === 1 ? matches[0] : undefined
+}
+
+const httpWrite = ({ target, records, req, url, allowRecordWrite }: RequestContext): Decision => {
+  const match = matchHttpRule({ target, method: req.method, host: url.host, pathname: url.pathname })
   if (match === undefined) return refuse("Unlisted HTTP request")
   const body = req.body === undefined ? {} : readJson(req.body)
-  return P.isObject(body)
-    ? judgeRule({ target, records, rule: match.rule, args: { body, route: match.route }, schemaIds: [] })
+  return P.isObject(body) && !A.isArray(body)
+    ? judgeRule({
+        target,
+        records,
+        rule: match.rule,
+        args: { body, route: match.route },
+        schemaIds: [],
+        allowRecordWrite
+      })
     : refuse("Invalid HTTP body")
 }
 
+// Writes reach the API host, or another host only where a rule names it.
 const supportedWrite = ({ ctx, type }: { readonly ctx: RequestContext; readonly type: string }) =>
-  ctx.url.host === ctx.target.apiHost &&
+  (ctx.url.host === ctx.target.apiHost ||
+    A.some(ctx.target.rules, ({ address }) => Target.address.guards.Http(address) && address.host === ctx.url.host)) &&
   Str.isEmpty(ctx.url.search) &&
   (ctx.req.body === undefined || type === "application/json")
 
@@ -140,19 +264,68 @@ const requestMediaType = ({ req, url }: RequestContext): string | undefined => {
   return Str.toLowerCase(Str.trim(Str.split(headers["content-type"] ?? "", ";")[0]))
 }
 
-const decide = (ctx: RequestContext): Decision => {
-  if (!allowedOrigin(ctx)) return refuse("Origin is outside the target")
-  if (deniedPath(ctx)) return refuse("Denied path")
-  const { req, url, target, schema, records } = ctx
+const graphqlPath = ({ target, url }: RequestContext): boolean =>
+  url.host === target.apiHost && A.contains(target.graphqlPaths, url.pathname)
+
+const judgeEndpoint = (ctx: RequestContext): Decision => {
+  const { req, target, schema, records, allowRecordWrite } = ctx
   const type = requestMediaType(ctx)
   if (type === undefined) return refuse("Request override")
-  if (url.host !== target.apiHost || !A.contains(target.graphqlPaths, url.pathname)) return judgeHttp({ ctx, type })
+  if (!graphqlPath(ctx)) return judgeHttp({ ctx, type })
   if (schema === undefined) return refuse("GraphQL schema unavailable")
   return judgeGraphql({
-    ctx: { target, records, schema, method: req.method, socket: req.socket },
+    ctx: { target, records, schema, method: req.method, socket: req.socket, allowRecordWrite },
     envelope: graphqlEnvelope({ ctx, type })
   })
 }
+
+const decide = (ctx: RequestContext): Decision => {
+  if (signingInAt(ctx.target, ctx.req, ctx.url)) return reachable(ctx) ? pass : refuse("Origin is outside the target")
+  if (!allowedOrigin(ctx)) return refuse("Origin is outside the target")
+  if (deniedPath(ctx)) return refuse("Denied path")
+  return judgeEndpoint(ctx)
+}
+
+/**
+ * Whether a request spends the target's API budget: it reaches the API host and, when the target names API paths,
+ * one of those path prefixes.
+ *
+ * @category predicates
+ */
+export const countsAgainstBudget: {
+  /**
+   * Data-last: the URL first, for a pipe over targets.
+   *
+   * **Example** (Counting an API path in a pipe)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import { countsAgainstBudget } from "./RequestGuard.rules.ts"
+   *
+   * pipe({ apiHost: "app.test", apiPaths: ["/api/"] }, countsAgainstBudget(new URL("https://app.test/api/items")))
+   * // => true
+   * ```
+   */
+  (url: URL): (target: Pick<Target, "apiHost" | "apiPaths">) => boolean
+  /**
+   * Data-first: the target and the URL.
+   *
+   * **Example** (Leaving a script on the API host uncounted)
+   *
+   * ```ts
+   * import { countsAgainstBudget } from "./RequestGuard.rules.ts"
+   *
+   * countsAgainstBudget({ apiHost: "app.test", apiPaths: ["/api/"] }, new URL("https://app.test/assets/index.js"))
+   * // => false
+   * ```
+   */
+  (target: Pick<Target, "apiHost" | "apiPaths">, url: URL): boolean
+} = dual(
+  2,
+  (target: Pick<Target, "apiHost" | "apiPaths">, url: URL): boolean =>
+    url.host === target.apiHost &&
+    (target.apiPaths === undefined || A.some(target.apiPaths, (prefix) => Str.startsWith(prefix)(url.pathname)))
+)
 
 /** Apply the target policy to one request. No network or clock access occurs here.
  * @category getters
@@ -161,18 +334,20 @@ export const guard = ({
   target,
   records,
   req,
-  schema
+  schema,
+  allowRecordWrite
 }: {
   readonly target: Target
   readonly records: RecordList
   readonly req: GuardRequest
   readonly schema?: GraphQLSchema | undefined
+  readonly allowRecordWrite?: boolean | undefined
 }): Decision => {
   const url = URL.parse(req.url)
   if (url === null) return refuse("Invalid URL")
-  const decision = decide({ target, records, req, url, schema })
+  const decision = decide({ target, records, req, url, schema, allowRecordWrite })
   if (!Decision.guards.Pass(decision)) return decision
-  if (url.host === target.apiHost && req.apiRequestsLastMinute >= target.pace.requestsPerMinute)
+  if (countsAgainstBudget(target, url) && req.apiRequestsLastMinute >= target.pace.requestsPerMinute)
     return Decision.cases.Hold.make({ reason: "API request limit" })
   if (req.elapsedSincePreviousActionMs !== undefined && req.elapsedSincePreviousActionMs < target.pace.actionIntervalMs)
     return Decision.cases.Hold.make({ reason: "Action interval" })

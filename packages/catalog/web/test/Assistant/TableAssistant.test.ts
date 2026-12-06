@@ -25,7 +25,7 @@ import { askingFrom, stillAsked } from "@inventory/catalog-web/Assistant/TableAs
 import { suggestionsFor, tableView, whoAnswered } from "@inventory/catalog-web/Assistant/TableView.rules"
 import { AskedFrom } from "@inventory/catalog-web/Assistant/values/AskedFrom.value"
 import { AssistantScreen } from "@inventory/catalog-web/Assistant/values/AssistantScreen.value"
-import { emptyConversation } from "@inventory/catalog-web/Assistant/values/Conversation.value"
+import { Conversation } from "@inventory/catalog-web/Assistant/values/Conversation.value"
 import { Sort } from "@inventory/catalog-web/Assistant/values/Sort.value"
 import { ViewFilter } from "@inventory/catalog-web/Assistant/values/ViewFilter.value"
 import { ViewState } from "@inventory/catalog-web/Assistant/values/ViewState.value"
@@ -143,7 +143,7 @@ describe("an assistant's answer", () => {
     const t = world()
     const hidden = { vendors: false }
     writeConversation(conversationKey({ organizationId: "org_prairie", memberId: "mem_dana" }, table), {
-      ...emptyConversation,
+      ...Conversation.empty,
       visibility: hidden
     })
     // The Items table stays drawn through a switch of organization answered at once.
@@ -303,8 +303,8 @@ describe("what the assistant offers and keeps", () => {
         description: "The member and drawing in effect when the assistant was asked"
       })
       const screen = AssistantScreen.make({ table: "Items", drawing: 3 })
-      const drawn = yield* S.encodeEffect(AssistantScreen)(screen)
-      const asked = yield* S.encodeEffect(AskedFrom)(AskedFrom.make({ member: O.none(), screen: O.some(screen) }))
+      const drawn = yield* AssistantScreen.encodeEffect(screen)
+      const asked = yield* AskedFrom.encodeEffect(AskedFrom.make({ member: O.none(), screen: O.some(screen) }))
       expect(drawn).toEqual({ table: "Items", drawing: 3 })
       expect(asked).toEqual({
         member: "",

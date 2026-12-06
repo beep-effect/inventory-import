@@ -21,7 +21,6 @@ import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
-import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
@@ -78,8 +77,7 @@ const neverStaged = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c71")
 /** What a read answered, as plain data: its refusal's tag and words, or what it read. */
 const answer = <E>(read: Effect.Effect<TakeBackPreviewRead, E>): Effect.Effect<unknown> =>
   Effect.match(read, {
-    onFailure: (refusal) =>
-      S.is(ImportNotFound)(refusal) ? { refused: refusal._tag, reason: refusal.reason } : refusal,
+    onFailure: (refusal) => (ImportNotFound.is(refusal) ? { refused: refusal._tag, reason: refusal.reason } : refusal),
     onSuccess: (read) => ({ read })
   })
 

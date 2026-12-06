@@ -30,10 +30,10 @@ import {
   Reverted,
   Reworked,
   Uncut,
-  UncutReason,
-  uncutWords
+  UncutReason
 } from "@beep/agent-record-model/ReplayCandidate"
 import { ParserVersion, WitnessSession } from "@beep/agent-record-model/Witness"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { TransferStopped, ViewStopped } from "./AgentRecordTool.errors.ts"
 import { mergeLinkEvidence } from "./MergeLinks.task.ts"
@@ -61,7 +61,9 @@ export class FailedMerge extends S.Opaque<FailedMerge, { readonly brand: unique 
       S.annotateKey({ description: "The sessions linked to it by their own git facts" })
     )
   }).pipe($I.annotate("FailedMerge", { description: "A merge the outcomes mark as failed, with its sessions" }))
-) {}
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(FailedMerge)
+}
 
 export declare namespace FailedMerge {
   /**
@@ -122,7 +124,7 @@ export declare namespace CutSummary {
 export const cutLines = (summary: CutSummary): ReadonlyArray<string> => [
   `Read ${summary.sessionsRead} sessions. Linked merges: ${summary.mergesJudged} judged, ${summary.mergesUnjudged} could not be judged; ${summary.failed} reworked or reverted.`,
   `Wrote ${summary.written} replay candidates; ${summary.alreadyStored} were already stored; ${summary.uncut.length} could not be cut.`,
-  ...A.map(summary.uncut, (row) => `Not cut: merge ${row.merge}: ${uncutWords(row.reason)}.`)
+  ...A.map(summary.uncut, (row) => `Not cut: merge ${row.merge}: ${UncutReason.uncutWords(row.reason)}.`)
 ]
 
 /**
@@ -191,10 +193,10 @@ export const cutFailedMerges = Effect.fn("replay.cutFailedMerges")(function* (in
       }
       const session = only.value
       const transcript = yield* transcriptOf({ session, read: input.read })
-      if (S.is(UncutReason)(transcript)) {
+      if (UncutReason.is(transcript)) {
         return { uncut: refuse({ merge: failed.merge, reason: transcript }), written: 0, alreadyStored: 0 }
       }
-      const candidate = yield* S.decodeUnknownEffect(S.toType(ReplayCandidate))({
+      const candidate = yield* ReplayCandidate.Decoded.decodeUnknownEffect({
         repository: input.repository,
         session: session.session,
         merge: failed.merge,
@@ -258,7 +260,13 @@ class ReworkResult extends S.Opaque<ReworkResult, { readonly brand: unique symbo
     ),
     rewrites: S.Array(Rework).pipe(S.annotateKey({ description: "The rewriting commits and their line counts" }))
   }).pipe($I.annotate("ReworkResult", { description: "The rework command's result, as the replay cut reads it" }))
-) {}
+) {
+  static readonly FromJson = S.fromJsonString(ReworkResult).pipe(
+    withStatics((codec) => ({
+      decodeEffect: S.decodeEffect(codec)
+    }))
+  )
+}
 
 /** The reverts on first-parent main, keyed by the commit each reverts. */
 const revertsOn = Effect.fn("replay.revertsOn")(function* (input: {
@@ -280,7 +288,7 @@ const revertsOn = Effect.fn("replay.revertsOn")(function* (input: {
       const [sha = ""] = Str.split(Str.trim(record), "\n")
       const target = /^This reverts commit ([a-f0-9]{40})(?:\.|,|$)/m.exec(record)?.[1]
       if (target === undefined || target === sha) return O.none()
-      return O.some([target, yield* S.decodeEffect(CommitId)(sha)] as const)
+      return O.some([target, yield* CommitId.decodeEffect(sha)] as const)
     }),
     { concurrency: 1 }
   )
@@ -340,7 +348,7 @@ export const replayCandidates = Effect.fn("agents.replayCandidates")(function* (
         program: "beep-cli",
         cwd: path.resolve("."),
         args: ["docs", "rework", input.repository, "--enrollment", input.file, "--merge", merge]
-      }).pipe(Effect.flatMap(S.decodeEffect(S.fromJsonString(ReworkResult))), Effect.option)
+      }).pipe(Effect.flatMap(ReworkResult.FromJson.decodeEffect), Effect.option)
       if (O.isNone(reading) || reading.value.merge !== merge || reading.value.mark === "Unknown") {
         return { judged: false, failure: O.none<FailedMerge>() }
       }

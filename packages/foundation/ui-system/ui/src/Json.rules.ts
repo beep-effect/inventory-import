@@ -12,15 +12,14 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import type * as SchemaAST from "effect/SchemaAST"
 
-const codec = S.fromJsonString(S.Unknown)
-const encodeJson = S.encodeResult(codec)
+import { UnknownValue } from "@beep/schema/Wire"
 
 /**
  * Encodes JSON text for callers that can recover from an encoding failure.
  *
  * @category converting
  */
-export const stringifyResult = (value: object | null) => encodeJson(value)
+export const stringifyResult = (value: object | null) => UnknownValue.FromJson.encodeResult(value)
 
 /**
  * JSON text for browser state and cells, preserving property order and omitted optional values.
@@ -65,4 +64,4 @@ export const parse: {
    * ```
    */
   (options?: SchemaAST.ParseOptions): (input: string) => Effect.Effect<unknown, S.SchemaError>
-} = dual((args) => args.length > 1 || P.isString(args[0]), S.decodeEffect(codec))
+} = dual((args) => args.length > 1 || P.isString(args[0]), UnknownValue.FromJson.decodeEffect)

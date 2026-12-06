@@ -7,11 +7,11 @@
 import * as ScopedAtom from "@effect/atom-react/ScopedAtom"
 import * as Atom from "effect/reactivity/Atom"
 
-import { readEdit } from "./values/EditText.value.ts"
+import { EditText } from "./values/EditText.value.ts"
 
 /**
  * What one edit form holds; a later value from outside does not move it.
  *
- * @category constants
+ * @category constructors
  */
-export const EditScope = ScopedAtom.make((opened: string) => Atom.make(readEdit(opened)))
+export const EditScope = ScopedAtom.make((opened: string) => Atom.make(EditText.codec.read(opened)))

@@ -84,7 +84,7 @@ describe("a trouble", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const busy = Trouble.make({ trouble: "Busy", retryable: true })
       yield* new TestSchema.Asserts(Trouble).decoding().succeedEffect({ trouble: "Busy", retryable: true }, busy)
-      const wire = yield* S.encodeEffect(ModelUnavailable)(ModelUnavailable.make(busy))
+      const wire = yield* ModelUnavailable.encodeEffect(ModelUnavailable.make(busy))
       expect(wire).toMatchObject({ trouble: "Busy", retryable: true })
     })
   )
@@ -125,10 +125,10 @@ describe("provider token totals", () => {
           { inputTokens: 0, outputTokens: 0 },
           { inputTokens: 12, outputTokens: 5 }
         ],
-        (input) => S.decodeEffect(ReportedTokenTotals)(input),
+        (input) => ReportedTokenTotals.decodeEffect(input),
         { concurrency: 1 }
       )
-      const encoded = yield* Effect.forEach(totals, (total) => S.encodeEffect(ReportedTokenTotals)(total), {
+      const encoded = yield* Effect.forEach(totals, (total) => ReportedTokenTotals.encodeEffect(total), {
         concurrency: 1
       })
       const expected = [
@@ -140,9 +140,8 @@ describe("provider token totals", () => {
       ]
       expect(totals).toEqual(expected)
       expect(encoded).toEqual(expected)
-      const decode = S.decodeUnknownOption(ReportedTokenTotals)
-      assertNone(decode({ inputTokens: -1 }))
-      assertNone(decode({ outputTokens: -1 }))
+      assertNone(ReportedTokenTotals.decodeUnknownOption({ inputTokens: -1 }))
+      assertNone(ReportedTokenTotals.decodeUnknownOption({ outputTokens: -1 }))
     })
   )
 
@@ -177,12 +176,12 @@ describe("answered model usage", () => {
         [{ ...usage, costMicroUsd: 42 }, O.some(42)]
       ] as const) {
         const input = { model: "test/primary", fallback: false, usage: wire }
-        const decoded = yield* S.decodeEffect(ModelAnswered)(input)
+        const decoded = yield* ModelAnswered.decodeEffect(input)
         O.match(cost, {
           onNone: () => assertNone(decoded.usage.costMicroUsd),
           onSome: (expected) => assertSome(decoded.usage.costMicroUsd, expected)
         })
-        const encoded = yield* S.encodeEffect(ModelAnswered)(decoded)
+        const encoded = yield* ModelAnswered.encodeEffect(decoded)
         expect(encoded).toEqual(input)
       }
     })
@@ -229,7 +228,7 @@ it("decodes an empty or whitespace-only API key to no key, so AI is off, and nev
   for (const text of ["", "   "]) {
     const apiKey = Redacted.make(text)
     expect(() => OpenRouterSettings.make({ model, apiKey: O.some(apiKey) })).toThrow()
-    const decoded = S.decodeOption(OpenRouterSettings)({ model, apiKey })
+    const decoded = OpenRouterSettings.decodeOption({ model, apiKey })
     assertSome(decoded, OpenRouterSettings.make({ model }))
     expect(O.map(decoded, (settings) => modelStatusOf(modelAccessOf(settings)))).toEqual(
       O.some({ kind: "Off", model, why: "NoKey" })
@@ -240,7 +239,7 @@ it("decodes an empty or whitespace-only API key to no key, so AI is off, and nev
 it("keeps a key with text exactly, spaces around it included", () => {
   const model = ModelId.make("test/primary")
   const apiKey = Redacted.make("  sk-or-key  ")
-  const decoded = S.decodeOption(OpenRouterSettings)({ model, apiKey })
+  const decoded = OpenRouterSettings.decodeOption({ model, apiKey })
   expect(O.map(decoded, (settings) => O.map(settings.apiKey, Redacted.value))).toEqual(O.some(O.some("  sk-or-key  ")))
 })
 
@@ -262,7 +261,7 @@ it("projects access to status with the same models and off reasons", () => {
 
 it("refuses an infinite attempt timeout or deadline, and the refusal names the setting", () => {
   for (const name of ["attemptTimeout", "deadline"] as const) {
-    const refused = S.decodeResult(ModelPolicy)({ [name]: Duration.infinity })
+    const refused = ModelPolicy.decodeResult({ [name]: Duration.infinity })
     const message = Result.match(refused, { onSuccess: () => "", onFailure: (error) => error.message })
     expect(message).toContain(name)
     expect(message).toContain("a finite duration, not infinity")

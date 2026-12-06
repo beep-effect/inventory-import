@@ -1,3 +1,9 @@
+/**
+ * Aggregations: what to compute over a set of objects, how to bucket the objects first, and what comes back.
+ *
+ * @packageDocumentation
+ */
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
@@ -5,12 +11,6 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
-/**
- * Aggregations: what to compute over a set of objects, how to bucket the objects first, and what comes back.
- *
- * @packageDocumentation
- * @since 0.0.0
- */
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../../internal/identity.ts"
@@ -60,7 +60,7 @@ export declare namespace OrderDirection {
    * @category type-level
    * @since 0.0.0
    */
-  export type Encoded = typeof OrderDirection.Encoded
+  export type Encoded = "Asc" | "Desc"
 }
 
 /**
@@ -114,7 +114,7 @@ export declare namespace AggregationKind {
    * @category type-level
    * @since 0.0.0
    */
-  export type Encoded = typeof AggregationKind.Encoded
+  export type Encoded = "Count" | "Sum" | "Avg" | "Min" | "Max" | "ExactDistinct" | "Filled" | "Percentile"
 }
 
 /**
@@ -161,7 +161,7 @@ export declare namespace PropertyMetricKind {
    * @category type-level
    * @since 0.0.0
    */
-  export type Encoded = typeof PropertyMetricKind.Encoded
+  export type Encoded = Exclude<AggregationKind.Encoded, "Count">
 }
 
 /**
@@ -197,7 +197,7 @@ export declare namespace GroupByKind {
    * @category type-level
    * @since 0.0.0
    */
-  export type Encoded = typeof GroupByKind.Encoded
+  export type Encoded = "Exact"
 }
 
 // -----------------------------------------------------------------------------
@@ -238,7 +238,7 @@ export declare namespace MetricName {
    * @category type-level
    * @since 0.0.0
    */
-  export type Encoded = typeof MetricName.Encoded
+  export type Encoded = string
 }
 
 /**
@@ -275,7 +275,7 @@ export declare namespace GroupKey {
    * @category type-level
    * @since 0.0.0
    */
-  export type Encoded = typeof GroupKey.Encoded
+  export type Encoded = string
 }
 
 const CountOfAtLeastOne = S.Int.check(S.isGreaterThanOrEqualTo(1))
@@ -550,11 +550,10 @@ export declare namespace FilledAggregation {
  * @category models
  */
 export const PercentileFraction = S.Finite.check(
-  S.isBetween(
-    { minimum: 0, maximum: 1 },
-    { title: "Percentile", description: "A fraction from 0 to 1.", message: "Expected a fraction from 0 to 1" }
-  )
-).pipe($I.annotate("PercentileFraction", { description: "Which percentile a metric takes, as a fraction from 0 to 1." }))
+  S.isBetween({ minimum: 0, maximum: 1 }, { title: "Percentile", description: "A fraction from 0 to 1." })
+).pipe(
+  $I.annotate("PercentileFraction", { description: "Which percentile a metric takes, as a fraction from 0 to 1." })
+)
 
 /**
  * Runtime type of {@link PercentileFraction}.
@@ -562,6 +561,11 @@ export const PercentileFraction = S.Finite.check(
  * @category models
  */
 export type PercentileFraction = typeof PercentileFraction.Type
+
+/** The wire value of a percentile fraction. */
+export declare namespace PercentileFraction {
+  export type Encoded = number
+}
 
 /**
  * Takes a percentile of a property's values in each group, exactly over the objects held (the port's cut
@@ -715,7 +719,7 @@ export declare namespace GroupDefaultValue {
    * @category type-level
    * @since 0.0.0
    */
-  export type Encoded = typeof GroupDefaultValue.Encoded
+  export type Encoded = string
 }
 
 const exactFields = {
@@ -754,8 +758,7 @@ export class ExactGrouping extends S.Opaque<ExactGrouping, { readonly brand: uni
         ({ defaultValue, includeNullValues }) => O.isNone(defaultValue) || !O.contains(includeNullValues, true),
         {
           title: "Exclusive null handling",
-          description: "An exact grouping that sets a default value or keeps a null group, never both.",
-          message: "An exact grouping cannot set both a default value and a null group"
+          description: "An exact grouping that sets a default value or keeps a null group, never both."
         }
       )
     )
@@ -879,22 +882,14 @@ export const AggregationOrderingChecks = S.makeFilterGroup<{
   readonly groupBy: ReadonlyArray<GroupBy>
 }>(
   [
-    S.makeFilter(
-      ({ aggregations, groupBy }) => groupBy.length <= 1 || !ordersTheResult(aggregations),
-      {
-        title: "Ordered by a single grouping",
-        description: "An aggregation that sorts its result by a metric and has at most one grouping.",
-        message: "A metric can order the result only when there is at most one grouping"
-      }
-    ),
-    S.makeFilter(
-      ({ aggregations, groupBy }) => !A.some(groupBy, keepsNullGroup) || !ordersTheResult(aggregations),
-      {
-        title: "Ordered without a null group",
-        description: "An aggregation that sorts its result by a metric and keeps no null group.",
-        message: "A metric cannot order the result when a grouping keeps a null group"
-      }
-    )
+    S.makeFilter(({ aggregations, groupBy }) => groupBy.length <= 1 || !ordersTheResult(aggregations), {
+      title: "Ordered by a single grouping",
+      description: "An aggregation that sorts its result by a metric and has at most one grouping."
+    }),
+    S.makeFilter(({ aggregations, groupBy }) => !A.some(groupBy, keepsNullGroup) || !ordersTheResult(aggregations), {
+      title: "Ordered without a null group",
+      description: "An aggregation that sorts its result by a metric and keeps no null group."
+    })
   ],
   {
     title: "Aggregation ordering",
@@ -987,7 +982,7 @@ export declare namespace MetricResult {
    */
   export interface Encoded {
     readonly name: MetricName.Encoded
-    readonly value?: typeof S.Json.Encoded
+    readonly value?: S.Json
   }
 }
 
@@ -1024,7 +1019,7 @@ export declare namespace AggregationRow {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly group: R.ReadonlyRecord<GroupKey.Encoded, typeof S.Json.Encoded>
+    readonly group: R.ReadonlyRecord<GroupKey.Encoded, S.Json>
     readonly metrics: ReadonlyArray<MetricResult.Encoded>
   }
 }
@@ -1228,13 +1223,13 @@ export declare namespace PropertyMetricValues {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly Sum?: typeof S.Json.Encoded
-    readonly Avg?: typeof S.Json.Encoded
-    readonly Min?: typeof S.Json.Encoded
-    readonly Max?: typeof S.Json.Encoded
-    readonly ExactDistinct?: typeof S.Json.Encoded
-    readonly Filled?: typeof S.Json.Encoded
-    readonly Percentile?: typeof S.Json.Encoded
+    readonly Sum?: S.Json
+    readonly Avg?: S.Json
+    readonly Min?: S.Json
+    readonly Max?: S.Json
+    readonly ExactDistinct?: S.Json
+    readonly Filled?: S.Json
+    readonly Percentile?: S.Json
   }
 }
 
@@ -1279,8 +1274,8 @@ export declare namespace MetricLookup {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly count?: typeof S.Json.Encoded
+    readonly count?: S.Json
     readonly properties: R.ReadonlyRecord<PropertyApiName.Encoded, PropertyMetricValues.Encoded>
-    readonly aliased: R.ReadonlyRecord<MetricName.Encoded, typeof S.Json.Encoded>
+    readonly aliased: R.ReadonlyRecord<MetricName.Encoded, S.Json>
   }
 }

@@ -4,7 +4,10 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as S from "effect/Schema"
+
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "./internal/identity.ts"
 
@@ -13,11 +16,20 @@ const path = text.check(S.isPattern(/^\/(?!\/)/))
 const field = text.check(S.isPattern(/^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*$/))
 const positive = S.Int.check(S.isGreaterThan(0))
 const hash = text.check(S.isPattern(/^[a-f0-9]{64}$/))
+const requestHeader = text.check(
+  S.isPattern(
+    /^(?!.*(?:forward|override|original|rewrite|method|real-ip|host|proxy|upgrade|transfer|trailer|keep-alive|connection|expect|cookie))(?!(?:te|via)$)[a-z0-9]+(?:-[a-z0-9]+)*$/
+  )
+)
 const address = S.TaggedUnion({
   Graphql: { field: field.pipe(S.annotateKey({ description: "Unaliased schema field name" })) },
   Http: {
     method: text.pipe(S.annotateKey({ description: "HTTP request method" })),
-    route: path.pipe(S.annotateKey({ description: "Route template with named path parameters" }))
+    route: path.pipe(S.annotateKey({ description: "Route template with named path parameters" })),
+    // A call on another of the target's hosts, such as a token refresh on the sign-in host.
+    host: S.optionalKey(text).pipe(
+      S.annotateKey({ description: "Host and port the route is on, one of the target's hosts; absent is the API host" })
+    )
   }
 })
 
@@ -38,6 +50,26 @@ const action = S.TaggedUnion({
 })
 
 const bodyKey = text.check(S.isPattern(/^(?!__proto__$|constructor$|prototype$)[A-Za-z_][A-Za-z0-9_]*$/))
+class HttpRecordReply extends S.Opaque<HttpRecordReply, { readonly brand: unique symbol }>()(
+  S.Struct({
+    status: S.Int.check(S.isBetween({ minimum: 200, maximum: 299 })).pipe(
+      S.annotateKey({ description: "Exact status that confirms a complete write" })
+    ),
+    id: field.pipe(S.annotateKey({ description: "Path to the returned record identifier" })),
+    version: field.pipe(
+      S.annotateKey({ description: "Path to the returned string or integer record version" }),
+      S.optionalKey
+    )
+  }).pipe($I.annotate("HttpRecordReply", { description: "Single-record confirmation returned by a REST write" }))
+) {}
+declare namespace HttpRecordReply {
+  export interface Encoded {
+    readonly status: number
+    readonly id: string
+    readonly version?: string
+  }
+}
+
 class HttpCleanup extends S.Opaque<HttpCleanup, { readonly brand: unique symbol }>()(
   S.Struct({
     operations: S.NonEmptyArray(text).pipe(
@@ -142,6 +174,12 @@ export class Target extends S.Opaque<Target, { readonly brand: unique symbol }>(
     id: text.pipe(S.annotateKey({ description: "Stable identifier within the target" })),
     hosts: S.NonEmptyArray(text).pipe(S.annotateKey({ description: "Hosts and ports the session may reach" })),
     apiHost: text.pipe(S.annotateKey({ description: "Host subject to the API request budget" })),
+    // A host that also serves the page's scripts and styles would spend the budget on assets without this.
+    apiPaths: path.pipe(
+      S.NonEmptyArray,
+      S.optionalKey,
+      S.annotateKey({ description: "Path prefixes on the API host that count against the budget; absent counts all" })
+    ),
     graphqlPaths: S.Array(path).pipe(S.annotateKey({ description: "Paths mapped to the saved GraphQL schema" })),
     denyPaths: S.Array(path).pipe(S.annotateKey({ description: "Routes excluded for every request method" })),
     rules: S.Array(
@@ -150,7 +188,11 @@ export class Target extends S.Opaque<Target, { readonly brand: unique symbol }>(
         action: action.pipe(S.annotateKey({ description: "Operation permitted by the target owner" })),
         idFields: S.Array(field).pipe(S.annotateKey({ description: "Argument paths that reference existing records" })),
         // Explicit leaf paths prevent unknown filters, links and selectors in REST and custom inputs.
-        fields: S.Array(field).pipe(S.annotateKey({ description: "Permitted scalar argument paths" }))
+        fields: S.Array(field).pipe(S.annotateKey({ description: "Permitted scalar argument paths" })),
+        httpRecordReply: HttpRecordReply.pipe(
+          S.annotateKey({ description: "Explicit confirmation mapping for a single REST business write" }),
+          S.optionalKey
+        )
       })
     ).pipe(S.annotateKey({ description: "Explicitly authorized operations" })),
     httpCleanup: HttpCleanup.pipe(
@@ -168,10 +210,40 @@ export class Target extends S.Opaque<Target, { readonly brand: unique symbol }>(
       )
     }).pipe(S.annotateKey({ description: "Independent request and action limits" })),
     capture: S.Struct({
+      session: S.optionalKey(
+        S.Struct({
+          startUrl: text.pipe(S.annotateKey({ description: "Allowed entry URL for the sign-in browser" })),
+          landingUrl: text.pipe(S.annotateKey({ description: "Allowed landing URL checked again after restart" })),
+          signedInSelector: text.pipe(
+            S.annotateKey({ description: "Visible element identifying the signed-in landing surface" })
+          ),
+          landingSurface: text.pipe(
+            S.annotateKey({ description: "Fixed non-sensitive label written to the verification receipt" })
+          ),
+          schemaFile: S.optionalKey(text).pipe(
+            S.annotateKey({ description: "Previously saved GraphQL SDL or introspection result" })
+          ),
+          // Sign-in often crosses hosts by redirect. Those hops pass only until the landing check succeeds.
+          signInHosts: text.pipe(
+            S.Array,
+            S.optionalKey,
+            S.annotateKey({
+              description:
+                "Hosts and ports the person's sign-in may reach by any method and redirect, only before the landing check succeeds; never recorded"
+            })
+          )
+        })
+      ).pipe(S.annotateKey({ description: "Browser entry and signed-in landing check" })),
       recordHosts: text.pipe(
         S.Array,
         S.optionalKey,
         S.annotateKey({ description: "Allowed hosts whose network traffic may be recorded after sign-in" })
+      ),
+      // The app's own headers. Names that route, forward, override a method or frame a request stay refused.
+      requestHeaders: requestHeader.pipe(
+        S.Array,
+        S.optionalKey,
+        S.annotateKey({ description: "Lowercase request headers the target's client sends beyond the standard set" })
       ),
       denyRoutes: S.Array(path).pipe(S.annotateKey({ description: "Routes that may never be recorded" })),
       denyDialogs: S.Array(text).pipe(S.annotateKey({ description: "Dialog selectors excluded from recording" })),
@@ -192,7 +264,41 @@ export class Target extends S.Opaque<Target, { readonly brand: unique symbol }>(
       lock: text.pipe(S.annotateKey({ description: "Exclusive session lock location" })),
       map: text.pipe(S.annotateKey({ description: "Folder for scrubbed mapping artifacts" }))
     }).pipe(S.annotateKey({ description: "Storage locations for this target" }))
-  }).pipe($I.annotate("Target", { description: "The request authority, pace and capture settings of one target" }))
+  }).pipe(
+    S.check(
+      S.makeFilter(
+        (target: {
+          readonly hosts: ReadonlyArray<string>
+          readonly rules: ReadonlyArray<{ readonly address: { readonly _tag: string; readonly host?: string } }>
+          readonly capture: {
+            readonly session?: { readonly signInHosts?: ReadonlyArray<string> }
+            readonly recordHosts?: ReadonlyArray<string>
+          }
+        }) =>
+          A.every(target.rules, ({ address }) => address.host === undefined || A.contains(target.hosts, address.host)),
+        {
+          title: "Rule hosts",
+          description: "A rule's host must be one of the target's hosts."
+        }
+      ),
+      S.makeFilter(
+        (target: {
+          readonly capture: {
+            readonly session?: { readonly signInHosts?: ReadonlyArray<string> }
+            readonly recordHosts?: ReadonlyArray<string>
+          }
+        }) =>
+          !A.some(target.capture.session?.signInHosts ?? [], (host) =>
+            A.contains(target.capture.recordHosts ?? [], host)
+          ),
+        {
+          title: "Sign-in hosts unrecorded",
+          description: "A sign-in host may not also be a record host."
+        }
+      )
+    ),
+    $I.annotate("Target", { description: "The request authority, pace and capture settings of one target" })
+  )
 ) {
   /** Constructors and guards for the address variants.
    * @category models
@@ -202,6 +308,19 @@ export class Target extends S.Opaque<Target, { readonly brand: unique symbol }>(
    * @category models
    */
   static readonly action = action
+
+  static readonly decodeEffect = S.decodeEffect(Target)
+
+  static readonly decodeResult = S.decodeResult(Target)
+
+  static readonly encodeResult = S.encodeResult(Target)
+
+  static readonly FromJson = S.fromJsonString(Target).pipe(
+    withStatics((codec) => ({
+      decodeEffect: S.decodeEffect(codec),
+      encodeEffect: S.encodeEffect(codec)
+    }))
+  )
 }
 
 /**
@@ -223,7 +342,50 @@ export class CaptureManifest extends S.Opaque<CaptureManifest, { readonly brand:
       })
     ).pipe(S.annotateKey({ description: "Capture artifact references" }))
   }).pipe($I.annotate("CaptureManifest", { description: "References to files held outside the repository" }))
-) {}
+) {
+  static readonly FromJson = S.fromJsonString(CaptureManifest).pipe(
+    withStatics((codec) => ({
+      decodeEffect: S.decodeEffect(codec),
+      encodeEffect: S.encodeEffect(codec)
+    }))
+  )
+}
+
+/**
+ * An HTTP archive written by the browser
+ *
+ * **Details**
+ *
+ * A capture merges its entries and keeps every other log field as written.
+ *
+ * @category models
+ */
+export class NetworkArchive extends S.Opaque<NetworkArchive, { readonly brand: unique symbol }>()(
+  S.Struct({
+    log: S.StructWithRest(
+      S.Struct({ entries: S.Array(S.JsonObject).pipe(S.annotateKey({ description: "Recorded requests" })) }),
+      [S.Record(S.String, S.Json)]
+    ).pipe(S.annotateKey({ description: "The archive's log, its other fields kept as written" }))
+  }).pipe($I.annotate("NetworkArchive", { description: "An HTTP archive written by the browser" }))
+) {
+  static readonly FromJson = S.fromJsonString(NetworkArchive).pipe(
+    withStatics((codec) => ({
+      decodeEffect: S.decodeEffect(codec),
+      encodeUnknownEffect: S.encodeUnknownEffect(codec)
+    }))
+  )
+}
+
+export declare namespace NetworkArchive {
+  /**
+   * Fields carried by the encoded representation.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly log: { readonly entries: ReadonlyArray<S.JsonObject>; readonly [key: string]: S.Json }
+  }
+}
 
 /**
  * Pending writes and the record IDs and versions confirmed by the server
@@ -246,6 +408,13 @@ export class RecordList extends S.Opaque<RecordList, { readonly brand: unique sy
    * @category models
    */
   static readonly entry = entry
+
+  static readonly FromJson = S.fromJsonString(RecordList).pipe(
+    withStatics((codec) => ({
+      decodeEffect: S.decodeEffect(codec),
+      encodeEffect: S.encodeEffect(codec)
+    }))
+  )
 }
 
 export declare namespace Target {
@@ -258,12 +427,13 @@ export declare namespace Target {
     readonly id: string
     readonly hosts: readonly [string, ...ReadonlyArray<string>]
     readonly apiHost: string
+    readonly apiPaths?: readonly [string, ...ReadonlyArray<string>]
     readonly graphqlPaths: ReadonlyArray<string>
     readonly denyPaths: ReadonlyArray<string>
     readonly rules: ReadonlyArray<{
       readonly address:
         | { readonly _tag: "Graphql"; readonly field: string }
-        | { readonly _tag: "Http"; readonly method: string; readonly route: string }
+        | { readonly _tag: "Http"; readonly method: string; readonly route: string; readonly host?: string }
       readonly action:
         | { readonly _tag: "Create"; readonly nameField: string }
         | { readonly _tag: "Update"; readonly idField: string }
@@ -272,6 +442,7 @@ export declare namespace Target {
         | { readonly _tag: "Call" }
       readonly idFields: ReadonlyArray<string>
       readonly fields: ReadonlyArray<string>
+      readonly httpRecordReply?: { readonly status: number; readonly id: string; readonly version?: string }
     }>
     readonly httpCleanup?: ReadonlyArray<{
       readonly operations: readonly [string, ...ReadonlyArray<string>]
@@ -298,7 +469,16 @@ export declare namespace Target {
     readonly prefix?: string
     readonly pace: { readonly requestsPerMinute: number; readonly actionIntervalMs: number }
     readonly capture: {
+      readonly session?: {
+        readonly startUrl: string
+        readonly landingUrl: string
+        readonly signedInSelector: string
+        readonly landingSurface: string
+        readonly schemaFile?: string
+        readonly signInHosts?: ReadonlyArray<string>
+      }
       readonly recordHosts?: ReadonlyArray<string>
+      readonly requestHeaders?: ReadonlyArray<string>
       readonly denyRoutes: ReadonlyArray<string>
       readonly denyDialogs: ReadonlyArray<string>
       readonly maskFields: ReadonlyArray<string>

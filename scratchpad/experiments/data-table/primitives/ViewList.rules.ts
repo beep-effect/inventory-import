@@ -5,6 +5,8 @@
  * @packageDocumentation
  */
 
+import * as Str from "effect/String"
+
 /**
  * Whether the View list is ranked by its search: any text, a space included, ranks it (the list's own test is that the
  * text is not empty); an empty box puts it back in the table's order, and the list is drawn afresh so that it shows
@@ -12,4 +14,4 @@
  *
  * @category predicates
  */
-export const rankedBySearch = (search: string): boolean => search !== ""
+export const rankedBySearch = (search: string): boolean => Str.isNonEmpty(search)

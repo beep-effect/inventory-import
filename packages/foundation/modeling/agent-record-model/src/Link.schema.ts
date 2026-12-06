@@ -10,6 +10,7 @@ import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { Rule } from "./Claim.schema.ts"
 import { RepositoryName } from "./Common.schema.ts"
@@ -188,7 +189,13 @@ export class Link extends S.Opaque<Link, { readonly brand: unique symbol }>()(
     confidence: Confidence.pipe(S.annotateKey({ description: "How sure the rule is" })),
     rule: Rule.pipe(S.annotateKey({ description: "The rule that made the link" }))
   }).pipe($I.annotate("Link", { description: "A session belongs to a merge or a unit of work" }))
-) {}
+) {
+  static readonly FromJson = S.fromJsonString(Link).pipe(
+    withStatics((codec) => ({
+      encodeEffect: S.encodeEffect(codec)
+    }))
+  )
+}
 
 export declare namespace Link {
   /**

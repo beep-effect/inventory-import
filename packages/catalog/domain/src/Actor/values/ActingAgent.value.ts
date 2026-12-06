@@ -8,7 +8,10 @@
  * @packageDocumentation
  */
 
+import * as S from "effect/Schema"
+
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../internal/identity.ts"
 
@@ -32,7 +35,11 @@ export const actingAgentHeader = "x-inventory-acting-agent"
 export const ActingAgent = LiteralKit(["Suggestions"]).pipe(
   $I.annotate("ActingAgent", {
     description: "Which of the server's agents a call to the catalog's server Api is made by"
-  })
+  }),
+  withStatics((schema) => ({
+    decodeUnknownEffect: S.decodeUnknownEffect(schema),
+    decodeUnknownOption: S.decodeUnknownOption(schema)
+  }))
 )
 export type ActingAgent = typeof ActingAgent.Type
 export declare namespace ActingAgent {

@@ -23,10 +23,11 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { RepoError } from "../../Cli.errors.ts"
 import { GrepHit, readGrepHits } from "../../GitAnswer.schema.ts"
 import { Repo } from "../../Repo.service.ts"
-import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { readLine } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
@@ -109,7 +110,25 @@ export const ConflictMarkersFinding = S.TaggedUnion({
 }).pipe(
   $I.annotate("ConflictMarkersFinding", {
     description: "No line of a merge conflict in any file git would commit, or a refusal and each place one is"
-  })
+  }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    conflictMarkersSentence: schema.match({
+      Clean: () =>
+        out(
+          "conflict-markers:check OK  no line of a merge conflict in any file git would commit (a Markdown code block may quote one)"
+        ),
+      Refused: () =>
+        err(
+          "conflict-markers:check FAIL  a merge conflict was committed: settle it, keeping what each side meant, and take its lines out, at:"
+        ),
+      At: ({ place }) => err(place)
+    })
+  }))
 )
 
 export type ConflictMarkersFinding = typeof ConflictMarkersFinding.Type
@@ -186,23 +205,6 @@ export declare namespace ConflictMarkersFinding {
    */
   export type Encoded = Clean.Encoded | Refused.Encoded | At.Encoded
 }
-
-/**
- * The line each finding prints.
- *
- * @category formatting
- */
-export const conflictMarkersSentence: (finding: ConflictMarkersFinding) => Line = ConflictMarkersFinding.match({
-  Clean: () =>
-    out(
-      "conflict-markers:check OK  no line of a merge conflict in any file git would commit (a Markdown code block may quote one)"
-    ),
-  Refused: () =>
-    err(
-      "conflict-markers:check FAIL  a merge conflict was committed: settle it, keeping what each side meant, and take its lines out, at:"
-    ),
-  At: ({ place }) => err(place)
-})
 
 /**
  * Searches every file git would commit, tracked or new, and reads each Markdown file git names again for its code

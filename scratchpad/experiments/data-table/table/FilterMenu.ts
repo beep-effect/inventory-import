@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+
 import * as S from "effect/Schema"
 
 import { ObjectFilter } from "../core/Filter/Filter.model.ts"
@@ -27,6 +28,9 @@ export const RowKey = S.NonEmptyString.pipe(
  * @category models
  */
 export type RowKey = typeof RowKey.Type
+export declare namespace RowKey {
+  export type Encoded = string
+}
 
 const key = RowKey.annotateKey({ description: "The row's key." })
 
@@ -60,6 +64,18 @@ export const FilterMenuRow = S.TaggedUnion({
  * @category models
  */
 export type FilterMenuRow = typeof FilterMenuRow.Type
+export declare namespace FilterMenuRow {
+  export type Pending = Extract<FilterMenuRow, { readonly _tag: "Pending" }>
+  export type Encoded =
+    | { readonly _tag: "Applied"; readonly key: RowKey.Encoded; readonly filter: ObjectFilter.Encoded }
+    | {
+        readonly _tag: "Pending"
+        readonly key: RowKey.Encoded
+        readonly property: PropertyApiName.Encoded
+        readonly operator: ConditionOperator.Encoded
+        readonly texts: ReadonlyArray<string>
+      }
+}
 
 /**
  * What one row of the menu reads as: its field, its comparison and its value as text (none, one, the two ends, or the
@@ -67,7 +83,7 @@ export type FilterMenuRow = typeof FilterMenuRow.Type
  *
  * @category models
  */
-export type RowDraft = Omit<typeof FilterMenuRow.cases.Pending.Type, "_tag" | "key">
+export type RowDraft = Omit<FilterMenuRow.Pending, "_tag" | "key">
 
 /**
  * What the filter menu shows and writes: its rows, the join between them and how many rows it has made (the next
@@ -95,7 +111,7 @@ export declare namespace FilterMenuState {
    * @category type-level
    */
   export interface Encoded {
-    readonly rows: ReadonlyArray<typeof FilterMenuRow.Encoded>
+    readonly rows: ReadonlyArray<FilterMenuRow.Encoded>
     readonly join: Join
     readonly made: number
   }

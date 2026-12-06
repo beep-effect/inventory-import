@@ -18,6 +18,7 @@ import * as G from "graphql"
 import { Decision, judgeRule, pass, refuse } from "./Guard.rules.ts"
 import type { RecordList } from "./Target.schema.ts"
 import { Target } from "./Target.schema.ts"
+import { $I } from "./internal/identity.ts"
 
 const invalid = () => refuse("Invalid or unsupported GraphQL request")
 
@@ -46,9 +47,11 @@ interface Context {
   readonly schema: G.GraphQLSchema
   readonly method: string
   readonly socket: boolean
+  readonly allowRecordWrite?: boolean | undefined
 }
 
-const decodeEnvelope = S.decodeUnknownOption(
+/** The fields supported in a GraphQL request envelope. */
+class GraphqlEnvelope extends S.Opaque<GraphqlEnvelope, { readonly brand: unique symbol }>()(
   S.Struct({
     query: S.optionalKey(S.String.check(S.isMaxLength(100000))),
     operationName: S.String.pipe(S.NullOr, S.optionalKey),
@@ -61,9 +64,10 @@ const decodeEnvelope = S.decodeUnknownOption(
         })
       })
     )
-  }),
-  { onExcessProperty: "error" }
-)
+  }).pipe($I.annotate("GraphqlEnvelope", { description: "Supported GraphQL request fields" }))
+) {
+  static readonly decodeUnknownOption = S.decodeUnknownOption(GraphqlEnvelope)
+}
 
 const safeDocument = (doc: G.DocumentNode): boolean => {
   let safe = true
@@ -110,7 +114,14 @@ const mutation = ({
   const { field, rule } = policy
   const args = G.getArgumentValues(field, root, variables)
   const ids = A.flatMap(field.args, (arg) => idsIn({ type: arg.type, value: args[arg.name] }))
-  return judgeRule({ target: ctx.target, records: ctx.records, rule, args, schemaIds: ids })
+  return judgeRule({
+    target: ctx.target,
+    records: ctx.records,
+    rule,
+    args,
+    schemaIds: ids,
+    allowRecordWrite: ctx.allowRecordWrite
+  })
 }
 
 const namedOperation = ({ doc, name }: { readonly doc: G.DocumentNode; readonly name: string | null | undefined }) => {
@@ -146,7 +157,7 @@ const decideOperation = (input: Parameters<typeof mutation>[0]): Decision => {
 }
 
 const inspect = ({ ctx, envelope }: { readonly ctx: Context; readonly envelope: unknown }): Decision => {
-  const decoded = decodeEnvelope(envelope)
+  const decoded = GraphqlEnvelope.decodeUnknownOption(envelope, { onExcessProperty: "error" })
   if (O.isNone(decoded)) return invalid()
   const { query, operationName, variables, extensions } = decoded.value
   if (query === undefined) return extensions === undefined ? invalid() : Decision.cases.PersistedQueryNotFound.make({})
