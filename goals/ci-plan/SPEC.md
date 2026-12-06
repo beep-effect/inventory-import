@@ -39,8 +39,9 @@ request, a merge group and a push, with the wait for a runner counted.
   A window in which `main` was red is named as one.
 - **A width is never a check**, as [check-footprint](../check-footprint/SPEC.md) holds it: no width, worker count
   or shard count enters a cache key.
-- The token that writes the shared cache reaches only a push to `main` or a release branch and the queue's own refs
-  (`gh-readonly-queue/main/*`).
+- The token that writes the shared cache reaches only a push to `main` and the queue's own refs
+  (`gh-readonly-queue/main/*`), and a ruleset lets only GitHub's merge queue create a branch under
+  `gh-readonly-queue/`.
 
 ## Acceptance
 
@@ -49,7 +50,10 @@ request, a merge group and a push, with the wait for a runner counted.
       baseline of the week before step 2.
 - [ ] One merged pull request shows its merge group's jobs ran every task forced and wrote the cache, and its push
       to `main` replayed every task: read from both runs' kept turbo times.
-- [ ] A push to a release branch still runs forced and writes.
+- [ ] A push to a release branch reads the cache and neither forces nor writes, as before: held by the test of the
+      workflow's expressions.
+- [ ] A push of a branch named `gh-readonly-queue/main/x` by a person with write access is refused: shown once, with
+      the ruleset's readback beside it.
 - [ ] A pull request that changes one package allocates only the partitions that package reaches: its run's list of
       jobs, beside what `bun run beep ci plan` printed for it.
 - [ ] A plan with a partition removed fails the job that derives it again: held by a test.
@@ -74,3 +78,5 @@ Each in the exploration's `decisions/`, answered by Benjamin on 2026-12-05:
 - [A job is cut past eight minutes](../../explorations/ci-sharding/decisions/2026-12-05-a-job-is-cut-past-eight-minutes.md)
 - [Short work is packed by weight](../../explorations/ci-sharding/decisions/2026-12-05-short-work-is-packed-by-weight.md)
 - [The brief matches](../../explorations/ci-sharding/decisions/2026-12-05-the-brief-matches-ci-plan-graduates.md)
+- [Only the merge queue creates its branches](../../explorations/ci-sharding/decisions/2026-12-05-only-the-merge-queue-creates-its-branches.md)
+- [A release push keeps reading](../../explorations/ci-sharding/decisions/2026-12-05-a-release-push-keeps-reading.md)

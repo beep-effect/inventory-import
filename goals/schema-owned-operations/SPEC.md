@@ -3,7 +3,7 @@ type: Goal
 title: Schema-owned operations and presets
 description: Move pure data operations and canonical presets onto their owning schema and enforce the ownership rule across repository code.
 from: explorations/ideal-architecture
-status: active
+status: done
 ---
 
 # Schema-owned operations and presets
@@ -26,7 +26,7 @@ Preserve wire formats, failure channels, parse options, assertion narrowing, con
 - [x] Consumers use the schema's used operations and presets. The final census reconciles every retained candidate with the agreed rule.
 - [x] Tests exercise the deterministic law through the repository check and the idiomatic Effect hook through its edit entry point, with violations and quiet controls.
 - [x] Schema-first, Effect-first and crispen guidance agree with the standard, and the new approved trait covers judgment the law cannot make.
-- [ ] Relevant behavioral tests, publication checks and the exact pull request head establish merge readiness.
+- [x] Relevant behavioral tests, publication checks and the exact pull request head establish merge readiness.
 
 ## Decisions
 
@@ -49,3 +49,5 @@ The [collection decision](../../explorations/ideal-architecture/decisions/2026-1
 [Preserve exact proof controls](../../explorations/ideal-architecture/decisions/2026-12-05-preserve-exact-prover-controls.md) when a patch tests a particular source expression.
 
 [Name pure error translations for the failing operation](../../explorations/ideal-architecture/decisions/2026-12-05-schema-owned-error-translations.md).
+
+[The goal closes once main is green with its code in it](../../explorations/ideal-architecture/decisions/2026-12-05-schema-owned-operations-closes-once-main-is-green.md): #1365 merged by bypass, so the last acceptance box is ticked against main's green run 47604922766 on `bda63a045`.
