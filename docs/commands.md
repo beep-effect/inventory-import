@@ -739,6 +739,7 @@ Guard application mapping requests and scrub captures
 | --- | --- |
 | `bun run beep map capture` | Verify the signed-in landing after restart and record the guarded browser until Enter or EOF |
 | `bun run beep map cleanup` | Reconcile records from the target's exclusive capture session |
+| `bun run beep map clip` | Cut one stretch of a raw video of an interaction to a GIF with the system's ffmpeg. The video must be inside the target's raw folder; the GIF is written beside it, never over a file already there, and its path and hash are printed as a capture manifest. |
 | `bun run beep map components` | Shoot each component, variant and state the target's component rules name, with hover and focus forced, inside a guarded, recorded session. Screenshots stay in the run's raw folder; the report (each entry with its screenshot's path and hash) and the design tokens read from the computed styles go to the target's map folder. |
 | `bun run beep map introspect` | Send at most one GraphQL introspection request to the target, keep its dated answer or refusal in the raw folder, and refuse every later run. |
 | `bun run beep map operations` | Read a saved capture and bundles, group GraphQL operations by root fields and document hash, type them against the kept schema, and list rejected operations and unused root fields. Sends no request. |
