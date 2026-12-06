@@ -12,6 +12,7 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as TestClock from "effect/testing/TestClock"
 
 import { Change } from "@inventory/catalog-contract/Import/values/Change.value"
@@ -66,30 +67,31 @@ const largePlan = ({
   readonly commandId: ConfirmId
   readonly digest: string
 }): StagedConfirmPlan =>
-  StagedConfirmPlan.make({
-    ...planWith({ commandId, digest }),
-    plan: ConfirmPlan.make({
-      draft,
-      rows: A.makeBy(1_000, (index) =>
-        PlannedRow.cases.Already.make({
-          rowNumber: index + 2,
-          part: 0,
-          sku: `SKU-${index}`,
-          name: `Row ${index}`,
-          reason: Str.repeat(1_100)("é")
+  StagedConfirmPlan.make(
+    Struct.assign(planWith({ commandId, digest }), {
+      plan: ConfirmPlan.make({
+        draft,
+        rows: A.makeBy(1_000, (index) =>
+          PlannedRow.cases.Already.make({
+            rowNumber: index + 2,
+            part: 0,
+            sku: `SKU-${index}`,
+            name: `Row ${index}`,
+            reason: Str.repeat(1_100)("é")
+          })
+        )
+      }),
+      replacements: A.makeBy(2, (index) =>
+        StagedReplacement.make({
+          row: RowId.make(`row-${index + 2}`),
+          itemId: ItemId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c65"),
+          revision: index + 1,
+          // One replacement of an item the Item aggregate held when the plan was staged, one of an item it did not.
+          version: index === 0 ? O.some("v-staged") : O.none()
         })
       )
-    }),
-    replacements: A.makeBy(2, (index) =>
-      StagedReplacement.make({
-        row: RowId.make(`row-${index + 2}`),
-        itemId: ItemId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c65"),
-        revision: index + 1,
-        // One replacement of an item the Item aggregate held when the plan was staged, one of an item it did not.
-        version: index === 0 ? O.some("v-staged") : O.none()
-      })
-    )
-  })
+    })
+  )
 
 const stores: ReadonlyArray<readonly [string, Layer.Layer<ConfirmPlanStore>]> = [
   ["memory", ConfirmPlanStoreMemory],
@@ -114,12 +116,12 @@ for (const [name, store] of stores) {
           take: 1
         })
         // At the cutoff only the earlier plan is expired, even though its organization sorts last.
-        const strictlyOlder = yield* plans.expired(ConfirmPlanExpiryPage.make({ ...page, before: now }))
+        const strictlyOlder = yield* plans.expired(ConfirmPlanExpiryPage.make(Struct.assign(page, { before: now })))
         expect(A.head(strictlyOlder)).toMatchObject(O.some({ organizationId: prairie }))
         const first = yield* plans.expired(page)
         const cursor = A.head(first)
         expect(cursor).toMatchObject(O.some({ organizationId: northline }))
-        const second = yield* plans.expired(ConfirmPlanExpiryPage.make({ ...page, after: cursor }))
+        const second = yield* plans.expired(ConfirmPlanExpiryPage.make(Struct.assign(page, { after: cursor })))
         expect(A.head(second)).toMatchObject(O.some({ organizationId: prairie }))
       })
     )
@@ -179,10 +181,11 @@ for (const [name, store] of stores) {
             })
           ]
         })
-        const plan = StagedConfirmPlan.make({
-          ...planWith({ commandId, digest: "with-basis" }),
-          plan: ConfirmPlan.make({ draft, rows: [row] })
-        })
+        const plan = StagedConfirmPlan.make(
+          Struct.assign(planWith({ commandId, digest: "with-basis" }), {
+            plan: ConfirmPlan.make({ draft, rows: [row] })
+          })
+        )
         const staged = yield* plans.stage({ ...key, plan })
         const saved = yield* plans.get(key)
         expect(saved).toEqual(O.some(staged))
@@ -274,7 +277,9 @@ for (const [name, store] of stores) {
         yield* plans.removeExpired(candidate)
         yield* plans.keepAccepted(candidate)
         const restagedAt = yield* DateTime.now
-        const later = ConfirmPlanExpiryPage.make({ ...page, before: DateTime.add(restagedAt, { milliseconds: 1 }) })
+        const later = ConfirmPlanExpiryPage.make(
+          Struct.assign(page, { before: DateTime.add(restagedAt, { milliseconds: 1 }) })
+        )
         const current = yield* plans.expired(later)
         const restaged = yield* A.findFirst(current, belongs).pipe(Effect.fromOption, Effect.orDie)
         expect(restaged.generation).not.toBe(candidate.generation)

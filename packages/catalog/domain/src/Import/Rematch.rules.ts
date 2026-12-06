@@ -94,7 +94,10 @@ export const columnsOf = (input: {
   readonly head: StagedHead
   readonly choices: ReadonlyArray<MappingChoice>
 }): ((field: Field) => O.Option<number>) => {
-  const mapping = matchColumns({ table: StagedTable.make({ ...input.head, rows: [] }), choices: input.choices })
+  const mapping = matchColumns({
+    table: StagedTable.make(Struct.assign(input.head, { rows: [] })),
+    choices: input.choices
+  })
   return (field) =>
     A.findFirst(mapping, (match) => match.field === field).pipe(
       O.flatMap(matchedColumn),
@@ -474,8 +477,7 @@ const judgeRow = (input: {
     ...(twin ? [StaleAccept.make({ rowId, field: "sku", kind: "Twin" })] : [])
   ]
   return {
-    decision: {
-      ...decision,
+    decision: Struct.assign(decision, {
       accepted: A.filter(decision.accepted, (field) => !stale(field)),
       reverted: A.filter(decision.reverted, (field) => !stale(field)),
       stored: O.isSome(storedBy) ? StoredChoice.cases.Undecided.make({}) : decision.stored,
@@ -484,7 +486,7 @@ const judgeRow = (input: {
           ? RowPlace.cases.LeftOut.make({ wasKept: false })
           : RowPlace.cases.Open.make({})
         : decision.place
-    },
+    }),
     taken
   }
 }
@@ -618,17 +620,18 @@ const sameComparison: {
 const beforeOnly: {
   (question: ComparisonQuestion, field: Field): RowDecision
   (field: Field): (question: ComparisonQuestion) => RowDecision
-} = dual(2, (question: ComparisonQuestion, field: Field): RowDecision => ({
-  ...question.now,
-  accepted: A.filter(
-    question.then.accepted,
-    (accepted) => accepted === field || A.contains(question.now.accepted, accepted)
-  ),
-  reverted: A.filter(
-    question.then.reverted,
-    (reverted) => reverted === field || A.contains(question.now.reverted, reverted)
-  )
-}))
+} = dual(2, (question: ComparisonQuestion, field: Field): RowDecision =>
+  Struct.assign(question.now, {
+    accepted: A.filter(
+      question.then.accepted,
+      (accepted) => accepted === field || A.contains(question.now.accepted, accepted)
+    ),
+    reverted: A.filter(
+      question.then.reverted,
+      (reverted) => reverted === field || A.contains(question.now.reverted, reverted)
+    )
+  })
+)
 
 // A field and the column a comparison reads it from, whatever it reads now.
 type Pin = { readonly field: Field; readonly column: O.Option<number> }
@@ -1047,7 +1050,7 @@ const atMatch = (
         row: {
           own: O.map(judged.row.own, (own) =>
             ownJudged(own)
-              ? { ...own, decision: { ...own.decision, stored: StoredChoice.cases.Undecided.make({}) } }
+              ? { ...own, decision: Struct.assign(own.decision, { stored: StoredChoice.cases.Undecided.make({}) }) }
               : own
           ),
           laid: A.filter(judged.row.laid, (part) => !(groupJudged(part.group) && GroupPatch.guards.Stored(part.patch)))
@@ -1832,17 +1835,18 @@ export const planMatch = Effect.fnUntraced(function* (input: {
   const madeOn = R.map(input.decisions, () => input.revision)
   const unkept = matchedUnkept(input)
   const questions = A.map(comparisonQuestions({ choices, moves, madeOn, set: input.decisions }), (question) =>
-    ComparisonQuestion.make({
-      ...question,
-      decided: savedAtOf(input.savedAt, question.rowId),
-      // Looked up on the revision before the match that kept no move, when one did not: that column is not known.
-      fields: A.map(question.fields, (asked) =>
-        O.match(unkept(asked.field), {
-          onNone: () => asked,
-          onSome: (knownFrom) => ({ ...asked, made: knownFrom - 1 })
-        })
-      )
-    })
+    ComparisonQuestion.make(
+      Struct.assign(question, {
+        decided: savedAtOf(input.savedAt, question.rowId),
+        // Looked up on the revision before the match that kept no move, when one did not: that column is not known.
+        fields: A.map(question.fields, (asked) =>
+          O.match(unkept(asked.field), {
+            onNone: () => asked,
+            onSome: (knownFrom) => ({ ...asked, made: knownFrom - 1 })
+          })
+        )
+      })
+    )
   )
   const compared: O.Option<Compared> = A.isReadonlyArrayEmpty(questions)
     ? O.none()

@@ -783,6 +783,37 @@
       ],
       "outputs": []
     },
+    // No spread loses what it copies (`beep laws misused-spread`), read from every file's types: a class changed in one
+    // file, in a tsconfig's reach or in an installed package changes the answer for a file that did not change. So its
+    // inputs are `deprecated:check`'s, for the same reason, with the scratchpad's manifest. Left out by name: what git
+    // ignores and the law does not read (`.agents`, and `.claude`, which in the main checkout holds every other checkout
+    // of this repository).
+    "misused-spread:check": {
+      "passThroughEnv": ["RAYON_NUM_THREADS"],
+      "dependsOn": ["@inventory/patches#patches:installed"],
+      "inputs": [
+        "$TURBO_ROOT$/.oxlintrc.misused-spread.jsonc",
+        "$TURBO_ROOT$/.gitignore",
+        "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "$TURBO_ROOT$/**/tsconfig*.json",
+        "$TURBO_ROOT$/package.json",
+        "$TURBO_ROOT$/apps/**/package.json",
+        "$TURBO_ROOT$/packages/**/package.json",
+        "$TURBO_ROOT$/scratchpad/package.json",
+        "!$TURBO_ROOT$/node_modules/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "!$TURBO_ROOT$/node_modules/**/tsconfig*.json",
+        "!$TURBO_ROOT$/apps/**/{node_modules,dist,.wrangler,.turbo}/**",
+        "!$TURBO_ROOT$/packages/**/{node_modules,dist,.turbo}/**",
+        "!$TURBO_ROOT$/scratchpad/**/{node_modules,dist,.turbo}/**",
+        "!$TURBO_ROOT$/{.claude,.codex,.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
+        "$TURBO_ROOT$/bun.lock",
+        "$TURBO_ROOT$/node_modules/*/package.json",
+        "$TURBO_ROOT$/node_modules/@*/*/package.json",
+        "$TURBO_ROOT$/turbo.json",
+        "!$TURBO_ROOT$/.claude/worktrees/**"
+      ],
+      "outputs": []
+    },
     // Every file a model, an Api, an aggregate or a decision reaches through its relative imports is an input of each
     // task of its package that reads it: verify, the mutants, prove (`beep laws model-inputs`). The walk can leave a
     // package's src, so every code file under packages/ is read.

@@ -28,6 +28,7 @@ import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
+import * as Struct from "effect/Struct"
 import * as Terminal from "effect/Terminal"
 import * as Prompt from "effect/cli/Prompt"
 import * as ChildProcess from "effect/process/ChildProcess"
@@ -395,7 +396,7 @@ export class Workstation extends Context.Service<Workstation, WorkstationShape>(
           Effect.catch(() => Console.log("").pipe(Effect.as(false)))
         )
       const choose: WorkstationShape["choose"] = dual(2, (self: string, choices: A.NonEmptyReadonlyArray<Choice>) =>
-        Prompt.run(Prompt.Select({ message: self, choices: A.map(choices, (one) => ({ ...one })) })).pipe(
+        Prompt.run(Prompt.Select({ message: self, choices: A.map(choices, (one) => Struct.assign(one, {})) })).pipe(
           Effect.provideContext(prompting),
           Effect.mapError(() => RepoError.make({ path: "terminal", message: `Stopped: "${self}" was left.` }))
         )
