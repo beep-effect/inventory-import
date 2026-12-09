@@ -19,6 +19,7 @@ import { Field, FieldLabel } from "@inventory/ui/components/field"
 import { Input } from "@inventory/ui/components/input"
 import { Label } from "@inventory/ui/components/label"
 
+import { matchAttempt } from "./Attempt.rules.ts"
 import {
   operatorReview,
   recoveryHistory,
@@ -66,9 +67,9 @@ function ConfirmRecovery({
       ) : null}
     </div>
   )
-  return AsyncResult.match(result, {
-    onInitial: (initial) => confirm({ failed: false, waiting: initial.waiting }),
-    onFailure: (failure) => confirm({ failed: true, waiting: failure.waiting }),
+  return matchAttempt({
+    result,
+    onAttempt: confirm,
     onSuccess: () => <p role="status">{name}’s authenticator was reset.</p>
   })
 }
@@ -120,9 +121,9 @@ function OperatorRecovery() {
       {attempt.failed ? <p role="alert">Could not open another member’s account at this address.</p> : null}
     </form>
   )
-  return AsyncResult.match(result, {
-    onInitial: (initial) => lookup({ failed: false, waiting: initial.waiting }),
-    onFailure: (failure) => lookup({ failed: true, waiting: failure.waiting }),
+  return matchAttempt({
+    result,
+    onAttempt: lookup,
     onSuccess: (success) => (
       <ReviewedAccount key={success.value.id} account={success.value} back={() => find(Atom.Reset)} />
     )

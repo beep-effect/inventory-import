@@ -56,7 +56,9 @@ Lines are at the base. Paths are relative to the repository root.
 
 The six form sites (`ConfirmRecovery`, `OperatorRecovery`, `SetupKey`, `PasswordEnrollment`, `EmailEnrollment`,
 `BrowserHandoffDialog`) render the same root element from `onInitial` and `onFailure`, so React keeps the form's
-input and focus when an attempt fails.
+input and focus when an attempt fails. The first five share `matchAttempt`
+(`packages/access/web/src/Session/Attempt.rules.ts`), an `AsyncResult.match` that hands Initial and Failure to one
+`onAttempt` with `failed` and `waiting`; Fallow's audit named the repeated three-handler match as a duplicate.
 
 ## Kept sites
 

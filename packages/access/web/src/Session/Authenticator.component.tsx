@@ -19,6 +19,7 @@ import { Input } from "@inventory/ui/components/input"
 import { Label } from "@inventory/ui/components/label"
 
 import { TurnstileChallenge } from "../SignIn/TurnstileChallenge.component.tsx"
+import { matchAttempt } from "./Attempt.rules.ts"
 import {
   authenticatorOpen,
   browserTrusted,
@@ -102,9 +103,9 @@ function SetupKey({
       </div>
     )
   }
-  return AsyncResult.match(result, {
-    onInitial: (initial) => setup({ failed: false, waiting: initial.waiting }),
-    onFailure: (failure) => setup({ failed: true, waiting: failure.waiting }),
+  return matchAttempt({
+    result,
+    onAttempt: setup,
     onSuccess: () => <p role="status">Your authenticator is now enabled.</p>
   })
 }
@@ -121,9 +122,9 @@ function PasswordEnrollment({ actions }: { readonly actions: Enrollment }) {
       submit={begin}
     />
   )
-  return AsyncResult.match(result, {
-    onInitial: (initial) => confirm({ failed: false, waiting: initial.waiting }),
-    onFailure: (failure) => confirm({ failed: true, waiting: failure.waiting }),
+  return matchAttempt({
+    result,
+    onAttempt: confirm,
     onSuccess: (success) => <SetupKey actions={actions} details={success.value} />
   })
 }
@@ -154,9 +155,9 @@ function EmailEnrollment({
       ) : null}
     </div>
   )
-  return AsyncResult.match(result, {
-    onInitial: (initial) => request({ failed: false, waiting: initial.waiting }),
-    onFailure: (failure) => request({ failed: true, waiting: failure.waiting }),
+  return matchAttempt({
+    result,
+    onAttempt: request,
     onSuccess: (success) => <SetupKey actions={actions} details={success.value} />
   })
 }
