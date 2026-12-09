@@ -36,5 +36,9 @@
     "eslint/no-useless-escape": "error",
     "eslint/no-loss-of-precision": "error",
     "eslint/no-extra-boolean-cast": "error"
-  }
+  },
+  // The skills under `.agents/` carry their own scripts, which no package's lint reads; without this line
+  // `lint:fix --full` lints them by this file and fails on code this repository does not own
+  // (apps/inventory/.oxlintrc.json ignores the same folder).
+  "ignorePatterns": [".agents/**"]
 }

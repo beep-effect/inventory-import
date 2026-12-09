@@ -29,6 +29,8 @@ import { checkRun } from "./CheckRunner.task.ts"
 import { checkSentence, checkSummary } from "./CheckSummary.task.ts"
 import type { RootRun } from "./CheckTier.schema.ts"
 import { CheckTier, RootRun as RootRunSchema, proofsTasks } from "./CheckTier.schema.ts"
+import { LedgerLawsMode } from "./LawsByFile.schema.ts"
+import { LedgerLaw } from "./LedgerLaws.schema.ts"
 
 /**
  * Run a command as a tracked check, retaining its exit status even if its summary cannot be read.
@@ -88,8 +90,8 @@ export const checkRunCommand = Command.make(
       "The loop tier (`bun run check`, before every push) runs the package tasks the CLI's table gives the tier and every law, each a task of the tooling package's `turbo.json`: type-check with Effect diagnostics, lint (with the two design lints), the fast tests, the proofs of the review's model (`prove`: half a minute when they run, replayed by turbo until the model's own files or the pinned library change), and every law (the laws are listed in `docs/commands.md`). " +
       "The full tier (`bun run check:full`) is `check` plus Verify's search of the whole model (`verify`: two minutes when it runs), the property that holds the model against the review region (`fold`: a minute and a half), a sample of each model's mutants (`mutants:sample`, the catalog's and the usage model's, each the sample its `mutants/mutants.json` names: under a minute), the slow tests (`*.slow.test.ts`: workerd, D1, sign-in, and the stack test, which deploys the app's own stack on Alchemy's local providers and imports `items_clean.csv` over HTTP), the one test that calls a real service on the network (`*.live.test.ts`, the task `test:live`, never replayed), the reasoner on the vocabulary (`reason`, a task of `@inventory/ontology` that is never replayed: it needs Java 17 on the machine, and fetches the pinned ROBOT jar into the user's cache folder the first time) and the production build. The model's tasks are replayed by turbo until what they read changes. " +
       "The ci tier (`bun run beep check run --tier ci`) is what CI's check runs on one runner: `check:full` without the slow tests, the model's proofs, search, fold and mutants, and without the reasoner (`reason`: it needs Java and a jar no install brings, so CI runs it in the job `reason` of `ci.yml`). " +
-      "CI's check is jobs that start at once (`rest`, the ci tier's package tasks without the catalog's screens, `bun run beep check packages`; `laws`, its root laws, `bun run beep check laws`; `web`, that package's check, lint and tests; `slow`, the slow tests and the data grid), and the job named \"Check, test and build\" waits for them. " +
-      "CI runs the model's four in four jobs of their own (`model` in `ci.yml`: the proofs, the search, the fold, and the sample of mutants, the tasks of `bun run beep check proofs`, turbo's results replayed from the shared cache that merge groups and the workstation write (`goals/ci-speed`, step 9); the job named \"Proofs and search of the model\" waits for them), and every night with nothing replayed and every mutant (`.github/workflows/proofs-nightly.yml`; with them, 5,000 more walks over the whole model on a new seed each night (`explore`); `bun run beep check proofs --nightly` runs the same five tasks by hand with nothing replayed, with two differences: turbo starts the five at once on one machine, so the first mutants share it with the proofs, Verify's search, the fold and the walks, where the nightly runs the first three in one job and the walks and the mutants on runners of their own; and every mutant runs in one task, two at a time, with `row-open` given 50 minutes beside another mutant where the nightly runs it alone with 100: `docs/verify.md`)."
+      "CI's check is jobs that start at once, allocated by its plan job from the partition table (`bun run beep ci plan`): `laws`, its root laws, `bun run beep check laws`; `parts`, the ci tier's package tasks without the catalog's screens in two halves (`bun run beep check packages`), that package's check, lint and tests, the slow tests and the data grid, and the browser journeys; the job named \"Check, test and build\" waits for them. " +
+      "CI runs the model's four in the job `model` of `ci.yml` (the proofs, the search, the fold, and the sample of mutants, the tasks of `bun run beep check proofs`, turbo's results replayed from the shared cache that merge groups and the workstation write (`goals/ci-speed`, step 9); the job named \"Proofs and search of the model\" waits for them), and every night with nothing replayed and every mutant (`.github/workflows/proofs-nightly.yml`; with them, 5,000 more walks over the whole model on a new seed each night (`explore`); `bun run beep check proofs --nightly` runs the same five tasks by hand with nothing replayed, with two differences: turbo starts the five at once on one machine, so the first mutants share it with the proofs, Verify's search, the fold and the walks, where the nightly runs the first three in one job and the walks and the mutants on runners of their own; and every mutant runs in one task, two at a time, with `row-open` given 50 minutes beside another mutant where the nightly runs it alone with 100: `docs/verify.md`)."
   ),
   examples([
     { words: "--tier loop", does: "The check before every push: what bun run check runs" },
@@ -213,19 +215,75 @@ export const checkLawsCommand = Command.make(
  *
  * @category programs
  */
-export const checkLedgerLawsCommand = Command.make("ledger-laws", {}, () =>
-  Effect.flatMap(
-    Effect.promise(() => import("./CheckLedgerLaws.task.ts")),
-    ({ ledgerLaws }) => ledgerLaws
-  )
+export const checkLedgerLawsCommand = Command.make(
+  "ledger-laws",
+  {
+    mode: Flag.Literals("mode", LedgerLawsMode.literals).pipe(
+      Flag.withDescription(
+        "chosen: the laws proven by file run by file when the change lets them, the rest whole; whole: every law whole; by-file: every law with a by-file mode by file, proven or not"
+      ),
+      Flag.withDefault("chosen")
+    ),
+    law: Flag.Literals("law", LedgerLaw.literals).pipe(
+      Flag.withDescription("Only this law; give the flag once for each. Every law when none is named"),
+      Flag.atLeast(1),
+      Flag.optional
+    ),
+    verdictsTo: Flag.String("verdicts-to").pipe(
+      Flag.withDescription("A file to write each law's verdict to, as JSON"),
+      Flag.optional
+    )
+  },
+  ({ mode, law, verdictsTo }) =>
+    Effect.flatMap(
+      Effect.promise(() => import("./CheckLedgerLaws.task.ts")),
+      ({ ledgerLaws }) => ledgerLaws({ laws: law, mode, verdictsTo })
+    )
 ).pipe(
   Command.withShortDescription(
-    "Run the laws that compare their ledger with main in one process, each under its own name, and fail if any fails"
+    "Run the laws that compare their ledger with main in one process, each by file or whole, and fail if any fails"
   ),
   Command.withDescription(
-    "Run the 25 laws that compare their ledger with main (`ledger-laws:check`) one after another in one process, over one reading of the tree: git's list of the files and each file's text are read once, and the CLI starts once. Each prints what it prints alone, then its verdict under its own task's name; the run fails when any law fails. Never cached: main is no file turbo can hash. Each law still runs alone by its own name (`bun run beep laws readonly`). The laws that read nothing from main are not among them: each is a task of its own that turbo replays while the files it reads are unchanged."
+    "Run the 25 laws that compare their ledger with main (`ledger-laws:check`) one after another in one process, over one reading of the tree: git's list of the files and each file's text are read once, and the CLI starts once. A law proven by file (`ByFileLaw`) judges only the files changed since main, against main's ledger, unless the change touches something else it reads (its ledger, the CLI's code or a workspace it imports, a manifest, an ignore file, a kit's manifest, `bun.lock`), or no base with main can be read; then it runs whole, and so does every other law. Each prints what it prints alone, then its verdict under its own task's name and how it was run; the run fails when any law fails. Never cached: main is no file turbo can hash. Each law still runs alone by its own name (`bun run beep laws readonly`). The laws that read nothing from main are not among them: each is a task of its own that turbo replays while the files it reads are unchanged."
   ),
-  example({ does: "Every law that compares its ledger with main, in one process" })
+  examples([
+    { does: "Every law that compares its ledger with main, in one process" },
+    { words: "--mode whole", does: "Every one of them whole, over every file it reads" }
+  ])
+)
+/**
+ * Runs each ledger law that has a by-file mode both ways, whole and by file, on each recent merge into main, and
+ * counts the merges on which its verdicts differ.
+ *
+ * @category programs
+ */
+export const checkByFileCommand = Command.make(
+  "by-file",
+  {
+    last: Flag.Int("last").pipe(
+      Flag.withDescription(
+        "How many of the latest merges of pull requests into main to compare; a law joins the list on 50"
+      ),
+      Flag.withDefault(50)
+    ),
+    write: Flag.Boolean("write").pipe(
+      Flag.withDescription("Keep each law's counts in packages/tooling/tool/cli/by-file-comparisons.json"),
+      Flag.withDefault(false)
+    )
+  },
+  ({ last, write }) =>
+    Effect.flatMap(
+      Effect.promise(() => import("./LawsByFile.task.ts")),
+      ({ compareByFile }) => Effect.asVoid(compareByFile({ last, write }))
+    )
+).pipe(
+  Command.withShortDescription(
+    "Run each ledger law that has a by-file mode both ways on recent merges into main, and count differing verdicts"
+  ),
+  Command.withDescription(
+    "The both-ways comparison a law passes before it is run by file: each of the latest merges of pull requests into main is checked out in a tree of its own (`.scratch/by-file/tree`, taken off at the end), and today's CLI runs `check ledger-laws` there twice, whole and by file, against the merge's first parent as main (`LEDGER_BASE`). One line a merge says how many laws ran by file and any verdict that differs; then each law's count. With `--write` the counts are kept in `packages/tooling/tool/cli/by-file-comparisons.json`, which the CLI's test holds `ByFileLaw` to: a law joins it on the latest 50 merges, run by file at least once where main passed it before the merge and with no verdict that differs there; a difference where main already failed the law is kept and does not count. Heavy: two runs of the laws for each merge, about four hours for 50 on the workstation guest."
+  ),
+  example({ words: "--write", does: "Compares the 50 latest merges and keeps the counts" })
 )
 /**
  * Runs every package task of `check:ci` and no root law; accepts turbo's flags after `--`.
@@ -239,9 +297,9 @@ export const checkPackagesCommand = Command.make(
 ).pipe(
   Command.withShortDescription("Run the package tasks of check:ci through turbo, and no law"),
   Command.withDescription(
-    "Run the package tasks of `bun run beep check run --tier ci` through turbo, and no root law: what CI's `rest` job runs, without the catalog's screens. With `check laws` it is the whole of `check:ci` (`test/CheckPackages.test.ts`)."
+    "Run the package tasks of `bun run beep check run --tier ci` through turbo, and no root law: what CI's two package-check partitions run, without the catalog's screens. With `check laws` it is the whole of `check:ci` (`test/CheckPackages.test.ts`)."
   ),
-  example({ does: "The package tasks, as CI's rest job runs them" })
+  example({ does: "The CI tier's package tasks in every workspace, without the laws or the partition filters" })
 )
 /**
  * Sets today's profile beside how each job ended on every merged pull request.
@@ -389,6 +447,7 @@ export const checkCommand = Command.make("check").pipe(
     checkReplayCommand,
     checkLawsCommand,
     checkLedgerLawsCommand,
+    checkByFileCommand,
     checkPackagesCommand,
     checkTypesCommand,
     checkProofsCommand,

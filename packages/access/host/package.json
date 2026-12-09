@@ -33,12 +33,14 @@
     "./KeyRules": "./src/KeyRules.config.ts",
     "./ApiKeyItems": "./src/ApiKeyItems.adapter.ts",
     "./McpRegistration": "./src/McpRegistration.config.ts",
+    "./DeviceGrant": "./src/DeviceGrant.config.ts",
     "./McpItems": "./src/McpItems.http.ts",
     "./AuthReference": "./src/AuthReference.config.ts",
     "./TestAccounts": "./src/TestAccounts.config.ts",
     "./Account.table": "./src/Account.table.ts",
     "./Activity.table": "./src/Activity.table.ts",
     "./Apikey.table": "./src/Apikey.table.ts",
+    "./DeviceCode.table": "./src/DeviceCode.table.ts",
     "./Invitation.table": "./src/Invitation.table.ts",
     "./Jwks.table": "./src/Jwks.table.ts",
     "./Member.table": "./src/Member.table.ts",
@@ -69,7 +71,9 @@
     "./AccountRecovery": "./src/AccountRecovery.config.ts",
     "./Authenticator": "./src/Authenticator.config.ts",
     "./Passkey": "./src/Passkey.config.ts",
-    "./SocialSignIn": "./src/SocialSignIn.config.ts"
+    "./SocialSignIn": "./src/SocialSignIn.config.ts",
+    "./Sso": "./src/Sso.config.ts",
+    "./SsoSession": "./src/SsoSession.config.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.test.json",
@@ -97,6 +101,7 @@
     "@better-auth/oauth-provider": "catalog:",
     "@better-auth/passkey": "catalog:",
     "@better-auth/scim": "catalog:",
+    "@better-auth/sso": "catalog:",
     "@cloudflare/workers-types": "catalog:",
     "@effect/sql-d1": "catalog:",
     "@inventory/access-contract": "workspace:*",
@@ -110,8 +115,10 @@
   "devDependencies": {
     "@better-auth/utils": "0.5.3",
     "@effect/vitest": "catalog:",
+    "@peculiar/x509": "1.14.3",
     "@types/node": "catalog:",
     "@types/pg": "catalog:",
+    "samlify": "2.13.1",
     "vitest": "catalog:"
   },
   "beep": {

@@ -12,7 +12,7 @@ import * as Digest from "effect/crypto/Digest"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { SafeFixes } from "../src/commands/Fix/SafeFixes.service.ts"
-import { checkEffectProjects } from "../src/commands/Laws/EffectProjects.check.ts"
+import { PluginOverrides, checkEffectProjects } from "../src/commands/Laws/EffectProjects.check.ts"
 import { lintFix } from "../src/commands/Lint/LintFix.task.ts"
 import { noCheck } from "../src/commands/Scratch/ScratchDirectives.rules.ts"
 import { diagnosticDirective } from "../src/commands/Scratch/ScratchTemplates.data.ts"
@@ -229,4 +229,46 @@ describe("Effect project coverage", () => {
       changeProfile: patch
     }).pipe(inRepository)
   )
+})
+
+describe("the shared profile's two overrides", () => {
+  const fixture = "packages/tooling/tool/app-map/src/Playwright.fixture.ts"
+  const exact = { include: [fixture], options: { diagnosticSeverity: { missingPipeableSignature: "off" } } }
+  const specs = {
+    include: ["packages/tooling/tool/app-map/targets/specs/**/*"],
+    options: { diagnosticSeverity: { asyncFunction: "off" } }
+  }
+  const decoded = (overrides: unknown) => Result.isSuccess(PluginOverrides.decodeStrict(overrides))
+
+  it("passes the two entries exactly as written", () => {
+    expect(decoded([exact, specs])).toBe(true)
+  })
+
+  it("refuses the specs' override widened, a missing one and a third", () => {
+    expect([
+      decoded([exact, { ...specs, include: ["packages/tooling/tool/app-map/**"] }]),
+      decoded([exact, { ...specs, options: { diagnosticSeverity: { asyncFunction: "off", floatingEffect: "off" } } }]),
+      decoded([exact]),
+      decoded([specs]),
+      decoded([specs, exact]),
+      decoded([exact, specs, specs])
+    ]).toEqual([false, false, false, false, false, false])
+  })
+
+  it("refuses a second rule turned off, an extra option key, a second include and a second override", () => {
+    expect([
+      decoded([
+        {
+          ...exact,
+          options: { diagnosticSeverity: { missingPipeableSignature: "off", missedPipeableOpportunity: "off" } }
+        },
+        specs
+      ]),
+      decoded([{ ...exact, options: { ...exact.options, pipeableMinArgCount: 3 } }, specs]),
+      decoded([{ ...exact, include: [fixture, "packages/tooling/tool/app-map/src/Record.command.ts"] }, specs]),
+      decoded([{ ...exact, exclude: [] }, specs]),
+      decoded([exact, exact]),
+      decoded([])
+    ]).toEqual([false, false, false, false, false, false])
+  })
 })

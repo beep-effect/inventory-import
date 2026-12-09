@@ -8,6 +8,8 @@ RuntimeDirectory=inventory-import-agent-display
 RuntimeDirectoryMode=0700
 UMask=0077
 Environment=DISPLAY=:97
+# The hidden display app-map's owned browser opens on (map capture, map record); their shells set it too.
+Environment=APP_MAP_HIDDEN_DISPLAY=:97
 Environment=XAUTHORITY=%t/inventory-import-agent-display/Xauthority
 ExecStartPre=/usr/bin/test ! -S /tmp/.X11-unix/X97
 ExecStartPre=/usr/bin/touch ${XAUTHORITY}

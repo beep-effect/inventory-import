@@ -5,9 +5,9 @@
 
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
-import * as FileSystem from "effect/FileSystem"
+import type * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
-import * as Path from "effect/Path"
+import type * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import type * as S from "effect/Schema"
 import * as Stdio from "effect/Stdio"
@@ -24,13 +24,15 @@ import { componentsCommand } from "./Components.command.ts"
 import { introspectCommand } from "./Introspect.command.ts"
 import { readManifestInput } from "./ManifestInput.task.ts"
 import { operationsCommand } from "./Operations.command.ts"
+import { recordCommand } from "./Record.command.ts"
 import type { ScrubHit } from "./Scrub.schema.ts"
 import { CaptureInput } from "./Scrub.schema.ts"
 import { scrub } from "./Scrub.task.ts"
 import { shapesCommand } from "./Shapes.command.ts"
 import { stackCommand } from "./Stack.command.ts"
 import { routesCommand, stateCommand } from "./State.command.ts"
-import { Target } from "./Target.schema.ts"
+import { readTarget } from "./TargetFile.task.ts"
+import { testCommand } from "./Test.command.ts"
 import { queryCommand, validateCommand } from "./Validate.command.ts"
 
 const door = "bun run beep map"
@@ -53,16 +55,13 @@ const scrubCommand = Command.make(
     string | S.SchemaError | PlatformError.PlatformError | ScrubHit,
     FileSystem.FileSystem | Path.Path | Stdio.Stdio
   > {
-    const fs = yield* FileSystem.FileSystem
-    const file = yield* fs.readFileString(target)
-    const policy = yield* Target.FromJson.decodeEffect(file).pipe(Effect.mapError(() => "Invalid target file"))
+    const { target: policy, targetDirectory } = yield* readTarget(target)
     const stdio = yield* Stdio.Stdio
     const text = yield* stdio.stdin.pipe(Stream.decodeText(), Stream.mkString)
-    const paths = yield* Path.Path
     const input = O.isSome(manifest)
       ? yield* readManifestInput({
           target: policy,
-          targetDirectory: paths.dirname(paths.resolve(target)),
+          targetDirectory,
           manifestPath: manifest.value,
           inventory: text
         })
@@ -94,11 +93,13 @@ export const mapCommand = Command.make("map").pipe(
     introspectCommand,
     operationsCommand,
     queryCommand,
+    recordCommand,
     routesCommand,
     scrubCommand,
     shapesCommand,
     stackCommand,
     stateCommand,
+    testCommand,
     validateCommand,
     helpTreeCommand({ root: (): Command.Command.Any => mapCommand, door })
   ])

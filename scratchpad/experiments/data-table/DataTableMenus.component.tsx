@@ -305,10 +305,17 @@ const operand: {
   Result.getSuccess(operandOf(column, String(value)))
 )
 
-const RangeSlider = (props: { readonly table: MenuBinding; readonly column: MenuColumn }) => {
-  const query = useAtomValue(props.table.query)
-  const setQuery = useAtomSet(props.table.query)
-  const property = PropertyApiName.make(props.column.property.name)
+// The table's query as a range filter of one column reads and sets it, and the property the column holds.
+const useColumnQuery = (props: RangeProps) => ({
+  query: useAtomValue(props.table.query),
+  setQuery: useAtomSet(props.table.query),
+  property: PropertyApiName.make(props.column.property.name)
+})
+
+type RangeProps = { readonly table: MenuBinding; readonly column: MenuColumn }
+
+const RangeSlider = (props: RangeProps) => {
+  const { query, setQuery, property } = useColumnQuery(props)
   const bounds = boundsOf(useFacets(props.table), property).pipe(
     O.flatMap((facet) => O.flatMap(facet.min, (min) => O.map(facet.max, (max) => [Number(min), Number(max)] as const)))
   )
@@ -327,10 +334,8 @@ const RangeSlider = (props: { readonly table: MenuBinding; readonly column: Menu
   )
 }
 
-const RangeCalendar = (props: { readonly table: MenuBinding; readonly column: MenuColumn }) => {
-  const query = useAtomValue(props.table.query)
-  const setQuery = useAtomSet(props.table.query)
-  const property = PropertyApiName.make(props.column.property.name)
+const RangeCalendar = (props: RangeProps) => {
+  const { query, setQuery, property } = useColumnQuery(props)
   // A column of instants takes its days as the filter menu writes them there: from a day's start to the next's.
   const instants = holdsInstants(props.column)
   return (

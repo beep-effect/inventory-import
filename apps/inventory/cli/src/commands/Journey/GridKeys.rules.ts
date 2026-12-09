@@ -188,7 +188,7 @@ export const typedAt = (delay: Duration.Duration): ReadonlyArray<Typed> =>
   )
 
 /** What the list showed for a cell, as `null` reads when it showed nothing. */
-const shown = (after: O.Option<string>): string => O.match(after, { onNone: () => "null", onSome: (text) => text })
+const shown = (after: O.Option<string>): string => O.getOrElse(after, () => "null")
 
 /**
  * The line printed for a cell typed on: whether it holds exactly what it must, the pause, the case, the column and what

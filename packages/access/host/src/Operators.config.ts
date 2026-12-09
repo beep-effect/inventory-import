@@ -16,6 +16,7 @@ import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import type { InternalAdapter } from "@better-auth/core"
 import type { BetterAuthPlugin, DBAdapter, Session, User } from "better-auth"
 import {
   APIError,
@@ -128,29 +129,52 @@ const requireOperator = Effect.fn("Operators.require")(function* (input: {
   return session
 })
 
-interface ActivityLine {
+/** One operator action on one account, and when it happened. */
+interface OperatorAction {
   readonly action: string
-  readonly memberId: string
-  readonly memberName: string
-  readonly operatorId: string
-  readonly operatorName: string
-}
-
-/** Where an activity line is written, and when it happened. */
-interface ActivityWrite {
-  readonly create: DBAdapter["create"]
+  readonly actor: OperatorSession
+  readonly member: { readonly id: string; readonly name: string }
   readonly createdAt: Date
 }
 
+/** The request an operator endpoint answers: where its activity line is written. */
+interface ActivityContext {
+  readonly context: { readonly adapter: { readonly create: DBAdapter["create"] } }
+}
+
 const record: {
-  (write: ActivityWrite): (line: ActivityLine) => Effect.Effect<unknown, APIError>
-  (line: ActivityLine, write: ActivityWrite): Effect.Effect<unknown, APIError>
-} = dual(2, (line: ActivityLine, write: ActivityWrite): Effect.Effect<unknown, APIError> =>
+  (act: OperatorAction): (ctx: ActivityContext) => Effect.Effect<unknown, APIError>
+  (ctx: ActivityContext, act: OperatorAction): Effect.Effect<unknown, APIError>
+} = dual(2, (ctx: ActivityContext, act: OperatorAction): Effect.Effect<unknown, APIError> =>
   Effect.tryPromise({
-    try: () => write.create({ model: "operatorActivity", data: { ...line, createdAt: write.createdAt } }),
+    try: () =>
+      ctx.context.adapter.create({
+        model: "operatorActivity",
+        data: {
+          action: act.action,
+          memberId: act.member.id,
+          memberName: act.member.name,
+          operatorId: act.actor.user.id,
+          operatorName: act.actor.user.name,
+          createdAt: act.createdAt
+        }
+      }),
     catch: kept
   })
 )
+
+/** A request naming the account an operator acts on. */
+interface TargetRequest {
+  readonly body: { readonly userId: string }
+  readonly context: { readonly internalAdapter: Pick<InternalAdapter, "findUserById"> }
+}
+
+/** The account a request's `userId` names, or a not-found refusal. */
+const targetOf = (ctx: TargetRequest): Effect.Effect<User, APIError> =>
+  Effect.tryPromise({
+    try: () => ctx.context.internalAdapter.findUserById(ctx.body.userId),
+    catch: kept
+  }).pipe(Effect.map(O.fromNullishOr), Effect.flatMap(accountOf))
 
 const userBody = S.toStandardSchemaV1(
   S.Struct({
@@ -183,10 +207,7 @@ export const accountOperators = (input: { readonly operators: ReadonlyArray<stri
         return yield* Effect.fail(
           APIError.from("BAD_REQUEST", { code: "OPERATOR_FORBIDDEN", message: "You cannot ban your own account." })
         )
-      const target = yield* Effect.tryPromise({
-        try: () => ctx.context.internalAdapter.findUserById(ctx.body.userId),
-        catch: kept
-      }).pipe(Effect.map(O.fromNullishOr), Effect.flatMap(accountOf))
+      const target = yield* targetOf(ctx)
       const user = yield* Effect.tryPromise({
         try: () =>
           ctx.context.internalAdapter.updateUser(ctx.body.userId, {
@@ -201,16 +222,7 @@ export const accountOperators = (input: { readonly operators: ReadonlyArray<stri
         try: () => ctx.context.internalAdapter.deleteUserSessions(ctx.body.userId),
         catch: kept
       })
-      yield* record(
-        {
-          action: "Banned",
-          memberId: target.id,
-          memberName: target.name,
-          operatorId: actor.user.id,
-          operatorName: actor.user.name
-        },
-        { create: ctx.context.adapter.create, createdAt }
-      )
+      yield* record(ctx, { action: "Banned", actor, member: target, createdAt })
       return { user }
     }, hook)
   )
@@ -220,10 +232,7 @@ export const accountOperators = (input: { readonly operators: ReadonlyArray<stri
     Effect.fn("Operators.unbanUser")(function* (ctx): Effect.fn.Return<{ readonly user: User }, APIError> {
       const actor = yield* requireOperator({ operators, ctx })
       const { createdAt } = yield* clock()
-      const target = yield* Effect.tryPromise({
-        try: () => ctx.context.internalAdapter.findUserById(ctx.body.userId),
-        catch: kept
-      }).pipe(Effect.map(O.fromNullishOr), Effect.flatMap(accountOf))
+      const target = yield* targetOf(ctx)
       const user = yield* Effect.tryPromise({
         try: () =>
           ctx.context.internalAdapter.updateUser(ctx.body.userId, {
@@ -234,16 +243,7 @@ export const accountOperators = (input: { readonly operators: ReadonlyArray<stri
           }),
         catch: kept
       })
-      yield* record(
-        {
-          action: "Unbanned",
-          memberId: target.id,
-          memberName: target.name,
-          operatorId: actor.user.id,
-          operatorName: actor.user.name
-        },
-        { create: ctx.context.adapter.create, createdAt }
-      )
+      yield* record(ctx, { action: "Unbanned", actor, member: target, createdAt })
       return { user }
     }, hook)
   )
@@ -255,24 +255,12 @@ export const accountOperators = (input: { readonly operators: ReadonlyArray<stri
     ): Effect.fn.Return<{ readonly success: boolean }, APIError> {
       const actor = yield* requireOperator({ operators, ctx })
       const { createdAt } = yield* clock()
-      const target = yield* Effect.tryPromise({
-        try: () => ctx.context.internalAdapter.findUserById(ctx.body.userId),
-        catch: kept
-      }).pipe(Effect.map(O.fromNullishOr), Effect.flatMap(accountOf))
+      const target = yield* targetOf(ctx)
       yield* Effect.tryPromise({
         try: () => ctx.context.internalAdapter.deleteUserSessions(ctx.body.userId),
         catch: kept
       })
-      yield* record(
-        {
-          action: "EndedSessions",
-          memberId: target.id,
-          memberName: target.name,
-          operatorId: actor.user.id,
-          operatorName: actor.user.name
-        },
-        { create: ctx.context.adapter.create, createdAt }
-      )
+      yield* record(ctx, { action: "EndedSessions", actor, member: target, createdAt })
       return { success: true }
     }, hook)
   )
@@ -293,17 +281,7 @@ export const accountOperators = (input: { readonly operators: ReadonlyArray<stri
         try: () => ctx.context.internalAdapter.deleteSession(token),
         catch: kept
       })
-      if (O.isSome(found))
-        yield* record(
-          {
-            action: "EndedSession",
-            memberId: found.value.user.id,
-            memberName: found.value.user.name,
-            operatorId: actor.user.id,
-            operatorName: actor.user.name
-          },
-          { create: ctx.context.adapter.create, createdAt }
-        )
+      if (O.isSome(found)) yield* record(ctx, { action: "EndedSession", actor, member: found.value.user, createdAt })
       return { success: true }
     }, hook)
   )
@@ -317,10 +295,7 @@ export const accountOperators = (input: { readonly operators: ReadonlyArray<stri
       const { createdAt, expiresAt } = yield* clock()
       if (ctx.body.userId === actor.user.id)
         return yield* Effect.fail(refused("OPERATOR_FORBIDDEN", "You cannot sign in as your own account."))
-      const target = yield* Effect.tryPromise({
-        try: () => ctx.context.internalAdapter.findUserById(ctx.body.userId),
-        catch: kept
-      }).pipe(Effect.map(O.fromNullishOr), Effect.flatMap(accountOf))
+      const target = yield* targetOf(ctx)
       const created = yield* Effect.tryPromise({
         try: () =>
           ctx.context.internalAdapter.createSession(
@@ -356,16 +331,7 @@ export const accountOperators = (input: { readonly operators: ReadonlyArray<stri
         try: () => setSessionCookie(ctx, { session, user: target }, true),
         catch: kept
       })
-      yield* record(
-        {
-          action: "SignedInAs",
-          memberId: target.id,
-          memberName: target.name,
-          operatorId: actor.user.id,
-          operatorName: actor.user.name
-        },
-        { create: ctx.context.adapter.create, createdAt }
-      )
+      yield* record(ctx, { action: "SignedInAs", actor, member: target, createdAt })
       return { session, user: target }
     }, hook)
   )

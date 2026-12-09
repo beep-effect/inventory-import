@@ -63,6 +63,7 @@ import {
 } from "../src/commands/EffectIdioms/EffectModuleNeeds.data.ts"
 import type { IdiomIndexDrift } from "../src/commands/IdiomIndex/IdiomIndex.schema.ts"
 import { IdiomIndexDriftChange, IdiomIndexFile } from "../src/commands/IdiomIndex/IdiomIndex.schema.ts"
+import { failureMessage } from "./support/failures.ts"
 
 const STUB_EXPORTS = {
   ".": "./dist/index.js",
@@ -167,13 +168,7 @@ const writeStubRepository = Effect.fn(function* (root: string): Effect.fn.Return
 })
 
 const moduleView = (module: EffectInstalledModule): string =>
-  `${module.specifier} ${module.packageName}@${SemVer.format(module.version)} ${O.match(module.summary, { onNone: () => "-", onSome: (text) => text })}`
-
-const failureMessage = <A, R>(effect: Effect.Effect<A, { readonly message: string }, R>) =>
-  effect.pipe(
-    Effect.flip,
-    Effect.map((error) => error.message)
-  )
+  `${module.specifier} ${module.packageName}@${SemVer.format(module.version)} ${O.getOrElse(module.summary, () => "-")}`
 
 const driftView = (drift: IdiomIndexDrift): string =>
   `${drift.file} ${IdiomIndexDriftChange.idiomIndexDriftWords(drift.change)}`

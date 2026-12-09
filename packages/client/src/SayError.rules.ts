@@ -725,62 +725,57 @@ export const sayCause: {
   cause.pipe(failureOf, O.map(sayError(options)))
 )
 
+/** A failure said in two of the catalog's sentences: its title, then what to do. */
+const saidIn =
+  (words: { readonly title: FailureText; readonly sentence: FailureText }) =>
+  (reader: WordsShape): Said =>
+    said(reader.say(words.title, failures), reader.say(words.sentence, failures))
+
 // The words a request's failure is said in, today's for the app's own HTTP requests, and the same for a model's call.
-const unreached = (reader: WordsShape): Said =>
-  said(
-    reader.say(FailureText.cases.ConnectionTitle.make({}), failures),
-    reader.say(FailureText.cases.ConnectionRetry.make({}), failures)
-  )
+const unreached = saidIn({
+  title: FailureText.cases.ConnectionTitle.make({}),
+  sentence: FailureText.cases.ConnectionRetry.make({})
+})
 // A server error does not say whether the request was applied: a command can be stored and its answer lost on the way
 // back, and a second press is a new command. So the sentence never says "nothing was changed"; it says to look first.
-const serverFailure = (reader: WordsShape): Said =>
-  said(
-    reader.say(FailureText.cases.ServerTitle.make({}), failures),
-    reader.say(FailureText.cases.CheckBeforeRetry.make({}), failures)
-  )
+const serverFailure = saidIn({
+  title: FailureText.cases.ServerTitle.make({}),
+  sentence: FailureText.cases.CheckBeforeRetry.make({})
+})
 // A read or a write that waited for its view and ran out of time (`ConsistencyTimeout`): from a command it was stored
 // and only the view is behind, from a read nothing was sent, and the error does not say which. So the words are its
 // own and, as a server error's, never say to press again before looking.
-const behind = (reader: WordsShape): Said =>
-  said(
-    reader.say(FailureText.cases.BehindTitle.make({}), failures),
-    reader.say(FailureText.cases.WaitForRead.make({}), failures)
-  )
+const behind = saidIn({
+  title: FailureText.cases.BehindTitle.make({}),
+  sentence: FailureText.cases.WaitForRead.make({})
+})
 /**
  * The words for a chosen file the browser would not keep, as the Upload step shows them beside the file's name for
  * as long as they are true: the one wording, here and in `sayError`.
  */
-const fileNotKeptFor = (reader: WordsShape): Said =>
-  said(
-    reader.say(FailureText.cases.FileNotKeptTitle.make({}), failures),
-    reader.say(FailureText.cases.FinishHere.make({}), failures)
-  )
+const fileNotKeptFor = saidIn({
+  title: FailureText.cases.FileNotKeptTitle.make({}),
+  sentence: FailureText.cases.FinishHere.make({})
+})
 /**
  * The words for a chunk of the page's code that did not load (`ChunkNotLoaded`): after a deploy the page is older than
  * the server, and a reload carries on. Shown with a Reload button (`reloadAction`), which the
  * person presses: the page never reloads by itself, so nothing unsaved goes without a word.
  */
-const newerVersionFor = (reader: WordsShape): Said =>
-  said(
-    reader.say(FailureText.cases.ReloadTitle.make({}), failures),
-    reader.say(FailureText.cases.Reload.make({}), failures)
-  )
+const newerVersionFor = saidIn({
+  title: FailureText.cases.ReloadTitle.make({}),
+  sentence: FailureText.cases.Reload.make({})
+})
 // The chosen file changed on disk after it was chosen (`FileMoved`). Ask the person to choose it again.
-const fileMoved = (reader: WordsShape): Said =>
-  said(
-    reader.say(FailureText.cases.FileTitle.make({}), failures),
-    reader.say(FailureText.cases.ChooseAgain.make({}), failures)
-  )
-const tooMany = (reader: WordsShape): Said =>
-  said(
-    reader.say(FailureText.cases.TooManyTitle.make({}), failures),
-    reader.say(FailureText.cases.Wait.make({}), failures)
-  )
-const unreadable = (reader: WordsShape): Said =>
-  said(
-    reader.say(FailureText.cases.UnreadableTitle.make({}), failures),
-    reader.say(FailureText.cases.ReloadRetry.make({}), failures)
-  )
+const fileMoved = saidIn({
+  title: FailureText.cases.FileTitle.make({}),
+  sentence: FailureText.cases.ChooseAgain.make({})
+})
+const tooMany = saidIn({ title: FailureText.cases.TooManyTitle.make({}), sentence: FailureText.cases.Wait.make({}) })
+const unreadable = saidIn({
+  title: FailureText.cases.UnreadableTitle.make({}),
+  sentence: FailureText.cases.ReloadRetry.make({})
+})
 
 /**
  * English wording for an unavailable file on the Upload screen.

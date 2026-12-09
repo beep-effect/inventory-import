@@ -19,7 +19,7 @@ import { judgeGraphql } from "./Graphql.rules.ts"
 import { Decision, judgeRule, pass, refuse } from "./Guard.rules.ts"
 import type { GuardRequest } from "./Guard.schema.ts"
 import type { RecordList } from "./Target.schema.ts"
-import { Target } from "./Target.schema.ts"
+import { CallEffect, Target } from "./Target.schema.ts"
 
 const readJson = (body: string): unknown => {
   const decoded = JsonValue.FromJson.decodeOption(body)
@@ -102,7 +102,9 @@ const allowedOrigin = (ctx: RequestContext): boolean => reachable(ctx) && A.cont
 
 /**
  * Whether a request reaches one of the target's sign-in hosts while the person is still signing in. Such a request
- * passes by any method; once the landing check succeeds the host keeps only what its other entries allow.
+ * passes only as a read (`GET`, `HEAD` or `OPTIONS` with no body) or under one of the target's `SignIn` rules; every
+ * other method is held, listed or not. Once the landing check succeeds the host keeps only what its other entries
+ * allow.
  *
  * @category predicates
  */
@@ -224,20 +226,54 @@ export const matchHttpRule = ({
   return matches.length === 1 ? matches[0] : undefined
 }
 
-const httpWrite = ({ target, records, req, url, allowRecordWrite }: RequestContext): Decision => {
-  const match = matchHttpRule({ target, method: req.method, host: url.host, pathname: url.pathname })
-  if (match === undefined) return refuse("Unlisted HTTP request")
-  const body = req.body === undefined ? {} : readJson(req.body)
-  return P.isObject(body) && !A.isArray(body)
+/**
+ * The media type of a stream of JSON lines, which a call rule may carry when it names the route
+ *
+ * @category constants
+ */
+export const ndjsonType = "application/x-ndjson"
+
+// One JSON object a rule judges: the whole body, or one line of a stream of JSON lines.
+const judgeBody = ({
+  ctx,
+  match,
+  body
+}: {
+  readonly ctx: RequestContext
+  readonly match: Match
+  readonly body: unknown
+}) =>
+  P.isObject(body) && !A.isArray(body)
     ? judgeRule({
-        target,
-        records,
+        target: ctx.target,
+        records: ctx.records,
         rule: match.rule,
         args: { body, route: match.route },
         schemaIds: [],
-        allowRecordWrite
+        allowRecordWrite: ctx.allowRecordWrite,
+        writesHeld: ctx.req.writesHeld,
+        signingIn: ctx.req.signingIn
       })
     : refuse("Invalid HTTP body")
+
+type Match = NonNullable<ReturnType<typeof matchHttpRule>>
+
+// A stream of JSON lines passes only under a call rule that names its route, and only when every line passes it.
+const ndjsonWrite = ({ ctx, match }: { readonly ctx: RequestContext; readonly match: Match }): Decision => {
+  if (!Target.action.guards.Call(match.rule.action)) return refuse("Unsupported HTTP write")
+  const lines = A.filter(Str.split(ctx.req.body ?? "", "\n"), Str.isNonEmpty)
+  if (!A.isReadonlyArrayNonEmpty(lines)) return refuse("Invalid HTTP body")
+  return A.reduce(lines, pass, (decision: Decision, line) =>
+    Decision.guards.Pass(decision) ? judgeBody({ ctx, match, body: readJson(line) }) : decision
+  )
+}
+
+const httpWrite = ({ ctx, type }: { readonly ctx: RequestContext; readonly type: string }): Decision => {
+  const { target, req, url } = ctx
+  const match = matchHttpRule({ target, method: req.method, host: url.host, pathname: url.pathname })
+  if (match === undefined) return refuse("Unlisted HTTP request")
+  if (type === ndjsonType) return ndjsonWrite({ ctx, match })
+  return judgeBody({ ctx, match, body: req.body === undefined ? {} : readJson(req.body) })
 }
 
 // Writes reach the API host, or another host only where a rule names it.
@@ -245,14 +281,14 @@ const supportedWrite = ({ ctx, type }: { readonly ctx: RequestContext; readonly 
   (ctx.url.host === ctx.target.apiHost ||
     A.some(ctx.target.rules, ({ address }) => Target.address.guards.Http(address) && address.host === ctx.url.host)) &&
   Str.isEmpty(ctx.url.search) &&
-  (ctx.req.body === undefined || type === "application/json")
+  (ctx.req.body === undefined || type === "application/json" || type === ndjsonType)
 
 const judgeHttp = ({ ctx, type }: { readonly ctx: RequestContext; readonly type: string }): Decision => {
   const { req } = ctx
   if (ambiguousEndpoint(ctx) || req.socket) return refuse("Unrecognized endpoint")
   if (A.contains(["GET", "HEAD", "OPTIONS"], req.method) && req.body === undefined) return pass
   if (!supportedWrite({ ctx, type })) return refuse("Unsupported HTTP write")
-  return httpWrite(ctx)
+  return httpWrite({ ctx, type })
 }
 
 const requestMediaType = ({ req, url }: RequestContext): string | undefined => {
@@ -274,14 +310,73 @@ const judgeEndpoint = (ctx: RequestContext): Decision => {
   if (!graphqlPath(ctx)) return judgeHttp({ ctx, type })
   if (schema === undefined) return refuse("GraphQL schema unavailable")
   return judgeGraphql({
-    ctx: { target, records, schema, method: req.method, socket: req.socket, allowRecordWrite },
+    ctx: {
+      target,
+      records,
+      schema,
+      method: req.method,
+      socket: req.socket,
+      allowRecordWrite,
+      writesHeld: req.writesHeld,
+      signingIn: req.signingIn
+    },
     envelope: graphqlEnvelope({ ctx, type })
   })
 }
 
+/**
+ * The guard's reason for a request to a host the target does not list
+ *
+ * @category constants
+ */
+export const offTargetReason = "Origin is outside the target"
+
+/**
+ * The guard's reason for a request to a sign-in host, while the person signs in, that is neither a read nor one of
+ * the target's sign-in calls
+ *
+ * @category constants
+ */
+export const signInHostHeld =
+  "A sign-in host is sent reads and the target's sign-in calls only while the person signs in; this request is held"
+
+const signInCall = (rule: Target["rules"][number]): boolean =>
+  Target.action.guards.Call(rule.action) && CallEffect.is.SignIn(rule.action.effect)
+
+// While the person signs in, a sign-in host gets reads and the target's `SignIn` rules, and nothing else: an unlisted
+// call, a listed `Write` or `Read` call, and a socket are held.
+const judgeSignInHost = (ctx: RequestContext): Decision =>
+  O.getOrElse(signInHostAtOnce(ctx), () => {
+    const type = requestMediaType(ctx)
+    if (type === undefined) return refuse("Request override")
+    const match = signInCallOf({ ctx, type })
+    if (match === undefined) return refuse(signInHostHeld)
+    return judgeBody({ ctx, match, body: ctx.req.body === undefined ? {} : readJson(ctx.req.body) })
+  })
+
+// What a sign-in host's request is before its type is read: refused off the target or as a socket, passed as a read
+// with no body.
+const signInHostAtOnce = (ctx: RequestContext): O.Option<Decision> => {
+  const { req } = ctx
+  if (!reachable(ctx)) return O.some(refuse(offTargetReason))
+  if (req.socket) return O.some(refuse(signInHostHeld))
+  return A.contains(["GET", "HEAD", "OPTIONS"], req.method) && req.body === undefined ? O.some(pass) : O.none()
+}
+
+// The target's sign-in rule a request matches, sent as JSON with no query; none for any other request.
+const signInCallOf = (input: {
+  readonly ctx: RequestContext
+  readonly type: string
+}): ReturnType<typeof matchHttpRule> => {
+  const { req, target, url } = input.ctx
+  const match = matchHttpRule({ target, method: req.method, host: url.host, pathname: url.pathname })
+  const sentAsCall = Str.isEmpty(url.search) && input.type === "application/json"
+  return match !== undefined && sentAsCall && signInCall(match.rule) ? match : undefined
+}
+
 const decide = (ctx: RequestContext): Decision => {
-  if (signingInAt(ctx.target, ctx.req, ctx.url)) return reachable(ctx) ? pass : refuse("Origin is outside the target")
-  if (!allowedOrigin(ctx)) return refuse("Origin is outside the target")
+  if (signingInAt(ctx.target, ctx.req, ctx.url)) return judgeSignInHost(ctx)
+  if (!allowedOrigin(ctx)) return refuse(offTargetReason)
   if (deniedPath(ctx)) return refuse("Denied path")
   return judgeEndpoint(ctx)
 }
