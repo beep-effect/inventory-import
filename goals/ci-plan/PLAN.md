@@ -145,3 +145,11 @@ One afternoon read job by job is in [report 01](../../explorations/ci-sharding/r
 - 2026-12-09. Step 1b's remainder is #1452: the cache keeps every attempt of a completed run, and the census counts
   the window's runs with one call and refuses a listing that alone would pass its allowance, the counting call
   taken from the allowance too. 1b is marked done when it has merged.
+- 2026-12-09. Step 4's table cut is built on branch `ci-plan/cuts`. Two single tasks stay over the ceiling, which
+  no table can split, and a pull request's search of the model never replays; both went to the orchestrating
+  session, to which Benjamin delegated the night's decisions:
+  [each of the two tasks is split into named tasks over disjoint sets of test files](../../explorations/ci-sharding/decisions/2026-12-09-a-task-over-the-ceiling-is-split-by-sets-of-files.md),
+  and [a pull request runs the full search](../../explorations/ci-sharding/decisions/2026-12-09-a-pull-request-runs-the-full-search-of-the-model.md),
+  which supersedes ci-speed's step 17. The lane's times (549 s, 730 to 770 s, about 40 s saved by the short search)
+  are its reading of hosted logs, not checked again; they are measured after the change lands.
+
