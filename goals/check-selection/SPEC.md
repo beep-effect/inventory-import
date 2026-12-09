@@ -65,7 +65,7 @@ table are ci-plan's steps 1 to 3, and nothing here builds them again.
 
 ## Acceptance
 
-- [ ] The "before" week is written in PLAN from `bun run beep ci census`, with the counts added to it: time to both
+- [x] The "before" week is written in PLAN from `bun run beep ci census`, with the counts added to it: time to both
       gates by class (median and p90), billed job-minutes and runs started for each merged pull request.
 - [ ] The nightly run forces every task on `main`. A night made red on purpose shows the gate refusing
       `bun run beep pr merge` and the issue naming the check and the merges since the last green night.
@@ -74,9 +74,9 @@ table are ci-plan's steps 1 to 3, and nothing here builds them again.
       during it shows one runner used, read from the run.
 - [ ] A pull request whose planned job never reports is red on its gate; one whose unplanned job is absent is green.
 - [ ] A pull request carries its marks from the plan.
-- [ ] Every law task names its inputs or is listed by name as reading everything; `bun run check` refuses a law
+- [x] Every law task names its inputs or is listed by name as reading everything; `bun run check` refuses a law
       task with neither.
-- [ ] Each law run by file is listed with its both-ways comparison over history, and the count of differing
+- [x] Each law run by file is listed with its both-ways comparison over history, and the count of differing
       verdicts is 0.
 - [ ] A pull request that changes one file under `goals/` ends in under 3 minutes with both gates green.
 - [ ] A pull request that changes one `package.json` runs that workspace and what depends on it, not everything;

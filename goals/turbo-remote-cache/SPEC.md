@@ -2,7 +2,7 @@
 type: Goal
 title: Turbo's remote cache for every agent, worktree and machine
 description: One `beep cache enroll` per machine, a write token per machine and a runner that decides each run's cache, so every worktree on the four enrolled machines reads and writes the shared turbo cache.
-status: active
+status: done
 from: explorations/turbo-remote-cache
 ---
 
@@ -29,14 +29,14 @@ An agent in a fresh worktree on DankStation, beep-worker, dankserver or tbk-work
 
 ## Acceptance
 
-- [ ] The rule that decides a run's cache is tested as a matrix: CI, a caller's `--cache=`, `--force` and `--no-cache`, a checkout's `.env`, the machine's file, neither, a token that cannot be read, Node off the pin, Bun off the pin, and the local folder named or not.
-- [ ] `bun run beep cache enroll` refuses a token that is not an `op://` reference and writes nothing then.
-- [ ] In a fresh worktree on each of the four machines, with no `.env`, `bun run beep cache status` says the remote cache is read and written, or on a machine off the pins that it is read only, naming the version that differs.
-- [ ] `bun run beep cache probe` stores and reads back on each of the four machines with that machine's own token.
-- [ ] On tbk-worker, a task run in one worktree is replayed from the remote cache in another whose local folder is empty.
-- [ ] A task run in a worktree is "cached" in the log of that commit's pull-request CI.
-- [ ] A token reference that does not resolve gives a run on the local cache and one line that says why, seen once.
-- [ ] DankStation's primary `.env` holds no `TURBO_TOKEN`, and `cache probe` passes there.
+- [x] The rule that decides a run's cache is tested as a matrix: CI, a caller's `--cache=`, `--force` and `--no-cache`, a checkout's `.env`, the machine's file, neither, a token that cannot be read, Node off the pin, Bun off the pin, and the local folder named or not.
+- [x] `bun run beep cache enroll` refuses a token that is not an `op://` reference and writes nothing then.
+- [x] In a fresh worktree on each of the four machines, with no `.env`, `bun run beep cache status` says the remote cache is read and written, or on a machine off the pins that it is read only, naming the version that differs.
+- [x] `bun run beep cache probe` stores and reads back on each of the four machines with that machine's own token.
+- [x] On tbk-worker, a task run in one worktree is replayed from the remote cache in another whose local folder is empty.
+- [x] A task run in a worktree is "cached" in the log of that commit's pull-request CI.
+- [x] A token reference that does not resolve gives a run on the local cache and one line that says why, seen once.
+- [x] DankStation's primary `.env` holds no `TURBO_TOKEN`, and `cache probe` passes there.
 
 ## Decisions
 

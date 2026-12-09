@@ -13,6 +13,7 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as Struct from "effect/Struct"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
@@ -111,7 +112,7 @@ describe("laws module-folders, one path", () => {
   })
 
   it("names the longest listed module a stem starts with", () => {
-    const pkg = ModulePackage.make({ ...catalogWeb, modules: ["Item", "Items"] })
+    const pkg = ModulePackage.make(Struct.assign(catalogWeb, { modules: ["Item", "Items"] }))
     expect(placed(pkg)("packages/catalog/web/src/ItemsPage.screen.tsx")).toBe(
       "Root to packages/catalog/web/src/Items/ItemsPage.screen.tsx"
     )
@@ -129,7 +130,7 @@ describe("laws module-folders, one path", () => {
     ])
     expect(at("App.component.tsx")).toBe(`Root ${choose}`)
     // The review region has no context, so nothing sits at its root.
-    const review = ModulePackage.make({ ...catalogWeb, dir: "packages/review/", rootStems: [] })
+    const review = ModulePackage.make(Struct.assign(catalogWeb, { dir: "packages/review/", rootStems: [] }))
     expect(placed(review)("packages/catalog/web/src/Catalog.runtime.ts")).toBe(`Root ${choose}`)
   })
 
@@ -179,7 +180,9 @@ describe("laws module-folders, one path", () => {
   })
 
   it("refuses a list whose names are no folders, that names one twice, or that names a module with no file", () => {
-    const pkg = ModulePackage.make({ ...catalogWeb, modules: ["Notices", "Notices", "values", "a/b", "Upload"] })
+    const pkg = ModulePackage.make(
+      Struct.assign(catalogWeb, { modules: ["Notices", "Notices", "values", "a/b", "Upload"] })
+    )
     expect(listFaults(pkg, ["packages/catalog/web/src/Notices/Notices.rules.ts"])).toEqual([
       'lists the module "Notices" twice: write it once',
       'lists "values" as a module, which is no folder name of its own (one name, no slash or dot, never values or internal): write the module\'s folder name',

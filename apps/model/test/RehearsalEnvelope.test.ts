@@ -143,8 +143,10 @@ it.effect(
     const { source, scope } = fixture()
     const circular: Array<unknown> = []
     circular.push(circular)
+    const holed: Array<unknown> = []
+    holed.length = 1
     const repeated = { x: 1 }
-    for (const value of [HashMap.make(["x", 1]), new Uint8Array([1]), new Array(1), circular, [repeated, repeated]]) {
+    for (const value of [HashMap.make(["x", 1]), new Uint8Array([1]), holed, circular, [repeated, repeated]]) {
       Result.match(encodeRehearsalSnapshot(value), {
         onSuccess: () => fail("expected the value to be refused"),
         onFailure: (refusal) => expect(refusal.message).toContain("cannot preserve")

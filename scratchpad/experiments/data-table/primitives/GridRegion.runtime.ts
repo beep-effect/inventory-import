@@ -16,6 +16,7 @@ import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
@@ -383,9 +384,12 @@ export const gridRegion: {
     (region: HTMLElement, cell: GridCell): void
   } = dual(2, (region: HTMLElement, cell: GridCell): void => {
     if (O.isSome(targetOf(region, cell))) {
-      update((now) => GridState.make({ ...now, pending: O.none() }))
+      update((now) => GridState.make(Struct.assign(now, { pending: O.none() })))
       focusCell(region, cell)
-    } else update((now) => GridState.make({ ...now, pending: O.some({ cell, until: performance.now() + pendingFor }) }))
+    } else
+      update((now) =>
+        GridState.make(Struct.assign(now, { pending: O.some({ cell, until: performance.now() + pendingFor }) }))
+      )
   })
   // A pending cell now drawn is focused; one not drawn yet keeps the stop where the key set it (the drawn rows do not
   // hold its line yet, so settling now would move the stop off it), until it is given up.
@@ -394,12 +398,12 @@ export const gridRegion: {
       onNone: () => false,
       onSome: ({ cell, until }) => {
         if (O.isSome(targetOf(region, cell))) {
-          update((now) => GridState.make({ ...now, pending: O.none() }))
+          update((now) => GridState.make(Struct.assign(now, { pending: O.none() })))
           focusCell(region, cell)
           return false
         }
         if (performance.now() < until) return true
-        update((now) => GridState.make({ ...now, pending: O.none() }))
+        update((now) => GridState.make(Struct.assign(now, { pending: O.none() })))
         return false
       }
     })
@@ -413,7 +417,8 @@ export const gridRegion: {
           reveal(region, target)
         }
       })
-      if (!sameFocus(now.stop, next)) update((current) => GridState.make({ ...current, stop: O.some(next) }))
+      if (!sameFocus(now.stop, next))
+        update((current) => GridState.make(Struct.assign(current, { stop: O.some(next) })))
     })
   return {
     stopLine: Atom.map(state, (now) => O.map(now.stop, (stop) => stop.cell.line)).pipe(
@@ -454,7 +459,7 @@ export const gridRegion: {
                   event.preventDefault()
                   // The stop first, so focus on a group's button keeps the column the key came from.
                   const next = settle(outline, O.some(GridFocus.make({ cell, line: 0, column: 0 })))
-                  update((now) => GridState.make({ ...now, stop: O.some(next) }))
+                  update((now) => GridState.make(Struct.assign(now, { stop: O.some(next) })))
                   focusDrawn(region, cell)
                 },
                 Open: ({ line }) => {
@@ -509,7 +514,7 @@ export const gridRegion: {
         ),
         O.match({
           // Focus in a menu opened from a cell (drawn outside the region): the grid still holds it.
-          onNone: () => update((now) => GridState.make({ ...now, holding: true })),
+          onNone: () => update((now) => GridState.make(Struct.assign(now, { holding: true }))),
           onSome: (focus) => {
             O.map(edit, (found) => found.focusLine(O.some(focus.cell.line)))
             take(region, focus)
@@ -524,7 +529,7 @@ export const gridRegion: {
       if (P.isNotNull(next)) {
         // To another cell the focus listener follows; elsewhere the grid lets go (a menu's focus takes it back).
         if (!event.currentTarget.contains(next)) {
-          update((now) => GridState.make({ ...now, holding: false, pending: O.none() }))
+          update((now) => GridState.make(Struct.assign(now, { holding: false, pending: O.none() })))
           if (!(next instanceof Element && P.isNotNull(next.closest("[data-cell-editor]"))))
             O.map(edit, (found) => found.focusLine(O.none()))
         }
@@ -534,7 +539,7 @@ export const gridRegion: {
       // focus (focus is still on the cell), or a click on nothing let it go.
       requestAnimationFrame(() => {
         if (left.isConnected && isLost()) {
-          update((now) => GridState.make({ ...now, holding: false }))
+          update((now) => GridState.make(Struct.assign(now, { holding: false })))
           O.map(edit, (found) => found.focusLine(O.none()))
         }
       })

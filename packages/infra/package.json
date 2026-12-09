@@ -33,16 +33,16 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@alchemy.run/1password": "2.0.0-beta.88-480c28e",
-    "@alchemy.run/cloudflare": "2.0.0-beta.88-480c28e",
-    "@alchemy.run/domain": "2.0.0-beta.88-480c28e",
-    "@alchemy.run/github": "2.0.0-beta.88-480c28e",
-    "@alchemy.run/neon": "2.0.0-beta.88-480c28e",
+    "@alchemy.run/1password": "2.0.0-beta.88-bd9d55b",
+    "@alchemy.run/cloudflare": "2.0.0-beta.88-bd9d55b",
+    "@alchemy.run/domain": "2.0.0-beta.88-bd9d55b",
+    "@alchemy.run/github": "2.0.0-beta.88-bd9d55b",
+    "@alchemy.run/neon": "2.0.0-beta.88-bd9d55b",
     "@beep/identity": "workspace:*",
     "@beep/schema": "workspace:*",
     "@beep/utils": "workspace:*",
     "@inventory/model-app": "workspace:*",
-    "alchemy": "2.0.0-beta.88-480c28e",
+    "alchemy": "2.0.0-beta.88-bd9d55b",
     "effect": "catalog:"
   },
   "devDependencies": {

@@ -4,9 +4,10 @@ import * as O from "effect/Option"
 import { englishUnitedKingdom } from "@beep/locale/Formatters"
 import { readerTags } from "@beep/locale/LocaleTag"
 
+import { formatFilterDate } from "@inventory/ui/components/data-table/data-table-utils"
+
 import {
   dateOfDay,
-  dayOfDate,
   daysLabel,
   facetedRange,
   getRangeFilterBounds,
@@ -58,7 +59,7 @@ describe("the slider's rules", () => {
 describe("days on the calendar", () => {
   it("gives the calendar local midnight of a day, and reads the day back", () => {
     const date = O.getOrThrow(dateOfDay("2024-01-03"))
-    expect([date.getFullYear(), date.getMonth(), date.getDate(), date.getHours(), dayOfDate(date)]).toEqual([
+    expect([date.getFullYear(), date.getMonth(), date.getDate(), date.getHours(), formatFilterDate(date)]).toEqual([
       2024,
       0,
       3,

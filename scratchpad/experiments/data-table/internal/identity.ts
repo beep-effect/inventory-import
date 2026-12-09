@@ -1,5 +1,5 @@
 /**
- * The identity composer for the data-table experiment, made with the scratchpad's `package.json` name.
+ * The identity composer for the data table experiment, made with the scratchpad's `package.json` name.
  *
  * @packageDocumentation
  */

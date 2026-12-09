@@ -32,6 +32,7 @@ import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
+import * as Struct from "effect/Struct"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils"
@@ -1087,17 +1088,19 @@ const keepApiRules = (api: DocApiFields): DocApiFields => {
     id: apiIdOf(api),
     form,
     overloads: dual
-      ? A.map(api.overloads, (overload, index) => ({
-          ...overload,
-          index,
-          form: index % 2 === 0 ? "DataLast" : "DataFirst"
-        }))
+      ? A.map(api.overloads, (overload, index) =>
+          Struct.assign(overload, {
+            index,
+            form: index % 2 === 0 ? "DataLast" : "DataFirst"
+          } as const)
+        )
       : [],
     twins: O.exists(api.bucket, DocBucket.is.Value)
-      ? A.map(api.twins, (twin) => ({
-          ...twin,
-          source: { ...twin.source, path: [...A.dropRight(twin.source.path, 1), api.localName] }
-        }))
+      ? A.map(api.twins, (twin) =>
+          Struct.assign(twin, {
+            source: { ...twin.source, path: [...A.dropRight(twin.source.path, 1), api.localName] }
+          })
+        )
       : [],
     annotations: O.exists(form, Unannotated.is) ? O.none() : api.annotations
   }
@@ -1412,59 +1415,61 @@ const modelRules = [moduleIdRule, uniqueRule, moduleOfApiRule, collisionRule, li
 // every record moved into a drawn module, the collision flags counted, and every link pointed at a record it holds.
 const keepModelRules = (model: DocModelFields): DocModelFields => {
   const modules = A.dedupeWith(
-    A.map(model.modules, (module): DocModule => ({ ...module, id: `module:${module.moduleName}` })),
+    A.map(model.modules, (module): DocModule => Struct.assign(module, { id: `module:${module.moduleName}` })),
     (self: DocModule, that: DocModule) => self.moduleName === that.moduleName
   )
   const placed = A.flatMap(model.apis, (api, index): ReadonlyArray<DocApi> =>
     O.match(A.get(modules, index % Math.max(modules.length, 1)), {
       onNone: () => [],
-      onSome: (module) => [{ ...api, moduleName: module.moduleName }]
+      onSome: (module) => [Struct.assign(api, { moduleName: module.moduleName })]
     })
   )
   const unique = A.dedupeWith(placed, (self: DocApi, that: DocApi) => self.id === that.id)
   const counts = fqnCounts(unique)
-  const apis = A.map(unique, (api): DocApi => ({
-    ...api,
-    hasFqnCollision: counts.pipe(
-      HashMap.get(api.apiFqn),
-      O.exists((count) => count > 1)
-    )
-  }))
+  const apis = A.map(unique, (api): DocApi =>
+    Struct.assign(api, {
+      hasFqnCollision: counts.pipe(
+        HashMap.get(api.apiFqn),
+        O.exists((count) => count > 1)
+      )
+    })
+  )
   const fqns = fqnById(apis)
   const first = A.head(apis)
-  const keepLink = (link: DocLink): DocLink => ({
-    ...link,
-    resolution: DocLinkResolution.match(link.resolution, {
-      Resolved: (resolved): DocLinkResolution =>
-        fqns.pipe(
-          HashMap.get(resolved.apiId),
-          O.match({
-            onSome: (apiFqn) => ({ ...resolved, apiFqn }),
-            onNone: () =>
-              O.match(first, {
-                onSome: (api) => ({ ...resolved, apiId: api.id, apiFqn: api.apiFqn }),
-                onNone: () => DocLinkResolution.cases.Unresolved.make({ reason: "NotFound", candidates: [] })
-              })
-          })
-        ),
-      Unresolved: (unresolved): DocLinkResolution => ({
-        ...unresolved,
-        candidates: A.filter(unresolved.candidates, (candidate) => HashMap.has(fqns, candidate))
+  const keepLink = (link: DocLink): DocLink =>
+    Struct.assign(link, {
+      resolution: DocLinkResolution.match(link.resolution, {
+        Resolved: (resolved): DocLinkResolution =>
+          fqns.pipe(
+            HashMap.get(resolved.apiId),
+            O.match({
+              onSome: (apiFqn) => ({ ...resolved, apiFqn }),
+              onNone: () =>
+                O.match(first, {
+                  onSome: (api) => ({ ...resolved, apiId: api.id, apiFqn: api.apiFqn }),
+                  onNone: () => DocLinkResolution.cases.Unresolved.make({ reason: "NotFound", candidates: [] })
+                })
+            })
+          ),
+        Unresolved: (unresolved): DocLinkResolution => ({
+          ...unresolved,
+          candidates: A.filter(unresolved.candidates, (candidate) => HashMap.has(fqns, candidate))
+        })
       })
     })
-  })
-  const keepLinks = <R extends DocModule | DocApi>(record: R): R => ({
-    ...record,
+  const keptLinks = (record: DocModule | DocApi) => ({
     links: A.map(record.links, keepLink),
-    see: A.map(record.see, (see) => ({ ...see, links: A.map(see.links, keepLink) }))
+    see: A.map(record.see, (see) => Struct.assign(see, { links: A.map(see.links, keepLink) }))
   })
   return {
     ...model,
-    modules: A.map(modules, (module) => ({
-      ...keepLinks(module),
-      signatureLinks: A.map(module.signatureLinks ?? [], keepLink)
-    })),
-    apis: A.map(apis, keepLinks)
+    modules: A.map(modules, (module) =>
+      Struct.assign(module, {
+        ...keptLinks(module),
+        signatureLinks: A.map(module.signatureLinks ?? [], keepLink)
+      })
+    ),
+    apis: A.map(apis, (api) => Struct.assign(api, keptLinks(api)))
   }
 }
 

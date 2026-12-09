@@ -26,9 +26,10 @@ import { NotPermitted, Command as TakeCall } from "@inventory/usage-domain/Allow
 import { UsageServerApi } from "@inventory/usage-domain/Usage.api"
 import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
 
-import { ana, as, at, saidPerCall, stageRequest, workerForMember } from "./support/binding.ts"
+import { ana, as, at, stageRequest, workerForMember } from "./support/binding.ts"
 import type { SiteAuthError } from "./support/signIn.ts"
 import { SignUp, siteSecret, withWorkerSettings } from "./support/signIn.ts"
+import { saidPerCall } from "./support/throughBinding.ts"
 
 /** What the usage model's member Api's read can fail with: its refusals, its session's, and the transport's. */
 type AllowanceReadError = Domain.Api.ReadError<(typeof AllowanceToday)["definition"]>

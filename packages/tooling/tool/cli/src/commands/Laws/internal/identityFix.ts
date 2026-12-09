@@ -14,27 +14,30 @@ import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
 import { parseSync } from "oxc-parser"
 
+import { normalizedPath } from "../../../Specifier.schema.ts"
 import {
-  blockMakers,
   classMakers,
   contextModule,
   describedIn,
   domainModules,
   folderOf,
   functionModule,
+  isBlockCall as isBlockCallOf,
+  isLiteralKitCall,
   lastSegment,
   middlewareModules,
   modelModule,
-  normalised,
   preservesName,
   relativePath,
   schemaMakers,
   schemaMethods,
-  schemaModule
+  schemaModule,
+  stepName
 } from "./identityChains.ts"
 import { readIdentityFile } from "./identityCode.ts"
 import type { PackageOf } from "./identityModels.ts"
@@ -43,21 +46,29 @@ import {
   bare,
   bareAt,
   bindingsOf,
+  callPartsOf,
   chainRoot,
-  identifierOf,
   importsOf,
   list,
   localNamedExports,
   memberNames,
   ordinaryReceiver,
   propertyIn,
-  propertyOf,
   rootOf,
-  textOf,
   wrappers
 } from "./identitySyntax.ts"
+import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
-import { children, child as field, isNode, preorder, syntaxNodeTypes } from "./tryCode.ts"
+import {
+  children,
+  child as field,
+  identifierName,
+  isNode,
+  memberProperty,
+  preorder,
+  syntaxNodeTypes,
+  textOf
+} from "./tryCode.ts"
 
 /**
  * The source, package identity and conflict information used to plan identity repairs for one file.
@@ -116,11 +127,19 @@ interface Rewrite {
 
 const quoted = (name: string): string => `"${name}"`
 
+/** Whether an edit inserts text and replaces none. */
+const isInsertion = (edit: Edit): boolean => edit.start === edit.end
+
+/** Whether an offset is strictly inside an edit's span. */
+const within = ({ offset, edit }: { readonly offset: number; readonly edit: Edit }): boolean =>
+  edit.start < offset && offset < edit.end
+
+/** Whether two edits touch the same text: two insertions never do, an insertion does inside the other's span. */
 const overlaps = (at: { readonly left: Edit; readonly right: Edit }): boolean => {
   const { left, right } = at
-  if (left.start === left.end && right.start === right.end) return false
-  if (left.start === left.end) return right.start < left.start && left.start < right.end
-  if (right.start === right.end) return left.start < right.start && right.start < left.end
+  if (isInsertion(left) && isInsertion(right)) return false
+  if (isInsertion(left)) return within({ offset: left.start, edit: right })
+  if (isInsertion(right)) return within({ offset: right.start, edit: left })
   return left.start < right.end && right.start < left.end
 }
 
@@ -158,6 +177,56 @@ const oldVerbs: ReadonlyArray<string> = ["annoteSchema", "annote", "annoteError"
 /** A record that is an annotation: it says what it is, or is the argument of an annotating call. */
 const annotationCallee = /^(annotate|annotateKey|annotateEncoded|declare|makeFilter|refine|is[A-Z].*)$/
 
+/** The package composer's own file: only the npm literal of an otherwise canonical composer is replaced. */
+const fixComposerFile = ({ input, program }: { readonly input: FixInput; readonly program: Node }): FixOutput => {
+  const { source } = input
+  const unchanged: FixOutput = { source, rewrites: 0, usesComposer: false, left: [] }
+  // Replace only the npm literal of an otherwise canonical composer. Comments belong to the author.
+  const statements = list(program, "body")
+  const declaration = O.flatMap(A.last(statements), field("declaration"))
+  const init = declaration.pipe(
+    O.flatMap((variable) => A.head(list(variable, "declarations"))),
+    O.flatMap(bareAt("init"))
+  )
+  const key = O.flatMap(init, (call) => A.head(argumentsOf(call)))
+  if (O.isNone(key) || O.isNone(textOf(key.value)) || O.contains(textOf(key.value), input.package.name))
+    return unchanged
+  const sourceAfter =
+    Str.slice(0, key.value.start)(source) + quoted(input.package.name) + Str.slice(key.value.end)(source)
+  if (!A.isReadonlyArrayEmpty(readIdentityFile({ source: sourceAfter, packageName: input.package.name })))
+    return unchanged
+  return { ...unchanged, source: sourceAfter, rewrites: Number(source !== sourceAfter) }
+}
+
+/** Whether a call of the composer's id, annotate or named has a literal PascalCase name of at most 100 characters. */
+const composerCallNamed = (node: Node): boolean => {
+  const member = O.flatMap(bareAt(node, "callee"), memberNames)
+  if (!O.exists(member, ({ object, property }) => object === "$I" && A.contains(["id", "annotate", "named"], property)))
+    return true
+  const args = argumentsOf(node)
+  const nameIndex = O.exists(member, ({ property }) => property === "annotate") && args.length === 3 ? 1 : 0
+  return (
+    (O.exists(member, ({ property }) => property === "named") && args.length === 1) ||
+    A.get(args, nameIndex).pipe(
+      O.flatMap(textOf),
+      O.exists((name) => /^[A-Z][A-Za-z0-9]{0,99}$/.test(name))
+    )
+  )
+}
+
+/** Whether every converted composer call under a node has a literal name the composer accepts. */
+const validNames = (node: Node): boolean =>
+  (node.type !== "CallExpression" || composerCallNamed(node)) && A.every(children(node), validNames)
+
+/** Whether a rewrite writes the composer, or the file imports it already. */
+const usesComposerIn = ({
+  accepted,
+  newImport
+}: {
+  readonly accepted: ReadonlyArray<Rewrite>
+  readonly newImport: O.Option<Node>
+}): boolean => A.some(accepted, (r) => A.some(r.edits, (edit) => Str.includes("$I")(edit.text))) || O.isSome(newImport)
+
 /**
  * One file of a package's `src` rewritten to the chosen design wherever no person's judgement is needed, with every
  * place left alone and why.
@@ -170,12 +239,7 @@ export const fixIdentity = (input: FixInput): FixOutput => {
   const identityPath = `${input.package.root}/src/internal/identity.ts`
 
   const lines = Str.split(source, "\n")
-  const starts = A.scan(lines, 0, (start, line) => start + line.length + 1)
-  const lineOf = (offset: number): number =>
-    O.getOrElse(
-      A.findLastIndex(starts, (start) => start <= offset),
-      () => 0
-    ) + 1
+  const lineOf = linesOf(source)
   const textAt = (offset: number): string =>
     A.get(lines, lineOf(offset) - 1).pipe(
       O.getOrElse(() => ""),
@@ -188,23 +252,7 @@ export const fixIdentity = (input: FixInput): FixOutput => {
   if (!A.isReadonlyArrayEmpty(parsed.errors) || !isNode(program))
     return unchanged([{ line: 1, text: "", reason: "the file does not parse" }])
 
-  if (file === identityPath) {
-    // Replace only the npm literal of an otherwise canonical composer. Comments belong to the author.
-    const statements = list(program, "body")
-    const declaration = O.flatMap(A.last(statements), field("declaration"))
-    const init = declaration.pipe(
-      O.flatMap((variable) => A.head(list(variable, "declarations"))),
-      O.flatMap(bareAt("init"))
-    )
-    const key = O.flatMap(init, (call) => A.head(argumentsOf(call)))
-    if (O.isNone(key) || O.isNone(textOf(key.value)) || O.contains(textOf(key.value), input.package.name))
-      return unchanged([])
-    const sourceAfter =
-      Str.slice(0, key.value.start)(source) + quoted(input.package.name) + Str.slice(key.value.end)(source)
-    if (!A.isReadonlyArrayEmpty(readIdentityFile({ source: sourceAfter, packageName: input.package.name })))
-      return unchanged([])
-    return { ...unchanged([]), source: sourceAfter, rewrites: Number(source !== sourceAfter) }
-  }
+  if (file === identityPath) return fixComposerFile({ input, program })
   const sourceOf = (node: Node): string => Str.slice(node.start, node.end)(source)
   // Each node's parent, by the node's kind and span (a call and its callee start at the same offset).
   const keyOf = (node: Node): string => `${node.type}:${node.start}:${node.end}`
@@ -235,7 +283,7 @@ export const fixIdentity = (input: FixInput): FixOutput => {
   const ownIdentity = `${input.package.root}/src/internal/identity`
   const isOwnIdentity = (module: string): boolean =>
     Str.startsWith(".")(module)
-      ? Str.replace(/\.ts$/, "")(normalised(`${folderOf(file)}/${module}`)) === ownIdentity
+      ? Str.replace(/\.ts$/, "")(normalizedPath(`${folderOf(file)}/${module}`)) === ownIdentity
       : false
   const isNewImport = (statement: Node): boolean =>
     field(statement, "source").pipe(O.flatMap(textOf), O.exists(isOwnIdentity)) &&
@@ -244,12 +292,12 @@ export const fixIdentity = (input: FixInput): FixOutput => {
       (specifier) =>
         specifier.type === "ImportSpecifier" &&
         field(specifier, "imported").pipe(
-          O.flatMap(identifierOf),
+          O.flatMap(identifierName),
           O.exists((name) => name === "$I")
         )
     )
   const newImport = A.findFirst(importStatements, isNewImport)
-  const composer = O.isSome(newImport) ? O.some("$I") : O.none<string>()
+  const composer = O.map(newImport, (): string => "$I")
   const isComposer = (name: string): boolean => O.contains(composer, name)
 
   // The old composer's imports: every name taken from the identity package, or from the package composer other than `$I`.
@@ -263,7 +311,7 @@ export const fixIdentity = (input: FixInput): FixOutput => {
   const oldImportNames = A.flatMap(oldImports, (statement) =>
     A.filterMap(
       list(statement, "specifiers"),
-      Filter.fromPredicateOption((specifier) => O.flatMap(field(specifier, "local"), identifierOf))
+      Filter.fromPredicateOption((specifier) => O.flatMap(field(specifier, "local"), identifierName))
     )
   )
   const composerLike = (name: string): boolean => /^\$[A-Za-z0-9]*$/.test(name)
@@ -275,10 +323,10 @@ export const fixIdentity = (input: FixInput): FixOutput => {
   } = dual(2, (node: Node, names: ReadonlyArray<string>): O.Option<Node> => {
     const at = bare(node)
     if (at.type === syntaxNodeTypes.Identifier)
-      return O.exists(identifierOf(at), (name) => A.contains(names, name)) ? O.some(at) : O.none()
+      return O.exists(identifierName(at), (name) => A.contains(names, name)) ? O.some(at) : O.none()
     if (at.type !== "CallExpression") return O.none()
     return O.flatMap(bareAt(at, "callee"), (callee) =>
-      callee.type === "MemberExpression" && O.contains(propertyOf(callee), "create")
+      callee.type === "MemberExpression" && O.contains(memberProperty(callee), "create")
         ? O.flatMap(bareAt(callee, "object"), (object) => createRoot(object, names))
         : O.none()
     )
@@ -293,7 +341,7 @@ export const fixIdentity = (input: FixInput): FixOutput => {
       if (A.length(declarators) !== 1) return O.none()
       return O.flatMap(A.head(declarators), (declarator) =>
         field(declarator, "id").pipe(
-          O.flatMap(identifierOf),
+          O.flatMap(identifierName),
           O.flatMap((name) =>
             O.flatMap(bareAt(declarator, "init"), (init) =>
               init.type === "CallExpression" && O.isSome(createRoot(init, oldImportNames))
@@ -382,7 +430,7 @@ export const fixIdentity = (input: FixInput): FixOutput => {
           object.type === "CallExpression" &&
           O.exists(
             bareAt(object, "callee"),
-            (c) => c.type === "MemberExpression" && O.contains(propertyOf(c), "pipe")
+            (c) => c.type === "MemberExpression" && O.contains(memberProperty(c), "pipe")
           ) &&
           !A.isReadonlyArrayEmpty(argumentsOf(object))
       )
@@ -403,7 +451,7 @@ export const fixIdentity = (input: FixInput): FixOutput => {
       O.flatMap((member) =>
         member.type === "MemberExpression" &&
         O.exists(bareAt(member, "object"), (object) => object.start === call.start && object.end === call.end) &&
-        O.contains(propertyOf(member), "pipe")
+        O.contains(memberProperty(member), "pipe")
           ? parentOf(member)
           : O.none()
       ),
@@ -458,21 +506,11 @@ export const fixIdentity = (input: FixInput): FixOutput => {
     readonly form: "method" | "argument"
   }
 
-  const stepName = (node: Node): string => {
-    const at = bare(node)
-    if (at.type !== "CallExpression") return at.type
-    return bareAt(at, "callee").pipe(
-      O.flatMap((callee) => (callee.type === "MemberExpression" ? propertyOf(callee) : identifierOf(callee))),
-      O.getOrElse(() => "call")
-    )
-  }
-
   const chainOf = (node: Node): { readonly base: Node; readonly steps: ReadonlyArray<Step> } => {
-    const at = bare(node)
-    if (at.type !== "CallExpression") return { base: at, steps: [] }
-    const callee = O.getOrElse(bareAt(at, "callee"), () => at)
-    const args = argumentsOf(at)
-    const isPipe = O.exists(identifierOf(callee), (name) =>
+    const parts = callPartsOf(node)
+    if (Result.isFailure(parts)) return { base: parts.failure, steps: [] }
+    const { args, at, callee } = parts.success
+    const isPipe = O.exists(identifierName(callee), (name) =>
       imports.pipe(
         HashMap.get(name),
         O.exists((imported) => imported.module === functionModule && O.contains(imported.imported, "pipe"))
@@ -493,10 +531,10 @@ export const fixIdentity = (input: FixInput): FixOutput => {
         }
       })
     if (callee.type !== "MemberExpression") return { base: at, steps: [] }
-    const method = O.getOrElse(propertyOf(callee), () => "call")
+    const method = O.getOrElse(memberProperty(callee), () => "call")
     const object = O.getOrElse(bareAt(callee, "object"), () => callee)
     const onModule = O.exists(
-      identifierOf(object),
+      identifierName(object),
       (name) =>
         imports.pipe(
           HashMap.get(name),
@@ -539,6 +577,10 @@ export const fixIdentity = (input: FixInput): FixOutput => {
     return A.some(argumentsOf(at), (arg) => hasIdentifier(arg) || byComposer(arg))
   }
 
+  /** Whether a chain's base or one of its steps names the schema already. */
+  const chainNamed = (chain: { readonly base: Node; readonly steps: ReadonlyArray<Step> }): boolean =>
+    baseNamed(chain.base) || A.some(chain.steps, (step) => namesIt(step.node))
+
   const isSchemaValue = (node: Node): boolean => {
     const chain = chainOf(node)
     if (ordinaryReceiver(resolve(chain.base))) return false
@@ -548,13 +590,8 @@ export const fixIdentity = (input: FixInput): FixOutput => {
         isModule({ name: object, modules: [schemaModule] }) &&
         (/^[A-Z]/.test(property) || A.contains(schemaMakers, property))
     )
-    const literalKit =
-      chain.base.type === "CallExpression" &&
-      bareAt(chain.base, "callee").pipe(
-        O.flatMap(identifierOf),
-        O.exists((name) => name === "LiteralKit")
-      )
-    const named = baseNamed(chain.base) || A.some(chain.steps, (step) => namesIt(step.node))
+    const literalKit = isLiteralKitCall(chain.base)
+    const named = chainNamed(chain)
     const schemaStep = A.some(chain.steps, (step) =>
       bareAt(step.node, "callee").pipe(
         O.flatMap(memberNames),
@@ -616,7 +653,7 @@ export const fixIdentity = (input: FixInput): FixOutput => {
     readonly where: Node
   }): Finding | undefined => {
     const chain = chainOf(at.value)
-    if (baseNamed(chain.base) || A.some(chain.steps, (step) => namesIt(step.node))) return
+    if (chainNamed(chain)) return
     if (importedReceiver(at.value))
       return leave({
         node: at.where,
@@ -741,7 +778,7 @@ export const fixIdentity = (input: FixInput): FixOutput => {
             ]
           })
       })
-    if (O.exists(holderCallee, (c) => c.type === "MemberExpression" && O.contains(propertyOf(c), "annotate")))
+    if (O.exists(holderCallee, (c) => c.type === "MemberExpression" && O.contains(memberProperty(c), "annotate")))
       return holderCallee.pipe(
         O.flatMap((c) => field(c, "property")),
         O.match({
@@ -835,7 +872,7 @@ export const fixIdentity = (input: FixInput): FixOutput => {
     if (callee.type !== "MemberExpression") return
     const root = O.flatMap(bareAt(callee, "object"), (object) => createRoot(object, oldNames))
     if (O.isNone(root)) return
-    const verb = O.getOrElse(propertyOf(callee), () => "")
+    const verb = O.getOrElse(memberProperty(callee), () => "")
     if (verb === "create") return // A `create` the aliases did not take is left whole: the root stays, and the file with it.
     MutableHashSet.add(taken, node.start)
     return oldCall({ node, parent, callee, root: root.value, verb })
@@ -844,7 +881,7 @@ export const fixIdentity = (input: FixInput): FixOutput => {
   const isOldMake = (node: Node): boolean => {
     if (node.type !== "CallExpression") return false
     const callee = O.filter(bareAt(node, "callee"), (callee) => callee.type === "MemberExpression")
-    if (!callee.pipe(O.flatMap(propertyOf), O.contains("make"))) return false
+    if (!callee.pipe(O.flatMap(memberProperty), O.contains("make"))) return false
     return callee.pipe(
       O.flatMap(bareAt("object")),
       O.exists((object) => O.isSome(createRoot(object, oldNames)))
@@ -1159,7 +1196,7 @@ export const fixIdentity = (input: FixInput): FixOutput => {
     const first = outer.pipe(O.flatMap(bareAt("callee")), O.filter(call))
     return O.all({
       className: field(node, "id").pipe(
-        O.flatMap(identifierOf),
+        O.flatMap(identifierName),
         O.orElse(() => scope.binding)
       ),
       outer,
@@ -1274,27 +1311,15 @@ export const fixIdentity = (input: FixInput): FixOutput => {
 
   /** A block of `@alchemy.run/domain`, whose bare record takes `$I.named` with the block's own literal. */
   const isBlockCall = (call: Node): boolean =>
-    !A.isReadonlyArrayEmpty(argumentsOf(call)) &&
-    O.exists(bareAt(call, "callee"), (callee) => {
-      const picked = O.flatMap(identifierOf(callee), (n) => HashMap.get(imports, n))
-      if (
-        O.exists(
-          picked,
-          (imported) =>
-            A.contains(domainModules, imported.module) && O.exists(imported.imported, (n) => A.contains(blockMakers, n))
+    isBlockCallOf({
+      call,
+      imports,
+      isDomain: (name: string) => isModule({ name, modules: domainModules }),
+      moduleOf: (name: string) =>
+        imports.pipe(
+          HashMap.get(name),
+          O.map((imported) => imported.module)
         )
-      )
-        return true
-      return O.exists(
-        memberNames(callee),
-        ({ object, property }) =>
-          (isModule({ name: object, modules: domainModules }) && A.contains(blockMakers, property)) ||
-          (property === "make" &&
-            imports.pipe(
-              HashMap.get(object),
-              O.exists((imported) => A.some(blockMakers, (maker) => imported.module === `@alchemy.run/domain/${maker}`))
-            ))
-      )
     })
 
   const canNameBlockRecord = (record: Node): boolean =>
@@ -1328,12 +1353,12 @@ export const fixIdentity = (input: FixInput): FixOutput => {
   const methodAnnotation = (node: Node): O.Option<Node> => {
     if (node.type !== "CallExpression") return O.none()
     const callee = O.filter(bareAt(node, "callee"), (node) => node.type === "MemberExpression")
-    if (!callee.pipe(O.flatMap(propertyOf), O.contains("annotate"))) return O.none()
+    if (!callee.pipe(O.flatMap(memberProperty), O.contains("annotate"))) return O.none()
     const object = O.flatMap(callee, bareAt("object"))
     if (object.pipe(O.map(resolve), O.exists(ordinaryReceiver))) return O.none()
     if (
       object.pipe(
-        O.flatMap(identifierOf),
+        O.flatMap(identifierName),
         O.exists((name) => HashMap.has(imports, name) || isComposer(name))
       )
     )
@@ -1413,14 +1438,14 @@ export const fixIdentity = (input: FixInput): FixOutput => {
       inFunction: scope.inFunction || runsPerCaller(node),
       binding: O.none()
     }
-    const binding = O.flatMap(field(node, "id"), identifierOf)
+    const binding = O.flatMap(field(node, "id"), identifierName)
     if (node.type === "VariableDeclarator") return { ...scope, binding }
     if (A.contains(classNodes, node.type)) return { ...inner, binding: O.orElse(binding, () => scope.binding) }
     return inner
   }
   type Location = { readonly node: Node; readonly parent: O.Option<Node>; readonly scope: Scope }
   const variableRule = ({ node, scope }: Location): Iterable<Finding> =>
-    O.all({ name: O.flatMap(field(node, "id"), identifierOf), init: bareAt(node, "init") }).pipe(
+    O.all({ name: O.flatMap(field(node, "id"), identifierName), init: bareAt(node, "init") }).pipe(
       O.match({
         onNone: () => undefined,
         onSome: ({ name, init }) => constRule({ name, init, scope, exported: HashSet.has(exported, name) })
@@ -1453,7 +1478,7 @@ export const fixIdentity = (input: FixInput): FixOutput => {
       !A.contains(["VariableDeclarator", "ClassDeclaration", "ClassExpression"], node.type)
     )
       return O.none()
-    const name = field(node, "id").pipe(O.flatMap(identifierOf), O.map(Str.capitalize))
+    const name = field(node, "id").pipe(O.flatMap(identifierName), O.map(Str.capitalize))
     return O.flatMap(name, (name) => HashMap.get(conflicts, name))
   }
 
@@ -1498,8 +1523,7 @@ export const fixIdentity = (input: FixInput): FixOutput => {
       reason: `${candidate.what} overlaps another rewrite: a person writes it`
     }))
   )
-  const usesComposer =
-    A.some(accepted, (r) => A.some(r.edits, (edit) => Str.includes("$I")(edit.text))) || O.isSome(newImport)
+  const usesComposer = usesComposerIn({ accepted, newImport })
 
   // Every use of the old composer must be one a rewrite replaced, or the file is left as it was.
   const aliasIds = HashSet.fromIterable(
@@ -1509,7 +1533,7 @@ export const fixIdentity = (input: FixInput): FixOutput => {
     )
   )
   const oldUse = ([node, parent]: readonly [Node, O.Option<Node>]): boolean => {
-    if (node.type !== syntaxNodeTypes.Identifier || !O.exists(identifierOf(node), isOld)) return false
+    if (node.type !== syntaxNodeTypes.Identifier || !O.exists(identifierName(node), isOld)) return false
     const propertyKey = O.flatMap(parent, (above) => {
       if (above["computed"] === true) return O.none()
       if (above.type === "MemberExpression") return field(above, "property")
@@ -1524,51 +1548,65 @@ export const fixIdentity = (input: FixInput): FixOutput => {
   const candidates = preorder<readonly [Node, O.Option<Node>]>([[program, O.none()]], ([node]) =>
     node.type === "ImportDeclaration" ? [] : A.map(children(node), (child) => [child, O.some(node)] as const)
   )
-  const stray = O.map(Iterable.findFirst(candidates, oldUse), ([node]) => node)
-  // A rewrite that was dropped leaves its old call standing.
-  if (O.isSome(stray) || (!A.isReadonlyArrayEmpty(chosen.dropped) && !A.isReadonlyArrayEmpty(oldNames)))
-    return unchanged(
-      A.append(left, {
-        line: stray.pipe(
-          O.map((s) => lineOf(s.start)),
-          O.getOrElse(() => 1)
-        ),
-        text: stray.pipe(
-          O.map((s) => textAt(s.start)),
-          O.getOrElse(() => "")
-        ),
-        reason: "the file is left as it was: a use of the old composer has no rewrite, and its import cannot go"
-      })
-    )
+  /** A use of the old composer no rewrite replaced, or a dropped rewrite that leaves its old call standing. */
+  const strayLeft = (): O.Option<FixLeft> => {
+    const stray = O.map(Iterable.findFirst(candidates, oldUse), ([node]) => node)
+    // A rewrite that was dropped leaves its old call standing.
+    return O.isSome(stray) || (!A.isReadonlyArrayEmpty(chosen.dropped) && !A.isReadonlyArrayEmpty(oldNames))
+      ? O.some({
+          line: stray.pipe(
+            O.map((s) => lineOf(s.start)),
+            O.getOrElse(() => 1)
+          ),
+          text: stray.pipe(
+            O.map((s) => textAt(s.start)),
+            O.getOrElse(() => "")
+          ),
+          reason: "the file is left as it was: a use of the old composer has no rewrite, and its import cannot go"
+        })
+      : O.none()
+  }
 
-  // A `$I` of the file's own, other than the old composer's: the composer's name is taken.
-  const ownI = A.some(
-    body,
-    (statement) =>
-      !HashSet.has(aliasStatements, statement.start) &&
-      statement.type !== "ImportDeclaration" &&
-      Str.includes("$I")(sourceOf(statement)) &&
-      /(const|let|var|function|class)\s+\$I\b/.test(sourceOf(statement))
-  )
-  if (ownI && !isOld("$I") && usesComposer)
-    return unchanged(
-      A.append(left, { line: 1, text: "", reason: "the file binds a $I of its own: a person renames it" })
+  /** A `$I` of the file's own, other than the old composer's: the composer's name is taken. */
+  const ownComposerLeft = (): O.Option<FixLeft> => {
+    const ownI = A.some(
+      body,
+      (statement) =>
+        !HashSet.has(aliasStatements, statement.start) &&
+        statement.type !== "ImportDeclaration" &&
+        Str.includes("$I")(sourceOf(statement)) &&
+        /(const|let|var|function|class)\s+\$I\b/.test(sourceOf(statement))
     )
-  // An old import with names that are not composers stays: a person splits it.
-  const mixed = A.filter(oldImports, (statement) =>
-    A.some(
-      list(statement, "specifiers"),
-      (specifier) => !field(specifier, "local").pipe(O.flatMap(identifierOf), O.exists(composerLike))
+    return ownI && !isOld("$I") && usesComposer
+      ? O.some({ line: 1, text: "", reason: "the file binds a $I of its own: a person renames it" })
+      : O.none()
+  }
+
+  /** An old import with names that are not composers stays: a person splits it. */
+  const mixedImportLeft = (): O.Option<FixLeft> => {
+    const mixed = A.filter(oldImports, (statement) =>
+      A.some(
+        list(statement, "specifiers"),
+        (specifier) => !field(specifier, "local").pipe(O.flatMap(identifierName), O.exists(composerLike))
+      )
     )
-  )
-  if (!A.isReadonlyArrayEmpty(mixed))
-    return unchanged(
-      A.append(left, {
-        line: lineOf(A.getUnsafe(mixed, 0).start),
-        text: textAt(A.getUnsafe(mixed, 0).start),
-        reason: "an import of the identity package takes more than a composer: a person splits it"
-      })
-    )
+    return O.map(A.head(mixed), (first) => ({
+      line: lineOf(first.start),
+      text: textAt(first.start),
+      reason: "an import of the identity package takes more than a composer: a person splits it"
+    }))
+  }
+
+  /** Why the file is left as it was, by the first of the reasons that holds. */
+  const leftAsItWas = (): O.Option<FixLeft> => {
+    for (const reason of [strayLeft, ownComposerLeft, mixedImportLeft]) {
+      const found = reason()
+      if (O.isSome(found)) return found
+    }
+    return O.none()
+  }
+  const blocked = leftAsItWas()
+  if (O.isSome(blocked)) return unchanged(A.append(left, blocked.value))
 
   // The lines of the file's own composers go, with the blank lines after them and a comment just before.
   const lineGone = (statement: Node): Edit => {
@@ -1591,16 +1629,17 @@ export const fixIdentity = (input: FixInput): FixOutput => {
   // The import: the old one replaced, or a new line in the relative layer.
   const importPath = relativePath({ from: file, to: `${input.package.root}/src/internal/identity.ts` })
   const importLine = `import { $I } from "${importPath}"`
-  const importEdits: ReadonlyArray<Edit> = (() => {
-    if (O.isSome(newImport)) return A.map(oldImports, (statement) => lineGone(statement))
-    if (!A.isReadonlyArrayEmpty(oldImports)) {
-      const [firstOld, ...rest] = oldImports
-      return A.appendAll(
-        firstOld === undefined ? [] : [usesComposer ? replace(firstOld, importLine) : lineGone(firstOld)],
-        A.map(rest, lineGone)
-      )
-    }
-    if (!usesComposer) return []
+  /** The old imports go, the first of them replaced by the composer's when a rewrite writes it. */
+  const oldImportEdits = (): ReadonlyArray<Edit> => {
+    const [firstOld, ...rest] = oldImports
+    return A.appendAll(
+      firstOld === undefined ? [] : [usesComposer ? replace(firstOld, importLine) : lineGone(firstOld)],
+      A.map(rest, lineGone)
+    )
+  }
+
+  /** The composer's import as a new line: before a later relative import, after the last import, else at the top. */
+  const newImportEdit = (): Edit => {
     const relatives = A.filter(importStatements, (statement) =>
       field(statement, "source").pipe(O.flatMap(textOf), O.exists(Str.startsWith(".")))
     )
@@ -1610,65 +1649,51 @@ export const fixIdentity = (input: FixInput): FixOutput => {
         O.exists((module) => module > importPath)
       )
     )
-    if (O.isSome(later)) return [insert(later.value.start, `${importLine}\n`)]
+    if (O.isSome(later)) return insert(later.value.start, `${importLine}\n`)
     const last = A.last(importStatements)
     if (O.isSome(last))
-      return [insert(last.value.end, A.isReadonlyArrayEmpty(relatives) ? `\n\n${importLine}` : `\n${importLine}`)]
+      return insert(last.value.end, A.isReadonlyArrayEmpty(relatives) ? `\n\n${importLine}` : `\n${importLine}`)
     const directive = A.last(A.takeWhile(body, (statement) => typeof statement["directive"] === "string"))
-    if (O.isSome(directive)) return [insert(directive.value.end, `\n\n${importLine}`)]
+    if (O.isSome(directive)) return insert(directive.value.end, `\n\n${importLine}`)
     const header = A.findFirst(parsed.comments, (c) => Str.includes("@packageDocumentation")(c.value))
     return O.match(header, {
-      onNone: () => [insert(0, `${importLine}\n\n`)],
-      onSome: (c) => [insert(c.end, `\n\n${importLine}`)]
+      onNone: () => insert(0, `${importLine}\n\n`),
+      onSome: (c) => insert(c.end, `\n\n${importLine}`)
     })
-  })()
+  }
+
+  /** The import: the old one replaced, or a new line in the relative layer. */
+  const importEditsOf = (): ReadonlyArray<Edit> => {
+    if (O.isSome(newImport)) return A.map(oldImports, (statement) => lineGone(statement))
+    if (!A.isReadonlyArrayEmpty(oldImports)) return oldImportEdits()
+    if (!usesComposer) return []
+    return [newImportEdit()]
+  }
+  const importEdits = importEditsOf()
+
+  /** Why an applied fix is refused: it does not parse, or a converted call has no name the composer accepts. */
+  const fixRefusal = (fixed: string): O.Option<string> => {
+    if (fixed === source) return O.none()
+    const parsedFix = parseSync(file, fixed)
+    const tree: unknown = parsedFix.program
+    if (A.isReadonlyArrayNonEmpty(parsedFix.errors) || !isNode(tree))
+      return O.some("the repair would produce invalid TypeScript")
+    // The composer accepts a single PascalCase literal. Keep the old import until every rewritten call can type-check.
+    return validNames(tree)
+      ? O.none()
+      : O.some("a converted composer call needs a literal PascalCase name of at most 100 characters")
+  }
 
   const edits = A.appendAll(
     A.flatMap(accepted, (r) => r.edits),
     A.appendAll(aliasEdits, importEdits)
   )
   const fixed = applied({ source, edits })
-  if (fixed !== source) {
-    const parsedFix = parseSync(file, fixed)
-    const tree: unknown = parsedFix.program
-    if (A.isReadonlyArrayNonEmpty(parsedFix.errors) || !isNode(tree))
-      return unchanged(A.append(left, { line: 1, text: "", reason: "the repair would produce invalid TypeScript" }))
-    // The composer accepts a single PascalCase literal. Keep the old import until every rewritten call can type-check.
-    const validNames = (node: Node): boolean => {
-      if (node.type === "CallExpression") {
-        const member = O.flatMap(bareAt(node, "callee"), memberNames)
-        if (
-          O.exists(
-            member,
-            ({ object, property }) => object === "$I" && A.contains(["id", "annotate", "named"], property)
-          )
-        ) {
-          const args = argumentsOf(node)
-          const nameIndex = O.exists(member, ({ property }) => property === "annotate") && args.length === 3 ? 1 : 0
-          if (
-            !(O.exists(member, ({ property }) => property === "named") && args.length === 1) &&
-            !A.get(args, nameIndex).pipe(
-              O.flatMap(textOf),
-              O.exists((name) => /^[A-Z][A-Za-z0-9]{0,99}$/.test(name))
-            )
-          )
-            return false
-        }
-      }
-      return A.every(children(node), validNames)
-    }
-    if (!validNames(tree))
-      return unchanged(
-        A.append(left, {
-          line: 1,
-          text: "",
-          reason: "a converted composer call needs a literal PascalCase name of at most 100 characters"
-        })
-      )
-  }
+  const refused = fixRefusal(fixed)
+  if (O.isSome(refused)) return unchanged(A.append(left, { line: 1, text: "", reason: refused.value }))
   return {
     source: fixed,
-    rewrites: A.length(accepted) + A.length(aliases) + (A.isReadonlyArrayEmpty(importEdits) ? 0 : 1),
+    rewrites: A.length(accepted) + A.length(aliases) + Number(A.isReadonlyArrayNonEmpty(importEdits)),
     usesComposer,
     left
   }

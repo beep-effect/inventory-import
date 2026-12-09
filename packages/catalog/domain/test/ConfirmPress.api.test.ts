@@ -18,6 +18,7 @@ import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as Struct from "effect/Struct"
 import * as TestClock from "effect/testing/TestClock"
 
 import * as InMemory from "@alchemy.run/domain/InMemory"
@@ -130,15 +131,16 @@ const hosted = Effect.fnUntraced(function* (holdGroup: boolean): Effect.fn.Retur
   ).pipe(Layer.provide(DraftRowsLive))
   const handlers = holdGroup ? Layer.merge(CatalogHandlers, projection) : CatalogHandlers
   const state = Context.get(store, DraftRowsMemory).ref
-  yield* Ref.update(state, (state) => ({
-    ...state,
-    compared: HashMap.set(state.compared, importId, {
-      table: confirmTable,
-      storedItems: A.map(confirmStock, fieldsOf),
-      createdIds: [],
-      suggestions: []
+  yield* Ref.update(state, (state) =>
+    Struct.assign(state, {
+      compared: HashMap.set(state.compared, importId, {
+        table: confirmTable,
+        storedItems: A.map(confirmStock, fieldsOf),
+        createdIds: [],
+        suggestions: []
+      })
     })
-  }))
+  )
   const model = yield* Layer.build(
     Catalog.layer(handlers).pipe(
       Layer.provide(memory.layer),
@@ -384,7 +386,7 @@ describe("preparing a confirm press on the memory host", () => {
       const host = yield* hosted(false)
       const read: DraftStoreShape["read"] = (id) =>
         Effect.map(host.drafts.read(id), (written) =>
-          DraftRead.make({ ...written, place: DraftPlace.make({ change: 0, standing: "Open" }) })
+          DraftRead.make(Struct.assign(written, { place: DraftPlace.make({ change: 0, standing: "Open" }) }))
         )
       const comparisons = yield* Ref.make(0)
       const readStoredItems = comparisons.pipe(Ref.update(Num.increment), Effect.as(confirmStock))
@@ -462,7 +464,7 @@ describe("preparing a confirm press on the memory host", () => {
         const number = yield* Ref.getAndUpdate(reads, Num.increment)
         const written = yield* host.drafts.read(importId)
         return number === 0
-          ? DraftRead.make({ ...written, place: DraftPlace.make({ change: 0, standing: "Open" }) })
+          ? DraftRead.make(Struct.assign(written, { place: DraftPlace.make({ change: 0, standing: "Open" }) }))
           : written
       })
       const input = { ...press(host), seen: 0, readLastChange: Effect.succeed(0) }
@@ -501,7 +503,7 @@ describe("preparing a confirm press on the memory host", () => {
         host.plans.get({ organizationId: "org_prairie", commandId }),
         Effect.fromOption
       )
-      const changed = StagedConfirmPlan.make({ ...staged, planAt: 2, digest: "different" })
+      const changed = StagedConfirmPlan.make(Struct.assign(staged, { planAt: 2, digest: "different" }))
       const answer = yield* host.plans.stage({ organizationId: "org_prairie", plan: changed })
       const saved = yield* host.plans.get({ organizationId: "org_prairie", commandId })
       expect(answer).toEqual(staged)

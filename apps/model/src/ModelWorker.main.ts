@@ -11,19 +11,11 @@
  */
 
 import * as Effect from "effect/Effect"
-import * as Layer from "effect/Layer"
-import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import * as Cloudflare from "@alchemy.run/cloudflare"
-import * as DomainCloudflare from "@alchemy.run/domain/Cloudflare"
 
 import { address } from "./Address.data.ts"
-import { backfillWait } from "./BackfillWait.data.ts"
 import { bindingsFromStack } from "./Bindings.rules.ts"
-import { ConfirmPlanSweep } from "./ConfirmPlanSweep.host.ts"
-import { modelServices } from "./ModelServices.layer.ts"
-import { modelsWorker } from "./Models.host.ts"
-import { modelRetention } from "./Retention.data.ts"
 
 /**
  * The bindings the stack gives this Worker beyond its own Durable Objects (`Bindings.rules.ts`), from the one entry the stack
@@ -70,20 +62,13 @@ export { ModelWorkerCollector } from "./Telemetry.layer.ts"
 export { traceSamplingRate } from "./TraceSampling.config.ts"
 
 /**
- * The platform of every model of the Worker: Cloudflare's Durable Objects, one set of options (receipts kept for
- * ever, `Retention.data.ts`; a deploy waits up to the stated time for a new view to be filled, `BackfillWait.data.ts`), with the
- * Web Crypto random source, which `Domain.InMemory` provides itself to a test.
+ * The models, the sweep and the sign-in code, loaded on the Worker's first event and not when Cloudflare starts the
+ * script: Cloudflare limits startup to one second of CPU, and evaluating them at startup came close enough to fail
+ * some uploads. Alchemy still runs this at plan time, so it discovers every class.
  */
-const DurableObjects = DomainCloudflare.layerDurableObjects({
-  retention: modelRetention,
-  backfillTimeout: backfillWait
-}).pipe(Layer.provideMerge(SecureRandom.layerWebCrypto))
-
-const ModelRuntime = Effect.gen(function* () {
-  const services = yield* modelServices(DurableObjects).pipe(Layer.build)
-  yield* ConfirmPlanSweep.pipe(Effect.provideContext(services))
-  return yield* modelsWorker.pipe(Effect.provideContext(services))
-}).pipe(Effect.scoped)
+const ModelRuntime = Effect.promise(() => import("./ModelRuntime.host.ts")).pipe(
+  Effect.flatMap((runtime) => runtime.modelRuntime)
+)
 
 /**
  * Declares the model Worker and its Durable Object classes. Each model name identifies persisted state, so

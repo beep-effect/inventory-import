@@ -60,17 +60,23 @@ const ciWorkflow = Effect.fn("ciWorkflow")(function* (): Effect.fn.Return<Workfl
 
 /** The jobs that run cached turbo tasks: each takes the shared cache. */
 // literal-case: job names of the CI workflow
-const shared = ["rest", "laws", "web", "slow", "model"] as const
+const shared = ["laws", "parts", "model"] as const
 
-/** The jobs whose turbo step runs with `--force` when the run writes. `model` writes and never forces. */
+/** The jobs whose turbo steps run with `--force` when the run writes. `model` writes and never forces. */
 // literal-case: job names of the CI workflow
-const forced = ["rest", "laws", "web", "slow"] as const
+const forced = ["laws", "parts"] as const
 
 /**
  * The jobs that run turbo and take no shared cache. `reason`: its one task is never cached (packages/ontology/
  * turbo.json), and no run forces it, so a write there could keep a workstation's result.
  */
 const localOnly = ["reason"] as const
+
+/**
+ * The turbo steps of a forcing job that do not force: the ledgers' laws, run again against the last passing push,
+ * replay what the root laws above them wrote.
+ */
+const unforcedSteps: ReadonlyArray<string> = ["The bans' ledgers against the last passing push"]
 
 /** The runs that write the shared cache: a merge group, and a push to main the merge queue did not make. */
 const writes =
@@ -120,12 +126,15 @@ const cacheOf = (job: Job) => {
 const expressionsIn = (run: string): ReadonlyArray<string> =>
   A.map(A.fromIterable(Str.matchAll(/\$\{\{.*?\}\}/g)(run)), (found) => found[0])
 
-/** The expression that adds `--force` to a job's turbo step, if the job has one. */
-const forceOf = (job: Job) =>
-  A.findFirst(
+/** The expressions that add `--force` to a job's turbo steps, one a step. */
+const forcesOf = (job: Job) =>
+  A.filter(
     A.flatMap(job.steps ?? [], (step) => expressionsIn(step.run ?? "")),
     Str.includes("'--force'")
   )
+
+/** The expression that adds `--force` to a job's turbo steps, if the job has one. */
+const forceOf = (job: Job) => A.head(forcesOf(job))
 
 /**
  * A reading of a GitHub Actions expression, as far as this workflow's cache expressions go: quoted strings, `null`,
@@ -287,7 +296,21 @@ layer(here)("the shared cache in ci.yml", (it) => {
       const { jobs } = yield* ciWorkflow()
       const forcing = R.keys(R.filter(jobs, (job) => O.isSome(forceOf(job))))
       expect(A.sort(forcing, byName)).toEqual(A.sort([...forced], byName))
-      for (const name of forced) expect(O.flatMap(R.get(jobs, name), forceOf), name).toEqual(O.some(force))
+      for (const name of forced) {
+        // Every turbo step of a forcing job but the ledgers' replay forces, each by the same expression: a step that
+        // lost its expression is named here, though the job's other steps still force.
+        const job = R.get(jobs, name)
+        const steps = job.pipe(
+          O.match({ onNone: () => A.empty<Step>(), onSome: (found) => found.steps ?? [] }),
+          A.filter((step) => runsTurbo(step) && !A.contains(unforcedSteps, step.name ?? ""))
+        )
+        expect(A.isReadonlyArrayNonEmpty(steps), name).toBe(true)
+        for (const step of steps) expect(expressionsIn(step.run ?? ""), step.name ?? name).toContain(force)
+        expect(
+          O.map(job, (found) => A.every(forcesOf(found), (one) => one === force)),
+          name
+        ).toEqual(O.some(true))
+      }
     })
   )
 

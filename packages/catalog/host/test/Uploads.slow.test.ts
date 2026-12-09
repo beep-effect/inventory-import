@@ -7,6 +7,7 @@ import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
 
@@ -32,11 +33,12 @@ const longText = Str.repeat(32_000)("a")
 const longColumns = A.makeBy(46, (index) => StagedColumn.make({ index, letter: "A", label: longText }))
 const longCells = A.makeBy(46, () => StagedCell.make({ text: longText, shown: O.none() }))
 const headAt = (last: string) =>
-  StagedHead.make({
-    ...head,
-    fileName: "headings.csv",
-    columns: [...longColumns, StagedColumn.make({ index: 46, letter: "A", label: last })]
-  })
+  StagedHead.make(
+    Struct.assign(head, {
+      fileName: "headings.csv",
+      columns: [...longColumns, StagedColumn.make({ index: 46, letter: "A", label: last })]
+    })
+  )
 const rowsAt = (last: string) => [
   StagedRow.make({ rowNumber: 2, cells: [...longCells, StagedCell.make({ text: last, shown: O.none() })] })
 ]
@@ -58,16 +60,19 @@ const euroRows = (last: string) => [
   })
 ]
 const euroHead = (last: string) =>
-  StagedHead.make({
-    ...head,
-    fileName: "euro-headings.csv",
-    columns: [
-      ...A.makeBy(20, (index) => StagedColumn.make({ index, letter: "A", label: euroText })),
-      StagedColumn.make({ index: 20, letter: "A", label: last })
-    ]
-  })
+  StagedHead.make(
+    Struct.assign(head, {
+      fileName: "euro-headings.csv",
+      columns: [
+        ...A.makeBy(20, (index) => StagedColumn.make({ index, letter: "A", label: euroText })),
+        StagedColumn.make({ index: 20, letter: "A", label: last })
+      ]
+    })
+  )
 
-const otherMember = Member.make({ ...editor, id: MemberId.make("mem_dana"), name: "Dana Whitfield", role: "admin" })
+const otherMember = Member.make(
+  Struct.assign(editor, { id: MemberId.make("mem_dana"), name: "Dana Whitfield", role: "admin" } as const)
+)
 
 layer(stores)("D1 staged uploads", (it) => {
   it.effect(
@@ -80,11 +85,12 @@ layer(stores)("D1 staged uploads", (it) => {
       const store = yield* ImportStore
       const sql = yield* SqlClient.SqlClient
       const key = UploadKey.make("10000000-0000-4000-8000-000000000005")
-      const different = StagedHead.make({
-        ...head,
-        fileName: "other-headings.csv",
-        columns: [StagedColumn.make({ index: 0, letter: "A", label: "Name" })]
-      })
+      const different = StagedHead.make(
+        Struct.assign(head, {
+          fileName: "other-headings.csv",
+          columns: [StagedColumn.make({ index: 0, letter: "A", label: "Name" })]
+        })
+      )
       const original = yield* store.beginUpload(head, editor, key, { rowCount: 1, chunkCount: 1 })
       const retry = yield* store.beginUpload(different, editor, key, { rowCount: 2, chunkCount: 2 })
       const other = yield* store.beginUpload(different, otherMember, key, { rowCount: 2, chunkCount: 2 })
@@ -265,7 +271,7 @@ layer(stores)("D1 staged uploads", (it) => {
     > {
       const store = yield* ImportStore
       const sql = yield* SqlClient.SqlClient
-      const file = StagedHead.make({ ...head, fileName: "retry.csv" })
+      const file = StagedHead.make(Struct.assign(head, { fileName: "retry.csv" }))
       const begun = yield* store.beginUpload(file, editor, UploadKey.make("10000000-0000-4000-8000-000000000004"), {
         rowCount: 1,
         chunkCount: 1

@@ -45,6 +45,7 @@ import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
+import { namesSaid } from "../../internal/reportFormatting.ts"
 import type { Document, DocumentGraph } from "./Corpus.schema.ts"
 import { CorpusFolder, FileLine, Frontmatter, RootPath } from "./Corpus.schema.ts"
 import { Corpus } from "./Corpus.service.ts"
@@ -209,7 +210,7 @@ export const TypeFinding = S.TaggedUnion({
       UndeclaredKey: ({ file, line, type, key, carries, may }) =>
         fail(
           `${file}:${line} gives ${aType(type)} the key \`${key || '""'}\`, which the type does not declare: ${aType(type)} carries\n` +
-            `    ${said(ticked(carries))}${A.isReadonlyArrayNonEmpty(may) ? ` and may carry ${choicesSaid(ticked(may))}` : ", and nothing else"}; take \`${key || '""'}\` out, or spell it as one of those (docs/laws.md).`
+            `    ${namesSaid(ticked(carries))}${A.isReadonlyArrayNonEmpty(may) ? ` and may carry ${choicesSaid(ticked(may))}` : ", and nothing else"}; take \`${key || '""'}\` out, or spell it as one of those (docs/laws.md).`
         ),
       MissingKey: ({ file, line, type, key, expected }) =>
         fail(
@@ -457,10 +458,6 @@ export declare namespace TypeFinding {
 
 const fail = (text: string): Line => err(`docs:check FAIL  ${text}`)
 
-/** Names in a sentence: `a`, `a and b`, `a, b and c`. */
-const said = (names: A.NonEmptyReadonlyArray<string>): string =>
-  names.length === 1 ? A.headNonEmpty(names) : `${A.join(A.initNonEmpty(names), ", ")} and ${A.lastNonEmpty(names)}`
-
 /** A type with its article: "a Goal", "an Exploration". */
 const aType = (type: DocumentTypeName): string => `${/^[AEIOU]/.test(type) ? "an" : "a"} ${type}`
 
@@ -468,19 +465,20 @@ const aType = (type: DocumentTypeName): string => `${/^[AEIOU]/.test(type) ? "an
 const ticked = (keys: A.NonEmptyReadonlyArray<string>): A.NonEmptyReadonlyArray<string> =>
   A.map(keys, (key) => `\`${key}\``)
 
+/** How each kind of value YAML gives is said, asked in order; a value none of them takes is a mapping. */
+const valueReaders: ReadonlyArray<readonly [(value: unknown) => boolean, (value: unknown) => string]> = [
+  [(value) => P.isNullish(value) || (P.isString(value) && Str.isEmpty(value)), () => "nothing"],
+  [P.isString, (value) => `"${String(value)}"`],
+  [P.isNumber, (value) => `${String(value)} (a number)`],
+  [P.isBoolean, (value) => `${String(value)} (true or false)`],
+  [A.isArray, () => "a list"]
+]
+
 /** A value YAML gave, said for a refusal: nothing for null or empty text, text in quotes, and what anything else is. */
 const valueSaid = (value: unknown): string =>
-  P.isNullish(value) || (P.isString(value) && Str.isEmpty(value))
-    ? "nothing"
-    : P.isString(value)
-      ? `"${value}"`
-      : P.isNumber(value)
-        ? `${value} (a number)`
-        : P.isBoolean(value)
-          ? `${value} (true or false)`
-          : A.isArray(value)
-            ? "a list"
-            : "a mapping"
+  A.findFirst(valueReaders, ([reads]) => reads(value)).pipe(
+    O.match({ onNone: () => "a mapping", onSome: ([, say]) => say(value) })
+  )
 
 /** What a field of a type's schema says of itself: whether it is required, and what it takes. */
 const fieldOf = (field: S.Top): { readonly required: boolean; readonly expected: string } => {

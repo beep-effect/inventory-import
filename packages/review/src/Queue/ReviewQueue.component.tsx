@@ -13,6 +13,7 @@ import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react"
 import * as React from "react"
@@ -576,8 +577,8 @@ function QueueBody(props: ReviewQueueProps & { readonly region: Region }) {
   const table = useAtomValue(TableScope.use())
   const queueOf = useAtomValue(QueueScope.use())
   const [{ at, shown }, setPlace] = useAtom(queueOf.place)
-  const setAt = (next: number) => setPlace((before) => Place.make({ ...before, at: next }))
-  const setShown = (next: number) => setPlace((before) => Place.make({ ...before, shown: next }))
+  const setAt = (next: number) => setPlace((before) => Place.make(Struct.assign(before, { at: next })))
+  const setShown = (next: number) => setPlace((before) => Place.make(Struct.assign(before, { shown: next })))
   const decisions = useAtomValue(queueOf.decisions)
   const labels = useAtomValue(queueOf.labels)
   const list = useAtomValue(region.list)

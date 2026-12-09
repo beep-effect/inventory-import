@@ -19,9 +19,17 @@ import { $I } from "../../internal/identity.ts"
  *
  * @category models
  */
-export const AuthStep = LiteralKit(["SignIn", "SignInAs", "SignUp", "SignOut", "CreateOrganization", "Switch"]).pipe(
-  $I.annotate("AuthStep", { description: "What was asked of Better Auth when it refused" })
-)
+export const AuthStep = LiteralKit([
+  "SignIn",
+  "SignInAs",
+  "SignUp",
+  "SignOut",
+  "CreateOrganization",
+  "Switch",
+  "VerifyEmail",
+  "ResetPassword",
+  "ChangeEmail"
+]).pipe($I.annotate("AuthStep", { description: "What was asked of Better Auth when it refused" }))
 
 export type AuthStep = typeof AuthStep.Type
 
@@ -31,5 +39,14 @@ export declare namespace AuthStep {
    *
    * @category models
    */
-  export type Encoded = "SignIn" | "SignInAs" | "SignUp" | "SignOut" | "CreateOrganization" | "Switch"
+  export type Encoded =
+    | "SignIn"
+    | "SignInAs"
+    | "SignUp"
+    | "SignOut"
+    | "CreateOrganization"
+    | "Switch"
+    | "VerifyEmail"
+    | "ResetPassword"
+    | "ChangeEmail"
 }

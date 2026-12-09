@@ -62,7 +62,7 @@ const cleanLink = (link: string): string => {
   url.username = ""
   url.password = ""
   url.hash = ""
-  for (const key of [...url.searchParams.keys()]) url.searchParams.set(key, hidden)
+  for (const key of A.fromIterable(url.searchParams.keys())) url.searchParams.set(key, hidden)
   return url.href
 }
 

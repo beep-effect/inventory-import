@@ -50,7 +50,7 @@ it.effect(
     yield* codec.encoding().succeedEffect(row, wire)
     expect(structuredClone(row)).toEqual(row)
     const cell = Cell.make({ type: "Text", text: "kept" })
-    const full = Row.make({ ...row, hidden: true, extra: [ExtraCell.make({ letter: "D", cell })] })
+    const full = Row.make(Struct.assign(row, { hidden: true, extra: [ExtraCell.make({ letter: "D", cell })] }))
     const fullWire: Row.Encoded = {
       ...wire,
       hidden: true,
@@ -130,7 +130,7 @@ it.effect(
     const row = "row-2"
     const ordinary = ActCounted.Event.make({ ...fields, row: RowKey.make(row), holds: O.none() })
     const wire: ActCounted.Event.Encoded = { ...Struct.pick(ordinary, ["_tag"]), ...fields, row, holds: 0 }
-    const redo = ActCounted.Event.make({ ...ordinary, redoes: O.some(1) })
+    const redo = ActCounted.Event.make(Struct.assign(ordinary, { redoes: O.some(1) }))
     yield* codec.decoding().succeedEffect(wire, ordinary)
     yield* codec.decoding().succeedEffect({ ...wire, redoes: undefined }, ordinary)
     yield* codec.encoding().succeedEffect(ordinary, wire)
@@ -153,7 +153,7 @@ it.effect(
       by: "ana",
       top: 2
     }
-    const redo = GroupCounted.Event.make({ ...ordinary, redoes: O.some(1) })
+    const redo = GroupCounted.Event.make(Struct.assign(ordinary, { redoes: O.some(1) }))
     yield* asserts.decoding().succeedEffect(wire, ordinary)
     yield* asserts.decoding().succeedEffect({ ...wire, redoes: undefined }, ordinary)
     yield* asserts.encoding().succeedEffect(ordinary, wire)
@@ -209,10 +209,10 @@ it("requires ready rows to carry an item and forbids item or replacement data on
   const cannot = O.getOrThrow(A.findFirst(unstocked.rows, ReviewedRow.guards.Cannot))
   expect(ReviewedRow.is(ready)).toBe(true)
   expect(ReviewedRow.is(cannot)).toBe(true)
-  expect(ReviewedRow.is({ ...ready, item: O.none() })).toBe(false)
-  expect(ReviewedRow.is({ ...cannot, item: ready.item })).toBe(false)
-  expect(ReviewedRow.is({ ...cannot, update: true })).toBe(false)
-  expect(ReviewedRow.is({ ...cannot, status: "Ready" })).toBe(false)
+  expect(ReviewedRow.is(Struct.assign(ready, { item: O.none() }))).toBe(false)
+  expect(ReviewedRow.is(Struct.assign(cannot, { item: ready.item }))).toBe(false)
+  expect(ReviewedRow.is(Struct.assign(cannot, { update: true }))).toBe(false)
+  expect(ReviewedRow.is(Struct.assign(cannot, { status: "Ready" }))).toBe(false)
 })
 
 it.effect(
@@ -230,7 +230,7 @@ it.effect(
     })
     const empty = DecisionHistory.make({ by: "ana", entry, under: O.none() })
     const under = UndoLevel.make({ row: RowKey.make("row-2"), next: noLevel, below: "" })
-    const populated = DecisionHistory.make({ ...empty, under: O.some(under) })
+    const populated = DecisionHistory.make(Struct.assign(empty, { under: O.some(under) }))
     const wireEntry = yield* DecisionStep.encodeEffect(entry)
     expect(wireEntry).not.toHaveProperty("notice")
     const wire = { by: "ana", entry: wireEntry }

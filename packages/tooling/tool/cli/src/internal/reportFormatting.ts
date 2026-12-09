@@ -7,6 +7,7 @@
 import * as A from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
 import * as Duration from "effect/Duration"
+import { dual } from "effect/Function"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
@@ -56,3 +57,55 @@ export const alignedRows = (rows: ReadonlyArray<ReadonlyArray<string>>): Readonl
     )
   )
 }
+
+/**
+ * A count with its noun, singular for one and plural for every other number, nought included.
+ *
+ * @category formatting
+ */
+export const plural: {
+  /**
+   * Data-last: the nouns first, for a pipe.
+   *
+   * **Example** (Naming a count in a pipe)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import { plural } from "./reportFormatting.ts"
+   *
+   * pipe(0, plural("file", "files"))
+   * // => "0 files"
+   * ```
+   */
+  (one: string, many: string): (count: number) => string
+  /**
+   * Data-first: the count and both nouns.
+   *
+   * **Example** (Naming one file)
+   *
+   * ```ts
+   * import { plural } from "./reportFormatting.ts"
+   *
+   * plural(1, "file", "files")
+   * // => "1 file"
+   * ```
+   */
+  (count: number, one: string, many: string): string
+} = dual(3, (count: number, one: string, many: string): string => `${count} ${count === 1 ? one : many}`)
+
+/**
+ * Names in a sentence: `a`, `a and b`, `a, b and c`.
+ *
+ * **Example** (Naming three files)
+ *
+ * ```ts
+ * import { namesSaid } from "./reportFormatting.ts"
+ *
+ * namesSaid(["a.md", "b.md", "c.md"])
+ * // => "a.md, b.md and c.md"
+ * ```
+ *
+ * @category formatting
+ */
+export const namesSaid = (names: A.NonEmptyReadonlyArray<string>): string =>
+  names.length === 1 ? A.headNonEmpty(names) : `${A.join(A.initNonEmpty(names), ", ")} and ${A.lastNonEmpty(names)}`

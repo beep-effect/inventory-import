@@ -240,6 +240,7 @@ export const EFFECT_MODULE_NEEDS: Readonly<Record<string, A.NonEmptyReadonlyArra
   "effect/ExecutionPlan": ["resilience"],
   "effect/Exit": ["modeling"],
   "effect/Fiber": ["concurrency"],
+  "effect/FiberDiagnostics": ["concurrency", "observability"],
   "effect/FiberHandle": ["concurrency"],
   "effect/FiberMap": ["concurrency"],
   "effect/FiberSet": ["concurrency"],
@@ -263,6 +264,7 @@ export const EFFECT_MODULE_NEEDS: Readonly<Record<string, A.NonEmptyReadonlyArra
   "effect/http-api/HttpApi": ["network"],
   "effect/http-api/HttpApiBuilder": ["network"],
   "effect/http-api/HttpApiClient": ["network"],
+  "effect/http-api/HttpApiClientError": ["network"],
   "effect/http-api/HttpApiEndpoint": ["network"],
   "effect/http-api/HttpApiError": ["network"],
   "effect/http-api/HttpApiGroup": ["network"],
@@ -540,6 +542,8 @@ export const EFFECT_MODULE_EXCLUSIONS: Readonly<Record<string, string>> = {
     "The HTML host of Effect's own UI framework (effect/ui, new in 4.2); the app's screens are React (docs/ui.md).",
   "effect/ui/html/HtmlKeyboard":
     "The HTML host of Effect's own UI framework (effect/ui, new in 4.2); the app's screens are React (docs/ui.md).",
+  "effect/ui/html/HtmlMount":
+    "The HTML host of Effect's own UI framework (effect/ui, new in 4.2); the app's screens are React (docs/ui.md).",
   "effect/ui/html/HtmlScheduler":
     "The HTML host of Effect's own UI framework (effect/ui, new in 4.2); the app's screens are React (docs/ui.md).",
   "effect/ui/html/HtmlServer":
@@ -658,6 +662,10 @@ export const EFFECT_MODULE_EXCLUSIONS: Readonly<Record<string, string>> = {
     "A component of Effect's own UI kit (effect/ui, new in 4.2); the app composes @inventory/ui (docs/ui.md).",
   "effect/ui/kit/Slider":
     "A component of Effect's own UI kit (effect/ui, new in 4.2); the app composes @inventory/ui (docs/ui.md).",
+  "effect/ui/kit/Sortable":
+    "A component of Effect's own UI kit (effect/ui, new in 4.2); the app composes @inventory/ui (docs/ui.md).",
+  "effect/ui/kit/SortableGroup":
+    "A component of Effect's own UI kit (effect/ui, new in 4.2); the app composes @inventory/ui (docs/ui.md).",
   "effect/ui/kit/SortableList":
     "A component of Effect's own UI kit (effect/ui, new in 4.2); the app composes @inventory/ui (docs/ui.md).",
   "effect/ui/kit/Swipe":
@@ -723,6 +731,10 @@ export const EFFECT_MODULE_EXCLUSIONS: Readonly<Record<string, string>> = {
   "effect/ui/testing/TestQuery":
     "Test support for Effect's own UI framework (effect/ui, new in 4.2); the app's screens are React.",
   "effect/ui/UiAtom":
+    "Effect's own UI framework (effect/ui, new in 4.2); the app renders with React and @effect/atom-react (docs/ui.md).",
+  "effect/ui/UiHttpApi":
+    "Effect's own UI framework (effect/ui, new in 4.2); the app renders with React and @effect/atom-react (docs/ui.md).",
+  "effect/ui/UiRpc":
     "Effect's own UI framework (effect/ui, new in 4.2); the app renders with React and @effect/atom-react (docs/ui.md).",
   "effect/ui/UiSchema":
     "Effect's own UI framework (effect/ui, new in 4.2); the app renders with React and @effect/atom-react (docs/ui.md).",

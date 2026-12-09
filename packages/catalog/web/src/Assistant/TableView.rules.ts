@@ -9,6 +9,7 @@ import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import * as Struct from "effect/Struct"
 
 import type { ColumnCatalog } from "@inventory/catalog-contract/Assistant/values/ColumnCatalog.value"
 import { ColumnType } from "@inventory/catalog-contract/Assistant/values/ColumnType.value"
@@ -137,7 +138,7 @@ export const tableView: {
   write: dual(2, (before: ViewState, next: ViewState): void => {
     if (!ViewState.sameSorting(before.sorting, next.sorting)) table.setSorting([...next.sorting])
     if (!ViewState.sameFilters(before.filters, next.filters)) {
-      table.setColumnFilters(A.map(next.filters, (filter) => ({ ...filter })))
+      table.setColumnFilters(A.map(next.filters, (filter) => Struct.assign(filter, {})))
     }
     if (!ViewState.sameVisibility(before.visibility, next.visibility)) {
       table.setColumnVisibility({ ...next.visibility })

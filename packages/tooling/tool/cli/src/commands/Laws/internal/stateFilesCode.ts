@@ -20,9 +20,7 @@
  */
 
 import * as A from "effect/Array"
-import * as Chunk from "effect/Chunk"
 import * as Filter from "effect/Filter"
-import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
@@ -30,11 +28,12 @@ import * as Str from "effect/String"
 
 import { parseSync } from "oxc-parser"
 
+import { normalizedPath } from "../../../Specifier.schema.ts"
 import { $I } from "../../../internal/identity.ts"
 import { resolveExport } from "../Boundaries.check.ts"
 import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
-import { child, isNode, nodes } from "./tryCode.ts"
+import { isNode, nodes, writtenName } from "./tryCode.ts"
 
 /**
  * The names a web state file exports at least, in the order the decision gives them: one machine.
@@ -196,21 +195,11 @@ export declare namespace ModuleImport {
   }
 }
 
-/** A name a node writes under `key`: an identifier's, or a string's (`export { a as "b" }`). */
-const writtenAt: {
-  (key: string): (node: Node) => O.Option<string>
-  (node: Node, key: string): O.Option<string>
-} = dual(2, (node: Node, key: string): O.Option<string> =>
-  O.flatMap(child(node, key), (found) =>
-    O.orElse(O.liftPredicate(found["name"], P.isString), () => O.liftPredicate(found["value"], P.isString))
-  )
-)
-
 /** How one statement at a file's top reads a module, when it names one and reads it by a name. */
 const readOf = (
   statement: Node
 ): O.Option<{ readonly from: string; readonly typeOnly: boolean; readonly read: ModuleRead }> =>
-  O.flatMap(writtenAt(statement, "source"), (from) => {
+  O.flatMap(writtenName(statement, "source"), (from) => {
     const specifiers = nodes(statement["specifiers"])
     if (statement.type === "ImportDeclaration") {
       const typeOnly = statement["importKind"] === "type"
@@ -219,13 +208,13 @@ const readOf = (
         one.type === "ImportDefaultSpecifier"
           ? ["default"]
           : one.type === "ImportSpecifier"
-            ? O.toArray(writtenAt(one, "imported"))
+            ? O.toArray(writtenName(one, "imported"))
             : []
       )
       return A.isReadonlyArrayNonEmpty(picked)
         ? O.some({ from, typeOnly, read: ModuleRead.cases.Picked.make({ names: picked }) })
         : whole.pipe(
-            O.flatMap((one) => writtenAt(one, "local")),
+            O.flatMap((one) => writtenName(one, "local")),
             O.map((name) => ({
               from,
               typeOnly,
@@ -238,7 +227,7 @@ const readOf = (
       return O.some({
         from,
         typeOnly,
-        read: O.match(writtenAt(statement, "exported"), {
+        read: O.match(writtenName(statement, "exported"), {
           onNone: () => ModuleRead.cases.Spread.make({}),
           onSome: (name) => ModuleRead.cases.Whole.make({ name })
         })
@@ -246,7 +235,7 @@ const readOf = (
     }
     const handed = A.filterMap(
       specifiers,
-      Filter.fromPredicateOption((one) => writtenAt(one, "local"))
+      Filter.fromPredicateOption((one) => writtenName(one, "local"))
     )
     return statement.type === "ExportNamedDeclaration" && A.isReadonlyArrayNonEmpty(handed)
       ? O.some({ from, typeOnly, read: ModuleRead.cases.HandedOn.make({ names: handed }) })
@@ -288,10 +277,6 @@ export const readModuleImports = (input: {
 }
 
 /** A path from the root with each `.` and `..` worked out: `packages/x/src/a/../b.ts` is `packages/x/src/b.ts`. */
-const normalised = (path: string): string =>
-  A.reduce(Str.split("/")(path), Chunk.empty<string>(), (kept, part) =>
-    part === "." || Str.isEmpty(part) ? kept : part === ".." ? Chunk.drop(kept, 1) : Chunk.prepend(kept, part)
-  ).pipe(Chunk.reverse, A.join("/"))
 
 /** The folder of a path from the root: `packages/x/src` of `packages/x/src/a.ts`. */
 const folderOf = (path: string): string => A.join(A.dropRight(Str.split("/")(path), 1), "/")
@@ -328,7 +313,7 @@ export const resolveModule = (input: {
   readonly packages: ReadonlyArray<NamedPackage>
 }): O.Option<string> =>
   Str.startsWith("./")(input.specifier) || Str.startsWith("../")(input.specifier)
-    ? O.some(normalised(`${folderOf(input.importer)}/${input.specifier}`))
+    ? O.some(normalizedPath(`${folderOf(input.importer)}/${input.specifier}`))
     : O.flatMap(
         A.findFirst(
           input.packages,
@@ -340,7 +325,7 @@ export const resolveModule = (input: {
             subpath: `.${Str.slice(Str.length(one.name))(input.specifier)}`
           }).pipe(
             O.filter(P.isString),
-            O.map((target) => normalised(`${one.dir}/${target}`))
+            O.map((target) => normalizedPath(`${one.dir}/${target}`))
           )
       )
 

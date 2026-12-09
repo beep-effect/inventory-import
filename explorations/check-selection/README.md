@@ -76,3 +76,7 @@ Selection of tasks inside a job by the diff, and the change classes as a closed 
   graduated to the goal `check-selection`, not started.
 - 2026-12-05: `ci-sharding` and its goal `ci-plan` were found on `main` when the branch met it. A sixteenth
   decision: this goal builds on ci-plan and keeps only what ci-plan lacks; SPEC, PLAN and the brief's map rewritten.
+- 2026-12-09: Benjamin asked what the last 20 merged pull requests ran that their change could not fail
+  ([report 05](research/05-what-twenty-merged-pull-requests-ran.md)). Ten decisions by dialog, each as recommended;
+  a second goal, [check-relevance](../../goals/check-relevance/SPEC.md), owns the report, tasks by declared inputs
+  and the workflows beside `ci.yml`. "Selection of tasks inside a job" is no longer left for later.

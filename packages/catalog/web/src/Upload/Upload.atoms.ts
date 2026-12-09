@@ -21,6 +21,7 @@ import * as Result from "effect/Result"
 import * as Schedule from "effect/Schedule"
 import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
+import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
@@ -343,10 +344,11 @@ const program: {
     const rows = Num.sumAll(sizes)
     send(registry, UploadState.Message.cases.LastSent.make({ fileName, uploadId: id, rows }))
     const view = yield* client.imports.finishUpload({ params: { id } }).pipe(mine, staged)
-    const table = StagedTable.make({
-      ...head,
-      rows: A.flatten(A.getSomes(A.makeBy(chunks.length, (seq) => O.fromUndefinedOr(chunks[seq]))))
-    })
+    const table = StagedTable.make(
+      Struct.assign(head, {
+        rows: A.flatten(A.getSomes(A.makeBy(chunks.length, (seq) => O.fromUndefinedOr(chunks[seq]))))
+      })
+    )
     return { view, table, workbook } satisfies Finished
   })
 )
@@ -399,7 +401,7 @@ const arrive = (input: {
   invalidate(catalogKeys.openImports)
   invalidate(catalogKeys.activity)
   O.map(workbook, (workbook) =>
-    registry.set(openWorkbookOf(view.id), O.some(OpenWorkbook.make({ file: input.file, ...workbook })))
+    registry.set(openWorkbookOf(view.id), O.some(OpenWorkbook.make(Struct.assign({ file: input.file }, workbook))))
   )
   // Straight to the review when every required field found its column by heading; to Match when one did not.
   const unmatched = A.some(

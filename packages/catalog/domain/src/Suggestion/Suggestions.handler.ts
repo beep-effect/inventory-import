@@ -15,6 +15,7 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import { SuggestionAnswer, SuggestionFallback } from "@inventory/catalog-contract/Import/values/SuggestionAnswer.value"
@@ -30,6 +31,7 @@ import { asAgent } from "@inventory/kernel/Agent"
 /** The agent that suggests. It only proposes, and the most it may do is what an editor may do. */
 import { AgentRun } from "@inventory/kernel/AgentRun"
 import { ActivityId } from "@inventory/kernel/Ids"
+import { ownValue } from "@inventory/kernel/Invariant"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { Actor } from "../Actor/Actor.context.ts"
@@ -38,7 +40,6 @@ import { ModelAllowance } from "../Answer/ModelAllowance.port.ts"
 import { AllowanceAnswer } from "../Answer/values/AllowanceAnswer.value.ts"
 import { ModelQuestion } from "../Answer/values/ModelQuestion.value.ts"
 import { $I } from "../internal/identity.ts"
-import { ownValue } from "../internal/ownValue.ts"
 import { ModelAvailability } from "../values/ModelAvailability.value.ts"
 import type { SuggestSource } from "./Suggest.rules.ts"
 import {
@@ -67,7 +68,7 @@ export const suggester = AgentRun.make({ agent: "Suggestions", maxRole: "editor"
  *
  * @category combinators
  */
-export const asSuggester = (actor: Actor): Actor => Actor.make({ ...actor, agent: O.some(suggester) })
+export const asSuggester = (actor: Actor): Actor => Actor.make(Struct.assign(actor, { agent: O.some(suggester) }))
 
 // What the model is told. It picks and names; it is never asked to count or to rate itself.
 const system = A.join(

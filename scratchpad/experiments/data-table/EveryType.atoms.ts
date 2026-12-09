@@ -11,7 +11,6 @@ import * as Result from "effect/Result"
 import * as Atom from "effect/reactivity/Atom"
 
 import type { Facet } from "@beep/table-schema/Facet"
-import { TableKeep } from "@beep/table-schema/TableAddress"
 import type { TableView } from "@beep/table-schema/TableView"
 import type { TableSummary } from "@beep/table-schema/Totals"
 
@@ -20,7 +19,7 @@ import { everyTypeRows, everyTypeSearch, everyTypeTable, readableEveryTypeCodes 
 import { readerLocale } from "./primitives/ReaderLocale.atoms.ts"
 import type { TableRows } from "./table/Interpret.rules.ts"
 import { withOrderShown } from "./table/QueryEdit.rules.ts"
-import { keptQuery } from "./table/TableKeep.atoms.ts"
+import { keepOf, keptQuery } from "./table/TableKeep.atoms.ts"
 import { facetRequestsOf } from "./table/TableOpening.rules.ts"
 import { TableSource } from "./table/TableSource.ts"
 import { summaryRequestOf } from "./table/TotalChoice.rules.ts"
@@ -30,14 +29,7 @@ import { summaryRequestOf } from "./table/TotalChoice.rules.ts"
  *
  * @category atoms
  */
-export const everyTypeKeep = everyTypeTable.pipe(
-  Result.match({
-    onFailure: () => TableKeep.cases.Local.make({}),
-    onSuccess: ({ definition }) => definition.keep
-  }),
-  Atom.make<TableKeep>,
-  Atom.keepAlive
-)
+export const everyTypeKeep = keepOf(everyTypeTable)
 
 const openingOrder = Result.match(everyTypeTable, {
   onFailure: () => [],

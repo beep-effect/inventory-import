@@ -204,17 +204,15 @@ export const sweepPlaces = Effect.fn("Sweep.places")(function* (
 })
 
 /**
- * `laws lower`: each swept ledger lowered to what the tree holds, never raised; a file that rose is named, not written.
+ * Each ledger of `specs` lowered to what the tree holds, never raised; a file that rose is named, not written.
  *
  * @category programs
  */
-export const sweepLower = Effect.fn("Sweep.lower")(function* (): Effect.fn.Return<
-  ReadonlyArray<SweepFinding>,
-  RepoError,
-  Repo
-> {
+export const ledgersLowered = Effect.fn("Sweep.ledgersLowered")(function* (
+  specs: ReadonlyArray<ListedSpec>
+): Effect.fn.Return<ReadonlyArray<SweepFinding>, RepoError, Repo> {
   const each = yield* Effect.forEach(
-    sweptSpecs,
+    specs,
     Effect.fnUntraced(function* (spec: ListedSpec): Effect.fn.Return<ReadonlyArray<SweepFinding>, RepoError, Repo> {
       if (O.isNone(spec.ledger)) return []
       const path = spec.ledger.value
@@ -226,7 +224,7 @@ export const sweepLower = Effect.fn("Sweep.lower")(function* (): Effect.fn.Retur
         A.map(read.success, ({ file, found }): [string, number] => [file, A.length(found) - exceptedIn(spec)(file)])
       )
       const rose = A.flatMap(R.toEntries(now), ([file, count]) => {
-        const held = O.match(R.get(ledger.success, file), { onNone: () => 0, onSome: (n) => n })
+        const held = O.getOrElse(R.get(ledger.success, file), () => 0)
         return count > held ? [SweepFinding.cases.Rose.make({ ledger: path, file, held, now: count })] : []
       })
       const kept = A.flatMap(R.toEntries(ledger.success), ([file, held]) =>
@@ -251,10 +249,17 @@ export const sweepLower = Effect.fn("Sweep.lower")(function* (): Effect.fn.Retur
   return [
     ...found,
     SweepFinding.cases.Done.make({
-      said: `${A.length(A.filter(found, SweepFinding.guards.Lowered))} files lowered in ${A.length(A.filter(sweptSpecs, (spec) => O.isSome(spec.ledger)))} ledgers`
+      said: `${A.length(A.filter(found, SweepFinding.guards.Lowered))} files lowered in ${A.length(A.filter(specs, (spec) => O.isSome(spec.ledger)))} ledgers`
     })
   ]
 })
+
+/**
+ * `laws lower`: each swept ledger lowered to what the tree holds, never raised.
+ *
+ * @category programs
+ */
+export const sweepLower: Effect.Effect<ReadonlyArray<SweepFinding>, RepoError, Repo> = ledgersLowered(sweptSpecs)
 
 /**
  * `laws shapes <file…>`: each file that now holds more places than its ledger (none once deleted) and exceptions allow
@@ -286,7 +291,7 @@ export const sweepFiles = Effect.fn("Sweep.files")(function* (
       const readable = A.filter(read, ({ file }) => !A.some(spec.leftOut, (path) => Str.startsWith(path)(file)))
       return A.flatMap(readable, ({ file, source }) => {
         const found = foundIn(readListed({ file, source }, spec.offsets))
-        const listed = O.match(R.get(ledger.success, file), { onNone: () => 0, onSome: (n) => n })
+        const listed = O.getOrElse(R.get(ledger.success, file), () => 0)
         const held = listed + exceptedIn(spec)(file)
         return A.length(found) > held
           ? [

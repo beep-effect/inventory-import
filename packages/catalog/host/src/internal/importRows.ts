@@ -601,7 +601,7 @@ export const OutcomeInsert = outcomeStatuses
         S.toType(ReadyOutcome),
         SchemaTransformation.transform({
           decode: (row) => ReadyOutcome.make(row),
-          encode: (row) => ({ ...row, reason: "", ...noDecider })
+          encode: (row) => Struct.assign(row, { reason: "", ...noDecider } as const)
         })
       )
     ),
@@ -610,7 +610,7 @@ export const OutcomeInsert = outcomeStatuses
         S.toType(UpdateOutcome),
         SchemaTransformation.transform({
           decode: (row) => UpdateOutcome.make(row),
-          encode: (row) => ({ ...row, reason: "", ...noDecider })
+          encode: (row) => Struct.assign(row, { reason: "", ...noDecider } as const)
         })
       )
     ),
@@ -619,7 +619,7 @@ export const OutcomeInsert = outcomeStatuses
         S.toType(AlreadyOutcome),
         SchemaTransformation.transform({
           decode: (row) => AlreadyOutcome.make(row),
-          encode: (row) => ({ ...row, ...noDecider })
+          encode: (row) => Struct.assign(row, noDecider)
         })
       )
     ),

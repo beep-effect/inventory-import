@@ -16,18 +16,13 @@ import * as Str from "effect/String"
 import { mcp } from "@better-auth/mcp"
 import { jwt } from "better-auth/plugins"
 
+import { loopbackIssuer } from "@beep/better-auth/BetterAuth"
+
 import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
 import { PluginStores } from "./AuthComposition.config.ts"
+import { deviceGrantPlugins } from "./DeviceGrant.config.ts"
 import { mcpRegistration } from "./McpRegistration.config.ts"
 import { $I } from "./internal/identity.ts"
-
-/**
- * The issuer used when no public origin is configured. Loopback HTTP is the only non-HTTPS resource the MCP plugin
- * accepts, and it is the audience the development tokens carry.
- *
- * @category constants
- */
-export const loopbackIssuer = "http://127.0.0.1"
 
 /**
  * The one scope a registered MCP client may be granted: read the items of the consenting member's organization.
@@ -102,7 +97,7 @@ export const oauthAndMcp = (issuer: string): AuthPluginDeclaration => {
   return {
     id: "mcp",
     stores: PluginStores.Enum.Both,
-    plugins: [signing, provider, mcpRegistration],
-    disabledPaths: ["/token"]
+    plugins: [signing, provider, mcpRegistration, ...deviceGrantPlugins({ scope: itemsReadScope, resource })],
+    disabledPaths: ["/token", "/device/token"]
   }
 }

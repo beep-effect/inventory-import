@@ -2,6 +2,5 @@
   "packages/drivers/better-auth/test/BetterAuth.layer.test.ts": 4,
   "packages/drivers/better-auth/test/BetterAuth.test.ts": 1,
   "packages/drivers/better-auth/test/BetterAuthClient.slow.test.ts": 2,
-  "packages/drivers/better-auth/test/Settings.property.test.ts": 1,
-  "packages/drivers/better-auth/test/support/generatesOnlyValid.ts": 1
+  "packages/drivers/better-auth/test/Settings.property.test.ts": 1
 }

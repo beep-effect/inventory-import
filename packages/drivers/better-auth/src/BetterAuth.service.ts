@@ -28,6 +28,7 @@ import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as Base64 from "effect/encoding/Base64"
 import * as HttpRouter from "effect/http/HttpRouter"
@@ -97,14 +98,24 @@ const handleOutcome = <E, R>(self: Effect.Effect<Response, E, R>): Effect.Effect
   )
 
 /**
+ * The issuer used when no public origin is configured. Loopback HTTP is the only non-HTTPS resource the MCP plugin
+ * accepts, and it is the audience the development tokens carry.
+ *
+ * @category constants
+ */
+export const loopbackIssuer = "http://127.0.0.1"
+
+/**
  * What the driver resolved from the settings, handed to the host's options: the secret to sign with, the public
- * origin (none: each request's own), and whether cookies are Secure (a production build, or an `https:` address).
+ * origin (none: each request's own), the origin that signs MCP tokens (the public origin, or the loopback issuer
+ * without one), and whether cookies are Secure (a production build, or an `https:` address).
  *
  * @category models
  */
 export interface ResolvedAuth {
   readonly secret: Redacted.Redacted<string>
   readonly baseURL: O.Option<string>
+  readonly issuer: string
   readonly secureCookies: boolean
 }
 
@@ -215,6 +226,30 @@ const rejected = (status: 401 | 403): McpBearerVerdict =>
 
 const readStoredKey = S.decodeUnknownOption(StoredSigningKey)
 
+/** What one read of stored rows asks Better Auth's adapter: the model, and the fields its rows must hold. */
+type RowQuery = Parameters<Awaited<Auth["$context"]>["adapter"]["findMany"]>[0]
+
+/** The rows of one Better Auth model that a query names, read through the auth instance's own adapter. */
+const storedRows: {
+  (query: RowQuery): (self: GrantStore) => Effect.Effect<ReadonlyArray<unknown>, BetterAuthError>
+  (self: GrantStore, query: RowQuery): Effect.Effect<ReadonlyArray<unknown>, BetterAuthError>
+} = dual(
+  2,
+  Effect.fnUntraced(function* (
+    self: GrantStore,
+    query: RowQuery
+  ): Effect.fn.Return<ReadonlyArray<unknown>, BetterAuthError> {
+    const context = yield* Effect.tryPromise({
+      try: () => self.$context,
+      catch: BetterAuthError.fromOperationError("Handle")
+    })
+    return yield* Effect.tryPromise({
+      try: () => context.adapter.findMany<unknown>(query),
+      catch: BetterAuthError.fromOperationError("Handle")
+    })
+  })
+)
+
 const decodeHeader = O.liftThrowable(decodeProtectedHeader)
 
 const isAccessToken = (token: string): boolean => O.exists(decodeHeader(token), (header) => header.typ === "at+jwt")
@@ -306,21 +341,14 @@ export const verifyMcpAccessToken: {
     check: BearerCheck
   ): Effect.fn.Return<McpBearerVerdict, BetterAuthError> {
     if (!isAccessToken(check.token)) return rejected(401)
-    const context = yield* Effect.tryPromise({
-      try: () => self.$context,
-      catch: BetterAuthError.fromOperationError("Handle")
-    })
-    const rows = yield* Effect.tryPromise({
-      try: () => context.adapter.findMany<unknown>({ model: "jwks" }),
-      catch: BetterAuthError.fromOperationError("Handle")
-    })
+    const rows = yield* storedRows(self, { model: "jwks" })
     const now = yield* DateTime.now
     const keys = A.filterMap(
       rows,
       Filter.fromPredicateOption((row: unknown) =>
         readStoredKey(row).pipe(
           O.filter((key) => O.match(key.expiresAt, { onNone: () => true, onSome: DateTime.isGreaterThan(now) })),
-          O.map((key) => ({ ...key.publicKey, kid: key.id }))
+          O.map((key) => Struct.assign(key.publicKey, { kid: key.id }))
         )
       )
     )
@@ -431,21 +459,13 @@ export const oauthConsentStands: {
     self: GrantStore,
     query: ConsentQuery
   ): Effect.fn.Return<boolean, BetterAuthError> {
-    const context = yield* Effect.tryPromise({
-      try: () => self.$context,
-      catch: BetterAuthError.fromOperationError("Handle")
-    })
-    const rows = yield* Effect.tryPromise({
-      try: () =>
-        context.adapter.findMany<unknown>({
-          model: "oauthConsent",
-          where: [
-            { field: "userId", value: query.userId },
-            { field: "clientId", value: query.clientId },
-            { field: "referenceId", value: query.referenceId }
-          ]
-        }),
-      catch: BetterAuthError.fromOperationError("Handle")
+    const rows = yield* storedRows(self, {
+      model: "oauthConsent",
+      where: [
+        { field: "userId", value: query.userId },
+        { field: "clientId", value: query.clientId },
+        { field: "referenceId", value: query.referenceId }
+      ]
     })
     return A.isReadonlyArrayNonEmpty(rows)
   })
@@ -473,6 +493,8 @@ export interface BetterAuthShape {
    * instance. Absent on a test double that only reads sessions.
    */
   readonly mcpBearer?: {
+    /** The origin that signs MCP tokens: the public origin, or the loopback issuer without one. */
+    readonly issuer: string
     readonly verify: {
       (options: BearerAudience): (request: Request) => Effect.Effect<McpBearerVerdict, BetterAuthError>
       (request: Request, options: BearerAudience): Effect.Effect<McpBearerVerdict, BetterAuthError>
@@ -487,6 +509,27 @@ export interface BetterAuthShape {
  * @category services
  */
 export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($I.id("BetterAuth")) {
+  /**
+   * A Better Auth that only reads sessions, with `lookup`: it mounts no route, so every /api/auth request answers 404,
+   * names no endpoint and has no public origin.
+   *
+   * **When to use**
+   *
+   * A Worker that reads the site's sessions without answering sign-in, and a test that stands in for sign-in.
+   */
+  static readonly sessionsOnly = (lookup: BetterAuthShape["session"]): Layer.Layer<BetterAuth> =>
+    Layer.sync(BetterAuth, () => {
+      const publicOrigin: BetterAuthShape["publicOrigin"] = O.none()
+      const handle: BetterAuthShape["handle"] = Effect.fn("BetterAuth.handle")(
+        function* (): Effect.fn.Return<Response> {
+          return yield* Effect.succeed(new Response(null, { status: 404 }))
+        }
+      )
+      const endpoint: BetterAuthShape["endpoint"] = () => "unknown"
+      const session: BetterAuthShape["session"] = lookup
+      return BetterAuth.of({ publicOrigin, handle, endpoint, session })
+    })
+
   /**
    * Better Auth from the settings and the host's options. In production a missing or short secret fails with
    * `BetterAuthConfigError`; in development a random one is made and a warning logged. A setup Better Auth cannot
@@ -558,10 +601,13 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
             Ephemeral: ephemeralSecret
           })
           const publicOrigin: BetterAuthShape["publicOrigin"] = O.map(settings.publicUrl, (url) => url.origin)
+          // Settled once, where the settings enter: every MCP token is signed and checked against this origin.
+          const issuer = O.match(settings.publicUrl, { onNone: () => loopbackIssuer, onSome: (url) => url.origin })
           const auth = betterAuth(
             options({
               secret,
               baseURL: publicOrigin,
+              issuer,
               secureCookies: O.match(settings.publicUrl, {
                 onNone: () => settings.production,
                 onSome: (url) => url.protocol === "https:"
@@ -642,6 +688,7 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
             return found
           }, Span.outcome())
           const mcpBearer: BetterAuthShape["mcpBearer"] = {
+            issuer,
             verify: dual(2, (request: Request, options: BearerAudience) =>
               O.match(bearerToken(request), {
                 onNone: () => Effect.succeed(rejected(401)),

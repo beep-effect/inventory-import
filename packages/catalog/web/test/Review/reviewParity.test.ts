@@ -54,7 +54,8 @@ import { cost } from "../support/cost.ts"
 // region's own logic. These must agree, or the button would say "Import 9 items" and
 // the server would write a different number. This test drives the region's logic the way the screen does, through
 // the same adapter, and compares the two after every step.
-import { sample, stage } from "../support/files.ts"
+import { sample } from "../support/files.ts"
+import { stage } from "../support/stage.ts"
 
 /** These rule-only cases declare no drawing columns; the same domain is reused between decisions. */
 const reviewColumns: ReadonlyArray<ReviewColumn> = []

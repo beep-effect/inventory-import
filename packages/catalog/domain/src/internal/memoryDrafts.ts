@@ -19,6 +19,7 @@ import type { MappingChoice } from "@inventory/catalog-contract/Import/values/Ma
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { OrganizationId } from "@inventory/kernel/Ids"
+import { ownValue } from "@inventory/kernel/Invariant"
 import type { Member } from "@inventory/kernel/Member"
 
 import type { CatalogState } from "../Catalog.memory.ts"
@@ -31,7 +32,6 @@ import type { ImportListQuery } from "../Import/values/ImportListQuery.value.ts"
 import { SavedDecisionRow, StoredDecisions } from "../Import/values/StoredDecisions.value.ts"
 import type { TwinParts } from "./memoryState.ts"
 import { ChoicesJson, inForce, isOpen, line, mapDraft, sameDraft } from "./memoryState.ts"
-import { ownValue } from "./ownValue.ts"
 
 /**
  * Build the in-memory operations that read and write review drafts.
@@ -57,13 +57,13 @@ export const memoryDrafts = ({
         const org = actor.organizationId
         const found = A.findFirst(state.drafts, sameDraft(org, draft.id))
         if (O.isNone(found) || DraftStatus.is.Open(found.value.draft.status)) return state
-        const next = mapDraft(state, org, draft.id, (entry) => ({
-          ...entry,
-          draft: { ...entry.draft, status: "Open", revision: entry.draft.revision + 1 }
-        }))
+        const next = mapDraft(state, org, draft.id, (entry) =>
+          Struct.assign(entry, {
+            draft: Struct.assign(entry.draft, { status: "Open", revision: entry.draft.revision + 1 } as const)
+          })
+        )
         if (!audit) return next
-        return {
-          ...next,
+        return Struct.assign(next, {
           activity: A.append(
             next.activity,
             line({
@@ -75,7 +75,7 @@ export const memoryDrafts = ({
               at
             })
           )
-        }
+        })
       })
     })
   )
@@ -103,8 +103,7 @@ export const memoryDrafts = ({
         if (!removable) return [false, state]
         return [
           true,
-          {
-            ...state,
+          Struct.assign(state, {
             drafts: A.filter(state.drafts, (entry) => !sameDraft(org, draft.id)(entry)),
             suggestions: A.filter(state.suggestions, (entry) => !of(entry)),
             changes: A.filter(state.changes, (entry) => !of(entry)),
@@ -126,7 +125,7 @@ export const memoryDrafts = ({
                 at
               })
             )
-          }
+          })
         ]
       })
     })
@@ -212,13 +211,14 @@ export const memoryDrafts = ({
       ): Effect.fn.Return<StagedTable, S.SchemaError> {
         const state = yield* Ref.get(ref)
         const head = yield* Draft.stagedHead(draft)
-        const table: StagedTable = StagedTable.make({
-          ...head,
-          rows: O.match(A.findFirst(state.drafts, sameDraft(organizationId, draft.id)), {
-            onNone: A.empty,
-            onSome: (entry) => entry.rows
+        const table: StagedTable = StagedTable.make(
+          Struct.assign(head, {
+            rows: O.match(A.findFirst(state.drafts, sameDraft(organizationId, draft.id)), {
+              onNone: A.empty,
+              onSome: (entry) => entry.rows
+            })
           })
-        })
+        )
         return table
       }, ownValue("ImportStore.table: the draft's staged head did not decode"))
     )

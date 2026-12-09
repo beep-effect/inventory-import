@@ -529,8 +529,9 @@ it.effect(
 )
 
 /** A batch of spans from the app's own page. */
-const ownBatch = (body: string | ReadableStream<Uint8Array>) =>
-  page("/api/otlp/v1/traces", {
+const ownBatch = (body: string | ReadableStream<Uint8Array>) => {
+  // A streamed body needs `duplex`; written as a typed value it is accepted whichever RequestInit is in scope.
+  const init: RequestInit & { readonly duplex: "half" } = {
     method: "POST",
     headers: {
       "content-type": "application/json",
@@ -539,7 +540,9 @@ const ownBatch = (body: string | ReadableStream<Uint8Array>) =>
     },
     body,
     duplex: "half"
-  })
+  }
+  return page("/api/otlp/v1/traces", init)
+}
 
 /** The collector's answer with this status, body and headers. */
 const collectorSays: {

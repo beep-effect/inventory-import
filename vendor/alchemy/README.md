@@ -12,7 +12,7 @@
 ## What is here
 
 <!-- pin:start (written by `beep vendor alchemy repin` from sources.json; do not edit by hand) -->
-The commit is `480c28e` of the library's `main`, pinned on 2026-12-04: 21 packages, 42.2 MB as files.
+The commit is `bd9d55b` of the library's `main`, pinned on 2026-12-08: 22 packages, 42.4 MB as files.
 
 | Package | Version | Licence | Size | Sibling addresses replaced |
 | --- | --- | --- | ---: | ---: |
@@ -21,22 +21,23 @@ The commit is `480c28e` of the library's `main`, pinned on 2026-12-04: 21 packag
 | `@alchemy.run/better-auth` | 2.0.0-beta.88 | Apache-2.0 | 67.7 kB | 8 |
 | `@alchemy.run/cloudflare` | 2.0.0-beta.88 | Apache-2.0 | 3.9 MB | 11 |
 | `@alchemy.run/cloudflare-runtime` | 2.0.0-beta.88 | Apache-2.0 | 1.7 MB | 2 |
-| `@alchemy.run/docker` | 2.0.0-beta.88 | Apache-2.0 | 309.5 kB | 1 |
-| `@alchemy.run/domain` | 2.0.0-beta.88 | Apache-2.0 | 2.2 MB | 7 |
-| `@alchemy.run/github` | 2.0.0-beta.88 | Apache-2.0 | 216.9 kB | 3 |
+| `@alchemy.run/docker` | 2.0.0-beta.88 | Apache-2.0 | 310.0 kB | 1 |
+| `@alchemy.run/domain` | 2.0.0-beta.88 | Apache-2.0 | 2.2 MB | 8 |
+| `@alchemy.run/github` | 2.0.0-beta.88 | Apache-2.0 | 216.8 kB | 3 |
 | `@alchemy.run/neon` | 2.0.0-beta.88 | Apache-2.0 | 344.0 kB | 6 |
 | `@alchemy.run/node-utils` | 2.0.0-beta.88 | Apache-2.0 | 83.1 kB | 0 |
-| `@alchemy.run/sql` | 2.0.0-beta.88 | Apache-2.0 | 122.8 kB | 1 |
-| `@distilled.cloud/acme` | 1.0.0-rc.23 | Apache-2.0 | 55.3 kB | 1 |
+| `@alchemy.run/sql` | 2.0.0-beta.88 | Apache-2.0 | 135.6 kB | 1 |
+| `@distilled.cloud/acme` | 1.0.0-rc.23 | Apache-2.0 | 54.7 kB | 1 |
 | `@distilled.cloud/aws` | 1.0.0-rc.23 | Apache-2.0 | 20.8 MB | 2 |
-| `@distilled.cloud/aws4signer` | 1.0.0-rc.23 | Apache-2.0 | 44.1 kB | 1 |
-| `@distilled.cloud/cloudflare` | 1.0.0-rc.23 | Apache-2.0 | 6.6 MB | 2 |
-| `@distilled.cloud/core` | 1.0.0-rc.23 | Apache-2.0 | 424.7 kB | 0 |
+| `@distilled.cloud/aws4signer` | 1.0.0-rc.23 | Apache-2.0 | 43.6 kB | 1 |
+| `@distilled.cloud/cloudflare` | 1.0.0-rc.23 | Apache-2.0 | 6.7 MB | 2 |
+| `@distilled.cloud/core` | 1.0.0-rc.23 | Apache-2.0 | 427.4 kB | 0 |
 | `@distilled.cloud/github` | 1.0.0-rc.23 | Apache-2.0 | 2.4 MB | 1 |
 | `@distilled.cloud/iceberg` | 1.0.0-rc.23 | Apache-2.0 | 100.1 kB | 1 |
-| `@distilled.cloud/neon` | 1.0.0-rc.23 | Apache-2.0 | 264.5 kB | 1 |
-| `@distilled.cloud/s3` | 1.0.0-rc.23 | Apache-2.0 | 488.4 kB | 2 |
-| `alchemy` | 2.0.0-beta.88 | Apache-2.0 | 2.0 MB | 2 |
+| `@distilled.cloud/neon` | 1.0.0-rc.23 | Apache-2.0 | 270.0 kB | 1 |
+| `@distilled.cloud/s3` | 1.0.0-rc.23 | Apache-2.0 | 485.5 kB | 3 |
+| `@distilled.cloud/upload` | 1.0.0-rc.23 | Apache-2.0 | 8.4 kB | 0 |
+| `alchemy` | 2.0.0-beta.88 | Apache-2.0 | 2.1 MB | 2 |
 <!-- pin:end -->
 
 `sources.json` lists every file: its package, its licence, the address the registry served it from (the address
@@ -63,7 +64,7 @@ file, byte for byte: the table shows 0 for it, and in `sources.json` its SHA-256
 ## How it is wired
 
 - The root `package.json` has one `overrides` line per package, `file:vendor/alchemy/<file>`.
-- A workspace that uses one asks for `<version>-<commit>` (`packages/infra`).
+- A workspace that uses one asks for `<version>-<commit>` (`packages/infra`), and so does the root for one it uses itself.
 - `bun.lock` names each one that is installed by its file here, with the hash of its bytes.
 
 ## Moving the pin
@@ -81,7 +82,7 @@ first step that fails:
    files and `sources.json`, and says which packages are new or gone since the last pin. A registry answer of 500,
    502, 503 or 504, or none at all, is asked again, three tries in all; one that stays, or any other refusal, stops
    the move with the package, the address and the answer.
-2. Rewrites the `overrides` in the root `package.json` and the version each workspace asks for.
+2. Rewrites the `overrides` in the root `package.json` and the version the root and each workspace ask for.
 3. Carries the repository's patches to these packages to the new files (below), or stops on the first that does not
    apply and names it.
 4. Runs `bun install`.

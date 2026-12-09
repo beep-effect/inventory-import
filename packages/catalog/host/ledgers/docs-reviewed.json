@@ -149,7 +149,6 @@
     "RootDeclaration:Value:@inventory/catalog-host/internal/itemRow.itemColumns": "f08b7ca82168af2a5775e62179609dd74ca78cb7db3fd4d64b248322384c86d1:b6872ceda2cc692fc96ad6ddff74b11d1dd417f801db8d1ab7048ca3ffea140b",
     "RootDeclaration:Value:@inventory/catalog-host/internal/itemRow.itemReadFields": "b85d2f363bd13662981ad73c970282f577d4da56c3ab0cb93d13426dd49c22cb:7776081d779d90cc9d9f20bccd868b4d5cace0bb3d8ebe48081b7f90b26e1c44",
     "RootDeclaration:Value:@inventory/catalog-host/internal/itemRow.storedItem": "3484333b1c9127b441fdbdb226c587cc39e3e5fe3c164ff56d7f27c3bd9b26b9:ec6cdaf969eeb2118d9228c4522ed67fb490a7253436ea58b237947558008c9d",
-    "RootDeclaration:Value:@inventory/catalog-host/internal/ownValue.ownValue": "c2c8fa293507e6b98d400f1d5551c11c471d4dc531b6f69f4167d1c231247cd6:1092efce5a4feeb2a76c6c390e78a86d7aee314ca6553be84f151f08d1063aa4",
     "RootDeclaration:Value:@inventory/catalog-host/internal/pieces.jsonPieces": "76c4a94fe7ff8365be7fcb908a2dc7f0ac3f6446a3fce1f5a32bb04a1b64a5b4:ec6a2947de5b6375245d143be3ba6f99844dfeffdea636fb508543ef3c08269e",
     "RootDeclaration:Value:@inventory/catalog-host/internal/pieces.piece": "638b8bd2ce6dc2e72248c1fc1cf8330913fe7e00e661a9078a31a30a7dbcb2c7:bb14450bba4067e30755b9da40be9769198bfebc47ed237bbc297fea428ddb5a",
     "RootDeclaration:Value:@inventory/catalog-host/internal/pieces.pieceBytes": "e829acb9f42540714ba538d114bcc770cc3690f0a9fe2b3035170892fc9af30b:0f2a6303b609ede58a73c050748c9bac18a05fce06966a8758421eb13002404e",

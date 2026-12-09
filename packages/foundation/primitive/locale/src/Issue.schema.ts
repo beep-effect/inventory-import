@@ -13,6 +13,7 @@ import * as S from "effect/Schema"
 import type * as SchemaIssue from "effect/SchemaIssue"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
+import { jsonCollection } from "@beep/schema/Wire"
 
 import { $I } from "./internal/identity.ts"
 
@@ -242,11 +243,7 @@ export class LocatedIssue extends S.Opaque<LocatedIssue, { readonly brand: uniqu
     }))
   )
 
-  static readonly Collection = S.Array(LocatedIssue).pipe(
-    withStatics((collection) => ({
-      FromJson: S.fromJsonString(collection).pipe(withStatics((codec) => ({ encodeResult: S.encodeResult(codec) })))
-    }))
-  )
+  static readonly Collection = jsonCollection(LocatedIssue)
 }
 export declare namespace LocatedIssue {
   /**

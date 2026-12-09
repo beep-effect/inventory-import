@@ -14,6 +14,7 @@ import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as Struct from "effect/Struct"
 
 import { ColumnMove } from "@inventory/catalog-contract/Import/values/ColumnMove.value"
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
@@ -103,7 +104,7 @@ describe("a request's earlier tries, held", () => {
     rowId: "row-3",
     fields: [{ field: "unitCost" as const, made: 4 }],
     decided: 3,
-    then: replace,
+    asMade: replace,
     now: replace
   })
 
@@ -154,11 +155,12 @@ describe("a request's earlier tries, held", () => {
       choices: asked.choices,
       moves: asked.moves,
       questions: [
-        ComparisonQuestion.make({
-          ...question,
-          fields: [{ field: "unitCost", made: asked.made }],
-          decided: { decided: question.decided, ...asked }.decided
-        })
+        ComparisonQuestion.make(
+          Struct.assign(question, {
+            fields: [{ field: "unitCost", made: asked.made }],
+            decided: { decided: question.decided, ...asked }.decided
+          } as const)
+        )
       ],
       changed: [ComparisonChanged.make({ rowId: "row-3", field: "unitCost" })]
     }).changed

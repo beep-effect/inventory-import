@@ -33,7 +33,7 @@ import type { ShownForm } from "./values/ShownForm.value.ts"
  *
  * @category programs
  */
-export const preloadAuth = Atom.fn((_: void) => withPageContext(auth.preload))
+export const preloadAuth = Atom.fn(() => withPageContext(auth.preload))
 
 /**
  * The method on this browser when the signed-out page mounts.

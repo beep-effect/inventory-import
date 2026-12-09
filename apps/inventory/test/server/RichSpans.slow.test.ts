@@ -18,6 +18,7 @@ import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 
 import * as Meter from "@beep/observability/Meter"
@@ -185,7 +186,7 @@ layer(TypedApp.pipe(Layer.provideMerge(recording.layer), Layer.provideMerge(Reda
         // A second confirm of an import already confirmed (a new press: the same press sent again is answered as the
         // first) is refused, and its span names the refusal.
         yield* client.imports
-          .commit({ params, payload: ConfirmRequest.make({ ...payload, ...pressed(staged) }) })
+          .commit({ params, payload: ConfirmRequest.make(Struct.assign(payload, pressed(staged))) })
           .pipe(marcus, Effect.flip)
         // A confirm that was refused counts no row.
         const rowsRefused = yield* rowsCounted

@@ -24,17 +24,9 @@ import type { CellReadingProps } from "../../table/NamedCell.ts"
 import { CellProblem, NamedCell } from "../../table/NamedCell.ts"
 import { ColumnProblem } from "../../table/Resolve.ts"
 import { TableProblem } from "../../table/Table.ts"
+import { markup } from "./Checks.fixture.ts"
 import { Cents, CentsType, Money, Sku, catalogKit, testFloor } from "./Table.fixture.ts"
 import { TablePreview } from "./TablePreview.fixture.ts"
-
-const markup = (drawn: Drawn): string =>
-  Drawn.$match(drawn, {
-    Blank: () => "Blank",
-    Missing: () => "Missing",
-    Mismatch: ({ expected }) => `Mismatch ${expected}`,
-    Refused: ({ reason }) => `Refused ${reason}`,
-    Shown: ({ element }: { readonly element: React.ReactElement }) => ReactDOMServer.renderToStaticMarkup(element)
-  })
 
 // The cells a test kit registers, each returning its value as text so a draw reads plainly.
 const AsCode = (props: CellProps<string>) => `code ${props.value}`

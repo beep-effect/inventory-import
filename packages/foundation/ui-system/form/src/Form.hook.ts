@@ -6,7 +6,12 @@
  * @packageDocumentation
  */
 
+import { useAtomValue } from "@effect/atom-react"
+import * as Eq from "effect/Equal"
+
 import { createFormHookContexts } from "@tanstack/react-form"
+
+import { boxRefOf } from "./Form.atoms.ts"
 
 /**
  * The shared form and field contexts, with hooks for reading them.
@@ -14,3 +19,11 @@ import { createFormHookContexts } from "@tanstack/react-form"
  * @category services
  */
 export const { fieldContext, formContext, useFieldContext, useFormContext } = createFormHookContexts()
+
+/**
+ * The ref a box of `form` is drawn with, which says where the form is drawn. An atom holds it, so a box hands its
+ * element the same function on every draw.
+ *
+ * @category getters
+ */
+export const useBoxRef = (form: object) => useAtomValue(boxRefOf(Eq.byReferenceUnsafe(form))).ref

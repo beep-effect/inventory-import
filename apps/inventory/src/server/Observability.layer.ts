@@ -135,7 +135,7 @@ export const requestLogging = Effect.fnUntraced(function* <E, R>(
  *
  * - `LOG_LEVEL`: All, Trace, Debug, Info, Warn, Error, Fatal or None. Default Info.
  * - `LOG_FORMAT`: pretty, json, logfmt or structured. Default pretty in development, json in production, which is
- *   what Cloudflare's Workers Logs indexes (`observability` is enabled in wrangler.jsonc).
+ *   what Cloudflare's Workers Logs indexes (`observability` is enabled in cloudflare.config.ts).
  *
  * The loggers, the reporter and the settings are `@beep/observability/Logging`, which the model's Worker installs too:
  * every line carries the trace and span ids of its span, and each line is also an event on that span.

@@ -22,6 +22,7 @@ import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
@@ -428,14 +429,14 @@ describe("beep mutants: applying a mutant", () => {
   it("refuses an old text found twice in its region, an anchor or an end not found, and a change that changes nothing", () => {
     const say = (m: Mutant) =>
       Result.match(applyMutant(aggregate, m), { onSuccess: () => "applied", onFailure: (why) => why })
-    expect(say(Mutant.make({ ...first, until: O.none() }))).toBe(
+    expect(say(Mutant.make(Struct.assign(first, { until: O.none() })))).toBe(
       'old text found 2 times after the anchors, where it must be once: "      if (cmd.count < 0) return yield* Negative.make({})\\n"'
     )
-    expect(say(Mutant.make({ ...first, anchors: ['Effect.fn("Shop.Buy")'] }))).toBe(
+    expect(say(Mutant.make(Struct.assign(first, { anchors: ['Effect.fn("Shop.Buy")'] } as const)))).toBe(
       'anchor not found: "Effect.fn(\\"Shop.Buy\\")"'
     )
-    expect(say(Mutant.make({ ...first, until: O.some("never") }))).toBe('end not found: "never"')
-    expect(say(Mutant.make({ ...first, new: theCheck }))).toBe("the change changes nothing")
+    expect(say(Mutant.make(Struct.assign(first, { until: O.some("never") })))).toBe('end not found: "never"')
+    expect(say(Mutant.make(Struct.assign(first, { new: theCheck })))).toBe("the change changes nothing")
   })
 })
 
@@ -498,7 +499,7 @@ mutantTests("beep mutants <package>", (it) => {
   it.effect(
     "a mutant with no proof runs the stories alone: held by a story it is the same, unseen it is neither, and kept as held by a rule it is not run",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, VitestFixture | Vitest> {
-      const noProof = (one: Mutant) => Mutant.make({ ...one, proof: O.none() })
+      const noProof = (one: Mutant) => Mutant.make(Struct.assign(one, { proof: O.none() }))
       const storiesOnly = {
         ...tree,
         "packages/shop/domain/mutants/mutants.json": mutantsJson(
@@ -922,7 +923,7 @@ mutantTests("beep mutants: what keeps a run from passing quietly", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, VitestFixture | Vitest> {
       const result = yield* run(
         { all: true },
-        { files: holding([Mutant.make({ ...sellNegative, trialRules: ["Unconfirmed NeverNegative"] })]) }
+        { files: holding([Mutant.make(Struct.assign(sellNegative, { trialRules: ["Unconfirmed NeverNegative"] }))]) }
       )
       expect(A.filter(result.said, Str.startsWith("out: NOT RUN"))).toEqual([
         "out: NOT RUN sell-negative: kept as held by a rule on a standing that is not a rule violated: Unconfirmed NeverNegative"
@@ -1020,7 +1021,7 @@ mutantTests("beep mutants: what keeps a run from passing quietly", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, VitestFixture | Vitest> {
       const twice = yield* run(
         { all: true },
-        { files: holding([sellNegative, sellLabel, Mutant.make({ ...sellLabel, new: 'label: "sail"' })]) }
+        { files: holding([sellNegative, sellLabel, Mutant.make(Struct.assign(sellLabel, { new: 'label: "sail"' }))]) }
       )
       const unknown = yield* run({ all: true, except: "sell-gone" }, {})
       const noVitest = yield* inTree(
@@ -1078,7 +1079,7 @@ const renamed: {
         report: O.map(given.report, (report) =>
           VitestReport.make({
             testResults: A.flatMap(report.testResults, (file) =>
-              A.map(rename(file.name, one.copy), (name) => TestFile.make({ ...file, name }))
+              A.map(rename(file.name, one.copy), (name) => TestFile.make(Struct.assign(file, { name })))
             )
           })
         )
@@ -1154,7 +1155,12 @@ mutantTests("beep mutants: what a copy and the baseline are held to", (it) => {
                   VitestReport.make({
                     testResults: A.map(report.testResults, (file, i) =>
                       i === 0 && Str.endsWith(proofFile)(file.name)
-                        ? TestFile.make({ ...file, status: "passed", assertionResults: [passed("Shop is proved")] })
+                        ? TestFile.make(
+                            Struct.assign(file, {
+                              status: "passed",
+                              assertionResults: [passed("Shop is proved")]
+                            } as const)
+                          )
                         : file
                     )
                   })

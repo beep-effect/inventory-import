@@ -21,6 +21,7 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as Digest from "effect/crypto/Digest"
 
 import { Claim } from "@beep/agent-record-model/Claim"
@@ -236,7 +237,8 @@ const runEvidence = Effect.fn("agents.runEvidence")(function* (input: {
       A.map(m.segments, (segment) => ({
         segment: O.match(input.sender, {
           onNone: () => segment,
-          onSome: (sender) => Segment.make({ ...segment, writer: Writer.make({ ...segment.writer, ...sender }) })
+          onSome: (sender) =>
+            Segment.make(Struct.assign(segment, { writer: Writer.make({ ...segment.writer, ...sender }) }))
         }),
         folder
       }))

@@ -26,6 +26,7 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as Tracer from "effect/Tracer"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as HttpBody from "effect/http/HttpBody"
@@ -107,6 +108,12 @@ vi.mock("@beep/better-auth/Client", () => ({
     signInUsername: () => Effect.void,
     requestCode: () => Effect.void,
     redeemCode: () => Effect.void,
+    requestVerification: () => Effect.void,
+    verifyEmail: () => Effect.void,
+    requestPasswordReset: () => Effect.void,
+    resetPassword: () => Effect.void,
+    requestEmailChange: () => Effect.void,
+    changeEmail: () => Effect.void,
     signIn: providerSignIn,
     signUp: () => Effect.void,
     signOut: Effect.void,
@@ -388,6 +395,12 @@ const page = Effect.fn("SignInTest.page")(function* (
     signInUsername: () => Effect.void,
     requestCode: () => Effect.void,
     redeemCode: () => Effect.void,
+    requestVerification: () => Effect.void,
+    verifyEmail: () => Effect.void,
+    requestPasswordReset: () => Effect.void,
+    resetPassword: () => Effect.void,
+    requestEmailChange: () => Effect.void,
+    changeEmail: () => Effect.void,
     preload: Effect.void,
     signIn: (sent) =>
       Effect.suspend(() => {
@@ -910,10 +923,11 @@ it.effect(
         ]
       })
     ]
-    const features = SignInFeatures.make({
-      ...signInFeatures(SignUpOffer.Enum.Open),
-      testAccounts: TestAccountsOffer.makeOption({ accounts, password })
-    })
+    const features = SignInFeatures.make(
+      Struct.assign(signInFeatures(SignUpOffer.Enum.Open), {
+        testAccounts: TestAccountsOffer.makeOption({ accounts, password })
+      })
+    )
     const draw = () => drawOn(registry)(React.createElement(SignIn, { features: O.some(features) }))
     draw()
     const inApi = inForm.mock.results[0]?.value

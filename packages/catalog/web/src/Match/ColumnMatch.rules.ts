@@ -8,6 +8,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
 import { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
@@ -73,7 +74,7 @@ export const modelColumnPick = Effect.fnUntraced(function* (input: {
   ]
   // Heading matches can move when someone picks one of their columns. Examples are only needed when drawing the
   // result, so there is no reason to scan the file's rows while preparing the command.
-  const mapping = matchColumns({ table: StagedTable.make({ ...head, rows: [] }), choices })
+  const mapping = matchColumns({ table: StagedTable.make(Struct.assign(head, { rows: [] })), choices })
   const cleared = A.flatMap(choices, (choice): ReadonlyArray<ColumnMatch> =>
     O.isNone(choice.column) ? [ColumnMatch.cases.Person.make({ field: choice.field, column: O.none() })] : []
   )

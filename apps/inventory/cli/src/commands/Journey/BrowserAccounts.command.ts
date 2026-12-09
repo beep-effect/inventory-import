@@ -14,12 +14,7 @@ import { testAccountPassword } from "@inventory/access-host/TestAccounts"
 
 import { CommandFailed } from "../../Cli.errors.ts"
 import { example } from "../../Door.data.ts"
-import { Journey } from "./Journey.service.ts"
-
-const step =
-  (message: string) =>
-  <A>(run: Parameters<typeof Effect.promise<A>>[0]) =>
-    Effect.tryPromise({ try: run, catch: () => CommandFailed.make({ message }) })
+import { servedInChromium, step } from "./Journey.service.ts"
 
 const dana = /^Dana Whitfield\. Theme and sign out$/
 const elena = /^Elena Sokolova\. Theme and sign out$/
@@ -58,10 +53,7 @@ const addElena = Effect.fnUntraced(function* (page: Page): Effect.fn.Return<void
 })
 
 const play = Effect.gen(function* () {
-  const journey = yield* Journey
-  const origin = yield* journey.servedCatalog
-  const executable = yield* journey.browser
-  const browser = yield* journey.launched(executable)
+  const { origin, browser } = yield* servedInChromium
   const shared = yield* step("Could not open a shared Chromium browser.")(() => browser.newContext())
   const first = yield* step("Could not open the first shared tab.")(() => shared.newPage())
   const stale = yield* step("Could not open the second shared tab.")(() => shared.newPage())

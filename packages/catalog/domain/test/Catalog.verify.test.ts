@@ -31,6 +31,7 @@ import type * as PlatformError from "effect/PlatformError"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import type { Step } from "@alchemy.run/domain/Story"
 import { Story } from "@alchemy.run/domain/Story"
@@ -111,14 +112,14 @@ const lockedProved = Effect.fnUntraced(function* (): Effect.fn.Return<
 const DEPTH = 3
 
 /**
- * How many instances of one aggregate a sequence addresses: two, Verify's own default, where today's counts run (a
- * workstation, the push to main, the nightly), and one on a pull request's CI, which sets `PROPERTY_RUNS=short` for
- * this search alone. Measured on one core of a workstation: 682 to 709 s at two, 429 s at one, every rule still proved,
- * held and reached. Neither the depth nor the walks could be made smaller: a depth of two leaves five commands never
+ * How many instances of one aggregate a sequence addresses: two, Verify's own default, wherever today's counts run (a
+ * workstation and every event of CI, a pull request included), and one only where `PROPERTY_RUNS=short` is set, which
+ * no step of CI's search sets. Measured on one core of a workstation: 682 to 709 s at two, 429 s at one, every rule
+ * still proved, held and reached. Neither the depth nor the walks could be made smaller: a depth of two leaves five commands never
  * reached, no walks leave the take-back and the reopening never reached, and the history checks and the delivery faults
  * take almost no time. About 315 s does not move with the search's size (a search of 68 sequences took 316 s). One
  * instance drops the sequences that address two imports, two rows or two groups at once: the model's invariants over
- * every instance are searched across instances on main and every night, not on a pull request.
+ * every instance are searched across instances wherever two run.
  */
 const INSTANCES = { full: 2, short: 1 }[inject("propertyRuns")]
 
@@ -165,7 +166,7 @@ const replay = (...steps: ReadonlyArray<Step>): ReturnType<typeof story> => {
   const nextOf = (level: Level): Level => {
     if (level.change <= 0) return level
     const flags = flagsOf(level.flags)
-    return Level.make({ ...level, flags, flagsSize: level.flagsSize - level.flags.length + flags.length })
+    return Level.make(Struct.assign(level, { flags, flagsSize: level.flagsSize - level.flags.length + flags.length }))
   }
 
   const commandOf = (command: { readonly _tag: string }): { readonly _tag: string } => {

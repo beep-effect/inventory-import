@@ -31,6 +31,7 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
 import { JsonValue } from "@beep/schema/Wire"
@@ -196,10 +197,11 @@ layer(Layer.merge(NodeServices.layer, ShapeInference.layer))("map shapes on the 
     const folder = yield* fs.makeTempDirectoryScoped()
     const own = yield* fs.readFileString(paths.join(import.meta.dirname, "..", "targets", "inventory.json"))
     const decoded = yield* Target.FromJson.decodeEffect(own)
-    const target = Target.make({
-      ...decoded,
-      folders: { raw: paths.join(folder, "raw"), lock: paths.join(folder, "lock"), map: paths.join(folder, "map") }
-    })
+    const target = Target.make(
+      Struct.assign(decoded, {
+        folders: { raw: paths.join(folder, "raw"), lock: paths.join(folder, "lock"), map: paths.join(folder, "map") }
+      })
+    )
     const capture = yield* fs.readFileString(paths.join(fixtures, "own-api.har.json"))
     const report = yield* writeShapes({ target, targetDirectory: folder, capture })
     return { report, capture }

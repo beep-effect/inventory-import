@@ -63,12 +63,22 @@ const hostsIn = (file: ts.SourceFile) => {
   return ([start, end]: DocRange) => HashMap.get(nodes, `${start}:${end}`)
 }
 
+// The statement a declaration sits in, and whether it shares that statement with others.
+const statementOf = (node: ts.Node): { readonly parent: ts.Node; readonly shared: boolean } => {
+  if (ts.isVariableDeclaration(node) && ts.isVariableDeclarationList(node.parent))
+    return { parent: node.parent.parent, shared: node.parent.declarations.length > 1 }
+  if (ts.isExportSpecifier(node)) return { parent: node.parent.parent, shared: node.parent.elements.length > 1 }
+  return { parent: node, shared: false }
+}
+
+// The spaces and tabs before `start` on its line.
+const indentAt = ({ file, start }: { readonly file: ts.SourceFile; readonly start: number }): string => {
+  const lineStart = file.getLineStarts()[file.getLineAndCharacterOfPosition(start).line] ?? 0
+  return /^[ \t]*/.exec(Str.slice(lineStart, start)(file.text))?.[0] ?? ""
+}
+
 const siteOf = (file: ts.SourceFile) => (node: ts.Node) => {
-  const variables =
-    ts.isVariableDeclaration(node) && ts.isVariableDeclarationList(node.parent) ? node.parent : undefined
-  const exports = ts.isExportSpecifier(node) ? node.parent : undefined
-  const parent = variables?.parent ?? exports?.parent ?? node
-  const shared = (variables?.declarations.length ?? exports?.elements.length ?? 0) > 1
+  const { parent, shared } = statementOf(node)
   const host = shared ? node : parent
   const at = host.getStart(file)
   const direct = declarationDoc(node)
@@ -78,10 +88,7 @@ const siteOf = (file: ts.SourceFile) => (node: ts.Node) => {
   )
   const own = doc !== undefined && (!shared || doc.end > parent.getStart(file))
   const start = own ? doc.pos : at
-  const indent =
-    /^[ \t]*/.exec(
-      Str.slice(file.getLineStarts()[file.getLineAndCharacterOfPosition(start).line] ?? 0, start)(file.text)
-    )?.[0] ?? ""
+  const indent = indentAt({ file, start })
   return {
     raw: doc === undefined ? "" : Str.slice(doc.pos, doc.end)(file.text),
     start,
@@ -104,38 +111,70 @@ const block =
       nl
     )
 
+interface CategoryEdit extends Layout {
+  readonly role: string
+  readonly raw: string
+}
+
+// A block whose last fence never closes: the tag goes on the line before the fence opens.
+const categoryBeforeOpenFence = ({ indent, nl, role, raw }: CategoryEdit): O.Option<string> =>
+  O.map(
+    A.findFirst(fenceStretches(raw), ([, end]) => end === raw.length),
+    ([start]) => {
+      const before = Str.slice(0, start)(raw)
+      const prefix = /[^\r\n]*$/.exec(before)?.[0] ?? ""
+      const lineStart = start - prefix.length
+      if (lineStart !== 0)
+        return `${Str.slice(0, lineStart)(raw)}${indent} * @category ${role}${nl}${Str.slice(lineStart)(raw)}`
+      const gap = before === "/**" ? " " : ""
+      return `${before}${gap}@category ${role}${nl}${indent} * ${Str.slice(start)(raw)}`
+    }
+  )
+
+// A block closed on a line of its own: the tag goes last, after a blank line unless a tag is already last.
+const categoryBeforeClose = ({ indent, nl, role, raw }: CategoryEdit): string => {
+  const lines = Str.split(raw, /\r?\n/)
+  const closing = lines[lines.length - 1] ?? ""
+  if (lines.length <= 1 || !/^\s*\*\/$/.test(closing))
+    return block({ indent, nl })([...blockLines(raw), "", `@category ${role}`])
+  const gap = /^\s*\*\s*@/.test(lines[lines.length - 2] ?? "") ? [] : [`${indent} *`]
+  return A.join([...A.dropRight(lines, 1), ...gap, `${indent} * @category ${role}`, closing], nl)
+}
+
 const withCategory =
   ({ indent, nl }: Layout) =>
   (role: string | null) =>
   (raw: string) => {
     if (Str.isEmpty(raw)) return role === null ? "" : `/** @category ${role} */`
     const edited = rewriteCategories(role)(raw)
-    if (O.isSome(edited)) {
+    if (O.isSome(edited))
       return role === null && A.every(blockLines(edited.value), (line) => Str.isEmpty(Str.trim(line)))
         ? ""
         : edited.value
-    }
     if (role === null) return raw
-    const unclosed = A.findFirst(fenceStretches(raw), ([, end]) => end === raw.length)
-    if (O.isSome(unclosed)) {
-      const [start] = unclosed.value
-      const before = Str.slice(0, start)(raw)
-      const prefix = /[^\r\n]*$/.exec(before)?.[0] ?? ""
-      const lineStart = start - prefix.length
-      if (lineStart === 0) {
-        const gap = before === "/**" ? " " : ""
-        return `${before}${gap}@category ${role}${nl}${indent} * ${Str.slice(start)(raw)}`
-      }
-      return `${Str.slice(0, lineStart)(raw)}${indent} * @category ${role}${nl}${Str.slice(lineStart)(raw)}`
-    }
-    const lines = Str.split(raw, /\r?\n/)
-    const closing = lines[lines.length - 1] ?? ""
-    if (lines.length > 1 && /^\s*\*\/$/.test(closing)) {
-      const gap = /^\s*\*\s*@/.test(lines[lines.length - 2] ?? "") ? [] : [`${indent} *`]
-      return A.join([...A.dropRight(lines, 1), ...gap, `${indent} * @category ${role}`, closing], nl)
-    }
-    return block({ indent, nl })([...blockLines(raw), "", `@category ${role}`])
+    const edit = { indent, nl, role, raw }
+    return O.getOrElse(categoryBeforeOpenFence(edit), () => categoryBeforeClose(edit))
   }
+
+// Where the block's old lead ends: each of its lines found in turn after the line break and star before it.
+const leadEnd = ({
+  raw,
+  old,
+  start
+}: {
+  readonly raw: string
+  readonly old: string
+  readonly start: number
+}): number => {
+  let last = start
+  for (const [index, line] of Str.split(old, "\n").entries()) {
+    if (index > 0) last += /^\r?\n[ \t]*\* ?/.exec(Str.slice(last)(raw))?.[0].length ?? 0
+    const trimmed = Str.trim(line)
+    const offset = O.getOrElse(Str.indexOf(trimmed, last)(raw), () => -1)
+    if (offset >= 0) last = offset + trimmed.length
+  }
+  return last
+}
 
 const withLead =
   ({ indent, nl }: Layout) =>
@@ -151,14 +190,7 @@ const withLead =
     const start = 3 + prefix.length
     if (old === null)
       return Str.slice(0, start)(raw) + lead + nl + indent + " *" + nl + indent + " * " + Str.slice(start)(raw)
-    let last = start
-    for (const [index, line] of Str.split(old, "\n").entries()) {
-      if (index > 0) last += /^\r?\n[ \t]*\* ?/.exec(Str.slice(last)(raw))?.[0].length ?? 0
-      const trimmed = Str.trim(line)
-      const offset = O.getOrElse(Str.indexOf(trimmed, last)(raw), () => -1)
-      if (offset >= 0) last = offset + trimmed.length
-    }
-    return Str.slice(0, start)(raw) + lead + Str.slice(last)(raw)
+    return Str.slice(0, start)(raw) + lead + Str.slice(leadEnd({ raw, old, start }))(raw)
   }
 
 // TypeScript's JSDoc lookup returns only the last block on a declaration.
@@ -186,22 +218,32 @@ const removeBlock =
     }
   }
 
+// Whether a space or tab sits just before or just after the block.
+const spacedAround = ({ text, doc }: { readonly text: string; readonly doc: ts.JSDoc }): boolean =>
+  /[ \t]/.test(text[doc.pos - 1] ?? "") || /[ \t]/.test(text[doc.end] ?? "")
+
+// The edit that writes a block without its refused tags: the whole block and its line removed when nothing is left.
+const tagEdit = (input: {
+  readonly parsed: ts.SourceFile
+  readonly doc: ts.JSDoc
+  readonly raw: string
+  readonly text: string
+}): Edit => {
+  const { parsed, doc, text } = input
+  const empty = A.every(blockLines(text), (line) => Str.isEmpty(Str.trim(line)))
+  const deletion = removeBlock(parsed)(doc)
+  const spaced = spacedAround({ text: parsed.text, doc })
+  const separated = !/[\r\n]/.test(input.raw) && spaced
+  const widened = deletion.start < doc.pos || deletion.end > doc.end || separated
+  return empty && widened ? deletion : { start: doc.pos, end: doc.end, text }
+}
+
 const refusedTagEdits = (parsed: ts.SourceFile): Result.Result<ReadonlyArray<Edit>, string> => {
   const checked = Iterable.map(Iterable.flatMap(nodesOf(parsed), attachedDocs), (doc) => {
     const raw = Str.slice(doc.pos, doc.end)(parsed.text)
-    return Result.map(removeRefusedTags({ raw, doc, moduleHeader: isModuleBlock(doc) }), (text) => {
-      if (text === raw) return O.none<Edit>()
-      const empty = A.every(blockLines(text), (line) => Str.isEmpty(Str.trim(line)))
-      const deletion = removeBlock(parsed)(doc)
-      const separated =
-        !/[\r\n]/.test(raw) &&
-        (/[ \t]/.test(parsed.text[doc.pos - 1] ?? "") || /[ \t]/.test(parsed.text[doc.end] ?? ""))
-      return O.some(
-        empty && (deletion.start < doc.pos || deletion.end > doc.end || separated)
-          ? deletion
-          : { start: doc.pos, end: doc.end, text }
-      )
-    })
+    return Result.map(removeRefusedTags({ raw, doc, moduleHeader: isModuleBlock(doc) }), (text) =>
+      text === raw ? O.none<Edit>() : O.some(tagEdit({ parsed, doc, raw, text }))
+    )
   })
   return Result.all(Iterable.filter(checked, (edit) => Result.isFailure(edit) || O.isSome(edit.success))).pipe(
     Result.map(A.getSomes)
@@ -216,21 +258,35 @@ const refusedPlan = (source: string) => (message: string) => ({
   problem: O.some(message)
 })
 
+// The source with the edits applied from its end, refused when two overlap or one leaves the source.
+const appliedEdits = ({
+  source,
+  edits
+}: {
+  readonly source: string
+  readonly edits: ReadonlyArray<Edit>
+}): Result.Result<string, string> => {
+  let text = source
+  let before = source.length
+  for (const { start, end, text: replacement } of A.sort(
+    edits,
+    Order.mapInput(Order.flip(Order.Number), (edit: Edit) => edit.start)
+  )) {
+    if (start < 0 || start >= end || end > before) return Result.fail("JSDoc block edits overlap or leave the source")
+    text = Str.slice(0, start)(text) + replacement + Str.slice(end)(text)
+    before = start
+  }
+  return Result.succeed(text)
+}
+
 const fixTags = (parsed: ts.SourceFile) => {
   const source = parsed.text
   const refused = refusedPlan(source)
   const edits = refusedTagEdits(parsed)
   if (Result.isFailure(edits)) return refused(edits.failure)
-  let text = source
-  let before = source.length
-  for (const { start, end, text: replacement } of A.sort(
-    edits.success,
-    Order.mapInput(Order.flip(Order.Number), (edit: Edit) => edit.start)
-  )) {
-    if (start < 0 || start >= end || end > before) return refused("JSDoc block edits overlap or leave the source")
-    text = Str.slice(0, start)(text) + replacement + Str.slice(end)(text)
-    before = start
-  }
+  const applied = appliedEdits({ source, edits: edits.success })
+  if (Result.isFailure(applied)) return refused(applied.failure)
+  const text = applied.success
   if (A.isReadonlyArrayNonEmpty(edits.success)) {
     const repeated = refusedTagEdits(ts.createSourceFile(parsed.fileName, text, ts.ScriptTarget.Latest, true))
     if (Result.isFailure(repeated)) return refused(repeated.failure)

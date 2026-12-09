@@ -61,8 +61,7 @@ import type { Kit } from "../table/Kit.ts"
 import type { Metadata } from "../table/Metadata.ts"
 import type { ResolvedColumn } from "../table/Resolve.ts"
 import { Said, saidOf } from "../table/Said.ts"
-import type { TableWrite } from "../table/TableWrite.ts"
-import { SaveRefused } from "../table/TableWrite.ts"
+import type { SaveRefused, TableWrite } from "../table/TableWrite.ts"
 import type { Leave } from "./CellEdit.state.ts"
 import { DraftReading, Intent, Message, SaveAnswer, State, initial, update } from "./CellEdit.state.ts"
 import { formatWhole } from "./CellFormat.rules.ts"
@@ -73,6 +72,7 @@ import { refusedWords, unreadWords } from "./EditWords.data.ts"
 import { rowKeyOfLine } from "./GridMove.rules.ts"
 import type { GridCell } from "./GridMove.ts"
 import { queryWords } from "./QueryWords.data.ts"
+import { saveAnswerOf } from "./SaveAnswer.rules.ts"
 
 /**
  * What a table gives its editing: its columns and how each reads a box, its rows and their write side, and how a row
@@ -202,20 +202,11 @@ export const answerOf = <Row>(input: {
   readonly result: Result.Result<Row, SaveRefused<Row>>
 }): SaveAnswer => {
   const { metadata, column, revisionOf, result } = input
-  return Result.match(result, {
-    onSuccess: (saved) => SaveAnswer.cases.Saved.make({ saved: revisionOf(saved) }),
-    onFailure: SaveRefused.$match({
-      Invalid: ({ problem }) => SaveAnswer.cases.Refused.make({ refusal: "Invalid", problem }),
-      NotAllowed: ({ problem }) => SaveAnswer.cases.Refused.make({ refusal: "NotAllowed", problem }),
-      Unavailable: ({ problem }) => SaveAnswer.cases.Refused.make({ refusal: "Unavailable", problem }),
-      Gone: () =>
-        SaveAnswer.cases.Refused.make({
-          refusal: "Gone",
-          problem: EditProblem.make({ property: PropertyApiName.make(column.property.name), words: refusedWords.gone })
-        }),
-      ChangedMeanwhile: ({ stored, revision }) =>
-        SaveAnswer.cases.ChangedMeanwhile.make({ stored: rowValueOf(metadata, column, stored), revision })
-    })
+  return saveAnswerOf({
+    result,
+    revisionOf,
+    gone: () => EditProblem.make({ property: PropertyApiName.make(column.property.name), words: refusedWords.gone }),
+    storedOf: (stored) => rowValueOf(metadata, column, stored)
   })
 }
 

@@ -12,6 +12,7 @@ import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { BriefingSubject, SessionBriefingReads } from "@beep/agent-record-model/Briefing"
 import type { Sha256 } from "@beep/agent-record-model/Common"
@@ -374,16 +375,17 @@ export const parseTranscript = (parts: A.NonEmptyReadonlyArray<TranscriptPart>):
   const gap = A.reduce(parts, O.some(0), (next, { segment }) =>
     Cursor.guards.Bytes(segment.cursor) && O.contains(segment.cursor.from)(next) ? O.some(segment.cursor.to) : O.none()
   )
-  const sessionRow = WitnessSession.make({
-    ...describeSession({ entries, parts }),
-    briefingReads: O.some(
-      briefingsRead({
-        entries,
-        results,
-        complete: O.isSome(gap) && A.isReadonlyArrayEmpty(unreadParts)
-      })
-    )
-  })
+  const sessionRow = WitnessSession.make(
+    Struct.assign(describeSession({ entries, parts }), {
+      briefingReads: O.some(
+        briefingsRead({
+          entries,
+          results,
+          complete: O.isSome(gap) && A.isReadonlyArrayEmpty(unreadParts)
+        })
+      )
+    })
+  )
   const { session, startedAt } = sessionRow
   const turns = A.flatMap(entries, ({ line, segment }, turn): ReadonlyArray<WitnessRow> => {
     const base = { session, turn, parsedBy, evidence: [segment.sha256] as const, at: line.timestamp }

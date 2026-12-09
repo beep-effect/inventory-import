@@ -325,9 +325,8 @@ it.effect(
           readDirectory: constant(
             Effect.succeed(["20260102000000_note_tag", "README.txt", "0003_stray.sql", "20260101000000_note", "notes"])
           ),
-          exists: Effect.fnUntraced(function* (path: string): Effect.fn.Return<boolean, PlatformError.PlatformError> {
-            return O.isSome(ofFolder(path))
-          }),
+          exists: (path: string): Effect.Effect<boolean, PlatformError.PlatformError> =>
+            ofFolder(path).pipe(O.isSome, Effect.succeed),
           readFileString: Effect.fnUntraced(function* (
             path: string,
             encoding?: string

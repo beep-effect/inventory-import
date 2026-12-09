@@ -20,6 +20,7 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
@@ -228,18 +229,19 @@ layer(NodeServices.layer)("RecordJournal", (it) => {
     > {
       const base = yield* fixture
       const action = Target.action.cases.Delete.make({ idField: "route.id" })
-      const target = Target.make({
-        ...base,
-        rules: [
-          ...base.rules,
-          {
-            address: Target.address.cases.Http.make({ method: "DELETE", route: "/items/:id" }),
-            action,
-            fields: ["route.id", "body.seen"],
-            idFields: []
-          }
-        ]
-      })
+      const target = Target.make(
+        Struct.assign(base, {
+          rules: [
+            ...base.rules,
+            {
+              address: Target.address.cases.Http.make({ method: "DELETE", route: "/items/:id" }),
+              action,
+              fields: ["route.id", "body.seen"],
+              idFields: []
+            }
+          ]
+        })
+      )
       const services = yield* Layer.build(RecordJournal.layer(target))
       yield* Effect.gen(function* () {
         const journal = yield* RecordJournal
@@ -475,7 +477,7 @@ layer(NodeServices.layer)("RecordJournal", (it) => {
       const pending = yield* journal.read
       expect(pending.entries).toMatchObject([Pending.make({ requestId: "interrupted", operation: "Create item" })])
 
-      const other = Target.make({ ...target, id: "another-target" })
+      const other = Target.make(Struct.assign(target, { id: "another-target" }))
       const otherFailure = yield* Effect.flip(openJournal(other))
       expect(otherFailure).toEqual(RecordJournalError.make({ message: "The record journal belongs to another target" }))
       const saved = yield* readDisk(target)
@@ -506,7 +508,7 @@ layer(NodeServices.layer)("RecordJournal", (it) => {
 
       const refused = journal.write(
         create({
-          target: Target.make({ ...target, rules: [] }),
+          target: Target.make(Struct.assign(target, { rules: [] })),
           requestId: "refused",
           send: () => Effect.die(RecordJournalError.make({ message: "The refused request reached the transport" }))
         })

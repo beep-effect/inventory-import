@@ -14,6 +14,7 @@ import * as CliError from "effect/cli/CliError"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils"
+import { withJsonText } from "@beep/schema/Wire"
 
 import { $I } from "./internal/identity.ts"
 
@@ -86,9 +87,7 @@ export class TechnologyRules extends S.Opaque<TechnologyRules, { readonly brand:
  */
 export const TechnologyFile = S.Record(S.String, TechnologyRule).pipe(
   $I.annotate("TechnologyFile", { description: "One rules file: technologies by name" }),
-  withStatics((schema) => ({
-    FromJson: S.fromJsonString(schema).pipe(withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec) })))
-  }))
+  withJsonText
 )
 export type TechnologyFile = typeof TechnologyFile.Type
 export declare namespace TechnologyFile {
@@ -108,12 +107,7 @@ export declare namespace TechnologyFile {
 export const CategoryFile = S.Record(
   S.String,
   S.Struct({ name: text.pipe(S.annotateKey({ description: "Category name" })) })
-).pipe(
-  $I.annotate("CategoryFile", { description: "The rules' category list: a name by number" }),
-  withStatics((schema) => ({
-    FromJson: S.fromJsonString(schema).pipe(withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec) })))
-  }))
-)
+).pipe($I.annotate("CategoryFile", { description: "The rules' category list: a name by number" }), withJsonText)
 export type CategoryFile = typeof CategoryFile.Type
 export declare namespace CategoryFile {
   /**
@@ -183,9 +177,7 @@ export class LibrarySignature extends S.Opaque<LibrarySignature, { readonly bran
  */
 export const SignatureSet = S.Record(S.String, LibrarySignature).pipe(
   $I.annotate("SignatureSet", { description: "The library signatures of one pinned commit, by library" }),
-  withStatics((schema) => ({
-    FromJson: S.fromJsonString(schema).pipe(withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec) })))
-  }))
+  withJsonText
 )
 export type SignatureSet = typeof SignatureSet.Type
 export declare namespace SignatureSet {
@@ -444,6 +436,38 @@ export declare namespace Evidence {
 }
 
 /**
+ * A marker of a UI framework in the text of a saved bundle, kept in this package
+ *
+ * **Details**
+ *
+ * The pinned fingerprint rules read a framework from page globals, DOM properties or a script's file name, and the
+ * library signatures from a licence banner. A minified build of a recent framework keeps none of these, yet its
+ * bundle still carries strings the framework itself writes: a `Symbol.for` key, an expando property's prefix, the
+ * version it exports. Each pattern is a regular expression source read against the saved text only; a `version`
+ * pattern's first group is the version.
+ *
+ * @category models
+ */
+export class BundleMarker extends S.Opaque<BundleMarker, { readonly brand: unique symbol }>()(
+  S.Struct({
+    name: text.pipe(S.annotateKey({ description: "The framework or library the marker names" })),
+    categories: S.Array(text).pipe(
+      S.annotateKey({ description: "Category names, as the fingerprint rules give them" })
+    ),
+    present: S.NonEmptyArray(text).pipe(
+      S.annotateKey({ description: "Patterns any one of which, matched in a bundle, names the framework" })
+    ),
+    version: S.Array(text).pipe(
+      S.annotateKey({ description: "Patterns whose first group is the framework's version, tried in order" })
+    )
+  }).pipe(
+    $I.annotate("BundleMarker", {
+      description: "A marker of a UI framework in the text of a saved bundle, kept in this package"
+    })
+  )
+) {}
+
+/**
  * Observed: a rule matched a saved string. Inferred: derived from a host list, a decoded key or another finding
  *
  * @category models
@@ -469,9 +493,13 @@ export declare namespace FindingKind {
  *
  * @category models
  */
-export const FindingSource = LiteralKit(["Fingerprint", "HostList", "LibrarySignature", "PageKey"]).pipe(
-  $I.annotate("FindingSource", { description: "Which reader made a finding" })
-)
+export const FindingSource = LiteralKit([
+  "Fingerprint",
+  "HostList",
+  "LibrarySignature",
+  "PageKey",
+  "BundleMarker"
+]).pipe($I.annotate("FindingSource", { description: "Which reader made a finding" }))
 export type FindingSource = typeof FindingSource.Type
 export declare namespace FindingSource {
   /**
@@ -640,6 +668,19 @@ export declare namespace SavedCapture {
    */
   export interface Encoded {
     readonly log: { readonly entries: ReadonlyArray<CaptureEntry.Encoded> }
+  }
+}
+export declare namespace BundleMarker {
+  /**
+   * Fields carried by the encoded representation.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly name: string
+    readonly categories: ReadonlyArray<string>
+    readonly present: readonly [string, ...ReadonlyArray<string>]
+    readonly version: ReadonlyArray<string>
   }
 }
 export declare namespace StackFinding {

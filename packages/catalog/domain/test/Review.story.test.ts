@@ -11,6 +11,7 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 // undo. Acts on groups of rows are in `Group.story.test.ts`. No rule of the model holds that a valid act is taken (a
 // `sometimes` rule only finds one sequence that takes it); these stories do. Every command is sent and every rejection
@@ -124,7 +125,7 @@ const admin: Actor = Actor.make({
   role: "admin",
   agent: O.none()
 })
-const anaViewer: Actor = Actor.make({ ...ana, role: "viewer" })
+const anaViewer: Actor = Actor.make(Struct.assign(ana, { role: "viewer" } as const))
 // An admin of another organization: a role is no key to an organization's imports.
 const oli: Actor = Actor.make({
   organizationId: "org_other",
@@ -455,7 +456,7 @@ const suggestions = AgentRun.make({ agent: "Suggestions", maxRole: "editor" })
 it.effect("a suggestion the Suggestions agent asks for names it beside the person; one asked alone names none", () =>
   story(
     Story.given(life, staged),
-    Story.provide(CurrentActor, { ...dana, agent: O.some(suggestions) }),
+    Story.provide(CurrentActor, Struct.assign(dana, { agent: O.some(suggestions) })),
     Story.when(RecordSuggestion.Command.make({ importId: id })),
     Story.then(life, SuggestionRecorded.Event.make({ by: "dana", agent: O.some("Suggestions") })),
     Story.provide(CurrentActor, dana),
@@ -466,7 +467,10 @@ it.effect("a suggestion the Suggestions agent asks for names it beside the perso
 it.effect("an agent held at viewer asks for no suggestion, though the person it acts for is an editor", () =>
   story(
     Story.given(life, staged),
-    Story.provide(CurrentActor, { ...dana, agent: O.some(AgentRun.make({ agent: "Suggestions", maxRole: "viewer" })) }),
+    Story.provide(
+      CurrentActor,
+      Struct.assign(dana, { agent: O.some(AgentRun.make({ agent: "Suggestions", maxRole: "viewer" })) })
+    ),
     Story.when(RecordSuggestion.Command.make({ importId: id })),
     Story.rejected(NotPermitted.make({ required: "editor" }))
   )
@@ -1428,7 +1432,7 @@ it.effect("an undo may not bring a text of its sender's as another person's deci
         row: "row-12",
         undo: 3,
         step: "u2",
-        next: { ...level({ change: 1, by: "dana", step: "d1", flags: kept }), by: "dan", step: "ad1" }
+        next: Struct.assign(level({ change: 1, by: "dana", step: "d1", flags: kept }), { by: "dan", step: "ad1" })
       })
     ),
     Story.rejected(NotWhatWasUnder.make({}))

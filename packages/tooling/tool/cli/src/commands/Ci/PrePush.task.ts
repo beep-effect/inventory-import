@@ -24,6 +24,7 @@ import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
+import { readEntries } from "../../Text.schema.ts"
 import type { PushCheckout, PushVia } from "../Check/CheckRecord.schema.ts"
 import {
   RunStart,
@@ -34,10 +35,11 @@ import {
   noteWords,
   recordWidthOf
 } from "../Check/CheckRecord.schema.ts"
-import { CurrentRecording, recordedWhenGiven } from "../Check/CheckRecorder.service.ts"
+import { CurrentRecording, coverRecording, recordedWhenGiven } from "../Check/CheckRecorder.service.ts"
 import { CheckRunFailed } from "../Check/CheckSummary.schema.ts"
 import { Width, hostVariables } from "../Check/HostBudget.schema.ts"
 import type { HostBudget } from "../Check/HostBudget.service.ts"
+import { keptRowsRefusal } from "../Pr/PushHook.rules.ts"
 import { pushReplayLine, stepReplayLine, totalCounts } from "./PrePushCache.schema.ts"
 import type { HeldLease } from "./PrePushLeases.schema.ts"
 import { checkoutOf, sweepLines } from "./PrePushLeases.schema.ts"
@@ -502,8 +504,15 @@ const checkDraftSteps = Effect.fn("PrePush.draftSteps")(function* (input: {
   const baseline = yield* clonedInto({ from: cwd, into: lease.baseline })
   yield* gitAt(baseline)(["update-ref", "refs/remotes/origin/main", base])
   yield* gitAt(baseline)(["checkout", "--quiet", "--detach", base])
-  yield* verifyPrePushWorkflows(baseline)
   yield* installCheckout({ cwd: baseline, lease })
+  // Main's workflows are held to the fingerprints main holds, by main's own law: this push's own fingerprints name the
+  // workflows it changes, which main does not have yet.
+  yield* mustPrePushProcess({
+    cwd: baseline,
+    command: "bun",
+    args: ["run", "--silent", "beep", "laws", "workflow-fingerprints"],
+    env: { TMPDIR: lease.tmp }
+  })
   const controlCache = yield* prepareStepCache(lease.tmp)
   yield* Console.log(`UNTOUCHED MAIN ${base} for draft exception ${draft.repair}`)
   return yield* Effect.forEach(
@@ -590,12 +599,31 @@ interface CheckoutUnderTest {
   readonly started: number
 }
 
+/**
+ * Tells the push's recording the paths the checked merge changes against main: what the push covers, paths only. A
+ * diff git cannot give leaves the record without them, and the push goes on.
+ */
+const coverPush = Effect.fnUntraced(function* (input: {
+  readonly cwd: string
+  readonly base: string
+}): Effect.fn.Return<void, never, ChildProcessSpawner.ChildProcessSpawner> {
+  const diff = yield* prePushProcess({
+    cwd: input.cwd,
+    command: "git",
+    args: ["diff", "--name-only", "-z", input.base, "HEAD", "--"]
+  }).pipe(Effect.option)
+  if (O.isNone(diff) || diff.value.code !== 0) return
+  const changed = yield* readEntries(diff.value.stdout)
+  yield* coverRecording(changed)
+})
+
 /** The checks of a prospective merge once it is checked out: the workflows, the install, the plan and its steps. */
 const checkCheckout = Effect.fn("PrePush.checkout")(function* (
   checkout: CheckoutUnderTest
 ): Effect.fn.Return<void, PrePushError, Repo | CheckoutServices | Scope.Scope> {
   const { cwd, root, base, head, tree, destination, draft, lease } = checkout
   const fs = yield* FileSystem.FileSystem
+  yield* coverPush({ cwd, base })
   yield* verifyPrePushWorkflows(cwd)
   yield* installCheckout({ cwd, lease })
   const steps = yield* prePushPlan({ cwd, base })
@@ -688,6 +716,8 @@ const checkHead = Effect.fn("PrePush.head")(function* ({
 
 /**
  * Runs the prospective merge checks for the exact commits in Git's stdin. One fetch pins main for the whole push.
+ * A push of a kept ref (`main`, a `release/*` branch or a tag, sent or deleted) is refused first, whatever harness
+ * ran it, unless `BEEP_KEPT_PUSH=1` says the repository owner runs it.
  *
  * @category programs
  */
@@ -700,6 +730,10 @@ export const prePush = Effect.fn("PrePush.hook")(function* ({
 }): Effect.fn.Return<void, PrePushError, PrePushServices> {
   const repo = yield* Repo
   const rows = yield* pushRows(input)
+  const keptAllowed = yield* Config.option(Config.String("BEEP_KEPT_PUSH"))
+  const kept = keptRowsRefusal(rows)
+  if (O.isSome(kept) && !O.contains(keptAllowed, "1"))
+    return yield* RepoError.make({ path: "pre-push", message: kept.value })
   const heads = A.filter(rows, ({ head, destination }) => !zero.test(head) && isFeatureBranch(destination))
   const draft = yield* draftRequest
   if (O.isSome(draft) && (heads.length !== 1 || heads[0]?.destination !== draft.value.destination))

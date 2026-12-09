@@ -20,6 +20,7 @@ import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
@@ -152,14 +153,19 @@ describe("an item as a confirm writes it", () => {
 
   it.effect("writes inactive and discontinued stocking with their exact columns", () =>
     Effect.andThen(
-      items.encoding().succeedEffect(ItemInsert.make({ ...item, stocking: inactive }), { ...written, isActive: 0 }),
       items
         .encoding()
-        .succeedEffect(ItemInsert.make({ ...item, stocking: discontinued(DateTime.makeUnsafe("2025-02-26")) }), {
-          ...written,
-          isActive: 0,
-          discontinuedOn: "2025-02-26"
-        })
+        .succeedEffect(ItemInsert.make(Struct.assign(item, { stocking: inactive })), { ...written, isActive: 0 }),
+      items
+        .encoding()
+        .succeedEffect(
+          ItemInsert.make(Struct.assign(item, { stocking: discontinued(DateTime.makeUnsafe("2025-02-26")) })),
+          {
+            ...written,
+            isActive: 0,
+            discontinuedOn: "2025-02-26"
+          }
+        )
     )
   )
 
@@ -192,8 +198,8 @@ describe("the items a confirm writes", () => {
 
   it.effect("binds distinct items and quantities in the supplied order", () =>
     assertPiece([
-      ItemInsert.make({ ...item, sku: "ZZZ-0100", quantityOnHand: 19 }),
-      ItemInsert.make({ ...item, sku: "AAA-0100", quantityOnHand: 3 })
+      ItemInsert.make(Struct.assign(item, { sku: "ZZZ-0100", quantityOnHand: 19 })),
+      ItemInsert.make(Struct.assign(item, { sku: "AAA-0100", quantityOnHand: 3 }))
     ])
   )
 

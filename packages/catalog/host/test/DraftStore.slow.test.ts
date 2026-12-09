@@ -12,6 +12,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
 import * as TestClock from "effect/testing/TestClock"
@@ -53,10 +54,11 @@ layer(fixture)("D1 draft comparison", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, DraftStore | ImportStore> {
       const drafts = yield* DraftStore
       const imports = yield* ImportStore
-      const heading = StagedHead.make({
-        ...head,
-        columns: [StagedColumn.make({ index: 0, letter: "A", label: "Supplier's private reference" })]
-      })
+      const heading = StagedHead.make(
+        Struct.assign(head, {
+          columns: [StagedColumn.make({ index: 0, letter: "A", label: "Supplier's private reference" })]
+        })
+      )
       const first = StagedRow.make({
         rowNumber: 2,
         cells: [StagedCell.make({ text: "Équerre", shown: O.none() })]
@@ -87,7 +89,7 @@ layer(fixture)("D1 draft comparison", (it) => {
         importId: upload.id,
         staging: O.some({ organizationId, by: MemberId.make("mem_dana") })
       })
-      expect(own.table).toEqual(O.some(StagedTable.make({ ...heading, rows: [first, second] })))
+      expect(own.table).toEqual(O.some(StagedTable.make(Struct.assign(heading, { rows: [first, second] }))))
       expect(other).toEqual({
         table: O.none(),
         storedItems: [],
@@ -127,7 +129,7 @@ layer(fixture)("D1 draft comparison", (it) => {
         madeOn: 0
       })
       const notice = O.some(ActionNotice.cases.ActionAccepted.make({ count: 1 }))
-      const recorded = DraftFact.cases.Own.make({ ...act, act: act.change, redoes: O.none(), notice })
+      const recorded = DraftFact.cases.Own.make(Struct.assign(act, { act: act.change, redoes: O.none(), notice }))
       const entry = DecisionStep.cases.Row.make({
         row,
         change: act.change,

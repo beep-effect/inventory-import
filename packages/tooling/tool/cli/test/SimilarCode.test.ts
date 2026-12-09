@@ -1,0 +1,192 @@
+import { describe, expect, it } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
+import * as A from "effect/Array"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
+
+import { render } from "../src/Report.schema.ts"
+import {
+  SimilarCodeDiscovery,
+  SimilarCodeFinding,
+  SimilarCodeVerdicts,
+  answerFindings,
+  joinedFindings,
+  partialFindings,
+  similarCodeSentence,
+  verdictsOf
+} from "../src/commands/Ci/SimilarCode.task.ts"
+import { json, printed } from "./support/tree.ts"
+
+const decodeDiscovery = (text: string) =>
+  S.decodeResult(S.fromJsonString(SimilarCodeDiscovery))(text).pipe(Result.getOrThrow)
+
+// What `fallow similar-code --format json` writes, cut to its completion and a field the gate does not read.
+const discovery = (completion: {
+  readonly status: string
+  readonly phases: unknown
+  readonly skips: unknown
+  readonly candidates?: ReadonlyArray<unknown>
+}) =>
+  decodeDiscovery(
+    json({
+      schema_version: "1",
+      candidates: completion.candidates ?? [],
+      completion: { ...completion, cache: { status: "hit", hits: 3, misses: 0, writes: 0, invalid_entries: 0 } }
+    })
+  )
+
+const place = (at: { readonly path: string; readonly name: string; readonly line: number }) => ({
+  path: at.path,
+  name: at.name,
+  start_line: at.line,
+  start_column: 1,
+  end_line: at.line + 9,
+  end_column: 2,
+  source_sha256: "c0ffee"
+})
+
+const pair = {
+  candidate_id: "sc_0001",
+  review_key: "scr_0001",
+  left: place({ path: "src/a.ts", name: "readRows", line: 12 }),
+  right: place({ path: "src/b.ts", name: "loadRows", line: 40 }),
+  similarity: 0.91234,
+  similarity_band: "very-high"
+}
+
+// What `fallow similar-code review --format json` writes for the one candidate, matched as given.
+const reviewed = (match: string) =>
+  json({ schema_version: "1", candidates: [{ candidate: pair, verdict_match: match, outcome: "needs-human-review" }] })
+
+const findings = (answer: { readonly code: number; readonly stdout: string; readonly stderr: string }) =>
+  printed(render(similarCodeSentence)(answerFindings({ answer, file: "similar.json" })))
+
+describe("ci similar-code", () => {
+  it("finds nothing undone in a complete discovery", () => {
+    const complete = discovery({
+      status: "complete",
+      phases: [{ phase: "comparison", status: "complete", processed: 10, total: 10 }],
+      skips: [{ phase: "extraction", reason: "below-minimum-lines", count: 4 }]
+    })
+    expect(partialFindings({ discovery: complete, file: "shard-1.json" })).toEqual([])
+  })
+
+  it("warns, without failing, of each phase a partial discovery did not finish and the work it skipped", () => {
+    const partial = discovery({
+      status: "partial",
+      phases: [
+        { phase: "extraction", status: "complete", processed: 10, total: 10 },
+        { phase: "comparison", status: "partial", processed: 500, total: 900, reason: "max_comparisons reached" },
+        { phase: "enrichment", status: "skipped", processed: 0, total: null }
+      ],
+      skips: [{ phase: "comparison", reason: "comparison-limit", count: 400 }]
+    })
+    expect(printed(render(similarCodeSentence)(partialFindings({ discovery: partial, file: "shard-1.json" })))).toEqual(
+      [
+        "out: similar-code WARN  shard-1.json is a partial discovery: fallow stopped at limits it fixes, so other candidates may exist beyond them; what stopped it:",
+        "out:   phase comparison partial (500 of 900): max_comparisons reached",
+        "out:   phase enrichment skipped (0)",
+        "out:   400 skipped in comparison: comparison-limit"
+      ]
+    )
+  })
+
+  it("passes a partial discovery whose every candidate has a verdict, its warning before the count", () => {
+    const partial = discovery({
+      status: "partial",
+      phases: [{ phase: "comparison", status: "partial", processed: 500, total: null, reason: "limit" }],
+      skips: []
+    })
+    const report = render(similarCodeSentence)(
+      joinedFindings([
+        [
+          ...partialFindings({ discovery: partial, file: "a.json" }),
+          ...answerFindings({ answer: { code: 0, stdout: reviewed("candidate-id"), stderr: "" }, file: "a.json" })
+        ]
+      ])
+    )
+    expect(report.failed).toBe(false)
+    expect(printed(report)).toEqual([
+      "out: similar-code WARN  a.json is a partial discovery: fallow stopped at limits it fixes, so other candidates may exist beyond them; what stopped it:",
+      "out:   phase comparison partial (500): limit",
+      "out: similar-code OK  each of the 1 candidates of 1 discoveries has a verdict in .fallow/similar-code-verdicts.json"
+    ])
+  })
+
+  it("passes when a verdict matched every candidate", () => {
+    expect(findings({ code: 0, stdout: reviewed("review-key"), stderr: "" })).toEqual([
+      "out: similar-code OK  each of the 1 candidates of 1 discoveries has a verdict in .fallow/similar-code-verdicts.json"
+    ])
+  })
+
+  it("lists each candidate with no verdict, its functions and its score, whatever fallow exits with", () => {
+    const lines = findings({ code: 1, stdout: reviewed("unverified"), stderr: "1 candidate has no verdict" })
+    expect(lines).toHaveLength(2)
+    expect(lines[0]).toMatch(
+      /^err: similar-code FAIL {2}1 candidates have no verdict in \.fallow\/similar-code-verdicts\.json\. /
+    )
+    expect(lines[0]).toContain("--candidates similar.json")
+    expect(lines[1]).toBe("err:   sc_0001  review_key scr_0001  0.912  src/a.ts:12 readRows  src/b.ts:40 loadRows")
+  })
+
+  it("fails with what fallow said when its review is not JSON", () => {
+    expect(findings({ code: 2, stdout: "", stderr: "verdicts file is invalid\n" })).toEqual([
+      "err: similar-code FAIL  fallow similar-code review of similar.json ended with exit code 2: verdicts file is invalid"
+    ])
+  })
+
+  it("counts the candidates of every discovery in one line, or lists what fails in any of them", () => {
+    const shard = (at: { readonly match: string; readonly file: string }) =>
+      answerFindings({ answer: { code: 0, stdout: reviewed(at.match), stderr: "" }, file: at.file })
+    const together = printed(
+      render(similarCodeSentence)(
+        joinedFindings([
+          shard({ match: "candidate-id", file: "a.json" }),
+          shard({ match: "review-key", file: "b.json" })
+        ])
+      )
+    )
+    expect(together).toEqual([
+      "out: similar-code OK  each of the 2 candidates of 2 discoveries has a verdict in .fallow/similar-code-verdicts.json"
+    ])
+    const open = joinedFindings([
+      shard({ match: "candidate-id", file: "a.json" }),
+      shard({ match: "unverified", file: "b.json" })
+    ])
+    expect(open).toHaveLength(2)
+    assertTrue(SimilarCodeFinding.guards.Unreviewed(open[0]))
+    assertTrue(SimilarCodeFinding.guards.Open(open[1]))
+  })
+
+  it("keeps only the verdicts that name a candidate of the discovery, by id or by review key", () => {
+    const listed = discovery({
+      status: "complete",
+      phases: [],
+      skips: [],
+      candidates: [
+        { candidate_id: "sc_1", review_key: "scr_1" },
+        { candidate_id: "sc_2", review_key: "scr_2" }
+      ]
+    })
+    const verdict = (ids: { readonly id: string; readonly key: string }) => ({
+      candidate_id: ids.id,
+      review_key: ids.key,
+      candidate_worthy: true,
+      behaviorally_equivalent: false,
+      refactor_safe: false,
+      outcome: "related-but-distinct",
+      rationale: "Both read rows; only one keeps empty cells."
+    })
+    const verdicts = S.decodeResult(SimilarCodeVerdicts)({
+      schema_version: "1",
+      verdicts: [
+        verdict({ id: "sc_1", key: "scr_1" }),
+        verdict({ id: "sc_moved", key: "scr_2" }),
+        verdict({ id: "sc_gone", key: "scr_gone" })
+      ]
+    }).pipe(Result.getOrThrow)
+    const kept = verdictsOf({ verdicts, discovery: listed })
+    expect(A.map(kept.verdicts, (one) => one.candidate_id)).toEqual(["sc_1", "sc_moved"])
+    expect(kept.schema_version).toBe("1")
+  })
+})

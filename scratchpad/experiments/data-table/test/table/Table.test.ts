@@ -38,6 +38,7 @@ import type { ResolvedColumn } from "../../table/Resolve.ts"
 import { ColumnProblem } from "../../table/Resolve.ts"
 import { Table, TableProblem } from "../../table/Table.ts"
 import { ValueType, ValueTypeProblem, ValueTypes } from "../../table/ValueType.ts"
+import { refusals } from "./Checks.fixture.ts"
 import type { Sku } from "./Table.fixture.ts"
 import { CentsType, ItemRow, Money, Retired, SkuType, Text, catalogKit, testFloor } from "./Table.fixture.ts"
 import { TablePreview } from "./TablePreview.fixture.ts"
@@ -51,11 +52,6 @@ const textOf = (element: React.ReactElement): string =>
 // -----------------------------------------------------------------------------
 
 const succeeded = <A>(result: Result.Result<A, A.NonEmptyReadonlyArray<UntypedField>>): A => Result.getOrThrow(result)
-
-const refusals = <A>(
-  result: Result.Result<A, A.NonEmptyReadonlyArray<UntypedField>>
-): ReadonlyArray<{ readonly path: ReadonlyArray<string>; readonly reason: unknown }> =>
-  result.pipe(Result.flip, Result.getOrThrow)
 
 const shown = (drawn: Drawn): O.Option<React.ReactElement> =>
   Drawn.$is("Shown")(drawn) ? O.some(drawn.element) : O.none()

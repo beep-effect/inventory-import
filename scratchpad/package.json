@@ -10,6 +10,10 @@
     "tests": "vitest run",
     "types": "tsrs -p tsconfig.json"
   },
-  "dependencies": {},
+  "dependencies": {
+    "@alchemy.run/aws": "https://pkg.alchemy.run/@alchemy.run/aws/pr:3873:f57a919",
+    "@alchemy.run/gcp": "https://pkg.alchemy.run/@alchemy.run/gcp/pr:3873:f57a919",
+    "neo4j-driver": "^6.3.2"
+  },
   "devDependencies": {}
 }

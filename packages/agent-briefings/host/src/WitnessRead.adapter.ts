@@ -15,6 +15,7 @@ import type * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as HttpApiClient from "effect/http-api/HttpApiClient"
 import * as HttpApiError from "effect/http-api/HttpApiError"
 import * as HttpClient from "effect/http/HttpClient"
@@ -82,7 +83,7 @@ export const openWitness = Effect.fn("witness.open")(function* (input: {
       )
       const target = path.join(tables, entry.table, entry.partition)
       const bytes = yield* witness
-        .read({ query: { repository: input.repository, generation, ...entry } })
+        .read({ query: Struct.assign({ repository: input.repository, generation }, entry) })
         .pipe(Effect.mapError(unavailable))
       yield* fs.makeDirectory(path.dirname(target), { recursive: true }).pipe(Effect.mapError(unavailable))
       yield* fs.writeFile(target, bytes).pipe(Effect.mapError(unavailable))
@@ -94,7 +95,7 @@ export const openWitness = Effect.fn("witness.open")(function* (input: {
   const reader = Context.get(context, WitnessSql)
   return {
     briefing: (subject) =>
-      witness.briefing({ query: { repository: input.repository, generation, ...subject } }).pipe(
+      witness.briefing({ query: Struct.assign({ repository: input.repository, generation }, subject) }).pipe(
         Effect.mapError((error) => {
           if (S.is(HttpApiError.Conflict)(error)) return restart()
           if (S.is(HttpApiError.NotFound)(error))

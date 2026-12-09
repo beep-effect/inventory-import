@@ -496,6 +496,36 @@ ${statement} * as GlobalValue from "./GlobalValue.ts";`,
       );`,
     reason:
       "This repository bans the `try` statement (Benjamin, 2026-11-22: failures are Effects or effect/Result), the vendored kit included. The process is restored with Effect.ensuring where upstream has try and finally. Unnecessary once beep-effect's test does."
+  },
+  {
+    pkg: "@beep/schema",
+    file: "test/SchemaUtils/defectDiagnostics.test.ts",
+    from: `${statement} * as S from "effect/Schema";`,
+    to: `${statement} * as S from "effect/Schema";\n${statement} * as Struct from "effect/Struct";`,
+    reason:
+      "This repository's misused-spread law reads every committed code file, the vendored kit included: a value is copied with Struct.assign from effect/Struct, never a spread. Unnecessary once beep-effect's test does."
+  },
+  {
+    pkg: "@beep/schema",
+    file: "test/SchemaUtils/defectDiagnostics.test.ts",
+    from: 'Failure.make({ operation: "write", ...defectDiagnostics(new Error("boom")) })',
+    to: 'Failure.make(Struct.assign({ operation: "write" }, defectDiagnostics(new Error("boom"))))',
+    reason: "As the patch above."
+  },
+  {
+    pkg: "@beep/utils",
+    file: "test/Struct.test.ts",
+    from: `${statement} { identity, pipe } from "effect/Function";`,
+    to: `${statement} * as Formatter from "effect/Formatter";\n${statement} { identity, pipe } from "effect/Function";`,
+    reason:
+      "This repository's typed-lint law reads every committed code file, the vendored kit included: a value that is not text is never written as its default string, which for an object is [object Object]. Unnecessary once beep-effect's test does."
+  },
+  {
+    pkg: "@beep/utils",
+    file: "test/Struct.test.ts",
+    from: '(value === undefined ? "anonymous" : String(value))',
+    to: '(value === undefined ? "anonymous" : P.isString(value) ? value : Formatter.format(value))',
+    reason: "As the patch above."
   }
 ]
 

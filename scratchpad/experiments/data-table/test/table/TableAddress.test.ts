@@ -7,6 +7,7 @@ import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as Base64Url from "effect/encoding/Base64Url"
 
 import type { OneValueOperator, SeveralValueOperator } from "@beep/table-schema/Condition"
@@ -44,6 +45,7 @@ import {
   toggleGroup
 } from "../../table/TableView.rules.ts"
 import { calculationsOf } from "../../table/TotalChoice.rules.ts"
+import { passed } from "./Checks.fixture.ts"
 
 const columns = Result.match(itemsTable, { onFailure: () => [], onSuccess: (table) => table.columns })
 const page = { prefix: "", columns }
@@ -122,10 +124,6 @@ const sameQuery: {
   2,
   (a: TableQuery, b: TableQuery): boolean => Result.getOrThrow(queryJson(a)) === Result.getOrThrow(queryJson(b))
 )
-
-const passed = <A, E>(result: Arbitrary.CheckResult<A, E>) => {
-  expect(Arbitrary.formatCheckFailure(result)).toBeUndefined()
-}
 
 describe("a table's query in the address", () => {
   it("writes today's compact keys: the sort, the search, one key a filtered column, the join", () => {
@@ -324,7 +322,9 @@ describe("a table's view in the address", () => {
   } = dual(3, (view: TableView, property: string, id: O.Option<string>) =>
     TableView.make({
       columns: A.map(view.columns, (column) =>
-        column.property === property ? ColumnView.make({ ...column, format: O.map(id, FormatChoiceId.make) }) : column
+        column.property === property
+          ? ColumnView.make(Struct.assign(column, { format: O.map(id, FormatChoiceId.make) }))
+          : column
       )
     })
   )
@@ -351,7 +351,7 @@ describe("a table's view in the address", () => {
 
   it("writes no empty key: every column shown again is written as the columns shown that it opened hidden", () => {
     const shown = TableView.make({
-      columns: A.map(base.columns, (column) => ColumnView.make({ ...column, hidden: false }))
+      columns: A.map(base.columns, (column) => ColumnView.make(Struct.assign(column, { hidden: false })))
     })
     expect(writeView(shown, options)).toEqual([
       ["show", "reorderPoint,lotTracked,tags,firstReceivedOn,discontinuedOn,dimensions,createdAt"]
@@ -460,21 +460,22 @@ describe("a table's view in the address", () => {
               A.filter(list, ([at]) => at === index),
               column,
               (now, [, change]) =>
-                ColumnView.make({
-                  ...now,
-                  hidden: change === "Hidden" ? true : change === "Shown" ? false : now.hidden,
-                  // A person pins to the start only; a link's pin to the end is refused (its own test).
-                  pin: change === "Start" || change === "None" ? change : now.pin,
-                  format:
-                    change === "Default"
-                      ? O.none()
-                      : change === "Format0" || change === "Format1" || change === "Format5"
-                        ? O.orElse(
-                            nth(now.property, change === "Format0" ? 0 : change === "Format1" ? 1 : 5),
-                            () => now.format
-                          )
-                        : now.format
-                })
+                ColumnView.make(
+                  Struct.assign(now, {
+                    hidden: change === "Hidden" ? true : change === "Shown" ? false : now.hidden,
+                    // A person pins to the start only; a link's pin to the end is refused (its own test).
+                    pin: change === "Start" || change === "None" ? change : now.pin,
+                    format:
+                      change === "Default"
+                        ? O.none()
+                        : change === "Format0" || change === "Format1" || change === "Format5"
+                          ? O.orElse(
+                              nth(now.property, change === "Format0" ? 0 : change === "Format1" ? 1 : 5),
+                              () => now.format
+                            )
+                          : now.format
+                  })
+                )
             )
           )
         })
@@ -487,12 +488,13 @@ describe("a table's view in the address", () => {
         groupByPin(
           TableView.make({
             columns: A.map(view.columns, (column, index) =>
-              ColumnView.make({
-                ...column,
-                pin: A.some(view.columns, (found) => found.pin !== "None")
-                  ? column.pin
-                  : A.get(base.columns, index).pipe(O.getOrThrow).pin
-              })
+              ColumnView.make(
+                Struct.assign(column, {
+                  pin: A.some(view.columns, (found) => found.pin !== "None")
+                    ? column.pin
+                    : A.get(base.columns, index).pipe(O.getOrThrow).pin
+                })
+              )
             )
           })
         )

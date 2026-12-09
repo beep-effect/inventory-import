@@ -1,9 +1,10 @@
-// Vendored from beep-effect aad74bf165be:packages/foundation/modeling/utils/test/Struct.test.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
+// Vendored from beep-effect aad74bf165be:packages/foundation/modeling/utils/test/Struct.test.ts (MIT, see LICENSE). Patched on purpose: the patch and its reason are in vendor.json (patches) and in the patches bun run beep vendor sync applies (sourcePatches). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
 import { it } from "@effect/vitest";
 import { Str, Struct } from "@beep/utils";
 import { assert, describe, expect, expectTypeOf } from "@effect/vitest";
 import { assertNone, assertSome } from "@effect/vitest/utils";
 import * as A from "effect/Array";
+import * as Formatter from "effect/Formatter";
 import { identity, pipe } from "effect/Function";
 import * as Num from "effect/Number";
 import * as P from "effect/Predicate";
@@ -121,7 +122,7 @@ describe("@beep/utils Struct.mapPath", () => {
 
   it("forwards runtime undefined the same way as dotGet", () => {
     const runtimeMismatch = { profile: {} } as unknown as { profile: { name: string } };
-    const fallback = (value: unknown) => (value === undefined ? "anonymous" : String(value));
+    const fallback = (value: unknown) => (value === undefined ? "anonymous" : P.isString(value) ? value : Formatter.format(value));
 
     expect(Struct.mapPath(runtimeMismatch, fallback, { path: "profile.name" })).toBe("anonymous");
   });

@@ -14,6 +14,7 @@ import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
+import * as Struct from "effect/Struct"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
@@ -46,7 +47,8 @@ const leftOutRow = (decision: O.Option<ReviewDecision>): boolean =>
 export const leaveOut = (decision: O.Option<ReviewDecision>): ReviewDecision =>
   O.match(decision, {
     onNone: () => ReviewDecision.make({ place: leftOut(false) }),
-    onSome: (decision) => ReviewDecision.make({ ...decision, place: leftOut(remembersKeep(decision.place)) })
+    onSome: (decision) =>
+      ReviewDecision.make(Struct.assign(decision, { place: leftOut(remembersKeep(decision.place)) }))
   })
 
 /**

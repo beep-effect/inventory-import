@@ -40,6 +40,7 @@ import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import type * as Digest from "effect/crypto/Digest"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
@@ -218,7 +219,7 @@ const fetchPin = Effect.fn("AlchemyRepin.fetchPin")(function* ({
       const body = encoder.encode(edit.raw)
       const rewritten = A.map(entry.members, (member) =>
         member.name === "package/package.json"
-          ? TarMember.make({ ...member, size: body.length, content: O.some(body) })
+          ? TarMember.make(Struct.assign(member, { size: body.length, content: O.some(body) }))
           : member
       )
       const raw = edit.rewritten === 0 ? new Uint8Array(0) : tarArchive(rewritten)
@@ -278,13 +279,18 @@ const fetchPin = Effect.fn("AlchemyRepin.fetchPin")(function* ({
 const licenceOf = (manifest: unknown): string | null =>
   S.is(S.Struct({ license: S.String }))(manifest) ? manifest.license : null
 
-/** Step 2: the root's `overrides` name the new files, and every workspace asks for the new version. */
+/** Step 2: the root's `overrides` name the new files, and the root and every workspace ask for the new version. */
 const wire = Effect.fn("AlchemyRepin.wire")(function* (pin: Pin): Effect.fn.Return<void, RepoError, Repo> {
   const repo = yield* Repo
   const rootFile = repo.join(repo.root, "package.json")
   const written = overridesWritten({ raw: yield* repo.text(rootFile), pin })
   if (Result.isFailure(written)) return yield* stop(written.failure)
-  yield* repo.write(rootFile, written.success)
+  const rootWritten = workspaceWritten({ raw: written.success, pin })
+  yield* UnknownValue.FromJson.decodeEffect(rootWritten).pipe(
+    Effect.mapError(() => stop("package.json: not JSON once rewritten"))
+  )
+  yield* repo.write(rootFile, rootWritten)
+  if (rootWritten !== written.success) yield* Console.error("  package.json: asks for the new build")
   const paths = yield* workspaceManifests
   yield* Effect.forEach(
     paths,
@@ -491,7 +497,7 @@ const moved = Effect.fn("AlchemyRepin.moved")(function* ({
   )
   yield* Console.error(`1. The build of commit ${commit}, checked against the hashes in its addresses`)
   const pin = yield* fetchPin({ commit, pinnedOn })
-  yield* Console.error("2. The overrides in the root package.json and the version each workspace asks for")
+  yield* Console.error("2. The overrides in the root package.json and the version the root and each workspace ask for")
   yield* wire(pin)
   yield* Console.error("3. The patches to these packages, carried to the new files")
   yield* ran(["bun", cli, "patches", "carry"])

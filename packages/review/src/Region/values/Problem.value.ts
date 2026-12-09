@@ -9,6 +9,7 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
 import { ColumnKey } from "../../Draft/values/ColumnKey.value.ts"
 import { RowKey } from "../../Draft/values/RowKey.value.ts"
@@ -112,13 +113,14 @@ export class Problem extends S.Opaque<Problem, { readonly brand: unique symbol }
       problem.answer,
       {
         Fix: (answer) =>
-          Problem.make({
-            ...problem,
-            answer: O.match(answer.column, {
-              onNone: (): ProblemAnswer => noAnswer,
-              onSome: (column): ProblemAnswer => ({ kind: "Type", column })
+          Problem.make(
+            Struct.assign(problem, {
+              answer: O.match(answer.column, {
+                onNone: (): ProblemAnswer => noAnswer,
+                onSome: (column): ProblemAnswer => ({ kind: "Type", column })
+              })
             })
-          })
+          )
       },
       () => problem
     )
@@ -157,7 +159,7 @@ export class Problem extends S.Opaque<Problem, { readonly brand: unique symbol }
      */
     (problem: Problem, rivals: ReadonlyArray<RowKey>): Problem
   } = dual(2, (problem: Problem, rivals: ReadonlyArray<RowKey>): Problem =>
-    Problem.make({ ...problem, rivals: O.some(rivals) })
+    Problem.make(Struct.assign(problem, { rivals: O.some(rivals) }))
   )
 
   /** The direct choice when the caller supplied exactly one. */

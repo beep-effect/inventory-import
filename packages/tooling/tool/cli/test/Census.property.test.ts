@@ -32,6 +32,8 @@ import {
   WorkflowJob,
   WorkflowRun
 } from "../src/commands/Ci/Census.schema.ts"
+import { AttemptRef } from "../src/commands/Ci/CensusCache.service.ts"
+import { CallCount, CallPlan, CensusTake, CoreQuota, RunsWithJobs } from "../src/commands/Ci/CensusQuota.schema.ts"
 import { RunRef, RunsQuery } from "../src/commands/Ci/CiGitHub.service.ts"
 
 describe("the census's schemas", () => {
@@ -53,6 +55,12 @@ describe("the census's schemas", () => {
     new TestSchema.Asserts(Census).arbitrary().verifyGeneration()
     new TestSchema.Asserts(RunsQuery).arbitrary().verifyGeneration()
     new TestSchema.Asserts(RunRef).arbitrary().verifyGeneration()
+    new TestSchema.Asserts(AttemptRef).arbitrary().verifyGeneration()
+    new TestSchema.Asserts(CoreQuota).arbitrary().verifyGeneration()
+    new TestSchema.Asserts(CallCount).arbitrary().verifyGeneration()
+    new TestSchema.Asserts(CallPlan).arbitrary().verifyGeneration()
+    new TestSchema.Asserts(RunsWithJobs).arbitrary().verifyGeneration()
+    new TestSchema.Asserts(CensusTake).arbitrary().verifyGeneration()
   })
 })
 

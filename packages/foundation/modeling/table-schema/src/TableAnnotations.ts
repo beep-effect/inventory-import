@@ -1,6 +1,6 @@
 /**
  * A row's optional default table, written on its schema: the annotations a contract package puts on a row and the
- * `effect/Schema` augmentation that types them.
+ * augmentation of `effect/Schema` (in its own declaration file) that types them.
  *
  * @packageDocumentation
  */
@@ -12,6 +12,7 @@ import * as Struct from "effect/Struct"
 
 import type { FormatParameters } from "./FormatChoice.ts"
 import { PropertyApiName } from "./Identifier.ts"
+import type {} from "./SchemaAnnotations.d.ts"
 import type { ColumnDrawing, ColumnOpening, OfferRemovals } from "./TableDefinition.ts"
 import { ColumnDefinition, TableOpening } from "./TableDefinition.ts"
 import { $I } from "./internal/identity.ts"
@@ -39,21 +40,6 @@ export type ColumnName<Row> = Exclude<Extract<keyof Row, string>, SymbolKeys<Row
 export interface TableAnnotationOf<Row> {
   readonly columns: A.NonEmptyReadonlyArray<ColumnName<Row>>
   readonly opening: TableOpening
-}
-
-declare module "effect/Schema" {
-  namespace Annotations {
-    interface Key<T> {
-      readonly dataTableColumn?: ColumnAnnotation | undefined
-      readonly dataTable?: never
-    }
-    interface Bottom<T, TypeParameters extends ReadonlyArray<Constraint>> {
-      readonly dataTable?:
-        | { readonly columns: A.NonEmptyReadonlyArray<string>; readonly opening: TableOpening }
-        | undefined
-      readonly dataTableColumn?: never
-    }
-  }
 }
 
 /**

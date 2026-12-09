@@ -8,6 +8,7 @@ import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import type * as React from "react"
 import * as ReactDOMServer from "react-dom/server"
@@ -143,7 +144,7 @@ describe("the catalog's day in the table", () => {
   })
 
   it("keeps an instant that is not midnight UTC as held, so its cell says Mismatch, never a day beside it", () => {
-    const late = { ...first, arrived: DateTime.makeUnsafe("2024-06-19T22:00:00.000Z") }
+    const late = Struct.assign(first, { arrived: DateTime.makeUnsafe("2024-06-19T22:00:00.000Z") })
     const held = metadata.property("arrived").value(late)
     assertSome(held, late.arrived)
     expect(held.value).toBe(late.arrived)

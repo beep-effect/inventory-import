@@ -26,6 +26,7 @@ import { captureSession } from "./CaptureSession.task.ts"
 import { installCaptureSocket } from "./CaptureSocket.task.ts"
 import { openOwnedBrowser } from "./OwnedBrowser.task.ts"
 import { makeRawFolder } from "./RawFolder.task.ts"
+import { installSocketGuard } from "./ReadGuard.task.ts"
 import type { RecordJournalError } from "./RecordJournal.service.ts"
 import { Target } from "./Target.schema.ts"
 
@@ -87,12 +88,26 @@ export const captureCommand = Command.make(
   {
     target: Flag.String("target").pipe(Flag.withDescription("Path to the target JSON file")),
     headless: Flag.Boolean("headless").pipe(
-      Flag.withDescription("Run a preconfigured fixture without a visible browser")
+      Flag.withDescription(
+        "Run a preconfigured fixture without a visible browser; without it, the browser opens only on the hidden X display APP_MAP_HIDDEN_DISPLAY names"
+      )
+    ),
+    signInOnScreen: Flag.Boolean("sign-in-on-screen").pipe(
+      Flag.withDescription(
+        "Open the sign-in browser on your own screen so you can sign in yourself; the recording browser stays on the hidden display"
+      )
+    ),
+    driverEndpoint: Flag.Boolean("driver-endpoint").pipe(
+      Flag.withDescription(
+        "Open a debugging port on 127.0.0.1 in the recording browser and print it as one JSON line once recording starts, so one driver acts inside the guarded browser. The port closes with the session."
+      )
     )
   },
   Effect.fn("Map.captureCommand")(function* ({
     target,
-    headless
+    headless,
+    signInOnScreen,
+    driverEndpoint
   }): Effect.fn.Return<
     void,
     string | ReadonlyArray<string> | PlatformError.PlatformError | RecordJournalError | S.SchemaError,
@@ -107,8 +122,19 @@ export const captureCommand = Command.make(
       target: policy,
       targetDirectory: paths.dirname(paths.resolve(target)),
       headless,
-      install: (input) => installCaptureHttp(input).pipe(Effect.andThen(installCaptureSocket(input))),
-      finish: stdio.stdin.pipe(Stream.decodeText(), Stream.splitLines, Stream.runHead, Effect.asVoid)
+      signInOnScreen,
+      driverEndpoint,
+      // Sockets first: the page guard refuses a socket kind no route can hold, and capture's own socket route, the later
+      // one, takes every WebSocket. Then the browser-wide hold, which installs only on a browser with no page yet.
+      install: (input) =>
+        installSocketGuard({
+          context: input.context,
+          onRefusal: (refused) => input.onRefusal({ key: "socket-upgrade", reason: refused.reason, url: refused.url })
+        }).pipe(Effect.andThen(installCaptureSocket(input)), Effect.andThen(installCaptureHttp(input))),
+      finish: () =>
+        Console.error("Recording the verified session. Press Enter or close standard input to finish.").pipe(
+          Effect.andThen(stdio.stdin.pipe(Stream.decodeText(), Stream.splitLines, Stream.runHead, Effect.asVoid))
+        )
     })
     const [archive] = run.result.files
     if (archive === undefined) return yield* Effect.fail("The capture produced no archive")
@@ -126,6 +152,10 @@ export const captureCommand = Command.make(
   example({
     words: "--target <file>",
     does: "Starts a headed sign-in and records after the saved session passes its landing check"
+  }),
+  example({
+    words: "--target <file> --driver-endpoint",
+    does: "Records as above and prints where one driver attaches, such as playwright-cli attach --cdp=<cdpUrl>"
   }),
   example({ words: "check-owner --help", does: "Explains the offline session ownership check" }),
   Command.withSubcommands([checkOwner])

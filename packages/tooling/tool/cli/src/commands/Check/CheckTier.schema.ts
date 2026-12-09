@@ -15,8 +15,9 @@ import { $I } from "../../internal/identity.ts"
  *
  * **Details**
  *
- * A tier of the check: `loop` (`bun run check`, before every push), `ci` (`bun run beep check run --tier ci`, CI's `rest` job) or
- * `full` (`bun run check:full`, before a release).
+ * A tier of the check: `loop` (`bun run check`, before every push), `ci` (`bun run beep check run --tier ci`, the CI
+ * tier's package tasks and every root law; `bun run beep check packages` runs its package tasks alone) or `full`
+ * (`bun run check:full`, before a release).
  *
  * @category models
  */
@@ -30,12 +31,13 @@ export const CheckTier = LiteralKit(["loop", "ci", "full"]).pipe(
      * @example CheckTier.tierTasks("ci") // ["check", "lint", "test", "build"]
      */
     tierTasks: schema.match({
-      loop: (): ReadonlyArray<string> => ["check", "lint", "test", "prove"],
+      loop: (): ReadonlyArray<string> => ["check", "lint", "test", "test:second", "prove"],
       ci: (): ReadonlyArray<string> => ["check", "lint", "test", "build"],
       full: (): ReadonlyArray<string> => [
         "check",
         "lint",
         "test",
+        "test:second",
         "prove",
         "verify",
         "fold",
@@ -87,7 +89,7 @@ export const RootRun = LiteralKit(["tests", "lint", "build"]).pipe(
      * @category getters
      */
     rootRunTasks: schema.match({
-      tests: (): ReadonlyArray<string> => ["test", "prove", "verify", "test:slow", "test:live"],
+      tests: (): ReadonlyArray<string> => ["test", "test:second", "prove", "verify", "test:slow", "test:live"],
       lint: (): ReadonlyArray<string> => ["lint", "@beep/repo-cli#cycles:check", "@beep/repo-cli#scratch-lint:check"],
       build: (): ReadonlyArray<string> => ["build"]
     })

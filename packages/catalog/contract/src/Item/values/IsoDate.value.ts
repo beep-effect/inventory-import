@@ -18,6 +18,7 @@ import * as Str from "effect/String"
 
 import { CalendarDay, calendarDayFromParts } from "@beep/schema/LocalDate"
 import { withStatics } from "@beep/schema/SchemaUtils"
+import { codecStatics } from "@beep/schema/Wire"
 
 import { $I } from "../../internal/identity.ts"
 
@@ -86,12 +87,7 @@ export const IsoDate = DayText.pipe(
     description:
       "A day on the calendar from year 1000, written year-month-day: a string on the wire and in the database."
   }),
-  withStatics((schema) => ({
-    decodeEffect: S.decodeEffect(schema),
-    decodeOption: S.decodeOption(schema),
-    encodeEffect: S.encodeEffect(schema),
-    encodeOption: S.encodeOption(schema)
-  }))
+  withStatics(codecStatics)
 )
 export type IsoDate = typeof IsoDate.Type
 export declare namespace IsoDate {

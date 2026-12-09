@@ -476,9 +476,19 @@
     {
       "path": "test/Struct.test.ts",
       "sourceSha256": "65c24f9315c9778e90966111a7a5e53d0f86207ae64019fcf784d28dd04997a6",
-      "sha256": "798dc8bfb25e7c96db9d4a3b1ef32a2420a2ef379407392e5a4747911ec663bf",
+      "sha256": "b8f1dbd05f7eb5f0b5fa9c8216eaa948c5cce5cc57e170902429d11ed72b3883",
       "rewrites": [
         "@beep/test-runner -> @effect/vitest"
+      ],
+      "patches": [
+        {
+          "change": "import { identity, pipe } from \"effect/Function\"; -> import * as Formatter from \"effect/Formatter\";\nimport { identity, pipe } from \"effect/Function\";",
+          "reason": "This repository's typed-lint law reads every committed code file, the vendored kit included: a value that is not text is never written as its default string, which for an object is [object Object]. Unnecessary once beep-effect's test does."
+        },
+        {
+          "change": "(value === undefined ? \"anonymous\" : String(value)) -> (value === undefined ? \"anonymous\" : P.isString(value) ? value : Formatter.format(value))",
+          "reason": "As the patch above."
+        }
       ]
     },
     {

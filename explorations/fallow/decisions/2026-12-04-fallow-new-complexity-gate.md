@@ -12,6 +12,8 @@ options:
 recommended: "Gate new complexity"
 answer: "Gate new complexity"
 decides: "goals/fallow-burndown#8"
+superseded_by:
+  - "explorations/fallow/decisions/2026-12-05-fallow-gate-clones-and-similar-code#clones stay advisory"
 ---
 
 # Gate newly introduced complexity

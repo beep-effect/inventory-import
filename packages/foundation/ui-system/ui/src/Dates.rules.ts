@@ -50,6 +50,18 @@ const isThisYear: {
   return year(at) === year(now)
 })
 
+/** A moment written with one format while it is in this year, with the other once it is not. */
+const byYear = (formats: {
+  readonly thisYear: Intl.DateTimeFormat
+  readonly otherYear: Intl.DateTimeFormat
+}): {
+  (now: DateTime.Utc): (at: DateTime.Utc) => string
+  (at: DateTime.Utc, now: DateTime.Utc): string
+} =>
+  dual(2, (at: DateTime.Utc, now: DateTime.Utc): string =>
+    DateTime.formatIntl(at, isThisYear(at, now) ? formats.thisYear : formats.otherYear)
+  )
+
 /**
  * A date and time for a table column: the year is left out while it is this year ("Nov 14, 5:28 AM").
  *
@@ -89,9 +101,7 @@ export const whenShort: {
    * ```
    */
   (at: DateTime.Utc, now: DateTime.Utc): string
-} = dual(2, (at: DateTime.Utc, now: DateTime.Utc): string =>
-  DateTime.formatIntl(at, isThisYear(at, now) ? dayTime : dateTime)
-)
+} = byYear({ thisYear: dayTime, otherYear: dateTime })
 
 const dayOnly = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" })
 const dayAndYear = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" })
@@ -135,6 +145,4 @@ export const day: {
    * ```
    */
   (at: DateTime.Utc, now: DateTime.Utc): string
-} = dual(2, (at: DateTime.Utc, now: DateTime.Utc): string =>
-  DateTime.formatIntl(at, isThisYear(at, now) ? dayOnly : dayAndYear)
-)
+} = byYear({ thisYear: dayOnly, otherYear: dayAndYear })

@@ -7,17 +7,20 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as Formatter from "effect/Formatter"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
+import * as P from "effect/Predicate"
 import type * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import type { BrowserContext, Tracing } from "playwright-core"
 
 import { finishArtifact } from "./Artifact.task.ts"
+import { answeredByCapture } from "./CaptureHttp.task.ts"
 import { harUrlFilter } from "./Har.rules.ts"
 import { makeRawFolder } from "./RawFolder.task.ts"
 import type { AttachStreamTarget } from "./Streams.task.ts"
@@ -35,6 +38,16 @@ const readArchive = (file: string) =>
       )
     )
   )
+
+// Playwright writes a status of -1 until a reply arrives, and keeps it for a request that failed.
+const unanswered = (entry: S.JsonObject): boolean => {
+  const response = entry.response
+  const status = P.isObject(response) ? Reflect.get(response, "status") : undefined
+  return !P.isNumber(status) || status <= 0
+}
+
+/** An entry's start as the sort compares it: its ISO time as written, anything else written out. */
+const startedText = (started: unknown): string => (P.isString(started) ? started : Formatter.format(started))
 
 interface ArchiveRun<A, E, R> {
   readonly path: string
@@ -97,11 +110,16 @@ const capture = Effect.fn("Map.captureArtifacts")(function* <E, R>(input: {
   const fs = yield* FileSystem.FileSystem
   const transport = yield* readArchive(outbound)
   const browser = yield* readArchive(pending)
-  // A locally fulfilled route is the browser-facing reply. The API context observed the actual transmission.
+  // A reply given in the server's place is the browser-facing reply; the API context observed the actual
+  // transmission. Under capture every reply is given so, and the browser's own entries kept are those it got none to.
+  const given = answeredByCapture(input.context)
   const entries = A.sort(
-    [...A.filter(browser.log.entries, (entry) => entry._wasFulfilled !== true), ...transport.log.entries],
+    [
+      ...A.filter(browser.log.entries, (entry) => (given ? unanswered(entry) : entry._wasFulfilled !== true)),
+      ...transport.log.entries
+    ],
     Order.make((left: S.JsonObject, right: S.JsonObject) =>
-      Str.localeCompare(String(left.startedDateTime), String(right.startedDateTime))
+      Str.localeCompare(startedText(left.startedDateTime), startedText(right.startedDateTime))
     )
   )
   const joined = paths.join(runFolder, "incomplete-network.har")

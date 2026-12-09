@@ -20,6 +20,7 @@ import { Repo } from "../src/Repo.service.ts"
 import { AlchemyRegistry } from "../src/commands/Alchemy/AlchemyRegistry.service.ts"
 import { Deflate } from "../src/commands/Alchemy/Deflate.service.ts"
 import { RefusingProxy } from "../src/commands/Alchemy/RefusingProxy.service.ts"
+import { CacheWorker } from "../src/commands/Cache/CacheWorker.service.ts"
 import {
   AffectsInput,
   AffectsMatch,
@@ -133,7 +134,7 @@ describe("check affects, on a small graph", () => {
     }
     expect(AffectsVerdict.affectsRun(verdict(["vendorish/file"], {}))).toBe(false)
   })
-  it("selects what decides a skip: a workspace's manifest, a workflow and the commands that answer", () => {
+  it("selects what decides a skip: a workspace's manifest, a workflow and the rule files", () => {
     for (const file of [
       "packages/other/package.json",
       ".github/workflows/ci.yml",
@@ -242,7 +243,8 @@ const runRoot = Effect.gen(function* () {
     RefusingProxy.layer,
     ProcessSignals.layer,
     secretCaptureLive,
-    LeftoverHost.layer.pipe(Layer.provide(ProcessTable.layer))
+    LeftoverHost.layer.pipe(Layer.provide(ProcessTable.layer)),
+    CacheWorker.layer.pipe(Layer.provide(FetchHttpClient.layer))
   ).pipe(
     Layer.provideMerge(Repo.layer({ cwd: repo.root })),
     Layer.provideMerge(NodeServices.layer),

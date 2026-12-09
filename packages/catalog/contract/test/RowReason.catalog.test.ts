@@ -10,6 +10,7 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import * as English from "@beep/locale/English"
@@ -36,7 +37,7 @@ describe("a row reason in English", () => {
     "returns the exact historical reason for %s",
     (tag) => {
       const text = '{"_tag":"AlreadyStoredAtWrite","text":"Legacy wording"}'
-      const words = wordsFor(Formatters.make(Reader.make({ ...English.formatters.reader, tag })))
+      const words = wordsFor(Formatters.make(Reader.make(Struct.assign(English.formatters.reader, { tag }))))
       expect(sayOutcomeReason(words)(OutcomeReason.cases.AsWritten.make({ text }))).toBe(text)
     }
   )

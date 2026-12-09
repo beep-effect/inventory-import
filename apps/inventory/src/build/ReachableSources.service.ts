@@ -30,6 +30,7 @@ import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaIssue from "effect/SchemaIssue"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 import { mapToError } from "@beep/utils/Errors"
@@ -283,7 +284,7 @@ const make = Effect.gen(function* () {
     input: Walk
   ): Effect.fn.Return<ReadonlyArray<string>, SourcesUnreachable> {
     const packages = R.map(input.packages, (dir) => path.resolve(dir))
-    const walk = Walk.make({ ...input, packages })
+    const walk = Walk.make(Struct.assign(input, { packages }))
     const except = HashSet.fromIterable(A.map(input.except, (file) => path.resolve(file)))
     const inside = (file: string) =>
       Str.startsWith(input.root)(file) || A.some(R.values(packages), (dir) => Str.startsWith(`${dir}/`)(file))

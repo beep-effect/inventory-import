@@ -138,10 +138,9 @@ export class ReviewRow extends S.Opaque<ReviewRow, { readonly brand: unique symb
      * ```
      */
     <Row extends ReviewRow>(row: Row, problem: O.Option<Problem>): Row
-  } = dual(2, <Row extends ReviewRow>(row: Row, problem: O.Option<Problem>): Row => ({
-    ...row,
-    standing: ReviewRow.standingOf(problem)
-  }))
+  } = dual(2, <Row extends ReviewRow>(row: Row, problem: O.Option<Problem>): Row =>
+    Object.assign({}, row, { standing: ReviewRow.standingOf(problem) })
+  )
 }
 export declare namespace ReviewRow {
   /**

@@ -14,6 +14,7 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
+import * as Struct from "effect/Struct"
 
 import type { Formatters } from "@beep/locale/Formatters"
 import type { WordsShape } from "@beep/locale/Words"
@@ -480,15 +481,19 @@ const toRegionRow: {
   )
   const problem = open.pipe(
     O.map((open) =>
-      RegionProblem.make({
-        ...readerRegionProblem({
-          problem: open,
-          words,
-          withoutRivals: stricter,
-          stored: shownDifferences(row.stored, row.values.uom)
-        }),
-        reason: O.some(reasonShownFor(words.say(open.reason, rowReasons), row.reasons.length, words))
-      })
+      RegionProblem.make(
+        Struct.assign(
+          readerRegionProblem({
+            problem: open,
+            words,
+            withoutRivals: stricter,
+            stored: shownDifferences(row.stored, row.values.uom)
+          }),
+          {
+            reason: O.some(reasonShownFor(words.say(open.reason, rowReasons), row.reasons.length, words))
+          }
+        )
+      )
     ),
     O.orElse(
       // What such a row still offers: the kept row side by
@@ -603,14 +608,14 @@ export const toServerDecision = (decision: ReviewDecision): RowDecision => {
     O.filter(isStoredAnswer),
     O.match({
       onNone: () => row,
-      onSome: (answer) => ({
-        ...row,
-        edits: R.remove(row.edits, storedChoice),
-        stored: StoredAnswer.match(answer, {
-          Keep: (): StoredChoice => StoredChoice.cases.Keep.make({}),
-          Replace: (): StoredChoice => StoredChoice.cases.Replace.make({})
+      onSome: (answer) =>
+        Struct.assign(row, {
+          edits: R.remove(row.edits, storedChoice),
+          stored: StoredAnswer.match(answer, {
+            Keep: (): StoredChoice => StoredChoice.cases.Keep.make({}),
+            Replace: (): StoredChoice => StoredChoice.cases.Replace.make({})
+          })
         })
-      })
     })
   )
 }
@@ -693,6 +698,25 @@ const samplesOf: {
   )
 })
 
+/** The region's columns, from the file's mapping, its unused columns and its staged table. */
+type ColumnsOf = {
+  /**
+   * Data-last: the unused columns and the table first, for a pipe over the mapping.
+   */
+  (
+    unused: ReadonlyArray<UnusedColumn>,
+    table: StagedTable
+  ): (mapping: ReadonlyArray<ColumnMatch>) => ReadonlyArray<ReviewColumn>
+  /**
+   * Data-first: the mapping, the unused columns and the table.
+   */
+  (
+    mapping: ReadonlyArray<ColumnMatch>,
+    unused: ReadonlyArray<UnusedColumn>,
+    table: StagedTable
+  ): ReadonlyArray<ReviewColumn>
+}
+
 /**
  * Our fields as the region's columns, the name first, each saying which file column fed it. A required field with
  * no column is marked unmatched with the unused file columns as candidates: the region then asks for it before
@@ -702,26 +726,7 @@ const samplesOf: {
  */
 export const regionColumns: {
   /**
-   * Data-last. Keeping the stored-item answer separate from the file columns.
-   *
-   * **Example** (Keeping the stored-item answer separate from the file columns)
-   *
-   * ```ts
-   * import { regionColumns } from "@inventory/catalog-web/Review/ImportReview.rules"
-   * import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
-   * import * as O from "effect/Option"
-   *
-   * const table = StagedTable.make({ fileName: "rows.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, columns: [{ index: 0, letter: "A", label: "SKU" }], rows: [{ rowNumber: 2, cells: [{ text: "BOLT-01", shown: O.none() }] }], notes: [] })
-   *
-   * regionColumns([], table)([]).at(-1)?.label // => "Stored item"
-   * ```
-   */
-  (
-    unused: ReadonlyArray<UnusedColumn>,
-    table: StagedTable
-  ): (mapping: ReadonlyArray<ColumnMatch>) => ReadonlyArray<ReviewColumn>
-  /**
-   * Data-first. Including the stored-item answer as a hidden column.
+   * Data-first: the mapping, the unused columns and the table.
    *
    * **Example** (Including the stored-item answer as a hidden column)
    *
@@ -741,6 +746,25 @@ export const regionColumns: {
     unused: ReadonlyArray<UnusedColumn>,
     table: StagedTable
   ): ReadonlyArray<ReviewColumn>
+  /**
+   * Data-last: the unused columns and the table first, for a pipe over the mapping.
+   *
+   * **Example** (Keeping the stored-item answer separate from the file columns)
+   *
+   * ```ts
+   * import { regionColumns } from "@inventory/catalog-web/Review/ImportReview.rules"
+   * import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+   * import * as O from "effect/Option"
+   *
+   * const table = StagedTable.make({ fileName: "rows.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, columns: [{ index: 0, letter: "A", label: "SKU" }], rows: [{ rowNumber: 2, cells: [{ text: "BOLT-01", shown: O.none() }] }], notes: [] })
+   *
+   * regionColumns([], table)([]).at(-1)?.label // => "Stored item"
+   * ```
+   */
+  (
+    unused: ReadonlyArray<UnusedColumn>,
+    table: StagedTable
+  ): (mapping: ReadonlyArray<ColumnMatch>) => ReadonlyArray<ReviewColumn>
 } = dual(
   3,
   (
@@ -754,17 +778,7 @@ export const regionColumns: {
   ]
 )
 
-const itemColumns: {
-  (
-    unused: ReadonlyArray<UnusedColumn>,
-    table: StagedTable
-  ): (mapping: ReadonlyArray<ColumnMatch>) => ReadonlyArray<ReviewColumn>
-  (
-    mapping: ReadonlyArray<ColumnMatch>,
-    unused: ReadonlyArray<UnusedColumn>,
-    table: StagedTable
-  ): ReadonlyArray<ReviewColumn>
-} = dual(
+const itemColumns: ColumnsOf = dual(
   3,
   (
     mapping: ReadonlyArray<ColumnMatch>,
@@ -817,7 +831,7 @@ export const readerColumns = (input: {
     const field = A.findFirst(fields, (field) => field === column.id)
     if (O.isNone(field))
       return column.id === storedChoice
-        ? ReviewColumn.make({ ...column, label: input.words.say(c.StoredItem.make({}), reviewScreen) })
+        ? ReviewColumn.make(Struct.assign(column, { label: input.words.say(c.StoredItem.make({}), reviewScreen) }))
         : column
     const label = reviewFieldLabel(input.words)(field.value)
     const display = (text: string) => {
@@ -830,5 +844,5 @@ export const readerColumns = (input: {
         return O.match(readCount(text), { onNone: () => text, onSome: input.formatters.count })
       return column.display(text)
     }
-    return ReviewColumn.make({ ...column, label, display })
+    return ReviewColumn.make(Struct.assign(column, { label, display }))
   })

@@ -46,6 +46,16 @@ const carriedGoals: Readonly<Record<string, string>> = {
  */
 export const carriedExploration = "explorations/ideal-architecture"
 
+/** What becomes of the old origin of each type that is not a goal: its subject, or dropped. */
+const oldOrigins: Readonly<Record<string, "drop" | "about">> = {
+  Reference: "about",
+  Note: "about",
+  History: "drop",
+  Plan: "drop",
+  Research: "drop",
+  Capture: "drop"
+}
+
 /**
  * What to do with this type's old origin.
  *
@@ -59,9 +69,7 @@ export const originAction = ({
   readonly value: unknown
 }): "drop" | "about" | "carry" | undefined => {
   if (type === "Goal") return typeof value === "string" && Str.startsWith("goals/")(value) ? "carry" : undefined
-  if (type === "Reference" || type === "Note") return "about"
-  if (type === "History" || type === "Plan" || type === "Research" || type === "Capture") return "drop"
-  return undefined
+  return typeof type === "string" ? O.getOrUndefined(R.get(oldOrigins, type)) : undefined
 }
 
 /**

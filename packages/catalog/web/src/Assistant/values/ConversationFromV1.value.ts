@@ -11,6 +11,7 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
+import * as Struct from "effect/Struct"
 import type * as Types from "effect/Types"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
@@ -64,10 +65,11 @@ const answeredByV1: {
 const fromV1 = (old: ConversationV1): Conversation =>
   Conversation.make({
     entries: A.map(old.entries, (entry) =>
-      Entry.make({
-        ...entry,
-        answeredBy: O.map(entry.answeredBy, (name) => answeredByV1(name, entry.note))
-      })
+      Entry.make(
+        Struct.assign(entry, {
+          answeredBy: O.map(entry.answeredBy, (name) => answeredByV1(name, entry.note))
+        })
+      )
     ),
     visibility: old.visibility
   })

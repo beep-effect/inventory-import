@@ -17,6 +17,7 @@ import { runTool } from "../../Tool.task.ts"
 import { tools } from "../../Tools.data.ts"
 import { diagnosticDirective } from "../Scratch/ScratchTemplates.data.ts"
 import { AtomNamesFinding, atomNames } from "./AtomNames.check.ts"
+import { CiPartitionsFinding, ciPartitions } from "./CiPartitions.check.ts"
 import { collections, collectionsSentence } from "./Collections.check.ts"
 import {
   LedgerWritten,
@@ -77,6 +78,7 @@ import { KeysFinding, keys } from "./Keys.check.ts"
 import { LiteralCaseFinding, literalCase } from "./LiteralCase.check.ts"
 import { directionRule, formatRule, messageRule, pluralRule } from "./Locale.data.ts"
 import { logKeysSpec, logPayloadsSpec, redactedOpeningsSpec, schemaReportInputSpec } from "./LoggingPrivacy.check.ts"
+import { MisusedSpreadFinding, misusedSpread } from "./MisusedSpread.check.ts"
 import { ModuleFoldersFinding, moduleFolders } from "./ModuleFolders.check.ts"
 import { OrDieFinding, orDie } from "./OrDie.check.ts"
 import { PatternKeysFinding, patternKeys } from "./PatternKeys.check.ts"
@@ -116,6 +118,7 @@ import {
 } from "./ToolLaws.command.ts"
 import { TrackedIgnoredFinding, trackedIgnored } from "./TrackedIgnored.check.ts"
 import { TryFinding, tryStatements } from "./Try.check.ts"
+import { TypedLintFinding, typedLint } from "./TypedLint.check.ts"
 import { UncheckedFinding, unchecked } from "./Unchecked.check.ts"
 import { UnionsFinding, unions } from "./Unions.check.ts"
 import { unrunExamples } from "./UnrunExamples.check.ts"
@@ -492,6 +495,24 @@ export const exportsCommand = Command.make("exports", {}, () =>
 )
 
 /**
+ * `laws clones`: `fallow dupes` finds no clone group in the repository.
+ *
+ * @category programs
+ */
+export const clonesCommand = Command.make("clones", {}, () =>
+  Effect.flatMap(
+    Effect.promise(() => import("./Clones.check.ts")),
+    ({ clones, clonesSentence }) => Effect.flatMap(clones(), emit(clonesSentence))
+  )
+).pipe(
+  Command.withShortDescription("fallow dupes finds no clone group in the repository"),
+  Command.withDescription(
+    "fallow dupes finds no clone group in the repository: each group is consolidated into one shared implementation, or, where a trace shows the copies must stay apart, given a reasoned duplicates.ignore entry in .fallowrc.jsonc"
+  ),
+  example({ does: "Checks that fallow dupes finds no clone group" })
+)
+
+/**
  * `laws fallow-projects`: every TypeScript project that compiles files is named for fallow's type-aware pass.
  *
  * @category programs
@@ -534,14 +555,15 @@ export const fnReturnCommand = Command.make("fn-return", {}, () =>
 )
 
 /**
- * `laws format-hook`: Claude Code's `PostToolUse` hook on `Edit`, `Write` and `MultiEdit`. Reads the payload from
- * standard input and formats the file it names with its checkout's oxfmt (imports.md, IM-1); never refuses.
+ * `laws format-hook`: the formatter of Claude Code's `PostToolUse` hook on `Edit`, `Write` and `MultiEdit` before
+ * `hook edit` took its place. Reads the payload from standard input and formats the file it names with its checkout's
+ * oxfmt (imports.md, IM-1); never refuses. It stays for a checkout whose settings still call it.
  *
  * @category programs
  */
 export const formatHookCommand = Command.make("format-hook", {}, () => formatHookMain()).pipe(
   Command.withDescription(
-    "The edit hook after Edit, Write and MultiEdit: formats the file Claude Code's payload names with its checkout's oxfmt"
+    "Formats the file Claude Code's payload names with its checkout's oxfmt, for a checkout whose settings still call it; the edit hook is now hook edit, which formats the file and runs the laws"
   ),
   example({
     words: "< payload.json",
@@ -657,6 +679,24 @@ export const keysCommand = Command.make("keys", {}, () => Effect.flatMap(keys(),
 )
 
 /**
+ * `laws law-inputs`: every law task names its inputs in its turbo.json or is listed as reading the whole tree.
+ *
+ * @category programs
+ */
+export const lawInputsCommand = Command.make("law-inputs", {}, () =>
+  Effect.flatMap(
+    Effect.promise(() => import("./LawInputs.check.ts")),
+    ({ lawInputs, LawInputsFinding }) => Effect.flatMap(lawInputs(), emit(LawInputsFinding.lawInputsSentence))
+  )
+).pipe(
+  Command.withShortDescription("Every law task names its inputs or is listed as reading the whole tree"),
+  Command.withDescription(
+    "Every law task names the files it reads as its turbo.json inputs, or is listed by name as reading the whole tree (WholeTreeLaw)"
+  ),
+  example({ does: "Checks that every law task names its inputs or is listed as reading the whole tree" })
+)
+
+/**
  * `laws loggers [file...]`: a `Logger.layer` outside the browser keeps the tracer's logger (goals/rich-telemetry,
  * step 1). Given files it reads only those.
  *
@@ -696,7 +736,7 @@ export const loggingPrivacyCommand = Command.make("logging-privacy", { files }, 
  * @category programs
  */
 export const lowerCommand = Command.make("lower", {}, () =>
-  Effect.flatMap(sweepLower(), emit(SweepFinding.sweepSentence))
+  Effect.flatMap(sweepLower, emit(SweepFinding.sweepSentence))
 ).pipe(
   Command.withDescription(
     "Lower any ledger of a dual or shape-rules law to what the tree holds; since the sweep there is none"
@@ -734,6 +774,42 @@ export const modelInputsCommand = Command.make("model-inputs", {}, () =>
     "Every file a model, an Api, an aggregate or a decision reaches through its relative imports is an input of each task that reads it (`verify`, the mutants, `prove`), the mutants' tasks also walking from each package's `mutants/mutants.json` and every file it names, and no relative import names no file"
   ),
   example({ does: "Checks that every file a model reaches is an input of its verify task" })
+)
+
+/**
+ * `laws misused-spread`: no spread loses what it copies (a class instance, an iterable or a string), in any code file
+ * git would commit outside `.agents`.
+ *
+ * @category programs
+ */
+export const misusedSpreadCommand = Command.make("misused-spread", {}, () =>
+  Effect.flatMap(misusedSpread(), emit(MisusedSpreadFinding.misusedSpreadSentence))
+).pipe(
+  Command.withShortDescription(
+    "No class instance, iterable or string is spread, in any code file git would commit outside .agents"
+  ),
+  Command.withDescription(
+    "No class instance, iterable or string is spread where the spread loses what it copies, in any code file git would commit outside .agents, the scratchpad included, read from every file's types: a class instance is copied with Struct.assign (`docs/standards/misused-spread.md`)"
+  ),
+  example({ does: "Checks that no committed code file spreads a class instance, an iterable or a string" })
+)
+
+/**
+ * `laws typed-lint`: the type-aware oxlint rules of its profile find nothing, in any code file git would commit outside
+ * `.agents`, in one type-aware run.
+ *
+ * @category programs
+ */
+export const typedLintCommand = Command.make("typed-lint", {}, () =>
+  Effect.flatMap(typedLint(), emit(TypedLintFinding.typedLintSentence))
+).pipe(
+  Command.withShortDescription(
+    "The typed lint rules find nothing, in any code file git would commit outside .agents, in one typed run"
+  ),
+  Command.withDescription(
+    "The type-aware oxlint rules of .oxlintrc.typed-lint.jsonc (typescript/no-base-to-string: no value is written as [object Object]; typescript/no-useless-default-assignment: no default where the value is always there; typescript/no-implied-eval: no code run from text) find nothing, in any code file git would commit outside .agents (and, for no-implied-eval, app-map's Shapes.test.ts), the scratchpad included, read from every file's types in one run, with no rule turned off"
+  ),
+  example({ does: "Checks that no committed code file breaks a typed lint rule" })
 )
 
 /**
@@ -1605,6 +1681,21 @@ export const wordsCommand = Command.make("words", {}, () =>
 )
 
 /**
+ * `laws ci-partitions`: every package task CI runs is held once by the partition table, and every partition's names
+ * and profile rule exist.
+ *
+ * @category programs
+ */
+export const ciPartitionsCommand = Command.make("ci-partitions", {}, () =>
+  Effect.flatMap(ciPartitions(), emit(CiPartitionsFinding.ciPartitionsSentence))
+).pipe(
+  Command.withDescription(
+    "Every workspace's task of the full tier, each root law and the documentation laws is held exactly once by the partition table (CiPartitions.data.ts), whole or in every part, and every workspace, law and profile rule a partition names exists"
+  ),
+  example({ does: "Checks that the partition table holds each of CI's units of work once" })
+)
+
+/**
  * `laws workflow-fingerprints`: every workflow file has the fingerprint the pre-push plan was reviewed against.
  *
  * @category programs
@@ -1670,7 +1761,7 @@ export const optionIdentityCommand = Command.make("option-identity", {}, () =>
     "Where the defaults law does not read, an Option with a fallback is O.getOrElse, never O.match with an identity onSome, but in the files listed"
   ),
   Command.withDescription(
-    "Where the defaults law (`defaults:check`) does not read (packages/tooling, the kit's vendored folders, `apps/inventory/cli`), an Option with a fallback is O.getOrElse, never O.match with an identity onSome (one whose `onSome` gives its value back), but in the files its ledger lists (`docs/laws.md`)"
+    "Where the defaults law (`defaults:check`) does not read (packages/tooling, `apps/inventory/cli`; never the kit's vendored components), an Option with a fallback is O.getOrElse, never O.match with an identity onSome (one whose `onSome` gives its value back), but in the files its ledger lists (`docs/laws.md`)"
   ),
   example({ does: "Checks that an Option with a fallback is O.getOrElse, never O.match with an identity" })
 )
@@ -1737,6 +1828,8 @@ export const lawsCommand = Command.make("laws").pipe(
     blockFilesCommand.pipe(withReach("offered to beep-effect")),
     boundariesCommand.pipe(withReach("offered to beep-effect")),
     causeStringCommand.pipe(withReach("offered to beep-effect")),
+    ciPartitionsCommand.pipe(withReach("own")),
+    clonesCommand.pipe(withReach("own")),
     collectionsCommand.pipe(withReach("offered to beep-effect")),
     commentPathsCommand.pipe(withReach("offered to beep-effect")),
     componentNamesCommand.pipe(withReach("own")),
@@ -1773,6 +1866,7 @@ export const lawsCommand = Command.make("laws").pipe(
     importsCommand.pipe(withReach("offered to beep-effect")),
     internalsCommand.pipe(withReach("offered to beep-effect")),
     keysCommand.pipe(withReach("offered to the kit")),
+    lawInputsCommand.pipe(withReach("own")),
     literalAliasesCommand.pipe(withReach("offered to beep-effect")),
     literalCaseCommand.pipe(withReach("offered to beep-effect")),
     formatLawCommand.pipe(withReach("own")),
@@ -1780,6 +1874,7 @@ export const lawsCommand = Command.make("laws").pipe(
     loggingPrivacyCommand.pipe(withReach("offered to beep-effect")),
     lowerCommand.pipe(withReach("own")),
     metricsCommand.pipe(withReach("offered to beep-effect")),
+    misusedSpreadCommand.pipe(withReach("offered to beep-effect")),
     modelInputsCommand.pipe(withReach("own")),
     moduleFoldersCommand.pipe(withReach("offered to beep-effect")),
     moduleHeadersCommand.pipe(withReach("offered to beep-effect")),
@@ -1822,6 +1917,7 @@ export const lawsCommand = Command.make("laws").pipe(
     trackedIgnoredCommand.pipe(withReach("offered to the kit")),
     tryCommand.pipe(withReach("offered to beep-effect")),
     typeImportsCommand.pipe(withReach("offered to beep-effect")),
+    typedLintCommand.pipe(withReach("offered to beep-effect")),
     uncheckedCommand.pipe(withReach("offered to beep-effect")),
     unionsCommand.pipe(withReach("offered to beep-effect")),
     unrunExamplesCommand.pipe(withReach("offered to beep-effect")),

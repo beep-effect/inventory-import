@@ -19,6 +19,7 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as Struct from "effect/Struct"
 
 import type { StoryFailure } from "@alchemy.run/domain/Story"
 import { Story } from "@alchemy.run/domain/Story"
@@ -82,11 +83,10 @@ import {
   toRegionRows,
   toServerDecisions
 } from "@inventory/catalog-web/Review/ImportReview.rules"
-import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
-import { SessionLookup } from "@inventory/kernel/SessionLookup"
+import { SessionLookup, noVerdict } from "@inventory/kernel/SessionLookup"
 import { act, changedOf } from "@inventory/review/Draft/Act.rules"
 import { appliedGroups } from "@inventory/review/Draft/Counts.rules"
 import { saved } from "@inventory/review/Draft/DraftStart.rules"
@@ -261,39 +261,45 @@ export const patchesFor = (input: {
       )
     )
   )
-  const groupRows = (group: {
-    readonly rowIds: ReadonlyArray<string>
-    readonly except: ReadonlyArray<string> | undefined
-  }) =>
-    A.filter(group.rowIds, (row) => !O.exists(O.fromUndefinedOr(group.except), (excluded) => A.contains(excluded, row)))
   const waiting = waitingGroups({ kind: O.none(), views: input.views })
+  // The rows of the waiting group a press on a group names, less those it excepts, each given the patch `patchOf`
+  // gives it in that group; a group no longer waiting writes nothing.
+  const onGroup = (press: {
+    readonly groupId: string
+    readonly except: ReadonlyArray<string> | undefined
+    readonly patchOf: (group: (typeof waiting)[number]) => (view: RowView) => O.Option<Patch>
+  }): Unit =>
+    O.match(
+      A.findFirst(waiting, (group) => group.id === press.groupId),
+      {
+        onNone: A.empty,
+        onSome: (group) =>
+          each(
+            A.filter(
+              group.rowIds,
+              (row) => !O.exists(O.fromUndefinedOr(press.except), (excluded) => A.contains(excluded, row))
+            ),
+            press.patchOf(group)
+          )
+      }
+    )
   const leaving = Patch.cases.LeaveOut.make({ kind: "LeaveOut" })
   const candidates = Action.match(input.action, {
     Undo: (): Unit => A.empty(),
     Redo: (): Unit => A.empty(),
     Accept: ({ rowIds }) => each(rowIds, accept),
-    AcceptGroup: ({ groupId, except }) =>
-      O.match(
-        A.findFirst(waiting, (group) => group.id === groupId),
-        {
-          onNone: A.empty,
-          onSome: (group) => each(groupRows({ rowIds: group.rowIds, except }), accept)
-        }
-      ),
+    AcceptGroup: ({ groupId, except }) => onGroup({ groupId, except, patchOf: () => accept }),
     ChooseGroup: ({ groupId, value, except }) =>
-      O.match(
-        A.findFirst(waiting, (group) => group.id === groupId),
-        {
-          onNone: A.empty,
-          onSome: (group) =>
-            each(groupRows({ rowIds: group.rowIds, except }), (view) => {
-              const fix = O.flatMap(RowView.openProblem(view), (problem) => Problem.fixOf(problem))
-              if (O.exists(fix, (fix) => value === fix.to)) return accept(view)
-              const column = O.match(fix, { onNone: () => group.column, onSome: (fix) => columnFor(fix, value) })
-              return O.some(typedIn(column, value))
-            })
+      onGroup({
+        groupId,
+        except,
+        patchOf: (group) => (view) => {
+          const fix = O.flatMap(RowView.openProblem(view), (problem) => Problem.fixOf(problem))
+          if (O.exists(fix, (fix) => value === fix.to)) return accept(view)
+          const column = O.match(fix, { onNone: () => group.column, onSome: (fix) => columnFor(fix, value) })
+          return O.some(typedIn(column, value))
         }
-      ),
+      }),
     Keep: ({ rowId }) =>
       each([rowId], (view) =>
         view.status === "Needs"
@@ -374,7 +380,7 @@ export const partsOf = (unit: Unit): ReadonlyArray<Part> =>
         onNone: () => A.append(parts, Part.make({ patch: written.patch, rows: [written.row] })),
         onSome: (at) =>
           A.map(parts, (part, index) =>
-            index === at ? Part.make({ ...part, rows: A.append(part.rows, written.row) }) : part
+            index === at ? Part.make(Struct.assign(part, { rows: A.append(part.rows, written.row) })) : part
           )
       }
     )
@@ -391,16 +397,12 @@ const life = Import.ref(importId)
  * that holds nobody and answers no session: nothing here asks it.
  */
 const NobodyAsked = Layer.sync(SessionLookup, () => {
-  const verdictOf: SessionLookupShape["verdictOf"] = Effect.fn("SessionLookup.verdictOf")(
-    function* (): Effect.fn.Return<never, NotSignedIn> {
-      return yield* NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) })
-    }
-  )
   const memberNow: SessionLookupShape["memberNow"] = Effect.fn("SessionLookup.memberNow")(
     function* (): Effect.fn.Return<O.Option<never>, never> {
       return yield* Effect.succeedNone
     }
   )
+  const verdictOf: SessionLookupShape["verdictOf"] = noVerdict
   return SessionLookup.of({ verdictOf, memberNow })
 })
 export const story = Story.make(Catalog, {
@@ -1076,13 +1078,15 @@ export const modelSide = (input: {
           GroupCounted.Event.make({ change, step, rows: count, label: "group", by: actor.memberId, top: change })
         )
       )
-      groups = A.append(groups, {
-        ...GroupUnit.make({ change, undoneAt: 0, parts }),
-        step,
-        by: actor.memberId,
-        under: topGroup,
-        count
-      })
+      groups = A.append(
+        groups,
+        Struct.assign(GroupUnit.make({ change, undoneAt: 0, parts }), {
+          step,
+          by: actor.memberId,
+          under: topGroup,
+          count
+        })
+      )
       topGroup = change
       lastGroup = change
       touchedGroups = A.append(touchedGroups, step)

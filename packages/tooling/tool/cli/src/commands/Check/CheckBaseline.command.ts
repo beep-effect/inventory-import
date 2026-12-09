@@ -14,9 +14,9 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Formatter from "effect/Formatter"
 import * as O from "effect/Option"
-import * as Order from "effect/Order"
 import * as Path from "effect/Path"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as Argument from "effect/cli/Argument"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
@@ -37,7 +37,7 @@ import {
   caseRecords,
   hostLine
 } from "./CheckBaseline.schema.ts"
-import { historySummary, wallOf } from "./CheckHistory.schema.ts"
+import { historySummary, median, wallOf } from "./CheckHistory.schema.ts"
 import { HistoryRun, RunLabel, RunOutcome, historyRuns, labelVariable } from "./CheckRecord.schema.ts"
 import { CheckRecorder } from "./CheckRecorder.service.ts"
 import { ProcessMeter } from "./ProcessMeter.service.ts"
@@ -92,19 +92,6 @@ const worktreeFacts = Effect.fnUntraced(function* (
     )
   }
 })
-
-/** The middle of some numbers; none for none. */
-const median = (values: ReadonlyArray<number>): O.Option<number> => {
-  const sorted = A.sort(values, Order.Number)
-  return A.isReadonlyArrayEmpty(sorted)
-    ? O.none()
-    : sorted.length % 2 === 1
-      ? A.get(sorted, Math.floor(sorted.length / 2))
-      : O.map(
-          O.all([A.get(sorted, sorted.length / 2 - 1), A.get(sorted, sorted.length / 2)]),
-          ([low, high]) => (low + high) / 2
-        )
-}
 
 /** How long one run of a case takes: the median of this host's recorded runs of it, or the plan's estimate. */
 const estimateOf = Effect.fnUntraced(function* (
@@ -193,10 +180,11 @@ export const checkBaseline = Effect.fn("Check.baseline")(function* (input: {
   const { request } = input
   const repo = yield* Repo
   const path = yield* Path.Path
-  const resolved = BaselineRequest.make({
-    ...request,
-    worktrees: A.map(request.worktrees, (folder) => path.resolve(repo.root, folder))
-  })
+  const resolved = BaselineRequest.make(
+    Struct.assign(request, {
+      worktrees: A.map(request.worktrees, (folder) => path.resolve(repo.root, folder))
+    })
+  )
   const isPush = resolved.case === "push-code" || resolved.case === "push-document"
   const facts = isPush
     ? { dirty: A.empty<string>(), offMain: A.empty<string>() }

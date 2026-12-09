@@ -11,6 +11,7 @@ import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as TestClock from "effect/testing/TestClock"
 
 import type { D1Shape, Pending } from "@beep/d1/D1"
@@ -80,7 +81,9 @@ layer(fixture)("D1 upload duration", (it) => {
       expect([elapsed.count - before.count, elapsed.sum - before.sum]).toEqual([1, 7])
 
       const longCell = StagedCell.make({ text: Str.repeat(32_000)("a"), shown: O.none() })
-      const longRow = StagedRow.make({ ...row, cells: A.makeBy(Math.ceil(maxChunkChars / 32_000), () => longCell) })
+      const longRow = StagedRow.make(
+        Struct.assign(row, { cells: A.makeBy(Math.ceil(maxChunkChars / 32_000), () => longCell) })
+      )
       const refused = yield* store.putChunk(upload.value, editor, 1, [longRow])
       assertFailure(refused, fileProblem.tooLong({ fileName: head.fileName, part: "Cells" }))
       MutableRef.set(fail, true)

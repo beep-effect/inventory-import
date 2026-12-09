@@ -14,6 +14,7 @@ import { runTool } from "../../Tool.task.ts"
 import { tools } from "../../Tools.data.ts"
 import { DepsFinding, bun, depsUpdate } from "./Deps.task.ts"
 import { LockfileFinding, depsLockfile } from "./DepsLockfile.task.ts"
+import { depsLockfileStagedHook } from "./DepsLockfileStaged.task.ts"
 
 const dryRun = Flag.Boolean("dry-run").pipe(
   Flag.withDescription("Say what would move and what is held, and write nothing"),
@@ -40,21 +41,32 @@ export const depsUpdateCommand = Command.make("update", { dryRun }, (flags) =>
   ])
 )
 
+const staged = Flag.Boolean("staged").pipe(
+  Flag.withDescription(
+    "The pre-commit hook's run: when a package.json, bun.lock or bunfig.toml is staged, rewrite bun.lock (`bun install --lockfile-only`) and add it to the commit; never fail"
+  ),
+  Flag.withDefault(false)
+)
+
 /**
- * `deps lockfile`: bun.lock holds what every package.json asks for, resolved again on a copy and compared.
+ * `deps lockfile [--staged]`: bun.lock holds what every package.json asks for, resolved again on a copy and compared;
+ * `--staged` brings bun.lock along with a staged package.json for the pre-commit hook.
  *
  * @category programs
  */
-export const depsLockfileCommand = Command.make("lockfile", {}, () =>
-  Effect.flatMap(depsLockfile(), emit(LockfileFinding.lockfileSentence))
+export const depsLockfileCommand = Command.make("lockfile", { staged }, (flags) =>
+  flags.staged ? depsLockfileStagedHook() : Effect.flatMap(depsLockfile(), emit(LockfileFinding.lockfileSentence))
 ).pipe(
   Command.withShortDescription(
-    "Resolve a copy of every package.json offline and fail when the lockfile bun writes differs from bun.lock"
+    "Resolve a copy of every package.json offline and fail when the lockfile bun writes differs from bun.lock; --staged for the pre-commit hook"
   ),
   Command.withDescription(
-    "Check that `bun.lock` holds what every package.json asks for: resolve a copy of every package.json offline and fail when the lockfile bun writes differs from `bun.lock`, compared byte for byte"
+    "Check that `bun.lock` holds what every package.json asks for: resolve a copy of every package.json offline and fail when the lockfile bun writes differs from `bun.lock`, compared byte for byte. `--staged` is the pre-commit hook's run (`lefthook.yml`): when a package.json, `bun.lock` or `bunfig.toml` is staged it runs `bun install --lockfile-only` and adds a changed `bun.lock` to the commit; a `bun.lock` with unstaged changes of its own and a merge being committed are left alone, and it never fails the commit"
   ),
-  example({ does: "Fails when an offline resolve writes a lockfile other than bun.lock" })
+  examples([
+    { does: "Fails when an offline resolve writes a lockfile other than bun.lock" },
+    { words: "--staged", does: "Brings bun.lock up to the staged package.json files and adds it to the commit" }
+  ])
 )
 
 /**

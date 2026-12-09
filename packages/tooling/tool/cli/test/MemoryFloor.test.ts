@@ -20,6 +20,7 @@ import * as O from "effect/Option"
 import type { PlatformError } from "effect/PlatformError"
 import * as Ref from "effect/Ref"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as TestClock from "effect/testing/TestClock"
 
 import { vi } from "vitest"
@@ -78,7 +79,7 @@ const memoryOf = (input: {
 const workstation = (availableGib: number) => memoryOf({ totalGib: 125, availableGib, swapFreeGib: 30 })
 
 /** A 12-CPU host on the workstation, not on CI, with no variable. */
-const twelve = HostReadings.make({ ...testHost, cpus: 12, memoryBytes: 125 * 1024 ** 3 })
+const twelve = HostReadings.make(Struct.assign(testHost, { cpus: 12, memoryBytes: 125 * 1024 ** 3 }))
 
 /** A host whose memory is read from `readings`, one more each time it is asked; the last is kept. */
 const hostReading = (readings: Ref.Ref<ReadonlyArray<HostMemory>>) =>
@@ -112,23 +113,23 @@ describe("the memory floor", () => {
   it("is the variable's when it is set, none at 0, none on CI unless named, and none when no wait could meet it", () => {
     const memory = O.some(workstation(61))
     expect(memoryFloorOf({ host: twelve, memory })).toEqual(MemoryFloor.cases.Budget.make({ gib: 24 }))
-    expect(memoryFloorOf({ host: HostReadings.make({ ...twelve, memoryFloor: O.some("12.5") }), memory })).toEqual(
-      MemoryFloor.cases.Environment.make({ gib: 12.5 })
-    )
+    expect(
+      memoryFloorOf({ host: HostReadings.make(Struct.assign(twelve, { memoryFloor: O.some("12.5") })), memory })
+    ).toEqual(MemoryFloor.cases.Environment.make({ gib: 12.5 }))
     expect(
       MemoryFloor.guards.Off(
-        memoryFloorOf({ host: HostReadings.make({ ...twelve, memoryFloor: O.some("0") }), memory })
+        memoryFloorOf({ host: HostReadings.make(Struct.assign(twelve, { memoryFloor: O.some("0") })), memory })
       )
     ).toBe(true)
-    expect(MemoryFloor.guards.Off(memoryFloorOf({ host: HostReadings.make({ ...twelve, ci: true }), memory }))).toBe(
-      true
-    )
-    // A push's step sees CI=true, and is still held by the workstation's floor.
-    expect(memoryFloorOf({ host: HostReadings.make({ ...twelve, ci: true, pushStep: true }), memory })).toEqual(
-      MemoryFloor.cases.Budget.make({ gib: 24 })
-    )
     expect(
-      memoryFloorOf({ host: HostReadings.make({ ...twelve, ci: true, memoryFloor: O.some("4") }), memory })
+      MemoryFloor.guards.Off(memoryFloorOf({ host: HostReadings.make(Struct.assign(twelve, { ci: true })), memory }))
+    ).toBe(true)
+    // A push's step sees CI=true, and is still held by the workstation's floor.
+    expect(
+      memoryFloorOf({ host: HostReadings.make(Struct.assign(twelve, { ci: true, pushStep: true })), memory })
+    ).toEqual(MemoryFloor.cases.Budget.make({ gib: 24 }))
+    expect(
+      memoryFloorOf({ host: HostReadings.make(Struct.assign(twelve, { ci: true, memoryFloor: O.some("4") })), memory })
     ).toEqual(MemoryFloor.cases.Environment.make({ gib: 4 }))
     // A 16 GiB runner never meets the workstation's 24 GiB, so no floor holds it.
     const runner = O.some(memoryOf({ totalGib: 16, availableGib: 14, swapFreeGib: 4 }))
@@ -168,7 +169,7 @@ describe("the tasks the memory above the floor carries", () => {
         vitest: threeByThree.vitest
       })
     )
-    const caller = CheckWidths.make({ ...threeByThree, turbo: Width.cases.Caller.make({ text: "8" }) })
+    const caller = CheckWidths.make(Struct.assign(threeByThree, { turbo: Width.cases.Caller.make({ text: "8" }) }))
     expect(memoryWidths({ widths: caller, memory: workstation(25), floor, cpus: 12 })).toEqual(caller)
   })
 
@@ -235,7 +236,7 @@ describe("a check run's wait for memory", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const readings = yield* Ref.make<ReadonlyArray<HostMemory>>([workstation(2)])
       const mark = yield* consoleMark
-      const host = HostReadings.make({ ...twelve, ci: true, memoryFloor: O.some("8") })
+      const host = HostReadings.make(Struct.assign(twelve, { ci: true, memoryFloor: O.some("8") }))
       const fiber = yield* Effect.forkChild(
         memoryGate(host).pipe(Effect.provideService(HostBudget, hostReading(readings)))
       )
@@ -253,7 +254,7 @@ describe("a check run's wait for memory", () => {
     "starts at once on CI with no floor named, and where the host's memory cannot be read",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const low = yield* Ref.make<ReadonlyArray<HostMemory>>([workstation(2)])
-      const onCi = yield* memoryGate(HostReadings.make({ ...twelve, ci: true })).pipe(
+      const onCi = yield* memoryGate(HostReadings.make(Struct.assign(twelve, { ci: true }))).pipe(
         Effect.provideService(HostBudget, hostReading(low))
       )
       expect(Duration.isZero(onCi.waited)).toBe(true)

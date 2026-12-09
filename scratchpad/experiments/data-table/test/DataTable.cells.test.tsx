@@ -18,7 +18,6 @@ import * as Stream from "effect/Stream"
 import type * as RpcClientError from "effect/rpc/RpcClientError"
 
 import type { Internals } from "@alchemy.run/domain/Model"
-import * as ReactDOMServer from "react-dom/server"
 
 import { FormatParameters } from "@beep/table-schema/FormatChoice"
 import { CellName } from "@beep/table-schema/TableDefinition"
@@ -37,20 +36,11 @@ import type { ItemRow } from "../source/ItemsSource.service.ts"
 import { ScratchItemsApi, scratchItemsLayer } from "../source/ScratchItems.layer.ts"
 import { fileSamples } from "../source/ScratchItems.query.ts"
 import type { CellEntry } from "../table/Kit.ts"
-import { Drawn } from "../table/Kit.ts"
 import { codeWordsOf } from "../table/Order.rules.ts"
 import type { ResolvedColumn } from "../table/Resolve.ts"
 import { searchColumnsOf } from "../table/Search.rules.ts"
+import { markup } from "./table/Checks.fixture.ts"
 import { TablePreview } from "./table/TablePreview.fixture.ts"
-
-const markup = (drawn: Drawn): string =>
-  Drawn.$match(drawn, {
-    Blank: () => "Blank",
-    Missing: () => "Missing",
-    Mismatch: ({ expected }) => `Mismatch ${expected}`,
-    Refused: ({ reason }) => `Refused ${reason}`,
-    Shown: ({ element }) => ReactDOMServer.renderToStaticMarkup(element)
-  })
 
 const named = (name: string): CellEntry => experimentKit.cells.pipe(HashMap.get(CellName.make(name)), O.getOrThrow)
 

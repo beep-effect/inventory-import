@@ -4,6 +4,7 @@ import * as Eq from "effect/Equal"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
+import * as Struct from "effect/Struct"
 
 import { PropertyApiName } from "@beep/table-schema/Identifier"
 import { QueryKey, ViewKey } from "@beep/table-schema/TableAddress"
@@ -365,12 +366,13 @@ describe("moving, pinning and sizing in the address", () => {
   })
 
   it("leaves a column the table's definition holds at the end where it is, named by the pin key or not", () => {
-    const held = TableView.make({
-      ...base,
-      columns: A.map(base.columns, (column) =>
-        column.property === "createdAt" ? ColumnView.make({ ...column, pin: "End" }) : column
-      )
-    })
+    const held = TableView.make(
+      Struct.assign(base, {
+        columns: A.map(base.columns, (column) =>
+          column.property === "createdAt" ? ColumnView.make(Struct.assign(column, { pin: "End" } as const)) : column
+        )
+      })
+    )
     const heldOptions = { prefix: "", base: held }
     const pinOf: {
       (property: string): (view: TableView) => O.Option<"None" | "End" | "Start">

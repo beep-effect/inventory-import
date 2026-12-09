@@ -11,6 +11,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import {
@@ -38,18 +39,19 @@ const hostWith = (input: {
   readonly turboCeiling: O.Option<number>
   readonly vitestCeiling: O.Option<number>
 }) =>
-  HostReadings.make({
-    ...testHost,
-    cpus: 48,
-    file: O.some(
-      HostBudgetFile.make({
-        schema: "fleet-host-budget/v1",
-        budget: { turbo_concurrency: input.turbo, vitest_max_workers: input.vitest }
-      })
-    ),
-    turboCeiling: O.map(input.turboCeiling, (count) => `${count}`),
-    vitestCeiling: O.map(input.vitestCeiling, (count) => `${count}`)
-  })
+  HostReadings.make(
+    Struct.assign(testHost, {
+      cpus: 48,
+      file: O.some(
+        HostBudgetFile.make({
+          schema: "fleet-host-budget/v1",
+          budget: { turbo_concurrency: input.turbo, vitest_max_workers: input.vitest }
+        })
+      ),
+      turboCeiling: O.map(input.turboCeiling, (count) => `${count}`),
+      vitestCeiling: O.map(input.vitestCeiling, (count) => `${count}`)
+    })
+  )
 
 /** A width's count: every width here is one. */
 const count = (width: Width) => Number(Width.widthText(width))
@@ -126,10 +128,14 @@ describe("the width pipeline", () => {
     "a width the caller named passes the sharing and both ceilings untouched",
     [Arbitrary.schema(Small), Arbitrary.schema(Small), Arbitrary.schema(Small), Arbitrary.schema(Small)],
     ([given, ceiling, runs, lanes]) => {
-      const host = HostReadings.make({
-        ...hostWith({ turbo: 4, vitest: 4, turboCeiling: O.some(ceiling), vitestCeiling: O.some(ceiling) }),
-        vitestVariable: O.some("1")
-      })
+      const host = HostReadings.make(
+        Struct.assign(
+          hostWith({ turbo: 4, vitest: 4, turboCeiling: O.some(ceiling), vitestCeiling: O.some(ceiling) }),
+          {
+            vitestVariable: O.some("1")
+          }
+        )
+      )
       const args = ["run", "check", `--concurrency=${given}`]
       expect(runWidths({ args, host, run: runOf(runs), lanes })).toEqual(checkWidths({ args, host }))
     }

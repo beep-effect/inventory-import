@@ -37,7 +37,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { $I } from "../../../internal/identity.ts"
 import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
-import { child, children, isNode, syntaxNodeTypes } from "./tryCode.ts"
+import { child, childString, children, isNode, syntaxNodeTypes, writtenName, writtenText } from "./tryCode.ts"
 
 /**
  * A block or service port the block-files law recognizes.
@@ -259,18 +259,6 @@ const services: Readonly<Record<string, BlockKind>> = {
 
 const domain = "@alchemy.run/domain"
 
-const nameOf: {
-  (key: string): (node: Node) => O.Option<string>
-  (node: Node, key: string): O.Option<string>
-} = dual(2, (node: Node, key: string): O.Option<string> =>
-  O.flatMap(child(node, key), (found) => O.liftPredicate(found["name"], P.isString))
-)
-const stringOf: {
-  (key: string): (node: Node) => O.Option<string>
-  (node: Node, key: string): O.Option<string>
-} = dual(2, (node: Node, key: string): O.Option<string> =>
-  O.flatMap(child(node, key), (found) => O.liftPredicate(found["value"], P.isString))
-)
 const specifiersOf = (node: Node): ReadonlyArray<Node> =>
   A.filter(A.isArray(node["specifiers"]) ? node["specifiers"] : [], isNode)
 const typeOnly = (node: Node): boolean => node["importKind"] === "type"
@@ -309,18 +297,6 @@ const unwrapped = (node: Node): Node => {
   return at
 }
 
-/** The text a node writes out: a string, or a template with nothing put into it (`\`View\``). */
-const textOf = (node: Node): O.Option<string> =>
-  node.type === syntaxNodeTypes.Literal
-    ? O.liftPredicate(node["value"], P.isString)
-    : node.type === "TemplateLiteral" && A.isReadonlyArrayEmpty(nodesOf(node, "expressions"))
-      ? O.flatMap(A.head(nodesOf(node, "quasis")), (quasi) =>
-          O.flatMap(O.liftPredicate(quasi["value"], P.isObject), (value) =>
-            O.liftPredicate(value["cooked"], P.isString)
-          )
-        )
-      : O.none()
-
 /** A module's name with a trailing `/index` taken off: `@alchemy.run/domain` of `@alchemy.run/domain/index`. */
 const moduleOf = (from: string): string =>
   Str.endsWith("/index")(from) ? Str.slice(0, from.length - "/index".length)(from) : from
@@ -357,12 +333,12 @@ const requiredOf = (declaration: Node): Bindings => {
     ? R.empty<string, BlockKind>()
     : child(declaration, "moduleReference").pipe(
         O.filter((reference) => reference.type === "TSExternalModuleReference"),
-        O.flatMap((reference) => stringOf(reference, "expression")),
+        O.flatMap((reference) => childString(reference, "expression", "value")),
         O.match({ onNone: () => R.empty<string, BlockKind>(), onSome: membersOf })
       )
   const namespaces =
     R.size(members) > 0
-      ? nameOf(declaration, "id").pipe(
+      ? childString(declaration, "id", "name").pipe(
           O.map((local) => [local, members] as const),
           O.toArray
         )
@@ -383,14 +359,14 @@ const importEqualsOf = (statement: Node): ReadonlyArray<Node> =>
 
 /** What one import declaration binds: the members a namespace of its module holds as makers, and each name it imports. */
 const bindingsOf = (declaration: Node): Bindings => {
-  const members = O.match(stringOf(declaration, "source"), {
+  const members = O.match(childString(declaration, "source", "value"), {
     onNone: () => R.empty<string, BlockKind>(),
     onSome: membersOf
   })
   const kept = typeOnly(declaration) ? [] : A.filter(specifiersOf(declaration), (specifier) => !typeOnly(specifier))
   const namespaces = A.flatMap(kept, (specifier) =>
     specifier.type === "ImportNamespaceSpecifier" && R.size(members) > 0
-      ? nameOf(specifier, "local").pipe(
+      ? childString(specifier, "local", "name").pipe(
           O.map((local) => [local, members] as const),
           O.toArray
         )
@@ -398,11 +374,11 @@ const bindingsOf = (declaration: Node): Bindings => {
   )
   const names = A.flatMap(kept, (specifier) =>
     specifier.type === "ImportSpecifier"
-      ? nameOf(specifier, "imported").pipe(
-          O.orElse(() => stringOf(specifier, "imported")),
+      ? childString(specifier, "imported", "name").pipe(
+          O.orElse(() => childString(specifier, "imported", "value")),
           O.flatMap((imported) =>
             O.flatMap(R.get(members, imported), (kind) =>
-              O.map(nameOf(specifier, "local"), (local) => [local, kind] as const)
+              O.map(childString(specifier, "local", "name"), (local) => [local, kind] as const)
             )
           ),
           O.toArray
@@ -417,7 +393,9 @@ const bindingsOf = (declaration: Node): Bindings => {
  * the name written out.
  */
 const memberOf = (callee: Node): O.Option<string> =>
-  callee["computed"] === true ? O.flatMap(child(callee, "property"), textOf) : nameOf(callee, "property")
+  callee["computed"] === true
+    ? O.flatMap(child(callee, "property"), writtenText)
+    : childString(callee, "property", "name")
 
 /** The name an expression is, once unwrapped: `Domain` of `(Domain satisfies object)`. */
 const identifierOf = (node: Node): O.Option<string> =>
@@ -459,7 +437,7 @@ const firstText = (call: Node): O.Option<string> =>
 /** The name a node declares for what is under it: a class's own, or a constant's. */
 const declaredName = (node: Node): O.Option<string> =>
   node.type === "ClassDeclaration" || node.type === "ClassExpression" || node.type === "VariableDeclarator"
-    ? nameOf(node, "id")
+    ? childString(node, "id", "name")
     : O.none()
 
 /** Statements that bring names in or declare types only: they hold no code beside a file's blocks. */
@@ -481,12 +459,6 @@ const holdsNoCode = (statement: Node): boolean =>
       onSome: holdsNoCode
     }))
 
-/** A name as an import or an export writes it: an identifier, or a string (`export { a as "b" }`). */
-const writtenName: {
-  (key: string): (node: Node) => O.Option<string>
-  (node: Node, key: string): O.Option<string>
-} = dual(2, (node: Node, key: string): O.Option<string> => O.orElse(nameOf(node, key), () => stringOf(node, key)))
-
 /** The names one statement at a file's top exports: what it declares, or each name of a list with no module. */
 const exportedBy = (statement: Node): ReadonlyArray<string> =>
   statement.type !== "ExportNamedDeclaration"
@@ -496,9 +468,9 @@ const exportedBy = (statement: Node): ReadonlyArray<string> =>
           declaration.type === "VariableDeclaration"
             ? A.filterMap(
                 nodesOf(declaration, "declarations"),
-                Filter.fromPredicateOption((one) => nameOf(one, "id"))
+                Filter.fromPredicateOption((one) => childString(one, "id", "name"))
               )
-            : O.toArray(nameOf(declaration, "id")),
+            : O.toArray(childString(declaration, "id", "name")),
         onNone: () =>
           O.isSome(child(statement, "source"))
             ? []
@@ -581,7 +553,7 @@ export const readBlocks = (input: { readonly file: string; readonly source: stri
       holdsNoCode(statement) || A.some(blocks, ({ start }) => start >= statement.start && start < statement.end)
   )
   const picked = A.flatMap(declarations, (declaration) =>
-    O.match(stringOf(declaration, "source"), {
+    O.match(childString(declaration, "source", "value"), {
       onNone: () => A.empty<PickedAt>(),
       onSome: (from) =>
         A.flatMap(specifiersOf(declaration), (specifier) =>

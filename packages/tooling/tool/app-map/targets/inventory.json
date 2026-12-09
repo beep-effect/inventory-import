@@ -40,7 +40,9 @@
   "components": [
     {
       "pattern": "[data-slot]",
-      "name": "data-slot"
+      "name": "data-slot",
+      "nameFrom": "data-slot",
+      "variants": ["data-variant", "data-size"]
     }
   ],
   "secrets": [],

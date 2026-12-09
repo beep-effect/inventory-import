@@ -146,7 +146,7 @@ const rememberConfirmation = createAuthMiddleware((ctx) => savedConfirmation(ctx
 
 /** A member may set up an authenticator once the address is verified and none is on yet. */
 const mayEnroll = (member: ConfirmedMember | null): member is ConfirmedMember =>
-  member?.user.emailVerified === true && !Boolean(member.user.twoFactorEnabled)
+  member?.user.emailVerified === true && member.user.twoFactorEnabled !== true
 
 /** A credential account that holds a password, which Better Auth checks itself. */
 const holdsPassword = (account: { readonly password?: string | null | undefined } | null): boolean =>

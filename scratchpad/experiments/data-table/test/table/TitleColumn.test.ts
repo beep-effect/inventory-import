@@ -6,10 +6,7 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import { titleAt } from "../../table/TitleColumn.rules.ts"
-
-const passed = <A, E>(result: Arbitrary.CheckResult<A, E>) => {
-  expect(Arbitrary.formatCheckFailure(result)).toBeUndefined()
-}
+import { passed } from "./Checks.fixture.ts"
 
 const drawn = (names: ReadonlyArray<string | undefined>) => A.map(names, O.fromUndefinedOr)
 

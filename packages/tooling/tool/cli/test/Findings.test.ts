@@ -1,4 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
 import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import { dual } from "effect/Function"
@@ -30,12 +31,14 @@ import { EffectImportsFinding, ImportFault, RepairLeft } from "../src/commands/L
 import { EventPropsFinding } from "../src/commands/Laws/EventProps.check.ts"
 import { ExportsFinding } from "../src/commands/Laws/Exports.check.ts"
 import { KeysFinding } from "../src/commands/Laws/Keys.check.ts"
+import { MisusedSpreadFinding } from "../src/commands/Laws/MisusedSpread.check.ts"
 import { ModuleFoldersFinding } from "../src/commands/Laws/ModuleFolders.check.ts"
 import { PatternKeysFinding } from "../src/commands/Laws/PatternKeys.check.ts"
 import type { PromiseFinding } from "../src/commands/Laws/Promises.check.ts"
 import { PropsTypesFinding } from "../src/commands/Laws/PropsTypes.check.ts"
 import { ScreensFinding } from "../src/commands/Laws/Screens.check.ts"
 import type { TryFinding } from "../src/commands/Laws/Try.check.ts"
+import { TypedLintFinding } from "../src/commands/Laws/TypedLint.check.ts"
 import { WordsFinding } from "../src/commands/Laws/Words.check.ts"
 import { Standing } from "../src/commands/Laws/internal/ledger.ts"
 import type { PromiseUse } from "../src/commands/Laws/internal/promiseCode.ts"
@@ -79,7 +82,7 @@ const members: {
           const [finding, printed] = row
           // The row's key is the member's own case, told by the union's guard for it.
           expect(O.exists(R.get(schema.guards, tag), (is) => is(finding))).toBe(true)
-          expect(S.is(schema)(finding)).toBe(true)
+          assertTrue(S.is(schema)(finding))
           const said = sentence(finding)
           expect(P.isString(said) ? said : `${streamWord(said.to)}: ${said.text}`).toBe(printed)
         })
@@ -410,6 +413,75 @@ members<DeprecatedApisFinding>(
     ]
   }
 )
+
+members<MisusedSpreadFinding>("laws misused-spread", MisusedSpreadFinding, MisusedSpreadFinding.misusedSpreadSentence, {
+  Clean: [
+    MisusedSpreadFinding.cases.Clean.make({}),
+    "out: misused-spread:check OK  no spread loses what it copies (.agents/ is not read)"
+  ],
+  Refused: [
+    MisusedSpreadFinding.cases.Refused.make({}),
+    "err: misused-spread:check FAIL  a spread loses what it copies. Copy a class instance with Struct.assign from effect/Struct, never a spread (docs/standards/misused-spread.md):"
+  ],
+  At: [
+    MisusedSpreadFinding.cases.At.make({
+      place: "a.ts:1:2",
+      note: "Using the spread operator on class instances will lose their class prototype."
+    }),
+    "err: a.ts:1:2  Using the spread operator on class instances will lose their class prototype."
+  ],
+  Unlisted: [
+    MisusedSpreadFinding.cases.Unlisted.make({ why: "not a git repository" }),
+    "err: misused-spread:check FAIL  git could not list the files, so none was checked: not a git repository"
+  ],
+  Unread: [
+    MisusedSpreadFinding.cases.Unread.make({ listed: 2, read: 1 }),
+    "err: misused-spread:check FAIL  oxlint read 1 of the 2 files it was handed: none may be passed over"
+  ],
+  Loosened: [
+    MisusedSpreadFinding.cases.Loosened.make({ why: 'Unexpected key with value [] at ["overrides"]' }),
+    'err: misused-spread:check FAIL  .oxlintrc.misused-spread.jsonc must be the one rule as an error and nothing else (no allow list, overrides, ignorePatterns or extends), so nothing was checked: Unexpected key with value [] at ["overrides"]'
+  ],
+  Silenced: [
+    MisusedSpreadFinding.cases.Silenced.make({ place: "a.ts:3", directive: "oxlint-disable-next-line" }),
+    "err: misused-spread:check FAIL  a.ts:3 turns the rule off (oxlint-disable-next-line): no comment does. Copy with Struct.assign instead"
+  ]
+})
+
+members<TypedLintFinding>("laws typed-lint", TypedLintFinding, TypedLintFinding.typedLintSentence, {
+  Clean: [
+    TypedLintFinding.cases.Clean.make({}),
+    "out: typed-lint:check OK  typescript/no-base-to-string, typescript/no-useless-default-assignment, typescript/no-implied-eval found nothing (.agents/ is not read; packages/tooling/tool/app-map/test/Shapes.test.ts is not read for typescript/no-implied-eval)"
+  ],
+  Refused: [
+    TypedLintFinding.cases.Refused.make({}),
+    "err: typed-lint:check FAIL  a typed lint rule found a site. Fix the code, never turn the rule off: a value is written by its own text, a field of it or JSON.stringify, never as [object Object]; a default is given only where a value can be missing; no code is run from text:"
+  ],
+  At: [
+    TypedLintFinding.cases.At.make({
+      rule: "typescript/no-base-to-string",
+      place: "a.ts:1:2",
+      note: "'point' will use Object's default stringification format ('[object Object]') when stringified."
+    }),
+    "err: a.ts:1:2  typescript/no-base-to-string  'point' will use Object's default stringification format ('[object Object]') when stringified."
+  ],
+  Unlisted: [
+    TypedLintFinding.cases.Unlisted.make({ why: "not a git repository" }),
+    "err: typed-lint:check FAIL  git could not list the files, so none was checked: not a git repository"
+  ],
+  Unread: [
+    TypedLintFinding.cases.Unread.make({ listed: 2, read: 1 }),
+    "err: typed-lint:check FAIL  oxlint read 1 of the 2 files it was handed: none may be passed over"
+  ],
+  Loosened: [
+    TypedLintFinding.cases.Loosened.make({ why: 'Unexpected key with value [] at ["overrides"]' }),
+    'err: typed-lint:check FAIL  .oxlintrc.typed-lint.jsonc must be its rules as errors and nothing else (no allow list, overrides, ignorePatterns or extends), so nothing was checked: Unexpected key with value [] at ["overrides"]'
+  ],
+  Silenced: [
+    TypedLintFinding.cases.Silenced.make({ place: "a.ts:3", directive: "oxlint-disable-next-line" }),
+    "err: typed-lint:check FAIL  a.ts:3 turns a typed lint rule off (oxlint-disable-next-line): no comment does. Fix the code instead"
+  ]
+})
 
 members<CeilingsFinding>("quality ceilings", CeilingsFinding, CeilingsFinding.ceilingsSentence, {
   Ceiling: [

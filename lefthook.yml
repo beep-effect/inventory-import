@@ -16,3 +16,7 @@ pre-commit:
     # (explorations/ideal-architecture/decisions/2026-12-05-pre-commit-runs-lint-fix.md).
     - name: lint-fix
       run: bun run --silent beep lint fix --staged || true
+    # A staged package.json brings bun.lock along (`bun install --lockfile-only`), so a `bun install` after pulling the
+    # commit changes nothing. It never refuses a commit; hosted CI's `lockfile:check` stays the check.
+    - name: lockfile
+      run: bun run --silent beep deps lockfile --staged || true

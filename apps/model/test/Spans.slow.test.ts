@@ -33,11 +33,12 @@ import { UsageServerApi } from "@inventory/usage-domain/Usage.api"
 import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
 
 import { usageLayerOptions } from "../src/Usage.host.ts"
-import { at, membershipOf, saidPerCall, signedInWorker, stageRequest, workerForMember } from "./support/binding.ts"
+import { at, membershipOf, signedInWorker, stageRequest, workerForMember } from "./support/binding.ts"
 import type { SiteAuthError } from "./support/signIn.ts"
 import { SignUp, authStore, signedInMember, siteSecret, withWorkerSettings } from "./support/signIn.ts"
 import type { Recorded } from "./support/spans.ts"
 import { personalAttributes, seenOf, spanFixture } from "./support/spans.ts"
+import { saidPerCall } from "./support/throughBinding.ts"
 
 /** A call taken: the receipt `TakeCall` answers with, which the viewer's refused check turns into a failure. */
 type Taken = Effect.Success<ReturnType<Domain.Api.ClientOf<typeof UsageServerApi>["TakeCall"]>>

@@ -13,6 +13,7 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 import type * as SqlError from "effect/sql/SqlError"
 
 import type { SQL } from "drizzle-orm"
@@ -39,7 +40,7 @@ import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportSt
 import type { Upload } from "@inventory/catalog-domain/Import/values/Upload.value"
 import { abandonedAfter, maxChunkChars } from "@inventory/catalog-domain/Staging/Upload.rules"
 import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
-import { Invariant } from "@inventory/kernel/Invariant"
+import { Invariant, ownValue } from "@inventory/kernel/Invariant"
 import type { Member } from "@inventory/kernel/Member"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
@@ -53,7 +54,6 @@ import { $I } from "./identity.ts"
 import type { ImportStoreKit } from "./importKit.ts"
 import type { ImportReads } from "./importReads.ts"
 import { AbandonedBefore, Acting, UploadInsert } from "./importRows.ts"
-import { ownValue } from "./ownValue.ts"
 import { utf8Bytes, valueBytes } from "./pieces.ts"
 import type { StorageFailure } from "./storage.ts"
 import { storageRefused } from "./storage.ts"
@@ -286,15 +286,16 @@ export const uploadsOf = Effect.fnUntraced(function* (
       const [, , , started] = yield* batch([
         dropAbandonedChunks(AbandonedBefore.make({ org, before })),
         dropAbandonedUploads(AbandonedBefore.make({ org, before })),
-        insertUpload({
-          ...Acting.ofMember(actor),
-          id,
-          key,
-          fileName: head.fileName,
-          headJson,
-          ...counts,
-          at
-        }),
+        insertUpload(
+          Struct.assign(Acting.ofMember(actor), {
+            id,
+            key,
+            fileName: head.fileName,
+            headJson,
+            ...counts,
+            at
+          })
+        ),
         startedUpload({ org, actor: actor.id, key })
       ]).pipe(storageRefused({ step: "Imports.beginUpload", during: "Write" }))
       // The batch is one transaction, and its insert leaves a row for the key whichever begin wrote it.
@@ -489,16 +490,17 @@ export const uploadsOf = Effect.fnUntraced(function* (
       const operator = yield* actingOperatorName
       const scope = UploadScope.make({ org: actor.organizationId, actor: actor.id, id: upload.id })
       const [, , , , dropped] = yield* batch([
-        draftFromUpload({ ...scope, at, needsAtStart }),
+        draftFromUpload(Struct.assign(scope, { at, needsAtStart })),
         chunksFromUpload(scope),
-        uploadedLine({
-          ...Acting.ofMember(actor),
-          upload: upload.id,
-          activity,
-          fact: ActivityFact.cases.Uploaded.make({ fileName: upload.fileName, rows: upload.rowCount }),
-          at,
-          operator
-        }),
+        uploadedLine(
+          Struct.assign(Acting.ofMember(actor), {
+            upload: upload.id,
+            activity,
+            fact: ActivityFact.cases.Uploaded.make({ fileName: upload.fileName, rows: upload.rowCount }),
+            at,
+            operator
+          })
+        ),
         dropUploadChunks(scope),
         dropUpload(scope)
       ]).pipe(storageRefused({ step: "Imports.finishUpload", during: "Write" }))

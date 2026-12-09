@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
+import * as Struct from "effect/Struct"
 
 import { vi } from "vitest"
 
@@ -43,7 +44,7 @@ describe("the grid's widths", () => {
   it("a long problem label never makes the Status column wider than 200 px", () => {
     const long = A.map(problemKinds, (kind) =>
       kind.id === "unit"
-        ? ProblemKind.make({ ...kind, label: "A unit that is on no list this organization keeps" })
+        ? ProblemKind.make(Struct.assign(kind, { label: "A unit that is on no list this organization keeps" }))
         : kind
     )
     expect(statusFit({ views, kinds: kindsOf(problemKinds), words: defaultReviewWords })).toBeLessThan(200)

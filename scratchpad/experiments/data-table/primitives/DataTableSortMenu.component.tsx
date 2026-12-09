@@ -20,17 +20,7 @@ import * as React from "react"
 import { Badge } from "@inventory/ui/components/badge"
 import { Button } from "@inventory/ui/components/button"
 import { useDirection } from "@inventory/ui/components/direction"
-import {
-  Faceted,
-  FacetedContent,
-  FacetedEmpty,
-  FacetedGroup,
-  FacetedInput,
-  FacetedItem,
-  FacetedItemIndicator,
-  FacetedList,
-  FacetedTrigger
-} from "@inventory/ui/components/faceted"
+import { Faceted, FacetedTrigger } from "@inventory/ui/components/faceted"
 import { Popover, PopoverContent, PopoverTrigger } from "@inventory/ui/components/popover"
 import {
   Select,
@@ -49,6 +39,7 @@ import {
 } from "@inventory/ui/components/sortable"
 
 import { sortOpenOf, sortSelectorsOf, sortShortcutOf, sortTriggerOf } from "./DataTableSortMenu.atoms.ts"
+import { FieldList } from "./FieldList.component.tsx"
 import { focusAfterDraw } from "./FocusAfterDraw.runtime.ts"
 import { getIsEditableTarget, getIsRemoveKey } from "./MenuKeys.rules.ts"
 
@@ -258,7 +249,6 @@ interface DataTableSortItemProps {
 }
 
 function DataTableSortItem({ sort, label, sortItemId, columns, onSortUpdate, onSortRemove }: DataTableSortItemProps) {
-  const dir = useDirection()
   const fieldListboxId = `${sortItemId}-field-listbox`
   const fieldTriggerId = `${sortItemId}-field-trigger`
   const directionListboxId = `${sortItemId}-direction-listbox`
@@ -302,24 +292,12 @@ function DataTableSortItem({ sort, label, sortItemId, columns, onSortUpdate, onS
               <ChevronsUpDown className="opacity-50" />
             </Button>
           </FacetedTrigger>
-          <FacetedContent
-            dir={dir}
+          <FieldList
             id={fieldListboxId}
-            className="w-auto max-w-80 min-w-(--radix-popover-trigger-width)"
-          >
-            <FacetedInput placeholder="Search fields..." />
-            <FacetedList>
-              <FacetedEmpty>No fields found.</FacetedEmpty>
-              <FacetedGroup>
-                {A.map(columns, (column) => (
-                  <FacetedItem key={column.id} value={column.id} keywords={[column.label]}>
-                    <bdi className="truncate">{column.label}</bdi>
-                    <FacetedItemIndicator />
-                  </FacetedItem>
-                ))}
-              </FacetedGroup>
-            </FacetedList>
-          </FacetedContent>
+            columns={columns}
+            searchWords="Search fields..."
+            noneWords="No fields found."
+          />
         </Faceted>
         <Select
           open={showDirectionSelector}

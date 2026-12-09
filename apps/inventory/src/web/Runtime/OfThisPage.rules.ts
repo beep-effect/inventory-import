@@ -64,15 +64,24 @@ export const withReaderHeaders = (request: HttpClientRequest.HttpClientRequest) 
     )
   )
 
-/** The request named for the member this page is for, when it has one. */
-const named = (request: HttpClientRequest.HttpClientRequest) =>
+/**
+ * The headers with `pageMemberHeader` set to the member this page is for, when it has one; unchanged when it has none.
+ * The API client names its requests with it, and the model clients' session middleware their calls.
+ *
+ * @category programs
+ */
+export const withPageMember = (headers: Headers.Headers): Effect.Effect<Headers.Headers> =>
   Effect.map(
     pageMemberNow,
     O.match({
-      onNone: () => request,
-      onSome: (key) => HttpClientRequest.setHeader(request, pageMemberHeader, key)
+      onNone: () => headers,
+      onSome: (key) => Headers.set(headers, pageMemberHeader, key)
     })
   )
+
+/** The request named for the member this page is for, when it has one. */
+const named = (request: HttpClientRequest.HttpClientRequest) =>
+  Effect.map(withPageMember(request.headers), (headers) => HttpClientRequest.setHeaders(request, headers))
 
 /**
  * What every request of the API's client does for the page it is made on. It names the member the page is for (a

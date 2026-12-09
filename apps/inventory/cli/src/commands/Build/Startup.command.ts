@@ -9,13 +9,61 @@ import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Command from "effect/cli/Command"
 
+import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
+
 import { App } from "../../App.service.ts"
 import { example } from "../../Door.data.ts"
+import { workersFolder } from "./Identity.command.ts"
 
 const activeTime = /\bActive:\s+(\d+(?:\.\d+)?) ms\b/
+
+/** What the Wrangler profile needs from the Cloudflare plugin's worker.config.json. */
+const BuiltWorker = S.fromJsonString(
+  S.Struct({ name: S.String, compatibilityDate: S.String, compatibilityFlags: S.Array(S.String).pipe(S.optional) })
+)
+  .annotate({ description: "The Worker the Cloudflare Vite plugin built, as its worker.config.json states it" })
+  .pipe(withStatics((schema) => ({ decodeUnknownEffect: S.decodeUnknownEffect(schema) })))
+
+/** The Worker the Cloudflare Vite plugin built, as its worker.config.json states it. */
+type BuiltWorker = typeof BuiltWorker.Type
+
+/** The Website's build: its folder in the plugin's build output, its code under `bundle/`. */
+const website = `${workersFolder}/default`
+
+/**
+ * A Wrangler configuration for the built bundle, as it is: Wrangler loads it without bundling again, and finds the
+ * chunks beside the entry.
+ */
+const ProfiledConfig = S.fromJsonString(
+  S.Struct({
+    name: S.String,
+    main: S.String,
+    compatibility_date: S.String,
+    compatibility_flags: S.Array(S.String),
+    no_bundle: S.Boolean,
+    find_additional_modules: S.Boolean,
+    base_dir: S.String,
+    rules: S.Array(S.Struct({ type: S.String, globs: S.Array(S.String) }))
+  })
+)
+  .annotate({ description: "The Wrangler configuration the startup profile runs the built bundle with" })
+  .pipe(withStatics((schema) => ({ encodeEffect: S.encodeEffect(schema) })))
+
+const profiled = (input: { readonly worker: BuiltWorker; readonly bundle: string }) =>
+  ProfiledConfig.encodeEffect({
+    name: input.worker.name,
+    main: `${input.bundle}/index.js`,
+    compatibility_date: input.worker.compatibilityDate,
+    compatibility_flags: input.worker.compatibilityFlags ?? [],
+    no_bundle: true,
+    find_additional_modules: true,
+    base_dir: input.bundle,
+    rules: [{ type: "ESModule", globs: ["**/*.js"] }]
+  })
 
 const profile = Effect.fn("build.startup")(function* (): Effect.fn.Return<
   string,
@@ -24,9 +72,21 @@ const profile = Effect.fn("build.startup")(function* (): Effect.fn.Return<
 > {
   const app = yield* App
   const fs = yield* FileSystem.FileSystem
-  if (!(yield* app.exists(app.file("dist", "inventory", "wrangler.json")))) {
+  const built = app.file(website, "worker.config.json")
+  if (!(yield* app.exists(built))) {
     return "Unavailable. The Website build is missing."
   }
+  const worker = yield* fs.readFileString(built).pipe(Effect.flatMap(BuiltWorker.decodeUnknownEffect), Effect.option)
+  if (O.isNone(worker)) return "Unavailable. The Website build's worker.config.json could not be read."
+  const config = yield* fs.makeTempFileScoped({ suffix: ".json" }).pipe(
+    Effect.tap((path) =>
+      profiled({ worker: worker.value, bundle: app.file(website, "bundle") }).pipe(
+        Effect.flatMap((text) => fs.writeFileString(path, text))
+      )
+    ),
+    Effect.option
+  )
+  if (O.isNone(config)) return "Unavailable. Wrangler's configuration for the build could not be written."
 
   const wrangler = yield* app.installed(".bin/wrangler").pipe(Effect.option)
   if (O.isNone(wrangler)) return "Unavailable. Wrangler is missing."
@@ -41,8 +101,9 @@ const profile = Effect.fn("build.startup")(function* (): Effect.fn.Return<
         "check",
         "startup",
         "--config",
-        "dist/inventory/wrangler.json",
-        "--args=--no-bundle",
+        config.value,
+        // The deploy Wrangler runs inside the profile reads its configuration on its own, so it is given the same one.
+        `--args=--no-bundle --config ${config.value}`,
         "--outfile",
         profileFile.value
       ],

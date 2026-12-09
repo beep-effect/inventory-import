@@ -16,6 +16,7 @@ import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as Hex from "effect/encoding/Hex"
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder"
 import * as HttpApiError from "effect/http-api/HttpApiError"
@@ -211,7 +212,7 @@ export const eraseHandlers = (env: IngestBindings) => {
     if (
       index !== kept.length ||
       kept.length >= manifest.segments.length ||
-      !Manifest.equivalence(Manifest.make({ ...manifest, segments: kept }), retained)
+      !Manifest.equivalence(Manifest.make(Struct.assign(manifest, { segments: kept })), retained)
     )
       return yield* conflict()
   })

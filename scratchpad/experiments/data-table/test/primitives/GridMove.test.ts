@@ -2,6 +2,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import { dual, pipe } from "effect/Function"
 import * as O from "effect/Option"
+import * as Struct from "effect/Struct"
 
 import {
   gridIntent,
@@ -247,7 +248,7 @@ describe("the cell that holds the tab stop", () => {
   })
 
   it("moves to the column now at its place when its column went, on the same line", () => {
-    const hidden: GridOutline = GridOutline.make({ ...plain, columns: ["name", "unitCost"] })
+    const hidden: GridOutline = GridOutline.make(Struct.assign(plain, { columns: ["name", "unitCost"] } as const))
     expect(settle(hidden, stopAt(headingLine, "sku", 0, 1)).cell).toEqual({ line: headingLine, column: "unitCost" })
     expect(settle(hidden, stopAt(headingLine, "gone", 0, 7)).cell).toEqual({ line: headingLine, column: "unitCost" })
   })
@@ -255,10 +256,11 @@ describe("the cell that holds the tab stop", () => {
   it("moves to the body line now at its place when its line went, and to the heading when no row is left", () => {
     expect(settle(plain, stopAt(itemLine("gone"), "sku", 2, 1)).cell).toEqual({ line: itemLine("b"), column: "sku" })
     expect(settle(plain, stopAt(itemLine("gone"), "sku", 9, 1)).cell).toEqual({ line: itemLine("b"), column: "sku" })
-    const empty: GridOutline = GridOutline.make({
-      ...plain,
-      lines: [GridLine.cases.Heading.make({}), GridLine.cases.Totals.make({})]
-    })
+    const empty: GridOutline = GridOutline.make(
+      Struct.assign(plain, {
+        lines: [GridLine.cases.Heading.make({}), GridLine.cases.Totals.make({})]
+      } as const)
+    )
     expect(settle(empty, stopAt(itemLine("a"), "sku", 1, 1)).cell).toEqual({ line: headingLine, column: "sku" })
   })
 })

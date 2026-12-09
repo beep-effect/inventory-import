@@ -23,6 +23,7 @@ import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as HttpApiError from "effect/http-api/HttpApiError"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
@@ -143,7 +144,7 @@ const typed = itemEditForm.blank({
   firstReceivedOn: "",
   discontinuedOn: ""
 })
-const edit = ItemEdit.make({ ...item, name: "Hex bolt M6 × 16", revision: 3 })
+const edit = ItemEdit.make(Struct.assign(item, { name: "Hex bolt M6 × 16", revision: 3 }))
 const opened = { ...typed, name: item.name, unitCost: "0.19" }
 const save = ItemSave.make({ base: item, edit, opened, typed })
 
@@ -299,12 +300,13 @@ describe("Save, Edit again, then Save", () => {
       expect(registry.get(saveOutOf(itemId))).toBe(true)
       MutableRef.set(
         server,
-        StoredItem.make({
-          ...item,
-          name: typed.name,
-          unitCost: BigDecimal.make(22n, 2),
-          revision: 4
-        })
+        StoredItem.make(
+          Struct.assign(item, {
+            name: typed.name,
+            unitCost: BigDecimal.make(22n, 2),
+            revision: 4
+          })
+        )
       )
       yield* Deferred.succeed(out(), MutableRef.get(server))
       yield* answered
@@ -325,11 +327,14 @@ describe("a save of an item and the page being left", () => {
       t.registry.mount(editItemOf(itemId))
       t.registry.set(editItemOf(itemId), save)
       yield* settle
-      yield* Deferred.succeed(t.out(), { ...item, revision: 4 })
+      yield* Deferred.succeed(t.out(), Struct.assign(item, { revision: 4 }))
       yield* settle
       // 20,000 characters of "é" are 40,000 bytes on the wire, over the 32 KiB a kept request is given here.
-      const long = ItemEdit.make({ ...edit, revision: 4, description: O.some(Str.repeat(20_000)("é")) })
-      t.registry.set(editItemOf(itemId), ItemSave.make({ ...save, base: { ...item, revision: 4 }, edit: long }))
+      const long = ItemEdit.make(Struct.assign(edit, { revision: 4, description: O.some(Str.repeat(20_000)("é")) }))
+      t.registry.set(
+        editItemOf(itemId),
+        ItemSave.make(Struct.assign(save, { base: Struct.assign(item, { revision: 4 }), edit: long }))
+      )
       yield* settle
       expect(t.keptAlive).toEqual([true, false])
     })
@@ -354,7 +359,7 @@ describe("a save of an item whose row has left the screen", () => {
       // knows of no press; that a save of the item is out is still known, so Edit waits.
       expect(t.registry.get(editItemOf(itemId)).waiting).toBe(false)
       expect(t.registry.get(saveOutOf(itemId))).toBe(true)
-      yield* Deferred.succeed(t.out(), { ...item, revision: 4 })
+      yield* Deferred.succeed(t.out(), Struct.assign(item, { revision: 4 }))
       yield* settle
       expect(t.registry.get(saveOutOf(itemId))).toBe(false)
     })
@@ -425,7 +430,7 @@ describe("a save of an item whose row has left the screen", () => {
       registry.set(itemEditForm.pressOf(first), first)
       yield* pending
       expect(requests).toMatchObject([{ revision: 3, quantityOnHand: 500 }])
-      const theirs = StoredItem.make({ ...item, quantityOnHand: 501, revision: 4 })
+      const theirs = StoredItem.make(Struct.assign(item, { quantityOnHand: 501, revision: 4 }))
       MutableRef.set(server, theirs)
       yield* Deferred.fail(
         out(),
@@ -461,7 +466,7 @@ describe("a save of an item whose row has left the screen", () => {
       })
       MutableRef.set(
         server,
-        StoredItem.make({ ...theirs, name: typed.name, unitCost: BigDecimal.make(21n, 2), revision: 5 })
+        StoredItem.make(Struct.assign(theirs, { name: typed.name, unitCost: BigDecimal.make(21n, 2), revision: 5 }))
       )
       yield* Deferred.succeed(out(), MutableRef.get(server))
       yield* answered
@@ -491,7 +496,9 @@ describe("an item edited again after its save has answered, before the table is 
                   request.payload.revision === MutableRef.get(server).revision
                     ? Effect.sync(() =>
                         MutableRef.updateAndGet(server, (stored) =>
-                          StoredItem.make({ ...withEdit(stored, request.payload), revision: stored.revision + 1 })
+                          StoredItem.make(
+                            Struct.assign(withEdit(stored, request.payload), { revision: stored.revision + 1 })
+                          )
                         )
                       )
                     : Effect.fail(
@@ -526,7 +533,7 @@ describe("an item edited again after its save has answered, before the table is 
       yield* settle
       const toastsBefore = page.toasts.length
 
-      registry.set(editItemOf(itemId), ItemSave.make({ ...save, base: rowShown() }))
+      registry.set(editItemOf(itemId), ItemSave.make(Struct.assign(save, { base: rowShown() })))
       yield* settle
       expect(registry.get(saveOutOf(itemId))).toBe(true)
       yield* TestClock.adjust("1 millis")
@@ -553,8 +560,8 @@ describe("an item edited again after its save has answered, before the table is 
         Closed: () => Effect.die(Invariant.make({ message: "the test opened the editor" })),
         Open: (editor) => Effect.succeed(editor.base)
       })
-      const again = ItemEdit.make({ ...base, name: "Hex bolt M6 × 20", revision: base.revision })
-      registry.set(editItemOf(itemId), ItemSave.make({ ...save, base: StoredItem.make(base), edit: again }))
+      const again = ItemEdit.make(Struct.assign(base, { name: "Hex bolt M6 × 20", revision: base.revision }))
+      registry.set(editItemOf(itemId), ItemSave.make(Struct.assign(save, { base: StoredItem.make(base), edit: again })))
       yield* settle
       yield* TestClock.adjust("1 millis")
       yield* settle
@@ -594,7 +601,7 @@ describe("an open editor and the server's answers to the item saves", () => {
         ...registryStart,
         endpoints: {
           items: {
-            edit: () => Effect.succeed({ ...item, revision: 4 }),
+            edit: () => Effect.succeed(Struct.assign(item, { revision: 4 })),
             page: () => Effect.succeed(ItemPage.make({ data: [], total: 0, pageCount: 0 })),
             facets: () => Effect.succeed(emptyFacets)
           }
@@ -724,7 +731,7 @@ describe("the answer of an item's last save", () => {
         ...registryStart,
         endpoints: {
           items: {
-            edit: () => Effect.succeed({ ...item, revision: 4 }),
+            edit: () => Effect.succeed(Struct.assign(item, { revision: 4 })),
             page: () => Effect.succeed(ItemPage.make({ data: [], total: 0, pageCount: 0 })),
             facets: () => Effect.succeed(emptyFacets)
           }

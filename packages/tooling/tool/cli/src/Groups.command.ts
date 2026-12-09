@@ -32,8 +32,13 @@ const alone =
       call.args
     )
 
-/** Runs with a layer's services, built in the scope of the whole run (`bin.main.ts`). */
-const given =
+/**
+ * Runs with a layer's services, built in the scope of the whole run (`bin.main.ts`): the run still needs a `Scope`, and
+ * the services are let go when that scope closes.
+ *
+ * @category combinators
+ */
+export const given =
   <ROut, LayerE, RIn>(layer: Layer.Layer<ROut, LayerE, RIn>) =>
   <A, E, R>(run: Effect.Effect<A, E, R>) =>
     layer.pipe(
@@ -64,8 +69,50 @@ const recorderLayer = (loaded: Effect.Success<typeof recording>) =>
     Layer.provideMerge(loaded.table.ProcessTable.layer)
   )
 
+/** The services a pull request's commands run with: GitHub, the merge gate's checks, a session's sources, a checkout. */
+const pullRequestModules = {
+  checkedOut: Effect.promise(() => import("./commands/Pr/CheckedOut.service.ts")),
+  gitHub: Effect.promise(() => import("./commands/Pr/GitHub.service.ts")),
+  mergeGitHub: Effect.promise(() => import("./commands/Pr/MergeGitHub.service.ts")),
+  mergeCheck: Effect.promise(() => import("./commands/Pr/MergeCheck.service.ts")),
+  sources: Effect.promise(() => import("./commands/Pr/SessionSources.service.ts"))
+}
+
+/** The layers of the pull request's services, once loaded. */
+const pullRequestLayers = (loaded: {
+  readonly [K in keyof typeof pullRequestModules]: Effect.Success<(typeof pullRequestModules)[K]>
+}) =>
+  [
+    loaded.gitHub.GitHubLive,
+    loaded.mergeGitHub.MergeGitHubLive,
+    loaded.mergeCheck.MergeCheckLive,
+    loaded.sources.SessionSourcesLive,
+    loaded.checkedOut.CheckedOutLive
+  ] as const
+
+/** The services `vendor alchemy` runs with: the library's registry over fetch, deflate and the refusing proxy. */
+const alchemyModules = {
+  registry: Effect.promise(() => import("./commands/Alchemy/AlchemyRegistry.service.ts")),
+  deflate: Effect.promise(() => import("./commands/Alchemy/Deflate.service.ts")),
+  proxy: Effect.promise(() => import("./commands/Alchemy/RefusingProxy.service.ts")),
+  fetchClient: Effect.promise(() => import("effect/http/FetchHttpClient"))
+}
+
+/** The layers of the library's services, once loaded. */
+const alchemyLayers = (loaded: {
+  readonly [K in keyof typeof alchemyModules]: Effect.Success<(typeof alchemyModules)[K]>
+}) =>
+  [
+    loaded.registry.AlchemyRegistry.layer.pipe(Layer.provide(loaded.fetchClient.layer)),
+    loaded.deflate.Deflate.layer,
+    loaded.proxy.RefusingProxy.layer
+  ] as const
+
 /** The guard a run starts beside each child it must not outlive, loaded for a group whose commands run such children. */
 const guarding = Effect.promise(() => import("./commands/Guard/RunGuard.service.ts"))
+
+/** What a turbo run's cache plan reads from the host, loaded for a group whose commands run turbo or show its cache. */
+const caching = Effect.promise(() => import("./commands/Cache/TurboCache.service.ts"))
 
 /** Hands every word after the group to the CLI it names, with the repository given. */
 // literal-case: the Forwarded group words, typed on the command line
@@ -89,19 +136,14 @@ const whole = (call: Call) =>
       host: Effect.promise(() => import("./commands/Check/HostBudget.service.ts")),
       workstation: Effect.promise(() => import("./commands/Infra/Workstation.service.ts")),
       vitest: Effect.promise(() => import("./commands/Mutants/Vitest.service.ts")),
-      checkedOut: Effect.promise(() => import("./commands/Pr/CheckedOut.service.ts")),
-      gitHub: Effect.promise(() => import("./commands/Pr/GitHub.service.ts")),
-      mergeGitHub: Effect.promise(() => import("./commands/Pr/MergeGitHub.service.ts")),
-      mergeCheck: Effect.promise(() => import("./commands/Pr/MergeCheck.service.ts")),
-      sources: Effect.promise(() => import("./commands/Pr/SessionSources.service.ts")),
-      registry: Effect.promise(() => import("./commands/Alchemy/AlchemyRegistry.service.ts")),
-      deflate: Effect.promise(() => import("./commands/Alchemy/Deflate.service.ts")),
-      proxy: Effect.promise(() => import("./commands/Alchemy/RefusingProxy.service.ts")),
-      fetchClient: Effect.promise(() => import("effect/http/FetchHttpClient")),
+      ...pullRequestModules,
+      ...alchemyModules,
       secrets: Effect.promise(() => import("./commands/Secrets/SecretCapture.service.ts")),
       leftoverHost: Effect.promise(() => import("./commands/Leftovers/LeftoverHost.service.ts")),
       signals: Effect.promise(() => import("./commands/Check/ProcessSignals.service.ts")),
+      worker: Effect.promise(() => import("./commands/Cache/CacheWorker.service.ts")),
       guarding,
+      caching,
       recording
     },
     { concurrency: 1 }
@@ -111,17 +153,13 @@ const whole = (call: Call) =>
         Layer.mergeAll(
           loaded.workstation.Workstation.layer,
           loaded.vitest.Vitest.layer,
-          loaded.gitHub.GitHubLive,
-          loaded.mergeGitHub.MergeGitHubLive,
-          loaded.mergeCheck.MergeCheckLive,
-          loaded.sources.SessionSourcesLive,
-          loaded.checkedOut.CheckedOutLive,
-          loaded.registry.AlchemyRegistry.layer.pipe(Layer.provide(loaded.fetchClient.layer)),
-          loaded.deflate.Deflate.layer,
-          loaded.proxy.RefusingProxy.layer,
+          ...pullRequestLayers(loaded),
+          ...alchemyLayers(loaded),
           loaded.secrets.secretCaptureLive,
           loaded.leftoverHost.LeftoverHost.layer.pipe(Layer.provide(loaded.recording.table.ProcessTable.layer)),
           loaded.signals.ProcessSignals.layer,
+          loaded.caching.TurboCache.layer,
+          loaded.worker.CacheWorker.layer.pipe(Layer.provide(loaded.fetchClient.layer)),
           // The steps and turbo runs of this group are guarded; a group that reaches `prePushProcess` or `checkRunIn`
           // and does not provide `RunGuard` runs them unguarded.
           loaded.guarding.RunGuard.layer.pipe(Layer.provideMerge(recorderLayer(loaded.recording)))
@@ -155,8 +193,34 @@ const groups = {
   agents: forwarded("agents"),
   app: forwarded("app"),
   map: forwarded("map"),
+  // A machine's cache: what a run's plan reads, and the cache Worker over fetch.
+  cache: (call: Call) =>
+    Effect.flatMap(
+      Effect.all(
+        {
+          cache: Effect.promise(() => import("./commands/Cache/Cache.command.ts")),
+          worker: Effect.promise(() => import("./commands/Cache/CacheWorker.service.ts")),
+          fetchClient: Effect.promise(() => import("effect/http/FetchHttpClient")),
+          caching,
+          repo
+        },
+        { concurrency: 1 }
+      ),
+      (loaded) =>
+        given(
+          Layer.mergeAll(
+            loaded.caching.TurboCache.layer,
+            loaded.worker.CacheWorker.layer.pipe(Layer.provide(loaded.fetchClient.layer))
+          ).pipe(Layer.provideMerge(loaded.repo.Repo.layer()))
+        )(alone(loaded.cache.cacheCommand)(call))
+    ),
   // The check also reads the host, for how wide a turbo run may go (`HostBudget.service.ts`), and records each run
   // (`CheckRecorder.service.ts`).
+  changes: (call: Call) =>
+    Effect.promise(() => import("./commands/Changes/Changes.command.ts")).pipe(
+      Effect.flatMap(({ changesCommand }) => alone(changesCommand)(call)),
+      withRepo
+    ),
   check: (call: Call) =>
     Effect.flatMap(
       Effect.all(
@@ -165,16 +229,18 @@ const groups = {
           changed: Effect.promise(() => import("./commands/Check/CheckChanged.schema.ts")),
           host: Effect.promise(() => import("./commands/Check/HostBudget.service.ts")),
           guarding,
+          caching,
           recording,
           repo
         },
         { concurrency: 1 }
       ),
-      ({ check, changed, host, guarding: guard, recording: recorder, repo: loaded }) =>
+      ({ check, changed, host, guarding: guard, caching: cache, recording: recorder, repo: loaded }) =>
         given(
           // The steps and turbo runs of this group are guarded; a group that reaches `prePushProcess` or `checkRunIn`
           // and does not provide `RunGuard` runs them unguarded.
           guard.RunGuard.layer.pipe(
+            Layer.provideMerge(cache.TurboCache.layer),
             Layer.provideMerge(recorderLayer(recorder)),
             Layer.provideMerge(host.HostBudget.layer),
             Layer.provideMerge(loaded.Repo.layer())
@@ -189,6 +255,7 @@ const groups = {
           ci: Effect.promise(() => import("./commands/Ci/Ci.command.ts")),
           host: Effect.promise(() => import("./commands/Check/HostBudget.service.ts")),
           guarding,
+          caching,
           recording,
           repo
         },
@@ -199,6 +266,7 @@ const groups = {
           // The steps and turbo runs of this group are guarded; a group that reaches `prePushProcess` or `checkRunIn`
           // and does not provide `RunGuard` runs them unguarded.
           loaded.guarding.RunGuard.layer.pipe(
+            Layer.provideMerge(loaded.caching.TurboCache.layer),
             Layer.provideMerge(recorderLayer(loaded.recording)),
             Layer.provideMerge(loaded.host.HostBudget.layer),
             Layer.provideMerge(loaded.repo.Repo.layer())
@@ -299,12 +367,18 @@ const groups = {
         {
           laws: Effect.promise(() => import("./commands/Laws/Laws.command.ts")),
           host: Effect.promise(() => import("./commands/Check/HostBudget.service.ts")),
+          caching,
           repo
         },
         { concurrency: 1 }
       ),
-      ({ laws, host, repo: loaded }) =>
-        given(host.HostBudget.layer.pipe(Layer.provideMerge(loaded.Repo.layer())))(alone(laws.lawsCommand)(call))
+      ({ laws, host, caching: cache, repo: loaded }) =>
+        given(
+          cache.TurboCache.layer.pipe(
+            Layer.provideMerge(host.HostBudget.layer),
+            Layer.provideMerge(loaded.Repo.layer())
+          )
+        )(alone(laws.lawsCommand)(call))
     ),
   // What the commands left on the host: the process table, git and the file system.
   leftovers: (call: Call) =>
@@ -357,14 +431,11 @@ const groups = {
       Effect.all(
         {
           pr: Effect.promise(() => import("./commands/Pr/Pr.command.ts")),
-          checkedOut: Effect.promise(() => import("./commands/Pr/CheckedOut.service.ts")),
-          gitHub: Effect.promise(() => import("./commands/Pr/GitHub.service.ts")),
-          mergeGitHub: Effect.promise(() => import("./commands/Pr/MergeGitHub.service.ts")),
-          mergeCheck: Effect.promise(() => import("./commands/Pr/MergeCheck.service.ts")),
-          sources: Effect.promise(() => import("./commands/Pr/SessionSources.service.ts")),
+          ...pullRequestModules,
           host: Effect.promise(() => import("./commands/Check/HostBudget.service.ts")),
           table: Effect.promise(() => import("./commands/Check/ProcessTable.service.ts")),
           guarding,
+          caching,
           repo
         },
         { concurrency: 1 }
@@ -372,14 +443,11 @@ const groups = {
       (loaded) =>
         given(
           Layer.mergeAll(
-            loaded.gitHub.GitHubLive,
-            loaded.mergeGitHub.MergeGitHubLive,
-            loaded.mergeCheck.MergeCheckLive,
-            loaded.sources.SessionSourcesLive,
-            loaded.checkedOut.CheckedOutLive,
+            ...pullRequestLayers(loaded),
             // The steps and turbo runs of this group (`pr ready` runs the whole preflight) are guarded; a group that
             // reaches `prePushProcess` or `checkRunIn` and does not provide `RunGuard` runs them unguarded.
-            loaded.guarding.RunGuard.layer.pipe(Layer.provide(loaded.table.ProcessTable.layer))
+            loaded.guarding.RunGuard.layer.pipe(Layer.provide(loaded.table.ProcessTable.layer)),
+            loaded.caching.TurboCache.layer
           ).pipe(Layer.provideMerge(loaded.host.HostBudget.layer), Layer.provideMerge(loaded.repo.Repo.layer()))
         )(alone(loaded.pr.prCommand)(call))
     ),
@@ -434,22 +502,15 @@ const groups = {
       Effect.all(
         {
           vendor: Effect.promise(() => import("./commands/Vendor/Vendor.command.ts")),
-          registry: Effect.promise(() => import("./commands/Alchemy/AlchemyRegistry.service.ts")),
-          deflate: Effect.promise(() => import("./commands/Alchemy/Deflate.service.ts")),
-          proxy: Effect.promise(() => import("./commands/Alchemy/RefusingProxy.service.ts")),
-          fetchClient: Effect.promise(() => import("effect/http/FetchHttpClient")),
+          ...alchemyModules,
           repo
         },
         { concurrency: 1 }
       ),
       (loaded) =>
-        given(
-          Layer.mergeAll(
-            loaded.registry.AlchemyRegistry.layer.pipe(Layer.provide(loaded.fetchClient.layer)),
-            loaded.deflate.Deflate.layer,
-            loaded.proxy.RefusingProxy.layer
-          ).pipe(Layer.provideMerge(loaded.repo.Repo.layer()))
-        )(alone(loaded.vendor.vendorCommand)(call))
+        given(Layer.mergeAll(...alchemyLayers(loaded)).pipe(Layer.provideMerge(loaded.repo.Repo.layer())))(
+          alone(loaded.vendor.vendorCommand)(call)
+        )
     ),
   "version-sync": (call: Call) =>
     Effect.promise(() => import("./commands/VersionSync/VersionSync.command.ts")).pipe(

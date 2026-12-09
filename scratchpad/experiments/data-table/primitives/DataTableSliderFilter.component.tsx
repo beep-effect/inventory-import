@@ -6,7 +6,7 @@
  * @packageDocumentation
  */
 
-import { useAtom, useAtomValue } from "@effect/atom-react"
+import { useAtom } from "@effect/atom-react"
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
@@ -19,7 +19,6 @@ import * as React from "react"
 import { numberFormatter } from "@beep/locale/Formatters"
 
 import { Button } from "@inventory/ui/components/button"
-import { boundsDraft, oneTimer } from "@inventory/ui/components/data-table/data-table-state"
 import { useDirection } from "@inventory/ui/components/direction"
 import { InputGroup, InputGroupInput } from "@inventory/ui/components/input-group"
 import { Label } from "@inventory/ui/components/label"
@@ -27,12 +26,12 @@ import { Popover, PopoverContent, PopoverTrigger } from "@inventory/ui/component
 import { Separator } from "@inventory/ui/components/separator"
 import { Slider } from "@inventory/ui/components/slider"
 
+import type { DraftChange } from "./BoundsDraft.hook.ts"
+import { useBoundsDraft } from "./BoundsDraft.hook.ts"
 import { facetedRangeOf } from "./DataTableSliderFilter.atoms.ts"
 import { facetedRange, getRangeFilterBounds, getRangeStep, getValidRangeFilterBounds } from "./RangeFilter.rules.ts"
 
 const formatValue = numberFormatter(undefined, { maximumFractionDigits: 2 })
-
-const INVALID_RING_DELAY_MS = 500
 
 type RangeValue = readonly [number, number]
 
@@ -95,21 +94,7 @@ export const DataTableSliderFilter = ({
   // The boxes and the slider show the range chosen, else the whole span.
   const shown = O.match(value, { onNone: () => rangeShown([min, max]), onSome: rangeShown })
   // The boxes' drafts and the ring's delay are atoms of this filter's own; the delay is cleared when it leaves.
-  const [{ drafts, showInvalid }, setBounds] = useAtom(boundsDraft(id))
-  const invalidTimer = useAtomValue(oneTimer(id))
-  const setDrafts = (next: readonly [string | null, string | null]) =>
-    setBounds((previous) => ({ ...previous, drafts: next }))
-  const setShowInvalid = (next: boolean) => setBounds((previous) => ({ ...previous, showInvalid: next }))
-
-  function onInvalidChange(isInvalid: boolean) {
-    invalidTimer.cancel()
-    if (!isInvalid) {
-      setShowInvalid(false)
-      return
-    }
-    if (showInvalid) return
-    invalidTimer.start(() => setShowInvalid(true), INVALID_RING_DELAY_MS)
-  }
+  const { drafts, showInvalid, clearDrafts, changeDraft, onInvalidChange } = useBoundsDraft(id)
 
   function setRangeFilter(bounds: readonly [number | undefined, number | undefined]) {
     const start = P.isNumber(bounds[0]) ? bounds[0] : min
@@ -124,12 +109,8 @@ export const DataTableSliderFilter = ({
     ]
   }
 
-  const onDraftChange: {
-    (value: string): (index: 0 | 1) => void
-    (index: 0 | 1, value: string): void
-  } = dual(2, (index: 0 | 1, value: string): void => {
-    const nextDrafts: [string | null, string | null] = index === 0 ? [value, drafts[1]] : [drafts[0], value]
-    setDrafts(nextDrafts)
+  const onDraftChange: DraftChange = dual(2, (index: 0 | 1, value: string): void => {
+    const nextDrafts = changeDraft(index, value)
 
     // An addition to today's: a number that is not one of the column's values is unreadable too.
     const nextBounds = O.filter(
@@ -144,7 +125,7 @@ export const DataTableSliderFilter = ({
     if (P.isNull(drafts[0]) && P.isNull(drafts[1])) return
 
     setRangeFilter(getRangeFilterBounds(getInputValues(drafts), { bounds: [min, max] }))
-    setDrafts([null, null])
+    clearDrafts()
     onInvalidChange(false)
   }
 
@@ -158,14 +139,14 @@ export const DataTableSliderFilter = ({
   }
 
   function onSliderValueChange(value: RangeValue) {
-    setDrafts([null, null])
+    clearDrafts()
     onInvalidChange(false)
     setRangeFilter(value)
   }
 
   function onReset(event: React.MouseEvent) {
     event.stopPropagation()
-    setDrafts([null, null])
+    clearDrafts()
     onInvalidChange(false)
     onChange(O.none())
   }

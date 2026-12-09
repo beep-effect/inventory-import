@@ -23,6 +23,7 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
 
@@ -272,12 +273,12 @@ export const patchesCarry = Effect.fn("PatchesCarry.patchesCarry")(function* ():
   yield* Effect.forEach(
     moving,
     Effect.fnUntraced(function* ({ set, move }): Effect.fn.Return<void, RepoError> {
-      const carried = A.map(set.patches, (patch) => ({ ...patch, text: withAppliesTo(move.to)(patch.text) }))
+      const carried = A.map(set.patches, (patch) => Struct.assign(patch, { text: withAppliesTo(move.to)(patch.text) }))
       yield* Effect.forEach(carried, (patch) => repo.write(patch.absolute, patch.text), {
         concurrency: 1,
         discard: true
       })
-      yield* repo.write(repo.join(repo.root, set.built), builtText({ ...set, patches: carried }))
+      yield* repo.write(repo.join(repo.root, set.built), builtText(Struct.assign(set, { patches: carried })))
     }),
     { concurrency: 1, discard: true }
   )

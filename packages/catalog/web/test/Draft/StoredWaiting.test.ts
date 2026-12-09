@@ -10,6 +10,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
 
@@ -98,11 +99,11 @@ describe("waiting rows as this browser keeps them today", () => {
   })
 
   it("without a count of confirms or a file name, leave the name out and the count null", () => {
-    const stored = toStored(O.some({ ...waiting, confirms: O.none() }), O.none())
+    const stored = toStored(O.some(Struct.assign(waiting, { confirms: O.none() })), O.none())
     expect(encoded(stored)).toEqual(O.some(waitingUnnamedText))
     const read = storedFromText(O.some(waitingUnnamedText))
     expect(read).toEqual(stored)
-    expect(toWaiting(read)).toEqual(O.some({ ...waiting, confirms: O.none() }))
+    expect(toWaiting(read)).toEqual(O.some(Struct.assign(waiting, { confirms: O.none() })))
     expect(fileNameOf(read)).toEqual(O.none())
   })
 

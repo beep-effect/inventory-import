@@ -35,6 +35,39 @@ const schemaIndexDirectory = (repoRoot: string): IdiomIndexDirectory =>
   IdiomIndexDirectory.make({ repoRoot, directory: SCHEMA_INDEX_DIRECTORY })
 
 /**
+ * A step over the committed schema index: the generated files in, the drift it found or repaired out.
+ *
+ * @category models
+ */
+export interface SchemaIndexStep {
+  /** Data-last: the generated files first, for any repository root. */
+  (
+    files: ReadonlyArray<IdiomIndexFile>
+  ): (repoRoot: string) => Effect.Effect<ReadonlyArray<IdiomIndexDrift>, RepoError, FileSystem.FileSystem | Path.Path>
+  /** Data-first: the repository root and the generated files. */
+  (
+    repoRoot: string,
+    files: ReadonlyArray<IdiomIndexFile>
+  ): Effect.Effect<ReadonlyArray<IdiomIndexDrift>, RepoError, FileSystem.FileSystem | Path.Path>
+}
+
+/** The idiom index step `step`, run on the schema index's directory under the repository root. */
+const overSchemaIndex = (
+  step: (
+    directory: IdiomIndexDirectory,
+    files: ReadonlyArray<IdiomIndexFile>
+  ) => Effect.Effect<ReadonlyArray<IdiomIndexDrift>, RepoError, FileSystem.FileSystem | Path.Path>
+): SchemaIndexStep =>
+  dual(
+    2,
+    (
+      repoRoot: string,
+      files: ReadonlyArray<IdiomIndexFile>
+    ): Effect.Effect<ReadonlyArray<IdiomIndexDrift>, RepoError, FileSystem.FileSystem | Path.Path> =>
+      step(schemaIndexDirectory(repoRoot), files)
+  )
+
+/**
  * Extract the index from the installed effect and render its files.
  *
  * **Details**
@@ -81,75 +114,53 @@ const indexDirectory = Effect.fn("SchemaIdioms.indexDirectory")(function* (
  *
  * Returns every drift, sorted by file name; empty when the directory is current.
  *
+ * **Example** (Recognizing a changed index page)
+ *
+ * ```ts
+ * import { diffSchemaIndexFiles } from "./SchemaIdioms.task.ts"
+ * import * as Effect from "effect/Effect"
+ * import { Repo } from "../../Repo.service.ts"
+ * import { inTree } from "../../../test/support/tree.ts"
+ * import { IdiomIndexFile } from "../IdiomIndex/IdiomIndex.schema.ts"
+ * import { SCHEMA_INDEX_DIRECTORY } from "./SchemaIdiomsRender.rules.ts"
+ *
+ * const folder = SCHEMA_INDEX_DIRECTORY
+ * const page = IdiomIndexFile.make({ file: "wire-number.md", entries: 1, content: "# Reference" })
+ *
+ * const task = Effect.gen(function* () {
+ *   const repo = yield* Repo
+ *   const drift = yield* diffSchemaIndexFiles([page])(repo.root)
+ *   return drift[0]?.change
+ * })
+ * const result = await Effect.runPromise(inTree({ [folder + "/" + page.file]: "# Older" }, task))
+ * result // => "Changed"
+ * ```
+ *
+ * **Example** (Reporting a missing generated page)
+ *
+ * ```ts
+ * import { diffSchemaIndexFiles } from "./SchemaIdioms.task.ts"
+ * import * as Effect from "effect/Effect"
+ * import { Repo } from "../../Repo.service.ts"
+ * import { inTree } from "../../../test/support/tree.ts"
+ * import { IdiomIndexFile } from "../IdiomIndex/IdiomIndex.schema.ts"
+ * import { SCHEMA_INDEX_DIRECTORY } from "./SchemaIdiomsRender.rules.ts"
+ *
+ * const folder = SCHEMA_INDEX_DIRECTORY
+ * const page = IdiomIndexFile.make({ file: "wire-number.md", entries: 1, content: "# Reference" })
+ *
+ * const task = Effect.gen(function* () {
+ *   const repo = yield* Repo
+ *   const drift = yield* diffSchemaIndexFiles(repo.root, [page])
+ *   return drift[0]?.change
+ * })
+ * const result = await Effect.runPromise(inTree({ [folder + "/notes.txt"]: "kept" }, task))
+ * result // => "Missing"
+ * ```
  *
  * @category programs
  */
-export const diffSchemaIndexFiles: {
-  /**
-   * Data-last. Recognizing a changed index page.
-   *
-   * **Example** (Recognizing a changed index page)
-   *
-   * ```ts
-   * import { diffSchemaIndexFiles } from "./SchemaIdioms.task.ts"
-   * import * as Effect from "effect/Effect"
-   * import { Repo } from "../../Repo.service.ts"
-   * import { inTree } from "../../../test/support/tree.ts"
-   * import { IdiomIndexFile } from "../IdiomIndex/IdiomIndex.schema.ts"
-   * import { SCHEMA_INDEX_DIRECTORY } from "./SchemaIdiomsRender.rules.ts"
-   *
-   * const folder = SCHEMA_INDEX_DIRECTORY
-   * const page = IdiomIndexFile.make({ file: "wire-number.md", entries: 1, content: "# Reference" })
-   *
-   * const task = Effect.gen(function* () {
-   *   const repo = yield* Repo
-   *   const drift = yield* diffSchemaIndexFiles([page])(repo.root)
-   *   return drift[0]?.change
-   * })
-   * const result = await Effect.runPromise(inTree({ [folder + "/" + page.file]: "# Older" }, task))
-   * result // => "Changed"
-   * ```
-   */
-  (
-    files: ReadonlyArray<IdiomIndexFile>
-  ): (repoRoot: string) => Effect.Effect<ReadonlyArray<IdiomIndexDrift>, RepoError, FileSystem.FileSystem | Path.Path>
-  /**
-   * Data-first. Reporting a missing generated page.
-   *
-   * **Example** (Reporting a missing generated page)
-   *
-   * ```ts
-   * import { diffSchemaIndexFiles } from "./SchemaIdioms.task.ts"
-   * import * as Effect from "effect/Effect"
-   * import { Repo } from "../../Repo.service.ts"
-   * import { inTree } from "../../../test/support/tree.ts"
-   * import { IdiomIndexFile } from "../IdiomIndex/IdiomIndex.schema.ts"
-   * import { SCHEMA_INDEX_DIRECTORY } from "./SchemaIdiomsRender.rules.ts"
-   *
-   * const folder = SCHEMA_INDEX_DIRECTORY
-   * const page = IdiomIndexFile.make({ file: "wire-number.md", entries: 1, content: "# Reference" })
-   *
-   * const task = Effect.gen(function* () {
-   *   const repo = yield* Repo
-   *   const drift = yield* diffSchemaIndexFiles(repo.root, [page])
-   *   return drift[0]?.change
-   * })
-   * const result = await Effect.runPromise(inTree({ [folder + "/notes.txt"]: "kept" }, task))
-   * result // => "Missing"
-   * ```
-   */
-  (
-    repoRoot: string,
-    files: ReadonlyArray<IdiomIndexFile>
-  ): Effect.Effect<ReadonlyArray<IdiomIndexDrift>, RepoError, FileSystem.FileSystem | Path.Path>
-} = dual(
-  2,
-  (
-    repoRoot: string,
-    files: ReadonlyArray<IdiomIndexFile>
-  ): Effect.Effect<ReadonlyArray<IdiomIndexDrift>, RepoError, FileSystem.FileSystem | Path.Path> =>
-    diffIdiomIndexDirectory(schemaIndexDirectory(repoRoot), files)
-)
+export const diffSchemaIndexFiles: SchemaIndexStep = overSchemaIndex(diffIdiomIndexDirectory)
 
 /**
  * Write the generated files into the index directory and delete committed
@@ -163,74 +174,52 @@ export const diffSchemaIndexFiles: {
  *
  * Returns the drift that was repaired.
  *
+ * **Example** (Leaving an up-to-date index alone)
+ *
+ * ```ts
+ * import { writeSchemaIndexFiles } from "./SchemaIdioms.task.ts"
+ * import * as Effect from "effect/Effect"
+ * import { Repo } from "../../Repo.service.ts"
+ * import { inTree } from "../../../test/support/tree.ts"
+ * import { IdiomIndexFile } from "../IdiomIndex/IdiomIndex.schema.ts"
+ * import { SCHEMA_INDEX_DIRECTORY } from "./SchemaIdiomsRender.rules.ts"
+ *
+ * const folder = SCHEMA_INDEX_DIRECTORY
+ * const page = IdiomIndexFile.make({ file: "wire-number.md", entries: 1, content: "# Reference" })
+ *
+ * const task = Effect.gen(function* () {
+ *   const repo = yield* Repo
+ *   return yield* writeSchemaIndexFiles([page])(repo.root)
+ * })
+ * const result = await Effect.runPromise(inTree({ [folder + "/" + page.file]: page.content }, task))
+ * result // => []
+ * ```
+ *
+ * **Example** (Writing a missing index page)
+ *
+ * ```ts
+ * import { writeSchemaIndexFiles } from "./SchemaIdioms.task.ts"
+ * import * as Effect from "effect/Effect"
+ * import { Repo } from "../../Repo.service.ts"
+ * import { inTree } from "../../../test/support/tree.ts"
+ * import { IdiomIndexFile } from "../IdiomIndex/IdiomIndex.schema.ts"
+ * import { SCHEMA_INDEX_DIRECTORY } from "./SchemaIdiomsRender.rules.ts"
+ *
+ * const folder = SCHEMA_INDEX_DIRECTORY
+ * const page = IdiomIndexFile.make({ file: "wire-number.md", entries: 1, content: "# Reference" })
+ *
+ * const task = Effect.gen(function* () {
+ *   const repo = yield* Repo
+ *   yield* writeSchemaIndexFiles(repo.root, [page])
+ *   return yield* repo.text(repo.join(repo.root, folder, page.file))
+ * })
+ * const result = await Effect.runPromise(inTree({}, task))
+ * result // => "# Reference"
+ * ```
  *
  * @category programs
  */
-export const writeSchemaIndexFiles: {
-  /**
-   * Data-last. Leaving an up-to-date index alone.
-   *
-   * **Example** (Leaving an up-to-date index alone)
-   *
-   * ```ts
-   * import { writeSchemaIndexFiles } from "./SchemaIdioms.task.ts"
-   * import * as Effect from "effect/Effect"
-   * import { Repo } from "../../Repo.service.ts"
-   * import { inTree } from "../../../test/support/tree.ts"
-   * import { IdiomIndexFile } from "../IdiomIndex/IdiomIndex.schema.ts"
-   * import { SCHEMA_INDEX_DIRECTORY } from "./SchemaIdiomsRender.rules.ts"
-   *
-   * const folder = SCHEMA_INDEX_DIRECTORY
-   * const page = IdiomIndexFile.make({ file: "wire-number.md", entries: 1, content: "# Reference" })
-   *
-   * const task = Effect.gen(function* () {
-   *   const repo = yield* Repo
-   *   return yield* writeSchemaIndexFiles([page])(repo.root)
-   * })
-   * const result = await Effect.runPromise(inTree({ [folder + "/" + page.file]: page.content }, task))
-   * result // => []
-   * ```
-   */
-  (
-    files: ReadonlyArray<IdiomIndexFile>
-  ): (repoRoot: string) => Effect.Effect<ReadonlyArray<IdiomIndexDrift>, RepoError, FileSystem.FileSystem | Path.Path>
-  /**
-   * Data-first. Writing a missing index page.
-   *
-   * **Example** (Writing a missing index page)
-   *
-   * ```ts
-   * import { writeSchemaIndexFiles } from "./SchemaIdioms.task.ts"
-   * import * as Effect from "effect/Effect"
-   * import { Repo } from "../../Repo.service.ts"
-   * import { inTree } from "../../../test/support/tree.ts"
-   * import { IdiomIndexFile } from "../IdiomIndex/IdiomIndex.schema.ts"
-   * import { SCHEMA_INDEX_DIRECTORY } from "./SchemaIdiomsRender.rules.ts"
-   *
-   * const folder = SCHEMA_INDEX_DIRECTORY
-   * const page = IdiomIndexFile.make({ file: "wire-number.md", entries: 1, content: "# Reference" })
-   *
-   * const task = Effect.gen(function* () {
-   *   const repo = yield* Repo
-   *   yield* writeSchemaIndexFiles(repo.root, [page])
-   *   return yield* repo.text(repo.join(repo.root, folder, page.file))
-   * })
-   * const result = await Effect.runPromise(inTree({}, task))
-   * result // => "# Reference"
-   * ```
-   */
-  (
-    repoRoot: string,
-    files: ReadonlyArray<IdiomIndexFile>
-  ): Effect.Effect<ReadonlyArray<IdiomIndexDrift>, RepoError, FileSystem.FileSystem | Path.Path>
-} = dual(
-  2,
-  (
-    repoRoot: string,
-    files: ReadonlyArray<IdiomIndexFile>
-  ): Effect.Effect<ReadonlyArray<IdiomIndexDrift>, RepoError, FileSystem.FileSystem | Path.Path> =>
-    writeIdiomIndexDirectory(schemaIndexDirectory(repoRoot), files)
-)
+export const writeSchemaIndexFiles: SchemaIndexStep = overSchemaIndex(writeIdiomIndexDirectory)
 
 /**
  * Read the committed slice a lookup topic names.

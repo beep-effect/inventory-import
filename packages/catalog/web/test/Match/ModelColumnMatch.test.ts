@@ -16,6 +16,7 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
+import * as Struct from "effect/Struct"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
@@ -46,9 +47,10 @@ import { makeApi } from "@inventory/client/Call.runtime"
 import { settle } from "@inventory/client/TestWorld"
 
 import { catalogClientWith } from "../support/catalog.ts"
-import { stage, textFile } from "../support/files.ts"
+import { textFile } from "../support/files.ts"
 import { modelWorld } from "../support/modelWorld.ts"
 import { memberOf, memberStart } from "../support/session.ts"
+import { stage } from "../support/stage.ts"
 
 const importId = ImportId.make("00000000-0000-4000-8000-000000000024")
 
@@ -77,7 +79,7 @@ describe("a model column match", () => {
           { field: "name", examples: ["Chair"] }
         ])
       )
-      assertNone(modelColumnMapping({ state: Open.make({ ...state, columns: "{" }), head, table }))
+      assertNone(modelColumnMapping({ state: Open.make(Struct.assign(state, { columns: "{" })), head, table }))
     })
   )
 

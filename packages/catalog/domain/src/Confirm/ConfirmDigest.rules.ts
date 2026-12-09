@@ -22,12 +22,11 @@ import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredI
 import { fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { categoryWords } from "@inventory/catalog-contract/values/Category.value"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
-import { Invariant } from "@inventory/kernel/Invariant"
+import { Invariant, ownValue } from "@inventory/kernel/Invariant"
 
 import { Digest } from "../Import/values/Digest.value.ts"
 import { ReviewedRow, RowOutcome } from "../Review/Review.rules.ts"
 import { $I } from "../internal/identity.ts"
-import { ownValue } from "../internal/ownValue.ts"
 import { ConfirmReplacement } from "./values/ConfirmReplacement.value.ts"
 
 const pictureStart = { row: RowId }

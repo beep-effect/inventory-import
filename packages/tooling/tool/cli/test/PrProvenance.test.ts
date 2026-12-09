@@ -7,6 +7,7 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import type { StampContext } from "../src/commands/Pr/Provenance.rules.ts"
 /**
@@ -80,7 +81,7 @@ const line: {
 } = dual(
   3,
   (fields: Partial<Parameters<typeof SessionFacts.make>[0]>, role: "Opened" | "Pushed", seconds: number): Session =>
-    Session.make({ ...facts(fields), role, stampedAt: at(seconds) })
+    Session.make(Struct.assign(facts(fields), { role, stampedAt: at(seconds) }))
 )
 
 describe("the visible footer", () => {

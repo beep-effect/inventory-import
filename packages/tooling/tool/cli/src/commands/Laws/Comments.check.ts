@@ -17,6 +17,8 @@
  *   sentence is refused too: it is a line of its own, which the law can check.
  * - `hazards:check`: a hazard in a function's body is a line `// hazard: <what can go wrong>`; on a declaration it is
  *   the **Gotchas** section of its doc block. Another spelling of the mark, or the mark outside a body, is refused.
+ *   Its safe fix writes a line comment in a body whose mark is the word `hazard`, in any case or separator, in the one
+ *   spelling (`hazardRewrites`); another word, a block and a mark outside a body are a person's to word.
  *
  * A prose `//` comment stays legal: no law judges prose. What each reads, and what it passes, is in the header of
  * `commentsCode.ts`. A law with no ledger reads none, so no branch can write one back in.
@@ -47,6 +49,7 @@ import { Repo } from "../../Repo.service.ts"
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { baseName, isDecisionFile, isNamed, slugOfFile } from "../Decisions/Decisions.rules.ts"
+import type { RewriteDraft } from "../Fix/Fix.schema.ts"
 import { GovernsLine, governsLines } from "./Comments.schema.ts"
 import { shapesLeftOut } from "./Shapes.check.ts"
 import { foundIn } from "./internal/budget.ts"
@@ -54,6 +57,7 @@ import {
   declarationAt,
   declaredNames,
   hazardOffsets,
+  hazardRewrites,
   inlinePointerOffsets,
   pathOffsets,
   pointersIn,
@@ -131,6 +135,9 @@ export const hazardsSpec: ListedSpec = {
   leavesHashedKit: true,
   offsets: dual(2, (program: Node, read: ListedSource): ReadonlyArray<number> =>
     hazardOffsets({ program, comments: read.comments })
+  ),
+  fix: dual(2, (program: Node, read: ListedSource): ReadonlyArray<RewriteDraft> =>
+    hazardRewrites({ program, comments: read.comments })
   ),
   exceptions: []
 }

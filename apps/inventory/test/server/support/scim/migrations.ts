@@ -10,10 +10,12 @@ import { expect } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as Formatter from "effect/Formatter"
 import { pipe } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as Order from "effect/Order"
 import type * as PlatformError from "effect/PlatformError"
+import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -50,7 +52,9 @@ class MigrationLinks extends S.Opaque<MigrationLinks, { readonly brand: unique s
 }
 const entityKey = (entry: S.JsonObject) =>
   A.join(
-    A.map([entry.entityType, entry.schema, entry.table, entry.name], (part) => String(part)),
+    A.map([entry.entityType, entry.schema, entry.table, entry.name], (part) =>
+      P.isString(part) ? part : Formatter.format(part)
+    ),
     "|"
   )
 // drizzle-kit ends some statements with a newline and the migration files do not, so both sides are trimmed.
@@ -74,7 +78,7 @@ export const applyTrialMigrations = Effect.fnUntraced(function* (
     Order.String
   )
   const empty: Record<string, unknown> = yield* Effect.promise(() => generateDrizzleJson({}))
-  const snapshots = MutableHashMap.make([origin, empty])
+  const snapshots = MutableHashMap.fromIterable<string, Record<string, unknown>>([[origin, empty]])
   const leaves = MutableHashMap.empty<string, ReadonlyArray<S.JsonObject>>()
   let latest = empty
   for (const folder of folders) {
@@ -83,6 +87,7 @@ export const applyTrialMigrations = Effect.fnUntraced(function* (
     const links = yield* MigrationLinks.FromJson.decodeEffect(text)
     expect(links.prevIds, `${folder} merges branches, which this check does not replay`).toHaveLength(1)
     const parentId = A.headNonEmpty(links.prevIds)
+    // A parent this replay has not seen is a broken migrations folder, not an error a caller handles.
     const previous = yield* snapshots.pipe(MutableHashMap.get(parentId), Effect.fromOption, Effect.orDie)
     const migration = yield* fs
       .readFileString(root + folder + "/migration.sql")
@@ -102,9 +107,11 @@ export const applyTrialMigrations = Effect.fnUntraced(function* (
   // Every branch has run, so the database holds what all their newest snapshots hold together.
   const merged = {
     ...latest,
-    ddl: A.dedupeWith(
-      A.flatten(leaves.pipe(MutableHashMap.values, A.fromIterable)),
-      (a, b) => entityKey(a) === entityKey(b)
+    ddl: leaves.pipe(
+      MutableHashMap.values,
+      A.fromIterable,
+      A.flatten,
+      A.dedupeWith((a, b) => entityKey(a) === entityKey(b))
     )
   }
   const declared = yield* Effect.promise(() => generateDrizzleJson({ ...schema, directoryLink }))

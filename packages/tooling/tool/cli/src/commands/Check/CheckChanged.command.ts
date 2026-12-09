@@ -15,10 +15,12 @@ import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { readLine } from "../../Text.schema.ts"
+import type { TurboCache } from "../Cache/TurboCache.service.ts"
 import { changedSince, workspacePackages } from "./CheckChange.task.ts"
 import { ChangedCheckInput, CheckPackage, TurboPackages, changedCheckPlan } from "./CheckChanged.schema.ts"
 import { lawTasks } from "./CheckLaws.command.ts"
 import { installChanged } from "./CheckProfile.schema.ts"
+import { coverRecording } from "./CheckRecorder.service.ts"
 import { checkRun } from "./CheckRunner.task.ts"
 import type { CheckRunFailed } from "./CheckSummary.schema.ts"
 import type { HostBudget } from "./HostBudget.service.ts"
@@ -34,7 +36,7 @@ export const checkChanged = Effect.fn("Check.changed")(function* (options: {
 }): Effect.fn.Return<
   void,
   RepoError | CheckRunFailed | PlatformError.PlatformError,
-  Repo | HostBudget | ChildProcessSpawner.ChildProcessSpawner
+  Repo | HostBudget | TurboCache | ChildProcessSpawner.ChildProcessSpawner
 > {
   const repo = yield* Repo
   const main = yield* repo.run("git", ["rev-parse", "--verify", "origin/main^{commit}"])
@@ -58,6 +60,7 @@ export const checkChanged = Effect.fn("Check.changed")(function* (options: {
     Effect.mapError((cause) => RepoError.make({ path: "turbo ls", message: cause.message }))
   )
   const changedFiles = yield* changedSince(base)
+  yield* coverRecording(changedFiles)
   const globalChange = installChanged(changedFiles)
   const rootTasks = yield* lawTasks()
   const workspaces = yield* workspacePackages()

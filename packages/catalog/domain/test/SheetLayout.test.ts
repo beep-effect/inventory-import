@@ -58,7 +58,7 @@ describe("numberText", () => {
     expect(numberText(12.5)).toBe("12.5")
     expect(numberText(450.00000000000006)).toBe("450")
     expect(numberText(1.005)).toBe("1.005")
-    expect(numberText(123456789012345678)).toBe("123456789012346000")
+    expect(numberText(123456789012345680)).toBe("123456789012346000")
     expect(numberText(0.0000001)).toBe("0.0000001")
     expect(numberText(-3)).toBe("-3")
     expect(numberText(-0)).toBe("0")

@@ -4,12 +4,12 @@
  * @packageDocumentation
  */
 
-import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
 
+import { evolveBy } from "../../internal/evolveBy.ts"
 import { $I } from "../../internal/identity.ts"
 import * as ImportState from "../Import.state.ts"
 import { Columns } from "../values/Columns.value.ts"
@@ -65,44 +65,7 @@ export class Event extends Domain.Event(
  *
  * @category combinators
  */
-export const evolve: {
-  /**
-   * Data-last. Set the other arguments before supplying the input.
-   *
-   * **Example** (Open a staged file)
-   *
-   * ```ts
-   * import { Event, evolve } from "@inventory/catalog-domain/Import/events/ImportStaged.event"
-   * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
-   *
-   * const before = ImportState.Unstaged.make({})
-   * const event = Event.make({organizationId: "org-1", fileName: "items.csv", rows: 2, columns: "{}", by: "ana"})
-   * const after = evolve(event)(before)
-   *
-   * after.status // => "Open"
-   * ImportState.guards.Open(after) && after.rows // => 2
-   * ```
-   */
-  (e: Event): (s: ImportState.State) => ImportState.State
-  /**
-   * Data-first. Pass the input before the other arguments.
-   *
-   * **Example** (Open a staged file)
-   *
-   * ```ts
-   * import { Event, evolve } from "@inventory/catalog-domain/Import/events/ImportStaged.event"
-   * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
-   *
-   * const before = ImportState.Unstaged.make({})
-   * const event = Event.make({organizationId: "org-1", fileName: "items.csv", rows: 2, columns: "{}", by: "ana"})
-   * const after = evolve(before, event)
-   *
-   * after.status // => "Open"
-   * ImportState.guards.Open(after) && after.rows // => 2
-   * ```
-   */
-  (s: ImportState.State, e: Event): ImportState.State
-} = dual(2, (_: ImportState.State, e: Event): ImportState.State => {
+export const evolve = evolveBy((_: ImportState.State, e: Event): ImportState.State => {
   const history = ConfirmPlanHistory.make({ accepted: "", fenced: "" })
   return ImportState.Open.make({
     organizationId: e.organizationId,

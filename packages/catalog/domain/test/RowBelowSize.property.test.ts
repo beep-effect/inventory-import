@@ -9,6 +9,7 @@ import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
@@ -79,9 +80,12 @@ it("keeps history at MOST_BELOW and cuts history past it", () => {
   expect(RowState.guards.Decided(deep)).toBe(true)
   if (RowState.guards.Decided(deep)) {
     const event = decided({ change: 4, by: "dana" })
-    const at = RowDecided.evolve(RowState.Decided.make({ ...deep, below: long, belowSize: long.length }), event)
+    const at = RowDecided.evolve(
+      RowState.Decided.make(Struct.assign(deep, { below: long, belowSize: long.length })),
+      event
+    )
     const past = RowDecided.evolve(
-      RowState.Decided.make({ ...deep, below: long + "x", belowSize: long.length + 1 }),
+      RowState.Decided.make(Struct.assign(deep, { below: long + "x", belowSize: long.length + 1 })),
       event
     )
     const kept = seal({ level: deep.under, below: long })

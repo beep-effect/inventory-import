@@ -22,6 +22,7 @@ import type { Workspace } from "../../Repo.service.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { emit, err, out } from "../../Report.schema.ts"
+import type { TurboCache } from "../Cache/TurboCache.service.ts"
 import { checkRun } from "../Check/CheckRunner.task.ts"
 import type { CheckRunFailed } from "../Check/CheckSummary.schema.ts"
 import type { HostBudget } from "../Check/HostBudget.service.ts"
@@ -304,7 +305,7 @@ export const documentationLaw = (law: DocLaw) =>
   }): Effect.fn.Return<
     void,
     CheckFailed | CheckRunFailed | RepoError,
-    Repo | HostBudget | Scope.Scope | ChildProcessSpawner.ChildProcessSpawner
+    Repo | HostBudget | TurboCache | Scope.Scope | ChildProcessSpawner.ChildProcessSpawner
   > {
     if (flags.local) {
       yield* Effect.flatMap(

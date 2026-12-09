@@ -17,6 +17,7 @@ import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
 import { Change, changeDecidedBy } from "@inventory/catalog-contract/Import/values/Change.value"
 import { ChangeRecord } from "@inventory/catalog-contract/Import/values/ChangeRecord.value"
@@ -32,6 +33,7 @@ import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredI
 import type { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { Activity } from "@inventory/kernel/Activity"
 import type { OrganizationId } from "@inventory/kernel/Ids"
+import { ownValue } from "@inventory/kernel/Invariant"
 
 import type { CatalogState } from "../Catalog.memory.ts"
 import type { MemConfirm, MemItem, MemOutcome, MemReplaced } from "../CatalogRows.memory.ts"
@@ -48,9 +50,8 @@ import type { TookBack } from "../Import/values/TookBack.value.ts"
 import { FlagsText } from "../values/FlagsText.value.ts"
 import { splitPartOf } from "../values/SplitPart.value.ts"
 import type { TwinParts } from "./memoryState.ts"
-import { inForce, sameDraft } from "./memoryState.ts"
+import { createdRowsOf, inForce, sameDraft } from "./memoryState.ts"
 import { commitStep, takeBackStep } from "./memorySteps.ts"
-import { ownValue } from "./ownValue.ts"
 
 const byMoment = Order.mapInput(DateTime.Order, (confirm: MemConfirm) => confirm.at)
 
@@ -298,14 +299,7 @@ export const memoryConfirms = ({
         importId: string
       ): Effect.fn.Return<ReadonlyArray<{ readonly rowNumber: number; readonly part: number }>> {
         const state = yield* Ref.get(ref)
-        return A.map(
-          A.filter(
-            state.outcomes,
-            (row) =>
-              row.organizationId === organizationId && row.importId === importId && OutcomeKind.is.Created(row.outcome)
-          ),
-          (row) => ({ rowNumber: row.rowNumber, part: row.part })
-        )
+        return createdRowsOf(state, organizationId, importId)
       })
     )
     return perform(organizationId, self)
@@ -457,8 +451,8 @@ export const memoryConfirms = ({
       })
       const draft = A.findFirst(state.drafts, sameDraft(org, write.draft))
       if (landed || O.isNone(draft)) return [false, state]
-      const said = Activity.make({ ...write.line, detail: draft.value.draft.fileName })
-      return [true, { ...state, activity: A.append(state.activity, said) }]
+      const said = Activity.make(Struct.assign(write.line, { detail: draft.value.draft.fileName }))
+      return [true, Struct.assign(state, { activity: A.append(state.activity, said) })]
     })
   })
   // As the D1 store: the failed confirm's line, under the press's id, in the organization.

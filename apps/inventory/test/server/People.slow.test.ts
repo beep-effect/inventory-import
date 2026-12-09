@@ -14,6 +14,7 @@ import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
@@ -120,7 +121,7 @@ layer(TypedApp)("people", (it) => {
         dana,
         Effect.flatMap((outcome) => outcome.pipe(Effect.fromResult, Effect.flip))
       )
-      expect({ ...refused, problem: Redacted.value(refused.problem) }).toMatchObject({
+      expect(Struct.assign(refused, { problem: Redacted.value(refused.problem) })).toMatchObject({
         kind: "AlreadyMember",
         problem: "Sam Okafor is already in Example Works (test) as an editor.",
         todo: "Change their role in the list instead."
@@ -132,7 +133,7 @@ layer(TypedApp)("people", (it) => {
         dana,
         Effect.flatMap((outcome) => outcome.pipe(Effect.fromResult, Effect.flip))
       )
-      expect({ ...unknown, problem: Redacted.value(unknown.problem) }).toMatchObject({
+      expect(Struct.assign(unknown, { problem: Redacted.value(unknown.problem) })).toMatchObject({
         kind: "NoAccount",
         problem: "Nobody has signed up with nobody@example.test yet.",
         todo: "Ask them to create an account, then add them here."

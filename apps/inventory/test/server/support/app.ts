@@ -89,10 +89,11 @@ import type { Member } from "@inventory/kernel/Member"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { CatalogStoresD1 } from "@inventory/model-app/CatalogHost"
 
+import worker from "../../../cloudflare.config.ts"
 import type { Api } from "../../../src/api/v1/Api.contract.ts"
 import { AddressLimit } from "../../../src/server/AddressLimit.service.ts"
 import { Handlers } from "../../../src/server/App.handlers.ts"
-import { McpItemSourceLive, makeApp, makeRoutes, servicesWith, toServe } from "../../../src/server/App.layer.ts"
+import { McpItemsFromImports, makeApp, makeRoutes, servicesWith, toServe } from "../../../src/server/App.layer.ts"
 import { ImportCommandsOverCatalog, ModelAllowanceOverUsage, Models } from "../../../src/server/Models.service.ts"
 import * as Observability from "../../../src/server/Observability.layer.ts"
 import { SameOriginLive } from "../../../src/server/SameOrigin.layer.ts"
@@ -103,9 +104,9 @@ const migrations = new URL("../../../migrations/", import.meta.url)
 // The two test organizations and their people: a seed, not a migration, so a production database starts empty.
 const organizations = new URL("../../../seeds/organizations.sql", import.meta.url)
 
-/** Settings as the tests see them: no AI key, the model id wrangler.jsonc sets, a sign-in secret, and quiet logs. */
+/** Settings as the tests see them: no AI key, the model id cloudflare.config.ts sets, a sign-in secret, and quiet logs. */
 export const testSettings = {
-  AI_MODEL: "anthropic/claude-haiku-5.5",
+  AI_MODEL: worker.worker.env.AI_MODEL.value,
   LOG_LEVEL: "Warn",
   BETTER_AUTH_SECRET: "a-test-secret-that-is-at-least-32-characters"
 } as const
@@ -284,6 +285,7 @@ const InMemoryStores = Layer.mergeAll(
  */
 const InMemoryStorage = Layer.mergeAll(
   InMemoryStores,
+  McpItemsFromImports.pipe(Layer.provide(InMemoryStores)),
   ImportCommandsOverCatalog.pipe(Layer.provide(Layer.merge(InMemoryStores, CatalogTwins))),
   AnswererOpenRouter,
   ModelAllowanceViaUsage
@@ -316,7 +318,6 @@ export const inMemoryAppLimited = <E, R>({
   const models = InMemoryModels.pipe(Layer.provide(access))
   return makeRoutes({ development: false, docs, identity: HeaderIdentity, limit }).pipe(
     Layer.provide(http),
-    Layer.provide(McpItemSourceLive.pipe(Layer.provide(InMemoryStores))),
     Layer.provide(InMemoryStorage.pipe(Layer.provide(Layer.mergeAll(access, ai, models)))),
     Layer.provide(models),
     Layer.provide(access),
@@ -340,6 +341,15 @@ export const inMemoryApp = <E, R>(options: {
   readonly settings: Record<string, string>
 }) => inMemoryAppLimited({ ...options, limit: AddressLimit.open })
 
+/** The handlers behind the middleware every test app puts in front of them, the same as the app's own. */
+const guardedHandlers = Handlers.pipe(
+  Layer.provideMerge(HeaderIdentity),
+  Layer.provideMerge(readerMiddleware({ development: false })),
+  Layer.provideMerge(SameOriginLive),
+  Layer.provideMerge(RequestValidationLive),
+  Layer.provideMerge(HttpApiMiddleware.layerProblemDetails({ includeDetails: true }))
+)
+
 /** The handlers and every middleware they declare, on in-memory storage, for `HttpApiTest.groups` (a typed client). */
 export const inMemoryHandlers = <E, R>({
   ai,
@@ -350,12 +360,7 @@ export const inMemoryHandlers = <E, R>({
 }) => {
   const access = InMemoryAccess(member)
   const models = InMemoryModels.pipe(Layer.provide(access))
-  return Handlers.pipe(
-    Layer.provideMerge(HeaderIdentity),
-    Layer.provideMerge(readerMiddleware({ development: false })),
-    Layer.provideMerge(SameOriginLive),
-    Layer.provideMerge(RequestValidationLive),
-    Layer.provideMerge(HttpApiMiddleware.layerProblemDetails({ includeDetails: true })),
+  return guardedHandlers.pipe(
     Layer.provide(InMemoryStorage.pipe(Layer.provide(Layer.mergeAll(access, ai, models)))),
     Layer.provideMerge(models),
     Layer.provideMerge(access),
@@ -402,12 +407,7 @@ const handlersOn = <E, R, ME, MR>({ ai, around, models }: HandlersOptions<E, R, 
     models,
     sessions: HeaderSessions.pipe(Layer.provide(directoryFollowing(() => MutableRef.get(acting))))
   })
-  return Handlers.pipe(
-    Layer.provideMerge(HeaderIdentity),
-    Layer.provideMerge(readerMiddleware({ development: false })),
-    Layer.provideMerge(SameOriginLive),
-    Layer.provideMerge(RequestValidationLive),
-    Layer.provideMerge(HttpApiMiddleware.layerProblemDetails({ includeDetails: true })),
+  return guardedHandlers.pipe(
     // The header identity looks up whoever `as` named last, in the real `member` table.
     Layer.provide(directoryFollowing(() => MutableRef.get(acting))),
     Layer.provideMerge(
@@ -599,10 +599,19 @@ export const loggedSince = (mark: number): Effect.Effect<string> =>
 /** A response's body as text: the platform's promise, taken in. */
 export const textOf = (response: Response): Effect.Effect<string> => Effect.promise(() => response.text())
 
+/** A body's text as JSON, or the text itself when it is not JSON. */
+const jsonOrText = (text: string): Effect.Effect<unknown> =>
+  UnknownValue.FromJson.decodeUnknownEffect(text).pipe(Effect.orElseSucceed(() => text))
+
 /** A response's body as JSON, or its text when it is not JSON. */
-export const jsonOf = (response: Response): Effect.Effect<unknown> =>
+export const jsonOf = (response: Response): Effect.Effect<unknown> => Effect.flatMap(textOf(response), jsonOrText)
+
+/** A response's body as text, and as JSON when it is JSON: its text when it is not, nothing when it is empty. */
+const answerOf = (response: Response): Effect.Effect<{ readonly text: string; readonly json: unknown }> =>
   Effect.flatMap(textOf(response), (text) =>
-    UnknownValue.FromJson.decodeUnknownEffect(text).pipe(Effect.orElseSucceed(() => text))
+    Str.isEmpty(text)
+      ? Effect.succeed({ text, json: undefined })
+      : Effect.map(jsonOrText(text), (json) => ({ text, json }))
   )
 
 /**
@@ -677,10 +686,7 @@ export const send = Effect.fn("test.send")(function* (options: {
       ...R.getSomes({ body })
     })
   )
-  const text = yield* textOf(response)
-  const json = Str.isEmpty(text)
-    ? undefined
-    : yield* UnknownValue.FromJson.decodeUnknownEffect(text).pipe(Effect.orElseSucceed(() => text))
+  const { text, json } = yield* answerOf(response)
   return { status: response.status, headers: response.headers, json, text }
 })
 
@@ -803,10 +809,7 @@ export const browser = (address: string) => {
           O.orElse(() => MutableRef.get(cookie))
         )
       )
-      const text = yield* textOf(response)
-      const json = Str.isEmpty(text)
-        ? undefined
-        : yield* UnknownValue.FromJson.decodeUnknownEffect(text).pipe(Effect.orElseSucceed(() => text))
+      const { json } = yield* answerOf(response)
       return { status: response.status, json, setCookie, headers: response.headers }
     })
   )

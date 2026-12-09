@@ -8,10 +8,10 @@ import { sql } from "drizzle-orm"
 import { check, foreignKey, index, integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core"
 
 import { member } from "@inventory/access-host/Member.table"
-import { organization } from "@inventory/access-host/Organization.table"
 
-import { importDraft } from "./ImportDraft.table.ts"
 import { catalogChecks } from "./internal/catalogChecks.ts"
+import { draftLinks } from "./internal/draftLinks.ts"
+import { confirmedColumns } from "./internal/sharedColumns.ts"
 
 /**
  * A legacy confirm and its counts, including the take-back when one has run.
@@ -23,10 +23,7 @@ export const importBatch = sqliteTable(
   {
     id: text("id").notNull(),
     organizationId: text("organizationId").notNull(),
-    importId: text("importId").notNull(),
-    confirmedById: text("confirmedById").notNull(),
-    confirmedByName: text("confirmedByName").notNull(),
-    confirmedAt: text("confirmedAt").notNull(),
+    ...confirmedColumns(),
     created: integer("created").notNull().default(0),
     updated: integer("updated").notNull().default(0),
     already: integer("already").notNull().default(0),
@@ -46,11 +43,7 @@ export const importBatch = sqliteTable(
     primaryKey({ columns: [t.organizationId, t.id] }),
     foreignKey({ columns: [t.organizationId, t.takenBackById], foreignColumns: [member.organizationId, member.id] }),
     foreignKey({ columns: [t.organizationId, t.confirmedById], foreignColumns: [member.organizationId, member.id] }),
-    foreignKey({
-      columns: [t.organizationId, t.importId],
-      foreignColumns: [importDraft.organizationId, importDraft.id]
-    }),
-    foreignKey({ columns: [t.organizationId], foreignColumns: [organization.id] }),
+    ...draftLinks(t),
     index("importBatch_takeBack").on(t.organizationId, t.takeBackId),
     index("importBatch_import").on(t.organizationId, t.importId, t.confirmedAt),
     check("importBatch_takeBackId_together", sql`(${t.takeBackId} IS NULL) = (${t.takenBackAt} IS NULL)`)

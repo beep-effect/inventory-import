@@ -60,7 +60,7 @@ export const diagnosticPath = ({
     longestFirst
   )
   const pattern = new RegExp(
-    /(^|[\s'"`(=,:\[]|file:\/\/)/.source +
+    /(^|[\s'"`(=,:[]|file:\/\/)/.source +
       "(" +
       A.join(A.map(alternatives, Regex.escape), "|") +
       ")" +

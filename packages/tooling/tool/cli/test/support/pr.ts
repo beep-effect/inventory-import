@@ -14,6 +14,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
+import * as Struct from "effect/Struct"
 
 import { RepoError } from "../../src/Cli.errors.ts"
 import type { BodyUpdate, GitHubShape, NewPullRequest } from "../../src/commands/Pr/GitHub.service.ts"
@@ -225,7 +226,7 @@ const standInGitHub = Effect.fn("test.standInGitHub")(function* (): Effect.fn.Re
     yield* Ref.update(writes, A.append({ number: update.number, body: update.body }))
     yield* Ref.update(
       prs,
-      A.map((pr) => (pr.number === update.number ? PullRequest.make({ ...pr, body: update.body }) : pr))
+      A.map((pr) => (pr.number === update.number ? PullRequest.make(Struct.assign(pr, { body: update.body })) : pr))
     )
   })
   return {

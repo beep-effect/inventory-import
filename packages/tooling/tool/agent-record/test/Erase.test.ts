@@ -12,6 +12,7 @@ import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { ErasedSession, EvidenceSender, Manifest, Segment, Tombstone } from "@beep/agent-record-model/Evidence"
 import { RunName } from "@beep/agent-record-model/Ingest"
@@ -124,7 +125,7 @@ describe("sender-scoped erase transaction", () => {
       const refused = yield* erase(target)
       assertFailure(refused, [sender, other])
       expect(objects).toBe(before)
-      const erased = yield* erase(ErasedSession.make({ ...target, sender }))
+      const erased = yield* erase(ErasedSession.make(Struct.assign(target, { sender })))
       assertSuccess(erased, undefined)
       expect(HashMap.has(objects, located(sender)(`segments/${unique}.seg`))).toBe(false)
       expect(HashMap.has(objects, located(sender)(`segments/${shared}.seg`))).toBe(true)
@@ -141,7 +142,7 @@ describe("sender-scoped erase transaction", () => {
         O.getOrElse(() => ""),
         Tombstone.FromJson.decodeEffect
       )
-      expect(receipt.erased).toEqual(ErasedSession.make({ ...target, sender }))
+      expect(receipt.erased).toEqual(ErasedSession.make(Struct.assign(target, { sender })))
       expect(receipt.objects).toBe(1)
       expect(receipt.by).toEqual(first.writer)
     })

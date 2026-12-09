@@ -12,8 +12,9 @@ They cover the import's seven commands (`src/Import/commands/<Tag>.command.ts`, 
 four (`src/Item/commands/<Tag>.command.ts`, against `test/Item.prove.test.ts`) and the four decisions
 (`src/Review/{DecideRow,UndoRowStep,DecideGroup,UndoGroup}.command.ts`, each with its decision's `decide`; six name
 a helper of a row's state in `src/Row/Row.state.ts`). A check that every `decide` opens with lives once, in
-`src/Import/Import.rejection.ts` (`requireOwnedImport`, `requireOpenImport`, `openImport`, `openSeenImport`) or
-`src/Review/Review.rejection.ts` (`requireRowOfImport`, `openRowReview`); its mutant is written there once for each
+`src/Import/Import.rejection.ts` (`requireOwnedImport`, `requireOpenImport`, `openImport`, `openSeenImport`),
+`src/Review/Review.rejection.ts` (`requireRowOfImport`, `openRowReview`) or `src/Item/Item.rejection.ts`
+(`requireItemEditor`, `openItem`); its mutant is written there once for each
 command that opens through it, under that command's key and proof. A change that moves code a mutant names moves the
 mutant with it: every run applies every mutant of the file to the package's text, the sample on each pull request
 (`mutants:sample`) included, and one that no longer applies fails the run unrun (on 2026-11-30, 26 did, and only the

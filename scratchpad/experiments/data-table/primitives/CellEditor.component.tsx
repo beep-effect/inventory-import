@@ -30,6 +30,7 @@ import { PropertyApiName } from "@beep/table-schema/Identifier"
 import { Button } from "@inventory/ui/components/button"
 import { Calendar } from "@inventory/ui/components/calendar"
 import { Command, CommandGroup, CommandItem, CommandList } from "@inventory/ui/components/command"
+import { formatFilterDate } from "@inventory/ui/components/data-table/data-table-utils"
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@inventory/ui/components/input-group"
 import { Popover, PopoverAnchor, PopoverContent } from "@inventory/ui/components/popover"
 import { Spinner } from "@inventory/ui/components/spinner"
@@ -47,7 +48,7 @@ import { conflictWords, editorWords, logWords } from "./EditWords.data.ts"
 import { GridScope } from "./GridFocus.atoms.ts"
 import { itemLine } from "./GridMove.rules.ts"
 import { gridMarks } from "./GridRegion.runtime.ts"
-import { dateOfDay, dayOfDate } from "./RangeFilter.rules.ts"
+import { dateOfDay } from "./RangeFilter.rules.ts"
 
 const editorMark = { "data-cell-editor": "" } as const
 
@@ -251,7 +252,7 @@ const BoxEditor = <Row,>(
                       onSelect={(date: Date | undefined) => {
                         O.map(O.fromUndefinedOr(date), (picked) => {
                           setCalendar(false)
-                          after(kit.confirm(cell, dayOfDate(picked), "Stay"))
+                          after(kit.confirm(cell, formatFilterDate(picked), "Stay"))
                         })
                       }}
                     />

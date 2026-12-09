@@ -34,6 +34,7 @@ import {
   jsDocSummary,
   normalizeTypeText
 } from "../src/commands/SchemaIdioms/SchemaIndexExtract.task.ts"
+import { failureMessage } from "./support/failures.ts"
 import { stubEffectManifest, writeStubEffect } from "./support/schemaStub.ts"
 
 const entryView = (entry: SchemaIndexEntry): string =>
@@ -42,12 +43,6 @@ const entryView = (entry: SchemaIndexEntry): string =>
     Check: (check) => `check ${check.name} on ${check.input}`,
     Combinator: (combinator) => `combinator ${combinator.name}`
   })
-
-const failureMessage = <A, R>(effect: Effect.Effect<A, { readonly message: string }, R>) =>
-  effect.pipe(
-    Effect.flip,
-    Effect.map((error) => error.message)
-  )
 
 const driftView = (drift: IdiomIndexDrift): string =>
   `${drift.file} ${IdiomIndexDriftChange.idiomIndexDriftWords(drift.change)}`

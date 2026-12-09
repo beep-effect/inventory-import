@@ -14,6 +14,7 @@ import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import type { ConditionKind, ConditionOperator, Join } from "@beep/table-schema/Condition"
 import {
@@ -33,7 +34,7 @@ import type { FilterInput } from "@beep/table-schema/Offers"
 import type { SortDirection } from "@beep/table-schema/Ordering"
 import { PropertyOrdering } from "@beep/table-schema/Ordering"
 import type { PropertyDefinition } from "@beep/table-schema/Property"
-import { PropertySelector, PropertyType } from "@beep/table-schema/Property"
+import { PropertyType } from "@beep/table-schema/Property"
 import { operandCodec, operandType } from "@beep/table-schema/PropertyBehavior"
 import type { RelativeRange } from "@beep/table-schema/RelativeRange"
 import { WithinRange } from "@beep/table-schema/RelativeRange"
@@ -44,6 +45,7 @@ import { getSomesStruct } from "@beep/utils/Option"
 import { daysOfInstantFilter, instantFilterOfDays } from "./DayOnInstant.rules.ts"
 import type { PropertyDescription } from "./Metadata.ts"
 import { sortable } from "./Order.rules.ts"
+import { filterPropertyName } from "./Readers.rules.ts"
 import type { ResolvedColumn } from "./Resolve.ts"
 
 type ObjectFilter = FilterModel.ObjectFilter
@@ -76,15 +78,17 @@ const withParts: {
       readonly within?: ReadonlyArray<WithinRange>
     }
   ): TableQuery =>
-    TableQuery.make({
-      ...query,
-      ...getSomesStruct({
-        where: O.fromNullishOr(parts.where),
-        orderBy: O.fromNullishOr(parts.orderBy),
-        search: O.fromNullishOr(parts.search),
-        within: O.fromNullishOr(parts.within)
-      })
-    })
+    TableQuery.make(
+      Struct.assign(
+        query,
+        getSomesStruct({
+          where: O.fromNullishOr(parts.where),
+          orderBy: O.fromNullishOr(parts.orderBy),
+          search: O.fromNullishOr(parts.search),
+          within: O.fromNullishOr(parts.within)
+        })
+      )
+    )
 )
 
 // -----------------------------------------------------------------------------
@@ -151,14 +155,11 @@ export const toFilter: (condition: Condition) => ObjectFilter = Condition.match(
     })
 })
 
-const byName = (filter: FilterModel.PropertyFilter): O.Option<PropertyApiName> =>
-  PropertySelector.matchOrElse(filter.property, { Property: ({ apiName }) => O.some(apiName) }, () => O.none())
-
 const one: {
   (operator: OneValueOperator, value: ScalarValue): (filter: FilterModel.PropertyFilter) => O.Option<Condition>
   (filter: FilterModel.PropertyFilter, operator: OneValueOperator, value: ScalarValue): O.Option<Condition>
 } = dual(3, (filter: FilterModel.PropertyFilter, operator: OneValueOperator, value: ScalarValue): O.Option<Condition> =>
-  O.map(byName(filter), (property) => Condition.cases.One.make({ property, operator, value }))
+  O.map(filterPropertyName(filter), (property) => Condition.cases.One.make({ property, operator, value }))
 )
 
 const several: {
@@ -179,7 +180,7 @@ const several: {
     values: ReadonlyArray<ScalarValue>
   ): O.Option<Condition> =>
     A.isReadonlyArrayNonEmpty(values)
-      ? O.map(byName(filter), (property) => Condition.cases.Several.make({ property, operator, values }))
+      ? O.map(filterPropertyName(filter), (property) => Condition.cases.Several.make({ property, operator, values }))
       : O.none()
 )
 
@@ -221,7 +222,7 @@ const containsAll: {
     least: number
   ): O.Option<{ readonly leaf: FilterModel.PropertyFilter; readonly values: A.NonEmptyReadonlyArray<ScalarValue> }> => {
     const leaves = A.filter(filters, isContains)
-    const named = A.flatMap(leaves, (leaf) => O.toArray(byName(leaf)))
+    const named = A.flatMap(leaves, (leaf) => O.toArray(filterPropertyName(leaf)))
     const names = A.dedupe(named)
     const values = A.map(leaves, (leaf) => leaf.value)
     return filters.length >= least &&
@@ -258,7 +259,7 @@ export const fromFilter: {
       Eq: (found) => one(found, "Is", found.value),
       Contains: (found) => several(found, "HasAnyOf", A.of(found.value)),
       IsNull: (found) =>
-        O.map(byName(found), (property) =>
+        O.map(filterPropertyName(found), (property) =>
           Condition.cases.None.make({ property, operator: found.value ? "IsNotSet" : "IsSet" })
         ),
       Or: (found) => O.flatMap(contained(found), ({ leaf, values }) => several(leaf, "HasAnyOf", values)),
@@ -280,7 +281,7 @@ export const fromFilter: {
               O.flatMap(({ low, high }) =>
                 isGte(low) && isLte(high)
                   ? pipe(
-                      O.zipWith(byName(low), byName(high), (from, to) => ({ from, to })),
+                      O.zipWith(filterPropertyName(low), filterPropertyName(high), (from, to) => ({ from, to })),
                       O.filter(({ from, to }) => from === to),
                       O.map(({ from: property }) =>
                         Condition.cases.Two.make({ property, operator: "Between", from: low.value, to: high.value })
@@ -420,7 +421,7 @@ const nothingChosen = FacetChoice.make({ values: [], blank: false })
 const isOn =
   (property: PropertyApiName) =>
   (filter: FilterModel.PropertyFilter): boolean =>
-    O.contains(byName(filter), property)
+    O.contains(filterPropertyName(filter), property)
 
 // The condition a quick facet writes, read back: an `In` of the values ticked, `IsNull` for "Not set" alone, or an
 // `Or` of the two. Any other shape on the property (a filter menu's "is none of") is not the facet's.

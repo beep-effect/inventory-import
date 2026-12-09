@@ -20,6 +20,7 @@ import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { RowPlace, hasKeep } from "@inventory/catalog-contract/Import/values/RowPlace.value"
@@ -206,22 +207,25 @@ export const applyPatch: {
   const d = O.match(before, { onNone: () => RowDecision.empty, onSome: identity })
   return Patch.match(patch, {
     Accept: ({ column }) =>
-      RowDecision.fromParts({
-        ...d,
-        reverted: without(d.reverted, column),
-        accepted: [...without(d.accepted, column), column]
-      }),
-    Edit: ({ column, value }) => RowDecision.fromParts({ ...d, edits: { ...d.edits, [column]: value } }),
-    LeaveOut: () => RowDecision.fromParts({ ...d, place: RowPlace.cases.LeftOut.make({ wasKept: hasKeep(d) }) }),
-    Keep: () => RowDecision.fromParts({ ...d, place: RowPlace.cases.Kept.make({}) }),
-    PutBack: () => RowDecision.fromParts({ ...d, place: putBack(d.place) }),
+      RowDecision.fromParts(
+        Struct.assign(d, {
+          reverted: without(d.reverted, column),
+          accepted: [...without(d.accepted, column), column]
+        })
+      ),
+    Edit: ({ column, value }) => RowDecision.fromParts(Struct.assign(d, { edits: { ...d.edits, [column]: value } })),
+    LeaveOut: () =>
+      RowDecision.fromParts(Struct.assign(d, { place: RowPlace.cases.LeftOut.make({ wasKept: hasKeep(d) }) })),
+    Keep: () => RowDecision.fromParts(Struct.assign(d, { place: RowPlace.cases.Kept.make({}) })),
+    PutBack: () => RowDecision.fromParts(Struct.assign(d, { place: putBack(d.place) })),
     Revert: ({ column }) =>
-      RowDecision.fromParts({
-        ...d,
-        reverted: [...without(d.reverted, column), column],
-        accepted: without(d.accepted, column)
-      }),
-    Stored: ({ choice }) => RowDecision.fromParts({ ...d, stored: StoredChoice.cases[choice].make({}) })
+      RowDecision.fromParts(
+        Struct.assign(d, {
+          reverted: [...without(d.reverted, column), column],
+          accepted: without(d.accepted, column)
+        })
+      ),
+    Stored: ({ choice }) => RowDecision.fromParts(Struct.assign(d, { stored: StoredChoice.cases[choice].make({}) }))
   })
 })
 

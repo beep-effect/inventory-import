@@ -9,7 +9,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertNone, assertSome } from "@effect/vitest/utils"
+import { assertFalse, assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -108,7 +108,7 @@ describe("every schema generates only valid values", () => {
       name,
       [Arbitrary.schema(schema)],
       ([value]) => {
-        expect(S.is(schema)(value)).toBe(true)
+        assertTrue(S.is(schema)(value))
       },
       runs
     )
@@ -459,7 +459,7 @@ describe("the table assistant request", () => {
 
   it("leaves the table's between operator out of the assistant vocabulary", () => {
     expect(FilterOperator.is("isBetween")).toBe(true)
-    expect(S.is(ViewOperator)("isBetween")).toBe(false)
+    assertFalse(S.is(ViewOperator)("isBetween"))
   })
 })
 
@@ -555,19 +555,22 @@ describe("the Items address", () => {
   )
 
   it.effect("reads an address with no search, as a client older than the search box writes it, as no search", () =>
-    params.decoding().succeedEffect(Struct.omit(address, ["search"]), ItemQueryParams.make({ ...asked, search: "" }))
+    params
+      .decoding()
+      .succeedEffect(Struct.omit(address, ["search"]), ItemQueryParams.make(Struct.assign(asked, { search: "" })))
   )
 
   it.effect("is written as the same address", () => params.encoding().succeedEffect(asked, address))
 
   it.effect("writes a filter with no name of its own without one", () =>
     params.encoding().succeedEffect(
-      ItemQueryParams.make({
-        ...asked,
-        filters: [
-          { id: "category", value: ["components"], variant: "select", operator: "inArray", filterId: undefined }
-        ]
-      }),
+      ItemQueryParams.make(
+        Struct.assign(asked, {
+          filters: [
+            { id: "category", value: ["components"], variant: "select", operator: "inArray", filterId: undefined }
+          ]
+        } as const)
+      ),
       { ...address, filters: '[{"id":"category","value":["components"],"variant":"select","operator":"inArray"}]' }
     )
   )

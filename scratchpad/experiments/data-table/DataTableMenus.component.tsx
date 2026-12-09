@@ -15,6 +15,7 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import type * as Atom from "effect/reactivity/Atom"
 
@@ -255,25 +256,28 @@ const FilterMenuRows = (props: { readonly table: MenuBinding }) => {
         O.match(A.head(columns), {
           onNone: () => undefined,
           onSome: (column) =>
-            setState((now) => ({
-              ...now,
-              made: now.made + 1,
-              rows: A.append(
-                now.rows,
-                rowOf(`row-${now.made}`, {
-                  property: PropertyApiName.make(column.id),
-                  operator: A.headNonEmpty(column.operators).value,
-                  texts: []
-                })
-              )
-            }))
+            setState((now) =>
+              Struct.assign(now, {
+                made: now.made + 1,
+                rows: A.append(
+                  now.rows,
+                  rowOf(`row-${now.made}`, {
+                    property: PropertyApiName.make(column.id),
+                    operator: A.headNonEmpty(column.operators).value,
+                    texts: []
+                  })
+                )
+              })
+            )
         })
       }
-      onChange={({ key, draft }) => setState((now) => ({ ...now, rows: replaceRow(now.rows, rowOf(key, draft)) }))}
-      onRemove={(key) => setState((now) => ({ ...now, rows: A.filter(now.rows, (row) => row.key !== key) }))}
-      onReorder={(rows) => setState((now) => ({ ...now, rows }))}
-      onJoin={(join) => setState((now) => ({ ...now, join }))}
-      onReset={() => setState((now) => ({ ...now, rows: [] }))}
+      onChange={({ key, draft }) =>
+        setState((now) => Struct.assign(now, { rows: replaceRow(now.rows, rowOf(key, draft)) }))
+      }
+      onRemove={(key) => setState((now) => Struct.assign(now, { rows: A.filter(now.rows, (row) => row.key !== key) }))}
+      onReorder={(rows) => setState((now) => Struct.assign(now, { rows }))}
+      onJoin={(join) => setState((now) => Struct.assign(now, { join }))}
+      onReset={() => setState((now) => Struct.assign(now, { rows: [] }))}
     />
   )
 }
@@ -302,10 +306,17 @@ const operand: {
   Result.getSuccess(operandOf(column, String(value)))
 )
 
-const RangeSlider = (props: { readonly table: MenuBinding; readonly column: MenuColumn }) => {
-  const query = useAtomValue(props.table.query)
-  const setQuery = useAtomSet(props.table.query)
-  const property = PropertyApiName.make(props.column.property.name)
+// The table's query as a range filter of one column reads and sets it, and the property the column holds.
+const useColumnQuery = (props: RangeProps) => ({
+  query: useAtomValue(props.table.query),
+  setQuery: useAtomSet(props.table.query),
+  property: PropertyApiName.make(props.column.property.name)
+})
+
+type RangeProps = { readonly table: MenuBinding; readonly column: MenuColumn }
+
+const RangeSlider = (props: RangeProps) => {
+  const { query, setQuery, property } = useColumnQuery(props)
   const bounds = boundsOf(useFacets(props.table), property).pipe(
     O.flatMap((facet) => O.flatMap(facet.min, (min) => O.map(facet.max, (max) => [Number(min), Number(max)] as const)))
   )
@@ -324,10 +335,8 @@ const RangeSlider = (props: { readonly table: MenuBinding; readonly column: Menu
   )
 }
 
-const RangeCalendar = (props: { readonly table: MenuBinding; readonly column: MenuColumn }) => {
-  const query = useAtomValue(props.table.query)
-  const setQuery = useAtomSet(props.table.query)
-  const property = PropertyApiName.make(props.column.property.name)
+const RangeCalendar = (props: RangeProps) => {
+  const { query, setQuery, property } = useColumnQuery(props)
   // A column of instants takes its days as the filter menu writes them there: from a day's start to the next's.
   const instants = holdsInstants(props.column)
   return (

@@ -12,6 +12,7 @@ import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
+import * as Struct from "effect/Struct"
 
 import {
   DefinedRoleRefused,
@@ -30,7 +31,7 @@ import { DisplayName, Sentence } from "@inventory/kernel/Text"
 
 import { AccessMemoryRef, AccessMemoryState, MemoryMembership } from "../AccessState.memory.ts"
 import { $I } from "../internal/identity.ts"
-import { grantBeforeBase, permissionsFitBase } from "./PluginPermission.rules.ts"
+import { grantBeforeBase, roleWithinBase } from "./PluginPermission.rules.ts"
 
 const missing = (reason: string) => GroupNotFound.make({ reason: Sentence.make(reason) })
 const refused = (reason: string) => DefinedRoleRefused.make({ reason: Sentence.make(reason) })
@@ -191,7 +192,9 @@ export class GroupStore extends Context.Service<GroupStore, GroupStoreShape>()($
       )
 
       const note = (line: Activity) =>
-        Ref.update(memberships, (state) => AccessMemoryState.make({ ...state, lines: A.append(state.lines, line) }))
+        Ref.update(memberships, (state) =>
+          AccessMemoryState.make(Struct.assign(state, { lines: A.append(state.lines, line) }))
+        )
 
       const listTeams: GroupStoreShape["listTeams"] = (organization) =>
         Ref.get(teams).pipe(Effect.map((rows) => A.map(A.filter(rows, inOrganization(organization)), teamOf)))
@@ -278,11 +281,7 @@ export class GroupStore extends Context.Service<GroupStore, GroupStoreShape>()($
       const defineRole: GroupStoreShape["defineRole"] = Effect.fnUntraced(function* (
         input: Parameters<GroupStoreShape["defineRole"]>[0]
       ): Effect.fn.Return<DefinedRole, DefinedRoleRefused | StorageUnavailable> {
-        if (!permissionsFitBase({ base: input.role.base, permissions: input.role.permissions })) {
-          return yield* refused(
-            `A ${input.role.base} role can only keep permissions that ${input.role.base} already has.`
-          )
-        }
+        yield* roleWithinBase(input.role)
         const saved = yield* Ref.modify(roles, (rows) => {
           const taken = A.some(
             rows,

@@ -11,6 +11,7 @@ import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import {
@@ -71,10 +72,10 @@ describe("team permissions", () => {
   })
 
   it("takes a team action away from an admin and ignores a permission the base does not have", () => {
-    const reduced = { ...adminPluginPermissions, team: ["create", "update"] as const }
+    const reduced = Struct.assign(adminPluginPermissions, { team: ["create", "update"] as const })
     expect(teamActionAllowed({ role: "admin", defined: O.some(reduced), action: "delete" })).toBe(false)
     expect(teamActionAllowed({ role: "admin", defined: O.some(reduced), action: "create" })).toBe(true)
-    const inflated = { ...adminPluginPermissions, team: ["create", "update", "delete"] as const }
+    const inflated = Struct.assign(adminPluginPermissions, { team: ["create", "update", "delete"] as const })
     expect(teamActionAllowed({ role: "editor", defined: O.some(inflated), action: "create" })).toBe(false)
   })
 })
@@ -128,7 +129,7 @@ layer(App)("teams and defined roles", (it) => {
           DefineRole.make({
             name: "floor-lead",
             base: "admin",
-            permissions: { ...adminPluginPermissions, team: ["create", "update"] }
+            permissions: Struct.assign(adminPluginPermissions, { team: ["create", "update"] as const })
           })
         )
       )

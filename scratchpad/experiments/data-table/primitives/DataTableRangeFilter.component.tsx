@@ -5,7 +5,6 @@
  * @packageDocumentation
  */
 
-import { useAtom, useAtomValue } from "@effect/atom-react"
 import { dual } from "effect/Function"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
@@ -16,12 +15,11 @@ import * as Str from "effect/String"
 import { cn } from "cn"
 import * as React from "react"
 
-import { boundsDraft, oneTimer } from "@inventory/ui/components/data-table/data-table-state"
 import { Input } from "@inventory/ui/components/input"
 
+import type { DraftChange } from "./BoundsDraft.hook.ts"
+import { useBoundsDraft } from "./BoundsDraft.hook.ts"
 import { getRangeFilterBounds, getValidRangeFilterBounds, unbounded } from "./RangeFilter.rules.ts"
-
-const INVALID_RING_DELAY_MS = 500
 
 /**
  * What {@link DataTableRangeFilter} takes.
@@ -58,22 +56,8 @@ export const DataTableRangeFilter = ({
   const endValue = getInputValue(value[1])
   // The boxes' drafts and the ring's delay are atoms of this filter's own; the delay is cleared when it leaves.
   const instance = React.useId()
-  const [{ drafts, showInvalid }, setBounds] = useAtom(boundsDraft(instance))
-  const invalidTimer = useAtomValue(oneTimer(instance))
-  const setDrafts = (next: readonly [string | null, string | null]) =>
-    setBounds((previous) => ({ ...previous, drafts: next }))
-  const setShowInvalid = (next: boolean) => setBounds((previous) => ({ ...previous, showInvalid: next }))
+  const { drafts, showInvalid, clearDrafts, changeDraft, onInvalidChange } = useBoundsDraft(instance)
   const [startInput, endInput] = getInputValues(drafts)
-
-  function onInvalidChange(isInvalid: boolean) {
-    invalidTimer.cancel()
-    if (!isInvalid) {
-      setShowInvalid(false)
-      return
-    }
-    if (showInvalid) return
-    invalidTimer.start(() => setShowInvalid(true), INVALID_RING_DELAY_MS)
-  }
 
   function getInputValues(nextDrafts: readonly [string | null, string | null]): [string, string] {
     return [
@@ -86,12 +70,8 @@ export const DataTableRangeFilter = ({
     onChange([P.isNumber(start) ? start.toString() : "", P.isNumber(end) ? end.toString() : ""])
   }
 
-  const onDraftChange: {
-    (value: string): (index: 0 | 1) => void
-    (index: 0 | 1, value: string): void
-  } = dual(2, (index: 0 | 1, value: string): void => {
-    const nextDrafts: [string | null, string | null] = index === 0 ? [value, drafts[1]] : [drafts[0], value]
-    setDrafts(nextDrafts)
+  const onDraftChange: DraftChange = dual(2, (index: 0 | 1, value: string): void => {
+    const nextDrafts = changeDraft(index, value)
 
     const nextBounds = getValidRangeFilterBounds(getInputValues(nextDrafts), unbounded)
     O.match(nextBounds, { onNone: () => undefined, onSome: onBoundsUpdate })
@@ -102,7 +82,7 @@ export const DataTableRangeFilter = ({
     if (P.isNull(drafts[0]) && P.isNull(drafts[1])) return
 
     onBoundsUpdate(getRangeFilterBounds([startInput, endInput], unbounded))
-    setDrafts([null, null])
+    clearDrafts()
     onInvalidChange(false)
   }
 

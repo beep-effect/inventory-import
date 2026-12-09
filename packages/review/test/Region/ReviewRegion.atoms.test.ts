@@ -15,7 +15,9 @@ import * as P from "effect/Predicate"
 import * as References from "effect/References"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
+import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
@@ -232,7 +234,7 @@ const press: {
       MutableRef.set(defaultPrevented, true)
     }
   }
-  for (const heard of [...page.keys]) heard(event)
+  for (const heard of A.copy(page.keys)) heard(event)
   return event.defaultPrevented
 })
 
@@ -435,19 +437,18 @@ const firstGroup = (at: ReturnType<typeof world>) => {
 }
 
 describe("the review region's atoms", () => {
-  it.effect("leaves frames and the key listener to the case that mounted them", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const at = yield* Effect.acquireRelease(
-          Effect.sync(() => attach(makeWorld(startWorld))),
-          (at) => at.dispose()
-        )
-        at.release.push(at.registry.mount(at.regionTable.keys))
-        requestAnimationFrame(() => expect.unreachable("a finished case's frame ran"))
-        expect(page.frames.length).toBeGreaterThan(0)
-        expect(page.keys).toHaveLength(1)
-      })
-    )
+  it.effect(
+    "leaves frames and the key listener to the case that mounted them",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const at = yield* Effect.acquireRelease(
+        Effect.sync(() => attach(makeWorld(startWorld))),
+        (at) => at.dispose()
+      )
+      at.release.push(at.registry.mount(at.regionTable.keys))
+      requestAnimationFrame(() => expect.unreachable("a finished case's frame ran"))
+      expect(page.frames.length).toBeGreaterThan(0)
+      expect(page.keys).toHaveLength(1)
+    }, Effect.scoped)
   )
 
   it("starts the next case with no queued frames or inherited key listener", () => {
@@ -761,30 +762,29 @@ describe("the review region's atoms", () => {
     expect(at.registry.get(at.region.opened)).toBe(opening)
   })
 
-  it.effect("selects the three layouts at the existing breakpoints", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const width = window.innerWidth
-        yield* Effect.addFinalizer(() =>
-          Effect.sync(() => {
-            window.innerWidth = width
-          })
+  it.effect(
+    "selects the three layouts at the existing breakpoints",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const width = window.innerWidth
+      yield* Effect.addFinalizer(() =>
+        Effect.sync(() => {
+          window.innerWidth = width
+        })
+      )
+      for (const [pixels, layout] of [
+        [1357, "Wide"],
+        [1356, "Medium"],
+        [1024, "Medium"],
+        [1023, "Narrow"]
+      ] as const) {
+        window.innerWidth = pixels
+        const registry = yield* Effect.acquireRelease(
+          Effect.sync(() => AtomRegistry.make()),
+          (registry) => Effect.sync(() => registry.dispose())
         )
-        for (const [pixels, layout] of [
-          [1357, "Wide"],
-          [1356, "Medium"],
-          [1024, "Medium"],
-          [1023, "Narrow"]
-        ] as const) {
-          window.innerWidth = pixels
-          const registry = yield* Effect.acquireRelease(
-            Effect.sync(() => AtomRegistry.make()),
-            (registry) => Effect.sync(() => registry.dispose())
-          )
-          expect(registry.get(regionLayout)).toBe(layout)
-        }
-      })
-    )
+        expect(registry.get(regionLayout)).toBe(layout)
+      }
+    }, Effect.scoped)
   )
 
   it("does nothing before its section is on the page either", () => {
@@ -892,7 +892,7 @@ describe("the review region's atoms", () => {
   it("keeps the view of every row a decision did not touch, where a kind cannot be settled here", () => {
     // One kind nothing on this screen can settle: the test of that is made once for the region and its table. Made
     // twice, each decision built every undecided row again and handed every row a new view.
-    const kinds = A.map(problemKinds, (kind) => (kind.id === "below" ? { ...kind, fixable: false } : kind))
+    const kinds = A.map(problemKinds, (kind) => (kind.id === "below" ? Struct.assign(kind, { fixable: false }) : kind))
     const at = onPage({ ...startWorld, kinds })
     const group = firstGroup(at)
     const before = at.registry.get(at.region.views)

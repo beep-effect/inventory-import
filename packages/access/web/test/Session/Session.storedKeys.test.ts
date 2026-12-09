@@ -27,6 +27,7 @@ import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as Tracer from "effect/Tracer"
 import * as HttpClientError from "effect/http/HttpClientError"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
@@ -72,6 +73,7 @@ import { beforeOwnSwitch } from "@inventory/client/Member.atoms"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
+import { StorageTwin } from "@inventory/ui/StorageTwin"
 
 import { makeRegistry } from "../Fixtures.ts"
 
@@ -113,6 +115,12 @@ vi.mock("@beep/better-auth/Client", () => ({
     signInUsername: () => Effect.void,
     requestCode: () => Effect.void,
     redeemCode: () => Effect.void,
+    requestVerification: () => Effect.void,
+    verifyEmail: () => Effect.void,
+    requestPasswordReset: () => Effect.void,
+    resetPassword: () => Effect.void,
+    requestEmailChange: () => Effect.void,
+    changeEmail: () => Effect.void,
     signIn: (credentials) =>
       Effect.suspend(() => {
         auth.calls.push("SignIn")
@@ -144,27 +152,14 @@ vi.mock("@inventory/client/Http.browser", () => ({
     })
 }))
 
-/** A storage that keeps what it is given in `kept`, as the browser's does. */
-const storageOf = (kept: Record<string, string>): Storage => ({
-  getItem: (key: string) => O.match(R.get(kept, key), { onNone: () => null, onSome: (value) => value }),
-  setItem: (key: string, value: string) => {
-    kept[key] = value
-  },
-  removeItem: (key: string) => {
-    delete kept[key]
-  },
-  key: (index: number) => O.match(A.get(R.keys(kept), index), { onNone: () => null, onSome: (key) => key }),
-  get length() {
-    return R.size(kept)
-  },
-  clear: () => undefined
-})
-
 /** A page whose browser keeps `shared` for every tab and `tab` for this one. */
 const openPage = (page: { readonly shared: Record<string, string>; readonly tab: Record<string, string> }) => {
   vi.stubGlobal(
     "window",
-    Object.assign(new EventTarget(), { localStorage: storageOf(page.shared), sessionStorage: storageOf(page.tab) })
+    Object.assign(new EventTarget(), {
+      localStorage: StorageTwin.storageOf(page.shared),
+      sessionStorage: StorageTwin.storageOf(page.tab)
+    })
   )
 }
 
@@ -611,7 +606,9 @@ it.effect(
 
 describe("a switch of organization locks until the session answers", () => {
   const north = OrganizationId.make("org_north")
-  const inNorth = Ready.make({ ...dana, actor: Member.make({ ...dana.actor, organizationId: north }) })
+  const inNorth = Ready.make(
+    Struct.assign(dana, { actor: Member.make(Struct.assign(dana.actor, { organizationId: north })) })
+  )
   /** A page signed in as Dana, with the switch's atoms mounted and Better Auth holding its answer. */
   const heldSwitch = Effect.fnUntraced(function* (): Effect.fn.Return<
     { readonly registry: AtomRegistry.AtomRegistry; readonly gate: Deferred.Deferred<void> },
@@ -815,7 +812,7 @@ it.live(
     openPage({ shared: {}, tab: {} })
     const { pending, registry } = yield* pendingSession()
     const name = DisplayName.make("Dána")
-    const answer = Ready.make({ ...dana, actor: Member.make({ ...dana.actor, name }) })
+    const answer = Ready.make(Struct.assign(dana, { actor: Member.make(Struct.assign(dana.actor, { name })) }))
     const json = yield* SessionState.FromJson.encodeEffect(answer)
     const encoder = new TextEncoder()
     const bytes = encoder.encode(json)
@@ -872,7 +869,9 @@ it.live(
     const answer = yield* Deferred.make<Response, HttpClientError.HttpClientError>()
     server.pending.push(answer)
     const chosen = OrganizationId.make("org_north")
-    const switched = Ready.make({ ...dana, actor: Member.make({ ...dana.actor, organizationId: chosen }) })
+    const switched = Ready.make(
+      Struct.assign(dana, { actor: Member.make(Struct.assign(dana.actor, { organizationId: chosen })) })
+    )
     const json = yield* SessionState.FromJson.encodeEffect(switched)
     yield* AtomRegistry.mount(registry, switchOrganization)
     registry.set(switchOrganization, chosen)

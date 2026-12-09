@@ -8,6 +8,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
@@ -25,6 +26,7 @@ import {
   layerOf,
   patternKey,
   place,
+  registeredKind,
   renamed
 } from "../src/commands/Laws/Kinds.schema.ts"
 
@@ -47,6 +49,29 @@ describe("the registry of kinds", () => {
     )
     expect(place({ file: "src/Items.screen.tsx", layer: "domain", ui: false })).toEqual(
       Placement.cases.WrongLayer.make({ ending: "screen", heldBy: ["web", "app"] })
+    )
+  })
+
+  it("reads the fixture kind only under a package's src/, so a test's or a scratchpad's fixtures keep no kind", () => {
+    const inSource = "packages/tooling/tool/app-map/src/Playwright.fixture.ts"
+    const elsewhere = [
+      "packages/client/test/Counting.fixture.ts",
+      "packages/client/test/support/Fetch.fixture.ts",
+      "packages/tooling/tool/app-map/test/fixtures/Browser.fixture.ts",
+      "scratchpad/experiments/data-table/test/table/Table.fixture.ts"
+    ]
+    assertSome(
+      O.map(registeredKind(inSource), (kind) => kind.sourceOnly),
+      true
+    )
+    expect(place({ file: inSource, layer: "tool", ui: false })).toEqual(Placement.cases.Held.make({}))
+    for (const file of elsewhere) assertNone(registeredKind(file))
+    expect(A.map(elsewhere, (file) => place({ file, layer: "tool", ui: false }))).toEqual(
+      A.map(elsewhere, () => Placement.cases.Unknown.make({ ending: "fixture" }))
+    )
+    assertSome(
+      O.map(registeredKind("packages/x/test/Item.view.ts"), (kind) => kind.sourceOnly),
+      false
     )
   })
 
