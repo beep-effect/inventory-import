@@ -1,7 +1,7 @@
 ---
 type: History
 title: "check-selection step 3c: a ledger law that judges one file at a time checks the changed files against main's ledger"
-description: The listed ledger laws gain a by-file mode inside ledger-laws:check, a change they cannot hold to one file runs them whole, and the both-ways comparison over 20 merges into main puts comment-paths and unrun-examples on the list; five laws stay whole because main already failed them.
+description: The listed ledger laws gain a by-file mode inside ledger-laws:check, a change they cannot hold to one file runs them whole, and the both-ways comparison over the latest 50 merges into main puts all seven on the list; their only differing verdicts came where main already failed the law, which Benjamin decided do not count.
 ---
 
 # Step 3c: a ledger law that judges one file at a time checks the changed files against main's ledger
@@ -28,9 +28,13 @@ against main in `LedgerLaw`.
   `block-files`, `module-folders`, `pattern-keys`, `unions`, report 03's class c) or have a shape of their own
   (`heldFindings` or their own code: `atom-names`, `component-names`, `event-props`, `props-types`, `or-die`,
   `unchecked`, `waits`, `words`, `diagnostics`, `fast-refresh`, `defaults`), and run whole.
-- **The list** (`ByFileLaw`, same file): the laws `ledger-laws:check` runs by file. The CLI's test
-  (`test/LawsByFile.test.ts`) refuses a law on it that is not a `FileLaw`, whose recorded comparison is missing, ran
-  by file on no merge, or has a differing verdict. Adding `readonly` to the list makes that test fail (tried, undone).
+- **The list** (`ByFileLaw`, same file): the laws `ledger-laws:check` runs by file. By Benjamin's two answers of
+  2026-12-09, [a difference counts only where main passed the law](../../../explorations/check-selection/decisions/2026-12-09-a-by-file-difference-counts-only-where-main-passed-the-law.md)
+  and [the comparison covers the latest fifty merges](../../../explorations/check-selection/decisions/2026-12-09-the-both-ways-comparison-covers-the-latest-fifty-merges.md),
+  the CLI's test (`test/LawsByFile.test.ts`) holds the list to exactly the `FileLaw`s whose recorded comparison
+  covers at least 50 merges, ran them by file at least once where main passed them before the merge, and found no
+  differing verdict there. A difference where main already failed the law is kept in the record and printed, and does
+  not count. Adding a law the record does not earn makes the test fail (tried with the 20-merge record, undone).
 - **When a law runs whole anyway** (`wholeReason`, `LawsByFile.rules.ts`): any changed path that is a part of its
   ledger or its marker, under the CLI's folder or a workspace the CLI imports however far, a `package.json` (it routes
   a file to a part of the ledger), a `.gitignore` (it decides what is listed), a `vendor.json` (the kit's hashed files)
@@ -48,39 +52,38 @@ against main in `LedgerLaw`.
 
 ## The comparison
 
-Run on tbk-worker, 2026-12-09, `bun run beep check by-file --last 20 --write`, alone on the machine: 20 merges from
-#1401 (`37d0671f1`) to #1406 (`889fb8b31`), about 90 minutes.
+Run on tbk-worker, 2026-12-09 and 10, `bun run beep check by-file --last 50 --write`, on the final code of this
+commit, alone but for one other session's law run in its last hour: 50 merges from #1352 (`3b0f939b8`) to #1406
+(`889fb8b31`), about four and a half hours. An earlier 20-merge run (#1401 to #1406) found the same pattern and is
+superseded by this one.
 
-| Law | Merges | Run by file | Main failed it before | Differing, main green before | Differing, main red before | On the list |
-| --- | --- | --- | --- | --- | --- | --- |
-| `comment-paths` | 20 | 9 | 0 | 0 | 0 | yes |
-| `unrun-examples` | 20 | 9 | 0 | 0 | 0 | yes |
-| `literal-aliases` | 20 | 9 | 13 | 0 | 7 | no |
-| `option-identity` | 20 | 9 | 4 | 0 | 2 | no |
-| `readonly` | 20 | 9 | 13 | 0 | 7 | no |
-| `test-asserts` | 20 | 9 | 14 | 0 | 7 | no |
-| `test-bodies` | 20 | 9 | 5 | 0 | 2 | no |
+| Law | Merges | Run by file | Of those, main passing before | Main failed it before | Differing, main passing | Differing, main failing already | On the list |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `comment-paths` | 50 | 24 | 24 | 2 | 0 | 0 | yes |
+| `literal-aliases` | 50 | 24 | 15 | 22 | 0 | 9 | yes |
+| `option-identity` | 50 | 24 | 22 | 4 | 0 | 2 | yes |
+| `readonly` | 50 | 24 | 15 | 22 | 0 | 9 | yes |
+| `test-asserts` | 50 | 24 | 15 | 23 | 0 | 9 | yes |
+| `test-bodies` | 50 | 24 | 20 | 14 | 0 | 4 | yes |
+| `unrun-examples` | 50 | 24 | 24 | 0 | 0 | 0 | yes |
 
-- **11 of the 20 merges ran every law whole** in the by-file mode, by the rules above: 8 changed the CLI's folder
-  (#1401, #1376, #1385, #1391, #1410, #1387, #1389, #1406; #1387 by its `ledgers/provenance.json` alone), one a
-  `package.json` (#1396), two `bun.lock` (#1392, #1411). Their verdicts are the whole run's twice
-  and agree by construction.
-- **9 ran by file**: #1394, #1395, #1397, #1404, #1407, #1408, #1409, #1398, #1399. The seven laws took 1.5 to 2.6 s
-  between them by file, against 93 to 99 s whole.
-- **Every differing verdict is whole Failed, by file Passed, on a merge whose first parent failed the law whole
-  already.** Main is red for these laws since the admin drain: for example `readonly` and `test-bodies` refuse
-  `packages/access/host/test/OrganizationKeys.slow.test.ts`, which #1399 did not touch. The whole run judges the tree;
-  the by-file run judges what the merge changed. On no merge whose main passed a law did the two differ.
-- **The list holds the strict count**: a law with any differing verdict, on a green main or a red one, stays whole
-  until a recorded comparison has none. Whether a difference on a red main should count is Benjamin's (below); the
-  record keeps both counts, so answering changes one line of the test and the list, not the comparison.
+- **26 of the 50 merges ran every law whole** in the by-file mode, by the rules above: each touched the CLI's folder or
+  a workspace it imports, a `package.json`, or `bun.lock`. Their two verdicts are the same whole run twice.
+- **24 ran by file.** The seven laws took between 1.7 and 8.6 s between them by file, against 132 to 288 s whole (the
+  longest whole runs shared the machine with another session's laws).
+- **Every differing verdict is whole Failed, by file Passed, on a merge whose first parent already failed the law
+  whole**: #1356, #1366, #1397, #1398, #1399, #1404, #1407, #1408 and #1409. The whole run refuses files the merge did
+  not touch, for example `packages/access/host/test/OrganizationKeys.slow.test.ts` for `readonly` and `test-bodies` at
+  #1399; the by-file run judges what the merge changed. On no merge whose main passed a law did the two differ.
+- **No law with a by-file mode stays whole.** Each ran by file at least 15 times on a main that passed it. The other
+  eighteen ledger laws have no by-file mode and run whole, as listed above.
+- **A red main is found only by a whole run.** Once these laws run by file, a change that adds nothing wrong passes
+  while main fails the law on other files. Until step 1's nightly run exists, nothing runs them whole on a schedule:
+  `bun run beep check ledger-laws --mode whole` has to be asked for.
 
 ## Not checked
 
 - The by-file mode in CI: nothing was pushed. On a pull request's run the base is the merge base with `origin/main`;
   a shallow checkout reads no base and runs every law whole.
-- A whole run on a schedule (the nightly run of step 1, not built) is what finds a red main once laws run by file;
-  until it exists, `--mode whole` must be asked for.
 - `check:changed` and the pre-push hook still run `ledger-laws:check` as turbo does, now in `chosen` mode; their
   time was not measured (step 5).
-- 20 merges is the span this lane chose to run; whether it is enough proof is asked below.

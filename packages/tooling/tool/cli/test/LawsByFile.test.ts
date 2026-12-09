@@ -11,6 +11,7 @@ import { describe, expect, it, layer } from "@effect/vitest"
 import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { pipe } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -22,17 +23,13 @@ import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { touchedSince } from "../src/commands/Check/CheckChange.task.ts"
 import { wholeReason } from "../src/commands/Check/LawsByFile.rules.ts"
-import {
-  ByFileLaw,
-  FileLaw,
-  LawComparison,
-  LawComparisons,
-  lawComparisonsFile
-} from "../src/commands/Check/LawsByFile.schema.ts"
-import { LedgerLaw } from "../src/commands/Check/LedgerLaws.schema.ts"
+import { ByFileLaw, FileLaw, LawComparisons, lawComparisonsFile } from "../src/commands/Check/LawsByFile.schema.ts"
 import { optionIdentitySpec } from "../src/commands/Laws/LoopLaws.check.ts"
 import { ListedFinding, listedLaw, listedLawByFile } from "../src/commands/Laws/internal/listed.ts"
 import { committed, inTree, json, onMain } from "./support/tree.ts"
+
+/** How many merges a law's comparison covers before it may join the list. */
+const mergesOfProof = 50
 
 const here = Repo.layer().pipe(Layer.provide(Digest.layerWebCrypto), Layer.provide(NodeServices.layer))
 
@@ -155,7 +152,7 @@ describe("a change a law cannot hold to one file", () => {
 
 layer(here)("the list of laws run by file", (it) => {
   it.effect(
-    "names only laws with a by-file mode whose recorded comparison found no differing verdict",
+    "names exactly the laws whose comparison over 50 merges ran them by file on a passing main, with no differing verdict there",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError, Repo> {
       const repo = yield* Repo
       const text = yield* repo.text(repo.join(repo.root, lawComparisonsFile))
@@ -167,36 +164,20 @@ layer(here)("the list of laws run by file", (it) => {
           Order.String
         )
       ).toEqual(A.sort(FileLaw.literals, Order.String))
-      A.forEach(ByFileLaw.literals, (law) => {
-        expect(A.contains(FileLaw.literals, law)).toBe(true)
-        expect(A.contains(LedgerLaw.literals, law)).toBe(true)
-        const comparison = A.findFirst(recorded, (one) => one.law === law)
-        // A law on the list with no recorded comparison is refused as one with a differing verdict.
-        const found = O.getOrElse(comparison, () =>
-          LawComparison.make({
-            law,
-            from: "",
-            to: "",
-            changes: 0,
-            byFile: 0,
-            redBefore: 0,
-            differed: ["none recorded"],
-            differedOnRed: []
-          })
-        )
-        // Run by file on at least one merge, and not one verdict that differs, on a green main or a red one.
-        expect({
-          law,
-          ranByFile: found.byFile > 0,
-          differed: found.differed,
-          differedOnRed: found.differedOnRed
-        }).toEqual({
-          law,
-          ranByFile: true,
-          differed: [],
-          differedOnRed: []
-        })
-      })
+      // A law joins on a comparison over the latest 50 merges that ran it by file while main passed it, with no
+      // verdict that differs there; a difference where main already failed the law does not count.
+      const earned = pipe(
+        recorded,
+        A.filter(
+          (comparison) =>
+            comparison.changes >= mergesOfProof &&
+            comparison.byFileOnGreen > 0 &&
+            A.isReadonlyArrayEmpty(comparison.differed)
+        ),
+        A.map((comparison) => comparison.law),
+        A.sort(Order.String)
+      )
+      expect(A.sort(ByFileLaw.literals, Order.String)).toEqual(earned)
     })
   )
 })

@@ -379,6 +379,7 @@ export const compareByFile = Effect.fn("LawsByFile.compareByFile")(function* (in
       changes: A.length(mine),
       byFile: A.length(A.filter(mine, ({ pair }) => LawRun.guards.ByFile(pair.byFile.ran))),
       redBefore: A.length(A.filter(mine, ({ pair }) => redBefore(pair))),
+      byFileOnGreen: A.length(A.filter(mine, ({ pair }) => LawRun.guards.ByFile(pair.byFile.ran) && !redBefore(pair))),
       differed: names((pair) => differs(pair) && !redBefore(pair)),
       differedOnRed: names((pair) => differs(pair) && redBefore(pair))
     })
@@ -387,7 +388,7 @@ export const compareByFile = Effect.fn("LawsByFile.compareByFile")(function* (in
     comparisons,
     (comparison) =>
       Console.log(
-        `${comparison.law}: ${comparison.changes} merges from ${comparison.from} to ${comparison.to}, ${comparison.byFile} run by file, main failed it before ${comparison.redBefore}; differing ${A.length(comparison.differed)} where main passed it${listOf(comparison.differed)}, ${A.length(comparison.differedOnRed)} where main failed it already${listOf(comparison.differedOnRed)}`
+        `${comparison.law}: ${comparison.changes} merges from ${comparison.from} to ${comparison.to}, ${comparison.byFile} run by file (${comparison.byFileOnGreen} where main passed it), main failed it before ${comparison.redBefore}; differing ${A.length(comparison.differed)} where main passed it${listOf(comparison.differed)}, ${A.length(comparison.differedOnRed)} where main failed it already${listOf(comparison.differedOnRed)}`
       ),
     { concurrency: 1, discard: true }
   )

@@ -261,8 +261,10 @@ export const checkByFileCommand = Command.make(
   "by-file",
   {
     last: Flag.Int("last").pipe(
-      Flag.withDescription("How many of the latest merges of pull requests into main to compare"),
-      Flag.withDefault(20)
+      Flag.withDescription(
+        "How many of the latest merges of pull requests into main to compare; a law joins the list on 50"
+      ),
+      Flag.withDefault(50)
     ),
     write: Flag.Boolean("write").pipe(
       Flag.withDescription("Keep each law's counts in packages/tooling/tool/cli/by-file-comparisons.json"),
@@ -279,9 +281,9 @@ export const checkByFileCommand = Command.make(
     "Run each ledger law that has a by-file mode both ways on recent merges into main, and count differing verdicts"
   ),
   Command.withDescription(
-    "The both-ways comparison a law passes before it is run by file: each of the latest merges of pull requests into main is checked out in a tree of its own (`.scratch/by-file/tree`, taken off at the end), and today's CLI runs `check ledger-laws` there twice, whole and by file, against the merge's first parent as main (`LEDGER_BASE`). One line a merge says how many laws ran by file and any verdict that differs; then each law's count. With `--write` the counts are kept in `packages/tooling/tool/cli/by-file-comparisons.json`, which the CLI's test holds `ByFileLaw` to: a law joins it only with a recorded count of 0. Heavy: two runs of the laws for each merge."
+    "The both-ways comparison a law passes before it is run by file: each of the latest merges of pull requests into main is checked out in a tree of its own (`.scratch/by-file/tree`, taken off at the end), and today's CLI runs `check ledger-laws` there twice, whole and by file, against the merge's first parent as main (`LEDGER_BASE`). One line a merge says how many laws ran by file and any verdict that differs; then each law's count. With `--write` the counts are kept in `packages/tooling/tool/cli/by-file-comparisons.json`, which the CLI's test holds `ByFileLaw` to: a law joins it on the latest 50 merges, run by file at least once where main passed it before the merge and with no verdict that differs there; a difference where main already failed the law is kept and does not count. Heavy: two runs of the laws for each merge, about four hours for 50 on the workstation guest."
   ),
-  example({ words: "--last 20 --write", does: "Compares the 20 latest merges and keeps the counts" })
+  example({ words: "--write", does: "Compares the 50 latest merges and keeps the counts" })
 )
 /**
  * Runs every package task of `check:ci` and no root law; accepts turbo's flags after `--`.

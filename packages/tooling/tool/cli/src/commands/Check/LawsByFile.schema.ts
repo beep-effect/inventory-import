@@ -1,7 +1,8 @@
 /**
  * The ledger laws that judge one file at a time, and how one is run on a change: by file, the changed files against
- * main's ledger, or whole. A law is run by file only once the both-ways comparison over merged history
- * (`bun run beep check by-file`) found no change on which its two verdicts differ; the comparison's result is kept
+ * main's ledger, or whole. A law is run by file only once the both-ways comparison over the latest 50 merges into main
+ * (`bun run beep check by-file`) ran it by file on a main that passed it and found no such merge on which its two
+ * verdicts differ; a difference where main already failed the law does not count. The comparison's result is kept
  * beside the list (`by-file-comparisons.json`), and a test holds the one to the other.
  *
  * @packageDocumentation
@@ -60,15 +61,22 @@ export declare namespace FileLaw {
  * **Details**
  *
  * A ledger law that `bun run beep check ledger-laws` runs by file on a change: the changed files against main's
- * ledger. Each is a `FileLaw` whose both-ways comparison over merged history is recorded with no differing verdict,
- * on a main that passed it or one that failed it already; the CLI's test of this list refuses one that is not.
+ * ledger. Exactly the `FileLaw`s whose recorded comparison ran them by file at least once on a main that passed them,
+ * with no differing verdict there (`differed` empty); a difference where main already failed the law
+ * (`differedOnRed`) is kept in the record and does not count. The CLI's test holds the list to the record.
  *
  * @category models
  */
 // literal-case: the names of commands typed on the command line (`bun run beep laws readonly`)
-export const ByFileLaw = LiteralKit(["comment-paths", "unrun-examples"]).pipe(
-  $I.annotate("ByFileLaw", { description: "A ledger law run by file" })
-)
+export const ByFileLaw = LiteralKit([
+  "comment-paths",
+  "literal-aliases",
+  "option-identity",
+  "readonly",
+  "test-asserts",
+  "test-bodies",
+  "unrun-examples"
+]).pipe($I.annotate("ByFileLaw", { description: "A ledger law run by file" }))
 
 export type ByFileLaw = typeof ByFileLaw.Type
 
@@ -78,7 +86,14 @@ export declare namespace ByFileLaw {
    *
    * @category models
    */
-  export type Encoded = "comment-paths" | "unrun-examples"
+  export type Encoded =
+    | "comment-paths"
+    | "literal-aliases"
+    | "option-identity"
+    | "readonly"
+    | "test-asserts"
+    | "test-bodies"
+    | "unrun-examples"
 }
 
 /**
@@ -150,7 +165,8 @@ export declare namespace LawRun {
  *
  * What `bun run beep check by-file --write` found for one law: the merges compared, from the oldest to the newest,
  * how many there were, on how many the law really ran by file (on the others its by-file run fell back to the whole
- * run), on how many main already failed it whole before the merge, and the merges on which the two verdicts differed,
+ * run), on how many main already failed it whole before the merge, on how many it ran by file while main passed it,
+ * and the merges on which the two verdicts differed,
  * apart by whether main passed the law before the merge (`differed`) or already failed it (`differedOnRed`): there the
  * whole run fails on files the merge did not touch, which the by-file run does not read.
  *
@@ -164,6 +180,9 @@ export class LawComparison extends S.Class<LawComparison, { readonly brand: uniq
     changes: S.Int.pipe(S.annotateKey({ description: "How many merges were compared" })),
     byFile: S.Int.pipe(S.annotateKey({ description: "On how many the law ran by file, not whole" })),
     redBefore: S.Int.pipe(S.annotateKey({ description: "On how many main failed the law whole before the merge" })),
+    byFileOnGreen: S.Int.pipe(
+      S.annotateKey({ description: "On how many the law ran by file while main passed it before the merge" })
+    ),
     differed: S.Array(S.String).pipe(
       S.annotateKey({ description: "The merges on which the two verdicts differed, main passing the law before" })
     ),
@@ -187,6 +206,7 @@ export declare namespace LawComparison {
     readonly changes: number
     readonly byFile: number
     readonly redBefore: number
+    readonly byFileOnGreen: number
     readonly differed: ReadonlyArray<string>
     readonly differedOnRed: ReadonlyArray<string>
   }
