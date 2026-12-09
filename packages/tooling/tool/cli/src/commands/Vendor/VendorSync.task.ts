@@ -32,6 +32,7 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -48,7 +49,7 @@ import { readLine } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { readImports } from "../Laws/internal/importsCode.ts"
 import type { VendorFile } from "./Vendor.schema.ts"
-import { ExportsOnly, VendorRecord } from "./Vendor.schema.ts"
+import { ExportsOnly, SourcePatch, VendorRecord } from "./Vendor.schema.ts"
 import type { KitPackage } from "./VendorSubset.data.ts"
 import {
   RewriteTarget,
@@ -861,15 +862,14 @@ ${A.join(ownLines, "")}- Licensed under MIT, as the package's own LICENSE file i
         Effect.fnUntraced(function* (file): Effect.fn.Return<VendorFile.Encoded, RepoError> {
           const source = yield* show(`${pkg.dir}/${file}`)
           const patches = A.filter(sourcePatches, (patch) => patch.pkg === pkg.name && patch.file === file)
-          const original = decoder.decode(source)
-          const gone = A.findFirst(patches, (patch) => !Str.includes(patch.from)(original))
-          if (O.isSome(gone)) {
+          // The patches apply in order, each to the text the one before it left.
+          const patched = SourcePatch.applyAll(decoder.decode(source), patches)
+          if (Result.isFailure(patched)) {
             return yield* stop(
               `${pkg.name} ${file}: the text a patch replaces is gone upstream; remove or update the patch`
             )
           }
-          // The patches apply in order, each to the text the one before it left.
-          const text = A.reduce(patches, original, (so, patch) => Str.replace(patch.from, patch.to)(so))
+          const text = patched.success
           const body = encoder.encode(text)
           const lead = encoder.encode(header(pkg.dir, file, A.isReadonlyArrayNonEmpty(patches)))
           const whole = new Uint8Array(lead.length + body.length)
@@ -924,13 +924,13 @@ ${A.join(ownLines, "")}- Licensed under MIT, as the package's own LICENSE file i
           }
           // A test's patches apply to the text its rewrites left, in order, as a source file's do.
           const patches = A.filter(sourcePatches, (patch) => patch.pkg === pkg.name && patch.file === file)
-          const gone = A.findFirst(patches, (patch) => !Str.includes(patch.from)(rewritten.body))
-          if (O.isSome(gone)) {
+          const patched = SourcePatch.applyAll(rewritten.body, patches)
+          if (Result.isFailure(patched)) {
             return yield* stop(
               `${pkg.name} ${file}: the text a patch replaces is gone upstream; remove or update the patch`
             )
           }
-          const body = A.reduce(patches, rewritten.body, (so, patch) => Str.replace(patch.from, patch.to)(so))
+          const body = patched.success
           yield* repo.write(repo.join(target, file), header(pkg.dir, file, A.isReadonlyArrayNonEmpty(patches)) + body)
           const sourceSha256 = yield* repo.sha256(source)
           const sha256 = yield* repo.sha256(encoder.encode(body))

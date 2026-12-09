@@ -578,14 +578,20 @@ export const installCaptureSocket = Effect.fn("Map.installCaptureSocket")(functi
 
   // Capture answers every page request from Node, so a page of a loopback or private target has no address of its own
   // and Chrome's local network checks would block the socket it opens to its own host. Only the target's hosts get
-  // the permission; every socket still meets this route.
+  // the permission; every socket still meets this route. Chrome grants it to a secure origin only, so an `http://`
+  // origin on a host that is not loopback is refused, and a page there could not be given it anyway: that refusal is
+  // let go, a refusal for an `https://` origin is not.
   yield* Effect.forEach(
     A.flatMap(target.hosts, (host) => A.map(["http://", "https://"], (scheme) => scheme + host)),
-    (origin) =>
-      Effect.tryPromise({
+    (origin) => {
+      const grant = Effect.tryPromise({
         try: () => context.grantPermissions(["local-network-access"], { origin }),
         catch: () => "Could not let the target's pages reach their own host's sockets."
-      }),
+      })
+      return Str.startsWith(origin, "https://")
+        ? grant
+        : Effect.ignore(grant, { log: "Debug", message: "An insecure origin cannot be given local network access" })
+    },
     { discard: true, concurrency: "unbounded" }
   )
   yield* routeWebSockets({

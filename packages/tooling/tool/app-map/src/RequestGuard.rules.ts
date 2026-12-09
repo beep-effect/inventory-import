@@ -376,6 +376,8 @@ const judgeEndpoint = (ctx: RequestContext): Decision => {
   const type = requestMediaType(ctx)
   if (type === undefined) return refuse("Request override")
   if (!graphqlPath(ctx)) return judgeHttp({ ctx, type })
+  // A browser asks with a bodiless `OPTIONS` before a cross-origin post; it carries no operation, as on any endpoint.
+  if (req.method === "OPTIONS" && req.body === undefined && !req.socket) return pass
   if (schema === undefined) return refuse("GraphQL schema unavailable")
   return judgeGraphql({
     ctx: {

@@ -82,6 +82,7 @@
     "pattern-keys:check": "bun src/bin.main.ts laws pattern-keys",
     "plural-helpers:check": "bun src/bin.main.ts laws plural-helpers",
     "private-paths:check": "bun src/bin.main.ts laws private-paths",
+    "process-exits:check": "bun src/bin.main.ts laws process-exits",
     "promises:check": "bun src/bin.main.ts laws promises",
     "props-types:check": "bun src/bin.main.ts laws props-types",
     "provenance:check": "bun src/bin.main.ts laws provenance",
@@ -133,6 +134,7 @@
     "@beep/identity": "workspace:*",
     "@beep/observability": "workspace:*",
     "@beep/schema": "workspace:*",
+    "@commitlint/parse": "21.3.0",
     "@effect/platform-bun": "catalog:",
     "@effect/platform-node": "catalog:",
     "commonmark": "0.31.2",
@@ -145,13 +147,13 @@
     "yaml": "^2.9.1"
   },
   "devDependencies": {
-    "@alchemy.run/domain": "2.0.0-beta.88-bd9d55b",
+    "@alchemy.run/domain": "2.0.0-beta.88-62821d8",
     "@beep/test-throw": "workspace:*",
     "@effect/vitest": "catalog:",
     "@types/commonmark": "0.27.10",
     "@types/node": "catalog:",
     "@types/pako": "2.0.4",
-    "alchemy": "2.0.0-beta.88-bd9d55b",
+    "alchemy": "2.0.0-beta.88-62821d8",
     "vitest": "catalog:"
   },
   "beep": {

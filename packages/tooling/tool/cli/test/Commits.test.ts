@@ -14,13 +14,29 @@ import * as S from "effect/Schema"
 
 import { expectTypeOf } from "vitest"
 
-import { changeClassesOf, classOf, headerOf, placeOf, placeOfScope } from "../src/commands/Commits/Commits.rules.ts"
+import { err, out } from "../src/Report.schema.ts"
+import {
+  changeClassesOf,
+  classOf,
+  headerOf,
+  placeOf,
+  placeOfScope,
+  refusalsOf,
+  reportOf,
+  stepsOf
+} from "../src/commands/Commits/Commits.rules.ts"
 import {
   Advances,
   ChangeClass,
   ChangeClasses,
+  CheckPlaces,
+  CommitHeader,
+  ConventionalType,
+  GoalPlan,
   GoalStep,
   LoggedCommits,
+  MessagedCommit,
+  MessagedCommits,
   PathClass
 } from "../src/commands/Commits/Commits.schema.ts"
 
@@ -31,6 +47,12 @@ describe("the encoded sides", () => {
     expectTypeOf<ChangeClasses.Encoded>().toEqualTypeOf<typeof ChangeClasses.Encoded>()
     expectTypeOf<GoalStep.Encoded>().toEqualTypeOf<typeof GoalStep.Encoded>()
     expectTypeOf<Advances.Encoded>().toEqualTypeOf<typeof Advances.Encoded>()
+    expectTypeOf<ConventionalType.Encoded>().toEqualTypeOf<typeof ConventionalType.Encoded>()
+    expectTypeOf<CommitHeader.Encoded>().toEqualTypeOf<typeof CommitHeader.Encoded>()
+    expectTypeOf<MessagedCommit.Encoded>().toEqualTypeOf<typeof MessagedCommit.Encoded>()
+    expectTypeOf<MessagedCommits.Encoded>().toEqualTypeOf<typeof MessagedCommits.Encoded>()
+    expectTypeOf<GoalPlan.Encoded>().toEqualTypeOf<typeof GoalPlan.Encoded>()
+    expectTypeOf<CheckPlaces.Encoded>().toEqualTypeOf<typeof CheckPlaces.Encoded>()
   })
 })
 
@@ -144,5 +166,102 @@ describe("Advances", () => {
     assertNone(S.decodeOption(Advances)("drizzle"))
     assertNone(S.decodeOption(Advances)("goals/Drizzle#1"))
     assertNone(S.decodeOption(Advances)("goals/drizzle#step-one"))
+  })
+})
+
+describe("MessagedCommits", () => {
+  it("reads each commit's message, its two trailers and the paths it changed", () => {
+    const log =
+      "\u001eaaa\u001ffix(catalog-domain): a rule\n\nChange-Class: logic\n\u001flogic\u001f\u001f\u0000\npackages/catalog/domain/src/Item.rules.ts\u0000docs/caf\u00e9.md\u0000"
+    assertSome(
+      O.map(S.decodeOption(MessagedCommits)(log), (commits) =>
+        A.map(commits, ({ commit, changeClass, advances, paths }) => [commit, changeClass, advances, paths] as const)
+      ),
+      [["aaa", O.some("logic"), O.none(), ["packages/catalog/domain/src/Item.rules.ts", "docs/caf\u00e9.md"]]]
+    )
+  })
+})
+
+describe("stepsOf", () => {
+  it("reads the steps a plan's table numbers, and no other row", () => {
+    expect(stepsOf("| # | Step |\n| --- | --- |\n| 0 | One |\n| 3b | Two |\n- 4 is not a row\n")).toEqual(["0", "3b"])
+  })
+})
+
+describe("refusalsOf", () => {
+  const places = CheckPlaces.make({
+    places: ["catalog-domain", "repo-cli", "scratch", "repo"],
+    explorations: ["change-taxonomy"],
+    goals: [GoalPlan.make({ slug: "commit-record", steps: ["0", "1", "2"] })]
+  })
+  const commitOf = (fields: { readonly changeClass?: string; readonly advances?: string }) =>
+    MessagedCommit.make({
+      commit: "aaa",
+      message: "a message",
+      changeClass: O.fromNullishOr(fields.changeClass),
+      advances: O.fromNullishOr(fields.advances),
+      paths: ["packages/tooling/tool/cli/src/commands/Commits/Commits.rules.ts"]
+    })
+  const headerOfParts = (parts: { readonly type: string; readonly scope?: string }) =>
+    CommitHeader.make({ type: O.some(parts.type), scope: O.fromNullishOr(parts.scope), subject: "a subject" })
+
+  it("passes a commit whose type, scope and trailers agree with what it changed", () => {
+    expect(
+      refusalsOf({
+        commit: commitOf({ changeClass: "tooling, doc-comment", advances: "goals/commit-record#2" }),
+        header: headerOfParts({ type: "feat", scope: "cli" }),
+        places
+      })
+    ).toEqual([])
+  })
+
+  it("names the trailer a kind of change or a goal belongs in", () => {
+    const said = refusalsOf({
+      commit: commitOf({ changeClass: "tooling" }),
+      header: headerOfParts({ type: "docs", scope: "ci" }),
+      places
+    })
+    expect(said).toEqual(["the scope `ci` is a kind of change: leave it out, the Change-Class trailer says it"])
+    expect(
+      refusalsOf({
+        commit: commitOf({ changeClass: "tooling" }),
+        header: headerOfParts({ type: "fix", scope: "commit-record" }),
+        places
+      })
+    ).toEqual(["the scope `commit-record` is a goal: write it as `Advances: goals/commit-record`"])
+  })
+
+  it("refuses an unknown type, a missing or wrong Change-Class and an Advances naming no step", () => {
+    expect(
+      refusalsOf({
+        commit: commitOf({ advances: "goals/commit-record#9" }),
+        header: CommitHeader.make({ type: O.some("feature"), scope: O.none(), subject: "a subject" }),
+        places
+      })
+    ).toEqual([
+      "the type `feature` is not one of feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert",
+      "no Change-Class trailer: write `Change-Class: tooling`",
+      "the Advances trailer names step 9 of `commit-record`, which its plan does not number"
+    ])
+    expect(
+      refusalsOf({
+        commit: commitOf({ changeClass: "logic" }),
+        header: headerOfParts({ type: "fix", scope: "nowhere" }),
+        places
+      })
+    ).toEqual([
+      "the scope `nowhere` names no workspace, packet, `scratch` or `repo`",
+      "the Change-Class trailer says `logic`; the paths say `tooling`"
+    ])
+  })
+})
+
+describe("reportOf", () => {
+  it("writes a heading naming the range, then each line the check printed, in a fenced block", () => {
+    expect(
+      reportOf({ range: "HEAD^1..HEAD^2", lines: [err("aaa fix(nowhere): a rule"), out("bbb fix: a rule: passes")] })
+    ).toBe(
+      "### Commit check, report only: HEAD^1..HEAD^2\n\n~~~\naaa fix(nowhere): a rule\nbbb fix: a rule: passes\n~~~\n"
+    )
   })
 })
