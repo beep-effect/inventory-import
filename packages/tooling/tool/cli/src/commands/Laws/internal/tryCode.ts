@@ -143,6 +143,111 @@ export const stringField: {
 } = dual(2, (node: Readonly<Record<string, unknown>>, key: string): O.Option<string> =>
   O.liftPredicate(node[key], P.isString)
 )
+
+/**
+ * The string in one field of the node under one key: `childString(node, "id", "name")` is the name of a
+ * declaration's identifier.
+ *
+ * @category getters
+ */
+export const childString: {
+  /**
+   * Data-last: the key and the field first, for a pipe.
+   *
+   * **Example** (Reading a declaration's name in a pipe)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   * import { childString } from "./tryCode.ts"
+   *
+   * const id = { type: "Identifier", name: "sku", start: 6, end: 9 }
+   * pipe({ type: "VariableDeclarator", id, start: 6, end: 13 }, childString("id", "name")) // => O.some("sku")
+   * ```
+   */
+  (key: string, field: string): (node: Node) => O.Option<string>
+  /**
+   * Data-first: the node, the key and the field.
+   *
+   * **Example** (Reading an import's module)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { childString } from "./tryCode.ts"
+   *
+   * const source = { type: "Literal", value: "effect/Array", start: 7, end: 21 }
+   * childString({ type: "ImportDeclaration", source, start: 0, end: 22 }, "source", "value") // => O.some("effect/Array")
+   * ```
+   */
+  (node: Node, key: string, field: string): O.Option<string>
+} = dual(3, (node: Node, key: string, field: string): O.Option<string> =>
+  O.flatMap(child(node, key), (found) => stringField(found, field))
+)
+
+/**
+ * A name as an import or an export writes it under one key: an identifier's, or a string's (`export { a as "b" }`).
+ *
+ * @category getters
+ */
+export const writtenName: {
+  /**
+   * Data-last: the key first, for a pipe.
+   *
+   * **Example** (Reading a string export name in a pipe)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   * import { writtenName } from "./tryCode.ts"
+   *
+   * const exported = { type: "Literal", value: "b", start: 14, end: 17 }
+   * pipe({ type: "ExportSpecifier", exported, start: 9, end: 17 }, writtenName("exported")) // => O.some("b")
+   * ```
+   */
+  (key: string): (node: Node) => O.Option<string>
+  /**
+   * Data-first: the node and the key.
+   *
+   * **Example** (Reading an identifier's name)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { writtenName } from "./tryCode.ts"
+   *
+   * const local = { type: "Identifier", name: "a", start: 9, end: 10 }
+   * writtenName({ type: "ExportSpecifier", local, start: 9, end: 10 }, "local") // => O.some("a")
+   * ```
+   */
+  (node: Node, key: string): O.Option<string>
+} = dual(2, (node: Node, key: string): O.Option<string> =>
+  O.orElse(childString(node, key, "name"), () => childString(node, key, "value"))
+)
+
+/**
+ * The text a node writes out: a string, or a template with nothing put into it (`` `a word` ``).
+ *
+ * **Example** (Reading a template with nothing put into it)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { writtenText } from "./tryCode.ts"
+ *
+ * const quasi = { type: "TemplateElement", value: { cooked: "./x.ts" }, start: 1, end: 7 }
+ * writtenText({ type: "TemplateLiteral", expressions: [], quasis: [quasi], start: 0, end: 8 }) // => O.some("./x.ts")
+ * ```
+ *
+ * @category getters
+ */
+export const writtenText = (node: Node): O.Option<string> =>
+  node.type === "TemplateLiteral"
+    ? A.isReadonlyArrayEmpty(nodes(node["expressions"]))
+      ? O.flatMap(A.head(nodes(node["quasis"])), (quasi) =>
+          O.flatMap(O.liftPredicate(quasi["value"], P.isObject), (value) =>
+            O.liftPredicate(value["cooked"], P.isString)
+          )
+        )
+      : O.none()
+    : stringField(node, "value")
 /**
  * The `name` of a node (an identifier's), or "" when it has none.
  *
@@ -159,8 +264,8 @@ class StringValued extends S.Opaque<StringValued, { readonly brand: unique symbo
 }
 
 /**
- * The text `value` of a node, read through its schema; none when the node holds no text there (goals/schema-and-unions,
- * step 7: the one reader of a node's value, so no law writes its own typeof wall).
+ * The text `value` of a node, read through its schema; none when the node holds no text there. It is the one reader of
+ * a node's value, so no law writes its own typeof wall.
  *
  * @category getters
  */
@@ -189,6 +294,167 @@ export const specifierName = (node: O.Option<Node>): string =>
     onSome: (named) =>
       named.type === syntaxNodeTypes.Literal ? O.getOrElse(stringValueOf(named), () => "") : nameOf(named)
   })
+/**
+ * The text a node writes out: a string, or a template with nothing put into it.
+ *
+ * **Example** (Reading a template with nothing put into it)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { textOf } from "./tryCode.ts"
+ *
+ * const quasi = { type: "TemplateElement", value: { raw: "then", cooked: "then" }, start: 1, end: 5 }
+ * textOf({ type: "TemplateLiteral", expressions: [], quasis: [quasi], start: 0, end: 6 }) // => O.some("then")
+ * ```
+ *
+ * @category getters
+ */
+export const textOf = (node: Node): O.Option<string> => {
+  if (node.type === syntaxNodeTypes.Literal) return O.liftPredicate(node["value"], P.isString)
+  if (node.type !== "TemplateLiteral" || !A.isReadonlyArrayEmpty(nodes(node["expressions"]))) return O.none()
+  return O.flatMap(A.head(nodes(node["quasis"])), (quasi) =>
+    P.isObject(quasi["value"]) && P.isString(quasi["value"]["cooked"]) ? O.some(quasi["value"]["cooked"]) : O.none()
+  )
+}
+
+/** The name a namespace specifier binds (`* as X`), or none for any other specifier. */
+const namespaceName = (specifier: Node): ReadonlyArray<string> => {
+  const local = specifier["local"]
+  return specifier.type === "ImportNamespaceSpecifier" && isNode(local) && P.isString(local["name"])
+    ? [local["name"]]
+    : []
+}
+
+/**
+ * The names a module's top-level statements bind with `import * as X from "…"`: a call on one is a module's function,
+ * never a method.
+ *
+ * **Example** (Reading the namespace a module imports)
+ *
+ * ```ts
+ * import { namespaceImports } from "./tryCode.ts"
+ *
+ * const local = { type: "Identifier", name: "A", start: 12, end: 13 }
+ * const specifier = { type: "ImportNamespaceSpecifier", local, start: 7, end: 13 }
+ * namespaceImports([{ type: "ImportDeclaration", specifiers: [specifier], start: 0, end: 34 }]) // => ["A"]
+ * ```
+ *
+ * @category getters
+ */
+export const namespaceImports = (body: ReadonlyArray<Node>): ReadonlyArray<string> =>
+  A.flatMap(body, (statement) =>
+    statement.type === "ImportDeclaration" ? A.flatMap(nodes(statement["specifiers"]), namespaceName) : []
+  )
+
+/**
+ * A member's name: an identifier after a dot, or a string or a template with nothing put into it in brackets
+ * (`x["then"]`, ``x[`then`]``).
+ *
+ * **Example** (Reading a property written in brackets)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { memberProperty } from "./tryCode.ts"
+ *
+ * const property = { type: "Literal", value: "then", start: 2, end: 8 }
+ * memberProperty({ type: "MemberExpression", computed: true, property, start: 0, end: 9 }) // => O.some("then")
+ * ```
+ *
+ * @category getters
+ */
+export const memberProperty = (member: Node): O.Option<string> =>
+  O.flatMap(child(member, "property"), (property) =>
+    member["computed"] === true ? textOf(property) : identifierName(property)
+  )
+
+/**
+ * A member's name read after a dot (`x.then`); none for a bracketed member or anything else.
+ *
+ * **Example** (Reading the property of a dotted member)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { dottedProperty } from "./tryCode.ts"
+ *
+ * const property = { type: "Identifier", name: "then", start: 2, end: 6 }
+ * dottedProperty({ type: "MemberExpression", computed: false, property, start: 0, end: 6 }) // => O.some("then")
+ * ```
+ *
+ * @category getters
+ */
+export const dottedProperty = (node: unknown): O.Option<string> =>
+  isNode(node) && node.type === "MemberExpression" && node["computed"] !== true
+    ? O.flatMap(child(node, "property"), (property) => stringField(property, "name"))
+    : O.none()
+
+/**
+ * What a top-level statement declares: the declaration inside an `export`, or the statement itself.
+ *
+ * **Example** (Reading the declaration an export holds)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { declarationOf } from "./tryCode.ts"
+ *
+ * const declaration = { type: "VariableDeclaration", start: 7, end: 20 }
+ * const statement = { type: "ExportNamedDeclaration", declaration, start: 0, end: 20 }
+ * O.map(declarationOf(statement), (node) => node.type) // => O.some("VariableDeclaration")
+ * ```
+ *
+ * @category getters
+ */
+export const declarationOf = (statement: Node): O.Option<Node> =>
+  statement.type === "ExportNamedDeclaration" || statement.type === "ExportDefaultDeclaration"
+    ? child(statement, "declaration")
+    : O.some(statement)
+
+/**
+ * The kinds of node that wrap an expression without changing its value: brackets, `as`, `satisfies` and `!`.
+ *
+ * @category constants
+ */
+export const expressionWrappers: ReadonlyArray<string> = [
+  "ParenthesizedExpression",
+  "TSAsExpression",
+  "TSNonNullExpression",
+  "TSSatisfiesExpression"
+]
+
+/**
+ * An expression without the brackets, `as`, `satisfies` and `!` around it.
+ *
+ * **Example** (Unwrapping a bracketed `as` expression)
+ *
+ * ```ts
+ * import { unwrapped } from "./tryCode.ts"
+ *
+ * const name = { type: "Identifier", name: "sku", start: 1, end: 4 }
+ * const cast = { type: "TSAsExpression", expression: name, start: 1, end: 14 }
+ * unwrapped({ type: "ParenthesizedExpression", expression: cast, start: 0, end: 15 }).type // => "Identifier"
+ * ```
+ *
+ * @category getters
+ */
+export const unwrapped = (node: Node): Node => {
+  let at = node
+  for (let inner = child(at, "expression"); A.contains(expressionWrappers, at.type) && O.isSome(inner);) {
+    at = inner.value
+    inner = child(at, "expression")
+  }
+  return at
+}
+
+/**
+ * Whether a callee is `<something>.pipe`, read after a dot.
+ *
+ * @category predicates
+ */
+export const isPipe = (callee: unknown): callee is Node =>
+  isNode(callee) &&
+  callee.type === "MemberExpression" &&
+  callee["computed"] !== true &&
+  O.exists(child(callee, "property"), (name) => nameOf(name) === "pipe")
+
 /**
  * ESTree node and comment types shared by parser readers.
  *
@@ -241,9 +507,31 @@ export const typeIs: {
  *
  * @category getters
  */
-export const children = (node: Node): ReadonlyArray<Node> =>
+export const children = (node: Node): ReadonlyArray<Node> => A.map(keyedChildren(node), ([, next]) => next)
+
+/**
+ * A node's children, each with the field of it they stand in, its parent left out.
+ *
+ * **Example** (The fields of a member's children)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ *
+ * import { keyedChildren } from "./tryCode.ts"
+ *
+ * const name = (n: string, start: number) => ({ type: "Identifier", name: n, start, end: start + 1 })
+ * const member = { type: "MemberExpression", object: name("a", 0), property: name("b", 2), start: 0, end: 3 }
+ * A.map(keyedChildren(member), ([key]) => key)
+ * // => ["object", "property"]
+ * ```
+ *
+ * @category getters
+ */
+export const keyedChildren = (node: Node): ReadonlyArray<readonly [string, Node]> =>
   A.flatMap(R.toEntries(node), ([key, value]) =>
-    key === "parent" ? [] : A.isArray(value) ? A.filter(value, isNode) : isNode(value) ? [value] : []
+    key === "parent"
+      ? []
+      : A.map(A.isArray(value) ? A.filter(value, isNode) : isNode(value) ? [value] : [], (next) => [key, next] as const)
   )
 
 /**
@@ -867,6 +1155,25 @@ export const parsedAs = ({ file, source }: { readonly file: string; readonly sou
 }
 
 /**
+ * One module parsed within the source budget: its tree, if the parser gave one, and its comments, or the first
+ * source-budget or parser failure.
+ *
+ * @category converting
+ */
+export const readParsed = (input: {
+  readonly file: string
+  readonly source: string
+}): Result.Result<{ readonly program: O.Option<Node>; readonly comments: ReadonlyArray<unknown> }, Stopped> => {
+  const refused = O.fromUndefinedOr(unreadable(input.source))
+  if (O.isSome(refused)) return Result.fail(refused.value)
+  const whole = parsedAs(input)
+  return O.match(whole.failed, {
+    onNone: () => Result.succeed({ program: whole.program, comments: whole.comments }),
+    onSome: Result.fail
+  })
+}
+
+/**
  * The syntax tree and comments for a law, or the first source-budget or parser failure.
  *
  * @category converting
@@ -874,18 +1181,44 @@ export const parsedAs = ({ file, source }: { readonly file: string; readonly sou
 export const readProgram = (input: {
   readonly file: string
   readonly source: string
-}): Result.Result<{ readonly program: Node; readonly comments: ReadonlyArray<unknown> }, Stopped> => {
-  const refused = O.fromUndefinedOr(unreadable(input.source))
-  if (O.isSome(refused)) return Result.fail(refused.value)
-  const whole = parsedAs(input)
-  if (O.isSome(whole.failed)) return Result.fail(whole.failed.value)
-  if (O.isNone(whole.program))
-    return Result.fail({ at: 0, unread: Unread.cases.Unparsed.make({ message: "no program" }) })
-  return Result.succeed({ program: whole.program.value, comments: whole.comments })
+}): Result.Result<{ readonly program: Node; readonly comments: ReadonlyArray<unknown> }, Stopped> =>
+  Result.flatMap(readParsed(input), ({ program, comments }) =>
+    O.match(program, {
+      onNone: () => Result.fail<Stopped>({ at: 0, unread: Unread.cases.Unparsed.make({ message: "no program" }) }),
+      onSome: (tree) => Result.succeed({ program: tree, comments })
+    })
+  )
+
+/**
+ * A law's reading of one file: `read` given its syntax tree, its comments and the line of each offset, or `stopped`
+ * given the line where the source budget or the parser stopped and why.
+ *
+ * @category converting
+ */
+export const lawReadOf = <R>(input: {
+  readonly file: string
+  readonly source: string
+  readonly stopped: (at: { readonly line: number; readonly unread: Unread }) => R
+  readonly read: (whole: {
+    readonly program: Node
+    readonly comments: ReadonlyArray<unknown>
+    readonly lineAt: (offset: number) => number
+  }) => R
+}): R => {
+  const lineAt = linesOf(input.source)
+  return Result.match(readProgram(input), {
+    onFailure: (stopped) => input.stopped({ line: lineAt(stopped.at), unread: stopped.unread }),
+    onSuccess: ({ program, comments }) => input.read({ program, comments, lineAt })
+  })
 }
 
-/** A doc comment: a block comment whose text starts with `*`. */
-const docComment = (comment: unknown): O.Option<{ readonly value: string; readonly start: number }> =>
+/**
+ * A doc comment of the parser's list: a block comment whose text starts with `*`, with its text after `/*` and where
+ * `/*` starts in the file.
+ *
+ * @category getters
+ */
+export const docComment = (comment: unknown): O.Option<{ readonly value: string; readonly start: number }> =>
   P.isObject(comment) &&
   comment["type"] === "Block" &&
   P.isString(comment["value"]) &&

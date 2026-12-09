@@ -23,6 +23,19 @@ import { Invariant } from "@inventory/kernel/Invariant"
 
 import { serverAnswered } from "./Connection.browser.ts"
 
+/**
+ * Cancels a native response body nobody will read, so the browser frees its connection; a cancel that fails is logged
+ * at debug level under `failed` and otherwise ignored.
+ *
+ * @category programs
+ */
+export const cancelBody =
+  (failed: string) =>
+  (body: ReadableStream): Effect.Effect<void> =>
+    Effect.tryPromise({ try: () => body.cancel(), catch: (cause) => new Cause.UnknownError(cause) }).pipe(
+      Effect.catch(() => Effect.logDebug(failed))
+    )
+
 /** The browser's fetch client, built once: what `request` sends with. */
 const fetchRuntime = ManagedRuntime.make(FetchHttpClient.layer)
 
@@ -48,10 +61,7 @@ export const modelHttpClient: Layer.Layer<HttpClient.HttpClient> = HttpClient.Ht
               O.flatMap((native) => O.fromNullOr(native.body)),
               O.match({
                 onNone: () => Effect.void,
-                onSome: (body) =>
-                  Effect.tryPromise({ try: () => body.cancel(), catch: (cause) => new Cause.UnknownError(cause) }).pipe(
-                    Effect.catch(() => Effect.logDebug("Could not cancel the rejected model response body"))
-                  )
+                onSome: cancelBody("Could not cancel the rejected model response body")
               })
             )
           )

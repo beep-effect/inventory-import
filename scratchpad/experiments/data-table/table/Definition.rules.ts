@@ -129,13 +129,21 @@ const cellProblems: {
   )
 ])
 
-// A date column offers its range filter (the calendar) when its kit offers DateRange and its filter reads dates.
-const dateRangeOffered: {
+// Whether a column offers a range filter, read from its definition, the filters its kit offers and how it opens.
+type RangeOffer = {
   (offered: Offers["filters"], opening: ColumnDefinition["opening"]): (definition: PropertyDefinition) => boolean
   (definition: PropertyDefinition, offered: Offers["filters"], opening: ColumnDefinition["opening"]): boolean
-} = dual(
-  3,
-  (definition: PropertyDefinition, offered: Offers["filters"], opening: ColumnDefinition["opening"]): boolean =>
+}
+
+const rangeOffer = (
+  body: (
+    ...column: [definition: PropertyDefinition, offered: Offers["filters"], opening: ColumnDefinition["opening"]]
+  ) => boolean
+): RangeOffer => dual(3, body)
+
+// A date column offers its range filter (the calendar) when its kit offers DateRange and its filter reads dates.
+const dateRangeOffered: RangeOffer = rangeOffer(
+  (definition, offered, opening): boolean =>
     A.contains(offered, "DateRange") &&
     O.match(opening.filterKind, {
       onNone: () => conditionKindOf(definition) === "Date",
@@ -144,15 +152,10 @@ const dateRangeOffered: {
 )
 
 // Whether a column can take a range filter: a date's calendar, or a number's slider where its kit offers Range.
-const rangeOffered: {
-  (offered: Offers["filters"], opening: ColumnDefinition["opening"]): (definition: PropertyDefinition) => boolean
-  (definition: PropertyDefinition, offered: Offers["filters"], opening: ColumnDefinition["opening"]): boolean
-} = dual(
-  3,
-  (definition: PropertyDefinition, offered: Offers["filters"], opening: ColumnDefinition["opening"]): boolean =>
-    PropertyType.guards.Date(definition.dataType)
-      ? dateRangeOffered(definition, offered, opening)
-      : A.contains(NumericKind.literals, definition.dataType.type) && A.contains(offered, "Range")
+const rangeOffered: RangeOffer = rangeOffer((definition, offered, opening): boolean =>
+  PropertyType.guards.Date(definition.dataType)
+    ? dateRangeOffered(definition, offered, opening)
+    : A.contains(NumericKind.literals, definition.dataType.type) && A.contains(offered, "Range")
 )
 
 // A list of plain values lists its values where its kit offers Contains; a list of lists or of structs never does.

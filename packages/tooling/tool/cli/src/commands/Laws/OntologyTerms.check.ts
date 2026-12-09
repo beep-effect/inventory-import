@@ -56,6 +56,7 @@ import { decodeJsonc } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { Unread } from "./internal/budget.ts"
 import { linesOf } from "./internal/lines.ts"
+import { unlistedCase } from "./internal/listed.ts"
 import { helperNames, makerNames, matchOntologyTermsRead, readOntologyTerms } from "./internal/ontologyTermsCode.ts"
 
 /**
@@ -204,9 +205,7 @@ export declare namespace OntologyRule {
 export const OntologyTermsFinding = S.TaggedUnion({
   Clean: {},
   Refused: {},
-  Unlisted: {
-    why: S.String.pipe(S.annotateKey({ description: "What git said when it could not list the files" }))
-  },
+  Unlisted: unlistedCase(),
   At: {
     file: S.String.pipe(S.annotateKey({ description: "The file, from the root" })),
     line: S.Int.pipe(S.annotateKey({ description: "The line, from 1" })),
