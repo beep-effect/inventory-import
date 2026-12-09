@@ -13,6 +13,10 @@ lint:fix: safe fixes: test-bodies:check: 64 places in 13 files
 70 files lowered in 4 ledgers
 ```
 
+`main` moved before it could merge, so `main` at e598ed832 was merged into the branch, `main`'s side taken whole in
+five conflicted files, and the command run again: 1 more `option-identity` place, 22 files lowered. #1455 merged as
+b7a0f75e4.
+
 The `option-identity` and `test-bodies` ledgers are empty. `test-asserts` keeps the places its fix does not write.
 
 ## Two things the first try found
