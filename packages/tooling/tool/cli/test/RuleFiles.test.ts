@@ -28,14 +28,14 @@ const cli = "packages/tooling/tool/cli/src/"
  */
 const decidesNothing: ReadonlyArray<readonly [string, string]> = A.map(
   [
-  ["Cli.errors.ts", "the error a failed read carries; a read that fails runs every job"],
-  ["internal/identity.ts", "the identifiers schemas are annotated with"],
-  ["Door.data.ts", "the examples of a command's help"],
-  ["Report.schema.ts", "how the model-inputs law prints its findings, not the glob match the profile uses"],
-  ["Specifier.schema.ts", "the model-inputs law's reading of a test's imports, not the glob match"],
-  ["commands/Mutants/Mutants.schema.ts", "the model-inputs law's reading of mutants.json, not the glob match"],
-  ["commands/Laws/Encoded.check.ts", "the model-inputs law's list of encoded tests, not the glob match"],
-  ["commands/Laws/internal/importsCode.ts", "the model-inputs law's reading of imports, not the glob match"]
+    ["Cli.errors.ts", "the error a failed read carries; a read that fails runs every job"],
+    ["internal/identity.ts", "the identifiers schemas are annotated with"],
+    ["Door.data.ts", "the examples of a command's help"],
+    ["Report.schema.ts", "how the model-inputs law prints its findings, not the glob match the profile uses"],
+    ["Specifier.schema.ts", "the model-inputs law's reading of a test's imports, not the glob match"],
+    ["commands/Mutants/Mutants.schema.ts", "the model-inputs law's reading of mutants.json, not the glob match"],
+    ["commands/Laws/Encoded.check.ts", "the model-inputs law's list of encoded tests, not the glob match"],
+    ["commands/Laws/internal/importsCode.ts", "the model-inputs law's reading of imports, not the glob match"]
   ] as const,
   ([path, why]) => [`${cli}${path}`, why] as const
 )

@@ -76,8 +76,7 @@ const walkedDir = (path: string): O.Option<string> => {
   return A.last(segments).pipe(
     O.filter((name) => name === "package.json"),
     O.filter(
-      () =>
-        (top === "apps" || top === "packages") && below.length >= 1 && below.length <= 5 && !A.some(below, unwalked)
+      () => (top === "apps" || top === "packages") && below.length >= 1 && below.length <= 5 && !A.some(below, unwalked)
     ),
     O.map(() => A.join(folders, "/"))
   )
@@ -111,7 +110,8 @@ const decodeManifest = S.decodeEffect(S.fromJsonString(Manifest))
 export const gitBlob = Effect.fn("Check.gitBlob")(function* (blob: string): Effect.fn.Return<string, RepoError, Repo> {
   const repo = yield* Repo
   const answer = yield* repo.run("git", ["cat-file", "blob", blob])
-  if (answer.code !== 0) return yield* RepoError.make({ path: blob, message: `Cannot read blob ${blob}: ${answer.stderr}` })
+  if (answer.code !== 0)
+    return yield* RepoError.make({ path: blob, message: `Cannot read blob ${blob}: ${answer.stderr}` })
   return answer.stdout
 })
 
@@ -129,7 +129,10 @@ export const packagesAt = Effect.fn("Check.packagesAt")(function* (options: {
   const repo = yield* Repo
   const listed = yield* repo.run("git", ["ls-tree", "-r", "-z", options.rev, "--", "apps", "packages"])
   if (listed.code !== 0)
-    return yield* RepoError.make({ path: options.rev, message: `Cannot list the tree of ${options.rev}: ${listed.stderr}` })
+    return yield* RepoError.make({
+      path: options.rev,
+      message: `Cannot list the tree of ${options.rev}: ${listed.stderr}`
+    })
   const entries = A.filterMap(yield* readEntries(listed.stdout), Filter.fromPredicateOption(treeEntryOf))
   const dirs = workspaceDirs(A.map(entries, (entry) => entry.path))
   const manifests = A.filter(entries, (entry) => A.some(dirs, (dir) => entry.path === `${dir}/package.json`))
@@ -159,7 +162,9 @@ export const packagesAt = Effect.fn("Check.packagesAt")(function* (options: {
  *
  * @category programs
  */
-export const lockAt = Effect.fn("Check.lockAt")(function* (rev: string): Effect.fn.Return<O.Option<string>, RepoError, Repo> {
+export const lockAt = Effect.fn("Check.lockAt")(function* (
+  rev: string
+): Effect.fn.Return<O.Option<string>, RepoError, Repo> {
   const repo = yield* Repo
   const answer = yield* repo.run("git", ["show", `${rev}:${lockfile}`])
   return answer.code === 0 ? O.some(answer.stdout) : O.none()

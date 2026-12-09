@@ -212,7 +212,9 @@ export const readChange = Effect.fn("Check.profile.readChange")(function* (
 })
 
 /** What the working tree's lockfile reaches against the one at a commit; every job when a side cannot be read. */
-const lockSince = Effect.fn("Check.profile.lockSince")(function* (base: string): Effect.fn.Return<LockReach, never, Repo> {
+const lockSince = Effect.fn("Check.profile.lockSince")(function* (
+  base: string
+): Effect.fn.Return<LockReach, never, Repo> {
   const repo = yield* Repo
   const file = repo.join(repo.root, lockfile)
   const before = yield* lockAt(base).pipe(Effect.orElseSucceed(O.none))

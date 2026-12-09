@@ -188,25 +188,25 @@ const cliSource = "packages/tooling/tool/cli/src/"
  */
 export const ruleFiles: ReadonlyArray<string> = A.map(
   [
-  "commands/Check/Check.command.ts",
-  "commands/Check/CheckProfile.schema.ts",
-  "commands/Check/CheckProfile.command.ts",
-  "commands/Check/CheckChange.task.ts",
-  "commands/Check/CiPartition.schema.ts",
-  "commands/Check/CiPartitions.data.ts",
-  "commands/Check/CiPlan.rules.ts",
-  "commands/Ci/CiPlan.command.ts",
-  "commands/Ci/CiPlan.task.ts",
-  "commands/Ci/Census.schema.ts",
-  "commands/Ci/Ci.schema.ts",
-  "commands/Ci/Runner.service.ts",
-  "commands/Laws/ModelInputs.check.ts",
-  "Turbo.schema.ts",
-  "Repo.service.ts",
-  "Repo.schema.ts",
-  "Text.schema.ts",
-  "Sync.rules.ts",
-  "internal/toolThreads.ts"
+    "commands/Check/Check.command.ts",
+    "commands/Check/CheckProfile.schema.ts",
+    "commands/Check/CheckProfile.command.ts",
+    "commands/Check/CheckChange.task.ts",
+    "commands/Check/CiPartition.schema.ts",
+    "commands/Check/CiPartitions.data.ts",
+    "commands/Check/CiPlan.rules.ts",
+    "commands/Ci/CiPlan.command.ts",
+    "commands/Ci/CiPlan.task.ts",
+    "commands/Ci/Census.schema.ts",
+    "commands/Ci/Ci.schema.ts",
+    "commands/Ci/Runner.service.ts",
+    "commands/Laws/ModelInputs.check.ts",
+    "Turbo.schema.ts",
+    "Repo.service.ts",
+    "Repo.schema.ts",
+    "Text.schema.ts",
+    "Sync.rules.ts",
+    "internal/toolThreads.ts"
   ],
   (path) => `${cliSource}${path}`
 )
@@ -1114,8 +1114,9 @@ const lockfileRuns = (input: ProfileInput): O.Option<string> => {
     NotRead: () => O.some("what it reaches was not read"),
     Everything: ({ why }) => O.some(why),
     Workspaces: ({ names: reached }) =>
-      O.map(A.head(A.filter(reached, (name) => !A.contains(names, name))), (stray) =>
-        `it reaches ${stray}, which no workspace here is named`
+      O.map(
+        A.head(A.filter(reached, (name) => !A.contains(names, name))),
+        (stray) => `it reaches ${stray}, which no workspace here is named`
       )
   })
 }

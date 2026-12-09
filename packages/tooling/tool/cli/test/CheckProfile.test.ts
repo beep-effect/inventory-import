@@ -277,7 +277,13 @@ describe("the profile of a change", () => {
       })
     ]
     const answer = changeProfile(
-      ProfileInput.make({ job: "slow", base: "1234567890abcdef", packages: graph, taskReads: read, changedFiles: [index] })
+      ProfileInput.make({
+        job: "slow",
+        base: "1234567890abcdef",
+        packages: graph,
+        taskReads: read,
+        changedFiles: [index]
+      })
     )
     expect(answer.change).toEqual(ChangeKind.cases.Code.make({ files: 1 }))
     expect(answer.run).toBe(true)
@@ -378,9 +384,9 @@ describe("the union of the base's graph and the change's", () => {
       "@inventory/catalog-domain",
       "@inventory/gone"
     ])
-    expect(A.findFirst(union, (each) => each.name === "@inventory/review").pipe(O.map((each) => each.dependencies))).toEqual(
-      O.some(["@beep/types"])
-    )
+    expect(
+      A.findFirst(union, (each) => each.name === "@inventory/review").pipe(O.map((each) => each.dependencies))
+    ).toEqual(O.some(["@beep/types"]))
     expect(
       A.findFirst(union, (each) => each.name === "@inventory/catalog-domain").pipe(O.map((each) => each.scripts))
     ).toEqual(O.some(["test", "prove"]))

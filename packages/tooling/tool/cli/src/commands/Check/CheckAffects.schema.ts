@@ -246,21 +246,26 @@ export const affectsVerdict = (input: AffectsInput): AffectsVerdict => {
       ],
       onNone: () =>
         file === lockfile
-          ? [AffectsMatch.make({ file, why: `every install reads ${lockfile}, and this command does not read what it reaches` })]
-          : ownerOf(input.packages)(file).pipe(
-          O.filter((pkg) => A.contains(reached, pkg.name)),
-          O.match({
-            onNone: () => [],
-            onSome: (pkg) => [
+          ? [
               AffectsMatch.make({
                 file,
-                why: A.contains(input.subjects, pkg.name)
-                  ? `${pkg.name}, a subject`
-                  : `${pkg.name}, which a subject depends on`
+                why: `every install reads ${lockfile}, and this command does not read what it reaches`
               })
             ]
-          })
-        )
+          : ownerOf(input.packages)(file).pipe(
+              O.filter((pkg) => A.contains(reached, pkg.name)),
+              O.match({
+                onNone: () => [],
+                onSome: (pkg) => [
+                  AffectsMatch.make({
+                    file,
+                    why: A.contains(input.subjects, pkg.name)
+                      ? `${pkg.name}, a subject`
+                      : `${pkg.name}, which a subject depends on`
+                  })
+                ]
+              })
+            )
     })
   )
   const changed = input.changedFiles.length
