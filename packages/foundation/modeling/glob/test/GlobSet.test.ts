@@ -373,7 +373,7 @@ describe("GlobSet.compileResult", () => {
           const error = yield* Effect.flip(GlobSet.compile(patterns))
           assertFailure(sync, error)
           assert.instanceOf(error, GlobPatternError)
-          assert.strictEqual(error._tag, "GlobPatternError")
+          assert.instanceOf(error, GlobPatternError)
           assert.strictEqual(error.pattern, member)
           assert.strictEqual(error.reason, "ExpansionBudgetExceeded")
           assert.strictEqual(error.limit, 100_000)
@@ -403,7 +403,7 @@ describe("GlobSet.compileResult", () => {
       for (const member of [source, `!${source}`]) {
         const error = yield* Effect.flip(GlobSet.compile(["fine/*", member, "also-fine"]))
         assert.instanceOf(error, GlobPatternError)
-        assert.strictEqual(error._tag, "GlobPatternError")
+        assert.instanceOf(error, GlobPatternError)
         assert.strictEqual(error.pattern, member)
         assert.strictEqual(error.reason, "ExpansionBudgetExceeded")
         assert.strictEqual(error.limit, 100_000)

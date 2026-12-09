@@ -17,7 +17,7 @@ it.effect.prop(
     const value1 = yield* InvalidPattern.encodeEffect(decoded)
     assert.deepStrictEqual(value1, encoded)
     assert.strictEqual(decoded.message, value.message)
-    assert.strictEqual(decoded._tag, value._tag)
+    assert.instanceOf(decoded, InvalidPattern)
   }),
   runs
 )

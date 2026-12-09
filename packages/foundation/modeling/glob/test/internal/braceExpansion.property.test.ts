@@ -13,7 +13,7 @@ const runs = { arbitrary: fcRuns(100) }
 const alternatives = S.Literals(["a", "b", "é", "txt", "js"]).pipe(
   S.Array,
   Arbitrary.schema,
-  Arbitrary.map((parts) => parts.slice(0, 8))
+  Arbitrary.map((parts) => A.take(parts, 8))
 )
 describe("brace expansion property floor", () => {
   it.effect.prop(
@@ -53,7 +53,7 @@ describe("brace expansion property floor", () => {
         assert.deepStrictEqual(parsed, braceExpand(text))
         assert.deepStrictEqual(
           parsed,
-          A.map(parts.length === 0 ? ["", "end"] : [...parts, "end"], (part) => `pre${part}post`)
+          A.map(A.isReadonlyArrayEmpty(parts) ? ["", "end"] : [...parts, "end"], (part) => `pre${part}post`)
         )
       }),
     runs
@@ -70,7 +70,7 @@ describe("brace expansion property floor", () => {
           A.flatMap(parsed, (part) => expand(part)),
           parsed
         )
-        assert.deepStrictEqual(expand(`{${A.join(parsed, ",")},sentinel}`).slice(0, -1), parsed)
+        assert.deepStrictEqual(A.dropRight(expand(`{${A.join(parsed, ",")},sentinel}`), 1), parsed)
       }),
     runs
   )

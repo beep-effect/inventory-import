@@ -409,7 +409,7 @@ const longestCommonLeadingRun: {
 } = dual(2, (common: Array<string>, literals: Array<string>): Array<string> => {
   let i = 0
   while (i < common.length && i < literals.length && common[i] === literals[i]) i++
-  return common.slice(0, i)
+  return A.take(common, i)
 })
 
 const compileUnderDefaultsFirstForTheValueInvariant = (source: string): Minimatch => new Minimatch(source, {})
@@ -782,7 +782,7 @@ export class GlobPattern extends S.Class<GlobPattern, { readonly brand: unique s
       const literals = plainStringSegmentsBeforeFirstMagicPart(row)
       common = common === undefined ? literals : longestCommonLeadingRun(common, literals)
     }
-    if (common === undefined || common.length === 0) return ""
+    if (common === undefined || A.isReadonlyArrayEmpty(common)) return ""
     return `${A.join(common, "/")}/`
   }
 
@@ -813,7 +813,7 @@ export class GlobPattern extends S.Class<GlobPattern, { readonly brand: unique s
    */
   get crossesSegments(): boolean {
     return A.some(this.#engineOf().set, (row) => {
-      if (row.includes(GLOBSTAR)) return true
+      if (A.contains(row, GLOBSTAR)) return true
       return O.exists(A.findFirstIndex(row, P.not(P.isString)), (firstMagic) => firstMagic < row.length - 1)
     })
   }

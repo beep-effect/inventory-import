@@ -236,7 +236,7 @@ const applyPosixClass: {
     scan: ClassScan,
     [cls, [unip, u, neg]]: readonly [string, readonly [translation: string, uFlagRequired: boolean, negated?: boolean]]
   ): boolean => {
-    if (scan.rangeStart !== "") {
+    if (Str.isNonEmpty(scan.rangeStart)) {
       scan.posixClassInsideRangePoisonsGlob = true
       return false
     }
@@ -253,7 +253,7 @@ const classCharacter: {
   (c: string): (scan: ClassScan) => void
 } = dual(2, (scan: ClassScan, c: string): void => {
   scan.escaping = false
-  if (scan.rangeStart !== "") {
+  if (Str.isNonEmpty(scan.rangeStart)) {
     closeRange(scan, c)
     return
   }
@@ -292,7 +292,7 @@ const finishClass = (scan: ClassScan): ParseClassResult => {
   if (endPos < scan.i) {
     return ["", false, 0, false]
   }
-  if (ranges.length === 0 && negs.length === 0) {
+  if (A.isReadonlyArrayEmpty(ranges) && A.isReadonlyArrayEmpty(negs)) {
     return ["$.", false, glob.length - pos, true]
   }
   return singleLiteralCharClassIsAnEscapeNotMagic(scan) ?? [combinedClass(scan), scan.uflag, endPos - pos, true]
@@ -301,7 +301,7 @@ const finishClass = (scan: ClassScan): ParseClassResult => {
 const singleLiteralCharClassIsAnEscapeNotMagic = (scan: ClassScan): ParseClassResult | undefined => {
   const { ranges, negs } = scan
   const soleRange = ranges[0]
-  if (negs.length !== 0 || ranges.length !== 1 || soleRange === undefined || scan.negate) return undefined
+  if (A.isReadonlyArrayNonEmpty(negs) || ranges.length !== 1 || soleRange === undefined || scan.negate) return undefined
   if (!/^\\?.$/.test(soleRange)) return undefined
   const r = soleRange.length === 2 ? Str.slice(-1)(soleRange) : soleRange
   return [regexpEscape(r), false, scan.endPos - scan.pos, false]
@@ -311,6 +311,6 @@ const combinedClass = (scan: ClassScan): string => {
   const { ranges, negs, negate } = scan
   const sranges = `[${negate ? "^" : ""}${joinAlreadyEscapedRanges(ranges)}]`
   const snegs = `[${negate ? "" : "^"}${joinAlreadyEscapedRanges(negs)}]`
-  if (ranges.length !== 0 && negs.length !== 0) return `(${sranges}|${snegs})`
-  return ranges.length !== 0 ? sranges : snegs
+  if (A.isReadonlyArrayNonEmpty(ranges) && A.isReadonlyArrayNonEmpty(negs)) return `(${sranges}|${snegs})`
+  return A.isReadonlyArrayNonEmpty(ranges) ? sranges : snegs
 }

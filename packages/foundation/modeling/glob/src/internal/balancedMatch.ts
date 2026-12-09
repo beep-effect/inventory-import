@@ -8,6 +8,7 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Regex from "effect/RegExp"
@@ -179,7 +180,7 @@ const scanRange: {
     begs: []
   }
   while (scan.i >= 0 && scan.result === undefined) rangeStep(scan, a, b, str)
-  return scan.begs.length !== 0 && scan.right !== undefined ? [scan.left, scan.right] : scan.result
+  return A.isReadonlyArrayNonEmpty(scan.begs) && scan.right !== undefined ? [scan.left, scan.right] : scan.result
 })
 
 const rangeStep: {

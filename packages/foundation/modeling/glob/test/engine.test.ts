@@ -49,13 +49,9 @@ describe("GuardExceeded schema and factory", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       for (const reason of GuardReason.literals) {
         const error = GuardExceeded.fromReason(reason, 256, 257)
-        const fields = {
-          _tag: "GuardExceeded",
-          reason,
-          limit: 256,
-          actual: 257,
-          message: `${reason}: limit 256, actual 257`
-        }
+        const fields = yield* GuardExceeded.encodeEffect(
+          GuardExceeded.make({ reason, limit: 256, actual: 257, message: `${reason}: limit 256, actual 257` })
+        )
         assert.instanceOf(error, GuardExceeded)
         assert.isTrue(isGuardExceeded(error))
         assert.isTrue(GuardExceeded.is(error))
@@ -66,7 +62,7 @@ describe("GuardExceeded schema and factory", () => {
         const decoded = yield* GuardExceeded.decodeUnknownEffect(fields)
         assert.instanceOf(decoded, GuardExceeded)
         assert.isTrue(isGuardExceeded(decoded))
-        assert.strictEqual(decoded._tag, "GuardExceeded")
+        assert.isTrue(GuardExceeded.is(decoded))
         assert.strictEqual(decoded.name, "Error")
         assert.strictEqual(decoded.message, error.message)
         assert.strictEqual(decoded.reason, error.reason)
@@ -119,7 +115,7 @@ describe("GuardExceeded schema and factory", () => {
     assert.instanceOf(error, GuardExceeded)
     assert.isTrue(isGuardExceeded(error))
     if (!isGuardExceeded(error)) return
-    assert.strictEqual(error._tag, "GuardExceeded")
+    assert.isTrue(GuardExceeded.is(error))
     assert.strictEqual(error.name, "Error")
     assert.strictEqual(error.reason, "ExpansionBudgetExceeded")
     assert.strictEqual(error.limit, 100_000)

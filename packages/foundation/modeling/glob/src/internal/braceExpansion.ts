@@ -9,8 +9,8 @@
  */
 
 import * as A from "effect/Array"
+import * as Data from "effect/Data"
 import { constant, dual, pipe } from "effect/Function"
-import * as Match from "effect/Match"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
@@ -18,6 +18,7 @@ import * as Random from "effect/Random"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { LiteralKit } from "@beep/schema/LiteralKit"
 import { defect } from "@beep/utils/Defect"
 
 import type { BalancedResult } from "./balancedMatch.ts"
@@ -78,7 +79,7 @@ const parseCommaParts: {
   if (depth > MAX_NESTING_DEPTH) {
     return defect(GuardExceeded.fromReason("NestingDepthExceeded", MAX_NESTING_DEPTH, depth))
   }
-  if (str === "") {
+  if (Str.isEmpty(str)) {
     return [""]
   }
 
@@ -94,7 +95,7 @@ const parseCommaParts: {
 
   p[p.length - 1] += `{${body}}`
   const postParts = parseCommaParts(post, depth + 1)
-  if (post.length !== 0) {
+  if (Str.isNonEmpty(post)) {
     p[p.length - 1] += A.join(postParts.splice(0, 1), "")
     p.push(...postParts)
   }
@@ -174,7 +175,7 @@ export const expand: {
 } = dual(
   (args) => P.isString(args[0]),
   (str: string, options: BraceExpansionOptions.Encoded = {}): Array<string> => {
-    if (str === "") {
+    if (Str.isEmpty(str)) {
       return []
     }
 
@@ -207,20 +208,27 @@ const gte: {
   (y: number): (i: number) => boolean
 } = dual(2, (i: number, y: number): boolean => i >= y)
 
-type BraceStep =
-  | { readonly _tag: "Literal" }
-  | { readonly _tag: "Dollar"; readonly m: BalancedResult }
-  | { readonly _tag: "Expand"; readonly m: BalancedResult; readonly kind: BraceKind }
-  | { readonly _tag: "Rewrite"; readonly current: string }
+/** What a brace body is: a numeric sequence, an alphabetic sequence, or a list of options. */
+const BraceKind = LiteralKit(["Numeric", "Alpha", "Options"])
 
-type BraceKind = "numeric" | "alpha" | "options"
+type BraceKind = typeof BraceKind.Type
 
-const LITERAL_STEP: BraceStep = { _tag: "Literal" }
+/** What one pass over a candidate does: keep it literal, expand a `${…}`, expand a set, or rewrite and look again. */
+type BraceStep = Data.TaggedEnum<{
+  Literal: {}
+  Dollar: { readonly m: BalancedResult }
+  Expand: { readonly m: BalancedResult; readonly kind: BraceKind }
+  Rewrite: { readonly current: string }
+}>
 
-const braceKind = (body: string): BraceKind | undefined => {
-  if (/^-?\d+\.\.-?\d+(?:\.\.-?\d+)?$/.test(body)) return "numeric"
-  if (/^[a-zA-Z]\.\.[a-zA-Z](?:\.\.-?\d+)?$/.test(body)) return "alpha"
-  return Str.includes(",")(body) ? "options" : undefined
+const BraceStep = Data.taggedEnum<BraceStep>()
+
+const LITERAL_STEP: BraceStep = BraceStep.Literal()
+
+const braceKind = (body: string): O.Option<BraceKind> => {
+  if (/^-?\d+\.\.-?\d+(?:\.\.-?\d+)?$/.test(body)) return O.some(BraceKind.Enum.Numeric)
+  if (/^[a-zA-Z]\.\.[a-zA-Z](?:\.\.-?\d+)?$/.test(body)) return O.some(BraceKind.Enum.Alpha)
+  return Str.includes(",")(body) ? O.some(BraceKind.Enum.Options) : O.none()
 }
 
 const closesEarlyLikeACloseCommaB = /,(?!,).*}/
@@ -228,12 +236,14 @@ const closesEarlyLikeACloseCommaB = /,(?!,).*}/
 const classifyBrace = (current: string): BraceStep => {
   const m = balanced("{", "}", current)
   if (m === false) return LITERAL_STEP
-  if (Str.endsWith("$")(m.pre)) return { _tag: "Dollar", m }
-  const kind = braceKind(m.body)
-  if (kind !== undefined) return { _tag: "Expand", m, kind }
-  if (closesEarlyLikeACloseCommaB.test(m.post))
-    return { _tag: "Rewrite", current: `${m.pre}{${m.body}${escClose}${m.post}` }
-  return LITERAL_STEP
+  if (Str.endsWith("$")(m.pre)) return BraceStep.Dollar({ m })
+  return O.match(braceKind(m.body), {
+    onNone: () =>
+      closesEarlyLikeACloseCommaB.test(m.post)
+        ? BraceStep.Rewrite({ current: `${m.pre}{${m.body}${escClose}${m.post}` })
+        : LITERAL_STEP,
+    onSome: (kind) => BraceStep.Expand({ m, kind })
+  })
 }
 
 const expand_: {
@@ -248,7 +258,7 @@ const expand_: {
   let isTop = isTopInput
 
   let step = classifyBrace(current)
-  while (step._tag === "Rewrite") {
+  while (BraceStep.$is("Rewrite")(step)) {
     current = step.current
     isTop = true
     step = classifyBrace(current)
@@ -260,7 +270,7 @@ const runBraceStep: {
   (step: BraceStep, current: string, max: number, isTop: boolean, depth: number): Iterable<string>
   (current: string, max: number, isTop: boolean, depth: number): (step: BraceStep) => Iterable<string>
 } = dual(5, (step: BraceStep, current: string, max: number, isTop: boolean, depth: number): Iterable<string> =>
-  Match.valueTags(step, {
+  BraceStep.$match(step, {
     Literal: (): Iterable<string> => [current],
     Rewrite: (): Iterable<string> => [current],
     Dollar: ({ m }) => expandDollarBrace(m, max, depth),
@@ -283,7 +293,7 @@ const lazyPostOf: {
   3,
   (m: BalancedResult, max: number, depth: number): (() => Iterable<string>) =>
     (): Iterable<string> =>
-      m.post.length !== 0 ? expand_(m.post, max, false, depth + 1) : [""]
+      Str.isNonEmpty(m.post) ? expand_(m.post, max, false, depth + 1) : [""]
 )
 
 interface BraceSet {
@@ -302,7 +312,7 @@ const emitMembers: {
   for (const member of members) {
     for (const suffix of set.post()) {
       const expansion = set.pre + member + suffix
-      if (!set.isTop || set.isSequence || expansion !== "") yield expansion
+      if (!set.isTop || set.isSequence || Str.isNonEmpty(expansion)) yield expansion
     }
   }
 })
@@ -313,13 +323,13 @@ const expandBraceSet: {
 } = dual(
   5,
   function* (m: BalancedResult, kind: BraceKind, max: number, isTop: boolean, depth: number): Generator<string> {
-    const isSequence = kind !== "options"
+    const isSequence = !BraceKind.is.Options(kind)
     const set: BraceSet = { pre: m.pre, post: lazyPostOf(m, max, depth), isTop, isSequence, max, depth }
     const n = isSequence ? Str.split(/\.\./)(m.body) : parseCommaParts(m.body, depth + 1)
     const n0 = n[0]
     const n1 = n[1]
     if (isSequence && n0 !== undefined && n1 !== undefined) {
-      yield* expandSequence(set, n, n0, n1, kind === "alpha")
+      yield* expandSequence(set, n, n0, n1, BraceKind.is.Alpha(kind))
     } else if (n.length === 1 && n0 !== undefined) {
       yield* expandDoubled(set, n0)
     } else {

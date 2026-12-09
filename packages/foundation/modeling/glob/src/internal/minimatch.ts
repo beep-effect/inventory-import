@@ -103,6 +103,26 @@ export declare namespace MinimatchError {
   }
 }
 
+/** Where `x` first stands in `xs` at or after `from`, or -1, as a native `indexOf` answers. */
+/** Whether a segment is the empty text; a hole a sparse list leaves reads as no segment. */
+const isEmptySegment = (segment: string | undefined): boolean => P.isString(segment) && Str.isEmpty(segment)
+
+const indexOfFrom: {
+  <T>(xs: ReadonlyArray<T>, x: T, from: number): number
+  <T>(x: T, from: number): (xs: ReadonlyArray<T>) => number
+} = dual(3, <T>(xs: ReadonlyArray<T>, x: T, from: number): number =>
+  O.getOrElse(
+    A.findFirstIndex(xs, (v, i) => i >= from && v === x),
+    () => -1
+  )
+)
+
+/** The members of `xs` from `start` up to `end`, as a native `slice` answers. */
+const sliceOf: {
+  <T>(xs: ReadonlyArray<T>, start: number, end: number): Array<T>
+  <T>(start: number, end: number): (xs: ReadonlyArray<T>) => Array<T>
+} = dual(3, <T>(xs: ReadonlyArray<T>, start: number, end: number): Array<T> => A.take(A.drop(xs, start), end - start))
+
 const starDotExtRE = /^\*+([^+@!?*[(]*)$/
 const starDotExtTest = (ext: string) => (f: string) => !Str.startsWith(".")(f) && Str.endsWith(ext)(f)
 const starDotExtTestDot = (ext: string) => (f: string) => Str.endsWith(ext)(f)
@@ -120,28 +140,28 @@ const starDotStarTestDot = (f: string) => f !== "." && f !== ".." && Str.include
 const dotStarRE = /^\.\*+$/
 const dotStarTest = (f: string) => f !== "." && f !== ".." && Str.startsWith(".")(f)
 const starRE = /^\*+$/
-const starTest = (f: string) => f.length !== 0 && !Str.startsWith(".")(f)
-const starTestDot = (f: string) => f.length !== 0 && f !== "." && f !== ".."
+const starTest = (f: string) => Str.isNonEmpty(f) && !Str.startsWith(".")(f)
+const starTestDot = (f: string) => Str.isNonEmpty(f) && f !== "." && f !== ".."
 const qmarksRE = /^\?+([^+@!?*[(]*)?$/
 const qmarksTestNocase = ([$0, ext = ""]: RegExpMatchArray) => {
   const noext = qmarksTestNoExt([$0])
-  if (ext === "") return noext
+  if (Str.isEmpty(ext)) return noext
   const lower = Str.toLowerCase(ext)
   return (f: string) => noext(f) && Str.endsWith(lower)(Str.toLowerCase(f))
 }
 const qmarksTestNocaseDot = ([$0, ext = ""]: RegExpMatchArray) => {
   const noext = qmarksTestNoExtDot([$0])
-  if (ext === "") return noext
+  if (Str.isEmpty(ext)) return noext
   const lower = Str.toLowerCase(ext)
   return (f: string) => noext(f) && Str.endsWith(lower)(Str.toLowerCase(f))
 }
 const qmarksTestDot = ([$0, ext = ""]: RegExpMatchArray) => {
   const noext = qmarksTestNoExtDot([$0])
-  return ext === "" ? noext : (f: string) => noext(f) && Str.endsWith(ext)(f)
+  return Str.isEmpty(ext) ? noext : (f: string) => noext(f) && Str.endsWith(ext)(f)
 }
 const qmarksTest = ([$0, ext = ""]: RegExpMatchArray) => {
   const noext = qmarksTestNoExt([$0])
-  return ext === "" ? noext : (f: string) => noext(f) && Str.endsWith(ext)(f)
+  return Str.isEmpty(ext) ? noext : (f: string) => noext(f) && Str.endsWith(ext)(f)
 }
 const qmarksTestNoExt = ([$0]: [string]) => {
   const len = $0.length
@@ -210,12 +230,13 @@ const squeezeEmptyAndDotParts = (parts: Array<string>): boolean => {
   return collapseLoneDotPair(parts) || squeezed
 }
 
-const isEmptyOrDot = (p: string | undefined): boolean => p === "." || p === ""
+const isEmptyOrDot = (p: string | undefined): boolean => p === "." || (P.isString(p) && Str.isEmpty(p))
 
 const squeezeInteriorParts = (parts: Array<string>): boolean => {
   let didSomething = false
   for (let i = 1; i < parts.length - 1; i++) {
-    const isUncLead = i === 1 && parts[i] === "" && parts[0] === ""
+    const isUncLead =
+      i === 1 && O.exists(A.get(parts, i), isEmptySegment) && P.isString(parts[0]) && Str.isEmpty(parts[0])
     if (!isUncLead && isEmptyOrDot(parts[i])) {
       didSomething = true
       parts.splice(i, 1)
@@ -240,7 +261,7 @@ const collapseParentSegments: {
   (removedPairInPlace: (dotDotIndex: number, parent: string) => boolean): (parts: Array<string>) => boolean
 } = dual(2, (parts: Array<string>, removedPairInPlace: (dotDotIndex: number, parent: string) => boolean): boolean => {
   let didSomething = false
-  let dd = parts.indexOf("..", 1)
+  let dd = indexOfFrom(parts, "..", 1)
   while (dd !== -1) {
     const p = parts[dd - 1]
     if (isCollapsibleParent(p) && removedPairInPlace(dd, p)) {
@@ -248,7 +269,7 @@ const collapseParentSegments: {
       const resumeTwoPlacesBackAfterRemoval = dd - 2
       dd = resumeTwoPlacesBackAfterRemoval
     }
-    dd = parts.indexOf("..", dd + 1)
+    dd = indexOfFrom(parts, "..", dd + 1)
   }
   return didSomething
 })
@@ -297,7 +318,13 @@ const demoteGlobstars = (globParts: Array<Array<string>>): void => {
 const isUncHostPart = (p: string | undefined): boolean => p === "?" || (p !== undefined && !globMagic.test(p))
 
 const isUncRootWithoutMagicInHostOrShare = (s: ReadonlyArray<string>): boolean =>
-  s[0] === "" && s[1] === "" && isUncHostPart(s[2]) && s[3] !== undefined && !globMagic.test(s[3])
+  P.isString(s[0]) &&
+  Str.isEmpty(s[0]) &&
+  P.isString(s[1]) &&
+  Str.isEmpty(s[1]) &&
+  isUncHostPart(s[2]) &&
+  s[3] !== undefined &&
+  !globMagic.test(s[3])
 
 const isDriveLetter = (p: unknown): boolean => P.isString(p) && /^[a-z]:$/i.test(p)
 
@@ -307,12 +334,24 @@ const isUncDriveSetWithLiteralQuestionHost: {
 } = dual(
   2,
   (p: ReadonlyArray<ParseReturnFiltered>, rawGlobParts: ReadonlyArray<string> | undefined): boolean =>
-    p[0] === "" && p[1] === "" && rawGlobParts?.[2] === "?" && isDriveLetter(p[3])
+    P.isString(p[0]) &&
+    Str.isEmpty(p[0]) &&
+    P.isString(p[1]) &&
+    Str.isEmpty(p[1]) &&
+    rawGlobParts?.[2] === "?" &&
+    isDriveLetter(p[3])
 )
 
 const driveLetterIndexOfPlainOrUncDrivePath = (parts: ReadonlyArray<ParseReturn>): number | undefined => {
   if (isDriveLetter(parts[0])) return 0
-  return parts[0] === "" && parts[1] === "" && parts[2] === "?" && isDriveLetter(parts[3]) ? 3 : undefined
+  return P.isString(parts[0]) &&
+    Str.isEmpty(parts[0]) &&
+    P.isString(parts[1]) &&
+    Str.isEmpty(parts[1]) &&
+    parts[2] === "?" &&
+    isDriveLetter(parts[3])
+    ? 3
+    : undefined
 }
 
 const startAtSharedDriveLetterCaseInsensitivelyAdoptingFileSpelling: {
@@ -366,19 +405,19 @@ const splitGlobstarParents: {
   (globParts: Array<Array<string>>, max: number, budget: SplitCellBudget): (parts: Array<string>) => boolean
 } = dual(4, (parts: Array<string>, globParts: Array<Array<string>>, max: number, budget: SplitCellBudget): boolean => {
   let didSomething = false
-  let gs = parts.indexOf("**")
+  let gs = indexOfFrom(parts, "**", 0)
   while (gs !== -1) {
     dedupeGlobstarRun(parts, gs)
     if (parts[gs + 1] === ".." && isNamedSegment(parts[gs + 2]) && isNamedSegment(parts[gs + 3])) {
       reserveSplitRow(parts, globParts, max, budget)
       didSomething = true
       parts.splice(gs, 1)
-      const other = parts.slice(0)
+      const other = A.copy(parts)
       other[gs] = "**"
       globParts.push(other)
       gs--
     }
-    gs = parts.indexOf("**", gs + 1)
+    gs = indexOfFrom(parts, "**", gs + 1)
   }
   return didSomething
 })
@@ -390,7 +429,7 @@ const collapseFirstPhaseParent: {
   const needDot = dd === 1 && parts[dd + 1] === "**"
   const splin = needDot ? ["."] : []
   parts.splice(dd - 1, 2, ...splin)
-  if (parts.length === 0) parts.push("")
+  if (A.isReadonlyArrayEmpty(parts)) parts.push("")
   return true
 })
 
@@ -449,7 +488,8 @@ const matchOneRemainder: {
   if (ranOutOfPatternAndFileTogether) return true
   const ranOutOfFileWithPatternLeftOkOnlyMidFsWalk = fi === fl
   if (ranOutOfFileWithPatternLeftOkOnlyMidFsWalk) return partial
-  const patternExhaustedSoOnlyATrailingSlashSegmentMayRemainLikeAbSlashUnderAStar = fi === fl - 1 && file[fi] === ""
+  const patternExhaustedSoOnlyATrailingSlashSegmentMayRemainLikeAbSlashUnderAStar =
+    fi === fl - 1 && P.isString(file[fi]) && Str.isEmpty(file[fi])
   return patternExhaustedSoOnlyATrailingSlashSegmentMayRemainLikeAbSlashUnderAStar
 })
 
@@ -463,12 +503,15 @@ const globstarSections: {
   (pattern: Array<ParseReturn>, patternIndex: number, partial: boolean): GlobstarSections
   (patternIndex: number, partial: boolean): (pattern: Array<ParseReturn>) => GlobstarSections
 } = dual(3, (pattern: Array<ParseReturn>, patternIndex: number, partial: boolean): GlobstarSections => {
-  const firstgs = pattern.indexOf(GLOBSTAR, patternIndex)
-  const lastgs = pattern.lastIndexOf(GLOBSTAR)
-  const head = pattern.slice(patternIndex, firstgs)
+  const firstgs = indexOfFrom(pattern, GLOBSTAR, patternIndex)
+  const lastgs = O.getOrElse(
+    A.findLastIndex(pattern, (p) => p === GLOBSTAR),
+    () => -1
+  )
+  const head = sliceOf(pattern, patternIndex, firstgs)
   return partial
-    ? { head, body: pattern.slice(firstgs + 1), tail: [] }
-    : { head, body: pattern.slice(firstgs + 1, lastgs), tail: pattern.slice(lastgs + 1) }
+    ? { head, body: A.drop(pattern, firstgs + 1), tail: [] }
+    : { head, body: sliceOf(pattern, firstgs + 1, lastgs), tail: A.drop(pattern, lastgs + 1) }
 })
 
 type BodySection = [section: Array<ParseReturn>, lastPossibleFileIndex: number]
@@ -584,7 +627,7 @@ const rewriteLeadingGlobstar: {
 const progressivelyLongerPrefixAlternativesForPartialMatch = (filtered: Array<string>): string => {
   const prefixes: Array<string> = []
   for (let i = 1; i <= filtered.length; i++) {
-    prefixes.push(A.join(filtered.slice(0, i), "/"))
+    prefixes.push(A.join(A.take(filtered, i), "/"))
   }
   return `(?:${A.join(prefixes, "|")})`
 }
@@ -592,7 +635,7 @@ const progressivelyLongerPrefixAlternativesForPartialMatch = (filtered: Array<st
 const lastNonEmptySegment = (ff: Array<string>): string => {
   let filename = ""
   for (const segment of ff) {
-    if (segment !== "") filename = segment
+    if (Str.isNonEmpty(segment)) filename = segment
   }
   return filename
 }
@@ -600,7 +643,7 @@ const lastNonEmptySegment = (ff: Array<string>): string => {
 const PAIRWISE_DEDUPE_CEILING_AVOIDING_QUADRATIC_WORK = 1000
 
 const isNonEmptyAlternativeDroppingSparseHolesNativeFilterSkipped = (gs: Array<string> | undefined): boolean =>
-  gs !== undefined && gs.length > 0
+  gs !== undefined && A.isReadonlyArrayNonEmpty(gs)
 
 const presentLikeNativeFilterSkippingSparseHoles: {
   (array: ReadonlyArray<unknown>, i: number): boolean
@@ -1071,7 +1114,7 @@ export class Minimatch {
       this.comment = true
       return true
     }
-    if (this.pattern === "") {
+    if (Str.isEmpty(this.pattern)) {
       this.empty = true
       return true
     }
@@ -1086,10 +1129,10 @@ export class Minimatch {
   #compileRootedParts(s: Array<string>): Array<ParseReturn> | undefined {
     const root = s[0]
     if (isUncRootWithoutMagicInHostOrShare(s)) {
-      return [...s.slice(0, 4), ...A.map(s.slice(4), (ss) => this.parse(ss))]
+      return [...A.take(s, 4), ...A.map(A.drop(s, 4), (ss) => this.parse(ss))]
     }
     if (root !== undefined && /^[a-z]:/i.test(root)) {
-      return [root, ...A.map(s.slice(1), (ss) => this.parse(ss))]
+      return [root, ...A.map(A.drop(s, 1), (ss) => this.parse(ss))]
     }
     return undefined
   }
@@ -1161,7 +1204,7 @@ export class Minimatch {
    */
   adjascentGlobstarOptimize(globParts: Array<Array<string>>) {
     return A.map(globParts, (parts) => {
-      let gs = parts.indexOf("**")
+      let gs = indexOfFrom(parts, "**", 0)
       while (gs !== -1) {
         let i = gs
         while (parts[i + 1] === "**") {
@@ -1170,7 +1213,7 @@ export class Minimatch {
         if (i !== gs) {
           parts.splice(gs, i - gs)
         }
-        gs = parts.indexOf("**", gs + 1)
+        gs = indexOfFrom(parts, "**", gs + 1)
       }
       return parts
     })
@@ -1199,7 +1242,7 @@ export class Minimatch {
           return set
         }
         if (part === "..") {
-          if (prev !== undefined && prev !== "" && prev !== ".." && prev !== "." && prev !== "**") {
+          if (prev !== undefined && Str.isNonEmpty(prev) && prev !== ".." && prev !== "." && prev !== "**") {
             set.pop()
             return set
           }
@@ -1207,7 +1250,7 @@ export class Minimatch {
         set.push(part)
         return set
       })
-      return parts.length === 0 ? [""] : parts
+      return A.isReadonlyArrayEmpty(parts) ? [""] : parts
     })
   }
 
@@ -1245,7 +1288,7 @@ export class Minimatch {
       })
       if (collapsed) didSomething = true
     } while (didSomething)
-    return parts.length === 0 ? [""] : parts
+    return A.isReadonlyArrayEmpty(parts) ? [""] : parts
   }
 
   /**
@@ -1430,7 +1473,10 @@ export class Minimatch {
   } = dual(
     3,
     (self: Minimatch, star: string, other: string): boolean =>
-      star === "*" && other !== "" && (self.options.dot === true || !Str.startsWith(".")(other)) && other !== "**"
+      star === "*" &&
+      Str.isNonEmpty(other) &&
+      (self.options.dot === true || !Str.startsWith(".")(other)) &&
+      other !== "**"
   )
 
   /**
@@ -1503,7 +1549,7 @@ export class Minimatch {
       const { optimizationLevel = 1 } = self.options
       const file = optimizationLevel >= 2 ? self.levelTwoFileOptimize(fileInput) : fileInput
 
-      if (pattern.includes(GLOBSTAR)) {
+      if (A.contains(pattern, GLOBSTAR)) {
         return Minimatch.#matchGlobstar(self, file, pattern, partial, fileStartIndex, patternStartIndex)
       }
 
@@ -1554,8 +1600,8 @@ export class Minimatch {
       const { head, body, tail } = globstarSections(pattern, patternIndex, partial)
 
       if (
-        head.length !== 0 &&
-        !Minimatch.#matchOne(self, file.slice(fileIndexInput, fileIndexInput + head.length), head, partial, 0, 0)
+        A.isReadonlyArrayNonEmpty(head) &&
+        !Minimatch.#matchOne(self, sliceOf(file, fileIndexInput, fileIndexInput + head.length), head, partial, 0, 0)
       ) {
         return false
       }
@@ -1565,7 +1611,7 @@ export class Minimatch {
       if (fileTailMatch === undefined) return false
 
       const sawTail = fileTailMatch !== 0 && !Number.isNaN(fileTailMatch)
-      if (body.length === 0) {
+      if (A.isReadonlyArrayEmpty(body)) {
         return Minimatch.#emptyBodyHasNoBadDotsAndSomethingAfterHeadUnlessTailed(
           self,
           file,
@@ -1609,14 +1655,14 @@ export class Minimatch {
       partial: boolean,
       fileIndex: number
     ): number | undefined => {
-      if (tail.length === 0) return 0
+      if (A.isReadonlyArrayEmpty(tail)) return 0
       const headPlusTailOverrunFile = tail.length + fileIndex > file.length
       if (headPlusTailOverrunFile) return undefined
 
       const tailStart = file.length - tail.length
       if (Minimatch.#matchOne(self, file, tail, partial, tailStart, 0)) return tail.length
       const retryWithoutTrailingEmptySegmentSoABSlashMatchesAGlobstarStar =
-        file[file.length - 1] === "" && fileIndex + tail.length !== file.length
+        O.exists(A.last(file), isEmptySegment) && fileIndex + tail.length !== file.length
       if (!retryWithoutTrailingEmptySegmentSoABSlashMatchesAGlobstarStar) return undefined
       return Minimatch.#matchOne(self, file, tail, partial, tailStart - 1, 0) ? tail.length + 1 : undefined
     }
@@ -1753,7 +1799,7 @@ export class Minimatch {
     ): MatchedOrFalseToKeepWalkingOrNullToGiveUp => {
       const m = Minimatch.#matchOne(
         self,
-        search.file.slice(0, fileIndex + body.length),
+        A.take(search.file, fileIndex + body.length),
         body,
         search.partial,
         fileIndex,
@@ -1892,7 +1938,7 @@ export class Minimatch {
     const options = this.options
 
     if (pattern === "**") return GLOBSTAR
-    if (pattern === "") return ""
+    if (Str.isEmpty(pattern)) return ""
 
     const fastTest = fastTestForMostCommonPartShapesFirstMatchWins(pattern, options)
 
@@ -1929,7 +1975,7 @@ export class Minimatch {
 
     const set = this.set
 
-    if (set.length === 0) {
+    if (A.isReadonlyArrayEmpty(set)) {
       this.regexp = false
       return this.regexp
     }
@@ -1990,7 +2036,8 @@ export class Minimatch {
         A.map(undefinedAsEmptyLikeNativeJoin)
       )
 
-      if (self.partial && filtered.length >= 1) return progressivelyLongerPrefixAlternativesForPartialMatch(filtered)
+      if (self.partial && A.isReadonlyArrayNonEmpty(filtered))
+        return progressivelyLongerPrefixAlternativesForPartialMatch(filtered)
 
       return A.join(filtered, "/")
     }
@@ -2112,7 +2159,7 @@ export class Minimatch {
     (fInput: string, partial: boolean): (self: Minimatch) => boolean | undefined
   } = dual(3, (self: Minimatch, fInput: string, partial: boolean): boolean | undefined => {
     if (self.comment) return false
-    if (self.empty) return fInput === ""
+    if (self.empty) return Str.isEmpty(fInput)
     if (fInput === "/" && partial) return true
     return undefined
   })

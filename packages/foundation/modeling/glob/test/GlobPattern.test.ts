@@ -68,7 +68,7 @@ describe("GlobPattern.compile", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, GlobPattern> {
       const e = yield* Effect.flip(GlobPattern.compile(Str.repeat(65_537)("a")))
       assert.instanceOf(e, GlobPatternError)
-      assert.strictEqual(e._tag, "GlobPatternError")
+      assert.instanceOf(e, GlobPatternError)
       assert.strictEqual(e.reason, "PatternTooLong")
       assert.strictEqual(e.limit, 65_536)
       assert.strictEqual(e.actual, 65_537)
@@ -256,10 +256,10 @@ describe("GlobPattern construction and schema", () => {
     "class decode rejects an uncompilable pattern as SchemaError",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, GlobPattern> {
       const e = yield* Effect.flip(GlobPattern.decodeEffect({ source: Str.repeat(17)("{a,b}") }))
-      assert.strictEqual(e._tag, "SchemaError")
+      assert.instanceOf(e, S.SchemaError)
       const guardMessages = SchemaIssue.makeFormatterStandardSchemaV1({
         checkHook: (filter) =>
-          filter.issue._tag === "InvalidValue" ? String(filter.issue.annotations?.message) : undefined
+          filter.issue instanceof SchemaIssue.InvalidValue ? String(filter.issue.annotations?.message) : undefined
       })(e.issue).issues
       assert.include(
         String(A.map(guardMessages, (issue) => issue.message)),
@@ -284,7 +284,7 @@ describe("GlobPattern construction and schema", () => {
     "FromString surfaces uncompilable input as SchemaError",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, GlobPattern> {
       const e = yield* Effect.flip(GlobPattern.FromString.decodeEffect(Str.repeat(17)("{a,b}")))
-      assert.strictEqual(e._tag, "SchemaError")
+      assert.instanceOf(e, S.SchemaError)
     })
   )
 })
@@ -408,7 +408,7 @@ describe("GlobPattern.compileResult", () => {
         const error = yield* Effect.flip(GlobPattern.compile(source))
         assertFailure(sync, error)
         assert.instanceOf(error, GlobPatternError)
-        assert.strictEqual(error._tag, "GlobPatternError")
+        assert.instanceOf(error, GlobPatternError)
         assert.strictEqual(error.pattern, source)
         assert.strictEqual(error.reason, "ExpansionBudgetExceeded")
         assert.strictEqual(error.limit, 100_000)
@@ -434,7 +434,7 @@ describe("GlobPattern.compileResult", () => {
       const source = `{1..${Str.repeat(310)("9")}}`
       const error = yield* Effect.flip(GlobPattern.compile(source))
       assert.instanceOf(error, GlobPatternError)
-      assert.strictEqual(error._tag, "GlobPatternError")
+      assert.instanceOf(error, GlobPatternError)
       assert.strictEqual(error.pattern, source)
       assert.strictEqual(error.reason, "ExpansionBudgetExceeded")
       assert.strictEqual(error.limit, 100_000)

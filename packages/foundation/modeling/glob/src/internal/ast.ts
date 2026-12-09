@@ -213,7 +213,11 @@ const opensExtglob: {
 )
 
 const isSequenceChild = (child?: AST | string): child is AST =>
-  child !== undefined && child !== "" && P.isObjectKeyword(child) && !P.isFunction(child) && child.type === null
+  child !== undefined &&
+  !(P.isString(child) && Str.isEmpty(child)) &&
+  P.isObjectKeyword(child) &&
+  !P.isFunction(child) &&
+  child.type === null
 
 interface ParseFrame {
   readonly extDepth: number
@@ -960,7 +964,7 @@ export class AST {
     let p: AST = this
     let pp = p.#parent
     while (pp !== undefined) {
-      if (pp.type === null) this.#copyTailIn(pp.#parts.slice(p.#parentIndex + 1))
+      if (pp.type === null) this.#copyTailIn(A.drop(pp.#parts, p.#parentIndex + 1))
       p = pp
       pp = p.#parent
     }
@@ -1000,7 +1004,7 @@ export class AST {
    */
   push(...parts: Array<string | AST>) {
     for (const p of parts) {
-      if (p === "") continue
+      if (P.isString(p) && Str.isEmpty(p)) continue
       if (!P.isString(p) && !(p instanceof AST && p.#parent === this)) {
         return defect(ASTError.make({ message: `invalid part: ${p}` }))
       }
@@ -1280,7 +1284,7 @@ export class AST {
   })
 
   #closeExtglob(state: ExtglobParse): void {
-    if (state.scan.acc === "" && this.#parts.length === 0) {
+    if (Str.isEmpty(state.scan.acc) && A.isReadonlyArrayEmpty(this.#parts)) {
       this.#emptyExt = true
     }
     state.part.push(state.scan.take())
@@ -1367,7 +1371,9 @@ export class AST {
   } = dual(
     3,
     (self: AST, c: string, map: HashMap.HashMap<ExtglobType, Array<ExtglobType>>): boolean =>
-      self.type !== null && isExtglobType(c) && HashMap.get(map, self.type).pipe(O.exists((types) => types.includes(c)))
+      self.type !== null &&
+      isExtglobType(c) &&
+      HashMap.get(map, self.type).pipe(O.exists((types) => A.contains(types, c)))
   )
 
   /**
@@ -1643,7 +1649,7 @@ export class AST {
     const ids: SegmentIds = { next: 0 }
     const step = AST.#compileSegment(this, ids)
     return (candidate) =>
-      !Str.includes("/")(candidate) && step(candidate, 0, false, MutableHashMap.empty()).includes(candidate.length)
+      !Str.includes("/")(candidate) && A.contains(step(candidate, 0, false, MutableHashMap.empty()), candidate.length)
   }
 
   static readonly #compileSegment: {
@@ -1832,7 +1838,7 @@ export class AST {
       const node = compiled.node
       let result = HashSet.empty<number>()
       for (const [part, child] of compiled.branches) {
-        if (node.isStart() && node.isEnd() && part.toRegExpSource({ allowDot: dot })[0] === "") continue
+        if (node.isStart() && node.isEnd() && Str.isEmpty(part.toRegExpSource({ allowDot: dot })[0])) continue
         for (const end of child(candidate, offset, dot, memo)) result = HashSet.add(result, end)
       }
       return result
@@ -1986,18 +1992,18 @@ export class AST {
       let body = AST.#partsToRegExp(self, dot, depth)
 
       const emptyNonNegatedExtglobSpanningWholePathPortion =
-        self.isStart() && self.isEnd() && body === "" && type !== "!"
+        self.isStart() && self.isEnd() && Str.isEmpty(body) && type !== "!"
       if (emptyNonNegatedExtglobSpanningWholePathPortion) {
         return self.#degradeToLiteral()
       }
 
       const bodyDotAllowed = AST.#repeatBodyRecompiledInDotMode(self, type, body, dot, allowDot, depth)
-      if (bodyDotAllowed !== "") {
+      if (Str.isNonEmpty(bodyDotAllowed)) {
         body = `(?:${body})(?:${bodyDotAllowed})*?`
       }
 
       const start = type === "!" ? "(?:(?!(?:" : "(?:"
-      const final = AST.#extglobFinal(self, type, start + body, dot, allowDot, bodyDotAllowed !== "")
+      const final = AST.#extglobFinal(self, type, start + body, dot, allowDot, Str.isNonEmpty(bodyDotAllowed))
       self.#hasMagic = self.#hasMagic === true
       return [final, unescapePattern(body), self.#hasMagic, self.#uflag]
     }
@@ -2196,7 +2202,7 @@ export class AST {
         self.#uflag = self.#uflag || uflag
         return re
       }),
-      A.filter((p) => !(self.isStart() && self.isEnd()) || p !== ""),
+      A.filter((p) => !(self.isStart() && self.isEnd()) || Str.isNonEmpty(p)),
       A.join("|")
     )
   )

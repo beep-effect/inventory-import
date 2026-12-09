@@ -80,7 +80,7 @@ const escapeWithoutShadowingGlobalEscape: {
     const mode = windowsPathsNoEscape ? bracketMode : backslashMode
     const escaped = Str.replace(magicalBraces ? mode.withBraces : mode.withoutBraces, mode.replacement)(s)
     const leading = Str.startsWith("#")(escaped) ? mode.comment : Str.startsWith("!")(escaped) ? mode.negation : ""
-    return leading === "" ? escaped : `${leading}${Str.slice(1)(escaped)}`
+    return Str.isEmpty(leading) ? escaped : `${leading}${Str.slice(1)(escaped)}`
   }
 )
 
