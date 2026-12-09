@@ -9,17 +9,17 @@ import * as R from "effect/Record"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
-import { vi } from "vitest"
+import { expectTypeOf, vi } from "vitest"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { lawPackage, lawPackageDir } from "../src/Turbo.schema.ts"
 import { checkChanged } from "../src/commands/Check/CheckChanged.command.ts"
-import type { LocalStage } from "../src/commands/Check/CheckChanged.schema.ts"
 import {
   ChangedCheckInput,
   ChangedCheckPlan,
   CheckPackage,
+  LocalStage,
   TurboPackages,
   changedCheckArguments,
   changedCheckPlan
@@ -224,6 +224,11 @@ describe("changed check planner", () => {
       expect(A.some(words, Str.startsWith("--filter"))).toBe(false)
     })
   )
+
+  it("writes a stage as it is typed on the command line", () => {
+    expectTypeOf<LocalStage.Encoded>().toEqualTypeOf<typeof LocalStage.Encoded>()
+    expect(LocalStage.literals).toEqual(["first", "reached"])
+  })
 
   it("forwards turbo flags when Bun consumed the separator, preserving explicit separators and CLI help", () => {
     expect(changedCheckArguments(["check", "changed", "--filter=@x/a", "--force"])).toEqual([

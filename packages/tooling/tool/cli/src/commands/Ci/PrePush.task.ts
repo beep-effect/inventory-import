@@ -719,6 +719,13 @@ const checkHead = Effect.fn("PrePush.head")(function* ({
   )
 })
 
+/** Whether a draft request names a branch other than the one feature branch the push updates. */
+const draftElsewhere = (input: {
+  readonly draft: O.Option<DraftEvidence>
+  readonly heads: ReadonlyArray<PushRow>
+}): boolean =>
+  O.exists(input.draft, (draft) => input.heads.length !== 1 || input.heads[0]?.destination !== draft.destination)
+
 /**
  * Runs the prospective merge checks for the exact commits in Git's stdin. One fetch pins main for the whole push.
  * A push of a kept ref (`main`, a `release/*` branch or a tag, sent or deleted) is refused first, whatever harness
@@ -741,7 +748,7 @@ export const prePush = Effect.fn("PrePush.hook")(function* ({
     return yield* RepoError.make({ path: "pre-push", message: kept.value })
   const heads = A.filter(rows, ({ head, destination }) => !zero.test(head) && isFeatureBranch(destination))
   const draft = yield* draftRequest
-  if (O.isSome(draft) && (heads.length !== 1 || heads[0]?.destination !== draft.value.destination))
+  if (draftElsewhere({ draft, heads }))
     return yield* RepoError.make({
       path: "pre-push",
       message: "A draft request must update exactly its named feature branch."
