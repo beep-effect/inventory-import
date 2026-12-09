@@ -4,9 +4,9 @@
  * fallow fixes its run limits. One partial part fails: functions the run left without a vector, which a later run on a
  * warmer cache would compare.
  *
- * decision: a-similar-code-scan-that-leaves-functions-without-a-vector-fails
- *
  * **Details**
+ *
+ * decision: a-similar-code-scan-that-leaves-functions-without-a-vector-fails
  *
  * fallow's own `similar-code review` joins the discovery's candidates with the verdicts; this step reads both of its
  * documents and says, in words, what is open: each candidate with no

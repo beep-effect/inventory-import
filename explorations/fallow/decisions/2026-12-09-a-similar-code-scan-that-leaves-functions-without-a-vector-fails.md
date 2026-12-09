@@ -14,6 +14,8 @@ answer: "Fail on missing vectors"
 supersedes:
   - "explorations/fallow/decisions/2026-12-08-fallow-partial-similar-code-scan-warns"
 decides: "goals/fallow-burndown#10"
+governs:
+  - packages/tooling/tool/cli/src/commands/Ci/SimilarCode.task.ts
 ---
 
 # A similar-code scan that leaves functions without a vector fails
