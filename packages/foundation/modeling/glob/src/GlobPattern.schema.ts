@@ -22,6 +22,7 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
 import { UnknownValue } from "@beep/schema/Wire"
@@ -365,34 +366,11 @@ const ENGINE_OPTION_KEYS: ReadonlyArray<EngineOptionKey> = [
   "maxExtglobRecursion"
 ]
 
-const toEngineOptions = (o?: GlobPatternOptions): EngineOptionsInput => {
-  const engineOptions: { -readonly [K in EngineOptionKey]?: EngineOptionsInput[K] } = {}
-  if (o === undefined) return engineOptions
-  for (const key of ENGINE_OPTION_KEYS) copyOnlyDefinedSoExactOptionalBagNeverHoldsUndefined(engineOptions, o, key)
-  return engineOptions
-}
-
-const copyOnlyDefinedSoExactOptionalBagNeverHoldsUndefined: {
-  <K extends EngineOptionKey>(
-    target: { -readonly [P in K]?: EngineOptionsInput[P] },
-    source: GlobPatternOptions,
-    key: K
-  ): void
-  <K extends EngineOptionKey>(
-    source: GlobPatternOptions,
-    key: K
-  ): (target: { -readonly [P in K]?: EngineOptionsInput[P] }) => void
-} = dual(
-  3,
-  <K extends EngineOptionKey>(
-    target: { -readonly [P in K]?: EngineOptionsInput[P] },
-    source: GlobPatternOptions,
-    key: K
-  ): void => {
-    const value = source[key]
-    if (value !== undefined) target[key] = value
-  }
-)
+const toEngineOptions = (o?: GlobPatternOptions): EngineOptionsInput =>
+  O.match(O.fromUndefinedOr(o), {
+    onNone: (): EngineOptionsInput => ({}),
+    onSome: (options): EngineOptionsInput => Struct.pick(options, ENGINE_OPTION_KEYS)
+  })
 
 const plainStringSegmentsBeforeFirstMagicPart = (row: ReadonlyArray<ParseReturnFiltered>): Array<string> => {
   const literals: Array<string> = []
@@ -480,7 +458,7 @@ export class GlobPattern extends S.Class<GlobPattern, { readonly brand: unique s
    *
    * @category models
    */
-  #engine: Minimatch | undefined
+  #engine: O.Option<Minimatch> = O.none()
   /**
    * Retains the engine options used when this pattern was compiled.
    *
@@ -514,10 +492,10 @@ export class GlobPattern extends S.Class<GlobPattern, { readonly brand: unique s
    * @category utilities
    */
   #engineOf(): Minimatch {
-    if (this.#engine === undefined) {
-      this.#engine = new Minimatch(this.source, this.#engineOptions)
-    }
-    return this.#engine
+    if (O.isSome(this.#engine)) return this.#engine.value
+    const engine = new Minimatch(this.source, this.#engineOptions)
+    this.#engine = O.some(engine)
+    return engine
   }
 
   /**
@@ -571,7 +549,7 @@ export class GlobPattern extends S.Class<GlobPattern, { readonly brand: unique s
           compileUnderDefaultsFirstForTheValueInvariant(source)
           const engine = new Minimatch(source, engineOptions)
           const pattern = GlobPattern.make({ source })
-          pattern.#engine = engine
+          pattern.#engine = O.some(engine)
           pattern.#engineOptions = engineOptions
           return pattern
         },
@@ -777,13 +755,17 @@ export class GlobPattern extends S.Class<GlobPattern, { readonly brand: unique s
    */
   get enumerationPrefix(): string {
     const set = this.#engineOf().set
-    let common: Array<string> | undefined
-    for (const row of set) {
+    const common = A.reduce(set, O.none<Array<string>>(), (acc, row) => {
       const literals = plainStringSegmentsBeforeFirstMagicPart(row)
-      common = common === undefined ? literals : longestCommonLeadingRun(common, literals)
-    }
-    if (common === undefined || A.isReadonlyArrayEmpty(common)) return ""
-    return `${A.join(common, "/")}/`
+      return acc.pipe(
+        O.match({ onNone: () => literals, onSome: (run) => longestCommonLeadingRun(run, literals) }),
+        O.some
+      )
+    })
+    return O.match(common, {
+      onNone: () => "",
+      onSome: (run) => (A.isReadonlyArrayEmpty(run) ? "" : `${A.join(run, "/")}/`)
+    })
   }
 
   /**

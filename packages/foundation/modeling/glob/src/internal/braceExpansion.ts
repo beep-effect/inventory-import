@@ -10,7 +10,7 @@
 
 import * as A from "effect/Array"
 import * as Data from "effect/Data"
-import { constant, dual, pipe } from "effect/Function"
+import { dual, pipe } from "effect/Function"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
@@ -45,7 +45,10 @@ const periodPattern = /\\\./g
 
 const numeric = (str: string): number =>
   O.match(Num.parse(str), {
-    onNone: () => O.getOrElse(constant(Number.NaN))(Str.charCodeAt(0)(str)),
+    onNone: () => {
+      const code = Str.charCodeAt(0)(str)
+      return O.isSome(code) ? code.value : Number.NaN
+    },
     onSome: () => Number.parseInt(str, 10)
   })
 
@@ -174,12 +177,13 @@ export const expand: {
   (str: string, options?: BraceExpansionOptions.Encoded): Array<string>
 } = dual(
   (args) => P.isString(args[0]),
-  (str: string, options: BraceExpansionOptions.Encoded = {}): Array<string> => {
+  (str: string, options?: BraceExpansionOptions.Encoded): Array<string> => {
     if (Str.isEmpty(str)) {
       return []
     }
 
-    const max = assertCap("braceExpandMax", options.max ?? EXPANSION_MAX)
+    const givenMax = O.flatMap(O.fromUndefinedOr(options), (given) => O.fromUndefinedOr(given.max))
+    const max = assertCap("braceExpandMax", O.isSome(givenMax) ? givenMax.value : EXPANSION_MAX)
 
     const input = escapeLeadingEmptyBracesAtTopLevelLikeBash43(str)
 
@@ -326,12 +330,12 @@ const expandBraceSet: {
     const isSequence = !BraceKind.is.Options(kind)
     const set: BraceSet = { pre: m.pre, post: lazyPostOf(m, max, depth), isTop, isSequence, max, depth }
     const n = isSequence ? Str.split(/\.\./)(m.body) : parseCommaParts(m.body, depth + 1)
-    const n0 = n[0]
-    const n1 = n[1]
-    if (isSequence && n0 !== undefined && n1 !== undefined) {
-      yield* expandSequence(set, n, n0, n1, BraceKind.is.Alpha(kind))
-    } else if (n.length === 1 && n0 !== undefined) {
-      yield* expandDoubled(set, n0)
+    const ends = O.flatMap(A.get(n, 0), (n0) => O.map(A.get(n, 1), (n1): readonly [string, string] => [n0, n1]))
+    const sole = A.head(n)
+    if (isSequence && O.isSome(ends)) {
+      yield* expandSequence(set, n, ends.value[0], ends.value[1], BraceKind.is.Alpha(kind))
+    } else if (n.length === 1 && O.isSome(sole)) {
+      yield* expandDoubled(set, sole.value)
     } else {
       for (const part of n) yield* emitMembers(set, expand_(part, max, false, depth + 1))
     }
@@ -358,8 +362,8 @@ const sequencePlan: {
   const x = numeric(n0)
   const y = numeric(n1)
   const width = Math.max(n0.length, n1.length)
-  const n2 = n[2]
-  const step = n.length === 3 && n2 !== undefined ? Math.max(Math.abs(numeric(n2)), 1) : 1
+  const step =
+    n.length === 3 ? O.match(A.get(n, 2), { onNone: () => 1, onSome: (n2) => Math.max(Math.abs(numeric(n2)), 1) }) : 1
   const reverse = y < x
   const incr = reverse ? step * -1 : step
   const pad = A.some(n, isPadded)

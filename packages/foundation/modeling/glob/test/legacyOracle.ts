@@ -160,12 +160,15 @@ export const legacyFragment: {
   (pattern: string, options?: EngineOptionsInput): string | RegExp
 } = dual(
   (args) => P.isString(args[0]),
-  (pattern: string, options: EngineOptionsInput = {}): string | RegExp => {
-    const expectedOptions = EngineOptions.make(options)
+  (pattern: string, options?: EngineOptionsInput): string | RegExp => {
+    const expectedOptions = O.match(O.fromUndefinedOr(options), {
+      onNone: () => EngineOptions.make({}),
+      onSome: (given) => EngineOptions.make(given)
+    })
     const row = A.findFirst(
       legacyOracle.fragments,
       ([text, recorded]) => text === pattern && sameOptions(recorded, expectedOptions)
-    ).pipe(O.getOrElse(() => assert.fail(`Missing independent legacy fragment: ${pattern}`)))
+    ).pipe(O.getOrThrowWith(() => new Error(`Missing independent legacy fragment: ${pattern}`)))
     return Bool.match(row[2], {
       onTrue: () => new RegExp(row[3], row[4]),
       onFalse: () => row[3]
@@ -198,7 +201,7 @@ export const legacySamples = (suite: (typeof legacyOracle.samples)[number][0]) =
         S.Finite.check(S.isInt(), S.isBetween({ minimum: 0, maximum: rows.length - 1 })).pipe(
           Arbitrary.schema,
           Arbitrary.map((index) =>
-            A.get(rows, index).pipe(O.getOrElse(() => assert.fail("Generated reference index was out of bounds")))
+            A.get(rows, index).pipe(O.getOrThrowWith(() => new Error("Generated reference index was out of bounds")))
           )
         )
     }

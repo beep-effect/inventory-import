@@ -25,7 +25,7 @@ const decodeGlobStringArray = S.decodeUnknownEffect(S.Array(GlobString))
 const failureMessage = Effect.fnUntraced(function* (input: unknown): Effect.fn.Return<string> {
   const exit = yield* Effect.exit(decodeGlobString(input))
   assert.isTrue(Exit.isFailure(exit))
-  return Exit.isFailure(exit) ? String(exit.cause) : ""
+  return Exit.match(exit, { onFailure: (cause) => String(cause), onSuccess: () => assert.fail("expected a failure") })
 })
 
 describe("GlobString", () => {
@@ -112,7 +112,10 @@ describe("GlobString", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const exit = yield* Effect.exit(decodeGlobStringPayload({ glob: "src\\**\\*.ts" }))
       exit.pipe(Exit.isFailure, assertTrue)
-      assert.include(Exit.isFailure(exit) ? String(exit.cause) : "", `["glob"]`)
+      assert.include(
+        Exit.match(exit, { onFailure: (cause) => String(cause), onSuccess: () => assert.fail("expected a failure") }),
+        `["glob"]`
+      )
     })
   )
 

@@ -2,6 +2,7 @@ import { assert, describe, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
@@ -12,6 +13,7 @@ import { JsonValue, UnknownValue } from "@beep/schema/Wire"
 
 import type { EngineOptionsInput } from "../src/internal/minimatch.ts"
 import { Minimatch, escape as escapePattern } from "../src/internal/minimatch.ts"
+import { Platform } from "../src/internal/types.ts"
 import { legacyOracle, legacySamples } from "./legacyOracle.ts"
 
 type Row = readonly [pattern: string, candidate: string, expected: boolean, options?: EngineOptionsInput]
@@ -20,15 +22,15 @@ const LINUX_STANDS_IN_FOR_POSIX_SINCE_UPSTREAM_PLATFORM_HAS_NO_POSIX_AND_THE_ORA
 
 const oracleOpts = (opts: EngineOptionsInput): MinimatchOptions => {
   const { platform, ...options } = opts
-  return platform === undefined
-    ? options
-    : {
-        ...options,
-        platform:
-          platform === "posix"
-            ? LINUX_STANDS_IN_FOR_POSIX_SINCE_UPSTREAM_PLATFORM_HAS_NO_POSIX_AND_THE_ORACLE_MUST_NOT_READ_THE_HOST
-            : platform
-      }
+  return O.match(O.fromUndefinedOr(platform), {
+    onNone: (): MinimatchOptions => options,
+    onSome: (given): MinimatchOptions => ({
+      ...options,
+      platform: Platform.is.posix(given)
+        ? LINUX_STANDS_IN_FOR_POSIX_SINCE_UPSTREAM_PLATFORM_HAS_NO_POSIX_AND_THE_ORACLE_MUST_NOT_READ_THE_HOST
+        : given
+    })
+  })
 }
 
 const LEADING_BANG_PAREN_IS_WHOLE_PATTERN_NEGATION_STRIPPED_BEFORE_THE_AST_SO_ONLY_NONEGATE_ROWS_HIT_THE_EXTGLOB: ReadonlyArray<Row> =

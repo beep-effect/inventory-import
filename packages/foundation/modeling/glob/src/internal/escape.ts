@@ -14,6 +14,7 @@
  */
 
 import { dual } from "effect/Function"
+import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Str from "effect/String"
 
@@ -70,13 +71,10 @@ const escapeWithoutShadowingGlobalEscape: {
   (s: string, options?: Pick<EngineOptions, "windowsPathsNoEscape" | "magicalBraces">): string
 } = dual(
   (args) => P.isString(args[0]),
-  (
-    s: string,
-    {
-      windowsPathsNoEscape = false,
-      magicalBraces = false
-    }: Pick<EngineOptions, "windowsPathsNoEscape" | "magicalBraces"> = {}
-  ): string => {
+  (s: string, options?: Pick<EngineOptions, "windowsPathsNoEscape" | "magicalBraces">): string => {
+    const given = O.fromUndefinedOr(options)
+    const windowsPathsNoEscape = O.exists(given, (o) => o.windowsPathsNoEscape === true)
+    const magicalBraces = O.exists(given, (o) => o.magicalBraces === true)
     const mode = windowsPathsNoEscape ? bracketMode : backslashMode
     const escaped = Str.replace(magicalBraces ? mode.withBraces : mode.withoutBraces, mode.replacement)(s)
     const leading = Str.startsWith("#")(escaped) ? mode.comment : Str.startsWith("!")(escaped) ? mode.negation : ""

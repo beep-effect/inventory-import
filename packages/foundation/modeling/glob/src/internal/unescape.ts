@@ -88,13 +88,10 @@ const unescapeWithoutShadowingGlobalUnescape: {
   (s: string, options?: Pick<EngineOptions, "windowsPathsNoEscape" | "magicalBraces">): string
 } = dual(
   (args) => P.isString(args[0]),
-  (
-    s: string,
-    {
-      windowsPathsNoEscape = false,
-      magicalBraces = true
-    }: Pick<EngineOptions, "windowsPathsNoEscape" | "magicalBraces"> = {}
-  ): string => {
+  (s: string, options?: Pick<EngineOptions, "windowsPathsNoEscape" | "magicalBraces">): string => {
+    const given = O.fromUndefinedOr(options)
+    const windowsPathsNoEscape = O.exists(given, (o) => o.windowsPathsNoEscape === true)
+    const magicalBraces = !O.exists(given, (o) => o.magicalBraces === false)
     const prefixLength = windowsPathsNoEscape
       ? O.match(Str.match(leadingNegations)(s), { onNone: () => 0, onSome: (found) => found[0].length })
       : 0

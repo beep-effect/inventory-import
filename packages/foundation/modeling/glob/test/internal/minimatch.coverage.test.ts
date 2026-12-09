@@ -102,13 +102,16 @@ const regexMatches: {
 } = dual(2, (re: RegExp | false, candidate: string): boolean => (re === false ? false : re.test(candidate)))
 
 const assertRegexParity: {
-  (pattern: string, re: RegExp | false, oracleRe: RegExp | false): void
-  (re: RegExp | false, oracleRe: RegExp | false): (pattern: string) => void
-} = dual(3, (pattern: string, re: RegExp | false, oracleRe: RegExp | false): void => {
+  (pattern: string, re: RegExp | false, oracleRe: O.Option<RegExp>): void
+  (re: RegExp | false, oracleRe: O.Option<RegExp>): (pattern: string) => void
+} = dual(3, (pattern: string, re: RegExp | false, oracleRe: O.Option<RegExp>): void => {
   for (const candidate of candidates) {
     assert.strictEqual(
       regexMatches(re, candidate),
-      regexMatches(oracleRe, candidate),
+      O.match(oracleRe, {
+        onNone: () => regexMatches(false, candidate),
+        onSome: (oracle) => regexMatches(oracle, candidate)
+      }),
       `regex ${pattern} against ${candidate}`
     )
   }
@@ -125,7 +128,7 @@ const assertPatternParity: {
   const reference = A.findFirst(
     legacyOracle.regexps,
     ([text, recorded]) => text === pattern && sameOptions(recorded, EngineOptions.make(opts))
-  ).pipe(O.getOrElse(() => assert.fail(`Missing independent regex reference: ${pattern}`)))
+  ).pipe(O.getOrThrowWith(() => new Error(`Missing independent regex reference: ${pattern}`)))
   assert.strictEqual(actual.hasMagic(), reference[4])
   assert.strictEqual(candidates.length, reference[5].length)
   for (const [candidate, [recorded, expected]] of A.zip(candidates, reference[5])) {
@@ -133,9 +136,7 @@ const assertPatternParity: {
     assert.strictEqual(actual.match(candidate), expected, `${pattern} against ${candidate}`)
   }
   const re = actual.makeRe()
-  const oracleRe = O.map(reference[2], (source) => new RegExp(source, reference[3])).pipe(
-    O.getOrElse((): false => false)
-  )
+  const oracleRe = O.map(reference[2], (source) => new RegExp(source, reference[3]))
   assert.strictEqual(actual.makeRe(), re)
   const partialPrefixRegexIsADeliberateNewerUpstreamFeatureOutsideParity = opts.partial === true
   if (!partialPrefixRegexIsADeliberateNewerUpstreamFeatureOutsideParity) assertRegexParity(pattern, re, oracleRe)
@@ -191,11 +192,9 @@ const assertSegmentPairParity: {
     const pair = A.findFirst(
       reference[6],
       ([recorded, capturedEmpty]) => capturedEmpty === empty && sameParts(recorded, other)
-    ).pipe(O.getOrElse(() => assert.fail("Missing independent optimizer pair reference")))
-    assert.deepStrictEqual(
-      Minimatch.partsMatch(actual, [...segments], [...other], { emptyGSMatch: empty }),
-      O.getOrElse(pair[2], (): false => false)
-    )
+    ).pipe(O.getOrThrowWith(() => new Error("Missing independent optimizer pair reference")))
+    const merged = Minimatch.partsMatch(actual, [...segments], [...other], { emptyGSMatch: empty })
+    assert.deepStrictEqual(merged === false ? O.none() : O.some(merged), pair[2])
     assert.deepStrictEqual(actual.secondPhasePreProcess([[...segments], [...other]]), pair[3])
   }
 })
@@ -206,7 +205,7 @@ const assertOptimizerParity = (opts: EngineOptionsInput) => {
     const reference = A.findFirst(
       legacyOracle.optimizer,
       ([options, parts]) => sameOptions(options, EngineOptions.make(opts)) && sameParts(parts, segments)
-    ).pipe(O.getOrElse(() => assert.fail("Missing independent optimizer reference")))
+    ).pipe(O.getOrThrowWith(() => new Error("Missing independent optimizer reference")))
     assertSingleSegmentParity(actual, segments, reference)
     for (const other of optimizerParts) assertSegmentPairParity(actual, segments, other, reference)
   }

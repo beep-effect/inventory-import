@@ -34,8 +34,11 @@ import type { GuardExceeded } from "./internal/limits.ts"
 import { isGuardExceeded, rethrowForeign } from "./internal/limits.ts"
 import { Minimatch, braceExpand } from "./internal/minimatch.ts"
 
-const stripExactlyOneSetExclusionBang = (pattern: string): string | undefined =>
-  Str.startsWith("!")(pattern) ? Str.slice(1)(pattern) : undefined
+const stripExactlyOneSetExclusionBang = (pattern: string): O.Option<string> =>
+  Str.startsWith("!")(pattern) ? O.some(Str.slice(1)(pattern)) : O.none()
+
+const withoutExclusionBang = (pattern: string): string =>
+  Str.startsWith("!")(pattern) ? Str.slice(1)(pattern) : pattern
 
 const firstGuardTrip: {
   <E>(patterns: ReadonlyArray<string>, onGuard: (pattern: string, guard: GuardExceeded) => E): O.Option<E>
@@ -44,7 +47,7 @@ const firstGuardTrip: {
   2,
   <E>(patterns: ReadonlyArray<string>, onGuard: (pattern: string, guard: GuardExceeded) => E): O.Option<E> => {
     for (const pattern of patterns) {
-      const target = stripExactlyOneSetExclusionBang(pattern) ?? pattern
+      const target = withoutExclusionBang(pattern)
       const compiled = Result.try({
         try: () => new Minimatch(target, {}),
         catch: (e) => {
@@ -58,15 +61,14 @@ const firstGuardTrip: {
   }
 )
 
-const allCompileUnderDefaultsElseGuardMessageAsValidationMessage = (patterns: ReadonlyArray<string>): true | string =>
-  O.getOrElse(
-    firstGuardTrip(
-      patterns,
-      (pattern, guard) =>
-        `pattern ${Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(Str.slice(0, 64)(pattern)), identity)}: ${guard.message}`
-    ),
-    (): true | string => true
+const allCompileUnderDefaultsElseGuardMessageAsValidationMessage = (patterns: ReadonlyArray<string>): true | string => {
+  const trip = firstGuardTrip(
+    patterns,
+    (pattern, guard) =>
+      `pattern ${Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(Str.slice(0, 64)(pattern)), identity)}: ${guard.message}`
   )
+  return O.isSome(trip) ? trip.value : true
+}
 
 interface Classified {
   readonly excludes: ReadonlyArray<GlobPattern>
@@ -82,10 +84,12 @@ interface ClassifiedBuilder {
   readonly wildcards: Array<GlobPattern>
 }
 
-const exactKeyFromEnginesUnescapedSingleRowElseUndefined = (engine: Minimatch): string | undefined => {
-  if (engine.negate || engine.set.length !== 1) return undefined
-  const row = engine.set[0]
-  return row !== undefined && A.every(row, P.isString) ? A.join(row, "/") : undefined
+const exactKeyFromEnginesUnescapedSingleRow = (engine: Minimatch): O.Option<string> => {
+  if (engine.negate || engine.set.length !== 1) return O.none()
+  return A.head(engine.set).pipe(
+    O.filter((row): row is Array<string> => A.every(row, P.isString)),
+    O.map(A.join("/"))
+  )
 }
 
 const addLiteral: {
@@ -104,24 +108,28 @@ const routeExpandedIncludeAlternativeByItsOwnMagic: {
   const engine = new Minimatch(alternative, {})
   const magic = engine.hasMagic()
   if (!magic && engine.comment) return
-  const key = magic ? undefined : exactKeyFromEnginesUnescapedSingleRowElseUndefined(engine)
-  if (key === undefined) {
-    builder.wildcards.push(GlobPattern.make({ source: alternative }))
-    return
-  }
-  addLiteral(builder, key)
+  const key = magic ? O.none<string>() : exactKeyFromEnginesUnescapedSingleRow(engine)
+  O.match(key, {
+    onNone: () => {
+      builder.wildcards.push(GlobPattern.make({ source: alternative }))
+    },
+    onSome: (literal) => addLiteral(builder, literal)
+  })
 })
 
 const classifyPattern: {
   (builder: ClassifiedBuilder, pattern: string): void
   (pattern: string): (builder: ClassifiedBuilder) => void
 } = dual(2, (builder: ClassifiedBuilder, pattern: string): void => {
-  const target = stripExactlyOneSetExclusionBang(pattern)
-  if (target !== undefined) {
-    builder.excludes.push(GlobPattern.make({ source: target }))
-    return
-  }
-  for (const alternative of braceExpand(pattern, {})) routeExpandedIncludeAlternativeByItsOwnMagic(builder, alternative)
+  O.match(stripExactlyOneSetExclusionBang(pattern), {
+    onNone: () => {
+      for (const alternative of braceExpand(pattern, {}))
+        routeExpandedIncludeAlternativeByItsOwnMagic(builder, alternative)
+    },
+    onSome: (target) => {
+      builder.excludes.push(GlobPattern.make({ source: target }))
+    }
+  })
 })
 
 /**
@@ -190,7 +198,7 @@ export class GlobSet extends S.Class<GlobSet, { readonly brand: unique symbol }>
    * console.log(set.literals === set.literals); // true
    * ```
    */
-  #classified: Classified | undefined
+  #classified: O.Option<Classified> = O.none()
 
   /**
    * Lazily classifies expanded include alternatives and exclusion patterns into cached indexes.
@@ -206,7 +214,7 @@ export class GlobSet extends S.Class<GlobSet, { readonly brand: unique symbol }>
    * ```
    */
   #classify(): Classified {
-    if (this.#classified !== undefined) return this.#classified
+    if (O.isSome(this.#classified)) return this.#classified.value
     const builder: ClassifiedBuilder = {
       literals: [],
       literalSet: MutableHashSet.empty<string>(),
@@ -214,8 +222,8 @@ export class GlobSet extends S.Class<GlobSet, { readonly brand: unique symbol }>
       excludes: []
     }
     for (const pattern of this.patterns) classifyPattern(builder, pattern)
-    this.#classified = builder
-    return this.#classified
+    this.#classified = O.some(builder)
+    return builder
   }
 
   /**
