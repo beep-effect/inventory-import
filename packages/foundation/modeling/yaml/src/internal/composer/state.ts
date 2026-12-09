@@ -115,7 +115,7 @@ export function lineCol(...[text, offset]: [text: string, offset: number]): Line
   while (lastLineStartingAtOrBeforePos < hi) {
     const mid = (lastLineStartingAtOrBeforePos + hi + 1) >> 1
     const start = starts[mid]
-    if (start !== undefined && start <= pos) {
+    if (P.isNotUndefined(start) && start <= pos) {
       lastLineStartingAtOrBeforePos = mid
     } else {
       hi = mid - 1
@@ -268,7 +268,7 @@ export class NodeMeta extends S.Opaque<NodeMeta, { readonly brand: unique symbol
  * @category predicates
  */
 export function hasMeta(m: NodeMeta): boolean {
-  return m.anchor !== undefined || m.tag !== undefined || m.comment !== undefined
+  return P.isNotUndefined(m.anchor) || P.isNotUndefined(m.tag) || P.isNotUndefined(m.comment)
 }
 
 /**

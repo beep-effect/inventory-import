@@ -3,6 +3,7 @@ import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 
 import { Yaml } from "@beep/yaml/Yaml"
@@ -33,7 +34,7 @@ it.effect.prop(
         )
       )
       assert.isDefined(converted)
-      if (converted === undefined) return
+      if (P.isUndefined(converted)) return
       const parsed = yield* Yaml.parse(converted)
       const parsed1 = yield* Yaml.parse(text)
       assert.deepStrictEqual(parsed, parsed1)
@@ -80,7 +81,7 @@ it.effect.prop(
         )
       )
       assert.isDefined(converted)
-      if (converted === undefined) return
+      if (P.isUndefined(converted)) return
       assert.strictEqual(
         O.getOrUndefined(
           requoteScalarText(

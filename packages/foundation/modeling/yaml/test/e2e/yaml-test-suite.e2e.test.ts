@@ -143,11 +143,11 @@ function registerValidCase(tc: TestCase): void {
     })
   )
 
-  if (tc.json !== undefined && !shouldSkipAssertion(tc.id, "json")) {
+  if (P.isNotUndefined(tc.json) && !shouldSkipAssertion(tc.id, "json")) {
     it.effect("should match expected JSON output", () => assertJsonMatch(tc))
   }
 
-  if (tc.outYaml !== undefined && !shouldSkipAssertion(tc.id, "output")) {
+  if (P.isNotUndefined(tc.outYaml) && !shouldSkipAssertion(tc.id, "output")) {
     const expected = tc.outYaml
     it.effect(
       "should match canonical output",
@@ -165,7 +165,7 @@ function registerValidCase(tc: TestCase): void {
 
 describe("yaml-test-suite compliance", () => {
   for (const tc of allCases) {
-    if (SKIP[tc.id] !== undefined && SKIP[tc.id] !== "") {
+    if (P.isNotUndefined(SKIP[tc.id]) && SKIP[tc.id] !== "") {
       it.skip(`[${tc.id}] ${tc.name} (SKIP: ${SKIP[tc.id]})`, () => {})
       continue
     }

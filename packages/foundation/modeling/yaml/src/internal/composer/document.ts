@@ -154,7 +154,7 @@ const checkDocumentEndMarkerSameLine: {
       const child = A.getUnsafe(children, i)
       if (!isDocEndMarker(child)) continue
       const found = checkContentAfterDocEnd(state, child, children, i + 1)
-      if (!found && nextDocChildren !== undefined) checkNextDocumentAfterDocEnd(state, child, nextDocChildren)
+      if (!found && P.isNotUndefined(nextDocChildren)) checkNextDocumentAfterDocEnd(state, child, nextDocChildren)
     }
   }
 )
@@ -218,7 +218,7 @@ const appendCommentLine: {
   (text: string, source: string, offset: number): (block: string | undefined) => string
   (block: string | undefined, text: string, source: string, offset: number): string
 } = dual(4, (block: string | undefined, text: string, source: string, offset: number): string => {
-  if (block === undefined) return text
+  if (P.isUndefined(block)) return text
   return hasBlankLineAbove(source, offset) ? `${block}\n\n${text}` : `${block}\n${text}`
 })
 
@@ -349,17 +349,17 @@ const validateMetaMerge: {
   (child: CstNode): (walk: DocumentWalk) => void
 } = dual(2, (walk: DocumentWalk, child: CstNode): void => {
   const { meta, outerMeta, state } = walk
-  if (meta.anchor !== undefined) validatePendingProperty({ ...child, type: "anchor" }, outerMeta, state)
-  if (meta.tag !== undefined) validatePendingProperty({ ...child, type: "tag", ...meta.tagSpan }, outerMeta, state)
+  if (P.isNotUndefined(meta.anchor)) validatePendingProperty({ ...child, type: "anchor" }, outerMeta, state)
+  if (P.isNotUndefined(meta.tag)) validatePendingProperty({ ...child, type: "tag", ...meta.tagSpan }, outerMeta, state)
 })
 
 const copyPendingProperties: {
   (meta: NodeMeta, target: NodeMeta): void
   (target: NodeMeta): (meta: NodeMeta) => void
 } = dual(2, (meta: NodeMeta, target: NodeMeta): void => {
-  if (meta.tag !== undefined) target.tag = meta.tag
-  if (meta.tagSpan !== undefined) target.tagSpan = meta.tagSpan
-  if (meta.anchor !== undefined) target.anchor = meta.anchor
+  if (P.isNotUndefined(meta.tag)) target.tag = meta.tag
+  if (P.isNotUndefined(meta.tagSpan)) target.tagSpan = meta.tagSpan
+  if (P.isNotUndefined(meta.anchor)) target.anchor = meta.anchor
 })
 
 // decision: properties-split-at-newline
@@ -469,8 +469,8 @@ const composeCommentChild: {
 } = dual(2, (walk: DocumentWalk, child: CstNode): void => {
   const text = rawCommentText(child.source)
   const source = walk.state.text
-  if (walk.contents !== null || walk.sawDocEndMarker) {
-    if (walk.documentCommentAfter === undefined) walk.firstCommentAfterOffset = child.offset
+  if (P.isNotNull(walk.contents) || walk.sawDocEndMarker) {
+    if (P.isUndefined(walk.documentCommentAfter)) walk.firstCommentAfterOffset = child.offset
     walk.documentCommentAfter = appendCommentLine(walk.documentCommentAfter, text, source, child.offset)
   } else if (walk.sawDocStartMarker) {
     walk.afterMarkerComment = appendCommentLine(walk.afterMarkerComment, text, source, child.offset)
@@ -557,7 +557,7 @@ const composeRootPlainScalar: {
   consumeMeta(walk)
   if (partsCount > 1) {
     const next = findNextContentChild(children, nextIdx)
-    if (next !== null && isTrailingMapping(children, next)) {
+    if (P.isNotNull(next) && isTrailingMapping(children, next)) {
       pushUnexpectedToken(state, next, "Trailing content after document value")
     }
   } else {
@@ -571,7 +571,7 @@ const composeScalarChild: {
   (child: CstNode): (walk: DocumentWalk) => void
 } = dual(2, (walk: DocumentWalk, child: CstNode): void => {
   const nextContent = findNextContentChild(walk.children, walk.i + 1)
-  if (nextContent !== null && nextContent.type === "block-map") {
+  if (P.isNotNull(nextContent) && nextContent.type === "block-map") {
     composeScalarKeyedBlockMap(walk, child, nextContent)
     return
   }
@@ -604,7 +604,7 @@ const composeBlockSeqChild: {
   (child: CstNode): (walk: DocumentWalk) => void
 } = dual(2, (walk: DocumentWalk, child: CstNode): void => {
   validateMetaMerge(walk, child)
-  const isRootSeq = walk.contents === null
+  const isRootSeq = P.isNull(walk.contents)
   walk.contents = composeBlockSeq(child, walk.state, metaIfPresent(combinedMeta(walk)))
   consumeMeta(walk)
   walk.i++
@@ -615,12 +615,12 @@ const composeFlowCollectionChild =
   (compose: (cst: CstNode, state: ComposerState, meta: NodeMeta | undefined) => YamlNode) =>
   (walk: DocumentWalk, child: CstNode): void => {
     const next = findNextContentChild(walk.children, walk.i + 1)
-    const keyedMap = next !== null && next.type === "block-map" ? next : null
-    const { flowMeta, mapMeta } = splitFlowMeta(walk, child, keyedMap !== null)
+    const keyedMap = P.isNotNull(next) && next.type === "block-map" ? next : null
+    const { flowMeta, mapMeta } = splitFlowMeta(walk, child, P.isNotNull(keyedMap))
     const flow = compose(child, walk.state, flowMeta)
     consumeMeta(walk)
     walk.i++
-    if (keyedMap === null) {
+    if (P.isNull(keyedMap)) {
       walk.contents = flow
       checkTrailingContentAfterDocValue(walk.children, walk.i, walk.state)
       return
@@ -667,7 +667,7 @@ const withBlankLineBelow: {
   (walk: DocumentWalk, comment: string | undefined, lastOffset: number): string | undefined
   (comment: string | undefined, lastOffset: number): (walk: DocumentWalk) => string | undefined
 } = dual(3, (walk: DocumentWalk, comment: string | undefined, lastOffset: number): string | undefined =>
-  comment !== undefined && walk.contents !== null && hasBlankLineBelow(walk.state.text, lastOffset)
+  P.isNotUndefined(comment) && P.isNotNull(walk.contents) && hasBlankLineBelow(walk.state.text, lastOffset)
     ? `${comment}\n`
     : comment
 )
@@ -678,7 +678,7 @@ const isBlockCollection = (node: YamlNode): node is YamlMap | YamlSeq =>
 // decision: document-comment-scopes
 const escapeRootTerminalComment = (walk: DocumentWalk): void => {
   const contents = walk.contents
-  if (walk.documentCommentAfter !== undefined || contents === null || contents.comment === undefined) return
+  if (P.isNotUndefined(walk.documentCommentAfter) || P.isNull(contents) || P.isUndefined(contents.comment)) return
   if (!isBlockCollection(contents)) return
   walk.documentCommentAfter = contents.comment
   walk.contents = stripOwnComment(contents)
@@ -695,16 +695,17 @@ const takeEscapedComments = (walk: DocumentWalk): void => {
     appendCommentLine(acc, ec.text, state.text, ec.offset)
   )
   const after = walk.documentCommentAfter
-  walk.documentCommentAfter =
-    after === undefined ? block : appendCommentLine(block, after, state.text, walk.firstCommentAfterOffset)
+  walk.documentCommentAfter = P.isUndefined(after)
+    ? block
+    : appendCommentLine(block, after, state.text, walk.firstCommentAfterOffset)
 }
 
 const placeLeadingHeader = (
   walk: DocumentWalk
 ): { readonly header: string | undefined; readonly contents: YamlNode | null } => {
   const { documentComment, contents } = walk
-  if (documentComment === undefined) return { header: undefined, contents }
-  if (walk.hasDocStartAnywhere || contents === null) return { header: documentComment, contents }
+  if (P.isUndefined(documentComment)) return { header: undefined, contents }
+  if (walk.hasDocStartAnywhere || P.isNull(contents)) return { header: documentComment, contents }
   return { header: undefined, contents: attachHeaderToFirstEntry(contents, documentComment) }
 }
 
@@ -724,14 +725,14 @@ const placeAfterMarkerComment: {
     placed: { readonly header: string | undefined; readonly contents: YamlNode | null }
   ): { readonly header: string | undefined; readonly contents: YamlNode | null } => {
     const after = walk.afterMarkerComment
-    if (after === undefined) return placed
-    if (placed.contents !== null) {
+    if (P.isUndefined(after)) return placed
+    if (P.isNotNull(placed.contents)) {
       return {
         header: placed.header,
         contents: withCommentFields(placed.contents, CommentFields.make({ commentBefore: after }))
       }
     }
-    return { header: placed.header === undefined ? after : `${placed.header}\n${after}`, contents: null }
+    return { header: P.isUndefined(placed.header) ? after : `${placed.header}\n${after}`, contents: null }
   }
 )
 
@@ -829,7 +830,7 @@ const reportDuplicateYamlDirective: {
   if (A.filter(directives, (d) => d.name === "YAML").length <= 1) return
   const yamlChildren = A.filter(children, (c) => isDirectiveChild(c) && Str.startsWith("%YAML")(Str.trim(c.source)))
   const second = yamlChildren[1]
-  if (second !== undefined) pushInvalidDirective(state, second, "Duplicate %YAML directive")
+  if (P.isNotUndefined(second)) pushInvalidDirective(state, second, "Duplicate %YAML directive")
 })
 
 const directiveParameterError: {
@@ -869,7 +870,7 @@ const validateDirectiveSyntax: {
   const withoutComment = hashIdx > 0 ? Str.trimEnd(Str.slice(0, hashIdx)(src)) : src
   const params = Str.split(/\s+/)(Str.slice(1)(withoutComment)).slice(1)
   const message = directiveParameterError(directiveName, params)
-  if (message !== undefined) pushInvalidDirective(state, child, message)
+  if (P.isNotUndefined(message)) pushInvalidDirective(state, child, message)
 })
 
 const reportDirectiveWithoutDocStart: {
@@ -900,9 +901,9 @@ const reportDirectiveInContent: {
 } = dual(2, (child: CstNode, state: ComposerState): void => {
   const message = "Directive after content requires a document-end marker (...) first"
   if (isDirectiveChild(child)) pushInvalidDirective(state, child, message)
-  if (child.children === undefined) return
+  if (P.isUndefined(child.children)) return
   const nested = findNestedDirective(child)
-  if (nested !== null) pushInvalidDirective(state, nested, message)
+  if (P.isNotNull(nested)) pushInvalidDirective(state, nested, message)
 })
 
 const reportDirectivesAfterContent: {
@@ -935,10 +936,10 @@ const validateDirectives: {
 
 function findNestedDirective(node: CstNode): CstNode | null {
   if (node.type === "directive") return node
-  if (node.children !== undefined) {
+  if (P.isNotUndefined(node.children)) {
     for (const child of node.children) {
       const found = findNestedDirective(child)
-      if (found !== null) return found
+      if (P.isNotNull(found)) return found
     }
   }
   return null
@@ -1022,7 +1023,7 @@ const decorateSourceMultiline: {
   (node: YamlNode | null, text: string): YamlNode | null
   (text: string): { (node: YamlNode): YamlNode; (node: YamlNode | null): YamlNode | null }
 } = dual(2, (node: YamlNode | null, text: string): YamlNode | null => {
-  if (node === null || isYamlAlias(node)) return node
+  if (P.isNull(node) || isYamlAlias(node)) return node
   if (isYamlScalar(node)) return decorateScalarSourceMultiline(node, text)
   if (isYamlMap(node)) return decorateMapSourceMultiline(node, text)
   return decorateSeqSourceMultiline(node, text)
@@ -1060,7 +1061,7 @@ const decorateMapSourceMultiline: {
   const newItems = A.map(node.items, (pair) =>
     YamlPair.make({
       key: decorateSourceMultiline(pair.key, text),
-      value: pair.value === null ? null : decorateSourceMultiline(pair.value, text)
+      value: P.isNull(pair.value) ? null : decorateSourceMultiline(pair.value, text)
     })
   )
   const multiline = isSourceMultiline(text, node.offset, node.length)

@@ -3,6 +3,7 @@ import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 
 import { Yaml } from "@beep/yaml/Yaml"
@@ -80,7 +81,9 @@ describe("flow composer properties", () => {
           first
         )
         assert.deepStrictEqual(
-          A.flatMap(first, (item) => (item.kind === "node" && item.node !== undefined ? [item.node.toValue()] : [])),
+          A.flatMap(first, (item) =>
+            item.kind === "node" && P.isNotUndefined(item.node) ? [item.node.toValue()] : []
+          ),
           node.toValue()
         )
         assert.deepStrictEqual(node.toValue(), A.map(values, String))

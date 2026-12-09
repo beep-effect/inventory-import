@@ -3,6 +3,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
 
@@ -29,7 +30,7 @@ describe("YamlVisitor", () => {
         const events = yield* Stream.runCollect(YamlVisitor.visit("a:\n  b: 42\n"))
         const scalar = O.getOrUndefined(A.findFirst(events, (e) => YamlVisitorEvent.$is("Scalar")(e) && e.value === 42))
         assert.isDefined(scalar)
-        assert.deepStrictEqual(scalar !== undefined && "path" in scalar ? [...scalar.path] : undefined, ["a", "b"])
+        assert.deepStrictEqual(P.isNotUndefined(scalar) && "path" in scalar ? [...scalar.path] : undefined, ["a", "b"])
       })
     )
 

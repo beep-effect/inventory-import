@@ -344,7 +344,7 @@ export class YamlDocument extends S.Class<YamlDocument, { readonly brand: unique
    * @category destructors
    */
   toValue(): unknown {
-    if (this.contents === null) return null
+    if (P.isNull(this.contents)) return null
     const anchors = MutableHashMap.empty<string, YamlNodeType>()
     return this.contents.toValue(anchors)
   }

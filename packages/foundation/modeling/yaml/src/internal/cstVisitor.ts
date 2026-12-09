@@ -7,6 +7,7 @@
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -289,13 +290,13 @@ const walkSibling: {
   function* (nodes: ReadonlyArray<CstNode>, i: number, path: Path, depth: number): Generator<CstVisitorEvent> {
     const node = A.getUnsafe(nodes, i)
     const leafTag = siblingLeafTags[node.type]
-    if (leafTag !== undefined) {
+    if (P.isNotUndefined(leafTag)) {
       yield leafEvent(leafTag, node, path, depth)
       return
     }
     if (isScalarCstNode(node)) {
       const nextContent = findNextContent(nodes, i + 1)
-      const isKey = nextContent !== undefined && isBlockMapCstNode(nextContent)
+      const isKey = P.isNotUndefined(nextContent) && isBlockMapCstNode(nextContent)
       yield { _tag: isKey ? "CstKeyEvent" : "CstScalarEvent", path, depth, source: node.source }
       return
     }
@@ -362,7 +363,7 @@ const blockMapScalarEvent: {
     const nextContent = findMapContent(children, i + 1)
     if (!walk.expectingKey && nextContent?.source === ":") openKey(walk)
     walk.crossedNewline = false
-    const isKey = walk.expectingKey || (nextContent !== undefined && isBlockMapCstNode(nextContent))
+    const isKey = walk.expectingKey || (P.isNotUndefined(nextContent) && isBlockMapCstNode(nextContent))
     return scalarRoleEvent(isKey, child, path, depth, walk)
   }
 )
@@ -398,7 +399,7 @@ const walkBlockMapChild: {
     if (applyBlockMapIndicator(child, walk)) yield { _tag: "CstKeyEvent", path, depth, source: "" }
     if (isTriviaCstNode(child)) return
     const leafTag = blockMapLeafTags[child.type]
-    if (leafTag !== undefined) {
+    if (P.isNotUndefined(leafTag)) {
       yield leafEvent(leafTag, child, path, depth)
       return
     }

@@ -61,7 +61,7 @@ export const tagPrefixFor: {
  */
 export const splitNamedHandle = (tag: string): O.Option<readonly [handle: string, suffix: string]> => {
   const namedMatch = O.getOrNull(Str.match(/^(![\w-]*!)(.*)$/)(tag))
-  return namedMatch === null ? O.none() : O.some([A.getUnsafe(namedMatch, 1), A.getUnsafe(namedMatch, 2)] as const)
+  return P.isNull(namedMatch) ? O.none() : O.some([A.getUnsafe(namedMatch, 1), A.getUnsafe(namedMatch, 2)] as const)
 }
 
 /**
@@ -132,7 +132,7 @@ export function resolveTagHandle(
 const tagNodesInDocumentOrder = (text: string): CstNode[] => {
   const tags: CstNode[] = []
   const stack = A.reverse(parseCSTAll(text))
-  for (let node = stack.pop(); node !== undefined; node = stack.pop()) {
+  for (let node = stack.pop(); P.isNotUndefined(node); node = stack.pop()) {
     if (node.type === "tag") tags.push(node)
     for (const child of A.reverse(node.children ?? [])) stack.push(child)
   }
@@ -156,7 +156,7 @@ const standaloneTagSpan: {
   (tag: string, state: ComposerState): NodeMeta["tagSpan"]
   (state: ComposerState): (tag: string) => NodeMeta["tagSpan"]
 } = dual(2, (tag: string, state: ComposerState): NodeMeta["tagSpan"] => {
-  if (state.tagCstCache === undefined) state.tagCstCache = tagNodesInDocumentOrder(state.text)
+  if (P.isUndefined(state.tagCstCache)) state.tagCstCache = tagNodesInDocumentOrder(state.text)
   return O.getOrUndefined(A.findFirst(state.tagCstCache, (node) => isUnflaggedTagOccurrence(node, tag, state)))
 })
 
@@ -171,7 +171,7 @@ const decodeTagSuffix: {
       () => {
         const provenance = span ?? standaloneTagSpan(tag, state)
         if (
-          provenance !== undefined &&
+          P.isNotUndefined(provenance) &&
           !A.some(
             state.errors,
             (e) =>
@@ -222,7 +222,7 @@ export function parseDirective(source: string): O.Option<RawDirective> {
   if (!Str.startsWith("%")(trimmed)) return O.none()
   const parts = Str.split(/\s+/)(Str.slice(1)(trimmed))
   const name = parts[0]
-  if (!(name !== undefined && name !== "")) return O.none()
+  if (!(P.isNotUndefined(name) && name !== "")) return O.none()
   const parametersBeforeComment: string[] = []
   for (const p of parts.slice(1)) {
     if (Str.startsWith("#")(p)) break
@@ -255,7 +255,7 @@ const namedHandlePattern = /^(![\w-]*!)/
 const percentEncodedSuffixOf = (src: string): string => {
   if (Str.startsWith("!!")(src)) return Str.slice(2)(src)
   const named = O.getOrNull(Str.match(namedTagPattern)(src))
-  return named !== null ? A.getUnsafe(named, 2) : Str.slice(1)(src)
+  return P.isNotNull(named) ? A.getUnsafe(named, 2) : Str.slice(1)(src)
 }
 
 const isAlwaysDeclaredTag = (src: string): boolean =>
@@ -267,7 +267,7 @@ const reportUndeclaredHandle: {
 } = dual(3, (node: CstNode, state: ComposerState, localHandles: MutableHashSet.MutableHashSet<string>): void => {
   if (isAlwaysDeclaredTag(node.source)) return
   const handle = O.getOrNull(Str.match(namedHandlePattern)(node.source))?.[1]
-  if (handle === undefined || handle === "" || MutableHashSet.has(localHandles, handle)) return
+  if (P.isUndefined(handle) || handle === "" || MutableHashSet.has(localHandles, handle)) return
   state.errors.push(
     RawDiagnostic.make({
       code: "UnresolvedTag",
@@ -351,7 +351,7 @@ export function validateTagHandlesInDocument(
 ): void {
   const localHandles = collectLocalHandles(docCst.children ?? [])
   const stack: CstNode[] = [docCst]
-  for (let node = stack.pop(); node !== undefined; node = stack.pop()) {
+  for (let node = stack.pop(); P.isNotUndefined(node); node = stack.pop()) {
     if (node.type === "tag") validateTagNode(node, state, mode, localHandles)
     for (const c of node.children ?? []) stack.push(c)
   }

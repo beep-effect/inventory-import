@@ -181,7 +181,7 @@ export const walkScalars: {
     visit: (scalar: YamlScalar, role: ScalarRole) => void,
     excludeMappingKeys?: boolean
   ): void => {
-    if (node === null || (excludeMappingKeys === true && role === "key")) return
+    if (P.isNull(node) || (excludeMappingKeys === true && role === "key")) return
     if (isScalar(node)) {
       visit(node, role)
       return
@@ -238,7 +238,7 @@ export const isScalarContinuationLine: {
   (tokens: ReadonlyArray<YamlToken>, lineOffset: number, probeOffset: number): boolean
 } = dual(3, (tokens: ReadonlyArray<YamlToken>, lineOffset: number, probeOffset: number): boolean => {
   const token = coveringToken(tokens, probeOffset)
-  return token !== undefined && token.kind === "scalar" && token.offset < lineOffset
+  return P.isNotUndefined(token) && token.kind === "scalar" && token.offset < lineOffset
 })
 
 /**
@@ -359,5 +359,5 @@ export const positionAt: {
       hi = mid - 1
     }
   }
-  return found === undefined ? { line: 0, character: 0 } : { line: found.number, character: offset - found.offset }
+  return P.isUndefined(found) ? { line: 0, character: 0 } : { line: found.number, character: offset - found.offset }
 })

@@ -1,6 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as P from "effect/Predicate"
 import type * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -51,7 +52,7 @@ type CollectionStyle = typeof CollectionStyle.Type
 type CollectionMetadata = { readonly tag?: string; readonly anchor?: string }
 
 const metadataPrefix = (extra: CollectionMetadata): string =>
-  `${extra.anchor === undefined ? "" : `&${extra.anchor} `}${extra.tag === undefined ? "" : `${extra.tag} `}`
+  `${P.isUndefined(extra.anchor) ? "" : `&${extra.anchor} `}${P.isUndefined(extra.tag) ? "" : `${extra.tag} `}`
 
 const assertEmptyCollectionMetadata: {
   (extra: CollectionMetadata): (style: CollectionStyle) => void
@@ -89,7 +90,7 @@ const commentedCollections: {
     extra: CollectionMetadata,
     commentBefore: string | undefined
   ): ReadonlyArray<YamlMap | YamlSeq> => {
-    const comments = commentBefore === undefined ? {} : { commentBefore }
+    const comments = P.isUndefined(commentBefore) ? {} : { commentBefore }
     const leaf = scalar("leaf", { comment: " tail", spaceBefore: true, ...comments })
     const nestedMap = YamlMap.make({
       items: [YamlPair.make({ key: scalar("key", { ...comments, spaceBefore: true }), value: leaf })],

@@ -88,7 +88,8 @@ const isRemovableStartMarker: {
   (first: YamlToken): (ctx: LintContext) => boolean
 } = dual(2, (ctx: LintContext, first: YamlToken): boolean => {
   const lineText = ctx.lines[first.line]?.text ?? ""
-  const contentOrEndMarkerKeepsFirstDocument = ctx.document.contents !== null || ctx.document.hasDocumentEnd === true
+  const contentOrEndMarkerKeepsFirstDocument =
+    P.isNotNull(ctx.document.contents) || ctx.document.hasDocumentEnd === true
   return (
     !hasDirectivesThatRequireStartMarker(ctx) && contentOrEndMarkerKeepsFirstDocument && MARKER_ALONE.test(lineText)
   )

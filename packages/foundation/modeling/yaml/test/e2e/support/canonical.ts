@@ -9,6 +9,7 @@
 import * as A from "effect/Array"
 import { constant, dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -31,7 +32,7 @@ const DQ_CONTROL_ESCAPES = R.fromEntries(
 
 function escapeDoubleQuotedCodeUnit(ch: string): string {
   const short = DQ_SHORT_ESCAPES[ch]
-  if (short !== undefined) return short
+  if (P.isNotUndefined(short)) return short
   return DQ_CONTROL_ESCAPES[ch] ?? ch
 }
 
@@ -56,7 +57,7 @@ const isYamlScalar = S.is(YamlScalar)
 const isYamlSeq = S.is(YamlSeq)
 const isYamlMap = S.is(YamlMap)
 
-const isNonEmpty = (value: string | undefined): boolean => value !== undefined && value !== ""
+const isNonEmpty = (value: string | undefined): boolean => P.isNotUndefined(value) && value !== ""
 
 const isBlockScalarStyle = (style: YamlScalar["style"]): boolean =>
   style === "block-literal" || style === "block-folded"
@@ -151,7 +152,7 @@ const scalarRootCanonical: SingleDocRule = ({ output, root }) => {
   const firstAfter = output[4] ?? ""
   for (const rule of SCALAR_ROOT_RULES) {
     const rewritten = rule({ root, output, firstAfter })
-    if (rewritten !== undefined) return rewritten
+    if (P.isNotUndefined(rewritten)) return rewritten
   }
   return undefined
 }
@@ -185,7 +186,7 @@ export function applySingleDocCanonical(
     const ctx: SingleDocContext = { doc, output, root: doc.contents, source }
     for (const rule of SINGLE_DOC_RULES) {
       const rewritten = rule(ctx)
-      if (rewritten !== undefined) return rewritten
+      if (P.isNotUndefined(rewritten)) return rewritten
     }
     return output
   })(...args)
@@ -214,11 +215,11 @@ export function applyMultiDocCanonical(
       A.some(docs, (d) => A.some(d.directives, (dir) => dir.name === "TAG" && dir.parameters[0] === "!"))
     ) {
       const segments = splitMultiDocOutput(result, docs)
-      if (segments !== null) {
+      if (P.isNotNull(segments)) {
         result = A.join(
           A.map(segments, (segment, idx) => {
             const doc = docs[idx]
-            if (doc === undefined || doc.contents === null) return segment
+            if (P.isUndefined(doc) || P.isNull(doc.contents)) return segment
             return splitDocStartFromTaggedScalar(segment)
           }),
           ""
@@ -229,11 +230,11 @@ export function applyMultiDocCanonical(
     if (docs.length >= 2) {
       const last = docs[docs.length - 1]
       if (
-        last !== undefined &&
-        last.contents === null &&
+        P.isNotUndefined(last) &&
+        P.isNull(last.contents) &&
         last.hasDocumentStart &&
         !last.hasDocumentEnd &&
-        A.some(docs.slice(0, -1), (d) => d.contents !== null) &&
+        A.some(docs.slice(0, -1), (d) => P.isNotNull(d.contents)) &&
         Str.endsWith("---\n")(result)
       ) {
         result = `${result}...\n`
@@ -253,7 +254,7 @@ const splitMultiDocOutput: {
   const documentStart = /---/g
   for (let i = 0; i < docs.length; i++) {
     const doc = docs[i]
-    if (doc === undefined) return null
+    if (P.isUndefined(doc)) return null
     const isLast = i === docs.length - 1
     if (isLast) {
       segments.push(Str.slice(pos)(output))
@@ -261,7 +262,7 @@ const splitMultiDocOutput: {
     }
     documentStart.lastIndex = pos + 3
     const next = documentStart.exec(output)
-    if (next === null) return null
+    if (P.isNull(next)) return null
     segments.push(Str.slice(pos, next.index)(output))
     pos = next.index
   }
@@ -270,12 +271,12 @@ const splitMultiDocOutput: {
 
 function splitDocStartFromTaggedScalar(segment: string): string {
   const verbatimMatch = O.getOrNull(Str.match(/^(---) (!<[^>]+>) (.*)$/m)(segment))
-  if (verbatimMatch !== null) {
+  if (P.isNotNull(verbatimMatch)) {
     const [whole, dashes, tag, rest] = verbatimMatch
     return Str.replace(whole, `${dashes} ${tag}\n${rest}`)(segment)
   }
   const shorthandMatch = O.getOrNull(Str.match(/^(---) (![^ \n]+) (.*)$/m)(segment))
-  if (shorthandMatch !== null) {
+  if (P.isNotNull(shorthandMatch)) {
     const [whole, dashes, tag, rest] = shorthandMatch
     return Str.replace(whole, `${dashes}\n${tag} ${rest}`)(segment)
   }
@@ -399,7 +400,7 @@ function closeFlowCollection(scan: FlowColonScan): boolean {
 
 function sourceHasMultipleTrailingBlanks(source: string): boolean {
   const m = O.getOrNull(Str.match(/\n+$/)(source))
-  return m !== null && m[0].length >= 3
+  return P.isNotNull(m) && m[0].length >= 3
 }
 
 const PLAIN_UNSAFE_FIRST_CHARS = "?:-{}[],#&*!|>'\"%@`"

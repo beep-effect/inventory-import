@@ -8,6 +8,7 @@ import * as A from "effect/Array"
 import { constant, dual, pipe } from "effect/Function"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as Str from "effect/String"
 
 import { replaceWith } from "@beep/utils/Str"
@@ -57,7 +58,7 @@ export const foldScalarLine: {
   return folds.length === 0 ? text : applyFolds(text, folds, indent)
 })
 
-const isBlankOrEnd = (ch: string | undefined): boolean => ch === undefined || ch === " " || ch === "\t"
+const isBlankOrEnd = (ch: string | undefined): boolean => P.isUndefined(ch) || ch === " " || ch === "\t"
 
 const isSafeSplit: {
   (text: string, i: number): boolean
@@ -83,7 +84,7 @@ const findFoldPoints: {
       continue
     }
     if (isSafeSplit(text, i)) splitCandidateOnThisPhysicalLine = i
-    if (i >= foldOnceIndexReaches && splitCandidateOnThisPhysicalLine !== undefined) {
+    if (i >= foldOnceIndexReaches && P.isNotUndefined(splitCandidateOnThisPhysicalLine)) {
       folds.push(splitCandidateOnThisPhysicalLine)
       foldOnceIndexReaches = splitCandidateOnThisPhysicalLine + continuationWidthEvenPastIndentAtLeastOne
       splitCandidateOnThisPhysicalLine = undefined
@@ -333,7 +334,7 @@ const fidelityIndentIndicator: {
   (explicitIndent: number | undefined, indent: string): string
   (indent: string): (explicitIndent: number | undefined) => string
 } = dual(2, (explicitIndent: number | undefined, indent: string): string =>
-  explicitIndent !== undefined && explicitIndent === indent.length ? String(explicitIndent) : ""
+  P.isNotUndefined(explicitIndent) && explicitIndent === indent.length ? String(explicitIndent) : ""
 )
 
 const indicatorOutOfRange: {

@@ -1,6 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 
 // decision: comment-oracle-literal-parity
@@ -15,11 +16,11 @@ interface Comments {
 }
 
 const commentsOf = (node: YamlNode | null): Comments => {
-  if (node === null) return {}
+  if (P.isNull(node)) return {}
   return {
-    ...(node.commentBefore !== undefined ? { commentBefore: node.commentBefore } : {}),
-    ...(node.comment !== undefined ? { comment: node.comment } : {}),
-    ...(node.spaceBefore !== undefined ? { spaceBefore: node.spaceBefore } : {})
+    ...(P.isNotUndefined(node.commentBefore) ? { commentBefore: node.commentBefore } : {}),
+    ...(P.isNotUndefined(node.comment) ? { comment: node.comment } : {}),
+    ...(P.isNotUndefined(node.spaceBefore) ? { spaceBefore: node.spaceBefore } : {})
   }
 }
 
@@ -42,9 +43,9 @@ const collectCommentedScalars: {
   (node: YamlNode | null, found: YamlScalar[]): void
   (found: YamlScalar[]): (node: YamlNode | null) => void
 } = dual(2, (node: YamlNode | null, found: YamlScalar[]): void => {
-  if (node === null) return
+  if (P.isNull(node)) return
   if (S.is(YamlScalar)(node)) {
-    if (node.comment !== undefined) found.push(node)
+    if (P.isNotUndefined(node.comment)) found.push(node)
     return
   }
   if (S.is(YamlSeq)(node)) for (const item of node.items) collectCommentedScalars(item, found)

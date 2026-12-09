@@ -274,7 +274,7 @@ const validateFlowSeparators: {
   }
   for (scan.index = 0; scan.index < children.length; scan.index++) {
     const child = children[scan.index]
-    if (child === undefined || isSeparatorNoise(child, openBracket, closeBracket)) continue
+    if (P.isUndefined(child) || isSeparatorNoise(child, openBracket, closeBracket)) continue
     scanSeparatorToken(scan, children, child, closeBracket, state)
   }
 })
@@ -312,7 +312,7 @@ const validateFlowContentIndent: {
 } = dual(
   (args) => P.hasProperty(args[0], "source"),
   (cst: CstNode, state: ComposerState, parentBlockColumn?: number): void => {
-    if (parentBlockColumn === undefined || parentBlockColumn < 0) return
+    if (P.isUndefined(parentBlockColumn) || parentBlockColumn < 0) return
     const text = state.text
     const end = Math.min(cst.offset + cst.length, text.length)
     let i = findLineBreak(text, cst.offset, end)
@@ -447,8 +447,8 @@ const mergeMetaComment: {
   (trailing: string | undefined): (meta: NodeMeta | undefined) => string | undefined
 } = dual(2, (meta: NodeMeta | undefined, trailing: string | undefined): string | undefined => {
   const metaComment = meta?.comment
-  if (metaComment === undefined) return trailing
-  return trailing === undefined ? metaComment : `${metaComment}\n${trailing}`
+  if (P.isUndefined(metaComment)) return trailing
+  return P.isUndefined(trailing) ? metaComment : `${metaComment}\n${trailing}`
 })
 
 const flowCollectionProps = ({
@@ -549,7 +549,7 @@ const materializeEmptyExplicitKey: {
 } = dual(2, (scan: FlattenScan, state: ComposerState): void => {
   const keyIndex = lastNonCommentIndex(scan.items)
   const last = scan.items[keyIndex]
-  if (last?.kind !== "key" || last.node !== undefined) return
+  if (last?.kind !== "key" || P.isNotUndefined(last.node)) return
   const scalar = plainScalarWithMeta("", scan.pendingMeta, state, scan.explicitKeyOffset, 0)
   scan.pendingMeta = NodeMeta.make({})
   scan.items[keyIndex] = SemanticKey.make({ kind: "key", node: scalar })
@@ -752,7 +752,7 @@ export const flattenFlowChildren: {
   const scan: FlattenScan = { items: [], pendingMeta: NodeMeta.make({}), explicitKeyOffset: 0, index: 0 }
   for (scan.index = 0; scan.index < children.length; scan.index++) {
     const child = children[scan.index]
-    if (child !== undefined) FLATTEN_HANDLERS[child.type]?.({ scan, children, child, state })
+    if (P.isNotUndefined(child)) FLATTEN_HANDLERS[child.type]?.({ scan, children, child, state })
   }
   materializeEmptyExplicitKey(scan, state)
   flushPendingFlowMeta(scan, state, 0)
@@ -922,7 +922,7 @@ const takePendingFields: {
 } = dual(2, (attr: FlowSeqAttribution, anchorOffset: number): CommentFields => {
   let commentBefore = O.getOrUndefined(joinPendingComments(attr.pending))
   if (anchorOffset >= 0 && hasBlankLineAbove(attr.text, anchorOffset)) {
-    if (commentBefore !== undefined) {
+    if (P.isNotUndefined(commentBefore)) {
       commentBefore = `${commentBefore}\n`
     } else if (!attr.pendingSpace && isBlankBetweenItems(attr, anchorOffset)) {
       attr.pendingSpace = true
@@ -935,7 +935,7 @@ const takePendingFields: {
 })
 
 const hasPendingFields = (fields: CommentFields): boolean =>
-  fields.commentBefore !== undefined || fields.spaceBefore === true
+  P.isNotUndefined(fields.commentBefore) || fields.spaceBefore === true
 
 const pushFlowSeqItem: {
   (attr: FlowSeqAttribution, node: YamlNode, end: number): void
@@ -961,7 +961,7 @@ const composeImplicitPairSegment: {
   if (!hasExplicitKeyIndicator) checkMultilineImplicitKeys(pairs, state, semItems)
   const firstPair = pairs[0]
   const segFirst = content[0]
-  if (firstPair === undefined || segFirst === undefined) return
+  if (P.isUndefined(firstPair) || P.isUndefined(segFirst)) return
   const fields = takePendingFields(attr, segFirst.offset)
   const map = YamlMap.make({
     items: pairs,
@@ -983,7 +983,8 @@ const attributeFlowSeqComment: {
     return
   }
   const prev = attr.items[attr.pushedIdx]
-  if (prev !== undefined) attr.items[attr.pushedIdx] = withCommentFields(prev, CommentFields.make({ comment: cText }))
+  if (P.isNotUndefined(prev))
+    attr.items[attr.pushedIdx] = withCommentFields(prev, CommentFields.make({ comment: cText }))
 })
 
 const acceptFlowSeqSemanticItem: {
@@ -1010,7 +1011,7 @@ const composePlainItemsSegment: {
 
 const flowSeqTrailingComment = (attr: FlowSeqAttribution): string | undefined => {
   const [first, ...rest] = attr.pending
-  if (first === undefined) return undefined
+  if (P.isUndefined(first)) return undefined
   const joined =
     first.text +
     pipe(

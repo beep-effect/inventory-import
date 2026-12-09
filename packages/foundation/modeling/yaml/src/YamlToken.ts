@@ -16,6 +16,7 @@
 
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
+import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
@@ -116,7 +117,7 @@ const promoteAll: {
   let monotoneLineCursor = 0
   return A.map(tokens, (token) => {
     let nextStart = lineStarts[monotoneLineCursor + 1]
-    while (nextStart !== undefined && nextStart <= token.offset) {
+    while (P.isNotUndefined(nextStart) && nextStart <= token.offset) {
       monotoneLineCursor++
       nextStart = lineStarts[monotoneLineCursor + 1]
     }

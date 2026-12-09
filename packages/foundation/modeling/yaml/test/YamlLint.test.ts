@@ -5,6 +5,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Num from "effect/Number"
+import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -297,7 +298,7 @@ const importSpecifiers = (source: string): ReadonlyArray<string> => {
   const out: Array<string> = []
   for (const match of Str.matchAll(/\bfrom\s+["']([^"']+)["']|^\s*import\s+["']([^"']+)["']/gm)(stripped)) {
     const specifier = match[1] ?? match[2]
-    if (specifier !== undefined) out.push(specifier)
+    if (P.isNotUndefined(specifier)) out.push(specifier)
   }
   return out
 }

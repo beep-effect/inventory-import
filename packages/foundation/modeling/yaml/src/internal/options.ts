@@ -4,6 +4,7 @@
  * @packageDocumentation
  */
 
+import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 
 import * as O from "@beep/utils/Option"
@@ -84,7 +85,7 @@ export class ParseOptionsInput extends S.Opaque<ParseOptionsInput, { readonly br
    */
   static fromOptions(options?: OptionsBag<S.Struct.Type<typeof ParseOptionsInput.fields>>): ParseOptionsInput {
     return ParseOptionsInput.make(
-      options === undefined
+      P.isUndefined(options)
         ? {}
         : O.getSomesStruct({
             strict: O.fromUndefinedOr(options.strict),
@@ -277,7 +278,7 @@ export class StringifyOptionsInput extends S.Opaque<StringifyOptionsInput, { rea
    */
   static fromOptions(options?: OptionsBag<S.Struct.Type<typeof StringifyOptionsInput.fields>>): StringifyOptionsInput {
     return StringifyOptionsInput.make(
-      options === undefined
+      P.isUndefined(options)
         ? {}
         : O.getSomesStruct({
             indent: O.fromUndefinedOr(options.indent),

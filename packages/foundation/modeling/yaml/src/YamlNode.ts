@@ -486,7 +486,7 @@ export class YamlAlias extends YamlNodeBase.extend<YamlAlias, {}, { readonly bra
     if (this.#extractionBinding?.scope !== scope) {
       this.#extractionBinding = {
         scope,
-        target: anchors === undefined ? undefined : anchors.pipe(MutableHashMap.get(this.name), O.getOrUndefined)
+        target: P.isUndefined(anchors) ? undefined : anchors.pipe(MutableHashMap.get(this.name), O.getOrUndefined)
       }
     }
     return this.#extractionBinding.target
@@ -849,7 +849,7 @@ const findByPath: {
   let current: YamlNode = root
   for (const segment of path) {
     const next = P.isString(segment) ? childByKey(current, segment) : childByIndex(current, segment)
-    if (next === undefined) return O.none()
+    if (P.isUndefined(next)) return O.none()
     current = next
   }
   return O.some(current)
@@ -864,7 +864,7 @@ const childByKey: {
     current.items,
     (p: YamlPair) => isScalar(p.key) && P.isString(p.key.value) && p.key.value === segment
   )
-  return O.isNone(pair) || pair.value.value === null ? undefined : pair.value.value
+  return O.isNone(pair) || P.isNull(pair.value.value) ? undefined : pair.value.value
 })
 
 const childByIndex: {
@@ -895,7 +895,7 @@ const deepestInPair: {
   (offset: number): (pair: YamlPair) => O.Option<YamlNode>
 } = dual(2, (pair: YamlPair, offset: number): O.Option<YamlNode> => {
   const keyResult = findDeepestAtOffset(pair.key, offset)
-  if (O.isSome(keyResult) || pair.value === null) return keyResult
+  if (O.isSome(keyResult) || P.isNull(pair.value)) return keyResult
   return findDeepestAtOffset(pair.value, offset)
 })
 
@@ -979,7 +979,7 @@ const descendThroughPair: {
     path.push(pair.key.value)
     return true
   }
-  return pair.value !== null && descendWithSegment(pair.value, target, path, pair.key.value)
+  return P.isNotNull(pair.value) && descendWithSegment(pair.value, target, path, pair.key.value)
 })
 
 const setOwnProperty: {
@@ -1171,7 +1171,7 @@ const nodeToValue: {
     ancestors?: ReadonlyArray<YamlNode>
   ): Walked
 } = dual(
-  (args) => args[0] === null || P.hasProperty(args[0], "_tag"),
+  (args) => P.isNull(args[0]) || P.hasProperty(args[0], "_tag"),
   (
     node: YamlNode | null,
     anchors?: MutableHashMap.MutableHashMap<string, YamlNode>,
@@ -1179,7 +1179,7 @@ const nodeToValue: {
     counting?: boolean,
     ancestors: ReadonlyArray<YamlNode> = []
   ): Walked =>
-    node === null
+    P.isNull(node)
       ? Result.succeed(null)
       : walkTypedNode(node, { anchors, budget, counting: counting === true, ancestors })
 )
@@ -1206,7 +1206,7 @@ const registerLiveAnchor: {
   (walk: ValueWalk, node: YamlNode): void
   (node: YamlNode): (walk: ValueWalk) => void
 } = dual(2, (walk: ValueWalk, node: YamlNode): void => {
-  if (walk.counting || walk.anchors === undefined || node._tag === "YamlAlias" || node.anchor === undefined) return
+  if (walk.counting || P.isUndefined(walk.anchors) || node._tag === "YamlAlias" || P.isUndefined(node.anchor)) return
   MutableHashMap.set(walk.anchors, node.anchor, node)
 })
 
@@ -1236,7 +1236,7 @@ const pairKeyRegisteringAnchor: {
   (walk: ValueWalk): (key: YamlNode) => Result.Result<string, AliasExpansionBudgetExceeded>
 } = dual(2, (key: YamlNode, walk: ValueWalk): Result.Result<string, AliasExpansionBudgetExceeded> => {
   if (key._tag === "YamlScalar") {
-    if (!walk.counting && walk.anchors !== undefined && key.anchor !== undefined) {
+    if (!walk.counting && P.isNotUndefined(walk.anchors) && P.isNotUndefined(key.anchor)) {
       MutableHashMap.set(walk.anchors, key.anchor, key)
     }
     return Result.succeed(String(key.value ?? ""))
@@ -1272,7 +1272,7 @@ const aliasToValue: {
   (walk: ValueWalk): (node: YamlAlias) => Walked
 } = dual(2, (node: YamlAlias, walk: ValueWalk): Walked => {
   const resolved = node.resolveTarget(walk)
-  if (resolved === undefined) return Result.succeed(null)
+  if (P.isUndefined(resolved)) return Result.succeed(null)
   const isIdentityCycle = A.some(walk.ancestors, (ancestor) => ancestor === resolved)
   if (isIdentityCycle) {
     return Result.fail(

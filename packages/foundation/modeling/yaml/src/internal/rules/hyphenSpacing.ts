@@ -222,7 +222,7 @@ const hyphenFinding: {
     const start = token.offset + token.length
     const after = spacesFrom(text, start)
     const next = text[start + after]
-    if (next === undefined || next === "\n" || next === "\r" || next === "#") return undefined
+    if (P.isUndefined(next) || next === "\n" || next === "\r" || next === "#") return undefined
     if (after <= maxAfter) return undefined
     return YamlLintDiagnostic.make({
       rule: "hyphen-spacing",
@@ -286,7 +286,7 @@ export const hyphenSpacing = YamlRule.make({
         separationSafeMaxAfter,
         A.getUnsafe(relocatesCollections, tokenIndex)
       )
-      if (finding !== undefined) out.push(finding)
+      if (P.isNotUndefined(finding)) out.push(finding)
     }
     return out
   })

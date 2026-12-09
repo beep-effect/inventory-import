@@ -2,6 +2,7 @@ import { assert, describe, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 
 import { composeFirstDocument } from "../../src/internal/composer/document.ts"
@@ -110,7 +111,7 @@ describe("stringifier property floor", () => {
         const input = `# header\nkey: '${value}' # tail\n`
         const doc = composeFirstDocument(input)
         assert.strictEqual(stringifyDocument(doc, StringifyOptionsInput.make({})), input)
-        if (doc.contents === null) assert.fail("Expected a mapping")
+        if (P.isNull(doc.contents)) assert.fail("Expected a mapping")
         else {
           const stripped = stripNodeComments(doc.contents, 0)
           assert.deepStrictEqual(stripNodeComments(stripped, 0), stripped)

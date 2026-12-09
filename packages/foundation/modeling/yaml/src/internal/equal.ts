@@ -40,7 +40,7 @@ export const deepEqual: {
   (a: unknown, b: unknown): boolean
 } = dual(2, (a: unknown, b: unknown): boolean => {
   if (a === b || bothNaN(a, b)) return true
-  if (a === null || b === null) return false
+  if (P.isNull(a) || P.isNull(b)) return false
   if (A.isArray(a)) return A.isArray(b) && arraysEqual(a, b)
   if (A.isArray(b)) return false
   return P.isObject(a) && P.isObject(b) && recordsEqual(a, b)

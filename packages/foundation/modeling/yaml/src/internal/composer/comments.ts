@@ -6,6 +6,7 @@
 
 import { dual } from "effect/Function"
 import * as Num from "effect/Number"
+import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -126,7 +127,7 @@ export class PendingComment extends S.Opaque<PendingComment, { readonly brand: u
  */
 export const joinPendingComments = (parts: ReadonlyArray<PendingComment>): O.Option<string> => {
   const [first, ...rest] = parts
-  if (first === undefined) return O.none()
+  if (P.isUndefined(first)) return O.none()
   let out = first.text
   for (const part of rest) {
     out += part.blankAbove ? `\n\n${part.text}` : `\n${part.text}`
@@ -344,7 +345,7 @@ export const blankLineAboveStart: {
 
 function deepestTrailingScalar(node: YamlNode): YamlScalar | undefined {
   let current: YamlNode | undefined = node
-  while (current !== undefined) {
+  while (P.isNotUndefined(current)) {
     if (isYamlScalar(current)) return current
     if (isYamlAlias(current)) return undefined
     current = lastCollectionChild(current)
@@ -355,7 +356,7 @@ function deepestTrailingScalar(node: YamlNode): YamlScalar | undefined {
 function lastCollectionChild(node: YamlMap | YamlSeq): YamlNode | undefined {
   if (isYamlSeq(node)) return node.items[node.items.length - 1]
   const last = node.items[node.items.length - 1]
-  return last === undefined ? undefined : (last.value ?? last.key)
+  return P.isUndefined(last) ? undefined : (last.value ?? last.key)
 }
 
 /**
@@ -397,9 +398,9 @@ export const blankAboveIsKeepChompContent: {
   (offset: number, prev: YamlNode | undefined): (text: string) => boolean
   (text: string, offset: number, prev: YamlNode | undefined): boolean
 } = dual(3, (text: string, offset: number, prev: YamlNode | undefined): boolean => {
-  if (prev === undefined) return false
+  if (P.isUndefined(prev)) return false
   const scalar = deepestTrailingScalar(prev)
-  if (scalar === undefined || scalar.chomp !== "keep") return false
+  if (P.isUndefined(scalar) || scalar.chomp !== "keep") return false
   if (scalar.style !== "block-literal" && scalar.style !== "block-folded") return false
   const start = blankLineAboveStart(text, offset)
   return start >= scalar.offset && start < scalar.offset + scalar.length
@@ -488,7 +489,7 @@ export function rawCommentText(source: string): string {
 export const joinComments: {
   (b: string): (a: string | undefined) => string
   (a: string | undefined, b: string): string
-} = dual(2, (a: string | undefined, b: string): string => (a === undefined ? b : `${a}\n${b}`))
+} = dual(2, (a: string | undefined, b: string): string => (P.isUndefined(a) ? b : `${a}\n${b}`))
 
 /**
  * Zero-based column of `offset` within its line.
@@ -646,18 +647,16 @@ const mergedCommentFields: {
     existing: CommentFieldsView,
     incoming: CommentFields
   ): { commentBefore: O.Option<string>; comment: O.Option<string>; spaceBefore: O.Option<boolean> } => {
-    const commentBefore =
-      incoming.commentBefore !== undefined
-        ? existing.commentBefore !== undefined
-          ? `${existing.commentBefore}\n${incoming.commentBefore}`
-          : incoming.commentBefore
-        : existing.commentBefore
-    const comment =
-      incoming.comment !== undefined
-        ? existing.comment !== undefined
-          ? `${existing.comment}\n${incoming.comment}`
-          : incoming.comment
-        : existing.comment
+    const commentBefore = P.isNotUndefined(incoming.commentBefore)
+      ? P.isNotUndefined(existing.commentBefore)
+        ? `${existing.commentBefore}\n${incoming.commentBefore}`
+        : incoming.commentBefore
+      : existing.commentBefore
+    const comment = P.isNotUndefined(incoming.comment)
+      ? P.isNotUndefined(existing.comment)
+        ? `${existing.comment}\n${incoming.comment}`
+        : incoming.comment
+      : existing.comment
     const spaceBefore = incoming.spaceBefore ?? existing.spaceBefore
     return {
       commentBefore: O.fromUndefinedOr(commentBefore),

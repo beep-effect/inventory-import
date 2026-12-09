@@ -4,6 +4,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
@@ -88,7 +89,7 @@ describe("YamlLint line and own-key regressions", () => {
               assert.deepStrictEqual<unknown>(ctx.lines, expected)
               for (const token of ctx.tokens) {
                 const line = ctx.lines[token.line]
-                if (line !== undefined) assert.strictEqual(token.character, token.offset - line.offset)
+                if (P.isNotUndefined(line)) assert.strictEqual(token.character, token.offset - line.offset)
               }
               return []
             })

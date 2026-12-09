@@ -2,13 +2,14 @@ import { assert, describe, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
+import * as P from "effect/Predicate"
 import * as Str from "effect/String"
 
 import type { CstNode } from "../../src/internal/cst.ts"
 import { parseCSTAll } from "../../src/internal/cstParser.ts"
 
 const leaves = (node: CstNode): string =>
-  node.children === undefined ? node.source : A.join(A.map(node.children, leaves), "")
+  P.isUndefined(node.children) ? node.source : A.join(A.map(node.children, leaves), "")
 
 const cases = [
   "",

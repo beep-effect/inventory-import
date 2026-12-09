@@ -4,6 +4,7 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 
 import { composeFlowMap, composeFlowSeq } from "../../../src/internal/composer/flow.ts"
 import { createState } from "../../../src/internal/composer/state.ts"
@@ -35,7 +36,7 @@ describe("tag composer coverage", () => {
         ["!!str", "tag:yaml.org,2002:str"],
         ["!app!x", "!app!x"]
       ]) {
-        if (tag !== undefined) assert.strictEqual(resolveTagHandle(tag, state), expected)
+        if (P.isNotUndefined(tag)) assert.strictEqual(resolveTagHandle(tag, state), expected)
       }
       for (const handle of ["!", "!!", "!app!"]) MutableHashMap.set(state.tagMap, handle, "")
       assert.strictEqual(resolveTagHandle("!!x", state), "tag:yaml.org,2002:x")

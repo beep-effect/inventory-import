@@ -3,6 +3,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as Str from "effect/String"
 
 import type { YamlSeq } from "@beep/yaml/YamlNode"
@@ -44,7 +45,7 @@ const assertEmptyTaggedNode = (first: FlowItem | undefined) => {
   assert.strictEqual(first?.kind, "node")
   if (first?.kind !== "node") return
   assert.strictEqual(first.node?.toValue(), "")
-  if (first.node !== undefined && "tag" in first.node) assert.strictEqual(first.node.tag, "!!str")
+  if (P.isNotUndefined(first.node) && "tag" in first.node) assert.strictEqual(first.node.tag, "!!str")
 }
 
 const assertPendingMetadataBoundary: {
@@ -75,7 +76,7 @@ const assertSingleRegisteredEntry = (text: string) => {
   assert.deepStrictEqual(state.errors, [])
   if (text !== "[&value value]") return
   const first = node.items[0]
-  if (first !== undefined && "anchor" in first) assert.strictEqual(first.anchor, "value")
+  if (P.isNotUndefined(first) && "anchor" in first) assert.strictEqual(first.anchor, "value")
 }
 
 const assertTaggedEmptyValue = (item: FlowItem | undefined) => {

@@ -87,7 +87,7 @@ const validateBuiltinOptions: {
 const validateRulesMap = (rules: { readonly [id: string]: YamlLintRuleSetting }): string | undefined => {
   for (const [id, entry] of R.toEntries(rules)) {
     const error = id === "parse-validity" ? validateParseValidityEntry(entry) : validateBuiltinOptions(id, entry)
-    if (error !== undefined) return error
+    if (P.isNotUndefined(error)) return error
   }
   return undefined
 }
@@ -784,7 +784,7 @@ const observeContext: {
   const votes = MutableHashMap.empty<string, StyleVoteTally>()
   const floors = MutableHashMap.empty<string, StyleFloorTally>()
   for (const rule of rules) {
-    if (rule.infer === undefined) continue
+    if (P.isUndefined(rule.infer)) continue
     accumulateObservations(votes, floors, rule.id, rule.infer(ctx))
   }
   return materializeEvidence(votes, floors)
@@ -885,7 +885,7 @@ const runRule: {
 } = dual(4, (ctx: LintContext, rule: YamlRule, config: YamlLintConfig, out: Array<YamlLintDiagnostic>): void => {
   const alwaysOn = rule.id === "parse-validity"
   const entry = alwaysOn ? "error" : O.getOrUndefined(R.get(config.rules, rule.id))
-  if (entry === undefined || entry === "off") return
+  if (P.isUndefined(entry) || entry === "off") return
   const severity = resolveSeverity(entry)
   const options = P.isObjectOrArray(entry) ? entry : undefined
   for (const diagnostic of rule.check(ctx, options)) {
@@ -1046,7 +1046,7 @@ export class YamlLint {
       const fixes: Array<YamlEdit> = []
       for (const diagnostic of runRules(gateAndRulesContext, rules, config)) {
         const fix = diagnostic.fix
-        if (fix === undefined) continue
+        if (P.isUndefined(fix)) continue
         if (
           A.some(
             fixes,

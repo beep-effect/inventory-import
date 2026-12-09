@@ -103,7 +103,7 @@ describe("Yaml", () => {
         assert.isAbove(error.diagnostics.length, 0)
         assert.strictEqual(error.input, "a: *missing")
         const d = error.diagnostics[0]
-        assert.ok(d !== undefined)
+        assert.ok(P.isNotUndefined(d))
         assert.strictEqual(d.code, "UndefinedAlias")
         assert.strictEqual(d.line, 0)
         assert.isAtLeast(d.character, 0)
@@ -119,7 +119,7 @@ describe("Yaml", () => {
           onSuccess: Effect.die
         })
         const d = e.diagnostics[0]
-        assert.ok(d !== undefined)
+        assert.ok(P.isNotUndefined(d))
         assert.strictEqual(d.code, "UndefinedAlias")
         assert.strictEqual(d.line, 0)
         assert.strictEqual(d.character, 3)
@@ -130,7 +130,7 @@ describe("Yaml", () => {
           onSuccess: Effect.die
         })
         const duplicate = dup.diagnostics[0]
-        assert.ok(duplicate !== undefined)
+        assert.ok(P.isNotUndefined(duplicate))
         assert.strictEqual(duplicate.code, "DuplicateKey")
         assert.strictEqual(duplicate.line, 1)
         assert.strictEqual(duplicate.character, 0)

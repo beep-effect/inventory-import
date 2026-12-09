@@ -4,6 +4,7 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
@@ -204,7 +205,7 @@ describe("block composer edge coverage", () => {
           style: "plain",
           offset: 0,
           length: raw.length,
-          ...(tag === undefined ? {} : { tag })
+          ...(P.isUndefined(tag) ? {} : { tag })
         })
         assert.strictEqual(keyIdentity(raw)(key), expected)
       }
@@ -703,7 +704,7 @@ describe("block composer edge coverage", () => {
         flattenBlockMapChildren(children, state)
         assert.strictEqual(
           A.some(state.errors, (error) => error.message === diagnostic),
-          diagnostic !== undefined
+          P.isNotUndefined(diagnostic)
         )
         assert.strictEqual(state.depth, 0)
       }

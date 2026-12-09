@@ -179,7 +179,7 @@ export const commentsSpacing = YamlRule.make({
     for (const token of lintableComments(ctx)) {
       if (requireAfter && proseFollowsHashWithoutSpace(token)) out.push(missingSpaceAfter(token))
       const before = spacingBeforeFinding(ctx, token, minBefore)
-      if (before !== undefined) out.push(before)
+      if (P.isNotUndefined(before)) out.push(before)
     }
     return out
   }),
@@ -189,7 +189,7 @@ export const commentsSpacing = YamlRule.make({
       const bareHashSaysNothingAboutAfterSpacing = token.text.length <= 1
       if (!bareHashSaysNothingAboutAfterSpacing) out.push(spaceAfterVote(token))
       const before = spacingBeforeVote(ctx, token)
-      if (before !== undefined) out.push(before)
+      if (P.isNotUndefined(before)) out.push(before)
     }
     return out
   }

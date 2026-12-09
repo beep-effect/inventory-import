@@ -100,7 +100,7 @@ const finalDocumentStart: {
   const boundary = O.getOrUndefined(
     A.findLast(ctx.tokens, (token) => token.offset < tail.offset && isDocumentMarker(token))
   )
-  if (boundary === undefined) return 0
+  if (P.isUndefined(boundary)) return 0
   const endMarkerClosesPriorDocument = boundary.kind === "document-end"
   return boundary.offset + (endMarkerClosesPriorDocument ? boundary.length : 0)
 })
@@ -114,7 +114,7 @@ const isRemovableEndMarker: {
     Str.slice(finalDocumentStart(ctx, tail))(ctx.text),
     ParseOptionsInput.make({ uniqueKeys: false })
   )
-  const preservesDocument = finalDocument.contents !== null || finalDocument.hasDocumentStart === true
+  const preservesDocument = P.isNotNull(finalDocument.contents) || finalDocument.hasDocumentStart === true
   return preservesDocument && Str.trim(lineText) === "..."
 })
 
@@ -172,7 +172,7 @@ export const documentEnd = YamlRule.make({
   infer: (ctx) => {
     if (Str.trim(ctx.text) === "") return []
     const tail = lastNonTriviaToken(ctx)
-    if (tail === undefined) return []
+    if (P.isUndefined(tail)) return []
     const ended = tail.kind === "document-end"
     if (ended) {
       return [

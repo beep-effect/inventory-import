@@ -275,15 +275,15 @@ const walkDocument: {
       yield YamlVisitorEvent.Error({ path, depth, diagnostic })
     }
 
-    if (doc.commentBefore !== undefined) {
+    if (P.isNotUndefined(doc.commentBefore)) {
       yield YamlVisitorEvent.Comment({ path, depth, text: doc.commentBefore, placement: "leading" })
     }
 
-    if (doc.contents !== null) {
+    if (P.isNotNull(doc.contents)) {
       yield* walkNode(doc.contents, path, depth)
     }
 
-    if (doc.comment !== undefined) {
+    if (P.isNotUndefined(doc.comment)) {
       yield YamlVisitorEvent.Comment({ path, depth, text: doc.comment, placement: "trailing" })
     }
 
@@ -320,10 +320,10 @@ const walkCommentsBeforeNodeEvent: {
   (path: YamlPath, depth: number): (node: YamlNode) => Generator<YamlVisitorEvent>
   (node: YamlNode, path: YamlPath, depth: number): Generator<YamlVisitorEvent>
 } = dual(3, function* (node: YamlNode, path: YamlPath, depth: number): Generator<YamlVisitorEvent> {
-  if (node.commentBefore !== undefined) {
+  if (P.isNotUndefined(node.commentBefore)) {
     yield YamlVisitorEvent.Comment({ path, depth, text: node.commentBefore, placement: "leading" })
   }
-  if (node.comment !== undefined) {
+  if (P.isNotUndefined(node.comment)) {
     yield YamlVisitorEvent.Comment({ path, depth, text: node.comment, placement: "trailing" })
   }
 })
@@ -379,7 +379,7 @@ const walkPair: {
 
   yield* walkNode(pair.key, pairPath, depth + 1)
 
-  if (pair.value !== null) {
+  if (P.isNotNull(pair.value)) {
     yield* walkNode(pair.value, pairPath, depth + 1)
   }
 })

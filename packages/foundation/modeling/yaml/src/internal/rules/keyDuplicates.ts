@@ -6,6 +6,7 @@
 
 import { dual } from "effect/Function"
 import * as MutableHashSet from "effect/MutableHashSet"
+import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 
 import type { LintContext } from "../../YamlLintRule.schema.ts"
@@ -103,7 +104,7 @@ const walk: {
   (node: YamlNode | null, text: string, out: Array<YamlLintDiagnostic>, ctx: LintContext): void
   (text: string, out: Array<YamlLintDiagnostic>, ctx: LintContext): (node: YamlNode | null) => void
 } = dual(4, (node: YamlNode | null, text: string, out: Array<YamlLintDiagnostic>, ctx: LintContext): void => {
-  if (node === null) return
+  if (P.isNull(node)) return
   if (isMap(node)) {
     walkMap(node, text, out, ctx)
     return

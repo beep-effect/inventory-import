@@ -129,7 +129,7 @@ export const truthy = YamlRule.make({
       ctx.document.contents,
       "root",
       (scalar) => {
-        if (scalar.style !== "plain" || scalar.tag !== undefined) return
+        if (scalar.style !== "plain" || P.isNotUndefined(scalar.tag)) return
         const raw = Str.slice(scalar.offset, scalar.offset + scalar.length)(ctx.text)
         if (!HashSet.has(YAML_1_1_BOOLEAN_FAMILY_SPELLINGS, raw) || HashSet.has(allowed, raw)) return
         const pos = positionAt(ctx.lines, scalar.offset)

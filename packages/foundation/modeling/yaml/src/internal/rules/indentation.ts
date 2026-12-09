@@ -162,7 +162,7 @@ const insideMultilineScalarBegunOnEarlierLine: {
     scan.scalarIdx++
   }
   const scalar = spans[scan.scalarIdx]
-  return scalar !== undefined && scalar.offset < lineOffset && probeOffset < scalar.offset + scalar.length
+  return P.isNotUndefined(scalar) && scalar.offset < lineOffset && probeOffset < scalar.offset + scalar.length
 })
 
 const isDocumentMarker = (token: YamlToken | undefined): boolean =>
@@ -186,7 +186,7 @@ const confirmPendingCompactKeyAsLevel: {
   (line: PerLineTokenScan, kind: YamlToken["kind"]): void
   (kind: YamlToken["kind"]): (line: PerLineTokenScan) => void
 } = dual(2, (line: PerLineTokenScan, kind: YamlToken["kind"]): void => {
-  if (kind !== "block-map-value" || line.inlineFlowDepth !== 0 || line.compactKeyIndent === undefined) return
+  if (kind !== "block-map-value" || line.inlineFlowDepth !== 0 || P.isUndefined(line.compactKeyIndent)) return
   line.indents.push(line.compactKeyIndent)
   line.compactKeyIndent = undefined
 })
@@ -269,7 +269,7 @@ const isDeeperExplicitKeyFragment: {
     firstToken: YamlToken | undefined,
     lineScan: PerLineTokenScan
   ): boolean =>
-    continuationKeyColumn !== undefined &&
+    P.isNotUndefined(continuationKeyColumn) &&
     indent > continuationKeyColumn &&
     firstToken?.kind === "scalar" &&
     !lineScan.hasBlockIndicator
@@ -280,7 +280,7 @@ const takeContinuationKeyColumn: {
   (indent: number): (scan: CrossLineContentScan) => number | undefined
 } = dual(2, (scan: CrossLineContentScan, indent: number): number | undefined => {
   const continuationKeyColumn = scan.explicitKeyColumn
-  if (continuationKeyColumn !== undefined && indent <= continuationKeyColumn) scan.explicitKeyColumn = undefined
+  if (P.isNotUndefined(continuationKeyColumn) && indent <= continuationKeyColumn) scan.explicitKeyColumn = undefined
   return continuationKeyColumn
 })
 
@@ -336,7 +336,7 @@ const contentLine: {
     const indent = leadingSpaces(line.text, prefixWidth)
     const probeOffset = line.offset + prefixWidth + indent
     const firstChar = line.text[prefixWidth + indent]
-    if (firstChar === undefined || isCommentDirectiveOrTabLeader(firstChar)) return undefined
+    if (P.isUndefined(firstChar) || isCommentDirectiveOrTabLeader(firstChar)) return undefined
     if (isNonStructuralLine(ctx, scan, flowDepths, line, probeOffset)) return undefined
     const firstToken = coveringToken(ctx.tokens, probeOffset)
     if (isDocumentMarker(firstToken)) {
@@ -371,7 +371,7 @@ const contentLines = (ctx: LintContext): ReadonlyArray<ContentLine> => {
   const content: Array<ContentLine> = []
   for (const line of ctx.lines) {
     const entry = contentLine(ctx, scan, flowDepths, line)
-    if (entry !== undefined) content.push(entry)
+    if (P.isNotUndefined(entry)) content.push(entry)
   }
   return content
 }
@@ -465,7 +465,7 @@ const unitFindings: {
     let unit = configured
     const out: Array<YamlLintDiagnostic> = []
     for (const { line, prefixWidth, indent, delta } of increases) {
-      if (unit === undefined) {
+      if (P.isUndefined(unit)) {
         unit = delta
         continue
       }
@@ -493,7 +493,7 @@ const sequenceFindings: {
   let seqIndented = P.isBoolean(seqOpt) ? seqOpt : undefined
   const out: Array<YamlLintDiagnostic> = []
   for (const { curr, indented } of pairs) {
-    if (seqIndented === undefined) {
+    if (P.isUndefined(seqIndented)) {
       seqIndented = indented
       continue
     }

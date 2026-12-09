@@ -156,8 +156,8 @@ export const resolveScalar: {
   ([style, tag, state, tagSpan]: ResolveScalarContext): (rawValue: string) => unknown
   (rawValue: string, [style, tag, state, tagSpan]: ResolveScalarContext): unknown
 } = dual(2, (rawValue: string, [style, tag, state, tagSpan]: ResolveScalarContext): unknown => {
-  if (tag !== undefined && tag !== "") {
-    const resolvedTag = state !== undefined ? resolveTagHandle(tag, state, tagSpan) : tag
+  if (P.isNotUndefined(tag) && tag !== "") {
+    const resolvedTag = P.isNotUndefined(state) ? resolveTagHandle(tag, state, tagSpan) : tag
     return resolveTaggedScalar(rawValue, resolvedTag)
   }
   if (style !== "plain") return rawValue
@@ -360,11 +360,11 @@ const escapeText: {
   (cur: DoubleQuotedCursor, esc: string | undefined): string
   (esc: string | undefined): (cur: DoubleQuotedCursor) => string
 } = dual(2, (cur: DoubleQuotedCursor, esc: string | undefined): string => {
-  if (esc === undefined) return "\\"
+  if (P.isUndefined(esc)) return "\\"
   const simple = SIMPLE_ESCAPES[esc]
-  if (simple !== undefined) return simple
+  if (P.isNotUndefined(simple)) return simple
   const hex = HEX_ESCAPES[esc]
-  if (hex === undefined) return esc
+  if (P.isUndefined(hex)) return esc
   const [width, decode] = hex
   const digits = Str.slice(cur.i + 1, cur.i + 1 + width)(cur.inner)
   cur.i += width
@@ -509,7 +509,7 @@ const collectKeyContinuation: {
   let idx = startIdx
   for (; idx < children.length; idx++) {
     const child = children[idx]
-    if (child === undefined || isSegmentBoundary(child)) break
+    if (P.isUndefined(child) || isSegmentBoundary(child)) break
     if (isPlainFlowScalar(child)) parts.push(plainSourceText(child.source))
     else if (!isBlankTrivia(child)) break
   }
@@ -538,7 +538,7 @@ const skipChildrenOnLine: {
   let idx = startIdx
   while (idx < children.length) {
     const c = children[idx]
-    if (c === undefined) break
+    if (P.isUndefined(c)) break
     const newlineEndingThisLine = c.type === "newline" && c.offset >= lineEndOffset
     if (newlineEndingThisLine) break
     const startsPastLineEnd = c.offset > lineEndOffset
@@ -605,12 +605,12 @@ export const collectMultilinePlainScalar: {
     sourceText?: string
   ): { value: string; nextIdx: number; partsCount: number; endOffset: number } => {
     const first = children[startIdx]
-    if (first === undefined || !isPlainFlowScalar(first)) return singleScalarFragment(first, startIdx)
+    if (P.isUndefined(first) || !isPlainFlowScalar(first)) return singleScalarFragment(first, startIdx)
 
     const cur = makePlainScalarCursor({ children, first, startIdx, minContinuationColumn, sourceText })
     while (cur.idx < children.length) {
       const child = children[cur.idx]
-      if (child === undefined || !stepPlainContinuation(cur, child)) break
+      if (P.isUndefined(child) || !stepPlainContinuation(cur, child)) break
     }
 
     if (cur.parts.length === 1) {
@@ -640,7 +640,7 @@ const singleScalarFragment: {
     first: CstNode | undefined,
     startIdx: number
   ): { value: string; nextIdx: number; partsCount: number; endOffset: number } => {
-    if (first === undefined) return { value: "", nextIdx: startIdx + 1, partsCount: 1, endOffset: 0 }
+    if (P.isUndefined(first)) return { value: "", nextIdx: startIdx + 1, partsCount: 1, endOffset: 0 }
     const endOffset = first.offset + first.length
     const value = first.type === "flow-scalar" ? getScalarValue(first) : Str.trim(first.source)
     return { value, nextIdx: startIdx + 1, partsCount: 1, endOffset }
@@ -710,8 +710,8 @@ const isBelowContinuationColumn: {
 } = dual(
   2,
   (cur: PlainScalarCursor, child: CstNode): boolean =>
-    cur.minContinuationColumn !== undefined &&
-    cur.sourceText !== undefined &&
+    P.isNotUndefined(cur.minContinuationColumn) &&
+    P.isNotUndefined(cur.sourceText) &&
     cur.sourceText !== "" &&
     lineCol(cur.sourceText, child.offset).column < cur.minContinuationColumn
 )
@@ -743,7 +743,7 @@ const isContinuationColumn: {
   (child: CstNode, childCol: number): (cur: PlainScalarCursor) => boolean
 } = dual(3, (cur: PlainScalarCursor, child: CstNode, childCol: number): boolean => {
   if (child.type === "directive") return true
-  if (cur.minContinuationColumn !== undefined && childCol < cur.minContinuationColumn) return false
+  if (P.isNotUndefined(cur.minContinuationColumn) && childCol < cur.minContinuationColumn) return false
   return childCol > 0
 })
 
@@ -762,7 +762,7 @@ const absorbMistokenizedLine: {
   (child: CstNode): (cur: PlainScalarCursor) => boolean
 } = dual(2, (cur: PlainScalarCursor, child: CstNode): boolean => {
   const sourceText = continuationSourceText(cur, child)
-  if (sourceText === undefined) return false
+  if (P.isUndefined(sourceText)) return false
   if (!isContinuationColumn(cur, child, lineCol(sourceText, child.offset).column)) return false
   const { lineText, lineEndOffset } = extractLineContent(sourceText, child.offset)
   if (lineText.length === 0) return false
@@ -777,7 +777,7 @@ const scanPastTrivia: {
 } = dual(3, (children: ReadonlyArray<CstNode>, startIdx: number, stopAt: (whitespace: CstNode) => boolean): number => {
   for (let j = startIdx; j < children.length; j++) {
     const c = children[j]
-    if (c !== undefined && !isSkippedTrivia(c, stopAt)) return j
+    if (P.isNotUndefined(c) && !isSkippedTrivia(c, stopAt)) return j
   }
   return -1
 })
@@ -921,7 +921,7 @@ export const hasValueSepBetween: {
 } = dual(3, (children: ReadonlyArray<CstNode>, startIdx: number, endIdx: number): boolean => {
   for (let j = startIdx; j < endIdx; j++) {
     const c = children[j]
-    if (c === undefined) continue
+    if (P.isUndefined(c)) continue
     if (c.type === "whitespace" && c.source === ":") return true
   }
   return false
@@ -993,8 +993,8 @@ export const hasValueSepThroughPlainScalars: {
   for (let j = startIdx; j < children.length; j++) {
     const c = children[j]
     if (c?.type === "newline") sawNewline = true
-    const verdict = c === undefined ? undefined : valueSepThroughPlainVerdict(c, sawNewline)
-    if (verdict !== undefined) return verdict
+    const verdict = P.isUndefined(c) ? undefined : valueSepThroughPlainVerdict(c, sawNewline)
+    if (P.isNotUndefined(verdict)) return verdict
   }
   return false
 })
@@ -1034,7 +1034,7 @@ export const findNextContentInList: {
 } = dual(2, (children: ReadonlyArray<CstNode>, startIdx: number): { node: CstNode; idx: number } | null => {
   for (let j = startIdx; j < children.length; j++) {
     const c = children[j]
-    if (c === undefined) continue
+    if (P.isUndefined(c)) continue
     if (c.type === "whitespace" || c.type === "newline" || c.type === "comment") continue
     return { node: c, idx: j }
   }
@@ -1063,7 +1063,7 @@ export const findNextContentInList: {
  */
 export function findFirstContent(children: ReadonlyArray<CstNode>): O.Option<CstNode> {
   for (const c of children) {
-    if (c === undefined) continue
+    if (P.isUndefined(c)) continue
     if (c.type === "whitespace" && Str.trim(c.source) === "") continue
     if (c.type === "newline") continue
     return O.some(c)
@@ -1094,7 +1094,7 @@ export function findFirstContent(children: ReadonlyArray<CstNode>): O.Option<Cst
 export function findLastContent(children: ReadonlyArray<CstNode>): O.Option<CstNode> {
   for (let i = children.length - 1; i >= 0; i--) {
     const c = children[i]
-    if (c === undefined) continue
+    if (P.isUndefined(c)) continue
     if (c.type === "whitespace" && Str.trim(c.source) === "") continue
     if (c.type === "newline") continue
     return O.some(c)
@@ -1127,7 +1127,7 @@ export const findNextContentChild: {
 } = dual(2, (children: ReadonlyArray<CstNode>, startIdx: number): CstNode | null => {
   for (let i = startIdx; i < children.length; i++) {
     const c = children[i]
-    if (c === undefined) continue
+    if (P.isUndefined(c)) continue
     if (
       c.type === "whitespace" ||
       c.type === "newline" ||
@@ -1191,13 +1191,13 @@ export const hasValueSepAfter: {
 } = dual(2, (children: ReadonlyArray<CstNode>, startIdx: number): boolean => {
   for (let j = startIdx; j < children.length; j++) {
     const verdict = valueSepAfterVerdict(children[j])
-    if (verdict !== undefined) return verdict
+    if (P.isNotUndefined(verdict)) return verdict
   }
   return false
 })
 
 const valueSepAfterVerdict = (c: CstNode | undefined): boolean | undefined => {
-  if (c === undefined || c.type === "newline") return undefined
+  if (P.isUndefined(c) || c.type === "newline") return undefined
   if (c.type !== "whitespace") return false
   return c.source === ":" ? true : undefined
 }
@@ -1210,7 +1210,7 @@ const findParentIndent: {
   const cur = { scanBack: indicatorOffset - 1, lineStart: indicatorOffset }
   while (cur.scanBack >= 0) {
     const indent = parentIndentStep(fullText, cur)
-    if (indent !== undefined) return indent
+    if (P.isNotUndefined(indent)) return indent
   }
   return 0
 })
@@ -1260,7 +1260,7 @@ const indicatorParentIndent: {
   (pos: number, tokenStart: number): (text: string) => number | undefined
 } = dual(3, (text: string, pos: number, tokenStart: number): number | undefined => {
   const after = text[pos + 1]
-  if (after !== undefined && !/[ \t\r\n]/.test(after)) return undefined
+  if (P.isNotUndefined(after) && !/[ \t\r\n]/.test(after)) return undefined
   const ch = text[pos]
   if (ch === ":") return findKeyIndent(text, pos)
   return ch === "-" && pos === tokenStart ? findColOnLine(text, pos) : undefined
@@ -1273,7 +1273,7 @@ const findLineCommentStart: {
   const scan: { quote: string | undefined; tokenStart: boolean } = { quote: undefined, tokenStart: true }
   for (let i = lineStart; i <= end; i++) {
     const c = text[i]
-    if (scan.quote !== undefined) i = advanceInQuote(text, i, scan)
+    if (P.isNotUndefined(scan.quote)) i = advanceInQuote(text, i, scan)
     else if (isCommentStartAt(text, lineStart, i)) return i
     else if (scan.tokenStart && isQuoteChar(c)) scan.quote = c
     scan.tokenStart = isTokenBoundaryChar(c)
@@ -1368,7 +1368,7 @@ const readHeaderIndicator: {
   const ch = raw[header.i]
   if (ch === "-" || ch === "+") {
     header.chomp = ch === "-" ? "strip" : "keep"
-  } else if (ch !== undefined && ch >= "1" && ch <= "9") {
+  } else if (P.isNotUndefined(ch) && ch >= "1" && ch <= "9") {
     header.explicitIndent = Number.parseInt(ch, 10)
   } else {
     return false
@@ -1404,7 +1404,7 @@ const resolveContentIndent: {
     nodeOffset: number | undefined
   ): number | undefined => {
     if (header.explicitIndent === 0) return detectContentIndent(raw, header.i)
-    if (fullText === undefined || nodeOffset === undefined) return header.explicitIndent
+    if (P.isUndefined(fullText) || P.isUndefined(nodeOffset)) return header.explicitIndent
     return findParentIndent(fullText, nodeOffset) + header.explicitIndent
   }
 )
@@ -1503,7 +1503,7 @@ const decodeBlockScalar: {
   if (indicatorAt < 0) return ""
   const header = parseBlockHeader(raw, indicatorAt)
   const contentIndent = resolveContentIndent(raw, header, fullText, nodeOffset)
-  if (contentIndent === undefined) {
+  if (P.isUndefined(contentIndent)) {
     return header.chomp === "keep" ? Str.repeat(countKeptEmptyLines(raw, header.i))("\n") : ""
   }
   const { lines, trailing } = collectBlockBody(raw, header.i, contentIndent)
@@ -1552,7 +1552,7 @@ const reportOverIndentedEmpty: {
     contentIndent: number
   ): void => {
     const empty = O.getOrUndefined(A.findFirst(emptyIndents, (e) => e.indent > contentIndent))
-    if (empty === undefined) return
+    if (P.isUndefined(empty)) return
     state.errors.push(
       RawDiagnostic.make({
         code: "InvalidIndentation",
@@ -1593,7 +1593,7 @@ export const scalarWithMeta: {
     length,
     ...O.getSomesStruct({ tag: O.fromUndefinedOr(meta.tag), anchor: O.fromUndefinedOr(meta.anchor) })
   })
-  if (meta.anchor !== undefined && meta.anchor !== "") registerAnchor(scalar, meta.anchor, state, offset)
+  if (P.isNotUndefined(meta.anchor) && meta.anchor !== "") registerAnchor(scalar, meta.anchor, state, offset)
   return scalar
 })
 

@@ -5,6 +5,7 @@
  */
 
 import { dual } from "effect/Function"
+import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 
 import { YamlEdit } from "../../YamlEdit.schema.ts"
@@ -74,7 +75,7 @@ export const trailingSpaces = YamlRule.make({
     const out: Array<YamlLintDiagnostic> = []
     for (const line of ctx.lines) {
       const match = /[ \t]+$/.exec(line.text)
-      if (match === null) continue
+      if (P.isNull(match)) continue
       const runOffset = line.offset + match.index
       // decision: layout-rules-skip-scalar-content
       if (insideScalarSpan(ctx.tokens, runOffset)) continue

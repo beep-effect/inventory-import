@@ -97,7 +97,10 @@ const isYamlScalar = S.is(YamlScalar)
 export function validatePendingProperty(
   ...[child, meta, state]: [child: CstNode, meta: NodeMeta, state: ComposerState]
 ): void {
-  if ((child.type === "anchor" && meta.anchor !== undefined) || (child.type === "tag" && meta.tag !== undefined)) {
+  if (
+    (child.type === "anchor" && P.isNotUndefined(meta.anchor)) ||
+    (child.type === "tag" && P.isNotUndefined(meta.tag))
+  ) {
     state.errors.push(
       RawDiagnostic.make({
         code: "UnexpectedToken",
@@ -166,10 +169,10 @@ const composeBlockMapInner: {
     const pairs: YamlPair[] = []
 
     const extKeyOffset = externalFirstKey?.offset
-    const extKeyCol = extKeyOffset !== undefined ? lineIndentColumn(state.text, extKeyOffset) : undefined
+    const extKeyCol = P.isNotUndefined(extKeyOffset) ? lineIndentColumn(state.text, extKeyOffset) : undefined
     const items = flattenBlockMapChildren(children, state, extKeyCol, extKeyOffset)
 
-    if (externalFirstKey !== undefined) {
+    if (P.isNotUndefined(externalFirstKey)) {
       items.unshift(SemanticKey.make({ kind: "key", node: externalFirstKey }))
     }
 
@@ -217,12 +220,11 @@ const finishBlockMap: {
     offset: number,
     length: number
   ): YamlMap => {
-    const mapComment =
-      meta?.comment !== undefined
-        ? trailingComment !== undefined
-          ? `${meta.comment}\n${trailingComment}`
-          : meta.comment
-        : trailingComment
+    const mapComment = P.isNotUndefined(meta?.comment)
+      ? P.isNotUndefined(trailingComment)
+        ? `${meta.comment}\n${trailingComment}`
+        : meta.comment
+      : trailingComment
     const map = YamlMap.make({
       items: pairs,
       style: "block",
@@ -551,7 +553,7 @@ const precedingSignificantChild: {
 } = dual(2, (children: readonly CstNode[], index: number): CstNode | undefined => {
   for (let p = index - 1; p >= 0; p--) {
     const prev = children[p]
-    if (prev === undefined || prev.type === "newline" || isBlankWhitespaceToken(prev)) continue
+    if (P.isUndefined(prev) || prev.type === "newline" || isBlankWhitespaceToken(prev)) continue
     return prev
   }
   return undefined
@@ -628,7 +630,7 @@ const makeBlockMapScan: {
     lastValueSepOffset: -1,
     lastKeyColumn: externalKeyColumn ?? -1,
     lastKeyOffset: externalKeyOffset ?? -1,
-    hasExternalKeyColumn: externalKeyColumn !== undefined,
+    hasExternalKeyColumn: P.isNotUndefined(externalKeyColumn),
     pendingExplicitKeyCol: -1
   })
 )
@@ -637,7 +639,7 @@ const diagnoseOuterPropertyCollision: {
   (scan: BlockMapScan, nextProperty: CstNode, state: ComposerState): void
   (nextProperty: CstNode, state: ComposerState): (scan: BlockMapScan) => void
 } = dual(3, (scan: BlockMapScan, nextProperty: CstNode, state: ComposerState): void => {
-  if (scan.pendingMeta.anchor !== undefined)
+  if (P.isNotUndefined(scan.pendingMeta.anchor))
     validatePendingProperty(
       {
         ...nextProperty,
@@ -646,7 +648,7 @@ const diagnoseOuterPropertyCollision: {
       scan.outerMeta,
       state
     )
-  if (scan.pendingMeta.tag !== undefined)
+  if (P.isNotUndefined(scan.pendingMeta.tag))
     validatePendingProperty(
       {
         ...nextProperty,
@@ -664,7 +666,7 @@ const commitOuterIfNewlineSeen: {
   (state: ComposerState, nextProperty?: CstNode): (scan: BlockMapScan) => void
 } = dual(isBlockMapScanFirst, (scan: BlockMapScan, state: ComposerState, nextProperty?: CstNode): void => {
   if (scan.sawNewlineSincePending && hasMeta(scan.pendingMeta)) {
-    if (nextProperty !== undefined) diagnoseOuterPropertyCollision(scan, nextProperty, state)
+    if (P.isNotUndefined(nextProperty)) diagnoseOuterPropertyCollision(scan, nextProperty, state)
     scan.outerMeta = hasMeta(scan.outerMeta) ? { ...scan.outerMeta, ...scan.pendingMeta } : scan.pendingMeta
     scan.pendingMeta = NodeMeta.make({})
   }
@@ -720,7 +722,7 @@ const pushBlockMapNode: {
   (scan: BlockMapScan, state: ComposerState, node: YamlNode, nodeOffset?: number): void
   (state: ComposerState, node: YamlNode, nodeOffset?: number): (scan: BlockMapScan) => void
 } = dual(isBlockMapScanFirst, (scan: BlockMapScan, state: ComposerState, node: YamlNode, nodeOffset?: number): void => {
-  if (!scan.afterValueSep && nodeOffset !== undefined && nodeOffset >= 0) {
+  if (!scan.afterValueSep && P.isNotUndefined(nodeOffset) && nodeOffset >= 0) {
     scan.lastKeyColumn = entryColumn(scan, state.text, nodeOffset)
     scan.lastKeyOffset = nodeOffset
   }
@@ -883,7 +885,7 @@ const composeNestedMapFromScalarKey: {
   (child: CstNode, state: ComposerState): (scan: BlockMapScan) => boolean
 } = dual(3, (scan: BlockMapScan, child: CstNode, state: ComposerState): boolean => {
   const nextContent = findNextContentInList(scan.children, scan.index + 1)
-  if (nextContent === null || nextContent.node.type !== "block-map") return false
+  if (P.isNull(nextContent) || nextContent.node.type !== "block-map") return false
   if (hasValueSepBetween(scan.children, scan.index + 1, nextContent.idx)) return false
   if (!scan.afterValueSep && scan.hasExternalKeyColumn) {
     validateKeyColumn(scan, state, entryColumn(scan, state.text, child.offset), child)
@@ -896,7 +898,7 @@ const composeNestedMapFromScalarKey: {
 })
 
 const isLayoutChild = (c: CstNode | undefined): boolean =>
-  c === undefined || c.type === "newline" || isBlankWhitespaceToken(c)
+  P.isUndefined(c) || c.type === "newline" || isBlankWhitespaceToken(c)
 
 const nextNonLayoutIndex: {
   (children: readonly CstNode[], from: number): number
@@ -930,7 +932,7 @@ const isIndentedExplicitKeyContinuation: {
   (index: number, text: string): (children: readonly CstNode[]) => boolean
 } = dual(3, (children: readonly CstNode[], index: number, text: string): boolean => {
   const prev = precedingSignificantChild(children, index)
-  if (prev === undefined || !isPunctuationToken(prev, "?")) return false
+  if (P.isUndefined(prev) || !isPunctuationToken(prev, "?")) return false
   return nextLineScalarColumn(children, index, text) > lineCol(text, prev.offset).column
 })
 
@@ -999,7 +1001,7 @@ const preservedRawField: {
     resolved: unknown
   ): {
     readonly raw?: string
-  } => (!P.isString(resolved) && resolved !== undefined && shouldPreserveRaw(value, resolved) ? { raw: value } : {})
+  } => (!P.isString(resolved) && P.isNotUndefined(resolved) && shouldPreserveRaw(value, resolved) ? { raw: value } : {})
 )
 
 const makeMergedPlainScalar: {
@@ -1047,7 +1049,7 @@ const makeMergedPlainScalar: {
       ...O.getSomesStruct({ anchor: O.fromUndefinedOr(plainMeta.anchor) }),
       ...preservedRawField(value, resolved)
     })
-    if (plainMeta.anchor !== undefined && plainMeta.anchor !== "")
+    if (P.isNotUndefined(plainMeta.anchor) && plainMeta.anchor !== "")
       registerAnchor(scalar, plainMeta.anchor, state, child.offset)
     return scalar
   }
@@ -1068,7 +1070,7 @@ const reportKeyAfterMultilineValue: {
   (child: CstNode, state: ComposerState, nextIdx: number): (scan: BlockMapScan) => void
 } = dual(4, (scan: BlockMapScan, child: CstNode, state: ComposerState, nextIdx: number): void => {
   const stoppedAtContent = findNextContentInList(scan.children, nextIdx)
-  if (stoppedAtContent === null) return
+  if (P.isNull(stoppedAtContent)) return
   const sn = stoppedAtContent.node
   const siblingAtParentLevel = lineCol(state.text, sn.offset).column < lineCol(state.text, child.offset).column
   if (siblingAtParentLevel) return
@@ -1088,7 +1090,7 @@ const flattenPlainBlockMapScalar: {
     scan.children,
     scan.index,
     minContCol,
-    minContCol !== undefined ? state.text : undefined
+    P.isNotUndefined(minContCol) ? state.text : undefined
   )
   const scalar = makeMergedPlainScalar(scan, child, state, collected)
   pushConsumedBlockMapNode(scan, state, scalar, child.offset)
@@ -1133,7 +1135,7 @@ const flattenBlockMapAlias: {
 } = dual(3, (scan: BlockMapScan, child: CstNode, state: ComposerState): void => {
   commitOuterIfNewlineSeen(scan, state)
   const nextAlias = findNextContentInList(scan.children, scan.index + 1)
-  if (nextAlias !== null && nextAlias.node.type === "block-map") {
+  if (P.isNotNull(nextAlias) && nextAlias.node.type === "block-map") {
     const alias = makeAlias(child, state)
     const map = composeBlockMap(nextAlias.node, state, alias, metaOrUndefined(scan.outerMeta))
     pushConsumedBlockMapNode(scan, state, map)
@@ -1285,7 +1287,7 @@ export const flattenBlockMapChildren: {
     const scan = makeBlockMapScan(children, externalKeyColumn, externalKeyOffset)
     for (scan.index = 0; scan.index < children.length; scan.index++) {
       const child = children[scan.index]
-      if (child !== undefined) BLOCK_MAP_HANDLERS[child.type]?.({ scan, child, state })
+      if (P.isNotUndefined(child)) BLOCK_MAP_HANDLERS[child.type]?.({ scan, child, state })
     }
     const trailingMeta = combinedPending(scan)
     if (hasMeta(trailingMeta)) {
@@ -1338,7 +1340,7 @@ const withTrailingComment: {
   (pair: YamlPair, text: string, onKey: boolean): YamlPair
   (text: string, onKey: boolean): (pair: YamlPair) => YamlPair
 } = dual(3, (pair: YamlPair, text: string, onKey: boolean): YamlPair =>
-  pair.value !== null && !onKey
+  P.isNotNull(pair.value) && !onKey
     ? YamlPair.make({
         key: pair.key,
         value: withCommentFields(pair.value, CommentFields.make({ comment: text }))
@@ -1362,7 +1364,7 @@ const finishPair: {
             key: withCommentFields(pair.key, leading),
             value: pair.value
           })
-    return trailing === undefined ? withLeading : withTrailingComment(withLeading, trailing, trailingOnKey)
+    return P.isUndefined(trailing) ? withLeading : withTrailingComment(withLeading, trailing, trailingOnKey)
   }
 )
 
@@ -1379,7 +1381,7 @@ const takePairPendingFields: {
 } = dual(2, (build: PairBuild, anchorOffset: number): CommentFields => {
   let commentBefore = O.getOrUndefined(joinPendingComments(build.pending))
   if (anchorOffset >= 0 && hasBlankLineAbove(build.text, anchorOffset)) {
-    if (commentBefore !== undefined) {
+    if (P.isNotUndefined(commentBefore)) {
       commentBefore = `${commentBefore}\n`
     } else if (
       !build.pendingSpace &&
@@ -1420,7 +1422,7 @@ const acceptPairComment: {
   const ownLine = cOff < 0 || isOwnLineAt(build.text, cOff) || isAfterIndicatorOnly(build.text, cOff)
   const lastIdx = build.pairs.length - 1
   const last = build.pairs[lastIdx]
-  if (!ownLine && last !== undefined) {
+  if (!ownLine && P.isNotUndefined(last)) {
     build.pairs[lastIdx] = withTrailingComment(last, item.comment, false)
   } else {
     acceptPendingPairComment(build, item.comment, cOff)
@@ -1439,7 +1441,7 @@ const joinCommentRun: {
 
 const leadConsumedValue = (consumed: ConsumedValue): YamlNode | null => {
   const valNode = consumed.node
-  if (valNode === null || consumed.leadingComments.length === 0) return valNode
+  if (P.isNull(valNode) || consumed.leadingComments.length === 0) return valNode
   return withCommentFields(valNode, CommentFields.make({ commentBefore: A.join(consumed.leadingComments, "\n") }))
 }
 
@@ -1447,7 +1449,7 @@ const recordPairEnd: {
   (build: PairBuild, valNode: YamlNode | null, fallbackEnd: number): void
   (valNode: YamlNode | null, fallbackEnd: number): (build: PairBuild) => void
 } = dual(3, (build: PairBuild, valNode: YamlNode | null, fallbackEnd: number): void => {
-  build.lastEnd = valNode !== null ? nodeEnd(valNode) : fallbackEnd
+  build.lastEnd = P.isNotNull(valNode) ? nodeEnd(valNode) : fallbackEnd
   build.lastNode = valNode ?? undefined
 })
 
@@ -1484,13 +1486,13 @@ const buildNullKeyPair: {
   const valueNode =
     separator.closed === true ? null : consumeValueNodeForNullKey(build.items, build.index, build.text, valueSepOffset)
   const nullKey = nullScalarAt(valueSepOffset)
-  if (valueNode === null) {
+  if (P.isNull(valueNode)) {
     pushValuelessPair(build, nullKey, pendingFields, undefined, valueSepOffset)
     return
   }
   const pairTrailing = joinCommentRun(undefined, valueNode.sameLineComments)
   const valNode = leadConsumedValue(valueNode)
-  const onKey = valNode === null || !sameLineSpan(build.text, valueSepOffset, valNode.offset)
+  const onKey = P.isNull(valNode) || !sameLineSpan(build.text, valueSepOffset, valNode.offset)
   build.pairs.push(
     finishPair(
       YamlPair.make({
@@ -1550,13 +1552,13 @@ const completeKeyedPair: {
     const key = keyNode ?? nullScalarAt(0)
     const valueResult =
       separator.closed === true ? null : consumeValueNode(build.items, build.index, build.text, sepOffset)
-    if (valueResult === null) {
+    if (P.isNull(valueResult)) {
       pushValuelessPair(build, key, leading, keyTrailing, sepOffset)
       return
     }
     const pairTrailing = joinCommentRun(keyTrailing, valueResult.sameLineComments)
     const valNode = leadConsumedValue(valueResult)
-    const onKey = keyIsSimple(keyNode) && (valNode === null || !sameLineSpan(build.text, sepOffset, valNode.offset))
+    const onKey = keyIsSimple(keyNode) && (P.isNull(valNode) || !sameLineSpan(build.text, sepOffset, valNode.offset))
     build.pairs.push(
       finishPair(
         YamlPair.make({
@@ -1579,8 +1581,8 @@ const buildKeyedPair: {
 } = dual(2, (build: PairBuild, item: SemanticKey | SemanticNode): void => {
   build.index++
   const keyNode = item.node ?? takeExplicitKeyNode(build)
-  if (keyNode !== undefined) noteContentColumn(build, keyNode.offset)
-  const pendingFields = takePairPendingFields(build, keyNode !== undefined ? keyNode.offset : -1)
+  if (P.isNotUndefined(keyNode)) noteContentColumn(build, keyNode.offset)
+  const pendingFields = takePairPendingFields(build, P.isNotUndefined(keyNode) ? keyNode.offset : -1)
   const pairTrailing = takeKeyComments(build)
   const separator = build.items[build.index]
   if (separator?.kind === "value-sep") {
@@ -1599,7 +1601,7 @@ const buildKeyedPair: {
       false
     )
   )
-  if (keyNode === undefined) return
+  if (P.isUndefined(keyNode)) return
   build.lastEnd = nodeEnd(keyNode)
   build.lastNode = keyNode
 })
@@ -1653,7 +1655,7 @@ const joinTerminalRun: {
   ): string | undefined => {
     const joined = O.getOrUndefined(joinPendingComments(parts))
     const first = parts[0]
-    if (joined === undefined || first === undefined) return joined
+    if (P.isUndefined(joined) || P.isUndefined(first)) return joined
     return terminalRunHasLeadingBlank(text, lastEnd, lastNode, first) ? `\n${joined}` : joined
   }
 )
@@ -1741,12 +1743,12 @@ export const buildPairs: {
     }
     while (build.index < items.length) {
       const item = items[build.index]
-      if (item === undefined) build.index++
+      if (P.isUndefined(item)) build.index++
       else stepPairBuild(build, item)
     }
     if (build.pending.length === 0) return undefined
     const parts =
-      escaped !== undefined && build.contentColumn > 0
+      P.isNotUndefined(escaped) && build.contentColumn > 0
         ? partitionEscapedComments(text, build.pending, build.contentColumn, escaped)
         : build.pending
     return joinTerminalRun(text, build.lastEnd, build.lastNode, parts)
@@ -1877,7 +1879,7 @@ export const keyIdentity: {
   (key: YamlScalar, text: string): string
 } = dual(2, (key: YamlScalar, text: string): string => {
   const v = key.value
-  if (v === null) return "null"
+  if (P.isNull(v)) return "null"
   return Match.value(v).pipe(
     Match.when(P.isBoolean, (value) => `b:${value}`),
     Match.when(P.isString, (value) => `s:${value}`),
@@ -2057,7 +2059,7 @@ export const checkMultilineImplicitKeys: {
   (args) => A.isArray(args[0]),
   (pairs: readonly YamlPair[], state: ComposerState, items?: readonly SemanticItem[]): void => {
     for (const pair of pairs) checkImplicitKeySpan(pair.key, state)
-    if (items === undefined) return
+    if (P.isUndefined(items)) return
     for (let i = 0; i < items.length; i++) checkImplicitKeySeparatorLine(items, i, state)
   }
 )
@@ -2097,7 +2099,7 @@ const checkImplicitKeySeparatorLine: {
   (i: number, state: ComposerState): (items: readonly SemanticItem[]) => void
 } = dual(3, (items: readonly SemanticItem[], i: number, state: ComposerState): void => {
   const node = scalarKeyCandidate(items[i])
-  if (node === undefined) return
+  if (P.isUndefined(node)) return
   const next = items[nextNonCommentIndex(items, i + 1)]
   if (next?.kind !== "value-sep") return
   const keyEndLine = lineCol(state.text, node.offset + node.length - 1).line
@@ -2139,7 +2141,7 @@ export const checkTrailingContentOnSameLine: {
   const valueEnd = valueNode.offset + valueNode.length
   for (let j = startIdx; j < children.length; j++) {
     const next = children[j]
-    if (next === undefined || isBlankWhitespaceToken(next)) continue
+    if (P.isUndefined(next) || isBlankWhitespaceToken(next)) continue
     if (!endsTrailingContentScan(next) && sameLine(state.text, valueEnd - 1, next.offset)) {
       reportSpan(state, "UnexpectedToken", "Trailing content after value on same line", next)
     }
@@ -2222,8 +2224,8 @@ const validateNoDoubleAnchorOnScalar: {
     pendingMeta: NodeMeta,
     state: ComposerState
   ): void => {
-    const duplicateAnchor = outerMeta.anchor !== undefined && pendingMeta.anchor !== undefined
-    const duplicateTag = outerMeta.tag !== undefined && pendingMeta.tag !== undefined
+    const duplicateAnchor = P.isNotUndefined(outerMeta.anchor) && P.isNotUndefined(pendingMeta.anchor)
+    const duplicateTag = P.isNotUndefined(outerMeta.tag) && P.isNotUndefined(pendingMeta.tag)
     if (!duplicateAnchor && !duplicateTag) return
     if (hasValueSepAfterInList(children, idx + 1)) return
     const nextContent = findNextContentInList(children, idx + 1)
@@ -2253,7 +2255,7 @@ const validateNoTabAfterContinuationValueSep: {
   let sawTab = false
   for (let j = idx + 1; j < children.length; j++) {
     const c = children[j]
-    if (c === undefined) continue
+    if (P.isUndefined(c)) continue
     if (c.type !== "whitespace") {
       reportTabBeforeValue(colonChild, c, sawTab, state)
       return
@@ -2275,7 +2277,7 @@ const precededByExplicitKeyMarker: {
   (idx: number): (children: readonly CstNode[]) => boolean
 } = dual(2, (children: readonly CstNode[], idx: number): boolean => {
   const c = precedingNonTriviaChild(children, idx)
-  if (c === undefined) return false
+  if (P.isUndefined(c)) return false
   return (c.type === "block-seq" && c.length === 0) || (c.type === "block-map" && Str.trimEnd(c.source) === "?")
 })
 
@@ -2285,7 +2287,7 @@ const precedingNonTriviaChild: {
 } = dual(2, (children: readonly CstNode[], idx: number): CstNode | undefined => {
   for (let j = idx - 1; j >= 0; j--) {
     const c = children[j]
-    if (c !== undefined && c.type !== "whitespace" && c.type !== "newline" && c.type !== "comment") return c
+    if (P.isNotUndefined(c) && c.type !== "whitespace" && c.type !== "newline" && c.type !== "comment") return c
   }
   return undefined
 })
@@ -2446,7 +2448,7 @@ const takeSeqCommentBefore: {
 } = dual(3, (scan: BlockSeqScan, text: string, node: YamlNode): string | undefined => {
   const commentBefore = O.getOrUndefined(joinPendingComments(scan.pending))
   if (node.length === 0 || !hasBlankLineAbove(text, node.offset)) return commentBefore
-  if (commentBefore !== undefined) return `${commentBefore}\n`
+  if (P.isNotUndefined(commentBefore)) return `${commentBefore}\n`
   if (
     !scan.pendingSpace &&
     scan.lastItemEnd >= 0 &&
@@ -2463,7 +2465,7 @@ const pushSeqItem: {
 } = dual(3, (scan: BlockSeqScan, state: ComposerState, node: YamlNode): void => {
   const commentBefore = takeSeqCommentBefore(scan, state.text, node)
   const decorated =
-    commentBefore !== undefined || scan.pendingSpace
+    P.isNotUndefined(commentBefore) || scan.pendingSpace
       ? withCommentFields(node, leadingCommentFields(commentBefore, scan.pendingSpace))
       : node
   scan.pending = []
@@ -2538,8 +2540,8 @@ const composeSeqImplicitMap: {
   (child: CstNode, state: ComposerState): (scan: BlockSeqScan) => boolean
 } = dual(3, (scan: BlockSeqScan, child: CstNode, state: ComposerState): boolean => {
   const nextSig = findNextSignificantChild(scan.children, scan.index + 1, true)
-  const nextSigChild = nextSig !== null ? scan.children[nextSig] : undefined
-  if (nextSig === null || nextSigChild === undefined || nextSigChild.type !== "block-map") return false
+  const nextSigChild = P.isNotNull(nextSig) ? scan.children[nextSig] : undefined
+  if (P.isNull(nextSig) || P.isUndefined(nextSigChild) || nextSigChild.type !== "block-map") return false
   const detached = scan.sawNewlineSincePending && hasMeta(scan.pendingMeta)
   const keyMeta = detached ? undefined : metaOrUndefined(scan.pendingMeta)
   const mapMeta: NodeMeta | undefined = detached
@@ -2571,7 +2573,7 @@ const pushMergedSeqScalar: {
     ...O.getSomesStruct({ tag: O.fromUndefinedOr(meta.tag) }),
     ...O.getSomesStruct({ anchor: O.fromUndefinedOr(meta.anchor) })
   })
-  if (meta.anchor !== undefined && meta.anchor !== "") registerAnchor(scalar, meta.anchor, state, child.offset)
+  if (P.isNotUndefined(meta.anchor) && meta.anchor !== "") registerAnchor(scalar, meta.anchor, state, child.offset)
   pushSeqValue(scan, state, scalar)
   scan.index = mergeEnd - 1
   return true
@@ -2698,8 +2700,8 @@ const mergeMetaComment: {
   (trailing: string | undefined): (meta: NodeMeta | undefined) => string | undefined
 } = dual(2, (meta: NodeMeta | undefined, trailing: string | undefined): string | undefined => {
   const metaComment = meta?.comment
-  if (metaComment === undefined) return trailing
-  return trailing === undefined ? metaComment : `${metaComment}\n${trailing}`
+  if (P.isUndefined(metaComment)) return trailing
+  return P.isUndefined(trailing) ? metaComment : `${metaComment}\n${trailing}`
 })
 
 const composeBlockSeqInner: {
@@ -2725,7 +2727,7 @@ const composeBlockSeqInner: {
     }
     for (scan.index = 0; scan.index < children.length; scan.index++) {
       const child = children[scan.index]
-      if (child !== undefined) BLOCK_SEQ_HANDLERS[child.type]?.({ scan, child, state })
+      if (P.isNotUndefined(child)) BLOCK_SEQ_HANDLERS[child.type]?.({ scan, child, state })
     }
     flushSeqTail(scan, cst, state)
     const seqComment = mergeMetaComment(meta, seqTrailingComment(scan, state))

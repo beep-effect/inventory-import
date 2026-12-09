@@ -2,6 +2,7 @@ import { assert, describe, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import { constant, identity } from "effect/Function"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -17,7 +18,7 @@ describe("lexer", () => {
 
     it("anchor token span covers the & sigil and the full name", () => {
       const anchor = O.getOrUndefined(A.findFirst(lexAll(text), (t) => t.kind === "anchor"))
-      if (anchor === undefined) {
+      if (P.isUndefined(anchor)) {
         assert.fail("expected an anchor token")
       }
       assert.strictEqual(Str.slice(anchor.offset, anchor.offset + anchor.length)(text), "&anc")
@@ -27,7 +28,7 @@ describe("lexer", () => {
 
     it("alias token span covers the * sigil and the full name", () => {
       const alias = O.getOrUndefined(A.findFirst(lexAll(text), (t) => t.kind === "alias"))
-      if (alias === undefined) {
+      if (P.isUndefined(alias)) {
         assert.fail("expected an alias token")
       }
       assert.strictEqual(Str.slice(alias.offset, alias.offset + alias.length)(text), "*anc")
@@ -78,7 +79,7 @@ describe("newline positions and scanner reset", () => {
       )
       const scanner = createScanner(source)
       let tokenBeforeReset = scanner.scan()
-      while (tokenBeforeReset !== null) tokenBeforeReset = scanner.scan()
+      while (P.isNotNull(tokenBeforeReset)) tokenBeforeReset = scanner.scan()
       scanner.setPosition(O.getOrElse(constant(-1))(Str.indexOf("b")(source)))
       assert.strictEqual(scanner.getToken(), null)
       assert.strictEqual(scanner.scan(), "scalar")

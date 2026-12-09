@@ -2,6 +2,7 @@ import { assert, describe, it } from "@effect/vitest"
 import { assertSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
+import * as P from "effect/Predicate"
 import * as Str from "effect/String"
 
 import { Yaml } from "@beep/yaml/Yaml"
@@ -115,7 +116,7 @@ describe("hyphen relocation safety", () => {
         config
       )
       assert.strictEqual(diagnostics.length, size)
-      assert.isTrue(A.every(diagnostics, (diagnostic) => diagnostic.fix !== undefined))
+      assert.isTrue(A.every(diagnostics, (diagnostic) => P.isNotUndefined(diagnostic.fix)))
       assert.isAtMost(reads, 12 * tokenCount, "token-array reads count deterministic operations, excluding parsing")
       readsBySize.push(reads)
     }

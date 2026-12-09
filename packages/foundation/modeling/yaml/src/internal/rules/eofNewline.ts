@@ -105,7 +105,7 @@ const completingAddsContentBreak: {
   let lastDecidingScalarInWalkOrderWins = false
   walkScalars(ctx.document.contents, "root", (scalar) => {
     const effect = contentBreakDecidedByScalarOrUndefined(ctx, lastLine, scalar)
-    if (effect !== undefined) lastDecidingScalarInWalkOrderWins = effect
+    if (P.isNotUndefined(effect)) lastDecidingScalarInWalkOrderWins = effect
   })
   return lastDecidingScalarInWalkOrderWins
 })
@@ -140,7 +140,7 @@ export const eofNewline = YamlRule.make({
   check: dual(2, (ctx: LintContext, _options: unknown): Iterable<YamlLintDiagnostic> => {
     if (ctx.text.length === 0 || Str.endsWith("\n")(ctx.text)) return []
     const lastLine = ctx.lines[ctx.lines.length - 1]
-    if (lastLine === undefined) return []
+    if (P.isUndefined(lastLine)) return []
     const addsContentBreak = /^ +$/.test(lastLine.text) && completingAddsContentBreak(ctx, lastLine)
     const fix = addsContentBreak ? undefined : YamlEdit.make({ offset: ctx.text.length, length: 0, content: "\n" })
     return [

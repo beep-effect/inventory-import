@@ -2,6 +2,7 @@ import { assert, describe, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as P from "effect/Predicate"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 
@@ -19,7 +20,7 @@ const projectOraclePair: {
   (keys: unknown[], values: unknown[]): (pair: { readonly key: unknown; readonly value: unknown }) => void
 } = dual(3, (pair: { readonly key: unknown; readonly value: unknown }, keys: unknown[], values: unknown[]): void => {
   keys.push(isScalar(pair.key) ? pair.key.value : null)
-  if (isScalar(pair.value) && pair.value.value !== null) values.push(String(pair.value.value))
+  if (isScalar(pair.value) && P.isNotNull(pair.value.value)) values.push(String(pair.value.value))
   if (isCollection(pair.value)) projectOracle(pair.value, keys, values)
 })
 
@@ -111,7 +112,7 @@ describe("CST key/value projections", () => {
           )
           assert.deepStrictEqual(
             A.map(
-              A.filter(pairs, (pair) => pair.value !== null),
+              A.filter(pairs, (pair) => P.isNotNull(pair.value)),
               (pair) => String(pair.value)
             ),
             cstValues

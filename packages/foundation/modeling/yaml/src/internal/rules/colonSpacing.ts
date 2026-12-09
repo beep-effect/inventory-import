@@ -77,7 +77,7 @@ const spacesBeforeFinding: {
   while (i >= 0 && text[i] === " ") i--
   const before = token.offset - 1 - i
   const prev = text[i]
-  const hasContentBefore = prev !== undefined && prev !== "\n" && prev !== "\r" && prev !== "\t"
+  const hasContentBefore = P.isNotUndefined(prev) && prev !== "\n" && prev !== "\r" && prev !== "\t"
   if (!hasContentBefore || before <= maxBefore) return undefined
   return YamlLintDiagnostic.make({
     rule: "colon-spacing",
@@ -104,7 +104,7 @@ const spacesAfterFinding: {
   while (j < text.length && text[j] === " ") j++
   const after = j - start
   const next = text[j]
-  const valueOnNextLineOrCommentSpacingOwnsIt = next === undefined || next === "\n" || next === "\r" || next === "#"
+  const valueOnNextLineOrCommentSpacingOwnsIt = P.isUndefined(next) || next === "\n" || next === "\r" || next === "#"
   if (valueOnNextLineOrCommentSpacingOwnsIt) return undefined
   if (after <= maxAfter) return undefined
   return YamlLintDiagnostic.make({
@@ -153,9 +153,9 @@ export const colonSpacing = YamlRule.make({
     for (const token of ctx.tokens) {
       if (token.kind !== "block-map-value") continue
       const before = spacesBeforeFinding(ctx.text, token, maxBefore)
-      if (before !== undefined) out.push(before)
+      if (P.isNotUndefined(before)) out.push(before)
       const after = spacesAfterFinding(ctx.text, token, maxAfter)
-      if (after !== undefined) out.push(after)
+      if (P.isNotUndefined(after)) out.push(after)
     }
     return out
   })

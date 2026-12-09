@@ -3,6 +3,7 @@ import { assertFailure, assertSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 
@@ -111,16 +112,16 @@ export const testRule: {
           const actual = diagnostics[i]
           assert.isDefined(actual)
           assert.strictEqual(actual.line, expected.line, `diagnostic ${i} line`)
-          if (expected.character !== undefined) {
+          if (P.isNotUndefined(expected.character)) {
             assert.strictEqual(actual.character, expected.character, `diagnostic ${i} character`)
           }
-          if (expected.length !== undefined) {
+          if (P.isNotUndefined(expected.length)) {
             assert.strictEqual(actual.length, expected.length, `diagnostic ${i} length`)
           }
-          if (expected.severity !== undefined) {
+          if (P.isNotUndefined(expected.severity)) {
             assert.strictEqual(actual.severity, expected.severity, `diagnostic ${i} severity`)
           }
-          if (expected.messageIncludes !== undefined) {
+          if (P.isNotUndefined(expected.messageIncludes)) {
             assert.include(actual.message, expected.messageIncludes, `diagnostic ${i} message`)
           }
           assert.isAtLeast(actual.offset, 0, `diagnostic ${i} span must start inside the document`)
@@ -130,7 +131,7 @@ export const testRule: {
             `diagnostic ${i} span must end inside the document`
           )
         })
-        if (fixture.fixed !== undefined) {
+        if (P.isNotUndefined(fixture.fixed)) {
           const result = YamlLint.fix(fixture.input, [rule], configFor(rule, fixture))
           assertSuccess(result, fixture.fixed)
           if (Result.isSuccess(result)) {
@@ -152,7 +153,7 @@ export const testRule: {
       assert.isTrue(discriminates, "at least one fixture must expect a diagnostic, or a dead rule passes the whole set")
     })
 
-    const fixing = A.filter(fixtures, (f) => f.fixed !== undefined && f.fixed !== f.input)
+    const fixing = A.filter(fixtures, (f) => P.isNotUndefined(f.fixed) && f.fixed !== f.input)
     if (fixing.length > 0) {
       it("mutation proof: the unfixing mutant fails the fixed expectations", () => {
         const unfixing = YamlRule.make({
@@ -241,7 +242,7 @@ const assertStrictConflict: {
       A.findFirst(strict.failure.conflicts, (c) => c.rule === rule.id && c.dimension === expectation.dimension)
     )
     assert.isDefined(conflict, `expected a conflict on ${rule.id}.${expectation.dimension}`)
-    if (conflict === undefined) return
+    if (P.isUndefined(conflict)) return
     assert.sameDeepMembers(
       A.map(conflict.candidates, (c) => c.value),
       [...expectation.values],
@@ -270,7 +271,7 @@ const assertLenient: {
 } = dual(3, (rule: YamlRule, fixture: InferenceFixture, evidence: StyleEvidence): void => {
   const lenient = YamlLint.resolveLenient(evidence, emptyBase)
   const expectation = fixture.strict
-  if (fixture.lenient !== undefined) {
+  if (P.isNotUndefined(fixture.lenient)) {
     assert.deepStrictEqual(lenient.rules[rule.id], fixture.lenient, "the fixture's explicit lenient pick")
   } else if (expectation.kind === "options") {
     assert.deepStrictEqual(
@@ -291,7 +292,7 @@ const checkInferenceFixture: {
   (fixture: InferenceFixture): (rule: YamlRule) => void
 } = dual(2, (rule: YamlRule, fixture: InferenceFixture): void => {
   const evidence = evidenceFor(rule, fixture.inputs)
-  if (fixture.floors !== undefined) assertFloors(rule, evidence, fixture.floors)
+  if (P.isNotUndefined(fixture.floors)) assertFloors(rule, evidence, fixture.floors)
   const expectation = fixture.strict
   const strict = YamlLint.resolveStrict(evidence, emptyBase)
   if (expectation.kind === "conflict") assertStrictConflict(rule, fixture, expectation, strict)
@@ -317,13 +318,13 @@ export const testRuleInference: {
       const dead = YamlRule.make({ id: rule.id, check: rule.check, infer: () => [] })
       const discriminates = A.some(fixtures, (fixture) => {
         const evidence = evidenceFor(dead, fixture.inputs)
-        if (fixture.floors !== undefined && R.keys(fixture.floors).length > 0 && evidence.floors.length === 0) {
+        if (P.isNotUndefined(fixture.floors) && R.keys(fixture.floors).length > 0 && evidence.floors.length === 0) {
           return true
         }
         const strict = YamlLint.resolveStrict(evidence, emptyBase)
         if (fixture.strict.kind === "conflict") return Result.isSuccess(strict)
         if (fixture.strict.kind === "options") {
-          return Result.isSuccess(strict) && strict.success.rules[rule.id] === undefined
+          return Result.isSuccess(strict) && P.isUndefined(strict.success.rules[rule.id])
         }
         return false
       })

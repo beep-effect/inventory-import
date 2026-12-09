@@ -142,7 +142,7 @@ export const requoteScalarText: {
 type RequoteCandidate = S.Struct.Type<typeof RequoteScalarInput.fields> & { readonly value: string }
 
 const isRequoteCandidate = (scalar: S.Struct.Type<typeof RequoteScalarInput.fields>): scalar is RequoteCandidate =>
-  scalar.tag === undefined && scalar.anchor === undefined && P.isString(scalar.value)
+  P.isUndefined(scalar.tag) && P.isUndefined(scalar.anchor) && P.isString(scalar.value)
 
 const requoteConservative: {
   (raw: string, style: ScalarStyle, value: string, quote: '"' | "'"): O.Option<string>

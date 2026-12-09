@@ -6,6 +6,7 @@
 
 import { dual } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
+import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -49,7 +50,7 @@ const isSeq = S.is(YamlSeq)
 export function checkAnchorOnAlias(
   ...[pendingMeta, cst, state]: [pendingMeta: NodeMeta, cst: CstNode, state: ComposerState]
 ): void {
-  if (pendingMeta.tag !== undefined) {
+  if (P.isNotUndefined(pendingMeta.tag)) {
     state.errors.push(
       RawDiagnostic.make({
         code: "UnexpectedToken",
@@ -59,7 +60,7 @@ export function checkAnchorOnAlias(
       })
     )
   }
-  if (pendingMeta.anchor !== undefined) {
+  if (P.isNotUndefined(pendingMeta.anchor)) {
     state.errors.push(
       RawDiagnostic.make({
         code: "DuplicateAnchor",
@@ -190,7 +191,7 @@ export function registerAnchor(
 export function registerMetaAnchor(
   ...[node, meta, state, offset]: [node: YamlNode, meta: NodeMeta | undefined, state: ComposerState, offset: number]
 ): void {
-  if (meta?.anchor !== undefined && meta.anchor !== "") registerAnchor(node, meta.anchor, state, offset)
+  if (P.isNotUndefined(meta?.anchor) && meta.anchor !== "") registerAnchor(node, meta.anchor, state, offset)
 }
 
 /**
@@ -277,7 +278,7 @@ export function scanName(...[text, start]: [text: string, start: number]): strin
       ch === "[" ||
       ch === "]" ||
       ch === "," ||
-      ch === undefined
+      P.isUndefined(ch)
     if (outsideNsAnchorChar) {
       break
     }
@@ -318,8 +319,8 @@ const collectAnchors: {
   (node: YamlNode | null, anchors: MutableHashMap.MutableHashMap<string, YamlNode>): void
   (anchors: MutableHashMap.MutableHashMap<string, YamlNode>): (node: YamlNode | null) => void
 } = dual(2, (node: YamlNode | null, anchors: MutableHashMap.MutableHashMap<string, YamlNode>): void => {
-  if (node === null || !(isScalar(node) || isMap(node) || isSeq(node))) return
-  if (node.anchor !== undefined) MutableHashMap.set(anchors, node.anchor, node)
+  if (P.isNull(node) || !(isScalar(node) || isMap(node) || isSeq(node))) return
+  if (P.isNotUndefined(node.anchor)) MutableHashMap.set(anchors, node.anchor, node)
   collectChildAnchors(node, anchors)
 })
 
@@ -364,5 +365,5 @@ const collectChildAnchors: {
 export function getNodeValue(
   ...[node, anchors]: [node: YamlNode | null, anchors?: MutableHashMap.MutableHashMap<string, YamlNode>]
 ): unknown {
-  return node === null ? null : node.toValue(anchors)
+  return P.isNull(node) ? null : node.toValue(anchors)
 }

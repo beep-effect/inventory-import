@@ -323,14 +323,14 @@ const resolveRange: {
     fromOptions: YamlRange | undefined
   ): { readonly offset: number; readonly length: number } | undefined => {
     const range = positional ?? fromOptions
-    return range === undefined ? undefined : { offset: range.offset, length: range.length }
+    return P.isUndefined(range) ? undefined : { offset: range.offset, length: range.length }
   }
 )
 
 function omitUndefinedForOptionalKeys<T extends Record<string, unknown>>(freshLiteral: T): Partial<T> {
   const out: Partial<T> = {}
   for (const key in freshLiteral) {
-    if (freshLiteral[key] !== undefined) out[key] = freshLiteral[key]
+    if (P.isNotUndefined(freshLiteral[key])) out[key] = freshLiteral[key]
   }
   return out
 }
@@ -381,7 +381,7 @@ const requoteNode: {
       A.map(node.items, (pair) =>
         YamlPair.make({
           key: requoteNode(pair.key, text, quoteStyle),
-          value: pair.value === null ? null : requoteNode(pair.value, text, quoteStyle)
+          value: P.isNull(pair.value) ? null : requoteNode(pair.value, text, quoteStyle)
         })
       )
     )
@@ -396,7 +396,7 @@ const requoteDocument: {
   (doc: RawYamlDocument, text: string, options: YamlFormattingOptions | undefined): RawYamlDocument
   (text: string, options: YamlFormattingOptions | undefined): (doc: RawYamlDocument) => RawYamlDocument
 } = dual(3, (doc: RawYamlDocument, text: string, options: YamlFormattingOptions | undefined): RawYamlDocument => {
-  if (options?.requoteScalars !== true || doc.contents === null) return doc
+  if (options?.requoteScalars !== true || P.isNull(doc.contents)) return doc
   return { ...doc, contents: requoteNode(doc.contents, text, options.quoteStyle ?? "single") }
 })
 
@@ -404,7 +404,7 @@ const toOutputDocument: {
   (doc: RawYamlDocument, preserveComments: boolean): RawYamlDocument
   (preserveComments: boolean): (doc: RawYamlDocument) => RawYamlDocument
 } = dual(2, (doc: RawYamlDocument, preserveComments: boolean): RawYamlDocument => {
-  const contents = !preserveComments && doc.contents !== null ? stripNodeComments(doc.contents, 0) : doc.contents
+  const contents = !preserveComments && P.isNotNull(doc.contents) ? stripNodeComments(doc.contents, 0) : doc.contents
   return RawYamlDocument.make({
     contents,
     errors: doc.errors,
@@ -562,9 +562,9 @@ const lowerReplacementKeepingAnchor: {
   (previous: YamlNode | null, value: unknown): Modified<YamlNode>
   (value: unknown): (previous: YamlNode | null) => Modified<YamlNode>
 } = dual(2, (previous: YamlNode | null, value: unknown): Modified<YamlNode> => {
-  const anchor = previous === null || previous._tag === "YamlAlias" ? undefined : previous.anchor
+  const anchor = P.isNull(previous) || previous._tag === "YamlAlias" ? undefined : previous.anchor
   return Result.map(lowerValue(value), (lowered) =>
-    anchor === undefined
+    P.isUndefined(anchor)
       ? lowered
       : Match.valueTags(lowered, {
           YamlScalar: (node) =>
@@ -582,9 +582,9 @@ const modifyDocument: {
   (path: YamlPath, value: unknown): (doc: RawYamlDocument) => Modified<YamlNode | null>
 } = dual(3, (doc: RawYamlDocument, path: YamlPath, value: unknown): Modified<YamlNode | null> => {
   if (path.length === 0) {
-    return value === undefined ? Result.succeed(null) : lowerValue(value)
+    return P.isUndefined(value) ? Result.succeed(null) : lowerValue(value)
   }
-  if (doc.contents === null) {
+  if (P.isNull(doc.contents)) {
     return Result.fail(
       ModifyFailure.make({
         code: "EmptyDocument",
@@ -657,7 +657,7 @@ const setMapEntry: {
     pairIndex: O.Option<number>,
     value: unknown
   ): Modified<YamlMap> => {
-    if (value === undefined) {
+    if (P.isUndefined(value)) {
       return Result.succeed(O.isNone(pairIndex) ? node : rebuildMap(node, removeAt(node.items, pairIndex.value)))
     }
     if (O.isSome(pairIndex)) {
@@ -694,7 +694,7 @@ const descendMapEntry: {
       )
     }
     const pair = A.getUnsafe(node.items, pairIndex.value)
-    if (pair.value === null) {
+    if (P.isNull(pair.value)) {
       return Result.fail(
         ModifyFailure.make({
           code: "PathNotFound",
@@ -733,7 +733,7 @@ const setSeqItem: {
   (node: YamlSeq, idx: number, value: unknown): Modified<YamlSeq>
   (idx: number, value: unknown): (node: YamlSeq) => Modified<YamlSeq>
 } = dual(3, (node: YamlSeq, idx: number, value: unknown): Modified<YamlSeq> => {
-  if (value === undefined) {
+  if (P.isUndefined(value)) {
     return Result.succeed(rebuildSeq(node, idx >= node.items.length ? [...node.items] : removeAt(node.items, idx)))
   }
   if (idx >= node.items.length) {
@@ -759,7 +759,7 @@ const descendSeqItem: {
     )
   }
   const child = node.items[idx]
-  if (child === undefined) {
+  if (P.isUndefined(child)) {
     return defect(YamlFormatInvariantFailure.make({ message: "Cannot read properties of undefined (reading '_tag')" }))
   }
   return Result.map(modifyNode(child, path, depth + 1, value), (modified) =>
@@ -813,7 +813,7 @@ const findExistingTarget: {
   (contents: YamlNode | null, path: YamlPath): RegionalTarget | undefined
   (path: YamlPath): (contents: YamlNode | null) => RegionalTarget | undefined
 } = dual(2, (contents: YamlNode | null, path: YamlPath): RegionalTarget | undefined => {
-  if (contents === null || path.length === 0) return undefined
+  if (P.isNull(contents) || path.length === 0) return undefined
   return locatePath(contents, path, 0)
 })
 
@@ -822,8 +822,8 @@ const locatePath: {
   (path: YamlPath, depth: number): (current: YamlNode) => RegionalTarget | undefined
 } = dual(3, (current: YamlNode, path: YamlPath, depth: number): RegionalTarget | undefined => {
   const step = locateChild(current, path[depth])
-  if (step === undefined || depth === path.length - 1) return step
-  return step.node === null ? undefined : locatePath(step.node, path, depth + 1)
+  if (P.isUndefined(step) || depth === path.length - 1) return step
+  return P.isNull(step.node) ? undefined : locatePath(step.node, path, depth + 1)
 })
 
 type RegionalTarget = { readonly node: YamlNode | null; readonly inFlow: boolean }
@@ -846,7 +846,7 @@ const locateSeqChild: {
   const idx = P.isNumber(segment) ? segment : Number(segment)
   if (Number.isNaN(idx) || idx < 0 || idx >= current.items.length) return undefined
   const child = current.items[idx]
-  return child === undefined ? undefined : { node: child, inFlow: current.style === "flow" }
+  return P.isUndefined(child) ? undefined : { node: child, inFlow: current.style === "flow" }
 })
 
 const renderRegionalScalarText: {
@@ -905,13 +905,13 @@ const isRegionalValue = (value: unknown): value is string | number | boolean =>
   P.isString(value) || P.isNumber(value) || P.isBoolean(value)
 
 const hasDocumentShapingOptions = (options: YamlStringifyOptions | undefined): boolean =>
-  options !== undefined &&
-  (options.defaultScalarStyle !== undefined ||
+  P.isNotUndefined(options) &&
+  (P.isNotUndefined(options.defaultScalarStyle) ||
     options.forceDefaultStyles === true ||
     options.sortKeys === true ||
-    options.indent !== undefined ||
-    options.indentSequences !== undefined ||
-    options.finalNewline !== undefined)
+    P.isNotUndefined(options.indent) ||
+    P.isNotUndefined(options.indentSequences) ||
+    P.isNotUndefined(options.finalNewline))
 
 const isRegionalStyle = (style: YamlScalar["style"]): boolean =>
   style === "plain" || style === "single-quoted" || style === "double-quoted"
@@ -919,7 +919,7 @@ const isRegionalStyle = (style: YamlScalar["style"]): boolean =>
 const isSpliceableScalar = (target: YamlNode | null): target is YamlScalar =>
   isYamlScalar(target) &&
   target.length > 0 &&
-  target.tag === undefined &&
+  P.isUndefined(target.tag) &&
   isRegionalStyle(target.style) &&
   target.sourceMultiline !== true
 
@@ -948,12 +948,12 @@ const tryRegionalScalarEdit: {
   ): ReadonlyArray<{ offset: number; length: number; content: string }> | undefined => {
     if (!isRegionalValue(value) || hasDocumentShapingOptions(options)) return undefined
     const found = findExistingTarget(doc.contents, path)
-    if (found === undefined) return undefined
+    if (P.isUndefined(found)) return undefined
     const { node: target, inFlow } = found
     if (!isSpliceableScalar(target)) return undefined
     const span = Str.slice(target.offset, target.offset + target.length)(text)
     const rendered = renderRegionalScalarText(target, value, inFlow, options)
-    if (rendered === undefined) return undefined
+    if (P.isUndefined(rendered)) return undefined
     if (rendered === span) return []
     if (!regionalRenderPreservesValue(rendered, value, inFlow)) return undefined
     return [{ offset: target.offset, length: target.length, content: rendered }]
@@ -992,7 +992,7 @@ const declaredYamlVersion = (directives: ReadonlyArray<RawDirective>): O.Option<
 
 const isCoercedFreshScalar11 = (scalar: YamlScalar): boolean =>
   scalar.length === 0 &&
-  scalar.tag === undefined &&
+  P.isUndefined(scalar.tag) &&
   scalar.style === "plain" &&
   P.isString(scalar.value) &&
   (scalar.value === "<<" || wouldBeResolved11(scalar.value))
@@ -1029,7 +1029,7 @@ const quoteFreshYaml11: {
         A.map(map.items, (pair) =>
           YamlPair.make({
             key: quoteFreshYaml11(pair.key, quoteStyle),
-            value: pair.value === null ? null : quoteFreshYaml11(pair.value, quoteStyle)
+            value: P.isNull(pair.value) ? null : quoteFreshYaml11(pair.value, quoteStyle)
           })
         )
       ),
@@ -1086,7 +1086,7 @@ const rewriteWholeDocument = Effect.fnUntraced(function* ({
   yaml11
 }: WholeDocumentEdit) {
   const prologue = A.isReadonlyArrayEmpty(doc.directives) ? "" : directivePrologue(text)
-  if (prologue === undefined) {
+  if (P.isUndefined(prologue)) {
     return yield* modifyRefusal(
       text,
       index,
@@ -1113,7 +1113,7 @@ const rewriteWholeDocument = Effect.fnUntraced(function* ({
   )
 
   const contents =
-    yaml11 && newContents !== null ? quoteFreshYaml11(newContents, options?.quoteStyle ?? "single") : newContents
+    yaml11 && P.isNotNull(newContents) ? quoteFreshYaml11(newContents, options?.quoteStyle ?? "single") : newContents
   const outputDoc = prologue === "" ? { ...doc, contents } : bodyAfterPrologue(doc, contents)
   const body = yield* stringifyDocumentResult(outputDoc, StringifyOptionsInput.fromOptions(options)).pipe(
     Result.mapError((error) =>
@@ -1257,12 +1257,12 @@ export class YamlFormat {
     (args) => P.isString(args[0]),
     (text: string, range?: YamlRangeLike, options?: YamlFormattingOptions): ReadonlyArray<YamlEdit> => {
       const formatted = formatDocument(text, options)
-      if (formatted === undefined) return []
+      if (P.isUndefined(formatted)) return []
 
       let edits = computeEdits(text, withSourceBom(text, formatted))
 
       const effectiveRange = resolveRange(range, options?.range)
-      if (effectiveRange !== undefined) {
+      if (P.isNotUndefined(effectiveRange)) {
         const rangeStart = effectiveRange.offset
         const rangeEnd = effectiveRange.offset + effectiveRange.length
         edits = A.filter(edits, (e) => e.offset >= rangeStart && e.offset + e.length <= rangeEnd)
@@ -1474,7 +1474,7 @@ export class YamlFormat {
         value,
         yaml11 ? YamlStringifyOptions.make({ ...options, quoteCompat: "yaml-1.1" }) : options
       )
-      if (regional !== undefined) {
+      if (P.isNotUndefined(regional)) {
         return A.map(regional, (e) => YamlEdit.make(e))
       }
       return yield* rewriteWholeDocument({ text, index, doc, path, value, options, yaml11 })

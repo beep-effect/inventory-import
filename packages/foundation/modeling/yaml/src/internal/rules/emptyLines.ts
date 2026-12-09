@@ -135,7 +135,7 @@ const runFinding: {
   const firstExcessIndex = run.start + allowed
   const firstExcess = A.getUnsafe(ctx.lines, firstExcessIndex)
   const nextLine = ctx.lines[run.end]
-  const sourceEndThroughLastTerminatorFromNextLine = nextLine !== undefined ? nextLine.offset : ctx.text.length
+  const sourceEndThroughLastTerminatorFromNextLine = P.isNotUndefined(nextLine) ? nextLine.offset : ctx.text.length
   return YamlLintDiagnostic.make({
     rule: "empty-lines",
     severity: "error",
@@ -183,7 +183,7 @@ export const emptyLines = YamlRule.make({
     const out: Array<YamlLintDiagnostic> = []
     for (const run of blankRuns(ctx)) {
       const finding = runFinding(ctx, run, allowedForRun(ctx, run, caps))
-      if (finding !== undefined) out.push(finding)
+      if (P.isNotUndefined(finding)) out.push(finding)
     }
     return out
   }),

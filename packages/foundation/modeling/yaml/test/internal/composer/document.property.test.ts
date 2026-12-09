@@ -4,6 +4,7 @@ import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -32,7 +33,7 @@ const Sample = S.Struct({
 })
 const direct = (text: string): RawYamlDocument => {
   const [cst] = parseCSTAll(text)
-  if (cst === undefined) return composeFirstDocument(text)
+  if (P.isUndefined(cst)) return composeFirstDocument(text)
   return composeDocument(createState(text, { composeFlowMap, composeFlowSeq }))(cst)
 }
 const parsers = [composeFirstDocument, (text: string) => composeFirstDocumentCounted(text).document, direct]
@@ -53,7 +54,7 @@ const assertInlineScalarSpan: {
 } = dual(3, (document: ComposedDocument, text: string, value: number): void => {
   const scalar = S.is(YamlMap)(document.contents) ? document.contents.items[0]?.value : null
   expect(scalar?.comment).toBe(" inline")
-  if (scalar !== undefined && scalar !== null)
+  if (P.isNotUndefined(scalar) && P.isNotNull(scalar))
     expect(Str.slice(scalar.offset, scalar.offset + scalar.length)(text)).toBe(`${value}`)
 })
 

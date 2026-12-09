@@ -297,8 +297,9 @@ export class YamlDiagnostic extends S.Opaque<YamlDiagnostic, { readonly brand: u
       text: string,
       index?: ReturnType<typeof YamlDiagnostic.positionIndex>
     ): YamlDiagnostic => {
-      const { line, character } =
-        index === undefined ? Text.lineCharacterAt(text, raw.offset, standaloneLineGrammar) : index(raw.offset)
+      const { line, character } = P.isUndefined(index)
+        ? Text.lineCharacterAt(text, raw.offset, standaloneLineGrammar)
+        : index(raw.offset)
       return YamlDiagnostic.make({
         code: raw.code,
         message: raw.message,

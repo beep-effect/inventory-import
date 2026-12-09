@@ -1,5 +1,6 @@
 import { assert, describe, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
+import * as P from "effect/Predicate"
 import * as Struct from "effect/Struct"
 
 import { composeFlowMap, composeFlowSeq } from "../../../src/internal/composer/flow.ts"
@@ -50,7 +51,7 @@ describe("composer state coverage", () => {
         [5, 1, 0],
         [99, 1, 1]
       ]) {
-        if (offset !== undefined && line !== undefined && column !== undefined)
+        if (P.isNotUndefined(offset) && P.isNotUndefined(line) && P.isNotUndefined(column))
           assert.deepStrictEqual(lineCol("\uFEFFab\n\uFEFFc", offset), LineColumn.make({ line, column }))
       }
       assert.deepStrictEqual(lineCol("a\nb\nc", 0), LineColumn.make({ line: 0, column: 0 }))
