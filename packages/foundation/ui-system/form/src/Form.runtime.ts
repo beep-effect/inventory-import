@@ -58,6 +58,7 @@ import { NormalizedFieldProblem } from "./values/NormalizedFieldProblem.value.ts
 import { Problems, noProblems } from "./values/Problems.value.ts"
 
 const revalidate = revalidateLogic({ mode: "submit", modeAfterSubmission: "change" })
+// literal-case: TanStack Form names its validation event
 const isBlur = S.is(S.Literal("blur"))
 
 /** Entering or leaving a box is not a correction. Keep server field errors on blur, including when focus moves. */

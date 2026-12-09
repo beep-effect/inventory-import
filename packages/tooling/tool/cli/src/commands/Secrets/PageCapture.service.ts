@@ -203,6 +203,7 @@ export const pageSecretSourceLive = Layer.effect(
   })
 )
 
+// literal-case: the DevTools endpoint names its target kind
 const isPageTarget = S.is(S.Literal("page"))
 
 const PagesAnswer = DevToolsPage.pipe(
