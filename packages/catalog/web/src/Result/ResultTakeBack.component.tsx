@@ -9,8 +9,7 @@ import { useAtomValue } from "@effect/atom-react"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import {
   AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
+  AlertDialogClose,
   AlertDialogContent,
   AlertDialogDescription,
   AlertDialogFooter,
@@ -47,32 +46,36 @@ export function ResultTakeBack(props: ResultTakeBackProps) {
   const disabled = takingBack || !props.ready
   return (
     <AlertDialog>
-      <AlertDialogTrigger asChild>
-        <Button variant="outline" disabled={disabled}>
-          {takingBack ? "Taking back" : "Take back this import"}
-        </Button>
+      <AlertDialogTrigger render={<Button variant="outline" disabled={disabled} />}>
+        {takingBack ? "Taking back" : "Take back this import"}
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>Take back this import?</AlertDialogTitle>
-          <AlertDialogDescription asChild>
-            <div className="flex flex-col gap-2">
-              <p>
-                This {undoesSentence(props.view)}.
-                {changedCount === 0
-                  ? null
-                  : ` It keeps the ${changedCount === 1 ? "item" : `${changedCount} items`} someone changed since:`}
-              </p>
-              {changedCount === 0 ? null : <ChangedList items={changed} count={changedCount} />}
-              <p>Your decisions in the review are kept, so you can review the file again and confirm it.</p>
-            </div>
+          <AlertDialogDescription render={<div />} className="flex flex-col gap-2">
+            <p>
+              This {undoesSentence(props.view)}.
+              {changedCount === 0
+                ? null
+                : ` It keeps the ${changedCount === 1 ? "item" : `${changedCount} items`} someone changed since:`}
+            </p>
+            {changedCount === 0 ? null : <ChangedList items={changed} count={changedCount} />}
+            <p>Your decisions in the review are kept, so you can review the file again and confirm it.</p>
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>Keep the items</AlertDialogCancel>
-          <AlertDialogAction disabled={disabled} onClick={props.onTakeBack}>
+          <AlertDialogClose value="cancel">Keep the items</AlertDialogClose>
+          <AlertDialogClose
+            value="confirm"
+            variant="default"
+            disabled={disabled}
+            data-agent-confirm="Takes back this import: removes the items it created and puts back the ones it changed"
+            action={() => {
+              props.onTakeBack()
+            }}
+          >
             {restorable === 0 ? `Take back ${items(removable)}` : "Take back this import"}
-          </AlertDialogAction>
+          </AlertDialogClose>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

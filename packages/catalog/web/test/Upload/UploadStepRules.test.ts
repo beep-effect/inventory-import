@@ -29,10 +29,12 @@ describe("the first screen's offers", () => {
   })
 
   it("says what a refused file is not, in the person's words", () => {
-    expect(rejectedSentence({ fileName: "notes.pdf", why: "File type not accepted" })).toBe(
+    expect(rejectedSentence({ fileName: "notes.pdf", reasons: ["file-type"] })).toBe(
       '"notes.pdf" is not a spreadsheet. Choose a .csv or .xlsx file.'
     )
-    expect(rejectedSentence({ fileName: "a.csv", why: "Too many files" })).toBe("Too many files")
+    expect(rejectedSentence({ fileName: "a.csv", reasons: ["too-many-files"] })).toBe(
+      'Choose one file at a time: "a.csv" was not taken.'
+    )
   })
 
   it("says how many older files are not shown and what makes them show", () => {

@@ -45,12 +45,10 @@ export function SheetButton({ importId }: SheetButtonProps) {
       onNone: () => null,
       onSome: (workbook) => (
         <Popover>
-          <PopoverTrigger asChild>
-            <Button variant="outline" size="sm">
-              <SheetIcon aria-hidden />
-              <span className="sr-only">Sheet: </span>
-              {workbook.chosen.name}
-            </Button>
+          <PopoverTrigger render={<Button variant="outline" size="sm" />}>
+            <SheetIcon aria-hidden />
+            <span className="sr-only">Sheet: </span>
+            {workbook.chosen.name}
           </PopoverTrigger>
           <PopoverContent align="end" className="w-96">
             <SheetChooser

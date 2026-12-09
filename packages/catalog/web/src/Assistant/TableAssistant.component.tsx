@@ -28,7 +28,7 @@ import { apiNow, press } from "@inventory/client/Api.runtime"
 import { member } from "@inventory/client/Member.atoms"
 import { sayCause } from "@inventory/client/SayError.rules"
 import { Button } from "@inventory/ui/components/button"
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@inventory/ui/components/collapsible"
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "@inventory/ui/components/collapsible"
 import { Input } from "@inventory/ui/components/input"
 import { Popover, PopoverContent, PopoverTrigger } from "@inventory/ui/components/popover"
 import { Spinner } from "@inventory/ui/components/spinner"
@@ -308,20 +308,19 @@ export function TableAssistant(props: TableAssistantProps) {
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button variant="outline" size="icon" aria-label="Ask the table assistant" title="Ask the table assistant">
-          <Sparkles />
-        </Button>
+      <PopoverTrigger
+        render={
+          <Button variant="outline" size="icon" aria-label="Ask the table assistant" title="Ask the table assistant" />
+        }
+      >
+        <Sparkles />
       </PopoverTrigger>
       <PopoverContent
         align="end"
         collisionPadding={12}
         // Opening puts the caret in the prompt, not on Close: the person opened it to type.
-        onOpenAutoFocus={(event) => {
-          event.preventDefault()
-          promptField.current?.focus()
-        }}
-        className="flex max-h-(--radix-popover-content-available-height) w-80 flex-col sm:w-96"
+        initialFocus={() => promptField.current}
+        className="flex max-h-(--available-height) w-80 flex-col sm:w-96"
       >
         <div className="flex items-start gap-2 border-b pb-2">
           <div className="min-w-0 flex-1">
@@ -380,11 +379,9 @@ export function TableAssistant(props: TableAssistantProps) {
                 {A.isReadonlyArrayEmpty(entry.applied) ? null : (
                   <Collapsible defaultOpen>
                     <div className="flex items-center gap-1">
-                      <CollapsibleTrigger asChild>
-                        <Button variant="ghost" size="sm" className="group -ml-2">
-                          <ChevronRight className="transition-transform group-data-[state=open]:rotate-90" />
-                          Applied changes
-                        </Button>
+                      <CollapsibleTrigger render={<Button variant="ghost" size="sm" className="group -ml-2" />}>
+                        <ChevronRight className="transition-transform group-data-open:rotate-90" />
+                        Applied changes
                       </CollapsibleTrigger>
                       {entry.undone || A.every(entry.applied, (applied) => applied.removed) ? (
                         <span className="ml-auto text-xs text-muted-foreground">
@@ -397,7 +394,7 @@ export function TableAssistant(props: TableAssistantProps) {
                         </Button>
                       )}
                     </div>
-                    <CollapsibleContent>
+                    <CollapsiblePanel>
                       <ul className="flex flex-col">
                         {A.map(entry.applied, (applied, index) => (
                           <li key={`${entry.id}-${index}`} className="flex items-center gap-2 py-0.5 text-sm">
@@ -420,7 +417,7 @@ export function TableAssistant(props: TableAssistantProps) {
                           </li>
                         ))}
                       </ul>
-                    </CollapsibleContent>
+                    </CollapsiblePanel>
                   </Collapsible>
                 )}
               </li>
