@@ -56,7 +56,7 @@ const page = vi.hoisted(() => {
   })
   return state
 })
-vi.mock("@inventory/ui/components/toast", () => ({
+const toastModule = vi.hoisted(() => ({
   toast: Object.assign(
     (title: string) => {
       page.said.push(title)
@@ -74,8 +74,9 @@ vi.mock("@inventory/ui/components/toast", () => ({
   ),
   Toaster: () => null
 }))
+vi.mock("@inventory/ui/components/toast", () => toastModule)
 // The client's own toasts (`Toast.browser.ts`) come from ui-sdk's module: they reach the same stub.
-vi.mock("@ui-sdk/react/toast", async () => ({ toast: (await import("@inventory/ui/components/toast")).toast }))
+vi.mock("@ui-sdk/react/toast", () => ({ toast: toastModule.toast }))
 
 /** What the server refuses a confirm with. */
 type Refusal = DraftMoved | AcceptsTakenBack | AlreadyImported

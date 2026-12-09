@@ -53,12 +53,13 @@ const browser = vi.hoisted(() => {
   })
   return { at, go, replaced }
 })
-vi.mock("@inventory/ui/components/toast", () => ({
+const toastModule = vi.hoisted(() => ({
   toast: Object.assign(() => "1", { dismiss: () => undefined, error: () => "1" }),
   Toaster: () => null
 }))
+vi.mock("@inventory/ui/components/toast", () => toastModule)
 // The client's own toasts (`Toast.browser.ts`) come from ui-sdk's module: they reach the same stub.
-vi.mock("@ui-sdk/react/toast", async () => ({ toast: (await import("@inventory/ui/components/toast")).toast }))
+vi.mock("@ui-sdk/react/toast", () => ({ toast: toastModule.toast }))
 
 const here = () => `${browser.at.pathname}${decodeURIComponent(browser.at.search)}`
 

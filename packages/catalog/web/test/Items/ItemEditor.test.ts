@@ -90,7 +90,7 @@ const page = vi.hoisted(() => {
   })
   return state
 })
-vi.mock("@inventory/ui/components/toast", () => ({
+const toastModule = vi.hoisted(() => ({
   toast: Object.assign(() => "1", {
     dismiss: () => undefined,
     success: () => "1",
@@ -108,8 +108,9 @@ vi.mock("@inventory/ui/components/toast", () => ({
   }),
   Toaster: () => null
 }))
+vi.mock("@inventory/ui/components/toast", () => toastModule)
 // The client's own toasts (`Toast.browser.ts`) come from ui-sdk's module: they reach the same stub.
-vi.mock("@ui-sdk/react/toast", async () => ({ toast: (await import("@inventory/ui/components/toast")).toast }))
+vi.mock("@ui-sdk/react/toast", () => ({ toast: toastModule.toast }))
 
 // Hex bolt M6 as the API sends it, read through its own schema: a refusal that carries the item (`ItemChanged`) is
 // built with its constructor, which checks the item it is given.
