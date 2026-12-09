@@ -26,7 +26,7 @@
  *   for a runner and their work.
  * - `ci census-pulls [--since <instant>] [--until <instant>] [--json]`: runs and billed job-minutes for each merged pull
  *   request, and the time from a push to both required gates by class of change.
- * - `ci plan [--github] [--verify <partition>] <base>`: the partitions a run allocates from the partition table, and
+ * - `ci plan [--github] [--verify <partition>]... <base>`: the partitions a run allocates from the partition table, and
  *   the check an allocated job runs on the plan it was given.
  *
  * @packageDocumentation
@@ -84,7 +84,7 @@ export const ciLedgerBaseCommand = Command.make("ledger-base", {}, () => ledgerB
     "On a push: an earlier passing push that holds every ledger, or where it and HEAD meet, as the step's `ledger_base`"
   ),
   Command.withDescription(
-    "`ci.yml`, job `rest`, on a push: the base the bans' ledgers are compared with, as the step's `ledger_base`. On main, try recent passing pushes and then the push's `BEFORE`. On release branches, try the last passing push. Take the first candidate that holds every ledger and is an ancestor of HEAD, or an earlier merge base that holds them. HEAD itself cannot be the base. If no candidate works, the laws take their own base. A failed `gh` lookup emits a warning."
+    "`ci.yml`, job `laws`, on a push: the base the bans' ledgers are compared with, as the step's `ledger_base`. On main, try recent passing pushes and then the push's `BEFORE`. On release branches, try the last passing push. Take the first candidate that holds every ledger and is an ancestor of HEAD, or an earlier merge base that holds them. HEAD itself cannot be the base. If no candidate works, the laws take their own base. A failed `gh` lookup emits a warning."
   ),
   example({ does: "Writes the step's ledger_base from an earlier push that holds every ledger" })
 )
@@ -99,7 +99,7 @@ export const ciSharedCacheCommand = Command.make("shared-cache", {}, () => share
     "Turbo's shared cache for the job from API, TEAM, TOKEN and MODE: TURBO_API, TURBO_TEAM, TURBO_TOKEN and TURBO_CACHE for its later steps, or none when one is not given"
   ),
   Command.withDescription(
-    "`ci.yml`, five jobs (`rest`, `laws`, `web`, `slow`, `model`): turbo's shared cache from `API`, `TEAM`, `TOKEN` and `MODE`, written as `TURBO_API`, `TURBO_TEAM`, `TURBO_TOKEN` and `TURBO_CACHE` for the job's later steps, or the sentence that turbo keeps its local cache when one is empty."
+    "`ci.yml`, three jobs (`laws`, `parts`, `model`): turbo's shared cache from `API`, `TEAM`, `TOKEN` and `MODE`, written as `TURBO_API`, `TURBO_TEAM`, `TURBO_TOKEN` and `TURBO_CACHE` for the job's later steps, or the sentence that turbo keeps its local cache when one is empty."
   ),
   example({ does: "Sets turbo's shared cache for the job's later steps, or none when a setting is missing" })
 )
@@ -129,7 +129,7 @@ export const ciTestedMainCommand = Command.make("tested-main", {}, () => testedM
     "On a pull request: the main the run merged the head with (the checkout's first parent), as the step's `main`, which the next step's name shows the merge gate"
   ),
   Command.withDescription(
-    "`ci.yml`, job `rest`, on a pull request: the `main` the run merged the head with, the checkout's first parent (`HEAD^1`), as the step's `main`; the next step's name, \"The main this run tested, <sha>\", is where the merge gate, `pr merge`, reads it. A checkout with no first parent stops the job."
+    "`ci.yml`, job `plan`, on a pull request: the `main` the run merged the head with, the checkout's first parent (`HEAD^1`), as the step's `main`; the next step's name, \"The main this run tested, <sha>\", is where the merge gate, `pr merge`, reads it. A checkout with no first parent stops the job."
   ),
   example({ does: "Writes the step's main: the main this pull request's run merged its head with" })
 )

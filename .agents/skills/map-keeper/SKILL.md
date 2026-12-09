@@ -34,8 +34,8 @@ It prints a report and fails when the report lists a finding:
 | --- | --- | --- |
 | `RawFile`, place `Store` | a raw capture sits in the store | move it to the raw folder; never delete a capture someone else made without asking |
 | `RawFile`, place `Repository` | the repository tracks a HAR, trace, video, session file or browser profile outside a fixture folder | stop and tell the person: it must leave git's history too, which is theirs to decide |
-| `UnknownFile` | a file no map command writes | move notes beside the store, not in it; a `.<name>.writing` file is a write that was cut off, so run the command again |
-| `Undecodable` | a part does not decode with its schema | run the command that writes it again; never edit a part by hand |
+| `UnknownFile` | a file no map command writes | move notes beside the store, not in it. A graph's `.<graph>.lock` and a write cut off before its rename (`.<name>.writing`, or `.<graph>.<id>.writing`) are no finding: the next write of that part replaces a cut-off one, and a cut-off graph write is looked through for secrets like any part |
+| `Undecodable` | a part does not decode with its schema | run the command that writes it again; never edit a part by hand. A state graph is the exception: `map state` refuses a graph that does not decode, so running it again repairs nothing. Put back a copy that decodes, or move the broken graph out of the store (outside every repository, to keep it) and record the walk again from its saved snapshots |
 | `SecretValue` | a value of the target's secrets is in a file, plain, URL-encoded or base64 | stop; the file must not leave the machine. The report names the file, the byte and the secret's hash, never the secret |
 | `RawReferenceInRepository` | a part names a raw file inside a Git repository | move the raw file out, then write the part again from its new place |
 
@@ -70,6 +70,11 @@ union all
 select 'shape without operation', s.operation from shapes s
   left join operations o on s.operation = o.method || ' ' || o.path where o.path is null
 ```
+
+A shape's `operation` names its route as a template (`GET /api/v1/imports/:id`), while an OpenAPI document may
+name the same operation by a path it saw (`/api/v1/imports/123`) or a template of its own (`{id}`): the join above
+matches literal paths only, so a templated shape it lists may have an operation all the same. Compare the two by
+their segments, any `:name`, `{name}` or id-like segment matching any other, before calling a shape unmatched.
 
 `json_extract_string(variant, '$.data-variant')` reads one variant attribute. A shape's root is often an array whose
 items name a definition: `json_extract(schema, '$.definitions')` lists the definitions, each with its `properties` and
