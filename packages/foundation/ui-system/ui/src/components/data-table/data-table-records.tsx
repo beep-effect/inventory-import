@@ -71,7 +71,7 @@ function configOf(shape: string) {
   return createDataTableConfig({
     columns: R.fromEntries(
       A.map(Str.split(shape, "|"), (entry): [string, DataTableColumnConfig] => {
-        const [id = "", sorts] = Str.split(entry, ":")
+        const [id, sorts] = Str.split(entry, ":")
         return [id, sorts === undefined ? { enableSorting: false } : {}]
       })
     ),
