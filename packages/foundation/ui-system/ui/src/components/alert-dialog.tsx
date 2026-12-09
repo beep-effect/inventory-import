@@ -129,16 +129,20 @@ function AlertDialogMedia({ className, ...props }: React.ComponentProps<"div">) 
 // is given; any other answer (Cancel) is an outline button.
 function AlertDialogClose({
   className,
-  value,
-  variant = value === "confirm" ? "default" : "outline",
+  variant,
   size = "default",
   ...props
 }: Omit<React.ComponentProps<typeof AlertDialogClosePart>, "className"> &
   Pick<React.ComponentProps<typeof Button>, "variant" | "size"> & { readonly className?: string }) {
   return (
     <AlertDialogClosePart
-      value={value}
-      render={<Button variant={variant} size={size} className={className} />}
+      render={
+        <Button
+          variant={variant ?? (props.value === "confirm" ? "default" : "outline")}
+          size={size}
+          className={cn(className)}
+        />
+      }
       {...props}
     />
   )
