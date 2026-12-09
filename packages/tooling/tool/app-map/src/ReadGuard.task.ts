@@ -20,6 +20,7 @@ import { guard } from "./RequestGuard.rules.ts"
 import { makeSessionPace } from "./SessionPace.task.ts"
 import type { Target } from "./Target.schema.ts"
 import { RecordList } from "./Target.schema.ts"
+import { closingSocket } from "./internal/locked.ts"
 
 const reads = ["GET", "HEAD", "OPTIONS"]
 const unjournaled = "A write is sent only through the capture command's journaled route"
@@ -87,10 +88,15 @@ export const installSocketGuard = Effect.fn("Map.installSocketGuard")(function* 
   const { context, onRefusal } = input
   yield* Effect.tryPromise({
     try: () =>
-      context.routeWebSocket(/.*/, (socket) => {
-        onRefusal({ method: "WEBSOCKET", url: socket.url(), reason: "Sockets are refused under the mapping guard" })
-        return socket.close({ code: 1008, reason: "Refused by the mapping guard" })
-      }),
+      context.routeWebSocket(
+        /.*/,
+        closingSocket({
+          code: 1008,
+          reason: "Refused by the mapping guard",
+          onSocket: (socket) =>
+            onRefusal({ method: "WEBSOCKET", url: socket.url(), reason: "Sockets are refused under the mapping guard" })
+        })
+      ),
     catch: (cause) => "Could not install the socket guard: " + Formatter.format(cause)
   })
   yield* Effect.tryPromise({

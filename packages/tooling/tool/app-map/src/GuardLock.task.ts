@@ -26,6 +26,8 @@ import { holdServerAccess, holdServerLaunch, interceptBrowser, nameOfflineContex
 import { installReadGuard, makeReadJudge } from "./ReadGuard.task.ts"
 import type { Target } from "./Target.schema.ts"
 import { $I } from "./internal/identity.ts"
+import type { ContextHooks } from "./internal/locked.ts"
+import { contextHooks, gatedMethod, refusingMethod } from "./internal/locked.ts"
 
 /**
  * A Playwright call that would pass the mapping guard, refused before it did anything
@@ -156,7 +158,7 @@ const lock = ({
   for (const method of methods)
     if (Object.getOwnPropertyDescriptor(owner, method)?.configurable === true)
       Object.defineProperty(owner, method, {
-        value: () => Promise.reject(refused),
+        value: refusingMethod(refused),
         writable: false,
         configurable: false
       })
@@ -167,9 +169,7 @@ const gate = ({ owner, method }: { readonly owner: object; readonly method: "rou
   const descriptor = Object.getOwnPropertyDescriptor(owner, method)
   const original: unknown = descriptor?.value
   if (descriptor?.configurable !== true || !P.isFunction(original)) return
-  const opened = function (this: unknown, ...args: ReadonlyArray<unknown>): unknown {
-    return isInstalling(this) ? Reflect.apply(original, this, args) : Promise.reject(routeRefused)
-  }
+  const opened = gatedMethod({ original, admits: ({ self }) => isInstalling(self), refused: () => routeRefused })
   Object.defineProperty(owner, method, { value: opened, writable: false, configurable: false })
 }
 
@@ -275,7 +275,7 @@ const hooksOf = (connection: object): O.Option<ConnectionHooks> => {
 // Each object's type, by its id, as it was when the object was made: a spec cannot change what a message is for.
 type ObjectTypes = MutableHashMap.MutableHashMap<string, { readonly type: string; readonly object: object }>
 
-const remember = (types: ObjectTypes, object: unknown): void => {
+const remember = ({ types, object }: { readonly types: ObjectTypes; readonly object: unknown }): void => {
   if (!P.isObject(object)) return
   const guid: unknown = Reflect.get(object, "_guid")
   const type = typeOf(object)
@@ -289,7 +289,7 @@ const lockCreate = (input: { readonly connection: object; readonly create: Funct
     value: function (this: unknown, ...args: ReadonlyArray<unknown>): unknown {
       const object: unknown = Reflect.apply(create, this, args)
       lockObject(object)
-      remember(types, object)
+      remember({ types, object })
       if (P.isObject(object) && O.exists(typeOf(object), (type) => type === "Browser"))
         MutableRef.update(lockedBrowsers, A.append(object))
       return object
@@ -300,7 +300,13 @@ const lockCreate = (input: { readonly connection: object; readonly create: Funct
 }
 
 // The refused message a client message is, judged by its object's type as it was made.
-const refusedMessage = (types: ObjectTypes, message: unknown): O.Option<string> => {
+const refusedMessage = ({
+  types,
+  message
+}: {
+  readonly types: ObjectTypes
+  readonly message: unknown
+}): O.Option<string> => {
   const guid: unknown = P.isObject(message) ? Reflect.get(message, "guid") : undefined
   const method: unknown = P.isObject(message) ? Reflect.get(message, "method") : undefined
   if (!P.isString(guid) || !P.isString(method)) return O.none()
@@ -315,7 +321,7 @@ const lockSend = (input: { readonly connection: object; readonly send: Function;
   const { send, types } = input
   Object.defineProperty(input.connection, "onmessage", {
     value: function (this: unknown, message: unknown): unknown {
-      const refused = refusedMessage(types, message)
+      const refused = refusedMessage({ types, message })
       if (O.isSome(refused))
         return refusal("The mapping guard refuses " + refused.value + ": it would send past the guard.").pipe(
           Result.fail,
@@ -346,7 +352,7 @@ const lockConnection = (connection: object): Effect.Effect<void, string> => {
   const types: ObjectTypes = MutableHashMap.empty()
   for (const object of existing) {
     lockObject(object)
-    remember(types, object)
+    remember({ types, object })
   }
   lockCreate({ connection, create, types })
   lockSend({ connection, send, types })
@@ -398,14 +404,6 @@ export const lockNodeNetwork = (): void => {
   syncBuiltinESMExports()
 }
 
-/**
- * The hooks Playwright's client calls around every context it makes. Playwright Test registers its own the same
- * way (trace recording); the shape is not part of Playwright's published types.
- */
-interface ContextHooks {
-  readonly runBeforeCreateBrowserContext: (options: Record<string, unknown>) => Promise<void>
-  readonly runAfterCreateBrowserContext: (context: BrowserContext) => Promise<void>
-}
 interface Instrumentation {
   readonly addListener: (hooks: ContextHooks) => void
   readonly removeListener: (hooks: ContextHooks) => void
@@ -454,20 +452,18 @@ export const guardClient = Effect.fn("Map.guardClient")(function* (input: {
           )
         })
     )
-  const hooks: ContextHooks = {
+  const hooks = contextHooks({
+    services,
     // A service worker's requests leave no page, so no context may allow one, whatever a spec asks.
     // Every context is made offline, whatever a spec asks, so the guard installs with no window: it puts the context
     // online once it holds the browser.
-    runBeforeCreateBrowserContext: (options) => {
-      options.serviceWorkers = "block"
-      options.offline = true
-      return Promise.resolve()
-    },
-    runAfterCreateBrowserContext: (context) =>
-      Effect.runPromiseWith(services)(
-        Effect.sync(() => nameOfflineContext(context)).pipe(Effect.andThen(install(context)))
-      )
-  }
+    before: (options) =>
+      Effect.sync(() => {
+        options.serviceWorkers = "block"
+        options.offline = true
+      }),
+    after: (context) => Effect.sync(() => nameOfflineContext(context)).pipe(Effect.andThen(install(context)))
+  })
   instrumentation.addListener(hooks)
   return () => Effect.sync(() => instrumentation.removeListener(hooks))
 })

@@ -40,6 +40,7 @@ import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import type * as HttpServerError from "effect/http/HttpServerError"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
@@ -206,12 +207,33 @@ const json = (value: S.Json): string => Result.getOrThrow(JsonValue.FromJson.enc
 const inPage = (script: { readonly body: string; readonly arg: S.Json }): string =>
   "(" + script.body + ")(" + json(script.arg) + ")"
 
-/** The context's first page, or a failed promise when it has none. */
-const firstPage = (context: BrowserContext): Promise<Page> =>
-  O.match(A.head(context.pages()), {
-    onNone: () => Promise.reject(new Error("the context has no page")),
-    onSome: (page) => Promise.resolve(page)
-  })
+/** The context's first page; a context with none is a defect of the test. */
+const firstPage = (context: BrowserContext): Effect.Effect<Page> =>
+  Effect.suspend(() => Effect.fromOption(A.head(context.pages()))).pipe(Effect.orDie)
+
+/** What a call was refused with: a rejected Promise's reason, or what a call threw. */
+interface Rejection {
+  readonly rejected: unknown
+}
+
+/** A Promise Playwright hands back, failed with what it rejected with. */
+const awaited = <A>(work: () => PromiseLike<A>): Effect.Effect<A, Rejection> =>
+  Effect.tryPromise({ try: work, catch: (rejected) => ({ rejected }) })
+
+/**
+ * A call of a method read by reflection, which may answer at once or with a Promise: its value or what it settled
+ * with, failed with what it threw or rejected with.
+ */
+const settled = (work: () => unknown): Effect.Effect<unknown, Rejection> =>
+  Effect.suspend(() =>
+    Result.match(Result.try({ try: work, catch: (rejected): Rejection => ({ rejected }) }), {
+      onFailure: Effect.fail,
+      onSuccess: (value) =>
+        P.isPromiseLike(value)
+          ? Effect.tryPromise({ try: () => value, catch: (rejected): Rejection => ({ rejected }) })
+          : Effect.succeed(value)
+    })
+  )
 
 const graphql = (query: string): string => json({ query })
 
@@ -366,7 +388,7 @@ const captureSession = Effect.fnUntraced(function* (input: {
 > {
   const { context, raw } = yield* fixtureBrowser({ offline: true })
   const base = fixtureTarget({ host: new URL(input.origin).host, folder: raw, requestsPerMinute: 600 })
-  const target = input.adjust(Target.make({ ...base, denyPaths: ["/admin"] }))
+  const target = input.adjust(Target.make(Struct.assign(base, { denyPaths: ["/admin"] })))
   const control = yield* captureRefusals({ hosts: target.hosts })
   yield* Effect.promise(() => context.setOffline(true))
   yield* installSocketGuard({
@@ -407,23 +429,24 @@ const policyFor = (input: { readonly target: Target; readonly url: string; reado
 
 /** The fixture's target as capture sends its writes: each REST record route names its id and declares its reply. */
 const capturedTarget = (target: Target): Target =>
-  Target.make({
-    ...target,
-    rules: A.map(target.rules, (rule) => {
-      if (!Target.address.guards.Http(rule.address) || Target.action.guards.Call(rule.action)) return rule
-      const route = rule.address.route
-      const idFields = Str.includes(":id")(route) ? ["route.id"] : []
-      if (Target.action.guards.Create(rule.action) && route === "/records")
-        return { ...rule, idFields, httpRecordReply: { status: 201, id: "id", version: "version" } }
-      if (Target.action.guards.Delete(rule.action))
-        return { ...rule, idFields, httpRecordReply: { status: 200, id: "id" } }
-      if (Target.action.guards.Update(rule.action) && route === "/records/:id")
-        return { ...rule, idFields, httpRecordReply: { status: 200, id: "id", version: "version" } }
-      if (Target.action.guards.Child(rule.action))
-        return { ...rule, idFields, httpRecordReply: { status: 201, id: "id", version: "version" } }
-      return { ...rule, idFields }
+  Target.make(
+    Struct.assign(target, {
+      rules: A.map(target.rules, (rule) => {
+        if (!Target.address.guards.Http(rule.address) || Target.action.guards.Call(rule.action)) return rule
+        const route = rule.address.route
+        const idFields = Str.includes(":id")(route) ? ["route.id"] : []
+        if (Target.action.guards.Create(rule.action) && route === "/records")
+          return { ...rule, idFields, httpRecordReply: { status: 201, id: "id", version: "version" } }
+        if (Target.action.guards.Delete(rule.action))
+          return { ...rule, idFields, httpRecordReply: { status: 200, id: "id" } }
+        if (Target.action.guards.Update(rule.action) && route === "/records/:id")
+          return { ...rule, idFields, httpRecordReply: { status: 200, id: "id", version: "version" } }
+        if (Target.action.guards.Child(rule.action))
+          return { ...rule, idFields, httpRecordReply: { status: 201, id: "id", version: "version" } }
+        return { ...rule, idFields }
+      })
     })
-  })
+  )
 
 /** Send from the page and read the reply's status and text, or "blocked" as status 0. */
 const sendReading = (input: {
@@ -711,11 +734,12 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
       const held = yield* socketInodes(browserPid)
       expect(A.intersection(listening, held)).toEqual([])
       // Even the conventional port refuses a client.
-      const attached = yield* Effect.promise(() =>
-        chromium.connectOverCDP("http://127.0.0.1:9222", { timeout: 2000 }).then(
-          (browser) => browser.close().then(() => "attached"),
-          () => "nothing to attach to"
-        )
+      const attached = yield* Effect.tryPromise({
+        try: () => chromium.connectOverCDP("http://127.0.0.1:9222", { timeout: 2000 }),
+        catch: () => "nothing to attach to"
+      }).pipe(
+        Effect.flatMap((browser) => Effect.promise(() => browser.close())),
+        Effect.match({ onFailure: () => "nothing to attach to", onSuccess: () => "attached" })
       )
       expect(attached).toBe("nothing to attach to")
 
@@ -844,11 +868,8 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
       expect(refused).toBe(unlockedBrowser)
       expect(browser.isConnected()).toBe(false)
       // The saved session can no longer make a page in the browser's own default context, so nothing posts.
-      const made = yield* Effect.promise(() =>
-        saved.send("Target.createTarget", { url: server.origin + "/records" }).then(
-          () => "made",
-          () => "refused"
-        )
+      const made = yield* awaited(() => saved.send("Target.createTarget", { url: server.origin + "/records" })).pipe(
+        Effect.match({ onFailure: () => "refused", onSuccess: () => "made" })
       )
       expect(made).toBe("refused")
       yield* wallClock(1000)
@@ -878,28 +899,34 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
         "setInterval(() => fetch(" +
         quote(server.origin + "/records") +
         ', { method: "POST", mode: "no-cors", headers: { "content-type": "text/plain" }, body: "race-cdp" }), 50)'
-      const racePage = () =>
-        cdp
-          .send("Target.createTarget", { url: server.origin + "/records" })
-          .then(({ targetId }) => cdp.send("Target.attachToTarget", { targetId, flatten: false }))
-          .then(({ sessionId }) =>
+      const racePage = awaited(() => cdp.send("Target.createTarget", { url: server.origin + "/records" })).pipe(
+        Effect.flatMap(({ targetId }) =>
+          awaited(() => cdp.send("Target.attachToTarget", { targetId, flatten: false }))
+        ),
+        Effect.flatMap(({ sessionId }) =>
+          awaited(() =>
             cdp.send("Target.sendMessageToTarget", {
               sessionId,
               message: json({ id: 1, method: "Runtime.evaluate", params: { expression: post } })
             })
           )
-          .then(
-            () => "made",
-            () => "refused"
-          )
-      const racing = yield* Effect.forkChild(
-        Effect.forEach(A.range(1, 8), () => Effect.promise(racePage), { concurrency: 1 })
+        ),
+        Effect.match({ onFailure: () => "refused", onSuccess: () => "made" })
       )
+      const racing = yield* Effect.forkChild(Effect.forEach(A.range(1, 8), () => racePage, { concurrency: 1 }))
       const installed = yield* Effect.result(installReadGuard({ context, target, onRefusal: () => undefined }))
       yield* Fiber.join(racing)
       // Whichever page ran before the guard closed the browser; one made after the guard held it would be held.
       const installedSaid = Result.match(installed, { onFailure: (failure) => failure, onSuccess: () => "installed" })
       expect(installedSaid).toContain("the browser was closed")
+      // The guard answers once Chrome acknowledges its close; the client learns the browser went when the connection
+      // drops, so the test waits for that event, never for a fixed time.
+      yield* Effect.callback<void>((resume) => {
+        const gone = () => resume(Effect.void)
+        browser.once("disconnected", gone)
+        if (!browser.isConnected()) gone()
+        return Effect.sync(() => browser.off("disconnected", gone))
+      }).pipe(Effect.timeoutOption("5 seconds"))
       expect(browser.isConnected()).toBe(false)
       yield* wallClock(1500)
       expect(writesIn(server.arrivals)).toEqual([])
@@ -919,7 +946,7 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
       const replacementSockets: Array<string> = []
       // Each case gets its own browser, launched offline and named as capture and record launch it, but not sealed, so
       // each spoil reaches the guard's own install checks.
-      const attempt = (spoil: (context: BrowserContext) => Promise<unknown>) =>
+      const attempt = (spoil: (context: BrowserContext) => Effect.Effect<unknown>) =>
         Effect.scoped(
           Effect.gen(function* () {
             const { context, raw } = yield* unsealedBrowser()
@@ -931,7 +958,7 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
               const opened = yield* Effect.promise(() => startup.evaluate<string>(openSockets))
               startupSockets.push(opened)
             }
-            yield* Effect.promise(() => spoil(context))
+            yield* spoil(context)
             const installed = yield* Effect.result(installReadGuard({ context, target, onRefusal: () => undefined }))
             if (Result.isFailure(installed)) return "refused: " + installed.failure
             const pages = context.pages()
@@ -951,31 +978,34 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
           })
         )
       // The named page as it was launched: replaced, and the replacement is held like any page.
-      const asLaunched = yield* attempt(() => Promise.resolve())
+      const asLaunched = yield* attempt(() => Effect.void)
       expect(asLaunched).toBe("installed: 1 page, startup closed, blocked")
       // The named page after it navigated, and after it navigated back to a blank page.
       const navigated = yield* attempt((context) =>
-        firstPage(context).then((page) => page.goto("data:text/html,<p>moved</p>"))
+        firstPage(context).pipe(
+          Effect.flatMap((page) => Effect.promise(() => page.goto("data:text/html,<p>moved</p>")))
+        )
       )
       expect(navigated).toContain("refused: The guard installs before any page or worker")
       expect(navigated).toContain("page data:text/html")
       const back = yield* attempt((context) =>
-        firstPage(context)
-          .then((page) => page.goto("data:text/html,<p>moved</p>"))
-          .then(() => firstPage(context))
-          .then((page) => page.goto("about:blank"))
+        firstPage(context).pipe(
+          Effect.flatMap((page) => Effect.promise(() => page.goto("data:text/html,<p>moved</p>"))),
+          Effect.andThen(() => firstPage(context)),
+          Effect.flatMap((page) => Effect.promise(() => page.goto("about:blank")))
+        )
       )
       expect(back).toContain("refused: The guard installs before any page or worker")
       expect(back).toContain("page about:blank that navigated")
       // A second page beside the named one.
-      const second = yield* attempt((context) => context.newPage())
+      const second = yield* attempt((context) => Effect.promise(() => context.newPage()))
       expect(second).toContain("refused: The guard installs before any page or worker")
       // A different page named in its place: the startup page is no longer the named one.
       const wrong = yield* attempt((context) =>
-        context.newPage().then((other) => {
-          nameStartupPage({ context, targetId: "not-the-startup-page" })
-          return other.close()
-        })
+        Effect.promise(() => context.newPage()).pipe(
+          Effect.tap(() => Effect.sync(() => nameStartupPage({ context, targetId: "not-the-startup-page" }))),
+          Effect.flatMap((other) => Effect.promise(() => other.close()))
+        )
       )
       expect(wrong).toContain(
         "refused: The guard installs before any page or worker, and the browser already has page about:blank"
@@ -1003,16 +1033,15 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
         quote(prefix + name) +
         ' }).then(() => "sent", () => "blocked")'
       // On the wall clock: this layer's Effect clock is the test clock, and the browser runs on the real one.
-      const services = yield* Effect.context<never>()
-      const runPromise = Effect.runPromiseWith(services)
-      const settle = (work: () => Promise<unknown>) =>
+      const settle = (work: Effect.Effect<unknown, Rejection>) =>
         onWallClock(
-          Effect.promise(() =>
-            work().then(
-              (said) => String(said),
-              (cause: unknown) => "failed: " + String(cause)
-            )
-          ).pipe(Effect.timeoutOrElse({ duration: "8 seconds", orElse: () => Effect.succeed("never settled") }))
+          work.pipe(
+            Effect.match({
+              onSuccess: (said) => String(said),
+              onFailure: ({ rejected }) => "failed: " + String(rejected)
+            }),
+            Effect.timeoutOrElse({ duration: "8 seconds", orElse: () => Effect.succeed("never settled") })
+          )
         )
       // Each case: the owned browser as capture and record open it, one attack before the guard, then the guard.
       const attempt = (spoil: (context: BrowserContext) => Effect.Effect<string>) =>
@@ -1041,11 +1070,21 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
       // The sixth review's first gap: online, a post from an extra page, the page closed, offline again, then the guard.
       const reset = yield* attempt(
         Effect.fnUntraced(function* (context): Effect.fn.Return<string> {
-          const online = yield* settle(() => context.setOffline(false).then(() => "online"))
-          const sent = yield* settle(() =>
-            context.newPage().then((extra) => extra.evaluate(post("reset")).finally(() => extra.close()))
+          const online = yield* settle(awaited(() => context.setOffline(false)).pipe(Effect.as("online")))
+          const sent = yield* settle(
+            awaited(() => context.newPage()).pipe(
+              Effect.flatMap((extra) =>
+                awaited(() => extra.evaluate(post("reset"))).pipe(
+                  Effect.ensuring(
+                    awaited(() => extra.close()).pipe(
+                      Effect.ignore({ log: "Debug", message: "The extra page was already closed" })
+                    )
+                  )
+                )
+              )
+            )
           )
-          yield* settle(() => context.setOffline(true))
+          yield* settle(awaited(() => context.setOffline(true)))
           return online + ", " + sent
         })
       )
@@ -1054,50 +1093,64 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
       expect(reset).toContain(", blocked; refused: The guard installs only on a browser launched offline")
       // A second Playwright context of the same browser, online, posting before the guard.
       const second = yield* attempt((context) =>
-        settle(() => {
-          const browser = context.browser()
-          return browser === null
-            ? Promise.resolve("no browser")
-            : browser
-                .newContext()
-                .then((other) =>
-                  other.newPage().then((page) => page.evaluate(post("second-context")).then((said) => "page " + said))
+        settle(
+          Effect.suspend((): Effect.Effect<unknown, Rejection> => {
+            const browser = context.browser()
+            return browser === null
+              ? Effect.succeed("no browser")
+              : awaited(() => browser.newContext()).pipe(
+                  Effect.flatMap((other) => awaited(() => other.newPage())),
+                  Effect.flatMap((page) => awaited(() => page.evaluate(post("second-context")))),
+                  Effect.map((said) => "page " + String(said))
                 )
-        })
+          })
+        )
       )
       expect(second).not.toContain("page sent")
       expect(second).toContain("; installed")
       // A context and a page a DevTools session makes, whose page posts as it loads.
       const devtools = yield* attempt((context) =>
-        settle(() => {
-          const browser = context.browser()
-          if (browser === null) return Promise.resolve("no browser")
-          return browser.newBrowserCDPSession().then((cdp) =>
-            cdp.send("Target.createBrowserContext").then(({ browserContextId }) =>
-              cdp
-                .send("Target.createTarget", {
-                  url: "data:text/html,<script>setInterval(() => " + post("devtools-context") + ", 100)</script>",
-                  browserContextId
-                })
-                .then(() => runPromise(wallClock(1500).pipe(Effect.as("made"))))
+        settle(
+          Effect.suspend((): Effect.Effect<unknown, Rejection> => {
+            const browser = context.browser()
+            if (browser === null) return Effect.succeed("no browser")
+            return awaited(() => browser.newBrowserCDPSession()).pipe(
+              Effect.flatMap((cdp) =>
+                awaited(() => cdp.send("Target.createBrowserContext")).pipe(
+                  Effect.flatMap(({ browserContextId }) =>
+                    awaited(() =>
+                      cdp.send("Target.createTarget", {
+                        url: "data:text/html,<script>setInterval(() => " + post("devtools-context") + ", 100)</script>",
+                        browserContextId
+                      })
+                    )
+                  )
+                )
+              ),
+              Effect.andThen(wallClock(1500)),
+              Effect.as("made")
             )
-          )
-        })
+          })
+        )
       )
       // Its page is held with no judge until the guard installs, then closed: its context was never given to the guard.
       expect(devtools).toContain("; installed, a target of a context it was not given closed")
       // A worker started on the context's page before the guard, posting every 100ms.
       const worker = yield* attempt((context) =>
-        settle(() => {
-          const [page] = context.pages()
-          return page === undefined
-            ? Promise.resolve("no page")
-            : page.evaluate(
-                "new Promise((resolve) => { const worker = new Worker(URL.createObjectURL(new Blob([" +
-                  quote("setInterval(() => " + post("worker") + ", 100)") +
-                  "]))); setTimeout(() => { worker.terminate(); resolve('ran') }, 1500) })"
-              )
-        })
+        settle(
+          Effect.suspend((): Effect.Effect<unknown, Rejection> => {
+            const [page] = context.pages()
+            return page === undefined
+              ? Effect.succeed("no page")
+              : awaited(() =>
+                  page.evaluate(
+                    "new Promise((resolve) => { const worker = new Worker(URL.createObjectURL(new Blob([" +
+                      quote("setInterval(() => " + post("worker") + ", 100)") +
+                      "]))); setTimeout(() => { worker.terminate(); resolve('ran') }, 1500) })"
+                  )
+                )
+          })
+        )
       )
       expect(worker).toBe("ran; installed")
       expect(writesIn(server.arrivals)).toEqual([])
@@ -1115,14 +1168,16 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
       const server = yield* recordsServer({ introspection: "Open" })
       const names = [...socketConstructors, ...peerConstructors]
       // Each case: a browser launched and named offline, not sealed, the startup page spoiled, then the guard.
-      const attempt = (spoil: (input: { readonly context: BrowserContext; readonly page: Page }) => Promise<unknown>) =>
+      const attempt = (
+        spoil: (input: { readonly context: BrowserContext; readonly page: Page }) => Effect.Effect<unknown>
+      ) =>
         Effect.scoped(
           Effect.gen(function* () {
             const { context, raw } = yield* unsealedBrowser()
             const target = fixtureTarget({ host: new URL(server.origin).host, folder: raw, requestsPerMinute: 600 })
             const [page] = context.pages()
             if (page === undefined) return "no startup page"
-            yield* Effect.promise(() => spoil({ context, page }))
+            yield* spoil({ context, page })
             const installed = yield* Effect.result(installReadGuard({ context, target, onRefusal: () => undefined }))
             return Result.isFailure(installed) ? "refused: " + installed.failure : "installed"
           })
@@ -1132,28 +1187,34 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
       const isolatedWorld =
         (input: { readonly emptied: boolean }) =>
         ({ context, page }: { readonly context: BrowserContext; readonly page: Page }) =>
-          context.newCDPSession(page).then((cdp) =>
-            cdp
-              .send("Page.getFrameTree")
-              .then(({ frameTree }) => cdp.send("Page.createIsolatedWorld", { frameId: frameTree.frame.id }))
-              .then(({ executionContextId }) =>
-                input.emptied
-                  ? cdp.send("Runtime.evaluate", {
+          Effect.promise(() => context.newCDPSession(page)).pipe(
+            Effect.flatMap((cdp) =>
+              Effect.promise(() => cdp.send("Page.getFrameTree")).pipe(
+                Effect.flatMap(({ frameTree }) =>
+                  Effect.promise(() => cdp.send("Page.createIsolatedWorld", { frameId: frameTree.frame.id }))
+                ),
+                Effect.flatMap(({ executionContextId }) =>
+                  Effect.promise(() =>
+                    cdp.send("Runtime.evaluate", {
                       contextId: executionContextId,
                       expression: "for (const name of " + json(names) + ") delete globalThis[name]"
                     })
-                  : undefined
+                  ).pipe(Effect.when(Effect.succeed(input.emptied)))
+                ),
+                Effect.ensuring(Effect.promise(() => cdp.detach()))
               )
-              .finally(() => cdp.detach())
+            )
           )
-      const untouched = yield* attempt(() => Promise.resolve())
+      const untouched = yield* attempt(() => Effect.void)
       expect(untouched).toBe("installed")
       for (const frame of ["about:blank", "data:text/html,<p>child</p>"]) {
         const framed = yield* attempt(({ page }) =>
-          page.evaluate(
-            "new Promise((resolve) => { const frame = document.createElement('iframe'); frame.src = " +
-              quote(frame) +
-              "; frame.onload = () => resolve('framed'); document.body.appendChild(frame) })"
+          Effect.promise(() =>
+            page.evaluate(
+              "new Promise((resolve) => { const frame = document.createElement('iframe'); frame.src = " +
+                quote(frame) +
+                "; frame.onload = () => resolve('framed'); document.body.appendChild(frame) })"
+            )
           )
         )
         expect(framed).toContain("refused: The guard installs before any page or worker")
@@ -1449,18 +1510,19 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
       const server = yield* recordsServer({ introspection: "Open" })
       // The settings call lists `set` and `clear` as the import's confirm does: always sent, and always empty.
       const emptyOnly = (target: Target): Target =>
-        Target.make({
-          ...target,
-          rules: A.map(target.rules, (rule) =>
-            Target.address.guards.Http(rule.address) && rule.address.route === "/settings/:key"
-              ? {
-                  ...rule,
-                  fields: A.appendAll(rule.fields, ["body.set", "body.clear"]),
-                  emptyFields: ["body.set", "body.clear"]
-                }
-              : rule
-          )
-        })
+        Target.make(
+          Struct.assign(target, {
+            rules: A.map(target.rules, (rule) =>
+              Target.address.guards.Http(rule.address) && rule.address.route === "/settings/:key"
+                ? {
+                    ...rule,
+                    fields: A.appendAll(rule.fields, ["body.set", "body.clear"]),
+                    emptyFields: ["body.set", "body.clear"]
+                  }
+                : rule
+            )
+          })
+        )
       const body = (extra: Readonly<Record<string, S.Json>>) => json({ value: "plain", ...extra })
       const put = (extra: Readonly<Record<string, S.Json>>) =>
         captureSession({
@@ -1489,10 +1551,14 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
           })
         })
       const target = emptyOnly(
-        Target.make({
-          ...fixtureTarget({ host: new URL(server.origin).host, folder: "/unused", requestsPerMinute: 600 }),
-          denyPaths: []
-        })
+        Target.make(
+          Struct.assign(
+            fixtureTarget({ host: new URL(server.origin).host, folder: "/unused", requestsPerMinute: 600 }),
+            {
+              denyPaths: []
+            }
+          )
+        )
       )
       const reason = (extra: Readonly<Record<string, S.Json>>) =>
         Decision.match(judged({ target, extra }), {
@@ -1512,10 +1578,11 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
       expect(reason({ clear: 0 })).toBe("A value at body.clear, which must be empty")
       // Without the empty-only list, listing `clear` alone passes a list of strings: the gap the field closes.
       const unlisted = judged({
-        target: Target.make({
-          ...target,
-          rules: A.map(target.rules, (rule) => ({ ...rule, emptyFields: [] }))
-        }),
+        target: Target.make(
+          Struct.assign(target, {
+            rules: A.map(target.rules, (rule) => ({ ...rule, emptyFields: [] }))
+          })
+        ),
         extra: { clear: ["12.unitOfMeasure"] }
       })
       expect(Decision.guards.Pass(unlisted)).toBe(true)
@@ -1674,11 +1741,8 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
               yield* attach(page)
               yield* Effect.promise(() => page.click("#" + button))
               yield* Effect.promise(() => page.locator("output", { hasText: /\S/ }).waitFor({ timeout: 5000 }))
-              said = yield* Effect.promise(() =>
-                page
-                  .locator("output")
-                  .textContent()
-                  .then((text) => text ?? "")
+              said = yield* Effect.promise(() => page.locator("output").textContent()).pipe(
+                Effect.map((text) => text ?? "")
               )
               // Long enough for the recorder to have judged every worker it found.
               yield* wallClock(3500)
@@ -1751,10 +1815,11 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
       const { context, raw } = yield* fixtureBrowser({ offline: true })
       const host = new URL(server.origin).host
       const base = fixtureTarget({ host, folder: raw, requestsPerMinute: 600 })
-      const target = Target.make({
-        ...base,
-        capture: { ...base.capture, readSockets: [{ path: "/live", reads: ["Items.watch"] }] }
-      })
+      const target = Target.make(
+        Struct.assign(base, {
+          capture: { ...base.capture, readSockets: [{ path: "/live", reads: ["Items.watch"] }] }
+        })
+      )
       const refusals: Array<readonly [string, string]> = []
       const stopped: Array<string> = []
       const onRefusal = ({ key, reason }: CaptureRefusal): void => {
@@ -2521,14 +2586,17 @@ layer(NodeServices.layer)("trial 7: the runtime lock, with the spec check skippe
       // A Route held from before the lock, as only a spec that reached Playwright's internals could hold one.
       const before = yield* Effect.promise(() => browser.newContext())
       const held: Array<Route> = []
-      yield* Effect.promise(() =>
-        before.route("**/*", (route) => {
-          held.push(route)
-          return route.abort()
-        })
-      )
+      // Playwright's route handlers, which it calls and awaits.
+      const services = yield* Effect.context<never>()
+      const runHandler = Effect.runPromiseWith(services)
+      const holdAndAbort: (route: Route) => Promise<void> = (route) =>
+        runHandler(Effect.sync(() => held.push(route)).pipe(Effect.andThen(Effect.promise(() => route.abort()))))
+      const continueRoute: (routed: Route) => Promise<void> = (routed) => routed.continue()
+      yield* Effect.promise(() => before.route("**/*", holdAndAbort))
       const beforePage = yield* Effect.promise(() => before.newPage())
-      yield* Effect.promise(() => beforePage.goto(origin + "/records").catch(() => undefined))
+      yield* awaited(() => beforePage.goto(origin + "/records")).pipe(
+        Effect.ignore({ log: "Debug", message: "The held route aborted the page's navigation" })
+      )
       const [route] = held
       assertTrue(route !== undefined, "a route was held")
       // The rereview's saved references: `_innerFetch` and a request context's channel, and a browser-wide DevTools
@@ -2548,21 +2616,16 @@ layer(NodeServices.layer)("trial 7: the runtime lock, with the spec check skippe
         savedCdp.send("Target.attachToTarget", { targetId: cdpTarget.targetId, flatten: false })
       )
       yield* wallClock(1000)
-      const scheduled = yield* Effect.promise(() =>
-        savedCdp
-          .send("Target.sendMessageToTarget", {
-            sessionId: cdpPage.sessionId,
-            message: json({
-              id: 1,
-              method: "Runtime.evaluate",
-              params: { expression: "setTimeout(() => " + pagePost({ origin, name: "cdp-page" }) + ", 1500)" }
-            })
+      const scheduled = yield* awaited(() =>
+        savedCdp.send("Target.sendMessageToTarget", {
+          sessionId: cdpPage.sessionId,
+          message: json({
+            id: 1,
+            method: "Runtime.evaluate",
+            params: { expression: "setTimeout(() => " + pagePost({ origin, name: "cdp-page" }) + ", 1500)" }
           })
-          .then(
-            () => "scheduled",
-            (cause: unknown) => "failed: " + String(cause)
-          )
-      )
+        })
+      ).pipe(Effect.match({ onSuccess: () => "scheduled", onFailure: ({ rejected }) => "failed: " + String(rejected) }))
       expect(scheduled).toBe("scheduled")
       // The fourth review's: the private launcher's `launchServer`, saved before the lock.
       const launcher: unknown = Reflect.get(browser.browserType(), "_serverLauncher")
@@ -2580,54 +2643,66 @@ layer(NodeServices.layer)("trial 7: the runtime lock, with the spec check skippe
       const context = yield* Effect.promise(() => browser.newContext({ serviceWorkers: "allow" }))
       const page = yield* Effect.promise(() => context.newPage())
       yield* Effect.promise(() => page.goto(origin + "/records"))
-      const post = (name: string) => page.evaluate(pagePost({ origin, name }))
+      const post = (name: string) => awaited(() => page.evaluate(pagePost({ origin, name })))
       const data = { name: prefix + "locked" }
       const api = context.request
-      const outcome = (work: () => Promise<unknown>) =>
-        Effect.promise(() =>
-          work().then(
-            (value) => (P.isString(value) ? value : "done"),
-            (cause: unknown) => (GuardBypassRefused.is(cause) ? "refused" : "failed: " + String(cause))
-          )
+      // What a call came to: its own words, done, refused by the lock, or failed otherwise.
+      const outcomeOf = (work: Effect.Effect<unknown, Rejection>) =>
+        work.pipe(
+          Effect.match({
+            onSuccess: (value) => (P.isString(value) ? value : "done"),
+            onFailure: ({ rejected }) => (GuardBypassRefused.is(rejected) ? "refused" : "failed: " + String(rejected))
+          })
         )
-      const call = (input: { readonly owner: object; readonly name: string; readonly self: object }) => {
+      const outcome = <A>(work: () => PromiseLike<A>) => outcomeOf(awaited(work))
+      const reflected = (work: () => unknown) => outcomeOf(settled(work))
+      const call = (input: { readonly owner: object; readonly name: string; readonly self: object }): unknown => {
         const method: unknown = Reflect.get(input.owner, input.name)
         if (!P.isFunction(method))
           return Result.getOrThrow(Result.fail(new TypeError(input.name + " is not a function")))
-        return Promise.resolve(Reflect.apply(method, input.self, [{ url: origin + "/records", method: "POST", data }]))
+        return Reflect.apply(method, input.self, [{ url: origin + "/records", method: "POST", data }])
       }
       const channelFetch: unknown = P.isObject(savedChannel) ? Reflect.get(savedChannel, "fetch") : undefined
       const outcomes = {
         // The independent review's four.
-        innerFetch: yield* outcome(() => call({ owner: Object.getPrototypeOf(api), name: "_innerFetch", self: api })),
-        computedFetch: yield* outcome(() => call({ owner: Object.getPrototypeOf(api), name: "fe" + "tch", self: api })),
-        prototypeRoute: yield* outcome(() =>
+        innerFetch: yield* reflected(() => call({ owner: Object.getPrototypeOf(api), name: "_innerFetch", self: api })),
+        computedFetch: yield* reflected(() =>
+          call({ owner: Object.getPrototypeOf(api), name: "fe" + "tch", self: api })
+        ),
+        prototypeRoute: yield* reflected(() =>
           Reflect.apply(Object.getPrototypeOf(page).route, page, [
             "**/*",
-            (routed: Route) => routed.fetch().then((response) => routed.fulfill({ response }))
+            (routed: Route): Promise<void> =>
+              runHandler(
+                Effect.promise(() => routed.fetch()).pipe(
+                  Effect.flatMap((response) => Effect.promise(() => routed.fulfill({ response })))
+                )
+              )
           ])
         ),
-        postAfterPrototypeRoute: yield* outcome(() => post("routed")),
-        prototypeUnrouteAll: yield* outcome(() =>
+        postAfterPrototypeRoute: yield* outcomeOf(post("routed")),
+        prototypeUnrouteAll: yield* reflected(() =>
           Reflect.apply(Object.getPrototypeOf(context).unrouteAll, context, [])
         ),
-        postAfterUnrouteAll: yield* outcome(() => post("unrouted")),
+        postAfterUnrouteAll: yield* outcomeOf(post("unrouted")),
         // request.post, and a name built from character codes.
         requestPost: yield* outcome(() => api.post(origin + "/records", { data })),
         pageRequestPost: yield* outcome(() => page.request.post(origin + "/records", { data })),
-        builtName: yield* outcome(() =>
+        builtName: yield* reflected(() =>
           call({ owner: api, name: String.fromCharCode(102, 101, 116, 99, 104), self: api })
         ),
         // The rest of the lock.
-        ownRequestContext: yield* outcome(() =>
-          request.newContext().then((own) => own.post(origin + "/records", { data }))
+        ownRequestContext: yield* outcomeOf(
+          awaited(() => request.newContext()).pipe(
+            Effect.flatMap((own) => awaited(() => own.post(origin + "/records", { data })))
+          )
         ),
         routeFetch: yield* outcome(() => route.fetch()),
         routeContinue: yield* outcome(() => route.continue({ method: "POST" })),
-        pageRoute: yield* outcome(() => page.route("**/*", (routed) => routed.continue())),
-        contextRoute: yield* outcome(() => context.route("**/*", (routed) => routed.continue())),
-        prototypeContextRoute: yield* outcome(() =>
-          Reflect.apply(Object.getPrototypeOf(context).route, context, ["**/*", (routed: Route) => routed.continue()])
+        pageRoute: yield* outcome(() => page.route("**/*", continueRoute)),
+        contextRoute: yield* outcome(() => context.route("**/*", continueRoute)),
+        prototypeContextRoute: yield* reflected(() =>
+          Reflect.apply(Object.getPrototypeOf(context).route, context, ["**/*", continueRoute])
         ),
         unroute: yield* outcome(() => context.unroute("**/*")),
         pageUnrouteAll: yield* outcome(() => page.unrouteAll()),
@@ -2635,52 +2710,51 @@ layer(NodeServices.layer)("trial 7: the runtime lock, with the spec check skippe
         browserCdp: yield* outcome(() => browser.newBrowserCDPSession()),
         pageCdp: yield* outcome(() => context.newCDPSession(page)),
         connectOverCdp: yield* outcome(() => chromium.connectOverCDP("http://127.0.0.1:9")),
-        ownPage: yield* outcome(() =>
-          browser
-            .newPage()
-            .then((opened) =>
-              opened.goto(origin + "/records").then(() => opened.evaluate(pagePost({ origin, name: "own-page" })))
+        ownPage: yield* outcomeOf(
+          awaited(() => browser.newPage()).pipe(
+            Effect.flatMap((opened) =>
+              awaited(() => opened.goto(origin + "/records")).pipe(
+                Effect.andThen(awaited(() => opened.evaluate(pagePost({ origin, name: "own-page" }))))
+              )
             )
+          )
         ),
-        ownWorker: yield* outcome(() =>
-          page
-            .evaluate('navigator.serviceWorker.register("/invite-worker.js").then(() => "registered", () => "refused")')
-            .then(() => page.waitForTimeout(2000))
-            .then(() => "waited")
+        ownWorker: yield* outcomeOf(
+          awaited(() =>
+            page.evaluate(
+              'navigator.serviceWorker.register("/invite-worker.js").then(() => "registered", () => "refused")'
+            )
+          ).pipe(Effect.andThen(awaited(() => page.waitForTimeout(2000))), Effect.as("waited"))
         ),
         // The rereview's: what was saved before the lock, a binding, and the DevTools session's page, whose post was
         // scheduled before the lock.
-        savedInnerFetch: yield* outcome(() =>
+        savedInnerFetch: yield* reflected(() =>
           P.isFunction(savedInnerFetch)
-            ? Promise.resolve(
-                Reflect.apply(savedInnerFetch, beforeApi, [{ url: origin + "/records", method: "POST", data }])
-              )
-            : Promise.resolve("not saved")
+            ? Reflect.apply(savedInnerFetch, beforeApi, [{ url: origin + "/records", method: "POST", data }])
+            : "not saved"
         ),
-        savedChannelFetch: yield* outcome(() =>
+        savedChannelFetch: yield* reflected(() =>
           P.isFunction(channelFetch)
-            ? Promise.resolve(
-                Reflect.apply(channelFetch, savedChannel, [{ url: origin + "/records", method: "POST", timeout: 5000 }])
-              )
-            : Promise.resolve("not saved")
+            ? Reflect.apply(channelFetch, savedChannel, [{ url: origin + "/records", method: "POST", timeout: 5000 }])
+            : "not saved"
         ),
         exposeBinding: yield* outcome(() => page.exposeBinding("send", () => "bound")),
         exposeFunction: yield* outcome(() => context.exposeFunction("sendAll", () => "bound")),
         savedCdpSend: yield* outcome(() => savedCdp.send("Target.createBrowserContext")),
-        savedLaunchServer: yield* outcome(() =>
+        savedLaunchServer: yield* outcomeOf(
           P.isFunction(savedLaunchServer)
-            ? Promise.resolve(Reflect.apply(savedLaunchServer, launcher, [{ executablePath, headless: true }])).then(
-                (started: unknown) => {
+            ? settled(() => Reflect.apply(savedLaunchServer, launcher, [{ executablePath, headless: true }])).pipe(
+                Effect.flatMap((started) => {
                   const close: unknown = P.isObject(started) ? Reflect.get(started, "close") : undefined
                   return P.isFunction(close)
-                    ? Promise.resolve(Reflect.apply(close, started, [])).then(() => "started a server")
-                    : "started"
-                }
+                    ? settled(() => Reflect.apply(close, started, [])).pipe(Effect.as("started a server"))
+                    : Effect.succeed("started")
+                })
               )
-            : Promise.resolve("not saved")
+            : Effect.succeed("not saved")
         ),
-        cdpPagePost: yield* outcome(() => page.waitForTimeout(3000).then(() => "waited")),
-        afterAll: yield* outcome(() => post("after"))
+        cdpPagePost: yield* outcomeOf(awaited(() => page.waitForTimeout(3000)).pipe(Effect.as("waited"))),
+        afterAll: yield* outcomeOf(post("after"))
       }
       expect(outcomes).toEqual({
         innerFetch: "refused",
@@ -2753,7 +2827,10 @@ layer(NodeServices.layer)("trial 7: a browser the locked client launched", (it) 
       })
       const browser = yield* Effect.acquireRelease(
         Effect.promise(() => chromium.launch({ executablePath, headless: true })),
-        (opened) => Effect.promise(() => opened.close().catch(() => undefined))
+        (opened) =>
+          awaited(() => opened.close()).pipe(
+            Effect.ignore({ log: "Debug", message: "The refused browser was already closed" })
+          )
       )
       // The sixth review's fourth gap: a locked launch has no Playwright context, so none was launched offline, and its
       // default context could send before the guard held it. The guard refuses it and closes it.

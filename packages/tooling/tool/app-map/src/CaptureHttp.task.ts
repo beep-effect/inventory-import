@@ -36,6 +36,7 @@ import { RecordList } from "./Target.schema.ts"
 
 // A call may wait on the server before it answers: the own app's confirm waits up to 10 s for its stored rows.
 const deadlineMs = 15000
+const incompleteReply = "HTTP transport did not return a complete reply"
 const bodyLimit = 256 * 1024
 const utf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true })
 const encoder = new TextEncoder()
@@ -343,22 +344,25 @@ const fetchReply = <A, E>({
   readonly use: (response: APIResponse) => Effect.Effect<A, E>
 }) =>
   Effect.acquireUseRelease(
-    Effect.tryPromise({
-      try: () =>
-        released?.aborted === true
-          ? Promise.reject(released.reason)
-          : context.request.fetch(req.url, {
-              ...(released === undefined ? {} : { signal: released }),
-              method: req.method,
-              headers: req.headers,
-              ...(req.body === undefined ? {} : { data: Buffer.from(req.body, "utf8") }),
-              timeout: deadlineMs,
-              maxRedirects: 0,
-              maxRetries: 0,
-              failOnStatusCode: false
-            }),
-      catch: () => "HTTP transport did not return a complete reply"
-    }),
+    Effect.suspend(() =>
+      // A request released before it is sent is never sent.
+      released?.aborted === true
+        ? Effect.fail(incompleteReply)
+        : Effect.tryPromise({
+            try: () =>
+              context.request.fetch(req.url, {
+                ...(released === undefined ? {} : { signal: released }),
+                method: req.method,
+                headers: req.headers,
+                ...(req.body === undefined ? {} : { data: Buffer.from(req.body, "utf8") }),
+                timeout: deadlineMs,
+                maxRedirects: 0,
+                maxRetries: 0,
+                failOnStatusCode: false
+              }),
+            catch: () => incompleteReply
+          })
+    ),
     use,
     (response) =>
       Effect.tryPromise({ try: () => response.dispose(), catch: () => "Could not release HTTP reply" }).pipe(

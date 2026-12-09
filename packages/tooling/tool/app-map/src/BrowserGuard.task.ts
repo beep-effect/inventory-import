@@ -45,6 +45,7 @@ import {
 } from "./BrowserGuard.schema.ts"
 import type { Decision } from "./Guard.rules.ts"
 import { Decision as Decisions } from "./Guard.rules.ts"
+import { gatedMethod } from "./internal/locked.ts"
 
 /**
  * One request the guard kept from the server.
@@ -223,10 +224,14 @@ const send = (input: {
   readonly method: string
   readonly params?: object
 }): Effect.Effect<unknown, string> =>
-  Effect.tryPromise({
-    try: () => Promise.resolve(call({ session: input.session, method: "send", args: [input.method, input.params] })),
+  Effect.try({
+    try: () => call({ session: input.session, method: "send", args: [input.method, input.params] }),
     catch: () => input.method + " failed"
-  })
+  }).pipe(
+    // Every call of the server's DevTools session is asynchronous: anything but a pending reply is a failed call.
+    Effect.filterOrFail(P.isPromiseLike, () => input.method + " failed"),
+    Effect.flatMap((reply) => Effect.tryPromise({ try: () => reply, catch: () => input.method + " failed" }))
+  )
 
 const listenTo = (input: {
   readonly session: object
@@ -396,10 +401,7 @@ const refuseUndispatchedLaunch = ({
     wrapMethod({
       owner,
       method,
-      wrap: (original) =>
-        function (this: unknown, ...args: ReadonlyArray<unknown>): unknown {
-          return dispatchingLaunch ? Reflect.apply(original, this, args) : Promise.reject(refused)
-        }
+      wrap: (original) => gatedMethod({ original, admits: () => dispatchingLaunch, refused: () => refused })
     })
   )
 }
@@ -512,15 +514,16 @@ export const nameOfflineContext = (context: BrowserContext): void => {
   // A context whose server side the guard cannot watch is never named, and the guard does not install on it.
   if (!P.isObject(server) || !P.isFunction(original)) return
   Object.defineProperty(server, "setOffline", {
-    value: function (this: unknown, ...args: ReadonlyArray<unknown>): unknown {
+    value: gatedMethod({
+      original,
       // The server's `setOffline(progress, offline)`: anything but `true` puts the context online.
-      if (args[args.length - 1] !== true) {
+      admits: ({ args }) => {
+        if (args[args.length - 1] === true) return true
         wentOnline = A.append(wentOnline, context)
-        if (!A.some(judged, (entry) => entry === context))
-          return Promise.reject(OnlineRefused.make({ message: onlineRefused }))
-      }
-      return Reflect.apply(original, this, args)
-    },
+        return A.some(judged, (entry) => entry === context)
+      },
+      refused: () => OnlineRefused.make({ message: onlineRefused })
+    }),
     writable: false,
     configurable: false
   })

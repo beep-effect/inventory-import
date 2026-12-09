@@ -18,7 +18,7 @@ import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
-import type { BrowserContext, Page } from "playwright-core"
+import type { BrowserContext, CDPSession, Page } from "playwright-core"
 import { chromium } from "playwright-core"
 
 import { findSystemChrome } from "@beep/system-chrome/SystemChrome"
@@ -343,7 +343,7 @@ export const pinDisplay = Effect.fn("Map.pinDisplay")(function* (input: {
 })
 
 // Detach a DevTools session the launch opened; one already detached is left as it is.
-const detach = (session: { readonly detach: () => Promise<void> }): Effect.Effect<void> =>
+const detach = (session: CDPSession): Effect.Effect<void> =>
   Effect.tryPromise({ try: () => session.detach(), catch: () => "The session did not detach" }).pipe(
     Effect.ignore({ log: "Debug", message: "The browser session was already detached" })
   )

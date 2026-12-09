@@ -7,7 +7,6 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as O from "effect/Option"
 
 import { test as base, expect } from "@playwright/test"
 
@@ -36,37 +35,49 @@ import { GuardRefusal } from "./GuardRefusal.schema.ts"
  */
 export const test = base.extend<{ readonly _guardRefusals: void }, { readonly _mapGuard: WorkerGuard }>({
   _mapGuard: [
-    ({ playwright }, use) => {
-      const guard = workerGuard()
-      if (O.isNone(guard))
-        return Promise.reject(
-          GuardBypassRefused.make({
-            message: "This worker is not guarded: run specs with `bun run beep map test --target <file>`"
-          })
+    ({ playwright }, use) =>
+      Effect.runPromise(
+        workerGuard().pipe(
+          Effect.fromOption,
+          Effect.mapError(() =>
+            GuardBypassRefused.make({
+              message: "This worker is not guarded: run specs with `bun run beep map test --target <file>`"
+            })
+          ),
+          // The client the runner hands specs must be the one the guard locked, not another copy of Playwright.
+          Effect.filterOrFail(
+            () => isLockedClient(playwright.chromium),
+            () =>
+              GuardBypassRefused.make({
+                message:
+                  "This worker's Playwright is not the copy the mapping guard locked: install one version of Playwright and run again"
+              })
+          ),
+          Effect.flatMap((guard) => Effect.promise(() => use(guard)))
         )
-      // The client the runner hands specs must be the one the guard locked, not another copy of Playwright.
-      if (!isLockedClient(playwright.chromium))
-        return Promise.reject(
-          GuardBypassRefused.make({
-            message:
-              "This worker's Playwright is not the copy the mapping guard locked: install one version of Playwright and run again"
-          })
-        )
-      return use(guard.value)
-    },
+      ),
     { scope: "worker", auto: true }
   ],
   _guardRefusals: [
     ({ _mapGuard }, use, testInfo) => {
       const from = _mapGuard.refused().length
-      return use().then(() => {
-        const refusals = A.drop(_mapGuard.refused(), from)
-        if (!A.isReadonlyArrayNonEmpty(refusals)) return
-        testInfo.annotations.push({ type: "guard", description: refusals.length + " requests refused by the guard" })
-        return Effect.runPromise(
-          GuardRefusal.ListJson.encodeEffect(A.map(refusals, (refused) => GuardRefusal.make(refused)))
-        ).then((body) => testInfo.attach("guard-refusals.json", { body, contentType: "application/json" }))
-      })
+      return Effect.runPromise(
+        Effect.promise(() => use()).pipe(
+          Effect.andThen(() => {
+            const refusals = A.drop(_mapGuard.refused(), from)
+            if (!A.isReadonlyArrayNonEmpty(refusals)) return Effect.void
+            testInfo.annotations.push({
+              type: "guard",
+              description: refusals.length + " requests refused by the guard"
+            })
+            return GuardRefusal.ListJson.encodeEffect(A.map(refusals, (refused) => GuardRefusal.make(refused))).pipe(
+              Effect.flatMap((body) =>
+                Effect.promise(() => testInfo.attach("guard-refusals.json", { body, contentType: "application/json" }))
+              )
+            )
+          })
+        )
+      )
     },
     { auto: true }
   ]
