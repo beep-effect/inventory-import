@@ -301,6 +301,38 @@ layer(Layer.mergeAll(NodeServices.layer, StateGraphStore.layer.pipe(Layer.provid
     )
 
     it.effect(
+      "keeps a page a bundle names apart from a walked route whose parameter its word would fill",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        StateGraphError | PlatformError.PlatformError,
+        FileSystem.FileSystem | Path.Path | Scope.Scope | StateGraphStore
+      > {
+        const fs = yield* FileSystem.FileSystem
+        const paths = yield* Path.Path
+        const saved = yield* files
+        yield* recordSnapshot({
+          target: saved.target,
+          graph: saved.graph,
+          step: O.none(),
+          walk,
+          snapshot: saved.items,
+          url: `http://${host}/imports/123`
+        })
+        yield* fs.writeFileString(
+          paths.join(saved.bundles, "app.js"),
+          `r({path:"/imports/new"});r({path:"/imports/$id"});nav({to:"/imports/456"})`
+        )
+        const report = yield* readRoutes({ target: saved.target, graph: saved.graph, bundles: O.some(saved.bundles) })
+        expect(A.map(report.routes, (route) => [route.route, route.status])).toEqual([
+          ["/imports/:id", "Reached"],
+          ["/imports/new", "Unreached"],
+          ["/items", "Unreached"],
+          ["/people", "Unreached"]
+        ])
+      })
+    )
+
+    it.effect(
       "refuses to list the routes of a graph another target's walk wrote",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,

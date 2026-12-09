@@ -95,6 +95,13 @@ const idSegment = [
   /^(?=.*\d)(?=.*[A-Za-z])[A-Za-z0-9_-]{16,}$/
 ]
 
+/**
+ * Whether one segment of a path is an id (digits, a UUID, a long hex or token) rather than a word of a route
+ *
+ * @category predicates
+ */
+export const isIdSegment = (segment: string): boolean => A.some(idSegment, (pattern) => pattern.test(segment))
+
 const segmentsOf = (path: string): ReadonlyArray<string> => A.filter(Str.split(path, "/"), Str.isNonEmpty)
 const isParameter = Str.startsWith(":")
 
@@ -136,7 +143,7 @@ export const routeTemplate = (input: {
     O.getOrElse(
       () =>
         `/${A.join(
-          A.map(segments, (segment) => (A.some(idSegment, (pattern) => pattern.test(segment)) ? ":id" : segment)),
+          A.map(segments, (segment) => (isIdSegment(segment) ? ":id" : segment)),
           "/"
         )}`
     )
