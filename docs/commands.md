@@ -779,6 +779,7 @@ The app played in a real browser
 | `bun run beep app journey two-reviewers` | Play two reviewers on one draft in Chromium and judge both screens after a reload |
 | `bun run beep app journey item-editor` | Refuse an item edit, reopen its marked box, then save a correction |
 | `bun run beep app journey username` | Claim and replace a username, then verify username and email sign-in |
+| `bun run beep app journey import-sample` | Import the messy sample from the first screen to the Result step and check its counts against the confirm |
 
 ## `bun run beep map`
 
