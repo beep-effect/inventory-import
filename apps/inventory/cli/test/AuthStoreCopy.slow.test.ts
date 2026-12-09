@@ -19,7 +19,6 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
-import * as Result from "effect/Result"
 import type * as Scope from "effect/Scope"
 import * as Digest from "effect/crypto/Digest"
 import * as TestConsole from "effect/testing/TestConsole"
@@ -132,7 +131,7 @@ layer(Layer.mergeAll(NodeServices.layer, TestConsole.layer, Digest.layerWebCrypt
 
           // The values arrived as PostgreSQL's own types.
           const client = yield* Effect.promise(() =>
-            pool.query<{ disabled: boolean; redirectUris: unknown; lastRequest: string }>(
+            pool.query<{ readonly disabled: boolean; readonly redirectUris: unknown; readonly lastRequest: string }>(
               `SELECT c.disabled, c."redirectUris", r."lastRequest" FROM "oauthClient" c, "rateLimit" r`
             )
           )
@@ -140,9 +139,8 @@ layer(Layer.mergeAll(NodeServices.layer, TestConsole.layer, Digest.layerWebCrypt
             { disabled: false, redirectUris: ["https://app.example/callback"], lastRequest: "1764583200000" }
           ])
 
-          const again = yield* withStores(copyStore).pipe(Effect.result)
-          expect(Result.isFailure(again)).toBe(true)
-          expect(Result.match(again, { onFailure: (e) => e.message, onSuccess: () => "" })).toMatch(
+          const again = yield* withStores(copyStore).pipe(Effect.flip)
+          expect(again.message).toMatch(
             /^PostgreSQL already holds rows in user, organization, member, account, session/
           )
 
@@ -150,8 +148,8 @@ layer(Layer.mergeAll(NodeServices.layer, TestConsole.layer, Digest.layerWebCrypt
           db.exec(
             `INSERT INTO "session" (id, expiresAt, token, createdAt, updatedAt, userId) VALUES ('ses_late', '2026-12-31T00:00:00.000Z', 'tok-late', '${at}', '${at}', 'usr_priya')`
           )
-          const late = yield* withStores(compareStores).pipe(Effect.result)
-          expect(Result.isFailure(late)).toBe(true)
+          const late = yield* withStores(compareStores).pipe(Effect.flip)
+          expect(late).toBeInstanceOf(CommandFailed)
           const errors = yield* TestConsole.errorLines
           expect(A.map(errors, String)).toContain("session: D1 holds 3 rows, PostgreSQL 2.")
         },

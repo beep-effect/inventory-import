@@ -21,6 +21,8 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { UnknownValue } from "@beep/schema/Wire"
+
 import type { PostgresKind } from "./AuthStoreCopy.schema.ts"
 import type { PostgresColumn, TableReadback } from "./AuthStoreCopy.schema.ts"
 import { AuthStoreTable } from "./AuthStoreCopy.schema.ts"
@@ -32,9 +34,9 @@ import { AuthStoreTable } from "./AuthStoreCopy.schema.ts"
  */
 export type StoredRow = Readonly<Record<string, unknown>>
 
-const readJson = S.decodeUnknownOption(S.fromJsonString(S.Unknown))
+const readJson = UnknownValue.FromJson.decodeUnknownOption
 
-const writeJson = S.encodeUnknownOption(S.fromJsonString(S.Unknown))
+const writeJson = UnknownValue.FromJson.encodeUnknownOption
 
 const asRecord = S.decodeUnknownOption(S.Record(S.String, S.Unknown))
 
@@ -153,10 +155,14 @@ const printAs: Readonly<Record<PostgresKind, (value: unknown) => string>> = {
 const normalised = ({ kind, value }: { readonly kind: PostgresKind; readonly value: unknown }): string =>
   P.isNullish(value) ? "null" : printAs[kind](value)
 
+/** One identifier as text: a string as it is, a number by its digits, any other value as its canonical JSON. */
+const identifierText = (value: unknown): string =>
+  P.isNullish(value) ? "-" : P.isString(value) ? value : P.isNumber(value) ? String(value) : canonicalJson(value)
+
 /** The identifiers of one row: its id and the ids it points at, a missing one as "-". */
 const identityOf = ({ table, row }: { readonly table: AuthStoreTable; readonly row: StoredRow }) =>
   A.join(
-    A.map(AuthStoreTable.identity[table], (column) => (P.isNullish(row[column]) ? "-" : String(row[column]))),
+    A.map(AuthStoreTable.identity[table], (column) => identifierText(row[column])),
     " "
   )
 

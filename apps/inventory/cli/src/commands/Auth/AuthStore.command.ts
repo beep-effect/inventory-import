@@ -1,6 +1,6 @@
 /**
  * `auth store copy` and `auth store readback`: a stage's move of its Better Auth tables from D1 to PostgreSQL, the
- * staging cutover rehearsal of goals/better-auth-plugins (step 20).
+ * rehearsal of the cutover on staging.
  *
  * **Details**
  *

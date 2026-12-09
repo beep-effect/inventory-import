@@ -5,7 +5,7 @@
  * **Details**
  *
  * Declared from the `Standby` phase on, before either Worker binds it, so the tables can be copied from D1 and read
- * back first (goals/better-auth-plugins, step 20). Protected: a plan that would delete or replace any of the three
+ * back first. Protected: a plan that would delete or replace any of the three
  * stops before anything is applied, so neither a rollback nor a deploy without the phase variable can lose the
  * accounts it holds. Removing it on purpose is a deploy without `protect()` first.
  *

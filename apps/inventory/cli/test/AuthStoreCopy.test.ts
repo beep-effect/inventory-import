@@ -12,6 +12,7 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as Digest from "effect/crypto/Digest"
 
+import type { StoredRow } from "../src/commands/Auth/AuthStoreCopy.rules.ts"
 import {
   copyColumns,
   postgresRow,
@@ -102,17 +103,19 @@ describe("postgresRow", () => {
     )
   })
 
-  it("refuses a value that does not read as its type, naming the column and the row but never the value", () => {
-    const refused = postgresRow({
-      table: "oauthClient",
-      columns,
-      row: { id: "cli_2", disabled: 2, redirectUris: "secret-not-json", createdAt: null, pollingInterval: 5 }
+  it.effect(
+    "refuses a value that does not read as its type, naming the column and the row but never the value",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StoredRow> {
+      const refused = postgresRow({
+        table: "oauthClient",
+        columns,
+        row: { id: "cli_2", disabled: 2, redirectUris: "secret-not-json", createdAt: null, pollingInterval: 5 }
+      })
+      const message = yield* Effect.flip(Effect.fromResult(refused))
+      expect(message).toMatch(/^oauthClient\.(disabled|redirectUris) of row cli_2 does not read as (bool|jsonb)/)
+      expect(message).not.toContain("secret-not-json")
     })
-    expect(Result.isFailure(refused)).toBe(true)
-    const message = Result.match(refused, { onFailure: (why) => why, onSuccess: () => "" })
-    expect(message).toMatch(/^oauthClient\.(disabled|redirectUris) of row cli_2 does not read as (bool|jsonb)/)
-    expect(message).not.toContain("secret-not-json")
-  })
+  )
 })
 
 /** Readbacks of every table but one, all empty. */

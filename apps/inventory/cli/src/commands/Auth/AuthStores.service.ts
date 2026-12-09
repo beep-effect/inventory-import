@@ -19,11 +19,13 @@ import * as S from "effect/Schema"
 
 import type { Pool, PoolClient } from "pg"
 
+import { UnknownValue } from "@beep/schema/Wire"
+
 import { $I } from "../../../../src/internal/identity.ts"
 import { CommandFailed } from "../../Cli.errors.ts"
 import type { StoredRow } from "./AuthStoreCopy.rules.ts"
 import type { AuthStoreTable } from "./AuthStoreCopy.schema.ts"
-import { PostgresColumn } from "./AuthStoreCopy.schema.ts"
+import { PostgresColumn, PostgresKind } from "./AuthStoreCopy.schema.ts"
 
 /**
  * One table's rows, ready for PostgreSQL, with the columns they fill.
@@ -73,13 +75,13 @@ const decodeRows = S.decodeUnknownEffect(S.Array(S.Record(S.String, S.Unknown)))
 
 const decodeColumns = S.decodeUnknownEffect(S.Array(PostgresColumn))
 
-const encodeRows = S.encodeUnknownEffect(S.fromJsonString(S.Unknown))
+const encodeRows = UnknownValue.FromJson.encodeUnknownEffect
 
 const quoted = (name: string) => `"${name}"`
 
 /** A column as PostgreSQL's readback selects it: a moment as ISO text in UTC, any other value as stored. */
 const selected = (column: PostgresColumn) =>
-  column.kind === "timestamp"
+  PostgresKind.is.timestamp(column.kind)
     ? `to_char(${quoted(column.name)}, 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS ${quoted(column.name)}`
     : quoted(column.name)
 

@@ -516,7 +516,7 @@ export const signUpVariable = "SIGN_UP"
  * **Details**
  *
  * Read only by staging's plan. The protected staging environment holds it once the store moves, so a deploy from
- * GitHub keeps the phase a deploy from a workstation chose (goals/better-auth-plugins, step 20).
+ * GitHub keeps the phase a deploy from a workstation chose.
  *
  * @category constants
  */
