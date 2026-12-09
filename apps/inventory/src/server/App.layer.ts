@@ -160,7 +160,7 @@ export const makeRoutes = <E, R>(options: {
  *
  * @category layers
  */
-export const McpItemSourceLive = Layer.effect(
+export const McpItemsFromImports = Layer.effect(
   McpItemSource,
   Effect.gen(function* () {
     const imports = yield* ImportStore
@@ -202,7 +202,7 @@ export const servicesWith = <E, R, ME, MR, SE, SR>(options: {
   const gateway = ModelAllowanceOverUsage.pipe(Layer.provide(reach))
   // The catalog: its two stores on D1, and suggestions and the table assistant, which use the model and the allowance.
   const catalog = CatalogLive.pipe(Layer.provide(Layer.merge(base, gateway)))
-  const mcpItems = McpItemSourceLive.pipe(Layer.provide(catalog))
+  const mcpItems = McpItemsFromImports.pipe(Layer.provide(catalog))
   // Confirm, Take back and Remove send their commands to the catalog's model, reading its rows and plans on D1.
   const commands = ImportCommandsOverCatalog.pipe(Layer.provide(Layer.mergeAll(reach, catalog, CatalogStoresD1)))
   return Layer.mergeAll(

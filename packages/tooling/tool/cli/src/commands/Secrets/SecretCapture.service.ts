@@ -157,7 +157,7 @@ const TotpItem = S.fromJsonString(
   }))
 )
 const PastedSecret = S.RedactedFromValue(
-  S.String.check(S.isPattern(/^[^\u0000-\u001f\u007f]+$/u), S.isMinLength(5), S.isMaxLength(4096))
+  S.String.check(S.isPattern(/^[ -~\u0080-\u{10FFFF}]+$/u), S.isMinLength(5), S.isMaxLength(4096))
 ).pipe(
   withStatics((schema) => ({
     decodeEffect: S.decodeEffect(schema)

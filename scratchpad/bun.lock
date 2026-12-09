@@ -1,0 +1,121 @@
+{
+  "lockfileVersion": 2,
+  "configVersion": 1,
+  "workspaces": {
+    "": {
+      "name": "@inventory/scratchpad",
+      "dependencies": {
+        "@alchemy.run/aws": "https://pkg.alchemy.run/@alchemy.run/aws/pr:3873:f57a919",
+        "@alchemy.run/gcp": "https://pkg.alchemy.run/@alchemy.run/gcp/pr:3873:f57a919",
+        "neo4j-driver": "^6.3.2",
+      },
+    },
+  },
+  "packages": {
+    "@alchemy.run/aws": ["@alchemy.run/aws@https://pkg.alchemy.run/@alchemy.run/aws/pr:3873:f57a919", { "dependencies": { "@alchemy.run/docker": "https://pkg.alchemy.run/@alchemy.run/docker/-/074ada77810d7c106318034bc40662dd54cb314df543b2e10bdcef39460cda7f.tgz", "@alchemy.run/kubernetes": "https://pkg.alchemy.run/@alchemy.run/kubernetes/-/f592b4ac496c962431e767e51679c869ac3e49b0c6e37b6ce1332762ffc26146.tgz", "@alchemy.run/sql": "https://pkg.alchemy.run/@alchemy.run/sql/-/e2eca387298ae200b5320fe7653d68943874d96ba58a3ffc303060334d1f00f8.tgz", "@distilled.cloud/aws": "https://pkg.alchemy.run/@distilled.cloud/aws/-/b7523ffe6c52da3d248e6996f59e88199e2d018275a998450f010aec0e128c86.tgz", "@distilled.cloud/s3": "https://pkg.alchemy.run/@distilled.cloud/s3/-/b7339f13bdbb1981f1f96298f2165b807d1b97dfe01c60a1e397eeb8627d4851.tgz", "@types/aws-lambda": "^8.10.164", "rolldown": "1.2.16" }, "peerDependencies": { "@alchemy.run/frontend-frameworks": "https://pkg.alchemy.run/@alchemy.run/frontend-frameworks/-/894355114c8abdd198355caa6c79ab5934a13b9e2c9306ec562e4619c6f02e71.tgz", "@effect/platform-bun": "~4.2.0", "@effect/platform-node": "~4.2.0", "alchemy": "https://pkg.alchemy.run/alchemy/-/9da7905b6eb62bf0ac0051e386b69cd00f0c37674abc3de32cd06e43d29abf62.tgz", "effect": "~4.2.0", "mongodb": "^6.10.0", "pg": "^8.22.0" }, "optionalPeers": ["@alchemy.run/frontend-frameworks", "@effect/platform-bun", "@effect/platform-node", "mongodb", "pg"] }, "sha512-f/0e5WYKl5U7H2qBgX0NKXg5zS9kIbEosp7AgGIcfatqE6BTVsDFKeic0dz8pP27ZBrsNqpq/llhsY3ja8osag=="],
+
+    "@alchemy.run/docker": ["@alchemy.run/docker@https://pkg.alchemy.run/@alchemy.run/docker/-/074ada77810d7c106318034bc40662dd54cb314df543b2e10bdcef39460cda7f.tgz", { "dependencies": { "rolldown": "1.2.16" }, "peerDependencies": { "@effect/platform-bun": "~4.2.0", "alchemy": "https://pkg.alchemy.run/alchemy/-/9da7905b6eb62bf0ac0051e386b69cd00f0c37674abc3de32cd06e43d29abf62.tgz", "effect": "~4.2.0" }, "optionalPeers": ["@effect/platform-bun"] }, "sha512-FtZz7tPSg6DpyHV+jO/Pdj91bVTp7D14YxVMTJLWMk5mNm5uINFpbmDzLPrslPPCwS/fb2xUUityCHt6JISCxw=="],
+
+    "@alchemy.run/gcp": ["@alchemy.run/gcp@https://pkg.alchemy.run/@alchemy.run/gcp/pr:3873:f57a919", { "dependencies": { "@alchemy.run/docker": "https://pkg.alchemy.run/@alchemy.run/docker/-/074ada77810d7c106318034bc40662dd54cb314df543b2e10bdcef39460cda7f.tgz", "@alchemy.run/kubernetes": "https://pkg.alchemy.run/@alchemy.run/kubernetes/-/f592b4ac496c962431e767e51679c869ac3e49b0c6e37b6ce1332762ffc26146.tgz", "@alchemy.run/redis": "https://pkg.alchemy.run/@alchemy.run/redis/-/594975159355db404c7e8acfbaff961f8ab78329caa5ff29c7f32f011c7c9de3.tgz", "@alchemy.run/sql": "https://pkg.alchemy.run/@alchemy.run/sql/-/e2eca387298ae200b5320fe7653d68943874d96ba58a3ffc303060334d1f00f8.tgz", "@distilled.cloud/aws": "https://pkg.alchemy.run/@distilled.cloud/aws/-/b7523ffe6c52da3d248e6996f59e88199e2d018275a998450f010aec0e128c86.tgz", "@distilled.cloud/aws4signer": "https://pkg.alchemy.run/@distilled.cloud/aws4signer/-/d7eb6eaebbe03df4be7b736db8dad2a5858ff5d9e97276c33ba4975fce398a22.tgz", "@distilled.cloud/core": "https://pkg.alchemy.run/@distilled.cloud/core/-/215bc193d06419858fa07ea51f95c0fe15ee8cf53fbd483f8cc52c55a2cd681b.tgz", "@distilled.cloud/gcp": "https://pkg.alchemy.run/@distilled.cloud/gcp/-/5d690ddf39d186fbcd8dc9447260553ede8f3c2dabd2d2e6aea3ce0468514546.tgz", "rolldown": "1.2.16" }, "peerDependencies": { "@effect/platform-bun": "~4.2.0", "@effect/platform-node": "~4.2.0", "alchemy": "https://pkg.alchemy.run/alchemy/-/9da7905b6eb62bf0ac0051e386b69cd00f0c37674abc3de32cd06e43d29abf62.tgz", "effect": "~4.2.0" }, "optionalPeers": ["@effect/platform-bun", "@effect/platform-node"] }, "sha512-4REHfoFc/7my/gds9eG5udhD0XsV1G/mMuT/mUZk5qhxWiQagXNRAfqrVXvMCoUYXytLkqfShPmW1Psb2hj/LA=="],
+
+    "@alchemy.run/kubernetes": ["@alchemy.run/kubernetes@https://pkg.alchemy.run/@alchemy.run/kubernetes/-/f592b4ac496c962431e767e51679c869ac3e49b0c6e37b6ce1332762ffc26146.tgz", { "dependencies": { "@alchemy.run/docker": "https://pkg.alchemy.run/@alchemy.run/docker/-/074ada77810d7c106318034bc40662dd54cb314df543b2e10bdcef39460cda7f.tgz", "yaml": "^2.9.1" }, "peerDependencies": { "@effect/platform-bun": "~4.2.0", "alchemy": "https://pkg.alchemy.run/alchemy/-/9da7905b6eb62bf0ac0051e386b69cd00f0c37674abc3de32cd06e43d29abf62.tgz", "effect": "~4.2.0" }, "optionalPeers": ["@effect/platform-bun"] }, "sha512-p1oUQonXADSZP4HK8zieci6DL9ljXwXUj4jCUOH+G4IIsAfQAzIaLyuRFhvirvQ+FZJC094tZsSnUzVCUn/G1w=="],
+
+    "@alchemy.run/node-utils": ["@alchemy.run/node-utils@https://pkg.alchemy.run/@alchemy.run/node-utils/-/a4ee4d82b561db2122fe19b43bfd8d52251d53bb1565a57dc61eb76c41d493ad.tgz", { "dependencies": { "chokidar": "^5.0.0", "rolldown": "1.2.16" }, "peerDependencies": { "effect": "~4.2.0" } }, "sha512-UzeKa+v3OvtJLxeWTEYmTVb3dFHBN1wvUzvaf+ETJks22pOZ8/xuTxZ8aRgHcqkxVI6eUFc/7UttWG1kGsyNXQ=="],
+
+    "@alchemy.run/redis": ["@alchemy.run/redis@https://pkg.alchemy.run/@alchemy.run/redis/-/594975159355db404c7e8acfbaff961f8ab78329caa5ff29c7f32f011c7c9de3.tgz", { "peerDependencies": { "effect": "~4.2.0" } }, "sha512-zE+btqO7V2RinmouGH6XMx4z0D+zEGd9g8Y/mk0sQFJHubxbFSR+b3t7UMJxiqPprZoigT9aEPRKUtXL6W8roA=="],
+
+    "@alchemy.run/sigil": ["@alchemy.run/sigil@0.1.0-alpha.5", "", { "peerDependencies": { "@types/react": ">=19.2.0", "react-devtools-core": ">=6.1.2" }, "optionalPeers": ["@types/react", "react-devtools-core"] }, "sha512-cd8fLeGVMfSK+8aptKcfRJ8Wop30FotAMU5EYi2wED5j5r3Paqni1DiJxivenSDRbhw+O4XIn5QAlA0Eyi1roQ=="],
+
+    "@alchemy.run/sql": ["@alchemy.run/sql@https://pkg.alchemy.run/@alchemy.run/sql/-/e2eca387298ae200b5320fe7653d68943874d96ba58a3ffc303060334d1f00f8.tgz", { "peerDependencies": { "@effect/sql-libsql": "~4.2.0", "@effect/sql-mysql2": "~4.2.0", "@effect/sql-pg": "~4.2.0", "@types/pg": "^8.20.0", "alchemy": "https://pkg.alchemy.run/alchemy/-/9da7905b6eb62bf0ac0051e386b69cd00f0c37674abc3de32cd06e43d29abf62.tgz", "effect": "~4.2.0", "mysql2": "^3.24.2", "pg": "^8.22.0" }, "optionalPeers": ["@effect/sql-libsql", "@effect/sql-mysql2", "@effect/sql-pg", "@types/pg", "mysql2", "pg"] }, "sha512-1uFBjNEv4Z7F/mmZIF1W97Sp4LZaXSEdWg091VpbVUhd97tTA3iJPnNHh/lLyCzX/zWJS4S8PV5/wLxHvyy3zA=="],
+
+    "@distilled.cloud/aws": ["@distilled.cloud/aws@https://pkg.alchemy.run/@distilled.cloud/aws/-/b7523ffe6c52da3d248e6996f59e88199e2d018275a998450f010aec0e128c86.tgz", { "dependencies": { "@distilled.cloud/core": "https://pkg.alchemy.run/@distilled.cloud/core/-/215bc193d06419858fa07ea51f95c0fe15ee8cf53fbd483f8cc52c55a2cd681b.tgz", "@distilled.cloud/s3": "https://pkg.alchemy.run/@distilled.cloud/s3/-/b7339f13bdbb1981f1f96298f2165b807d1b97dfe01c60a1e397eeb8627d4851.tgz" }, "peerDependencies": { "effect": "~4.1.7" } }, "sha512-VuqSlL5f10y6z4sPQ4HRo/Qm6Zb9LSDyrTnVdMNcNyTzD6JyC8z2QgiRUJZErWuYm0Tz/s/iVKAK+OFofhq4Ww=="],
+
+    "@distilled.cloud/aws4signer": ["@distilled.cloud/aws4signer@https://pkg.alchemy.run/@distilled.cloud/aws4signer/-/d7eb6eaebbe03df4be7b736db8dad2a5858ff5d9e97276c33ba4975fce398a22.tgz", { "dependencies": { "@distilled.cloud/core": "https://pkg.alchemy.run/@distilled.cloud/core/-/215bc193d06419858fa07ea51f95c0fe15ee8cf53fbd483f8cc52c55a2cd681b.tgz" }, "peerDependencies": { "effect": "~4.1.7" } }, "sha512-jTZp9Xp9n2WmoDhiKDv1rkp3byJJrSv/Ac6riSc7p613TxZGZRbkwS0vyD8DK79BrSQbaKNv2oe1MPkmDk66rg=="],
+
+    "@distilled.cloud/core": ["@distilled.cloud/core@https://pkg.alchemy.run/@distilled.cloud/core/-/215bc193d06419858fa07ea51f95c0fe15ee8cf53fbd483f8cc52c55a2cd681b.tgz", { "peerDependencies": { "effect": "~4.1.7" } }, "sha512-HPe+RqcEXzRL0lsM49DzTPh1ZAgUG7gqiCW1yNVfGmzcHjgtqKeFgy55qyNADm8raz4qGFvGJf1BbPUs1z4EyA=="],
+
+    "@distilled.cloud/gcp": ["@distilled.cloud/gcp@https://pkg.alchemy.run/@distilled.cloud/gcp/-/5d690ddf39d186fbcd8dc9447260553ede8f3c2dabd2d2e6aea3ce0468514546.tgz", { "dependencies": { "@distilled.cloud/core": "https://pkg.alchemy.run/@distilled.cloud/core/-/215bc193d06419858fa07ea51f95c0fe15ee8cf53fbd483f8cc52c55a2cd681b.tgz" }, "peerDependencies": { "effect": "~4.1.7" } }, "sha512-J9WAC9bePnO4d5OW/0fBXqSByfj59T+zAvoIpkCqV5ZCWe9s74p7iTFbqucwhF7Wtxs41i5kWc8WXEQ5MQuAWA=="],
+
+    "@distilled.cloud/s3": ["@distilled.cloud/s3@https://pkg.alchemy.run/@distilled.cloud/s3/-/b7339f13bdbb1981f1f96298f2165b807d1b97dfe01c60a1e397eeb8627d4851.tgz", { "dependencies": { "@distilled.cloud/aws4signer": "https://pkg.alchemy.run/@distilled.cloud/aws4signer/-/d7eb6eaebbe03df4be7b736db8dad2a5858ff5d9e97276c33ba4975fce398a22.tgz", "@distilled.cloud/core": "https://pkg.alchemy.run/@distilled.cloud/core/-/215bc193d06419858fa07ea51f95c0fe15ee8cf53fbd483f8cc52c55a2cd681b.tgz" }, "peerDependencies": { "effect": "~4.1.7" } }, "sha512-lIrD966NKVP1mkSkf+zUHs+V6yVc2224Eprq5NYAwntLFMoMi+7Tbcw/TAcG06t+BezsZITH2RHgHYS1EvAcsw=="],
+
+    "@oxc-project/types": ["@oxc-project/types@0.156.0", "", {}, "sha512-1Duyg48TdJNdyhEB8Xn1L36bT9Pv6GUtlKjHxOys8xkaF/rQq3XJE+bAurSK/AgIz5mGFsb77cn9Pb20+WCScw=="],
+
+    "@rolldown/binding-android-arm-eabi": ["@rolldown/binding-android-arm-eabi@1.2.16", "", { "os": "android", "cpu": "arm" }, "sha512-ia3DwAs0OsMGS7+IConptSiyk9pEXkOx/AbJ2n/lAGxH3QkWQus1t8d7gnAT38FCU2sQu8lUbeR6AiZFv4JxaA=="],
+
+    "@rolldown/binding-android-arm64": ["@rolldown/binding-android-arm64@1.2.16", "", { "os": "android", "cpu": "arm64" }, "sha512-kx5wBiMB6E7TEvpl2B9gjLU004BkvEm2Dr941BFjx/SontPwSzNuQUIoVKxHHoSjpFIfHMmcguyLOtyn0hObRg=="],
+
+    "@rolldown/binding-darwin-arm64": ["@rolldown/binding-darwin-arm64@1.2.16", "", { "os": "darwin", "cpu": "arm64" }, "sha512-qslZrXnKJU4cUpjoAmtAo/KQM9e2IRMlmpig6Zpwj+8KWxW8v+nkAf9216Bsek9lOC1jvg2yCjygCFo2f83msQ=="],
+
+    "@rolldown/binding-darwin-x64": ["@rolldown/binding-darwin-x64@1.2.16", "", { "os": "darwin", "cpu": "x64" }, "sha512-FdF+y48ND13eAyM2mQn+85kvAqNlvRWROy2rhgA463X/0Gv4vGtazZtfaF1mRBLscYvtOlh4QnLjOWiFzX69OQ=="],
+
+    "@rolldown/binding-freebsd-x64": ["@rolldown/binding-freebsd-x64@1.2.16", "", { "os": "freebsd", "cpu": "x64" }, "sha512-ddjqFM5e95AgLbUPtKIS7V1KTVlA0RUgCVr5mn+/IEhsdy3pr+Vuj/HZ7nlMN2FyxIwUktOH1LEPIQXO1v9y1Q=="],
+
+    "@rolldown/binding-linux-arm-gnueabihf": ["@rolldown/binding-linux-arm-gnueabihf@1.2.16", "", { "os": "linux", "cpu": "arm" }, "sha512-tHdKWbFkFBI687iim3LIyIvyL7j66VvQYkDPss5Stn/qyE2tWkR1YD0dXmXPFKKqT/o5ZEJVsaRsWS2meQwGOA=="],
+
+    "@rolldown/binding-linux-arm64-gnu": ["@rolldown/binding-linux-arm64-gnu@1.2.16", "", { "os": "linux", "cpu": "arm64", "libc": "glibc" }, "sha512-FJiLGAblPBMlBEdbOqw6kW6QcXDWAf/oJu7gYs9ZJZwmg+K+/zjFLxPTIY9izJUzxzc24FHvmseyA0IvJSl17w=="],
+
+    "@rolldown/binding-linux-arm64-musl": ["@rolldown/binding-linux-arm64-musl@1.2.16", "", { "os": "linux", "cpu": "arm64", "libc": "musl" }, "sha512-hrJpblMsrQ58U9veWpbXzkhV5zStunds6HWLprqq1qauvgBr1E6P+24kLj6lSLI9vjRn/RYpjprhkHQPKGWpNg=="],
+
+    "@rolldown/binding-linux-ppc64-gnu": ["@rolldown/binding-linux-ppc64-gnu@1.2.16", "", { "os": "linux", "cpu": "ppc64", "libc": "glibc" }, "sha512-qJd/dC6j6CwLG9/s/RP2nb1RZ0GIgj7Ioj7x/SYa3RzjVrlzrmH0fhIOpfvqQDeIsdP0loi+kHaMhJzY1PBIaA=="],
+
+    "@rolldown/binding-linux-s390x-gnu": ["@rolldown/binding-linux-s390x-gnu@1.2.16", "", { "os": "linux", "cpu": "s390x", "libc": "glibc" }, "sha512-Vx7Xg5uUJuNcujJjI70OICaH0EYj80BtOLZTSN7uOYg8QOLlyKnaG0IW7Fn/J0IpJsaKzmDKMhOQv1JBM9m9vg=="],
+
+    "@rolldown/binding-linux-x64-gnu": ["@rolldown/binding-linux-x64-gnu@1.2.16", "", { "os": "linux", "cpu": "x64", "libc": "glibc" }, "sha512-TNKhgE3uJTsTzatUSSYt0Kgo+Oa2uSlSjz4r1aEIea7HX6ULBym4fAlYUhG1i6pjNf2njfCUAfKwr6C3E9Xg1w=="],
+
+    "@rolldown/binding-linux-x64-musl": ["@rolldown/binding-linux-x64-musl@1.2.16", "", { "os": "linux", "cpu": "x64", "libc": "musl" }, "sha512-7chXdpjXZ8qG0+mIxECN3cT9kvhZ3/oZhMX6Pp876P7CDrIy8nJswva6Mq357JR7eYXfuskwZxMeV1SzoZdHrA=="],
+
+    "@rolldown/binding-openharmony-arm64": ["@rolldown/binding-openharmony-arm64@1.2.16", "", { "os": "none", "cpu": "arm64" }, "sha512-Kwjt+7uNTJK5/MDkGWGVO2KQPnj8yAV75dMpfwyHZrJSXWHrniOB0aUEWlVYf3H1hOqFLIStLdM5QXq6bnKmOQ=="],
+
+    "@rolldown/binding-win32-arm64-msvc": ["@rolldown/binding-win32-arm64-msvc@1.2.16", "", { "os": "win32", "cpu": "arm64" }, "sha512-/LH6WfjDRXXJz/p5xl4TmU+jpcnwcxbKEQBW/GZE0JHfN0lGIyTtsUEGaQ/q/GikkGJ2yLKe6pwm7AnEWO8pdw=="],
+
+    "@rolldown/binding-win32-x64-msvc": ["@rolldown/binding-win32-x64-msvc@1.2.16", "", { "os": "win32", "cpu": "x64" }, "sha512-1lv1KvX0Z871zfk7vw+dnXMMnHNyDwMzWG8Kv3HxDXMOhzCX4SHc7HK319fInP0i+0p9D8brkfzL7pJOaGl+tw=="],
+
+    "@rolldown/pluginutils": ["@rolldown/pluginutils@1.1.1", "", {}, "sha512-glFIJDvLNDtJhT9qrMFWLPbvS+skxgt4L0K8Ei2YtnhPysAJnsI7nyxSJxKj4ADeKX0OLjC4ntRkwpLOoS3rwA=="],
+
+    "@types/aws-lambda": ["@types/aws-lambda@8.10.164", "", {}, "sha512-XOnrazWcOd6yWPnR7DxqCBPPYciDjHq+NN8LPwwqBCJNXLyPJgKo47fZpJ113+oyAn9Zti0Cf6H4k6yPcE3WFg=="],
+
+    "alchemy": ["alchemy@https://pkg.alchemy.run/alchemy/-/9da7905b6eb62bf0ac0051e386b69cd00f0c37674abc3de32cd06e43d29abf62.tgz", { "dependencies": { "@alchemy.run/node-utils": "https://pkg.alchemy.run/@alchemy.run/node-utils/-/a4ee4d82b561db2122fe19b43bfd8d52251d53bb1565a57dc61eb76c41d493ad.tgz", "@alchemy.run/sigil": "0.1.0-alpha.5", "capnweb": "^0.12.0", "fflate": "^0.8.3", "pathe": "^2.0.3", "picomatch": "^4.0.7", "rolldown": "1.2.16", "tinyglobby": "^0.2.17", "yaml": "^2.9.1" }, "peerDependencies": { "@alchemy.run/frontend-frameworks": "https://pkg.alchemy.run/@alchemy.run/frontend-frameworks/-/894355114c8abdd198355caa6c79ab5934a13b9e2c9306ec562e4619c6f02e71.tgz", "@effect/platform-bun": "~4.2.0", "@effect/platform-node": "~4.2.0", "effect": "~4.2.0", "vite": "^7.0.0 || ^8.0.0", "ws": "^8.21.0" }, "optionalPeers": ["@alchemy.run/frontend-frameworks", "@effect/platform-bun", "@effect/platform-node", "vite", "ws"], "bin": { "alchemy": "./bin/cli.js" } }, "sha512-LIIOxMuG9xMkwPl+6zeOk0i0xx4pWFjEitWkv6uGi8pssJs+vkrKhlmQWL0PgzVFEGBoPziVZ4iXmueD68HkWg=="],
+
+    "base64-js": ["base64-js@1.5.1", "", {}, "sha512-AKpaYlHn8t4SVbOHCy+b5+KKgvR4vrsD8vbvrbiQJps7fKDTkjkDry6ji0rUJjC0kzbNePLwzxq8iypo41qeWA=="],
+
+    "buffer": ["buffer@6.0.3", "", { "dependencies": { "base64-js": "^1.3.1", "ieee754": "^1.2.1" } }, "sha512-FTiCpNxtwiZZHEZbcbTIcZjERVICn9yq/pDFkTl95/AxzD1naBctN7YO68riM/gLSDY7sdrMby8hofADYuuqOA=="],
+
+    "capnweb": ["capnweb@0.12.0", "", {}, "sha512-jgZ/LMtMVTi+RVlooIslH78Gg23XbDTdvcLghWx3oz17D6u5GuJARt+uhZk/wcTo+f81eeabfnow4d3zLBj+JQ=="],
+
+    "chokidar": ["chokidar@5.0.0", "", { "dependencies": { "readdirp": "^5.0.0" } }, "sha512-TQMmc3w+5AxjpL8iIiwebF73dRDF4fBIieAqGn9RGCWaEVwQ6Fb2cGe31Yns0RRIzii5goJ1Y7xbMwo1TxMplw=="],
+
+    "effect": ["effect@4.2.0", "", {}, "sha512-F5lnrhVrAME4UWzeguo4Wi7PEKzWB9hLWa23FU1ZN5j3mY0EgJkLw0Oi+7Xu06IS+ek6Lyhop1lT3mN0+f6yvQ=="],
+
+    "fdir": ["fdir@6.5.0", "", { "peerDependencies": { "picomatch": "^3 || ^4" }, "optionalPeers": ["picomatch"] }, "sha512-tIbYtZbucOs0BRGqPJkshJUYdL+SDH7dVM8gjy+ERp3WAUjLEFJE+02kanyHtwjWOnwrKYBiwAmM0p4kLJAnXg=="],
+
+    "fflate": ["fflate@0.8.3", "", {}, "sha512-tbZNuJrLwGUp3zshBtdy4W+ORxZuIh8a5ilyIEQDC5rY1f3U20JMry0Ll3WBzU58EZKsEuJFXhb5gwv8CsPvgA=="],
+
+    "ieee754": ["ieee754@1.2.1", "", {}, "sha512-dcyqhDvX1C46lXZcVqCpK+FtMRQVdIMN6/Df5js2zouUsqG7I6sFxitIC+7KYK29KdXOLHdu9zL4sFnoVQnqaA=="],
+
+    "neo4j-driver": ["neo4j-driver@6.3.2", "", { "dependencies": { "neo4j-driver-bolt-connection": "6.3.2", "neo4j-driver-core": "6.3.2", "rxjs": "^7.8.2" } }, "sha512-rc4R6KpTG+a434toE9iFYQhsBqs2pvp4FlGXSA6eW3jGZQNe5g12FhE/ZjetfMUnXI9bxjWPaw0JOUiM9svl3Q=="],
+
+    "neo4j-driver-bolt-connection": ["neo4j-driver-bolt-connection@6.3.2", "", { "dependencies": { "buffer": "^6.0.3", "neo4j-driver-core": "6.3.2", "string_decoder": "^1.3.0" } }, "sha512-YZ3kMSOi12xWvouAuCFrDdHbtN6XdSdg2WQEUhtu2kA3MYLDCbdIIJA3aUUVw3hHL0J1+JKHtvsPT4VDXWDXKQ=="],
+
+    "neo4j-driver-core": ["neo4j-driver-core@6.3.2", "", {}, "sha512-ZUhY1hon81bdsFeYsPqlngKOCEZPbmaUeJADyyYBLHMFYF9vpxRxN1Fdig2pLZCTySKq6L9nxxdcAwk60kwrqw=="],
+
+    "pathe": ["pathe@2.0.3", "", {}, "sha512-WUjGcAqP1gQacoQe+OBJsFA7Ld4DyXuUIjZ5cc75cLHvJ7dtNsTugphxIADwspS+AraAUePCKrSVtPLFj/F88w=="],
+
+    "picomatch": ["picomatch@4.0.7", "", {}, "sha512-qcJu88Q2IWqJsDD529JKMdwGm/dvInW4HvQnRwiH9JtihJvzGOscDtHE3x1pBKeUOTysQ8kVmLnJ2kJu7yhcGA=="],
+
+    "readdirp": ["readdirp@5.1.1", "", {}, "sha512-Kko+Y5XQ6fM+Ce3dq3m9YGxnacYZYl9cA1wZjaF3Vbry2L3i1qVg8+CAgNPsXRArPMUMCaOR7oa9Nqntc43JKA=="],
+
+    "rolldown": ["rolldown@1.2.16", "", { "dependencies": { "@oxc-project/types": "=0.156.0", "@rolldown/pluginutils": "^1.0.0" }, "optionalDependencies": { "@rolldown/binding-android-arm-eabi": "1.2.16", "@rolldown/binding-android-arm64": "1.2.16", "@rolldown/binding-darwin-arm64": "1.2.16", "@rolldown/binding-darwin-x64": "1.2.16", "@rolldown/binding-freebsd-x64": "1.2.16", "@rolldown/binding-linux-arm-gnueabihf": "1.2.16", "@rolldown/binding-linux-arm64-gnu": "1.2.16", "@rolldown/binding-linux-arm64-musl": "1.2.16", "@rolldown/binding-linux-ppc64-gnu": "1.2.16", "@rolldown/binding-linux-s390x-gnu": "1.2.16", "@rolldown/binding-linux-x64-gnu": "1.2.16", "@rolldown/binding-linux-x64-musl": "1.2.16", "@rolldown/binding-openharmony-arm64": "1.2.16", "@rolldown/binding-win32-arm64-msvc": "1.2.16", "@rolldown/binding-win32-x64-msvc": "1.2.16" }, "bin": { "rolldown": "./bin/cli.mjs" } }, "sha512-bWvlMpFKiTfDKfnK7FC2MPgPeWCf/Kpwsq49ApdW+FQaBZb6O6dZ4MAPbPUjp7hYQrw/RobqCzn64BRrQecGHw=="],
+
+    "rxjs": ["rxjs@7.8.2", "", { "dependencies": { "tslib": "^2.1.0" } }, "sha512-dhKf903U/PQZY6boNNtAGdWbG85WAbjT/1xYoZIC7FAY0yWapOBQVsVrDl58W86//e1VpMNBtRV4MaXfdMySFA=="],
+
+    "safe-buffer": ["safe-buffer@5.2.1", "", {}, "sha512-rp3So07KcdmmKbGvgaNxQSJr7bGVSVk5S9Eq1F+ppbRo70+YeaDxkw5Dd8NPN+GD6bjnYm2VuPuCXmpuYvmCXQ=="],
+
+    "string_decoder": ["string_decoder@1.4.0", "", { "dependencies": { "safe-buffer": "~5.2.0" } }, "sha512-r8azg21Y67ckRmeG0hHol5CeDXMs4ZFkFT6eXMO39hX7khvJcopBcYTCeWZ0rQXkMoPh8lVdbjmsOMGL8krxRQ=="],
+
+    "tinyglobby": ["tinyglobby@0.2.17", "", { "dependencies": { "fdir": "^6.5.0", "picomatch": "^4.0.4" } }, "sha512-wXR/dYpcqKmfWpEdZjiKJOwCNFndD0DMnrW/cYjVGttEkBfVgcLFHoNrlj47mjOVic9yyNu65alsgF4NQyTa2g=="],
+
+    "tslib": ["tslib@2.9.1", "", {}, "sha512-a4Ux9VKuIMHsOS7ENbEq6hK2ZGYIT27Rtl0E4eD9KqwxhKiQeMZE/9xb3IdYwWaSOyIBQLExhQgXDTYoiCxnWA=="],
+
+    "yaml": ["yaml@2.9.1", "", { "bin": { "yaml": "bin.mjs" } }, "sha512-3NxN8+78OdzbT7C/WjGsyfPAtJaN3FNDsWxv7Y7mcDsT/oOmgW8BpyQQFFBnvZE3j9Y2Sdz1ULFLezL7Eb2yFw=="],
+  }
+}

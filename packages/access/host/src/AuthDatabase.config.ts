@@ -2,6 +2,7 @@
 import type { D1Database } from "@cloudflare/workers-types"
 import { drizzle } from "drizzle-orm/d1"
 
+import { apiKeyTables } from "./ApiKey.table.ts"
 import { authRelations, authTables } from "./Auth.relations.ts"
 import { jwks } from "./Jwks.table.ts"
 import { oauthAccessToken } from "./OauthAccessToken.table.ts"
@@ -29,7 +30,8 @@ export const authAdapterOptions = {
     oauthRefreshToken,
     oauthAccessToken,
     oauthConsent,
-    oauthClientAssertion
+    oauthClientAssertion,
+    ...apiKeyTables
   },
   transaction: false
 } as const

@@ -22,8 +22,10 @@ import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
 import { signInCodes } from "./AuthOptions.config.ts"
 import { authenticator } from "./Authenticator.config.ts"
 import { browserHandoff } from "./BrowserHandoff.config.ts"
+import { keyRuleDeclaration } from "./KeyRules.config.ts"
 import { mcpIssuer, oauthAndMcp } from "./McpIssuer.config.ts"
 import { accountOperators } from "./Operators.config.ts"
+import { organizationKeys } from "./OrganizationKeys.config.ts"
 import { stagePasskeys } from "./Passkey.config.ts"
 import { memberUsernames } from "./Username.config.ts"
 import { browserAccounts } from "./internal/browserAccounts.ts"
@@ -43,7 +45,7 @@ export const authPlugins = (input: {
   readonly challenge: O.Option<AuthPluginDeclaration>
   /** The private registry for this browser authentication handler. */
   readonly usernames: O.Option<UsernameClient>
-  /** Where sign-in codes go; none offers no sign-in by code. */
+  /** Where email codes and invitations go; none offers no email code and sends no invitation. */
   readonly signInCodes: O.Option<SignInCodeDeliveryShape>
   /** The configured directory declaration for the directory adapter. */
   readonly directory: O.Option<AuthPluginDeclaration>
@@ -55,6 +57,8 @@ export const authPlugins = (input: {
   readonly oneTap?: O.Option<AuthPluginDeclaration>
 }): ReadonlyArray<AuthPluginDeclaration> => [
   oauthAndMcp(O.fromUndefinedOr(input.issuer).pipe(mcpIssuer)),
+  organizationKeys,
+  keyRuleDeclaration,
   ...O.toArray(input.challenge),
   authenticator,
   accountOperators({ operators: O.fromUndefinedOr(input.operators).pipe(O.toArray, A.flatten) }),

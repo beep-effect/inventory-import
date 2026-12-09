@@ -38,7 +38,6 @@ import { AuthStore, composeAuth } from "./AuthComposition.config.ts"
 import { authOptions } from "./AuthOptions.config.ts"
 import { authPlugins } from "./AuthPlugins.config.ts"
 import { applyDirectoryIntent, directoryPlugins } from "./DirectoryHandoff.adapter.ts"
-import { mcpIssuer } from "./McpIssuer.config.ts"
 import { configuredProviders, googleOneTap } from "./SocialSignIn.config.ts"
 import { directoryAdapterOptions, trialBrowserDatabase, trialDatabase } from "./TrialPostgres.config.ts"
 
@@ -57,6 +56,12 @@ const browserPaths = HashSet.fromIterable([
   "/api/auth/username/claim",
   "/api/auth/username/current",
   "/api/auth/email-otp/send-verification-otp",
+  "/api/auth/email-otp/verify-email",
+  "/api/auth/email-otp/request-password-reset",
+  "/api/auth/email-otp/reset-password",
+  "/api/auth/email-otp/request-email-change",
+  "/api/auth/email-otp/change-email",
+  "/api/auth/organization/invite-member",
   "/api/auth/sign-in/email-otp",
   "/api/auth/passkey/generate-register-options",
   "/api/auth/passkey/verify-registration",
@@ -134,6 +139,7 @@ export const trialSignIn = (input: {
             mayCreateAccount: O.some(() => false),
             passwordToVerify: O.none(),
             backgroundTasks: O.none(),
+            outbound: directory ? O.none() : input.delivery,
             logContext,
             providers
           })
@@ -148,7 +154,7 @@ export const trialSignIn = (input: {
               usernames: directory ? O.none() : O.map(registry, ({ client }) => client),
               signInCodes: directory ? O.none() : input.delivery,
               directory: directory ? input.credential.pipe(directoryPlugins, O.some) : O.none(),
-              issuer: mcpIssuer(resolved.baseURL),
+              issuer: resolved.issuer,
               oneTap: googleOneTap(providers.google)
             })
           })

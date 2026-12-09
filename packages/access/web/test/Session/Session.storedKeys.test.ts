@@ -114,6 +114,12 @@ vi.mock("@beep/better-auth/Client", () => ({
     signInUsername: () => Effect.void,
     requestCode: () => Effect.void,
     redeemCode: () => Effect.void,
+    requestVerification: () => Effect.void,
+    verifyEmail: () => Effect.void,
+    requestPasswordReset: () => Effect.void,
+    resetPassword: () => Effect.void,
+    requestEmailChange: () => Effect.void,
+    changeEmail: () => Effect.void,
     signIn: (credentials) =>
       Effect.suspend(() => {
         auth.calls.push("SignIn")
