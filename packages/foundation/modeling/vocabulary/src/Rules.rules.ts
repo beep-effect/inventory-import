@@ -702,6 +702,22 @@ const c9 = (vocabulary: Vocabulary): ReadonlyArray<Finding> => {
   } = dual(3, (kind: TermKind, key: string, name: string): Finding =>
     finding("C9", kind, key, `Its gist parent ${name} is not on the gist list.`)
   )
+  // A property's gist parent: nothing to say when it states none, C9's finding when the parent is off the gist list,
+  // and otherwise what the property's own kind checks against it.
+  const underParent = (property: {
+    readonly kind: TermKind
+    readonly key: string
+    readonly subPropertyOf: O.Option<{ readonly name: string }>
+    readonly against: (parent: { readonly name: string; readonly gist: GistProperty }) => ReadonlyArray<Finding>
+  }): ReadonlyArray<Finding> =>
+    O.match(property.subPropertyOf, {
+      onNone: () => [],
+      onSome: ({ name }) =>
+        O.match(parentOf(name), {
+          onNone: () => [missing(property.kind, property.key, name)],
+          onSome: (gist) => property.against({ name, gist })
+        })
+    })
   const onList: {
     (part: string, declared: O.Option<string>): (name: string) => ReadonlyArray<Finding>
     (name: string, part: string, declared: O.Option<string>): ReadonlyArray<Finding>
@@ -723,64 +739,60 @@ const c9 = (vocabulary: Vocabulary): ReadonlyArray<Finding> => {
       })
     ]),
     ...A.flatMap(R.toEntries(vocabulary.objectProperties), ([key, term]) =>
-      O.match(term.subPropertyOf, {
-        onNone: () => [],
-        onSome: ({ name }) =>
-          O.match(parentOf(name), {
-            onNone: () => [missing("ObjectProperty", key, name)],
-            onSome: (gist) =>
-              GistProperty.match(gist, {
-                Datatype: () => [
-                  finding("C9", "ObjectProperty", key, `It is a relation and its gist parent ${name} an attribute.`)
-                ],
-                Object: (relation) => [
-                  ...domainCheck(vocabulary, "ObjectProperty", key, term.domain, relation),
-                  ...(RangeTarget.match(term.range, {
-                    Class: (range) => domainFits(vocabulary, O.some(range.key), relation.range),
-                    Scheme: () => O.isNone(relation.range)
-                  })
-                    ? []
-                    : [
-                        finding(
-                          "C9",
-                          "ObjectProperty",
-                          key,
-                          `Its range does not fall under the range of its gist parent ${name}.`
-                        )
-                      ])
-                ]
+      underParent({
+        kind: "ObjectProperty",
+        key,
+        subPropertyOf: term.subPropertyOf,
+        against: ({ name, gist }) =>
+          GistProperty.match(gist, {
+            Datatype: () => [
+              finding("C9", "ObjectProperty", key, `It is a relation and its gist parent ${name} an attribute.`)
+            ],
+            Object: (relation) => [
+              ...domainCheck(vocabulary, "ObjectProperty", key, term.domain, relation),
+              ...(RangeTarget.match(term.range, {
+                Class: (range) => domainFits(vocabulary, O.some(range.key), relation.range),
+                Scheme: () => O.isNone(relation.range)
               })
+                ? []
+                : [
+                    finding(
+                      "C9",
+                      "ObjectProperty",
+                      key,
+                      `Its range does not fall under the range of its gist parent ${name}.`
+                    )
+                  ])
+            ]
           })
       })
     ),
     ...A.flatMap(R.toEntries(vocabulary.datatypeProperties), ([key, term]) =>
-      O.match(term.subPropertyOf, {
-        onNone: () => [],
-        onSome: ({ name }) =>
-          O.match(parentOf(name), {
-            onNone: () => [missing("DatatypeProperty", key, name)],
-            onSome: (gist) =>
-              GistProperty.match(gist, {
-                Object: () => [
-                  finding("C9", "DatatypeProperty", key, `It is an attribute and its gist parent ${name} a relation.`)
-                ],
-                Datatype: (attribute) => [
-                  ...domainCheck(vocabulary, "DatatypeProperty", key, term.domain, attribute),
-                  ...(O.match(attribute.range, {
-                    onNone: () => true,
-                    onSome: (datatype) => XsdDatatype.equivalence(datatype, term.datatype)
-                  })
-                    ? []
-                    : [
-                        finding(
-                          "C9",
-                          "DatatypeProperty",
-                          key,
-                          `Its datatype is not the datatype of its gist parent ${name}.`
-                        )
-                      ])
-                ]
+      underParent({
+        kind: "DatatypeProperty",
+        key,
+        subPropertyOf: term.subPropertyOf,
+        against: ({ name, gist }) =>
+          GistProperty.match(gist, {
+            Object: () => [
+              finding("C9", "DatatypeProperty", key, `It is an attribute and its gist parent ${name} a relation.`)
+            ],
+            Datatype: (attribute) => [
+              ...domainCheck(vocabulary, "DatatypeProperty", key, term.domain, attribute),
+              ...(O.match(attribute.range, {
+                onNone: () => true,
+                onSome: (datatype) => XsdDatatype.equivalence(datatype, term.datatype)
               })
+                ? []
+                : [
+                    finding(
+                      "C9",
+                      "DatatypeProperty",
+                      key,
+                      `Its datatype is not the datatype of its gist parent ${name}.`
+                    )
+                  ])
+            ]
           })
       })
     )
@@ -873,13 +885,6 @@ const c13 = (vocabulary: Vocabulary): ReadonlyArray<Finding> => {
   ]
 }
 
-const isCategory: {
-  (key: string): (vocabulary: Vocabulary) => boolean
-  (vocabulary: Vocabulary, key: string): boolean
-} = dual(2, (vocabulary: Vocabulary, key: string): boolean =>
-  O.exists(R.get(vocabulary.classes, key), (term) => term.tag === "Category")
-)
-
 /**
  * C14 (decision 12): a category parent is a class tagged category, named once; and a category is never a class's one
  * identity-bearing parent, since it supplies no identity criterion to inherit. A category parent that is no class at
@@ -904,7 +909,7 @@ const c14 = (vocabulary: Vocabulary): ReadonlyArray<Finding> =>
       ...O.match(localParentKey(term), {
         onNone: () => [],
         onSome: (parent) =>
-          isCategory(vocabulary, parent)
+          O.exists(R.get(vocabulary.classes, parent), (parentTerm) => parentTerm.tag === "Category")
             ? [finding("C14", "Class", key, `Its one parent ${parent} is a category, which supplies no identity.`)]
             : []
       })

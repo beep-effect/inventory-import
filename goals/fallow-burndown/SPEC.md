@@ -34,8 +34,11 @@ Product changes, production telemetry, and changes to package ownership fall out
       the cleanup scope, how exceptions are reviewed and what a pull request must pass.
 - [ ] Comparable `fallow dead-code` reports account for the selected findings. Each removed symbol has a trace and
       passing consumer checks. Each retained public or required symbol has its contract recorded.
-- [ ] Comparable `fallow dupes` reports show the clone groups removed. Traces and behavior tests cover each shared
-      implementation. The plan accounts for remaining groups under the agreed scope.
+- [ ] `fallow dupes` prints zero clone groups on merged main. Each traced exception is a reasoned entry under
+      `duplicates.ignore`, and traces and behavior tests cover each shared implementation.
+- [ ] A full `fallow similar-code` scan, with no phase partial, leaves no candidate open: each one is consolidated
+      or recorded as reviewed with its reason.
+- [ ] A pull request that adds a clone group or an unreviewed similar-code candidate fails its checks.
 - [ ] `fallow health --complexity` at the agreed limits accounts for every in-scope exceedance of either maximum.
       Focused behavior tests pass for refactored functions.
 - [ ] `fallow health --coverage <path>` records which high-CRAP functions received measured scores, which scores fell
@@ -53,4 +56,9 @@ Benjamin chose maxima of [7 cyclomatic and 10 cognitive per function](../../expl
 The [cleanup scope](../../explorations/fallow/decisions/2026-12-04-fallow-confirmed-issues.md) includes all confirmed issues across apps, packages, tooling and tests. Each exception requires case-specific evidence.
 The [CRAP proof decision](../../explorations/fallow/decisions/2026-12-04-fallow-crap-proof.md) sets the review threshold at 30 and requires targeted coverage or a documented runtime gap with behavior proof.
 The [pull-request decision](../../explorations/fallow/decisions/2026-12-04-fallow-new-complexity-gate.md) gates new over-limit functions. Clone groups and CRAP stay advisory in the PR audit.
+Benjamin set duplication to [zero clone groups, with traced exceptions as ignores](../../explorations/fallow/decisions/2026-12-05-fallow-zero-clones-exceptions-as-ignores.md),
+[every similar-code candidate triaged until none is open](../../explorations/fallow/decisions/2026-12-05-fallow-similar-code-triaged-to-zero-open.md)
+and [one pull request for the duplication warnings only](../../explorations/fallow/decisions/2026-12-05-fallow-duplication-warnings-only.md).
+He then [gated new clones and new similar code](../../explorations/fallow/decisions/2026-12-05-fallow-gate-clones-and-similar-code.md),
+replacing the advisory treatment of clones.
 Benjamin [included newly introduced test functions](../../explorations/fallow/decisions/2026-12-05-fallow-test-functions.md) in the same gate after the native audit demoted a test callback at cyclomatic 8.

@@ -5,36 +5,19 @@
  * @packageDocumentation
  */
 
-import { index, sqliteTable, text } from "drizzle-orm/sqlite-core"
-
-import { date } from "@beep/d1/DrizzleColumn"
+import { index, sqliteTable } from "drizzle-orm/sqlite-core"
 
 import { user } from "./User.table.ts"
 import { authChecks } from "./internal/authChecks.ts"
+import { accountFields } from "./internal/authColumns.ts"
+import { d1ColumnKinds } from "./internal/d1ColumnKinds.ts"
 
 /**
  * `account`: one way a user signs in.
  *
  * @category models
  */
-export const account = sqliteTable(
-  "account",
-  {
-    id: text("id").primaryKey(),
-    accountId: text("accountId").notNull(),
-    providerId: text("providerId").notNull(),
-    userId: text("userId")
-      .notNull()
-      .references(() => user.id, { onDelete: "cascade" }),
-    accessToken: text("accessToken"),
-    refreshToken: text("refreshToken"),
-    idToken: text("idToken"),
-    accessTokenExpiresAt: date("accessTokenExpiresAt"),
-    refreshTokenExpiresAt: date("refreshTokenExpiresAt"),
-    scope: text("scope"),
-    password: text("password"),
-    createdAt: date("createdAt").notNull(),
-    updatedAt: date("updatedAt").notNull()
-  },
-  (t) => [...authChecks({ table: "account", columns: t }), index("account_userId_idx").on(t.userId)]
-)
+export const account = sqliteTable("account", accountFields({ kinds: d1ColumnKinds, user }), (t) => [
+  ...authChecks({ table: "account", columns: t }),
+  index("account_userId_idx").on(t.userId)
+])

@@ -23,6 +23,7 @@ import { itemsTable } from "../../DataTable.data.tsx"
 import { PropertyApiName } from "../../core/Identifier/Identifier.model.ts"
 import type { State as CellState } from "../../primitives/CellEdit.state.ts"
 import { DraftReading, Intent, Message, SaveAnswer, State, initial, update } from "../../primitives/CellEdit.state.ts"
+import { saveAnswerOf } from "../../primitives/SaveAnswer.rules.ts"
 import type { HeldSamples } from "../../source/HeldItems.service.ts"
 import { HeldItems } from "../../source/HeldItems.service.ts"
 import type { HeldMeddle } from "../../source/HeldItems.write.ts"
@@ -33,8 +34,7 @@ import { SampleItems } from "../../source/SampleItems.service.ts"
 import type { CellEdit, LogNote, Revision } from "../../table/Edit.ts"
 import { CellAt, EditLog, EditProblem, EditValue, RecordKey, SentEdit, UndoRefused } from "../../table/Edit.ts"
 import { afterSent, forgetRow, sending, undoOf } from "../../table/EditLog.rules.ts"
-import type { TableWrite } from "../../table/TableWrite.ts"
-import { SaveRefused } from "../../table/TableWrite.ts"
+import type { SaveRefused, TableWrite } from "../../table/TableWrite.ts"
 
 /**
  * One write to the store: the row, the revision it wrote, whose it was, and the quantity it left.
@@ -135,20 +135,11 @@ const answerOf: {
   (result: Result.Result<ItemRow, SaveRefused<ItemRow>>): (row: RecordKey) => SaveAnswer
   (row: RecordKey, result: Result.Result<ItemRow, SaveRefused<ItemRow>>): SaveAnswer
 } = dual(2, (row: RecordKey, result: Result.Result<ItemRow, SaveRefused<ItemRow>>): SaveAnswer =>
-  Result.match(result, {
-    onSuccess: (saved) => SaveAnswer.cases.Saved.make({ saved: saved.revision }),
-    onFailure: SaveRefused.$match({
-      Invalid: ({ problem }) => SaveAnswer.cases.Refused.make({ refusal: "Invalid", problem }),
-      NotAllowed: ({ problem }) => SaveAnswer.cases.Refused.make({ refusal: "NotAllowed", problem }),
-      Unavailable: ({ problem }) => SaveAnswer.cases.Refused.make({ refusal: "Unavailable", problem }),
-      Gone: () =>
-        SaveAnswer.cases.Refused.make({
-          refusal: "Gone",
-          problem: EditProblem.make({ property: quantityOnHand, words: `${row} is not there any more.` })
-        }),
-      ChangedMeanwhile: ({ stored, revision }) =>
-        SaveAnswer.cases.ChangedMeanwhile.make({ stored: whole(stored.quantityOnHand), revision })
-    })
+  saveAnswerOf({
+    result,
+    revisionOf: (saved) => saved.revision,
+    gone: () => EditProblem.make({ property: quantityOnHand, words: `${row} is not there any more.` }),
+    storedOf: (stored) => whole(stored.quantityOnHand)
   })
 )
 

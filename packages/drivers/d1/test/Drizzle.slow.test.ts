@@ -32,6 +32,7 @@ import { D1CheckRefused, D1Error, D1TooManyValues, DrizzleAnswerRefused } from "
 import { D1Test, D1TestOptions } from "@beep/d1/D1Test"
 import { Drizzle } from "@beep/d1/Drizzle"
 
+import { reasonsOf } from "./fixtures/Causes.ts"
 import { Checked, CheckedInput, checked } from "./fixtures/Checked.ts"
 
 const Database = D1Test.layer(
@@ -84,12 +85,6 @@ const refusedBy = (parts: Omit<CheckParts.Encoded, "table">): D1CheckRefused =>
 /** What an Effect that must not succeed ended with: its Cause. A success fails the test with what it answered. */
 const causeOf = <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<Cause.Cause<E>, A, R> =>
   effect.pipe(Effect.sandbox, Effect.flip)
-
-/** The defects and the failures a Cause holds, in order. */
-const reasonsOf = <E>(cause: Cause.Cause<E>) => ({
-  defects: A.map(A.filter(cause.reasons, Cause.isDieReason), (reason) => reason.defect),
-  failures: A.map(A.filter(cause.reasons, Cause.isFailReason), (reason) => reason.error)
-})
 
 /** A value no message may carry: what a test binds to the column a check refuses. */
 const secret = "secret-value-7731"

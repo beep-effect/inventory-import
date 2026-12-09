@@ -37,7 +37,8 @@ import {
   nodes,
   preorder,
   syntaxNodeTypes,
-  stringField as textAt
+  stringField as textAt,
+  unwrapped
 } from "./tryCode.ts"
 
 /**
@@ -145,18 +146,6 @@ const isString = (node: Node): boolean => node.type === syntaxNodeTypes.Literal 
 const stringOf = (node: Node): O.Option<string> =>
   node.type === syntaxNodeTypes.Literal ? O.liftPredicate(node["value"], P.isString) : O.none()
 
-const wrappers = ["ParenthesizedExpression", "TSAsExpression", "TSSatisfiesExpression", "TSNonNullExpression"]
-
-/** An expression without the brackets, `as`, `satisfies` and `!` around it. */
-const bare = (node: Node): Node => {
-  let inner = node
-  for (let next = nodeAt(inner, "expression"); A.contains(wrappers, inner.type) && O.isSome(next);) {
-    inner = next.value
-    next = nodeAt(inner, "expression")
-  }
-  return inner
-}
-
 /** What a name stands for in the file, when it is a constant there. */
 type Lookup = (name: string) => O.Option<Node>
 const noLookup: Lookup = () => O.none()
@@ -185,7 +174,7 @@ const textsOf: {
     written: Node,
     { lookup = noLookup, depth = 0 }: { readonly lookup?: Lookup; readonly depth?: number }
   ): ReadonlyArray<string> => {
-    const node = bare(written)
+    const node = unwrapped(written)
     const of = (key: string): ReadonlyArray<string> =>
       O.match(nodeAt(node, key), {
         onNone: () => [],
@@ -501,7 +490,7 @@ export const readOntologyTerms = (input: { readonly file: string; readonly sourc
         )
         const init = nodeAt(declarator, "init")
         return O.isSome(name) && name.value !== "__proto__" && O.isSome(init)
-          ? O.some([name.value, bare(init.value)] as const)
+          ? O.some([name.value, unwrapped(init.value)] as const)
           : O.none()
       })
     )
@@ -550,9 +539,9 @@ export const readOntologyTerms = (input: { readonly file: string; readonly sourc
           ? O.match(nodeAt(property, "argument"), {
               onNone: () => [],
               onSome: (inner) =>
-                bare(inner).type === "ObjectExpression"
-                  ? handKeysOf(bare(inner), how, { lookup: lookup })
-                  : keysBehind(bare(inner), how, [...seen, name.value])
+                unwrapped(inner).type === "ObjectExpression"
+                  ? handKeysOf(unwrapped(inner), how, { lookup: lookup })
+                  : keysBehind(unwrapped(inner), how, [...seen, name.value])
             })
           : []
       )
@@ -625,7 +614,9 @@ export const readOntologyTerms = (input: { readonly file: string; readonly sourc
     if (node.type !== "VariableDeclarator") return
     const pattern = O.filter(nodeAt(node, "id"), (id) => id.type === "ObjectPattern")
     const from = nodeAt(node, "init").pipe(
-      O.flatMap((init) => (bare(init).type === syntaxNodeTypes.Identifier ? textAt(bare(init), "name") : O.none())),
+      O.flatMap((init) =>
+        unwrapped(init).type === syntaxNodeTypes.Identifier ? textAt(unwrapped(init), "name") : O.none()
+      ),
       O.flatMap((name) => R.get(namespaces, name))
     )
     if (O.isNone(pattern) || O.isNone(from)) return
@@ -656,12 +647,12 @@ export const readOntologyTerms = (input: { readonly file: string; readonly sourc
         : []
       : node.type === "ClassDeclaration" || node.type === "ClassExpression"
         ? nodeAt(node, "superClass").pipe(
-            O.map(bare),
+            O.map(unwrapped),
             O.match({
               onNone: () => [],
               onSome: (parent) =>
                 parent.type === "CallExpression" &&
-                O.exists(nodeAt(parent, "callee"), (callee) => bare(callee).type === "CallExpression")
+                O.exists(nodeAt(parent, "callee"), (callee) => unwrapped(callee).type === "CallExpression")
                   ? A.map(nodes(parent["arguments"]), (given) => [AnnotationMode.Enum.FactorySecond, given] as const)
                   : []
             })
@@ -672,7 +663,7 @@ export const readOntologyTerms = (input: { readonly file: string; readonly sourc
 
   function* namedAnnotations(node: Node): Generator<ReadFinding> {
     for (const [how, written] of annotationsAt(node)) {
-      const given = bare(written)
+      const given = unwrapped(written)
       MutableHashSet.add(annotationTargets(how), given.start)
       // An annotation given a constant by its name is given that constant's object.
       for (const key of keysBehind(given, how, [])) yield Finding.HandKey({ value: { line: lineOf(given.start), key } })
@@ -692,7 +683,7 @@ export const readOntologyTerms = (input: { readonly file: string; readonly sourc
     readonly how: Annotating
   }): Generator<ReadFinding> {
     if (spread.type !== "SpreadElement") return
-    const argument = O.map(nodeAt(spread, "argument"), bare)
+    const argument = O.map(nodeAt(spread, "argument"), unwrapped)
     if (O.isNone(argument)) return
     const object = argument.value
     if (object.type === "ObjectExpression") MutableHashSet.add(annotationTargets(how), object.start)

@@ -5,12 +5,9 @@
  */
 
 import { desc, sql } from "drizzle-orm"
-import { check, foreignKey, index, integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core"
+import { check, index, integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core"
 
-import { organization } from "@inventory/access-host/Organization.table"
-
-import { importBatch } from "./ImportBatch.table.ts"
-import { importDraft } from "./ImportDraft.table.ts"
+import { batchLinks } from "./internal/batchLinks.ts"
 import { catalogChecks } from "./internal/catalogChecks.ts"
 
 /**
@@ -42,15 +39,7 @@ export const importChange = sqliteTable(
   (t) => [
     ...catalogChecks({ table: "importChange", columns: t }),
     primaryKey({ columns: [t.organizationId, t.batchId, t.rowNumber, t.part, t.field] }),
-    foreignKey({
-      columns: [t.organizationId, t.batchId],
-      foreignColumns: [importBatch.organizationId, importBatch.id]
-    }),
-    foreignKey({
-      columns: [t.organizationId, t.importId],
-      foreignColumns: [importDraft.organizationId, importDraft.id]
-    }),
-    foreignKey({ columns: [t.organizationId], foreignColumns: [organization.id] }),
+    ...batchLinks(t),
     index("importChange_import").on(t.organizationId, t.importId),
     index("importChange_org").on(t.organizationId, desc(t.createdAt)),
     check("importChange_source_known", sql`${t.source} IN ('Rule', 'Model', 'Person')`),

@@ -5,7 +5,6 @@
  * @packageDocumentation
  */
 
-import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as S from "effect/Schema"
@@ -19,11 +18,11 @@ import { Session } from "../../Actor/Session.middleware.ts"
 import { NotPermitted } from "../../Import/Import.rejection.ts"
 import { $I } from "../../internal/identity.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
-import { ItemNotFound } from "../Item.rejection.ts"
+import { ItemNotFound, openItem } from "../Item.rejection.ts"
 import * as ItemState from "../Item.state.ts"
+import { replyOf } from "../ItemReply.rules.ts"
 import { ConfirmKey, Fields, OrganizationKey, SkuKey, SourcePart, SourceRow, Version } from "../ItemText.schema.ts"
 import * as ItemCreated from "../events/ItemCreated.event.ts"
-import type { ItemEvent } from "../events/ItemEvent.union.ts"
 
 /**
  * Whether the create made the item, or one was stored already
@@ -153,10 +152,7 @@ export const decide: {
     s: ItemState.State,
     cmd: Command
   ): Effect.fn.Return<ReadonlyArray<ItemCreated.Event>, NotPermitted | ItemNotFound, CurrentActor> {
-    const actor = yield* CurrentActor
-    if (actor.role === "viewer") return yield* NotPermitted.make({ required: "editor" })
-    if (actor.organizationId !== cmd.organizationId) return yield* ItemNotFound.make({})
-    if (!ItemState.guards.Absent(s) && actor.organizationId !== s.organizationId) return yield* ItemNotFound.make({})
+    const actor = yield* openItem({ state: s, organizationId: cmd.organizationId })
     // A second import of the same file adds nothing.
     if (ItemState.guards.Stored(s)) return []
     return [
@@ -177,41 +173,18 @@ export const decide: {
 /**
  * What the create answers, from what it recorded: `Created`, or `AlreadyThere` when it recorded nothing.
  *
+ * **Example** (Report an existing item when no create was recorded)
+ *
+ * ```ts
+ * import * as ItemState from "@inventory/catalog-domain/Item/Item.state"
+ * import { reply } from "@inventory/catalog-domain/Item/commands/CreateItem.command"
+ *
+ * const before = ItemState.Stored.make({ organizationId: "org-1", createdBy: "ana", fields: '{"sku":"BOLT"}', version: "v1" })
+ * const after = reply(before, [])
+ *
+ * after.outcome // => "AlreadyThere"
+ * ```
+ *
  * @category getters
  */
-export const reply: {
-  /**
-   * Data-last. Set the other arguments before supplying the input.
-   *
-   * **Example** (Report an existing item when no create was recorded)
-   *
-   * ```ts
-   * import * as ItemState from "@inventory/catalog-domain/Item/Item.state"
-   * import { reply } from "@inventory/catalog-domain/Item/commands/CreateItem.command"
-   *
-   * const before = ItemState.Stored.make({ organizationId: "org-1", createdBy: "ana", fields: '{"sku":"BOLT"}', version: "v1" })
-   * const after = reply([])(before)
-   *
-   * after.outcome // => "AlreadyThere"
-   * ```
-   */
-  (events: ReadonlyArray<ItemEvent>): (s: ItemState.State) => { readonly outcome: Outcome }
-  /**
-   * Data-first. Pass the input before the other arguments.
-   *
-   * **Example** (Report an existing item when no create was recorded)
-   *
-   * ```ts
-   * import * as ItemState from "@inventory/catalog-domain/Item/Item.state"
-   * import { reply } from "@inventory/catalog-domain/Item/commands/CreateItem.command"
-   *
-   * const before = ItemState.Stored.make({ organizationId: "org-1", createdBy: "ana", fields: '{"sku":"BOLT"}', version: "v1" })
-   * const after = reply(before, [])
-   *
-   * after.outcome // => "AlreadyThere"
-   * ```
-   */
-  (s: ItemState.State, events: ReadonlyArray<ItemEvent>): { readonly outcome: Outcome }
-} = dual(2, (_: ItemState.State, events: ReadonlyArray<ItemEvent>): { readonly outcome: Outcome } => ({
-  outcome: A.isReadonlyArrayNonEmpty(events) ? "Created" : "AlreadyThere"
-}))
+export const reply = replyOf<Outcome>({ recorded: "Created", kept: "AlreadyThere" })

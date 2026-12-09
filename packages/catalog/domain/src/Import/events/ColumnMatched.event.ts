@@ -5,7 +5,6 @@
  */
 
 import * as Effect from "effect/Effect"
-import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 
@@ -67,45 +66,6 @@ export class Event extends Domain.Event(
  *
  * @category combinators
  */
-export const evolve: {
-  /**
-   * Data-last. Set the other arguments before supplying the input.
-   *
-   * **Example** (Record a new column matching)
-   *
-   * ```ts
-   * import { Event, evolve } from "@inventory/catalog-domain/Import/events/ColumnMatched.event"
-   * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
-   *
-   * const before = ImportState.Open.make({ organizationId: "org-1", rows: 2, columns: "{}" })
-   * const event = Event.make({change: 3, matching: 1, columns: '{"sku":0}', by: "ana"})
-   * const after = evolve(event)(before)
-   *
-   * ImportState.guards.Open(after) && after.matching // => 1
-   * ImportState.guards.Open(after) && after.changes // => 3
-   * ```
-   */
-  (e: Event): (s: ImportState.State) => ImportState.State
-  /**
-   * Data-first. Pass the input before the other arguments.
-   *
-   * **Example** (Record a new column matching)
-   *
-   * ```ts
-   * import { Event, evolve } from "@inventory/catalog-domain/Import/events/ColumnMatched.event"
-   * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
-   *
-   * const before = ImportState.Open.make({ organizationId: "org-1", rows: 2, columns: "{}" })
-   * const event = Event.make({change: 3, matching: 1, columns: '{"sku":0}', by: "ana"})
-   * const after = evolve(before, event)
-   *
-   * ImportState.guards.Open(after) && after.matching // => 1
-   * ImportState.guards.Open(after) && after.changes // => 3
-   * ```
-   */
-  (s: ImportState.State, e: Event): ImportState.State
-} = dual(2, (s: ImportState.State, e: Event): ImportState.State =>
-  ImportState.guards.Open(s)
-    ? ImportState.Open.make(Struct.assign(s, { changes: e.change, matching: e.matching, columns: e.columns }))
-    : s
+export const evolve = ImportState.whileOpen((s, e: Event): ImportState.State =>
+  ImportState.Open.make(Struct.assign(s, { changes: e.change, matching: e.matching, columns: e.columns }))
 )
