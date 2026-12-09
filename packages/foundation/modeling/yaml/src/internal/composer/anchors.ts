@@ -56,8 +56,8 @@ export function checkAnchorOnAlias(
       RawDiagnostic.make({
         code: "UnexpectedToken",
         message: `Tag ${pendingMeta.tag} cannot be applied to alias *${getAliasName(cst, state.text)}`,
-        offset: pendingMeta.tagSpan?.offset ?? cst.offset,
-        length: pendingMeta.tagSpan?.length ?? cst.length
+        offset: P.isUndefined(pendingMeta.tagSpan) ? cst.offset : pendingMeta.tagSpan.offset,
+        length: P.isUndefined(pendingMeta.tagSpan) ? cst.length : pendingMeta.tagSpan.length
       })
     )
   }

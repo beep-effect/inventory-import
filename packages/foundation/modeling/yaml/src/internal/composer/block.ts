@@ -185,7 +185,7 @@ const composeBlockMapInner: {
     if (state.options.uniqueKeys) checkDuplicateKeys(pairs, state)
     checkMultilineImplicitKeys(pairs, state)
 
-    const offset = externalFirstKey?.offset ?? blockMapCst.offset
+    const offset = P.isUndefined(externalFirstKey) ? blockMapCst.offset : externalFirstKey.offset
     const end = trimDisownedTrailingComments(
       state.text,
       offset,
@@ -632,8 +632,8 @@ const makeBlockMapScan: {
     sawNewlineSincePending: false,
     afterValueSep: false,
     lastValueSepOffset: -1,
-    lastKeyColumn: externalKeyColumn ?? -1,
-    lastKeyOffset: externalKeyOffset ?? -1,
+    lastKeyColumn: P.isUndefined(externalKeyColumn) ? -1 : externalKeyColumn,
+    lastKeyOffset: P.isUndefined(externalKeyOffset) ? -1 : externalKeyOffset,
     hasExternalKeyColumn: P.isNotUndefined(externalKeyColumn),
     pendingExplicitKeyCol: -1
   })
@@ -1455,7 +1455,7 @@ const recordPairEnd: {
   (valNode: YamlNode | null, fallbackEnd: number): (build: PairBuild) => void
 } = dual(3, (build: PairBuild, valNode: YamlNode | null, fallbackEnd: number): void => {
   build.lastEnd = P.isNotNull(valNode) ? nodeEnd(valNode) : fallbackEnd
-  build.lastNode = valNode ?? undefined
+  build.lastNode = P.isNull(valNode) ? undefined : valNode
 })
 
 const pushValuelessPair: {
@@ -1554,7 +1554,7 @@ const completeKeyedPair: {
     separator: SemanticValueSep
   ): void => {
     const sepOffset = separator.offset
-    const key = keyNode ?? nullScalarAt(0)
+    const key = P.isUndefined(keyNode) ? nullScalarAt(0) : keyNode
     const valueResult =
       separator.closed === true ? null : consumeValueNode(build.items, build.index, build.text, sepOffset)
     if (P.isNull(valueResult)) {
@@ -1585,7 +1585,7 @@ const buildKeyedPair: {
   (item: SemanticKey | SemanticNode): (build: PairBuild) => void
 } = dual(2, (build: PairBuild, item: SemanticKey | SemanticNode): void => {
   build.index++
-  const keyNode = item.node ?? takeExplicitKeyNode(build)
+  const keyNode = P.isUndefined(item.node) ? takeExplicitKeyNode(build) : item.node
   if (P.isNotUndefined(keyNode)) noteContentColumn(build, keyNode.offset)
   const pendingFields = takePairPendingFields(build, P.isNotUndefined(keyNode) ? keyNode.offset : -1)
   const pairTrailing = takeKeyComments(build)
@@ -1598,7 +1598,7 @@ const buildKeyedPair: {
   build.pairs.push(
     finishPair(
       YamlPair.make({
-        key: keyNode ?? nullScalarAt(0),
+        key: P.isUndefined(keyNode) ? nullScalarAt(0) : keyNode,
         value: null
       }),
       pendingFields,
@@ -1891,10 +1891,9 @@ export const keyIdentity: {
     Match.when(P.isBigInt, (value) => `i:${value.toString()}`),
     Match.when(P.isNumber, (value) => {
       const raw = trimmed(Str.slice(key.offset, key.offset + key.length)(text))
-      const tag = key.tag ?? ""
-      const tagKind = Str.includes("float")(tag)
+      const tagKind = O.exists(O.fromUndefinedOr(key.tag), Str.includes("float"))
         ? O.some("float" as const)
-        : Str.includes("int")(tag)
+        : O.exists(O.fromUndefinedOr(key.tag), Str.includes("int"))
           ? O.some("int" as const)
           : O.none<"int" | "float">()
       const kind = O.orElse(tagKind, () => classifyPlainNumeric(raw))

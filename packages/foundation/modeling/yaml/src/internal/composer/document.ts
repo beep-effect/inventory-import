@@ -5,8 +5,9 @@
  */
 
 import * as A from "effect/Array"
-import { constant, dual } from "effect/Function"
+import { dual } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
+import * as Num from "effect/Number"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
@@ -233,8 +234,9 @@ const reportFirstControlCharacter: {
   const spanEnd = Math.min(cst.offset + cst.length, state.text.length)
   for (let ci = cst.offset; ci < spanEnd; ci++) {
     const ch = Str.slice(ci, ci + 1)(state.text)
-    if (unescapedNonPrintableC0.test(ch)) {
-      const cc = O.getOrElse(constant(0))(Str.charCodeAt(0)(ch))
+    const control = O.filter(Str.charCodeAt(0)(ch), () => unescapedNonPrintableC0.test(ch))
+    if (O.isSome(control)) {
+      const cc = control.value
       state.errors.push(
         RawDiagnostic.make({
           code: "UnexpectedCharacter",
@@ -849,13 +851,15 @@ const directiveParameterError: {
     : "%YAML version must contain decimal major and minor numbers"
 })
 
+/** Where a directive's comment starts, none when it carries no comment past its first character. */
 const directiveCommentIndex: {
-  (directiveName: string, src: string): number
-  (src: string): (directiveName: string) => number
-} = dual(2, (directiveName: string, src: string): number =>
-  directiveName === "%TAG"
-    ? O.getOrElse(constant(-1))(Str.search(/[ \t]#/)(src)) + 1
-    : O.getOrElse(constant(-1))(Str.indexOf("#")(src))
+  (directiveName: string, src: string): O.Option<number>
+  (src: string): (directiveName: string) => O.Option<number>
+} = dual(2, (directiveName: string, src: string): O.Option<number> =>
+  O.filter(
+    directiveName === "%TAG" ? O.map(Str.search(/[ \t]#/)(src), Num.increment) : Str.indexOf("#")(src),
+    (at) => at > 0
+  )
 )
 
 const validateDirectiveSyntax: {
@@ -866,11 +870,11 @@ const validateDirectiveSyntax: {
   const directiveName = /^\S*/.exec(src)?.[0]
   if (directiveName !== "%YAML" && directiveName !== "%TAG") return
   const hashIdx = directiveCommentIndex(directiveName, src)
-  if (hashIdx > 0 && src[hashIdx - 1] !== " " && src[hashIdx - 1] !== "\t") {
+  if (O.exists(hashIdx, (at) => src[at - 1] !== " " && src[at - 1] !== "\t")) {
     pushInvalidDirective(state, child, "Comment in directive requires preceding whitespace")
     return
   }
-  const withoutComment = hashIdx > 0 ? trimmedEnd(Str.slice(0, hashIdx)(src)) : src
+  const withoutComment = O.match(hashIdx, { onNone: () => src, onSome: (at) => trimmedEnd(Str.slice(0, at)(src)) })
   const params = Str.split(/\s+/)(Str.slice(1)(withoutComment)).slice(1)
   const message = directiveParameterError(directiveName, params)
   if (P.isNotUndefined(message)) pushInvalidDirective(state, child, message)
@@ -1101,7 +1105,7 @@ const decorateDocumentSourceMultiline: {
   (doc: RawYamlDocument, text: string): RawYamlDocument
   (text: string): (doc: RawYamlDocument) => RawYamlDocument
 } = dual(2, (doc: RawYamlDocument, text: string): RawYamlDocument => {
-  const decorated = decorateSourceMultiline(doc.contents ?? null, text)
+  const decorated = decorateSourceMultiline(doc.contents, text)
   if (decorated === doc.contents) return doc
   return RawYamlDocument.make({
     contents: decorated,

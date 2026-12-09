@@ -11,6 +11,7 @@ import * as MutableHashSet from "effect/MutableHashSet"
 import * as Num from "effect/Number"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 
 import * as O from "@beep/utils/Option"
 
@@ -352,7 +353,7 @@ export const reportUnexpectedContent: {
   state.errors.push(
     RawDiagnostic.make({
       code: "UnexpectedToken",
-      message: `Unexpected content: ${trimmed(child.source) || "(empty)"}`,
+      message: `Unexpected content: ${Str.isEmpty(trimmed(child.source)) ? "(empty)" : trimmed(child.source)}`,
       offset: child.offset,
       length: child.length
     })
