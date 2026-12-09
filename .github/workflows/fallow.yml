@@ -11,7 +11,9 @@ name: Fallow
 # discovery runs over the repository (decision 6). Both keep their JSON as an artifact and never fail. On a pull
 # request, similar-code discovery is a gate (decision 2026-12-05-fallow-gate-clones-and-similar-code): the job
 # `similar-code-review` fails on any candidate of a changed function with no verdict in
-# .fallow-similar-code-verdicts.json, and warns of a discovery fallow left partial at its fixed limits. It is a required
+# .fallow-similar-code-verdicts.json and on functions its discovery left without a vector after three runs (decision
+# 2026-12-09-a-similar-code-scan-that-leaves-functions-without-a-vector-fails), and warns of a discovery fallow left
+# partial at its other fixed limits. It is a required
 # check on main (decision 2026-12-08-fallow-similar-code-review-is-required), so it runs in the merge queue's groups
 # too, against the group's base, where nothing else in this workflow runs. The fallow version is the one the root's
 # catalog pins, for the Action and for `bunx` alike. Telemetry is off everywhere.
@@ -117,7 +119,7 @@ jobs:
     name: Fallow similar code review
     if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
         with:
@@ -155,7 +157,10 @@ jobs:
           path: ~/.cache/fallow/similar-code/models
           key: fallow-similar-code-model-${{ hashFiles('bun.lock') }}
       # fallow's vectors of each function, keyed by its source, kept between runs: a function the base already had
-      # reuses its vector, so only the changed ones go through the model.
+      # reuses its vector, so only the changed ones go through the model. A pull request's cache is seen by that pull
+      # request alone, so the nightly job keeps one on main that every pull request restores by the prefix. fallow stops
+      # embedding at 15 minutes; `ci similar-code-scan` runs the discovery again from the cache while functions were
+      # left without a vector, so what the job finds does not depend on how warm the cache was.
       - uses: actions/cache/restore@v6
         if: ${{ steps.profile.outputs.run != 'false' }}
         id: vectors
@@ -165,7 +170,7 @@ jobs:
           restore-keys: fallow-similar-code-vectors-${{ hashFiles('bun.lock') }}-
       - name: Similar functions
         if: ${{ steps.profile.outputs.run != 'false' }}
-        run: bunx fallow similar-code --changed-since HEAD^1 --format json --quiet --output-file "$RUNNER_TEMP/similar-code.json"
+        run: bun run beep ci similar-code-scan HEAD^1 "$RUNNER_TEMP/similar-code.json"
       - uses: actions/cache/save@v6
         if: ${{ !cancelled() && steps.profile.outputs.run != 'false' && steps.vectors.outputs.cache-hit != 'true' }}
         with:
@@ -287,9 +292,20 @@ jobs:
         with:
           path: ~/.cache/fallow/similar-code/models
           key: fallow-similar-code-model-${{ hashFiles('bun.lock') }}
+      # The vectors every pull request restores: saved on main's ref, the one ref whose caches all pull requests see.
+      - uses: actions/cache/restore@v6
+        with:
+          path: ~/.cache/fallow/similar-code/vectors
+          key: fallow-similar-code-vectors-${{ hashFiles('bun.lock') }}-${{ github.sha }}
+          restore-keys: fallow-similar-code-vectors-${{ hashFiles('bun.lock') }}-
       - name: Similar functions
         continue-on-error: true
         run: bunx fallow similar-code --format json --quiet > "$RUNNER_TEMP/similar-code.json"
+      - uses: actions/cache/save@v6
+        if: ${{ !cancelled() }}
+        with:
+          path: ~/.cache/fallow/similar-code/vectors
+          key: fallow-similar-code-vectors-${{ hashFiles('bun.lock') }}-${{ github.sha }}-${{ github.run_id }}
       - uses: actions/upload-artifact@v7
         if: always()
         with:

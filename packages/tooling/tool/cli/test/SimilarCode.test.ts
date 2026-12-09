@@ -13,6 +13,7 @@ import {
   joinedFindings,
   partialFindings,
   similarCodeSentence,
+  unembedded,
   verdictsOf
 } from "../src/commands/Ci/SimilarCode.task.ts"
 import { json, printed } from "./support/tree.ts"
@@ -69,6 +70,25 @@ describe("ci similar-code", () => {
       skips: [{ phase: "extraction", reason: "below-minimum-lines", count: 4 }]
     })
     expect(partialFindings({ discovery: complete, file: "shard-1.json" })).toEqual([])
+  })
+
+  it("counts the functions a stopped run left without a vector, and no other skip", () => {
+    const stopped = discovery({
+      status: "partial",
+      phases: [{ phase: "embedding", status: "partial", processed: 5937, total: 6674 }],
+      skips: [
+        { phase: "extraction", reason: "unsupported-function", count: 66551 },
+        { phase: "embedding", reason: "provider-failure", count: 737 },
+        { phase: "embedding", reason: "timeout", count: 3 },
+        { phase: "embedding", reason: "token-truncation", count: 108 }
+      ]
+    })
+    expect(unembedded(stopped)).toBe(740)
+    const said = joinedFindings([partialFindings({ discovery: stopped, file: "similar.json" })])
+    assertTrue(render(similarCodeSentence)(said).failed)
+    expect(A.filter(said, SimilarCodeFinding.guards.Unembedded)).toEqual([
+      SimilarCodeFinding.cases.Unembedded.make({ file: "similar.json", count: 740 })
+    ])
   })
 
   it("warns, without failing, of each phase a partial discovery did not finish and the work it skipped", () => {
