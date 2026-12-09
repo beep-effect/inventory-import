@@ -150,6 +150,22 @@ A decision reaching outside its own packet may name a goal, a numbered step or a
   nightly full run backs every skip, the laws run before the heavy jobs start, and a law runs when the change
   touches what it reads. Graduated to the goal `check-selection` (2026-12-05), not yet begun.
 
+- [verification-ladder](verification-ladder/README.md): which of the techniques that turn agent judgment into
+  deterministic checks this repository holds and which it lacks, rung by rung (shape, static analysis, tests,
+  formal methods, runtime, the feedback loop, agent judgment). Opened on 2026-12-08. One report, checked by
+  sceptics, and ten decisions; three trials named: a Quint model of what Verify leaves out, Bombadil on the
+  import's screens, and a generated verify skill.
+
+- [builder-runtime](builder-runtime/README.md) (graduated): what an app builder runs on (actors on `effect/cluster`
+  or Durable Objects, durable workflows, sandboxes, git, state machines, one screen kit drawn by two renderers),
+  read before any domain is designed. One report, checked by sceptics, a brief and thirteen decisions. Graduated to
+  the goal `workflow-table` (2026-12-09), not yet begun; its brief orders three more.
+
+- [ui-sdk-migration](ui-sdk-migration/README.md): every shadcn component moved to ui-sdk in one pull request. Three
+  reports (the web's documentation, strategies and articles; ui-sdk's API and a map of each component; a census of
+  this repository and its lane cut) and twelve decisions. Graduated to the goal `ui-sdk-migration` (2026-12-09), not
+  yet begun.
+
 An exploration that has graduated stays here, with its research and its decisions: the goals link to them, and
 nothing is deleted (Benjamin, 2026-11-29). `rg '^status:' explorations/*/README.md` lists where each stands.
 

@@ -67,6 +67,9 @@ it.effect(
     const sealed = yield* sealRehearsalSnapshot(source, scope, snapshot)
     const reopened = yield* openRehearsalSnapshot(target, scope, sealed)
     expect(sealed).not.toContain("a private synthetic label")
+    // The envelope's own bytes, one character a byte: the ASCII label must not appear in them either.
+    const sealedBytes = Result.getOrThrow(Base64Url.decode(sealed))
+    expect(new TextDecoder("latin1").decode(sealedBytes)).not.toContain("a private synthetic label")
     expect(reopened).toStrictEqual(snapshot)
     expect(encodeRehearsalSnapshot(reopened)).toEqual(encodeRehearsalSnapshot(snapshot))
     const resealed = yield* sealRehearsalSnapshot(source, scope, snapshot)

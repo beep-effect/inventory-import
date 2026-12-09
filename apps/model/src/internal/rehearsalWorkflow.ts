@@ -125,6 +125,20 @@ const activeRun: {
   })
 )
 
+// A capture or restore reads no clock before its step: a Workflow replays `run()` after an interruption and returns
+// the step's saved result, which an expired clock would turn into a refusal. Work not yet done still stops at expiry,
+// since the object verifies its permit's window inside the step.
+const ownRun: {
+  (role: OperatorBindings["REHEARSAL_ROLE"], runId: string): (env: OperatorBindings) => boolean
+  (env: OperatorBindings, role: OperatorBindings["REHEARSAL_ROLE"], runId: string): boolean
+} = dual(
+  3,
+  (env: OperatorBindings, role: OperatorBindings["REHEARSAL_ROLE"], runId: string): boolean =>
+    env.REHEARSAL_ROLE === role &&
+    env.REHEARSAL_RUN_ID === runId &&
+    Number.isSafeInteger(Number(env.REHEARSAL_EXPIRES_AT))
+)
+
 const address: {
   (request: RehearsalScope): (env: OperatorBindings) => {
     readonly scope: RehearsalScope
@@ -174,7 +188,7 @@ export class CaptureStagingObject extends WorkflowEntrypoint<OperatorBindings, u
           const namespace = env[request.model]
           return { ids: A.map(request.names, (name) => namespace.idFromName(name).toString()) }
         }
-        if (!Capture.is(request) || !(yield* activeRun(env, "source", request.runId))) {
+        if (!Capture.is(request) || !ownRun(env, "source", request.runId)) {
           return yield* refused("Source operation requires a valid inventory request for the active run.")
         }
         const target = address(env, request)
@@ -216,7 +230,7 @@ export class RestoreStagingObject extends WorkflowEntrypoint<DestinationBindings
     const request = event.payload
     return Effect.runPromise(
       Effect.gen(function* () {
-        if (!Restore.is(request) || !(yield* activeRun(env, "destination", request.runId))) {
+        if (!Restore.is(request) || !ownRun(env, "destination", request.runId)) {
           return yield* refused("Restore requires a valid isolated operation for the active run.")
         }
         const target = address(env, request)
