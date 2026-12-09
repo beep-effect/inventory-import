@@ -7,7 +7,15 @@
   "type": "module",
   "sideEffects": [],
   "exports": {
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./Toml": "./src/Toml.ts",
+    "./TomlDateTime": "./src/TomlDateTime.schema.ts",
+    "./TomlDiagnostic": "./src/TomlDiagnostic.schema.ts",
+    "./TomlDocument": "./src/TomlDocument.schema.ts",
+    "./TomlEdit": "./src/TomlEdit.schema.ts",
+    "./TomlFormat": "./src/TomlFormat.ts",
+    "./TomlNode": "./src/TomlNode.schema.ts",
+    "./TomlVisitor": "./src/TomlVisitor.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.test.json",
@@ -21,11 +29,15 @@
   },
   "dependencies": {
     "@beep/identity": "workspace:*",
+    "@beep/schema": "workspace:*",
+    "@beep/utils": "workspace:*",
     "effect": "catalog:"
   },
   "devDependencies": {
+    "@beep/test-throw": "workspace:*",
     "@effect/vitest": "catalog:",
     "@types/node": "catalog:",
+    "smol-toml": "1.9.1",
     "vitest": "catalog:"
   },
   "beep": {

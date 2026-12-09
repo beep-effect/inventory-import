@@ -243,6 +243,11 @@ export const exemptions: ReadonlyArray<DefaultsExemption> = [
     why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
   },
   {
+    file: "packages/foundation/modeling/toml/src/internal/scanner.ts",
+    kinds: ["Fallback", "Absence", "Normalise"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
     file: "packages/foundation/modeling/jsonl/src/internal/utf8.ts",
     kinds: ["Fallback"],
     why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
