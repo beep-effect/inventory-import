@@ -271,9 +271,11 @@ export interface CiGitHubShape {
   readonly runsIn: (query: RunsQuery) => Effect.Effect<SpanListing, RepoError>
   /** A run's jobs, every page of a hundred, for its latest attempt, always read fresh. */
   readonly jobsOf: (run: RunRef) => Effect.Effect<ReadonlyArray<WorkflowJob>, RepoError>
+  /** How many completed runs of `ci.yml` GitHub says were made in a window: one call, a page of one run. */
+  readonly runsCount: (query: RunsQuery) => Effect.Effect<number, RepoError>
   /**
-   * An attempt's jobs, every page of a hundred, through the census's cache: the kept ones when there are, else read
-   * and kept once every job has ended.
+   * The jobs of an attempt of a completed run, every page of a hundred, through the census's cache: the kept ones
+   * when there are, else read and kept.
    */
   readonly attemptJobs: (attempt: AttemptRef) => Effect.Effect<ReadonlyArray<WorkflowJob>, RepoError>
   /** The account's core quota, from `gh api rate_limit`, which costs no call of it. */
@@ -361,6 +363,20 @@ class RateLimitOnWire extends S.Opaque<RateLimitOnWire, { readonly brand: unique
  * since an older `gh` (2.46 on one of the machines) does not have it.
  */
 const pageLines = (said: string): ReadonlyArray<string> => pipe(said, Str.split("\n"), A.filter(Str.isNonEmpty))
+
+/** `gh api`'s arguments for a page of the completed runs of `ci.yml` made in a window. */
+const completedRunsArgs = (asked: { readonly query: RunsQuery; readonly perPage: number }): ReadonlyArray<string> => [
+  "api",
+  "-X",
+  "GET",
+  `repos/${asked.query.repository}/actions/workflows/ci.yml/runs`,
+  "-f",
+  `created=${spanQuery(asked.query.span)}`,
+  "-f",
+  "status=completed",
+  "-f",
+  `per_page=${asked.perPage}`
+]
 
 /** The document that sets a comment's body. */
 class CommentDocument extends S.Opaque<CommentDocument, { readonly brand: unique symbol }>()(
@@ -585,21 +601,7 @@ const CiGitHubOverCache: Layer.Layer<CiGitHub, never, Repo | CensusCache> = Laye
       const step = `Listing the completed runs of ci.yml made ${spanQuery(query.span)}`
       const said = yield* gh({
         step,
-        args: [
-          "api",
-          "-X",
-          "GET",
-          `repos/${query.repository}/actions/workflows/ci.yml/runs`,
-          "-f",
-          `created=${spanQuery(query.span)}`,
-          "-f",
-          "status=completed",
-          "-f",
-          "per_page=100",
-          "--paginate",
-          "--jq",
-          "tojson"
-        ],
+        args: A.appendAll(completedRunsArgs({ query, perPage: 100 }), ["--paginate", "--jq", "tojson"]),
         stdin: ""
       })
       const pages = yield* Effect.forEach(
@@ -612,6 +614,19 @@ const CiGitHubOverCache: Layer.Layer<CiGitHub, never, Repo | CensusCache> = Laye
         total: A.reduce(pages, 0, (most, page) => Math.max(most, page.total_count)),
         runs: A.flatMap(pages, (page) => page.workflow_runs)
       })
+    })
+
+    const runsCount: CiGitHubShape["runsCount"] = Effect.fn("CiGitHub.runsCount")(function* (
+      query: RunsQuery
+    ): Effect.fn.Return<number, RepoError> {
+      const step = `Counting the completed runs of ci.yml made ${spanQuery(query.span)}`
+      const said = yield* gh({
+        step,
+        args: A.appendAll(completedRunsArgs({ query, perPage: 1 }), ["--jq", "tojson"]),
+        stdin: ""
+      })
+      const page = yield* RunsPage.FromJson.decodeEffect(said).pipe(Effect.mapError(RepoError.fromGhCodecError(step)))
+      return page.total_count
     })
 
     const jobsOf: CiGitHubShape["jobsOf"] = Effect.fn("CiGitHub.jobsOf")(function* (
@@ -658,6 +673,7 @@ const CiGitHubOverCache: Layer.Layer<CiGitHub, never, Repo | CensusCache> = Laye
       openIssue,
       repository,
       runsIn,
+      runsCount,
       jobsOf,
       attemptJobs,
       coreQuota

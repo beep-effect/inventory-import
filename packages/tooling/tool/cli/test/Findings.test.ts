@@ -450,11 +450,11 @@ members<MisusedSpreadFinding>("laws misused-spread", MisusedSpreadFinding, Misus
 members<TypedLintFinding>("laws typed-lint", TypedLintFinding, TypedLintFinding.typedLintSentence, {
   Clean: [
     TypedLintFinding.cases.Clean.make({}),
-    "out: typed-lint:check OK  typescript/no-base-to-string found nothing (.agents/ is not read)"
+    "out: typed-lint:check OK  typescript/no-base-to-string, typescript/no-useless-default-assignment, typescript/no-implied-eval found nothing (.agents/ is not read; packages/tooling/tool/app-map/test/Shapes.test.ts is not read for typescript/no-implied-eval)"
   ],
   Refused: [
     TypedLintFinding.cases.Refused.make({}),
-    "err: typed-lint:check FAIL  a typed lint rule found a site. Fix the code, never turn the rule off: a value is written by its own text, a field of it or JSON.stringify, never as [object Object]:"
+    "err: typed-lint:check FAIL  a typed lint rule found a site. Fix the code, never turn the rule off: a value is written by its own text, a field of it or JSON.stringify, never as [object Object]; a default is given only where a value can be missing; no code is run from text:"
   ],
   At: [
     TypedLintFinding.cases.At.make({

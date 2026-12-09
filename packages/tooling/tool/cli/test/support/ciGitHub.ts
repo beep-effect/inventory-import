@@ -31,9 +31,9 @@ const plentyLeft = CoreQuota.make({ limit: 5000, remaining: 5000, resetsAt: at("
 const dies = (name: string) => () => Effect.die(Unexpected.make({ message: `${name} was not expected` }))
 
 /**
- * A GitHub for the `ci` steps that answers only what the test gives it, with plenty of its quota left. A write the
- * test gives no answer for is handed to `kept` as a line, when the test keeps writes, and dies otherwise; so does any
- * read it gives none for.
+ * A GitHub for the `ci` steps that answers only what the test gives it, with plenty of its quota left and a count
+ * of no runs in any window. A write the test gives no answer for is handed to `kept` as a line, when the test keeps
+ * writes, and dies otherwise; so does any read it gives none for.
  */
 export const ciGitHubStandIn = (input: {
   readonly given: Partial<CiGitHubShape>
@@ -71,6 +71,7 @@ export const ciGitHubStandIn = (input: {
   )
   const repository: CiGitHubShape["repository"] = answer("repository")(dies("repository")())
   const runsIn: CiGitHubShape["runsIn"] = answer("runsIn")(dies("runsIn"))
+  const runsCount: CiGitHubShape["runsCount"] = answer("runsCount")(() => Effect.succeed(0))
   const jobsOf: CiGitHubShape["jobsOf"] = answer("jobsOf")(dies("jobsOf"))
   const attemptJobs: CiGitHubShape["attemptJobs"] = answer("attemptJobs")(dies("attemptJobs"))
   const coreQuota: CiGitHubShape["coreQuota"] = answer("coreQuota")(Effect.succeed(plentyLeft))
@@ -85,6 +86,7 @@ export const ciGitHubStandIn = (input: {
     openIssue,
     repository,
     runsIn,
+    runsCount,
     jobsOf,
     attemptJobs,
     coreQuota

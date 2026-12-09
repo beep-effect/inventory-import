@@ -446,7 +446,7 @@ describe("the census program, against stand-in GitHubs", () => {
       expect(
         O.map(take.census, (found) => [found.runsRead, found.earlierAttemptsUnread, found.otherEvents.runs])
       ).toEqual(O.some([10, 1, 5]))
-      expect([take.read.made, take.read.plan.left]).toEqual([11, 0])
+      expect([take.read.made, take.read.plan.left]).toEqual([12, 0])
     })
   )
 
@@ -470,8 +470,8 @@ describe("the census program, against stand-in GitHubs", () => {
       const readIds = yield* Ref.get(read)
       const asked = yield* Ref.get(askedSince)
       assertNone(take.census)
-      expect(readIds.length).toBe(2)
-      expect([take.read.plan.reads, take.read.plan.left]).toEqual([2, 8])
+      expect(readIds.length).toBe(1)
+      expect([take.read.plan.reads, take.read.plan.left]).toEqual([1, 9])
       expect(asked).toBe(0)
     })
   )

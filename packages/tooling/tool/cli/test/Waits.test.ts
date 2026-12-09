@@ -6,13 +6,16 @@
  * @packageDocumentation
  */
 
-import { describe, expect, it } from "@effect/vitest"
+import * as NodeServices from "@effect/platform-node/NodeServices"
+import { describe, expect, it, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
+import * as Digest from "effect/crypto/Digest"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
@@ -22,8 +25,12 @@ import type { WaitsException } from "../src/commands/Laws/Waits.check.ts"
 import { waits, waitsExceptions, waitsLedger, waitsSentence } from "../src/commands/Laws/Waits.check.ts"
 import { foundIn } from "../src/commands/Laws/internal/budget.ts"
 import { readWaits } from "../src/commands/Laws/internal/waitsCode.ts"
+import { exceptedWaitSources } from "./support/rootSources.ts"
 import type { Tree } from "./support/tree.ts"
 import { inTree, json, onMain, printed } from "./support/tree.ts"
+
+// The repository itself, for the test that reads the excepted files.
+const realCheckout = Repo.layer().pipe(Layer.provide(Digest.layerWebCrypto), Layer.provide(NodeServices.layer))
 
 // git answers "every file git would commit", and the ledger is compared with main: main holds what `inTree` wrote
 // (an empty ledger unless the tree has one), and `after` is the branch's change.
@@ -251,8 +258,11 @@ describe("laws waits", () => {
     })
   )
 
-  it("ships with no exception: each is Benjamin's to give", () => {
-    expect(waitsExceptions).toEqual([])
+  it("ships with only the exceptions Benjamin gave: the two files that wait on a real browser", () => {
+    expect(waitsExceptions).toEqual([
+      { path: "packages/tooling/tool/app-map/test/SignInBrowser.slow.test.ts", why: "waits on a real browser" },
+      { path: "packages/tooling/tool/app-map/test/fixtures/WallClock.fixture.ts", why: "waits on a real browser" }
+    ])
   })
 
   describe("the ledger", () => {
@@ -359,4 +369,26 @@ describe("laws waits", () => {
       })
     )
   })
+})
+
+layer(realCheckout)("the excepted files", (it) => {
+  it.effect(
+    "finds exactly the three excepted places: two in the slow sign-in test, one in the wall clock fixture",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
+      const repo = yield* Repo
+      const counts = yield* Effect.forEach(
+        exceptedWaitSources,
+        (file) =>
+          repo
+            .text(repo.join(repo.root, file))
+            .pipe(Effect.map((source) => [file, foundIn(readWaits({ file, source })).length] as const)),
+        { concurrency: 1 }
+      )
+      expect(counts).toEqual([
+        [exceptedWaitSources[0], 2],
+        [exceptedWaitSources[1], 1]
+      ])
+      expect(A.map(waitsExceptions, ({ path }) => path)).toEqual([...exceptedWaitSources])
+    })
+  )
 })

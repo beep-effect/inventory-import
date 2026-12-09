@@ -143,3 +143,29 @@ What an apply would change, beyond adopting:
   replaced, and it must again read no replace and no delete before it runs.
 - `auth-integration` and `DOCS_PUBLIC_HOSTNAME` brought into the stack, or recorded as left out.
 - The workstation-to-CI replay.
+
+## 2026-12-09: the state store upgrade and a second plan
+
+Benjamin chose to see a plan before any apply
+([decision](../../../explorations/agent-autonomy/decisions/2026-12-09-the-github-stack-is-planned-and-shown-before-it-is-applied.md)).
+The first attempt stopped before it read any state. The production profile's Cloudflare state store,
+`alchemy-state-store`, was at v10, and the Alchemy pinned since #1412 expects v11. Benjamin chose to upgrade it:
+`bunx alchemy state bootstrap --backend cloudflare --profile inventory-production` adopted the Worker and reported
+`adopted (…, 11)`. After the upgrade, `alchemy state ls` still listed the stack's records under
+`inventory-github/prod`, 14 of them.
+
+The plan was a dry run, `bunx alchemy plan --adopt --stage prod --profile inventory-production
+packages/infra/src/GitHub.stack.ts`. Production's account id came from the stack's state, `PRODUCTION_APPROVER` was
+`kriegcloud` and `DEPLOY_WITHOUT_MODEL_KEY` was `true`. The three staging values were stand-ins again, since the
+staging account still waits on Benjamin. Nothing was applied.
+
+| | 2026-12-06 | 2026-12-09 |
+| --- | --- | --- |
+| Summary | 10 create, 12 update, 5 adopt, 0 replace, 0 delete | 10 create, 13 update, 5 adopt, 0 replace, 0 delete |
+| Adopt | the four rulesets of 1157, `MergeQueueBranches` | `Main`, `MergeQueueBranches`, `ReferencePoint`, `ReleaseBranches`, `ReleaseTags` |
+| Create | `Repository`, the environments, the turbo cache records | `Repository`, `Preview`, `Production`, `Staging`, `TurboCacheWrite`, `TurboCacheApi`, `TurboCacheTeam`, `TurboCacheReadToken`, `StagingPreviewAccountBoundary`, `StagingProductionAccountBoundary` |
+| Update | the secrets and variables under the environments | the same, 13 |
+
+The two account boundaries are new since 2026-12-06. They are the checks that staging's account is neither preview's
+nor production's. An apply still needs the real staging account. With stand-ins it would write false staging
+secrets into the live `staging` environment.
