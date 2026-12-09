@@ -55,18 +55,21 @@ class EffectProject extends S.Opaque<EffectProject, { readonly brand: unique sym
 ) {}
 
 /**
- * The shared profile's per-file overrides, exactly: Playwright Test's `test`, re-exported by the guarded fixture, keeps
- * Playwright's overloads, which have no pipeable form, so that file alone does not read `missingPipeableSignature`
+ * The shared profile's one per-file override: missingPipeableSignature off for the Playwright fixture
  *
  * **Details**
+ *
+ * Playwright Test's `test`, re-exported by the guarded fixture, keeps Playwright's overloads, which have no pipeable
+ * form, so that file alone does not read `missingPipeableSignature`.
  *
  * Decoded with `onExcessProperty: "error"` (`decodeStrict`): a second include, a second rule turned off, or any other
  * option key fails the decode, as does a second override.
  *
- * @category schemas
+ * @category models
  */
 export const PluginOverrides = S.Tuple([
   S.Struct({
+    // literal-case: a file path, as the profile's include names it
     include: S.Tuple([S.Literal("packages/tooling/tool/app-map/src/Playwright.fixture.ts")]),
     // literal-case: the Effect language service reads these severity names
     options: S.Struct({ diagnosticSeverity: S.Struct({ missingPipeableSignature: S.Literal("off") }) })
@@ -77,11 +80,6 @@ export const PluginOverrides = S.Tuple([
   }),
   withStatics((schema) => ({ decodeStrict: S.decodeUnknownResult(schema, { onExcessProperty: "error" }) }))
 )
-/**
- * The shared profile's per-file overrides, decoded.
- *
- * @category models
- */
 export type PluginOverrides = typeof PluginOverrides.Type
 export declare namespace PluginOverrides {
   /**

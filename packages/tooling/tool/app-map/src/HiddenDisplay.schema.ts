@@ -45,7 +45,7 @@ export declare namespace XDisplay {
 const localDisplay = /^:(\d{1,5})(?:\.\d{1,3})?$/
 
 /**
- * A local X display read from its name, such as `:97` or `:97.0`; a Wayland socket or a remote host is refused
+ * A local X display read from its name, such as :97 or :97.0; a Wayland socket or a remote host is refused
  *
  * @category models
  */

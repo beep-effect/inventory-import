@@ -12,6 +12,10 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { $I } from "./internal/identity.ts"
 
 /**
+ * A target whose script runs in a worker's global scope
+ *
+ * **Details**
+ *
  * The kinds of target whose script runs in a worker's global scope, with no page and no frame
  *
  * @category models
@@ -31,6 +35,10 @@ export declare namespace WorkerTargetType {
 }
 
 /**
+ * A target that loads a document of a page or a frame
+ *
+ * **Details**
+ *
  * The kinds of target that load a document of a page or a frame
  *
  * @category models
@@ -77,6 +85,10 @@ export declare namespace AttachedTarget {
 }
 
 /**
+ * A session attached to a target
+ *
+ * **Details**
+ *
  * `Target.attachedToTarget`: a new session on a target, which waits for the guard before it runs
  *
  * @category models
@@ -102,6 +114,10 @@ export declare namespace TargetAttached {
 }
 
 /**
+ * The targets a browser has
+ *
+ * **Details**
+ *
  * `Target.getTargets`: the targets a browser has, read before the guard attaches
  *
  * @category models
@@ -123,6 +139,10 @@ export declare namespace TargetList {
 }
 
 /**
+ * The addresses a page has been at
+ *
+ * **Details**
+ *
  * `Page.getNavigationHistory`: the addresses a page has been at, read for the startup page before the guard
  *
  * @category models
@@ -146,6 +166,10 @@ export declare namespace NavigationHistory {
 }
 
 /**
+ * The browser contexts a browser has
+ *
+ * **Details**
+ *
  * `Target.getBrowserContexts`: the browser's contexts, and its default one when Chrome names it
  *
  * @category models
@@ -171,6 +195,10 @@ export declare namespace BrowserContexts {
 }
 
 /**
+ * A realm a page has
+ *
+ * **Details**
+ *
  * `Runtime.executionContextCreated`: one realm of a page, in any frame and any world
  *
  * @category models
@@ -194,6 +222,10 @@ export declare namespace ExecutionContextCreated {
 }
 
 /**
+ * The frames a page has
+ *
+ * **Details**
+ *
  * `Page.getFrameTree`, read only for whether the page's main frame has any child frame
  *
  * @category models
@@ -221,8 +253,12 @@ export declare namespace FrameTree {
 }
 
 /**
- * A context named offline was asked to go online before the guard held its browser with a judge: refused, and the
- * guard never installs on that context
+ * A context launched offline asked to go online before the guard held its browser
+ *
+ * **Details**
+ *
+ * A context named offline was asked to go online before the guard held its browser with a judge: refused, and the guard
+ * never installs on that context
  *
  * @category errors
  */
@@ -246,6 +282,10 @@ export declare namespace OnlineRefused {
 }
 
 /**
+ * The answer of an evaluation to a yes-or-no question
+ *
+ * **Details**
+ *
  * The answer of `Runtime.evaluate` to a yes-or-no question, returned by value
  *
  * @category models
@@ -269,6 +309,10 @@ export declare namespace EvaluatedFlag {
 }
 
 /**
+ * A session that ended
+ *
+ * **Details**
+ *
  * `Target.detachedFromTarget`: a session ended
  *
  * @category models
@@ -311,6 +355,10 @@ export declare namespace PostDataEntry {
 }
 
 /**
+ * The request of a paused fetch
+ *
+ * **Details**
+ *
  * The request of a `Fetch.requestPaused` event
  *
  * @category models
@@ -348,6 +396,10 @@ export declare namespace PausedRequest {
 }
 
 /**
+ * A request held until the guard answers
+ *
+ * **Details**
+ *
  * `Fetch.requestPaused` at the request stage: a request of any target of the browser, held until the guard answers
  *
  * @category models
@@ -381,6 +433,10 @@ export declare namespace RequestPaused {
 }
 
 /**
+ * The browser-wide session
+ *
+ * **Details**
+ *
  * `Target.attachToBrowserTarget`'s result: the browser-wide session
  *
  * @category models
@@ -402,6 +458,10 @@ export declare namespace BrowserSession {
 }
 
 /**
+ * A paused request's body
+ *
+ * **Details**
+ *
  * `Fetch.getRequestPostData`'s result
  *
  * @category models
@@ -423,6 +483,10 @@ export declare namespace PostData {
 }
 
 /**
+ * How a held request is failed
+ *
+ * **Details**
+ *
  * How a held request is failed: refused by the guard, or failed because it could not be settled
  *
  * @category models

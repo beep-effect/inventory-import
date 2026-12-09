@@ -28,6 +28,10 @@ import type { Target } from "./Target.schema.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
+ * A Playwright call that would pass the mapping guard, refused before it did anything
+ *
+ * **Details**
+ *
  * A spec called a Playwright method that would send a request past the guard, or take the guard off: nothing is sent
  *
  * @category errors

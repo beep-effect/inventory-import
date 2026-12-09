@@ -37,7 +37,7 @@ const address = S.TaggedUnion({
 })
 
 /**
- * What a listed call does on the server: it reads, it signs the person in, or it writes
+ * What a listed call does on the server: reads, signs in, or writes
  *
  * **Details**
  *

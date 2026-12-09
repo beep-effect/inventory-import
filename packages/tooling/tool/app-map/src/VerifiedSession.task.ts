@@ -62,9 +62,13 @@ interface Landing {
 }
 
 /**
- * Install the caller's request policy while offline on both launches. Keep the target lease as the
- * first browser closes and the second launch reuses its private profile. The raw directory retains
- * the small verification receipt even when the signed-in state was lost.
+ * Run a session that the person signs in to in one browser and that records in a second, verified on its landing page
+ *
+ * **Details**
+ *
+ * The caller's request policy is installed while offline on both launches. The target lease is kept as the first
+ * browser closes, and the second launch reuses its private profile. The raw directory retains the small verification
+ * receipt even when the signed-in state was lost.
  *
  * Only the sign-in browser may open on the person's own screen (`signInOnScreen`); the recording browser opens on the
  * hidden display, and a run that cannot open it there is refused before the sign-in browser opens.

@@ -11,11 +11,11 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { $I } from "./internal/identity.ts"
 
 /**
- * One construct the spec check refused, where it stands in its file
+ * A construct of a spec that could reach a server without the browser's guard
  *
  * **Details**
  *
- * A spec `map test` replays runs as Node code beside the guard, so anything that reaches Node's own network, its
+ * Each finding is one construct the spec check refused, with the line it stands on. A spec `map test` replays runs as Node code beside the guard, so anything that reaches Node's own network, its
  * modules or its evaluator would pass the guard by leaving the browser. The check refuses the spec before Playwright
  * loads it, and names each construct with its line.
  *
@@ -33,11 +33,6 @@ export class SpecFinding extends S.Opaque<SpecFinding, { readonly brand: unique 
   )
 ) {}
 
-/**
- * The encoded side of {@link SpecFinding}.
- *
- * @category models
- */
 export declare namespace SpecFinding {
   /**
    * The finding as JSON carries it.
@@ -52,7 +47,7 @@ export declare namespace SpecFinding {
 }
 
 /**
- * The names a spec may import from the fixture, `@beep/app-map/playwright`: its test and its assertions
+ * The names a spec may import from the fixture, @beep/app-map/playwright: its test and its assertions
  *
  * @category models
  */
@@ -73,8 +68,13 @@ export declare namespace SpecImport {
 }
 
 /**
- * The fixtures a test may take: the guarded page alone. `context`, `request`, `browser` and `playwright` reach
- * routes, API requests and new browsers, which the guard does not see through a page
+ * The fixtures a test may take: the guarded page alone. context, request, browser and playwright reach routes, API
+ * requests and new browsers
+ *
+ * **Details**
+ *
+ * `context`, `request`, `browser` and `playwright` reach routes, API requests and new browsers, which the guard does
+ * not see through a page.
  *
  * @category models
  */
@@ -117,7 +117,8 @@ export declare namespace SpecGlobal {
 }
 
 /**
- * The member names a spec may read or call
+ * The member names a spec may read or call: Playwright's test, page, locator and expect methods that send nothing from
+ * Node and remove no route
  *
  * **Details**
  *
@@ -289,7 +290,11 @@ export declare namespace SpecMember {
 }
 
 /**
- * The declarations a spec may bind a name with: `var` is hoisted out of its block, and the check keeps one scope a block
+ * The declarations a spec may bind a name with: var is hoisted out of its block
+ *
+ * **Details**
+ *
+ * `var` is hoisted out of its block, and the check keeps one scope a block.
  *
  * @category models
  */

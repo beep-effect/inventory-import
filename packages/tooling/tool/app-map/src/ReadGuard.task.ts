@@ -21,8 +21,6 @@ import { makeSessionPace } from "./SessionPace.task.ts"
 import type { Target } from "./Target.schema.ts"
 import { RecordList } from "./Target.schema.ts"
 
-export type { Refused }
-
 const reads = ["GET", "HEAD", "OPTIONS"]
 const unjournaled = "A write is sent only through the capture command's journaled route"
 

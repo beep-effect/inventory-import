@@ -34,11 +34,6 @@ export class TestRun extends S.Opaque<TestRun, { readonly brand: unique symbol }
   }).pipe($I.annotate("TestRun", { description: "One guarded Playwright Test run" }))
 ) {}
 
-/**
- * The encoded side of {@link TestRun}.
- *
- * @category models
- */
 export declare namespace TestRun {
   /**
    * The run as JSON carries it.
@@ -54,18 +49,13 @@ export declare namespace TestRun {
 }
 
 /**
- * The run as the `APP_MAP_TEST_RUN` variable carries it.
+ * The guarded test run as the JSON text of the APP_MAP_TEST_RUN variable
  *
- * @category schemas
+ * @category models
  */
 export const TestRunJson = S.fromJsonString(TestRun).pipe(
   $I.annotate("TestRunJson", { description: "The guarded test run as the JSON text of the APP_MAP_TEST_RUN variable" })
 )
-/**
- * The decoded run.
- *
- * @category models
- */
 export type TestRunJson = typeof TestRunJson.Type
 export declare namespace TestRunJson {
   /**
