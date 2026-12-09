@@ -19,7 +19,6 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
-import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 
@@ -30,6 +29,7 @@ import { targetOf } from "../src/commands/CreatePackage/CreatePackage.rules.ts"
 import { PackageRequest, PackageTarget } from "../src/commands/CreatePackage/CreatePackage.schema.ts"
 import type { Tools } from "../src/commands/CreatePackage/CreatePackage.task.ts"
 import { createPackage, rootFormat } from "../src/commands/CreatePackage/CreatePackage.task.ts"
+import { requestOf } from "./support/createPackage.ts"
 import { lines } from "./support/sync.ts"
 import { inTree, json, onMain } from "./support/tree.ts"
 
@@ -52,15 +52,6 @@ const requests: ReadonlyArray<PackageRequest.Encoded> = [
   { name: "charts", family: "ui-system", layer: "review", module: "Charts" },
   { name: "gauges", family: "ui-system", layer: "library" }
 ]
-
-const requestOf = (encoded: PackageRequest.Encoded): PackageRequest =>
-  PackageRequest.make({
-    name: encoded.name,
-    family: encoded.family,
-    layer: O.fromUndefinedOr(encoded.layer),
-    kind: O.fromUndefinedOr(encoded.kind),
-    module: O.fromUndefinedOr(encoded.module)
-  })
 
 /** The laws a package's files can break; the ones about other things (ledgers, decisions, hooks) read none of them. */
 const laws = [

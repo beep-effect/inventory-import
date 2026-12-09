@@ -13,13 +13,8 @@ import { Instant } from "@inventory/kernel/Text"
 
 import { personName } from "../../internal/described.ts"
 import { $I } from "../../internal/identity.ts"
-import type { Category } from "../../values/Category.value.ts"
 import { ItemId } from "../../values/ItemId.id.ts"
-import type { Dimensions } from "./Dimensions.value.ts"
 import { ItemFields } from "./ItemFields.value.ts"
-import type { Stocking } from "./Stocking.value.ts"
-import type { Uom } from "./Uom.value.ts"
-import type { Vendor } from "./Vendor.value.ts"
 
 /**
  * An item as stored for one organization
@@ -61,22 +56,8 @@ export declare namespace StoredItem {
    *
    * @category models
    */
-  export interface Encoded {
+  export interface Encoded extends ItemFields.Encoded {
     readonly id: string
-    readonly sku: string
-    readonly name: string
-    readonly description: string | null
-    readonly category: Category.Encoded
-    readonly uom: Uom.Encoded
-    readonly unitCost: string
-    readonly quantityOnHand: number
-    readonly reorderPoint: number | null
-    readonly stocking: Stocking.Encoded
-    readonly lotTracked: boolean
-    readonly tags: ReadonlyArray<string>
-    readonly firstReceivedOn: string | null
-    readonly dimensions: Dimensions.Encoded | null
-    readonly vendors: ReadonlyArray<Vendor.Encoded>
     readonly createdAt: string
     readonly createdBy: string
     readonly revision: number

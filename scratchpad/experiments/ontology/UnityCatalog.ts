@@ -22,6 +22,7 @@ import { termOf } from "./Expression.ts"
 import { describe } from "./Manchester.ts"
 import type { Terms } from "./Vocabulary.ts"
 import { OntologyDefect } from "./internal/defect.ts"
+import { answerOf } from "./internal/http.ts"
 import { $I } from "./internal/identity.ts"
 import { CatalogName } from "./internal/text.ts"
 
@@ -367,15 +368,8 @@ export const publish: {
       ): Effect.fn.Return<string, UnityCatalogError> {
         const refused = (cause: unknown) =>
           UnityCatalogError.make({ message: `Unity Catalog refused to ${what}.`, cause })
-        const response = yield* client
-          .execute(
-            O.match(target.token, {
-              onNone: () => request,
-              onSome: (token) => HttpClientRequest.bearerToken(request, token)
-            })
-          )
-          .pipe(Effect.mapError(refused))
-        const text = yield* response.text.pipe(Effect.mapError(refused))
+        const response = yield* answerOf({ client, request, token: target.token, refused })
+        const text = response.text
         if (response.status >= 200 && response.status < 300) return text
         const refusal = S.decodeOption(Refusal.FromJson)(text)
         const code = refusal.pipe(O.flatMap((answer) => answer.error_code))
