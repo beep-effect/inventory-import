@@ -63,14 +63,7 @@ type ButtonProps = Omit<React.ComponentProps<typeof ButtonPart>, "className" | "
 
 // ui-sdk's Button: a native `button`, or the element `render` gives (a link), that stays pending while a returned
 // Promise runs. `data-slot="button"` is the part's own; `data-variant` and `data-size` are ours.
-function Button({
-  className,
-  variant = "default",
-  size = "default",
-  disabled = false,
-  type,
-  ...props
-}: ButtonProps) {
+function Button({ className, variant = "default", size = "default", disabled = false, type, ...props }: ButtonProps) {
   return (
     <ButtonPart
       disabled={disabled}

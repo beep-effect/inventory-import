@@ -17,7 +17,9 @@ function Resizable({
   className,
   ...props
 }: Omit<React.ComponentProps<typeof ResizablePart>, "className"> & { readonly className?: string }) {
-  return <ResizablePart className={cn("flex h-full w-full data-[orientation=vertical]:flex-col", className)} {...props} />
+  return (
+    <ResizablePart className={cn("flex h-full w-full data-[orientation=vertical]:flex-col", className)} {...props} />
+  )
 }
 
 function ResizablePanel({ ...props }: React.ComponentProps<typeof ResizablePanelPart>) {

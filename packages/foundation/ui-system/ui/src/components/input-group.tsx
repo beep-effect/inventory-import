@@ -1,7 +1,7 @@
 "use client"
 
-import type { VariantProps } from "class-variance-authority"
 import { InputGroup as InputGroupPart } from "@ui-sdk/react/input"
+import type { VariantProps } from "class-variance-authority"
 import { cva } from "class-variance-authority"
 import { cn } from "cn"
 

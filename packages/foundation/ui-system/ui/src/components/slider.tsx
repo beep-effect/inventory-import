@@ -95,16 +95,7 @@ type SliderProps = Omit<React.ComponentProps<typeof SliderPart>, "className"> & 
   readonly thumbLabels?: ReadonlyArray<string>
 }
 
-function Slider({
-  className,
-  defaultValue,
-  value,
-  min = 0,
-  max = 100,
-  thumbLabels,
-  children,
-  ...props
-}: SliderProps) {
+function Slider({ className, defaultValue, value, min = 0, max = 100, thumbLabels, children, ...props }: SliderProps) {
   // Only its length is read (one thumb per value), so it is worked out in each draw. With neither value given, the
   // slider starts at both ends, as it always has.
   const start = defaultValue ?? [min, max]

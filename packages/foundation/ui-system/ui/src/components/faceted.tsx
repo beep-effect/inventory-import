@@ -14,6 +14,8 @@
 
 import * as A from "effect/Array"
 
+import type { RenderProp } from "@ui-sdk/react/primitive"
+import { renderElement } from "@ui-sdk/react/primitive"
 import {
   Select as SelectPart,
   SelectClear as SelectClearPart,
@@ -30,8 +32,6 @@ import {
   SelectTrigger as SelectTriggerPart,
   SelectValue as SelectValuePart
 } from "@ui-sdk/react/select"
-import { renderElement } from "@ui-sdk/react/primitive"
-import type { RenderProp } from "@ui-sdk/react/primitive"
 import { cn } from "cn"
 import { Check, ChevronDown, SearchIcon } from "lucide-react"
 

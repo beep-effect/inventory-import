@@ -256,7 +256,10 @@ function SelectScrollUpArrow({
   readonly children?: React.ReactNode
 }) {
   return (
-    <SelectScrollUpArrowPart className={cn("flex cursor-default items-center justify-center py-1", className)} {...props}>
+    <SelectScrollUpArrowPart
+      className={cn("flex cursor-default items-center justify-center py-1", className)}
+      {...props}
+    >
       {children ?? <ChevronUpIcon className="size-4" aria-hidden="true" />}
     </SelectScrollUpArrowPart>
   )

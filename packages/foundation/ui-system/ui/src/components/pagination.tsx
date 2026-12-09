@@ -138,7 +138,9 @@ function PaginationEllipsis({
   className,
   children,
   ...props
-}: Omit<React.ComponentProps<typeof PaginationEllipsisPart>, "className"> & { readonly className?: string | undefined }) {
+}: Omit<React.ComponentProps<typeof PaginationEllipsisPart>, "className"> & {
+  readonly className?: string | undefined
+}) {
   return (
     <PaginationEllipsisPart className={cn("flex size-9 items-center justify-center", className)} {...props}>
       {children ?? <MoreHorizontalIcon className="size-4" />}

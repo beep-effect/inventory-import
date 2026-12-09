@@ -356,7 +356,10 @@ function ComboboxChipRemove({
   readonly children?: React.ReactNode
 }) {
   return (
-    <ComboboxChipRemovePart className={cn(iconButtonClasses, "-ml-1 opacity-50 hover:opacity-100", className)} {...props}>
+    <ComboboxChipRemovePart
+      className={cn(iconButtonClasses, "-ml-1 opacity-50 hover:opacity-100", className)}
+      {...props}
+    >
       {children ?? <XIcon className="pointer-events-none" aria-hidden="true" />}
     </ComboboxChipRemovePart>
   )

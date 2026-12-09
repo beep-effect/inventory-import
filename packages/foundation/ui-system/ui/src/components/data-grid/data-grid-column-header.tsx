@@ -48,9 +48,7 @@ import {
 } from "@inventory/ui/components/menu"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@inventory/ui/components/tooltip"
 
-interface DataGridColumnHeaderProps<TData extends RowData, TValue> extends React.ComponentProps<
-  typeof MenuTrigger
-> {
+interface DataGridColumnHeaderProps<TData extends RowData, TValue> extends React.ComponentProps<typeof MenuTrigger> {
   table: ReactTable<DataGridFeatures, TData, unknown>
   header: Header<DataGridFeatures, TData, TValue>
 }

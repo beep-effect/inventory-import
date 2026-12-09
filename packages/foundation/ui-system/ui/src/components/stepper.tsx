@@ -199,9 +199,8 @@ function makeStepper(registry: AtomRegistry.AtomRegistry): StepperInstance {
       try: () => check.onValidate(check.value, check.direction),
       catch: (cause) => new Cause.UnknownError(cause)
     }).pipe(
-      Effect.flatMap(
-        (validation): Effect.Effect<boolean, Cause.YieldableError | Cause.UnknownError> =>
-          Effect.isEffect(validation) ? validation : Effect.succeed(validation)
+      Effect.flatMap((validation): Effect.Effect<boolean, Cause.YieldableError | Cause.UnknownError> =>
+        Effect.isEffect(validation) ? validation : Effect.succeed(validation)
       ),
       Effect.catch(() => Effect.as(Effect.logDebug("Stepper validation failed"), false))
     )
@@ -429,12 +428,10 @@ function StepperList({
 }
 
 /** What a step drawn outside a stepper files: nothing. */
-const noStep = Atom.readable(
-  (): StepPart => ({
-    draw: () => undefined,
-    ref: () => undefined
-  })
-).pipe(Atom.keepAlive)
+const noStep = Atom.readable((): StepPart => ({
+  draw: () => undefined,
+  ref: () => undefined
+})).pipe(Atom.keepAlive)
 
 interface StepperItemProps extends React.ComponentProps<"div"> {
   value: string
@@ -448,9 +445,7 @@ function StepperItem(props: StepperItemProps) {
   const root = useRoot()
   const steps = useSteps(root)
   const part = React.useId()
-  const step = useAtomValue(
-    O.match(root, { onNone: () => noStep, onSome: (scope) => scope.instance.stepOf(part) })
-  )
+  const step = useAtomValue(O.match(root, { onNone: () => noStep, onSome: (scope) => scope.instance.stepOf(part) }))
   step.draw({ step: { value: itemValue, completed, disabled }, userRef: ref })
 
   return O.match(root, {

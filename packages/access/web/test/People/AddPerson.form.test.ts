@@ -61,16 +61,19 @@ import { accessRegistry, mount } from "../Fixtures.ts"
 // whose `success` this test reads.
 const success = vi.hoisted(() => vi.fn(() => "1"))
 const toastStub = vi.hoisted(() =>
-  Object.assign(vi.fn(() => "1"), {
-    success,
-    info: vi.fn(() => "1"),
-    warning: vi.fn(() => "1"),
-    error: vi.fn(() => "1"),
-    loading: vi.fn(() => "1"),
-    promise: vi.fn(() => "1"),
-    update: vi.fn(() => true),
-    dismiss: vi.fn()
-  })
+  Object.assign(
+    vi.fn(() => "1"),
+    {
+      success,
+      info: vi.fn(() => "1"),
+      warning: vi.fn(() => "1"),
+      error: vi.fn(() => "1"),
+      loading: vi.fn(() => "1"),
+      promise: vi.fn(() => "1"),
+      update: vi.fn(() => true),
+      dismiss: vi.fn()
+    }
+  )
 )
 vi.mock("@inventory/ui/components/toast", () => ({ toast: toastStub, Toaster: () => null }))
 vi.mock("@ui-sdk/react/toast", () => ({ toast: toastStub }))

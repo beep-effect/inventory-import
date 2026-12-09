@@ -7,7 +7,11 @@
 
 "use client"
 
-import { Toggle as TogglePart, ToggleGroup as ToggleGroupPart, ToggleIcon as ToggleIconPart } from "@ui-sdk/react/toggle"
+import {
+  Toggle as TogglePart,
+  ToggleGroup as ToggleGroupPart,
+  ToggleIcon as ToggleIconPart
+} from "@ui-sdk/react/toggle"
 import type { VariantProps } from "class-variance-authority"
 import { cva } from "class-variance-authority"
 import { cn } from "cn"

@@ -166,12 +166,7 @@ function MenuItemIcon({
   className,
   ...props
 }: Omit<React.ComponentProps<typeof MenuItemIconPart>, "className"> & { readonly className?: string }) {
-  return (
-    <MenuItemIconPart
-      className={cn("flex shrink-0 items-center justify-center", className)}
-      {...props}
-    />
-  )
+  return <MenuItemIconPart className={cn("flex shrink-0 items-center justify-center", className)} {...props} />
 }
 
 function MenuSeparator({

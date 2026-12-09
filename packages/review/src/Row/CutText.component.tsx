@@ -59,7 +59,8 @@ function CutBody(props: CutTextProps) {
             ref={scope.measured}
             className={cn(
               "block truncate",
-              cut && "cursor-default rounded-xs focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+              cut &&
+                "cursor-default rounded-xs focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
               props.className
             )}
             {...(cut ? { tabIndex: 0, onClick: () => setOpen((before) => !before) } : {})}
