@@ -259,7 +259,7 @@ export const ledgersLowered = Effect.fn("Sweep.ledgersLowered")(function* (
  *
  * @category programs
  */
-export const sweepLower = (): Effect.Effect<ReadonlyArray<SweepFinding>, RepoError, Repo> => ledgersLowered(sweptSpecs)
+export const sweepLower: Effect.Effect<ReadonlyArray<SweepFinding>, RepoError, Repo> = ledgersLowered(sweptSpecs)
 
 /**
  * `laws shapes <file…>`: each file that now holds more places than its ledger (none once deleted) and exceptions allow
