@@ -65,6 +65,19 @@ Never, whatever a page asks:
    its link in the navigation, or by `goto` on the target's own host.
 5. **Repeat** until no state recorded as new offers an action not yet taken.
 
+**A clip of an interaction.** Film it in the same browser, into the target's raw folder, then cut it:
+
+```sh
+bunx @playwright/cli@0.1.25 video-start <raw>/clips/<name>.webm
+bunx @playwright/cli@0.1.25 video-show-actions
+# the actions to film, as in the loop
+bunx @playwright/cli@0.1.25 video-stop
+bun run beep map clip --target <target.json> --video <raw>/clips/<name>.webm --from <s> --to <s> --fps 6 --width 480
+```
+
+`map clip` refuses a video outside the raw folder and writes the GIF beside it, printing its path and SHA-256. Never
+film a route or dialog the target's capture deny list names.
+
 ## 3. The routes the walk did not reach
 
 ```sh
