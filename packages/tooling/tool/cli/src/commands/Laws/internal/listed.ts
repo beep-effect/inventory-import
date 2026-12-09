@@ -277,6 +277,9 @@ export const listedPlaces = {
   )
 }
 
+/** How a listed file's number moved, and what to do. */
+const movedWords = S.String.pipe(S.annotateKey({ description: "How it moved, and what to do" }))
+
 /**
  * The file, ledger standing and explanation used by laws that count places in a file.
  *
@@ -285,7 +288,50 @@ export const listedPlaces = {
 export const standingFindingFields = (fileDescription = "A listed file whose number of places moved") => ({
   file: S.String.pipe(S.annotateKey({ description: fileDescription })),
   standing: Standing.pipe(S.annotateKey({ description: "How its number stands against the ledger's" })),
-  words: S.String.pipe(S.annotateKey({ description: "How it moved, and what to do" }))
+  words: movedWords
+})
+
+/**
+ * The file, whether its number grew, and explanation used by laws that count places in a file and say only whether
+ * the number grew.
+ *
+ * @category constructors
+ */
+export const grewFindingFields = (fileDescription: string) => ({
+  file: S.String.pipe(S.annotateKey({ description: fileDescription })),
+  grew: S.Boolean.pipe(
+    S.annotateKey({ description: "Whether its number rose above the ledger's, which is code that breaks the rule" })
+  ),
+  words: movedWords
+})
+
+/**
+ * The field of what a ledger says against the files and against main, for a law whose finding names no schema for
+ * it.
+ *
+ * @category constants
+ */
+export const ledgerSaidCase = () => ({
+  said: S.String.pipe(S.annotateKey({ description: "What the ledger says against the files and against main" }))
+})
+
+/**
+ * The field of what git said when it could not list the files, for a law whose finding names no schema for it.
+ *
+ * @category constants
+ */
+export const unlistedCase = () => ({
+  why: S.String.pipe(S.annotateKey({ description: "What git said when it could not list the files" }))
+})
+
+/**
+ * The fields of a comment that silences a rule: its place and its directive, as written.
+ *
+ * @category constants
+ */
+export const silencedCase = () => ({
+  place: S.String.pipe(S.annotateKey({ description: "The file and line of the comment, as file:line" })),
+  directive: S.String.pipe(S.annotateKey({ description: "The comment's directive, as written" }))
 })
 
 /**
@@ -299,6 +345,27 @@ export const unreadFindingCase = () => ({
 })
 
 /**
+ * The field of a place that breaks a law's rule: its file and line.
+ *
+ * @category constants
+ */
+export const placeAtCase = () => ({
+  place: S.String.pipe(S.annotateKey({ description: "The file and line, as file:line" }))
+})
+
+/**
+ * The cases every law with a ledger answers with beside its own: `ledgerLawCases`, a listed file whose number moved
+ * (`fileDescription` names that file) and a file it could not read.
+ *
+ * @category constructors
+ */
+export const ledgerLawFindingCases = (fileDescription?: string) => ({
+  ...ledgerLawCases,
+  Standing: standingFindingFields(fileDescription),
+  Unread: unreadFindingCase()
+})
+
+/**
  * What a law with a list of today's files finds
  *
  * **Details**
@@ -309,12 +376,8 @@ export const unreadFindingCase = () => ({
  */
 export const ListedFinding = S.TaggedUnion({
   Clean: {},
-  ...ledgerLawCases,
-  At: {
-    place: S.String.pipe(S.annotateKey({ description: "The file and line, as file:line" }))
-  },
-  Standing: standingFindingFields(),
-  Unread: unreadFindingCase()
+  At: placeAtCase(),
+  ...ledgerLawFindingCases()
 }).pipe($I.annotate("ListedFinding", { description: "What a law with a list of today's files finds" }))
 
 export type ListedFinding = typeof ListedFinding.Type
@@ -515,6 +578,26 @@ export declare namespace ListedFinding {
     | Unread.Encoded
 }
 
+/**
+ * The encoded cases every law with a ledger shares, whatever it reads: a heading, files git could not list, a listed
+ * file whose number moved and what the ledger says. A law's own `Encoded` adds its clean case and its places.
+ *
+ * @category models
+ */
+export type LedgerCasesEncoded =
+  | ListedFinding.Broken.Encoded
+  | ListedFinding.Unheld.Encoded
+  | ListedFinding.Unlisted.Encoded
+  | ListedFinding.Standing.Encoded
+  | ListedFinding.Ledger.Encoded
+
+/**
+ * The encoded cases of `ledgerLawFindingCases`: `LedgerCasesEncoded` and a file the law could not read.
+ *
+ * @category models
+ */
+export type LedgerLawEncoded = LedgerCasesEncoded | ListedFinding.Unread.Encoded
+
 const isCode = (file: string) => Str.match(/\.[cm]?[jt]sx?$/)(file).pipe(O.isSome)
 
 /** Whether a law's own narrower scope takes a file: every file when it has none. */
@@ -681,15 +764,108 @@ export const readListed: {
 )
 
 /**
- * The lines printed by ledger-backed laws for a changed standing, ledger message or unread file.
+ * The line of a law that could not ask git for its files, with what git said.
+ *
+ * @category formatting
+ */
+export const unlistedLine = ({ why }: { readonly why: string }): Line =>
+  err(`git could not list the files, so none was checked: ${why}`)
+
+/**
+ * The lines printed by ledger-backed laws for files git could not list, a changed standing, a ledger message or an
+ * unread file.
  *
  * @category constants
  */
 export const ledgerFindingLines = {
-  Standing: ({ file, words }: ListedFinding.Standing) => err(`${file}  ${words}`),
-  Ledger: ({ said }: ListedFinding.Ledger) => err(said),
+  Unlisted: unlistedLine,
+  Standing: ({ file, words }: { readonly file: string; readonly words: string }) => err(`${file}  ${words}`),
+  Ledger: ({ said }: { readonly said: string }) => err(said),
   Unread: ({ place, why }: ListedFinding.Unread) => err(`${place}  ${why}`)
 }
+
+/**
+ * The parts of a ledger law's finding union that `answeredFindings` reads: its type, which finding is a place that
+ * breaks the rule or a listed file whose number grew, and the two headings that go before them.
+ *
+ * @category models
+ */
+export interface AnsweredLaw<Finding> {
+  readonly Type: Finding
+  readonly guards: {
+    readonly At: (finding: unknown) => boolean
+    readonly Standing: (finding: unknown) => finding is { readonly standing: Standing }
+  }
+  readonly cases: {
+    readonly Broken: { readonly make: (input: {}) => Finding }
+    readonly Unheld: { readonly make: (input: {}) => Finding }
+  }
+}
+
+/**
+ * What a ledger law found: its problems, and the finding it answers with when there are none.
+ *
+ * @category models
+ */
+export interface Answered<Finding> {
+  readonly problems: ReadonlyArray<Finding>
+  readonly clean: Finding
+}
+
+/**
+ * A ledger law's answer: its problems under the heading they earn, or its clean finding when there are none. A place
+ * that breaks the rule, or a listed file whose number grew, makes the heading `Broken`; any other problem only means
+ * the ledger, or what the law reads, does not hold, so the heading is `Unheld`.
+ *
+ * @category combinators
+ */
+export const answeredFindings: {
+  /**
+   * Data-last: the law first, for a pipe over what it found.
+   *
+   * **Example** (Answering clean when nothing was found)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import { pipe } from "effect/Function"
+   * import { ListedFinding, answeredFindings } from "./listed.ts"
+   *
+   * const found = pipe({ problems: [], clean: ListedFinding.cases.Clean.make({}) }, answeredFindings(ListedFinding))
+   * A.map(found, (finding) => finding._tag) // => ["Clean"]
+   * ```
+   */
+  <Finding>(law: AnsweredLaw<Finding>): (self: Answered<Finding>) => ReadonlyArray<Finding>
+  /**
+   * Data-first: what the law found, then the law.
+   *
+   * **Example** (Heading a place that breaks the rule)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import { ListedFinding, answeredFindings } from "./listed.ts"
+   *
+   * const found = answeredFindings(
+   *   { problems: [ListedFinding.cases.At.make({ place: "a.ts:3" })], clean: ListedFinding.cases.Clean.make({}) },
+   *   ListedFinding
+   * )
+   * A.map(found, (finding) => finding._tag) // => ["Broken", "At"]
+   * ```
+   */
+  <Finding>(self: Answered<Finding>, law: AnsweredLaw<Finding>): ReadonlyArray<Finding>
+} = dual(2, <Finding>(self: Answered<Finding>, law: AnsweredLaw<Finding>): ReadonlyArray<Finding> =>
+  A.isReadonlyArrayNonEmpty(self.problems)
+    ? A.prepend(
+        self.problems,
+        A.some(
+          self.problems,
+          (problem) =>
+            law.guards.At(problem) || (law.guards.Standing(problem) && Standing.guards.Grew(problem.standing))
+        )
+          ? law.cases.Broken.make({})
+          : law.cases.Unheld.make({})
+      )
+    : A.of(self.clean)
+)
 
 /**
  * Read each file and compare its finding count with the ledger. An unread file keeps every diagnostic because its
@@ -751,7 +927,6 @@ export const listedSentence = (spec: ListedSpec): ((finding: ListedFinding) => L
     Clean: () => out(`${spec.check} OK  ${spec.rule} (${notRead})`),
     Broken: () => err(`${spec.check} FAIL  not ${spec.rule}. Write what each line says instead (${notRead}):`),
     Unheld: () => err(`${spec.check} FAIL  its ledger, or what it reads, does not hold (${notRead}):`),
-    Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
     At: ({ place }) => err(`${place}  ${spec.instead}`),
     ...ledgerFindingLines
   })

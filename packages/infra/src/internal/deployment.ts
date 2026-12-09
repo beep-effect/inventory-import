@@ -58,6 +58,12 @@ export const secretOf = (variable: string): Config.Config<O.Option<Redacted.Reda
 export const textOf = (variable: string): Config.Config<O.Option<string>> =>
   Config.String(variable).pipe(Config.option, Config.map(O.flatMap(S.decodeOption(S.NonEmptyString))))
 
+/** A redacted setting when it is set and holds any bytes; none when it is unset or empty. */
+const presentRedacted = (
+  setting: Config.Config<Redacted.Redacted<string>>
+): Config.Config<O.Option<Redacted.Redacted<string>>> =>
+  setting.pipe(Config.option, Config.map(O.filter((value) => value.pipe(Redacted.value, S.is(S.NonEmptyString)))))
+
 /**
  * Read a secret if the setting contains any bytes, its bytes kept as given: the rule of `textOf`, for a value no log or
  * dashboard may show. Keeping it redacted makes the Worker bind it as `secret_text`.
@@ -69,10 +75,7 @@ export const textOf = (variable: string): Config.Config<O.Option<string>> =>
  * @category constructors
  */
 export const redactedTextOf = (variable: string): Config.Config<O.Option<Redacted.Redacted<string>>> =>
-  Config.Redacted(variable).pipe(
-    Config.option,
-    Config.map(O.filter((value) => value.pipe(Redacted.value, S.is(S.NonEmptyString))))
-  )
+  presentRedacted(Config.Redacted(variable))
 
 /**
  * Preserve the setting sent to the Worker, refusing malformed invitations before deployment.
@@ -80,10 +83,7 @@ export const redactedTextOf = (variable: string): Config.Config<O.Option<Redacte
  * @category constructors
  */
 export const signUpListOf = (variable: string): Config.Config<O.Option<Redacted.Redacted<string>>> =>
-  Config.schema(S.RedactedFromValue(SignUpSettingText), variable).pipe(
-    Config.option,
-    Config.map(O.filter((value) => value.pipe(Redacted.value, S.is(S.NonEmptyString))))
-  )
+  presentRedacted(Config.schema(S.RedactedFromValue(SignUpSettingText), variable))
 
 /**
  * Read text if the setting contains a non-whitespace character, its bytes kept as given.

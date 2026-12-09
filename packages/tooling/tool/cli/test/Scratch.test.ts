@@ -11,6 +11,7 @@ import * as TestClock from "effect/testing/TestClock"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
+import { contextStem } from "../src/commands/Laws/internal/moduleFoldersCode.ts"
 import type { Install, Listing, ScratchFinding } from "../src/commands/Scratch/Scratch.task.ts"
 import {
   ScratchFinding as ScratchFindingSchema,
@@ -35,7 +36,7 @@ import {
   uncheckedLines
 } from "../src/commands/Scratch/Scratch.task.ts"
 import { scratchpadFiles } from "../src/commands/Scratch/ScratchFiles.data.ts"
-import { diagnosticDirective, typeName } from "../src/commands/Scratch/ScratchTemplates.data.ts"
+import { diagnosticDirective } from "../src/commands/Scratch/ScratchTemplates.data.ts"
 import { bunFrozenInstall } from "../src/commands/Scratch/ScratchTools.task.ts"
 import { lines } from "./support/sync.ts"
 import type { Tree } from "./support/tree.ts"
@@ -1088,6 +1089,6 @@ describe("scratch", () => {
     expect(A.map(["# What the experiments taught", "", "- not a line"], (line) => O.isNone(readLogLine(line)))).toEqual(
       [true, true, true]
     )
-    expect(A.map(["stock-count", "xlsx-dates-2", "idea"], typeName)).toEqual(["StockCount", "XlsxDates2", "Idea"])
+    expect(A.map(["stock-count", "xlsx-dates-2", "idea"], contextStem)).toEqual(["StockCount", "XlsxDates2", "Idea"])
   })
 })

@@ -27,7 +27,7 @@ import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
 import type { Node } from "../Laws/internal/tryCode.ts"
-import { child, isNode, parsedAs, syntaxNodeTypes } from "../Laws/internal/tryCode.ts"
+import { child, docComment, isNode, parsedAs, syntaxNodeTypes } from "../Laws/internal/tryCode.ts"
 import type { FenceMode } from "./Examples.schema.ts"
 import { DocFence, FenceModule } from "./Examples.schema.ts"
 
@@ -40,21 +40,6 @@ export interface FenceAt {
   readonly offset: number
   readonly fence: DocFence
 }
-
-/** A doc comment of the parser's list: its text after `/*`, and where `/*` starts in the file. */
-interface DocComment {
-  readonly value: string
-  readonly start: number
-}
-
-const docComment = (comment: unknown): O.Option<DocComment> =>
-  P.isObject(comment) &&
-  comment["type"] === "Block" &&
-  P.isString(comment["value"]) &&
-  P.isNumber(comment["start"]) &&
-  Str.startsWith("*")(comment["value"])
-    ? O.some({ value: comment["value"], start: comment["start"] })
-    : O.none()
 
 // A line of a doc block without its leading `*` and the one space after it.
 const unstarred = (line: string): string => Str.replace(/^\s*\*? ?/, "")(line)
@@ -99,7 +84,7 @@ interface Scan {
 // The fences of one doc comment, their offsets in the file and their lines read by `lineAt`.
 const fencesOfComment =
   (lineAt: (offset: number) => number) =>
-  (comment: DocComment): ReadonlyArray<FenceAt> => {
+  (comment: { readonly value: string; readonly start: number }): ReadonlyArray<FenceAt> => {
     const lines = Str.split(comment.value, "\n")
     // Where each line starts in the file: the comment's text starts two characters after `/*`.
     const starts = A.scan(lines, comment.start + 2, (at, line) => at + line.length + 1)

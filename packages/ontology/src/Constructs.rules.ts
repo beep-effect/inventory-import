@@ -33,7 +33,7 @@ import { GistProperty, Vocabulary } from "@beep/vocabulary/Model"
 
 import type { Iri } from "./Graph.schema.ts"
 import { Triple } from "./Graph.schema.ts"
-import { ontologyIri, taxonomyIri, term, w3 } from "./Project.rules.ts"
+import { ontologyIri, owlPredicates, skosPredicates, taxonomyIri, term, w3 } from "./Project.rules.ts"
 import { ParsedNode, ParsedTriple } from "./Turtle.rules.ts"
 import { $I } from "./internal/identity.ts"
 
@@ -367,81 +367,59 @@ const found: {
   ConstructFinding.make({ rule, about, detail })
 )
 
-/** Section 6.3's table, first column: the predicates each file may state. */
-const allowedPredicates: {
-  (kind: FileKind): (vocabulary: Vocabulary) => ReadonlyArray<Iri>
-  (vocabulary: Vocabulary, kind: FileKind): ReadonlyArray<Iri>
-} = dual(2, (vocabulary: Vocabulary, kind: FileKind): ReadonlyArray<Iri> =>
+/**
+ * Section 6.3's table, one row a file: the predicates the file may state, and what it may give as the object of
+ * `rdf:type`.
+ */
+const allowedOf: {
+  (kind: FileKind): (vocabulary: Vocabulary) => {
+    readonly predicates: ReadonlyArray<Iri>
+    readonly types: ReadonlyArray<Iri>
+  }
+  (
+    vocabulary: Vocabulary,
+    kind: FileKind
+  ): {
+    readonly predicates: ReadonlyArray<Iri>
+    readonly types: ReadonlyArray<Iri>
+  }
+} = dual(2, (vocabulary: Vocabulary, kind: FileKind) =>
   FileKind.match(kind, {
-    Owl: () => [
-      term("rdf", "type"),
-      term("rdfs", "subClassOf"),
-      term("rdfs", "subPropertyOf"),
-      term("rdfs", "domain"),
-      term("rdfs", "range"),
-      term("owl", "disjointWith"),
-      term("owl", "versionIRI"),
-      term("owl", "versionInfo"),
-      term("dcterms", "source"),
-      term("skos", "prefLabel"),
-      term("skos", "altLabel"),
-      term("skos", "definition"),
-      // Decision 33: a retired term's three statements. `owl:deprecated` is OWL's own annotation property.
-      term("owl", "deprecated"),
-      term("dcterms", "isReplacedBy"),
-      term("skos", "historyNote")
-    ],
-    Skos: () => [
-      term("rdf", "type"),
-      term("owl", "versionIRI"),
-      term("owl", "versionInfo"),
-      term("skos", "prefLabel"),
-      term("skos", "altLabel"),
-      term("skos", "definition"),
-      term("skos", "notation"),
-      term("skos", "inScheme"),
-      term("skos", "topConceptOf"),
-      // Decision 33: the taxonomy alone says which codes are retired.
-      term("owl", "deprecated"),
-      term("dcterms", "isReplacedBy"),
-      term("skos", "historyNote")
-    ],
-    Graph: () => [
-      term("rdf", "type"),
-      ...A.map(
-        [...R.keys(vocabulary.objectProperties), ...R.keys(vocabulary.datatypeProperties)],
-        (key) => `${vocabulary.namespace}${key}`
-      )
-    ]
-  })
-)
-
-/** Section 6.3's table, second column: what each file may give as the object of `rdf:type`. */
-const allowedTypes: {
-  (kind: FileKind): (vocabulary: Vocabulary) => ReadonlyArray<Iri>
-  (vocabulary: Vocabulary, kind: FileKind): ReadonlyArray<Iri>
-} = dual(2, (vocabulary: Vocabulary, kind: FileKind): ReadonlyArray<Iri> =>
-  FileKind.match(kind, {
-    Owl: () => [
-      term("owl", "Ontology"),
-      term("owl", "Class"),
-      term("owl", "ObjectProperty"),
-      term("owl", "DatatypeProperty"),
-      term("owl", "AnnotationProperty"),
-      term("owl", "NamedIndividual"),
-      ...A.dedupe(
-        A.flatMap(R.values(vocabulary.schemes), (scheme) =>
-          A.filterMap(
-            R.values(scheme.concepts),
-            Filter.fromPredicateOption((concept) =>
-              O.map(concept.alsoInstanceOf, (key) => `${vocabulary.namespace}${key}`)
+    Owl: () => ({
+      predicates: owlPredicates,
+      types: [
+        term("owl", "Ontology"),
+        term("owl", "Class"),
+        term("owl", "ObjectProperty"),
+        term("owl", "DatatypeProperty"),
+        term("owl", "AnnotationProperty"),
+        term("owl", "NamedIndividual"),
+        ...A.dedupe(
+          A.flatMap(R.values(vocabulary.schemes), (scheme) =>
+            A.filterMap(
+              R.values(scheme.concepts),
+              Filter.fromPredicateOption((concept) =>
+                O.map(concept.alsoInstanceOf, (key) => `${vocabulary.namespace}${key}`)
+              )
             )
           )
         )
-      )
-    ],
-    Skos: () => [term("owl", "Ontology"), term("skos", "ConceptScheme"), term("skos", "Concept")],
-    Graph: () => A.map(R.keys(vocabulary.classes), (key) => `${vocabulary.namespace}${key}`)
+      ]
+    }),
+    Skos: () => ({
+      predicates: skosPredicates,
+      types: [term("owl", "Ontology"), term("skos", "ConceptScheme"), term("skos", "Concept")]
+    }),
+    Graph: () => ({
+      predicates: [
+        term("rdf", "type"),
+        ...A.map(
+          [...R.keys(vocabulary.objectProperties), ...R.keys(vocabulary.datatypeProperties)],
+          (key) => `${vocabulary.namespace}${key}`
+        )
+      ],
+      types: A.map(R.keys(vocabulary.classes), (key) => `${vocabulary.namespace}${key}`)
+    })
   })
 )
 
@@ -481,8 +459,7 @@ export const constructFindings = (input: ConstructInput): ReadonlyArray<Construc
   const { kind, vocabulary, statements } = input
   const type = term("rdf", "type")
   const source = term("dcterms", "source")
-  const predicates = allowedPredicates(vocabulary, kind)
-  const types = allowedTypes(vocabulary, kind)
+  const { predicates, types } = allowedOf(vocabulary, kind)
   const terms = termsOf(vocabulary)
   const under = (namespace: string) => (iri: string) => Str.startsWith(namespace)(iri)
   const underBase = (iri: string): boolean => iri === vocabulary.base || under(`${vocabulary.base}/`)(iri)
