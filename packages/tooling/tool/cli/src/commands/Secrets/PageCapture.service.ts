@@ -203,6 +203,8 @@ export const pageSecretSourceLive = Layer.effect(
   })
 )
 
+const isPageTarget = S.is(S.Literal("page"))
+
 const PagesAnswer = DevToolsPage.pipe(
   S.Array,
   S.fromJsonString,
@@ -294,7 +296,7 @@ export const devToolsLive = Layer.effect(
     const pages: DevToolsShape["pages"] = Effect.gen(function* () {
       const response = yield* client.get(`http://127.0.0.1:${yield* port}/json/list`)
       const targets = yield* response.text.pipe(Effect.flatMap(PagesAnswer.decodeEffect))
-      return A.filter(targets, (target) => target.type === "page")
+      return A.filter(targets, (target) => isPageTarget(target.type))
     }).pipe(Effect.timeout("10 seconds"), secretFailure(browserUnavailable))
     const evaluate: DevToolsShape["evaluate"] = Effect.fnUntraced(
       function* ({
