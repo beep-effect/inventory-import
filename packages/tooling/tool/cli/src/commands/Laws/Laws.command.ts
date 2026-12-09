@@ -659,6 +659,24 @@ export const keysCommand = Command.make("keys", {}, () => Effect.flatMap(keys(),
 )
 
 /**
+ * `laws law-inputs`: every law task names its inputs in its turbo.json or is listed as reading the whole tree.
+ *
+ * @category programs
+ */
+export const lawInputsCommand = Command.make("law-inputs", {}, () =>
+  Effect.flatMap(
+    Effect.promise(() => import("./LawInputs.check.ts")),
+    ({ lawInputs, LawInputsFinding }) => Effect.flatMap(lawInputs(), emit(LawInputsFinding.lawInputsSentence))
+  )
+).pipe(
+  Command.withShortDescription("Every law task names its inputs or is listed as reading the whole tree"),
+  Command.withDescription(
+    "Every law task names the files it reads as its turbo.json inputs, or is listed by name as reading the whole tree (WholeTreeLaw)"
+  ),
+  example({ does: "Checks that every law task names its inputs or is listed as reading the whole tree" })
+)
+
+/**
  * `laws loggers [file...]`: a `Logger.layer` outside the browser keeps the tracer's logger (goals/rich-telemetry,
  * step 1). Given files it reads only those.
  *
@@ -1793,6 +1811,7 @@ export const lawsCommand = Command.make("laws").pipe(
     importsCommand.pipe(withReach("offered to beep-effect")),
     internalsCommand.pipe(withReach("offered to beep-effect")),
     keysCommand.pipe(withReach("offered to the kit")),
+    lawInputsCommand.pipe(withReach("own")),
     literalAliasesCommand.pipe(withReach("offered to beep-effect")),
     literalCaseCommand.pipe(withReach("offered to beep-effect")),
     formatLawCommand.pipe(withReach("own")),

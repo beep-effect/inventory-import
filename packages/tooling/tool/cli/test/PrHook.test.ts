@@ -151,6 +151,9 @@ describe("the hook program", () => {
               CheckedOut.of({
                 branchIn: Effect.fn("test.noBranch")(function* (): Effect.fn.Return<O.Option<string>> {
                   return O.none()
+                }),
+                tagsIn: Effect.fn("test.noTags")(function* (): Effect.fn.Return<ReadonlyArray<string>> {
+                  return []
                 })
               })
             )
