@@ -11,7 +11,7 @@ options:
   - "Hold it until main is green"
 recommended: "Cherry-pick into your main-fix PR"
 answer: "Cherry-pick into your main-fix PR"
-decides: goals/ci-plan#3a
+decides: goals/ci-plan
 ---
 
 Step 3a (#1391) was merged by the drain as 16a7ca79c while its run was red, so `main` failed two root laws:
