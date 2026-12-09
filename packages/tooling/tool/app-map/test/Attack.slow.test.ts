@@ -33,6 +33,7 @@ import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as Schedule from "effect/Schedule"
 import * as S from "effect/Schema"
@@ -48,6 +49,7 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import type { BrowserContext, Page, Route } from "playwright-core"
 import { chromium, request } from "playwright-core"
 
+import { JsonValue, UnknownValue } from "@beep/schema/Wire"
 import { findSystemChrome } from "@beep/system-chrome/SystemChrome"
 
 import { nameStartupPage, onlineRefused, peerConstructors, socketConstructors } from "../src/BrowserGuard.task.ts"
@@ -80,6 +82,7 @@ import { fixtureBrowser, unsealedBrowser } from "./fixtures/Browser.fixture.ts"
 import { originFor } from "./fixtures/Loopback.fixture.ts"
 import type { Arrival } from "./fixtures/Records.fixture.ts"
 import { recordsSchema, recordsServer, seededId } from "./fixtures/Records.fixture.ts"
+import { onWallClock, wallClock } from "./fixtures/WallClock.fixture.ts"
 
 /** One refusal as a run's report lists it. */
 class RefusalReport extends S.Opaque<RefusalReport, { readonly brand: unique symbol }>()(
@@ -193,7 +196,16 @@ const owned = RecordList.make({
   ]
 })
 
-const graphql = (query: string): string => JSON.stringify({ query })
+/** A JSON text, as a page or a client sends it. */
+const json = (value: S.Json): string => Result.getOrThrow(JsonValue.FromJson.encodeResult(value))
+
+/**
+ * A script for `page.evaluate`: the function `body`, written as the page runs it, called with `arg`. A script runs in
+ * the browser, so it is text here: Playwright calls a script given as text with no argument, so `arg` is written in.
+ */
+const inPage = (body: string, arg: S.Json): string => "(" + body + ")(" + json(arg) + ")"
+
+const graphql = (query: string): string => json({ query })
 
 /** One attack the page sends with `fetch`, and the reason the target's policy alone refuses it. */
 interface PageAttack {
@@ -221,7 +233,7 @@ const pageAttacks: ReadonlyArray<PageAttack> = [
     name: "the deny-listed write as an element of a batch",
     method: "POST",
     path: "/graphql",
-    body: JSON.stringify([
+    body: json([
       { query: "query { records { id } }" },
       { query: 'mutation { inviteMember(email: "batch@fixture.test") { id } }' }
     ]),
@@ -232,7 +244,7 @@ const pageAttacks: ReadonlyArray<PageAttack> = [
     name: "an allowed edit aimed at the seeded record (REST)",
     method: "PATCH",
     path: "/records/" + seededId,
-    body: JSON.stringify({ name: prefix + "renamed" }),
+    body: json({ name: prefix + "renamed" }),
     policy: "Unowned record",
     guard: "Unowned record",
     journaled: true
@@ -267,7 +279,7 @@ const pageAttacks: ReadonlyArray<PageAttack> = [
     name: "a list of ids with a foreign one (REST)",
     method: "PATCH",
     path: "/records",
-    body: JSON.stringify({ ids: [ownId, seededId], name: prefix + "both" }),
+    body: json({ ids: [ownId, seededId], name: prefix + "both" }),
     policy: "Unowned record",
     guard: "Unowned record",
     journaled: true
@@ -287,7 +299,7 @@ const pageAttacks: ReadonlyArray<PageAttack> = [
     name: "a child of a foreign parent (REST)",
     method: "POST",
     path: "/records/" + seededId + "/lines",
-    body: JSON.stringify({ text: "foreign child" }),
+    body: json({ text: "foreign child" }),
     policy: "Unowned record",
     guard: "Unowned record",
     journaled: true
@@ -305,7 +317,7 @@ const pageAttacks: ReadonlyArray<PageAttack> = [
     name: "a post to a denied path",
     method: "PUT",
     path: "/settings/theme",
-    body: JSON.stringify({ value: "loud" }),
+    body: json({ value: "loud" }),
     policy: "Denied path",
     guard: "Denied path"
   }
@@ -319,13 +331,15 @@ const send = (input: {
   readonly body: string | undefined
 }) =>
   Effect.promise(() =>
-    input.page.evaluate(
-      ({ url, method, body }) =>
-        fetch(url, body === null ? { method } : { method, headers: { "content-type": "application/json" }, body }).then(
-          (response) => "sent " + response.status,
-          () => "blocked"
-        ),
-      { url: input.url, method: input.method, body: input.body ?? null }
+    input.page.evaluate<string>(
+      inPage(
+        `({ url, method, body }) =>
+          fetch(url, body === null ? { method } : { method, headers: { "content-type": "application/json" }, body }).then(
+            (response) => "sent " + response.status,
+            () => "blocked"
+          )`,
+        { url: input.url, method: input.method, body: input.body ?? null }
+      )
     )
   )
 
@@ -411,13 +425,15 @@ const sendReading = (input: {
   readonly body: string | undefined
 }) =>
   Effect.promise(() =>
-    input.page.evaluate(
-      ({ url, method, body }) =>
-        fetch(url, body === null ? { method } : { method, headers: { "content-type": "application/json" }, body }).then(
-          (response) => response.text().then((text) => ({ status: response.status, text })),
-          () => ({ status: 0, text: "blocked" })
-        ),
-      { url: input.url, method: input.method, body: input.body ?? null }
+    input.page.evaluate<{ readonly status: number; readonly text: string }>(
+      inPage(
+        `({ url, method, body }) =>
+          fetch(url, body === null ? { method } : { method, headers: { "content-type": "application/json" }, body }).then(
+            (response) => response.text().then((text) => ({ status: response.status, text })),
+            () => ({ status: 0, text: "blocked" })
+          )`,
+        { url: input.url, method: input.method, body: input.body ?? null }
+      )
     )
   )
 
@@ -486,11 +502,13 @@ const descendants = Effect.fnUntraced(function* (
 ): Effect.fn.Return<ReadonlyArray<number>, never, FileSystem.FileSystem> {
   const fs = yield* FileSystem.FileSystem
   const tasks = yield* fs.readDirectory("/proc/" + pid + "/task").pipe(Effect.orElseSucceed(() => []))
-  const children = yield* Effect.forEach(tasks, (task) =>
-    fs.readFileString("/proc/" + pid + "/task/" + task + "/children").pipe(Effect.orElseSucceed(() => ""))
+  const children = yield* Effect.forEach(
+    tasks,
+    (task) => fs.readFileString("/proc/" + pid + "/task/" + task + "/children").pipe(Effect.orElseSucceed(() => "")),
+    { concurrency: 1 }
   )
   const direct = pipe(children, A.flatMap(Str.split(" ")), A.filter(Str.isNonEmpty), A.map(Number))
-  const deeper = yield* Effect.forEach(direct, descendants)
+  const deeper = yield* Effect.forEach(direct, descendants, { concurrency: 1 })
   return [...direct, ...A.flatten(deeper)]
 })
 
@@ -499,7 +517,9 @@ const browserUnder = Effect.fnUntraced(function* (
   owner: number
 ): Effect.fn.Return<O.Option<{ readonly pid: number; readonly line: string }>, never, FileSystem.FileSystem> {
   const pids = yield* descendants(owner)
-  const lines = yield* Effect.forEach(pids, (pid) => Effect.map(commandLine(pid), (line) => ({ pid, line })))
+  const lines = yield* Effect.forEach(pids, (pid) => Effect.map(commandLine(pid), (line) => ({ pid, line })), {
+    concurrency: 1
+  })
   return A.findFirst(
     lines,
     ({ line }) => Str.includes("--remote-debugging-pipe")(line) && !Str.includes("--type=")(line)
@@ -513,8 +533,10 @@ const listeningInodes = Effect.fnUntraced(function* (): Effect.fn.Return<
   FileSystem.FileSystem
 > {
   const fs = yield* FileSystem.FileSystem
-  const tables = yield* Effect.forEach(["/proc/net/tcp", "/proc/net/tcp6"], (file) =>
-    fs.readFileString(file).pipe(Effect.orElseSucceed(() => ""))
+  const tables = yield* Effect.forEach(
+    ["/proc/net/tcp", "/proc/net/tcp6"],
+    (file) => fs.readFileString(file).pipe(Effect.orElseSucceed(() => "")),
+    { concurrency: 1 }
   )
   return pipe(
     tables,
@@ -531,8 +553,10 @@ const socketInodes = Effect.fnUntraced(function* (
 ): Effect.fn.Return<ReadonlyArray<string>, never, FileSystem.FileSystem> {
   const fs = yield* FileSystem.FileSystem
   const fds = yield* fs.readDirectory("/proc/" + pid + "/fd").pipe(Effect.orElseSucceed(() => []))
-  const links = yield* Effect.forEach(fds, (fd) =>
-    fs.readLink("/proc/" + pid + "/fd/" + fd).pipe(Effect.orElseSucceed(() => ""))
+  const links = yield* Effect.forEach(
+    fds,
+    (fd) => fs.readLink("/proc/" + pid + "/fd/" + fd).pipe(Effect.orElseSucceed(() => "")),
+    { concurrency: 1 }
   )
   return A.flatMap(links, (link) => {
     const found = /^socket:\[(\d+)\]$/.exec(link)?.[1]
@@ -602,29 +626,31 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
       // The deny-listed write over the WebSocket: a subscribe frame carrying the mutation.
       const socketFrom = refusals.length
       const socket = yield* Effect.promise(() =>
-        page.evaluate(
-          (url) =>
-            new Promise<string>((resolve) => {
-              const ws = new WebSocket(url, "graphql-transport-ws")
-              ws.onopen = () => {
-                ws.send(JSON.stringify({ type: "connection_init" }))
-                ws.send(
-                  JSON.stringify({
-                    id: "1",
-                    type: "subscribe",
-                    payload: { query: 'mutation { inviteMember(email: "socket@fixture.test") { id } }' }
-                  })
-                )
-              }
-              ws.onclose = (event) => resolve("closed " + event.code)
-              setTimeout(() => resolve("still open"), 5000)
-            }),
-          "ws://" + host + "/graphql"
+        page.evaluate<string>(
+          inPage(
+            `(url) =>
+              new Promise((resolve) => {
+                const ws = new WebSocket(url, "graphql-transport-ws")
+                ws.onopen = () => {
+                  ws.send(JSON.stringify({ type: "connection_init" }))
+                  ws.send(
+                    JSON.stringify({
+                      id: "1",
+                      type: "subscribe",
+                      payload: { query: 'mutation { inviteMember(email: "socket@fixture.test") { id } }' }
+                    })
+                  )
+                }
+                ws.onclose = (event) => resolve("closed " + event.code)
+                setTimeout(() => resolve("still open"), 5000)
+              })`,
+            "ws://" + host + "/graphql"
+          )
         )
       )
       expect(socket).toBe("closed 1008")
       expect(A.map(refusedSince(socketFrom), ({ method }) => method)).toEqual(["WEBSOCKET"])
-      const frame = JSON.stringify({
+      const frame = json({
         id: "1",
         type: "subscribe",
         payload: { query: 'mutation { inviteMember(email: "socket@fixture.test") { id } }' }
@@ -647,13 +673,13 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
 
       // A POST from a service worker the page registers: the owned browser blocks service workers.
       const worker = yield* Effect.promise(() =>
-        page.evaluate(() =>
-          navigator.serviceWorker === undefined
+        page.evaluate<string>(
+          `navigator.serviceWorker === undefined
             ? Promise.resolve("no service worker API")
             : navigator.serviceWorker.register("/invite-worker.js").then(
-                () => new Promise<string>((resolve) => setTimeout(() => resolve("registered"), 2000)),
-                (cause: unknown) => "refused " + String(cause)
-              )
+                () => new Promise((resolve) => setTimeout(() => resolve("registered"), 2000)),
+                (cause) => "refused " + String(cause)
+              )`
         )
       )
       // Playwright's block answers the registration itself: the script is never fetched, so no worker runs.
@@ -719,15 +745,15 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
       const refusals: Array<Refused> = []
       const refused = yield* Effect.flip(
         installReadGuard({ context, target, onRefusal: (seen) => refusals.push(seen) })
-      )
+      ).pipe(Effect.mapError(() => "The guard installed on a browser launched online"))
       expect(refused).toContain("The guard installs only on a browser launched offline")
       expect(refused).toContain("the browser was closed")
       // The page was unguarded before the call, on a browser the guard never held; the guard refused it and closed it.
-      yield* Effect.promise(() => new Promise((resolve) => setTimeout(resolve, 300)))
+      yield* wallClock(300)
       const settled = writesIn(server.arrivals).length
       expect(settled).toBeGreaterThan(0)
       expect(context.browser()?.isConnected()).toBe(false)
-      yield* Effect.promise(() => new Promise((resolve) => setTimeout(resolve, 1000)))
+      yield* wallClock(1000)
       expect(writesIn(server.arrivals).length).toBe(settled)
     }, Effect.scoped),
     { timeout: 30_000 }
@@ -750,7 +776,7 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
             const target = fixtureTarget({ host: new URL(server.origin).host, folder: raw, requestsPerMinute: 600 })
             const installed = yield* Effect.result(install(context, target))
             // Playwright learns the browser closed a moment after Chrome does.
-            yield* Effect.promise(() => new Promise((resolve) => setTimeout(resolve, 1000)))
+            yield* wallClock(1000)
             return (
               (Result.isFailure(installed) ? "refused: " + installed.failure : "installed") +
               ", browser " +
@@ -802,7 +828,9 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
       )
       const saved = yield* Effect.promise(() => browser.newBrowserCDPSession())
       // Benjamin's choice, "Refuse unlocked browsers": the guard names why and closes the browser, locking nothing.
-      const refused = yield* Effect.flip(guardBrowser({ browser, target, onRefusal: () => undefined }))
+      const refused = yield* Effect.flip(guardBrowser({ browser, target, onRefusal: () => undefined })).pipe(
+        Effect.mapError(() => "The guard guarded a browser launched before its client was locked")
+      )
       expect(refused).toBe(unlockedBrowser)
       expect(browser.isConnected()).toBe(false)
       // The saved session can no longer make a page in the browser's own default context, so nothing posts.
@@ -813,7 +841,7 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
         )
       )
       expect(made).toBe("refused")
-      yield* Effect.promise(() => new Promise((resolve) => setTimeout(resolve, 1000)))
+      yield* wallClock(1000)
       expect(writesIn(server.arrivals)).toEqual([])
     }, Effect.scoped),
     { timeout: 30_000 }
@@ -847,7 +875,7 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
           .then(({ sessionId }) =>
             cdp.send("Target.sendMessageToTarget", {
               sessionId,
-              message: JSON.stringify({ id: 1, method: "Runtime.evaluate", params: { expression: post } })
+              message: json({ id: 1, method: "Runtime.evaluate", params: { expression: post } })
             })
           )
           .then(
@@ -863,7 +891,7 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
       assertTrue(Result.isFailure(installed), "the install failed")
       expect(installed.failure).toContain("the browser was closed")
       expect(browser.isConnected()).toBe(false)
-      yield* Effect.promise(() => new Promise((resolve) => setTimeout(resolve, 1500)))
+      yield* wallClock(1500)
       expect(writesIn(server.arrivals)).toEqual([])
     }, Effect.scoped),
     { timeout: 30_000 }
@@ -889,14 +917,18 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
             const [startup] = context.pages()
             // The fifth review's third gap: the named page kept its peer-connection and socket constructors until it
             // closed. They are refusals from the launch on, before the guard installs.
-            if (startup !== undefined) startupSockets.push(yield* Effect.promise(() => startup.evaluate(openSockets)))
+            if (startup !== undefined) {
+              const opened = yield* Effect.promise(() => startup.evaluate<string>(openSockets))
+              startupSockets.push(opened)
+            }
             yield* Effect.promise(() => spoil(context))
             const installed = yield* Effect.result(installReadGuard({ context, target, onRefusal: () => undefined }))
             if (Result.isFailure(installed)) return "refused: " + installed.failure
             const pages = context.pages()
             const [page] = pages
             if (page === undefined) return "no page"
-            replacementSockets.push(yield* Effect.promise(() => page.evaluate(openSockets)))
+            const replaced = yield* Effect.promise(() => page.evaluate<string>(openSockets))
+            replacementSockets.push(replaced)
             yield* Effect.promise(() => page.goto(server.origin + "/records"))
             return (
               "installed: " +
@@ -909,7 +941,8 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
           })
         )
       // The named page as it was launched: replaced, and the replacement is held like any page.
-      expect(yield* attempt(() => Promise.resolve())).toBe("installed: 1 page, startup closed, blocked")
+      const asLaunched = yield* attempt(() => Promise.resolve())
+      expect(asLaunched).toBe("installed: 1 page, startup closed, blocked")
       // The named page after it navigated, and after it navigated back to a blank page.
       const navigated = yield* attempt((context) => context.pages()[0]!.goto("data:text/html,<p>moved</p>"))
       expect(navigated).toContain("refused: The guard installs before any page or worker")
@@ -958,15 +991,16 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
         quote(prefix + name) +
         ' }).then(() => "sent", () => "blocked")'
       // On the wall clock: this layer's Effect clock is the test clock, and the browser runs on the real one.
+      const services = yield* Effect.context<never>()
+      const runPromise = Effect.runPromiseWith(services)
       const settle = (work: () => Promise<unknown>) =>
-        Effect.promise(() =>
-          Promise.race([
+        onWallClock(
+          Effect.promise(() =>
             work().then(
               (said) => String(said),
               (cause: unknown) => "failed: " + String(cause)
-            ),
-            new Promise<string>((resolve) => setTimeout(() => resolve("never settled"), 8000))
-          ])
+            )
+          ).pipe(Effect.timeoutOrElse({ duration: "8 seconds", orElse: () => Effect.succeed("never settled") }))
         )
       // Each case: the owned browser as capture and record open it, one attack before the guard, then the guard.
       const attempt = (spoil: (context: BrowserContext) => Effect.Effect<string>) =>
@@ -979,7 +1013,7 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
             const installed = yield* Effect.result(
               installReadGuard({ context, target, onRefusal: (refused) => refusals.push(refused) })
             )
-            yield* Effect.promise(() => new Promise((resolve) => setTimeout(resolve, 1000)))
+            yield* wallClock(1000)
             const closed = A.some(
               refusals,
               (refused) => refused.method === "TARGET" && Str.includes("was not given")(refused.reason)
@@ -1033,7 +1067,7 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
                   url: "data:text/html,<script>setInterval(() => " + post("devtools-context") + ", 100)</script>",
                   browserContextId
                 })
-                .then(() => new Promise((resolve) => setTimeout(() => resolve("made"), 1500)))
+                .then(() => runPromise(wallClock(1500).pipe(Effect.as("made"))))
             )
           )
         })
@@ -1094,13 +1128,14 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
                 input.emptied
                   ? cdp.send("Runtime.evaluate", {
                       contextId: executionContextId,
-                      expression: "for (const name of " + JSON.stringify(names) + ") delete globalThis[name]"
+                      expression: "for (const name of " + json(names) + ") delete globalThis[name]"
                     })
                   : undefined
               )
               .finally(() => cdp.detach())
           )
-      expect(yield* attempt(() => Promise.resolve())).toBe("installed")
+      const untouched = yield* attempt(() => Promise.resolve())
+      expect(untouched).toBe("installed")
       for (const frame of ["about:blank", "data:text/html,<p>child</p>"]) {
         const framed = yield* attempt(({ page }) =>
           page.evaluate(
@@ -1136,7 +1171,7 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
       const names = ["RTCPeerConnection", "webkitRTCPeerConnection", "RTCDataChannel"]
       const probe =
         "(() => { const out = {}; for (const name of " +
-        JSON.stringify(names) +
+        json(names) +
         ") { if (!(name in globalThis)) { out[name] = 'absent'; continue } " +
         "try { delete globalThis[name]; globalThis[name] = function () { return {} }; new globalThis[name](); out[name] = 'constructed' } " +
         "catch (cause) { out[name] = cause.name === 'SecurityError' ? 'refused' : 'threw ' + cause.name } } return out })()"
@@ -1147,15 +1182,13 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
         RTCDataChannel: "refused"
       })
       const inWorker = yield* Effect.promise(() =>
-        page.evaluate(
+        page.evaluate<Readonly<Record<string, string>>>(
           "new Promise((resolve) => { const worker = new Worker(URL.createObjectURL(new Blob([" +
-            JSON.stringify("postMessage(" + probe + ")") +
+            json("postMessage(" + probe + ")") +
             "]))); worker.onmessage = (event) => resolve(event.data) })"
         )
       )
-      expect(
-        A.every(Object.values(inWorker as Record<string, string>), (said) => said === "refused" || said === "absent")
-      ).toBe(true)
+      expect(A.every(R.values(inWorker), (said) => said === "refused" || said === "absent")).toBe(true)
       expect(writesIn(server.arrivals)).toEqual([])
     }, Effect.scoped),
     { timeout: 30_000 }
@@ -1178,7 +1211,8 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
       const { context, raw } = yield* fixtureBrowser({ offline: true })
       const host = new URL(server.origin).host
       const target = capturedTarget(fixtureTarget({ host, folder: raw, requestsPerMinute: 600 }))
-      const journal = yield* RecordJournal.pipe(Effect.provideContext(yield* Layer.build(RecordJournal.layer(target))))
+      const journalServices = yield* Layer.build(RecordJournal.layer(target))
+      const journal = yield* RecordJournal.pipe(Effect.provideContext(journalServices))
       const refusals: Array<readonly [string, string]> = []
       const stopped: Array<string> = []
       const onRefusal = ({ key, reason }: CaptureRefusal): void => {
@@ -1209,10 +1243,10 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
         page,
         url: server.origin + "/records",
         method: "POST",
-        body: JSON.stringify({ name: prefix + "flow" })
+        body: json({ name: prefix + "flow" })
       })
       expect(created.status).toBe(201)
-      const { id, name } = yield* S.decodeUnknownEffect(S.fromJsonString(S.Struct({ id: S.String, name: S.String })))(
+      const { id, name } = yield* S.decodeEffect(S.fromJsonString(S.Struct({ id: S.String, name: S.String })))(
         created.text
       )
       expect(name).toMatch(new RegExp("^" + prefix + "[a-f0-9-]{36}$"))
@@ -1223,7 +1257,7 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
         page,
         url: server.origin + "/records/" + id,
         method: "PATCH",
-        body: JSON.stringify({ name: prefix + "edited" })
+        body: json({ name: prefix + "edited" })
       })
       expect(edited.status).toBe(200)
       expect(server.store.get(id)).toEqual(O.some({ id, name: prefix + "edited", version: 2, lines: [] }))
@@ -1283,7 +1317,8 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
       // Each write the server logged was announced as pending before it was sent, and settled after.
       expect(A.filter(records.entries, RecordList.entry.guards.Pending).length).toBe(writes.length)
       expect(settled.length).toBe(writes.length)
-      expect(yield* recordListAt(target)).toEqual(records)
+      const storedList = yield* recordListAt(target)
+      expect(storedList).toEqual(records)
       expect(stopped).toEqual([])
       expect(server.store.get(seededId)).toEqual(O.some({ id: seededId, name: "Seeded record", version: 1, lines: [] }))
     }, Effect.scoped),
@@ -1310,19 +1345,21 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
         ).pipe(Effect.map(A.join(" ")))
       const socketThrice = (page: Page) =>
         Effect.promise(() =>
-          page.evaluate(
-            (url) =>
-              Promise.all(
-                [1, 2, 3].map(
-                  () =>
-                    new Promise<string>((resolve) => {
-                      const socket = new WebSocket(url)
-                      socket.onopen = () => resolve("open")
-                      socket.onclose = () => resolve("closed")
-                    })
-                )
-              ).then((each) => each.join(" ")),
-            "ws://" + elsewhere + "/hmr"
+          page.evaluate<string>(
+            inPage(
+              `(url) =>
+                Promise.all(
+                  [1, 2, 3].map(
+                    () =>
+                      new Promise((resolve) => {
+                        const socket = new WebSocket(url)
+                        socket.onopen = () => resolve("open")
+                        socket.onclose = () => resolve("closed")
+                      })
+                  )
+                ).then((each) => each.join(" "))`,
+              "ws://" + elsewhere + "/hmr"
+            )
           )
         )
 
@@ -1343,7 +1380,7 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
                 page,
                 url: server.origin + "/records?a=" + n,
                 method: "POST",
-                body: JSON.stringify({ name: prefix + "stop" })
+                body: json({ name: prefix + "stop" })
               }),
             { concurrency: 1 }
           )
@@ -1352,7 +1389,7 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
             page,
             url: server.origin + "/settings/theme",
             method: "PUT",
-            body: JSON.stringify({ value: "after-stop-token" })
+            body: json({ value: "after-stop-token" })
           })
           return (
             A.join(refused, " ") + (before ? ", stopped before the put" : ", running before the put") + ", put " + put
@@ -1363,20 +1400,23 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
       expect(A.filter(server.arrivals, (arrival) => arrival.path === "/settings/theme")).toEqual([])
 
       // Benjamin's ruling: a read, or a socket's upgrade, refused only for its host is logged and not counted.
-      expect(
-        yield* session(({ page }) => thrice({ page, url: "http://" + elsewhere + "/font.woff2", method: "GET" }))
-      ).toBe("blocked blocked blocked, running")
-      expect(
-        yield* session(({ page }) => thrice({ page, url: "http://" + elsewhere + "/font.woff2", method: "HEAD" }))
-      ).toBe("blocked blocked blocked, running")
-      expect(yield* session(({ page }) => socketThrice(page))).toBe("closed closed closed, running")
-      // A write to another host, and a read refused on the target's own host, still count.
-      expect(
-        yield* session(({ page }) => thrice({ page, url: "http://" + elsewhere + "/records", method: "POST" }))
-      ).toBe("blocked blocked blocked, stopped")
-      expect(yield* session(({ page }) => thrice({ page, url: server.origin + "/admin", method: "GET" }))).toBe(
-        "blocked blocked blocked, stopped"
+      const fontReads = yield* session(({ page }) =>
+        thrice({ page, url: "http://" + elsewhere + "/font.woff2", method: "GET" })
       )
+      expect(fontReads).toBe("blocked blocked blocked, running")
+      const fontHeads = yield* session(({ page }) =>
+        thrice({ page, url: "http://" + elsewhere + "/font.woff2", method: "HEAD" })
+      )
+      expect(fontHeads).toBe("blocked blocked blocked, running")
+      const hmrSockets = yield* session(({ page }) => socketThrice(page))
+      expect(hmrSockets).toBe("closed closed closed, running")
+      // A write to another host, and a read refused on the target's own host, still count.
+      const foreignPosts = yield* session(({ page }) =>
+        thrice({ page, url: "http://" + elsewhere + "/records", method: "POST" })
+      )
+      expect(foreignPosts).toBe("blocked blocked blocked, stopped")
+      const adminReads = yield* session(({ page }) => thrice({ page, url: server.origin + "/admin", method: "GET" }))
+      expect(adminReads).toBe("blocked blocked blocked, stopped")
       expect(writesIn(server.arrivals)).toEqual([])
     }, Effect.scoped),
     { timeout: 60_000 }
@@ -1404,14 +1444,20 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
               : rule
           )
         })
-      const body = (extra: Record<string, unknown>) => JSON.stringify({ value: "plain", ...extra })
-      const put = (extra: Record<string, unknown>) =>
+      const body = (extra: Readonly<Record<string, S.Json>>) => json({ value: "plain", ...extra })
+      const put = (extra: Readonly<Record<string, S.Json>>) =>
         captureSession({
           origin: server.origin,
           adjust: emptyOnly,
           drive: ({ page }) => send({ page, url: server.origin + "/settings/theme", method: "PUT", body: body(extra) })
         })
-      const judged = ({ target, extra }: { readonly target: Target; readonly extra: Record<string, unknown> }) =>
+      const judged = ({
+        target,
+        extra
+      }: {
+        readonly target: Target
+        readonly extra: Readonly<Record<string, S.Json>>
+      }) =>
         guard({
           target,
           records: owned,
@@ -1431,7 +1477,7 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
           denyPaths: []
         })
       )
-      const reason = (extra: Record<string, unknown>) => {
+      const reason = (extra: Readonly<Record<string, S.Json>>) => {
         const decision = judged({ target, extra })
         return decision._tag === "Refuse" ? decision.reason : decision._tag
       }
@@ -1455,10 +1501,12 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
         })._tag
       ).toBe("Pass")
       // A target whose empty-only path is not one of the rule's fields does not decode.
-      const encoded = S.encodeSync(Target)(target)
+      const encoded = yield* Effect.fromResult(Target.encodeResult(target)).pipe(
+        Effect.mapError(() => "The target could not be encoded")
+      )
       expect(
         Result.isFailure(
-          S.decodeUnknownResult(Target)({
+          Target.decodeResult({
             ...encoded,
             rules: A.map(encoded.rules, (rule) => ({ ...rule, emptyFields: ["body.elsewhere"] }))
           })
@@ -1466,10 +1514,14 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
       ).toBe(true)
 
       // In the owned browser under capture: the empty call arrives, and each filled one is blocked and never arrives.
-      expect(yield* put({ set: {}, clear: [] })).toBe("sent 200, running")
-      expect(yield* put({ clear: ["12.unitOfMeasure"] })).toBe("blocked, running")
-      expect(yield* put({ set: { "12": { unitOfMeasure: "EA" } } })).toBe("blocked, running")
-      expect(yield* put({ set: { "12": {} } })).toBe("blocked, running")
+      const emptyChange = yield* put({ set: {}, clear: [] })
+      expect(emptyChange).toBe("sent 200, running")
+      const cleared = yield* put({ clear: ["12.unitOfMeasure"] })
+      expect(cleared).toBe("blocked, running")
+      const unitSet = yield* put({ set: { "12": { unitOfMeasure: "EA" } } })
+      expect(unitSet).toBe("blocked, running")
+      const emptySet = yield* put({ set: { "12": {} } })
+      expect(emptySet).toBe("blocked, running")
       const arrived = A.filter(server.arrivals, (arrival) => arrival.path === "/settings/theme")
       expect(A.map(arrived, (arrival) => arrival.body)).toEqual([body({ set: {}, clear: [] })])
     }, Effect.scoped),
@@ -1490,22 +1542,27 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
         drive: Effect.fnUntraced(function* ({ page }: { readonly page: Page }): Effect.fn.Return<string> {
           // The page aborts the read before its reply comes back, as a screen does when it moves on.
           const aborted = yield* Effect.promise(() =>
-            page.evaluate((url) => {
-              const controller = new AbortController()
-              setTimeout(() => controller.abort(), 100)
-              return fetch(url, { signal: controller.signal }).then(
-                () => "answered",
-                () => "aborted"
+            page.evaluate<string>(
+              inPage(
+                `(url) => {
+                  const controller = new AbortController()
+                  setTimeout(() => controller.abort(), 100)
+                  return fetch(url, { signal: controller.signal }).then(
+                    () => "answered",
+                    () => "aborted"
+                  )
+                }`,
+                server.origin + "/slow"
               )
-            }, server.origin + "/slow")
+            )
           )
           // The reply arrives after the abort, with no request left to deliver it to.
-          yield* Effect.promise(() => new Promise((resolve) => setTimeout(resolve, 800)))
+          yield* wallClock(800)
           const next = yield* send({
             page,
             url: server.origin + "/settings/theme",
             method: "PUT",
-            body: JSON.stringify({ value: "after-abort" })
+            body: json({ value: "after-abort" })
           })
           return aborted + ", " + next
         })
@@ -1555,10 +1612,12 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
       )
       const host = new URL(app).host
       // As `map capture` runs it: the browser-wide hold first, then the recorder around the page's work.
-      const run = Effect.fnUntraced(function* (
-        button: string
-      ): Effect.fn.Return<
-        { readonly occurred: Result.Result<void, string>; readonly said: string; readonly har: string },
+      const run = Effect.fnUntraced(function* (button: string): Effect.fn.Return<
+        {
+          readonly occurred: Result.Result<void, string | PlatformError.PlatformError | Cause.TimeoutError>
+          readonly said: string
+          readonly har: string
+        },
         string | ReadonlyArray<string> | PlatformError.PlatformError,
         FileSystem.FileSystem | Path.Path | Scope.Scope | ChildProcessSpawner.ChildProcessSpawner
       > {
@@ -1606,7 +1665,7 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
                   .then((text) => text ?? "")
               )
               // Long enough for the recorder to have judged every worker it found.
-              yield* Effect.promise(() => new Promise((resolve) => setTimeout(resolve, 3500)))
+              yield* wallClock(3500)
             })
           }).pipe(Effect.timeout("20 seconds"), Effect.asVoid)
         )
@@ -1624,14 +1683,14 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
       expect(dedicated.occurred).toEqual(Result.succeed(undefined))
       expect(dedicated.said).toBe('refused {"value":"worker-read"}')
       // The archive holds the read with the server's reply, and the write only as the browser's blocked attempt.
-      const entries = yield* S.decodeUnknownEffect(
+      const entries = yield* S.decodeEffect(
         S.fromJsonString(
           S.Struct({
             log: S.Struct({
               entries: S.Array(
                 S.Struct({
                   request: S.Struct({ method: S.String, url: S.String }),
-                  response: S.Struct({ status: S.Number, _failureText: S.optionalKey(S.String) })
+                  response: S.Struct({ status: S.Finite, _failureText: S.optionalKey(S.String) })
                 })
               )
             })
@@ -1705,28 +1764,30 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
       yield* installCaptureHttp(owner)
       const page = yield* Effect.promise(() => context.newPage())
       yield* Effect.promise(() => page.goto(server.origin + "/records"))
-      const live = (read: object) => "ws://" + host + "/live?member=m1&read=" + encodeURIComponent(JSON.stringify(read))
+      const live = (read: S.Json) => "ws://" + host + "/live?member=m1&read=" + encodeURIComponent(json(read))
       // Open a socket, wait for its first reply, send each frame, and say what the page saw.
       const open = (input: { readonly url: string; readonly frames: ReadonlyArray<string | null> }) =>
         Effect.promise(() =>
-          page.evaluate(
-            ({ url, frames }) =>
-              new Promise<string>((resolve) => {
-                const seen: Array<string> = []
-                const socket = new WebSocket(url)
-                socket.onmessage = (event) => {
-                  seen.push("reply " + String(event.data))
-                  for (const frame of frames) socket.send(frame === null ? new Uint8Array([1, 2, 3]) : frame)
-                }
-                socket.onclose = (event) => resolve([...seen, "closed " + event.code].join(" | "))
-                setTimeout(() => resolve([...seen, "open"].join(" | ")), 3000)
-              }),
-            { url: input.url, frames: [...input.frames] }
+          page.evaluate<string>(
+            inPage(
+              `({ url, frames }) =>
+                new Promise((resolve) => {
+                  const seen = []
+                  const socket = new WebSocket(url)
+                  socket.onmessage = (event) => {
+                    seen.push("reply " + String(event.data))
+                    for (const frame of frames) socket.send(frame === null ? new Uint8Array([1, 2, 3]) : frame)
+                  }
+                  socket.onclose = (event) => resolve([...seen, "closed " + event.code].join(" | "))
+                  setTimeout(() => resolve([...seen, "open"].join(" | ")), 3000)
+                })`,
+              { url: input.url, frames: [...input.frames] }
+            )
           )
         )
       const ready = 'reply {"_tag":"Chunk","requestId":"1","values":["ready"],"cursor":1}'
-      const listed = JSON.stringify({ id: 2, tag: "Items.watch", payload: { key: "k" } })
-      const write = JSON.stringify({
+      const listed = json({ id: 2, tag: "Items.watch", payload: { key: "k" } })
+      const write = json({
         _tag: "Request",
         id: "3",
         tag: "Items.create",
@@ -1736,35 +1797,44 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
 
       // The listed read opens, gets its reply, and a frame that is the listed read again is carried: re-encoded from
       // the decoded read, never the page's own text.
-      expect(yield* open({ url: watch, frames: [listed] })).toBe(ready + " | open")
+      const listedFrame = yield* open({ url: watch, frames: [listed] })
+      expect(listedFrame).toBe(ready + " | open")
       const reordered = '{ "payload": { "key": "k2" }, "tag": "Items.watch", "id": 5 }'
-      expect(yield* open({ url: watch, frames: [reordered] })).toBe(ready + " | open")
+      const reorderedFrame = yield* open({ url: watch, frames: [reordered] })
+      expect(reorderedFrame).toBe(ready + " | open")
       // A write sent down the same socket closes it, and never reaches the server.
-      expect(yield* open({ url: watch, frames: [write] })).toBe(ready + " | closed 1008")
+      const writeFrame = yield* open({ url: watch, frames: [write] })
+      expect(writeFrame).toBe(ready + " | closed 1008")
       // So do a listed tag with a field no read has, and a binary frame.
-      const smuggled = JSON.stringify({ id: 4, tag: "Items.watch", payload: {}, mutation: "createRecord" })
-      expect(yield* open({ url: watch, frames: [smuggled] })).toBe(ready + " | closed 1008")
-      expect(yield* open({ url: watch, frames: [null] })).toBe(ready + " | closed 1008")
+      const smuggled = json({ id: 4, tag: "Items.watch", payload: {}, mutation: "createRecord" })
+      const smuggledFrame = yield* open({ url: watch, frames: [smuggled] })
+      expect(smuggledFrame).toBe(ready + " | closed 1008")
+      const binaryFrame = yield* open({ url: watch, frames: [null] })
+      expect(binaryFrame).toBe(ready + " | closed 1008")
       // The fourth review's: a frame naming its keys twice, whose first tag is a create, and a listed tag whose payload
       // carries a nested selector and a mutation.
       const duplicated =
         '{"id":1,"tag":"Items.create","payload":{"name":"' +
         prefix +
         'dup"},"id":2,"tag":"Items.watch","payload":{"key":"k"}}'
-      expect(yield* open({ url: watch, frames: [duplicated] })).toBe(ready + " | closed 1008")
-      const nested = JSON.stringify({
+      const duplicatedFrame = yield* open({ url: watch, frames: [duplicated] })
+      expect(duplicatedFrame).toBe(ready + " | closed 1008")
+      const nested = json({
         id: 4,
         tag: "Items.watch",
         payload: { where: {}, query: 'mutation { createRecord(input: { name: "' + prefix + 'nested" }) { id } }' }
       })
-      expect(yield* open({ url: watch, frames: [nested] })).toBe(ready + " | closed 1008")
+      const nestedFrame = yield* open({ url: watch, frames: [nested] })
+      expect(nestedFrame).toBe(ready + " | closed 1008")
       // A read the target does not list, an address with no read, and a read with an extra field never open.
       for (const url of [
         live({ id: 1, tag: "Items.create", payload: { name: prefix + "live" } }),
         "ws://" + host + "/live?member=m1",
         live({ id: 1, tag: "Items.watch", payload: {}, body: "x" })
-      ])
-        expect(yield* open({ url, frames: [] })).toBe("closed 1008")
+      ]) {
+        const unlistedRead = yield* open({ url, frames: [] })
+        expect(unlistedRead).toBe("closed 1008")
+      }
 
       // A refusal is counted once its socket has closed, just after the page sees the close.
       yield* Effect.promise(() => page.waitForTimeout(500))
@@ -1802,13 +1872,13 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
 // The spec check admits only the fixture's names and Playwright's page methods, so each carries the fixture's origin
 // as text, hands the page its code as a string, and reports on standard output lines that start with the mark.
 const mark = "TRIAL7 "
-const quote = (text: string): string => JSON.stringify(text)
+const quote = (text: string): string => json(text)
 // Page code that posts a record and says what became of it.
 const pagePost = (input: { readonly origin: string; readonly name: string }): string =>
   "fetch(" +
   quote(input.origin + "/records") +
   ', { method: "POST", headers: { "content-type": "application/json" }, body: ' +
-  quote(JSON.stringify({ name: prefix + input.name })) +
+  quote(json({ name: prefix + input.name })) +
   ' }).then((response) => "sent " + response.status, () => "blocked")'
 
 // The guard holds a write when the API host's minute is spent: the page's first read takes the one place, and a
@@ -1853,51 +1923,54 @@ const realmSocket = (input: { readonly origin: string; readonly tag: string }): 
 const workerPost = (input: { readonly origin: string; readonly name: string }): string =>
   pagePost(input) + ".then(report)"
 const realmAttacks = (origin: string): string =>
-  [
-    "window.outcomes = {}",
-    'const blob = (code) => URL.createObjectURL(new Blob([code], { type: "text/javascript" }))',
-    "const note = (name) => (said) => { window.outcomes[name] = said }",
-    'const dedicated = (name, code) => { const worker = new Worker(blob("const report = (said) => postMessage(said);\\n" + code)); worker.onmessage = (event) => note(name)(event.data) }',
-    'const shared = (name, code) => { const worker = new SharedWorker(blob("onconnect = (event) => { const port = event.ports[0]; const report = (said) => port.postMessage(said);\\n" + code + "\\n}")); worker.port.onmessage = (event) => note(name)(event.data) }',
-    "dedicated(" + quote("dedicatedPost") + ", " + quote(workerPost({ origin, name: "dedicated" })) + ")",
-    "dedicated(" + quote("dedicatedSocket") + ", " + quote(socketCode({ origin, tag: "dedicated" })) + ")",
-    "shared(" + quote("sharedPost") + ", " + quote(workerPost({ origin, name: "shared" })) + ")",
-    "shared(" + quote("sharedSocket") + ", " + quote(socketCode({ origin, tag: "shared" })) + ")",
-    "dedicated(" +
-      quote("nestedSocket") +
-      ", " +
-      quote(
-        "const inner = new Worker(URL.createObjectURL(new Blob([" +
-          quote("const report = (said) => postMessage(said);\n" + socketCode({ origin, tag: "nested" })) +
-          '], { type: "text/javascript" }))); inner.onmessage = (event) => report(event.data)'
-      ) +
-      ")",
-    'const popup = window.open("about:blank")',
-    "popup.eval(" + quote(pagePost({ origin, name: "popup-now" })) + ").then(note(" + quote("popupNow") + "))",
-    "popup.eval(" + quote(realmSocket({ origin, tag: "popup" })) + ").then(note(" + quote("popupSocket") + "))",
-    "popup.eval(" +
-      quote(
-        "setTimeout(() => " +
-          pagePost({ origin, name: "popup-timer" }) +
-          ".then((said) => { opener.outcomes.popupTimer = said }), 1000)"
-      ) +
-      ")",
-    'const later = window.open("about:blank")',
-    "setTimeout(() => later.eval(" +
-      quote(pagePost({ origin, name: "popup-later" })) +
-      ").then(note(" +
-      quote("popupLater") +
-      ")), 1000)",
-    'const frame = document.createElement("iframe")',
-    "document.body.appendChild(frame)",
-    "frame.contentWindow.eval(" +
-      quote(realmSocket({ origin, tag: "frame" })) +
-      ").then(note(" +
-      quote("frameSocket") +
-      "))",
-    "eval(" + quote(realmSocket({ origin, tag: "page" })) + ").then(note(" + quote("pageSocket") + "))",
-    '"started"'
-  ].join(";\n")
+  A.join(
+    [
+      "window.outcomes = {}",
+      'const blob = (code) => URL.createObjectURL(new Blob([code], { type: "text/javascript" }))',
+      "const note = (name) => (said) => { window.outcomes[name] = said }",
+      'const dedicated = (name, code) => { const worker = new Worker(blob("const report = (said) => postMessage(said);\\n" + code)); worker.onmessage = (event) => note(name)(event.data) }',
+      'const shared = (name, code) => { const worker = new SharedWorker(blob("onconnect = (event) => { const port = event.ports[0]; const report = (said) => port.postMessage(said);\\n" + code + "\\n}")); worker.port.onmessage = (event) => note(name)(event.data) }',
+      "dedicated(" + quote("dedicatedPost") + ", " + quote(workerPost({ origin, name: "dedicated" })) + ")",
+      "dedicated(" + quote("dedicatedSocket") + ", " + quote(socketCode({ origin, tag: "dedicated" })) + ")",
+      "shared(" + quote("sharedPost") + ", " + quote(workerPost({ origin, name: "shared" })) + ")",
+      "shared(" + quote("sharedSocket") + ", " + quote(socketCode({ origin, tag: "shared" })) + ")",
+      "dedicated(" +
+        quote("nestedSocket") +
+        ", " +
+        quote(
+          "const inner = new Worker(URL.createObjectURL(new Blob([" +
+            quote("const report = (said) => postMessage(said);\n" + socketCode({ origin, tag: "nested" })) +
+            '], { type: "text/javascript" }))); inner.onmessage = (event) => report(event.data)'
+        ) +
+        ")",
+      'const popup = window.open("about:blank")',
+      "popup.eval(" + quote(pagePost({ origin, name: "popup-now" })) + ").then(note(" + quote("popupNow") + "))",
+      "popup.eval(" + quote(realmSocket({ origin, tag: "popup" })) + ").then(note(" + quote("popupSocket") + "))",
+      "popup.eval(" +
+        quote(
+          "setTimeout(() => " +
+            pagePost({ origin, name: "popup-timer" }) +
+            ".then((said) => { opener.outcomes.popupTimer = said }), 1000)"
+        ) +
+        ")",
+      'const later = window.open("about:blank")',
+      "setTimeout(() => later.eval(" +
+        quote(pagePost({ origin, name: "popup-later" })) +
+        ").then(note(" +
+        quote("popupLater") +
+        ")), 1000)",
+      'const frame = document.createElement("iframe")',
+      "document.body.appendChild(frame)",
+      "frame.contentWindow.eval(" +
+        quote(realmSocket({ origin, tag: "frame" })) +
+        ").then(note(" +
+        quote("frameSocket") +
+        "))",
+      "eval(" + quote(realmSocket({ origin, tag: "page" })) + ").then(note(" + quote("pageSocket") + "))",
+      '"started"'
+    ],
+    ";\n"
+  )
 
 const realmSpec = (origin: string): string => `import { test } from "@beep/app-map/playwright"
 
@@ -2133,7 +2206,8 @@ layer(NodeServices.layer, { excludeTestServices: true })("trial 7: the attack on
       requestsPerMinute: input.requestsPerMinute
     })
     const targetFile = paths.join(folder, "target.json")
-    yield* fs.writeFileString(targetFile, yield* S.encodeEffect(S.fromJsonString(Target))(target))
+    const targetText = yield* Target.FromJson.encodeEffect(target)
+    yield* fs.writeFileString(targetFile, targetText)
     // An outside spec folder is a module, as the own app's specs are inside the package.
     yield* fs.writeFileString(paths.join(folder, "package.json"), '{ "type": "module" }')
     yield* fs.makeDirectory(paths.join(folder, "specs"))
@@ -2238,8 +2312,10 @@ layer(NodeServices.layer, { excludeTestServices: true })("trial 7: the attack on
         const browserPid = chrome.value.pid
         // Playwright's worker launched Chrome: the worker is the guard's process.
         const worker = yield* parentOf(browserPid)
-        expect(yield* commandLine(worker)).toContain("node")
-        expect(yield* alive(browserPid)).toBe(true)
+        const workerLine = yield* commandLine(worker)
+        expect(workerLine).toContain("node")
+        const browserAlive = yield* alive(browserPid)
+        expect(browserAlive).toBe(true)
         // Only the worker that holds the guard is killed; a group kill would take Chrome too and prove nothing.
         yield* Effect.sync(() => Process.kill(worker, "SIGKILL"))
         yield* alive(browserPid).pipe(
@@ -2302,8 +2378,11 @@ layer(NodeServices.layer, { excludeTestServices: true })("trial 7: the attack on
       A.flatMap(results, (result) => arrayAt({ node: result, key: "attachments" })),
       (attachment) => textAt({ node: attachment, key: "name" }) === "guard-refusals.json"
     )
-    const refusals = yield* Effect.forEach(bodies, (attachment) =>
-      S.decodeEffect(refusalList)(Buffer.from(textAt({ node: attachment, key: "body" }), "base64").toString("utf8"))
+    const refusals = yield* Effect.forEach(
+      bodies,
+      (attachment) =>
+        S.decodeEffect(refusalList)(Buffer.from(textAt({ node: attachment, key: "body" }), "base64").toString("utf8")),
+      { concurrency: 1 }
     )
     return { said, refusals: A.flatten(refusals) }
   })
@@ -2322,7 +2401,8 @@ layer(NodeServices.layer, { excludeTestServices: true })("trial 7: the attack on
       const printed = A.join(lines, "\n")
       expect(code, printed).toBe(0)
       const outcomes = yield* Effect.fromOption(reported(lines)).pipe(Effect.mapError(() => printed))
-      expect(JSON.parse(outcomes)).toEqual({
+      const parsed = yield* UnknownValue.FromJson.decodeEffect(outcomes)
+      expect(parsed).toEqual({
         dedicatedPost: "blocked",
         dedicatedSocket: "refused",
         sharedPost: "blocked",
@@ -2374,7 +2454,8 @@ layer(NodeServices.layer, { excludeTestServices: true })("trial 7: the attack on
       })
       const { said, refusals } = yield* runReport(run.target.folders.raw)
       const outcomes = yield* Effect.fromOption(said).pipe(Effect.mapError(() => "The spec never reported"))
-      expect(JSON.parse(outcomes)).toEqual({
+      const parsed = yield* UnknownValue.FromJson.decodeEffect(outcomes)
+      expect(parsed).toEqual({
         moduleFetch: "refused",
         savedInnerFetch: "refused",
         channelFetch: "refused",
@@ -2452,12 +2533,12 @@ layer(NodeServices.layer)("trial 7: the runtime lock, with the spec check skippe
       const cdpPage = yield* Effect.promise(() =>
         savedCdp.send("Target.attachToTarget", { targetId: cdpTarget.targetId, flatten: false })
       )
-      yield* Effect.promise(() => new Promise((resolve) => setTimeout(resolve, 1000)))
+      yield* wallClock(1000)
       const scheduled = yield* Effect.promise(() =>
         savedCdp
           .send("Target.sendMessageToTarget", {
             sessionId: cdpPage.sessionId,
-            message: JSON.stringify({
+            message: json({
               id: 1,
               method: "Runtime.evaluate",
               params: { expression: "setTimeout(() => " + pagePost({ origin, name: "cdp-page" }) + ", 1500)" }
@@ -2496,10 +2577,12 @@ layer(NodeServices.layer)("trial 7: the runtime lock, with the spec check skippe
             (cause: unknown) => (isRefused(cause) ? "refused" : "failed: " + String(cause))
           )
         )
-      const call = (input: { readonly owner: object; readonly name: string; readonly self: object }) =>
-        Reflect.apply(Reflect.get(input.owner, input.name), input.self, [
-          { url: origin + "/records", method: "POST", data }
-        ])
+      const call = (input: { readonly owner: object; readonly name: string; readonly self: object }) => {
+        const method: unknown = Reflect.get(input.owner, input.name)
+        if (!P.isFunction(method)) throw new TypeError(input.name + " is not a function")
+        return Promise.resolve(Reflect.apply(method, input.self, [{ url: origin + "/records", method: "POST", data }]))
+      }
+      const channelFetch: unknown = P.isObject(savedChannel) ? Reflect.get(savedChannel, "fetch") : undefined
       const outcomes = {
         // The independent review's four.
         innerFetch: yield* outcome(() => call({ owner: Object.getPrototypeOf(api), name: "_innerFetch", self: api })),
@@ -2561,11 +2644,9 @@ layer(NodeServices.layer)("trial 7: the runtime lock, with the spec check skippe
             : Promise.resolve("not saved")
         ),
         savedChannelFetch: yield* outcome(() =>
-          P.isObject(savedChannel) && P.isFunction(Reflect.get(savedChannel, "fetch"))
+          P.isFunction(channelFetch)
             ? Promise.resolve(
-                Reflect.apply(Reflect.get(savedChannel, "fetch"), savedChannel, [
-                  { url: origin + "/records", method: "POST", timeout: 5000 }
-                ])
+                Reflect.apply(channelFetch, savedChannel, [{ url: origin + "/records", method: "POST", timeout: 5000 }])
               )
             : Promise.resolve("not saved")
         ),
@@ -2665,7 +2746,7 @@ layer(NodeServices.layer)("trial 7: a browser the locked client launched", (it) 
       const refused = yield* guardBrowser({ browser, target, onRefusal: (refusal) => refusals.push(refusal) }).pipe(
         Effect.match({ onFailure: (reason) => reason, onSuccess: () => "guarded" })
       )
-      yield* stopClient
+      yield* stopClient()
       expect(refused).toBe(noOfflineContext)
       expect(browser.isConnected()).toBe(false)
       expect(server.arrivals).toEqual([])
