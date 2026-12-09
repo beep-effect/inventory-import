@@ -56,7 +56,7 @@
 import * as A from "effect/Array"
 import * as Chunk from "effect/Chunk"
 import * as Effect from "effect/Effect"
-import { dual, identity } from "effect/Function"
+import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -1450,7 +1450,7 @@ export const defaults: {
         O.orElse(() =>
           O.flatMap(atBaseIs.Found(base) ? R.get(base.renamed, one.file) : O.none(), (was) => R.get(baseline, was))
         ),
-        O.match({ onNone: () => none, onSome: identity })
+        O.getOrElse(() => none)
       )
     }))
     const over = overOf({ write, kept, stale, counted })

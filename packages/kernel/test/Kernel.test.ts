@@ -327,7 +327,7 @@ describe("Activity", () => {
         operator: O.none(),
         createdAt: DateTime.makeUnsafe(row.createdAt)
       })
-      expect(O.isNone(made.reference)).toBe(true)
+      assertNone(made.reference)
       const failed = yield* S.decodeEffect(Activity.json)({
         ...row,
         action: "Import failed, nothing was written",

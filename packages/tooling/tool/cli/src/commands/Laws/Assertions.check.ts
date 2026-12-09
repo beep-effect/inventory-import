@@ -1188,7 +1188,7 @@ const entriesAt = ({
   A.filterMap(entries, (one) => {
     const tab = Str.indexOf("\t")(one)
     if (O.isNone(tab) || Str.slice(tab.value + 1)(one) !== decision) return Result.failVoid
-    const [mode = "", object = "", stage = ""] = Str.split(" ")(Str.slice(0, tab.value)(one))
+    const [mode, object = "", stage = ""] = Str.split(" ")(Str.slice(0, tab.value)(one))
     return Result.succeed({ mode, object, stage })
   })
 

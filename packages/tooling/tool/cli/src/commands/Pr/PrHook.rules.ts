@@ -41,7 +41,7 @@ const append: {
   (character: string): (word: O.Option<string>) => O.Option<string>
   (word: O.Option<string>, character: string): O.Option<string>
 } = dual(2, (word: O.Option<string>, character: string): O.Option<string> =>
-  O.some(`${O.match(word, { onNone: () => "", onSome: (text) => text })}${character}`)
+  O.some(`${O.getOrElse(word, () => "")}${character}`)
 )
 
 const endWord = (state: Lexing): Lexing =>

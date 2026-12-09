@@ -20,17 +20,27 @@ import type { Tree } from "./support/tree.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 import { committedRepository, off, project } from "./support/typedLaw.ts"
 
-const clean = "out: typed-lint:check OK  typescript/no-base-to-string found nothing (.agents/ is not read)"
+const shapesTest = "packages/tooling/tool/app-map/test/Shapes.test.ts"
+const clean = `out: typed-lint:check OK  typescript/no-base-to-string, typescript/no-useless-default-assignment, typescript/no-implied-eval found nothing (.agents/ is not read; ${shapesTest} is not read for typescript/no-implied-eval)`
 const refused =
-  "err: typed-lint:check FAIL  a typed lint rule found a site. Fix the code, never turn the rule off: a value is written by its own text, a field of it or JSON.stringify, never as [object Object]:"
+  "err: typed-lint:check FAIL  a typed lint rule found a site. Fix the code, never turn the rule off: a value is written by its own text, a field of it or JSON.stringify, never as [object Object]; a default is given only where a value can be missing; no code is run from text:"
 const profile = ".oxlintrc.typed-lint.jsonc"
 const rule = "typescript/no-base-to-string"
 const objectText = "'point' will use Object's default stringification format ('[object Object]') when stringified."
+const uselessDefault = "typescript/no-useless-default-assignment"
+const uselessText =
+  "Default value is useless because the property has type `string` (not nullish). This default assignment will never be used."
+const impliedEval = "typescript/no-implied-eval"
+const evalText = "Implied eval. Do not use the Function constructor to create functions."
+/** The profile's rules as the law holds them, each an error. */
+const rules = { [rule]: "error", [uselessDefault]: "error", [impliedEval]: "error" }
 
 const packages: Tree = {
   ".gitignore": "node_modules\ndist\n",
   "packages/use/package.json": json({ name: "@x/use", type: "module" }),
-  "packages/use/tsconfig.json": project(["src"], {})
+  "packages/use/tsconfig.json": project(["src"], {}),
+  "packages/tooling/tool/app-map/package.json": json({ name: "@x/app-map", type: "module" }),
+  "packages/tooling/tool/app-map/tsconfig.json": project(["test"], {})
 }
 
 const inRepository = Effect.fn("inRepository")(function* (): Effect.fn.Return<Report, RepoError, Repo> {
@@ -98,6 +108,42 @@ export const templated = \`at \${point.x}\`
     patience
   )
 
+  it.effect(
+    "refuses a default where the value is always there, and passes one where it can be missing",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const lines = yield* saidOf(`export const named = ({ name = "x" }: { readonly name: string }) => name
+export const maybe = ({ name = "x" }: { readonly name?: string }) => name
+`)
+      expect(lines).toEqual([refused, `err: packages/use/src/Use.ts:1:32  ${uselessDefault}  ${uselessText}`])
+    }),
+    patience
+  )
+
+  it.effect(
+    "refuses code run from text anywhere but app-map's Shapes test, and still reads that test for the other rules",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const run = 'export const run = new Function("a", "return a")\n'
+      const elsewhere = yield* saidOf(run)
+      expect(elsewhere).toEqual([refused, `err: packages/use/src/Use.ts:1:20  ${impliedEval}  ${evalText}`])
+      const exempt = yield* said({ "packages/use/src/Use.ts": "export const none = 1\n", [shapesTest]: run })
+      expect(exempt).toEqual([clean])
+      const otherRule = yield* said({
+        "packages/use/src/Use.ts": "export const none = 1\n",
+        [shapesTest]: `${run}${point}export const called = String(point)\n`
+      })
+      expect(otherRule).toEqual([refused, `err: ${shapesTest}:6:30  ${rule}  ${objectText}`])
+      const nextTo = yield* said({
+        "packages/use/src/Use.ts": "export const none = 1\n",
+        "packages/tooling/tool/app-map/test/Shapes.other.test.ts": run
+      })
+      expect(nextTo).toEqual([
+        refused,
+        `err: packages/tooling/tool/app-map/test/Shapes.other.test.ts:1:20  ${impliedEval}  ${evalText}`
+      ])
+    }),
+    patience * 2
+  )
+
   const loosened: {
     (options: {
       readonly rules?: Readonly<Record<string, unknown>>
@@ -110,7 +156,7 @@ export const templated = \`at \${point.x}\`
     2,
     (
       extra: Readonly<Record<string, unknown>>,
-      { rules = { [rule]: "error" } }: { readonly rules?: Readonly<Record<string, unknown>> }
+      { rules: given = rules }: { readonly rules?: Readonly<Record<string, unknown>> }
     ) =>
       said({
         "packages/use/src/Use.ts": `${point}export const called = String(point)\n`,
@@ -118,7 +164,7 @@ export const templated = \`at \${point.x}\`
           plugins: ["typescript"],
           options: { typeAware: true },
           categories: { correctness: "off" },
-          rules,
+          rules: given,
           ...extra
         })
       })
@@ -131,10 +177,10 @@ export const templated = \`at \${point.x}\`
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const answers = yield* Effect.forEach(
         [
-          loosened({}, { rules: { [rule]: "off" } }),
-          loosened({}, { rules: { [rule]: "warn" } }),
-          loosened({}, { rules: {} }),
-          loosened({}, { rules: { [rule]: "error", "typescript/no-misused-spread": "error" } }),
+          loosened({}, { rules: { ...rules, [rule]: "off" } }),
+          loosened({}, { rules: { ...rules, [impliedEval]: "warn" } }),
+          loosened({}, { rules: { [rule]: "error", [impliedEval]: "error" } }),
+          loosened({}, { rules: { ...rules, "typescript/no-misused-spread": "error" } }),
           loosened({ ignorePatterns: ["packages/use/**"] }, {}),
           loosened({ overrides: [{ files: ["packages/use/**"], rules: { [rule]: "off" } }] }, {}),
           loosened({ extends: ["./other.json"] }, {})

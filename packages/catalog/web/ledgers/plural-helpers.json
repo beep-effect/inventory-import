@@ -21,9 +21,9 @@
     "places": 1,
     "from": ["packages/catalog/web/src/UploadStep.screen.tsx"]
   },
-  "packages/catalog/web/src/Upload/UploadStep.screen.tsx": {
+  "packages/catalog/web/src/Upload/UploadStep.rules.ts": {
     "places": 3,
-    "from": ["packages/catalog/web/src/UploadStep.screen.tsx"]
+    "from": ["packages/catalog/web/src/Upload/UploadStep.screen.tsx"]
   },
   "packages/catalog/web/test/Reading/readerWarnings.test.ts": 2,
   "packages/catalog/web/test/Review/reviewParity.test.ts": 1

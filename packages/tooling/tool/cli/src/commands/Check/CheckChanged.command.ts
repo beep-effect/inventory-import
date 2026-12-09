@@ -20,6 +20,7 @@ import { changedSince, workspacePackages } from "./CheckChange.task.ts"
 import { ChangedCheckInput, CheckPackage, TurboPackages, changedCheckPlan } from "./CheckChanged.schema.ts"
 import { lawTasks } from "./CheckLaws.command.ts"
 import { installChanged } from "./CheckProfile.schema.ts"
+import { coverRecording } from "./CheckRecorder.service.ts"
 import { checkRun } from "./CheckRunner.task.ts"
 import type { CheckRunFailed } from "./CheckSummary.schema.ts"
 import type { HostBudget } from "./HostBudget.service.ts"
@@ -59,6 +60,7 @@ export const checkChanged = Effect.fn("Check.changed")(function* (options: {
     Effect.mapError((cause) => RepoError.make({ path: "turbo ls", message: cause.message }))
   )
   const changedFiles = yield* changedSince(base)
+  yield* coverRecording(changedFiles)
   const globalChange = installChanged(changedFiles)
   const rootTasks = yield* lawTasks()
   const workspaces = yield* workspacePackages()

@@ -3,7 +3,8 @@
  * `Started` and an `Ended` line with one id, keeps its value, failure, exit code and interruption, says once when its
  * record cannot be written and changes nothing else, never interleaves two runs' lines, passes over a line it cannot
  * read and counts it, records a step of a push as a run of its own inside the push, records on GitHub's runner as on
- * the workstation, and records nothing inside a recording that already measures it or when turned off.
+ * the workstation, records nothing inside a recording that already measures it or when turned off, and keeps on a
+ * run's Ended line the paths its change covered, a check:changed run's among them.
  *
  * @packageDocumentation
  */
@@ -41,9 +42,11 @@ import {
   checkTestsCommand,
   checkTypesCommand
 } from "../src/commands/Check/Check.command.ts"
+import { checkChanged } from "../src/commands/Check/CheckChanged.command.ts"
 import {
   CheckRecordLine,
   CheckRecordText,
+  CoveredPaths,
   MemoryUsage,
   RunOutcome,
   RunStart,
@@ -52,7 +55,7 @@ import {
   TurboNote
 } from "../src/commands/Check/CheckRecord.schema.ts"
 import type { CheckRecorderShape } from "../src/commands/Check/CheckRecorder.service.ts"
-import { CheckRecorder, CurrentRecording } from "../src/commands/Check/CheckRecorder.service.ts"
+import { CheckRecorder, CurrentRecording, coverRecording } from "../src/commands/Check/CheckRecorder.service.ts"
 import { checkRun } from "../src/commands/Check/CheckRunner.task.ts"
 import { CheckRunFailed } from "../src/commands/Check/CheckSummary.schema.ts"
 import type { HostBudget } from "../src/commands/Check/HostBudget.service.ts"
@@ -63,7 +66,7 @@ import { runPrePushStep } from "../src/commands/Ci/PrePushPlan.task.ts"
 import { consoleMark, linesSince } from "./support/console.ts"
 import { withEnv } from "./support/pr.ts"
 import { procFiles, tableInMemory, writeProc } from "./support/proc.ts"
-import { inTree } from "./support/tree.ts"
+import { inTree, json, onMain } from "./support/tree.ts"
 
 /** The recording process in the fixture `/proc`, and its start time there. */
 const self = 4242
@@ -712,6 +715,75 @@ describe("the check recorder", () => {
           O.some(TurboCounts.make({ attempted: 2, cached: 0, failed: 0 }))
         ])
       })
+    )
+  )
+
+  it.effect("records the paths a check:changed run compared, each once and in order, on its Ended line", () =>
+    inTree(
+      {
+        "package.json": json({ name: "root", workspaces: ["packages/*"] }),
+        // The fixture /proc and the records the test reads are not the change.
+        ".gitignore": ".proc/\n.records/\n",
+        "turbo.json": json({ tasks: { check: {} } }),
+        "packages/leaf/package.json": json({ name: "@x/leaf", scripts: { test: "true" } }),
+        // A turbo of the test's own: `ls` selects the leaf, a run does nothing and passes.
+        "bin/turbo": A.join(
+          [
+            "#!/bin/sh",
+            'if [ "$1" = ls ]; then',
+            `  printf '%s' '${json({ packages: { items: [{ name: "@x/leaf" }] } })}'`,
+            "fi"
+          ],
+          "\n"
+        )
+      },
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        expect((yield* repo.run("chmod", ["+x", repo.join(repo.root, "bin", "turbo")])).code).toBe(0)
+        yield* onMain()
+        expect((yield* repo.run("git", ["update-ref", "refs/remotes/origin/main", "main"])).code).toBe(0)
+        // A tracked file changed and an untracked one added, as check:changed compares them with main.
+        yield* repo.write(repo.join(repo.root, "packages/leaf/package.json"), json({ name: "@x/leaf" }))
+        yield* repo.write(repo.join(repo.root, "packages/leaf/src/new.ts"), "export {}\n")
+        const { recorder, file } = yield* recorderIn({})
+        const path = yield* Config.String("PATH")
+        vi.stubEnv("PATH", `${repo.join(repo.root, "bin")}:${path}`)
+        yield* recorder
+          .recorded(
+            checkChanged({ base: O.none(), args: [] }),
+            RunStart.make({
+              subject: RunSubject.cases.Changed.make({ base: O.none() }),
+              args: [],
+              where: O.some({ worktree: repo.root, commit: O.none() })
+            })
+          )
+          .pipe(withEnv({}))
+        const lines = yield* linesOf(file)
+        expect(A.map(endedOf(lines), (line) => line.covered)).toEqual([
+          O.some(CoveredPaths.make({ count: 2, paths: ["packages/leaf/package.json", "packages/leaf/src/new.ts"] }))
+        ])
+      }).pipe(Effect.scoped)
+    )
+  )
+
+  it.effect("keeps the last paths a run was told, and none for a run told nothing", () =>
+    inTree(
+      {},
+      Effect.gen(function* () {
+        const { recorder, file } = yield* recorderIn({})
+        yield* recorder.recorded(
+          coverRecording(["b.ts", "a.md"]).pipe(Effect.andThen(coverRecording(["c.md"]))),
+          typesRun
+        )
+        yield* recorder.recorded(Effect.void, typesRun)
+        const lines = yield* linesOf(file)
+        expect(A.map(endedOf(lines), (line) => line.covered)).toEqual([
+          O.some(CoveredPaths.make({ count: 1, paths: ["c.md"] })),
+          O.none()
+        ])
+        // Outside a recorded run it does nothing.
+        yield* coverRecording(["d.ts"])
+      }).pipe(withEnv({}), Effect.scoped)
     )
   )
 

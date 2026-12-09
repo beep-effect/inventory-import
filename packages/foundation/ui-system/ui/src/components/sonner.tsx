@@ -7,7 +7,7 @@ import { Toaster as Sonner } from "sonner"
 import { useTheme } from "@inventory/ui/Theme.hook"
 
 const Toaster = ({ ...props }: ToasterProps) => {
-  const { theme = "system" } = useTheme()
+  const { theme } = useTheme()
 
   return (
     <Sonner

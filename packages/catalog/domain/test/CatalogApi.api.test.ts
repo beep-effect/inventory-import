@@ -342,15 +342,18 @@ describe("CatalogApi, served in process through Session", () => {
     )
   })
 
-  it.effect("an editor of the import's organization stages it: the session names who acts", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const { clientAs, control } = yield* hosted
-        const client = yield* clientAs(sessionAs(ana))
-        yield* client.StageImport({ importId, fileName: "items.csv", rows: 3, columns: columnsByHeading })
-        expect(control.commits).toEqual([{ aggregate: "Import", id: importId, index: 0 }])
-      })
-    )
+  it.effect(
+    "an editor of the import's organization stages it: the session names who acts",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Effect.Error<ReturnType<Client["StageImport"]>>,
+      Scope.Scope
+    > {
+      const { clientAs, control } = yield* hosted
+      const client = yield* clientAs(sessionAs(ana))
+      yield* client.StageImport({ importId, fileName: "items.csv", rows: 3, columns: columnsByHeading })
+      expect(control.commits).toEqual([{ aggregate: "Import", id: importId, index: 0 }])
+    }, Effect.scoped)
   )
 
   // The same calls from an editor of Prairie: each is answered by the import's state, and none by who sends it, so
