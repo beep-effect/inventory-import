@@ -13,8 +13,8 @@ import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { readLine } from "../../Text.schema.ts"
+import { readLoggedCommits } from "../Commits/Commits.schema.ts"
 import { censusLines } from "./Changes.rules.ts"
-import { readLoggedCommits } from "./Changes.schema.ts"
 
 /**
  * The census of the commits `at` reaches, merges left out; with `limit`, only that many, the newest.
