@@ -168,7 +168,7 @@ const writeStubRepository = Effect.fn(function* (root: string): Effect.fn.Return
 })
 
 const moduleView = (module: EffectInstalledModule): string =>
-  `${module.specifier} ${module.packageName}@${SemVer.format(module.version)} ${O.match(module.summary, { onNone: () => "-", onSome: (text) => text })}`
+  `${module.specifier} ${module.packageName}@${SemVer.format(module.version)} ${O.getOrElse(module.summary, () => "-")}`
 
 const driftView = (drift: IdiomIndexDrift): string =>
   `${drift.file} ${IdiomIndexDriftChange.idiomIndexDriftWords(drift.change)}`

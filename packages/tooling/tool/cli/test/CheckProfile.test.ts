@@ -538,11 +538,19 @@ layer(here)("on this repository", (it) => {
 const fakePlan = (documents: boolean) =>
   documents
     ? planLine({
-        allocated: ["laws-root", "laws-documentation"],
+        allocated: ["laws-ledgers", "laws-scratch", "laws-heavy", "laws-root", "laws-documentation"],
         reason: LeftOutReason.cases.DocumentsOnly.make({ files: 1 })
       })
     : planLine({
-        allocated: ["rest-longest", "rest-others", "laws-root", "laws-documentation"],
+        allocated: [
+          "rest-longest",
+          "rest-others",
+          "laws-ledgers",
+          "laws-scratch",
+          "laws-heavy",
+          "laws-root",
+          "laws-documentation"
+        ],
         reason: LeftOutReason.cases.NotReached.make({ sentence: "not reached" })
       })
 

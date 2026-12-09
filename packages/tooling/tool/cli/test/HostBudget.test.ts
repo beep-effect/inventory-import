@@ -976,7 +976,7 @@ describe("the check runner's widths", () => {
               vi.stubEnv("VITEST_MAX_WORKERS", "")
             }),
             () =>
-              checkLaws({ args: [], shard: "all" }).pipe(
+              checkLaws({ args: [], shard: "all", parts: [] }).pipe(
                 Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromUnknown({})),
                 Effect.provideService(
                   HostBudget,

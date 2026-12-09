@@ -41,7 +41,7 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Filter from "effect/Filter"
-import { dual, identity } from "effect/Function"
+import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -784,7 +784,7 @@ export const modelInputs = Effect.fn("ModelInputs.modelInputs")(function* (): Ef
       // with no inputs reads what turbo reads then: every file of its package.
       const planned = A.map(held, ({ task, side, runsMutants: mutantsTask, declared }) => {
         const globs = O.flatMap(declared, (one) => one.inputs)
-        const inputs = O.match(globs, { onNone: () => A.of(turboDefault), onSome: identity })
+        const inputs = O.getOrElse(globs, () => A.of(turboDefault))
         const own = A.filter(code, (file) => Reading.guards.Read(readingFor(inputs, file)))
         const extra = mutantsTask ? mutantsStarts : A.empty<string>()
         return {

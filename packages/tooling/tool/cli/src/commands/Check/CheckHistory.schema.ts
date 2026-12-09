@@ -1,6 +1,6 @@
 /**
  * What `check history` prints from a host's check records: the runs a filter picks, newest first, as a table of what
- * ran, when, for how long on the clock, the CPU and the most memory its tree used, its widths, the runs beside it, the
+ * ran, when, over how many changed paths, for how long on the clock, the CPU and the most memory its tree used, its widths, the runs beside it, the
  * tasks turbo replayed and how it ended; or, for `--summary`, one line for each kind of run and label with its median
  * and range. Every function here is pure: the command reads the lines and asks the process table which runs live.
  *
@@ -24,6 +24,7 @@ import * as R from "effect/Record"
 import * as Str from "effect/String"
 
 import { alignedRows, byteSizeText, cpuSecondsText, groupedCount } from "../../internal/reportFormatting.ts"
+import { isDocument } from "./CheckProfile.schema.ts"
 import type { CheckRecordLine, HistoryFilter, TurboNote } from "./CheckRecord.schema.ts"
 import { CpuUsage, HistoryRun, MemoryUsage, RunOutcome, RunSubject } from "./CheckRecord.schema.ts"
 
@@ -335,6 +336,91 @@ const endText = (run: HistoryRun): string =>
     Unended: ({ started }) => `unended: pid ${started.pid} is gone`
   })
 
+/** The paths a run's change covered, when it kept them: a run that has not ended has none yet. */
+const coveredOf = (run: HistoryRun): CheckRecordLine.Ended["covered"] =>
+  O.flatMap(endedOf(run), (ended) => ended.covered)
+
+/**
+ * The paths a run covered, as history's cell says them: how many; "documents only" when every one was kept and each
+ * is a document by the change profile's rule; how many were kept when the record cut the rest; `-` for a run of the
+ * whole tree, one not ended, or one recorded before runs kept their paths.
+ *
+ * **Example** (A change of two documents)
+ *
+ * ```ts
+ * import * as DateTime from "effect/DateTime"
+ * import * as O from "effect/Option"
+ * import { pathsText } from "./CheckHistory.schema.ts"
+ * import {
+ *   CheckRecordLine,
+ *   CpuUsage,
+ *   HistoryRun,
+ *   MemoryUsage,
+ *   RecordId,
+ *   RunOutcome,
+ *   RunSubject,
+ *   coveredPathsOf
+ * } from "./CheckRecord.schema.ts"
+ *
+ * const id = RecordId.make("m1-a")
+ * const at = DateTime.makeUnsafe(0)
+ * const started = CheckRecordLine.cases.Started.make({
+ *   v: 1, id, pid: 1, startTicks: O.none(), host: "h", ci: false, label: O.none(),
+ *   subject: RunSubject.cases.Changed.make({ base: O.none() }), worktree: "/w", commit: O.none(),
+ *   args: [], at, beside: 0, load: O.none()
+ * })
+ * const ended = CheckRecordLine.cases.Ended.make({
+ *   v: 1, id, at, outcome: RunOutcome.cases.Passed.make({}),
+ *   cpu: CpuUsage.cases.NotMeasured.make({ reason: "a test" }),
+ *   memory: MemoryUsage.cases.NotMeasured.make({ reason: "a test" }),
+ *   host: O.none(), besideMost: 0, turbo: [],
+ *   covered: O.some(coveredPathsOf(["docs/a.md", "goals/b.md"]))
+ * })
+ * pathsText(HistoryRun.cases.Finished.make({ started, ended }))
+ * // => "2, documents only"
+ * ```
+ *
+ * @category formatting
+ */
+export const pathsText = (run: HistoryRun): string =>
+  O.match(coveredOf(run), {
+    onNone: () => "-",
+    onSome: ({ count, paths }) =>
+      paths.length < count
+        ? `${groupedCount(count)}, ${paths.length} kept`
+        : count > 0 && A.every(paths, isDocument)
+          ? `${groupedCount(count)}, documents only`
+          : groupedCount(count)
+  })
+
+/**
+ * The lines `check history --paths <id>` prints for a run: each path its change covered, then how many the record did
+ * not keep; or one sentence saying why it has none.
+ *
+ * @category formatting
+ */
+export const coveredLines = (run: HistoryRun): ReadonlyArray<string> => {
+  const id = startedOf(run).id
+  return O.match(coveredOf(run), {
+    onNone: () => [
+      HistoryRun.match(run, {
+        Finished: () =>
+          `Run ${id} kept no paths: it ran over the whole tree, ended before it read its change, or was recorded before runs kept them.`,
+        Going: () => `Run ${id} is still going; its paths are written when it ends.`,
+        Unended: () => `Run ${id} has no end, so it kept no paths.`
+      })
+    ],
+    onSome: ({ count, paths }) => [
+      ...paths,
+      ...(paths.length < count
+        ? [`and ${groupedCount(count - paths.length)} more paths the record did not keep, of ${groupedCount(count)}.`]
+        : count === 0
+          ? [`Run ${id} covered a change of no paths.`]
+          : [])
+    ]
+  })
+}
+
 /** The words for a number a run did not measure. */
 const notMeasured = "not measured"
 
@@ -373,6 +459,7 @@ const rowOf = (input: {
     input.under ? `  ${runText(started)}` : runText(started),
     folderName(started.worktree),
     O.match(started.commit, { onNone: () => "-", onSome: (commit) => Str.slice(0, 8)(commit) }),
+    pathsText(run),
     O.match(wallOf(run), { onNone: () => "-", onSome: wallText }),
     cpu,
     peak,
@@ -391,6 +478,7 @@ const tableHead: ReadonlyArray<string> = [
   "Run",
   "Worktree",
   "Commit",
+  "Paths",
   "Wall",
   "CPU",
   "Peak private / resident",

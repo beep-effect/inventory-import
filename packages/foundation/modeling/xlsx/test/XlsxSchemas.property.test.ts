@@ -6,6 +6,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertNone } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -347,8 +348,8 @@ describe("serials", () => {
     })
   })
   it("has no DateTime for the days no calendar has", () => {
-    expect(O.isNone(XlsxCalendar.toDateTime(60, "Date1900"))).toBe(true)
-    expect(O.isNone(XlsxCalendar.toDateTime(0.5, "Date1900"))).toBe(true)
+    assertNone(XlsxCalendar.toDateTime(60, "Date1900"))
+    assertNone(XlsxCalendar.toDateTime(0.5, "Date1900"))
     expect(O.isSome(XlsxCalendar.toDateTime(61, "Date1900"))).toBe(true)
   })
   // A workbook stores 15 significant digits, so past serial 99,999 (the year 2173) a time is kept to less than a

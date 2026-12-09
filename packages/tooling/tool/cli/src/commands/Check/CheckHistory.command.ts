@@ -18,7 +18,7 @@ import * as Flag from "effect/cli/Flag"
 
 import { RepoError } from "../../Cli.errors.ts"
 import { examples } from "../../Door.data.ts"
-import { historyFooter, historySummary, historyTable, selectRuns } from "./CheckHistory.schema.ts"
+import { coveredLines, historyFooter, historySummary, historyTable, selectRuns } from "./CheckHistory.schema.ts"
 import type { RunKind } from "./CheckRecord.schema.ts"
 import {
   CheckRecordLine,
@@ -82,6 +82,7 @@ export const checkHistory = Effect.fn("Check.history")(function* (flags: {
   readonly steps: boolean
   readonly summary: boolean
   readonly json: boolean
+  readonly paths: O.Option<string>
 }): Effect.fn.Return<void, RepoError | S.SchemaError, CheckRecorder | ProcessTable | Path.Path> {
   const recorder = yield* CheckRecorder
   const path = yield* Path.Path
@@ -104,6 +105,17 @@ export const checkHistory = Effect.fn("Check.history")(function* (flags: {
   const read = yield* recorder.lines
   const live = yield* liveProcesses(read.lines)
   const runs = historyRuns({ lines: read.lines, alive: (process) => HashSet.has(live, processKey(process)) })
+  if (O.isSome(flags.paths)) {
+    const id = flags.paths.value
+    const run = A.findFirst(runs, (each) => each.started.id === id)
+    if (O.isNone(run))
+      return yield* RepoError.make({
+        path: "--paths",
+        message: `No recorded run has the id ${id}: a run names its id in the line it prints when it ends ("Recorded <id>"), and --json holds each run's.`
+      })
+    yield* Effect.forEach(coveredLines(run.value), (line) => Console.log(line), { concurrency: 1, discard: true })
+    return
+  }
   const filter = HistoryFilter.make({
     // The summary reads every run the filter passes unless --last is given; the table shows the newest twenty.
     last: O.getOrElse(flags.last, () => (flags.summary ? Math.max(1, runs.length) : tableLast)),
@@ -177,6 +189,10 @@ export const checkHistoryCommand = Command.make(
     json: Flag.Boolean("json").pipe(
       Flag.withDescription("Each run as one JSON line, both its lines in it"),
       Flag.withDefault(false)
+    ),
+    paths: Flag.String("paths").pipe(
+      Flag.withDescription("Print the paths one run's change covered, given its id, in place of the table"),
+      Flag.optional
     )
   },
   (flags) => checkHistory(flags)
@@ -185,13 +201,14 @@ export const checkHistoryCommand = Command.make(
     "List the check runs this host recorded: wall time, CPU, peak memory, widths, runs beside it and how each ended"
   ),
   Command.withDescription(
-    "List the check runs this host recorded, newest first: when each started, what ran, in which worktree and commit, its time on the clock, the CPU seconds of its process and every descendant it reaped, the most memory the tree held at one sample, taken every 2 s, so a peak between two is missed (private, the number to use, and resident, an upper bound), the tasks turbo ran and replayed, the widths and where each came from, the most other check runs the host's budget counted beside it (not the checks a push runs, whose HOME is the clone's), how many recorded runs overlapped it, pushes included, the least memory the host had available, and how it ended. " +
+    "List the check runs this host recorded, newest first: when each started, what ran, in which worktree and commit, its time on the clock, the CPU seconds of its process and every descendant it reaped, the most memory the tree held at one sample, taken every 2 s, so a peak between two is missed (private, the number to use, and resident, an upper bound), how many paths its change covered and whether they were documents only, the tasks turbo ran and replayed, the widths and where each came from, the most other check runs the host's budget counted beside it (not the checks a push runs, whose HOME is the clone's), how many recorded runs overlapped it, pushes included, the least memory the host had available, and how it ended. " +
       "Every `bun run check`, `check:changed`, `check run`, `check laws`, `check packages`, `check types`, `check proofs`, `check tests`, `check lint`, `check build` (`bun run test`, `lint` and `build`), `ci preflight` and pre-push hook (the push and each of its steps), on a workstation or on GitHub's runner, writes a record to `~/.cache/beep/check-records/<host>.ndjson` (under `XDG_CACHE_HOME` when it is set); `BEEP_CHECK_RECORD=0` turns it off and `BEEP_CHECK_LABEL` labels the runs. " +
       'A number not measured says "not measured" and why. A run with no end is "going" while its process (its pid with its start time) lives, and "unended" once it is gone. The last line counts the lines that could not be read.'
   ),
   examples([
     { does: "The newest twenty runs on this host" },
     { words: "--kind Push --steps", does: "Each push with its steps under it" },
-    { words: "--label baseline-2026-12-05 --summary", does: "The medians and ranges of a baseline's runs" }
+    { words: "--label baseline-2026-12-05 --summary", does: "The medians and ranges of a baseline's runs" },
+    { words: "--paths mi4x1a2b-3c4d", does: "The paths one run's change covered" }
   ])
 )

@@ -261,7 +261,7 @@
       // DecideRow: the refusal of a press behind the row, once with a group covering the row and once without. Each
       // branch has its own mutants (row-saw, row-putback and their -covered twins in catalog-domain's mutants.json),
       // which a shared helper would merge, and the prover's paths are counted per branch.
-      "dup:10aeffd2:2",
+      "dup:b19084b1:2",
       // The count-with-noun helper in catalog-domain Words.rules.ts and review DraftWords.rules.ts. Neither package
       // depends on the other, and `laws plural-helpers` refuses a new plural helper anywhere: both stay listed debt
       // until plural words come from the message catalog.

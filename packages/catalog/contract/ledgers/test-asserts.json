@@ -1,7 +1,5 @@
 {
-  "packages/catalog/contract/test/CatalogContract.test.ts": 2,
-  "packages/catalog/contract/test/Decision.property.test.ts": 5,
+  "packages/catalog/contract/test/Decision.property.test.ts": 2,
   "packages/catalog/contract/test/FileProblem.test.ts": 1,
-  "packages/catalog/contract/test/ItemFacets.property.test.ts": 11,
-  "packages/catalog/contract/test/Staged.property.test.ts": 1
+  "packages/catalog/contract/test/ItemFacets.property.test.ts": 11
 }
