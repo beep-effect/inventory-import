@@ -3,8 +3,8 @@ type: Exploration
 title: Federated knowledge
 description: A knowledge domain where a person or an agent proposes an evidence-backed claim about a work item, a reviewer publishes it for a team, and a correction keeps both what was true and what was known.
 status: active
-stage: research
-next: "six research lanes are running (Grok 4.7, Muse Wonder 1.0, Opus 5.5, Gemini 4 Neon, GPT-6.2 Astra, Kimi K3.1 Pro); then their claims go to sceptics, a divergent run and a review-and-fix loop over the design documents, and the second round of questions goes to Benjamin."
+stage: shape
+next: "the design documents in design/ are being written and put through a review-and-fix loop; then a review by the other providers, Benjamin's answers to what the documents leave open, and the brief."
 ---
 
 # Federated knowledge
@@ -36,24 +36,50 @@ Two scales, in one set of documents:
 - `explorations/alchemy-domain` and its goals: the blocks of `@alchemy.run/domain` this repository builds with.
 - `packages/knowledge/` does not exist.
 
+## Research
+
+Six lanes, one a provider, each with the same brief and its own focus: [the field today](research/01-lane-grok-the-field-today.md)
+(Grok 4.7), [the product](research/02-lane-muse-the-product.md) (Muse Wonder 1.0),
+[the repository and Alchemy](research/03-lane-opus-the-repository-and-alchemy.md) (Opus 5.5),
+[formal models](research/04-lane-gemini-formal-models.md) (Gemini 4 Neon),
+[an adversarial review](research/05-lane-astra-adversarial-review.md) (GPT-6.2 Astra) and
+[local-first and retrieval](research/06-lane-kimi-local-first-and-retrieval.md) (Kimi K3.1 Pro).
+
+[The lanes, merged and checked](research/07-the-lanes-merged-and-checked.md) is the report to read: sceptics tried to
+refute the 91 claims the conclusions rest on (71 confirmed, 20 corrected, none refuted), and it says what the twelve
+documents got wrong, what holds, and the design after the research.
+[A divergent run on six frames](research/08-a-divergent-run-on-six-frames.md) kept five ideas of 53. Nothing was run:
+every statement about a library comes from reading its installed source.
+
+## Decisions
+
+Twenty, all answered by Benjamin by dialog on 2026-12-09 (`bun run beep decisions list explorations/federated-knowledge`
+prints them):
+
+- [A correction is Changed or Refuted, on versions with a start and no end](decisions/2026-12-09-a-correction-is-changed-or-refuted-on-open-ended-versions.md).
+- [A passkey touch signs each decision](decisions/2026-12-09-a-passkey-touch-signs-each-decision.md).
+- [A proposal carries one support set, each source labelled](decisions/2026-12-09-a-proposal-carries-one-support-set-with-labelled-sources.md).
+- [A publication holds fields and a reason from a closed list](decisions/2026-12-09-a-publication-holds-fields-and-a-closed-reason.md).
+- [A Refuted correction needs a witness or is my own proposal](decisions/2026-12-09-a-refuted-correction-needs-a-witness-or-is-benjamins-own.md).
+- [A work item is a goal's numbered step](decisions/2026-12-09-a-work-item-is-a-goal-step.md).
+- [Agents propose through a CLI with a propose scope](decisions/2026-12-09-agents-propose-through-a-cli-with-a-propose-scope.md).
+- [Agents read accepted claims only when they ask](decisions/2026-12-09-agents-read-accepted-claims-only-when-they-ask.md).
+- [My own claims take two steps and say self-accepted](decisions/2026-12-09-benjamins-own-claims-take-two-steps-and-say-self-accepted.md).
+- [Every Cleared carries a machine-checked witness](decisions/2026-12-09-every-cleared-carries-a-witness.md).
+- [One WorkItem aggregate instance per item](decisions/2026-12-09-one-work-item-aggregate-instance-per-item.md).
+- [Numbers per agent are on a private page, not the pulse](decisions/2026-12-09-per-agent-numbers-are-on-a-private-page-not-the-pulse.md).
+- [Publications hold blocked; a plan that disagrees raises a challenge](decisions/2026-12-09-publications-hold-blocked-and-plans-challenge.md).
+- [The app is a new app, apps/knowledge](decisions/2026-12-09-the-app-is-a-new-app-apps-knowledge.md).
+- [The knowledge model is a fourth model in apps/model](decisions/2026-12-09-the-knowledge-model-is-a-fourth-model-in-apps-model.md).
+- [The packet covers the whole design, pilot first](decisions/2026-12-09-the-packet-covers-the-whole-design-pilot-first.md).
+- [The pilot has no offline queue](decisions/2026-12-09-the-pilot-has-no-offline-queue.md).
+- [The pilot's people are Benjamin and his agents](decisions/2026-12-09-the-pilots-people-are-benjamin-and-his-agents.md).
+- [The primitives are built in the first goal, after the brief](decisions/2026-12-09-the-primitives-are-built-in-the-first-goal.md).
+- [The review load is measured before it is capped](decisions/2026-12-09-the-review-load-is-measured-before-it-is-capped.md).
+
 ## Open questions
 
-Decided on 2026-12-09, by dialog (`bun run beep decisions list explorations/federated-knowledge` prints them):
-
-- [The packet covers the whole design, pilot first](decisions/2026-12-09-the-packet-covers-the-whole-design-pilot-first.md).
-- [The pilot's people are Benjamin and his agents](decisions/2026-12-09-the-pilots-people-are-benjamin-and-his-agents.md).
-- [The app is a new app, `apps/knowledge`](decisions/2026-12-09-the-app-is-a-new-app-apps-knowledge.md).
-- [The primitives are built in the first goal, after the brief](decisions/2026-12-09-the-primitives-are-built-in-the-first-goal.md).
-
-Open, and waiting on the research:
-
-1. What a work item and a blocker are when the data is this repository's goals and pull requests.
-2. Which blocks of `@alchemy.run/domain` carry the model, and how one command commits a proposal and a publication
-   together.
-3. What the knowledge domain depends on from the owned ports, and what is built or vendored before the core.
-4. Whether the ontology pull request of Alchemy is depended on, with `goals/alchemy-off-the-pin` active.
-5. The host of `apps/knowledge`, its store and its sign-in.
-6. Which parts of the destination are goals after the pilot, and each one's gate.
+What the design documents leave open is collected when their review loop ends, and goes to Benjamin.
 
 ## Trail
 
@@ -62,3 +88,9 @@ Open, and waiting on the research:
   focus: the field today (Grok), the product and its people (Muse), this repository and Alchemy (Opus), formal
   models and standards (Gemini), an adversarial review of the eight design documents (Astra), and local-first
   operation, capture and retrieval (Kimi).
+- 2026-12-09: the six lane reports landed and were merged and checked (reports 07 and 08). Sixteen more decisions
+  answered in four rounds: one aggregate instance per goal step, publications as the state of blocked, a passkey
+  touch on each decision, a CLI with a propose scope, corrections as Changed or Refuted, a fourth model in
+  `apps/model`, a witness for every Cleared, publications as fields with a closed reason, no caps before a month of
+  measurement, reads only when asked, one labelled support set, no offline queue, and numbers per agent on a
+  private page. The design documents started.
