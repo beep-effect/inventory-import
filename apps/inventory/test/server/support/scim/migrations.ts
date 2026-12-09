@@ -10,10 +10,12 @@ import { expect } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as Formatter from "effect/Formatter"
 import { pipe } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as Order from "effect/Order"
 import type * as PlatformError from "effect/PlatformError"
+import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -50,7 +52,9 @@ class MigrationLinks extends S.Opaque<MigrationLinks, { readonly brand: unique s
 }
 const entityKey = (entry: S.JsonObject) =>
   A.join(
-    A.map([entry.entityType, entry.schema, entry.table, entry.name], (part) => String(part)),
+    A.map([entry.entityType, entry.schema, entry.table, entry.name], (part) =>
+      P.isString(part) ? part : Formatter.format(part)
+    ),
     "|"
   )
 // drizzle-kit ends some statements with a newline and the migration files do not, so both sides are trimmed.

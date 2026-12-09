@@ -1,8 +1,8 @@
 /**
  * The partition table: each job of CI's check as the workflow runs it, with the required name it answers to, what it
- * runs, its runner's settings, the profile rule that says which change reaches it and its weight. The workflow does
- * not read it yet: it projects the jobs as they are, unpacked and uncut, so the workflow can be moved onto it without
- * changing what runs.
+ * runs, its runner's settings, the profile rule that says which change reaches it and its weight. The workflow's plan
+ * job allocates its matrices from it (`ci plan --github`), and the pre-push hook selects its steps from the same
+ * plan.
  *
  * @packageDocumentation
  */
@@ -66,10 +66,13 @@ const modelPart = ({
     times: O.some(times)
   })
 
-/** The root laws' runner: the laws' own width, one test worker, and the workflow runs the ledgers' base is read from. */
+/**
+ * The root laws' runner: the laws' own width, one test worker, and the workflow runs the ledgers' base is read from.
+ * Thirty minutes: a merge group forces, so the root laws run uncached in every group, about fourteen minutes.
+ */
 const laws = ({ concurrency, times }: { readonly concurrency: number; readonly times: string }) =>
   RunnerSettings.make({
-    timeoutMinutes: 15,
+    timeoutMinutes: 30,
     concurrency: O.some(concurrency),
     vitestWorkers: O.some(1),
     forced: true,
@@ -94,15 +97,22 @@ const plain = (timeoutMinutes: number) =>
     times: O.none()
   })
 
+/**
+ * The most work, in seconds, that short partitions are packed onto one runner up to: eight minutes, the ceiling past
+ * which a job is cut.
+ *
+ * @category constants
+ */
+export const packingCeiling = 480
+
 const longest = ["@beep/repo-cli", "@inventory/catalog-domain"]
 const screens = "@inventory/catalog-web"
 const profiled = (job: PartitionReach.Profiled["job"]) => PartitionReach.cases.Profiled.make({ job })
 const all = PackageSelection.cases.All.make({})
 
 /**
- * Every partition of CI's check, in the order the workflow lists its jobs. Each weight is a first measurement, one
- * run's work in seconds from the report on where a run's time goes (the merge group's, or the forced push's where the
- * merge group replayed the job), and the census replaces it.
+ * Every partition of CI's check, in the order the workflow lists its jobs. Each weight is the job's work in seconds at
+ * p95 on a pull request in the census of the baseline week, the run's own work without the runner's setup.
  *
  * @category constants
  */
@@ -117,8 +127,7 @@ export const partitions: ReadonlyArray<Partition> = [
     }),
     runner: packageChecks("turbo-runs-rest-longest"),
     reach: profiled("rest"),
-    // A first measurement: the merge group's 582 s. The census replaces it.
-    weight: 582,
+    weight: 554,
     alone: O.none()
   }),
   Partition.make({
@@ -131,8 +140,7 @@ export const partitions: ReadonlyArray<Partition> = [
     }),
     runner: packageChecks("turbo-runs-rest"),
     reach: profiled("rest"),
-    // A first measurement: the merge group's 438 s. The census replaces it.
-    weight: 438,
+    weight: 527,
     alone: O.none()
   }),
   Partition.make({
@@ -142,8 +150,7 @@ export const partitions: ReadonlyArray<Partition> = [
     work: PartitionWork.cases.Laws.make({ shard: "Root" }),
     runner: laws({ concurrency: 10, times: "turbo-runs-laws" }),
     reach: PartitionReach.cases.Every.make({}),
-    // A first measurement: the merge group's 600 s. The census replaces it.
-    weight: 600,
+    weight: 579,
     alone: O.none()
   }),
   Partition.make({
@@ -153,8 +160,7 @@ export const partitions: ReadonlyArray<Partition> = [
     work: PartitionWork.cases.Laws.make({ shard: "Documentation" }),
     runner: laws({ concurrency: 2, times: "turbo-runs-documentation" }),
     reach: PartitionReach.cases.Every.make({}),
-    // A first measurement: the merge group's 370 s. The census replaces it.
-    weight: 370,
+    weight: 459,
     alone: O.some("its compilers would compete with the root laws for the runner's cores")
   }),
   Partition.make({
@@ -169,8 +175,7 @@ export const partitions: ReadonlyArray<Partition> = [
     }),
     runner: packageChecks("turbo-runs-web"),
     reach: profiled("web"),
-    // A first measurement: the merge group's 107 s. The census replaces it.
-    weight: 107,
+    weight: 322,
     alone: O.none()
   }),
   Partition.make({
@@ -185,8 +190,7 @@ export const partitions: ReadonlyArray<Partition> = [
     }),
     runner: slowTests("turbo-runs-slow"),
     reach: profiled("slow"),
-    // A first measurement: the merge group's 386 s. The census replaces it.
-    weight: 386,
+    weight: 904,
     alone: O.none()
   }),
   Partition.make({
@@ -201,8 +205,7 @@ export const partitions: ReadonlyArray<Partition> = [
     }),
     runner: slowTests("turbo-runs-slow-2"),
     reach: profiled("slow"),
-    // A first measurement: the merge group's 324 s. The census replaces it.
-    weight: 324,
+    weight: 417,
     alone: O.some("the app's write-limits test takes most of this half on a cold run and is given the runner alone")
   }),
   Partition.make({
@@ -214,8 +217,7 @@ export const partitions: ReadonlyArray<Partition> = [
     }),
     runner: plain(15),
     reach: profiled("two-reviewers"),
-    // A first measurement: the merge group's 129 s. The census replaces it.
-    weight: 129,
+    weight: 207,
     alone: O.none()
   }),
   Partition.make({
@@ -225,8 +227,7 @@ export const partitions: ReadonlyArray<Partition> = [
     work: PartitionWork.cases.Turbo.make({ tasks: ["prove"], selection: all, slowShard: O.none(), extras: [] }),
     runner: modelPart({ times: "turbo-runs-prove", propertyRuns: "Full" }),
     reach: profiled("prove"),
-    // A first measurement: the merge group's 28 s. The census replaces it.
-    weight: 28,
+    weight: 342,
     alone: O.none()
   }),
   Partition.make({
@@ -236,8 +237,7 @@ export const partitions: ReadonlyArray<Partition> = [
     work: PartitionWork.cases.Turbo.make({ tasks: ["verify"], selection: all, slowShard: O.none(), extras: [] }),
     runner: modelPart({ times: "turbo-runs-verify", propertyRuns: "ShortOnPullRequest" }),
     reach: profiled("verify"),
-    // A first measurement: the forced push's 317 s, the merge group having replayed it. The census replaces it.
-    weight: 317,
+    weight: 692,
     alone: O.none()
   }),
   Partition.make({
@@ -247,8 +247,7 @@ export const partitions: ReadonlyArray<Partition> = [
     work: PartitionWork.cases.Turbo.make({ tasks: ["fold"], selection: all, slowShard: O.none(), extras: [] }),
     runner: modelPart({ times: "turbo-runs-fold", propertyRuns: "Full" }),
     reach: profiled("fold"),
-    // A first measurement: the forced push's 433 s, the merge group having replayed it. The census replaces it.
-    weight: 433,
+    weight: 452,
     alone: O.some("the fold and the sample of mutants were given runners apart for their load")
   }),
   Partition.make({
@@ -263,7 +262,6 @@ export const partitions: ReadonlyArray<Partition> = [
     }),
     runner: modelPart({ times: "turbo-runs-mutants", propertyRuns: "Full" }),
     reach: profiled("fold"),
-    // A first measurement: the merge group's 389 s. The census replaces it.
     weight: 389,
     alone: O.some("the fold and the sample of mutants were given runners apart for their load")
   }),
@@ -279,8 +277,7 @@ export const partitions: ReadonlyArray<Partition> = [
     }),
     runner: plain(20),
     reach: profiled("reason"),
-    // A first measurement: the merge group's 65 s. The census replaces it.
-    weight: 65,
+    weight: 79,
     alone: O.some("the reasoner needs Java and its jar")
   })
 ]

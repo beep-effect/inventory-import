@@ -96,8 +96,9 @@ delete, revoke, enable, disable, register, send, verify, generate, authenticate)
 
 Detach (`bunx @playwright/cli@0.1.25 detach`), then stop `map capture` with Enter. The graph
 is `states.json` in the target's map folder (`--graph` names another place, still outside every repository). Write
-the walk's notes beside it: the driver and harness, the actions not taken and why, the Unreached routes and what each
-turned out to be. A target's graph, snapshots and notes never enter this repository; this repository's own app is the
+the walk's notes in a folder of their own beside the map folder, outside it and every repository (`map validate`
+refuses a file in the map folder that no map command writes): the driver and harness, the actions not taken and
+why, the Unreached routes and what each turned out to be. A target's graph, snapshots and notes never enter this repository; this repository's own app is the
 one exception, and only its findings and hashes are written here.
 
 ## 5. Public sites
@@ -126,7 +127,9 @@ fetches the pages from its own machines, so nothing here passes the guard: what 
   a scrape's `actions` click and type on a page, and the monitor tools fetch again on a schedule.
 - **Credits.** The hosted plan already held is used and nothing is bought. Keep `limit` to the pages the question
   needs; a crawl of a whole site is asked of Benjamin first.
-- **Where the output goes.** Pages and links go to the target's map folder (`folders.map`), outside every repository.
+- **Where the output goes.** Pages and links go to a folder of their own beside the target's map folder
+  (`folders.map`), outside it and every repository, as the walk's notes do: the map folder holds only what the map
+  commands write.
 
 Firecrawl itself asked for no `.map` file in trial 6 (`goals/app-mapping-tools/history/trial-6-source-maps.md`):
 served this repository's production build with its maps and every path logged, its browser loaded two scripts that
