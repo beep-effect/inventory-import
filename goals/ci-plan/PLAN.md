@@ -12,11 +12,11 @@ One pull request a step; steps 1 and 2 are the first slice and may land in eithe
 | # | Step | Waits on | Status |
 | --- | --- | --- | --- |
 | 1 | The census: `bun run beep ci census` over a window of `ci.yml` runs, per event and per job, wait and work at p50 and p95, and the time to each required name's answer. The baseline of the week before step 2 is written here | nothing | done |
-| 1b | The census is given a quota guard: it reads GitHub's remaining core quota before it starts and refuses, in words, a window whose calls (one listing a hundred runs, one of jobs a run) would take more than half of what is left; `--budget` overrides. The baseline week is run after it lands, in a quiet hour | 1 merged and `main` green | doing |
+| 1b | The census is given a quota guard: it reads GitHub's remaining core quota before it starts and refuses, in words, a window whose calls (one listing a hundred runs, one of jobs a run) would take more than half of what is left; `--budget` overrides. The baseline week is run after it lands, in a quiet hour | 1 merged and `main` green | done |
 | 2 | The forced run moves to the merge group: `ci.yml`'s token, mode, force and environment expressions; the `turbo-cache-write` environment admits `gh-readonly-queue/main/*` (through the API while the stack's deploy is held, [#1157](https://github.com/beep-effect/inventory-import/issues/1157), and in `packages/infra` so the two agree); the hook's fingerprint of `ci.yml`. One merged pull request is read for a forced group and a replayed push | nothing | done |
 | 3a | The plan, without the workflow: `Partition` and `CiPlan` schemas, the table (each partition naming the rule of `CheckProfile.schema.ts` that says what reaches it, its weight and, where it runs alone, the reason), `bun run beep ci plan` printing the matrix for an event and a change, the derive-again check a job runs, and the law that holds the table to the workspace. `ci.yml` is not touched | 1, for the weights | done |
 | 3b | The planned matrix in `ci.yml`: a plan job, the jobs allocated from its output, each deriving the plan again, short work packed by weight, the two aggregates passing a stated skip; the hook reading the table; the fingerprint | 2 and 3a, which change the same file and the table | doing |
-| 4 | The cuts: the root laws and the CLI with the catalog's domain, cut in the table by what turbo's kept times show, until no job's work passes 8 minutes at p95 | 3b | todo |
+| 4 | The cuts: the root laws and the CLI with the catalog's domain, cut in the table by what turbo's kept times show, until no job's work passes 8 minutes at p95 | 3b | doing |
 | 5 | The verdict: the census of a week after step 3 in which `main` was green. Over 15 minutes at p95, the overflow question goes to Benjamin | 3, and a week | todo |
 
 ## Baseline
@@ -165,4 +165,15 @@ One afternoon read job by job is in [report 01](../../explorations/ci-sharding/r
   (A to G with the examples, H to Z), a test failing on a file in neither or both, weights 300 and 265 s reasoned
   and not measured; the search on its own runner; the laws' timeout 15 minutes. All of it is measured again in the
   census after it lands.
+- 2026-12-09. Step 1b is done: #1452 merged as af9996b3c. The census keeps every attempt of a completed run,
+  counts the window's runs with one call and refuses a listing that alone would pass its allowance.
+- 2026-12-09. Step 4's first round merged as d3770ff9a (#1465). Its forced merge group, run 48335988104, by job:
+  the four parts of the root laws 240, 349, 376 and 400 s (one job of 1,226 s before); the CLI's two sets of tests
+  267 and 284 s; the proofs 344 s; the mutants 336 s; the reviewers 292 s. Still over 8 minutes: "Check, test and
+  build (all but the two longest)" 866 s and "Slow tests and the data grid" 610 s; the search of the model 807 s is
+  the decided exception; the model against the review region is at 471 s. Step 4 stays `doing`: a second round, on
+  branch `ci-plan/cuts-2`, cuts the first two.
+- 2026-12-09. Acceptance read against `main` and ticked in the SPEC where met. Not ticked: the hook's receipt beside
+  the plan on one change (it needs a pre-push run on the workstation, held while its compute is held); the two
+  lines that wait for a census (no job over 8 minutes; the required names within 15 minutes).
 
