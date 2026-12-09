@@ -42,6 +42,7 @@ import { AuthStore, composeAuth } from "./AuthComposition.config.ts"
 import { authAdapterOptions, authDatabase } from "./AuthDatabase.config.ts"
 import { authOptions } from "./AuthOptions.config.ts"
 import { authPlugins } from "./AuthPlugins.config.ts"
+import { configuredProviders, googleOneTap } from "./SocialSignIn.config.ts"
 import { testAccountPassword } from "./TestAccounts.config.ts"
 
 /**
@@ -75,6 +76,7 @@ export const signIn = (options: {
       const registry = yield* Effect.serviceOption(UsernameDirectory)
       const operators = yield* namedOperators
       const settings = yield* authSettings({ production: options.production })
+      const providers = configuredProviders(settings)
       const context = yield* Effect.context()
       return BetterAuth.layer(
         BetterAuthSettings.make({
@@ -102,7 +104,8 @@ export const signIn = (options: {
             ),
             backgroundTasks: options.backgroundTasks,
             rateLimit: options.rateLimit,
-            logContext: context
+            logContext: context,
+            providers
           })
           // The plugins declared to run on both stores; one that needs PostgreSQL is left out here.
           const composed = composeAuth({
@@ -115,7 +118,8 @@ export const signIn = (options: {
               signInCodes: options.signInCodes,
               directory: O.none(),
               issuer: resolved.issuer,
-              operators
+              operators,
+              oneTap: googleOneTap(providers.google)
             })
           })
           return options.configureReference(composed)
