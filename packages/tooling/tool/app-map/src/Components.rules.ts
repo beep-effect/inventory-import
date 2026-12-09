@@ -362,6 +362,20 @@ const openedPaths = (route: string): ReadonlyArray<string> =>
   })
 
 /**
+ * The routes `map components` walks: the ones given, or else the landing page's own route, query and fragment kept,
+ * so the walk opens the screen the session check opened
+ *
+ * @category getters
+ */
+export const walkRoutes = (input: {
+  readonly routes: ReadonlyArray<string>
+  readonly landing: Pick<URL, "pathname" | "search" | "hash">
+}): ReadonlyArray<string> =>
+  A.isReadonlyArrayNonEmpty(input.routes)
+    ? input.routes
+    : [`${input.landing.pathname}${input.landing.search}${input.landing.hash}`]
+
+/**
  * The selectors a component's screenshot covers: the target's masked fields and its denied dialogs
  *
  * **Details**

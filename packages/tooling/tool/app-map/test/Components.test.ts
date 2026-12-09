@@ -34,7 +34,8 @@ import {
   hoverUnseen,
   readFibers,
   readableName,
-  shotMasks
+  shotMasks,
+  walkRoutes
 } from "../src/Components.rules.ts"
 import {
   ComponentEntry,
@@ -134,6 +135,12 @@ describe("component rules", () => {
     expect(deniedRoute("/api/auth/session", target)).toEqual(O.some("The target keeps /api/auth off film"))
     expect(deniedRoute("/settingsx", target)).toEqual(O.none())
     expect(deniedRoute("/", target)).toEqual(O.none())
+  })
+
+  it("walks the landing screen with its query and fragment when no route is given", () => {
+    const landing = new URL("https://app.test/?import=123&step=review#rows")
+    expect(walkRoutes({ routes: [], landing })).toEqual(["/?import=123&step=review#rows"])
+    expect(walkRoutes({ routes: ["/items"], landing })).toEqual(["/items"])
   })
 
   it("compares the path the browser opens, not the route as written", () => {
