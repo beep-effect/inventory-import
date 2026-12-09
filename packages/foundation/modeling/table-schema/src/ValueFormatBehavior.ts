@@ -15,6 +15,7 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as Tuple from "effect/Tuple"
 
 import * as Formatters from "@beep/locale/Formatters"
@@ -427,11 +428,12 @@ const scaleWords = { Thousands: [3, "K"], Millions: [6, "M"], Billions: [9, "B"]
 // thousands still reads 2.5K.
 const keptNonZero = (options: NumberFormatOptions): Formatters.NumberOptions =>
   O.isSome(options.maximumFractionDigits) && O.isNone(options.maximumSignificantDigits)
-    ? Formatters.NumberOptions.make({
-        ...writtenOptions(options, plainStyle),
-        maximumSignificantDigits: O.some(2),
-        precisionWins: O.some("MorePrecision")
-      })
+    ? Formatters.NumberOptions.make(
+        Struct.assign(writtenOptions(options, plainStyle), {
+          maximumSignificantDigits: O.some(2),
+          precisionWins: O.some(Formatters.NumberPrecisionWins.Enum.MorePrecision)
+        })
+      )
     : writtenOptions(options, plainStyle)
 
 const ratioWords = { Percentage: [-2, "%"], PerMille: [-3, "‰"], BasisPoints: [-4, " bp"] } as const
@@ -516,7 +518,9 @@ const formatNumber: {
               value,
               format.baseFormatOptions,
               format.style === "Compact"
-                ? Formatters.NumberOptions.make({ ...written, notation: O.some("Compact") })
+                ? Formatters.NumberOptions.make(
+                    Struct.assign(written, { notation: O.some(Formatters.NumberNotation.Enum.Compact) })
+                  )
                 : written,
               context,
               FormatRefused.make({ reason: "NotACurrencyCode", text: code })
