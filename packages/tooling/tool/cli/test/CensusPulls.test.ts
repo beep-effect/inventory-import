@@ -18,6 +18,7 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { requiredNames } from "../src/commands/Ci/Census.rules.ts"
@@ -266,7 +267,7 @@ describe("a pull request's class of change", () => {
 
   it("is unread when every path read is a document but more were not read, or no list was given", () => {
     expect(classOf(pullOf({ number: 1, paths: ["docs/a.md"], fileCount: 101 }))).toBe("Unread")
-    const noList = PullRequestRead.make({ ...pullOf({ number: 1, paths: A.empty() }), fileCount: O.none() })
+    const noList = PullRequestRead.make(Struct.assign(pullOf({ number: 1, paths: A.empty() }), { fileCount: O.none() }))
     expect(classOf(noList)).toBe("Unread")
   })
 })
