@@ -34,7 +34,7 @@ import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
 import { StorageTwin } from "@inventory/ui/StorageTwin"
 
-import "./sonner.ts"
+import "./toast.ts"
 
 /** What a page did and has, for the test to look at and to set. */
 interface Page {
