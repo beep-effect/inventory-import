@@ -15,7 +15,14 @@ import * as Scope from "effect/Scope"
 import type { DisplayServerShape } from "../src/DisplayServer.service.ts"
 import { DisplayServer } from "../src/DisplayServer.service.ts"
 import { DisplayOwner } from "../src/HiddenDisplay.schema.ts"
-import { inspectorDisplay, noHiddenDisplay, notHiddenDisplay, pinDisplay } from "../src/OwnedBrowser.task.ts"
+import {
+  inspectorDisplay,
+  launchDisplay,
+  noHiddenDisplay,
+  notHiddenDisplay,
+  pinDisplay,
+  recordDisplays
+} from "../src/OwnedBrowser.task.ts"
 
 // The person's own Plasma session, as a terminal on their desktop passes it to the tool.
 const desktop = {
@@ -94,5 +101,32 @@ it.effect(
     expect("WAYLAND_DISPLAY" in env).toBe(false)
     yield* Scope.close(scope, Exit.void)
     expect(env).toEqual({ ...desktop, PATH: "/usr/bin" })
+  })
+)
+
+it.effect(
+  "reads both recording displays before the pin, so the hidden browser still launches once the inspector is pinned",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, string> {
+    const hiddenDisplay = O.some(":97")
+    const env: Record<string, string | undefined> = { ...desktop }
+    const displays = yield* recordDisplays({ onScreen: false, hiddenDisplay, env }).pipe(
+      Effect.provideService(DisplayServer, machine)
+    )
+    const scope = yield* Scope.make()
+    yield* pinDisplay({ env, to: displays.inspector }).pipe(Scope.provide(scope))
+    // Read again once pinned, :97 is this session's own display, and the browser's check refuses it.
+    const readAfter = yield* launchDisplay({ headless: false, onScreen: false, hiddenDisplay, env }).pipe(
+      Effect.provideService(DisplayServer, machine),
+      Effect.match({ onFailure: (reason) => "refused: " + reason, onSuccess: () => "launched" })
+    )
+    yield* Scope.close(scope, Exit.void)
+    expect(readAfter).toBe(
+      "refused: " + notHiddenDisplay({ value: ":97", reason: "it is this session's own display (DISPLAY is :97)" })
+    )
+    expect(displays.browser).toEqual({
+      env: { XDG_SESSION_TYPE: "wayland", HOME: "/home/person", DISPLAY: ":97" },
+      args: ["--ozone-platform=x11"]
+    })
+    expect(displays.inspector).toEqual({ DISPLAY: ":97", XDG_SESSION_TYPE: "x11", HOME: "/home/person" })
   })
 )

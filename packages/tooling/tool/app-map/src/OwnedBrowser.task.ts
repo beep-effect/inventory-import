@@ -189,18 +189,54 @@ export const inspectorDisplay = Effect.fn("Map.inspectorDisplay")(function* (inp
 })
 
 /**
- * The inspector's environment for this process (`inspectorDisplay`), its hidden display read from
- * `APP_MAP_HIDDEN_DISPLAY` and proven hidden by this machine's lock files and process table
+ * Both displays of a recording, read from the session's environment before either is pinned: the owned browser's
+ * launch settings (`launchDisplay`, always hidden) and the inspector's environment (`inspectorDisplay`)
+ *
+ * **Details**
+ *
+ * Each is proven against the session's own `DISPLAY`. Read after the inspector's display is pinned into this process,
+ * the hidden display would be the session's own and the browser's launch would be refused.
  *
  * @category programs
  */
-export const inspectorSettings = Effect.fn("Map.inspectorSettings")(function* (input: {
+export const recordDisplays = Effect.fn("Map.recordDisplays")(function* (input: {
   readonly onScreen: boolean
-}): Effect.fn.Return<Readonly<Record<string, string | undefined>>, string, FileSystem.FileSystem> {
+  readonly hiddenDisplay: O.Option<string>
+  readonly env: Readonly<Record<string, string | undefined>>
+}): Effect.fn.Return<
+  {
+    readonly browser: {
+      readonly env: Readonly<Record<string, string | undefined>>
+      readonly args: ReadonlyArray<string>
+    }
+    readonly inspector: Readonly<Record<string, string | undefined>>
+  },
+  string,
+  DisplayServer
+> {
+  const browser = yield* launchDisplay({
+    headless: false,
+    onScreen: false,
+    hiddenDisplay: input.hiddenDisplay,
+    env: input.env
+  })
+  const inspector = yield* inspectorDisplay(input)
+  return { browser, inspector }
+})
+
+/**
+ * This process's recording displays (`recordDisplays`), the hidden display read from `APP_MAP_HIDDEN_DISPLAY` and
+ * proven hidden by this machine's lock files and process table
+ *
+ * @category programs
+ */
+export const recordSettings = Effect.fn("Map.recordSettings")(function* (input: {
+  readonly onScreen: boolean
+}): Effect.fn.Return<Effect.Success<ReturnType<typeof recordDisplays>>, string, FileSystem.FileSystem> {
   const hiddenDisplay = yield* Config.option(Config.String("APP_MAP_HIDDEN_DISPLAY")).pipe(
     Effect.mapError(() => "Could not read the hidden display setting")
   )
-  return yield* inspectorDisplay({ onScreen: input.onScreen, hiddenDisplay, env: process.env }).pipe(
+  return yield* recordDisplays({ onScreen: input.onScreen, hiddenDisplay, env: process.env }).pipe(
     Effect.provideServiceEffect(DisplayServer, DisplayServer.make)
   )
 })
@@ -249,7 +285,8 @@ const setVariable = (input: {
  * **Details**
  *
  * Only {@link displayVariables} move; a variable `to` lacks is removed. `map record` pins this process to
- * `inspectorSettings` before the owned browser launches, so the inspector `page.pause()` opens reads the pinned display.
+ * the inspector's environment from `recordSettings`, read before the pin, so the inspector `page.pause()` opens reads
+ * the pinned display.
  * A `PWDEBUG` setting never reaches a launch: `refuseDebugMode` stops the run first.
  *
  * @category programs
@@ -383,6 +420,11 @@ export const openOwnedBrowser = Effect.fn("Map.openOwnedBrowser")(function* (inp
   readonly onScreen?: boolean
   /** Open a debugging port on 127.0.0.1 beside Playwright's pipe, so one driver can attach; read it with `driverEndpoint`. */
   readonly driverEndpoint?: boolean
+  /** Launch settings read before this process's display was pinned (`recordDisplays`), in place of reading them now. */
+  readonly display?: {
+    readonly env: Readonly<Record<string, string | undefined>>
+    readonly args: ReadonlyArray<string>
+  }
 }): Effect.fn.Return<
   BrowserContext,
   string | ReadonlyArray<string> | PlatformError.PlatformError,
@@ -393,7 +435,8 @@ export const openOwnedBrowser = Effect.fn("Map.openOwnedBrowser")(function* (inp
   const paths = yield* Path.Path
   const executablePath = yield* findSystemChrome((file) => fs.exists(file).pipe(Effect.orElseSucceed(() => false)))
   const raw = yield* externalDirectory(input)
-  const display = yield* launchSettings({ headless: input.headless ?? true, onScreen: input.onScreen ?? false })
+  const display =
+    input.display ?? (yield* launchSettings({ headless: input.headless ?? true, onScreen: input.onScreen ?? false }))
   const lease = input.lease ?? (yield* sessionLock(input))
   yield* lease.beforeLaunch
   const context = yield* Effect.acquireRelease(

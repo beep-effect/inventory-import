@@ -22,7 +22,7 @@ import { examplesAt } from "@beep/cli-help/Mount"
 
 import { Decision } from "./Guard.rules.ts"
 import { GuardRequest } from "./Guard.schema.ts"
-import { inspectorSettings, openOwnedBrowser, pinDisplay } from "./OwnedBrowser.task.ts"
+import { openOwnedBrowser, pinDisplay, recordSettings } from "./OwnedBrowser.task.ts"
 import { makeRawFolder } from "./RawFolder.task.ts"
 import type { Refused } from "./ReadGuard.task.ts"
 import { installReadGuard } from "./ReadGuard.task.ts"
@@ -64,7 +64,7 @@ const refusalsJson = RecordedRefusal.pipe(
  *
  * The browser opens on the hidden X display `APP_MAP_HIDDEN_DISPLAY` names, and so does the inspector: Playwright
  * launches it with this process's own environment, so the run pins this process's display to the hidden one
- * (`inspectorSettings`, `pinDisplay`) before the browser launches, and puts it back when the run ends. A run whose
+ * (`recordSettings`, `pinDisplay`) before the browser launches, and puts it back when the run ends. A run whose
  * display is not named or not proven hidden is refused before anything opens. `inspectorOnScreen`, which
  * `--sign-in-on-screen` sets, opens the inspector on the person's own screen instead; the browser stays hidden.
  *
@@ -89,16 +89,18 @@ export const recordFlow = Effect.fn("Map.recordFlow")(function* (input: {
   })
   if (!Decision.guards.Pass(start)) return yield* Effect.fail("The start address is outside the target's policy.")
   // The inspector is a second browser started from this process's environment: it opens where that names, so the
-  // display is pinned before anything opens.
-  const inspector = yield* inspectorSettings({ onScreen: input.inspectorOnScreen ?? false })
-  yield* pinDisplay({ env: process.env, to: inspector })
+  // display is pinned before anything opens. Both displays are read from the session first: read after the pin, the
+  // hidden display would be the session's own, and the browser's launch would be refused.
+  const displays = yield* recordSettings({ onScreen: input.inspectorOnScreen ?? false })
+  yield* pinDisplay({ env: process.env, to: displays.inspector })
   const raw = yield* makeRawFolder({ raw: target.folders.raw, targetDirectory })
   const context = yield* openOwnedBrowser({
     lock: target.folders.lock,
     raw,
     targetDirectory,
     offline: true,
-    headless: false
+    headless: false,
+    display: displays.browser
   })
   const refusals: Array<Refused> = []
   yield* installReadGuard({
