@@ -114,8 +114,8 @@ export declare namespace TurboTimedTask {
     readonly taskId: string
     readonly task: string
     readonly directory: string
-    readonly inputs?: { readonly [path: string]: string }
-    readonly dependencies?: ReadonlyArray<string>
+    readonly inputs?: { readonly [path: string]: string } | undefined
+    readonly dependencies?: ReadonlyArray<string> | undefined
     readonly cache: TurboTaskCache.Encoded
     readonly execution?: TurboTaskSpan.Encoded
   }
@@ -144,7 +144,7 @@ export declare namespace TurboGlobalInputs {
    * @category models
    */
   export interface Encoded {
-    readonly files?: { readonly [path: string]: string }
+    readonly files?: { readonly [path: string]: string } | undefined
   }
 }
 
@@ -169,7 +169,7 @@ export declare namespace TurboRunCommand {
    * @category models
    */
   export interface Encoded {
-    readonly command?: string
+    readonly command?: string | undefined
   }
 }
 
@@ -210,7 +210,7 @@ export declare namespace TurboRunTimes {
    */
   export interface Encoded {
     readonly execution: TurboRunCommand.Encoded
-    readonly globalCacheInputs?: TurboGlobalInputs.Encoded
+    readonly globalCacheInputs?: TurboGlobalInputs.Encoded | undefined
     readonly tasks: ReadonlyArray<TurboTimedTask.Encoded>
   }
 }
