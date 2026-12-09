@@ -162,7 +162,7 @@ A patch never goes the other way: nothing lands on a release branch first.
   release branch's with a branch on the remote whose name only ends as the real one does, and production's also
   with the branch's head as the commit checked and only a tag whose name ends as the release's does on it. What an
   action does inside is not read. The workflow files are inputs of that test in `turbo.json`, and so are the two
-  sources of the model's Worker it reads (`apps/model/src/ModelWorker.main.ts`, `apps/model/src/BackfillWait.data.ts`), so a
+  sources of the model's Worker it reads (`apps/model/src/ModelRuntime.host.ts`, `apps/model/src/BackfillWait.data.ts`), so a
   change to one always runs it (`test/TurboCache.test.ts` holds that each file it reads is one).
   It holds each job's time limit too: 45 minutes for each of the three deploy jobs (Benjamin, 2026-11-26), longer
   than the 30 minutes a deploy waits for the model's new views to be filled. That wait is the model Worker's own

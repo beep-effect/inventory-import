@@ -108,9 +108,9 @@
     // Its tests run that law with the root's own profile and the installed packages, whose deprecation notes they
     // expect word for word: the same installed manifests are inputs here. One of its tests reads the workflows GitHub
     // runs (test/DeployWorkflow.test.ts), so a change to a workflow alone runs the tests again and is never replayed.
-    // The plan guard's and the deploy jobs' tests read three sources of other packages, which the CLI does not depend
-    // on (test/support/rootSources.ts): the stack, for the database's name, and the model's Worker and its backfill
-    // wait, for the Worker's name and the wait each deploy job must outlast. They are inputs too, so a rename there or
+    // The plan guard's and the deploy jobs' tests read four sources of other packages, which the CLI does not depend
+    // on (test/support/rootSources.ts): the stack, for the database's name, and the model's Worker, its runtime and its
+    // backfill wait, for the Worker's name and the wait each deploy job must outlast. They are inputs too, so a rename there or
     // a longer wait runs the tests again instead of replaying their pass.
     // Another reads every turbo.json (test/TurboCache.test.ts), and the Node pinned in `.tool-versions`, a global input.
     // And `test/Forward.test.ts` starts the app's and the ontology's CLIs through `beep app` and `beep ontology` and
@@ -122,6 +122,7 @@
         "$TURBO_ROOT$/.github/workflows/**",
         "$TURBO_ROOT$/packages/infra/src/Inventory.stack.ts",
         "$TURBO_ROOT$/apps/model/src/ModelWorker.main.ts",
+        "$TURBO_ROOT$/apps/model/src/ModelRuntime.host.ts",
         "$TURBO_ROOT$/apps/model/src/BackfillWait.data.ts",
         "$TURBO_ROOT$/apps/inventory/cli/src/**",
         "$TURBO_ROOT$/packages/ontology/src/**",
