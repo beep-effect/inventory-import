@@ -12,6 +12,8 @@ options:
 recommended: "Any runtime; Node ones kept out"
 answer: "Any runtime; Node ones kept out"
 decides: goals/knowledge-substrate-ports#3
+governs:
+  - packages/tooling/tool/cli/src/commands/CreatePackage/CreatePackage.schema.ts
 ---
 
 # A capability package may run anywhere; Node ones stay out of the Worker
