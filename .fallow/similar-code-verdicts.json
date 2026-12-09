@@ -4529,6 +4529,15 @@
       "rationale": "MenubarSubContent (menubar.tsx) renders `menubar-sub-content` as <MenubarPrimitive.SubContent> with \"z-50 min-w-[8rem] origin-(--radix-menubar-content-transform-origin) overflow-hidden\"; ContextMenuSubContent (context-menu.tsx) renders `context-menu-sub-content` as <ContextMenuPrimitive.SubContent> with \"z-50 min-w-[8rem] origin-(--radix-context-menu-content-transform-origin) overflow-hidden\". The same SubContent wrapper over two different primitives (MenubarPrimitive.SubContent, ContextMenuPrimitive.SubContent), kept as shadcn ships them."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:454eae0c63cb8e7325ecbb9d74308f76cfd18d7afeaec6ff2a5f7a01048a3d51",
+      "review_key": "similar-code:review:v1:8715f6a46c9745b2ff6c2b180a825b459e3556a7e87e520c8434b26162222a2a",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "pullOf (test support) already calls pullRequestRead: it fills a PullRequestNode from a test's few fields and defaults (branch, opened, paths, file count) and hands it to the census's constructor. One is a fixture builder over the other, not a second implementation."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:457dcc2dbf973d1378fdbcc05cba6853d15039b01da53ee8ba036bcd3f8dbf82",
       "review_key": "similar-code:review:v1:67883008e3da2172a60f49be156ac814a691a1c51b2b2d7e253b675a894cf28e",
       "candidate_worthy": true,
