@@ -119,17 +119,23 @@ const screenPackages = {
 const developmentPages = [`${web}/Gallery/GridGallery.screen.tsx`]
 
 /**
- * The names the app's `.dev.vars` sets, none when it is not there: each is handed to the Worker from that file
- * (`devVarsNames`). A build is given none: it is the bundle Cloudflare runs, with the stack's settings.
+ * The names the app's local settings file sets, none when there is none: each is handed to the Worker from that file
+ * (`devVarsNames`). The file is the one the Cloudflare plugin reads, the first there of `.dev.vars.<mode>` and
+ * `.dev.vars`, never both. A build is given none: it is the bundle Cloudflare runs, with the stack's settings.
  */
-const localSettingNames = Effect.fnUntraced(function* (
-  command: "build" | "serve"
-): Effect.fn.Return<ReadonlyArray<string>, PlatformError.PlatformError, FileSystem.FileSystem> {
+const localSettingNames = Effect.fnUntraced(function* ({
+  command,
+  mode
+}: {
+  readonly command: "build" | "serve"
+  readonly mode: string
+}): Effect.fn.Return<ReadonlyArray<string>, PlatformError.PlatformError, FileSystem.FileSystem> {
   if (command === "build") return []
   const fs = yield* FileSystem.FileSystem
-  const file = fileURLToPath(new URL(".dev.vars", import.meta.url))
-  if (!(yield* fs.exists(file))) return []
-  const text = yield* fs.readFileString(file)
+  const candidates = A.map([`.dev.vars.${mode}`, ".dev.vars"], (name) => fileURLToPath(new URL(name, import.meta.url)))
+  const file = yield* Effect.findFirst(candidates, (candidate) => fs.exists(candidate))
+  if (O.isNone(file)) return []
+  const text = yield* fs.readFileString(file.value)
   return devVarsNames(text)
 })
 
@@ -284,7 +290,7 @@ const configFor = ({ mode, local }: { readonly mode: string; readonly local: Rea
 // Vite takes a configuration it waits for: the `.dev.vars` names are read first, then the configuration is built.
 export default defineConfig(({ command, mode }) =>
   Effect.runPromise(
-    localSettingNames(command).pipe(
+    localSettingNames({ command, mode }).pipe(
       Effect.map((local) => configFor({ mode, local })),
       Effect.provide(NodeServices.layer)
     )
