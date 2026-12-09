@@ -111,7 +111,7 @@ Read from the integration branch at `60e3cdedf8` (the spike) and `node_modules/@
    Ids are strings. Tests that `vi.mock("sonner")` mock `@inventory/ui/components/toast` (consumer packages) or
    `@ui-sdk/react/toast` (`packages/client` only); `toast.md` has no testing note, so the mock follows the module the
    code under test imports (the consumer table gives the factory).
-9. **Tooltip.** No `TooltipProvider` export. Our `Tooltip` defaults `delay={300}` (the app root's provider used 300 ms;
+9. **Tooltip.** No `TooltipProvider` export. Our `Tooltip` defaults `delay={0}` (ruling 3; the earlier draft said 300 ms;
    this supersedes report 02's `delay={0}`). Every `TooltipProvider` use is deleted by its owner; a place that had its
    own `TooltipProvider delayDuration={n}` passes `delay={n}` on each `Tooltip` inside instead. Tooltips group with no
    provider (the next one within 400 ms opens at once with `data-instant`).
@@ -298,7 +298,7 @@ the kit lanes.
 | 39 | `max-h-(--radix-popover-content-available-height)` on `PopoverContent` | `max-h-(--available-height)` (on the content part itself; it does not inherit) | 1 | |
 | 40 | `group-data-[state=open]:rotate-90` (a collapsible's chevron) | `group-data-open:rotate-90` | 2 | |
 | 41 | `data-[orientation=vertical]:h-4` on `Separator` | unchanged | 1 | |
-| 42 | `<TooltipProvider>` / `<TooltipProvider delayDuration={300}>` around a tree, `import { TooltipProvider }` | delete the provider and its import; `delayDuration={n}` other than 300 becomes `delay={n}` on each `Tooltip` inside | 6 (Root and 5 tests) | |
+| 42 | `<TooltipProvider>` / `<TooltipProvider delayDuration={300}>` around a tree, `import { TooltipProvider }` | delete the provider and its import; `delayDuration={n}` other than 0 becomes `delay={n}` on each `Tooltip` inside | 6 (Root and 5 tests) | |
 | 43 | `DirectionProvider` | delete; `useDirection()` stays (our plain function) | 0 | the 8 kit files that call `useDirection` keep the import |
 | 44 | `import { toast } from "sonner"` (consumer source and tests) | `import { toast } from "@inventory/ui/components/toast"` | 18 (16 source, 2 tests) | `data-grid/use-data-grid.ts`, `data-grid-context-menu.tsx`, `data-grid-cell-variants.tsx` |
 | 45 | `import { toast } from "sonner"` in `packages/client/src/Toast.browser.ts` | `import { toast } from "@ui-sdk/react/toast"` | 1 | |
@@ -359,7 +359,7 @@ Report 02, section 5, plus what this read found. One line each, with the workaro
 3. cmdk `onSelect(value)` becomes `CommandItem value` + `onSelect(event)` or `Command onAction(value, details)`
    (report 02 wrote `onSelect(event, details)`; the docs give one argument); sonner `action.onClick` becomes `onAction`.
 4. Menu "stay open" is `closeOnSelect={false}`; `event.preventDefault()` in `onSelect` also works but skips `onAction`.
-5. Tooltip default delay is 600 ms: our wrapper sets 300; hover card defaults 600/300, which CutText overrides with its own.
+5. Tooltip default delay is 600 ms: our wrapper sets 0 (ruling 3); hover card defaults 600/300, which CutText overrides with its own.
 6. `data-slot` belongs to the part: never pass one to a ui-sdk part; markers move to `data-name` (rule 4).
 7. Accordion and ToggleGroup values are always arrays; Select, Tabs and RadioGroup give `null`, not `""`.
 8. Calendar values are ISO date strings: convert at the boundary with `isoDayOf` / `dateOfIsoDay` (L6, `Dates.rules.ts`).
@@ -477,7 +477,7 @@ offer `render` uses `renderElement` from `@ui-sdk/react/primitive`.
 **Toasts.** `toast.tsx` exports `Toaster` and re-exports `toast`. An action is `action: { label, onAction }` and a cancel
 is `cancel: { label, onCancel }`. A test that mocks `sonner` mocks `@ui-sdk/react/toast` instead.
 
-**Tooltip.** There is no `TooltipProvider`. `Tooltip` defaults `delay={300}`, which replaces the earlier `delay={0}`
+**Tooltip.** There is no `TooltipProvider`. `Tooltip` defaults `delay={0}` (ruling 3), as the earlier provider did
 decision. A place that has its own `TooltipProvider delayDuration={n}` passes `delay={n}` on each `Tooltip` inside it.
 
 **Direction.** `direction.tsx` keeps only our own `useDirection()`. It has no provider.
@@ -759,14 +759,14 @@ today): no replacement.
 
 | Export | Wraps | Props that change | `data-slot` |
 | --- | --- | --- | --- |
-| `Tooltip` | `Tooltip` | ours: `delay` defaults to `300` (ui-sdk's default is 600). ui-sdk: `closeDelay`, `disabled`, `toggleable`, `closeOnPress`, `type` (`"label"` \| `"description"`), `shortcut`, `open`, `onOpenChange`, `controller`. `delayDuration` → `delay` | none (unconfirmed) |
+| `Tooltip` | `Tooltip` | ours: `delay` defaults to `0` (ruling 3; ui-sdk's default is 600). ui-sdk: `closeDelay`, `disabled`, `toggleable`, `closeOnPress`, `type` (`"label"` \| `"description"`), `shortcut`, `open`, `onOpenChange`, `controller`. `delayDuration` → `delay` | none (unconfirmed) |
 | `TooltipTrigger` | `TooltipTrigger` | `render` replaces `asChild` | `tooltip-trigger` |
 | `TooltipContent` | `TooltipContent`, renders `TooltipArrow` inside | ours kept: `sideOffset` default `0`. ui-sdk: `side`, `align`, `alignOffset`, `anchor`, `container`. No `keepMounted` | `tooltip-content` |
 | `TooltipArrow` | `TooltipArrow` (a `div`) | new export | `tooltip-arrow` |
 
 **Removed:** `TooltipProvider`, no replacement. Each place that had one moves its delay onto each `Tooltip`:
 
-- `Root.component.tsx` (provider at 300): drop the provider; the default is 300.
+- `Root.component.tsx` (provider at 300): drop the provider; the default is 0 (ruling 3).
 - `sidebar.tsx` (provider at 0): pass `delay={0}` on the sidebar's `Tooltip`s.
 - `data-grid-column-header.tsx`: `<Tooltip delayDuration={100}>` → `<Tooltip delay={100}>`.
 - Four review tests and one catalog test wrap their render in `TooltipProvider`: remove the wrapper.
@@ -2101,7 +2101,7 @@ ui-sdk's `ProgressLabel` and `ProgressValue` are not exported by us; the callers
 - `data-[active=true]` stays (ours).
 
 **Gotchas:**
-- Tooltip delay: today SidebarProvider's `TooltipProvider delayDuration={0}` wraps the whole workspace (AppShell), so every tooltip in the app opens at 0 ms. With no provider, every `Tooltip` defaults to `delay={300}`. Only SidebarMenuButton keeps `delay={0}`, matching today. Tooltips elsewhere in the workspace become 300 ms. This is a visible change; the orchestrator should confirm it.
+- Tooltip delay: today SidebarProvider's `TooltipProvider delayDuration={0}` wraps the whole workspace (AppShell), so every tooltip in the app opens at 0 ms. Ruling 3 settles it: every `Tooltip` defaults to `delay={0}`, matching today.
 - The mobile drawer gets swipe-to-close from ui-sdk.
 - Consumers:
   - AppSidebar (`asChild isActive tooltip` on SidebarMenuButton, and `useSidebar`) changes `asChild` to `render={<Link …/>}`.
