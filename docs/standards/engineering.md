@@ -31,6 +31,8 @@ My engineering rules are in `CLAUDE.md` and [patterns](../patterns.md). This pag
   `bun run check` (`collections:check`).
 - **No deprecated API is used**, a library's or our own ([deprecated APIs](deprecated-apis.md)). Check: `bun run
   check` (`deprecated:check`).
+- **No spread loses what it copies**: a class instance is copied with `Struct.assign`, never spread
+  ([misused spread](misused-spread.md)). Check: `bun run check` (`misused-spread:check`).
 - **No `try` statement**, in any code file or a doc comment's example: `Effect.try` or `Effect.tryPromise` with a
   typed `catch` inside an Effect, `Result.try` or `Option.liftThrowable` outside one, `Effect.ensuring` or
   `Effect.acquireUseRelease` for a `finally` ([no try statement](no-try.md)). `apps/inventory/public/theme-init.js`

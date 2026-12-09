@@ -35,8 +35,9 @@
     ]
   },
   "tasks": {
-    // The uncached workspace gate compares cached findings with every ledger shard and Git history.
-    // Config sync keeps the package dependencies in step.
+    // The uncached workspace gate reads every documentation law's findings, which the doc-findings it waits for wrote
+    // (their hashes are in its own), and refuses any place: a documentation law has no ledger. Which packages have a
+    // model is read from each workspace's package.json and tsconfig.json. Config sync keeps the dependencies in step.
     "@beep/repo-cli#doc-ledgers:check": {
       "dependsOn": [
         "@inventory/patches#patches:installed",
@@ -88,7 +89,13 @@
         "@inventory/usage-contract#doc-findings",
         "@inventory/usage-domain#doc-findings"
       ],
-      "cache": false
+      "cache": false,
+      "inputs": [
+        "$TURBO_ROOT$/{apps,packages}/**/{package,tsconfig}.json",
+        "!$TURBO_ROOT$/**/node_modules/**",
+        "!$TURBO_ROOT$/.claude/worktrees/**",
+        "src/**"
+      ]
     },
 
     // Hash the workspace source and config bytes once before the package compilers discover their own inputs.
@@ -123,6 +130,7 @@
         "$TURBO_ROOT$/packages/**/turbo.json",
         "$TURBO_ROOT$/vitest.shared.ts",
         "$TURBO_ROOT$/.oxlintrc.deprecated-apis.jsonc",
+        "$TURBO_ROOT$/.oxlintrc.misused-spread.jsonc",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/package.json",
         "$TURBO_ROOT$/node_modules/*/package.json",
@@ -297,6 +305,7 @@
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/kit.ts",
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/ledger.ts",
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/lines.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Fix/Fix.schema.ts",
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/listed.ts",
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/patternKeysCode.ts",
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/shapesCode.ts",
@@ -340,6 +349,7 @@
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/kit.ts",
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/ledger.ts",
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/lines.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Fix/Fix.schema.ts",
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/listed.ts",
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/shapesCode.ts",
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/tryCode.ts",

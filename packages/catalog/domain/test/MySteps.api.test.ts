@@ -14,6 +14,7 @@ import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import type { ConsistencyTimeout } from "@alchemy.run/domain"
 import type { ClientOf } from "@alchemy.run/domain/Api"
@@ -175,7 +176,9 @@ describe("MySteps on the memory host", () => {
           > {
             const under = yield* a.MyStepUnder({ importId, change })
             assertTrue(O.isSome(under))
-            yield* synced(a.UndoRowStep(undo({ undo: change, ...under.value, sawUndone })))
+            yield* synced(
+              a.UndoRowStep(undo(Struct.assign(Struct.assign({ undo: change }, under.value), { sawUndone })))
+            )
             return change
           })
         )
@@ -418,10 +421,12 @@ describe("MySteps on the memory host", () => {
         const under = yield* a.MyStepUnder({ importId, change: 7 })
         assertTrue(O.isSome(under))
         expect(under.value.next.change).toBe(-1)
-        yield* synced(a.UndoRowStep(undo({ undo: 7, ...under.value })))
+        yield* synced(a.UndoRowStep(undo(Struct.assign({ undo: 7 }, under.value))))
         const cut = yield* a.MyStepUnder({ importId, change: 6 })
         assertTrue(O.isSome(cut))
-        const refused = yield* Effect.flip(a.UndoRowStep(undo({ undo: 6, ...cut.value, sawUndone: 7 })))
+        const refused = yield* Effect.flip(
+          a.UndoRowStep(undo(Struct.assign(Struct.assign({ undo: 6 }, cut.value), { sawUndone: 7 })))
+        )
         expect(HistoryEnds.is(refused)).toBe(true)
       })
     )
