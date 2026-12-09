@@ -91,6 +91,7 @@ const laws = [
   "tags",
   "throw",
   "try",
+  "typed-lint",
   "words"
 ]
 
@@ -129,6 +130,7 @@ const copied = [
   ".oxlintrc.shadcn.jsonc",
   ".oxlintrc.sort-imports.jsonc",
   ".oxlintrc.type-imports.jsonc",
+  ".oxlintrc.typed-lint.jsonc",
   ".oxlintrc.web.jsonc"
 ]
 

@@ -1,7 +1,7 @@
 /**
- * One type-aware oxlint rule run as a law, for every law that holds one such rule with nothing turned off
- * (`deprecated-apis`, `misused-spread`): its profile read as that one rule as an error, oxlint run on the files the way
- * every typed law runs it, and each comment in those files that would turn the rule off.
+ * Type-aware oxlint rules run as a law, for every law that holds such rules with nothing turned off (`deprecated-apis`
+ * and `misused-spread` one each, `typed-lint` several in one run): its profile read as those rules as errors, oxlint
+ * run on the files the way every typed law runs it, and each comment in those files that would turn a rule off.
  *
  * @packageDocumentation
  */
@@ -29,7 +29,7 @@ import { oxlintReport } from "./oxlintReport.ts"
 
 /**
  * The profile as it must be: one plugin, every category off and its rules each an error, with nothing that turns a
- * rule off or leaves a file out. That its rules are the law's one rule is read after the decode.
+ * rule off or leaves a file out. That its rules are the law's rules is read after the decode.
  */
 // literal-case: oxlint's own configuration words (rule levels, options, plugins, globs), as its profile holds them
 class OneRuleProfile extends S.Opaque<OneRuleProfile, { readonly brand: unique symbol }>()(
@@ -56,24 +56,24 @@ class OneRuleProfile extends S.Opaque<OneRuleProfile, { readonly brand: unique s
 }
 
 /**
- * Where a profile is not the one rule as an error and nothing else, in words, or none when it is: a profile that leaves
- * a file out or turns the rule off answers nothing about the files, so a law reads it first.
+ * Where a profile is not the law's rules as errors and nothing else, in words, or none when it is: a profile that
+ * leaves a file out or turns a rule off answers nothing about the files, so a law reads it first.
  *
  * @category programs
  */
 export const loosenedProfile = Effect.fn("TypedRule.loosenedProfile")(function* (input: {
   /** The profile, from the root. */
   readonly profile: string
-  /** The one rule it holds, as oxlint names it: `typescript/no-deprecated`. */
-  readonly rule: string
+  /** The rules it holds, as oxlint names them: `typescript/no-deprecated`. */
+  readonly rules: A.NonEmptyReadonlyArray<string>
 }): Effect.fn.Return<O.Option<string>, RepoError, Repo> {
   const repo = yield* Repo
   const written = yield* repo.text(repo.join(repo.root, input.profile))
   return yield* OneRuleProfile.FromJson.decodeEffect(written, { onExcessProperty: "error", errors: "all" }).pipe(
     Effect.map(({ rules }) =>
-      A.length(R.keys(rules)) === 1 && R.has(rules, input.rule)
+      A.length(R.keys(rules)) === A.length(input.rules) && A.every(input.rules, (rule) => R.has(rules, rule))
         ? O.none<string>()
-        : O.some(`its rules are not ${input.rule} alone`)
+        : O.some(`its rules are not ${A.join(input.rules, ", ")} alone`)
     ),
     Effect.catch((cause) => Effect.succeedSome(collapsedLine(cause.message)))
   )
@@ -94,8 +94,8 @@ export const loosenedProfile = Effect.fn("TypedRule.loosenedProfile")(function* 
 export const typedRuleFiles = Effect.fn("TypedRule.files")(function* <Finding>(input: {
   /** The profile, from the root. */
   readonly profile: string
-  /** The one rule it holds, as oxlint names it. */
-  readonly rule: string
+  /** The rules it holds, as oxlint names them. */
+  readonly rules: A.NonEmptyReadonlyArray<string>
   /** The folders not read, each from the root with its closing slash. */
   readonly leftOut: ReadonlyArray<string>
   /** The law's finding for a loosened profile. */
@@ -103,7 +103,7 @@ export const typedRuleFiles = Effect.fn("TypedRule.files")(function* <Finding>(i
   /** The law's finding for files git could not list. */
   readonly unlisted: (why: string) => Finding
 }): Effect.fn.Return<Result.Result<ReadonlyArray<string>, Finding>, RepoError, Repo> {
-  const loosened = yield* loosenedProfile({ profile: input.profile, rule: input.rule })
+  const loosened = yield* loosenedProfile({ profile: input.profile, rules: input.rules })
   if (O.isSome(loosened)) return Result.fail(input.loosened(loosened.value))
   // Every file, each ended by a zero byte: with no `-z` git quotes a name that has a letter outside ASCII, and a
   // quoted name is no file. No pathspec either: a code file in a folder nobody thought of is still listed.
@@ -152,6 +152,8 @@ export const typedRuleSentences = (fail: (message: string) => Line) => {
  * @category models
  */
 export interface TypedRuleUse {
+  /** The rule, as a profile names it (`typescript/no-base-to-string`); empty for a finding that is no rule's. */
+  readonly rule: string
   /** The file, line and column, as file:line:column; the file alone for a finding on a whole file. */
   readonly place: string
   /** oxlint's message, on one line. */
@@ -169,6 +171,9 @@ export interface TypedRuleReport {
   /** Each finding, in oxlint's order. */
   readonly uses: ReadonlyArray<TypedRuleUse>
 }
+
+/** A rule as oxlint's report names it, `typescript(no-base-to-string)`, as a profile names it. */
+const profileName = (code: string): string => Str.replace(/^([\w-]+)\((.+)\)$/, "$1/$2")(code)
 
 /**
  * Runs oxlint with a profile over the files, the way every typed law runs it: no nested config, its JSON report, and
@@ -201,6 +206,7 @@ export const typedRuleReport = Effect.fn("TypedRule.report")(function* (input: {
   return {
     read: report.number_of_files,
     uses: A.map(report.diagnostics, (diagnostic) => ({
+      rule: O.match(diagnostic.code, { onNone: () => "", onSome: profileName }),
       place: A.match(diagnostic.labels, {
         onEmpty: () => diagnostic.filename,
         onNonEmpty: ([first]) => `${diagnostic.filename}:${first.span.line}:${first.span.column}`
@@ -212,7 +218,7 @@ export const typedRuleReport = Effect.fn("TypedRule.report")(function* (input: {
 })
 
 /**
- * One comment that turns the rule off, in a file oxlint is handed: it would drop the finding without a word.
+ * One comment that turns a rule off, in a file oxlint is handed: it would drop the finding without a word.
  *
  * @category models
  */
@@ -224,14 +230,14 @@ export interface TypedRuleSilencing {
 }
 
 /**
- * Each comment in the files that turns the rule off, by `silences` (`directives.ts`'s `silencedBy`).
+ * Each comment in the files that turns a rule off, by `silences` (`directives.ts`'s `silencedBy`).
  *
  * @category programs
  */
 export const typedRuleSilencings = Effect.fn("TypedRule.silencings")(function* (input: {
   /** The files, from the root. */
   readonly files: ReadonlyArray<string>
-  /** Whether a directive's rules turn this rule off. */
+  /** Whether a directive's rules turn one of the law's rules off. */
   readonly silences: (rules: ReadonlyArray<string>) => boolean
 }): Effect.fn.Return<ReadonlyArray<TypedRuleSilencing>, RepoError, Repo> {
   return yield* silencingsIn({ files: input.files, silences: input.silences, silenced: identity })

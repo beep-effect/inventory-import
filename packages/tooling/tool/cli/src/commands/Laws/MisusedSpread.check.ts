@@ -293,7 +293,7 @@ export const misusedSpread = Effect.fn("MisusedSpread.misusedSpread")(function* 
 > {
   const listed = yield* typedRuleFiles({
     profile,
-    rule: "typescript/no-misused-spread",
+    rules: ["typescript/no-misused-spread"],
     leftOut,
     loosened: (why): MisusedSpreadFinding => MisusedSpreadFinding.cases.Loosened.make({ why }),
     unlisted: (why): MisusedSpreadFinding => MisusedSpreadFinding.cases.Unlisted.make({ why })
@@ -310,7 +310,7 @@ export const misusedSpread = Effect.fn("MisusedSpread.misusedSpread")(function* 
       : A.of<MisusedSpreadFinding>(
           MisusedSpreadFinding.cases.Unread.make({ listed: A.length(files), read: report.read })
         )
-  const uses = A.map(report.uses, (use) => MisusedSpreadFinding.cases.At.make(use))
+  const uses = A.map(report.uses, (use) => MisusedSpreadFinding.cases.At.make({ place: use.place, note: use.note }))
   const problems = A.flatten<ReadonlyArray<ReadonlyArray<MisusedSpreadFinding>>>([
     unread,
     A.map(comments, (comment) => MisusedSpreadFinding.cases.Silenced.make(comment)),

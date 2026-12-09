@@ -114,7 +114,8 @@ const byVerdictThenHost: Order.Order<ProxyAsked> = Order.combine(
   Order.mapInput(Order.String, (one: ProxyAsked) => one.host)
 )
 
-const said = (value: unknown): string => (P.isString(value) ? value : P.isUndefined(value) ? "None" : `${value}`)
+const said = (value: unknown): string =>
+  P.isString(value) ? value : P.isUndefined(value) ? "None" : Formatter.format(value)
 
 /**
  * The install of a copy of this tree with an empty cache, refused the registry.
