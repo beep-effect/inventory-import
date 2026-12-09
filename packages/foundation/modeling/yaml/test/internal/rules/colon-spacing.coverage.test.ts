@@ -1,10 +1,11 @@
 import { assert, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as Struct from "effect/Struct"
 
 import { YamlLint, YamlLintConfig } from "@beep/yaml/YamlLint"
-import type { LintContext, YamlLintDiagnostic } from "@beep/yaml/YamlLintRule"
-import { YamlRule } from "@beep/yaml/YamlLintRule"
+import type { YamlLintDiagnostic } from "@beep/yaml/YamlLintRule"
+import { LintContext, YamlRule } from "@beep/yaml/YamlLintRule"
 
 import { colonSpacing } from "../../../src/internal/rules/colonSpacing.ts"
 
@@ -18,7 +19,7 @@ const direct: {
       YamlRule.make({
         id: colonSpacing.id,
         check: dual(2, (ctx: LintContext, _options: unknown): Iterable<YamlLintDiagnostic> =>
-          colonSpacing.check(omitLines ? { ...ctx, lines: [] } : ctx, options)
+          colonSpacing.check(omitLines ? LintContext.make(Struct.assign(ctx, { lines: [] })) : ctx, options)
         )
       })
     ],

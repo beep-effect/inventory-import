@@ -8,6 +8,7 @@ import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as Digest from "effect/crypto/Digest"
 
 import { IRI } from "@beep/iri/Iri"
@@ -85,7 +86,9 @@ describe("ActivityRecord", () => {
         Digest.Digest
       > {
         const record = yield* recordFor(startAt(10), 20)
-        const tampered = ActivityRecord.make({ ...record, start: startOf(10, "https://example.org/ops/other") })
+        const tampered = ActivityRecord.make(
+          Struct.assign(record, { start: startOf(10, "https://example.org/ops/other") })
+        )
         const refusal = yield* Effect.flip(verifyActivityRecord(tampered))
         expect(refusal).toEqual(ActivityRecordInvalid.make({ reason: "IdMismatch" }))
       })

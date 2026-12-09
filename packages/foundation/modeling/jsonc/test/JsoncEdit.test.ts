@@ -25,15 +25,15 @@ describe("JsoncEdit", () => {
         const span = { offset: value, length: value }
         const edit = { ...span, content: "" }
         const overlap = { lower: value, upper: value }
-        assert.deepStrictEqual({ ...JsoncRange.make(span) }, span)
-        assert.deepStrictEqual({ ...JsoncEdit.make(edit) }, edit)
+        assert.deepStrictEqual(Struct.assign({}, JsoncRange.make(span)), span)
+        assert.deepStrictEqual(Struct.assign({}, JsoncEdit.make(edit)), edit)
         assert.strictEqual(JsoncEditOverlapError.make(overlap).lower, value)
         assertSuccess(
-          Result.map(S.decodeResult(JsoncRange)(span), (decoded) => ({ ...decoded })),
+          Result.map(S.decodeResult(JsoncRange)(span), (decoded) => Struct.assign({}, decoded)),
           span
         )
         assertSuccess(
-          Result.map(S.decodeResult(JsoncEdit)(edit), (decoded) => ({ ...decoded })),
+          Result.map(S.decodeResult(JsoncEdit)(edit), (decoded) => Struct.assign({}, decoded)),
           edit
         )
         assertSuccess(
@@ -79,14 +79,14 @@ describe("JsoncEdit", () => {
 
     it("JsoncFormattingOptions defaults every field and accepts a literal through its Like schema", () => {
       assert.deepStrictEqual(
-        { ...JsoncFormattingOptions.make({}) },
-        {
+        JsoncFormattingOptions.make({}),
+        JsoncFormattingOptions.make({
           tabSize: 2,
           insertSpaces: true,
           eol: "\n",
           insertFinalNewline: false,
           keepLines: false
-        }
+        })
       )
       const like: JsoncFormattingOptionsLike = { eol: "\r\n" }
       assert.isTrue(S.is(JsoncFormattingOptionsLike)(like))

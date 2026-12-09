@@ -7,6 +7,7 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import {
   ClosingList,
@@ -210,28 +211,30 @@ describe("ClosingList.review regressions", () => {
     assert.strictEqual(HarvestedReferenceList.fields.closing, ReferenceList.fields.closing)
     assert.strictEqual(HarvestedReferenceList.fields.issueNumbers, ReferenceList.fields.issueNumbers)
     for (const issueNumber of [0.5, Number.NaN, Number.POSITIVE_INFINITY, Number.MAX_SAFE_INTEGER + 1]) {
-      assert.isFalse(S.is(ClosingList)({ ...closing, issueNumbers: [issueNumber] }))
-      assert.isFalse(S.is(ReferenceList)({ ...reference, issueNumbers: [issueNumber] }))
-      assert.isFalse(S.is(HarvestedReferenceList)({ ...reference, issueNumbers: [issueNumber], start: 4, end: 15 }))
+      assert.isFalse(S.is(ClosingList)(Struct.assign(closing, { issueNumbers: [issueNumber] })))
+      assert.isFalse(S.is(ReferenceList)(Struct.assign(reference, { issueNumbers: [issueNumber] })))
+      assert.isFalse(
+        S.is(HarvestedReferenceList)(Struct.assign(reference, { issueNumbers: [issueNumber], start: 4, end: 15 }))
+      )
     }
-    assert.isFalse(S.is(ClosingList)({ ...closing, keyword: "refs" }))
-    assert.isFalse(S.is(ReferenceList)({ ...reference, keyword: "reference" }))
-    assert.isFalse(S.is(ReferenceList)({ ...reference, closing: "false" }))
-    assert.isFalse(S.is(HarvestedReferenceList)({ ...reference, start: 0.5, end: 15 }))
-    assert.isFalse(S.is(HarvestedReferenceList)({ ...reference, start: 4, end: Number.POSITIVE_INFINITY }))
+    assert.isFalse(S.is(ClosingList)(Struct.assign(closing, { keyword: "refs" })))
+    assert.isFalse(S.is(ReferenceList)(Struct.assign(reference, { keyword: "reference" })))
+    assert.isFalse(S.is(ReferenceList)(Struct.assign(reference, { closing: "false" })))
+    assert.isFalse(S.is(HarvestedReferenceList)(Struct.assign(reference, { start: 0.5, end: 15 })))
+    assert.isFalse(S.is(HarvestedReferenceList)(Struct.assign(reference, { start: 4, end: Number.POSITIVE_INFINITY })))
   })
 
   it("requires the closing flag to match the keyword in both list schemas", () => {
     for (const keyword of ListKeyword.literals) {
       const closing = S.is(ClosingKeyword)(keyword)
       const reference = ReferenceList.make({ keyword, closing, issueNumbers: [1] })
-      const harvested = HarvestedReferenceList.make({ ...reference, start: 4, end: 15 })
+      const harvested = HarvestedReferenceList.make(Struct.assign(reference, { start: 4, end: 15 }))
       assert.isTrue(S.is(ReferenceList)(reference))
       assertSome(S.decodeOption(ReferenceList)(reference), reference)
       assert.isTrue(S.is(HarvestedReferenceList)(harvested))
       assertSome(S.decodeOption(HarvestedReferenceList)(harvested), harvested)
-      const crossedReference = { ...reference, closing: closing === false }
-      const crossedHarvested = { ...harvested, closing: closing === false }
+      const crossedReference = Struct.assign(reference, { closing: closing === false })
+      const crossedHarvested = Struct.assign(harvested, { closing: closing === false })
       assert.isFalse(S.is(ReferenceList)(crossedReference))
       assertNone(S.decodeOption(ReferenceList)(crossedReference))
       assert.isFalse(S.is(HarvestedReferenceList)(crossedHarvested))
@@ -257,7 +260,7 @@ describe("ClosingList.review regressions", () => {
         [10, 10],
         [10, 0]
       ] as const) {
-        const invalid = { ...list, start, end }
+        const invalid = Struct.assign(list, { start, end })
         assert.isFalse(S.is(HarvestedReferenceList)(invalid))
         assertNone(S.decodeOption(HarvestedReferenceList)(invalid))
       }

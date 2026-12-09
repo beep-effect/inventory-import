@@ -5,6 +5,7 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import {
   BareLineReference,
@@ -142,12 +143,12 @@ describe("IssueReferences.review regressions", () => {
     assert.deepStrictEqual(bare, BareLineReference.make({ issueNumber: 7, keyword: "closes" }))
     assert.isTrue(S.is(BareLineReference)(bare))
     for (const issueNumber of [0.5, Number.NaN, Number.POSITIVE_INFINITY, Number.MAX_SAFE_INTEGER + 1]) {
-      assert.isFalse(S.is(BareLineReference)({ ...bare, issueNumber }))
+      assert.isFalse(S.is(BareLineReference)(Struct.assign(bare, { issueNumber })))
       assert.isFalse(S.is(IssueReference)({ issueNumber, keyword: "fixes", start: 0, end: 9 }))
     }
     assert.isFalse(S.is(IssueReference)({ issueNumber: 12, keyword: "fixes", start: 0.5, end: 9 }))
     assert.isFalse(S.is(IssueReference)({ issueNumber: 12, keyword: "fixes", start: 0, end: Number.POSITIVE_INFINITY }))
-    assert.isFalse(S.is(BareLineReference)({ ...bare, keyword: "refs" }))
+    assert.isFalse(S.is(BareLineReference)(Struct.assign(bare, { keyword: "refs" })))
   })
 
   it("requires nonempty ordered spans and accepts real harvests", () => {
@@ -165,7 +166,7 @@ describe("IssueReferences.review regressions", () => {
         [10, 10],
         [10, 0]
       ] as const) {
-        const invalid = { ...reference, start, end }
+        const invalid = Struct.assign(reference, { start, end })
         assert.isFalse(S.is(IssueReference)(invalid))
         assertNone(S.decodeOption(IssueReference)(invalid))
       }

@@ -10,7 +10,6 @@ import { dual } from "effect/Function"
 import * as Match from "effect/Match"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as P from "effect/Predicate"
-import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
@@ -749,7 +748,9 @@ const commitOuterIfNewlineSeen: {
 } = dual(isBlockMapScanFirst, (scan: BlockMapScan, state: ComposerState, nextProperty?: CstNode): void => {
   if (scan.sawNewlineSincePending && hasMeta(scan.pendingMeta)) {
     if (P.isNotUndefined(nextProperty)) diagnoseOuterPropertyCollision(scan, nextProperty, state)
-    scan.outerMeta = hasMeta(scan.outerMeta) ? { ...scan.outerMeta, ...scan.pendingMeta } : scan.pendingMeta
+    scan.outerMeta = hasMeta(scan.outerMeta)
+      ? NodeMeta.make(Struct.assign(scan.outerMeta, scan.pendingMeta))
+      : scan.pendingMeta
     scan.pendingMeta = NodeMeta.make({})
   }
   scan.sawNewlineSincePending = false
@@ -758,7 +759,7 @@ const commitOuterIfNewlineSeen: {
 const combinedPending = (scan: BlockMapScan): NodeMeta => {
   if (!hasMeta(scan.outerMeta)) return scan.pendingMeta
   if (!hasMeta(scan.pendingMeta)) return scan.outerMeta
-  return { ...scan.outerMeta, ...scan.pendingMeta }
+  return NodeMeta.make(Struct.assign(scan.outerMeta, scan.pendingMeta))
 }
 
 const resetAllMeta = (scan: BlockMapScan): void => {
@@ -1446,7 +1447,7 @@ const finishPair: {
 } = dual(
   4,
   (pair: YamlPair, leading: CommentFields, trailing: string | undefined, trailingOnKey: boolean): YamlPair => {
-    const withLeading = A.isReadonlyArrayEmpty(R.keys<string, unknown>({ ...leading }))
+    const withLeading = A.isReadonlyArrayEmpty(Struct.keys(leading))
       ? pair
       : YamlPair.make({
           key: withCommentFields(pair.key, leading),
@@ -2593,13 +2594,13 @@ const pushConsumedSeqItem: {
 })
 
 const mergeSeqOuterMeta = (scan: BlockSeqScan): void => {
-  scan.pendingMeta = { ...scan.outerMeta, ...scan.pendingMeta }
+  scan.pendingMeta = NodeMeta.make(Struct.assign(scan.outerMeta, scan.pendingMeta))
 }
 
 // decision: properties-split-at-newline
 const commitSeqOuterIfNewlineSeen = (scan: BlockSeqScan): void => {
   if (scan.sawNewlineSincePending && hasMeta(scan.pendingMeta)) {
-    scan.outerMeta = { ...scan.outerMeta, ...scan.pendingMeta }
+    scan.outerMeta = NodeMeta.make(Struct.assign(scan.outerMeta, scan.pendingMeta))
     scan.pendingMeta = NodeMeta.make({})
   }
   scan.sawNewlineSincePending = false
@@ -2642,7 +2643,7 @@ const composeSeqImplicitMap: {
   const detached = scan.sawNewlineSincePending && hasMeta(scan.pendingMeta)
   const keyMeta = detached ? undefined : metaOrUndefined(scan.pendingMeta)
   const mapMeta: NodeMeta | undefined = detached
-    ? { ...scan.outerMeta, ...scan.pendingMeta }
+    ? NodeMeta.make(Struct.assign(scan.outerMeta, scan.pendingMeta))
     : metaOrUndefined(scan.outerMeta)
   const keyScalar = makeScalar(child, state, keyMeta)
   pushConsumedSeqItem(scan, state, composeBlockMap(nextSigChild, state, keyScalar, mapMeta))

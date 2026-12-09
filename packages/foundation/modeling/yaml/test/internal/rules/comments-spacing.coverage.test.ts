@@ -1,10 +1,11 @@
 import { assert, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as Struct from "effect/Struct"
 
 import { YamlLint, YamlLintConfig } from "@beep/yaml/YamlLint"
-import type { LintContext, YamlLintDiagnostic } from "@beep/yaml/YamlLintRule"
-import { YamlRule } from "@beep/yaml/YamlLintRule"
+import type { YamlLintDiagnostic } from "@beep/yaml/YamlLintRule"
+import { LintContext, YamlRule } from "@beep/yaml/YamlLintRule"
 
 import { commentsSpacing } from "../../../src/internal/rules/commentsSpacing.ts"
 
@@ -18,7 +19,7 @@ const direct: {
       YamlRule.make({
         id: commentsSpacing.id,
         check: dual(2, (ctx: LintContext, _options: unknown): Iterable<YamlLintDiagnostic> =>
-          commentsSpacing.check(omitLines ? { ...ctx, lines: [] } : ctx, options)
+          commentsSpacing.check(omitLines ? LintContext.make(Struct.assign(ctx, { lines: [] })) : ctx, options)
         )
       })
     ],

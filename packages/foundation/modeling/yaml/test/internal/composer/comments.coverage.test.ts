@@ -1,7 +1,8 @@
 import { assert, describe, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
+import * as Struct from "effect/Struct"
 
-import { YamlAlias, YamlMap, YamlPair, YamlScalar, YamlSeq } from "@beep/yaml/YamlNode"
+import { ScalarChomp, ScalarStyle, YamlAlias, YamlMap, YamlPair, YamlScalar, YamlSeq } from "@beep/yaml/YamlNode"
 
 import * as C from "../../../src/internal/composer/comments.ts"
 import { CommentFields } from "../../../src/internal/composer/comments.ts"
@@ -82,15 +83,19 @@ describe("composer comment boundaries", () => {
         alias,
         emptyMap,
         emptySeq,
-        YamlScalar.make({ ...scalar, chomp: "clip" }),
-        YamlScalar.make({ ...scalar, style: "plain" }),
-        YamlScalar.make({ ...scalar, style: "block-folded", offset: 3 }),
-        YamlScalar.make({ ...scalar, style: "block-folded", length: 2 })
+        YamlScalar.make(Struct.assign(scalar, { chomp: ScalarChomp.Enum["clip"] })),
+        YamlScalar.make(Struct.assign(scalar, { style: ScalarStyle.Enum["plain"] })),
+        YamlScalar.make(Struct.assign(scalar, { style: ScalarStyle.Enum["block-folded"], offset: 3 })),
+        YamlScalar.make(Struct.assign(scalar, { style: ScalarStyle.Enum["block-folded"], length: 2 }))
       ]) {
         assert.strictEqual(C.blankAboveIsKeepChompContent(text, 3, node), false)
       }
       assert.strictEqual(
-        C.blankAboveIsKeepChompContent(text, 3, YamlScalar.make({ ...scalar, style: "block-folded" })),
+        C.blankAboveIsKeepChompContent(
+          text,
+          3,
+          YamlScalar.make(Struct.assign(scalar, { style: ScalarStyle.Enum["block-folded"] }))
+        ),
         true
       )
     })

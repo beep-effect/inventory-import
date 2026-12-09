@@ -30,6 +30,7 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { defect } from "@beep/utils/Defect"
@@ -40,7 +41,7 @@ import { YamlDiagnostic } from "./YamlDiagnostic.schema.ts"
 import type { YamlPath } from "./YamlEdit.schema.ts"
 import { YamlEdit, YamlRange } from "./YamlEdit.schema.ts"
 import type { QuoteStyle } from "./YamlNode.ts"
-import { YamlMap, YamlNode, YamlPair, YamlScalar, YamlSeq } from "./YamlNode.ts"
+import { QuoteCompat, YamlMap, YamlNode, YamlPair, YamlScalar, YamlSeq } from "./YamlNode.ts"
 import { composeAllDocuments, composeFirstDocumentCounted } from "./internal/composer/document.ts"
 import { MAX_NESTING_DEPTH } from "./internal/composer/state.ts"
 import { hasWidth } from "./internal/cst.ts"
@@ -500,7 +501,11 @@ const requoteDocument: {
   (text: string, options: YamlFormattingOptions | undefined): (doc: RawYamlDocument) => RawYamlDocument
 } = dual(3, (doc: RawYamlDocument, text: string, options: YamlFormattingOptions | undefined): RawYamlDocument => {
   if (!FormatSettings.fromOptions(options).requoteScalars || P.isNull(doc.contents)) return doc
-  return { ...doc, contents: requoteNode(doc.contents, text, StringifyOptionsInput.fromOptions(options).quoteStyle) }
+  return RawYamlDocument.make(
+    Struct.assign(doc, {
+      contents: requoteNode(doc.contents, text, StringifyOptionsInput.fromOptions(options).quoteStyle)
+    })
+  )
 })
 
 const toOutputDocument: {
@@ -576,7 +581,8 @@ const formatStream: {
     const base = StringifyOptionsInput.fromOptions(options)
     const selfFramedDocuments: Array<string> = []
     for (const [i, doc] of documents.entries()) {
-      const newlineBeforeNextFramingOptions = i < documents.length - 1 ? { ...base, finalNewline: true } : base
+      const newlineBeforeNextFramingOptions =
+        i < documents.length - 1 ? StringifyOptionsInput.make(Struct.assign(base, { finalNewline: true })) : base
       selfFramedDocuments.push(
         stringifyDocument(
           toOutputDocument(requoteDocument(doc, text, options), preserveComments),
@@ -982,11 +988,9 @@ const renderRegionalScalarText: {
     } else if (P.isString(value) && target.style === "double-quoted") {
       rendered = renderDoubleQuoted(value, false)
     } else {
-      const scalarNeverDocumentOptions = StringifyOptionsInput.make({
-        ...StringifyOptionsInput.fromOptions(options),
-        finalNewline: false,
-        inFlow
-      })
+      const scalarNeverDocumentOptions = StringifyOptionsInput.make(
+        Struct.assign(StringifyOptionsInput.fromOptions(options), { finalNewline: false, inFlow })
+      )
       rendered = stringifyValue(value, scalarNeverDocumentOptions)
     }
     if (/[\n\r]/.test(rendered)) return undefined
@@ -1234,7 +1238,9 @@ const rewriteWholeDocument = Effect.fnUntraced(function* ({
   const stringifyOptions = StringifyOptionsInput.fromOptions(options)
   const contents =
     yaml11 && P.isNotNull(newContents) ? quoteFreshYaml11(newContents, stringifyOptions.quoteStyle) : newContents
-  const outputDoc = Str.isEmpty(prologue) ? { ...doc, contents } : bodyAfterPrologue(doc, contents)
+  const outputDoc = Str.isEmpty(prologue)
+    ? RawYamlDocument.make(Struct.assign(doc, { contents }))
+    : bodyAfterPrologue(doc, contents)
   const body = yield* stringifyDocumentResult(outputDoc, stringifyOptions).pipe(
     Result.mapError((error) =>
       YamlModificationError.make({
@@ -1594,7 +1600,13 @@ export class YamlFormat {
         doc,
         path,
         value,
-        yaml11 ? YamlStringifyOptions.make({ ...options, quoteCompat: "yaml-1.1" }) : options
+        yaml11
+          ? YamlStringifyOptions.make(
+              P.isUndefined(options)
+                ? { quoteCompat: QuoteCompat.Enum["yaml-1.1"] }
+                : Struct.assign(options, { quoteCompat: QuoteCompat.Enum["yaml-1.1"] })
+            )
+          : options
       )
       if (P.isNotUndefined(regional)) {
         return A.map(regional, (e) => YamlEdit.make(e))

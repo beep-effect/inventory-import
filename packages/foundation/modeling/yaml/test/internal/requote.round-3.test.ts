@@ -3,6 +3,7 @@ import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
 import { RequoteMode, RequoteScalarInput, requoteScalarText } from "../../src/internal/requote.ts"
 import { fcRuns } from "../support/fcRuns.ts"
@@ -41,12 +42,9 @@ describe("Requote structural schema regressions", () => {
       assert.isTrue(S.is(RequoteScalarInput)(scalar))
       assertSome(requoteScalarText("'hello'", scalar, '"', "conservative"), '"hello"')
       assertSome(requoteScalarText("'hello'", scalar, '"', "escaping"), '"hello"')
-      assert.isFalse(S.is(RequoteScalarInput)({ ...scalar, tag: undefined, anchor: undefined }))
-      assert.isTrue(S.is(RequoteScalarInput)({ ...scalar, value: { arbitrary: [1, "x"] } }))
-      for (const input of [
-        { ...scalar, tag: "!str" },
-        { ...scalar, anchor: "ref" }
-      ]) {
+      assert.isFalse(S.is(RequoteScalarInput)(Struct.assign(scalar, { tag: undefined, anchor: undefined })))
+      assert.isTrue(S.is(RequoteScalarInput)(Struct.assign(scalar, { value: { arbitrary: [1, "x"] } })))
+      for (const input of [Struct.assign(scalar, { tag: "!str" }), Struct.assign(scalar, { anchor: "ref" })]) {
         assert.isTrue(S.is(RequoteScalarInput)(input))
         assertNone(requoteScalarText("'hello'", input, '"', "escaping"))
       }
@@ -62,11 +60,11 @@ describe("Requote structural schema regressions", () => {
         length: 5
       })
       for (const value of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
-        assert.isFalse(S.is(RequoteScalarInput)({ ...scalar, offset: value }))
-        assert.isFalse(S.is(RequoteScalarInput)({ ...scalar, length: value }))
+        assert.isFalse(S.is(RequoteScalarInput)(Struct.assign(scalar, { offset: value })))
+        assert.isFalse(S.is(RequoteScalarInput)(Struct.assign(scalar, { length: value })))
       }
-      assert.isFalse(S.is(RequoteScalarInput)({ ...scalar, style: "unknown" }))
-      assert.isFalse(S.is(RequoteScalarInput)({ ...scalar, tag: null }))
+      assert.isFalse(S.is(RequoteScalarInput)(Struct.assign(scalar, { style: "unknown" })))
+      assert.isFalse(S.is(RequoteScalarInput)(Struct.assign(scalar, { tag: null })))
     })
   )
 

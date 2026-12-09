@@ -26,6 +26,7 @@ import * as SchemaGetter from "effect/SchemaGetter"
 import * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import * as Tuple from "effect/Tuple"
 import * as TestClock from "effect/testing/TestClock"
@@ -401,7 +402,7 @@ const transformedBoxEvents = Tuple.make(
         decode: SchemaGetter.transformEffect((fields) =>
           Boxed.decodeEffect({ ...fields, round: 1 / fields.round }).pipe(Effect.mapError((error) => error.issue))
         ),
-        encode: SchemaGetter.transform((boxed) => ({ ...boxed, round: 1 / boxed.round }))
+        encode: SchemaGetter.transform((boxed) => Struct.assign(boxed, { round: 1 / boxed.round }))
       })
     )
   })
@@ -503,7 +504,9 @@ const boxedFromWire = {
   decode: SchemaGetter.transformEffect((fields: Parameters<typeof Boxed.make>[0]) =>
     Boxed.decodeEffect(fields).pipe(Effect.mapError((error) => error.issue))
   ),
-  encode: SchemaGetter.transform((boxed: Boxed): boxedWire => boxedWire.make({ ...boxed }, { disableChecks: true }))
+  encode: SchemaGetter.transform((boxed: Boxed): boxedWire =>
+    boxedWire.make(Struct.assign({}, boxed), { disableChecks: true })
+  )
 }
 const composedBoxCases = [
   ["suspended class", S.suspend(() => Boxed), "1", '"round":2'],

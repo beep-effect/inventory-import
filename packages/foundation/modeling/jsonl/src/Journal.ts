@@ -29,6 +29,7 @@ import type * as Scope from "effect/Scope"
 import * as Semaphore from "effect/Semaphore"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import type * as Take from "effect/Take"
 import * as Tuple from "effect/Tuple"
@@ -1400,11 +1401,12 @@ const makeEngine: {
                         const expected = state.size + bytes.length
                         if (actual !== expected)
                           return yield* JournalWriteConflict.make({ path: config.path, expected, actual })
-                        const line = LineSlice.make({
-                          ...decoded.success.line,
-                          offset: state.size - bomBytes,
-                          end: actual - bomBytes
-                        })
+                        const line = LineSlice.make(
+                          Struct.assign(decoded.success.line, {
+                            offset: state.size - bomBytes,
+                            end: actual - bomBytes
+                          })
+                        )
                         const envelope = { ...decoded.success, line }
                         consumed = line.end
                         yield* SubscriptionRef.set(latest, O.some(envelope))

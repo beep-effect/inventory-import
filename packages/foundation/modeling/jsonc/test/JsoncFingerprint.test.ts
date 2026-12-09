@@ -42,8 +42,11 @@ describe("JsoncFingerprint", () => {
       const error = JsoncCanonicalizeError.make({ code: "BigIntValue", path: "/n", detail: "d" })
       assert.isTrue(JsoncCanonicalizeError.is(error))
       assert.strictEqual(error.message, 'Canonical JSON serialization failed: BigIntValue at "/n" — d')
-      assert.deepStrictEqual({ ...JsoncTextHashOptions.make({}) }, { normalizeEol: false })
-      assert.deepStrictEqual({ ...JsoncCanonicalizeOptions.make({}) }, { omitUndefinedMembers: false })
+      assert.deepStrictEqual(JsoncTextHashOptions.make({}), JsoncTextHashOptions.make({ normalizeEol: false }))
+      assert.deepStrictEqual(
+        JsoncCanonicalizeOptions.make({}),
+        JsoncCanonicalizeOptions.make({ omitUndefinedMembers: false })
+      )
       assertSuccess(S.decodeResult(JsoncCanonicalizeOptions)({}), JsoncCanonicalizeOptions.make({}))
     })
   })

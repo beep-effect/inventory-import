@@ -2,6 +2,7 @@ import { assert, describe, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
 import {
   ComparatorParts,
@@ -123,8 +124,8 @@ describe("structural order schemas", () => {
       assert.deepStrictEqual(bound, comparator)
       const value1 = yield* S.encodeEffect(ComparatorParts)(bound)
       assert.deepStrictEqual(value1, comparator)
-      assert.strictEqual(S.is(VersionParts)({ ...parts, minor: null }), false)
-      assert.strictEqual(S.is(ComparatorParts)({ ...comparator, operator: "~" }), false)
+      assert.strictEqual(S.is(VersionParts)(Struct.assign(parts, { minor: null })), false)
+      assert.strictEqual(S.is(ComparatorParts)(Struct.assign(comparator, { operator: "~" })), false)
     })
   )
 

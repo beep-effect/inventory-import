@@ -15,7 +15,7 @@ import * as Struct from "effect/Struct"
 import * as O from "@beep/utils/Option"
 
 import type { YamlPair } from "../../YamlNode.ts"
-import { YamlMap, YamlNode, YamlSeq } from "../../YamlNode.ts"
+import { CollectionStyle, YamlMap, YamlNode, YamlSeq } from "../../YamlNode.ts"
 import { childrenOf, hasWidth } from "../cst.ts"
 import { CstNode } from "../cst.ts"
 import { CstNodeType } from "../cst.ts"
@@ -572,7 +572,8 @@ const pushExplicitKeyMarker: {
 const closeEmptyFlowValue = (scan: FlattenScan): void => {
   const index = lastNonCommentIndex(scan.items)
   const last = scan.items[index]
-  if (SemanticItem.guards["value-sep"](last)) scan.items[index] = SemanticValueSep.make({ ...last, closed: true })
+  if (SemanticItem.guards["value-sep"](last))
+    scan.items[index] = SemanticValueSep.make(Struct.assign(last, { closed: true }))
 }
 
 const flattenComma: {
@@ -970,14 +971,12 @@ const composeImplicitPairSegment: {
   const segFirst = content[0]
   if (P.isUndefined(firstPair) || P.isUndefined(segFirst)) return
   const fields = takePendingFields(attr, segFirst.offset)
-  const map = YamlMap.make({
-    items: pairs,
-    style: "flow",
-    offset: firstPair.key.offset,
-    length: 0,
-    ...fields,
-    ...O.getSomesStruct({ comment: O.fromUndefinedOr(segTrailing) })
-  })
+  const map = YamlMap.make(
+    Struct.assign(
+      { items: pairs, style: CollectionStyle.Enum.flow, offset: firstPair.key.offset, length: 0 },
+      Struct.assign(fields, O.getSomesStruct({ comment: O.fromUndefinedOr(segTrailing) }))
+    )
+  )
   pushFlowSeqItem(attr, map, map.offset + map.length)
 })
 

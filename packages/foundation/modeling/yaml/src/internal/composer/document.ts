@@ -1246,7 +1246,10 @@ export const composeFirstDocumentCounted: {
       }
     }
     return {
-      document: decorateDocumentSourceMultiline({ ...result, errors: [...result.errors, ...laterHandleErrors] }, text),
+      document: decorateDocumentSourceMultiline(
+        RawYamlDocument.make(Struct.assign(result, { errors: A.appendAll(result.errors, laterHandleErrors) })),
+        text
+      ),
       documentCount: cstNodes.length
     }
   }

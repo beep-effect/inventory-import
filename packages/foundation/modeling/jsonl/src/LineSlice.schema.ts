@@ -5,6 +5,7 @@
 
 import { dual } from "effect/Function"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
 import { $I } from "./internal/identity.ts"
 
@@ -172,7 +173,7 @@ export class LineSlice extends S.Opaque<LineSlice, { readonly brand: unique symb
      */
     (offset: number): (line: LineSlice) => LineSlice
   } = dual(2, (line: LineSlice, offset: number): LineSlice =>
-    LineSlice.make({ ...line, offset: line.offset + offset, end: line.end + offset })
+    LineSlice.make(Struct.assign(line, { offset: line.offset + offset, end: line.end + offset }))
   )
 }
 export declare namespace LineSlice {

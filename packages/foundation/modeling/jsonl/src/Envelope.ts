@@ -15,6 +15,7 @@ import * as S from "effect/Schema"
 import * as SchemaAST from "effect/SchemaAST"
 import type * as SchemaIssue from "effect/SchemaIssue"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as Tuple from "effect/Tuple"
 
 import { UnknownValue } from "@beep/schema/Wire"
@@ -205,7 +206,7 @@ const completeResult: {
       )
     }
     const codec: R[number]["envelope"] = found.value.envelope
-    return S.decodeResult(codec)({ ...frame, line }).pipe(
+    return S.decodeResult(codec)(Struct.assign(frame, { line })).pipe(
       Result.mapError((error) =>
         InvalidData.make({ line, event: O.some(frame.event), error: payloadError(error, found.value.data, frame.data) })
       )
@@ -220,7 +221,7 @@ const frameResult = (
     Result.flatMap(({ value }) =>
       decodeFrame(value).pipe(Result.mapError((error) => InvalidData.make({ line, event: O.none(), error })))
     ),
-    Result.map((frame) => ({ ...frame, line }))
+    Result.map((frame) => Struct.assign(frame, { line }))
   )
 
 const decodeResult: {

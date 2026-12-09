@@ -12,6 +12,8 @@ import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
+import * as Tuple from "effect/Tuple"
 import * as Digest from "effect/crypto/Digest"
 
 import { IRI } from "@beep/iri/Iri"
@@ -264,10 +266,11 @@ describe("ContentHash laws: RFC 8785 sorts object keys only, so set order rests 
     })
 
     it("L0-2 a golden that records another hash is refused", () => {
-      const stale = definePreimage({
-        ...ProbePreimage,
-        golden: { ...ProbePreimage.golden, hash: ActivityPreimage.golden.hash }
-      })
+      const stale = definePreimage(
+        Struct.assign(ProbePreimage, {
+          golden: { ...ProbePreimage.golden, hash: ActivityPreimage.golden.hash }
+        })
+      )
       assertFailure(
         stale.verifyGoldenResult(sha256),
         PreimageGoldenMismatch.make({
@@ -285,10 +288,11 @@ describe("ContentHash laws: RFC 8785 sorts object keys only, so set order rests 
         ["x", "x", "y"]
       ] as const
       A.forEach(recordedTags, (tags) => {
-        const loose = definePreimage({
-          ...ProbePreimage,
-          golden: { ...ProbePreimage.golden, preimage: [{ ...canonical, tags }] }
-        })
+        const loose = definePreimage(
+          Struct.assign(ProbePreimage, {
+            golden: { ...ProbePreimage.golden, preimage: Tuple.make({ ...canonical, tags }) }
+          })
+        )
         const expected = PreimageGoldenNotCanonical.make({
           domainTag: ProbeDomainTag,
           recorded: Result.getOrThrow(JsoncFingerprint.canonicalizeResult(loose.golden.preimage)),
@@ -301,13 +305,14 @@ describe("ContentHash laws: RFC 8785 sorts object keys only, so set order rests 
 
   it.layer(Digest.layerWebCrypto)("a non-canonical golden through the Digest service", (it) => {
     it.effect("L0-2 the Digest-service golden check refuses an unsorted recorded set", () =>
-      definePreimage({
-        ...ProbePreimage,
-        golden: {
-          ...ProbePreimage.golden,
-          preimage: [{ ...ProbePreimage.golden.preimage[0], tags: ["y", "x"] }]
-        }
-      })
+      definePreimage(
+        Struct.assign(ProbePreimage, {
+          golden: {
+            ...ProbePreimage.golden,
+            preimage: Tuple.make({ ...ProbePreimage.golden.preimage[0], tags: ["y", "x"] })
+          }
+        })
+      )
         .verifyGolden()
         .pipe(
           Effect.flip,

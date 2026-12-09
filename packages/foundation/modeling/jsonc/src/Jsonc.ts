@@ -28,6 +28,7 @@ import * as S from "effect/Schema"
 import * as SchemaIssue from "effect/SchemaIssue"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils"
@@ -517,7 +518,7 @@ const toDetails: {
   (errors: ReadonlyArray<RawParseError>): (text: string) => ReadonlyArray<JsoncParseErrorDetail>
 } = dual(2, (text: string, errors: ReadonlyArray<RawParseError>): ReadonlyArray<JsoncParseErrorDetail> => {
   const position = Text.lineCharacterIndex(text, lineGrammarCountingLsAndPsLikeTheScanner)
-  return A.map(errors, (e) => JsoncParseErrorDetail.make({ ...e, ...position(e.offset) }))
+  return A.map(errors, (e) => JsoncParseErrorDetail.make(Struct.assign(e, position(e.offset))))
 })
 
 const aggregate: {

@@ -4,9 +4,11 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
 import { composeFirstDocument } from "../../src/internal/composer/document.ts"
 import { ParseOptionsInput, StringifyOptionsInput } from "../../src/internal/options.ts"
+import { RawYamlDocument } from "../../src/internal/rawDocument.ts"
 import {
   StringifyDepthExceeded,
   StringifyFailure,
@@ -116,7 +118,10 @@ describe("stringifier property floor", () => {
           assert.deepStrictEqual(stripNodeComments(stripped, 0), stripped)
           assert.deepStrictEqual(stripped.toValue(), doc.contents.toValue())
           assert.strictEqual(
-            stringifyDocument({ ...doc, contents: stripped }, StringifyOptionsInput.make({})),
+            stringifyDocument(
+              RawYamlDocument.make(Struct.assign(doc, { contents: stripped })),
+              StringifyOptionsInput.make({})
+            ),
             `key: '${value}'\n`
           )
         }

@@ -24,6 +24,7 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { defect } from "@beep/utils/Defect"
 
@@ -420,7 +421,7 @@ const accumulateVote: {
   MutableHashMap.set(
     votes,
     key,
-    O.isSome(seen) ? StyleVoteTally.make({ ...seen.value, count: seen.value.count + tally.count }) : tally
+    O.isSome(seen) ? StyleVoteTally.make(Struct.assign(seen.value, { count: seen.value.count + tally.count })) : tally
   )
 })
 
@@ -1023,7 +1024,9 @@ const runRule: {
   const options = P.isObjectOrArray(entry) ? entry : undefined
   for (const diagnostic of rule.check(ctx, options)) {
     out.push(
-      alwaysOn || diagnostic.severity === severity ? diagnostic : YamlLintDiagnostic.make({ ...diagnostic, severity })
+      alwaysOn || diagnostic.severity === severity
+        ? diagnostic
+        : YamlLintDiagnostic.make(Struct.assign(diagnostic, { severity }))
     )
   }
 })

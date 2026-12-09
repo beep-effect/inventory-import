@@ -1,11 +1,12 @@
 import { assert, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as Struct from "effect/Struct"
 
 import { YamlDocument } from "@beep/yaml/YamlDocument"
 import { YamlLint, YamlLintConfig } from "@beep/yaml/YamlLint"
-import type { LintContext, YamlLintDiagnostic } from "@beep/yaml/YamlLintRule"
-import { YamlRule } from "@beep/yaml/YamlLintRule"
+import type { YamlLintDiagnostic } from "@beep/yaml/YamlLintRule"
+import { LintContext, YamlRule } from "@beep/yaml/YamlLintRule"
 import { YamlScalar } from "@beep/yaml/YamlNode"
 
 import { eofNewline } from "../../../src/internal/rules/eofNewline.ts"
@@ -20,7 +21,7 @@ const direct: {
       YamlRule.make({
         id: eofNewline.id,
         check: dual(2, (ctx: LintContext, _options: unknown): Iterable<YamlLintDiagnostic> =>
-          eofNewline.check(omitLines ? { ...ctx, lines: [] } : ctx, options)
+          eofNewline.check(omitLines ? LintContext.make(Struct.assign(ctx, { lines: [] })) : ctx, options)
         )
       })
     ],
@@ -44,19 +45,21 @@ it.effect("retains the newline fix when recovered scalar text has no nonblank va
           id: eofNewline.id,
           check: dual(2, (ctx: LintContext, _options: unknown): Iterable<YamlLintDiagnostic> =>
             eofNewline.check(
-              {
-                ...ctx,
-                document: YamlDocument.make({
-                  ...ctx.document,
-                  contents: YamlScalar.make({
-                    value: "\n",
-                    style: "block-literal",
-                    chomp: "keep",
-                    offset: 0,
-                    length: text.length
-                  })
+              LintContext.make(
+                Struct.assign(ctx, {
+                  document: YamlDocument.make(
+                    Struct.assign(ctx.document, {
+                      contents: YamlScalar.make({
+                        value: "\n",
+                        style: "block-literal",
+                        chomp: "keep",
+                        offset: 0,
+                        length: text.length
+                      })
+                    })
+                  )
                 })
-              },
+              ),
               {}
             )
           )

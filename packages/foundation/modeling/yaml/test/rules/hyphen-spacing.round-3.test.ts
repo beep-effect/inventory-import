@@ -4,6 +4,7 @@ import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as P from "effect/Predicate"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { Yaml } from "@beep/yaml/Yaml"
 import { YamlLint, YamlLintConfig } from "@beep/yaml/YamlLint"
@@ -109,7 +110,7 @@ describe("hyphen relocation safety", () => {
                   return Reflect.get(target, key, receiver)
                 }
               })
-              return hyphenSpacing.check({ ...ctx, tokens: tokenReadCounter }, {})
+              return hyphenSpacing.check(Struct.assign(ctx, { tokens: tokenReadCounter }), {})
             })
           })
         ],

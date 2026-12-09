@@ -22,6 +22,7 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import {
   Jsonc,
@@ -61,10 +62,9 @@ describe("Jsonc", () => {
     const raw = parseValueRaw(text, ParseFlags.make({})).errors
     assert.isAbove(raw.length, 2000)
     const expected = A.map(raw, (error) =>
-      JsoncParseErrorDetail.make({
-        ...error,
-        ...Text.lineCharacterAt(text, error.offset, { unicodeSeparators: true })
-      })
+      JsoncParseErrorDetail.make(
+        Struct.assign(error, Text.lineCharacterAt(text, error.offset, { unicodeSeparators: true }))
+      )
     )
     assert.deepStrictEqual(failure(Jsonc.parseResult(text)).errors, expected)
     assert.deepStrictEqual(failure(Jsonc.parseTreeResult(text)).errors, expected)
@@ -73,8 +73,8 @@ describe("Jsonc", () => {
   describe("schemas", () => {
     it("JsoncParseOptions defaults to the JSONC convention", () => {
       assert.deepStrictEqual(
-        { ...JsoncParseOptions.make({}) },
-        { disallowComments: false, allowTrailingComma: true, allowEmptyContent: false }
+        JsoncParseOptions.make({}),
+        JsoncParseOptions.make({ disallowComments: false, allowTrailingComma: true, allowEmptyContent: false })
       )
       assert.strictEqual(
         Result.getOrThrow(S.decodeResult(JsoncParseOptions)({ disallowComments: true })).allowTrailingComma,
@@ -83,7 +83,10 @@ describe("Jsonc", () => {
     })
 
     it("JsoncStringifyOptions defaults to a two-space indent", () => {
-      assert.deepStrictEqual({ ...JsoncStringifyOptions.make({}) }, { tabSize: 2, insertSpaces: true })
+      assert.deepStrictEqual(
+        JsoncStringifyOptions.make({}),
+        JsoncStringifyOptions.make({ tabSize: 2, insertSpaces: true })
+      )
     })
 
     it("the code kits guard their literals", () => {
@@ -101,9 +104,9 @@ describe("Jsonc", () => {
           line: value,
           character: value
         }
-        assert.deepStrictEqual({ ...JsoncParseErrorDetail.make(input) }, input)
+        assert.deepStrictEqual(Struct.assign({}, JsoncParseErrorDetail.make(input)), input)
         assertSuccess(
-          Result.map(S.decodeResult(JsoncParseErrorDetail)(input), (decoded) => ({ ...decoded })),
+          Result.map(S.decodeResult(JsoncParseErrorDetail)(input), (decoded) => Struct.assign({}, decoded)),
           input
         )
       }
