@@ -29,6 +29,7 @@ import {
 import { packingCeiling, partitions } from "../src/commands/Check/CiPartitions.data.ts"
 import {
   MAIN_BASE,
+  firstStage,
   jobOf,
   jobsFor,
   lawsHeldBy,
@@ -387,6 +388,28 @@ describe("the plan of a run", () => {
         Str.Order
       )
     ).toEqual(A.sort(matrixIds, Str.Order))
+  })
+})
+
+describe("the first stage of a plan", () => {
+  const rootLaws = ["laws-ledgers", "laws-scratch", "laws-heavy", "laws-root"]
+
+  it("is the law partitions of each half the plan allocates, for a documents change and a code change alike", () => {
+    for (const files of [["docs/ci.md"], ["packages/tooling/tool/cli/src/commands/Ci/Census.task.ts"]]) {
+      const plan = planFor({ event: "pull_request", change: changeOf(files), table: partitions })
+      expect(firstStage({ plan, table: partitions, shard: "Root" })).toEqual(rootLaws)
+      expect(firstStage({ plan, table: partitions, shard: "Documentation" })).toEqual(["laws-documentation"])
+    }
+  })
+
+  it("leaves out a law partition the plan does not allocate, and holds no other partition", () => {
+    const whole = planFor({ event: "merge_group", change: changeOf(["docs/ci.md"]), table: partitions })
+    const plan = CiPlan.make({
+      event: whole.event,
+      allocated: A.filter(whole.allocated, (entry) => entry.partition !== "laws-scratch"),
+      leftOut: whole.leftOut
+    })
+    expect(firstStage({ plan, table: partitions, shard: "Root" })).toEqual(["laws-ledgers", "laws-heavy", "laws-root"])
   })
 })
 
