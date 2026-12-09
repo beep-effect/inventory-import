@@ -91,7 +91,7 @@ export const sideBySide = Effect.fn("CheckLedgerLaws.sideBySide")(function* <Ite
   readonly items: ReadonlyArray<Item>
   readonly width: number
   readonly run: (item: Item) => Effect.Effect<Answer, never, R>
-}) {
+}): Effect.fn.Return<Array<Answer>, never, R> {
   const done = yield* Effect.forEach(input.items, () => Deferred.make<ReadonlyArray<Line>>(), { concurrency: 1 })
   const runAll = Effect.forEach(
     A.zip(input.items, done),
@@ -151,15 +151,27 @@ export const runLine = (verdicts: ReadonlyArray<LawVerdict>): Line => {
       )
 }
 
+/** One law run through its own command, as the entry runs `laws <name>`. A law is never asked its version. */
+const runLaw = (law: LedgerLaw) => Command.runWith(lawsTree, { version: "0.0.0" })(["laws", law])
+
+/**
+ * The services a law is run with: what `bun run beep laws` is given.
+ *
+ * @category services
+ */
+export type LawServices = Effect.Services<ReturnType<typeof runLaw>>
+
 /**
  * Runs one law through its own command on this thread, holding what it prints, and answers its `LawRun`: what a worker
  * thread (`LedgerLaws.main.ts`) answers the run. What it could not do is said as the entry says it, among its lines.
  *
  * @category programs
  */
-export const heldLawRun = Effect.fn("CheckLedgerLaws.heldLawRun")(function* (law: LedgerLaw) {
+export const heldLawRun = Effect.fn("CheckLedgerLaws.heldLawRun")(function* (
+  law: LedgerLaw
+): Effect.fn.Return<LawRun, never, LawServices> {
   const held: Array<Line> = []
-  const [took, exit] = yield* Command.runWith(lawsTree, { version: "0.0.0" })(["laws", law]).pipe(
+  const [took, exit] = yield* runLaw(law).pipe(
     Effect.exit,
     Effect.tap((exit) => (Exit.isFailure(exit) ? sayEnding(exit.cause) : Effect.void)),
     Effect.timed,
