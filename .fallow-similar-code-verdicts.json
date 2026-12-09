@@ -15979,7 +15979,7 @@
     {
       "candidate_id": "similar-code:candidate:v1:97f00c27f802ad52d18142f2501478c59822134e39fd9c1838e323851d617027",
       "review_key": "similar-code:review:v1:13fd143b6f7930e3cc6f2802246a71d6453665787abee686611c98ac9e223a07",
-      "candidate_worthy": false,
+      "candidate_worthy": true,
       "behaviorally_equivalent": true,
       "refactor_safe": false,
       "outcome": "intentional-duplication",
