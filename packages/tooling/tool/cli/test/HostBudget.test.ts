@@ -976,7 +976,7 @@ describe("the check runner's widths", () => {
               vi.stubEnv("VITEST_MAX_WORKERS", "")
             }),
             () =>
-              checkLaws({ args: [], shard: "all" }).pipe(
+              checkLaws({ args: [], shard: "all", parts: [] }).pipe(
                 Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromUnknown({})),
                 Effect.provideService(
                   HostBudget,
@@ -1037,8 +1037,8 @@ layer(here)("CI's check", (it) => {
         A.flatMap(R.values(jobs), (job) => job.steps ?? []),
         (step) => O.exists(O.fromUndefinedOr(step.run), (run) => /beep check (packages|laws)\b/.test(run))
       )
-      // The two halves of the package checks and the two of the laws, each a step of its own.
-      expect(runs.length).toBe(4)
+      // The four parts of the package checks and the two of the laws, each a step of its own.
+      expect(runs.length).toBe(6)
       // A host whose every source says something else: CI's own words and variables still win.
       const host = HostReadings.make({
         turboVariable: O.some("9"),

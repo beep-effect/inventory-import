@@ -13,7 +13,7 @@ import * as Str from "effect/String"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../internal/identity.ts"
-import { ProfilePackage, alwaysRunMatch, alwaysRunWhy, ownerOf, reachedFrom } from "./CheckProfile.schema.ts"
+import { ProfilePackage, alwaysRunMatch, alwaysRunWhy, lockfile, ownerOf, reachedFrom } from "./CheckProfile.schema.ts"
 
 /**
  * A change and the job it may select
@@ -245,20 +245,27 @@ export const affectsVerdict = (input: AffectsInput): AffectsVerdict => {
         })
       ],
       onNone: () =>
-        ownerOf(input.packages)(file).pipe(
-          O.filter((pkg) => A.contains(reached, pkg.name)),
-          O.match({
-            onNone: () => [],
-            onSome: (pkg) => [
+        file === lockfile
+          ? [
               AffectsMatch.make({
                 file,
-                why: A.contains(input.subjects, pkg.name)
-                  ? `${pkg.name}, a subject`
-                  : `${pkg.name}, which a subject depends on`
+                why: `every install reads ${lockfile}, and this command does not read what it reaches`
               })
             ]
-          })
-        )
+          : ownerOf(input.packages)(file).pipe(
+              O.filter((pkg) => A.contains(reached, pkg.name)),
+              O.match({
+                onNone: () => [],
+                onSome: (pkg) => [
+                  AffectsMatch.make({
+                    file,
+                    why: A.contains(input.subjects, pkg.name)
+                      ? `${pkg.name}, a subject`
+                      : `${pkg.name}, which a subject depends on`
+                  })
+                ]
+              })
+            )
     })
   )
   const changed = input.changedFiles.length

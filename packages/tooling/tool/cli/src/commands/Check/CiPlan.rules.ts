@@ -10,12 +10,14 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Result from "effect/Result"
 
+import { isDocLedgerTask } from "../../Turbo.schema.ts"
 import type { ChangeRead } from "./CheckProfile.schema.ts"
 import { ChangeKind, profileOfRead, skipsWork } from "./CheckProfile.schema.ts"
-import type { Partition, PartitionId, PlanEvent, RequiredName } from "./CiPartition.schema.ts"
+import type { LawsShard, Partition, PartitionId, PlanEvent, RequiredName } from "./CiPartition.schema.ts"
 import {
   Allocation,
   CiPlan,
+  LawSelection,
   LeftOut,
   LeftOutReason,
   MatrixJob,
@@ -386,3 +388,43 @@ export const documentsOnlyFor = (input: { readonly plan: CiPlan; readonly partit
     input.plan.leftOut,
     (entry) => entry.partition === input.partition && LeftOutReason.guards.DocumentsOnly(entry.reason)
   )
+
+/** The laws the partitions of one half name, but the one partition given. */
+const namedLaws = (input: {
+  readonly table: ReadonlyArray<Partition>
+  readonly shard: LawsShard
+  readonly except: PartitionId
+}): ReadonlyArray<string> =>
+  A.flatMap(input.table, (partition) =>
+    PartitionWork.guards.Laws(partition.work) &&
+    partition.work.shard === input.shard &&
+    partition.id !== input.except &&
+    LawSelection.guards.Named(partition.work.laws)
+      ? partition.work.laws.laws
+      : A.empty<string>()
+  )
+
+/**
+ * The laws a partition runs, among the laws turbo runs for the check (`lawTasks`): none where its work is not laws;
+ * the laws of its half it names; or, where it takes the rest, every law of its half no other partition of the table
+ * names. A name that is not a law of its half is passed over here and refused by the partition table's law.
+ *
+ * @category getters
+ */
+export const lawsHeldBy = (input: {
+  readonly table: ReadonlyArray<Partition>
+  readonly laws: ReadonlyArray<string>
+  readonly partition: Partition
+}): ReadonlyArray<string> => {
+  const { table, laws, partition } = input
+  if (!PartitionWork.guards.Laws(partition.work)) return A.empty<string>()
+  const shard = partition.work.shard
+  const ofHalf = A.filter(laws, (law) => isDocLedgerTask(law) === (shard === "Documentation"))
+  return LawSelection.match({
+    Named: ({ laws: names }): ReadonlyArray<string> => A.filter(ofHalf, (law) => A.contains(names, law)),
+    Rest: (): ReadonlyArray<string> => {
+      const named = namedLaws({ table, shard, except: partition.id })
+      return A.filter(ofHalf, (law) => !A.contains(named, law))
+    }
+  })(partition.work.laws)
+}

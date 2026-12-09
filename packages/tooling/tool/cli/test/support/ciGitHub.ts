@@ -54,7 +54,6 @@ export const ciGitHubStandIn = (input: {
       onSome: (keep) => (asked: Asked) => keep(said.line(asked))
     })
   const passingPushHeads: CiGitHubShape["passingPushHeads"] = answer("passingPushHeads")(dies("passingPushHeads"))
-  const greenNightHead: CiGitHubShape["greenNightHead"] = answer("greenNightHead")(dies("greenNightHead"))
   const pullRequestLabels: CiGitHubShape["pullRequestLabels"] = answer("pullRequestLabels")(dies("pullRequestLabels"))
   const comments: CiGitHubShape["comments"] = answer("comments")(dies("comments"))
   const editComment: CiGitHubShape["editComment"] = answer("editComment")(
@@ -81,7 +80,6 @@ export const ciGitHubStandIn = (input: {
   const coreQuota: CiGitHubShape["coreQuota"] = answer("coreQuota")(Effect.succeed(plentyLeft))
   return {
     passingPushHeads,
-    greenNightHead,
     pullRequestLabels,
     comments,
     editComment,
@@ -178,4 +176,18 @@ export const pullOf = (fields: {
     files: O.some(files)
   })
   return pullRequestRead({ node, paths })
+}
+
+/**
+ * A merged pull request on `topic-<number>`, opened at midnight on the first of December and merged at `merged` (noon
+ * that day unless the test says otherwise), with the paths given, all of them read unless the test gives a count.
+ */
+export const mergedPullOf = (fields: {
+  readonly number: number
+  readonly paths: ReadonlyArray<string>
+  readonly merged?: string
+  readonly fileCount?: number
+}): PullRequestRead => {
+  const merged = O.getOrElse(O.fromUndefinedOr(fields.merged), () => "2026-12-01T12:00:00Z")
+  return pullOf({ ...fields, branch: `topic-${fields.number}`, opened: "2026-12-01T00:00:00Z", closed: merged, merged })
 }

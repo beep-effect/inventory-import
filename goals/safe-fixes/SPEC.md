@@ -2,7 +2,7 @@
 type: Goal
 title: "safe-fixes"
 description: One edit hook in place of four that parses a file once and applies the safe syntax fixes, a shared applier for span edits, seven new fixes with the sweeps that empty their ledgers, and lint:fix running every safe fix.
-status: active
+status: done
 from: explorations/codemods
 ---
 
@@ -62,11 +62,11 @@ to what any law refuses.
   ([the guard shape](../../explorations/codemods/decisions/2026-12-05-the-guard-shape-of-test-asserts-is-fixed-with-the-none-shapes.md)), the Info of `reporting`, the spelling of
   `hazards`, the comment form of `module-headers`.
 - [x] `bun run lint:fix` applies every safe fix to the changed files, and with `--full` to every file.
-- [ ] The ledgers of `option-identity` and `test-bodies` are empty on `main`, each by a pull request labelled
+- [x] The ledgers of `option-identity` and `test-bodies` are empty on `main`, each by a pull request labelled
   `sweep`, `option-identity` no longer reading the vendored components
   ([the decision](../../explorations/codemods/decisions/2026-12-05-option-identity-leaves-the-vendored-components.md)); the other new fixes' ledgers hold only places their fix does not cover.
 - [x] The hook appends one line a call to one file in the git common dir
   ([where](../../explorations/codemods/decisions/2026-12-05-the-hooks-record-is-one-file-in-the-git-common-dir.md)) with each law's count of places fixed and refused, and
   no code or path ([the record](../../explorations/codemods/decisions/2026-12-05-the-hook-records-counts-in-a-local-file.md)).
 - [x] `docs/laws.md`, `docs/commands.md` and `docs/agents.md` say what the hook does and which laws repair.
-- [ ] `bun run beep goals done safe-fixes` prints `goals/safe-fixes: complete`.
+- [x] `bun run beep goals done safe-fixes` prints `goals/safe-fixes: complete`.

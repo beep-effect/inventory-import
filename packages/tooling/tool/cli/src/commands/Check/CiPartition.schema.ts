@@ -33,11 +33,18 @@ const jsonListOf = <Item extends S.Constraint>(item: Item) =>
 // literal-case: typed on the command line (`beep ci plan --verify <partition>`) and read in the workflow's matrix
 export const PartitionId = LiteralKit([
   "rest-longest",
+  "cli-tests-second",
   "rest-others",
+  "rest-docs",
+  "rest-app",
+  "laws-ledgers",
+  "laws-scratch",
+  "laws-heavy",
   "laws-root",
   "laws-documentation",
   "web",
   "slow-grid",
+  "slow-others",
   "slow-app-first",
   "two-reviewers",
   "prove",
@@ -65,11 +72,18 @@ export declare namespace PartitionId {
    */
   export type Encoded =
     | "rest-longest"
+    | "cli-tests-second"
     | "rest-others"
+    | "rest-docs"
+    | "rest-app"
+    | "laws-ledgers"
+    | "laws-scratch"
+    | "laws-heavy"
     | "laws-root"
     | "laws-documentation"
     | "web"
     | "slow-grid"
+    | "slow-others"
     | "slow-app-first"
     | "two-reviewers"
     | "prove"
@@ -236,8 +250,8 @@ export declare namespace SlowShard {
  *
  * **Details**
  *
- * `Ripgrep` installs ripgrep for the CLI's published search test; `StaticReference` installs Chromium, reads the docs
- * site's static reference and keeps its screenshots; `StartupCpu` records the site's startup CPU and never fails the
+ * `Ripgrep` installs ripgrep for the CLI's published search test; `StaticReference` reads the docs site's static
+ * reference in the runner's Chrome and keeps its screenshots; `StartupCpu` records the site's startup CPU and never fails the
  * job; `DataGrid` types on the data grid in Chrome; `JavaFromPin` sets up Java and the reasoner's jar from its pin and
  * keeps the jar.
  *
@@ -263,8 +277,9 @@ export declare namespace PartitionExtra {
  *
  * **Details**
  *
- * `Root` is `check laws --shard root`, with the scratchpad's install and, on a push, the bans' ledgers again against
- * the last passing push; `Documentation` is `check laws --shard documentation`, with the documentation ledgers again.
+ * `Root` is `check laws --shard root`, with the scratchpad's install, and on the partition `laws-root`, on a push, the
+ * bans' ledgers again against the last passing push; `Documentation` is `check laws --shard documentation`, with the
+ * documentation ledgers again.
  *
  * @category models
  */
@@ -281,6 +296,79 @@ export declare namespace LawsShard {
    * @category models
    */
   export type Encoded = "Root" | "Documentation"
+}
+
+const lawNames = S.Array(S.NonEmptyString).pipe(
+  S.annotateKey({ description: "The laws taken, each as turbo runs it (`@beep/repo-cli#promises:check`)" })
+)
+
+/**
+ * Which laws of its half a partition runs
+ *
+ * **Details**
+ *
+ * `Named` is the laws it lists, each as turbo runs it; `Rest` is every law of the half that no other partition of the
+ * table names, so a law added to the repository lands in it. A runner runs them with `check laws --part <id>`.
+ *
+ * @category models
+ */
+export const LawSelection = S.TaggedUnion({
+  Named: { laws: lawNames },
+  Rest: {}
+}).pipe($I.annotate("LawSelection", { description: "Which laws of its half a partition runs" }))
+
+export type LawSelection = typeof LawSelection.Type
+
+export declare namespace LawSelection {
+  /**
+   * Narrows `LawSelection` to records whose `_tag` is `"Named"`. Read the decoded payload from `laws`.
+   *
+   * @category models
+   */
+  export type Named = Extract<LawSelection, { readonly _tag: "Named" }>
+  /**
+   * The wire representation of the `Named` case of `LawSelection` is available as `Encoded`.
+   *
+   * @category models
+   */
+  export namespace Named {
+    /**
+     * The `Named` case of `LawSelection` in its serialized form, with `laws`.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "Named"
+      readonly laws: ReadonlyArray<string>
+    }
+  }
+  /**
+   * Narrows `LawSelection` to records whose `_tag` is `"Rest"`.
+   *
+   * @category models
+   */
+  export type Rest = Extract<LawSelection, { readonly _tag: "Rest" }>
+  /**
+   * The wire representation of the `Rest` case of `LawSelection` is available as `Encoded`.
+   *
+   * @category models
+   */
+  export namespace Rest {
+    /**
+     * The `Rest` case of `LawSelection` in its serialized form.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "Rest"
+    }
+  }
+  /**
+   * The encoded form accepted by the `LawSelection` schema.
+   *
+   * @category models
+   */
+  export type Encoded = Named.Encoded | Rest.Encoded
 }
 
 /**
@@ -322,8 +410,9 @@ const extras = S.Array(PartitionExtra).pipe(S.annotateKey({ description: "The st
  * **Details**
  *
  * `Packages` is `check packages`, the CI tier's package tasks, for the selected workspaces; `Turbo` is `turbo run`
- * of named tasks for the selected workspaces, with an optional `SLOW_SHARD`; `Laws` is one half of the root laws;
- * `Journeys` is browser journeys, one after another. Each carries the steps it runs beside its main one.
+ * of named tasks for the selected workspaces, with an optional `SLOW_SHARD`; `Laws` is the selected laws of one half
+ * of the root laws; `Journeys` is browser journeys, one after another. Each carries the steps it runs beside its main
+ * one.
  *
  * @category models
  */
@@ -337,7 +426,7 @@ export const PartitionWork = S.TaggedUnion({
     slowShard: S.OptionFromNullOr(SlowShard),
     extras
   },
-  Laws: { shard: LawsShard },
+  Laws: { shard: LawsShard, laws: LawSelection },
   Journeys: {
     journeys: S.Array(Journey).pipe(S.annotateKey({ description: "The journeys, in the order they run" }))
   }
@@ -395,7 +484,7 @@ export declare namespace PartitionWork {
     }
   }
   /**
-   * Narrows `PartitionWork` to records whose `_tag` is `"Laws"`. Read the decoded payload from `shard`.
+   * Narrows `PartitionWork` to records whose `_tag` is `"Laws"`. Read the decoded payload from `shard`, `laws`.
    *
    * @category models
    */
@@ -407,13 +496,14 @@ export declare namespace PartitionWork {
    */
   export namespace Laws {
     /**
-     * The `Laws` case of `PartitionWork` in its serialized form, with `shard`.
+     * The `Laws` case of `PartitionWork` in its serialized form, with `shard`, `laws`.
      *
      * @category models
      */
     export interface Encoded {
       readonly _tag: "Laws"
       readonly shard: LawsShard.Encoded
+      readonly laws: LawSelection.Encoded
     }
   }
   /**
@@ -452,11 +542,11 @@ export declare namespace PartitionWork {
  * **Details**
  *
  * `Full` sets nothing; `ShortWhileNoCache` sets `PROPERTY_RUNS=short` on a pull request while no turbo cache is
- * shared; `ShortOnPullRequest` sets it on every pull request.
+ * shared.
  *
  * @category models
  */
-export const PropertyRuns = LiteralKit(["Full", "ShortWhileNoCache", "ShortOnPullRequest"]).pipe(
+export const PropertyRuns = LiteralKit(["Full", "ShortWhileNoCache"]).pipe(
   $I.annotate("PropertyRuns", { description: "How many times a pull request runs the longest properties" })
 )
 
@@ -468,7 +558,7 @@ export declare namespace PropertyRuns {
    *
    * @category models
    */
-  export type Encoded = "Full" | "ShortWhileNoCache" | "ShortOnPullRequest"
+  export type Encoded = "Full" | "ShortWhileNoCache"
 }
 
 const width = (description: string) =>
@@ -962,7 +1052,7 @@ export declare namespace PartitionBin {
  *
  * **Details**
  *
- * `laws` runs the root laws' halves and alone may read the workflow runs; `parts` runs every other partition the
+ * `laws` runs the root laws' partitions and alone may read the workflow runs; `parts` runs every other partition the
  * required name "Check, test and build" waits for; `model` runs those "Proofs and search of the model" waits for;
  * `reason` runs the partitions no required name waits for. Partitions are packed onto runners within one job only, so
  * a job's result is never shared by two required names.

@@ -52,7 +52,7 @@ import { CensusPullsGitHub } from "../src/commands/Ci/CensusPulls.service.ts"
 import { pullsCensusIn } from "../src/commands/Ci/CensusPulls.task.ts"
 import type { CiGitHubShape } from "../src/commands/Ci/CiGitHub.service.ts"
 import { CiGitHub, RunsQuery } from "../src/commands/Ci/CiGitHub.service.ts"
-import { at, ciGitHubStandIn, jobOf, pullOf, runOf } from "./support/ciGitHub.ts"
+import { at, ciGitHubStandIn, jobOf, mergedPullOf, pullOf, runOf } from "./support/ciGitHub.ts"
 
 const secondsOf = (time: O.Option<Duration.Duration>): O.Option<number> => O.map(time, Duration.toSeconds)
 
@@ -173,6 +173,14 @@ describe("a run's pull request", () => {
     assertNone(pullRequestOf({ run, pulls: two }))
     expect(runClass({ run, pulls: two })).toBe("Unread")
     expect(runClass({ run, pulls: [pullOf({ number: 3, opened: "2026-12-01T11:00:00Z" })] })).toBe("Unread")
+  })
+
+  it("holds a merged pull request's runs up to the instant it merged, and none after", () => {
+    const pull = mergedPullOf({ number: 7, paths: ["src/a.ts"] })
+    const atMerge = runOf({ id: 2, made: "2026-12-01T12:00:00Z", branch: "topic-7" })
+    const after = runOf({ id: 3, made: "2026-12-01T12:00:01Z", branch: "topic-7" })
+    expect(O.map(pullRequestOf({ run: atMerge, pulls: [pull] }), (found) => found.number)).toEqual(O.some(7))
+    assertNone(pullRequestOf({ run: after, pulls: [pull] }))
   })
 })
 

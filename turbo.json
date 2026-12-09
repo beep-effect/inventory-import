@@ -423,6 +423,14 @@
     // Pwned). The service's answer is in no file, so a result is never replayed. `PROPERTY_RUNS` is named so it
     // reaches the task under strict `envMode`, as the slow tests' limits provide it (vitest.shared.ts).
     "test:live": { "dependsOn": ["transit"], "cache": false, "env": ["PROPERTY_RUNS"] },
+    // The second set of a package's fast tests, where one package's tests are cut in two by their files (its
+    // vitest.config.ts names both sets): the same task as `test` over the other set, with its own cache key.
+    "test:second": {
+      "dependsOn": ["transit", "encoded:write", "examples:write"],
+      "env": ["PROPERTY_RUNS"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/vitest.shared.ts"],
+      "outputs": []
+    },
     // The slow tests: workerd, a real D1 database and sign-in. Everything they read is in their package or one it
     // imports, so like the fast tests they are replayed until one of those changes. Their limits provide
     // `PROPERTY_RUNS` too (vitest.shared.ts), so it is in the hash, as it is in the fast tests'. `SLOW_SHARD` names the

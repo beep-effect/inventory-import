@@ -51,6 +51,7 @@ import { operatorActivity } from "@inventory/access-host/OperatorActivity.table"
 import { organization } from "@inventory/access-host/Organization.table"
 import { rateLimit } from "@inventory/access-host/RateLimit.table"
 import { session } from "@inventory/access-host/Session.table"
+import { subscription } from "@inventory/access-host/Subscription.table"
 import { user } from "@inventory/access-host/User.table"
 import { verification } from "@inventory/access-host/Verification.table"
 import { ActivityId, MemberId, OrganizationId, TraceId, UserId } from "@inventory/kernel/Ids"
@@ -90,6 +91,7 @@ const accessTables: ReadonlyArray<SQLiteTable> = [
   oauthAccessToken,
   oauthConsent,
   oauthClientAssertion,
+  subscription,
   deviceCode
 ]
 
@@ -250,7 +252,8 @@ const organizationRow = OrganizationRow.make({
   logo: O.none(),
   createdAt: DateTime.makeUnsafe(at),
   metadata: O.some('{"plan":"test"}'),
-  defaultLanguage: O.some(readerTags.mexicanSpanish)
+  defaultLanguage: O.some(readerTags.mexicanSpanish),
+  stripeCustomerId: O.none()
 })
 const userRow = UserRow.make({
   id: UserId.make("usr_round"),
@@ -266,7 +269,8 @@ const userRow = UserRow.make({
   role: O.none(),
   banned: O.none(),
   banReason: O.none(),
-  banExpires: O.none()
+  banExpires: O.none(),
+  stripeCustomerId: O.none()
 })
 const memberRow = MemberRow.make({
   id: MemberId.make("mem_round"),
