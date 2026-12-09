@@ -1,9 +1,9 @@
 {
   "packages/catalog/web/src/Activity/PastImports.component.tsx": 1,
   "packages/catalog/web/src/Import/ImportWords.rules.ts": 3,
-  "packages/catalog/web/src/Items/ItemsPage.screen.tsx": {
-    "places": 2,
-    "from": ["packages/catalog/web/src/ItemsPage.screen.tsx"]
+  "packages/catalog/web/src/Items/ItemsPage.rules.ts": {
+    "places": 1,
+    "from": ["packages/catalog/web/src/Items/ItemsPage.screen.tsx"]
   },
   "packages/catalog/web/src/Match/MatchStep.screen.tsx": 1,
   "packages/catalog/web/src/Reading/Csv.rules.ts": 2,
