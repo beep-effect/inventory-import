@@ -168,9 +168,6 @@ const root = {
   }),
   "apps/inventory/vite.config.ts": lines(["const screenPackages = {", "}"]),
   "apps/inventory/src/web/index.css": lines(['@import "tailwindcss";', '@source "./";']),
-  // The theme a web package's components.json names: the kit's, which this repository holds and the temporary one
-  // does not otherwise.
-  "packages/foundation/ui-system/ui/src/theme.css": "\n",
   // The package whose source exports perKey, where laws atom-builds lets Atom.family be called: this repository's is
   // @beep/browser (packages/foundation/browser/browser/src/PerKey.runtime.ts), which the temporary one does not hold,
   // so a stand-in at the same path declares it as that file does. The browser shell the test makes is named clipboard,
