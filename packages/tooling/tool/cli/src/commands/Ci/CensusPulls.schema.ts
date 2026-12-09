@@ -19,12 +19,10 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../../internal/identity.ts"
-import { CensusSpan, CiEvent } from "./Census.schema.ts"
+import { CensusSpan, CiEvent, count } from "./Census.schema.ts"
 import { RunsWithJobs } from "./CensusQuota.schema.ts"
 
 const repository = S.String.pipe(S.annotateKey({ description: "The repository, <owner>/<name>" }))
-
-const count = (description: string) => S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(S.annotateKey({ description }))
 
 /**
  * What a pull request's files make it: code, documents only, or not known

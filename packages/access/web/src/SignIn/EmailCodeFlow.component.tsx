@@ -36,6 +36,30 @@ export type EmailCodeCopy = {
  */
 export type EnteredCode = { readonly code: string; readonly form: HTMLFormElement }
 
+/**
+ * The submit of an email-code form: the address until a code was sent, then the code with its form.
+ *
+ * @category constructors
+ */
+export const submitEmailCode =
+  ({
+    awaitingCode,
+    onSend,
+    onCode
+  }: {
+    readonly awaitingCode: boolean
+    readonly onSend: (email: string) => void
+    readonly onCode: (entered: EnteredCode) => void
+  }): React.SubmitEventHandler<HTMLFormElement> =>
+  (event) => {
+    event.preventDefault()
+    const form = event.currentTarget
+    const value = new FormData(form).get(awaitingCode ? "code" : "email")
+    if (typeof value !== "string") return
+    if (awaitingCode) onCode({ code: value, form })
+    else onSend(value)
+  }
+
 type EmailCodeFlowProps = {
   readonly copy: EmailCodeCopy
   readonly awaitingCode: boolean
@@ -69,14 +93,7 @@ export function EmailCodeFlow({
   return (
     <form
       className={plain === true ? "grid gap-3" : "mt-5 grid gap-3 border-t pt-5"}
-      onSubmit={(event) => {
-        event.preventDefault()
-        const form = event.currentTarget
-        const value = new FormData(form).get(awaitingCode ? "code" : "email")
-        if (typeof value !== "string") return
-        if (awaitingCode) onCode({ code: value, form })
-        else onSend(value)
-      }}
+      onSubmit={submitEmailCode({ awaitingCode, onSend, onCode })}
     >
       {done ? (
         <p role="status" className="text-sm">
