@@ -1,15 +1,23 @@
-import { Collapsible as CollapsiblePrimitive } from "radix-ui"
+import {
+  Collapsible as CollapsiblePart,
+  CollapsiblePanel as CollapsiblePanelPart,
+  CollapsibleTrigger as CollapsibleTriggerPart
+} from "@ui-sdk/react/collapsible"
 
-function Collapsible({ ...props }: React.ComponentProps<typeof CollapsiblePrimitive.Root>) {
-  return <CollapsiblePrimitive.Root data-slot="collapsible" {...props} />
+// ui-sdk's Collapsible, passed through: each part writes its own `data-slot` and `data-open`/`data-closed`. A trigger
+// drawn as our Button (`render={<Button … />}`) carries Button's `data-slot="button"`. A panel that should animate
+// reads `--collapsible-panel-height`; none does today.
+
+function Collapsible({ ...props }: React.ComponentProps<typeof CollapsiblePart>) {
+  return <CollapsiblePart {...props} />
 }
 
-function CollapsibleTrigger({ ...props }: React.ComponentProps<typeof CollapsiblePrimitive.CollapsibleTrigger>) {
-  return <CollapsiblePrimitive.CollapsibleTrigger data-slot="collapsible-trigger" {...props} />
+function CollapsibleTrigger({ ...props }: React.ComponentProps<typeof CollapsibleTriggerPart>) {
+  return <CollapsibleTriggerPart {...props} />
 }
 
-function CollapsibleContent({ ...props }: React.ComponentProps<typeof CollapsiblePrimitive.CollapsibleContent>) {
-  return <CollapsiblePrimitive.CollapsibleContent data-slot="collapsible-content" {...props} />
+function CollapsiblePanel({ ...props }: React.ComponentProps<typeof CollapsiblePanelPart>) {
+  return <CollapsiblePanelPart {...props} />
 }
 
 export {
@@ -30,5 +38,5 @@ export {
    *
    * @category constructors
    */
-  CollapsibleContent
+  CollapsiblePanel
 }
