@@ -30,7 +30,9 @@ own `test/fixtures/**` (`packages/foundation/modeling/<name>/test/fixtures/**`),
 `csv-expected` and `xlsx-expected` entries that already keep expected outputs byte for byte. A later ported package
 with upstream fixtures gets its own entry the same way.
 
-Third-party conformance data stays byte for byte, so the tests read what upstream ships.
+Third-party conformance data stays byte for byte, so the tests read what upstream ships, but for one path: toml-test's
+`valid/spec-1.1.0/common-17` respells a Windows home-folder path for the private-paths law
+([its decision](2026-12-09-toml-fixture-path-respelled.md)).
 
 Benjamin delegated the decisions of 2026-12-09 to the orchestrator.
 
