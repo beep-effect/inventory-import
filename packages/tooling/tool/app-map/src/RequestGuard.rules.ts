@@ -117,6 +117,17 @@ const reachable = (ctx: RequestContext): boolean =>
 
 const allowedOrigin = (ctx: RequestContext): boolean => reachable(ctx) && A.contains(ctx.target.hosts, ctx.url.host)
 
+// Whether the person is still signing in and the request goes to one of these hosts.
+const whileSigningIn = ({
+  hosts,
+  req,
+  url
+}: {
+  readonly hosts: ReadonlyArray<string> | undefined
+  readonly req: Pick<GuardRequest, "signingIn">
+  readonly url: URL
+}) => req.signingIn === true && A.contains(hosts ?? [], url.host)
+
 /**
  * Whether a request reaches one of the target's sign-in hosts while the person is still signing in. Such a request
  * passes only as a read (`GET`, `HEAD` or `OPTIONS` with no body) or under one of the target's `SignIn` rules; every
@@ -177,10 +188,8 @@ export const signingInAt: {
    * ```
    */
   (target: Pick<Target, "capture">, req: Pick<GuardRequest, "signingIn">, url: URL): boolean
-} = dual(
-  3,
-  (target: Pick<Target, "capture">, req: Pick<GuardRequest, "signingIn">, url: URL): boolean =>
-    req.signingIn === true && A.contains(target.capture.session?.signInHosts ?? [], url.host)
+} = dual(3, (target: Pick<Target, "capture">, req: Pick<GuardRequest, "signingIn">, url: URL): boolean =>
+  whileSigningIn({ hosts: target.capture.session?.signInHosts, req, url })
 )
 
 /**
@@ -188,65 +197,39 @@ export const signingInAt: {
  * is an outside provider's (the person's own account elsewhere), never one of the target's: such a request passes with
  * any method and header, unrecorded, and after the landing check the host is refused like any other.
  *
+ * **Example** (An identity provider's page, before and after landing)
+ *
+ * ```ts
+ * import { identityHostAt } from "./RequestGuard.rules.ts"
+ *
+ * const target = {
+ *   capture: {
+ *     session: {
+ *       startUrl: "https://app.test/",
+ *       landingUrl: "https://app.test/home",
+ *       signedInSelector: "main",
+ *       landingSurface: "Home",
+ *       identityHosts: ["accounts.idp.test"]
+ *     },
+ *     denyRoutes: [],
+ *     denyDialogs: [],
+ *     maskFields: []
+ *   }
+ * }
+ * const url = new URL("https://accounts.idp.test/signin")
+ * identityHostAt({ target, req: { signingIn: true }, url })
+ * // => true
+ * identityHostAt({ target, req: { signingIn: false }, url })
+ * // => false
+ * ```
+ *
  * @category predicates
  */
-export const identityHostAt: {
-  /**
-   * Data-last: the request and its URL first, for a pipe over targets.
-   *
-   * **Example** (Checking an identity provider's page in a pipe)
-   *
-   * ```ts
-   * import { pipe } from "effect/Function"
-   * import { identityHostAt } from "./RequestGuard.rules.ts"
-   *
-   * const capture = {
-   *   session: {
-   *     startUrl: "https://app.test/",
-   *     landingUrl: "https://app.test/home",
-   *     signedInSelector: "main",
-   *     landingSurface: "Home",
-   *     identityHosts: ["accounts.idp.test"]
-   *   },
-   *   denyRoutes: [],
-   *   denyDialogs: [],
-   *   maskFields: []
-   * }
-   * pipe({ capture }, identityHostAt({ signingIn: true }, new URL("https://accounts.idp.test/signin")))
-   * // => true
-   * ```
-   */
-  (req: Pick<GuardRequest, "signingIn">, url: URL): (target: Pick<Target, "capture">) => boolean
-  /**
-   * Data-first: the target, the request and its URL.
-   *
-   * **Example** (Refusing an identity host after landing)
-   *
-   * ```ts
-   * import { identityHostAt } from "./RequestGuard.rules.ts"
-   *
-   * const capture = {
-   *   session: {
-   *     startUrl: "https://app.test/",
-   *     landingUrl: "https://app.test/home",
-   *     signedInSelector: "main",
-   *     landingSurface: "Home",
-   *     identityHosts: ["accounts.idp.test"]
-   *   },
-   *   denyRoutes: [],
-   *   denyDialogs: [],
-   *   maskFields: []
-   * }
-   * identityHostAt({ capture }, { signingIn: false }, new URL("https://accounts.idp.test/signin"))
-   * // => false
-   * ```
-   */
-  (target: Pick<Target, "capture">, req: Pick<GuardRequest, "signingIn">, url: URL): boolean
-} = dual(
-  3,
-  (target: Pick<Target, "capture">, req: Pick<GuardRequest, "signingIn">, url: URL): boolean =>
-    req.signingIn === true && A.contains(target.capture.session?.identityHosts ?? [], url.host)
-)
+export const identityHostAt = (input: {
+  readonly target: Pick<Target, "capture">
+  readonly req: Pick<GuardRequest, "signingIn">
+  readonly url: URL
+}): boolean => whileSigningIn({ hosts: input.target.capture.session?.identityHosts, req: input.req, url: input.url })
 
 const deniedPath = ({ target, url }: RequestContext): boolean =>
   /[%;\\]|\/\/|\.map(?:$|\/)/i.test(url.pathname) ||
@@ -465,7 +448,7 @@ const judgeIdentityHost = (ctx: RequestContext): Decision =>
   reachable(ctx) && !ctx.req.socket ? pass : refuse(offTargetReason)
 
 const decide = (ctx: RequestContext): Decision => {
-  if (identityHostAt(ctx.target, ctx.req, ctx.url)) return judgeIdentityHost(ctx)
+  if (identityHostAt(ctx)) return judgeIdentityHost(ctx)
   if (signingInAt(ctx.target, ctx.req, ctx.url)) return judgeSignInHost(ctx)
   if (!allowedOrigin(ctx)) return refuse(offTargetReason)
   if (deniedPath(ctx)) return refuse("Denied path")

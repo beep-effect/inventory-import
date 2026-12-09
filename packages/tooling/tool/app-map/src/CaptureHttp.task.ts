@@ -244,7 +244,7 @@ const captureRequest = Effect.fn("Map.captureHttpRequest")(function* ({
   if (url === null || unsupportedRouting({ request, url, method, signingIn }))
     return yield* Effect.fail("Unsupported HTTP routing")
   const pairs = A.map(R.toEntries(request.headers), ([name, value]) => ({ name, value }))
-  const identity = identityHostAt(target, { signingIn }, url)
+  const identity = identityHostAt({ target, req: { signingIn }, url })
   const picked = pickHeaders({ pairs, target, url, anyName: identity })
   if (O.isNone(picked)) return yield* Effect.fail("Unsupported HTTP routing or framing header")
   const headers = picked.value
@@ -421,7 +421,7 @@ type BusinessMatch = NonNullable<ReturnType<typeof businessRoute>>
 // A request to a sign-in or identity host while the person signs in is never a business write.
 const businessMatch = ({ target, req }: { readonly target: Target; readonly req: GuardRequest }) => {
   const at = URL.parse(req.url)
-  return at !== null && (signingInAt(target, req, at) || identityHostAt(target, req, at))
+  return at !== null && (signingInAt(target, req, at) || identityHostAt({ target, req, url: at }))
     ? undefined
     : businessRoute({ target, req })
 }

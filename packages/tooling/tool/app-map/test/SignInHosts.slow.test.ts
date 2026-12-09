@@ -376,30 +376,35 @@ layer(NodeServices.layer)("sign-in hosts", (it) => {
         stop: () => undefined
       })
       const page = yield* Effect.promise(() => context.newPage())
-      const send = (route: string, type: string, body: string) =>
+      // Each body is a plain literal, so it is written into the page's script as it is.
+      const send = (body: string) =>
         Effect.promise(() =>
           page.evaluate(
-            `fetch(${JSON.stringify(route)}, { method: "POST", headers: { "content-type": ${JSON.stringify(type)}, ` +
-              `"x-same-domain": "1" }, body: ${JSON.stringify(body)} }).then((reply) => reply.status, () => "refused")`
+            `fetch("/signin/challenge?hl=en", { method: "POST", headers: { ` +
+              `"content-type": "application/x-www-form-urlencoded", "x-same-domain": "1" }, body: "${body}" })` +
+              `.then((reply) => reply.status, () => "refused")`
           )
         )
-      const form = "application/x-www-form-urlencoded"
       signingIn = true
       yield* Effect.promise(() => page.goto(idp + "/signin"))
-      expect(yield* send("/signin/challenge?hl=en", form, "f.req=a&continue=x&continue=y")).toBe(200)
+      const whileSigningIn = yield* send("f.req=a&continue=x&continue=y")
+      expect(whileSigningIn).toBe(200)
       signingIn = false
-      expect(yield* send("/signin/challenge?hl=en", form, "f.req=b")).toBe("refused")
+      const afterLanding = yield* send("f.req=b")
+      expect(afterLanding).toBe("refused")
       yield* Effect.promise(() => page.goto(auth + "/me"))
       // The auth host is the target's: its own header names are the standard set, so the refresh sends none of its own.
       const refresh = (route: string) =>
         Effect.promise(() =>
           page.evaluate(
-            `fetch(${JSON.stringify(route)}, { method: "POST", headers: { "content-type": "${form}" }, body: "org=" })` +
-              `.then((reply) => reply.status, () => "refused")`
+            `fetch("${route}", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, ` +
+              `body: "org=" }).then((reply) => reply.status, () => "refused")`
           )
         )
-      expect(yield* refresh("/v1/tokens?v=2")).toBe(200)
-      expect(yield* refresh("/v1/tokens?w=2")).toBe("refused")
+      const listed = yield* refresh("/v1/tokens?v=2")
+      expect(listed).toBe(200)
+      const unlisted = yield* refresh("/v1/tokens?w=2")
+      expect(unlisted).toBe("refused")
       expect(A.filter(seen, (said) => !Str.includes(said, "favicon"))).toEqual([
         "idp GET /signin",
         "idp POST /signin/challenge?hl=en f.req=a&continue=x&continue=y 1",

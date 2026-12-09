@@ -15840,6 +15840,42 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "authorizeWrite holds every listed write while the browser is not recording (a Read call, and a SignIn call while the person signs in, excepted) and only then hands over; authorizeRecordWrite binds a business write to the prefix, the open journal entries and the records the session owns. A recording gate in front of the record check, not a second copy of it."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:e6736ff46b1a744c749d1ad0b5f3a1081f420c0c454e992c80f69a48d2f8a070",
+      "review_key": "similar-code:review:v1:383fce926849fe2603aaaed3a4c7ebf35e45ae8bdc43a3a98cff5f438a520271",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": true,
+      "refactor_safe": false,
+      "outcome": "intentional-duplication",
+      "rationale": "Each reads whether a browser context is in its own module's private register (the contexts the capture answers, the contexts a guard is being installed on). The two-line membership read is the same; sharing it would export one module's register to the other for no rule they share."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:e31ab1f5fbd523ab09c42e30fe61f09a8ee892305c7f8e0a6c9fc66cb0a87cff",
+      "review_key": "similar-code:review:v1:39ecc6e48a9f2e8a7e86fe8718aebcb12586edd22a95081943b981c13c73e00f",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "postEnvelope reads a GraphQL request's envelope: JSON, or bare query text, and no body is no envelope. readBody reads an HTTP rule's arguments: no body is an empty object, and a form body is read into pairs. Different types and a different answer for an empty body."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:744afb1bf472e923b553674f49de888486620ea601773fe0cbb650310925e59c",
+      "review_key": "similar-code:review:v1:ddced143cf68f7835630942b174dce31804f93ccd8b3e60097fee185bb35bb97",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "judgeHttp is the step before httpWrite: it refuses an ambiguous endpoint or a socket, passes a read and refuses an unsupported write, then calls httpWrite, which matches the listed rule and judges its body. One calls the other."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:847ac2b357b559bf438e33275a4d4ff3d1d762d204032fa75eb932c0fdfeca79",
+      "review_key": "similar-code:review:v1:49a0a8b60f7f0234f7d3cca26d052d716f676fb64107797e8c3e09735795acee",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "decide routes any request to its judge by where it goes (an identity host, a sign-in host, off the target, a denied path, an endpoint). signInHostAtOnce is one judge's first step: it settles a sign-in host's request before its type is read. Both are early returns over a request; they decide different things."
     }
   ]
 }
