@@ -73,7 +73,8 @@ Measured at `4ea81404b8e`, the thirty-six hold about 180,000 lines of source and
   - Nothing under `apps/model`, `apps/inventory/src/web` or a context's `web` or `contract` layer imports a
     capability or driver package of this goal.
   - Modeling packages (wave A) import no `node:` module and no package that does.
-  - A capability package may use Node.
+  - A capability package may use Node. One that does is never imported by Worker or browser code; the acceptance
+    grep checks it, not a law.
 - Each npm dependency the ports bring is pinned once in the root catalog and reached through `catalog:`, with
   `.syncpackrc.json` and `bun run version-sync` agreeing. At planning, the only npm dependencies of the
   thirty-six already in the catalog were `@noble/hashes`, `@effect/platform-node` and
@@ -125,6 +126,8 @@ In [the exploration's decisions](../../explorations/ideal-architecture/decisions
 - [Ported NLP code uses this repository's observability](../../explorations/ideal-architecture/decisions/2026-12-09-ported-nlp-uses-this-repositorys-observability.md)
 - [The goal is one pull request](../../explorations/ideal-architecture/decisions/2026-12-09-the-knowledge-substrate-goal-is-one-pull-request.md),
   chosen against the plan's seven
+- [A capability package may run anywhere; Node ones stay out of the Worker](../../explorations/ideal-architecture/decisions/2026-12-09-a-capability-package-may-run-anywhere-node-ones-stay-out-of-the-worker.md)
+- [The Worker boundary is an acceptance grep](../../explorations/ideal-architecture/decisions/2026-12-09-the-worker-boundary-for-ported-node-packages-is-an-acceptance-grep.md)
 
 Carried from modeling-ports, and binding here as there:
 

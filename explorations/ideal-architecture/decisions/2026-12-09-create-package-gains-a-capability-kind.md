@@ -27,7 +27,8 @@ design question for Benjamin.
 
 "Add --kind capability". `create-package` learns a `capability` foundation kind that makes
 `packages/foundation/capability/<name>`, named `@beep/<name>`. A capability package may use Node, unlike a modeling
-package, and nothing a Worker reaches may import it. The command change, its parity test and the Layout block in
+package, and nothing a Worker reaches may import one that does (narrowed the same day by
+[a capability package may run anywhere](2026-12-09-a-capability-package-may-run-anywhere-node-ones-stay-out-of-the-worker.md)). The command change, its parity test and the Layout block in
 `docs/architecture.md` are one step of the goal, done before any capability package is made.
 
 - Rejected: "Fold into existing kinds". Pure packages would go under modeling and Node ones under primitive. The
