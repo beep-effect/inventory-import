@@ -115,7 +115,7 @@ export const typedRuleFiles = Effect.fn("TypedRule.files")(function* <Finding>(i
 
 /**
  * The cases every typed law answers with beside its own: files git could not list, files oxlint was handed but did not
- * read, a profile loosened past the one rule, and a comment that turns the rule off.
+ * read, a profile loosened past the law's rules, and a comment that turns a rule off.
  *
  * @category constructors
  */
@@ -126,7 +126,7 @@ export const typedRuleCases = () => ({
     read: S.Int.pipe(S.annotateKey({ description: "How many of them oxlint read" }))
   },
   Loosened: {
-    why: S.String.pipe(S.annotateKey({ description: "Where the profile is not the one rule as an error" }))
+    why: S.String.pipe(S.annotateKey({ description: "Where the profile is not the law's rules as errors" }))
   },
   Silenced: silencedCase()
 })
@@ -241,4 +241,48 @@ export const typedRuleSilencings = Effect.fn("TypedRule.silencings")(function* (
   readonly silences: (rules: ReadonlyArray<string>) => boolean
 }): Effect.fn.Return<ReadonlyArray<TypedRuleSilencing>, RepoError, Repo> {
   return yield* silencingsIn({ files: input.files, silences: input.silences, silenced: identity })
+})
+
+/**
+ * What a typed law reads of its files: oxlint's report, the comments that turn a rule off, and how many files oxlint
+ * passed over, none when it read them all.
+ *
+ * @category models
+ */
+export interface TypedRuleRead {
+  /** What oxlint found and how many files it read. */
+  readonly report: TypedRuleReport
+  /** Each comment in the files that turns a rule off. */
+  readonly comments: ReadonlyArray<TypedRuleSilencing>
+  /** How many files were handed to oxlint and how many it read, when it read fewer. */
+  readonly unread: O.Option<{ readonly listed: number; readonly read: number }>
+}
+
+/**
+ * Runs oxlint with a profile over the files and reads the comments in them that turn a rule off, side by side, the way
+ * every typed law reads its files.
+ *
+ * @category programs
+ */
+export const typedRuleRead = Effect.fn("TypedRule.read")(function* (input: {
+  /** The profile, from the root. */
+  readonly profile: string
+  /** The files, from the root. */
+  readonly files: ReadonlyArray<string>
+  /** Whether a directive's rules turn one of the law's rules off. */
+  readonly silences: (rules: ReadonlyArray<string>) => boolean
+}): Effect.fn.Return<TypedRuleRead, RepoError, Repo> {
+  const [report, comments] = yield* Effect.all(
+    [
+      typedRuleReport({ profile: input.profile, files: input.files }),
+      typedRuleSilencings({ files: input.files, silences: input.silences })
+    ],
+    { concurrency: "unbounded" }
+  )
+  const listed = A.length(input.files)
+  return {
+    report,
+    comments,
+    unread: report.read === listed ? O.none() : O.some({ listed, read: report.read })
+  }
 })

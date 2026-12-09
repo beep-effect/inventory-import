@@ -25,6 +25,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
@@ -36,13 +37,7 @@ import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { silencedBy } from "./internal/directives.ts"
-import {
-  typedRuleCases,
-  typedRuleFiles,
-  typedRuleReport,
-  typedRuleSentences,
-  typedRuleSilencings
-} from "./internal/typedRule.ts"
+import { typedRuleCases, typedRuleFiles, typedRuleRead, typedRuleSentences } from "./internal/typedRule.ts"
 
 /** The profile, from the root. */
 const profile = ".oxlintrc.misused-spread.jsonc"
@@ -299,17 +294,8 @@ export const misusedSpread = Effect.fn("MisusedSpread.misusedSpread")(function* 
     unlisted: (why): MisusedSpreadFinding => MisusedSpreadFinding.cases.Unlisted.make({ why })
   })
   if (Result.isFailure(listed)) return A.of<MisusedSpreadFinding>(listed.failure)
-  const files = listed.success
-  const [report, comments] = yield* Effect.all(
-    [typedRuleReport({ profile, files }), typedRuleSilencings({ files, silences })],
-    { concurrency: "unbounded" }
-  )
-  const unread =
-    report.read === A.length(files)
-      ? A.empty<MisusedSpreadFinding>()
-      : A.of<MisusedSpreadFinding>(
-          MisusedSpreadFinding.cases.Unread.make({ listed: A.length(files), read: report.read })
-        )
+  const { report, comments, unread: passedOver } = yield* typedRuleRead({ profile, files: listed.success, silences })
+  const unread = A.fromOption(O.map(passedOver, (counts) => MisusedSpreadFinding.cases.Unread.make(counts)))
   const uses = A.map(report.uses, (use) => MisusedSpreadFinding.cases.At.make({ place: use.place, note: use.note }))
   const problems = A.flatten<ReadonlyArray<ReadonlyArray<MisusedSpreadFinding>>>([
     unread,
