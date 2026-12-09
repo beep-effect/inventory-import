@@ -789,7 +789,7 @@ export const typedLintCommand = Command.make("typed-lint", {}, () =>
     "The typed lint rules find nothing, in any code file git would commit outside .agents, in one typed run"
   ),
   Command.withDescription(
-    "The type-aware oxlint rules of .oxlintrc.typed-lint.jsonc (typescript/no-base-to-string: no value is written as [object Object]) find nothing, in any code file git would commit outside .agents, the scratchpad included, read from every file's types in one run, with no rule turned off"
+    "The type-aware oxlint rules of .oxlintrc.typed-lint.jsonc (typescript/no-base-to-string: no value is written as [object Object]; typescript/no-useless-default-assignment: no default where the value is always there; typescript/no-implied-eval: no code run from text) find nothing, in any code file git would commit outside .agents (and, for no-implied-eval, app-map's Shapes.test.ts), the scratchpad included, read from every file's types in one run, with no rule turned off"
   ),
   example({ does: "Checks that no committed code file breaks a typed lint rule" })
 )
