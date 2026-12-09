@@ -65,7 +65,7 @@ table are ci-plan's steps 1 to 3, and nothing here builds them again.
 
 ## Acceptance
 
-- [ ] The "before" week is written in PLAN from `bun run beep ci census`, with the counts added to it: time to both
+- [x] The "before" week is written in PLAN from `bun run beep ci census`, with the counts added to it: time to both
       gates by class (median and p90), billed job-minutes and runs started for each merged pull request.
 - [ ] The nightly run forces every task on `main`. A night made red on purpose shows the gate refusing
       `bun run beep pr merge` and the issue naming the check and the merges since the last green night.

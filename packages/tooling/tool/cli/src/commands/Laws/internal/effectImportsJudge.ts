@@ -45,6 +45,10 @@ export const namedRoots: ReadonlyArray<string> = ["@effect/vitest", "@effect/ato
 /** Modules a value may be picked from by name. */
 const namedLeaves: ReadonlyArray<string> = ["effect/Function", "@effect/vitest/utils"]
 
+/** Whether an import may pick names: a type-only one, one of a leaf picked by name, or one of no Effect module. */
+const keepsNames = ({ type, source }: { readonly type: boolean; readonly source: string }): boolean =>
+  type || A.contains(namedLeaves, source) || !Str.startsWith("effect/")(source)
+
 /** A specifier read into its package and the path inside it, when the package is Effect's: `effect` or `@effect/…`. */
 const effectPackageOf = (source: string): O.Option<PackageSpecifier> =>
   readModuleSpecifier(source).pipe(
@@ -301,7 +305,7 @@ export const judge =
               })
             ]
           }
-          if (specifier.type || A.contains(namedLeaves, source) || !Str.startsWith("effect/")(source)) return []
+          if (keepsNames({ type: specifier.type, source })) return []
           return [
             ImportFault.cases.NamedImport.make({
               // A default import names no export: the sentence says the module, as it always has.

@@ -172,30 +172,39 @@ const isEntry = (word: string): boolean => O.getOrElse(A.last(Str.split("/")(wor
 /** A setting before a command (`NAME=value`). */
 const isSetting = (word: string): boolean => /^[A-Za-z_][A-Za-z0-9_]*=/.test(word)
 
+/** How far the reader of a `bun` command moves past a flag, a flag's value or the first `run`: none at what it runs. */
+const skipOf = ({
+  word,
+  ranSubcommand
+}: {
+  readonly word: string
+  readonly ranSubcommand: boolean
+}): O.Option<number> => {
+  if (A.contains(valueFlags, word)) return O.some(2)
+  if (Str.startsWith("-")(word)) return O.some(1)
+  // `bun run <file>` runs the file as `bun <file>` does; `bun run <name>` runs a line of a package.json.
+  return word === "run" && !ranSubcommand ? O.some(1) : O.none()
+}
+
 /** What a `bun` command's words after `bun` run: a file that is no entry, or inline code, or neither. */
-const bunRuns = (words: ReadonlyArray<string>): O.Option<string> => {
-  let at = 0
-  let ranSubcommand = false
-  while (at < words.length) {
-    const word = O.getOrElse(A.get(words, at), () => "")
-    if (A.contains(evalFlags, word)) return O.some(`bun ${word}`)
-    if (A.contains(valueFlags, word)) {
-      at += 2
-      continue
-    }
-    if (Str.startsWith("-")(word)) {
-      at += 1
-      continue
-    }
-    // `bun run <file>` runs the file as `bun <file>` does; `bun run <name>` runs a line of a package.json.
-    if (word === "run" && !ranSubcommand) {
-      ranSubcommand = true
-      at += 1
-      continue
-    }
-    return codeEnding.test(word) && !isEntry(word) ? O.some(`bun on ${word}`) : O.none()
-  }
-  return O.none()
+const bunRuns = (words: ReadonlyArray<string>): O.Option<string> => bunRunsFrom({ words, at: 0, ranSubcommand: false })
+
+/** What a `bun` command runs, read from the word at `at` on, after the first `run` when `ranSubcommand` is set. */
+const bunRunsFrom = ({
+  words,
+  at,
+  ranSubcommand
+}: {
+  readonly words: ReadonlyArray<string>
+  readonly at: number
+  readonly ranSubcommand: boolean
+}): O.Option<string> => {
+  if (at >= words.length) return O.none()
+  const word = O.getOrElse(A.get(words, at), () => "")
+  if (A.contains(evalFlags, word)) return O.some(`bun ${word}`)
+  const skip = skipOf({ word, ranSubcommand })
+  if (O.isNone(skip)) return codeEnding.test(word) && !isEntry(word) ? O.some(`bun on ${word}`) : O.none()
+  return bunRunsFrom({ words, at: at + skip.value, ranSubcommand: ranSubcommand || word === "run" })
 }
 
 /** What one command of a line runs through an interpreter, in words, if anything. */

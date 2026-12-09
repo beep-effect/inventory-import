@@ -660,6 +660,87 @@ export const recordArgumentOf = (input: { readonly call: Node; readonly verb: st
     ? O.none()
     : argumentAt(input.call, input.verb === "annotate" && A.length(argumentsOf(input.call)) >= 3 ? 2 : 1)
 
+/** A node a slot is read from, bare, and the file's context. */
+interface SlotRead {
+  readonly at: Node
+  readonly context: Context
+}
+
+/** `$I.named("X", record)` applied: the composer names it, its record describes it. */
+const appliedSlot = ({ at, context }: SlotRead): O.Option<Slot> =>
+  O.map(namedApplication(at, context), (application): Slot => {
+    const nameNode = argumentAt(at, 0)
+    return {
+      naming: "Composer",
+      given: O.flatMap(nameNode, textOf),
+      node: O.some(at),
+      nameNode,
+      described: describedIn(argumentAt(application, 0))
+    }
+  })
+
+/** A call of a composer's verb: the composer names it, its record, if the verb takes one, describes it. */
+const composerSlot = ({ at, context }: SlotRead): O.Option<Slot> =>
+  O.map(composerVerb(at, context), (verb): Slot => {
+    const nameNode = nameArgumentOf({ call: at, verb })
+    return {
+      naming: "Composer",
+      given: O.flatMap(nameNode, textOf),
+      node: O.some(at),
+      nameNode,
+      described: verb === "id" ? "Missing" : describedIn(recordArgumentOf({ call: at, verb }))
+    }
+  })
+
+/** The old composer's tagged template: it names it by the template's text. */
+const oldTemplateSlot = ({ at }: SlotRead): O.Option<Slot> =>
+  at.type === "TaggedTemplateExpression" && O.exists(rootOf(at), isOldComposer)
+    ? O.some<Slot>({
+        naming: "OldComposer",
+        given: O.flatMap(field(at, "quasi"), textOf),
+        node: O.some(at),
+        nameNode: O.none(),
+        described: "Missing"
+      })
+    : O.none()
+
+/** A call of one of the old composer's verbs: it names it by its first argument. */
+const oldCallSlot = ({ at }: SlotRead): O.Option<Slot> => {
+  if (at.type !== "CallExpression" || !O.exists(rootOf(at), isOldComposer)) return O.none()
+  const verbName = O.flatMap(bareAt(at, "callee"), (callee) =>
+    callee.type === "MemberExpression" ? memberProperty(callee) : O.none()
+  )
+  return O.exists(verbName, (name) => A.contains(oldVerbs, name))
+    ? O.some<Slot>({
+        naming: "OldComposer",
+        given: O.flatMap(argumentAt(at, 0), textOf),
+        node: O.some(at),
+        nameNode: argumentAt(at, 0),
+        described: describedIn(argumentAt(at, 1))
+      })
+    : O.none()
+}
+
+/** A literal names it by its last segment. */
+const literalSlot = ({ at }: SlotRead): O.Option<Slot> =>
+  O.map(textOf(at), (text): Slot => ({
+    naming: "Literal",
+    given: O.some(lastSegment(text)),
+    node: O.some(at),
+    nameNode: O.some(at),
+    described: "Missing"
+  }))
+
+/** The ways a slot is named, in the order they are tried; a slot none of them reads is unnamed. */
+const slotRules: ReadonlyArray<(read: SlotRead) => O.Option<Slot>> = [
+  appliedSlot,
+  composerSlot,
+  oldTemplateSlot,
+  oldCallSlot,
+  literalSlot,
+  ({ at }) => (at.type === "ObjectExpression" ? O.some(recordSlot(at)) : O.none())
+]
+
 /**
  * How a slot is named, read from its node.
  *
@@ -723,56 +804,11 @@ export const slotOf: {
    */
   (node: Node, context: Context): Slot
 } = dual(2, (node: Node, context: Context): Slot => {
-  const at = bare(node)
-  const application = namedApplication(at, context)
-  if (O.isSome(application)) {
-    const nameNode = argumentAt(at, 0)
-    return {
-      naming: "Composer",
-      given: O.flatMap(nameNode, textOf),
-      node: O.some(at),
-      nameNode,
-      described: describedIn(argumentAt(application.value, 0))
-    }
+  const read: SlotRead = { at: bare(node), context }
+  for (const rule of slotRules) {
+    const slot = rule(read)
+    if (O.isSome(slot)) return slot.value
   }
-  const verb = composerVerb(at, context)
-  if (O.isSome(verb)) {
-    const nameNode = nameArgumentOf({ call: at, verb: verb.value })
-    return {
-      naming: "Composer",
-      given: O.flatMap(nameNode, textOf),
-      node: O.some(at),
-      nameNode,
-      described: verb.value === "id" ? "Missing" : describedIn(recordArgumentOf({ call: at, verb: verb.value }))
-    }
-  }
-  if (at.type === "TaggedTemplateExpression" && O.exists(rootOf(at), isOldComposer)) {
-    const quasi = O.flatMap(field(at, "quasi"), textOf)
-    return { naming: "OldComposer", given: quasi, node: O.some(at), nameNode: O.none(), described: "Missing" }
-  }
-  if (at.type === "CallExpression" && O.exists(rootOf(at), isOldComposer)) {
-    const verbName = O.flatMap(bareAt(at, "callee"), (callee) =>
-      callee.type === "MemberExpression" ? memberProperty(callee) : O.none()
-    )
-    if (O.exists(verbName, (name) => A.contains(oldVerbs, name)))
-      return {
-        naming: "OldComposer",
-        given: O.flatMap(argumentAt(at, 0), textOf),
-        node: O.some(at),
-        nameNode: argumentAt(at, 0),
-        described: describedIn(argumentAt(at, 1))
-      }
-  }
-  const text = textOf(at)
-  if (O.isSome(text))
-    return {
-      naming: "Literal",
-      given: O.some(lastSegment(text.value)),
-      node: O.some(at),
-      nameNode: O.some(at),
-      described: "Missing"
-    }
-  if (at.type === "ObjectExpression") return recordSlot(at)
   return unnamed
 })
 
@@ -840,6 +876,65 @@ const chainedFrom = (
       return { base: inner.base, steps: more(inner.steps) }
     }
   })
+/** Whether a callee is `pipe` from effect/Function, under its own name or another. */
+const isFunctionPipe = ({ callee, context }: { readonly callee: Node; readonly context: Context }): boolean =>
+  O.exists(identifierName(callee), (name) =>
+    context.imports.pipe(
+      HashMap.get(name),
+      O.exists((imported) => imported.module === functionModule)
+    )
+  ) &&
+  O.exists(
+    identifierName(callee),
+    (name) =>
+      name === "pipe" ||
+      context.imports.pipe(
+        HashMap.get(name),
+        O.exists((i) => O.contains(i.imported, "pipe"))
+      )
+  )
+
+/** Whether a call's object is a module or the composer, so the call is a chain's base. */
+const onModuleOrComposer = ({ object, context }: { readonly object: Node; readonly context: Context }): boolean =>
+  O.exists(
+    identifierName(object),
+    (name) =>
+      context.imports.pipe(
+        HashMap.get(name),
+        O.exists((imported) => imported.namespace)
+      ) || isComposer(name, context)
+  )
+
+/** A method call's chain: the base of its object, then the method as its last step, or each of a pipe's steps. */
+const memberChain = ({
+  at,
+  callee,
+  args,
+  context
+}: {
+  readonly at: Node
+  readonly callee: Node
+  readonly args: ReadonlyArray<Node>
+  readonly context: Context
+}): Chain => {
+  const method = memberProperty(callee)
+  const object = O.getOrElse(bareAt(callee, "object"), () => callee)
+  // A call on a module (`S.Struct(...)`) or on the composer is the base; a call on any other name steps from it.
+  if (onModuleOrComposer({ object, context })) return { base: at, steps: [] }
+  const inner = object.type === syntaxNodeTypes.Identifier ? { base: object, steps: [] } : chainOf(object, context)
+  if (O.contains(method, "pipe"))
+    return { base: inner.base, steps: A.appendAll(inner.steps, A.map(args, stepOf(context))) }
+  return {
+    base: inner.base,
+    steps: A.append(inner.steps, {
+      name: O.getOrElse(method, () => "call"),
+      slot: O.contains(method, "annotate")
+        ? O.match(A.head(args), { onNone: () => unnamed, onSome: slotOf(context) })
+        : unnamed,
+      node: at
+    })
+  }
+}
 
 /**
  * Read the base expression and ordered steps of an identity construction chain.
@@ -914,51 +1009,33 @@ export const chainOf: {
       A.append(steps, { name: "annotate", slot: slotOf(at, context), node: at })
     )
   // `pipe(schema, ...steps)` from effect/Function.
-  if (
-    O.exists(identifierName(callee), (name) =>
-      context.imports.pipe(
-        HashMap.get(name),
-        O.exists((imported) => imported.module === functionModule)
-      )
-    ) &&
-    O.exists(
-      identifierName(callee),
-      (name) =>
-        name === "pipe" ||
-        context.imports.pipe(
-          HashMap.get(name),
-          O.exists((i) => O.contains(i.imported, "pipe"))
-        )
-    )
-  )
+  if (isFunctionPipe({ callee, context }))
     return chainedFrom({ at, args, context }, (steps) => A.appendAll(steps, A.map(A.drop(args, 1), stepOf(context))))
   if (callee.type !== "MemberExpression") return { base: at, steps: [] }
-  const method = memberProperty(callee)
-  const object = O.getOrElse(bareAt(callee, "object"), () => callee)
-  // A call on a module (`S.Struct(...)`) or on the composer is the base; a call on any other name steps from it.
-  const onModule = O.exists(
-    identifierName(object),
-    (name) =>
-      context.imports.pipe(
-        HashMap.get(name),
-        O.exists((imported) => imported.namespace)
-      ) || isComposer(name, context)
-  )
-  if (onModule) return { base: at, steps: [] }
-  const inner = object.type === syntaxNodeTypes.Identifier ? { base: object, steps: [] } : chainOf(object, context)
-  if (O.contains(method, "pipe"))
-    return { base: inner.base, steps: A.appendAll(inner.steps, A.map(args, stepOf(context))) }
-  return {
-    base: inner.base,
-    steps: A.append(inner.steps, {
-      name: O.getOrElse(method, () => "call"),
-      slot: O.contains(method, "annotate")
-        ? O.match(A.head(args), { onNone: () => unnamed, onSome: slotOf(context) })
-        : unnamed,
-      node: at
-    })
-  }
+  return memberChain({ at, callee, args, context })
 })
+
+/** Whether a step names the chain, or is a call on the schema module, a method only a schema has, or withStatics. */
+const stepsMakeSchema = ({ chain, context }: { readonly chain: Chain; readonly context: Context }): boolean => {
+  const named = A.some(chain.steps, (step) => step.slot.naming !== "None")
+  const schemaStep = A.some(chain.steps, (step) =>
+    bareAt(step.node, "callee").pipe(
+      O.orElse(() => O.some(step.node)),
+      O.flatMap(memberNames),
+      O.exists(({ object }) => isModule(object, [schemaModule], context))
+    )
+  )
+  // A method only a schema has here: `.annotate({ ... })` with a record, `.mapFields`, `.mapMembers`, `.check`.
+  const schemaMethod = A.some(
+    chain.steps,
+    (step) =>
+      A.contains(schemaMethods, step.name) &&
+      step.node.type === "CallExpression" &&
+      O.exists(bareAt(step.node, "callee"), (callee) => callee.type === "MemberExpression") &&
+      (step.name !== "annotate" || O.exists(argumentAt(step.node, 0), (record) => record.type === "ObjectExpression"))
+  )
+  return named || schemaStep || schemaMethod || A.some(chain.steps, (step) => step.name === "withStatics")
+}
 
 /**
  * Whether a node is a call of `LiteralKit`, by that name.
@@ -1043,30 +1120,10 @@ export const isSchemaValue: {
       isModule(object, [schemaModule], context) && (/^[A-Z]/.test(property) || A.contains(schemaMakers, property))
   )
   const literalKit = isLiteralKitCall(chain.base)
-  const named = A.some(chain.steps, (step) => step.slot.naming !== "None")
-  const schemaStep = A.some(chain.steps, (step) =>
-    bareAt(step.node, "callee").pipe(
-      O.orElse(() => O.some(step.node)),
-      O.flatMap(memberNames),
-      O.exists(({ object }) => isModule(object, [schemaModule], context))
-    )
-  )
-  // A method only a schema has here: `.annotate({ ... })` with a record, `.mapFields`, `.mapMembers`, `.check`.
-  const schemaMethod = A.some(
-    chain.steps,
-    (step) =>
-      A.contains(schemaMethods, step.name) &&
-      step.node.type === "CallExpression" &&
-      O.exists(bareAt(step.node, "callee"), (callee) => callee.type === "MemberExpression") &&
-      (step.name !== "annotate" || O.exists(argumentAt(step.node, 0), (record) => record.type === "ObjectExpression"))
-  )
   return (
     fromSchema ||
     literalKit ||
-    named ||
-    schemaStep ||
-    schemaMethod ||
-    A.some(chain.steps, (step) => step.name === "withStatics") ||
+    stepsMakeSchema({ chain, context }) ||
     O.exists(bareAt(node, "callee"), (callee) => callee.type === "CallExpression" && isSchemaValue(callee, context))
   )
 })

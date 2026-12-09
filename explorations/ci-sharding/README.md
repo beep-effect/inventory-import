@@ -17,7 +17,7 @@ Benjamin asked for CI to be sharded as beep-effect's is, because runs take long 
 
 ## Decisions
 
-Twelve, all answered by Benjamin, each as recommended.
+Thirteen, all answered by Benjamin, each as recommended.
 
 - [Both waits, queue time counted](decisions/2026-12-05-the-wait-is-both-work-and-queue.md)
 - [15 minutes at p95](decisions/2026-12-05-fifteen-minutes-at-p95.md)
@@ -31,6 +31,7 @@ Twelve, all answered by Benjamin, each as recommended.
 - [Only the merge queue creates its branches](decisions/2026-12-05-only-the-merge-queue-creates-its-branches.md)
 - [A release push keeps reading](decisions/2026-12-05-a-release-push-keeps-reading.md)
 - [The root laws' timeout lands by bypass](decisions/2026-12-06-the-root-laws-timeout-lands-by-bypass.md)
+- [The laws mend rides the main-fix pull request](decisions/2026-12-09-the-laws-mend-rides-the-main-fix.md)
 
 ## Goal
 

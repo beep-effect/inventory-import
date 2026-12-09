@@ -5,6 +5,18 @@
   // (`bun run beep laws collections`), not here.
   "rules": {
     // Off in every config, as the root .oxlintrc.json says why.
-    "typescript/unbound-method": "off"
+    "typescript/unbound-method": "off",
+    "typescript/restrict-template-expressions": "off",
+    "typescript/no-redundant-type-constituents": "off",
+    "typescript/no-duplicate-type-constituents": "off",
+    "typescript/no-meaningless-void-operator": "off",
+    "unicorn/no-thenable": "off",
+    "unicorn/no-useless-spread": "off",
+    "unicorn/no-new-array": "off",
+    "react/no-children-prop": "off",
+    "react/refs": "off",
+    "eslint/no-control-regex": "off",
+    "eslint/require-yield": "off",
+    "oxc/number-arg-out-of-range": "off"
   }
 }

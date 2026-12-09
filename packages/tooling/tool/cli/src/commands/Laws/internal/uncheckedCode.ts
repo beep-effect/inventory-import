@@ -79,19 +79,20 @@ const isDecodeCall = (call: Node): boolean => {
 /** Whether a call is `S.toEncoded(X).make(…)`: a value of the encoded side, which a blank may fill. */
 const isEncodedMake = (call: Node): boolean => {
   const callee = bare(call["callee"])
-  if (!isNode(callee) || callee.type !== "MemberExpression" || callee["computed"] === true) return false
-  if (!O.exists(identifierName(callee["property"]), (name) => name === "make")) return false
+  if (!isPlainMember(callee) || !O.exists(identifierName(callee["property"]), (name) => name === "make")) return false
   const receiver = bare(callee["object"])
-  if (!isNode(receiver) || receiver.type !== "CallExpression") return false
-  const made = bare(receiver["callee"])
-  return (
-    isNode(made) &&
-    made.type === "MemberExpression" &&
-    made["computed"] !== true &&
-    O.exists(identifierName(bare(made["object"])), (name) => name === "S") &&
-    O.exists(identifierName(made["property"]), (name) => name === "toEncoded")
-  )
+  return isNode(receiver) && receiver.type === "CallExpression" && isToEncoded(bare(receiver["callee"]))
 }
+
+/** Whether a value is a member read by its name, not computed: `object.property`. */
+const isPlainMember = (value: unknown): value is Node =>
+  isNode(value) && value.type === "MemberExpression" && value["computed"] !== true
+
+/** Whether a callee is `S.toEncoded`. */
+const isToEncoded = (made: unknown): boolean =>
+  isPlainMember(made) &&
+  O.exists(identifierName(bare(made["object"])), (name) => name === "S") &&
+  O.exists(identifierName(made["property"]), (name) => name === "toEncoded")
 
 /** Where each object literal handed to a call starts and ends. */
 const objectsOf = (call: Node): ReadonlyArray<{ readonly start: number; readonly end: number }> =>

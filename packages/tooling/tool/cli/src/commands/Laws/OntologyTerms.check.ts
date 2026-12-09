@@ -113,6 +113,13 @@ const isCode = (file: string): boolean => O.isSome(Str.match(/\.(?:tsx?|mjs)$/)(
 /** A file under a workspace's `src`: where the marks on records live. */
 const isWorkspaceSource = (file: string): boolean => O.isSome(Str.match(/^(?:apps|packages)\/(?:[^/]+\/)*src\//)(file))
 
+/** Whether a workspace file is one that may make no helper of its own: any but the helpers' module and package. */
+const makesNoHelpers = (file: string): boolean =>
+  isWorkspaceSource(file) && file !== helperModule && !Str.startsWith(helperPackage)(file)
+
+/** Whether a file may load the vocabulary's value: the ontology package's own, and the vocabulary itself. */
+const loadsVocabulary = (file: string): boolean => Str.startsWith(ontologyPackage)(file) || file === vocabularyModule
+
 /**
  * What an entry of the enrolment list enrols, as `@beep/ontology`'s pointers name it. `as` is read as any string and
  * asked with this kit: a malformed one is the ontology's own law's finding, not a decode failure of this one.
@@ -631,6 +638,11 @@ export const ontologyTerms = Effect.fn("OntologyTerms.ontologyTerms")(function* 
     ),
     (folder) => A.contains(present, `${folder}package.json`)
   )
+  /** Whether a file may write an annotation key by hand: the helpers' own, their package's tests, and the kit. */
+  const writesKeys = (file: string): boolean =>
+    A.contains(helperFiles, file) ||
+    Str.startsWith(`${helperPackage}test/`)(file) ||
+    A.some(kit, (folder) => Str.startsWith(folder)(file))
   // A list that is there and cannot be read stops the law: with no list, rule 1 would pass every record.
   const enrolment = A.contains(present, enrolmentList)
     ? yield* text(enrolmentList).pipe(
@@ -723,22 +735,21 @@ export const ontologyTerms = Effect.fn("OntologyTerms.ontologyTerms")(function* 
               read.uses,
               (use) => A.contains(helperNames, use.helper) && comesFrom(use, helperModule)
             )
-            const makers =
-              isWorkspaceSource(file) && file !== helperModule && !Str.startsWith(helperPackage)(file)
-                ? A.map(
-                    A.filter(
-                      read.uses,
-                      (use) => A.contains(makerNames, use.helper) && A.some(helperFiles, (made) => comesFrom(use, made))
-                    ),
-                    (use) =>
-                      at(
-                        file,
-                        use.line,
-                        OntologyRule.Enum.Rule3,
-                        `${use.helper} makes a helper of its own: the five helpers are made in ${helperModule} and nowhere else`
-                      )
-                  )
-                : []
+            const makers = makesNoHelpers(file)
+              ? A.map(
+                  A.filter(
+                    read.uses,
+                    (use) => A.contains(makerNames, use.helper) && A.some(helperFiles, (made) => comesFrom(use, made))
+                  ),
+                  (use) =>
+                    at(
+                      file,
+                      use.line,
+                      OntologyRule.Enum.Rule3,
+                      `${use.helper} makes a helper of its own: the five helpers are made in ${helperModule} and nowhere else`
+                    )
+                )
+              : []
             const here = A.filter(enrolled, (entry) => entry.file === file)
             const marked = A.filter(here, (entry) => !EntryKind.is.collection(entry.as))
             const declarationOf = (name: string) =>
@@ -798,36 +809,31 @@ export const ontologyTerms = Effect.fn("OntologyTerms.ontologyTerms")(function* 
                     )
                 )
               : []
-            const byHand =
-              A.contains(helperFiles, file) ||
-              Str.startsWith(`${helperPackage}test/`)(file) ||
-              A.some(kit, (folder) => Str.startsWith(folder)(file))
-                ? []
-                : A.map(read.handKeys, ({ key, line }) =>
+            const byHand = writesKeys(file)
+              ? []
+              : A.map(read.handKeys, ({ key, line }) =>
+                  at(
+                    file,
+                    line,
+                    OntologyRule.Enum.Rule6,
+                    `the annotation key ${key} is written by hand: a mark is made by a helper of @inventory/kernel/TermsPointer, which checks the name`
+                  )
+                )
+            const loads = loadsVocabulary(file)
+              ? []
+              : A.map(
+                  A.filter(
+                    read.imports,
+                    (imported) => !imported.typeOnly && A.contains(leadsTo(file, imported.specifier), vocabularyModule)
+                  ),
+                  (imported) =>
                     at(
                       file,
-                      line,
-                      OntologyRule.Enum.Rule6,
-                      `the annotation key ${key} is written by hand: a mark is made by a helper of @inventory/kernel/TermsPointer, which checks the name`
+                      imported.line,
+                      OntologyRule.Enum.Rule7,
+                      `"${imported.specifier}" loads ${vocabularyModule}: only ${ontologyPackage} imports the vocabulary's value; anywhere else write import type`
                     )
-                  )
-            const loads =
-              Str.startsWith(ontologyPackage)(file) || file === vocabularyModule
-                ? []
-                : A.map(
-                    A.filter(
-                      read.imports,
-                      (imported) =>
-                        !imported.typeOnly && A.contains(leadsTo(file, imported.specifier), vocabularyModule)
-                    ),
-                    (imported) =>
-                      at(
-                        file,
-                        imported.line,
-                        OntologyRule.Enum.Rule7,
-                        `"${imported.specifier}" loads ${vocabularyModule}: only ${ontologyPackage} imports the vocabulary's value; anywhere else write import type`
-                      )
-                  )
+                )
             // In the order of the file's lines, whichever rule found each.
             return A.sort(
               [...unmarked, ...stray, ...computed, ...makers, ...texts, ...bases, ...byHand, ...loads],

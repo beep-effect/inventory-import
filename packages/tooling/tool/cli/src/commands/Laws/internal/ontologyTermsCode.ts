@@ -363,21 +363,26 @@ const handKeysOf: {
     )
 )
 
+/** The name a call is made by: an identifier's, or a member's after its dot. */
+const calledName = (callee: Node): O.Option<string> => {
+  if (callee.type === syntaxNodeTypes.Identifier) return textAt(callee, "name")
+  return callee.type === "MemberExpression" && callee["computed"] !== true
+    ? O.flatMap(nodeAt(callee, "property"), (property) => textAt(property, "name"))
+    : O.none()
+}
+
+/** Whether a callee is a member of the identity composer `$I`. */
+const onIdentity = (callee: Node): boolean =>
+  callee.type === "MemberExpression" &&
+  O.exists(
+    nodeAt(callee, "object"),
+    (object) => object.type === syntaxNodeTypes.Identifier && O.contains(textAt(object, "name"), "$I")
+  )
+
 /** Whether a call takes annotations by its name: `x.annotate(…)`, `S.annotateKey(…)`, `$I.annotate(…)`. */
 const takesAnnotations = (callee: Node): AnnotationMode => {
-  const name =
-    callee.type === syntaxNodeTypes.Identifier
-      ? textAt(callee, "name")
-      : callee.type === "MemberExpression" && callee["computed"] !== true
-        ? O.flatMap(nodeAt(callee, "property"), (property) => textAt(property, "name"))
-        : O.none()
-  const named =
-    O.contains(name, "named") &&
-    callee.type === "MemberExpression" &&
-    O.exists(
-      nodeAt(callee, "object"),
-      (object) => object.type === syntaxNodeTypes.Identifier && O.contains(textAt(object, "name"), "$I")
-    )
+  const name = calledName(callee)
+  const named = O.contains(name, "named") && onIdentity(callee)
   return named || O.exists(name, (method) => /^annotate(?:Key|Encoded)?$/.test(method))
     ? AnnotationMode.Enum.AnnotateCall
     : AnnotationMode.Enum.None

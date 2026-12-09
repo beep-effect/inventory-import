@@ -1805,7 +1805,7 @@ export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* (): Effec
         }
       }
       // A host's and a web's files declare no block of a model: their endings and their imports are asked.
-      const declares = Layer.is.domain(workspace.layer) || Layer.is.contract(workspace.layer)
+      const declares = A.some([Layer.is.domain, Layer.is.contract], (is) => is(workspace.layer))
       // A web package's state files are one machine, and every file of it reads one whole, its tests too.
       const web = Layer.is.web(workspace.layer)
       const read = yield* Effect.forEach(

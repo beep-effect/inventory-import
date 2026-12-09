@@ -4,7 +4,7 @@ title: Turbo's remote cache for every agent, worktree and machine
 description: How every worktree on every T3 Code machine reads and writes this repository's team on the shared turbo cache, set up through the repository's CLI.
 status: graduated
 stage: graduated
-next: The goal turbo-remote-cache is seeded and being built.
+next: Nothing; the goal turbo-remote-cache is done.
 ---
 
 # Turbo's remote cache for every agent, worktree and machine
