@@ -13,6 +13,7 @@ import { Button } from "@inventory/ui/components/button"
 import { Field, FieldLabel } from "@inventory/ui/components/field"
 import { Input } from "@inventory/ui/components/input"
 
+import { submitEmailCode } from "./EmailCodeFlow.rules.ts"
 import { ask, destination, redeem } from "./EmailCodeSignIn.atoms.ts"
 import { LastLoginHint } from "./LastLoginHint.component.tsx"
 
@@ -32,18 +33,14 @@ export function EmailCodeSignIn() {
   return (
     <form
       className="mt-5 grid gap-3 border-t pt-5"
-      onSubmit={(event) => {
-        event.preventDefault()
-        const form = event.currentTarget
-        const value = new FormData(form).get(awaitingCode ? "code" : "email")
-        if (typeof value !== "string") return
-        if (awaitingCode) {
+      onSubmit={submitEmailCode({
+        awaitingCode,
+        onSend: (email) => send(Redacted.make(email)),
+        onCode: ({ code, form }) => {
           form.reset()
-          submit(Redacted.make(value))
-        } else {
-          send(Redacted.make(value))
+          submit(Redacted.make(code))
         }
-      }}
+      })}
     >
       <LastLoginHint method="email-otp" />
       {awaitingCode ? (

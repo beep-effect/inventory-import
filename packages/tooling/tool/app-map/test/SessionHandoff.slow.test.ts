@@ -16,6 +16,7 @@ import type * as PlatformError from "effect/PlatformError"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import type * as HttpServerError from "effect/http/HttpServerError"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
@@ -157,7 +158,7 @@ layer(NodeServices.layer)("recording handoff", (it) => {
               const page = yield* Effect.promise(() => context.newPage())
               const manifest = yield* recordHar({
                 context,
-                target: Target.make({ ...target, folders: { ...target.folders, raw: runDirectory } }),
+                target: Target.make(Struct.assign(target, { folders: { ...target.folders, raw: runDirectory } })),
                 targetDirectory: directory,
                 during: Effect.promise(() => page.goto(origin + "/catalog")).pipe(Effect.asVoid)
               })

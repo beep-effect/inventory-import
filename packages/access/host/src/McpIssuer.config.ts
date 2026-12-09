@@ -8,6 +8,7 @@
 
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -15,18 +16,12 @@ import * as Str from "effect/String"
 import { mcp } from "@better-auth/mcp"
 import { jwt } from "better-auth/plugins"
 
+import { loopbackIssuer } from "@beep/better-auth/BetterAuth"
+
 import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
 import { PluginStores } from "./AuthComposition.config.ts"
 import { mcpRegistration } from "./McpRegistration.config.ts"
 import { $I } from "./internal/identity.ts"
-
-/**
- * The issuer used when no public origin is configured. Loopback HTTP is the only non-HTTPS resource the MCP plugin
- * accepts, and it is the audience the development tokens carry.
- *
- * @category constants
- */
-export const loopbackIssuer = "http://127.0.0.1"
 
 /**
  * The one scope a registered MCP client may be granted: read the items of the consenting member's organization.
@@ -43,26 +38,6 @@ class McpIssuerOrigin extends S.Opaque<McpIssuerOrigin, { readonly brand: unique
     )
   }).pipe($I.annotate("McpIssuerOrigin", { description: "The origin that signs MCP access tokens" }))
 ) {}
-
-/**
- * The reference a consent is stored against, written the way Better Auth reads it: the active organization's id, or
- * no reference when the session has no active organization.
- */
-const ConsentReference = S.OptionFromUndefinedOr(S.String).pipe(
-  $I.annotate("ConsentReference", { description: "The organization a consent is stored against, when there is one" })
-)
-
-const consentReferenceOf = S.encodeEffect(ConsentReference)
-
-class ActiveOrganization extends S.Opaque<ActiveOrganization, { readonly brand: unique symbol }>()(
-  S.Struct({
-    activeOrganizationId: S.OptionFromOptionalNullOr(S.String).pipe(
-      S.annotateKey({ description: "The session's active organization, when one is chosen" })
-    )
-  }).pipe($I.annotate("ActiveOrganization", { description: "The session field a consent is stored against" }))
-) {
-  static readonly decodeUnknownOption = S.decodeUnknownOption(this)
-}
 
 /**
  * The origin that signs MCP tokens: the configured public origin, or the loopback issuer when none is set.
@@ -107,13 +82,11 @@ export const oauthAndMcp = (issuer: string): AuthPluginDeclaration => {
     postLogin: {
       page: consentPath,
       shouldRedirect: () => false,
-      consentReferenceId: ({ session }) =>
-        ActiveOrganization.decodeUnknownOption(session).pipe(
-          O.flatMap((row) => row.activeOrganizationId),
-          O.filter(Str.isNonEmpty),
-          consentReferenceOf,
-          Effect.runPromise
-        )
+      // Better Auth stores the consent against the text it is handed, or against nothing for no active organization.
+      consentReferenceId: ({ session }) => {
+        const organizationId = session.activeOrganizationId
+        return P.isString(organizationId) && Str.isNonEmpty(organizationId) ? organizationId : undefined
+      }
     },
     customAccessTokenClaims: ({ user, referenceId }) => ({
       ...(typeof referenceId === "string" ? { organization_id: referenceId } : {}),

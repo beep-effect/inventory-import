@@ -25,6 +25,8 @@
     "traits.ts",
     // `lint:fix` hands this to oxfmt by path (`-c`) for the scratchpad's files.
     "oxfmt.scratchpad.config.ts",
+    // The app's cloudflare.config.ts names the Worker's entry by path, which fallow's Wrangler plugin does not read.
+    "apps/inventory/src/server/worker.main.ts",
     // Wrangler loads these four files by path only for the isolated-staging rehearsal.
     "apps/model/src/internal/rehearsalSource.ts",
     "apps/model/src/internal/rehearsalDestination.ts",
@@ -39,6 +41,9 @@
     // Independent experiments run through Vite, HtmlServer and Vitest, outside the production workspace graph.
     "scratchpad/{vite,vitest}.config.ts",
     "scratchpad/experiments/*/{web.main,entry.server,vite.config}.{ts,tsx}",
+    // The ontology experiment ports a library whose every module is a subpath of its public surface (its core, Facts,
+    // Mention and each store and catalog adapter); nothing in the repository imports it yet.
+    "scratchpad/experiments/ontology/*.ts",
     "scratchpad/experiments/*/test/**/*.test.{ts,tsx}"
   ],
   // A package's type tests (`test/**/*.types.ts`, at any depth of packages/) are read by the type-check, not imported;

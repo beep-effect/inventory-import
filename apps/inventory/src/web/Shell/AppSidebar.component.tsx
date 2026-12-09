@@ -21,12 +21,16 @@ import { browserAccountsOpen } from "@inventory/access-web/Session/BrowserAccoun
 import { BrowserAccountsDialog } from "@inventory/access-web/Session/BrowserAccounts.component"
 import { handoffOpen } from "@inventory/access-web/Session/BrowserHandoff.atoms"
 import { BrowserHandoffDialog } from "@inventory/access-web/Session/BrowserHandoff.component"
+import { changeEmailOpen } from "@inventory/access-web/Session/ChangeEmail.atoms"
+import { ChangeEmailDialog } from "@inventory/access-web/Session/ChangeEmail.component"
 import { chooseLanguage } from "@inventory/access-web/Session/Language.atoms"
 import { passkeysOpen } from "@inventory/access-web/Session/Passkey.atoms"
 import { PasskeySettings } from "@inventory/access-web/Session/Passkey.component"
 import { readerLanguage, sessionView, signedInAsked, switching } from "@inventory/access-web/Session/Session.atoms"
 import { usernameSettingsOpen } from "@inventory/access-web/Session/Username.atoms"
 import { UsernameDialog } from "@inventory/access-web/Session/UsernameDialog.component"
+import { verifyAddressOpen } from "@inventory/access-web/SignIn/VerifyAddress.atoms"
+import { VerifyAddressDialog } from "@inventory/access-web/SignIn/VerifyAddressDialog.component"
 import { linkTo, navigate } from "@inventory/ui/Route.browser"
 import { theme as themeChoice } from "@inventory/ui/Theme.atoms"
 import { Avatar, AvatarFallback } from "@inventory/ui/components/avatar"
@@ -249,6 +253,9 @@ function UserMenu() {
   const openAccounts = useAtomSet(browserAccountsOpen)
   const openHandoff = useAtomSet(handoffOpen)
   const openUsername = useAtomSet(usernameSettingsOpen)
+  const openVerify = useAtomSet(verifyAddressOpen)
+  const openChangeEmail = useAtomSet(changeEmailOpen)
+  const offersEmailCode = O.exists(features, (site) => O.contains(site.emailCode, true))
   const { isMobile } = useSidebar()
   if (O.isNone(member)) return null
   const actor = member.value
@@ -302,6 +309,12 @@ function UserMenu() {
             <DropdownMenuItem onSelect={() => openAccounts(true)}>Accounts on this browser</DropdownMenuItem>
             <DropdownMenuItem onSelect={() => openHandoff(true)}>Sign in on another browser</DropdownMenuItem>
             <DropdownMenuItem onSelect={() => openUsername(true)}>Sign-in username</DropdownMenuItem>
+            {offersEmailCode ? (
+              <DropdownMenuItem onSelect={() => openVerify(true)}>Verify email</DropdownMenuItem>
+            ) : null}
+            {offersEmailCode ? (
+              <DropdownMenuItem onSelect={() => openChangeEmail(true)}>Email address</DropdownMenuItem>
+            ) : null}
             <DropdownMenuItem onSelect={() => leave()}>
               <LogOutIcon />
               Sign out of all accounts on this browser
@@ -311,6 +324,8 @@ function UserMenu() {
         <BrowserAccountsDialog />
         <BrowserHandoffDialog />
         <UsernameDialog />
+        {offersEmailCode ? <VerifyAddressDialog /> : null}
+        {offersEmailCode ? <ChangeEmailDialog /> : null}
         {offersPasskeys ? <PasskeySettings key={actor.id} member={actor.id} /> : null}
         {offersAuthenticator ? <AuthenticatorDialog key={actor.id} features={features} /> : null}
       </SidebarMenuItem>

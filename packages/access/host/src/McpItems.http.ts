@@ -29,7 +29,7 @@ import { OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
-import { itemsReadScope, mcpIssuer, mcpResourceOf } from "./McpIssuer.config.ts"
+import { itemsReadScope, mcpResourceOf } from "./McpIssuer.config.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
@@ -64,7 +64,7 @@ export declare namespace McpRefused {
 /**
  * What the MCP endpoint reads the items through.
  *
- * @category models
+ * @category services
  */
 export interface McpItemSourceShape {
   /** The organization's items, encoded as JSON. */
@@ -259,7 +259,7 @@ const answerMcp = (auth: BetterAuthShape) =>
     const web = yield* HttpServerRequest.toWeb(request).pipe(
       Effect.catch(() => Effect.die(Invariant.make({ message: "An MCP request was not a web request" })))
     )
-    const issuer = mcpIssuer(auth.publicOrigin)
+    const issuer = bearer.issuer
     const verdict = yield* bearer
       .verify(web, { issuer, audience: mcpResourceOf(issuer), scope: itemsReadScope })
       .pipe(Effect.orElseSucceed(() => McpBearerVerdict.Rejected({ response: new Response(null, { status: 401 }) })))

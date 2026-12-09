@@ -28,6 +28,7 @@ import type { OpenRouter } from "@beep/openrouter/OpenRouter"
 
 import { authReferenceUrl } from "@inventory/access-host/AuthReference"
 import type { AccessLive } from "@inventory/access-host/Host"
+import type { McpItemSourceShape } from "@inventory/access-host/McpItems"
 import { McpItemSource, McpRoute } from "@inventory/access-host/McpItems"
 import { readerMiddleware } from "@inventory/access-host/ReaderMiddleware"
 import { SignInRoute } from "@inventory/access-host/SignIn"
@@ -159,23 +160,20 @@ export const makeRoutes = <E, R>(options: {
  *
  * @category layers
  */
-export const McpItemSourceLive = Layer.effect(
+export const McpItemsFromImports = Layer.effect(
   McpItemSource,
   Effect.gen(function* () {
     const imports = yield* ImportStore
-    return {
-      list: (organizationId: OrganizationId) =>
-        imports.items(organizationId).pipe(
-          Effect.flatMap((rows) =>
-            StoredItem.Collection.encodeEffect(rows).pipe(
-              Effect.flatMap(S.decodeEffect(S.Array(S.Json))),
-              Effect.catch(() =>
-                Effect.die(Invariant.make({ message: "A stored item did not encode as JSON for MCP" }))
-              )
-            )
+    const list: McpItemSourceShape["list"] = (organizationId: OrganizationId) =>
+      imports.items(organizationId).pipe(
+        Effect.flatMap((rows) =>
+          StoredItem.Collection.encodeEffect(rows).pipe(
+            Effect.flatMap(S.decodeEffect(S.Array(S.Json))),
+            Effect.catch(() => Effect.die(Invariant.make({ message: "A stored item did not encode as JSON for MCP" })))
           )
         )
-    }
+      )
+    return McpItemSource.of({ list })
   }).pipe(Effect.withSpan("App.mcpItems"))
 )
 
@@ -204,7 +202,7 @@ export const servicesWith = <E, R, ME, MR, SE, SR>(options: {
   const gateway = ModelAllowanceOverUsage.pipe(Layer.provide(reach))
   // The catalog: its two stores on D1, and suggestions and the table assistant, which use the model and the allowance.
   const catalog = CatalogLive.pipe(Layer.provide(Layer.merge(base, gateway)))
-  const mcpItems = McpItemSourceLive.pipe(Layer.provide(catalog))
+  const mcpItems = McpItemsFromImports.pipe(Layer.provide(catalog))
   // Confirm, Take back and Remove send their commands to the catalog's model, reading its rows and plans on D1.
   const commands = ImportCommandsOverCatalog.pipe(Layer.provide(Layer.mergeAll(reach, catalog, CatalogStoresD1)))
   return Layer.mergeAll(

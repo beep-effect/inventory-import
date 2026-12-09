@@ -276,7 +276,7 @@ const decodeSettings = S.decodeUnknownEffect(
 
 layer(NodeServices.layer)("the project's settings", (it) => {
   it.effect(
-    "call each hook after an edit straight from the repository CLI, with no script between",
+    "call the edit, schema-hint and redaction hooks straight from the repository CLI, with no script between",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       PlatformError.PlatformError | S.SchemaError,
@@ -288,11 +288,11 @@ layer(NodeServices.layer)("the project's settings", (it) => {
       const cli =
         'PATH="$HOME/.local/share/mise/shims:$PATH" bun "$CLAUDE_PROJECT_DIR"/packages/tooling/tool/cli/src/bin.main.ts'
       expect(A.filter(commands, Str.startsWith(`${cli} hook `))).toEqual([
-        `${cli} hook defaults`,
-        `${cli} hook shapes`,
-        `${cli} hook idioms`,
-        `${cli} hook schema-idiom`
+        `${cli} hook edit`,
+        `${cli} hook schema-idiom`,
+        `${cli} hook redact`
       ])
+      expect(A.filter(commands, Str.includes(" laws format-hook"))).toEqual([])
       expect(A.filter(commands, Str.includes(".sh"))).toEqual([])
     })
   )

@@ -66,10 +66,10 @@ jobs:
     environment: ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && vars.TURBO_CACHE_API != '' && 'turbo-cache-write' || null }}
     steps:
       # The whole history, so the change can be compared with the commit it started from.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .tool-versions
       - uses: oven-sh/setup-bun@v2
@@ -156,7 +156,7 @@ jobs:
         run: bun run --cwd apps/docs test:reference
       - name: Keep the static reference screenshots
         if: ${{ !cancelled() && matrix.half == 'others' && steps.profile.outputs.documents != 'true' }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: docs-reference-screenshots
           path: apps/docs/.scratch/reference-*.png
@@ -172,7 +172,7 @@ jobs:
       # out unless told.
       - name: Keep turbo's times
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.artifact }}
           path: .turbo/runs/*.json
@@ -201,7 +201,9 @@ jobs:
             artifact: turbo-runs-documentation
     name: ${{ matrix.name }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # A merge group forces, so the root laws run uncached in every group: about fourteen minutes, which the room
+    # here has to cover or no group ever passes.
+    timeout-minutes: 30
     # A job's permissions replace the workflow's: the bans' ledgers are compared, on a push, with the last commit of the
     # branch whose run passed, so this job alone reads the runs.
     permissions:
@@ -217,10 +219,10 @@ jobs:
     steps:
       # The bans' ledgers may only fall, compared with where this commit left main (their merge base): the whole
       # history is fetched so git can find it (packages/tooling/tool/cli/ledgers).
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .tool-versions
       - uses: oven-sh/setup-bun@v2
@@ -285,7 +287,7 @@ jobs:
       # Turbo's own time for each law (the runner's `--summarize`), kept with the run (goals/ci-speed).
       - name: Keep turbo's times
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.artifact }}
           path: .turbo/runs/*.json
@@ -307,10 +309,10 @@ jobs:
     environment: ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && vars.TURBO_CACHE_API != '' && 'turbo-cache-write' || null }}
     steps:
       # The whole history, so the change can be compared with the commit it started from.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .tool-versions
       - uses: oven-sh/setup-bun@v2
@@ -358,7 +360,7 @@ jobs:
       # out unless told.
       - name: Keep turbo's times
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: turbo-runs-web
           path: .turbo/runs/*.json
@@ -402,10 +404,10 @@ jobs:
     environment: ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && vars.TURBO_CACHE_API != '' && 'turbo-cache-write' || null }}
     steps:
       # The whole history, as these tests had it when they ran in the one check job.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .tool-versions
       - uses: oven-sh/setup-bun@v2
@@ -461,7 +463,7 @@ jobs:
       # out unless told.
       - name: Keep turbo's times
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.artifact }}
           path: .turbo/runs/*.json
@@ -480,10 +482,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .tool-versions
       - uses: oven-sh/setup-bun@v2
@@ -596,10 +598,10 @@ jobs:
             profile: fold
     steps:
       # The whole history, so the change can be compared with the commit it started from.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .tool-versions
       - uses: oven-sh/setup-bun@v2
@@ -645,7 +647,7 @@ jobs:
       # out unless told.
       - name: Keep turbo's times
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: turbo-runs-${{ matrix.part }}
           path: .turbo/runs/*.json
@@ -679,10 +681,10 @@ jobs:
     timeout-minutes: 20
     steps:
       # The whole history, so the change can be compared with the commit it started from.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .tool-versions
       - uses: oven-sh/setup-bun@v2

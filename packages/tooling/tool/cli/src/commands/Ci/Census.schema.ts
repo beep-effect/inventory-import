@@ -14,6 +14,7 @@
 
 import * as Duration from "effect/Duration"
 import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils"
@@ -184,10 +185,9 @@ export class RunsPage extends S.Opaque<RunsPage, { readonly brand: unique symbol
     workflow_runs: S.Array(WorkflowRun).pipe(S.annotateKey({ description: "The runs on this page" }))
   }).pipe($I.annotate("RunsPage", { description: "A page of the run listing" }))
 ) {
-  static readonly Collection = S.Array(RunsPage).pipe(
-    withStatics((collection) => ({
-      FromJson: S.fromJsonString(collection).pipe(withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec) })))
-    }))
+  /** One page as a line of JSON, as `gh api --paginate --jq 'tojson'` prints it. */
+  static readonly FromJson = S.fromJsonString(RunsPage).pipe(
+    withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec) }))
   )
 }
 
@@ -213,10 +213,9 @@ export class JobsPage extends S.Opaque<JobsPage, { readonly brand: unique symbol
     jobs: S.Array(WorkflowJob).pipe(S.annotateKey({ description: "The jobs on this page" }))
   }).pipe($I.annotate("JobsPage", { description: "A page of a run's jobs" }))
 ) {
-  static readonly Collection = S.Array(JobsPage).pipe(
-    withStatics((collection) => ({
-      FromJson: S.fromJsonString(collection).pipe(withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec) })))
-    }))
+  /** One page as a line of JSON: as `gh api --paginate --jq 'tojson'` prints it, and as the census's cache keeps it. */
+  static readonly FromJson = S.fromJsonString(JobsPage).pipe(
+    withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec), encodeEffect: S.encodeEffect(codec) }))
   )
 }
 
@@ -311,12 +310,23 @@ export declare namespace RunRead {
   }
 }
 
-const count = (description: string) => S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(S.annotateKey({ description }))
+/**
+ * A count a census reports: a whole number, never below zero, its key described as given.
+ *
+ * @category constructors
+ */
+export const count = (description: string) =>
+  S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(S.annotateKey({ description }))
 
-/** A time a percentile gives: finite, which its JSON can hold. */
-const finiteTime = S.DurationFromMillis.check(
-  S.makeFilter((time: Duration.Duration) => Duration.isFinite(time), { expected: "a finite duration" })
-)
+// A time a percentile gives: finite, which its JSON can hold. A generated one is drawn as whole milliseconds, so it
+// is finite as made: left to the decoded `Duration`, half of the draws are infinite and the filter discards them.
+const finiteTime = S.DurationFromMillis.annotate({
+  toCodecArbitrary: () =>
+    S.link<Duration.Duration>()(
+      S.Int.check(S.isBetween({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER })),
+      SchemaTransformation.durationFromMillis
+    )
+}).check(S.makeFilter((time: Duration.Duration) => Duration.isFinite(time), { expected: "a finite duration" }))
 
 const percentileKey = (description: string) => finiteTime.pipe(S.annotateKey({ description }), S.OptionFromNullOr)
 

@@ -14,6 +14,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 import type { BadRequestProblem, InternalServerErrorProblem } from "effect/http-api/HttpApiError"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 import type { HttpClientError } from "effect/http/HttpClientError"
@@ -238,7 +239,7 @@ layer(
 // The Items table has a search box: the request says so, and a search change is then allowed, from the rules or a
 // model. A table that says it has none still refuses one.
 const searchable = (prompt: string) => ({
-  payload: ViewRequest.make({ ...request(prompt).payload, searchable: true })
+  payload: ViewRequest.make(Struct.assign(request(prompt).payload, { searchable: true }))
 })
 
 layer(TestApp)("the table assistant filling a table's search box, with no AI key", (it) => {

@@ -1,4 +1,5 @@
 import * as DateTime from "effect/DateTime"
+import * as Struct from "effect/Struct"
 /** Two generations used to exercise authorization before a sweep deletes a plan. */
 
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
@@ -21,7 +22,8 @@ export const second = ExpiringConfirmPlan.make({
   stagedAt: DateTime.makeUnsafe(1),
   generation: "second"
 })
-export const missing = ExpiringConfirmPlan.make({
-  ...first,
-  importId: ImportId.make("00000000-0000-4000-8000-000000000005")
-})
+export const missing = ExpiringConfirmPlan.make(
+  Struct.assign(first, {
+    importId: ImportId.make("00000000-0000-4000-8000-000000000005")
+  })
+)
