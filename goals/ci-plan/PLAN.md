@@ -15,8 +15,8 @@ One pull request a step; steps 1 and 2 are the first slice and may land in eithe
 | 1b | The census is given a quota guard: it reads GitHub's remaining core quota before it starts and refuses, in words, a window whose calls (one listing a hundred runs, one of jobs a run) would take more than half of what is left; `--budget` overrides. The baseline week is run after it lands, in a quiet hour | 1 merged and `main` green | done |
 | 2 | The forced run moves to the merge group: `ci.yml`'s token, mode, force and environment expressions; the `turbo-cache-write` environment admits `gh-readonly-queue/main/*` (through the API while the stack's deploy is held, [#1157](https://github.com/beep-effect/inventory-import/issues/1157), and in `packages/infra` so the two agree); the hook's fingerprint of `ci.yml`. One merged pull request is read for a forced group and a replayed push | nothing | done |
 | 3a | The plan, without the workflow: `Partition` and `CiPlan` schemas, the table (each partition naming the rule of `CheckProfile.schema.ts` that says what reaches it, its weight and, where it runs alone, the reason), `bun run beep ci plan` printing the matrix for an event and a change, the derive-again check a job runs, and the law that holds the table to the workspace. `ci.yml` is not touched | 1, for the weights | done |
-| 3b | The planned matrix in `ci.yml`: a plan job, the jobs allocated from its output, each deriving the plan again, short work packed by weight, the two aggregates passing a stated skip; the hook reading the table; the fingerprint | 2 and 3a, which change the same file and the table | doing |
-| 4 | The cuts: the root laws and the CLI with the catalog's domain, cut in the table by what turbo's kept times show, until no job's work passes 8 minutes at p95 | 3b | doing |
+| 3b | The planned matrix in `ci.yml`: a plan job, the jobs allocated from its output, each deriving the plan again, short work packed by weight, the two aggregates passing a stated skip; the hook reading the table; the fingerprint | 2 and 3a, which change the same file and the table | done |
+| 4 | The cuts: the root laws and the CLI with the catalog's domain, cut in the table by what turbo's kept times show, until no job's work passes 8 minutes at p95 | 3b | done |
 | 5 | The verdict: the census of a week after step 3 in which `main` was green. Over 15 minutes at p95, the overflow question goes to Benjamin | 3, and a week | todo |
 
 ## Baseline
@@ -176,4 +176,13 @@ One afternoon read job by job is in [report 01](../../explorations/ci-sharding/r
 - 2026-12-09. Acceptance read against `main` and ticked in the SPEC where met. Not ticked: the hook's receipt beside
   the plan on one change (it needs a pre-push run on the workstation, held while its compute is held); the two
   lines that wait for a census (no job over 8 minutes; the required names within 15 minutes).
-
+- 2026-12-09. Step 3b is done: the planned matrix has been in `main` since #1435 merged at 10:29Z.
+- 2026-12-09. Step 4's second round merged as c4c8b47fb (#1480): "Check, test and build (all but the two longest)"
+  is cut into the documentation site, the app with the longest tests, and the rest; the slow tests into the data
+  grid's and the other workspaces'. Twenty partitions, each on its own runner. Its merge group, run 48350942638,
+  by job: the longest is the app's slow tests, the first half, 397 s; the four parts of the root laws 251, 342, 392
+  and 393 s; the documentation site 333 s; the app with the longest tests 258 s; the rest 196 s; the data grid
+  298 s; the other workspaces' slow tests 218 s; the CLI's sets 369 and 333 s. No job passed 480 s. The search of
+  the model (42 s) and the proofs (42 s) were replayed from the shared cache in that run, so it does not measure
+  them. Step 4 is done on this run; the census of step 5 is what says so at p95, and a job it shows over 8 minutes
+  reopens the step.
