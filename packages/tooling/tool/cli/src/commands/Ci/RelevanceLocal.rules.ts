@@ -104,6 +104,14 @@ export const summariesByRun = (input: {
   )
 }
 
+/**
+ * The finished runs whose task time is their own: every one but a push, whose record notes the turbo runs of its
+ * steps, which are runs of their own.
+ *
+ * @category predicates
+ */
+export const ownWork = (run: HistoryRun.Finished): boolean => !RunSubject.guards.Push(run.started.subject)
+
 /** The runs of a change: they keep the paths it covered. A push's step keeps none of its own and takes its push's. */
 const ofAChange = RunSubject.isAnyOf(["Changed", "Push", "PushStep"])
 
@@ -189,6 +197,7 @@ export const localRelevanceOf = (input: {
   readonly file: string
   readonly runs: ReadonlyArray<LocalRunRelevance>
   readonly finished: number
+  readonly pushes: number
   readonly notEnded: number
 }): LocalRelevance => {
   const withPaths = (paths: LocalPaths) => A.filter(input.runs, (run) => run.paths === paths)
@@ -212,6 +221,7 @@ export const localRelevanceOf = (input: {
       notAllKept: apartOf(withPaths(LocalPaths.Enum.NotAllKept)),
       notRecorded: apartOf(withPaths(LocalPaths.Enum.NotRecorded)),
       wholeTreeRuns: apartOf(withPaths(LocalPaths.Enum.WholeTree)),
+      pushes: input.pushes,
       timesNotFound: A.filter(input.runs, (run) => run.timesFound < run.turboRuns).length,
       notEnded: input.notEnded
     })
@@ -291,6 +301,6 @@ export const localLines = (input: {
     "",
     `Judged: ${apartText(totals.judged)}; not reached: ${minutesCell(totals.irrelevantMinutes)} min, ${percentCell(totals.share)} (no line is set). Whole tree: ${minutesCell(totals.wholeTree)} min.`,
     `Apart, not judged: paths not all kept ${apartText(totals.notAllKept)}; paths not recorded ${apartText(totals.notRecorded)} (written before records kept paths, or ended before reading them); runs of the whole tree ${apartText(totals.wholeTreeRuns)}.`,
-    `Turbo times not found: ${groupedCount(totals.timesNotFound)} runs, their task time a floor (the worktree or its summaries removed, or a push's step run in a clone since removed). Not ended: ${groupedCount(totals.notEnded)}.`
+    `Turbo times not found: ${groupedCount(totals.timesNotFound)} runs, their task time a floor (the worktree or its summaries removed, or a push's step run in a clone since removed). Pushes: ${groupedCount(totals.pushes)}, their turbo runs counted in their steps. Not ended: ${groupedCount(totals.notEnded)}.`
   ]
 }

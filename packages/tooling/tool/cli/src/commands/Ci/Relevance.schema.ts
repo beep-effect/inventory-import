@@ -749,7 +749,8 @@ export declare namespace LocalApart {
  *
  * The judged runs are those whose record kept every path of their change. `share` is what of their task time the
  * changes could not fail; no line is set for it yet, so it is printed and never judged. The runs whose paths were not
- * all kept, not recorded, or that ran the whole tree are counted apart. `timesNotFound` counts the runs with a turbo
+ * all kept, not recorded, or that ran the whole tree are counted apart. A push's record notes the turbo runs of its
+ * steps, so a push is counted in `pushes` and its work in its steps' rows. `timesNotFound` counts the runs with a turbo
  * run whose summary was not found (its worktree removed, its summaries cleared, or a push's step run in a clone since
  * removed); `notEnded` the runs in the window with no end line.
  *
@@ -768,6 +769,7 @@ export class LocalTotals extends S.Opaque<LocalTotals, { readonly brand: unique 
     notAllKept: LocalApart.pipe(S.annotateKey({ description: "Runs whose record cut their paths" })),
     notRecorded: LocalApart.pipe(S.annotateKey({ description: "Runs of a change whose record holds no paths" })),
     wholeTreeRuns: LocalApart.pipe(S.annotateKey({ description: "Runs over the whole tree, with no change to judge" })),
+    pushes: count("Pushes, whose record notes their steps' turbo runs: counted in their steps"),
     timesNotFound: count("Runs with a turbo run whose summary was not found"),
     notEnded: count("Runs that started in the window and wrote no end")
   }).pipe(
@@ -794,6 +796,7 @@ export declare namespace LocalTotals {
     readonly notAllKept: LocalApart.Encoded
     readonly notRecorded: LocalApart.Encoded
     readonly wholeTreeRuns: LocalApart.Encoded
+    readonly pushes: number
     readonly timesNotFound: number
     readonly notEnded: number
   }

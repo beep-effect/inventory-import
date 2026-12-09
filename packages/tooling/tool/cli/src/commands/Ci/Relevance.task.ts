@@ -56,6 +56,7 @@ import {
   localRelevanceOf,
   localRunOf,
   localRunsIn,
+  ownWork,
   summariesByRun
 } from "./RelevanceLocal.rules.ts"
 import { RelevanceTimes } from "./RelevanceTimes.service.ts"
@@ -96,7 +97,8 @@ const localRelevance = Effect.fnUntraced(function* (
   const read = yield* recorder.lines
   const all = historyRuns({ lines: read.lines, alive: () => false })
   const inWindow = localRunsIn({ runs: all, span })
-  const finished = A.filter(inWindow, HistoryRun.guards.Finished)
+  const ended = A.filter(inWindow, HistoryRun.guards.Finished)
+  const finished = A.filter(ended, ownWork)
   // A push's step takes its push's paths; the push is looked for among every run, as it may start before the window.
   const pushes = A.filter(all, HistoryRun.guards.Finished)
   const coveredOf = (id: string): CheckRecordLine.Ended["covered"] =>
@@ -140,8 +142,9 @@ const localRelevance = Effect.fnUntraced(function* (
   return localRelevanceOf({
     file: read.file,
     runs,
-    finished: finished.length,
-    notEnded: inWindow.length - finished.length
+    finished: ended.length,
+    pushes: ended.length - finished.length,
+    notEnded: inWindow.length - ended.length
   })
 })
 

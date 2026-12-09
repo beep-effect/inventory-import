@@ -60,6 +60,7 @@ import {
   localRelevanceOf,
   localRunOf,
   localRunsIn,
+  ownWork,
   summariesByRun
 } from "../src/commands/Ci/RelevanceLocal.rules.ts"
 import { endedLine, at as recordAt, startedLine } from "./support/checkRecord.ts"
@@ -411,7 +412,7 @@ describe("a pull request's relevance and the window's totals", () => {
         }
       ]
     })
-    const local = localRelevanceOf({ file: "/h/test.ndjson", runs: [], finished: 0, notEnded: 0 })
+    const local = localRelevanceOf({ file: "/h/test.ndjson", runs: [], finished: 0, pushes: 0, notEnded: 0 })
     const report = relevanceReportOf({ span, pulls: [relevance, codeRelevance], local })
     expect(report.totals.billedMinutes).toBe(87)
     expect(report.totals.irrelevantMinutes).toBe(14)
@@ -506,6 +507,17 @@ describe("the local runs", () => {
     expect(localPathsOf({ run: tier, covered: none }).paths).toBe("WholeTree")
   })
 
+  it("leaves a push's own row out, its steps' turbo runs being its notes", () => {
+    const push = finishedOf({
+      id: "p-1",
+      from: 0,
+      to: 1,
+      subject: RunSubject.cases.Push.make({ via: "Hook", destination: "refs/heads/x", head: "b", base: "a" })
+    })
+    const runs = A.filter([push, finishedOf({ id: "c-1", from: 0, to: 1 })], ownWork)
+    expect(A.map(runs, (run) => run.started.id)).toStrictEqual(["c-1"])
+  })
+
   it("gives a push's step its push's paths", () => {
     const step = finishedOf({
       id: "s-1",
@@ -579,7 +591,13 @@ describe("the local runs", () => {
       tasks
     })
     expect(causesTotal(unrecorded.causes)).toBe(0)
-    const local = localRelevanceOf({ file: "/h/test.ndjson", runs: [judged, unrecorded], finished: 3, notEnded: 1 })
+    const local = localRelevanceOf({
+      file: "/h/test.ndjson",
+      runs: [judged, unrecorded],
+      finished: 3,
+      pushes: 1,
+      notEnded: 1
+    })
     expect(local.totals.judged.runs).toBe(1)
     expect(local.totals.irrelevantMinutes).toBe(1)
     expect(O.map(local.totals.share, (share) => Num.round(share, 3))).toStrictEqual(O.some(0.333))
@@ -588,5 +606,6 @@ describe("the local runs", () => {
     const lines = localLines({ span, local })
     expect(A.some(lines, (line) => Str.includes("1 min, 33.3% (no line is set)")(line))).toBe(true)
     expect(A.some(lines, (line) => Str.includes("paths not recorded 1 run, 3 task min")(line))).toBe(true)
+    expect(A.some(lines, (line) => Str.includes("Pushes: 1, their turbo runs counted in their steps")(line))).toBe(true)
   })
 })
