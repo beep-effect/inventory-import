@@ -9,6 +9,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as O from "effect/Option"
+import * as Struct from "effect/Struct"
 
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
@@ -79,7 +80,7 @@ describe("the Result step's sentences", () => {
     const changedAll = viewAt({
       revision: 1,
       status: "Imported",
-      takeBack: TakeBackState.make({ ...takeBack, removable: 0, restorable: 0, changedCount: 4 })
+      takeBack: TakeBackState.make(Struct.assign(takeBack, { removable: 0, restorable: 0, changedCount: 4 }))
     })
     expect(takeBackOffered({ view: changedAll, canImport: true })).toBe(false)
     expect(noLongerTakenBack(changedAll)).toBe(true)
@@ -90,9 +91,9 @@ describe("the Result step's sentences", () => {
     expect(undoesSentence(viewAt({ revision: 1, takeBack }))).toBe(
       "removes the 3 items that items.csv created and puts back the 1 item it replaced as it was before"
     )
-    expect(undoesSentence(viewAt({ revision: 1, takeBack: TakeBackState.make({ ...takeBack, restorable: 0 }) }))).toBe(
-      "removes the 3 items that items.csv created"
-    )
+    expect(
+      undoesSentence(viewAt({ revision: 1, takeBack: TakeBackState.make(Struct.assign(takeBack, { restorable: 0 })) }))
+    ).toBe("removes the 3 items that items.csv created")
   })
 
   it("shows Taken back and Updated only when they hold rows or are shown", () => {
