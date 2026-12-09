@@ -143,8 +143,8 @@ function DataTableDateFilterContent<TData extends RowData>({
         dir={dir}
         className="w-auto p-0"
         align="start"
-        // The calendar's day with the tab stop (the chosen day, else today) takes focus on open, as react-day-picker's
-        // `autoFocus` gave the range calendar.
+        // The calendar's day with the tab stop (the chosen day, else today) takes focus on open, as the old
+        // calendar's `autoFocus` did.
         initialFocus="[data-slot=calendar-day][tabindex='0']"
       >
         {multiple === true ? (
