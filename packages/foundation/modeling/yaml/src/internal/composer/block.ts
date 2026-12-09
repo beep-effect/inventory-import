@@ -13,6 +13,7 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { defect } from "@beep/utils/Defect"
 import * as O from "@beep/utils/Option"
 
 import { YamlAlias, YamlMap, YamlNode, YamlPair, YamlScalar, YamlSeq } from "../../YamlNode.ts"
@@ -75,6 +76,22 @@ import {
   reportUnexpectedContent,
   sameLine
 } from "./state.ts"
+
+class ComposerInvariantFailure extends S.TaggedError<ComposerInvariantFailure, { readonly brand: unique symbol }>(
+  $I.id("ComposerInvariantFailure")
+)(
+  "ComposerInvariantFailure",
+  {
+    message: S.String.pipe(
+      S.annotateKey({
+        description: "The composer invariant that the scanned block children broke."
+      })
+    )
+  },
+  {
+    description: "A defect raised when the block composer meets a shape its own scan ruled out."
+  }
+) {}
 
 const isYamlAlias = S.is(YamlAlias)
 const isYamlScalar = S.is(YamlScalar)
@@ -762,18 +779,20 @@ const pushInlineImplicitKeyMap: {
   const innerItems = flattenBlockMapChildren(sliceChildren, state)
   const innerPairs = A.empty<YamlPair>()
   const innerTrailing = buildPairs(innerItems, innerPairs, state.text)
-  const firstC = O.getOrThrow(findFirstContent(sliceChildren))
-  const lastC = O.getOrThrow(findLastContent(sliceChildren))
-  const innerOffset = firstC.offset
-  const innerEnd = lastC.offset + lastC.length
-  const innerMap = YamlMap.make({
-    items: innerPairs,
-    style: "block",
-    offset: innerOffset,
-    length: innerEnd - innerOffset,
-    ...O.getSomesStruct({ comment: O.fromUndefinedOr(innerTrailing) })
+  O.match(O.all({ first: findFirstContent(sliceChildren), last: findLastContent(sliceChildren) }), {
+    onNone: () =>
+      defect(ComposerInvariantFailure.make({ message: "An inline implicit-key map was scanned with no content node" })),
+    onSome: ({ first, last }) => {
+      const innerMap = YamlMap.make({
+        items: innerPairs,
+        style: "block",
+        offset: first.offset,
+        length: last.offset + last.length - first.offset,
+        ...O.getSomesStruct({ comment: O.fromUndefinedOr(innerTrailing) })
+      })
+      pushBlockMapNode(scan, state, innerMap, first.offset)
+    }
   })
-  pushBlockMapNode(scan, state, innerMap, innerOffset)
   scan.index = endIdx - 1
 })
 
@@ -1384,18 +1403,18 @@ const takePairPendingFields: {
   (build: PairBuild, anchorOffset: number): CommentFields
   (anchorOffset: number): (build: PairBuild) => CommentFields
 } = dual(2, (build: PairBuild, anchorOffset: number): CommentFields => {
-  let commentBefore = O.getOrUndefined(joinPendingComments(build.pending))
-  if (anchorOffset >= 0 && hasBlankLineAbove(build.text, anchorOffset)) {
-    if (P.isNotUndefined(commentBefore)) {
-      commentBefore = `${commentBefore}\n`
-    } else if (
-      !build.pendingSpace &&
-      build.lastEnd >= 0 &&
-      !blankAboveIsKeepChompContent(build.text, anchorOffset, build.lastNode)
-    ) {
-      build.pendingSpace = true
-    }
+  const joined = joinPendingComments(build.pending)
+  const blankAbove = anchorOffset >= 0 && hasBlankLineAbove(build.text, anchorOffset)
+  if (
+    blankAbove &&
+    O.isNone(joined) &&
+    !build.pendingSpace &&
+    build.lastEnd >= 0 &&
+    !blankAboveIsKeepChompContent(build.text, anchorOffset, build.lastNode)
+  ) {
+    build.pendingSpace = true
   }
+  const commentBefore = blankAbove ? O.map(joined, (comment) => `${comment}\n`) : joined
   const fields = leadingCommentFields(commentBefore, build.pendingSpace)
   build.pending = []
   build.pendingSpace = false
@@ -1657,12 +1676,15 @@ const joinTerminalRun: {
     lastEnd: number,
     lastNode: YamlNode | undefined,
     parts: ReadonlyArray<PendingComment>
-  ): string | undefined => {
-    const joined = O.getOrUndefined(joinPendingComments(parts))
-    const first = parts[0]
-    if (P.isUndefined(joined) || P.isUndefined(first)) return joined
-    return terminalRunHasLeadingBlank(text, lastEnd, lastNode, first) ? `\n${joined}` : joined
-  }
+  ): string | undefined =>
+    O.match(joinPendingComments(parts), {
+      onNone: () => undefined,
+      onSome: (joined) =>
+        O.match(A.head(parts), {
+          onNone: () => joined,
+          onSome: (first) => (terminalRunHasLeadingBlank(text, lastEnd, lastNode, first) ? `\n${joined}` : joined)
+        })
+    })
 )
 
 const partitionEscapedComments: {
@@ -2451,12 +2473,12 @@ const acceptSeqOwnLineComment: {
 })
 
 const takeSeqCommentBefore: {
-  (scan: BlockSeqScan, text: string, node: YamlNode): string | undefined
-  (text: string, node: YamlNode): (scan: BlockSeqScan) => string | undefined
-} = dual(3, (scan: BlockSeqScan, text: string, node: YamlNode): string | undefined => {
-  const commentBefore = O.getOrUndefined(joinPendingComments(scan.pending))
+  (scan: BlockSeqScan, text: string, node: YamlNode): O.Option<string>
+  (text: string, node: YamlNode): (scan: BlockSeqScan) => O.Option<string>
+} = dual(3, (scan: BlockSeqScan, text: string, node: YamlNode): O.Option<string> => {
+  const commentBefore = joinPendingComments(scan.pending)
   if (node.length === 0 || !hasBlankLineAbove(text, node.offset)) return commentBefore
-  if (P.isNotUndefined(commentBefore)) return `${commentBefore}\n`
+  if (O.isSome(commentBefore)) return O.some(`${commentBefore.value}\n`)
   if (
     !scan.pendingSpace &&
     scan.lastItemEnd >= 0 &&
@@ -2473,7 +2495,7 @@ const pushSeqItem: {
 } = dual(3, (scan: BlockSeqScan, state: ComposerState, node: YamlNode): void => {
   const commentBefore = takeSeqCommentBefore(scan, state.text, node)
   const decorated =
-    P.isNotUndefined(commentBefore) || scan.pendingSpace
+    O.isSome(commentBefore) || scan.pendingSpace
       ? withCommentFields(node, leadingCommentFields(commentBefore, scan.pendingSpace))
       : node
   scan.pending = []

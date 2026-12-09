@@ -34,7 +34,7 @@ const Sample = S.Struct({
 const direct = (text: string): RawYamlDocument => {
   const [cst] = parseCSTAll(text)
   if (P.isUndefined(cst)) return composeFirstDocument(text, ParseOptionsInput.make({}))
-  return composeDocument(createState(text, { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({})))(cst)
+  return composeDocument(createState(text, { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({})), false)(cst)
 }
 const parsers = [
   (text: string) => composeFirstDocument(text, ParseOptionsInput.make({})),

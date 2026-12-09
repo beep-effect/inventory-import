@@ -269,7 +269,7 @@ const assertLenient: {
   (rule: YamlRule, fixture: InferenceFixture, evidence: StyleEvidence): void
   (fixture: InferenceFixture, evidence: StyleEvidence): (rule: YamlRule) => void
 } = dual(3, (rule: YamlRule, fixture: InferenceFixture, evidence: StyleEvidence): void => {
-  const lenient = YamlLint.resolveLenient(evidence, emptyBase)
+  const lenient = YamlLint.resolveLenientWith(evidence, emptyBase)
   const expectation = fixture.strict
   if (P.isNotUndefined(fixture.lenient)) {
     assert.deepStrictEqual(lenient.rules[rule.id], fixture.lenient, "the fixture's explicit lenient pick")
@@ -294,7 +294,7 @@ const checkInferenceFixture: {
   const evidence = evidenceFor(rule, fixture.inputs)
   if (P.isNotUndefined(fixture.floors)) assertFloors(rule, evidence, fixture.floors)
   const expectation = fixture.strict
-  const strict = YamlLint.resolveStrict(evidence, emptyBase)
+  const strict = YamlLint.resolveStrictWith(evidence, emptyBase)
   if (expectation.kind === "conflict") assertStrictConflict(rule, fixture, expectation, strict)
   else assertStrictResolved(rule, expectation, strict)
   assertLenient(rule, fixture, evidence)
@@ -321,7 +321,7 @@ export const testRuleInference: {
         if (P.isNotUndefined(fixture.floors) && R.keys(fixture.floors).length > 0 && evidence.floors.length === 0) {
           return true
         }
-        const strict = YamlLint.resolveStrict(evidence, emptyBase)
+        const strict = YamlLint.resolveStrictWith(evidence, emptyBase)
         if (fixture.strict.kind === "conflict") return Result.isSuccess(strict)
         if (fixture.strict.kind === "options") {
           return Result.isSuccess(strict) && P.isUndefined(strict.success.rules[rule.id])

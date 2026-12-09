@@ -72,7 +72,7 @@ describe("inference identity regressions", () => {
         ["a\u0000b", "c", 2, 7]
       ]
     )
-    const config = Result.getOrThrow(YamlLint.resolveStrict(combined, YamlLintConfig.make({ rules: {} })))
+    const config = Result.getOrThrow(YamlLint.resolveStrictWith(combined, YamlLintConfig.make({ rules: {} })))
     assert.deepStrictEqual(config.rules, { a: { "b\u0000c": "double" }, "a\u0000b": { c: "double" } })
   })
 
@@ -110,8 +110,8 @@ describe("inference identity regressions", () => {
       })
     ]) {
       for (const config of [
-        Result.getOrThrow(YamlLint.resolveStrict(evidence, base)),
-        YamlLint.resolveLenient(evidence, base)
+        Result.getOrThrow(YamlLint.resolveStrictWith(evidence, base)),
+        YamlLint.resolveLenientWith(evidence, base)
       ]) {
         assert.deepStrictEqual(R.keys(config.rules), ["__proto__"])
         const entry = O.getOrThrow(R.get(config.rules, "__proto__"))
@@ -123,8 +123,8 @@ describe("inference identity regressions", () => {
       }
     }
     const off = YamlLintConfig.make({ rules: R.fromEntries([["__proto__", "off"] as const]) })
-    assert.deepStrictEqual(YamlLint.resolveLenient(evidence, off), off)
-    assert.deepStrictEqual(Result.getOrThrow(YamlLint.resolveStrict(evidence, off)), off)
+    assert.deepStrictEqual(YamlLint.resolveLenientWith(evidence, off), off)
+    assert.deepStrictEqual(Result.getOrThrow(YamlLint.resolveStrictWith(evidence, off)), off)
   })
 
   it("the plain inference report validates and round-trips through its schema", () => {
@@ -274,7 +274,7 @@ describe("YamlLint.resolveStrict", () => {
 
   it("an explicit base 'off' outranks inference", () => {
     const base = YamlLintConfig.make({ rules: { "quoted-strings": "off" } })
-    const resolved = YamlLint.inferStrict("a: 'x'\n", YamlLint.builtins, base)
+    const resolved = YamlLint.inferStrictWith("a: 'x'\n", YamlLint.builtins, base)
     assertSuccess(resolved, Result.getOrThrow(resolved))
     if (Result.isSuccess(resolved)) {
       assert.strictEqual(resolved.success.rules["quoted-strings"], "off")
@@ -283,7 +283,7 @@ describe("YamlLint.resolveStrict", () => {
 
   it("a base severity survives the overlay", () => {
     const base = YamlLintConfig.make({ rules: { "quoted-strings": "warning" } })
-    const resolved = YamlLint.inferStrict("a: 'x'\n", YamlLint.builtins, base)
+    const resolved = YamlLint.inferStrictWith("a: 'x'\n", YamlLint.builtins, base)
     assertSuccess(resolved, Result.getOrThrow(resolved))
     if (Result.isSuccess(resolved)) {
       assert.deepStrictEqual(resolved.success.rules["quoted-strings"], { severity: "warning", quoteType: "single" })
@@ -296,7 +296,7 @@ describe("YamlLint.resolveStrict", () => {
       check: dual(2, (_ctx: LintContext, _options: unknown): Iterable<YamlLintDiagnostic> => []),
       infer: () => [StyleVote.make({ dimension: "style", value: "x", offset: 0, length: 0, line: 0, character: 0 })]
     })
-    const resolved = YamlLint.inferStrict("a: 1\n", [custom], YamlLintConfig.make({ rules: {} }))
+    const resolved = YamlLint.inferStrictWith("a: 1\n", [custom], YamlLintConfig.make({ rules: {} }))
     assertSuccess(resolved, Result.getOrThrow(resolved))
     if (Result.isSuccess(resolved)) {
       assert.deepStrictEqual(resolved.success.rules["my-rule"], { style: "x" })
@@ -335,7 +335,7 @@ describe("YamlLint.resolveStrict", () => {
     )
     assert.strictEqual(evidence.votes.length, 1)
     assert.strictEqual(evidence.votes[0]?.value, "x")
-    const resolved = YamlLint.resolveStrict(evidence, YamlLintConfig.make({ rules: {} }))
+    const resolved = YamlLint.resolveStrictWith(evidence, YamlLintConfig.make({ rules: {} }))
     assertSuccess(resolved, Result.getOrThrow(resolved))
     if (Result.isSuccess(resolved)) {
       assert.deepStrictEqual(resolved.success.rules["my-rule"], { style: "x" })
@@ -386,12 +386,12 @@ describe("YamlLint.resolveLenient / inferLenient", () => {
     const evidence = YamlLint.observe(text, YamlLint.builtins)
     assert.isAbove(evidence.floors.length, 0, "the corpus must actually measure floors")
     const base = YamlLintConfig.make({ rules: {} })
-    const strict = YamlLint.resolveStrict(evidence, base)
+    const strict = YamlLint.resolveStrictWith(evidence, base)
     assertSuccess(strict, Result.getOrThrow(strict))
     if (Result.isSuccess(strict)) {
       assert.isUndefined(strict.success.rules["line-length"])
       assert.isUndefined(strict.success.rules["empty-lines"])
     }
-    assert.isUndefined(YamlLint.resolveLenient(evidence, base).rules["line-length"])
+    assert.isUndefined(YamlLint.resolveLenientWith(evidence, base).rules["line-length"])
   })
 })

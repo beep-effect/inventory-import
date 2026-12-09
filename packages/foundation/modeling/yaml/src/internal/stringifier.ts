@@ -5,7 +5,7 @@
  */
 
 import * as A from "effect/Array"
-import { constant, dual, identity, pipe } from "effect/Function"
+import { dual, identity, pipe } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
@@ -36,13 +36,16 @@ import {
 import { MAX_NESTING_DEPTH } from "./composer/state.ts"
 import { isPrimaryHandleTag, splitNamedHandle, tagPrefixFor } from "./composer/tags.ts"
 import {
+  blockFoldedHeader,
+  blockLiteralHeader,
   foldRenderedScalar,
+  formatBlockFolded,
+  formatBlockLiteral,
+  formatSingleQuotedMultiline,
   hasInteriorTrailingWhitespace,
   hasNewlineSpacesTab,
   isControlChar,
-  renderBlockFolded,
-  renderBlockLiteral,
-  renderSingleQuotedMultiline
+  singleQuotedMultilineSource
 } from "./fold.ts"
 import { $I } from "./identity.ts"
 import type { StringifyOptionsInput } from "./options.ts"
@@ -446,23 +449,34 @@ const C0_NOT_ALREADY_ESCAPED_BY_NAME = /[\x00-\x08\x0b\x0c\x0e-\x1f]/g
 
 const CANONICAL_ESCAPED_CODE_POINT = /[\x00-\x08\x0b\x0c\x0e-\x1f]|[^\x00-\x7e]/gu
 
-const YAML_1_2_NAMED_C0_ESCAPES_BY_CODE: Readonly<Record<number, string>> = {
-  0: "\\0",
-  7: "\\a",
-  8: "\\b",
-  11: "\\v",
-  12: "\\f",
-  27: "\\e"
+const YAML_1_2_NAMED_C0_ESCAPES_BY_CODE: Readonly<Record<string, string>> = {
+  "0": "0",
+  "7": "a",
+  "8": "b",
+  "11": "v",
+  "12": "f",
+  "27": "e"
 }
 
 function escapeDoubleQuotedChar(ch: string): string {
-  const code = pipe(ch, Str.charCodeAt(0), O.getOrElse(constant(0)))
-  if (isControlChar(code))
-    return YAML_1_2_NAMED_C0_ESCAPES_BY_CODE[code] ?? `\\x${Str.padStart(2, "0")(code.toString(16))}`
-  return ch.length === 2
-    ? `\\U${Str.padStart(8, "0")(capitals(pipe(ch, Str.codePointAt(0), O.getOrElse(constant(code))).toString(16)))}`
-    : `\\u${Str.padStart(4, "0")(capitals(code.toString(16)))}`
+  return O.match(Str.charCodeAt(0)(ch), { onNone: () => "\\0", onSome: escapeCharCode(ch) })
 }
+
+const capitalHex = (code: number): string => capitals(code.toString(16))
+
+const escapeCharCode: {
+  (code: number, ch: string): string
+  (ch: string): (code: number) => string
+} = dual(2, (code: number, ch: string): string => {
+  if (isControlChar(code))
+    return O.match(R.get(YAML_1_2_NAMED_C0_ESCAPES_BY_CODE, String(code)), {
+      onNone: () => `\\x${Str.padStart(2, "0")(code.toString(16))}`,
+      onSome: (letter) => `\\${letter}`
+    })
+  return ch.length === 2
+    ? `\\U${Str.padStart(8, "0")(Str.codePointAt(0)(ch).pipe(O.match({ onNone: () => capitalHex(code), onSome: capitalHex })))}`
+    : `\\u${Str.padStart(4, "0")(capitalHex(code))}`
+})
 
 /**
  * Renders a string scalar using single-quote style.
@@ -573,24 +587,24 @@ const stringStyleRenderers: Record<ScalarStyle, (input: StringRenderContext) => 
   "single-quoted": ({ s }) => renderSingleQuoted(s),
   "double-quoted": ({ s, canonical }) => renderDoubleQuoted(s, canonical),
   "block-literal": ({ s, indent, explicitChomp, parentPosition, fidelity, fidelityIndent, canonical }) =>
-    O.getOrElse(
-      renderBlockLiteral(s, {
+    O.match(
+      blockLiteralHeader(s, {
         indent,
         explicitChomp,
         parentPosition,
         preserveKeep: fidelity,
         explicitIndent: fidelityIndent
       }),
-      () => renderDoubleQuoted(s, canonical)
+      { onNone: () => renderDoubleQuoted(s, canonical), onSome: formatBlockLiteral(s, indent) }
     ),
   "block-folded": ({ s, indent, explicitChomp, fidelity, fidelityIndent, canonical }) =>
-    O.getOrElse(
-      renderBlockFolded(s, {
+    O.match(
+      blockFoldedHeader(s, {
         indent,
         explicitChomp: fidelity ? explicitChomp : undefined,
         explicitIndent: fidelityIndent
       }),
-      () => renderDoubleQuoted(s, canonical)
+      { onNone: () => renderDoubleQuoted(s, canonical), onSome: formatBlockFolded(s, indent) }
     )
 }
 
@@ -598,28 +612,28 @@ const renderString: {
   (
     style: ScalarStyle,
     indent: string,
-    ignoreType?: boolean,
-    canonical?: boolean,
-    explicitChomp?: ScalarChomp,
-    parentPosition?: ParentPosition,
-    quoteStyle?: QuoteStyle,
-    explicitIndent?: number,
-    quoteCompat?: QuoteCompat,
-    inFlow?: boolean,
+    ignoreType: boolean,
+    canonical: boolean,
+    explicitChomp: ScalarChomp | undefined,
+    parentPosition: ParentPosition | undefined,
+    quoteStyle: QuoteStyle,
+    explicitIndent: number | undefined,
+    quoteCompat: QuoteCompat | undefined,
+    inFlow: boolean,
     nested?: boolean
   ): (s: string) => string
   (
     s: string,
     style: ScalarStyle,
     indent: string,
-    ignoreType?: boolean,
-    canonical?: boolean,
-    explicitChomp?: ScalarChomp,
-    parentPosition?: ParentPosition,
-    quoteStyle?: QuoteStyle,
-    explicitIndent?: number,
-    quoteCompat?: QuoteCompat,
-    inFlow?: boolean,
+    ignoreType: boolean,
+    canonical: boolean,
+    explicitChomp: ScalarChomp | undefined,
+    parentPosition: ParentPosition | undefined,
+    quoteStyle: QuoteStyle,
+    explicitIndent: number | undefined,
+    quoteCompat: QuoteCompat | undefined,
+    inFlow: boolean,
     nested?: boolean
   ): string
 } = dual(
@@ -628,19 +642,16 @@ const renderString: {
     s: string,
     style: ScalarStyle,
     indent: string,
-    ignoreTypeArg?: boolean,
-    canonicalArg?: boolean,
-    explicitChomp?: ScalarChomp,
-    parentPosition?: ParentPosition,
-    quoteStyle: QuoteStyle = "single",
-    explicitIndent?: number,
-    quoteCompat?: QuoteCompat,
-    inFlowArg?: boolean,
+    ignoreType: boolean,
+    canonical: boolean,
+    explicitChomp: ScalarChomp | undefined,
+    parentPosition: ParentPosition | undefined,
+    quoteStyle: QuoteStyle,
+    explicitIndent: number | undefined,
+    quoteCompat: QuoteCompat | undefined,
+    inFlow: boolean,
     nestedArg?: boolean
   ): string => {
-    const ignoreType = ignoreTypeArg === true
-    const canonical = canonicalArg === true
-    const inFlow = inFlowArg === true
     const nested = nestedArg === true
     // decision: block-scalar-header-emission
     const fidelity = !canonical
@@ -718,7 +729,10 @@ const renderCanonicalMultiline: {
   (nested: boolean): ({ s, indent, canonical }: StringRenderContext) => string
 } = dual(2, ({ s, indent, canonical }: StringRenderContext, nested: boolean): string => {
   if ((nested && Str.endsWith("\n")(s)) || /\n[ \t]/.test(s)) return renderDoubleQuoted(s, canonical)
-  return O.getOrElse(renderSingleQuotedMultiline(s, indent), () => renderDoubleQuoted(s, canonical))
+  return O.match(singleQuotedMultilineSource(s), {
+    onNone: () => renderDoubleQuoted(s, canonical),
+    onSome: formatSingleQuotedMultiline(indent)
+  })
 })
 
 const renderSingleLineString: {
@@ -732,10 +746,10 @@ const renderSingleLineString: {
 })
 
 function endsWithKeepChomp(rendered: string): boolean {
-  const match = O.getOrNull(Str.match(/[|>][1-9]?[+-]?$|[|>][1-9]?[+-]?(?=\n)/g)(rendered))
-  if (P.isNull(match)) return false
-  const last = A.getUnsafe(match, match.length - 1)
-  return Str.includes("+")(last)
+  return Str.match(/[|>][1-9]?[+-]?$|[|>][1-9]?[+-]?(?=\n)/g)(rendered).pipe(
+    O.flatMap(A.last),
+    O.exists(Str.includes("+"))
+  )
 }
 
 function renderNumber(n: number): string {
@@ -1126,7 +1140,7 @@ const normalizeTag: {
 } = dual(2, (tag: string, tagMap: MutableHashMap.MutableHashMap<string, string>): string => {
   if (Str.startsWith("!<")(tag) && Str.endsWith(">")(tag)) return normalizeVerbatimTag(tag)
   if (Str.startsWith("!!")(tag)) return normalizeSecondaryTag(tag, tagMap)
-  return O.getOrElse(resolveHandleTag(tag, tagMap), () => tag)
+  return O.match(handleTagUri(tag, tagMap), { onNone: () => tag, onSome: canonicalTagUri })
 })
 
 function normalizeVerbatimTag(tag: string): string {
@@ -1148,20 +1162,20 @@ const normalizeSecondaryTag: {
   )
 )
 
-const resolveHandleTag: {
+const handleTagUri: {
   (tag: string, tagMap: MutableHashMap.MutableHashMap<string, string>): O.Option<string>
   (tagMap: MutableHashMap.MutableHashMap<string, string>): (tag: string) => O.Option<string>
 } = dual(2, (tag: string, tagMap: MutableHashMap.MutableHashMap<string, string>): O.Option<string> => {
   const named = O.flatMap(splitNamedHandle(tag), ([handle, suffix]) =>
     tagMap.pipe(
       tagPrefixFor(handle),
-      O.map((prefix) => canonicalTagUri(prefix + suffix))
+      O.map((prefix) => prefix + suffix)
     )
   )
   if (O.isSome(named) || !isPrimaryHandleTag(tag)) return named
   return tagMap.pipe(
     tagPrefixFor("!"),
-    O.map((prefix) => canonicalTagUri(prefix + Str.slice(1)(tag)))
+    O.map((prefix) => prefix + Str.slice(1)(tag))
   )
 })
 
@@ -1409,7 +1423,7 @@ function isPlainMergeKey(node: YamlNode | null | undefined): boolean {
   return (
     isYamlScalar(node) &&
     node.value === MERGE_KEY &&
-    (node.style ?? "plain") === "plain" &&
+    (P.isNullish(node.style) || node.style === "plain") &&
     P.isUndefined(node.tag) &&
     P.isUndefined(node.anchor)
   )
@@ -1435,19 +1449,23 @@ function commentBlockLines(comment: string): string[] {
 const withHeaderComment: {
   (rendered: string, comment: string): string
   (comment: string): (rendered: string) => string
-} = dual(2, (rendered: string, comment: string): string => {
-  const nl = O.getOrElse(constant(-1))(Str.indexOf("\n")(rendered))
-  return nl === -1
-    ? `${rendered}${renderTrailingComment(comment)}`
-    : `${Str.slice(0, nl)(rendered)}${renderTrailingComment(comment)}${Str.slice(nl)(rendered)}`
-})
+} = dual(2, (rendered: string, comment: string): string =>
+  O.match(Str.indexOf("\n")(rendered), {
+    onNone: () => `${rendered}${renderTrailingComment(comment)}`,
+    onSome: (nl) => `${Str.slice(0, nl)(rendered)}${renderTrailingComment(comment)}${Str.slice(nl)(rendered)}`
+  })
+)
 
 function pairLeading(pair: YamlPair): string | undefined {
   return pair.key.commentBefore
 }
 
 function pairTrailing(pair: YamlPair): string | undefined {
-  return (pair.value ?? pair.key).comment
+  return pairOwner(pair).comment
+}
+
+function pairOwner(pair: YamlPair): YamlNode {
+  return P.isNullish(pair.value) ? pair.key : pair.value
 }
 
 function pairSpaceBefore(pair: YamlPair): boolean | undefined {
@@ -1459,7 +1477,7 @@ const entryTrailing: {
   (ctx: StringifyContext): (pair: YamlPair) => string | undefined
 } = dual(2, (pair: YamlPair, ctx: StringifyContext): string | undefined => {
   if (P.isNotUndefined(pair.key.comment)) return pair.key.comment
-  const owner = pair.value ?? pair.key
+  const owner = pairOwner(pair)
   if (rendersAcrossLines(owner, ctx)) return undefined
   return owner.comment
 })
@@ -1475,10 +1493,7 @@ const rendersAcrossLines: {
   return isYamlMap(node)
     ? A.some(
         node.items,
-        (p) =>
-          P.isNotUndefined(pairLeading(p)) ||
-          P.isNotUndefined((p.value ?? p.key).comment) ||
-          pairSpaceBefore(p) === true
+        (p) => P.isNotUndefined(pairLeading(p)) || P.isNotUndefined(pairOwner(p).comment) || pairSpaceBefore(p) === true
       )
     : A.some(
         node.items,
@@ -1723,7 +1738,11 @@ const mapFlowEntry: {
       return {
         lines: Str.split(`${A.join(keyLines, "\n")}${sep} ${A.join(valLines, "\n")}`, "\n"),
         leading: emitComments ? pairLeading(pair) : undefined,
-        trailing: emitComments ? (pair.key.comment ?? pairTrailing(pair)) : undefined,
+        trailing: emitComments
+          ? P.isNotUndefined(pair.key.comment)
+            ? pair.key.comment
+            : pairTrailing(pair)
+          : undefined,
         spaceBefore: emitComments && pairSpaceBefore(pair) === true,
         commented:
           P.isNotUndefined(pairLeading(pair)) || P.isNotUndefined(pairTrailing(pair)) || pairSpaceBefore(pair) === true

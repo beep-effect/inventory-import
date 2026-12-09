@@ -14,7 +14,7 @@
  */
 
 import * as A from "effect/Array"
-import { dual, pipe } from "effect/Function"
+import { dual, identity, pipe } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
@@ -24,6 +24,8 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+import { defect } from "@beep/utils/Defect"
 
 import { YamlParseError } from "./Yaml.ts"
 import { documentFromRaw } from "./YamlDocument.ts"
@@ -227,7 +229,10 @@ const lineTerminatorWidth: {
 } = dual(2, (text: string, end: number): number => (text[end] === "\r" && text[end + 1] === "\n" ? 2 : 1))
 
 const buildContext = (text: string): LintContext => {
-  const tokensEvenForMalformedSyntax = Result.getOrThrow(YamlTokens.tokenize(text))
+  const tokensEvenForMalformedSyntax = Result.match(YamlTokens.tokenize(text), {
+    onFailure: defect,
+    onSuccess: identity
+  })
   const keyDuplicatesRuleOwnsDuplicatePolicy = ParseOptionsInput.make({ uniqueKeys: false })
   return LintContext.make({
     text,
@@ -356,7 +361,10 @@ const accumulateVote: {
   (votes: MutableHashMap.MutableHashMap<string, StyleVoteTally>, tally: StyleVoteTally): void
   (tally: StyleVoteTally): (votes: MutableHashMap.MutableHashMap<string, StyleVoteTally>) => void
 } = dual(2, (votes: MutableHashMap.MutableHashMap<string, StyleVoteTally>, tally: StyleVoteTally): void => {
-  const key = Result.getOrThrow(encodeVoteKey([tally.rule, tally.dimension, typeDiscriminatingValueKey(tally.value)]))
+  const key = Result.match(encodeVoteKey([tally.rule, tally.dimension, typeDiscriminatingValueKey(tally.value)]), {
+    onFailure: defect,
+    onSuccess: identity
+  })
   const seen = MutableHashMap.get(votes, key)
   MutableHashMap.set(
     votes,
@@ -369,7 +377,7 @@ const accumulateFloor: {
   (floors: MutableHashMap.MutableHashMap<string, StyleFloorTally>, floor: StyleFloorTally): void
   (floor: StyleFloorTally): (floors: MutableHashMap.MutableHashMap<string, StyleFloorTally>) => void
 } = dual(2, (floors: MutableHashMap.MutableHashMap<string, StyleFloorTally>, floor: StyleFloorTally): void => {
-  const key = Result.getOrThrow(encodeFloorKey([floor.rule, floor.dimension]))
+  const key = Result.match(encodeFloorKey([floor.rule, floor.dimension]), { onFailure: defect, onSuccess: identity })
   const seen = MutableHashMap.get(floors, key)
   MutableHashMap.set(floors, key, O.isSome(seen) && seen.value.value >= floor.value ? seen.value : floor)
 })
@@ -677,7 +685,7 @@ export class YamlStyleConflictError extends S.TaggedError<YamlStyleConflictError
             conflict.candidates,
             A.map(
               (c) =>
-                `${Result.getOrThrow(encodeStyleCandidateJson(c.value))} (${c.count}×, first at ${c.line + 1}:${c.character + 1})`
+                `${Result.match(encodeStyleCandidateJson(c.value), { onFailure: defect, onSuccess: identity })} (${c.count}×, first at ${c.line + 1}:${c.character + 1})`
             ),
             A.join(" vs ")
           )}`
@@ -692,13 +700,26 @@ const groupVotes = (
 ): MutableHashMap.MutableHashMap<string, MutableHashMap.MutableHashMap<string, Array<StyleVoteTally>>> => {
   const byRule = MutableHashMap.empty<string, MutableHashMap.MutableHashMap<string, Array<StyleVoteTally>>>()
   for (const tally of evidence.votes) {
-    const dims =
-      byRule.pipe(MutableHashMap.get(tally.rule), O.getOrUndefined) ??
-      MutableHashMap.empty<string, Array<StyleVoteTally>>()
-    const tallies = dims.pipe(MutableHashMap.get(tally.dimension), O.getOrUndefined) ?? []
-    tallies.push(tally)
-    MutableHashMap.set(dims, tally.dimension, tallies)
-    MutableHashMap.set(byRule, tally.rule, dims)
+    byRule.pipe(
+      MutableHashMap.get(tally.rule),
+      O.match({
+        onNone: () => {
+          MutableHashMap.set(byRule, tally.rule, MutableHashMap.make([tally.dimension, [tally]]))
+        },
+        onSome: (dims) =>
+          dims.pipe(
+            MutableHashMap.get(tally.dimension),
+            O.match({
+              onNone: () => {
+                MutableHashMap.set(dims, tally.dimension, [tally])
+              },
+              onSome: (tallies) => {
+                tallies.push(tally)
+              }
+            })
+          )
+      })
+    )
   }
   return byRule
 }
@@ -719,8 +740,8 @@ const overlayConfig: {
   ): YamlLintConfig => {
     const rules = R.fromEntries(R.toEntries(base.rules))
     for (const [ruleId, dims] of picks) {
-      const entry = O.getOrUndefined(R.get(rules, ruleId))
-      if (entry !== "off") R.assignProperty(rules, ruleId, mergeRuleEntry(entry, dims))
+      const entry = R.get(rules, ruleId)
+      if (!O.exists(entry, (setting) => setting === "off")) R.assignProperty(rules, ruleId, mergeRuleEntry(entry, dims))
     }
     return YamlLintConfig.make({ rules })
   }
@@ -728,20 +749,24 @@ const overlayConfig: {
 
 const mergeRuleEntry: {
   (
-    entry: YamlLintRuleSetting | undefined,
+    entry: O.Option<YamlLintRuleSetting>,
     dims: MutableHashMap.MutableHashMap<string, string | number | boolean>
   ): Record<string, unknown>
   (
     dims: MutableHashMap.MutableHashMap<string, string | number | boolean>
-  ): (entry: YamlLintRuleSetting | undefined) => Record<string, unknown>
+  ): (entry: O.Option<YamlLintRuleSetting>) => Record<string, unknown>
 } = dual(
   2,
   (
-    entry: YamlLintRuleSetting | undefined,
+    entry: O.Option<YamlLintRuleSetting>,
     dims: MutableHashMap.MutableHashMap<string, string | number | boolean>
   ): Record<string, unknown> => {
-    const merged: Record<string, unknown> = R.fromEntries(P.isObjectOrArray(entry) ? R.toEntries(entry) : [])
-    if (entry === "warning") R.assignProperty(merged, "severity", "warning")
+    const merged: Record<string, unknown> = R.fromEntries(
+      entry.pipe(
+        O.match({ onNone: () => [], onSome: (setting) => (P.isObjectOrArray(setting) ? R.toEntries(setting) : []) })
+      )
+    )
+    if (O.exists(entry, (setting) => setting === "warning")) R.assignProperty(merged, "severity", "warning")
     for (const [dimension, value] of dims) R.assignProperty(merged, dimension, value)
     return merged
   }
@@ -769,11 +794,17 @@ const setPick: {
     dimension: string,
     value: string | number | boolean
   ): void => {
-    const dimPicks =
-      picks.pipe(MutableHashMap.get(ruleId), O.getOrUndefined) ??
-      MutableHashMap.empty<string, string | number | boolean>()
-    MutableHashMap.set(dimPicks, dimension, value)
-    MutableHashMap.set(picks, ruleId, dimPicks)
+    picks.pipe(
+      MutableHashMap.get(ruleId),
+      O.match({
+        onNone: () => {
+          MutableHashMap.set(picks, ruleId, MutableHashMap.make([dimension, value]))
+        },
+        onSome: (dimPicks) => {
+          MutableHashMap.set(dimPicks, dimension, value)
+        }
+      })
+    )
   }
 )
 
@@ -870,9 +901,10 @@ export class YamlLintInference extends S.Opaque<YamlLintInference, { readonly br
 
 const resolveSeverity = (entry: Exclude<YamlLintRuleSetting, "off">): YamlLintSeverity => {
   if (entry === "error" || entry === "warning") return entry
-  const severity = O.getOrUndefined(R.get(entry, "severity"))
-  if (severity === "error" || severity === "warning") return severity
-  return "error"
+  return O.match(R.get(entry, "severity"), {
+    onNone: () => "error",
+    onSome: (severity) => (severity === "error" || severity === "warning" ? severity : "error")
+  })
 }
 
 const byPosition = Order.make<YamlLintDiagnostic>(
@@ -884,8 +916,9 @@ const runRule: {
   (rule: YamlRule, config: YamlLintConfig, out: Array<YamlLintDiagnostic>): (ctx: LintContext) => void
 } = dual(4, (ctx: LintContext, rule: YamlRule, config: YamlLintConfig, out: Array<YamlLintDiagnostic>): void => {
   const alwaysOn = rule.id === "parse-validity"
-  const entry = alwaysOn ? "error" : O.getOrUndefined(R.get(config.rules, rule.id))
-  if (P.isUndefined(entry) || entry === "off") return
+  const found: O.Option<YamlLintRuleSetting> = alwaysOn ? O.some("error") : R.get(config.rules, rule.id)
+  if (O.isNone(found) || found.value === "off") return
+  const entry = found.value
   const severity = resolveSeverity(entry)
   const options = P.isObjectOrArray(entry) ? entry : undefined
   for (const diagnostic of rule.check(ctx, options)) {
@@ -906,8 +939,6 @@ const runRules: {
     return A.sort(out, byPosition)
   }
 )
-
-const isStyleEvidence = S.is(StyleEvidence)
 
 /**
  * Lints YAML text against a rule set, applies the rules' non-overlapping
@@ -1111,15 +1142,30 @@ export class YamlLint {
    *
    * @category configuration
    */
-  static readonly resolveStrict: {
-    (base?: YamlLintConfig): (evidence: StyleEvidence) => Result.Result<YamlLintConfig, YamlStyleConflictError>
-    (evidence: StyleEvidence, base?: YamlLintConfig): Result.Result<YamlLintConfig, YamlStyleConflictError>
-  } = dual(
-    (args) => isStyleEvidence(args[0]),
-    (
-      evidence: StyleEvidence,
-      base: YamlLintConfig = YamlLintConfig.default
-    ): Result.Result<YamlLintConfig, YamlStyleConflictError> => resolveStrictEvidence(evidence, base)
+  static readonly resolveStrict = (evidence: StyleEvidence): Result.Result<YamlLintConfig, YamlStyleConflictError> =>
+    resolveStrictEvidence(evidence, YamlLintConfig.default)
+
+  /**
+   * Strict resolution over a chosen `base`: as {@link YamlLint.resolveStrict},
+   * with `base` in place of {@link YamlLintConfig.default}.
+   *
+   * **Example** (Resolve over an empty base)
+   *
+   * ```ts
+   * import { YamlLint, YamlLintConfig, StyleEvidence } from "@beep/yaml/YamlLint";
+   * import * as Result from "effect/Result";
+   *
+   * const resolved = YamlLint.resolveStrictWith(StyleEvidence.empty, YamlLintConfig.make({ rules: {} }));
+   * console.log(Object.keys(Result.getOrThrow(resolved).rules).length); // 0
+   * ```
+   *
+   * @category configuration
+   */
+  static readonly resolveStrictWith: {
+    (base: YamlLintConfig): (evidence: StyleEvidence) => Result.Result<YamlLintConfig, YamlStyleConflictError>
+    (evidence: StyleEvidence, base: YamlLintConfig): Result.Result<YamlLintConfig, YamlStyleConflictError>
+  } = dual(2, (evidence: StyleEvidence, base: YamlLintConfig): Result.Result<YamlLintConfig, YamlStyleConflictError> =>
+    resolveStrictEvidence(evidence, base)
   )
 
   /**
@@ -1136,20 +1182,35 @@ export class YamlLint {
    * import { YamlLint, YamlLintConfig, StyleEvidence, StyleVoteTally } from "@beep/yaml/YamlLint";
    *
    * const evidence = StyleEvidence.make({ votes: [StyleVoteTally.make({ rule: "quoted-strings", dimension: "quoteType", value: "double", count: 2, offset: 0, length: 3, line: 0, character: 0 })], floors: [] });
-   * const config = YamlLint.resolveLenient(evidence, YamlLintConfig.make({ rules: {} }));
+   * const config = YamlLint.resolveLenient(evidence);
    * console.log(JSON.stringify(config.rules["quoted-strings"])); // {"quoteType":"double"}
    * ```
    *
    * @category configuration
    */
-  static readonly resolveLenient: {
-    (base?: YamlLintConfig): (evidence: StyleEvidence) => YamlLintConfig
-    (evidence: StyleEvidence, base?: YamlLintConfig): YamlLintConfig
-  } = dual(
-    (args) => isStyleEvidence(args[0]),
-    (evidence: StyleEvidence, base: YamlLintConfig = YamlLintConfig.default): YamlLintConfig =>
-      resolveLenientEvidence(evidence, base)
-  )
+  static readonly resolveLenient = (evidence: StyleEvidence): YamlLintConfig =>
+    resolveLenientEvidence(evidence, YamlLintConfig.default)
+
+  /**
+   * Lenient resolution over a chosen `base`: as {@link YamlLint.resolveLenient},
+   * with `base` in place of {@link YamlLintConfig.default}.
+   *
+   * **Example** (Apply an observed quote preference)
+   *
+   * ```ts
+   * import { YamlLint, YamlLintConfig, StyleEvidence, StyleVoteTally } from "@beep/yaml/YamlLint";
+   *
+   * const evidence = StyleEvidence.make({ votes: [StyleVoteTally.make({ rule: "quoted-strings", dimension: "quoteType", value: "double", count: 2, offset: 0, length: 3, line: 0, character: 0 })], floors: [] });
+   * const config = YamlLint.resolveLenientWith(evidence, YamlLintConfig.make({ rules: {} }));
+   * console.log(JSON.stringify(config.rules["quoted-strings"])); // {"quoteType":"double"}
+   * ```
+   *
+   * @category configuration
+   */
+  static readonly resolveLenientWith: {
+    (base: YamlLintConfig): (evidence: StyleEvidence) => YamlLintConfig
+    (evidence: StyleEvidence, base: YamlLintConfig): YamlLintConfig
+  } = dual(2, (evidence: StyleEvidence, base: YamlLintConfig): YamlLintConfig => resolveLenientEvidence(evidence, base))
 
   /**
    * Single-text strict inference: `observe` then {@link YamlLint.resolveStrict}
@@ -1169,21 +1230,45 @@ export class YamlLint {
    * @category configuration
    */
   static readonly inferStrict: {
+    (rules: ReadonlyArray<YamlRule>): (text: string) => Result.Result<YamlLintConfig, YamlStyleConflictError>
+    (text: string, rules: ReadonlyArray<YamlRule>): Result.Result<YamlLintConfig, YamlStyleConflictError>
+  } = dual(2, (text: string, rules: ReadonlyArray<YamlRule>): Result.Result<YamlLintConfig, YamlStyleConflictError> =>
+    resolveStrictEvidence(YamlLint.observe(text, rules), YamlLintConfig.default)
+  )
+
+  /**
+   * Single-text strict inference over a chosen `base`: as
+   * {@link YamlLint.inferStrict}, with `base` in place of
+   * {@link YamlLintConfig.default}.
+   *
+   * **Example** (Infer over an empty base)
+   *
+   * ```ts
+   * import { YamlLint, YamlLintConfig } from "@beep/yaml/YamlLint";
+   * import * as Result from "effect/Result";
+   *
+   * const inferred = YamlLint.inferStrictWith("", YamlLint.builtins, YamlLintConfig.make({ rules: {} }));
+   * console.log(Object.keys(Result.getOrThrow(inferred).rules).length); // 0
+   * ```
+   *
+   * @category configuration
+   */
+  static readonly inferStrictWith: {
     (
       rules: ReadonlyArray<YamlRule>,
-      base?: YamlLintConfig
+      base: YamlLintConfig
     ): (text: string) => Result.Result<YamlLintConfig, YamlStyleConflictError>
     (
       text: string,
       rules: ReadonlyArray<YamlRule>,
-      base?: YamlLintConfig
+      base: YamlLintConfig
     ): Result.Result<YamlLintConfig, YamlStyleConflictError>
   } = dual(
-    (args) => P.isString(args[0]),
+    3,
     (
       text: string,
       rules: ReadonlyArray<YamlRule>,
-      base: YamlLintConfig = YamlLintConfig.default
+      base: YamlLintConfig
     ): Result.Result<YamlLintConfig, YamlStyleConflictError> =>
       resolveStrictEvidence(YamlLint.observe(text, rules), base)
   )
@@ -1209,18 +1294,34 @@ export class YamlLint {
    * @category configuration
    */
   static readonly inferLenient: {
-    (rules: ReadonlyArray<YamlRule>, base?: YamlLintConfig): (text: string) => YamlLintInference
-    (text: string, rules: ReadonlyArray<YamlRule>, base?: YamlLintConfig): YamlLintInference
-  } = dual(
-    (args) => P.isString(args[0]),
-    (
-      text: string,
-      rules: ReadonlyArray<YamlRule>,
-      base: YamlLintConfig = YamlLintConfig.default
-    ): YamlLintInference => {
-      const ctx = buildContext(text)
-      const config = resolveLenientEvidence(observeContext(ctx, rules), base)
-      return YamlLintInference.make({ config, residual: runRules(ctx, rules, config) })
-    }
+    (rules: ReadonlyArray<YamlRule>): (text: string) => YamlLintInference
+    (text: string, rules: ReadonlyArray<YamlRule>): YamlLintInference
+  } = dual(2, (text: string, rules: ReadonlyArray<YamlRule>): YamlLintInference =>
+    YamlLint.inferLenientWith(text, rules, YamlLintConfig.default)
   )
+
+  /**
+   * Single-text lenient inference over a chosen `base`: as
+   * {@link YamlLint.inferLenient}, with `base` in place of
+   * {@link YamlLintConfig.default}.
+   *
+   * **Example** (Infer leniently over an empty base)
+   *
+   * ```ts
+   * import { YamlLint, YamlLintConfig } from "@beep/yaml/YamlLint";
+   *
+   * const report = YamlLint.inferLenientWith("a: 1\n", YamlLint.builtins, YamlLintConfig.make({ rules: {} }));
+   * console.log(report.residual.length); // 0
+   * ```
+   *
+   * @category configuration
+   */
+  static readonly inferLenientWith: {
+    (rules: ReadonlyArray<YamlRule>, base: YamlLintConfig): (text: string) => YamlLintInference
+    (text: string, rules: ReadonlyArray<YamlRule>, base: YamlLintConfig): YamlLintInference
+  } = dual(3, (text: string, rules: ReadonlyArray<YamlRule>, base: YamlLintConfig): YamlLintInference => {
+    const ctx = buildContext(text)
+    const config = resolveLenientEvidence(observeContext(ctx, rules), base)
+    return YamlLintInference.make({ config, residual: runRules(ctx, rules, config) })
+  })
 }

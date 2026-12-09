@@ -269,7 +269,10 @@ export class YamlNodeBase extends S.Class<YamlNodeBase, { readonly yamlNode: uni
    * @category decoding
    */
   toValue(this: YamlNode, anchors?: MutableHashMap.MutableHashMap<string, YamlNode>): unknown {
-    return Result.match(nodeToValue(this, anchors, defaultBudget()), { onFailure: defect, onSuccess: identity })
+    return Result.match(nodeToValue(this, { anchors, budget: defaultBudget(), counting: false, ancestors: [] }), {
+      onFailure: defect,
+      onSuccess: identity
+    })
   }
 }
 
@@ -461,7 +464,7 @@ export class YamlAlias extends YamlNodeBase.extend<YamlAlias, {}, { readonly bra
    * @internal
    * @category decoding
    */
-  #extractionBinding?: { readonly scope: ExpansionBudget; readonly target: YamlNode | undefined }
+  #extractionBinding?: { readonly scope: ExpansionBudget; readonly target: O.Option<YamlNode> }
 
   /**
    * Resolve once within an extraction, retaining the source-order target.
@@ -482,11 +485,11 @@ export class YamlAlias extends YamlNodeBase.extend<YamlAlias, {}, { readonly bra
   }: {
     readonly anchors: MutableHashMap.MutableHashMap<string, YamlNode> | undefined
     readonly budget: ExpansionBudget
-  }): YamlNode | undefined {
+  }): O.Option<YamlNode> {
     if (this.#extractionBinding?.scope !== scope) {
       this.#extractionBinding = {
         scope,
-        target: P.isUndefined(anchors) ? undefined : anchors.pipe(MutableHashMap.get(this.name), O.getOrUndefined)
+        target: P.isUndefined(anchors) ? O.none() : MutableHashMap.get(anchors, this.name)
       }
     }
     return this.#extractionBinding.target
@@ -1151,37 +1154,21 @@ export const nodeToJsValueResult: {
     anchors: MutableHashMap.MutableHashMap<string, YamlNode>,
     maxAliasCount: number
   ): Result.Result<unknown, AliasExpansionBudgetExceeded> =>
-    nodeToValue(node, anchors, { count: 0, limit: aliasExpansionLimit(maxAliasCount) })
+    nodeToValue(node, {
+      anchors,
+      budget: { count: 0, limit: aliasExpansionLimit(maxAliasCount) },
+      counting: false,
+      ancestors: []
+    })
 )
 
 type Walked = Result.Result<unknown, AliasExpansionBudgetExceeded>
 
 const nodeToValue: {
-  (
-    anchors?: MutableHashMap.MutableHashMap<string, YamlNode>,
-    budget?: ExpansionBudget,
-    counting?: boolean,
-    ancestors?: ReadonlyArray<YamlNode>
-  ): (node: YamlNode | null) => Walked
-  (
-    node: YamlNode | null,
-    anchors?: MutableHashMap.MutableHashMap<string, YamlNode>,
-    budget?: ExpansionBudget,
-    counting?: boolean,
-    ancestors?: ReadonlyArray<YamlNode>
-  ): Walked
-} = dual(
-  (args) => P.isNull(args[0]) || P.hasProperty(args[0], "_tag"),
-  (
-    node: YamlNode | null,
-    anchors?: MutableHashMap.MutableHashMap<string, YamlNode>,
-    budget: ExpansionBudget = defaultBudget(),
-    counting?: boolean,
-    ancestors: ReadonlyArray<YamlNode> = []
-  ): Walked =>
-    P.isNull(node)
-      ? Result.succeed(null)
-      : walkTypedNode(node, { anchors, budget, counting: counting === true, ancestors })
+  (walk: ValueWalk): (node: YamlNode | null) => Walked
+  (node: YamlNode | null, walk: ValueWalk): Walked
+} = dual(2, (node: YamlNode | null, walk: ValueWalk): Walked =>
+  P.isNull(node) ? Result.succeed(null) : walkTypedNode(node, walk)
 )
 
 type ValueWalk = {
@@ -1223,7 +1210,7 @@ const walkTypedNode: {
     if (node._tag === "YamlSeq") {
       const items: Array<unknown> = []
       for (const item of node.items) {
-        items.push(yield* nodeToValue(item, walk.anchors, walk.budget, walk.counting, walk.ancestors))
+        items.push(yield* nodeToValue(item, walk))
       }
       return items
     }
@@ -1239,11 +1226,11 @@ const pairKeyRegisteringAnchor: {
     if (!walk.counting && P.isNotUndefined(walk.anchors) && P.isNotUndefined(key.anchor)) {
       MutableHashMap.set(walk.anchors, key.anchor, key)
     }
-    return Result.succeed(String(key.value ?? ""))
+    return Result.succeed(P.isNullish(key.value) ? "" : String(key.value))
   }
   if (key._tag === "YamlAlias") {
-    return Result.map(nodeToValue(key, walk.anchors, walk.budget, false, walk.ancestors), (value) =>
-      String(value ?? "")
+    return Result.map(nodeToValue(key, { ...walk, counting: false }), (value) =>
+      P.isNullish(value) ? "" : String(value)
     )
   }
   return Result.succeed("")
@@ -1257,11 +1244,7 @@ const mapToValue: {
     const result: Record<string, unknown> = {}
     for (const pair of node.items) {
       const key = yield* pairKeyRegisteringAnchor(pair.key, walk)
-      setOwnProperty(
-        result,
-        key,
-        yield* nodeToValue(pair.value, walk.anchors, walk.budget, walk.counting, walk.ancestors)
-      )
+      setOwnProperty(result, key, yield* nodeToValue(pair.value, walk))
     }
     return result
   })
@@ -1271,8 +1254,9 @@ const aliasToValue: {
   (node: YamlAlias, walk: ValueWalk): Walked
   (walk: ValueWalk): (node: YamlAlias) => Walked
 } = dual(2, (node: YamlAlias, walk: ValueWalk): Walked => {
-  const resolved = node.resolveTarget(walk)
-  if (P.isUndefined(resolved)) return Result.succeed(null)
+  const target = node.resolveTarget(walk)
+  if (O.isNone(target)) return Result.succeed(null)
+  const resolved = target.value
   const isIdentityCycle = A.some(walk.ancestors, (ancestor) => ancestor === resolved)
   if (isIdentityCycle) {
     return Result.fail(
@@ -1281,5 +1265,5 @@ const aliasToValue: {
       })
     )
   }
-  return nodeToValue(resolved, walk.anchors, walk.budget, true, [...walk.ancestors, resolved])
+  return nodeToValue(resolved, { ...walk, counting: true, ancestors: A.append(walk.ancestors, resolved) })
 })

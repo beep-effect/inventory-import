@@ -5,7 +5,7 @@
  */
 
 import * as A from "effect/Array"
-import { constant, dual, pipe } from "effect/Function"
+import { dual, pipe } from "effect/Function"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
@@ -98,8 +98,7 @@ const applyFolds: {
   (folds: ReadonlyArray<number>, indent: string): (text: string) => string
 } = dual(3, (text: string, folds: ReadonlyArray<number>, indent: string): string => {
   let result = Str.slice(0, folds[0])(text)
-  for (const [f, fold] of folds.entries()) {
-    const sliceEnd = folds[f + 1] ?? text.length
+  for (const [fold, sliceEnd] of A.zip(folds, A.append(A.drop(folds, 1), text.length))) {
     result += `\n${indent}${Str.slice(fold + 1, sliceEnd)(text)}`
   }
   return result
@@ -220,9 +219,10 @@ export function isControlChar(code: number): boolean {
  */
 export function hasInteriorTrailingWhitespace(s: string): boolean {
   if (!hasWhitespaceBeforeNewline(s)) return false
-  const firstNewline = O.getOrElse(constant(-1))(Str.indexOf("\n")(s))
-  const chompOwnedTrailingNewlinesStart = trailingNewlinesStart(s)
-  return firstNewline >= 0 && firstNewline < chompOwnedTrailingNewlinesStart
+  return O.match(Str.indexOf("\n")(s), {
+    onNone: () => false,
+    onSome: (firstNewline) => firstNewline < trailingNewlinesStart(s)
+  })
 }
 
 function hasWhitespaceBeforeNewline(s: string): boolean {
@@ -306,9 +306,48 @@ const isSpacesThenTab: {
 export const renderSingleQuotedMultiline: {
   (indent: string): (s: string) => O.Option<string>
   (s: string, indent: string): O.Option<string>
-} = dual(2, (s: string, indent: string): O.Option<string> => {
-  if (hasSingleQuoteUnsafeChar(s)) return O.none()
-  if (hasInteriorTrailingWhitespace(s) || /\n[ \t]/.test(s)) return O.none()
+} = dual(2, (s: string, indent: string): O.Option<string> =>
+  O.map(singleQuotedMultilineSource(s), formatSingleQuotedMultiline(indent))
+)
+
+/**
+ * The value itself when it can be written single-quoted across lines, or `None`
+ * when it holds a carriage return, a non-tab control character or folding
+ * whitespace.
+ *
+ * **Example** (Refuse a carriage return)
+ *
+ * ```ts
+ * import { singleQuotedMultilineSource } from "./fold.ts"
+ * import * as O from "effect/Option"
+ *
+ * console.log(O.isNone(singleQuotedMultilineSource("a\rb"))) // true
+ * ```
+ *
+ * @category formatting
+ */
+export const singleQuotedMultilineSource = (s: string): O.Option<string> =>
+  hasSingleQuoteUnsafeChar(s) || hasInteriorTrailingWhitespace(s) || /\n[ \t]/.test(s) ? O.none() : O.some(s)
+
+/**
+ * Writes a value {@link singleQuotedMultilineSource} accepted as a
+ * single-quoted scalar, each line break doubled and each continuation line
+ * indented.
+ *
+ * **Example** (Write a two-line value)
+ *
+ * ```ts
+ * import { formatSingleQuotedMultiline } from "./fold.ts"
+ *
+ * console.log(JSON.stringify(formatSingleQuotedMultiline("a\nb", "  "))) // "'a\n\n  b'"
+ * ```
+ *
+ * @category formatting
+ */
+export const formatSingleQuotedMultiline: {
+  (indent: string): (s: string) => string
+  (s: string, indent: string): string
+} = dual(2, (s: string, indent: string): string => {
   const escaped = Str.replace(/'/g, "''")(s)
   const result = replaceWith(
     escaped,
@@ -316,7 +355,7 @@ export const renderSingleQuotedMultiline: {
     (run: string, ...args: ReadonlyArray<unknown>) =>
       Str.repeat(run.length + 1)("\n") + (Number(args[0]) + run.length < escaped.length ? indent : "")
   )
-  return O.some(`'${result}'`)
+  return `'${result}'`
 })
 
 const nonTabC0Control = /[\x00-\x08\x0b\x0c\x0e-\x1f]/
@@ -398,6 +437,28 @@ export interface BlockLiteralLayout extends BlockFoldedLayout {
 export const renderBlockLiteral: {
   (layout: BlockLiteralLayout): (s: string) => O.Option<string>
   (s: string, layout: BlockLiteralLayout): O.Option<string>
+} = dual(2, (s: string, layout: BlockLiteralLayout): O.Option<string> =>
+  O.map(blockLiteralHeader(s, layout), formatBlockLiteral(s, layout.indent))
+)
+
+/**
+ * The header of a block literal (`|`, its indentation indicator and its
+ * chomping indicator), or `None` when the indicator would fall outside 1–9.
+ *
+ * **Example** (Read a stripped header)
+ *
+ * ```ts
+ * import { blockLiteralHeader } from "./fold.ts"
+ * import * as O from "effect/Option"
+ *
+ * console.log(O.getOrThrow(blockLiteralHeader("hello", { indent: "  " }))) // |-
+ * ```
+ *
+ * @category formatting
+ */
+export const blockLiteralHeader: {
+  (layout: BlockLiteralLayout): (s: string) => O.Option<string>
+  (s: string, layout: BlockLiteralLayout): O.Option<string>
 } = dual(
   2,
   (
@@ -408,15 +469,35 @@ export const renderBlockLiteral: {
     const chomp = blockChomp(s, preserveKeep === true && explicitChomp === "keep")
     const lines = bodyLinesWithoutFinalBreakLine(s)
     const indentIndicator = literalIndentIndicator(lines, chomp, parentPosition, indent, explicitIndent)
-    if (indicatorOutOfRange(indentIndicator, indent)) return O.none()
-    return O.some(
-      `|${indentIndicator}${chomp}\n${pipe(
-        lines,
-        A.map((l) => (l === "" ? "" : `${indent}${l}`)),
-        A.join("\n")
-      )}`
-    )
+    return indicatorOutOfRange(indentIndicator, indent) ? O.none() : O.some(`|${indentIndicator}${chomp}`)
   }
+)
+
+/**
+ * Writes a block literal under a header {@link blockLiteralHeader} gave:
+ * each line of the value indented below it.
+ *
+ * **Example** (Write a literal body)
+ *
+ * ```ts
+ * import { formatBlockLiteral } from "./fold.ts"
+ *
+ * console.log(JSON.stringify(formatBlockLiteral("|-", "hello", "  "))) // "|-\n  hello"
+ * ```
+ *
+ * @category formatting
+ */
+export const formatBlockLiteral: {
+  (s: string, indent: string): (header: string) => string
+  (header: string, s: string, indent: string): string
+} = dual(
+  3,
+  (header: string, s: string, indent: string): string =>
+    `${header}\n${pipe(
+      bodyLinesWithoutFinalBreakLine(s),
+      A.map((l) => (l === "" ? "" : `${indent}${l}`)),
+      A.join("\n")
+    )}`
 )
 
 const blockChomp: {
@@ -505,19 +586,59 @@ const needsLeadingIndentIndicator: {
 export const renderBlockFolded: {
   (layout: BlockFoldedLayout): (s: string) => O.Option<string>
   (s: string, layout: BlockFoldedLayout): O.Option<string>
+} = dual(2, (s: string, layout: BlockFoldedLayout): O.Option<string> =>
+  O.map(blockFoldedHeader(s, layout), formatBlockFolded(s, layout.indent))
+)
+
+/**
+ * The header of a folded block (`>`, its indentation indicator and its
+ * chomping indicator), or `None` when the indicator would fall outside 1–9.
+ *
+ * **Example** (Read a stripped header)
+ *
+ * ```ts
+ * import { blockFoldedHeader } from "./fold.ts"
+ * import * as O from "effect/Option"
+ *
+ * console.log(O.getOrThrow(blockFoldedHeader("a", { indent: "  " }))) // >-
+ * ```
+ *
+ * @category formatting
+ */
+export const blockFoldedHeader: {
+  (layout: BlockFoldedLayout): (s: string) => O.Option<string>
+  (s: string, layout: BlockFoldedLayout): O.Option<string>
 } = dual(2, (s: string, { indent, explicitChomp, explicitIndent }: BlockFoldedLayout): O.Option<string> => {
   // decision: block-scalar-header-emission
   const chomp = blockChomp(s, explicitChomp === "keep")
-
-  const valueLines = bodyLinesWithoutFinalBreakLine(s)
-
-  const indentIndicator = needsLeadingIndentIndicator(valueLines, 2)
+  const indentIndicator = needsLeadingIndentIndicator(bodyLinesWithoutFinalBreakLine(s), 2)
     ? String(indent.length)
     : fidelityIndentIndicator(explicitIndent, indent)
-
-  if (indicatorOutOfRange(indentIndicator, indent)) return O.none()
-  return O.some(`>${indentIndicator}${chomp}\n${A.join(foldedOutputLines(valueLines, indent), "\n")}`)
+  return indicatorOutOfRange(indentIndicator, indent) ? O.none() : O.some(`>${indentIndicator}${chomp}`)
 })
+
+/**
+ * Writes a folded block under the header {@link blockFoldedHeader} gave: the
+ * value's lines folded and indented below it.
+ *
+ * **Example** (Write a folded body)
+ *
+ * ```ts
+ * import { formatBlockFolded } from "./fold.ts"
+ *
+ * console.log(JSON.stringify(formatBlockFolded(">-", "a\nb", "  "))) // ">-\n  a\n\n  b"
+ * ```
+ *
+ * @category formatting
+ */
+export const formatBlockFolded: {
+  (s: string, indent: string): (header: string) => string
+  (header: string, s: string, indent: string): string
+} = dual(
+  3,
+  (header: string, s: string, indent: string): string =>
+    `${header}\n${A.join(foldedOutputLines(bodyLinesWithoutFinalBreakLine(s), indent), "\n")}`
+)
 
 // decision: block-scalar-header-emission
 const foldedOutputLines: {

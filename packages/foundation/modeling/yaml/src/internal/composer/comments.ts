@@ -61,20 +61,21 @@ export class CommentFields extends S.Opaque<CommentFields, { readonly brand: uni
  * **Example** (Build leading fields)
  *
  * ```ts
+ * import * as O from "effect/Option"
  * import { leadingCommentFields } from "./comments.ts"
  *
- * const fields = leadingCommentFields(" head", false)
+ * const fields = leadingCommentFields(O.some(" head"), false)
  * console.log(fields.commentBefore, Object.hasOwn(fields, "spaceBefore")) //  head false
  * ```
  *
  * @category constructors
  */
 export const leadingCommentFields: {
-  (spaceBefore: boolean): (commentBefore: string | undefined) => CommentFields
-  (commentBefore: string | undefined, spaceBefore: boolean): CommentFields
-} = dual(2, (commentBefore: string | undefined, spaceBefore: boolean): CommentFields =>
+  (spaceBefore: boolean): (commentBefore: O.Option<string>) => CommentFields
+  (commentBefore: O.Option<string>, spaceBefore: boolean): CommentFields
+} = dual(2, (commentBefore: O.Option<string>, spaceBefore: boolean): CommentFields =>
   CommentFields.make({
-    ...O.getSomesStruct({ commentBefore: O.fromUndefinedOr(commentBefore) }),
+    ...O.getSomesStruct({ commentBefore }),
     ...(spaceBefore ? { spaceBefore: true } : {})
   })
 )
@@ -357,7 +358,7 @@ function deepestTrailingScalar(node: YamlNode): YamlScalar | undefined {
 function lastCollectionChild(node: YamlMap | YamlSeq): YamlNode | undefined {
   if (isYamlSeq(node)) return node.items[node.items.length - 1]
   const last = node.items[node.items.length - 1]
-  return P.isUndefined(last) ? undefined : (last.value ?? last.key)
+  return P.isUndefined(last) ? undefined : P.isNullish(last.value) ? last.key : last.value
 }
 
 /**
@@ -658,11 +659,10 @@ const mergedCommentFields: {
         ? `${existing.comment}\n${incoming.comment}`
         : incoming.comment
       : existing.comment
-    const spaceBefore = incoming.spaceBefore ?? existing.spaceBefore
     return {
       commentBefore: O.fromUndefinedOr(commentBefore),
       comment: O.fromUndefinedOr(comment),
-      spaceBefore: O.fromUndefinedOr(spaceBefore)
+      spaceBefore: O.orElse(O.fromUndefinedOr(incoming.spaceBefore), () => O.fromUndefinedOr(existing.spaceBefore))
     }
   }
 )

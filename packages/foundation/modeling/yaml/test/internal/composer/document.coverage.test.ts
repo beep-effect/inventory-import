@@ -38,7 +38,8 @@ const node: {
 const composeEmpty = (text: string): RawYamlDocument =>
   composeDocument(
     leaf("document", text, 0),
-    createState(text, { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
+    createState(text, { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({})),
+    false
   )
 const compose: {
   (children: ReadonlyArray<CstNode>): (text: string) => RawYamlDocument
@@ -46,7 +47,8 @@ const compose: {
 } = dual(2, (text: string, children: ReadonlyArray<CstNode>): RawYamlDocument =>
   composeDocument(
     node("document", text, 0, children),
-    createState(text, { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
+    createState(text, { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({})),
+    false
   )
 )
 const composeBefore: {

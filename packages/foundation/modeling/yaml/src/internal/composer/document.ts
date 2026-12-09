@@ -10,6 +10,7 @@ import * as MutableHashMap from "effect/MutableHashMap"
 import * as Num from "effect/Number"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -634,7 +635,7 @@ const composeFlowCollectionChild =
   }
 
 const DOCUMENT_CHILD_COMPOSERS: {
-  readonly [type: string]: ((walk: DocumentWalk, child: CstNode) => void) | undefined
+  readonly [type: string]: (walk: DocumentWalk, child: CstNode) => void
 } = {
   directive: composeDirectiveChild,
   newline: composeNewlineChild,
@@ -789,24 +790,26 @@ const finishDocument = (walk: DocumentWalk): RawYamlDocument => {
  * const text = "hello"
  * const cst = O.getOrThrow(O.fromUndefinedOr(parseCSTAll(text)[0]))
  * const state = createState(text, { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
- * const document = composeDocument(cst, state)
+ * const document = composeDocument(cst, state, false)
  * console.log(S.is(YamlScalar)(document.contents)) // true
  * ```
  *
  * @category parsing
  */
 export const composeDocument: {
-  (state: ComposerState, hasSubsequentDocuments?: boolean, nextDocCst?: CstNode): (cst: CstNode) => RawYamlDocument
-  (cst: CstNode, state: ComposerState, hasSubsequentDocuments?: boolean, nextDocCst?: CstNode): RawYamlDocument
+  (state: ComposerState, hasSubsequentDocuments: boolean, nextDocCst?: CstNode): (cst: CstNode) => RawYamlDocument
+  (cst: CstNode, state: ComposerState, hasSubsequentDocuments: boolean, nextDocCst?: CstNode): RawYamlDocument
 } = dual(
   (args) => P.hasProperty(args[0], "source"),
-  (cst: CstNode, state: ComposerState, hasSubsequentDocuments = false, nextDocCst?: CstNode): RawYamlDocument => {
+  (cst: CstNode, state: ComposerState, hasSubsequentDocuments: boolean, nextDocCst?: CstNode): RawYamlDocument => {
     reportFirstControlCharacter(cst, state)
     const walk = makeDocumentWalk(cst, state)
     while (!walk.done && walk.i < walk.children.length) {
       const child = A.getUnsafe(walk.children, walk.i)
-      const compose = DOCUMENT_CHILD_COMPOSERS[child.type] ?? composeAliasChild
-      compose(walk, child)
+      O.match(R.get(DOCUMENT_CHILD_COMPOSERS, child.type), {
+        onNone: () => composeAliasChild(walk, child),
+        onSome: (compose) => compose(walk, child)
+      })
     }
     validateDirectives(walk.directives, cst, state, hasSubsequentDocuments)
     checkDocumentEndMarkerSameLine(walk.children, state, nextDocCst?.children)

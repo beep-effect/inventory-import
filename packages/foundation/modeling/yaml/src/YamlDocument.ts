@@ -375,18 +375,16 @@ export class YamlDocument extends S.Class<YamlDocument, { readonly brand: unique
 export const documentFromRaw: {
   (raw: RawYamlDocument, text: string): YamlDocument
   (text: string): (raw: RawYamlDocument) => YamlDocument
-} = dual(2, (raw: RawYamlDocument, text: string): YamlDocument => fromRawDocument(raw, text))
+} = dual(2, (raw: RawYamlDocument, text: string): YamlDocument =>
+  fromRawDocument(raw, text, YamlDiagnostic.positionIndex(text))
+)
 
 const fromRawDocument: {
-  (text: string, index?: ReturnType<typeof YamlDiagnostic.positionIndex>): (raw: RawYamlDocument) => YamlDocument
-  (raw: RawYamlDocument, text: string, index?: ReturnType<typeof YamlDiagnostic.positionIndex>): YamlDocument
+  (text: string, index: ReturnType<typeof YamlDiagnostic.positionIndex>): (raw: RawYamlDocument) => YamlDocument
+  (raw: RawYamlDocument, text: string, index: ReturnType<typeof YamlDiagnostic.positionIndex>): YamlDocument
 } = dual(
-  (args) => P.isObjectKeyword(args[0]),
-  (
-    raw: RawYamlDocument,
-    text: string,
-    index: ReturnType<typeof YamlDiagnostic.positionIndex> = YamlDiagnostic.positionIndex(text)
-  ): YamlDocument =>
+  3,
+  (raw: RawYamlDocument, text: string, index: ReturnType<typeof YamlDiagnostic.positionIndex>): YamlDocument =>
     YamlDocument.make({
       contents: raw.contents,
       errors: YamlDiagnostic.fromRawBatch(raw.errors, text, index),
@@ -408,8 +406,8 @@ function toRawDocument(doc: YamlDocument): RawYamlDocument {
     directives: A.map(doc.directives, (d) => RawDirective.make({ name: d.name, parameters: d.parameters })),
     ...O.getSomesStruct({ commentBefore: O.fromUndefinedOr(doc.commentBefore) }),
     ...O.getSomesStruct({ comment: O.fromUndefinedOr(doc.comment) }),
-    hasDocumentStart: doc.hasDocumentStart ?? false,
-    hasDocumentEnd: doc.hasDocumentEnd ?? false,
-    hasDocumentStartTab: doc.hasDocumentStartTab ?? false
+    hasDocumentStart: doc.hasDocumentStart === true,
+    hasDocumentEnd: doc.hasDocumentEnd === true,
+    hasDocumentStartTab: doc.hasDocumentStartTab === true
   })
 }

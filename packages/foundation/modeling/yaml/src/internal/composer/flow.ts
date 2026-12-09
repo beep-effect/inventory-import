@@ -925,14 +925,12 @@ const takePendingFields: {
   (attr: FlowSeqAttribution, anchorOffset: number): CommentFields
   (anchorOffset: number): (attr: FlowSeqAttribution) => CommentFields
 } = dual(2, (attr: FlowSeqAttribution, anchorOffset: number): CommentFields => {
-  let commentBefore = O.getOrUndefined(joinPendingComments(attr.pending))
-  if (anchorOffset >= 0 && hasBlankLineAbove(attr.text, anchorOffset)) {
-    if (P.isNotUndefined(commentBefore)) {
-      commentBefore = `${commentBefore}\n`
-    } else if (!attr.pendingSpace && isBlankBetweenItems(attr, anchorOffset)) {
-      attr.pendingSpace = true
-    }
+  const joined = joinPendingComments(attr.pending)
+  const blankAbove = anchorOffset >= 0 && hasBlankLineAbove(attr.text, anchorOffset)
+  if (blankAbove && O.isNone(joined) && !attr.pendingSpace && isBlankBetweenItems(attr, anchorOffset)) {
+    attr.pendingSpace = true
   }
+  const commentBefore = blankAbove ? O.map(joined, (comment) => `${comment}\n`) : joined
   const fields = leadingCommentFields(commentBefore, attr.pendingSpace)
   attr.pending = []
   attr.pendingSpace = false
