@@ -150,6 +150,11 @@ A decision reaching outside its own packet may name a goal, a numbered step or a
   nightly full run backs every skip, the laws run before the heavy jobs start, and a law runs when the change
   touches what it reads. Graduated to the goal `check-selection` (2026-12-05), not yet begun.
 
+- [ui-sdk-migration](ui-sdk-migration/README.md): every shadcn component moved to ui-sdk in one pull request. Three
+  reports (the web's documentation, strategies and articles; ui-sdk's API and a map of each component; a census of
+  this repository and its lane cut) and twelve decisions. Graduated to the goal `ui-sdk-migration` (2026-12-09), not
+  yet begun.
+
 An exploration that has graduated stays here, with its research and its decisions: the goals link to them, and
 nothing is deleted (Benjamin, 2026-11-29). `rg '^status:' explorations/*/README.md` lists where each stands.
 
