@@ -9,7 +9,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import { assertNone } from "@effect/vitest/utils"
 import * as A from "effect/Array"
-import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
@@ -40,9 +39,7 @@ import type { CensusTake } from "../src/commands/Ci/CensusQuota.schema.ts"
 import { CoreQuota } from "../src/commands/Ci/CensusQuota.schema.ts"
 import type { CiGitHubShape } from "../src/commands/Ci/CiGitHub.service.ts"
 import { CiGitHub, RunsQuery } from "../src/commands/Ci/CiGitHub.service.ts"
-import { ciGitHubStandIn, jobOf, runOf } from "./support/ciGitHub.ts"
-
-const at = (iso: string): DateTime.Utc => DateTime.makeUnsafe(iso)
+import { at, ciGitHubStandIn, jobOf, runOf } from "./support/ciGitHub.ts"
 
 const seconds = (values: ReadonlyArray<number>): ReadonlyArray<Duration.Duration> => A.map(values, Duration.seconds)
 

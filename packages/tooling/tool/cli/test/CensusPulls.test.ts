@@ -52,9 +52,7 @@ import { CensusPullsGitHub } from "../src/commands/Ci/CensusPulls.service.ts"
 import { pullsCensusIn } from "../src/commands/Ci/CensusPulls.task.ts"
 import type { CiGitHubShape } from "../src/commands/Ci/CiGitHub.service.ts"
 import { CiGitHub, RunsQuery } from "../src/commands/Ci/CiGitHub.service.ts"
-import { ciGitHubStandIn, jobOf, pullOf, runOf } from "./support/ciGitHub.ts"
-
-const at = (iso: string): DateTime.Utc => DateTime.makeUnsafe(iso)
+import { at, ciGitHubStandIn, jobOf, pullOf, runOf } from "./support/ciGitHub.ts"
 
 const secondsOf = (time: O.Option<Duration.Duration>): O.Option<number> => O.map(time, Duration.toSeconds)
 

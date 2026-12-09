@@ -23,7 +23,8 @@ class Unexpected extends S.TaggedError<Unexpected, { readonly brand: unique symb
   message: S.String
 }) {}
 
-const at = (iso: string): DateTime.Utc => DateTime.makeUnsafe(iso)
+/** The instant an ISO 8601 text names, in UTC. */
+export const at = (iso: string): DateTime.Utc => DateTime.makeUnsafe(iso)
 
 /** A quota with far more left than any test's census needs. */
 const plentyLeft = CoreQuota.make({ limit: 5000, remaining: 5000, resetsAt: at("2026-12-02T01:00:00Z") })
