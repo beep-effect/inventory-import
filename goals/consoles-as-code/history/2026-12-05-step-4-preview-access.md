@@ -94,3 +94,45 @@ GitHub stack's apply (step 3) waits on the same account.
 - The production redirect's apply: Benjamin's.
 - A working email PIN: it needs an inbox on the allowlist.
 - Everything under "Staging waits on Benjamin".
+
+## 2026-12-09: Benjamin names the staging account
+
+Benjamin named the existing account "Inventory Import Staging" by dialog, with a screenshot of his dashboard
+([decision](../../../explorations/agent-autonomy/decisions/2026-12-09-benjamin-names-inventory-import-staging-as-the-staging-account.md)).
+It is the account the security audit made on 2026-12-04
+([its record](../../security-audit/history/2026-12-04-staging-account.md)). No token was minted: the audit's deploy token
+reaches it.
+
+| What | Where |
+| --- | --- |
+| Account | "Inventory Import Staging", standard, ID `86180979…` |
+| Account ID | `op://beep-dev-secrets/Inventory Import Staging deploy/Section_aw4e5uw7nd2uf2qg5jgxnbfbwa/account-id` |
+| Deploy token | `op://beep-dev-secrets/Inventory Import Staging deploy/password` |
+| Staging test account password | `op://beep-dev-secrets/Inventory Import Staging test account password/password` |
+
+The three references are now `STAGING_CLOUDFLARE_ACCOUNT_ID`, `STAGING_CLOUDFLARE_API_TOKEN` and
+`STAGING_TEST_ACCOUNT_PASSWORD` in the ignored `packages/infra/env/op.env.local`.
+
+Readback with the deploy token (2026-12-09, about 18:25 UTC):
+
+| Request | Answer |
+| --- | --- |
+| `GET /accounts/86180979…/tokens/verify` | active, no expiry |
+| `GET /accounts/86180979…` | name "Inventory Import Staging", type standard |
+| Workers scripts | none |
+| Durable Object namespaces | none |
+| D1 databases | one, `inventory-staging-restore-rehearsal-20261205` (the audit's restore rehearsal) |
+| Access | not enabled |
+| workers.dev subdomain | none yet |
+
+The staging plan declares no Access application (`StagingPlan.access` is not given) and serves on workers.dev, so
+Zero Trust is not needed for staging. The token minter's user is not a member of this account: a probe to mint a
+five-minute read token for it answered code 1001, "Don't have access", and nothing was created. Its deploy token
+stays the one credential that reaches it.
+
+The GitHub stack plan, rerun with the real staging values in place of the stand-ins (same command as on 2026-12-09
+in [step 3](2026-12-05-step-3-github-settings.md)), reads "Plan: 10 to create, 13 to update, 5 to adopted", the same
+shape as before: `Staging` created, `StagingCloudflareAccount`, `StagingCloudflareToken` and
+`StagingTestAccountPassword` updated, `StagingPreviewAccountBoundary` and `StagingProductionAccountBoundary`
+created. Its apply stays Benjamin's. The isolated staging cutover goes on under
+[its plan](../../security-audit/PLAN.md#staging-cutover), with `STAGING_DEPLOY_ENABLED` left unset.
