@@ -39,7 +39,6 @@ import * as A from "effect/Array"
 import * as Filter from "effect/Filter"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
-import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -49,12 +48,11 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../../internal/identity.ts"
 import type { Stopped } from "./budget.ts"
-import { unreadable } from "./budget.ts"
 import { bare, isNamed } from "./idiomsCode.ts"
 import { linesOf } from "./lines.ts"
 import { nodesOf } from "./shapesCode.ts"
 import type { Node } from "./tryCode.ts"
-import { child, isNode, nameOf, nodes, parsedAs, syntaxNodeTypes } from "./tryCode.ts"
+import { child, declarationOf, isNode, nameOf, nodes, readParsed, specifierName } from "./tryCode.ts"
 
 /**
  * How deep a module is read for components
@@ -430,14 +428,6 @@ interface Declared {
   readonly inline: ReadonlyArray<ComponentExport>
 }
 
-/** A name a specifier exports or reads: an identifier's, or a string literal's (`export { A as "b" }`). */
-const specifierName = (node: O.Option<Node>): string =>
-  O.match(node, {
-    onNone: () => "",
-    onSome: (named) =>
-      named.type === syntaxNodeTypes.Literal && P.isString(named["value"]) ? named["value"] : nameOf(named)
-  })
-
 /**
  * The exports a module's own statements give to a name declared in it: `export { A }`, `export { A as B }`,
  * `export default A`. A re-export from another module (`export { A } from "./a"`) is not this module's component.
@@ -562,7 +552,7 @@ const declarationsOf = ({ source, drawn }: { readonly source: string; readonly d
    */
   return (top: boolean) =>
     (statement: Node): ReadonlyArray<Declared> => {
-      const declared = heldBy(statement)
+      const declared = declarationOf(statement)
       if (O.isNone(declared)) return []
       const declaration = declared.value
       const inline = (name: string): ReadonlyArray<ComponentExport> =>
@@ -636,12 +626,6 @@ const unnamedComponent = ({
 const isConstDeclaration = (declaration: Node): boolean =>
   declaration.type === "VariableDeclaration" && declaration["kind"] === "const"
 
-/** The declaration a top-level statement holds: an export's declaration, or the statement itself. */
-const heldBy = (statement: Node): O.Option<Node> =>
-  statement.type === "ExportNamedDeclaration" || statement.type === "ExportDefaultDeclaration"
-    ? child(statement, "declaration")
-    : O.some(statement)
-
 /** Found components in the order they are declared. */
 const byStart: Order.Order<Declared> = Order.mapInput(Order.Number, (found: Declared) => found.start)
 
@@ -704,7 +688,10 @@ export const uiComponentsWithPropsOf = ({
     ...found,
     inline: A.appendAll(found.inline, exportsOf(found.name))
   }))
-  const topStarts = A.map(A.filterMap(body, Filter.fromPredicateOption(heldBy)), (declaration) => declaration.start)
+  const topStarts = A.map(
+    A.filterMap(body, Filter.fromPredicateOption(declarationOf)),
+    (declaration) => declaration.start
+  )
   const inner = ComponentDepth.is.Any(depth)
     ? A.flatMap(
         A.filter(
@@ -783,13 +770,10 @@ export const uiComponentsIn = ({
   readonly file: string
   readonly source: string
   readonly depth?: ComponentDepth
-}): Result.Result<ReadonlyArray<UiComponent>, Stopped> => {
-  const deep = unreadable(source)
-  if (P.isNotUndefined(deep)) return Result.fail(deep)
-  const parsed = parsedAs({ file, source })
-  if (O.isSome(parsed.failed)) return Result.fail(parsed.failed.value)
-  return O.match(parsed.program, {
-    onNone: () => Result.succeed(A.empty<UiComponent>()),
-    onSome: (program) => Result.succeed(uiComponentsOf({ program, source, depth }))
-  })
-}
+}): Result.Result<ReadonlyArray<UiComponent>, Stopped> =>
+  Result.map(readParsed({ file, source }), (parsed) =>
+    O.match(parsed.program, {
+      onNone: () => A.empty<UiComponent>(),
+      onSome: (program) => uiComponentsOf({ program, source, depth })
+    })
+  )

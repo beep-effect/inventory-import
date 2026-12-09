@@ -9,6 +9,7 @@ import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
+import { codecStatics } from "@beep/schema/Wire"
 
 import { ReviewDecisionFromFlags } from "../../Draft/values/ReviewDecisionFromFlags.value.ts"
 import { RowKey } from "../../Draft/values/RowKey.value.ts"
@@ -47,9 +48,7 @@ export class StoredReview extends S.Opaque<StoredReview, { readonly brand: uniqu
     })
   )
 ) {
-  static readonly FromJson = S.fromJsonString(this).pipe(
-    withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema), encodeEffect: S.encodeEffect(schema) }))
-  )
+  static readonly FromJson = S.fromJsonString(this).pipe(withStatics(codecStatics))
 }
 export declare namespace StoredReview {
   /**

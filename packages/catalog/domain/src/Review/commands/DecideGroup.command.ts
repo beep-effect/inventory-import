@@ -11,8 +11,6 @@ import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
 
-import { withStatics } from "@beep/schema/SchemaUtils"
-
 import { CurrentActor } from "../../Actor/Actor.context.ts"
 import { Session } from "../../Actor/Session.middleware.ts"
 import { commandText } from "../../CommandText.rules.ts"
@@ -30,6 +28,7 @@ import {
 } from "../../Import/Import.rejection.ts"
 import * as GroupCounted from "../../Import/events/GroupCounted.event.ts"
 import { $I } from "../../internal/identity.ts"
+import { rejectionUnion } from "../../internal/rejectionUnion.ts"
 import { Change, RedoneChange } from "../../values/Change.value.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
 import { Label } from "../../values/Label.value.ts"
@@ -100,7 +99,7 @@ export class Command extends Domain.Command(
   })
 ) {
   /** The rejection schemas this command declares, checked together at its caller. */
-  static readonly Rejection = S.Union(this.rejects).pipe(withStatics((schema) => ({ is: S.is(schema) })))
+  static readonly Rejection = rejectionUnion(this.rejects)
 
   static readonly is = S.is(this)
 }

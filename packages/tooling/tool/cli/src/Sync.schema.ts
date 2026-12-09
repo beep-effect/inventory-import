@@ -25,6 +25,7 @@ import type { RepoError } from "./Cli.errors.ts"
 import { Repo } from "./Repo.service.ts"
 import { err, out } from "./Report.schema.ts"
 import { $I } from "./internal/identity.ts"
+import { plural } from "./internal/reportFormatting.ts"
 
 /**
  * Name the places that differ, rewrite them, or say what would be written
@@ -606,11 +607,6 @@ export declare namespace SyncFinding {
 
 const placed = (at: { readonly file: string; readonly line: number; readonly what: string }) =>
   `  ${at.file}:${at.line}  ${at.what}`
-const plural: {
-  (one: string, many: string): (count: number) => string
-  (count: number, one: string, many: string): string
-} = dual(3, (count: number, one: string, many: string): string => `${count} ${count === 1 ? one : many}`)
-
 const fromTheEnd = Order.mapInput(Order.flip(Order.Number), (drift: Drift) => drift.start)
 const byPlace = Order.combine(
   Order.mapInput(Order.String, (drift: Drift) => drift.file),

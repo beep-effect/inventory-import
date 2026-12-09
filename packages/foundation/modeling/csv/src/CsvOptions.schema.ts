@@ -14,6 +14,7 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
+import { cappedCount } from "@beep/schema/Cap"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
@@ -473,30 +474,6 @@ export const applyTrim: {
     : Result.match(CsvText.decodeResult(cell), { onFailure: () => cell, onSuccess: identity })
 )
 
-const count: {
-  (
-    fallback: number,
-    description: string
-  ): (maximum: number) => S.withDecodingDefaultTypeKey<S.withConstructorDefault<S.Int>, never>
-  (
-    maximum: number,
-    fallback: number,
-    description: string
-  ): S.withDecodingDefaultTypeKey<S.withConstructorDefault<S.Int>, never>
-} = dual(
-  3,
-  (
-    maximum: number,
-    fallback: number,
-    description: string
-  ): S.withDecodingDefaultTypeKey<S.withConstructorDefault<S.Int>, never> =>
-    S.Int.check(S.isBetween({ minimum: 1, maximum })).pipe(
-      S.annotateKey({ description }),
-      S.withConstructorDefault(Effect.succeed(fallback)),
-      S.withDecodingDefaultTypeKey(Effect.succeed(fallback))
-    )
-)
-
 /**
  * Caps that keep a hostile file in the typed channel
  *
@@ -508,10 +485,10 @@ const count: {
  */
 export class CsvLimits extends S.Opaque<CsvLimits, { readonly brand: unique symbol }>()(
   S.Struct({
-    maxRecords: count(2_147_483_647, 10_000_000, "Most records read"),
-    maxFieldsPerRecord: count(MAX_FIELDS, 100_000, "Most cells in one record"),
-    maxFieldLength: count(MAX_TEXT_UNITS, 16 * 1024 * 1024, "Most UTF-16 units in one cell"),
-    maxRecordLength: count(MAX_TEXT_UNITS, 64 * 1024 * 1024, "Most UTF-16 units in one record"),
+    maxRecords: cappedCount(2_147_483_647, 10_000_000, "Most records read"),
+    maxFieldsPerRecord: cappedCount(MAX_FIELDS, 100_000, "Most cells in one record"),
+    maxFieldLength: cappedCount(MAX_TEXT_UNITS, 16 * 1024 * 1024, "Most UTF-16 units in one cell"),
+    maxRecordLength: cappedCount(MAX_TEXT_UNITS, 64 * 1024 * 1024, "Most UTF-16 units in one record"),
     maxInputBytes: S.ByteSize.pipe(
       S.annotateKey({ description: "Most input bytes read" }),
       S.withConstructorDefault(Effect.sync(() => ByteSize.mebibytes(256))),

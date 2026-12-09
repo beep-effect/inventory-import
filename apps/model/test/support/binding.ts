@@ -43,7 +43,6 @@ import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
 import { workerOn } from "@inventory/model-app/Models"
 import { Actor } from "@inventory/usage-domain/Actor/Actor.context"
-import { SessionSaidPerCall } from "@inventory/usage-domain/Actor/Session.middleware"
 
 import { sessionsOver } from "../../src/SignIn.layer.ts"
 import type { SignUp, SiteAuthError } from "./signIn.ts"
@@ -123,16 +122,6 @@ export const CatalogTwins = Layer.mergeAll(
   Layer.provideMerge(HeldItemsMemory, itemRowsMemory),
   Layer.provideMerge(importResultsMemory, ConfirmPlanStoreMemory)
 )
-
-/**
- * Runs `effect` with the client half of `Session` that adds nothing (`SessionSaidPerCall`): every call of these tests
- * names who acts in its own headers, a test person's or a cookie. A client cannot be built without a half.
- */
-export const saidPerCall = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-  SessionSaidPerCall.pipe(
-    Layer.build,
-    Effect.flatMap((half) => Effect.provideContext(effect, half))
-  )
 
 /** A membership as the directory holds it for a signed-in account. */
 export const membershipOf = ({

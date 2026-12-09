@@ -17,11 +17,12 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import * as React from "react"
 import { vi } from "vitest"
 
+import { testTime } from "@inventory/client/TestWorld"
 import { MemberKey } from "@inventory/kernel/Member"
 
 import mainSource from "../../../src/web/web.main.tsx?raw"
 import { answerAt, openPage, pageStart, signedInAs } from "../support/page.ts"
-import { disposeRoot, settle, testTime } from "../support/root.ts"
+import { disposeRoot, settle } from "../support/root.ts"
 
 describe("the page's registry", () => {
   it.effect(
