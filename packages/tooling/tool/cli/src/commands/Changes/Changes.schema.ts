@@ -228,7 +228,7 @@ const separator = "\u001e"
 const commitOf = (record: string): O.Option<LoggedCommit.Encoded> => {
   const lines = A.filter(Str.split("\n")(record), Str.isNonEmpty)
   return O.flatMap(A.head(lines), (header) => {
-    const [commit = "", day = "", ...rest] = Str.split("\t")(header)
+    const [commit, day = "", ...rest] = Str.split("\t")(header)
     return Str.isEmpty(commit)
       ? O.none()
       : O.some({ commit, day, subject: A.join(rest, "\t"), paths: A.drop(lines, 1) })
