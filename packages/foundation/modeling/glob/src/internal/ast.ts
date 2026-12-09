@@ -949,7 +949,7 @@ export class AST {
     this.#filledNegs = true
     let n: AST | undefined = this.#negs.pop()
     while (n !== undefined) {
-      if (n.type === "!") n.#fillNegTail()
+      if (ExtglobType.is["!"](n.type)) n.#fillNegTail()
       n = this.#negs.pop()
     }
     return this
@@ -1038,7 +1038,7 @@ export class AST {
             })
           ]
     if (this.isStart() && this.type === null) ret.unshift([])
-    if (this.isEnd() && (this === this.#root || (this.#root.#filledNegs && this.#parent?.type === "!"))) {
+    if (this.isEnd() && (this === this.#root || (this.#root.#filledNegs && ExtglobType.is["!"](this.#parent?.type)))) {
       ret.push({})
     }
     return ret
@@ -1069,7 +1069,7 @@ export class AST {
     const p = this.#parent
     for (let i = 0; i < this.#parentIndex; i++) {
       const pp = p.#parts[i]
-      if (!(pp instanceof AST && pp.type === "!")) {
+      if (!(pp instanceof AST && ExtglobType.is["!"](pp.type))) {
         return false
       }
     }
@@ -1096,7 +1096,7 @@ export class AST {
    */
   isEnd(): boolean {
     if (this.#root === this) return true
-    if (this.#parent?.type === "!") return true
+    if (ExtglobType.is["!"](this.#parent?.type)) return true
     if (this.#parent?.isEnd() !== true) return false
     if (this.type === null) return this.#parent?.isEnd()
     const pl = this.#parent.#parts.length
@@ -1688,7 +1688,9 @@ export class AST {
    */
   #hasRepeat(): boolean {
     return (
-      this.type === "*" || this.type === "+" || A.some(this.#parts, (part) => part instanceof AST && part.#hasRepeat())
+      ExtglobType.is["*"](this.type) ||
+      ExtglobType.is["+"](this.type) ||
+      A.some(this.#parts, (part) => part instanceof AST && part.#hasRepeat())
     )
   }
 
@@ -1840,7 +1842,9 @@ export class AST {
     (node: AST, ends: HashSet.HashSet<number>, candidate: string): HashSet.HashSet<number>
     (ends: HashSet.HashSet<number>, candidate: string): (node: AST) => HashSet.HashSet<number>
   } = dual(3, (node: AST, ends: HashSet.HashSet<number>, candidate: string): HashSet.HashSet<number> =>
-    node.isEnd() && node.#parent?.type === "!" ? HashSet.filter(ends, (end) => end === candidate.length) : ends
+    node.isEnd() && ExtglobType.is["!"](node.#parent?.type)
+      ? HashSet.filter(ends, (end) => end === candidate.length)
+      : ends
   )
 
   static readonly #extglobEnds: {
@@ -1874,9 +1878,10 @@ export class AST {
         AST.#alternativeEnds(compiled, candidate, offset, dot, memo)
       )
       const ends = alternatives(start, allowDot)
-      if (node.type === "!") return AST.#negatedEnds(node, ends, candidate, start, allowDot)
-      if (node.type === "*" || node.type === "+") return repeatedEnds(node.type, ends, start, alternatives)
-      return node.type === "?" ? HashSet.add(ends, start) : ends
+      if (ExtglobType.is["!"](node.type)) return AST.#negatedEnds(node, ends, candidate, start, allowDot)
+      if (ExtglobType.is["*"](node.type) || ExtglobType.is["+"](node.type))
+        return repeatedEnds(node.type, ends, start, alternatives)
+      return ExtglobType.is["?"](node.type) ? HashSet.add(ends, start) : ends
     }
   )
 
@@ -2047,7 +2052,7 @@ export class AST {
   })
 
   #negTailEnd(): string {
-    return this.isEnd() && this.#root.#filledNegs && this.#parent?.type === "!" ? "(?:$|\\/)" : ""
+    return this.isEnd() && this.#root.#filledNegs && ExtglobType.is["!"](this.#parent?.type) ? "(?:$|\\/)" : ""
   }
 
   static readonly #extglobRegExpSource: {
