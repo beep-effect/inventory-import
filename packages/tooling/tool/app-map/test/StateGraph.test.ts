@@ -18,6 +18,7 @@ import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import { bundlePaths } from "../src/Routes.rules.ts"
@@ -252,10 +253,9 @@ layer(Layer.mergeAll(NodeServices.layer, StateGraphStore.layer.pipe(Layer.provid
         FileSystem.FileSystem | Path.Path | Scope.Scope | StateGraphStore
       > {
         const saved = yield* files
-        const target = Target.make({
-          ...saved.target,
-          capture: { ...saved.target.capture, denyRoutes: ["/people/123"] }
-        })
+        const target = Target.make(
+          Struct.assign(saved.target, { capture: Struct.assign(saved.target.capture, { denyRoutes: ["/people/123"] }) })
+        )
         const base = { target, graph: saved.graph, step: O.none(), walk, snapshot: saved.items }
         const allowed = yield* recordSnapshot({ ...base, url: `http://${host}/people/124` })
         expect(allowed.state.route).toBe("/people/:id")
@@ -348,7 +348,7 @@ layer(Layer.mergeAll(NodeServices.layer, StateGraphStore.layer.pipe(Layer.provid
           snapshot: saved.items,
           url: `http://${host}/items`
         })
-        const other = Target.make({ ...saved.target, id: "other-fixture" })
+        const other = Target.make(Struct.assign(saved.target, { id: "other-fixture" }))
         const refused = yield* Effect.flip(readRoutes({ target: other, graph: saved.graph, bundles: O.none() }))
         expect(refused.message).toBe("The state graph is target own-app-fixture's, not other-fixture's")
       })

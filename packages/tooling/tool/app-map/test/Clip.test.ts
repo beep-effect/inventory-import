@@ -19,6 +19,7 @@ import type * as PlatformError from "effect/PlatformError"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as Struct from "effect/Struct"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import { sha256 } from "@noble/hashes/sha2.js"
@@ -129,7 +130,9 @@ layer(NodeServices.layer)("cutClip", (it) => {
       yield* fs.writeFileString(inside, "video")
       const linked = paths.join(home, "linked-raw")
       yield* fs.symlink(paths.join(repository, "raw"), linked)
-      const linkedTarget = Target.make({ ...target, folders: { ...target.folders, raw: linked } })
+      const linkedTarget = Target.make(
+        Struct.assign(target, { folders: Struct.assign(target.folders, { raw: linked }) })
+      )
       const inRepository = yield* Effect.flip(
         cutClip({
           target: linkedTarget,

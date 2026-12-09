@@ -12,6 +12,8 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
+import type { Mouse, Page } from "playwright-core"
+
 import { shotMasks } from "./Components.rules.ts"
 import type { ComponentState } from "./Components.schema.ts"
 import { ComponentStyles, ComponentsError, FoundElement } from "./Components.schema.ts"
@@ -49,12 +51,10 @@ export interface ComponentElement<E> {
  *
  * @category models
  */
-export interface ComponentBrowserPage<E extends ComponentElement<E>> {
-  goto(url: string, options: { readonly waitUntil: "load"; readonly timeout: number }): Promise<unknown>
-  waitForLoadState(state: "networkidle", options: { readonly timeout: number }): Promise<void>
+export interface ComponentBrowserPage<E extends ComponentElement<E>> extends Pick<Page, "goto" | "waitForLoadState"> {
   evaluate(expression: string): Promise<unknown>
   locator(selector: string): E & { nth(index: number): E }
-  readonly mouse: { move(x: number, y: number): Promise<void> }
+  readonly mouse: Pick<Mouse, "move">
 }
 
 /**

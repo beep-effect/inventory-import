@@ -19,6 +19,7 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import { sha256 } from "@noble/hashes/sha2.js"
@@ -217,7 +218,7 @@ const browserPage = (log: Array<string>): ComponentBrowserPage<FakeElement> => {
       ).then(() => new Uint8Array([137, 80, 78, 71]))
   })
   return {
-    goto: (url) => Promise.resolve(log.push(`open ${url}`)),
+    goto: (url) => Promise.resolve(log.push(`open ${url}`)).then(() => null),
     waitForLoadState: () => Promise.resolve(),
     evaluate: (expression) =>
       Str.includes("blur()")(expression)
@@ -233,10 +234,11 @@ describe("the component page", () => {
     "masks the denied dialogs as well as the fields, and shoots a component at rest with no pointer or focus on the page",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, ComponentsError> {
       const log: Array<string> = []
-      const masked = Target.make({
-        ...target,
-        capture: { denyRoutes: [], denyDialogs: ['[role="dialog"][aria-label="Delete"]'], maskFields: ["input"] }
-      })
+      const masked = Target.make(
+        Struct.assign(target, {
+          capture: { denyRoutes: [], denyDialogs: ['[role="dialog"][aria-label="Delete"]'], maskFields: ["input"] }
+        })
+      )
       expect(shotMasks(masked.capture)).toEqual(["input", '[role="dialog"][aria-label="Delete"]'])
       const pace = yield* makeSessionPace(masked)
       const page = ComponentPage.make({ page: browserPage(log), pace, target: masked, origin: "http://localhost:4173" })
