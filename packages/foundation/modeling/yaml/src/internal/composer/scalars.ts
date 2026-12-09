@@ -479,9 +479,9 @@ const foldContinuationLine: {
  * @category parsing
  */
 export const collectMultilineKey: {
-  (startIdx: number): (children: readonly CstNode[]) => { value: string; nextIdx: number }
-  (children: readonly CstNode[], startIdx: number): { value: string; nextIdx: number }
-} = dual(2, (children: readonly CstNode[], startIdx: number): { value: string; nextIdx: number } => {
+  (startIdx: number): (children: ReadonlyArray<CstNode>) => { value: string; nextIdx: number }
+  (children: ReadonlyArray<CstNode>, startIdx: number): { value: string; nextIdx: number }
+} = dual(2, (children: ReadonlyArray<CstNode>, startIdx: number): { value: string; nextIdx: number } => {
   const first = children[startIdx]
   if (first?.type !== "flow-scalar") {
     return { value: Str.trim(first?.source ?? ""), nextIdx: startIdx + 1 }
@@ -503,9 +503,9 @@ const isBlankTrivia = (c: CstNode): boolean =>
 const isSegmentBoundary = (c: CstNode): boolean => c.type === "whitespace" && (c.source === ":" || c.source === ",")
 
 const collectKeyContinuation: {
-  (children: readonly CstNode[], startIdx: number, parts: string[]): number
-  (startIdx: number, parts: string[]): (children: readonly CstNode[]) => number
-} = dual(3, (children: readonly CstNode[], startIdx: number, parts: string[]): number => {
+  (children: ReadonlyArray<CstNode>, startIdx: number, parts: string[]): number
+  (startIdx: number, parts: string[]): (children: ReadonlyArray<CstNode>) => number
+} = dual(3, (children: ReadonlyArray<CstNode>, startIdx: number, parts: string[]): number => {
   let idx = startIdx
   for (; idx < children.length; idx++) {
     const child = children[idx]
@@ -532,9 +532,9 @@ const extractLineContent: {
 })
 
 const skipChildrenOnLine: {
-  (children: readonly CstNode[], startIdx: number, lineEndOffset: number): number
-  (startIdx: number, lineEndOffset: number): (children: readonly CstNode[]) => number
-} = dual(3, (children: readonly CstNode[], startIdx: number, lineEndOffset: number): number => {
+  (children: ReadonlyArray<CstNode>, startIdx: number, lineEndOffset: number): number
+  (startIdx: number, lineEndOffset: number): (children: ReadonlyArray<CstNode>) => number
+} = dual(3, (children: ReadonlyArray<CstNode>, startIdx: number, lineEndOffset: number): number => {
   let idx = startIdx
   while (idx < children.length) {
     const c = children[idx]
@@ -589,9 +589,9 @@ export const collectMultilinePlainScalar: {
     startIdx: number,
     minContinuationColumn?: number,
     sourceText?: string
-  ): (children: readonly CstNode[]) => { value: string; nextIdx: number; partsCount: number; endOffset: number }
+  ): (children: ReadonlyArray<CstNode>) => { value: string; nextIdx: number; partsCount: number; endOffset: number }
   (
-    children: readonly CstNode[],
+    children: ReadonlyArray<CstNode>,
     startIdx: number,
     minContinuationColumn?: number,
     sourceText?: string
@@ -599,7 +599,7 @@ export const collectMultilinePlainScalar: {
 } = dual(
   (args) => A.isArray(args[0]),
   (
-    children: readonly CstNode[],
+    children: ReadonlyArray<CstNode>,
     startIdx: number,
     minContinuationColumn?: number,
     sourceText?: string
@@ -654,7 +654,7 @@ const makePlainScalarCursor = ({
   minContinuationColumn,
   sourceText
 }: {
-  readonly children: readonly CstNode[]
+  readonly children: ReadonlyArray<CstNode>
   readonly first: CstNode
   readonly startIdx: number
   readonly minContinuationColumn: number | undefined
@@ -772,9 +772,9 @@ const absorbMistokenizedLine: {
 })
 
 const scanPastTrivia: {
-  (startIdx: number, stopAt: (whitespace: CstNode) => boolean): (children: readonly CstNode[]) => number
-  (children: readonly CstNode[], startIdx: number, stopAt: (whitespace: CstNode) => boolean): number
-} = dual(3, (children: readonly CstNode[], startIdx: number, stopAt: (whitespace: CstNode) => boolean): number => {
+  (startIdx: number, stopAt: (whitespace: CstNode) => boolean): (children: ReadonlyArray<CstNode>) => number
+  (children: ReadonlyArray<CstNode>, startIdx: number, stopAt: (whitespace: CstNode) => boolean): number
+} = dual(3, (children: ReadonlyArray<CstNode>, startIdx: number, stopAt: (whitespace: CstNode) => boolean): number => {
   for (let j = startIdx; j < children.length; j++) {
     const c = children[j]
     if (c !== undefined && !isSkippedTrivia(c, stopAt)) return j
@@ -814,11 +814,11 @@ const isValueSepChild = (c: CstNode): boolean => c.source === ":"
  * @category utilities
  */
 export const findNextSignificantChild: {
-  (startIdx: number, stopAtDash?: boolean): (children: readonly CstNode[]) => number | null
-  (children: readonly CstNode[], startIdx: number, stopAtDash?: boolean): number | null
+  (startIdx: number, stopAtDash?: boolean): (children: ReadonlyArray<CstNode>) => number | null
+  (children: ReadonlyArray<CstNode>, startIdx: number, stopAtDash?: boolean): number | null
 } = dual(
   (args) => A.isArray(args[0]),
-  (children: readonly CstNode[], startIdx: number, stopAtDash?: boolean): number | null => {
+  (children: ReadonlyArray<CstNode>, startIdx: number, stopAtDash?: boolean): number | null => {
     const j = scanPastTrivia(children, startIdx, (c) => stopAtDash === true && Str.trim(c.source) === "-")
     return j < 0 || children[j]?.type === "whitespace" ? null : j
   }
@@ -840,9 +840,12 @@ export const findNextSignificantChild: {
  * @category predicates
  */
 export const hasValueSepAfterInList: {
-  (startIdx: number): (children: readonly CstNode[]) => boolean
-  (children: readonly CstNode[], startIdx: number): boolean
-} = dual(2, (children: readonly CstNode[], startIdx: number): boolean => findValueSepOffset(children, startIdx) >= 0)
+  (startIdx: number): (children: ReadonlyArray<CstNode>) => boolean
+  (children: ReadonlyArray<CstNode>, startIdx: number): boolean
+} = dual(
+  2,
+  (children: ReadonlyArray<CstNode>, startIdx: number): boolean => findValueSepOffset(children, startIdx) >= 0
+)
 
 /**
  * Checks whether the next non-trivia child starts a nested implicit mapping.
@@ -866,11 +869,11 @@ export const hasValueSepAfterInList: {
  * @category predicates
  */
 export const hasBlockMapAfterInList: {
-  (startIdx: number): (children: readonly CstNode[]) => boolean
-  (children: readonly CstNode[], startIdx: number): boolean
+  (startIdx: number): (children: ReadonlyArray<CstNode>) => boolean
+  (children: ReadonlyArray<CstNode>, startIdx: number): boolean
 } = dual(
   2,
-  (children: readonly CstNode[], startIdx: number): boolean =>
+  (children: ReadonlyArray<CstNode>, startIdx: number): boolean =>
     children[scanPastTrivia(children, startIdx, isValueSepChild)]?.type === "block-map"
 )
 
@@ -890,9 +893,9 @@ export const hasBlockMapAfterInList: {
  * @category utilities
  */
 export const findValueSepOffset: {
-  (startIdx: number): (children: readonly CstNode[]) => number
-  (children: readonly CstNode[], startIdx: number): number
-} = dual(2, (children: readonly CstNode[], startIdx: number): number => {
+  (startIdx: number): (children: ReadonlyArray<CstNode>) => number
+  (children: ReadonlyArray<CstNode>, startIdx: number): number
+} = dual(2, (children: ReadonlyArray<CstNode>, startIdx: number): number => {
   const c = children[scanPastTrivia(children, startIdx, isValueSepChild)]
   return c?.type === "whitespace" ? c.offset : -1
 })
@@ -913,9 +916,9 @@ export const findValueSepOffset: {
  * @category predicates
  */
 export const hasValueSepBetween: {
-  (startIdx: number, endIdx: number): (children: readonly CstNode[]) => boolean
-  (children: readonly CstNode[], startIdx: number, endIdx: number): boolean
-} = dual(3, (children: readonly CstNode[], startIdx: number, endIdx: number): boolean => {
+  (startIdx: number, endIdx: number): (children: ReadonlyArray<CstNode>) => boolean
+  (children: ReadonlyArray<CstNode>, startIdx: number, endIdx: number): boolean
+} = dual(3, (children: ReadonlyArray<CstNode>, startIdx: number, endIdx: number): boolean => {
   for (let j = startIdx; j < endIdx; j++) {
     const c = children[j]
     if (c === undefined) continue
@@ -983,9 +986,9 @@ const isNonBlankChild = (c: CstNode): boolean => Str.trim(c.source) !== ""
  * @category predicates
  */
 export const hasValueSepThroughPlainScalars: {
-  (startIdx: number): (children: readonly CstNode[]) => boolean
-  (children: readonly CstNode[], startIdx: number): boolean
-} = dual(2, (children: readonly CstNode[], startIdx: number): boolean => {
+  (startIdx: number): (children: ReadonlyArray<CstNode>) => boolean
+  (children: ReadonlyArray<CstNode>, startIdx: number): boolean
+} = dual(2, (children: ReadonlyArray<CstNode>, startIdx: number): boolean => {
   let sawNewline = false
   for (let j = startIdx; j < children.length; j++) {
     const c = children[j]
@@ -1026,9 +1029,9 @@ const whitespaceSepVerdict = (source: string): boolean | undefined => {
  * @category utilities
  */
 export const findNextContentInList: {
-  (startIdx: number): (children: readonly CstNode[]) => { node: CstNode; idx: number } | null
-  (children: readonly CstNode[], startIdx: number): { node: CstNode; idx: number } | null
-} = dual(2, (children: readonly CstNode[], startIdx: number): { node: CstNode; idx: number } | null => {
+  (startIdx: number): (children: ReadonlyArray<CstNode>) => { node: CstNode; idx: number } | null
+  (children: ReadonlyArray<CstNode>, startIdx: number): { node: CstNode; idx: number } | null
+} = dual(2, (children: ReadonlyArray<CstNode>, startIdx: number): { node: CstNode; idx: number } | null => {
   for (let j = startIdx; j < children.length; j++) {
     const c = children[j]
     if (c === undefined) continue
@@ -1058,7 +1061,7 @@ export const findNextContentInList: {
  *
  * @category utilities
  */
-export function findFirstContent(children: readonly CstNode[]): O.Option<CstNode> {
+export function findFirstContent(children: ReadonlyArray<CstNode>): O.Option<CstNode> {
   for (const c of children) {
     if (c === undefined) continue
     if (c.type === "whitespace" && Str.trim(c.source) === "") continue
@@ -1088,7 +1091,7 @@ export function findFirstContent(children: readonly CstNode[]): O.Option<CstNode
  *
  * @category utilities
  */
-export function findLastContent(children: readonly CstNode[]): O.Option<CstNode> {
+export function findLastContent(children: ReadonlyArray<CstNode>): O.Option<CstNode> {
   for (let i = children.length - 1; i >= 0; i--) {
     const c = children[i]
     if (c === undefined) continue
@@ -1119,9 +1122,9 @@ export function findLastContent(children: readonly CstNode[]): O.Option<CstNode>
  * @category utilities
  */
 export const findNextContentChild: {
-  (startIdx: number): (children: readonly CstNode[]) => CstNode | null
-  (children: readonly CstNode[], startIdx: number): CstNode | null
-} = dual(2, (children: readonly CstNode[], startIdx: number): CstNode | null => {
+  (startIdx: number): (children: ReadonlyArray<CstNode>) => CstNode | null
+  (children: ReadonlyArray<CstNode>, startIdx: number): CstNode | null
+} = dual(2, (children: ReadonlyArray<CstNode>, startIdx: number): CstNode | null => {
   for (let i = startIdx; i < children.length; i++) {
     const c = children[i]
     if (c === undefined) continue
@@ -1154,9 +1157,9 @@ export const findNextContentChild: {
  * @category utilities
  */
 export const indexOfChild: {
-  (target: CstNode): (children: readonly CstNode[]) => number
-  (children: readonly CstNode[], target: CstNode): number
-} = dual(2, (children: readonly CstNode[], target: CstNode): number => {
+  (target: CstNode): (children: ReadonlyArray<CstNode>) => number
+  (children: ReadonlyArray<CstNode>, target: CstNode): number
+} = dual(2, (children: ReadonlyArray<CstNode>, target: CstNode): number => {
   for (let i = 0; i < children.length; i++) {
     if (children[i] === target) return i
   }
@@ -1183,9 +1186,9 @@ export const indexOfChild: {
  * @category predicates
  */
 export const hasValueSepAfter: {
-  (startIdx: number): (children: readonly CstNode[]) => boolean
-  (children: readonly CstNode[], startIdx: number): boolean
-} = dual(2, (children: readonly CstNode[], startIdx: number): boolean => {
+  (startIdx: number): (children: ReadonlyArray<CstNode>) => boolean
+  (children: ReadonlyArray<CstNode>, startIdx: number): boolean
+} = dual(2, (children: ReadonlyArray<CstNode>, startIdx: number): boolean => {
   for (let j = startIdx; j < children.length; j++) {
     const verdict = valueSepAfterVerdict(children[j])
     if (verdict !== undefined) return verdict
@@ -1491,7 +1494,10 @@ const chompSuffix: {
   return chomp === "keep" ? finalBreakOnlyAfterContent + Str.repeat(trailing)("\n") : finalBreakOnlyAfterContent
 })
 
-function decodeBlockScalar(raw: string, fullText?: string, nodeOffset?: number): string {
+const decodeBlockScalar: {
+  (fullText: string | undefined, nodeOffset: number): (raw: string) => string
+  (raw: string, fullText: string | undefined, nodeOffset: number): string
+} = dual(3, (raw: string, fullText: string | undefined, nodeOffset: number): string => {
   const isFolded = Str.trimStart(raw)[0] === ">"
   const indicatorAt = O.getOrElse(constant(-1))(Str.indexOf(isFolded ? ">" : "|")(raw))
   if (indicatorAt < 0) return ""
@@ -1503,7 +1509,7 @@ function decodeBlockScalar(raw: string, fullText?: string, nodeOffset?: number):
   const { lines, trailing } = collectBlockBody(raw, header.i, contentIndent)
   if (isFolded) return foldBlockLines(lines) + chompSuffix(header.chomp, hasBlockContent(lines), trailing)
   return A.join(lines, "\n") + chompSuffix(header.chomp, lines.length > 0, trailing)
-}
+})
 
 const validateBlockScalarLeadingEmpties: {
   (cst: CstNode, state: ComposerState): void

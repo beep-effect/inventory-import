@@ -1,9 +1,11 @@
 import { assert, describe, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import type { YamlParseError, YamlStringifyError } from "@beep/yaml/Yaml"
 import { YamlDocument } from "@beep/yaml/YamlDocument"
 import type { YamlPair } from "@beep/yaml/YamlNode"
 import { YamlScalar } from "@beep/yaml/YamlNode"
@@ -31,60 +33,98 @@ const Sample = S.Struct({
 
 const sampleKey = YamlScalar.make({ value: "key", style: "plain", offset: 0, length: 3 })
 
-const sampleCst = (sequence: boolean, sample: typeof Sample.Type) => {
-  const prefix = sequence ? "- " : "key: "
-  const text = `${prefix}${sample.value} # ${sample.comment}\n`
-  const children: CstNode[] = sequence
-    ? [
-        { type: "whitespace", source: "-", offset: 0, length: 1 },
-        { type: "flow-scalar", source: `${sample.value}`, offset: 2, length: `${sample.value}`.length }
-      ]
-    : [
-        { type: "whitespace", source: ":", offset: 3, length: 1 },
-        { type: "flow-scalar", source: `${sample.value}`, offset: 5, length: `${sample.value}`.length }
-      ]
-  children.push({
-    type: "comment",
-    source: `# ${sample.comment}`,
-    offset: prefix.length + `${sample.value}`.length + 1,
-    length: sample.comment.length + 2
-  })
-  const cst: CstNode = {
-    type: sequence ? "block-seq" : "block-map",
-    source: text,
-    offset: 0,
-    length: text.length,
-    children
+const sampleCst: {
+  (
+    sample: typeof Sample.Type
+  ): (sequence: boolean) => { readonly text: string; readonly children: CstNode[]; readonly cst: CstNode }
+  (
+    sequence: boolean,
+    sample: typeof Sample.Type
+  ): { readonly text: string; readonly children: CstNode[]; readonly cst: CstNode }
+} = dual(
+  2,
+  (
+    sequence: boolean,
+    sample: typeof Sample.Type
+  ): { readonly text: string; readonly children: CstNode[]; readonly cst: CstNode } => {
+    const prefix = sequence ? "- " : "key: "
+    const text = `${prefix}${sample.value} # ${sample.comment}\n`
+    const children: CstNode[] = sequence
+      ? [
+          { type: "whitespace", source: "-", offset: 0, length: 1 },
+          { type: "flow-scalar", source: `${sample.value}`, offset: 2, length: `${sample.value}`.length }
+        ]
+      : [
+          { type: "whitespace", source: ":", offset: 3, length: 1 },
+          { type: "flow-scalar", source: `${sample.value}`, offset: 5, length: `${sample.value}`.length }
+        ]
+    children.push({
+      type: "comment",
+      source: `# ${sample.comment}`,
+      offset: prefix.length + `${sample.value}`.length + 1,
+      length: sample.comment.length + 2
+    })
+    const cst: CstNode = {
+      type: sequence ? "block-seq" : "block-map",
+      source: text,
+      offset: 0,
+      length: text.length,
+      children
+    }
+    return { text, children, cst }
   }
-  return { text, children, cst }
-}
+)
 
-const assertFlatMapAgreement = (
-  text: string,
-  children: CstNode[],
-  cst: CstNode,
-  first: ReturnType<typeof composeBlockMap> | ReturnType<typeof composeBlockSeq>
-) => {
-  assert.deepStrictEqual(
-    composeFlatBlockMap(children, 0, cst, createState(text, flow), sampleKey).toValue(),
-    first.toValue()
-  )
-  const tokens = flattenBlockMapChildren(children, createState(text, flow))
-  assert.deepStrictEqual(flattenBlockMapChildren(children, createState(text, flow)), tokens)
-  const pairs: YamlPair[] = []
-  buildPairs([SemanticKey.make({ kind: "key", node: sampleKey }), ...tokens], pairs, text)
-  assert.deepStrictEqual(pairs, first._tag === "YamlMap" ? first.items : [])
-}
+const assertFlatMapAgreement: {
+  (
+    children: CstNode[],
+    cst: CstNode,
+    first: ReturnType<typeof composeBlockMap> | ReturnType<typeof composeBlockSeq>
+  ): (text: string) => void
+  (
+    text: string,
+    children: CstNode[],
+    cst: CstNode,
+    first: ReturnType<typeof composeBlockMap> | ReturnType<typeof composeBlockSeq>
+  ): void
+} = dual(
+  4,
+  (
+    text: string,
+    children: CstNode[],
+    cst: CstNode,
+    first: ReturnType<typeof composeBlockMap> | ReturnType<typeof composeBlockSeq>
+  ): void => {
+    assert.deepStrictEqual(
+      composeFlatBlockMap(children, 0, cst, createState(text, flow), sampleKey).toValue(),
+      first.toValue()
+    )
+    const tokens = flattenBlockMapChildren(children, createState(text, flow))
+    assert.deepStrictEqual(flattenBlockMapChildren(children, createState(text, flow)), tokens)
+    const pairs: YamlPair[] = []
+    buildPairs([SemanticKey.make({ kind: "key", node: sampleKey }), ...tokens], pairs, text)
+    assert.deepStrictEqual(pairs, first._tag === "YamlMap" ? first.items : [])
+  }
+)
 
-const assertRenderRoundtrip = Effect.fn(function* (text: string, comment: string) {
-  const doc = yield* YamlDocument.parse(text)
-  const rendered = yield* doc.stringify()
-  const reparsed = yield* YamlDocument.parse(rendered)
-  assert.deepStrictEqual(reparsed.toValue(), doc.toValue())
-  assert.strictEqual(Str.includes(`# ${comment}`)(rendered), true)
-  const stringify1 = yield* reparsed.stringify()
-  assert.strictEqual(stringify1, rendered)
-})
+const assertRenderRoundtrip: {
+  (comment: string): (text: string) => Effect.Effect<void, YamlParseError | YamlStringifyError>
+  (text: string, comment: string): Effect.Effect<void, YamlParseError | YamlStringifyError>
+} = dual(
+  2,
+  Effect.fn("assertRenderRoundtrip")(function* (
+    text: string,
+    comment: string
+  ): Effect.fn.Return<void, YamlParseError | YamlStringifyError> {
+    const doc = yield* YamlDocument.parse(text)
+    const rendered = yield* doc.stringify()
+    const reparsed = yield* YamlDocument.parse(rendered)
+    assert.deepStrictEqual(reparsed.toValue(), doc.toValue())
+    assert.strictEqual(Str.includes(`# ${comment}`)(rendered), true)
+    const stringify1 = yield* reparsed.stringify()
+    assert.strictEqual(stringify1, rendered)
+  })
+)
 
 describe("block composer property floor", () => {
   it.effect.prop(

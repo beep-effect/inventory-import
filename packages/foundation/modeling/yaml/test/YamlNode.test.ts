@@ -2,6 +2,7 @@ import { assert, describe, it } from "@effect/vitest"
 import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
+import { dual } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
@@ -11,8 +12,12 @@ import * as S from "effect/Schema"
 import { Yaml } from "@beep/yaml/Yaml"
 import { YamlAlias, YamlMap, YamlPair, YamlScalar, YamlSeq } from "@beep/yaml/YamlNode"
 
-const scalar = (value: unknown, offset: number, length: number) =>
+const scalar: {
+  (offset: number, length: number): (value: unknown) => YamlScalar
+  (value: unknown, offset: number, length: number): YamlScalar
+} = dual(3, (value: unknown, offset: number, length: number): YamlScalar =>
   YamlScalar.make({ value, style: "plain", offset, length })
+)
 
 const treeSource = "host: localhost\nports:\n  - 8080\n  - 8443"
 

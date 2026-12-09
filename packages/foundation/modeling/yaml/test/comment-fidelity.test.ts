@@ -1,13 +1,14 @@
 import { assert, describe, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { identity } from "effect/Function"
+import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 
+import type { YamlParseError, YamlStringifyError } from "@beep/yaml/Yaml"
 import { Yaml, YamlStringifyOptions } from "@beep/yaml/Yaml"
 import { YamlDocument } from "@beep/yaml/YamlDocument"
 import { YamlFormat, YamlFormattingOptions } from "@beep/yaml/YamlFormat"
@@ -32,7 +33,7 @@ describe("invalid block-scalar header comments", () => {
       for (const newline of ["\n", "\r", "\r\n"]) {
         const source = `${header}# comment${newline}`
         assert.strictEqual(Yaml.stripComments(source), `${header}${newline}`)
-        assert.strictEqual(Yaml.stripComments(source, "_"), `${header}_________${newline}`)
+        assert.strictEqual(Yaml.stripCommentsWith(source, "_"), `${header}_________${newline}`)
       }
     }
   })
@@ -46,7 +47,7 @@ describe("invalid block-scalar header comments", () => {
       "'unterminated # content"
     ]) {
       assert.strictEqual(Yaml.stripComments(source), source)
-      assert.strictEqual(Yaml.stripComments(source, "_"), source)
+      assert.strictEqual(Yaml.stripCommentsWith(source, "_"), source)
     }
   })
 })
@@ -312,45 +313,56 @@ describe("comment fidelity (#127)", () => {
   })
 
   describe("stringifier emission", () => {
-    const roundtrips = Effect.fn("roundtrips")(function* (source: string, options?: YamlStringifyOptions) {
-      const doc = yield* YamlDocument.parse(source)
-      const out = yield* doc.stringify(options)
-      assert.strictEqual(out, source)
-      const again = yield* YamlDocument.parse(out)
-      const stringify1 = yield* again.stringify(options)
-      assert.strictEqual(stringify1, out, "the emission is stable: parse(out) stringifies identically")
-    })
+    const roundtrips: {
+      (options: YamlStringifyOptions): (source: string) => Effect.Effect<void, YamlParseError | YamlStringifyError>
+      (source: string, options: YamlStringifyOptions): Effect.Effect<void, YamlParseError | YamlStringifyError>
+    } = dual(
+      2,
+      Effect.fn("roundtrips")(function* (
+        source: string,
+        options: YamlStringifyOptions
+      ): Effect.fn.Return<void, YamlParseError | YamlStringifyError> {
+        const doc = yield* YamlDocument.parse(source)
+        const out = yield* doc.stringify(options)
+        assert.strictEqual(out, source)
+        const again = yield* YamlDocument.parse(out)
+        const stringify1 = yield* again.stringify(options)
+        assert.strictEqual(stringify1, out, "the emission is stable: parse(out) stringifies identically")
+      })
+    )
 
     it.effect("emits leading, trailing and section comments in block mappings", () =>
-      roundtrips("# doc header\n# line two\na: 1 # trailing a\n\n# section\nb: 2\n")
+      roundtrips("# doc header\n# line two\na: 1 # trailing a\n\n# section\nb: 2\n", YamlStringifyOptions.make({}))
     )
 
     it.effect("emits a mapping's trailing comment after its last entry", () =>
-      roundtrips("a:\n  b: 1\n  # end of a\nc: 2\n")
+      roundtrips("a:\n  b: 1\n  # end of a\nc: 2\n", YamlStringifyOptions.make({}))
     )
 
-    it.effect("emits blank lines preserved as spaceBefore", () => roundtrips("a: 1\n\nb: 2\n"))
+    it.effect("emits blank lines preserved as spaceBefore", () =>
+      roundtrips("a: 1\n\nb: 2\n", YamlStringifyOptions.make({}))
+    )
 
     it.effect("emits raw comment text byte-intact: no-space, alignment, bare #", () =>
-      roundtrips("a: 1 #tight\n#no-space\n#   aligned\n#\nb: 2\n")
+      roundtrips("a: 1 #tight\n#no-space\n#   aligned\n#\nb: 2\n", YamlStringifyOptions.make({}))
     )
 
     it.effect(
       "the all-space capture escape keeps the `#` and `# ` spellings apart from an embedded blank line",
       Effect.fnUntraced(function* () {
-        yield* roundtrips("a: 1\n#\nb: 2\n")
-        yield* roundtrips("a: 1\n# \nb: 2\n")
-        yield* roundtrips("a: 1 #\n")
-        yield* roundtrips("a: 1 # \n")
-        yield* roundtrips("# one\n\n# two\na: 1\n")
+        yield* roundtrips("a: 1\n#\nb: 2\n", YamlStringifyOptions.make({}))
+        yield* roundtrips("a: 1\n# \nb: 2\n", YamlStringifyOptions.make({}))
+        yield* roundtrips("a: 1 #\n", YamlStringifyOptions.make({}))
+        yield* roundtrips("a: 1 # \n", YamlStringifyOptions.make({}))
+        yield* roundtrips("# one\n\n# two\na: 1\n", YamlStringifyOptions.make({}))
       })
     )
 
     it.effect(
       "an empty document keeps its markers and trailing comment (PR #338)",
       Effect.fnUntraced(function* () {
-        yield* roundtrips("---\n...\n# tail\n")
-        yield* roundtrips("---\n")
+        yield* roundtrips("---\n...\n# tail\n", YamlStringifyOptions.make({}))
+        yield* roundtrips("---\n", YamlStringifyOptions.make({}))
         const doc = yield* YamlDocument.parse("---\n...\n# tail\n")
         assert.isNull(doc.contents)
         assert.strictEqual(doc.comment, " tail")
@@ -359,18 +371,20 @@ describe("comment fidelity (#127)", () => {
     )
 
     it.effect("emits blank lines within and after a comment run byte-intact", () =>
-      roundtrips("a: 1\n# one\n\n# two\nb: 2\nc:\n  d: 1\n# tail\n\ne: 3\n")
+      roundtrips("a: 1\n# one\n\n# two\nb: 2\nc:\n  d: 1\n# tail\n\ne: 3\n", YamlStringifyOptions.make({}))
     )
 
     it.effect("keeps a key-line comment on the key line when the value starts below", () =>
-      roundtrips("a: # c\n  b: 1\n")
+      roundtrips("a: # c\n  b: 1\n", YamlStringifyOptions.make({}))
     )
 
     it.effect("emits the document trailing comment after the end marker", () =>
-      roundtrips("a: 1\n...\n# after\n# more\n")
+      roundtrips("a: 1\n...\n# after\n# more\n", YamlStringifyOptions.make({}))
     )
 
-    it.effect("emits a value's own leading comment above the spilled value", () => roundtrips("a:\n  # note\n  1\n"))
+    it.effect("emits a value's own leading comment above the spilled value", () =>
+      roundtrips("a:\n  # note\n  1\n", YamlStringifyOptions.make({}))
+    )
 
     it.effect("emits seq item comments in block style", () =>
       roundtrips(

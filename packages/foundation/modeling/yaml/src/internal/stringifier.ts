@@ -1254,14 +1254,17 @@ const normalizeNodeTags: {
  * const node = YamlScalar.make({
  *   value: "hello", style: "plain", offset: 0, length: 5, comment: " note"
  * })
- * const stripped = stripNodeComments(node)
+ * const stripped = stripNodeComments(node, 0)
  * console.log(stripped.comment) // undefined
  * ```
  * @category formatting
  */
-export function stripNodeComments(node: YamlNode, ...[depth = 0]: [depth?: number]): YamlNode {
-  return Result.match(stripNodeCommentsResult(node, depth), { onFailure: defect, onSuccess: identity })
-}
+export const stripNodeComments: {
+  (depth: number): (node: YamlNode) => YamlNode
+  (node: YamlNode, depth: number): YamlNode
+} = dual(2, (node: YamlNode, depth: number): YamlNode =>
+  Result.match(stripNodeCommentsResult(node, depth), { onFailure: defect, onSuccess: identity })
+)
 
 /**
  * Removes comments from a YAML AST, returning a depth failure instead of throwing it.
@@ -2347,9 +2350,12 @@ const pushSeqItemLines: {
  *
  * @category formatting
  */
-export function stringifyValue(value: unknown, ...[options]: [options?: StringifyOptionsInput]): string {
-  return Result.match(stringifyValueResult(value, options), { onFailure: defect, onSuccess: identity })
-}
+export const stringifyValue: {
+  (options: StringifyOptionsInput): (value: unknown) => string
+  (value: unknown, options: StringifyOptionsInput): string
+} = dual(2, (value: unknown, options: StringifyOptionsInput): string =>
+  Result.match(stringifyValueResult(value, options), { onFailure: defect, onSuccess: identity })
+)
 
 /**
  * Converts a JavaScript value into YAML text, returning a circular reference or a nesting depth past the limit as a
@@ -2407,9 +2413,12 @@ export const stringifyValueResult: {
  *
  * @category formatting
  */
-export function stringifyDocument(doc: RawYamlDocument, ...[options]: [options?: StringifyOptionsInput]): string {
-  return Result.match(stringifyDocumentResult(doc, options), { onFailure: defect, onSuccess: identity })
-}
+export const stringifyDocument: {
+  (options: StringifyOptionsInput): (doc: RawYamlDocument) => string
+  (doc: RawYamlDocument, options: StringifyOptionsInput): string
+} = dual(2, (doc: RawYamlDocument, options: StringifyOptionsInput): string =>
+  Result.match(stringifyDocumentResult(doc, options), { onFailure: defect, onSuccess: identity })
+)
 
 /**
  * Converts a composed YAML document AST into YAML text, returning a nesting depth past the limit as a failure instead

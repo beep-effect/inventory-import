@@ -13,7 +13,7 @@ describe("round-3 stringifier fidelity", () => {
     "keeps interior tabs inside width-folded block scalar content",
     Effect.fnUntraced(function* () {
       for (const value of ["one two \tthree four", "one two\t three four"]) {
-        const text = yield* Yaml.stringify(
+        const text = yield* Yaml.stringifyWith(
           value,
           YamlStringifyOptions.make({ defaultScalarStyle: "block-folded", lineWidth: 12 })
         )

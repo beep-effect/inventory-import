@@ -26,7 +26,10 @@ const chompSuffix = (header: string): string => {
 const decodedHelloWorldBlockValue = (header: string): string =>
   (header[0] === "|" ? "hello\nworld" : "hello world") + chompSuffix(header)
 
-const assertMappingValueFix = (header: string, property: string, value: string) => {
+const assertMappingValueFix: {
+  (property: string, value: string): (header: string) => void
+  (header: string, property: string, value: string): void
+} = dual(3, (header: string, property: string, value: string): void => {
   const input = `-   - item: ${property}${header}\n    hello\n    world\n\n`
   const fixed = `- - item: ${property}${header}\n    hello\n    world\n\n`
   const expected = [[{ item: value }]]
@@ -37,9 +40,12 @@ const assertMappingValueFix = (header: string, property: string, value: string) 
   const result = YamlLint.fix(input, [hyphenSpacing], config)
   assertSuccess(result, fixed)
   assertSuccess(Yaml.parseResult(result.success), expected)
-}
+})
 
-const assertNestedFixWithheld = (header: string, property: string, value: string) => {
+const assertNestedFixWithheld: {
+  (property: string, value: string): (header: string) => void
+  (header: string, property: string, value: string): void
+} = dual(3, (header: string, property: string, value: string): void => {
   const nested = `-   - ${property}${header}\n      hello\n      world\n\n`
   const nestedDiagnostics = YamlLint.run(nested, [hyphenSpacing], config)
   assert.strictEqual(nestedDiagnostics.length, 1)
@@ -48,9 +54,12 @@ const assertNestedFixWithheld = (header: string, property: string, value: string
   const nestedResult = YamlLint.fix(nested, [hyphenSpacing], config)
   assertSuccess(nestedResult, nested)
   assertSuccess(Yaml.parseResult(nestedResult.success), [[value]])
-}
+})
 
-const assertDirectFixApplied = (header: string, property: string, value: string) => {
+const assertDirectFixApplied: {
+  (property: string, value: string): (header: string) => void
+  (header: string, property: string, value: string): void
+} = dual(3, (header: string, property: string, value: string): void => {
   const direct = `-   ${property}${header}\n  hello\n  world\n\n`
   const directDiagnostics = YamlLint.run(direct, [hyphenSpacing], config)
   assert.strictEqual(directDiagnostics.length, 1)
@@ -59,7 +68,7 @@ const assertDirectFixApplied = (header: string, property: string, value: string)
   const directResult = YamlLint.fix(direct, [hyphenSpacing], config)
   assertSuccess(directResult, `- ${property}${header}\n  hello\n  world\n\n`)
   assertSuccess(Yaml.parseResult(directResult.success), [value])
-}
+})
 
 describe("hyphen relocation safety", () => {
   it("fixes outer hyphens before explicit-indent mapping values without changing decoded values", () => {

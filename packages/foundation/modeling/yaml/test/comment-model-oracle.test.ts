@@ -29,11 +29,14 @@ const rootMap = (doc: YamlDocument): YamlMap => {
   return doc.contents
 }
 
-const pairComments = (doc: YamlDocument, index = 0): { key: Comments; value: Comments } => {
+const pairComments: {
+  (index: number): (doc: YamlDocument) => { key: Comments; value: Comments }
+  (doc: YamlDocument, index: number): { key: Comments; value: Comments }
+} = dual(2, (doc: YamlDocument, index: number): { key: Comments; value: Comments } => {
   const pair = rootMap(doc).items[index]
   assert.isDefined(pair)
   return { key: commentsOf(pair.key), value: commentsOf(pair.value) }
-}
+})
 
 const collectCommentedScalars: {
   (node: YamlNode | null, found: YamlScalar[]): void
@@ -83,7 +86,7 @@ describe("node-level comment model — oracle contract (yaml@2.9.0)", () => {
       "a trailing comment belongs to the VALUE node",
       Effect.fnUntraced(function* () {
         const doc = yield* YamlDocument.parse("a: 1 # t\n")
-        assert.deepStrictEqual(pairComments(doc), { key: {}, value: { comment: " t" } })
+        assert.deepStrictEqual(pairComments(doc, 0), { key: {}, value: { comment: " t" } })
       })
     )
 
@@ -111,14 +114,14 @@ describe("node-level comment model — oracle contract (yaml@2.9.0)", () => {
       Effect.fnUntraced(function* () {
         const doc = yield* YamlDocument.parse("a: # kc\n  1\n")
         assert.deepStrictEqual(
-          pairComments(doc),
+          pairComments(doc, 0),
           { key: { comment: " kc" }, value: {} },
           "the oracle folds this into the value's `commentBefore`, which makes `a: # kc` and `a:` + an own-line `# kc` above the value the same AST, so one of the two source shapes has to be rewritten on emit; attaching it to the KEY, whose line it was written on, keeps them distinct and lets both round-trip byte-intact"
         )
 
         const spilled = yield* YamlDocument.parse("a:\n  # kc\n  1\n")
         assert.deepStrictEqual(
-          pairComments(spilled),
+          pairComments(spilled, 0),
           { key: {}, value: { commentBefore: " kc" } },
           "the own-line form keeps its own line, and neither shape moves"
         )
@@ -129,7 +132,7 @@ describe("node-level comment model — oracle contract (yaml@2.9.0)", () => {
       "a key-line comment on an ABSENT value lands on the key — the one placement divergence",
       Effect.fnUntraced(function* () {
         const doc = yield* YamlDocument.parse("a: # kc\nb: 2\n")
-        assert.deepStrictEqual(pairComments(doc), { key: { comment: " kc" }, value: {} })
+        assert.deepStrictEqual(pairComments(doc, 0), { key: { comment: " kc" }, value: {} })
       })
     )
   })
@@ -265,7 +268,7 @@ describe("node-level comment model — oracle contract (yaml@2.9.0)", () => {
         const doc = yield* YamlDocument.parse("# hdr\na: 1\n")
         assert.isUndefined(doc.commentBefore)
         assert.isUndefined(doc.comment)
-        assert.deepStrictEqual(pairComments(doc), { key: { commentBefore: " hdr" }, value: {} })
+        assert.deepStrictEqual(pairComments(doc, 0), { key: { commentBefore: " hdr" }, value: {} })
       })
     )
 
@@ -274,7 +277,7 @@ describe("node-level comment model — oracle contract (yaml@2.9.0)", () => {
       Effect.fnUntraced(function* () {
         const doc = yield* YamlDocument.parse("# hdr\na: 1\n# tail\n")
         assert.strictEqual(doc.comment, " tail")
-        assert.deepStrictEqual(pairComments(doc), { key: { commentBefore: " hdr" }, value: {} })
+        assert.deepStrictEqual(pairComments(doc, 0), { key: { commentBefore: " hdr" }, value: {} })
       })
     )
 

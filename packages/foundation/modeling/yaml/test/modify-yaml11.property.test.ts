@@ -3,6 +3,7 @@ import { deepStrictEqual, strictEqual } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
@@ -10,6 +11,7 @@ import * as S from "effect/Schema"
 import { parse } from "yaml"
 
 import { YamlStringifyOptions } from "@beep/yaml/Yaml"
+import type { YamlModificationError } from "@beep/yaml/YamlFormat"
 import { YamlFormat } from "@beep/yaml/YamlFormat"
 
 // decision: yaml-1-1-compat-quotes-the-union
@@ -136,24 +138,33 @@ const EDITS: ReadonlyArray<{
   }
 ]
 
-const roundTrips = Effect.fnUntraced(function* (value: string, options?: YamlStringifyOptions) {
-  for (const edit of EDITS) {
-    const written = yield* YamlFormat.modifyToString(edit.text, edit.path(value), value, options)
-    const read = edit.read(read11(written))
-    deepStrictEqual(
-      edit.name === "insert a key" ? read : [read],
-      [value],
-      `${edit.name}: under a %YAML 1.1 directive modify quotes every fresh string the 1.1 schema would coerce (bool, null, binary/octal/decimal/hex/sexagesimal int, float, sexagesimal float, .inf/.nan, timestamp, the << merge key), so yaml's 1.1 parse reads back that same string; over-quoting is the safe direction, so only string identity is asserted`
-    )
-  }
-})
+const roundTrips: {
+  (options: YamlStringifyOptions): (value: string) => Effect.Effect<void, YamlModificationError>
+  (value: string, options: YamlStringifyOptions): Effect.Effect<void, YamlModificationError>
+} = dual(
+  2,
+  Effect.fnUntraced(function* (
+    value: string,
+    options: YamlStringifyOptions
+  ): Effect.fn.Return<void, YamlModificationError> {
+    for (const edit of EDITS) {
+      const written = yield* YamlFormat.modifyToString(edit.text, edit.path(value), value, options)
+      const read = edit.read(read11(written))
+      deepStrictEqual(
+        edit.name === "insert a key" ? read : [read],
+        [value],
+        `${edit.name}: under a %YAML 1.1 directive modify quotes every fresh string the 1.1 schema would coerce (bool, null, binary/octal/decimal/hex/sexagesimal int, float, sexagesimal float, .inf/.nan, timestamp, the << merge key), so yaml's 1.1 parse reads back that same string; over-quoting is the safe direction, so only string identity is asserted`
+      )
+    }
+  })
+)
 
 describe("YamlFormat.modify under %YAML 1.1", () => {
   it.effect(
     "writes every spelling 1.1 coerces where 1.2 Core keeps a string, plus shared nulls and booleans, as a string",
     Effect.fnUntraced(function* () {
       for (const value of SPELLINGS) {
-        yield* roundTrips(value)
+        yield* roundTrips(value, YamlStringifyOptions.make({}))
         yield* roundTrips(value, YamlStringifyOptions.make({ quoteStyle: "auto" }))
       }
     })
@@ -162,7 +173,7 @@ describe("YamlFormat.modify under %YAML 1.1", () => {
   it.effect.prop(
     "reads every written string back as that string under the yaml 1.1 reader",
     [Arbitrary.schema(Chars)],
-    ([chars]) => roundTrips(A.join(chars, "")),
+    ([chars]) => roundTrips(A.join(chars, ""), YamlStringifyOptions.make({})),
     runs
   )
 

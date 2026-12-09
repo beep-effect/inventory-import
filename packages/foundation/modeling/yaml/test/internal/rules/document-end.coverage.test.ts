@@ -8,7 +8,10 @@ import { YamlRule } from "@beep/yaml/YamlLintRule"
 
 import { documentEnd } from "../../../src/internal/rules/documentEnd.ts"
 
-const direct = (text: string, options: unknown, omitLines = false) =>
+const direct: {
+  (options: unknown, omitLines: boolean): (text: string) => ReadonlyArray<YamlLintDiagnostic>
+  (text: string, options: unknown, omitLines: boolean): ReadonlyArray<YamlLintDiagnostic>
+} = dual(3, (text: string, options: unknown, omitLines: boolean): ReadonlyArray<YamlLintDiagnostic> =>
   YamlLint.run(
     text,
     [
@@ -21,6 +24,7 @@ const direct = (text: string, options: unknown, omitLines = false) =>
     ],
     YamlLintConfig.make({ rules: { [documentEnd.id]: "error" } })
   )
+)
 
 it.effect("document-end edge cases retain diagnostics and safe fix boundaries", () =>
   Effect.sync(() => {
@@ -35,7 +39,7 @@ it.effect("document-end edge cases retain diagnostics and safe fix boundaries", 
     const forbidden = direct("...\n", { present: false }, true)
     assert.strictEqual(forbidden.length, 1)
     assert.strictEqual(forbidden[0]?.fix, undefined)
-    const inline = direct("... # keep\n", { present: false })
+    const inline = direct("... # keep\n", { present: false }, false)
     assert.strictEqual(inline.length, 1)
     assert.strictEqual(inline[0]?.fix, undefined)
   })

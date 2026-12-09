@@ -139,7 +139,7 @@ export class YamlParseOptions extends S.Opaque<YamlParseOptions, { readonly bran
  * import * as Effect from "effect/Effect";
  *
  * const options = YamlStringifyOptions.make({ indentSequences: true });
- * const yaml = Yaml.stringify({ key: ["a", "b"] }, options);
+ * const yaml = Yaml.stringifyWith({ key: ["a", "b"] }, options);
  * // key:
  * //   - a
  * //   - b
@@ -487,13 +487,30 @@ const parseAllResultImpl: {
   }
 )
 
-const stringifyResultImpl = (
-  value: unknown,
-  options?: YamlStringifyOptions
-): Result.Result<string, YamlStringifyError> =>
-  Result.mapError(stringifyValueResult(value, StringifyOptionsInput.fromOptions(options)), (error) =>
+/** The text with each comment span replaced by what `fill` gives for it. */
+const stripCommentSpans: {
+  (fill: (span: { readonly offset: number; readonly length: number }) => string): (text: string) => string
+  (text: string, fill: (span: { readonly offset: number; readonly length: number }) => string): string
+} = dual(2, (text: string, fill: (span: { readonly offset: number; readonly length: number }) => string): string => {
+  let result = ""
+  let end = 0
+  for (const token of lexAll(text)) {
+    for (const span of commentSpans(text, token)) {
+      result += Str.slice(end, span.offset)(text) + fill(span)
+      end = span.offset + span.length
+    }
+  }
+  return result + Str.slice(end)(text)
+})
+
+const stringifyResultImpl: {
+  (options: StringifyOptionsInput): (value: unknown) => Result.Result<string, YamlStringifyError>
+  (value: unknown, options: StringifyOptionsInput): Result.Result<string, YamlStringifyError>
+} = dual(2, (value: unknown, options: StringifyOptionsInput): Result.Result<string, YamlStringifyError> =>
+  Result.mapError(stringifyValueResult(value, options), (error) =>
     YamlStringifyError.make({ diagnostics: [stringifyErrorDiagnostic(error)], value })
   )
+)
 
 const failureRecords: {
   (doc: RawYamlDocument, uniqueKeys: boolean): ReadonlyArray<RawDiagnostic>
@@ -504,8 +521,12 @@ const failureRecords: {
   return uniqueKeys ? A.filter(doc.warnings, (w) => w.code === "DuplicateKey") : []
 })
 
-const stringifyOrFail = (value: unknown, options?: YamlStringifyOptions): Effect.Effect<string, YamlStringifyError> =>
+const stringifyOrFail: {
+  (options: StringifyOptionsInput): (value: unknown) => Effect.Effect<string, YamlStringifyError>
+  (value: unknown, options: StringifyOptionsInput): Effect.Effect<string, YamlStringifyError>
+} = dual(2, (value: unknown, options: StringifyOptionsInput): Effect.Effect<string, YamlStringifyError> =>
   Effect.suspend(() => Effect.fromResult(stringifyResultImpl(value, options)))
+)
 
 /**
  * A domain codec pre-bound to its two directions, returned by
@@ -710,15 +731,45 @@ export class Yaml {
    * ```
    *
    * @param value - The plain JavaScript value to stringify.
-   * @param options - Optional {@link YamlStringifyOptions}; defaults apply for
-   *   omitted fields.
    * @returns An `Effect` that succeeds with the YAML text, or fails with
    *   {@link YamlStringifyError}.
    * @category serialization
    */
-  static readonly stringify = Effect.fn("Yaml.stringify")(function* (value: unknown, options?: YamlStringifyOptions) {
-    return yield* stringifyOrFail(value, options)
+  static readonly stringify = Effect.fn("Yaml.stringify")(function* (
+    value: unknown
+  ): Effect.fn.Return<string, YamlStringifyError> {
+    return yield* stringifyOrFail(value, StringifyOptionsInput.make({}))
   })
+
+  /**
+   * Stringify a plain JavaScript value to YAML text with the given options.
+   *
+   * **When to use**
+   *
+   * Use it in place of {@link Yaml.stringify} when the output's indent, styles, quoting or line width matter.
+   *
+   * **Details**
+   *
+   * Fields left out of the options keep their defaults. Failures are those of {@link Yaml.stringify}.
+   *
+   * **Example** (Indent a nested sequence under its key)
+   *
+   * ```ts
+   * import { Yaml, YamlStringifyOptions } from "@beep/yaml/Yaml";
+   * import * as Effect from "effect/Effect";
+   *
+   * const text = Effect.runSync(Yaml.stringifyWith({ key: ["a"] }, YamlStringifyOptions.make({ indentSequences: true })));
+   * console.log(text === "key:\n  - a\n") // true
+   * ```
+   *
+   * @category serialization
+   */
+  static readonly stringifyWith: {
+    (options: YamlStringifyOptions): (value: unknown) => Effect.Effect<string, YamlStringifyError>
+    (value: unknown, options: YamlStringifyOptions): Effect.Effect<string, YamlStringifyError>
+  } = dual(2, (value: unknown, options: YamlStringifyOptions): Effect.Effect<string, YamlStringifyError> =>
+    stringifyOrFail(value, StringifyOptionsInput.fromOptions(options)).pipe(Effect.withSpan("Yaml.stringify"))
+  )
 
   /**
    * Synchronous single-document parse, returning a `Result` instead of
@@ -843,9 +894,39 @@ export class Yaml {
    *
    * @category serialization
    */
-  static stringifyResult(value: unknown, options?: YamlStringifyOptions): Result.Result<string, YamlStringifyError> {
-    return stringifyResultImpl(value, options)
+  static stringifyResult(value: unknown): Result.Result<string, YamlStringifyError> {
+    return stringifyResultImpl(value, StringifyOptionsInput.make({}))
   }
+
+  /**
+   * Synchronous stringify with the given options, returning a `Result` instead of an `Effect`.
+   *
+   * **When to use**
+   *
+   * Use it in place of {@link Yaml.stringifyResult} when the output's indent, styles, quoting or line width matter.
+   *
+   * **Details**
+   *
+   * Fields left out of the options keep their defaults; the method never throws.
+   *
+   * **Example** (Stringify synchronously with flow collections)
+   *
+   * ```ts
+   * import { Yaml, YamlStringifyOptions } from "@beep/yaml/Yaml";
+   * import * as Result from "effect/Result";
+   *
+   * const result = Yaml.stringifyResultWith([1, 2], YamlStringifyOptions.make({ defaultCollectionStyle: "flow" }));
+   * console.log(Result.isSuccess(result)) // true
+   * ```
+   *
+   * @category serialization
+   */
+  static readonly stringifyResultWith: {
+    (options: YamlStringifyOptions): (value: unknown) => Result.Result<string, YamlStringifyError>
+    (value: unknown, options: YamlStringifyOptions): Result.Result<string, YamlStringifyError>
+  } = dual(2, (value: unknown, options: YamlStringifyOptions): Result.Result<string, YamlStringifyError> =>
+    stringifyResultImpl(value, StringifyOptionsInput.fromOptions(options))
+  )
 
   /**
    * Strip comments from YAML text. Without `replaceCh`, comment characters
@@ -864,23 +945,41 @@ export class Yaml {
    * ```
    *
    * @param text - The YAML source to strip.
-   * @param replaceCh - Optional single character replacing each stripped
-   *   comment character (offset-preserving).
    * @returns The text without comments.
    * @category utilities
    */
-  static stripComments(text: string, replaceCh?: string): string {
-    let result = ""
-    let end = 0
-    for (const token of lexAll(text)) {
-      for (const span of commentSpans(text, token)) {
-        result += Str.slice(end, span.offset)(text)
-        if (replaceCh !== undefined) result += Str.repeat(span.length)(replaceCh)
-        end = span.offset + span.length
-      }
-    }
-    return result + Str.slice(end)(text)
+  static stripComments(text: string): string {
+    return stripCommentSpans(text, () => "")
   }
+
+  /**
+   * Replace each comment character of YAML text with a given character, keeping every offset stable.
+   *
+   * **When to use**
+   *
+   * Use it in place of {@link Yaml.stripComments} when positions into the text must still point at the same
+   * content after the comments are gone.
+   *
+   * **Details**
+   *
+   * Quote-aware, as {@link Yaml.stripComments} is: `#` inside a quoted scalar is content. Pure and total.
+   *
+   * **Example** (Blank a comment with spaces)
+   *
+   * ```ts
+   * import { Yaml } from "@beep/yaml/Yaml";
+   *
+   * console.log(Yaml.stripCommentsWith("a: 1 # c\n", " ") === "a: 1    \n") // true
+   * ```
+   *
+   * @category utilities
+   */
+  static readonly stripCommentsWith: {
+    (replaceCh: string): (text: string) => string
+    (text: string, replaceCh: string): string
+  } = dual(2, (text: string, replaceCh: string): string =>
+    stripCommentSpans(text, (span) => Str.repeat(span.length)(replaceCh))
+  )
 
   /**
    * Compare two YAML strings for semantic equality: comments, whitespace,
@@ -975,7 +1074,7 @@ export class Yaml {
               Effect.mapError((error) => new SchemaIssue.InvalidValue({ message: error.message }, input))
             ),
           encode: (value: unknown) =>
-            stringifyOrFail(value).pipe(
+            stringifyOrFail(value, StringifyOptionsInput.make({})).pipe(
               Effect.mapError((error) => new SchemaIssue.InvalidValue({ message: error.message }, value))
             )
         })
@@ -1040,7 +1139,7 @@ export class Yaml {
             if (values.length === 0) return ""
             const parts: Array<string> = []
             for (let index = 0; index < values.length; index++) {
-              const yaml = yield* stringifyOrFail(values[index]).pipe(
+              const yaml = yield* stringifyOrFail(values[index], StringifyOptionsInput.make({})).pipe(
                 Effect.mapError((error) => new SchemaIssue.InvalidValue({ message: error.message }, values))
               )
               parts.push(index > 0 ? `---\n${yaml}` : yaml)

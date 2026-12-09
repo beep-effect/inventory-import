@@ -174,7 +174,7 @@ describe("YamlDocument", () => {
           "inert: the long scalar stays on one physical line, far past column 30; column-based folding exists only on the value path, as the node path threads lineWidth into its render context and never reads it. The gap is documented on YamlDocument#stringify (with the Yaml.stringify(doc.toValue(), options) workaround) and on YamlStringifyOptions.lineWidth: if node-path folding ever lands, this MUST fail so those docs are rewritten with it rather than silently drifting"
         )
 
-        const viaValuePath = yield* Yaml.stringify(doc.toValue(), YamlStringifyOptions.make({ lineWidth: 30 }))
+        const viaValuePath = yield* Yaml.stringifyWith(doc.toValue(), YamlStringifyOptions.make({ lineWidth: 30 }))
         const foldedLines = Str.split("\n")(Str.trimEnd(viaValuePath))
         assert.isAbove(foldedLines.length, 1, "the documented workaround folds: render the plain value instead")
         for (const line of foldedLines) assert.isAtMost(line.length, 40)

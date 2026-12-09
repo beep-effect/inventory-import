@@ -1,6 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
 
 import type { YamlNode } from "@beep/yaml/YamlNode"
@@ -14,11 +15,19 @@ import {
   nodeToJsValue
 } from "@beep/yaml/YamlNode"
 
-const scalar = (value: unknown, offset = 0, length = 1) => YamlScalar.make({ value, style: "plain", offset, length })
+const scalar: {
+  (offset: number, length: number): (value: unknown) => YamlScalar
+  (value: unknown, offset: number, length: number): YamlScalar
+} = dual(3, (value: unknown, offset: number, length: number): YamlScalar =>
+  YamlScalar.make({ value, style: "plain", offset, length })
+)
 const alias = YamlAlias.make({ name: "a", offset: 10, length: 2 })
 const seq = (items: ReadonlyArray<YamlNode>) => YamlSeq.make({ items, style: "flow", offset: 0, length: 20 })
 const map = (items: ReadonlyArray<YamlPair>) => YamlMap.make({ items, style: "flow", offset: 0, length: 20 })
-const pair = (key: YamlNode, value: YamlNode | null) => YamlPair.make({ key, value })
+const pair: {
+  (value: YamlNode | null): (key: YamlNode) => YamlPair
+  (key: YamlNode, value: YamlNode | null): YamlPair
+} = dual(2, (key: YamlNode, value: YamlNode | null): YamlPair => YamlPair.make({ key, value }))
 
 describe("YamlNode navigation edge cases", () => {
   it.effect("maps resolve value paths, search past earlier entries and preserve own proto keys", () =>
@@ -31,11 +40,11 @@ describe("YamlNode navigation edge cases", () => {
       assertSome(root.findAtOffset(7), value)
       assertSome(root.findAtOffset(3), root)
       assertSome(root.pathOf(value), ["next"])
-      const withEarlierValue = map([pair(first, scalar("other", 2)), pair(key, value)])
+      const withEarlierValue = map([pair(first, scalar("other", 2, 1)), pair(key, value)])
       assertSome(withEarlierValue.pathOf(value), ["next"])
       assertNone(withEarlierValue.find(["absent"]))
       assert.strictEqual(value.toValue(), "target")
-      const proto = map([pair(scalar("__proto__"), scalar("data"))])
+      const proto = map([pair(scalar("__proto__", 0, 1), scalar("data", 0, 1))])
       assert.deepStrictEqual(proto.toValue(), { ["__proto__"]: "data" })
     })
   )
@@ -50,7 +59,7 @@ describe("YamlNode navigation edge cases", () => {
         assertNone(leaf.findAtOffset(9))
         assertNone(leaf.findAtOffset(12))
         assertSome(leaf.pathOf(leaf), [])
-        assertNone(leaf.pathOf(scalar("stranger")))
+        assertNone(leaf.pathOf(scalar("stranger", 0, 1)))
       }
     })
   )
@@ -78,7 +87,7 @@ describe("YamlNode navigation edge cases", () => {
       const numeric = scalar(3, 4, 1)
       const complex = seq([])
       const value = scalar("v", 8, 1)
-      const root = map([pair(key, null), pair(numeric, scalar("n", 6)), pair(complex, value)])
+      const root = map([pair(key, null), pair(numeric, scalar("n", 6, 1)), pair(complex, value)])
       assertNone(root.find(["empty"]))
       assertNone(root.find(["3"]))
       assertNone(root.find([0]))
@@ -92,27 +101,27 @@ describe("YamlNode navigation edge cases", () => {
 
   it.effect("alias mapping keys resolve through anchors, including null and missing targets", () =>
     Effect.sync(() => {
-      const root = map([pair(alias, scalar("v"))])
+      const root = map([pair(alias, scalar("v", 0, 1))])
       assert.deepStrictEqual(root.toValue(), { "": "v" })
       assert.deepStrictEqual(root.toValue(MutableHashMap.empty()), { "": "v" })
       const anchors = MutableHashMap.empty<string, YamlNode>()
-      MutableHashMap.set(anchors, "a", scalar("resolved"))
+      MutableHashMap.set(anchors, "a", scalar("resolved", 0, 1))
       assert.deepStrictEqual(root.toValue(anchors), { resolved: "v" })
-      MutableHashMap.set(anchors, "a", scalar(null))
+      MutableHashMap.set(anchors, "a", scalar(null, 0, 1))
       assert.deepStrictEqual(root.toValue(anchors), { "": "v" })
       assert.strictEqual(alias.toValue(), null)
       assert.strictEqual(alias.toValue(MutableHashMap.empty()), null)
       assert.strictEqual(alias.toValue(anchors), null)
       const anchoredKey = YamlScalar.make({ value: "a", style: "plain", anchor: "a", offset: 0, length: 1 })
       assert.deepStrictEqual(map([pair(anchoredKey, alias)]).toValue(MutableHashMap.empty()), { a: "a" })
-      assert.deepStrictEqual(map([pair(scalar(null), scalar(1))]).toValue(), { "": 1 })
+      assert.deepStrictEqual(map([pair(scalar(null, 0, 1), scalar(1, 0, 1))]).toValue(), { "": 1 })
     })
   )
 
   it.effect("explicit budgets fail with a typed error and support data-last extraction", () =>
     Effect.sync(() => {
       const anchors = MutableHashMap.empty<string, YamlNode>()
-      MutableHashMap.set(anchors, "a", scalar(42))
+      MutableHashMap.set(anchors, "a", scalar(42, 0, 1))
       assert.strictEqual(nodeToJsValue(anchors, 0)(alias), 42)
       assert.strictEqual(nodeToJsValue(null, anchors, 0), null)
       assert.throws(() => nodeToJsValue(alias, anchors, -1), AliasExpansionBudgetExceeded)

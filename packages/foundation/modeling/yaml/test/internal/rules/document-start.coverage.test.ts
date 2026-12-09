@@ -8,7 +8,10 @@ import { YamlRule } from "@beep/yaml/YamlLintRule"
 
 import { documentStart } from "../../../src/internal/rules/documentStart.ts"
 
-const direct = (text: string, options: unknown, omitLines = false) =>
+const direct: {
+  (options: unknown, omitLines: boolean): (text: string) => ReadonlyArray<YamlLintDiagnostic>
+  (text: string, options: unknown, omitLines: boolean): ReadonlyArray<YamlLintDiagnostic>
+} = dual(3, (text: string, options: unknown, omitLines: boolean): ReadonlyArray<YamlLintDiagnostic> =>
   YamlLint.run(
     text,
     [
@@ -21,6 +24,7 @@ const direct = (text: string, options: unknown, omitLines = false) =>
     ],
     YamlLintConfig.make({ rules: { [documentStart.id]: "error" } })
   )
+)
 
 it.effect("document-start edge cases retain diagnostics and safe fix boundaries", () =>
   Effect.sync(() => {

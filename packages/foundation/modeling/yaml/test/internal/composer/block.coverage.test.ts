@@ -1,6 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
@@ -31,7 +32,12 @@ import type { CstNode, CstNodeType } from "../../../src/internal/cst.ts"
 import { ParseOptionsInput } from "../../../src/internal/options.ts"
 
 const flow = { composeFlowMap, composeFlowSeq }
-const scalar = (value: unknown, offset = 0, length = 1) => YamlScalar.make({ value, style: "plain", offset, length })
+const scalar: {
+  (offset: number, length: number): (value: unknown) => YamlScalar
+  (value: unknown, offset: number, length: number): YamlScalar
+} = dual(3, (value: unknown, offset: number, length: number): YamlScalar =>
+  YamlScalar.make({ value, style: "plain", offset, length })
+)
 const tokens = (parts: ReadonlyArray<readonly [CstNodeType, string]>) => {
   let offset = 0
   const children: CstNode[] = []
@@ -47,82 +53,107 @@ const tokens = (parts: ReadonlyArray<readonly [CstNodeType, string]>) => {
     children
   }
 }
-const wrapper = (type: CstNodeType, text: string, children?: ReadonlyArray<CstNode>): CstNode => ({
+const leaf: {
+  (text: string): (type: CstNodeType) => CstNode
+  (type: CstNodeType, text: string): CstNode
+} = dual(2, (type: CstNodeType, text: string): CstNode => ({ type, source: text, offset: 0, length: text.length }))
+const wrapper: {
+  (text: string, children: ReadonlyArray<CstNode>): (type: CstNodeType) => CstNode
+  (type: CstNodeType, text: string, children: ReadonlyArray<CstNode>): CstNode
+} = dual(3, (type: CstNodeType, text: string, children: ReadonlyArray<CstNode>): CstNode => ({
   type,
   source: text,
   offset: 0,
   length: text.length,
-  ...(children === undefined ? {} : { children })
-})
+  children
+}))
 
 // literal-case: the property names of a YAML node, as the composer's metadata spells them
 const PropertyType = LiteralKit(["tag", "anchor"])
 type PropertyType = typeof PropertyType.Type
 
-const nestedEmptyKeyChildren = (type: PropertyType, prefix: string) => {
-  const isTag = type === "tag"
-  const offset = prefix.length + (isTag ? 6 : 7)
-  const nested: CstNode = {
-    type: "block-map",
-    source: ": value",
-    offset,
-    length: 7,
-    children: [
-      { type: "whitespace", source: ":", offset, length: 1 },
-      { type: "flow-scalar", source: "value", offset: offset + 2, length: 5 }
-    ]
+const nestedEmptyKeyChildren: {
+  (prefix: string): (type: PropertyType) => { readonly source: string; readonly children: ReadonlyArray<CstNode> }
+  (type: PropertyType, prefix: string): { readonly source: string; readonly children: ReadonlyArray<CstNode> }
+} = dual(
+  2,
+  (type: PropertyType, prefix: string): { readonly source: string; readonly children: ReadonlyArray<CstNode> } => {
+    const isTag = type === "tag"
+    const offset = prefix.length + (isTag ? 6 : 7)
+    const nested: CstNode = {
+      type: "block-map",
+      source: ": value",
+      offset,
+      length: 7,
+      children: [
+        { type: "whitespace", source: ":", offset, length: 1 },
+        { type: "flow-scalar", source: "value", offset: offset + 2, length: 5 }
+      ]
+    }
+    const children: CstNode[] =
+      prefix === ""
+        ? []
+        : [
+            { type: "anchor", source: "&outer", offset: 0, length: 6 },
+            { type: "newline", source: "\n", offset: 6, length: 1 }
+          ]
+    children.push(
+      {
+        type,
+        source: isTag ? "!!str" : "&inner",
+        offset: prefix.length,
+        length: isTag ? 5 : 6
+      },
+      { type: "whitespace", source: " ", offset: offset - 1, length: 1 },
+      nested
+    )
+    return { source: `${prefix}${isTag ? "!!str" : "&inner"} : value`, children }
   }
-  const children: CstNode[] =
-    prefix === ""
-      ? []
-      : [
-          { type: "anchor", source: "&outer", offset: 0, length: 6 },
-          { type: "newline", source: "\n", offset: 6, length: 1 }
-        ]
-  children.push(
-    {
-      type,
-      source: isTag ? "!!str" : "&inner",
-      offset: prefix.length,
-      length: isTag ? 5 : 6
-    },
-    { type: "whitespace", source: " ", offset: offset - 1, length: 1 },
-    nested
-  )
-  return { source: `${prefix}${isTag ? "!!str" : "&inner"} : value`, children }
-}
+)
 
-const assertNestedKeyProperties = (key: YamlMap["items"][number]["key"] | undefined, type: PropertyType) => {
+const assertNestedKeyProperties: {
+  (type: PropertyType): (key: YamlMap["items"][number]["key"] | undefined) => void
+  (key: YamlMap["items"][number]["key"] | undefined, type: PropertyType): void
+} = dual(2, (key: YamlMap["items"][number]["key"] | undefined, type: PropertyType): void => {
   assert.strictEqual(key?._tag, "YamlScalar")
   if (key?._tag !== "YamlScalar") return
   assert.strictEqual(key.tag, type === "tag" ? "!!str" : undefined)
   assert.strictEqual(key.anchor, type === "anchor" ? "inner" : undefined)
-}
+})
 
-const assertNestedEmptyKeyItem = (item: SemanticItem | undefined, type: PropertyType, prefix: string) => {
+const assertNestedEmptyKeyItem: {
+  (type: PropertyType, prefix: string): (item: SemanticItem | undefined) => void
+  (item: SemanticItem | undefined, type: PropertyType, prefix: string): void
+} = dual(3, (item: SemanticItem | undefined, type: PropertyType, prefix: string): void => {
   assert.strictEqual(item?.kind, "node")
   if (item?.kind !== "node" || item.node._tag !== "YamlMap") return
   assertNestedKeyProperties(item.node.items[0]?.key, type)
   assert.strictEqual(item.node.anchor, prefix === "" ? undefined : "outer")
-}
+})
 
-const checkNestedEmptyKey = (type: PropertyType, prefix: string) => {
+const checkNestedEmptyKey: {
+  (prefix: string): (type: PropertyType) => void
+  (type: PropertyType, prefix: string): void
+} = dual(2, (type: PropertyType, prefix: string): void => {
   const { source, children } = nestedEmptyKeyChildren(type, prefix)
   const items = flattenBlockMapChildren(children, createState(source, flow))
   assertNestedEmptyKeyItem(items[0], type, prefix)
   const seq = composeBlockSeq(wrapper("block-seq", source, children), createState(source, flow))
   assert.strictEqual(seq.items[0]?._tag, "YamlMap")
-}
+})
 
 const composeSeqFrom = (parts: ReadonlyArray<readonly [CstNodeType, string]>) => {
   const { text, children } = tokens(parts)
   return composeBlockSeq(wrapper("block-seq", text, children), createState(text, flow))
 }
 
-const assertScalarAnchor = (node: YamlSeq["items"][number] | undefined, anchor: string) => {
+const assertScalarAnchor: {
+  (anchor: string): (node: YamlSeq["items"][number] | undefined) => void
+  (node: YamlSeq["items"][number] | undefined, anchor: string): void
+} = dual(2, (node: YamlSeq["items"][number] | undefined, anchor: string): void => {
   assert.strictEqual(node?._tag, "YamlScalar")
   if (node?._tag === "YamlScalar") assert.strictEqual(node.anchor, anchor)
-}
+})
 
 const assertAnchoredSeqValue = () => {
   const seq = composeSeqFrom([
@@ -179,8 +210,8 @@ describe("block composer edge coverage", () => {
       }
       const state = createState("x", flow)
       checkDuplicateKeys(state)([
-        YamlPair.make({ key: scalar("x"), value: null }),
-        YamlPair.make({ key: scalar("x"), value: null })
+        YamlPair.make({ key: scalar("x", 0, 1), value: null }),
+        YamlPair.make({ key: scalar("x", 0, 1), value: null })
       ])
       assert.strictEqual(state.warnings[0]?.code, "DuplicateKey")
     })
@@ -202,19 +233,19 @@ describe("block composer edge coverage", () => {
         assert.deepStrictEqual(map.toValue(), {})
         assert.deepStrictEqual(seq.toValue(), [])
         if (meta.anchor === "root") assert.strictEqual(state.anchors.pipe(MutableHashMap.get("root"), O.isSome), true)
-        const flat = composeFlatBlockMap(0, wrapper("document", "# tail"), state, scalar("key"), meta)(children)
+        const flat = composeFlatBlockMap(0, leaf("document", "# tail"), state, scalar("key", 0, 1), meta)(children)
         assert.strictEqual(flat.items[0]?.key.comment, " tail")
         assert.strictEqual(flat.comment, "comment" in meta ? "head" : undefined)
       }
       {
         const state = createState("", flow)
         state.depth = MAX_NESTING_DEPTH
-        assert.deepStrictEqual(composeBlockMap(wrapper("block-map", ""), state).items, [])
+        assert.deepStrictEqual(composeBlockMap(leaf("block-map", ""), state).items, [])
         assert.strictEqual(state.errors[0]?.code, "NestingDepthExceeded")
-        assert.deepStrictEqual(composeBlockSeq(wrapper("block-seq", ""), state).items, [])
+        assert.deepStrictEqual(composeBlockSeq(leaf("block-seq", ""), state).items, [])
       }
-      assert.deepStrictEqual(composeBlockMap(wrapper("block-map", ""), createState("", flow)).items, [])
-      assert.deepStrictEqual(composeBlockSeq(wrapper("block-seq", ""), createState("", flow)).items, [])
+      assert.deepStrictEqual(composeBlockMap(leaf("block-map", ""), createState("", flow)).items, [])
+      assert.deepStrictEqual(composeBlockSeq(leaf("block-seq", ""), createState("", flow)).items, [])
     })
   )
 
@@ -349,7 +380,7 @@ describe("block composer edge coverage", () => {
           [
             SemanticKey.make({ kind: "key" }),
             SemanticComment.make({ kind: "comment", comment: "c", offset: -1 }),
-            SemanticNode.make({ kind: "node", node: scalar("x") })
+            SemanticNode.make({ kind: "node", node: scalar("x", 0, 1) })
           ],
           "x",
           1
@@ -384,7 +415,7 @@ describe("block composer edge coverage", () => {
         [
           [
             SemanticComment.make({ kind: "comment", comment: "c", offset: -1 }),
-            SemanticNode.make({ kind: "node", node: scalar("x", -1) })
+            SemanticNode.make({ kind: "node", node: scalar("x", -1, 1) })
           ],
           "",
           1
@@ -400,7 +431,7 @@ describe("block composer edge coverage", () => {
         ],
         [
           [
-            SemanticNode.make({ kind: "node", node: scalar("x") }),
+            SemanticNode.make({ kind: "node", node: scalar("x", 0, 1) }),
             SemanticComment.make({ kind: "comment", comment: "a", offset: 2 }),
             SemanticComment.make({ kind: "comment", comment: "b", offset: 5 })
           ],
@@ -409,7 +440,7 @@ describe("block composer edge coverage", () => {
         ],
         [
           [
-            SemanticNode.make({ kind: "node", node: scalar("x") }),
+            SemanticNode.make({ kind: "node", node: scalar("x", 0, 1) }),
             SemanticValueSep.make({ kind: "value-sep", offset: 1 }),
             SemanticKey.make({ kind: "key" })
           ],
@@ -424,7 +455,7 @@ describe("block composer edge coverage", () => {
         assert.strictEqual(pairs.length, size)
         if (size === 0) assert.strictEqual(trailing, "orphan")
       }
-      const pairs: YamlPair[] = [YamlPair.make({ key: scalar("x"), value: null })]
+      const pairs: YamlPair[] = [YamlPair.make({ key: scalar("x", 0, 1), value: null })]
       buildPairs([SemanticComment.make({ kind: "comment", comment: "tail", offset: 2 })], pairs, "x #tail")
       assert.strictEqual(pairs[0]?.key.comment, "tail")
     })
@@ -441,7 +472,7 @@ describe("block composer edge coverage", () => {
       ])
       for (let start = 0; start < children.length; start++) {
         const state = createState(text, flow)
-        checkTrailingContentOnSameLine(start, wrapper("flow-scalar", "x"), state)(children)
+        checkTrailingContentOnSameLine(start, leaf("flow-scalar", "x"), state)(children)
         assert.deepStrictEqual(state.errors, [])
       }
       const state = createState("key\n:\n", flow)
@@ -467,7 +498,7 @@ describe("block composer edge coverage", () => {
 
   it.effect("sparse CST and semantic arrays skip absent entries", () =>
     Effect.sync(() => {
-      const children: CstNode[] = [wrapper("flow-scalar", "x"), wrapper("whitespace", ":"), wrapper("flow-scalar", "y")]
+      const children: CstNode[] = [leaf("flow-scalar", "x"), leaf("whitespace", ":"), leaf("flow-scalar", "y")]
       delete children[0]
       const state = createState("x:y", flow)
       assert.strictEqual(flattenBlockMapChildren(children, state)[0]?.kind, "value-sep")
@@ -475,10 +506,10 @@ describe("block composer edge coverage", () => {
         composeBlockSeq(wrapper("block-seq", "x:y", children), createState("x:y", flow)).toValue(),
         ["y"]
       )
-      checkTrailingContentOnSameLine(children, 0, wrapper("flow-scalar", "x"), state)
+      checkTrailingContentOnSameLine(children, 0, leaf("flow-scalar", "x"), state)
       const items: SemanticItem[] = [
-        SemanticNode.make({ kind: "node", node: scalar("x") }),
-        SemanticNode.make({ kind: "node", node: scalar("y") })
+        SemanticNode.make({ kind: "node", node: scalar("x", 0, 1) }),
+        SemanticNode.make({ kind: "node", node: scalar("y", 0, 1) })
       ]
       delete items[0]
       const pairs: YamlPair[] = []
@@ -486,9 +517,9 @@ describe("block composer edge coverage", () => {
       assert.strictEqual(pairs.length, 1)
       checkMultilineImplicitKeys(pairs, state, items)
       const afterSep: SemanticItem[] = [
-        SemanticNode.make({ kind: "node", node: scalar("x") }),
+        SemanticNode.make({ kind: "node", node: scalar("x", 0, 1) }),
         SemanticValueSep.make({ kind: "value-sep", offset: 1 }),
-        SemanticNode.make({ kind: "node", node: scalar("y") })
+        SemanticNode.make({ kind: "node", node: scalar("y", 0, 1) })
       ]
       delete afterSep[2]
       const nullPairs: YamlPair[] = []
@@ -503,7 +534,7 @@ describe("block composer edge coverage", () => {
     Effect.sync(() => {
       const edge = createState("\n", flow)
       edge.escapedComments.push(EscapedComment.make({ text: "stale", offset: 0 }))
-      assert.strictEqual(composeBlockMap(wrapper("block-map", "\n"), edge).length, 1)
+      assert.strictEqual(composeBlockMap(leaf("block-map", "\n"), edge).length, 1)
       const text = "x\n\n  a\n# tail\n"
       const state = createState(text, flow)
       state.escapedComments.push(
@@ -511,7 +542,7 @@ describe("block composer edge coverage", () => {
         EscapedComment.make({ text: "first", offset: 0 }),
         EscapedComment.make({ text: "after", offset: text.length })
       )
-      const map = composeBlockMap(wrapper("block-map", text), state)
+      const map = composeBlockMap(leaf("block-map", text), state)
       assert.strictEqual(map.length, text.length)
       const seqState = createState(text, flow)
       seqState.escapedComments.push(EscapedComment.make({ text: " tail", offset: 7 }))
@@ -703,9 +734,9 @@ describe("block composer edge coverage", () => {
   it.effect("metadata comments can stand alone and terminal comments join them", () =>
     Effect.sync(() => {
       const meta = NodeMeta.make({ comment: "head", anchor: "named" })
-      const map = composeBlockMap(wrapper("block-map", ""), createState("", flow), undefined, meta)
-      const seq = composeBlockSeq(wrapper("block-seq", ""), createState("", flow), meta)
-      const flat = composeFlatBlockMap([], 0, wrapper("document", ""), createState("", flow), scalar("key"), meta)
+      const map = composeBlockMap(leaf("block-map", ""), createState("", flow), undefined, meta)
+      const seq = composeBlockSeq(leaf("block-seq", ""), createState("", flow), meta)
+      const flat = composeFlatBlockMap([], 0, leaf("document", ""), createState("", flow), scalar("key", 0, 1), meta)
       assert.strictEqual(map.comment, "head")
       assert.strictEqual(seq.comment, "head")
       assert.strictEqual(flat.comment, "head")
@@ -717,9 +748,9 @@ describe("block composer edge coverage", () => {
         composeFlatBlockMap(
           children,
           0,
-          wrapper("document", "k:\n#tail"),
+          leaf("document", "k:\n#tail"),
           createState("k:\n#tail", flow),
-          scalar("k"),
+          scalar("k", 0, 1),
           meta
         ).comment,
         "head\ntail"
@@ -992,27 +1023,27 @@ describe("block composer edge coverage", () => {
       const strayState = createState(stray.text, flow)
       flattenBlockMapChildren(stray.children, strayState)
       assert.strictEqual(strayState.errors[0]?.code, "InvalidIndentation")
-      const ignored = [wrapper("directive", "%YAML")]
+      const ignored = [leaf("directive", "%YAML")]
       assert.deepStrictEqual(flattenBlockMapChildren(ignored, createState("%YAML", flow)), [])
       assert.deepStrictEqual(
         composeBlockSeq(wrapper("block-seq", "%YAML", ignored), createState("%YAML", flow)).items,
         []
       )
       const trailing = createState("x #c", flow)
-      checkTrailingContentOnSameLine([wrapper("comment", "#c")], 0, wrapper("flow-scalar", "x"), trailing)
+      checkTrailingContentOnSameLine([leaf("comment", "#c")], 0, leaf("flow-scalar", "x"), trailing)
       assert.deepStrictEqual(trailing.errors, [])
-      const pairs = [YamlPair.make({ key: scalar("x"), value: null })]
+      const pairs = [YamlPair.make({ key: scalar("x", 0, 1), value: null })]
       delete pairs[0]
       buildPairs([SemanticComment.make({ kind: "comment", comment: "c", offset: 2 })], pairs, "x #c")
       assert.strictEqual(pairs.length, 1)
       const leadingPairs: YamlPair[] = []
       buildPairs(
         [
-          SemanticNode.make({ kind: "node", node: scalar("x") }),
+          SemanticNode.make({ kind: "node", node: scalar("x", 0, 1) }),
           SemanticValueSep.make({ kind: "value-sep", offset: 1 }),
           SemanticComment.make({ kind: "comment", comment: "a", offset: 3 }),
           SemanticComment.make({ kind: "comment", comment: "b", offset: 6 }),
-          SemanticNode.make({ kind: "node", node: scalar("v", 9) })
+          SemanticNode.make({ kind: "node", node: scalar("v", 9, 1) })
         ],
         leadingPairs,
         "x:\n#a\n#b\nv"
@@ -1050,7 +1081,7 @@ describe("block composer edge coverage", () => {
       checkTrailingContentOnSameLine(
         [{ type: "whitespace", source: "-", offset: 3, length: 1 }],
         0,
-        wrapper("flow-scalar", "'a'"),
+        leaf("flow-scalar", "'a'"),
         state
       )
       assert.strictEqual(state.errors[0]?.message, "Trailing content after value on same line")

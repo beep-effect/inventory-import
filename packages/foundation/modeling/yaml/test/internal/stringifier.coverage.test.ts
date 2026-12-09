@@ -15,24 +15,35 @@ import { StringifyOptionsInput } from "../../src/internal/options.ts"
 import { RawDirective, RawYamlDocument } from "../../src/internal/rawDocument.ts"
 import { renderDoubleQuoted, stringifyDocument, stringifyValue } from "../../src/internal/stringifier.ts"
 
-const scalar = (value: unknown, extra: Partial<YamlScalar> = {}) =>
+const scalar: {
+  (extra: Partial<YamlScalar>): (value: unknown) => YamlScalar
+  (value: unknown, extra: Partial<YamlScalar>): YamlScalar
+} = dual(2, (value: unknown, extra: Partial<YamlScalar>): YamlScalar =>
   YamlScalar.make({ value, style: "plain", offset: 0, length: 1, ...extra })
-const document = (
-  contents: YamlNode | null,
-  extra: Partial<S.Struct.Type<typeof RawYamlDocument.fields>> = {}
-): RawYamlDocument =>
-  RawYamlDocument.make({
-    contents,
-    errors: [],
-    warnings: [],
-    directives: [],
-    hasDocumentStart: false,
-    hasDocumentEnd: false,
-    hasDocumentStartTab: false,
-    ...extra
-  })
-const map = (key: YamlNode, value: YamlNode | null, extra: Partial<YamlMap> = {}) =>
+)
+const document: {
+  (extra: Partial<S.Struct.Type<typeof RawYamlDocument.fields>>): (contents: YamlNode | null) => RawYamlDocument
+  (contents: YamlNode | null, extra: Partial<S.Struct.Type<typeof RawYamlDocument.fields>>): RawYamlDocument
+} = dual(
+  2,
+  (contents: YamlNode | null, extra: Partial<S.Struct.Type<typeof RawYamlDocument.fields>>): RawYamlDocument =>
+    RawYamlDocument.make({
+      contents,
+      errors: [],
+      warnings: [],
+      directives: [],
+      hasDocumentStart: false,
+      hasDocumentEnd: false,
+      hasDocumentStartTab: false,
+      ...extra
+    })
+)
+const map: {
+  (value: YamlNode | null, extra: Partial<YamlMap>): (key: YamlNode) => YamlMap
+  (key: YamlNode, value: YamlNode | null, extra: Partial<YamlMap>): YamlMap
+} = dual(3, (key: YamlNode, value: YamlNode | null, extra: Partial<YamlMap>): YamlMap =>
   YamlMap.make({ items: [YamlPair.make({ key, value })], style: "block", offset: 0, length: 1, ...extra })
+)
 
 // literal-case: YAML's own names for the two collection styles
 const CollectionStyle = LiteralKit(["block", "flow"])
@@ -42,20 +53,23 @@ type CollectionMetadata = { readonly tag?: string; readonly anchor?: string }
 const metadataPrefix = (extra: CollectionMetadata): string =>
   `${extra.anchor === undefined ? "" : `&${extra.anchor} `}${extra.tag === undefined ? "" : `${extra.tag} `}`
 
-const assertEmptyCollectionMetadata = (style: CollectionStyle, extra: CollectionMetadata) => {
+const assertEmptyCollectionMetadata: {
+  (extra: CollectionMetadata): (style: CollectionStyle) => void
+  (style: CollectionStyle, extra: CollectionMetadata): void
+} = dual(2, (style: CollectionStyle, extra: CollectionMetadata): void => {
   const emptyMap = YamlMap.make({ items: [], style, offset: 0, length: 1, ...extra })
   const emptySeq = YamlSeq.make({ items: [], style, offset: 0, length: 1, ...extra })
   const prefix = metadataPrefix(extra)
-  assert.strictEqual(stringifyDocument(document(emptyMap)), `${prefix}{}\n`)
-  assert.strictEqual(stringifyDocument(document(emptySeq)), `${prefix}[]\n`)
-}
+  assert.strictEqual(stringifyDocument(document(emptyMap, {}), StringifyOptionsInput.make({})), `${prefix}{}\n`)
+  assert.strictEqual(stringifyDocument(document(emptySeq, {}), StringifyOptionsInput.make({})), `${prefix}[]\n`)
+})
 
 const assertCommentLayoutRoundtrip = (input: string) => {
   const doc = composeFirstDocument(input)
   assert.deepStrictEqual(doc.errors, [])
-  const text = stringifyDocument(doc)
+  const text = stringifyDocument(doc, StringifyOptionsInput.make({}))
   assert.deepStrictEqual(parse(text), parse(input))
-  assert.strictEqual(stringifyDocument(composeFirstDocument(text)), text)
+  assert.strictEqual(stringifyDocument(composeFirstDocument(text), StringifyOptionsInput.make({})), text)
 }
 
 const commentedCollections: {
@@ -87,7 +101,7 @@ const commentedCollections: {
       ...extra
     })
     const nestedSeq = YamlSeq.make({
-      items: [leaf, scalar("other")],
+      items: [leaf, scalar("other", {})],
       style,
       offset: 0,
       length: 1,
@@ -103,28 +117,27 @@ const KEY_LONG_ENOUGH_TO_SPILL_EXPLICIT = Str.repeat(1025)("k")
 
 const parentPositions = (node: YamlMap | YamlSeq): ReadonlyArray<YamlNode> => [
   node,
-  map(scalar("outer"), node),
-  map(scalar(KEY_LONG_ENOUGH_TO_SPILL_EXPLICIT), node),
+  map(scalar("outer", {}), node, {}),
+  map(scalar(KEY_LONG_ENOUGH_TO_SPILL_EXPLICIT, {}), node, {}),
   YamlSeq.make({ items: [node], style: "block", offset: 0, length: 1 })
 ]
 
 const assertCommentedParent = (parent: YamlNode) => {
   for (const indentSequences of [false, true]) {
-    const text = stringifyDocument(document(parent), StringifyOptionsInput.make({ indentSequences }))
+    const text = stringifyDocument(document(parent, {}), StringifyOptionsInput.make({ indentSequences }))
     assert.deepStrictEqual(parse(text), parent.toValue())
     assert.include(text, "# end")
   }
 }
 
-const assertCommentedVariant = (
-  style: CollectionStyle,
-  extra: CollectionMetadata,
-  commentBefore: string | undefined
-) => {
+const assertCommentedVariant: {
+  (extra: CollectionMetadata, commentBefore: string | undefined): (style: CollectionStyle) => void
+  (style: CollectionStyle, extra: CollectionMetadata, commentBefore: string | undefined): void
+} = dual(3, (style: CollectionStyle, extra: CollectionMetadata, commentBefore: string | undefined): void => {
   for (const node of commentedCollections(style, extra, commentBefore)) {
     for (const parent of parentPositions(node)) assertCommentedParent(parent)
   }
-}
+})
 
 const assertCommentedStyle = (style: CollectionStyle) => {
   for (const extra of [{}, { anchor: "ref" }, { tag: "!local", anchor: "ref" }]) {
@@ -153,16 +166,19 @@ describe("stringifier uncovered rendering cases", () => {
         "x\r",
         "x\x01"
       ]) {
-        assert.strictEqual(parse(stringifyValue(value)), value)
+        assert.strictEqual(parse(stringifyValue(value, StringifyOptionsInput.make({}))), value)
         assert.strictEqual(
           parse(stringifyValue([value], StringifyOptionsInput.make({ defaultCollectionStyle: "flow" })))[0],
           value
         )
       }
       for (const value of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, 9007199254740993n]) {
-        assert.deepStrictEqual(parse(stringifyValue(value), { intAsBigInt: true }), value)
+        assert.deepStrictEqual(
+          parse(stringifyValue(value, StringifyOptionsInput.make({})), { intAsBigInt: true }),
+          value
+        )
       }
-      assert.strictEqual(stringifyValue(Symbol("leaf")), '"Symbol(leaf)"\n')
+      assert.strictEqual(stringifyValue(Symbol("leaf"), StringifyOptionsInput.make({})), '"Symbol(leaf)"\n')
     })
   )
   it.effect("long explicit value keys keep multiline strings and collections", () =>
@@ -220,10 +236,13 @@ describe("stringifier uncovered rendering cases", () => {
   )
   it.effect("renders synthetic scalar values and block headers with leading comments", () =>
     Effect.sync(() => {
-      assert.strictEqual(stringifyDocument(document(scalar(Symbol("x")))), '"Symbol(x)"\n')
+      assert.strictEqual(
+        stringifyDocument(document(scalar(Symbol("x"), {}), {}), StringifyOptionsInput.make({})),
+        '"Symbol(x)"\n'
+      )
       for (const style of ["block-literal", "block-folded", "single-quoted"] as const) {
         const value = scalar("first\nsecond\n", { style, commentBefore: " lead\n", comment: " tail" })
-        const text = stringifyDocument(document(map(scalar("key"), value)))
+        const text = stringifyDocument(document(map(scalar("key", {}), value, {}), {}), StringifyOptionsInput.make({}))
         assert.deepStrictEqual(parse(text), { key: "first\nsecond\n" })
         assert.include(text, "# lead")
         assert.include(text, "# tail")
@@ -240,16 +259,16 @@ describe("stringifier metadata and blank-line branch matrix", () => {
   )
   it.effect("keeps blank lines in explicit values and canonical multiline quoted values", () =>
     Effect.sync(() => {
-      const key = scalar(Str.repeat(1025)("k"))
+      const key = scalar(Str.repeat(1025)("k"), {})
       for (const value of ["first\nsecond", "first\nsecond\n", "first\n \tsecond"]) {
         const node = scalar(value, { style: "plain" })
         for (const parent of [
           node,
-          map(key, node),
-          map(scalar("key"), node),
+          map(key, node, {}),
+          map(scalar("key", {}), node, {}),
           YamlSeq.make({ items: [node], style: "block", offset: 0, length: 1 })
         ]) {
-          const text = stringifyDocument(document(parent), StringifyOptionsInput.make({ forceDefaultStyles: true }))
+          const text = stringifyDocument(document(parent, {}), StringifyOptionsInput.make({ forceDefaultStyles: true }))
           assert.deepStrictEqual(parse(text), parent.toValue())
         }
       }
@@ -264,19 +283,19 @@ describe("stringifier metadata and blank-line branch matrix", () => {
         commentBefore: "\n heading\n"
       })
       for (const node of [seq, mapping]) {
-        const text = stringifyDocument(document(map(key, node)))
+        const text = stringifyDocument(document(map(key, node, {}), {}), StringifyOptionsInput.make({}))
         assert.deepStrictEqual(parse(text), { [Str.repeat(1025)("k")]: node.toValue() })
       }
       const block = scalar("", { style: "block-literal", comment: " empty" })
-      assert.strictEqual(stringifyDocument(document(block)), '"" # empty\n')
+      assert.strictEqual(stringifyDocument(document(block, {}), StringifyOptionsInput.make({})), '"" # empty\n')
       for (const comments of [{ commentBefore: " heading" }, {}]) {
         const node = scalar(null, { length: 0, anchor: "empty", ...comments })
-        const text = stringifyDocument(document(node, { hasDocumentStart: true }))
+        const text = stringifyDocument(document(node, { hasDocumentStart: true }), StringifyOptionsInput.make({}))
         assert.include(text, "--- &empty")
         assert.strictEqual(parse(text), null)
       }
       assert.strictEqual(
-        stringifyDocument(document(scalar("leaf"), { commentBefore: " heading" })),
+        stringifyDocument(document(scalar("leaf", {}), { commentBefore: " heading" }), StringifyOptionsInput.make({})),
         "# heading\nleaf\n"
       )
       assert.strictEqual(
@@ -297,12 +316,12 @@ describe("stringifier metadata and blank-line branch matrix", () => {
 describe("stringifier remaining presentation edges", () => {
   it.effect("keeps explicit leading blank comments, empty values and canonical flow collections", () =>
     Effect.sync(() => {
-      const key = scalar(Str.repeat(1025)("k"))
+      const key = scalar(Str.repeat(1025)("k"), {})
       for (const value of [
         scalar(null, { length: 0, commentBefore: "\n lead\n" }),
         scalar("a\nb\n\n", { style: "block-literal", commentBefore: "\n lead\n" })
       ]) {
-        const text = stringifyDocument(document(map(key, value)))
+        const text = stringifyDocument(document(map(key, value, {}), {}), StringifyOptionsInput.make({}))
         assert.deepStrictEqual(parse(text), { [Str.repeat(1025)("k")]: value.toValue() })
         assert.include(text, "# lead")
       }
@@ -312,35 +331,46 @@ describe("stringifier remaining presentation edges", () => {
         offset: 0,
         length: 1
       })
-      assert.deepStrictEqual(parse(stringifyDocument(document(map(key, seq)))), {
-        [Str.repeat(1025)("k")]: ["a\nb\n\n"]
-      })
+      assert.deepStrictEqual(
+        parse(stringifyDocument(document(map(key, seq, {}), {}), StringifyOptionsInput.make({}))),
+        {
+          [Str.repeat(1025)("k")]: ["a\nb\n\n"]
+        }
+      )
       const empty = scalar(null, { length: 0, commentBefore: " lead" })
-      assert.include(stringifyDocument(document(map(scalar("key"), empty))), "# lead")
+      assert.include(
+        stringifyDocument(document(map(scalar("key", {}), empty, {}), {}), StringifyOptionsInput.make({})),
+        "# lead"
+      )
       const quoted = scalar("a\nb", { commentBefore: " lead" })
       assert.deepStrictEqual(
         parse(
           stringifyDocument(
-            document(map(scalar("key"), quoted)),
+            document(map(scalar("key", {}), quoted, {}), {}),
             StringifyOptionsInput.make({ forceDefaultStyles: true })
           )
         ),
         { key: "a\nb" }
       )
       const flowNull = map(scalar("key", { commentBefore: " lead" }), null, { style: "flow" })
-      assert.deepStrictEqual(parse(stringifyDocument(document(flowNull))), { key: null })
-      const flow = map(scalar("key"), scalar("value"), { style: "flow" })
-      const wrapper = map(scalar("outer"), flow)
+      assert.deepStrictEqual(parse(stringifyDocument(document(flowNull, {}), StringifyOptionsInput.make({}))), {
+        key: null
+      })
+      const flow = map(scalar("key", {}), scalar("value", {}), { style: "flow" })
+      const wrapper = map(scalar("outer", {}), flow, {})
       assert.deepStrictEqual(
         parse(
           stringifyDocument(
-            document(wrapper),
+            document(wrapper, {}),
             StringifyOptionsInput.make({ forceDefaultStyles: true, defaultCollectionStyle: "flow" })
           )
         ),
         { outer: { key: "value" } }
       )
-      assert.strictEqual(stringifyDocument(document(null), StringifyOptionsInput.make({ finalNewline: false })), "null")
+      assert.strictEqual(
+        stringifyDocument(document(null, {}), StringifyOptionsInput.make({ finalNewline: false })),
+        "null"
+      )
       for (const contents of [
         scalar(null, { length: 0, anchor: "empty", commentBefore: " lead" }),
         scalar("leaf", { anchor: "a", commentBefore: " lead" })
@@ -354,7 +384,7 @@ describe("stringifier remaining presentation edges", () => {
         )
       }
       assert.strictEqual(
-        stringifyDocument(document(scalar("leaf"), { commentBefore: " heading" })),
+        stringifyDocument(document(scalar("leaf", {}), { commentBefore: " heading" }), StringifyOptionsInput.make({})),
         "# heading\nleaf\n"
       )
     })
@@ -364,15 +394,15 @@ describe("stringifier remaining presentation edges", () => {
 describe("stringifier explicit compact and leading flow comments", () => {
   it.effect("places compact collection comments on a single-line explicit key", () =>
     Effect.sync(() => {
-      const key = YamlSeq.make({ items: [scalar("key")], style: "flow", offset: 0, length: 1 })
-      const value = YamlSeq.make({ items: [scalar(1), scalar(2)], style: "block", offset: 0, length: 1 })
-      const text = stringifyDocument(document(map(key, value)))
+      const key = YamlSeq.make({ items: [scalar("key", {})], style: "flow", offset: 0, length: 1 })
+      const value = YamlSeq.make({ items: [scalar(1, {}), scalar(2, {})], style: "block", offset: 0, length: 1 })
+      const text = stringifyDocument(document(map(key, value, {}), {}), StringifyOptionsInput.make({}))
       assert.strictEqual(text, "? [key]\n: - 1\n  - 2\n")
-      const flow = map(scalar("key"), scalar("value", { comment: " tail" }), {
+      const flow = map(scalar("key", {}), scalar("value", { comment: " tail" }), {
         style: "flow",
         commentBefore: " leading"
       })
-      const output = stringifyDocument(document(map(scalar("outer"), flow)))
+      const output = stringifyDocument(document(map(scalar("outer", {}), flow, {}), {}), StringifyOptionsInput.make({}))
       assert.deepStrictEqual(parse(output), { outer: { key: "value" } })
       assert.include(output, "# leading")
     })
@@ -383,7 +413,7 @@ it.effect("keeps one-pair block map values nested beneath explicit newline keys"
   Effect.sync(() => {
     for (const key of ["a", "", "x y"]) {
       const value = [{ "\n": { [key]: [] } }]
-      const input = stringifyValue(value)
+      const input = stringifyValue(value, StringifyOptionsInput.make({}))
       for (const forceDefaultStyles of [false, true]) {
         const options = StringifyOptionsInput.make({ forceDefaultStyles })
         const rendered = stringifyDocument(composeFirstDocument(input), options)

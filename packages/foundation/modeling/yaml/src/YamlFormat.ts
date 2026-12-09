@@ -404,7 +404,7 @@ const toOutputDocument: {
   (doc: RawYamlDocument, preserveComments: boolean): RawYamlDocument
   (preserveComments: boolean): (doc: RawYamlDocument) => RawYamlDocument
 } = dual(2, (doc: RawYamlDocument, preserveComments: boolean): RawYamlDocument => {
-  const contents = !preserveComments && doc.contents !== null ? stripNodeComments(doc.contents) : doc.contents
+  const contents = !preserveComments && doc.contents !== null ? stripNodeComments(doc.contents, 0) : doc.contents
   return RawYamlDocument.make({
     contents,
     errors: doc.errors,

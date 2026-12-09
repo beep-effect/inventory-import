@@ -10,7 +10,10 @@ import { YamlRule } from "@beep/yaml/YamlLintRule"
 
 import { builtin } from "./harness.ts"
 
-const checkBypassingConfigValidation = (text: string, rule: YamlRule, options: unknown) =>
+const checkBypassingConfigValidation: {
+  (rule: YamlRule, options: unknown): (text: string) => ReadonlyArray<YamlLintDiagnostic>
+  (text: string, rule: YamlRule, options: unknown): ReadonlyArray<YamlLintDiagnostic>
+} = dual(3, (text: string, rule: YamlRule, options: unknown): ReadonlyArray<YamlLintDiagnostic> =>
   YamlLint.run(
     text,
     [
@@ -21,6 +24,7 @@ const checkBypassingConfigValidation = (text: string, rule: YamlRule, options: u
     ],
     YamlLintConfig.make({ rules: { [rule.id]: "error" } })
   )
+)
 
 describe("comment spacing at a leading BOM", () => {
   const rule = builtin("comments-spacing")

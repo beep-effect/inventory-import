@@ -1,13 +1,14 @@
 import { assert, describe, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
-import { identity } from "effect/Function"
+import { dual, identity } from "effect/Function"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { parse } from "yaml"
 
+import type { YamlParseError, YamlStringifyError } from "@beep/yaml/Yaml"
 import { YamlStringifyOptions } from "@beep/yaml/Yaml"
 import { Yaml } from "@beep/yaml/Yaml"
 import type { YamlNode } from "@beep/yaml/YamlNode"
@@ -50,72 +51,96 @@ const scalar = YamlScalar.make({ value: "leaf", style: "plain", offset: 0, lengt
 
 type ScalarStyle = YamlScalar["style"]
 
-const assertEscapedBlockIndentation = Effect.fn(function* (
-  defaultScalarStyle: "block-literal" | "block-folded",
-  indent: number
-) {
-  for (const value of [" x", " x\ny", "\n\nx"]) {
-    for (const forceDefaultStyles of [false, true]) {
-      const text = yield* Yaml.stringify(
-        value,
-        YamlStringifyOptions.make({ defaultScalarStyle, indent, forceDefaultStyles })
-      )
-      assert.strictEqual(text, `${renderDoubleQuoted(value, forceDefaultStyles)}\n`)
-      assert.strictEqual(parse(text), value)
-      const parsed = yield* Yaml.parse(text)
-      assert.strictEqual(parsed, value)
+const assertEscapedBlockIndentation: {
+  (
+    indent: number
+  ): (defaultScalarStyle: "block-literal" | "block-folded") => Effect.Effect<void, YamlStringifyError | YamlParseError>
+  (
+    defaultScalarStyle: "block-literal" | "block-folded",
+    indent: number
+  ): Effect.Effect<void, YamlStringifyError | YamlParseError>
+} = dual(
+  2,
+  Effect.fn("assertEscapedBlockIndentation")(function* (
+    defaultScalarStyle: "block-literal" | "block-folded",
+    indent: number
+  ): Effect.fn.Return<void, YamlStringifyError | YamlParseError> {
+    for (const value of [" x", " x\ny", "\n\nx"]) {
+      for (const forceDefaultStyles of [false, true]) {
+        const text = yield* Yaml.stringifyWith(
+          value,
+          YamlStringifyOptions.make({ defaultScalarStyle, indent, forceDefaultStyles })
+        )
+        assert.strictEqual(text, `${renderDoubleQuoted(value, forceDefaultStyles)}\n`)
+        assert.strictEqual(parse(text), value)
+        const parsed = yield* Yaml.parse(text)
+        assert.strictEqual(parsed, value)
+      }
     }
-  }
-})
-
-const assertFlowEscapesViaValueAndNodePaths = Effect.fn(function* (
-  defaultScalarStyle: ScalarStyle,
-  forceDefaultStyles: boolean,
-  value: string
-) {
-  for (const input of [[value], { [value]: value }]) {
-    const text = yield* Yaml.stringify(
-      input,
-      YamlStringifyOptions.make({
-        defaultCollectionStyle: "flow",
-        defaultScalarStyle,
-        forceDefaultStyles,
-        lineWidth: 8
-      })
-    )
-    assert.deepStrictEqual(parse(text), input)
-    const parsed1 = yield* Yaml.parse(text)
-    assert.deepStrictEqual(parsed1, input)
-  }
-  const leaf = YamlScalar.make({ value, style: defaultScalarStyle, offset: 0, length: value.length })
-  const sequence = YamlSeq.make({ items: [leaf], style: "flow", offset: 0, length: 1 })
-  const mapping = YamlMap.make({
-    items: [YamlPair.make({ key: leaf, value: leaf })],
-    style: "flow",
-    offset: 0,
-    length: 1
   })
-  for (const node of [sequence, mapping]) {
-    const text = stringifyDocument(
-      document(node),
-      StringifyOptionsInput.make({
-        defaultCollectionStyle: "flow",
-        forceDefaultStyles,
-        lineWidth: 8
-      })
-    )
-    assert.deepStrictEqual(parse(text), node.toValue())
-    const parsed2 = yield* Yaml.parse(text)
-    assert.deepStrictEqual(parsed2, node.toValue())
-  }
-})
+)
+
+const assertFlowEscapesViaValueAndNodePaths: {
+  (
+    forceDefaultStyles: boolean,
+    value: string
+  ): (defaultScalarStyle: ScalarStyle) => Effect.Effect<void, YamlStringifyError | YamlParseError>
+  (
+    defaultScalarStyle: ScalarStyle,
+    forceDefaultStyles: boolean,
+    value: string
+  ): Effect.Effect<void, YamlStringifyError | YamlParseError>
+} = dual(
+  3,
+  Effect.fn("assertFlowEscapesViaValueAndNodePaths")(function* (
+    defaultScalarStyle: ScalarStyle,
+    forceDefaultStyles: boolean,
+    value: string
+  ): Effect.fn.Return<void, YamlStringifyError | YamlParseError> {
+    for (const input of [[value], { [value]: value }]) {
+      const text = yield* Yaml.stringifyWith(
+        input,
+        YamlStringifyOptions.make({
+          defaultCollectionStyle: "flow",
+          defaultScalarStyle,
+          forceDefaultStyles,
+          lineWidth: 8
+        })
+      )
+      assert.deepStrictEqual(parse(text), input)
+      const parsed1 = yield* Yaml.parse(text)
+      assert.deepStrictEqual(parsed1, input)
+    }
+    const leaf = YamlScalar.make({ value, style: defaultScalarStyle, offset: 0, length: value.length })
+    const sequence = YamlSeq.make({ items: [leaf], style: "flow", offset: 0, length: 1 })
+    const mapping = YamlMap.make({
+      items: [YamlPair.make({ key: leaf, value: leaf })],
+      style: "flow",
+      offset: 0,
+      length: 1
+    })
+    for (const node of [sequence, mapping]) {
+      const text = stringifyDocument(
+        document(node),
+        StringifyOptionsInput.make({
+          defaultCollectionStyle: "flow",
+          forceDefaultStyles,
+          lineWidth: 8
+        })
+      )
+      assert.deepStrictEqual(parse(text), node.toValue())
+      const parsed2 = yield* Yaml.parse(text)
+      assert.deepStrictEqual(parsed2, node.toValue())
+    }
+  })
+)
 
 describe("stringifier data-first defaults", () => {
   it("returns strings when the optional arguments are omitted", () => {
-    assert.strictEqual(stringifyValue({ finalNewline: false }), "finalNewline: false\n")
-    assert.strictEqual(stringifyValue(undefined), "null\n")
+    assert.strictEqual(stringifyValue({ finalNewline: false }, StringifyOptionsInput.make({})), "finalNewline: false\n")
+    assert.strictEqual(stringifyValue(undefined, StringifyOptionsInput.make({})), "null\n")
     assert.strictEqual(stringifyValue(42, StringifyOptionsInput.make({ finalNewline: false })), "42")
-    assert.strictEqual(stringifyDocument(document(scalar)), "leaf\n")
+    assert.strictEqual(stringifyDocument(document(scalar), StringifyOptionsInput.make({})), "leaf\n")
     assert.strictEqual(stringifyDocument(document(scalar), StringifyOptionsInput.make({ finalNewline: false })), "leaf")
     assert.strictEqual(renderDoubleQuoted("é", false), '"é"')
     assert.strictEqual(renderDoubleQuoted("é", true), '"\\u00E9"')
@@ -162,7 +187,7 @@ describe("large-integer AST fidelity", () => {
 
   it("renders a synthetic bigint without raw text as an unquoted number", () => {
     const node = YamlScalar.make({ value: 9007199254740993n, style: "plain", offset: 0, length: 16 })
-    assert.strictEqual(stringifyDocument(document(node)), "9007199254740993\n")
+    assert.strictEqual(stringifyDocument(document(node), StringifyOptionsInput.make({})), "9007199254740993\n")
   })
 })
 
@@ -213,7 +238,7 @@ describe("ancestor identity and tagged errors", () => {
     const second = { key: [1, 2] }
     assert.isTrue(Eq.equals(first, second))
     const values = [first, second, first]
-    assert.deepStrictEqual(parse(stringifyValue(values)), values)
+    assert.deepStrictEqual(parse(stringifyValue(values, StringifyOptionsInput.make({}))), values)
     assert.isTrue(Eq.equals(first, second))
   })
   it("rejects object and array cycles while preserving reason, message, name and tag", () => {
@@ -231,7 +256,7 @@ describe("ancestor identity and tagged errors", () => {
         assert.strictEqual(error._tag, "StringifyFailure")
       }
     }
-    assert.strictEqual(stringifyValue({ okay: true }), "okay: true\n")
+    assert.strictEqual(stringifyValue({ okay: true }, StringifyOptionsInput.make({})), "okay: true\n")
   })
   it("exposes schema errors and lawful construction helpers", () => {
     assert.isTrue(S.isSchema(StringifyFailure))
@@ -251,7 +276,7 @@ describe("stable key ordering", () => {
   it("sorts value keys lexically and leaves the source intact", () => {
     const value = { z: 1, a: 2, b: 3 }
     assert.strictEqual(stringifyValue(value, StringifyOptionsInput.make({ sortKeys: true })), "a: 2\nb: 3\nz: 1\n")
-    assert.strictEqual(stringifyValue(value), "z: 1\na: 2\nb: 3\n")
+    assert.strictEqual(stringifyValue(value, StringifyOptionsInput.make({})), "z: 1\na: 2\nb: 3\n")
   })
   it("preserves stable scalar-coercion ties and non-scalar fallback ordering", () => {
     const key = (value: unknown) => YamlScalar.make({ value, style: "plain", offset: 0, length: 1 })
@@ -278,11 +303,11 @@ describe("stable key ordering", () => {
 describe("compact explicit key round trip", () => {
   it("keeps a newline key in a nested sequence stable across re-composition", () => {
     const value = [[{ "\n": [""] }]]
-    const input = stringifyValue(value)
-    const text = stringifyDocument(composeFirstDocument(input))
+    const input = stringifyValue(value, StringifyOptionsInput.make({}))
+    const text = stringifyDocument(composeFirstDocument(input), StringifyOptionsInput.make({}))
     assert.deepStrictEqual(parse(text), value)
     assert.strictEqual(
-      stringifyDocument(composeFirstDocument(text)),
+      stringifyDocument(composeFirstDocument(text), StringifyOptionsInput.make({})),
       text,
       'shrunk counterexample from the "stringifyDocument is idempotent" property: its `- - ? "\\n"` output lost the key\'s mapping on the next composition'
     )
@@ -296,7 +321,7 @@ describe("scalar rendering fidelity", () => {
       for (const defaultScalarStyle of ["block-literal", "block-folded"] as const) {
         for (const value of ["\n", "\n\n", "\n\n\n"]) {
           for (const forceDefaultStyles of [false, true]) {
-            const text = yield* Yaml.stringify(
+            const text = yield* Yaml.stringifyWith(
               value,
               YamlStringifyOptions.make({ defaultScalarStyle, forceDefaultStyles })
             )
@@ -313,7 +338,7 @@ describe("scalar rendering fidelity", () => {
     Effect.fnUntraced(function* () {
       for (const defaultScalarStyle of ["plain", "single-quoted"] as const) {
         for (const value of ["a \nb", "a\t\nb", "a\n b", "a\n\tb", "a \n\nb", "a\n \tb"]) {
-          const text = yield* Yaml.stringify(
+          const text = yield* Yaml.stringifyWith(
             value,
             YamlStringifyOptions.make({ defaultScalarStyle, forceDefaultStyles: true })
           )
@@ -416,7 +441,7 @@ describe("scalar rendering fidelity", () => {
       for (const defaultScalarStyle of ["single-quoted", "block-literal", "block-folded"] as const) {
         for (const value of ["a\u0000b", "a\u001bb", "a\rb", "a\u0000b\nc"]) {
           for (const forceDefaultStyles of [false, true]) {
-            const text = yield* Yaml.stringify(
+            const text = yield* Yaml.stringifyWith(
               value,
               YamlStringifyOptions.make({ defaultScalarStyle, forceDefaultStyles })
             )

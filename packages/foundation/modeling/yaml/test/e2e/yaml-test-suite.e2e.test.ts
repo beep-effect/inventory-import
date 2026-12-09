@@ -19,6 +19,7 @@ import * as R from "effect/Record"
 
 import { ParseOptionsInput, StringifyOptionsInput } from "../../src/internal/options.ts"
 import { applyMultiDocCanonical, applySingleDocCanonical } from "./support/canonical.ts"
+import type { RawParseFailure } from "./support/engine.ts"
 import {
   buildAnchorMap,
   getNodeValue,
@@ -99,11 +100,17 @@ const canonicalOutput = Effect.fn(function* (tc: TestCase) {
   return applySingleDocCanonical(raw, doc, tc.yaml)
 })
 
-const assertRoundtrip = Effect.fn(function* (tc: TestCase, value: unknown) {
-  const stringified = stringify(value)
-  const reparsed = yield* parse(stringified, parseOptions())
-  assert.isTrue(deepEqualWithNaN(reparsed, value), `Roundtrip mismatch for ${tc.id}`)
-})
+const assertRoundtrip: {
+  (value: unknown): (tc: TestCase) => Effect.Effect<void, RawParseFailure>
+  (tc: TestCase, value: unknown): Effect.Effect<void, RawParseFailure>
+} = dual(
+  2,
+  Effect.fn("assertRoundtrip")(function* (tc: TestCase, value: unknown): Effect.fn.Return<void, RawParseFailure> {
+    const stringified = stringify(value)
+    const reparsed = yield* parse(stringified, parseOptions())
+    assert.isTrue(deepEqualWithNaN(reparsed, value), `Roundtrip mismatch for ${tc.id}`)
+  })
+)
 
 const assertStringifyRoundtrip = Effect.fn(function* (tc: TestCase) {
   if (tc.isMultiDocument) {

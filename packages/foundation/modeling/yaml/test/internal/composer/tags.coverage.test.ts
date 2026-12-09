@@ -1,6 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 
@@ -12,12 +13,15 @@ import { RawDiagnostic } from "../../../src/internal/diagnostics.ts"
 import { RawDirective } from "../../../src/internal/rawDocument.ts"
 
 const stateFor = (text = "") => createState(text, { composeFlowMap, composeFlowSeq })
-const token = (type: CstNodeType, source: string, offset = 0): CstNode => ({
+const token: {
+  (source: string, offset: number): (type: CstNodeType) => CstNode
+  (type: CstNodeType, source: string, offset: number): CstNode
+} = dual(3, (type: CstNodeType, source: string, offset: number): CstNode => ({
   type,
   source,
   offset,
   length: source.length
-})
+}))
 
 describe("tag composer coverage", () => {
   it.effect("tag handles resolve defaults, custom prefixes, empty prefixes and verbatim URIs", () =>
@@ -82,18 +86,18 @@ describe("tag composer coverage", () => {
   it.effect("document validation handles empty CSTs, local directives and nested malformed tags", () =>
     Effect.sync(() => {
       const state = stateFor()
-      validateTagHandlesInDocument(token("document", ""), state)
+      validateTagHandlesInDocument(token("document", "", 0), state)
       const children = [
-        token("directive", "plain"),
-        token("directive", "%YAML 1.2"),
-        token("directive", "%TAG !short!"),
-        token("directive", "%TAG !app! urn:app"),
+        token("directive", "plain", 0),
+        token("directive", "%YAML 1.2", 0),
+        token("directive", "%TAG !short!", 0),
+        token("directive", "%TAG !app! urn:app", 0),
         ...A.map(
           ["!<uri>", "!!str", "!", "!local", "!app!x", "!missing!x", "!!bad%ZZ", "!app!bad%ZZ"],
           (source, index) => token("tag", source, index * 20)
         )
       ]
-      validateTagHandlesInDocument({ ...token("document", ""), children }, state)
+      validateTagHandlesInDocument({ ...token("document", "", 0), children }, state)
       assert.deepStrictEqual(
         A.map(state.errors, (error) => [error.code, error.offset]),
         [
@@ -103,10 +107,10 @@ describe("tag composer coverage", () => {
         ]
       )
       const second = stateFor()
-      validateTagHandlesInDocument({ ...token("document", ""), children: [token("tag", "!app!x")] }, second)
+      validateTagHandlesInDocument({ ...token("document", "", 0), children: [token("tag", "!app!x", 0)] }, second)
       assert.strictEqual(second.errors[0]?.message, "Tag handle !app! is not declared in this document")
       validateTagHandlesInDocument(
-        { ...token("document", ""), children: [{ ...token("flow-seq", ""), children: Array<CstNode>(1) }] },
+        { ...token("document", "", 0), children: [{ ...token("flow-seq", "", 0), children: Array<CstNode>(1) }] },
         second
       )
       assert.strictEqual(second.errors.length, 1)

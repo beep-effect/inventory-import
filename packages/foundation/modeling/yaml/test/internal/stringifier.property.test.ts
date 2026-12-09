@@ -5,6 +5,7 @@ import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
 import { composeFirstDocument } from "../../src/internal/composer/document.ts"
+import { StringifyOptionsInput } from "../../src/internal/options.ts"
 import {
   StringifyDepthExceeded,
   StringifyFailure,
@@ -56,10 +57,10 @@ describe("stringifier property floor", () => {
     [Arbitrary.schema(S.Json)],
     ([value]) =>
       Effect.sync(() => {
-        const text = stringifyValue(value)
+        const text = stringifyValue(value, StringifyOptionsInput.make({}))
         const parsed = read(text)
-        const formatted = stringifyValue(parsed)
-        assert.strictEqual(stringifyValue(read(formatted)), formatted)
+        const formatted = stringifyValue(parsed, StringifyOptionsInput.make({}))
+        assert.strictEqual(stringifyValue(read(formatted), StringifyOptionsInput.make({})), formatted)
         assert.deepStrictEqual(read(formatted), parsed)
       }),
     runs
@@ -69,11 +70,11 @@ describe("stringifier property floor", () => {
     [Arbitrary.schema(S.Json)],
     ([value]) =>
       Effect.sync(() => {
-        const input = stringifyValue(value)
+        const input = stringifyValue(value, StringifyOptionsInput.make({}))
         const doc = composeFirstDocument(input)
-        const text = stringifyDocument(doc)
+        const text = stringifyDocument(doc, StringifyOptionsInput.make({}))
         assert.deepStrictEqual(read(text), read(input))
-        assert.strictEqual(stringifyDocument(composeFirstDocument(text)), text)
+        assert.strictEqual(stringifyDocument(composeFirstDocument(text), StringifyOptionsInput.make({})), text)
       }),
     runs
   )
@@ -108,13 +109,16 @@ describe("stringifier property floor", () => {
       Effect.sync(() => {
         const input = `# header\nkey: '${value}' # tail\n`
         const doc = composeFirstDocument(input)
-        assert.strictEqual(stringifyDocument(doc), input)
+        assert.strictEqual(stringifyDocument(doc, StringifyOptionsInput.make({})), input)
         if (doc.contents === null) assert.fail("Expected a mapping")
         else {
-          const stripped = stripNodeComments(doc.contents)
-          assert.deepStrictEqual(stripNodeComments(stripped), stripped)
+          const stripped = stripNodeComments(doc.contents, 0)
+          assert.deepStrictEqual(stripNodeComments(stripped, 0), stripped)
           assert.deepStrictEqual(stripped.toValue(), doc.contents.toValue())
-          assert.strictEqual(stringifyDocument({ ...doc, contents: stripped }), `key: '${value}'\n`)
+          assert.strictEqual(
+            stringifyDocument({ ...doc, contents: stripped }, StringifyOptionsInput.make({})),
+            `key: '${value}'\n`
+          )
         }
       }),
     runs

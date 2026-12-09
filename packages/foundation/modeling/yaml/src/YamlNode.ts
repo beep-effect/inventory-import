@@ -476,10 +476,13 @@ export class YamlAlias extends YamlNodeBase.extend<YamlAlias, {}, { readonly bra
    * @internal
    * @category decoding
    */
-  resolveTarget(
-    anchors: MutableHashMap.MutableHashMap<string, YamlNode> | undefined,
-    scope: ExpansionBudget
-  ): YamlNode | undefined {
+  resolveTarget({
+    anchors,
+    budget: scope
+  }: {
+    readonly anchors: MutableHashMap.MutableHashMap<string, YamlNode> | undefined
+    readonly budget: ExpansionBudget
+  }): YamlNode | undefined {
     if (this.#extractionBinding?.scope !== scope) {
       this.#extractionBinding = {
         scope,
@@ -1268,7 +1271,7 @@ const aliasToValue: {
   (node: YamlAlias, walk: ValueWalk): Walked
   (walk: ValueWalk): (node: YamlAlias) => Walked
 } = dual(2, (node: YamlAlias, walk: ValueWalk): Walked => {
-  const resolved = node.resolveTarget(walk.anchors, walk.budget)
+  const resolved = node.resolveTarget(walk)
   if (resolved === undefined) return Result.succeed(null)
   const isIdentityCycle = A.some(walk.ancestors, (ancestor) => ancestor === resolved)
   if (isIdentityCycle) {

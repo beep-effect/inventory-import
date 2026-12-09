@@ -1,5 +1,6 @@
 import { assert, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 
 import { LintLine } from "@beep/yaml/YamlLintRule"
 import { YamlAlias, YamlScalar } from "@beep/yaml/YamlNode"
@@ -43,9 +44,12 @@ it.effect("span queries respect gaps, boundaries and multiline content", () =>
 it.effect("scalar traversal skips aliases and null while retaining the supplied role", () =>
   Effect.sync(() => {
     const visited: Array<string> = []
-    const visit = (_scalar: YamlScalar, role: string) => {
+    const visit: {
+      (role: string): (_scalar: YamlScalar) => void
+      (_scalar: YamlScalar, role: string): void
+    } = dual(2, (_scalar: YamlScalar, role: string): void => {
       visited.push(role)
-    }
+    })
     walkScalars(YamlAlias.make({ name: "a", offset: 0, length: 2 }), "root", visit)
     walkScalars(null, "root", visit)
     walkScalars("item", visit)(YamlScalar.make({ value: "x", style: "plain", offset: 0, length: 1 }))

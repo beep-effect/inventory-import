@@ -10,7 +10,8 @@ import { buildAnchorMap, getNodeValue } from "../../../src/internal/composer/anc
 import { composeAllDocuments, composeFirstDocument } from "../../../src/internal/composer/document.ts"
 import type { RawDiagnostic } from "../../../src/internal/diagnostics.ts"
 import { isFatalCode } from "../../../src/internal/diagnostics.ts"
-import type { ParseOptionsInput, StringifyOptionsInput } from "../../../src/internal/options.ts"
+import type { ParseOptionsInput } from "../../../src/internal/options.ts"
+import { StringifyOptionsInput } from "../../../src/internal/options.ts"
 import type { RawYamlDocument } from "../../../src/internal/rawDocument.ts"
 import { stringifyDocument as stringifyRawDocument, stringifyValue } from "../../../src/internal/stringifier.ts"
 
@@ -122,30 +123,11 @@ export function parse(
   )(...args)
 }
 
-/** Sync stringify of a plain value (engine `stringifyValue`). */
-export function stringify(...[value, options]: [value: unknown, options?: StringifyOptionsInput]): string {
-  return stringifyValue(value, options)
-}
+/** Sync stringify of a plain value (engine `stringifyValue`), with the engine's default options. */
+export const stringify = (value: unknown): string => stringifyValue(value, StringifyOptionsInput.make({}))
 
 /** Sync stringify of a raw composed document. */
-export function stringifyDocument(doc: RawYamlDocument, options?: StringifyOptionsInput): string
-export function stringifyDocument(options?: StringifyOptionsInput): (doc: RawYamlDocument) => string
-export function stringifyDocument(
-  ...args:
-    | [doc: RawYamlDocument, options?: StringifyOptionsInput | undefined]
-    | [options?: StringifyOptionsInput | undefined]
-): string | ((doc: RawYamlDocument) => string) {
-  return dual<
-    (
-      ...args:
-        | [doc: RawYamlDocument, options?: StringifyOptionsInput | undefined]
-        | [options?: StringifyOptionsInput | undefined]
-    ) => string | ((doc: RawYamlDocument) => string),
-    (doc: RawYamlDocument, options?: StringifyOptionsInput) => string
-  >(
-    (args) => args.length >= 2 || (args[0] !== undefined && "contents" in args[0]),
-    function stringifyDocument(doc: RawYamlDocument, options?: StringifyOptionsInput): string {
-      return stringifyRawDocument(doc, options)
-    }
-  )(...args)
-}
+export const stringifyDocument: {
+  (options: StringifyOptionsInput): (doc: RawYamlDocument) => string
+  (doc: RawYamlDocument, options: StringifyOptionsInput): string
+} = dual(2, (doc: RawYamlDocument, options: StringifyOptionsInput): string => stringifyRawDocument(doc, options))

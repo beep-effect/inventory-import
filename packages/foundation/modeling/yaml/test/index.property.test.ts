@@ -2,6 +2,7 @@ import { assert, describe, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 
 import { YamlParseError, YamlParseOptions, YamlStringifyError, YamlStringifyOptions } from "@beep/yaml/Yaml"
@@ -31,7 +32,10 @@ import { StyleFloor, StyleVote, YamlLintDiagnostic, YamlLintSeverity } from "@be
 import { fcRuns } from "./support/fcRuns.ts"
 
 const runs = { arbitrary: fcRuns(100) }
-const roundTrips = <T, E, RD, RE>(name: string, schema: S.Codec<T, E, RD, RE>): void => {
+const roundTrips: {
+  <T, E, RD, RE>(schema: S.Codec<T, E, RD, RE>): (name: string) => void
+  <T, E, RD, RE>(name: string, schema: S.Codec<T, E, RD, RE>): void
+} = dual(2, <T, E, RD, RE>(name: string, schema: S.Codec<T, E, RD, RE>): void => {
   const services = Context.makeUnsafe<RD | RE>(Context.empty().mapUnsafe)
   it.effect.prop(
     `barrel ${name} round trip`,
@@ -49,7 +53,7 @@ const roundTrips = <T, E, RD, RE>(name: string, schema: S.Codec<T, E, RD, RE>): 
       }),
     runs
   )
-}
+})
 describe("YAML barrel schema property floor", () => {
   roundTrips("YamlParseError", YamlParseError)
   roundTrips("YamlParseOptions", YamlParseOptions)

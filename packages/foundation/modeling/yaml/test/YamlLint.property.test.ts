@@ -23,7 +23,10 @@ import { eofNewline } from "../src/internal/rules/eofNewline.ts"
 import { fcRuns } from "./support/fcRuns.ts"
 
 const runs = { arbitrary: fcRuns(100) }
-const roundTrips = <T, E>(name: string, schema: S.Codec<T, E>): void => {
+const roundTrips: {
+  <T, E>(schema: S.Codec<T, E>): (name: string) => void
+  <T, E>(name: string, schema: S.Codec<T, E>): void
+} = dual(2, <T, E>(name: string, schema: S.Codec<T, E>): void => {
   it.effect.prop(
     `${name}: decode(encode(x)) equals x and decoding never fails`,
     [Arbitrary.schema(schema)],
@@ -37,7 +40,7 @@ const roundTrips = <T, E>(name: string, schema: S.Codec<T, E>): void => {
       }),
     runs
   )
-}
+})
 
 describe("YamlLint schema property floor", () => {
   roundTrips("YamlLintRuleSetting", YamlLintRuleSetting)

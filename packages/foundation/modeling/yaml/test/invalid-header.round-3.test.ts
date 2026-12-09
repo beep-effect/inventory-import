@@ -39,12 +39,15 @@ const invalidHeaderTokens: {
   return expected
 })
 
-const assertQuotedHashHeader = (header: string, newline: string) => {
+const assertQuotedHashHeader: {
+  (newline: string): (header: string) => void
+  (header: string, newline: string): void
+} = dual(2, (header: string, newline: string): void => {
   const source = `${header}${newline}`
   assert.deepStrictEqual(lexAll(source), invalidHeaderTokens(header, newline))
   assert.strictEqual(Yaml.stripComments(source), source)
-  assert.strictEqual(Yaml.stripComments(source, "_"), source)
-}
+  assert.strictEqual(Yaml.stripCommentsWith(source, "_"), source)
+})
 
 describe("invalid block-scalar header quoted hashes", () => {
   it.effect("keeps quoted hashes and exact error/newline spans", () =>
@@ -88,7 +91,7 @@ describe("invalid block-scalar header quoted hashes", () => {
             )
           assert.deepStrictEqual(lexAll(source), expected)
           assert.strictEqual(Yaml.stripComments(source), `${header}${newline}`)
-          assert.strictEqual(Yaml.stripComments(source, "_"), `${header}______${newline}`)
+          assert.strictEqual(Yaml.stripCommentsWith(source, "_"), `${header}______${newline}`)
         }
       }
     })
@@ -112,7 +115,7 @@ describe("invalid block-scalar header quoted hashes", () => {
             })
           )
           assert.strictEqual(Yaml.stripComments(source), source)
-          assert.strictEqual(Yaml.stripComments(source, "_"), source)
+          assert.strictEqual(Yaml.stripCommentsWith(source, "_"), source)
         }
       }
     })

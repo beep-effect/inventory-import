@@ -1,7 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import { assertSuccess } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
-import { constant, identity } from "effect/Function"
+import { constant, dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
@@ -19,7 +19,10 @@ import { fixtureText } from "./fixture-text.ts"
 
 const UnknownJson = S.fromJsonString(S.Unknown)
 
-const apply = (text: string, edits: ReadonlyArray<YamlEdit>) => YamlEdit.applyAll(text, edits)
+const apply: {
+  (edits: ReadonlyArray<YamlEdit>): (text: string) => string
+  (text: string, edits: ReadonlyArray<YamlEdit>): string
+} = dual(2, (text: string, edits: ReadonlyArray<YamlEdit>): string => YamlEdit.applyAll(text, edits))
 
 describe("YamlFormat", () => {
   describe("format", () => {

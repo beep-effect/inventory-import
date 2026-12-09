@@ -1,7 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import { assertFailure, assertSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
-import { constant, pipe } from "effect/Function"
+import { constant, dual, pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -38,7 +38,10 @@ function shapeOf(node: unknown): unknown {
 }
 
 describe("explicit keys holding a compact collection", () => {
-  const entry = (key: unknown, value: unknown) => ({ map: [[key, value]] })
+  const entry: {
+    (value: unknown): (key: unknown) => { map: unknown[][] }
+    (key: unknown, value: unknown): { map: unknown[][] }
+  } = dual(2, (key: unknown, value: unknown): { map: unknown[][] } => ({ map: [[key, value]] }))
   const kv = entry("k", "v")
   const cases: ReadonlyArray<readonly [name: string, input: string, expected: unknown]> = [
     ["a compact mapping key in a sequence item", "- ? k: v\n", [entry(kv, null)]],

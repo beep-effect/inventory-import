@@ -39,15 +39,18 @@ type Layout = typeof Layout.Type
 const layouts: Readonly<
   Record<
     Layout,
-    { readonly parentIndentPlusOne: number; readonly wrapInDocument: (value: string, body: string) => string }
+    {
+      readonly parentIndentPlusOne: number
+      readonly wrapInDocument: (parts: { readonly value: string; readonly body: string }) => string
+    }
   >
 > = {
-  map: { parentIndentPlusOne: 1, wrapInDocument: (value, body) => `k: ${value}\n${body}z: 1\n` },
-  "nested-map": { parentIndentPlusOne: 3, wrapInDocument: (value, body) => `p:\n  k: ${value}\n${body}  z: 1\n` },
-  seq: { parentIndentPlusOne: 1, wrapInDocument: (value, body) => `- ${value}\n${body}- w\n` },
-  "compact-map": { parentIndentPlusOne: 3, wrapInDocument: (value, body) => `- k: ${value}\n${body}  z: 1\n` },
-  root: { parentIndentPlusOne: 0, wrapInDocument: (value, body) => `${value}\n${body}` },
-  "flow-seq": { parentIndentPlusOne: 1, wrapInDocument: (value, body) => `[${value}\n${body}, w]\n` }
+  map: { parentIndentPlusOne: 1, wrapInDocument: ({ value, body }) => `k: ${value}\n${body}z: 1\n` },
+  "nested-map": { parentIndentPlusOne: 3, wrapInDocument: ({ value, body }) => `p:\n  k: ${value}\n${body}  z: 1\n` },
+  seq: { parentIndentPlusOne: 1, wrapInDocument: ({ value, body }) => `- ${value}\n${body}- w\n` },
+  "compact-map": { parentIndentPlusOne: 3, wrapInDocument: ({ value, body }) => `- k: ${value}\n${body}  z: 1\n` },
+  root: { parentIndentPlusOne: 0, wrapInDocument: ({ value, body }) => `${value}\n${body}` },
+  "flow-seq": { parentIndentPlusOne: 1, wrapInDocument: ({ value, body }) => `[${value}\n${body}, w]\n` }
 }
 
 const renderLine: {
@@ -68,13 +71,13 @@ const render: {
   (first: ReadonlyArray<string>, lines: ReadonlyArray<ContinuationLine>): (layout: Layout) => string
 } = dual(3, (layout: Layout, first: ReadonlyArray<string>, lines: ReadonlyArray<ContinuationLine>): string => {
   const { parentIndentPlusOne: fewestContinuationSpaces, wrapInDocument } = layouts[layout]
-  return wrapInDocument(
-    A.join(first, ""),
-    A.join(
+  return wrapInDocument({
+    value: A.join(first, ""),
+    body: A.join(
       A.map(lines, (line) => renderLine(fewestContinuationSpaces, line)),
       ""
     )
-  )
+  })
 })
 
 describe("plain-scalar continuation lines", () => {

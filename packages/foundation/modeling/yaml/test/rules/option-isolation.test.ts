@@ -8,7 +8,10 @@ import { YamlRule } from "@beep/yaml/YamlLintRule"
 
 import { builtin } from "./harness.ts"
 
-const checkWithUndecodedOptions = (id: string, text: string, options: unknown) => {
+const checkWithUndecodedOptions: {
+  (text: string, options: unknown): (id: string) => YamlLintDiagnostic[]
+  (id: string, text: string, options: unknown): YamlLintDiagnostic[]
+} = dual(3, (id: string, text: string, options: unknown): YamlLintDiagnostic[] => {
   const rule = builtin(id)
   return A.filter(
     YamlLint.run(
@@ -25,7 +28,7 @@ const checkWithUndecodedOptions = (id: string, text: string, options: unknown) =
     ),
     (d) => d.rule === id
   )
-}
+})
 
 describe("direct rule option isolation", () => {
   it("empty-lines retains max when maxEnd is fractional", () => {

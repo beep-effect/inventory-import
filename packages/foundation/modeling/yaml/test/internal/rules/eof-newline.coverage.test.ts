@@ -10,7 +10,10 @@ import { YamlScalar } from "@beep/yaml/YamlNode"
 
 import { eofNewline } from "../../../src/internal/rules/eofNewline.ts"
 
-const direct = (text: string, options: unknown, omitLines = false) =>
+const direct: {
+  (options: unknown, omitLines: boolean): (text: string) => ReadonlyArray<YamlLintDiagnostic>
+  (text: string, options: unknown, omitLines: boolean): ReadonlyArray<YamlLintDiagnostic>
+} = dual(3, (text: string, options: unknown, omitLines: boolean): ReadonlyArray<YamlLintDiagnostic> =>
   YamlLint.run(
     text,
     [
@@ -23,6 +26,7 @@ const direct = (text: string, options: unknown, omitLines = false) =>
     ],
     YamlLintConfig.make({ rules: { [eofNewline.id]: "error" } })
   )
+)
 
 it.effect("eof-newline edge cases retain diagnostics and safe fix boundaries", () =>
   Effect.sync(() => {

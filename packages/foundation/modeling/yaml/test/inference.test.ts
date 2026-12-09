@@ -49,7 +49,10 @@ const assertQuoteConflictCandidates: {
 
 describe("inference identity regressions", () => {
   it("NUL-containing rule and dimension tuples retain separate votes and first positions", () => {
-    const vote = (dimension: string, offset: number) =>
+    const vote: {
+      (offset: number): (dimension: string) => StyleVote
+      (dimension: string, offset: number): StyleVote
+    } = dual(2, (dimension: string, offset: number): StyleVote =>
       StyleVote.make({
         dimension,
         value: "double",
@@ -58,6 +61,7 @@ describe("inference identity regressions", () => {
         line: 0,
         character: offset
       })
+    )
     const left = StyleEvidence.fromObservations("a\u0000b", [vote("c", 7), vote("c", 9)])
     const right = StyleEvidence.fromObservations("a", [vote("b\u0000c", 3)])
     const combined = StyleEvidence.combine(left, right)

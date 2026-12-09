@@ -3,6 +3,7 @@ import { assertTrue } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -17,6 +18,7 @@ import {
 import { composeFlowMap, composeFlowSeq } from "../../../src/internal/composer/flow.ts"
 import { createState } from "../../../src/internal/composer/state.ts"
 import { parseCSTAll } from "../../../src/internal/cstParser.ts"
+import { StringifyOptionsInput } from "../../../src/internal/options.ts"
 import type { RawYamlDocument } from "../../../src/internal/rawDocument.ts"
 import { stringifyDocument, stringifyValue } from "../../../src/internal/stringifier.ts"
 import { fcRuns } from "../../support/fcRuns.ts"
@@ -45,15 +47,18 @@ const assertReadmeComments = (document: ComposedDocument) => {
   assertTrue(S.is(YamlMap)(document.contents))
 }
 
-const assertInlineScalarSpan = (document: ComposedDocument, text: string, value: number) => {
+const assertInlineScalarSpan: {
+  (text: string, value: number): (document: ComposedDocument) => void
+  (document: ComposedDocument, text: string, value: number): void
+} = dual(3, (document: ComposedDocument, text: string, value: number): void => {
   const scalar = S.is(YamlMap)(document.contents) ? document.contents.items[0]?.value : null
   expect(scalar?.comment).toBe(" inline")
   if (scalar !== undefined && scalar !== null)
     expect(Str.slice(scalar.offset, scalar.offset + scalar.length)(text)).toBe(`${value}`)
-}
+})
 
 const assertReadmeRoundtrip = (document: ComposedDocument) => {
-  const formatted = stringifyDocument(document)
+  const formatted = stringifyDocument(document, StringifyOptionsInput.make({}))
   const reparsed = composeFirstDocument(formatted)
   expect(reparsed.contents?.toValue()).toEqual(document.contents?.toValue())
   expect(reparsed.commentBefore).toBe(document.commentBefore)
@@ -61,7 +66,7 @@ const assertReadmeRoundtrip = (document: ComposedDocument) => {
   expect(reparsed.contents?.commentBefore).toBe(document.contents?.commentBefore)
   assertTrue(S.is(YamlMap)(reparsed.contents))
   if (S.is(YamlMap)(reparsed.contents)) expect(reparsed.contents.items[0]?.value?.comment).toBe(" inline")
-  expect(stringifyDocument(reparsed)).toBe(formatted)
+  expect(stringifyDocument(reparsed, StringifyOptionsInput.make({}))).toBe(formatted)
 }
 
 describe("document composer property floor", () => {
@@ -71,14 +76,14 @@ describe("document composer property floor", () => {
       [Arbitrary.schema(Sample)],
       ([value]) =>
         Effect.sync(() => {
-          const parsed = parse(stringifyValue(value))
+          const parsed = parse(stringifyValue(value, StringifyOptionsInput.make({})))
           expect(parsed.errors).toEqual([])
           expect(parsed.contents?.toValue()).toEqual(value)
-          const formatted = stringifyDocument(parsed)
+          const formatted = stringifyDocument(parsed, StringifyOptionsInput.make({}))
           const reparsed = parse(formatted)
           expect(reparsed.errors).toEqual([])
           expect(reparsed.contents?.toValue()).toEqual(parsed.contents?.toValue())
-          expect(stringifyDocument(reparsed)).toBe(formatted)
+          expect(stringifyDocument(reparsed, StringifyOptionsInput.make({}))).toBe(formatted)
         }),
       runs
     )
@@ -90,14 +95,17 @@ describe("document composer property floor", () => {
     ([values]) =>
       Effect.sync(() => {
         const text = A.join(
-          A.map(values, (value) => `# header\n---\n${stringifyValue(value)}...\n# tail\n`),
+          A.map(
+            values,
+            (value) => `# header\n---\n${stringifyValue(value, StringifyOptionsInput.make({}))}...\n# tail\n`
+          ),
           ""
         )
         const parsed = composeAllDocuments(text)
         expect(parsed.streamErrors).toEqual([])
         expect(A.map(parsed.documents, (document) => document.contents?.toValue())).toEqual(values)
         const formatted = A.join(
-          A.map(parsed.documents, (document) => stringifyDocument(document)),
+          A.map(parsed.documents, (document) => stringifyDocument(document, StringifyOptionsInput.make({}))),
           ""
         )
         const reparsed = composeAllDocuments(formatted)
@@ -108,7 +116,7 @@ describe("document composer property floor", () => {
         )
         expect(
           A.join(
-            A.map(reparsed.documents, (document) => stringifyDocument(document)),
+            A.map(reparsed.documents, (document) => stringifyDocument(document, StringifyOptionsInput.make({}))),
             ""
           )
         ).toBe(formatted)

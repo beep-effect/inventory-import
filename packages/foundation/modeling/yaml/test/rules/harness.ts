@@ -51,13 +51,24 @@ export function builtin(id: string): YamlRule {
   )
 }
 
-const configFor = (rule: YamlRule, setting?: YamlLintRuleSetting): YamlLintConfig =>
+const configFor: {
+  (fixture: RuleFixture): (rule: YamlRule) => YamlLintConfig
+  (rule: YamlRule, fixture: RuleFixture): YamlLintConfig
+} = dual(2, (rule: YamlRule, fixture: RuleFixture): YamlLintConfig =>
   rule.id === "parse-validity"
     ? YamlLintConfig.make({ rules: {} })
-    : YamlLintConfig.make({ rules: { [rule.id]: setting ?? "error" } })
+    : O.match(O.fromUndefinedOr(fixture.setting), {
+        onNone: () => YamlLintConfig.make({ rules: { [rule.id]: "error" } }),
+        onSome: (setting: YamlLintRuleSetting) => YamlLintConfig.make({ rules: { [rule.id]: setting } })
+      })
+)
 
-const ruleFindings = (rule: YamlRule, fixture: RuleFixture, impl: YamlRule = rule): ReadonlyArray<YamlLintDiagnostic> =>
-  A.filter(YamlLint.run(fixture.input, [impl], configFor(rule, fixture.setting)), (d) => d.rule === rule.id)
+const ruleFindings: {
+  (fixture: RuleFixture, impl: YamlRule): (rule: YamlRule) => ReadonlyArray<YamlLintDiagnostic>
+  (rule: YamlRule, fixture: RuleFixture, impl: YamlRule): ReadonlyArray<YamlLintDiagnostic>
+} = dual(3, (rule: YamlRule, fixture: RuleFixture, impl: YamlRule): ReadonlyArray<YamlLintDiagnostic> =>
+  A.filter(YamlLint.run(fixture.input, [impl], configFor(rule, fixture)), (d) => d.rule === rule.id)
+)
 
 /** Register the uniform fixture suite (and mutation proofs) for one rule. */
 export const testRule: {
@@ -87,7 +98,7 @@ export const testRule: {
             )}`
           )
         }
-        const diagnostics = ruleFindings(rule, fixture)
+        const diagnostics = ruleFindings(rule, fixture, rule)
         assert.strictEqual(
           diagnostics.length,
           fixture.expected.length,
@@ -120,7 +131,7 @@ export const testRule: {
           )
         })
         if (fixture.fixed !== undefined) {
-          const result = YamlLint.fix(fixture.input, [rule], configFor(rule, fixture.setting))
+          const result = YamlLint.fix(fixture.input, [rule], configFor(rule, fixture))
           assertSuccess(result, fixture.fixed)
           if (Result.isSuccess(result)) {
             assert.strictEqual(result.success, fixture.fixed)
@@ -151,7 +162,7 @@ export const testRule: {
           )
         })
         const discriminates = A.some(fixing, (fixture) => {
-          const result = YamlLint.fix(fixture.input, [unfixing], configFor(rule, fixture.setting))
+          const result = YamlLint.fix(fixture.input, [unfixing], configFor(rule, fixture))
           return Result.isSuccess(result) && result.success !== fixture.fixed
         })
         assert.isTrue(discriminates, "stripping fixes must change some fixture's fixed output")
@@ -184,8 +195,12 @@ export interface InferenceFixture {
 
 const emptyBase = YamlLintConfig.make({ rules: {} })
 
-const evidenceFor = (impl: YamlRule, inputs: ReadonlyArray<string>): StyleEvidence =>
+const evidenceFor: {
+  (inputs: ReadonlyArray<string>): (impl: YamlRule) => StyleEvidence
+  (impl: YamlRule, inputs: ReadonlyArray<string>): StyleEvidence
+} = dual(2, (impl: YamlRule, inputs: ReadonlyArray<string>): StyleEvidence =>
   A.reduce(inputs, StyleEvidence.empty, (acc, input) => StyleEvidence.combine(acc, YamlLint.observe(input, [impl])))
+)
 
 type StrictResolution = Result.Result<YamlLintConfig, YamlStyleConflictError>
 type ConflictExpectation = Extract<InferenceExpectation, { readonly kind: "conflict" }>

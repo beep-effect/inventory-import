@@ -60,7 +60,7 @@ describe('quoteStyle "auto"', () => {
         const value = A.join(chars, "")
         if (startsWithDocumentMarker(value)) return
         const document = { k: value, l: [value] }
-        const emitted = yield* Yaml.stringify(document, autoInOracleSequenceLayout)
+        const emitted = yield* Yaml.stringifyWith(document, autoInOracleSequenceLayout)
         strictEqual(
           emitted,
           stringify(document, { lineWidth: 0 }),
@@ -79,7 +79,7 @@ describe('quoteStyle "auto"', () => {
         const key = A.join(chars, "")
         if (startsWithDocumentMarker(key)) return
         const document = { [key]: 1 }
-        const stringify1 = yield* Yaml.stringify(document, autoInOracleSequenceLayout)
+        const stringify1 = yield* Yaml.stringifyWith(document, autoInOracleSequenceLayout)
         strictEqual(stringify1, stringify(document, { lineWidth: 0 }))
       }),
     runs

@@ -8,7 +8,10 @@ import { YamlRule } from "@beep/yaml/YamlLintRule"
 
 import { commentsSpacing } from "../../../src/internal/rules/commentsSpacing.ts"
 
-const direct = (text: string, options: unknown, omitLines = false) =>
+const direct: {
+  (options: unknown, omitLines: boolean): (text: string) => ReadonlyArray<YamlLintDiagnostic>
+  (text: string, options: unknown, omitLines: boolean): ReadonlyArray<YamlLintDiagnostic>
+} = dual(3, (text: string, options: unknown, omitLines: boolean): ReadonlyArray<YamlLintDiagnostic> =>
   YamlLint.run(
     text,
     [
@@ -21,10 +24,11 @@ const direct = (text: string, options: unknown, omitLines = false) =>
     ],
     YamlLintConfig.make({ rules: { [commentsSpacing.id]: "error" } })
   )
+)
 
 it.effect("comments-spacing edge cases retain diagnostics and safe fix boundaries", () =>
   Effect.sync(() => {
     assert.deepStrictEqual(YamlLint.observe("#!/bin/yaml\n#\na: 1\n", [commentsSpacing]).votes, [])
-    assert.deepStrictEqual(direct("#\n", null), [])
+    assert.deepStrictEqual(direct("#\n", null, false), [])
   })
 )

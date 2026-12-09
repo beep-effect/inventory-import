@@ -247,7 +247,10 @@ describe("YamlLint.fix", () => {
   })
 
   it("drops the later of two zero-length fixes at the same offset (deterministic)", () => {
-    const insertRule = (id: string, content: string): YamlRule =>
+    const insertRule: {
+      (content: string): (id: string) => YamlRule
+      (id: string, content: string): YamlRule
+    } = dual(2, (id: string, content: string): YamlRule =>
       YamlRule.make({
         id,
         check: dual(2, (ctx: LintContext, _options: unknown): Iterable<YamlLintDiagnostic> => [
@@ -263,6 +266,7 @@ describe("YamlLint.fix", () => {
           })
         ])
       })
+    )
     const result = YamlLint.fix(
       "a: 1\n",
       [insertRule("insert-a", "# A\n"), insertRule("insert-b", "# B\n")],

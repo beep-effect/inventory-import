@@ -295,7 +295,7 @@ export class YamlDocument extends S.Class<YamlDocument, { readonly brand: unique
    * document/node path threads `lineWidth` into its render context but
    * never reads it, so long scalars are emitted unfolded regardless of the
    * option. Callers that need folding should render the plain value
-   * instead — `Yaml.stringify(doc.toValue(), options)` — at the cost of
+   * instead — `Yaml.stringifyWith(doc.toValue(), options)` — at the cost of
    * the document-level framing and styles this path preserves.
    *
    * **Example** (Render document framing as YAML)

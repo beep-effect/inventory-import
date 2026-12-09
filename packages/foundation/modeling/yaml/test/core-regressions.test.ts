@@ -92,7 +92,7 @@ describe("g1 core regressions", () => {
   it("replaces only comment spans and preserves CRLF offsets", () => {
     const source = "a: | # header\r\n  # literal\r\nb: bob's # end\r\n"
     const expected = "a: |         \r\n  # literal\r\nb: bob's      \r\n"
-    const stripped = Yaml.stripComments(source, " ")
+    const stripped = Yaml.stripCommentsWith(source, " ")
     assert.strictEqual(stripped, expected)
     assert.strictEqual(stripped.length, source.length)
   })

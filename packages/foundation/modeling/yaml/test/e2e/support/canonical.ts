@@ -100,9 +100,15 @@ const foldedTrailingBlanksDrop: SingleDocRule = ({ output, root, source }) =>
     ? Str.slice(4)(output)
     : undefined
 
-type ScalarRootRule = (root: YamlScalar, output: string, firstAfter: string) => string | undefined
+interface ScalarRoot {
+  readonly root: YamlScalar
+  readonly output: string
+  readonly firstAfter: string
+}
 
-const tabbedBlockScalarToDoubleQuoted: ScalarRootRule = (root, _output, firstAfter) =>
+type ScalarRootRule = (scalar: ScalarRoot) => string | undefined
+
+const tabbedBlockScalarToDoubleQuoted: ScalarRootRule = ({ root, firstAfter }) =>
   (firstAfter === "|" || firstAfter === ">") &&
   typeof root.value === "string" &&
   /\n\t/.test(root.value) &&
@@ -110,7 +116,7 @@ const tabbedBlockScalarToDoubleQuoted: ScalarRootRule = (root, _output, firstAft
     ? `${renderSingleLineDoubleQuoted(root.value)}\n`
     : undefined
 
-const singleQuotedDashesDrop: ScalarRootRule = (root, output, firstAfter) =>
+const singleQuotedDashesDrop: ScalarRootRule = ({ root, output, firstAfter }) =>
   firstAfter === "'" &&
   typeof root.value === "string" &&
   !Str.includes("\n")(root.value) &&
@@ -118,7 +124,7 @@ const singleQuotedDashesDrop: ScalarRootRule = (root, output, firstAfter) =>
     ? Str.slice(4)(output)
     : undefined
 
-const plainSafeDoubleQuotedUnquote: ScalarRootRule = (root, output) =>
+const plainSafeDoubleQuotedUnquote: ScalarRootRule = ({ root, output }) =>
   root.style === "double-quoted" &&
   root.sourceMultiline === true &&
   typeof root.value === "string" &&
@@ -127,7 +133,7 @@ const plainSafeDoubleQuotedUnquote: ScalarRootRule = (root, output) =>
     ? `--- ${root.value}${Str.endsWith("\n")(output) ? "\n" : ""}`
     : undefined
 
-const multiLineQuotedDrop: ScalarRootRule = (root, output, firstAfter) =>
+const multiLineQuotedDrop: ScalarRootRule = ({ root, output, firstAfter }) =>
   typeof root.value === "string" && Str.includes("\n")(root.value) && (firstAfter === "'" || firstAfter === '"')
     ? Str.slice(4)(output)
     : undefined
@@ -144,7 +150,7 @@ const scalarRootCanonical: SingleDocRule = ({ output, root }) => {
   if (!isYamlScalar(root) || !Str.startsWith("--- ")(output)) return undefined
   const firstAfter = output[4] ?? ""
   for (const rule of SCALAR_ROOT_RULES) {
-    const rewritten = rule(root, output, firstAfter)
+    const rewritten = rule({ root, output, firstAfter })
     if (rewritten !== undefined) return rewritten
   }
   return undefined
