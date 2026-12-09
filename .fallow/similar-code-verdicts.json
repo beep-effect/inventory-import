@@ -245,6 +245,15 @@
       "rationale": "idiomsCode isGuards matches any `x.guards` member, while orDieCode isOrDie matches `Effect.orDie`-family members only."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:042d65492157122d4a6b27459e8b3e7cdcf793fc5ceca9ebb112a1e88c5ff67a",
+      "review_key": "similar-code:review:v1:7b99f122681b22ed60ae256b2303bf8c67c9d59387fc464111b7892f19d59035",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "namedStructs finds Struct declarators; helpersNotDual finds helpers that are not dual. Unrelated."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:043f0b495a87ad4197f06af7b194d597cf16fa9f839c741d55c6c4f4dc39d8f4",
       "review_key": "similar-code:review:v1:7ed723439b9d0b75d4ce86a78efa0da1ab95ea594328bf3c1968a43dd200bc40",
       "candidate_worthy": true,
@@ -956,6 +965,15 @@
       "rationale": "valueOf turns a drawn document into a plain JS value (odd values become undefined, NaN, Infinity); listsAsObjects rewrites lists as index-keyed objects and stays a Drawn. Different results."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:0fa673f4483f30833161ce041658f13a662754fe180b58e186c8fdf6475c994b",
+      "review_key": "similar-code:review:v1:ba21cc91c11fbe9d40b314653b91e8c9c30f43984c451548594a8e7004c27146",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "selfLink and unexportedLink are two rules of the public-surface law with different conditions."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:0fb5539d5e5e4adefcbbb8178aedfc9ccfdce7df22fe8a4f27bba953b6d62cd6",
       "review_key": "similar-code:review:v1:f6485fc7d57653d8b075731875d1813b3c30e75ca9c926cf4bc6a01de212306b",
       "candidate_worthy": true,
@@ -1316,6 +1334,15 @@
       "rationale": "AttachmentActions (attachment.tsx) renders `attachment-actions` as <div> with \"relative z-20 flex shrink-0\"; AttachmentGroup (attachment.tsx) renders `attachment-group` as <div> with \"flex min-w-0 scroll-fade-x snap-x\". Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:16c5a14501c0a73b78a8c59864765eeb06f3e534fc02da97c73bdaeaa3acd9a3",
+      "review_key": "similar-code:review:v1:391a657c49a2bc8fa563dfd4607ad868a0a4793352038aa00ab88e5b09928dc6",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "barrelLink and unexportedLink are two rules of the public-surface law with different conditions."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:171f7c16a5bb6ed7bd9a42cdbb279f7d9d8436b9842fd33030477e237d42169a",
       "review_key": "similar-code:review:v1:6a3a60366036ff44a43a2f009541da021e3654adb75fbeeb4d3a69a88839ec1f",
       "candidate_worthy": true,
@@ -1478,6 +1505,15 @@
       "rationale": "AlertDialogHeader (alert-dialog.tsx) renders `alert-dialog-header` as <div> with \"grid grid-rows-[auto_1fr] place-items-center gap-1.5\"; PopoverHeader (popover.tsx) renders `popover-header` as <div> with \"flex flex-col gap-1 text-sm\". The same Header part in two vendored components with different primitives or classes, kept as shadcn ships them."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:197c57bbea30057db5c55b4f9051a77d0ea7b23c38ad83ad4e94b9e9708ba73b",
+      "review_key": "similar-code:review:v1:4434efbddaa32a61b24efc24960b20266a27106940f77e2b0350d481dfc7bb1e",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "chainLink steps one link; expectedSubject finds the expectTypeOf subject of a matcher call. Different questions."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:197ebc116a53f32bb9e3d75d2e516997254c3ed94dcfaf4bb9b6e846e9329b82",
       "review_key": "similar-code:review:v1:f43d230df55cfe13febc575642a340a47f17d8a81a02e6cce3060916f5d19fc6",
       "candidate_worthy": true,
@@ -1629,6 +1665,15 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "ItemTitle (item.tsx) renders `item-title` as <div> with \"flex w-fit items-center gap-2\"; ItemActions (item.tsx) renders `item-actions` as <div> with \"flex items-center gap-2\". Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:1b26b8627cef6c5c77de47d0b5448cabe93d0f68ccaac4a80087baad5a0e1b8c",
+      "review_key": "similar-code:review:v1:e50888366ed8926e233c1ba50c896aa6c4b9d248e5e1b47dfe40fd8c51d7026c",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "calleeName returns a string, empty by default, and accepts computed members; calledName returns an option and refuses computed members. Not equivalent."
     },
     {
       "candidate_id": "similar-code:candidate:v1:1b2ad6f73d6cee84da32d7266815693508f49faeb45aed47ca35c5647c61f106",
@@ -1784,6 +1829,15 @@
       "rationale": "DataTableHeader (vendored data-table.tsx) renders a semantic TableHeader with optional sticky style; DataGridHeaderImpl (vendored data-grid.tsx) renders role=rowgroup divs with a virtualized column window. Each registry's header, vendored."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:1d58d5841d59796946157aa3ec7a3fc54f0328883c64612e55824344c8eaed8c",
+      "review_key": "similar-code:review:v1:263f4e414587c845a2c6903ae1406260efa35f42322a2ab3f35e00a5e2c96f55",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "plainHelpersNotDual and helpersNotDual are distinct passes of the dual law: plain declarations left over versus services, subjects and declarators."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:1d73a425f0befee4058e1170546aa0c137ab3cbc158cf922465f3f50740433ec",
       "review_key": "similar-code:review:v1:9d502864aa354054cd06e7c4b458170a28a2ceb0b1cd531c05e876573d651c25",
       "candidate_worthy": true,
@@ -1899,6 +1953,15 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "Import.NothingReopensOrConfirmsWhileItemsAreTakenBack requires tookBackAt === walkedAt before a reopen or confirm; Import.TheRestNameEveryChangeToo requires take-back, reopen and remove commands to have seen the import's last change. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:1e4446f83261462f263884a638711af5c5a8d4f04477f91a938b08457210f7b7",
+      "review_key": "similar-code:review:v1:3d2cc2bf4a9b4b8d79bdbc6c04f726f7174fe0621efe523a1de285b5eff437a8",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "isPipeCall asks whether a call is any pipe; pipesIn asks whether a node is piped as a later argument of one. Different questions, different syntax readers."
     },
     {
       "candidate_id": "similar-code:candidate:v1:1e5142d044cf0f8fb608d625a9fc49fbfdb4f8d33a6fce2a06c6a5fce3c64a3b",
@@ -2423,6 +2486,24 @@
       "rationale": "sectionAt reads one standard section's body and its heading problems; descriptionSpacing is a parse step that checks blank-line spacing and stray prose between sections."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:25c977b05d2e3e5bd20f52b774b54660fdf71ebec236032c476a2955265c9812",
+      "review_key": "similar-code:review:v1:30aae6143917c51fb4d4f7c57d192916488f0bb721680c7d4fc473c78ce7f2eb",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "staticFunction reads a class's static member; memberFunction reads an object or class member that is not an accessor. Different member kinds."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:25cf8906ad47bb0a8629563b2a37f62063cbc3dd0092317b9f8e09c443dc961a",
+      "review_key": "similar-code:review:v1:631586efd75c7c21fc68c76b21cf518c9b9cc39a5a4b75d8bcfd3b2552988711",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "The identity chainRoot returns object and property via memberNames; the shapes chainRoot returns module and member and unwraps type wrappers. Different laws' readers."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:25ee56208f4d20db50f3ab393ac4e9e18c3d70f5005687dafd97fd01cfcc192a",
       "review_key": "similar-code:review:v1:3e9fc15bbc216211e61e7e7f8c01693d10228903a7ffa472740764f1e1ccacba",
       "candidate_worthy": true,
@@ -2682,6 +2763,15 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "DecidingGroup.AGroupIsOneChange implies changes rise by one only when the import is open before and after (vacuously true when closed); Import.OnlyAConfirmWithItemsWrittenIsTakenBack requires writtenAt === confirmedAt before a TakeBackImport. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:29189eb1b84a505229593a90366c56d7dcd1c099197466e2c8866c74e53d9909",
+      "review_key": "similar-code:review:v1:01f7c839bec2b92cf9b2bfa220a01f4958c06676598f77b49a7ad98f00d3dcaa",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "sameArrays and sameObjects are the array and object cases of one structural comparison."
     },
     {
       "candidate_id": "similar-code:candidate:v1:2938741c3089fd98f43213b678b2b34edfc64a1f0060447f8b57570314bf2be3",
@@ -3024,6 +3114,15 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "workerFailed maps any Worker failure to StorageUnavailable; d1Failed (ConfirmPlanSweep) maps a StorageUnavailable to SweepStepFailed with a retry message. Opposite directions and different errors."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:2d7bbc1a1831c17778a56722f7a7ba75f54c6e8a6a3dee30e03f213a2cb9ae9a",
+      "review_key": "similar-code:review:v1:52d2f73a1e7f2ce074a2a4c1520f416b268e271cff83301d19aca04dd911849c",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "namedStructs finds Struct declarators; plainHelpersNotDual finds functions that take two values. Unrelated rules."
     },
     {
       "candidate_id": "similar-code:candidate:v1:2d81601b625705dfaa04797bc44c8cefa89d527357cc9c6c7317762fa4ff3814",
@@ -3521,6 +3620,15 @@
       "rationale": "apps support/view viewRequest returns an encoded one-column request; Endpoints.test wideRequest makes a ViewRequest payload over wideColumns."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:35054b7ccae7f0e5125593ea29128398d2058c6fb7ed27253eb9c9064ff744ba",
+      "review_key": "similar-code:review:v1:55121a01f96eae7a08a448c1e240e21da41c5b67e70cc91870509755a20fc71c",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "onIdentity asks whether a member is on $I; calls asks whether a callee is a given name or property. Different questions."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:352c0bfce8b4ddf30b43c8f96a3f8121c535bad462dd5af0ac5f7f154d486598",
       "review_key": "similar-code:review:v1:20180e502d46a16819ab0765fc51be2d4cfce35ad0db2155c7d01986ebf31b56",
       "candidate_worthy": true,
@@ -3800,6 +3908,15 @@
       "rationale": "rawLines splits a JSDoc block into lines with their source ranges; docGotchas uses rawLines to find the Gotchas section's range. Callee and caller."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:3a3a0eaef801656c66dac497876bbe659ea41cd921bbdfd32548770c15c8bb92",
+      "review_key": "similar-code:review:v1:d83474a32dbdb8b8756886d893613db303ed080155d6c58a863b480babad29c0",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "argumentStep and climbOptional are two steps of the same climb in the defaults law, one for arguments and one for the parent kind."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:3a414e11a2284f736e7b0f29957d6fc4d4f8e4aede021940c8d47f6199022dbe",
       "review_key": "similar-code:review:v1:c2c49aea50e2f826e2f78df1e625d519f78eb63a1581731fcc3d158c78abe76d",
       "candidate_worthy": false,
@@ -3861,6 +3978,15 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "HoverCardTrigger (hover-card.tsx) renders `hover-card-trigger` as <HoverCardPrimitive.Trigger>; HoverCard (hover-card.tsx) renders `hover-card` as <HoverCardPrimitive.Root>. Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:3b58e8f92624ad94a7f944a4b361c75020cf4802aa7a3a99885ca1dca35f5456",
+      "review_key": "similar-code:review:v1:00e83e412eb2b78b667eb498e3df5bf773e52362dcaf31c38c18186b21ee6679",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "reexportedLink and unexportedLink are two rules of the public-surface law with different conditions."
     },
     {
       "candidate_id": "similar-code:candidate:v1:3b5ceb81fd9742f918b4db0c22e8f15cc459f12db18e336fff8c756dac1a2c9d",
@@ -4205,6 +4331,15 @@
       "rationale": "savedSentence says old to new; cannotUndoSentence says the value cannot be held and cannot be undone. Different sentences."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:41e6f6908641d75cf2c5de23f03000d85a47fc717cdcaf4caabad7214aae0dd4",
+      "review_key": "similar-code:review:v1:0b249bc33b87c70fb46f2d1019a803e1fa8cbaf50bb5fe27b4da05a5b363fe91",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "appliedSlot reads a named application's first argument; composerSlot reads a  verb's name and record arguments by verb. Different slots of the identity law."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:4217801e84954679b6c054893cde6d46f472f5c4f10cacdfa375a2bab9785471",
       "review_key": "similar-code:review:v1:716b93b25174800a6c96c3ac729e95bac861d5526e88d5ca07c7e20390ef35b3",
       "candidate_worthy": true,
@@ -4302,6 +4437,15 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "traceText (observability Logging) renders the parent span as 'trace_id=.. span_id=..' text; referenceOf (web Failures layer) decodes only the trace id into a TraceId reference for the person. Different outputs from the same fiber context."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:439fccc40cba02d9a77b746d443e36c9ea3519b20177a599ddc65efad2f6465b",
+      "review_key": "similar-code:review:v1:27a33f3df268403f24b486a179fb82c6790483ba1951c2a33c54fd2ace716201",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "isSteadyValue is a literal, undefined or this; isMissing is undefined or the literal null. Different sets for different laws."
     },
     {
       "candidate_id": "similar-code:candidate:v1:440c1769810b9b6fc981fb3fb863a72172b56641c98ad1ff032526e4f6dcbdf1",
@@ -4754,6 +4898,15 @@
       "rationale": "Import.ASuggestionWritesNothing requires RecordSuggestion to leave an open import's matching and changes as they were; Import.NothingIsWrittenBeforeConfirm requires the Imported status to be reached only by ConfirmImport. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:4b3c6ffcdcba6a67fea35ff387403ae990906d6cb0e37402e794d21e574f6951",
+      "review_key": "similar-code:review:v1:b793dbc1a3063be5d6ea129c299bb32c8773a312c6e55bd91b423400a08aa0be",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "fixIdentity rewrites a file's declarations; fixComposerFile rewrites the composer file itself. Different fixes."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:4b8bceeb03505d7ee70b67862fe02e745e958d498d13cedd4124961049c14016",
       "review_key": "similar-code:review:v1:f366fd44101bc64ced60decfe02d93436ed5404fd8b7b6855fcb5bfc60587355",
       "candidate_worthy": true,
@@ -4943,6 +5096,15 @@
       "rationale": "refusedOf makes a SignInRefused for the sign-in form; refusedAs makes a SessionRefused for the session. Different error types for different callers."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:4ee6888d332d02c0d7da1700ddc17ab1901c6e5777dfbacabed91e9ee1e86cdf",
+      "review_key": "similar-code:review:v1:3aa3801646b8b3b078fc097b4dbe8936ebed596d7166a8dbbb481c4d19547386",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "chainLink steps one link of a chain; chainRoot returns the root's names. Different results."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:4efc2cab56b37a16e49921111ac13c7b6a5d32cd3de191bfd2f55711be472481",
       "review_key": "similar-code:review:v1:118af92c38cc39618b71c7fe66873863fbbe8cc13b741164c413c0246c0345e6",
       "candidate_worthy": false,
@@ -5105,6 +5267,15 @@
       "rationale": "historySummary groups ended runs by subject and label and reports wall, CPU and memory spreads of passed runs; reasonLines counts why CPU or memory was not measured. Different summaries of the same runs."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:529a33cd8fcb92900276656fcd5cb31763a452d7c67d4936a31f1d1bbcc4cc61",
+      "review_key": "similar-code:review:v1:bf431225381ff9b8aa9a93ba9212be17f45a186024ec769b94d2a30f94fcee2b",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "fileBreaks gathers one file's breaks; judgePackage gathers a package's key, folder and file breaks. Caller and callee."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:52a69d0ec5130ce718cbc55adfc92787cc91f18edca3cf0459f591199fdb53cc",
       "review_key": "similar-code:review:v1:2e1fabb8a7425ad90222ee52d887501842888bb7e6f9eb2bf83ec8b5987ac12a",
       "candidate_worthy": true,
@@ -5157,6 +5328,15 @@
       "refactor_safe": false,
       "outcome": "intentional-duplication",
       "rationale": "Collapsible (collapsible.tsx) renders `collapsible` as <CollapsiblePrimitive.Root>; Accordion (accordion.tsx) renders `accordion` as <AccordionPrimitive.Root>. The same Root wrapper over two different primitives (CollapsiblePrimitive.Root, AccordionPrimitive.Root), kept as shadcn ships them."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:53759f862b8b70276521f788f0f8475bce16f8b21613ac3330a4321b02e87421",
+      "review_key": "similar-code:review:v1:871c281f22ed831463b364cd5f5622a9f1ebd98bd3f0db3f1dbea4e3a695c9f1",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "oldCallSlot reads an old composer's call; composerSlot reads a $I verb's slots. Different naming forms."
     },
     {
       "candidate_id": "similar-code:candidate:v1:537763dbb6c21df966b8950dbc542697593775c09fb2cc7d3eea5bb63d1ea171",
@@ -5267,6 +5447,15 @@
       "rationale": "SidebarFooter (sidebar.tsx) renders `sidebar-footer` as <div> with \"flex flex-col gap-2 p-2\"; SidebarGroup (sidebar.tsx) renders `sidebar-group` as <div> with \"relative flex w-full min-w-0\". Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:556a1de0a57d69f43165224a1d31e87dbafbcc67e66e60ff29174a8aba2af4a5",
+      "review_key": "similar-code:review:v1:79506c7d33b6a7a913995014762884af5ae2ae6a1f03de94e830ebece48e0e80",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "chainLink steps one link; the shapes chainRoot returns a module and member. Different results."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:556dd6deafaa36b2e38f3c407806093640ee4b4ddfdd02bc78e3b8ef3e161295",
       "review_key": "similar-code:review:v1:2d858d438c6609a769299029ca96063b9a1319d005562849f6985dd29b94c864",
       "candidate_worthy": true,
@@ -5328,6 +5517,15 @@
       "refactor_safe": false,
       "outcome": "intentional-duplication",
       "rationale": "MessageHeader (message.tsx) renders `message-header` as <div> with \"flex max-w-full min-w-0 items-center\"; PopoverHeader (popover.tsx) renders `popover-header` as <div> with \"flex flex-col gap-1 text-sm\". The same Header part in two vendored components with different primitives or classes, kept as shadcn ships them."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:565f3d0ed767c6d58193817655b6dd25dff0252ebe35293d057e6fad3236c431",
+      "review_key": "similar-code:review:v1:161bc61acf96d40bc0bae61c44b25b7596f35b670d244935f1cf7d647651d5d8",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "calleeName takes a call and reads any member's property; calledName takes a callee and refuses computed members. Not equivalent."
     },
     {
       "candidate_id": "similar-code:candidate:v1:56651c0e44c6a931e8fb0f8bcac5e83b5fc61af41839c201ca16239fd894d901",
@@ -5400,6 +5598,15 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "uncheckedCode readUnchecked and literalCaseCode readLiteralCase are two laws' readers over the shared lawReadOf; one finds disableChecks outside a decode, the other literal members that are not PascalCase."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:57b1ebd05bd339790c202f608df0410a59c808747ba41fe60bb18135e8bb4dc4",
+      "review_key": "similar-code:review:v1:13414b057851edda496affbec738fa968b56a060599e402eb997f7c13a1b4413",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "schemaCall decides whether a callee keeps a schema; isDecodeCall finds S.decode or SchemaTransformation calls. Different laws and questions."
     },
     {
       "candidate_id": "similar-code:candidate:v1:57f79656c47f2d044426f4d15ba48a9e1fa1d014891a7af1cf5195e6813bc3d2",
@@ -5654,6 +5861,15 @@
       "rationale": "recorder (web modelTrace test) records name, kind, span and parent ids of native spans; recordingTracer (server support) keeps the NativeSpan objects, calls onStart and offers a Tracer layer. Different records."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:5d8905c1c11abf706a526af17faa14dc5da1a92ccb3fb81ce4fee649f7f75d4c",
+      "review_key": "similar-code:review:v1:f6083c3356c6dbbdacfa9cf71b3bc3bcd7c2321cdc987c6f086be61eb723c7cb",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "plainHelpersNotDual and htmlViewHelperOffsets are distinct passes of the dual law."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:5d9108517697bd94f7d8179e8fe5512efe268dc80c9fdda334c75f0d549c2fa2",
       "review_key": "similar-code:review:v1:ba23a3ff12060d10e7ee6d703c468966efaa5430be08ed2c22c33373139a579d",
       "candidate_worthy": true,
@@ -5859,6 +6075,15 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "Group.AGroupNeverChangesImportOrOrganization compares a Group's importId and organizationId across two touched GroupStates; Import.AnImportNeverChangesOrganization compares an import's organizationId across two staged ImportStates. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:61519f799e0b58de3d9d7e56ee0e3dc543165843593ddfbaa89e694a7372e331",
+      "review_key": "similar-code:review:v1:781fccd6aa9e7d126b172bd05f2693a046a0f999bfddf31de5b6ac0d808f2de6",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "generatorsNotDual and helpersNotDual are distinct passes of the dual law over generators and plain helpers."
     },
     {
       "candidate_id": "similar-code:candidate:v1:615423c60286f8846e49fbd1fba5df87f622d6c64db3c3cbc3b1d4f8cac2c18e",
@@ -6138,6 +6363,15 @@
       "refactor_safe": false,
       "outcome": "intentional-duplication",
       "rationale": "DropdownMenuSeparator (dropdown-menu.tsx) renders `dropdown-menu-separator` as <DropdownMenuPrimitive.Separator> with \"-mx-1 my-1 h-px bg-border\"; CommandSeparator (command.tsx) renders `command-separator` as <CommandPrimitive.Separator> with \"-mx-1 h-px bg-border\". The same Separator part in two vendored components with different primitives or classes, kept as shadcn ships them."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:66ac5ade1cba4fcb5312ea623dd8256c6c76120d60cedd5f44d4d533d5a3c945",
+      "review_key": "similar-code:review:v1:2ca07a56670a25c202bd8ea762a21fdacd4aa1712afcc2f61a9f278ebc0d8e08",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "generatorsNotDual counts Effect.fn generators with two or more values; plainHelpersNotDual counts plain functions the two earlier lists did not. Separate rules of the dual law."
     },
     {
       "candidate_id": "similar-code:candidate:v1:66cc3f6c4e581ae7052976f79abd4e43366949695fc41d823d7f0cb8aa7a0f68",
@@ -6444,6 +6678,15 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "Import.OnlyAnImportWithAConfirmStandingIsTakenBack requires standing >= 1 before a TakeBackImport; DecidingGroup.AGroupIsOneChange implies changes rise by one only when the import is open before and after (vacuously true when closed). Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:6b556c38d5ec132d78c10c4ed24815e21e37eb4a00b542daab2f19c6c6462bb5",
+      "review_key": "similar-code:review:v1:22d3c3eb04aedc7d7e8e58f193de4356666491d4be5bab2139b62676ee7e65c6",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "unnamedComponent finds an unnamed default-exported component that draws JSX; declarationOf returns a statement's declaration. Different questions."
     },
     {
       "candidate_id": "similar-code:candidate:v1:6b5622e3c6ad0e1c600a02e9e23c7e30c57e33418726ec5a83c47aeb47524e35",
@@ -6914,6 +7157,15 @@
       "rationale": "createDataTableFilteredRowModel (vendored data-table-filters.ts) memoizes on filters and join operator with page-index reset; createDataGridFilteredRowModel (vendored data-grid-row-models.ts) wraps TanStack's filtered model and skips it while no filter is set. Two registries' row models."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:75cb6c2ee66814eda94c71d8564da429dd1de74e60c05d170fe2e063a98758fe",
+      "review_key": "similar-code:review:v1:b87f39ebd00ad930b9d72d5f6550bc4cffb9dde1d5cf09dcc0a7a954e5500152",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "chainRoot returns object and property for the identity law; memberRoot returns module and member for the shapes law and recurses through its own chainRoot. Different shapes and wrappers."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:75ce2b04142f9b73ae935ef893cd3248f83508ff80b09521c0fcafc7ba1ca176",
       "review_key": "similar-code:review:v1:b37db691d66b88bcd764d605c5d640f7a6b6534f26414b945648b09a398ea439",
       "candidate_worthy": true,
@@ -7011,6 +7263,15 @@
       "refactor_safe": false,
       "outcome": "intentional-duplication",
       "rationale": "DialogPortal (dialog.tsx) renders `dialog-portal` as <DialogPrimitive.Portal>; SheetPortal (sheet.tsx) renders `sheet-portal` as <SheetPrimitive.Portal>. The same Portal wrapper over two different primitives (DialogPrimitive.Portal, SheetPrimitive.Portal), kept as shadcn ships them."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:76e02028254c24700847a088759a27c3f868a39195640943baaaf26e3fae293f",
+      "review_key": "similar-code:review:v1:f455c75a2e61218dbe025df36e268886fb453eb7a6a5a65d237e474c65cbec82",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "isEncodedMake and isDecodeCall test different calls of the unchecked law."
     },
     {
       "candidate_id": "similar-code:candidate:v1:76f2ce2964f6d66128be4ded318450cdd9391eefa06e9b3247d19e1b35f2c8bf",
@@ -7292,6 +7553,15 @@
       "rationale": "notSetLast builds on bucketOrder and puts not-set buckets last. Caller and callee."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:7aabdf297ce08f91e02e8f3792f299adbc4527f20607e7961a3f30ad3a6f64bc",
+      "review_key": "similar-code:review:v1:a87d4bb9a38f7ca9bb418fbb5d9c802f62e8765fc82c2765d75a35bf09905e8d",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "memberProperty reads a member's property, computed included; calledName reads an identifier or a dotted property only. Different inputs."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:7ad5e785ce3d96e89ebc1d589ccd622080a910e3e230381269f05fcbde99e060",
       "review_key": "similar-code:review:v1:ca693e969f815ecd17c964c6e8312fd35958d61e0ba2715712e5cbe6f8f96f27",
       "candidate_worthy": true,
@@ -7551,6 +7821,15 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "DropdownMenuGroup (dropdown-menu.tsx) renders `dropdown-menu-group` as <DropdownMenuPrimitive.Group>; DropdownMenuRadioGroup (dropdown-menu.tsx) renders `dropdown-menu-radio-group` as <DropdownMenuPrimitive.RadioGroup>. Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:7fe95dc6b5b5aacdb3b49c347a5d356b4d7e2ebde255a480ef714cc4b671b48a",
+      "review_key": "similar-code:review:v1:641474806327f973762c82e98882840034d89220a43886ae3616d3e23ebeb7bd",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "reexportedLink and cycleLink are two rules of the public-surface law over one link, with different conditions, rule names and details."
     },
     {
       "candidate_id": "similar-code:candidate:v1:7fec93aff88ead408bee08b6732bbf06a87e6575027f86485d60cc7039e51200",
@@ -7958,6 +8237,24 @@
       "rationale": "RecoveryHistory renders AccountHistory for the person's own history; AccountHistory is the shared view. Caller and callee."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:87612b74d58d6209b99ab6a6399ade4430da4f92472510e63649156d848f049d",
+      "review_key": "similar-code:review:v1:ba7976da51ece0b012f99edcb21c2e6d15bef581b8b73b952153beb770e0112f",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "refCallbacks memberOf returns a member chain's root and path; memberRoot returns module and member names. Different results."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:877c5a18deffa8b9e853905ad921a88e894f85b95b6771fa8c1934db026dcfec",
+      "review_key": "similar-code:review:v1:20f366c3dee92f9566a222df3eb529b96978f564dc039301574b1ef5361bbc83",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "callsHelper asks whether a callee is a named helper; schemaMake asks for make on a non-namespace object. Different questions."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:87918a44799de84cc8ee752362c1969045dcf35f24f0e919de2342516baed87f",
       "review_key": "similar-code:review:v1:529ffee16d99bef6660cc0fdbee2b62c32bbf8c277a62ec0436e8bbf00e44dce",
       "candidate_worthy": true,
@@ -8316,6 +8613,15 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "atomNamesCode readAtomNames and wordsCode readWords are each the thin lawReadOf wrapper of their own law, one reading atomNamesOf and the other wordsOf with the file; the shared part is already lawReadOf."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:8e01c6f599e5dd5be0033b7b0e18ed42d83e2eb7457bf08cd82690b5f917a0e1",
+      "review_key": "similar-code:review:v1:52ea3fec1ac6dabae2c39d4f8624e693c64adf9ec83a1b684dc6234fb56cf73e",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "dottedProperty reads only a dotted member's property; calledName also reads a bare identifier's name. Different inputs."
     },
     {
       "candidate_id": "similar-code:candidate:v1:8e17cc3d7d3373b5e310c9bd601cba0a6f27e67da80631b6070b9573089b7f2a",
@@ -8714,6 +9020,15 @@
       "rationale": "Mutants.test mutantsJson encodes a MutantsFile to JSON text; wireMutant encodes one Mutant to its wire form. Different schemas and outputs."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:94ccb64d70372ea224561ad946beba14adc0f748836d8203ce5502b0d796950a",
+      "review_key": "similar-code:review:v1:ee96d69d6606d83e9b43dcbe19c1ea232a146f72e1c6603a6506995a2e93124c",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "staticsNotDual and plainHelpersNotDual are distinct rules of the dual law over static members and plain helpers."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:94e408fe6670b6322bb018b5f32980b23cd002bf8d722246be738f0f024f7fe2",
       "review_key": "similar-code:review:v1:0e209496c0d87e5633a6ce3cb7173bd3b88cebe59d5f9927e096311e242a6c25",
       "candidate_worthy": true,
@@ -8901,6 +9216,15 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "CatalogApis.api.test told maps NotPermitted, ImportNotFound and NotSignedIn; ImportStatus.api.test told maps only ImportNotFound and NotSignedIn. A shared mapper would hide refusals a test does not expect."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:98e2cc48aa621ba419978314e9d192c5e4a2026e4df9293cd989080d01031fc6",
+      "review_key": "similar-code:review:v1:7dace77a709d06bd4b5351cb719bf3963a7051ddbf43bd21f9aa2d37f9945ffd",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "oldCallSlot and oldTemplateSlot read the two forms of an old composer, a call and a tagged template, from different nodes."
     },
     {
       "candidate_id": "similar-code:candidate:v1:98eae2c84fa041919c66edfe6410ae2d7fc0b95fde6deba22f0f9fba9058a217",
@@ -9551,6 +9875,15 @@
       "rationale": "internalsCode openedBy and DocSource.rules exportEntry both resolve a subpath against exports, but openedBy treats a pattern subpath as having no exact entry, flattens every condition's targets with targetsOf and replaces only the first '*', while exportEntry returns the single raw entry and its star capture for the caller to interpret."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:a37f8b52b762c2829581c625843170b62fa8840c13ad56a6520d36a92a90bd1a",
+      "review_key": "similar-code:review:v1:6012e4d79a8e1acc6b934a42a9707a3e5dbcfd0d8fcc7dc3423abd6ebc45fe70",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "readsLength and callsLength are two cases of one rule: a .length read and an Array.length call."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:a395303148a30b57ae0b64dd824ebd34bba146b536feb76a5b91d04608734e90",
       "review_key": "similar-code:review:v1:e5890b53dcbd74f23228fac44f86df7389bee8b9df8750ee605f9d0ce387d2c5",
       "candidate_worthy": true,
@@ -9803,6 +10136,15 @@
       "rationale": "CardDescription (card.tsx) renders `card-description` as <div> with \"text-sm text-muted-foreground\"; DialogDescription (dialog.tsx) renders `dialog-description` as <DialogPrimitive.Description> with \"text-sm text-muted-foreground\". The same Description part in two vendored components with different primitives or classes, kept as shadcn ships them."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:a71d8a988a44e8b39881d047ad4e1128cae4fa36a57766a7ec789dd65dad0515",
+      "review_key": "similar-code:review:v1:102c8837c576fa62d8d85874f7ceeadb9c31943e93a57c5d9be60f37a939f6b4",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "onIdentity asks whether a member's object is $I; callsHelper asks whether a callee is one of some names or namespaces. Different questions."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:a749ba5849f9121dba8b0af3d9229a5e7fa3a4eb430100cd9160c4b898c93f5d",
       "review_key": "similar-code:review:v1:cb7a9f6416ef03b0a02c69ba7aebe79024a023fd4860d9b4d27af7b34adf458c",
       "candidate_worthy": true,
@@ -9855,6 +10197,15 @@
       "refactor_safe": false,
       "outcome": "unrelated",
       "rationale": "shapesCode calleeName returns a callee's identifier or property name; SchemaIdiomHints computedReceiver returns the call a computed member callee is read from. Different questions about a callee."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:a7f421c0b826011c911848f95382df6cfef77afc57d7b2b8d0c0e507319dd801",
+      "review_key": "similar-code:review:v1:77a1dc39e7e37fe92038043d25a2071409bc82c56b4a89e371f97c0d5b95e9b5",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "innerVerdict judges a binding declared inside a component by its value; judgeBinding dispatches on the binding kind. Caller and callee of one rule."
     },
     {
       "candidate_id": "similar-code:candidate:v1:a8482b12178fab5de604abbe02efabb2d4d3a84655208137c1f45b17ddb522ec",
@@ -9981,6 +10332,15 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "DataTableFacetedFilter (vendored) is one option filter chip; DataTableToolbarFilter (vendored data-table-toolbar.tsx) dispatches on the column's variant to a text input, slider, date or faceted filter."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:aa3531117f2686b816096ef867ef8f6985540966c5ea16e1da955c289193d96a",
+      "review_key": "similar-code:review:v1:a96d67945485061b466aab03b2f08fabaa7af2637c9d9c34e81823405949996e",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "generatorsUntyped finds Effect.fn generators without Effect.fn.Return; helpersNotDual finds helpers that are not dual. Different laws."
     },
     {
       "candidate_id": "similar-code:candidate:v1:aa59029f1adf403767ee78b9c1a632148c2c551446288839c7a52dec33bce9e3",
@@ -10460,6 +10820,15 @@
       "rationale": "readFile reads a file's exported declarations; readLinks resolves its doc links. Different readings."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:b141cff1e34f50d029b950e5014b773e55e9a7d31898894308902df2595afa1f",
+      "review_key": "similar-code:review:v1:8d4a9bccf94ea93e32f4e7543617dd144c9e40f716c4bf17b4019e797e0365d0",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "helpersNotDual and htmlViewHelperOffsets are distinct passes: helpers that are not dual versus HTML view helpers."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:b15e7bfe96cedbefebf20980212b59c462e1854f8b5c2eba94e220a49e0dc29c",
       "review_key": "similar-code:review:v1:517298ee6e807f13f730cd961c1ab412d7745241196f50a9bed81ad408f7af8f",
       "candidate_worthy": true,
@@ -10928,6 +11297,15 @@
       "rationale": "uiHoldsCode makesFunction recognises calls that make a function (dual, flow, fn), while uncheckedCode isEncodedMake recognises S.toEncoded(...).make; they only share the walk to a callee's member name."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:bc17c446805b430ed6c3def03068360f2c3959463a27779dd0522885e6d2f317",
+      "review_key": "similar-code:review:v1:d161a1d75a3355f52d8d64063eb6be6f0f1ce844365fb646131a4dfa975ef76d",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "namesCastIn finds a cast's import or export specifier; isTypeOrImport finds a type position. Different questions."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:bc40f60a9b0c1be54042c560efca85ccc0a9d6f020cbbdab9df1f4d4b4c0486f",
       "review_key": "similar-code:review:v1:2e83b908e2857c29ceffb898396fe45707fdccb97a10ade8a00af934e61c5872",
       "candidate_worthy": true,
@@ -11207,6 +11585,15 @@
       "rationale": "Popover (popover.tsx) renders `popover` as <PopoverPrimitive.Root>; HoverCard (hover-card.tsx) renders `hover-card` as <HoverCardPrimitive.Root>. The same Root wrapper over two different primitives (PopoverPrimitive.Root, HoverCardPrimitive.Root), kept as shadcn ships them."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:c0981450a557c8149b6bdf6e47ff260b58c72d739a6989592815bd3316adacee",
+      "review_key": "similar-code:review:v1:f94be7cb8ac88de65e29476c4ae399be7a9b88165ad03b275d6cca373b717c7c",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "isEncodedMake asks for make on a toEncoded call; makesFunction asks whether a call builds a function through dual, flow or Effect.fn. Unrelated checks."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:c09ec892288c316eb2be294fd36914f8cd87f77c672a3f95e9e24cf4c7f76b52",
       "review_key": "similar-code:review:v1:1bda5ad35457db1957c686493064df04970dd1bb5d10e3a40c589fef49c75e44",
       "candidate_worthy": false,
@@ -11304,6 +11691,15 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "Deciding.AndGetsTheNextNumber requires a recorded row act to raise the import's changes by one; Undoing.AnUndoDoesNotReachPastAConfirm requires a row's decided change to be after the import's confirmedAt. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:c2177ee0dd7382fca49d8ac23b6b5383bc890a186d168f5bb9c3516c4f088942",
+      "review_key": "similar-code:review:v1:f881d331f9812638efb02cddccb38d13156596792914db1287b6960ad3785fd0",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "barrelLink and selfLink are two rules of the public-surface law with different conditions."
     },
     {
       "candidate_id": "similar-code:candidate:v1:c26bf105904e64545512338aeff6551ad1d8ef5681dbf7fddc9856fd8b5bfd9e",
@@ -11511,6 +11907,15 @@
       "refactor_safe": false,
       "outcome": "intentional-duplication",
       "rationale": "FacetedSeparator (faceted.tsx) renders `faceted-separator` as <CommandSeparator> with \"mx-0 my-0.5 w-full\"; CommandSeparator (command.tsx) renders `command-separator` as <CommandPrimitive.Separator> with \"-mx-1 h-px bg-border\". The same Separator part in two vendored components with different primitives or classes, kept as shadcn ships them."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:c4ba7f118ac1ab5794d38a81ab6ac0066006b622a205cea394c0321bfbbe1263",
+      "review_key": "similar-code:review:v1:6d8449141090ad3e0af09a32d918963226f77b5188c70b1f6d00c1c6b85ec10b",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "memberNames reads an identifier object and its property; memberRoot names a module and member and climbs a chain through chainRoot. Different results and walks."
     },
     {
       "candidate_id": "similar-code:candidate:v1:c50bc45e3b57484069e641538401c2d8b1c8e1312702ec2f62bff6cbab9a7f4a",
@@ -11756,6 +12161,15 @@
       "rationale": "ItemGroup (item.tsx) renders `item-group` as <div> with \"group/item-group flex flex-col\"; BubbleGroup (bubble.tsx) renders `bubble-group` as <div> with \"flex min-w-0 flex-col gap-2\". The same Group part in two vendored components with different primitives or classes, kept as shadcn ships them."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:c986c91c724c6a5b631a1deef7383132d681600df4ef61c9e7ca9671fbf84769",
+      "review_key": "similar-code:review:v1:7cf392354e95b1c1eced044e1f12b4c7bad60ef13aad35bf4b36c378ee0266d0",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "onIdentity asks for a member of $I; callsLength asks for Array.length or String.length. Different questions."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:c9917769f76985478def40e1a1401808d879762bd064625b832d9767cd6692f8",
       "review_key": "similar-code:review:v1:d1fb9118c32c0f2eab2ff160f289a94696465123a2917523b2ec2546562e89f2",
       "candidate_worthy": true,
@@ -11898,6 +12312,15 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "Boundaries.check resolveExport and DocSource.rules exportEntry both match a package exports key, but resolveExport requires the subpath to be strictly longer than prefix plus suffix, ranks only by prefix length and substitutes every '*' in a string target, while exportEntry accepts an empty capture, requires a key starting with '.', ranks by prefix plus suffix specificity and returns the raw entry with its capture."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:cc960b177fcc21feddf4990ea6c6c9c0caeea6ad83892b10eb37e1f39c2283bb",
+      "review_key": "similar-code:review:v1:2e39a9323b77c64e13a2d54ffe2068a3baeb8762feaafabcb03569a60dcfd722",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "memberOf reads a property including computed text; calledName reads an identifier or a dotted property. Different inputs."
     },
     {
       "candidate_id": "similar-code:candidate:v1:ccb0f9e04035017f486e1a5810c2a5deef08de6edd6ffe1360f2f43a2653f4c3",
@@ -12287,6 +12710,15 @@
       "rationale": "ScrollArea (scroll-area.tsx) renders `scroll-area` as <ScrollAreaPrimitive.Root> with \"size-full rounded-[inherit] transition-[color,box-shadow] outline-none\"; ScrollBar (scroll-area.tsx) renders `scroll-area-scrollbar` as <ScrollAreaPrimitive.ScrollAreaScrollbar> with \"flex touch-none p-px transition-colors\". Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:d2bdff6f7bc795ba036c103f2596195a6705abb823bc8adac66159d4032a2950",
+      "review_key": "similar-code:review:v1:fdce03088d1c438a76e3615a93104eed61b1694aaf1f2dad85e2b6a4b3486762",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "generatorsWrapped and plainHelpersNotDual are different rules: wrapped generators versus plain helpers."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:d2caa66c6742be0c3f5e7442bf14c8c50177d924977f8abb7334b338441ec871",
       "review_key": "similar-code:review:v1:d15439960ffa5605c2cee634f6bc4348621d15caf78e82fcba79a2f8a9b30ad0",
       "candidate_worthy": true,
@@ -12591,6 +13023,15 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "blocksCode exportedBy returns exported names of one statement, while shapesCode declaredAtTop returns every top-level statement's node with an exported flag."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:d7cbd19e2fa6a7527e40f9b148f20e03f2aae33dd700d946a90349422550c643",
+      "review_key": "similar-code:review:v1:36f65b313a9bfd0de5644ea524320bb86e82c819c213ad0e11d5dba9043e1584",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "innerNotDual counts inner functions and object members; staticsNotDual counts static class members. Separate rules of the dual law."
     },
     {
       "candidate_id": "similar-code:candidate:v1:d7ccc31d88026d3f2935e0c681f6f578d84d67660cd5462f609a1bdae410c0a5",
@@ -13097,6 +13538,15 @@
       "rationale": "StickyTableRow (vendored sticky-table.tsx) wraps TableRow and removes its hover and expanded backgrounds for the sticky grid; TableRow (vendored table.tsx) is the base tr with border, hover and selected styles."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:df1c231860e6c628017fb6ab861c62580286478da2e3b5d333fc9142d534d309",
+      "review_key": "similar-code:review:v1:d198dd01ca7ea0d6738c622f314e6f8caf4358205fb0e57485f9e00037d5c748",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "composerCallNamed checks a $I call's name argument; annotatedAsSchema asks whether a chain is annotated. Different laws."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:df294091569471e25cf016cf5b10271b96de38a385405056bcabc95b9f671009",
       "review_key": "similar-code:review:v1:22da04738923f731790c2b43e211d9fad378874c019ee8324f2539691b8ea507",
       "candidate_worthy": true,
@@ -13482,6 +13932,15 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "shapesCode plainHelpersNotDual reads top-level declared helpers; staticsNotDual reads static methods of top-level classes. Two declaration forms of the same dual law."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:e526b7573e4189da331ade7e2a2330dbb919f76869f7e90b9b198c9c1202fed9",
+      "review_key": "similar-code:review:v1:00e86ef0eaac427eec8fbf190ab03a05e2da174f3bb5fedb47999fdaad4cd51b",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "schemaMake asks for make on a non-namespace object; calls asks for one name. Different questions in one law."
     },
     {
       "candidate_id": "similar-code:candidate:v1:e562e31c3d30630f05929400a88b6c99f4d1a3a47aa9adea15d2a1b6751132e1",
@@ -13970,6 +14429,15 @@
       "rationale": "Pagination (pagination.tsx) renders `pagination` as <nav> with \"mx-auto flex w-full justify-center\"; PaginationContent (pagination.tsx) renders `pagination-content` as <ul> with \"flex flex-row items-center gap-1\". Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:ed6472f37586fa41815b6cb90a54dc70e2e311f087715a44bd5410e73e6b2f9b",
+      "review_key": "similar-code:review:v1:1261e8f8abbb01f15d61083d082eeda2e8bcf2fe9e1eb2d74cf40d8dc839b65d",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "barrelLink and cycleLink are two rules of the public-surface law with different conditions."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:ed85c4daaabc465dd5b9a78b9e85f28850f89d833971f615a24552399c6fba82",
       "review_key": "similar-code:review:v1:58ea137501e9d8fd20b2d25b3bcf000dc7655295dbf04e20ea8d6e082a686e72",
       "candidate_worthy": true,
@@ -14067,6 +14535,15 @@
       "refactor_safe": false,
       "outcome": "intentional-duplication",
       "rationale": "CardContent (card.tsx) renders `card-content` as <div> with \"px-6\"; ItemContent (item.tsx) renders `item-content` as <div> with \"flex flex-1 flex-col gap-1\". The same Content part in two vendored components with different primitives or classes, kept as shadcn ships them."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:ee96269fe7886751bc4c891d46f012525f7e34e837398274468c744c8822ae10",
+      "review_key": "similar-code:review:v1:890b7ffdb4e73b3b88476347d048ec3bb0d2e456cdc45e25648cf6eeb0fa1a48",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "callsHelper matches names and namespaces; calls matches a single name as an identifier or a property. Different readers in different laws."
     },
     {
       "candidate_id": "similar-code:candidate:v1:ee9cef407d171b2015984def0768f6b65d8c9bff227bfb47ae53e925c2175d34",
@@ -14645,6 +15122,15 @@
       "rationale": "cellMerge merges one markdown table row cell by cell three ways; mergeRow merges a whole row, calls cellMerge when the plain merge conflicts, and writes conflict markers otherwise. Callee and caller."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:f80b2a569cdb7655b2000d09fde7e02b07b328a188f3805f74b4452350ae45d0",
+      "review_key": "similar-code:review:v1:027481ed176b51ce4078ed007e9ac6c40a8d379ad43784fe2a17f9a8d9a3db5c",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "readIdentityFile reads a file's identity findings; fixIdentity rewrites a file to the composer. Reader and fixer."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:f87ebc2ca2d607329deede4d1a05eed730d80df8c75a0db4303a8661532389b9",
       "review_key": "similar-code:review:v1:b314d741a4d485c9247e9ff4249e3630893069096fc117ad768e5bdf2c317441",
       "candidate_worthy": true,
@@ -14724,6 +15210,15 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "Two Better Auth tables of authColumns.ts: teamFields declares team's name, memberCount and a required createdAt; organizationRoleFields declares organizationRole's role, permission and base, with createdAt given by the caller so each database writes its own default. Only id, organizationId and updatedAt are shared, and those are already the shared column kinds."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:f94fc2aa5f6793343e9860902526eafd6444bedc7166bf71c430fc4ad78ddfce",
+      "review_key": "similar-code:review:v1:7f076e8b27c5b8a248b0718c60561b523fb673484aa00873e0a46c58796bc295",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "helpersNotDual and typesNotDual are distinct passes of the dual law over helpers and typed declarations."
     },
     {
       "candidate_id": "similar-code:candidate:v1:f96d3acf3beeebf3d8c3d898ab94926e4cfd695f237fc3f30355e5224a2195e0",
@@ -15039,6 +15534,15 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "support/pr.ts pullRequest builds a PullRequest with a base branch; GoalDone.test pull builds an OpenPullRequest with a title and optional body. Fixtures of two different schemas."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:fead3834eb0e98a60d3554e27ff04ce15f0763e18dac6d9144e4ada499126088",
+      "review_key": "similar-code:review:v1:a58508a4a54e0cf8904c1f1f939ea711ff4f80bc0193dd1df5b81770039115a6",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "isEncodedMake asks for make on a toEncoded call; calls asks whether a callee is a given name. Different questions."
     },
     {
       "candidate_id": "similar-code:candidate:v1:ff5e94d682e78d36e21848afe223001a080f8bc32fce6b62415ce8e02bcd2e57",
