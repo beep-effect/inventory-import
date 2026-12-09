@@ -1095,20 +1095,32 @@ const runRule: {
   (ctx: LintContext, rule: YamlRule, config: YamlLintConfig, out: Array<YamlLintDiagnostic>): void
   (rule: YamlRule, config: YamlLintConfig, out: Array<YamlLintDiagnostic>): (ctx: LintContext) => void
 } = dual(4, (ctx: LintContext, rule: YamlRule, config: YamlLintConfig, out: Array<YamlLintDiagnostic>): void => {
-  const alwaysOn = rule.id === "parse-validity"
-  const found: O.Option<YamlLintRuleSetting> = alwaysOn ? O.some("error") : R.get(config.rules, rule.id)
+  const alwaysOn = isAlwaysOnRule(rule)
+  const found = ruleSetting(rule, config)
   if (O.isNone(found) || found.value === "off") return
   const entry = found.value
   const severity = resolveSeverity(entry)
   const options = P.isObjectOrArray(entry) ? entry : undefined
   for (const diagnostic of rule.check(ctx, options)) {
-    out.push(
-      alwaysOn || diagnostic.severity === severity
-        ? diagnostic
-        : YamlLintDiagnostic.make(Struct.assign(diagnostic, { severity }))
-    )
+    out.push(alwaysOn ? diagnostic : withSeverity(diagnostic, severity))
   }
 })
+
+const isAlwaysOnRule = (rule: YamlRule): boolean => rule.id === "parse-validity"
+
+const ruleSetting: {
+  (rule: YamlRule, config: YamlLintConfig): O.Option<YamlLintRuleSetting>
+  (config: YamlLintConfig): (rule: YamlRule) => O.Option<YamlLintRuleSetting>
+} = dual(2, (rule: YamlRule, config: YamlLintConfig): O.Option<YamlLintRuleSetting> =>
+  isAlwaysOnRule(rule) ? O.some("error") : R.get(config.rules, rule.id)
+)
+
+const withSeverity: {
+  (diagnostic: YamlLintDiagnostic, severity: YamlLintSeverity): YamlLintDiagnostic
+  (severity: YamlLintSeverity): (diagnostic: YamlLintDiagnostic) => YamlLintDiagnostic
+} = dual(2, (diagnostic: YamlLintDiagnostic, severity: YamlLintSeverity): YamlLintDiagnostic =>
+  diagnostic.severity === severity ? diagnostic : YamlLintDiagnostic.make(Struct.assign(diagnostic, { severity }))
+)
 
 const runRules: {
   (ctx: LintContext, rules: ReadonlyArray<YamlRule>, config: YamlLintConfig): ReadonlyArray<YamlLintDiagnostic>

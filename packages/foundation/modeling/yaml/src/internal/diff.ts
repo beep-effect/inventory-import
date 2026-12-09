@@ -116,9 +116,9 @@ export const computeEdits: {
   if (original === modified) return []
 
   const minLen = Math.min(original.length, modified.length)
-  const prefixLen = commonPrefixLength(original, modified, minLen)
+  const prefixLen = commonRunLength(original, modified, minLen, false)
   const lengthPastPrefix = minLen - prefixLen
-  const suffixLen = commonSuffixLength(original, modified, lengthPastPrefix)
+  const suffixLen = commonRunLength(original, modified, lengthPastPrefix, true)
 
   const origStart = prefixLen
   const origEnd = original.length - suffixLen
@@ -141,24 +141,21 @@ export const computeEdits: {
   ]
 })
 
-const commonPrefixLength: {
-  (original: string, modified: string, limit: number): number
-  (modified: string, limit: number): (original: string) => number
-} = dual(3, (original: string, modified: string, limit: number): number => {
-  let prefixLen = 0
-  while (prefixLen < limit && original[prefixLen] === modified[prefixLen]) prefixLen++
-  return prefixLen
-})
+const charFrom =
+  (fromEnd: boolean) =>
+  (text: string) =>
+  (k: number): string | undefined =>
+    fromEnd ? text[text.length - 1 - k] : text[k]
 
-const commonSuffixLength: {
-  (original: string, modified: string, limit: number): number
-  (modified: string, limit: number): (original: string) => number
-} = dual(3, (original: string, modified: string, limit: number): number => {
-  let suffixLen = 0
-  while (suffixLen < limit && original[original.length - 1 - suffixLen] === modified[modified.length - 1 - suffixLen]) {
-    suffixLen++
-  }
-  return suffixLen
+const commonRunLength: {
+  (original: string, modified: string, limit: number, fromEnd: boolean): number
+  (modified: string, limit: number, fromEnd: boolean): (original: string) => number
+} = dual(4, (original: string, modified: string, limit: number, fromEnd: boolean): number => {
+  const originalAt = charFrom(fromEnd)(original)
+  const modifiedAt = charFrom(fromEnd)(modified)
+  let runLen = 0
+  while (runLen < limit && originalAt(runLen) === modifiedAt(runLen)) runLen++
+  return runLen
 })
 
 const changedLineEdits: {

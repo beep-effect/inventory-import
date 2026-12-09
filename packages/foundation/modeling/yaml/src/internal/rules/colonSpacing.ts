@@ -87,6 +87,12 @@ const readColonLimits = (options: unknown): { readonly maxBefore: number; readon
   }
 }
 
+const isContentBeforeColon = (prev: string | undefined): boolean =>
+  P.isNotUndefined(prev) && prev !== "\n" && prev !== "\r" && prev !== "\t"
+
+const valueOnNextLineOrCommentSpacingOwnsIt = (next: string | undefined): boolean =>
+  P.isUndefined(next) || next === "\n" || next === "\r" || next === "#"
+
 const spacesBeforeFinding: {
   (text: string, token: YamlToken, maxBefore: number): YamlLintDiagnostic | undefined
   (token: YamlToken, maxBefore: number): (text: string) => YamlLintDiagnostic | undefined
@@ -94,8 +100,7 @@ const spacesBeforeFinding: {
   let i = token.offset - 1
   while (i >= 0 && text[i] === " ") i--
   const before = token.offset - 1 - i
-  const prev = text[i]
-  const hasContentBefore = P.isNotUndefined(prev) && prev !== "\n" && prev !== "\r" && prev !== "\t"
+  const hasContentBefore = isContentBeforeColon(text[i])
   if (!hasContentBefore || before <= maxBefore) return undefined
   return YamlLintDiagnostic.make({
     rule: "colon-spacing",
@@ -121,9 +126,7 @@ const spacesAfterFinding: {
   let j = start
   while (j < text.length && text[j] === " ") j++
   const after = j - start
-  const next = text[j]
-  const valueOnNextLineOrCommentSpacingOwnsIt = P.isUndefined(next) || next === "\n" || next === "\r" || next === "#"
-  if (valueOnNextLineOrCommentSpacingOwnsIt) return undefined
+  if (valueOnNextLineOrCommentSpacingOwnsIt(text[j])) return undefined
   if (after <= maxAfter) return undefined
   return YamlLintDiagnostic.make({
     rule: "colon-spacing",

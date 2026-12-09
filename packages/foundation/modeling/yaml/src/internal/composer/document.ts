@@ -71,19 +71,24 @@ const isBlankWhitespace = (c: CstNode): boolean => CstNodeType.is.Whitespace(c.t
 
 const isDirectiveChild = (c: CstNode): boolean => CstNodeType.is.Directive(c.type)
 
-const pushUnexpectedToken: {
+type PushNodeError = {
   (state: ComposerState, node: CstNode, message: string): void
   (node: CstNode, message: string): (state: ComposerState) => void
-} = dual(3, (state: ComposerState, node: CstNode, message: string): void => {
-  state.errors.push(
-    RawDiagnostic.make({
-      code: "UnexpectedToken",
-      message,
-      offset: node.offset,
-      length: node.length
-    })
-  )
-})
+}
+
+const nodeErrorPusher = (code: RawDiagnostic["code"]): PushNodeError =>
+  dual(3, (state: ComposerState, node: CstNode, message: string): void => {
+    state.errors.push(
+      RawDiagnostic.make({
+        code,
+        message,
+        offset: node.offset,
+        length: node.length
+      })
+    )
+  })
+
+const pushUnexpectedToken = nodeErrorPusher("UnexpectedToken")
 
 const isSameLineSeqDash: {
   (state: ComposerState, meta: CstNode, c: CstNode): boolean
@@ -870,19 +875,7 @@ export const composeDocument: {
   }
 )
 
-const pushInvalidDirective: {
-  (state: ComposerState, node: CstNode, message: string): void
-  (node: CstNode, message: string): (state: ComposerState) => void
-} = dual(3, (state: ComposerState, node: CstNode, message: string): void => {
-  state.errors.push(
-    RawDiagnostic.make({
-      code: "InvalidDirective",
-      message,
-      offset: node.offset,
-      length: node.length
-    })
-  )
-})
+const pushInvalidDirective = nodeErrorPusher("InvalidDirective")
 
 const reportDuplicateYamlDirective: {
   (directives: readonly RawDirective[], children: readonly CstNode[], state: ComposerState): void
@@ -1238,30 +1231,6 @@ const decorateDocumentSourceMultiline: {
     hasDocumentEnd: doc.hasDocumentEnd,
     hasDocumentStartTab: doc.hasDocumentStartTab
   })
-})
-
-/**
- * Provides the empty document result when parsing finds no document CST.
- *
- * **Example** (Inspect an empty document result)
- *
- * ```ts
- * import { EMPTY_DOCUMENT } from "./document.ts"
- *
- * console.log(EMPTY_DOCUMENT.contents) // null
- * console.log(EMPTY_DOCUMENT.errors.length) // 0
- * ```
- *
- * @category constants
- */
-export const EMPTY_DOCUMENT: RawYamlDocument = RawYamlDocument.make({
-  contents: null,
-  errors: [],
-  warnings: [],
-  directives: [],
-  hasDocumentStart: false,
-  hasDocumentEnd: false,
-  hasDocumentStartTab: false
 })
 
 /**

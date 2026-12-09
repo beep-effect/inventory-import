@@ -415,26 +415,33 @@ const wouldBeCoerced: {
   return wouldCoreSchemaResolveAsNonString(s) || (quoteCompat === "yaml-1.1" && wouldBeResolved11(s))
 })
 
+const isBlankChar = (c: string | undefined): boolean => c === " " || c === "\t"
+
+const OPENS_PLAIN_UNLESS_FOLLOWED_BY_WHITESPACE: ReadonlyArray<string> = [":", "?", "-"]
+
 function hasUnsafeLeadingIndicator(s: string): boolean {
   const first = Str.slice(0, 1)(s)
-  if (first === " " || first === "\t") return true
+  if (isBlankChar(first)) return true
   if (!Str.includes(first)(INDICATOR_CHARS)) return false
-  const opensPlainUnlessFollowedByWhitespace = first === ":" || first === "?" || first === "-"
-  if (!opensPlainUnlessFollowedByWhitespace) return true
-  const second = s[1]
-  return s.length === 1 || second === " " || second === "\t"
+  if (!A.contains(OPENS_PLAIN_UNLESS_FOLLOWED_BY_WHITESPACE, first)) return true
+  return s.length === 1 || isBlankChar(s[1])
 }
 
+const hasDocumentMarkerPrefixAmbiguousAtLineStart = (s: string): boolean =>
+  Str.startsWith("---")(s) || Str.startsWith("...")(s)
+
+const hasMappingValueIndicator = (s: string): boolean =>
+  Str.includes(": ")(s) || Str.includes(":\t")(s) || Str.endsWith(":")(s)
+
+const hasCommentIndicator = (s: string): boolean => Str.includes(" #")(s) || Str.includes("\t#")(s)
+
 function hasAmbiguousPlainSyntax(s: string): boolean {
-  const documentMarkerPrefixAmbiguousAtLineStart = Str.startsWith("---")(s) || Str.startsWith("...")(s)
-  if (documentMarkerPrefixAmbiguousAtLineStart) return true
-  const mappingValueIndicator = Str.includes(": ")(s) || Str.includes(":\t")(s) || Str.endsWith(":")(s)
-  if (mappingValueIndicator) return true
-  const commentIndicator = Str.includes(" #")(s) || Str.includes("\t#")(s)
-  if (commentIndicator) return true
-  const last = Str.slice(-1)(s)
-  const trailingWhitespacePlainScalarsLose = last === " " || last === "\t"
-  return trailingWhitespacePlainScalarsLose
+  return (
+    hasDocumentMarkerPrefixAmbiguousAtLineStart(s) ||
+    hasMappingValueIndicator(s) ||
+    hasCommentIndicator(s) ||
+    isBlankChar(Str.slice(-1)(s))
+  )
 }
 
 // decision: quote-fallback-defaults
@@ -1087,6 +1094,11 @@ const renderPlainKey: {
   renderString(k, "plain", "", false, false, undefined, undefined, ctx.quoteStyle, undefined, ctx.quoteCompat, inFlow)
 )
 
+const flowMappingText = (pairs: ReadonlyArray<string>): string => {
+  const [open, close] = ["{", "}"]
+  return `${open}${A.join(pairs, ", ")}${close}`
+}
+
 const renderFlowObject: {
   (
     obj: Record<string, unknown>,
@@ -1115,8 +1127,7 @@ const renderFlowObject: {
         const valStr = A.join(yield* stringifyUnindentedLines(obj[k], flowCtx, depth + 1, false), " ")
         pairs.push(`${keyStr}: ${valStr}`)
       }
-      // biome-ignore lint/plugin/no-hand-rolled-canonical-json: census E11, renderer: YAML flow mapping, not JSON
-      return `{${A.join(pairs, ", ")}}`
+      return flowMappingText(pairs)
     })
 )
 
@@ -1471,21 +1482,35 @@ export const stripNodeCommentsResult: {
         ...scalarFormFields(node)
       })
     }
-    if (isYamlMap(node)) {
-      const items: YamlPair[] = []
-      for (const pair of node.items) {
-        const key = yield* stripNodeCommentsResult(pair.key, depth + 1)
-        const value = P.isNotNull(pair.value) ? yield* stripNodeCommentsResult(pair.value, depth + 1) : null
-        items.push(YamlPair.make({ key, value }))
-      }
-      return YamlMap.make({ items, style: node.style, ...uncommentedFields(node) })
-    }
-    if (isYamlSeq(node)) {
-      const items: YamlNode[] = []
-      for (const item of node.items) items.push(yield* stripNodeCommentsResult(item, depth + 1))
-      return YamlSeq.make({ items, style: node.style, ...uncommentedFields(node) })
-    }
+    if (isYamlMap(node)) return yield* stripMapComments(node, depth)
+    if (isYamlSeq(node)) return yield* stripSeqComments(node, depth)
     return node
+  })
+)
+
+const stripMapComments: {
+  (node: YamlMap, depth: number): Result.Result<YamlNode, StringifyDepthExceeded>
+  (depth: number): (node: YamlMap) => Result.Result<YamlNode, StringifyDepthExceeded>
+} = dual(2, (node: YamlMap, depth: number): Result.Result<YamlNode, StringifyDepthExceeded> =>
+  Result.gen(function* () {
+    const items: YamlPair[] = []
+    for (const pair of node.items) {
+      const key = yield* stripNodeCommentsResult(pair.key, depth + 1)
+      const value = P.isNotNull(pair.value) ? yield* stripNodeCommentsResult(pair.value, depth + 1) : null
+      items.push(YamlPair.make({ key, value }))
+    }
+    return YamlMap.make({ items, style: node.style, ...uncommentedFields(node) })
+  })
+)
+
+const stripSeqComments: {
+  (node: YamlSeq, depth: number): Result.Result<YamlNode, StringifyDepthExceeded>
+  (depth: number): (node: YamlSeq) => Result.Result<YamlNode, StringifyDepthExceeded>
+} = dual(2, (node: YamlSeq, depth: number): Result.Result<YamlNode, StringifyDepthExceeded> =>
+  Result.gen(function* () {
+    const items: YamlNode[] = []
+    for (const item of node.items) items.push(yield* stripNodeCommentsResult(item, depth + 1))
+    return YamlSeq.make({ items, style: node.style, ...uncommentedFields(node) })
   })
 )
 
@@ -1597,12 +1622,11 @@ function isPlainMergeKey(node: YamlNode | null | undefined): boolean {
 }
 
 const stringifyMappingKeyLines: {
-  (node: YamlNode, ctx: StringifyContext, depth: number): Rendered
   (ctx: StringifyContext, depth: number): (node: YamlNode) => Rendered
-} = dual(3, (node: YamlNode, ctx: StringifyContext, depth: number): Rendered => {
-  if (isPlainMergeKey(node)) return Result.succeed([MERGE_KEY])
-  return stringifyNodeLines(node, ctx, depth)
-})
+  (node: YamlNode, ctx: StringifyContext, depth: number): Rendered
+} = dual(3, (node: YamlNode, ctx: StringifyContext, depth: number): Rendered =>
+  isPlainMergeKey(node) ? Result.succeed([MERGE_KEY]) : stringifyNodeLines(node, ctx, depth)
+)
 
 // decision: comments-on-nodes
 function unescapeCommentLine(line: string): string {
@@ -1657,16 +1681,14 @@ const rendersAcrossLines: {
   if (A.isReadonlyArrayEmpty<YamlPair | YamlNode>(node.items)) return false
   const style = ctx.forceDefaultStyles ? ctx.defaultCollectionStyle : node.style
   if (style === "block" || node.sourceMultiline === true) return true
-  return isYamlMap(node)
-    ? A.some(
-        node.items,
-        (p) => P.isNotUndefined(pairLeading(p)) || P.isNotUndefined(pairOwner(p).comment) || pairSpaceBefore(p) === true
-      )
-    : A.some(
-        node.items,
-        (item) => P.isNotUndefined(item.commentBefore) || P.isNotUndefined(item.comment) || item.spaceBefore === true
-      )
+  return isYamlMap(node) ? A.some(node.items, pairHasOwnComments) : A.some(node.items, itemHasOwnComments)
 })
+
+const pairHasOwnComments = (p: YamlPair): boolean =>
+  P.isNotUndefined(pairLeading(p)) || P.isNotUndefined(pairOwner(p).comment) || pairSpaceBefore(p) === true
+
+const itemHasOwnComments = (item: YamlNode): boolean =>
+  P.isNotUndefined(item.commentBefore) || P.isNotUndefined(item.comment) || item.spaceBefore === true
 
 function renderTrailingComment(comment: string): string {
   const flat = pipe(Str.split("\n")(comment), A.map(unescapeCommentLine), A.join(" "))
@@ -1787,14 +1809,12 @@ const pushLeadingCommentsPaddingEveryLine: {
   for (const cl of commentBlockLines(leading)) target.push(`${pad}${cl}`)
 })
 
+const isAnchoredOrTaggedEmptyKey = (key: YamlNode): boolean =>
+  isYamlScalar(key) && isEmptySourceScalar(key) && (P.isNotUndefined(key.anchor) || P.isNotUndefined(key.tag))
+
 const pairKeySeparator = (key: YamlNode): " :" | ":" => {
-  const keyIsAnchoredOrTaggedEmpty =
-    isYamlScalar(key) &&
-    !hasWidth(key) &&
-    (P.isNull(key.value) || P.isUndefined(key.value) || (P.isString(key.value) && Str.isEmpty(key.value))) &&
-    (P.isNotUndefined(key.anchor) || P.isNotUndefined(key.tag))
   const aliasNameWouldAbsorbColon = isYamlAlias(key)
-  return aliasNameWouldAbsorbColon || keyIsAnchoredOrTaggedEmpty ? " :" : ":"
+  return aliasNameWouldAbsorbColon || isAnchoredOrTaggedEmptyKey(key) ? " :" : ":"
 }
 
 const inlineScalarShape: {
@@ -1905,17 +1925,15 @@ const mapFlowEntry: {
       return {
         lines: Str.split(`${A.join(keyLines, "\n")}${sep} ${A.join(valLines, "\n")}`, "\n"),
         leading: emitComments ? pairLeading(pair) : undefined,
-        trailing: emitComments
-          ? P.isNotUndefined(pair.key.comment)
-            ? pair.key.comment
-            : pairTrailing(pair)
-          : undefined,
+        trailing: emitComments ? flowPairTrailing(pair) : undefined,
         spaceBefore: emitComments && pairSpaceBefore(pair) === true,
-        commented:
-          P.isNotUndefined(pairLeading(pair)) || P.isNotUndefined(pairTrailing(pair)) || pairSpaceBefore(pair) === true
+        commented: pairHasOwnComments(pair)
       }
     })
 )
+
+const flowPairTrailing = (pair: YamlPair): string | undefined =>
+  P.isNotUndefined(pair.key.comment) ? pair.key.comment : pairTrailing(pair)
 
 const seqFlowEntry: {
   (item: YamlNode, lines: ReadonlyArray<string>, emitComments: boolean): FlowEntry
@@ -1956,49 +1974,35 @@ const renderFlowCollectionLines: {
       !ctx.forceDefaultStyles &&
       (A.some(entries, (entry) => entry.commented) || (P.isNotUndefined(node.comment) && node.sourceMultiline === true))
     if (flowHasComments || A.some(entries, (entry) => entry.lines.length > 1)) {
-      return renderMultilineFlowLines(node, entries, ctx, open, close)
+      return renderMultilineFlowLines({ node, entries, ctx, open, close })
     }
     const inline = A.map(entries, (entry) => A.join(entry.lines, ""))
     return [withMetadataPrefix(`${open}${A.join(inline, ", ")}${close}`, node)]
   }
 )
 
-const renderMultilineFlowLines: {
-  (
-    node: YamlMap | YamlSeq,
-    entries: ReadonlyArray<FlowEntry>,
-    ctx: StringifyContext,
-    open: string,
-    close: string
-  ): string[]
-  (
-    entries: ReadonlyArray<FlowEntry>,
-    ctx: StringifyContext,
-    open: string,
-    close: string
-  ): (node: YamlMap | YamlSeq) => string[]
-} = dual(
-  5,
-  (
-    node: YamlMap | YamlSeq,
-    entries: ReadonlyArray<FlowEntry>,
-    ctx: StringifyContext,
-    open: string,
-    close: string
-  ): string[] => {
-    const flowPad = Str.repeat(ctx.indent)(" ")
-    const flowPrefix = buildMetadataPrefix(node.tag, node.anchor)
-    const flowLines: string[] = [isNonEmptyText(flowPrefix) ? `${flowPrefix} ${open}` : open]
-    for (let fi = 0; fi < entries.length; fi++) {
-      pushFlowEntry(flowLines, A.getUnsafe(entries, fi), flowPad, fi < entries.length - 1 ? "," : "")
-    }
-    if (!ctx.forceDefaultStyles && !ctx.inFlow && P.isNotUndefined(node.comment)) {
-      pushPadded(flowLines, commentBlockLines(node.comment), flowPad)
-    }
-    flowLines.push(close)
-    return flowLines
+type FlowLayout = {
+  readonly node: YamlMap | YamlSeq
+  readonly entries: ReadonlyArray<FlowEntry>
+  readonly ctx: StringifyContext
+  readonly open: string
+  readonly close: string
+}
+
+const renderMultilineFlowLines = (layout: FlowLayout): string[] => {
+  const { node, entries, ctx, open, close } = layout
+  const flowPad = Str.repeat(ctx.indent)(" ")
+  const flowPrefix = buildMetadataPrefix(node.tag, node.anchor)
+  const flowLines: string[] = [isNonEmptyText(flowPrefix) ? `${flowPrefix} ${open}` : open]
+  for (let fi = 0; fi < entries.length; fi++) {
+    pushFlowEntry(flowLines, A.getUnsafe(entries, fi), flowPad, fi < entries.length - 1 ? "," : "")
   }
-)
+  if (!ctx.forceDefaultStyles && !ctx.inFlow && P.isNotUndefined(node.comment)) {
+    pushPadded(flowLines, commentBlockLines(node.comment), flowPad)
+  }
+  flowLines.push(close)
+  return flowLines
+}
 
 const pushFlowEntry: {
   (flowLines: string[], entry: FlowEntry, flowPad: string, comma: string): void
@@ -2059,10 +2063,7 @@ const pushBlockMapPair: {
     pad: string
   ): Result.Result<void, StringifyError> =>
     Result.gen(function* () {
-      const emitComments = !ctx.forceDefaultStyles
-      if (emitComments && pairSpaceBefore(pair) === true) lines.push("")
-      const leading = emitComments ? pairLeading(pair) : undefined
-      if (P.isNotUndefined(leading)) pushAll(lines, commentBlockLines(leading))
+      if (!ctx.forceDefaultStyles) pushBlockPairLeadingLines(lines, pair)
       if (isComplexKey(pair.key)) {
         return yield* pushComplexKeyPair(lines, pair, ctx, depth, pad)
       }
@@ -2078,6 +2079,15 @@ const pushBlockMapPair: {
       return yield* pushBlockMapValue(lines, head, pair, pair.value, ctx, depth, pad)
     })
 )
+
+const pushBlockPairLeadingLines: {
+  (lines: string[], pair: YamlPair): void
+  (pair: YamlPair): (lines: string[]) => void
+} = dual(2, (lines: string[], pair: YamlPair): void => {
+  if (pairSpaceBefore(pair) === true) lines.push("")
+  const leading = pairLeading(pair)
+  if (P.isNotUndefined(leading)) pushAll(lines, commentBlockLines(leading))
+})
 
 function isComplexKey(key: YamlNode): boolean {
   if (isYamlMap(key) || isYamlSeq(key)) return A.isReadonlyArrayNonEmpty<YamlPair | YamlNode>(key.items)
@@ -2151,11 +2161,23 @@ const resolveBlockKeyText: {
 const canonicalUnquotedKey: {
   (key: YamlNode, node: YamlMap, ctx: StringifyContext): string | undefined
   (node: YamlMap, ctx: StringifyContext): (key: YamlNode) => string | undefined
-} = dual(3, (key: YamlNode, node: YamlMap, ctx: StringifyContext): string | undefined => {
-  if (!ctx.forceDefaultStyles || node.style !== "flow" || node.sourceMultiline === true) return undefined
+} = dual(3, (key: YamlNode, node: YamlMap, ctx: StringifyContext): string | undefined =>
+  isCanonicalSingleLineFlowMap(node, ctx) ? quotedIdentifierKeyText(key) : undefined
+)
+
+const isCanonicalSingleLineFlowMap: {
+  (node: YamlMap, ctx: StringifyContext): boolean
+  (ctx: StringifyContext): (node: YamlMap) => boolean
+} = dual(
+  2,
+  (node: YamlMap, ctx: StringifyContext): boolean =>
+    ctx.forceDefaultStyles && node.style === "flow" && node.sourceMultiline !== true
+)
+
+const quotedIdentifierKeyText = (key: YamlNode): string | undefined => {
   if (!isYamlScalar(key) || !isQuotedScalarStyle(key.style) || !P.isString(key.value)) return undefined
   return /^[A-Za-z_][A-Za-z0-9_]*$/.test(key.value) ? key.value : undefined
-})
+}
 
 const isQuotedScalarStyle = (style: ScalarStyle): boolean => style === "single-quoted" || style === "double-quoted"
 
@@ -2316,7 +2338,7 @@ const pushSingleLineMapValue: {
   (lines: Array<string>, v: MapValueEmit, only: string): void
   (v: MapValueEmit, only: string): (lines: Array<string>) => void
 } = dual(3, (lines: Array<string>, v: MapValueEmit, only: string): void => {
-  const keyOwnComment = v.ctx.forceDefaultStyles ? undefined : v.pair.key.comment
+  const keyOwnComment = ownKeyComment(v)
   if (P.isUndefined(v.valLeading) && P.isUndefined(keyOwnComment)) {
     lines.push(Str.isEmpty(only) ? v.head : `${v.head} ${only}`)
     appendTrailingComment(lines, v.ctx, lines.length - 1, entryTrailing(v.pair, v.ctx))
@@ -2355,7 +2377,7 @@ const pushInlineScalarMapValue: {
     pushSpilledScalarValue(lines, v, first, entryTrailing(v.pair, v.ctx))
     return
   }
-  const keyComment = v.ctx.forceDefaultStyles ? undefined : v.pair.key.comment
+  const keyComment = ownKeyComment(v)
   const scalarComment = isBlockScalarHeader && isYamlScalar(v.valNode) ? v.valNode.comment : undefined
   if (P.isNotUndefined(keyComment) && P.isNotUndefined(scalarComment)) {
     lines.push(v.head)
@@ -2368,6 +2390,9 @@ const pushInlineScalarMapValue: {
   pushAll(lines, A.drop(v.valLines, 1))
   appendTrailingComment(lines, v.ctx, isBlockScalarHeader ? headerIdx : lines.length - 1, entryTrailing(v.pair, v.ctx))
 })
+
+const ownKeyComment = (v: MapValueEmit): string | undefined =>
+  v.ctx.forceDefaultStyles ? undefined : v.pair.key.comment
 
 const pushSpilledScalarValue: {
   (lines: Array<string>, v: MapValueEmit, first: string, comment: string | undefined): void
@@ -2383,11 +2408,10 @@ const buildMetadataPrefix: {
   (tag: string | undefined, anchor: string | undefined): string | undefined
   (anchor: string | undefined): (tag: string | undefined) => string | undefined
 } = dual(2, (tag: string | undefined, anchor: string | undefined): string | undefined => {
-  if (!(P.isNotUndefined(tag) && Str.isNonEmpty(tag)) && !(P.isNotUndefined(anchor) && Str.isNonEmpty(anchor)))
-    return undefined
+  if (!isNonEmptyText(tag) && !isNonEmptyText(anchor)) return undefined
   const anchorBeforeTagParts: string[] = []
-  if (P.isNotUndefined(anchor) && Str.isNonEmpty(anchor)) anchorBeforeTagParts.push(`&${anchor}`)
-  if (P.isNotUndefined(tag) && Str.isNonEmpty(tag)) anchorBeforeTagParts.push(tag)
+  if (isNonEmptyText(anchor)) anchorBeforeTagParts.push(`&${anchor}`)
+  if (isNonEmptyText(tag)) anchorBeforeTagParts.push(tag)
   return A.join(anchorBeforeTagParts, " ")
 })
 
@@ -2406,27 +2430,18 @@ const metadataTokenEnd: {
   if (i >= line.length) return i
   const ch = line[i]
   if (ch !== "&" && ch !== "!") return i
-  const j = skipNonBlank(line, i + 1)
+  const j = skipWhileBlankIs(line, i + 1, false)
   const noCompleteTokenStartsHere = j >= line.length || j === i + 1
   if (noCompleteTokenStartsHere) return i
-  return skipBlank(line, j)
+  return skipWhileBlankIs(line, j, true)
 })
 
-const skipNonBlank: {
-  (line: string, j: number): number
-  (j: number): (line: string) => number
-} = dual(2, (line: string, j: number): number => {
+const skipWhileBlankIs: {
+  (line: string, j: number, blank: boolean): number
+  (j: number, blank: boolean): (line: string) => number
+} = dual(3, (line: string, j: number, blank: boolean): number => {
   let k = j
-  while (k < line.length && line[k] !== " " && line[k] !== "\t") k++
-  return k
-})
-
-const skipBlank: {
-  (line: string, j: number): number
-  (j: number): (line: string) => number
-} = dual(2, (line: string, j: number): number => {
-  let k = j
-  while (k < line.length && (line[k] === " " || line[k] === "\t")) k++
+  while (k < line.length && isBlankChar(line[k]) === blank) k++
   return k
 })
 

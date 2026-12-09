@@ -324,28 +324,32 @@ const parseBlockMapping: {
   (indent: number): (state: ParserState) => CstNode
 } = dual(2, (state: ParserState, indent: number): CstNode => nested(state, () => parseBlockMappingInner(state, indent)))
 
-// decision: column-decided-block-ends
-const blockMapSeqStops: {
+type BlockMapStopRule = {
   (token: YamlToken.Data, indent: number, children: readonly CstNode[], sawExplicitKey: boolean): boolean
   (indent: number, children: readonly CstNode[], sawExplicitKey: boolean): (token: YamlToken.Data) => boolean
-} = dual(4, (token: YamlToken.Data, indent: number, children: readonly CstNode[], sawExplicitKey: boolean): boolean => {
-  if (YamlTokenKind.is.BlockSeqStart(token.kind)) {
-    return (
-      token.column <= indent &&
-      A.isReadonlyArrayNonEmpty(children) &&
-      !lastNonTriviaIsValueSep(children) &&
-      !sawExplicitKey
-    )
-  }
+}
+
+const blockMapStopRule = (
+  body: (token: YamlToken.Data, indent: number, children: readonly CstNode[], sawExplicitKey: boolean) => boolean
+): BlockMapStopRule => dual(4, body)
+
+const seqStartStopsBlockMap: BlockMapStopRule = blockMapStopRule(
+  (token, indent, children, sawExplicitKey) =>
+    token.column <= indent &&
+    A.isReadonlyArrayNonEmpty(children) &&
+    !lastNonTriviaIsValueSep(children) &&
+    !sawExplicitKey
+)
+
+// decision: column-decided-block-ends
+const blockMapSeqStops: BlockMapStopRule = blockMapStopRule((token, indent, children, sawExplicitKey) => {
+  if (YamlTokenKind.is.BlockSeqStart(token.kind)) return seqStartStopsBlockMap(token, indent, children, sawExplicitKey)
   if (!YamlTokenKind.is.BlockSeqEntry(token.kind) || token.column > indent) return false
   return token.column < indent || !lastNonTriviaIsValueSep(children)
 })
 
 // decision: column-decided-block-ends
-const blockMapStops: {
-  (token: YamlToken.Data, indent: number, children: readonly CstNode[], sawExplicitKey: boolean): boolean
-  (indent: number, children: readonly CstNode[], sawExplicitKey: boolean): (token: YamlToken.Data) => boolean
-} = dual(4, (token: YamlToken.Data, indent: number, children: readonly CstNode[], sawExplicitKey: boolean): boolean => {
+const blockMapStops: BlockMapStopRule = blockMapStopRule((token, indent, children, sawExplicitKey) => {
   if (isDocumentBoundary(token)) return true
   if (HashSet.has(blockMapEntryKinds, token.kind)) return token.column < indent && A.isReadonlyArrayNonEmpty(children)
   if (YamlTokenKind.is.BlockMapStart(token.kind)) return token.column < indent
@@ -377,9 +381,23 @@ const parseBlockMapNode: {
     return O.some(parseBlockSequence(state, findFirstSeqEntryColumn(state)))
   }
   if (!YamlTokenKind.is.BlockSeqEntry(token.kind)) return O.some(parseBlockNode(state, token))
-  if (token.column === indent) return O.some(parseCompactSeqValue(state, indent))
-  return O.some(sawExplicitKey ? parseBlockSequence(state, token.column) : consumeLeafToken(state))
+  return O.some(parseSeqEntryInBlockMap({ state, token, indent, sawExplicitKey }))
 })
+
+const parseSeqEntryInBlockMap = ({
+  state,
+  token,
+  indent,
+  sawExplicitKey
+}: {
+  readonly state: ParserState
+  readonly token: YamlToken.Data
+  readonly indent: number
+  readonly sawExplicitKey: boolean
+}): CstNode => {
+  if (token.column === indent) return parseCompactSeqValue(state, indent)
+  return sawExplicitKey ? parseBlockSequence(state, token.column) : consumeLeafToken(state)
+}
 
 function startsCompactMappingKey(state: ParserState): boolean {
   if (atEnd(state)) return false
@@ -462,14 +480,26 @@ const parseBlockValueEnd: {
     }
     if (isBlockScalarToken(state)) return O.some(parseBlockScalar(state))
     if (!explicitKey) return O.none()
-    if (YamlTokenKind.is.BlockSeqStart(token.kind) || YamlTokenKind.is.BlockSeqEntry(token.kind)) {
-      return O.some(parseBlockSequence(state, findFirstSeqEntryColumn(state)))
-    }
-    return YamlTokenKind.is.Scalar(token.kind) && hasImplicitMapAhead(state)
-      ? O.some(parseImplicitBlockMapping(state, parentIndent))
-      : O.none()
+    return parseExplicitKeyValueEnd({ state, token, parentIndent })
   }
 )
+
+const parseExplicitKeyValueEnd = ({
+  state,
+  token,
+  parentIndent
+}: {
+  readonly state: ParserState
+  readonly token: YamlToken.Data
+  readonly parentIndent: number
+}): O.Option<CstNode> => {
+  if (YamlTokenKind.is.BlockSeqStart(token.kind) || YamlTokenKind.is.BlockSeqEntry(token.kind)) {
+    return O.some(parseBlockSequence(state, findFirstSeqEntryColumn(state)))
+  }
+  return YamlTokenKind.is.Scalar(token.kind) && hasImplicitMapAhead(state)
+    ? O.some(parseImplicitBlockMapping(state, parentIndent))
+    : O.none()
+}
 
 // decision: column-decided-block-ends
 const parseBlockValue: {
@@ -594,6 +624,16 @@ const parseImplicitBlockMapping: {
   nested(state, () => parseImplicitBlockMappingInner(state, seqIndent))
 )
 
+const implicitMapEntryKinds: HashSet.HashSet<YamlTokenKind> = HashSet.make<ReadonlyArray<YamlTokenKind>>(
+  "BlockSeqEntry",
+  "BlockMapKey"
+)
+
+const implicitMapValueKinds: HashSet.HashSet<YamlTokenKind> = HashSet.make<ReadonlyArray<YamlTokenKind>>(
+  "BlockMapValue",
+  "BlockSeqStart"
+)
+
 // decision: column-decided-block-ends
 const implicitMapStops: {
   (state: ParserState, token: YamlToken.Data, seqIndent: number, hasChildren: boolean, entryIndent: number): boolean
@@ -609,8 +649,8 @@ const implicitMapStops: {
   ): boolean => {
     if (isDocumentBoundary(token)) return true
     if (token.column > seqIndent) return false
-    if (YamlTokenKind.is.BlockSeqEntry(token.kind) || YamlTokenKind.is.BlockMapKey(token.kind)) return true
-    if (YamlTokenKind.is.BlockMapValue(token.kind) || YamlTokenKind.is.BlockSeqStart(token.kind)) return hasChildren
+    if (HashSet.has(implicitMapEntryKinds, token.kind)) return true
+    if (HashSet.has(implicitMapValueKinds, token.kind)) return hasChildren
     return entryIndent >= 0 && HashSet.has(contentKinds, token.kind) && !isBlockScalarToken(state)
   }
 )

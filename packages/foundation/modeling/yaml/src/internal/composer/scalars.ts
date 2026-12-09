@@ -16,7 +16,7 @@ import * as O from "@beep/utils/Option"
 import type { ScalarStyle } from "../../YamlNode.ts"
 import { YamlScalar } from "../../YamlNode.ts"
 import { RawDiagnostic } from "../../YamlRawDocument.schema.ts"
-import { findKeyIndent, foldBlockLines, hasBlockContent } from "../blockScalar.ts"
+import { findKeyIndent, foldBlockLines, hasBlockContent, lineStartOf } from "../blockScalar.ts"
 import type { CstNode } from "../cst.ts"
 import { childrenOf } from "../cst.ts"
 import { CstNodeType } from "../cst.ts"
@@ -1319,6 +1319,33 @@ const whitespaceSepVerdict = (source: string): boolean | undefined => {
   return source === "," ? false : undefined
 }
 
+const isTrivia = (c: CstNode): boolean =>
+  CstNodeType.is.Whitespace(c.type) || CstNodeType.is.Newline(c.type) || CstNodeType.is.Comment(c.type)
+
+const isTriviaOrProperty = (c: CstNode): boolean =>
+  isTrivia(c) || CstNodeType.is.Anchor(c.type) || CstNodeType.is.Tag(c.type)
+
+const isBlankLayout = (c: CstNode): boolean =>
+  (CstNodeType.is.Whitespace(c.type) && isBlank(c.source)) || CstNodeType.is.Newline(c.type)
+
+const contentIndex = ({
+  children,
+  from,
+  step,
+  skip
+}: {
+  readonly children: ReadonlyArray<CstNode>
+  readonly from: number
+  readonly step: 1 | -1
+  readonly skip: (c: CstNode) => boolean
+}): number => {
+  for (let i = from; step > 0 ? i < children.length : i >= 0; i += step) {
+    const c = children[i]
+    if (P.isNotUndefined(c) && !skip(c)) return i
+  }
+  return -1
+}
+
 /**
  * Finds the next non-trivia CST child in a list, returning the node and its index.
  *
@@ -1367,14 +1394,9 @@ export const findNextContentInList: {
 } = dual(
   2,
   (children: ReadonlyArray<CstNode>, startIdx: number): { readonly node: CstNode; readonly idx: number } | null => {
-    for (let j = startIdx; j < children.length; j++) {
-      const c = children[j]
-      if (P.isUndefined(c)) continue
-      if (CstNodeType.is.Whitespace(c.type) || CstNodeType.is.Newline(c.type) || CstNodeType.is.Comment(c.type))
-        continue
-      return { node: c, idx: j }
-    }
-    return null
+    const idx = contentIndex({ children, from: startIdx, step: 1, skip: isTrivia })
+    const node = children[idx]
+    return P.isUndefined(node) ? null : { node, idx }
   }
 )
 
@@ -1399,13 +1421,7 @@ export const findNextContentInList: {
  * @category utilities
  */
 export function findFirstContent(children: ReadonlyArray<CstNode>): O.Option<CstNode> {
-  for (const c of children) {
-    if (P.isUndefined(c)) continue
-    if (CstNodeType.is.Whitespace(c.type) && isBlank(c.source)) continue
-    if (CstNodeType.is.Newline(c.type)) continue
-    return O.some(c)
-  }
-  return O.none()
+  return O.fromUndefinedOr(children[contentIndex({ children, from: 0, step: 1, skip: isBlankLayout })])
 }
 
 /**
@@ -1429,14 +1445,9 @@ export function findFirstContent(children: ReadonlyArray<CstNode>): O.Option<Cst
  * @category utilities
  */
 export function findLastContent(children: ReadonlyArray<CstNode>): O.Option<CstNode> {
-  for (let i = children.length - 1; i >= 0; i--) {
-    const c = children[i]
-    if (P.isUndefined(c)) continue
-    if (CstNodeType.is.Whitespace(c.type) && isBlank(c.source)) continue
-    if (CstNodeType.is.Newline(c.type)) continue
-    return O.some(c)
-  }
-  return O.none()
+  return O.fromUndefinedOr(
+    children[contentIndex({ children, from: children.length - 1, step: -1, skip: isBlankLayout })]
+  )
 }
 
 /**
@@ -1489,20 +1500,8 @@ export const findNextContentChild: {
    */
   (children: ReadonlyArray<CstNode>, startIdx: number): CstNode | null
 } = dual(2, (children: ReadonlyArray<CstNode>, startIdx: number): CstNode | null => {
-  for (let i = startIdx; i < children.length; i++) {
-    const c = children[i]
-    if (P.isUndefined(c)) continue
-    if (
-      CstNodeType.is.Whitespace(c.type) ||
-      CstNodeType.is.Newline(c.type) ||
-      CstNodeType.is.Comment(c.type) ||
-      CstNodeType.is.Anchor(c.type) ||
-      CstNodeType.is.Tag(c.type)
-    )
-      continue
-    return c
-  }
-  return null
+  const node = children[contentIndex({ children, from: startIdx, step: 1, skip: isTriviaOrProperty })]
+  return P.isUndefined(node) ? null : node
 })
 
 /**
@@ -1646,19 +1645,21 @@ const findParentIndent: {
   return 0
 })
 
+const isSeparationChar = (ch: string | undefined): boolean => ch === " " || ch === "\t" || ch === "\n" || ch === "\r"
+
+const isOpaquePropertyStart = (ch: string | undefined): boolean => ch === "!" || ch === "&"
+
 const parentIndentStep: {
   (text: string, cur: LineCursor): number | undefined
   (cur: LineCursor): (text: string) => number | undefined
 } = dual(2, (text: string, cur: LineCursor): number | undefined => {
   if (MutableRef.get(cur.scanBack) < MutableRef.get(cur.lineStart) && !enterLineBackward(text, cur)) return undefined
-  const ch = text[MutableRef.get(cur.scanBack)]
-  if (ch === " " || ch === "\t" || ch === "\n" || ch === "\r") {
+  if (isSeparationChar(text[MutableRef.get(cur.scanBack)])) {
     MutableRef.decrement(cur.scanBack)
     return undefined
   }
   const tokenStart = tokenStartOf(text, MutableRef.get(cur.scanBack))
-  const opaquePropertyToken = text[tokenStart] === "!" || text[tokenStart] === "&"
-  if (opaquePropertyToken) {
+  if (isOpaquePropertyStart(text[tokenStart])) {
     MutableRef.set(cur.scanBack, tokenStart - 1)
     return undefined
   }
@@ -1748,28 +1749,50 @@ const advanceInQuote: {
   return i
 })
 
-const lineStartOf: {
-  (text: string, pos: number): number
-  (pos: number): (text: string) => number
-} = dual(2, (text: string, pos: number): number => {
-  let lineStart = pos
-  while (lineStart > 0 && text[lineStart - 1] !== "\n" && text[lineStart - 1] !== "\r") lineStart--
-  return lineStart
-})
-
 const findColOnLine: {
   (text: string, pos: number): number
   (pos: number): (text: string) => number
 } = dual(2, (text: string, pos: number): number => pos - lineStartOf(text, pos))
 
+/**
+ * Builds a scan that walks `text` from `from` while each character passes `keep`, stopping at `end`.
+ *
+ * **Details**
+ *
+ * The built scan is dual: `scan(text, from, end)` or `pipe(text, scan(from, end))`. It returns the index of the first
+ * character that fails `keep`, or `end`.
+ *
+ * **Example** (Skip leading indentation)
+ *
+ * ```ts
+ * import { scanWhile } from "./scalars.ts"
+ *
+ * const skipSpaces = scanWhile((ch) => ch === " ")
+ * console.log(skipSpaces("   a", 0, 4)) // 3
+ * ```
+ *
+ * @category constructors
+ */
+export const scanWhile = (
+  keep: (ch: string | undefined) => boolean
+): {
+  (text: string, from: number, end: number): number
+  (from: number, end: number): (text: string) => number
+} =>
+  dual(3, (text: string, from: number, end: number): number => {
+    let i = from
+    while (i < end && keep(text[i])) i++
+    return i
+  })
+
+const findLineEnd = scanWhile((ch) => ch !== "\n" && ch !== "\r")
+
+const skipSpaces = scanWhile((ch) => ch === " ")
+
 const lineEndFrom: {
   (raw: string, i: number): number
   (i: number): (raw: string) => number
-} = dual(2, (raw: string, i: number): number => {
-  let j = i
-  while (j < raw.length && raw[j] !== "\n" && raw[j] !== "\r") j++
-  return j
-})
+} = dual(2, (raw: string, i: number): number => findLineEnd(raw, i, raw.length))
 
 const skipLineBreak: {
   (raw: string, i: number): number
@@ -1782,11 +1805,7 @@ const skipLineBreak: {
 const countLeadingSpaces: {
   (raw: string, i: number): number
   (i: number): (raw: string) => number
-} = dual(2, (raw: string, i: number): number => {
-  let j = i
-  while (j < raw.length && raw[j] === " ") j++
-  return j - i
-})
+} = dual(2, (raw: string, i: number): number => skipSpaces(raw, i, raw.length) - i)
 
 const isLineEnd: {
   (raw: string, i: number): boolean

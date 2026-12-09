@@ -250,6 +250,11 @@ export function getAliasName(...[cst, text]: [cst: CstNode, text: string]): stri
   return cst.source
 }
 
+const NAME_STOP_CHARS = " \t\n\r{}[],"
+
+const isOutsideNsAnchorChar = (ch: string | undefined): boolean =>
+  P.isUndefined(ch) || Str.includes(NAME_STOP_CHARS, ch)
+
 /**
  * Scans an anchor or alias name from a source offset until whitespace or a flow indicator.
  *
@@ -271,19 +276,7 @@ export function getAliasName(...[cst, text]: [cst: CstNode, text: string]): stri
 export function scanName(...[text, start]: [text: string, start: number]): string {
   let end = start
   while (end < text.length) {
-    const ch = text[end]
-    const outsideNsAnchorChar =
-      ch === " " ||
-      ch === "\t" ||
-      ch === "\n" ||
-      ch === "\r" ||
-      ch === "{" ||
-      ch === "}" ||
-      ch === "[" ||
-      ch === "]" ||
-      ch === "," ||
-      P.isUndefined(ch)
-    if (outsideNsAnchorChar) {
+    if (isOutsideNsAnchorChar(text[end])) {
       break
     }
     end++

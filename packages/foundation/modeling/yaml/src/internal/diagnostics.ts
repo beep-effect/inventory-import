@@ -7,11 +7,8 @@
 import { identity } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 
-import { LiteralKit } from "@beep/schema/LiteralKit"
-
-import { $I } from "./identity.ts"
+import type { YamlErrorCode } from "../YamlDiagnostic.schema.ts"
 
 /**
  * Error codes emitted by the lexer stage.
@@ -157,107 +154,6 @@ export const YAML_MODIFY_ERROR_CODES = [
   "CircularReference",
   "NestingDepthExceeded"
 ] as const
-
-/**
- * The lexer-stage error-code union.
- *
- * @category type-level
- */
-export type YamlLexErrorCode = (typeof YAML_LEX_ERROR_CODES)[number]
-
-/**
- * The CST-parser-stage error-code union.
- *
- * @category type-level
- */
-export type YamlParseStageErrorCode = (typeof YAML_PARSE_ERROR_CODES)[number]
-
-/**
- * The composer-stage error-code union.
- *
- * @category type-level
- */
-export type YamlComposeErrorCode = (typeof YAML_COMPOSE_ERROR_CODES)[number]
-
-/**
- * The stringifier-stage error-code union.
- *
- * @category type-level
- */
-export type YamlStringifyStageErrorCode = (typeof YAML_STRINGIFY_ERROR_CODES)[number]
-
-/**
- * The modify-stage error-code union.
- *
- * @category type-level
- */
-export type YamlModifyStageErrorCode = (typeof YAML_MODIFY_ERROR_CODES)[number]
-
-/**
- * All raw diagnostic codes emitted by YAML pipeline stages.
- *
- * **Example** (Validate a pipeline error code)
- *
- * ```ts
- * import * as S from "effect/Schema"
- * import { YamlErrorCode } from "./diagnostics.ts"
- *
- * console.log(S.is(YamlErrorCode)("UnexpectedToken")) // true
- * ```
- *
- * @category schemas
- */
-export const YamlErrorCode = LiteralKit([
-  ...YAML_LEX_ERROR_CODES,
-  ...YAML_PARSE_ERROR_CODES,
-  ...YAML_COMPOSE_ERROR_CODES,
-  ...YAML_STRINGIFY_ERROR_CODES,
-  ...YAML_MODIFY_ERROR_CODES
-]).pipe($I.annotate("RawYamlErrorCode", { description: "All raw diagnostic codes emitted by YAML pipeline stages." }))
-
-export type YamlErrorCode = typeof YamlErrorCode.Type
-
-export declare namespace YamlErrorCode {
-  /**
-   * `YamlErrorCode` as it is encoded.
-   *
-   * @category models
-   */
-  export type Encoded =
-    | "UnexpectedCharacter"
-    | "UnterminatedString"
-    | "InvalidEscapeSequence"
-    | "InvalidUnicode"
-    | "UnterminatedBlockScalar"
-    | "UnterminatedFlowCollection"
-    | "InvalidDirective"
-    | "InvalidTagHandle"
-    | "InvalidAnchorName"
-    | "UnexpectedByteOrderMark"
-    | "InvalidIndentation"
-    | "DuplicateKey"
-    | "UnexpectedToken"
-    | "MissingValue"
-    | "MissingKey"
-    | "TabIndentation"
-    | "InvalidBlockStructure"
-    | "MalformedFlowCollection"
-    | "NestingDepthExceeded"
-    | "UndefinedAlias"
-    | "DuplicateAnchor"
-    | "CircularAlias"
-    | "UnresolvedTag"
-    | "InvalidTagValue"
-    | "AliasCountExceeded"
-    | "CircularReference"
-    | "EmptyDocument"
-    | "PathNotFound"
-    | "InvalidIndex"
-    | "NotNavigable"
-    | "MultiDocumentStream"
-    | "DirectiveCarryingDocument"
-    | "UnsupportedYamlVersion"
-}
 
 /**
  * The single source of truth for which diagnostic codes are fatal to a parse

@@ -79,15 +79,23 @@ const spacingBeforeSharedByCheckAndInfer: {
 } = dual(2, (ctx: LintContext, token: YamlToken): { readonly spaces: number; readonly isTrailingComment: boolean } => {
   let i = token.offset - 1
   let spaces = 0
-  while (i >= 0 && (ctx.text[i] === " " || ctx.text[i] === "\t")) {
+  while (i >= 0 && isSpaceOrTab(ctx.text[i])) {
     spaces++
     i--
   }
-  return {
-    spaces,
-    isTrailingComment: i >= 0 && ctx.text[i] !== "\n" && ctx.text[i] !== "\r" && !(i === 0 && ctx.text[i] === "\uFEFF")
-  }
+  return { spaces, isTrailingComment: hasContentAt(ctx.text, i) }
 })
+
+const isSpaceOrTab = (c: string | undefined): boolean => c === " " || c === "\t"
+
+const hasContentAt: {
+  (text: string, i: number): boolean
+  (i: number): (text: string) => boolean
+} = dual(
+  2,
+  (text: string, i: number): boolean =>
+    i >= 0 && text[i] !== "\n" && text[i] !== "\r" && !(i === 0 && text[i] === "\uFEFF")
+)
 
 const isShebang = (token: YamlToken): boolean => token.offset === 0 && Str.startsWith("#!")(token.text)
 

@@ -216,10 +216,11 @@ const confirmPendingCompactKeyAsLevel: {
 })
 
 const trackBlockIndicator: {
-  (scan: CrossLineContentScan, line: PerLineTokenScan, token: YamlToken): void
   (line: PerLineTokenScan, token: YamlToken): (scan: CrossLineContentScan) => void
+  (scan: CrossLineContentScan, line: PerLineTokenScan, token: YamlToken): void
 } = dual(3, (scan: CrossLineContentScan, line: PerLineTokenScan, token: YamlToken): void => {
-  if (MutableRef.get(line.inlineFlowDepth) !== 0) return
+  const inBlockContext = MutableRef.get(line.inlineFlowDepth) === 0
+  if (!inBlockContext) return
   if (YamlTokenKind.is.BlockMapKey(token.kind))
     MutableRef.set(scan.explicitKeyColumn, token.character - line.prefixWidth)
   if (YamlTokenKind.is.BlockMapValue(token.kind)) MutableRef.set(scan.explicitKeyColumn, undefined)

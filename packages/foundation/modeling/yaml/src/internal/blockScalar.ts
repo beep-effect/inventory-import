@@ -12,8 +12,44 @@ const isLineBreak = (char: string | undefined): boolean => char === "\n" || char
 
 const isIndentChar = (char: string | undefined): boolean => char === " " || char === "\t"
 
-const lineStartOf: {
+/**
+ * The offset where the line holding `pos` starts: just after the nearest line break before it, or 0.
+ *
+ * **Example** (Find the start of the second line)
+ *
+ * ```ts
+ * import { lineStartOf } from "./blockScalar.ts"
+ *
+ * console.log(lineStartOf("a: 1\nb: 2", 7)) // 5
+ * ```
+ *
+ * @category getters
+ */
+export const lineStartOf: {
+  /**
+   * Data-first: the text and the offset in one call.
+   *
+   * **Example** (Find the start of the second line)
+   *
+   * ```ts
+   * import { lineStartOf } from "./blockScalar.ts"
+   *
+   * console.log(lineStartOf("a: 1\nb: 2", 7)) // 5
+   * ```
+   */
   (text: string, pos: number): number
+  /**
+   * Data-last: the offset first, giving a function of the text, for a pipe.
+   *
+   * **Example** (Find the start of the second line in a pipe)
+   *
+   * ```ts
+   * import { lineStartOf } from "./blockScalar.ts"
+   * import { pipe } from "effect/Function"
+   *
+   * console.log(pipe("a: 1\nb: 2", lineStartOf(7))) // 5
+   * ```
+   */
   (pos: number): (text: string) => number
 } = dual(2, (text: string, pos: number): number => {
   let lineStart = pos

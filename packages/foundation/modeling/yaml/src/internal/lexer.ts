@@ -575,19 +575,19 @@ export function createScanner(text: string): YamlScanner {
     return makeToken("Scalar", value, start, sLine, sCol, pos - start)
   })
 
-  const errorSince: {
+  const tokenSince = (
+    kind: YamlTokenKind
+  ): {
     (sLine: number, sCol: number): (start: number) => YamlToken.Data
     (start: number, sLine: number, sCol: number): YamlToken.Data
-  } = dual(3, (start: number, sLine: number, sCol: number): YamlToken.Data =>
-    makeToken("Error", Str.slice(start, pos)(text), start, sLine, sCol)
-  )
+  } =>
+    dual(3, (start: number, sLine: number, sCol: number): YamlToken.Data =>
+      makeToken(kind, Str.slice(start, pos)(text), start, sLine, sCol)
+    )
 
-  const whitespaceSince: {
-    (sLine: number, sCol: number): (start: number) => YamlToken.Data
-    (start: number, sLine: number, sCol: number): YamlToken.Data
-  } = dual(3, (start: number, sLine: number, sCol: number): YamlToken.Data =>
-    makeToken("Whitespace", Str.slice(start, pos)(text), start, sLine, sCol)
-  )
+  const errorSince = tokenSince("Error")
+
+  const whitespaceSince = tokenSince("Whitespace")
 
   function consumeCharToken(kind: YamlTokenKind): YamlToken.Data {
     const start = pos
@@ -723,11 +723,15 @@ export function createScanner(text: string): YamlScanner {
     (start: number, sCol: number): boolean
   } = dual(2, (start: number, sCol: number): boolean => {
     if (lineIndentLocked || flowDepth !== 0 || sCol !== 0) return false
-    let tab = start
-    while (tab < pos && text[tab] !== "\t") tab++
-    const tabIdx = tab < pos ? tab - start : -1
+    const tabIdx = tabIndexSince(start)
     return tabIdx > 0 && !isLineEnd(charAt(pos)) && MutableHashMap.has(blockStartByIndent, tabIdx)
   })
+
+  function tabIndexSince(start: number): number {
+    let tab = start
+    while (tab < pos && text[tab] !== "\t") tab++
+    return tab < pos ? tab - start : -1
+  }
 
   function scanWhitespace(): YamlToken.Data {
     const start = pos
@@ -1071,20 +1075,32 @@ export function createScanner(text: string): YamlScanner {
     if (isNewline(peek())) consumeLineBreak(peek())
 
     const contentIndent = blockContentIndent(start, explicitIndent)
-    // decision: block-scalar-indentation
-    if (contentIndent < 0 || (contentIndent === 0 && MutableHashMap.size(blockStartByIndent) > 0)) {
+    if (isEmptyBlockBody(contentIndent)) {
       return emptyBlockScalar(chomp, start, sLine, sCol)
     }
 
+    const { lines, trailingNewlines } = collectBlockBody(contentIndent)
+
+    const body = isFolded ? foldBlockLines(lines) : A.join(lines, "\n")
+    return makeToken("Scalar", chompBlockValue(body, chomp, trailingNewlines.length), start, sLine, sCol, pos - start)
+  }
+
+  // decision: block-scalar-indentation
+  function isEmptyBlockBody(contentIndent: number): boolean {
+    return contentIndent < 0 || (contentIndent === 0 && MutableHashMap.size(blockStartByIndent) > 0)
+  }
+
+  function collectBlockBody(contentIndent: number): {
+    readonly lines: Array<string>
+    readonly trailingNewlines: Array<string>
+  } {
     const lines: Array<string> = []
     const trailingNewlines: Array<string> = []
     let more = true
     while (more && pos < text.length) {
       more = collectBlockLine(contentIndent, lines, trailingNewlines)
     }
-
-    const body = isFolded ? foldBlockLines(lines) : A.join(lines, "\n")
-    return makeToken("Scalar", chompBlockValue(body, chomp, trailingNewlines.length), start, sLine, sCol, pos - start)
+    return { lines, trailingNewlines }
   }
 
   function scanNodeName(kind: "Anchor" | "Alias"): YamlToken.Data {

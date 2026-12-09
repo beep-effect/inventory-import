@@ -39,14 +39,12 @@ import * as A from "effect/Array"
  * @category models
  */
 export interface Buffer<T> {
-  /** The current items, read-only. */
-  readonly items: () => ReadonlyArray<T>
   /** Adds an item at the end. */
   readonly push: (item: T) => void
-  /** Takes the last item off, or gives `undefined` when the buffer is empty. */
-  readonly pop: () => T | undefined
   /** Swaps the list for a copy of the given items. */
   readonly replace: (items: ReadonlyArray<T>) => void
+  /** The current items, read-only. */
+  readonly items: () => ReadonlyArray<T>
 }
 
 /**
@@ -60,28 +58,28 @@ export interface Buffer<T> {
  *
  * The items given are copied, so the caller's own list never changes with the buffer. Start an empty one from `[]`.
  *
- * **Example** (Take the last item back off)
+ * **Example** (Clear a buffer and start again)
  *
  * ```ts
  * import { makeBuffer } from "./buffer.ts"
  *
  * const open = makeBuffer([1, 2])
- * open.pop() // => 2
- * open.items() // => [1]
+ * open.replace([])
+ * open.push(3)
+ * open.items() // => [3]
  * ```
  *
  * @category constructors
  */
 export const makeBuffer = <T>(initial: ReadonlyArray<T>): Buffer<T> => {
-  let list: Array<T> = A.copy(initial)
+  const held = { list: A.copy(initial) }
   return {
-    items: () => list,
     push: (item) => {
-      list.push(item)
+      held.list.push(item)
     },
-    pop: () => list.pop(),
     replace: (items) => {
-      list = A.copy(items)
-    }
+      held.list = A.copy(items)
+    },
+    items: () => held.list
   }
 }

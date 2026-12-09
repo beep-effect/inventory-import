@@ -15,6 +15,7 @@ import * as O from "@beep/utils/Option"
 import { YamlEdit } from "../../YamlEdit.schema.ts"
 import type { LintContext } from "../../YamlLintRule.schema.ts"
 import { YamlLintDiagnostic, YamlLintSeverity, YamlRule } from "../../YamlLintRule.schema.ts"
+import type { YamlScalar } from "../../YamlNode.ts"
 import { $I } from "../identity.ts"
 import { smallLetters } from "../text.ts"
 import { positionAt, walkScalars } from "./util.ts"
@@ -129,6 +130,19 @@ const TRUE_SET = HashSet.fromIterable(["yes", "on", "true"])
  *
  * @category validation
  */
+const truthyFix: {
+  (scalar: YamlScalar, raw: string, allowed: HashSet.HashSet<string>): YamlEdit | undefined
+  (raw: string, allowed: HashSet.HashSet<string>): (scalar: YamlScalar) => YamlEdit | undefined
+} = dual(3, (scalar: YamlScalar, raw: string, allowed: HashSet.HashSet<string>): YamlEdit | undefined => {
+  if (!P.isBoolean(scalar.value)) {
+    return YamlEdit.make({ offset: scalar.offset, length: scalar.length, content: `"${raw}"` })
+  }
+  const respell = HashSet.has(TRUE_SET, smallLetters(raw)) ? "true" : "false"
+  return HashSet.has(allowed, respell)
+    ? YamlEdit.make({ offset: scalar.offset, length: scalar.length, content: respell })
+    : undefined
+})
+
 export const truthy = YamlRule.make({
   id: "truthy",
   check: dual(2, (ctx: LintContext, options: unknown): Iterable<YamlLintDiagnostic> => {
@@ -150,14 +164,7 @@ export const truthy = YamlRule.make({
         const raw = Str.slice(scalar.offset, scalar.offset + scalar.length)(ctx.text)
         if (!HashSet.has(YAML_1_1_BOOLEAN_FAMILY_SPELLINGS, raw) || HashSet.has(allowed, raw)) return
         const pos = positionAt(ctx.lines, scalar.offset)
-        const isBool = P.isBoolean(scalar.value)
-        const truth = HashSet.has(TRUE_SET, smallLetters(raw))
-        const respell = truth ? "true" : "false"
-        const fix = isBool
-          ? HashSet.has(allowed, respell)
-            ? YamlEdit.make({ offset: scalar.offset, length: scalar.length, content: respell })
-            : undefined
-          : YamlEdit.make({ offset: scalar.offset, length: scalar.length, content: `"${raw}"` })
+        const fix = truthyFix(scalar, raw, allowed)
         out.push(
           YamlLintDiagnostic.make({
             rule: "truthy",

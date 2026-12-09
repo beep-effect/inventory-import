@@ -126,7 +126,7 @@ export function parse(
 export const stringify = (value: unknown): string => stringifyValue(value, StringifyOptionsInput.make({}))
 
 /** Sync stringify of a raw composed document. */
-export const stringifyDocument: {
+export const stringifyEngineDocument: {
   (options: StringifyOptionsInput): (doc: RawYamlDocument) => string
   (doc: RawYamlDocument, options: StringifyOptionsInput): string
 } = dual(2, (doc: RawYamlDocument, options: StringifyOptionsInput): string => stringifyRawDocument(doc, options))

@@ -62,70 +62,6 @@ export const CstVisitorEvent = S.TaggedUnion({
 )
 
 /**
- * Emitted when the CST visitor enters a document node.
- *
- * @category type-level
- */
-export type CstDocumentStartEvent = Extract<CstVisitorEvent, { readonly _tag: "CstDocumentStartEvent" }>
-
-/**
- * Emitted when the CST visitor exits a document node.
- *
- * @category type-level
- */
-export type CstDocumentEndEvent = Extract<CstVisitorEvent, { readonly _tag: "CstDocumentEndEvent" }>
-
-/**
- * Emitted when the CST visitor enters a block-map or flow-map node.
- *
- * @category type-level
- */
-export type CstMapStartEvent = Extract<CstVisitorEvent, { readonly _tag: "CstMapStartEvent" }>
-
-/**
- * Emitted when the CST visitor exits a block-map or flow-map node.
- *
- * @category type-level
- */
-export type CstMapEndEvent = Extract<CstVisitorEvent, { readonly _tag: "CstMapEndEvent" }>
-
-/**
- * Emitted when the CST visitor enters a block-seq or flow-seq node.
- *
- * @category type-level
- */
-export type CstSeqStartEvent = Extract<CstVisitorEvent, { readonly _tag: "CstSeqStartEvent" }>
-
-/**
- * Emitted when the CST visitor exits a block-seq or flow-seq node.
- *
- * @category type-level
- */
-export type CstSeqEndEvent = Extract<CstVisitorEvent, { readonly _tag: "CstSeqEndEvent" }>
-
-/**
- * Emitted when the CST visitor encounters a scalar that is a map key.
- *
- * @category type-level
- */
-export type CstKeyEvent = Extract<CstVisitorEvent, { readonly _tag: "CstKeyEvent" }>
-
-/**
- * Emitted when the CST visitor encounters a scalar that is a map value.
- *
- * @category type-level
- */
-export type CstValueEvent = Extract<CstVisitorEvent, { readonly _tag: "CstValueEvent" }>
-
-/**
- * Emitted when the CST visitor encounters a standalone scalar (not a map key
- * or value — e.g., a sequence item or bare document scalar).
- *
- * @category type-level
- */
-export type CstScalarEvent = Extract<CstVisitorEvent, { readonly _tag: "CstScalarEvent" }>
-
-/**
  * Emitted when the CST visitor encounters an alias reference node (including the leading `*`).
  *
  * @category type-level
@@ -518,6 +454,24 @@ function closeKey(walk: MapWalkState): boolean {
   return emptyKey
 }
 
+type NodeWalk = {
+  (path: Path, depth: number, inFlow: boolean): (node: CstNode) => Generator<CstVisitorEvent>
+  (node: CstNode, path: Path, depth: number, inFlow: boolean): Generator<CstVisitorEvent>
+}
+
+const nodeWalk = (
+  body: (node: CstNode, path: Path, depth: number, inFlow: boolean) => Generator<CstVisitorEvent>
+): NodeWalk => dual(4, body)
+
+type ChildrenWalk = {
+  (path: Path, depth: number): (nodes: ReadonlyArray<CstNode>) => Generator<CstVisitorEvent>
+  (nodes: ReadonlyArray<CstNode>, path: Path, depth: number): Generator<CstVisitorEvent>
+}
+
+const childrenWalk = (
+  body: (nodes: ReadonlyArray<CstNode>, path: Path, depth: number) => Generator<CstVisitorEvent>
+): ChildrenWalk => dual(3, body)
+
 const scalarRoleEvent: {
   (node: CstNode, path: Path, depth: number, walk: MapWalkState): (isKey: boolean) => CstVisitorEvent
   (isKey: boolean, node: CstNode, path: Path, depth: number, walk: MapWalkState): CstVisitorEvent
@@ -527,10 +481,7 @@ const scalarRoleEvent: {
   return CstVisitorEvent.cases.CstKeyEvent.make({ path, depth, source: node.source })
 })
 
-const walkCollection: {
-  (path: Path, depth: number, inFlow: boolean): (node: CstNode) => Generator<CstVisitorEvent>
-  (node: CstNode, path: Path, depth: number, inFlow: boolean): Generator<CstVisitorEvent>
-} = dual(4, function* (node: CstNode, path: Path, depth: number, inFlow: boolean): Generator<CstVisitorEvent> {
+const walkCollection: NodeWalk = nodeWalk(function* (node, path, depth, inFlow) {
   if (!isMapCstNode(node)) {
     yield CstVisitorEvent.cases.CstSeqStartEvent.make({ path, depth, source: node.source })
     yield* walkSiblings(childrenOf(node), path, depth + 1)
@@ -543,19 +494,13 @@ const walkCollection: {
   yield CstVisitorEvent.cases.CstMapEndEvent.make({ path, depth })
 })
 
-const walkCollectionOrAlias: {
-  (path: Path, depth: number, inFlow: boolean): (node: CstNode) => Generator<CstVisitorEvent>
-  (node: CstNode, path: Path, depth: number, inFlow: boolean): Generator<CstVisitorEvent>
-} = dual(4, function* (node: CstNode, path: Path, depth: number, inFlow: boolean): Generator<CstVisitorEvent> {
+const walkCollectionOrAlias: NodeWalk = nodeWalk(function* (node, path, depth, inFlow) {
   if (isMapCstNode(node) || isSeqCstNode(node)) yield* walkCollection(node, path, depth, inFlow)
   else yield CstVisitorEvent.cases.CstAliasEvent.make({ path, depth, source: node.source })
 })
 
 // decision: first-key-outside-block-map
-const walkSiblings: {
-  (path: Path, depth: number): (nodes: ReadonlyArray<CstNode>) => Generator<CstVisitorEvent>
-  (nodes: ReadonlyArray<CstNode>, path: Path, depth: number): Generator<CstVisitorEvent>
-} = dual(3, function* (nodes: ReadonlyArray<CstNode>, path: Path, depth: number): Generator<CstVisitorEvent> {
+const walkSiblings: ChildrenWalk = childrenWalk(function* (nodes, path, depth) {
   for (const [i, node] of nodes.entries()) {
     if (!isTriviaCstNode(node)) yield* walkSibling(nodes, i, path, depth)
   }
@@ -697,10 +642,7 @@ const walkBlockMapChild: {
 )
 
 // decision: first-key-outside-block-map
-const walkBlockMapChildren: {
-  (path: Path, depth: number): (children: ReadonlyArray<CstNode>) => Generator<CstVisitorEvent>
-  (children: ReadonlyArray<CstNode>, path: Path, depth: number): Generator<CstVisitorEvent>
-} = dual(3, function* (children: ReadonlyArray<CstNode>, path: Path, depth: number): Generator<CstVisitorEvent> {
+const walkBlockMapChildren: ChildrenWalk = childrenWalk(function* (children, path, depth) {
   const firstKeyExternal = findMapContent(children, 0)?.source === ":"
   const walk: MapWalkState = MapWalkState.make({
     expectingKey: !firstKeyExternal,
@@ -747,10 +689,7 @@ const walkFlowMapChild: {
 })
 
 // decision: first-key-outside-block-map
-const walkFlowMapChildren: {
-  (path: Path, depth: number): (children: ReadonlyArray<CstNode>) => Generator<CstVisitorEvent>
-  (children: ReadonlyArray<CstNode>, path: Path, depth: number): Generator<CstVisitorEvent>
-} = dual(3, function* (children: ReadonlyArray<CstNode>, path: Path, depth: number): Generator<CstVisitorEvent> {
+const walkFlowMapChildren: ChildrenWalk = childrenWalk(function* (children, path, depth) {
   const walk: MapWalkState = MapWalkState.make({ expectingKey: true, keyHasContent: false, crossedNewline: false })
   for (const child of children) {
     yield* walkFlowMapChild(child, path, depth, walk)

@@ -191,6 +191,18 @@ export const joinPendingComments = (parts: ReadonlyArray<PendingComment>): O.Opt
   return O.some(out)
 }
 
+type SpanPredicate = {
+  (start: number, end: number): (text: string) => boolean
+  (text: string, start: number, end: number): boolean
+}
+
+const spanPredicate = (test: (gap: string) => boolean): SpanPredicate =>
+  dual(
+    3,
+    (text: string, start: number, end: number): boolean =>
+      start >= 0 && test(Str.slice(Math.max(0, start), Math.max(0, end))(text))
+  )
+
 /**
  * True when the source text between `start` (exclusive of its line) and `end`
  * contains at least one blank line (a newline followed, after optional
@@ -238,11 +250,7 @@ export const hasBlankLineBetween: {
    * ```
    */
   (text: string, start: number, end: number): boolean
-} = dual(3, (text: string, start: number, end: number): boolean => {
-  if (start < 0) return false
-  const gap = Str.slice(Math.max(0, start), Math.max(0, end))(text)
-  return /(?:\r\n|\r(?!\n)|\n)[ \t]*(?:\r\n|\r|\n)/.test(gap)
-})
+} = spanPredicate((gap) => /(?:\r\n|\r(?!\n)|\n)[ \t]*(?:\r\n|\r|\n)/.test(gap))
 
 /**
  * True when there is no line break between `start` and `end` in `text`.
@@ -289,10 +297,7 @@ export const sameLineSpan: {
    * ```
    */
   (text: string, start: number, end: number): boolean
-} = dual(3, (text: string, start: number, end: number): boolean => {
-  if (start < 0) return false
-  return !/[\r\n]/.test(Str.slice(Math.max(0, start), Math.max(0, end))(text))
-})
+} = spanPredicate((gap) => !/[\r\n]/.test(gap))
 
 /**
  * The index of the last character before `offset` that is not a space or
@@ -674,6 +679,19 @@ export const blankAboveIsKeepChompContent: {
   return start >= scalar.offset && start < scalar.offset + scalar.length
 })
 
+const lineEndFrom =
+  (text: string) =>
+  (from: number): number => {
+    let end = from
+    while (end < text.length && !isLineBreakChar(text[end])) end++
+    return end
+  }
+
+const lineBreakWidthAt =
+  (text: string) =>
+  (at: number): number =>
+    text[at] === "\r" && text[at + 1] === "\n" ? 2 : 1
+
 /**
  * True when the line immediately below the line containing `offset` is blank
  * (empty or horizontal whitespace only) AND is itself followed by another
@@ -725,12 +743,10 @@ export const hasBlankLineBelow: {
    */
   (text: string, offset: number): boolean
 } = dual(2, (text: string, offset: number): boolean => {
-  let lineEnd = Math.max(0, offset)
-  while (lineEnd < text.length && text[lineEnd] !== "\n" && text[lineEnd] !== "\r") lineEnd++
+  const lineEnd = lineEndFrom(text)(Math.max(0, offset))
   if (lineEnd >= text.length) return false
-  const nextStart = lineEnd + (text[lineEnd] === "\r" && text[lineEnd + 1] === "\n" ? 2 : 1)
-  let nextEnd = nextStart
-  while (nextEnd < text.length && text[nextEnd] !== "\n" && text[nextEnd] !== "\r") nextEnd++
+  const nextStart = lineEnd + lineBreakWidthAt(text)(lineEnd)
+  const nextEnd = lineEndFrom(text)(nextStart)
   return nextEnd < text.length && isBlank(Str.slice(nextStart, nextEnd)(text))
 })
 

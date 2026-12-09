@@ -169,17 +169,7 @@ export declare namespace YamlFormattingOptions {
    *
    * @category models
    */
-  export interface Encoded {
-    readonly indent?: number
-    readonly lineWidth?: number
-    readonly defaultScalarStyle?: "plain" | "single-quoted" | "double-quoted" | "block-literal" | "block-folded"
-    readonly defaultCollectionStyle?: "block" | "flow"
-    readonly sortKeys?: boolean
-    readonly indentSequences?: boolean
-    readonly quoteStyle?: "Single" | "Double" | "Auto"
-    readonly quoteCompat?: "yaml-1.1"
-    readonly finalNewline?: boolean
-    readonly forceDefaultStyles?: boolean
+  export interface Encoded extends YamlStringifyOptions.Encoded {
     readonly preserveComments?: boolean
     readonly range?: YamlRange.Encoded
     readonly requoteScalars?: boolean
@@ -1208,6 +1198,20 @@ const isSpliceableScalar = (target: YamlNode | null): target is YamlScalar =>
   isRegionalStyle(target.style) &&
   target.sourceMultiline !== true
 
+const isUnsupportedModifyVersion = (version: string): boolean => version !== "1.1" && version !== "1.2"
+
+const regionalEditOptions: {
+  (options: YamlStringifyOptions | undefined, yaml11: boolean): YamlStringifyOptions | undefined
+  (yaml11: boolean): (options: YamlStringifyOptions | undefined) => YamlStringifyOptions | undefined
+} = dual(2, (options: YamlStringifyOptions | undefined, yaml11: boolean): YamlStringifyOptions | undefined => {
+  if (!yaml11) return options
+  return YamlStringifyOptions.make(
+    P.isUndefined(options)
+      ? { quoteCompat: QuoteCompat.Enum["yaml-1.1"] }
+      : Struct.assign(options, { quoteCompat: QuoteCompat.Enum["yaml-1.1"] })
+  )
+})
+
 const tryRegionalScalarEdit: {
   (
     doc: RawYamlDocument,
@@ -1238,14 +1242,29 @@ const tryRegionalScalarEdit: {
     if (P.isUndefined(found)) return undefined
     const { node: target, inFlow } = found
     if (!isSpliceableScalar(target)) return undefined
-    const span = Str.slice(target.offset, target.offset + target.length)(text)
-    const rendered = renderRegionalScalarText(target, value, inFlow, options)
-    if (P.isUndefined(rendered)) return undefined
-    if (rendered === span) return []
-    if (!regionalRenderPreservesValue(rendered, value, inFlow)) return undefined
-    return [{ offset: target.offset, length: target.length, content: rendered }]
+    return regionalScalarSplice({ text, target, value, inFlow, options })
   }
 )
+
+type RegionalSplice = {
+  readonly text: string
+  readonly target: YamlScalar
+  readonly value: string | number | boolean
+  readonly inFlow: boolean
+  readonly options: YamlStringifyOptions | undefined
+}
+
+const regionalScalarSplice = (
+  splice: RegionalSplice
+): ReadonlyArray<{ readonly offset: number; readonly length: number; readonly content: string }> | undefined => {
+  const { text, target, value, inFlow, options } = splice
+  const span = Str.slice(target.offset, target.offset + target.length)(text)
+  const rendered = renderRegionalScalarText(target, value, inFlow, options)
+  if (P.isUndefined(rendered)) return undefined
+  if (rendered === span) return []
+  if (!regionalRenderPreservesValue(rendered, value, inFlow)) return undefined
+  return [{ offset: target.offset, length: target.length, content: rendered }]
+}
 
 const PROLOGUE_HEAD = "^(?:(?:%[^\\n]*|[ \\t]*(?:#[^\\n]*|\\r)?)\\n)*---"
 
@@ -1836,30 +1855,19 @@ export class YamlFormat {
         })
       }
       const version = declaredYamlVersion(doc.directives)
-      if (O.isSome(version) && version.value !== "1.1" && version.value !== "1.2") {
+      const unsupportedVersion = O.filter(version, isUnsupportedModifyVersion)
+      if (O.isSome(unsupportedVersion)) {
         return yield* modifyRefusal(
           text,
           index,
           path,
           "UnsupportedYamlVersion",
-          `Cannot modify a %YAML ${version.value} document: modify writes YAML 1.2, and YAML 1.1 under a %YAML 1.1 directive`
+          `Cannot modify a %YAML ${unsupportedVersion.value} document: modify writes YAML 1.2, and YAML 1.1 under a %YAML 1.1 directive`
         )
       }
       const yaml11 = O.contains(version, "1.1")
 
-      const regional = tryRegionalScalarEdit(
-        text,
-        doc,
-        path,
-        value,
-        yaml11
-          ? YamlStringifyOptions.make(
-              P.isUndefined(options)
-                ? { quoteCompat: QuoteCompat.Enum["yaml-1.1"] }
-                : Struct.assign(options, { quoteCompat: QuoteCompat.Enum["yaml-1.1"] })
-            )
-          : options
-      )
+      const regional = tryRegionalScalarEdit(text, doc, path, value, regionalEditOptions(options, yaml11))
       if (P.isNotUndefined(regional)) {
         return A.map(regional, (e) => YamlEdit.make(e))
       }

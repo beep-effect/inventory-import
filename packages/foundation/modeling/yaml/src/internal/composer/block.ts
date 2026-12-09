@@ -17,13 +17,13 @@ import * as Struct from "effect/Struct"
 import { defect } from "@beep/utils/Defect"
 import * as O from "@beep/utils/Option"
 
+import type { YamlErrorCode } from "../../YamlDiagnostic.schema.ts"
 import { YamlAlias, YamlMap, YamlNode, YamlPair, YamlScalar, YamlSeq } from "../../YamlNode.ts"
 import { RawDiagnostic } from "../../YamlRawDocument.schema.ts"
 import type { Buffer } from "../buffer.ts"
 import { childrenOf, hasWidth } from "../cst.ts"
 import { CstNode } from "../cst.ts"
 import { CstNodeType } from "../cst.ts"
-import type { YamlErrorCode } from "../diagnostics.ts"
 import { $I } from "../identity.ts"
 import { isBlank, trimmed, trimmedEnd } from "../text.ts"
 import { checkAnchorOnAlias, getAnchorName, makeAlias, registerAnchor, registerMetaAnchor } from "./anchors.ts"
@@ -63,6 +63,7 @@ import {
   plainScalarWithMeta,
   resolveScalar,
   scalarWithMeta,
+  scanWhile,
   shouldPreserveRaw
 } from "./scalars.ts"
 import type { ComposerState } from "./state.ts"
@@ -213,46 +214,50 @@ export const composeBlockMap: {
         length: blockMapCst.length
       })
     }
-    const parsed = composeBlockMapInner(blockMapCst, state, externalFirstKey, meta)
+    const parsed = composeBlockMapInner({ blockMapCst, state, externalFirstKey, meta })
     exitNesting(state)
     return parsed
   }
 )
 
-const composeBlockMapInner: {
-  (state: ComposerState, externalFirstKey?: YamlNode, meta?: NodeMeta): (blockMapCst: CstNode) => YamlMap
-  (blockMapCst: CstNode, state: ComposerState, externalFirstKey?: YamlNode, meta?: NodeMeta): YamlMap
-} = dual(
-  (args) => P.hasProperty(args[0], "source"),
-  (blockMapCst: CstNode, state: ComposerState, externalFirstKey?: YamlNode, meta?: NodeMeta): YamlMap => {
-    const children = childrenOf(blockMapCst)
-    const pairs: YamlPair[] = []
+const composeBlockMapInner = ({
+  blockMapCst,
+  state,
+  externalFirstKey,
+  meta
+}: {
+  readonly blockMapCst: CstNode
+  readonly state: ComposerState
+  readonly externalFirstKey: YamlNode | undefined
+  readonly meta: NodeMeta | undefined
+}): YamlMap => {
+  const children = childrenOf(blockMapCst)
+  const pairs: YamlPair[] = []
 
-    const extKeyOffset = externalFirstKey?.offset
-    const extKeyCol = P.isNotUndefined(extKeyOffset) ? lineIndentColumn(state.text, extKeyOffset) : undefined
-    const items = flattenBlockMapChildren(children, state, extKeyCol, extKeyOffset)
+  const extKeyOffset = externalFirstKey?.offset
+  const extKeyCol = P.isNotUndefined(extKeyOffset) ? lineIndentColumn(state.text, extKeyOffset) : undefined
+  const items = flattenBlockMapChildren(children, state, extKeyCol, extKeyOffset)
 
-    if (P.isNotUndefined(externalFirstKey)) {
-      items.unshift(SemanticKey.make({ kind: "Key", node: externalFirstKey }))
-    }
-
-    const trailingComment = buildPairs(items, pairs, state.text, state.escapedComments)
-
-    if (state.options.uniqueKeys) checkDuplicateKeys(pairs, state)
-    checkMultilineImplicitKeys(pairs, state)
-
-    const offset = P.isUndefined(externalFirstKey) ? blockMapCst.offset : externalFirstKey.offset
-    const end = trimDisownedTrailingComments(
-      state.text,
-      offset,
-      blockMapCst.offset + blockMapCst.length,
-      state.escapedComments.items()
-    )
-    const length = end - offset
-
-    return finishBlockMap(pairs, trailingComment, meta, state, offset, length)
+  if (P.isNotUndefined(externalFirstKey)) {
+    items.unshift(SemanticKey.make({ kind: "Key", node: externalFirstKey }))
   }
-)
+
+  const trailingComment = buildPairs(items, pairs, state.text, state.escapedComments)
+
+  if (state.options.uniqueKeys) checkDuplicateKeys(pairs, state)
+  checkMultilineImplicitKeys(pairs, state)
+
+  const offset = P.isUndefined(externalFirstKey) ? blockMapCst.offset : externalFirstKey.offset
+  const end = trimDisownedTrailingComments(
+    state.text,
+    offset,
+    blockMapCst.offset + blockMapCst.length,
+    state.escapedComments.items()
+  )
+  const length = end - offset
+
+  return finishBlockMap(pairs, trailingComment, meta, state, offset, length)
+}
 
 const finishBlockMap: {
   (
@@ -650,8 +655,44 @@ const reportSpan: {
     )
 )
 
-const isPunctuationToken: {
+/**
+ * True when a CST node is the whitespace-class punctuation token written as `source`.
+ *
+ * **Example** (Recognize an explicit-key indicator)
+ *
+ * ```ts
+ * import { isPunctuationToken } from "./block.ts"
+ *
+ * console.log(isPunctuationToken({ type: "Whitespace", source: "?", offset: 0, length: 1 }, "?")) // true
+ * ```
+ *
+ * @category predicates
+ */
+export const isPunctuationToken: {
+  /**
+   * Data-first: the node and the punctuation it should be, in one call.
+   *
+   * **Example** (Recognize an explicit-key indicator)
+   *
+   * ```ts
+   * import { isPunctuationToken } from "./block.ts"
+   *
+   * console.log(isPunctuationToken({ type: "Whitespace", source: "?", offset: 0, length: 1 }, "?")) // true
+   * ```
+   */
   (node: CstNode | undefined, source: string): boolean
+  /**
+   * Data-last: the punctuation first, giving a predicate of the node, for a pipe.
+   *
+   * **Example** (Recognize an explicit-key indicator in a pipe)
+   *
+   * ```ts
+   * import { isPunctuationToken } from "./block.ts"
+   * import { pipe } from "effect/Function"
+   *
+   * console.log(pipe({ type: "Whitespace", source: ":", offset: 0, length: 1 }, isPunctuationToken("?"))) // false
+   * ```
+   */
   (source: string): (node: CstNode | undefined) => boolean
 } = dual(
   2,
@@ -659,7 +700,20 @@ const isPunctuationToken: {
     CstNodeType.is.Whitespace(node?.type) && node.source === source
 )
 
-const isBlankWhitespaceToken = (node: CstNode | undefined): boolean =>
+/**
+ * True when a CST node is a whitespace-class token whose source is only blank space.
+ *
+ * **Example** (Recognize a blank whitespace token)
+ *
+ * ```ts
+ * import { isBlankWhitespaceToken } from "./block.ts"
+ *
+ * console.log(isBlankWhitespaceToken({ type: "Whitespace", source: "  ", offset: 0, length: 2 })) // true
+ * ```
+ *
+ * @category predicates
+ */
+export const isBlankWhitespaceToken = (node: CstNode | undefined): boolean =>
   CstNodeType.is.Whitespace(node?.type) && isBlank(node.source)
 
 const isPlainFlowScalarNode = (node: CstNode): boolean =>
@@ -745,6 +799,32 @@ class BlockMapScan extends S.Opaque<BlockMapScan, { readonly brand: unique symbo
 ) {}
 
 const isBlockMapScanFirst = (args: IArguments): boolean => P.hasProperty(args[0], "sawNewlineSincePending")
+
+type ScanStep<Scan, A> = {
+  (scan: Scan, child: CstNode, state: ComposerState): A
+  (child: CstNode, state: ComposerState): (scan: Scan) => A
+}
+
+/**
+ * Makes a dual step of a composer walk: it reads the walk's state, the CST child at hand and the composer state.
+ *
+ * **Example** (Describe a child from a walk)
+ *
+ * ```ts
+ * import { ParseOptionsInput } from "../options.ts"
+ * import { scanStep } from "./block.ts"
+ * import { createState } from "./state.ts"
+ * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
+ *
+ * const state = createState("a", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
+ * const describe = scanStep<string, string>((scan, child) => `${scan}:${child.source}`)
+ * console.log(describe("map", { type: "FlowScalar", source: "a", offset: 0, length: 1 }, state)) // map:a
+ * ```
+ *
+ * @category constructors
+ */
+export const scanStep = <Scan, A>(body: (scan: Scan, child: CstNode, state: ComposerState) => A): ScanStep<Scan, A> =>
+  dual(3, body)
 
 const makeBlockMapScan: {
   (
@@ -918,10 +998,7 @@ const pushInlineImplicitKeyMap: {
   scan.index = endIdx - 1
 })
 
-const flattenExplicitKeyIndicator: {
-  (scan: BlockMapScan, child: CstNode, state: ComposerState): void
-  (child: CstNode, state: ComposerState): (scan: BlockMapScan) => void
-} = dual(3, (scan: BlockMapScan, child: CstNode, state: ComposerState): void => {
+const flattenExplicitKeyIndicator = scanStep<BlockMapScan, void>((scan, child, state) => {
   const qCol = lineCol(state.text, child.offset).column
   scan.pendingExplicitKeyCol = qCol
   scan.afterValueSep = false
@@ -933,10 +1010,7 @@ const flattenExplicitKeyIndicator: {
   })
 })
 
-const flattenBlockValueSep: {
-  (scan: BlockMapScan, child: CstNode, state: ComposerState): void
-  (child: CstNode, state: ComposerState): (scan: BlockMapScan) => void
-} = dual(3, (scan: BlockMapScan, child: CstNode, state: ComposerState): void => {
+const flattenBlockValueSep = scanStep<BlockMapScan, void>((scan, child, state) => {
   validateNoTabAfterContinuationValueSep(child, scan.children, scan.index, state)
   flushCombinedMetaAsEmpty(scan, state, child.offset)
   scan.items.push(
@@ -949,10 +1023,7 @@ const flattenBlockValueSep: {
   scan.lastValueSepOffset = child.offset
 })
 
-const reportStraySequenceDash: {
-  (scan: BlockMapScan, child: CstNode, state: ComposerState): void
-  (child: CstNode, state: ComposerState): (scan: BlockMapScan) => void
-} = dual(3, (scan: BlockMapScan, child: CstNode, state: ComposerState): void => {
+const reportStraySequenceDash = scanStep<BlockMapScan, void>((scan, child, state) => {
   if (scan.lastValueSepOffset < 0) return
   const onSepLine = sameLine(state.text, scan.lastValueSepOffset, child.offset)
   if (onSepLine) {
@@ -967,10 +1038,7 @@ const reportStraySequenceDash: {
   }
 })
 
-const flattenBlockPunctuation: {
-  (scan: BlockMapScan, child: CstNode, state: ComposerState): void
-  (child: CstNode, state: ComposerState): (scan: BlockMapScan) => void
-} = dual(3, (scan: BlockMapScan, child: CstNode, state: ComposerState): void => {
+const flattenBlockPunctuation = scanStep<BlockMapScan, void>((scan, child, state) => {
   if (child.source === "?") {
     flattenExplicitKeyIndicator(scan, child, state)
     return
@@ -982,19 +1050,13 @@ const flattenBlockPunctuation: {
   if (child.source === "-") reportStraySequenceDash(scan, child, state)
 })
 
-const acceptBlockMapProperty: {
-  (scan: BlockMapScan, child: CstNode, state: ComposerState): void
-  (child: CstNode, state: ComposerState): (scan: BlockMapScan) => void
-} = dual(3, (scan: BlockMapScan, child: CstNode, state: ComposerState): void => {
+const acceptBlockMapProperty = scanStep<BlockMapScan, void>((scan, child, state) => {
   validatePropertyContinuationColumn(child, state, scan.afterValueSep, scan.lastValueSepOffset, scan.lastKeyColumn)
   commitOuterIfNewlineSeen(scan, state, child)
   validatePendingProperty(child, scan.pendingMeta, state)
 })
 
-const flushValueMetaBeforeKey: {
-  (scan: BlockMapScan, child: CstNode, state: ComposerState): void
-  (child: CstNode, state: ComposerState): (scan: BlockMapScan) => void
-} = dual(3, (scan: BlockMapScan, child: CstNode, state: ComposerState): void => {
+const flushValueMetaBeforeKey = scanStep<BlockMapScan, void>((scan, child, state) => {
   if (!scan.afterValueSep) return
   const valueSepOffset = findValueSepOffset(scan.children, scan.index + 1)
   if (valueSepOffset < 0) return
@@ -1014,10 +1076,7 @@ const isAfterImplicitValueSep: {
     scan.afterValueSep && scan.lastValueSepOffset >= 0 && hasNonWhitespaceBeforeOnLine(text, scan.lastValueSepOffset)
 )
 
-const reportSameLineNestedKey: {
-  (scan: BlockMapScan, child: CstNode, state: ComposerState): void
-  (child: CstNode, state: ComposerState): (scan: BlockMapScan) => void
-} = dual(3, (scan: BlockMapScan, child: CstNode, state: ComposerState): void => {
+const reportSameLineNestedKey = scanStep<BlockMapScan, void>((scan, child, state) => {
   if (!CstNodeType.is.FlowScalar(child.type) || !isAfterImplicitValueSep(scan, state.text)) return
   const nextValueSepOffset = findValueSepOffset(scan.children, scan.index + 1)
   if (nextValueSepOffset < 0) return
@@ -1029,10 +1088,7 @@ const reportSameLineNestedKey: {
   }
 })
 
-const composeNestedMapFromScalarKey: {
-  (scan: BlockMapScan, child: CstNode, state: ComposerState): boolean
-  (child: CstNode, state: ComposerState): (scan: BlockMapScan) => boolean
-} = dual(3, (scan: BlockMapScan, child: CstNode, state: ComposerState): boolean => {
+const composeNestedMapFromScalarKey = scanStep<BlockMapScan, boolean>((scan, child, state) => {
   const nextContent = findNextContentInList(scan.children, scan.index + 1)
   if (P.isNull(nextContent) || !CstNodeType.is.BlockMap(nextContent.node.type)) return false
   if (hasValueSepBetween(scan.children, scan.index + 1, nextContent.idx)) return false
@@ -1097,10 +1153,7 @@ const isMultilineKeyCandidate: {
     hasValueSepThroughPlainScalars(scan.children, scan.index + 1)
 )
 
-const composeExplicitMultilineKey: {
-  (scan: BlockMapScan, child: CstNode, state: ComposerState): boolean
-  (child: CstNode, state: ComposerState): (scan: BlockMapScan) => boolean
-} = dual(3, (scan: BlockMapScan, child: CstNode, state: ComposerState): boolean => {
+const composeExplicitMultilineKey = scanStep<BlockMapScan, boolean>((scan, child, state) => {
   if (!isMultilineKeyCandidate(scan, child)) return false
   if (!isIndentedExplicitKeyContinuation(scan.children, scan.index, state.text)) return false
   const { value: keyValue, nextIdx: keyNextIdx } = collectMultilineKey(scan.children, scan.index)
@@ -1110,10 +1163,7 @@ const composeExplicitMultilineKey: {
   return true
 })
 
-const reportTrailingKeyContent: {
-  (scan: BlockMapScan, child: CstNode, state: ComposerState): void
-  (child: CstNode, state: ComposerState): (scan: BlockMapScan) => void
-} = dual(3, (scan: BlockMapScan, child: CstNode, state: ComposerState): void => {
+const reportTrailingKeyContent = scanStep<BlockMapScan, void>((scan, child, state) => {
   if (hasNonWhitespaceBeforeOnLine(state.text, child.offset)) return
   const prev = precedingSignificantChild(scan.children, scan.index)
   if (isPunctuationToken(prev, "-") || isPunctuationToken(prev, "?")) return
@@ -1228,10 +1278,7 @@ const reportKeyAfterMultilineValue: {
   }
 })
 
-const flattenPlainBlockMapScalar: {
-  (scan: BlockMapScan, child: CstNode, state: ComposerState): void
-  (child: CstNode, state: ComposerState): (scan: BlockMapScan) => void
-} = dual(3, (scan: BlockMapScan, child: CstNode, state: ComposerState): void => {
+const flattenPlainBlockMapScalar = scanStep<BlockMapScan, void>((scan, child, state) => {
   const isValuePosition = scan.afterValueSep
   if (!isValuePosition) reportTrailingKeyContent(scan, child, state)
   const minContCol = implicitValueMinColumn(scan, state.text)
@@ -1247,10 +1294,7 @@ const flattenPlainBlockMapScalar: {
   scan.index = collected.nextIdx - 1
 })
 
-const flattenOtherBlockMapScalar: {
-  (scan: BlockMapScan, child: CstNode, state: ComposerState): void
-  (child: CstNode, state: ComposerState): (scan: BlockMapScan) => void
-} = dual(3, (scan: BlockMapScan, child: CstNode, state: ComposerState): void => {
+const flattenOtherBlockMapScalar = scanStep<BlockMapScan, void>((scan, child, state) => {
   const style = getScalarStyle(child)
   const isValuePosition = scan.afterValueSep
   const scalar = makeScalar(child, state, metaOrUndefined(combinedPending(scan)))
@@ -1261,10 +1305,7 @@ const flattenOtherBlockMapScalar: {
   }
 })
 
-const flattenBlockMapScalar: {
-  (scan: BlockMapScan, child: CstNode, state: ComposerState): void
-  (child: CstNode, state: ComposerState): (scan: BlockMapScan) => void
-} = dual(3, (scan: BlockMapScan, child: CstNode, state: ComposerState): void => {
+const flattenBlockMapScalar = scanStep<BlockMapScan, void>((scan, child, state) => {
   validateNoDoubleAnchorOnScalar(child, scan.children, scan.index, scan.outerMeta, scan.pendingMeta, state)
   commitOuterIfNewlineSeen(scan, state)
   flushValueMetaBeforeKey(scan, child, state)
@@ -1278,10 +1319,7 @@ const flattenBlockMapScalar: {
   flattenOtherBlockMapScalar(scan, child, state)
 })
 
-const flattenBlockMapAlias: {
-  (scan: BlockMapScan, child: CstNode, state: ComposerState): void
-  (child: CstNode, state: ComposerState): (scan: BlockMapScan) => void
-} = dual(3, (scan: BlockMapScan, child: CstNode, state: ComposerState): void => {
+const flattenBlockMapAlias = scanStep<BlockMapScan, void>((scan, child, state) => {
   commitOuterIfNewlineSeen(scan, state)
   const nextAlias = findNextContentInList(scan.children, scan.index + 1)
   if (P.isNotNull(nextAlias) && CstNodeType.is.BlockMap(nextAlias.node.type)) {
@@ -1295,10 +1333,7 @@ const flattenBlockMapAlias: {
   pushConsumedBlockMapNode(scan, state, makeAlias(child, state))
 })
 
-const flattenNestedBlockMap: {
-  (scan: BlockMapScan, child: CstNode, state: ComposerState): void
-  (child: CstNode, state: ComposerState): (scan: BlockMapScan) => void
-} = dual(3, (scan: BlockMapScan, child: CstNode, state: ComposerState): void => {
+const flattenNestedBlockMap = scanStep<BlockMapScan, void>((scan, child, state) => {
   commitOuterIfNewlineSeen(scan, state)
   if (hasMeta(scan.pendingMeta) && blockMapStartsWithValueSep(child)) {
     const emptyKey = scalarWithMeta(null, scan.pendingMeta, state, child.offset, 0)
@@ -1310,10 +1345,7 @@ const flattenNestedBlockMap: {
   pushConsumedBlockMapNode(scan, state, map)
 })
 
-const flattenNestedBlockSeq: {
-  (scan: BlockMapScan, child: CstNode, state: ComposerState): void
-  (child: CstNode, state: ComposerState): (scan: BlockMapScan) => void
-} = dual(3, (scan: BlockMapScan, child: CstNode, state: ComposerState): void => {
+const flattenNestedBlockSeq = scanStep<BlockMapScan, void>((scan, child, state) => {
   commitOuterIfNewlineSeen(scan, state)
   const seqMeta = combinedPending(scan)
   const parserPlaceholderSeq = !hasWidth(child)
@@ -1564,19 +1596,18 @@ const noteContentColumn: {
   if (build.contentColumn < 0 && offset >= 0) build.contentColumn = columnAt(build.text, offset)
 })
 
+const blankOpensPairSpace =
+  (build: PairBuild) =>
+  (anchorOffset: number): boolean =>
+    !build.pendingSpace && build.lastEnd >= 0 && !blankAboveIsKeepChompContent(build.text, anchorOffset, build.lastNode)
+
 const takePairPendingFields: {
   (build: PairBuild, anchorOffset: number): CommentFields
   (anchorOffset: number): (build: PairBuild) => CommentFields
 } = dual(2, (build: PairBuild, anchorOffset: number): CommentFields => {
   const joined = joinPendingComments(build.pending)
   const blankAbove = anchorOffset >= 0 && hasBlankLineAbove(build.text, anchorOffset)
-  if (
-    blankAbove &&
-    O.isNone(joined) &&
-    !build.pendingSpace &&
-    build.lastEnd >= 0 &&
-    !blankAboveIsKeepChompContent(build.text, anchorOffset, build.lastNode)
-  ) {
+  if (blankAbove && O.isNone(joined) && blankOpensPairSpace(build)(anchorOffset)) {
     build.pendingSpace = true
   }
   const commentBefore = blankAbove ? O.map(joined, (comment) => `${comment}\n`) : joined
@@ -2292,14 +2323,23 @@ const classifyExplicitKeyToken: {
   4,
   (c: CstNode | undefined, qCol: number, qLine: number, text: string): "terminate" | "inline" | "sibling" | "none" => {
     if (!CstNodeType.is.Whitespace(c?.type)) return "none"
-    if (c.source === ":") {
-      const { line, column } = lineCol(text, c.offset)
-      if (column === qCol) return "terminate"
-      return line === qLine ? "inline" : "none"
-    }
+    if (c.source === ":") return explicitKeyColonKind({ position: lineCol(text, c.offset), qCol, qLine })
     return c.source === "?" && lineCol(text, c.offset).column === qCol ? "sibling" : "none"
   }
 )
+
+const explicitKeyColonKind = ({
+  position,
+  qCol,
+  qLine
+}: {
+  readonly position: { readonly line: number; readonly column: number }
+  readonly qCol: number
+  readonly qLine: number
+}): "terminate" | "inline" | "none" => {
+  if (position.column === qCol) return "terminate"
+  return position.line === qLine ? "inline" : "none"
+}
 
 const wasIntroducedByExplicitKeyIndicator: {
   (text: string, offset: number): boolean
@@ -2541,23 +2581,9 @@ const validateQuotedScalarContinuationIndent: {
   }
 })
 
-const indexOfLineFeed: {
-  (text: string, from: number, end: number): number
-  (from: number, end: number): (text: string) => number
-} = dual(3, (text: string, from: number, end: number): number => {
-  let i = from
-  while (i < end && text[i] !== "\n") i++
-  return i
-})
+const indexOfLineFeed = scanWhile((ch) => ch !== "\n")
 
-const skipIndentChars: {
-  (text: string, from: number, end: number): number
-  (from: number, end: number): (text: string) => number
-} = dual(3, (text: string, from: number, end: number): number => {
-  let i = from
-  while (i < end && (text[i] === " " || text[i] === "\t")) i++
-  return i
-})
+const skipIndentChars = scanWhile((ch) => ch === " " || ch === "\t")
 
 const validateNoDoubleAnchorOnScalar: {
   (
@@ -2585,26 +2611,38 @@ const validateNoDoubleAnchorOnScalar: {
     pendingMeta: NodeMeta,
     state: ComposerState
   ): void => {
-    const duplicateAnchor = P.isNotUndefined(outerMeta.anchor) && P.isNotUndefined(pendingMeta.anchor)
-    const duplicateTag = P.isNotUndefined(outerMeta.tag) && P.isNotUndefined(pendingMeta.tag)
-    if (!duplicateAnchor && !duplicateTag) return
-    if (hasValueSepAfterInList(children, idx + 1)) return
-    const nextContent = findNextContentInList(children, idx + 1)
-    if (CstNodeType.is.BlockMap(nextContent?.node.type) && !hasValueSepBetween(children, idx + 1, nextContent.idx)) {
-      return
-    }
+    const message = duplicateMetaMessage(outerMeta)(pendingMeta)
+    if (P.isUndefined(message) || scalarStartsMapKey(children)(idx)) return
     state.errors.push(
       RawDiagnostic.make({
         code: "UnexpectedToken",
-        message: duplicateAnchor
-          ? "Scalar cannot have two anchor declarations"
-          : "Scalar cannot have two tag declarations",
+        message,
         offset: scalar.offset,
         length: scalar.length
       })
     )
   }
 )
+
+const duplicateMetaMessage =
+  (outerMeta: NodeMeta) =>
+  (pendingMeta: NodeMeta): string | undefined => {
+    if (P.isNotUndefined(outerMeta.anchor) && P.isNotUndefined(pendingMeta.anchor)) {
+      return "Scalar cannot have two anchor declarations"
+    }
+    if (P.isNotUndefined(outerMeta.tag) && P.isNotUndefined(pendingMeta.tag)) {
+      return "Scalar cannot have two tag declarations"
+    }
+    return undefined
+  }
+
+const scalarStartsMapKey =
+  (children: readonly CstNode[]) =>
+  (idx: number): boolean => {
+    if (hasValueSepAfterInList(children, idx + 1)) return true
+    const nextContent = findNextContentInList(children, idx + 1)
+    return CstNodeType.is.BlockMap(nextContent?.node.type) && !hasValueSepBetween(children, idx + 1, nextContent.idx)
+  }
 
 // decision: tabs-as-indentation
 const validateNoTabAfterContinuationValueSep: {
@@ -2781,11 +2819,36 @@ export const composeBlockSeq: {
         length: cst.length
       })
     }
-    const parsed = composeBlockSeqInner(cst, state, meta)
+    const parsed = composeBlockSeqInner({ cst, state, meta })
     exitNesting(state)
     return parsed
   }
 )
+
+/**
+ * The comment-attribution fields a sequence walk carries: own-line comments awaiting the next item, whether that item
+ * gets `spaceBefore`, and where the last pushed item ended.
+ *
+ * **Example** (List the shared attribution fields)
+ *
+ * ```ts
+ * import { seqAttributionFields } from "./block.ts"
+ *
+ * console.log(Object.keys(seqAttributionFields).join(",")) // pending,pendingSpace,lastItemEnd
+ * ```
+ *
+ * @category models
+ */
+export const seqAttributionFields = {
+  pending: PendingCommentList.pipe(
+    S.mutableKey,
+    S.annotateKey({ description: "Own-line comments awaiting the next item." })
+  ),
+  pendingSpace: S.mutableKey(S.Boolean).pipe(
+    S.annotateKey({ description: "Whether the next item gets `spaceBefore`." })
+  ),
+  lastItemEnd: S.mutableKey(S.Finite).pipe(S.annotateKey({ description: "End offset of the last pushed item, or -1." }))
+}
 
 // decision: comments-on-nodes
 class BlockSeqScan extends S.Opaque<BlockSeqScan, { readonly brand: unique symbol }>()(
@@ -2810,16 +2873,7 @@ class BlockSeqScan extends S.Opaque<BlockSeqScan, { readonly brand: unique symbo
         description: "Whether a newline followed the most recent pending property."
       })
     ),
-    pending: PendingCommentList.pipe(
-      S.mutableKey,
-      S.annotateKey({ description: "Own-line comments awaiting the next item." })
-    ),
-    pendingSpace: S.mutableKey(S.Boolean).pipe(
-      S.annotateKey({ description: "Whether the next item gets `spaceBefore`." })
-    ),
-    lastItemEnd: S.mutableKey(S.Finite).pipe(
-      S.annotateKey({ description: "End offset of the last pushed item, or -1." })
-    ),
+    ...seqAttributionFields,
     lastItemNode: YamlNode.pipe(
       S.UndefinedOr,
       S.mutableKey,
@@ -2834,6 +2888,13 @@ class BlockSeqScan extends S.Opaque<BlockSeqScan, { readonly brand: unique symbo
     })
   )
 ) {}
+
+type SeqPush = {
+  (scan: BlockSeqScan, state: ComposerState, node: YamlNode): void
+  (state: ComposerState, node: YamlNode): (scan: BlockSeqScan) => void
+}
+
+const seqPush = (body: (scan: BlockSeqScan, state: ComposerState, node: YamlNode) => void): SeqPush => dual(3, body)
 
 const acceptSeqOwnLineComment: {
   (scan: BlockSeqScan, text: string, cText: string, cOff: number): void
@@ -2869,10 +2930,7 @@ const takeSeqCommentBefore: {
   return commentBefore
 })
 
-const pushSeqItem: {
-  (scan: BlockSeqScan, state: ComposerState, node: YamlNode): void
-  (state: ComposerState, node: YamlNode): (scan: BlockSeqScan) => void
-} = dual(3, (scan: BlockSeqScan, state: ComposerState, node: YamlNode): void => {
+const pushSeqItem: SeqPush = seqPush((scan, state, node) => {
   const commentBefore = takeSeqCommentBefore(scan, state.text, node)
   const decorated =
     O.isSome(commentBefore) || scan.pendingSpace
@@ -2887,20 +2945,14 @@ const pushSeqItem: {
   state.escapedComments.replace([])
 })
 
-const pushSeqValue: {
-  (scan: BlockSeqScan, state: ComposerState, node: YamlNode): void
-  (state: ComposerState, node: YamlNode): (scan: BlockSeqScan) => void
-} = dual(3, (scan: BlockSeqScan, state: ComposerState, node: YamlNode): void => {
+const pushSeqValue: SeqPush = seqPush((scan, state, node) => {
   scan.pendingMeta = NodeMeta.make({})
   scan.outerMeta = NodeMeta.make({})
   scan.sawEntry = false
   pushSeqItem(scan, state, node)
 })
 
-const pushConsumedSeqItem: {
-  (scan: BlockSeqScan, state: ComposerState, node: YamlNode): void
-  (state: ComposerState, node: YamlNode): (scan: BlockSeqScan) => void
-} = dual(3, (scan: BlockSeqScan, state: ComposerState, node: YamlNode): void => {
+const pushConsumedSeqItem: SeqPush = seqPush((scan, state, node) => {
   scan.sawNewlineSincePending = false
   pushSeqValue(scan, state, node)
 })
@@ -2918,10 +2970,7 @@ const commitSeqOuterIfNewlineSeen = (scan: BlockSeqScan): void => {
   scan.sawNewlineSincePending = false
 }
 
-const acceptSeqComment: {
-  (scan: BlockSeqScan, child: CstNode, state: ComposerState): void
-  (child: CstNode, state: ComposerState): (scan: BlockSeqScan) => void
-} = dual(3, (scan: BlockSeqScan, child: CstNode, state: ComposerState): void => {
+const acceptSeqComment = scanStep<BlockSeqScan, void>((scan, child, state) => {
   const cText = rawCommentText(child.source)
   if (A.isArrayNonEmpty(scan.items) && !isOwnLineAt(state.text, child.offset)) {
     const prev = A.lastNonEmpty(scan.items)
@@ -2931,10 +2980,7 @@ const acceptSeqComment: {
   acceptSeqOwnLineComment(scan, state.text, cText, child.offset)
 })
 
-const acceptSeqEntryIndicator: {
-  (scan: BlockSeqScan, child: CstNode, state: ComposerState): void
-  (child: CstNode, state: ComposerState): (scan: BlockSeqScan) => void
-} = dual(3, (scan: BlockSeqScan, child: CstNode, state: ComposerState): void => {
+const acceptSeqEntryIndicator = scanStep<BlockSeqScan, void>((scan, child, state) => {
   if (trimmed(child.source) !== "-") return
   if (scan.sawEntry) {
     const emptyScalar = scalarWithMeta(null, scan.pendingMeta, state, child.offset, 0)
@@ -2945,28 +2991,33 @@ const acceptSeqEntryIndicator: {
   scan.sawEntry = true
 })
 
-const composeSeqImplicitMap: {
-  (scan: BlockSeqScan, child: CstNode, state: ComposerState): boolean
-  (child: CstNode, state: ComposerState): (scan: BlockSeqScan) => boolean
-} = dual(3, (scan: BlockSeqScan, child: CstNode, state: ComposerState): boolean => {
+const nextSignificantBlockMap = (scan: BlockSeqScan): { readonly idx: number; readonly node: CstNode } | undefined => {
   const nextSig = findNextSignificantChild(scan.children, scan.index + 1, true)
-  const nextSigChild = P.isNotNull(nextSig) ? scan.children[nextSig] : undefined
-  if (P.isNull(nextSig) || P.isUndefined(nextSigChild) || !CstNodeType.is.BlockMap(nextSigChild.type)) return false
+  const node = P.isNotNull(nextSig) ? scan.children[nextSig] : undefined
+  if (P.isNull(nextSig) || P.isUndefined(node) || !CstNodeType.is.BlockMap(node.type)) return undefined
+  return { idx: nextSig, node }
+}
+
+const seqImplicitMapMetas = (
+  scan: BlockSeqScan
+): { readonly keyMeta: NodeMeta | undefined; readonly mapMeta: NodeMeta | undefined } => {
   const detached = scan.sawNewlineSincePending && hasMeta(scan.pendingMeta)
-  const keyMeta = detached ? undefined : metaOrUndefined(scan.pendingMeta)
-  const mapMeta: NodeMeta | undefined = detached
-    ? NodeMeta.make(Struct.assign(scan.outerMeta, scan.pendingMeta))
-    : metaOrUndefined(scan.outerMeta)
+  return detached
+    ? { keyMeta: undefined, mapMeta: NodeMeta.make(Struct.assign(scan.outerMeta, scan.pendingMeta)) }
+    : { keyMeta: metaOrUndefined(scan.pendingMeta), mapMeta: metaOrUndefined(scan.outerMeta) }
+}
+
+const composeSeqImplicitMap = scanStep<BlockSeqScan, boolean>((scan, child, state) => {
+  const next = nextSignificantBlockMap(scan)
+  if (P.isUndefined(next)) return false
+  const { keyMeta, mapMeta } = seqImplicitMapMetas(scan)
   const keyScalar = makeScalar(child, state, keyMeta)
-  pushConsumedSeqItem(scan, state, composeBlockMap(nextSigChild, state, keyScalar, mapMeta))
-  scan.index = nextSig
+  pushConsumedSeqItem(scan, state, composeBlockMap(next.node, state, keyScalar, mapMeta))
+  scan.index = next.idx
   return true
 })
 
-const pushMergedSeqScalar: {
-  (scan: BlockSeqScan, child: CstNode, state: ComposerState): boolean
-  (child: CstNode, state: ComposerState): (scan: BlockSeqScan) => boolean
-} = dual(3, (scan: BlockSeqScan, child: CstNode, state: ComposerState): boolean => {
+const pushMergedSeqScalar = scanStep<BlockSeqScan, boolean>((scan, child, state) => {
   const {
     value: merged,
     nextIdx: mergeEnd,
@@ -2990,10 +3041,7 @@ const pushMergedSeqScalar: {
   return true
 })
 
-const composeSeqScalar: {
-  (scan: BlockSeqScan, child: CstNode, state: ComposerState): void
-  (child: CstNode, state: ComposerState): (scan: BlockSeqScan) => void
-} = dual(3, (scan: BlockSeqScan, child: CstNode, state: ComposerState): void => {
+const composeSeqScalar = scanStep<BlockSeqScan, void>((scan, child, state) => {
   if (composeSeqImplicitMap(scan, child, state)) return
   validateNoDoubleAnchorOnScalar(child, scan.children, scan.index, scan.outerMeta, scan.pendingMeta, state)
   mergeSeqOuterMeta(scan)
@@ -3002,10 +3050,7 @@ const composeSeqScalar: {
   pushConsumedSeqItem(scan, state, makeScalar(child, state, metaOrUndefined(scan.pendingMeta)))
 })
 
-const composeSeqBlockMap: {
-  (scan: BlockSeqScan, child: CstNode, state: ComposerState): void
-  (child: CstNode, state: ComposerState): (scan: BlockSeqScan) => void
-} = dual(3, (scan: BlockSeqScan, child: CstNode, state: ComposerState): void => {
+const composeSeqBlockMap = scanStep<BlockSeqScan, void>((scan, child, state) => {
   if (hasMeta(scan.pendingMeta) && blockMapStartsWithValueSep(child)) {
     const emptyKey = scalarWithMeta(null, scan.pendingMeta, state, child.offset, 0)
     pushConsumedSeqItem(scan, state, composeBlockMap(child, state, emptyKey, metaOrUndefined(scan.outerMeta)))
@@ -3106,8 +3151,46 @@ const seqTrailingComment: {
   return joinTerminalRun(state.text, scan.lastItemEnd, scan.lastItemNode, parts)
 })
 
-const mergeMetaComment: {
+/**
+ * Joins a collection's own comment from its properties with its trailing comment run, the properties' comment first.
+ *
+ * **Example** (Join a property comment and a trailing comment)
+ *
+ * ```ts
+ * import { mergeMetaComment } from "./block.ts"
+ * import { NodeMeta } from "./state.ts"
+ *
+ * console.log(mergeMetaComment(NodeMeta.make({ comment: "head" }), "tail") === "head\ntail") // true
+ * ```
+ *
+ * @category combinators
+ */
+export const mergeMetaComment: {
+  /**
+   * Data-first: the properties and the trailing comment in one call.
+   *
+   * **Example** (Join a property comment and a trailing comment)
+   *
+   * ```ts
+   * import { mergeMetaComment } from "./block.ts"
+   * import { NodeMeta } from "./state.ts"
+   *
+   * console.log(mergeMetaComment(NodeMeta.make({ comment: "head" }), undefined)) // head
+   * ```
+   */
   (meta: NodeMeta | undefined, trailing: string | undefined): string | undefined
+  /**
+   * Data-last: the trailing comment first, giving a function of the properties, for a pipe.
+   *
+   * **Example** (Join a property comment and a trailing comment in a pipe)
+   *
+   * ```ts
+   * import { mergeMetaComment } from "./block.ts"
+   * import { pipe } from "effect/Function"
+   *
+   * console.log(pipe(undefined, mergeMetaComment("tail"))) // tail
+   * ```
+   */
   (trailing: string | undefined): (meta: NodeMeta | undefined) => string | undefined
 } = dual(2, (meta: NodeMeta | undefined, trailing: string | undefined): string | undefined => {
   const metaComment = meta?.comment
@@ -3115,53 +3198,55 @@ const mergeMetaComment: {
   return P.isUndefined(trailing) ? metaComment : `${metaComment}\n${trailing}`
 })
 
-const composeBlockSeqInner: {
-  (state: ComposerState, meta?: NodeMeta): (cst: CstNode) => YamlSeq
-  (cst: CstNode, state: ComposerState, meta?: NodeMeta): YamlSeq
-} = dual(
-  (args) => P.hasProperty(args[0], "source"),
-  (cst: CstNode, state: ComposerState, meta?: NodeMeta): YamlSeq => {
-    const children = childrenOf(cst)
-    const scan: BlockSeqScan = BlockSeqScan.make({
-      children,
-      index: 0,
-      items: [],
-      seqIndent: lineIndentColumn(state.text, cst.offset),
-      pendingMeta: NodeMeta.make({}),
-      outerMeta: NodeMeta.make({}),
-      sawEntry: false,
-      sawNewlineSincePending: false,
-      pending: [],
-      pendingSpace: false,
-      lastItemEnd: -1,
-      lastItemNode: undefined
-    })
-    for (scan.index = 0; scan.index < children.length; scan.index++) {
-      const child = children[scan.index]
-      if (P.isNotUndefined(child)) BLOCK_SEQ_HANDLERS[child.type]?.({ scan, child, state })
-    }
-    flushSeqTail(scan, cst, state)
-    const seqComment = mergeMetaComment(meta, seqTrailingComment(scan, state))
-    const seqEnd = trimDisownedTrailingComments(
-      state.text,
-      cst.offset,
-      cst.offset + cst.length,
-      state.escapedComments.items()
-    )
-    const seq = YamlSeq.make({
-      items: scan.items,
-      style: "block",
-      offset: cst.offset,
-      length: seqEnd - cst.offset,
-      ...O.getSomesStruct({ tag: O.fromUndefinedOr(meta?.tag) }),
-      ...O.getSomesStruct({ anchor: O.fromUndefinedOr(meta?.anchor) }),
-      ...O.getSomesStruct({ comment: O.fromUndefinedOr(seqComment) })
-    })
-
-    registerMetaAnchor(seq, meta, state, cst.offset)
-    return seq
+const composeBlockSeqInner = ({
+  cst,
+  state,
+  meta
+}: {
+  readonly cst: CstNode
+  readonly state: ComposerState
+  readonly meta: NodeMeta | undefined
+}): YamlSeq => {
+  const children = childrenOf(cst)
+  const scan: BlockSeqScan = BlockSeqScan.make({
+    children,
+    index: 0,
+    items: [],
+    seqIndent: lineIndentColumn(state.text, cst.offset),
+    pendingMeta: NodeMeta.make({}),
+    outerMeta: NodeMeta.make({}),
+    sawEntry: false,
+    sawNewlineSincePending: false,
+    pending: [],
+    pendingSpace: false,
+    lastItemEnd: -1,
+    lastItemNode: undefined
+  })
+  for (scan.index = 0; scan.index < children.length; scan.index++) {
+    const child = children[scan.index]
+    if (P.isNotUndefined(child)) BLOCK_SEQ_HANDLERS[child.type]?.({ scan, child, state })
   }
-)
+  flushSeqTail(scan, cst, state)
+  const seqComment = mergeMetaComment(meta, seqTrailingComment(scan, state))
+  const seqEnd = trimDisownedTrailingComments(
+    state.text,
+    cst.offset,
+    cst.offset + cst.length,
+    state.escapedComments.items()
+  )
+  const seq = YamlSeq.make({
+    items: scan.items,
+    style: "block",
+    offset: cst.offset,
+    length: seqEnd - cst.offset,
+    ...O.getSomesStruct({ tag: O.fromUndefinedOr(meta?.tag) }),
+    ...O.getSomesStruct({ anchor: O.fromUndefinedOr(meta?.anchor) }),
+    ...O.getSomesStruct({ comment: O.fromUndefinedOr(seqComment) })
+  })
+
+  registerMetaAnchor(seq, meta, state, cst.offset)
+  return seq
+}
 
 /**
  * Compose a block map from flat document children (no block-map wrapper node).

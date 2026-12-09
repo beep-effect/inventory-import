@@ -21,7 +21,6 @@ import { childrenOf, hasWidth } from "../cst.ts"
 import { CstNode } from "../cst.ts"
 import { CstNodeType } from "../cst.ts"
 import { $I } from "../identity.ts"
-import { isBlank } from "../text.ts"
 import { checkAnchorOnAlias, getAnchorName, makeAlias, registerMetaAnchor } from "./anchors.ts"
 import {
   SemanticItem,
@@ -32,6 +31,11 @@ import {
   checkDuplicateKeys,
   checkMultilineImplicitKeys,
   commentItem,
+  isBlankWhitespaceToken,
+  isPunctuationToken,
+  mergeMetaComment,
+  scanStep,
+  seqAttributionFields,
   validatePendingProperty
 } from "./block.ts"
 import {
@@ -50,22 +54,11 @@ import {
   getScalarStyle,
   hasValueSepThroughPlainScalars,
   makeScalar,
-  plainScalarWithMeta
+  plainScalarWithMeta,
+  scanWhile
 } from "./scalars.ts"
 import type { ComposerState } from "./state.ts"
 import { NodeMeta, enterNesting, exitNesting, hasMeta, recordPendingTag, reportUnexpectedContent } from "./state.ts"
-
-const isPunctuation: {
-  (node: CstNode | undefined, source: string): boolean
-  (source: string): (node: CstNode | undefined) => boolean
-} = dual(
-  2,
-  (node: CstNode | undefined, source: string): boolean =>
-    CstNodeType.is.Whitespace(node?.type) && node.source === source
-)
-
-const isBlankWhitespace = (node: CstNode | undefined): boolean =>
-  CstNodeType.is.Whitespace(node?.type) && isBlank(node.source)
 
 const isPlainFlowScalar = (node: CstNode): boolean =>
   CstNodeType.is.FlowScalar(node.type) && getScalarStyle(node) === "plain"
@@ -91,9 +84,6 @@ const SemanticItemList = S.declare((u: unknown): u is Array<SemanticItem> => A.i
 )
 const YamlNodeList = S.declare((u: unknown): u is Array<YamlNode> => A.isArray(u)).pipe(
   $I.annotate("FlowYamlNodeList", { description: "Nodes a walk fills, held by reference." })
-)
-const PendingCommentList = S.declare((u: unknown): u is Array<PendingComment> => A.isArray(u)).pipe(
-  $I.annotate("FlowPendingCommentList", { description: "Comments awaiting attribution, held by reference." })
 )
 
 class FlowSeparatorScan extends S.Opaque<FlowSeparatorScan, { readonly brand: unique symbol }>()(
@@ -128,6 +118,32 @@ class FlowSeparatorScan extends S.Opaque<FlowSeparatorScan, { readonly brand: un
   )
 ) {}
 
+type SeparatorStep = {
+  (
+    scan: FlowSeparatorScan,
+    children: readonly CstNode[],
+    child: CstNode,
+    closeBracket: string,
+    state: ComposerState
+  ): void
+  (
+    children: readonly CstNode[],
+    child: CstNode,
+    closeBracket: string,
+    state: ComposerState
+  ): (scan: FlowSeparatorScan) => void
+}
+
+const separatorStep = (
+  body: (
+    scan: FlowSeparatorScan,
+    children: readonly CstNode[],
+    child: CstNode,
+    closeBracket: string,
+    state: ComposerState
+  ) => void
+): SeparatorStep => dual(5, body)
+
 const reportMissingComma: {
   (state: ComposerState, node: CstNode): void
   (node: CstNode): (state: ComposerState) => void
@@ -149,9 +165,9 @@ const isSeparatorNoise: {
   3,
   (child: CstNode, openBracket: string, closeBracket: string): boolean =>
     CstNodeType.is.Newline(child.type) ||
-    isPunctuation(child, openBracket) ||
-    isPunctuation(child, closeBracket) ||
-    isBlankWhitespace(child)
+    isPunctuationToken(child, openBracket) ||
+    isPunctuationToken(child, closeBracket) ||
+    isBlankWhitespaceToken(child)
 )
 
 const resetSeparatorEntry: {
@@ -184,7 +200,7 @@ const findSegmentEnd: {
   let end = from
   while (end < children.length) {
     const next = children[end]
-    if (isPunctuation(next, ",") || isPunctuation(next, closeBracket)) break
+    if (isPunctuationToken(next, ",") || isPunctuationToken(next, closeBracket)) break
     end++
   }
   return end
@@ -218,72 +234,26 @@ const consumeSeparatorPlainRun: {
   }
 )
 
-const scanSeparatorContent: {
-  (
-    scan: FlowSeparatorScan,
-    children: readonly CstNode[],
-    child: CstNode,
-    closeBracket: string,
-    state: ComposerState
-  ): void
-  (
-    children: readonly CstNode[],
-    child: CstNode,
-    closeBracket: string,
-    state: ComposerState
-  ): (scan: FlowSeparatorScan) => void
-} = dual(
-  5,
-  (
-    scan: FlowSeparatorScan,
-    children: readonly CstNode[],
-    child: CstNode,
-    closeBracket: string,
-    state: ComposerState
-  ): void => {
-    const isNextKey = isPlainFlowScalar(child) && consumeSeparatorPlainRun(scan, children, closeBracket, state)
-    if (!isNextKey) scan.contentAfterColon++
-    const valueOverflow = scan.colonCount > 0 && scan.contentAfterColon > 1 && !isNextKey
-    if (scan.separatorRequired || valueOverflow) reportMissingComma(state, child)
-    scan.separatorRequired = false
-    scan.sawContent = true
-  }
-)
+const scanSeparatorContent: SeparatorStep = separatorStep((scan, children, child, closeBracket, state) => {
+  const isNextKey = isPlainFlowScalar(child) && consumeSeparatorPlainRun(scan, children, closeBracket, state)
+  if (!isNextKey) scan.contentAfterColon++
+  const valueOverflow = scan.colonCount > 0 && scan.contentAfterColon > 1 && !isNextKey
+  if (scan.separatorRequired || valueOverflow) reportMissingComma(state, child)
+  scan.separatorRequired = false
+  scan.sawContent = true
+})
 
-const scanSeparatorToken: {
-  (
-    scan: FlowSeparatorScan,
-    children: readonly CstNode[],
-    child: CstNode,
-    closeBracket: string,
-    state: ComposerState
-  ): void
-  (
-    children: readonly CstNode[],
-    child: CstNode,
-    closeBracket: string,
-    state: ComposerState
-  ): (scan: FlowSeparatorScan) => void
-} = dual(
-  5,
-  (
-    scan: FlowSeparatorScan,
-    children: readonly CstNode[],
-    child: CstNode,
-    closeBracket: string,
-    state: ComposerState
-  ): void => {
-    if (CstNodeType.is.Comment(child.type)) {
-      if (scan.sawContent) scan.separatorRequired = true
-      return
-    }
-    if (CstNodeType.is.Whitespace(child.type)) {
-      scanSeparatorPunctuation(scan, child, state)
-      return
-    }
-    if (isFlowContent(child)) scanSeparatorContent(scan, children, child, closeBracket, state)
+const scanSeparatorToken: SeparatorStep = separatorStep((scan, children, child, closeBracket, state) => {
+  if (CstNodeType.is.Comment(child.type)) {
+    if (scan.sawContent) scan.separatorRequired = true
+    return
   }
-)
+  if (CstNodeType.is.Whitespace(child.type)) {
+    scanSeparatorPunctuation(scan, child, state)
+    return
+  }
+  if (isFlowContent(child)) scanSeparatorContent(scan, children, child, closeBracket, state)
+})
 
 const validateFlowSeparators: {
   (children: readonly CstNode[], state: ComposerState, openBracket: string, closeBracket: string): void
@@ -315,23 +285,9 @@ const skipLineBreak: {
   (i: number): (text: string) => number
 } = dual(2, (text: string, i: number): number => (text[i] === "\r" && text[i + 1] === "\n" ? i + 2 : i + 1))
 
-const skipIndent: {
-  (text: string, from: number, end: number): number
-  (from: number, end: number): (text: string) => number
-} = dual(3, (text: string, from: number, end: number): number => {
-  let i = from
-  while (i < end && isIndentChar(text[i])) i++
-  return i
-})
+const skipIndent = scanWhile(isIndentChar)
 
-const findLineBreak: {
-  (text: string, from: number, end: number): number
-  (from: number, end: number): (text: string) => number
-} = dual(3, (text: string, from: number, end: number): number => {
-  let i = from
-  while (i < end && !isLineBreakChar(text[i])) i++
-  return i
-})
+const findLineBreak = scanWhile((ch) => !isLineBreakChar(ch))
 
 const validateFlowContentIndent: {
   (state: ComposerState, parentBlockColumn?: number): (cst: CstNode) => void
@@ -471,7 +427,7 @@ export const composeFlowMap: {
     if (!enterNesting(state, cst)) {
       return YamlMap.make({ items: [], style: "flow", offset: cst.offset, length: cst.length })
     }
-    const parsed = composeFlowMapInner(cst, state, meta, parentBlockColumn)
+    const parsed = composeFlowMapInner({ cst, state, meta, parentBlockColumn })
     exitNesting(state)
     return parsed
   }
@@ -501,22 +457,13 @@ const reportUnclosedFlow: {
     message: string
   ): void => {
     const [openBracket, closeBracket] = brackets
-    const hasOpen = A.some(children, (c) => isPunctuation(c, openBracket))
-    if (!hasOpen || A.some(children, (c) => isPunctuation(c, closeBracket))) return
+    const hasOpen = A.some(children, (c) => isPunctuationToken(c, openBracket))
+    if (!hasOpen || A.some(children, (c) => isPunctuationToken(c, closeBracket))) return
     state.errors.push(
       RawDiagnostic.make({ code: "MalformedFlowCollection", message, offset: cst.offset, length: cst.length })
     )
   }
 )
-
-const mergeMetaComment: {
-  (meta: NodeMeta | undefined, trailing: string | undefined): string | undefined
-  (trailing: string | undefined): (meta: NodeMeta | undefined) => string | undefined
-} = dual(2, (meta: NodeMeta | undefined, trailing: string | undefined): string | undefined => {
-  const metaComment = meta?.comment
-  if (P.isUndefined(metaComment)) return trailing
-  return P.isUndefined(trailing) ? metaComment : `${metaComment}\n${trailing}`
-})
 
 const flowCollectionProps = ({
   meta,
@@ -531,43 +478,44 @@ const flowCollectionProps = ({
     comment: O.fromUndefinedOr(comment)
   })
 
+interface FlowInner {
+  readonly cst: CstNode
+  readonly state: ComposerState
+  readonly meta: NodeMeta | undefined
+  readonly parentBlockColumn: number | undefined
+}
+
 const isFlowMapContent = (c: CstNode | undefined): c is CstNode =>
-  P.isNotUndefined(c) && !isPunctuation(c, "{") && !isBlankWhitespace(c)
+  P.isNotUndefined(c) && !isPunctuationToken(c, "{") && !isBlankWhitespaceToken(c)
 
-const composeFlowMapInner: {
-  (state: ComposerState, meta?: NodeMeta, parentBlockColumn?: number): (cst: CstNode) => YamlMap
-  (cst: CstNode, state: ComposerState, meta?: NodeMeta, parentBlockColumn?: number): YamlMap
-} = dual(
-  (args) => P.hasProperty(args[0], "source"),
-  (cst: CstNode, state: ComposerState, meta?: NodeMeta, parentBlockColumn?: number): YamlMap => {
-    const children = childrenOf(cst)
-    const pairs: YamlPair[] = []
+const composeFlowMapInner = ({ cst, state, meta, parentBlockColumn }: FlowInner): YamlMap => {
+  const children = childrenOf(cst)
+  const pairs: YamlPair[] = []
 
-    reportUnclosedFlow(cst, children, state, ["{", "}"], "Unclosed flow mapping (missing `}`)")
+  reportUnclosedFlow(cst, children, state, ["{", "}"], "Unclosed flow mapping (missing `}`)")
 
-    validateFlowContentIndent(cst, state, parentBlockColumn)
+  validateFlowContentIndent(cst, state, parentBlockColumn)
 
-    validateFlowSeparators(children, state, "{", "}")
+  validateFlowSeparators(children, state, "{", "}")
 
-    const contentWithSegmentBoundaries = A.filter(children, isFlowMapContent)
+  const contentWithSegmentBoundaries = A.filter(children, isFlowMapContent)
 
-    const items = flattenFlowChildren(contentWithSegmentBoundaries, state)
-    const trailingComment = buildPairs(items, pairs, state.text)
+  const items = flattenFlowChildren(contentWithSegmentBoundaries, state)
+  const trailingComment = buildPairs(items, pairs, state.text)
 
-    if (state.options.uniqueKeys) checkDuplicateKeys(pairs, state)
+  if (state.options.uniqueKeys) checkDuplicateKeys(pairs, state)
 
-    const map = YamlMap.make({
-      items: pairs,
-      style: "flow",
-      offset: cst.offset,
-      length: cst.length,
-      ...flowCollectionProps({ meta, comment: mergeMetaComment(meta, trailingComment) })
-    })
+  const map = YamlMap.make({
+    items: pairs,
+    style: "flow",
+    offset: cst.offset,
+    length: cst.length,
+    ...flowCollectionProps({ meta, comment: mergeMetaComment(meta, trailingComment) })
+  })
 
-    registerMetaAnchor(map, meta, state, cst.offset)
-    return map
-  }
-)
+  registerMetaAnchor(map, meta, state, cst.offset)
+  return map
+}
 
 class FlattenScan extends S.Opaque<FlattenScan, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -638,28 +586,19 @@ const closeEmptyFlowValue = (scan: FlattenScan): void => {
     scan.items[index] = SemanticValueSep.make(Struct.assign(last, { closed: true }))
 }
 
-const flattenComma: {
-  (scan: FlattenScan, child: CstNode, state: ComposerState): void
-  (child: CstNode, state: ComposerState): (scan: FlattenScan) => void
-} = dual(3, (scan: FlattenScan, child: CstNode, state: ComposerState): void => {
+const flattenComma = scanStep<FlattenScan, void>((scan, child, state) => {
   materializeEmptyExplicitKey(scan, state)
   flushPendingFlowMeta(scan, state, child.offset)
   closeEmptyFlowValue(scan)
 })
 
-const flattenValueSep: {
-  (scan: FlattenScan, child: CstNode, state: ComposerState): void
-  (child: CstNode, state: ComposerState): (scan: FlattenScan) => void
-} = dual(3, (scan: FlattenScan, child: CstNode, state: ComposerState): void => {
+const flattenValueSep = scanStep<FlattenScan, void>((scan, child, state) => {
   if (!hasMeta(scan.pendingMeta)) materializeEmptyExplicitKey(scan, state)
   flushPendingFlowMeta(scan, state, child.offset)
   scan.items.push(SemanticValueSep.make({ kind: "ValueSep", offset: child.offset }))
 })
 
-const flattenPunctuation: {
-  (scan: FlattenScan, child: CstNode, state: ComposerState): void
-  (child: CstNode, state: ComposerState): (scan: FlattenScan) => void
-} = dual(3, (scan: FlattenScan, child: CstNode, state: ComposerState): void => {
+const flattenPunctuation = scanStep<FlattenScan, void>((scan, child, state) => {
   if (child.source === ",") {
     flattenComma(scan, child, state)
     return
@@ -672,7 +611,7 @@ const flattenPunctuation: {
 })
 
 const isFlowTrivia = (node: CstNode | undefined): boolean =>
-  CstNodeType.is.Newline(node?.type) || CstNodeType.is.Comment(node?.type) || isBlankWhitespace(node)
+  CstNodeType.is.Newline(node?.type) || CstNodeType.is.Comment(node?.type) || isBlankWhitespaceToken(node)
 
 const isTerminalExplicitKeyScalar: {
   (children: readonly CstNode[], index: number, child: CstNode): boolean
@@ -681,7 +620,7 @@ const isTerminalExplicitKeyScalar: {
   if (!CstNodeType.is.FlowScalar(child.type) || child.source !== "?") return false
   let next = index + 1
   while (isFlowTrivia(children[next])) next++
-  return isPunctuation(children[next], "}")
+  return isPunctuationToken(children[next], "}")
 })
 
 const reportUnspacedCommentIndicator: {
@@ -951,7 +890,7 @@ export const composeFlowSeq: {
     if (!enterNesting(state, cst)) {
       return YamlSeq.make({ items: [], style: "flow", offset: cst.offset, length: cst.length })
     }
-    const parsed = composeFlowSeqInner(cst, state, meta, parentBlockColumn)
+    const parsed = composeFlowSeqInner({ cst, state, meta, parentBlockColumn })
     exitNesting(state)
     return parsed
   }
@@ -1001,8 +940,8 @@ const acceptFlowSeqChild: {
   (seg: FlowSeqSegmenter, child: CstNode, state: ComposerState): void
   (child: CstNode, state: ComposerState): (seg: FlowSeqSegmenter) => void
 } = dual(3, (seg: FlowSeqSegmenter, child: CstNode, state: ComposerState): void => {
-  if (isPunctuation(child, "[") || isPunctuation(child, "]")) return
-  if (isPunctuation(child, ",")) {
+  if (isPunctuationToken(child, "[") || isPunctuationToken(child, "]")) return
+  if (isPunctuationToken(child, ",")) {
     splitFlowSeqAtComma(seg, child, state)
     return
   }
@@ -1033,16 +972,7 @@ class FlowSeqAttribution extends S.Opaque<FlowSeqAttribution, { readonly brand: 
   S.Struct({
     text: S.String.pipe(S.annotateKey({ description: "Source text of the document." })),
     items: YamlNodeList.pipe(S.annotateKey({ description: "Sequence items composed so far." })),
-    pending: PendingCommentList.pipe(
-      S.mutableKey,
-      S.annotateKey({ description: "Own-line comments awaiting the next item." })
-    ),
-    pendingSpace: S.mutableKey(S.Boolean).pipe(
-      S.annotateKey({ description: "Whether the next item gets `spaceBefore`." })
-    ),
-    lastItemEnd: S.mutableKey(S.Finite).pipe(
-      S.annotateKey({ description: "End offset of the last pushed item, or -1." })
-    ),
+    ...seqAttributionFields,
     pushedIdx: S.mutableKey(S.Finite).pipe(S.annotateKey({ description: "Index of the last pushed item, or -1." }))
   }).pipe(
     $I.annotate("FlowSeqAttribution", {
@@ -1050,6 +980,15 @@ class FlowSeqAttribution extends S.Opaque<FlowSeqAttribution, { readonly brand: 
     })
   )
 ) {}
+
+type SegmentStep = {
+  (attr: FlowSeqAttribution, segment: readonly CstNode[], state: ComposerState): void
+  (segment: readonly CstNode[], state: ComposerState): (attr: FlowSeqAttribution) => void
+}
+
+const segmentStep = (
+  body: (attr: FlowSeqAttribution, segment: readonly CstNode[], state: ComposerState) => void
+): SegmentStep => dual(3, body)
 
 const isBlankBetweenItems: {
   (attr: FlowSeqAttribution, anchorOffset: number): boolean
@@ -1097,17 +1036,14 @@ const pushFlowSeqItem: {
 })
 
 const segmentContentKeepingNewlines = (segment: readonly CstNode[]): CstNode[] =>
-  A.filter(segment, (c) => !isBlankWhitespace(c))
+  A.filter(segment, (c) => !isBlankWhitespaceToken(c))
 
-const composeImplicitPairSegment: {
-  (attr: FlowSeqAttribution, segment: readonly CstNode[], state: ComposerState): void
-  (segment: readonly CstNode[], state: ComposerState): (attr: FlowSeqAttribution) => void
-} = dual(3, (attr: FlowSeqAttribution, segment: readonly CstNode[], state: ComposerState): void => {
+const composeImplicitPairSegment: SegmentStep = segmentStep((attr, segment, state) => {
   const content = segmentContentKeepingNewlines(segment)
   const semItems = flattenFlowChildren(content, state)
   const pairs: YamlPair[] = []
   const segTrailing = buildPairs(semItems, pairs, state.text)
-  const hasExplicitKeyIndicator = A.some(segment, (c) => isPunctuation(c, "?"))
+  const hasExplicitKeyIndicator = A.some(segment, (c) => isPunctuationToken(c, "?"))
   if (!hasExplicitKeyIndicator) checkMultilineImplicitKeys(pairs, state, semItems)
   const firstPair = pairs[0]
   const segFirst = content[0]
@@ -1149,10 +1085,7 @@ const acceptFlowSeqSemanticItem: {
   pushFlowSeqItem(attr, node, si.node.offset + si.node.length)
 })
 
-const composePlainItemsSegment: {
-  (attr: FlowSeqAttribution, segment: readonly CstNode[], state: ComposerState): void
-  (segment: readonly CstNode[], state: ComposerState): (attr: FlowSeqAttribution) => void
-} = dual(3, (attr: FlowSeqAttribution, segment: readonly CstNode[], state: ComposerState): void => {
+const composePlainItemsSegment: SegmentStep = segmentStep((attr, segment, state) => {
   const semItems = flattenFlowChildren(segmentContentKeepingNewlines(segment), state)
   for (const si of semItems) acceptFlowSeqSemanticItem(attr, si)
 })
@@ -1171,42 +1104,36 @@ const flowSeqTrailingComment = (attr: FlowSeqAttribution): string | undefined =>
   return leadBlank ? `\n${joined}` : joined
 }
 
-const composeFlowSeqInner: {
-  (state: ComposerState, meta?: NodeMeta, parentBlockColumn?: number): (cst: CstNode) => YamlSeq
-  (cst: CstNode, state: ComposerState, meta?: NodeMeta, parentBlockColumn?: number): YamlSeq
-} = dual(
-  (args) => P.hasProperty(args[0], "source"),
-  (cst: CstNode, state: ComposerState, meta?: NodeMeta, parentBlockColumn?: number): YamlSeq => {
-    const children = childrenOf(cst)
+const composeFlowSeqInner = ({ cst, state, meta, parentBlockColumn }: FlowInner): YamlSeq => {
+  const children = childrenOf(cst)
 
-    validateFlowContentIndent(cst, state, parentBlockColumn)
+  validateFlowContentIndent(cst, state, parentBlockColumn)
 
-    validateFlowSeparators(children, state, "[", "]")
+  validateFlowSeparators(children, state, "[", "]")
 
-    reportUnclosedFlow(cst, children, state, ["[", "]"], "Unclosed flow sequence (missing `]`)")
+  reportUnclosedFlow(cst, children, state, ["[", "]"], "Unclosed flow sequence (missing `]`)")
 
-    const attr: FlowSeqAttribution = FlowSeqAttribution.make({
-      text: state.text,
-      items: [],
-      pending: [],
-      pendingSpace: false,
-      lastItemEnd: -1,
-      pushedIdx: -1
-    })
-    for (const segment of splitFlowSeqSegments(children, state)) {
-      if (A.some(segment, (c) => isPunctuation(c, ":"))) composeImplicitPairSegment(attr, segment, state)
-      else composePlainItemsSegment(attr, segment, state)
-    }
-
-    const seq = YamlSeq.make({
-      items: attr.items,
-      style: "flow",
-      offset: cst.offset,
-      length: cst.length,
-      ...flowCollectionProps({ meta, comment: mergeMetaComment(meta, flowSeqTrailingComment(attr)) })
-    })
-
-    registerMetaAnchor(seq, meta, state, cst.offset)
-    return seq
+  const attr: FlowSeqAttribution = FlowSeqAttribution.make({
+    text: state.text,
+    items: [],
+    pending: [],
+    pendingSpace: false,
+    lastItemEnd: -1,
+    pushedIdx: -1
+  })
+  for (const segment of splitFlowSeqSegments(children, state)) {
+    if (A.some(segment, (c) => isPunctuationToken(c, ":"))) composeImplicitPairSegment(attr, segment, state)
+    else composePlainItemsSegment(attr, segment, state)
   }
-)
+
+  const seq = YamlSeq.make({
+    items: attr.items,
+    style: "flow",
+    offset: cst.offset,
+    length: cst.length,
+    ...flowCollectionProps({ meta, comment: mergeMetaComment(meta, flowSeqTrailingComment(attr)) })
+  })
+
+  registerMetaAnchor(seq, meta, state, cst.offset)
+  return seq
+}

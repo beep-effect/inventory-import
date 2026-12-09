@@ -853,6 +853,18 @@ export const blockFoldedHeader: {
  */
 export const formatBlockFolded: {
   /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Write a folded body)
+   *
+   * ```ts
+   * import { formatBlockFolded } from "./fold.ts"
+   *
+   * console.log(JSON.stringify(formatBlockFolded(">-", "a\nb", "  "))) // ">-\n  a\n\n  b"
+   * ```
+   */
+  (header: string, s: string, indent: string): string
+  /**
    * Data-last: the arguments first, giving a function of the value, for a pipe.
    *
    * **Example** (Write a folded body in a pipe)
@@ -865,18 +877,6 @@ export const formatBlockFolded: {
    * ```
    */
   (s: string, indent: string): (header: string) => string
-  /**
-   * Data-first: the value and every argument in one call.
-   *
-   * **Example** (Write a folded body)
-   *
-   * ```ts
-   * import { formatBlockFolded } from "./fold.ts"
-   *
-   * console.log(JSON.stringify(formatBlockFolded(">-", "a\nb", "  "))) // ">-\n  a\n\n  b"
-   * ```
-   */
-  (header: string, s: string, indent: string): string
 } = dual(
   3,
   (header: string, s: string, indent: string): string =>

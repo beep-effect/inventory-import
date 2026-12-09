@@ -65,28 +65,14 @@ export const deepEqual: {
    * ```
    */
   (a: unknown, b: unknown): boolean
-} = dual(2, (a: unknown, b: unknown): boolean => {
-  if (a === b || bothNaN(a, b)) return true
-  if (P.isNull(a) || P.isNull(b)) return false
-  if (A.isArray(a)) return A.isArray(b) && arraysEqual(a, b)
-  if (A.isArray(b)) return false
-  return P.isObject(a) && P.isObject(b) && recordsEqual(a, b)
-})
+} = dual(2, (a: unknown, b: unknown): boolean => a === b || Object.is(a, b) || sameStructure(a, b))
 
-const bothNaN: {
+const sameStructure: {
   (a: unknown, b: unknown): boolean
   (b: unknown): (a: unknown) => boolean
-} = dual(2, (a: unknown, b: unknown): boolean => P.isNumber(a) && P.isNumber(b) && Number.isNaN(a) && Number.isNaN(b))
-
-const arraysEqual: {
-  (a: ReadonlyArray<unknown>, b: ReadonlyArray<unknown>): boolean
-  (b: ReadonlyArray<unknown>): (a: ReadonlyArray<unknown>) => boolean
-} = dual(2, (a: ReadonlyArray<unknown>, b: ReadonlyArray<unknown>): boolean => {
-  if (a.length !== b.length) return false
-  for (let i = 0; i < a.length; i++) {
-    if (!deepEqual(a[i], b[i])) return false
-  }
-  return true
+} = dual(2, (a: unknown, b: unknown): boolean => {
+  if (A.isArray(a) || A.isArray(b)) return A.isArray(a) && A.isArray(b) && arraysEqual(a, b)
+  return P.isObject(a) && P.isObject(b) && recordsEqual(a, b)
 })
 
 type PlainRecord = { readonly [x: PropertyKey]: unknown }
@@ -99,6 +85,19 @@ const recordsEqual: {
   if (aKeys.length !== R.keys(bObj).length) return false
   for (const key of aKeys) {
     if (!R.has(bObj, key) || !deepEqual(aObj[key], bObj[key])) return false
+  }
+  return true
+})
+
+type PlainItems = ReadonlyArray<unknown>
+
+const arraysEqual: {
+  (a: PlainItems, b: PlainItems): boolean
+  (b: PlainItems): (a: PlainItems) => boolean
+} = dual(2, (a: PlainItems, b: PlainItems): boolean => {
+  if (a.length !== b.length) return false
+  for (let i = 0; i < a.length; i++) {
+    if (!deepEqual(a[i], b[i])) return false
   }
   return true
 })

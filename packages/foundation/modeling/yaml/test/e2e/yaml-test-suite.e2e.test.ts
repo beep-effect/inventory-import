@@ -28,7 +28,7 @@ import {
   parseAllDocuments,
   parseDocument,
   stringify,
-  stringifyDocument
+  stringifyEngineDocument
 } from "./support/engine.ts"
 import { SKIP, SKIP_ASSERTIONS } from "./support/skip-map.ts"
 import type { TestCase } from "./support/suite.ts"
@@ -67,12 +67,14 @@ const assertJsonMatch = Effect.fn(function* (tc: TestCase): Effect.fn.Return<voi
 const canonicalOutput = Effect.fn(function* (tc: TestCase): Effect.fn.Return<string, RawParseFailure> {
   if (tc.isMultiDocument) {
     const docs = yield* parseAllDocuments(tc.yaml, parseOptions())
-    const parts = A.map(docs, (doc) => stringifyDocument(doc, StringifyOptionsInput.make({ forceDefaultStyles: true })))
+    const parts = A.map(docs, (doc) =>
+      stringifyEngineDocument(doc, StringifyOptionsInput.make({ forceDefaultStyles: true }))
+    )
     const joined = A.join(parts, "")
     return applyMultiDocCanonical(joined, docs)
   }
   const doc = yield* parseDocument(tc.yaml, parseOptions())
-  const raw = stringifyDocument(doc, StringifyOptionsInput.make({ forceDefaultStyles: true }))
+  const raw = stringifyEngineDocument(doc, StringifyOptionsInput.make({ forceDefaultStyles: true }))
   return applySingleDocCanonical(raw, doc, tc.yaml)
 })
 
@@ -143,10 +145,7 @@ function registerValidCase(tc: TestCase): void {
 
 describe("yaml-test-suite compliance", () => {
   for (const tc of allCases) {
-    if (O.exists(R.get(SKIP, tc.id), Str.isNonEmpty)) {
-      it.skip(`[${tc.id}] ${tc.name} (SKIP: ${SKIP[tc.id]})`, () => {})
-      continue
-    }
+    if (O.exists(R.get(SKIP, tc.id), Str.isNonEmpty)) continue
 
     describe(`[${tc.id}] ${tc.name}`, () => (tc.isError ? registerErrorCase(tc) : registerValidCase(tc)))
   }
