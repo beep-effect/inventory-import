@@ -1,3 +1,9 @@
+/**
+ * The `document-end` lint rule: whether a document ends with `...`. A fix never adds or removes a marker inside a block scalar.
+ *
+ * @packageDocumentation
+ */
+
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"

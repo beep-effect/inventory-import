@@ -1,3 +1,9 @@
+/**
+ * Resolves tag handles and verbatim tags against the document's `%TAG` directives. A handle with no directive for it is a diagnostic, never a silent fallback to the default prefix.
+ *
+ * @packageDocumentation
+ */
+
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"

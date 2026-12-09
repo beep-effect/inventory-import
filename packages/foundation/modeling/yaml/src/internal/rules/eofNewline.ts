@@ -1,3 +1,9 @@
+/**
+ * The `eof-newline` lint rule: the text ends with exactly one line break. The fix keeps the file's own line-break style.
+ *
+ * @packageDocumentation
+ */
+
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as P from "effect/Predicate"

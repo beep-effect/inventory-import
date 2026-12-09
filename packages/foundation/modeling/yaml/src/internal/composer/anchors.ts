@@ -1,3 +1,9 @@
+/**
+ * Records anchors as the composer meets them and resolves aliases against them. An alias resolves only to an anchor defined before it in the same document.
+ *
+ * @packageDocumentation
+ */
+
 import { dual } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as S from "effect/Schema"

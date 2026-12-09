@@ -1,3 +1,9 @@
+/**
+ * The raw diagnostics of each pipeline stage and the codes they carry. Each code belongs to one stage; the public diagnostic is built from these and never invents a code.
+ *
+ * @packageDocumentation
+ */
+
 import * as HashSet from "effect/HashSet"
 import * as S from "effect/Schema"
 

@@ -2,9 +2,8 @@
  * Test data loader for the official yaml-test-suite.
  *
  * Reads raw fixture files from the vendored corpus at
- * `test/fixtures/yaml-test-suite/` (pinned to data-2022-01-17 — see
- * VENDORED.md there). Vite's glob import inlines every case file's raw text at
- * transform time, so the loader never touches a filesystem at test time.
+ * `test/fixtures/yaml-test-suite/` (pinned to one data release; VENDORED.md
+ * there names it), as bytes, so no line ending is rewritten.
  */
 
 import * as A from "effect/Array"
@@ -15,20 +14,34 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { entriesIn, readText } from "../../support/rawText.ts"
+
 const UnknownJson = S.fromJsonString(S.Unknown)
 
 const SUITE_PREFIX = "../../fixtures/yaml-test-suite/"
 
-const caseFilesWithoutSymlinkIndexes: Record<string, string> = {
-  ...import.meta.glob<string>(
-    "../../fixtures/yaml-test-suite/[0-9A-Z][0-9A-Z][0-9A-Z][0-9A-Z]/{===,in.yaml,in.json,out.yaml,test.event,error}",
-    { query: "?raw", import: "default", eager: true }
-  ),
-  ...import.meta.glob<string>(
-    "../../fixtures/yaml-test-suite/[0-9A-Z][0-9A-Z][0-9A-Z][0-9A-Z]/*/{===,in.yaml,in.json,out.yaml,test.event,error}",
-    { query: "?raw", import: "default", eager: true }
+const caseFileNames = ["===", "in.yaml", "in.json", "out.yaml", "test.event", "error"]
+
+const isCaseId = (name: string): boolean => /^[0-9A-Z]{4}$/.test(name)
+
+const caseFilesIn = (folder: string): ReadonlyArray<readonly [string, string]> =>
+  A.flatMap(entriesIn(`test/fixtures/yaml-test-suite/${folder}`), (entry): ReadonlyArray<readonly [string, string]> =>
+    entry.folder
+      ? caseFilesIn(`${folder}/${entry.name}`)
+      : A.contains(caseFileNames, entry.name)
+        ? A.of([
+            `${SUITE_PREFIX}${folder}/${entry.name}`,
+            readText(`test/fixtures/yaml-test-suite/${folder}/${entry.name}`)
+          ] as const)
+        : []
   )
-}
+
+const caseFilesWithoutSymlinkIndexes: Record<string, string> = R.fromEntries(
+  A.flatMap(
+    A.filter(entriesIn("test/fixtures/yaml-test-suite"), (entry) => entry.folder && isCaseId(entry.name)),
+    (entry: { readonly name: string }) => caseFilesIn(entry.name)
+  )
+)
 
 /** A single yaml-test-suite test case. */
 export interface TestCase {

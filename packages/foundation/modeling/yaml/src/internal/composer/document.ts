@@ -1,3 +1,9 @@
+/**
+ * Composes one YAML document from the CST: its directives, its framing markers, its contents and its diagnostics. A document that fails still returns its diagnostics as data, never a thrown error.
+ *
+ * @packageDocumentation
+ */
+
 import * as A from "effect/Array"
 import { constant, dual } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"

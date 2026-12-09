@@ -1,8 +1,7 @@
 /**
- * Checked-in fixtures and package sources as module data. Vite's glob import
- * inlines every file's raw UTF-8 text at transform time (no newline
- * normalization), so the suites receive strings without touching a
- * filesystem at test time.
+ * Checked-in fixtures and package sources as text, read once from their bytes
+ * (no newline normalization), so a suite compares positions with the file as
+ * it is on disk.
  *
  * @packageDocumentation
  */
@@ -12,29 +11,31 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 
-interface RawGlobOptions {
-  readonly eager: true
-  readonly import: "default"
-  readonly query: "?raw"
-}
+import { entriesIn, readText } from "./support/rawText.ts"
 
-declare global {
-  interface ImportMeta {
-    glob<T>(pattern: string, options: RawGlobOptions): Record<string, T>
-  }
-}
+const fixtureFolders = ["explicit-key", "multi-doc", "comment-fidelity"]
 
-const fixtures = {
-  ...import.meta.glob<string>("./fixtures/explicit-key/*.yaml", { query: "?raw", import: "default", eager: true }),
-  ...import.meta.glob<string>("./fixtures/multi-doc/*.yaml", { query: "?raw", import: "default", eager: true }),
-  ...import.meta.glob<string>("./fixtures/comment-fidelity/*.yaml", { query: "?raw", import: "default", eager: true })
-}
+const fixtures: Record<string, string> = R.fromEntries(
+  A.flatMap(fixtureFolders, (folder) =>
+    A.map(
+      A.filter(entriesIn(`test/fixtures/${folder}`), (entry) => !entry.folder && Str.endsWith(".yaml")(entry.name)),
+      (entry) => [`./fixtures/${folder}/${entry.name}`, readText(`test/fixtures/${folder}/${entry.name}`)] as const
+    )
+  )
+)
 
-const sources = {
-  ...import.meta.glob<string>("../src/YamlLint.ts", { query: "?raw", import: "default", eager: true }),
-  ...import.meta.glob<string>("../src/YamlLintRule.schema.ts", { query: "?raw", import: "default", eager: true }),
-  ...import.meta.glob<string>("../src/internal/rules/*.ts", { query: "?raw", import: "default", eager: true })
-}
+const sourcePaths = [
+  "YamlLint.ts",
+  "YamlLintRule.schema.ts",
+  ...A.map(
+    A.filter(entriesIn("src/internal/rules"), (entry) => !entry.folder && Str.endsWith(".ts")(entry.name)),
+    (entry) => `internal/rules/${entry.name}`
+  )
+]
+
+const sources: Record<string, string> = R.fromEntries(
+  A.map(sourcePaths, (path) => [`../src/${path}`, readText(`src/${path}`)] as const)
+)
 
 /**
  * The raw text of a checked-in fixture, addressed relative to `test/fixtures/`

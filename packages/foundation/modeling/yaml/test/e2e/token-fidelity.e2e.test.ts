@@ -1,5 +1,5 @@
 /**
- * Token position-fidelity conformance (#129).
+ * Token position-fidelity conformance.
  *
  * The invariant the whole lint layer rests on: every diagnostic position and
  * every autofix span is a token position. The public `text` field is the raw

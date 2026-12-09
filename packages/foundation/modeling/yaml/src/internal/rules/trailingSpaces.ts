@@ -1,3 +1,9 @@
+/**
+ * The `trailing-spaces` lint rule: spaces and tabs at the end of a line. Trailing spaces inside a quoted or block scalar that carry content are never removed.
+ *
+ * @packageDocumentation
+ */
+
 import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 

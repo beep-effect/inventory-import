@@ -1,3 +1,9 @@
+/**
+ * Computes the text edits that turn one YAML text into another, for the formatter and the editor. The edits apply to the original text in any order and never overlap.
+ *
+ * @packageDocumentation
+ */
+
 import * as A from "effect/Array"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"

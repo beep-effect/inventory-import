@@ -1,3 +1,9 @@
+/**
+ * Walks the concrete syntax tree in source order, for the token-level tools. The walk visits nodes in source order, so the offsets it reports never go backwards.
+ *
+ * @packageDocumentation
+ */
+
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"

@@ -1,3 +1,9 @@
+/**
+ * The catalogue of the built-in lint rules, by rule id. Each rule id appears once, and the catalogue is the only place a built-in rule is registered.
+ *
+ * @packageDocumentation
+ */
+
 import * as A from "effect/Array"
 import * as HashMap from "effect/HashMap"
 import type * as S from "effect/Schema"

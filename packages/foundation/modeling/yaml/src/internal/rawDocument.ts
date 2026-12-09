@@ -1,3 +1,9 @@
+/**
+ * The raw document the composer returns before the public document wraps it. It carries every diagnostic the composer found, in source order.
+ *
+ * @packageDocumentation
+ */
+
 import * as S from "effect/Schema"
 
 import { YamlNode } from "../YamlNode.ts"

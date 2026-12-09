@@ -1,3 +1,9 @@
+/**
+ * The parse and stringify options, as schemas with their starting values. An option absent from the input takes the starting value its schema gives.
+ *
+ * @packageDocumentation
+ */
+
 import * as S from "effect/Schema"
 
 import * as O from "@beep/utils/Option"

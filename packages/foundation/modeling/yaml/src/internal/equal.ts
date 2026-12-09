@@ -1,3 +1,9 @@
+/**
+ * Structural equality over YAML AST nodes, ignoring source positions and comments. Two nodes equal here hold the same data, whatever their spans.
+ *
+ * @packageDocumentation
+ */
+
 import * as A from "effect/Array"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"

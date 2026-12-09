@@ -1,3 +1,9 @@
+/**
+ * The mutable state one composition carries: the source text, the anchors, the tag handles and the diagnostics found so far. One state belongs to one composition and is never shared between two.
+ *
+ * @packageDocumentation
+ */
+
 import * as A from "effect/Array"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableHashSet from "effect/MutableHashSet"

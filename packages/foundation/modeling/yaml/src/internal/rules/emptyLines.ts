@@ -1,3 +1,9 @@
+/**
+ * The `empty-lines` lint rule: runs of blank lines at the start, in the middle and at the end. Blank lines inside a block scalar are content and are never counted or removed.
+ *
+ * @packageDocumentation
+ */
+
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as P from "effect/Predicate"

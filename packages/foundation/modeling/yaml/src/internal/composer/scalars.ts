@@ -1,3 +1,9 @@
+/**
+ * Resolves scalars: plain, quoted and block text to its value under the core schema and the explicit tags. A plain scalar's value follows the YAML 1.2 core schema; YAML 1.1 readings apply only when the options ask for them.
+ *
+ * @packageDocumentation
+ */
+
 import * as A from "effect/Array"
 import { constant, dual } from "effect/Function"
 import * as Match from "effect/Match"

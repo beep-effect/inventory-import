@@ -24,7 +24,7 @@ describe("shared rule schemas", () => {
   it("numeric schemas and reusable integer checks carry identity metadata and abort", () => {
     for (const schema of [nonNegativeIntegerOption, positiveIntegerOption]) {
       const check = schema.ast.checks?.[0]
-      assertIdentityAnnotations(schema.ast.annotations)
+      assertIdentityAnnotations(schema.ast.checks?.[schema.ast.checks.length - 1]?.annotations)
       assertCheckAnnotations(check?.annotations)
       assertAbortingFilter(check)
     }

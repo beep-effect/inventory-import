@@ -1,3 +1,9 @@
+/**
+ * The `truthy` lint rule: plain scalars that YAML 1.1 reads as booleans (`yes`, `on` and the rest). Only plain scalars are checked; a quoted `"yes"` is a string and passes.
+ *
+ * @packageDocumentation
+ */
+
 import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as P from "effect/Predicate"

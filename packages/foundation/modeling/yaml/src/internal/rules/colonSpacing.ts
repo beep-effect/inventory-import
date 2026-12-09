@@ -1,3 +1,9 @@
+/**
+ * The `colon-spacing` lint rule: the spaces before and after a mapping's colon. Its fix changes only spaces, never a token.
+ *
+ * @packageDocumentation
+ */
+
 import { dual } from "effect/Function"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"

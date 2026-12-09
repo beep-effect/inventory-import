@@ -1,3 +1,9 @@
+/**
+ * Folds and escapes scalar text for emission: line folding, block scalar headers and double-quoted escapes. Folded text reads back to the same value it was folded from.
+ *
+ * @packageDocumentation
+ */
+
 import * as A from "effect/Array"
 import { constant, pipe } from "effect/Function"
 import * as Num from "effect/Number"

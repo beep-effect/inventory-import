@@ -1,3 +1,9 @@
+/**
+ * The `comments-spacing` lint rule: the space after `#` and the spaces before a trailing comment. Its fix changes only spaces, never the comment's text.
+ *
+ * @packageDocumentation
+ */
+
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as P from "effect/Predicate"

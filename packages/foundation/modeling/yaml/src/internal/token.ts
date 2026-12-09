@@ -1,3 +1,9 @@
+/**
+ * The lexer's raw token: its kind, its text and its position. A token's offset and length cover its text in the source exactly.
+ *
+ * @packageDocumentation
+ */
+
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"

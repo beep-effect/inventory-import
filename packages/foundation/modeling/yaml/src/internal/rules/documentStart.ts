@@ -1,3 +1,9 @@
+/**
+ * The `document-start` lint rule: whether a document starts with `---`. A fix never puts a marker after a directive's line that needs it before the content.
+ *
+ * @packageDocumentation
+ */
+
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"

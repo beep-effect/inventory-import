@@ -117,7 +117,7 @@ const visitorEvent = S.TaggedUnion({
     diagnostic: YamlDiagnostic
   }
 }).pipe(
-  $I.annotate("YamlVisitorEvent", {
+  $I.annotate("VisitorEvent", {
     description: "Concrete YAML AST visitor events with shared path and nesting context."
   })
 )

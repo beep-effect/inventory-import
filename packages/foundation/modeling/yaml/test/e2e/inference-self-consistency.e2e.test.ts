@@ -1,6 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import { assertSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as HashSet from "effect/HashSet"
 import * as Result from "effect/Result"
 
 import { Yaml } from "@beep/yaml/Yaml"
@@ -25,12 +26,12 @@ describe("e2e: strict inference over the stringifier's own value-path emit (#345
         evidence = StyleEvidence.combine(evidence, YamlLint.observe(emitted.success, YamlLint.builtins))
       }
     }
-    const voted = new Set(A.map(evidence.votes, (v) => `${v.rule}.${v.dimension}`))
-    assert.isTrue(voted.has("quoted-strings.quoteType"), "corpus must produce quote-style votes")
-    assert.isTrue(voted.has("indentation.spaces"), "corpus must produce indent-unit votes")
-    assert.isTrue(voted.has("indentation.indentSequences"), "corpus must produce sequence-policy votes")
-    assert.isTrue(voted.has("document-start.present"), "corpus must produce start-marker votes")
-    assert.isTrue(voted.has("document-end.present"), "corpus must produce end-marker votes")
+    const voted = HashSet.fromIterable(A.map(evidence.votes, (v) => `${v.rule}.${v.dimension}`))
+    assert.isTrue(HashSet.has(voted, "quoted-strings.quoteType"), "corpus must produce quote-style votes")
+    assert.isTrue(HashSet.has(voted, "indentation.spaces"), "corpus must produce indent-unit votes")
+    assert.isTrue(HashSet.has(voted, "indentation.indentSequences"), "corpus must produce sequence-policy votes")
+    assert.isTrue(HashSet.has(voted, "document-start.present"), "corpus must produce start-marker votes")
+    assert.isTrue(HashSet.has(voted, "document-end.present"), "corpus must produce end-marker votes")
 
     const resolved = YamlLint.resolveStrict(evidence)
     assertSuccess(resolved, Result.getOrThrow(resolved))

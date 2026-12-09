@@ -1,3 +1,9 @@
+/**
+ * The `key-duplicates` lint rule: two keys of one mapping that read as the same value. Keys are compared by their resolved value, not by their source text.
+ *
+ * @packageDocumentation
+ */
+
 import { dual } from "effect/Function"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as S from "effect/Schema"

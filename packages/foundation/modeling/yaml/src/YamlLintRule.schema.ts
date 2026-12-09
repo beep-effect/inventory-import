@@ -338,11 +338,11 @@ type RuleCheck = {
 type RuleInfer = (ctx: LintContext) => Iterable<StyleObservation>
 
 const RuleCheck = S.declare((u: unknown): u is RuleCheck => P.isFunction(u)).pipe(
-  $I.annotate("YamlRuleCheck", { description: "A rule's dual check function." })
+  $I.annotate("RuleCheck", { description: "A rule's dual check function." })
 )
 
 const RuleInfer = S.declare((u: unknown): u is RuleInfer => P.isFunction(u)).pipe(
-  $I.annotate("YamlRuleInfer", { description: "A rule's optional style-inference hook." })
+  $I.annotate("RuleInfer", { description: "A rule's optional style-inference hook." })
 )
 
 /**

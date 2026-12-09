@@ -1,3 +1,9 @@
+/**
+ * Composes block mappings and block sequences from the CST into YAML AST nodes. Every node keeps the offset and length of its source span, which the lint rules and the editor read.
+ *
+ * @packageDocumentation
+ */
+
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as Match from "effect/Match"
@@ -304,7 +310,7 @@ export class SemanticKey extends S.Opaque<
       S.annotateKey({ description: "Optional key node; an explicit-key marker may be empty." })
     )
   }).pipe(
-    $I.annotate("SemanticItemKey", {
+    $I.annotate("SemanticKey", {
       description: "An explicit or external key marker; an empty explicit key omits its node."
     })
   )
@@ -347,7 +353,7 @@ export class SemanticValueSep extends S.Opaque<
       })
     )
   }).pipe(
-    $I.annotate("SemanticItemValueSep", {
+    $I.annotate("SemanticValueSep", {
       description: "A mapping value separator carrying the source offset of its colon."
     })
   )
@@ -377,7 +383,7 @@ export class SemanticNode extends S.Opaque<
   S.Struct({
     kind: S.tag("node").pipe(S.mutableKey, S.annotateKey({ description: "Composed content node." })),
     node: YamlNode.pipe(S.mutableKey, S.annotateKey({ description: "Composed YAML node." }))
-  }).pipe($I.annotate("SemanticItemNode", { description: "A composed content node awaiting pairing." }))
+  }).pipe($I.annotate("SemanticNode", { description: "A composed content node awaiting pairing." }))
 ) {}
 
 /**
@@ -405,7 +411,7 @@ export class SemanticComment extends S.Opaque<
     comment: S.String.pipe(S.mutableKey, S.annotateKey({ description: "Raw post-indicator comment text." })),
     offset: S.Finite.pipe(S.mutableKey, S.annotateKey({ description: "Source offset of the comment." }))
   }).pipe(
-    $I.annotate("SemanticItemComment", {
+    $I.annotate("SemanticComment", {
       description: "A raw comment awaiting attribution, with its source offset."
     })
   )

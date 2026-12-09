@@ -1,3 +1,9 @@
+/**
+ * Reads the header of a block scalar (`|` or `>`): its chomping indicator and its explicit indentation. An explicit indentation is a single digit from 1 to 9; any other header is reported, never guessed.
+ *
+ * @packageDocumentation
+ */
+
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as Str from "effect/String"

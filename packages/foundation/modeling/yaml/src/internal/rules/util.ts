@@ -1,3 +1,9 @@
+/**
+ * The helpers the lint rules share: option schemas, scalar roles and line reading. A helper reads the lint context and never changes it.
+ *
+ * @packageDocumentation
+ */
+
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as P from "effect/Predicate"
@@ -37,9 +43,6 @@ const isSeq = S.is(YamlSeq)
  * @category schemas
  */
 export const nonNegativeIntegerOption = S.Number.pipe(
-  $I.annotate("NonNegativeIntegerOption", {
-    description: "A finite integral rule option greater than or equal to zero."
-  }),
   S.check(
     S.makeFilter(
       (n) => (Number.isInteger(n) && n >= 0 ? undefined : "Expected a non-negative integer"),
@@ -49,7 +52,10 @@ export const nonNegativeIntegerOption = S.Number.pipe(
       true
     ),
     S.isFinite()
-  )
+  ),
+  $I.annotate("NonNegativeIntegerOption", {
+    description: "A finite integral rule option greater than or equal to zero."
+  })
 )
 
 /**
@@ -82,9 +88,6 @@ export type nonNegativeIntegerOption = typeof nonNegativeIntegerOption.Type
  * @category schemas
  */
 export const positiveIntegerOption = S.Number.pipe(
-  $I.annotate("PositiveIntegerOption", {
-    description: "A finite integral rule option greater than or equal to one."
-  }),
   S.check(
     S.makeFilter(
       (n) => (Number.isInteger(n) && n >= 1 ? undefined : "Expected an integer greater than or equal to 1"),
@@ -94,7 +97,10 @@ export const positiveIntegerOption = S.Number.pipe(
       true
     ),
     S.isFinite()
-  )
+  ),
+  $I.annotate("PositiveIntegerOption", {
+    description: "A finite integral rule option greater than or equal to one."
+  })
 )
 
 /**

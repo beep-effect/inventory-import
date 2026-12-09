@@ -1,3 +1,9 @@
+/**
+ * The `quoted-strings` lint rule: the quote style of string scalars. A fix requotes only when the value reads back the same.
+ *
+ * @packageDocumentation
+ */
+
 import { dual } from "effect/Function"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"

@@ -1,3 +1,9 @@
+/**
+ * The `line-length` lint rule: lines longer than the configured maximum. A line with no space to break at may be allowed by the options, and it is never broken by a fix.
+ *
+ * @packageDocumentation
+ */
+
 import { dual } from "effect/Function"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"

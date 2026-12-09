@@ -1,3 +1,9 @@
+/**
+ * Composes flow mappings and flow sequences (`{ }` and `[ ]`) from the CST into YAML AST nodes. A flow collection keeps the source span of each item, so a comment between items is attributed to the right one.
+ *
+ * @packageDocumentation
+ */
+
 import * as A from "effect/Array"
 import { dual, pipe } from "effect/Function"
 import * as Num from "effect/Number"

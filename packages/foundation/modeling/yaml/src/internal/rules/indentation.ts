@@ -1,3 +1,9 @@
+/**
+ * The `indentation` lint rule: the indent unit and whether sequences are indented inside mappings. Block scalar content is never re-indented.
+ *
+ * @packageDocumentation
+ */
+
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as Num from "effect/Number"

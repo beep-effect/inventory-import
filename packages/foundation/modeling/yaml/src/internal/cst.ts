@@ -1,3 +1,9 @@
+/**
+ * The concrete syntax tree the CST parser builds from the lexer's tokens. A CST node covers its source span exactly, trivia included.
+ *
+ * @packageDocumentation
+ */
+
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"

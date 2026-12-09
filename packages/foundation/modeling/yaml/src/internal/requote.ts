@@ -112,7 +112,7 @@ export function requoteScalarText(
   text: string,
   ...[scalar, quote, mode]: [
     scalar: S.Struct.Type<typeof RequoteScalarInput.fields>,
-    quote: '\"' | "'",
+    quote: '"' | "'",
     mode: RequoteMode
   ]
 ): O.Option<string> {

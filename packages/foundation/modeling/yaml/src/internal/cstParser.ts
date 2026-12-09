@@ -1,3 +1,9 @@
+/**
+ * Builds the concrete syntax tree from the lexer's token stream, a token at a time. The parser never loses a token: every token of the stream sits under exactly one CST node.
+ *
+ * @packageDocumentation
+ */
+
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"

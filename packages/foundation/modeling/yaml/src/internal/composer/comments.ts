@@ -1,3 +1,9 @@
+/**
+ * Attaches comments to the AST nodes they belong to: an own-line comment before a node, a trailing comment after it. No comment is dropped: each one lands on exactly one node or on the document.
+ *
+ * @packageDocumentation
+ */
+
 import { dual } from "effect/Function"
 import * as Num from "effect/Number"
 import * as S from "effect/Schema"

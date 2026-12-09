@@ -1,3 +1,9 @@
+/**
+ * Emits YAML text from values and AST nodes: the canonical stringifier behind `Yaml.stringify` and the formatter. What it emits parses back to the same value.
+ *
+ * @packageDocumentation
+ */
+
 import * as A from "effect/Array"
 import { constant, dual, pipe } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"

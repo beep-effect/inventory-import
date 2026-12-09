@@ -1,3 +1,9 @@
+/**
+ * The `hyphen-spacing` lint rule: the spaces after a sequence entry's `-`. A fix keeps at least one space after the indicator, so `- item` never becomes `-item`.
+ *
+ * @packageDocumentation
+ */
+
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"

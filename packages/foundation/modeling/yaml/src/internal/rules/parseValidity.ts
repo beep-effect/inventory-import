@@ -1,3 +1,9 @@
+/**
+ * The `parse-validity` lint rule: reports the parser's errors as lint diagnostics. Every parse error appears once, at the parser's own position.
+ *
+ * @packageDocumentation
+ */
+
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as S from "effect/Schema"
