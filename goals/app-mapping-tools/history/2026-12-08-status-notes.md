@@ -17,8 +17,9 @@ A status cell holds one word and at most one link. These steps said more, and it
 
 ## Step 10
 
-Trial 1, the driver, is under way: the Claude Code runs are done; the Codex runs wait on its usage limit. The
-trial's result is in [trial 1](trial-1-driver.md#result).
+Trial 1, the driver, is decided on its Claude Code runs: Benjamin
+[dropped the Codex runs](../../../explorations/app-mapping-tools/decisions/2026-12-08-trial-1-drops-its-codex-runs.md) on
+December 8, and the Playwright CLI is the driver. The trial's result is in [trial 1](trial-1-driver.md#result).
 
 ## Steps 18 to 20
 

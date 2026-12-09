@@ -128,10 +128,12 @@
     },
     // A cause is made text by Formatter.format, never String(cause) (`beep laws cause-string`).
     "cause-string:check": {
-      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
-      "cache": false,
+      // It reads no ledger and nothing of main, only the files below: replayed while none of them changes. The kit
+      // and libraries the CLI imports reach its hash through `transit`.
+      "dependsOn": ["transit"],
       "inputs": [
-        "$TURBO_ROOT$/.gitignore",
+        // Every ignore file: the law reads the files git would commit.
+        "$TURBO_ROOT$/**/.gitignore",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "!$TURBO_ROOT$/**/node_modules/**",
@@ -140,7 +142,9 @@
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
         "$TURBO_ROOT$/packages/foundation/**/vendor.json",
-        "src/**"
+        "src/**",
+        "$TURBO_ROOT$/package.json",
+        "$TURBO_ROOT$/turbo.json"
       ],
       "outputs": []
     },
@@ -308,18 +312,22 @@
     // Each `decision: <slug>` line names one decision file whose `governs:` list names it, and every `governs:`
     // entry resolves (`beep laws decision-pointers`): the decision files are inputs too.
     "decision-pointers:check": {
-      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
-      "cache": false,
+      // It reads no ledger and nothing of main: replayed while nothing below changes. A `governs:` entry may name any
+      // file, which must be there, so every file git would commit is an input, as for the key scan, and not the code
+      // and the decisions alone. The kit and libraries the CLI imports reach its hash through `transit`.
+      "dependsOn": ["transit"],
       "inputs": [
-        "$TURBO_ROOT$/.gitignore",
-        "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
-        "$TURBO_ROOT$/packages/foundation/**/vendor.json",
-        "$TURBO_ROOT$/**/decisions/*.md",
+        "$TURBO_ROOT$/**",
+        "!$TURBO_ROOT$/.git",
         "!$TURBO_ROOT$/**/node_modules/**",
-        "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
-        "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
+        "!$TURBO_ROOT$/**/{dist,dist-ssr,.wrangler,.alchemy,.turbo,.scratch,.taste-skill,.session,__pycache__,.idea}/**",
+        "!$TURBO_ROOT$/packages/{catalog/domain,patches}/.mutants/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
-        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
+        "!$TURBO_ROOT$/.claude/settings.local.json",
+        "!$TURBO_ROOT$/scratchpad/**/.state/**",
+        "!$TURBO_ROOT$/**/*.{log,local,pyc}",
+        "!$TURBO_ROOT$/**/{.dev.vars,.dev.pid,.env,.DS_Store,worker-configuration.d.ts}",
+        "!$TURBO_ROOT$/**/test/Encoded.types.test.ts",
         "src/**"
       ],
       "outputs": []
@@ -398,10 +406,12 @@
     },
     // A defect is a tagged error, never a text given to Effect.die (`beep laws die`).
     "die:check": {
-      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
-      "cache": false,
+      // It reads no ledger and nothing of main, only the files below: replayed while none of them changes. The kit
+      // and libraries the CLI imports reach its hash through `transit`.
+      "dependsOn": ["transit"],
       "inputs": [
-        "$TURBO_ROOT$/.gitignore",
+        // Every ignore file: the law reads the files git would commit.
+        "$TURBO_ROOT$/**/.gitignore",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "!$TURBO_ROOT$/**/node_modules/**",
@@ -410,7 +420,9 @@
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
         "$TURBO_ROOT$/packages/foundation/**/vendor.json",
-        "src/**"
+        "src/**",
+        "$TURBO_ROOT$/package.json",
+        "$TURBO_ROOT$/turbo.json"
       ],
       "outputs": []
     },
@@ -463,10 +475,12 @@
     },
     // Every helper declared with two values or more takes the one it acts on first and is dual (`beep laws dual`).
     "dual:check": {
-      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
-      "cache": false,
+      // It reads no ledger and nothing of main, only the files below: replayed while none of them changes. The kit
+      // and libraries the CLI imports reach its hash through `transit`.
+      "dependsOn": ["transit"],
       "inputs": [
-        "$TURBO_ROOT$/.gitignore",
+        // Every ignore file: the law reads the files git would commit.
+        "$TURBO_ROOT$/**/.gitignore",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "!$TURBO_ROOT$/**/node_modules/**",
@@ -475,16 +489,20 @@
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
         "$TURBO_ROOT$/packages/foundation/**/vendor.json",
-        "src/**"
+        "src/**",
+        "$TURBO_ROOT$/package.json",
+        "$TURBO_ROOT$/turbo.json"
       ],
       "outputs": []
     },
     // Every emptiness test is a predicate of effect/Array or effect/String (`beep laws empty-checks`).
     "empty-checks:check": {
-      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
-      "cache": false,
+      // It reads no ledger and nothing of main, only the files below: replayed while none of them changes. The kit
+      // and libraries the CLI imports reach its hash through `transit`.
+      "dependsOn": ["transit"],
       "inputs": [
-        "$TURBO_ROOT$/.gitignore",
+        // Every ignore file: the law reads the files git would commit.
+        "$TURBO_ROOT$/**/.gitignore",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "!$TURBO_ROOT$/**/node_modules/**",
@@ -493,7 +511,9 @@
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
         "$TURBO_ROOT$/packages/foundation/**/vendor.json",
-        "src/**"
+        "src/**",
+        "$TURBO_ROOT$/package.json",
+        "$TURBO_ROOT$/turbo.json"
       ],
       "outputs": []
     },
@@ -553,10 +573,12 @@
     // Every Effect.fn and Effect.fnUntraced generator states Effect.fn.Return, and no function returns Effect.gen
     // (`beep laws fn-return`).
     "fn-return:check": {
-      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
-      "cache": false,
+      // It reads no ledger and nothing of main, only the files below: replayed while none of them changes. The kit
+      // and libraries the CLI imports reach its hash through `transit`.
+      "dependsOn": ["transit"],
       "inputs": [
-        "$TURBO_ROOT$/.gitignore",
+        // Every ignore file: the law reads the files git would commit.
+        "$TURBO_ROOT$/**/.gitignore",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "!$TURBO_ROOT$/**/node_modules/**",
@@ -565,7 +587,9 @@
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
         "$TURBO_ROOT$/packages/foundation/**/vendor.json",
-        "src/**"
+        "src/**",
+        "$TURBO_ROOT$/package.json",
+        "$TURBO_ROOT$/turbo.json"
       ],
       "outputs": []
     },
@@ -588,10 +612,13 @@
     },
     // A hazard is `// hazard:` in a body and **Gotchas** on a declaration (`beep laws hazards`).
     "hazards:check": {
-      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
-      "cache": false,
+      // It reads no ledger and nothing of main, only the files below: replayed while none of them changes. The kit
+      // and libraries the CLI imports reach its hash through `transit`.
+      "dependsOn": ["transit"],
       "inputs": [
-        "$TURBO_ROOT$/.gitignore",
+        // Every ignore file: the law reads the files git would commit.
+        "$TURBO_ROOT$/**/.gitignore",
+        "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "$TURBO_ROOT$/packages/foundation/**/vendor.json",
         "!$TURBO_ROOT$/**/node_modules/**",
@@ -599,7 +626,9 @@
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
-        "src/**"
+        "src/**",
+        "$TURBO_ROOT$/package.json",
+        "$TURBO_ROOT$/turbo.json"
       ],
       "outputs": []
     },
@@ -756,10 +785,12 @@
     },
     // A Logger.layer outside the browser keeps the tracer's logger (`beep laws loggers`).
     "loggers:check": {
-      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
-      "cache": false,
+      // It reads no ledger and nothing of main, only the files below: replayed while none of them changes. The kit
+      // and libraries the CLI imports reach its hash through `transit`.
+      "dependsOn": ["transit"],
       "inputs": [
-        "$TURBO_ROOT$/.gitignore",
+        // Every ignore file: the law reads the files git would commit.
+        "$TURBO_ROOT$/**/.gitignore",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "!$TURBO_ROOT$/**/node_modules/**",
@@ -768,7 +799,9 @@
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
         "$TURBO_ROOT$/packages/foundation/**/vendor.json",
-        "src/**"
+        "src/**",
+        "$TURBO_ROOT$/package.json",
+        "$TURBO_ROOT$/turbo.json"
       ],
       "outputs": []
     },
@@ -791,10 +824,12 @@
     },
     // A metric is declared in a .metrics.ts file and labelled through the meter helpers (`beep laws metrics`).
     "metrics:check": {
-      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
-      "cache": false,
+      // It reads no ledger and nothing of main, only the files below: replayed while none of them changes. The kit
+      // and libraries the CLI imports reach its hash through `transit`.
+      "dependsOn": ["transit"],
       "inputs": [
-        "$TURBO_ROOT$/.gitignore",
+        // Every ignore file: the law reads the files git would commit.
+        "$TURBO_ROOT$/**/.gitignore",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "!$TURBO_ROOT$/**/node_modules/**",
@@ -803,7 +838,9 @@
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
         "$TURBO_ROOT$/packages/foundation/**/vendor.json",
-        "src/**"
+        "src/**",
+        "$TURBO_ROOT$/package.json",
+        "$TURBO_ROOT$/turbo.json"
       ],
       "outputs": []
     },
@@ -873,10 +910,12 @@
     },
     // Every module opens with a JSDoc header, and every source module has one (`beep laws module-headers`).
     "module-headers:check": {
-      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
-      "cache": false,
+      // It reads no ledger and nothing of main, only the files below: replayed while none of them changes. The kit
+      // and libraries the CLI imports reach its hash through `transit`.
+      "dependsOn": ["transit"],
       "inputs": [
-        "$TURBO_ROOT$/.gitignore",
+        // Every ignore file: the law reads the files git would commit.
+        "$TURBO_ROOT$/**/.gitignore",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "!$TURBO_ROOT$/**/node_modules/**",
@@ -885,16 +924,20 @@
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
         "$TURBO_ROOT$/packages/foundation/**/vendor.json",
-        "src/**"
+        "src/**",
+        "$TURBO_ROOT$/package.json",
+        "$TURBO_ROOT$/turbo.json"
       ],
       "outputs": []
     },
     // Every array method preferEffectArray leaves alone is an effect/Array call (`beep laws native-arrays`).
     "native-arrays:check": {
-      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
-      "cache": false,
+      // It reads no ledger and nothing of main, only the files below: replayed while none of them changes. The kit
+      // and libraries the CLI imports reach its hash through `transit`.
+      "dependsOn": ["transit"],
       "inputs": [
-        "$TURBO_ROOT$/.gitignore",
+        // Every ignore file: the law reads the files git would commit.
+        "$TURBO_ROOT$/**/.gitignore",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "!$TURBO_ROOT$/**/node_modules/**",
@@ -903,7 +946,9 @@
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
         "$TURBO_ROOT$/packages/foundation/**/vendor.json",
-        "src/**"
+        "src/**",
+        "$TURBO_ROOT$/package.json",
+        "$TURBO_ROOT$/turbo.json"
       ],
       "outputs": []
     },
@@ -931,10 +976,12 @@
     },
     // Every named struct schema is an S.Opaque class (`beep laws opaque-structs`).
     "opaque-structs:check": {
-      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
-      "cache": false,
+      // It reads no ledger and nothing of main, only the files below: replayed while none of them changes. The kit
+      // and libraries the CLI imports reach its hash through `transit`.
+      "dependsOn": ["transit"],
       "inputs": [
-        "$TURBO_ROOT$/.gitignore",
+        // Every ignore file: the law reads the files git would commit.
+        "$TURBO_ROOT$/**/.gitignore",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "!$TURBO_ROOT$/**/node_modules/**",
@@ -943,7 +990,9 @@
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
         "$TURBO_ROOT$/packages/foundation/**/vendor.json",
-        "src/**"
+        "src/**",
+        "$TURBO_ROOT$/package.json",
+        "$TURBO_ROOT$/turbo.json"
       ],
       "outputs": []
     },
@@ -1162,10 +1211,12 @@
     },
     // Every error class with a 4xx status declares how it is reported (`beep laws reporting`).
     "reporting:check": {
-      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
-      "cache": false,
+      // It reads no ledger and nothing of main, only the files below: replayed while none of them changes. The kit
+      // and libraries the CLI imports reach its hash through `transit`.
+      "dependsOn": ["transit"],
       "inputs": [
-        "$TURBO_ROOT$/.gitignore",
+        // Every ignore file: the law reads the files git would commit.
+        "$TURBO_ROOT$/**/.gitignore",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "!$TURBO_ROOT$/**/node_modules/**",
@@ -1174,16 +1225,20 @@
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
         "$TURBO_ROOT$/packages/foundation/**/vendor.json",
-        "src/**"
+        "src/**",
+        "$TURBO_ROOT$/package.json",
+        "$TURBO_ROOT$/turbo.json"
       ],
       "outputs": []
     },
     // Browser code runs an Effect on the page's runtime, never through a global Effect.run* (`beep laws runs`).
     "runs:check": {
-      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
-      "cache": false,
+      // It reads no ledger and nothing of main, only the files below: replayed while none of them changes. The kit
+      // and libraries the CLI imports reach its hash through `transit`.
+      "dependsOn": ["transit"],
       "inputs": [
-        "$TURBO_ROOT$/.gitignore",
+        // Every ignore file: the law reads the files git would commit.
+        "$TURBO_ROOT$/**/.gitignore",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "!$TURBO_ROOT$/**/node_modules/**",
@@ -1192,7 +1247,9 @@
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
         "$TURBO_ROOT$/packages/foundation/**/vendor.json",
-        "src/**"
+        "src/**",
+        "$TURBO_ROOT$/package.json",
+        "$TURBO_ROOT$/turbo.json"
       ],
       "outputs": []
     },
@@ -1232,10 +1289,12 @@
     },
     // Every exported schema exports its types under its own name (`beep laws schema-types`).
     "schema-types:check": {
-      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
-      "cache": false,
+      // It reads no ledger and nothing of main, only the files below: replayed while none of them changes. The kit
+      // and libraries the CLI imports reach its hash through `transit`.
+      "dependsOn": ["transit"],
       "inputs": [
-        "$TURBO_ROOT$/.gitignore",
+        // Every ignore file: the law reads the files git would commit.
+        "$TURBO_ROOT$/**/.gitignore",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "!$TURBO_ROOT$/**/node_modules/**",
@@ -1244,16 +1303,20 @@
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
         "$TURBO_ROOT$/packages/foundation/**/vendor.json",
-        "src/**"
+        "src/**",
+        "$TURBO_ROOT$/package.json",
+        "$TURBO_ROOT$/turbo.json"
       ],
       "outputs": []
     },
     // A scope opened by hand has the guard that closes it on every exit (`beep laws scopes`).
     "scopes:check": {
-      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
-      "cache": false,
+      // It reads no ledger and nothing of main, only the files below: replayed while none of them changes. The kit
+      // and libraries the CLI imports reach its hash through `transit`.
+      "dependsOn": ["transit"],
       "inputs": [
-        "$TURBO_ROOT$/.gitignore",
+        // Every ignore file: the law reads the files git would commit.
+        "$TURBO_ROOT$/**/.gitignore",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "!$TURBO_ROOT$/**/node_modules/**",
@@ -1262,7 +1325,9 @@
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
         "$TURBO_ROOT$/packages/foundation/**/vendor.json",
-        "src/**"
+        "src/**",
+        "$TURBO_ROOT$/package.json",
+        "$TURBO_ROOT$/turbo.json"
       ],
       "outputs": []
     },
@@ -1307,15 +1372,36 @@
       "outputs": []
     },
     // Every runnable thing is a command (`beep laws scripts`): it reads the name of every file git would commit, every
-    // package.json and every workflow, so, as for the key scan, every file is an input. Its ledger is compared with
-    // main's, and main is no file turbo can hash: never replayed from the cache.
-    "scripts:check": { "cache": false, "outputs": [] },
+    // package.json and every workflow, so, as for the key scan, every file is an input. Turbo hashes each path a glob
+    // reaches, so a file added, removed or renamed anywhere changes the hash, not only an edit. What is left out is
+    // what the root's .gitignore leaves out, which git would not commit. It reads no ledger and nothing of main:
+    // replayed while nothing below changes. The kit and libraries the CLI imports reach its hash through `transit`.
+    "scripts:check": {
+      "dependsOn": ["transit"],
+      "inputs": [
+        "$TURBO_ROOT$/**",
+        "!$TURBO_ROOT$/.git",
+        "!$TURBO_ROOT$/**/node_modules/**",
+        "!$TURBO_ROOT$/**/{dist,dist-ssr,.wrangler,.alchemy,.turbo,.scratch,.taste-skill,.session,__pycache__,.idea}/**",
+        "!$TURBO_ROOT$/packages/{catalog/domain,patches}/.mutants/**",
+        "!$TURBO_ROOT$/.claude/worktrees/**",
+        "!$TURBO_ROOT$/.claude/settings.local.json",
+        "!$TURBO_ROOT$/scratchpad/**/.state/**",
+        "!$TURBO_ROOT$/**/*.{log,local,pyc}",
+        "!$TURBO_ROOT$/**/{.dev.vars,.dev.pid,.env,.DS_Store,worker-configuration.d.ts}",
+        "!$TURBO_ROOT$/**/test/Encoded.types.test.ts",
+        "src/**"
+      ],
+      "outputs": []
+    },
     // Every service's shape is a named XShape interface and its layers name each member (`beep laws service-shape`).
     "service-shape:check": {
-      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
-      "cache": false,
+      // It reads no ledger and nothing of main, only the files below: replayed while none of them changes. The kit
+      // and libraries the CLI imports reach its hash through `transit`.
+      "dependsOn": ["transit"],
       "inputs": [
-        "$TURBO_ROOT$/.gitignore",
+        // Every ignore file: the law reads the files git would commit.
+        "$TURBO_ROOT$/**/.gitignore",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "!$TURBO_ROOT$/**/node_modules/**",
@@ -1324,7 +1410,9 @@
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
         "$TURBO_ROOT$/packages/foundation/**/vendor.json",
-        "src/**"
+        "src/**",
+        "$TURBO_ROOT$/package.json",
+        "$TURBO_ROOT$/turbo.json"
       ],
       "outputs": []
     },
@@ -1364,10 +1452,12 @@
     },
     // A span attribute is written through the span helpers, whose keys are the registry's (`beep laws span-keys`).
     "span-keys:check": {
-      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
-      "cache": false,
+      // It reads no ledger and nothing of main, only the files below: replayed while none of them changes. The kit
+      // and libraries the CLI imports reach its hash through `transit`.
+      "dependsOn": ["transit"],
       "inputs": [
-        "$TURBO_ROOT$/.gitignore",
+        // Every ignore file: the law reads the files git would commit.
+        "$TURBO_ROOT$/**/.gitignore",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "!$TURBO_ROOT$/**/node_modules/**",
@@ -1376,16 +1466,20 @@
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
         "$TURBO_ROOT$/packages/foundation/**/vendor.json",
-        "src/**"
+        "src/**",
+        "$TURBO_ROOT$/package.json",
+        "$TURBO_ROOT$/turbo.json"
       ],
       "outputs": []
     },
     // A cause reaches words whole, never through Cause.squash (`beep laws squash`).
     "squash:check": {
-      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
-      "cache": false,
+      // It reads no ledger and nothing of main, only the files below: replayed while none of them changes. The kit
+      // and libraries the CLI imports reach its hash through `transit`.
+      "dependsOn": ["transit"],
       "inputs": [
-        "$TURBO_ROOT$/.gitignore",
+        // Every ignore file: the law reads the files git would commit.
+        "$TURBO_ROOT$/**/.gitignore",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "!$TURBO_ROOT$/**/node_modules/**",
@@ -1394,16 +1488,20 @@
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
         "$TURBO_ROOT$/packages/foundation/**/vendor.json",
-        "src/**"
+        "src/**",
+        "$TURBO_ROOT$/package.json",
+        "$TURBO_ROOT$/turbo.json"
       ],
       "outputs": []
     },
     // A failure dropped on purpose names its log level (`beep laws swallow`).
     "swallow:check": {
-      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
-      "cache": false,
+      // It reads no ledger and nothing of main, only the files below: replayed while none of them changes. The kit
+      // and libraries the CLI imports reach its hash through `transit`.
+      "dependsOn": ["transit"],
       "inputs": [
-        "$TURBO_ROOT$/.gitignore",
+        // Every ignore file: the law reads the files git would commit.
+        "$TURBO_ROOT$/**/.gitignore",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "!$TURBO_ROOT$/**/node_modules/**",
@@ -1412,7 +1510,9 @@
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
         "$TURBO_ROOT$/packages/foundation/**/vendor.json",
-        "src/**"
+        "src/**",
+        "$TURBO_ROOT$/package.json",
+        "$TURBO_ROOT$/turbo.json"
       ],
       "outputs": []
     },

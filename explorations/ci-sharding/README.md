@@ -14,6 +14,7 @@ Benjamin asked for CI to be sharded as beep-effect's is, because runs take long 
 | Report | Headline |
 | --- | --- |
 | [01 Where the time goes](research/01-where-the-time-goes.md) | A quiet run answers in nine to ten minutes, bounded by two jobs. A run in a burst took 86 to 91 minutes with at most ten of work: the rest was the wait for one of the organization's 60 hosted runners. A shard shortens the first and lengthens the second. |
+| [02 What does not replay](research/02-what-does-not-replay.md) | After a merge group has forced the cache, the push replays every task whose cache is on. The minutes that remain are laws with the cache off, a second ledger pass, and the docs site's build. |
 
 ## Decisions
 
