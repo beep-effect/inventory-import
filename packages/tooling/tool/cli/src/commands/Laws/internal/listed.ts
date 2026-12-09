@@ -988,6 +988,31 @@ export const listedLawByFile = (law: {
 }): Effect.Effect<ReadonlyArray<ListedFinding>, RepoError, Repo> =>
   listedRun({ spec: law.spec, only: [], changed: O.some(law.changed) })
 
+/** The findings of a refused run, under its verdict: broken where a place is new or a number grew, else unheld. */
+const refusedWith = (problems: ReadonlyArray<ListedFinding>): ReadonlyArray<ListedFinding> =>
+  A.prepend<ListedFinding, ListedFinding>(
+    problems,
+    A.some(
+      problems,
+      (problem) =>
+        ListedFinding.guards.At(problem) ||
+        (ListedFinding.guards.Standing(problem) && Standing.guards.Grew(problem.standing))
+    )
+      ? ListedFinding.cases.Broken.make({})
+      : ListedFinding.cases.Unheld.make({})
+  )
+
+/** What main's ledger says against `run.now`, over the files the law reads; nothing for a law with no ledger. */
+const againstMain = (run: {
+  readonly spec: ListedSpec
+  readonly now: Ledger
+  readonly files: ReadonlyArray<string>
+}): Effect.Effect<ReadonlyArray<string>, RepoError, Repo> =>
+  O.match(run.spec.ledger, {
+    onNone: () => Effect.succeed(A.empty<string>()),
+    onSome: (path) => ledgerAgainst({ path, now: run.now, files: run.files })
+  })
+
 /** A listed law over the whole tree, the files named on the command line, or the files changed since main. */
 const listedRun = Effect.fn("listed.listedLawOf")(function* (law: {
   readonly spec: ListedSpec
@@ -996,22 +1021,10 @@ const listedRun = Effect.fn("listed.listedLawOf")(function* (law: {
 }): Effect.fn.Return<ReadonlyArray<ListedFinding>, RepoError, Repo> {
   const { spec, only, changed } = law
   const repo = yield* Repo
-  const refused = (problems: ReadonlyArray<ListedFinding>) =>
-    A.prepend<ListedFinding, ListedFinding>(
-      problems,
-      A.some(
-        problems,
-        (problem) =>
-          ListedFinding.guards.At(problem) ||
-          (ListedFinding.guards.Standing(problem) && Standing.guards.Grew(problem.standing))
-      )
-        ? ListedFinding.cases.Broken.make({})
-        : ListedFinding.cases.Unheld.make({})
-    )
   const ledger = O.isSome(spec.ledger) ? yield* readLedger(spec.ledger.value) : Result.succeed<Ledger>({})
-  if (Result.isFailure(ledger)) return refused([ListedFinding.cases.Ledger.make({ said: ledger.failure })])
+  if (Result.isFailure(ledger)) return refusedWith([ListedFinding.cases.Ledger.make({ said: ledger.failure })])
   const listed = yield* listedFiles(spec)
-  if (Result.isFailure(listed)) return refused([ListedFinding.cases.Unlisted.make({ why: listed.failure })])
+  if (Result.isFailure(listed)) return refusedWith([ListedFinding.cases.Unlisted.make({ why: listed.failure })])
   const byFile = O.isSome(changed)
   const asked = O.getOrElse(changed, () =>
     A.map(only, (file) => repo.relative(repo.resolve(repo.cwd, file), repo.root))
@@ -1065,20 +1078,19 @@ const listedRun = Effect.fn("listed.listedLawOf")(function* (law: {
     { concurrency: 1 }
   )
   // By file, the ledger's lines for the named files are compared with main's, against every file the law reads.
-  const against =
-    named || O.isNone(spec.ledger)
-      ? []
-      : yield* ledgerAgainst({
-          path: spec.ledger.value,
-          now: byFile ? R.filter(ledger.success, (_, file: string) => isAsked(file)) : ledger.success,
-          files: listed.success
-        })
+  const against = named
+    ? []
+    : yield* againstMain({
+        spec,
+        now: byFile ? R.filter(ledger.success, (_, file: string) => isAsked(file)) : ledger.success,
+        files: listed.success
+      })
   const problems = A.appendAll(
     A.map(against, (said) => ListedFinding.cases.Ledger.make({ said })),
     A.flatten(found)
   )
   return A.isReadonlyArrayNonEmpty(problems)
-    ? refused(problems)
+    ? refusedWith(problems)
     : A.of<ListedFinding>(ListedFinding.cases.Clean.make({}))
 })
 

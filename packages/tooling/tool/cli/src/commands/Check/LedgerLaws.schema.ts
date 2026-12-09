@@ -143,7 +143,7 @@ export class LawVerdict extends S.Class<LawVerdict, { readonly brand: unique sym
   static readonly Collection = S.Array(LawVerdict).pipe(
     withStatics((collection) => ({
       FromJson: S.fromJsonString(collection).pipe(
-        withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec), encodeEffect: S.encodeEffect(codec) }))
+        withStatics((codec) => ({ encodeEffect: S.encodeEffect(codec), decodeEffect: S.decodeEffect(codec) }))
       )
     }))
   )
