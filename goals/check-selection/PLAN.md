@@ -15,7 +15,7 @@ shorter list, then the local commands. Sizes are job-minutes a day at the volume
 
 | # | Step | Returns | Waits on | Status |
 | --- | --- | --- | --- | --- |
-| 0 | The "before" week, from ci-plan's census with the counts it lacks added: time by class, billed job-minutes and runs started for each merged pull request | the numbers every later step is compared with | ci-plan step 1 | todo |
+| 0 | The "before" week, from ci-plan's census with the counts it lacks added: time by class, billed job-minutes and runs started for each merged pull request | the numbers every later step is compared with | ci-plan step 1 | doing [method](history/2026-12-05-step-0-before-week.md) |
 | 1 | The backstop: the nightly forced run of everything on `main`; a red night is `main` red with its issue; a stacked merge group plans against `main` | the safety every later skip rests on | ci-plan steps 2 and 3 | todo |
 | 2 | The laws in the plan's stage: the planning job runs the laws the change touches, the heavy jobs wait on it, the gates read the plan, and the plan is the pull request's marks | a superseded or refused push costs one runner | ci-plan step 3; step 1 | todo |
 | 3 | Laws by input and by file: every law task names its inputs, the both-ways comparison over history, per-file runs against `main`'s ledger | the first stage in about a minute; documents in under 3 | step 2 | doing [3a](history/2026-12-06-step-3a-law-inputs.md) |
