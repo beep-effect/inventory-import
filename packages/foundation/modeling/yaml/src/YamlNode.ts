@@ -116,8 +116,8 @@ export declare namespace CollectionStyle {
  * import { QuoteStyle } from "@beep/yaml/YamlNode"
  * import * as S from "effect/Schema"
  *
- * console.log(S.decodeUnknownSync(QuoteStyle)("double")) // double
- * console.log(S.decodeUnknownSync(QuoteStyle)("auto")) // auto
+ * console.log(S.decodeUnknownSync(QuoteStyle)("Double")) // Double
+ * console.log(S.decodeUnknownSync(QuoteStyle)("Auto")) // Auto
  * ```
  *
  * @category models

@@ -56,7 +56,32 @@ const isCompactEntryAt: {
  * @category utilities
  */
 export const findKeyIndent: {
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Measure a compact-sequence key)
+   *
+   * ```ts
+   * import { findKeyIndent } from "./blockScalar.ts"
+   *
+   * console.log(findKeyIndent("  - key: |", 7)) // 4
+   * console.log(findKeyIndent(3)("key: |")) // 0
+   * ```
+   */
   (text: string, colonPos: number): number
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Measure a compact-sequence key in a pipe)
+   *
+   * ```ts
+   * import { findKeyIndent } from "./blockScalar.ts"
+   * import { pipe } from "effect/Function"
+   *
+   * console.log(pipe("  - key: |", findKeyIndent(7))) // 4
+   * console.log(findKeyIndent(3)("key: |")) // 0
+   * ```
+   */
   (colonPos: number): (text: string) => number
 } = dual(2, (text: string, colonPos: number): number => {
   const lineStart = lineStartOf(text, colonPos)

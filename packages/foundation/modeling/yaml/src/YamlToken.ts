@@ -39,7 +39,7 @@ import { YamlTokenKind as InternalTokenKind } from "./internal/token.ts"
  * import { YamlTokenKind } from "@beep/yaml/YamlToken";
  * import * as S from "effect/Schema";
  *
- * console.log(S.is(YamlTokenKind)("scalar")) // true
+ * console.log(S.is(YamlTokenKind)("Scalar")) // true
  * ```
  *
  * @category models
@@ -71,7 +71,7 @@ export type YamlTokenKind = typeof YamlTokenKind.Type
  * import { YamlToken } from "@beep/yaml/YamlToken";
  *
  * const token = YamlToken.make({
- *   kind: "scalar", text: "hello", offset: 0, length: 5, line: 0, character: 0,
+ *   kind: "Scalar", text: "hello", offset: 0, length: 5, line: 0, character: 0,
  * });
  * console.log(token.text) // hello
  * ```

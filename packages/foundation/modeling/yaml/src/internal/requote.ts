@@ -85,8 +85,8 @@ export declare namespace RequoteScalarInput {
  *
  * ```ts
  * import type { RequoteMode } from "./requote.ts"
- * const mode: RequoteMode = "escaping"
- * console.log(mode) // escaping
+ * const mode: RequoteMode = "Escaping"
+ * console.log(mode) // Escaping
  * ```
  *
  * @category schemas
@@ -141,11 +141,40 @@ const c0DelOrC1ThatSingleQuotedStyleCannotSpell = /[\x00-\x1f\x7f-\x9f]/
  * @category formatting
  */
 export const requoteScalarText: {
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Convert a single-quoted scalar in a pipe)
+   *
+   * ```ts
+   * import { requoteScalarText } from "./requote.ts"
+   * import * as O from "effect/Option"
+   * import { RequoteScalarInput } from "./requote.ts"
+   * import { pipe } from "effect/Function"
+   *
+   * const scalar = RequoteScalarInput.make({ value: "hello", style: "single-quoted", offset: 0, length: 7 })
+   * console.log(O.getOrUndefined(pipe("'hello'", requoteScalarText(scalar, '"', "Escaping")))) // "hello"
+   * ```
+   */
   (
     scalar: S.Struct.Type<typeof RequoteScalarInput.fields>,
     quote: '"' | "'",
     mode: RequoteMode
   ): (text: string) => O.Option<string>
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Convert a single-quoted scalar)
+   *
+   * ```ts
+   * import { requoteScalarText } from "./requote.ts"
+   * import * as O from "effect/Option"
+   * import { RequoteScalarInput } from "./requote.ts"
+   *
+   * const scalar = RequoteScalarInput.make({ value: "hello", style: "single-quoted", offset: 0, length: 7 })
+   * console.log(O.getOrUndefined(requoteScalarText("'hello'", scalar, '"', "Escaping"))) // "hello"
+   * ```
+   */
   (
     text: string,
     scalar: S.Struct.Type<typeof RequoteScalarInput.fields>,

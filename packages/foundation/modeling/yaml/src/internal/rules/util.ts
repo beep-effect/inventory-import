@@ -148,7 +148,7 @@ export declare namespace positiveIntegerOption {
  * import { ScalarRole } from "./util.ts"
  * import * as S from "effect/Schema"
  *
- * console.log(S.decodeUnknownSync(ScalarRole)("key")) // key
+ * console.log(S.decodeUnknownSync(ScalarRole)("Key")) // Key
  * ```
  *
  * @category schemas
@@ -193,18 +193,49 @@ export declare namespace ScalarRole {
  *
  * const node = YamlScalar.make({ value: "hello", style: "plain", offset: 0, length: 5 })
  * let visitedRole = ""
- * walkScalars(node, "root", (_scalar, role) => { visitedRole = role })
- * console.log(visitedRole) // root
+ * walkScalars(node, "Root", (_scalar, role) => { visitedRole = role })
+ * console.log(visitedRole) // Root
  * ```
  *
  * @category utilities
  */
 export const walkScalars: {
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Visit a root scalar in a pipe)
+   *
+   * ```ts
+   * import { walkScalars } from "./util.ts"
+   * import { YamlScalar } from "@beep/yaml/YamlNode"
+   * import { pipe } from "effect/Function"
+   *
+   * const node = YamlScalar.make({ value: "hello", style: "plain", offset: 0, length: 5 })
+   * let visitedRole = ""
+   * pipe(node, walkScalars("Root", (_scalar, role) => { visitedRole = role }, undefined))
+   * console.log(visitedRole) // Root
+   * ```
+   */
   (
     role: ScalarRole,
     visit: (scalar: YamlScalar, role: ScalarRole) => void,
     excludeMappingKeys?: boolean
   ): (node: YamlNode | null) => void
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Visit a root scalar)
+   *
+   * ```ts
+   * import { walkScalars } from "./util.ts"
+   * import { YamlScalar } from "@beep/yaml/YamlNode"
+   *
+   * const node = YamlScalar.make({ value: "hello", style: "plain", offset: 0, length: 5 })
+   * let visitedRole = ""
+   * walkScalars(node, "Root", (_scalar, role) => { visitedRole = role }, undefined)
+   * console.log(visitedRole) // Root
+   * ```
+   */
   (
     node: YamlNode | null,
     role: ScalarRole,
@@ -263,7 +294,7 @@ const walkScalarChildren: {
  * import { YamlToken } from "@beep/yaml/YamlToken"
  *
  * const token = YamlToken.make({
- *   kind: "scalar", text: '"a\nb"', offset: 0, length: 5, line: 0, character: 0
+ *   kind: "Scalar", text: '"a\nb"', offset: 0, length: 5, line: 0, character: 0
  * })
  * console.log(isScalarContinuationLine([token], 3, 3)) // true
  * console.log(isScalarContinuationLine([token], 0, 0)) // false
@@ -272,7 +303,40 @@ const walkScalarChildren: {
  * @category predicates
  */
 export const isScalarContinuationLine: {
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Recognize a multi-line scalar continuation in a pipe)
+   *
+   * ```ts
+   * import { isScalarContinuationLine } from "./util.ts"
+   * import { YamlToken } from "@beep/yaml/YamlToken"
+   * import { pipe } from "effect/Function"
+   *
+   * const token = YamlToken.make({
+   *   kind: "Scalar", text: '"a\nb"', offset: 0, length: 5, line: 0, character: 0
+   * })
+   * console.log(pipe([token], isScalarContinuationLine(3, 3))) // true
+   * console.log(isScalarContinuationLine([token], 0, 0)) // false
+   * ```
+   */
   (lineOffset: number, probeOffset: number): (tokens: ReadonlyArray<YamlToken>) => boolean
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Recognize a multi-line scalar continuation)
+   *
+   * ```ts
+   * import { isScalarContinuationLine } from "./util.ts"
+   * import { YamlToken } from "@beep/yaml/YamlToken"
+   *
+   * const token = YamlToken.make({
+   *   kind: "Scalar", text: '"a\nb"', offset: 0, length: 5, line: 0, character: 0
+   * })
+   * console.log(isScalarContinuationLine([token], 3, 3)) // true
+   * console.log(isScalarContinuationLine([token], 0, 0)) // false
+   * ```
+   */
   (tokens: ReadonlyArray<YamlToken>, lineOffset: number, probeOffset: number): boolean
 } = dual(3, (tokens: ReadonlyArray<YamlToken>, lineOffset: number, probeOffset: number): boolean => {
   const token = coveringToken(tokens, probeOffset)
@@ -294,7 +358,7 @@ export const isScalarContinuationLine: {
  * import { YamlToken } from "@beep/yaml/YamlToken"
  *
  * const token = YamlToken.make({
- *   kind: "scalar", text: "hello", offset: 0, length: 5, line: 0, character: 0
+ *   kind: "Scalar", text: "hello", offset: 0, length: 5, line: 0, character: 0
  * })
  * console.log(coveringToken([token], 2)?.text) // hello
  * console.log(coveringToken([token], 5)) // undefined
@@ -303,7 +367,40 @@ export const isScalarContinuationLine: {
  * @category getters
  */
 export const coveringToken: {
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Find a token within its half-open span in a pipe)
+   *
+   * ```ts
+   * import { coveringToken } from "./util.ts"
+   * import { YamlToken } from "@beep/yaml/YamlToken"
+   * import { pipe } from "effect/Function"
+   *
+   * const token = YamlToken.make({
+   *   kind: "Scalar", text: "hello", offset: 0, length: 5, line: 0, character: 0
+   * })
+   * console.log(pipe([token], coveringToken(2))?.text) // hello
+   * console.log(coveringToken([token], 5)) // undefined
+   * ```
+   */
   (offset: number): (tokens: ReadonlyArray<YamlToken>) => YamlToken | undefined
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Find a token within its half-open span)
+   *
+   * ```ts
+   * import { coveringToken } from "./util.ts"
+   * import { YamlToken } from "@beep/yaml/YamlToken"
+   *
+   * const token = YamlToken.make({
+   *   kind: "Scalar", text: "hello", offset: 0, length: 5, line: 0, character: 0
+   * })
+   * console.log(coveringToken([token], 2)?.text) // hello
+   * console.log(coveringToken([token], 5)) // undefined
+   * ```
+   */
   (tokens: ReadonlyArray<YamlToken>, offset: number): YamlToken | undefined
 } = dual(2, (tokens: ReadonlyArray<YamlToken>, offset: number): YamlToken | undefined => {
   let lo = 0
@@ -338,7 +435,7 @@ export const coveringToken: {
  * import { YamlToken } from "@beep/yaml/YamlToken"
  *
  * const token = YamlToken.make({
- *   kind: "scalar", text: "hello", offset: 0, length: 5, line: 0, character: 0
+ *   kind: "Scalar", text: "hello", offset: 0, length: 5, line: 0, character: 0
  * })
  * console.log(insideScalarSpan([token], 2)) // true
  * console.log(insideScalarSpan([token], 5)) // false
@@ -347,7 +444,40 @@ export const coveringToken: {
  * @category predicates
  */
 export const insideScalarSpan: {
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Protect scalar content from layout edits in a pipe)
+   *
+   * ```ts
+   * import { insideScalarSpan } from "./util.ts"
+   * import { YamlToken } from "@beep/yaml/YamlToken"
+   * import { pipe } from "effect/Function"
+   *
+   * const token = YamlToken.make({
+   *   kind: "Scalar", text: "hello", offset: 0, length: 5, line: 0, character: 0
+   * })
+   * console.log(pipe([token], insideScalarSpan(2))) // true
+   * console.log(insideScalarSpan([token], 5)) // false
+   * ```
+   */
   (offset: number): (tokens: ReadonlyArray<YamlToken>) => boolean
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Protect scalar content from layout edits)
+   *
+   * ```ts
+   * import { insideScalarSpan } from "./util.ts"
+   * import { YamlToken } from "@beep/yaml/YamlToken"
+   *
+   * const token = YamlToken.make({
+   *   kind: "Scalar", text: "hello", offset: 0, length: 5, line: 0, character: 0
+   * })
+   * console.log(insideScalarSpan([token], 2)) // true
+   * console.log(insideScalarSpan([token], 5)) // false
+   * ```
+   */
   (tokens: ReadonlyArray<YamlToken>, offset: number): boolean
 } = dual(2, (tokens: ReadonlyArray<YamlToken>, offset: number): boolean =>
   YamlTokenKind.is.Scalar(coveringToken(tokens, offset)?.kind)
@@ -380,7 +510,44 @@ export const insideScalarSpan: {
  * @category getters
  */
 export const positionAt: {
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Locate a character on the second line in a pipe)
+   *
+   * ```ts
+   * import { positionAt } from "./util.ts"
+   * import { LintLine } from "@beep/yaml/YamlLintRule"
+   * import { pipe } from "effect/Function"
+   *
+   * const lines = [
+   *   LintLine.make({ text: "a", offset: 0, number: 0 }),
+   *   LintLine.make({ text: "hello", offset: 2, number: 1 })
+   * ]
+   * const position = pipe(lines, positionAt(4))
+   * console.log(position.line) // 1
+   * console.log(position.character) // 2
+   * ```
+   */
   (offset: number): (lines: ReadonlyArray<LintLine>) => { readonly line: number; readonly character: number }
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Locate a character on the second line)
+   *
+   * ```ts
+   * import { positionAt } from "./util.ts"
+   * import { LintLine } from "@beep/yaml/YamlLintRule"
+   *
+   * const lines = [
+   *   LintLine.make({ text: "a", offset: 0, number: 0 }),
+   *   LintLine.make({ text: "hello", offset: 2, number: 1 })
+   * ]
+   * const position = positionAt(lines, 4)
+   * console.log(position.line) // 1
+   * console.log(position.character) // 2
+   * ```
+   */
   (lines: ReadonlyArray<LintLine>, offset: number): { readonly line: number; readonly character: number }
 } = dual(2, (lines: ReadonlyArray<LintLine>, offset: number): { readonly line: number; readonly character: number } => {
   let lo = 0

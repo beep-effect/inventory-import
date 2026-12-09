@@ -83,7 +83,34 @@ export declare namespace CommentFields {
  * @category constructors
  */
 export const leadingCommentFields: {
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Build leading fields in a pipe)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { leadingCommentFields } from "./comments.ts"
+   * import { pipe } from "effect/Function"
+   *
+   * const fields = pipe(O.some(" head"), leadingCommentFields(false))
+   * console.log(fields.commentBefore, Object.hasOwn(fields, "spaceBefore")) //  head false
+   * ```
+   */
   (spaceBefore: boolean): (commentBefore: O.Option<string>) => CommentFields
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Build leading fields)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { leadingCommentFields } from "./comments.ts"
+   *
+   * const fields = leadingCommentFields(O.some(" head"), false)
+   * console.log(fields.commentBefore, Object.hasOwn(fields, "spaceBefore")) //  head false
+   * ```
+   */
   (commentBefore: O.Option<string>, spaceBefore: boolean): CommentFields
 } = dual(2, (commentBefore: O.Option<string>, spaceBefore: boolean): CommentFields =>
   CommentFields.make({
@@ -182,7 +209,34 @@ export const joinPendingComments = (parts: ReadonlyArray<PendingComment>): O.Opt
  * @category predicates
  */
 export const hasBlankLineBetween: {
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Detect a blank line between source spans in a pipe)
+   *
+   * ```ts
+   * import { hasBlankLineBetween } from "./comments.ts"
+   * import { pipe } from "effect/Function"
+   *
+   * const text = "a: 1\n \n b: 2"
+   * console.log(pipe(text, hasBlankLineBetween(4, 8))) // true
+   * console.log(hasBlankLineBetween(text, 0, 4)) // false
+   * ```
+   */
   (start: number, end: number): (text: string) => boolean
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Detect a blank line between source spans)
+   *
+   * ```ts
+   * import { hasBlankLineBetween } from "./comments.ts"
+   *
+   * const text = "a: 1\n \n b: 2"
+   * console.log(hasBlankLineBetween(text, 4, 8)) // true
+   * console.log(hasBlankLineBetween(text, 0, 4)) // false
+   * ```
+   */
   (text: string, start: number, end: number): boolean
 } = dual(3, (text: string, start: number, end: number): boolean => {
   if (start < 0) return false
@@ -206,7 +260,34 @@ export const hasBlankLineBetween: {
  * @category predicates
  */
 export const sameLineSpan: {
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Compare spans across a line break in a pipe)
+   *
+   * ```ts
+   * import { sameLineSpan } from "./comments.ts"
+   * import { pipe } from "effect/Function"
+   *
+   * const text = "a: 1\nb: 2"
+   * console.log(pipe(text, sameLineSpan(0, 4))) // true
+   * console.log(sameLineSpan(text, 0, 6)) // false
+   * ```
+   */
   (start: number, end: number): (text: string) => boolean
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Compare spans across a line break)
+   *
+   * ```ts
+   * import { sameLineSpan } from "./comments.ts"
+   *
+   * const text = "a: 1\nb: 2"
+   * console.log(sameLineSpan(text, 0, 4)) // true
+   * console.log(sameLineSpan(text, 0, 6)) // false
+   * ```
+   */
   (text: string, start: number, end: number): boolean
 } = dual(3, (text: string, start: number, end: number): boolean => {
   if (start < 0) return false
@@ -229,7 +310,30 @@ export const sameLineSpan: {
  * @category utilities
  */
 export const lastNonBlankBefore: {
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Scan back past blanks in a pipe)
+   *
+   * ```ts
+   * import { lastNonBlankBefore } from "./comments.ts"
+   * import { pipe } from "effect/Function"
+   *
+   * console.log(pipe("a:\n  b", lastNonBlankBefore(5, false)), lastNonBlankBefore("a:\n  b", 5, true)) // 2 1
+   * ```
+   */
   (offset: number, acrossLines: boolean): (text: string) => number
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Scan back past blanks)
+   *
+   * ```ts
+   * import { lastNonBlankBefore } from "./comments.ts"
+   *
+   * console.log(lastNonBlankBefore("a:\n  b", 5, false), lastNonBlankBefore("a:\n  b", 5, true)) // 2 1
+   * ```
+   */
   (text: string, offset: number, acrossLines: boolean): number
 } = dual(3, (text: string, offset: number, acrossLines: boolean): number => {
   let i = offset - 1
@@ -265,7 +369,32 @@ export const lastNonBlankBefore: {
  * @category predicates
  */
 export const isOwnLineAt: {
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Distinguish leading and trailing comments in a pipe)
+   *
+   * ```ts
+   * import { isOwnLineAt } from "./comments.ts"
+   * import { pipe } from "effect/Function"
+   *
+   * console.log(pipe("  # heading", isOwnLineAt(2))) // true
+   * console.log(isOwnLineAt("a: 1 # tail", 5)) // false
+   * ```
+   */
   (offset: number): (text: string) => boolean
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Distinguish leading and trailing comments)
+   *
+   * ```ts
+   * import { isOwnLineAt } from "./comments.ts"
+   *
+   * console.log(isOwnLineAt("  # heading", 2)) // true
+   * console.log(isOwnLineAt("a: 1 # tail", 5)) // false
+   * ```
+   */
   (text: string, offset: number): boolean
 } = dual(2, (text: string, offset: number): boolean => {
   const i = lastNonBlankBefore(text, offset, false)
@@ -295,7 +424,32 @@ export const isOwnLineAt: {
  * @category predicates
  */
 export const isAfterIndicatorOnly: {
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Recognize a comment following an indicator in a pipe)
+   *
+   * ```ts
+   * import { isAfterIndicatorOnly } from "./comments.ts"
+   * import { pipe } from "effect/Function"
+   *
+   * console.log(pipe("? # key comment", isAfterIndicatorOnly(2))) // true
+   * console.log(isAfterIndicatorOnly("a: # value comment", 3)) // false
+   * ```
+   */
   (offset: number): (text: string) => boolean
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Recognize a comment following an indicator)
+   *
+   * ```ts
+   * import { isAfterIndicatorOnly } from "./comments.ts"
+   *
+   * console.log(isAfterIndicatorOnly("? # key comment", 2)) // true
+   * console.log(isAfterIndicatorOnly("a: # value comment", 3)) // false
+   * ```
+   */
   (text: string, offset: number): boolean
 } = dual(2, (text: string, offset: number): boolean => {
   const indicatorAt = lastNonHorizontalSpaceAtOrBefore(text, offset - 1)
@@ -338,7 +492,32 @@ const isLineBreakChar = (ch: string | undefined): boolean => ch === "\n" || ch =
  * @category predicates
  */
 export const hasBlankLineAbove: {
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Inspect the line preceding a comment in a pipe)
+   *
+   * ```ts
+   * import { hasBlankLineAbove } from "./comments.ts"
+   * import { pipe } from "effect/Function"
+   *
+   * console.log(pipe("a: 1\n \n# next", hasBlankLineAbove(8))) // true
+   * console.log(hasBlankLineAbove("a: 1\n# next", 5)) // false
+   * ```
+   */
   (offset: number): (text: string) => boolean
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Inspect the line preceding a comment)
+   *
+   * ```ts
+   * import { hasBlankLineAbove } from "./comments.ts"
+   *
+   * console.log(hasBlankLineAbove("a: 1\n \n# next", 8)) // true
+   * console.log(hasBlankLineAbove("a: 1\n# next", 5)) // false
+   * ```
+   */
   (text: string, offset: number): boolean
 } = dual(2, (text: string, offset: number): boolean => blankLineAboveStart(text, offset) >= 0)
 
@@ -360,7 +539,32 @@ export const hasBlankLineAbove: {
  * @category getters
  */
 export const blankLineAboveStart: {
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Locate a preceding stylistic blank line in a pipe)
+   *
+   * ```ts
+   * import { blankLineAboveStart } from "./comments.ts"
+   * import { pipe } from "effect/Function"
+   *
+   * console.log(pipe("a: 1\n \n# next", blankLineAboveStart(8))) // 5
+   * console.log(blankLineAboveStart("a: 1\n# next", 5)) // -1
+   * ```
+   */
   (offset: number): (text: string) => number
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Locate a preceding stylistic blank line)
+   *
+   * ```ts
+   * import { blankLineAboveStart } from "./comments.ts"
+   *
+   * console.log(blankLineAboveStart("a: 1\n \n# next", 8)) // 5
+   * console.log(blankLineAboveStart("a: 1\n# next", 5)) // -1
+   * ```
+   */
   (text: string, offset: number): number
 } = dual(2, (text: string, offset: number): number => {
   const before = Math.max(0, offset - 1)
@@ -424,7 +628,42 @@ function lastCollectionChild(node: YamlMap | YamlSeq): YamlNode | undefined {
  * @category predicates
  */
 export const blankAboveIsKeepChompContent: {
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Identify a blank line owned by a keep-chomp scalar in a pipe)
+   *
+   * ```ts
+   * import { blankAboveIsKeepChompContent } from "./comments.ts"
+   * import { YamlScalar } from "@beep/yaml/YamlNode"
+   * import { pipe } from "effect/Function"
+   *
+   * const text = "a: |+\n  value\n\nb: 2"
+   * const scalar = YamlScalar.make({
+   *   value: "value\n\n", style: "block-literal", chomp: "keep", offset: 3, length: 12
+   * })
+   * console.log(pipe(text, blankAboveIsKeepChompContent(15, scalar))) // true
+   * console.log(blankAboveIsKeepChompContent(text, 15, undefined)) // false
+   * ```
+   */
   (offset: number, prev: YamlNode | undefined): (text: string) => boolean
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Identify a blank line owned by a keep-chomp scalar)
+   *
+   * ```ts
+   * import { blankAboveIsKeepChompContent } from "./comments.ts"
+   * import { YamlScalar } from "@beep/yaml/YamlNode"
+   *
+   * const text = "a: |+\n  value\n\nb: 2"
+   * const scalar = YamlScalar.make({
+   *   value: "value\n\n", style: "block-literal", chomp: "keep", offset: 3, length: 12
+   * })
+   * console.log(blankAboveIsKeepChompContent(text, 15, scalar)) // true
+   * console.log(blankAboveIsKeepChompContent(text, 15, undefined)) // false
+   * ```
+   */
   (text: string, offset: number, prev: YamlNode | undefined): boolean
 } = dual(3, (text: string, offset: number, prev: YamlNode | undefined): boolean => {
   if (P.isUndefined(prev)) return false
@@ -458,7 +697,32 @@ export const blankAboveIsKeepChompContent: {
  * @category predicates
  */
 export const hasBlankLineBelow: {
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Require a line after the blank below a comment in a pipe)
+   *
+   * ```ts
+   * import { hasBlankLineBelow } from "./comments.ts"
+   * import { pipe } from "effect/Function"
+   *
+   * console.log(pipe("# heading\n\na: 1", hasBlankLineBelow(0))) // true
+   * console.log(hasBlankLineBelow("# heading\n", 0)) // false
+   * ```
+   */
   (offset: number): (text: string) => boolean
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Require a line after the blank below a comment)
+   *
+   * ```ts
+   * import { hasBlankLineBelow } from "./comments.ts"
+   *
+   * console.log(hasBlankLineBelow("# heading\n\na: 1", 0)) // true
+   * console.log(hasBlankLineBelow("# heading\n", 0)) // false
+   * ```
+   */
   (text: string, offset: number): boolean
 } = dual(2, (text: string, offset: number): boolean => {
   let lineEnd = Math.max(0, offset)
@@ -516,7 +780,32 @@ export function rawCommentText(source: string): string {
  * @category formatting
  */
 export const joinComments: {
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Join a leading comment run in a pipe)
+   *
+   * ```ts
+   * import { joinComments } from "./comments.ts"
+   * import { pipe } from "effect/Function"
+   *
+   * console.log(JSON.stringify(pipe(" first", joinComments(" second")))) // " first\n second"
+   * console.log(joinComments(undefined, " heading")) //  heading
+   * ```
+   */
   (b: string): (a: string | undefined) => string
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Join a leading comment run)
+   *
+   * ```ts
+   * import { joinComments } from "./comments.ts"
+   *
+   * console.log(JSON.stringify(joinComments(" first", " second"))) // " first\n second"
+   * console.log(joinComments(undefined, " heading")) //  heading
+   * ```
+   */
   (a: string | undefined, b: string): string
 } = dual(2, (a: string | undefined, b: string): string => (P.isUndefined(a) ? b : `${a}\n${b}`))
 
@@ -542,7 +831,32 @@ export const joinComments: {
  * @category getters
  */
 export const columnAt: {
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Ignore a byte-order mark at the line start in a pipe)
+   *
+   * ```ts
+   * import { columnAt } from "./comments.ts"
+   * import { pipe } from "effect/Function"
+   *
+   * console.log(pipe("\uFEFFa: 1", columnAt(1))) // 0
+   * console.log(columnAt("a: 1\n  b: 2", 7)) // 2
+   * ```
+   */
   (offset: number): (text: string) => number
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Ignore a byte-order mark at the line start)
+   *
+   * ```ts
+   * import { columnAt } from "./comments.ts"
+   *
+   * console.log(columnAt("\uFEFFa: 1", 1)) // 0
+   * console.log(columnAt("a: 1\n  b: 2", 7)) // 2
+   * ```
+   */
   (text: string, offset: number): number
 } = dual(2, (text: string, offset: number): number => {
   if (offset <= 0) return 0
@@ -619,7 +933,42 @@ export declare namespace EscapedComment {
  * @category mapping
  */
 export const withCommentFields: {
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Merge trailing comments without mutating the scalar in a pipe)
+   *
+   * ```ts
+   * import { CommentFields, withCommentFields } from "./comments.ts"
+   * import { YamlScalar } from "@beep/yaml/YamlNode"
+   * import { pipe } from "effect/Function"
+   *
+   * const scalar = YamlScalar.make({
+   *   value: "value", style: "plain", comment: " first", offset: 0, length: 5
+   * })
+   * const rebuilt = pipe(scalar, withCommentFields(CommentFields.make({ comment: " second", spaceBefore: true })))
+   * console.log(JSON.stringify(rebuilt.comment), rebuilt.spaceBefore) // " first\n second" true
+   * console.log(scalar.comment) //  first
+   * ```
+   */
   (fields: CommentFields): (node: YamlNode) => YamlNode
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Merge trailing comments without mutating the scalar)
+   *
+   * ```ts
+   * import { CommentFields, withCommentFields } from "./comments.ts"
+   * import { YamlScalar } from "@beep/yaml/YamlNode"
+   *
+   * const scalar = YamlScalar.make({
+   *   value: "value", style: "plain", comment: " first", offset: 0, length: 5
+   * })
+   * const rebuilt = withCommentFields(scalar, CommentFields.make({ comment: " second", spaceBefore: true }))
+   * console.log(JSON.stringify(rebuilt.comment), rebuilt.spaceBefore) // " first\n second" true
+   * console.log(scalar.comment) //  first
+   * ```
+   */
   (node: YamlNode, fields: CommentFields): YamlNode
 } = dual(2, (node: YamlNode, fields: CommentFields): YamlNode => {
   if (isYamlScalar(node)) {
@@ -729,7 +1078,28 @@ const mergedCommentFields: {
  * @category getters
  */
 export const lineBreakBefore: {
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Locate a preceding line break)
+   *
+   * ```ts
+   * import { lineBreakBefore } from "./comments.ts"
+   * console.log(lineBreakBefore("a\nb", 2)) // 1
+   * ```
+   */
   (text: string, from: number): number
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Locate a preceding line break in a pipe)
+   *
+   * ```ts
+   * import { lineBreakBefore } from "./comments.ts"
+   * import { pipe } from "effect/Function"
+   * console.log(pipe("a\nb", lineBreakBefore(2))) // 1
+   * ```
+   */
   (from: number): (text: string) => number
 } = dual(2, (text: string, from: number): number => {
   let at = Num.clamp(from, { minimum: 0, maximum: text.length - 1 })

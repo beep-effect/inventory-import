@@ -36,7 +36,34 @@ import * as R from "effect/Record"
  * @category predicates
  */
 export const deepEqual: {
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Compare mapping order, array order, and NaN in a pipe)
+   *
+   * ```ts
+   * import { deepEqual } from "./equal.ts"
+   * import { pipe } from "effect/Function"
+   *
+   * console.log(pipe({ name: "Ada", age: 30 }, deepEqual({ age: 30, name: "Ada" }))) // true
+   * console.log(deepEqual([1, 2], [2, 1])) // false
+   * console.log(deepEqual(Number.NaN, Number.NaN)) // true
+   * ```
+   */
   (b: unknown): (a: unknown) => boolean
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Compare mapping order, array order, and NaN)
+   *
+   * ```ts
+   * import { deepEqual } from "./equal.ts"
+   *
+   * console.log(deepEqual({ name: "Ada", age: 30 }, { age: 30, name: "Ada" })) // true
+   * console.log(deepEqual([1, 2], [2, 1])) // false
+   * console.log(deepEqual(Number.NaN, Number.NaN)) // true
+   * ```
+   */
   (a: unknown, b: unknown): boolean
 } = dual(2, (a: unknown, b: unknown): boolean => {
   if (a === b || bothNaN(a, b)) return true

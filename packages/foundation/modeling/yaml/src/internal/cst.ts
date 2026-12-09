@@ -18,7 +18,7 @@ import { $I } from "./identity.ts"
  *
  * **When to use**
  *
- * Tell a CST node's category with the kit's guards, `CstNodeType.is.comment(node.type)`, in place of comparing the
+ * Tell a CST node's category with the kit's guards, `CstNodeType.is.Comment(node.type)`, in place of comparing the
  * word by hand.
  *
  * **Example** (Test a node's category)
@@ -98,7 +98,7 @@ const cstNodeFields = {
  * ```ts
  * import * as S from "effect/Schema"
  * import { CstNode } from "./cst.ts"
- * console.log(S.is(CstNode)(CstNode.make({ type: "document", source: "", offset: 0, length: 0, children: [] }))) // true
+ * console.log(S.is(CstNode)(CstNode.make({ type: "Document", source: "", offset: 0, length: 0, children: [] }))) // true
  * ```
  *
  * @category schemas
@@ -147,7 +147,7 @@ export declare namespace CstNode {
  * ```ts
  * import { childrenOf } from "./cst.ts"
  *
- * console.log(childrenOf({ type: "comment", source: "# a", offset: 0, length: 3 }).length) // 0
+ * console.log(childrenOf({ type: "Comment", source: "# a", offset: 0, length: 3 }).length) // 0
  * ```
  *
  * @category accessors

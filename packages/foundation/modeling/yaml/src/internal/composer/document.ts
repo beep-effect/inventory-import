@@ -805,7 +805,52 @@ const finishDocument = (walk: DocumentWalk): RawYamlDocument => {
  * @category parsing
  */
 export const composeDocument: {
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Compose a parsed scalar document in a pipe)
+   *
+   * ```ts
+   * import { ParseOptionsInput } from "../options.ts"
+   * import { composeDocument } from "./document.ts"
+   * import { YamlScalar } from "@beep/yaml/YamlNode"
+   * import * as S from "effect/Schema"
+   * import { parseCSTAll } from "../cstParser.ts"
+   * import * as O from "effect/Option"
+   * import { createState } from "./state.ts"
+   * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
+   * import { pipe } from "effect/Function"
+   *
+   * const text = "hello"
+   * const cst = O.getOrThrow(O.fromUndefinedOr(parseCSTAll(text)[0]))
+   * const state = createState(text, { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
+   * const document = pipe(cst, composeDocument(state, false, undefined))
+   * console.log(S.is(YamlScalar)(document.contents)) // true
+   * ```
+   */
   (state: ComposerState, hasSubsequentDocuments: boolean, nextDocCst?: CstNode): (cst: CstNode) => RawYamlDocument
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Compose a parsed scalar document)
+   *
+   * ```ts
+   * import { ParseOptionsInput } from "../options.ts"
+   * import { composeDocument } from "./document.ts"
+   * import { YamlScalar } from "@beep/yaml/YamlNode"
+   * import * as S from "effect/Schema"
+   * import { parseCSTAll } from "../cstParser.ts"
+   * import * as O from "effect/Option"
+   * import { createState } from "./state.ts"
+   * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
+   *
+   * const text = "hello"
+   * const cst = O.getOrThrow(O.fromUndefinedOr(parseCSTAll(text)[0]))
+   * const state = createState(text, { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
+   * const document = composeDocument(cst, state, false, undefined)
+   * console.log(S.is(YamlScalar)(document.contents)) // true
+   * ```
+   */
   (cst: CstNode, state: ComposerState, hasSubsequentDocuments: boolean, nextDocCst?: CstNode): RawYamlDocument
 } = dual(
   (args) => P.hasProperty(args[0], "source"),
@@ -1004,10 +1049,10 @@ const endsWithDocEnd = (cst: CstNode): boolean => {
  *
  * const text = "first\n%YAML 1.2\n---\nsecond\n"
  * const documents: ReadonlyArray<CstNode> = [
- *   { type: "document", source: "first\n", offset: 0, length: 6, children: [] },
+ *   { type: "Document", source: "first\n", offset: 0, length: 6, children: [] },
  *   {
- *     type: "document", source: text.slice(6), offset: 6, length: text.length - 6,
- *     children: [{ type: "directive", source: "%YAML 1.2", offset: 6, length: 9 }]
+ *     type: "Document", source: text.slice(6), offset: 6, length: text.length - 6,
+ *     children: [{ type: "Directive", source: "%YAML 1.2", offset: 6, length: 9 }]
  *   }
  * ]
  * const state = createState(text, { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
@@ -1018,7 +1063,58 @@ const endsWithDocEnd = (cst: CstNode): boolean => {
  * @category validation
  */
 export const validateCrossDocumentDirectives: {
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Report a directive without a preceding end marker in a pipe)
+   *
+   * ```ts
+   * import { ParseOptionsInput } from "../options.ts"
+   * import { validateCrossDocumentDirectives } from "./document.ts"
+   * import type { CstNode } from "../cst.ts"
+   * import { createState } from "./state.ts"
+   * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
+   * import { pipe } from "effect/Function"
+   *
+   * const text = "first\n%YAML 1.2\n---\nsecond\n"
+   * const documents: ReadonlyArray<CstNode> = [
+   *   { type: "Document", source: "first\n", offset: 0, length: 6, children: [] },
+   *   {
+   *     type: "Document", source: text.slice(6), offset: 6, length: text.length - 6,
+   *     children: [{ type: "Directive", source: "%YAML 1.2", offset: 6, length: 9 }]
+   *   }
+   * ]
+   * const state = createState(text, { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
+   * pipe(documents, validateCrossDocumentDirectives(state))
+   * console.log(state.errors.some(error => error.code === "InvalidDirective")) // true
+   * ```
+   */
   (state: ComposerState): (cstNodes: readonly CstNode[]) => void
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Report a directive without a preceding end marker)
+   *
+   * ```ts
+   * import { ParseOptionsInput } from "../options.ts"
+   * import { validateCrossDocumentDirectives } from "./document.ts"
+   * import type { CstNode } from "../cst.ts"
+   * import { createState } from "./state.ts"
+   * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
+   *
+   * const text = "first\n%YAML 1.2\n---\nsecond\n"
+   * const documents: ReadonlyArray<CstNode> = [
+   *   { type: "Document", source: "first\n", offset: 0, length: 6, children: [] },
+   *   {
+   *     type: "Document", source: text.slice(6), offset: 6, length: text.length - 6,
+   *     children: [{ type: "Directive", source: "%YAML 1.2", offset: 6, length: 9 }]
+   *   }
+   * ]
+   * const state = createState(text, { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
+   * validateCrossDocumentDirectives(documents, state)
+   * console.log(state.errors.some(error => error.code === "InvalidDirective")) // true
+   * ```
+   */
   (cstNodes: readonly CstNode[], state: ComposerState): void
 } = dual(2, (cstNodes: readonly CstNode[], state: ComposerState): void => {
   for (let docIdx = 1; docIdx < cstNodes.length; docIdx++) {
@@ -1194,7 +1290,40 @@ export const EMPTY_DOCUMENT: RawYamlDocument = RawYamlDocument.make({
  * @category parsing
  */
 export const composeFirstDocument: {
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Compose the first value in a stream in a pipe)
+   *
+   * ```ts
+   * import { ParseOptionsInput } from "../options.ts"
+   * import { composeFirstDocument } from "./document.ts"
+   * import { YamlScalar } from "@beep/yaml/YamlNode"
+   * import * as S from "effect/Schema"
+   * import { pipe } from "effect/Function"
+   *
+   * const document = pipe("---\nfirst\n---\nsecond\n", composeFirstDocument(ParseOptionsInput.make({})))
+   * console.log(S.is(YamlScalar)(document.contents)) // true
+   * console.log(document.errors.length) // 0
+   * ```
+   */
   (options: ParseOptionsInput): (text: string) => RawYamlDocument
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Compose the first value in a stream)
+   *
+   * ```ts
+   * import { ParseOptionsInput } from "../options.ts"
+   * import { composeFirstDocument } from "./document.ts"
+   * import { YamlScalar } from "@beep/yaml/YamlNode"
+   * import * as S from "effect/Schema"
+   *
+   * const document = composeFirstDocument("---\nfirst\n---\nsecond\n", ParseOptionsInput.make({}))
+   * console.log(S.is(YamlScalar)(document.contents)) // true
+   * console.log(document.errors.length) // 0
+   * ```
+   */
   (text: string, options: ParseOptionsInput): RawYamlDocument
 } = dual(
   2,
@@ -1225,7 +1354,34 @@ export const composeFirstDocument: {
  * @category parsing
  */
 export const composeFirstDocumentCounted: {
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Count documents without counting scalar content in a pipe)
+   *
+   * ```ts
+   * import { ParseOptionsInput } from "../options.ts"
+   * import { composeFirstDocumentCounted } from "./document.ts"
+   * import { pipe } from "effect/Function"
+   *
+   * const result = pipe("---\n|\n  ---\n---\nsecond\n", composeFirstDocumentCounted(ParseOptionsInput.make({})))
+   * console.log(result.documentCount) // 2
+   * ```
+   */
   (options: ParseOptionsInput): (text: string) => { readonly document: RawYamlDocument; readonly documentCount: number }
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Count documents without counting scalar content)
+   *
+   * ```ts
+   * import { ParseOptionsInput } from "../options.ts"
+   * import { composeFirstDocumentCounted } from "./document.ts"
+   *
+   * const result = composeFirstDocumentCounted("---\n|\n  ---\n---\nsecond\n", ParseOptionsInput.make({}))
+   * console.log(result.documentCount) // 2
+   * ```
+   */
   (text: string, options: ParseOptionsInput): { readonly document: RawYamlDocument; readonly documentCount: number }
 } = dual(
   2,
@@ -1288,10 +1444,39 @@ export const composeFirstDocumentCounted: {
  * @category parsing
  */
 export const composeAllDocuments: {
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Compose all values in a stream in a pipe)
+   *
+   * ```ts
+   * import { ParseOptionsInput } from "../options.ts"
+   * import { composeAllDocuments } from "./document.ts"
+   * import { pipe } from "effect/Function"
+   *
+   * const result = pipe("---\nfirst\n---\nsecond\n", composeAllDocuments(ParseOptionsInput.make({})))
+   * console.log(result.documents.length) // 2
+   * console.log(result.streamErrors.length) // 0
+   * ```
+   */
   (options: ParseOptionsInput): (text: string) => {
     readonly documents: ReadonlyArray<RawYamlDocument>
     readonly streamErrors: ReadonlyArray<RawDiagnostic>
   }
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Compose all values in a stream)
+   *
+   * ```ts
+   * import { ParseOptionsInput } from "../options.ts"
+   * import { composeAllDocuments } from "./document.ts"
+   *
+   * const result = composeAllDocuments("---\nfirst\n---\nsecond\n", ParseOptionsInput.make({}))
+   * console.log(result.documents.length) // 2
+   * console.log(result.streamErrors.length) // 0
+   * ```
+   */
   (
     text: string,
     options: ParseOptionsInput

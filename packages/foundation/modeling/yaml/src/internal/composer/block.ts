@@ -163,7 +163,44 @@ export function validatePendingProperty(
  * @category parsing
  */
 export const composeBlockMap: {
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Compose an empty anchored mapping in a pipe)
+   *
+   * ```ts
+   * import { ParseOptionsInput } from "../options.ts"
+   * import { composeBlockMap } from "./block.ts"
+   * import { createState, NodeMeta } from "./state.ts"
+   * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
+   * import type { CstNode } from "../cst.ts"
+   * import { pipe } from "effect/Function"
+   *
+   * const state = createState("", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
+   * const source: CstNode = { type: "BlockMap", source: "", offset: 0, length: 0 }
+   * const map = pipe(source, composeBlockMap(state, undefined, NodeMeta.make({ anchor: "config" })))
+   * console.log(`${map.style}:${map.items.length}:${map.anchor}`) // block:0:config
+   * ```
+   */
   (state: ComposerState, externalFirstKey?: YamlNode, meta?: NodeMeta): (blockMapCst: CstNode) => YamlMap
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Compose an empty anchored mapping)
+   *
+   * ```ts
+   * import { ParseOptionsInput } from "../options.ts"
+   * import { composeBlockMap } from "./block.ts"
+   * import { createState, NodeMeta } from "./state.ts"
+   * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
+   * import type { CstNode } from "../cst.ts"
+   *
+   * const state = createState("", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
+   * const source: CstNode = { type: "BlockMap", source: "", offset: 0, length: 0 }
+   * const map = composeBlockMap(source, state, undefined, NodeMeta.make({ anchor: "config" }))
+   * console.log(`${map.style}:${map.items.length}:${map.anchor}`) // block:0:config
+   * ```
+   */
   (blockMapCst: CstNode, state: ComposerState, externalFirstKey?: YamlNode, meta?: NodeMeta): YamlMap
 } = dual(
   (args) => P.hasProperty(args[0], "source"),
@@ -340,8 +377,8 @@ const absorbBlankLinesAbove: {
  * ```ts
  * import { SemanticKey } from "./block.ts"
  *
- * const item = SemanticKey.make({ kind: "key" })
- * console.log(item.kind) // key
+ * const item = SemanticKey.make({ kind: "Key" })
+ * console.log(item.kind) // Key
  * ```
  *
  * @category schemas
@@ -441,8 +478,8 @@ export declare namespace SemanticValueSep {
  * import { SemanticNode } from "./block.ts"
  * import { YamlScalar } from "@beep/yaml/YamlNode"
  *
- * const item = SemanticNode.make({ kind: "node", node: YamlScalar.make({ value: "a", style: "plain", offset: 0, length: 1 }) })
- * console.log(item.kind) // node
+ * const item = SemanticNode.make({ kind: "Node", node: YamlScalar.make({ value: "a", style: "plain", offset: 0, length: 1 }) })
+ * console.log(item.kind) // Node
  * ```
  *
  * @category schemas
@@ -479,8 +516,8 @@ export declare namespace SemanticNode {
  * ```ts
  * import { SemanticComment } from "./block.ts"
  *
- * const item = SemanticComment.make({ kind: "comment", comment: " note", offset: 3 })
- * console.log(item.kind) // comment
+ * const item = SemanticComment.make({ kind: "Comment", comment: " note", offset: 3 })
+ * console.log(item.kind) // Comment
  * ```
  *
  * @category schemas
@@ -524,7 +561,7 @@ export declare namespace SemanticComment {
  * ```ts
  * import { commentItem } from "./block.ts"
  *
- * const item = commentItem({ type: "comment", source: "# note", offset: 3, length: 6 })
+ * const item = commentItem({ type: "Comment", source: "# note", offset: 3, length: 6 })
  * console.log(JSON.stringify(item.comment), item.offset) // " note" 3
  * ```
  *
@@ -1372,17 +1409,54 @@ const BLOCK_MAP_HANDLERS: Partial<Record<CstNodeType, BlockMapHandler>> = {
  * const state = createState("name", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
  * const children: CstNode[] = [{ type: "FlowScalar", source: "name", offset: 0, length: 4 }]
  * const items = flattenBlockMapChildren(children, state)
- * console.log(items.map((item) => item.kind).join(",")) // node
+ * console.log(items.map((item) => item.kind).join(",")) // Node
  * ```
  *
  * @category parsing
  */
 export const flattenBlockMapChildren: {
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Flatten a plain scalar token in a pipe)
+   *
+   * ```ts
+   * import { ParseOptionsInput } from "../options.ts"
+   * import { flattenBlockMapChildren } from "./block.ts"
+   * import { createState } from "./state.ts"
+   * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
+   * import type { CstNode } from "../cst.ts"
+   * import { pipe } from "effect/Function"
+   *
+   * const state = createState("name", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
+   * const children: CstNode[] = [{ type: "FlowScalar", source: "name", offset: 0, length: 4 }]
+   * const items = pipe(children, flattenBlockMapChildren(state, undefined, undefined))
+   * console.log(items.map((item) => item.kind).join(",")) // Node
+   * ```
+   */
   (
     state: ComposerState,
     externalKeyColumn?: number,
     externalKeyOffset?: number
   ): (children: readonly CstNode[]) => SemanticItem[]
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Flatten a plain scalar token)
+   *
+   * ```ts
+   * import { ParseOptionsInput } from "../options.ts"
+   * import { flattenBlockMapChildren } from "./block.ts"
+   * import { createState } from "./state.ts"
+   * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
+   * import type { CstNode } from "../cst.ts"
+   *
+   * const state = createState("name", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
+   * const children: CstNode[] = [{ type: "FlowScalar", source: "name", offset: 0, length: 4 }]
+   * const items = flattenBlockMapChildren(children, state, undefined, undefined)
+   * console.log(items.map((item) => item.kind).join(",")) // Node
+   * ```
+   */
   (
     children: readonly CstNode[],
     state: ComposerState,
@@ -1841,14 +1915,47 @@ const partitionEscapedComments: {
  *
  * const key = YamlScalar.make({ value: "name", style: "plain", offset: 0, length: 4 })
  * const pairs: YamlPair[] = []
- * buildPairs([SemanticNode.make({ kind: "node", node: key }), SemanticValueSep.make({ kind: "ValueSep", offset: 4 })], pairs, "name:")
+ * buildPairs([SemanticNode.make({ kind: "Node", node: key }), SemanticValueSep.make({ kind: "ValueSep", offset: 4 })], pairs, "name:")
  * console.log(pairs[0]?.value === null) // true
  * ```
  *
  * @category parsing
  */
 export const buildPairs: {
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Build a mapping entry with a null value in a pipe)
+   *
+   * ```ts
+   * import { buildPairs, SemanticNode, SemanticValueSep } from "./block.ts"
+   * import { YamlScalar } from "@beep/yaml/YamlNode"
+   * import type { YamlPair } from "@beep/yaml/YamlNode"
+   * import { pipe } from "effect/Function"
+   *
+   * const key = YamlScalar.make({ value: "name", style: "plain", offset: 0, length: 4 })
+   * const pairs: YamlPair[] = []
+   * pipe([SemanticNode.make({ kind: "Node", node: key }), SemanticValueSep.make({ kind: "ValueSep", offset: 4 })], buildPairs(pairs, "name:", undefined))
+   * console.log(pairs[0]?.value === null) // true
+   * ```
+   */
   (pairs: YamlPair[], text: string, escaped?: Buffer<EscapedComment>): (items: SemanticItem[]) => string | undefined
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Build a mapping entry with a null value)
+   *
+   * ```ts
+   * import { buildPairs, SemanticNode, SemanticValueSep } from "./block.ts"
+   * import { YamlScalar } from "@beep/yaml/YamlNode"
+   * import type { YamlPair } from "@beep/yaml/YamlNode"
+   *
+   * const key = YamlScalar.make({ value: "name", style: "plain", offset: 0, length: 4 })
+   * const pairs: YamlPair[] = []
+   * buildPairs([SemanticNode.make({ kind: "Node", node: key }), SemanticValueSep.make({ kind: "ValueSep", offset: 4 })], pairs, "name:", undefined)
+   * console.log(pairs[0]?.value === null) // true
+   * ```
+   */
   (items: SemanticItem[], pairs: YamlPair[], text: string, escaped?: Buffer<EscapedComment>): string | undefined
 } = dual(
   (args) => A.isArray(args[1]),
@@ -1997,7 +2104,36 @@ const consumeValueNodeForNullKey: {
  * @category utilities
  */
 export const keyIdentity: {
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Distinguish integer and floating keys in a pipe)
+   *
+   * ```ts
+   * import { keyIdentity } from "./block.ts"
+   * import { YamlScalar } from "@beep/yaml/YamlNode"
+   * import { pipe } from "effect/Function"
+   *
+   * const integer = YamlScalar.make({ value: 1, style: "plain", offset: 0, length: 1 })
+   * const floating = YamlScalar.make({ value: 1, style: "plain", offset: 0, length: 3 })
+   * console.log(`${pipe(integer, keyIdentity("1"))},${keyIdentity(floating, "1.0")}`) // i:1,f:1
+   * ```
+   */
   (text: string): (key: YamlScalar) => string
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Distinguish integer and floating keys)
+   *
+   * ```ts
+   * import { keyIdentity } from "./block.ts"
+   * import { YamlScalar } from "@beep/yaml/YamlNode"
+   *
+   * const integer = YamlScalar.make({ value: 1, style: "plain", offset: 0, length: 1 })
+   * const floating = YamlScalar.make({ value: 1, style: "plain", offset: 0, length: 3 })
+   * console.log(`${keyIdentity(integer, "1")},${keyIdentity(floating, "1.0")}`) // i:1,f:1
+   * ```
+   */
   (key: YamlScalar, text: string): string
 } = dual(2, (key: YamlScalar, text: string): string => {
   const v = key.value
@@ -2047,7 +2183,46 @@ export const keyIdentity: {
  * @category validation
  */
 export const checkDuplicateKeys: {
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Report a repeated string key in a pipe)
+   *
+   * ```ts
+   * import { ParseOptionsInput } from "../options.ts"
+   * import { checkDuplicateKeys } from "./block.ts"
+   * import { createState } from "./state.ts"
+   * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
+   * import { YamlPair, YamlScalar } from "@beep/yaml/YamlNode"
+   * import { pipe } from "effect/Function"
+   *
+   * const state = createState("name", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
+   * const key = YamlScalar.make({ value: "name", style: "plain", offset: 0, length: 4 })
+   * const pair = YamlPair.make({ key, value: null })
+   * pipe([pair, pair], checkDuplicateKeys(state))
+   * console.log(state.warnings[0]?.code) // DuplicateKey
+   * ```
+   */
   (state: ComposerState): (pairs: YamlPair[]) => void
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Report a repeated string key)
+   *
+   * ```ts
+   * import { ParseOptionsInput } from "../options.ts"
+   * import { checkDuplicateKeys } from "./block.ts"
+   * import { createState } from "./state.ts"
+   * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
+   * import { YamlPair, YamlScalar } from "@beep/yaml/YamlNode"
+   *
+   * const state = createState("name", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
+   * const key = YamlScalar.make({ value: "name", style: "plain", offset: 0, length: 4 })
+   * const pair = YamlPair.make({ key, value: null })
+   * checkDuplicateKeys([pair, pair], state)
+   * console.log(state.warnings[0]?.code) // DuplicateKey
+   * ```
+   */
   (pairs: YamlPair[], state: ComposerState): void
 } = dual(2, (pairs: YamlPair[], state: ComposerState): void => {
   const seen = MutableHashSet.empty<string>()
@@ -2162,7 +2337,44 @@ const wasIntroducedByExplicitKeyIndicator: {
  * @category validation
  */
 export const checkMultilineImplicitKeys: {
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Reject a multiline quoted key in a pipe)
+   *
+   * ```ts
+   * import { ParseOptionsInput } from "../options.ts"
+   * import { checkMultilineImplicitKeys } from "./block.ts"
+   * import { createState } from "./state.ts"
+   * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
+   * import { YamlPair, YamlScalar } from "@beep/yaml/YamlNode"
+   * import { pipe } from "effect/Function"
+   *
+   * const state = createState("'a\nb'", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
+   * const key = YamlScalar.make({ value: "a b", style: "single-quoted", offset: 0, length: 5 })
+   * pipe([YamlPair.make({ key, value: null })], checkMultilineImplicitKeys(state, undefined))
+   * console.log(state.errors[0]?.message) // Implicit mapping key must not span multiple lines
+   * ```
+   */
   (state: ComposerState, items?: readonly SemanticItem[]): (pairs: readonly YamlPair[]) => void
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Reject a multiline quoted key)
+   *
+   * ```ts
+   * import { ParseOptionsInput } from "../options.ts"
+   * import { checkMultilineImplicitKeys } from "./block.ts"
+   * import { createState } from "./state.ts"
+   * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
+   * import { YamlPair, YamlScalar } from "@beep/yaml/YamlNode"
+   *
+   * const state = createState("'a\nb'", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
+   * const key = YamlScalar.make({ value: "a b", style: "single-quoted", offset: 0, length: 5 })
+   * checkMultilineImplicitKeys([YamlPair.make({ key, value: null })], state, undefined)
+   * console.log(state.errors[0]?.message) // Implicit mapping key must not span multiple lines
+   * ```
+   */
   (pairs: readonly YamlPair[], state: ComposerState, items?: readonly SemanticItem[]): void
 } = dual(
   (args) => A.isArray(args[0]),
@@ -2245,7 +2457,46 @@ const checkImplicitKeySeparatorLine: {
  * @category validation
  */
 export const checkTrailingContentOnSameLine: {
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Detect text after a quoted value in a pipe)
+   *
+   * ```ts
+   * import { ParseOptionsInput } from "../options.ts"
+   * import { checkTrailingContentOnSameLine } from "./block.ts"
+   * import { createState } from "./state.ts"
+   * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
+   * import type { CstNode } from "../cst.ts"
+   * import { pipe } from "effect/Function"
+   *
+   * const state = createState("'a' b", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
+   * const value: CstNode = { type: "FlowScalar", source: "'a'", offset: 0, length: 3 }
+   * const next: CstNode = { type: "FlowScalar", source: "b", offset: 4, length: 1 }
+   * pipe([next], checkTrailingContentOnSameLine(0, value, state))
+   * console.log(state.errors[0]?.message) // Trailing content after value on same line
+   * ```
+   */
   (startIdx: number, valueNode: CstNode, state: ComposerState): (children: readonly CstNode[]) => void
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Detect text after a quoted value)
+   *
+   * ```ts
+   * import { ParseOptionsInput } from "../options.ts"
+   * import { checkTrailingContentOnSameLine } from "./block.ts"
+   * import { createState } from "./state.ts"
+   * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
+   * import type { CstNode } from "../cst.ts"
+   *
+   * const state = createState("'a' b", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
+   * const value: CstNode = { type: "FlowScalar", source: "'a'", offset: 0, length: 3 }
+   * const next: CstNode = { type: "FlowScalar", source: "b", offset: 4, length: 1 }
+   * checkTrailingContentOnSameLine([next], 0, value, state)
+   * console.log(state.errors[0]?.message) // Trailing content after value on same line
+   * ```
+   */
   (children: readonly CstNode[], startIdx: number, valueNode: CstNode, state: ComposerState): void
 } = dual(4, (children: readonly CstNode[], startIdx: number, valueNode: CstNode, state: ComposerState): void => {
   const valueEnd = valueNode.offset + valueNode.length
@@ -2480,7 +2731,44 @@ const validatePropertyContinuationColumn: {
  * @category parsing
  */
 export const composeBlockSeq: {
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Compose an empty tagged sequence in a pipe)
+   *
+   * ```ts
+   * import { ParseOptionsInput } from "../options.ts"
+   * import { composeBlockSeq } from "./block.ts"
+   * import { createState } from "./state.ts"
+   * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
+   * import type { CstNode } from "../cst.ts"
+   * import { pipe } from "effect/Function"
+   *
+   * const state = createState("", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
+   * const source: CstNode = { type: "BlockSeq", source: "", offset: 0, length: 0 }
+   * const seq = pipe(source, composeBlockSeq(state, { tag: "!!seq" }))
+   * console.log(`${seq.style}:${seq.items.length}:${seq.tag}`) // block:0:!!seq
+   * ```
+   */
   (state: ComposerState, meta?: NodeMeta): (cst: CstNode) => YamlSeq
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Compose an empty tagged sequence)
+   *
+   * ```ts
+   * import { ParseOptionsInput } from "../options.ts"
+   * import { composeBlockSeq } from "./block.ts"
+   * import { createState } from "./state.ts"
+   * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
+   * import type { CstNode } from "../cst.ts"
+   *
+   * const state = createState("", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
+   * const source: CstNode = { type: "BlockSeq", source: "", offset: 0, length: 0 }
+   * const seq = composeBlockSeq(source, state, { tag: "!!seq" })
+   * console.log(`${seq.style}:${seq.items.length}:${seq.tag}`) // block:0:!!seq
+   * ```
+   */
   (cst: CstNode, state: ComposerState, meta?: NodeMeta): YamlSeq
 } = dual(
   (args) => P.hasProperty(args[0], "source"),
@@ -2893,8 +3181,8 @@ const composeBlockSeqInner: {
  * import { YamlScalar } from "@beep/yaml/YamlNode"
  *
  * const state = createState("name:", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
- * const parent: CstNode = { type: "document", source: "name:", offset: 0, length: 5 }
- * const children: CstNode[] = [{ type: "whitespace", source: ":", offset: 4, length: 1 }]
+ * const parent: CstNode = { type: "Document", source: "name:", offset: 0, length: 5 }
+ * const children: CstNode[] = [{ type: "Whitespace", source: ":", offset: 4, length: 1 }]
  * const key = YamlScalar.make({ value: "name", style: "plain", offset: 0, length: 4 })
  * const map = composeFlatBlockMap(children, 0, parent, state, key)
  * console.log(`${map.items.length}:${map.length}`) // 1:5
@@ -2903,6 +3191,28 @@ const composeBlockSeqInner: {
  * @category parsing
  */
 export const composeFlatBlockMap: {
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Compose an external key without a wrapper in a pipe)
+   *
+   * ```ts
+   * import { ParseOptionsInput } from "../options.ts"
+   * import { composeFlatBlockMap } from "./block.ts"
+   * import { createState } from "./state.ts"
+   * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
+   * import type { CstNode } from "../cst.ts"
+   * import { YamlScalar } from "@beep/yaml/YamlNode"
+   * import { pipe } from "effect/Function"
+   *
+   * const state = createState("name:", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
+   * const parent: CstNode = { type: "Document", source: "name:", offset: 0, length: 5 }
+   * const children: CstNode[] = [{ type: "Whitespace", source: ":", offset: 4, length: 1 }]
+   * const key = YamlScalar.make({ value: "name", style: "plain", offset: 0, length: 4 })
+   * const map = pipe(children, composeFlatBlockMap(0, parent, state, key, undefined))
+   * console.log(`${map.items.length}:${map.length}`) // 1:5
+   * ```
+   */
   (
     startIdx: number,
     parentCst: CstNode,
@@ -2910,6 +3220,27 @@ export const composeFlatBlockMap: {
     externalFirstKey: YamlNode,
     meta?: NodeMeta
   ): (children: readonly CstNode[]) => YamlMap
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Compose an external key without a wrapper)
+   *
+   * ```ts
+   * import { ParseOptionsInput } from "../options.ts"
+   * import { composeFlatBlockMap } from "./block.ts"
+   * import { createState } from "./state.ts"
+   * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
+   * import type { CstNode } from "../cst.ts"
+   * import { YamlScalar } from "@beep/yaml/YamlNode"
+   *
+   * const state = createState("name:", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
+   * const parent: CstNode = { type: "Document", source: "name:", offset: 0, length: 5 }
+   * const children: CstNode[] = [{ type: "Whitespace", source: ":", offset: 4, length: 1 }]
+   * const key = YamlScalar.make({ value: "name", style: "plain", offset: 0, length: 4 })
+   * const map = composeFlatBlockMap(children, 0, parent, state, key, undefined)
+   * console.log(`${map.items.length}:${map.length}`) // 1:5
+   * ```
+   */
   (
     children: readonly CstNode[],
     startIdx: number,

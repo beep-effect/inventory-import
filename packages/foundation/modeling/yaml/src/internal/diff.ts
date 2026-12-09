@@ -85,7 +85,32 @@ export declare namespace RawEdit {
  * @category utilities
  */
 export const computeEdits: {
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Inspect a changed scalar and unchanged text in a pipe)
+   *
+   * ```ts
+   * import { computeEdits } from "./diff.ts"
+   * import { pipe } from "effect/Function"
+   *
+   * console.log(JSON.stringify(pipe("name: Ada", computeEdits("name: Eva")))) // [{"offset":6,"length":2,"content":"Ev"}]
+   * console.log(computeEdits("name: Ada", "name: Ada").length) // 0
+   * ```
+   */
   (modified: string): (original: string) => ReadonlyArray<RawEdit>
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Inspect a changed scalar and unchanged text)
+   *
+   * ```ts
+   * import { computeEdits } from "./diff.ts"
+   *
+   * console.log(JSON.stringify(computeEdits("name: Ada", "name: Eva"))) // [{"offset":6,"length":2,"content":"Ev"}]
+   * console.log(computeEdits("name: Ada", "name: Ada").length) // 0
+   * ```
+   */
   (original: string, modified: string): ReadonlyArray<RawEdit>
 } = dual(2, (original: string, modified: string): ReadonlyArray<RawEdit> => {
   if (original === modified) return []

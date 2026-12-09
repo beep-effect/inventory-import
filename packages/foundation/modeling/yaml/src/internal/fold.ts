@@ -50,7 +50,30 @@ import { replaceWith } from "@beep/utils/Str"
  * @category formatting
  */
 export const foldScalarLine: {
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Fold at a safe space in a pipe)
+   *
+   * ```ts
+   * import { foldScalarLine } from "./fold.ts"
+   * import { pipe } from "effect/Function"
+   *
+   * console.log(JSON.stringify(pipe("hello world", foldScalarLine("  ", 8, 0)))) // "hello\n  world"
+   * ```
+   */
   (indent: string, lineWidth: number, indentAtStart: number): (text: string) => string
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Fold at a safe space)
+   *
+   * ```ts
+   * import { foldScalarLine } from "./fold.ts"
+   *
+   * console.log(JSON.stringify(foldScalarLine("hello world", "  ", 8, 0))) // "hello\n  world"
+   * ```
+   */
   (text: string, indent: string, lineWidth: number, indentAtStart: number): string
 } = dual(4, (text: string, indent: string, lineWidth: number, indentAtStart: number): string => {
   if (lineWidth <= 0) return text
@@ -136,7 +159,30 @@ const applyFolds: {
  * @category formatting
  */
 export const foldRenderedScalar: {
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Keep literal block bytes in a pipe)
+   *
+   * ```ts
+   * import { foldRenderedScalar } from "./fold.ts"
+   * import { pipe } from "effect/Function"
+   *
+   * console.log(JSON.stringify(pipe("|-\n  hello world", foldRenderedScalar("  ", 8)))) // "|-\n  hello world"
+   * ```
+   */
   (indent: string, lineWidth: number): (rendered: string) => string
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Keep literal block bytes)
+   *
+   * ```ts
+   * import { foldRenderedScalar } from "./fold.ts"
+   *
+   * console.log(JSON.stringify(foldRenderedScalar("|-\n  hello world", "  ", 8))) // "|-\n  hello world"
+   * ```
+   */
   (rendered: string, indent: string, lineWidth: number): string
 } = dual(3, (rendered: string, indent: string, lineWidth: number): string => {
   if (lineWidth <= 0 || Str.isEmpty(rendered)) return rendered
@@ -304,7 +350,32 @@ const isSpacesThenTab: {
  * @category formatting
  */
 export const renderSingleQuotedMultiline: {
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Encode a literal newline in single quotes in a pipe)
+   *
+   * ```ts
+   * import { renderSingleQuotedMultiline } from "./fold.ts"
+   * import * as O from "effect/Option"
+   * import { pipe } from "effect/Function"
+   *
+   * console.log(JSON.stringify(O.getOrNull(pipe("a\nb", renderSingleQuotedMultiline("  "))))) // "'a\n\n  b'"
+   * ```
+   */
   (indent: string): (s: string) => O.Option<string>
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Encode a literal newline in single quotes)
+   *
+   * ```ts
+   * import { renderSingleQuotedMultiline } from "./fold.ts"
+   * import * as O from "effect/Option"
+   *
+   * console.log(JSON.stringify(O.getOrNull(renderSingleQuotedMultiline("a\nb", "  ")))) // "'a\n\n  b'"
+   * ```
+   */
   (s: string, indent: string): O.Option<string>
 } = dual(2, (s: string, indent: string): O.Option<string> =>
   O.map(singleQuotedMultilineSource(s), formatSingleQuotedMultiline(indent))
@@ -345,7 +416,30 @@ export const singleQuotedMultilineSource = (s: string): O.Option<string> =>
  * @category formatting
  */
 export const formatSingleQuotedMultiline: {
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Write a two-line value in a pipe)
+   *
+   * ```ts
+   * import { formatSingleQuotedMultiline } from "./fold.ts"
+   * import { pipe } from "effect/Function"
+   *
+   * console.log(JSON.stringify(pipe("a\nb", formatSingleQuotedMultiline("  ")))) // "'a\n\n  b'"
+   * ```
+   */
   (indent: string): (s: string) => string
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Write a two-line value)
+   *
+   * ```ts
+   * import { formatSingleQuotedMultiline } from "./fold.ts"
+   *
+   * console.log(JSON.stringify(formatSingleQuotedMultiline("a\nb", "  "))) // "'a\n\n  b'"
+   * ```
+   */
   (s: string, indent: string): string
 } = dual(2, (s: string, indent: string): string => {
   const escaped = Str.replace(/'/g, "''")(s)
@@ -438,7 +532,32 @@ export interface BlockLiteralLayout extends BlockFoldedLayout {
  * @category formatting
  */
 export const renderBlockLiteral: {
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Strip absent trailing newlines in a pipe)
+   *
+   * ```ts
+   * import { renderBlockLiteral } from "./fold.ts"
+   * import * as O from "effect/Option"
+   * import { pipe } from "effect/Function"
+   *
+   * console.log(JSON.stringify(O.getOrNull(pipe("hello", renderBlockLiteral({ indent: "  " }))))) // "|-\n  hello"
+   * ```
+   */
   (layout: BlockLiteralLayout): (s: string) => O.Option<string>
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Strip absent trailing newlines)
+   *
+   * ```ts
+   * import { renderBlockLiteral } from "./fold.ts"
+   * import * as O from "effect/Option"
+   *
+   * console.log(JSON.stringify(O.getOrNull(renderBlockLiteral("hello", { indent: "  " })))) // "|-\n  hello"
+   * ```
+   */
   (s: string, layout: BlockLiteralLayout): O.Option<string>
 } = dual(2, (s: string, layout: BlockLiteralLayout): O.Option<string> =>
   O.map(blockLiteralHeader(s, layout), formatBlockLiteral(s, layout.indent))
@@ -460,7 +579,32 @@ export const renderBlockLiteral: {
  * @category formatting
  */
 export const blockLiteralHeader: {
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Read a stripped header in a pipe)
+   *
+   * ```ts
+   * import { blockLiteralHeader } from "./fold.ts"
+   * import * as O from "effect/Option"
+   * import { pipe } from "effect/Function"
+   *
+   * console.log(O.getOrThrow(pipe("hello", blockLiteralHeader({ indent: "  " })))) // |-
+   * ```
+   */
   (layout: BlockLiteralLayout): (s: string) => O.Option<string>
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Read a stripped header)
+   *
+   * ```ts
+   * import { blockLiteralHeader } from "./fold.ts"
+   * import * as O from "effect/Option"
+   *
+   * console.log(O.getOrThrow(blockLiteralHeader("hello", { indent: "  " }))) // |-
+   * ```
+   */
   (s: string, layout: BlockLiteralLayout): O.Option<string>
 } = dual(
   2,
@@ -491,7 +635,30 @@ export const blockLiteralHeader: {
  * @category formatting
  */
 export const formatBlockLiteral: {
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Write a literal body in a pipe)
+   *
+   * ```ts
+   * import { formatBlockLiteral } from "./fold.ts"
+   * import { pipe } from "effect/Function"
+   *
+   * console.log(JSON.stringify(pipe("|-", formatBlockLiteral("hello", "  ")))) // "|-\n  hello"
+   * ```
+   */
   (s: string, indent: string): (header: string) => string
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Write a literal body)
+   *
+   * ```ts
+   * import { formatBlockLiteral } from "./fold.ts"
+   *
+   * console.log(JSON.stringify(formatBlockLiteral("|-", "hello", "  "))) // "|-\n  hello"
+   * ```
+   */
   (header: string, s: string, indent: string): string
 } = dual(
   3,
@@ -587,7 +754,32 @@ const needsLeadingIndentIndicator: {
  * @category formatting
  */
 export const renderBlockFolded: {
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Preserve a newline in folded output in a pipe)
+   *
+   * ```ts
+   * import { renderBlockFolded } from "./fold.ts"
+   * import * as O from "effect/Option"
+   * import { pipe } from "effect/Function"
+   *
+   * console.log(JSON.stringify(O.getOrNull(pipe("a\nb", renderBlockFolded({ indent: "  " }))))) // ">-\n  a\n\n  b"
+   * ```
+   */
   (layout: BlockFoldedLayout): (s: string) => O.Option<string>
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Preserve a newline in folded output)
+   *
+   * ```ts
+   * import { renderBlockFolded } from "./fold.ts"
+   * import * as O from "effect/Option"
+   *
+   * console.log(JSON.stringify(O.getOrNull(renderBlockFolded("a\nb", { indent: "  " })))) // ">-\n  a\n\n  b"
+   * ```
+   */
   (s: string, layout: BlockFoldedLayout): O.Option<string>
 } = dual(2, (s: string, layout: BlockFoldedLayout): O.Option<string> =>
   O.map(blockFoldedHeader(s, layout), formatBlockFolded(s, layout.indent))
@@ -609,7 +801,32 @@ export const renderBlockFolded: {
  * @category formatting
  */
 export const blockFoldedHeader: {
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Read a stripped header in a pipe)
+   *
+   * ```ts
+   * import { blockFoldedHeader } from "./fold.ts"
+   * import * as O from "effect/Option"
+   * import { pipe } from "effect/Function"
+   *
+   * console.log(O.getOrThrow(pipe("a", blockFoldedHeader({ indent: "  " })))) // >-
+   * ```
+   */
   (layout: BlockFoldedLayout): (s: string) => O.Option<string>
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Read a stripped header)
+   *
+   * ```ts
+   * import { blockFoldedHeader } from "./fold.ts"
+   * import * as O from "effect/Option"
+   *
+   * console.log(O.getOrThrow(blockFoldedHeader("a", { indent: "  " }))) // >-
+   * ```
+   */
   (s: string, layout: BlockFoldedLayout): O.Option<string>
 } = dual(2, (s: string, { indent, explicitChomp, explicitIndent }: BlockFoldedLayout): O.Option<string> => {
   // decision: block-scalar-header-emission
@@ -635,7 +852,30 @@ export const blockFoldedHeader: {
  * @category formatting
  */
 export const formatBlockFolded: {
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Write a folded body in a pipe)
+   *
+   * ```ts
+   * import { formatBlockFolded } from "./fold.ts"
+   * import { pipe } from "effect/Function"
+   *
+   * console.log(JSON.stringify(pipe(">-", formatBlockFolded("a\nb", "  ")))) // ">-\n  a\n\n  b"
+   * ```
+   */
   (s: string, indent: string): (header: string) => string
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Write a folded body)
+   *
+   * ```ts
+   * import { formatBlockFolded } from "./fold.ts"
+   *
+   * console.log(JSON.stringify(formatBlockFolded(">-", "a\nb", "  "))) // ">-\n  a\n\n  b"
+   * ```
+   */
   (header: string, s: string, indent: string): string
 } = dual(
   3,

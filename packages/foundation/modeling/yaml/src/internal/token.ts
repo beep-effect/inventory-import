@@ -23,7 +23,7 @@ import { $I } from "./identity.ts"
  * import { YamlTokenKind } from "./token.ts"
  * import * as S from "effect/Schema"
  *
- * console.log(S.is(YamlTokenKind)("scalar")) // true
+ * console.log(S.is(YamlTokenKind)("Scalar")) // true
  * ```
  *
  * @category schemas
@@ -104,7 +104,7 @@ export declare namespace YamlTokenKind {
  * import { YamlToken } from "./token.ts"
  * import * as S from "effect/Schema"
  *
- * const token = { kind: "scalar", value: "hello", offset: 0, length: 5, line: 0, column: 0 }
+ * const token = { kind: "Scalar", value: "hello", offset: 0, length: 5, line: 0, column: 0 }
  * console.log(S.is(YamlToken)(token)) // true
  * ```
  *

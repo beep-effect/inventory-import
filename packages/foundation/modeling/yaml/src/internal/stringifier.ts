@@ -480,7 +480,30 @@ function hasNonAscii(s: string): boolean {
  * @category formatting
  */
 export const renderDoubleQuoted: {
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Escape a line break in a quoted scalar in a pipe)
+   *
+   * ```ts
+   * import { renderDoubleQuoted } from "./stringifier.ts"
+   * import { pipe } from "effect/Function"
+   *
+   * console.log(pipe("hello\nworld", renderDoubleQuoted(false))) // "hello\nworld"
+   * ```
+   */
   (canonical: boolean): (s: string) => string
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Escape a line break in a quoted scalar)
+   *
+   * ```ts
+   * import { renderDoubleQuoted } from "./stringifier.ts"
+   *
+   * console.log(renderDoubleQuoted("hello\nworld", false)) // "hello\nworld"
+   * ```
+   */
   (s: string, canonical: boolean): string
 } = dual(2, (s: string, canonical: boolean): string => {
   const escaped = pipe(
@@ -564,7 +587,34 @@ export function renderSingleQuoted(s: string): string {
  * @category formatting
  */
 export const fallbackQuoteStyle: {
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Pick the quote for a value under `Auto` in a pipe)
+   *
+   * ```ts
+   * import { fallbackQuoteStyle } from "./stringifier.ts"
+   * import { pipe } from "effect/Function"
+   *
+   * console.log(pipe('say "hi"', fallbackQuoteStyle("Auto"))) // single
+   * console.log(fallbackQuoteStyle("it's", "Auto")) // double
+   * console.log(fallbackQuoteStyle("it's", "Single")) // single
+   * ```
+   */
   (quoteStyle: QuoteStyle): (s: string) => "single" | "double"
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Pick the quote for a value under `Auto`)
+   *
+   * ```ts
+   * import { fallbackQuoteStyle } from "./stringifier.ts"
+   *
+   * console.log(fallbackQuoteStyle('say "hi"', "Auto")) // single
+   * console.log(fallbackQuoteStyle("it's", "Auto")) // double
+   * console.log(fallbackQuoteStyle("it's", "Single")) // single
+   * ```
+   */
   (s: string, quoteStyle: QuoteStyle): "single" | "double"
 } = dual(2, (s: string, quoteStyle: QuoteStyle): "single" | "double" =>
   QuoteStyle.match(quoteStyle, {
@@ -1323,7 +1373,40 @@ const normalizeNodeTags: {
  * @category formatting
  */
 export const stripNodeComments: {
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Remove a scalar comment while retaining its value in a pipe)
+   *
+   * ```ts
+   * import { stripNodeComments } from "./stringifier.ts"
+   * import { YamlScalar } from "@beep/yaml/YamlNode"
+   * import { pipe } from "effect/Function"
+   *
+   * const node = YamlScalar.make({
+   *   value: "hello", style: "plain", offset: 0, length: 5, comment: " note"
+   * })
+   * const stripped = pipe(node, stripNodeComments(0))
+   * console.log(stripped.comment) // undefined
+   * ```
+   */
   (depth: number): (node: YamlNode) => YamlNode
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Remove a scalar comment while retaining its value)
+   *
+   * ```ts
+   * import { stripNodeComments } from "./stringifier.ts"
+   * import { YamlScalar } from "@beep/yaml/YamlNode"
+   *
+   * const node = YamlScalar.make({
+   *   value: "hello", style: "plain", offset: 0, length: 5, comment: " note"
+   * })
+   * const stripped = stripNodeComments(node, 0)
+   * console.log(stripped.comment) // undefined
+   * ```
+   */
   (node: YamlNode, depth: number): YamlNode
 } = dual(2, (node: YamlNode, depth: number): YamlNode =>
   Result.match(stripNodeCommentsResult(node, depth), { onFailure: defect, onSuccess: identity })
@@ -1346,7 +1429,36 @@ export const stripNodeComments: {
  * @category formatting
  */
 export const stripNodeCommentsResult: {
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Strip a trailing scalar comment)
+   *
+   * ```ts
+   * import * as Result from "effect/Result"
+   * import { stripNodeCommentsResult } from "./stringifier.ts"
+   * import { YamlScalar } from "@beep/yaml/YamlNode"
+   *
+   * const node = YamlScalar.make({ value: "leaf", style: "plain", comment: " note", offset: 0, length: 4 })
+   * Result.isSuccess(stripNodeCommentsResult(node, 0)) // => true
+   * ```
+   */
   (node: YamlNode, depth: number): Result.Result<YamlNode, StringifyDepthExceeded>
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Strip a trailing scalar comment in a pipe)
+   *
+   * ```ts
+   * import * as Result from "effect/Result"
+   * import { stripNodeCommentsResult } from "./stringifier.ts"
+   * import { YamlScalar } from "@beep/yaml/YamlNode"
+   * import { pipe } from "effect/Function"
+   *
+   * const node = YamlScalar.make({ value: "leaf", style: "plain", comment: " note", offset: 0, length: 4 })
+   * Result.isSuccess(pipe(node, stripNodeCommentsResult(0))) // => true
+   * ```
+   */
   (depth: number): (node: YamlNode) => Result.Result<YamlNode, StringifyDepthExceeded>
 } = dual(2, (node: YamlNode, depth: number): Result.Result<YamlNode, StringifyDepthExceeded> =>
   Result.gen(function* () {
@@ -2426,7 +2538,32 @@ const pushSeqItemLines: {
  * @category formatting
  */
 export const stringifyValue: {
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Render a mapping without a final newline in a pipe)
+   *
+   * ```ts
+   * import { StringifyOptionsInput } from "./options.ts"
+   * import { stringifyValue } from "./stringifier.ts"
+   * import { pipe } from "effect/Function"
+   *
+   * console.log(pipe({ greeting: "hello" }, stringifyValue(StringifyOptionsInput.make({ finalNewline: false })))) // greeting: hello
+   * ```
+   */
   (options: StringifyOptionsInput): (value: unknown) => string
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Render a mapping without a final newline)
+   *
+   * ```ts
+   * import { StringifyOptionsInput } from "./options.ts"
+   * import { stringifyValue } from "./stringifier.ts"
+   *
+   * console.log(stringifyValue({ greeting: "hello" }, StringifyOptionsInput.make({ finalNewline: false }))) // greeting: hello
+   * ```
+   */
   (value: unknown, options: StringifyOptionsInput): string
 } = dual(2, (value: unknown, options: StringifyOptionsInput): string =>
   Result.match(stringifyValueResult(value, options), { onFailure: defect, onSuccess: identity })
@@ -2449,7 +2586,34 @@ export const stringifyValue: {
  * @category formatting
  */
 export const stringifyValueResult: {
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Render a scalar as a Result)
+   *
+   * ```ts
+   * import * as Result from "effect/Result"
+   * import { StringifyOptionsInput } from "./options.ts"
+   * import { stringifyValueResult } from "./stringifier.ts"
+   *
+   * Result.getOrThrow(stringifyValueResult(42, StringifyOptionsInput.make({}))) // => "42\n"
+   * ```
+   */
   (value: unknown, options: StringifyOptionsInput): Result.Result<string, StringifyError>
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Render a scalar as a Result in a pipe)
+   *
+   * ```ts
+   * import * as Result from "effect/Result"
+   * import { StringifyOptionsInput } from "./options.ts"
+   * import { stringifyValueResult } from "./stringifier.ts"
+   * import { pipe } from "effect/Function"
+   *
+   * Result.getOrThrow(pipe(42, stringifyValueResult(StringifyOptionsInput.make({})))) // => "42\n"
+   * ```
+   */
   (options: StringifyOptionsInput): (value: unknown) => Result.Result<string, StringifyError>
 } = dual(2, (value: unknown, options: StringifyOptionsInput): Result.Result<string, StringifyError> =>
   Result.map(stringifyUnindentedLines(value, createContext(options), 0), (lines) => {
@@ -2489,7 +2653,50 @@ export const stringifyValueResult: {
  * @category formatting
  */
 export const stringifyDocument: {
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Preserve a flow sequence in a composed document in a pipe)
+   *
+   * ```ts
+   * import { StringifyOptionsInput } from "./options.ts"
+   * import { pipe } from "effect/Function"
+   *  * import { stringifyDocument } from "./stringifier.ts"
+   * import { YamlScalar, YamlSeq } from "@beep/yaml/YamlNode"
+   *
+   * const doc = RawYamlDocument.make({
+   *   contents: YamlSeq.make({
+   *     items: [YamlScalar.make({ value: "hello", style: "plain", offset: 1, length: 5 })],
+   *     style: "flow", offset: 0, length: 7
+   *   }),
+   *   errors: [], warnings: [], directives: [],
+   *   hasDocumentStart: false, hasDocumentEnd: false, hasDocumentStartTab: false
+   * })
+   * console.log(pipe(doc, stringifyDocument(StringifyOptionsInput.make({ finalNewline: false })))) // [hello]
+   * ```
+   */
   (options: StringifyOptionsInput): (doc: RawYamlDocument) => string
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Preserve a flow sequence in a composed document)
+   *
+   * ```ts
+   * import { StringifyOptionsInput } from "./options.ts"
+   *  * import { stringifyDocument } from "./stringifier.ts"
+   * import { YamlScalar, YamlSeq } from "@beep/yaml/YamlNode"
+   *
+   * const doc = RawYamlDocument.make({
+   *   contents: YamlSeq.make({
+   *     items: [YamlScalar.make({ value: "hello", style: "plain", offset: 1, length: 5 })],
+   *     style: "flow", offset: 0, length: 7
+   *   }),
+   *   errors: [], warnings: [], directives: [],
+   *   hasDocumentStart: false, hasDocumentEnd: false, hasDocumentStartTab: false
+   * })
+   * console.log(stringifyDocument(doc, StringifyOptionsInput.make({ finalNewline: false }))) // [hello]
+   * ```
+   */
   (doc: RawYamlDocument, options: StringifyOptionsInput): string
 } = dual(2, (doc: RawYamlDocument, options: StringifyOptionsInput): string =>
   Result.match(stringifyDocumentResult(doc, options), { onFailure: defect, onSuccess: identity })
@@ -2517,7 +2724,44 @@ export const stringifyDocument: {
  * @category formatting
  */
 export const stringifyDocumentResult: {
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Render an empty document as a Result)
+   *
+   * ```ts
+   * import * as Result from "effect/Result"
+   *  * import { StringifyOptionsInput } from "./options.ts"
+   * import { stringifyDocumentResult } from "./stringifier.ts"
+   *
+   * const doc = RawYamlDocument.make({
+   *   contents: null,
+   *   errors: [], warnings: [], directives: [],
+   *   hasDocumentStart: false, hasDocumentEnd: false, hasDocumentStartTab: false
+   * })
+   * Result.getOrThrow(stringifyDocumentResult(doc, StringifyOptionsInput.make({}))) // => "null\n"
+   * ```
+   */
   (doc: RawYamlDocument, options: StringifyOptionsInput): Result.Result<string, StringifyError>
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Render an empty document as a Result in a pipe)
+   *
+   * ```ts
+   * import * as Result from "effect/Result"
+   * import { pipe } from "effect/Function"
+   *  * import { StringifyOptionsInput } from "./options.ts"
+   * import { stringifyDocumentResult } from "./stringifier.ts"
+   *
+   * const doc = RawYamlDocument.make({
+   *   contents: null,
+   *   errors: [], warnings: [], directives: [],
+   *   hasDocumentStart: false, hasDocumentEnd: false, hasDocumentStartTab: false
+   * })
+   * Result.getOrThrow(pipe(doc, stringifyDocumentResult(StringifyOptionsInput.make({})))) // => "null\n"
+   * ```
+   */
   (options: StringifyOptionsInput): (doc: RawYamlDocument) => Result.Result<string, StringifyError>
 } = dual(2, (doc: RawYamlDocument, options: StringifyOptionsInput): Result.Result<string, StringifyError> =>
   Result.gen(function* () {

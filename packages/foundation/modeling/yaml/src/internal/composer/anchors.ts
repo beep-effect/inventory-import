@@ -43,7 +43,7 @@ const isSeq = S.is(YamlSeq)
  * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
  *
  * const state = createState("*name", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
- * checkAnchorOnAlias({ anchor: "other" }, { type: "alias", source: "*name", offset: 0, length: 5 }, state)
+ * checkAnchorOnAlias({ anchor: "other" }, { type: "Alias", source: "*name", offset: 0, length: 5 }, state)
  * console.log(state.errors[0]?.message) // Anchor &other cannot be applied to alias *name
  * ```
  *
@@ -92,7 +92,7 @@ export function checkAnchorOnAlias(
  * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
  *
  * const state = createState("*missing", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
- * const alias = makeAlias({ type: "alias", source: "*missing", offset: 0, length: 8 }, state)
+ * const alias = makeAlias({ type: "Alias", source: "*missing", offset: 0, length: 8 }, state)
  * console.log(alias.name) // missing
  * console.log(state.errors[0]?.code) // UndefinedAlias
  * console.log(state.aliasCount) // 0
@@ -211,7 +211,7 @@ export function registerMetaAnchor(
  * ```ts
  * import { getAnchorName } from "./anchors.ts"
  *
- * console.log(getAnchorName({ type: "anchor", source: "&name", offset: 0, length: 1 }, "&name value")) // name
+ * console.log(getAnchorName({ type: "Anchor", source: "&name", offset: 0, length: 1 }, "&name value")) // name
  * ```
  *
  * @category parsing
@@ -237,7 +237,7 @@ export function getAnchorName(...[cst, text]: [cst: CstNode, text: string]): str
  * ```ts
  * import { getAliasName } from "./anchors.ts"
  *
- * console.log(getAliasName({ type: "alias", source: "*name", offset: 0, length: 1 }, "*name value")) // name
+ * console.log(getAliasName({ type: "Alias", source: "*name", offset: 0, length: 1 }, "*name value")) // name
  * ```
  *
  * @category parsing

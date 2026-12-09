@@ -39,7 +39,36 @@ import type { ComposerState, NodeMeta } from "./state.ts"
  * @category parsing
  */
 export const tagPrefixFor: {
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Look up a declared handle in a pipe)
+   *
+   * ```ts
+   * import * as MutableHashMap from "effect/MutableHashMap"
+   * import * as O from "effect/Option"
+   * import { tagPrefixFor } from "./tags.ts"
+   * import { pipe } from "effect/Function"
+   *
+   * const tagMap = MutableHashMap.make(["!e!", "tag:example.com,2000:"], ["!x!", ""])
+   * console.log(O.getOrNull(pipe(tagMap, tagPrefixFor("!e!"))), O.isNone(tagPrefixFor(tagMap, "!x!"))) // tag:example.com,2000: true
+   * ```
+   */
   (handle: string): (tagMap: MutableHashMap.MutableHashMap<string, string>) => O.Option<string>
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Look up a declared handle)
+   *
+   * ```ts
+   * import * as MutableHashMap from "effect/MutableHashMap"
+   * import * as O from "effect/Option"
+   * import { tagPrefixFor } from "./tags.ts"
+   *
+   * const tagMap = MutableHashMap.make(["!e!", "tag:example.com,2000:"], ["!x!", ""])
+   * console.log(O.getOrNull(tagPrefixFor(tagMap, "!e!")), O.isNone(tagPrefixFor(tagMap, "!x!"))) // tag:example.com,2000: true
+   * ```
+   */
   (tagMap: MutableHashMap.MutableHashMap<string, string>, handle: string): O.Option<string>
 } = dual(2, (tagMap: MutableHashMap.MutableHashMap<string, string>, handle: string): O.Option<string> =>
   tagMap.pipe(

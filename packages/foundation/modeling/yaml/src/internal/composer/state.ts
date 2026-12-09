@@ -371,14 +371,45 @@ export function commentProps(n: CommentFieldsView): CommentFieldsView {
  * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
  *
  * const state = createState("\t", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
- * reportUnexpectedContent(state, { type: "error", source: "\t", offset: 0, length: 1 })
+ * reportUnexpectedContent(state, { type: "Error", source: "\t", offset: 0, length: 1 })
  * console.log(state.errors[0]?.message) // Unexpected content: (empty)
  * ```
  *
  * @category diagnostics
  */
 export const reportUnexpectedContent: {
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Report an error node in a pipe)
+   *
+   * ```ts
+   * import { ParseOptionsInput } from "../options.ts"
+   * import { reportUnexpectedContent, createState } from "./state.ts"
+   * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
+   * import { pipe } from "effect/Function"
+   *
+   * const state = createState("\t", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
+   * pipe(state, reportUnexpectedContent({ type: "Error", source: "\t", offset: 0, length: 1 }))
+   * console.log(state.errors[0]?.message) // Unexpected content: (empty)
+   * ```
+   */
   (child: CstNode): (state: ComposerState) => void
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Report an error node)
+   *
+   * ```ts
+   * import { ParseOptionsInput } from "../options.ts"
+   * import { reportUnexpectedContent, createState } from "./state.ts"
+   * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
+   *
+   * const state = createState("\t", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
+   * reportUnexpectedContent(state, { type: "Error", source: "\t", offset: 0, length: 1 })
+   * console.log(state.errors[0]?.message) // Unexpected content: (empty)
+   * ```
+   */
   (state: ComposerState, child: CstNode): void
 } = dual(2, (state: ComposerState, child: CstNode): void => {
   state.errors.push(
@@ -403,14 +434,45 @@ export const reportUnexpectedContent: {
  * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
  *
  * const state = createState("!!str a", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
- * const meta = recordPendingTag(NodeMeta.make({}), { type: "tag", source: "!!str", offset: 0, length: 5 }, state)
+ * const meta = recordPendingTag(NodeMeta.make({}), { type: "Tag", source: "!!str", offset: 0, length: 5 }, state)
  * console.log(meta.tag, meta.tagSpan?.length) // !!str 5
  * ```
  *
  * @category utilities
  */
 export const recordPendingTag: {
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Record a pending tag in a pipe)
+   *
+   * ```ts
+   * import { ParseOptionsInput } from "../options.ts"
+   * import { createState, NodeMeta, recordPendingTag } from "./state.ts"
+   * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
+   * import { pipe } from "effect/Function"
+   *
+   * const state = createState("!!str a", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
+   * const meta = pipe(NodeMeta.make({}), recordPendingTag({ type: "Tag", source: "!!str", offset: 0, length: 5 }, state))
+   * console.log(meta.tag, meta.tagSpan?.length) // !!str 5
+   * ```
+   */
   (child: CstNode, state: ComposerState): (meta: NodeMeta) => NodeMeta
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Record a pending tag)
+   *
+   * ```ts
+   * import { ParseOptionsInput } from "../options.ts"
+   * import { createState, NodeMeta, recordPendingTag } from "./state.ts"
+   * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
+   *
+   * const state = createState("!!str a", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
+   * const meta = recordPendingTag(NodeMeta.make({}), { type: "Tag", source: "!!str", offset: 0, length: 5 }, state)
+   * console.log(meta.tag, meta.tagSpan?.length) // !!str 5
+   * ```
+   */
   (meta: NodeMeta, child: CstNode, state: ComposerState): NodeMeta
 } = dual(3, (meta: NodeMeta, child: CstNode, state: ComposerState): NodeMeta => {
   MutableHashSet.add(state.tagOffsets, child.offset)

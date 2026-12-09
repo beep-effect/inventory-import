@@ -807,7 +807,7 @@ const parseDocuments: {
  *
  * const documents = parseCSTAll("true")
  * console.log(documents.length) // 1
- * console.log(documents[0]?.children?.[0]?.type) // flow-scalar
+ * console.log(documents[0]?.children?.[0]?.type) // FlowScalar
  * console.log(documents[0]?.children?.[0]?.source) // true
  * ```
  *

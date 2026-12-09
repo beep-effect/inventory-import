@@ -157,7 +157,30 @@ type ResolveScalarContext = readonly [
  * @category parsing
  */
 export const resolveScalar: {
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Resolve plain and quoted numbers in a pipe)
+   *
+   * ```ts
+   * import { resolveScalar } from "./scalars.ts";
+   * import { pipe } from "effect/Function"
+   *
+   * console.log(pipe("42", resolveScalar(["plain"])), resolveScalar("42", ["double-quoted"])) // 42 42
+   * ```
+   */
   ([style, tag, state, tagSpan]: ResolveScalarContext): (rawValue: string) => unknown
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Resolve plain and quoted numbers)
+   *
+   * ```ts
+   * import { resolveScalar } from "./scalars.ts";
+   *
+   * console.log(resolveScalar("42", ["plain"]), resolveScalar("42", ["double-quoted"])) // 42 42
+   * ```
+   */
   (rawValue: string, [style, tag, state, tagSpan]: ResolveScalarContext): unknown
 } = dual(2, (rawValue: string, [style, tag, state, tagSpan]: ResolveScalarContext): unknown => {
   if (P.isNotUndefined(tag) && Str.isNonEmpty(tag)) {
@@ -291,7 +314,34 @@ function blockScalarHeaderComment(cst: CstNode): string | undefined {
  * @category parsing
  */
 export const getScalarValue: {
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Decode a plain scalar in a pipe)
+   *
+   * ```ts
+   * import { getScalarValue } from "./scalars.ts";
+   * import type { CstNode } from "../cst.ts";
+   * import { pipe } from "effect/Function"
+   *
+   * const node: CstNode = { type: "FlowScalar", source: " hello ", offset: 0, length: 7 };
+   * console.log(pipe(node, getScalarValue(undefined))) // hello
+   * ```
+   */
   (fullText?: string): (node: CstNode) => string
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Decode a plain scalar)
+   *
+   * ```ts
+   * import { getScalarValue } from "./scalars.ts";
+   * import type { CstNode } from "../cst.ts";
+   *
+   * const node: CstNode = { type: "FlowScalar", source: " hello ", offset: 0, length: 7 };
+   * console.log(getScalarValue(node, undefined)) // hello
+   * ```
+   */
   (node: CstNode, fullText?: string): string
 } = dual(
   (args) => P.hasProperty(args[0], "source"),
@@ -490,7 +540,34 @@ const foldContinuationLine: {
  * @category parsing
  */
 export const collectMultilineKey: {
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Collect a key fragment in a pipe)
+   *
+   * ```ts
+   * import { collectMultilineKey } from "./scalars.ts";
+   * import type { CstNode } from "../cst.ts";
+   * import { pipe } from "effect/Function"
+   *
+   * const node: CstNode = { type: "FlowScalar", source: "hello", offset: 0, length: 5 };
+   * console.log(pipe([node], collectMultilineKey(0)).value) // hello
+   * ```
+   */
   (startIdx: number): (children: ReadonlyArray<CstNode>) => { readonly value: string; readonly nextIdx: number }
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Collect a key fragment)
+   *
+   * ```ts
+   * import { collectMultilineKey } from "./scalars.ts";
+   * import type { CstNode } from "../cst.ts";
+   *
+   * const node: CstNode = { type: "FlowScalar", source: "hello", offset: 0, length: 5 };
+   * console.log(collectMultilineKey([node], 0).value) // hello
+   * ```
+   */
   (children: ReadonlyArray<CstNode>, startIdx: number): { readonly value: string; readonly nextIdx: number }
 } = dual(
   2,
@@ -604,6 +681,20 @@ const skipChildrenOnLine: {
  * @category parsing
  */
 export const collectMultilinePlainScalar: {
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Collect a scalar fragment in a pipe)
+   *
+   * ```ts
+   * import { collectMultilinePlainScalar } from "./scalars.ts";
+   * import type { CstNode } from "../cst.ts";
+   * import { pipe } from "effect/Function"
+   *
+   * const node: CstNode = { type: "FlowScalar", source: "hello", offset: 0, length: 5 };
+   * console.log(pipe([node], collectMultilinePlainScalar(0, undefined, undefined)).value) // hello
+   * ```
+   */
   (
     startIdx: number,
     minContinuationColumn?: number,
@@ -614,6 +705,19 @@ export const collectMultilinePlainScalar: {
     readonly partsCount: number
     readonly endOffset: number
   }
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Collect a scalar fragment)
+   *
+   * ```ts
+   * import { collectMultilinePlainScalar } from "./scalars.ts";
+   * import type { CstNode } from "../cst.ts";
+   *
+   * const node: CstNode = { type: "FlowScalar", source: "hello", offset: 0, length: 5 };
+   * console.log(collectMultilinePlainScalar([node], 0, undefined, undefined).value) // hello
+   * ```
+   */
   (
     children: ReadonlyArray<CstNode>,
     startIdx: number,
@@ -840,13 +944,40 @@ const isValueSepChild = (c: CstNode): boolean => c.source === ":"
  * import type { CstNode } from "../cst.ts";
  *
  * const node: CstNode = { type: "FlowScalar", source: "hello", offset: 0, length: 5 };
- * console.log(findNextSignificantChild([{ type: "newline", source: "\n", offset: 0, length: 1 }, node], 0)) // 1
+ * console.log(findNextSignificantChild([{ type: "Newline", source: "\n", offset: 0, length: 1 }, node], 0)) // 1
  * ```
  *
  * @category utilities
  */
 export const findNextSignificantChild: {
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Skip a newline before content in a pipe)
+   *
+   * ```ts
+   * import { findNextSignificantChild } from "./scalars.ts";
+   * import type { CstNode } from "../cst.ts";
+   * import { pipe } from "effect/Function"
+   *
+   * const node: CstNode = { type: "FlowScalar", source: "hello", offset: 0, length: 5 };
+   * console.log(pipe([{ type: "Newline" as const, source: "\n", offset: 0, length: 1 }, node], findNextSignificantChild(0, undefined))) // 1
+   * ```
+   */
   (startIdx: number, stopAtDash?: boolean): (children: ReadonlyArray<CstNode>) => number | null
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Skip a newline before content)
+   *
+   * ```ts
+   * import { findNextSignificantChild } from "./scalars.ts";
+   * import type { CstNode } from "../cst.ts";
+   *
+   * const node: CstNode = { type: "FlowScalar", source: "hello", offset: 0, length: 5 };
+   * console.log(findNextSignificantChild([{ type: "Newline", source: "\n", offset: 0, length: 1 }, node], 0, undefined)) // 1
+   * ```
+   */
   (children: ReadonlyArray<CstNode>, startIdx: number, stopAtDash?: boolean): number | null
 } = dual(
   (args) => A.isArray(args[0]),
@@ -865,14 +996,41 @@ export const findNextSignificantChild: {
  * import { hasValueSepAfterInList } from "./scalars.ts";
  * import type { CstNode } from "../cst.ts";
  *
- * const node: CstNode = { type: "whitespace", source: ":", offset: 0, length: 1 };
+ * const node: CstNode = { type: "Whitespace", source: ":", offset: 0, length: 1 };
  * console.log(hasValueSepAfterInList([node], 0)) // true
  * ```
  *
  * @category predicates
  */
 export const hasValueSepAfterInList: {
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Detect a following separator in a pipe)
+   *
+   * ```ts
+   * import { hasValueSepAfterInList } from "./scalars.ts";
+   * import type { CstNode } from "../cst.ts";
+   * import { pipe } from "effect/Function"
+   *
+   * const node: CstNode = { type: "Whitespace", source: ":", offset: 0, length: 1 };
+   * console.log(pipe([node], hasValueSepAfterInList(0))) // true
+   * ```
+   */
   (startIdx: number): (children: ReadonlyArray<CstNode>) => boolean
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Detect a following separator)
+   *
+   * ```ts
+   * import { hasValueSepAfterInList } from "./scalars.ts";
+   * import type { CstNode } from "../cst.ts";
+   *
+   * const node: CstNode = { type: "Whitespace", source: ":", offset: 0, length: 1 };
+   * console.log(hasValueSepAfterInList([node], 0)) // true
+   * ```
+   */
   (children: ReadonlyArray<CstNode>, startIdx: number): boolean
 } = dual(
   2,
@@ -901,7 +1059,34 @@ export const hasValueSepAfterInList: {
  * @category predicates
  */
 export const hasBlockMapAfterInList: {
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Detect a nested block map in a pipe)
+   *
+   * ```ts
+   * import { hasBlockMapAfterInList } from "./scalars.ts";
+   * import type { CstNode } from "../cst.ts";
+   * import { pipe } from "effect/Function"
+   *
+   * const node: CstNode = { type: "BlockMap", source: "", offset: 0, length: 0 };
+   * console.log(pipe([node], hasBlockMapAfterInList(0))) // true
+   * ```
+   */
   (startIdx: number): (children: ReadonlyArray<CstNode>) => boolean
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Detect a nested block map)
+   *
+   * ```ts
+   * import { hasBlockMapAfterInList } from "./scalars.ts";
+   * import type { CstNode } from "../cst.ts";
+   *
+   * const node: CstNode = { type: "BlockMap", source: "", offset: 0, length: 0 };
+   * console.log(hasBlockMapAfterInList([node], 0)) // true
+   * ```
+   */
   (children: ReadonlyArray<CstNode>, startIdx: number): boolean
 } = dual(2, (children: ReadonlyArray<CstNode>, startIdx: number): boolean =>
   CstNodeType.is.BlockMap(children[scanPastTrivia(children, startIdx, isValueSepChild)]?.type)
@@ -916,14 +1101,41 @@ export const hasBlockMapAfterInList: {
  * import { findValueSepOffset } from "./scalars.ts";
  * import type { CstNode } from "../cst.ts";
  *
- * const node: CstNode = { type: "whitespace", source: ":", offset: 4, length: 1 };
+ * const node: CstNode = { type: "Whitespace", source: ":", offset: 4, length: 1 };
  * console.log(findValueSepOffset([node], 0)) // 4
  * ```
  *
  * @category utilities
  */
 export const findValueSepOffset: {
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Locate a separator offset in a pipe)
+   *
+   * ```ts
+   * import { findValueSepOffset } from "./scalars.ts";
+   * import type { CstNode } from "../cst.ts";
+   * import { pipe } from "effect/Function"
+   *
+   * const node: CstNode = { type: "Whitespace", source: ":", offset: 4, length: 1 };
+   * console.log(pipe([node], findValueSepOffset(0))) // 4
+   * ```
+   */
   (startIdx: number): (children: ReadonlyArray<CstNode>) => number
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Locate a separator offset)
+   *
+   * ```ts
+   * import { findValueSepOffset } from "./scalars.ts";
+   * import type { CstNode } from "../cst.ts";
+   *
+   * const node: CstNode = { type: "Whitespace", source: ":", offset: 4, length: 1 };
+   * console.log(findValueSepOffset([node], 0)) // 4
+   * ```
+   */
   (children: ReadonlyArray<CstNode>, startIdx: number): number
 } = dual(2, (children: ReadonlyArray<CstNode>, startIdx: number): number => {
   const c = children[scanPastTrivia(children, startIdx, isValueSepChild)]
@@ -939,14 +1151,41 @@ export const findValueSepOffset: {
  * import { hasValueSepBetween } from "./scalars.ts";
  * import type { CstNode } from "../cst.ts";
  *
- * const node: CstNode = { type: "whitespace", source: ":", offset: 0, length: 1 };
+ * const node: CstNode = { type: "Whitespace", source: ":", offset: 0, length: 1 };
  * console.log(hasValueSepBetween([node], 0, 1)) // true
  * ```
  *
  * @category predicates
  */
 export const hasValueSepBetween: {
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Search a bounded child range in a pipe)
+   *
+   * ```ts
+   * import { hasValueSepBetween } from "./scalars.ts";
+   * import type { CstNode } from "../cst.ts";
+   * import { pipe } from "effect/Function"
+   *
+   * const node: CstNode = { type: "Whitespace", source: ":", offset: 0, length: 1 };
+   * console.log(pipe([node], hasValueSepBetween(0, 1))) // true
+   * ```
+   */
   (startIdx: number, endIdx: number): (children: ReadonlyArray<CstNode>) => boolean
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Search a bounded child range)
+   *
+   * ```ts
+   * import { hasValueSepBetween } from "./scalars.ts";
+   * import type { CstNode } from "../cst.ts";
+   *
+   * const node: CstNode = { type: "Whitespace", source: ":", offset: 0, length: 1 };
+   * console.log(hasValueSepBetween([node], 0, 1)) // true
+   * ```
+   */
   (children: ReadonlyArray<CstNode>, startIdx: number, endIdx: number): boolean
 } = dual(3, (children: ReadonlyArray<CstNode>, startIdx: number, endIdx: number): boolean => {
   for (let j = startIdx; j < endIdx; j++) {
@@ -972,7 +1211,7 @@ export const hasValueSepBetween: {
  * import { blockMapStartsWithValueSep } from "./scalars.ts";
  * import type { CstNode } from "../cst.ts";
  *
- * const node: CstNode = { type: "whitespace", source: ":", offset: 0, length: 1 };
+ * const node: CstNode = { type: "Whitespace", source: ":", offset: 0, length: 1 };
  * const map: CstNode = { type: "BlockMap", source: ":", offset: 0, length: 1, children: [node] };
  * console.log(blockMapStartsWithValueSep(map)) // true
  * ```
@@ -1006,9 +1245,9 @@ const isNonBlankChild = (c: CstNode): boolean => !isBlank(c.source)
  *
  * const node: CstNode = { type: "FlowScalar", source: "line", offset: 0, length: 4 };
  * const children: CstNode[] = [
- *   { type: "newline", source: "\n", offset: 0, length: 1 },
+ *   { type: "Newline", source: "\n", offset: 0, length: 1 },
  *   node,
- *   { type: "whitespace", source: ":", offset: 5, length: 1 },
+ *   { type: "Whitespace", source: ":", offset: 5, length: 1 },
  * ];
  * console.log(hasValueSepThroughPlainScalars(children, 0)) // true
  * ```
@@ -1016,7 +1255,44 @@ const isNonBlankChild = (c: CstNode): boolean => !isBlank(c.source)
  * @category predicates
  */
 export const hasValueSepThroughPlainScalars: {
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Find a separator after a continuation in a pipe)
+   *
+   * ```ts
+   * import { hasValueSepThroughPlainScalars } from "./scalars.ts";
+   * import type { CstNode } from "../cst.ts";
+   * import { pipe } from "effect/Function"
+   *
+   * const node: CstNode = { type: "FlowScalar", source: "line", offset: 0, length: 4 };
+   * const children: CstNode[] = [
+   *   { type: "Newline", source: "\n", offset: 0, length: 1 },
+   *   node,
+   *   { type: "Whitespace", source: ":", offset: 5, length: 1 },
+   * ];
+   * console.log(pipe(children, hasValueSepThroughPlainScalars(0))) // true
+   * ```
+   */
   (startIdx: number): (children: ReadonlyArray<CstNode>) => boolean
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Find a separator after a continuation)
+   *
+   * ```ts
+   * import { hasValueSepThroughPlainScalars } from "./scalars.ts";
+   * import type { CstNode } from "../cst.ts";
+   *
+   * const node: CstNode = { type: "FlowScalar", source: "line", offset: 0, length: 4 };
+   * const children: CstNode[] = [
+   *   { type: "Newline", source: "\n", offset: 0, length: 1 },
+   *   node,
+   *   { type: "Whitespace", source: ":", offset: 5, length: 1 },
+   * ];
+   * console.log(hasValueSepThroughPlainScalars(children, 0)) // true
+   * ```
+   */
   (children: ReadonlyArray<CstNode>, startIdx: number): boolean
 } = dual(2, (children: ReadonlyArray<CstNode>, startIdx: number): boolean => {
   let sawNewline = false
@@ -1059,7 +1335,34 @@ const whitespaceSepVerdict = (source: string): boolean | undefined => {
  * @category utilities
  */
 export const findNextContentInList: {
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Read the next content index in a pipe)
+   *
+   * ```ts
+   * import { findNextContentInList } from "./scalars.ts";
+   * import type { CstNode } from "../cst.ts";
+   * import { pipe } from "effect/Function"
+   *
+   * const node: CstNode = { type: "FlowScalar", source: "hello", offset: 0, length: 5 };
+   * console.log(pipe([node], findNextContentInList(0))?.idx) // 0
+   * ```
+   */
   (startIdx: number): (children: ReadonlyArray<CstNode>) => { readonly node: CstNode; readonly idx: number } | null
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Read the next content index)
+   *
+   * ```ts
+   * import { findNextContentInList } from "./scalars.ts";
+   * import type { CstNode } from "../cst.ts";
+   *
+   * const node: CstNode = { type: "FlowScalar", source: "hello", offset: 0, length: 5 };
+   * console.log(findNextContentInList([node], 0)?.idx) // 0
+   * ```
+   */
   (children: ReadonlyArray<CstNode>, startIdx: number): { readonly node: CstNode; readonly idx: number } | null
 } = dual(
   2,
@@ -1156,7 +1459,34 @@ export function findLastContent(children: ReadonlyArray<CstNode>): O.Option<CstN
  * @category utilities
  */
 export const findNextContentChild: {
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Skip properties before document content in a pipe)
+   *
+   * ```ts
+   * import { findNextContentChild } from "./scalars.ts";
+   * import type { CstNode } from "../cst.ts";
+   * import { pipe } from "effect/Function"
+   *
+   * const node: CstNode = { type: "FlowScalar", source: "hello", offset: 0, length: 5 };
+   * console.log(pipe([node], findNextContentChild(0))?.source) // hello
+   * ```
+   */
   (startIdx: number): (children: ReadonlyArray<CstNode>) => CstNode | null
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Skip properties before document content)
+   *
+   * ```ts
+   * import { findNextContentChild } from "./scalars.ts";
+   * import type { CstNode } from "../cst.ts";
+   *
+   * const node: CstNode = { type: "FlowScalar", source: "hello", offset: 0, length: 5 };
+   * console.log(findNextContentChild([node], 0)?.source) // hello
+   * ```
+   */
   (children: ReadonlyArray<CstNode>, startIdx: number): CstNode | null
 } = dual(2, (children: ReadonlyArray<CstNode>, startIdx: number): CstNode | null => {
   for (let i = startIdx; i < children.length; i++) {
@@ -1191,7 +1521,34 @@ export const findNextContentChild: {
  * @category utilities
  */
 export const indexOfChild: {
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Locate a child reference in a pipe)
+   *
+   * ```ts
+   * import { indexOfChild } from "./scalars.ts";
+   * import type { CstNode } from "../cst.ts";
+   * import { pipe } from "effect/Function"
+   *
+   * const node: CstNode = { type: "FlowScalar", source: "hello", offset: 0, length: 5 };
+   * console.log(pipe([node], indexOfChild(node))) // 0
+   * ```
+   */
   (target: CstNode): (children: ReadonlyArray<CstNode>) => number
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Locate a child reference)
+   *
+   * ```ts
+   * import { indexOfChild } from "./scalars.ts";
+   * import type { CstNode } from "../cst.ts";
+   *
+   * const node: CstNode = { type: "FlowScalar", source: "hello", offset: 0, length: 5 };
+   * console.log(indexOfChild([node], node)) // 0
+   * ```
+   */
   (children: ReadonlyArray<CstNode>, target: CstNode): number
 } = dual(2, (children: ReadonlyArray<CstNode>, target: CstNode): number => {
   for (let i = 0; i < children.length; i++) {
@@ -1213,14 +1570,41 @@ export const indexOfChild: {
  * import { hasValueSepAfter } from "./scalars.ts";
  * import type { CstNode } from "../cst.ts";
  *
- * const node: CstNode = { type: "whitespace", source: ":", offset: 0, length: 1 };
+ * const node: CstNode = { type: "Whitespace", source: ":", offset: 0, length: 1 };
  * console.log(hasValueSepAfter([node], 0)) // true
  * ```
  *
  * @category predicates
  */
 export const hasValueSepAfter: {
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Detect a separator after whitespace in a pipe)
+   *
+   * ```ts
+   * import { hasValueSepAfter } from "./scalars.ts";
+   * import type { CstNode } from "../cst.ts";
+   * import { pipe } from "effect/Function"
+   *
+   * const node: CstNode = { type: "Whitespace", source: ":", offset: 0, length: 1 };
+   * console.log(pipe([node], hasValueSepAfter(0))) // true
+   * ```
+   */
   (startIdx: number): (children: ReadonlyArray<CstNode>) => boolean
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Detect a separator after whitespace)
+   *
+   * ```ts
+   * import { hasValueSepAfter } from "./scalars.ts";
+   * import type { CstNode } from "../cst.ts";
+   *
+   * const node: CstNode = { type: "Whitespace", source: ":", offset: 0, length: 1 };
+   * console.log(hasValueSepAfter([node], 0)) // true
+   * ```
+   */
   (children: ReadonlyArray<CstNode>, startIdx: number): boolean
 } = dual(2, (children: ReadonlyArray<CstNode>, startIdx: number): boolean => {
   for (let j = startIdx; j < children.length; j++) {
@@ -1683,7 +2067,40 @@ const reportOverIndentedEmpty: {
  * @category constructors
  */
 export const scalarWithMeta: {
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Materialize an anchored empty value in a pipe)
+   *
+   * ```ts
+   * import { ParseOptionsInput } from "../options.ts"
+   * import { scalarWithMeta } from "./scalars.ts"
+   * import { createState, NodeMeta } from "./state.ts"
+   * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
+   * import { pipe } from "effect/Function"
+   *
+   * const state = createState("&a", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
+   * const scalar = pipe(null, scalarWithMeta(NodeMeta.make({ anchor: "a" }), state, 2, 0))
+   * console.log(scalar.anchor, scalar.value) // a null
+   * ```
+   */
   (meta: NodeMeta, state: ComposerState, offset: number, length: number): (value: unknown) => YamlScalar
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Materialize an anchored empty value)
+   *
+   * ```ts
+   * import { ParseOptionsInput } from "../options.ts"
+   * import { scalarWithMeta } from "./scalars.ts"
+   * import { createState, NodeMeta } from "./state.ts"
+   * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
+   *
+   * const state = createState("&a", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
+   * const scalar = scalarWithMeta(null, NodeMeta.make({ anchor: "a" }), state, 2, 0)
+   * console.log(scalar.anchor, scalar.value) // a null
+   * ```
+   */
   (value: unknown, meta: NodeMeta, state: ComposerState, offset: number, length: number): YamlScalar
 } = dual(5, (value: unknown, meta: NodeMeta, state: ComposerState, offset: number, length: number): YamlScalar => {
   const scalar = YamlScalar.make({
@@ -1717,7 +2134,40 @@ export const scalarWithMeta: {
  * @category constructors
  */
 export const plainScalarWithMeta: {
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Resolve a tagged empty value in a pipe)
+   *
+   * ```ts
+   * import { ParseOptionsInput } from "../options.ts"
+   * import { plainScalarWithMeta } from "./scalars.ts"
+   * import { createState, NodeMeta } from "./state.ts"
+   * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
+   * import { pipe } from "effect/Function"
+   *
+   * const state = createState("!!str", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
+   * const scalar = pipe("", plainScalarWithMeta(NodeMeta.make({ tag: "!!str" }), state, 5, 0))
+   * console.log(JSON.stringify(scalar.value), scalar.tag) // "" !!str
+   * ```
+   */
   (meta: NodeMeta, state: ComposerState, offset: number, length: number): (raw: string) => YamlScalar
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Resolve a tagged empty value)
+   *
+   * ```ts
+   * import { ParseOptionsInput } from "../options.ts"
+   * import { plainScalarWithMeta } from "./scalars.ts"
+   * import { createState, NodeMeta } from "./state.ts"
+   * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
+   *
+   * const state = createState("!!str", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
+   * const scalar = plainScalarWithMeta("", NodeMeta.make({ tag: "!!str" }), state, 5, 0)
+   * console.log(JSON.stringify(scalar.value), scalar.tag) // "" !!str
+   * ```
+   */
   (raw: string, meta: NodeMeta, state: ComposerState, offset: number, length: number): YamlScalar
 } = dual(5, (raw: string, meta: NodeMeta, state: ComposerState, offset: number, length: number): YamlScalar =>
   scalarWithMeta(resolveScalar(raw, ["plain", meta.tag, state, meta.tagSpan]), meta, state, offset, length)
@@ -1749,7 +2199,42 @@ export const plainScalarWithMeta: {
  * @category constructors
  */
 export const makeScalar: {
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Compose a numeric scalar in a pipe)
+   *
+   * ```ts
+   * import { ParseOptionsInput } from "../options.ts"
+   * import { makeScalar } from "./scalars.ts";
+   * import type { CstNode } from "../cst.ts";
+   * import { createState } from "./state.ts";
+   * import { composeFlowMap, composeFlowSeq } from "./flow.ts";
+   * import { pipe } from "effect/Function"
+   *
+   * const node: CstNode = { type: "FlowScalar", source: "42", offset: 0, length: 2 };
+   * const state = createState("42", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}));
+   * console.log(pipe(node, makeScalar(state, undefined)).value) // 42
+   * ```
+   */
   (state: ComposerState, meta?: NodeMeta): (cst: CstNode) => YamlScalar
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Compose a numeric scalar)
+   *
+   * ```ts
+   * import { ParseOptionsInput } from "../options.ts"
+   * import { makeScalar } from "./scalars.ts";
+   * import type { CstNode } from "../cst.ts";
+   * import { createState } from "./state.ts";
+   * import { composeFlowMap, composeFlowSeq } from "./flow.ts";
+   *
+   * const node: CstNode = { type: "FlowScalar", source: "42", offset: 0, length: 2 };
+   * const state = createState("42", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}));
+   * console.log(makeScalar(node, state, undefined).value) // 42
+   * ```
+   */
   (cst: CstNode, state: ComposerState, meta?: NodeMeta): YamlScalar
 } = dual(
   (args) => P.hasProperty(args[0], "source"),
@@ -1824,7 +2309,30 @@ const rawSpelling: {
  * @category predicates
  */
 export const shouldPreserveRaw: {
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Preserve hexadecimal spelling in a pipe)
+   *
+   * ```ts
+   * import { shouldPreserveRaw } from "./scalars.ts";
+   * import { pipe } from "effect/Function"
+   *
+   * console.log(pipe("0x10", shouldPreserveRaw(16)), shouldPreserveRaw("16", 16)) // true false
+   * ```
+   */
   (value: unknown): (rawValue: string) => boolean
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Preserve hexadecimal spelling)
+   *
+   * ```ts
+   * import { shouldPreserveRaw } from "./scalars.ts";
+   *
+   * console.log(shouldPreserveRaw("0x10", 16), shouldPreserveRaw("16", 16)) // true false
+   * ```
+   */
   (rawValue: string, value: unknown): boolean
 } = dual(2, (rawValue: string, value: unknown): boolean => {
   if (P.isNumber(value)) {

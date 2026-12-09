@@ -149,7 +149,7 @@ const chompBlockValue: {
  * import type { YamlScanner } from "./lexer.ts"
  * import { createScanner } from "./lexer.ts"
  * const scanner: YamlScanner = createScanner("hello")
- * console.log(scanner.scan()) // scalar
+ * console.log(scanner.scan()) // Scalar
  * ```
  *
  * @category type-level
@@ -180,7 +180,7 @@ export interface YamlScanner {
    *
    * const scanner = createScanner("hello")
    * scanner.scan()
-   * console.log(scanner.getToken()) // scalar
+   * console.log(scanner.getToken()) // Scalar
    * ```
    *
    */
@@ -269,7 +269,7 @@ export interface YamlScanner {
    * import { createScanner } from "./lexer.ts"
    *
    * const scanner = createScanner("hello")
-   * console.log(scanner.scan()) // scalar
+   * console.log(scanner.scan()) // Scalar
    * ```
    *
    */
@@ -293,7 +293,7 @@ export interface YamlScanner {
    * scanner.scan()
    * const offset = scanner.getTokenOffset()
    * scanner.setPosition(offset)
-   * console.log(scanner.scan()) // scalar
+   * console.log(scanner.scan()) // Scalar
    * ```
    *
    */
@@ -314,7 +314,7 @@ export interface YamlScanner {
  * import { createScanner } from "./lexer.ts"
  *
  * const scanner = createScanner("hello")
- * console.log(scanner.scan()) // scalar
+ * console.log(scanner.scan()) // Scalar
  * console.log(scanner.getTokenValue()) // hello
  * ```
  *

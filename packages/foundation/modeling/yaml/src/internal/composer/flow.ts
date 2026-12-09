@@ -424,7 +424,46 @@ const isClosersOnly: {
  * @category parsing
  */
 export const composeFlowMap: {
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Compose a flow mapping in a pipe)
+   *
+   * ```ts
+   * import { ParseOptionsInput } from "../options.ts"
+   * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
+   * import { parseCSTAll } from "../cstParser.ts"
+   * import * as O from "effect/Option"
+   * import { createState } from "./state.ts"
+   * import { pipe } from "effect/Function"
+   *
+   * const text = "{answer: 42}"
+   * const cst = O.getOrThrow(O.fromUndefinedOr(parseCSTAll(text)[0]?.children?.find(child => child.type === "FlowMap")))
+   * const state = createState(text, { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
+   * const collection = pipe(cst, composeFlowMap(state, undefined, undefined))
+   * console.log(collection.items.length) // 1
+   * ```
+   */
   (state: ComposerState, meta?: NodeMeta, parentBlockColumn?: number): (cst: CstNode) => YamlMap
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Compose a flow mapping)
+   *
+   * ```ts
+   * import { ParseOptionsInput } from "../options.ts"
+   * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
+   * import { parseCSTAll } from "../cstParser.ts"
+   * import * as O from "effect/Option"
+   * import { createState } from "./state.ts"
+   *
+   * const text = "{answer: 42}"
+   * const cst = O.getOrThrow(O.fromUndefinedOr(parseCSTAll(text)[0]?.children?.find(child => child.type === "FlowMap")))
+   * const state = createState(text, { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
+   * const collection = composeFlowMap(cst, state, undefined, undefined)
+   * console.log(collection.items.length) // 1
+   * ```
+   */
   (cst: CstNode, state: ComposerState, meta?: NodeMeta, parentBlockColumn?: number): YamlMap
 } = dual(
   (args) => P.hasProperty(args[0], "source"),
@@ -771,13 +810,54 @@ const FLATTEN_HANDLERS: Partial<Record<CstNodeType, FlattenHandler>> = {
  * const cst = O.getOrThrow(O.fromUndefinedOr(parseCSTAll(text)[0]?.children?.find(child => child.type === "FlowMap")))
  * const state = createState(text, { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
  * const items = flattenFlowChildren(childrenOf(cst), state)
- * console.log(items.map(item => item.kind).join(",")) // node,value-sep,node
+ * console.log(items.map(item => item.kind).join(",")) // Node,ValueSep,Node
  * ```
  *
  * @category parsing
  */
 export const flattenFlowChildren: {
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Flatten a mapping entry into semantic items in a pipe)
+   *
+   * ```ts
+   * import { ParseOptionsInput } from "../options.ts"
+   * import { childrenOf, hasWidth } from "../cst.ts"
+   * import { composeFlowMap, composeFlowSeq, flattenFlowChildren } from "./flow.ts"
+   * import { parseCSTAll } from "../cstParser.ts"
+   * import * as O from "effect/Option"
+   * import { createState } from "./state.ts"
+   * import { pipe } from "effect/Function"
+   *
+   * const text = "{answer: 42}"
+   * const cst = O.getOrThrow(O.fromUndefinedOr(parseCSTAll(text)[0]?.children?.find(child => child.type === "FlowMap")))
+   * const state = createState(text, { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
+   * const items = pipe(childrenOf(cst), flattenFlowChildren(state))
+   * console.log(items.map(item => item.kind).join(",")) // Node,ValueSep,Node
+   * ```
+   */
   (state: ComposerState): (children: readonly CstNode[]) => SemanticItem[]
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Flatten a mapping entry into semantic items)
+   *
+   * ```ts
+   * import { ParseOptionsInput } from "../options.ts"
+   * import { childrenOf, hasWidth } from "../cst.ts"
+   * import { composeFlowMap, composeFlowSeq, flattenFlowChildren } from "./flow.ts"
+   * import { parseCSTAll } from "../cstParser.ts"
+   * import * as O from "effect/Option"
+   * import { createState } from "./state.ts"
+   *
+   * const text = "{answer: 42}"
+   * const cst = O.getOrThrow(O.fromUndefinedOr(parseCSTAll(text)[0]?.children?.find(child => child.type === "FlowMap")))
+   * const state = createState(text, { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
+   * const items = flattenFlowChildren(childrenOf(cst), state)
+   * console.log(items.map(item => item.kind).join(",")) // Node,ValueSep,Node
+   * ```
+   */
   (children: readonly CstNode[], state: ComposerState): SemanticItem[]
 } = dual(2, (children: readonly CstNode[], state: ComposerState): SemanticItem[] => {
   const scan: FlattenScan = FlattenScan.make({
@@ -824,7 +904,46 @@ export const flattenFlowChildren: {
  * @category parsing
  */
 export const composeFlowSeq: {
+  /**
+   * Data-last: the arguments first, giving a function of the value, for a pipe.
+   *
+   * **Example** (Compose a flow sequence in a pipe)
+   *
+   * ```ts
+   * import { ParseOptionsInput } from "../options.ts"
+   * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
+   * import { parseCSTAll } from "../cstParser.ts"
+   * import * as O from "effect/Option"
+   * import { createState } from "./state.ts"
+   * import { pipe } from "effect/Function"
+   *
+   * const text = "[1, 2]"
+   * const cst = O.getOrThrow(O.fromUndefinedOr(parseCSTAll(text)[0]?.children?.find(child => child.type === "FlowSeq")))
+   * const state = createState(text, { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
+   * const collection = pipe(cst, composeFlowSeq(state, undefined, undefined))
+   * console.log(collection.items.length) // 2
+   * ```
+   */
   (state: ComposerState, meta?: NodeMeta, parentBlockColumn?: number): (cst: CstNode) => YamlSeq
+  /**
+   * Data-first: the value and every argument in one call.
+   *
+   * **Example** (Compose a flow sequence)
+   *
+   * ```ts
+   * import { ParseOptionsInput } from "../options.ts"
+   * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
+   * import { parseCSTAll } from "../cstParser.ts"
+   * import * as O from "effect/Option"
+   * import { createState } from "./state.ts"
+   *
+   * const text = "[1, 2]"
+   * const cst = O.getOrThrow(O.fromUndefinedOr(parseCSTAll(text)[0]?.children?.find(child => child.type === "FlowSeq")))
+   * const state = createState(text, { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
+   * const collection = composeFlowSeq(cst, state, undefined, undefined)
+   * console.log(collection.items.length) // 2
+   * ```
+   */
   (cst: CstNode, state: ComposerState, meta?: NodeMeta, parentBlockColumn?: number): YamlSeq
 } = dual(
   (args) => P.hasProperty(args[0], "source"),
