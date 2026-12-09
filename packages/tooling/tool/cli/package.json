@@ -145,13 +145,13 @@
     "yaml": "^2.9.1"
   },
   "devDependencies": {
-    "@alchemy.run/domain": "2.0.0-beta.88-bd9d55b",
+    "@alchemy.run/domain": "2.0.0-beta.88-62821d8",
     "@beep/test-throw": "workspace:*",
     "@effect/vitest": "catalog:",
     "@types/commonmark": "0.27.10",
     "@types/node": "catalog:",
     "@types/pako": "2.0.4",
-    "alchemy": "2.0.0-beta.88-bd9d55b",
+    "alchemy": "2.0.0-beta.88-62821d8",
     "vitest": "catalog:"
   },
   "beep": {
