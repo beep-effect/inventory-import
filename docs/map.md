@@ -124,7 +124,7 @@ Each law of `bun run beep laws`, what it checks and its reach: what another proj
 | `fast-refresh` | Every file of screens exports components only, so fast refresh keeps its state | offered to the kit |
 | `fn-return` | Every Effect.fn and Effect.fnUntraced generator states Effect.fn.Return<A, E, R>, and no function returns Effect.gen | offered to beep-effect |
 | `format` | Every file is as oxfmt writes it (oxfmt --check); nothing is written | kit |
-| `format-hook` | The edit hook after Edit, Write and MultiEdit: formats the file Claude Code's payload names with its checkout's oxfmt | offered to the kit |
+| `format-hook` | Formats the file Claude Code's payload names with its checkout's oxfmt, for a checkout whose settings still call it; the edit hook is now hook edit, which formats the file and runs the laws | offered to the kit |
 | `hazards` | A hazard is a line // hazard: in a function's body and the Gotchas section of a declaration's doc block | offered to beep-effect |
 | `identity` | Checks that each declaration takes its name from its package composer | offered to beep-effect |
 | `imports` | Every Effect import comes from its module's own path under its one name | offered to beep-effect |
