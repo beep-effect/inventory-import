@@ -224,8 +224,11 @@ export const heldItemRows = Effect.fnUntraced(function* (): Effect.fn.Return<Hel
       const write: Context.Service.Shape<typeof ItemRowStore>["write"] = dual(
         2,
         (writes: ReadonlyArray<ItemRowWrite>, organization: string): Effect.Effect<void, StorageUnavailable> =>
-          Effect.flatMap(Ref.get(open), (through) =>
-            through ? inner.write(writes, organization) : Effect.fail(StorageUnavailable.make({ during: "Write" }))
+          open.pipe(
+            Ref.get,
+            Effect.flatMap((through) =>
+              through ? inner.write(writes, organization) : Effect.fail(StorageUnavailable.make({ during: "Write" }))
+            )
           )
       )
       return ItemRowStore.of({ ...inner, write })
