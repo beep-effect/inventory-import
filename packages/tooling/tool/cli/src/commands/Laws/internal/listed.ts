@@ -12,6 +12,7 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -908,11 +909,35 @@ export const listedFiles = Effect.fn("listed.listedFiles")(function* (
  *
  * @category programs
  */
-export const listedLawOf = Effect.fn("listed.listedLawOf")(function* (law: {
+export const listedLawOf = (law: {
   readonly spec: ListedSpec
   readonly only: ReadonlyArray<string>
+}): Effect.Effect<ReadonlyArray<ListedFinding>, RepoError, Repo> =>
+  listedRun({ spec: law.spec, only: law.only, changed: O.none() })
+
+/**
+ * Runs `law.spec`'s law by file: over the files `law.changed` names (paths from the root, since the commit its ledger is
+ * compared with, a deleted file and both names of a move among them), against main's ledger. Each named file is held
+ * as the run over the whole tree holds it, a number that fell included, and the ledger's lines for the named files
+ * are compared with main's (`ledgerAgainst`); a file not named is not read. It gives the whole run's verdict only
+ * while nothing else it reads changed (its ledger, its source, what lists or routes its files): the caller runs it
+ * whole then (`LawsByFile.rules.ts`).
+ *
+ * @category programs
+ */
+export const listedLawByFile = (law: {
+  readonly spec: ListedSpec
+  readonly changed: ReadonlyArray<string>
+}): Effect.Effect<ReadonlyArray<ListedFinding>, RepoError, Repo> =>
+  listedRun({ spec: law.spec, only: [], changed: O.some(law.changed) })
+
+/** A listed law over the whole tree, the files named on the command line, or the files changed since main. */
+const listedRun = Effect.fn("listed.listedLawOf")(function* (law: {
+  readonly spec: ListedSpec
+  readonly only: ReadonlyArray<string>
+  readonly changed: O.Option<ReadonlyArray<string>>
 }): Effect.fn.Return<ReadonlyArray<ListedFinding>, RepoError, Repo> {
-  const { spec, only } = law
+  const { spec, only, changed } = law
   const repo = yield* Repo
   const refused = (problems: ReadonlyArray<ListedFinding>) =>
     A.prepend<ListedFinding, ListedFinding>(
@@ -930,9 +955,14 @@ export const listedLawOf = Effect.fn("listed.listedLawOf")(function* (law: {
   if (Result.isFailure(ledger)) return refused([ListedFinding.cases.Ledger.make({ said: ledger.failure })])
   const listed = yield* listedFiles(spec)
   if (Result.isFailure(listed)) return refused([ListedFinding.cases.Unlisted.make({ why: listed.failure })])
-  const asked = A.map(only, (file) => repo.relative(repo.resolve(repo.cwd, file), repo.root))
-  const named = A.isReadonlyArrayNonEmpty(asked)
-  const files = named ? A.filter(listed.success, (file) => A.contains(asked, file)) : listed.success
+  const byFile = O.isSome(changed)
+  const asked = O.getOrElse(changed, () =>
+    A.map(only, (file) => repo.relative(repo.resolve(repo.cwd, file), repo.root))
+  )
+  // Named on the command line: what an edit is answered with at once. By file: as the whole run holds each file.
+  const named = !byFile && A.isReadonlyArrayNonEmpty(asked)
+  const isAsked = (file: string) => A.contains(asked, file)
+  const files = named || byFile ? A.filter(listed.success, isAsked) : listed.success
   const found = yield* Effect.forEach(
     files,
     (file) =>
@@ -976,8 +1006,15 @@ export const listedLawOf = Effect.fn("listed.listedLawOf")(function* (law: {
       }),
     { concurrency: 1 }
   )
+  // By file, the ledger's lines for the named files are compared with main's, against every file the law reads.
   const against =
-    named || O.isNone(spec.ledger) ? [] : yield* ledgerAgainst({ path: spec.ledger.value, now: ledger.success, files })
+    named || O.isNone(spec.ledger)
+      ? []
+      : yield* ledgerAgainst({
+          path: spec.ledger.value,
+          now: byFile ? R.filter(ledger.success, (_, file: string) => isAsked(file)) : ledger.success,
+          files: listed.success
+        })
   const problems = A.appendAll(
     A.map(against, (said) => ListedFinding.cases.Ledger.make({ said })),
     A.flatten(found)

@@ -1,0 +1,96 @@
+[
+  {
+    "law": "comment-paths",
+    "from": "#1401 37d0671f1",
+    "to": "#1406 889fb8b31",
+    "changes": 20,
+    "byFile": 9,
+    "redBefore": 0,
+    "differed": [],
+    "differedOnRed": []
+  },
+  {
+    "law": "literal-aliases",
+    "from": "#1401 37d0671f1",
+    "to": "#1406 889fb8b31",
+    "changes": 20,
+    "byFile": 9,
+    "redBefore": 13,
+    "differed": [],
+    "differedOnRed": [
+      "#1397 534d9b4c8",
+      "#1404 d3b21fb70",
+      "#1407 64515dec6",
+      "#1408 8582b50c3",
+      "#1409 7f12dca57",
+      "#1398 66bb925a1",
+      "#1399 534e7f997"
+    ]
+  },
+  {
+    "law": "option-identity",
+    "from": "#1401 37d0671f1",
+    "to": "#1406 889fb8b31",
+    "changes": 20,
+    "byFile": 9,
+    "redBefore": 4,
+    "differed": [],
+    "differedOnRed": ["#1398 66bb925a1", "#1399 534e7f997"]
+  },
+  {
+    "law": "readonly",
+    "from": "#1401 37d0671f1",
+    "to": "#1406 889fb8b31",
+    "changes": 20,
+    "byFile": 9,
+    "redBefore": 13,
+    "differed": [],
+    "differedOnRed": [
+      "#1397 534d9b4c8",
+      "#1404 d3b21fb70",
+      "#1407 64515dec6",
+      "#1408 8582b50c3",
+      "#1409 7f12dca57",
+      "#1398 66bb925a1",
+      "#1399 534e7f997"
+    ]
+  },
+  {
+    "law": "test-asserts",
+    "from": "#1401 37d0671f1",
+    "to": "#1406 889fb8b31",
+    "changes": 20,
+    "byFile": 9,
+    "redBefore": 14,
+    "differed": [],
+    "differedOnRed": [
+      "#1397 534d9b4c8",
+      "#1404 d3b21fb70",
+      "#1407 64515dec6",
+      "#1408 8582b50c3",
+      "#1409 7f12dca57",
+      "#1398 66bb925a1",
+      "#1399 534e7f997"
+    ]
+  },
+  {
+    "law": "test-bodies",
+    "from": "#1401 37d0671f1",
+    "to": "#1406 889fb8b31",
+    "changes": 20,
+    "byFile": 9,
+    "redBefore": 5,
+    "differed": [],
+    "differedOnRed": ["#1398 66bb925a1", "#1399 534e7f997"]
+  },
+  {
+    "law": "unrun-examples",
+    "from": "#1401 37d0671f1",
+    "to": "#1406 889fb8b31",
+    "changes": 20,
+    "byFile": 9,
+    "redBefore": 0,
+    "differed": [],
+    "differedOnRed": []
+  }
+]

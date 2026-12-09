@@ -13,8 +13,10 @@
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../internal/identity.ts"
+import { LawRun } from "./LawsByFile.schema.ts"
 
 /**
  * A law whose ledger is compared with main's
@@ -123,8 +125,8 @@ export declare namespace LawOutcome {
  *
  * **Details**
  *
- * What one law of the run answered, under its own name: whether it passed and how long it took. What it found is
- * what it printed, as it prints alone; the verdict is the line said after it.
+ * What one law of the run answered, under its own name: whether it passed, how long it took, and whether it was run
+ * by file or whole. What it found is what it printed, as it prints alone; the verdict is the line said after it.
  *
  * @category models
  */
@@ -132,10 +134,20 @@ export class LawVerdict extends S.Class<LawVerdict, { readonly brand: unique sym
   {
     law: LedgerLaw.pipe(S.annotateKey({ description: "The law, by the name of its command" })),
     outcome: LawOutcome.pipe(S.annotateKey({ description: "Whether it passed" })),
-    took: S.DurationFromMillis.pipe(S.annotateKey({ description: "How long it took" }))
+    took: S.DurationFromMillis.pipe(S.annotateKey({ description: "How long it took" })),
+    ran: LawRun.pipe(S.annotateKey({ description: "Whether it was run by file or whole, and why" }))
   },
   { description: "One law's verdict in the run" }
-) {}
+) {
+  /** The verdicts of a run, and as the file `--verdicts-to` names holds them: JSON. */
+  static readonly Collection = S.Array(LawVerdict).pipe(
+    withStatics((collection) => ({
+      FromJson: S.fromJsonString(collection).pipe(
+        withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec), encodeEffect: S.encodeEffect(codec) }))
+      )
+    }))
+  )
+}
 
 export declare namespace LawVerdict {
   /**
@@ -147,6 +159,7 @@ export declare namespace LawVerdict {
     readonly law: LedgerLaw.Encoded
     readonly outcome: LawOutcome.Encoded
     readonly took: number
+    readonly ran: LawRun.Encoded
   }
 }
 

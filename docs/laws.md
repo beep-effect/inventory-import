@@ -360,6 +360,24 @@ copied tests included, with no override.
   source and waits for its `transit`, which brings in the libraries the CLI imports. `dual`, the longest, starts first
   beside `promises` and `ledger-laws`. `packages/tooling/tool/cli/test/TurboCache.test.ts` holds each to its inputs
   and its cache.
+- **A ledger law that judges one file at a time checks the changed files against main's ledger**
+  ([check-selection](../goals/check-selection/SPEC.md), step 3c; Benjamin, 2026-12-06,
+  explorations/check-selection/decisions/2026-12-06-a-file-law-checks-changed-files-against-mains-ledger.md): in
+  `ledger-laws:check`, a law on `ByFileLaw` (`packages/tooling/tool/cli/src/commands/Check/LawsByFile.schema.ts`)
+  reads only the files changed since the commit its ledger is compared with (where the branch left main; on a push,
+  `LEDGER_BASE`), holds each as the whole run holds it, a number that fell included, and compares the ledger's lines
+  for those files, a deleted or moved file among them, with main's. It runs whole when the change touches anything
+  else it reads: its ledger, the CLI's code or a workspace the CLI imports, a `package.json`, a `.gitignore`, a kit's
+  `vendor.json` or `bun.lock` (`LawsByFile.rules.ts`), or when no base can be read (no main, a shallow checkout). The
+  verdict line says which, and why. `bun run beep check ledger-laws --mode whole` runs every law whole. Seven laws
+  have the mode (`FileLaw`: the listed laws whose ledger is compared with main's); the other eighteen read across files
+  or have a shape of their own, and run whole. A law joins `ByFileLaw` only after `bun run beep check by-file`
+  ran it both ways on recent merges into main and found no differing verdict; the counts are kept in
+  `packages/tooling/tool/cli/by-file-comparisons.json`, and `packages/tooling/tool/cli/test/LawsByFile.test.ts` holds
+  the list to them. Two are on it, `comment-paths` and `unrun-examples`; the other five (`literal-aliases`,
+  `option-identity`, `readonly`, `test-asserts`, `test-bodies`) differed only on merges where main already failed them
+  whole, and run whole (goals/check-selection/history/2026-12-09-step-3c-laws-by-file.md). While main fails a law, the by-file run passes a change that adds nothing wrong, which the whole
+  run refuses: a whole run (`--mode whole`, as the nightly run of step 1 is to run it) is what finds a red main.
 - **Every runnable thing is a command, and the root keeps its closed list of names** (Benjamin, 2026-11-29 and 2026-12-03,
   explorations/ideal-architecture/decisions/2026-12-03-the-roots-script-list-is-closed-by-a-law.md;
   `scripts:check`, `bun run beep laws scripts`; `docs/standards/commands-only.md`): no script file, no interpreter line
