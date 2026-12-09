@@ -24,3 +24,9 @@ description: How the integration branch was started, how the lanes were merged i
   open issues re-read against the contract the same day: 18 touch a part we wrap, named with their workarounds in the
   pull request body. Not hit, as we use neither the prop, mode nor part: #2131, #2106, #2109, #2091, #1988, #1433,
   #483, #2006, #1186, #1282.
+- 2026-12-09. Benjamin chose by dialog to keep the 357 similar-code verdicts and merge the five real duplicates in a
+  follow-up, and to keep `HoverCardTrigger`'s `variant="text"`, now in the contract. The follow-up, in a pull request
+  of its own after the migration's lands: merge `attachRef` in tour and stepper, `TourArrow` and `PopoverArrow`,
+  `StepperContent` and `TabsPanel`, `StepperPrev` and `StepperNext`, `browserLint` and `screenLint`, and drop their
+  similar-code verdicts
+  ([decision](../../../explorations/ui-sdk-migration/decisions/2026-12-09-the-kits-look-alike-wrappers-keep-their-verdicts-and-five-duplicates-merge-later.md)).

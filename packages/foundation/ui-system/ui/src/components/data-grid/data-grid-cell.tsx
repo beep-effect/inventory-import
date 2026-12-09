@@ -275,6 +275,13 @@ export function DataGridCell<TData extends RowData>({
         return
       }
       event.preventDefault()
+      // Local change: a long-text column with its own display cell mounts its editor already open, and ui-sdk's popover
+      // moves the focus only when it opens from closed, so the text box is handed the focus here, as for a typed key.
+      if (variant === "long-text") {
+        ReactDOM.flushSync(() => cell.startEditing(isPrintable ? { pendingChar: event.key } : undefined))
+        focusPopoverEditor()
+        return
+      }
       cell.startEditing(isPrintable ? { pendingChar: event.key } : undefined)
     }
   }
