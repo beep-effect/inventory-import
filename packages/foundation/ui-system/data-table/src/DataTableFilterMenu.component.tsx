@@ -170,13 +170,10 @@ export const DataTableFilterMenu = ({
   }
 
   function onTriggerKeyDown(event: React.KeyboardEvent<HTMLButtonElement>) {
-    O.match(A.last(filters), {
-      onNone: () => undefined,
-      onSome: (lastFilter) => {
-        if (!getIsRemoveKey(event)) return
-        event.preventDefault()
-        onFilterRemove(lastFilter.key)
-      }
+    if (!getIsRemoveKey(event)) return
+    O.map(A.last(filters), (lastFilter) => {
+      event.preventDefault()
+      onFilterRemove(lastFilter.key)
     })
   }
 
@@ -191,11 +188,7 @@ export const DataTableFilterMenu = ({
           <Button variant="outline" ref={setTrigger} onKeyDown={onTriggerKeyDown} disabled={disabled}>
             <ListFilter className="text-muted-foreground" />
             Filter
-            {hasFilters && (
-              <Badge variant="secondary" size="count">
-                {filters.length}
-              </Badge>
-            )}
+            <FilterCount count={filters.length} />
           </Button>
         </PopoverTrigger>
         <PopoverContent
@@ -207,46 +200,22 @@ export const DataTableFilterMenu = ({
           align={align}
           collisionPadding={16}
         >
-          <div className="flex flex-col gap-1">
-            <h4 id={labelId} className="leading-none font-medium">
-              {hasFilters ? "Filters" : "No filters applied"}
-            </h4>
-            <p id={descriptionId} className={cn("text-sm text-muted-foreground", hasFilters && "sr-only")}>
-              {hasFilters ? "Modify filters to refine your rows." : "Add filters to refine your rows."}
-            </p>
-          </div>
-          {hasFilters && (
-            <SortableContent asChild>
-              <div
-                role="list"
-                className="grid max-h-75 grid-cols-filter-row gap-x-2 gap-y-2 overflow-y-auto p-1 max-md:max-h-filter-list max-md:grid-cols-filter-row-narrow max-md:gap-y-4"
-              >
-                {A.map(filters, (filter, index) => (
-                  <DataTableFilterItem
-                    key={filter.key}
-                    filter={filter}
-                    index={index}
-                    filterItemId={`${id}-filter-${filter.key}`}
-                    joinOperator={joinOperator}
-                    columns={columns}
-                    locale={locale}
-                    onJoinOperatorChange={onJoin}
-                    onFilterUpdate={onChange}
-                    onFilterRemove={onFilterRemove}
-                  />
-                ))}
-              </div>
-            </SortableContent>
-          )}
+          <FilterMenuHeading hasFilters={hasFilters} labelId={labelId} descriptionId={descriptionId} />
+          <FilterMenuRows
+            filters={filters}
+            menuId={id}
+            joinOperator={joinOperator}
+            columns={columns}
+            locale={locale}
+            onJoin={onJoin}
+            onChange={onChange}
+            onFilterRemove={onFilterRemove}
+          />
           <div className="flex w-full items-center gap-2">
             <Button ref={addButtonRef} onClick={onAdd}>
               Add filter
             </Button>
-            {hasFilters && (
-              <Button variant="outline" onClick={onReset}>
-                Reset filters
-              </Button>
-            )}
+            <ResetFilters hasFilters={hasFilters} onReset={onReset} />
           </div>
         </PopoverContent>
       </Popover>
@@ -261,6 +230,101 @@ export const DataTableFilterMenu = ({
         </div>
       </SortableOverlay>
     </Sortable>
+  )
+}
+
+// How many filters the menu holds, on its button; nothing while it holds none.
+function FilterCount({ count }: { readonly count: number }) {
+  if (count === 0) return null
+  return (
+    <Badge variant="secondary" size="count">
+      {count}
+    </Badge>
+  )
+}
+
+// The menu's title and the line under it, for a menu with filters and for one without.
+const headingWords = {
+  filled: { title: "Filters", description: "Modify filters to refine your rows." },
+  empty: { title: "No filters applied", description: "Add filters to refine your rows." }
+} as const
+
+interface FilterMenuHeadingProps {
+  readonly hasFilters: boolean
+  readonly labelId: string
+  readonly descriptionId: string
+}
+
+// With filters, the line under the title is read to a screen reader only.
+function FilterMenuHeading({ hasFilters, labelId, descriptionId }: FilterMenuHeadingProps) {
+  const words = hasFilters ? headingWords.filled : headingWords.empty
+  return (
+    <div className="flex flex-col gap-1">
+      <h4 id={labelId} className="leading-none font-medium">
+        {words.title}
+      </h4>
+      <p id={descriptionId} className={cn("text-sm text-muted-foreground", hasFilters && "sr-only")}>
+        {words.description}
+      </p>
+    </div>
+  )
+}
+
+interface FilterMenuRowsProps {
+  readonly filters: ReadonlyArray<FilterMenuRow>
+  readonly menuId: string
+  readonly joinOperator: Join
+  readonly columns: ReadonlyArray<FilterMenuColumn>
+  readonly locale: LocaleTag
+  readonly onJoin: (join: Join) => void
+  readonly onChange: DataTableFilterMenuProps["onChange"]
+  readonly onFilterRemove: (key: string) => void
+}
+
+// The menu's rows, in the order they are dragged to; nothing while it holds none.
+function FilterMenuRows({
+  filters,
+  menuId,
+  joinOperator,
+  columns,
+  locale,
+  onJoin,
+  onChange,
+  onFilterRemove
+}: FilterMenuRowsProps) {
+  if (A.isReadonlyArrayEmpty(filters)) return null
+  return (
+    <SortableContent asChild>
+      <div
+        role="list"
+        className="grid max-h-75 grid-cols-filter-row gap-x-2 gap-y-2 overflow-y-auto p-1 max-md:max-h-filter-list max-md:grid-cols-filter-row-narrow max-md:gap-y-4"
+      >
+        {A.map(filters, (filter, index) => (
+          <DataTableFilterItem
+            key={filter.key}
+            filter={filter}
+            index={index}
+            filterItemId={`${menuId}-filter-${filter.key}`}
+            joinOperator={joinOperator}
+            columns={columns}
+            locale={locale}
+            onJoinOperatorChange={onJoin}
+            onFilterUpdate={onChange}
+            onFilterRemove={onFilterRemove}
+          />
+        ))}
+      </div>
+    </SortableContent>
+  )
+}
+
+// "Reset filters", shown while the menu holds a filter.
+function ResetFilters({ hasFilters, onReset }: { readonly hasFilters: boolean; readonly onReset: () => void }) {
+  if (!hasFilters) return null
+  return (
+    <Button variant="outline" onClick={onReset}>
+      Reset filters
+    </Button>
   )
 }
 
