@@ -251,8 +251,11 @@ describe("laws waits", () => {
     })
   )
 
-  it("ships with no exception: each is Benjamin's to give", () => {
-    expect(waitsExceptions).toEqual([])
+  it("ships with only the exceptions Benjamin gave: the two files that wait on a real browser", () => {
+    expect(waitsExceptions).toEqual([
+      { path: "packages/tooling/tool/app-map/test/SignInBrowser.slow.test.ts", why: "waits on a real browser" },
+      { path: "packages/tooling/tool/app-map/test/fixtures/WallClock.fixture.ts", why: "waits on a real browser" }
+    ])
   })
 
   describe("the ledger", () => {

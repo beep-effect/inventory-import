@@ -825,6 +825,11 @@ const kindRecords: { readonly [Ending in KindEnding]: Kind } = {
     declares: "the Effects a command of the terminal runs, with the schemas of what they report",
     heldBy: ["tool"],
     importedBy: everyone
+  }),
+  fixture: Kind.make({
+    declares: "a third-party test runner's fixtures, adapted so its tests run behind the tool's own checks",
+    heldBy: ["tool"],
+    importedBy: everyone
   })
 }
 

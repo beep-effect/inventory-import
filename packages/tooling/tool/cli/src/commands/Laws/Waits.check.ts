@@ -80,11 +80,14 @@ export interface WaitsException {
 
 /**
  * The paths that keep their waits on purpose, each Benjamin's decision: the library that reads the real clock there,
- * or why the wait is the point. None is given yet; the places are put to him in goals/test-services, pull request 4.
+ * or why the wait is the point.
  *
  * @category constants
  */
-export const waitsExceptions: ReadonlyArray<WaitsException> = []
+export const waitsExceptions: ReadonlyArray<WaitsException> = [
+  { path: "packages/tooling/tool/app-map/test/SignInBrowser.slow.test.ts", why: "waits on a real browser" },
+  { path: "packages/tooling/tool/app-map/test/fixtures/WallClock.fixture.ts", why: "waits on a real browser" }
+]
 
 /** Whether a path from the root is under an exception. */
 const isExcepted =

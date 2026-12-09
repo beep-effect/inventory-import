@@ -80,6 +80,7 @@ A file's ending says what it is. Each row is one ending: what a file of it decla
 | `.browser.ts` | a browser API, as calls that answer an Option or an Effect | web, client, review, app, library | [`packages/access/web/src/Session/Session.browser.ts`](../packages/access/web/src/Session/Session.browser.ts) | `block-files`, `boundaries`, `runs` |
 | `.check.ts` | one check of the repository: its finding's schema, the Effect that reports and its sentence | tool | [`packages/tooling/tool/cli/src/commands/Docs/Help.check.ts`](../packages/tooling/tool/cli/src/commands/Docs/Help.check.ts) | `block-files`, `boundaries` |
 | `.task.ts` | the Effects a command of the terminal runs, with the schemas of what they report | tool | [`packages/tooling/tool/cli/src/commands/Alchemy/AlchemyCeiling.task.ts`](../packages/tooling/tool/cli/src/commands/Alchemy/AlchemyCeiling.task.ts) | `block-files`, `boundaries` |
+| `.fixture.ts` | a third-party test runner's fixtures, adapted so its tests run behind the tool's own checks | tool | [`packages/tooling/tool/app-map/src/Playwright.fixture.ts`](../packages/tooling/tool/app-map/src/Playwright.fixture.ts) | `block-files`, `boundaries` |
 
 ## Laws
 

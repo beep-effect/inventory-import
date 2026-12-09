@@ -54,6 +54,22 @@ Review read: the eighth review, commit `22e24915e` on the branch `app-mapping-to
    `DebugMode.test.ts` give the setting through a config provider and launch nothing. They failed before the change
    (no such function; a different failure at the launch and at the target) and pass after.
 
+7. **Benjamin's two answers.** He chose both recommendations. The decision files are on the branch
+   `app-mapping-tools/finish`: `explorations/app-mapping-tools/decisions/2026-12-09-three-real-waits-in-the-slow-browser-tests-are-excepted.md`
+   and `explorations/app-mapping-tools/decisions/2026-12-09-the-guarded-playwright-test-is-a-fixture-kind-with-one-override.md`.
+   - The waits law's exception list (`waitsExceptions`) now names `SignInBrowser.slow.test.ts` and the `WallClock`
+     fixture, each "waits on a real browser". The law excepts by file, so these two entries cover the three places.
+     The count ledger cannot take them: it never rises.
+   - The registry of kinds has a `fixture` kind, a third-party test runner's fixtures adapted to run behind a tool's
+     checks. A tool holds it, and its guide names `Playwright.fixture.ts` as the file to copy. `docs/map.md` was
+     regenerated from it.
+   - The shared profile in `tsconfig.base.json` holds one override: `missingPipeableSignature` is off for
+     `Playwright.fixture.ts` alone, with the reason beside it. The effect-projects law's policy pins that one entry,
+     so it refuses any other override.
+   - The goal's SPEC cites the decision on allowed spec names, not the one it superseded.
+   - Checks: the package's type-check is clean. `laws block-files`, `laws waits`, `laws diagnostics` and
+     `docs check` pass.
+
 ## What did not run
 
 - **The pre-push hook.** It runs the whole repository's check, and refused the push after 24 minutes on failures
@@ -65,14 +81,6 @@ Review read: the eighth review, commit `22e24915e` on the branch `app-mapping-to
 
 ## What is left
 
-- **Two type errors** in `Playwright.fixture.ts`: `missingPipeableSignature` on the exported Playwright `test`.
-  Playwright's own overloads have no pipeable form. The only forms that pass are a cast or a per-file override, and
-  the repository forbids both. This is handed back.
-- **The `.fixture.ts` ending.** `laws block-files` refuses it: no registered kind is held by a tool. Either rename
-  the package's `./playwright` export, or add a kind to the registry. Both are design choices, handed back.
-- **Three real waits in the slow tests**: `SignInBrowser.slow.test.ts` (two) and the `WallClock` fixture. They wait
-  on a real Chrome, so a test clock cannot stand in. The waits law has an exception list, which only the owner fills.
-  Handed back.
 - **Main's own law failures** outside the package. `check:changed` reports them in cycles, identity, imports,
   internals, native arrays, opaque structs, props types, provenance, defaults, dual, empty checks, literal aliases,
   component names and block files, all in files this branch does not touch. They were left as they are.

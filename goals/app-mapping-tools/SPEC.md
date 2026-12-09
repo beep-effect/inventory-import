@@ -146,5 +146,5 @@ In [the exploration's decisions](../../explorations/app-mapping-tools/decisions/
 [Firecrawl is set up in the goal](../../explorations/app-mapping-tools/decisions/2026-12-04-firecrawl-is-set-up-in-the-goal.md),
 [the session check waits for the first real session](../../explorations/app-mapping-tools/decisions/2026-12-04-the-session-check-waits-for-the-first-real-session.md)
 [the name](../../explorations/app-mapping-tools/decisions/2026-12-04-the-packet-and-goal-are-named-app-mapping-tools.md)
-[map test checks specs and guards request](../../explorations/app-mapping-tools/decisions/2026-12-05-map-test-checks-specs-and-guards-request.md),
-superseded by [map test specs use an allow-list](../../explorations/app-mapping-tools/decisions/2026-12-05-map-test-specs-use-an-allow-list.md).
+[map test specs use an allow-list](../../explorations/app-mapping-tools/decisions/2026-12-05-map-test-specs-use-an-allow-list.md),
+which superseded "map test checks specs and guards request".

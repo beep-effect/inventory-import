@@ -63,7 +63,15 @@ class EffectPluginPolicy extends S.Opaque<EffectPluginPolicy, { readonly brand: 
     ignoreEffectSuggestionsInTscExitCode: S.Literal(false),
     includeSuggestionsInTsc: S.Literal(true),
     pipeableMinArgCount: S.Literal(2),
-    overrides: S.Tuple([]),
+    // The one override: Playwright Test's `test`, re-exported by the guarded fixture, keeps Playwright's overloads,
+    // which have no pipeable form. Any other override, or any other rule turned off here, fails the decode.
+    overrides: S.Tuple([
+      S.Struct({
+        include: S.Tuple([S.Literal("packages/tooling/tool/app-map/src/Playwright.fixture.ts")]),
+        // literal-case: the Effect language service reads these severity names
+        options: S.Struct({ diagnosticSeverity: S.Struct({ missingPipeableSignature: S.Literal("off") }) })
+      })
+    ]),
     diagnosticSeverity: S.Record(S.String, S.String)
   }).pipe($I.annotate("EffectPluginPolicy", { description: "Shared Effect plugin options required by the repository" }))
 ) {
