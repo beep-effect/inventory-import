@@ -15,8 +15,10 @@ import type { ImportResult } from "@inventory/catalog-contract/Import/values/Imp
 import { ImportStatus } from "@inventory/catalog-contract/Import/values/ImportStatus.value"
 import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
 import type { Snapshot } from "@inventory/client/Model.runtime"
-import { whenShort } from "@inventory/ui/Dates.rules"
+import { when, whenShort } from "@inventory/ui/Dates.rules"
 
+import { importWords } from "../Import/ImportWords.data.ts"
+import { notImportedColumn } from "../Import/ImportWords.rules.ts"
 import { ResultFilter } from "./values/ResultFilter.value.ts"
 
 /**
@@ -103,3 +105,119 @@ export const filterOf = (input: {
  */
 export const shownRows = (input: { readonly result: ImportResult; readonly filter: ResultFilter }) =>
   A.filter(input.result.rows, (row) => ResultFilter.is.All(input.filter) || row.outcome === input.filter)
+
+/**
+ * Whether the reader is offered Take back: the import is not taken back and its stored preview still affects items.
+ *
+ * @category predicates
+ */
+export const takeBackOffered = (input: { readonly view: ImportView; readonly canImport: boolean }): boolean => {
+  const { removable, restorable, confirms } = input.view.takeBack
+  if (!input.canImport || ImportStatus.is.TakenBack(input.view.status)) return false
+  return A.isReadonlyArrayNonEmpty(confirms) && (removable > 0 || restorable > 0)
+}
+
+/**
+ * Whether every item the import created or replaced has been changed since, so it can no longer be taken back.
+ *
+ * @category predicates
+ */
+export const noLongerTakenBack = (view: ImportView): boolean => {
+  const { removable, restorable, changedCount, confirms } = view.takeBack
+  if (ImportStatus.is.TakenBack(view.status) || !A.isReadonlyArrayNonEmpty(confirms)) return false
+  return removable === 0 && restorable === 0 && changedCount > 0
+}
+
+/**
+ * The views a person can pick, each with its words and count. Taken back and Updated show only when they hold rows or
+ * are the one shown.
+ *
+ * @category getters
+ */
+export const resultViews = (input: {
+  readonly result: ImportResult
+  readonly filter: ResultFilter
+}): ReadonlyArray<readonly [ResultFilter, string, number]> => {
+  const { result, filter } = input
+  const takenBack = result.takenBack > 0 || filter === "TakenBack"
+  // Rows that replaced a stored item, as the person chose in the review: shown only when there are any.
+  const updated = result.updated > 0 || filter === "Updated"
+  return [
+    ...(takenBack ? [["TakenBack", importWords.TakenBack, result.takenBack] as const] : []),
+    ["NotImported", importWords.NotImported, result.notImported],
+    ["Created", importWords.Created, result.created],
+    ...(updated ? [["Updated", importWords.Updated, result.updated] as const] : []),
+    ["Already", importWords.Already, result.already],
+    ["All", importWords.all, result.rows.length]
+  ]
+}
+
+const theyWere = (n: number) => (n === 1 ? "it was" : "they were")
+
+/**
+ * What a take-back does now: removes the items the import created and puts back the ones it replaced.
+ *
+ * @category formatting
+ */
+export const undoesSentence = (view: ImportView): string => {
+  const { removable, restorable } = view.takeBack
+  return A.join(
+    [
+      ...(removable === 0 ? [] : [`removes the ${items(removable)} that ${view.fileName} created`]),
+      ...(restorable === 0 ? [] : [`puts back the ${items(restorable)} it replaced as ${theyWere(restorable)} before`])
+    ],
+    " and "
+  )
+}
+
+/**
+ * The muted lines under the header: what a take-back would put back, then each column of the file no field read.
+ *
+ * @category formatting
+ */
+export const omittedSentence = (input: { readonly view: ImportView; readonly result: ImportResult }): string => {
+  const replaced = input.result.updated
+  const putsBack =
+    replaced > 0 && !ImportStatus.is.TakenBack(input.view.status)
+      ? [
+          `A take-back puts back the ${items(replaced)} this import replaced as ${theyWere(replaced)} before, unless changed since.`
+        ]
+      : []
+  return A.join([...putsBack, ...A.map(input.view.unusedColumns, notImportedColumn)], " · ")
+}
+
+const importedLine = (result: ImportResult) => {
+  const { cells, rows } = result.fixed
+  const fixed = cells === 0 ? "" : ` · ${cells} values fixed for you in ${rows} ${rows === 1 ? "row" : "rows"}`
+  return `${result.importedBy} · ${when(result.importedAt)}${fixed}`
+}
+
+/**
+ * The grey line under the title: who took the import back, when and what it did, else who imported it and when.
+ *
+ * @category formatting
+ */
+export const headerLineSentence = (input: { readonly view: ImportView; readonly result: ImportResult }): string =>
+  A.findLast(input.view.history, ImportEvent.guards.TakenBack).pipe(
+    O.filter(() => ImportStatus.is.TakenBack(input.view.status)),
+    O.match({
+      onSome: (event) =>
+        `${event.by} · ${when(event.at)} · removed ${items(event.removed)}${event.restored > 0 ? ` · restored ${event.restored}` : ""}`,
+      onNone: () => importedLine(input.result)
+    })
+  )
+
+/**
+ * The toast after a take-back: the whole take-back's numbers, over every confirm it undid.
+ *
+ * @category formatting
+ */
+export const tookBackSentence = (done: ImportView): string =>
+  A.last(done.history).pipe(
+    O.filter(ImportEvent.guards.TakenBack),
+    O.match({
+      onSome: (event) =>
+        `Took back ${items(event.removed)} from ${done.fileName}${event.restored === 0 ? "" : `, restored ${event.restored}`}${event.kept === 0 ? "" : `, kept ${event.kept}`}`,
+      onNone: () => `${done.fileName} has nothing left to take back`
+    })
+  )
