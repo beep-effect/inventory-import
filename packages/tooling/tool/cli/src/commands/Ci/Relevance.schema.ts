@@ -539,6 +539,7 @@ export class RelevanceTotals extends S.Opaque<RelevanceTotals, { readonly brand:
     share: S.OptionFromNullOr(S.Finite.check(S.isBetween({ minimum: 0, maximum: 1 }))).pipe(
       S.annotateKey({ description: "Irrelevant over billed; null when nothing was billed" })
     ),
+    cancelledMinutes: minutes("Of the billed minutes, those inside cancelled runs"),
     wholeTree: minutes("Minutes in tasks listed as reading the whole tree, counted as reached"),
     planningMinutes: minutes("The planning job's minutes, counted nowhere else"),
     causes: Causes
@@ -559,6 +560,7 @@ export declare namespace RelevanceTotals {
     readonly billedMinutes: number
     readonly irrelevantMinutes: number
     readonly share: number | null
+    readonly cancelledMinutes: number
     readonly wholeTree: number
     readonly planningMinutes: number
     readonly causes: Causes.Encoded

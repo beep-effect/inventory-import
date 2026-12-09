@@ -645,6 +645,7 @@ export const relevanceReportOf = (input: {
       billedMinutes: billed,
       irrelevantMinutes: irrelevant,
       share: billed === 0 ? O.none() : O.some(Num.clamp(irrelevant / billed, { minimum: 0, maximum: 1 })),
+      cancelledMinutes: Num.sumAll(A.map(events, (event) => event.cancelledMinutes)),
       wholeTree: Num.sumAll(A.map(events, (event) => event.wholeTree)),
       planningMinutes: Num.sumAll(A.map(events, (event) => event.planningMinutes)),
       causes: addCauses(A.map(events, (event) => event.causes))
@@ -765,7 +766,7 @@ export const relevanceLines = (report: RelevanceReport): ReadonlyArray<string> =
     "Irrelevant minutes by cause",
     ...alignedRows(A.map(causes, ([name, value]) => [name, minutesCell(value)])),
     "",
-    `Billed: ${groupedCount(totals.billedMinutes)} min; irrelevant: ${minutesCell(totals.irrelevantMinutes)} min, ${percentCell(totals.share)} against the ${irrelevantLine * 100}% line (${againstLine({ value: totals.share, line: irrelevantLine })}). Whole tree: ${minutesCell(totals.wholeTree)} min. Planning job: ${groupedCount(totals.planningMinutes)} min, not counted.`,
+    `Billed: ${groupedCount(totals.billedMinutes)} min, ${groupedCount(totals.cancelledMinutes)} of them in cancelled runs; irrelevant: ${minutesCell(totals.irrelevantMinutes)} min, ${percentCell(totals.share)} against the ${irrelevantLine * 100}% line (${againstLine({ value: totals.share, line: irrelevantLine })}). Whole tree: ${minutesCell(totals.wholeTree)} min. Planning job: ${groupedCount(totals.planningMinutes)} min, not counted.`,
     `Documents-only changes: ${groupedCount(report.documents.pulls)}; billed minutes from the first push to main at the median ${O.match(report.documents.p50, { onNone: () => "-", onSome: minutesCell })} and p90 ${O.match(report.documents.p90, { onNone: () => "-", onSome: minutesCell })}, against the ${documentsLine}-minute line at the median (${againstLine({ value: report.documents.p50, line: documentsLine })}).`
   ]
 }

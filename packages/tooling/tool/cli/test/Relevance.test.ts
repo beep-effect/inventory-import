@@ -452,6 +452,7 @@ describe("a pull request's relevance and the window's totals", () => {
     expect(report.totals.causes.jobNotReached).toBe(12)
     expect(report.totals.causes.noCacheResult).toBe(2)
     expect(report.totals.planningMinutes).toBe(1)
+    expect(report.totals.cancelledMinutes).toBe(22)
     expect(report.documents.pulls).toBe(1)
     expect(report.documents.p50).toStrictEqual(O.some(27))
     const lines = relevanceLines(report)
