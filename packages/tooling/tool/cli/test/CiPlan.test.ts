@@ -331,8 +331,9 @@ describe("the first stage of a plan", () => {
   it("leaves out a law partition the plan does not allocate, and holds no other partition", () => {
     const whole = planFor({ event: "merge_group", change: changeOf(["docs/ci.md"]), table: partitions })
     const plan = CiPlan.make({
-      ...whole,
-      allocated: A.filter(whole.allocated, (entry) => entry.partition !== "laws-scratch")
+      event: whole.event,
+      allocated: A.filter(whole.allocated, (entry) => entry.partition !== "laws-scratch"),
+      leftOut: whole.leftOut
     })
     expect(firstStage({ plan, table: partitions, shard: "Root" })).toEqual(["laws-ledgers", "laws-heavy", "laws-root"])
   })
