@@ -95,7 +95,13 @@ const readMethods = ["GET", "HEAD"]
 
 // A read, or a socket's upgrade, refused only because its host is not the target's: a page's fonts, a dev tool's
 // script, a dev server's fallback socket. A write, and any refusal on the target's own hosts, still counts.
-const offTarget = (refused: CaptureRefusal, hosts: ReadonlyArray<string>): boolean => {
+const offTarget = ({
+  refused,
+  hosts
+}: {
+  readonly refused: CaptureRefusal
+  readonly hosts: ReadonlyArray<string>
+}): boolean => {
   const parsed = URL.parse(refused.url)
   if (parsed === null || A.contains(hosts, parsed.host)) return false
   if (A.contains(upgradeKeys, refused.key)) return true
@@ -105,7 +111,7 @@ const offTarget = (refused: CaptureRefusal, hosts: ReadonlyArray<string>): boole
 // Whether a refusal of this kind, repeated, ends the session: an ignored socket, the closing sign-in browser and an
 // off-target read or upgrade are logged, never counted.
 const endsSession = (input: { readonly refused: CaptureRefusal; readonly hosts: ReadonlyArray<string> }): boolean =>
-  !A.contains([ignoredSocket, signInClosed], input.refused.key) && !offTarget(input.refused, input.hosts)
+  !A.contains([ignoredSocket, signInClosed], input.refused.key) && !offTarget(input)
 
 /** Keep request bodies, credentials and raw URLs out of the refusal receipt: each refusal is a hash of its label, reason,
  * origin and path. A third identical refusal ends the run, unless it is a read or a socket's upgrade refused only

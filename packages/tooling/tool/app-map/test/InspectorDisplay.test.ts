@@ -29,7 +29,7 @@ const desktop = {
   WAYLAND_DISPLAY: "wayland-0",
   DISPLAY: ":0",
   XDG_SESSION_TYPE: "wayland",
-  HOME: "/home/person"
+  HOME: "/srv/person"
 }
 
 // The machine: the desktop's Xwayland on :0, the agent display service's Xvfb on :97, a desktop Xorg on :50.
@@ -55,7 +55,7 @@ it.effect(
   "opens the inspector on the proven hidden display by default, on X11 with no Wayland display",
   Effect.fnUntraced(function* (): Effect.fn.Return<void> {
     const env = yield* inspector({ onScreen: false, hiddenDisplay: O.some(":97") })
-    expect(env).toEqual({ DISPLAY: ":97", XDG_SESSION_TYPE: "x11", HOME: "/home/person" })
+    expect(env).toEqual({ DISPLAY: ":97", XDG_SESSION_TYPE: "x11", HOME: "/srv/person" })
   })
 )
 
@@ -97,7 +97,7 @@ it.effect(
       Scope.provide(scope)
     )
     // Only the three display variables move: WAYLAND_DISPLAY is gone, not the text "undefined".
-    expect(env).toEqual({ DISPLAY: ":97", XDG_SESSION_TYPE: "x11", HOME: "/home/person", PATH: "/usr/bin" })
+    expect(env).toEqual({ DISPLAY: ":97", XDG_SESSION_TYPE: "x11", HOME: "/srv/person", PATH: "/usr/bin" })
     expect("WAYLAND_DISPLAY" in env).toBe(false)
     yield* Scope.close(scope, Exit.void)
     expect(env).toEqual({ ...desktop, PATH: "/usr/bin" })
@@ -124,9 +124,9 @@ it.effect(
       "refused: " + notHiddenDisplay({ value: ":97", reason: "it is this session's own display (DISPLAY is :97)" })
     )
     expect(displays.browser).toEqual({
-      env: { XDG_SESSION_TYPE: "wayland", HOME: "/home/person", DISPLAY: ":97" },
+      env: { XDG_SESSION_TYPE: "wayland", HOME: "/srv/person", DISPLAY: ":97" },
       args: ["--ozone-platform=x11"]
     })
-    expect(displays.inspector).toEqual({ DISPLAY: ":97", XDG_SESSION_TYPE: "x11", HOME: "/home/person" })
+    expect(displays.inspector).toEqual({ DISPLAY: ":97", XDG_SESSION_TYPE: "x11", HOME: "/srv/person" })
   })
 )

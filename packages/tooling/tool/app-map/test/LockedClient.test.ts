@@ -16,7 +16,8 @@ const standIn = () => {
   const connection = {
     _createRemoteObject: () => undefined,
     onmessage: () => undefined,
-    _objects: new Map<string, object>()
+    // The connection's own objects, as Playwright's map hands them out: none yet.
+    _objects: { values: (): ReadonlyArray<object> => [] }
   }
   return {
     _connection: connection,

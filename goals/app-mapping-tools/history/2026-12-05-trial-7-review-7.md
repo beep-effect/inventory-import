@@ -25,7 +25,7 @@ yield* launchDisplay({
   headless: false,
   onScreen: false,
   hiddenDisplay: O.some(":0"),
-  env: { WAYLAND_DISPLAY: "wayland-0", DISPLAY: ":0", XAUTHORITY: "/home/person/.Xauthority", HOME: "/home/person" }
+  env: { WAYLAND_DISPLAY: "wayland-0", DISPLAY: ":0", XAUTHORITY: "<home>/.Xauthority", HOME: "<home>" }
 })
 ```
 

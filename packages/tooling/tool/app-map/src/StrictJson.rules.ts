@@ -21,7 +21,7 @@ interface Scan {
 }
 
 // The index of the quote that closes the string opening at `start`, past each escaped character.
-const stringEnd = (text: string, start: number): number => {
+const stringEnd = ({ text, start }: { readonly text: string; readonly start: number }): number => {
   let end = start + 1
   while (end < text.length && text[end] !== '"') end += text[end] === "\\" ? 2 : 1
   return end
@@ -29,7 +29,7 @@ const stringEnd = (text: string, start: number): number => {
 
 // Adds a key's text to the innermost object's keys: false when no object is open, the key does not decode, or the
 // object already has it.
-const addKey = (scan: Scan, quoted: string): boolean => {
+const addKey = ({ scan, quoted }: { readonly scan: Scan; readonly quoted: string }): boolean => {
   const keys = O.flatten(A.last(scan.open))
   const key = decodeKey(quoted)
   if (O.isNone(keys) || O.isNone(key) || MutableHashSet.has(keys.value, key.value)) return false
@@ -78,9 +78,9 @@ export const hasDuplicateKeys = (text: string): boolean => {
       index += 1
       continue
     }
-    const end = stringEnd(text, index)
+    const end = stringEnd({ text, start: index })
     if (scan.expectKey) {
-      if (!addKey(scan, Str.slice(index, end + 1)(text))) return true
+      if (!addKey({ scan, quoted: Str.slice(index, end + 1)(text) })) return true
       scan = { open: scan.open, expectKey: false }
     }
     index = end + 1

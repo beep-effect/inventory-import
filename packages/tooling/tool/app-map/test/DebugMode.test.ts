@@ -33,13 +33,15 @@ const said = <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<string, ne
     })
   )
 
-const refusedWith = (value: string, name = "PWDEBUG") =>
+// The refusal of a debug variable, by its name, set to a value.
+const refusedAs = (name: string) => (value: string) =>
   name +
   ' is set to "' +
   value +
   '": Playwright would open its inspector on your screen, or its console API in the page, past the mapping guard. Unset ' +
   name +
   " and run again."
+const refusedWith = refusedAs("PWDEBUG")
 
 it.effect(
   "refuses PWDEBUG set to open the inspector, or the console API",
@@ -71,11 +73,11 @@ it.effect(
       { concurrency: 1 }
     )
     expect(runs).toEqual([
-      refusedWith("1", "npm_config_pwdebug"),
-      refusedWith("console", "npm_package_config_pwdebug"),
+      refusedAs("npm_config_pwdebug")("1"),
+      refusedAs("npm_package_config_pwdebug")("console"),
       "went on",
-      refusedWith("1", "npm_package_config_pwdebug"),
-      refusedWith("1", "npm_config_pwdebug"),
+      refusedAs("npm_package_config_pwdebug")("1"),
+      refusedAs("npm_config_pwdebug")("1"),
       refusedWith(" 0"),
       refusedWith(" "),
       refusedWith("false ")

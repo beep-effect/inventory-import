@@ -27,7 +27,7 @@ import { Target } from "../src/Target.schema.ts"
 import { withVerifiedSession } from "../src/VerifiedSession.task.ts"
 
 // The person's own session, as a terminal on their desktop passes it to the capture tool.
-const desktop = { WAYLAND_DISPLAY: "wayland-0", DISPLAY: ":0", HOME: "/home/person" }
+const desktop = { WAYLAND_DISPLAY: "wayland-0", DISPLAY: ":0", HOME: "/srv/person" }
 
 const xvfb = (display: string) =>
   DisplayOwner.cases.Running.make({
@@ -100,7 +100,7 @@ it.effect(
       hiddenDisplay: O.some(":97"),
       env: desktop
     }).pipe(Effect.provideService(DisplayServer, machine))
-    expect(launch.env).toEqual({ DISPLAY: ":97", HOME: "/home/person" })
+    expect(launch.env).toEqual({ DISPLAY: ":97", HOME: "/srv/person" })
     expect(launch.args).toEqual(["--ozone-platform=x11"])
   })
 )
@@ -113,7 +113,7 @@ it.effect(
         const launch = yield* launchDisplay({ headless: true, onScreen, hiddenDisplay, env: desktop }).pipe(
           Effect.provideService(DisplayServer, machine)
         )
-        expect(launch.env).toEqual({ HOME: "/home/person" })
+        expect(launch.env).toEqual({ HOME: "/srv/person" })
         expect(launch.args).toEqual(["--ozone-platform=headless"])
       }
   })
@@ -156,7 +156,7 @@ it.effect(
         notHiddenDisplay({ value: ":42", reason: "it is this session's own display (DISPLAY is " + own + ")" })
       )
     }
-    const elsewhere = yield* headed({ hiddenDisplay: ":42", env: { HOME: "/home/person" } })
+    const elsewhere = yield* headed({ hiddenDisplay: ":42", env: { HOME: "/srv/person" } })
     expect(elsewhere).toBe("launched on :42")
   })
 )
@@ -259,7 +259,7 @@ layer(NodeServices.layer)("the display server read from lock files and the proce
         hiddenDisplay: O.some(":97"),
         env: desktop
       }).pipe(Effect.provideServiceEffect(DisplayServer, DisplayServer.makeFrom(paths)))
-      expect(launched.env).toEqual({ DISPLAY: ":97", HOME: "/home/person" })
+      expect(launched.env).toEqual({ DISPLAY: ":97", HOME: "/srv/person" })
     }, Effect.scoped)
   )
 

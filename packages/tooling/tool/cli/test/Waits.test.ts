@@ -374,7 +374,7 @@ describe("laws waits", () => {
 layer(realCheckout)("the excepted files", (it) => {
   it.effect(
     "finds exactly the three excepted places: two in the slow sign-in test, one in the wall clock fixture",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const repo = yield* Repo
       const counts = yield* Effect.forEach(
         exceptedWaitSources,

@@ -512,30 +512,31 @@ describe("request policy", () => {
 
 // The own app's calls as the preview target names them: what each one does on the server, not its route, decides
 // whether a browser that is not recording may send it.
-const ownApp = Target.make({
-  ...target,
-  rules: [
-    ...target.rules,
-    {
-      address: Target.address.cases.Http.make({ method: "POST", route: "/api/auth/sign-in/email" }),
-      action: Target.action.cases.Call.make({ effect: "SignIn" }),
-      fields: ["body.email", "body.password"],
-      idFields: []
-    },
-    {
-      address: Target.address.cases.Http.make({ method: "POST", route: "/api/model/catalog/member/" }),
-      action: Target.action.cases.Call.make({ effect: "Read" }),
-      fields: ["body._tag", "body.id", "body.tag", "body.payload.input.importId"],
-      idFields: []
-    },
-    {
-      address: Target.address.cases.Http.make({ method: "POST", route: "/api/v1/imports/uploads" }),
-      action: Target.action.cases.Call.make({ effect: "Write" }),
-      fields: ["body.key", "body.chunkCount"],
-      idFields: []
-    }
-  ]
-})
+const ownApp = Target.make(
+  Struct.assign(target, {
+    rules: [
+      ...target.rules,
+      {
+        address: Target.address.cases.Http.make({ method: "POST", route: "/api/auth/sign-in/email" }),
+        action: Target.action.cases.Call.make({ effect: "SignIn" }),
+        fields: ["body.email", "body.password"],
+        idFields: []
+      },
+      {
+        address: Target.address.cases.Http.make({ method: "POST", route: "/api/model/catalog/member/" }),
+        action: Target.action.cases.Call.make({ effect: "Read" }),
+        fields: ["body._tag", "body.id", "body.tag", "body.payload.input.importId"],
+        idFields: []
+      },
+      {
+        address: Target.address.cases.Http.make({ method: "POST", route: "/api/v1/imports/uploads" }),
+        action: Target.action.cases.Call.make({ effect: "Write" }),
+        fields: ["body.key", "body.chunkCount"],
+        idFields: []
+      }
+    ]
+  })
+)
 const held = (changes: Partial<GuardRequest>) =>
   reasonOf(run({ policy: ownApp, list: RecordList.make({ target: ownApp.id, entries: [] }), changes }))
 // Frames of the model's RPC transport, written as the JSON text the page sends.

@@ -22,6 +22,7 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import type * as HttpServerError from "effect/http/HttpServerError"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
@@ -130,29 +131,30 @@ layer(NodeServices.layer, { excludeTestServices: true })("the sign-in browser", 
         Effect.mapError(() => "The preview target did not decode")
       )
       // The own app's rules as the preview target lists them, on this fixture's host.
-      const target = Target.make({
-        ...ownApp,
-        hosts: [host],
-        apiHost: host,
-        pace: { requestsPerMinute: 600, actionIntervalMs: 50 },
-        capture: {
-          recordHosts: [host],
-          denyRoutes: [],
-          denyDialogs: [],
-          maskFields: [],
-          session: {
-            startUrl: origin + "/",
-            landingUrl: origin + "/",
-            signedInSelector: "text=" + signedInText,
-            landingSurface: "The fixture's landing text"
+      const target = Target.make(
+        Struct.assign(ownApp, {
+          hosts: A.make(host),
+          apiHost: host,
+          pace: { requestsPerMinute: 600, actionIntervalMs: 50 },
+          capture: {
+            recordHosts: [host],
+            denyRoutes: [],
+            denyDialogs: [],
+            maskFields: [],
+            session: {
+              startUrl: origin + "/",
+              landingUrl: origin + "/",
+              signedInSelector: "text=" + signedInText,
+              landingSurface: "The fixture's landing text"
+            }
+          },
+          folders: {
+            raw: paths.join(directory, "raw"),
+            lock: paths.join(directory, "lock"),
+            map: paths.join(directory, "map")
           }
-        },
-        folders: {
-          raw: paths.join(directory, "raw"),
-          lock: paths.join(directory, "lock"),
-          map: paths.join(directory, "map")
-        }
-      })
+        })
+      )
       const captured = yield* Effect.result(
         captureSession({
           target,

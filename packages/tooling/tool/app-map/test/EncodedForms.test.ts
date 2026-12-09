@@ -6,7 +6,6 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
-import * as Exit from "effect/Exit"
 import * as S from "effect/Schema"
 
 import { FailReason } from "../src/BrowserGuard.schema.ts"
@@ -40,8 +39,10 @@ describe("an encoded form", () => {
     "refuses a finding at line 0",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const finding: SpecFinding.Encoded = { file: "specs/a.spec.ts", line: 0, construct: "a call to fetch" }
-      const refused = yield* roundTrip(SpecFinding)(finding).pipe(Effect.exit)
-      expect(Exit.isFailure(refused)).toBe(true)
+      const refused = yield* roundTrip(SpecFinding)(finding).pipe(
+        Effect.match({ onFailure: (error) => error._tag, onSuccess: () => "round-tripped" })
+      )
+      expect(refused).toBe("SchemaError")
     })
   )
 })

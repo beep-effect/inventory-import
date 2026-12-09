@@ -8,6 +8,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
@@ -59,13 +60,19 @@ describe("the registry of kinds", () => {
       "packages/tooling/tool/app-map/test/fixtures/Browser.fixture.ts",
       "scratchpad/experiments/data-table/test/table/Table.fixture.ts"
     ]
-    expect(O.map(registeredKind(inSource), (kind) => kind.sourceOnly)).toEqual(O.some(true))
+    assertSome(
+      O.map(registeredKind(inSource), (kind) => kind.sourceOnly),
+      true
+    )
     expect(place({ file: inSource, layer: "tool", ui: false })).toEqual(Placement.cases.Held.make({}))
-    expect(A.map(elsewhere, registeredKind)).toEqual(A.map(elsewhere, () => O.none()))
+    for (const file of elsewhere) assertNone(registeredKind(file))
     expect(A.map(elsewhere, (file) => place({ file, layer: "tool", ui: false }))).toEqual(
       A.map(elsewhere, () => Placement.cases.Unknown.make({ ending: "fixture" }))
     )
-    expect(O.isSome(registeredKind("packages/x/test/Item.view.ts"))).toBe(true)
+    assertSome(
+      O.map(registeredKind("packages/x/test/Item.view.ts"), (kind) => kind.sourceOnly),
+      false
+    )
   })
 
   it("leaves a package's internal files alone, and holds a library's file named for its module", () => {
