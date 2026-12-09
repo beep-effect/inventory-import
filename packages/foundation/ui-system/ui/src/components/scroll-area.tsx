@@ -1,43 +1,61 @@
+import {
+  ScrollArea as ScrollAreaPart,
+  ScrollAreaContent as ScrollAreaContentPart,
+  ScrollAreaCorner as ScrollAreaCornerPart,
+  ScrollAreaScrollbar as ScrollAreaScrollbarPart,
+  ScrollAreaThumb as ScrollAreaThumbPart,
+  ScrollAreaViewport as ScrollAreaViewportPart
+} from "@ui-sdk/react/scroll-area"
 import { cn } from "cn"
-import { ScrollArea as ScrollAreaPrimitive } from "radix-ui"
 
-function ScrollArea({ className, children, ...props }: React.ComponentProps<typeof ScrollAreaPrimitive.Root>) {
-  return (
-    <ScrollAreaPrimitive.Root data-slot="scroll-area" className={cn("relative", className)} {...props}>
-      <ScrollAreaPrimitive.Viewport
-        data-slot="scroll-area-viewport"
-        className="size-full rounded-[inherit] transition-[color,box-shadow] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-1"
-      >
-        {children}
-      </ScrollAreaPrimitive.Viewport>
-      <ScrollBar />
-      <ScrollAreaPrimitive.Corner />
-    </ScrollAreaPrimitive.Root>
-  )
-}
+// ui-sdk's Scroll Area: the browser scrolls the viewport, and each scrollbar shows under `data-visible` (by `type`,
+// "hover" by default). Children go inside the content part, never beside the scrollbars. A mounted horizontal
+// scrollbar lets the content grow as wide as it needs instead of wrapping, so `scrollbars` chooses which are mounted.
 
-function ScrollBar({
+function ScrollAreaScrollbar({
   className,
   orientation = "vertical",
   ...props
-}: React.ComponentProps<typeof ScrollAreaPrimitive.ScrollAreaScrollbar>) {
+}: Omit<React.ComponentProps<typeof ScrollAreaScrollbarPart>, "className" | "children"> & {
+  readonly className?: string
+}) {
   return (
-    <ScrollAreaPrimitive.ScrollAreaScrollbar
-      data-slot="scroll-area-scrollbar"
+    <ScrollAreaScrollbarPart
       orientation={orientation}
       className={cn(
-        "flex touch-none p-px transition-colors select-none",
+        "flex touch-none p-px opacity-0 transition-[opacity,color] select-none data-visible:opacity-100 motion-reduce:transition-none",
         orientation === "vertical" && "h-full w-2.5 border-l border-l-transparent",
         orientation === "horizontal" && "h-2.5 flex-col border-t border-t-transparent",
         className
       )}
       {...props}
     >
-      <ScrollAreaPrimitive.ScrollAreaThumb
-        data-slot="scroll-area-thumb"
-        className="relative flex-1 rounded-full bg-border"
-      />
-    </ScrollAreaPrimitive.ScrollAreaScrollbar>
+      <ScrollAreaThumbPart className="relative flex-1 rounded-full bg-border" />
+    </ScrollAreaScrollbarPart>
+  )
+}
+
+function ScrollArea({
+  className,
+  children,
+  scrollbars = "vertical",
+  scrollbarClassName = "",
+  ...props
+}: Omit<React.ComponentProps<typeof ScrollAreaPart>, "className" | "children"> & {
+  readonly className?: string
+  readonly children?: React.ReactNode
+  readonly scrollbars?: "vertical" | "horizontal" | "both"
+  readonly scrollbarClassName?: string
+}) {
+  return (
+    <ScrollAreaPart className={cn("relative", className)} {...props}>
+      <ScrollAreaViewportPart className="size-full rounded-[inherit] transition-[color,box-shadow] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-1">
+        <ScrollAreaContentPart>{children}</ScrollAreaContentPart>
+      </ScrollAreaViewportPart>
+      {scrollbars !== "horizontal" && <ScrollAreaScrollbar orientation="vertical" className={scrollbarClassName} />}
+      {scrollbars !== "vertical" && <ScrollAreaScrollbar orientation="horizontal" className={scrollbarClassName} />}
+      {scrollbars === "both" && <ScrollAreaCornerPart />}
+    </ScrollAreaPart>
   )
 }
 
@@ -53,5 +71,5 @@ export {
    *
    * @category constructors
    */
-  ScrollBar
+  ScrollAreaScrollbar
 }

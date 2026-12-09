@@ -1,3 +1,4 @@
+import type { ButtonActionDetails } from "@ui-sdk/react/button"
 import { Button as ButtonPart } from "@ui-sdk/react/button"
 import type { VariantProps } from "class-variance-authority"
 import { cva } from "class-variance-authority"
@@ -49,18 +50,31 @@ const buttonVariants = cva(
   }
 )
 
-type ButtonProps = Omit<React.ComponentProps<typeof ButtonPart>, "className" | "disabled"> &
+// `type` and `disabled` take an explicit `undefined` (callers forward optional props under
+// `exactOptionalPropertyTypes`), and `onClick` takes ui-sdk's details as optional, so a wrapper may call it with the
+// event alone. The event's element is `HTMLElement`, since `render` may make the button a link.
+type ButtonProps = Omit<React.ComponentProps<typeof ButtonPart>, "className" | "disabled" | "type" | "onClick"> &
   VariantProps<typeof buttonVariants> & {
     readonly className?: string
     readonly disabled?: boolean | undefined
+    readonly type?: "button" | "reset" | "submit" | undefined
+    readonly onClick?: (event: React.MouseEvent<HTMLElement>, details?: ButtonActionDetails) => unknown
   }
 
 // ui-sdk's Button: a native `button`, or the element `render` gives (a link), that stays pending while a returned
 // Promise runs. `data-slot="button"` is the part's own; `data-variant` and `data-size` are ours.
-function Button({ className, variant = "default", size = "default", disabled = false, ...props }: ButtonProps) {
+function Button({
+  className,
+  variant = "default",
+  size = "default",
+  disabled = false,
+  type,
+  ...props
+}: ButtonProps) {
   return (
     <ButtonPart
       disabled={disabled}
+      type={type ?? "button"}
       data-variant={variant}
       data-size={size}
       className={cn(buttonVariants({ variant, size, className }))}
