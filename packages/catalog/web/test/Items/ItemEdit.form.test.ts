@@ -35,6 +35,7 @@ import {
   activeAndDiscontinued,
   boxesOf,
   costUnread,
+  countryTooLong,
   descriptionTooLong,
   itemEditForm,
   keepChangedBoxes,
@@ -159,7 +160,7 @@ describe("the item form against the recorded reader verdicts", () => {
             },
             onSuccess: (edited) =>
               ItemEdit.encodeEffect(ItemEdit.make(Struct.assign(edited, { revision }))).pipe(
-                Effect.map((wire) => ["edit", wire])
+                Effect.map((wire) => ["edit", Struct.omit(wire, ["countryOfOrigin"])])
               )
           })
         }),
@@ -237,7 +238,7 @@ describe("a stored item's boxes against formOf", () => {
         items,
         Effect.fnUntraced(function* (item): Effect.fn.Return<unknown, S.SchemaError> {
           const boxes = yield* boxesOf(item)
-          return A.sort(R.toEntries(boxes), byField)
+          return A.sort(R.toEntries(Struct.omit(boxes, ["countryOfOrigin"])), byField)
         }),
         { concurrency: 1 }
       )
@@ -258,6 +259,39 @@ describe("a stored item's boxes against formOf", () => {
         }),
         { concurrency: 1, discard: true }
       )
+    })
+  )
+})
+
+describe("the country of origin box", () => {
+  it.effect(
+    "reads a typed country trimmed, an empty box as none, and refuses one over 100 characters",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | Problems> {
+      const typed = yield* Effect.fromResult(itemEditForm.read({ ...good, countryOfOrigin: "  Germany " }))
+      const wire = yield* ItemEdit.encodeEffect(ItemEdit.make(Struct.assign(typed, { revision })))
+      expect(wire.countryOfOrigin).toBe("Germany")
+      const empty = yield* Effect.fromResult(itemEditForm.read({ ...good, countryOfOrigin: "  " }))
+      expect((yield* ItemEdit.encodeEffect(ItemEdit.make(Struct.assign(empty, { revision })))).countryOfOrigin).toBe(
+        null
+      )
+      const refused = Result.match(itemEditForm.read({ ...good, countryOfOrigin: Str.repeat(101)("c") }), {
+        onFailure: (said) => said.fields,
+        onSuccess: () => ({})
+      })
+      expect(refused).toEqual({ countryOfOrigin: countryTooLong(101) })
+      expect(countryTooLong(101)).toBe("Country of origin is 101 characters long. It can hold 100: shorten it.")
+    })
+  )
+
+  it.effect(
+    "opens on a stored item's country, or empty for none, and reads back into the same value",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | Problems> {
+      expect((yield* boxesOf(stored)).countryOfOrigin).toBe("")
+      const made = StoredItem.make(Struct.assign(stored, { countryOfOrigin: O.some("Viet Nam") }))
+      const boxes = yield* boxesOf(made)
+      expect(boxes.countryOfOrigin).toBe("Viet Nam")
+      const edited = yield* Effect.fromResult(itemEditForm.read(boxes))
+      expect(edited.countryOfOrigin).toEqual(O.some("Viet Nam"))
     })
   )
 })

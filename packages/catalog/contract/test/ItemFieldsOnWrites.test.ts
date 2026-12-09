@@ -31,7 +31,8 @@ const edit: ItemEdit.Encoded = {
   reorderPoint: null,
   stocking: Stocking.cases.Active.make({}),
   lotTracked: false,
-  firstReceivedOn: null
+  firstReceivedOn: null,
+  countryOfOrigin: null
 }
 
 const vendor = (options: { readonly vendorName: string; readonly isPreferred: boolean }): Vendor.Encoded => ({

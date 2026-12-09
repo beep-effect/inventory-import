@@ -30,6 +30,7 @@ export const itemSelection = {
   discontinuedOn: item.discontinuedOn,
   dimensions: item.dimensions,
   vendors: item.vendors,
+  countryOfOrigin: item.countryOfOrigin,
   createdAt: item.createdAt,
   createdBy: item.createdBy,
   revision: item.revision

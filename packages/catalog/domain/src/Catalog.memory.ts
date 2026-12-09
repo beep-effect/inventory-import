@@ -520,6 +520,7 @@ export const ItemStoreMemory: Layer.Layer<ItemStore, never, CatalogMemoryRef> = 
             stocking: change.stocking,
             lotTracked: change.lotTracked,
             firstReceivedOn: change.firstReceivedOn,
+            countryOfOrigin: change.countryOfOrigin,
             revision: stored.revision + 1
           })
           return [

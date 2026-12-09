@@ -109,6 +109,7 @@ erDiagram
     TEXT discontinuedOn
     TEXT dimensions "JSON text"
     TEXT vendors "JSON text"
+    TEXT countryOfOrigin "plain text, only an edit writes it"
     TEXT importId FK
     TEXT batchId FK
     INTEGER sourceRow

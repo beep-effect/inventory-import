@@ -12,6 +12,7 @@
  * @packageDocumentation
  */
 
+import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
@@ -20,6 +21,7 @@ import { nullAsNone } from "@beep/schema/Wire"
 
 import { $I } from "../internal/identity.ts"
 import { Category } from "../values/Category.value.ts"
+import { CountryOfOrigin } from "./values/CountryOfOrigin.value.ts"
 import { ItemFields } from "./values/ItemFields.value.ts"
 import { Stocking } from "./values/Stocking.value.ts"
 import { Uom } from "./values/Uom.value.ts"
@@ -38,9 +40,9 @@ export const maxDescriptionLength = 32_767
  *
  * What a person sends to change one item by hand: the plain values it should have afterwards, and the revision they
  * saw. The SKU is not among them (it is the item's identity), nor are tags, dimensions and vendors, which only an
- * import writes. An edit made on an older revision is refused instead of overwriting a change the person did not see.
- * What an item cannot be is refused by this schema, as a 400 that names the field: a name of only spaces, a day that
- * is not on the calendar, and (through `Stocking`) discontinued and active at once.
+ * import writes. The country of origin is the other way round: only an edit writes it. An edit made on an older
+ * revision is refused instead of overwriting a change the person did not see. What an item cannot be is refused by
+ * this schema, as a 400 that names the field: a name of only spaces, a day that is not on the calendar, and (through `Stocking`) discontinued and active at once.
  *
  * @category models
  */
@@ -82,7 +84,14 @@ export class ItemEdit extends S.Opaque<ItemEdit, { readonly brand: unique symbol
     }),
     firstReceivedOn: ItemFields.fields.firstReceivedOn.annotateKey({
       messageMissingKey: "Give the first received date, or null for none."
-    })
+    }),
+    countryOfOrigin: CountryOfOrigin.pipe(
+      nullAsNone({
+        description: "Where the item was made, as plain text up to 100 characters; null for none",
+        messageMissingKey: "Give the country of origin, or null for none."
+      }),
+      S.withConstructorDefault(Effect.succeedNone)
+    )
   }).pipe(
     $I.annotate("ItemEdit", {
       description: "The plain values one item should have after an edit, and the revision it was made on"
@@ -117,5 +126,6 @@ export declare namespace ItemEdit {
     readonly stocking: Stocking.Encoded
     readonly lotTracked: boolean
     readonly firstReceivedOn: string | null
+    readonly countryOfOrigin: CountryOfOrigin.Encoded | null
   }
 }

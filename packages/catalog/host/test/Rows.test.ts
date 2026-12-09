@@ -16,6 +16,7 @@ import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
@@ -43,6 +44,8 @@ const stored: ItemRow.Encoded = {
   discontinuedOn: null,
   dimensions: '{"length":69,"width":27.3,"height":45.4,"unit":"cm"}',
   vendors: "[]",
+  // The column came after the capture: the row as every item stored before it reads, with no country of origin.
+  countryOfOrigin: null,
   createdAt: "2026-11-19T05:06:15.445Z",
   createdBy: "Dana Whitfield",
   revision: 2
@@ -69,6 +72,7 @@ const read = ItemRow.make({
   discontinuedOn: O.none(),
   dimensions,
   vendors: [],
+  countryOfOrigin: O.none(),
   createdAt: DateTime.makeUnsafe("2026-11-19T05:06:15.445Z"),
   createdBy: "Dana Whitfield",
   revision: 2
@@ -103,6 +107,15 @@ describe("an item row", () => {
     })
   )
 
+  it.effect(
+    "reads no country of origin from a row without one, and the text of a row with one",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      assertNone(storedItem(yield* ItemRow.decodeEffect(stored)).countryOfOrigin)
+      const made = yield* ItemRow.decodeEffect({ ...stored, countryOfOrigin: "Germany" })
+      assertSome(storedItem(made).countryOfOrigin, "Germany")
+    })
+  )
+
   it.effect("reads the captured row into exactly the value it holds", () =>
     Effect.map(ItemRow.decodeEffect(stored), (row) =>
       assertTrue(ItemRow.equivalence(row, read), "the captured row reads as the value written out above")
@@ -131,6 +144,7 @@ describe("an item row", () => {
     { refused: "lot tracking of 2", row: { ...stored, lotTracked: 2 } },
     { refused: "tags that are not JSON", row: { ...stored, tags: "rohs" } },
     { refused: "dimensions that are not JSON", row: { ...stored, dimensions: "69 x 27.3 x 45.4 cm" } },
-    { refused: "vendors that are not a JSON list", row: { ...stored, vendors: '{"vendorName":"Acme"}' } }
+    { refused: "vendors that are not a JSON list", row: { ...stored, vendors: '{"vendorName":"Acme"}' } },
+    { refused: "a country of origin of 101 characters", row: { ...stored, countryOfOrigin: Str.repeat(101)("x") } }
   ])("refuses a row with $refused", ({ row }) => ItemRow.decodeUnknownEffect(row).pipe(Effect.flip))
 })

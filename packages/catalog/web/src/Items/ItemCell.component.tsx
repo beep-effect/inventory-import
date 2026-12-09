@@ -261,6 +261,22 @@ export const ItemCellDimensions = ({ row }: ItemCellDimensionsProps) =>
     onNone: () => <NotSet />,
     onSome: (size) => <span className="tabular-nums">{dimensionsText(size)}</span>
   })
+/**
+ * The inventory row supplying the country of origin cell.
+ *
+ * @category models
+ */
+export type ItemCellCountryOfOriginProps = ItemCellRow
+/**
+ * Show where the item was made, or mark it as unset.
+ *
+ * @category constructors
+ */
+export const ItemCellCountryOfOrigin = ({ row }: ItemCellCountryOfOriginProps) =>
+  O.match(row.original.countryOfOrigin, {
+    onNone: () => <NotSet />,
+    onSome: (country) => <span>{country}</span>
+  })
 // How many, and the preferred one by name; every vendor with its cost and lead time is in the editor.
 /**
  * The inventory row supplying the vendors cell.

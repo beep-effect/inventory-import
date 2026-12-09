@@ -26,6 +26,7 @@ import type { DataTableFeatures } from "@inventory/ui/components/data-table/data
 import {
   ItemCellActive,
   ItemCellAdded,
+  ItemCellCountryOfOrigin,
   ItemCellCategory,
   ItemCellDimensions,
   ItemCellDiscontinued,
@@ -195,6 +196,12 @@ export const itemsCatalog = (facets: O.Option<ItemFacets>): ColumnCatalog => [
   }),
   catalogColumn("dimensions", "Dimensions", "Text", { sortable: false, hideable: true, filterable: false, values: [] }),
   catalogColumn("vendors", "Vendors", "Text", { sortable: false, hideable: true, filterable: false, values: [] }),
+  catalogColumn("countryOfOrigin", "Country of origin", "Text", {
+    sortable: false,
+    hideable: true,
+    filterable: false,
+    values: []
+  }),
   catalogColumn("createdAt", "Added", "Text", { sortable: true, hideable: true, filterable: false, values: [] })
 ]
 /** A number of a range filter's ends, from the lowest and highest value there is. */
@@ -325,6 +332,13 @@ export const buildColumns = (canImport: boolean) => {
       cell: ItemCellVendors,
       meta: { label: labels.vendors },
       size: widths.vendors[0]
+    }),
+    col.accessor("countryOfOrigin", {
+      id: "countryOfOrigin",
+      header: labels.countryOfOrigin,
+      cell: ItemCellCountryOfOrigin,
+      meta: { label: labels.countryOfOrigin },
+      size: widths.countryOfOrigin[0]
     }),
     col.accessor("createdAt", {
       id: "createdAt",

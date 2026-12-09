@@ -1,5 +1,6 @@
 /**
- * The wire contract for an item edit requires a current revision and a description field, even when it is null.
+ * The wire contract for an item edit requires a current revision, a description field and a country of origin field,
+ * even when they are null.
  *
  * @packageDocumentation
  */
@@ -10,6 +11,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as SchemaIssue from "effect/SchemaIssue"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
@@ -25,7 +27,8 @@ const withoutDescription: Omit<ItemEdit.Encoded, "description"> = {
   reorderPoint: null,
   stocking: Stocking.cases.Active.make({}),
   lotTracked: false,
-  firstReceivedOn: null
+  firstReceivedOn: null,
+  countryOfOrigin: null
 }
 
 const wire: ItemEdit.Encoded = { ...withoutDescription, description: null }
@@ -45,10 +48,23 @@ describe("the item edit request", () => {
     })
   )
 
+  it.effect(
+    "accepts a null country of origin as none, and one of up to 100 characters as written",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, SchemaIssue.Issue> {
+      assertNone((yield* decoding.decodeUnknownEffect(wire)).countryOfOrigin)
+      const made = yield* decoding.decodeUnknownEffect({ ...wire, countryOfOrigin: "Germany" })
+      assertSome(made.countryOfOrigin, "Germany")
+      const longest = Str.repeat(100)("c")
+      assertSome((yield* decoding.decodeUnknownEffect({ ...wire, countryOfOrigin: longest })).countryOfOrigin, longest)
+    })
+  )
+
   for (const [name, input, field] of [
     ["revision 0", { ...wire, revision: 0 }, "revision"],
     ["a 32,768-character description", { ...wire, description: `${atLimit}x` }, "description"],
-    ["an omitted description", withoutDescription, "description"]
+    ["an omitted description", withoutDescription, "description"],
+    ["a 101-character country of origin", { ...wire, countryOfOrigin: Str.repeat(101)("c") }, "countryOfOrigin"],
+    ["an omitted country of origin", Struct.omit(wire, ["countryOfOrigin"]), "countryOfOrigin"]
   ] as const) {
     it.effect(
       `refuses ${name} at ${field}`,

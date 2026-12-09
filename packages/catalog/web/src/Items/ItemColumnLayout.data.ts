@@ -30,6 +30,7 @@ export const widths = {
   discontinuedOn: [124, O.some(4)],
   dimensions: [176, O.some(2)],
   vendors: [232, O.some(9)],
+  countryOfOrigin: [144, O.some(10)],
   createdAt: [180, O.some(1)]
 } as const satisfies Record<string, readonly [number, O.Option<number>]>
 /**
@@ -85,6 +86,7 @@ export const labels: Record<ColumnId, string> = {
   discontinuedOn: "Discontinued",
   dimensions: "Dimensions",
   vendors: "Vendors",
+  countryOfOrigin: "Country of origin",
   createdAt: "Added"
 }
 
