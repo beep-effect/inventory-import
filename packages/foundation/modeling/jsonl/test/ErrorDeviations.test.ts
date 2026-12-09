@@ -60,10 +60,12 @@ describe("D23: UnknownEvent.known and InvalidData.event are required, as upstrea
   })
 
   it("UnknownEvent decoding requires known", () => {
-    const decode = S.decodeUnknownResult(UnknownEvent)
-    const encoded = S.encodeResult(UnknownEvent)(UnknownEvent.make({ line: slice, event: "ghost", known: [] }))
-    Result.flatMap(encoded, (whole) => decode(Struct.omit(whole, ["known"]))).pipe(Result.isFailure, assertTrue)
-    const decoded = Result.flatMap(encoded, decode)
+    const encoded = UnknownEvent.encodeResult(UnknownEvent.make({ line: slice, event: "ghost", known: [] }))
+    Result.flatMap(encoded, (whole) => UnknownEvent.decodeUnknownResult(Struct.omit(whole, ["known"]))).pipe(
+      Result.isFailure,
+      assertTrue
+    )
+    const decoded = Result.flatMap(encoded, UnknownEvent.decodeUnknownResult)
     decoded.pipe(Result.isSuccess, assertTrue)
     assertSuccess(decoded.pipe(Result.map((error) => error.known)), [])
   })
@@ -72,21 +74,28 @@ describe("D23: UnknownEvent.known and InvalidData.event are required, as upstrea
     "UnknownEvent decoding requires known for every line and event",
     [LineSlice, S.String],
     ([line, event]) => {
-      const decode = S.decodeUnknownResult(UnknownEvent)
-      const encoded = S.encodeResult(UnknownEvent)(UnknownEvent.make({ line, event, known: [event] }))
-      Result.flatMap(encoded, (whole) => decode(Struct.omit(whole, ["known"]))).pipe(Result.isFailure, assertTrue)
-      assertSuccess(Result.flatMap(encoded, decode).pipe(Result.map((error) => error.known)), [event])
+      const encoded = UnknownEvent.encodeResult(UnknownEvent.make({ line, event, known: [event] }))
+      Result.flatMap(encoded, (whole) => UnknownEvent.decodeUnknownResult(Struct.omit(whole, ["known"]))).pipe(
+        Result.isFailure,
+        assertTrue
+      )
+      assertSuccess(
+        Result.flatMap(encoded, UnknownEvent.decodeUnknownResult).pipe(Result.map((error) => error.known)),
+        [event]
+      )
     },
     { arbitrary: fcRuns(100) }
   )
 
   it("InvalidData decoding requires event", () => {
-    const decode = S.decodeUnknownResult(InvalidData)
-    const encoded = S.encodeResult(InvalidData)(
+    const encoded = InvalidData.encodeResult(
       InvalidData.make({ line: slice, event: O.none(), error: decodedSchemaError })
     )
-    Result.flatMap(encoded, (whole) => decode(Struct.omit(whole, ["event"]))).pipe(Result.isFailure, assertTrue)
-    const decoded = Result.flatMap(encoded, decode)
+    Result.flatMap(encoded, (whole) => InvalidData.decodeUnknownResult(Struct.omit(whole, ["event"]))).pipe(
+      Result.isFailure,
+      assertTrue
+    )
+    const decoded = Result.flatMap(encoded, InvalidData.decodeUnknownResult)
     decoded.pipe(Result.isSuccess, assertTrue)
     assertSuccess(decoded.pipe(Result.map((error) => error.event)), O.none())
   })

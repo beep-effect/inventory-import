@@ -156,6 +156,8 @@ export class JsoncCanonicalizeError extends S.TaggedError<JsoncCanonicalizeError
   override get message(): string {
     return `Canonical JSON serialization failed: ${this.code} at "${this.path}" — ${this.detail}`
   }
+
+  static readonly is = S.is(this)
 }
 export declare namespace JsoncCanonicalizeError {
   /**

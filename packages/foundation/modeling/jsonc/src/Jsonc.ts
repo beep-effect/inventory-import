@@ -30,6 +30,7 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 import type { TextDecodeTo } from "@beep/utils/Schema"
 import { makeTextDecodeTo } from "@beep/utils/Schema"
 import * as Text from "@beep/utils/Text"
@@ -228,6 +229,8 @@ export class JsoncParseError extends S.TaggedError<JsoncParseError, { readonly b
     )
     return `JSONC parse failed with ${count} error${count === 1 ? "" : "s"}: ${summary}`
   }
+
+  static readonly is = S.is(this)
 }
 export declare namespace JsoncParseError {
   /**
@@ -965,7 +968,7 @@ export abstract class Jsonc {
     // The engine refuses a bigint, primitive or boxed, the moment the replacer returns one, so after a failure the
     // value returned last is the one to test; popping the ancestors in place keeps each visit to the cycle scan.
     let lastReplacerResultForBigIntCheck: unknown
-    const openAncestorsPoppedInPlace: Array<object> = []
+    const openAncestorsPoppedInPlace = A.empty<object>()
     const noteRoot = (current: unknown): void => {
       if (!awaitingRootAfterToJson) {
         return
@@ -987,18 +990,20 @@ export abstract class Jsonc {
       }
       openAncestorsPoppedInPlace.push(current)
     })
-    const codec = S.fromJsonString(S.Unknown, {
-      space,
-      replacer: function (this: unknown, _key: string, current: unknown): unknown {
-        noteRoot(current)
-        lastReplacerResultForBigIntCheck = current
-        if (P.isObjectKeyword(current)) {
-          popToHolderFlagCycleThenOpen(this, current)
+    // The replacer closes over this call's own state, so the JSON codec is built for the call and used at once.
+    return S.encodeResult(
+      S.fromJsonString(S.Unknown, {
+        space,
+        replacer: function (this: unknown, _key: string, current: unknown): unknown {
+          noteRoot(current)
+          lastReplacerResultForBigIntCheck = current
+          if (P.isObjectKeyword(current)) {
+            popToHolderFlagCycleThenOpen(this, current)
+          }
+          return current
         }
-        return current
-      }
-    })
-    return S.encodeResult(codec)(value).pipe(
+      })
+    )(value).pipe(
       Result.mapError((error) =>
         JsoncStringifyError.make({
           code: isBigIntByInternalSlotWithoutRunningValueCode(lastReplacerResultForBigIntCheck)
@@ -1287,7 +1292,12 @@ export abstract class Jsonc {
    * Result.getOrThrow(S.decodeResult(Jsonc.JsoncFromString)('{ "k": 42 // c\n}')) // => { k: 42 }
    * ```
    */
-  static readonly JsoncFromString: S.Codec<unknown, string> = Jsonc.fromString()
+  static readonly JsoncFromString = Jsonc.fromString().pipe(
+    withStatics((schema) => ({
+      decodeEffect: S.decodeEffect(schema),
+      encodeUnknownEffect: S.encodeUnknownEffect(schema)
+    }))
+  )
 
   /**
    * Compose {@link Jsonc.fromString} with a target schema, yielding a codec

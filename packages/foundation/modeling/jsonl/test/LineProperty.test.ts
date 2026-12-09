@@ -11,6 +11,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { Line } from "@beep/jsonl/Line"
+import { UnknownValue } from "@beep/schema/Wire"
 
 import { fcRuns } from "./support/fcRuns.ts"
 
@@ -19,11 +20,8 @@ const encoder = new TextEncoder()
 const decoder = new TextDecoder()
 const byteLength = (text: string): number => encoder.encode(text).length
 const lossyUtf8RoundTrip = (text: string): string => decoder.decode(encoder.encode(text))
-const UnknownJson = S.fromJsonString(S.Unknown)
-const decodeJson = S.decodeResult(UnknownJson)
-const encodeJson = S.encodeResult(UnknownJson)
-const parseJson = (text: string): unknown => Result.getOrThrow(decodeJson(text))
-const stringifyJson = (value: unknown): string => Result.getOrThrow(encodeJson(value))
+const parseJson = (text: string): unknown => Result.getOrThrow(UnknownValue.FromJson.decodeUnknownResult(text))
+const stringifyJson = (value: unknown): string => Result.getOrThrow(UnknownValue.FromJson.encodeResult(value))
 
 // literal-case: JSON texts and line endings the reader is fed
 const naiveSplitterBreakingPayload = S.Literals([

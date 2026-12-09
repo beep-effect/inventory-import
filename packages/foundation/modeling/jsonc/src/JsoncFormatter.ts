@@ -179,7 +179,7 @@ const leadingIndentLevel: {
 })
 
 interface FormatRun {
-  readonly edits: Array<JsoncEdit>
+  readonly edits: () => ReadonlyArray<JsoncEdit>
   readonly eol: string
   readonly formatTextStart: number
   readonly hasError: MutableRef.MutableRef<boolean>
@@ -191,6 +191,7 @@ interface FormatRun {
   readonly ranged: boolean
   readonly rangeEnd: number
   readonly rangeStart: number
+  readonly record: (edit: JsoncEdit) => void
   readonly scanner: Scanner
   readonly text: string
 }
@@ -205,6 +206,8 @@ const makeRun: {
     ? lineSpan(text, rangeStart, rangeEnd)
     : ([0, text.length] as const)
   const formatText = Str.substring(formatTextStart, formatTextEnd)(text)
+  // One list per format call, filled in place: copying it on each edit would make formatting quadratic.
+  const edits: Array<JsoncEdit> = []
   return {
     text,
     ranged: O.isSome(range),
@@ -216,7 +219,8 @@ const makeRun: {
     indentUnit: options.insertSpaces ? Str.repeat(options.tabSize)(" ") : "\t",
     options,
     scanner: createScanner(formatText, false),
-    edits: [],
+    edits: () => edits,
+    record: (edit) => accumulation.append(edits, edit),
     hasError: MutableRef.make(false),
     lineBreaks: MutableRef.make(0),
     indentLevel: MutableRef.make(0)
@@ -258,7 +262,7 @@ const addEdit: {
   (run: FormatRun, content: string, start: number, end: number): void
 } = dual(4, (run: FormatRun, content: string, start: number, end: number): void => {
   if (!MutableRef.get(run.hasError) && inRange(run, start, end) && Str.substring(start, end)(run.text) !== content) {
-    accumulation.append(run.edits, JsoncEdit.make({ offset: start, length: end - start, content }))
+    run.record(JsoncEdit.make({ offset: start, length: end - start, content }))
   }
 })
 
@@ -355,98 +359,31 @@ const finalGap = (run: FormatRun): string => {
   return run.options.insertFinalNewline ? run.eol : ""
 }
 
+/** The gap after a token once the comments on its own line are skipped: where it ends and the token after it. */
+interface CommentRun {
+  readonly end: number
+  readonly second: SyntaxKind
+  readonly needsLineBreak: boolean
+  readonly contentChosenSoFar: string
+}
+
 const sameLineComments: {
-  (firstEnd: number): (run: FormatRun) => {
-    readonly end: number
-    second:
-      | "OpenBrace"
-      | "CloseBrace"
-      | "OpenBracket"
-      | "CloseBracket"
-      | "Comma"
-      | "Colon"
-      | "Null"
-      | "True"
-      | "False"
-      | "String"
-      | "Number"
-      | "LineComment"
-      | "BlockComment"
-      | "LineBreak"
-      | "Trivia"
-      | "Unknown"
-      | "EOF"
-    readonly needsLineBreak: boolean
-    readonly contentChosenSoFar: string
+  (firstEnd: number): (run: FormatRun) => CommentRun
+  (run: FormatRun, firstEnd: number): CommentRun
+} = dual(2, (run: FormatRun, firstEnd: number): CommentRun => {
+  let end = firstEnd
+  let second = scanNext(run)
+  let needsLineBreak = false
+  let contentChosenSoFar = ""
+  while (MutableRef.get(run.lineBreaks) === 0 && isComment(second)) {
+    addEdit(run, " ", end, tokenStart(run))
+    end = tokenEnd(run)
+    needsLineBreak = SyntaxKind.is.LineComment(second)
+    contentChosenSoFar = needsLineBreak ? newLinesAndIndent(run) : ""
+    second = scanNext(run)
   }
-  (
-    run: FormatRun,
-    firstEnd: number
-  ): {
-    readonly end: number
-    second:
-      | "OpenBrace"
-      | "CloseBrace"
-      | "OpenBracket"
-      | "CloseBracket"
-      | "Comma"
-      | "Colon"
-      | "Null"
-      | "True"
-      | "False"
-      | "String"
-      | "Number"
-      | "LineComment"
-      | "BlockComment"
-      | "LineBreak"
-      | "Trivia"
-      | "Unknown"
-      | "EOF"
-    readonly needsLineBreak: boolean
-    readonly contentChosenSoFar: string
-  }
-} = dual(
-  2,
-  (
-    run: FormatRun,
-    firstEnd: number
-  ): {
-    readonly end: number
-    second:
-      | "OpenBrace"
-      | "CloseBrace"
-      | "OpenBracket"
-      | "CloseBracket"
-      | "Comma"
-      | "Colon"
-      | "Null"
-      | "True"
-      | "False"
-      | "String"
-      | "Number"
-      | "LineComment"
-      | "BlockComment"
-      | "LineBreak"
-      | "Trivia"
-      | "Unknown"
-      | "EOF"
-    readonly needsLineBreak: boolean
-    readonly contentChosenSoFar: string
-  } => {
-    let end = firstEnd
-    let second = scanNext(run)
-    let needsLineBreak = false
-    let contentChosenSoFar = ""
-    while (MutableRef.get(run.lineBreaks) === 0 && isComment(second)) {
-      addEdit(run, " ", end, tokenStart(run))
-      end = tokenEnd(run)
-      needsLineBreak = SyntaxKind.is.LineComment(second)
-      contentChosenSoFar = needsLineBreak ? newLinesAndIndent(run) : ""
-      second = scanNext(run)
-    }
-    return { end, second, needsLineBreak, contentChosenSoFar }
-  }
-)
+  return { end, second, needsLineBreak, contentChosenSoFar }
+})
 
 const formatGapAfterTokenReturningNext: {
   (first: SyntaxKind): (run: FormatRun) => SyntaxKind
@@ -474,5 +411,5 @@ const formatImpl: {
   while (!SyntaxKind.is.EOF(token)) {
     token = formatGapAfterTokenReturningNext(run, token)
   }
-  return run.edits
+  return run.edits()
 })

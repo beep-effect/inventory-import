@@ -36,7 +36,7 @@ import type {
   UnknownEvent,
   UnserializableData
 } from "@beep/jsonl/JsonlError"
-import { InvalidSlice, JournalResync, JournalResyncReason, JsonlError } from "@beep/jsonl/JsonlError"
+import { InvalidSlice, JournalResync, JsonlError } from "@beep/jsonl/JsonlError"
 import type { LineSlice } from "@beep/jsonl/LineSlice"
 
 import { externalAppend, labelledLine, line, memory, open, openWith, path } from "./fixtures.ts"
@@ -256,15 +256,14 @@ it.effect(
       untyped.changes(slice).pipe(Stream.as(undefined)),
       untyped.projection(0, identity, slice).pipe(Stream.as(undefined))
     ]) {
-      const argument = S.is(InvalidSlice)
       const pipe1 = yield* reading.pipe(Stream.runCollect, Effect.flip)
-      assertTrue(argument(pipe1))
+      assertTrue(InvalidSlice.is(pipe1))
     }
   })
 )
 
 it.effect(
-  "D26: a resync and a stopped watcher log WARN lines, the resync with its error",
+  "D26: a resync and a stopped watcher log WARN lines, the resync without its error",
   Effect.fnUntraced(function* (): Effect.fn.Return<
     void,
     | PlatformError.PlatformError
@@ -299,16 +298,7 @@ it.effect(
     }).pipe(Effect.withLogger(capture))
     assert.deepStrictEqual(logged, [
       ["Warn", "Journal watcher stopped after immediate completions", undefined],
-      [
-        "Warn",
-        "Journal source requires resynchronization",
-        JournalResync.make({
-          path,
-          reason: JournalResyncReason.Enum.Truncated,
-          expected: byteLength(history),
-          actual: byteLength(line(1))
-        })
-      ]
+      ["Warn", "Journal source requires resynchronization", undefined]
     ])
   })
 )

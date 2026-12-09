@@ -3,7 +3,6 @@
  * @packageDocumentation
  */
 
-
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
@@ -174,6 +173,9 @@ export class UnknownEvent extends S.TaggedError<UnknownEvent, { readonly brand: 
    * @category formatting
    */
   override readonly message = `unknown JSONL event ${quote(this.event)} at byte offset ${this.line.offset}`
+
+  static readonly decodeUnknownResult = S.decodeUnknownResult(this)
+  static readonly encodeResult = S.encodeResult(this)
 }
 export declare namespace UnknownEvent {
   /**
@@ -281,6 +283,10 @@ export class InvalidData extends S.TaggedError<InvalidData, { readonly brand: un
    * @category formatting
    */
   override readonly message = `invalid JSONL ${O.match(this.event, { onNone: () => "envelope", onSome: (event) => `payload for event ${quote(event)}` })} at byte offset ${this.line.offset}: ${this.error.message}`
+
+  static readonly decodeUnknownResult = S.decodeUnknownResult(this)
+  static readonly encodeResult = S.encodeResult(this)
+  static readonly is = S.is(this)
 }
 export declare namespace InvalidData {
   /**
@@ -809,6 +815,8 @@ export class InvalidSlice extends S.TaggedError<InvalidSlice, { readonly brand: 
    * @category formatting
    */
   override readonly message = "invalid journal selection"
+
+  static readonly is = S.is(this)
 }
 export declare namespace InvalidSlice {
   /**
@@ -951,6 +959,8 @@ export class InvalidUtf8 extends S.TaggedError<InvalidUtf8, { readonly brand: un
    * @category formatting
    */
   override readonly message = `invalid UTF-8 in journal ${this.path} at decoded range starting at physical byte ${this.offset}`
+
+  static readonly is = S.is(this)
 }
 export declare namespace InvalidUtf8 {
   /**

@@ -10,6 +10,7 @@ import * as Str from "effect/String"
 import { MalformedLine } from "@beep/jsonl/JsonlError"
 import { Line, ParsedLine } from "@beep/jsonl/Line"
 import { LineSlice } from "@beep/jsonl/LineSlice"
+import { UnknownValue } from "@beep/schema/Wire"
 
 import { fcRuns } from "./support/fcRuns.ts"
 
@@ -17,7 +18,6 @@ const minimum100RunsRaisedByEnvironment = { arbitrary: fcRuns(100) }
 const encoder = new TextEncoder()
 const decoder = new TextDecoder()
 const first = (text: string) => O.getOrThrow(A.head(Line.split(text)))
-const json = S.decodeResult(S.fromJsonString(S.Unknown))
 const textArb = Arbitrary.schema(
   S.Array(S.Int.check(S.isBetween({ minimum: 0, maximum: 0xffff }))).check(S.isMaxLength(150))
 ).pipe(Arbitrary.map((units) => String.fromCharCode(...units)))
@@ -39,9 +39,7 @@ const brokenText = S.Literals(["{", "bad", " ", ""])
 const lineEnding = S.Literals(["\n", "\r\n"])
 const journal = Arbitrary.schema(
   S.Tuple([
-    S.Array(S.Tuple([S.Union([payload, brokenText]), lineEnding])).check(
-      S.isMaxLength(12)
-    ),
+    S.Array(S.Tuple([S.Union([payload, brokenText]), lineEnding])).check(S.isMaxLength(12)),
     // literal-case: JSON texts and line endings the reader is fed
     S.Literals(["", "{", "4"])
   ])
@@ -247,7 +245,7 @@ describe("Line properties", () => {
     ([prefix, text]) => {
       assertSome(
         O.map(Line.lastValid(`${prefix}\n${text}\n`), (row) => row.value),
-        Result.getOrThrow(json(text))
+        Result.getOrThrow(UnknownValue.FromJson.decodeUnknownResult(text))
       )
     },
     minimum100RunsRaisedByEnvironment
@@ -262,7 +260,7 @@ describe("Line properties", () => {
       const previous = O.getOrThrow(A.get(rows, rows.length - 2))
       assertSome(
         O.map(Line.lastValid(text), (row) => row.value),
-        Result.getOrThrow(json(previous))
+        Result.getOrThrow(UnknownValue.FromJson.decodeUnknownResult(previous))
       )
     },
     minimum100RunsRaisedByEnvironment

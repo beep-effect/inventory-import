@@ -17,6 +17,7 @@ import type * as SchemaIssue from "effect/SchemaIssue"
 import * as Str from "effect/String"
 import * as Tuple from "effect/Tuple"
 
+import { UnknownValue } from "@beep/schema/Wire"
 import * as O from "@beep/utils/Option"
 
 import type { MalformedLine } from "./JsonlError.schema.ts"
@@ -169,7 +170,6 @@ const encodeScope = S.encodeUnknownResult(
     $I.annotate("EnvelopeScope", { description: "The optional scope key an encoder input writes." })
   )
 )
-const encodeJson = S.encodeResult(S.fromJsonString(S.Unknown))
 const emptyLine = LineSlice.make({ offset: 0, end: 0, length: 0, text: "", terminated: false })
 
 const payloadError: {
@@ -445,7 +445,12 @@ const encodeResultWith: {
     if (Result.isFailure(encoded))
       return Result.fail(InvalidData.make({ line: emptyLine, event: O.some(envelope.event), error: encoded.failure }))
     const { at, scope, data } = encoded.success
-    return encodeJson({ at, event: envelope.event, ...scope, data: P.isUndefined(data) ? null : data }).pipe(
+    return UnknownValue.FromJson.encodeResult({
+      at,
+      event: envelope.event,
+      ...scope,
+      data: P.isUndefined(data) ? null : data
+    }).pipe(
       Result.map((text) => `${text}\n`),
       Result.mapError((cause) => UnserializableData.make({ event: envelope.event, cause }))
     )

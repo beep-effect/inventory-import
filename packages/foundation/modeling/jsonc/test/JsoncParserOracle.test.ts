@@ -146,9 +146,9 @@ const kitModify: {
     JsoncModifier.modifyWithFormattingResult(text, path, value, { formattingOptions: formatting, ...options }).pipe(
       Result.map((edits) => JsoncEdit.applyAll(text, edits)),
       Result.mapError((error) =>
-        S.is(JsoncModificationError)(error)
+        JsoncModificationError.is(error)
           ? "JsoncModificationError"
-          : S.is(JsoncPlacementError)(error)
+          : JsoncPlacementError.is(error)
             ? "JsoncPlacementError"
             : "JsoncStringifyError"
       )

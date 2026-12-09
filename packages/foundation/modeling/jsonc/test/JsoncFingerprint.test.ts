@@ -18,9 +18,10 @@ import {
   JsoncFingerprint,
   JsoncTextHashOptions
 } from "@beep/jsonc/JsoncFingerprint"
+import { UnknownValue } from "@beep/schema/Wire"
+import { throwInTest } from "@beep/test-throw"
 
 import { sha256, toHex } from "./support/Sha256.ts"
-import { throwInTest } from "@beep/test-throw"
 
 const RealWebCryptoThroughCoreLayers = Layer.mergeAll(Digest.layerWebCrypto, SecureRandom.layerWebCrypto)
 
@@ -33,15 +34,13 @@ const failure = (value: unknown): JsoncCanonicalizeError =>
 
 const failureOfResult = <E>(result: Result.Result<unknown, E>): E => result.pipe(Result.flip, Result.getOrThrow)
 
-const decodeJson = S.decodeResult(S.fromJsonString(S.Unknown))
-
 describe("JsoncFingerprint", () => {
   describe("schemas", () => {
     it("exposes the code kit, the error class and the hash options", () => {
       assert.isTrue(JsoncCanonicalizeErrorCode.is.InvalidDigest("InvalidDigest"))
       assert.strictEqual(JsoncCanonicalizeErrorCode.literals.length, 7)
       const error = JsoncCanonicalizeError.make({ code: "BigIntValue", path: "/n", detail: "d" })
-      assert.isTrue(S.is(JsoncCanonicalizeError)(error))
+      assert.isTrue(JsoncCanonicalizeError.is(error))
       assert.strictEqual(error.message, 'Canonical JSON serialization failed: BigIntValue at "/n" — d')
       assert.deepStrictEqual({ ...JsoncTextHashOptions.make({}) }, { normalizeEol: false })
       assert.deepStrictEqual({ ...JsoncCanonicalizeOptions.make({}) }, { omitUndefinedMembers: false })
@@ -133,8 +132,11 @@ describe("JsoncFingerprint", () => {
       )
       const input = { b: [1, 2.5, "x", null, true], a: { nested: { deep: "value" } }, c: "" }
       const canonical = Result.getOrThrow(JsoncFingerprint.canonicalizeResult(input))
-      assertSuccess(decodeJson(canonical), input)
-      assertSuccess(JsoncFingerprint.canonicalizeResult(Result.getOrThrow(decodeJson(canonical))), canonical)
+      assertSuccess(UnknownValue.FromJson.decodeUnknownResult(canonical), input)
+      assertSuccess(
+        JsoncFingerprint.canonicalizeResult(Result.getOrThrow(UnknownValue.FromJson.decodeUnknownResult(canonical))),
+        canonical
+      )
     })
 
     it("accepts null-prototype objects as plain objects", () => {

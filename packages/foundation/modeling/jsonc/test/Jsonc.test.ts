@@ -14,6 +14,7 @@ import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
 import * as Exit from "effect/Exit"
 import { dual } from "effect/Function"
+import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
@@ -37,6 +38,7 @@ import { JsoncNode } from "@beep/jsonc/JsoncNode"
 import { throwInTest } from "@beep/test-throw"
 import * as Text from "@beep/utils/Text"
 
+import type { Append } from "../src/internal/accumulation.ts"
 import { accumulation } from "../src/internal/accumulation.ts"
 import { ParseFlags, parseTree as parseTreeRaw, parseValue as parseValueRaw } from "../src/internal/parser.ts"
 
@@ -120,7 +122,7 @@ describe("Jsonc", () => {
     it("JsoncParseErrorDetail and JsoncParseError are schema classes", () => {
       const detail = JsoncParseErrorDetail.make({ code: "ValueExpected", offset: 7, length: 1, line: 0, character: 7 })
       const error = JsoncParseError.make({ errors: [detail], input: '{ "a": }' })
-      assert.isTrue(S.is(JsoncParseError)(error))
+      assert.isTrue(JsoncParseError.is(error))
       assert.strictEqual(error.message, "JSONC parse failed with 1 error: ValueExpected at 1:8")
       const two = JsoncParseError.make({ errors: [detail, detail], input: "" })
       assert.include(two.message, "with 2 errors")
@@ -502,12 +504,9 @@ describe("Jsonc", () => {
         `${name} with exactly linear work and rejects prefix copying`,
         Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
           let work = 0
-          const append = accumulation.append
+          const append = MutableRef.get(accumulation.implementation)
           let implementation = append
-          const metered: {
-            <T>(item: T): (items: Array<T>) => void
-            <T>(items: Array<T>, item: T): void
-          } = dual(2, <T>(items: Array<T>, item: T): void => {
+          const metered: Append = dual(2, <T>(items: Array<T>, item: T): void => {
             implementation(
               new Proxy(items, {
                 get(target, key, receiver) {
@@ -524,11 +523,11 @@ describe("Jsonc", () => {
           })
           yield* Effect.acquireRelease(
             Effect.sync(() => {
-              accumulation.append = metered
+              MutableRef.set(accumulation.implementation, metered)
             }),
             () =>
               Effect.sync(() => {
-                accumulation.append = append
+                MutableRef.set(accumulation.implementation, append)
               })
           )
           const workAt = (size: number): number => {
@@ -711,9 +710,9 @@ describe("Jsonc", () => {
     it.effect(
       "JsoncFromString decodes commented input to unknown and encodes back to JSON",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-        const value13 = yield* S.decodeEffect(Jsonc.JsoncFromString)('{ "k": 42 // c\n}')
+        const value13 = yield* Jsonc.JsoncFromString.decodeEffect('{ "k": 42 // c\n}')
         assert.deepStrictEqual(value13, { k: 42 })
-        const value14 = yield* S.encodeUnknownEffect(Jsonc.JsoncFromString)({ a: 1 })
+        const value14 = yield* Jsonc.JsoncFromString.encodeUnknownEffect({ a: 1 })
         assert.strictEqual(value14, '{\n  "a": 1\n}')
       })
     )
@@ -739,7 +738,7 @@ describe("Jsonc", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<void, void> {
         const value: Record<string, unknown> = {}
         value.self = value
-        const error = yield* failureOf(S.encodeUnknownEffect(Jsonc.JsoncFromString)(value))
+        const error = yield* failureOf(Jsonc.JsoncFromString.encodeUnknownEffect(value))
         assertInstanceOf(error, S.SchemaError)
         assert.include(String(error), "JSONC stringify failed")
       })
@@ -748,7 +747,7 @@ describe("Jsonc", () => {
     it.effect(
       "decode surfaces a SchemaError carrying the aggregate parse message, distinct from target failures",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, void> {
-        const parseError = yield* failureOf(S.decodeEffect(Jsonc.JsoncFromString)("{ bad }"))
+        const parseError = yield* failureOf(Jsonc.JsoncFromString.decodeEffect("{ bad }"))
         assertInstanceOf(parseError, S.SchemaError)
         assert.include(String(parseError), "JSONC parse failed")
         const targetError = yield* failureOf(
@@ -843,8 +842,8 @@ describe("Jsonc", () => {
       "JsoncFromString round-trips decode(encode(v)) back to the original value",
       [Sample],
       Effect.fnUntraced(function* ([value]): Effect.fn.Return<void, S.SchemaError> {
-        const encoded = yield* S.encodeUnknownEffect(Jsonc.JsoncFromString)(value)
-        const value20 = yield* S.decodeEffect(Jsonc.JsoncFromString)(encoded)
+        const encoded = yield* Jsonc.JsoncFromString.encodeUnknownEffect(value)
+        const value20 = yield* Jsonc.JsoncFromString.decodeEffect(encoded)
         assert.deepStrictEqual(value20, value)
       })
     )

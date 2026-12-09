@@ -348,7 +348,9 @@ class Boxed extends S.Class<Boxed, { readonly brand: unique symbol }>($I.id("Box
   round: S.Finite,
   phase: S.String,
   note: S.optionalKey(S.String)
-}) {}
+}) {
+  static readonly decodeEffect = S.decodeEffect(this)
+}
 const boxEvents = Tuple.make(JsonlEvent.make("boxed", { data: Boxed }))
 class BoxJournal extends Journal.Service<BoxJournal>()($I.id("BoxJournal"), { events: boxEvents }) {}
 const openBoxedFromJsonText = Effect.fn("JsonlTest.openBoxed")(function* (
@@ -397,7 +399,7 @@ const transformedBoxEvents = Tuple.make(
     data: S.Struct({ ...Boxed.fields, round: S.FiniteFromString }).pipe(
       S.decodeTo(S.instanceOf(Boxed), {
         decode: SchemaGetter.transformEffect((fields) =>
-          S.decodeEffect(Boxed)({ ...fields, round: 1 / fields.round }).pipe(Effect.mapError((error) => error.issue))
+          Boxed.decodeEffect({ ...fields, round: 1 / fields.round }).pipe(Effect.mapError((error) => error.issue))
         ),
         encode: SchemaGetter.transform((boxed) => ({ ...boxed, round: 1 / boxed.round }))
       })
@@ -499,7 +501,7 @@ class boxedWire extends S.Opaque<boxedWire, { readonly brand: unique symbol }>()
 const boxedWireUnion = S.Union([boxedWire, S.Struct(Boxed.fields)])
 const boxedFromWire = {
   decode: SchemaGetter.transformEffect((fields: Parameters<typeof Boxed.make>[0]) =>
-    S.decodeEffect(Boxed)(fields).pipe(Effect.mapError((error) => error.issue))
+    Boxed.decodeEffect(fields).pipe(Effect.mapError((error) => error.issue))
   ),
   encode: SchemaGetter.transform((boxed: Boxed): boxedWire => boxedWire.make({ ...boxed }, { disableChecks: true }))
 }
@@ -569,7 +571,9 @@ class AsString extends S.Class<AsString, { readonly brand: unique symbol }>($I.i
   n: S.FiniteFromString,
   keep: S.String,
   extra: S.String
-}) {}
+}) {
+  static readonly is = S.is(this)
+}
 for (const [name, data] of [
   ["number first", S.Union([AsNumber, AsString])],
   ["string first", S.Union([AsString, AsNumber])]
@@ -603,7 +607,7 @@ for (const [name, data] of [
       const journal = Context.get(context, AmbiguousJournal)
       const envelope = yield* journal.appendPatch("ambiguous", { n: 2 })
       assertInstanceOf(envelope.data, AsString)
-      if (!S.is(AsString)(envelope.data)) return assert.fail("the string class must survive")
+      if (!AsString.is(envelope.data)) return assert.fail("the string class must survive")
       assert.strictEqual(envelope.data.n, 2)
       assert.strictEqual(envelope.data.keep, "a")
       assert.strictEqual(envelope.data.extra, "z")

@@ -5,13 +5,16 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
-import { $I } from "../src/internal/identity.ts"
-import { canMerge, isRecordLike, shallowMerge } from "../src/internal/merge.ts"
+import { withStatics } from "@beep/schema/SchemaUtils"
 import { throwInTest } from "@beep/test-throw"
 
-const JsonRecord = S.fromJsonString(S.Record(S.String, S.Unknown))
-const decodeRecord = S.decodeResult(JsonRecord)
-const hostileParsedRecord = (json: string): Record<string, unknown> => Result.getOrThrow(decodeRecord(json))
+import { $I } from "../src/internal/identity.ts"
+import { canMerge, isRecordLike, shallowMerge } from "../src/internal/merge.ts"
+
+const JsonRecord = S.fromJsonString(S.Record(S.String, S.Unknown)).pipe(
+  withStatics((schema) => ({ decodeResult: S.decodeResult(schema) }))
+)
+const hostileParsedRecord = (json: string): Record<string, unknown> => Result.getOrThrow(JsonRecord.decodeResult(json))
 
 describe("shallowMerge, tested at its own level: appendPatch re-encodes the merged object, so an end-to-end test never sees a hijacked prototype", () => {
   it("merges patch over base, patch winning", () => {
@@ -78,7 +81,9 @@ describe("shallowMerge, tested at its own level: appendPatch re-encodes the merg
   })
 
   it("preserves the base's prototype for non-plain bases", () => {
-    class Payload extends S.Class<Payload, { readonly brand: unique symbol }>($I.id("Payload"))({ round: S.Finite }) {}
+    class Payload extends S.Class<Payload, { readonly brand: unique symbol }>($I.id("Payload"))({ round: S.Finite }) {
+      static readonly decodeUnknownResult = S.decodeUnknownResult(this)
+    }
     const base = Payload.make({ round: 1 })
     assert.isTrue(isRecordLike(base))
     if (!isRecordLike(base)) return assert.fail("class payload must be record-like")
@@ -95,7 +100,7 @@ describe("shallowMerge, tested at its own level: appendPatch re-encodes the merg
     const hostilePatch = shallowMerge(base, { round: 3, [marker]: "forged", "~effect/Schema/Class/Other": "forged" })
     assert.strictEqual(hostilePatch[marker], marker, "patch fields cannot replace base provenance")
     assert.isFalse(R.has(hostilePatch, "~effect/Schema/Class/Other"))
-    const decoded = Result.getOrThrow(S.decodeUnknownResult(Payload)(merged))
+    const decoded = Result.getOrThrow(Payload.decodeUnknownResult(merged))
     assert.instanceOf(decoded, Payload, "schema decoding creates the returned class instance")
     assert.strictEqual(decoded.round, 2)
   })

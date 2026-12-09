@@ -235,6 +235,10 @@ export class JsoncEditOverlapError extends S.TaggedError<JsoncEditOverlapError, 
   override get message(): string {
     return `JsoncEdit.applyAll received overlapping edits at offsets ${this.lower} and ${this.upper}`
   }
+
+  static readonly decodeResult = S.decodeResult(this)
+  static readonly decodeUnknownResult = S.decodeUnknownResult(this)
+  static readonly encodeResult = S.encodeResult(this)
 }
 export declare namespace JsoncEditOverlapError {
   /**

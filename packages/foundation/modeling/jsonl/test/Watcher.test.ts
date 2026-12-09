@@ -38,9 +38,7 @@ import type { TestJournal } from "./fixtures.ts"
 import { externalAppend, labelledLine, line, memory, open, openWith, path } from "./fixtures.ts"
 import { WatchEventCase } from "./support/memoryFileSystem.ts"
 
-const watched = Effect.fn("JsonlTest.watched")(function* (
-  seed: O.Option<string>
-): Effect.fn.Return<
+const watched = Effect.fn("JsonlTest.watched")(function* (seed: O.Option<string>): Effect.fn.Return<
   {
     readonly fs: FileSystem.FileSystem
     readonly journal: TestJournal["Service"]

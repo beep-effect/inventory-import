@@ -33,6 +33,7 @@ import * as SubscriptionRef from "effect/SubscriptionRef"
 import type * as Take from "effect/Take"
 import * as Tuple from "effect/Tuple"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
 import * as O from "@beep/utils/Option"
 
 import type { EnvelopeUnion, EnvelopeWithTag } from "./Envelope.ts"
@@ -666,12 +667,13 @@ export interface JournalShape<R extends JsonlEvent.Registry> {
 const DURATION_FROM_INPUT_GRAMMAR =
   /^(?:-?Infinity|-?\d+(?:\.\d+)?\s+(?:nanos?|micros?|millis?|seconds?|minutes?|hours?|days?|weeks?))$/
 
-const DurationText = S.String.check(S.isPattern(DURATION_FROM_INPUT_GRAMMAR))
-const isDurationText = S.is(DurationText)
+const DurationText = S.String.check(S.isPattern(DURATION_FROM_INPUT_GRAMMAR)).pipe(
+  withStatics((schema) => ({ is: S.is(schema) }))
+)
 
 type DurationString = Extract<Duration.Input, string>
 
-const DurationString = S.declare((input: unknown): input is DurationString => isDurationText(input)).pipe(
+const DurationString = S.declare((input: unknown): input is DurationString => DurationText.is(input)).pipe(
   $I.annotate("DurationString", {
     description: "A duration string accepted by Duration.fromInput, including signed decimals and infinities.",
     toCodecArbitrary: () => S.link<DurationString>()(DurationText, SchemaTransformation.passthroughSupertype())
@@ -921,7 +923,11 @@ const makeEngine: {
         from: number,
         to: number
       ): Effect.fn.Return<
-        { readonly decoded: ReadonlyArray<EnvelopeUnion<R>>; readonly advanced: number; readonly torn: O.Option<JournalUnterminated> },
+        {
+          readonly decoded: ReadonlyArray<EnvelopeUnion<R>>
+          readonly advanced: number
+          readonly torn: O.Option<JournalUnterminated>
+        },
         PlatformError.PlatformError | InvalidUtf8
       > {
         const window = yield* readRangeWindow(fs, config.path, from + bomBytes, to - from, bomBytes, false)
@@ -1132,7 +1138,8 @@ const makeEngine: {
           expected: consumed,
           actual: size - bom
         })
-        yield* Effect.logWarning("Journal source requires resynchronization", failure)
+        // The failure itself reaches the reader in the batch; the log line names only the event, not the path.
+        yield* Effect.logWarning("Journal source requires resynchronization")
         identity = currentIdentity
         bomBytes = bom
         consumed = 0
@@ -1894,9 +1901,7 @@ const makeEngine: {
     })
 
     yield* Effect.forkScoped(
-      supervise.pipe(
-        Effect.ignore({ log: "Warn", message: "The journal's watch supervisor stopped" })
-      )
+      supervise.pipe(Effect.ignore({ log: "Warn", message: "The journal's watch supervisor stopped" }))
     )
 
     yield* Effect.addFinalizer(
@@ -1957,17 +1962,27 @@ export interface JournalClass<Self, Id extends string, R extends JsonlEvent.Regi
    *
    * **Example** (Share one journal layer across consumers)
    *
-   * ```ts check
+   * ```ts
    * import { Journal } from "@beep/jsonl/Journal";
    * import { JsonlEvent } from "@beep/jsonl/JsonlEvent";
    * import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
    * import * as Effect from "effect/Effect";
+   * import * as FileSystem from "effect/FileSystem";
    * import * as Layer from "effect/Layer";
    * import * as S from "effect/Schema";
+   *
    * class MailJournal extends Journal.Service<MailJournal>()("MailJournal", {
-   *   events: [JsonlEvent.make("started", { data: S.String })],
+   *   events: [JsonlEvent.make("started", { data: S.String })]
    * }) {}
-   * const layer = MailJournal.layer({ path: "mail.jsonl" }).pipe(Layer.provide(NodeFileSystem.layer));
+   *
+   * const layer = Layer.unwrap(
+   *   Effect.gen(function* () {
+   *     const fs = yield* FileSystem.FileSystem;
+   *     const dir = yield* fs.makeTempDirectoryScoped();
+   *     return MailJournal.layer({ path: `${dir}/mail.jsonl` });
+   *   })
+   * ).pipe(Layer.provide(NodeFileSystem.layer));
+   *
    * const program = Effect.gen(function* () {
    *   const journal = yield* MailJournal;
    *   yield* journal.create;

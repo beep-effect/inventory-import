@@ -29,6 +29,7 @@ import { JsonlEvent } from "@beep/jsonl/JsonlEvent"
 import { Line } from "@beep/jsonl/Line"
 import { LineSlice } from "@beep/jsonl/LineSlice"
 import type { CursoredSlice } from "@beep/jsonl/Slice"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../src/internal/identity.ts"
 import { canMerge, shallowMerge } from "../src/internal/merge.ts"
@@ -40,7 +41,9 @@ const Updated = JsonlEvent.make("updated", { data: S.Struct({ count: S.Finite, l
 const Closed = JsonlEvent.make("closed", { data: S.Null, terminal: true })
 const Reopened = JsonlEvent.make("reopened", { data: S.Null, reopen: true })
 const events = Tuple.make(Updated, Closed, Reopened)
-const JsonRecord = S.fromJsonString(S.Record(S.String, S.Unknown))
+const JsonRecord = S.fromJsonString(S.Record(S.String, S.Unknown)).pipe(
+  withStatics((schema) => ({ decodeResult: S.decodeResult(schema) }))
+)
 type Registry = typeof events
 
 class TestJournal extends Journal.Service<TestJournal>()($I.id("TestJournal"), { events }) {}
@@ -250,7 +253,7 @@ describe("JSONL schema and facade types", () => {
 
 describe("JSONL generic engine", () => {
   it("keeps shallow patches pipeable while excluding prototype keys", () => {
-    const patch = S.decodeResult(JsonRecord)(
+    const patch = JsonRecord.decodeResult(
       '{"count":2,"nested":{"after":true},"__proto__":{"polluted":true},"constructor":"bad","prototype":"bad"}'
     )
     assertSuccess(patch, Result.getOrThrow(patch))

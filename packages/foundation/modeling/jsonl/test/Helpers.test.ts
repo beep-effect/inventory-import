@@ -281,7 +281,7 @@ describe("strict byte decoding", () => {
       for (const result of [committed, tail]) {
         assertFailure(Result.mapError(result, JsonlError.guards.InvalidUtf8), true)
         const error = result.pipe(Result.getFailure, O.getOrThrow)
-        if (!S.is(InvalidUtf8)(error)) return assert.fail("expected InvalidUtf8")
+        if (!InvalidUtf8.is(error)) return assert.fail("expected InvalidUtf8")
         assert.strictEqual(error.path, "/journal")
         assert.strictEqual(error.offset, 0)
       }
@@ -396,7 +396,7 @@ it.effect(
         readRangeWindow(legalShortReadHandles(fs, 1), "/journal", 3, bytes.length - 3, 3, false)
       )
       const error = result.pipe(Result.getFailure, O.getOrThrow)
-      if (!S.is(InvalidUtf8)(error)) return assert.fail("expected InvalidUtf8")
+      if (!InvalidUtf8.is(error)) return assert.fail("expected InvalidUtf8")
       assert.strictEqual(
         error.offset,
         3,

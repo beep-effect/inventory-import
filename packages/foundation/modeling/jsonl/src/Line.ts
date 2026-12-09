@@ -11,6 +11,7 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { UnknownValue } from "@beep/schema/Wire"
 import { thunk0 } from "@beep/utils/thunk"
 
 import { MalformedLine } from "./JsonlError.schema.ts"
@@ -82,7 +83,6 @@ export declare namespace ParsedLine {
 }
 
 const isBlank = (line: LineSlice): boolean => /^\s*$/u.test(line.text)
-const decodeJson = S.decodeResult(S.fromJsonString(S.Unknown))
 
 /**
  * Splitting, parsing and corrupt-tail walk-back over JSONL text.
@@ -336,7 +336,7 @@ export const Line = {
    * @category converting
    */
   parseResult(line: LineSlice): Result.Result<ParsedLine, MalformedLine> {
-    return decodeJson(line.text).pipe(
+    return UnknownValue.FromJson.decodeUnknownResult(line.text).pipe(
       Result.map((value) => ParsedLine.make({ line, value })),
       Result.mapError(() => MalformedLine.make({ line }))
     )

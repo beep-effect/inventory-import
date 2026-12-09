@@ -25,6 +25,7 @@ import { Envelope } from "@beep/jsonl/Envelope"
 import { InvalidData, JsonlError, MalformedLine, UnknownEvent, UnserializableData } from "@beep/jsonl/JsonlError"
 import { JsonlEvent } from "@beep/jsonl/JsonlEvent"
 import { Line } from "@beep/jsonl/Line"
+import { UnknownValue } from "@beep/schema/Wire"
 
 import { fcRuns } from "./support/fcRuns.ts"
 
@@ -38,7 +39,6 @@ const events = Tuple.make(Mail, End)
 const line = (text: string) => O.getOrThrow(A.head(Line.split(text)))
 const text = (round: number) =>
   `{"at":"2026-08-03T17:04:11.912Z","event":"mail","data":{"round":${round},"from":"silk"}}`
-const encodeUnknown = S.encodeResult(S.fromJsonString(S.Unknown))
 
 describe("Envelope boundaries", () => {
   it.prop(
@@ -113,12 +113,12 @@ describe("Envelope boundaries", () => {
     const error = invalid.pipe(Result.getFailure, O.getOrThrow)
     assertFailure(invalid, error)
     assert.instanceOf(error, InvalidData)
-    if (!S.is(InvalidData)(error)) return assert.fail("expected InvalidData")
+    if (!InvalidData.is(error)) return assert.fail("expected InvalidData")
     assertSome(error.event, "mail")
     assert.isDefined(error.error.issue)
     const frameError = Envelope.frameResult(line("{}")).pipe(Result.getFailure, O.getOrThrow)
     assert.instanceOf(frameError, InvalidData)
-    if (!S.is(InvalidData)(frameError)) return assert.fail("expected InvalidData")
+    if (!InvalidData.is(frameError)) return assert.fail("expected InvalidData")
     assertNone(frameError.event)
   })
   it.each(["__proto__", "constructor", "prototype", "__defineGetter__"])("ignores hostile envelope key %s", (key) => {
@@ -246,7 +246,7 @@ describe("Envelope boundaries", () => {
     )
   }
   it("builds external JSON fixtures through schema codecs", () => {
-    assertSuccess(encodeUnknown({ n: 1 }), '{"n":1}')
+    assertSuccess(UnknownValue.FromJson.encodeResult({ n: 1 }), '{"n":1}')
   })
 })
 
@@ -270,7 +270,7 @@ describe("encoder validation boundaries", () => {
     Result.match(result, {
       onSuccess: () => assert.fail("expected the input codec to report InvalidData"),
       onFailure: (failure) => {
-        if (!S.is(InvalidData)(failure)) return assert.fail("expected the input codec to report InvalidData")
+        if (!InvalidData.is(failure)) return assert.fail("expected the input codec to report InvalidData")
         assertSome(failure.event, "mail")
         assert.strictEqual(failure.line.text, "")
         assert.strictEqual(failure.line.offset, 0)

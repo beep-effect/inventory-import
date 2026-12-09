@@ -38,8 +38,8 @@ describe("JsoncEdit", () => {
         )
         assertSuccess(
           JsoncEditOverlapError.make(overlap).pipe(
-            S.encodeResult(JsoncEditOverlapError),
-            Result.flatMap(S.decodeResult(JsoncEditOverlapError)),
+            JsoncEditOverlapError.encodeResult,
+            Result.flatMap(JsoncEditOverlapError.decodeResult),
             Result.map((decoded) => [decoded.lower, decoded.upper])
           ),
           [value, value]
@@ -67,10 +67,8 @@ describe("JsoncEdit", () => {
           assert.throws(() => JsoncEditOverlapError.make(overlap))
           assertFailure(
             JsoncEditOverlapError.make({ lower: 0, upper: 0 }).pipe(
-              S.encodeResult(JsoncEditOverlapError),
-              Result.flatMap((encoded) =>
-                S.decodeUnknownResult(JsoncEditOverlapError)(Struct.assign(encoded, overlap))
-              ),
+              JsoncEditOverlapError.encodeResult,
+              Result.flatMap((encoded) => JsoncEditOverlapError.decodeUnknownResult(Struct.assign(encoded, overlap))),
               Result.mapError((error) => error instanceof S.SchemaError)
             ),
             true

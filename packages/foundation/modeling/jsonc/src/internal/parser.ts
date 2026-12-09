@@ -15,7 +15,7 @@ import * as S from "effect/Schema"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { JsoncNodeType } from "../JsoncNode.ts"
-import { JsoncNode, makeNodeUnsafe } from "../JsoncNode.ts"
+import { JsoncNode } from "../JsoncNode.ts"
 import { accumulation } from "./accumulation.ts"
 import { $I } from "./identity.ts"
 import { MAX_NESTING_DEPTH } from "./limits.ts"
@@ -593,7 +593,7 @@ const run: {
     const offset = scanner.getTokenOffset()
     const end = tightTokenEndBeforeTrailingTrivia()
     scanNext()
-    return makeNodeUnsafe({ type, offset, length: end - offset, value })
+    return JsoncNode.make({ type, offset, length: end - offset, value })
   })
 
   const parseValueTree = (): O.Option<JsoncNode> =>
@@ -611,13 +611,13 @@ const run: {
   const parseArrayTree = (): JsoncNode => {
     const offset = scanner.getTokenOffset()
     return guardDepth(
-      () => makeNodeUnsafe({ type: "array", offset, length: scanner.getTokenOffset() - offset, children: [] }),
+      () => JsoncNode.make({ type: "array", offset, length: scanner.getTokenOffset() - offset, children: [] }),
       () => {
         scanNext()
         const children: Array<JsoncNode> = []
         parseElements(parseValueTree, children)
         const end = closeContainer("CloseBracket", "CloseBracketExpected")
-        return makeNodeUnsafe({ type: "array", offset, length: end - offset, children })
+        return JsoncNode.make({ type: "array", offset, length: end - offset, children })
       }
     )
   }
@@ -629,7 +629,7 @@ const run: {
       recordThenResyncUntil("ColonExpected", ["CloseBrace", "Comma"])
       accumulation.append(
         children,
-        makeNodeUnsafe({
+        JsoncNode.make({
           type: "property",
           offset: propOffset,
           length: scanner.getTokenOffset() - propOffset,
@@ -644,7 +644,7 @@ const run: {
     if (O.isSome(valueNode)) {
       accumulation.append(
         children,
-        makeNodeUnsafe({
+        JsoncNode.make({
           type: "property",
           offset: propOffset,
           length: valueNode.value.offset + valueNode.value.length - propOffset,
@@ -656,7 +656,7 @@ const run: {
       recordThenResyncUntil("ValueExpected", ["CloseBrace", "Comma"])
       accumulation.append(
         children,
-        makeNodeUnsafe({
+        JsoncNode.make({
           type: "property",
           offset: propOffset,
           length: scanner.getTokenOffset() - propOffset,
@@ -671,13 +671,13 @@ const run: {
   const parseObjectTree = (): JsoncNode => {
     const offset = scanner.getTokenOffset()
     return guardDepth(
-      () => makeNodeUnsafe({ type: "object", offset, length: scanner.getTokenOffset() - offset, children: [] }),
+      () => JsoncNode.make({ type: "object", offset, length: scanner.getTokenOffset() - offset, children: [] }),
       () => {
         scanNext()
         const children: Array<JsoncNode> = []
         parseMembers(() => parseMemberTree(children))
         const end = closeContainer("CloseBrace", "CloseBraceExpected")
-        return makeNodeUnsafe({ type: "object", offset, length: end - offset, children })
+        return JsoncNode.make({ type: "object", offset, length: end - offset, children })
       }
     )
   }

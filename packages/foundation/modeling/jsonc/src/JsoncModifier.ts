@@ -101,6 +101,11 @@ export class JsoncModificationError extends S.TaggedError<JsoncModificationError
     })
     return `Modification failed at path [${A.join(A.map(this.path, String), ", ")}]${at}: expected ${this.expected} at depth ${this.depth}`
   }
+
+  static readonly decodeResult = S.decodeResult(this)
+  static readonly decodeUnknownResult = S.decodeUnknownResult(this)
+  static readonly encodeResult = S.encodeResult(this)
+  static readonly is = S.is(this)
 }
 export declare namespace JsoncModificationError {
   /**
@@ -252,6 +257,8 @@ export class JsoncPlacementError extends S.TaggedError<JsoncPlacementError, { re
   override get message(): string {
     return `Modification failed at path [${A.join(A.map(this.path, String), ", ")}]: ${this.reason}`
   }
+
+  static readonly is = S.is(this)
 }
 export declare namespace JsoncPlacementError {
   /**

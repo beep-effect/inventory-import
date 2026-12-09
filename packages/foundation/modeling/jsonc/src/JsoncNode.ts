@@ -284,6 +284,10 @@ export class JsoncNode extends S.Class<JsoncNode, { readonly brand: unique symbo
   toValue(): unknown {
     return evaluateNode(this, 0)
   }
+
+  static readonly decodeResult = S.decodeResult(this)
+  static readonly encodeResult = S.encodeResult(this)
+  static readonly is = S.is(this)
 }
 
 export declare namespace JsoncNode {
@@ -303,23 +307,19 @@ export declare namespace JsoncNode {
 }
 
 /**
- * Construct a trusted parser node without revalidating its recursive children.
+ * Construct a parser node from its encoded fields.
  *
  * **Details**
  *
- * Constructing a `JsoncNode` through `make` re-parses the recursive `children`
- * field, and each element parse re-runs the class transformation, so
- * construction cost doubles per nesting level. The parser guarantees validity
- * by construction (every field comes straight off a scanner token), so it
- * skips the validating parse. Public callers construct through
- * `JsoncNode.make`.
+ * Builds the node through `JsoncNode.make`, with its checks on: a child that is already a `JsoncNode` passes by an
+ * instance test, so the cost is the `offset` and `length` checks of the node itself.
  *
  * **Gotchas**
  *
  * Absent optional fields must be omitted, never passed as an explicit
  * `undefined`.
  *
- * **Example** (Build a leaf without validation)
+ * **Example** (Build a leaf)
  *
  * ```ts
  * import { makeNodeUnsafe } from "@beep/jsonc/JsoncNode"
@@ -331,7 +331,7 @@ export declare namespace JsoncNode {
  *
  * @category constructors
  */
-export const makeNodeUnsafe = (props: JsoncNode.Encoded): JsoncNode => JsoncNode.make(props, { disableChecks: true })
+export const makeNodeUnsafe = (props: JsoncNode.Encoded): JsoncNode => JsoncNode.make(props)
 
 const propertyKey = (prop: JsoncNode): O.Option<JsoncSegment> =>
   JsoncNodeType.is.property(prop.type)

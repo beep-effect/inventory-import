@@ -35,7 +35,7 @@ const AT = '"at":"2026-01-01T00:00:00.000Z"'
 
 const invalidData = (result: Result.Result<unknown, unknown>): InvalidData => {
   const failure = result.pipe(Result.getFailure, O.getOrThrow)
-  if (!S.is(InvalidData)(failure)) return assert.fail("expected InvalidData")
+  if (!InvalidData.is(failure)) return assert.fail("expected InvalidData")
   return failure
 }
 

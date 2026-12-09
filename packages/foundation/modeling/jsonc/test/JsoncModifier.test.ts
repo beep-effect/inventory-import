@@ -42,8 +42,8 @@ describe("JsoncModifier", () => {
         assert.strictEqual(error.depth, value)
         assertSuccess(
           error.pipe(
-            S.encodeResult(JsoncModificationError),
-            Result.flatMap(S.decodeResult(JsoncModificationError)),
+            JsoncModificationError.encodeResult,
+            Result.flatMap(JsoncModificationError.decodeResult),
             Result.map((decoded) => [decoded.path, decoded.depth])
           ),
           [input.path, value]
@@ -56,8 +56,8 @@ describe("JsoncModifier", () => {
           assert.throws(() => JsoncModificationError.make(input))
           assertFailure(
             JsoncModificationError.make({ path: [], expected: "array", depth: 1 }).pipe(
-              S.encodeResult(JsoncModificationError),
-              Result.flatMap((valid) => S.decodeResult(JsoncModificationError)(Struct.assign(valid, input))),
+              JsoncModificationError.encodeResult,
+              Result.flatMap((valid) => JsoncModificationError.decodeResult(Struct.assign(valid, input))),
               Result.mapError((error) => error instanceof S.SchemaError)
             ),
             true
@@ -80,20 +80,19 @@ describe("JsoncModifier", () => {
         "upstream parity: a present offset, 0 included, renders byte-identical to upstream"
       )
       const decoded = JsoncModificationError.make({ path: ["a"], expected: "object", depth: 1, offset: 3 }).pipe(
-        S.encodeResult(JsoncModificationError),
-        Result.flatMap(S.decodeResult(JsoncModificationError)),
+        JsoncModificationError.encodeResult,
+        Result.flatMap(JsoncModificationError.decodeResult),
         Result.map((value) => value.offset)
       )
       assertSuccess(decoded, 3)
     })
 
     it("JsoncModificationError rejects a non-finite offset", () => {
-      const decode = S.decodeUnknownResult(JsoncModificationError)
       const offsetsUpstreamSchemaNumberWouldRenderAsOffsetInfinity = [Number.POSITIVE_INFINITY, Number.NaN]
       for (const offset of offsetsUpstreamSchemaNumberWouldRenderAsOffsetInfinity) {
         const decoded = JsoncModificationError.make({ path: ["a"], expected: "object", depth: 1, offset: 0 }).pipe(
-          S.encodeResult(JsoncModificationError),
-          Result.flatMap((valid) => decode(Struct.assign(valid, { offset })))
+          JsoncModificationError.encodeResult,
+          Result.flatMap((valid) => JsoncModificationError.decodeUnknownResult(Struct.assign(valid, { offset })))
         )
         assertFailure(
           Result.mapError(decoded, (error) => error instanceof S.SchemaError),
@@ -483,9 +482,7 @@ describe("JsoncModifier", () => {
 
   describe("tabSize", () => {
     const widthWith: {
-      (
-        insertSpaces: boolean
-      ): (tabSize: number) => {
+      (insertSpaces: boolean): (tabSize: number) => {
         readonly formattingOptions: { readonly tabSize: number; readonly insertSpaces: boolean }
       }
       (

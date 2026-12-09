@@ -36,6 +36,8 @@ import { JsonlEvent, JsonlEventTypeId } from "@beep/jsonl/JsonlEvent"
 import { Line, ParsedLine } from "@beep/jsonl/Line"
 import { ByteCount, LineSlice } from "@beep/jsonl/LineSlice"
 import { CursoredSlice, Slice } from "@beep/jsonl/Slice"
+import { withStatics } from "@beep/schema/SchemaUtils"
+import { UnknownValue } from "@beep/schema/Wire"
 
 import { SampledRange } from "../src/internal/tail.ts"
 import { Ended, Noted, Reopened } from "./fixtures.ts"
@@ -138,23 +140,25 @@ const jsonlError = oneOfArbitraries<JsonlError>([
 
 const VoidPinged = JsonlEvent.make("pinged", { data: S.Void })
 const registry = Tuple.make(Noted, Ended, Reopened, VoidPinged)
-const RegisteredInput = S.Union([Noted.input, Ended.input, Reopened.input, VoidPinged.input])
-const RegisteredEnvelope = S.Union([Noted.envelope, Ended.envelope, Reopened.envelope, VoidPinged.envelope])
+const RegisteredInput = S.Union([Noted.input, Ended.input, Reopened.input, VoidPinged.input]).pipe(
+  withStatics((schema) => ({ encodeEffect: S.encodeEffect(schema) }))
+)
+const RegisteredEnvelope = S.Union([Noted.envelope, Ended.envelope, Reopened.envelope, VoidPinged.envelope]).pipe(
+  withStatics((schema) => ({ equivalence: S.toEquivalence(schema) }))
+)
 // literal-case: the event tags the test's registry defines
 const RegisteredTag = S.Literals(["noted", "ended", "reopened", "pinged"])
-const sameEnvelope = S.toEquivalence(RegisteredEnvelope)
 const sameError = S.toEquivalence(JsonlError)
 const sameLine = S.toEquivalence(LineSlice)
-const encodeInput = S.encodeEffect(RegisteredInput)
-const UnknownJson = S.fromJsonString(S.Unknown)
-const parseJson = S.decodeEffect(UnknownJson)
-const stringifyJson = S.encodeEffect(UnknownJson)
 const decodeJsonValue = S.decodeUnknownEffect(S.Json)
 const sameJson = S.toEquivalence(S.Json)
-const WireRecord = S.Record(S.String, S.Json)
-const decodeWire = S.decodeEffect(S.fromJsonString(WireRecord))
-const decodeWireValue = S.decodeUnknownEffect(WireRecord)
-const sameWire = S.toEquivalence(WireRecord)
+const WireRecord = S.Record(S.String, S.Json).pipe(
+  withStatics((schema) => ({
+    FromJson: S.fromJsonString(schema).pipe(withStatics((json) => ({ decodeEffect: S.decodeEffect(json) }))),
+    decodeUnknownEffect: S.decodeUnknownEffect(schema),
+    equivalence: S.toEquivalence(schema)
+  }))
+)
 class JsonPayloadFrame extends S.Opaque<JsonPayloadFrame, { readonly brand: unique symbol }>()(
   S.Struct({ ...EnvelopeFrame.fields, data: S.Json })
 ) {}
@@ -376,19 +380,19 @@ describe("Line parser fidelity", () => {
     "parse(stringify(parse(x))) equals parse(x), stringify is idempotent through parse, and parse recovers the value",
     [S.Json, HandEditedJsonWhitespace, HandEditedJsonWhitespace],
     Effect.fnUntraced(function* ([value, before, after]): Effect.fn.Return<void, MalformedLine | S.SchemaError> {
-      const text = `${before}${yield* stringifyJson(value)}${after}`
+      const text = `${before}${yield* UnknownValue.FromJson.encodeEffect(value)}${after}`
       const line = unterminatedLine(text)
       assert.deepStrictEqual(Line.split(text), [line], "a JSON value without a newline is one unterminated line")
       const first = yield* Effect.fromResult(Line.parseResult(line))
       assertTrue(sameLine(first.line, line), "the parsed line keeps its source slice")
       const decodedJsonValue = yield* decodeJsonValue(first.value)
       assertTrue(sameJson(decodedJsonValue, value), "parse recovers the written value")
-      const canonical = yield* stringifyJson(first.value)
+      const canonical = yield* UnknownValue.FromJson.encodeEffect(first.value)
       const second = yield* Effect.fromResult(Line.parseResult(unterminatedLine(canonical)))
       assert.deepStrictEqual(second.value, first.value, "parse(stringify(parse(x))) equals parse(x)")
-      const stringifyJson2 = yield* stringifyJson(second.value)
+      const stringifyJson2 = yield* UnknownValue.FromJson.encodeEffect(second.value)
       assert.strictEqual(stringifyJson2, canonical, "stringify(parse(.)) is idempotent")
-      const parsedJson = yield* parseJson(canonical)
+      const parsedJson = yield* UnknownValue.FromJson.decodeEffect(canonical)
       assert.deepStrictEqual(parsedJson, first.value)
     }),
     runs
@@ -422,9 +426,12 @@ describe("Envelope codec fidelity over a registry", () => {
       const line = terminatedLine(text)
       assert.deepStrictEqual(Line.split(text), [line], "one record is exactly one line")
       const decoded = yield* Envelope.decode(line, registry)
-      assertTrue(sameEnvelope(decoded, { ...input, line }), "decode(encode(x)) is x on its source line")
+      assertTrue(
+        RegisteredEnvelope.equivalence(decoded, { ...input, line }),
+        "decode(encode(x)) is x on its source line"
+      )
       const pipe3 = yield* pipe(line, Envelope.decode(registry))
-      assertTrue(sameEnvelope(pipe3, decoded), "both dual forms agree")
+      assertTrue(RegisteredEnvelope.equivalence(pipe3, decoded), "both dual forms agree")
     }),
     runs
   )
@@ -441,7 +448,7 @@ describe("Envelope codec fidelity over a registry", () => {
       const again = yield* pipe(decoded, Envelope.encode(registry))
       assert.strictEqual(again, text, "encode(decode(encode(x))) equals encode(x)")
       const redecoded = yield* Envelope.decode(terminatedLine(again), registry)
-      assertTrue(sameEnvelope(redecoded, decoded), "decode(encode(decode(t))) equals decode(t)")
+      assertTrue(RegisteredEnvelope.equivalence(redecoded, decoded), "decode(encode(decode(t))) equals decode(t)")
     }),
     runs
   )
@@ -454,11 +461,14 @@ describe("Envelope codec fidelity over a registry", () => {
       S.SchemaError | UnknownEvent | InvalidData | UnserializableData
     > {
       const encoded4 = yield* Envelope.encode(input, registry)
-      const wire = yield* decodeWire(encoded4)
-      const encoded = yield* encodeInput(input)
-      const expected = yield* decodeWireValue({ ...encoded, data: P.isUndefined(encoded.data) ? null : encoded.data })
+      const wire = yield* WireRecord.FromJson.decodeEffect(encoded4)
+      const encoded = yield* RegisteredInput.encodeEffect(input)
+      const expected = yield* WireRecord.decodeUnknownEffect({
+        ...encoded,
+        data: P.isUndefined(encoded.data) ? null : encoded.data
+      })
       assertTrue(
-        sameWire(wire, expected),
+        WireRecord.equivalence(wire, expected),
         "the wire record is the encoded input with void written as null, compared as JSON where -0 and 0 are one number"
       )
       assert.strictEqual(R.has(wire, "scope"), P.isNotUndefined(input.scope), "scope is written iff it was given")
@@ -505,7 +515,10 @@ describe("Envelope codec fidelity over a registry", () => {
       )
       assert.strictEqual(decoded.length, inputs.length, "no record is dropped or invented")
       for (const [[input, envelope], end] of pipe(inputs, A.zip(decoded), A.zip(ends))) {
-        assertTrue(sameEnvelope(envelope, { ...input, line: envelope.line }), "each record decodes back to its input")
+        assertTrue(
+          RegisteredEnvelope.equivalence(envelope, { ...input, line: envelope.line }),
+          "each record decodes back to its input"
+        )
         assert.strictEqual(envelope.line.end, end, "line.end is the UTF-8 resume cursor past this record")
       }
       assert.deepStrictEqual(Envelope.lastValidResult(journal, registry), A.last(decoded))

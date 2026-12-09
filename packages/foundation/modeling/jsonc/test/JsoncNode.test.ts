@@ -14,34 +14,32 @@ import * as Str from "effect/String"
 
 import type { JsoncParseError } from "@beep/jsonc/Jsonc"
 import { Jsonc } from "@beep/jsonc/Jsonc"
-import { JsoncNode, JsoncNodeType, JsoncPath, JsoncSegment } from "@beep/jsonc/JsoncNode"
-import { makeNodeUnsafe } from "@beep/jsonc/JsoncNode"
-
-const UnknownJson = S.fromJsonString(S.Unknown)
+import { JsoncNode, JsoncNodeType, JsoncPath, JsoncSegment, makeNodeUnsafe } from "@beep/jsonc/JsoncNode"
+import { UnknownValue } from "@beep/schema/Wire"
 
 const tree = (text: string): JsoncNode => Jsonc.parseTreeResult(text).pipe(Result.getOrThrow, O.getOrThrow)
 
 const deepArray = (depth: number): JsoncNode => {
-  let node = makeNodeUnsafe({ type: "number", offset: depth, length: 1, value: 1 })
+  let node = JsoncNode.make({ type: "number", offset: depth, length: 1, value: 1 })
   for (let i = depth - 1; i >= 0; i--) {
-    node = makeNodeUnsafe({ type: "array", offset: i, length: 2 * (depth - i) + 1, children: [node] })
+    node = JsoncNode.make({ type: "array", offset: i, length: 2 * (depth - i) + 1, children: [node] })
   }
   return node
 }
 
 const deepObject = (depth: number): JsoncNode => {
-  let node = makeNodeUnsafe({ type: "number", offset: 5 * depth, length: 1, value: 1 })
+  let node = JsoncNode.make({ type: "number", offset: 5 * depth, length: 1, value: 1 })
   for (let i = depth - 1; i >= 0; i--) {
     const offset = 5 * i
-    const key = makeNodeUnsafe({ type: "string", offset: offset + 1, length: 3, value: "k" })
-    const prop = makeNodeUnsafe({
+    const key = JsoncNode.make({ type: "string", offset: offset + 1, length: 3, value: "k" })
+    const prop = JsoncNode.make({
       type: "property",
       offset: offset + 1,
       length: node.offset + node.length - offset - 1,
       colonOffset: offset + 4,
       children: [key, node]
     })
-    node = makeNodeUnsafe({ type: "object", offset, length: node.offset + node.length - offset + 1, children: [prop] })
+    node = JsoncNode.make({ type: "object", offset, length: node.offset + node.length - offset + 1, children: [prop] })
   }
   return node
 }
@@ -78,11 +76,7 @@ describe("JsoncNode", () => {
         const node = JsoncNode.make(input)
         assert.deepStrictEqual([node.offset, node.length, node.colonOffset], [value, value, value])
         assertSuccess(
-          Result.map(S.decodeResult(JsoncNode)(input), (decoded) => [
-            decoded.offset,
-            decoded.length,
-            decoded.colonOffset
-          ]),
+          Result.map(JsoncNode.decodeResult(input), (decoded) => [decoded.offset, decoded.length, decoded.colonOffset]),
           [value, value, value]
         )
       }
@@ -92,7 +86,7 @@ describe("JsoncNode", () => {
           const input = { type: "property", offset: 0, length: 0, [field]: value } as const
           assert.throws(() => JsoncNode.make(input))
           assertFailure(
-            Result.mapError(S.decodeResult(JsoncNode)(input), (error) => error instanceof S.SchemaError),
+            Result.mapError(JsoncNode.decodeResult(input), (error) => error instanceof S.SchemaError),
             true
           )
         }
@@ -106,12 +100,12 @@ describe("JsoncNode", () => {
         length: 3,
         children: [JsoncNode.make({ type: "number", offset: 1, length: 1, value: 1 })]
       })
-      const encoded = Result.getOrThrow(S.encodeResult(JsoncNode)(node))
-      const decoded = Result.getOrThrow(S.decodeResult(JsoncNode)(encoded))
+      const encoded = Result.getOrThrow(JsoncNode.encodeResult(node))
+      const decoded = Result.getOrThrow(JsoncNode.decodeResult(encoded))
       assert.isTrue(Eq.equals(node, decoded))
       assertFailure(
         Result.mapError(
-          S.decodeResult(JsoncNode)({ type: "array", offset: Number.NEGATIVE_INFINITY, length: 0 }),
+          JsoncNode.decodeResult({ type: "array", offset: Number.NEGATIVE_INFINITY, length: 0 }),
           (error) => error instanceof S.SchemaError
         ),
         true
@@ -211,11 +205,11 @@ describe("JsoncNode", () => {
     })
 
     it("ignores non-property children of an object and resolves within a property node", () => {
-      const stray = makeNodeUnsafe({ type: "number", offset: 1, length: 1, value: 1 })
-      const key = makeNodeUnsafe({ type: "string", offset: 3, length: 3, value: "a" })
-      const value = makeNodeUnsafe({ type: "number", offset: 7, length: 1, value: 2 })
-      const prop = makeNodeUnsafe({ type: "property", offset: 3, length: 5, colonOffset: 6, children: [key, value] })
-      const root = makeNodeUnsafe({ type: "object", offset: 0, length: 9, children: [stray, prop] })
+      const stray = JsoncNode.make({ type: "number", offset: 1, length: 1, value: 1 })
+      const key = JsoncNode.make({ type: "string", offset: 3, length: 3, value: "a" })
+      const value = JsoncNode.make({ type: "number", offset: 7, length: 1, value: 2 })
+      const prop = JsoncNode.make({ type: "property", offset: 3, length: 5, colonOffset: 6, children: [key, value] })
+      const root = JsoncNode.make({ type: "object", offset: 0, length: 9, children: [stray, prop] })
       assertSome(
         O.map(root.find(["a"]), (node) => node.value),
         2
@@ -232,9 +226,9 @@ describe("JsoncNode", () => {
     })
 
     it("pathAt stops at a key-only property", () => {
-      const key = makeNodeUnsafe({ type: "string", offset: 1, length: 3, value: "a" })
-      const prop = makeNodeUnsafe({ type: "property", offset: 1, length: 3, children: [key] })
-      const root = makeNodeUnsafe({ type: "object", offset: 0, length: 5, children: [prop] })
+      const key = JsoncNode.make({ type: "string", offset: 1, length: 3, value: "a" })
+      const prop = JsoncNode.make({ type: "property", offset: 1, length: 3, children: [key] })
+      const root = JsoncNode.make({ type: "object", offset: 0, length: 5, children: [prop] })
       assertSome(root.pathAt(2), ["a"])
       assertSome(
         O.map(root.findAtOffset(2), (node) => node.type),
@@ -256,11 +250,11 @@ describe("JsoncNode", () => {
     it("evaluates a property node to its value and skips key-only properties", () => {
       const root = tree('{ "a": 1 }')
       assert.strictEqual(root.children?.[0]?.toValue(), 1)
-      const key = makeNodeUnsafe({ type: "string", offset: 1, length: 3, value: "a" })
-      const prop = makeNodeUnsafe({ type: "property", offset: 1, length: 3, children: [key] })
+      const key = JsoncNode.make({ type: "string", offset: 1, length: 3, value: "a" })
+      const prop = JsoncNode.make({ type: "property", offset: 1, length: 3, children: [key] })
       assert.strictEqual(prop.toValue(), undefined)
-      assert.deepStrictEqual(makeNodeUnsafe({ type: "object", offset: 0, length: 5, children: [prop] }).toValue(), {})
-      assert.deepStrictEqual(makeNodeUnsafe({ type: "object", offset: 0, length: 2 }).toValue(), {})
+      assert.deepStrictEqual(JsoncNode.make({ type: "object", offset: 0, length: 5, children: [prop] }).toValue(), {})
+      assert.deepStrictEqual(JsoncNode.make({ type: "object", offset: 0, length: 2 }).toValue(), {})
     })
 
     it("evaluates a two-child numeric property key and preserves its original path segment", () => {
@@ -317,15 +311,18 @@ describe("JsoncNode", () => {
         object = object.k
       }
       assert.deepStrictEqual(object, {})
-      const leaf = makeNodeUnsafe({
+      const leaf = JsoncNode.make({
         type: "array",
         offset: 0,
         length: 3,
-        children: [makeNodeUnsafe({ type: "number", offset: 1, length: 1, value: 1 })]
+        children: [JsoncNode.make({ type: "number", offset: 1, length: 1, value: 1 })]
       })
       assert.deepStrictEqual(
         deepArray(255).toValue(),
-        Result.getOrThrowWith(S.decodeResult(UnknownJson)(`${Str.repeat(255)("[")}1${Str.repeat(255)("]")}`), identity)
+        Result.getOrThrowWith(
+          UnknownValue.FromJson.decodeUnknownResult(`${Str.repeat(255)("[")}1${Str.repeat(255)("]")}`),
+          identity
+        )
       )
       assert.strictEqual(leaf.children?.[0]?.toValue(), 1)
     })
@@ -334,7 +331,7 @@ describe("JsoncNode", () => {
       const wrap = (leaf: JsoncNode): JsoncNode => {
         let node = leaf
         for (let i = 255; i >= 0; i--) {
-          node = makeNodeUnsafe({ type: "array", offset: i, length: 600 - 2 * i, children: [node] })
+          node = JsoncNode.make({ type: "array", offset: i, length: 600 - 2 * i, children: [node] })
         }
         return node
       }
@@ -346,15 +343,15 @@ describe("JsoncNode", () => {
         }
         return cursor
       }
-      const key = makeNodeUnsafe({ type: "string", offset: 256, length: 3, value: "k" })
+      const key = JsoncNode.make({ type: "string", offset: 256, length: 3, value: "k" })
       const leaves: ReadonlyArray<readonly [JsoncNode, unknown]> = [
-        [makeNodeUnsafe({ type: "string", offset: 256, length: 3, value: "s" }), null],
-        [makeNodeUnsafe({ type: "number", offset: 256, length: 1, value: 1 }), null],
-        [makeNodeUnsafe({ type: "boolean", offset: 256, length: 4, value: true }), null],
-        [makeNodeUnsafe({ type: "null", offset: 256, length: 4, value: null }), null],
-        [makeNodeUnsafe({ type: "property", offset: 256, length: 3, children: [key] }), null],
-        [makeNodeUnsafe({ type: "object", offset: 256, length: 2 }), {}],
-        [makeNodeUnsafe({ type: "array", offset: 256, length: 2 }), []]
+        [JsoncNode.make({ type: "string", offset: 256, length: 3, value: "s" }), null],
+        [JsoncNode.make({ type: "number", offset: 256, length: 1, value: 1 }), null],
+        [JsoncNode.make({ type: "boolean", offset: 256, length: 4, value: true }), null],
+        [JsoncNode.make({ type: "null", offset: 256, length: 4, value: null }), null],
+        [JsoncNode.make({ type: "property", offset: 256, length: 3, children: [key] }), null],
+        [JsoncNode.make({ type: "object", offset: 256, length: 2 }), {}],
+        [JsoncNode.make({ type: "array", offset: 256, length: 2 }), []]
       ]
       for (const [leaf, placeholder] of leaves) {
         assert.deepStrictEqual(innermost(wrap(leaf).toValue()), placeholder, leaf.type)
@@ -408,7 +405,7 @@ describe("JsoncNode", () => {
       ([type, offset, length]) => {
         const node = JsoncNode.make({ type, offset, length })
         assert.deepStrictEqual([node.type, node.offset, node.length], [type, offset, length])
-        assert.isTrue(S.is(JsoncNode)(node))
+        assert.isTrue(JsoncNode.is(node))
       }
     )
   })

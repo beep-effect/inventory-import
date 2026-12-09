@@ -41,6 +41,7 @@ import type {
 } from "@beep/jsonl/JsonlError"
 import { JsonlEvent } from "@beep/jsonl/JsonlEvent"
 import { Line } from "@beep/jsonl/Line"
+import { UnknownValue } from "@beep/schema/Wire"
 
 const Started = JsonlEvent.make("started", {
   data: S.Struct({ round: S.Finite, phase: S.String })
@@ -55,8 +56,6 @@ const provideLayerThroughScope =
     Effect.scopedWith((scope) =>
       Layer.buildWithScope(layer, scope).pipe(Effect.flatMap((context) => Effect.provideContext(self, context)))
     )
-
-const ForeignWriterJson = S.fromJsonString(S.Unknown)
 
 const makeCanonicalTempDirectory = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem
@@ -204,7 +203,7 @@ it.layer(NodeServices.layer, { timeout: "10 seconds" })(
 
         const first = yield* journal.append("started", { round: 1, phase: "ours" })
 
-        const foreign = `${yield* S.encodeEffect(ForeignWriterJson)({
+        const foreign = `${yield* UnknownValue.FromJson.encodeEffect({
           at: "2026-01-01T00:00:00.000Z",
           event: "started",
           data: { round: 2, phase: "theirs" }
@@ -275,7 +274,7 @@ it.layer(NodeServices.layer, { timeout: "10 seconds" })(
         const path = yield* Path.Path
         const dir = yield* makeCanonicalTempDirectory
         const file = path.join(dir, "bom.jsonl")
-        const line = `${yield* S.encodeEffect(ForeignWriterJson)({
+        const line = `${yield* UnknownValue.FromJson.encodeEffect({
           at: "2026-01-01T00:00:00.000Z",
           event: "started",
           data: { round: 1, phase: "p" }
