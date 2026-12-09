@@ -24,8 +24,6 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
-import { toast } from "sonner"
-
 import { perKey } from "@beep/browser/PerKey"
 import { sharedStorage } from "@beep/browser/Storage"
 import { browserLocks } from "@beep/browser/Window"
@@ -56,6 +54,7 @@ import { HistoryStep } from "@inventory/review/Draft/values/HistoryStep.value"
 import { ReviewHistory } from "@inventory/review/Draft/values/ReviewHistory.value"
 import type { ReviewState } from "@inventory/review/Draft/values/ReviewState.value"
 import { progressStorage } from "@inventory/review/SavedProgress/ProgressWrites.browser"
+import { toast } from "@inventory/ui/components/toast"
 
 import { catalogKeys } from "../Catalog.data.ts"
 import { catalogModel } from "../Catalog.runtime.ts"

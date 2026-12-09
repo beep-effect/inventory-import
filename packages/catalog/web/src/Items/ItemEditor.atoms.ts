@@ -17,8 +17,6 @@ import * as S from "effect/Schema"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
-import { toast } from "sonner"
-
 import { query } from "@beep/browser/Dom"
 import { perKey } from "@beep/browser/PerKey"
 
@@ -33,6 +31,7 @@ import { readerWording } from "@inventory/client/Reader.atoms"
 import { noProblems } from "@inventory/form/values/Problems.value"
 import { sameMemberKey } from "@inventory/kernel/Member"
 import { navigate } from "@inventory/ui/Route.browser"
+import { toast } from "@inventory/ui/components/toast"
 
 import { catalogKeys } from "../Catalog.data.ts"
 import type { CatalogClient } from "../Catalog.runtime.ts"
@@ -204,7 +203,7 @@ export const editItemOf = perKey((id: StoredItem["id"]) =>
     failed: (save) => `${save.base.name} was not saved.`,
     retry: dual(3, (save: ItemSave, registry: AtomRegistry.AtomRegistry, cause: Cause.Cause<ItemSaveFailure>) => ({
       label: "Edit again",
-      onClick: editAgain({
+      onAction: editAgain({
         registry,
         editor: ItemEditorState.State.cases.Open.make({
           base: save.base,
@@ -233,7 +232,7 @@ export const editItemOf = perKey((id: StoredItem["id"]) =>
               ? {
                   action: {
                     label: "Edit again",
-                    onClick: editAgain({
+                    onAction: editAgain({
                       registry,
                       editor: ItemEditorState.State.cases.Open.make({
                         base: now,

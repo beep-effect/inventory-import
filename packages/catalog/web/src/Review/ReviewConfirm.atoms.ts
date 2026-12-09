@@ -19,8 +19,6 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
-import { toast } from "sonner"
-
 import { perKey } from "@beep/browser/PerKey"
 
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
@@ -40,6 +38,7 @@ import { readerWording } from "@inventory/client/Reader.atoms"
 import { failureOf } from "@inventory/client/SayError.rules"
 import { toastError } from "@inventory/client/Toast.browser"
 import { navigate } from "@inventory/ui/Route.browser"
+import { toast } from "@inventory/ui/components/toast"
 
 import { call, catalogRuntime } from "../Catalog.runtime.ts"
 import { HeldBack } from "../Draft/values/HeldBack.value.ts"

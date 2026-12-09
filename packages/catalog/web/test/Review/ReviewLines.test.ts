@@ -21,7 +21,21 @@ vi.hoisted(() => {
     Object.assign(new EventTarget(), { innerWidth: 1440, location: { pathname: "/", search: "" } })
   )
 })
-vi.mock("sonner", () => ({ toast: vi.fn() }))
+vi.mock("@inventory/ui/components/toast", () => ({
+  toast: Object.assign(vi.fn(() => "1"), {
+    success: vi.fn(() => "1"),
+    info: vi.fn(() => "1"),
+    warning: vi.fn(() => "1"),
+    error: vi.fn(() => "1"),
+    loading: vi.fn(() => "1"),
+    promise: vi.fn(() => "1"),
+    update: vi.fn(() => true),
+    dismiss: vi.fn()
+  }),
+  Toaster: () => null
+}))
+// The client's own toasts (`Toast.browser.ts`) come from ui-sdk's module: they reach the same stub.
+vi.mock("@ui-sdk/react/toast", async () => ({ toast: (await import("@inventory/ui/components/toast")).toast }))
 afterAll(() => vi.unstubAllGlobals())
 
 it("shows the first ten waiting rows, the remaining count and the save notice above the review", () => {

@@ -192,25 +192,27 @@ export function ItemEditor(props: ItemEditorProps) {
         else setEditor(ItemEditorState.Message.cases.Closed.make({}))
       }}
     >
-      <DialogTrigger asChild>
-        {props.trigger === "Button" ? (
-          <Button variant="outline" size="touch" disabled={saving} data-edit-item={itemId}>
-            {saving ? "Saving" : "Edit"}
-            <span className="sr-only"> {props.item.name}</span>
-          </Button>
-        ) : (
-          <Button
-            variant="ghost"
-            size="icon-xs"
-            title={`${saving ? "Saving" : "Edit"} ${props.item.name}`}
-            disabled={saving}
-            data-edit-item={itemId}
-          >
-            {saving ? <span className="text-xs">Saving</span> : <PencilIcon aria-hidden />}
-            <span className="sr-only">{saving ? ` ${props.item.name}` : `Edit ${props.item.name}`}</span>
-          </Button>
-        )}
-      </DialogTrigger>
+      {props.trigger === "Button" ? (
+        <DialogTrigger render={<Button variant="outline" size="touch" disabled={saving} data-edit-item={itemId} />}>
+          {saving ? "Saving" : "Edit"}
+          <span className="sr-only"> {props.item.name}</span>
+        </DialogTrigger>
+      ) : (
+        <DialogTrigger
+          render={
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              title={`${saving ? "Saving" : "Edit"} ${props.item.name}`}
+              disabled={saving}
+              data-edit-item={itemId}
+            />
+          }
+        >
+          {saving ? <span className="text-xs">Saving</span> : <PencilIcon aria-hidden />}
+          <span className="sr-only">{saving ? ` ${props.item.name}` : `Edit ${props.item.name}`}</span>
+        </DialogTrigger>
+      )}
       {ItemEditorState.State.match(editor, {
         Closed: () => null,
         Open: (open) => (
