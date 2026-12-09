@@ -2,7 +2,6 @@ import { describe, expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as Exit from "effect/Exit"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
@@ -228,8 +227,7 @@ describe("lint:fix", () => {
         yield* repo.write(repo.join(repo.root, "src/new.ts"), "export const n = 1\n")
         yield* repo.remove(repo.join(repo.root, "src/gone.ts"))
         yield* repo.write(repo.join(repo.root, "node_modules/.bin/oxlint"), fakeTool({ name: "oxlint", code: 1 }))
-        const exit = yield* Effect.exit(lintFix({ full: false, safeFixes: SafeFixes.layer }))
-        assertTrue(Exit.isFailure(exit))
+        yield* Effect.flip(lintFix({ full: false, safeFixes: SafeFixes.layer }))
         const written = yield* repo.text(repo.join(repo.root, "calls.txt"))
         const calls = A.filter(Str.split("\n")(written), Str.isNonEmpty)
         expect(calls.length).toBe(5)
@@ -412,8 +410,7 @@ describe("lint:fix's safe fixes", () => {
         yield* executable()
         yield* onMain()
         yield* repo.write(repo.join(repo.root, fixedFile), marked)
-        const exit = yield* Effect.exit(lintFix({ full: false, safeFixes: SafeFixes.layerOf([stopping, hazardsSpec]) }))
-        assertTrue(Exit.isFailure(exit))
+        yield* Effect.flip(lintFix({ full: false, safeFixes: SafeFixes.layerOf([stopping, hazardsSpec]) }))
         const left = yield* textOf(fixedFile)
         expect(left).toBe(marked)
       })
@@ -432,8 +429,7 @@ describe("lint:fix's safe fixes", () => {
           SafeFixes,
           RepoError.make({ path: "laws", message: "the laws could not be listed" }).pipe(Effect.fail)
         )
-        const exit = yield* Effect.exit(lintFix({ full: false, safeFixes: unmade }))
-        assertTrue(Exit.isFailure(exit))
+        yield* Effect.flip(lintFix({ full: false, safeFixes: unmade }))
         const left = yield* textOf(fixedFile)
         expect(left).toBe(marked)
         const written = yield* textOf("calls.txt")
