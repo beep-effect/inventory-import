@@ -132,7 +132,7 @@ A decision reaching outside its own packet may name a goal, a numbered step or a
   claims, 100 sceptic verdicts), a brief read twice by critics and four decisions. Graduated to the goal
   `app-mapping-tools` (2026-12-04), not yet begun.
 
-- [change-taxonomy](change-taxonomy/README.md): names and a closed vocabulary for CI jobs, pull requests and commits,
+- [change-taxonomy](change-taxonomy/README.md) (graduated to [commit-record](../goals/commit-record/SPEC.md)): names and a closed vocabulary for CI jobs, pull requests and commits,
   so the history can be queried, fed to a knowledge base and read by a later change ontology. Opened on 2026-12-04;
   a census of `main`, two divergent runs and four decisions, answered.
 
@@ -142,7 +142,7 @@ A decision reaching outside its own packet may name a goal, a numbered step or a
   `safe-fixes` (2026-12-05), not yet begun.
 
 - [ci-sharding](ci-sharding/README.md): whether and how the CI check is cut into shards as beep-effect's is, so a
-  run answers sooner without waiting longer for a runner. One report and nine decisions. Graduated to the goal
+  run answers sooner without waiting longer for a runner. One report and eleven decisions. Graduated to the goal
   `ci-plan` (2026-12-05), started.
 
 - [check-selection](check-selection/README.md): how a change comes to run only the checks it can fail, locally and

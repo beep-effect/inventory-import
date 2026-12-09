@@ -7,6 +7,7 @@
 import { expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
 import { Briefing, BriefingCandidate, buildBriefing } from "@beep/agent-record-model/Briefing"
 
@@ -48,7 +49,7 @@ it.effect(
       coverage: { unreadSessions: 2, unlinkedMerges: 3 }
     }
     const briefing = yield* Briefing.decodeEffect({ ...stamp, events: [], eventCount: 0 })
-    const built = buildBriefing({ ...briefing, candidates: [stated, inferred, foreign, unrelated] })
+    const built = buildBriefing(Struct.assign(briefing, { candidates: [stated, inferred, foreign, unrelated] }))
 
     const encoded = yield* Briefing.encodeEffect(built)
     expect(encoded).toEqual({ ...stamp, eventCount: 1, events: [{ kind: "Revert", at, reference: "commit-1" }] })

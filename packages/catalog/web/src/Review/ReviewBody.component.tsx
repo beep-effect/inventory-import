@@ -13,6 +13,7 @@ import * as Exit from "effect/Exit"
 import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as Struct from "effect/Struct"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 
 import { toast } from "sonner"
@@ -200,7 +201,8 @@ export function ReviewBody(props: ReviewBodyProps) {
       value: view.id,
       ended: (exit) =>
         Exit.match(exit, {
-          onSuccess: (suggested) => setLocal((now) => ReviewLocal.make({ ...now, suggested: O.some(suggested) })),
+          onSuccess: (suggested) =>
+            setLocal((now) => ReviewLocal.make(Struct.assign(now, { suggested: O.some(suggested) }))),
           onFailure: (cause) =>
             toastCause(cause, {
               lead: O.some(say(c.SuggestionFailed.make({}))),

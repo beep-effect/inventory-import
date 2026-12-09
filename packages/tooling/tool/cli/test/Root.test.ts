@@ -84,6 +84,7 @@ const services = Layer.mergeAll(
 const mounted = [
   "agents",
   "app",
+  "changes",
   "check",
   "ci",
   "config-sync",

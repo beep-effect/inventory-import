@@ -28,6 +28,7 @@ import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as Base64 from "effect/encoding/Base64"
 import * as HttpRouter from "effect/http/HttpRouter"
@@ -330,7 +331,7 @@ export const verifyMcpAccessToken: {
       Filter.fromPredicateOption((row: unknown) =>
         readStoredKey(row).pipe(
           O.filter((key) => O.match(key.expiresAt, { onNone: () => true, onSome: DateTime.isGreaterThan(now) })),
-          O.map((key) => ({ ...key.publicKey, kid: key.id }))
+          O.map((key) => Struct.assign(key.publicKey, { kid: key.id }))
         )
       )
     )

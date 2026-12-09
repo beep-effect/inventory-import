@@ -10,7 +10,6 @@ import { describe, expect, it } from "@effect/vitest"
 import { assertNone } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { constant } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -150,7 +149,12 @@ describe("the hook program", () => {
             Effect.provideService(
               CheckedOut,
               CheckedOut.of({
-                branchIn: constant(Effect.succeedNone)
+                branchIn: Effect.fn("test.noBranch")(function* (): Effect.fn.Return<O.Option<string>> {
+                  return O.none()
+                }),
+                tagsIn: Effect.fn("test.noTags")(function* (): Effect.fn.Return<ReadonlyArray<string>> {
+                  return []
+                })
               })
             )
           )
