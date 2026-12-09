@@ -6,14 +6,12 @@
 
 import * as A from "effect/Array"
 import * as Clock from "effect/Clock"
-import * as Config from "effect/Config"
 import * as Console from "effect/Console"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Formatter from "effect/Formatter"
 import * as O from "effect/Option"
 import * as Random from "effect/Random"
-import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as Scope from "effect/Scope"
 import * as Str from "effect/String"
@@ -26,6 +24,8 @@ import { RepoError } from "../../Cli.errors.ts"
 import type { Entry } from "../../Repo.service.ts"
 import { Repo } from "../../Repo.service.ts"
 import { compilerThreadEnv } from "../../internal/toolThreads.ts"
+import { cacheLine, planArgs, planEnv } from "../Cache/TurboCache.schema.ts"
+import { TurboCache } from "../Cache/TurboCache.service.ts"
 import type { RunGuardShape } from "../Guard/RunGuard.service.ts"
 import { RunGuard } from "../Guard/RunGuard.service.ts"
 import type { TurboCounts } from "./CheckRecord.schema.ts"
@@ -132,24 +132,23 @@ const ownRecord = Effect.fnUntraced(function* (input: {
  */
 const turboGrace = Duration.seconds(20)
 
-/** Bun loads secret references from .env literally. Resolve only the cache token for the turbo child. */
-const cacheTokenEnv = Effect.fnUntraced(function* (): Effect.fn.Return<
-  Record<string, Redacted.Redacted<string>>,
-  RepoError,
-  Repo
+/**
+ * What the child is given for its cache. Only turbo is given a plan: its words and its environment, with the run's
+ * one line printed. Reading the plan never fails: what cannot be read gives a local run, said in that line.
+ */
+const childCache = Effect.fnUntraced(function* (input: {
+  readonly command: string
+  readonly words: ReadonlyArray<string>
+}): Effect.fn.Return<
+  { readonly args: ReadonlyArray<string>; readonly env: ReturnType<typeof planEnv> },
+  never,
+  TurboCache
 > {
-  const failure = RepoError.make({
-    path: "TURBO_TOKEN",
-    message: "Could not read the cache token. Check the TURBO_TOKEN reference and 1Password CLI access."
-  })
-  const token = yield* Config.option(Config.Redacted("TURBO_TOKEN")).pipe(Effect.mapError(() => failure))
-  if (O.isNone(token)) return {}
-  const reference = Redacted.value(token.value)
-  if (!Str.startsWith("op://")(reference)) return {}
-  const repo = yield* Repo
-  const reply = yield* repo.run("op", ["read", "--no-newline", reference]).pipe(Effect.mapError(() => failure))
-  if (reply.code !== 0 || Str.isEmpty(reply.stdout)) return yield* failure
-  return { TURBO_TOKEN: Redacted.make(reply.stdout) }
+  if (input.command !== "turbo") return { args: A.empty<string>(), env: {} }
+  const turboCache = yield* TurboCache
+  const { plan, inputs } = yield* turboCache.read(input.words)
+  yield* Console.log(cacheLine({ plan, home: inputs.environment.home }))
+  return { args: planArgs(plan), env: planEnv(plan) }
 })
 
 /** The flags the runner sets itself, which it takes out of the caller's words so turbo reads each once. */
@@ -165,8 +164,8 @@ const ownFlag = (arg: string): boolean =>
  * **Details**
  *
  * The caller's words before turbo's `--` (without `--continue` and `--summarize`, which the runner sets), then
- * `--continue`, `--summarize`, the width words and the log words, then `--` and the task words when the caller gave a
- * `--`. The slow tests' `run test:slow -- --no-cache` becomes `run test:slow --continue --summarize --concurrency=2 --
+ * `--continue`, `--summarize`, the width words, the cache words (`--cache-dir` for the machine's shared folder) and the
+ * log words, then `--` and the task words when the caller gave a `--`. The slow tests' `run test:slow -- --no-cache` becomes `run test:slow --continue --summarize --concurrency=2 --
  * --no-cache`.
  *
  * @category converting
@@ -174,6 +173,7 @@ const ownFlag = (arg: string): boolean =>
 export const turboWords = (input: {
   readonly args: ReadonlyArray<string>
   readonly widthArgs: ReadonlyArray<string>
+  readonly cacheArgs: ReadonlyArray<string>
   readonly logArgs: ReadonlyArray<string>
 }): ReadonlyArray<string> => {
   const before = runnerWords(input.args)
@@ -183,6 +183,7 @@ export const turboWords = (input: {
     "--continue",
     "--summarize",
     ...input.widthArgs,
+    ...input.cacheArgs,
     ...input.logArgs,
     ...after
   ]
@@ -501,7 +502,7 @@ export const checkRunIn = Effect.fn("Check.run")(function* (
 ): Effect.fn.Return<
   void,
   RepoError | CheckRunFailed,
-  Repo | HostBudget | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope
+  Repo | HostBudget | TurboCache | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope
 > {
   const { args } = input
   const repo = yield* Repo
@@ -525,13 +526,14 @@ export const checkRunIn = Effect.fn("Check.run")(function* (
     )
   )
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
-  const tokenEnv = command.value === "turbo" ? yield* cacheTokenEnv() : {}
+  const cache = yield* childCache({ command: command.value, words: A.drop(args, 1) })
   const threads = yield* threadEnvOf(placed)
   const child = ChildProcess.make(
     command.value,
     turboWords({
       args: A.drop(args, 1),
       widthArgs: O.match(placed.widths, { onNone: () => A.empty<string>(), onSome: turboWidthArgs }),
+      cacheArgs: cache.args,
       logArgs: ownsLog ? [`--log-file=${structuredPath}`] : []
     }),
     {
@@ -539,7 +541,7 @@ export const checkRunIn = Effect.fn("Check.run")(function* (
       stdin: "inherit",
       stdout: "inherit",
       stderr: "inherit",
-      env: { ...O.match(placed.widths, { onNone: () => ({}), onSome: vitestWidthEnv }), ...threads, ...tokenEnv },
+      env: { ...O.match(placed.widths, { onNone: () => ({}), onSome: vitestWidthEnv }), ...threads, ...cache.env },
       extendEnv: true,
       killSignal: "SIGINT",
       forceKillAfter: turboGrace

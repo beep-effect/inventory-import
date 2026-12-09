@@ -1,5 +1,5 @@
 Package: miniflare
-Applies-to: 5.20261201.0-beta
+Applies-to: 5.20261207.1
 Upstream: not yet reported
 Why: When Durable Objects are inspected (`unsafeInspectDurableObjects`, which wrangler 4.171.0's `createTestHarness`
   turns on, or `unsafeLocalExplorer`), miniflare wraps each SQLite Durable Object class in a generated entry module

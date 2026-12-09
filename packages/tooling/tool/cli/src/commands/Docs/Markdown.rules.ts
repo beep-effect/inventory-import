@@ -126,11 +126,28 @@ interface ProseBlock {
   readonly inItem: boolean
 }
 
+/** A cell of a stack built newest first, so adding to it copies nothing. */
+interface Cell<A> {
+  readonly head: A
+  readonly rest: Stack<A>
+}
+
+/** A list kept newest first: adding one is constant work, however long it grows. */
+type Stack<A> = O.Option<Cell<A>>
+
+/** Put a value on top of a stack. */
+const push = <A>({ stack, head }: { readonly stack: Stack<A>; readonly head: A }): Stack<A> =>
+  O.some({ head, rest: stack })
+
+/** A stack's values, oldest first. */
+const listOf = <A>(stack: Stack<A>): ReadonlyArray<A> =>
+  A.reverse(A.unfold(stack, (top) => O.map(top, (cell) => [cell.head, cell.rest] as const)))
+
 /** What the reader of prose blocks knows between lines, and the blocks it has finished. */
 interface Reading {
-  readonly out: ReadonlyArray<ProseBlock>
+  readonly out: Stack<ProseBlock>
   // The block being gathered, and whether it began inside a list item.
-  readonly current: ReadonlyArray<NumberedLine>
+  readonly current: Stack<NumberedLine>
   readonly currentInItem: boolean
   readonly fence: O.Option<Fence>
   readonly fenceIndent: number
@@ -153,7 +170,7 @@ const change = ({ reader, to }: { readonly reader: Reader; readonly to: Partial<
 
 /** Add a line to the block being gathered. */
 const gather = ({ reader, line }: { readonly reader: Reader; readonly line: NumberedLine }): void =>
-  change({ reader, to: { current: A.append(MutableRef.get(reader).current, line) } })
+  change({ reader, to: { current: push({ stack: MutableRef.get(reader).current, head: line }) } })
 
 /** The reader and the line it is reading. */
 interface LineRead {
@@ -171,8 +188,9 @@ interface Placed {
 /** Close the block being gathered, if there is one. */
 const flush = (reader: Reader): void => {
   const { current, currentInItem, out } = MutableRef.get(reader)
-  if (A.isReadonlyArrayEmpty(current)) return
-  change({ reader, to: { out: A.append(out, { lines: current, inItem: currentInItem }), current: [] } })
+  if (O.isNone(current)) return
+  const block = { lines: listOf(current), inItem: currentInItem }
+  change({ reader, to: { out: push({ stack: out, head: block }), current: O.none() } })
 }
 
 /** A line that opens no item, indented to the content of the list it follows, is that item's. */
@@ -219,7 +237,7 @@ const opensBlock = (quoted: Quoted): boolean =>
 /** A line of a quoted paragraph written without its markers continues it (a lazy line), unless it opens a block. */
 const continuesLazily = ({ reading, quoted }: { readonly reading: Reading; readonly quoted: Quoted }): boolean =>
   quoted.depth < reading.quoteDepth &&
-  !A.isReadonlyArrayEmpty(reading.current) &&
+  O.isSome(reading.current) &&
   !reading.inIndented &&
   !isBlank(quoted.rest) &&
   !opensBlock(quoted)
@@ -284,11 +302,10 @@ const placeLine = ({ reader, line, indent, item }: Placed & { readonly line: Num
   if (standsAlone(line.text)) {
     flush(reader)
     const block = { lines: [line], inItem: inItem({ reader, indent }) }
-    change({ reader, to: { out: A.append(MutableRef.get(reader).out, block) } })
+    change({ reader, to: { out: push({ stack: MutableRef.get(reader).out, head: block }) } })
     return
   }
-  if (A.isReadonlyArrayEmpty(MutableRef.get(reader).current))
-    change({ reader, to: { currentInItem: inItem({ reader, indent }) } })
+  if (O.isNone(MutableRef.get(reader).current)) change({ reader, to: { currentInItem: inItem({ reader, indent }) } })
   gather({ reader, line })
 }
 
@@ -317,8 +334,8 @@ const readLine = ({ reader, line }: LineRead): void => {
  */
 const proseBlocks = (lines: ReadonlyArray<NumberedLine>): ReadonlyArray<ProseBlock> => {
   const reader: Reader = MutableRef.make<Reading>({
-    out: [],
-    current: [],
+    out: O.none(),
+    current: O.none(),
     currentInItem: false,
     fence: O.none(),
     fenceIndent: 0,
@@ -331,7 +348,7 @@ const proseBlocks = (lines: ReadonlyArray<NumberedLine>): ReadonlyArray<ProseBlo
   })
   for (const line of lines) readLine({ reader, line })
   flush(reader)
-  return MutableRef.get(reader).out
+  return listOf(MutableRef.get(reader).out)
 }
 
 /** A stretch of text as spaces, its line breaks kept, so every offset after it stays where it was. */

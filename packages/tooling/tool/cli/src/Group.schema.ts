@@ -22,6 +22,8 @@ import { $I } from "./internal/identity.ts"
 export const Group = LiteralKit([
   "agents",
   "app",
+  "cache",
+  "changes",
   "check",
   "ci",
   "config-sync",
@@ -69,6 +71,8 @@ export declare namespace Group {
   export type Encoded =
     | "agents"
     | "app"
+    | "cache"
+    | "changes"
     | "check"
     | "ci"
     | "config-sync"

@@ -13,6 +13,7 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import type * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
+import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
@@ -59,12 +60,13 @@ const redoRowUndo = ({
   readonly read: Review
 }): QueuedReviewAct =>
   withCommand(
-    UndoRowStep.Command.make({
-      ...command,
-      madeOn: matchingOf(read),
-      sawUndone: undoneAt(read, command.row),
-      covered: coveredAfter(read, command.row, command.undo)
-    })
+    UndoRowStep.Command.make(
+      Struct.assign(command, {
+        madeOn: matchingOf(read),
+        sawUndone: undoneAt(read, command.row),
+        covered: coveredAfter(read, command.row, command.undo)
+      })
+    )
   )
 
 const groupsAfter = Effect.fnUntraced(function* ({
@@ -132,7 +134,7 @@ interface RetryInput {
 type RetryError = ListError | S.SchemaError
 
 const redoGroupUndo = ({ command, read }: { readonly command: UndoGroup.Command; readonly read: Review }): Retry =>
-  send(withCommand(UndoGroup.Command.make({ ...command, seen: read.place.change })))
+  send(withCommand(UndoGroup.Command.make(Struct.assign(command, { seen: read.place.change }))))
 
 /** A row act refused for a group's rows: sent again once the groups made since are known and none holds its row. */
 const afterGroups = Effect.fnUntraced(function* ({

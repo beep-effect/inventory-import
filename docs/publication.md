@@ -14,6 +14,10 @@ The pre-commit hook runs `bun run beep lint fix --staged`: the imports law's rep
 staged files whose working copy is the staged one, and the fixes join the commit. A partially staged file is named and
 left as it is, and a merge being committed is left alone. It never refuses a commit; what it cannot fix is printed, and
 hosted CI stays the check ([decision](../explorations/ideal-architecture/decisions/2026-12-05-pre-commit-runs-lint-fix.md)).
+When a package.json, `bun.lock` or `bunfig.toml` is staged, it then runs `bun run beep deps lockfile --staged`:
+`bun install --lockfile-only` rewrites `bun.lock` and a changed one joins the commit, so a `bun install` after pulling
+it changes nothing. A `bun.lock` with unstaged changes of its own is left alone, and CI's `lockfile:check` stays the
+check ([decision](../explorations/ideal-architecture/decisions/2026-12-05-pre-commit-brings-bun-lock-along.md)).
 A checkout installed before it registers the hook with `bun install`.
 
 ### Push a feature branch

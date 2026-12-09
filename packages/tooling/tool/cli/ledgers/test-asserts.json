@@ -13,7 +13,6 @@
   "packages/tooling/tool/cli/test/InfraSetup.test.ts": 4,
   "packages/tooling/tool/cli/test/LedgerCarry.test.ts": 4,
   "packages/tooling/tool/cli/test/LedgerReads.test.ts": 4,
-  "packages/tooling/tool/cli/test/LintFix.test.ts": 1,
   "packages/tooling/tool/cli/test/Mutants.test.ts": 6,
   "packages/tooling/tool/cli/test/PatchMutants.test.ts": 3,
   "packages/tooling/tool/cli/test/PrHook.test.ts": 1,
