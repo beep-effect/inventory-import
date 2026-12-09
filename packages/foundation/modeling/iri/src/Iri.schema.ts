@@ -42,6 +42,9 @@ const forbiddenBidiFormattingCodePoints = [
   0x202e // RIGHT-TO-LEFT OVERRIDE
 ] as const
 
+// The RFC 3986 sub-delims: ! $ & ' ( ) * + , ; =
+const subDelimCodePoints = [0x21, 0x24, 0x26, 0x27, 0x28, 0x29, 0x2a, 0x2b, 0x2c, 0x3b, 0x3d] as const
+
 const ucscharRanges = [
   [0x00a0, 0xd7ff],
   [0xf900, 0xfdcf],
@@ -183,24 +186,20 @@ const isAsciiUnreserved = (codePoint: number): boolean =>
   codePoint === 0x5f ||
   codePoint === 0x7e
 
-const isSubDelim = (codePoint: number): boolean =>
-  codePoint === 0x21 ||
-  codePoint === 0x24 ||
-  codePoint === 0x26 ||
-  codePoint === 0x27 ||
-  codePoint === 0x28 ||
-  codePoint === 0x29 ||
-  codePoint === 0x2a ||
-  codePoint === 0x2b ||
-  codePoint === 0x2c ||
-  codePoint === 0x3b ||
-  codePoint === 0x3d
-
-const isForbiddenBidiFormattingCodePoint = (codePoint: number): boolean =>
+const isCodePointListed: {
+  (codePoints: ReadonlyArray<number>): (codePoint: number) => boolean
+  (codePoint: number, codePoints: ReadonlyArray<number>): boolean
+} = dual(2, (codePoint: number, codePoints: ReadonlyArray<number>): boolean =>
   pipe(
-    forbiddenBidiFormattingCodePoints,
+    codePoints,
     A.some((candidate) => candidate === codePoint)
   )
+)
+
+const isSubDelim = (codePoint: number): boolean => isCodePointListed(codePoint, subDelimCodePoints)
+
+const isForbiddenBidiFormattingCodePoint = (codePoint: number): boolean =>
+  isCodePointListed(codePoint, forbiddenBidiFormattingCodePoints)
 
 const isUcschar = (codePoint: number): boolean => isCodePointInRanges(codePoint, ucscharRanges)
 
@@ -218,6 +217,44 @@ const isPctEncodedAt: {
 
   return input[index] === "%" && first !== undefined && second !== undefined && isHexDigit(first) && isHexDigit(second)
 })
+
+// How far one scan step advances: a width in code units, "stop" at a stop code point, undefined when invalid.
+type ScanStep = number | "stop" | undefined
+
+const codePointWidth = (codePoint: number): number => (codePoint > 0xffff ? 2 : 1)
+
+const isAllowedCodePoint: {
+  (allowCodePoint: CodePointPredicate): (codePoint: number) => boolean
+  (codePoint: number, allowCodePoint: CodePointPredicate): boolean
+} = dual(
+  2,
+  (codePoint: number, allowCodePoint: CodePointPredicate): boolean =>
+    !isForbiddenBidiFormattingCodePoint(codePoint) && allowCodePoint(codePoint)
+)
+
+const scanStepAt: {
+  (index: number, allowCodePoint: CodePointPredicate, stopCodePoint: CodePointPredicate): (input: string) => ScanStep
+  (input: string, index: number, allowCodePoint: CodePointPredicate, stopCodePoint: CodePointPredicate): ScanStep
+} = dual(
+  4,
+  (input: string, index: number, allowCodePoint: CodePointPredicate, stopCodePoint: CodePointPredicate): ScanStep => {
+    const codePoint = codePointAt(input, index)
+
+    if (codePoint === undefined) {
+      return undefined
+    }
+
+    if (stopCodePoint(codePoint)) {
+      return "stop"
+    }
+
+    if (codePoint === PERCENT) {
+      return isPctEncodedAt(input, index) ? 3 : undefined
+    }
+
+    return isAllowedCodePoint(codePoint, allowCodePoint) ? codePointWidth(codePoint) : undefined
+  }
+)
 
 const scanComponent: {
   (
@@ -246,45 +283,21 @@ const scanComponent: {
     let index = start
 
     while (index < Str.length(input)) {
-      const codePoint = codePointAt(input, index)
+      const step = scanStepAt(input, index, allowCodePoint, stopCodePoint)
 
-      if (codePoint === undefined) {
+      if (step === undefined) {
         return undefined
       }
 
-      const width = codePoint > 0xffff ? 2 : 1
-
-      if (stopCodePoint(codePoint)) {
+      if (step === "stop") {
         break
       }
 
-      if (codePoint === PERCENT) {
-        if (!isPctEncodedAt(input, index)) {
-          return undefined
-        }
-
-        index += 3
-        consumed += 3
-        continue
-      }
-
-      if (isForbiddenBidiFormattingCodePoint(codePoint)) {
-        return undefined
-      }
-
-      if (!allowCodePoint(codePoint)) {
-        return undefined
-      }
-
-      index += width
-      consumed += width
+      index += step
+      consumed += step
     }
 
-    if (consumed >= minimumLength) {
-      return index
-    }
-
-    return undefined
+    return consumed >= minimumLength ? index : undefined
   }
 )
 
@@ -329,6 +342,22 @@ const isValidIPv4Address = (input: string): boolean => {
   return pipe(octets, A.every(isValidIPv4Octet))
 }
 
+// How many 16-bit pieces one IPv6 segment stands for: an IPv4 tail counts two.
+const ipv6SegmentWidth: {
+  (allowIpv4Tail: boolean): (segment: string) => number | undefined
+  (segment: string, allowIpv4Tail: boolean): number | undefined
+} = dual(2, (segment: string, allowIpv4Tail: boolean): number | undefined => {
+  if (Str.isEmpty(segment)) {
+    return undefined
+  }
+
+  if (findAsciiCharacter(segment, ".") !== undefined) {
+    return allowIpv4Tail && isValidIPv4Address(segment) ? 2 : undefined
+  }
+
+  return isValidH16(segment) ? 1 : undefined
+})
+
 const parseIpv6Side: {
   (allowIpv4Tail: boolean): (input: string) => number | undefined
   (input: string, allowIpv4Tail: boolean): number | undefined
@@ -342,28 +371,13 @@ const parseIpv6Side: {
   let index = 0
 
   for (const segment of segments) {
-    if (Str.isEmpty(segment)) {
+    const width = ipv6SegmentWidth(segment, allowIpv4Tail && index === segments.length - 1)
+
+    if (width === undefined) {
       return undefined
     }
 
-    const isLast = index === segments.length - 1
-    const hasDot = findAsciiCharacter(segment, ".") !== undefined
-
-    if (hasDot) {
-      if (!allowIpv4Tail || !isLast || !isValidIPv4Address(segment)) {
-        return undefined
-      }
-
-      count += 2
-      index += 1
-      continue
-    }
-
-    if (!isValidH16(segment)) {
-      return undefined
-    }
-
-    count += 1
+    count += width
     index += 1
   }
 
@@ -396,12 +410,11 @@ const isValidIPv6Address = (input: string): boolean => {
   return leftCount + rightCount < 8
 }
 
-const isValidIPvFuture = (input: string): boolean => {
-  if (Str.length(input) < 4 || input[0] !== "v") {
-    return false
-  }
-
-  let index = 1
+const endOfHexDigits: {
+  (start: number): (input: string) => number
+  (input: string, start: number): number
+} = dual(2, (input: string, start: number): number => {
+  let index = start
 
   while (index < Str.length(input)) {
     const codePoint = codePointAt(input, index)
@@ -413,16 +426,24 @@ const isValidIPvFuture = (input: string): boolean => {
     index += 1
   }
 
+  return index
+})
+
+const isIPvFutureCodePoint = (codePoint: number): boolean =>
+  isAsciiUnreserved(codePoint) || isSubDelim(codePoint) || codePoint === COLON
+
+const isValidIPvFuture = (input: string): boolean => {
+  if (Str.length(input) < 4 || input[0] !== "v") {
+    return false
+  }
+
+  const index = endOfHexDigits(input, 1)
+
   if (index === 1 || input[index] !== ".") {
     return false
   }
 
-  const tail = sliceFrom(input, index + 1)
-
-  return scanEntireComponent(
-    tail,
-    (codePoint) => isAsciiUnreserved(codePoint) || isSubDelim(codePoint) || codePoint === COLON
-  )
+  return scanEntireComponent(sliceFrom(input, index + 1), isIPvFutureCodePoint)
 }
 
 const isValidIpLiteral = (input: string): boolean => isValidIPv6Address(input) || isValidIPvFuture(input)
@@ -433,75 +454,78 @@ const isValidIRegName = (input: string): boolean =>
 const isValidIUserInfo = (input: string): boolean =>
   scanEntireComponent(input, (codePoint) => isIunreserved(codePoint) || isSubDelim(codePoint) || codePoint === COLON)
 
-const isValidHostPort = (input: string): boolean => {
-  if (input[0] === "[") {
-    const closeBracketIndex = findAsciiCharacter(input, "]")
+const isValidPortSuffix = (remainder: string): boolean =>
+  Str.isEmpty(remainder) || (remainder[0] === ":" && isValidPort(sliceFrom(remainder, 1)))
 
-    if (closeBracketIndex === undefined) {
-      return false
-    }
+const isValidBracketedHostPort = (input: string): boolean => {
+  const closeBracketIndex = findAsciiCharacter(input, "]")
 
-    const host = slice(input, 1, closeBracketIndex)
-    const remainder = sliceFrom(input, closeBracketIndex + 1)
-
-    if (!isValidIpLiteral(host)) {
-      return false
-    }
-
-    if (Str.isEmpty(remainder)) {
-      return true
-    }
-
-    return remainder[0] === ":" && isValidPort(sliceFrom(remainder, 1))
+  if (closeBracketIndex === undefined) {
+    return false
   }
 
+  return (
+    isValidIpLiteral(slice(input, 1, closeBracketIndex)) && isValidPortSuffix(sliceFrom(input, closeBracketIndex + 1))
+  )
+}
+
+const isValidPlainHostPort = (input: string): boolean => {
   if (countAsciiCharacter(input, ":") > 1) {
     return false
   }
 
   const colonIndex = findAsciiCharacterFromEnd(input, ":")
-  const host = colonIndex === undefined ? input : slice(input, 0, colonIndex)
-  const port = colonIndex === undefined ? undefined : sliceFrom(input, colonIndex + 1)
 
-  if (port !== undefined && !isValidPort(port)) {
+  if (colonIndex !== undefined && !isValidPort(sliceFrom(input, colonIndex + 1))) {
     return false
   }
 
+  const host = colonIndex === undefined ? input : slice(input, 0, colonIndex)
+
   return isValidIPv4Address(host) || isValidIRegName(host)
+}
+
+const isValidHostPort = (input: string): boolean =>
+  input[0] === "[" ? isValidBracketedHostPort(input) : isValidPlainHostPort(input)
+
+// A slash, question mark or hash ends an authority or a path segment.
+const isComponentDelimiter = (character: string | undefined): boolean =>
+  character === "/" || character === "?" || character === "#"
+
+const endOfAuthority: {
+  (start: number): (input: string) => number
+  (input: string, start: number): number
+} = dual(2, (input: string, start: number): number => {
+  let end = start
+
+  while (end < Str.length(input) && !isComponentDelimiter(input[end])) {
+    end += 1
+  }
+
+  return end
+})
+
+const isValidAuthority = (authority: string): boolean => {
+  if (countAsciiCharacter(authority, "@") > 1) {
+    return false
+  }
+
+  const atIndex = findAsciiCharacter(authority, "@")
+
+  if (atIndex === undefined) {
+    return isValidHostPort(authority)
+  }
+
+  return isValidIUserInfo(slice(authority, 0, atIndex)) && isValidHostPort(sliceFrom(authority, atIndex + 1))
 }
 
 const parseAuthority: {
   (start: number): (input: string) => ParseEnd
   (input: string, start: number): ParseEnd
 } = dual(2, (input: string, start: number): ParseEnd => {
-  let end = start
+  const end = endOfAuthority(input, start)
 
-  while (end < Str.length(input)) {
-    const character = input[end]
-
-    if (character === "/" || character === "?" || character === "#") {
-      break
-    }
-
-    end += 1
-  }
-
-  const authority = slice(input, start, end)
-  const atCount = countAsciiCharacter(authority, "@")
-
-  if (atCount > 1) {
-    return undefined
-  }
-
-  const atIndex = findAsciiCharacter(authority, "@")
-  const userInfo = atIndex === undefined ? undefined : slice(authority, 0, atIndex)
-  const hostPort = atIndex === undefined ? authority : sliceFrom(authority, atIndex + 1)
-
-  if (userInfo !== undefined && !isValidIUserInfo(userInfo)) {
-    return undefined
-  }
-
-  return isValidHostPort(hostPort) ? end : undefined
+  return isValidAuthority(slice(input, start, end)) ? end : undefined
 })
 
 const parseIsegment: {
@@ -537,186 +561,124 @@ const parseIPathAbempty: {
   return index
 })
 
+// A path whose first segment is not empty, then any number of "/" segments. The first segment of a relative
+// reference's path may not hold a colon, so it cannot be read as a scheme.
+const parseLeadingSegmentPath: {
+  (start: number, allowColonInFirstSegment: boolean): (input: string) => ParseEnd
+  (input: string, start: number, allowColonInFirstSegment: boolean): ParseEnd
+} = dual(3, (input: string, start: number, allowColonInFirstSegment: boolean): ParseEnd => {
+  const firstSegmentEnd = parseIsegment(input, start, 1, allowColonInFirstSegment)
+
+  return firstSegmentEnd === undefined ? undefined : parseIPathAbempty(input, firstSegmentEnd)
+})
+
+const startsSegmentAt: {
+  (index: number): (input: string) => boolean
+  (input: string, index: number): boolean
+} = dual(2, (input: string, index: number): boolean => index < Str.length(input) && !isComponentDelimiter(input[index]))
+
 const parseIPathAbsolute: {
   (start: number): (input: string) => ParseEnd
   (input: string, start: number): ParseEnd
 } = dual(2, (input: string, start: number): ParseEnd => {
-  let index = start + 1
+  const index = start + 1
 
-  if (index < Str.length(input) && input[index] !== "/" && input[index] !== "?" && input[index] !== "#") {
-    const firstSegmentEnd = parseIsegment(input, index, 1, true)
-
-    if (firstSegmentEnd === undefined) {
-      return undefined
-    }
-
-    index = firstSegmentEnd
-
-    while (index < Str.length(input) && input[index] === "/") {
-      const segmentEnd = parseIsegment(input, index + 1, 0, true)
-
-      if (segmentEnd === undefined) {
-        return undefined
-      }
-
-      index = segmentEnd
-    }
-  }
-
-  return index
+  return startsSegmentAt(input, index) ? parseLeadingSegmentPath(input, index, true) : index
 })
 
-const parseIPathRootless: {
+const parseAuthorityPath: {
   (start: number): (input: string) => ParseEnd
   (input: string, start: number): ParseEnd
 } = dual(2, (input: string, start: number): ParseEnd => {
-  const firstSegmentEnd = parseIsegment(input, start, 1, true)
+  const authorityEnd = parseAuthority(input, start)
 
-  if (firstSegmentEnd === undefined) {
-    return undefined
-  }
-
-  let index = firstSegmentEnd
-
-  while (index < Str.length(input) && input[index] === "/") {
-    const segmentEnd = parseIsegment(input, index + 1, 0, true)
-
-    if (segmentEnd === undefined) {
-      return undefined
-    }
-
-    index = segmentEnd
-  }
-
-  return index
+  return authorityEnd === undefined ? undefined : parseIPathAbempty(input, authorityEnd)
 })
 
-const parseIPathNoScheme: {
-  (start: number): (input: string) => ParseEnd
-  (input: string, start: number): ParseEnd
-} = dual(2, (input: string, start: number): ParseEnd => {
-  const firstSegmentEnd = parseIsegment(input, start, 1, false)
-
-  if (firstSegmentEnd === undefined) {
-    return undefined
-  }
-
-  let index = firstSegmentEnd
-
-  while (index < Str.length(input) && input[index] === "/") {
-    const segmentEnd = parseIsegment(input, index + 1, 0, true)
-
-    if (segmentEnd === undefined) {
-      return undefined
-    }
-
-    index = segmentEnd
-  }
-
-  return index
-})
-
-const parseIQuery: {
+const parseSlashPath: {
   (start: number): (input: string) => ParseEnd
   (input: string, start: number): ParseEnd
 } = dual(2, (input: string, start: number): ParseEnd =>
-  scanComponent(
-    input,
-    start,
-    (codePoint) =>
-      isIunreserved(codePoint) ||
-      isSubDelim(codePoint) ||
-      codePoint === COLON ||
-      codePoint === AT ||
-      codePoint === FORWARD_SLASH ||
-      codePoint === QUESTION_MARK ||
-      isIprivate(codePoint),
-    (codePoint) => codePoint === HASH,
-    0
-  )
+  input[start + 1] === "/" ? parseAuthorityPath(input, start + 2) : parseIPathAbsolute(input, start)
 )
 
-const parseIFragment: {
-  (start: number): (input: string) => ParseEnd
-  (input: string, start: number): ParseEnd
-} = dual(2, (input: string, start: number): ParseEnd =>
-  scanComponent(
-    input,
-    start,
-    (codePoint) =>
-      isIunreserved(codePoint) ||
-      isSubDelim(codePoint) ||
-      codePoint === COLON ||
-      codePoint === AT ||
-      codePoint === FORWARD_SLASH ||
-      codePoint === QUESTION_MARK,
-    () => false,
-    0
-  )
-)
+// The part between the scheme (or the start of a relative reference) and the query: an authority and path, an
+// absolute path, a path that starts with a segment, or nothing.
+const parseHierarchicalPart: {
+  (start: number, allowColonInFirstSegment: boolean): (input: string) => ParseEnd
+  (input: string, start: number, allowColonInFirstSegment: boolean): ParseEnd
+} = dual(3, (input: string, start: number, allowColonInFirstSegment: boolean): ParseEnd => {
+  if (input[start] === "/") {
+    return parseSlashPath(input, start)
+  }
+
+  return startsSegmentAt(input, start) ? parseLeadingSegmentPath(input, start, allowColonInFirstSegment) : start
+})
+
+const isIfragmentCodePoint = (codePoint: number): boolean =>
+  isIunreserved(codePoint) ||
+  isSubDelim(codePoint) ||
+  codePoint === COLON ||
+  codePoint === AT ||
+  codePoint === FORWARD_SLASH ||
+  codePoint === QUESTION_MARK
+
+const isIqueryCodePoint = (codePoint: number): boolean => isIfragmentCodePoint(codePoint) || isIprivate(codePoint)
+
+// An optional component: the marker that opens it, the code points it allows and the code points that end it.
+interface OptionalComponentSyntax {
+  readonly marker: "?" | "#"
+  readonly allowCodePoint: CodePointPredicate
+  readonly stopCodePoint: CodePointPredicate
+}
+
+const iqueryComponent: OptionalComponentSyntax = {
+  marker: "?",
+  allowCodePoint: isIqueryCodePoint,
+  stopCodePoint: (codePoint) => codePoint === HASH
+}
+
+const ifragmentComponent: OptionalComponentSyntax = {
+  marker: "#",
+  allowCodePoint: isIfragmentCodePoint,
+  stopCodePoint: () => false
+}
 
 const parseOptionalComponent: {
-  (
-    start: number,
-    marker: "?" | "#",
-    parseComponent: (input: string, start: number) => ParseEnd
-  ): (input: string) => ParseEnd
-  (
-    input: string,
-    start: number,
-    marker: "?" | "#",
-    parseComponent: (input: string, start: number) => ParseEnd
-  ): ParseEnd
-} = dual(
-  4,
-  (
-    input: string,
-    start: number,
-    marker: "?" | "#",
-    parseComponent: (input: string, start: number) => ParseEnd
-  ): ParseEnd => (input[start] === marker ? parseComponent(input, start + 1) : start)
+  (start: number, component: OptionalComponentSyntax): (input: string) => ParseEnd
+  (input: string, start: number, component: OptionalComponentSyntax): ParseEnd
+} = dual(3, (input: string, start: number, component: OptionalComponentSyntax): ParseEnd =>
+  input[start] === component.marker
+    ? scanComponent(input, start + 1, component.allowCodePoint, component.stopCodePoint, 0)
+    : start
 )
 
-const parseIHierPart: {
+// After the first letter a scheme holds letters, digits, "+", "-" and ".".
+const isSchemeTailCodePoint = (codePoint: number): boolean =>
+  isAlpha(codePoint) || isDigit(codePoint) || codePoint === 0x2b || codePoint === 0x2d || codePoint === DOT
+
+// The index of the colon that ends the scheme, or undefined when a code point before it is not allowed.
+const endOfSchemeTail: {
   (start: number): (input: string) => ParseEnd
   (input: string, start: number): ParseEnd
 } = dual(2, (input: string, start: number): ParseEnd => {
-  if (input[start] === "/" && input[start + 1] === "/") {
-    const authorityEnd = parseAuthority(input, start + 2)
+  let index = start
 
-    return authorityEnd === undefined ? undefined : parseIPathAbempty(input, authorityEnd)
+  while (index < Str.length(input)) {
+    if (input[index] === ":") {
+      return index
+    }
+
+    const codePoint = codePointAt(input, index)
+
+    if (codePoint === undefined || !isSchemeTailCodePoint(codePoint)) {
+      return undefined
+    }
+
+    index += 1
   }
 
-  if (input[start] === "/") {
-    return parseIPathAbsolute(input, start)
-  }
-
-  if (start === Str.length(input) || input[start] === "?" || input[start] === "#") {
-    return start
-  }
-
-  return parseIPathRootless(input, start)
-})
-
-const parseIRelativePart: {
-  (start: number): (input: string) => ParseEnd
-  (input: string, start: number): ParseEnd
-} = dual(2, (input: string, start: number): ParseEnd => {
-  if (input[start] === "/" && input[start + 1] === "/") {
-    const authorityEnd = parseAuthority(input, start + 2)
-
-    return authorityEnd === undefined ? undefined : parseIPathAbempty(input, authorityEnd)
-  }
-
-  if (input[start] === "/") {
-    return parseIPathAbsolute(input, start)
-  }
-
-  if (start === Str.length(input) || input[start] === "?" || input[start] === "#") {
-    return start
-  }
-
-  return parseIPathNoScheme(input, start)
+  return undefined
 })
 
 const parseScheme: {
@@ -729,28 +691,7 @@ const parseScheme: {
     return undefined
   }
 
-  let index = start + 1
-
-  while (index < Str.length(input)) {
-    const character = input[index]
-
-    if (character === ":") {
-      return index
-    }
-
-    const codePoint = codePointAt(input, index)
-
-    if (
-      codePoint === undefined ||
-      (!isAlpha(codePoint) && !isDigit(codePoint) && character !== "+" && character !== "-" && character !== ".")
-    ) {
-      return undefined
-    }
-
-    index += 1
-  }
-
-  return undefined
+  return endOfSchemeTail(input, start + 1)
 })
 
 const parseAbsoluteIriEnd = (input: string): ParseEnd => {
@@ -760,13 +701,13 @@ const parseAbsoluteIriEnd = (input: string): ParseEnd => {
     return undefined
   }
 
-  const hierPartEnd = parseIHierPart(input, schemeEnd + 1)
+  const hierPartEnd = parseHierarchicalPart(input, schemeEnd + 1, true)
 
   if (hierPartEnd === undefined) {
     return undefined
   }
 
-  return parseOptionalComponent(input, hierPartEnd, "?", parseIQuery)
+  return parseOptionalComponent(input, hierPartEnd, iqueryComponent)
 }
 
 const parseIriEnd = (input: string): ParseEnd => {
@@ -776,23 +717,23 @@ const parseIriEnd = (input: string): ParseEnd => {
     return undefined
   }
 
-  return parseOptionalComponent(input, index, "#", parseIFragment)
+  return parseOptionalComponent(input, index, ifragmentComponent)
 }
 
 const parseRelativeIriReferenceEnd = (input: string): ParseEnd => {
-  let index = parseIRelativePart(input, 0)
+  let index = parseHierarchicalPart(input, 0, false)
 
   if (index === undefined) {
     return undefined
   }
 
-  index = parseOptionalComponent(input, index, "?", parseIQuery)
+  index = parseOptionalComponent(input, index, iqueryComponent)
 
   if (index === undefined) {
     return undefined
   }
 
-  return parseOptionalComponent(input, index, "#", parseIFragment)
+  return parseOptionalComponent(input, index, ifragmentComponent)
 }
 
 const isAbsoluteIri = (input: string): boolean => parseAbsoluteIriEnd(input) === Str.length(input)
