@@ -116,11 +116,13 @@ class StoredEmail extends S.Opaque<StoredEmail, { readonly brand: unique symbol 
   static readonly decodeUnknownOption = S.decodeUnknownOption(this)
 }
 
+// Better Auth hands back only the member fields its organization plugin declares, and `removedAt` is the app's own
+// column, so a current member's row may carry no such key at all.
 class CurrentMember extends S.Opaque<CurrentMember, { readonly brand: unique symbol }>()(
   S.Struct({
     removedAt: S.DateTimeUtcFromString.pipe(
       S.annotateKey({ description: "When the person was removed, if they were" }),
-      S.OptionFromNullishOr
+      S.OptionFromOptionalNullOr
     )
   }).pipe($I.annotate("CurrentMember", { description: "A membership row, current while it has no removal time" }))
 ) {

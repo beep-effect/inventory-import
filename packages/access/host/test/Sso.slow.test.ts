@@ -115,11 +115,12 @@ const claims = (email: string): UnknownValue => {
   }
 }
 
-/** What the stubbed issuer answers, as JSON: its discovery document, its token endpoint and its key endpoint. */
+/** What the stubbed issuer answers, as JSON: its discovery document and its token, key and userinfo endpoints. */
 interface Stubbed {
   readonly discovery: string
   readonly tokens: string
   readonly keys: string
+  readonly userInfo: string
 }
 
 /** The stub's answers when the token endpoint hands out a token for `email`. */
@@ -139,7 +140,9 @@ const stubOf = Effect.fnUntraced(function* (input: {
     id_token_signing_alg_values_supported: ["RS256"]
   })
   const tokens = yield* jsonBody({ access_token: "access", id_token: token, token_type: "Bearer", expires_in: 3600 })
-  return { discovery, tokens, keys: input.stub.keys }
+  // The userinfo answer names the same subject as the ID token; Better Auth refuses a mismatch.
+  const userInfo = yield* jsonBody({ sub: input.email, email: input.email, email_verified: true, name: "Member" })
+  return { discovery, tokens, keys: input.stub.keys, userInfo }
 })
 
 /** The stub's answer to a request for `url`, when it is one the stub serves. */
@@ -147,6 +150,7 @@ const answerOf = ({ url, stubbed }: { readonly url: string; readonly stubbed: St
   if (Str.includes(url, "/.well-known/openid-configuration")) return O.some(stubbed.discovery)
   if (Str.includes(url, `${issuer}/token`)) return O.some(stubbed.tokens)
   if (Str.includes(url, `${issuer}/jwks`)) return O.some(stubbed.keys)
+  if (Str.includes(url, `${issuer}/userinfo`)) return O.some(stubbed.userInfo)
   return O.none()
 }
 
@@ -154,8 +158,8 @@ const answerOf = ({ url, stubbed }: { readonly url: string; readonly stubbed: St
 const dataAddress = (json: string) => `data:application/json,${encodeURIComponent(json)}`
 
 /**
- * Runs `run` while the issuer's discovery, token and key endpoints answer from the stub; every other request goes
- * out. A stubbed request is fetched again as a data address holding its answer.
+ * Runs `run` while the issuer's discovery, token, key and userinfo endpoints answer from the stub; every other
+ * request goes out. A stubbed request is fetched again as a data address holding its answer.
  */
 const withIssuer = <A, E, R>(input: {
   readonly run: Effect.Effect<A, E, R>
@@ -438,6 +442,8 @@ const oidc = Effect.fnUntraced(function* (input: {
     path: "/api/auth/sign-in/sso",
     body: { providerId: "prairie-oidc", email: input.email, callbackURL: "/done", errorCallbackURL: "/done" }
   })
+  // A start Better Auth refuses (an unverified domain) sends nowhere: its refusal is the answer.
+  if (started.response.status !== 200) return started.response
   const startedText = yield* text(started.response)
   const body = yield* Started.FromJson.decodeEffect(startedText).pipe(Effect.mapError(rejectedAuthCall))
   const state = yield* Effect.fromOption(O.fromNullishOr(new URL(body.url).searchParams.get("state"))).pipe(

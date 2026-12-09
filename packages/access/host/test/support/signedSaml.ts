@@ -139,7 +139,8 @@ export const samlFixture = Effect.fnUntraced(function* (): Effect.fn.Return<Saml
       attributes: [
         {
           name: "email",
-          valueTag: "attrEmail",
+          // samlify writes the value as `{attr<ValueTag>}`, so this is the `attrEmail` filled in below.
+          valueTag: "email",
           nameFormat: "urn:oasis:names:tc:SAML:2.0:attrname-format:basic",
           valueXsiType: "xs:string"
         }
