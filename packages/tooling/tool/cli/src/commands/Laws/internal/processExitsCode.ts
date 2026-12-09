@@ -57,7 +57,7 @@ import { children, identifierName, isNode, nodes, syntaxNodeTypes, textOf, typeI
  * The process, its exit function, the global object, `require`, or anything else.
  */
 const Meaning = LiteralKit(["Process", "Exit", "GlobalObject", "Require", "Other"]).pipe(
-  $I.annotate("ProcessExitMeaning", { description: "What a name stands for, as far as the process exits law cares" })
+  $I.annotate("Meaning", { description: "What a name stands for, as far as the process exits law cares" })
 )
 
 type Meaning = typeof Meaning.Type
