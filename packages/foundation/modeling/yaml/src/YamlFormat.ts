@@ -94,6 +94,11 @@ class YamlFormatInvariantFailure extends S.TaggedError<YamlFormatInvariantFailur
 export type YamlRangeLike = YamlRange | { readonly offset: number; readonly length: number }
 
 /**
+ * Options controlling formatting behavior: every YamlStringifyOptions field (derived, not hand-duplicated —
+ * including `indentSequences`, `quoteStyle` and `quoteCompat`) plus `preserveComments` (default `true`), `range`
+ * (restrict edits to a region; the positional `range` argument of YamlFormat.format takes precedence over this
+ * field) and `requoteScalars` (default `false`).
+ *
  * **Details**
  *
  * `requoteScalars` makes `quoteStyle` apply to scalars **already quoted in
@@ -218,13 +223,16 @@ const NonFiniteIndexKind = LiteralKit(["NaN", "PositiveInfinity", "NegativeInfin
 )
 
 /**
- * NaN or a signed infinity, as a failed modification's echoed `path` holds it in place of the number.
+ * Tagged representation of NaN or signed infinity in a failed modification's echoed path; only the error payload
+ * is normalized, navigation still receives the original number.
  *
  * **When to use**
  *
  * Use to tell a non-finite index apart from a key or a finite index when reading `YamlModificationError.path`.
  *
  * **Details**
+ *
+ * NaN or a signed infinity, as a failed modification's echoed `path` holds it in place of the number.
  *
  * Only the error's payload carries this form; navigation still receives the original number. Its `toString` is the
  * number's own spelling (`NaN`, `Infinity`, `-Infinity`).
@@ -283,13 +291,15 @@ const nonFiniteIndexKind = Match.type<number>().pipe(
 )
 
 /**
- * A mapping key, as a failed modification's echoed `path` holds it.
+ * A mapping key in a failed modification's echoed path.
  *
  * **When to use**
  *
  * Use to tell a key apart from an index when reading `YamlModificationError.path`.
  *
  * **Details**
+ *
+ * A mapping key, as a failed modification's echoed `path` holds it.
  *
  * Its `toString` is the key itself, so the error's message reads the path as the caller wrote it.
  *
@@ -334,13 +344,15 @@ export declare namespace PathKey {
 }
 
 /**
- * A finite sequence index, as a failed modification's echoed `path` holds it.
+ * A finite sequence index in a failed modification's echoed path.
  *
  * **When to use**
  *
  * Use to tell an index apart from a key when reading `YamlModificationError.path`.
  *
  * **Details**
+ *
+ * A finite sequence index, as a failed modification's echoed `path` holds it.
  *
  * Its `toString` is the number's own spelling. NaN and the infinities are a `NonFiniteIndex` instead.
  *
@@ -385,11 +397,15 @@ export declare namespace FiniteIndex {
 }
 
 /**
- * One segment of a failed modification's echoed path: a key, a finite index or a non-finite index, each tagged.
+ * A key, a finite index or a non-finite index in a failed modification's echoed path.
  *
  * **When to use**
  *
  * Use to read `YamlModificationError.path` one segment at a time, with `.match` or `.guards`.
+ *
+ * **Details**
+ *
+ * One segment of a failed modification's echoed path: a key, a finite index or a non-finite index, each tagged.
  *
  * **Example** (Spell an echoed segment)
  *
@@ -434,6 +450,15 @@ const echoSegment = (segment: string | number): EchoedPathSegment =>
 const echoErrorPath = (path: YamlPath): ReadonlyArray<EchoedPathSegment> => A.map(path, echoSegment)
 
 /**
+ * Raised when `YamlFormat.modify` cannot navigate the requested path against the composed AST (a structural
+ * mismatch), the source fails to parse, the source is a multi-document stream (`MultiDocumentStream` — a path
+ * names no particular document of a stream, so modify refuses rather than guessing), or the document's
+ * directives end in a `---` line that carries content (`DirectiveCarryingDocument` — modify keeps the
+ * `%YAML`/`%TAG` prologue verbatim only up to a bare or commented `---` marker, and dropping a `%TAG` would
+ * orphan the shorthand tags that depend on it). Carries structured YamlDiagnostic entries — never a collapsed
+ * `reason` string (the structure-preserving-errors house rule). The error itself has no `code` field: read the
+ * code from the diagnostics — `error.diagnostics[0].code` is the primary failure.
+ *
  * **Details**
  *
  * Carries structured {@link YamlDiagnostic} entries — never a collapsed

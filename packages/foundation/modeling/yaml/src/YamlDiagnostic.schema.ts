@@ -36,6 +36,8 @@ import {
 import { $I } from "./internal/identity.ts"
 
 /**
+ * Error codes emitted by the lexer stage.
+ *
  * **Example** (Validate a lexer diagnostic code)
  *
  * ```ts
@@ -73,6 +75,8 @@ export declare namespace YamlLexErrorCode {
 }
 
 /**
+ * Error codes emitted by the CST-parser stage.
+ *
  * **Example** (Validate a parser diagnostic code)
  *
  * ```ts
@@ -109,6 +113,8 @@ export declare namespace YamlParseErrorCode {
 }
 
 /**
+ * Error codes emitted by the composer stage.
+ *
  * **Example** (Validate a composer diagnostic code)
  *
  * ```ts
@@ -143,6 +149,8 @@ export declare namespace YamlComposerErrorCode {
 }
 
 /**
+ * Error codes emitted by the stringifier (the circular-reference guard).
+ *
  * **Example** (Validate a stringifier diagnostic code)
  *
  * ```ts
@@ -175,6 +183,9 @@ export declare namespace YamlStringifyErrorCode {
 }
 
 /**
+ * Error codes emitted by `YamlFormat.modify`'s path navigation against an already-composed AST — not raised by
+ * the parser/composer/stringifier.
+ *
  * **Example** (Validate a modify diagnostic code)
  *
  * ```ts
@@ -217,6 +228,9 @@ export declare namespace YamlModifyErrorCode {
 }
 
 /**
+ * Union of all YAML error codes across all pipeline stages. Stage discrimination lives here (in the code), not
+ * in separate error classes.
+ *
  * **Example** (Validate a pipeline diagnostic code)
  *
  * ```ts
@@ -286,6 +300,10 @@ export declare namespace YamlErrorCode {
 }
 
 /**
+ * One structured diagnostic: its (YamlErrorCode:type), a human-readable `message`, and its exact position
+ * (`offset`/`length`, plus zero-based `line`/`character`). Used for both errors and warnings-as-data; fatality
+ * is a property of the code — see YamlDiagnostic.isFatal.
+ *
  * **Details**
  *
  * The five-field positional core (`code`/`offset`/`length`/`line`/`character`)

@@ -16,9 +16,11 @@ import { $I } from "./identity.ts"
 type OptionsBag<A> = { readonly [K in keyof A]?: A[K] | undefined }
 
 /**
- * Configures parse recovery, alias limits, and duplicate-key handling in the composer.
+ * Plain parse options consumed by the composer; a value absent at construction takes its starting value.
  *
  * **Details**
+ *
+ * Configures parse recovery, alias limits, and duplicate-key handling in the composer.
  *
  * Parse options as consumed by the composer. Each field may be left out of
  * `make`, and then takes its starting value: `strict` `true`, `maxAliasCount`
@@ -121,9 +123,12 @@ export declare namespace ParseOptionsInput {
 }
 
 /**
- * Configures scalar presentation and collection layout in the stringifier.
+ * Plain stringify options consumed by the stringifier; a value absent at construction takes its starting value,
+ * except `quoteCompat`, whose absence means no extra quoting.
  *
  * **Details**
+ *
+ * Configures scalar presentation and collection layout in the stringifier.
  *
  * Stringify options as consumed by the stringifier. Each field may be left
  * out of `make`, and then takes the starting value its description names;

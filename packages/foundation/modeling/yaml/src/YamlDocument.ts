@@ -37,6 +37,10 @@ import { ParseOptionsInput, StringifyOptionsInput } from "./internal/options.ts"
 import { stringifyDocumentResult, stringifyErrorDiagnostic } from "./internal/stringifier.ts"
 
 /**
+ * A YAML directive appearing before a document (e.g. `%YAML 1.2` or `%TAG ! tag:example.com,2000:`). `"YAML"`
+ * and `"TAG"` are the YAML 1.2 spec-defined directives; any other name is a reserved directive preserved for
+ * round-trip fidelity.
+ *
  * **Example** (Construct a YAML version directive)
  *
  * ```ts

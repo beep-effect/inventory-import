@@ -24,6 +24,10 @@ const isYamlScalar = S.is(YamlScalar)
 const isYamlSeq = S.is(YamlSeq)
 
 /**
+ * Optional node comment fields merged during composition.
+ *
+ * **Details**
+ *
  * The comment field triple accepted by {@link withCommentFields}.
  *
  * **Example** (Decode optional node comments)
@@ -89,6 +93,10 @@ export const leadingCommentFields: {
 )
 
 /**
+ * Own-line comment awaiting attribution, shared by block and flow composition.
+ *
+ * **Details**
+ *
  * An own-line comment awaiting attribution to the item that follows it.
  *
  * **Example** (Hold a pending comment)
@@ -544,13 +552,15 @@ export const columnAt: {
 })
 
 /**
+ * Comment disowned by a collection for its enclosing scope.
+ *
+ * **Details**
+ *
  * A comment that outlived its collection: it sat after the collection's last
  * entry at a column SHALLOWER than the collection's content, so it belongs
  * to an outer scope (reference parity — a column-0 `# tail` between a nested
  * block and the next root key documents the next root key, not the nested
  * block).
- *
- * **Details**
  *
  * Escaped comments ride `ComposerState` up one level, where the
  * enclosing composer re-injects them into its own item stream.

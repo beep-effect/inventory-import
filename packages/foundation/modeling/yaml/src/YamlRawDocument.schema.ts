@@ -12,10 +12,12 @@ import { YamlNode } from "./YamlNode.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
- * A diagnostic as the engine reports it, by offset and length, before the public `YamlDiagnostic` adds its line and
- * character.
+ * A plain, offset-based diagnostic emitted by the engine before facade materialization.
  *
  * **Details**
+ *
+ * A diagnostic as the engine reports it, by offset and length, before the public `YamlDiagnostic` adds its line and
+ * character.
  *
  * Position is offset-based only; the facade computes `line`/`character`
  * when materializing the public `YamlDiagnostic`.
@@ -59,6 +61,8 @@ export declare namespace RawDiagnostic {
 }
 
 /**
+ * A plain YAML directive represented by its raw name and parameter strings.
+ *
  * **Example** (Represent a version directive)
  *
  * ```ts
@@ -93,6 +97,10 @@ export declare namespace RawDirective {
 }
 
 /**
+ * A plain composed document consumed by the engine and materialized by the public facade.
+ *
+ * **Details**
+ *
  * A composed YAML document with raw, offset-based diagnostics.
  *
  * **Example** (Represent an empty document)

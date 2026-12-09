@@ -50,6 +50,10 @@ import { stringifyErrorDiagnostic, stringifyValueResult } from "./internal/strin
 import { YamlTokenKind } from "./internal/token.ts"
 
 /**
+ * Options controlling parse behavior. All fields are omissible; absent fields resolve to `strict` `true`,
+ * `maxAliasCount` `100` (the alias-based denial-of-service guard) and `uniqueKeys` `true` (duplicate mapping
+ * keys are errors).
+ *
  * **Details**
  *
  * Construct with the validated `YamlParseOptions.make({ ... })` static — the
@@ -110,6 +114,11 @@ export declare namespace YamlParseOptions {
 }
 
 /**
+ * Options controlling stringify behavior. All fields are omissible; absent fields resolve to `indent` `2`,
+ * `lineWidth` `0`, `defaultScalarStyle` `"plain"`, `defaultCollectionStyle` `"block"`, `sortKeys` `false`,
+ * `indentSequences` `false`, `quoteStyle` `"Single"`, `quoteCompat` absent (no dialect-compat quoting),
+ * `finalNewline` `true` and `forceDefaultStyles` `false`.
+ *
  * **Details**
  *
  * `lineWidth` controls column-based scalar folding. The default `0` (and any
@@ -311,6 +320,11 @@ export declare namespace YamlStringifyOptions {
 }
 
 /**
+ * Error-recovery parse failure: aggregates every fatal YamlDiagnostic encountered, so a single failure reports
+ * the whole batch. Raised by Yaml.parse, Yaml.parseAll, `YamlDocument.parse`/`parseAll` and the decode direction
+ * of the schema factories. The error itself has no `code` field: read the code from the diagnostics —
+ * `error.diagnostics[0].code` is the primary failure.
+ *
  * **Details**
  *
  * The `message` renders each diagnostic's position 1-based
@@ -401,6 +415,11 @@ export declare namespace YamlParseError {
 }
 
 /**
+ * Stringification failure (the circular-reference guard), carrying structured YamlDiagnostic entries and the
+ * offending value. Raised by Yaml.stringify, `YamlDocument#stringify` and the encode direction of the schema
+ * factories. The error itself has no `code` field: read the code from the diagnostics —
+ * `error.diagnostics[0].code` is the primary failure.
+ *
  * **Example** (Inspect a stringify error summary)
  *
  * ```ts

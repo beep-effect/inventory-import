@@ -14,6 +14,10 @@ import { $I } from "./identity.ts"
 const lineSeparator = "\n"
 
 /**
+ * A plain text edit replacing a source span before facade materialization.
+ *
+ * **Details**
+ *
  * A raw text-edit record: replace `[offset, offset + length)` with `content`.
  *
  * **Example** (Validate a source replacement)

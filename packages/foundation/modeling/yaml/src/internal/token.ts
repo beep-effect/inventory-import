@@ -11,6 +11,10 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { $I } from "./identity.ts"
 
 /**
+ * Lexical categories shared by raw and public YAML tokens.
+ *
+ * **Details**
+ *
  * The 22 token kinds produced by the YAML lexer.
  *
  * **Example** (Validate lexer token kinds)

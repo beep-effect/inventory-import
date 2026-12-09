@@ -62,6 +62,10 @@ const isYamlSeq = S.is(YamlSeq)
 const isYamlAlias = S.is(YamlAlias)
 
 /**
+ * A value that cannot be rendered as YAML.
+ *
+ * **Details**
+ *
  * Thrown by the stringifier on its failure paths (circular references). The
  * facade catches this and materializes the public stringify error.
  *
@@ -139,9 +143,11 @@ export declare namespace StringifyFailure {
 }
 
 /**
- * Guards YAML rendering against values or ASTs that exceed the nesting limit.
+ * YAML rendering exceeded its nesting-depth limit.
  *
  * **Details**
+ *
+ * Guards YAML rendering against values or ASTs that exceed the nesting limit.
  *
  * Thrown by the value-stringifier trio when its mutual recursion exceeds
  * {@link MAX_NESTING_DEPTH}. A deeply-nested acyclic value (e.g. a 50 000-deep
@@ -222,6 +228,10 @@ export declare namespace StringifyDepthExceeded {
 }
 
 /**
+ * A failure the stringifier returns: a circular reference or a nesting depth past the limit.
+ *
+ * **Details**
+ *
  * Either failure the stringifier returns: a circular reference or a nesting depth past the limit.
  *
  * **Example** (Tell a stringify failure by its tag)

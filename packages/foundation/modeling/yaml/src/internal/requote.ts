@@ -17,6 +17,10 @@ import { $I } from "./identity.ts"
 import { renderDoubleQuoted, renderSingleQuoted } from "./stringifier.ts"
 
 /**
+ * Structural scalar payload accepted without per-call decoding by quote conversion.
+ *
+ * **Details**
+ *
  * The structural slice of a scalar node the re-quoting decision reads —
  * satisfied by a public `YamlScalar` without this module depending on the
  * class itself.
@@ -69,9 +73,11 @@ export declare namespace RequoteScalarInput {
 }
 
 /**
- * Selects the safety policy for changing a scalar's quote style.
+ * Safety policies for byte-preserving or value-preserving quote conversion.
  *
  * **Details**
+ *
+ * Selects the safety policy for changing a scalar's quote style.
  *
  * See the decision `shared-requote-modes`: `"Conservative"` = lint-fix semantics, `"Escaping"` = format-path semantics.
  *

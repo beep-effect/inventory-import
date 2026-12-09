@@ -31,6 +31,8 @@ import type { YamlPath } from "./YamlEdit.schema.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
+ * YAML scalar presentation styles.
+ *
  * **Example** (Decode ScalarStyle vocabulary)
  *
  * ```ts
@@ -63,6 +65,8 @@ export declare namespace ScalarStyle {
 }
 
 /**
+ * YAML collection presentation styles.
+ *
  * **Example** (Decode CollectionStyle vocabulary)
  *
  * ```ts
@@ -91,6 +95,12 @@ export declare namespace CollectionStyle {
 }
 
 /**
+ * Quote characters available to the stringifier's plain-scalar fallback: the style a `plain`-styled scalar is
+ * rendered in when it turns out to require quoting. `Auto` picks per value like the `yaml` npm package's default
+ * (single quotes for a value holding a double quote and no single quote, double quotes otherwise) and leaves an
+ * interior tab plain. Referenced by the `quoteStyle` field of `YamlStringifyOptions`; unlike `ScalarStyle` it is
+ * a stringify-option vocabulary, never a property of a composed node.
+ *
  * **Details**
  *
  * `"Single"` and `"Double"` name one quote character for every scalar.
@@ -131,6 +141,13 @@ export declare namespace QuoteStyle {
 }
 
 /**
+ * Foreign resolution dialects the stringifier's plain-scalar fallback can defend against: setting the
+ * `quoteCompat` field of `YamlStringifyOptions` to `"yaml-1.1"` additionally quotes every plain scalar a YAML
+ * 1.1 parser (js-yaml, PyYAML, libyaml, and the `yaml` npm package's YAML 1.1 schema, whose lenient resolvers
+ * set the outer bound) would implicitly resolve to a non-string — `yes`/`no`/`on`/`off` booleans, ISO 8601 and
+ * space-separated timestamps, sexagesimal `1:30`, underscored `1_000` and base-2/8/16 numbers. Like `QuoteStyle`
+ * it is a stringify-option vocabulary, never a property of a composed node.
+ *
  * **Example** (Decode QuoteCompat vocabulary)
  *
  * ```ts
@@ -162,6 +179,9 @@ export declare namespace QuoteCompat {
 }
 
 /**
+ * Block-scalar chomping indicators (`-` strip, default clip, `+` keep). Referenced by the YamlScalar `chomp`
+ * field schema.
+ *
  * **Example** (Decode ScalarChomp vocabulary)
  *
  * ```ts
@@ -589,6 +609,9 @@ export declare namespace YamlAlias {
 type YamlValueNode = YamlScalar | YamlMap | YamlSeq | YamlAlias
 
 /**
+ * A YAML key-value pair AST node, representing one entry within a mapping. `value` is `null` when absent (e.g.
+ * `key:` with no value).
+ *
  * **Details**
  *
  * A pair carries **no comment fields**. Comments belong to the pair's `key`
@@ -846,9 +869,12 @@ export declare namespace YamlSeq {
 }
 
 /**
+ * Recursive union of YAML scalar, mapping, sequence and alias value nodes.
+ *
+ * **Details**
+ *
  * A discriminated-union schema covering all four YAML AST value node types:
  * {@link YamlScalar}, {@link YamlMap}, {@link YamlSeq} and {@link YamlAlias}.
- * **Details**
  *
  * Defined lazily via `Schema.suspend` to break the recursive reference chain
  * `YamlNode → YamlMap → YamlPair → YamlNode`.
@@ -1039,14 +1065,16 @@ const setOwnProperty: {
 })
 
 /**
+ * Value extraction exceeded its alias-expanded output-node budget.
+ *
+ * **Details**
+ *
  * Thrown by the value-extraction walk when alias expansion materializes more
  * output nodes than the budget allows — the YAML "billion laughs" guard. A
  * chain of aliases each referencing the previous (`a2: [*a1×10]`,
  * `a3: [*a2×10]`, …) multiplies output size exponentially while the alias-*token*
  * count stays small, so the composer's per-token `maxAliasCount` limit does
  * not catch it; only bounding the expanded node count does.
- *
- * **Details**
  *
  * Not re-exported from the package entry point (`index.ts`) — the facade
  * catches it and materializes a fatal `AliasCountExceeded` `YamlParseError`
@@ -1335,9 +1363,11 @@ const aliasToValue: {
 })
 
 /**
- * Validates the spaces-per-level `indent` stringify option.
+ * Spaces per indentation level: a non-negative integer.
  *
  * **Details**
+ *
+ * Validates the spaces-per-level `indent` stringify option.
  *
  * A non-negative integer: `0` stays valid (a multiline plain scalar then falls
  * back to quotes), while negatives and fractions are rejected when options are

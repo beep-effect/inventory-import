@@ -130,6 +130,10 @@ export declare namespace positiveIntegerOption {
 }
 
 /**
+ * The structural role of a scalar in its parent mapping, sequence or document.
+ *
+ * **Details**
+ *
  * Identifies where a scalar sits in its parent construct.
  *
  * **Example** (Decode a mapping-key role)

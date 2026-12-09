@@ -52,9 +52,11 @@ export const YamlTokenKind = InternalTokenKind
 export type YamlTokenKind = typeof YamlTokenKind.Type
 
 /**
- * Preserves a YAML lexical token together with its exact source span and position.
+ * A single positioned YAML lexical token.
  *
  * **Details**
+ *
+ * Preserves a YAML lexical token together with its exact source span and position.
  *
  * - `kind` — the {@link YamlTokenKind}.
  * - `text` — the raw source slice the token covers; the position-fidelity

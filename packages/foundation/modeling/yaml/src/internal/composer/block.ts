@@ -538,9 +538,11 @@ export const commentItem = (child: CstNode): SemanticComment =>
   })
 
 /**
- * Describes the semantic tokens used to pair composed mapping keys and values.
+ * Composition tokens with kind-specific payloads; explicit keys may be node-less.
  *
  * **Details**
+ *
+ * Describes the semantic tokens used to pair composed mapping keys and values.
  *
  * Key markers may omit their node for an empty explicit key. Value separators
  * carry a source offset, content tokens carry a YAML node, and comment tokens

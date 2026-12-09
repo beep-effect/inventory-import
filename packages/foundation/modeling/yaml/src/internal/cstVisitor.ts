@@ -32,6 +32,10 @@ const sourceEventFields = {
   source: S.String.pipe(S.annotateKey({ description: "Raw source content associated with the event." }))
 }
 /**
+ * Thirteen tagged SAX event payloads emitted in raw document order.
+ *
+ * **Details**
+ *
  * The thirteen CST visitor events as one tagged union, each case built with `CstVisitorEvent.cases.<Case>.make`
  * and told apart with `CstVisitorEvent.guards`.
  *

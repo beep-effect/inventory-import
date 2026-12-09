@@ -24,6 +24,9 @@ import { YamlToken } from "./YamlToken.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
+ * Lint diagnostic severities. `"off"` is a config-level disable only and never reaches a diagnostic — a rule set
+ * to `"off"` is not run.
+ *
  * **Example** (Decode a reporting severity)
  *
  * ```ts
@@ -55,6 +58,8 @@ export declare namespace YamlLintSeverity {
 }
 
 /**
+ * A single lint finding: the reporting rule, its severity, a positioned span and optionally a surgical fix.
+ *
  * **Details**
  *
  * Deliberately separate from the engine's `YamlDiagnostic`: that type is the
@@ -144,6 +149,10 @@ export declare namespace YamlLintDiagnostic {
 }
 
 /**
+ * A positioned source line without its line terminator
+ *
+ * **Details**
+ *
  * One source line of the linted document: its text (without the line
  * terminator — `\n`, lone `\r`, or the `\r\n` pair), the offset of
  * its first character, and its zero-based line number.
@@ -183,9 +192,11 @@ export declare namespace LintLine {
 }
 
 /**
- * The context handed to every rule.
+ * Shared eager lint input with source, positioned lines, tokens, and the recovered first document
  *
  * **Details**
+ *
+ * The context handed to every rule.
  *
  * The engine tokenizes ONCE and every rule
  * shares the one materialized `tokens` array — linting is inherently
@@ -254,6 +265,9 @@ export declare namespace LintContext {
 }
 
 /**
+ * One categorical style observation: a single occurrence of a style choice in the source, voting a `value` for
+ * an inference `dimension`.
+ *
  * **Details**
  *
  * The `dimension` IS the rule's option key and the `value` IS that option's
@@ -349,6 +363,11 @@ export declare namespace StyleVote {
 }
 
 /**
+ * One measured style floor: a value the source PROVES is at least `value`, without proving what the configured
+ * limit should be — the longest observed line proves `line-length.max` is at least that long, not what it is.
+ * Floors are carried in the evidence for callers that want them and are never resolved into config options;
+ * fabricating a max from the largest value one happened to see would be lying with a straight face.
+ *
  * **Details**
  *
  * The `_tag` literal discriminates a floor from a {@link StyleVote} at
@@ -430,11 +449,14 @@ const RuleInfer = S.declare((u: unknown): u is RuleInfer => P.isFunction(u)).pip
 )
 
 /**
+ * A lint rule: its config-facing `id`, the dual `check` that reports diagnostics, and the optional `infer` hook
+ * that reports style observations. Built-in and custom rules share this one shape.
+ *
+ * **Details**
+ *
  * The public rule model — built-ins and custom rules are the same
  * shape, and config references either by `id`; there is no privileged
  * built-in mechanism a custom rule cannot reach.
- *
- * **Details**
  *
  * `options` is the validated per-rule options object from the config entry
  * (or `undefined` when the entry was a bare severity literal); built-in

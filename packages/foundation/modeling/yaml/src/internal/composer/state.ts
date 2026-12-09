@@ -67,6 +67,10 @@ export function getLineStarts(text: string): ReadonlyArray<number> {
 }
 
 /**
+ * A zero-based source line and column.
+ *
+ * **Details**
+ *
  * A zero-based source position: the line and the column within it.
  *
  * **Example** (Construct a source position)
@@ -223,9 +227,11 @@ export function lineIndentColumn(...[text, offset]: [text: string, offset: numbe
 }
 
 /**
- * Describes writable pending anchor, tag, and comment metadata for the next composed node.
+ * Writable pending composer metadata with absent keys omitted.
  *
  * **Details**
+ *
+ * Describes writable pending anchor, tag, and comment metadata for the next composed node.
  *
  * Absent metadata keys are omitted rather than assigned undefined.
  *
@@ -507,10 +513,13 @@ const FlowDispatch: S.Codec<FlowComposers> = S.declare((u: unknown): u is FlowCo
 )
 
 /**
- * Carries source text, anchors, diagnostics, parsing options, and nesting state
- * shared by composers while building a document.
+ * Per-document composer state: source text, anchors, diagnostics, resolved options, nesting depth and flow
+ * dispatch.
  *
  * **Details**
+ *
+ * Carries source text, anchors, diagnostics, parsing options, and nesting state
+ * shared by composers while building a document.
  *
  * Flow dispatch connects block composition to flow composition, and escaped
  * comments are retained for the enclosing collection to consume.
