@@ -331,17 +331,17 @@ describe("check history's table", () => {
 })
 
 describe("the paths a run covered, in history", () => {
-  const changed = (id: string, covered?: ReadonlyArray<string>) => [
-    startedLine({ id, minute: 0, subject: RunSubject.cases.Changed.make({ base: O.none() }) }),
-    endedLine({ id, minute: 1, ...(covered === undefined ? {} : { covered }) })
+  const changed = (run: { readonly id: string; readonly covered?: ReadonlyArray<string> }) => [
+    startedLine({ id: run.id, minute: 0, subject: RunSubject.cases.Changed.make({ base: O.none() }) }),
+    endedLine({ id: run.id, minute: 1, ...(run.covered === undefined ? {} : { covered: run.covered }) })
   ]
   const many = A.makeBy(150, (index) => `docs/page-${Str.padStart(3, "0")(`${index}`)}.md`)
   const runs = runsOf([
-    ...changed("docs-1", ["goals/x/PLAN.md", "docs/index.md"]),
-    ...changed("code-1", ["docs/index.md", "packages/a/src/x.ts", "README.md"]),
-    ...changed("wide-1", many),
-    ...changed("none-1", []),
-    ...changed("tree-1"),
+    ...changed({ id: "docs-1", covered: ["goals/x/PLAN.md", "docs/index.md"] }),
+    ...changed({ id: "code-1", covered: ["docs/index.md", "packages/a/src/x.ts", "README.md"] }),
+    ...changed({ id: "wide-1", covered: many }),
+    ...changed({ id: "none-1", covered: [] }),
+    ...changed({ id: "tree-1" }),
     startedLine({ id: "cut-1", minute: 2, subject: RunSubject.cases.Changed.make({ base: O.none() }) })
   ])
   const byId = (id: string) => A.findFirst(runs, (run) => run.started.id === id).pipe(O.getOrThrow)
