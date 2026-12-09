@@ -6,7 +6,6 @@
 
 import * as Cause from "effect/Cause"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 
 import { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
@@ -21,7 +20,7 @@ const sentenceOf = (step: AuthStep) => (error: unknown) =>
   sayError(error, {
     fields: {},
     refusal: (caught) =>
-      S.is(BetterAuthRefused)(caught)
+      BetterAuthRefused.is(caught)
         ? O.some({ title: emailCodeWords.refusedTitle, sentence: authSentence({ refused: caught, step }) })
         : O.none()
   }).sentence

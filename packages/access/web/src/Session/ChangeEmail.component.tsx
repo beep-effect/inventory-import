@@ -128,7 +128,7 @@ function NewAddressCode() {
       plain
       alert={codeAlert("ChangeEmail")(confirming)}
       onSend={() => undefined}
-      onCode={(code, form) => {
+      onCode={({ code, form }) => {
         form.reset()
         submit(Redacted.make(code))
       }}

@@ -29,16 +29,23 @@ export type EmailCodeCopy = {
   readonly done: string
 }
 
+/**
+ * The code a person entered, with the form it came from (a screen reads its other fields, then clears it).
+ *
+ * @category models
+ */
+export type EnteredCode = { readonly code: string; readonly form: HTMLFormElement }
+
 type EmailCodeFlowProps = {
   readonly copy: EmailCodeCopy
   readonly awaitingCode: boolean
   readonly done: boolean
   readonly waiting: boolean
   readonly alert: O.Option<string>
-  readonly secondField?: undefined | React.ReactNode
-  readonly plain?: undefined | boolean
+  readonly secondField?: React.ReactNode
+  readonly plain?: boolean
   readonly onSend: (email: string) => void
-  readonly onCode: (code: string, form: HTMLFormElement) => void
+  readonly onCode: (entered: EnteredCode) => void
   readonly onAgain: () => void
 }
 
@@ -67,7 +74,7 @@ export function EmailCodeFlow({
         const form = event.currentTarget
         const value = new FormData(form).get(awaitingCode ? "code" : "email")
         if (typeof value !== "string") return
-        if (awaitingCode) onCode(value, form)
+        if (awaitingCode) onCode({ code: value, form })
         else onSend(value)
       }}
     >
