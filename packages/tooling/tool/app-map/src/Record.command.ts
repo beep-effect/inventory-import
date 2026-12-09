@@ -10,6 +10,7 @@ import * as A from "effect/Array"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as MutableRef from "effect/MutableRef"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as S from "effect/Schema"
@@ -78,12 +79,12 @@ export const recordFlow = Effect.fn("Map.recordFlow")(function* (input: {
     headless: false,
     display: displays.browser
   })
-  const refusals: Array<Refused> = []
+  const refusals = MutableRef.make<ReadonlyArray<Refused>>([])
   yield* installReadGuard({
     context,
     target,
     onRefusal: (refused) => {
-      refusals.push(refused)
+      MutableRef.update(refusals, A.append(refused))
     }
   })
   yield* Effect.tryPromise({
@@ -114,13 +115,12 @@ export const recordFlow = Effect.fn("Map.recordFlow")(function* (input: {
     try: () => context.tracing.stop({ path: trace }),
     catch: () => "The trace was lost with the browser"
   }).pipe(Effect.ignore({ log: "Warn", message: "The trace was not saved: the browser closed before it stopped" }))
-  const refusalsText = yield* GuardRefusal.ListJson.encodeEffect(
-    A.map(refusals, (refused) => GuardRefusal.make(refused))
-  )
+  const refused = MutableRef.get(refusals)
+  const refusalsText = yield* GuardRefusal.ListJson.encodeEffect(A.map(refused, (entry) => GuardRefusal.make(entry)))
   yield* fs.writeFileString(paths.join(raw, "refusals.json"), refusalsText, { mode: 0o600 })
   yield* Console.error(
-    A.isReadonlyArrayNonEmpty(refusals)
-      ? refusals.length + " requests refused by the guard; see refusals.json"
+    A.isReadonlyArrayNonEmpty(refused)
+      ? refused.length + " requests refused by the guard; see refusals.json"
       : "No request was refused"
   )
   return raw

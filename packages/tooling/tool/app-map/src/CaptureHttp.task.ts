@@ -7,6 +7,7 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as HashSet from "effect/HashSet"
+import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
@@ -403,8 +404,9 @@ const businessMatch = ({ target, req }: { readonly target: Target; readonly req:
   return at !== null && signingInAt(target, req, at) ? undefined : businessRoute({ target, req })
 }
 
-// The contexts whose every request capture answers in its server's place. Compared by reference.
-const answered = new WeakSet<BrowserContext>()
+// The contexts whose every request capture answers in its server's place. Compared by reference: an effect hash set
+// would hash a Playwright object by walking its whole client graph.
+const answered = MutableRef.make<ReadonlyArray<BrowserContext>>([])
 
 /**
  * Whether capture answers every request of this context in its server's place, so the browser's own record of a reply
@@ -412,7 +414,11 @@ const answered = new WeakSet<BrowserContext>()
  *
  * @category predicates
  */
-export const answeredByCapture = (context: BrowserContext): boolean => answered.has(context)
+export const answeredByCapture = (context: BrowserContext): boolean =>
+  answered.pipe(
+    MutableRef.get,
+    A.some((entry) => entry === context)
+  )
 
 /**
  * Install the final HTTP handler on an owned offline context's browser. The owner enables networking after
@@ -610,7 +616,7 @@ export const installCaptureHttp = Effect.fn("Map.installCaptureHttp")(function* 
     return matched === undefined ? yield* release({ req, signingIn }) : yield* business({ matched, req })
   })
 
-  answered.add(context)
+  MutableRef.update(answered, A.append(context))
   yield* holdBrowser({
     owner: context,
     // A page, frame or worker that ran while the guard installed closes the browser and is named as a refusal.

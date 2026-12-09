@@ -131,8 +131,12 @@ export const refusedMessages = {
 // The contexts whose guard is being installed right now: only they may call the context's `route` and
 // `routeWebSocket`. Nothing outside this module can add one. Compared by reference: an effect hash set would hash a
 // Playwright object by walking its whole client graph.
-let installing: ReadonlyArray<object> = []
-const isInstalling = (context: unknown): boolean => A.some(installing, (entry) => entry === context)
+const installing = MutableRef.make<ReadonlyArray<object>>([])
+const isInstalling = (context: unknown): boolean =>
+  installing.pipe(
+    MutableRef.get,
+    A.some((entry) => entry === context)
+  )
 
 // Replace the named methods of one object with a refusal that cannot be deleted or replaced. A method already
 // locked is left as it is, so locking twice is harmless.
@@ -215,10 +219,10 @@ const isRefusedMessage = (input: {
     : O.exists(R.get(refusedByType, input.type), (methods) => A.contains(methods, input.method))
 
 // The client connections already locked, compared by reference.
-let lockedConnections: ReadonlyArray<object> = []
+const lockedConnections = MutableRef.make<ReadonlyArray<object>>([])
 // The browsers a locked connection made after it was locked: no DevTools session from before the lock reaches them.
 // Compared by reference.
-let lockedBrowsers: ReadonlyArray<object> = []
+const lockedBrowsers = MutableRef.make<ReadonlyArray<object>>([])
 
 /**
  * Whether a Playwright client (a browser type such as `chromium`) talks over a connection the guard locked
@@ -233,7 +237,13 @@ let lockedBrowsers: ReadonlyArray<object> = []
  */
 export const isLockedClient = (client: unknown): boolean => {
   const connection: unknown = P.isObject(client) ? Reflect.get(client, "_connection") : undefined
-  return P.isObject(connection) && A.some(lockedConnections, (entry) => entry === connection)
+  return (
+    P.isObject(connection) &&
+    lockedConnections.pipe(
+      MutableRef.get,
+      A.some((entry) => entry === connection)
+    )
+  )
 }
 
 /**
@@ -241,7 +251,13 @@ export const isLockedClient = (client: unknown): boolean => {
  * locked before any code holds it, and the messages of {@link refusedMessages} are refused before they are sent.
  */
 const lockConnection = (connection: object): Effect.Effect<void, string> => {
-  if (A.some(lockedConnections, (entry) => entry === connection)) return Effect.void
+  if (
+    lockedConnections.pipe(
+      MutableRef.get,
+      A.some((entry) => entry === connection)
+    )
+  )
+    return Effect.void
   const create: unknown = Reflect.get(connection, "_createRemoteObject")
   const send: unknown = Reflect.get(connection, "onmessage")
   const objects: unknown = Reflect.get(connection, "_objects")
@@ -249,7 +265,7 @@ const lockConnection = (connection: object): Effect.Effect<void, string> => {
   const existing: unknown = P.isFunction(values) ? Reflect.apply(values, objects, []) : undefined
   if (!P.isFunction(create) || !P.isFunction(send) || !P.isIterable(existing))
     return Effect.fail("This Playwright's client connection has no hooks; the mapping guard cannot be installed")
-  lockedConnections = A.append(lockedConnections, connection)
+  MutableRef.update(lockedConnections, A.append(connection))
   holdServerAccess(connection)
   holdServerLaunch({ connection, refused: connectRefused })
   // Each object's type, by its id, as it was when the object was made: a spec cannot change what a message is for.
@@ -270,7 +286,7 @@ const lockConnection = (connection: object): Effect.Effect<void, string> => {
       lockObject(object)
       remember(object)
       if (P.isObject(object) && O.exists(typeOf(object), (type) => type === "Browser"))
-        lockedBrowsers = A.append(lockedBrowsers, object)
+        MutableRef.update(lockedBrowsers, A.append(object))
       return object
     },
     writable: false,
@@ -387,12 +403,15 @@ export const guardClient = Effect.fn("Map.guardClient")(function* (input: {
   const install = (context: BrowserContext) =>
     Effect.acquireUseRelease(
       Effect.sync(() => {
-        installing = A.append(installing, context)
+        MutableRef.update(installing, A.append(context))
       }),
       () => installReadGuard({ context, target, onRefusal }),
       () =>
         Effect.sync(() => {
-          installing = A.filter(installing, (entry) => entry !== context)
+          MutableRef.update(
+            installing,
+            A.filter((entry) => entry !== context)
+          )
         })
     )
   const hooks: ContextHooks = {
@@ -457,7 +476,12 @@ export const guardBrowser = Effect.fn("Map.guardBrowser")(function* (input: {
   readonly onRefusal: (refused: Refused) => void
 }): Effect.fn.Return<() => Effect.Effect<void>, string> {
   const { browser, target, onRefusal } = input
-  if (!A.some(lockedBrowsers, (entry) => entry === browser)) {
+  if (
+    !lockedBrowsers.pipe(
+      MutableRef.get,
+      A.some((entry) => entry === browser)
+    )
+  ) {
     yield* Effect.tryPromise({ try: () => browser.close(), catch: () => "The refused browser did not close" }).pipe(
       Effect.ignore({ log: "Warn", message: "The refused browser did not close" })
     )
