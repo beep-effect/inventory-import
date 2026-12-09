@@ -45,15 +45,12 @@ import { $I } from "./internal/identity.ts"
  * console.log(S.is(YamlLexErrorCode)("UnexpectedCharacter")) // true
  * ```
  *
- * @category schemas
+ * @category models
  */
 export const YamlLexErrorCode = LiteralKit(YAML_LEX_ERROR_CODES).pipe(
   $I.annotate("YamlLexErrorCode", { description: "Error codes emitted by the lexer stage." })
 )
 
-/**
- * @category type-level
- */
 export type YamlLexErrorCode = typeof YamlLexErrorCode.Type
 
 export declare namespace YamlLexErrorCode {
@@ -85,15 +82,12 @@ export declare namespace YamlLexErrorCode {
  * console.log(S.is(YamlParseErrorCode)("DuplicateKey")) // true
  * ```
  *
- * @category schemas
+ * @category models
  */
 export const YamlParseErrorCode = LiteralKit(YAML_PARSE_ERROR_CODES).pipe(
   $I.annotate("YamlParseErrorCode", { description: "Error codes emitted by the CST-parser stage." })
 )
 
-/**
- * @category type-level
- */
 export type YamlParseErrorCode = typeof YamlParseErrorCode.Type
 
 export declare namespace YamlParseErrorCode {
@@ -124,15 +118,12 @@ export declare namespace YamlParseErrorCode {
  * console.log(S.is(YamlComposerErrorCode)("UndefinedAlias")) // true
  * ```
  *
- * @category schemas
+ * @category models
  */
 export const YamlComposerErrorCode = LiteralKit(YAML_COMPOSE_ERROR_CODES).pipe(
   $I.annotate("YamlComposerErrorCode", { description: "Error codes emitted by the composer stage." })
 )
 
-/**
- * @category type-level
- */
 export type YamlComposerErrorCode = typeof YamlComposerErrorCode.Type
 
 export declare namespace YamlComposerErrorCode {
@@ -161,7 +152,7 @@ export declare namespace YamlComposerErrorCode {
  * console.log(S.is(YamlStringifyErrorCode)("CircularReference")) // true
  * ```
  *
- * @category schemas
+ * @category models
  */
 export const YamlStringifyErrorCode = LiteralKit(YAML_STRINGIFY_ERROR_CODES).pipe(
   $I.annotate("YamlStringifyErrorCode", {
@@ -171,8 +162,6 @@ export const YamlStringifyErrorCode = LiteralKit(YAML_STRINGIFY_ERROR_CODES).pip
 
 /**
  * The union of all stringifier-stage error code string literals.
- *
- * @category type-level
  */
 export type YamlStringifyErrorCode = typeof YamlStringifyErrorCode.Type
 
@@ -195,7 +184,7 @@ export declare namespace YamlStringifyErrorCode {
  * console.log(S.is(YamlModifyErrorCode)("PathNotFound")) // true
  * ```
  *
- * @category schemas
+ * @category models
  */
 export const YamlModifyErrorCode = LiteralKit(YAML_MODIFY_ERROR_CODES).pipe(
   $I.annotate("YamlModifyErrorCode", {
@@ -206,8 +195,6 @@ export const YamlModifyErrorCode = LiteralKit(YAML_MODIFY_ERROR_CODES).pipe(
 
 /**
  * The union of all modify-stage error code string literals.
- *
- * @category type-level
  */
 export type YamlModifyErrorCode = typeof YamlModifyErrorCode.Type
 
@@ -239,7 +226,7 @@ export declare namespace YamlModifyErrorCode {
  * console.log(S.is(YamlErrorCode)("UnexpectedToken")) // true
  * ```
  *
- * @category schemas
+ * @category models
  */
 export const YamlErrorCode = S.Union([
   YamlLexErrorCode,
@@ -254,9 +241,6 @@ export const YamlErrorCode = S.Union([
   })
 )
 
-/**
- * @category type-level
- */
 export type YamlErrorCode = typeof YamlErrorCode.Type
 
 export declare namespace YamlErrorCode {
@@ -320,7 +304,7 @@ export declare namespace YamlErrorCode {
  * console.log(diagnostic.message) // Repeated mapping key
  * ```
  *
- * @category diagnostics
+ * @category models
  */
 export class YamlDiagnostic extends S.Opaque<YamlDiagnostic, { readonly brand: unique symbol }>()(
   S.Struct({

@@ -33,7 +33,7 @@ import { $I } from "./internal/identity.ts"
  * console.log(S.decodeUnknownSync(YamlLintSeverity)("warning")) // warning
  * ```
  *
- * @category schemas
+ * @category models
  */
 // literal-case: yamllint's rule levels, which a config file writes as is
 export const YamlLintSeverity = LiteralKit(["error", "warning"]).pipe(
@@ -43,9 +43,6 @@ export const YamlLintSeverity = LiteralKit(["error", "warning"]).pipe(
   })
 )
 
-/**
- * @category type-level
- */
 export type YamlLintSeverity = typeof YamlLintSeverity.Type
 
 export declare namespace YamlLintSeverity {
@@ -413,7 +410,7 @@ export declare namespace StyleFloor {
  * What a rule's `infer` hook yields per occurrence: a categorical
  * {@link StyleVote} or a measured {@link StyleFloor}.
  *
- * @category type-level
+ * @category models
  */
 export type StyleObservation = StyleVote | StyleFloor
 

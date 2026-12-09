@@ -129,7 +129,6 @@ type VisitorEvent = typeof VisitorEvent.Type
  * level); collection/scalar begin events also carry `style` and the optional
  * `tag`/`anchor`. `Error` carries a materialized {@link YamlDiagnostic} for
  * every diagnostic recorded while composing the document — fatal or not.
- * @category type-level
  */
 export type YamlVisitorEvent = VisitorEvent
 
@@ -172,7 +171,7 @@ export const YamlVisitorEvent = Data.taggedEnum<YamlVisitorEvent>()
  * console.log(JSON.stringify(await Effect.runPromise(scalars))) // ["a",1,"b","x"]
  * ```
  *
- * @category parsing
+ * @category converting
  */
 export class YamlVisitor {
   private constructor() {}

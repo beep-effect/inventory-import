@@ -89,7 +89,7 @@ class YamlFormatInvariantFailure extends S.TaggedError<YamlFormatInvariantFailur
  * {@link YamlRange} instance or a plain `{ offset, length }` literal (the two
  * are structurally interchangeable — only `offset`/`length` are read).
  *
- * @category type-level
+ * @category models
  */
 export type YamlRangeLike = YamlRange | { readonly offset: number; readonly length: number }
 
@@ -128,7 +128,7 @@ export type YamlRangeLike = YamlRange | { readonly offset: number; readonly leng
  * console.log(JSON.stringify(formatted)) // "key:\n  - a\n  - b\n"
  * ```
  *
- * @category configuration
+ * @category models
  */
 export class YamlFormattingOptions extends S.Opaque<YamlFormattingOptions, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -413,9 +413,6 @@ export const EchoedPathSegment = S.Union([PathKey, FiniteIndex, NonFiniteIndex])
   })
 )
 
-/**
- * @category type-level
- */
 export type EchoedPathSegment = typeof EchoedPathSegment.Type
 
 export declare namespace EchoedPathSegment {

@@ -42,14 +42,12 @@ import { YamlTokenKind as InternalTokenKind } from "./internal/token.ts"
  * console.log(S.is(YamlTokenKind)("scalar")) // true
  * ```
  *
- * @category schemas
+ * @category models
  */
 export const YamlTokenKind = InternalTokenKind
 
 /**
  * The union of all lexical token kind string literals.
- *
- * @category type-level
  */
 export type YamlTokenKind = typeof YamlTokenKind.Type
 
@@ -164,7 +162,7 @@ const promoteAll: {
  * console.log(Result.isSuccess(YamlTokens.tokenize('"unterminated'))) // true
  * ```
  *
- * @category parsing
+ * @category converting
  */
 export class YamlTokens {
   private constructor() {}

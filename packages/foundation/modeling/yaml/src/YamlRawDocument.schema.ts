@@ -67,7 +67,7 @@ export declare namespace RawDiagnostic {
  * console.log(directive.parameters[0]) // 1.2
  * ```
  *
- * @category schemas
+ * @category models
  */
 export class RawDirective extends S.Opaque<RawDirective, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -106,7 +106,7 @@ export declare namespace RawDirective {
  * console.log(document.contents) // null
  * ```
  *
- * @category schemas
+ * @category models
  */
 export class RawYamlDocument extends S.Opaque<RawYamlDocument, { readonly brand: unique symbol }>()(
   S.Struct({

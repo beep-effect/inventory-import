@@ -67,7 +67,7 @@ import { YamlTokenKind } from "./internal/token.ts"
  * console.log(JSON.stringify(Effect.runSync(parsed))) // {"a":1}
  * ```
  *
- * @category schemas
+ * @category models
  */
 export class YamlParseOptions extends S.Opaque<YamlParseOptions, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -161,7 +161,7 @@ export declare namespace YamlParseOptions {
  * console.log(Effect.runSync(yaml) === "key:\n  - a\n  - b\n") // true
  * ```
  *
- * @category schemas
+ * @category models
  */
 export class YamlStringifyOptions extends S.Opaque<YamlStringifyOptions, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -597,7 +597,7 @@ const stringifyOrFail: {
  * plus `decode` and `encode` functions derived from it once, so callers need
  * no generic `Schema` machinery at the use site.
  *
- * @category type-level
+ * @category models
  */
 export interface YamlBoundCodec<T, RD = never, RE = never> {
   /**
@@ -676,7 +676,7 @@ const commentSpans: {
  * console.log(JSON.stringify(Effect.runSync(program))) // {"name":"Alice","age":30}
  * ```
  *
- * @category utilities
+ * @category converting
  */
 export class Yaml {
   private constructor() {}

@@ -40,7 +40,7 @@ import { $I } from "./internal/identity.ts"
  * console.log(S.decodeUnknownSync(ScalarStyle)("block-literal")) // block-literal
  * ```
  *
- * @category schemas
+ * @category models
  */
 // literal-case: the YAML 1.2 specification's names for the scalar styles
 export const ScalarStyle = LiteralKit([
@@ -51,9 +51,6 @@ export const ScalarStyle = LiteralKit([
   "block-folded"
 ]).pipe($I.annotate("ScalarStyle", { description: "YAML scalar presentation styles." }))
 
-/**
- * @category type-level
- */
 export type ScalarStyle = typeof ScalarStyle.Type
 
 export declare namespace ScalarStyle {
@@ -75,16 +72,13 @@ export declare namespace ScalarStyle {
  * console.log(S.decodeUnknownSync(CollectionStyle)("flow")) // flow
  * ```
  *
- * @category schemas
+ * @category models
  */
 // literal-case: the YAML 1.2 specification's names for the collection styles
 export const CollectionStyle = LiteralKit(["block", "flow"]).pipe(
   $I.annotate("CollectionStyle", { description: "YAML collection presentation styles." })
 )
 
-/**
- * @category type-level
- */
 export type CollectionStyle = typeof CollectionStyle.Type
 
 export declare namespace CollectionStyle {
@@ -116,7 +110,7 @@ export declare namespace CollectionStyle {
  * console.log(S.decodeUnknownSync(QuoteStyle)("auto")) // auto
  * ```
  *
- * @category schemas
+ * @category models
  */
 export const QuoteStyle = LiteralKit(["Single", "Double", "Auto"]).pipe(
   $I.annotate("QuoteStyle", {
@@ -125,9 +119,6 @@ export const QuoteStyle = LiteralKit(["Single", "Double", "Auto"]).pipe(
   })
 )
 
-/**
- * @category type-level
- */
 export type QuoteStyle = typeof QuoteStyle.Type
 
 export declare namespace QuoteStyle {
@@ -149,7 +140,7 @@ export declare namespace QuoteStyle {
  * console.log(S.decodeUnknownSync(QuoteCompat)("yaml-1.1")) // yaml-1.1
  * ```
  *
- * @category schemas
+ * @category models
  */
 // literal-case: the YAML version a document declares, as its %YAML directive spells it
 export const QuoteCompat = LiteralKit(["yaml-1.1"]).pipe(
@@ -159,9 +150,6 @@ export const QuoteCompat = LiteralKit(["yaml-1.1"]).pipe(
   })
 )
 
-/**
- * @category type-level
- */
 export type QuoteCompat = typeof QuoteCompat.Type
 
 export declare namespace QuoteCompat {
@@ -183,7 +171,7 @@ export declare namespace QuoteCompat {
  * console.log(S.decodeUnknownSync(ScalarChomp)("strip")) // strip
  * ```
  *
- * @category schemas
+ * @category models
  */
 // literal-case: the YAML 1.2 specification's names for the chomping indicators
 export const ScalarChomp = LiteralKit(["strip", "clip", "keep"]).pipe(
@@ -193,9 +181,6 @@ export const ScalarChomp = LiteralKit(["strip", "clip", "keep"]).pipe(
   })
 )
 
-/**
- * @category type-level
- */
 export type ScalarChomp = typeof ScalarChomp.Type
 
 export declare namespace ScalarChomp {
@@ -882,7 +867,7 @@ export declare namespace YamlSeq {
  * const scalar = YamlScalar.make({ value: "hello", style: "plain", offset: 0, length: 5 })
  * console.log(S.is(YamlNode)(scalar)) // true
  * ```
- * @category schemas
+ * @category models
  */
 export const YamlNode = S.Union([YamlScalar, YamlMap, YamlSeq, YamlAlias]).pipe(
   S.toTaggedUnion("_tag"),
@@ -891,9 +876,6 @@ export const YamlNode = S.Union([YamlScalar, YamlMap, YamlSeq, YamlAlias]).pipe(
   })
 )
 
-/**
- * @category type-level
- */
 export type YamlNode = typeof YamlNode.Type
 
 export declare namespace YamlNode {
@@ -1140,7 +1122,7 @@ const ALIAS_EXPANSION_FACTOR = 10_000
  *
  * console.log(aliasExpansionLimit(100)) // 1010000
  * ```
- * @category utilities
+ * @category getters
  */
 export function aliasExpansionLimit(maxAliasCount: number): number {
   return (maxAliasCount + 1) * ALIAS_EXPANSION_FACTOR
@@ -1191,7 +1173,7 @@ import * as MutableRef from "effect/MutableRef"
  * const scalar = YamlScalar.make({ value: "hello", style: "plain", offset: 0, length: 5 })
  * console.log(nodeToJsValue(scalar, anchors, 100)) // hello
  * ```
- * @category decoding
+ * @category converting
  */
 export const nodeToJsValue: {
   (node: YamlNode | null, anchors: MutableHashMap.MutableHashMap<string, YamlNode>, maxAliasCount: number): unknown
@@ -1218,7 +1200,7 @@ import * as MutableRef from "effect/MutableRef"
  * Result.getOrThrow(nodeToJsValueResult(scalar, MutableHashMap.empty<string, YamlNode>(), 100)) // => "hello"
  * ```
  *
- * @category decoding
+ * @category converting
  */
 export const nodeToJsValueResult: {
   (
@@ -1371,7 +1353,7 @@ const aliasToValue: {
  * console.log(S.is(IndentWidth)(-2)) // false
  * ```
  *
- * @category schemas
+ * @category models
  */
 export const IndentWidth = S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(
   $I.annotate("IndentWidth", { description: "Spaces per indentation level: a non-negative integer." })

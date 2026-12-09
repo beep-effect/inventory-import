@@ -47,7 +47,7 @@ class YamlEditFailure extends S.TaggedError<YamlEditFailure, { readonly brand: u
  * A single path segment: a `string` for mapping keys or a `number` for
  * sequence indices.
  *
- * @category type-level
+ * @category models
  */
 export type YamlSegment = string | number
 
@@ -55,7 +55,7 @@ export type YamlSegment = string | number
  * An ordered sequence of {@link YamlSegment} values describing a
  * location within a YAML document tree.
  *
- * @category type-level
+ * @category models
  */
 export type YamlPath = ReadonlyArray<YamlSegment>
 

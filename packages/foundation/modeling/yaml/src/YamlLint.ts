@@ -50,7 +50,7 @@ import { builtinOptionsSchemas, builtinRules } from "./internal/rules/catalog.ts
  * console.log(S.decodeUnknownSync(YamlLintRuleSetting)("off")); // off
  * ```
  *
- * @category schemas
+ * @category models
  */
 export const YamlLintRuleSetting = S.Union([
   // literal-case: yamllint's rule levels, which a config file writes as is
@@ -63,9 +63,6 @@ export const YamlLintRuleSetting = S.Union([
   })
 )
 
-/**
- * @category type-level
- */
 export type YamlLintRuleSetting = typeof YamlLintRuleSetting.Type
 
 export declare namespace YamlLintRuleSetting {
@@ -130,7 +127,7 @@ const validateRulesMap = (rules: { readonly [id: string]: YamlLintRuleSetting })
  * console.log(config.rules["line-length"]); // off
  * ```
  *
- * @category configuration
+ * @category models
  */
 export class YamlLintConfig extends S.Opaque<YamlLintConfig, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -971,7 +968,7 @@ const resolveLenientEvidence: {
  * console.log(S.is(YamlLintInference)(report)); // true
  * ```
  *
- * @category schemas
+ * @category models
  */
 export class YamlLintInference extends S.Opaque<YamlLintInference, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -1069,7 +1066,7 @@ const runRules: {
  * console.log(JSON.stringify(Result.getOrThrow(fixed))); // "a: 1\nb: 2\n"
  * ```
  *
- * @category utilities
+ * @category getters
  */
 export class YamlLint {
   private constructor() {}
