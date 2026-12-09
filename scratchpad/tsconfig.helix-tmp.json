@@ -1,5 +1,0 @@
-{
-  "extends": "./tsconfig.json",
-  "include": ["experiments/helix/**/*.ts"],
-  "exclude": ["**/node_modules", "**/.state"]
-}
