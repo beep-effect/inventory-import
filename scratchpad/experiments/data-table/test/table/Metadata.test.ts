@@ -384,6 +384,7 @@ const storedItemProperties = [
   "firstReceivedOn",
   "dimensions",
   "vendors",
+  "aisleLabel",
   "createdAt",
   "createdBy",
   "revision"

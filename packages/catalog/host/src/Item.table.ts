@@ -14,6 +14,11 @@ import { importBatch } from "./ImportBatch.table.ts"
 import { importDraft } from "./ImportDraft.table.ts"
 import { catalogChecks } from "./internal/catalogChecks.ts"
 
+// The characters JavaScript's `String.prototype.trim` removes (white space and line ends), as SQLite's `char` list.
+const trimmedCharacters =
+  "char(9, 10, 11, 12, 13, 32, 160, 5760, 8192, 8193, 8194, 8195, 8196, 8197, 8198, 8199, 8200, 8201, 8202, 8232, " +
+  "8233, 8239, 8287, 12288, 65279)"
+
 /**
  * An organization's stock item, including its file origin, revision and last editor.
  *
@@ -89,6 +94,11 @@ export const item = sqliteTable(
     check("item_reorderPoint_count", sql`${t.reorderPoint} IS NULL OR ${t.reorderPoint} >= 0`),
     check("item_isActive_bit", sql`${t.isActive} IN (0, 1)`),
     check("item_lotTracked_bit", sql`${t.lotTracked} IN (0, 1)`),
-    check("item_discontinuedOn_inactive", sql`${t.discontinuedOn} IS NULL OR ${t.isActive} = 0`)
+    check("item_discontinuedOn_inactive", sql`${t.discontinuedOn} IS NULL OR ${t.isActive} = 0`),
+    // The label's `isTrimmed`: no character JavaScript's `trim` removes at either end, so every stored label decodes.
+    check(
+      "item_aisleLabel_trimmed",
+      sql`${t.aisleLabel} IS NULL OR ${t.aisleLabel} = trim(${t.aisleLabel}, ${sql.raw(trimmedCharacters)})`
+    )
   ]
 )

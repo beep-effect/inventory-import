@@ -533,7 +533,7 @@ layer(fixture)("the D1 Items endpoints", (it) => {
       assertNone(target.aisleLabel)
       const labelled = yield* items.edit({
         params: { id: target.id },
-        payload: ItemEdit.make({ ...target, aisleLabel: O.some("Aisle 12, bay 4") })
+        payload: ItemEdit.make(Struct.assign(target, { aisleLabel: O.some("Aisle 12, bay 4") }))
       })
       assertSome(labelled.aisleLabel, "Aisle 12, bay 4")
       // Read again from D1, as a reload does.
@@ -542,7 +542,7 @@ layer(fixture)("the D1 Items endpoints", (it) => {
       assertSome(reread.aisleLabel, "Aisle 12, bay 4")
       const cleared = yield* items.edit({
         params: { id: target.id },
-        payload: ItemEdit.make({ ...labelled, aisleLabel: O.none() })
+        payload: ItemEdit.make(Struct.assign(labelled, { aisleLabel: O.none() }))
       })
       assertNone(cleared.aisleLabel)
       const stored =

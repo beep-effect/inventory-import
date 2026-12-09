@@ -1,5 +1,6 @@
 -- Add item.aisleLabel, where on the floor an item is kept: NULL for every item already stored, and for every item an
--- import creates, until an edit gives it one. Its derived check holds a label of 1 to 64 characters. On the pattern of
+-- import creates, until an edit gives it one. Its derived check holds a label of 1 to 64 characters, and
+-- item_aisleLabel_trimmed one with no white space at either end, as the label's schema reads it. On the pattern of
 -- the item revision rebuild: every column and rowid is kept. importReplaced refers to item ON DELETE CASCADE: its rows
 -- are saved first and put back once item is built again. Dropping item drops its search triggers and fires none: they
 -- are made again after the items are back, and the search index is built again from the items by rowid.
@@ -91,7 +92,8 @@ CREATE TABLE `item` (
 	CONSTRAINT "item_reorderPoint_count" CHECK("reorderPoint" IS NULL OR "reorderPoint" >= 0),
 	CONSTRAINT "item_isActive_bit" CHECK("isActive" IN (0, 1)),
 	CONSTRAINT "item_lotTracked_bit" CHECK("lotTracked" IN (0, 1)),
-	CONSTRAINT "item_discontinuedOn_inactive" CHECK("discontinuedOn" IS NULL OR "isActive" = 0)
+	CONSTRAINT "item_discontinuedOn_inactive" CHECK("discontinuedOn" IS NULL OR "isActive" = 0),
+	CONSTRAINT "item_aisleLabel_trimmed" CHECK("aisleLabel" IS NULL OR "aisleLabel" = trim("aisleLabel", char(9, 10, 11, 12, 13, 32, 160, 5760, 8192, 8193, 8194, 8195, 8196, 8197, 8198, 8199, 8200, 8201, 8202, 8232, 8233, 8239, 8287, 12288, 65279)))
 );
 
 INSERT INTO "item" (rowid, "id", "organizationId", "sku", "skuKey", "name", "description", "category", "uom", "unitCost", "quantityOnHand", "reorderPoint", "isActive", "lotTracked", "tags", "firstReceivedOn", "discontinuedOn", "dimensions", "vendors", "importId", "batchId", "sourceRow", "sourcePart", "createdById", "createdBy", "createdAt", "revision", "updatedById", "updatedBy", "updatedAt")

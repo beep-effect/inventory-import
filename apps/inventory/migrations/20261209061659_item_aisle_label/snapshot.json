@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "72a46d41-bfb7-4d64-a310-886766bbe414",
+  "id": "0edfb9a6-5d8d-47ba-9d26-2cbf5e0fb34f",
   "prevIds": [
-    "5c34bce2-bd8d-4d8a-995a-844a64874514"
+    "7ee1cf48-561d-4b81-a68c-774d30dde9d3"
   ],
   "ddl": [
     {
@@ -12,6 +12,10 @@
     },
     {
       "name": "activity",
+      "entityType": "tables"
+    },
+    {
+      "name": "apikey",
       "entityType": "tables"
     },
     {
@@ -423,6 +427,226 @@
     {
       "table": "activity",
       "name": "operator",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "apikey",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "apikey",
+      "name": "configId",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "apikey",
+      "name": "name",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "apikey",
+      "name": "start",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "apikey",
+      "name": "referenceId",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "apikey",
+      "name": "prefix",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "apikey",
+      "name": "key",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "apikey",
+      "name": "refillInterval",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "apikey",
+      "name": "refillAmount",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "apikey",
+      "name": "lastRefillAt",
+      "type": "date",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "apikey",
+      "name": "enabled",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "apikey",
+      "name": "rateLimitEnabled",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "apikey",
+      "name": "rateLimitTimeWindow",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "apikey",
+      "name": "rateLimitMax",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "apikey",
+      "name": "requestCount",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "apikey",
+      "name": "remaining",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "apikey",
+      "name": "lastRequest",
+      "type": "date",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "apikey",
+      "name": "expiresAt",
+      "type": "date",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "apikey",
+      "name": "createdAt",
+      "type": "date",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "apikey",
+      "name": "updatedAt",
+      "type": "date",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "apikey",
+      "name": "permissions",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "apikey",
+      "name": "metadata",
       "type": "text",
       "notNull": false,
       "autoincrement": false,
@@ -5223,6 +5447,48 @@
       "entityType": "indexes"
     },
     {
+      "table": "apikey",
+      "name": "apikey_configId_idx",
+      "columns": [
+        {
+          "value": "configId",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "apikey",
+      "name": "apikey_referenceId_idx",
+      "columns": [
+        {
+          "value": "referenceId",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "apikey",
+      "name": "apikey_key_idx",
+      "columns": [
+        {
+          "value": "key",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
       "table": "invitation",
       "name": "invitation_organizationId_idx",
       "columns": [
@@ -7581,6 +7847,15 @@
       "entityType": "pks"
     },
     {
+      "table": "apikey",
+      "name": "apikey_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
       "table": "invitation",
       "name": "invitation_pk",
       "columns": [
@@ -8014,6 +8289,138 @@
       "table": "activity",
       "name": "activity_reference_trace",
       "value": "\"reference\" IS NULL OR (length(\"reference\") = 32 AND \"reference\" NOT GLOB '*[^0-9a-f]*')",
+      "entityType": "checks"
+    },
+    {
+      "table": "apikey",
+      "name": "apikey_id_shape",
+      "value": "\"id\" IS NULL OR (typeof(\"id\") = 'text' AND length(\"id\") BETWEEN 1 AND 64 AND instr(\"id\", char(0)) = 0 AND \"id\" NOT GLOB '*[^A-Za-z0-9_-]*')",
+      "entityType": "checks"
+    },
+    {
+      "table": "apikey",
+      "name": "apikey_configId_text",
+      "value": "\"configId\" IS NULL OR typeof(\"configId\") = 'text'",
+      "entityType": "checks"
+    },
+    {
+      "table": "apikey",
+      "name": "apikey_name_text",
+      "value": "\"name\" IS NULL OR typeof(\"name\") = 'text'",
+      "entityType": "checks"
+    },
+    {
+      "table": "apikey",
+      "name": "apikey_start_text",
+      "value": "\"start\" IS NULL OR typeof(\"start\") = 'text'",
+      "entityType": "checks"
+    },
+    {
+      "table": "apikey",
+      "name": "apikey_referenceId_text",
+      "value": "\"referenceId\" IS NULL OR typeof(\"referenceId\") = 'text'",
+      "entityType": "checks"
+    },
+    {
+      "table": "apikey",
+      "name": "apikey_prefix_text",
+      "value": "\"prefix\" IS NULL OR typeof(\"prefix\") = 'text'",
+      "entityType": "checks"
+    },
+    {
+      "table": "apikey",
+      "name": "apikey_key_text",
+      "value": "\"key\" IS NULL OR typeof(\"key\") = 'text'",
+      "entityType": "checks"
+    },
+    {
+      "table": "apikey",
+      "name": "apikey_refillInterval_integer",
+      "value": "\"refillInterval\" IS NULL OR typeof(\"refillInterval\") = 'integer'",
+      "entityType": "checks"
+    },
+    {
+      "table": "apikey",
+      "name": "apikey_refillAmount_integer",
+      "value": "\"refillAmount\" IS NULL OR typeof(\"refillAmount\") = 'integer'",
+      "entityType": "checks"
+    },
+    {
+      "table": "apikey",
+      "name": "apikey_lastRefillAt_instant",
+      "value": "\"lastRefillAt\" IS NULL OR strftime('%Y-%m-%dT%H:%M:%fZ', \"lastRefillAt\", '+0 days') IS \"lastRefillAt\"",
+      "entityType": "checks"
+    },
+    {
+      "table": "apikey",
+      "name": "apikey_enabled_integer",
+      "value": "\"enabled\" IS NULL OR typeof(\"enabled\") = 'integer'",
+      "entityType": "checks"
+    },
+    {
+      "table": "apikey",
+      "name": "apikey_rateLimitEnabled_integer",
+      "value": "\"rateLimitEnabled\" IS NULL OR typeof(\"rateLimitEnabled\") = 'integer'",
+      "entityType": "checks"
+    },
+    {
+      "table": "apikey",
+      "name": "apikey_rateLimitTimeWindow_integer",
+      "value": "\"rateLimitTimeWindow\" IS NULL OR typeof(\"rateLimitTimeWindow\") = 'integer'",
+      "entityType": "checks"
+    },
+    {
+      "table": "apikey",
+      "name": "apikey_rateLimitMax_integer",
+      "value": "\"rateLimitMax\" IS NULL OR typeof(\"rateLimitMax\") = 'integer'",
+      "entityType": "checks"
+    },
+    {
+      "table": "apikey",
+      "name": "apikey_requestCount_integer",
+      "value": "\"requestCount\" IS NULL OR typeof(\"requestCount\") = 'integer'",
+      "entityType": "checks"
+    },
+    {
+      "table": "apikey",
+      "name": "apikey_remaining_integer",
+      "value": "\"remaining\" IS NULL OR typeof(\"remaining\") = 'integer'",
+      "entityType": "checks"
+    },
+    {
+      "table": "apikey",
+      "name": "apikey_lastRequest_instant",
+      "value": "\"lastRequest\" IS NULL OR strftime('%Y-%m-%dT%H:%M:%fZ', \"lastRequest\", '+0 days') IS \"lastRequest\"",
+      "entityType": "checks"
+    },
+    {
+      "table": "apikey",
+      "name": "apikey_expiresAt_instant",
+      "value": "\"expiresAt\" IS NULL OR strftime('%Y-%m-%dT%H:%M:%fZ', \"expiresAt\", '+0 days') IS \"expiresAt\"",
+      "entityType": "checks"
+    },
+    {
+      "table": "apikey",
+      "name": "apikey_createdAt_instant",
+      "value": "\"createdAt\" IS NULL OR strftime('%Y-%m-%dT%H:%M:%fZ', \"createdAt\", '+0 days') IS \"createdAt\"",
+      "entityType": "checks"
+    },
+    {
+      "table": "apikey",
+      "name": "apikey_updatedAt_instant",
+      "value": "\"updatedAt\" IS NULL OR strftime('%Y-%m-%dT%H:%M:%fZ', \"updatedAt\", '+0 days') IS \"updatedAt\"",
+      "entityType": "checks"
+    },
+    {
+      "table": "apikey",
+      "name": "apikey_permissions_text",
+      "value": "\"permissions\" IS NULL OR typeof(\"permissions\") = 'text'",
+      "entityType": "checks"
+    },
+    {
+      "table": "apikey",
+      "name": "apikey_metadata_text",
+      "value": "\"metadata\" IS NULL OR typeof(\"metadata\") = 'text'",
       "entityType": "checks"
     },
     {
@@ -10984,6 +11391,12 @@
       "table": "item",
       "name": "item_discontinuedOn_inactive",
       "value": "\"discontinuedOn\" IS NULL OR \"isActive\" = 0",
+      "entityType": "checks"
+    },
+    {
+      "table": "item",
+      "name": "item_aisleLabel_trimmed",
+      "value": "\"aisleLabel\" IS NULL OR \"aisleLabel\" = trim(\"aisleLabel\", char(9, 10, 11, 12, 13, 32, 160, 5760, 8192, 8193, 8194, 8195, 8196, 8197, 8198, 8199, 8200, 8201, 8202, 8232, 8233, 8239, 8287, 12288, 65279))",
       "entityType": "checks"
     },
     {

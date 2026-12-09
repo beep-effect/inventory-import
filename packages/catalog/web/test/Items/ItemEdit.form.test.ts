@@ -297,14 +297,14 @@ describe("the item form's sentences", () => {
         Effect.fnUntraced(function* (aisleLabel): Effect.fn.Return<void, S.SchemaError | Problems> {
           const edited = yield* Effect.fromResult(itemEditForm.read({ ...good, aisleLabel }))
           expect(edited.aisleLabel).toEqual(O.none())
-          const sent = yield* ItemEdit.encodeEffect(ItemEdit.make({ ...edited, revision: 1 }))
+          const sent = yield* ItemEdit.encodeEffect(ItemEdit.make(Struct.assign(edited, { revision: 1 })))
           expect(sent.aisleLabel).toBeNull()
         }),
         { concurrency: 1, discard: true }
       )
       const edited = yield* Effect.fromResult(itemEditForm.read({ ...good, aisleLabel: "  A3  " }))
       expect(edited.aisleLabel).toEqual(O.some("A3"))
-      const sent = yield* ItemEdit.encodeEffect(ItemEdit.make({ ...edited, revision: 1 }))
+      const sent = yield* ItemEdit.encodeEffect(ItemEdit.make(Struct.assign(edited, { revision: 1 })))
       expect(sent.aisleLabel).toBe("A3")
     })
   )
@@ -312,7 +312,7 @@ describe("the item form's sentences", () => {
   it.effect(
     "opens a stored aisle label in its box and reads it back unchanged; an item with none opens empty",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | Problems> {
-      const labelled = StoredItem.make({ ...stored, aisleLabel: O.some("Aisle 12, bay 4") })
+      const labelled = StoredItem.make(Struct.assign(stored, { aisleLabel: O.some("Aisle 12, bay 4") }))
       const boxes = yield* boxesOf(labelled)
       expect(boxes.aisleLabel).toBe("Aisle 12, bay 4")
       const edited = yield* Effect.fromResult(itemEditForm.read(boxes))
