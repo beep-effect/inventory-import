@@ -14,12 +14,14 @@ interface Env {
   readonly AUTH_SCIM_TOKEN?: string
   /** Verified account addresses permitted to perform recovery on the trial website. */
   readonly AUTH_OPERATOR_EMAILS?: string
-  /** Public managed widget key for the trial website. */
+  /** Public widget key for the trial website: Cloudflare's always-pass test key on the integration stage. */
   readonly AUTH_TURNSTILE_SITE_KEY?: string
   /** Private Siteverify credential for the trial website. */
   readonly AUTH_TURNSTILE_SECRET?: string
   /** Set only on the password-only access trial. */
   readonly AUTH_TRIAL_ACCESS_ONLY?: string
+  /** `on` only on the integration stage: its trial serves the plugin routes and checks passwords against HIBP. */
+  readonly AUTH_TRIAL_PLUGIN_ROUTES?: string
   /** Mail restricted to the integration stage's controlled recipient. */
   readonly AUTH_EMAIL?: import("@cloudflare/workers-types/experimental").SendEmail
   /** Approved sender on the integration stage's sending subdomain. */

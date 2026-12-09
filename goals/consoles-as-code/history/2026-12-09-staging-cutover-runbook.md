@@ -51,7 +51,7 @@ answered. Each was checked against `main` on 2026-12-09:
 | --- | --- | --- |
 | The catalog lists `_cf_METADATA`, the native alarm table, so capture refuses any object with an alarm (major) | `rehearsalStorage.ts` | Already fixed on `main`: the catalog query leaves out `_cf_kv`, `__cf_kv` and `_cf_metadata` |
 | The source fixture sets an alarm with no `alarm()` handler (major) | `test/fixtures/RehearsalStorageWorker.ts` | Already fixed on `main`: the fixture has a no-op `alarm()` |
-| A table of 50 or more columns asks SQLite for more than its 100 result columns (minor) | `rehearsalStorage.ts` | Fixed here: the column limit is 49, so a wider table is refused by name before SQLite |
+| A table of 50 or more columns asks SQLite for more than its 100 result columns (minor) | `rehearsalStorage.ts` | Fixed here: the column limit is 49, so a wider table is refused, with a message saying so, before SQLite |
 | A replay after expiry refuses a capture or restore whose step already finished (minor) | `rehearsalWorkflow.ts` | Fixed here: capture and restore check role, run and expiry format before the step, and no clock; the object still checks the permit's window inside the step, so no new work starts after expiry. Identify keeps its clock check |
 | The envelope test checks for the label in base64url text, where it could never appear (minor) | `test/RehearsalEnvelope.test.ts` | Fixed here: the test also decodes the envelope and checks its bytes |
 | The procedure does not require the same expiry on both sides, and the expiry is in the capsule's associated data (major) | the rehearsal procedure | Fixed here: both sides carry the same `REHEARSAL_RUN_ID` and `REHEARSAL_EXPIRES_AT` |
@@ -66,6 +66,42 @@ restore on native Durable Object storage, with an alarm, a retry and a refused m
 reaches the model, and a merge group runs them again with `--force`. This page's pull request reaches the model, so its
 hosted run is the synthetic workerd result for the reviewed commit. Its run and commit are recorded below once it
 passes; phase 2 does not start before they are.
+
+[#1498](https://github.com/beep-effect/inventory-import/pull/1498) merged as `a0b7cbcf4` on 2026-12-09; its merge group finished at 20:08 UTC.
+The merge group that made that commit ran the model's slow tests with `--force`, nothing replayed
+([run 48392523944](https://github.com/beep-effect/inventory-import/actions/runs/48392523944/job/148620405585),
+"Slow tests of the other workspaces", task `@inventory/model-app:test:slow`, "cache bypass, force executing"):
+
+| Test file | Tests | Result |
+| --- | --- | --- |
+| `RehearsalEntrypoints.slow.test.ts` | 1 | passed |
+| `RehearsalStorage.slow.test.ts` | 1 | passed |
+| `RehearsalCapsules.slow.test.ts` | 1 | passed |
+
+The pull request's own run replayed those results from the shared cache, and an earlier merge group (`09315749`)
+ran them forced too, also passing. The queue first dropped #1498 for one similar-code candidate with no verdict; its
+verdict (related but distinct) is in `.fallow-similar-code-verdicts.json`.
+
+### The review of the fixes
+
+CodeRabbit did not review #1498: its review limit was reached. An independent read-only review of the three changed
+model files at `a0b7cbcf4` stands in for it:
+
+The reviewer found no defect that would corrupt or wrongly move data, and checked the three answers the change rests
+on: once a step starts, signing and the object's own permit check stop an expired run; nothing else depended on 64
+columns, and no snapshot wider than 49 could have been captured; the decoded-bytes assertion would catch plaintext.
+It found four smaller things, answered in the pull request that adds this record:
+
+| Finding | Answer |
+| --- | --- |
+| An expired restore enters its step and reads the whole capsule, up to the default retries, before signing refuses | Fixed: each step first checks the clock and stops with Cloudflare's `NonRetryableError`, with no read and no retry |
+| An expired capture or restore fails late, retried, with the envelope's generic refusal | Fixed by the same check: it fails at once and says the run expired |
+| `ownRun` accepted expiry text the model Worker rejects (`""`, `"1e13"`) | Fixed: it tests the model Worker's own pattern, thirteen digits |
+| The wide-table refusal named no limit | Fixed: a table over 49 columns has its own refusal saying so |
+
+The workflow entries have no workerd test of their own; the step's clock check is checked by the type-check and this
+review, not by a run. `apps/model/src` declares no SQL tables of its own for the Catalog and Usage objects; the
+Alchemy runtime's tables are captured too, and their width is checked when phase 2's first capture runs, not here.
 
 ## Phase 2: the final transfer (not started)
 

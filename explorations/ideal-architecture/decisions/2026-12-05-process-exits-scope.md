@@ -12,6 +12,10 @@ options:
   - "Include simulated child programs"
 recommended: "All first-party executable source"
 answer: "All first-party executable source"
+governs:
+  - packages/tooling/tool/cli/src/commands/Laws/ProcessExits.check.ts
+  - packages/tooling/tool/cli/src/commands/Laws/internal/processExitsCode.ts
+  - packages/tooling/tool/cli/test/ProcessExits.test.ts
 ---
 
 Which executable source should the process exit law cover?
