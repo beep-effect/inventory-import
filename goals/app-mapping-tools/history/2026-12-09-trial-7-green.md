@@ -1,0 +1,54 @@
+---
+type: History
+title: Trial 7 brought level with main, and the record inspector kept off the person's screen
+description: Main merged into the trial-7 branch, the package's type-check, lint, fast tests and laws brought down to what is handed back, and review 8's blocker fixed with the record inspector on the hidden display unless the run asks for the person's screen.
+---
+
+# Trial 7 brought level with main, and the record inspector kept off the person's screen
+
+Implementer: Claude Opus 5.5, one session, no sub-agents. Starting revision: `03ec994c2`, the trial-7 branch at fetch.
+Review read: the eighth review, commit `22e24915e` on the branch `app-mapping-tools/trial-7-review-8` (its note,
+`history/2026-12-05-trial-7-review-8.md`, is on that branch). The trial is
+[2026-12-05-trial-7.md](2026-12-05-trial-7.md); the reviews before it are
+[2026-12-05-trial-7-review.md](2026-12-05-trial-7-review.md) and the numbered notes beside it.
+
+## What ran
+
+1. **Main merged.** Main's version was kept outside the package, the goal and the exploration. Eleven files of the
+   package conflicted. Each keeps both sides: the branch's `signInOnScreen` beside main's `driverEndpoint`, the
+   branch's guard install order, and main's route helper for main's own driver-endpoint test. The command table in
+   `docs/commands.md` was regenerated with `bun run beep docs commands --write`, never edited.
+2. **The package's checks.** The type-check went from 182 errors after the merge to 2. Lint is clean. The fast tests
+   pass: 20 files, 152 tests, the new display tests among them. No case was skipped or dropped. No request a test
+   sends and no refusal it expects changed. In the attack test, in-page code is now text with its argument written in
+   as JSON, waits run on the wall clock, and checked values are named first.
+3. **Review 8's blocker.** `page.pause()` in `map record` opens Playwright's inspector. Playwright launches it with
+   this process's own environment, not the owned browser's, so it could open on the person's real screen. The choice
+   is [the record inspector is hidden unless flagged](../../../explorations/app-mapping-tools/decisions/2026-12-05-the-record-inspector-is-hidden-unless-flagged.md).
+   For the run, `map record` now sets `DISPLAY`, `WAYLAND_DISPLAY` and `XDG_SESSION_TYPE` to the hidden display. That
+   display is the one `APP_MAP_HIDDEN_DISPLAY` names, proven by `DisplayServer`: `:0`, `:1` and the session's display
+   are refused. The variables are restored afterwards. `--sign-in-on-screen` keeps the person's display. Four tests
+   in `InspectorDisplay.test.ts` failed before the fix ("is not a function") and pass after. They cover the hidden
+   default, the three refusals, the flag, and that the variables are restored. None opens a window.
+4. **The laws on the package's lines.** The guard's changing state is held in `MutableRef`s. `TestRunJson` is named.
+   `DisplayServer.makeFrom` is an `Effect.fnUntraced`. The attack test reaches a context's first page without a
+   non-null assertion, and its `inPage` takes one object. Comments no longer say who chose or name pull request
+   numbers.
+
+## What did not run
+
+- **The slow tests.** This machine has no runnable Chrome. The attack, sign-in, browser and driver-endpoint tests did
+  not run after the merge or the fix. Nobody watched a browser or an inspector window.
+
+## What is left
+
+- **Two type errors** in `Playwright.fixture.ts`: `missingPipeableSignature` on the exported Playwright `test`.
+  Playwright's own overloads have no pipeable form. The only forms that pass are a cast or a per-file override, and
+  the repository forbids both. This is handed back.
+- **The `.fixture.ts` ending.** `laws block-files` refuses it: no registered kind is held by a tool. Either rename
+  the package's `./playwright` export, or add a kind to the registry. Both are design choices, handed back.
+- **`map capture` under `PWDEBUG`.** Review 8 also found that the inspector can open from the process environment
+  when `PWDEBUG` is set during a capture. That is not fixed here.
+- **Main's own law failures** outside the package. `check:changed` reports them in cycles, identity, imports,
+  internals, native arrays, opaque structs, props types, provenance, defaults, dual, empty checks, literal aliases,
+  component names and block files, all in files this branch does not touch. They were left as they are.
