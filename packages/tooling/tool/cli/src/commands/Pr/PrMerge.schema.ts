@@ -753,8 +753,12 @@ const place = (description: string) => S.Int.check(S.isGreaterThanOrEqualTo(1)).
 
 /**
  * Where a pull request stands as GitHub has it now: its head, its place in the merge queue when it is in it, and
- * whether GitHub holds an auto-merge request for it. GitHub makes an enqueue an auto-merge request while a check it
- * requires has not passed, and that request queues the pull request later without the gate.
+ * whether GitHub holds an auto-merge request for it.
+ *
+ * **Details**
+ *
+ * GitHub makes an enqueue an auto-merge request while a check it requires has not passed, and that request queues the
+ * pull request later without the gate.
  *
  * @category models
  */
