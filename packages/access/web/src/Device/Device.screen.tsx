@@ -17,18 +17,18 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Input } from "@inventory/ui/components/input"
 import { Skeleton } from "@inventory/ui/components/skeleton"
 
+import { failureLine } from "../internal/failureLine.tsx"
 import type { DeviceReview } from "./Device.atoms.ts"
-import { decideDevice, devicePending, deviceReview, draftCode, requestedCode, submittedCode } from "./Device.atoms.ts"
+import {
+  decideDevice,
+  devicePending,
+  deviceSaving,
+  deviceReview,
+  draftCode,
+  requestedCode,
+  submittedCode
+} from "./Device.atoms.ts"
 import { deviceWords } from "./Device.data.ts"
-
-const failureLine = (failure: { readonly error: O.Option<string>; readonly fallback: string }): React.ReactNode => (
-  <p className="text-sm text-destructive">
-    {O.match(failure.error, {
-      onNone: () => failure.fallback,
-      onSome: (sentence) => <>{sentence}</>
-    })}
-  </p>
-)
 
 const reviewLine = (review: AsyncResult.AsyncResult<O.Option<DeviceReview>, string>): React.ReactNode => {
   if (AsyncResult.isFailure(review))
@@ -69,7 +69,7 @@ export function Device() {
   const [draft, setDraft] = useAtom(draftCode)
   const submit = useAtomSet(submittedCode)
   const decide = useAtomSet(decideDevice)
-  const saving = AsyncResult.isSuccess(decision) && decision.waiting
+  const saving = useAtomValue(deviceSaving)
   return (
     <Card className="mx-auto w-full max-w-md">
       <CardHeader>

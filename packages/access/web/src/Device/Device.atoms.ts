@@ -176,3 +176,13 @@ export const decideDevice = Atom.fn((approve: boolean, get) =>
     onSome: (code) => decide({ code, approve })
   })
 )
+
+/**
+ * Whether Approve or Deny is being saved.
+ *
+ * @category predicates
+ */
+export const deviceSaving: Atom.Atom<boolean> = Atom.map(
+  decideDevice,
+  (decision) => AsyncResult.isSuccess(decision) && decision.waiting
+)

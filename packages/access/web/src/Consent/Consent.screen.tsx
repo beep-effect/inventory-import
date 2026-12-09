@@ -15,16 +15,8 @@ import { Button } from "@inventory/ui/components/button"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@inventory/ui/components/card"
 import { Skeleton } from "@inventory/ui/components/skeleton"
 
+import { failureLine } from "../internal/failureLine.tsx"
 import { consentClientName, decideConsent } from "./Consent.atoms.ts"
-
-const failureLine = (failure: { readonly error: O.Option<string>; readonly fallback: string }): React.ReactNode => (
-  <p className="text-sm text-destructive">
-    {O.match(failure.error, {
-      onNone: () => failure.fallback,
-      onSome: (sentence) => <>{sentence}</>
-    })}
-  </p>
-)
 
 const clientLine = (name: AsyncResult.AsyncResult<O.Option<string>, string>): React.ReactNode => {
   if (AsyncResult.isFailure(name))
