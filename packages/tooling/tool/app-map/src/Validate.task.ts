@@ -29,6 +29,7 @@ import {
   componentRows,
   graphRows,
   isRebuilt,
+  isWorkingFile,
   operationRows,
   rawKindOf,
   rawReferences,
@@ -134,11 +135,12 @@ const decodedAs = <A>(input: {
  *
  * **Details**
  *
- * Every file of the store is one of the parts the map commands write, and decodes with that part's schema. No raw
- * capture file (HAR, trace, video, screenshot, clip, session file, browser profile) sits in the store, no HAR, trace,
- * video, session file or browser profile among the repository's tracked files outside a fixture folder, and no raw
- * file the store names lies inside a repository. No value of the target's secrets appears in any file of the store,
- * plain, URL-encoded or base64 at any offset. Only then are the five tables and `manifest.json` written; the tables and
+ * Every file of the store is one of the parts the map commands write, and decodes with that part's schema, or a file
+ * a command keeps beside a part while it works (`isWorkingFile`), which is not read as a part. No raw capture file
+ * (HAR, trace, video, screenshot, clip, session file, browser profile) sits in the store, no HAR, trace, video,
+ * session file or browser profile among the repository's tracked files outside a fixture folder, and no raw file the
+ * store names lies inside a repository. No value of the target's secrets appears in any file of the store, plain,
+ * URL-encoded or base64 at any offset. Only then are the five tables and `manifest.json` written; the tables and
  * the manifest already there are rebuilt, never read.
  *
  * @category programs
@@ -165,7 +167,15 @@ export const validateStore = Effect.fn("Map.validateStore")(function* (input: {
     })
   )
   const unknown = A.flatMap(files, (file) =>
-    O.isNone(rawKindOf(file)) && O.isNone(storePartOf(file)) ? [StoreFinding.cases.UnknownFile.make({ file })] : []
+    O.isNone(rawKindOf(file)) && O.isNone(storePartOf(file)) && !isWorkingFile(file)
+      ? [StoreFinding.cases.UnknownFile.make({ file })]
+      : []
+  )
+  // A graph's lock and a write cut off are no part, but what they hold is looked through for secrets all the same.
+  const working = yield* Effect.forEach(
+    A.filter(files, (file) => O.isNone(rawKindOf(file)) && isWorkingFile(file)),
+    (file) => Effect.map(store.read(paths.join(folder, file)), (text) => ({ file, text })),
+    { concurrency: 4 }
   )
   const parts = A.flatMap(files, (file) =>
     O.match(storePartOf(file), {
@@ -204,7 +214,7 @@ export const validateStore = Effect.fn("Map.validateStore")(function* (input: {
     { concurrency: 1 }
   )
   const check = valueCheck(secrets)
-  const leaked = A.flatMap(read, ({ file, text }) => {
+  const leaked = A.flatMap([...read, ...working], ({ file, text }) => {
     const hit = check({ file, text })
     return hit === undefined
       ? []

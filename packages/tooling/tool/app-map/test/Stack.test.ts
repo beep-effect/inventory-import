@@ -27,7 +27,7 @@ import * as TestSchema from "effect/testing/TestSchema"
 
 import { UnknownValue } from "@beep/schema/Wire"
 
-import { apexes, readBundle, scanMarkers } from "../src/Stack.rules.ts"
+import { apexes, mergeFindings, readBundle, scanMarkers } from "../src/Stack.rules.ts"
 import type { StackError } from "../src/Stack.schema.ts"
 import { BundleMarker, Evidence, StackFinding, StackReport } from "../src/Stack.schema.ts"
 import { readStack } from "../src/Stack.task.ts"
@@ -340,6 +340,41 @@ describe("map stack, pure parts", () => {
 
   it("StackFinding generates only valid values", () => {
     new TestSchema.Asserts(StackFinding).arbitrary().verifyGeneration()
+  })
+
+  it("keeps two versions of one name as two findings, and joins a finding with no version to the one version", () => {
+    const found = (input: { readonly file: string; readonly version: O.Option<string> }) =>
+      StackFinding.make({
+        name: "React",
+        kind: "Observed",
+        source: "BundleMarker",
+        version: input.version,
+        categories: [],
+        vulnerabilities: [],
+        evidence: [
+          Evidence.cases.Bundle.make({ file: input.file, part: "Script", rule: "marker#React", matched: "react" })
+        ]
+      })
+    const files = (finding: StackFinding) =>
+      A.map(finding.evidence, (evidence) => (Evidence.guards.Bundle(evidence) ? evidence.file : "-"))
+    const split = mergeFindings([
+      found({ file: "a.js", version: O.some("18.3.1") }),
+      found({ file: "b.js", version: O.some("19.1.0") }),
+      found({ file: "c.js", version: O.some("18.3.1") }),
+      found({ file: "d.js", version: O.none() })
+    ])
+    expect(A.map(split, (finding) => [finding.version, files(finding)])).toEqual([
+      [O.some("18.3.1"), ["a.js", "c.js"]],
+      [O.some("19.1.0"), ["b.js"]],
+      [O.none(), ["d.js"]]
+    ])
+    const joined = mergeFindings([
+      found({ file: "a.js", version: O.none() }),
+      found({ file: "b.js", version: O.some("19.1.0") })
+    ])
+    expect(A.map(joined, (finding) => [finding.version, files(finding)])).toEqual([
+      [O.some("19.1.0"), ["a.js", "b.js"]]
+    ])
   })
 
   it("BundleMarker generates only valid values", () => {
