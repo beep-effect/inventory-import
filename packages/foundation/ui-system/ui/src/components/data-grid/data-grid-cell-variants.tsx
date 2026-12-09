@@ -1314,7 +1314,7 @@ function CellEditorPopover<TData extends RowData>({
     <Popover
       open={open}
       onOpenChange={(nextOpen, details) => {
-        if (!nextOpen && details.reason === "outside-press" && getIsOnCell(containerRef, details.event?.target)) {
+        if (!nextOpen && details.reason === "outside-press" && getIsOnCell({ containerRef, target: details.event?.target })) {
           details.cancel()
           return
         }
@@ -1607,7 +1607,13 @@ function cellAnchor(containerRef: React.RefObject<HTMLDivElement | null>) {
 }
 
 /** A press on the cell itself keeps its editor open, as a press on Radix's anchor did. */
-function getIsOnCell(containerRef: React.RefObject<HTMLDivElement | null>, target: unknown): boolean {
+function getIsOnCell({
+  containerRef,
+  target
+}: {
+  readonly containerRef: React.RefObject<HTMLDivElement | null>
+  readonly target: unknown
+}): boolean {
   return (
     target instanceof Element &&
     containerRef.current?.contains(target) === true &&

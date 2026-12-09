@@ -181,7 +181,7 @@ export const FormChoiceField = <Choice extends string>(props: FormChoiceFieldPro
       >
         <SelectTrigger
           ref={useBoxRef(field.form)}
-          className={props.touch === true ? "max-md:h-11" : undefined}
+          className={props.touch === true ? "max-md:h-11" : ""}
           onBlur={field.handleBlur}
           {...invalid(problem)}
         >

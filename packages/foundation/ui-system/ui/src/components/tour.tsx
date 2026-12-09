@@ -237,12 +237,12 @@ function makeTour(registry: AtomRegistry.AtomRegistry): TourInstance {
 
   const refresh = (): void => {
     const latest = MutableRef.get(drawn)
-    const next = O.match(
-      O.flatMap(stepAt(latest.value), (step) => rectOf(step.target)),
-      {
+    const next = stepAt(latest.value).pipe(
+      O.flatMap((step) => rectOf(step.target)),
+      O.match({
         onNone: () => noMask,
         onSome: (rect) => maskOf({ rect, padding: latest.spotlightPadding })
-      }
+      })
     )
     if (registry.get(mask).path !== next.path) registry.set(mask, next)
   }
@@ -502,8 +502,9 @@ function Tour(props: TourProps) {
   )
 }
 
-type TourStepProps = Omit<ContentPartProps, "className" | "anchor" | "keepMounted"> & {
+type TourStepProps = Omit<ContentPartProps, "className" | "anchor" | "keepMounted" | "children"> & {
   readonly className?: string
+  readonly children?: React.ReactNode
   /** What the step points at: an element, a CSS selector, a point or a rectangle, as the popover's `anchor`. */
   readonly target: Target
   readonly required?: boolean

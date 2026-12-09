@@ -441,7 +441,9 @@ function makeInstance(registry: AtomRegistry.AtomRegistry): Instance {
     onScreen: (element) => {
       if (element === null) return undefined
       MutableRef.set(shown, true)
-      return () => MutableRef.set(shown, false)
+      return () => {
+        MutableRef.set(shown, false)
+      }
     },
     release
   }

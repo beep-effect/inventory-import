@@ -68,7 +68,7 @@ const drawPage = (): void =>
 if (asksForAgent(globalThis.location.search)) {
   appRuntime.runFork(
     installAgentBridge.pipe(
-      Effect.ignore({ log: "Warning", message: "The agent bridge did not load" }),
+      Effect.ignore({ log: "Warn", message: "The agent bridge did not load" }),
       Effect.andThen(Effect.sync(drawPage))
     )
   )

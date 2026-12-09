@@ -56,7 +56,7 @@ export function WorkList(props: WorkListProps) {
       aria-label={say(
         item.done ? c.Done.make({ label: item.kind.label }) : c.Left.make({ label: item.kind.label, count: item.left })
       )}
-      className={ListMode.is.Rail(props.mode) ? "w-full justify-between" : undefined}
+      className={ListMode.is.Rail(props.mode) ? "w-full justify-between" : ""}
     >
       <span className="truncate">{item.kind.label}</span>
       {item.done ? (

@@ -461,7 +461,7 @@ function usePrimaryAnswer({ props, name, problem }: AnswerContext): O.Option<Rea
               {(close) => (
                 // Fifteen units are taller than a laptop's screen below the row: the list scrolls inside the panel, on a
                 // thin bar of its own that takes no room from the choices.
-                <ScrollArea className={choices.length > 7 ? "h-80" : undefined}>
+                <ScrollArea className={cn(choices.length > 7 && "h-80")}>
                   <span className="flex flex-col gap-2 pr-3">
                     {A.map(choices, (pick) => (
                       <Button

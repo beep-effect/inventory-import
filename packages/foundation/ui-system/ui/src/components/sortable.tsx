@@ -52,7 +52,8 @@ type ItemProps = {
 }
 
 type HandleProps = {
-  value: string
+  /** Left out, it is the enclosing item's value. */
+  value?: string
   disabled?: boolean
 }
 

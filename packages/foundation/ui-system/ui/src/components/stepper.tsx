@@ -195,13 +195,14 @@ function makeStepper(registry: AtomRegistry.AtomRegistry): StepperInstance {
     readonly details: StepperChangeDetails
     readonly onValidate: NonNullable<StepperProps["onValidate"]>
   }): Effect.fn.Return<void> {
-    const answer = yield* Effect.try({
-      try: () => check.onValidate(check.value, check.direction),
-      catch: (cause) => new Cause.UnknownError(cause)
+    // A check answers a boolean or an Effect of one.
+    const answer = yield* Effect.gen(function* () {
+      const validation = yield* Effect.try({
+        try: () => check.onValidate(check.value, check.direction),
+        catch: (cause) => new Cause.UnknownError(cause)
+      })
+      return Effect.isEffect(validation) ? yield* validation : validation
     }).pipe(
-      Effect.flatMap((validation): Effect.Effect<boolean, Cause.YieldableError | Cause.UnknownError> =>
-        Effect.isEffect(validation) ? validation : Effect.succeed(validation)
-      ),
       Effect.catch(() => Effect.as(Effect.logDebug("Stepper validation failed"), false))
     )
     if (answer && MutableRef.get(asked) === check.mine) {
@@ -230,7 +231,7 @@ function makeStepper(registry: AtomRegistry.AtomRegistry): StepperInstance {
   const settle = settleOnce(() => {
     const before = registry.get(steps)
     const next: StepState[] = []
-    for (const entry of A.sort(MutableHashMap.values(filed), byDocumentPosition)) {
+    for (const entry of filed.pipe(MutableHashMap.values, A.sort(byDocumentPosition))) {
       const step = MutableRef.get(entry.drawn).step
       const known = A.findFirst(before, (old) => old.value === step.value)
       const kept = O.filter(known, (old) => old.completed === step.completed && old.disabled === step.disabled)

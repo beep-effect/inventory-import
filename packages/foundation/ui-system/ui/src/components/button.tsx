@@ -1,4 +1,3 @@
-import type { ButtonActionDetails } from "@ui-sdk/react/button"
 import { Button as ButtonPart } from "@ui-sdk/react/button"
 import type { VariantProps } from "class-variance-authority"
 import { cva } from "class-variance-authority"
@@ -51,14 +50,14 @@ const buttonVariants = cva(
 )
 
 // `type` and `disabled` take an explicit `undefined` (callers forward optional props under
-// `exactOptionalPropertyTypes`), and `onClick` takes ui-sdk's details as optional, so a wrapper may call it with the
-// event alone. The event's element is `HTMLElement`, since `render` may make the button a link.
+// `exactOptionalPropertyTypes`), and `onClick` takes the event alone, so a wrapper may call it with the event it was
+// given. The event's element is `HTMLElement`, since `render` may make the button a link.
 type ButtonProps = Omit<React.ComponentProps<typeof ButtonPart>, "className" | "disabled" | "type" | "onClick"> &
   VariantProps<typeof buttonVariants> & {
     readonly className?: string
     readonly disabled?: boolean | undefined
     readonly type?: "button" | "reset" | "submit" | undefined
-    readonly onClick?: (event: React.MouseEvent<HTMLElement>, details?: ButtonActionDetails) => unknown
+    readonly onClick?: (event: React.MouseEvent<HTMLElement>) => unknown
   }
 
 // ui-sdk's Button: a native `button`, or the element `render` gives (a link), that stays pending while a returned
