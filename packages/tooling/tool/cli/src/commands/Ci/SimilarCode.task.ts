@@ -2,7 +2,9 @@
  * The pull request's similar-code gate: every candidate a discovery of fallow's similar functions lists has a recorded
  * verdict in the committed verdicts file. A discovery fallow left partial is said as a warning, with what stopped it:
  * fallow fixes its run limits. One partial part fails: functions the run left without a vector, which a later run on a
- * warmer cache would compare (explorations/fallow/decisions/2026-12-09-a-similar-code-scan-that-leaves-functions-without-a-vector-fails.md).
+ * warmer cache would compare.
+ *
+ * decision: a-similar-code-scan-that-leaves-functions-without-a-vector-fails
  *
  * **Details**
  *
@@ -617,7 +619,8 @@ const scanOnce = Effect.fn("Ci.similarCodeScanOnce")(function* (input: {
       message: `fallow similar-code ended with exit code ${answer.code}: ${Str.trim(answer.stderr)}`
     })
   }
-  const left = unembedded(yield* repo.json(SimilarCodeDiscovery)(repo.resolve(repo.root, input.file)))
+  const discovery = yield* repo.json(SimilarCodeDiscovery)(repo.resolve(repo.root, input.file))
+  const left = unembedded(discovery)
   yield* Console.log(
     left === 0
       ? `similar-code scan ${input.attempt}: every function has a vector`
@@ -631,10 +634,11 @@ const scanFrom = (input: {
   readonly file: string
   readonly attempt: number
 }): Effect.Effect<number, RepoError, Repo> =>
-  Effect.flatMap(scanOnce(input), (left) =>
-    left === 0 || input.attempt >= scanAttempts
-      ? Effect.succeed(left)
-      : scanFrom({ ...input, attempt: input.attempt + 1 })
+  scanOnce(input).pipe(
+    Effect.filterOrElse(
+      (left) => left === 0 || input.attempt >= scanAttempts,
+      () => scanFrom({ ...input, attempt: input.attempt + 1 })
+    )
   )
 
 /**
@@ -644,9 +648,9 @@ const scanFrom = (input: {
  *
  * @category programs
  */
-export const similarCodeScanStep = Effect.fn("Ci.similarCodeScan")(function* (
-  base: string,
-  file: string
-): Effect.fn.Return<number, RepoError, Repo> {
-  return yield* scanFrom({ base, file, attempt: 1 })
+export const similarCodeScanStep = Effect.fn("Ci.similarCodeScan")(function* (input: {
+  readonly base: string
+  readonly file: string
+}): Effect.fn.Return<number, RepoError, Repo> {
+  return yield* scanFrom({ ...input, attempt: 1 })
 })

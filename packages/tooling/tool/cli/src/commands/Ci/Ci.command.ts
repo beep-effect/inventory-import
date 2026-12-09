@@ -259,7 +259,7 @@ export const ciSimilarCodeScanCommand = Command.make(
     ),
     file: Argument.String("file").pipe(Argument.withDescription("Where the discovery's JSON is written"))
   },
-  ({ base, file }) => similarCodeScanStep(base, file)
+  ({ base, file }) => similarCodeScanStep({ base, file })
 ).pipe(
   Command.withShortDescription(
     "fallow's similar-code discovery of the functions changed since <base>, run again while its run limit left functions without a vector"
