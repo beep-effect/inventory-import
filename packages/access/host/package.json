@@ -108,7 +108,7 @@
     "pg": "catalog:"
   },
   "devDependencies": {
-    "@better-auth/utils": "0.5.1",
+    "@better-auth/utils": "0.5.3",
     "@effect/vitest": "catalog:",
     "@types/node": "catalog:",
     "@types/pg": "catalog:",

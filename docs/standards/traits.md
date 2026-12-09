@@ -103,7 +103,7 @@ pins). There is no command: a check runs when an agent calls the tool.
   a check should never read (`.repos`, `.claude`, scratch folders, built files, generated files and the vendored
   kit).
 - **`excludes` is not applied yet.** Traits 0.5.17 hands the list to Effect's `FileSystem.glob` as an `exclude`
-  option, and Effect 4.2.0's glob has no such option, so the list is dropped without a word. Only git-ignored files
+  option, and Effect 4.2.1's glob has no such option, so the list is dropped without a word. Only git-ignored files
   are left out, by Traits itself. A copy of a file known to break a trait, put in the kit's `hooks` folder, was
   judged and found ([setup notes](../../goals/traits/history/2026-12-03-setup.md)). So an `include` never covers
   the vendored kit (`packages/foundation/ui-system/ui/src/components` and `hooks`, and each package with a
