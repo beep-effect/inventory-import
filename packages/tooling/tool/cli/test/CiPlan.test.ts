@@ -16,7 +16,7 @@ import * as Struct from "effect/Struct"
 import { expectTypeOf } from "vitest"
 
 import { ChangeRead, ProfilePackage } from "../src/commands/Check/CheckProfile.schema.ts"
-import type { PartitionId } from "../src/commands/Check/CiPartition.schema.ts"
+import type { PartitionId, PlanEvent } from "../src/commands/Check/CiPartition.schema.ts"
 import {
   CiPlan,
   LeftOutReason,
@@ -31,13 +31,14 @@ import {
   jobsFor,
   leftOut,
   matrixFor,
+  MAIN_BASE,
   packByWeight,
   packageFilters,
+  planBase,
   planFor,
   planLines,
   skippedFor
 } from "../src/commands/Check/CiPlan.rules.ts"
-import type { CiEvent } from "../src/commands/Ci/Census.schema.ts"
 import { CiPartitionsFinding, partitionFindings } from "../src/commands/Laws/CiPartitions.check.ts"
 
 const pkg = (input: {
@@ -111,7 +112,7 @@ const changeOf = (changedFiles: ReadonlyArray<string>) =>
 const ids = (plan: CiPlan): ReadonlyArray<PartitionId> => A.map(plan.allocated, (entry) => entry.partition)
 const leftIds = (plan: CiPlan): ReadonlyArray<PartitionId> => A.map(plan.leftOut, (entry) => entry.partition)
 const everyId = A.map(partitions, (partition) => partition.id)
-const events: ReadonlyArray<CiEvent> = ["merge_group", "push"]
+const events: ReadonlyArray<PlanEvent> = ["merge_group", "push", "schedule", "workflow_dispatch"]
 const jobs = MatrixJob.literals
 
 describe("the partition table", () => {
@@ -211,12 +212,22 @@ describe("the plan of a run", () => {
     expect(A.every(plan.leftOut, (entry) => LeftOutReason.guards.NotReached(entry.reason))).toBe(true)
   })
 
-  it("a merge group and a push allocate every partition, whatever the change", () => {
+  it("a merge group, a push and the nightly run, scheduled or asked for again, allocate every partition, whatever the change", () => {
     for (const event of events) {
       const plan = planFor({ event, change: changeOf(["docs/ci.md"]), table: partitions })
       expect(ids(plan), event).toEqual(everyId)
       expect(plan.leftOut, event).toEqual([])
     }
+  })
+
+  it("a merge group stacked on another plans against main, never against the group ahead of it", () => {
+    // The queue builds the second group as its pull request merged onto the first group's head: its `HEAD^1`, the base
+    // ci.yml gives, is that head.
+    expect(planBase({ event: "merge_group", given: "HEAD^1" })).toBe(MAIN_BASE)
+    expect(MAIN_BASE).toBe("origin/main")
+    expect(planBase({ event: "pull_request", given: "HEAD^1" })).toBe("HEAD^1")
+    const stacked = planFor({ event: "merge_group", change: changeOf(["docs/ci.md"]), table: partitions })
+    expect(ids(stacked)).toEqual(everyId)
   })
 
   it("prints one line a partition under a heading, and every partition it allocates in one job's matrix", () => {

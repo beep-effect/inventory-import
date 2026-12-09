@@ -690,14 +690,19 @@ layer(here)("the deploy workflow", (it) => {
   )
 
   it.effect(
-    "CI, which staging waits for, is the workflow named CI and checks main, the release branches, pull requests and the merge queue's groups",
+    "CI, which staging waits for, is the workflow named CI and checks main, the release branches, pull requests and the merge queue's groups, and runs the night on request",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError, Repo> {
       const source = yield* text("ci.yml")
       const parsed: unknown = parse(source)
       const ci = yield* S.decodeUnknownEffect(S.Struct({ name: S.String, on: S.Unknown }))(parsed)
       expect(ci).toEqual({
         name: "CI",
-        on: { push: { branches: ["main", "release/**"] }, pull_request: null, merge_group: null }
+        on: {
+          push: { branches: ["main", "release/**"] },
+          pull_request: null,
+          merge_group: null,
+          workflow_dispatch: null
+        }
       })
     })
   )

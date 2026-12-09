@@ -12,7 +12,6 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../internal/identity.ts"
-import { CiEvent } from "../Ci/Census.schema.ts"
 import { ProfileJob } from "./CheckProfile.schema.ts"
 
 /**
@@ -778,6 +777,35 @@ export declare namespace LeftOut {
 }
 
 /**
+ * An event a plan of `ci.yml` is made for
+ *
+ * **Details**
+ *
+ * The census's three events, and the nightly forced run of everything on `main`: `schedule` when the night starts
+ * it, `workflow_dispatch` when a person asks for it again (`gh workflow run ci.yml --ref main`). Every event but a pull
+ * request allocates every partition.
+ *
+ * @category models
+ */
+// literal-case: GitHub's event names, as `GITHUB_EVENT_NAME` gives them
+export const PlanEvent = LiteralKit(["pull_request", "merge_group", "push", "schedule", "workflow_dispatch"]).pipe(
+  $I.annotate("PlanEvent", {
+    description: "An event a plan of ci.yml is made for: a pull request, a merge group, a push or the nightly run"
+  })
+)
+
+export type PlanEvent = typeof PlanEvent.Type
+
+export declare namespace PlanEvent {
+  /**
+   * `PlanEvent` as GitHub writes it.
+   *
+   * @category models
+   */
+  export type Encoded = "pull_request" | "merge_group" | "push" | "schedule" | "workflow_dispatch"
+}
+
+/**
  * The partitions one run of CI allocates, and each it leaves out with its reason
  *
  * **Details**
@@ -788,7 +816,7 @@ export declare namespace LeftOut {
  */
 export class CiPlan extends S.Opaque<CiPlan, { readonly brand: unique symbol }>()(
   S.Struct({
-    event: CiEvent,
+    event: PlanEvent,
     allocated: S.Array(Allocation).pipe(S.annotateKey({ description: "The partitions the run allocates" })),
     leftOut: S.Array(LeftOut).pipe(S.annotateKey({ description: "The partitions it leaves out" }))
   }).pipe(
@@ -812,7 +840,7 @@ export declare namespace CiPlan {
    * @category models
    */
   export interface Encoded {
-    readonly event: CiEvent.Encoded
+    readonly event: PlanEvent.Encoded
     readonly allocated: ReadonlyArray<Allocation.Encoded>
     readonly leftOut: ReadonlyArray<LeftOut.Encoded>
   }

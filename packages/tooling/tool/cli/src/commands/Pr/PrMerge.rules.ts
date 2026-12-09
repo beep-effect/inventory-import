@@ -131,28 +131,43 @@ const named = (jobs: ReadonlyArray<CiJob>) =>
 const inState = (state: JobState) => (jobs: ReadonlyArray<CiJob>) => A.filter(jobs, (job) => job.state === state)
 
 /**
- * The gate's answer for one pull request at one moment. `main` red refuses unless the pull request mends one of its red
- * jobs; then the pull request's own run: none or red refuses, running waits; then the `main` it tested: the current one
- * merges; any other (or none named) goes to the merge queue where `main` has one, which checks the head merged with
- * the current `main` before it lands, and is checked merged with the current `main` here first where it has none.
- *
- * @category getters
+ * The refusal one run of `main` gives, the run called by `words` (its push run is "main"): none when it is green, or
+ * when the pull request says it mends one of its red jobs.
  */
-export const mergeVerdict = (input: MergeInput): MergeVerdict => {
-  const { number, head, mends, mainNow } = input
-  const mainRed = MainRun.match(input.main, {
+const redOn = (input: {
+  readonly run: MainRun
+  readonly words: string
+  readonly number: number
+  readonly mends: ReadonlyArray<string>
+}): O.Option<string> =>
+  MainRun.match(input.run, {
     None: () => O.none<string>(),
     Found: (main) => {
       const red = inState("Red")(main.jobs)
-      return A.isReadonlyArrayNonEmpty(red) && !A.some(red, (job) => A.contains(mends, job.name))
+      return A.isReadonlyArrayNonEmpty(red) && !A.some(red, (job) => A.contains(input.mends, job.name))
         ? O.some(
-            `main is red on ${named(red)} (run ${main.runId}, on ${short(main.head)}): a merge now lands on a red main. ` +
-              `Merge the pull request that mends it first; if #${number} is that one, add a line ` +
+            `${input.words} is red on ${named(red)} (run ${main.runId}, on ${short(main.head)}): a merge now lands on a red main. ` +
+              `Merge the pull request that mends it first; if #${input.number} is that one, add a line ` +
               `"Mends main: <the job's name>" to its body, then run this again.`
           )
         : O.none()
     }
   })
+
+/**
+ * The gate's answer for one pull request at one moment. `main` red refuses unless the pull request mends one of its red
+ * jobs, and so does `main`'s nightly run of everything when it is red (a red night is `main` red); then the pull
+ * request's own run: none or red refuses, running waits; then the `main` it tested: the current one merges; any other
+ * (or none named) goes to the merge queue where `main` has one, which checks the head merged with the current `main`
+ * before it lands, and is checked merged with the current `main` here first where it has none.
+ *
+ * @category getters
+ */
+export const mergeVerdict = (input: MergeInput): MergeVerdict => {
+  const { number, head, mends, mainNow } = input
+  const mainRed = redOn({ run: input.main, words: "main", number, mends }).pipe(
+    O.orElse(() => redOn({ run: input.night, words: "main's nightly run of everything", number, mends }))
+  )
   if (O.isSome(mainRed)) return MergeVerdict.cases.Refuse.make({ sentence: mainRed.value })
   return PrRun.match(input.run, {
     None: () =>

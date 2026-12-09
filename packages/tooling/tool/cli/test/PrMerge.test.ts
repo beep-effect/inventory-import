@@ -73,6 +73,7 @@ interface World {
   readonly target: MergeTarget
   readonly mains: ReadonlyArray<string>
   readonly mainRun: MainRun
+  readonly nightRun?: MainRun
   readonly runs: ReadonlyArray<PrRun>
   readonly recheck: RecheckOutcome
   readonly landing?: MainLanding
@@ -140,6 +141,9 @@ const gate = Effect.fn("gate")(function* (run: {
         target: Effect.fn("target")(() => Effect.succeed(world.target)),
         prRun: Effect.fn("prRun")(() => nth({ list: world.runs, counter: runs })),
         mainRun: Effect.succeed(world.mainRun),
+        nightRun: Effect.succeed(
+          O.getOrElse(O.fromUndefinedOr(world.nightRun), (): MainRun => MainRun.cases.None.make({}))
+        ),
         landing: Effect.fn("landing")(() =>
           O.fromUndefinedOr(world.landing).pipe(
             O.getOrElse((): MainLanding => "Direct"),
@@ -413,6 +417,34 @@ describe("the merge gate", () => {
         head: O.none()
       })
       expect(mends.merges).toEqual([`#452 at ${HEAD}`])
+    })
+  )
+
+  it.effect(
+    "refuses on a red night (a red nightly run of everything is main red), unless the pull request mends that job",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const laws = "The root laws"
+      const redNight = MainRun.cases.Found.make({ runId: 3, head: MAIN_A, jobs: [...required, red(laws)] })
+      const world = {
+        target: target(),
+        mains: [MAIN_A],
+        mainRun: greenMain,
+        nightRun: redNight,
+        runs: [passedOn(MAIN_A)],
+        recheck: passed
+      }
+      const refused = yield* gate({ world, wait: false, head: O.none() })
+      expect(refused.accepted).toBe(false)
+      expect(refused.said).toContain("main's nightly run of everything is red")
+      expect(refused.merges).toEqual([])
+      const mends = yield* gate({
+        world: { ...world, target: target(`Fixes the laws.\nMends main: ${laws}\n`) },
+        wait: false,
+        head: O.none()
+      })
+      expect(mends.merges).toEqual([`#452 at ${HEAD}`])
+      const green = yield* gate({ world: { ...world, nightRun: greenMain }, wait: false, head: O.none() })
+      expect(green.merges).toEqual([`#452 at ${HEAD}`])
     })
   )
 

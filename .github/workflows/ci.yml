@@ -11,6 +11,14 @@ on:
   # writes the shared cache; the queue then pushes the group's own commit to main, whose run replays it. GitHub sends
   # no such event while the repository has no queue.
   merge_group:
+  # The nightly run of everything on main, every task forced and nothing replayed: the backstop for every partition a
+  # pull request's plan leaves out (goals/check-selection, step 1). Asked for again with
+  # `gh workflow run ci.yml --ref main`, as after a red night is mended. A red night is main red: the merge gate reads
+  # main's last nightly run beside its last push run and refuses while either is red (`bun run beep pr merge`), and
+  # the job `night` below opens or adds to the issue that names the red jobs and the merges since the last green night.
+  # It reads the shared cache and never writes it, as a pull request does: its runs are forced, so it reads nothing
+  # from it either. Its `schedule:` (the hour of the night) waits on Benjamin's answer; until then it runs on request.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -176,12 +184,12 @@ jobs:
       # always used. A step runs when the runner holds its partition, and after another partition's failure too.
       - name: The root laws
         if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'laws-root') }}
-        run: bun run beep check laws --shard root -- --concurrency=10 ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
+        run: bun run beep check laws --shard root -- --concurrency=10 ${{ (github.event_name == 'merge_group' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
         env:
           VITEST_MAX_WORKERS: 1
       - name: The documentation laws
         if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'laws-documentation') }}
-        run: bun run beep check laws --shard documentation -- --concurrency=2 ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
+        run: bun run beep check laws --shard documentation -- --concurrency=2 ${{ (github.event_name == 'merge_group' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
         env:
           VITEST_MAX_WORKERS: 1
       # The laws with a ledger that this step names, again, against the base the step above named: in the check above they compared
@@ -230,9 +238,9 @@ jobs:
   # Turbo would start ten tasks at once and each test run a worker per core, which made tests several times slower
   # than they are on four cores; two tasks at a time with one test worker each (two for the slow tests) is what four
   # cores carry (docs/standards/engineering.md, "The check on CI"). `--continue` runs every task even after one fails.
-  # A merge group runs every task again with `--force`, whatever the shared cache holds, and writes its results over
-  # what was there: a result a pull request replayed from a workstation is made again on CI before the queue merges
-  # it. The queue pushes to main the commit its group passed, so that push replays every task; a push to main the queue
+  # A merge group runs every task again with `--force`, and so does the nightly run of everything on main (which writes
+  # nothing to the shared cache); the group writes its results over what was there: a result a pull request replayed
+  # from a workstation is made again on CI before the queue merges it. The queue pushes to main the commit its group passed, so that push replays every task; a push to main the queue
   # did not make forces and writes as a group does.
   parts:
     needs: plan
@@ -283,7 +291,7 @@ jobs:
       # (run 47050687871; goals/ci-speed, step 15).
       - name: The slow tests and the live one
         if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'slow-grid') }}
-        run: bunx turbo run test:slow test:live --summarize --continue --concurrency=2 ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
+        run: bunx turbo run test:slow test:live --summarize --continue --concurrency=2 ${{ (github.event_name == 'merge_group' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
         env:
           VITEST_MAX_WORKERS: 2
           SLOW_SHARD: 2/2
@@ -300,7 +308,7 @@ jobs:
           CHROME_PATH: /usr/bin/google-chrome
       - name: The app's slow tests, the first half
         if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'slow-app-first') }}
-        run: bunx turbo run test:slow --filter=@inventory/app --summarize --continue --concurrency=2 ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
+        run: bunx turbo run test:slow --filter=@inventory/app --summarize --continue --concurrency=2 ${{ (github.event_name == 'merge_group' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
         env:
           VITEST_MAX_WORKERS: 2
           SLOW_SHARD: 1/2
@@ -348,12 +356,12 @@ jobs:
           sudo apt-get install -y --no-install-recommends ripgrep
       - name: Check, test and build of the CLI and the catalog's domain
         if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'rest-longest') }}
-        run: bun run beep check packages -- --filter=@beep/repo-cli --filter=@inventory/catalog-domain --summarize --continue --concurrency=2 ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
+        run: bun run beep check packages -- --filter=@beep/repo-cli --filter=@inventory/catalog-domain --summarize --continue --concurrency=2 ${{ (github.event_name == 'merge_group' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
         env:
           VITEST_MAX_WORKERS: 1
       - name: Check, test and build (all but the two longest)
         if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'rest-others') }}
-        run: bun run beep check packages -- --filter='!@inventory/catalog-web' --filter='!@beep/repo-cli' --filter='!@inventory/catalog-domain' --summarize --continue --concurrency=2 ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
+        run: bun run beep check packages -- --filter='!@inventory/catalog-web' --filter='!@beep/repo-cli' --filter='!@inventory/catalog-domain' --summarize --continue --concurrency=2 ${{ (github.event_name == 'merge_group' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
         env:
           VITEST_MAX_WORKERS: 1
       - name: Install Chromium for the static reference
@@ -377,7 +385,7 @@ jobs:
         run: bun run beep app build startup
       - name: Check, lint and test the catalog's screens
         if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'web') }}
-        run: bunx turbo run check lint test --filter=@inventory/catalog-web --summarize --continue --concurrency=2 ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
+        run: bunx turbo run check lint test --filter=@inventory/catalog-web --summarize --continue --concurrency=2 ${{ (github.event_name == 'merge_group' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
         env:
           VITEST_MAX_WORKERS: 1
       # Turbo's own time for each task of this runner (`--summarize` writes it), kept with the run: what a change to
@@ -425,8 +433,8 @@ jobs:
   # written by merge groups (and a push to main the queue did not make) and the workstation, so a pull request that
   # leaves those files alone, or whose commit passed them locally, replays them in seconds. The search is the
   # exception: its hash holds `CI` (under CI it writes no lock), so it replays what a merge group wrote and never a
-  # workstation's run without `CI=true`. No run of this workflow forces them, the group included: every night they run
-  # again with nothing replayed and every mutant (proofs-nightly.yml).
+  # workstation's run without `CI=true`. Of this workflow's runs only the nightly run of everything on main forces
+  # them, the group does not; every night they also run with nothing replayed and every mutant (proofs-nightly.yml).
   model:
     needs: plan
     if: ${{ contains(fromJSON(needs.plan.outputs.jobs), 'model') }}
@@ -474,13 +482,13 @@ jobs:
       # Two tasks at a time and no more: the runner has four cores and each proof file starts its own solver.
       - name: The model's proofs
         if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'prove') }}
-        run: bunx turbo run prove --concurrency=2 --summarize
+        run: bunx turbo run prove --concurrency=2 --summarize ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '--force' || '' }}
       - name: The model against the review region
         if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'fold') }}
-        run: bunx turbo run fold --concurrency=2 --summarize
+        run: bunx turbo run fold --concurrency=2 --summarize ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '--force' || '' }}
       - name: A sample of the models' mutants
         if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'mutants') }}
-        run: bunx turbo run mutants:sample --concurrency=2 --summarize
+        run: bunx turbo run mutants:sample --concurrency=2 --summarize ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '--force' || '' }}
       # The search of the catalog's model walks less on a pull request (`PROPERTY_RUNS=short`, read by its test,
       # packages/catalog/domain/test/Catalog.verify.test.ts); a merge group, a push and the nightly leave the variable
       # unset and search everything (Benjamin, 2026-12-03: goals/ci-speed, step 17). It is set for the search alone,
@@ -491,7 +499,7 @@ jobs:
         run: echo "PROPERTY_RUNS=short" >> "$GITHUB_ENV"
       - name: The search of the model
         if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'verify') }}
-        run: bunx turbo run verify --concurrency=2 --summarize
+        run: bunx turbo run verify --concurrency=2 --summarize ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '--force' || '' }}
       # Turbo's own time for each task of this runner (`--summarize` writes it), kept with the run: what a change to
       # the jobs is measured against (goals/ci-speed). The folder's name starts with a dot, which the action leaves
       # out unless told.
@@ -521,6 +529,36 @@ jobs:
           echo "The plan: $PLAN. The proofs, the search, the fold and the mutants: $MODEL."
           echo "Left out by the plan: ${SKIPPED:-not known, the plan did not finish}."
           for result in "$PLAN" "$MODEL"; do case "$result" in success | "skipped by the plan") ;; *) exit 1 ;; esac; done
+
+  # A red night of everything on main, every task forced (the `workflow_dispatch` and, once its hour is decided, the
+  # `schedule` above): the issue labelled `main-nightly` gets the red jobs and the pull requests merged since the last
+  # green night (`bun run beep ci night-red`), opened when none is open. The merge gate reads the night itself, so the
+  # issue says why merges stop; it does not stop them. The whole history, so git can list the merges since that night.
+  night:
+    name: A red night opens its issue
+    if: ${{ always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' && contains(needs.*.result, 'failure') }}
+    needs: [plan, laws, parts, check, model, proofs, reason]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .tool-versions
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - run: bun install --frozen-lockfile
+      - name: Open the issue, or add to it
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bun run beep ci night-red
 
   # Gate 9 of the ERP vocabulary, apart from the jobs above (explorations/erp-ontology/DECISIONS.md, decision 114): a
   # reasoner reads the generated ontology with the thread's data and with each refused case, so a change that lets a

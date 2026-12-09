@@ -10,10 +10,9 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Result from "effect/Result"
 
-import type { CiEvent } from "../Ci/Census.schema.ts"
 import type { ChangeRead } from "./CheckProfile.schema.ts"
 import { ChangeKind, profileOfRead, skipsWork } from "./CheckProfile.schema.ts"
-import type { Partition, PartitionId, RequiredName } from "./CiPartition.schema.ts"
+import type { Partition, PartitionId, PlanEvent, RequiredName } from "./CiPartition.schema.ts"
 import {
   Allocation,
   CiPlan,
@@ -47,14 +46,46 @@ const onPullRequest =
     })(partition.reach)
 
 /**
+ * `main` as the checkout fetched it: the base of a merge group's change.
+ *
+ * @category constants
+ */
+export const MAIN_BASE = "origin/main"
+
+/**
+ * The commit a run's change is read against: the base the step gives, except for a merge group, whose base is `main`
+ * (`MAIN_BASE`), never the group ahead of it.
+ *
+ * **Details**
+ *
+ * The queue builds a group stacked on another as the merge of its pull request onto the group ahead, so the group's
+ * `HEAD^1` is that group's head. Read against it, the change would leave out what the group ahead changed, and that
+ * group may yet leave the queue without landing. Read against `main`, it holds both.
+ *
+ * **Example** (A stacked group's base)
+ *
+ * ```ts
+ * import { planBase } from "./CiPlan.rules.ts"
+ *
+ * planBase({ event: "merge_group", given: "HEAD^1" }) // => "origin/main"
+ * planBase({ event: "pull_request", given: "HEAD^1" }) // => "HEAD^1"
+ * ```
+ *
+ * @category getters
+ */
+export const planBase = (input: { readonly event: PlanEvent; readonly given: string }): string =>
+  input.event === "merge_group" ? MAIN_BASE : input.given
+
+/**
  * The plan of one run: a pull request allocates each partition its change reaches by the partition's profile rule,
- * the rule `check profile` answers each job with today, and leaves out the rest with the reason; a merge group and a
- * push allocate every partition, whatever the change.
+ * the rule `check profile` answers each job with today, and leaves out the rest with the reason; a merge group, a
+ * push and the nightly run (`schedule`, or `workflow_dispatch` when asked for again) allocate every partition,
+ * whatever the change.
  *
  * @category getters
  */
 export const planFor = (input: {
-  readonly event: CiEvent
+  readonly event: PlanEvent
   readonly change: ChangeRead
   readonly table: ReadonlyArray<Partition>
 }): CiPlan => {

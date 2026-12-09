@@ -18,6 +18,8 @@
  * - `ci security <base> [<pr>]` (fallow.yml, `audit`): fallow's security candidates, in the summary and a sticky
  *   comment.
  * - `ci nightly-failed <sentence>` (proofs-nightly.yml, five jobs): the issue a failed night opens or comments on.
+ * - `ci night-red` (ci.yml, `night`): the issue a red nightly run of everything on main opens or comments on, naming
+ *   its red jobs and the merges since the last green night.
  * - `ci pre-push` and `ci preflight`: the publication check of a push, in a lease folder on disk.
  * - `ci leftovers [--remove] [--legacy-in <folder>]…`: what the publication check left, and its removal.
  * - `ci census [--since <instant>] [--until <instant>] [--json]`: a census of `ci.yml`'s runs in a window, their wait
@@ -47,6 +49,7 @@ import { ciCensusPullsCommand } from "./CensusPulls.command.ts"
 import {
   ledgerBaseStep,
   maskDeployEmails,
+  nightRedStep,
   nightlyFailedStep,
   referenceStep,
   releaseHeadStep,
@@ -260,6 +263,21 @@ export const ciNightlyFailedCommand = Command.make(
   })
 )
 
+/**
+ * `ci night-red`.
+ *
+ * @category programs
+ */
+export const ciNightRedCommand = Command.make("night-red", {}, () => nightRedStep()).pipe(
+  Command.withShortDescription(
+    "The nightly run of everything on main is red: comment on the open main-nightly issue, or open it"
+  ),
+  Command.withDescription(
+    "`ci.yml`, after a red nightly run of everything on main (`schedule`, or `workflow_dispatch` when asked for again): names the run's red jobs, read from GitHub (`GITHUB_RUN_ID`), and the pull requests merged since the last green night (the commit of `ci.yml`'s last passing `schedule` or `workflow_dispatch` run on main, and the merges after it in git's first-parent history, which needs the whole history checked out), and comments it on the open issue labelled `main-nightly`, or opens \"The nightly run of everything on main is red\" with it, through `gh` (`GH_TOKEN`). A red night is main red: the merge gate (`pr merge`) reads the same run and refuses until it is mended. The run's address is built from `GITHUB_SERVER_URL`, `GITHUB_REPOSITORY` and `GITHUB_RUN_ID`; one unset is a failure that names it."
+  ),
+  example({ does: "Names the red night's jobs and the merges since the last green night on the main-nightly issue" })
+)
+
 /** The hook's leases, over the host's process table: the commands that check a push or list its leftovers use them. */
 const leasesLive = PrePushLeases.layer.pipe(Layer.provide(ProcessTable.layer))
 
@@ -351,6 +369,7 @@ export const ciSteps = A.make(
   ciSecurityCommand,
   ciFallowTestsCommand,
   ciNightlyFailedCommand,
+  ciNightRedCommand,
   ciPrePushCommand,
   ciPreflightCommand,
   ciLeftoversCommand,

@@ -1,6 +1,6 @@
 /**
  * What the merge gate asks GitHub, through `gh`: the pull request, its own run of CI on its head with that run's jobs
- * and the `main` it tested, `main`'s last finished push run, whether the pull request's base has a merge queue, a wait
+ * and the `main` it tested, `main`'s last finished push run and its last finished nightly run, whether the pull request's base has a merge queue, a wait
  * for a run, where the pull request stands in the merge queue, and the merge or the enqueue. Every call the gate makes
  * to GitHub goes through this one service, so a test stands in for it and no test merges anything.
  *
@@ -21,6 +21,7 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -47,6 +48,11 @@ export interface MergeGitHubShape {
   readonly prRun: (head: string) => Effect.Effect<PrRun, RepoError>
   /** `main`'s last finished push run of `ci.yml`, a cancelled one passed over. */
   readonly mainRun: Effect.Effect<MainRun, RepoError>
+  /**
+   * `main`'s last finished nightly run of `ci.yml`, the forced run of everything: the newer of its last `schedule` run
+   * and its last `workflow_dispatch` run (the night asked for again), a cancelled one passed over.
+   */
+  readonly nightRun: Effect.Effect<MainRun, RepoError>
   /**
    * How the pull request's base takes its merge, from its `isMergeQueueEnabled`, which `gh pr merge` also acts on:
    * `Queue` where the base has a merge queue, `Direct` where it has none.
@@ -325,12 +331,24 @@ export const MergeGitHubLive: Layer.Layer<MergeGitHub, never, Repo> = Layer.effe
       })
     })
 
-    const mainRun: MergeGitHubShape["mainRun"] = Effect.gen(function* () {
+    /** A run that ended, not one cancelled or skipped. */
+    const ended = (run: RunOnWire) => run.conclusion !== "cancelled" && run.conclusion !== "skipped"
+
+    /** `main`'s last finished run of `ci.yml` made by one event, a cancelled one passed over. */
+    const lastOn = Effect.fn("MergeGitHub.lastOn")(function* (
+      event: string
+    ): Effect.fn.Return<O.Option<RunOnWire>, RepoError> {
       const runs = yield* listed({
-        step: "Listing main's finished push runs",
-        filters: ["--branch", "main", "--event", "push", "--status", "completed", "--limit", "20"]
+        step: `Listing main's finished ${event} runs`,
+        filters: ["--branch", "main", "--event", event, "--status", "completed", "--limit", "20"]
       })
-      const last = A.findFirst(runs, (run) => run.conclusion !== "cancelled" && run.conclusion !== "skipped")
+      return A.findFirst(runs, ended)
+    })
+
+    /** A run of `main` with its jobs as the gate reads them, or none. */
+    const asMainRun = Effect.fn("MergeGitHub.asMainRun")(function* (
+      last: O.Option<RunOnWire>
+    ): Effect.fn.Return<MainRun, RepoError> {
       if (O.isNone(last)) return MainRun.cases.None.make({})
       const jobs = yield* jobsOf(last.value.databaseId)
       return MainRun.cases.Found.make({
@@ -338,7 +356,28 @@ export const MergeGitHubLive: Layer.Layer<MergeGitHub, never, Repo> = Layer.effe
         head: last.value.headSha,
         jobs: jobsAsRead(jobs)
       })
-    }).pipe(Effect.withSpan("MergeGitHub.mainRun"))
+    })
+
+    const mainRun: MergeGitHubShape["mainRun"] = lastOn("push").pipe(
+      Effect.flatMap(asMainRun),
+      Effect.withSpan("MergeGitHub.mainRun")
+    )
+
+    // A run's id grows with each run made, so the larger of the two is the later night.
+    const nightRun: MergeGitHubShape["nightRun"] = Effect.all([lastOn("schedule"), lastOn("workflow_dispatch")], {
+      concurrency: 1
+    }).pipe(
+      Effect.map(([scheduled, asked]) =>
+        A.last(
+          A.sort(
+            A.flatMap([scheduled, asked], O.toArray),
+            Order.mapInput(Order.Number, (run: RunOnWire) => run.databaseId)
+          )
+        )
+      ),
+      Effect.flatMap(asMainRun),
+      Effect.withSpan("MergeGitHub.nightRun")
+    )
 
     const landing: MergeGitHubShape["landing"] = Effect.fn("MergeGitHub.landing")(function* (
       number: PrNumber
@@ -467,6 +506,6 @@ export const MergeGitHubLive: Layer.Layer<MergeGitHub, never, Repo> = Layer.effe
       })
     })
 
-    return MergeGitHub.of({ target, prRun, mainRun, landing, watch, standing, enqueue, merge })
+    return MergeGitHub.of({ target, prRun, mainRun, nightRun, landing, watch, standing, enqueue, merge })
   })
 )

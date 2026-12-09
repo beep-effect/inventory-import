@@ -1,6 +1,6 @@
 /**
  * `pr merge <n>`: the merge gate. It reads the pull request, whether its base (`main`) has a merge queue, `main`'s last
- * finished run and the pull request's own run, and asks the gate (`mergeVerdict`). Where `main` has a merge queue it
+ * finished push run and its last finished nightly run of everything, and the pull request's own run, and asks the gate (`mergeVerdict`). Where `main` has a merge queue it
  * adds the head to it with GitHub's enqueue, naming the head it checked, and the queue checks the head merged with the
  * current `main` before it lands; where it has none, a run that tested an older `main` is checked merged with the
  * current one here first, and the head is merged directly. It reports the result GitHub confirms.
@@ -89,9 +89,10 @@ export const mergeThroughGate = Effect.fn("Pr.merge")(function* (request: {
   while (rounds < ROUNDS) {
     const mainNow = yield* check.mainNow
     const main = yield* github.mainRun
+    const night = yield* github.nightRun
     const run = yield* github.prRun(target.head)
     const verdict = mergeVerdict(
-      MergeInput.make({ number: target.number, head: target.head, mends, run, main, mainNow, landing })
+      MergeInput.make({ number: target.number, head: target.head, mends, run, main, night, mainNow, landing })
     )
     yield* Console.log(`pr merge: ${verdict.sentence}`)
     if (MergeVerdict.guards.Refuse(verdict)) return yield* refused(verdict.sentence)

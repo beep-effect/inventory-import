@@ -173,6 +173,7 @@ const plentyLeft = CoreQuota.make({ limit: 5000, remaining: 5000, resetsAt: at("
 const ciStandIn = (given: Partial<CiGitHubShape>) => {
   const unexpected = (name: string) => () => Effect.die(Unexpected.make({ message: `${name} was not expected` }))
   const passingPushHeads: CiGitHubShape["passingPushHeads"] = unexpected("passingPushHeads")
+  const greenNightHead: CiGitHubShape["greenNightHead"] = unexpected("greenNightHead")
   const pullRequestLabels: CiGitHubShape["pullRequestLabels"] = unexpected("pullRequestLabels")
   const comments: CiGitHubShape["comments"] = unexpected("comments")
   const editComment: CiGitHubShape["editComment"] = unexpected("editComment")
@@ -188,6 +189,7 @@ const ciStandIn = (given: Partial<CiGitHubShape>) => {
   const coreQuota: CiGitHubShape["coreQuota"] = Effect.succeed(plentyLeft)
   return CiGitHub.of({
     passingPushHeads,
+    greenNightHead,
     pullRequestLabels,
     comments,
     editComment,

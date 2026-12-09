@@ -11,6 +11,7 @@ import type * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as ConfigProvider from "effect/ConfigProvider"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Formatter from "effect/Formatter"
 import { dual } from "effect/Function"
@@ -28,6 +29,7 @@ import * as TestConsole from "effect/testing/TestConsole"
 import { CheckFailed, RepoError } from "../src/Cli.errors.ts"
 import { Repo, toolAnswer } from "../src/Repo.service.ts"
 import { HostBudget } from "../src/commands/Check/HostBudget.service.ts"
+import { WorkflowJob } from "../src/commands/Ci/Census.schema.ts"
 import type { CensusCacheShape } from "../src/commands/Ci/CensusCache.service.ts"
 import { CensusCache } from "../src/commands/Ci/CensusCache.service.ts"
 import { ciSteps } from "../src/commands/Ci/Ci.command.ts"
@@ -66,6 +68,10 @@ const standIn = (input: {
     O.fromUndefinedOr(input.given.passingPushHeads),
     () => unexpected("passingPushHeads")
   )
+  const greenNightHead: CiGitHubShape["greenNightHead"] = O.getOrElse(
+    O.fromUndefinedOr(input.given.greenNightHead),
+    () => unexpected("greenNightHead")
+  )
   const pullRequestLabels: CiGitHubShape["pullRequestLabels"] = O.getOrElse(
     O.fromUndefinedOr(input.given.pullRequestLabels),
     () => unexpected("pullRequestLabels")
@@ -97,6 +103,7 @@ const standIn = (input: {
     CiGitHub,
     CiGitHub.of({
       passingPushHeads,
+      greenNightHead,
       pullRequestLabels,
       comments,
       editComment,
@@ -935,6 +942,73 @@ layer(TestConsole.layer)("ci nightly-failed", (it) => {
           ended: "GITHUB_REPOSITORY is not set: this step reads it from GitHub Actions' runner",
           writes: []
         })
+      })
+    )
+  )
+})
+
+/** A job of the red night as GitHub lists it, ended as given. */
+const nightJob = (name: string, end: "success" | "failure") =>
+  WorkflowJob.make({
+    name,
+    conclusion: O.some(end),
+    created_at: DateTime.makeUnsafe("2026-12-09T03:00:00Z"),
+    started_at: O.some(DateTime.makeUnsafe("2026-12-09T03:01:00Z")),
+    completed_at: O.some(DateTime.makeUnsafe("2026-12-09T03:20:00Z"))
+  })
+
+const nightJobs = [nightJob("The plan of this run", "success"), nightJob("The root laws", "failure")]
+
+layer(TestConsole.layer)("ci night-red", (it) => {
+  it.effect("opens the issue with the red jobs and the pull requests merged since the last green night", () =>
+    inTree(
+      {},
+      Effect.gen(function* () {
+        yield* git("init", "-q", "-b", "main")
+        const green = yield* commit("chore: the last green night")
+        yield* commit("Merge pull request #7 from o/first")
+        yield* commit("docs: a note pushed straight to main")
+        yield* commit("Merge pull request #9 from o/second")
+        const ran = yield* step({
+          args: ["night-red"],
+          vars: run,
+          github: {
+            jobsOf: (asked) => Effect.succeed(asked.id === 42 && asked.repository === "o/r" ? nightJobs : []),
+            greenNightHead: (branch) => Effect.succeed(branch === "main" ? O.some(green) : O.none()),
+            openWithLabel: (query) =>
+              Effect.succeed(query.label === "main-nightly" ? [OpenIssue.make({ number: 3, pullRequest: true })] : [])
+          }
+        })
+        expect(ran.ended).toBe("ok")
+        expect(ran.writes).toHaveLength(1)
+        const [written] = ran.writes
+        expect(written).toContain(
+          'open "The nightly run of everything on main is red" labelled main-nightly in o/r: The nightly run of everything on main, every task forced, is red: https://github.com/o/r/actions/runs/42'
+        )
+        expect(written).toContain('Red: "The root laws".')
+        expect(written).toContain(`Merged since the last green night (${Str.slice(0, 8)(green)}): #9, #7.`)
+      })
+    )
+  )
+
+  it.effect("comments on the open issue, and says when no green night is known yet", () =>
+    inTree(
+      {},
+      Effect.gen(function* () {
+        const ran = yield* step({
+          args: ["night-red"],
+          vars: run,
+          github: {
+            jobsOf: () => Effect.succeed(nightJobs),
+            greenNightHead: () => Effect.succeed(O.none()),
+            openWithLabel: () => Effect.succeed([OpenIssue.make({ number: 11, pullRequest: false })])
+          }
+        })
+        expect(ran.ended).toBe("ok")
+        expect(ran.writes).toHaveLength(1)
+        const [written] = ran.writes
+        expect(written).toContain("comment on #11 in o/r: ")
+        expect(written).toContain("No green night of everything on main is known yet")
       })
     )
   )

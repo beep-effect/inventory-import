@@ -331,6 +331,10 @@ export class MergeInput extends S.Opaque<MergeInput, { readonly brand: unique sy
     ),
     run: PrRun.pipe(S.annotateKey({ description: "Its own run of CI on its head" })),
     main: MainRun.pipe(S.annotateKey({ description: "main's last finished push run" })),
+    night: MainRun.pipe(
+      S.annotateKey({ description: "main's last finished nightly run of everything, forced" }),
+      S.withConstructorDefault(Effect.sync((): MainRun => MainRun.cases.None.make({})))
+    ),
     mainNow: commit("The commit `origin/main` names now"),
     landing: MainLanding.pipe(
       S.annotateKey({ description: "How main takes a merge: through its merge queue or directly" })
@@ -350,6 +354,7 @@ export declare namespace MergeInput {
     readonly mends: ReadonlyArray<string>
     readonly run: PrRun.Encoded
     readonly main: MainRun.Encoded
+    readonly night: MainRun.Encoded
     readonly mainNow: string
     readonly landing: MainLanding.Encoded
   }

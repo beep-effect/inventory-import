@@ -17,15 +17,23 @@ import { CheckFailed, RepoError } from "../../Cli.errors.ts"
 import type { Repo } from "../../Repo.service.ts"
 import { readChange } from "../Check/CheckProfile.command.ts"
 import { ChangeRead } from "../Check/CheckProfile.schema.ts"
-import { CiPlan, MatrixJob, MatrixRow, PartitionId, PlanGap } from "../Check/CiPartition.schema.ts"
+import { CiPlan, MatrixJob, MatrixRow, PartitionId, PlanEvent, PlanGap } from "../Check/CiPartition.schema.ts"
 import { packingCeiling, partitions } from "../Check/CiPartitions.data.ts"
-import { allocatedFor, jobsFor, leftOut, matrixFor, planFor, planLines, skippedFor } from "../Check/CiPlan.rules.ts"
-import { CiEvent } from "./Census.schema.ts"
+import {
+  allocatedFor,
+  jobsFor,
+  leftOut,
+  matrixFor,
+  planBase,
+  planFor,
+  planLines,
+  skippedFor
+} from "../Check/CiPlan.rules.ts"
 import { RunnerLine } from "./Ci.schema.ts"
 import { Runner } from "./Runner.service.ts"
 
 /** The run's event, `GITHUB_EVENT_NAME`; a workstation, which names none, plans as a pull request does. */
-const eventOfRun = Config.schema(CiEvent, "GITHUB_EVENT_NAME").pipe(Config.withDefault("pull_request"))
+const eventOfRun = Config.schema(PlanEvent, "GITHUB_EVENT_NAME").pipe(Config.withDefault("pull_request"))
 
 /** The plan the plan job published, `PLAN`, when the job was given one. */
 const publishedPlan = Config.option(Config.schema(CiPlan.FromJson, "PLAN"))
@@ -38,9 +46,12 @@ const unreadSetting = (cause: Config.ConfigError) =>
 const unwritten = (cause: S.SchemaError) =>
   RepoError.make({ path: "GITHUB_OUTPUT", message: `The plan could not be written: ${cause.message}` })
 
-/** The change a pull request's plan reads, once; a merge group and a push, which run everything, read none. */
+/**
+ * The change a pull request's plan reads, once, against the base `planBase` gives; a merge group, a push and the
+ * nightly run, which run everything, read none.
+ */
 const changeOf = Effect.fn("Ci.plan.change")(function* (input: {
-  readonly event: CiEvent
+  readonly event: PlanEvent
   readonly base: string
 }): Effect.fn.Return<ChangeRead, never, Repo> {
   if (input.event !== "pull_request")
@@ -148,7 +159,7 @@ export const ciPlanStep = Effect.fn("Ci.plan")(function* (options: {
   readonly verify: ReadonlyArray<PartitionId>
 }): Effect.fn.Return<void, RepoError | CheckFailed, Repo | Runner> {
   const event = yield* eventOfRun.pipe(Effect.mapError(unreadSetting))
-  const change = yield* changeOf({ event, base: options.base })
+  const change = yield* changeOf({ event, base: planBase({ event, given: options.base }) })
   const plan = planFor({ event, change, table: partitions })
   yield* Effect.forEach(planLines({ plan, table: partitions }), (line) => Console.log(line), {
     concurrency: 1,

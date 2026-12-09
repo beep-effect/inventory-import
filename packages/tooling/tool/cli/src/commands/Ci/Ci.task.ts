@@ -36,6 +36,10 @@ import {
   issueToComment,
   ledgerBase,
   ledgerBaseOutput,
+  mergedPulls,
+  nightRedBody,
+  nightRedLabel,
+  nightRedTitle,
   nightlyBody,
   nightlyLabel,
   nightlyTitle,
@@ -46,6 +50,7 @@ import {
   refAt,
   referenceMove,
   referenceRef,
+  redJobNames,
   referenceSaid,
   releaseHead,
   runAddress,
@@ -70,7 +75,7 @@ import {
   StagingFacts,
   StagingSaid
 } from "./Ci.schema.ts"
-import { CiGitHub, CommentEdit, IssueRef, LabelQuery, NewComment, NewIssue } from "./CiGitHub.service.ts"
+import { CiGitHub, CommentEdit, IssueRef, LabelQuery, NewComment, NewIssue, RunRef } from "./CiGitHub.service.ts"
 import { Runner } from "./Runner.service.ts"
 
 /**
@@ -502,6 +507,32 @@ export const securityStep = Effect.fn("Ci.security")(function* (input: {
   })
 })
 
+/** The run this step is part of, from the settings GitHub's runner gives every step. */
+const runOfStep = Effect.all(
+  {
+    server: runnerSetting("GITHUB_SERVER_URL"),
+    repository: runnerSetting("GITHUB_REPOSITORY"),
+    runId: runnerSetting("GITHUB_RUN_ID")
+  },
+  { concurrency: 1 }
+)
+
+/** Comments on the open issue with the label, passing over a pull request the list holds, or opens the issue. */
+const commentOrOpen = Effect.fn("Ci.commentOrOpen")(function* (input: {
+  readonly repository: string
+  readonly label: string
+  readonly title: string
+  readonly body: string
+}): Effect.fn.Return<void, RepoError, CiGitHub> {
+  const github = yield* CiGitHub
+  const { repository, label, title, body } = input
+  const open = yield* github.openWithLabel(LabelQuery.make({ repository, label }))
+  yield* O.match(issueToComment(open), {
+    onSome: (issue) => github.addComment(NewComment.make({ repository, number: issue.number, body })),
+    onNone: () => github.openIssue(NewIssue.make({ repository, title, body, label }))
+  })
+})
+
 /**
  * `ci nightly-failed <sentence>`: a nightly job failed, so its sentence and the run's address go on the open issue
  * labelled `proofs-nightly`, or open one when none is open. Pull requests in the list are passed over.
@@ -511,20 +542,55 @@ export const securityStep = Effect.fn("Ci.security")(function* (input: {
 export const nightlyFailedStep = Effect.fn("Ci.nightlyFailed")(function* (
   sentence: string
 ): Effect.fn.Return<void, RepoError, CiGitHub> {
-  const github = yield* CiGitHub
-  const run = yield* Effect.all(
-    {
-      server: runnerSetting("GITHUB_SERVER_URL"),
-      repository: runnerSetting("GITHUB_REPOSITORY"),
-      runId: runnerSetting("GITHUB_RUN_ID")
-    },
-    { concurrency: 1 }
+  const run = yield* runOfStep
+  yield* commentOrOpen({
+    repository: run.repository,
+    label: nightlyLabel,
+    title: nightlyTitle,
+    body: nightlyBody(sentence, runAddress(run))
+  })
+})
+
+/** The pull requests merged on `main` after a commit, read from git's first-parent subjects; none when git cannot. */
+const mergedAfter = Effect.fn("Ci.mergedAfter")(function* (
+  green: string
+): Effect.fn.Return<O.Option<ReadonlyArray<number>>, never, Repo> {
+  const repo = yield* Repo
+  const said = yield* repo.run("git", ["log", "--first-parent", "--format=%s", `${green}..HEAD`]).pipe(Effect.option)
+  return O.flatMap(said, (answer) =>
+    answer.code === 0 ? O.some(mergedPulls(Str.split(/\r?\n/)(answer.stdout))) : O.none()
   )
-  const body = nightlyBody(sentence, runAddress(run))
-  const open = yield* github.openWithLabel(LabelQuery.make({ repository: run.repository, label: nightlyLabel }))
-  yield* O.match(issueToComment(open), {
-    onSome: (issue) => github.addComment(NewComment.make({ repository: run.repository, number: issue.number, body })),
-    onNone: () =>
-      github.openIssue(NewIssue.make({ repository: run.repository, title: nightlyTitle, body, label: nightlyLabel }))
+})
+
+/**
+ * `ci night-red`: the nightly run of everything on `main` is red, so its red jobs and the pull requests merged since
+ * the last green night go on the open issue labelled `main-nightly`, or open one when none is open. The run's jobs
+ * are read from GitHub (`GITHUB_RUN_ID`), the last green night from `ci.yml`'s passing `schedule` and
+ * `workflow_dispatch` runs on `main`, and the merges since it from git, which needs the whole history checked out.
+ *
+ * @category programs
+ */
+export const nightRedStep = Effect.fn("Ci.nightRed")(function* (): Effect.fn.Return<void, RepoError, CiGitHub | Repo> {
+  const github = yield* CiGitHub
+  const run = yield* runOfStep
+  const id = yield* Config.Int("GITHUB_RUN_ID").pipe(
+    Effect.mapError(() =>
+      RepoError.make({
+        path: "GITHUB_RUN_ID",
+        message: "GITHUB_RUN_ID is not a run's id: it is read from GitHub Actions' runner"
+      })
+    )
+  )
+  const jobs = yield* github.jobsOf(RunRef.make({ repository: run.repository, id }))
+  const since = yield* github.greenNightHead("main")
+  const merges = yield* O.match(since, {
+    onNone: () => Effect.succeed(O.none<ReadonlyArray<number>>()),
+    onSome: mergedAfter
+  })
+  yield* commentOrOpen({
+    repository: run.repository,
+    label: nightRedLabel,
+    title: nightRedTitle,
+    body: nightRedBody({ address: runAddress(run), red: redJobNames(jobs), since, merges })
   })
 })

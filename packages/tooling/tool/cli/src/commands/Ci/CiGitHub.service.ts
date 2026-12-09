@@ -22,6 +22,7 @@ import type * as FileSystem from "effect/FileSystem"
 import { pipe } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import type * as Path from "effect/Path"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
@@ -246,6 +247,11 @@ interface PassingPushQuery {
 export interface CiGitHubShape {
   /** Recent successful push commits for `ci.yml` on `branch`, newest push first. */
   readonly passingPushHeads: (query: PassingPushQuery) => Effect.Effect<ReadonlyArray<string>, RepoError>
+  /**
+   * The commit of the last green nightly run of everything (`ci.yml` on `schedule`, or on `workflow_dispatch` when the
+   * night was asked for again) on `branch`, when there is one.
+   */
+  readonly greenNightHead: (branch: string) => Effect.Effect<O.Option<string>, RepoError>
   /** The current labels on a pull request. A missing pull request fails the lookup. */
   readonly pullRequestLabels: (pull: IssueRef) => Effect.Effect<PullRequestLabels, RepoError>
   /** Every comment on an issue or a pull request, oldest first, every page. */
@@ -282,9 +288,10 @@ export class CiGitHub extends Context.Service<CiGitHub, CiGitHubShape>()($I.id("
 
 /** One run as `gh run list --json headSha` gives it. */
 class RunOnWire extends S.Opaque<RunOnWire, { readonly brand: unique symbol }>()(
-  S.Struct({ headSha: S.String.pipe(S.annotateKey({ description: "The commit the run checked" })) }).pipe(
-    $I.annotate("RunOnWire", { description: "A workflow run as gh lists it" })
-  )
+  S.Struct({
+    databaseId: S.Int.pipe(S.annotateKey({ description: "The run's id, which grows with each run made" })),
+    headSha: S.String.pipe(S.annotateKey({ description: "The commit the run checked" }))
+  }).pipe($I.annotate("RunOnWire", { description: "A workflow run as gh lists it" }))
 ) {
   static readonly Collection = S.Array(RunOnWire).pipe(
     withStatics((collection) => ({
@@ -430,10 +437,13 @@ const CiGitHubOverCache: Layer.Layer<CiGitHub, never, Repo | CensusCache> = Laye
       })
     })
 
-    const passingPushHeads: CiGitHubShape["passingPushHeads"] = Effect.fn("CiGitHub.passingPushHeads")(function* (
-      query: PassingPushQuery
-    ): Effect.fn.Return<ReadonlyArray<string>, RepoError> {
-      const step = `Listing the passing pushes of ${query.branch}`
+    /** The successful runs of `ci.yml` one event made on a branch, newest first. */
+    const passingRuns = Effect.fn("CiGitHub.passingRuns")(function* (query: {
+      readonly branch: string
+      readonly event: string
+      readonly limit: number
+    }): Effect.fn.Return<ReadonlyArray<RunOnWire>, RepoError> {
+      const step = `Listing the passing ${query.event} runs of ${query.branch}`
       const said = yield* gh({
         step,
         args: [
@@ -444,20 +454,41 @@ const CiGitHubOverCache: Layer.Layer<CiGitHub, never, Repo | CensusCache> = Laye
           "--branch",
           query.branch,
           "--event",
-          "push",
+          query.event,
           "--status",
           "success",
           "--limit",
           `${query.limit}`,
           "--json",
-          "headSha"
+          "databaseId,headSha"
         ],
         stdin: ""
       })
-      const runs = yield* RunOnWire.Collection.FromJson.decodeEffect(said).pipe(
+      return yield* RunOnWire.Collection.FromJson.decodeEffect(said).pipe(
         Effect.mapError(RepoError.fromGhCodecError(step))
       )
+    })
+
+    const passingPushHeads: CiGitHubShape["passingPushHeads"] = Effect.fn("CiGitHub.passingPushHeads")(function* (
+      query: PassingPushQuery
+    ): Effect.fn.Return<ReadonlyArray<string>, RepoError> {
+      const runs = yield* passingRuns({ branch: query.branch, event: "push", limit: query.limit })
       return A.map(runs, (run) => run.headSha)
+    })
+
+    // A run's id grows with each run made, so the larger is the later night.
+    const greenNightHead: CiGitHubShape["greenNightHead"] = Effect.fn("CiGitHub.greenNightHead")(function* (
+      branch: string
+    ): Effect.fn.Return<O.Option<string>, RepoError> {
+      const scheduled = yield* passingRuns({ branch, event: "schedule", limit: 1 })
+      const asked = yield* passingRuns({ branch, event: "workflow_dispatch", limit: 1 })
+      const latest = A.last(
+        A.sort(
+          A.appendAll(scheduled, asked),
+          Order.mapInput(Order.Number, (run: RunOnWire) => run.databaseId)
+        )
+      )
+      return O.map(latest, (run) => run.headSha)
     })
 
     const pullRequestLabels: CiGitHubShape["pullRequestLabels"] = Effect.fn("CiGitHub.pullRequestLabels")(function* (
@@ -625,6 +656,7 @@ const CiGitHubOverCache: Layer.Layer<CiGitHub, never, Repo | CensusCache> = Laye
 
     return CiGitHub.of({
       passingPushHeads,
+      greenNightHead,
       pullRequestLabels,
       comments,
       editComment,

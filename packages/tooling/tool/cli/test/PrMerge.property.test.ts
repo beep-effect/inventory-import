@@ -63,6 +63,17 @@ prop(
 )
 
 prop(
+  "a red nightly run of everything is main red: no merge and no queue past it unless the pull request mends a red job",
+  [Arbitrary.schema(MergeInput)],
+  ([input]) => {
+    const verdict = mergeVerdict(input)
+    if (!MergeVerdict.guards.Merge(verdict) && !MergeVerdict.guards.Queue(verdict)) return
+    const nightRed = MainRun.match(input.night, { None: () => [], Found: (night) => redOf(night.jobs) })
+    expect(A.isReadonlyArrayEmpty(nightRed) || A.some(nightRed, (job) => A.contains(input.mends, job.name))).toBe(true)
+  }
+)
+
+prop(
   "a red job of the pull request's own run is never merged past, nor checked again here",
   [Arbitrary.schema(MergeInput)],
   ([input]) => {
