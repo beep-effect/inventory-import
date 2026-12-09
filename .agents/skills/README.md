@@ -16,6 +16,12 @@ agents (`playwright init-agents`), ported by hand for `bun run beep map test` (g
 tools come from the guarded test MCP server (`map test --mcp`), their pinned model is dropped, and the generated agent
 files are never committed. A Playwright update is followed by a re-port.
 
+`explorer`: this repository's own, for `bun run beep map state` and `bun run beep map routes` (goals/app-mapping-tools):
+how an agent walks a target app inside the guarded browser and writes its state graph.
+
+`map-keeper`: this repository's own, for `bun run beep map validate` and `bun run beep map query`
+(goals/app-mapping-tools): how an agent keeps a target's map store whole and questions it with DuckDB SQL.
+
 `documentation`: this repository's own, written here. It teaches the documentation standard
 (`docs/standards/documentation.md`) with worked examples from `packages/catalog/domain`, and that standard wins where
 the two disagree.

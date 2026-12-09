@@ -318,6 +318,23 @@ export const encodedTests = Effect.fn("Encoded.encodedTests")(function* (
   const owners = A.flatMap(workspaces, (workspace) =>
     asOwner({ dir: repo.relative(workspace.dir, repo.root), manifest: workspace.manifest })
   )
+  /** A test no package needs: nothing when it is not there, else taken off by `--write` or said to be unneeded. */
+  const unneeded = Effect.fnUntraced(function* ({
+    there,
+    path,
+    target
+  }: {
+    readonly there: boolean
+    readonly path: string
+    readonly target: string
+  }): Effect.fn.Return<ReadonlyArray<EncodedFinding>, RepoError> {
+    if (!there) return []
+    if (write) {
+      yield* repo.remove(path)
+      return [EncodedFinding.cases.Wrote.make({ file: target })]
+    }
+    return [EncodedFinding.cases.Stale.make({ file: target, reason: StaleReason.Enum.Unneeded })]
+  })
   const found = yield* Effect.forEach(
     packages,
     Effect.fnUntraced(function* (folder: string): Effect.fn.Return<ReadonlyArray<EncodedFinding>, RepoError> {
@@ -344,14 +361,7 @@ export const encodedTests = Effect.fn("Encoded.encodedTests")(function* (
       })
       const there = yield* repo.exists(path)
       const now = yield* there ? Effect.asSome(repo.text(path)) : Effect.succeed(O.none<string>())
-      if (O.isNone(wanted)) {
-        if (!there) return []
-        if (write) {
-          yield* repo.remove(path)
-          return [EncodedFinding.cases.Wrote.make({ file: target })]
-        }
-        return [EncodedFinding.cases.Stale.make({ file: target, reason: StaleReason.Enum.Unneeded })]
-      }
+      if (O.isNone(wanted)) return yield* unneeded({ there, path, target })
       if (O.contains(now, wanted.value)) return []
       if (write) {
         yield* repo.write(path, wanted.value)

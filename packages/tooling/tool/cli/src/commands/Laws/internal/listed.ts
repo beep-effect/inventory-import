@@ -947,6 +947,16 @@ export const listedFiles = Effect.fn("listed.listedFiles")(function* (
   return yield* committedFiles((file) => readsFileOf(spec, { file, hashedKit: hashed }))
 })
 
+/** The files a run reads: the ones named, when the caller named any, else every file listed. */
+const namedIn = ({
+  asked,
+  listed
+}: {
+  readonly asked: ReadonlyArray<string>
+  readonly listed: ReadonlyArray<string>
+}): ReadonlyArray<string> =>
+  A.isReadonlyArrayNonEmpty(asked) ? A.filter(listed, (file) => A.contains(asked, file)) : listed
+
 /**
  * Runs `law.spec`'s law over the code files git would commit that `law.only` names (paths from the working directory or
  * absolute), or over every one when it names none, from the repository's root. Given files, it is how an edit is
@@ -979,7 +989,7 @@ export const listedLawOf = Effect.fn("listed.listedLawOf")(function* (law: {
   if (Result.isFailure(listed)) return refused([ListedFinding.cases.Unlisted.make({ why: listed.failure })])
   const asked = A.map(only, (file) => repo.relative(repo.resolve(repo.cwd, file), repo.root))
   const named = A.isReadonlyArrayNonEmpty(asked)
-  const files = named ? A.filter(listed.success, (file) => A.contains(asked, file)) : listed.success
+  const files = namedIn({ asked, listed: listed.success })
   const found = yield* Effect.forEach(
     files,
     (file) =>

@@ -477,21 +477,39 @@ export const placeSource: {
   const name = nameOf(file)
   const [first = "", second = "", ...rest] = segments
   const listed = A.contains(pkg.modules, first)
-  if (A.length(segments) === 1) {
-    return A.contains(pkg.entry, name) || A.contains(pkg.rootStems, stemOf(name))
-      ? O.none()
-      : misplaced(ModuleFault.Enum.Root)(byStem(pkg)(name))
-  }
+  if (A.length(segments) === 1) return rootPlace({ pkg, name })
   if (!listed) return misplaced(ModuleFault.Enum.Stray)(byStem(pkg)(name))
-  const module = `${pkg.sourceRoot}${first}/`
-  if (A.length(segments) === 2) {
+  return modulePlace({ name, module: `${pkg.sourceRoot}${first}/`, depth: A.length(segments), second, rest })
+})
+
+/** Where a file at the source root sits wrong, if it does: none for an entry or a stem the root keeps. */
+const rootPlace = ({ pkg, name }: { readonly pkg: ModulePackage; readonly name: string }): O.Option<Misplaced> =>
+  A.contains(pkg.entry, name) || A.contains(pkg.rootStems, stemOf(name))
+    ? O.none()
+    : misplaced(ModuleFault.Enum.Root)(byStem(pkg)(name))
+
+/** Where a file in a listed module sits wrong, if it does: a value loose in it, a non-value in its values, or deeper. */
+const modulePlace = ({
+  name,
+  module,
+  depth,
+  second,
+  rest
+}: {
+  readonly name: string
+  readonly module: string
+  readonly depth: number
+  readonly second: string
+  readonly rest: ReadonlyArray<string>
+}): O.Option<Misplaced> => {
+  if (depth === 2) {
     return isValue(name) ? misplaced(ModuleFault.Enum.LooseValue)(`to ${module}${valuesFolder}/${name}`) : O.none()
   }
   if (second === valuesFolder && A.isReadonlyArrayEmpty(A.dropRight(rest, 1))) {
     return isValue(name) ? O.none() : misplaced(ModuleFault.Enum.NotAValue)(`to ${module}${name}`)
   }
   return misplaced(ModuleFault.Enum.Deep)(isValue(name) ? `to ${module}${valuesFolder}/${name}` : `to ${module}${name}`)
-})
+}
 
 /**
  * Where a test sits wrong in its package, if it does: none for a test in `test/<Module>/` of a listed module. The

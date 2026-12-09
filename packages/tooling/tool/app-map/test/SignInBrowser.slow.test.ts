@@ -165,7 +165,7 @@ layer(NodeServices.layer, { excludeTestServices: true })("the sign-in browser", 
               onRefusal: (refused) =>
                 input.onRefusal({ key: "socket-upgrade", reason: refused.reason, url: refused.url })
             }).pipe(Effect.andThen(installCaptureSocket(input)), Effect.andThen(installCaptureHttp(input))),
-          finish: Effect.void
+          finish: () => Effect.void
         })
       )
       // Let the read held past the landing check reach the server and be answered.

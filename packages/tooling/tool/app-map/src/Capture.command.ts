@@ -131,7 +131,10 @@ export const captureCommand = Command.make(
           context: input.context,
           onRefusal: (refused) => input.onRefusal({ key: "socket-upgrade", reason: refused.reason, url: refused.url })
         }).pipe(Effect.andThen(installCaptureSocket(input)), Effect.andThen(installCaptureHttp(input))),
-      finish: stdio.stdin.pipe(Stream.decodeText(), Stream.splitLines, Stream.runHead, Effect.asVoid)
+      finish: () =>
+        Console.error("Recording the verified session. Press Enter or close standard input to finish.").pipe(
+          Effect.andThen(stdio.stdin.pipe(Stream.decodeText(), Stream.splitLines, Stream.runHead, Effect.asVoid))
+        )
     })
     const [archive] = run.result.files
     if (archive === undefined) return yield* Effect.fail("The capture produced no archive")

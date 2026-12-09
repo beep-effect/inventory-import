@@ -2,6 +2,7 @@
   "id": "inventory-preview",
   "hosts": ["localhost:4173"],
   "apiHost": "localhost:4173",
+  "apiPaths": ["/api/"],
   "graphqlPaths": [],
   "denyPaths": [],
   "rules": [
@@ -143,7 +144,7 @@
   "capture": {
     "recordHosts": ["localhost:4173"],
     "requestHeaders": ["x-reader-time-zone", "x-page-member"],
-    "denyRoutes": [],
+    "denyRoutes": ["/api/v1/identity/session"],
     "denyDialogs": [],
     "maskFields": ["input[type=password]", "input[autocomplete=one-time-code]"],
     "session": {
@@ -160,7 +161,14 @@
       }
     ]
   },
-  "components": [],
+  "components": [
+    {
+      "pattern": "[data-slot]",
+      "name": "data-slot",
+      "nameFrom": "data-slot",
+      "variants": ["data-variant", "data-size"]
+    }
+  ],
   "secrets": [],
   "folders": {
     "raw": "~/data-home/app-map/own-app-preview/raw",

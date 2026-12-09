@@ -61,6 +61,18 @@ type Observer = (request: HeldRequest) => Effect.Effect<void, string>
 
 type Session = NonNullable<Target["capture"]["session"]>
 
+/**
+ * The recording page of a verified session, on its landing surface
+ *
+ * @category models
+ */
+export interface RecordedPage {
+  readonly page: Page
+  readonly pace: SessionPace
+  /** The run's raw folder, outside every repository. */
+  readonly directory: string
+}
+
 const tab = (context: BrowserContext) =>
   Effect.try({ try: () => context.pages(), catch: () => "Could not open the capture page" }).pipe(
     Effect.flatMap(
@@ -190,7 +202,8 @@ export const captureSession = Effect.fn("Map.captureSession")(function* <E, R>(i
   /** Publish a loopback debugging address on standard output once recording starts, for one driver to attach. */
   readonly driverEndpoint?: boolean
   readonly install: (policy: CapturePolicy) => Effect.Effect<void, string>
-  readonly finish: Effect.Effect<void, E, R>
+  /** What runs while the verified session records: the page on its landing surface, its pace and the run's folder. */
+  readonly finish: (session: RecordedPage) => Effect.Effect<void, E, R>
 }): Effect.fn.Return<
   { readonly receipt: string; readonly result: CaptureManifest },
   E | string | ReadonlyArray<string> | PlatformError.PlatformError | RecordJournalError,
@@ -350,8 +363,7 @@ export const captureSession = Effect.fn("Map.captureSession")(function* <E, R>(i
                     }).pipe(Effect.mapError(() => "The driver endpoint could not be published."))
                     yield* Console.log(published)
                   }
-                  yield* Console.error("Recording the verified session. Press Enter or close standard input to finish.")
-                  yield* input.finish
+                  yield* input.finish({ page, pace, directory })
                   if (control.isStopped())
                     return yield* Effect.fail("The capture session ended after a policy refusal.")
                 },

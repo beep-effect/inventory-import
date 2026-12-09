@@ -99,18 +99,23 @@ Pull request 1b:
 
 Pull request 2:
 
-- [ ] `history/` holds trial 1's record (the driver, with tool calls counted per driver and harness), trial 2's
+- [x] `history/` holds trial 1's record (the driver, with tool calls counted per driver and harness), trial 2's
       (each MCP server under bunx) and trial 6's (every tool, and whether it asked for a `.map` file).
-- [ ] The `explorer` skill, walked on the own app from Claude Code and from Codex, writes a state graph that
-      `bun run beep map validate` accepts.
+      [Trial 1](history/trial-1-driver.md), [trial 2](history/trial-2-bunx.md), [trial 6](history/trial-6-source-maps.md#result).
+- [x] The `explorer` skill, walked on the own app from Claude Code, writes a state graph that
+      `bun run beep map validate` accepts. [Accepted on December 8](history/2026-12-05-explorer-walk.md#map-validate-on-the-graph).
 - [ ] `@playwright/mcp` reads 0.0.86 in `.mcp.json`, `.codex/config.toml`, `.claude/agents/qa.md` and
       `docs/kit.md`; `bun run beep config-sync --check` passes.
 
 Pull request 3:
 
-- [ ] `bun run beep map components --target <own-app target>` writes one entry per component, variant and state,
+- [x] `bun run beep map components --target <own-app target>` writes one entry per component, variant and state,
       each with the path and hash of a screenshot that is not in the repository.
-- [ ] `history/` holds trial 5's record: whether fibers gave readable names on the own app's production build.
+      [Trial 5, the passing run](history/trial-5-fibers.md#the-passing-run) signed out, and
+      [the signed-in walk](history/trial-5-fibers.md#the-signed-in-walk): 449 entries for 67 components, 76
+      component and variant pairs, at rest, hovered and focused.
+- [x] `history/` holds trial 5's record: whether fibers gave readable names on the own app's production build.
+      [Trial 5](history/trial-5-fibers.md#result): no.
 
 Pull request 4:
 
@@ -130,14 +135,20 @@ Pull request 5:
       a trace.
 - [x] `bun run beep map stack` on a saved capture of the own app names its stack with the evidence for each
       finding, and sends no request but the one DNS query per apex.
+      [The own-app run](history/2026-12-08-own-app-stack.md#result): React 19.3.1, React DOM 19.3.1, Radix UI,
+      Cloudflare and HSTS, run with no network; the own app's one host has no apex.
 
 Pull request 6:
 
-- [ ] `history/` holds trial 8's record: the three layouts, the five questions, the tokens read and the answers.
+- [x] `history/` holds trial 8's record: the three layouts, the five questions, the tokens read and the answers.
+      [Trial 8](history/trial-8-store-layout.md#result).
 - [ ] `bun run beep map validate --target <own-app target>` passes on the own app's map, and fails in a test when a
-      HAR, a trace, a screenshot or a session file is planted in the store.
-- [ ] `git ls-files` holds no HAR, trace, video, session file or browser profile outside the package's fixture
-      folder.
+      HAR, a trace, a screenshot or a session file is planted in the store. It
+      [passed on the own app's map](history/2026-12-05-explorer-walk.md#map-validate-on-the-graph);
+      `packages/tooling/tool/app-map/test/Validate.test.ts`, which plants each raw kind, has not run yet.
+- [x] `git ls-files` holds no HAR, trace, video, session file or browser profile outside the package's fixture
+      folder. `map validate` read all 8,322 tracked files and
+      [found none](history/2026-12-05-explorer-walk.md#map-validate-on-the-graph).
 
 ## Decisions
 
@@ -147,4 +158,5 @@ In [the exploration's decisions](../../explorations/app-mapping-tools/decisions/
 [the session check waits for the first real session](../../explorations/app-mapping-tools/decisions/2026-12-04-the-session-check-waits-for-the-first-real-session.md)
 [the name](../../explorations/app-mapping-tools/decisions/2026-12-04-the-packet-and-goal-are-named-app-mapping-tools.md)
 [map test specs use an allow-list](../../explorations/app-mapping-tools/decisions/2026-12-05-map-test-specs-use-an-allow-list.md),
-which superseded "map test checks specs and guards request".
+which superseded "map test checks specs and guards request",
+and [trial 1 drops its Codex runs](../../explorations/app-mapping-tools/decisions/2026-12-08-trial-1-drops-its-codex-runs.md).
