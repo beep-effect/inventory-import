@@ -1,6 +1,6 @@
 import { assert, describe, it } from "@effect/vitest"
 import * as A from "effect/Array"
-import { constant, identity } from "effect/Function"
+import { identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
@@ -22,7 +22,7 @@ describe("lexer", () => {
         assert.fail("expected an anchor token")
       }
       assert.strictEqual(Str.slice(anchor.offset, anchor.offset + anchor.length)(text), "&anc")
-      assert.strictEqual(anchor.offset, O.getOrElse(constant(-1))(Str.indexOf("&anc")(text)))
+      assert.strictEqual(anchor.offset, O.getOrThrow(Str.indexOf("&anc")(text)))
       assert.strictEqual(anchor.length, "&anc".length)
     })
 
@@ -32,7 +32,7 @@ describe("lexer", () => {
         assert.fail("expected an alias token")
       }
       assert.strictEqual(Str.slice(alias.offset, alias.offset + alias.length)(text), "*anc")
-      assert.strictEqual(alias.offset, O.getOrElse(constant(-1))(Str.indexOf("*anc")(text)))
+      assert.strictEqual(alias.offset, O.getOrThrow(Str.indexOf("*anc")(text)))
       assert.strictEqual(alias.length, "*anc".length)
     })
 
@@ -80,13 +80,13 @@ describe("newline positions and scanner reset", () => {
       const scanner = createScanner(source)
       let tokenBeforeReset = scanner.scan()
       while (P.isNotNull(tokenBeforeReset)) tokenBeforeReset = scanner.scan()
-      scanner.setPosition(O.getOrElse(constant(-1))(Str.indexOf("b")(source)))
+      scanner.setPosition(O.getOrThrow(Str.indexOf("b")(source)))
       assert.strictEqual(scanner.getToken(), null)
       assert.strictEqual(scanner.scan(), "scalar")
       assert.strictEqual(scanner.getTokenValue(), "b")
       assert.strictEqual(scanner.getTokenLine(), 1)
       assert.strictEqual(scanner.getTokenColumn(), 2)
-      scanner.setPosition(O.getOrElse(constant(-1))(Str.indexOf("d")(source)))
+      scanner.setPosition(O.getOrThrow(Str.indexOf("d")(source)))
       assert.strictEqual(scanner.scan(), "scalar")
       assert.strictEqual(scanner.getTokenValue(), "d")
       assert.strictEqual(scanner.getTokenLine(), 3)

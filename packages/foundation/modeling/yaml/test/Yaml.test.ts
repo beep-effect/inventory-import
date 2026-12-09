@@ -4,7 +4,6 @@ import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
-import { constant } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
@@ -1489,10 +1488,7 @@ describe("Yaml", () => {
       const input = "a: 1 # comment\nb: 2"
       const stripped = Yaml.stripCommentsWith(input, " ")
       assert.strictEqual(stripped.length, input.length)
-      assert.strictEqual(
-        O.getOrElse(constant(-1))(Str.indexOf("b: 2")(stripped)),
-        O.getOrElse(constant(-1))(Str.indexOf("b: 2")(input))
-      )
+      assert.strictEqual(O.getOrThrow(Str.indexOf("b: 2")(stripped)), O.getOrThrow(Str.indexOf("b: 2")(input)))
     })
 
     it("treats # inside quoted scalars as content", () => {

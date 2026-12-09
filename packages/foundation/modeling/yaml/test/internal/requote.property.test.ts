@@ -1,4 +1,5 @@
 import { assert, it } from "@effect/vitest"
+import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -82,14 +83,12 @@ it.effect.prop(
       )
       assert.isDefined(converted)
       if (P.isUndefined(converted)) return
-      assert.strictEqual(
-        O.getOrUndefined(
-          requoteScalarText(
-            converted,
-            RequoteScalarInput.make({ value, style: "single-quoted", offset: 0, length: converted.length }),
-            "'",
-            "conservative"
-          )
+      assertSome(
+        requoteScalarText(
+          converted,
+          RequoteScalarInput.make({ value, style: "single-quoted", offset: 0, length: converted.length }),
+          "'",
+          "conservative"
         ),
         converted
       )
@@ -132,7 +131,7 @@ it.effect.prop(
         ]
       ]
       for (const [text, scalar] of inputs) {
-        assert.strictEqual(O.getOrUndefined(requoteScalarText(text, scalar, '"', "escaping")), undefined)
+        assertNone(requoteScalarText(text, scalar, '"', "escaping"))
       }
     }),
   runs

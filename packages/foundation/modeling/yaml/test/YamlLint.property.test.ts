@@ -1,9 +1,9 @@
 import { assert, describe, it } from "@effect/vitest"
+import { assertSome } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
-import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
@@ -142,7 +142,7 @@ describe("YamlLint line and own-key regressions", () => {
       ])
     })
     const warning = YamlLintConfig.make({ rules: R.fromEntries([["__proto__", "warning"] as const]) })
-    assert.strictEqual(O.getOrUndefined(R.get(warning.rules, "__proto__")), "warning")
+    assertSome(R.get(warning.rules, "__proto__"), "warning")
     assert.strictEqual(YamlLint.run("a: 1\n", [rule], warning)[0]?.severity, "warning")
     const off = YamlLintConfig.make({ rules: R.fromEntries([["__proto__", "off"] as const]) })
     assert.deepStrictEqual(YamlLint.run("a: 1\n", [rule], off), [])

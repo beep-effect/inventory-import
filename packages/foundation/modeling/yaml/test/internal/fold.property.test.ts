@@ -1,4 +1,5 @@
 import { assert, it } from "@effect/vitest"
+import { assertSome } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -119,7 +120,7 @@ it.effect.prop(
       assert.strictEqual(parsed, value)
       assert.strictEqual(parse(`${source}\n`), value)
       const string = yield* S.decodeUnknownEffect(S.String)(parsed)
-      assert.strictEqual(O.getOrNull(renderSingleQuotedMultiline(string, "  ")), source)
+      assertSome(renderSingleQuotedMultiline(string, "  "), source)
       const stringify8 = yield* Yaml.stringify(parsed)
       const parsed4 = yield* Yaml.parse(stringify8)
       assert.deepStrictEqual(parsed4, parsed)

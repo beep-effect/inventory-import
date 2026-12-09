@@ -1,4 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
+import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
@@ -53,7 +54,7 @@ describe("scalar seam coverage", () => {
       expect(C.resolveScalar("-.inf", ["plain"])).toBe(Number.NEGATIVE_INFINITY)
       expect(C.resolveScalar("+.inf", ["plain"])).toBe(Number.POSITIVE_INFINITY)
       expect(C.resolveScalar("false", ["plain", ""])).toBe(false)
-      expect(O.getOrNull(C.classifyPlainNumeric("words"))).toBeNull()
+      assertNone(C.classifyPlainNumeric("words"))
     })
   )
 
@@ -75,8 +76,8 @@ describe("scalar seam coverage", () => {
       ] as const)
         expect(scalar(source)).toBe(value)
       expect(C.foldFlowLines("\n\n")).toBe("\n")
-      expect(O.getOrUndefined(C.getBlockChomp(leaf("block-scalar", "invalid", 0)))).toBe("clip")
-      expect(O.getOrUndefined(C.getBlockIndent(leaf("block-scalar", "invalid", 0)))).toBeUndefined()
+      assertSome(C.getBlockChomp(leaf("block-scalar", "invalid", 0)), "clip")
+      assertNone(C.getBlockIndent(leaf("block-scalar", "invalid", 0)))
       expect(block("invalid", undefined, 0)).toBe("")
       expect(block("|2\n  x", "", 4)).toBe("x\n")
       expect(C.makeScalar(leaf("flow-scalar", "0x10", 0), state("0x10")).raw).toBe("0x10")
@@ -132,10 +133,10 @@ describe("scalar seam coverage", () => {
       expect(C.findNextContentInList([...trivia, content], 0)).toEqual({ node: content, idx: 4 })
       expect(C.findNextContentChild([...trivia, content], 0)).toBe(content)
       expect(C.hasValueSepAfter([...holes, blank, nl, colon], 0)).toBe(true)
-      expect(O.getOrUndefined(C.findFirstContent([...holes, blank, nl]))).toBeUndefined()
-      expect(O.getOrUndefined(C.findLastContent([...holes, blank, nl]))).toBeUndefined()
-      expect(O.getOrUndefined(C.findFirstContent([colon]))).toBe(colon)
-      expect(O.getOrUndefined(C.findLastContent([colon]))).toBe(colon)
+      assertNone(C.findFirstContent([...holes, blank, nl]))
+      assertNone(C.findLastContent([...holes, blank, nl]))
+      assertSome(C.findFirstContent([colon]), colon)
+      assertSome(C.findLastContent([colon]), colon)
       expect(C.indexOfChild([], content)).toBe(-1)
       for (const [children, expected] of [
         [undefined, false],

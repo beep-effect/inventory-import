@@ -1,7 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
+import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
-import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import { RequoteMode, RequoteScalarInput, requoteScalarText } from "../../src/internal/requote.ts"
@@ -41,8 +41,8 @@ describe("Requote structural schema regressions", () => {
         length: 7
       })
       assert.isTrue(S.is(RequoteScalarInput)(scalar))
-      assert.strictEqual(O.getOrUndefined(requoteScalarText("'hello'", scalar, '"', "conservative")), '"hello"')
-      assert.strictEqual(O.getOrUndefined(requoteScalarText("'hello'", scalar, '"', "escaping")), '"hello"')
+      assertSome(requoteScalarText("'hello'", scalar, '"', "conservative"), '"hello"')
+      assertSome(requoteScalarText("'hello'", scalar, '"', "escaping"), '"hello"')
       assert.isFalse(S.is(RequoteScalarInput)({ ...scalar, tag: undefined, anchor: undefined }))
       assert.isTrue(S.is(RequoteScalarInput)({ ...scalar, value: { arbitrary: [1, "x"] } }))
       for (const input of [
@@ -50,7 +50,7 @@ describe("Requote structural schema regressions", () => {
         { ...scalar, anchor: "ref" }
       ]) {
         assert.isTrue(S.is(RequoteScalarInput)(input))
-        assert.strictEqual(O.getOrUndefined(requoteScalarText("'hello'", input, '"', "escaping")), undefined)
+        assertNone(requoteScalarText("'hello'", input, '"', "escaping"))
       }
     })
   )
@@ -84,8 +84,8 @@ describe("Requote structural schema regressions", () => {
         offset: 0,
         length: 7
       })
-      assert.strictEqual(O.getOrUndefined(requoteScalarText("'it''s'", scalar, '"', "conservative")), undefined)
-      assert.strictEqual(O.getOrUndefined(requoteScalarText("'it''s'", scalar, '"', "escaping")), '"it\'s"')
+      assertNone(requoteScalarText("'it''s'", scalar, '"', "conservative"))
+      assertSome(requoteScalarText("'it''s'", scalar, '"', "escaping"), '"it\'s"')
     })
   )
 })

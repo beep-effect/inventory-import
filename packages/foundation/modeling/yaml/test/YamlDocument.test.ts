@@ -2,7 +2,6 @@ import { assert, describe, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { constant } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -244,7 +243,7 @@ describe("YamlDocument", () => {
           return assert.fail("expected an alias value")
         }
         assert.strictEqual(Str.slice(alias.offset, alias.offset + alias.length)(text), "*anc")
-        const lastNameChar = O.getOrElse(constant(-1))(Str.indexOf("*anc")(text)) + "*anc".length - 1
+        const lastNameChar = O.getOrThrow(Str.indexOf("*anc")(text)) + "*anc".length - 1
         const found = root.findAtOffset(lastNameChar)
         if (O.isNone(found)) {
           return assert.fail("findAtOffset missed the last character of the alias")
@@ -267,13 +266,13 @@ describe("YamlDocument", () => {
           return assert.fail("expected a scalar value")
         }
         assert.strictEqual(scalar.value, "first line second line")
-        assert.strictEqual(scalar.offset, O.getOrElse(constant(-1))(Str.indexOf("first")(text)))
+        assert.strictEqual(scalar.offset, O.getOrThrow(Str.indexOf("first")(text)))
         assert.strictEqual(
           scalar.offset + scalar.length,
-          O.getOrElse(constant(-1))(Str.indexOf("second line")(text)) + "second line".length
+          O.getOrThrow(Str.indexOf("second line")(text)) + "second line".length
         )
         assert.strictEqual(scalar.sourceMultiline, true)
-        const found = root.findAtOffset(O.getOrElse(constant(-1))(Str.indexOf("second")(text)))
+        const found = root.findAtOffset(O.getOrThrow(Str.indexOf("second")(text)))
         if (O.isNone(found)) {
           return assert.fail("findAtOffset missed the second line of the folded scalar")
         }
@@ -295,13 +294,10 @@ describe("YamlDocument", () => {
           return assert.fail("expected a scalar item")
         }
         assert.strictEqual(scalar.value, "first second")
-        assert.strictEqual(scalar.offset, O.getOrElse(constant(-1))(Str.indexOf("first")(text)))
-        assert.strictEqual(
-          scalar.offset + scalar.length,
-          O.getOrElse(constant(-1))(Str.indexOf("second")(text)) + "second".length
-        )
+        assert.strictEqual(scalar.offset, O.getOrThrow(Str.indexOf("first")(text)))
+        assert.strictEqual(scalar.offset + scalar.length, O.getOrThrow(Str.indexOf("second")(text)) + "second".length)
         assert.strictEqual(scalar.sourceMultiline, true)
-        const found = root.findAtOffset(O.getOrElse(constant(-1))(Str.indexOf("second")(text)))
+        const found = root.findAtOffset(O.getOrThrow(Str.indexOf("second")(text)))
         if (O.isNone(found)) {
           return assert.fail("findAtOffset missed the second line of the folded scalar")
         }
@@ -323,13 +319,10 @@ describe("YamlDocument", () => {
           return assert.fail("expected a scalar item")
         }
         assert.strictEqual(scalar.value, "first second")
-        assert.strictEqual(scalar.offset, O.getOrElse(constant(-1))(Str.indexOf("first")(text)))
-        assert.strictEqual(
-          scalar.offset + scalar.length,
-          O.getOrElse(constant(-1))(Str.indexOf("second")(text)) + "second".length
-        )
+        assert.strictEqual(scalar.offset, O.getOrThrow(Str.indexOf("first")(text)))
+        assert.strictEqual(scalar.offset + scalar.length, O.getOrThrow(Str.indexOf("second")(text)) + "second".length)
         assert.strictEqual(scalar.sourceMultiline, true)
-        const found = root.findAtOffset(O.getOrElse(constant(-1))(Str.indexOf("second")(text)))
+        const found = root.findAtOffset(O.getOrThrow(Str.indexOf("second")(text)))
         if (O.isNone(found)) {
           return assert.fail("findAtOffset missed the second line of the folded scalar")
         }
@@ -350,7 +343,7 @@ describe("YamlDocument", () => {
         if (!S.is(YamlScalar)(scalar)) {
           return assert.fail("expected a scalar value")
         }
-        assert.strictEqual(scalar.offset, O.getOrElse(constant(-1))(Str.indexOf("value")(text)))
+        assert.strictEqual(scalar.offset, O.getOrThrow(Str.indexOf("value")(text)))
         assert.strictEqual(scalar.length, "value".length)
         assert.strictEqual(scalar.sourceMultiline, undefined)
       })
@@ -381,7 +374,7 @@ describe("YamlDocument", () => {
         if (!S.is(YamlSeq)(seq)) {
           return assert.fail("expected a sequence value")
         }
-        const commentStart = O.getOrElse(constant(-1))(Str.indexOf("# reviewed before release")(text))
+        const commentStart = O.getOrThrow(Str.indexOf("# reviewed before release")(text))
         assert.strictEqual(
           seq.offset + seq.length,
           commentStart,
@@ -436,7 +429,7 @@ describe("YamlDocument", () => {
         }
         assert.strictEqual(
           seq.offset + seq.length,
-          O.getOrElse(constant(-1))(Str.indexOf("status")(text)),
+          O.getOrThrow(Str.indexOf("status")(text)),
           "the mirror of the shallower case: `  # kept` sits at the sequence's own column, so the seq owns it and the span must still cover it; the trim keys on the comment model's partition, not on \"ends in a comment line\""
         )
         const item = seq.items[0]
@@ -445,7 +438,7 @@ describe("YamlDocument", () => {
         }
         assert.strictEqual(
           item.offset + item.length,
-          O.getOrElse(constant(-1))(Str.indexOf("  # kept")(text)),
+          O.getOrThrow(Str.indexOf("  # kept")(text)),
           "the nested mapping's content column IS deeper than the comment, so the item disowns it and its span stops at the comment line"
         )
       })
@@ -464,7 +457,7 @@ describe("YamlDocument", () => {
         if (!S.is(YamlMap)(inner)) {
           return assert.fail("expected a mapping value")
         }
-        assert.strictEqual(inner.offset + inner.length, O.getOrElse(constant(-1))(Str.indexOf("# tail")(text)))
+        assert.strictEqual(inner.offset + inner.length, O.getOrThrow(Str.indexOf("# tail")(text)))
         assert.strictEqual(
           root.offset + root.length,
           text.length,
@@ -488,7 +481,7 @@ describe("YamlDocument", () => {
         }
         assert.strictEqual(
           seq.offset + seq.length,
-          O.getOrElse(constant(-1))(Str.indexOf("by: a")(text)) + "by: a\n".length,
+          O.getOrThrow(Str.indexOf("by: a")(text)) + "by: a\n".length,
           "the span ends at the end of `  - by: a\\n`: the blank line separating the entry from the disowned comment goes with the comment, not the entry"
         )
       })

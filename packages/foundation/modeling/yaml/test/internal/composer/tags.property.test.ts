@@ -1,4 +1,5 @@
 import { assert, describe, it } from "@effect/vitest"
+import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -29,7 +30,7 @@ describe("tag parser properties", () => {
         const input = `%${source}`
         const parsed = O.getOrNull(parseDirective(input))
         if (P.isNull(parsed)) {
-          assert.strictEqual(O.getOrNull(parseDirective(Str.trim(input))), null)
+          assertNone(parseDirective(Str.trim(input)))
         } else {
           const canonical = `%${A.join([parsed.name, ...parsed.parameters], " ")}`
           const reparsed = O.getOrNull(parseDirective(canonical))
@@ -50,7 +51,7 @@ describe("tag parser properties", () => {
     ([name, parameters, comment]) =>
       Effect.sync(() => {
         const text = `%${name} ${A.join(parameters, "\t")} # ${Str.replaceAll("\n", " ")(comment)}`
-        assert.deepStrictEqual(O.getOrNull(parseDirective(text)), RawDirective.make({ name, parameters }))
+        assertSome(parseDirective(text), RawDirective.make({ name, parameters }))
       }),
     runs
   )

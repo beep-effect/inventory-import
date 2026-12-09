@@ -1,7 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import { assertFailure, assertSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
-import { constant, dual, pipe } from "effect/Function"
+import { dual, pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -150,7 +150,7 @@ describe("composer review regressions", () => {
       const errors = A.filter(composeFirstDocument(source).errors, (error) => error.code === "MalformedFlowCollection")
       assert.deepStrictEqual(
         A.map(errors, (error) => [error.offset, error.length]),
-        [[O.getOrElse(constant(-1))(Str.lastIndexOf(":")(source)), 1]]
+        [[O.getOrThrow(Str.lastIndexOf(":")(source)), 1]]
       )
     }
   })
@@ -283,7 +283,7 @@ describe("g8 required composer regressions", () => {
       assert.strictEqual(errors.length, 1)
       assert.strictEqual(
         errors[0]?.offset,
-        O.getOrElse(constant(-1))(Str.indexOf("bar")(source)) - (Str.includes('"bar"')(source) ? 1 : 0)
+        O.getOrThrow(Str.indexOf("bar")(source)) - (Str.includes('"bar"')(source) ? 1 : 0)
       )
       const result = Yaml.parseResult(source)
       assertFailure(result, result.pipe(Result.flip, Result.getOrThrow))

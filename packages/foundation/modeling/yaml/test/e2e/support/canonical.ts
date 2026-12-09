@@ -7,7 +7,7 @@
  */
 
 import * as A from "effect/Array"
-import { constant, dual } from "effect/Function"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
@@ -328,13 +328,23 @@ function sourceHasFlowAtRoot(source: string): boolean {
 }
 
 function sourceHasFlowWithIsolatedColon(source: string): boolean {
-  const flowOpen = O.getOrElse(constant(-1))(Str.search(/[{[]/)(source))
-  if (flowOpen < 0) return false
-  const scan: FlowColonScan = { depth: 0, escapeNext: false, inFlow: false, inString: false, stringCh: "", text: "" }
-  for (let i = flowOpen; i < source.length; i++) {
-    if (stepFlowColonScan(scan, source[i] ?? "")) return true
-  }
-  return false
+  return O.match(Str.search(/[{[]/)(source), {
+    onNone: () => false,
+    onSome: (flowOpen) => {
+      const scan: FlowColonScan = {
+        depth: 0,
+        escapeNext: false,
+        inFlow: false,
+        inString: false,
+        stringCh: "",
+        text: ""
+      }
+      for (let i = flowOpen; i < source.length; i++) {
+        if (stepFlowColonScan(scan, source[i] ?? "")) return true
+      }
+      return false
+    }
+  })
 }
 
 interface FlowColonScan {

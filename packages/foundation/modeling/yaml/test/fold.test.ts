@@ -1,4 +1,5 @@
 import { assert, describe, it } from "@effect/vitest"
+import { assertNone, assertSome } from "@effect/vitest/utils"
 import { identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
@@ -27,40 +28,32 @@ const nullable =
 
 describe("plain data-first rendering helpers", () => {
   it("renders block scalars with omitted optional arguments and oracle defaults", () => {
-    assert.strictEqual(O.getOrNull(renderBlockLiteral("hello", { indent: "  " })), "|-\n  hello")
-    assert.strictEqual(
-      O.getOrNull(renderBlockLiteral("hello\n", { indent: "  ", explicitChomp: "keep" })),
-      "|\n  hello"
-    )
-    assert.strictEqual(
-      O.getOrNull(renderBlockLiteral("hello\n", { indent: "  ", explicitChomp: "keep", preserveKeep: true })),
+    assertSome(renderBlockLiteral("hello", { indent: "  " }), "|-\n  hello")
+    assertSome(renderBlockLiteral("hello\n", { indent: "  ", explicitChomp: "keep" }), "|\n  hello")
+    assertSome(
+      renderBlockLiteral("hello\n", { indent: "  ", explicitChomp: "keep", preserveKeep: true }),
       "|+\n  hello"
     )
-    assert.strictEqual(O.getOrNull(renderBlockLiteral("hello", { indent: "  ", explicitIndent: 2 })), "|2-\n  hello")
-    assert.strictEqual(O.getOrNull(renderBlockFolded("hello", { indent: "  " })), ">-\n  hello")
-    assert.strictEqual(
-      O.getOrNull(renderBlockFolded("hello\n", { indent: "  ", explicitChomp: "keep" })),
-      ">+\n  hello"
-    )
-    assert.strictEqual(O.getOrNull(renderBlockFolded("hello", { indent: "  ", explicitIndent: 2 })), ">2-\n  hello")
+    assertSome(renderBlockLiteral("hello", { indent: "  ", explicitIndent: 2 }), "|2-\n  hello")
+    assertSome(renderBlockFolded("hello", { indent: "  " }), ">-\n  hello")
+    assertSome(renderBlockFolded("hello\n", { indent: "  ", explicitChomp: "keep" }), ">+\n  hello")
+    assertSome(renderBlockFolded("hello", { indent: "  ", explicitIndent: 2 }), ">2-\n  hello")
   })
 
   it("retains the other six direct helper contracts", () => {
     assert.strictEqual(foldScalarLine("one two three", "  ", 8, 2), "one\n  two\n  three")
     assert.strictEqual(foldRenderedScalar("|\n  one two three", "  ", 8), "|\n  one two three")
-    assert.strictEqual(O.getOrNull(renderSingleQuotedMultiline("one\ntwo", "  ")), "'one\n\n  two'")
+    assertSome(renderSingleQuotedMultiline("one\ntwo", "  "), "'one\n\n  two'")
     assert.deepStrictEqual(computeEdits("a: 1\n", "a: 2\n"), [RawEdit.make({ offset: 3, length: 1, content: "2" })])
     assert.isTrue(deepEqual({ a: [1, Number.NaN] }, { a: [1, Number.NaN] }))
     assert.isFalse(deepEqual([], {}))
     assert.isFalse(deepEqual(1, "1"))
-    assert.strictEqual(
-      O.getOrUndefined(
-        requoteScalarText(
-          "'hello'",
-          RequoteScalarInput.make({ value: "hello", style: "single-quoted", offset: 0, length: 7 }),
-          '"',
-          "escaping"
-        )
+    assertSome(
+      requoteScalarText(
+        "'hello'",
+        RequoteScalarInput.make({ value: "hello", style: "single-quoted", offset: 0, length: 7 }),
+        '"',
+        "escaping"
       ),
       '"hello"'
     )
@@ -95,7 +88,7 @@ describe("block and single-quoted representability regressions", () => {
   })
   it("rejects whitespace that single-quoted flow folding would discard", () => {
     for (const value of ["a \nb", "a\t\nb", "a\n b", "a\n\tb", "a \n\nb"]) {
-      assert.strictEqual(O.getOrNull(renderSingleQuotedMultiline(value, "  ")), null)
+      assertNone(renderSingleQuotedMultiline(value, "  "))
     }
     assert.strictEqual(
       parse(`${O.getOrNull(renderSingleQuotedMultiline("a\nb ", "  "))}\n`),
@@ -113,10 +106,7 @@ describe("block and single-quoted representability regressions", () => {
         assert.strictEqual(parse(`${render(" x", { indent: Str.repeat(width)(" ") })}\n`), " x")
       }
     }
-    assert.strictEqual(
-      O.getOrNull(renderBlockLiteral("x", { indent: "", preserveKeep: false, explicitIndent: 0 })),
-      null
-    )
-    assert.strictEqual(O.getOrNull(renderBlockFolded("x", { indent: "          ", explicitIndent: 10 })), null)
+    assertNone(renderBlockLiteral("x", { indent: "", preserveKeep: false, explicitIndent: 0 }))
+    assertNone(renderBlockFolded("x", { indent: "          ", explicitIndent: 10 }))
   })
 })

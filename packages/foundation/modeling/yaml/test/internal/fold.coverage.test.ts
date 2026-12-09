@@ -1,6 +1,6 @@
 import { assert, describe, it } from "@effect/vitest"
+import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
-import * as O from "effect/Option"
 
 import {
   foldRenderedScalar,
@@ -65,41 +65,34 @@ describe("scalar folding boundaries", () => {
       ] as const) {
         assert.strictEqual(hasNewlineSpacesTab(value), expected)
       }
-      assert.strictEqual(O.getOrNull(renderSingleQuotedMultiline("a\rb", "  ")), null)
-      assert.strictEqual(O.getOrNull(renderSingleQuotedMultiline("a\u0000b", "  ")), null)
-      assert.strictEqual(O.getOrNull(renderSingleQuotedMultiline("", "  ")), "''")
-      assert.strictEqual(O.getOrNull(renderSingleQuotedMultiline("a'\nb\n", "  ")), "'a''\n\n  b\n\n'")
+      assertNone(renderSingleQuotedMultiline("a\rb", "  "))
+      assertNone(renderSingleQuotedMultiline("a\u0000b", "  "))
+      assertSome(renderSingleQuotedMultiline("", "  "), "''")
+      assertSome(renderSingleQuotedMultiline("a'\nb\n", "  "), "'a''\n\n  b\n\n'")
     })
   )
   it.effect("renders chomp and explicit-indent boundaries", () =>
     Effect.sync(() => {
-      assert.strictEqual(
-        O.getOrNull(
-          renderBlockLiteral("\n", { indent: "  ", explicitChomp: "keep", parentPosition: "block-map-value" })
-        ),
+      assertSome(
+        renderBlockLiteral("\n", { indent: "  ", explicitChomp: "keep", parentPosition: "block-map-value" }),
         "|2+\n"
       )
-      assert.strictEqual(
-        O.getOrNull(renderBlockLiteral("\n", { indent: "", explicitChomp: "keep", parentPosition: "block-map-value" })),
+      assertSome(
+        renderBlockLiteral("\n", { indent: "", explicitChomp: "keep", parentPosition: "block-map-value" }),
         "|+\n"
       )
-      assert.strictEqual(
-        O.getOrNull(
-          renderBlockLiteral("\n", { indent: "  ", explicitChomp: "keep", parentPosition: "block-seq-item" })
-        ),
+      assertSome(
+        renderBlockLiteral("\n", { indent: "  ", explicitChomp: "keep", parentPosition: "block-seq-item" }),
         "|+\n"
       )
-      assert.strictEqual(O.getOrNull(renderBlockLiteral("\n\nx", { indent: "  " })), "|2-\n\n\n  x")
-      assert.strictEqual(O.getOrNull(renderBlockLiteral(" x", { indent: "  " })), "|2-\n   x")
-      assert.strictEqual(
-        O.getOrNull(renderBlockLiteral("x", { indent: "  ", preserveKeep: false, explicitIndent: 3 })),
-        "|-\n  x"
-      )
-      assert.strictEqual(O.getOrNull(renderBlockFolded("\n\nx", { indent: "  " })), ">2-\n\n\n  x")
-      assert.strictEqual(O.getOrNull(renderBlockFolded("x", { indent: "  ", explicitIndent: 3 })), ">-\n  x")
-      assert.strictEqual(O.getOrNull(renderBlockFolded("a\n\n b", { indent: "  " })), ">-\n  a\n\n   b")
-      assert.strictEqual(O.getOrNull(renderBlockFolded("a\n\nb", { indent: "  " })), ">-\n  a\n\n\n  b")
-      assert.strictEqual(O.getOrNull(renderBlockFolded("", { indent: "  " })), ">-\n")
+      assertSome(renderBlockLiteral("\n\nx", { indent: "  " }), "|2-\n\n\n  x")
+      assertSome(renderBlockLiteral(" x", { indent: "  " }), "|2-\n   x")
+      assertSome(renderBlockLiteral("x", { indent: "  ", preserveKeep: false, explicitIndent: 3 }), "|-\n  x")
+      assertSome(renderBlockFolded("\n\nx", { indent: "  " }), ">2-\n\n\n  x")
+      assertSome(renderBlockFolded("x", { indent: "  ", explicitIndent: 3 }), ">-\n  x")
+      assertSome(renderBlockFolded("a\n\n b", { indent: "  " }), ">-\n  a\n\n   b")
+      assertSome(renderBlockFolded("a\n\nb", { indent: "  " }), ">-\n  a\n\n\n  b")
+      assertSome(renderBlockFolded("", { indent: "  " }), ">-\n")
     })
   )
 })

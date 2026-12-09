@@ -1,9 +1,9 @@
 import { assert, describe, it } from "@effect/vitest"
+import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
-import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 
 import { composeFlowMap, composeFlowSeq } from "../../../src/internal/composer/flow.ts"
@@ -70,18 +70,15 @@ describe("tag composer coverage", () => {
   )
   it.effect("directives trim whitespace, stop at comments and reject absent names", () =>
     Effect.sync(() => {
-      for (const source of ["", "plain", "%", " % "]) assert.strictEqual(O.getOrNull(parseDirective(source)), null)
-      assert.deepStrictEqual(
-        O.getOrNull(parseDirective(" \t%TAG !a! urn:a # ignored\n")),
+      for (const source of ["", "plain", "%", " % "]) assertNone(parseDirective(source))
+      assertSome(
+        parseDirective(" \t%TAG !a! urn:a # ignored\n"),
         RawDirective.make({
           name: "TAG",
           parameters: ["!a!", "urn:a"]
         })
       )
-      assert.deepStrictEqual(
-        O.getOrNull(parseDirective("%UNKNOWN")),
-        RawDirective.make({ name: "UNKNOWN", parameters: [] })
-      )
+      assertSome(parseDirective("%UNKNOWN"), RawDirective.make({ name: "UNKNOWN", parameters: [] }))
     })
   )
   it.effect("document validation handles empty CSTs, local directives and nested malformed tags", () =>

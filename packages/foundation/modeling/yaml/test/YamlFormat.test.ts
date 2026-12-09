@@ -1,7 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import { assertSuccess } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
-import { constant, dual, identity } from "effect/Function"
+import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
@@ -555,7 +555,7 @@ describe("YamlFormat", () => {
       assert.strictEqual(YamlFormat.formatToString(text, undefined, requoteDouble), '# top\na: "x" # trail\nb: 2\n')
       const edits = YamlFormat.format(text, undefined, requoteDouble)
       assert.isAbove(edits.length, 0)
-      const span = { offset: O.getOrElse(constant(-1))(Str.indexOf("'x'")(text)), length: "'x'".length }
+      const span = { offset: O.getOrThrow(Str.indexOf("'x'")(text)), length: "'x'".length }
       for (const edit of edits) {
         assert.isAtLeast(edit.offset, span.offset)
         assert.isAtMost(
@@ -640,7 +640,7 @@ describe("YamlFormat", () => {
         for (const edit of edits) {
           assert.isAtLeast(
             edit.offset,
-            O.getOrElse(constant(-1))(Str.indexOf("second")(text)),
+            O.getOrThrow(Str.indexOf("second")(text)),
             "only the changed line's span should appear among the edits"
           )
         }

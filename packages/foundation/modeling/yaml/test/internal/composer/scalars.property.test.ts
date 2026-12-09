@@ -1,8 +1,8 @@
 import { describe, expect, it } from "@effect/vitest"
+import { assertSome } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import { Yaml } from "@beep/yaml/Yaml"
@@ -44,7 +44,7 @@ describe("scalar parser properties", () => {
     ([value]) =>
       Effect.gen(function* () {
         const source = String(value)
-        expect(O.getOrUndefined(C.classifyPlainNumeric(source))).toBe("int")
+        assertSome(C.classifyPlainNumeric(source), "int")
         const decoded = C.resolveScalar(C.getScalarValue(node(source)), ["plain"])
         expect(decoded).toBe(value + 0)
         const stringify2 = yield* Yaml.stringify(decoded)

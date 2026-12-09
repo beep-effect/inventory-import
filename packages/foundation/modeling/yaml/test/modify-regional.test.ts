@@ -2,7 +2,6 @@ import { assert, describe, it } from "@effect/vitest"
 import { assertExitFailure } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
-import { constant } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -87,7 +86,7 @@ describe("YamlFormat.modify region-confined scalar replacement (#659)", () => {
       assert.strictEqual(edits.length, 1)
       const edit = edits[0]
       assert.isDefined(edit)
-      assert.ok(edit.offset + edit.length <= O.getOrElse(constant(-1))(Str.indexOf("\nother")(text)))
+      assert.ok(edit.offset + edit.length <= O.getOrThrow(Str.indexOf("\nother")(text)))
     })
   )
 
