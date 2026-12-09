@@ -20,6 +20,7 @@ import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import * as Base64Url from "effect/encoding/Base64Url"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
 import type { ConditionOperator } from "@beep/table-schema/Condition"
 import {
   Condition,
@@ -544,12 +545,15 @@ const conditionOfText: {
 // The tree whole, as base64url JSON
 // -----------------------------------------------------------------------------
 
-const FilterJson = S.fromJsonString(FilterModel.ObjectFilter)
-const encodeFilterJson = S.encodeResult(FilterJson)
-const decodeFilterJson = S.decodeUnknownResult(FilterJson)
+const FilterJson = S.fromJsonString(FilterModel.ObjectFilter).pipe(
+  withStatics((schema) => ({
+    encodeResult: S.encodeResult(schema),
+    decodeUnknownResult: S.decodeUnknownResult(schema)
+  }))
+)
 
 const filterText = (filter: ObjectFilter): O.Option<string> =>
-  encodeFilterJson(filter).pipe(
+  FilterJson.encodeResult(filter).pipe(
     Result.getSuccess,
     O.map((json) => Base64Url.encode(json))
   )
@@ -568,7 +572,7 @@ const filterOfText = (text: string): Result.Result<ObjectFilter, string> =>
           // A defect of the decoder (a nesting too deep for it) is a refusal like any other, never a throw.
           Result.flatMap(
             Result.try({
-              try: () => Result.mapError(decodeFilterJson(json), () => "where: not a filter"),
+              try: () => Result.mapError(FilterJson.decodeUnknownResult(json), () => "where: not a filter"),
               catch: () => "where: not a filter"
             }),
             identity

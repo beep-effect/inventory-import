@@ -19,6 +19,7 @@ import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { closest } from "@beep/browser/Dom"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "./internal/identity.ts"
 
@@ -41,11 +42,16 @@ const SearchTextFromString = S.String.pipe(
     })
   )
 )
-const CommandKey = S.String.pipe(S.decode(SchemaTransformation.toLowerCase())).annotate({
-  description: "The search's shortcut key, in any case."
-})
-const readCommandKey = S.decodeOption(CommandKey)
-const commandK = readCommandKey("k")
+const CommandKey = S.String.pipe(S.decode(SchemaTransformation.toLowerCase()))
+  .annotate({
+    description: "The search's shortcut key, in any case."
+  })
+  .pipe(
+    withStatics((schema) => ({
+      decodeOption: S.decodeOption(schema)
+    }))
+  )
+const commandK = CommandKey.decodeOption("k")
 
 /** How long a typed search waits for the next keystroke before it is asked for, as the column filters wait. */
 const typingPause = Duration.millis(300)
@@ -61,7 +67,7 @@ const isSlashKey = (event: KeyboardEvent): boolean =>
 
 // Ctrl+K or Cmd+K, with no Alt.
 const isCommandKey = (event: KeyboardEvent): boolean =>
-  Eq.equals(readCommandKey(event.key), commandK) && (event.ctrlKey || event.metaKey) && !event.altKey
+  Eq.equals(CommandKey.decodeOption(event.key), commandK) && (event.ctrlKey || event.metaKey) && !event.altKey
 
 // A dialog open over the table keeps its keys.
 const inDialog = (event: KeyboardEvent): boolean =>

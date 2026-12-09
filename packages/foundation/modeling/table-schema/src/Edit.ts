@@ -309,7 +309,12 @@ export class CellAt extends S.Class<CellAt, { readonly brand: unique symbol }>($
     property: PropertyApiName.pipe(S.annotateKey({ description: "The property the column shows." }))
   },
   { description: "One cell: a row by its key, and a property." }
-) {}
+) {
+  /** Whether two cells are the same row's same property. */
+  static readonly equivalence = S.toEquivalence(this)
+  /** Whether a value is a cell. */
+  static readonly is = S.is(this)
+}
 
 export declare namespace CellAt {
   /**

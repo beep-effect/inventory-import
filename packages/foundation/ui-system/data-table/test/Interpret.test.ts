@@ -252,7 +252,7 @@ describe("the interpreter agrees with the port's policy", () => {
     const result = interpret(query, [everyRow], everyType, options)
     // The port's check comes first: while it refuses, the operands are not read.
     expect(reasonsOf(result)).toEqual(["UnknownProperty", "OperatorNotAllowed", "UnknownSortProperty"])
-    expect(Result.isFailure(result) && S.is(QueryRefused)(result.failure)).toBe(true)
+    expect(Result.isFailure(result) && QueryRefused.is(result.failure)).toBe(true)
   })
 
   it("reads the title and primary key selectors through the object type", () => {

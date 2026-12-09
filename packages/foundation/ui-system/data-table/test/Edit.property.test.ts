@@ -5,6 +5,7 @@ import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import * as TestSchema from "effect/testing/TestSchema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
 import {
   CellAt,
   CellEdit,
@@ -55,18 +56,20 @@ describe("an edit as data", () => {
     expect(saved).toBeInstanceOf(CellEdit)
     expect(saved).toBeInstanceOf(CellAt)
     assertTrue(S.is(CellEdit)(saved))
-    assertTrue(S.is(CellAt)(saved))
+    assertTrue(CellAt.is(saved))
   })
 
   it.effect(
     "a decimal is read from its digits and refuses a JSON number",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, EditValue> {
       // The value as it arrives, written as JSON text: its digits in a string, then the same digits as a JSON number.
-      const fromJson = S.fromJsonString(EditValue)
+      const fromJson = S.fromJsonString(EditValue).pipe(
+        withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema) }))
+      )
       const asserts = new TestSchema.Asserts(fromJson)
       yield* asserts.decoding().succeedEffect('{"_tag":"Decimal","value":"1.005"}', decimal("1.005"))
       // A JSON number is refused: were it read, its value would fail the test.
-      yield* Effect.flip(S.decodeEffect(fromJson)('{"_tag":"Decimal","value":1.005}'))
+      yield* Effect.flip(fromJson.decodeEffect('{"_tag":"Decimal","value":1.005}'))
     })
   )
 

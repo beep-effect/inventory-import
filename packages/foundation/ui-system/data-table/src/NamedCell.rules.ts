@@ -20,6 +20,7 @@ import type * as SchemaAST from "effect/SchemaAST"
 import * as React from "react"
 
 import type * as Formatters from "@beep/locale/Formatters"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { CellProps, Component } from "./Kit.rules.ts"
 import type { PropertyDescription } from "./Metadata.rules.ts"
@@ -156,8 +157,9 @@ export class NamedCell<A> {
     words?: (value: NoInfer<A>) => string
   ): NamedCell<A> => {
     const isValue: (input: unknown) => input is A = S.is(schema)
-    const projected = S.toType(S.Struct(fields))
-    const readFields = S.decodeUnknownOption(projected)
+    const projected = S.toType(S.Struct(fields)).pipe(
+      withStatics((projection) => ({ decodeUnknownOption: S.decodeUnknownOption(projection) }))
+    )
     return new NamedCell(
       schema,
       isValue,
@@ -171,7 +173,9 @@ export class NamedCell<A> {
           formatters: Formatters.Formatters
         ): O.Option<React.ReactElement> =>
           isValue(value)
-            ? O.map(readFields(row), (read) => React.createElement(cell, { value, property, formatters, fields: read }))
+            ? O.map(projected.decodeUnknownOption(row), (read) =>
+                React.createElement(cell, { value, property, formatters, fields: read })
+              )
             : O.none()
       ),
       O.fromUndefinedOr(words)
