@@ -40,6 +40,6 @@ question is open.
 - **17.** A clip filmed by the Playwright CLI inside the browser `map capture` owns, cut to GIF by `map clip`; design
   tokens stay from computed styles, because dembrandt fetches `robots.txt` outside the browser.
   [Clips](trial-5-fibers.md#clips). `test/Clip.test.ts` has not run.
-- **22.** `map stack` on a saved capture of the own app named two findings with their evidence and sent no request,
-  and did not name React. [Record](2026-12-08-own-app-stack.md). The SPEC box stays open until Benjamin says whether
-  that run proves it.
+- **22.** With the bundle-marker reader Benjamin chose, `map stack` on a saved capture of the own app names React
+  19.3.1, React DOM 19.3.1 and Radix UI beside Cloudflare and HSTS, each with its evidence, and sent no request.
+  [Record](2026-12-08-own-app-stack.md#result). The SPEC box is ticked; the reader's test cases have not run.

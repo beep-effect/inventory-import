@@ -1,12 +1,30 @@
 ---
 type: History
 title: map stack on a saved capture of the own app
-description: map stack read a saved capture of the own app's local preview and its bundles, named two findings each with its evidence, and sent no request at all; it did not name React, which the saved bundle carries in a form neither rule set reads.
+description: map stack read a saved capture of the own app's local preview and its bundles and sent no request at all; with the bundle-marker reader Benjamin chose it names React 19.3.1, React DOM 19.3.1 and Radix UI beside Cloudflare and HSTS, each with its evidence.
 ---
 
 # `map stack` on a saved capture of the own app
 
 ## Result
+
+December 8, second run. With the [bundle-marker reader](../../../explorations/app-mapping-tools/decisions/2026-12-08-map-stack-reads-bundle-markers.md)
+Benjamin chose, `map stack` on the same saved capture, again in a network namespace with no interface, named five
+findings, each with its evidence, and sent no request:
+
+| Finding | Reader | Version | Evidence |
+| --- | --- | --- | --- |
+| React | BundleMarker | 19.3.1 | `` Symbol.for(`react.transitional.element`) ``, `` useTransition()},e.version=`19.3.1` `` and `` !==`19.3.1`)throw Error(i(527 ``, in HAR entries 2 and 11 and the saved `index-DbsPBNfJ.js` (9 pieces) |
+| React DOM | BundleMarker | 19.3.1 | `__reactFiber$` and `` useHostTransitionStatus()},e.version=`19.3.1` ``, in the same three places |
+| Radix UI | BundleMarker | none | `` Symbol.for(`radix.slottable`) ``, in the same three places |
+| Cloudflare | Fingerprint | none | HAR entry 0, header `cf-cache-status` |
+| HSTS | Fingerprint | none | HAR entry 0, header `Strict-Transport-Security` |
+
+The report's SHA-256 is `bcded2c32d47fbbe58105afe8f309cf120aba943fd60e23152789dfe995f8e48`
+(`map/stack-2026-12-08-markers.json`). The reader's cases in `test/Stack.test.ts` were written and have not run.
+The first run, before the reader, follows.
+
+### Before the reader
 
 December 8. `bun run beep map stack` read a saved capture of the own app and named **two findings, each with its
 evidence**, and **sent no request**: on the own app there is no apex to ask DNS about, and with the rules already
@@ -59,7 +77,7 @@ The saved `index-….js` carries React plainly: `__reactFiber`, `__reactContaine
 
 Lighthouse's library audit (js-library-detector, the brief's in-page reader) found no library on the same build in
 trial 6, so reading the live page would not have named it either. Naming React here takes a reader of bundle markers
-of our own, which the brief does not sketch; that is handed back to Benjamin.
+of our own, which the brief does not sketch. Benjamin chose to add it (the second run, above).
 
 ## Evidence
 
