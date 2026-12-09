@@ -8,7 +8,8 @@ description: "One type-aware oxlint run over apps/ and packages/ with each packa
 
 This is the audit that
 [type-aware lint is audited before CI runs it](../decisions/2026-12-05-type-aware-lint-is-audited-before-ci-runs-it.md)
-asks for. It counts what each rule finds. It decides nothing and changes no config.
+asks for. It counts what each rule finds. It decides nothing and changes no config. Benjamin's answers, one
+decision per rule, are the files of `../decisions/` dated 2026-12-06 and 2026-12-08 whose titles name the rule.
 
 ## The run
 
@@ -87,6 +88,11 @@ lose. The repository has 1,711 `S.Opaque` classes and 125 `S.Class`. In 11 sampl
 `...Acting.ofMember(actor)`, and others), each spread value was an `S.Opaque`. I did not classify all 824, so a spread
 of a real `S.Class` among them is not ruled out. The iterable, string and function cases are tests and ASCII strings,
 which are safe. **Recommend off.**
+
+Note, added 2026-12-08: this recommendation came too late. Benjamin had already made `no-misused-spread` a law with
+every site fixed and class instances copied with `Struct.assign`
+([the decision](../decisions/2026-12-05-the-misused-spread-law-lands-with-every-fix-in-one-pull-request.md), #1369),
+so it was not put to him again.
 
 **`typescript/restrict-template-expressions` (27).** It flags `${x}` where `x` is not a string, number or similar:
 here an `unknown`, a generic `A`, or a branded value. Example: `ItemEdit.form.ts:62` shows `${held}` for an
