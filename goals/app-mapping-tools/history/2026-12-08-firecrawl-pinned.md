@@ -1,7 +1,7 @@
 ---
 type: History
 title: Firecrawl's MCP server pinned, and where steps 12, 14, 17 and 22 stand
-description: Firecrawl's MCP server is pinned through bunx with its key as a 1Password reference and the explorer skill has its public-site section; whether Crawlee replaces it waits on trial 6's Firecrawl run, which needs a preview Firecrawl can reach.
+description: Firecrawl's MCP server is pinned through bunx with its key as a 1Password reference and the explorer skill has its public-site section; trial 6's Firecrawl run, through a preview service token minted and revoked on December 9, queued no .map but met a deploy that serves none, so whether Crawlee replaces it stays open.
 ---
 
 # Firecrawl's MCP server pinned, and where steps 12, 14, 17 and 22 stand
@@ -27,16 +27,30 @@ sign-in host, a staging host or a support system, plain reads at the target's pa
 `@better-auth/api-key` to `.syncpackrc.json`'s catalog list, a gap the base already had.
 
 **Left:** the brief's condition, "if trial 6 shows Firecrawl asking for a source map, Crawlee 4.0.0 replaces it
-behind a `map crawl` command", cannot be read yet: [trial 6](trial-6-source-maps.md#result) could not run Firecrawl,
-because every preview deploy is behind Cloudflare Access. Until it runs, Firecrawl stays, and the skill says the
-question is open.
+behind a `map crawl` command", cannot be read yet. [Trial 6](trial-6-source-maps.md#result) ran Firecrawl's hosted
+API on preview `pr-1412` with a service token (Benjamin's choice): its crawler queued no `.map` address, but the
+deploy serves no source maps and its static files are not logged by path, so whether Firecrawl's browser asks for a
+map where one is served was not witnessed. Firecrawl stays, and the skill says the question is open.
+
+**The preview token, without values** (UTC, December 9, from the Cloudflare API):
+
+- 05:43, a first token minted; storing it in 1Password failed, so it was deleted through the API at once, its secret
+  never stored or shown.
+- 05:44:03, the token "app-mapping trial 6 Firecrawl (pr-1412 only)" minted for 24 hours and stored straight into a
+  1Password item of the agent vault.
+- 05:44:26, a `non_identity` policy naming only that token added to `pr-1412`'s own Access application; nothing
+  account-wide, nothing on staging or production.
+- 05:48:03 to 05:48:05, Firecrawl's scrape and crawl, the token sent as request headers from `op run`.
+- 05:52:07, the policy and the token deleted through the API; the application keeps only its email policy, neither
+  token is listed, and the old headers get 401. The 1Password item stays: deleting a vault item is Benjamin's.
 
 ## Where the four steps stand
 
 - **12, trial 6.** Eight tools run on the own app's local preview with source maps; none asked for a `.map` file.
-  Left: Firecrawl against a preview deploy, which waits on Benjamin's choice of how a preview is opened to it.
-  [Record](trial-6-source-maps.md).
-- **14.** Above. Left: the Crawlee condition, after trial 6's Firecrawl run.
+  Firecrawl, run on a preview deploy, queued none, but that deploy serves no maps and logs no static path. Left: a
+  Firecrawl run against a target that serves maps and logs every path, which changes what is exposed or deployed
+  and is Benjamin's. [Record](trial-6-source-maps.md).
+- **14.** Above. Left: the Crawlee condition, after that run.
 - **17.** A clip filmed by the Playwright CLI inside the browser `map capture` owns, cut to GIF by `map clip`; design
   tokens stay from computed styles, because dembrandt fetches `robots.txt` outside the browser.
   [Clips](trial-5-fibers.md#clips). `test/Clip.test.ts` has not run.

@@ -1,7 +1,7 @@
 ---
 type: History
 title: Trial 6, who asks for a source map
-description: On the own app's local preview built with source maps, no tool of the set asked for a .map file in the runs made; Lighthouse does when an audit that needs them runs, by a browser fetch that passes no route. Firecrawl could not reach a preview deploy, which is behind Cloudflare Access.
+description: On the own app's local preview built with source maps, no tool of the set asked for a .map file in the runs made; Lighthouse does when an audit that needs them runs, by a browser fetch that passes no route. Firecrawl, sent a preview's Access service token, listed no .map address, but the deploy has no source maps and its asset requests are not logged by path, so whether its browser asks for one where maps exist is not witnessed.
 ---
 
 # Trial 6, who asks for a source map
@@ -26,11 +26,44 @@ Two findings bear on how the tools are used:
   (`dist/index.js`, `fetchRobotsRules` before the browser opens). It also opens a browser context of its own
   (`browser.newContext()`), which stayed under the guard's route, as trial 1 found for any client's context.
 
-**Firecrawl was not run.** Its hosted crawler cannot reach this machine, and a preview deploy of the own app answers
-every path, `.map` included, with a 302 to the Cloudflare Access login of the previews' account (checked on
-`pr-1412`'s address with curl). The previews' Access application allows named emails only and has no service token.
-Reaching one needs either a service-token policy whose token Firecrawl would be sent, or a preview without Access:
-both change who can open a preview, which is handed back to Benjamin.
+**Firecrawl ran against a preview deploy, and the run cannot settle the question.** Its hosted crawler cannot reach
+this machine, and a preview deploy answers every path with a 302 to the Cloudflare Access login of the previews'
+account. Benjamin chose a preview service token
+([decision](../../../explorations/app-mapping-tools/decisions/2026-12-08-firecrawl-reaches-a-preview-by-a-service-token.md)),
+and the run went as follows (all times UTC, December 9, by the Cloudflare API; no value of the token was printed or
+written anywhere but 1Password):
+
+- **05:43**, a first token was minted, but storing it in 1Password failed (`op` refuses a template and stdin
+  together); that token was deleted through the API at once, its secret never stored or shown.
+- **05:44:03**, the service token "app-mapping trial 6 Firecrawl (pr-1412 only)" was minted, 24 hours, and stored
+  straight from the API's answer into a 1Password item of the agent vault (client id and secret fields).
+- **05:44:26**, a `non_identity` policy naming only that token was added to `pr-1412`'s own Access application, the
+  only application it touched; no account-wide, staging or production policy was changed. A curl with the token
+  then got 200 on `/`.
+- **05:48:03 to 05:48:05**, Firecrawl's hosted `/v2/scrape` of `/` (markdown, links and raw HTML, `maxAge: 0`) with
+  the token as request headers, then a `/v2/crawl` with `limit: 5`, no `excludePaths`, same host only. Both returned
+  the app's sign-in screen with status 200; the scrape's link list holds `/#main` only, and the crawl
+  finished with one page, `/`, one credit. Its browser ran the app: the Worker's tail shows the app's five API calls
+  from `Chrome/158` twice.
+- **05:52:07**, the policy and then the token were deleted through the API. The application's policies are back to
+  its one email `allow` policy, neither token is in the account's list, and a curl with the old headers gets 401.
+  The 1Password item is left in place: deleting a vault item is Benjamin's.
+
+What the run shows, and what it does not:
+
+- **Firecrawl's crawler queued no `.map` address** (scrape links and crawl pages above).
+- **The deploy has no source maps.** `/assets/index-3k9jv8m8.js` carries no `sourceMappingURL`, and
+  `/assets/index-3k9jv8m8.js.map` answers 200 with the app's HTML (the single-page fallback). So nothing pointed
+  Firecrawl's browser at a map, unlike the local build the other tools met.
+- **Asset requests are not logged by path.** Static files and the fallback are served without running the Worker,
+  so `wrangler tail` saw only the API calls (a probe of `/nonexistent/x.js.map` did not appear in it), and the
+  account's `workersAssetsRequestsAdaptiveGroups` has no path and counted one request in the minute Firecrawl
+  loaded the page and its bundle.
+
+So the brief's question, does Firecrawl ask for a source map where one is served, is still open. Answering it
+needs a target that serves maps and logs every path: the local logging preview reached through a tunnel, or a
+preview built with maps whose Worker sees every request. Either changes what is exposed or deployed, and is handed
+back to Benjamin.
 
 ## What ran
 
@@ -63,7 +96,7 @@ Requests are the logged lines between one tool's marker and the next.
 | designlang 13.4.1 | `bunx designlang@13.4.1 http://localhost:4173/ --system-chrome --interactions --no-history`, its own browser | 22 | 0 | Its CLI cannot connect to a browser; only its library takes a `wsEndpoint`. Not guarded |
 | Lighthouse 13.6.0, library audit | `bunx lighthouse@13.6.0 --only-audits=js-libraries`, system Chrome headless | 11 | 0 | `js-libraries` was "notApplicable": js-library-detector found no library in this build |
 | Lighthouse 13.6.0, `valid-source-maps` (contrast) | the same with `--only-audits=valid-source-maps` | 13 | **2** | The browser fetched both maps; see the Result |
-| Firecrawl | not run | | | Blocked: the previews are behind Cloudflare Access |
+| Firecrawl (hosted API, the MCP server's backend) | `/v2/scrape` and `/v2/crawl` (`limit: 5`) of preview `pr-1412`, Access service-token headers | not logged by path | 0 queued | The deploy has no maps and serves assets without the Worker; see the Result |
 
 ## What it means for each tool
 
@@ -77,7 +110,8 @@ Requests are the logged lines between one tool's marker and the next.
   or not at all") tokens come from computed styles in `map components`, and dembrandt is left for public pages.
 - **designlang** cannot work inside the guarded browser from its CLI; public pages only.
 - **Lighthouse**: the library audit only.
-- **Firecrawl**: open until a preview it can reach exists.
+- **Firecrawl**: stays, on public pages with `.map` excluded, as the explorer skill says; whether Crawlee replaces it
+  stays open until a run against a target that serves maps and logs every path.
 
 ## Evidence
 
@@ -98,10 +132,18 @@ repository. SHA-256:
 | `run-qURlWt` HAR (capture with dembrandt) | `239d688675ed8890ed0b04272348db968d1e9ea5ad0e0ddca5158d85ea15017f` |
 | `run-qURlWt` manifest | `3e47c21d3dd56b239724869cea58d9222ff8bc12301b2025c12bebfa289d8127` |
 | Both runs' refusals receipt (identical, empty) | `39d8c97dae16774d263f5bc1e0ec153efdab2328de052e473021fa21a24488a6` |
+| `firecrawl-scrape.json` | `14a41062c12ddf0cff5892780c672a33b40ab93fea40b8a1a792b4367b2f46df` |
+| `firecrawl-crawl.json` | `4b49204728fdb1db4a72d0f64310d3f92d26d10a47e1a7fbf3c06c9df4b77edf` |
+| `firecrawl-tail.jsonl`, `wrangler tail` of the preview's Worker | `bb212f6827e9ac789605d85c877179ea6f593fef274be749748b7eb70698ec2d` |
+| `assets-requests-0540-0600.json`, the account's asset-request counts | `dd84290a83204d5705a4feef85e1def9d1189029a064871d37595a94a2f91a41` |
+| `deploy-map-probe.txt` | `92021b63f97dcf373623e8aaea912823b921cd2abec12c1445404ec6ef949031` |
 
 ## Not checked
 
-- Firecrawl, against any deploy.
+- Firecrawl against a target that serves source maps and logs every path; its browser's own requests for static
+  files were not seen.
+- Firecrawl through its MCP server: the hosted API it calls was used directly, since the server's tools take no
+  request headers.
 - A console error thrown from the app's own bundle: the only error raised was from `evaluate_script`, whose stack has
   no bundle frame for DevTools to map. Whether chrome-devtools-mcp maps a bundle's stack trace is open.
 - Lighthouse or chrome-devtools-mcp attached to the guarded browser.
