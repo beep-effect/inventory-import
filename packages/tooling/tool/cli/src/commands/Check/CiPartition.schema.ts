@@ -36,6 +36,8 @@ export const PartitionId = LiteralKit([
   "rest-longest",
   "cli-tests-second",
   "rest-others",
+  "rest-docs",
+  "rest-app",
   "laws-ledgers",
   "laws-scratch",
   "laws-heavy",
@@ -43,6 +45,7 @@ export const PartitionId = LiteralKit([
   "laws-documentation",
   "web",
   "slow-grid",
+  "slow-others",
   "slow-app-first",
   "two-reviewers",
   "prove",
@@ -72,6 +75,8 @@ export declare namespace PartitionId {
     | "rest-longest"
     | "cli-tests-second"
     | "rest-others"
+    | "rest-docs"
+    | "rest-app"
     | "laws-ledgers"
     | "laws-scratch"
     | "laws-heavy"
@@ -79,6 +84,7 @@ export declare namespace PartitionId {
     | "laws-documentation"
     | "web"
     | "slow-grid"
+    | "slow-others"
     | "slow-app-first"
     | "two-reviewers"
     | "prove"

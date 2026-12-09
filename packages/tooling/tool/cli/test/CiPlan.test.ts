@@ -97,6 +97,10 @@ const packages: ReadonlyArray<ProfilePackage> = [
   pkg({ name: "@inventory/access-web", dir: "packages/access/web", scripts: checks, dependencies: [] }),
   pkg({ name: "@inventory/review", dir: "packages/review", scripts: [...checks, "mutants:sample"], dependencies: [] }),
   pkg({ name: "@inventory/model-app", dir: "apps/model", scripts: checks, dependencies: [] }),
+  pkg({ name: "@beep/agent-record", dir: "packages/tooling/tool/agent-record", scripts: checks, dependencies: [] }),
+  pkg({ name: "@inventory/patches", dir: "packages/patches", scripts: checks, dependencies: [] }),
+  pkg({ name: "@inventory/client", dir: "packages/client", scripts: checks, dependencies: [] }),
+  pkg({ name: "@beep/vocabulary", dir: "packages/foundation/modeling/vocabulary", scripts: checks, dependencies: [] }),
   pkg({ name: "@beep/infra", dir: "packages/infra", scripts: checks, dependencies: [] }),
   pkg({
     name: "@inventory/app",
@@ -128,9 +132,9 @@ const events: ReadonlyArray<CiEvent> = ["merge_group", "push"]
 const jobs = MatrixJob.literals
 
 describe("the partition table", () => {
-  it("holds the 17 jobs of the check, each id once", () => {
-    expect(everyId).toHaveLength(17)
-    expect(A.dedupe(everyId)).toHaveLength(17)
+  it("holds the 20 jobs of the check, each id once", () => {
+    expect(everyId).toHaveLength(20)
+    expect(A.dedupe(everyId)).toHaveLength(20)
   })
 
   it("holds each unit of work of the fixture repository once", () => {
@@ -261,7 +265,7 @@ describe("the plan of a run", () => {
     })
     expect(ids(plan)).toEqual(["laws-ledgers", "laws-scratch", "laws-heavy", "laws-root", "laws-documentation"])
     expect(A.every(plan.leftOut, (entry) => LeftOutReason.guards.DocumentsOnly(entry.reason))).toBe(true)
-    expect(A.appendAll(ids(plan), leftIds(plan))).toHaveLength(17)
+    expect(A.appendAll(ids(plan), leftIds(plan))).toHaveLength(20)
   })
 
   it("a pull request changing one package allocates only what that package reaches", () => {
@@ -274,12 +278,15 @@ describe("the plan of a run", () => {
       "rest-longest",
       "cli-tests-second",
       "rest-others",
+      "rest-docs",
+      "rest-app",
       "laws-ledgers",
       "laws-scratch",
       "laws-heavy",
       "laws-root",
       "laws-documentation",
       "slow-grid",
+      "slow-others",
       "slow-app-first"
     ])
     expect(leftIds(plan)).toEqual(["web", "two-reviewers", "prove", "verify", "fold", "mutants", "reason"])
@@ -297,8 +304,8 @@ describe("the plan of a run", () => {
   it("prints one line a partition under a heading, and every partition it allocates in one job's matrix", () => {
     const plan = planFor({ event: "merge_group", change: changeOf(["docs/ci.md"]), table: partitions })
     const lines = planLines({ plan, table: partitions })
-    expect(A.head(lines)).toEqual(O.some("ci plan (merge_group): 17 of 17 partitions allocated"))
-    expect(lines).toHaveLength(18)
+    expect(A.head(lines)).toEqual(O.some("ci plan (merge_group): 20 of 20 partitions allocated"))
+    expect(lines).toHaveLength(21)
     const rows = A.flatMap(jobs, (job) => matrixFor({ plan, table: partitions, job, ceiling: packingCeiling }))
     expect(
       A.sort(
@@ -332,7 +339,18 @@ describe("the jobs of the workflow", () => {
       ["laws", ["laws-ledgers", "laws-scratch", "laws-heavy", "laws-root", "laws-documentation"]],
       [
         "parts",
-        ["rest-longest", "cli-tests-second", "rest-others", "web", "slow-grid", "slow-app-first", "two-reviewers"]
+        [
+          "rest-longest",
+          "cli-tests-second",
+          "rest-others",
+          "rest-docs",
+          "rest-app",
+          "web",
+          "slow-grid",
+          "slow-others",
+          "slow-app-first",
+          "two-reviewers"
+        ]
       ],
       ["model", ["prove", "verify", "fold", "mutants"]],
       ["reason", ["reason"]]
@@ -341,9 +359,12 @@ describe("the jobs of the workflow", () => {
 
   it("packs within a job by weight, heaviest first: at the table's weights no two of a job fit under the ceiling", () => {
     expect(A.map(rowsOf({ plan: all, job: "parts" }), (row) => row.partitions)).toEqual([
+      ["rest-docs"],
       ["slow-grid"],
-      ["rest-others"],
       ["web"],
+      ["slow-others"],
+      ["rest-others"],
+      ["rest-app"],
       ["two-reviewers"],
       ["cli-tests-second"],
       ["rest-longest"],
@@ -364,8 +385,8 @@ describe("the jobs of the workflow", () => {
       ["laws-documentation"]
     ])
     const runners = A.flatMap(jobs, (job) => rowsOf({ plan: all, job: job }))
-    // Seventeen runners for seventeen partitions: a runner a partition.
-    expect(runners).toHaveLength(17)
+    // Twenty runners for twenty partitions: a runner a partition.
+    expect(runners).toHaveLength(20)
   })
 
   it("keeps a lone partition's name, timeout and artifact, and names, adds and joins a packed row's", () => {
@@ -456,7 +477,7 @@ describe("packing by weight", () => {
         partition.id
       ).toEqual([expect.objectContaining({ partitions: [partition.id] })])
     }
-    expect(A.flatMap(bins, (bin) => bin.partitions)).toHaveLength(17)
+    expect(A.flatMap(bins, (bin) => bin.partitions)).toHaveLength(20)
   })
 
   it("packs short work together up to the ceiling, and apart past it", () => {

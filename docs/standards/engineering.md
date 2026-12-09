@@ -116,10 +116,12 @@ My engineering rules are in `CLAUDE.md` and [patterns](../patterns.md). This pag
   wrong. The slow tests give each task two workers: their one long task, the app's slow tests, ran its files one after
   another on one core of four (`goals/ci-speed`, step 15). It is jobs that start at once under that same rule, each
   runner a row of a matrix the plan job publishes: the root laws (`laws`, `bun run beep check laws`, on every change,
-  documents included), every other partition "Check, test and build" waits for (`parts`: the package checks in two
-  halves, `bun run beep check packages`, the CLI's second set of fast tests (`test:second`: its tests are two sets of
+  documents included), every other partition "Check, test and build" waits for (`parts`: the package checks in four
+  parts, `bun run beep check packages` (the CLI with the catalog's domain, the documentation site, the app with the
+  workspaces whose tests take longest after it, and the rest), the CLI's second set of fast tests (`test:second`: its tests are two sets of
   files, named by globs in its `vitest.config.ts`, and `test/TestSets.test.ts` holds each file in exactly one), the
-  catalog's screens, the slow tests with the live one and the data grid,
+  catalog's screens, the slow tests in three (the app's two halves, the second with the live test and the data grid,
+  and every other workspace's),
   and the browser journeys), the model's four (`model`) and the reasoner (`reason`); the jobs the rule on main
   requires wait for them, and each runner keeps turbo's own time for every task with the run (`goals/ci-speed`). The
   laws matrix gives the five documentation ledgers a runner of their own.

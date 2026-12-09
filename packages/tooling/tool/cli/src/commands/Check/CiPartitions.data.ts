@@ -109,6 +109,19 @@ export const packingCeiling = 480
 
 const longest = ["@beep/repo-cli", "@inventory/catalog-domain"]
 const screens = "@inventory/catalog-web"
+const docsSite = "@inventory/docs"
+// The app with the workspaces whose fast tests take longest after it, so the rest of the package checks fits one runner
+// beside them.
+const appAndLongTests = [
+  "@inventory/app",
+  "@beep/agent-record",
+  "@inventory/model-app",
+  "@inventory/patches",
+  "@inventory/review",
+  "@inventory/client",
+  "@beep/vocabulary",
+  "@inventory/catalog-contract"
+]
 const profiled = (job: PartitionReach.Profiled["job"]) => PartitionReach.cases.Profiled.make({ job })
 const all = PackageSelection.cases.All.make({})
 const law = (name: string) => `@beep/repo-cli#${name}:check`
@@ -120,9 +133,12 @@ const namedRootLaws = (names: ReadonlyArray<string>) =>
  * p95 on a pull request in the census of the baseline week, the run's own work without the runner's setup. The CLI's
  * tests are cut in two by their files (its vitest.config.ts). The CLI's two halves and the two reviewers are weighed
  * as each one's own job took on a pull request after that cut, its setup included: their work alone, 224 s and 241 s,
- * let the two share a runner whose job took 497 s, over the ceiling. The root laws' four parts are cut from one job by their turbo times in a forced merge group, where they shared four cores:
- * each weight is its longest task's time there over the run's ratio of its tasks' times to its CPU seconds (about
- * 2.45), which is the part's forced work once it has a runner of its own.
+ * let the two share a runner whose job took 497 s, over the ceiling. The other workspaces' package checks and the
+ * slow tests are cut by workspace from the jobs of a forced merge group, each weight the job it should take there,
+ * its setup included: the tasks' own times in that run, two at a time, and the steps beside them. The root laws' four
+ * parts are cut from one job by their turbo times in a forced merge group, where they shared four cores: each weight
+ * is its longest task's time there over the run's ratio of its tasks' times to its CPU seconds (about 2.45), which is
+ * the part's forced work once it has a runner of its own.
  *
  * @category constants
  */
@@ -160,12 +176,38 @@ export const partitions: ReadonlyArray<Partition> = [
     name: "Check, test and build (all but the two longest)",
     required: "Check",
     work: PartitionWork.cases.Packages.make({
-      selection: PackageSelection.cases.AllBut.make({ packages: [screens, ...longest] }),
-      extras: ["StaticReference", "StartupCpu"]
+      selection: PackageSelection.cases.AllBut.make({ packages: [screens, ...longest, docsSite, ...appAndLongTests] }),
+      extras: []
     }),
     runner: packageChecks("turbo-runs-rest"),
     reach: profiled("rest"),
-    weight: 527,
+    weight: 280,
+    alone: O.none()
+  }),
+  Partition.make({
+    id: "rest-docs",
+    name: "Check, test and build of the documentation site",
+    required: "Check",
+    work: PartitionWork.cases.Packages.make({
+      selection: PackageSelection.cases.Named.make({ packages: [docsSite] }),
+      extras: ["StaticReference"]
+    }),
+    runner: packageChecks("turbo-runs-rest-docs"),
+    reach: profiled("rest"),
+    weight: 530,
+    alone: O.none()
+  }),
+  Partition.make({
+    id: "rest-app",
+    name: "Check, test and build of the app and the longest tests",
+    required: "Check",
+    work: PartitionWork.cases.Packages.make({
+      selection: PackageSelection.cases.Named.make({ packages: appAndLongTests }),
+      extras: ["StartupCpu"]
+    }),
+    runner: packageChecks("turbo-runs-rest-app"),
+    reach: profiled("rest"),
+    weight: 280,
     alone: O.none()
   }),
   Partition.make({
@@ -258,13 +300,28 @@ export const partitions: ReadonlyArray<Partition> = [
     required: "Check",
     work: PartitionWork.cases.Turbo.make({
       tasks: ["test:slow", "test:live"],
-      selection: all,
+      selection: PackageSelection.cases.Named.make({ packages: ["@inventory/app"] }),
       slowShard: O.some(SlowShard.make({ index: 2, count: 2, package: "@inventory/app", task: "test:slow" })),
       extras: ["DataGrid"]
     }),
     runner: slowTests("turbo-runs-slow"),
     reach: profiled("slow"),
-    weight: 904,
+    weight: 365,
+    alone: O.none()
+  }),
+  Partition.make({
+    id: "slow-others",
+    name: "Slow tests of the other workspaces",
+    required: "Check",
+    work: PartitionWork.cases.Turbo.make({
+      tasks: ["test:slow", "test:live"],
+      selection: PackageSelection.cases.AllBut.make({ packages: ["@inventory/app"] }),
+      slowShard: O.none(),
+      extras: []
+    }),
+    runner: slowTests("turbo-runs-slow-others"),
+    reach: profiled("slow"),
+    weight: 290,
     alone: O.none()
   }),
   Partition.make({
