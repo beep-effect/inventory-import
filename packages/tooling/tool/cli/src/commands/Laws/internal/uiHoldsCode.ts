@@ -77,7 +77,6 @@ import { dual } from "effect/Function"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
-import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -89,12 +88,22 @@ import { $I } from "../../../internal/identity.ts"
 import { SpecifierKind, UiHolds } from "../Kinds.schema.ts"
 import { boundBy } from "./atomNamesCode.ts"
 import type { Stopped } from "./budget.ts"
-import { unreadable } from "./budget.ts"
 import { bare } from "./idiomsCode.ts"
 import { linesOf } from "./lines.ts"
 import { nodesOf } from "./shapesCode.ts"
 import type { Node } from "./tryCode.ts"
-import { child, isNode, nameOf, nodes, parsedAs, syntaxNodeTypes } from "./tryCode.ts"
+import {
+  child,
+  declarationOf,
+  dottedProperty,
+  isNode,
+  nameOf,
+  nodes,
+  readParsed,
+  sourceOf,
+  specifierName,
+  syntaxNodeTypes
+} from "./tryCode.ts"
 import { CapitalName, ComponentExport, uiComponentsOf } from "./uiComponentsCode.ts"
 
 /**
@@ -286,27 +295,6 @@ const unwrapped = (node: unknown): unknown => {
 const identifierOf = (node: unknown): string =>
   isNode(node) && node.type === syntaxNodeTypes.Identifier ? nameOf(node) : ""
 
-/** A member's property name, when it is `object.property` written with a dot. */
-const propertyOf = (node: unknown): O.Option<string> =>
-  isNode(node) && node.type === "MemberExpression" && node["computed"] !== true
-    ? O.map(child(node, "property"), nameOf)
-    : O.none()
-
-/** A module specifier's text, or "" when the statement names none. */
-const sourceOf = (statement: Node): string =>
-  O.match(child(statement, "source"), {
-    onNone: () => "",
-    onSome: (source) => (P.isString(source["value"]) ? source["value"] : "")
-  })
-
-/** A name a specifier gives or reads: an identifier's, or a string literal's (`export { a as "b" }`). */
-const specifierName = (node: O.Option<Node>): string =>
-  O.match(node, {
-    onNone: () => "",
-    onSome: (named) =>
-      named.type === syntaxNodeTypes.Literal && P.isString(named["value"]) ? named["value"] : nameOf(named)
-  })
-
 /** The modules whose capitalised members make a schema, and the one maker of a literal list. */
 const schemaModule = "effect/Schema"
 const literalKitModule = "@beep/schema/LiteralKit"
@@ -396,7 +384,7 @@ const isSchema: {
 
 /** A schema word of a namespace the file imports a schema module under: `S.String`. */
 const schemaMember = ({ member, names }: { readonly member: unknown; readonly names: SchemaNames }): boolean =>
-  O.exists(propertyOf(member), isSchemaWord) &&
+  O.exists(dottedProperty(member), isSchemaWord) &&
   isNode(member) &&
   A.contains(names.namespaces, identifierOf(unwrapped(member["object"])))
 
@@ -404,7 +392,7 @@ const schemaMember = ({ member, names }: { readonly member: unknown; readonly na
 const schemaCall = ({ callee, names }: { readonly callee: unknown; readonly names: SchemaNames }): boolean => {
   if (A.contains(names.makers, identifierOf(callee))) return true
   if (schemaMember({ member: callee, names })) return true
-  if (isNode(callee) && O.exists(propertyOf(callee), (word) => A.contains(schemaKeeping, word)))
+  if (isNode(callee) && O.exists(dottedProperty(callee), (word) => A.contains(schemaKeeping, word)))
     return isSchema(callee["object"], names)
   return isNode(callee) && callee.type === "CallExpression" && isSchema(callee, names)
 }
@@ -415,7 +403,8 @@ const isTaggedError = (superClass: unknown): boolean => {
   if (!isNode(value)) return false
   if (value.type === "CallExpression") return isTaggedError(value["callee"])
   return (
-    identifierOf(value) === "TaggedError" || O.exists(propertyOf(value), (word) => Str.startsWith("TaggedError")(word))
+    identifierOf(value) === "TaggedError" ||
+    O.exists(dottedProperty(value), (word) => Str.startsWith("TaggedError")(word))
   )
 }
 
@@ -423,14 +412,14 @@ const isTaggedError = (superClass: unknown): boolean => {
 const makesFunction = (call: Node): boolean => {
   const callee = unwrapped(call["callee"])
   if (A.contains(["dual", "flow"], identifierOf(callee))) return true
-  if (O.exists(propertyOf(callee), (word) => word === "fn" || word === "fnUntraced")) return true
+  if (O.exists(dottedProperty(callee), (word) => word === "fn" || word === "fnUntraced")) return true
   return isNode(callee) && callee.type === "CallExpression" && makesFunction(callee)
 }
 
 /** Whether a call makes a React context: `createContext(…)`, or `React.createContext(…)`. */
 const makesContext = (call: Node): boolean => {
   const callee = unwrapped(call["callee"])
-  return identifierOf(callee) === "createContext" || O.contains(propertyOf(callee), "createContext")
+  return identifierOf(callee) === "createContext" || O.contains(dottedProperty(callee), "createContext")
 }
 
 /** Whether a node draws JSX anywhere in it. */
@@ -565,12 +554,6 @@ const localsOf: {
     onSome: (id) => [{ name: nameOf(id), start: id.start, form: formOfValue(declaration, names), type }]
   })
 })
-
-/** The declaration a top-level statement holds: an export's declaration, or the statement itself. */
-const declarationOf = (statement: Node): O.Option<Node> =>
-  statement.type === "ExportNamedDeclaration" || statement.type === "ExportDefaultDeclaration"
-    ? child(statement, "declaration")
-    : O.some(statement)
 
 const unknownValue: OwnForm = "Value"
 
@@ -854,13 +837,10 @@ export const uiExportsIn = ({
 }: {
   readonly file: string
   readonly source: string
-}): Result.Result<ReadonlyArray<UiExport>, Stopped> => {
-  const deep = unreadable(source)
-  if (P.isNotUndefined(deep)) return Result.fail(deep)
-  const parsed = parsedAs({ file, source })
-  if (O.isSome(parsed.failed)) return Result.fail(parsed.failed.value)
-  return O.match(parsed.program, {
-    onNone: () => Result.succeed(A.empty<UiExport>()),
-    onSome: (program) => Result.succeed(uiExportsOf({ file, program, source }))
-  })
-}
+}): Result.Result<ReadonlyArray<UiExport>, Stopped> =>
+  Result.map(readParsed({ file, source }), (parsed) =>
+    O.match(parsed.program, {
+      onNone: () => A.empty<UiExport>(),
+      onSome: (program) => uiExportsOf({ file, program, source })
+    })
+  )

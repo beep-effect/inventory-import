@@ -11,6 +11,7 @@ import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils"
+import { jsonCollection } from "@beep/schema/Wire"
 
 import { RepositoryName, Sha256, Writer } from "./Common.schema.ts"
 import { SessionKey } from "./Witness.schema.ts"
@@ -215,11 +216,7 @@ export const Claim = ClaimKind.mapMembers(() => Tuple.make(SameRun, PartOf, Spaw
   S.toTaggedUnion("kind"),
   $I.annotate("Claim", { description: "A claim about two witness records" }),
   withStatics((schema) => ({
-    Collection: S.Array(schema).pipe(
-      withStatics((collection) => ({
-        FromJson: S.fromJsonString(collection).pipe(withStatics((codec) => ({ encodeEffect: S.encodeEffect(codec) })))
-      }))
-    )
+    Collection: jsonCollection(schema)
   }))
 )
 export type Claim = typeof Claim.Type

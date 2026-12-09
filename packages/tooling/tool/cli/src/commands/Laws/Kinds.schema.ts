@@ -965,6 +965,24 @@ const families: Readonly<Record<string, Layer>> = {
 }
 
 /**
+ * A workspace's folder from the root, with the family and the layer the `beep` block of its `package.json` names:
+ * what `layerOf` and `uiPackageOf` read.
+ *
+ * @category getters
+ */
+export const declaredPlace = ({
+  dir,
+  beep
+}: {
+  readonly dir: string
+  readonly beep: O.Option<{ readonly family: O.Option<string>; readonly layer: O.Option<string> }>
+}): { readonly dir: string; readonly family: O.Option<string>; readonly layer: O.Option<string> } => ({
+  dir,
+  family: O.flatMap(beep, (block) => block.family),
+  layer: O.flatMap(beep, (block) => block.layer)
+})
+
+/**
  * The layer of a workspace, from its folder and the `beep` block of its `package.json`: an app by its folder, then
  * the layer the package says, then its family's. None for a workspace the registry does not ask (the root, the
  * scratchpad).

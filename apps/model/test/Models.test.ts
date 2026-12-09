@@ -48,7 +48,8 @@ import { Usage } from "@inventory/usage-domain/Usage.model"
 import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
 
 import { UsageHosted, usageLayerOptions } from "../src/Usage.host.ts"
-import { CatalogTwins, PeopleStillIn, saidPerCall } from "./support/binding.ts"
+import { CatalogTwins, PeopleStillIn } from "./support/binding.ts"
+import { saidPerCall } from "./support/throughBinding.ts"
 
 /** Every served Api of the Worker, yielded once in process, each in its own model's context, on what `layer` builds. */
 const servedOn = <E, R>(layer: Layer.Layer<HostedModels, E, R>) =>

@@ -30,6 +30,24 @@ const AmountParts = S.Tuple([
   )
 
 /**
+ * A money text written from a cell's digits: `pattern` reads a plain amount out of the trimmed text, and `money`
+ * writes its whole and fractional digits. Text that is not a plain amount stays as it is.
+ */
+const amountText =
+  ({
+    pattern,
+    money
+  }: {
+    readonly pattern: RegExp
+    readonly money: (digits: { readonly whole: string; readonly fractional: O.Option<string> }) => string
+  }) =>
+  (text: string): string =>
+    O.match(AmountParts.decodeUnknownOption(pattern.exec(Str.trim(text))), {
+      onNone: () => text,
+      onSome: ([, whole, fractional]) => money({ whole, fractional })
+    })
+
+/**
  * A unit cost as money, from its digits and never through a float: at least two decimals, at most the four an item
  * may have. Text that is not a plain amount stays as it is.
  *
@@ -62,19 +80,16 @@ const AmountParts = S.Tuple([
  *
  * @category formatting
  */
-export const costText = (text: string): string => {
-  const parts = AmountParts.decodeUnknownOption(/^(\d+)(?:\.(\d{1,4}))?$/.exec(Str.trim(text)))
-  return O.match(parts, {
-    onNone: () => text,
-    onSome: ([, whole, fractional]) => {
-      const dollars = pipe(whole, Str.replace(/^0+(?=\d)/, ""), Str.replace(/\B(?=(\d{3})+$)/g, ","))
-      return O.match(fractional, {
-        onNone: () => `$${dollars}.00`,
-        onSome: (digits) => `$${dollars}.${Str.padEnd(2, "0")(Str.replace(/0+$/, "")(digits))}`
-      })
-    }
-  })
-}
+export const costText = amountText({
+  pattern: /^(\d+)(?:\.(\d{1,4}))?$/,
+  money: ({ whole, fractional }) => {
+    const dollars = pipe(whole, Str.replace(/^0+(?=\d)/, ""), Str.replace(/\B(?=(\d{3})+$)/g, ","))
+    return O.match(fractional, {
+      onNone: () => `$${dollars}.00`,
+      onSome: (digits) => `$${dollars}.${Str.padEnd(2, "0")(Str.replace(/0+$/, "")(digits))}`
+    })
+  }
+})
 
 /**
  * A whole-number count with thousands separators, as the Items table shows a quantity. Text that is not a plain whole
@@ -122,20 +137,17 @@ export const countText = (text: string): string => {
  *
  * @category formatting
  */
-export const totalText = (text: string): string => {
-  const parts = AmountParts.decodeUnknownOption(/^(\d+)(?:\.(\d+))?$/.exec(Str.trim(text)))
-  return O.match(parts, {
-    onNone: () => text,
-    onSome: ([, whole, fractional]) => {
-      const cents = O.match(fractional, {
-        onNone: () => BigInt(whole) * 100n,
-        onSome: (fractional) => {
-          const decimals = Str.padEnd(3, "0")(fractional)
-          return BigInt(`${whole}${Str.slice(0, 2)(decimals)}`) + (Number(decimals[2]) >= 5 ? 1n : 0n)
-        }
-      })
-      const digits = Str.padStart(3, "0")(cents.toString())
-      return `$${Str.replace(/\B(?=(\d{3})+$)/g, ",")(Str.slice(0, -2)(digits))}.${Str.slice(-2)(digits)}`
-    }
-  })
-}
+export const totalText = amountText({
+  pattern: /^(\d+)(?:\.(\d+))?$/,
+  money: ({ whole, fractional }) => {
+    const cents = O.match(fractional, {
+      onNone: () => BigInt(whole) * 100n,
+      onSome: (fractional) => {
+        const decimals = Str.padEnd(3, "0")(fractional)
+        return BigInt(`${whole}${Str.slice(0, 2)(decimals)}`) + (Number(decimals[2]) >= 5 ? 1n : 0n)
+      }
+    })
+    const digits = Str.padStart(3, "0")(cents.toString())
+    return `$${Str.replace(/\B(?=(\d{3})+$)/g, ",")(Str.slice(0, -2)(digits))}.${Str.slice(-2)(digits)}`
+  }
+})

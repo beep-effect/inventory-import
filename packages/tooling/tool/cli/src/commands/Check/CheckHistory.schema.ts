@@ -563,8 +563,21 @@ export const historyFooter = (input: {
   return `${input.shown} of ${input.total} ${input.total === 1 ? "run" : "runs"} shown, from ${input.file}${archives}; ${unread}.`
 }
 
-/** The middle of some numbers: the mean of the two middle ones for an even count; none for none. */
-const median = (values: ReadonlyArray<number>): O.Option<number> => {
+/**
+ * The middle of some numbers: the mean of the two middle ones for an even count; none for none.
+ *
+ * **Example** (The median of an even count of runs)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { median } from "./CheckHistory.schema.ts"
+ *
+ * O.getOrNull(median([4, 1, 3, 2])) // => 2.5
+ * ```
+ *
+ * @category getters
+ */
+export const median = (values: ReadonlyArray<number>): O.Option<number> => {
   const sorted = A.sort(values, Order.Number)
   const half = Math.floor(sorted.length / 2)
   return A.match(sorted, {

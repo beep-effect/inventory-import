@@ -6,7 +6,7 @@
 
 import * as S from "effect/Schema"
 
-import { withStatics } from "@beep/schema/SchemaUtils"
+import { jsonCollection } from "@beep/schema/Wire"
 
 import { RepositoryName } from "./Common.schema.ts"
 import { CommitId } from "./Outcome.schema.ts"
@@ -34,13 +34,7 @@ export class PullEvidence extends S.Opaque<PullEvidence, { readonly brand: uniqu
 ) {
   static readonly decodeEffect = S.decodeEffect(PullEvidence)
 
-  static readonly Collection = S.Array(PullEvidence).pipe(
-    withStatics((collection) => ({
-      FromJson: S.fromJsonString(collection).pipe(
-        withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec), encodeEffect: S.encodeEffect(codec) }))
-      )
-    }))
-  )
+  static readonly Collection = jsonCollection(PullEvidence)
 }
 
 export declare namespace PullEvidence {

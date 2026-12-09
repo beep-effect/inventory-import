@@ -5,7 +5,6 @@
  * @packageDocumentation
  */
 
-import * as A from "effect/Array"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
@@ -23,6 +22,7 @@ import { closest } from "@beep/browser/Dom"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { DataTableFeatures } from "./components/data-table/data-table-features.ts"
+import { getIsEditableTarget } from "./components/data-table/data-table-utils.ts"
 import { $I } from "./internal/identity.ts"
 import { SearchText } from "./values/SearchText.value.ts"
 
@@ -58,11 +58,6 @@ const commandK = CommandKey.decodeOption("k")
 
 /** How long a typed search waits for the next keystroke before it is asked for, as the column filters wait. */
 const typingPause = Duration.millis(300)
-
-// Whether a key pressed here belongs to a field the person is typing in, where "/" is a character.
-const typingIn = (target: EventTarget | null) =>
-  target instanceof HTMLElement &&
-  (target.isContentEditable || A.contains(["INPUT", "TEXTAREA", "SELECT"], target.tagName))
 
 /** What the person typed, and the search the table held when they typed it. */
 class Typed extends S.Opaque<Typed, { readonly brand: unique symbol }>()(
@@ -266,8 +261,13 @@ export const makeBox: {
       keys: Atom.setIdleTTL(
         Atom.readable((get) => {
           const onKey = (event: KeyboardEvent) => {
+            // In a field the person is typing in, "/" is a character, not the shortcut.
             const slash =
-              event.key === "/" && !event.ctrlKey && !event.metaKey && !event.altKey && !typingIn(event.target)
+              event.key === "/" &&
+              !event.ctrlKey &&
+              !event.metaKey &&
+              !event.altKey &&
+              !getIsEditableTarget(event.target)
             const command =
               Eq.equals(CommandKey.decodeOption(event.key), commandK) &&
               (event.ctrlKey || event.metaKey) &&

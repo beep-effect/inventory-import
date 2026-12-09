@@ -12,6 +12,7 @@ import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
+import { cappedCount } from "@beep/schema/Cap"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
@@ -118,30 +119,6 @@ export declare namespace XlsxSheetChoice {
   export type Encoded = XlsxAllSheets.Encoded | XlsxNamedSheets.Encoded | XlsxFirstSheet.Encoded
 }
 
-const count: {
-  (
-    fallback: number,
-    description: string
-  ): (maximum: number) => S.withDecodingDefaultTypeKey<S.withConstructorDefault<S.Int>, never>
-  (
-    maximum: number,
-    fallback: number,
-    description: string
-  ): S.withDecodingDefaultTypeKey<S.withConstructorDefault<S.Int>, never>
-} = dual(
-  3,
-  (
-    maximum: number,
-    fallback: number,
-    description: string
-  ): S.withDecodingDefaultTypeKey<S.withConstructorDefault<S.Int>, never> =>
-    S.Int.check(S.isBetween({ minimum: 1, maximum })).pipe(
-      S.annotateKey({ description }),
-      S.withConstructorDefault(Effect.succeed(fallback)),
-      S.withDecodingDefaultTypeKey(Effect.succeed(fallback))
-    )
-)
-
 const size: {
   (
     description: string
@@ -178,12 +155,12 @@ export class XlsxLimits extends S.Opaque<XlsxLimits, { readonly brand: unique sy
     maxInputBytes: size(() => ByteSize.mebibytes(3), "Most bytes the file itself may have"),
     maxInflatedBytes: size(() => ByteSize.mebibytes(64), "Most bytes all the file's parts may inflate to"),
     maxPartBytes: size(() => ByteSize.mebibytes(64), "Most bytes one part may inflate to"),
-    maxParts: count(1_000_000, 10_000, "Most parts in the archive"),
-    maxSheets: count(100_000, 1000, "Most sheets in the workbook"),
-    maxSharedStrings: count(100_000_000, 2_000_000, "Most entries in the shared text table"),
-    maxRows: count(MAX_ROW, MAX_ROW, "Most rows read from one sheet"),
-    maxColumns: count(MAX_COLUMN + 1, MAX_COLUMN + 1, "Most columns a cell may be at"),
-    maxCellChars: count(MAX_CELL_CHARS, MAX_CELL_CHARS, "Most characters in one cell")
+    maxParts: cappedCount(1_000_000, 10_000, "Most parts in the archive"),
+    maxSheets: cappedCount(100_000, 1000, "Most sheets in the workbook"),
+    maxSharedStrings: cappedCount(100_000_000, 2_000_000, "Most entries in the shared text table"),
+    maxRows: cappedCount(MAX_ROW, MAX_ROW, "Most rows read from one sheet"),
+    maxColumns: cappedCount(MAX_COLUMN + 1, MAX_COLUMN + 1, "Most columns a cell may be at"),
+    maxCellChars: cappedCount(MAX_CELL_CHARS, MAX_CELL_CHARS, "Most characters in one cell")
   }).pipe($I.annotate("XlsxLimits", { description: "The caps a read holds a file to" }))
 ) {
   /** The starting caps: 3 MiB of file, 64 MiB inflated, a worksheet's own bounds. */

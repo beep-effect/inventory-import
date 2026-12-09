@@ -29,6 +29,7 @@ import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils"
+import { withJsonText } from "@beep/schema/Wire"
 
 import { PositiveIntegerText } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
@@ -1441,17 +1442,7 @@ export const HistoryRun = S.TaggedUnion({
       S.annotateKey({ description: "The run's first line; its process is gone and wrote no last line" })
     )
   }
-}).pipe(
-  $I.annotate("HistoryRun", { description: "A recorded run as history shows it" }),
-  withStatics((schema) => ({
-    FromJson: S.fromJsonString(schema).pipe(
-      withStatics((codec) => ({
-        decodeUnknownEffect: S.decodeUnknownEffect(codec),
-        encodeEffect: S.encodeEffect(codec)
-      }))
-    )
-  }))
-)
+}).pipe($I.annotate("HistoryRun", { description: "A recorded run as history shows it" }), withJsonText)
 
 export type HistoryRun = typeof HistoryRun.Type
 
