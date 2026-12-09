@@ -14,7 +14,6 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { cn } from "cn"
 import { CalendarIcon, ChevronsUpDown, GripVertical, ListFilter, Trash2 } from "lucide-react"
 import * as React from "react"
 
@@ -25,7 +24,6 @@ import type { ConditionOperator, Join } from "@beep/table-schema/Condition"
 import { ConditionKind, NoValueOperator, SeveralValueOperator, TwoValueOperator } from "@beep/table-schema/Condition"
 import { PropertyApiName } from "@beep/table-schema/Identifier"
 
-import { Badge } from "@inventory/ui/components/badge"
 import { Button } from "@inventory/ui/components/button"
 import { Calendar } from "@inventory/ui/components/calendar"
 import { oneTimer } from "@inventory/ui/components/data-table/data-table-state"
@@ -68,6 +66,7 @@ import {
   filterRowListOf
 } from "./DataTableFilterMenu.atoms.ts"
 import { DataTableRangeFilter } from "./DataTableRangeFilter.component.tsx"
+import { MenuCount, MenuHeading, MenuReset } from "./MenuParts.component.tsx"
 import { draftOf, textsFor } from "./FilterMenu.rules.ts"
 import { getIsEditableTarget, getIsRemoveKey } from "./MenuKeys.rules.ts"
 import { joinWords } from "./QueryWords.data.ts"
@@ -77,6 +76,12 @@ import type { RowDraft } from "./values/FilterMenuState.value.ts"
 
 // The pause after the last key before a typed value filters the rows, as today's table waits (`use-data-table.ts`).
 const TYPING_PAUSE_MS = 300
+
+// The menu's title and the line under it, for a menu with filters and for one without.
+const headingWords = {
+  filled: { title: "Filters", description: "Modify filters to refine your rows." },
+  empty: { title: "No filters applied", description: "Add filters to refine your rows." }
+} as const
 
 const FilterSelector = LiteralKit(["Field", "Operator", "Value"])
 type FilterSelector = typeof FilterSelector.Type
@@ -188,7 +193,7 @@ export const DataTableFilterMenu = ({
           <Button variant="outline" ref={setTrigger} onKeyDown={onTriggerKeyDown} disabled={disabled}>
             <ListFilter className="text-muted-foreground" />
             Filter
-            <FilterCount count={filters.length} />
+            <MenuCount count={filters.length} />
           </Button>
         </PopoverTrigger>
         <PopoverContent
@@ -200,7 +205,13 @@ export const DataTableFilterMenu = ({
           align={align}
           collisionPadding={16}
         >
-          <FilterMenuHeading hasFilters={hasFilters} labelId={labelId} descriptionId={descriptionId} />
+          <MenuHeading
+            held={hasFilters}
+            labelId={labelId}
+            descriptionId={descriptionId}
+            filled={headingWords.filled}
+            empty={headingWords.empty}
+          />
           <FilterMenuRows
             filters={filters}
             menuId={id}
@@ -215,7 +226,7 @@ export const DataTableFilterMenu = ({
             <Button ref={addButtonRef} onClick={onAdd}>
               Add filter
             </Button>
-            <ResetFilters hasFilters={hasFilters} onReset={onReset} />
+            <MenuReset held={hasFilters} label="Reset filters" onReset={onReset} />
           </div>
         </PopoverContent>
       </Popover>
@@ -230,43 +241,6 @@ export const DataTableFilterMenu = ({
         </div>
       </SortableOverlay>
     </Sortable>
-  )
-}
-
-// How many filters the menu holds, on its button; nothing while it holds none.
-function FilterCount({ count }: { readonly count: number }) {
-  if (count === 0) return null
-  return (
-    <Badge variant="secondary" size="count">
-      {count}
-    </Badge>
-  )
-}
-
-// The menu's title and the line under it, for a menu with filters and for one without.
-const headingWords = {
-  filled: { title: "Filters", description: "Modify filters to refine your rows." },
-  empty: { title: "No filters applied", description: "Add filters to refine your rows." }
-} as const
-
-interface FilterMenuHeadingProps {
-  readonly hasFilters: boolean
-  readonly labelId: string
-  readonly descriptionId: string
-}
-
-// With filters, the line under the title is read to a screen reader only.
-function FilterMenuHeading({ hasFilters, labelId, descriptionId }: FilterMenuHeadingProps) {
-  const words = hasFilters ? headingWords.filled : headingWords.empty
-  return (
-    <div className="flex flex-col gap-1">
-      <h4 id={labelId} className="leading-none font-medium">
-        {words.title}
-      </h4>
-      <p id={descriptionId} className={cn("text-sm text-muted-foreground", hasFilters && "sr-only")}>
-        {words.description}
-      </p>
-    </div>
   )
 }
 
@@ -315,16 +289,6 @@ function FilterMenuRows({
         ))}
       </div>
     </SortableContent>
-  )
-}
-
-// "Reset filters", shown while the menu holds a filter.
-function ResetFilters({ hasFilters, onReset }: { readonly hasFilters: boolean; readonly onReset: () => void }) {
-  if (!hasFilters) return null
-  return (
-    <Button variant="outline" onClick={onReset}>
-      Reset filters
-    </Button>
   )
 }
 
