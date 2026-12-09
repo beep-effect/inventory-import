@@ -134,6 +134,54 @@ export declare namespace GitHubMint {
   }
 }
 
+const CloudflareId = S.String.check(S.isPattern(/^[0-9a-f]{32}$/))
+
+/**
+ * Public arguments to mint and store one expiring Cloudflare token
+ *
+ * **Details**
+ *
+ * The minting credential is a user token made from Cloudflare's "Create additional tokens" template. The new token
+ * holds only the named permission groups on one account and expires after the given minutes.
+ *
+ * @category models
+ */
+export class CloudflareMint extends S.Opaque<CloudflareMint, { readonly brand: unique symbol }>()(
+  S.Struct({
+    keyRef: S.String.check(S.isPattern(/^op:\/\/[^/\r\n]+\/[^/\r\n]+\/.+$/)).annotateKey({
+      description: "1Password reference for the token-minting credential"
+    }),
+    accountId: CloudflareId.annotateKey({ description: "The one account the new token reaches" }),
+    permissionGroups: S.NonEmptyArray(CloudflareId).annotateKey({
+      description: "IDs of the account permission groups the new token holds"
+    }),
+    minutes: S.Int.check(S.isBetween({ minimum: 5, maximum: 1440 })).annotateKey({
+      description: "Minutes until the new token expires, from 5 to 1440"
+    }),
+    ...PasswordDestination.fields
+  }).pipe(
+    $I.annotate("CloudflareMint", { description: "Public arguments to mint and store one expiring Cloudflare token" })
+  )
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(CloudflareMint)
+}
+
+export declare namespace CloudflareMint {
+  /**
+   * The command-line spelling of the Cloudflare mint arguments.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly keyRef: string
+    readonly accountId: string
+    readonly permissionGroups: readonly [string, ...ReadonlyArray<string>]
+    readonly minutes: number
+    readonly vault: string
+    readonly title: string
+  }
+}
+
 /**
  * Reference and fingerprint of the stored value
  *
