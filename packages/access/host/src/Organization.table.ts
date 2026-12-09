@@ -25,7 +25,8 @@ export const organization = sqliteTable(
     logo: text("logo"),
     createdAt: date("createdAt").notNull(),
     metadata: text("metadata"),
-    defaultLanguage: text("defaultLanguage")
+    defaultLanguage: text("defaultLanguage"),
+    stripeCustomerId: text("stripeCustomerId")
   },
   (t) => [...authChecks({ table: "organization", columns: t }), uniqueIndex("organization_slug_uidx").on(t.slug)]
 )

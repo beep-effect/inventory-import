@@ -13,6 +13,7 @@ import { oauthClientResource } from "./OauthClientResource.table.ts"
 import { oauthConsent } from "./OauthConsent.table.ts"
 import { oauthRefreshToken } from "./OauthRefreshToken.table.ts"
 import { oauthResource } from "./OauthResource.table.ts"
+import { subscription } from "./Subscription.table.ts"
 
 /**
  * Better Auth looks tables up by model name and D1 executes each write without a transaction.
@@ -33,6 +34,7 @@ export const authAdapterOptions = {
     oauthConsent,
     oauthClientAssertion,
     apikey,
+    subscription,
     deviceCode
   },
   transaction: false
