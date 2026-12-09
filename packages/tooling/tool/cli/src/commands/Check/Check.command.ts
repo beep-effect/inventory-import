@@ -29,6 +29,7 @@ import { checkRun } from "./CheckRunner.task.ts"
 import { checkSentence, checkSummary } from "./CheckSummary.task.ts"
 import type { RootRun } from "./CheckTier.schema.ts"
 import { CheckTier, RootRun as RootRunSchema, proofsTasks } from "./CheckTier.schema.ts"
+import { PartitionId } from "./CiPartition.schema.ts"
 
 /**
  * Run a command as a tracked check, retaining its exit status even if its summary cannot be read.
@@ -194,18 +195,30 @@ export const checkLawsCommand = Command.make(
       Flag.withDescription("Select all laws, the documentation ledgers, or the remaining root laws"),
       Flag.withDefault("all")
     ),
+    part: Flag.Literals("part", PartitionId.literals).pipe(
+      Flag.withDescription(
+        "Run only the laws the partition table gives this partition of CI's laws job. Repeat for each partition a packed runner runs"
+      ),
+      Flag.atLeast(1),
+      Flag.optional
+    ),
     args: Argument.String("args").pipe(Argument.withDescription("Turbo's flags, after --"), Argument.variadic())
   },
   (flags) =>
-    checkLaws(flags).pipe(
-      recordedAs(startOf({ subject: RunSubject.cases.Laws.make({ shard: flags.shard }), args: flags.args }))
-    )
+    checkLaws({
+      args: flags.args,
+      shard: flags.shard,
+      parts: O.getOrElse(flags.part, A.empty<PartitionId>)
+    }).pipe(recordedAs(startOf({ subject: RunSubject.cases.Laws.make({ shard: flags.shard }), args: flags.args })))
 ).pipe(
   Command.withShortDescription("Run every law of bun run check through turbo, and no package task"),
   Command.withDescription(
-    "Run every law of bun run check through turbo, and no package task: what CI's `laws` job runs on every change, documents included."
+    "Run every law of bun run check through turbo, and no package task: what CI's `laws` job runs on every change, documents included. With --shard, one half of them; with --part <partition>, repeated, only the laws the partition table gives those partitions, as one runner of CI's laws job runs them."
   ),
-  example({ does: "Every law, as CI's laws job runs them" })
+  examples([
+    { does: "Every law, as CI's laws job runs them" },
+    { words: "--shard root --part laws-ledgers", does: "The three longest root laws, as their runner on CI runs them" }
+  ])
 )
 /**
  * Runs the laws that compare their ledger with main, one after another in this one process over one reading of the

@@ -4,11 +4,13 @@
  *
  * **Details**
  *
- * The law reads the workspaces, never the workflow. A unit of work is one workspace's task among the full tier's
- * (`CheckTier.tierTasks("full")`) that the workspace has a script for, and each half of the root laws. Each is held once: by
+ * The law reads the workspaces and the laws, never the workflow. A unit of work is one workspace's task among the full
+ * tier's (`CheckTier.tierTasks("full")`) that the workspace has a script for, each law of the root half as turbo runs
+ * it (`lawTasks`), and the documentation half of the laws. Each is held once: by
  * one partition whole, or by partitions that run every part of it (`SLOW_SHARD`), each part once. A package added to
  * the repository lands in the partition whose selection takes every other one; a partition that names a workspace
- * the repository does not have, a profile rule that names one, or an id given twice is refused too.
+ * the repository does not have or a law that is not one of its half, a profile rule that names one, or an id given
+ * twice is refused too.
  *
  * @packageDocumentation
  */
@@ -25,20 +27,25 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 import type { RepoError } from "../../Cli.errors.ts"
 import type { Repo } from "../../Repo.service.ts"
 import { err, out } from "../../Report.schema.ts"
+import { isDocLedgerTask } from "../../Turbo.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { workspacePackages } from "../Check/CheckChange.task.ts"
+import { lawTasks } from "../Check/CheckLaws.command.ts"
 import type { ProfilePackage } from "../Check/CheckProfile.schema.ts"
 import { JobRule, jobs } from "../Check/CheckProfile.schema.ts"
 import { CheckTier } from "../Check/CheckTier.schema.ts"
 import type { Partition, PartitionId } from "../Check/CiPartition.schema.ts"
-import { LawsShard, PackageSelection, PartitionReach, PartitionWork } from "../Check/CiPartition.schema.ts"
+import { LawSelection, PackageSelection, PartitionReach, PartitionWork } from "../Check/CiPartition.schema.ts"
 import { partitions } from "../Check/CiPartitions.data.ts"
+import { lawsHeldBy } from "../Check/CiPlan.rules.ts"
 
 const named = (held: ReadonlyArray<string>): string =>
   A.isReadonlyArrayNonEmpty(held) ? A.join(held, ", ") : "no partition"
 
 const unit = S.NonEmptyString.pipe(
-  S.annotateKey({ description: "The unit of work: a workspace's task as `<package>#<task>`, or a half of the laws" })
+  S.annotateKey({
+    description: "The unit of work: a workspace's task or a root law as `<package>#<task>`, or the documentation laws"
+  })
 )
 const partitionList = (description: string) => S.Array(S.String).pipe(S.annotateKey({ description }))
 
@@ -57,7 +64,7 @@ export const CiPartitionsFinding = S.TaggedUnion({
   Twice: { unit, held: partitionList("Every partition that holds it or a part of it") },
   UnknownName: {
     partition: S.String.pipe(S.annotateKey({ description: "The partition that names it" })),
-    name: S.String.pipe(S.annotateKey({ description: "The workspace name no workspace has" }))
+    name: S.String.pipe(S.annotateKey({ description: "The workspace or law name no workspace or law has" }))
   },
   UnknownRule: {
     partition: S.String.pipe(S.annotateKey({ description: "The partition whose rule it is" })),
@@ -86,7 +93,9 @@ export const CiPartitionsFinding = S.TaggedUnion({
       Twice: ({ unit: name, held }) =>
         err(`  ${name} is held more than once, by ${named(held)}. Leave it in one partition`),
       UnknownName: ({ partition, name }) =>
-        err(`  ${partition} names ${name}, which no workspace is. Name the package as its package.json does`),
+        err(
+          `  ${partition} names ${name}, which no workspace or law of its half is. Name a package as its package.json does, a law as turbo runs it`
+        ),
       UnknownRule: ({ partition, why }) => err(`  ${partition}'s profile rule does not exist: ${why}`),
       SameId: ({ partition }) => err(`  ${partition} is the id of more than one partition. Give each its own`)
     })
@@ -276,9 +285,8 @@ interface Holding {
   readonly part: O.Option<{ readonly index: number; readonly count: number }>
 }
 
-/** The words a half of the laws is held under. */
-const lawsUnit = (shard: LawsShard): string =>
-  `laws --shard ${LawsShard.match(shard, { Root: () => "root", Documentation: () => "documentation" })}`
+/** The words the documentation half of the laws is held under. */
+const documentationUnit = "laws --shard documentation"
 
 /** The workspaces a selection takes. */
 const selected =
@@ -306,11 +314,16 @@ const holdingsOfTasks = (input: {
 
 const whole = () => () => O.none<{ readonly index: number; readonly count: number }>()
 
-/** Every unit of work a partition holds, among the workspaces given. */
+/** Every unit of work a partition holds, among the workspaces and the laws given. */
 const holdingsOf =
-  (packages: ReadonlyArray<ProfilePackage>) =>
-  (partition: Partition): ReadonlyArray<Holding> =>
-    PartitionWork.match({
+  (input: {
+    readonly packages: ReadonlyArray<ProfilePackage>
+    readonly laws: ReadonlyArray<string>
+    readonly table: ReadonlyArray<Partition>
+  }) =>
+  (partition: Partition): ReadonlyArray<Holding> => {
+    const { packages, laws, table } = input
+    return PartitionWork.match({
       Packages: ({ selection }) =>
         holdingsOfTasks({
           partition,
@@ -328,9 +341,16 @@ const holdingsOf =
               O.map((shard) => ({ index: shard.index, count: shard.count }))
             )
         }),
-      Laws: ({ shard }) => A.of<Holding>({ unit: lawsUnit(shard), partition: partition.id, part: O.none() }),
+      Laws: ({ shard }) =>
+        shard === "Documentation"
+          ? A.of<Holding>({ unit: documentationUnit, partition: partition.id, part: O.none() })
+          : A.map(
+              lawsHeldBy({ table, laws, partition }),
+              (law): Holding => ({ unit: law, partition: partition.id, part: O.none() })
+            ),
       Journeys: () => A.empty<Holding>()
     })(partition.work)
+  }
 
 /** Whether the parts of a unit are each of one count, each index from 1 to it once. */
 const partsComplete = (parts: ReadonlyArray<{ readonly index: number; readonly count: number }>): boolean =>
@@ -376,12 +396,22 @@ const namesOf = (partition: Partition): ReadonlyArray<string> => {
   })(partition.work)
 }
 
-/** What is wrong with a partition's names and rule, among the workspace names given. */
+/** The laws a partition names, none where it takes the rest of its half or runs no laws. */
+const lawNamesOf = (partition: Partition): ReadonlyArray<string> =>
+  PartitionWork.guards.Laws(partition.work) && LawSelection.guards.Named(partition.work.laws)
+    ? partition.work.laws.laws
+    : A.empty<string>()
+
+/** What is wrong with a partition's names and rule, among the workspace names and the root laws given. */
 const namingFindings =
-  (names: ReadonlyArray<string>) =>
+  (input: { readonly names: ReadonlyArray<string>; readonly rootLaws: ReadonlyArray<string> }) =>
   (partition: Partition): ReadonlyArray<CiPartitionsFinding> => {
+    const { names, rootLaws } = input
     const unknown = A.map(
-      A.filter(namesOf(partition), (name) => !A.contains(names, name)),
+      A.appendAll(
+        A.filter(namesOf(partition), (name) => !A.contains(names, name)),
+        A.filter(lawNamesOf(partition), (name) => !A.contains(rootLaws, name))
+      ),
       (name): CiPartitionsFinding => CiPartitionsFinding.cases.UnknownName.make({ partition: partition.id, name })
     )
     const rule = PartitionReach.match({
@@ -421,10 +451,12 @@ const namingFindings =
  */
 export const partitionFindings = (input: {
   readonly packages: ReadonlyArray<ProfilePackage>
+  readonly laws: ReadonlyArray<string>
   readonly table: ReadonlyArray<Partition>
 }): ReadonlyArray<CiPartitionsFinding> => {
-  const { packages, table } = input
-  const holdings = A.flatMap(table, holdingsOf(packages))
+  const { packages, laws, table } = input
+  const rootLaws = A.filter(laws, (law) => !isDocLedgerTask(law))
+  const holdings = A.flatMap(table, holdingsOf({ packages, laws, table }))
   const units = [
     ...A.flatMap(packages, (pkg) =>
       A.map(
@@ -432,7 +464,8 @@ export const partitionFindings = (input: {
         (task) => `${pkg.name}#${task}`
       )
     ),
-    ...A.map(LawsShard.literals, lawsUnit)
+    ...rootLaws,
+    documentationUnit
   ]
   const coverage = A.flatMap(units, (name) =>
     O.toArray(verdict({ unit: name, holdings: A.filter(holdings, (holding) => holding.unit === name) }))
@@ -444,7 +477,7 @@ export const partitionFindings = (input: {
     ),
     (partition): CiPartitionsFinding => CiPartitionsFinding.cases.SameId.make({ partition })
   )
-  const naming = A.flatMap(table, namingFindings(A.map(packages, (pkg) => pkg.name)))
+  const naming = A.flatMap(table, namingFindings({ names: A.map(packages, (pkg) => pkg.name), rootLaws }))
   const wrong = [...sameIds, ...naming, ...coverage]
   return A.isReadonlyArrayNonEmpty(wrong)
     ? A.prepend<CiPartitionsFinding, CiPartitionsFinding>(wrong, CiPartitionsFinding.cases.Refused.make({}))
@@ -462,5 +495,6 @@ export const ciPartitions = Effect.fn("CiPartitions.ciPartitions")(function* ():
   Repo
 > {
   const packages = yield* workspacePackages()
-  return partitionFindings({ packages, table: partitions })
+  const laws = yield* lawTasks()
+  return partitionFindings({ packages, laws, table: partitions })
 })

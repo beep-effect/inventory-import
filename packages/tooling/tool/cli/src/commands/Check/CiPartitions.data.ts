@@ -10,6 +10,7 @@
 import * as O from "effect/Option"
 
 import {
+  LawSelection,
   PackageSelection,
   Partition,
   PartitionReach,
@@ -68,11 +69,12 @@ const modelPart = ({
 
 /**
  * The root laws' runner: the laws' own width, one test worker, and the workflow runs the ledgers' base is read from.
- * Thirty minutes: a merge group forces, so the root laws run uncached in every group, about fourteen minutes.
+ * Fifteen minutes: a merge group forces, so every law runs uncached in a group, and the longest part of the root laws
+ * takes about seven minutes of work there once each part has a runner of its own; fifteen is twice that.
  */
 const laws = ({ concurrency, times }: { readonly concurrency: number; readonly times: string }) =>
   RunnerSettings.make({
-    timeoutMinutes: 30,
+    timeoutMinutes: 15,
     concurrency: O.some(concurrency),
     vitestWorkers: O.some(1),
     forced: true,
@@ -109,10 +111,16 @@ const longest = ["@beep/repo-cli", "@inventory/catalog-domain"]
 const screens = "@inventory/catalog-web"
 const profiled = (job: PartitionReach.Profiled["job"]) => PartitionReach.cases.Profiled.make({ job })
 const all = PackageSelection.cases.All.make({})
+const law = (name: string) => `@beep/repo-cli#${name}:check`
+const namedRootLaws = (names: ReadonlyArray<string>) =>
+  PartitionWork.cases.Laws.make({ shard: "Root", laws: LawSelection.cases.Named.make({ laws: names }) })
 
 /**
  * Every partition of CI's check, in the order the workflow lists its jobs. Each weight is the job's work in seconds at
- * p95 on a pull request in the census of the baseline week, the run's own work without the runner's setup.
+ * p95 on a pull request in the census of the baseline week, the run's own work without the runner's setup. The root
+ * laws' four parts are cut from one job by their turbo times in a forced merge group, where they shared four cores:
+ * each weight is its longest task's time there over the run's ratio of its tasks' times to its CPU seconds (about
+ * 2.45), which is the part's forced work once it has a runner of its own.
  *
  * @category constants
  */
@@ -144,20 +152,69 @@ export const partitions: ReadonlyArray<Partition> = [
     alone: O.none()
   }),
   Partition.make({
+    id: "laws-ledgers",
+    name: "The root laws, the three longest",
+    required: "Check",
+    work: namedRootLaws([law("promises"), law("ledger-laws"), law("dual")]),
+    runner: laws({ concurrency: 10, times: "turbo-runs-laws-ledgers" }),
+    reach: PartitionReach.cases.Every.make({}),
+    weight: 405,
+    alone: O.none()
+  }),
+  Partition.make({
+    id: "laws-scratch",
+    name: "The root laws, the scratchpad's tests",
+    required: "Check",
+    work: namedRootLaws([
+      law("scratch-tests"),
+      law("scratch"),
+      law("scratch-lint"),
+      law("tags"),
+      "@beep/repo-cli#patches:prove",
+      law("identity"),
+      law("ontology-terms")
+    ]),
+    runner: laws({ concurrency: 10, times: "turbo-runs-laws-scratch" }),
+    reach: PartitionReach.cases.Every.make({}),
+    weight: 425,
+    alone: O.none()
+  }),
+  Partition.make({
+    id: "laws-heavy",
+    name: "The root laws, the configs and the schemas",
+    required: "Check",
+    work: namedRootLaws([
+      law("configs"),
+      law("schema-operations"),
+      law("logging-privacy"),
+      law("fn-return"),
+      law("model-inputs"),
+      law("schema-types"),
+      law("collections"),
+      law("imports"),
+      law("deprecated"),
+      law("literal-case")
+    ]),
+    runner: laws({ concurrency: 10, times: "turbo-runs-laws-heavy" }),
+    reach: PartitionReach.cases.Every.make({}),
+    weight: 320,
+    alone: O.none()
+  }),
+  Partition.make({
     id: "laws-root",
     name: "The root laws",
     required: "Check",
-    work: PartitionWork.cases.Laws.make({ shard: "Root" }),
+    work: PartitionWork.cases.Laws.make({ shard: "Root", laws: LawSelection.cases.Rest.make({}) }),
     runner: laws({ concurrency: 10, times: "turbo-runs-laws" }),
     reach: PartitionReach.cases.Every.make({}),
-    weight: 579,
+    weight: 290,
     alone: O.none()
   }),
   Partition.make({
     id: "laws-documentation",
     name: "The documentation laws",
     required: "Check",
-    work: PartitionWork.cases.Laws.make({ shard: "Documentation" }),
+    work: PartitionWork.cases.Laws.make({ shard: "Documentation", laws: LawSelection.cases.Rest.make({}) }),
     runner: laws({ concurrency: 2, times: "turbo-runs-documentation" }),
     reach: PartitionReach.cases.Every.make({}),
     weight: 459,

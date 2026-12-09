@@ -162,10 +162,12 @@
       "outputs": []
     },
     // Every package task CI runs is held once by the partition table (`beep laws ci-partitions`). It reads the
-    // workspaces' manifests and the CLI's own source, and no git, so its result is replayed while these hold.
+    // workspaces' manifests, the laws the two turbo.json files declare (turbo adds this package's own) and the CLI's
+    // own source, and no git, so its result is replayed while these hold.
     "ci-partitions:check": {
       "dependsOn": ["transit"],
       "inputs": [
+        "$TURBO_ROOT$/turbo.json",
         "$TURBO_ROOT$/package.json",
         "$TURBO_ROOT$/apps/**/package.json",
         "$TURBO_ROOT$/packages/**/package.json",
