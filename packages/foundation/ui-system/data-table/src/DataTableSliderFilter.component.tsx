@@ -7,6 +7,7 @@
  */
 
 import { useAtom } from "@effect/atom-react"
+import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
@@ -42,6 +43,16 @@ import { KeptBounds } from "./values/KeptBounds.value.ts"
 
 // The slider's two ends, as it hands them over.
 const readSliderEnds = S.decodeUnknownOption(S.Tuple([S.Finite, S.Finite]))
+
+// A box is marked unreadable once the delay has passed, and only while it holds typed text.
+const invalidMark = (showInvalid: boolean, box: RangeBoxText): true | undefined =>
+  (showInvalid && RangeBoxText.guards.Typed(box)) || undefined
+
+// Whether no typed end is a number the column does not hold; an end left empty is readable.
+const readableEnds =
+  (readable: (value: number) => boolean) =>
+  (ends: readonly [O.Option<number>, O.Option<number>]): boolean =>
+    !A.some(ends, O.exists((bound) => !readable(bound)))
 
 /**
  * What {@link DataTableSliderFilter} takes.
@@ -124,7 +135,7 @@ export const DataTableSliderFilter = ({
     // An addition to today's: a number that is not one of the column's values is unreadable too.
     const nextBounds = O.filter(
       getValidRangeFilterBounds(inputValuesOf(typeInto({ index, text })), { bounds: [min, max] }),
-      ([from, to]) => !O.exists(from, (bound) => !readable(bound)) && !O.exists(to, (bound) => !readable(bound))
+      readableEnds(readable)
     )
     O.match(nextBounds, { onNone: () => undefined, onSome: setRangeFilter })
     onInvalidChange(O.isNone(nextBounds))
@@ -166,17 +177,18 @@ export const DataTableSliderFilter = ({
     <Popover onOpenChange={onOpenChange}>
       <PopoverTrigger asChild>
         <Button variant="outline" className="max-w-full shrink" disabled={hasNoValues && O.isNone(value)}>
-          {O.isSome(value) ? (
-            <span
-              aria-hidden="true"
-              className="rounded-sm opacity-70 transition-opacity hover:opacity-100"
-              onClick={onReset}
-            >
-              <XCircle />
-            </span>
-          ) : (
-            <PlusCircle />
-          )}
+          {O.match(value, {
+            onNone: () => <PlusCircle />,
+            onSome: () => (
+              <span
+                aria-hidden="true"
+                className="rounded-sm opacity-70 transition-opacity hover:opacity-100"
+                onClick={onReset}
+              >
+                <XCircle />
+              </span>
+            )
+          })}
           <bdi className="truncate">{title}</bdi>
           {O.match(value, {
             onNone: () => null,
@@ -214,7 +226,7 @@ export const DataTableSliderFilter = ({
                 type="number"
                 aria-valuemin={min}
                 aria-valuemax={max}
-                aria-invalid={(draft.showInvalid && RangeBoxText.guards.Typed(draft.start)) || undefined}
+                aria-invalid={invalidMark(draft.showInvalid, draft.start)}
                 inputMode="numeric"
                 pattern="[0-9]*"
                 placeholder={min.toString()}
@@ -234,7 +246,7 @@ export const DataTableSliderFilter = ({
                 type="number"
                 aria-valuemin={min}
                 aria-valuemax={max}
-                aria-invalid={(draft.showInvalid && RangeBoxText.guards.Typed(draft.end)) || undefined}
+                aria-invalid={invalidMark(draft.showInvalid, draft.end)}
                 inputMode="numeric"
                 pattern="[0-9]*"
                 placeholder={max.toString()}
