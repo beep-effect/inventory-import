@@ -128,6 +128,17 @@ describe("component rules", () => {
     expect(deniedRoute("/", target)).toEqual(O.none())
   })
 
+  it("compares the path the browser opens, not the route as written", () => {
+    const kept = O.some("The target keeps /settings/ off film")
+    expect(deniedRoute("/settings?tab=people", target)).toEqual(kept)
+    expect(deniedRoute("/settings#people", target)).toEqual(kept)
+    expect(deniedRoute("/./settings", target)).toEqual(kept)
+    expect(deniedRoute("/items/../settings/people", target)).toEqual(kept)
+    expect(deniedRoute("/%73ettings", target)).toEqual(kept)
+    expect(deniedRoute("/items?next=/settings", target)).toEqual(O.none())
+    expect(deniedRoute("/settingsx?tab=people", target)).toEqual(O.none())
+  })
+
   it("counts what the fibers gave", () => {
     const reading = readFibers([
       element({ index: 0, fiber: "BZ" }),

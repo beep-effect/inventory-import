@@ -352,6 +352,15 @@ export const hoverUnseen: {
     hover.shot.sha256 === rest.shot.sha256 && !sameStyles(hover.styles, rest.styles)
 )
 
+// The paths the browser opens for a route, as `visit` resolves it against the landing origin (whose path is `/`): the
+// query, the fragment and dot segments dropped, and the path once more with its escapes decoded. A route that is no
+// URL is compared as written; `visit` refuses it.
+const openedPaths = (route: string): ReadonlyArray<string> =>
+  O.match(O.liftThrowable(() => new URL(route, "http://route.invalid").pathname)(), {
+    onNone: () => [route],
+    onSome: (path) => A.dedupe([path, ...A.fromOption(O.liftThrowable(() => decodeURIComponent(path))())])
+  })
+
 /**
  * The reason a route is kept off film, when the target's capture deny list or deny paths name it
  *
@@ -391,12 +400,13 @@ export const deniedRoute: {
    * ```
    */
   (route: string, target: Pick<Target, "denyPaths" | "capture">): O.Option<string>
-} = dual(2, (route: string, target: Pick<Target, "denyPaths" | "capture">): O.Option<string> =>
-  O.map(
+} = dual(2, (route: string, target: Pick<Target, "denyPaths" | "capture">): O.Option<string> => {
+  const opened = openedPaths(route)
+  return O.map(
     A.findFirst([...target.denyPaths, ...target.capture.denyRoutes], (denied) => {
       const root = Str.replace(/\/+$/, "")(denied)
-      return Str.isEmpty(root) || route === root || Str.startsWith(root + "/")(route)
+      return Str.isEmpty(root) || A.some(opened, (path) => path === root || Str.startsWith(root + "/")(path))
     }),
     (denied) => `The target keeps ${denied} off film`
   )
-)
+})
