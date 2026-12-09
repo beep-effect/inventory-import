@@ -194,6 +194,31 @@ const writeRefusals = Effect.fnUntraced(function* (input: {
   yield* fs.writeFileString(paths.join(input.directory, "refusals.json"), report, { flag: "wx", mode: 0o600 })
 })
 
+// The target's session settings, once its landing is eligible for recording and its start and landing pass the policy.
+const sessionSettings = Effect.fn("Map.sessionSettings")(function* (
+  target: Target
+): Effect.fn.Return<NonNullable<Target["capture"]["session"]>, string> {
+  const session = target.capture.session
+  if (session === undefined) return yield* Effect.fail("Configure the target's capture.session landing check.")
+  const filter = harUrlFilter(target)
+  if (O.isNone(filter) || !filter.value.test(session.landingUrl))
+    return yield* Effect.fail("The signed-in landing URL must be eligible for recording.")
+  // The sign-in may start on a sign-in host; the landing is always on the target's own hosts.
+  for (const [url, signingIn] of [
+    [session.startUrl, true],
+    [session.landingUrl, false]
+  ] as const) {
+    const decision = guard({
+      target,
+      records: RecordList.make({ target: target.id, entries: [] }),
+      req: GuardRequest.make({ url, method: "GET", headers: {}, apiRequestsLastMinute: 0, socket: false, signingIn })
+    })
+    if (!Decision.guards.Pass(decision))
+      return yield* Effect.fail("A configured session URL is outside the target policy.")
+  }
+  return session
+})
+
 /** Orchestrate the authenticated capture lifecycle using the supplied offline-installed request policy.
  * @category programs
  */
@@ -215,24 +240,7 @@ export const captureSession = Effect.fn("Map.captureSession")(function* <E, R>(i
   FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner | R
 > {
   const { target, targetDirectory } = input
-  const session = target.capture.session
-  if (session === undefined) return yield* Effect.fail("Configure the target's capture.session landing check.")
-  const filter = harUrlFilter(target)
-  if (O.isNone(filter) || !filter.value.test(session.landingUrl))
-    return yield* Effect.fail("The signed-in landing URL must be eligible for recording.")
-  // The sign-in may start on a sign-in host; the landing is always on the target's own hosts.
-  for (const [url, signingIn] of [
-    [session.startUrl, true],
-    [session.landingUrl, false]
-  ] as const) {
-    const decision = guard({
-      target,
-      records: RecordList.make({ target: target.id, entries: [] }),
-      req: GuardRequest.make({ url, method: "GET", headers: {}, apiRequestsLastMinute: 0, socket: false, signingIn })
-    })
-    if (!Decision.guards.Pass(decision))
-      return yield* Effect.fail("A configured session URL is outside the target policy.")
-  }
+  const session = yield* sessionSettings(target)
   const schema =
     session.schemaFile === undefined
       ? undefined

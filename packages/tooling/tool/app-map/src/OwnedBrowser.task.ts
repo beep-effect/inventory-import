@@ -63,7 +63,7 @@ export const resumeProfile = Effect.fn("Map.resumeProfile")(function* (input: {
   yield* Effect.forEach(
     ["SingletonLock", "SingletonSocket", "SingletonCookie", "DevToolsActivePort"],
     (name) => fs.remove(paths.join(copy, name), { force: true }),
-    { discard: true }
+    { concurrency: 1, discard: true }
   )
 })
 

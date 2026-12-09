@@ -560,7 +560,7 @@ describe("request policy", () => {
             landingUrl: "https://fixture.test/home",
             signedInSelector: "main",
             landingSurface: "Fixture home",
-            signInHosts: ["auth.fixture.test"],
+            signInHosts: ["auth.fixture.test", "login.fixture.test"],
             identityHosts: ["accounts.idp.test"]
           }
         }
@@ -568,6 +568,7 @@ describe("request policy", () => {
     expect(withQuiet("errors.tracker.test")).toBe(true)
     expect(withQuiet("fixture.test")).toBe(false)
     expect(withQuiet("auth.fixture.test")).toBe(false)
+    expect(withQuiet("login.fixture.test")).toBe(false)
     expect(withQuiet("accounts.idp.test")).toBe(false)
     // A sign-in host that is not a target host carries sign-in calls only.
     expect(

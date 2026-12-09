@@ -154,9 +154,10 @@ layer(NodeServices.layer)("sign-in hosts", (it) => {
         stop: () => undefined
       })
       // The refused attempt has a page of its own: its error page may still be loading and would interrupt a later visit.
+      // Outside sign-in a read follows a redirect only to one of the target's hosts: one off the target is refused.
       const refusedPage = yield* Effect.promise(() => context.newPage())
       const early = yield* Effect.tryPromise({
-        try: () => refusedPage.goto(app + "/start"),
+        try: () => refusedPage.goto(app + "/away"),
         catch: () => "refused"
       }).pipe(
         Effect.as("opened"),

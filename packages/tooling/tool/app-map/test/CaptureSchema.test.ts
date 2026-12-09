@@ -11,6 +11,7 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
+import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 
 import * as G from "graphql"
@@ -19,6 +20,7 @@ import { readCaptureSchema } from "../src/CaptureSchema.task.ts"
 
 const emptyEnum = "type Query { logo: Logo, name: String }\nenum Logo"
 const emptyObject = "type Query { name: String }\ntype Empty"
+const encodeJson = S.encodeEffect(S.fromJsonString(S.Unknown))
 
 layer(NodeServices.layer)("saved capture schemas", (it) => {
   it.effect(
@@ -38,7 +40,9 @@ layer(NodeServices.layer)("saved capture schemas", (it) => {
       expect(name).toHaveLength(0)
       const unknown = G.validate(schema, G.parse("{ missing }"))
       expect(unknown).toHaveLength(1)
-      const failure = yield* Effect.flip(readCaptureSchema({ directory, file: "object.graphql" }))
+      const failure = yield* Effect.flip(
+        readCaptureSchema({ directory, file: "object.graphql" }).pipe(Effect.as("read"))
+      )
       expect(failure).toBe("The saved GraphQL schema is invalid. Capture cannot authorize GraphQL operations with it.")
     })
   )
@@ -55,7 +59,8 @@ layer(NodeServices.layer)("saved capture schemas", (it) => {
       const directory = yield* fs.makeTempDirectoryScoped()
       const answer = G.introspectionFromSchema(G.buildSchema("type Query { name: String, size: Int }"))
       const bare = { __schema: { ...answer.__schema, directives: [] } }
-      yield* fs.writeFileString(paths.join(directory, "bare.json"), JSON.stringify({ data: bare }))
+      const text = yield* encodeJson({ data: bare }).pipe(Effect.orDie)
+      yield* fs.writeFileString(paths.join(directory, "bare.json"), text)
       const schema = yield* readCaptureSchema({ directory, file: "bare.json" })
       const kept = G.validate(schema, G.parse("query ($all: Boolean!) { name size @include(if: $all) }"))
       expect(kept).toHaveLength(0)

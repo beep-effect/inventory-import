@@ -110,6 +110,22 @@ const unreadField = (envelope: unknown): O.Option<string> => {
   )
 }
 
+// An envelope the guard cannot read is refused, naming the first field it does not read when it can.
+const envelopeRefusal = (envelope: unknown): Decision =>
+  O.match(unreadField(envelope), {
+    onNone: () => invalid(refused.envelope),
+    onSome: (key) => refuse(refused.envelope + ": " + key)
+  })
+
+// A query sent beside a persisted hash must be the query that hash names.
+const matchesPersistedHash = ({
+  query,
+  persisted
+}: {
+  readonly query: string
+  readonly persisted: { readonly sha256Hash: string } | undefined
+}): boolean => persisted === undefined || bytesToHex(sha256(utf8ToBytes(query))) === persisted.sha256Hash
+
 const safeDocument = (doc: G.DocumentNode): boolean => {
   let safe = true
   G.visit(doc, {
@@ -208,18 +224,19 @@ const decideOperation = (input: Parameters<typeof mutation>[0]): Decision => {
 
 const inspect = ({ ctx, envelope }: { readonly ctx: Context; readonly envelope: unknown }): Decision => {
   const decoded = GraphqlEnvelope.decodeUnknownOption(envelope, { onExcessProperty: "error" })
-  if (O.isNone(decoded))
-    return O.match(unreadField(envelope), {
-      onNone: () => invalid(refused.envelope),
-      onSome: (key) => refuse(refused.envelope + ": " + key)
-    })
+  if (O.isNone(decoded)) return envelopeRefusal(envelope)
   const { query, operationName, variables, extensions } = decoded.value
   const persisted = extensions?.persistedQuery
   if (query === undefined)
     return persisted === undefined ? invalid(refused.noQuery) : Decision.cases.PersistedQueryNotFound.make({})
-  if (persisted !== undefined && bytesToHex(sha256(utf8ToBytes(query))) !== persisted.sha256Hash)
-    return invalid(refused.persistedHash)
+  if (!matchesPersistedHash({ query, persisted })) return invalid(refused.persistedHash)
   return judgeDocument({ ctx, query, name: operationName, vars: variables ?? {} })
+}
+
+// Every member passed: what the saved schema could not check in any of them is said once, at most three messages.
+const passed = (decisions: ReadonlyArray<Decision>): Decision => {
+  const unchecked = A.flatMap(decisions, (d) => (Decision.guards.Pass(d) ? (d.unchecked ?? []) : []))
+  return A.isReadonlyArrayNonEmpty(unchecked) ? Decision.cases.Pass.make({ unchecked: A.take(unchecked, 3) }) : pass
 }
 
 /**
@@ -236,7 +253,7 @@ export const judgeGraphql = ({ ctx, envelope }: { readonly ctx: Context; readonl
       return O.getOrElse(A.findFirst(decisions, Decision.guards.Refuse), () =>
         O.getOrElse(
           A.findFirst(decisions, (d) => !Decision.guards.Pass(d)),
-          () => pass
+          () => passed(decisions)
         )
       )
     }),

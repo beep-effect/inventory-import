@@ -35,8 +35,10 @@ layer(NodeServices.layer)("a resumed profile", (it) => {
       yield* resumeProfile({ run: "run-Earlier1", directory })
       const copied = yield* fs.readFileString(paths.join(directory, "profile", "Default", "Cookies"))
       expect(copied).toBe("cookies")
-      const left = yield* Effect.forEach(["SingletonLock", "DevToolsActivePort"], (name) =>
-        fs.exists(paths.join(directory, "profile", name))
+      const left = yield* Effect.forEach(
+        ["SingletonLock", "DevToolsActivePort"],
+        (name) => fs.exists(paths.join(directory, "profile", name)),
+        { concurrency: 1 }
       )
       expect(left).toEqual([false, false])
     }, Effect.scoped)
@@ -46,7 +48,7 @@ layer(NodeServices.layer)("a resumed profile", (it) => {
     "refuses a name that is not a run folder, and a run that left no profile",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      PlatformError.PlatformError,
+      string | PlatformError.PlatformError,
       FileSystem.FileSystem | Path.Path | Scope.Scope
     > {
       const fs = yield* FileSystem.FileSystem
@@ -54,9 +56,9 @@ layer(NodeServices.layer)("a resumed profile", (it) => {
       const raw = yield* fs.makeTempDirectoryScoped()
       const directory = paths.join(raw, "run-Later2")
       yield* fs.makeDirectory(directory)
-      const outside = yield* Effect.flip(resumeProfile({ run: "../elsewhere", directory }))
+      const outside = yield* Effect.flip(resumeProfile({ run: "../elsewhere", directory }).pipe(Effect.as("resumed")))
       expect(outside).toBe("Name an earlier run of this target by its folder, such as run-AbC123.")
-      const missing = yield* Effect.flip(resumeProfile({ run: "run-Missing3", directory }))
+      const missing = yield* Effect.flip(resumeProfile({ run: "run-Missing3", directory }).pipe(Effect.as("resumed")))
       expect(missing).toBe("That run left no browser profile to resume.")
     }, Effect.scoped)
   )

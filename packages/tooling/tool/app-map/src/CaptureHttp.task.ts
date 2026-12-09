@@ -328,44 +328,31 @@ const plainTransport = (url: URL) =>
   Str.isEmpty(url.username) &&
   Str.isEmpty(url.password) &&
   (url.protocol === "https:" || (url.protocol === "http:" && loopback(url)))
+// While the person signs in, a redirect may move the browser to a sign-in or identity host or one of the target's hosts.
 const signInDestination = ({ target, to }: { readonly target: Target; readonly to: URL }) =>
   A.contains(target.hosts, to.host) ||
   A.contains(target.capture.session?.signInHosts ?? [], to.host) ||
   A.contains(target.capture.session?.identityHosts ?? [], to.host)
 
-// While the person signs in, a redirect may move the browser to a sign-in or identity host or one of the target's hosts.
-const signInRedirect = ({
-  target,
-  from,
-  response
-}: {
-  readonly target: Target
-  readonly from: string
-  readonly response: APIResponse
-}): boolean => {
-  const location = response.headers()["location"]
-  const to = location === undefined ? null : URL.parse(location, from)
-  return to !== null && plainTransport(to) && signInDestination({ target, to })
-}
-
 // After sign-in, a read is redirected only to one of the target's hosts or its sign-in host; the browser's next request
 // is judged by the guard like any other.
-const readRedirect = ({
+const readDestination = ({ target, to }: { readonly target: Target; readonly to: URL }) =>
+  A.contains(target.hosts, to.host) || A.contains(target.capture.session?.signInHosts ?? [], to.host)
+
+const redirectsTo = ({
   target,
   from,
-  response
+  response,
+  destination
 }: {
   readonly target: Target
   readonly from: string
   readonly response: APIResponse
+  readonly destination: (input: { readonly target: Target; readonly to: URL }) => boolean
 }): boolean => {
   const location = response.headers()["location"]
   const to = location === undefined ? null : URL.parse(location, from)
-  return (
-    to !== null &&
-    plainTransport(to) &&
-    (A.contains(target.hosts, to.host) || A.contains(target.capture.session?.signInHosts ?? [], to.host))
-  )
+  return to !== null && plainTransport(to) && destination({ target, to })
 }
 
 const followsRedirect = (input: {
@@ -375,7 +362,9 @@ const followsRedirect = (input: {
   readonly signingIn: boolean
 }): boolean => {
   const at = { target: input.target, from: input.req.url, response: input.response }
-  return input.signingIn ? signInRedirect(at) : A.contains(redirectedReads, input.req.method) && readRedirect(at)
+  return input.signingIn
+    ? redirectsTo({ ...at, destination: signInDestination })
+    : A.contains(redirectedReads, input.req.method) && redirectsTo({ ...at, destination: readDestination })
 }
 
 // A call the guard passed as a stream of JSON lines may be answered by one; any other stream is refused.
@@ -387,6 +376,16 @@ const streaming = (headers: Record<string, string>) =>
   /^(?:text\/event-stream|multipart\/|application\/(?:json-seq|x-ndjson|stream\+json))/i.test(
     headers["content-type"] ?? ""
   )
+
+// A redirect the guard does not follow, or a stream that is not the JSON lines the call asked for, is withheld.
+const unsupportedReply = (input: {
+  readonly target: Target
+  readonly req: GuardRequest
+  readonly response: APIResponse
+  readonly signingIn: boolean
+}): boolean =>
+  (redirect(input.response.status()) && !followsRedirect(input)) ||
+  (streaming(input.response.headers()) && !ndjsonReply({ req: input.req, headers: input.response.headers() }))
 
 // A transport started before `released` is aborted, and none starts after it: a request the browser held is never
 // carried to its server once the handler may release nothing more.
@@ -701,8 +700,7 @@ export const installCaptureHttp = Effect.fn("Map.installCaptureHttp")(function* 
         req,
         released: owner.released,
         use: (response) =>
-          (redirect(response.status()) && !followsRedirect({ target, req, response, signingIn })) ||
-          (streaming(response.headers()) && !ndjsonReply({ req, headers: response.headers() }))
+          unsupportedReply({ target, req, response, signingIn })
             ? withheld("Unsupported HTTP response routing or stream")
             : replyBytes(response).pipe(
                 Effect.flatMap((body) => fulfill({ request, reply: browserReply({ response, body }) }))
@@ -739,7 +737,9 @@ export const installCaptureHttp = Effect.fn("Map.installCaptureHttp")(function* 
             if (halted()) return
             // Which request, and the first failure's words: its query, headers and body are never said.
             const at = URL.parse(request.url)
-            const why = A.head(Cause.prettyErrors(cause)).pipe(
+            const why = cause.pipe(
+              Cause.prettyErrors,
+              A.head,
               O.map((error) => error.message),
               O.getOrElse(() => "no reason given")
             )

@@ -30,7 +30,8 @@ import { $I } from "./internal/identity.ts"
 export const Decision = S.TaggedUnion({
   Pass: {
     unchecked: S.optionalKey(
-      S.Array(S.String).pipe(
+      S.String.pipe(
+        S.Array,
         S.annotateKey({ description: "What the saved schema could not check in a read that passed on its shape alone" })
       )
     )
