@@ -37,7 +37,9 @@ import {
   packageFilters,
   planFor,
   planLines,
-  skippedFor
+  skippedFor,
+  startedFor,
+  startedOf
 } from "../src/commands/Check/CiPlan.rules.ts"
 import type { CiEvent } from "../src/commands/Ci/Census.schema.ts"
 import { CiPartitionsFinding, partitionFindings } from "../src/commands/Laws/CiPartitions.check.ts"
@@ -128,13 +130,18 @@ const changeOf = (changedFiles: ReadonlyArray<string>) =>
 const ids = (plan: CiPlan): ReadonlyArray<PartitionId> => A.map(plan.allocated, (entry) => entry.partition)
 const leftIds = (plan: CiPlan): ReadonlyArray<PartitionId> => A.map(plan.leftOut, (entry) => entry.partition)
 const everyId = A.map(partitions, (partition) => partition.id)
+const startedIds: ReadonlyArray<PartitionId> = ["preview", "fallow-audit", "similar-code-review"]
+const matrixIds = A.filter(everyId, (id) => !A.contains(startedIds, id))
 const events: ReadonlyArray<CiEvent> = ["merge_group", "push"]
 const jobs = MatrixJob.literals
 
 describe("the partition table", () => {
-  it("holds the 20 jobs of the check, each id once", () => {
-    expect(everyId).toHaveLength(20)
-    expect(A.dedupe(everyId)).toHaveLength(20)
+  it("holds the 20 jobs of the check and the 3 started jobs, each id once", () => {
+    expect(everyId).toHaveLength(23)
+    expect(A.dedupe(everyId)).toHaveLength(23)
+    expect(A.flatMap(partitions, (partition) => startedOf(partition).pipe(O.as(partition.id), O.toArray))).toEqual(
+      startedIds
+    )
   })
 
   it("holds each unit of work of the fixture repository once", () => {
@@ -265,7 +272,8 @@ describe("the plan of a run", () => {
     })
     expect(ids(plan)).toEqual(["laws-ledgers", "laws-scratch", "laws-heavy", "laws-root", "laws-documentation"])
     expect(A.every(plan.leftOut, (entry) => LeftOutReason.guards.DocumentsOnly(entry.reason))).toBe(true)
-    expect(A.appendAll(ids(plan), leftIds(plan))).toHaveLength(20)
+    expect(A.appendAll(ids(plan), leftIds(plan))).toHaveLength(23)
+    expect(startedFor({ plan, table: partitions })).toEqual([])
   })
 
   it("a pull request changing one package allocates only what that package reaches", () => {
@@ -287,32 +295,53 @@ describe("the plan of a run", () => {
       "laws-documentation",
       "slow-grid",
       "slow-others",
-      "slow-app-first"
+      "slow-app-first",
+      "fallow-audit",
+      "similar-code-review"
     ])
-    expect(leftIds(plan)).toEqual(["web", "two-reviewers", "prove", "verify", "fold", "mutants", "reason"])
+    expect(leftIds(plan)).toEqual(["web", "two-reviewers", "prove", "verify", "fold", "mutants", "reason", "preview"])
     expect(A.every(plan.leftOut, (entry) => LeftOutReason.guards.NotReached(entry.reason))).toBe(true)
+    expect(startedFor({ plan, table: partitions })).toEqual(["audit", "similar-code-review"])
   })
 
-  it("a merge group and a push allocate every partition, whatever the change", () => {
+  it("a pull request changing the app starts the preview, and one changing code starts the Fallow audit", () => {
+    const app = planFor({
+      event: "pull_request",
+      change: changeOf(["apps/inventory/src/web/main.tsx"]),
+      table: partitions
+    })
+    expect(startedFor({ plan: app, table: partitions })).toEqual(["preview", "audit", "similar-code-review"])
+  })
+
+  it("a merge group and a push allocate every partition, whatever the change, but the pull request's own jobs", () => {
     for (const event of events) {
       const plan = planFor({ event, change: changeOf(["docs/ci.md"]), table: partitions })
-      expect(ids(plan), event).toEqual(everyId)
-      expect(plan.leftOut, event).toEqual([])
+      expect(ids(plan), event).toEqual(A.filter(everyId, (id) => id !== "preview" && id !== "fallow-audit"))
+      expect(leftIds(plan), event).toEqual(["preview", "fallow-audit"])
+      expect(
+        A.every(plan.leftOut, (entry) => LeftOutReason.guards.PullRequestsOnly(entry.reason)),
+        event
+      ).toBe(true)
+      // The merge group's similar code review runs on the group's whole change, whatever it is.
+      expect(startedFor({ plan, table: partitions }), event).toEqual(["similar-code-review"])
     }
   })
 
-  it("prints one line a partition under a heading, and every partition it allocates in one job's matrix", () => {
+  it("prints one line a partition under a heading, and every partition a matrix holds in one job's matrix", () => {
     const plan = planFor({ event: "merge_group", change: changeOf(["docs/ci.md"]), table: partitions })
     const lines = planLines({ plan, table: partitions })
-    expect(A.head(lines)).toEqual(O.some("ci plan (merge_group): 20 of 20 partitions allocated"))
-    expect(lines).toHaveLength(21)
+    expect(A.head(lines)).toEqual(O.some("ci plan (merge_group): 21 of 23 partitions allocated"))
+    expect(lines).toHaveLength(24)
+    expect(lines).toContain(
+      "  left out  Preview [preview]: a merge_group event does not start it: it starts on a pull request alone"
+    )
     const rows = A.flatMap(jobs, (job) => matrixFor({ plan, table: partitions, job, ceiling: packingCeiling }))
     expect(
       A.sort(
         A.flatMap(rows, (row) => row.partitions),
         Str.Order
       )
-    ).toEqual(A.sort(everyId, Str.Order))
+    ).toEqual(A.sort(matrixIds, Str.Order))
   })
 })
 
@@ -331,7 +360,7 @@ describe("the jobs of the workflow", () => {
     const byJob = A.map(jobs, (job) => [
       job,
       A.map(
-        A.filter(partitions, (partition) => jobOf(partition) === job),
+        A.filter(partitions, (partition) => O.contains(jobOf(partition), job)),
         (partition) => partition.id
       )
     ])
@@ -477,7 +506,7 @@ describe("packing by weight", () => {
         partition.id
       ).toEqual([expect.objectContaining({ partitions: [partition.id] })])
     }
-    expect(A.flatMap(bins, (bin) => bin.partitions)).toHaveLength(20)
+    expect(A.flatMap(bins, (bin) => bin.partitions)).toHaveLength(23)
   })
 
   it("packs short work together up to the ceiling, and apart past it", () => {

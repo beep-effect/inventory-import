@@ -647,7 +647,7 @@ layer(here)("on this repository", (it) => {
         )
       for (const job of MatrixJob.literals) {
         const expected = A.map(
-          A.filter(partitions, (partition) => jobOf(partition) === job),
+          A.filter(partitions, (partition) => O.contains(jobOf(partition), job)),
           (partition) => partition.id
         )
         expect(A.isReadonlyArrayNonEmpty(expected), job).toBe(true)

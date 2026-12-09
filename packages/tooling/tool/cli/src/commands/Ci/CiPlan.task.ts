@@ -17,9 +17,18 @@ import { CheckFailed, RepoError } from "../../Cli.errors.ts"
 import type { Repo } from "../../Repo.service.ts"
 import { readChange } from "../Check/CheckProfile.command.ts"
 import { ChangeRead } from "../Check/CheckProfile.schema.ts"
-import { CiPlan, MatrixJob, MatrixRow, PartitionId, PlanGap } from "../Check/CiPartition.schema.ts"
+import { CiPlan, MatrixJob, MatrixRow, PartitionId, PlanGap, StartedJob } from "../Check/CiPartition.schema.ts"
 import { packingCeiling, partitions } from "../Check/CiPartitions.data.ts"
-import { allocatedFor, jobsFor, leftOut, matrixFor, planFor, planLines, skippedFor } from "../Check/CiPlan.rules.ts"
+import {
+  allocatedFor,
+  jobsFor,
+  leftOut,
+  matrixFor,
+  planFor,
+  planLines,
+  skippedFor,
+  startedFor
+} from "../Check/CiPlan.rules.ts"
 import { CiEvent } from "./Census.schema.ts"
 import { RunnerLine } from "./Ci.schema.ts"
 import { Runner } from "./Runner.service.ts"
@@ -60,8 +69,8 @@ const matrixOutput = Effect.fn("Ci.plan.matrix")(function* (input: {
 })
 
 /**
- * Writes the jobs the plan gives work, each job's matrix, the partitions each required name waits for, what the plan
- * left out of each in words, and the plan itself to the step's outputs.
+ * Writes the jobs the plan gives work, each job's matrix, the started jobs it allocates, the partitions each required
+ * name waits for, what the plan left out of each in words, and the plan itself to the step's outputs.
  */
 const writeOutputs = Effect.fn("Ci.plan.outputs")(function* (plan: CiPlan): Effect.fn.Return<void, RepoError, Runner> {
   const runner = yield* Runner
@@ -75,9 +84,13 @@ const writeOutputs = Effect.fn("Ci.plan.outputs")(function* (plan: CiPlan): Effe
   const proofs = yield* PartitionId.Collection.FromJson.encodeEffect(
     allocatedFor({ plan, table: partitions, required: "Proofs" })
   ).pipe(Effect.mapError(unwritten))
+  const started = yield* StartedJob.Collection.FromJson.encodeEffect(startedFor({ plan, table: partitions })).pipe(
+    Effect.mapError(unwritten)
+  )
   const whole = yield* CiPlan.FromJson.encodeEffect(plan).pipe(Effect.mapError(unwritten))
   yield* runner.output([
     RunnerLine.cases.Plain.make({ name: "jobs", value: jobs }),
+    RunnerLine.cases.Plain.make({ name: "started", value: started }),
     ...matrices,
     RunnerLine.cases.Plain.make({ name: "check", value: check }),
     RunnerLine.cases.Plain.make({ name: "proofs", value: proofs }),

@@ -52,7 +52,10 @@ export const PartitionId = LiteralKit([
   "verify",
   "fold",
   "mutants",
-  "reason"
+  "reason",
+  "preview",
+  "fallow-audit",
+  "similar-code-review"
 ]).pipe(
   $I.annotate("PartitionId", { description: "One partition of CI, as a run's matrix and the plan command name it" }),
   withStatics((schema) => ({
@@ -92,6 +95,9 @@ export declare namespace PartitionId {
     | "fold"
     | "mutants"
     | "reason"
+    | "preview"
+    | "fallow-audit"
+    | "similar-code-review"
 }
 
 /**
@@ -99,12 +105,13 @@ export declare namespace PartitionId {
  *
  * **Details**
  *
- * `Check` is "Check, test and build" and `Proofs` is "Proofs and search of the model", the two names the rule on main
- * requires; `Neither` is a partition no required name waits for.
+ * `Check` is "Check, test and build" and `Proofs` is "Proofs and search of the model", two names the rule on main
+ * requires; `Itself` is a job whose own name the rule requires, with no other name waiting for it ("Fallow similar code
+ * review"); `Neither` is a partition no required name waits for.
  *
  * @category models
  */
-export const RequiredName = LiteralKit(["Check", "Proofs", "Neither"]).pipe(
+export const RequiredName = LiteralKit(["Check", "Proofs", "Itself", "Neither"]).pipe(
   $I.annotate("RequiredName", { description: "The required name a partition's result is held by" })
 )
 
@@ -116,7 +123,7 @@ export declare namespace RequiredName {
    *
    * @category models
    */
-  export type Encoded = "Check" | "Proofs" | "Neither"
+  export type Encoded = "Check" | "Proofs" | "Itself" | "Neither"
 }
 
 const packageNames = (description: string) => S.Array(S.NonEmptyString).pipe(S.annotateKey({ description }))
@@ -406,14 +413,49 @@ export declare namespace Journey {
 const extras = S.Array(PartitionExtra).pipe(S.annotateKey({ description: "The steps it runs beside turbo, in order" }))
 
 /**
+ * A job of its own that a pull request starts beside the check's matrices, by its id in its workflow
+ *
+ * **Details**
+ *
+ * `preview` is the pull request's preview deploy (`deploy.yml`), `audit` the Fallow audit and `similar-code-review`
+ * the Fallow similar code review (`fallow.yml`). The plan lists the ones it allocates; each runs its own steps.
+ *
+ * @category models
+ */
+// literal-case: the job ids of the workflows, which their expressions name
+export const StartedJob = LiteralKit(["preview", "audit", "similar-code-review"]).pipe(
+  $I.annotate("StartedJob", {
+    description: "A job of its own that a pull request starts beside the check's matrices, by its id in its workflow"
+  }),
+  withStatics((schema) => ({
+    /**
+     * A list of started jobs, and its JSON text, as the plan job publishes the ones it allocates.
+     */
+    Collection: jsonListOf(schema)
+  }))
+)
+
+export type StartedJob = typeof StartedJob.Type
+
+export declare namespace StartedJob {
+  /**
+   * `StartedJob` as it is written.
+   *
+   * @category models
+   */
+  export type Encoded = "preview" | "audit" | "similar-code-review"
+}
+
+/**
  * What a partition runs
  *
  * **Details**
  *
  * `Packages` is `check packages`, the CI tier's package tasks, for the selected workspaces; `Turbo` is `turbo run`
  * of named tasks for the selected workspaces, with an optional `SLOW_SHARD`; `Laws` is the selected laws of one half
- * of the root laws; `Journeys` is browser journeys, one after another. Each carries the steps it runs beside its main
- * one.
+ * of the root laws; `Journeys` is browser journeys, one after another; `Started` is a job of its own that runs its
+ * own steps, which the plan starts or leaves out and no matrix holds. Each of the first two carries the steps it runs
+ * beside its main one.
  *
  * @category models
  */
@@ -430,7 +472,8 @@ export const PartitionWork = S.TaggedUnion({
   Laws: { shard: LawsShard, laws: LawSelection },
   Journeys: {
     journeys: S.Array(Journey).pipe(S.annotateKey({ description: "The journeys, in the order they run" }))
-  }
+  },
+  Started: { job: StartedJob }
 }).pipe($I.annotate("PartitionWork", { description: "What a partition runs" }))
 
 export type PartitionWork = typeof PartitionWork.Type
@@ -530,11 +573,33 @@ export declare namespace PartitionWork {
     }
   }
   /**
+   * Narrows `PartitionWork` to records whose `_tag` is `"Started"`. Read the decoded payload from `job`.
+   *
+   * @category models
+   */
+  export type Started = Extract<PartitionWork, { readonly _tag: "Started" }>
+  /**
+   * The wire representation of the `Started` case of `PartitionWork` is available as `Encoded`.
+   *
+   * @category models
+   */
+  export namespace Started {
+    /**
+     * The `Started` case of `PartitionWork` in its serialized form, with `job`.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "Started"
+      readonly job: StartedJob.Encoded
+    }
+  }
+  /**
    * The encoded form accepted by the `PartitionWork` schema.
    *
    * @category models
    */
-  export type Encoded = Packages.Encoded | Turbo.Encoded | Laws.Encoded | Journeys.Encoded
+  export type Encoded = Packages.Encoded | Turbo.Encoded | Laws.Encoded | Journeys.Encoded | Started.Encoded
 }
 
 /**
@@ -625,13 +690,15 @@ export declare namespace RunnerSettings {
  * **Details**
  *
  * `Every` is every change, documents included: the root laws; `Profiled` is what the named job's profile rule says
- * (`check profile <job>`), the same rule the job asks today.
+ * (`check profile <job>`), the same rule the job asks today; `PullRequests` is that rule on a pull request and no
+ * other event, as the preview and the Fallow audit start on a pull request alone.
  *
  * @category models
  */
 export const PartitionReach = S.TaggedUnion({
   Every: {},
-  Profiled: { job: ProfileJob }
+  Profiled: { job: ProfileJob },
+  PullRequests: { job: ProfileJob }
 }).pipe($I.annotate("PartitionReach", { description: "Which change reaches a partition" }))
 
 export type PartitionReach = typeof PartitionReach.Type
@@ -681,11 +748,33 @@ export declare namespace PartitionReach {
     }
   }
   /**
+   * Narrows `PartitionReach` to records whose `_tag` is `"PullRequests"`. Read the decoded payload from `job`.
+   *
+   * @category models
+   */
+  export type PullRequests = Extract<PartitionReach, { readonly _tag: "PullRequests" }>
+  /**
+   * The wire representation of the `PullRequests` case of `PartitionReach` is available as `Encoded`.
+   *
+   * @category models
+   */
+  export namespace PullRequests {
+    /**
+     * The `PullRequests` case of `PartitionReach` in its serialized form, with `job`.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "PullRequests"
+      readonly job: ProfileJob.Encoded
+    }
+  }
+  /**
    * The encoded form accepted by the `PartitionReach` schema.
    *
    * @category models
    */
-  export type Encoded = Every.Encoded | Profiled.Encoded
+  export type Encoded = Every.Encoded | Profiled.Encoded | PullRequests.Encoded
 }
 
 /**
@@ -739,7 +828,8 @@ export declare namespace Partition {
  * **Details**
  *
  * `DocumentsOnly`: the change is documents only, which reaches no package task; `NotReached`: the partition's profile
- * rule says no changed file reaches it, in the profile's own sentence.
+ * rule says no changed file reaches it, in the profile's own sentence; `PullRequestsOnly`: the event is not a pull
+ * request, and the partition starts on a pull request alone.
  *
  * @category models
  */
@@ -749,7 +839,8 @@ export const LeftOutReason = S.TaggedUnion({
   },
   NotReached: {
     sentence: S.NonEmptyString.pipe(S.annotateKey({ description: "The profile's sentence for the partition" }))
-  }
+  },
+  PullRequestsOnly: { event: CiEvent }
 }).pipe(
   $I.annotate("LeftOutReason", { description: "Why a run's plan leaves a partition out" }),
   withStatics((schema) => ({
@@ -761,7 +852,8 @@ export const LeftOutReason = S.TaggedUnion({
     leftOutSentence: schema.match({
       DocumentsOnly: ({ files }) =>
         `documents only (${files} changed file${files === 1 ? "" : "s"}), which reach no package task`,
-      NotReached: ({ sentence }) => sentence
+      NotReached: ({ sentence }) => sentence,
+      PullRequestsOnly: ({ event }) => `a ${event} event does not start it: it starts on a pull request alone`
     })
   }))
 )
@@ -814,11 +906,33 @@ export declare namespace LeftOutReason {
     }
   }
   /**
+   * Narrows `LeftOutReason` to records whose `_tag` is `"PullRequestsOnly"`. Read the decoded payload from `event`.
+   *
+   * @category models
+   */
+  export type PullRequestsOnly = Extract<LeftOutReason, { readonly _tag: "PullRequestsOnly" }>
+  /**
+   * The wire representation of the `PullRequestsOnly` case of `LeftOutReason` is available as `Encoded`.
+   *
+   * @category models
+   */
+  export namespace PullRequestsOnly {
+    /**
+     * The `PullRequestsOnly` case of `LeftOutReason` in its serialized form, with `event`.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "PullRequestsOnly"
+      readonly event: CiEvent.Encoded
+    }
+  }
+  /**
    * The encoded form accepted by the `LeftOutReason` schema.
    *
    * @category models
    */
-  export type Encoded = DocumentsOnly.Encoded | NotReached.Encoded
+  export type Encoded = DocumentsOnly.Encoded | NotReached.Encoded | PullRequestsOnly.Encoded
 }
 
 /**
