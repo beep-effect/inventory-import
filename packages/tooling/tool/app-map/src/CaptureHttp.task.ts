@@ -5,6 +5,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as HashSet from "effect/HashSet"
 import * as MutableRef from "effect/MutableRef"
@@ -101,6 +102,8 @@ interface Owner {
   readonly journal?: RecordJournalShape | undefined
   readonly schema?: GraphQLSchema | undefined
   readonly onRefusal: Refusal
+  // Say a line in the terminal, such as a read that passed on its shape alone.
+  readonly say?: ((line: string) => void) | undefined
   readonly stop: (reason: string) => void
   // True once the session's stop has fired, from any refusal of either launch: nothing is released after it.
   readonly isStopped?: (() => boolean) | undefined
@@ -118,6 +121,8 @@ const graphQlEndpoint = ({ target, url }: { readonly target: Target; readonly ur
   url?.host === target.apiHost && A.contains(target.graphqlPaths, url.pathname)
 
 const methods = ["GET", "HEAD", "OPTIONS", "POST", "PUT", "PATCH", "DELETE"]
+// After sign-in, only a read follows a redirect, and only to one of the target's hosts or its sign-in host.
+const redirectedReads = ["GET", "HEAD"]
 
 const unsupportedRouting = ({
   request,
@@ -133,8 +138,8 @@ const unsupportedRouting = ({
   url.href !== request.url ||
   Str.isNonEmpty(url.hash) ||
   !A.contains(methods, method) ||
-  // A hop the transport answered with a redirect, which it does only while the person signs in.
-  (request.redirected && !signingIn)
+  // A hop the transport answered with a redirect, which it does while the person signs in, and for a read after.
+  (request.redirected && !signingIn && !A.contains(redirectedReads, method))
 
 const allowedHeader = ({ target, key }: { readonly target: Target; readonly key: string }) =>
   HashSet.has(requestHeaders, key) || clientHint.test(key) || A.contains(target.capture.requestHeaders ?? [], key)
@@ -155,15 +160,16 @@ const pickHeaders = ({
   readonly url: URL
   // An identity provider's own pages send headers of their own; their names pass, their framing is still checked.
   readonly anyName: boolean
-}): O.Option<Record<string, string>> => {
+  // The headers, or the name of the first one refused: a name is never a secret, and it says what to list.
+}): Result.Result<Record<string, string>, string> => {
   const headers: Record<string, string> = {}
   for (const { name, value } of pairs) {
     const key = Str.toLowerCase(name)
     if (!(anyName || allowedHeader({ target, key })) || R.has(headers, key) || unframedValue({ key, value, url }))
-      return O.none()
+      return Result.fail(key)
     headers[key] = value
   }
-  return O.some(headers)
+  return Result.succeed(headers)
 }
 
 const incompleteBody = ({ raw, length }: { readonly raw: Buffer | null; readonly length: string | undefined }) =>
@@ -246,8 +252,9 @@ const captureRequest = Effect.fn("Map.captureHttpRequest")(function* ({
   const pairs = A.map(R.toEntries(request.headers), ([name, value]) => ({ name, value }))
   const identity = identityHostAt({ target, req: { signingIn }, url })
   const picked = pickHeaders({ pairs, target, url, anyName: identity })
-  if (O.isNone(picked)) return yield* Effect.fail("Unsupported HTTP routing or framing header")
-  const headers = picked.value
+  if (Result.isFailure(picked))
+    return yield* Effect.fail("Unsupported HTTP routing or framing header: " + picked.failure)
+  const headers = picked.success
 
   const raw = request.body === undefined ? null : Buffer.from(request.body)
   yield* checkBody({ raw, method, headers })
@@ -321,24 +328,43 @@ const plainTransport = (url: URL) =>
   Str.isEmpty(url.username) &&
   Str.isEmpty(url.password) &&
   (url.protocol === "https:" || (url.protocol === "http:" && loopback(url)))
+// While the person signs in, a redirect may move the browser to a sign-in or identity host or one of the target's hosts.
 const signInDestination = ({ target, to }: { readonly target: Target; readonly to: URL }) =>
   A.contains(target.hosts, to.host) ||
   A.contains(target.capture.session?.signInHosts ?? [], to.host) ||
   A.contains(target.capture.session?.identityHosts ?? [], to.host)
 
-// While the person signs in, a redirect may move the browser to a sign-in or identity host or one of the target's hosts.
-const signInRedirect = ({
+// After sign-in, a read is redirected only to one of the target's hosts or its sign-in host; the browser's next request
+// is judged by the guard like any other.
+const readDestination = ({ target, to }: { readonly target: Target; readonly to: URL }) =>
+  A.contains(target.hosts, to.host) || A.contains(target.capture.session?.signInHosts ?? [], to.host)
+
+const redirectsTo = ({
   target,
   from,
-  response
+  response,
+  destination
 }: {
   readonly target: Target
   readonly from: string
   readonly response: APIResponse
+  readonly destination: (input: { readonly target: Target; readonly to: URL }) => boolean
 }): boolean => {
   const location = response.headers()["location"]
   const to = location === undefined ? null : URL.parse(location, from)
-  return to !== null && plainTransport(to) && signInDestination({ target, to })
+  return to !== null && plainTransport(to) && destination({ target, to })
+}
+
+const followsRedirect = (input: {
+  readonly target: Target
+  readonly req: GuardRequest
+  readonly response: APIResponse
+  readonly signingIn: boolean
+}): boolean => {
+  const at = { target: input.target, from: input.req.url, response: input.response }
+  return input.signingIn
+    ? redirectsTo({ ...at, destination: signInDestination })
+    : A.contains(redirectedReads, input.req.method) && redirectsTo({ ...at, destination: readDestination })
 }
 
 // A call the guard passed as a stream of JSON lines may be answered by one; any other stream is refused.
@@ -350,6 +376,29 @@ const streaming = (headers: Record<string, string>) =>
   /^(?:text\/event-stream|multipart\/|application\/(?:json-seq|x-ndjson|stream\+json))/i.test(
     headers["content-type"] ?? ""
   )
+
+// A redirect the guard does not follow, or a stream that is not the JSON lines the call asked for, is withheld.
+const unsupportedReply = (input: {
+  readonly target: Target
+  readonly req: GuardRequest
+  readonly response: APIResponse
+  readonly signingIn: boolean
+}): boolean =>
+  (redirect(input.response.status()) && !followsRedirect(input)) ||
+  (streaming(input.response.headers()) && !ndjsonReply({ req: input.req, headers: input.response.headers() }))
+
+// A read passed on its shape alone is said with its origin and path, never its query, headers or body.
+const sayUnchecked = (input: {
+  readonly say: ((line: string) => void) | undefined
+  readonly url: string
+  readonly unchecked: ReadonlyArray<string> | undefined
+}): void => {
+  if (input.say === undefined || input.unchecked === undefined) return
+  const at = URL.parse(input.url)
+  input.say(
+    `Passed a read on its shape alone at ${at === null ? input.url : at.origin + at.pathname}: ${A.join(input.unchecked, "; ")}`
+  )
+}
 
 // A transport started before `released` is aborted, and none starts after it: a request the browser held is never
 // carried to its server once the handler may release nothing more.
@@ -404,9 +453,33 @@ const fulfill = ({
     .fulfill(reply)
     .pipe(Effect.ignore({ log: "Debug", message: "The page let go of a request before its reply was delivered" }))
 
-const jsonReply = ({ status, json }: { readonly status: number; readonly json: S.Json }): HeldReply => ({
+// A reply capture makes up for a page on another origin names that origin, as its server's own replies do: without
+// it the browser hides the reply from the page, which never learns it was refused or asked for its full query.
+const crossOrigin = (request: HeldRequest): Record<string, string> => {
+  const origin = A.findFirst(R.toEntries(request.headers), ([name]) => Str.toLowerCase(name) === "origin").pipe(
+    O.map(([, value]) => value)
+  )
+  const own = URL.parse(request.url)?.origin
+  return O.isNone(origin) || origin.value === own || origin.value === "null"
+    ? {}
+    : {
+        "access-control-allow-origin": origin.value,
+        "access-control-allow-credentials": "true",
+        vary: "Origin"
+      }
+}
+
+const jsonReply = ({
   status,
-  headers: { "content-type": "application/json" },
+  json,
+  request
+}: {
+  readonly status: number
+  readonly json: S.Json
+  readonly request: HeldRequest
+}): HeldReply => ({
+  status,
+  headers: { "content-type": "application/json", ...crossOrigin(request) },
   body: encoder.encode(
     JsonValue.FromJson.encodeResult(json).pipe(
       Result.getSuccess,
@@ -482,11 +555,16 @@ export const installCaptureHttp = Effect.fn("Map.installCaptureHttp")(function* 
         ? fulfill({
             request,
             reply: jsonReply({
+              request,
               status: 403,
               json: { errors: [{ message: "Request refused", extensions: { code: "FORBIDDEN" } }] }
             })
           })
-        : request.fail("BlockedByClient").pipe(Effect.mapError(() => "Could not refuse HTTP request"))
+        : // A page that let go of the request first (a navigation, an aborted fetch) has nothing left to refuse, and
+          // nothing of it was sent.
+          request
+            .fail("BlockedByClient")
+            .pipe(Effect.ignore({ log: "Debug", message: "The page let go of a request before it was refused" }))
     }
     const decide = ({
       req,
@@ -617,19 +695,20 @@ export const installCaptureHttp = Effect.fn("Map.installCaptureHttp")(function* 
         return yield* fulfill({
           request,
           reply: jsonReply({
+            request,
             status: 200,
             json: { errors: [{ message: "PersistedQueryNotFound", extensions: { code: "PERSISTED_QUERY_NOT_FOUND" } }] }
           })
         })
       if (!Decision.guards.Pass(decision)) return yield* withheld(decision.reason)
       if (halted()) return yield* withheld("Capture session stopped")
+      sayUnchecked({ say: owner.say, url: req.url, unchecked: decision.unchecked })
       return yield* fetchReply({
         context,
         req,
         released: owner.released,
         use: (response) =>
-          (redirect(response.status()) && !(signingIn && signInRedirect({ target, from: req.url, response }))) ||
-          (streaming(response.headers()) && !ndjsonReply({ req, headers: response.headers() }))
+          unsupportedReply({ target, req, response, signingIn })
             ? withheld("Unsupported HTTP response routing or stream")
             : replyBytes(response).pipe(
                 Effect.flatMap((body) => fulfill({ request, reply: browserReply({ response, body }) }))
@@ -660,8 +739,23 @@ export const installCaptureHttp = Effect.fn("Map.installCaptureHttp")(function* 
       }),
     handle: (request) =>
       handle(request).pipe(
-        Effect.catchCause(() =>
-          Effect.sync(() => stop("HTTP handler could not settle the intercepted request")).pipe(
+        Effect.catchCause((cause) =>
+          Effect.sync(() => {
+            // A browser already halted (the sign-in browser once its landing check passed) cancels what it carried.
+            if (halted()) return
+            // Which request, and the first failure's words: its query, headers and body are never said.
+            const at = URL.parse(request.url)
+            const why = cause.pipe(
+              Cause.prettyErrors,
+              A.head,
+              O.map((error) => error.message),
+              O.getOrElse(() => "no reason given")
+            )
+            owner.say?.(
+              `Could not settle ${request.method} ${at === null ? "an unreadable address" : at.origin + at.pathname}: ${why}`
+            )
+            stop("HTTP handler could not settle the intercepted request")
+          }).pipe(
             Effect.andThen(
               request
                 .fail("Failed")

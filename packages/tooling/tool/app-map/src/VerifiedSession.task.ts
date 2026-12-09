@@ -22,7 +22,7 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 import { serveCleanup } from "./CleanupControl.task.ts"
 import type { DriverEndpoint } from "./DriverEndpoint.schema.ts"
 import { cleanupHttpRecords } from "./HttpCleanup.task.ts"
-import { driverEndpoint, launchSettings, openOwnedBrowser } from "./OwnedBrowser.task.ts"
+import { driverEndpoint, launchSettings, openOwnedBrowser, resumeProfile } from "./OwnedBrowser.task.ts"
 import { makeRawFolder } from "./RawFolder.task.ts"
 import type { RecordJournalError, RecordJournalShape } from "./RecordJournal.service.ts"
 import { RecordJournal } from "./RecordJournal.service.ts"
@@ -83,6 +83,8 @@ export const withVerifiedSession = Effect.fn("Map.withVerifiedSession")(function
   /** Open a loopback debugging port on the recording launch only; the sign-in launch never has one. */
   readonly driverEndpoint?: boolean
   readonly onDirectory?: (directory: string) => void
+  /** An earlier run of the same target whose browser profile, and the session it holds, this run starts from. */
+  readonly resume?: string | undefined
   readonly installGuard: (session: JournaledSession) => Effect.Effect<void, E, R>
   readonly signIn: (session: BrowserSession) => Effect.Effect<void, E, R>
   readonly inspect: (session: BrowserSession) => Effect.Effect<Landing, E, R>
@@ -100,6 +102,8 @@ export const withVerifiedSession = Effect.fn("Map.withVerifiedSession")(function
   input.onDirectory?.(directory)
   const pace = yield* makeSessionPace(input.target)
   const lease = yield* sessionLock({ lock: input.target.folders.lock, targetDirectory: input.targetDirectory })
+  // Under the lock: no other run of this target has the earlier profile open while it is copied.
+  if (input.resume !== undefined) yield* resumeProfile({ run: input.resume, directory })
   const open = Effect.fnUntraced(function* ({
     recording,
     onScreen
