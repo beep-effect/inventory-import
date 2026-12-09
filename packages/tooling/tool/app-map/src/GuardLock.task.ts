@@ -221,6 +221,22 @@ let lockedConnections: ReadonlyArray<object> = []
 let lockedBrowsers: ReadonlyArray<object> = []
 
 /**
+ * Whether a Playwright client (a browser type such as `chromium`) talks over a connection the guard locked
+ *
+ * **Details**
+ *
+ * Playwright Test's `playwright` fixture hands a worker's specs the client its runner loaded. A runner whose copy of
+ * Playwright is not the one the guard locked, such as a nested copy of another version, would hand out an unlocked
+ * client: the guarded fixture refuses such a worker.
+ *
+ * @category predicates
+ */
+export const isLockedClient = (client: unknown): boolean => {
+  const connection: unknown = P.isObject(client) ? Reflect.get(client, "_connection") : undefined
+  return P.isObject(connection) && A.some(lockedConnections, (entry) => entry === connection)
+}
+
+/**
  * Lock one Playwright client connection: its server side is the guard's alone, each object it creates has its class
  * locked before any code holds it, and the messages of {@link refusedMessages} are refused before they are sent.
  */
@@ -495,17 +511,27 @@ export const workerGuard = (): O.Option<WorkerGuard> =>
  * @category programs
  */
 export const guardTestProcess = Effect.fn("Map.guardTestProcess")(function* (input: {
-  readonly client: object
+  readonly clients: ReadonlyArray<object>
   readonly target: Target
 }): Effect.fn.Return<void, string> {
   if (O.isSome(workerGuard())) return
   const refusals = MutableRef.make<ReadonlyArray<Refused>>([])
   const registry: WorkerGuard = { refused: () => MutableRef.get(refusals) }
   lockNodeNetwork()
-  yield* guardClient({
-    client: input.client,
-    target: input.target,
-    onRefusal: (refused) => MutableRef.update(refusals, A.append(refused))
-  })
+  // Each copy of Playwright once: two clients on one connection share its context hooks, which install the guard.
+  const distinct = A.dedupeWith(
+    input.clients,
+    (first, second) => Reflect.get(first, "_connection") === Reflect.get(second, "_connection")
+  )
+  yield* Effect.forEach(
+    distinct,
+    (client) =>
+      guardClient({
+        client,
+        target: input.target,
+        onRefusal: (refused) => MutableRef.update(refusals, A.append(refused))
+      }),
+    { discard: true, concurrency: 1 }
+  )
   Object.defineProperty(globalThis, registryKey, { value: registry, writable: false, configurable: false })
 })

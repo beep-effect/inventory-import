@@ -12,7 +12,7 @@ import type * as Path from "effect/Path"
 import * as S from "effect/Schema"
 
 import type { PlaywrightTestConfig } from "@playwright/test"
-import { defineConfig } from "@playwright/test"
+import { defineConfig, chromium as runnerChromium } from "@playwright/test"
 import { chromium } from "playwright-core"
 
 import { guardTestProcess } from "./GuardLock.task.ts"
@@ -57,7 +57,8 @@ export const testConfig = Effect.fn("Map.testConfig")(function* (input: {
   const { target } = yield* readTarget(run.target).pipe(
     Effect.mapError((cause) => (typeof cause === "string" ? cause : "Could not read the target file"))
   )
-  yield* guardTestProcess({ client: chromium, target })
+  // The runner's own copy of Playwright is guarded with this one: were their versions to differ, it would be another.
+  yield* guardTestProcess({ clients: [chromium, runnerChromium], target })
   return defineConfig({
     testDir: run.specs,
     testMatch: "**/*.spec.ts",

@@ -15,7 +15,7 @@ import { test as base, expect } from "@playwright/test"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { WorkerGuard } from "./GuardLock.task.ts"
-import { GuardBypassRefused, workerGuard } from "./GuardLock.task.ts"
+import { GuardBypassRefused, isLockedClient, workerGuard } from "./GuardLock.task.ts"
 
 /**
  * Playwright Test's `test`, every browser context of the worker guarded by the run's target before it is handed out
@@ -43,15 +43,23 @@ const RefusalsReport = S.fromJsonString(S.Array(S.Struct({ method: S.String, url
 
 const test = base.extend<{ readonly _guardRefusals: void }, { readonly _mapGuard: WorkerGuard }>({
   _mapGuard: [
-    ({}, use) => {
+    ({ playwright }, use) => {
       const guard = workerGuard()
-      return O.isNone(guard)
-        ? Promise.reject(
-            GuardBypassRefused.make({
-              message: "This worker is not guarded: run specs with `bun run beep map test --target <file>`"
-            })
-          )
-        : use(guard.value)
+      if (O.isNone(guard))
+        return Promise.reject(
+          GuardBypassRefused.make({
+            message: "This worker is not guarded: run specs with `bun run beep map test --target <file>`"
+          })
+        )
+      // The client the runner hands specs must be the one the guard locked, not another copy of Playwright.
+      if (!isLockedClient(playwright.chromium))
+        return Promise.reject(
+          GuardBypassRefused.make({
+            message:
+              "This worker's Playwright is not the copy the mapping guard locked: install one version of Playwright and run again"
+          })
+        )
+      return use(guard.value)
     },
     { scope: "worker", auto: true }
   ],
