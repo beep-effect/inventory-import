@@ -152,4 +152,17 @@ One afternoon read job by job is in [report 01](../../explorations/ci-sharding/r
   and [a pull request runs the full search](../../explorations/ci-sharding/decisions/2026-12-09-a-pull-request-runs-the-full-search-of-the-model.md),
   which supersedes ci-speed's step 17. The lane's times (549 s, 730 to 770 s, about 40 s saved by the short search)
   are its reading of hosted logs, not checked again; they are measured after the change lands.
+- 2026-12-09. The search of the catalog's model is one test file and one search, so it cannot be split by sets of
+  files. Benjamin, by dialog: [it stays whole](../../explorations/ci-sharding/decisions/2026-12-09-the-search-of-the-model-stays-whole.md),
+  the one job the 8-minute line does not hold for, and the SPEC's line says so. The CLI's tests keep their split.
+  Owed outside this goal, not part of its done: measure the search's fixed cost (about 315 s by the lane's reading)
+  and pay it once if that can be done.
+- 2026-12-09. Step 4 is built on `ci-plan/cuts` (72ee10919), unrun on the workstation. By the lane's reading of the
+  forced merge group 48283651030: the root laws' step took 1,190 s (scratch-tests 1,040 s, promises 991 s,
+  ledger-laws 917 s, configs 735 s of task time, the tasks running side by side), the search 770 s, the CLI's
+  tests 549 s. The cuts: the root laws in four parts (weights 425, 405, 320 and 290 s, each its longest task's time
+  over 2.45, the group's task time over its CPU time, an estimate); the CLI's tests in two sets of files by name
+  (A to G with the examples, H to Z), a test failing on a file in neither or both, weights 300 and 265 s reasoned
+  and not measured; the search on its own runner; the laws' timeout 15 minutes. All of it is measured again in the
+  census after it lands.
 

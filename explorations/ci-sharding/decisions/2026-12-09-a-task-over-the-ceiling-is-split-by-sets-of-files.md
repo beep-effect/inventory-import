@@ -12,6 +12,8 @@ options:
 recommended: "Split by file lists"
 answer: "Split by file lists"
 decides: goals/ci-plan#4
+superseded_by:
+  - "explorations/ci-sharding/decisions/2026-12-09-the-search-of-the-model-stays-whole#the split of @inventory/catalog-domain#verify"
 ---
 
 Answered 2026-12-09 by the orchestrating session, to which Benjamin delegated the night's decisions: "Split by file

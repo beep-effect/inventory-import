@@ -18,7 +18,7 @@ Benjamin asked for CI to be sharded as beep-effect's is, because runs take long 
 
 ## Decisions
 
-Fifteen, all answered: thirteen by Benjamin, each as recommended, and two by the orchestrating session on his
+Sixteen, all answered: fourteen by Benjamin, each as recommended, and two by the orchestrating session on his
 delegation, each as recommended.
 
 - [Both waits, queue time counted](decisions/2026-12-05-the-wait-is-both-work-and-queue.md)
@@ -36,6 +36,7 @@ delegation, each as recommended.
 - [The laws mend rides the main-fix pull request](decisions/2026-12-09-the-laws-mend-rides-the-main-fix.md)
 - [A task over the ceiling is split by sets of files](decisions/2026-12-09-a-task-over-the-ceiling-is-split-by-sets-of-files.md)
 - [A pull request runs the full search](decisions/2026-12-09-a-pull-request-runs-the-full-search-of-the-model.md)
+- [The search of the model stays whole](decisions/2026-12-09-the-search-of-the-model-stays-whole.md)
 
 ## Goal
 
