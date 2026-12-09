@@ -89,6 +89,7 @@ export function checkAnchorOnAlias(
  * ```ts
  * import { CstNode } from "../cst.ts"
  * import { ParseOptionsInput } from "../options.ts"
+ * import * as MutableRef from "effect/MutableRef"
  * import { makeAlias } from "./anchors.ts"
  * import { createState } from "./state.ts"
  * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
@@ -97,7 +98,7 @@ export function checkAnchorOnAlias(
  * const alias = makeAlias(CstNode.make({ type: "Alias", source: "*missing", offset: 0, length: 8 }), state)
  * alias.name // => "missing"
  * state.errors.items()[0]?.code // => "UndefinedAlias"
- * state.aliasCount // => 0
+ * MutableRef.get(state.aliasCount) // => 0
  * ```
  *
  * @category constructors

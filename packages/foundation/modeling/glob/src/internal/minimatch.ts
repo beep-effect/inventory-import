@@ -1871,7 +1871,7 @@ export class Minimatch {
    */
   levelOneOptimize(globParts: Array<Array<string>>) {
     return A.map(globParts, (partsInput) => {
-      const parts = A.reduce(partsInput, [] as Array<string>, (set: Array<string>, part) => {
+      const parts = A.reduce(partsInput, A.empty<string>(), (set: Array<string>, part) => {
         const prev = set[set.length - 1]
         if (part === "**" && prev === "**") {
           return set

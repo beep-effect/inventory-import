@@ -123,7 +123,7 @@ export declare namespace LineColumn {
  * import { lineCol } from "./state.ts"
  *
  * const position = lineCol("\uFEFFabc", 2)
- * `${position.line}:${position.column}` // => "0:1"
+ * const summary = `${position.line}:${position.column}` // => "0:1"
  * ```
  *
  * @category utilities
@@ -373,7 +373,7 @@ export function commentProps(n: CommentFieldsView): CommentFieldsView {
  *
  * const state = createState("\t", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
  * reportUnexpectedContent(state, CstNode.make({ type: "Error", source: "\t", offset: 0, length: 1 }))
- * state.errors.items()[0]?.message // => "Scalar"
+ * state.errors.items()[0]?.message // => "Unexpected content: (empty)"
  * ```
  *
  * @category diagnostics
@@ -393,7 +393,7 @@ export const reportUnexpectedContent: {
    *
    * const state = createState("\t", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
    * pipe(state, reportUnexpectedContent(CstNode.make({ type: "Error", source: "\t", offset: 0, length: 1 })))
-   * state.errors.items()[0]?.message // => "Scalar"
+   * state.errors.items()[0]?.message // => "Unexpected content: (empty)"
    * ```
    */
   (child: CstNode): (state: ComposerState) => void
@@ -410,7 +410,7 @@ export const reportUnexpectedContent: {
    *
    * const state = createState("\t", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
    * reportUnexpectedContent(state, CstNode.make({ type: "Error", source: "\t", offset: 0, length: 1 }))
-   * state.errors.items()[0]?.message // => "Scalar"
+   * state.errors.items()[0]?.message // => "Unexpected content: (empty)"
    * ```
    */
   (state: ComposerState, child: CstNode): void

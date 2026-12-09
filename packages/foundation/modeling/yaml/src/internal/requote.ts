@@ -1,5 +1,7 @@
 /**
- * decision: shared-requote-modes
+ * Requotes scalar text for the formatter.
+ *
+ * https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-26-shared-requote-modes.md
  *
  * @packageDocumentation
  */

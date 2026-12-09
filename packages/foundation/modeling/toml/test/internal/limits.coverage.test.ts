@@ -16,10 +16,10 @@ it.effect("caps accept positive safe integers in either call form and reject inv
 
 it.effect("guard and raw error signals use their class names", () =>
   Effect.sync(() => {
-    assert.strictEqual(GuardExceeded.new("NestingDepthExceeded", 256, 257, 12).name, "GuardExceeded")
+    assert.strictEqual(GuardExceeded.new("NestingDepthExceeded", 256, 257, 12).name, "@beep/toml/GuardExceeded")
     assert.strictEqual(
       RawTomlError.make({ code: "ExpectedKey", message: "Expected a key", offset: 0, length: 1 }).name,
-      "RawTomlError"
+      "@beep/toml/RawTomlError"
     )
   })
 )

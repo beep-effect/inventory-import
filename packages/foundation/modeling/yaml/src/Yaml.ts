@@ -960,12 +960,7 @@ export class Yaml {
    * import * as Result from "effect/Result";
    *
    * const result = Yaml.parseResult("name: Alice\nage: 30");
-   * if (Result.isSuccess(result)) {
-   *   result.success // => {"name":"Alice","age":30}
-   * } else {
-   *   result.failure.message.length > 0 // => true
-   * }
-   * Result.isSuccess(result) // => true
+   * Result.getOrThrow(result) // => {"name":"Alice","age":30}
    * ```
    *
    * @category parsing
@@ -1037,12 +1032,7 @@ export class Yaml {
    *
    * // Whole-stream validity check: fails if a document is invalid.
    * const result = Yaml.parseAllResult("a: 1\n---\nb: 2\n");
-   * if (Result.isSuccess(result)) {
-   *   result.success // => [{"a":1},{"b":2}]
-   * } else {
-   *   result.failure.message.length > 0 // => true
-   * }
-   * Result.isSuccess(result) // => true
+   * Result.getOrThrow(result) // => [{"a":1},{"b":2}]
    * ```
    *
    * @category parsing
@@ -1102,12 +1092,7 @@ export class Yaml {
    * import * as Result from "effect/Result";
    *
    * const result = Yaml.stringifyResult({ name: "Alice" });
-   * if (Result.isFailure(result)) {
-   *   result.failure.message.length > 0 // => true
-   * } else {
-   *   result.success === "name: Alice\n" // => true
-   * }
-   * Result.isSuccess(result) // => true
+   * Result.getOrThrow(result) // => "name: Alice\n"
    * ```
    *
    * @category serialization

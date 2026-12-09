@@ -33,7 +33,7 @@ describe("round 2 integration seams", () => {
     Effect.sync(() => {
       const docs = parseCSTAll("a: [1, 2]\n")
       assert.isTrue(CstNodes.is(docs))
-      assert.isFalse(S.is(CstNode)({ type: "unknown", source: "", offset: 0, length: 0 }))
+      assert.isFalse(CstNode.is({ type: "unknown", source: "", offset: 0, length: 0 }))
       assert.isTrue(S.is(ParseOptionsInput)({ strict: false, maxAliasCount: 4, uniqueKeys: true }))
       assert.isFalse(S.is(ParseOptionsInput)({ strict: "false" }))
       assert.isTrue(

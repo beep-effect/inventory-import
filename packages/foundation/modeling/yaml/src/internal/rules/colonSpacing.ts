@@ -161,7 +161,7 @@ const spacesAfterFinding: {
  *
  * const config = YamlLintConfig.make({ rules: { "colon-spacing": "error" } });
  * const diagnostics = YamlLint.run("a:  1\n", [colonSpacing], config);
- * diagnostics[0]?.message // => "Scalar"
+ * diagnostics[0]?.message // => 'Too many spaces after ":" (2 > 1)'
  * ```
  *
  * @category validation

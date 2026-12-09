@@ -76,9 +76,9 @@ export declare namespace RawEdit {
  * **Example** (Inspect a changed scalar and unchanged text)
  *
  * ```ts
- * import { computeEdits } from "./diff.ts"
+ * import { computeEdits, RawEdit } from "./diff.ts"
  *
- * computeEdits("name: Ada", "name: Eva") // => [{"offset":6,"length":2,"content":"Ev"}]
+ * computeEdits("name: Ada", "name: Eva") // => [RawEdit.make({ offset: 6, length: 2, content: "Ev" })]
  * computeEdits("name: Ada", "name: Ada").length // => 0
  * ```
  *
@@ -91,10 +91,10 @@ export const computeEdits: {
    * **Example** (Inspect a changed scalar and unchanged text in a pipe)
    *
    * ```ts
-   * import { computeEdits } from "./diff.ts"
+   * import { computeEdits, RawEdit } from "./diff.ts"
    * import { pipe } from "effect/Function"
    *
-   * pipe("name: Ada", computeEdits("name: Eva")) // => [{"offset":6,"length":2,"content":"Ev"}]
+   * pipe("name: Ada", computeEdits("name: Eva")) // => [RawEdit.make({ offset: 6, length: 2, content: "Ev" })]
    * computeEdits("name: Ada", "name: Ada").length // => 0
    * ```
    */
@@ -105,9 +105,9 @@ export const computeEdits: {
    * **Example** (Inspect a changed scalar and unchanged text)
    *
    * ```ts
-   * import { computeEdits } from "./diff.ts"
+   * import { computeEdits, RawEdit } from "./diff.ts"
    *
-   * computeEdits("name: Ada", "name: Eva") // => [{"offset":6,"length":2,"content":"Ev"}]
+   * computeEdits("name: Ada", "name: Eva") // => [RawEdit.make({ offset: 6, length: 2, content: "Ev" })]
    * computeEdits("name: Ada", "name: Ada").length // => 0
    * ```
    */

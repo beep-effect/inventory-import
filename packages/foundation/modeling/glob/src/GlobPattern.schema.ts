@@ -34,7 +34,7 @@ import { escape as engineEscape } from "./internal/escape.ts"
 import { $I } from "./internal/identity.ts"
 import { isGuardExceeded, rethrowForeign } from "./internal/limits.ts"
 import { GLOBSTAR, Minimatch } from "./internal/minimatch.ts"
-import type { EngineOptions, EngineOptionsInput, ParseReturnFiltered } from "./internal/types.ts"
+import type { EngineOptionsInput, ParseReturnFiltered } from "./internal/types.ts"
 import { unescape as engineUnescape } from "./internal/unescape.ts"
 
 /**
@@ -325,7 +325,28 @@ export declare namespace GlobPatternOptions {
    *
    * @category models
    */
-  export type Encoded = EngineOptions.Encoded
+  export interface Encoded {
+    readonly nobrace?: boolean
+    readonly nocomment?: boolean
+    readonly nonegate?: boolean
+    readonly noglobstar?: boolean
+    readonly noext?: boolean
+    readonly dot?: boolean
+    readonly nocase?: boolean
+    readonly nocaseMagicOnly?: boolean
+    readonly magicalBraces?: boolean
+    readonly matchBase?: boolean
+    readonly flipNegate?: boolean
+    readonly partial?: boolean
+    readonly preserveMultipleSlashes?: boolean
+    readonly windowsPathsNoEscape?: boolean
+    readonly windowsNoMagicRoot?: boolean
+    readonly optimizationLevel?: number
+    readonly platform?: Platform.Encoded
+    readonly braceExpandMax?: number
+    readonly maxGlobstarRecursion?: number
+    readonly maxExtglobRecursion?: number
+  }
 }
 
 type EngineOptionKey = keyof GlobPatternOptions & keyof EngineOptionsInput

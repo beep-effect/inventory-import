@@ -843,7 +843,7 @@ const parseDocuments: {
  * const documents = parseCSTAll("true")
  * documents.length // => 1
  * documents[0]?.children?.[0]?.type // => "FlowScalar"
- * documents[0]?.children?.[0]?.source // => true
+ * documents[0]?.children?.[0]?.source // => "true"
  * ```
  *
  * @category parsing

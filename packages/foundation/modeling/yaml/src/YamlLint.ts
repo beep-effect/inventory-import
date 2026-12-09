@@ -823,7 +823,7 @@ export class YamlStyleConflictError extends S.TaggedError<YamlStyleConflictError
    *   rule: "quoted-strings", dimension: "quoteType", candidates: [StyleVoteTally.make({ rule: "quoted-strings", dimension: "quoteType", value: "double", count: 2, offset: 0, length: 3, line: 0, character: 0 })],
    * });
    * const error = YamlStyleConflictError.make({ conflicts: [conflict] });
-   * error.message // => "Scalar"
+   * error.message // => 'Conflicting style for quoted-strings.quoteType: "double" (2×, first at 1:1)'
    * ```
    *
    * @category getters

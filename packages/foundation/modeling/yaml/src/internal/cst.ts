@@ -96,9 +96,8 @@ const cstNodeFields = {
  * **Example** (Validate a nested raw node)
  *
  * ```ts
- * import * as S from "effect/Schema"
  * import { CstNode } from "./cst.ts"
- * S.is(CstNode)(CstNode.make({ type: "Document", source: "", offset: 0, length: 0, children: [] })) // => true
+ * CstNode.is(CstNode.make({ type: "Document", source: "", offset: 0, length: 0, children: [] })) // => true
  * ```
  *
  * @category schemas
@@ -113,7 +112,10 @@ export class CstNode extends S.Class<CstNode, { readonly brand: unique symbol }>
     )
   },
   { description: "Recursive concrete syntax tree preserving every raw source span." }
-) {}
+) {
+  /** Checks whether an unknown value is a CST node. */
+  static readonly is = S.is(this)
+}
 
 export declare namespace CstNode {
   /**

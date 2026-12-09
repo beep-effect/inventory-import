@@ -1,5 +1,7 @@
 /**
- * decision: imperative-scanner
+ * Scans YAML source into tokens.
+ *
+ * https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-25-imperative-scanner.md
  *
  * @packageDocumentation
  */

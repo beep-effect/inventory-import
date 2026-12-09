@@ -107,12 +107,13 @@ const isYamlScalar = S.is(YamlScalar)
  * ```ts
  * import { CstNode } from "../cst.ts"
  * import { ParseOptionsInput } from "../options.ts"
+ * import { NodeMeta } from "./state.ts"
  * import { validatePendingProperty } from "./block.ts"
  * import { createState } from "./state.ts"
  * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
  *
  * const state = createState("&a &b value", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
- * validatePendingProperty(CstNode.make({ type: "Anchor", source: "&b", offset: 3, length: 2 }), { anchor: "a" }, state)
+ * validatePendingProperty(CstNode.make({ type: "Anchor", source: "&b", offset: 3, length: 2 }), NodeMeta.make({ anchor: "a" }), state)
  * state.errors.items()[0]?.code // => "UnexpectedToken"
  * ```
  *
@@ -159,7 +160,7 @@ export function validatePendingProperty(
  * const state = createState("", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
  * const source: CstNode = CstNode.make({ type: "BlockMap", source: "", offset: 0, length: 0 })
  * const map = composeBlockMap(source, state, undefined, NodeMeta.make({ anchor: "config" }))
- * `${map.style}:${map.items.length}:${map.anchor}` // => "block:0:config"
+ * const summary = `${map.style}:${map.items.length}:${map.anchor}` // => "block:0:config"
  * ```
  *
  * @category parsing
@@ -181,7 +182,7 @@ export const composeBlockMap: {
    * const state = createState("", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
    * const source: CstNode = CstNode.make({ type: "BlockMap", source: "", offset: 0, length: 0 })
    * const map = pipe(source, composeBlockMap(state, undefined, NodeMeta.make({ anchor: "config" })))
-   * `${map.style}:${map.items.length}:${map.anchor}` // => "block:0:config"
+   * const summary = `${map.style}:${map.items.length}:${map.anchor}` // => "block:0:config"
    * ```
    */
   (state: ComposerState, externalFirstKey?: YamlNode, meta?: NodeMeta): (blockMapCst: CstNode) => YamlMap
@@ -200,7 +201,7 @@ export const composeBlockMap: {
    * const state = createState("", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
    * const source: CstNode = CstNode.make({ type: "BlockMap", source: "", offset: 0, length: 0 })
    * const map = composeBlockMap(source, state, undefined, NodeMeta.make({ anchor: "config" }))
-   * `${map.style}:${map.items.length}:${map.anchor}` // => "block:0:config"
+   * const summary = `${map.style}:${map.items.length}:${map.anchor}` // => "block:0:config"
    * ```
    */
   (blockMapCst: CstNode, state: ComposerState, externalFirstKey?: YamlNode, meta?: NodeMeta): YamlMap
@@ -435,7 +436,7 @@ export declare namespace SemanticKey {
  * import { SemanticValueSep } from "./block.ts"
  *
  * const item = SemanticValueSep.make({ kind: "ValueSep", offset: 4 })
- * item.kind // => "value-sep"
+ * item.kind // => "ValueSep"
  * ```
  *
  * @category schemas
@@ -600,7 +601,7 @@ export const commentItem = (child: CstNode): SemanticComment =>
  * import * as S from "effect/Schema"
  *
  * const item = S.decodeUnknownSync(SemanticItem)({ kind: "ValueSep", offset: 4 })
- * item.kind // => "value-sep"
+ * item.kind // => "ValueSep"
  * ```
  *
  * @category schemas
@@ -2137,7 +2138,7 @@ const consumeValueNodeForNullKey: {
  *
  * const integer = YamlScalar.make({ value: 1, style: "plain", offset: 0, length: 1 })
  * const floating = YamlScalar.make({ value: 1, style: "plain", offset: 0, length: 3 })
- * `${keyIdentity(integer, "1")},${keyIdentity(floating, "1.0")}` // => "i:1,f:1"
+ * const summary = `${keyIdentity(integer, "1")},${keyIdentity(floating, "1.0")}` // => "i:1,f:1"
  * ```
  *
  * @category utilities
@@ -2155,7 +2156,7 @@ export const keyIdentity: {
    *
    * const integer = YamlScalar.make({ value: 1, style: "plain", offset: 0, length: 1 })
    * const floating = YamlScalar.make({ value: 1, style: "plain", offset: 0, length: 3 })
-   * `${pipe(integer, keyIdentity("1"))},${keyIdentity(floating, "1.0")}` // => "i:1,f:1"
+   * const summary = `${pipe(integer, keyIdentity("1"))},${keyIdentity(floating, "1.0")}` // => "i:1,f:1"
    * ```
    */
   (text: string): (key: YamlScalar) => string
@@ -2170,7 +2171,7 @@ export const keyIdentity: {
    *
    * const integer = YamlScalar.make({ value: 1, style: "plain", offset: 0, length: 1 })
    * const floating = YamlScalar.make({ value: 1, style: "plain", offset: 0, length: 3 })
-   * `${keyIdentity(integer, "1")},${keyIdentity(floating, "1.0")}` // => "i:1,f:1"
+   * const summary = `${keyIdentity(integer, "1")},${keyIdentity(floating, "1.0")}` // => "i:1,f:1"
    * ```
    */
   (key: YamlScalar, text: string): string
@@ -2771,7 +2772,7 @@ const validatePropertyContinuationColumn: {
  * const state = createState("", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
  * const source: CstNode = CstNode.make({ type: "BlockSeq", source: "", offset: 0, length: 0 })
  * const seq = composeBlockSeq(source, state, NodeMeta.make({ tag: "!!seq" }))
- * `${seq.style}:${seq.items.length}:${seq.tag}` // => "block:0:!!seq"
+ * const summary = `${seq.style}:${seq.items.length}:${seq.tag}` // => "block:0:!!seq"
  * ```
  *
  * @category parsing
@@ -2793,7 +2794,7 @@ export const composeBlockSeq: {
    * const state = createState("", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
    * const source: CstNode = CstNode.make({ type: "BlockSeq", source: "", offset: 0, length: 0 })
    * const seq = pipe(source, composeBlockSeq(state, NodeMeta.make({ tag: "!!seq" })))
-   * `${seq.style}:${seq.items.length}:${seq.tag}` // => "block:0:!!seq"
+   * const summary = `${seq.style}:${seq.items.length}:${seq.tag}` // => "block:0:!!seq"
    * ```
    */
   (state: ComposerState, meta?: NodeMeta): (cst: CstNode) => YamlSeq
@@ -2812,7 +2813,7 @@ export const composeBlockSeq: {
    * const state = createState("", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
    * const source: CstNode = CstNode.make({ type: "BlockSeq", source: "", offset: 0, length: 0 })
    * const seq = composeBlockSeq(source, state, NodeMeta.make({ tag: "!!seq" }))
-   * `${seq.style}:${seq.items.length}:${seq.tag}` // => "block:0:!!seq"
+   * const summary = `${seq.style}:${seq.items.length}:${seq.tag}` // => "block:0:!!seq"
    * ```
    */
   (cst: CstNode, state: ComposerState, meta?: NodeMeta): YamlSeq
@@ -3283,7 +3284,7 @@ const composeBlockSeqInner = ({
  * const children: CstNode[] = [CstNode.make({ type: "Whitespace", source: ":", offset: 4, length: 1 })]
  * const key = YamlScalar.make({ value: "name", style: "plain", offset: 0, length: 4 })
  * const map = composeFlatBlockMap(children, 0, parent, state, key)
- * `${map.items.length}:${map.length}` // => "1:5"
+ * const summary = `${map.items.length}:${map.length}` // => "1:5"
  * ```
  *
  * @category parsing
@@ -3308,7 +3309,7 @@ export const composeFlatBlockMap: {
    * const children: CstNode[] = [CstNode.make({ type: "Whitespace", source: ":", offset: 4, length: 1 })]
    * const key = YamlScalar.make({ value: "name", style: "plain", offset: 0, length: 4 })
    * const map = pipe(children, composeFlatBlockMap(0, parent, state, key, undefined))
-   * `${map.items.length}:${map.length}` // => "1:5"
+   * const summary = `${map.items.length}:${map.length}` // => "1:5"
    * ```
    */
   (
@@ -3336,7 +3337,7 @@ export const composeFlatBlockMap: {
    * const children: CstNode[] = [CstNode.make({ type: "Whitespace", source: ":", offset: 4, length: 1 })]
    * const key = YamlScalar.make({ value: "name", style: "plain", offset: 0, length: 4 })
    * const map = composeFlatBlockMap(children, 0, parent, state, key, undefined)
-   * `${map.items.length}:${map.length}` // => "1:5"
+   * const summary = `${map.items.length}:${map.length}` // => "1:5"
    * ```
    */
   (
