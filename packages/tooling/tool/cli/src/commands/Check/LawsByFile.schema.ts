@@ -114,6 +114,15 @@ export const LedgerLawsMode = LiteralKit(["chosen", "whole", "by-file"]).pipe(
 
 export type LedgerLawsMode = typeof LedgerLawsMode.Type
 
+export declare namespace LedgerLawsMode {
+  /**
+   * `LedgerLawsMode` as it is written.
+   *
+   * @category models
+   */
+  export type Encoded = "chosen" | "whole" | "by-file"
+}
+
 /**
  * How one law was run
  *
