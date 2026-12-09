@@ -57,7 +57,7 @@ A trial is done when it has been seen to fail on a broken variant of the code it
 | Report | What it holds |
 | --- | --- |
 | [01 The ladder, rung by rung and checked](research/01-the-ladder-rung-by-rung-and-checked.md) | What the repository holds on each rung, the best tool for each gap, the ranked gaps, the three trials, a draft of the rule evals and the census of stray Markdown. Three lanes; 95 of 307 claims read by sceptics: 89 confirmed, 5 corrected, 1 refuted. |
-| [02 Trial 1: a Quint model replayed on the writer](research/02-trial-1-a-quint-model-replayed-on-the-writer.md) | The confirm writer and the take-back walk modelled in Quint and checked with TLC (229 states, four rules, each seen failing on a planted break), and 80 of its traces replayed on the real sagas: a deleted wait on `ItemRows` in the writer fails 39 of them, in the walk 19, and the code as it is passes. Not worth a goal yet. |
+| [02 Trial 1: a Quint model replayed on the writer](research/02-trial-1-a-quint-model-replayed-on-the-writer.md) | The confirm writer and the take-back walk modelled in Quint and checked with TLC (229 states, four rules, each seen failing on a planted break), and 80 of its traces replayed on the real sagas: a deleted wait on `ItemRows` in the writer fails 39 of them, in the walk 19, and the code as it is passes. The same two deletions pass every existing test and Verify's search on hosted CI, so the gap is real; it gets two plain tests, and the replay no goal. |
 
 ## Decisions
 
@@ -74,6 +74,7 @@ A trial is done when it has been seen to fail on a broken variant of the code it
 - [Rule evals pilot on three runs and prune on five](decisions/2026-12-09-rule-evals-pilot-on-three-runs-and-prune-on-five.md)
 - [Rule evals run on Harbor](decisions/2026-12-09-rule-evals-run-on-harbor.md)
 - [Trial 1's two breaks are tried on the existing tests first](decisions/2026-12-09-trial-1s-two-breaks-are-tried-on-the-existing-tests-first.md)
+- [The two waits get plain tests in the domain package](decisions/2026-12-09-the-two-waits-get-plain-tests-in-the-domain-package.md)
 
 Two decisions of the [architecture log](../ideal-architecture/README.md) bound this packet: new goals enter
 [one in, one out](../ideal-architecture/decisions/2026-12-08-packets-open-now-and-goals-go-one-in-one-out.md), and
@@ -89,3 +90,6 @@ its research [starts now on three lanes](../ideal-architecture/decisions/2026-12
 - 2026-12-09 — Trial 1 run: a Quint model of the writer and the walk, checked with TLC and replayed on the real
   sagas, caught a planted break in each and passed the code as it is
   ([report 02](research/02-trial-1-a-quint-model-replayed-on-the-writer.md)).
+- 2026-12-09 — The same two breaks passed every job of hosted CI, the catalog's tests and Verify's search
+  included (two draft pull requests, read and closed). Benjamin chose two plain tests for the waits and no goal
+  for the replay.
