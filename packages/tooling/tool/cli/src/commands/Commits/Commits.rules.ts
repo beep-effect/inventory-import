@@ -8,10 +8,12 @@
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { endingOf } from "../Laws/Kinds.schema.ts"
-import { ChangeClass, PathClass } from "./Commits.schema.ts"
+import type { CheckPlaces, CommitHeader, MessagedCommit } from "./Commits.schema.ts"
+import { Advances, ChangeClass, ChangeClasses, ConventionalType, PathClass } from "./Commits.schema.ts"
 
 /** The endings of the module kinds that declare a schema a wire or a store reads. */
 const schemaEndings: ReadonlyArray<string> = [
@@ -225,3 +227,106 @@ export const changeClassesOf = (paths: ReadonlyArray<string>): ReadonlyArray<Cha
   const found = A.map(paths, (path) => PathClass.changeClass(classOf(path)))
   return A.filter(ChangeClass.literals, (one) => A.contains(found, one))
 }
+
+/**
+ * The steps a goal's plan numbers: the first cell of each row of its table, `4` or `3b`.
+ *
+ * **Example** (The steps of a plan's table)
+ *
+ * ```ts
+ * import { stepsOf } from "./Commits.rules.ts"
+ *
+ * stepsOf("| # | Step |\n| --- | --- |\n| 0 | One |\n| 3b | Two |\n") // => ["0", "3b"]
+ * ```
+ *
+ * @category getters
+ */
+export const stepsOf = (plan: string): ReadonlyArray<string> =>
+  A.getSomes(
+    A.map(Str.split("\n")(plan), (line) =>
+      O.flatMap(Str.match(/^\|\s*([0-9]+[a-z]?)\s*\|/)(line), (found) => O.fromNullishOr(found[1]))
+    )
+  )
+
+const typeRefusals = (header: CommitHeader): ReadonlyArray<string> =>
+  O.match(header.type, {
+    onNone: () => ["the header is not `type(scope): subject`"],
+    onSome: (type) =>
+      S.is(ConventionalType)(type)
+        ? []
+        : [`the type \`${type}\` is not one of ${A.join(ConventionalType.literals, ", ")}`]
+  })
+
+const scopeRefusal = (input: { readonly scope: string; readonly places: CheckPlaces }): O.Option<string> => {
+  const place = placeOfScope(input.scope)
+  if (A.contains(input.places.places, place) || A.contains(input.places.explorations, place)) return O.none()
+  if (A.contains(kindScopes, input.scope))
+    return O.some(`the scope \`${input.scope}\` is a kind of change: leave it out, the Change-Class trailer says it`)
+  if (A.some(input.places.goals, (goal) => goal.slug === input.scope))
+    return O.some(`the scope \`${input.scope}\` is a goal: write it as \`Advances: goals/${input.scope}\``)
+  return O.some(`the scope \`${input.scope}\` names no workspace, packet, \`scratch\` or \`repo\``)
+}
+
+const classRefusals = (commit: MessagedCommit): ReadonlyArray<string> => {
+  const derived = changeClassesOf(commit.paths)
+  const wanted = A.join(derived, ", ")
+  return O.match(commit.changeClass, {
+    onNone: () => [`no Change-Class trailer: write \`Change-Class: ${wanted}\``],
+    onSome: (written) =>
+      O.match(S.decodeOption(ChangeClasses)(written), {
+        onNone: () => [`the Change-Class trailer \`${written}\` names a class that is not one of the fifteen`],
+        onSome: (classes) => {
+          const extra = A.filter(classes, (one) => one !== "doc-comment" && !A.contains(derived, one))
+          const missing = A.filter(derived, (one) => !A.contains(classes, one))
+          return A.isReadonlyArrayEmpty(extra) && A.isReadonlyArrayEmpty(missing)
+            ? []
+            : [`the Change-Class trailer says \`${written}\`; the paths say \`${wanted}\``]
+        }
+      })
+  })
+}
+
+const advancesRefusals = (input: {
+  readonly advances: O.Option<string>
+  readonly places: CheckPlaces
+}): ReadonlyArray<string> =>
+  O.match(input.advances, {
+    onNone: () => [],
+    onSome: (written) =>
+      O.match(S.decodeOption(Advances)(written), {
+        onNone: () => [
+          `the Advances trailer \`${written}\` is not written \`goals/<slug>\` or \`goals/<slug>#<step>\``
+        ],
+        onSome: ({ goal, step }) =>
+          O.match(
+            A.findFirst(input.places.goals, (plan) => plan.slug === goal),
+            {
+              onNone: () => [`the Advances trailer names \`${goal}\`, which is no goal`],
+              onSome: (plan) =>
+                O.exists(step, (one) => !A.contains(plan.steps, one))
+                  ? [
+                      `the Advances trailer names step ${O.getOrElse(step, () => "")} of \`${goal}\`, which its plan does not number`
+                    ]
+                  : []
+            }
+          )
+      })
+  })
+
+/**
+ * What is wrong with one commit: its header's type, its scope read through the alias table, its `Change-Class`
+ * trailer beside the classes its paths give it, and its `Advances` trailer beside the goals and their plans. None
+ * when the commit passes.
+ *
+ * @category predicates
+ */
+export const refusalsOf = (input: {
+  readonly commit: MessagedCommit
+  readonly header: CommitHeader
+  readonly places: CheckPlaces
+}): ReadonlyArray<string> => [
+  ...typeRefusals(input.header),
+  ...A.getSomes([O.flatMap(input.header.scope, (scope) => scopeRefusal({ scope, places: input.places }))]),
+  ...classRefusals(input.commit),
+  ...advancesRefusals({ advances: input.commit.advances, places: input.places })
+]
