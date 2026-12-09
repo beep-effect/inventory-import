@@ -449,30 +449,35 @@ const typeNamesUnder = (node: Node): ReadonlyArray<string> =>
  * field of an argument. A name that is only called (`make` of `make(…)`, `$I` of a tagged template) is left out.
  */
 const valuesGiven = (node: Node): ReadonlyArray<string> =>
-  node.type === syntaxNodeTypes.Identifier || node.type === "MemberExpression"
-    ? O.toArray(rootOf(node))
-    : node.type === "CallExpression"
-      ? A.appendAll(
-          O.match(child(node, "callee"), {
-            onNone: () => A.empty<string>(),
-            onSome: (callee) =>
-              callee.type === "MemberExpression"
-                ? A.flatMap(O.toArray(child(callee, "object")), valuesGiven)
-                : callee.type === "CallExpression"
-                  ? valuesGiven(callee)
-                  : A.empty<string>()
-          }),
-          A.flatMap(nodes(node["arguments"]), valuesGiven)
-        )
-      : node.type === "ObjectExpression"
-        ? A.flatMap(nodes(node["properties"]), (property) =>
-            A.flatMap(O.toArray(child(property, property.type === "SpreadElement" ? "argument" : "value")), valuesGiven)
-          )
-        : node.type === "ArrayExpression"
-          ? A.flatMap(nodes(node["elements"]), valuesGiven)
-          : node.type === "SpreadElement"
-            ? A.flatMap(O.toArray(child(node, "argument")), valuesGiven)
-            : []
+  A.flatMap(O.toArray(R.get(valuesGivenBy, node.type)), (read) => read(node))
+
+/** The values a call is given: those of what it is called on, or of the call it is, and of its arguments. */
+const calledValues = (node: Node): ReadonlyArray<string> =>
+  A.appendAll(
+    O.match(child(node, "callee"), {
+      onNone: () => A.empty<string>(),
+      onSome: (callee) =>
+        callee.type === "MemberExpression"
+          ? A.flatMap(O.toArray(child(callee, "object")), valuesGiven)
+          : callee.type === "CallExpression"
+            ? valuesGiven(callee)
+            : A.empty<string>()
+    }),
+    A.flatMap(nodes(node["arguments"]), valuesGiven)
+  )
+
+/** The values each kind of expression is built from, by its type. */
+const valuesGivenBy: Readonly<Record<string, (node: Node) => ReadonlyArray<string>>> = {
+  [syntaxNodeTypes.Identifier]: (node) => O.toArray(rootOf(node)),
+  MemberExpression: (node) => O.toArray(rootOf(node)),
+  CallExpression: calledValues,
+  ObjectExpression: (node) =>
+    A.flatMap(nodes(node["properties"]), (property) =>
+      A.flatMap(O.toArray(child(property, property.type === "SpreadElement" ? "argument" : "value")), valuesGiven)
+    ),
+  ArrayExpression: (node) => A.flatMap(nodes(node["elements"]), valuesGiven),
+  SpreadElement: (node) => A.flatMap(O.toArray(child(node, "argument")), valuesGiven)
+}
 
 /** What the types written under some keys of a node refer to. */
 const under = (input: { readonly node: Node; readonly keys: ReadonlyArray<string> }): ReadonlyArray<string> =>
@@ -739,6 +744,172 @@ const barrelExceptions: Readonly<Record<string, string>> = {
     "forwards the operator-supplied Worker artifact's exports, which it cannot list"
 }
 
+/** One file as its rules read it: its package, the files beside it, the ways into it, and how a break is placed. */
+interface FileContext {
+  readonly pkg: PackageRead
+  readonly file: FileRead
+  readonly files: HashMap.HashMap<string, FileRead>
+  readonly offered: ReadonlyArray<Offered>
+  readonly at: (found: { readonly rule: InternalsRule; readonly line: number; readonly detail: string }) => Break
+  readonly source: boolean
+  readonly inside: boolean
+  readonly ways: ReadonlyArray<Way>
+}
+
+/** A link as a rule of one file reads it. */
+interface LinkRead {
+  readonly context: FileContext
+  readonly link: Link
+}
+
+/** The file a relative link names, from the root of its package. */
+const targetOf = ({ context, link }: LinkRead): O.Option<string> =>
+  isRelative(link.specifier)
+    ? O.some(normalize(`${dirOf(context.file.within)}/${withoutQuery(link.specifier)}`))
+    : O.none()
+
+/** Whether a link reaches into `internal/`. */
+const intoInternal = (read: LinkRead): boolean => O.exists(targetOf(read), isInternalPath)
+
+/** Whether the file a link names, outside `internal/`, imports this file back for its values. */
+const comesBack = ({ context, link }: LinkRead): boolean =>
+  O.exists(
+    fileNamed({ files: context.files, from: context.file.within, specifier: link.specifier }),
+    (other) =>
+      !isInternalPath(other.within) &&
+      A.some(
+        other.links,
+        (back) =>
+          !back.typeOnly &&
+          isRelative(back.specifier) &&
+          O.exists(
+            fileNamed({ files: context.files, from: other.within, specifier: back.specifier }),
+            (named) => named.within === context.file.within
+          )
+      )
+  )
+
+/** A source file that is an index file: a barrel. */
+const indexBreaks = ({ file, at }: FileContext): ReadonlyArray<Break> =>
+  stemOf(file.within) === "index" && file.code ? [at({ rule: "barrel", line: 1, detail: "an index file" })] : []
+
+/** A file inside `internal/` whose name has a form of its own. */
+const internalNameBreaks = ({ file, inside, at }: FileContext): ReadonlyArray<Break> =>
+  inside && file.code && !FileClass.is.Generated(file.is)
+    ? nameFormOf(file.within).pipe(
+        O.toArray,
+        A.map((form) => at({ rule: "internal-name", line: 1, detail: form }))
+      )
+    : []
+
+/** A file inside `internal/` that a pattern key opens. */
+const reachableBreaks = ({ inside, ways, at }: FileContext): ReadonlyArray<Break> =>
+  inside
+    ? A.map(
+        A.filter(ways, (way) => isPattern(way.key)),
+        (way) => at({ rule: "reachable-internal", line: 1, detail: `${way.key} opens it as ${way.subpath}` })
+      )
+    : []
+
+/** A public file of an exact library that no key opens. */
+const unexportedBreaks = ({ pkg, file, inside, ways, at }: FileContext): ReadonlyArray<Break> =>
+  !inside && file.code && !FileClass.is.Generated(file.is) && exactLibrary(pkg) && A.isReadonlyArrayEmpty(ways)
+    ? [at({ rule: "unexported-public", line: 1, detail: "outside internal/, and no key opens it" })]
+    : []
+
+/** A source file's own breaks, read from its name and the keys that open it. */
+const ownBreaks = (context: FileContext): ReadonlyArray<Break> =>
+  A.flatten([indexBreaks(context), internalNameBreaks(context), reachableBreaks(context), unexportedBreaks(context)])
+
+/** How a link's rule says a break of the file it reads. */
+const breakAt = ({ at }: FileContext): FileContext["at"] => at
+
+/** An `export *` in a source file that is not an index file or a listed exception. */
+const barrelLink = ({ context, link }: LinkRead): ReadonlyArray<Break> =>
+  context.source && link.all && stemOf(context.file.within) !== "index" && !R.has(barrelExceptions, context.file.path)
+    ? [breakAt(context)({ rule: "barrel", line: link.line, detail: `export * from "${link.specifier}"` })]
+    : []
+
+/** A public source file that re-exports from `internal/`. */
+const reexportedLink = (read: LinkRead): ReadonlyArray<Break> => {
+  const { context, link } = read
+  return context.source && !context.inside && link.reexport && intoInternal(read)
+    ? [
+        breakAt(context)({
+          rule: "reexported-internal",
+          line: link.line,
+          detail: `re-exports from "${link.specifier}"`
+        })
+      ]
+    : []
+}
+
+/** A file inside `internal/` that imports a file which imports it back. */
+const cycleLink = (read: LinkRead): ReadonlyArray<Break> => {
+  const { context, link } = read
+  return context.source && context.inside && !link.typeOnly && isRelative(link.specifier) && comesBack(read)
+    ? [
+        breakAt(context)({
+          rule: "internal-cycle",
+          line: link.line,
+          detail: `"${link.specifier}" imports this file back`
+        })
+      ]
+    : []
+}
+
+/** A source file that imports its own package by name. */
+const selfLink = ({ context, link }: LinkRead): ReadonlyArray<Break> =>
+  context.source &&
+  O.exists(context.pkg.name, (name) => link.specifier === name || Str.startsWith(`${name}/`)(link.specifier))
+    ? [breakAt(context)({ rule: "self-import", line: link.line, detail: `"${link.specifier}"` })]
+    : []
+
+/** An import of another workspace's subpath that its exports do not open. */
+const unexportedLink = ({ context, link }: LinkRead): ReadonlyArray<Break> =>
+  O.exists(offeredBy({ offered: context.offered, specifier: link.specifier }), ({ owner, subpath }) =>
+    O.exists(owner.exports, (exports) => O.isNone(openedBy({ exports, subpath })))
+  )
+    ? [breakAt(context)({ rule: "unexported-import", line: link.line, detail: `"${link.specifier}" is not exported` })]
+    : []
+
+/** The rules each link of a file is read by, in order. */
+const linkRules: ReadonlyArray<(read: LinkRead) => ReadonlyArray<Break>> = [
+  barrelLink,
+  reexportedLink,
+  cycleLink,
+  selfLink,
+  unexportedLink
+]
+
+/** Where a public file's exported signature names a value it took from `internal/`. */
+const signatureBreaks = (context: FileContext): ReadonlyArray<Break> => {
+  const { file, at } = context
+  const taken = A.flatMap(
+    A.filter(
+      file.links,
+      (link) =>
+        !link.reexport &&
+        intoInternal({ context, link }) &&
+        !O.exists(targetOf({ context, link }), (target) => stemOf(target) === "identity")
+    ),
+    (link: Link) => A.map(link.locals, (local) => ({ local, specifier: link.specifier }))
+  )
+  return context.source && !context.inside && A.isReadonlyArrayNonEmpty(context.ways)
+    ? A.flatMap(file.signatures, (signature) =>
+        A.map(
+          A.filter(taken, ({ local }) => A.contains(signature.names, local)),
+          ({ local, specifier }) =>
+            at({
+              rule: "internal-signature",
+              line: signature.line,
+              detail: `${signature.exported} names ${local} of "${specifier}"`
+            })
+        )
+      )
+    : []
+}
+
 /** The breaks of the rules read from one file. */
 const fileBreaks = (input: {
   readonly pkg: PackageRead
@@ -758,94 +929,14 @@ const fileBreaks = (input: {
     })
   const source = Str.startsWith("src/")(file.within) && !FileClass.is.Test(file.is)
   const inside = isInternalPath(file.within)
-  const exported = pkg.exports
-  const ways = O.match(exported, {
+  const ways = O.match(pkg.exports, {
     onNone: () => A.empty<Way>(),
     onSome: (exports) => waysInto({ exports, within: file.within })
   })
-  const targetOf = (link: Link): O.Option<string> =>
-    isRelative(link.specifier) ? O.some(normalize(`${dirOf(file.within)}/${withoutQuery(link.specifier)}`)) : O.none()
-  const intoInternal = (link: Link): boolean => O.exists(targetOf(link), isInternalPath)
-  const comesBack = (link: Link): boolean =>
-    O.exists(
-      fileNamed({ files: input.files, from: file.within, specifier: link.specifier }),
-      (other) =>
-        !isInternalPath(other.within) &&
-        A.some(
-          other.links,
-          (back) =>
-            !back.typeOnly &&
-            isRelative(back.specifier) &&
-            O.exists(
-              fileNamed({ files: input.files, from: other.within, specifier: back.specifier }),
-              (named) => named.within === file.within
-            )
-        )
-    )
-  const ofFile = source
-    ? A.flatten([
-        stemOf(file.within) === "index" && file.code ? [at({ rule: "barrel", line: 1, detail: "an index file" })] : [],
-        inside && file.code && !FileClass.is.Generated(file.is)
-          ? nameFormOf(file.within).pipe(
-              O.toArray,
-              A.map((form) => at({ rule: "internal-name", line: 1, detail: form }))
-            )
-          : [],
-        inside
-          ? A.map(
-              A.filter(ways, (way) => isPattern(way.key)),
-              (way) => at({ rule: "reachable-internal", line: 1, detail: `${way.key} opens it as ${way.subpath}` })
-            )
-          : [],
-        !inside && file.code && !FileClass.is.Generated(file.is) && exactLibrary(pkg) && A.isReadonlyArrayEmpty(ways)
-          ? [at({ rule: "unexported-public", line: 1, detail: "outside internal/, and no key opens it" })]
-          : []
-      ])
-    : []
-  const ofLinks = A.flatMap(file.links, (link) =>
-    A.flatten([
-      source && link.all && stemOf(file.within) !== "index" && !R.has(barrelExceptions, file.path)
-        ? [at({ rule: "barrel", line: link.line, detail: `export * from "${link.specifier}"` })]
-        : [],
-      source && !inside && link.reexport && intoInternal(link)
-        ? [at({ rule: "reexported-internal", line: link.line, detail: `re-exports from "${link.specifier}"` })]
-        : [],
-      source && inside && !link.typeOnly && isRelative(link.specifier) && comesBack(link)
-        ? [at({ rule: "internal-cycle", line: link.line, detail: `"${link.specifier}" imports this file back` })]
-        : [],
-      source && O.exists(pkg.name, (name) => link.specifier === name || Str.startsWith(`${name}/`)(link.specifier))
-        ? [at({ rule: "self-import", line: link.line, detail: `"${link.specifier}"` })]
-        : [],
-      O.exists(offeredBy({ offered: input.offered, specifier: link.specifier }), ({ owner, subpath }) =>
-        O.exists(owner.exports, (exports) => O.isNone(openedBy({ exports, subpath })))
-      )
-        ? [at({ rule: "unexported-import", line: link.line, detail: `"${link.specifier}" is not exported` })]
-        : []
-    ])
-  )
-  const taken = A.flatMap(
-    A.filter(
-      file.links,
-      (link) =>
-        !link.reexport && intoInternal(link) && !O.exists(targetOf(link), (target) => stemOf(target) === "identity")
-    ),
-    (link: Link) => A.map(link.locals, (local) => ({ local, specifier: link.specifier }))
-  )
-  const ofSignatures =
-    source && !inside && A.isReadonlyArrayNonEmpty(ways)
-      ? A.flatMap(file.signatures, (signature) =>
-          A.map(
-            A.filter(taken, ({ local }) => A.contains(signature.names, local)),
-            ({ local, specifier }) =>
-              at({
-                rule: "internal-signature",
-                line: signature.line,
-                detail: `${signature.exported} names ${local} of "${specifier}"`
-              })
-          )
-        )
-      : []
-  return A.flatten<ReadonlyArray<ReadonlyArray<Break>>>([ofFile, ofLinks, ofSignatures])
+  const context: FileContext = { ...input, at, source, inside, ways }
+  const ofFile = source ? ownBreaks(context) : []
+  const ofLinks = A.flatMap(file.links, (link) => A.flatMap(linkRules, (rule) => rule({ context, link })))
+  return A.flatten<ReadonlyArray<ReadonlyArray<Break>>>([ofFile, ofLinks, signatureBreaks(context)])
 }
 
 /**

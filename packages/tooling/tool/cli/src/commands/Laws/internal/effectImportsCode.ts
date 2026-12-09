@@ -198,15 +198,21 @@ const is: {
   (parent: Node, key: string, node: Node): boolean
 } = dual(3, (parent: Node, key: string, node: Node): boolean => parent[key] === node)
 
-/** Positions where an identifier is a property's name, not a reference to a binding. */
-const isName: typeof isPropertyName = dual(
-  2,
-  (node: Node, parent: Node): boolean =>
-    (parent.type === "MemberExpression" && is(parent, "property", node) && parent["computed"] !== true) ||
-    (parent.type === "TSQualifiedName" && is(parent, "right", node)) ||
-    (parent.type === "JSXMemberExpression" && is(parent, "property", node)) ||
-    (parent.type === "JSXAttribute" && is(parent, "name", node)) ||
-    (typeIs(parent, [
+/** An identifier with the node that holds it. */
+interface Placed {
+  readonly node: Node
+  readonly parent: Node
+}
+
+/** Where an identifier is a property's name, not a reference to a binding: one rule a kind of position. */
+const nameRules: ReadonlyArray<(placed: Placed) => boolean> = [
+  ({ node, parent }) =>
+    parent.type === "MemberExpression" && is(parent, "property", node) && parent["computed"] !== true,
+  ({ node, parent }) => parent.type === "TSQualifiedName" && is(parent, "right", node),
+  ({ node, parent }) => parent.type === "JSXMemberExpression" && is(parent, "property", node),
+  ({ node, parent }) => parent.type === "JSXAttribute" && is(parent, "name", node),
+  ({ node, parent }) =>
+    typeIs(parent, [
       "Property",
       "MethodDefinition",
       "PropertyDefinition",
@@ -215,20 +221,25 @@ const isName: typeof isPropertyName = dual(
       "TSMethodSignature",
       "TSEnumMember"
     ]) &&
-      is(parent, "key", node) &&
-      parent["computed"] !== true &&
-      parent["shorthand"] !== true) ||
-    (typeIs(parent, ["LabeledStatement", "BreakStatement", "ContinueStatement"]) && is(parent, "label", node)) ||
-    typeIs(parent, ["ImportSpecifier", "ImportNamespaceSpecifier", "ImportDefaultSpecifier"]) ||
-    (parent.type === "TSModuleDeclaration" && is(parent, "id", node))
+    is(parent, "key", node) &&
+    parent["computed"] !== true &&
+    parent["shorthand"] !== true,
+  ({ node, parent }) =>
+    typeIs(parent, ["LabeledStatement", "BreakStatement", "ContinueStatement"]) && is(parent, "label", node),
+  ({ parent }) => typeIs(parent, ["ImportSpecifier", "ImportNamespaceSpecifier", "ImportDefaultSpecifier"]),
+  ({ node, parent }) => parent.type === "TSModuleDeclaration" && is(parent, "id", node)
+]
+
+/** Positions where an identifier is a property's name, not a reference to a binding. */
+const isName: typeof isPropertyName = dual(2, (node: Node, parent: Node): boolean =>
+  A.some(nameRules, (rule) => rule({ node, parent }))
 )
 
-/** Positions where an identifier declares a new binding, which would shadow an import of the same name. */
-const declares: typeof isDeclaration = dual(
-  2,
-  (node: Node, parent: Node): boolean =>
-    (parent.type === "VariableDeclarator" && is(parent, "id", node)) ||
-    (typeIs(parent, [
+/** Where an identifier declares a new binding: one rule a kind of position. */
+const declarationRules: ReadonlyArray<(placed: Placed) => boolean> = [
+  ({ node, parent }) => parent.type === "VariableDeclarator" && is(parent, "id", node),
+  ({ node, parent }) =>
+    typeIs(parent, [
       "FunctionDeclaration",
       "FunctionExpression",
       "ClassDeclaration",
@@ -236,15 +247,19 @@ const declares: typeof isDeclaration = dual(
       "TSTypeAliasDeclaration",
       "TSInterfaceDeclaration",
       "TSEnumDeclaration"
-    ]) &&
-      is(parent, "id", node)) ||
-    (parent.type === "TSTypeParameter" && is(parent, "name", node)) ||
-    (typeIs(parent, ["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"]) &&
-      A.contains(nodes(parent["params"]), node)) ||
-    (parent.type === "CatchClause" && is(parent, "param", node)) ||
-    parent.type === "ArrayPattern" ||
-    parent.type === "RestElement" ||
-    (parent.type === "AssignmentPattern" && is(parent, "left", node))
+    ]) && is(parent, "id", node),
+  ({ node, parent }) => parent.type === "TSTypeParameter" && is(parent, "name", node),
+  ({ node, parent }) =>
+    typeIs(parent, ["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"]) &&
+    A.contains(nodes(parent["params"]), node),
+  ({ node, parent }) => parent.type === "CatchClause" && is(parent, "param", node),
+  ({ parent }) => parent.type === "ArrayPattern" || parent.type === "RestElement",
+  ({ node, parent }) => parent.type === "AssignmentPattern" && is(parent, "left", node)
+]
+
+/** Positions where an identifier declares a new binding, which would shadow an import of the same name. */
+const declares: typeof isDeclaration = dual(2, (node: Node, parent: Node): boolean =>
+  A.some(declarationRules, (rule) => rule({ node, parent }))
 )
 
 /**

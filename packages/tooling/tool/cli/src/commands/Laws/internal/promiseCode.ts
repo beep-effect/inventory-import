@@ -201,17 +201,24 @@ const placedUnder = (parent: Node): ReadonlyArray<Placed> =>
 const referenceUse = (placed: Placed): O.Option<PromiseUse> =>
   O.match(placed.within, {
     onNone: () => O.some(PromiseUse.Enum.Value),
-    onSome: ({ key, parent }): O.Option<PromiseUse> => {
-      if (parent.type === "NewExpression" && key === "callee") return O.some(PromiseUse.Enum.New)
-      if (parent.type === "MemberExpression" && key === "object") return O.some(PromiseUse.Enum.Static)
-      // `x.Promise`: a member's name after a dot, unless the member is the global object's, read as a whole.
-      if (parent.type === "MemberExpression" && key === "property" && parent["computed"] !== true) return O.none()
-      if (A.contains(naming, key) || parent.type === "TSTypeReference" || parent.type === "TSQualifiedName") {
-        return O.none()
-      }
-      return O.some(PromiseUse.Enum.Value)
-    }
+    onSome: (within): O.Option<PromiseUse> =>
+      O.orElse(madeOrAsked(within), () => (onlyNames(within) ? O.none() : O.some(PromiseUse.Enum.Value)))
   })
+
+/** A reference made (`new Promise`) or asked a member of (`Promise.all`), by the field it stands in. */
+const madeOrAsked = ({ key, parent }: { readonly parent: Node; readonly key: string }): O.Option<PromiseUse> => {
+  if (parent.type === "NewExpression" && key === "callee") return O.some(PromiseUse.Enum.New)
+  if (parent.type === "MemberExpression" && key === "object") return O.some(PromiseUse.Enum.Static)
+  return O.none()
+}
+
+/** Whether a reference only names something: a member's name, a key, or a name in a type. */
+const onlyNames = ({ key, parent }: { readonly parent: Node; readonly key: string }): boolean =>
+  // `x.Promise`: a member's name after a dot, unless the member is the global object's, read as a whole.
+  (parent.type === "MemberExpression" && key === "property" && parent["computed"] !== true) ||
+  A.contains(naming, key) ||
+  parent.type === "TSTypeReference" ||
+  parent.type === "TSQualifiedName"
 
 /** What a node is, as a use of a Promise, when it is one, given the names the file's imports bind. */
 const useOf: {
