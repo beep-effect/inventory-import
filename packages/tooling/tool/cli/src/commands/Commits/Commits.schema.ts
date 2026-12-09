@@ -301,7 +301,7 @@ export const readLoggedCommits = readerOf({ codec: LoggedCommits, name: "LoggedC
  * import * as S from "effect/Schema"
  * import { ChangeClasses } from "./Commits.schema.ts"
  *
- * S.decodeOption(ChangeClasses)("logic, build") // => O.some(["logic", "build"])
+ * S.decodeOption(ChangeClasses)("logic, build") // => O.some(["logic", "build"] as const)
  * ```
  *
  * @category models

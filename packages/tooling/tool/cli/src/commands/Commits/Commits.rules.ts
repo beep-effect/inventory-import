@@ -123,7 +123,7 @@ export const classOf = (path: string): PathClass => {
  * import * as O from "effect/Option"
  * import { headerOf } from "./Commits.rules.ts"
  *
- * headerOf("fix(catalog-domain): a rule") // => O.some(["fix", O.some("catalog-domain")])
+ * headerOf("fix(catalog-domain): a rule") // => O.some(["fix", O.some("catalog-domain")] as const)
  * ```
  *
  * @category getters
