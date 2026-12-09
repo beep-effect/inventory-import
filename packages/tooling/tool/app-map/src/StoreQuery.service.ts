@@ -55,7 +55,7 @@ export const tableColumns = {
     samples: "BIGINT",
     jsonSchema: "VARCHAR",
     effectSchema: "VARCHAR",
-    schema: "JSON"
+    schema: "VARCHAR"
   }
 } as const
 

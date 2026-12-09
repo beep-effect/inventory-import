@@ -104,6 +104,10 @@ name = "explorer"
 enabled = true
 
 [[skills.config]]
+name = "map-keeper"
+enabled = true
+
+[[skills.config]]
 name = "fallow"
 enabled = true
 
