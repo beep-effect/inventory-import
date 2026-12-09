@@ -300,18 +300,20 @@ const joinBuilders = (all: ReadonlyArray<Builders>): Builders => ({
   runtimes: A.flatMap(all, (one) => one.runtimes)
 })
 
+/** The nodes that wrap an expression without changing what it stands for. */
+const wrappers: ReadonlyArray<string> = [
+  "ParenthesizedExpression",
+  "ChainExpression",
+  "TSNonNullExpression",
+  "TSAsExpression",
+  "TSSatisfiesExpression",
+  "TSTypeAssertion",
+  "TSInstantiationExpression"
+]
+
 /** The node an expression stands for, read through brackets, `!`, `as`, `satisfies` and type arguments. */
 const bare = (value: unknown): unknown =>
-  isNode(value) &&
-  (value.type === "ParenthesizedExpression" ||
-    value.type === "ChainExpression" ||
-    value.type === "TSNonNullExpression" ||
-    value.type === "TSAsExpression" ||
-    value.type === "TSSatisfiesExpression" ||
-    value.type === "TSTypeAssertion" ||
-    value.type === "TSInstantiationExpression")
-    ? bare(value["expression"])
-    : value
+  isNode(value) && A.contains(wrappers, value.type) ? bare(value["expression"]) : value
 
 /** An identifier's name, or "" for any other node. */
 const identifier = (value: unknown): string =>
@@ -448,19 +450,19 @@ const readChildren = (node: Node): ReadonlyArray<Node> => {
     ])
   }
   return A.filter(
-    A.flatMap(R.toEntries(node), ([key, value]) =>
-      A.contains(notRead, key) || key === "parent"
-        ? []
-        : A.contains(bindings, key)
-          ? A.flatMap(A.isArray(value) ? A.filter(value, isNode) : isNode(value) ? [value] : [], defaultsIn)
-          : A.isArray(value)
-            ? A.filter(value, isNode)
-            : isNode(value)
-              ? [value]
-              : []
-    ),
+    A.flatMap(R.toEntries(node), readEntry),
     (part) => !Str.startsWith("TS")(part.type) || A.contains(typedExpressions, part.type)
   )
+}
+
+/** The nodes a field holds: each node of a list, or the field's own node. */
+const nodesHeld = (value: unknown): ReadonlyArray<Node> =>
+  A.isArray(value) ? A.filter(value, isNode) : isNode(value) ? [value] : []
+
+/** The nodes of one field the law reads: none of a field it leaves out, and only the defaults of a binding. */
+const readEntry = ([key, value]: readonly [string, unknown]): ReadonlyArray<Node> => {
+  if (A.contains(notRead, key) || key === "parent") return []
+  return A.contains(bindings, key) ? A.flatMap(nodesHeld(value), defaultsIn) : nodesHeld(value)
 }
 
 /** Every variable declarator under a node, at any depth, with its name and its value. */

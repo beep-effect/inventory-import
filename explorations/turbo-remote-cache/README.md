@@ -4,7 +4,7 @@ title: Turbo's remote cache for every agent, worktree and machine
 description: How every worktree on every T3 Code machine reads and writes this repository's team on the shared turbo cache, set up through the repository's CLI.
 status: graduated
 stage: graduated
-next: The goal turbo-remote-cache is seeded and being built.
+next: Enroll tom-pc-1-wsl and grok-bot-vm, the goal turbo-cache-more-machines; the goal turbo-remote-cache is done.
 ---
 
 # Turbo's remote cache for every agent, worktree and machine
@@ -15,9 +15,9 @@ The shared cache exists: beep-effect's cache Worker serves this repository's tea
 
 Benjamin chose [one write token per machine](decisions/2026-12-05-one-write-token-per-machine.md), for [the four machines that have 1Password](decisions/2026-12-05-the-four-machines-with-1password-first.md), each [enrolled once](decisions/2026-12-05-a-machine-is-enrolled-once.md) through the CLI. A token that cannot be read [never stops a check](decisions/2026-12-05-an-unreadable-token-never-stops-a-check.md). A machine off the pins [publishes nothing](decisions/2026-12-05-a-machine-off-the-pins-publishes-nothing.md). The runner [shares one local folder](decisions/2026-12-05-the-cli-shares-one-local-cache-folder.md) per machine. Each token lives in [its machine's own vault](decisions/2026-12-05-a-token-lives-in-its-machines-own-vault.md), and [the agent does the beep-effect side](decisions/2026-12-05-the-agent-does-the-beep-effect-side.md). DankStation's primary clone [loses its cache lines](decisions/2026-12-05-the-primary-clones-env-loses-its-cache-lines.md). Benjamin [approved the brief](decisions/2026-12-05-the-turbo-remote-cache-brief-matches.md).
 
-Deferred: tom-pc-1-wsl and grok-bot-vm, until each has the `op` shim and the pinned toolchain.
+tom-pc-1-wsl and grok-bot-vm were deferred until each has the `op` shim and the pinned toolchain. On 2026-12-09 Benjamin asked for both, in a second goal, [turbo-cache-more-machines](../../goals/turbo-cache-more-machines/SPEC.md): tom-pc-1-wsl through [its own service account and vault](decisions/2026-12-09-tom-pc-1-wsl-gets-its-own-service-account-and-vault.md), grok-bot-vm with [its principal now and its enrollment when it is awake](decisions/2026-12-09-grok-bot-vm-gets-its-principal-now-and-is-enrolled-when-awake.md).
 
-List the goal and its status with `bun run beep docs links explorations/turbo-remote-cache`, or search the goal specifications with `rg -l "^from: explorations/turbo-remote-cache$" goals/*/SPEC.md`.
+List the goals and their status with `bun run beep docs links explorations/turbo-remote-cache`, or search the goal specifications with `rg -l "^from: explorations/turbo-remote-cache$" goals/*/SPEC.md`.
 
 ## Trail
 
@@ -25,3 +25,4 @@ List the goal and its status with `bun run beep docs links explorations/turbo-re
 - 2026-12-05 — Benjamin chose a write token per machine, the four machines with 1Password, one enrollment per machine and a local run when the token cannot be read.
 - 2026-12-05 — Benjamin chose the pin guard, the agent for the beep-effect side, each token's vault and the shared local folder.
 - 2026-12-05 — Benjamin approved the brief. Graduated to the turbo-remote-cache goal.
+- 2026-12-09 — The turbo-remote-cache goal closed. Benjamin asked for tom-pc-1-wsl and grok-bot-vm next and chose how each joins. Opened the turbo-cache-more-machines goal.

@@ -320,6 +320,17 @@ const isPipe = (callee: unknown): callee is Node =>
   callee["computed"] !== true &&
   O.exists(child(callee, "property"), (name) => nameOf(name) === "pipe")
 
+/** Whether a callee makes an atom per key: `perKey`, `family`, or the member of a namespace or `Atom` by that name. */
+const isKeyed = ({ makers, callee }: { readonly makers: Makers; readonly callee: unknown }): boolean =>
+  calledAs(makers.perKey)(callee) ||
+  calledAs(makers.family)(callee) ||
+  isMemberOf({ node: callee, objects: makers.namespaces, property: "perKey" }) ||
+  isMemberOf({ node: callee, objects: makers.atom, property: "family" })
+
+/** Whether a callee makes a scoped atom. */
+const isScoped = ({ makers, callee }: { readonly makers: Makers; readonly callee: unknown }): boolean =>
+  calledAs(makers.scopedMake)(callee) || isMemberOf({ node: callee, objects: makers.scopedAtom, property: "make" })
+
 /** How a value is made: read through `as`, `satisfies`, `!` and brackets, and a `.pipe(…)` through its receiver. */
 const makerOf =
   (makers: Makers) =>
@@ -329,18 +340,8 @@ const makerOf =
     const callee = bare(node["callee"])
     if (isPipe(callee))
       return O.match(child(callee, "object"), { onNone: () => Maker.Enum.Other, onSome: makerOf(makers) })
-    if (
-      calledAs(makers.perKey)(callee) ||
-      calledAs(makers.family)(callee) ||
-      isMemberOf({ node: callee, objects: makers.namespaces, property: "perKey" }) ||
-      isMemberOf({ node: callee, objects: makers.atom, property: "family" })
-    )
-      return Maker.Enum.Keyed
-    if (
-      calledAs(makers.scopedMake)(callee) ||
-      isMemberOf({ node: callee, objects: makers.scopedAtom, property: "make" })
-    )
-      return Maker.Enum.Scoped
+    if (isKeyed({ makers, callee })) return Maker.Enum.Keyed
+    if (isScoped({ makers, callee })) return Maker.Enum.Scoped
     return Maker.Enum.Other
   }
 

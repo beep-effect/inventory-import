@@ -276,6 +276,127 @@ export type UnsafeCall = Data.TaggedEnum<{
 export const UnsafeCall = Data.taggedEnum<UnsafeCall>()
 const indirectCall: UnsafeCall = UnsafeCall.Indirect()
 
+/** The parents of a walked tree's nodes. */
+interface ParentsOf {
+  readonly get: (node: Node) => Node | undefined
+}
+
+/** A use of a name the unsafe helper goes by: the identifier, its parent, and the names and namespaces it has. */
+interface UseRead {
+  readonly node: Node
+  readonly parent: Node
+  readonly name: unknown
+  readonly names: ReadonlyArray<string>
+  readonly namespaces: ReadonlyArray<string>
+  readonly parents: ParentsOf
+}
+
+/** A value re-export of the unsafe module, named or with `export *`. */
+const exportsUnsafeModule = (node: Node): boolean =>
+  (node.type === "ExportAllDeclaration" || node.type === "ExportNamedDeclaration") &&
+  isNode(node["source"]) &&
+  UnsafeModuleSpecifier.is(node["source"]["value"]) &&
+  node["exportKind"] !== "type"
+
+/** Whether a node is a call of `require`. */
+const isRequireCall = (parent: Node): boolean =>
+  parent.type === "CallExpression" && isNode(parent["callee"]) && parent["callee"]["name"] === "require"
+
+/** The unsafe module loaded by `import(...)` or `require(...)`. */
+const importsUnsafeModule = ({ node, parent }: { readonly node: Node; readonly parent: Node }): boolean =>
+  node.type === syntaxNodeTypes.Literal &&
+  UnsafeModuleSpecifier.is(node["value"]) &&
+  (parent.type === "ImportExpression" || isRequireCall(parent))
+
+/** An import, a type query, a type reference or a type-only export: where a name is no value use. */
+const isTypeOrImport = (ancestor: Node): boolean =>
+  ancestor.type === "ImportDeclaration" ||
+  ancestor.type === "TSTypeQuery" ||
+  ancestor.type === "TSTypeReference" ||
+  ancestor["exportKind"] === "type"
+
+/** Whether a node stands under an import or a type, climbing from its parent. */
+const underTypeOrImport = ({ parent, parents }: { readonly parent: Node; readonly parents: ParentsOf }): boolean => {
+  let ancestor: Node | undefined = parent
+  while (ancestor !== undefined) {
+    if (isTypeOrImport(ancestor)) return true
+    ancestor = parents.get(ancestor)
+  }
+  return false
+}
+
+/** Whether a member's property is `unsafeAssert`, by name when not computed or by its literal. */
+const isUnsafeAssertProperty = (member: Node): boolean => {
+  const property = member["property"]
+  return (
+    isNode(property) &&
+    ((property["name"] === "unsafeAssert" && member["computed"] !== true) || property["value"] === "unsafeAssert")
+  )
+}
+
+/** Whether a use is a namespace's object of a member. */
+const isNamespaceObject = ({ node, parent, name, namespaces }: UseRead): boolean =>
+  A.some(namespaces, (known) => known === name) && parent.type === "MemberExpression" && parent["object"] === node
+
+/** A namespace's own call of the helper: `U.unsafeAssert(...)` or `U["unsafeAssert"](...)`. */
+const namespaceCall = (use: UseRead): boolean => {
+  if (!isNamespaceObject(use)) return false
+  const { parent, parents } = use
+  const call = parents.get(parent)
+  return isUnsafeAssertProperty(parent) && call?.type === "CallExpression" && call["callee"] === parent
+}
+
+/** Uses of a helper's name that hand nothing on: a declared name, a property's name or key, a call, a namespace's call. */
+const harmlessUses: ReadonlyArray<(use: UseRead) => boolean> = [
+  ({ node, parent }) => parent["id"] === node,
+  ({ node, parent }) =>
+    parent.type === "MemberExpression" && parent["property"] === node && parent["computed"] !== true,
+  ({ node, parent }) =>
+    parent.type === syntaxNodeTypes.Property &&
+    parent["key"] === node &&
+    parent["value"] !== node &&
+    parent["computed"] !== true,
+  ({ node, parent, name, names }) =>
+    parent.type === "CallExpression" && parent["callee"] === node && A.some(names, (known) => known === name),
+  namespaceCall
+]
+
+/** Whether a member's property is named `unsafeAssert`, by name or by its literal. */
+const namesUnsafeAssert = (property: unknown): boolean =>
+  isNode(property) && (property["name"] === "unsafeAssert" || property["value"] === "unsafeAssert")
+
+/** Whether a callee is the helper, under a name it was imported as or on a namespace. */
+const callsHelper = ({
+  callee,
+  names,
+  namespaces
+}: {
+  readonly callee: Node
+  readonly names: ReadonlyArray<string>
+  readonly namespaces: ReadonlyArray<string>
+}): boolean => {
+  const direct = callee.type === syntaxNodeTypes.Identifier && A.some(names, (name) => name === callee["name"])
+  const object = callee["object"]
+  const member =
+    callee.type === "MemberExpression" &&
+    isNode(object) &&
+    A.some(namespaces, (name) => name === object["name"]) &&
+    namesUnsafeAssert(callee["property"])
+  return direct || member
+}
+
+/** A call of the helper: with a nonempty literal reason, or indirect when its reason is anything else. */
+const callOf = (node: Node): UnsafeCall => {
+  const args = node["arguments"]
+  const reason = A.isArray(args) ? args[1] : undefined
+  return isNode(reason) &&
+    reason.type === syntaxNodeTypes.Literal &&
+    P.isString(reason["value"]) &&
+    Str.isNonEmpty(Str.trim(reason["value"]))
+    ? UnsafeCall.Literal({ reason: reason["value"] })
+    : indirectCall
+}
+
 /**
  * Reads calls to the unsafe helper, following named import aliases and namespace imports.
  *
@@ -310,85 +431,19 @@ export const unsafeCalls = (input: { readonly file: string; readonly source: str
   const indirect = A.filter(nodes, (node) => {
     const parent = parents.get(node)
     if (parent === undefined) return false
-    if (
-      (node.type === "ExportAllDeclaration" || node.type === "ExportNamedDeclaration") &&
-      isNode(node["source"]) &&
-      UnsafeModuleSpecifier.is(node["source"]["value"]) &&
-      node["exportKind"] !== "type"
-    )
-      return true
-    if (
-      node.type === syntaxNodeTypes.Literal &&
-      UnsafeModuleSpecifier.is(node["value"]) &&
-      (parent.type === "ImportExpression" ||
-        (parent.type === "CallExpression" && isNode(parent["callee"]) && parent["callee"]["name"] === "require"))
-    )
-      return true
+    if (exportsUnsafeModule(node) || importsUnsafeModule({ node, parent })) return true
     if (node.type !== syntaxNodeTypes.Identifier) return false
     const name = node["name"]
     if (!A.some(A.appendAll(names, namespaces), (known) => known === name)) return false
-    let ancestor: Node | undefined = parent
-    while (ancestor !== undefined) {
-      if (
-        ancestor.type === "ImportDeclaration" ||
-        ancestor.type === "TSTypeQuery" ||
-        ancestor.type === "TSTypeReference" ||
-        ancestor["exportKind"] === "type"
-      )
-        return false
-      ancestor = parents.get(ancestor)
-    }
-    if (parent["id"] === node) return false
-    if (parent.type === "MemberExpression" && parent["property"] === node && parent["computed"] !== true) return false
-    if (
-      parent.type === syntaxNodeTypes.Property &&
-      parent["key"] === node &&
-      parent["value"] !== node &&
-      parent["computed"] !== true
-    )
-      return false
-    if (parent.type === "CallExpression" && parent["callee"] === node && A.some(names, (known) => known === name))
-      return false
-    if (
-      A.some(namespaces, (known) => known === name) &&
-      parent.type === "MemberExpression" &&
-      parent["object"] === node
-    ) {
-      const property = parent["property"]
-      const call = parents.get(parent)
-      if (
-        isNode(property) &&
-        ((property["name"] === "unsafeAssert" && parent["computed"] !== true) ||
-          property["value"] === "unsafeAssert") &&
-        call?.type === "CallExpression" &&
-        call["callee"] === parent
-      )
-        return false
-    }
-    return true
+    if (underTypeOrImport({ parent, parents })) return false
+    const use: UseRead = { node, parent, name, names, namespaces, parents }
+    return !A.some(harmlessUses, (harmless) => harmless(use))
   })
   const calls = A.filterMap(nodes, (node) => {
     const callee = node["callee"]
     if (node.type !== "CallExpression" || !isNode(callee)) return Result.failVoid
-    const direct = callee.type === syntaxNodeTypes.Identifier && A.some(names, (name) => name === callee["name"])
-    const object = callee["object"]
-    const member =
-      callee.type === "MemberExpression" &&
-      isNode(object) &&
-      A.some(namespaces, (name) => name === object["name"]) &&
-      isNode(callee["property"]) &&
-      (callee["property"]["name"] === "unsafeAssert" || callee["property"]["value"] === "unsafeAssert")
-    if (!direct && !member) return Result.failVoid
-    const args = node["arguments"]
-    const reason = A.isArray(args) ? args[1] : undefined
-    return Result.succeed(
-      isNode(reason) &&
-        reason.type === syntaxNodeTypes.Literal &&
-        P.isString(reason["value"]) &&
-        Str.isNonEmpty(Str.trim(reason["value"]))
-        ? UnsafeCall.Literal({ reason: reason["value"] })
-        : indirectCall
-    )
+    if (!callsHelper({ callee, names, namespaces })) return Result.failVoid
+    return Result.succeed(callOf(node))
   })
   return A.appendAll(
     calls,
@@ -441,6 +496,12 @@ const functionNamespaces = (node: Node): ReadonlyArray<string> =>
       )
     : []
 
+/** A specifier of `cast` in an import or a named re-export from effect/Function. */
+const namesCastIn = ({ node, parent }: { readonly node: Node; readonly parent: Node }): boolean => {
+  if (node.type === "ImportSpecifier") return parent.type === "ImportDeclaration" && isCast(node["imported"])
+  return node.type === "ExportSpecifier" && parent.type === "ExportNamedDeclaration" && isCast(node["local"])
+}
+
 /** A named import of `cast`, under any alias, or a re-export of it, named or with `export *`. */
 const reachesCastDirectly: {
   (parent: Node | undefined): (node: Node) => boolean
@@ -448,8 +509,7 @@ const reachesCastDirectly: {
 } = dual(2, (node: Node, parent: Node | undefined): boolean => {
   if (node.type === "ExportAllDeclaration") return fromFunction(node) && node["exportKind"] !== "type"
   if (parent === undefined || !fromFunction(parent)) return false
-  if (node.type === "ImportSpecifier") return parent.type === "ImportDeclaration" && isCast(node["imported"])
-  return node.type === "ExportSpecifier" && parent.type === "ExportNamedDeclaration" && isCast(node["local"])
+  return namesCastIn({ node, parent })
 })
 
 /** A namespace's `.cast`, `["cast"]`, or `{ cast }` taken from it. */
@@ -1118,6 +1178,67 @@ export const holdsPath: {
   return whole.test(collapsedSpace(text))
 })
 
+/** One entry of git's index: its mode, its object and its stage. */
+interface IndexEntry {
+  readonly mode: string
+  readonly object: string
+  readonly stage: string
+}
+
+/**
+ * The index's entries at exactly the decision's path. Each entry is "<mode> <object> <stage>\t<path>", split at its
+ * first tab, since a path may hold one; a folder's files are listed under it, never at its own path.
+ */
+const entriesAt = ({
+  entries,
+  decision
+}: {
+  readonly entries: ReadonlyArray<string>
+  readonly decision: string
+}): ReadonlyArray<IndexEntry> =>
+  A.filterMap(entries, (one) => {
+    const tab = Str.indexOf("\t")(one)
+    if (O.isNone(tab) || Str.slice(tab.value + 1)(one) !== decision) return Result.failVoid
+    const [mode = "", object = "", stage = ""] = Str.split(" ")(Str.slice(0, tab.value)(one))
+    return Result.succeed({ mode, object, stage })
+  })
+
+/** A decision with no stage-0 entry: unmerged when git holds its conflict, else untracked or missing from the tree. */
+const unstagedStanding = Effect.fn("Assertions.unstagedStanding")(function* ({
+  atPath,
+  decision
+}: {
+  readonly atPath: ReadonlyArray<IndexEntry>
+  readonly decision: string
+}): Effect.fn.Return<DecisionStanding, RepoError, Repo> {
+  if (A.isReadonlyArrayNonEmpty(atPath)) return DecisionStanding.Unmerged({ decision })
+  const repo = yield* Repo
+  const there = yield* repo.exists(repo.join(repo.root, decision))
+  return there ? DecisionStanding.Untracked({ decision }) : DecisionStanding.Missing({ decision })
+})
+
+/** What a committed decision's text says: not a decision, not answered, or whether it holds the path and reason. */
+const standingOfText = ({
+  text,
+  decision,
+  file,
+  reason
+}: {
+  readonly text: string
+  readonly decision: string
+  readonly file: string
+  readonly reason: string
+}): DecisionStanding => {
+  const read = O.filter(decisionOf({ file: decision, text }), () => O.contains(field("type")(text), "Decision"))
+  if (O.isNone(read)) return DecisionStanding.NotDecision({ decision })
+  const { state } = read.value
+  if (state !== "answered") return DecisionStanding.Unanswered({ decision, state })
+  const seen = uncommented(text)
+  const path = holdsPath(seen, file)
+  const said = holdsWords(seen, reason)
+  return path && said ? DecisionStanding.Answered() : DecisionStanding.Unbound({ decision, path, reason: said })
+}
+
 /**
  * What the decision `approval` names says of it: the file's place, then the stage-0 entry git's index holds at that
  * path exactly, its frontmatter, read from that entry with the reader `decisions list` uses, and its text, its HTML
@@ -1145,35 +1266,36 @@ const decisionStandingOf = Effect.fn("Assertions.decisionStandingOf")(function* 
     cwd: repo.root
   })
   const entries = listed.code === 0 ? yield* readEntries(listed.stdout) : []
-  // Each entry is "<mode> <object> <stage>\t<path>", split at its first tab, since a path may hold one; a folder's
-  // files are listed under it, never at its own path.
-  const atPath = A.filterMap(entries, (one) => {
-    const tab = Str.indexOf("\t")(one)
-    if (O.isNone(tab) || Str.slice(tab.value + 1)(one) !== decision) return Result.failVoid
-    const [mode = "", object = "", stage = ""] = Str.split(" ")(Str.slice(0, tab.value)(one))
-    return Result.succeed({ mode, object, stage })
-  })
+  const atPath = entriesAt({ entries, decision })
   // Only a stage-0 entry is the file as git will commit it; stages 1 to 3 are the sides of a conflict not yet settled.
   const entry = A.findFirst(atPath, (one) => one.stage === "0")
-  if (O.isNone(entry)) {
-    if (A.isReadonlyArrayNonEmpty(atPath)) return DecisionStanding.Unmerged({ decision })
-    const there = yield* repo.exists(repo.join(repo.root, decision))
-    return there ? DecisionStanding.Untracked({ decision }) : DecisionStanding.Missing({ decision })
-  }
+  if (O.isNone(entry)) return yield* unstagedStanding({ atPath, decision })
   const { mode, object } = entry.value
   if (!A.contains(indexFileModes, mode)) return DecisionStanding.Linked({ decision })
   const shown = yield* repo.run("git", ["cat-file", "blob", object], { cwd: repo.root })
   if (shown.code !== 0) return DecisionStanding.Untracked({ decision })
-  const text = shown.stdout
-  const read = O.filter(decisionOf({ file: decision, text }), () => O.contains(field("type")(text), "Decision"))
-  if (O.isNone(read)) return DecisionStanding.NotDecision({ decision })
-  const { state } = read.value
-  if (state !== "answered") return DecisionStanding.Unanswered({ decision, state })
-  const seen = uncommented(text)
-  const path = holdsPath(seen, file)
-  const said = holdsWords(seen, reason)
-  return path && said ? DecisionStanding.Answered() : DecisionStanding.Unbound({ decision, path, reason: said })
+  return standingOfText({ text: shown.stdout, decision, file, reason })
 })
+
+/** What an answered decision lacks of an entry, its path, its reason or both, and what to add to it. */
+const unboundWords = ({
+  path,
+  said,
+  file
+}: {
+  readonly path: boolean
+  readonly said: boolean
+  readonly file: string
+}): { readonly lacks: string; readonly add: string } => {
+  if (!path && !said)
+    return {
+      lacks: `holds neither the path ${file} nor the reason`,
+      add: `the path ${file} and the reason, word for word`
+    }
+  return path
+    ? { lacks: "does not hold the reason word for word", add: "the reason, word for word" }
+    : { lacks: `does not hold the path ${file}`, add: `the path ${file}` }
+}
 
 /**
  * Why an approval that is new against the base, or raised there, is refused: what is wrong with the decision it
@@ -1222,18 +1344,7 @@ const approvalRefusal = (input: {
     Unanswered: ({ decision, state }) =>
       O.some(`${head} and names ${decision}, whose state is ${state}, not answered; ${asStaged}. ${write}`),
     Unbound: ({ decision, path, reason: said }) => {
-      const lacks =
-        !path && !said
-          ? `holds neither the path ${file} nor the reason`
-          : path
-            ? "does not hold the reason word for word"
-            : `does not hold the path ${file}`
-      const add =
-        !path && !said
-          ? `the path ${file} and the reason, word for word`
-          : path
-            ? "the reason, word for word"
-            : `the path ${file}`
+      const { lacks, add } = unboundWords({ path, said, file })
       const reading = said
         ? "an HTML comment is not read"
         : "a line break or an indent there counts as one space, and an HTML comment is not read"
