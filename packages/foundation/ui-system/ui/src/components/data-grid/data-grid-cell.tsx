@@ -121,9 +121,11 @@ function focusCell(element: HTMLDivElement | null) {
 
 // Local change: a popover editor (long text) is shown once its editing is drawn, but ui-sdk gives it the focus a
 // microtask later, after the key that opened it (or one typed before the focus came) would have gone to the cell. Its
-// text box takes the focus here, with the caret after its text, so the browser types the key into it.
-function focusPopoverEditor(element: HTMLElement) {
-  const box = element.querySelector("[data-grid-cell-editor] textarea")
+// text box takes the focus here, with the caret after its text, so the browser types the key into it. The box is looked
+// up in the document: a column with its own display cell swaps that cell for the editor's when the editing starts, so
+// the element the key reached is no longer on the page. One cell is edited at a time.
+function focusPopoverEditor() {
+  const box = document.querySelector("[data-grid-cell-editor] textarea")
   if (!(box instanceof HTMLTextAreaElement) || document.activeElement === box) return
   box.focus()
   box.setSelectionRange(box.value.length, box.value.length)
@@ -200,7 +202,7 @@ export function DataGridCell<TData extends RowData>({
     if (!wasPrevented && event.defaultPrevented) return
 
     if (isEditing) {
-      if (event.key.length === 1 && !event.ctrlKey && !event.metaKey) focusPopoverEditor(event.currentTarget)
+      if (event.key.length === 1 && !event.ctrlKey && !event.metaKey) focusPopoverEditor()
       const commit = (options?: StopEditingOptions) => {
         event.preventDefault()
         event.stopPropagation()
@@ -259,7 +261,7 @@ export function DataGridCell<TData extends RowData>({
       // point that begins a number stays, and a second key cannot overtake the first.
       if (isPrintable && typesInPlace) {
         ReactDOM.flushSync(() => cell.startEditing({ pendingChar: event.key }))
-        focusPopoverEditor(event.currentTarget)
+        focusPopoverEditor()
         // Local change: the browser types the key only where the editor has the focus by now. Where it has not (a
         // screen that keeps the editing state itself and applies it later, an editor that did not open), the key
         // would go nowhere and the editor would open afterwards with its value selected, so the next key would

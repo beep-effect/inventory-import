@@ -42,7 +42,8 @@ export interface DataTableGroupMenuProps {
   readonly columns: ReadonlyArray<{ readonly id: string; readonly label: string }>
   /** The columns grouping the rows, outermost first. */
   readonly keys: ReadonlyArray<string>
-  readonly align?: "start" | "center" | "end"
+  /** Where the popover lines up with the Group button. */
+  readonly align: "start" | "center" | "end"
   /** The columns as the menu lists them next (added, changed, dragged or removed). */
   readonly onChange: (keys: ReadonlyArray<string>) => void
 }
@@ -147,7 +148,7 @@ export const DataTableGroupMenu = (props: DataTableGroupMenuProps) => {
           aria-labelledby={labelId}
           aria-describedby={descriptionId}
           className="flex w-full max-w-(--available-width) flex-col gap-3.5 p-4 sm:min-w-80"
-          align={props.align ?? "center"}
+          align={props.align}
           collisionPadding={16}
           id={contentId}
         >

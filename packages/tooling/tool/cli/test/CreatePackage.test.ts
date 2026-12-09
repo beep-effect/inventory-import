@@ -421,7 +421,7 @@ describe("create-package's browser shell", () => {
   })
 
   it("a package with screens gets the screen lint and no components.json", () => {
-    const web = made({ name: "pricing", family: "context", layer: "web" })
+    const web = made({ name: "pricing", family: "context", layer: "web", module: "Prices" })
     const paths = A.map(filesOf(web), (each) => each.path)
     expect(paths).toContain(".oxlintrc.json")
     expect(paths).not.toContain("components.json")

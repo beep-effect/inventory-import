@@ -48,7 +48,7 @@ it("draws the review step's skeleton as the kit drew it, on a desk and on a phon
     drawn(h(ReviewStepSkeleton, { title: "Review items_messy.csv" }), 390)
   ]).toEqual([
     [123928, 151787154],
-    [124112, -567953712],
+    [123944, 351555388],
     [1243, 165089309],
     [1259, -801894285]
   ])

@@ -174,7 +174,12 @@ describe("a group's row, its button and its heading", () => {
 
   it("lists no grouping as the sort menu lists no sorting", () => {
     const html = ReactDOMServer.renderToStaticMarkup(
-      <DataTableGroupMenu columns={[{ id: "category", label: "Category" }]} keys={[]} onChange={() => undefined} />
+      <DataTableGroupMenu
+        columns={[{ id: "category", label: "Category" }]}
+        keys={[]}
+        align="end"
+        onChange={() => undefined}
+      />
     )
     // The Group control shows only its icon while the rows are ungrouped.
     expect(html).toContain('aria-label="Group"')
@@ -184,6 +189,7 @@ describe("a group's row, its button and its heading", () => {
       <DataTableGroupMenu
         columns={[{ id: "category", label: "Category" }]}
         keys={["category"]}
+        align="end"
         onChange={() => undefined}
       />
     )

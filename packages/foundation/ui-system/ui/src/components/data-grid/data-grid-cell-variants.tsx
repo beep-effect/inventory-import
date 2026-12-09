@@ -206,6 +206,16 @@ export function LongTextCell<TData extends RowData>(props: DataGridCellProps<TDa
 
   const onBlur = () => onSave()
 
+  // Local change: Escape closes the editor and keeps what was typed, as in the published grid, where the popover saved
+  // and stopped the key before the grid cell saw it. ui-sdk's popover lets the key reach the cell, which would put the
+  // starting value back (`onCancel`), so the text box saves and stops it here.
+  const onKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (event.key !== "Escape") return
+    event.preventDefault()
+    event.stopPropagation()
+    onSave()
+  }
+
   const onChange = (event: React.ChangeEvent<HTMLTextAreaElement>) => {
     const newValue = event.target.value
     setDraftValue(newValue)
@@ -233,6 +243,7 @@ export function LongTextCell<TData extends RowData>(props: DataGridCellProps<TDa
           ref={textareaRefCallback.ref}
           value={value}
           onBlur={onBlur}
+          onKeyDown={onKeyDown}
           onChange={onChange}
         />
       </CellEditorPopover>
