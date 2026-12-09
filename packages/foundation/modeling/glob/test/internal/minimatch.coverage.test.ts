@@ -182,7 +182,7 @@ const assertSegmentPairParity = (
       ([recorded, capturedEmpty]) => capturedEmpty === empty && sameParts(recorded, other)
     ).pipe(O.getOrElse(() => assert.fail("Missing independent optimizer pair reference")))
     assert.deepStrictEqual(
-      actual.partsMatch([...segments], [...other], empty),
+      Minimatch.partsMatch(actual, [...segments], [...other], { emptyGSMatch: empty }),
       O.getOrElse(pair[2], (): false => false)
     )
     assert.deepStrictEqual(actual.secondPhasePreProcess([[...segments], [...other]]), pair[3])
@@ -227,11 +227,13 @@ describe("minimatch dedicated coverage", () => {
       assert.deepStrictEqual(matcher.secondPhasePreProcess([sparse, ["a"]]), [sparse, ["a"]])
       const sparseAlternatives = new Array<Array<string>>(2)
       assert.deepStrictEqual(matcher.secondPhasePreProcess(sparseAlternatives), [])
-      assert.isFalse(matcher.partsMatch(sparse, ["a"]))
-      assert.isFalse(matcher.partsMatch(["a"], sparse))
-      assert.isFalse(matcher.matchOne(sparse, ["a"]))
-      assert.isFalse(matcher.matchOne(["a"], sparse))
-      assert.isFalse(matcher.matchOne(["a", "b", ...sparse, "c"], [GLOBSTAR, "b", GLOBSTAR, "c"]))
+      assert.isFalse(Minimatch.partsMatch(matcher, sparse, ["a"], { emptyGSMatch: false }))
+      assert.isFalse(Minimatch.partsMatch(matcher, ["a"], sparse, { emptyGSMatch: false }))
+      assert.isFalse(Minimatch.matchOne(matcher, sparse, ["a"], { partial: false }))
+      assert.isFalse(Minimatch.matchOne(matcher, ["a"], sparse, { partial: false }))
+      assert.isFalse(
+        Minimatch.matchOne(matcher, ["a", "b", ...sparse, "c"], [GLOBSTAR, "b", GLOBSTAR, "c"], { partial: false })
+      )
       matcher.set = [["a", GLOBSTAR, GLOBSTAR, "b"]]
       const adjacent = matcher.makeRe()
       assert.notStrictEqual(adjacent, false)
@@ -246,14 +248,14 @@ describe("minimatch dedicated coverage", () => {
   it.effect("rejects invalid compiled segments and handles empty and trailing path sections", () =>
     Effect.sync(() => {
       const matcher = new Minimatch("a", { optimizationLevel: 0 })
-      assert.isFalse(matcher.matchOne(["a"], [false]))
-      assert.isTrue(matcher.matchOne([], [], false))
-      assert.isFalse(matcher.matchOne(["a", "b"], ["a"]))
-      assert.isTrue(matcher.matchOne(["a", ""], ["a"]))
-      assert.isFalse(matcher.matchOne(["a", "b"], ["a", ""]))
-      assert.isTrue(matcher.matchOne(["a"], ["a", "b"], true))
-      assert.isFalse(matcher.matchOne(["a"], ["a", "b"]))
-      assert.isFalse(matcher.matchOne(["a", "x"], ["a", GLOBSTAR, false]))
+      assert.isFalse(Minimatch.matchOne(matcher, ["a"], [false], { partial: false }))
+      assert.isTrue(Minimatch.matchOne(matcher, [], [], { partial: false }))
+      assert.isFalse(Minimatch.matchOne(matcher, ["a", "b"], ["a"], { partial: false }))
+      assert.isTrue(Minimatch.matchOne(matcher, ["a", ""], ["a"], { partial: false }))
+      assert.isFalse(Minimatch.matchOne(matcher, ["a", "b"], ["a", ""], { partial: false }))
+      assert.isTrue(Minimatch.matchOne(matcher, ["a"], ["a", "b"], { partial: true }))
+      assert.isFalse(Minimatch.matchOne(matcher, ["a"], ["a", "b"], { partial: false }))
+      assert.isFalse(Minimatch.matchOne(matcher, ["a", "x"], ["a", GLOBSTAR, false], { partial: false }))
     })
   )
 })

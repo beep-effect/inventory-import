@@ -1,5 +1,5 @@
 import * as NodeChildProcessSpawner from "@effect/platform-node/NodeChildProcessSpawner"
-import { assert, describe, it } from "@effect/vitest"
+import { assert, describe, it, vi } from "@effect/vitest"
 import { assertInstanceOf } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -185,10 +185,14 @@ describe("hostility: optimizer expansion", () => {
 
   it("skips every pairwise comparison above the 1,000-pattern ceiling", () => {
     const matcher = new Minimatch("literal")
-    matcher.partsMatch = () => assert.fail("large sets must not enter pairwise deduplication")
+    const spy = vi
+      .spyOn(Minimatch, "partsMatch")
+      .mockImplementation(() => assert.fail("large sets must not enter pairwise deduplication"))
     const parts = A.makeBy(1001, () => ["literal"])
     assert.strictEqual(matcher.secondPhasePreProcess(parts), parts)
     assert.strictEqual(parts.length, 1001)
+    assert.strictEqual(spy.mock.calls.length, 0)
+    spy.mockRestore()
   })
 })
 

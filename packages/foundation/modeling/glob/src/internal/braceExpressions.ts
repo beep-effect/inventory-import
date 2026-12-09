@@ -20,6 +20,8 @@ import * as Regex from "effect/RegExp"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { defect } from "@beep/utils/Defect"
+
 import { $I } from "./identity.ts"
 
 /**
@@ -126,7 +128,7 @@ export const parseClass: {
 } = dual(2, (glob: string, position: number): ParseClassResult => {
   const pos = position
   if (!O.contains("[")(Str.charAt(pos)(glob))) {
-    throw BraceExpressionError.make({ message: "not in a brace expression" })
+    return defect(BraceExpressionError.make({ message: "not in a brace expression" }))
   }
   const scan: ClassScan = {
     glob,

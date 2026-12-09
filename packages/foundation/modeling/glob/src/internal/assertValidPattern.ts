@@ -17,6 +17,8 @@
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 
+import { defect } from "@beep/utils/Defect"
+
 import { $I } from "./identity.ts"
 import { GuardExceeded, MAX_PATTERN_LENGTH } from "./limits.ts"
 
@@ -67,10 +69,10 @@ export class InvalidPattern extends S.TaggedError<InvalidPattern, { readonly bra
  */
 export const assertValidPattern: (pattern: unknown) => void = (pattern: unknown): asserts pattern is string => {
   if (!P.isString(pattern)) {
-    throw InvalidPattern.make({ message: "invalid pattern" })
+    return defect(InvalidPattern.make({ message: "invalid pattern" }))
   }
 
   if (pattern.length > MAX_PATTERN_LENGTH) {
-    throw GuardExceeded.fromReason("PatternTooLong", MAX_PATTERN_LENGTH, pattern.length)
+    return defect(GuardExceeded.fromReason("PatternTooLong", MAX_PATTERN_LENGTH, pattern.length))
   }
 }

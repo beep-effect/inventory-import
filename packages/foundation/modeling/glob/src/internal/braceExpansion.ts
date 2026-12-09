@@ -18,6 +18,8 @@ import * as Random from "effect/Random"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { defect } from "@beep/utils/Defect"
+
 import type { BalancedResult } from "./balancedMatch.ts"
 import { balanced } from "./balancedMatch.ts"
 import { $I } from "./identity.ts"
@@ -74,7 +76,7 @@ const parseCommaParts: {
   (depth: number): (str: string) => Array<string>
 } = dual(2, (str: string, depth: number): Array<string> => {
   if (depth > MAX_NESTING_DEPTH) {
-    throw GuardExceeded.fromReason("NestingDepthExceeded", MAX_NESTING_DEPTH, depth)
+    return defect(GuardExceeded.fromReason("NestingDepthExceeded", MAX_NESTING_DEPTH, depth))
   }
   if (str === "") {
     return [""]
@@ -172,7 +174,7 @@ export const expand: {
     const result: Array<string> = []
     for (const member of expand_(escapeBraces(input), max, true, 0)) {
       if (result.length >= max) {
-        throw GuardExceeded.fromReason("ExpansionBudgetExceeded", max, result.length + 1)
+        return defect(GuardExceeded.fromReason("ExpansionBudgetExceeded", max, result.length + 1))
       }
       result.push(unescapeBraces(member))
     }
@@ -225,7 +227,7 @@ const classifyBrace = (current: string): BraceStep => {
 
 function* expand_(str: string, max: number, isTopInput: boolean, depth: number): Generator<string> {
   if (depth > MAX_NESTING_DEPTH) {
-    throw GuardExceeded.fromReason("NestingDepthExceeded", MAX_NESTING_DEPTH, depth)
+    return defect(GuardExceeded.fromReason("NestingDepthExceeded", MAX_NESTING_DEPTH, depth))
   }
 
   let current = str
@@ -318,7 +320,7 @@ const sequencePlan = (n: ReadonlyArray<string>, n0: string, n1: string, max: num
   const count = Math.floor(Math.abs(y - x) / Math.abs(incr)) + 1
   const countWithNaNOrOverflowMeasuredAsInfinity = S.is(S.Finite)(count) ? count : Number.POSITIVE_INFINITY
   if (countWithNaNOrOverflowMeasuredAsInfinity > max) {
-    throw GuardExceeded.fromReason("ExpansionBudgetExceeded", max, countWithNaNOrOverflowMeasuredAsInfinity)
+    return defect(GuardExceeded.fromReason("ExpansionBudgetExceeded", max, countWithNaNOrOverflowMeasuredAsInfinity))
   }
   return { x, y, incr, test: reverse ? gte : lte, width, pad, total: countWithNaNOrOverflowMeasuredAsInfinity }
 }

@@ -41,6 +41,8 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { defect } from "@beep/utils/Defect"
+
 import { assertValidPattern } from "./assertValidPattern.ts"
 import { AST } from "./ast.ts"
 import { expand } from "./braceExpansion.ts"
@@ -326,11 +328,11 @@ const reserveSplitRow = (
   budget: SplitCellBudget
 ): void => {
   if (globParts.length >= max) {
-    throw GuardExceeded.fromReason("ExpansionBudgetExceeded", max, globParts.length + 1)
+    return defect(GuardExceeded.fromReason("ExpansionBudgetExceeded", max, globParts.length + 1))
   }
   const copiedCells = budget.copiedCells + parts.length - 1
   if (copiedCells > MAX_SPLIT_CELLS) {
-    throw GuardExceeded.fromReason("ExpansionBudgetExceeded", MAX_SPLIT_CELLS, copiedCells)
+    return defect(GuardExceeded.fromReason("ExpansionBudgetExceeded", MAX_SPLIT_CELLS, copiedCells))
   }
   budget.copiedCells = copiedCells
 }
@@ -540,6 +542,16 @@ const regExpCompileFailureShouldBeImpossible = (): false => false
 
 const defineOwnTestSinceAssigningOverAFrozenPrototypeThrows = (re: object, fastTest: (f: string) => boolean): void => {
   Reflect.defineProperty(re, "test", { value: fastTest })
+}
+
+/** How a path is compared: whole, or as a partial path a walker may still extend. */
+interface MatchOptions {
+  readonly partial: boolean
+}
+
+/** Whether a globstar may match an empty run when two alternatives are merged. */
+interface PartsMatchOptions {
+  readonly emptyGSMatch: boolean
 }
 
 type MatchedOrFalseToKeepWalkingOrNullToGiveUp = boolean | null
@@ -1182,33 +1194,51 @@ export class Minimatch {
   firstPhasePreProcess(globParts: Array<Array<string>>) {
     const max = assertCap("braceExpandMax", this.options.braceExpandMax ?? EXPANSION_MAX)
     if (globParts.length > max) {
-      throw GuardExceeded.fromReason("ExpansionBudgetExceeded", max, globParts.length)
+      return defect(GuardExceeded.fromReason("ExpansionBudgetExceeded", max, globParts.length))
     }
     const budget: SplitCellBudget = { copiedCells: 0 }
     let didSomething = false
     do {
       didSomething = false
       for (const parts of globParts) {
-        if (this.#firstPhasePassOverOneAlternativeChanged(parts, globParts, max, budget)) didSomething = true
+        if (Minimatch.#firstPhasePassOverOneAlternativeChanged(this, parts, globParts, max, budget)) didSomething = true
       }
     } while (didSomething)
 
     return globParts
   }
 
-  #firstPhasePassOverOneAlternativeChanged(
-    parts: Array<string>,
-    globParts: Array<Array<string>>,
-    max: number,
-    budget: SplitCellBudget
-  ): boolean {
-    let didSomething = splitGlobstarParents(parts, globParts, max, budget)
+  static readonly #firstPhasePassOverOneAlternativeChanged: {
+    (
+      self: Minimatch,
+      parts: Array<string>,
+      globParts: Array<Array<string>>,
+      max: number,
+      budget: SplitCellBudget
+    ): boolean
+    (
+      parts: Array<string>,
+      globParts: Array<Array<string>>,
+      max: number,
+      budget: SplitCellBudget
+    ): (self: Minimatch) => boolean
+  } = dual(
+    5,
+    (
+      self: Minimatch,
+      parts: Array<string>,
+      globParts: Array<Array<string>>,
+      max: number,
+      budget: SplitCellBudget
+    ): boolean => {
+      let didSomething = splitGlobstarParents(parts, globParts, max, budget)
 
-    if (!this.preserveMultipleSlashes && squeezeEmptyAndDotParts(parts)) didSomething = true
+      if (!self.preserveMultipleSlashes && squeezeEmptyAndDotParts(parts)) didSomething = true
 
-    if (collapseParentSegments(parts, (dd) => collapseFirstPhaseParent(parts, dd))) didSomething = true
-    return didSomething
-  }
+      if (collapseParentSegments(parts, (dd) => collapseFirstPhaseParent(parts, dd))) didSomething = true
+      return didSomething
+    }
+  )
 
   /**
    * Merges redundant pattern alternatives after individual-pattern simplification.
@@ -1233,23 +1263,26 @@ export class Minimatch {
    */
   secondPhasePreProcess(globParts: Array<Array<string>>): Array<Array<string>> {
     if (globParts.length > PAIRWISE_DEDUPE_CEILING_AVOIDING_QUADRATIC_WORK) return globParts
-    for (let i = 0; i < globParts.length - 1; i++) this.#mergeIntoFirstLaterMatch(globParts, i)
+    for (let i = 0; i < globParts.length - 1; i++) Minimatch.#mergeIntoFirstLaterMatch(this, globParts, i)
     return A.filter(globParts, isNonEmptyAlternativeDroppingSparseHolesNativeFilterSkipped)
   }
 
-  #mergeIntoFirstLaterMatch(globParts: Array<Array<string>>, i: number): void {
+  static readonly #mergeIntoFirstLaterMatch: {
+    (self: Minimatch, globParts: Array<Array<string>>, i: number): void
+    (globParts: Array<Array<string>>, i: number): (self: Minimatch) => void
+  } = dual(3, (self: Minimatch, globParts: Array<Array<string>>, i: number): void => {
     for (let j = i + 1; j < globParts.length; j++) {
       const a = globParts[i]
       const b = globParts[j]
       if (a === undefined || b === undefined) continue
-      const matched = this.partsMatch(a, b, !this.preserveMultipleSlashes)
+      const matched = Minimatch.partsMatch(self, a, b, { emptyGSMatch: !self.preserveMultipleSlashes })
       if (matched !== false) {
         globParts[i] = []
         globParts[j] = matched
         return
       }
     }
-  }
+  })
 
   /**
    * Finds a shared pattern that covers two compatible segment arrays.
@@ -1271,29 +1304,58 @@ export class Minimatch {
    *
    * @category normalization
    */
-  partsMatch(a: Array<string>, b: Array<string>, emptyGSMatch = false): false | Array<string> {
-    const merge: PartsMatchMergeCursor = { ai: 0, bi: 0, sideAStarAlreadyCovered: "", result: [] }
-    while (merge.ai < a.length && merge.bi < b.length) {
-      if (!this.#partsMatchStep(merge, a, b, emptyGSMatch)) return false
+  static readonly partsMatch: {
+    (self: Minimatch, a: Array<string>, b: Array<string>, options: PartsMatchOptions): false | Array<string>
+    (a: Array<string>, b: Array<string>, options: PartsMatchOptions): (self: Minimatch) => false | Array<string>
+  } = dual(
+    4,
+    (self: Minimatch, a: Array<string>, b: Array<string>, options: PartsMatchOptions): false | Array<string> => {
+      const emptyGSMatch = options.emptyGSMatch
+      const merge: PartsMatchMergeCursor = { ai: 0, bi: 0, sideAStarAlreadyCovered: "", result: [] }
+      while (merge.ai < a.length && merge.bi < b.length) {
+        if (!Minimatch.#partsMatchStep(self, merge, a, b, emptyGSMatch)) return false
+      }
+      const identicalOnceLoopEndsIfLengthsMatch = a.length === b.length
+      return identicalOnceLoopEndsIfLengthsMatch && merge.result
     }
-    const identicalOnceLoopEndsIfLengthsMatch = a.length === b.length
-    return identicalOnceLoopEndsIfLengthsMatch && merge.result
-  }
+  )
 
-  #partsMatchStep(merge: PartsMatchMergeCursor, a: Array<string>, b: Array<string>, emptyGSMatch: boolean): boolean {
-    const av = a[merge.ai]
-    const bv = b[merge.bi]
-    if (av === undefined || bv === undefined) return false
-    if (av === bv) return claimEqual(merge, av, bv)
-    if (emptyGSMatch && skipEmptyGlobstar(merge, a, b, av, bv)) return true
-    if (this.#starCovers(av, bv)) return claimStar(merge, "a", av)
-    if (this.#starCovers(bv, av)) return claimStar(merge, "b", bv)
-    return false
-  }
+  static readonly #partsMatchStep: {
+    (self: Minimatch, merge: PartsMatchMergeCursor, a: Array<string>, b: Array<string>, emptyGSMatch: boolean): boolean
+    (
+      merge: PartsMatchMergeCursor,
+      a: Array<string>,
+      b: Array<string>,
+      emptyGSMatch: boolean
+    ): (self: Minimatch) => boolean
+  } = dual(
+    5,
+    (
+      self: Minimatch,
+      merge: PartsMatchMergeCursor,
+      a: Array<string>,
+      b: Array<string>,
+      emptyGSMatch: boolean
+    ): boolean => {
+      const av = a[merge.ai]
+      const bv = b[merge.bi]
+      if (av === undefined || bv === undefined) return false
+      if (av === bv) return claimEqual(merge, av, bv)
+      if (emptyGSMatch && skipEmptyGlobstar(merge, a, b, av, bv)) return true
+      if (Minimatch.#starCovers(self, av, bv)) return claimStar(merge, "a", av)
+      if (Minimatch.#starCovers(self, bv, av)) return claimStar(merge, "b", bv)
+      return false
+    }
+  )
 
-  #starCovers(star: string, other: string): boolean {
-    return star === "*" && other !== "" && (this.options.dot === true || !Str.startsWith(".")(other)) && other !== "**"
-  }
+  static readonly #starCovers: {
+    (self: Minimatch, star: string, other: string): boolean
+    (star: string, other: string): (self: Minimatch) => boolean
+  } = dual(
+    3,
+    (self: Minimatch, star: string, other: string): boolean =>
+      star === "*" && other !== "" && (self.options.dot === true || !Str.startsWith(".")(other)) && other !== "**"
+  )
 
   /**
    * Consumes leading negation markers and records their parity.
@@ -1351,20 +1413,27 @@ export class Minimatch {
    *
    * @category predicates
    */
-  matchOne(fileInput: Array<string>, pattern: Array<ParseReturn>, partial = false) {
-    const [fileStartIndex, patternStartIndex] = this.isWindows
-      ? startAtSharedDriveLetterCaseInsensitivelyAdoptingFileSpelling(fileInput, pattern)
-      : [0, 0]
+  static readonly matchOne: {
+    (self: Minimatch, fileInput: Array<string>, pattern: Array<ParseReturn>, options: MatchOptions): boolean
+    (fileInput: Array<string>, pattern: Array<ParseReturn>, options: MatchOptions): (self: Minimatch) => boolean
+  } = dual(
+    4,
+    (self: Minimatch, fileInput: Array<string>, pattern: Array<ParseReturn>, options: MatchOptions): boolean => {
+      const partial = options.partial
+      const [fileStartIndex, patternStartIndex] = self.isWindows
+        ? startAtSharedDriveLetterCaseInsensitivelyAdoptingFileSpelling(fileInput, pattern)
+        : [0, 0]
 
-    const { optimizationLevel = 1 } = this.options
-    const file = optimizationLevel >= 2 ? this.levelTwoFileOptimize(fileInput) : fileInput
+      const { optimizationLevel = 1 } = self.options
+      const file = optimizationLevel >= 2 ? self.levelTwoFileOptimize(fileInput) : fileInput
 
-    if (pattern.includes(GLOBSTAR)) {
-      return this.#matchGlobstar(file, pattern, partial, fileStartIndex, patternStartIndex)
+      if (pattern.includes(GLOBSTAR)) {
+        return Minimatch.#matchGlobstar(self, file, pattern, partial, fileStartIndex, patternStartIndex)
+      }
+
+      return Minimatch.#matchOne(self, file, pattern, partial, fileStartIndex, patternStartIndex)
     }
-
-    return this.#matchOne(file, pattern, partial, fileStartIndex, patternStartIndex)
-  }
+  )
 
   /**
    * Matches globstar-delimited head, body, and tail sections against candidate segments.
@@ -1380,78 +1449,137 @@ export class Minimatch {
    *
    * @category predicates
    */
-  #matchGlobstar(
-    file: Array<string>,
-    pattern: Array<ParseReturn>,
-    partial: boolean,
-    fileIndexInput: number,
-    patternIndex: number
-  ) {
-    const { head, body, tail } = globstarSections(pattern, patternIndex, partial)
+  static readonly #matchGlobstar: {
+    (
+      self: Minimatch,
+      file: Array<string>,
+      pattern: Array<ParseReturn>,
+      partial: boolean,
+      fileIndexInput: number,
+      patternIndex: number
+    ): boolean
+    (
+      file: Array<string>,
+      pattern: Array<ParseReturn>,
+      partial: boolean,
+      fileIndexInput: number,
+      patternIndex: number
+    ): (self: Minimatch) => boolean
+  } = dual(
+    6,
+    (
+      self: Minimatch,
+      file: Array<string>,
+      pattern: Array<ParseReturn>,
+      partial: boolean,
+      fileIndexInput: number,
+      patternIndex: number
+    ): boolean => {
+      const { head, body, tail } = globstarSections(pattern, patternIndex, partial)
 
-    if (
-      head.length !== 0 &&
-      !this.#matchOne(file.slice(fileIndexInput, fileIndexInput + head.length), head, partial, 0, 0)
-    ) {
-      return false
-    }
-    const fileIndex = fileIndexInput + head.length
+      if (
+        head.length !== 0 &&
+        !Minimatch.#matchOne(self, file.slice(fileIndexInput, fileIndexInput + head.length), head, partial, 0, 0)
+      ) {
+        return false
+      }
+      const fileIndex = fileIndexInput + head.length
 
-    const fileTailMatch = this.#fileSegmentsANonEmptyTailConsumesAtFileEnd(file, tail, partial, fileIndex)
-    if (fileTailMatch === undefined) return false
+      const fileTailMatch = Minimatch.#fileSegmentsANonEmptyTailConsumesAtFileEnd(self, file, tail, partial, fileIndex)
+      if (fileTailMatch === undefined) return false
 
-    const sawTail = fileTailMatch !== 0 && !Number.isNaN(fileTailMatch)
-    if (body.length === 0) {
-      return this.#emptyBodyHasNoBadDotsAndSomethingAfterHeadUnlessTailed(
+      const sawTail = fileTailMatch !== 0 && !Number.isNaN(fileTailMatch)
+      if (body.length === 0) {
+        return Minimatch.#emptyBodyHasNoBadDotsAndSomethingAfterHeadUnlessTailed(
+          self,
+          file,
+          fileIndex,
+          fileTailMatch,
+          partial,
+          sawTail
+        )
+      }
+
+      const search: BodySectionSearch = {
         file,
-        fileIndex,
-        fileTailMatch,
+        bodySegments: globstarBodySegments(body, file.length - fileTailMatch),
         partial,
         sawTail
-      )
+      }
+      return Minimatch.#matchGlobStarBodySections(self, search, fileIndex, 0, 0) === true
     }
+  )
 
-    const search: BodySectionSearch = {
-      file,
-      bodySegments: globstarBodySegments(body, file.length - fileTailMatch),
-      partial,
-      sawTail
+  static readonly #fileSegmentsANonEmptyTailConsumesAtFileEnd: {
+    (
+      self: Minimatch,
+      file: Array<string>,
+      tail: Array<ParseReturn>,
+      partial: boolean,
+      fileIndex: number
+    ): number | undefined
+    (
+      file: Array<string>,
+      tail: Array<ParseReturn>,
+      partial: boolean,
+      fileIndex: number
+    ): (self: Minimatch) => number | undefined
+  } = dual(
+    5,
+    (
+      self: Minimatch,
+      file: Array<string>,
+      tail: Array<ParseReturn>,
+      partial: boolean,
+      fileIndex: number
+    ): number | undefined => {
+      if (tail.length === 0) return 0
+      const headPlusTailOverrunFile = tail.length + fileIndex > file.length
+      if (headPlusTailOverrunFile) return undefined
+
+      const tailStart = file.length - tail.length
+      if (Minimatch.#matchOne(self, file, tail, partial, tailStart, 0)) return tail.length
+      const retryWithoutTrailingEmptySegmentSoABSlashMatchesAGlobstarStar =
+        file[file.length - 1] === "" && fileIndex + tail.length !== file.length
+      if (!retryWithoutTrailingEmptySegmentSoABSlashMatchesAGlobstarStar) return undefined
+      return Minimatch.#matchOne(self, file, tail, partial, tailStart - 1, 0) ? tail.length + 1 : undefined
     }
-    return this.#matchGlobStarBodySections(search, fileIndex, 0, 0) === true
-  }
+  )
 
-  #fileSegmentsANonEmptyTailConsumesAtFileEnd(
-    file: Array<string>,
-    tail: Array<ParseReturn>,
-    partial: boolean,
-    fileIndex: number
-  ): number | undefined {
-    if (tail.length === 0) return 0
-    const headPlusTailOverrunFile = tail.length + fileIndex > file.length
-    if (headPlusTailOverrunFile) return undefined
-
-    const tailStart = file.length - tail.length
-    if (this.#matchOne(file, tail, partial, tailStart, 0)) return tail.length
-    const retryWithoutTrailingEmptySegmentSoABSlashMatchesAGlobstarStar =
-      file[file.length - 1] === "" && fileIndex + tail.length !== file.length
-    if (!retryWithoutTrailingEmptySegmentSoABSlashMatchesAGlobstarStar) return undefined
-    return this.#matchOne(file, tail, partial, tailStart - 1, 0) ? tail.length + 1 : undefined
-  }
-
-  #emptyBodyHasNoBadDotsAndSomethingAfterHeadUnlessTailed(
-    file: Array<string>,
-    fileIndex: number,
-    fileTailMatch: number,
-    partial: boolean,
-    sawTail: boolean
-  ): boolean {
-    let sawSome = sawTail
-    for (let i = fileIndex; i < file.length - fileTailMatch; i++) {
-      sawSome = true
-      if (this.#isSegmentAGlobstarNeverCrosses(String(file[i]))) return false
+  static readonly #emptyBodyHasNoBadDotsAndSomethingAfterHeadUnlessTailed: {
+    (
+      self: Minimatch,
+      file: Array<string>,
+      fileIndex: number,
+      fileTailMatch: number,
+      partial: boolean,
+      sawTail: boolean
+    ): boolean
+    (
+      file: Array<string>,
+      fileIndex: number,
+      fileTailMatch: number,
+      partial: boolean,
+      sawTail: boolean
+    ): (self: Minimatch) => boolean
+  } = dual(
+    6,
+    (
+      self: Minimatch,
+      file: Array<string>,
+      fileIndex: number,
+      fileTailMatch: number,
+      partial: boolean,
+      sawTail: boolean
+    ): boolean => {
+      let sawSome = sawTail
+      for (let i = fileIndex; i < file.length - fileTailMatch; i++) {
+        sawSome = true
+        if (self.#isSegmentAGlobstarNeverCrosses(String(file[i]))) return false
+      }
+      return partial || sawSome
     }
-    return partial || sawSome
-  }
+  )
 
   #isSegmentAGlobstarNeverCrosses(f: string): boolean {
     return f === "." || f === ".." || (this.options.dot !== true && Str.startsWith(".")(f))
@@ -1471,47 +1599,101 @@ export class Minimatch {
    *
    * @category predicates
    */
-  #matchGlobStarBodySections(
-    search: BodySectionSearch,
-    fileIndexInput: number,
-    bodyIndex: number,
-    globStarDepth: number
-  ): MatchedOrFalseToKeepWalkingOrNullToGiveUp {
-    const bs = search.bodySegments[bodyIndex]
-    if (bs === undefined) return this.#trailingSegmentsClean(search, fileIndexInput)
+  static readonly #matchGlobStarBodySections: {
+    (
+      self: Minimatch,
+      search: BodySectionSearch,
+      fileIndexInput: number,
+      bodyIndex: number,
+      globStarDepth: number
+    ): MatchedOrFalseToKeepWalkingOrNullToGiveUp
+    (
+      search: BodySectionSearch,
+      fileIndexInput: number,
+      bodyIndex: number,
+      globStarDepth: number
+    ): (self: Minimatch) => MatchedOrFalseToKeepWalkingOrNullToGiveUp
+  } = dual(
+    5,
+    (
+      self: Minimatch,
+      search: BodySectionSearch,
+      fileIndexInput: number,
+      bodyIndex: number,
+      globStarDepth: number
+    ): MatchedOrFalseToKeepWalkingOrNullToGiveUp => {
+      const bs = search.bodySegments[bodyIndex]
+      if (bs === undefined) return Minimatch.#trailingSegmentsClean(self, search, fileIndexInput)
 
-    const [body, lastPossibleFileIndex] = bs
-    for (let fileIndex = fileIndexInput; fileIndex <= lastPossibleFileIndex; fileIndex++) {
-      const sub = this.#matchBodySectionAt(search, body, fileIndex, bodyIndex, globStarDepth)
-      if (sub !== false) return sub
-      const f = search.file[fileIndex]
-      if (f !== undefined && this.#isSegmentAGlobstarNeverCrosses(f)) return false
+      const [body, lastPossibleFileIndex] = bs
+      for (let fileIndex = fileIndexInput; fileIndex <= lastPossibleFileIndex; fileIndex++) {
+        const sub = Minimatch.#matchBodySectionAt(self, search, body, fileIndex, bodyIndex, globStarDepth)
+        if (sub !== false) return sub
+        const f = search.file[fileIndex]
+        if (f !== undefined && self.#isSegmentAGlobstarNeverCrosses(f)) return false
+      }
+      return search.partial || null
     }
-    return search.partial || null
-  }
+  )
 
-  #trailingSegmentsClean(search: BodySectionSearch, fileIndex: number): boolean {
+  static readonly #trailingSegmentsClean: {
+    (self: Minimatch, search: BodySectionSearch, fileIndex: number): boolean
+    (search: BodySectionSearch, fileIndex: number): (self: Minimatch) => boolean
+  } = dual(3, (self: Minimatch, search: BodySectionSearch, fileIndex: number): boolean => {
     let sawTail = search.sawTail
     for (let i = fileIndex; i < search.file.length; i++) {
       sawTail = true
       const f = search.file[i]
-      if (f === undefined || this.#isSegmentAGlobstarNeverCrosses(f)) return false
+      if (f === undefined || self.#isSegmentAGlobstarNeverCrosses(f)) return false
     }
     return sawTail
-  }
+  })
 
-  #matchBodySectionAt(
-    search: BodySectionSearch,
-    body: Array<ParseReturn>,
-    fileIndex: number,
-    bodyIndex: number,
-    globStarDepth: number
-  ): MatchedOrFalseToKeepWalkingOrNullToGiveUp {
-    const m = this.#matchOne(search.file.slice(0, fileIndex + body.length), body, search.partial, fileIndex, 0)
-    const recursionCapHitIsAnIntentionalFalseNegativeForSecurity = globStarDepth >= this.maxGlobstarRecursion
-    if (!m || recursionCapHitIsAnIntentionalFalseNegativeForSecurity) return false
-    return this.#matchGlobStarBodySections(search, fileIndex + body.length, bodyIndex + 1, globStarDepth + 1)
-  }
+  static readonly #matchBodySectionAt: {
+    (
+      self: Minimatch,
+      search: BodySectionSearch,
+      body: Array<ParseReturn>,
+      fileIndex: number,
+      bodyIndex: number,
+      globStarDepth: number
+    ): MatchedOrFalseToKeepWalkingOrNullToGiveUp
+    (
+      search: BodySectionSearch,
+      body: Array<ParseReturn>,
+      fileIndex: number,
+      bodyIndex: number,
+      globStarDepth: number
+    ): (self: Minimatch) => MatchedOrFalseToKeepWalkingOrNullToGiveUp
+  } = dual(
+    6,
+    (
+      self: Minimatch,
+      search: BodySectionSearch,
+      body: Array<ParseReturn>,
+      fileIndex: number,
+      bodyIndex: number,
+      globStarDepth: number
+    ): MatchedOrFalseToKeepWalkingOrNullToGiveUp => {
+      const m = Minimatch.#matchOne(
+        self,
+        search.file.slice(0, fileIndex + body.length),
+        body,
+        search.partial,
+        fileIndex,
+        0
+      )
+      const recursionCapHitIsAnIntentionalFalseNegativeForSecurity = globStarDepth >= self.maxGlobstarRecursion
+      if (!m || recursionCapHitIsAnIntentionalFalseNegativeForSecurity) return false
+      return Minimatch.#matchGlobStarBodySections(
+        self,
+        search,
+        fileIndex + body.length,
+        bodyIndex + 1,
+        globStarDepth + 1
+      )
+    }
+  )
 
   /**
    * Compares non-globstar segments from the supplied file and pattern offsets.
@@ -1527,43 +1709,69 @@ export class Minimatch {
    *
    * @category predicates
    */
-  #matchOne(
-    file: Array<string>,
-    pattern: Array<ParseReturn>,
-    partial: boolean,
-    fileIndex: number,
-    patternIndex: number
-  ) {
-    const fl = file.length
-    const pl = pattern.length
-    let fi = fileIndex
-    let pi = patternIndex
-    for (; fi < fl && pi < pl; fi++, pi++) {
-      this.debug("matchOne loop")
-      if (!this.#segmentHit(pattern, pattern[pi], file[fi])) return false
+  static readonly #matchOne: {
+    (
+      self: Minimatch,
+      file: Array<string>,
+      pattern: Array<ParseReturn>,
+      partial: boolean,
+      fileIndex: number,
+      patternIndex: number
+    ): boolean
+    (
+      file: Array<string>,
+      pattern: Array<ParseReturn>,
+      partial: boolean,
+      fileIndex: number,
+      patternIndex: number
+    ): (self: Minimatch) => boolean
+  } = dual(
+    6,
+    (
+      self: Minimatch,
+      file: Array<string>,
+      pattern: Array<ParseReturn>,
+      partial: boolean,
+      fileIndex: number,
+      patternIndex: number
+    ): boolean => {
+      const fl = file.length
+      const pl = pattern.length
+      let fi = fileIndex
+      let pi = patternIndex
+      for (; fi < fl && pi < pl; fi++, pi++) {
+        self.debug("matchOne loop")
+        if (!Minimatch.#segmentHit(self, pattern, pattern[pi], file[fi])) return false
+      }
+      return matchOneRemainder(file, fi, pi, partial, pl)
     }
-    return matchOneRemainder(file, fi, pi, partial, pl)
-  }
+  )
 
-  #segmentHit(pattern: Array<ParseReturn>, p: ParseReturn | undefined, f: string | undefined): boolean {
-    if (p === undefined || f === undefined) return false
+  static readonly #segmentHit: {
+    (self: Minimatch, pattern: Array<ParseReturn>, p: ParseReturn | undefined, f: string | undefined): boolean
+    (pattern: Array<ParseReturn>, p: ParseReturn | undefined, f: string | undefined): (self: Minimatch) => boolean
+  } = dual(
+    4,
+    (self: Minimatch, pattern: Array<ParseReturn>, p: ParseReturn | undefined, f: string | undefined): boolean => {
+      if (p === undefined || f === undefined) return false
 
-    this.debug(pattern, p, f)
+      self.debug(pattern, p, f)
 
-    const unreachableSinceMakeFiltersFalseAndGlobstarsSplitFirst = p === false || p === GLOBSTAR
-    if (unreachableSinceMakeFiltersFalseAndGlobstarsSplitFirst) {
-      return false
-    }
+      const unreachableSinceMakeFiltersFalseAndGlobstarsSplitFirst = p === false || p === GLOBSTAR
+      if (unreachableSinceMakeFiltersFalseAndGlobstarsSplitFirst) {
+        return false
+      }
 
-    if (P.isString(p)) {
-      const hit = f === p
-      this.debug("string match", p, f, hit)
+      if (P.isString(p)) {
+        const hit = f === p
+        self.debug("string match", p, f, hit)
+        return hit
+      }
+      const hit = p._matchSegment !== undefined ? p._matchSegment(f) : p.test(f)
+      self.debug("pattern match", p, f, hit)
       return hit
     }
-    const hit = p._matchSegment !== undefined ? p._matchSegment(f) : p.test(f)
-    this.debug("pattern match", p, f, hit)
-    return hit
-  }
+  )
 
   /**
    * Expands brace alternatives using this matcher’s current pattern and options.
@@ -1661,11 +1869,11 @@ export class Minimatch {
 
     let re = pipe(
       set,
-      A.map((pattern) => this.#alternativeSource(pattern, flags, twoStar)),
+      A.map((pattern) => Minimatch.#alternativeSource(this, pattern, flags, twoStar)),
       A.join("|")
     )
 
-    re = this.#anchorWholePath(re, set.length > 1)
+    re = Minimatch.#anchorWholePath(this, re, set.length > 1)
 
     this.regexp = Result.getOrElse(
       Result.try(() => new RegExp(re, A.join(flags, ""))),
@@ -1674,36 +1882,57 @@ export class Minimatch {
     return this.regexp
   }
 
-  #alternativeSource(
-    pattern: Array<ParseReturnFiltered>,
-    flags: MutableHashSet.MutableHashSet<string>,
-    twoStar: string
-  ): string {
-    const pp: Array<string | typeof GLOBSTAR | undefined> = A.map(pattern, (p) =>
-      regExpSourceOfPartCollectingFlags(p, flags)
-    )
-    A.forEach(pp, (p, i) => rewriteGlobstarAt(pp, p, i, twoStar))
-    const filtered = pipe(
-      pp,
-      A.filter((p, i): p is string | undefined => p !== GLOBSTAR && presentLikeNativeFilterSkippingSparseHoles(pp, i)),
-      A.map(undefinedAsEmptyLikeNativeJoin)
-    )
+  static readonly #alternativeSource: {
+    (
+      self: Minimatch,
+      pattern: Array<ParseReturnFiltered>,
+      flags: MutableHashSet.MutableHashSet<string>,
+      twoStar: string
+    ): string
+    (
+      pattern: Array<ParseReturnFiltered>,
+      flags: MutableHashSet.MutableHashSet<string>,
+      twoStar: string
+    ): (self: Minimatch) => string
+  } = dual(
+    4,
+    (
+      self: Minimatch,
+      pattern: Array<ParseReturnFiltered>,
+      flags: MutableHashSet.MutableHashSet<string>,
+      twoStar: string
+    ): string => {
+      const pp: Array<string | typeof GLOBSTAR | undefined> = A.map(pattern, (p) =>
+        regExpSourceOfPartCollectingFlags(p, flags)
+      )
+      A.forEach(pp, (p, i) => rewriteGlobstarAt(pp, p, i, twoStar))
+      const filtered = pipe(
+        pp,
+        A.filter(
+          (p, i): p is string | undefined => p !== GLOBSTAR && presentLikeNativeFilterSkippingSparseHoles(pp, i)
+        ),
+        A.map(undefinedAsEmptyLikeNativeJoin)
+      )
 
-    if (this.partial && filtered.length >= 1) return progressivelyLongerPrefixAlternativesForPartialMatch(filtered)
+      if (self.partial && filtered.length >= 1) return progressivelyLongerPrefixAlternativesForPartialMatch(filtered)
 
-    return A.join(filtered, "/")
-  }
+      return A.join(filtered, "/")
+    }
+  )
 
-  #anchorWholePath(source: string, alternationNeedsGroupSoAnchorsSpanEveryBranch: boolean): string {
+  static readonly #anchorWholePath: {
+    (self: Minimatch, source: string, alternationNeedsGroupSoAnchorsSpanEveryBranch: boolean): string
+    (source: string, alternationNeedsGroupSoAnchorsSpanEveryBranch: boolean): (self: Minimatch) => string
+  } = dual(3, (self: Minimatch, source: string, alternationNeedsGroupSoAnchorsSpanEveryBranch: boolean): string => {
     const [open, close] = alternationNeedsGroupSoAnchorsSpanEveryBranch ? ["(?:", ")"] : ["", ""]
     let re = `^${open}${source}${close}$`
 
-    if (this.partial) {
+    if (self.partial) {
       re = `^(?:${ROOT_SLASH_IS_A_PARTIAL_PREFIX_OF_EVERY_PATTERN}|${open}${Str.slice(1, -1)(re)}${close})$`
     }
 
-    return this.negate ? `^(?!${re}).+$` : re
-  }
+    return self.negate ? `^(?!${re}).+$` : re
+  })
 
   /**
    * Splits a path into segments while respecting slash-preservation and Windows roots.
@@ -1757,39 +1986,58 @@ export class Minimatch {
    *
    * @category predicates
    */
-  match(fInput: string, partial = this.partial) {
-    this.debug("match", fInput, this.pattern)
-    const trivial = this.#trivialMatch(fInput, partial)
+  match(fInput: string): boolean {
+    return Minimatch.matchWith(this, fInput, { partial: this.partial })
+  }
+
+  /**
+   * Tests a path against the pattern, comparing it as a partial path when the options say so.
+   *
+   * @category predicates
+   */
+  static readonly matchWith: {
+    (self: Minimatch, fInput: string, options: MatchOptions): boolean
+    (fInput: string, options: MatchOptions): (self: Minimatch) => boolean
+  } = dual(3, (self: Minimatch, fInput: string, how: MatchOptions): boolean => {
+    const partial = how.partial
+    self.debug("match", fInput, self.pattern)
+    const trivial = Minimatch.#trivialMatch(self, fInput, partial)
     if (trivial !== undefined) return trivial
 
-    const options = this.options
+    const options = self.options
 
-    const forwardSlashedSinceSegmentsSplitOnSlashOnly = this.isWindows ? A.join(Str.split("\\")(fInput), "/") : fInput
+    const forwardSlashedSinceSegmentsSplitOnSlashOnly = self.isWindows ? A.join(Str.split("\\")(fInput), "/") : fInput
 
-    const ff = this.slashSplit(forwardSlashedSinceSegmentsSplitOnSlashOnly)
-    this.debug(this.pattern, "split", ff)
+    const ff = self.slashSplit(forwardSlashedSinceSegmentsSplitOnSlashOnly)
+    self.debug(self.pattern, "split", ff)
 
-    const set = this.set
-    this.debug(this.pattern, "set", set)
+    const set = self.set
+    self.debug(self.pattern, "set", set)
 
-    if (this.#anyAlternativeMatches(ff, partial)) return options.flipNegate === true || !this.negate
+    if (Minimatch.#anyAlternativeMatches(self, ff, partial)) return options.flipNegate === true || !self.negate
 
-    return options.flipNegate !== true && this.negate
-  }
+    return options.flipNegate !== true && self.negate
+  })
 
-  #anyAlternativeMatches(ff: Array<string>, partial: boolean): boolean {
+  static readonly #anyAlternativeMatches: {
+    (self: Minimatch, ff: Array<string>, partial: boolean): boolean
+    (ff: Array<string>, partial: boolean): (self: Minimatch) => boolean
+  } = dual(3, (self: Minimatch, ff: Array<string>, partial: boolean): boolean => {
     const filename = lastNonEmptySegment(ff)
-    for (const pattern of this.set) {
-      const file = this.options.matchBase === true && pattern.length === 1 ? [filename] : ff
-      if (this.matchOne(file, pattern, partial)) return true
+    for (const pattern of self.set) {
+      const file = self.options.matchBase === true && pattern.length === 1 ? [filename] : ff
+      if (Minimatch.matchOne(self, file, pattern, { partial })) return true
     }
     return false
-  }
+  })
 
-  #trivialMatch(fInput: string, partial: boolean): boolean | undefined {
-    if (this.comment) return false
-    if (this.empty) return fInput === ""
+  static readonly #trivialMatch: {
+    (self: Minimatch, fInput: string, partial: boolean): boolean | undefined
+    (fInput: string, partial: boolean): (self: Minimatch) => boolean | undefined
+  } = dual(3, (self: Minimatch, fInput: string, partial: boolean): boolean | undefined => {
+    if (self.comment) return false
+    if (self.empty) return fInput === ""
     if (fInput === "/" && partial) return true
     return undefined
-  }
+  })
 }

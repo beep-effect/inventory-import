@@ -29,7 +29,7 @@ import * as Str from "effect/String"
 import { GlobPattern, GlobPatternError } from "./GlobPattern.schema.ts"
 import { $I } from "./internal/identity.ts"
 import type { GuardExceeded } from "./internal/limits.ts"
-import { isGuardExceeded } from "./internal/limits.ts"
+import { isGuardExceeded, rethrowForeign } from "./internal/limits.ts"
 import { Minimatch, braceExpand } from "./internal/minimatch.ts"
 
 const UnknownJson = S.fromJsonString(S.Unknown)
@@ -47,7 +47,7 @@ const firstGuardTrip = <E>(
       try: () => new Minimatch(target, {}),
       catch: (e) => {
         if (isGuardExceeded(e)) return onGuard(pattern, e)
-        throw e
+        return rethrowForeign(e)
       }
     })
     if (Result.isFailure(compiled)) return O.some(compiled.failure)

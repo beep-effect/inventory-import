@@ -41,6 +41,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { defect } from "@beep/utils/Defect"
 
 import { parseClass } from "./braceExpressions.ts"
 import { $I } from "./identity.ts"
@@ -173,7 +174,7 @@ const starNonEmptyWhenSoleInPortion = `${qmark}+?`
 
 const guardDepth = (depth: number): void => {
   if (depth > MAX_NESTING_DEPTH) {
-    throw GuardExceeded.fromReason("NestingDepthExceeded", MAX_NESTING_DEPTH, depth)
+    return defect(GuardExceeded.fromReason("NestingDepthExceeded", MAX_NESTING_DEPTH, depth))
   }
 }
 
@@ -235,7 +236,7 @@ class LiteralScanner {
       return true
     }
     if (this.#inBrace) {
-      this.#scanBrace(c, i)
+      LiteralScanner.#scanBrace(this, c, i)
       return true
     }
     if (c === "[") {
@@ -247,16 +248,30 @@ class LiteralScanner {
     return false
   }
 
-  #scanBrace(c: string, i: number): void {
-    if (i === this.#braceStart + 1) {
-      if (c === "^" || c === "!") this.#braceNeg = true
+  static readonly #scanBrace: {
+    (self: LiteralScanner, c: string, i: number): void
+    (c: string, i: number): (self: LiteralScanner) => void
+  } = dual(3, (self: LiteralScanner, c: string, i: number): void => {
+    if (i === self.#braceStart + 1) {
+      if (c === "^" || c === "!") self.#braceNeg = true
       return
     }
-    if (c === "]" && !(i === this.#braceStart + 2 && this.#braceNeg)) this.#inBrace = false
-  }
+    if (c === "]" && !(i === self.#braceStart + 2 && self.#braceNeg)) self.#inBrace = false
+  })
 }
 
 type RegExpSourceResult = [re: string, body: string, hasMagic: boolean, uflag: boolean]
+
+/** Where a source is compiled from: whether a leading dot may match, and how deep the node sits. */
+interface RegExpSourceOptions {
+  readonly allowDot?: boolean | undefined
+  readonly depth?: number
+}
+
+/** How deep a copy or a clone sits below the node it started from. */
+interface NestingDepth {
+  readonly depth: number
+}
 
 type ResetByAssigningUndefinedSoNotOptional<A> = A | undefined
 
@@ -874,9 +889,9 @@ export class AST {
     for (const source of sources) {
       for (const part of this.#parts) {
         if (P.isString(part)) {
-          throw ASTError.make({ message: "string part in extglob AST??" })
+          return defect(ASTError.make({ message: "string part in extglob AST??" }))
         }
-        part.copyIn(source)
+        AST.copyIn(part, source, { depth: 0 })
       }
     }
   }
@@ -906,7 +921,7 @@ export class AST {
     for (const p of parts) {
       if (p === "") continue
       if (!P.isString(p) && !(p instanceof AST && p.#parent === this)) {
-        throw ASTError.make({ message: `invalid part: ${p}` })
+        return defect(ASTError.make({ message: `invalid part: ${p}` }))
       }
       this.#parts.push(p)
     }
@@ -938,7 +953,7 @@ export class AST {
         : [
             this.type,
             ...A.map(this.#parts, (p) => {
-              if (P.isString(p)) throw ASTError.make({ message: "p.toJSON is not a function" })
+              if (P.isString(p)) return defect(ASTError.make({ message: "p.toJSON is not a function" }))
               return p.toJSON()
             })
           ]
@@ -1028,11 +1043,14 @@ export class AST {
    *
    * @category utilities
    */
-  copyIn(part: AST | string, depth = 0) {
-    guardDepth(depth)
-    if (P.isString(part)) this.push(part)
-    else this.push(part.clone(this, depth + 1))
-  }
+  static readonly copyIn: {
+    (self: AST, part: AST | string, at: NestingDepth): void
+    (part: AST | string, at: NestingDepth): (self: AST) => void
+  } = dual(3, (self: AST, part: AST | string, at: NestingDepth): void => {
+    guardDepth(at.depth)
+    if (P.isString(part)) self.push(part)
+    else self.push(AST.clone(part, self, { depth: at.depth + 1 }))
+  })
 
   /**
    * Copies this node and its descendants under a supplied parent.
@@ -1055,14 +1073,17 @@ export class AST {
    *
    * @category constructors
    */
-  clone(parent: AST, depth = 0): AST {
-    guardDepth(depth)
-    const c = new AST(this.type, parent)
-    for (const p of this.#parts) {
-      c.copyIn(p, depth + 1)
+  static readonly clone: {
+    (self: AST, parent: AST, at: NestingDepth): AST
+    (parent: AST, at: NestingDepth): (self: AST) => AST
+  } = dual(3, (self: AST, parent: AST, at: NestingDepth): AST => {
+    guardDepth(at.depth)
+    const c = new AST(self.type, parent)
+    for (const p of self.#parts) {
+      AST.copyIn(c, p, { depth: at.depth + 1 })
     }
     return c
-  }
+  })
 
   /**
    * Accumulates literal pieces and nested extglobs while tracking structural and operator depth.
@@ -1095,7 +1116,10 @@ export class AST {
     }
   )
 
-  static #parseSequence(ast: AST, pos: number, frame: ParseFrame): number {
+  static readonly #parseSequence: {
+    (ast: AST, pos: number, frame: ParseFrame): number
+    (pos: number, frame: ParseFrame): (ast: AST) => number
+  } = dual(3, (ast: AST, pos: number, frame: ParseFrame): number => {
     const { str, opt, extDepth, structDepth, maxDepth } = frame
     const sequence = new LiteralScanner(str, pos)
     for (const c of sequence) {
@@ -1110,17 +1134,20 @@ export class AST {
     }
     ast.push(sequence.acc)
     return sequence.pos
-  }
+  })
 
-  static #parseExtglob(ast: AST, pos: number, frame: ParseFrame): number {
+  static readonly #parseExtglob: {
+    (ast: AST, pos: number, frame: ParseFrame): number
+    (pos: number, frame: ParseFrame): (ast: AST) => number
+  } = dual(3, (ast: AST, pos: number, frame: ParseFrame): number => {
     const state: ExtglobParse = { scan: new LiteralScanner(frame.str, pos + 1), part: new AST(null, ast), parts: [] }
     for (const c of state.scan) {
-      if (ast.#extglobStep(state, c, frame)) return state.scan.pos
+      if (AST.#extglobStep(ast, state, c, frame)) return state.scan.pos
     }
 
     ast.#demoteUnclosedExtglobToLiteralText(Str.slice(pos - 1)(frame.str))
     return state.scan.pos
-  }
+  })
 
   #demoteUnclosedExtglobToLiteralText(text: string): void {
     this.type = null
@@ -1128,30 +1155,36 @@ export class AST {
     this.#parts = [text]
   }
 
-  #extglobStep(state: ExtglobParse, c: string, frame: ParseFrame): boolean {
+  static readonly #extglobStep: {
+    (self: AST, state: ExtglobParse, c: string, frame: ParseFrame): boolean
+    (state: ExtglobParse, c: string, frame: ParseFrame): (self: AST) => boolean
+  } = dual(4, (self: AST, state: ExtglobParse, c: string, frame: ParseFrame): boolean => {
     if (
       opensExtglob(frame.str, state.scan.pos, frame.opt, c) &&
-      (frame.extDepth <= frame.maxDepth || this.#canAdoptType(c))
+      (frame.extDepth <= frame.maxDepth || AST.#canAdoptType(self, c, adoptionOrAdoptionWithEmptyAlternativeMap))
     ) {
-      this.#descendExtglob(state, c, frame)
+      AST.#descendExtglob(self, state, c, frame)
       return false
     }
     if (c === "|") {
       state.part.push(state.scan.take())
       state.parts.push(state.part)
-      state.part = new AST(null, this)
+      state.part = new AST(null, self)
       return false
     }
     if (c === ")") {
-      this.#closeExtglob(state)
+      self.#closeExtglob(state)
       return true
     }
     state.scan.acc += c
     return false
-  }
+  })
 
-  #descendExtglob(state: ExtglobParse, c: ExtglobType, frame: ParseFrame): void {
-    const depthAdd = this.#canAdoptType(c) ? 0 : 1
+  static readonly #descendExtglob: {
+    (self: AST, state: ExtglobParse, c: ExtglobType, frame: ParseFrame): void
+    (state: ExtglobParse, c: ExtglobType, frame: ParseFrame): (self: AST) => void
+  } = dual(4, (self: AST, state: ExtglobParse, c: ExtglobType, frame: ParseFrame): void => {
+    const depthAdd = AST.#canAdoptType(self, c, adoptionOrAdoptionWithEmptyAlternativeMap) ? 0 : 1
     state.part.push(state.scan.take())
     const ext = new AST(c, state.part)
     state.part.push(ext)
@@ -1163,7 +1196,7 @@ export class AST {
       frame.extDepth + depthAdd,
       frame.structDepth + 1
     )
-  }
+  })
 
   #closeExtglob(state: ExtglobParse): void {
     if (state.scan.acc === "" && this.#parts.length === 0) {
@@ -1188,7 +1221,7 @@ export class AST {
    * @category predicates
    */
   #canAdoptWithSpace(child?: AST | string): O.Option<AST & { type: ExtglobType }> {
-    return this.#canAdopt(child, adoptionWithEmptyAlternativeMap)
+    return AST.#canAdopt(this, child, adoptionWithEmptyAlternativeMap)
   }
 
   /**
@@ -1205,13 +1238,27 @@ export class AST {
    *
    * @category predicates
    */
-  #canAdopt(
-    child?: AST | string,
-    map: HashMap.HashMap<ExtglobType, Array<ExtglobType>> = adoptionMap
-  ): O.Option<AST & { type: ExtglobType }> {
-    if (this.type === null) return O.none()
-    return O.filter(AST.#soleExtglobGrandchild(child), (gc) => this.#canAdoptType(gc.type, map))
-  }
+  static readonly #canAdopt: {
+    (
+      self: AST,
+      child: AST | string | undefined,
+      map: HashMap.HashMap<ExtglobType, Array<ExtglobType>>
+    ): O.Option<AST & { type: ExtglobType }>
+    (
+      child: AST | string | undefined,
+      map: HashMap.HashMap<ExtglobType, Array<ExtglobType>>
+    ): (self: AST) => O.Option<AST & { type: ExtglobType }>
+  } = dual(
+    3,
+    (
+      self: AST,
+      child: AST | string | undefined,
+      map: HashMap.HashMap<ExtglobType, Array<ExtglobType>>
+    ): O.Option<AST & { type: ExtglobType }> => {
+      if (self.type === null) return O.none()
+      return O.filter(AST.#soleExtglobGrandchild(child), (gc) => AST.#canAdoptType(self, gc.type, map))
+    }
+  )
 
   static #soleExtglobGrandchild(child?: AST | string): O.Option<AST & { type: ExtglobType }> {
     if (!isSequenceChild(child) || child.#parts.length !== 1) return O.none()
@@ -1233,14 +1280,14 @@ export class AST {
    *
    * @category predicates
    */
-  #canAdoptType(
-    c: string,
-    map: HashMap.HashMap<ExtglobType, Array<ExtglobType>> = adoptionOrAdoptionWithEmptyAlternativeMap
-  ): c is ExtglobType {
-    return (
-      this.type !== null && isExtglobType(c) && HashMap.get(map, this.type).pipe(O.exists((types) => types.includes(c)))
-    )
-  }
+  static readonly #canAdoptType: {
+    (self: AST, c: string, map: HashMap.HashMap<ExtglobType, Array<ExtglobType>>): boolean
+    (c: string, map: HashMap.HashMap<ExtglobType, Array<ExtglobType>>): (self: AST) => boolean
+  } = dual(
+    3,
+    (self: AST, c: string, map: HashMap.HashMap<ExtglobType, Array<ExtglobType>>): boolean =>
+      self.type !== null && isExtglobType(c) && HashMap.get(map, self.type).pipe(O.exists((types) => types.includes(c)))
+  )
 
   /**
    * Adds an empty alternative to a nested operator before adopting its alternatives.
@@ -1256,12 +1303,15 @@ export class AST {
    *
    * @category utilities
    */
-  #adoptWithSpace(gc: AST & { type: ExtglobType }, index: number) {
-    const blank = new AST(null, gc, this.options)
+  static readonly #adoptWithSpace: {
+    (self: AST, gc: AST & { type: ExtglobType }, index: number): void
+    (gc: AST & { type: ExtglobType }, index: number): (self: AST) => void
+  } = dual(3, (self: AST, gc: AST & { type: ExtglobType }, index: number): void => {
+    const blank = new AST(null, gc, self.options)
     blank.#parts.push("")
     gc.push(blank)
-    this.#adopt(gc, index)
-  }
+    AST.#adopt(self, gc, index)
+  })
 
   /**
    * Replaces a nested sequence wrapper with its extglob alternatives and reparents them.
@@ -1282,13 +1332,16 @@ export class AST {
    *
    * @category utilities
    */
-  #adopt(gc: AST & { type: ExtglobType }, index: number) {
-    this.#parts.splice(index, 1, ...gc.#parts)
+  static readonly #adopt: {
+    (self: AST, gc: AST & { type: ExtglobType }, index: number): void
+    (gc: AST & { type: ExtglobType }, index: number): (self: AST) => void
+  } = dual(3, (self: AST, gc: AST & { type: ExtglobType }, index: number): void => {
+    self.#parts.splice(index, 1, ...gc.#parts)
     for (const p of gc.#parts) {
-      if (P.isObjectKeyword(p) && !P.isFunction(p)) p.#parent = this
+      if (P.isObjectKeyword(p) && !P.isFunction(p)) p.#parent = self
     }
-    this.#toString = undefined
-  }
+    self.#toString = undefined
+  })
 
   /**
    * Checks whether a sole nested operator can replace this node according to the usurp map.
@@ -1304,9 +1357,12 @@ export class AST {
    *
    * @category predicates
    */
-  #canUsurpType(c: ExtglobType, parentType: ExtglobType): O.Option<ExtglobType> {
-    return HashMap.get(usurpMap, parentType).pipe(O.flatMap((types) => HashMap.get(types, c)))
-  }
+  static readonly #canUsurpType: {
+    (c: ExtglobType, parentType: ExtglobType): O.Option<ExtglobType>
+    (parentType: ExtglobType): (c: ExtglobType) => O.Option<ExtglobType>
+  } = dual(2, (c: ExtglobType, parentType: ExtglobType): O.Option<ExtglobType> =>
+    HashMap.get(usurpMap, parentType).pipe(O.flatMap((types) => HashMap.get(types, c)))
+  )
 
   /**
    * Checks whether a sole sequence child wraps an operator that can replace this node.
@@ -1326,7 +1382,7 @@ export class AST {
     const parentType = this.type
     if (parentType === null || this.#parts.length !== 1) return O.none()
     return O.flatMap(AST.#soleExtglobGrandchild(child), (gc) =>
-      O.map(this.#canUsurpType(gc.type, parentType), (type): readonly [AST, ExtglobType] => [gc, type])
+      O.map(AST.#canUsurpType(gc.type, parentType), (type): readonly [AST, ExtglobType] => [gc, type])
     )
   }
 
@@ -1349,17 +1405,20 @@ export class AST {
    *
    * @category utilities
    */
-  #usurp(gc: AST, type: ExtglobType) {
-    this.#parts = gc.#parts
-    for (const p of this.#parts) {
+  static readonly #usurp: {
+    (self: AST, gc: AST, type: ExtglobType): void
+    (gc: AST, type: ExtglobType): (self: AST) => void
+  } = dual(3, (self: AST, gc: AST, type: ExtglobType): void => {
+    self.#parts = gc.#parts
+    for (const p of self.#parts) {
       if (P.isObjectKeyword(p) && !P.isFunction(p)) {
-        p.#parent = this
+        p.#parent = self
       }
     }
-    this.type = type
-    this.#toString = undefined
-    this.#emptyExt = false
-  }
+    self.type = type
+    self.#toString = undefined
+    self.#emptyExt = false
+  })
 
   /**
    * Parses a glob path portion into a root syntax tree.
@@ -1430,7 +1489,7 @@ export class AST {
     if (!(hasMagic || this.#hasMagic || this.#needsCaseRegExp(glob))) {
       return body
     }
-    return this.#compileRoot(re, glob, uflag)
+    return AST.#compileRoot(this, re, glob, uflag)
   }
 
   #needsCaseRegExp(glob: string): boolean {
@@ -1441,14 +1500,17 @@ export class AST {
     )
   }
 
-  #compileRoot(re: string, glob: string, uflag: boolean): MMRegExp {
-    const flags = (this.#options.nocase === true ? "i" : "") + (uflag ? "u" : "")
+  static readonly #compileRoot: {
+    (self: AST, re: string, glob: string, uflag: boolean): MMRegExp
+    (re: string, glob: string, uflag: boolean): (self: AST) => MMRegExp
+  } = dual(4, (self: AST, re: string, glob: string, uflag: boolean): MMRegExp => {
+    const flags = (self.#options.nocase === true ? "i" : "") + (uflag ? "u" : "")
     const pattern: MMRegExp = new RegExp(`^${re}$`, flags)
     pattern._src = re
     pattern._glob = glob
-    if (this.#hasRepeat()) pattern._matchSegment = this.#makeSegmentMatcher()
+    if (self.#hasRepeat()) pattern._matchSegment = self.#makeSegmentMatcher()
     return pattern
-  }
+  })
 
   /**
    * Detects repeated extglobs that need a memoized segment matcher.
@@ -1503,9 +1565,12 @@ export class AST {
       !Str.includes("/")(candidate) && step(candidate, 0, false, MutableHashMap.empty()).includes(candidate.length)
   }
 
-  static #compileSegment(node: AST, ids: SegmentIds): SegmentStep {
+  static readonly #compileSegment: {
+    (node: AST, ids: SegmentIds): SegmentStep
+    (ids: SegmentIds): (node: AST) => SegmentStep
+  } = dual(2, (node: AST, ids: SegmentIds): SegmentStep => {
     const id = ids.next++
-    const sources = [node.toRegExpSource(), node.toRegExpSource(true)] as const
+    const sources = [node.toRegExpSource(), node.toRegExpSource({ allowDot: true })] as const
     const leaf = node.type === null && A.every(node.#parts, P.isString)
     const regexps = [segmentRegExp(node.#options, sources[0]), segmentRegExp(node.#options, sources[1])] as const
     const branches: Array<readonly [AST, SegmentStep]> = []
@@ -1524,9 +1589,12 @@ export class AST {
       MutableHashMap.set(memo, key, result)
       return result
     })
-  }
+  })
 
-  static #literalSegmentStep(node: AST, part: string): SegmentStep {
+  static readonly #literalSegmentStep: {
+    (node: AST, part: string): SegmentStep
+    (part: string): (node: AST) => SegmentStep
+  } = dual(2, (node: AST, part: string): SegmentStep => {
     const [source, body, magic, unicode] = AST.#parseGlob(part, undefined)
     const regexp = new RegExp(`^(?:${source})$`, caseFlags(node.#options) + (unicode ? "u" : ""))
     return dual(
@@ -1536,94 +1604,187 @@ export class AST {
         return scanEnds(regexp, candidate, start)
       }
     )
-  }
+  })
 
-  static #segmentEnds(
-    compiled: CompiledSegment,
-    candidate: string,
-    start: number,
-    allowDot: boolean,
-    memo: SegmentMemo
-  ): HashSet.HashSet<number> {
-    const mode = allowDot ? 1 : 0
-    if (compiled.leaf) return AST.#leafEnds(compiled, mode, candidate, start)
-    if (compiled.node.type === null) return AST.#sequenceEnds(compiled, mode, candidate, start, allowDot, memo)
-    return AST.#extglobEnds(compiled, candidate, start, allowDot, memo)
-  }
+  static readonly #segmentEnds: {
+    (
+      compiled: CompiledSegment,
+      candidate: string,
+      start: number,
+      allowDot: boolean,
+      memo: SegmentMemo
+    ): HashSet.HashSet<number>
+    (
+      candidate: string,
+      start: number,
+      allowDot: boolean,
+      memo: SegmentMemo
+    ): (compiled: CompiledSegment) => HashSet.HashSet<number>
+  } = dual(
+    5,
+    (
+      compiled: CompiledSegment,
+      candidate: string,
+      start: number,
+      allowDot: boolean,
+      memo: SegmentMemo
+    ): HashSet.HashSet<number> => {
+      const mode = allowDot ? 1 : 0
+      if (compiled.leaf) return AST.#leafEnds(compiled, mode, candidate, start)
+      if (compiled.node.type === null) return AST.#sequenceEnds(compiled, mode, candidate, start, allowDot, memo)
+      return AST.#extglobEnds(compiled, candidate, start, allowDot, memo)
+    }
+  )
 
-  static #leafEnds(compiled: CompiledSegment, mode: 0 | 1, candidate: string, start: number): HashSet.HashSet<number> {
+  static readonly #leafEnds: {
+    (compiled: CompiledSegment, mode: 0 | 1, candidate: string, start: number): HashSet.HashSet<number>
+    (mode: 0 | 1, candidate: string, start: number): (compiled: CompiledSegment) => HashSet.HashSet<number>
+  } = dual(4, (compiled: CompiledSegment, mode: 0 | 1, candidate: string, start: number): HashSet.HashSet<number> => {
     const metadata = compiled.sources[mode]
     const regexp = compiled.regexps[mode]
     if (startBlocked(metadata[0], candidate, start)) return HashSet.empty<number>()
     const [, body, magic] = metadata
     const ends = magic ? scanEndSet(regexp, candidate, start) : fixedEndSet(regexp, candidate, start, body.length)
     return AST.#negTailMustConsumeRest(compiled.node, ends, candidate)
-  }
+  })
 
-  static #sequenceEnds(
-    compiled: CompiledSegment,
-    mode: 0 | 1,
-    candidate: string,
-    start: number,
-    allowDot: boolean,
-    memo: SegmentMemo
-  ): HashSet.HashSet<number> {
-    if (startBlocked(compiled.sources[mode][0], candidate, start)) return HashSet.empty<number>()
-    let ends = HashSet.make(start)
-    for (const child of compiled.children) ends = followChild(child, ends, candidate, allowDot, memo)
-    return AST.#negTailMustConsumeRest(compiled.node, ends, candidate)
-  }
-
-  static #negTailMustConsumeRest(node: AST, ends: HashSet.HashSet<number>, candidate: string): HashSet.HashSet<number> {
-    return node.isEnd() && node.#parent?.type === "!" ? HashSet.filter(ends, (end) => end === candidate.length) : ends
-  }
-
-  static #extglobEnds(
-    compiled: CompiledSegment,
-    candidate: string,
-    start: number,
-    allowDot: boolean,
-    memo: SegmentMemo
-  ): HashSet.HashSet<number> {
-    const node = compiled.node
-    const alternatives = (offset: number, dot: boolean): HashSet.HashSet<number> =>
-      AST.#alternativeEnds(compiled, candidate, offset, dot, memo)
-    const ends = alternatives(start, allowDot)
-    if (node.type === "!") return AST.#negatedEnds(node, ends, candidate, start, allowDot)
-    if (node.type === "*" || node.type === "+") return repeatedEnds(node.type, ends, start, alternatives)
-    return node.type === "?" ? HashSet.add(ends, start) : ends
-  }
-
-  static #alternativeEnds(
-    compiled: CompiledSegment,
-    candidate: string,
-    offset: number,
-    dot: boolean,
-    memo: SegmentMemo
-  ): HashSet.HashSet<number> {
-    const node = compiled.node
-    let result = HashSet.empty<number>()
-    for (const [part, child] of compiled.branches) {
-      if (node.isStart() && node.isEnd() && part.toRegExpSource(dot)[0] === "") continue
-      for (const end of child(candidate, offset, dot, memo)) result = HashSet.add(result, end)
+  static readonly #sequenceEnds: {
+    (
+      compiled: CompiledSegment,
+      mode: 0 | 1,
+      candidate: string,
+      start: number,
+      allowDot: boolean,
+      memo: SegmentMemo
+    ): HashSet.HashSet<number>
+    (
+      mode: 0 | 1,
+      candidate: string,
+      start: number,
+      allowDot: boolean,
+      memo: SegmentMemo
+    ): (compiled: CompiledSegment) => HashSet.HashSet<number>
+  } = dual(
+    6,
+    (
+      compiled: CompiledSegment,
+      mode: 0 | 1,
+      candidate: string,
+      start: number,
+      allowDot: boolean,
+      memo: SegmentMemo
+    ): HashSet.HashSet<number> => {
+      if (startBlocked(compiled.sources[mode][0], candidate, start)) return HashSet.empty<number>()
+      let ends = HashSet.make(start)
+      for (const child of compiled.children) ends = followChild(child, ends, candidate, allowDot, memo)
+      return AST.#negTailMustConsumeRest(compiled.node, ends, candidate)
     }
-    return result
-  }
+  )
 
-  static #negatedEnds(
-    node: AST,
-    ends: HashSet.HashSet<number>,
-    candidate: string,
-    start: number,
-    allowDot: boolean
-  ): HashSet.HashSet<number> {
-    const forbidden = node.#emptyExt === false && HashSet.has(ends, candidate.length)
-    const blocked = node.isStart() && node.#options.dot !== true && !allowDot && candidate[start] === "."
-    let result = HashSet.empty<number>()
-    if (forbidden || blocked) return result
-    for (let end = start + (node.#emptyExt ? 1 : 0); end <= candidate.length; end++) result = HashSet.add(result, end)
-    return result
-  }
+  static readonly #negTailMustConsumeRest: {
+    (node: AST, ends: HashSet.HashSet<number>, candidate: string): HashSet.HashSet<number>
+    (ends: HashSet.HashSet<number>, candidate: string): (node: AST) => HashSet.HashSet<number>
+  } = dual(3, (node: AST, ends: HashSet.HashSet<number>, candidate: string): HashSet.HashSet<number> =>
+    node.isEnd() && node.#parent?.type === "!" ? HashSet.filter(ends, (end) => end === candidate.length) : ends
+  )
+
+  static readonly #extglobEnds: {
+    (
+      compiled: CompiledSegment,
+      candidate: string,
+      start: number,
+      allowDot: boolean,
+      memo: SegmentMemo
+    ): HashSet.HashSet<number>
+    (
+      candidate: string,
+      start: number,
+      allowDot: boolean,
+      memo: SegmentMemo
+    ): (compiled: CompiledSegment) => HashSet.HashSet<number>
+  } = dual(
+    5,
+    (
+      compiled: CompiledSegment,
+      candidate: string,
+      start: number,
+      allowDot: boolean,
+      memo: SegmentMemo
+    ): HashSet.HashSet<number> => {
+      const node = compiled.node
+      const alternatives = (offset: number, dot: boolean): HashSet.HashSet<number> =>
+        AST.#alternativeEnds(compiled, candidate, offset, dot, memo)
+      const ends = alternatives(start, allowDot)
+      if (node.type === "!") return AST.#negatedEnds(node, ends, candidate, start, allowDot)
+      if (node.type === "*" || node.type === "+") return repeatedEnds(node.type, ends, start, alternatives)
+      return node.type === "?" ? HashSet.add(ends, start) : ends
+    }
+  )
+
+  static readonly #alternativeEnds: {
+    (
+      compiled: CompiledSegment,
+      candidate: string,
+      offset: number,
+      dot: boolean,
+      memo: SegmentMemo
+    ): HashSet.HashSet<number>
+    (
+      candidate: string,
+      offset: number,
+      dot: boolean,
+      memo: SegmentMemo
+    ): (compiled: CompiledSegment) => HashSet.HashSet<number>
+  } = dual(
+    5,
+    (
+      compiled: CompiledSegment,
+      candidate: string,
+      offset: number,
+      dot: boolean,
+      memo: SegmentMemo
+    ): HashSet.HashSet<number> => {
+      const node = compiled.node
+      let result = HashSet.empty<number>()
+      for (const [part, child] of compiled.branches) {
+        if (node.isStart() && node.isEnd() && part.toRegExpSource({ allowDot: dot })[0] === "") continue
+        for (const end of child(candidate, offset, dot, memo)) result = HashSet.add(result, end)
+      }
+      return result
+    }
+  )
+
+  static readonly #negatedEnds: {
+    (
+      node: AST,
+      ends: HashSet.HashSet<number>,
+      candidate: string,
+      start: number,
+      allowDot: boolean
+    ): HashSet.HashSet<number>
+    (
+      ends: HashSet.HashSet<number>,
+      candidate: string,
+      start: number,
+      allowDot: boolean
+    ): (node: AST) => HashSet.HashSet<number>
+  } = dual(
+    5,
+    (
+      node: AST,
+      ends: HashSet.HashSet<number>,
+      candidate: string,
+      start: number,
+      allowDot: boolean
+    ): HashSet.HashSet<number> => {
+      const forbidden = node.#emptyExt === false && HashSet.has(ends, candidate.length)
+      const blocked = node.isStart() && node.#options.dot !== true && !allowDot && candidate[start] === "."
+      let result = HashSet.empty<number>()
+      if (forbidden || blocked) return result
+      for (let end = start + (node.#emptyExt ? 1 : 0); end <= candidate.length; end++) result = HashSet.add(result, end)
+      return result
+    }
+  )
 
   /**
    * Exposes the root options shared by every node in this tree.
@@ -1675,86 +1836,121 @@ export class AST {
    *
    * @category parsing
    */
-  toRegExpSource(allowDot?: boolean, depth = 0): RegExpSourceResult {
+  toRegExpSource(options: RegExpSourceOptions = {}): RegExpSourceResult {
+    const allowDot = options.allowDot
+    const depth = options.depth ?? 0
     guardDepth(depth)
     const dot = allowDot ?? this.#options.dot === true
     if (this.#root === this) {
-      this.#flatten()
+      this.#flatten(0)
       this.#fillNegs()
     }
     return this.type === null
-      ? this.#sequenceRegExpSource(dot, allowDot, depth)
-      : this.#extglobRegExpSource(this.type, dot, allowDot, depth)
+      ? AST.#sequenceRegExpSource(this, dot, allowDot, depth)
+      : AST.#extglobRegExpSource(this, this.type, dot, allowDot, depth)
   }
 
-  #sequenceRegExpSource(dot: boolean, allowDot: boolean | undefined, depth: number): RegExpSourceResult {
-    const noEmpty = this.isStart() && this.isEnd() && A.every(this.#parts, P.isString)
+  static readonly #sequenceRegExpSource: {
+    (self: AST, dot: boolean, allowDot: boolean | undefined, depth: number): RegExpSourceResult
+    (dot: boolean, allowDot: boolean | undefined, depth: number): (self: AST) => RegExpSourceResult
+  } = dual(4, (self: AST, dot: boolean, allowDot: boolean | undefined, depth: number): RegExpSourceResult => {
+    const noEmpty = self.isStart() && self.isEnd() && A.every(self.#parts, P.isString)
     const src = pipe(
-      this.#parts,
-      A.map((p) => this.#partSource(p, noEmpty, allowDot, depth)),
+      self.#parts,
+      A.map((p) => AST.#partSource(self, p, noEmpty, allowDot, depth)),
       A.join("")
     )
-    const final = this.#sequenceStart(src, dot, allowDot) + src + this.#negTailEnd()
-    this.#hasMagic = this.#hasMagic === true
-    return [final, unescapePattern(src), this.#hasMagic, this.#uflag]
-  }
+    const final = AST.#sequenceStart(self, src, dot, allowDot) + src + self.#negTailEnd()
+    self.#hasMagic = self.#hasMagic === true
+    return [final, unescapePattern(src), self.#hasMagic, self.#uflag]
+  })
 
-  #partSource(p: string | AST, noEmpty: boolean, allowDot: boolean | undefined, depth: number): string {
+  static readonly #partSource: {
+    (self: AST, p: string | AST, noEmpty: boolean, allowDot: boolean | undefined, depth: number): string
+    (p: string | AST, noEmpty: boolean, allowDot: boolean | undefined, depth: number): (self: AST) => string
+  } = dual(5, (self: AST, p: string | AST, noEmpty: boolean, allowDot: boolean | undefined, depth: number): string => {
     const [re, _, hasMagic, uflag] = P.isString(p)
-      ? AST.#parseGlob(p, this.#hasMagic, noEmpty)
-      : p.toRegExpSource(allowDot, depth + 1)
-    this.#hasMagic = this.#hasMagic || hasMagic
-    this.#uflag = this.#uflag || uflag
+      ? AST.#parseGlob(p, self.#hasMagic, noEmpty)
+      : p.toRegExpSource({ allowDot, depth: depth + 1 })
+    self.#hasMagic = self.#hasMagic || hasMagic
+    self.#uflag = self.#uflag || uflag
     return re
-  }
+  })
 
-  #sequenceStart(src: string, dot: boolean, allowDot: boolean | undefined): string {
-    if (!this.isStart()) return ""
-    const firstPart = this.#parts[0]
+  static readonly #sequenceStart: {
+    (self: AST, src: string, dot: boolean, allowDot: boolean | undefined): string
+    (src: string, dot: boolean, allowDot: boolean | undefined): (self: AST) => string
+  } = dual(4, (self: AST, src: string, dot: boolean, allowDot: boolean | undefined): string => {
+    if (!self.isStart()) return ""
+    const firstPart = self.#parts[0]
     if (!P.isString(firstPart)) return ""
-    if (this.#parts.length === 1 && HashSet.has(dotSegmentsMatchOnlyExactly, firstPart)) return ""
+    if (self.#parts.length === 1 && HashSet.has(dotSegmentsMatchOnlyExactly, firstPart)) return ""
     return startGuard(src, dot, allowDot)
-  }
+  })
 
   #negTailEnd(): string {
     return this.isEnd() && this.#root.#filledNegs && this.#parent?.type === "!" ? "(?:$|\\/)" : ""
   }
 
-  #extglobRegExpSource(
-    type: ExtglobType,
-    dot: boolean,
-    allowDot: boolean | undefined,
-    depth: number
-  ): RegExpSourceResult {
-    let body = this.#partsToRegExp(dot, depth)
+  static readonly #extglobRegExpSource: {
+    (self: AST, type: ExtglobType, dot: boolean, allowDot: boolean | undefined, depth: number): RegExpSourceResult
+    (type: ExtglobType, dot: boolean, allowDot: boolean | undefined, depth: number): (self: AST) => RegExpSourceResult
+  } = dual(
+    5,
+    (self: AST, type: ExtglobType, dot: boolean, allowDot: boolean | undefined, depth: number): RegExpSourceResult => {
+      let body = AST.#partsToRegExp(self, dot, depth)
 
-    const emptyNonNegatedExtglobSpanningWholePathPortion = this.isStart() && this.isEnd() && body === "" && type !== "!"
-    if (emptyNonNegatedExtglobSpanningWholePathPortion) {
-      return this.#degradeToLiteral()
+      const emptyNonNegatedExtglobSpanningWholePathPortion =
+        self.isStart() && self.isEnd() && body === "" && type !== "!"
+      if (emptyNonNegatedExtglobSpanningWholePathPortion) {
+        return self.#degradeToLiteral()
+      }
+
+      const bodyDotAllowed = AST.#repeatBodyRecompiledInDotMode(self, type, body, dot, allowDot, depth)
+      if (bodyDotAllowed !== "") {
+        body = `(?:${body})(?:${bodyDotAllowed})*?`
+      }
+
+      const start = type === "!" ? "(?:(?!(?:" : "(?:"
+      const final = AST.#extglobFinal(self, type, start + body, dot, allowDot, bodyDotAllowed !== "")
+      self.#hasMagic = self.#hasMagic === true
+      return [final, unescapePattern(body), self.#hasMagic, self.#uflag]
     }
+  )
 
-    const bodyDotAllowed = this.#repeatBodyRecompiledInDotMode(type, body, dot, allowDot, depth)
-    if (bodyDotAllowed !== "") {
-      body = `(?:${body})(?:${bodyDotAllowed})*?`
+  static readonly #extglobFinal: {
+    (
+      self: AST,
+      type: ExtglobType,
+      opened: string,
+      dot: boolean,
+      allowDot: boolean | undefined,
+      bodyCarriesRepetition: boolean
+    ): string
+    (
+      type: ExtglobType,
+      opened: string,
+      dot: boolean,
+      allowDot: boolean | undefined,
+      bodyCarriesRepetition: boolean
+    ): (self: AST) => string
+  } = dual(
+    6,
+    (
+      self: AST,
+      type: ExtglobType,
+      opened: string,
+      dot: boolean,
+      allowDot: boolean | undefined,
+      bodyCarriesRepetition: boolean
+    ): string => {
+      if (type === "!" && self.#emptyExt)
+        return (
+          (self.isStart() && !dot ? startNoDotUnanchoredSinceRootBindsTheStart : "") + starNonEmptyWhenSoleInPortion
+        )
+      return opened + AST.#extglobClose(self, type, dot, allowDot, bodyCarriesRepetition)
     }
-
-    const start = type === "!" ? "(?:(?!(?:" : "(?:"
-    const final = this.#extglobFinal(type, start + body, dot, allowDot, bodyDotAllowed !== "")
-    this.#hasMagic = this.#hasMagic === true
-    return [final, unescapePattern(body), this.#hasMagic, this.#uflag]
-  }
-
-  #extglobFinal(
-    type: ExtglobType,
-    opened: string,
-    dot: boolean,
-    allowDot: boolean | undefined,
-    bodyCarriesRepetition: boolean
-  ): string {
-    if (type === "!" && this.#emptyExt)
-      return (this.isStart() && !dot ? startNoDotUnanchoredSinceRootBindsTheStart : "") + starNonEmptyWhenSoleInPortion
-    return opened + this.#extglobClose(type, dot, allowDot, bodyCarriesRepetition)
-  }
+  )
 
   #degradeToLiteral(): RegExpSourceResult {
     const s = this.toString()
@@ -1764,29 +1960,48 @@ export class AST {
     return [s, unescapePattern(this.toString()), false, false]
   }
 
-  #repeatBodyRecompiledInDotMode(
-    type: ExtglobType,
-    body: string,
-    dot: boolean,
-    allowDot: boolean | undefined,
-    depth: number
-  ): string {
-    const repeated = type === "*" || type === "+"
-    if (!repeated || allowDot === true || dot) return ""
-    const bodyDotAllowed = this.#partsToRegExp(true, depth)
-    return bodyDotAllowed === body ? "" : bodyDotAllowed
-  }
+  static readonly #repeatBodyRecompiledInDotMode: {
+    (self: AST, type: ExtglobType, body: string, dot: boolean, allowDot: boolean | undefined, depth: number): string
+    (type: ExtglobType, body: string, dot: boolean, allowDot: boolean | undefined, depth: number): (self: AST) => string
+  } = dual(
+    6,
+    (
+      self: AST,
+      type: ExtglobType,
+      body: string,
+      dot: boolean,
+      allowDot: boolean | undefined,
+      depth: number
+    ): string => {
+      const repeated = type === "*" || type === "+"
+      if (!repeated || allowDot === true || dot) return ""
+      const bodyDotAllowed = AST.#partsToRegExp(self, true, depth)
+      return bodyDotAllowed === body ? "" : bodyDotAllowed
+    }
+  )
 
-  #extglobClose(
-    type: ExtglobType,
-    dot: boolean,
-    allowDot: boolean | undefined,
-    bodyCarriesRepetition: boolean
-  ): string {
-    if (type === "!")
-      return `))${this.isStart() && !dot && allowDot !== true ? startNoDotUnanchoredSinceRootBindsTheStart : ""}${star})`
-    return extglobCloseFor(type, bodyCarriesRepetition)
-  }
+  static readonly #extglobClose: {
+    (self: AST, type: ExtglobType, dot: boolean, allowDot: boolean | undefined, bodyCarriesRepetition: boolean): string
+    (
+      type: ExtglobType,
+      dot: boolean,
+      allowDot: boolean | undefined,
+      bodyCarriesRepetition: boolean
+    ): (self: AST) => string
+  } = dual(
+    5,
+    (
+      self: AST,
+      type: ExtglobType,
+      dot: boolean,
+      allowDot: boolean | undefined,
+      bodyCarriesRepetition: boolean
+    ): string => {
+      if (type === "!")
+        return `))${self.isStart() && !dot && allowDot !== true ? startNoDotUnanchoredSinceRootBindsTheStart : ""}${star})`
+      return extglobCloseFor(type, bodyCarriesRepetition)
+    }
+  )
 
   /**
    * Flattens compatible nested operators through adoption and replacement passes.
@@ -1808,7 +2023,7 @@ export class AST {
    *
    * @category utilities
    */
-  #flatten(depth = 0) {
+  #flatten(depth: number) {
     guardDepth(depth)
     if (this.type === null) this.#flattenChildren(depth)
     else this.#flattenExtglob(depth)
@@ -1835,30 +2050,33 @@ export class AST {
     let done = true
     for (let i = 0; i < this.#parts.length; i++) {
       const c = this.#parts[i]
-      if (P.isObjectKeyword(c) && !P.isFunction(c) && this.#coalesceChild(c, i, depth)) done = false
+      if (P.isObjectKeyword(c) && !P.isFunction(c) && AST.#coalesceChild(this, c, i, depth)) done = false
     }
     return done
   }
 
-  #coalesceChild(c: AST, i: number, depth: number): boolean {
+  static readonly #coalesceChild: {
+    (self: AST, c: AST, i: number, depth: number): boolean
+    (c: AST, i: number, depth: number): (self: AST) => boolean
+  } = dual(4, (self: AST, c: AST, i: number, depth: number): boolean => {
     c.#flatten(depth + 1)
-    const adopt = this.#canAdopt(c)
+    const adopt = AST.#canAdopt(self, c, adoptionMap)
     if (O.isSome(adopt)) {
-      this.#adopt(adopt.value, i)
+      AST.#adopt(self, adopt.value, i)
       return true
     }
-    const adoptWithSpace = this.#canAdoptWithSpace(c)
+    const adoptWithSpace = self.#canAdoptWithSpace(c)
     if (O.isSome(adoptWithSpace)) {
-      this.#adoptWithSpace(adoptWithSpace.value, i)
+      AST.#adoptWithSpace(self, adoptWithSpace.value, i)
       return true
     }
-    const usurp = this.#canUsurp(c)
+    const usurp = self.#canUsurp(c)
     if (O.isSome(usurp)) {
-      this.#usurp(...usurp.value)
+      AST.#usurp(self, ...usurp.value)
       return true
     }
     return false
-  }
+  })
 
   /**
    * Joins extglob alternatives into regular-expression source while collecting Unicode requirements.
@@ -1879,21 +2097,24 @@ export class AST {
    *
    * @category parsing
    */
-  #partsToRegExp(dot: boolean, depth: number) {
-    return pipe(
-      this.#parts,
+  static readonly #partsToRegExp: {
+    (self: AST, dot: boolean, depth: number): string
+    (dot: boolean, depth: number): (self: AST) => string
+  } = dual(3, (self: AST, dot: boolean, depth: number): string =>
+    pipe(
+      self.#parts,
       A.map((p) => {
         if (P.isString(p)) {
-          throw ASTError.make({ message: "string type in extglob ast??" })
+          return defect(ASTError.make({ message: "string type in extglob ast??" }))
         }
-        const [re, _, _alwaysMagicAsAnExtglob, uflag] = p.toRegExpSource(dot, depth + 1)
-        this.#uflag = this.#uflag || uflag
+        const [re, _, _alwaysMagicAsAnExtglob, uflag] = p.toRegExpSource({ allowDot: dot, depth: depth + 1 })
+        self.#uflag = self.#uflag || uflag
         return re
       }),
-      A.filter((p) => !(this.isStart() && this.isEnd()) || p !== ""),
+      A.filter((p) => !(self.isStart() && self.isEnd()) || p !== ""),
       A.join("|")
     )
-  }
+  )
 
   /**
    * Converts literal glob pieces, wildcards and character classes into regular-expression source.

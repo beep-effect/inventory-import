@@ -24,7 +24,7 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
 import { $I } from "./internal/identity.ts"
-import { EXPANSION_MAX, GuardMeasurement, GuardReason, isGuardExceeded } from "./internal/limits.ts"
+import { EXPANSION_MAX, GuardMeasurement, GuardReason, isGuardExceeded, rethrowForeign } from "./internal/limits.ts"
 import { GLOBSTAR, Minimatch, escape as engineEscape, unescape as engineUnescape } from "./internal/minimatch.ts"
 import type { EngineOptionsInput, ParseReturnFiltered } from "./internal/types.ts"
 import { Platform } from "./internal/types.ts"
@@ -355,7 +355,7 @@ const compilesUnderDefaultsElseGuardMessageAsValidationMessageNotBareFalse = (so
       try: () => new Minimatch(source, {}),
       catch: (e) => {
         if (isGuardExceeded(e)) return e.message
-        throw e
+        return rethrowForeign(e)
       }
     }),
     { onSuccess: (): true => true, onFailure: (message) => message }
@@ -511,7 +511,7 @@ export class GlobPattern extends S.Class<GlobPattern, { readonly brand: unique s
           if (isGuardExceeded(e)) {
             return GlobPatternError.make({ pattern: source, reason: e.reason, limit: e.limit, actual: e.actual })
           }
-          throw e
+          return rethrowForeign(e)
         }
       })
     }
@@ -601,7 +601,7 @@ export class GlobPattern extends S.Class<GlobPattern, { readonly brand: unique s
   mayMatchBelow(directory: string): boolean {
     const engine = this.#engineOf()
     if (engine.negate || engine.options.matchBase === true) return true
-    return engine.match(directory, true)
+    return Minimatch.matchWith(engine, directory, { partial: true })
   }
 
   /**
