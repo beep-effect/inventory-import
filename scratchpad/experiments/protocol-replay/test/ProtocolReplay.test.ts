@@ -10,16 +10,18 @@
  */
 
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem"
-import { describe, expect, it } from "@effect/vitest"
+import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as Formatter from "effect/Formatter"
 import * as O from "effect/Option"
 import type * as PlatformError from "effect/PlatformError"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import type { Mismatch } from "../ProtocolReplay.ts"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
+
 import { replay, stepsOf } from "../ProtocolReplay.ts"
 import { TraceText } from "../Trace.schema.ts"
 
@@ -28,7 +30,8 @@ const folder = new URL("../traces/", import.meta.url)
 /** Every trace file, by name, with its text decoded. */
 const traces = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem
-  const names = A.sort(A.filter(yield* fs.readDirectory(folder.pathname), Str.endsWith(".itf.json")), Str.Order)
+  const listed = yield* fs.readDirectory(folder.pathname)
+  const names = A.sort(A.filter(listed, Str.endsWith(".itf.json")), Str.Order)
   return yield* Effect.forEach(
     names,
     (name) =>
@@ -38,25 +41,28 @@ const traces = Effect.gen(function* () {
       ),
     { concurrency: 1 }
   )
-}).pipe(Effect.provide(NodeFileSystem.layer))
+})
 
-describe("the model's traces, replayed on the real writer and walk", () => {
+layer(NodeFileSystem.layer)("the model's traces, replayed on the real writer and walk", (it) => {
   it.effect(
     "every step stores what the model says",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError.PlatformError | S.SchemaError> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      PlatformError.PlatformError | S.SchemaError | StorageUnavailable,
+      FileSystem.FileSystem
+    > {
       const all = yield* traces
       expect(all.length).toBeGreaterThan(0)
       const found = yield* Effect.forEach(
         all,
         ({ name, trace }) =>
-          Effect.scoped(replay(stepsOf(trace))).pipe(
-            Effect.map(O.map((mismatch): Mismatch & { readonly trace: string } => ({ ...mismatch, trace: name })))
-          ),
+          Effect.scoped(replay(stepsOf(trace))).pipe(Effect.map(O.map((mismatch) => ({ trace: name, ...mismatch })))),
         { concurrency: 1 }
       )
-      const mismatches = A.getSomes(found)
-      expect(mismatches, JSON.stringify(A.take(mismatches, 3), null, 2)).toEqual([])
-    }, Effect.orDie),
+      const differ = A.getSomes(found)
+      const first = Formatter.formatJson(A.take(differ, 1), { space: 2 })
+      expect(differ, `${differ.length} of ${all.length} traces differ; the first: ${first}`).toEqual([])
+    }),
     120_000
   )
 })

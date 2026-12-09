@@ -5,9 +5,11 @@
  * what is stored with the model's state.
  *
  * One action is one call: `press` sends the confirm with the confirm's id as its command id; `settle` drains the host
- * with `ItemRows` held back at its port; `project` drains it with `ItemRows` let through; `edit` replaces a stored item
- * on its version; `takeBack` sends the take-back; `retryWriter` and `retryWalk` start the same saga again under a
- * fresh key, a run executed again from the top.
+ * with `ItemRows` held back at its port (a write is refused as storage unavailable, and the host keeps the batch);
+ * `project` lets `ItemRows` through and drains, after an edit of an item no import of the model wrote, since the host
+ * gives a refused batch again only when the next event reaches its key; `edit` replaces a stored item on its version;
+ * `takeBack` sends the take-back; `retryWriter` and `retryWalk` start the same saga again under a fresh key, a run
+ * executed again from the top.
  *
  * @packageDocumentation
  */
@@ -18,7 +20,9 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
@@ -57,11 +61,14 @@ import * as ReplaceItem from "@inventory/catalog-domain/Item/commands/ReplaceIte
 import type { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
 import { columnLetter } from "@inventory/catalog-domain/Reading/SheetLayout.rules"
 import { itemsOfRow, review } from "@inventory/catalog-domain/Review/Review.rules"
+import type { PlannedReady } from "@inventory/catalog-domain/values/PlannedRow.value"
 import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { EveryoneStillIn } from "./EveryoneStillIn.ts"
 import type { Expected, TraceFile } from "./Trace.schema.ts"
+
+// ---- the traces ------------------------------------------------------------------------------------------------
 
 /** One step to replay: its place in the trace, the action, the item it picked, and the model's state after it. */
 export interface Step {
@@ -88,17 +95,19 @@ const owner = Actor.make({ organizationId, memberId: by, name: "Ana", role: "edi
 const editor = Actor.make(Struct.assign(owner, { memberId: "dana", name: "Dana" }))
 const importId = ImportId.make("00000000-0000-4000-8000-000000000901")
 const confirmId = ConfirmId.make("00000000-0000-4000-8000-000000000902")
+const otherImport = ImportId.make("00000000-0000-4000-8000-000000000903")
+const nudgeSku = "ZZZ-0001"
 
-/** The model's items and the SKUs the file gives them. */
-export const skuOf = { a: "AAA-0001", b: "AAA-0002" } as const
-
-/** The SKU of a model's item by its name in the model. */
-const skuAt = (name: string): string => (name === "a" ? skuOf.a : skuOf.b)
+/** The model's items, each with the SKU the file gives it. */
+const names = [
+  ["a", "AAA-0001"],
+  ["b", "AAA-0002"]
+] as const
 
 const headings = ["SKU", "Name", "Category", "Unit", "Cost"] as const
 const lines: ReadonlyArray<Record<(typeof headings)[number], string>> = [
-  { SKU: skuOf.a, Name: "Crate", Category: "packaging", Unit: "EA", Cost: "2" },
-  { SKU: skuOf.b, Name: "Bolt", Category: "components", Unit: "EA", Cost: "1" }
+  { SKU: "AAA-0001", Name: "Crate", Category: "packaging", Unit: "EA", Cost: "2" },
+  { SKU: "AAA-0002", Name: "Bolt", Category: "components", Unit: "EA", Cost: "1" }
 ]
 const table = StagedTable.make({
   fileName: "replay.csv",
@@ -126,73 +135,78 @@ const plan = confirmPlan({
   }),
   authors: {}
 })
+const readyRows = A.filter(plan.rows, PlannedRow.guards.Ready)
 const itemText = S.fromJsonString(ItemFields)
-const otherImport = ImportId.make("00000000-0000-4000-8000-000000000903")
-const nudgeSku = "ZZZ-0001"
 
-/** The nudge item's record at a version: the first row's record under its own SKU and a name of that version. */
-const nudgeFields = Effect.fn("ProtocolReplay.nudgeFields")(function* (version: string): Effect.fn.Return<string> {
-  const first = yield* Effect.fromOption(A.findFirst(plan.rows, PlannedRow.guards.Ready)).pipe(Effect.orDie)
+/** A planned row's record with a new name and, for the nudge item, its own SKU. */
+const fieldsOf = Effect.fn("ProtocolReplay.fieldsOf")(function* (change: {
+  readonly row: PlannedReady
+  readonly name: string
+  readonly sku: string
+}): Effect.fn.Return<string, S.SchemaError> {
   return yield* S.encodeEffect(itemText)(
-    ItemFields.make(Struct.assign(first.item, { sku: nudgeSku, name: `Nudge ${version}` }))
-  ).pipe(Effect.orDie)
-})
+    ItemFields.make(Struct.assign(change.row.item, { name: change.name, sku: change.sku }))
+  )
+}, Effect.orDie)
 
-/** The saga clients, under the keys the library gives them (`alchemy/Domain/Saga/<name>`). */
+/** A saga's client: started under a key, read by its key. */
 type Client = Saga.Client<string, unknown, unknown, unknown>
 
-/** `CreateItems`' client. */
+/** `CreateItems`' client, under the key the library gives it. */
 export interface WriterShape {
   readonly start: Client["start"]
   readonly get: Client["get"]
 }
-class Writer extends Context.Service<Writer, WriterShape>()("alchemy/Domain/Saga/CreateItems") {}
+const writerKey = "alchemy/Domain/Saga/CreateItems"
 
-/** `TakeBackItems`' client. */
+/** `TakeBackItems`' client, under the key the library gives it. */
 export interface WalkerShape {
   readonly start: Client["start"]
   readonly get: Client["get"]
 }
-class Walker extends Context.Service<Walker, WalkerShape>()("alchemy/Domain/Saga/TakeBackItems") {}
+const walkerKey = "alchemy/Domain/Saga/TakeBackItems"
 
-/** A gate at `ItemRowStore`'s writes: shut, a write is refused as storage unavailable and the host gives the batch again later. */
-interface Gate {
+/** The client the library keeps under a saga's key, read from the built model. */
+const writerOf = (found: WriterShape): WriterShape => found
+const walkerOf = (found: WalkerShape): WalkerShape => found
+
+/** The real model as the driver uses it: its clients, the gate at `ItemRows` and the host's drain. */
+interface Hosted {
+  readonly imports: Context.Service.Shape<typeof Import>
+  readonly items: Context.Service.Shape<typeof Item>
+  readonly rows: Context.Service.Shape<typeof ItemRowsMemory>
+  readonly writer: WriterShape
+  readonly walker: WalkerShape
   readonly open: Ref.Ref<boolean>
+  readonly drain: Effect.Effect<void>
 }
 
-/** A fresh real model on the memory host, with `ItemRows` held behind a gate, and the import staged. */
+/** A fresh real model on the memory host, with `ItemRows` held behind a gate, the import staged, the nudge item stored. */
 const fresh = Effect.fn("ProtocolReplay.fresh")(function* (): Effect.fn.Return<
-  {
-    readonly memory: ReturnType<typeof InMemory.make>
-    readonly model: Context.Context<Import | Item | ItemRowsMemory | ConfirmPlanStore>
-    readonly gate: Gate
-  },
+  Hosted,
   StorageUnavailable,
   Scope.Scope
 > {
   const memory = yield* Effect.clockWith((clock) =>
     Effect.succeed(InMemory.make({ manual: true, now: () => clock.currentTimeMillisUnsafe() }))
   )
-  const gate: Gate = { open: yield* Ref.make(false) }
+  const open = yield* Ref.make(true)
   const gatedRows = ItemRowStore.pipe(
     Effect.service,
-    Effect.map((inner) =>
-      ItemRowStore.of({
-        ...inner,
-        write: dual(
-          2,
-          Effect.fn("ItemRowStore.write")(function* (
-            writes: ReadonlyArray<ItemRowWrite>,
-            organization: string
-          ): Effect.fn.Return<void, StorageUnavailable> {
-            if (!(yield* Ref.get(gate.open))) {
-              return yield* StorageUnavailable.make({ during: "Write" })
-            }
-            yield* inner.write(writes, organization)
-          })
-        )
-      })
-    ),
+    Effect.map((inner) => {
+      const write: Context.Service.Shape<typeof ItemRowStore>["write"] = dual(
+        2,
+        Effect.fn("ItemRowStore.write")(function* (
+          writes: ReadonlyArray<ItemRowWrite>,
+          organization: string
+        ): Effect.fn.Return<void, StorageUnavailable> {
+          const letThrough = yield* Ref.get(open)
+          if (!letThrough) return yield* StorageUnavailable.make({ during: "Write" })
+          yield* inner.write(writes, organization)
+        })
+      )
+      return ItemRowStore.of({ ...inner, write })
+    }),
     Layer.effect(ItemRowStore),
     Layer.provideMerge(itemRowsMemory)
   )
@@ -205,6 +219,15 @@ const fresh = Effect.fn("ProtocolReplay.fresh")(function* (): Effect.fn.Return<
       Layer.provide(draftRowsMemory)
     )
   ).pipe(Effect.orDie)
+  const hosted: Hosted = {
+    imports: Context.get(model, Import),
+    items: Context.get(model, Item),
+    rows: Context.get(model, ItemRowsMemory),
+    writer: writerOf(model.mapUnsafe.get(writerKey)),
+    walker: walkerOf(model.mapUnsafe.get(walkerKey)),
+    open,
+    drain: Effect.repeat(memory.control.drain.pipe(Effect.andThen(TestClock.adjust("100 millis"))), { times: 4 })
+  }
   yield* Context.get(model, ConfirmPlanStore).stage({
     organizationId,
     plan: StagedConfirmPlan.make({
@@ -217,21 +240,22 @@ const fresh = Effect.fn("ProtocolReplay.fresh")(function* (): Effect.fn.Return<
       replacements: []
     })
   })
-  yield* Context.get(model, Import)
+  yield* hosted.imports
     .import(
       Import.ref(importId),
       [ImportStaged.Event.make({ organizationId, fileName: table.fileName, rows: 2, columns: "by heading", by })],
       { commandId: "stage-replay" }
     )
     .pipe(Effect.orDie)
-  // The nudge item: of the same organization, written by no import of the model, its row stored while the gate is open.
-  yield* Ref.set(gate.open, true)
-  yield* Context.get(model, Item)
+  // The nudge item: of the same organization, written by no import of the model, its row stored with the gate open.
+  const first = yield* Effect.fromOption(A.head(readyRows)).pipe(Effect.orDie)
+  const nudgeFields = yield* fieldsOf({ row: first, name: "Nudge 0", sku: nudgeSku })
+  yield* hosted.items
     .send(
       CreateItem.Command.make({
         organizationId,
         sku: nudgeSku,
-        fields: yield* nudgeFields("nudge-0"),
+        fields: nudgeFields,
         version: "nudge-0",
         importId: otherImport,
         confirm: "nudge",
@@ -240,21 +264,21 @@ const fresh = Effect.fn("ProtocolReplay.fresh")(function* (): Effect.fn.Return<
       })
     )
     .pipe(Effect.provideService(CurrentActor, owner), Effect.orDie)
-  yield* Effect.repeat(memory.control.drain.pipe(Effect.andThen(TestClock.adjust("100 millis"))), { times: 2 })
-  yield* Ref.set(gate.open, false)
-  return { memory, model, gate }
+  yield* hosted.drain
+  yield* Ref.set(open, false)
+  return hosted
 })
 
 /** What is stored, read as the model names it. */
-const storedNow = Effect.fn("ProtocolReplay.storedNow")(function* (
-  model: Context.Context<Import | Item | ItemRowsMemory>
-): Effect.fn.Return<{
+export interface Stored {
   readonly phase: string
-  readonly item: Record<string, string>
-  readonly rows: Record<string, boolean>
-}> {
-  const life = yield* Context.get(model, Import).get(Import.ref(importId))
-  const phase = ImportState.guards.TakenBack(life)
+  readonly item: Readonly<Record<string, string>>
+  readonly rows: Readonly<Record<string, boolean>>
+}
+
+/** The import's phase as the model names it. */
+const phaseOf = (life: ImportState.State): string =>
+  ImportState.guards.TakenBack(life)
     ? life.walkedAt === life.tookBackAt
       ? "Walked"
       : "TakenBack"
@@ -263,88 +287,110 @@ const storedNow = Effect.fn("ProtocolReplay.storedNow")(function* (
         ? "Written"
         : "Confirmed"
       : life.status
-  const { rows } = yield* Ref.get(Context.get(model, ItemRowsMemory).ref)
-  const item: Record<string, string> = {}
-  const held: Record<string, boolean> = {}
-  for (const [name, sku] of Object.entries(skuOf)) {
-    const state = yield* Context.get(model, Item).get(Item.ref(`${organizationId}/${sku}`))
-    item[name] = state.status === "Stored" ? (state.version === "edited" ? "Edited" : "Stored") : state.status
-    held[name] = HashMap.has(rows, `${organizationId}/${sku}`)
+
+/** What is stored now. */
+const storedNow = Effect.fn("ProtocolReplay.storedNow")(function* (hosted: Hosted): Effect.fn.Return<Stored> {
+  const life = yield* hosted.imports.get(Import.ref(importId))
+  const { rows } = yield* Ref.get(hosted.rows.ref)
+  const each = yield* Effect.forEach(
+    names,
+    ([name, sku]) =>
+      Effect.map(hosted.items.get(Item.ref(`${organizationId}/${sku}`)), (state) => ({
+        name,
+        status: state.status === "Stored" ? (state.version === "edited" ? "Edited" : "Stored") : state.status,
+        held: HashMap.has(rows, `${organizationId}/${sku}`)
+      })),
+    { concurrency: 1 }
+  )
+  return {
+    phase: phaseOf(life),
+    item: R.fromEntries(A.map(each, ({ name, status }) => [name, status] as const)),
+    rows: R.fromEntries(A.map(each, ({ name, held }) => [name, held] as const))
   }
-  return { phase, item, rows: held }
 })
 
-/** A step whose stored state differs from the model's, named by its place in the trace and its action. */
-export type Mismatch = { readonly step: number; readonly action: string; readonly want: unknown; readonly got: unknown }
+/** Whether what is stored is what the model says. */
+const agrees = ({ got, want }: { readonly got: Stored; readonly want: Stored }): boolean =>
+  got.phase === want.phase &&
+  A.every(names, ([name]) => got.item[name] === want.item[name] && got.rows[name] === want.rows[name])
 
-/** Replays one trace on a fresh real model; the first step where what is stored differs from the model, if any. */
-export const replay = Effect.fn("ProtocolReplay.replay")(function* (
-  steps: ReadonlyArray<Step>
-): Effect.fn.Return<O.Option<Mismatch>, StorageUnavailable, Scope.Scope> {
-  const { memory, model, gate } = yield* fresh()
-  const imports = Context.get(model, Import)
-  const items = Context.get(model, Item)
-  const tick = memory.control.drain.pipe(Effect.andThen(TestClock.adjust("100 millis")))
-  const drain = Effect.repeat(tick, { times: 4 })
-  let retries = 0
-  let nudges = 0
-  for (const step of steps) {
-    if (step.action === "press") {
-      yield* imports
-        .send(
-          ConfirmImport.Command.make({
-            importId,
-            planId: confirmId,
-            seen: 0,
-            planAt: 0,
-            shown: "reviewed",
-            plan: "reviewed",
-            created: 2,
-            updated: 0,
-            already: 0,
-            notImported: 0
-          }),
-          { commandId: confirmId }
-        )
-        .pipe(Effect.provideService(CurrentActor, owner), Effect.exit)
-    } else if (step.action === "settle") {
-      yield* drain
-    } else if (step.action === "project") {
-      // The host gives a refused batch again when the next event reaches its key: an edit of the nudge item.
-      yield* Ref.set(gate.open, true)
-      nudges += 1
-      const nudged = yield* items.get(Item.ref(`${organizationId}/${nudgeSku}`))
+/** A step whose stored state differs from the model's, named by its place in the trace and its action. */
+export interface Mismatch {
+  readonly step: number
+  readonly action: string
+  readonly want: Stored
+  readonly got: Stored
+}
+
+/** Plays one action of the model on the real model. */
+const play = Effect.fn("ProtocolReplay.play")(function* ({
+  hosted,
+  step,
+  again
+}: {
+  readonly hosted: Hosted
+  readonly step: Step
+  readonly again: Ref.Ref<number>
+}): Effect.fn.Return<void, StorageUnavailable> {
+  const { imports, items } = hosted
+  if (step.action === "press") {
+    yield* imports
+      .send(
+        ConfirmImport.Command.make({
+          importId,
+          planId: confirmId,
+          seen: 0,
+          planAt: 0,
+          shown: "reviewed",
+          plan: "reviewed",
+          created: 2,
+          updated: 0,
+          already: 0,
+          notImported: 0
+        }),
+        { commandId: confirmId }
+      )
+      .pipe(Effect.provideService(CurrentActor, owner), Effect.exit)
+  } else if (step.action === "settle") {
+    yield* hosted.drain
+  } else if (step.action === "project") {
+    yield* Ref.set(hosted.open, true)
+    const nudges = yield* Ref.updateAndGet(again, Num.increment)
+    const nudged = yield* items.get(Item.ref(`${organizationId}/${nudgeSku}`))
+    const first = yield* Effect.fromOption(A.head(readyRows)).pipe(Effect.orDie)
+    if (nudged.status === "Stored") {
+      const fields = yield* fieldsOf({ row: first, name: `Nudge ${nudges}`, sku: nudgeSku })
       yield* items
         .send(
           ReplaceItem.Command.make({
             organizationId,
             sku: nudgeSku,
-            expect: nudged.status === "Stored" ? nudged.version : "none",
-            fields: yield* nudgeFields(`nudge-${nudges}`),
+            expect: nudged.version,
+            fields,
             version: `nudge-${nudges}`,
             importId: otherImport,
             confirm: "nudge"
           })
         )
         .pipe(Effect.provideService(CurrentActor, owner), Effect.orDie)
-      yield* drain
-      yield* Ref.set(gate.open, false)
-    } else if (step.action === "edit") {
-      const row = A.findFirst(
-        plan.rows,
-        (planned) => PlannedRow.guards.Ready(planned) && O.contains(O.map(step.picked, skuAt), planned.sku)
-      )
-      const sku = O.match(row, { onNone: () => "none", onSome: (found) => found.sku })
-      const stored = yield* items.get(Item.ref(`${organizationId}/${sku}`))
-      if (stored.status === "Stored" && O.isSome(row) && PlannedRow.guards.Ready(row.value)) {
-        const fields = yield* S.encodeEffect(itemText)(
-          ItemFields.make(Struct.assign(row.value.item, { name: "Edited by Dana" }))
-        ).pipe(Effect.orDie)
+    }
+    yield* hosted.drain
+    yield* Ref.set(hosted.open, false)
+  } else if (step.action === "edit") {
+    const sku = step.picked.pipe(
+      O.flatMap((name) => A.findFirst(names, ([named]) => named === name)),
+      O.map(([, s]) => s)
+    )
+    const row = A.findFirst(readyRows, (planned) => O.contains(sku, planned.sku))
+    if (O.isSome(row)) {
+      const stored = yield* items.get(Item.ref(`${organizationId}/${row.value.sku}`))
+      if (stored.status === "Stored") {
+        const fields = yield* fieldsOf({ row: row.value, name: "Edited by Dana", sku: row.value.sku })
         yield* items
           .send(
             ReplaceItem.Command.make({
               organizationId,
-              sku,
+              sku: row.value.sku,
               expect: stored.version,
               fields,
               version: "edited",
@@ -354,41 +400,52 @@ export const replay = Effect.fn("ProtocolReplay.replay")(function* (
           )
           .pipe(Effect.provideService(CurrentActor, editor), Effect.orDie)
       }
-    } else if (step.action === "takeBack") {
-      const life = yield* imports.get(Import.ref(importId))
-      const seen = ImportState.guards.Unstaged(life) ? 0 : life.changes
-      yield* imports
-        .send(TakeBackImport.Command.make({ importId, seen, kept: 0, keptReplaced: 0 }))
-        .pipe(Effect.provideService(CurrentActor, owner), Effect.exit)
-    } else if (step.action === "retryWriter") {
-      retries += 1
-      yield* Context.getUnsafe(model, Writer).start(`${organizationId}/${confirmId}#again${retries}`, {
-        importId,
-        organizationId,
-        confirmId,
-        by
-      })
-    } else if (step.action === "retryWalk") {
-      retries += 1
-      const life = yield* imports.get(Import.ref(importId))
-      const change = ImportState.guards.Unstaged(life) ? 0 : life.tookBackAt
-      yield* Context.getUnsafe(model, Walker).start(`takeback:${importId}:${change}#again${retries}`, {
-        importId,
-        organizationId,
-        change,
-        since: 0,
-        by
-      })
     }
-    const got = yield* storedNow(model)
-    const want = {
-      phase: step.expected.phase,
-      item: Object.fromEntries(step.expected.item["#map"]),
-      rows: Object.fromEntries(step.expected.rows["#map"])
-    }
-    if (JSON.stringify(got) !== JSON.stringify(want)) {
-      return O.some({ step: step.index, action: step.action, want, got })
-    }
+  } else if (step.action === "takeBack") {
+    const life = yield* imports.get(Import.ref(importId))
+    const seen = ImportState.guards.Imported(life) ? life.changes : 0
+    yield* imports
+      .send(TakeBackImport.Command.make({ importId, seen, kept: 0, keptReplaced: 0 }))
+      .pipe(Effect.provideService(CurrentActor, owner), Effect.exit)
+  } else if (step.action === "retryWriter") {
+    const n = yield* Ref.updateAndGet(again, Num.increment)
+    yield* hosted.writer.start(`${organizationId}/${confirmId}#again${n}`, { importId, organizationId, confirmId, by })
+  } else if (step.action === "retryWalk") {
+    const n = yield* Ref.updateAndGet(again, Num.increment)
+    const life = yield* imports.get(Import.ref(importId))
+    const change = ImportState.guards.TakenBack(life) ? life.tookBackAt : 0
+    yield* hosted.walker.start(`takeback:${importId}:${change}#again${n}`, {
+      importId,
+      organizationId,
+      change,
+      since: 0,
+      by
+    })
   }
-  return O.none()
+})
+
+/** Replays one trace on a fresh real model; the first step where what is stored differs from the model, if any. */
+export const replay = Effect.fn("ProtocolReplay.replay")(function* (
+  steps: ReadonlyArray<Step>
+): Effect.fn.Return<O.Option<Mismatch>, StorageUnavailable, Scope.Scope> {
+  const hosted = yield* fresh()
+  const again = yield* Ref.make(0)
+  return yield* Effect.reduce(
+    steps,
+    () => O.none<Mismatch>(),
+    (found, step) =>
+      O.isSome(found)
+        ? Effect.succeed(found)
+        : play({ hosted, step, again }).pipe(
+            Effect.andThen(storedNow(hosted)),
+            Effect.map((got): O.Option<Mismatch> => {
+              const want: Stored = {
+                phase: step.expected.phase,
+                item: R.fromEntries(step.expected.item["#map"]),
+                rows: R.fromEntries(step.expected.rows["#map"])
+              }
+              return agrees({ got, want }) ? O.none() : O.some({ step: step.index, action: step.action, want, got })
+            })
+          )
+  )
 })
