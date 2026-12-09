@@ -1029,6 +1029,7 @@
         "@beep/redaction": "workspace:*",
         "@beep/schema": "workspace:*",
         "@beep/system-chrome": "workspace:*",
+        "@duckdb/node-api": "catalog:",
         "@effect/platform-bun": "catalog:",
         "@effect/platform-node-shared": "catalog:",
         "@noble/hashes": "catalog:",

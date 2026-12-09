@@ -31,6 +31,7 @@ import { shapesCommand } from "./Shapes.command.ts"
 import { stackCommand } from "./Stack.command.ts"
 import { routesCommand, stateCommand } from "./State.command.ts"
 import { Target } from "./Target.schema.ts"
+import { queryCommand, validateCommand } from "./Validate.command.ts"
 
 const door = "bun run beep map"
 const { example } = examplesAt(door)
@@ -92,11 +93,13 @@ export const mapCommand = Command.make("map").pipe(
     componentsCommand,
     introspectCommand,
     operationsCommand,
+    queryCommand,
     routesCommand,
     scrubCommand,
     shapesCommand,
     stackCommand,
     stateCommand,
+    validateCommand,
     helpTreeCommand({ root: (): Command.Command.Any => mapCommand, door })
   ])
 )
