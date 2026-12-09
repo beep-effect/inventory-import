@@ -105,21 +105,27 @@ My engineering rules are in `CLAUDE.md` and [patterns](../patterns.md). This pag
 - **A pull request runs what its change can fail** (`goals/change-classification`). CI's plan job allocates each
   partition by its profile rule (`bun run beep check profile <job>`'s) and leaves out, with a stated skip, one whose
   change is documents only or reaches nothing it runs; a job outside CI's check (the preview, the fallow audit) asks
-  the profile itself and skips its work, green: Markdown under `docs/`, `goals/`, `explorations/` or at the root is a
-  document, unless a package's task names it as an input; any file the command does not know is code. On documents
-  only no package task runs and no preview is deployed; the root laws run on every change, in the `laws` job. A change to the install, a workflow or the rules themselves
-  runs everything, and so does every push to main. A job added to a workflow is added to the `jobs` table in
+  the profile itself and skips its work, green: Markdown under `docs/`, `goals/`, `explorations/`, the root's
+  `decisions/`, `.agents/` or at the root is a document, unless a package's task names it as an input; any file the
+  command does not know is code. On documents only no package task runs and no preview is deployed; the root laws
+  run on every change, in the `laws` job. A change to the install, a workflow or the rule files themselves
+  (`ruleFiles` in `CheckProfile.schema.ts`, held true by a test of their imports) runs everything, and so does every
+  push to main, and so does every `package.json`. `bun.lock` reaches the workspaces whose resolved packages changed,
+  and runs everything when it reaches the root's own tools or a section the root manifest writes changed
+  (`goals/check-selection`, step 4). A job added to a workflow is added to the `jobs` table in
   `CheckProfile.schema.ts`, and a rule that skips more is replayed over merged history first
-  (`bun run beep check replay`).
+  (`bun run beep check replay --last 100`, from the branch that holds it).
 - **The check on CI runs two tasks at a time, with one test worker each** (`--concurrency=2`,
   `VITEST_MAX_WORKERS=1` in `.github/workflows/ci.yml`), and `--continue`, so a red run lists everything that is
   wrong. The slow tests give each task two workers: their one long task, the app's slow tests, ran its files one after
   another on one core of four (`goals/ci-speed`, step 15). It is jobs that start at once under that same rule, each
   runner a row of a matrix the plan job publishes: the root laws (`laws`, `bun run beep check laws`, on every change,
-  documents included), every other partition "Check, test and build" waits for (`parts`: the package checks in two
-  halves, `bun run beep check packages`, the CLI's second set of fast tests (`test:second`: its tests are two sets of
+  documents included), every other partition "Check, test and build" waits for (`parts`: the package checks in four
+  parts, `bun run beep check packages` (the CLI with the catalog's domain, the documentation site, the app with the
+  workspaces whose tests take longest after it, and the rest), the CLI's second set of fast tests (`test:second`: its tests are two sets of
   files, named by globs in its `vitest.config.ts`, and `test/TestSets.test.ts` holds each file in exactly one), the
-  catalog's screens, the slow tests with the live one and the data grid,
+  catalog's screens, the slow tests in three (the app's two halves, the second with the live test and the data grid,
+  and every other workspace's),
   and the browser journeys), the model's four (`model`) and the reasoner (`reason`); the jobs the rule on main
   requires wait for them, and each runner keeps turbo's own time for every task with the run (`goals/ci-speed`). The
   laws matrix gives the five documentation ledgers a runner of their own.

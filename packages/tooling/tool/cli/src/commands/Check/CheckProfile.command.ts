@@ -29,9 +29,19 @@ import {
   lawsOf
 } from "../../Turbo.schema.ts"
 import { $I } from "../../internal/identity.ts"
-import { changedSince, workspacePackages } from "./CheckChange.task.ts"
+import { changedSince, gitBlob, lockAt, packagesAt, workspacePackages } from "./CheckChange.task.ts"
 import type { ChangeProfile, ProfileJob } from "./CheckProfile.schema.ts"
-import { ChangeRead, ProfilePackage, TaskRead, documentsOnly, profileOfRead } from "./CheckProfile.schema.ts"
+import {
+  ChangeRead,
+  LockReach,
+  ProfilePackage,
+  TaskRead,
+  documentsOnly,
+  lockfile,
+  profileOfRead,
+  unionPackages
+} from "./CheckProfile.schema.ts"
+import { lockReach } from "./LockReach.rules.ts"
 
 const ProfileInputCases = S.TaggedUnion({
   Glob: { input: S.toType(TurboInputText) },
@@ -185,7 +195,33 @@ export const readChange = Effect.fn("Check.profile.readChange")(function* (
     return ChangeRead.cases.Unread.make({
       why: `${facts.failure.path} could not be read (${facts.failure.message})`
     })
-  return ChangeRead.cases.Read.make({ base: from.value, ...facts.success, changedFiles: changed.value })
+  // The base's workspaces too: a branch is judged by `main`'s graph as well as its own, never by its own alone.
+  const blobText = (blob: string) => gitBlob(blob).pipe(Effect.provideService(Repo, repo))
+  const based = yield* packagesAt({ rev: from.value, blobText }).pipe(Effect.result)
+  if (Result.isFailure(based))
+    return ChangeRead.cases.Unread.make({
+      why: `the workspaces of ${Str.slice(0, 8)(from.value)} could not be read (${based.failure.message})`
+    })
+  const lock = A.contains(changed.value, lockfile) ? yield* lockSince(from.value) : LockReach.cases.NotRead.make({})
+  return ChangeRead.cases.Read.make({
+    base: from.value,
+    packages: unionPackages(facts.success.packages, based.success),
+    taskReads: facts.success.taskReads,
+    changedFiles: changed.value,
+    lock
+  })
+})
+
+/** What the working tree's lockfile reaches against the one at a commit; every job when a side cannot be read. */
+const lockSince = Effect.fn("Check.profile.lockSince")(function* (
+  base: string
+): Effect.fn.Return<LockReach, never, Repo> {
+  const repo = yield* Repo
+  const file = repo.join(repo.root, lockfile)
+  const before = yield* lockAt(base).pipe(Effect.orElseSucceed(O.none))
+  const present = yield* repo.exists(file).pipe(Effect.orElseSucceed(() => false))
+  const after = present ? yield* repo.text(file).pipe(Effect.option) : O.none()
+  return lockReach({ before, after })
 })
 
 /** Reads the change once and gives the job's profile of it; a part that cannot be read gives the profile that runs. */
