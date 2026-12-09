@@ -39,6 +39,6 @@ it("offers another sheet only when at least two sheets hold rows", () => {
   })
   expect(offered).toContainEqual({ value: "Archive", label: "Archive (hidden) · 1 row" })
   expect(offered).toContainEqual({ value: "Items", label: "Items · 2 rows" })
-  expect(JSON.stringify(offered)).not.toContain("Blank")
+  expect(offered).not.toContainEqual(expect.objectContaining({ value: "Blank" }))
   expect(markup).not.toContain("Blank")
 })
