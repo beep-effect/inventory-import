@@ -37,8 +37,9 @@ The job runs its laws ten at once (`--concurrency=10`), so a law's wall time the
 law took 12.5 to 20.4 s on tbk-worker ([typed law](2026-12-09-typed-law.md),
 [two more rules](2026-12-09-typed-law-more.md)). The SPEC's estimate, about 30 s, was for a run alone.
 
-CI records memory for the whole job, not for one task: that job peaked at 13.6 GiB private across 54 processes. One
-run of the law peaked at 1.6 to 1.8 GB on tbk-worker, against the estimate of about 1.7 GB. A law's own peak on a
-runner is not measured.
+CI records memory for the whole job, not for one task: that job peaked at 13.6 GiB private across 54 processes. So
+the law's peak memory was measured on tbk-worker, not on a runner: 1.6 to 1.8 GB a run, against the estimate of about
+1.7 GB. That was accepted as the evidence for the SPEC's acceptance line
+([decision](../../../explorations/ideal-architecture/decisions/2026-12-09-the-typed-laws-memory-is-measured-on-tbk-worker.md)).
 
 When none of its inputs changed, turbo replays the law and it costs nothing.

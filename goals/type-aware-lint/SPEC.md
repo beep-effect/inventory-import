@@ -96,8 +96,10 @@ The untyped four add nothing: they run in the lint CI already runs.
 - [x] `Shapes.test.ts` is the one file the law leaves out, by name, and the law's passing line says so.
 - [x] `ReasonMachine.test.ts` pins the stop reason's own text, not `"[object Object]"`.
 - [x] The law's uncached time and peak memory on a CI runner are in history, against the estimate above:
-      58.2 s on a runner; memory is recorded there per job only, so the law's own peak is tbk-worker's 1.6 to 1.8 GB
-      ([cost](history/2026-12-09-ci-proof-and-cost.md#the-typed-laws-cost-on-a-ci-runner)).
+      58.2 s uncached on a runner. The peak memory was measured on tbk-worker, not on a runner: 1.6 to 1.8 GB against
+      the 1.7 GB estimate, since CI records memory per job only (13.6 GiB across 54 processes)
+      ([cost](history/2026-12-09-ci-proof-and-cost.md#the-typed-laws-cost-on-a-ci-runner);
+      [accepted so](../../explorations/ideal-architecture/decisions/2026-12-09-the-typed-laws-memory-is-measured-on-tbk-worker.md)).
 - [x] `docs/laws.md` names the law and the four untyped rules, and the audit report links this goal.
 - [x] `bun run beep goals done type-aware-lint` prints `goals/type-aware-lint: complete`.
 
