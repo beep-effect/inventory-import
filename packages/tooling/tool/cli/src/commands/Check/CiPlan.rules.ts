@@ -389,6 +389,16 @@ export const documentsOnlyFor = (input: { readonly plan: CiPlan; readonly partit
     (entry) => entry.partition === input.partition && LeftOutReason.guards.DocumentsOnly(entry.reason)
   )
 
+/**
+ * The laws a partition names: none where it takes the rest of its half or runs no laws.
+ *
+ * @category getters
+ */
+export const lawNamesOf = (partition: Partition): ReadonlyArray<string> =>
+  PartitionWork.guards.Laws(partition.work) && LawSelection.guards.Named(partition.work.laws)
+    ? partition.work.laws.laws
+    : A.empty<string>()
+
 /** The laws the partitions of one half name, but the one partition given. */
 const namedLaws = (input: {
   readonly table: ReadonlyArray<Partition>
@@ -396,11 +406,8 @@ const namedLaws = (input: {
   readonly except: PartitionId
 }): ReadonlyArray<string> =>
   A.flatMap(input.table, (partition) =>
-    PartitionWork.guards.Laws(partition.work) &&
-    partition.work.shard === input.shard &&
-    partition.id !== input.except &&
-    LawSelection.guards.Named(partition.work.laws)
-      ? partition.work.laws.laws
+    PartitionWork.guards.Laws(partition.work) && partition.work.shard === input.shard && partition.id !== input.except
+      ? lawNamesOf(partition)
       : A.empty<string>()
   )
 
